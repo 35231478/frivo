@@ -183,7 +183,7 @@ describe.skipIf(!URL_PG)("contador e saída dos dados (PostgreSQL real)", () => 
       expect(z["comprovantes/pagas/2026-11-05-refrigeracao-polar-compra-cp-1-comprovante.pdf"].subarray(0, 5).toString()).toBe("%PDF-");
       expect(z["extratos/extrato-inter-pj-2026-11.pdf"].subarray(0, 5).toString()).toBe("%PDF-");
       // O extrato: saldo anterior, os movimentos com o saldo andando, o saldo final
-      const { lerXlsx } = await import("@/lib/folha/planilha");
+      const { dataDoExcel, lerXlsx } = await import("@/lib/folha/planilha");
       const inter = lerXlsx(z["extratos/extrato-inter-pj-2026-11.xlsx"]).map((l) => l.slice(1, 5).map((c) => (c == null ? "" : String(c))));
       expect(inter[0]).toEqual(["Descrição", "Situação", "Valor", "Saldo"]);
       expect(inter[1]).toEqual(["Saldo anterior", "", "", "1000"]);
@@ -191,10 +191,12 @@ describe.skipIf(!URL_PG)("contador e saída dos dados (PostgreSQL real)", () => 
       expect(inter.filter((l) => l[0].startsWith("Compra CP-")).map((l) => l[2])).toEqual(["-100", "-100", "-100"]);
       // A conta que começou em 15/11: o saldo inicial aparece na data dele, e não como movimento
       const nova = lerXlsx(z["extratos/extrato-conta-nova-2026-11.xlsx"]).map((l) => l.slice(0, 5).map((c) => (c == null ? "" : String(c))));
+      // A data sai como data do Excel (o número de série), e não como texto
+      const dia = (t: string) => String(dataDoExcel(t)!.serie);
       expect(nova.slice(1)).toEqual([
-        ["01/11/2026", "Saldo anterior", "", "", "0"],
-        ["15/11/2026", "Saldo inicial da conta", "", "300", "300"],
-        ["30/11/2026", "Saldo final", "", "", "300"],
+        [dia("01/11/2026"), "Saldo anterior", "", "", "0"],
+        [dia("15/11/2026"), "Saldo inicial da conta", "", "300", "300"],
+        [dia("30/11/2026"), "Saldo final", "", "", "300"],
       ]);
       // Nada da outra empresa em lugar nenhum
       for (const [n, b] of Object.entries(z)) {

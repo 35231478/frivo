@@ -114,7 +114,7 @@ export function EditorModeloDocumento({ item, copiaDe, aberto, onFechar, onSalvo
       nome: nome.trim(), tipo, texto,
       categoria: categoria || null,
       temItens, validadeDias: dias, exigeAssinatura,
-    });
+    }, item);
     setSalvando(false);
     if (!r.ok) { erros.erroDaApi(r); return; }
     onSalvo(r.item);

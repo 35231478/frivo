@@ -107,14 +107,14 @@ describe("topo: Relatórios ▾, Importar ▾, Exportar e Imprimir", () => {
   it("Importar ▾: 'Por planilha manualmente' (como no CA, com a permissão da Nova despesa) e a Nota de compra (XML) (com a de Estoque)", async () => {
     await tela();
     await clicar($("[data-importar]"));
-    expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["importar-ia", "Com ajuda da IA"], ["importar-planilha", "Por planilha manualmente"], ["lancar-nf", "Nota de compra (XML)"]]);
+    expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["importar-ia", "Com ajuda da IA"], ["importar-planilha", "Por planilha manualmente"], ["lancar-nf", "Nota de compra (XML)"], ["importar-comprovantes", "Comprovantes de pagamento (PDF)"]]);
     expect($("[data-menu-acoes] [data-item=importar-ia]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/importar?modo=ia");
     expect($("[data-menu-acoes] [data-item=importar-planilha]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/importar");
     expect($("[data-menu-acoes] [data-item=lancar-nf]")!.getAttribute("href")).toBe("/estoque/notas?de=contas-pagar");
     // Sem a permissão de Estoque: só a planilha
     await tela({ podeImportarNf: false });
     await clicar($("[data-importar]"));
-    expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["importar-ia", "importar-planilha"]);
+    expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["importar-ia", "importar-planilha", "importar-comprovantes"]);
     // Sem lançar despesa e sem Estoque: o Importar some
     await tela({ podeImportarNf: false }, montarPermissoes({ financeiro: ["visualizar"] }));
     expect($("[data-importar]")).toBeNull();
@@ -163,7 +163,7 @@ describe("celular", () => {
     await tela();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["grafico-despesas", "Gráfico de despesas por categoria"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-ia", "Importar com ajuda da IA"], ["importar-planilha", "Importar por planilha"], ["lancar-nf", "Importar nota de compra (XML)"], ["exportar", "Exportar"], ["imprimir", "Imprimir"],
+      ["grafico-despesas", "Gráfico de despesas por categoria"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-ia", "Importar com ajuda da IA"], ["importar-planilha", "Importar por planilha"], ["lancar-nf", "Importar nota de compra (XML)"], ["importar-comprovantes", "Importar comprovantes (PDF)"], ["exportar", "Exportar"], ["imprimir", "Imprimir"],
     ]);
     expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/financeiro/relatorios/relacao-contas?mes=2026-11&lados=pagar");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));

@@ -2,6 +2,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { equipamentosForaDoPlano } from "@/lib/pmoc-fora-do-plano-server";
 import { equipamentosDesinstalados } from "@/lib/equipamento/desinstalados-server";
 import type { Metadata } from "next";
+import { podeVerDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { obraDaOs } from "@/lib/projetos/os-server";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { regraDeCobranca } from "@/lib/orcamentos/materiais";
@@ -37,6 +38,7 @@ import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
 import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { osPronta } from "@/lib/os/os-antes-da-lista";
+import { versaoDaOs } from "@/lib/os/versao-server";
 import { whereToquesDaVisita } from "@/lib/os/comecou";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
@@ -56,14 +58,16 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const empresaId = session.user.empresaId;
   // Central da OS: o status automático acompanha os fatos — ao abrir, alinha OS antigas que
   // ficaram para trás (idempotente; com ajuste manual não mexe)
-  await sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null);
+  // A versão vem junto, sempre antes da OS: o que mudar no meio (até o acerto do status) aparece na próxima pergunta da tela
+  // (components/os/ficha/usar-os-viva)
+  const [versao] = await Promise.all([versaoDaOs(empresaId, id).then((v) => v ?? ""), sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null)]);
 
   // A OS e a chave das especialidades saem juntas (docs/performance-abertura-telas.md: cada ida ao banco em série soma)
   const [os, comEspecialidades] = await Promise.all([prisma.ordemServico.findFirst({
     where: { id, empresaId },
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, email: true, logo: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
-      unidade: { select: { id: true, nome: true, cidade: true, estado: true, logradouro: true, numero: true, complemento: true, bairro: true, cep: true, latitude: true, longitude: true } },
+      unidade: { select: { id: true, nome: true, cidade: true, estado: true, logradouro: true, numero: true, complemento: true, bairro: true, cep: true, latitude: true, longitude: true, contatoResponsavel: { select: { nome: true, cargo: true, telefone: true, whatsapp: true, ativo: true } } } },
       contrato: { select: { id: true, numero: true, materiaisCampo: true } },
       // Orçamento aprovado que gerou a OS ("Gerar OS"): vira um atalho no cabeçalho
       // Previsto x executado (Resumo): o que o orçamento previa (quantidade dos serviços e equipamentos cobertos)
@@ -176,7 +180,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     // Contas a receber da OS (pela medição ou pelo orçamento ligado): só para quem vê o financeiro
     veFinanceiro ? contasVinculadas(empresaId, { ordemServicoId: os.id }) : [],
     // OS no jeito do Field (parte 1): o número da aba Despesas. Só conta para quem vê a aba (a mesma permissão da rota das despesas)
-    veFinanceiro ? prisma.despesaCampo.count({ where: { empresaId, ordemServicoId: os.id } }).catch(() => null) : null,
+    podeVerDespesasCampo(u.permissoes, u.role) ? prisma.despesaCampo.count({ where: { empresaId, ordemServicoId: os.id } }).catch(() => null) : null,
     // OS igual ao Field (parte 3): o número da aba Formulários, com o escopo de quem olha (o técnico vê os das atividades dele)
     contarFormulariosDaOs(empresaId, os.id, filtroEscopo(escopoDaSessao(session))).catch(() => 0),
     // A cobrança da OS: fatura viva, nota emitida, faturamento em partes e "nada a cobrar" (uma depende da outra: em série
@@ -263,7 +267,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, desinstalados,
+  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, desinstalados,
     // O equipamento retirado não se oferece para o plano
     foraDoPlano: foraDoPlano.filter((f) => !desinstalados.some((d) => d.equipamentoId === f.equipamentoId)), obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)

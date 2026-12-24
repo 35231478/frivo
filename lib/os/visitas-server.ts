@@ -7,6 +7,7 @@
  * paralela de agenda — por isso o calendário, o app do técnico, o relatório e a conclusão
  * automática da OS já enxergam as visitas.
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, instanteBR, partesBR } from "@/lib/fuso";
@@ -43,12 +44,12 @@ const SELECT_ATIVIDADE = {
   equipamentos: {
     select: { equipamentoId: true, feito: true, observacao: true, equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true, setor: true, localizacao: true } } },
   },
-  // Qualquer um destes é registro de execução: a visita deixa de ser "pendente"
-  _count: { select: { respostas: true, respostasEquipamento: true, relatorios: true, checklistRespostas: true, fotosAtendimento: true, servicosAdicionais: true, avisosCliente: true } },
+  // Qualquer um destes é registro de execução: a visita deixa de ser "pendente" (o material lançado já baixou o estoque)
+  _count: { select: { respostas: true, respostasEquipamento: true, relatorios: true, checklistRespostas: true, fotosAtendimento: true, servicosAdicionais: true, avisosCliente: true, materiaisCampo: { where: { removidoEm: null } }, despesasCampo: true, anexosOs: true } },
 } satisfies Prisma.AtividadeOsSelect;
 type Atividade = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_ATIVIDADE }>;
 
-const rotulo = (e: Atividade["equipamentos"][number]["equipamento"]) => [e.patrimonio, e.nome || `${e.marca} ${e.modelo}`.trim()].filter(Boolean).join(" · ");
+const rotulo = (e: Atividade["equipamentos"][number]["equipamento"]) => [e.patrimonio, nomeOuFabricante(e)].filter(Boolean).join(" · ");
 const local = (e: Atividade["equipamentos"][number]["equipamento"]) => setorESala(e);
 const equipamentosDaTela = (a: Atividade): VisitaTela["equipamentos"] => a.equipamentos
   .map((v) => ({ id: v.equipamentoId, rotulo: rotulo(v.equipamento), local: local(v.equipamento), feito: v.feito, ordem: ordemDoEquipamento(v.equipamento) }));

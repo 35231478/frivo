@@ -20,11 +20,13 @@
 import { variosLocais } from "@/lib/listagem/em-lotes";
 import { SELECT_PMOC_DA_OS, pmocDaOs, rtDoRelatorio, type PmocDaOs, type RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 import { prisma } from "@/lib/prisma";
+import { comLocalDaEpoca } from "@/lib/equipamento/local-na-data-server";
 import { comConteudo, conteudoComoDataUrl, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { resolverFotosAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO, type LinhaFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { notaDoAceite } from "@/lib/os/aceite";
 import { LABELS_STATUS_OS , comparaNatural } from "@/lib/utils";
 import { resumoDoTecnico, resumoParaRelatorio } from "@/lib/os/resumo-final";
+import { comoNoResumo } from "@/lib/os/resumo-desatualizado-server";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/equipamento-descricao";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
@@ -40,7 +42,7 @@ import type { StatusItem } from "@/lib/execucao/pendencias";
 import { refFoto } from "@/lib/relatorio-os/foto-link";
 import { fotoNoRelatorio, limitarFotosPorEquipamento, semAntesDepois } from "@/lib/relatorio-os/fotos";
 import { montarConteudoAtividade, type ConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
-import { higienizacaoSalva, modeloDoTipo, type DadosHigienizacao, type MaterialComRegistro } from "@/lib/relatorio-os/modelos";
+import { higienizacaoSalva, modeloEmUso, type DadosHigienizacao, type MaterialComRegistro } from "@/lib/relatorio-os/modelos";
 import type { ConfigRelatorioOs } from "@/lib/relatorio-os/config";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { quemAtendeuNaOs, type PresentesDaAtividade } from "@/lib/relatorio-os/executado-por-server";
@@ -109,9 +111,9 @@ export interface AdicionalRelatorio {
   statusCobranca: "A_AVALIAR" | "COBRAR" | "NAO_COBRAR"; criadoPor: string | null;
 }
 export interface AssinaturaColetada { rotulo: string; url: string; nome: string | null; data: Date | null }
-/** O aceite do cliente na conclusão da OS (a prova): quem confirmou, quando, como e de onde */
+/** O aceite do cliente na conclusão da OS: quem confirmou, quando e como. O endereço IP não entra no relatório (24/12) */
 export interface AceiteRelatorio {
-  nome: string | null; confirmadoEm: Date | null; metodo: string | null; ip: string | null;
+  nome: string | null; confirmadoEm: Date | null; metodo: string | null;
   /** Assinatura desenhada (só no aceite no local) */
   assinatura: string | null; colhidoPor: string | null;
   /** A ressalva que o cliente registrou ao confirmar (null = confirmou sem ressalva) */
@@ -283,7 +285,7 @@ export interface OsParaRelatorio {
   atividades: Atividade[];
   /** Aceite do cliente (ausente em quem monta o relatório sem carregá-lo) */
   aceite?: {
-    situacao: string; nome: string | null; confirmadoEm: Date | null; metodo: string | null; ip: string | null;
+    situacao: string; nome: string | null; confirmadoEm: Date | null; metodo: string | null;
     assinatura: string | null; ressalva: string | null; colhidoPor: { nome: string } | null;
     avaliacao?: number | null; avaliacaoComentario?: string | null;
   } | null;
@@ -569,7 +571,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     const vistasDaVisita = new Set<string>();
     const atendidosNela = blocosAtendidos([a], unidade, i === 0 && blocos.length && !ativs.some((x) => x.equipamentos.length) ? os.equipamento : null, os.status === "CONCLUIDA").blocos;
     // O modelo e o limite de fotos do tipo de OS valem aqui como no PDF: a vistoria sem as faixas de antes e depois
-    const modelo = modeloDoTipo(a.tipoOs?.modeloRelatorio);
+    const modelo = modeloEmUso(a.tipoOs);
     const conteudo = montarConteudoAtividade({
       tipoOs: a.tipoOs ?? null, atividade: a, cliente: os.cliente, unidade: os.unidade, blocos: atendidosNela, config: op.config,
       higienizacaoPadrao: op.higienizacaoPadrao, materiaisLancados: (a.materiaisCampo ?? []).flatMap((m) => (m.produto ? [m.produto] : [])),
@@ -641,7 +643,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     observacoes: [os.observacoes, relatorio?.observacao].map((x) => (x ?? "").trim()).filter((x, i, arr) => x && arr.indexOf(x) === i),
     // Só o aceite CONFIRMADO entra no relatório (o pendente não é prova de nada)
     aceite: os.aceite?.situacao === "CONFIRMADO" ? {
-      nome: os.aceite.nome, confirmadoEm: os.aceite.confirmadoEm, metodo: os.aceite.metodo, ip: os.aceite.ip,
+      nome: os.aceite.nome, confirmadoEm: os.aceite.confirmadoEm, metodo: os.aceite.metodo,
       assinatura: os.aceite.assinatura, colhidoPor: os.aceite.colhidoPor?.nome ?? null, ressalva: (os.aceite.ressalva ?? "").trim() || null,
       avaliacao: notaDoAceite(os.aceite), avaliacaoComentario: notaDoAceite(os.aceite) ? (os.aceite.avaliacaoComentario ?? "").trim() || null : null,
     } : null,
@@ -782,7 +784,7 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string, o
       ...SELECT_PMOC_DA_OS, // o RT e a ART do plano, quando a OS veio de um PMOC
       equipamento: { select: SELECT_EQUIP },
       itensOrcamento: { select: { tipo: true, valorTotal: true } },
-      aceite: { select: { situacao: true, nome: true, confirmadoEm: true, metodo: true, ip: true, assinatura: true, ressalva: true, avaliacao: true, avaliacaoComentario: true, colhidoPor: { select: { nome: true } } } },
+      aceite: { select: { situacao: true, nome: true, confirmadoEm: true, metodo: true, assinatura: true, ressalva: true, avaliacao: true, avaliacaoComentario: true, colhidoPor: { select: { nome: true } } } },
       atividades: {
         orderBy: { criadoEm: "asc" },
         include: {
@@ -804,7 +806,9 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string, o
     },
   });
   // Por referência, nenhum arquivo é lido (nem do armazenamento): a página busca cada foto pela rota do link
+  if (os) await comLocalDaEpoca(empresaId, os.atividades, os);
   if (os) await Promise.all([marcarAudios(os.atividades), carga === "conteudo" ? resolverFotosServico(os.atividades) : null]);
+  if (os) os.atividades = await comoNoResumo(os.atividades); // resumo desatualizado: o relatório espera o escritório
   return (os ? { ...os, pmoc: pmocDaOs(os) } : null) as unknown as OsParaRelatorio | null;
 }
 

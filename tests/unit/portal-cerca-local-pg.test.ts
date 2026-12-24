@@ -189,6 +189,38 @@ describe.skipIf(!URL_PG)("cerca do local: o Usuário de local não vê nada de o
     expect(carlos).toContain("ORC-NORTE");
   });
 
+  it("Locais (o gestor de rede): o resumo traz só os locais da pessoa, e os números são os das outras telas", async () => {
+    const { resumoDosLocais, temResumoDeLocais } = await import("@/lib/portal/locais-server");
+    await prisma.pmocOcorrencia.createMany({ data: ["N", "S"].flatMap((l) => ["PARADO", "ATENCAO"].map((tipo) => (
+      { id: `oc${l}${tipo}`, empresaId: "e1", clienteId: "c1", unidadeId: `u${l}`, equipamentoId: `eq${l}`, data: new Date(), descricao: "Não liga", gravidade: "ALTA", tipo, etapa: "A_ORCAR", etapaEm: new Date() }
+    ))) });
+    try {
+      // O Usuário de local: só a Sul, sem orçamento (a chave está desligada) e sem nada da Norte na tela
+      const rui = await entrar("ctRui");
+      const doRui = await resumoDosLocais(rui);
+      expect(doRui.map((l) => l.nome)).toEqual(["Unidade Sul"]);
+      // Um equipamento com duas ocorrências conta uma vez, como parado
+      expect(doRui[0]).toMatchObject({ equipamentos: 1, parados: 1, atencao: 0, chamados: 1, orcamentos: null, laudo: { situacao: "EM_DIA", validade: "2027-05-01" } });
+      const html = await pagina("locais");
+      expect(html).toContain("Unidade Sul");
+      expect(html).not.toMatch(/Norte|NORTE/);
+      expect(await temResumoDeLocais(rui)).toBe(false);
+
+      // O Administrador e o contato sem papel: os dois locais, com o orçamento de cada um
+      for (const id of ["ctCarlos", "ctPaula"]) {
+        const locais = await resumoDosLocais(await entrar(id));
+        expect(locais.map((l) => [l.nome, l.parados, l.orcamentos])).toEqual([["Unidade Norte", 1, 1], ["Unidade Sul", 1, 1]]);
+      }
+
+      // Quem só cuida do financeiro não recebe nenhum número dos locais
+      const carlos = await entrar("ctCarlos");
+      const financeiro = { ...carlos, papel: null, permissoes: { verFinanceiro: true, verBoletos: true } };
+      for (const l of await resumoDosLocais(financeiro)) expect(l).toMatchObject({ equipamentos: null, parados: null, aAgendar: null, laudo: null, chamados: null, visita: null });
+    } finally {
+      await prisma.pmocOcorrencia.deleteMany({ where: { id: { startsWith: "oc" } } });
+    }
+  });
+
   it("com os ids da Norte, cada detalhe é 404", async () => {
     await entrar("ctRui");
     await expect(pagina("chamados/[id]", { params: { id: "osN" } })).rejects.toThrow("NEXT_NOT_FOUND");

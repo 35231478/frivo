@@ -288,6 +288,79 @@ describe("com conferência: vale na hora, sem sinal", () => {
   });
 });
 
+describe("ficha sem marca ou modelo: a visita completa", () => {
+  const semEtiqueta = (extra: Record<string, unknown> = { marca: null, modelo: null }) => {
+    ajustar = (r) => ({ ...r, execucao: { ...r.execucao, equipamentos: r.execucao.equipamentos.map((q: any) => ({ ...q, equipamento: { ...q.equipamento, ...extra } })) } });
+  };
+  /** Só a tela do equipamento (sem abrir a ficha) */
+  async function abrirEquipamento(equipamentoId: string | null = "eqA") {
+    const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
+    const { VistaOs } = await import("@/components/tecnico/execucao");
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: USUARIO, config: CONFIG_APP_PADRAO, motorPronto: motor, children: createElement(VistaOs, { atividadeId: "aA", equipamentoId }) })); });
+    await esperarAte(() => !!$(equipamentoId ? "[data-abrir-ficha]" : "[data-lista-equipamentos]"), "tela aberta");
+    await esperar();
+    online = false;
+  }
+
+  it("diz o que falta, abre a correção pelo Completar e some quando os dois são gravados, sem sinal", async () => {
+    semEtiqueta();
+    await abrirEquipamento();
+    expect(texto($("[data-falta-cadastro] p"))).toBe("Falta a marca e o modelo no cadastro");
+    await clicar($("[data-completar-cadastro]"));
+    await digitar($("[data-corrigir-marca]"), "Marca Fria");
+    await digitar($("[data-corrigir-modelo]"), "MF-12");
+    await clicar($("[data-corrigir-salvar]"));
+    expect((await filaCorrecoes())[0].dados).toEqual({ campos: { marca: "Marca Fria", modelo: "MF-12" } });
+    await esperarAte(() => !$("[data-falta-cadastro]"), "aviso some");
+  });
+
+  it("etiqueta ilegível: um toque avisa o escritório, a visita segue e nada é inventado, sem sinal", async () => {
+    correcao = null; // vale também com a correção do cadastro desligada: é aviso, não correção
+    semEtiqueta();
+    await abrirEquipamento();
+    await clicar($("[data-etiqueta-ilegivel]"));
+    await esperarAte(() => !$("[data-etiqueta-ilegivel]"), "botão some");
+    expect(texto($("[data-falta-cadastro] p"))).toBe("Etiqueta ilegível: aviso ao escritório");
+    const ops = (await motor.banco.fila()).filter((o: any) => o.tipo === "etiquetaIlegivel");
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({ atividadeId: "aA", equipamentoId: "eqA" });
+    expect("dados" in ops[0]).toBe(false);
+  });
+
+  it("na lista da OS, o cartão do equipamento também diz", async () => {
+    semEtiqueta({ modelo: null });
+    await abrirEquipamento(null);
+    expect(texto($("[data-lista-equipamentos] [data-falta-cadastro]"))).toBe("Falta o modelo no cadastro");
+  });
+
+  it("só sugere: depois de enviar, o aviso espera o escritório e não pede de novo", async () => {
+    correcao = { modo: "SUGERE" };
+    semEtiqueta({ marca: "N/I" });
+    await abrirEquipamento();
+    expect(texto($("[data-falta-cadastro] p"))).toBe("Falta a marca no cadastro");
+    await clicar($("[data-completar-cadastro]"));
+    await digitar($("[data-corrigir-marca]"), "Marca Fria");
+    await clicar($("[data-corrigir-salvar]"));
+    await esperarAte(() => !!$("[data-cadastro-sugerido]"), "aguardando");
+    expect($("[data-completar-cadastro]")).toBeNull();
+  });
+
+  it("completa, retrato antigo (sem os campos) e correção desligada: sem aviso ou sem botão", async () => {
+    await abrirEquipamento();
+    expect($("[data-falta-cadastro]")).toBeNull();
+    act(() => root.unmount()); document.body.innerHTML = ""; online = true;
+    semEtiqueta({ marca: undefined, modelo: undefined });
+    await motor.baixarRetrato("aA"); await abrirEquipamento();
+    expect($("[data-falta-cadastro]")).toBeNull();
+    act(() => root.unmount()); document.body.innerHTML = ""; online = true;
+    correcao = null; semEtiqueta();
+    await motor.baixarRetrato("aA"); await abrirEquipamento();
+    expect($("[data-falta-cadastro]")).toBeTruthy();
+    expect($("[data-completar-cadastro]")).toBeNull();
+  });
+});
+
 describe("só sugere (SUGERE)", () => {
   it("vai como sugestão: o cadastro na tela fica como está e a ficha diz que aguarda o escritório", async () => {
     correcao = { modo: "SUGERE" };

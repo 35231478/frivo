@@ -149,6 +149,60 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     expect(emails.enviados).toHaveLength(0);
   });
 
+  it("técnico faltou, um para cada visita: vai cada uma para o seu; a sem hora segue sem hora; o cliente só é avisado quando marcado", async () => {
+    const v9 = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00"), duracaoMin: 60 });
+    const semHora = await visita({ tecnicoId: "tAna", dataAgendada: br("12:00"), semHorario: true });
+    const r = await lote({ acao: "trocar-tecnico", ids: [v9, semHora], de: "tAna", destinos: { [v9]: "tBia", [semHora]: "tBia" }, avisarClientes: true });
+    expect(r.json.itens.map((i: any) => i.ok)).toEqual([true, true]);
+    const d = await prisma.atividadeOs.findUnique({ where: { id: semHora }, select: { tecnicoId: true, semHorario: true } });
+    expect(d).toEqual({ tecnicoId: "tBia", semHorario: true });
+    expect(emails.enviados.map((e: any) => [e.tipo, e.variaveis.data_visita]).sort()).toEqual([
+      ["VISITA_OUTRO_TECNICO", "segunda-feira, 15/03/2027"], ["VISITA_OUTRO_TECNICO", "segunda-feira, 15/03/2027 às 09:00"],
+    ]);
+    // O técnico de outra empresa não existe; a visita sem quem entra é recusada
+    expect((await lote({ acao: "trocar-tecnico", ids: [v9], de: "tBia", destinos: { [v9]: "tFora" } })).status).toBe(404);
+    expect((await lote({ acao: "trocar-tecnico", ids: [v9, semHora], de: "tBia", destinos: { [v9]: "tAna" } })).status).toBe(400);
+  });
+
+  it("chuva: o próximo dia útil pula o fim de semana; o motivo vai no Histórico e no e-mail", async () => {
+    const { GET } = await import("@/app/api/despacho/proximo-dia/route");
+    const dia = async (depois: string) => (await (await GET(new NextRequest(`http://localhost/api/despacho/proximo-dia?depois=${depois}`))).json()).dia;
+    expect(await dia("2027-03-12")).toBe("2027-03-15"); // sexta → segunda
+    expect(await dia("x") > new Date().toISOString().slice(0, 10)).toBe(true);
+    const v = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00"), duracaoMin: 60 });
+    expect((await lote({ acao: "remarcar", ids: [v], dia: AMANHA, motivo: " Chuva ", avisarClientes: true })).json.itens[0].ok).toBe(true);
+    const textos = (await historico(v)).map((x: any) => x.detalhes).join(" | ");
+    expect(textos).toContain("pela lista de Atividades (motivo: Chuva)");
+    expect(textos).toContain("Motivo: Chuva.");
+    expect(emails.enviados[0].dados).toContainEqual({ rotulo: "Motivo", valor: "Chuva" });
+  });
+
+  it("quem pode cobrir: só quem é apto e trabalha; duas no mesmo horário não vão para a mesma pessoa; empresa e permissão", async () => {
+    const pedir = async (corpo: unknown) => {
+      const mod = await import("@/app/api/despacho/quem-pode/route");
+      const res: Response = await mod.POST(new NextRequest("http://localhost/api/despacho/quem-pode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }));
+      return { status: res.status, json: await res.json().catch(() => null) };
+    };
+    const a = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00"), duracaoMin: 60 });
+    const b = await visita({ tecnicoId: "tAna", dataAgendada: br("09:30"), duracaoMin: 60 });
+    const comecou = await visita({ tecnicoId: "tAna", dataAgendada: br("08:00"), status: "EM_ANDAMENTO" });
+    const fora = await visita({ tecnicoId: "tFora", dataAgendada: br("10:00") }, { empresaId: "e2", clienteId: "cX", unidadeId: "unX" });
+    const r = await pedir({ ids: [a, b, comecou, fora], exceto: "tAna" });
+    expect(r.json.itens.map((i: any) => i.id)).toEqual([a, b]);
+    const nomes = r.json.itens[0].opcoes.map((o: any) => o.id);
+    expect(nomes).toContain("tBia");
+    expect(nomes).not.toContain("tAna");
+    expect(nomes).not.toContain("tFora");
+    const sugeridos = r.json.itens.map((i: any) => i.sugerido).filter(Boolean);
+    expect(sugeridos.length).toBeGreaterThan(0);
+    expect(new Set(sugeridos).size).toBe(sugeridos.length);
+    await prisma.tecnico.update({ where: { id: "tBia" }, data: { statusColaborador: "FERIAS" } });
+    expect((await pedir({ ids: [a], exceto: "tAna" })).json.itens[0].opcoes.map((o: any) => o.id)).not.toContain("tBia");
+    await prisma.tecnico.update({ where: { id: "tBia" }, data: { statusColaborador: "ATIVO" } });
+    como(montarPermissoes({ ordens: ["visualizar"] }));
+    expect((await pedir({ ids: [a], exceto: "tAna" })).status).toBe(403);
+  });
+
   it("quem saiu recebe UM aviso com as visitas do lote; Mover mesmo assim atualiza o mesmo aviso; visita que não trocou não conta", async () => {
     vi.useFakeTimers({ now: br("07:00"), toFake: ["Date"] });
     try {
@@ -256,6 +310,19 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     expect(ok.json.itens[0].ok).toBe(true);
     expect((await prisma.atividadeOs.findUnique({ where: { id: a } })).dataAgendada.toISOString()).toBe(br("10:30", AMANHA).toISOString());
     expect((await historico(a))[0].detalhes).toMatch(/com conflito confirmado/);
+  });
+
+  it("duas pessoas (24/12): remarcar em lote não passa por cima da visita que outra pessoa já mudou; as outras vão", async () => {
+    const mudou = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00") });
+    const igual = await visita({ tecnicoId: "tBia", dataAgendada: br("10:00") });
+    const semHora = await visita({ tecnicoId: "tBia", dataAgendada: br("08:00"), semHorario: true });
+    const naTela = { [mudou]: { dia: DIA, hora: "09:00" }, [igual]: { dia: DIA, hora: "10:00" }, [semHora]: { dia: DIA, hora: null } };
+    await prisma.atividadeOs.update({ where: { id: mudou }, data: { dataAgendada: br("15:00") } });
+    const r = await lote({ acao: "remarcar", ids: [mudou, igual, semHora], dia: AMANHA, hora: "13:00", naTela, confirmarConflito: true });
+    const porId = Object.fromEntries(r.json.itens.map((i: any) => [i.id, i]));
+    expect(porId[mudou]).toMatchObject({ ok: false, motivo: "Visita alterada por outra pessoa. Atualize a lista e tente de novo." });
+    expect([porId[igual].ok, porId[semHora].ok]).toEqual([true, true]);
+    expect((await prisma.atividadeOs.findUnique({ where: { id: mudou } })).dataAgendada.toISOString()).toBe(br("15:00").toISOString());
   });
 
   it("sem horário marcado pede a hora; sem dia, recusa; sem ordens › editar, 403", async () => {

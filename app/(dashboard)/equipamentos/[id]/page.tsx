@@ -1,3 +1,5 @@
+import { ehAvisoDeEtiqueta } from "@/lib/equipamento/etiqueta-ilegivel";
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import type { Metadata } from "next";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { notFound } from "next/navigation";
@@ -5,6 +7,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { EquipamentoPerfil } from "@/components/equipamentos/equipamento-perfil";
+import { trocasDoEquipamento } from "@/lib/equipamento/trocar-server";
 import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
 import { ligacoesDoEquipamento } from "@/lib/equipamento-externa-server";
 import { visaoGeralDoEquipamento } from "@/lib/equipamento/visao-geral-server";
@@ -110,20 +113,25 @@ export default async function EquipamentoPerfilPage({
   // A32: a Visão geral, com os mesmos dados da ficha do app (os valores só com Financeiro › Visualizar)
   const visaoGeral = await visaoGeralDoEquipamento(empresaId, id, { permissoes: session.user.permissoes, role: session.user.role });
   // A24/A30: os dados deste cadastro alterados em campo, ainda a conferir (o aviso leva a Conferir cadastro)
-  const alteracoesPendentes = await prisma.equipamentoAlteracaoCampo.count({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" } });
+  const aConferir = await prisma.equipamentoAlteracaoCampo.findMany({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" }, select: { origem: true } });
+  const alteracoesPendentes = aConferir.length;
+  // Trocar por outro: as duas fichas apontam uma para a outra
+  const trocas = await trocasDoEquipamento(empresaId, id);
   // GER-05: "Garantia vencendo" nos dias de aviso da empresa
   const prazos = await prazosAvisoDaEmpresa(empresaId);
 
   // Como no Field: a ficha abre num painel por cima da lista (pela lista, a rota interceptada; por um link, a lista vem
   // por baixo). O X e o Esc voltam à lista.
-  const tituloPainel = equipamento.nome || `${equipamento.marca} ${equipamento.modelo}`;
+  const tituloPainel = nomeOuFabricante(equipamento);
   return (
     <PainelSobreLista titulo={tituloPainel} rotaLista={ROTA_LISTA_EQUIPAMENTOS}>
     <EquipamentoPerfil
       avisoGarantiaDias={prazos.garantiaEquipamento}
       visaoGeral={visaoGeral}
       ligacoes={ligacoes}
+      trocas={trocas}
       alteracoesPendentes={alteracoesPendentes}
+      soEtiquetaIlegivel={alteracoesPendentes > 0 && aConferir.every(ehAvisoDeEtiqueta)}
       indicadores={indicadores}
       equipamento={equipamento as any}
       tipoNome={tipoNome}

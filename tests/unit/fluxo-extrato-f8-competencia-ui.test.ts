@@ -129,6 +129,34 @@ describe("F8: a tela da competência", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("Editar lançamento(s): apagado sem seleção; com receita e despesa, a edição em lote das listas, cada conta uma vez", async () => {
+    const conta2 = linha("cr-r1~RENEGOCIADA~x", { valor: -900 });
+    await montar({ linhas: [...props.linhas, conta2, linha("cr-r9", { encargo: true })] });
+    expect($$("[data-barra-selecao] button").map(txt)).toEqual(["Editar lançamento(s)", "Excluir lançamento(s)"]);
+    expect($<HTMLButtonElement>("[data-editar-selecionados]")!.disabled).toBe(true);
+    await clicar($("[data-selecao-pagina]"));
+    await clicar($("[data-editar-selecionados]"));
+    const form = $('[data-form-lote="editar"]')!;
+    for (const r of ["Cliente", "Fornecedor", "Categoria das receitas", "Categoria das despesas", "Data de competência", "Centro de custo", "Observações"]) expect(txt(form)).toContain(r);
+    const salvar = $<HTMLButtonElement>("[data-confirmar-lote]")!;
+    expect([txt(salvar), salvar.disabled]).toEqual(["Salvar (2)", true]);
+    await escrever($<HTMLTextAreaElement>("[data-observacao-lote]")!, "Conferido");
+    await clicar(salvar);
+    expect(fetchMock.mock.calls.filter(([, o]) => o?.method === "PUT").map(([u, o]) => [u, JSON.parse(o.body)])).toEqual([
+      ["/api/contas-receber/r1", { observacao: "Conferido" }], ["/api/contas-pagar/p1", { observacao: "Conferido" }],
+    ]);
+    expect(nav.refresh).toHaveBeenCalled();
+    expect($('[data-form-lote="editar"]')).toBeNull();
+  });
+
+  it("Editar lançamento(s) com uma conta só abre o Editar dela", async () => {
+    await montar({ podeVerPagar: false });
+    await clicar($("[data-selecao-pagina]"));
+    await clicar($("[data-editar-selecionados]"));
+    expect($('[data-form-lote="editar"]')).toBeNull();
+    expect($("[data-painel-comum]")?.getAttribute("data-nivel")).toBe("editar");
+  });
+
   it("Ações da linha: Editar lançamento da receita abre o painel comum; sem a permissão da lista, a linha não abre nem exclui", async () => {
     await montar({ podeVerPagar: false });
     const menus = $$('[data-tabela-competencia] button[aria-label="Ações do lançamento"]');

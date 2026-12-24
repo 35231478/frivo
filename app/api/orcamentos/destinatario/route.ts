@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const [unidades, contatos, cliente, atrasado] = await Promise.all([
     prisma.unidade.findMany({
       where: { empresaId, clienteId, ...(manter.length ? { OR: [{ ativo: true }, { id: { in: manter } }] } : { ativo: true }) },
-      select: { id: true, nome: true, principal: true, cidade: true, estado: true, ativo: true },
+      select: { id: true, nome: true, principal: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, cnpj: true, razaoSocial: true, ativo: true },
       orderBy: [{ principal: "desc" }, { nome: "asc" }],
     }),
     prisma.contatoCliente.findMany({

@@ -58,6 +58,12 @@ export function filtroDeHoje(guardado: string | null | undefined, hoje: string):
   } catch { return null; }
 }
 
+/** A lista já foi usada hoje (mesmo que a pessoa tenha limpado os filtros)? Então "Abrir com" não entra por cima. */
+export function usadaHoje(guardado: string | null | undefined, hoje: string): boolean {
+  if (!guardado) return false;
+  try { return (JSON.parse(guardado) as Partial<FiltroLembrado> | null)?.dia === hoje; } catch { return false; }
+}
+
 /** A lista abriu "limpa" (sem nenhum parâmetro, fora os de `navegacao`)? Só então o lembrado entra. */
 export function abriuLimpa(query: string, navegacao: readonly string[] = []): boolean {
   const p = new URLSearchParams(query);
@@ -70,5 +76,15 @@ export function comNavegacao(salvo: string, atual: string, navegacao: readonly s
   const p = new URLSearchParams(salvo);
   const a = new URLSearchParams(atual);
   for (const k of comSempre(navegacao)) { const v = a.get(k); if (v !== null) p.set(k, v); }
+  return p.toString();
+}
+
+/**
+ * A query sem o que já vem no link da tela: o "Fluxo mensal" do catálogo abre com `visao=mensal&ano=2026`, e isso é a
+ * tela limpa, não um filtro que a pessoa escolheu. O valor diferente do padrão (outro ano) fica.
+ */
+export function semOPadrao(query: string, padrao: Readonly<Record<string, string>>): string {
+  const p = new URLSearchParams(query);
+  for (const [k, v] of Object.entries(padrao)) if (p.get(k) === v && p.getAll(k).length === 1) p.delete(k);
   return p.toString();
 }

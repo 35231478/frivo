@@ -139,6 +139,39 @@ function JanelaConfig({ painel, aoFechar, aoSalvar }: { painel: PainelCustos; ao
   );
 }
 
+/** Janela do limite de gasto da IA de uma empresa */
+function JanelaLimiteIa({ linha, aoFechar, aoSalvar }: { linha: LinhaCustos; aoFechar: () => void; aoSalvar: () => void }) {
+  const [valor, setValor] = useState(linha.limiteIa?.proprio ? textoNumero(linha.limiteIa.limiteUsd) : "");
+  const [erro, setErro] = useState<string>();
+  const [enviando, setEnviando] = useState(false);
+  async function salvar() {
+    setEnviando(true);
+    try {
+      const r = await fetch(`/api/admin/assinaturas/custos/limite-ia/${linha.empresaId}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ valor }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(j.erros?.valor); if (!j.erros) toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
+      toast("Limite salvo.");
+      aoSalvar();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
+  }
+  return (
+    <Modal aberto onFechar={aoFechar} titulo="Limite da Frivo IA" tamanho="sm">
+      <div className="space-y-4" data-janela-limite-ia>
+        <p className="text-sm text-ink-muted">{linha.nome}</p>
+        <FormField label="Limite por mês (US$)" error={erro} hint="Em branco, o padrão do sistema. Com 0, a IA da empresa fica parada.">
+          <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} data-limite-ia-valor />
+        </FormField>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn-secondary" disabled={enviando} onClick={aoFechar}>Cancelar</button>
+          <button type="button" className="btn-primary" disabled={enviando} onClick={salvar} data-salvar-limite-ia>Salvar</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 /** Quanto custa cada empresa: custo, receita e margem no mês, preços e aviso (aba Custos do painel do dono) */
 export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
   const [painel, setPainel] = useState<PainelCustos | null>(inicial ?? null);
@@ -157,6 +190,7 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
   }, [aberta]);
   const [editando, setEditando] = useState<PrecoTela | null>(null);
   const [configAberta, setConfigAberta] = useState(false);
+  const [limitando, setLimitando] = useState<LinhaCustos | null>(null);
 
   const carregar = useCallback(async (m: string) => {
     setErro(null);
@@ -228,7 +262,14 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
                       <div className="font-medium text-ink truncate">{l.nome}</div>
                       <div className="text-xs text-ink-muted">{l.rotulo}{l.planoNome ? ` · ${l.planoNome}` : ""}{!l.ativa && " · inativa"}</div>
                     </div>
-                    {l.margem.aviso && <StatusPill tom="atrasado" tamanho="sm" data-pill-aviso>Acima do aviso</StatusPill>}
+                    <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                      {l.limiteIa && l.limiteIa.fase !== "livre" && (
+                        <StatusPill tom={l.limiteIa.fase === "acabou" ? "atrasado" : "atencao"} tamanho="sm" data-pill-limite-ia={l.limiteIa.fase}>
+                          {l.limiteIa.fase === "acabou" ? "IA no limite" : `IA em ${l.limiteIa.pct}%`}
+                        </StatusPill>
+                      )}
+                      {l.margem.aviso && <StatusPill tom="atrasado" tamanho="sm" data-pill-aviso>Acima do aviso</StatusPill>}
+                    </span>
                   </div>
                   <div><span className="md:hidden text-xs text-ink-muted">Custo: </span><CustoTotal l={l} /></div>
                   <div className="tabular-nums"><span className="md:hidden text-xs text-ink-muted">Receita: </span>{brl(l.receita)}</div>
@@ -236,6 +277,18 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
                   <div className="tabular-nums" data-parte-linha><span className="md:hidden text-xs text-ink-muted">Da mensalidade: </span>{l.margem.partePct === null ? "—" : <>{l.margem.parcial && <span className="text-xs text-ink-muted">pelo menos </span>}{pct(l.margem.partePct)}</>}</div>
                   <div className="hidden md:flex justify-end"><ChevronDown className={`w-4 h-4 text-ink-subtle transition-transform ${aberto ? "rotate-180" : ""}`} /></div>
                 </button>
+                {aberto && l.limiteIa && (
+                  <div className="mx-4 my-2 flex items-center gap-2 text-sm" data-limite-ia-empresa={l.empresaId}>
+                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-ink-muted">
+                      <span className="inline-flex items-center gap-1 text-ink">Limite da Frivo IA
+                        <Dica rotulo="Limite da Frivo IA" texto="Em 80%, a empresa recebe um aviso no sino. Em 100%, a IA para até o mês virar; as telas seguem." /></span>
+                      <span className="tabular-nums">{usd(Math.round(l.limiteIa.usadoUsd * 100) / 100)} de {usd(l.limiteIa.limiteUsd)} · {l.limiteIa.pct}%{!l.limiteIa.proprio && " · padrão"}</span>
+                    </span>
+                    <button type="button" className="btn-secondary !px-2 !py-1" onClick={() => setLimitando(l)} aria-label={`Editar o limite da Frivo IA de ${l.nome}`} data-editar-limite-ia>
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
                 {aberto && (
                   <ul className="px-4 pb-3 grid gap-1.5 text-sm" data-itens-custo={l.empresaId}>
                     {l.itens.map((i) => {
@@ -291,6 +344,7 @@ export function CustosDono({ inicial }: { inicial?: PainelCustos }) {
       </div>
 
       {editando && <JanelaPreco preco={editando} aoFechar={() => setEditando(null)} aoSalvar={() => { setEditando(null); void carregar(mes); }} />}
+      {limitando && <JanelaLimiteIa linha={limitando} aoFechar={() => setLimitando(null)} aoSalvar={() => { setLimitando(null); void carregar(mes); }} />}
       {configAberta && <JanelaConfig painel={painel} aoFechar={() => setConfigAberta(false)} aoSalvar={() => { setConfigAberta(false); void carregar(mes); }} />}
     </section>
   );

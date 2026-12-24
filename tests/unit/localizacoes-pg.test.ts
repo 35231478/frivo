@@ -75,6 +75,19 @@ describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
+  it("a lista abre das mais novas para as mais antigas, e a logo do cliente vem pelo endereço, só na tela", async () => {
+    const { carregarLocalizacoes } = await import("@/lib/localizacoes/lista-server");
+    await prisma.unidade.update({ where: { id: "l1" }, data: { criadoEm: new Date("2026-01-01T12:00:00Z") } });
+    await prisma.unidade.update({ where: { id: "l2" }, data: { criadoEm: new Date("2026-02-01T12:00:00Z") } });
+    const nomes = async (sp: Record<string, string> = {}) => (await carregarLocalizacoes("e1", sp)).linhas.map((l) => l.nome);
+    expect(await nomes()).toEqual(["Depósito", "Matriz"]);
+    expect(await nomes({ ordem: "criadoEm", dir: "asc" })).toEqual(["Matriz", "Depósito"]);
+    expect((await carregarLocalizacoes("e1", {})).linhas[0].clienteLogo).toBeNull();
+    await prisma.cliente.update({ where: { id: "c1" }, data: { logo: "data:image/png;base64,AAAA" } });
+    expect((await carregarLocalizacoes("e1", {})).linhas[0].clienteLogo).toMatch(/^\/api\/clientes\/c1\/logo\?v=\d+$/);
+    expect((await carregarLocalizacoes("e1", {}, { tudo: true })).linhas[0].clienteLogo).toBeNull();
+  });
+
   it("a ficha: os vínculos que o perfil vê; de outra empresa, nada", async () => {
     const { carregarLocal } = await import("@/lib/localizacoes/ficha-server");
     const tudo = { equipamentos: true, contratos: true, pmoc: true, projetos: true };

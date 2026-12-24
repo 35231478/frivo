@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { analiseVertical, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
 import {
-  COLUNAS_RESUMO_CENTROS, SUB_DRE_CENTROS, SUB_VISAO_CENTROS, hrefDreCentros, tituloDreCentros, type ColunaCentro, type ResumoCentro,
+  COLUNAS_RESUMO_CENTROS, LINHA_DO_RESUMO, SUB_DRE_CENTROS, SUB_VISAO_CENTROS, hrefDreCentros, hrefValorDreCentros, tituloDreCentros, type ColunaCentro, type ResumoCentro,
 } from "@/lib/financeiro/dre-centros";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
@@ -18,6 +18,7 @@ import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 import { FaixaPilulas } from "@/components/relatorios/pilulas-filtro";
 import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { GavetaLancamentosDoValor, ValorClicavel } from "@/components/relatorios/lancamentos-valor";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface DreCentrosViewProps {
@@ -37,13 +38,14 @@ const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-
 /**
  * DRE por centro de custo (lib/financeiro/dre-centros.ts), no visual da DRE: o período (o mesmo seletor das listas),
  * o resultado de cada centro (ou obra) e a DRE com um centro por coluna e o total no fim, que abre os grupos e as
- * categorias. O Exportar leva as duas tabelas (PDF, planilha e CSV).
+ * categorias. Cada valor abre os lançamentos que o formam. O Exportar leva as duas tabelas (PDF, planilha e CSV).
  */
 export function DreCentrosView(p: DreCentrosViewProps) {
   const router = useRouter();
   const sp = useSearchParams();
   const base = p.base ?? "competencia", caixa = base === "caixa", filtros = p.filtros ?? [], titulo = tituloDreCentros(base);
   const [av, setAv] = useState(false);
+  const [valorAberto, setValorAberto] = useState<string | null>(null);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const secoes = p.linhas.flatMap((l) => (l.tipo === "secao" ? [l.secao] : []));
@@ -51,7 +53,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
   const temOQueAbrir = secoes.some((s) => s.grupos.length > 0);
   const tudo = () => new Set<string>([...secoes.map((s) => s.id), ...secoes.flatMap((s) => s.grupos.map((g) => g.id))]);
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
-  const colunas = [...p.colunas.map((c, i) => ({ i, rotulo: c.nome, inativo: !c.ativo })), { i: p.colunas.length, rotulo: "Total", inativo: false }];
+  const colunas = [...p.colunas.map((c, i) => ({ i, id: c.id, rotulo: c.nome, inativo: !c.ativo })), { i: p.colunas.length, id: "total", rotulo: "Total", inativo: false }];
   const total = p.colunas.length;
   const params = { mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null, regime: base, filtros: filtrosParaUrl(filtros) };
 
@@ -62,11 +64,14 @@ export function DreCentrosView(p: DreCentrosViewProps) {
     router.push(`${hrefDreCentros()}${s ? `?${s}` : ""}`);
   };
 
-  const celulas = (valores: ValoresDre, chave: string, destaque?: boolean) => colunas.map((c) => (
+  /** O valor que cada linha do resumo tira da DRE: só abre quando é o da linha (o total fora de Configurar DRE não abre) */
+  const valorDaLinha = (id: string | undefined, i: number) => { const l = id ? p.linhas.find((x) => (x.tipo === "secao" ? x.secao.id : x.id) === id) : null; return l ? (l.tipo === "secao" ? l.secao.valores[i] : l.valores[i]) : null; };
+
+  const celulas = (valores: ValoresDre, chave: string, rotulo: string, destaque?: boolean) => colunas.map((c) => (
     <Fragment key={`${chave}-${c.i}`}>
       <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === total && "bg-surface-alt/60")}
         data-coluna={c.i} data-valor-dre data-total-preso={c.i === total ? "" : undefined}>
-        {valorSemMoeda(valores[c.i])}
+        <ValorClicavel valor={valores[c.i]} texto={valorSemMoeda(valores[c.i])} rotulo={`${rotulo}, ${c.rotulo}`} onAbrir={() => setValorAberto(hrefValorDreCentros(params, chave, c.id))} />
       </td>
       {av && <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
     </Fragment>
@@ -77,14 +82,14 @@ export function DreCentrosView(p: DreCentrosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-dre-centros>
-      <CabecalhoRelatorio id={caixa ? "visao-caixa-centro" : "dre-centro-custo"} titulo={titulo} sub={caixa ? SUB_VISAO_CENTROS : SUB_DRE_CENTROS} />
+      <CabecalhoRelatorio id={caixa ? "visao-caixa-centro" : "dre-centro-custo"} titulo={titulo} sub={caixa ? SUB_VISAO_CENTROS : SUB_DRE_CENTROS}
+        acoes={<ExportarRelatorio href={(f) => hrefDreCentros(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-dre-centros>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={caixa ? "Data da baixa" : "Competência"} dica={caixa ? "Pela data em que o dinheiro entrou ou saiu, como a Visão de caixa." : "Pela data de competência dos lançamentos, como a DRE."} />
         <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
           <input type="checkbox" checked={av} onChange={(e) => setAv(e.target.checked)} data-analise-vertical /> Análise vertical
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefDreCentros(params, f)} /></div>
       </div>
 
       <FaixaPilulas filtros={filtros} navegar={navegar} />
@@ -119,11 +124,13 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                         {col.rotulo}{col.inativo && <span className="ml-1.5 text-xs text-ink-subtle">(inativo)</span>}
                       </th>
                       {COLUNAS_RESUMO_CENTROS.map((c) => {
-                        const v = r[c.chave];
+                        const v = r[c.chave], linha = LINHA_DO_RESUMO[c.chave];
                         return (
                           <td key={c.chave} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", typeof v === "number" && v < 0 && (c.chave === "lucroBruto" || c.chave === "resultadoLiquido" || c.tipo === "percentual") && "text-atrasado")}
                             data-resumo={c.chave}>
-                            {c.tipo === "percentual" ? pct(v) : v === null ? "–" : valorSemMoeda(v)}
+                            {c.tipo === "percentual" ? pct(v) : v === null ? "–" : linha && valorDaLinha(linha, col.i) === v
+                              ? <ValorClicavel valor={v} texto={valorSemMoeda(v)} rotulo={`${c.titulo}, ${col.rotulo}`} onAbrir={() => setValorAberto(hrefValorDreCentros(params, linha, col.id))} />
+                              : valorSemMoeda(v)}
                           </td>
                         );
                       })}
@@ -174,7 +181,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                   return (
                     <tr key={l.id} className="bg-surface-alt/40 font-semibold" data-resultado-dre={l.resultado}>
                       <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 max-sm:px-2 py-2 font-[inherit] sm:whitespace-nowrap text-ink max-sm:text-xs">{l.rotulo}</th>
-                      {celulas(l.valores, l.id, true)}
+                      {celulas(l.valores, l.id, l.rotulo, true)}
                     </tr>
                   );
                 }
@@ -190,7 +197,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                           </button>
                         ) : <span className="text-ink max-sm:block max-sm:pl-4 sm:pl-[1.375rem]">{s.rotulo}</span>}
                       </th>
-                      {celulas(s.valores, s.id)}
+                      {celulas(s.valores, s.id, s.rotulo)}
                     </tr>
                     {aberto && s.grupos.map((g) => {
                       const gAberto = abertos.has(g.id);
@@ -202,12 +209,12 @@ export function DreCentrosView(p: DreCentrosViewProps) {
                                 {gAberto ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />} {g.rotulo}
                               </button>
                             </th>
-                            {celulas(g.valores, g.id)}
+                            {celulas(g.valores, g.id, g.rotulo)}
                           </tr>
                           {gAberto && g.categorias.map((c) => (
                             <tr key={c.id} data-categoria-dre={c.rotulo}>
                               <th scope="row" className="sticky left-0 z-10 bg-white text-left font-normal text-ink-muted max-sm:pl-8 max-sm:pr-2 sm:pl-[4.25rem] sm:pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">{c.rotulo}</th>
-                              {celulas(c.valores, c.id)}
+                              {celulas(c.valores, c.id, c.rotulo)}
                             </tr>
                           ))}
                         </Fragment>
@@ -220,6 +227,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
           </table>
         </div>
       </div>
+      <GavetaLancamentosDoValor url={valorAberto} onFechar={() => setValorAberto(null)} />
     </div>
   );
 }

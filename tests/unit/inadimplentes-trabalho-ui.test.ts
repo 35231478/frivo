@@ -307,6 +307,36 @@ describe("Inadimplentes: as ações", () => {
     expect([...modal.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((c) => c.checked)).toEqual([true, false]);
   });
 
+  it("Marcar como perda as contas marcadas: uma chamada por conta; a do boleto emitido fica de fora, com o motivo", async () => {
+    const chamadas: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { chamadas.push([url, init?.method, init?.body]); return new Response("{}", { status: 200 }); }));
+    await montar({ analise: analisarInadimplentes([conta("cr-1", {}), conta("cr-2", { boletoStatus: "EMITIDO" }), conta("cr-5", { valorRecebido: 400 })], AGORA) });
+    const botao = () => $<HTMLButtonElement>('[data-perda-marcadas="a"]')!;
+    expect(botao().disabled).toBe(true);
+    await clicar($("[data-marcar-cliente=a]"));
+    await clicar(botao());
+    // 1.000,00 da cr-1 e os 600,00 que faltam da cr-5
+    expect(txt($("[data-texto-perda-lote]"))).toContain("2 contas: R$ 1.600,00 saem do a receber e passam a perda.");
+    expect(txt($("[data-ficam-de-fora]"))).toContain("1 conta continua a receber:CR-2 · ");
+    await clicar($("[data-confirmar-perda-lote]"));
+    await esperar();
+    expect(semPreferencias(chamadas).map(([u, m]: any) => [u, m]).sort()).toEqual([["/api/contas-receber/cr-1/perda", "POST"], ["/api/contas-receber/cr-5/perda", "POST"]]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect($("[data-perda-em-lote]")).toBeNull();
+  });
+
+  it("Marcar como perda com recusa: a recusada fica na janela com o motivo; as outras viram perda", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("cr-5") ? new Response(JSON.stringify({ erro: "Novembro de 2026 está fechado." }), { status: 409 }) : new Response("{}", { status: 200 }))));
+    await montar({ analise: analisarInadimplentes([conta("cr-1", {}), conta("cr-5", {})], AGORA) });
+    await clicar($("[data-marcar-cliente=a]"));
+    await clicar($('[data-perda-marcadas="a"]'));
+    await clicar($("[data-confirmar-perda-lote]"));
+    await esperar();
+    expect(txt($("[data-ficam-de-fora]"))).toBe("1 conta continua a receber:CR-5 · Novembro de 2026 está fechado.");
+    expect($("[data-confirmar-perda-lote]")).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("a conta escondida pela faixa não entra na seleção", async () => {
     await montar();
     await clicar($("[data-marcar-cliente=a]"));
@@ -348,7 +378,7 @@ describe("Inadimplentes: as ações", () => {
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(multa, "1.5"); multa.dispatchEvent(new Event("input", { bubbles: true })); });
     await clicar($("[data-salvar-encargos]"));
     await esperar();
-    expect(chamadas).toEqual([["GET", undefined], ["PUT", { BOLETO: { ...E, multaPercentual: 1.5 }, PIX: E }]]);
+    expect(chamadas).toEqual([["GET", undefined], ["PUT", { BOLETO: { ...E, multaPercentual: 1.5 }, PIX: E, antes: { BOLETO: E, PIX: E } }]]);
     expect($("[data-gaveta-cobrancas]")).toBeNull();
     await clicar($("[data-configurar-cobrancas]"));
     await clicar($("[data-cancelar-cobrancas]"));

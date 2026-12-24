@@ -17,6 +17,9 @@ import { CabecalhoRelatorio, useNavegarRelatorio } from "@/components/relatorios
 import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 import { AbrirNivel, BotaoNiveis } from "@/components/relatorios/abrir-nivel";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
+import { hrefDaAnalise } from "@/lib/relatorios/registros";
+import { SEM_CATEGORIA } from "@/lib/financeiro/fluxo-mensal";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface AnaliseCategoriasViewProps {
@@ -88,10 +91,13 @@ function Secao({ titulo, itens, total, tipo, p }: { titulo: string; itens: ItemC
   const marcados = p.filtros.filter((f) => f.marcados), conta = marcados.find((f) => f.id === "conta")?.marcados;
   const abre = marcados.every((f) => f.id === "conta" || f.id === "categoria");
   const link = (i: ItemCategoria) => (abre ? hrefDaCategoria(i, tipo, { ...p.dias, base: p.base, conta: conta?.map((c) => (c === SEM && p.base === "baixa" ? CONTA_EM_BRANCO : c)).join(",") }) : null);
-  const celulas = (x: { valor: number; percentual: number; situacao: ValoresSituacao }) => (
+  /** Os lançamentos do Total: de uma categoria, de um centro de custo dela ou de todas. O nome repetido em duas categorias não abre */
+  const lancamentos = (i?: ItemCategoria, centro?: { centroId: string | null }) => (i && !i.categoriaId && i.nome !== SEM_CATEGORIA ? null
+    : hrefDaAnalise({ periodo: { ...p.periodo, dias: p.dias }, base: p.base, filtros: p.filtros, tipo: tipo === "ENTRADA" ? "receitas" : "despesas", ...(i && { categoria: i.categoriaId }), ...(centro && { centro: centro.centroId }) }));
+  const celulas = (x: { valor: number; percentual: number; situacao: ValoresSituacao }, href: string | null) => (
     <>
       {colunas.map((k) => <td key={k} className={cn(td, k === "vencido" && x.situacao.vencido ? "text-atrasado" : "text-ink-muted")} data-valor={k}>{valorSemMoeda(x.situacao[k])}</td>)}
-      <td className={cn(td, "bg-surface-alt/40 font-medium text-ink")} data-valor="total">{valorSemMoeda(x.valor)}</td>
+      <td className={cn(td, "bg-surface-alt/40 font-medium text-ink")} data-valor="total"><NumeroRegistros href={href} valor={x.valor} texto={valorSemMoeda(x.valor)} /></td>
       <td className={cn(td, "text-ink-muted")} data-valor="percentual">{x.percentual.toLocaleString("pt-BR")}%</td>
     </>
   );
@@ -126,12 +132,12 @@ function Secao({ titulo, itens, total, tipo, p }: { titulo: string; itens: ItemC
                               {href ? <Link href={href} className="hover:text-acento hover:underline" title={`${i.quantidade} ${i.quantidade === 1 ? "lançamento" : "lançamentos"}`}>{i.nome}</Link> : i.nome}
                             </AbrirNivel>
                           </th>
-                          {celulas(i)}
+                          {celulas(i, lancamentos(i))}
                         </tr>
                         {aberta && i.centros.map((c) => (
                           <tr key={c.centroId ?? "sem"} className="hover:bg-surface-alt/40" data-centro-analise={c.nome}>
                             <th scope="row" className={cn(nome, "pl-9 pr-3 font-normal text-ink-muted")}>{c.nome}</th>
-                            {celulas(c)}
+                            {celulas(c, lancamentos(i, c))}
                           </tr>
                         ))}
                       </Fragment>
@@ -139,7 +145,7 @@ function Secao({ titulo, itens, total, tipo, p }: { titulo: string; itens: ItemC
                   })}
                   <tr className="bg-surface-alt/60 font-semibold" data-categoria-analise="total">
                     <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:text-xs">Total</th>
-                    {celulas({ valor: total, percentual: total ? 100 : 0, situacao: soma })}
+                    {celulas({ valor: total, percentual: total ? 100 : 0, situacao: soma }, lancamentos())}
                   </tr>
                 </tbody>
               </table>

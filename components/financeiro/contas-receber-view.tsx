@@ -21,9 +21,9 @@ import { EmitirNfeLote } from "@/components/fiscal/emitir-nfe-lote";
 import { dicaDaParte, type ParteReceber } from "@/lib/financeiro/rateio-parte";
 import { motivoSelecaoInvalida } from "@/lib/financeiro/renegociacao";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { AVISO_PENDENTE, CARDS_EM_ABERTO, DIAS_SEM_AVISO, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
+import { AVISO_PENDENTE, CARDS_EM_ABERTO, contaDeFatura, DIAS_SEM_AVISO, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import type { PedidoNaTela } from "@/lib/financeiro/boleto-pedido";
-import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
+import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, textoDoProblema } from "@/lib/financeiro/boleto-problema";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
 import { venceuOuVenceHoje } from "@/lib/financeiro/vencimento-hoje";
 import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
@@ -43,7 +43,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Paperclip, Printer, Receipt, RefreshCw, Repeat, ScanLine, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Paperclip, Printer, Receipt, RefreshCw, Repeat, ScanLine, X } from "lucide-react";
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -242,13 +242,13 @@ function ContasReceberCorpo({
   const [renegociando, setRenegociando] = useState(false);
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
   const listaEscolhidas = podeRenegociar ? selecionadas : [];
-  // Renegociar: nas Ações em lote, apagado com o motivo; no botão ao lado, o porquê aparece ao clicar e some quando a seleção muda
+  // Renegociar: nas Ações em lote, apagado com o motivo; no botão ao lado (apagado sem nada marcado), o porquê aparece ao clicar e some quando a seleção muda
   const [avisoReneg, setAvisoReneg] = useState<string | null>(null);
   useEffect(() => { setAvisoReneg(null); }, [selecionados]);
   const motivoReneg = motivoSelecaoInvalida(listaEscolhidas, { cancelaBoleto: true });
   function renegociar() {
     const motivo = motivoReneg;
-    if (motivo) { setAvisoReneg(listaEscolhidas.length ? motivo : "Selecione as contas que vão para a renegociação."); return; }
+    if (motivo) { setAvisoReneg(motivo); return; }
     setRenegociando(true);
   }
   // NF-e em lote (PR3b): quem tem Financeiro › Emitir NF-e; só a receita original (não a parcela) e não cancelada
@@ -268,7 +268,7 @@ function ContasReceberCorpo({
   const card = filtros.card as CardKey | "";
   const centroPorId = useMemo(() => new Map(centros.map((c) => [c.id, c.nome])), [centros]);
 
-  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoNaTela(statusVisualReceber(c.status, c.dataVencimento)) })), [contas]);
+  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoNaTela(statusVisualReceber(c.status, c.dataVencimento, undefined, contaDeFatura(c))) })), [contas]);
   /** Exporta o FILTRO inteiro (o servidor monta o CSV com o mesmo where da tela). */
   function exportar() {
     baixarPeloLink(`/api/contas-receber/exportar${window.location.search}`);
@@ -400,21 +400,16 @@ function ContasReceberCorpo({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" {...(celular ? { "data-barra-selecao-celular": "" } : { "data-barra-selecao": "" })}>
       <span className="text-ink whitespace-nowrap" data-barra-contagem>{rotuloSelecao(n)}</span>
       {podeRenegociar && (
-        <button type="button" onClick={renegociar} className="font-semibold text-acento hover:underline" data-abrir-renegociar>Renegociar</button>
+        <button type="button" onClick={renegociar} disabled={n === 0} title={n === 0 ? "Selecione as contas" : undefined} className="font-semibold text-acento hover:underline disabled:text-ink-subtle disabled:no-underline disabled:cursor-not-allowed" data-abrir-renegociar>Renegociar</button>
       )}
       {/* Emitir NF-e fica no fim das Ações em lote; aqui, só para quem emite a nota e não tem o lote */}
       {podeNfeLote && !podeLote && n > 0 && (
         <button type="button" onClick={emitirNfeLote} className="font-semibold text-acento hover:underline" data-abrir-nfe-lote>Emitir NF-e</button>
       )}
-      {podeLote && (selecionadas.length > 0
-        ? <AcoesLote emCima lista={{ tipo: "receber", contas: selecionadas }} contaPadraoId={contaPadraoId} onConcluido={() => { limpar(); router.refresh(); }}
+      {podeLote && (
+          <AcoesLote emCima lista={{ tipo: "receber", contas: selecionadas }} contaPadraoId={contaPadraoId} onConcluido={() => { limpar(); router.refresh(); }}
             onRenegociar={podeRenegociar ? renegociar : undefined} motivoRenegociar={motivoReneg} motivoNfe={motivoNfe} onEditar={(id) => abrirComPainel(id, "editar")} onEmitirNfe={podeNfeLote ? emitirNfeLote : undefined} />
-        : (
-          <button type="button" disabled title="Selecione as contas" data-acoes-lote=""
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
-            <Layers className="w-4 h-4" /> Ações em lote <ChevronDown className="w-3.5 h-3.5" />
-          </button>
-        ))}
+      )}
       {/* Sem a tabela (celular) não há a caixa da página para desmarcar tudo */}
       {celular && n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
       {avisoReneg && <span role="alert" className="text-xs text-atencao-texto" data-motivo-escolha>{avisoReneg}</span>}
@@ -451,7 +446,7 @@ function ContasReceberCorpo({
               permissão do Nova receita (lançar conta a receber): "Com ajuda da IA" (a fila de documentos lidos, com o módulo
               Frivo IA; prova de 22/12) e "Por planilha manualmente" */}
           <div className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo>
-            <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
+            <MenuAcoes rotulo="Relatórios" semIcones largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
                 // Na ordem do Conta Azul: os Inadimplentes, a Relação (a tela dela, só do receber, no mês da
@@ -464,7 +459,7 @@ function ContasReceberCorpo({
               )}
             </MenuAcoes>
             {podeCobrar && (
-              <MenuAcoes rotulo="Importar" largura="min-w-64" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
+              <MenuAcoes rotulo="Importar" semIcones largura="min-w-64" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
                 gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
                 {() => (
                   <>
@@ -830,7 +825,7 @@ const temMarcaBoleto = (c: ContaView) => !!problemaDoBoleto(c) || c.boletoStatus
 function MarcaBoleto({ conta }: { conta: ContaView }) {
   const problema = problemaDoBoleto(conta);
   if (problema) {
-    const texto = TEXTO_PROBLEMA[problema];
+    const texto = textoDoProblema(conta, problema);
     return <span title={texto} aria-label={`Boleto com problema: ${texto}`} data-boleto-problema={problema}><Barcode className="w-3.5 h-3.5 text-atrasado" /></span>;
   }
   return conta.boletoStatus === "EMITIDO" ? <Barcode className="w-3.5 h-3.5 text-ok-texto" aria-label="Boleto emitido" /> : null;

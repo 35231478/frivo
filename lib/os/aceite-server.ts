@@ -17,6 +17,7 @@
  *
  * Tudo por empresa. Cada passo deixa uma linha no histórico da OS.
  */
+import { SELECT_ACESSO_DO_AVISO, acessoEncerrado } from "@/lib/portal/avisos-local";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
@@ -31,7 +32,7 @@ import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import {
-  ACAO_ACEITE, ACAO_ACEITE_RESSALVA, ACAO_PEDIDO, ACAO_RECUSA, AVALIACAO_MAX, AVALIACAO_MIN, MSG_JA_CONFIRMADO, MSG_OS_CANCELADA, MSG_OS_NAO_CONCLUIDA, canalDoPedido, caminhoPublicoAceite, mensagemPedido, motivoSemAceite,
+  ACAO_ACEITE, ACAO_ACEITE_RESSALVA, ACAO_PEDIDO, ACAO_RECUSA, MOTIVO_AUSENTE, motivoDaRecusa, type ClienteAusente, AVALIACAO_MAX, AVALIACAO_MIN, MSG_JA_CONFIRMADO, MSG_OS_CANCELADA, MSG_OS_NAO_CONCLUIDA, canalDoPedido, caminhoPublicoAceite, mensagemPedido, motivoSemAceite,
   servicoDaOs, textoDaAvaliacao, textoDoCanal, type AceiteLocal, type AceitePublico, type AceiteRetrato, type CanalPedido, type PendenciaAceite, type RecusaDaOs, type RecusaLocal,
 } from "@/lib/os/aceite";
 
@@ -142,15 +143,30 @@ export async function registrarAceiteLocal(
   return { aceite: (await aceiteDaOs(os.id, quem.empresaId))!, jaEstava: !count };
 }
 
+/** O escritório registra que não havia ninguém do cliente para assinar (lib/os/aceite › MOTIVO_AUSENTE). Já confirmado: recusa. */
+export async function registrarClienteAusente(quem: { empresaId: string; usuarioId: string; osId: string }, dados: ClienteAusente): Promise<void> {
+  const os = await prisma.ordemServico.findFirst({ where: { id: quem.osId, empresaId: quem.empresaId }, select: { id: true, status: true } });
+  if (!os) throw new ErroAceite("OS não encontrada. Atualize a página.", 404);
+  if (os.status === "CANCELADA") throw new ErroAceite(MSG_OS_CANCELADA, 409);
+  if (os.status !== "CONCLUIDA") throw new ErroAceite(MSG_OS_NAO_CONCLUIDA, 409);
+  await garantirAceite(os.id, quem.empresaId);
+  const aceite = await aceiteDaOs(os.id, quem.empresaId);
+  if (aceite?.situacao === "CONFIRMADO") throw new ErroAceite(MSG_JA_CONFIRMADO, 409);
+  const detalhes = motivoDaRecusa(MOTIVO_AUSENTE, dados.observacao ?? "");
+  // Dois toques no "Registrar" com sinal fraco: um registro só
+  if (aceite?.recusa?.motivo === detalhes && Date.now() - Date.parse(aceite.recusa.em) < 60_000) return;
+  await prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: quem.usuarioId, acao: ACAO_RECUSA, detalhes } });
+}
+
 /* ───────── remoto: o pedido ───────── */
 
 const SELECT_OS_PEDIDO = {
   id: true, numero: true, status: true, clienteId: true, unidadeId: true,
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
-  contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true } },
+  contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } },
   empresa: { select: { nome: true, nomeFantasia: true } },
   // G5: o serviço e o local na mensagem do WhatsApp
-  unidade: { select: { nome: true } },
+  unidade: { select: { nome: true, contatoResponsavel: { select: { nome: true, whatsapp: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } } } },
   // G6: "dos aparelhos" só quando a OS teve equipamento
   atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } }, _count: { select: { equipamentos: true } } }, orderBy: { criadoEm: "asc" } },
 } satisfies Prisma.OrdemServicoSelect;
@@ -182,7 +198,7 @@ export async function pedirAceite(ator: { empresaId: string; usuarioId: string; 
   // G6: cumprimenta quem recebe o WhatsApp (o contato do chamado, o de Ordens ou o principal), não só o do chamado
   const destino = await destinoDoWhatsapp(os);
   const mensagem = mensagemPedido({
-    contato: destino?.nome ?? (os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null), numeroOs: os.numero, empresa, url: publicUrl,
+    contato: destino?.nome ?? (os.contatoOrigem?.ativo && !acessoEncerrado(os.contatoOrigem) ? os.contatoOrigem.nome : null), numeroOs: os.numero, empresa, url: publicUrl,
     servico: servicoDaOs(os.atividades.map((a) => a.tipoOs?.nome), null), local: os.unidade?.nome,
     comEquipamentos: os.atividades.some((a) => a._count.equipamentos > 0),
   });
@@ -338,10 +354,10 @@ export async function pendenciasDoCliente(
     // Acessos por local (#607): o Usuário de local confirma só as do local dele (o escopo traz `unidade`)
     where: { empresaId, situacao: "PENDENTE", ordemServico: { clienteId, empresaId, status: "CONCLUIDA", ...escopo } },
     orderBy: { ordemServico: { dataConclusao: "desc" } },
-    select: { token: true, ordemServico: { select: { id: true, numero: true, descricao: true, dataConclusao: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } } },
+    select: { token: true, ordemServico: { select: { id: true, unidade: { select: { nome: true } }, numero: true, descricao: true, dataConclusao: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } } },
   });
   return linhas.map(({ token, ordemServico: os }) => ({
-    osId: os.id, numero: os.numero, token, concluidaEm: os.dataConclusao, servico: servicoDaOs(os.atividades.map((x) => x.tipoOs?.nome), os.descricao),
+    osId: os.id, numero: os.numero, token, concluidaEm: os.dataConclusao, servico: servicoDaOs(os.atividades.map((x) => x.tipoOs?.nome), os.descricao), local: os.unidade?.nome ?? null,
   }));
 }
 

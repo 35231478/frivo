@@ -2,7 +2,7 @@
  * Contratos item 4 (a lista, como no CA e no Field) com o Prisma real num PostgreSQL real. Dados fictícios.
  *  - os cartões do alto: quantidade e soma (equivalente por mês) de Encerrados, Vencidos, Próximos do término, Ativos
  *    e Todos (sem os cancelados), só da empresa de quem está logado;
- *  - o Próximo vencimento: a cobrança em aberto mais antiga do contrato (recebida e cancelada ficam de fora);
+ *  - o Próximo vencimento: a próxima cobrança em aberto de hoje em diante, com as vencidas à parte, igual na lista e no contrato;
  *  - "hoje" sai do servidor (o Restam e o progresso não dependem do relógio do navegador).
  *
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/contratos-lista-item4-pg
@@ -24,10 +24,10 @@ async function abrirLista(sp: Record<string, string> = {}) {
   const lista = [el.props.children].flat(3).find((f: any) => f?.type === ContratosListaClient);
   if (!lista) throw new Error("A página não entregou a lista de contratos");
   return lista.props as {
-    contratos: { id: string; proximoVencimento: { id: string; data: string; valor: number } | null }[];
+    contratos: { id: string; vencimentos: import("@/lib/contratos/proximo-vencimento").VencimentosDoContrato }[];
     resumo: { cartoes: Record<"encerrados" | "vencidos" | "vencendo" | "ativos" | "todos", Cartao> };
     hoje: string;
-  };
+  } & { total: number; somaMensalFiltrada: number; resumo: { valorMensalTotal: number; valorAnualTotal: number; porComecar: Cartao } };
 }
 
 describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (PostgreSQL real)", () => {
@@ -62,6 +62,7 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
       ct("ct-suspenso", "e1", "SUSPENSO", dia(100), 50),
       ct("ct-cancelado", "e1", "CANCELADO", dia(100), 9000),
       ct("ct-vizinha", "e2", "ATIVO", dia(20), 5000),
+      { ...ct("ct-futuro", "e1", "ATIVO", null, 600), dataInicio: dia(120) }, // só começa depois deste mês
     ] });
     // ct-ativo: uma recebida (antiga), uma cancelada (mais antiga ainda), uma atrasada e uma prevista
     const cr = (id: string, contratoId: string, status: string, venc: Date, valor: number, empresaId = "e1") => ({
@@ -87,22 +88,36 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
       encerrados: { q: 1, v: 700 },
       vencidos: { q: 1, v: 250 },
       vencendo: { q: 1, v: 400 },
-      ativos: { q: 4, v: 1950 }, // 1000 + 300 + 400 + 250
-      todos: { q: 6, v: 2700 }, // ativos + encerrado 700 + suspenso 50
+      ativos: { q: 5, v: 1700 }, // 1000 + 300 + 400: o vencido (250) e o que ainda vai começar (600) não cobram neste mês
+      todos: { q: 7, v: 3300 }, // os 5 ativos (2550) + encerrado 700 + suspenso 50
     });
+    expect(resumo).toMatchObject({ valorMensalTotal: 1700, valorAnualTotal: 20400, porComecar: { q: 1, v: 600 } });
     // os cartões são da empresa inteira: um filtro não mexe neles
     const { resumo: comFiltro } = await abrirLista({ status: "ENCERRADO" });
     expect(comFiltro.cartoes).toEqual(resumo.cartoes);
   });
 
-  it("próximo vencimento: a cobrança em aberto mais antiga (a atrasada antes da prevista); sem cobrança, nada", async () => {
+  it("próximo vencimento: a próxima de hoje em diante, com as vencidas à parte; a parcela da fatura parcelada conta; igual no contrato aberto", async () => {
     logarComo(sessao);
-    const { contratos } = await abrirLista();
-    const pv = (id: string) => contratos.find((c) => c.id === id)!.proximoVencimento;
-    expect(pv("ct-ativo")).toMatchObject({ id: "cr-atrasada", valor: 1000 });
-    expect(pv("ct-ativo")!.data.slice(0, 10)).toBe(chaveDiaCivil(dia(-5)));
-    expect(pv("ct-trimestral")).toMatchObject({ id: "cr-tri-receber", valor: 900 });
-    expect(pv("ct-vencendo")).toBeNull();
+    const { vencimentosDosContratos } = await import("@/lib/contratos/proximo-vencimento-server");
+    const ler = async () => { const { contratos } = await abrirLista(); return (id: string) => contratos.find((c) => c.id === id)!.vencimentos; };
+    let v = await ler();
+    expect(v("ct-ativo")).toEqual({ proximo: { id: "cr-prevista", data: chaveDiaCivil(dia(25)), valor: 1000 }, vencidas: { quantidade: 1, desde: chaveDiaCivil(dia(-5)), valor: 1000 } });
+    expect(v("ct-trimestral")).toEqual({ proximo: { id: "cr-tri-receber", data: chaveDiaCivil(dia(10)), valor: 900 }, vencidas: null });
+    expect(v("ct-vencendo")).toEqual({ proximo: null, vencidas: null });
+    // A fatura parcelada: quem vence são as parcelas dela (a primeira já venceu); a previsão antiga nunca faturada não é vencida
+    await prisma.contaReceber.createMany({ data: [
+      { id: "cr-mae", empresaId: "e1", clienteId: "c1", contratoId: "ct-vencendo", numero: "MAE", descricao: "Fatura", valor: 400, status: "PARCELADO", dataVencimento: dia(-3) },
+      { id: "cr-velha", empresaId: "e1", clienteId: "c1", contratoId: "ct-vencendo", numero: "VELHA", descricao: "Mensalidade", valor: 400, status: "PREVISTO", dataVencimento: dia(-40) },
+    ] });
+    await prisma.contaReceber.createMany({ data: [-3, 0, 27].map((d, i) => ({
+      id: `cr-p${i + 1}`, empresaId: "e1", clienteId: "c1", lancamentoId: "cr-mae", parcelaNumero: i + 1, parcelaTotal: 3, numero: `MAE-${i + 1}`, descricao: "Fatura", valor: 133.33, status: "A_RECEBER", dataVencimento: dia(d),
+    })) });
+    v = await ler();
+    expect(v("ct-vencendo")).toEqual({ proximo: { id: "cr-p2", data: chaveDiaCivil(dia(0)), valor: 133.33 }, vencidas: { quantidade: 1, desde: chaveDiaCivil(dia(-3)), valor: 133.33 } });
+    for (const id of ["ct-ativo", "ct-trimestral", "ct-vencendo", "ct-vencido"]) expect((await vencimentosDosContratos("e1", [id])).get(id), id).toEqual(v(id));
+    // outra empresa não lê
+    expect((await vencimentosDosContratos("e2", ["ct-ativo"])).size).toBe(0);
   });
 
   it("abre em Ativos; Todos traz as outras; os filtros do Conta Azul acham os contratos certos, só da empresa", async () => {
@@ -118,8 +133,8 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
       reaj("ct-vencido", "2025-02-10T12:00:00Z"), reaj("ct-vencido", "2025-06-10T12:00:00Z"), // o último é o de junho
     ] });
     const ids = async (sp: Record<string, string> = {}) => (await abrirLista(sp)).contratos.map((c) => c.id).sort();
-    expect(await ids()).toEqual(["ct-ativo", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
-    expect(await ids({ status: "TODOS" })).toEqual(["ct-ativo", "ct-encerrado", "ct-suspenso", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
+    expect(await ids()).toEqual(["ct-ativo", "ct-futuro", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
+    expect(await ids({ status: "TODOS" })).toEqual(["ct-ativo", "ct-encerrado", "ct-futuro", "ct-suspenso", "ct-trimestral", "ct-vencendo", "ct-vencido"]);
     expect(await ids({ servicoId: "sv1" })).toEqual(["ct-ativo"]);
     expect(await ids({ formaPagamento: "PIX", contaBancariaId: "cb1" })).toEqual(["ct-ativo"]);
     expect(await ids({ ultimoReajuste: "2025-02" })).toEqual(["ct-vencendo"]);
@@ -169,5 +184,15 @@ describe.skipIf(!URL_PG)("Contratos item 4: cartões e próximo vencimento (Post
     const r = await (await ler(["ct-ativo", "ct-trimestral", "ct-encerrado", "ct-vizinha"])).json();
     expect(r.map((v: any) => [v.contratoId, !!v.fim, v.renovavel]).sort()).toEqual([["ct-ativo", true, true], ["ct-encerrado", true, false], ["ct-trimestral", false, false]]);
     expect((await ler(Array.from({ length: 101 }, (_, i) => `x${i}`))).status).toBe(400);
+  });
+
+  it("a soma da lista em Ativos é a do quadro; o vencido segue na lista, e no filtro Vencido a soma é a dele", async () => {
+    logarComo(sessao);
+    const ativos = await abrirLista();
+    expect([ativos.total, ativos.somaMensalFiltrada]).toEqual([5, 1700]);
+    expect(ativos.contratos.map((c) => c.id)).toContain("ct-vencido");
+    const vencidos = await abrirLista({ status: "VENCIDO" });
+    expect([vencidos.total, vencidos.somaMensalFiltrada]).toEqual([1, 250]);
+    expect((await abrirLista({ busca: "ct-ven" })).somaMensalFiltrada).toBe(400);
   });
 });

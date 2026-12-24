@@ -21,7 +21,8 @@ export async function garantiaServicoDias(empresaId: string): Promise<number> {
   return cfg?.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO;
 }
 
-export interface AlvoDaGarantia { equipamentoIds: string[]; unidadeId?: string | null }
+/** `clienteId`: o serviço feito para outro cliente (o equipamento mudou de dono) não dá garantia a este */
+export interface AlvoDaGarantia { equipamentoIds: string[]; unidadeId?: string | null; clienteId?: string | null }
 
 /**
  * O último serviço CONCLUÍDO antes de `referencia` no mesmo equipamento (o da OS ou o atendido numa atividade
@@ -34,9 +35,14 @@ export async function servicoAnterior(
   const referencia = opts.referencia ?? new Date();
   const ids = [...new Set(alvo.equipamentoIds.filter(Boolean))];
   if (!opts.osId && !ids.length && !alvo.unidadeId) return null;
+  // Sem o cliente dito: o do local ou o de hoje do equipamento
+  const clienteId = opts.osId ? null : alvo.clienteId ?? (alvo.unidadeId
+    ? await prisma.unidade.findFirst({ where: { id: alvo.unidadeId, empresaId }, select: { clienteId: true } })
+    : (await prisma.equipamento.findFirst({ where: { id: ids[0], empresaId }, select: { unidade: { select: { clienteId: true } } } }))?.unidade)?.clienteId;
   const base: Prisma.OrdemServicoWhereInput = {
     empresaId, status: "CONCLUIDA", dataConclusao: { not: null, lte: referencia },
     ...(opts.excetoOsId && { id: { not: opts.excetoOsId } }),
+    ...(clienteId && { clienteId }),
   };
   // `osId`: a OS original já gravada na OS de garantia (não procura outra)
   // As OS que atenderam o equipamento numa atividade concluída vêm antes, pelo índice do equipamento: num OU só, o banco
@@ -151,7 +157,7 @@ export interface GarantiaNaOs {
 /** O que o topo da OS mostra de garantia (lote 8). Tolerante: quem chama segura o erro e a OS abre sem o selo. */
 export async function garantiaNaOs(
   empresaId: string,
-  os: { id: string; status: string; criadoEm: Date; unidadeId: string | null; emGarantia: boolean; garantiaDeOsId: string | null; garantiaCortesiaMotivo?: string | null },
+  os: { id: string; status: string; criadoEm: Date; clienteId?: string; unidadeId: string | null; emGarantia: boolean; garantiaDeOsId: string | null; garantiaCortesiaMotivo?: string | null },
   opts: { verCusto: boolean; temFatura: boolean; podeCortesia?: boolean; quem?: QuemVe },
 ): Promise<GarantiaNaOs> {
   const equipamentoIds = await equipamentosDaOs(empresaId, os.id);
@@ -159,7 +165,7 @@ export async function garantiaNaOs(
   const [servico, equipamentos, custo, regrasDoTecnico, orcamentosACobrar] = await Promise.all([
     os.emGarantia && os.garantiaDeOsId
       ? servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, osId: os.garantiaDeOsId })
-      : servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, excetoOsId: os.id }),
+      : servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId, clienteId: os.clienteId }, { referencia: os.criadoEm, excetoOsId: os.id }),
     garantiaDosEquipamentos(empresaId, equipamentoIds),
     os.emGarantia && opts.verCusto ? custoDaGarantia(empresaId, os.id) : null,
     semCortesia ? prisma.comissaoRegra.count({ where: { empresaId, papel: "EXECUTOR", ativo: true } }) : 0,

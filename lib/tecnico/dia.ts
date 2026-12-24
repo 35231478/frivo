@@ -31,13 +31,13 @@ const SELECT_CARTAO = {
       // Projetos (O-1, PR B): a obra e a etapa da OS (o cartão e "Detalhes" mostram)
       projetoVinculo: { select: { quantidadeExecutada: true, projeto: { select: { numero: true, titulo: true } }, etapa: { select: { nome: true, quantidadePrevista: true, unidadeQuantidade: true } } } },
       cliente: { select: { nome: true, nomeFantasia: true, telefone: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true, _count: { select: { unidades: { where: { ativo: true } } } } } },
-      unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, latitude: true, longitude: true, telefone: true } },
+      unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, latitude: true, longitude: true, telefone: true, contatoResponsavel: { select: { nome: true, ativo: true } } } },
     },
   },
   _count: { select: { equipamentos: true, servicosAdicionais: true } },
   equipamentos: { where: { feito: true }, select: { id: true } },
   // D1: a pausa aberta ("Pausada — motivo" no cartão)
-  pausas: { where: { fim: null }, orderBy: { inicio: "desc" }, take: 1, select: { clientId: true, motivo: true, inicio: true, impedimento: true } },
+  pausas: { where: { fim: null }, orderBy: { inicio: "desc" }, take: 1, select: { clientId: true, motivo: true, inicio: true, impedimento: true, observacao: true } },
 } satisfies Prisma.AtividadeOsSelect;
 
 type AtividadeCartao = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_CARTAO }>;
@@ -99,6 +99,8 @@ export interface CartaoAtividade {
   obra: ObraDoCartao | null;
   /** OS simultâneas: o local de atendimento (chave opaca + nome para a pergunta do app) */
   local: LocalOs;
+  /** O contato responsável pelo local (ficha do local): com quem falar ao chegar. Só o nome, com "Exibir dados do cliente" */
+  responsavelLocal?: string | null;
   /**
    * Chegada pelo GPS: a OS tem unidade e ela está SEM posição no cadastro. Com o rastreamento ligado, o "Cheguei"
    * leva a posição do aparelho e o servidor grava na unidade (lib/tecnico/chegada-gps). Só o sim/não sai daqui.
@@ -125,10 +127,11 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
   const { endereco: local, local: localOs } = localDoAtendimento(os);
   return {
     local: localOs,
+    responsavelLocal: (u?.contatoResponsavel?.ativo && u.contatoResponsavel.nome.trim()) || null,
     localSemPosicao: !!os.unidadeId && !!u && !temPosicao(u.latitude, u.longitude),
     atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: statusNoApp(a.status, os.status), prioridade: os.prioridade,
     dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada, a.semHorario), duracaoMin: a.duracaoMin,
-    cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,
+    cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? "").trim() || (c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,
     cidade: (local.cidade ?? "").trim() || null, variasUnidades: (c._count?.unidades ?? 0) > 1, endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
     chamado: os.origem === "PORTAL_CLIENTE", orientacao: juntarTextos(a.observacao, os.observacoes),
     prazo: prazoDefinido({ prazoAtividade: a.prazo, prazoOs: os.prazoExecucao }),
@@ -138,7 +141,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     // Dado de escritório (vai para "Detalhes" no topo da OS)
     criadoPor: os.criadoPor?.nome ?? null, origem: os.origem,
     equipamentosPrevistos: os.quantidadePrevista ?? null,
-    pausa: a.pausas[0] ? { clientId: a.pausas[0].clientId, motivo: a.pausas[0].motivo, inicio: a.pausas[0].inicio.toISOString(), impedimento: a.pausas[0].impedimento } : null,
+    pausa: a.pausas[0] ? { clientId: a.pausas[0].clientId, motivo: a.pausas[0].motivo, inicio: a.pausas[0].inicio.toISOString(), impedimento: a.pausas[0].impedimento, ...(a.pausas[0].observacao?.trim() && { observacao: a.pausas[0].observacao }) } : null,
     obra: os.projetoVinculo ? {
       numero: os.projetoVinculo.projeto.numero, titulo: os.projetoVinculo.projeto.titulo, etapa: os.projetoVinculo.etapa?.nome ?? null,
       quantidadePrevista: os.projetoVinculo.etapa?.quantidadePrevista != null ? Number(os.projetoVinculo.etapa.quantidadePrevista) : null,

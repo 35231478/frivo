@@ -15,7 +15,7 @@
  */
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { acharClientesIA } from "@/lib/ia/nomes-server";
+import { acharClientesIA, rotulosDosClientes } from "@/lib/ia/nomes-server";
 import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { filtroListaReceber } from "@/lib/financeiro/lista-receber-server";
@@ -29,7 +29,7 @@ import { avisosAtivos } from "@/lib/pmoc-avisos-server";
 import { inicioMesBR } from "@/lib/fuso";
 import { diaMais, hojeBR, lerPeriodo, mesAtual } from "@/lib/periodo";
 import {
-  diaBR, dataBR, ehTecnico, escopoOs, lista, nomeCli, num, podeCtx, t, textoCurto,
+  clientesVisiveis, diaBR, dataBR, ehTecnico, escopoOs, lista, nomeCli, num, podeCtx, t, textoCurto,
   type ContextoIA, type Ferramenta, type ItemListaIA, type Unidade,
 } from "@/lib/ia/base";
 import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
@@ -56,7 +56,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /* ───────── os filtros das listas financeiras (os parâmetros de URL que a tela entende) ───────── */
 
 export type SituacaoReceber = "vencidas" | "vence_hoje" | "a_vencer" | "em_aberto";
-export type SituacaoPagar = "vencidas" | "vence_hoje" | "a_vencer";
+export type SituacaoPagar = SituacaoReceber;
 type PeriodoIA = "mes" | "semana" | "hoje" | "todos";
 
 const CARD: Record<SituacaoReceber, string> = { vencidas: "VENCIDO", vence_hoje: "VENCE_HOJE", a_vencer: "A_VENCER", em_aberto: "EM_ABERTO" };
@@ -64,7 +64,7 @@ const TITULO_RECEBER: Record<SituacaoReceber, string> = {
   vencidas: "Contas a receber vencidas", vence_hoje: "Contas a receber que vencem hoje", a_vencer: "Contas a receber a vencer", em_aberto: "Contas a receber em aberto",
 };
 const TITULO_PAGAR: Record<SituacaoPagar, string> = {
-  vencidas: "Contas a pagar vencidas", vence_hoje: "Contas a pagar que vencem hoje", a_vencer: "Contas a pagar a vencer",
+  vencidas: "Contas a pagar vencidas", vence_hoje: "Contas a pagar que vencem hoje", a_vencer: "Contas a pagar a vencer", em_aberto: "Contas a pagar em aberto",
 };
 
 /**
@@ -130,7 +130,7 @@ export async function receberPorCliente(ctx: ContextoIA, sp: ParamsLista, titulo
 /* ───────── as ferramentas ───────── */
 
 const entradaReceber = entradaFinanceira(["vencidas", "vence_hoje", "a_vencer", "em_aberto"] as const);
-const entradaPagar = entradaFinanceira(["vencidas", "vence_hoje", "a_vencer"] as const);
+const entradaPagar = entradaFinanceira(["vencidas", "vence_hoje", "a_vencer", "em_aberto"] as const);
 const entradaFluxo = z.object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use AAAA-MM").optional() }).strict();
 const entradaCliente = z.object({ cliente: textoCurto(80) }).strict();
 const entradaAgenda = z.object({ semana: z.enum(["atual", "proxima"]).optional() }).strict();
@@ -157,10 +157,10 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
   {
     nome: "contas_pagar",
     descricao:
-      "Contas a pagar com o mesmo número da lista de Contas a pagar. situacao: 'vencidas' (de qualquer data), 'vence_hoje' ou 'a_vencer' "
-      + "(a partir de amanhã). periodo: 'mes' (padrão), 'semana', 'hoje' ou 'todos'; ou de/ate pelo vencimento.",
+      "Contas a pagar com o mesmo número da lista de Contas a pagar. situacao: 'vencidas' (de qualquer data), 'vence_hoje', 'a_vencer' "
+      + "(a partir de amanhã) ou 'em_aberto' (vencidas, de hoje e a vencer, no período). periodo: 'mes' (padrão), 'semana', 'hoje' ou 'todos'; ou de/ate pelo vencimento.",
     entrada: entradaPagar,
-    schema: schemaFinanceiro(["vencidas", "vence_hoje", "a_vencer"]),
+    schema: schemaFinanceiro(["vencidas", "vence_hoje", "a_vencer", "em_aberto"]),
     exige: [["financeiro", "visualizar"]],
     mostraValores: true,
     executar: async (i: z.infer<typeof entradaPagar>, ctx) => {
@@ -245,7 +245,7 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
       + "semana: 'atual' (padrão) ou 'proxima'.",
     entrada: entradaAgenda,
     schema: { type: "object", properties: { semana: { type: "string", enum: ["atual", "proxima"] } }, additionalProperties: false },
-    exige: [["ordens", "visualizar"]],
+    exige: [["ordens", "visualizar"], ["calendario", "visualizar"]],
     executar: async (i: z.infer<typeof entradaAgenda>, ctx) => agendaSemana(i.semana ?? "atual", ctx),
   },
   {
@@ -255,7 +255,7 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
       + "tem no dia e quantas atividades cada um concluiu no mês, do maior para o menor (o destaque do mês é o primeiro).",
     entrada: entradaEquipe,
     schema: { type: "object", properties: {}, additionalProperties: false },
-    exige: [["ordens", "visualizar"]],
+    exige: [["ordens", "visualizar"], ["calendario", "visualizar"]],
     executar: async (_i, ctx) => equipeHoje(ctx),
   },
   {
@@ -284,16 +284,17 @@ const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO",
 
 async function historicoCliente(termo: string, ctx: ContextoIA) {
   // Fase 7: sem acento, com erro de digitação, CNPJ com ou sem pontos; parecidos voltam para escolher
-  const candidatos = await acharClientesIA(termo, ctx.empresaId, { take: 6 });
+  const candidatos = await acharClientesIA(termo, ctx.empresaId, { take: 6, visiveis: clientesVisiveis(ctx) });
   if (candidatos.length === 0) return { encontrado: false, mensagem: `Nenhum cliente com "${t(termo, 80)}" nesta empresa.` };
   const igual = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
   const exato = candidatos.filter((c) => igual(c.nome) || igual(c.nomeFantasia));
   if (candidatos.length > 1 && exato.length !== 1) {
+    const rotulos = rotulosDosClientes(candidatos);
     return {
       encontrado: false,
-      mensagem: "Há mais de um cliente com esse nome. Peça para o usuário escolher.",
+      escolher: "cliente", opcoes: rotulos, mensagem: "Há mais de um cliente com esse nome. Pergunte qual.",
       ...lista("Clientes encontrados", `/clientes?busca=${encodeURIComponent(termo)}`, candidatos.length,
-        candidatos.map((c) => ({ rotulo: nomeCli(c)!, detalhe: c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : undefined, href: `/clientes/${c.id}` })), MAX_ITENS,
+        candidatos.map((c, k) => ({ rotulo: rotulos[k], detalhe: c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : undefined, href: `/clientes/${c.id}` })), MAX_ITENS,
         undefined, ["cliente", "clientes"]),
     };
   }
@@ -437,7 +438,10 @@ async function agendaSemana(semana: "atual" | "proxima", ctx: ContextoIA) {
   const ini = semana === "atual" ? base.dias!.de! : diaMais(base.dias!.de!, 7);
   const dias = Array.from({ length: 7 }, (_, k) => diaMais(ini, k));
   const quem = { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes };
-  const porDia = await Promise.all(dias.map((d) => atividadesDoDia(ctx.empresaId, quem, d, agora)));
+  // No app, a agenda é a da pessoa: nem a visita do colega nem o nome de quem não está com ela
+  const campo = ehTecnico(ctx);
+  const porDia = (await Promise.all(dias.map((d) => atividadesDoDia(ctx.empresaId, quem, d, agora))))
+    .map((xs) => (campo ? xs.filter((a) => a.tecnicoIds.includes(ctx.tecnicoId ?? "")).map((a) => ({ ...a, tecnicoIds: [ctx.tecnicoId!] })) : xs));
 
   const tecIds = [...new Set(porDia.flat().flatMap((a) => a.tecnicoIds))];
   const tecnicos = tecIds.length ? await prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, id: { in: tecIds } }, select: { id: true, nome: true } }) : [];

@@ -1,6 +1,6 @@
 /**
  * Frivo IA, Fase 7 — as PISTAS que a regra tira da pergunta antes do modelo (consulta e regra antes do modelo):
- *  - o período citado, já em datas (e o aviso quando a fala é ambígua);
+ *  - o período citado, já em datas (e a outra leitura, quando a fala é ambígua: a conversa pergunta qual);
  *  - o número de OS citado;
  *  - os clientes e técnicos citados, mesmo sem acento, com erro de digitação ou pelo apelido, e os parecidos quando
  *    há mais de um (a IA pergunta qual, nunca escolhe);
@@ -11,7 +11,8 @@
 import { prisma } from "@/lib/prisma";
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { melhores, nomesCitados, normalizarFala, numeroOsDaFala, periodoDaFala, type PeriodoFala } from "@/lib/ia/entender";
-import { ehTecnico, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
+import { clientesVisiveis, ehTecnico, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
+import { comTecnico } from "@/lib/ia/privacidade-app-server";
 
 const MAX_NOMES = 5000;
 
@@ -39,7 +40,9 @@ function agrupar<T>(achados: { item: T; batida: { trecho: string[] } }[], nome: 
   return [...grupos].map(([citado, nomes]) => ({ citado, nomes: [...nomes].map((n) => (t(n, 80) ?? "").replace(/"/g, "")) }));
 }
 
-export async function pistasDaPergunta(pergunta: string, ctx: ContextoIA): Promise<Pistas> {
+export async function pistasDaPergunta(pergunta: string, sessao: ContextoIA): Promise<Pistas> {
+  // No app, os clientes citados são só os das OS da pessoa: o limite precisa do colaborador do login
+  const ctx = await comTecnico(sessao);
   const norm = normalizarFala(pergunta);
   const p = vazias();
   const periodo = periodoDaFala(norm, ctx.agora ?? new Date());
@@ -50,9 +53,12 @@ export async function pistasDaPergunta(pergunta: string, ctx: ContextoIA): Promi
   const verClientes = podeCtx(ctx, "clientes", "visualizar") || podeCtx(ctx, "ordens", "visualizar");
   const [clientes, tecnicos, eu] = await Promise.all([
     verClientes
-      ? prisma.cliente.findMany({ where: { empresaId: ctx.empresaId }, take: MAX_NOMES, orderBy: { atualizadoEm: "desc" }, select: { nome: true, nomeFantasia: true } })
+      ? prisma.cliente.findMany({ where: { ...clientesVisiveis(ctx), empresaId: ctx.empresaId }, take: MAX_NOMES, orderBy: { atualizadoEm: "desc" }, select: { nome: true, nomeFantasia: true } })
       : [],
-    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, take: MAX_NOMES, select: { nome: true } }),
+    // Quem não vê OS, agenda nem equipe (o contador, por exemplo) não recebe o nome de colaborador
+    (["ordens", "calendario", "equipes"] as const).some((m) => podeCtx(ctx, m))
+      ? prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, take: MAX_NOMES, select: { nome: true } })
+      : [],
     ehTecnico(ctx)
       ? prisma.usuario.findFirst({ where: { id: ctx.usuarioId, empresaId: ctx.empresaId }, select: { email: true } })
         .then((u) => (u ? tecnicoDoUsuario(ctx.empresaId, u.email) : null))
@@ -64,16 +70,22 @@ export async function pistasDaPergunta(pergunta: string, ctx: ContextoIA): Promi
   const trechosCliente = new Set(p.clientes.map((c) => c.citado));
   p.tecnicos = agrupar(melhores(nomesCitados(norm, tecnicos.map((x) => ({ ...x, nomes: [x.nome] })), { pessoa: true })), (x) => x.nome)
     .filter((t) => !trechosCliente.has(t.citado));
+  // "OS do Marco" é a pessoa, não o mês; "fluxo de março" é o mês, não a pessoa
+  if (p.periodo && /^marco\b(?! de \d)/.test(p.periodo.expressao)) {
+    const mes = /março/i.test(pergunta), chamaMarco = (c: Citado) => c.citado.split(" ").includes("marco");
+    if (mes) p.tecnicos = p.tecnicos.filter((c) => c.citado !== "marco");
+    else if ([...p.tecnicos, ...p.clientes].some(chamaMarco)) delete p.periodo;
+  }
   if (eu) p.eu = eu.nome;
   return p;
 }
 
-/** As pistas em texto, para ir junto da pergunta (vazio = sem pistas) */
+/** As pistas em texto, para ir junto da pergunta (vazio = sem pistas). A dúvida de período só chega aqui num pedido de ação: a consulta já perguntou antes (lib/ia/duvida) */
 export function textoDasPistas(p: Pistas): string {
   const linhas: string[] = [];
   if (p.periodo) {
     const q = p.periodo;
-    linhas.push(`Período "${q.expressao}" = ${q.rotulo} (de=${q.de}, ate=${q.ate}${q.mes ? `, mes=${q.mes}` : ""}).${q.ambiguo ? ` Ambíguo: ${q.ambiguo}. Diga na resposta qual período usou.` : ""}`);
+    linhas.push(`Período "${q.expressao}" = ${q.rotulo} (de=${q.de}, ate=${q.ate}${q.mes ? `, mes=${q.mes}` : ""}).${q.ambiguo ? ` Pode ser também ${q.ambiguo.rotulo}.` : ""}`);
   }
   if (p.os) linhas.push(`OS citada: ${p.os}.`);
   for (const c of p.clientes) {

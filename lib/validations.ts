@@ -30,6 +30,7 @@ import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zo
 import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
+import { MAX_NOME_GRUPO } from "@/lib/orcamentos/grupos";
 import { PASSO_COBRANCA_MAX } from "@/lib/financeiro/contrato-previsao";
 
 const valorOpcional = z.preprocess(
@@ -302,8 +303,9 @@ export const equipamentoSchema = z.object({
   /** Tipo personalizado (TipoEquipamentoCustom). Quando enviado, prevalece sobre `tipo`. */
   tipoEquipamentoId: z.string().optional(),
   nome: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
-  marca: z.string().min(1, "Marca é obrigatória").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO),
-  modelo: z.string().min(1, "Modelo é obrigatório").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO),
+  /** Marca e modelo podem esperar a visita (no app do técnico são obrigatórios): sem a informação, a ficha guarda "" */
+  marca: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
+  modelo: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   numeroSerie: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   patrimonio: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   anoFabricacao: z.string().optional(),
@@ -768,6 +770,10 @@ export const orcamentoItemSchema = z.object({
   materiais: z.array(materialOrcamentoSchema).max(200, "Uma linha vai até 200 materiais.").optional(),
   valorManual: z.boolean().default(false),
   ...camposMetros,
+  /** Grupo opcional (lib/orcamentos/grupos) e a posição da linha na tela, com serviços e produtos juntos */
+  pavimento: z.string().trim().max(MAX_NOME_GRUPO, `Pavimento com até ${MAX_NOME_GRUPO} caracteres.`).optional().nullable(),
+  ambiente: z.string().trim().max(MAX_NOME_GRUPO, `Ambiente com até ${MAX_NOME_GRUPO} caracteres.`).optional().nullable(),
+  ordem: z.number().int().min(0).max(100_000).optional().nullable(),
 });
 
 const descontoGrupo = z.preprocess(
@@ -810,6 +816,11 @@ export const orcamentoSchema = z.object({
   tipoDescontoServicos: z.nativeEnum(TipoDesconto).default(TipoDesconto.VALOR),
   descontoProdutos: descontoGrupo,
   tipoDescontoProdutos: z.nativeEnum(TipoDesconto).default(TipoDesconto.VALOR),
+  /** Desconto por pavimento (lib/orcamentos/desconto-pavimento): com ele, o servidor refaz os dois acima */
+  descontosPavimento: z.object({
+    pavimentos: z.array(z.object({ pavimento: z.string().max(200), valor: z.coerce.number().nonnegative("Desconto não pode ser negativo"), tipo: z.nativeEnum(TipoDesconto) })).max(200),
+    geral: z.object({ valor: z.coerce.number().nonnegative("Desconto não pode ser negativo"), tipo: z.nativeEnum(TipoDesconto) }),
+  }).optional().nullable(),
   /** Na edição: trocar a alíquota de ISS congelada no orçamento pela atual da empresa */
   atualizarIss: z.boolean().default(false),
   servicos: z.array(orcamentoItemSchema).default([]).refine((l) => somaCabe(l.map((i) => ({ quantidade: i.quantidade, valor: i.valorUnitario }))), MSG_TOTAL_ALTO),
@@ -1089,6 +1100,8 @@ export const contaPagarSchema = z.object({
   projetoId: z.string().optional().nullable(),
   /** Boleto colado: linha digitável (47/48) ou código de barras (44); DVs conferidos na rota. "" = sem boleto */
   boleto: z.string().max(80).optional().nullable(),
+  /** A chave Pix de quem recebe (lib/financeiro/chave-pix), conferida na rota. Ausente = não mexe; "" = sem chave */
+  chavePix: z.string().trim().max(77).optional().nullable(),
   /** Nova despesa (P1): data de competência e código de referência (até 60) */
   dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida. Confira o dia, o mês e o ano.").refine(diaDoCalendario, "Data de competência inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
@@ -1331,7 +1344,12 @@ export const contatoContextoSchema = contatoClienteSchema.pick({ nome: true, car
 export const unidadeContextoSchema = unidadeSchema
   .pick({ nome: true, cep: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true }).partial().strict();
 export const equipamentoContextoSchema = equipamentoSchema
-  .pick({ nome: true, marca: true, modelo: true, numeroSerie: true, patrimonio: true, localizacao: true }).partial().strict();
+  .pick({ nome: true, marca: true, modelo: true, numeroSerie: true, patrimonio: true, localizacao: true })
+  // No cadastro, a marca e o modelo podem esperar a visita; daqui, não se apagam
+  .extend({
+    marca: z.string().min(1, "Marca é obrigatória").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO),
+    modelo: z.string().min(1, "Modelo é obrigatório").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO),
+  }).partial().strict();
 /** A linha da OS como USO: descrição, quantidade e o preço aplicado naquele documento. Nada do catálogo. */
 export const linhaOsContextoSchema = itemOsSchema.pick({ descricao: true, quantidade: true, valorUnitario: true, motivoPrecoTabela: true }).partial().strict();
 /** A linha do orçamento como USO (a observação já existe na linha do orçamento). */

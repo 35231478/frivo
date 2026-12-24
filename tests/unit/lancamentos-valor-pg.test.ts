@@ -110,6 +110,29 @@ describe.skipIf(!URL_PG)("O valor abre os lançamentos que o formam (PostgreSQL 
     await prisma?.$disconnect();
   });
 
+  it("o ano contra o ano anterior: o encerrado contra o ano inteiro; o que corre, contra os mesmos meses, com os filtros", async () => {
+    const { relatorioDreDaEmpresa } = await import("@/lib/financeiro/dre-relatorio-server");
+    const em = async (agora: string, sp: Record<string, string>) => (await relatorioDreDaEmpresa("e1", "competencia", sp, {}, new Date(agora))).anoAnterior ?? {};
+    const inteiro = (await relatorioDreDaEmpresa("e1", "competencia", { ano: "2026" }, {}, AGORA)).linhas;
+    // 2027 encerrado: todas as linhas de 2026, com o total de cada uma
+    const la = await em("2028-01-03T15:00:00.000Z", { ano: "2027" });
+    for (const l of inteiro) {
+      const x = l.tipo === "resultado" ? l : l.secao;
+      expect(cent(la[x.id] ?? 0), x.id).toBe(cent(x.valores.at(-1)!));
+    }
+    expect(la.RECEITA_BRUTA).toBe(6500);
+    // 2027 ainda correndo, com lançamento só em janeiro: contra janeiro de 2026
+    await prisma.contaPagar.create({ data: {
+      empresaId: "e1", numero: "CP-2027", fornecedor: "Frio Peças", descricao: "Material", valorTotal: 100, valorPago: 0, saldoRestante: 100, status: "PENDENTE", categoriaId: "mat",
+      dataCompetencia: dia("2027-01-10"), dataVencimento: dia("2027-01-20"),
+    } });
+    try {
+      expect((await em("2027-01-15T15:00:00.000Z", { ano: "2027" })).RECEITA_BRUTA).toBe(4200);
+      const beta = (await relatorioDreDaEmpresa("e1", "competencia", { ano: "2026", centro: "ccB" }, {}, AGORA)).receitaBruta.at(-1)!;
+      expect([beta > 0, (await em("2028-01-03T15:00:00.000Z", { ano: "2027", centro: "ccB" })).RECEITA_BRUTA]).toEqual([true, beta]);
+    } finally { await prisma.contaPagar.deleteMany({ where: { numero: "CP-2027" } }); }
+  });
+
   /** Confere toda célula da DRE contra os lançamentos dela; devolve quantas têm valor */
   async function conferirDre(base: "competencia" | "caixa", sp: Record<string, string | string[]>, o = {}) {
     const { relatorioDreDaEmpresa, lancamentosDaCelulaDre } = await import("@/lib/financeiro/dre-relatorio-server");
@@ -141,13 +164,35 @@ describe.skipIf(!URL_PG)("O valor abre os lançamentos que o formam (PostgreSQL 
     expect(c!.linhas.find((l) => l.descricao === "Receita r1")).toMatchObject({ valor: 3000, valorConta: null, nome: "Indústria Exemplo", href: expect.stringContaining("r1") });
   });
 
+  it("DRE de um mês: só ele, o mês anterior ao lado, e o mesmo valor da coluna do ano", async () => {
+    const ano = (await conferirDre("competencia", { ano: "2026" })).r;
+    const { r } = await conferirDre("competencia", { mes: "2026-03" });
+    expect(r.colunas.map((c) => c.rotulo)).toEqual(["mar/2026"]);
+    // Cada linha da coluna do ano é a linha do mês
+    const linhas = (x: typeof r, i: number) => x.linhas.map((l) => (l.tipo === "resultado" ? [l.id, l.valores[i]] : [l.secao.id, l.secao.valores[i]]));
+    expect(linhas(r, 0)).toEqual(linhas(ano, 1));
+    // Fevereiro sem lançamento; janeiro é o anterior de fevereiro, que abre mesmo zerado
+    expect(Object.values(r.anterior!).every((v) => !v)).toBe(true);
+    const fev = (await conferirDre("competencia", { mes: "2026-02" })).r;
+    expect([fev.colunas.length, fev.anterior!.RECEITA_BRUTA]).toEqual([1, ano.receitaBruta[0]]);
+    const grupos = fev.linhas.flatMap((l) => (l.tipo === "secao" ? l.secao.grupos : []));
+    expect(grupos.map((g) => g.rotulo).length).toBeGreaterThan(2);
+    expect(grupos.every((g) => g.categorias.length === 1 && g.categorias[0].rotulo === "Sem lançamentos")).toBe(true);
+    // Só o grupo escolhido; a Visão de caixa segue do ano
+    const g = (await conferirDre("competencia", { mes: "2026-02", grupo: "g402" })).r;
+    expect(g.linhas.flatMap((l) => (l.tipo === "secao" ? l.secao.grupos : [])).length).toBe(1);
+    expect((await conferirDre("caixa", { ano: "2026", mes: "2026-02" })).r.colunas.length).toBe(5);
+  });
+
   it("DRE por vencimento e por baixa, e a Visão de caixa", async () => {
     const v = await conferirDre("competencia", { ano: "2026", filtro: "vencimento" });
     expect(v.r.colunas.map((c) => c.rotulo)).toEqual(["jan/2026", "fev/2026", "abr/2026", "mai/2026", "jul/2026"]);
     const b = await conferirDre("competencia", { ano: "2026", filtro: "baixa" });
     const c = await conferirDre("caixa", { ano: "2026" });
     // A mesma conta: a DRE por baixa é a Visão de caixa. A transferência entre contas não entra
-    expect(b.r.linhas).toEqual(c.r.linhas);
+    // A DRE mostra a mais o grupo sem valor
+    const comValorNaLinha = (ls: typeof b.r.linhas) => ls.map((l) => (l.tipo === "secao" ? { ...l, secao: { ...l.secao, grupos: l.secao.grupos.filter((g) => !g.categorias[0]?.vazia) } } : l));
+    expect(comValorNaLinha(b.r.linhas)).toEqual(comValorNaLinha(c.r.linhas));
     expect(c.r.colunas.map((x) => x.rotulo)).toEqual(["jan/2026", "fev/2026", "abr/2026", "mai/2026", "jun/2026"]);
   });
 

@@ -139,7 +139,21 @@ export function hrefDreCentros(p: ParamsDreCentros = {}, formato?: FormatoTabela
   return `${formato ? "/api/financeiro/relatorios/dre-centro-custo" : URL_DRE_CENTROS}${s ? `?${s}` : ""}`;
 }
 
+/** Os lançamentos que formam um valor: a linha da DRE e o centro (SEM_CENTRO_ID, ou "total"), com o período e os filtros da tela */
+export function hrefValorDreCentros(p: ParamsDreCentros, linha: string, centro: string): string {
+  const [, q = ""] = hrefDreCentros(p).split("?");
+  const params = new URLSearchParams(q);
+  params.set("linha", linha);
+  params.set("centro", centro);
+  return `/api/financeiro/relatorios/dre-centro-custo/lancamentos?${params}`;
+}
+
 /* ───────── O Exportar ───────── */
+
+/** De que linha da DRE sai cada valor do resumo (o valor que não é o da linha não abre) */
+export const LINHA_DO_RESUMO: Partial<Record<keyof ResumoCentro, string>> = {
+  receitaLiquida: "RECEITA_LIQUIDA", custos: "CUSTOS", lucroBruto: "LUCRO_BRUTO", despesasOperacionais: "DESPESAS_OPERACIONAIS", resultadoLiquido: "RESULTADO_LIQUIDO",
+};
 
 export const COLUNAS_RESUMO_CENTROS: { chave: keyof ResumoCentro; titulo: string; tipo: "valor" | "percentual" }[] = [
   { chave: "receitaLiquida", titulo: "Receita líquida", tipo: "valor" },

@@ -3,16 +3,25 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { criptografar } from "@/lib/crypto";
+import { criptografar, descriptografar } from "@/lib/crypto";
 import { motivoCertificadoRecusado, situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
 import { gerarChaveECsrItau } from "@/lib/bancos/itau-certificado";
 import { solicitarCertificadoItau } from "@/lib/bancos/itau-api";
+import { semRotulo } from "@/lib/bancos/itau-regras";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
 const schema = z.object({
-  clientId: z.string().trim().min(1, "Informe o Client ID que veio no e-mail do Itaú.").max(200),
-  tokenTemporario: z.string().trim().min(8, "Cole o token temporário que veio no e-mail do Itaú.").max(5000),
+  clientId: z.string().max(300).transform(semRotulo).pipe(z.string().min(1, "Informe o Client ID que veio no e-mail do Itaú.").max(200)),
+  tokenTemporario: z.string().max(6000).transform(semRotulo).pipe(z.string().min(8, "Cole o token temporário que veio no e-mail do Itaú.").max(5000)),
 }).strict();
+
+/** O certificado e a chave de hoje, abertos, se ainda valem (vencido não renova: o pedido é o da primeira vez) */
+function parEmDia(r: { certificado: string | null; chavePrivada: string | null }) {
+  try {
+    const certificado = descriptografar(r.certificado), chavePrivada = descriptografar(r.chavePrivada);
+    return certificado && chavePrivada && situacaoDoCertificadoPem(certificado)?.vencido === false ? { certificado, chavePrivada } : null;
+  } catch { return null; }
+}
 
 /**
  * Integrações bancárias › Itaú › "Gerar certificado": só quem gerencia Configurações. Gera a chave e o pedido no
@@ -31,9 +40,12 @@ export async function POST(req: NextRequest) {
   if (!empresa) return NextResponse.json({ erro: "Empresa não encontrada." }, { status: 404 });
   const { chavePrivada, csr } = gerarChaveECsrItau({ clientId, empresa: nomeExibido(empresa), cidade: empresa.cidade, uf: empresa.estado });
 
-  let resposta: { clientSecret: string; certificado: string };
+  const atual = await prisma.integracaoBancaria.findUnique({
+    where: { empresaId_banco: { empresaId, banco: "ITAU" } }, select: { clientId: true, clientSecret: true, certificado: true, chavePrivada: true },
+  });
+  let resposta: Awaited<ReturnType<typeof solicitarCertificadoItau>>;
   try {
-    resposta = await solicitarCertificadoItau(tokenTemporario, clientId, csr);
+    resposta = await solicitarCertificadoItau(tokenTemporario, clientId, csr, atual?.clientId === clientId && atual.clientSecret ? parEmDia(atual) : null);
   } catch (e) {
     const erro = (e as Error)?.message || "O Itaú não respondeu.";
     await registrarConversaComBanco(empresaId, `Certificado não emitido: ${erro}`, new Date(), "ITAU");
@@ -43,7 +55,7 @@ export async function POST(req: NextRequest) {
   if (motivo) return NextResponse.json({ erro: `O certificado que o Itaú devolveu não serve: ${motivo}` }, { status: 502 });
 
   const data = {
-    clientId, clientSecret: criptografar(resposta.clientSecret), certificado: criptografar(resposta.certificado), chavePrivada: criptografar(chavePrivada),
+    clientId, ...(resposta.clientSecret ? { clientSecret: criptografar(resposta.clientSecret) } : {}), certificado: criptografar(resposta.certificado), chavePrivada: criptografar(chavePrivada),
     certificadoPedidoEm: new Date(),
   };
   await prisma.integracaoBancaria.upsert({

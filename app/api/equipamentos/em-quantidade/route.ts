@@ -8,6 +8,9 @@ import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { equipamentoSchema } from "@/lib/validations";
 
 const corpoSchema = equipamentoSchema.pick({ unidadeId: true, tipo: true, tipoEquipamentoId: true, marca: true, modelo: true, capacidade: true }).extend({
+  /** O levantamento da venda (PMOC) sai na proposta e no plano: aqui a marca e o modelo continuam pedidos */
+  marca: z.string().trim().min(1, "Informe a marca.").max(120),
+  modelo: z.string().trim().min(1, "Informe o modelo.").max(120),
   /** O começo do nome, numerado em sequência ("Recepção 01"); vazio = sem nome, como no cadastro de um */
   nome: z.string().trim().max(80, "Use até 80 caracteres").optional(),
   quantidade: z.coerce.number({ invalid_type_error: "Informe a quantidade." }).int("Informe um número inteiro.").min(1, "Informe a quantidade.").max(MAX_EM_QUANTIDADE, `Até ${MAX_EM_QUANTIDADE} por vez.`),

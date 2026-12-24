@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -34,6 +35,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
   const [dados, setDados] = useState(inicial);
   const [config, setConfig] = useState(inicial.config);
   const [regras, setRegras] = useState<RegraQuemTrata[]>(inicial.regras);
+  const gravar = useGravarConfig("/api/configuracoes/ocorrencias", { ...config, regras });
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -59,7 +61,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
     if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida. Confira os campos e tente de novo."); return; }
     setSalvando(true); setErro(null);
     try {
-      const r = await fetch("/api/configuracoes/ocorrencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const r = await gravar(corpo);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setDados(j); setConfig(j.config); setRegras(j.regras);

@@ -153,10 +153,11 @@ describe("P-21: Marcar como não atendidos, na folha Antes de concluir (sem sina
     expect($("[data-antes-de-concluir]")).toBeNull();
     // A26: equipamento não atendido pede o recado para a próxima equipe
     expect($("[data-campo-recado]")).toBeTruthy();
-    // o resumo do app já traz os dois com o motivo
+    // o resumo do app já traz os dois; o motivo da marcação em lote não vai para o cliente (24/12)
     const resumo = $<HTMLTextAreaElement>("[data-resumo-escritorio] textarea")!.value;
     expect(resumo.split("\n")[0]).toBe("Higienização de 1 equipamento no local Bloco A.");
-    expect(resumo).toMatch(/^2 equipamentos não atendidos: .+ \(marcado ao concluir a atividade\)\.$/m);
+    expect(resumo).toMatch(/^2 equipamentos não atendidos: .+\.$/m);
+    expect(resumo).not.toMatch(/marcado ao concluir/i);
     await clicar($("[data-confirmar-conclusao]"));
     await esperarAte(() => !$("[data-confirmar-conclusao]"), "concluído");
     expect((await fila()).map((o) => o.tipo)).toEqual(["equipamento", "equipamento", "concluir"]);

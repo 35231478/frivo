@@ -8,9 +8,10 @@
  *   1. o que foi feito e onde: "Higienização química de 18 equipamentos nos locais Bloco 01, Administrativo, ...";
  *   2. os serviços extras, quando houver;
  *   3. o resultado: "Todos funcionando normalmente após o serviço.";
- *   4. os problemas em palavras simples (parados e em atenção, com o que o técnico encontrou);
- *   5. os não atendidos, com o motivo;
- *   6. a recomendação: o que o técnico registrou que o equipamento precisa (nada é inventado).
+ *   4. o que estava com defeito e foi consertado na visita ("Resolvido: ...");
+ *   5. os problemas em palavras simples (parados e em atenção, com o que o técnico encontrou);
+ *   6. os não atendidos, com o motivo;
+ *   7. a recomendação: o que o técnico registrou que o equipamento precisa (nada é inventado).
  *
  * Dois usos, a mesma entrada (a estrutura do resumo do relatório, sem a identificação do aparelho):
  *  - `textoResumoCliente`: o TEXTO DE BASE, determinístico, montado NO APARELHO (sem sinal também). É o que o técnico
@@ -20,7 +21,8 @@
  * Nomes de local e de serviço saem como foram cadastrados (sem corrigir acento nem grafia). Puro.
  */
 import { observacaoGeral } from "@/lib/relatorio-os/texto-atividade";
-import { PESO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { PESO_SITUACAO, type SituacaoEquipamento, PREFIXO_RESOLVIDO, ehResolvido } from "@/lib/relatorio-os/situacao";
+import { motivoParaOCliente } from "@/lib/tecnico/motivos-nao-atendido";
 import {
   resumoDosEquipamentos, type EquipamentoDoResumo, type LinhaResumo, type NaoAtendidoDoResumo,
 } from "@/lib/relatorio-os/resumo-equipamentos";
@@ -36,6 +38,12 @@ export interface EntradaResumoCliente {
   extras?: readonly string[];
   /** Concluída sem equipamento (dispensa do tipo de OS, recorrente ou justificada) */
   semEquipamento?: boolean;
+  /** O que foi feito na atividade (o título dela): sem equipamento, é o que diz ao cliente qual foi o serviço */
+  oQueFoiFeito?: string | null;
+  /** Os ambientes medidos na vistoria, pelo nome */
+  ambientes?: readonly string[];
+  /** O aparelho foi retirado (desinstalação): nada a dizer sobre funcionar */
+  semSituacao?: boolean;
 }
 
 /** Até tantos locais pelo nome; mais que isso, "em N locais" */
@@ -98,7 +106,7 @@ function montar(e: EntradaResumoCliente): Montagem {
   const porSala = new Map<string, number>();
   for (const b of todos) porSala.set(chaveDaSala(b.local), (porSala.get(chaveDaSala(b.local)) ?? 0) + 1);
   const repetidos = new Set(todos.filter((b) => limpo(b.local.principal) && porSala.get(chaveDaSala(b.local))! > 1).map((b) => b.id));
-  const r = resumoDosEquipamentos(e.atendidos, { verSituacao: true });
+  const r = resumoDosEquipamentos(e.atendidos, { verSituacao: true, valores: false }); // mensagem curta: sem os números da medição
   return {
     linhas: r.linhas, nomes: Object.fromEntries(e.atendidos.map((b) => [b.id, nomeProprio(b)])),
     comNome: (id) => repetidos.has(id),
@@ -119,6 +127,10 @@ export function locaisAtendidos(e: Pick<EntradaResumoCliente, "atendidos">): str
 function ondeDaLinha(l: LinhaResumo, m: Montagem): string {
   return [salaENome(l.sala, limpo(m.nomes[l.id]), m.comNome(l.id)), m.variosSetores ? limpo(l.setor) : null].filter(Boolean).join(", ");
 }
+
+/** O equipamento pelo nome e pelo local, sem tipo nem BTU: "Chiller 2, Central de água gelada" */
+export const ondeNoResumo = (b: Pick<EquipamentoDoResumo, "titulo" | "descricao" | "local">) =>
+  distintos([nomeProprio(b), b.local.principal, b.local.complemento]).join(", ") || "Equipamento";
 
 /** O que o técnico encontrou, como ele escreveu ("compressor não liga; dreno entupido") */
 const achado = (l: LinhaResumo) => cortar(l.encontrado.map(semPonto).filter(Boolean).map(minuscula).join("; "), MAX_DETALHE);
@@ -163,8 +175,22 @@ function linhaDosProblemas(m: Montagem): string | null {
   return frases.length ? frases.join(" ") : null;
 }
 
+/** "Resolvido na visita: compressor em curto (Coordenação)." O defeito consertado, só nos equipamentos em Normal */
+function linhaDosResolvidos(m: Montagem): string | null {
+  const ls = m.linhas.filter((l) => l.situacao === "FUNCIONANDO").flatMap((l) => {
+    const textos = l.encontrado.filter(ehResolvido).map((t) => minuscula(semPonto(t.trimStart().slice(PREFIXO_RESOLVIDO.length).split("\n")[0]))).filter(Boolean);
+    return textos.length ? [`${cortar(textos.join("; "), MAX_DETALHE)} (${ondeDaLinha(l, m)})`] : [];
+  });
+  if (!ls.length) return null;
+  const resto = ls.length - MAX_ITENS;
+  return `Resolvido na visita: ${ls.slice(0, MAX_ITENS).join("; ")}${resto > 0 ? `; e mais ${resto}` : ""}.`;
+}
+
+/** O motivo da marcação em lote é do sistema: não vai para o cliente nem para a IA */
+const naoAtendidosDoCliente = (e: EntradaResumoCliente) => (e.naoAtendidos ?? []).map((x) => ({ ...x, motivo: motivoParaOCliente(x.motivo) }));
+
 function linhaDosNaoAtendidos(e: EntradaResumoCliente, m: Montagem): string | null {
-  const ns = e.naoAtendidos ?? [];
+  const ns = naoAtendidosDoCliente(e);
   if (!ns.length) return null;
   const variosSetores = m.variosSetores || distintos(ns.map((x) => x.local.complemento)).length > 1;
   const nomeados = ns.slice(0, MAX_ITENS).map((x) => {
@@ -175,6 +201,9 @@ function linhaDosNaoAtendidos(e: EntradaResumoCliente, m: Montagem): string | nu
   const resto = ns.length - nomeados.length;
   return `${plural(ns.length, "equipamento não atendido", "equipamentos não atendidos")}: ${listaNatural([...nomeados, ...(resto > 0 ? [`mais ${resto}`] : [])])}.`;
 }
+
+/** Só a frase dos não atendidos (null = todos atendidos) */
+export const textoDosNaoAtendidos = (e: EntradaResumoCliente) => linhaDosNaoAtendidos(e, montar(e));
 
 /** "Recomendação: troca do compressor (Coordenacao); troca do filtro (Sala 102 e Sala 104)." Só o que foi registrado */
 function linhaDaRecomendacao(m: Montagem): string | null {
@@ -196,18 +225,32 @@ function linhaDaRecomendacao(m: Montagem): string | null {
 }
 
 /**
+ * O serviço sem equipamento (duto, elétrica, obra, vistoria): "Serviço realizado: reparo do duto e troca do disjuntor."
+ * Antes o cliente lia só "Serviço sem equipamento." Na vistoria, também os ambientes medidos.
+ */
+function linhasSemEquipamento(e: EntradaResumoCliente): string[] {
+  const feito = cortar(minuscula(semPonto(e.oQueFoiFeito ?? "")), MAX_DETALHE) || cortar(minuscula(semPonto(e.servico ?? "")), MAX_DETALHE);
+  const ambientes = distintos(e.ambientes ?? []).map((a) => cortar(semPonto(a), MAX_DETALHE)).filter(Boolean);
+  const nomeados = ambientes.slice(0, MAX_LOCAIS), resto = ambientes.length - nomeados.length;
+  return [
+    feito ? `Serviço realizado: ${feito}.` : "Serviço realizado.",
+    ...(ambientes.length ? [`${plural(ambientes.length, "ambiente medido", "ambientes medidos")}: ${listaNatural([...nomeados, ...(resto > 0 ? [`mais ${resto}`] : [])])}.`] : []),
+  ];
+}
+
+/**
  * O TEXTO DE BASE do resumo da conclusão (ver o topo do arquivo): de 2 a 6 linhas, só com o que foi registrado.
- * Sem nenhum atendido: "Serviço sem equipamento." (dispensa) ou só os não atendidos; nada registrado: "".
+ * Sem nenhum atendido: o serviço da atividade (dispensa) ou só os não atendidos; nada registrado: "".
  */
 export function textoResumoCliente(e: EntradaResumoCliente): string {
   const extras = distintos(e.extras ?? []).map(semPonto).filter(Boolean);
   const linhaExtras = extras.length ? `${extras.length === 1 ? "Serviço extra" : "Serviços extras"}: ${extras.join("; ")}.` : null;
   const m = montar(e);
   if (!e.atendidos.length) {
-    return [e.semEquipamento ? "Serviço sem equipamento." : null, linhaExtras, linhaDosNaoAtendidos(e, m)].filter(Boolean).join("\n");
+    return [...(e.semEquipamento ? linhasSemEquipamento(e) : []), linhaExtras, linhaDosNaoAtendidos(e, m)].filter(Boolean).join("\n");
   }
   return [
-    linhaDoQueFoiFeito(e), linhaExtras, linhaDoResultado(m), linhaDosProblemas(m), linhaDosNaoAtendidos(e, m), linhaDaRecomendacao(m),
+    linhaDoQueFoiFeito(e), linhaExtras, e.semSituacao ? null : linhaDoResultado(m), linhaDosResolvidos(m), linhaDosProblemas(m), linhaDosNaoAtendidos(e, m), linhaDaRecomendacao(m),
   ].filter(Boolean).join("\n");
 }
 
@@ -253,7 +296,8 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
   const linhas: string[] = [];
   linhas.push(`Serviço: ${dado(e.servico) || "não informado"}`);
   linhas.push(`Equipamentos atendidos: ${m.linhas.length}`);
-  linhas.push(`Situação informada pelo técnico: ${m.informou ? "sim" : "não"}`);
+  linhas.push(e.semSituacao ? "Equipamentos retirados do local: não diga se funcionam nem que não houve problema."
+    : `Situação informada pelo técnico: ${m.informou ? "sim" : "não"}`);
 
   const porLocal = new Map<string, LinhaResumo[]>();
   for (const l of m.linhas) {
@@ -266,7 +310,7 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
     const contagem = (["FUNCIONANDO", "COM_RESTRICAO", "PARADO"] as const)
       .map((s) => [s, ls.filter((l) => l.situacao === s).length] as const).filter(([, n]) => n > 0)
       .map(([s, n]) => `${n} ${SITUACAO_IA[s]}`).join(", ");
-    linhas.push(`- ${local}: ${plural(ls.length, "equipamento", "equipamentos")} (${contagem})`);
+    linhas.push(`- ${local}: ${plural(ls.length, "equipamento", "equipamentos")}${e.semSituacao ? "" : ` (${contagem})`}`);
   }
 
   const detalhados = m.linhas.filter((l) => l.defeito || l.encontrado.length || l.precisa);
@@ -284,7 +328,7 @@ export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
     if (detalhados.length > MAX_DETALHADOS_IA) linhas.push(`- e mais ${detalhados.length - MAX_DETALHADOS_IA} com registro`);
   }
 
-  const ns = e.naoAtendidos ?? [];
+  const ns = naoAtendidosDoCliente(e);
   if (ns.length) {
     linhas.push("Não atendidos:");
     for (const x of ns.slice(0, MAX_DETALHADOS_IA)) {

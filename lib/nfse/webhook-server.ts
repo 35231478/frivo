@@ -21,6 +21,7 @@ import {
   ATRASO_AVISO_MS, gerarSegredoWebhook, hashSegredo, IDADE_MIN_RECONCILIAR_MS, LOTE_RECONCILIAR, MAX_REFS_AVISO, precisaReconciliar,
   referenciasDoAviso, STATUS_AVISO_OK, STATUS_AVISO_PROBLEMA, STATUS_FINAIS, urlWebhook,
 } from "@/lib/nfse/webhook";
+import { contadorDeQueda } from "@/lib/rotinas/fora-do-ar";
 
 export class ErroWebhook extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -149,21 +150,25 @@ export async function reconciliarNotas(filtro: { empresaId?: string } = {}, agor
   const vez = candidatas.filter((n) => precisaReconciliar(n, agora)).slice(0, limite);
   let consultadas = 0;
   let falhas = 0;
+  const queda = contadorDeQueda();
   for (const n of vez) {
+    if (queda.foraDoAr()) break; // as que faltam são as primeiras da próxima rodada
     try {
       await consultarNota({ id: null, empresaId: n.empresaId }, n.id, agora);
       consultadas++;
+      queda.respondeu();
       await acertoNaRotina(n.empresaId);
     } catch (e) {
       // Rotinas: antes, um erro que não era da emissão parava a rodada inteira; agora fica na nota e segue
       if (!(e instanceof ErroEmissao)) console.error("[nfse] reconciliar", n.id, mensagemDoErro(e));
       falhas++;
+      queda.falhou(e);
       await falhaNaRotina(n.empresaId, e);
     }
   }
   const retomadas = await retomarEfeitosPendentes(filtro, agora);
   // Os pedidos de cancelamento sem resposta (lib/nfse/cancelamento-server): consulta e, passados 10 min, "em análise"
-  const cancelamentos = await reconciliarCancelamentos(filtro, agora);
+  const cancelamentos = queda.foraDoAr() ? 0 : await reconciliarCancelamentos(filtro, agora);
   return { consultadas, falhas, ...(retomadas ? { retomadas } : {}), ...(cancelamentos ? { cancelamentos } : {}) };
 }
 

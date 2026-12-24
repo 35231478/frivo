@@ -32,6 +32,8 @@ import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/co
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { etiquetaDeOpcao, etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
+import { soAtivos } from "@/lib/listagem/ativo-ou-escolhido";
 
 
 export type ColaboradorLinha = {
@@ -133,11 +135,12 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   const alternar = <AlternarVisao visao={visao} onTrocar={trocarVisao} />;
 
   // Mais ações: o que antes eram botões soltos no alto (Importar planilha, Exportar para o Excel, Equipes).
-  // A planilha (entrada e saída) só para quem gerencia a equipe: dados pessoais
+  // A planilha (entrada e saída) só para quem gerencia a equipe: dados pessoais. A de saída leva o CPF: perfil com "Ocultar
+  // CPF, RG e documentos" não a baixa, e o servidor recusa
   const maisAcoes: AcaoLista[] = [
     ...(podeGerenciar ? [
       { id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "colaboradores" } },
-      { id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/colaboradores/exportar", download: true, dados: { "data-exportar-colaboradores": "" } },
+      ...(f.semDadosPessoais ? [] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/colaboradores/exportar", download: true, dados: { "data-exportar-colaboradores": "" } } satisfies AcaoLista]),
     ] satisfies AcaoLista[] : []),
     { id: "equipes", rotulo: "Equipes", icone: UsersRound, onClick: () => setEquipesAberta(true), separar: podeGerenciar, dados: { "data-abrir-equipes": "" } },
   ];
@@ -148,7 +151,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
     { nome: "campo", label: ROTULO_CAMPO, tipo: "select", colunas: 3, placeholder: "Sim", opcoes: [{ value: "nao", label: "Não" }] },
     { nome: "rt", label: ROTULO_RT, tipo: "select", colunas: 3, placeholder: "Não", opcoes: [{ value: "sim", label: "Sim" }] },
     { nome: "crea", label: "CREA (do responsável técnico)", colunas: 3, placeholder: "Ex: 5012345-D/SP", maxLength: 60 },
-    ...(opcoes.cargos.length ? [{ nome: "cargoId", label: "Cargo", tipo: "select", colunas: 3, placeholder: "Sem cargo", opcoes: opcoes.cargos } as CampoRapido] : []),
+    ...(soAtivos(opcoes.cargos).length ? [{ nome: "cargoId", label: "Cargo", tipo: "select", colunas: 3, placeholder: "Sem cargo", opcoes: soAtivos(opcoes.cargos) } as CampoRapido] : []),
   ];
 
   return (
@@ -256,12 +259,11 @@ const AVISOS: { value: Exclude<FiltrosColaboradores["aviso"], "">; label: string
 function filtrosColaboradores({ f, opcoes, navegar }: {
   f: FiltrosColaboradores; opcoes: Props["opcoes"]; navegar: (m: Record<string, string | null>) => void;
 }): FiltroDef[] {
-  const rotuloDe = (ops: Opcao[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
   const largo = "w-full max-w-none";
   return [
     {
       // "?inativos=1" é o endereço antigo de "todos": a etiqueta e o X valem para ele também
-      id: "status", label: "Situação", params: ["status", "inativos"], etiqueta: () => `Situação: ${ROTULO_STATUS[f.status] ?? f.status}`,
+      id: "status", label: "Situação", params: ["status", "inativos"], etiqueta: () => etiquetaDeOpcao("Situação", f.status, ROTULO_STATUS),
       render: () => (
         <SelectFiltro valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Ativos" rotulo="Situação" className={largo}
           opcoes={[{ value: "inativo", label: "Inativos" }, { value: "demitido", label: "Demitidos" }, { value: "todos", label: "Todos" }]} />
@@ -269,20 +271,20 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
     },
     {
       id: "funcoes", label: "Função", params: ["funcoes"],
-      etiqueta: () => `Função: ${f.funcoes.map((x) => rotuloDe(opcoes.funcoes, x)).join(", ")}`,
+      etiqueta: () => etiquetaDeOpcao("Função", f.funcoes.join(","), opcoes.funcoes),
       render: () => <CaixasEscolhas rotulo="Função" opcoes={opcoes.funcoes} valor={f.funcoes.join(",")} onChange={(v) => navegar({ funcoes: v })} />,
     },
     ...(opcoes.cargos.length || f.cargo ? [{
-      id: "cargo", label: "Cargo", params: ["cargo"], etiqueta: () => `Cargo: ${rotuloDe(opcoes.cargos, f.cargo)}`,
+      id: "cargo", label: "Cargo", params: ["cargo"], etiqueta: () => etiquetaDeCadastro("Cargo", f.cargo, opcoes.cargos),
       render: () => <SelectFiltro rotulo="Cargo" valor={f.cargo} onChange={(v) => navegar({ cargo: v || null })} vazio="Todos os cargos" className={largo} opcoes={opcoes.cargos} />,
     } satisfies FiltroDef] : []),
     ...(opcoes.equipes.length || f.equipe ? [{
-      id: "equipe", label: "Equipe", params: ["equipe"], etiqueta: () => `Equipe: ${rotuloDe(opcoes.equipes, f.equipe)}`,
+      id: "equipe", label: "Equipe", params: ["equipe"], etiqueta: () => etiquetaDeCadastro("Equipe", f.equipe, opcoes.equipes),
       render: () => <SelectFiltro rotulo="Equipe" valor={f.equipe} onChange={(v) => navegar({ equipe: v || null })} vazio="Todas as equipes" className={largo} opcoes={opcoes.equipes} />,
     } satisfies FiltroDef] : []),
     {
       // Os atalhos dos contadores (Sem equipe, Férias / afastados, documentos, notificações)
-      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => `Avisos: ${AVISOS.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => etiquetaDeOpcao("Avisos", f.aviso, AVISOS),
       render: () => (
         <SelectFiltro rotulo="Avisos" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS.filter((a) => !f.semDadosPessoais || !a.value.startsWith("doc_"))} />
       ),

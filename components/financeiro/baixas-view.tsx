@@ -18,6 +18,7 @@ import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas
 import type { Base } from "@/lib/relatorios/fontes";
 import { ROTULO_BASE } from "@/lib/relatorios/modelos";
 import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
+import { pilulasEmUso, useMaisFiltrosCelular } from "@/components/relatorios/mais-filtros-celular";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { SemResultado } from "@/components/ui/sem-dado";
 
@@ -81,9 +82,11 @@ export function BaixasView(p: BaixasViewProps) {
     ))}</>
   );
 
+  const mais = useMaisFiltrosCelular(Number(base !== "baixa") + Number(!!p.conta) + pilulasEmUso(filtros));
   return (
     <div className="space-y-3" data-relatorio-baixas={p.lado}>
-      <CabecalhoRelatorio id={p.lado === "pagar" ? "baixas-pagar" : "baixas"} titulo={TITULO_LADO_BAIXAS[p.lado]} sub={SUB_BAIXAS} />
+      <CabecalhoRelatorio id={p.lado === "pagar" ? "baixas-pagar" : "baixas"} titulo={TITULO_LADO_BAIXAS[p.lado]} sub={SUB_BAIXAS}
+        acoes={<ExportarRelatorio href={(f) => hrefBaixas(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-baixas>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={base === "baixa" ? "Data da baixa" : ROTULO_BASE[base]} dica="O dia em que o dinheiro entrou ou saiu (o recebimento ou o pagamento informado). Estornos não entram." />
@@ -97,6 +100,8 @@ export function BaixasView(p: BaixasViewProps) {
             ))}
           </div>
         )}
+        {mais.botao}
+        <div {...mais.campos}>
         <FiltrarPeriodoPor base={base} padrao="baixa" navegar={navegar} />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Conta
@@ -105,10 +110,10 @@ export function BaixasView(p: BaixasViewProps) {
             {p.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
         </label>
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefBaixas(params, f)} /></div>
+        </div>
       </div>
 
-      <FaixaPilulas filtros={filtros} navegar={navegar} />
+      {filtros.length > 0 && <div {...mais.pilulas}><FaixaPilulas filtros={filtros} navegar={navegar} /></div>}
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-baixas>
         {cards.map((c) => (

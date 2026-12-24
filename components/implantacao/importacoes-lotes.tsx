@@ -14,7 +14,7 @@ import type { ItemDesfazer, LoteLista, PreviaDesfazer } from "@/lib/importacao/l
 import { ENTIDADE_FOTOS, NOME_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-const nomePlanilha = (e: string) => {
+export const nomePlanilha = (e: string) => {
   const p = e === LOTE_LANCAMENTOS ? "receitas e despesas" : e === ENTIDADE_FOTOS ? NOME_FOTOS.plural : IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
   return p[0].toUpperCase() + p.slice(1);
 };
@@ -25,22 +25,11 @@ const linhaDe = (i: ItemDesfazer) => (i.linha ? `linha ${i.linha}` : "criado pel
 /** O lote cujo desfazer EXCLUI (as receitas: conta lançada não se apaga) em vez de apagar */
 const excluiLogico = loteDeContas;
 
-/**
- * Importações (lotes) na tela de Implantação: quem, quando, arquivo, planilha e contagens.
- * "Ver / desfazer" abre a prévia — o que será APAGADO (criado pelo lote, sem uso), o que FICA (com o motivo),
- * o que o lote só ATUALIZOU (nunca é desfeito, só listado) — e só então confirma.
- */
-export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semDesfazer = false }: {
-  lotes: LoteLista[];
-  /** Dentro de uma etapa da Implantação: sem cartão nem explicação (vai na dica), e nada quando não há lote */
-  compacto?: boolean;
-  /** Os arquivos de uma tela só (Importar receitas e despesas): arquivo, usuário, data e situação em colunas */
-  tabela?: boolean;
-  /** Quem não configura a empresa vê a lista, sem o desfazer */
-  semDesfazer?: boolean;
-}) {
+/** A janela que mostra o que sai e o que fica, e o desfazer: a mesma nas listas e no resultado de uma importação */
+type LoteAberto = Pick<LoteLista, "id" | "entidade" | "arquivo" | "criadoEm"> & { quem?: string | null };
+function useDesfazerLote(onDesfeito?: (terminou: boolean) => void) {
   const roteador = useRouter();
-  const [aberto, setAberto] = useState<LoteLista | null>(null);
+  const [aberto, setAberto] = useState<LoteAberto | null>(null);
   const [previa, setPrevia] = useState<PreviaDesfazer | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [desfazendo, setDesfazendo] = useState(false);
@@ -48,7 +37,7 @@ export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semD
   const [faltam, setFaltam] = useState<number | null>(null);
   const [erro, setErro] = useState("");
 
-  async function abrir(l: LoteLista) {
+  async function abrir(l: LoteAberto) {
     setAberto(l); setPrevia(null); setErro(""); setCarregando(true);
     try {
       const r = await fetch(`/api/importacao/lotes/${l.id}`);
@@ -91,13 +80,44 @@ export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semD
       setErro(e instanceof Error ? e.message : "Não foi possível desfazer. Tente de novo.");
     } finally {
       setDesfazendo(false); setFaltam(null);
-      if (terminou || feitos) roteador.refresh();
+      if (terminou || feitos) { roteador.refresh(); onDesfeito?.(terminou); }
     }
   }
 
   const janela = (
     <JanelaDoLote aberto={aberto} previa={previa} carregando={carregando} desfazendo={desfazendo} faltam={faltam} erro={erro} fechar={fechar} desfazer={desfazer} />
   );
+  return { abrir, janela };
+}
+
+/** Desfazer logo depois de importar, no resultado: a planilha errada se percebe ali */
+export function DesfazerImportacao({ lote, onDesfeito }: { lote: LoteAberto; onDesfeito: (terminou: boolean) => void }) {
+  const { abrir, janela } = useDesfazerLote(onDesfeito);
+  return (
+    <>
+      <Button type="button" variant="secondary" onClick={() => abrir(lote)} data-acao="desfazer-importacao"><Undo2 className="w-4 h-4" aria-hidden /> Desfazer importação</Button>
+      {janela}
+    </>
+  );
+}
+
+/**
+ * Importações (lotes) na tela de Implantação: quem, quando, arquivo, planilha e contagens.
+ * "Ver / desfazer" abre a prévia — o que será APAGADO (criado pelo lote, sem uso), o que FICA (com o motivo),
+ * o que o lote só ATUALIZOU (nunca é desfeito, só listado) — e só então confirma.
+ */
+export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semDesfazer = false, onDesfeito }: {
+  lotes: LoteLista[];
+  /** Dentro de uma etapa da Implantação: sem cartão nem explicação (vai na dica), e nada quando não há lote */
+  compacto?: boolean;
+  /** Os arquivos de uma tela só (Importar receitas e despesas): arquivo, usuário, data e situação em colunas */
+  tabela?: boolean;
+  /** Quem não configura a empresa vê a lista, sem o desfazer */
+  semDesfazer?: boolean;
+  /** A lista que não vem da página (Importar dados busca a dela) carrega de novo depois do desfazer */
+  onDesfeito?: (terminou: boolean) => void;
+}) {
+  const { abrir, janela } = useDesfazerLote(onDesfeito);
   if (tabela) return <TabelaDeArquivos lotes={lotes} onVer={semDesfazer ? undefined : abrir}>{janela}</TabelaDeArquivos>;
   if (compacto && lotes.length === 0) return null;
   return (
@@ -185,13 +205,13 @@ function TabelaDeArquivos({ lotes, onVer, children }: { lotes: LoteLista[]; onVe
 
 /** O que sai, o que fica e o motivo, antes de desfazer */
 function JanelaDoLote({ aberto, previa, carregando, desfazendo, faltam, erro, fechar, desfazer }: {
-  aberto: LoteLista | null; previa: PreviaDesfazer | null; carregando: boolean; desfazendo: boolean; faltam: number | null; erro: string; fechar: () => void; desfazer: () => void;
+  aberto: LoteAberto | null; previa: PreviaDesfazer | null; carregando: boolean; desfazendo: boolean; faltam: number | null; erro: string; fechar: () => void; desfazer: () => void;
 }) {
   return (
       <Modal aberto={!!aberto} onFechar={fechar} titulo={aberto ? `Importação de ${nomePlanilha(aberto.entidade).toLowerCase()}` : ""} tamanho="lg">
         {aberto && (
           <div className="space-y-4" data-previa-lote={aberto.id}>
-            <p className="text-xs text-ink-muted">{aberto.arquivo} · {formatarDataHora(aberto.criadoEm)} · {aberto.quem ?? "usuário removido"}</p>
+            <p className="text-xs text-ink-muted">{aberto.arquivo} · {formatarDataHora(aberto.criadoEm)}{aberto.quem !== undefined && ` · ${aberto.quem ?? "usuário removido"}`}</p>
             {carregando && <p className="text-sm text-ink-muted">Conferindo o que pode ser apagado…</p>}
             {previa && (
               <>

@@ -15,6 +15,7 @@
  *  - o VALOR das peças: só sai daqui com "Esconder valor de produtos e serviços" DESLIGADO (Equipes › App do
  *    colaborador; o padrão de fábrica é esconder).
  */
+import { comEtiquetaIlegivel } from "@/lib/equipamento/etiqueta-ilegivel-server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -72,7 +73,7 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
   const historico = modulos.equipamentos && pode(quem.permissoes as Permissoes, "equipamentos", "visualizar", quem.role ?? undefined);
   const lista = Prisma.join(ids);
 
-  const [cadastros, capas, sugestoes] = await Promise.all([
+  const [cadastros, capas, sugestoes, ilegiveis] = await Promise.all([
     prisma.equipamento.findMany({
       where: { id: { in: ids }, empresaId },
       select: { id: true, fluido: true, tensao: true, potencia: true, fase: true, correnteNominal: true, anoFabricacao: true, dataFabricacao: true, dataInstalacao: true },
@@ -88,6 +89,7 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
     // A24 (item 11): as sugestões do técnico ainda à espera do escritório (Equipamentos › Conferir cadastro): as linhas
     // de equipamento_alteracoes_campo (#461) que NÃO foram gravadas no cadastro (aplicada = false) e estão a conferir
     prisma.equipamentoAlteracaoCampo.groupBy({ by: ["equipamentoId"], where: { empresaId, equipamentoId: { in: ids }, aplicada: false, situacao: "PENDENTE" }, _count: { _all: true } }),
+    comEtiquetaIlegivel(empresaId, ids),
   ]);
   const capaDe = new Map(capas.map((c) => [c.id, enderecoDaCapa(c.id, { arquivo: c.arquivo, dataUrl: c.data_url, versao: c.versao }, opcoes.rotaFoto)]));
   const pendentes = new Map(sugestoes.map((s) => [s.equipamentoId, s._count._all]));
@@ -97,6 +99,7 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
     fichas[e.id] = {
       foto: capaDe.get(e.id) ?? null,
       sugestoesPendentes: pendentes.get(e.id) ?? 0,
+      ...(ilegiveis.has(e.id) && { etiquetaIlegivel: true }),
       tecnicos: {
         fluido: e.fluido, tensao: e.tensao, potencia: e.potencia, fase: e.fase, corrente: e.correnteNominal,
         anoFabricacao: e.anoFabricacao, dataFabricacao: iso(e.dataFabricacao), dataInstalacao: iso(e.dataInstalacao),
@@ -113,8 +116,9 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
   const [planos, pendencias, ultimas, medicoes, pecas] = await Promise.all([
     modulos.pmoc ? prisma.pmocEquipamento.findMany({
       where: { equipamentoId: { in: achados }, pmoc: { empresaId, ativo: true, status: "PUBLICADO", dataInicio: { lte: hoje }, dataExpiracao: { gte: hoje } } },
-      select: { equipamentoId: true, pmoc: { select: { nome: true, dataExpiracao: true } } },
-    }) : Promise.resolve([]),
+      select: { equipamentoId: true, equipamento: { select: { unidade: { select: { clienteId: true } } } }, pmoc: { select: { nome: true, dataExpiracao: true, clienteId: true } } },
+      // O plano do cliente antigo não vale mais para o equipamento que mudou de cliente
+    }).then((l) => l.filter((x) => x.pmoc.clienteId === x.equipamento.unidade.clienteId)) : Promise.resolve([]),
     // Pendências abertas: a ocorrência (A34, com Ocorrências ligada) e a não conformidade do PMOC (com o módulo)
     (ocorrencias.ligadas || modulos.pmoc) ? prisma.pmocOcorrencia.findMany({
       where: {

@@ -5,7 +5,7 @@ import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { mostraSecao, type ConfigRelatorioOs, type SecaoRelatorioId } from "@/lib/relatorio-os/config";
 import type { AdicionalRelatorio, BlocoEquipamento, ChecklistTipoRelatorio, FotoRelatorio, GrupoChecklist, RelatorioOsDados, SecaoAtividadeRelatorio } from "@/lib/relatorio-os/dados";
 import { ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
-import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
+import { comoFoiOAceite, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
 import { FotosRelatorio, PRESO_AO_SEGUINTE, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
 import { TITULO_FOTOS_GERAIS } from "@/lib/relatorio-os/fotos";
@@ -18,9 +18,13 @@ import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-o
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { VerMaisRelatorio } from "@/components/relatorio/ver-mais-relatorio";
+import { AparelhoRecolhivel, FotosRecolhiveis } from "@/components/relatorio/aparelho-recolhivel";
+import { ancoraDoBloco, conteudoDoBloco, modoDoBloco, type ModoDoBloco } from "@/lib/relatorio-os/bloco-na-tela";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { CAMPOS_PRODUTO_APLICADO } from "@/lib/relatorio-os/modelos";
 import { ancoraDaAtividade } from "@/lib/relatorio-os/ancora";
+import { topoDaOs } from "@/lib/relatorio-os/topo-os";
+import { ContagemDaOs, ForaDoNormal, IndiceDaOs } from "@/components/relatorio/topo-da-os";
 import { emitidoNoIdioma, moedaNoIdioma, palavraNoIdioma, resultadoNoIdioma, textosRelatorio, type IdiomaRelatorio } from "@/lib/relatorio-os/idioma";
 
 /**
@@ -38,7 +42,10 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
   dados: RelatorioOsDados; config: ConfigRelatorioOs; executadoPor?: ExecutorRelatorio[];
   /** O idioma dos títulos e rótulos (o seletor PT EN ES do Field); o texto da equipe sai como foi escrito */
   idioma?: IdiomaRelatorio;
-  /** Na tela do cliente: cada formulário mostra o começo e o resto no "Ver mais" (no papel sai inteiro) */
+  /**
+   * Na tela (link, aceite, portal e empresa): com mais de um equipamento, o sem problema vem recolhido, com a contagem,
+   * e o com problema, com o formulário aberto e as fotos no botão; com um só, o formulário mostra o começo e o resto no "Ver mais". No papel sai tudo
+   */
   recolher?: boolean;
 }) {
   // O documento do cliente só quando é um CPF ou CNPJ de verdade (lib/documento)
@@ -47,6 +54,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
   const t = textosRelatorio(idioma);
   const w = (s: string) => palavraNoIdioma(s, idioma);
   const ve = (s: SecaoRelatorioId) => mostraSecao(config, s);
+  const topo = topoDaOs(d, ve);
   // DOC-20: linha para assinar só de quem existe e ainda não assinou (sem RT, sem a linha do RT)
   // Um bloco só (23/12), com todas as assinaturas lado a lado: as dos formulários, a aprovação, o aceite, a do RT, a de
   // quem executou. A linha em branco do cliente só quando ninguém do cliente assinou (assinaturaDoCliente).
@@ -86,8 +94,11 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
           {/* Parte 7: o Resumo da OS (IA ou à mão), como no Field; a contagem fica embaixo */}
           {d.resumoOs && <p className="text-sm text-ink mt-0.5 whitespace-pre-wrap" data-resumo-os-relatorio>{d.resumoOs}</p>}
           {d.resultado.texto && <p className={d.resumoOs ? "text-xs text-ink-muted mt-1.5" : "text-sm text-ink mt-0.5"}>{resultadoNoIdioma(d.resultado, idioma)}</p>}
+          <ContagemDaOs topo={topo} idioma={idioma} />
         </section>
       )}
+      {ve("resultado") && <ForaDoNormal topo={topo} idioma={idioma} />}
+      {ve("resultado") && <IndiceDaOs topo={topo} idioma={idioma} />}
 
       {/* ── A25: previsto x vinculado (só quando a OS tem previsto e ele é diferente dos vinculados) ── */}
       {ve("previstoVinculado") && d.previstoVinculado && (
@@ -200,7 +211,8 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                       <Titulo icone={<ClipboardCheck className="w-3.5 h-3.5" />}>{t.formularios} · {t.equipamentosAtendidos} ({blocos.length})</Titulo>
                       <div>
                         {blocos.map((b) => (
-                          <BlocoEquip key={b.id} b={ve("situacaoEquipamento") ? b : { ...b, situacao: null, necessidade: null }} checklist={ve("equipamentos")} fotos={ve("fotos")} idioma={idioma} recolher={recolher} />
+                          <BlocoEquip key={b.id} b={ve("situacaoEquipamento") ? b : { ...b, situacao: null, necessidade: null }} checklist={ve("equipamentos")} fotos={ve("fotos")} idioma={idioma}
+                            modo={modoDoBloco(b, d.secoes, recolher)} ancora={ancoraDoBloco(b.id, s, d.secoes)} />
                         ))}
                       </div>
                     </div>
@@ -274,7 +286,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
           <div className="min-w-0 space-y-0.5">
             <p className="text-xs font-bold uppercase tracking-wider text-ok-texto flex items-center gap-1.5"><BadgeCheck className="w-4 h-4" aria-hidden /> {d.aceite.ressalva ? t.aceiteRessalva : t.aceite}</p>
             <p className="text-sm font-semibold text-ink" data-aceite-relatorio-quem>{textoDoAceite(d.aceite)}</p>
-            <p className="text-xs text-ink-muted" data-aceite-relatorio-prova>{provaDoAceite(d.aceite)}</p>
+            <p className="text-xs text-ink-muted" data-aceite-relatorio-prova>{comoFoiOAceite(d.aceite)}</p>
             {d.aceite.ressalva && (
               <p className="text-sm text-ink whitespace-pre-wrap break-words" data-aceite-relatorio-ressalva><strong>{t.ressalva}:</strong> {d.aceite.ressalva}</p>
             )}
@@ -487,7 +499,13 @@ const ITENS_COM_CABECALHO = 3;
  * para a página seguinte deixando um buraco, ou era ignorado). O que não se parte: o cabeçalho junto da primeira parte
  * do conteúdo (os primeiros itens do checklist, ou a primeira linha de fotos), cada item e cada linha de fotos.
  */
-export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt", recolher = false }: { b: BlocoEquipamento; checklist: boolean; fotos: boolean; contagem?: boolean; idioma?: IdiomaRelatorio; recolher?: boolean }) {
+export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt", modo = "aberto", ancora = `equipamento-${b.id}` }: {
+  b: BlocoEquipamento; checklist: boolean; fotos: boolean; contagem?: boolean; idioma?: IdiomaRelatorio;
+  /** Na tela: "recolhido" (só o cabeçalho e a contagem), "fotosRecolhidas" (só as fotos no botão), "verMais" (o começo do formulário) ou "aberto" */
+  modo?: ModoDoBloco;
+  /** O id do bloco na página: o mesmo equipamento em duas visitas tem um para cada */
+  ancora?: string;
+}) {
   const t = textosRelatorio(idioma);
   const w = (s: string) => palavraNoIdioma(s, idioma);
   const r = b.resumoChecklist;
@@ -496,8 +514,9 @@ export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt"
   // R4 (pedido do Edione): a miniatura (foto do cadastro ou ícone do tipo), a SALA como título, o setor menor, a
   // identificação embaixo e a situação como etiqueta discreta. A unidade não se repete aqui (já está no topo)
   const setor = b.local.principal ? b.local.complemento : null;
+  const recolhido = modo === "recolhido";
   const cabecalho = (
-    <div className="flex items-start gap-3 mb-2" style={PRESO_AO_SEGUINTE} data-cabecalho-equipamento>
+    <div className={cn("flex items-start gap-3", recolhido ? "print:mb-2" : "mb-2")} style={PRESO_AO_SEGUINTE} data-cabecalho-equipamento>
       <MiniaturaEquipamento b={b} />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1" data-local>
@@ -508,7 +527,7 @@ export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt"
         <p className="text-xs text-ink-muted break-words" data-identificacao>{identificacaoEquipamento(b, { qr: true })}</p>
         {b.necessidade && <p className="text-xs text-ink mt-0.5" data-necessidade><span className="font-semibold">{t.precisa}:</span> {b.necessidade}</p>}
         {/* R4: nunca uma contagem zerada (só o que tem) e, na vistoria, sem as etiquetas */}
-        {checklist && contagem && r.ok + r.atencao + r.naoSeAplica + (r.medicoes ?? 0) > 0 && (
+        {checklist && contagem && !recolhido && r.ok + r.atencao + r.naoSeAplica + (r.medicoes ?? 0) > 0 && (
           <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]" data-resumo-checklist>
             {r.ok > 0 && <span className="px-1.5 py-0.5 rounded bg-ok-claro text-ok-texto font-semibold">{r.ok} OK</span>}
             {r.atencao > 0 && <span className="px-1.5 py-0.5 rounded bg-atencao-claro text-atencao-texto font-semibold">{r.atencao} {w("Atenção")}</span>}
@@ -544,14 +563,27 @@ export function BlocoEquip({ b, checklist, fotos, contagem = true, idioma = "pt"
       )}
     </>
   );
-  const fotosDepois = comFotos && inicio ? <FotosRelatorio fotos={b.fotos} /> : null;
+  // Em Atenção ou Parado, numa OS com vários: só as fotos ficam atrás do botão, e o formulário e as observações, à vista
+  const contagemFotos = modo === "fotosRecolhidas" && comFotos ? conteudoDoBloco(b, { checklist: false, fotos }, idioma) : null;
+  const guardadas = contagemFotos && <FotosRecolhiveis abrir={contagemFotos} fechar={t.recolher} nome={tituloDoEquipamento(b)}><FotosRelatorio fotos={b.fotos} /></FotosRecolhiveis>;
+  const fotosDepois = guardadas || (comFotos && inicio ? <FotosRelatorio fotos={b.fotos} /> : null);
+  const classe = "pt-4 pb-2 border-t-2 border-surface-border first:border-t-0 first:pt-1 space-y-2 scroll-mt-4";
+  const conteudo = conteudoDoBloco(b, { checklist, fotos }, idioma);
+  if (recolhido && conteudo) return (
+    <div id={ancora} className={cn(classe, "max-print:pb-0")} data-equipamento={b.id}>
+      <AparelhoRecolhivel ancora={ancora} cabecalho={cabecalho} inicio={inicio} abrir={conteudo} fechar={t.recolher} nome={tituloDoEquipamento(b)} estiloInicio={SEM_QUEBRA}>
+        {restoFormulario}
+        {comFotos && <FotosRelatorio fotos={b.fotos} />}
+      </AparelhoRecolhivel>
+    </div>
+  );
   return (
     // Separação entre um equipamento e o outro: espaço e uma linha, sem caixa (R4)
-    <div id={`equipamento-${b.id}`} className="pt-4 pb-2 border-t-2 border-surface-border first:border-t-0 first:pt-1 space-y-2 scroll-mt-4" data-equipamento={b.id}>
-      {inicio || !comFotos
+    <div id={ancora} className={classe} data-equipamento={b.id}>
+      {inicio || !comFotos || guardadas
         ? <div style={SEM_QUEBRA} data-inicio-equipamento>{cabecalho}{inicio}</div>
         : <FotosRelatorio fotos={b.fotos} cabeca={cabecalho} />}
-      {recolher && temRestoFormulario ? <VerMaisRelatorio verMais={t.verMais} verMenos={t.verMenos}>{restoFormulario}</VerMaisRelatorio> : restoFormulario}
+      {modo === "verMais" && temRestoFormulario ? <VerMaisRelatorio verMais={t.verMais} verMenos={t.verMenos}>{restoFormulario}</VerMaisRelatorio> : restoFormulario}
       {fotosDepois}
     </div>
   );

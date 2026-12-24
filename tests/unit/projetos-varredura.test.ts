@@ -125,7 +125,7 @@ describe("PRJ-02: o detalhe da obra", () => {
     const adiadas = Object.fromEntries(cargas.map((c) => [c, adiada<unknown>()])) as Record<(typeof cargas)[number], ReturnType<typeof adiada<unknown>>>;
     const pede = (c: (typeof cargas)[number]) => vi.fn(() => { h.chamadas.push(c); return adiadas[c].promessa; });
     vi.doMock("@/lib/projetos/servidor", () => ({
-      carregarProjeto: vi.fn(async () => ({ id: "p1", ativo: true, planoRecebimento: "MEDICAO" })), opcoesDoProjeto: vi.fn(async () => ({})),
+      carregarProjeto: vi.fn(async () => ({ id: "p1", ativo: true, situacao: "EM_EXECUCAO", planoRecebimento: "MEDICAO" })), opcoesDoProjeto: vi.fn(async () => ({})),
     }));
     vi.doMock("@/lib/projetos/os-server", () => ({ osDaObra: pede("os") }));
     vi.doMock("@/lib/projetos/custo-server", () => ({ podeVerCustoDaObra: () => true, podeVerOrigemMaoDeObra: () => false, resultadoDaObra: pede("resultado") }));
@@ -134,11 +134,15 @@ describe("PRJ-02: o detalhe da obra", () => {
     vi.doMock("@/lib/projetos/materiais-server", () => ({ obraTemMaterial: pede("temMaterial") }));
     vi.doMock("@/lib/projetos/sugestao-server", () => ({ sugestaoDaObra: pede("sugestao") }));
     vi.doMock("@/lib/projetos/medicao-antiga-server", () => ({ medicoesAntigasDaObra: pede("antigas") }));
+    // O quadro "Hoje na obra" sai na mesma rodada
+    const hoje = vi.fn(async () => ({ visitas: [], materiais: null, impedimentos: [] }));
+    vi.doMock("@/lib/projetos/hoje-na-obra-server", () => ({ hojeNaObra: hoje }));
     vi.doMock("@/components/projetos/projeto-tela", () => ({ ProjetoTela: () => null }));
     const { default: ProjetoPage } = await import("@/app/(dashboard)/projetos/[id]/page");
     const pronto = ProjetoPage({ params: Promise.resolve({ id: "p1" }), searchParams: Promise.resolve({}) });
     await new Promise((r) => setTimeout(r, 5));
     expect([...h.chamadas].sort()).toEqual([...cargas].sort());
+    expect(hoje).toHaveBeenCalledTimes(1);
     adiadas.resultado.resolver(null); adiadas.os.resolver([]); adiadas.financeiro.resolver(new Map([["p1", { medido: 10 }]]));
     adiadas.temMaterial.resolver(false); adiadas.custos.resolver(new Map([["p1", { custo: null, comparacao: { acima: [] } }]]));
     adiadas.osSemMaterial.resolver([]); adiadas.semBaixa.resolver({ produtos: 0, os: [] }); adiadas.notas.resolver(3); adiadas.sugestao.resolver(null); adiadas.antigas.resolver([]);
@@ -146,7 +150,7 @@ describe("PRJ-02: o detalhe da obra", () => {
     expect(el.props.children.props).toMatchObject({ medicoes: { medido: 10 }, avisosCusto: { osSemMaterial: [], notasSemObra: 3, acima: [] } });
     vi.doUnmock("@/lib/projetos/servidor"); vi.doUnmock("@/lib/projetos/os-server"); vi.doUnmock("@/lib/projetos/custo-server");
     vi.doUnmock("@/lib/projetos/orcado-realizado-server"); vi.doUnmock("@/lib/projetos/medicao-financeiro-server"); vi.doUnmock("@/lib/projetos/materiais-server");
-    vi.doUnmock("@/lib/projetos/sugestao-server"); vi.doUnmock("@/lib/projetos/medicao-antiga-server"); vi.doUnmock("@/components/projetos/projeto-tela");
+    vi.doUnmock("@/lib/projetos/hoje-na-obra-server"); vi.doUnmock("@/lib/projetos/sugestao-server"); vi.doUnmock("@/lib/projetos/medicao-antiga-server"); vi.doUnmock("@/components/projetos/projeto-tela");
   });
 });
 

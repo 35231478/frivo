@@ -1,8 +1,11 @@
 "use client";
 
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -19,13 +22,14 @@ export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState(inicial);
+  const gravar = useGravarConfig("/api/folha/financeiro/configuracao", cfg);
   const [salvando, setSalvando] = useState(false);
   const mudar = (i: ItemFolha, p: Partial<ConfigItem>) => setCfg((c) => ({ ...c, itens: { ...c.itens, [i]: { ...c.itens[i], ...p } } }));
 
   async function salvar() {
     setSalvando(true);
     try {
-      const r = await fetch("/api/folha/financeiro/configuracao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
+      const r = await gravar(cfg);
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Salvo.");
@@ -99,7 +103,7 @@ export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
         </section>
       )}
 
-      <div className="flex justify-end"><Button onClick={salvar} loading={salvando} data-salvar-config-folha>Salvar</Button></div>
+      <RodapeTelaCheia><RodapeAcoes><Button onClick={salvar} loading={salvando} data-salvar-config-folha>Salvar</Button></RodapeAcoes></RodapeTelaCheia>
     </div>
   );
 }

@@ -91,12 +91,12 @@ export function ProjetoAditivos({ projeto, verCusto, novo = false }: { projeto: 
         </div>
         {!dados.aditivos.length ? <PrimeiraVez frase="Nenhum aditivo cadastrado." data-sem-aditivos /> : (
           <div className="text-sm" data-lista-aditivos>
-            <div className="hidden sm:grid grid-cols-[6rem_6rem_1fr_10rem_8rem] gap-2 text-xs text-ink-muted font-medium pb-1">
+            <div className="hidden sm:grid grid-cols-[6rem_6rem_1fr_10rem_8rem] lg:grid-cols-[1fr_1fr_2fr_1fr_1fr] gap-2 text-xs text-ink-muted font-medium pb-1">
               <span>Aditivo</span><span>Data</span><span>Tipo</span><span>Situação</span><span className="text-right">Valor</span>
             </div>
             {dados.aditivos.map((a) => (
               <button key={a.id} type="button" onClick={() => setAberto(a.id)} data-aditivo={a.numero}
-                className="w-full text-left grid grid-cols-2 sm:grid-cols-[6rem_6rem_1fr_10rem_8rem] gap-x-2 gap-y-1 items-center border-t border-surface-border/60 py-2.5 hover:bg-surface-alt rounded">
+                className="w-full text-left grid grid-cols-2 sm:grid-cols-[6rem_6rem_1fr_10rem_8rem] lg:grid-cols-[1fr_1fr_2fr_1fr_1fr] gap-x-2 gap-y-1 items-center border-t border-surface-border/60 py-2.5 hover:bg-surface-alt rounded">
                 <span className="font-medium text-acento">{a.titulo}</span>
                 <span className="text-ink-muted text-right sm:text-left tabular-nums">{dataBR(a.data)}</span>
                 <span className="text-ink truncate">{textoTipos(a.tipos)}{a.prazoNovo && <span className="text-ink-muted"> · até {dataBR(a.prazoNovo)}</span>}</span>
