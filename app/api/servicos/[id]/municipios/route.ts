@@ -17,7 +17,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
-  if (!(await servicoDaEmpresa(empresaId, id))) return NextResponse.json({ erro: "Serviço não encontrado." }, { status: 404 });
+  if (!(await servicoDaEmpresa(empresaId, id))) return NextResponse.json({ erro: "Serviço não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(await listarRegrasDoServico(empresaId, id));
 }
 
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
-  if (!(await servicoDaEmpresa(empresaId, id))) return NextResponse.json({ erro: "Serviço não encontrado." }, { status: 404 });
+  if (!(await servicoDaEmpresa(empresaId, id))) return NextResponse.json({ erro: "Serviço não encontrado. Atualize a página." }, { status: 404 });
   const validada = validarRegraServico(await req.json().catch(() => ({})));
   if (!validada.ok) return NextResponse.json({ erro: validada.erro }, { status: 400 });
   // A cidade sai da lista nacional (IBGE): nome oficial e código

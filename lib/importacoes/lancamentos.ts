@@ -38,7 +38,7 @@ export function lerArquivoDaFila(bytes: Uint8Array): ResultadoSemIa {
     const xml = new TextDecoder("utf-8").decode(bytes);
     if (/<(?:\w+:)?infNFSe\b/.test(xml)) {
       try { return { ok: true, leitura: lerXmlNfse(xml) }; } catch (e) {
-        return { ok: false, precisaIa: false, erro: e instanceof ErroXmlRecebido ? e.message : "Não foi possível ler o XML da NFS-e." };
+        return { ok: false, precisaIa: false, erro: e instanceof ErroXmlRecebido ? e.message : "Não foi possível ler o XML da NFS-e. Confira o arquivo." };
       }
     }
   }

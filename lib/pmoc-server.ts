@@ -52,7 +52,7 @@ export async function validarVinculos(empresaId: string, d: Pick<PmocInput, "cli
     throw new ErroPmoc("O contrato não é deste cliente.", 400, "contratoId");
   if (d.responsavelTecnicoId) {
     const rt = await prisma.tecnico.findFirst({ where: { id: d.responsavelTecnicoId, empresaId }, select: { id: true } });
-    if (!rt) throw new ErroPmoc("Responsável técnico inválido.", 400, "responsavelTecnicoId");
+    if (!rt) throw new ErroPmoc("Responsável técnico inválido. Escolha outro.", 400, "responsavelTecnicoId");
   }
 }
 
@@ -64,7 +64,7 @@ export function dadosB1(d: Partial<Pick<PmocInput, "tecnicoPadraoId" | "equipePa
   };
 }
 
-export const MSG_ART_GRANDE = "Arquivo da ART acima de 3 MB.";
+export const MSG_ART_GRANDE = "Arquivo da ART acima de 3 MB. Envie um arquivo menor.";
 
 /** O que mudou no arquivo da ART neste salvamento, para o histórico do plano (null = nada) */
 export function mudancaDaArt(d: Pick<PmocInput, "artArquivo" | "artArquivoNome" | "removerArt">, nomeAnterior: string | null): { acao: string; detalhes: string | null } | null {
@@ -77,7 +77,7 @@ export function mudancaDaArt(d: Pick<PmocInput, "artArquivo" | "artArquivoNome" 
 export function dadosArt(d: Pick<PmocInput, "artArquivo" | "artArquivoNome" | "removerArt">) {
   if (d.removerArt) return { artArquivo: null, artArquivoNome: null, artArquivoTipo: null, artArquivoTamanho: null };
   if (!d.artArquivo) return {};
-  if (!/^data:[^;,]+;base64,[A-Za-z0-9+/=]+$/.test(d.artArquivo)) throw new ErroPmoc("Arquivo da ART inválido.");
+  if (!/^data:[^;,]+;base64,[A-Za-z0-9+/=]+$/.test(d.artArquivo)) throw new ErroPmoc("Arquivo da ART inválido. Envie outro.");
   // O tipo é o do CONTEÚDO (primeiros bytes), não o que o navegador declarou: é este arquivo que entra no documento
   const r = validarDataUrl(d.artArquivo, d.artArquivoNome ?? "ART", { tipos: TIPOS_ART, tamanhoMax: TAMANHO_MAX_ART, mensagemTipo: "A ART deve ser PDF, JPG ou PNG." });
   if (!r.ok) throw new ErroPmoc(/muito grande/.test(r.erro) ? MSG_ART_GRANDE : r.erro, /muito grande/.test(r.erro) ? 413 : 400);

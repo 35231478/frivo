@@ -13,7 +13,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const atual = await prisma.issMunicipio.findFirst({ where: { id, empresaId } });
-  if (!atual) return NextResponse.json({ erro: "Cidade não encontrada." }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Cidade não encontrada. Atualize a página." }, { status: 404 });
   const validada = validarRegraIss(await req.json().catch(() => ({})));
   if (!validada.ok) return NextResponse.json({ erro: validada.erro }, { status: 400 });
   // A cidade sai da lista nacional (IBGE): nome oficial e código
@@ -35,7 +35,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { empresaId, id: usuarioId } = guard.session.user!;
   const era = await prisma.issMunicipio.findFirst({ where: { id, empresaId } });
   const r = await prisma.issMunicipio.deleteMany({ where: { id, empresaId } });
-  if (!r.count) return NextResponse.json({ erro: "Cidade não encontrada." }, { status: 404 });
+  if (!r.count) return NextResponse.json({ erro: "Cidade não encontrada. Atualize a página." }, { status: 404 });
   if (era) await registrarTrilha({
     empresaId, usuarioId, grupo: "NOTA", acao: "Excluiu o ISS da cidade", nome: `${era.cidade}/${era.uf}`,
     mudancas: era.aliquotaISS == null ? [] : [`Alíquota de ISS: ${valorDaTrilha(era.aliquotaISS, "percentual")}`],

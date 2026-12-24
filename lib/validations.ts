@@ -968,7 +968,7 @@ export const acaoMedicaoSchema = z.object({
   boletoUrl: z.string().optional().nullable(),
   boletoCodigoBarras: z.string().optional().nullable(),
   // FX-20: a mesma data da baixa em Contas a Receber (dia que existe; o dia futuro é barrado na rota)
-  dataPagamento: z.string().refine((v) => !v || diaQueExiste(v), "Data do recebimento inválida").optional().nullable(),
+  dataPagamento: z.string().refine((v) => !v || diaQueExiste(v), "Data do recebimento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   /** REGISTRAR_PAGAMENTO: a conta de recebimento; sem ela, vale a de cada cobrança */
   contaBancariaId: z.string().optional().nullable(),
@@ -992,7 +992,7 @@ export function diaDoCalendario(v: string): boolean {
   const dt = new Date(Date.UTC(a, mes - 1, d));
   return dt.getUTCFullYear() === a && dt.getUTCMonth() === mes - 1 && dt.getUTCDate() === d;
 }
-const vencimentoDoCalendario = z.string().refine(diaDoCalendario, "Data de vencimento inválida").optional().nullable();
+const vencimentoDoCalendario = z.string().refine(diaDoCalendario, "Data de vencimento inválida. Confira o dia, o mês e o ano.").optional().nullable();
 
 /**
  * A data da baixa, da previsão ou do lote (VF-28): "AAAA-MM-DD" (com ou sem a hora) de um dia que existe e que se lê.
@@ -1023,7 +1023,7 @@ export const contaReceberUpdateSchema = z.object({
   /** Comentário da baixa: vai para a linha do tempo (não sobrescreve as observações da conta) */
   comentario: z.string().trim().max(500).optional().nullable(),
   /** Nova receita: data de competência, código de referência (até 60) e NSU (até 40) */
-  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").refine(diaDoCalendario, "Data de competência inválida").optional().nullable(),
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida. Confira o dia, o mês e o ano.").refine(diaDoCalendario, "Data de competência inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
   /** Previsão de recebimento (PR 6): a data em que o cliente disse que paga; não mexe no vencimento nem no status */
@@ -1062,7 +1062,7 @@ export const contaPagarSchema = z.object({
   /** Boleto colado: linha digitável (47/48) ou código de barras (44); DVs conferidos na rota. "" = sem boleto */
   boleto: z.string().max(80).optional().nullable(),
   /** Nova despesa (P1): data de competência e código de referência (até 60) */
-  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").refine(diaDoCalendario, "Data de competência inválida").optional().nullable(),
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida. Confira o dia, o mês e o ano.").refine(diaDoCalendario, "Data de competência inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   /** Parcelado (P1): o plano da tela; cada parcela vira uma conta a pagar. A soma é conferida na rota */
   parcelas: z.array(z.object({
@@ -1112,7 +1112,7 @@ export const recorrenciaUpdateSchema = recorrenciaSchema.partial();
 
 export const pagamentoContaPagarSchema = z.object({
   valor: valorObrigatorio,
-  dataPagamento: z.string().min(1, "Data é obrigatória").refine(diaQueExiste, "Data do pagamento inválida"),
+  dataPagamento: z.string().min(1, "Data é obrigatória").refine(diaQueExiste, "Data do pagamento inválida. Confira o dia, o mês e o ano."),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   banco: z.string().optional().nullable(),
   /** De qual conta bancária saiu (o nome vai para `banco`). Ausente = a conta de pagamento da conta */

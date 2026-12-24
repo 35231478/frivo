@@ -38,8 +38,8 @@ export class ErroDocumento extends Error {
   }
 }
 
-export const MSG_NAO_ENCONTRADO = "Documento não encontrado";
-export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado";
+export const MSG_NAO_ENCONTRADO = "Documento não encontrado. Atualize a página.";
+export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado. Atualize a página.";
 export const MSG_SEM_SELFIE = "Tire a foto para concluir a assinatura.";
 export const MSG_JA_ASSINADO = "Este documento já foi assinado.";
 export const MSG_CANCELADO = "Este documento foi cancelado.";
@@ -84,7 +84,7 @@ export async function dadosAutomaticos(
   colaboradorId: string, empresaId: string, agora: Date = new Date(),
 ): Promise<{ colaborador: Colaborador; valores: Record<string, string> }> {
   const c = await carregarColaborador(colaboradorId, empresaId);
-  if (!c) throw new ErroDocumento("Colaborador não encontrado", 404);
+  if (!c) throw new ErroDocumento("Colaborador não encontrado. Atualize a página.", 404);
 
   const contrato = await prisma.admissao.findFirst({
     where: { colaboradorId, empresaId, assinaturaEm: { not: null } },
@@ -253,7 +253,7 @@ export async function gerarDocumento(
 ): Promise<EmitidoResumo> {
   const pronto = await montarDocumento(colaboradorId, empresaId, dados, agora);
   if (ehSensivel(pronto.modelo.tipo) && !autor.podeDisciplinar) {
-    throw new ErroDocumento("Sem permissão para esta ação", 403);
+    throw new ErroDocumento("Sem permissão para esta ação. Fale com o administrador.", 403);
   }
   if (pronto.faltando.length) {
     throw new ErroDocumento(`Preencha: ${pronto.faltando.join(", ")}.`, 400);

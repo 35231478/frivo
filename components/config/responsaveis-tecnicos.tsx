@@ -25,6 +25,7 @@ import {
   CONSELHOS, CONSELHO_PADRAO, MSG_RNP, RNP_DIGITOS, comporRegistro, detalhesRt, limparRnp, nomeComFormacao, ordenarRts, separarRegistro,
   type ResponsavelTecnicoItem,
 } from "@/lib/rt/registro";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Item = ResponsavelTecnicoItem;
 type Erros = Partial<Record<"nome" | "cpf" | "telefone" | "numero" | "formacao" | "email" | "rnp" | "registroUf" | "colaboradorId" | "geral", string>>;
@@ -120,7 +121,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
             body: JSON.stringify(novo ? { rt: true, crea, formacao, ...extras } : { nome: form.nome, crea, formacao, ...extras }),
           });
       if (!res.ok) {
-        const { erro, campos } = await lerErro(res, "Não foi possível salvar o responsável técnico.");
+        const { erro, campos } = await lerErro(res, "Não foi possível salvar o responsável técnico. Tente de novo.");
         setErros({
           ...(campos.crea && { numero: campos.crea }), ...(campos.cpf && { cpf: campos.cpf }), ...(campos.nome && { nome: campos.nome }),
           ...(campos.telefone && { telefone: campos.telefone }), ...(campos.email && { email: campos.email }), geral: erro,
@@ -151,7 +152,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
     const res = await fetch("/api/empresa", {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ responsavelTecnicoId: id }),
     }).catch(() => null);
-    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível tornar este o principal.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
+    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível tornar este o principal. Tente de novo.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
     setLista((l) => ordenarRts(l.map((x) => ({ ...x, principal: x.id === id }))));
     if (!silencioso) toast("Responsável técnico principal alterado.");
   }
@@ -167,7 +168,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
     const res = await fetch(`/api/tecnicos/${t.id}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rt: false }),
     }).catch(() => null);
-    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível remover.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
+    if (!res?.ok) { toast(res ? (await lerErro(res, "Não foi possível remover. Tente de novo.")).erro : "Sem conexão. Tente de novo.", "erro"); return; }
     setLista((l) => l.filter((x) => x.id !== t.id));
     toast("Responsável técnico removido da lista.");
   }
@@ -248,7 +249,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
   return (
     <div className="space-y-3" data-sem-aviso data-lista-rt>
       {lista.length === 0 && editando !== "novo" && (
-        <p className="text-sm text-ink-muted py-2" data-rt-vazio>Nenhum responsável técnico cadastrado.</p>
+        <PrimeiraVez frase="Nenhum responsável técnico cadastrado." data-rt-vazio />
       )}
 
       {lista.length > 0 && (

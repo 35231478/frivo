@@ -20,6 +20,7 @@ import type { Base } from "@/lib/relatorios/fontes";
 import { ROTULO_BASE } from "@/lib/relatorios/modelos";
 import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface BaixasViewProps {
   periodo: PeriodoTela;
@@ -121,9 +122,7 @@ export function BaixasView(p: BaixasViewProps) {
       </div>
 
       {vazio ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>
-          Nenhum {receber ? "recebimento" : "pagamento"} neste período{p.conta ? " nesta conta" : ""}.
-        </div>
+        <div className="card"><SemResultado periodo frase={`Nenhum ${receber ? "recebimento" : "pagamento"} neste período${p.conta ? " nesta conta" : ""}.`} data-vazio /></div>
       ) : (
         <>
           <div {...contas.cartao} data-por-conta>

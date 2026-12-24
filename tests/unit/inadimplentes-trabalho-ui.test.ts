@@ -224,7 +224,7 @@ describe("Inadimplentes: as ações", () => {
     await menuCliente("a");
     await clicar($("[data-historico-cliente=a]"));
     await esperar();
-    expect(txt($("[data-historico-falhou]"))).toBe("Não foi possível ler o histórico. Tente de novo.");
+    expect(txt($("[data-historico-falhou]"))).toBe("Não foi possível carregar o histórico. Tentar de novo");
   });
 
   it("caçada K-8: a linha de total diz de qual aba é (o cartão 'Total vencido' soma as duas)", async () => {

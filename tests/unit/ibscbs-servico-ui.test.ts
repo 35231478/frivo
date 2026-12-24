@@ -257,11 +257,11 @@ describe("Dados fiscais: classificação padrão da empresa", () => {
   });
 
   it("erro do servidor aparece no cartão", async () => {
-    respostaPut = { status: 400, corpo: { erro: "Classificação tributária fora da tabela oficial para a NFS-e." } };
+    respostaPut = { status: 400, corpo: { erro: "Classificação tributária fora da tabela oficial da NFS-e. Escolha uma da lista." } };
     await montarCartao();
     await digitar(sel("ibscbsCstPadrao"), "000");
     await digitar(sel("ibscbsClassTribPadrao"), "000001");
     await salvarPadrao();
-    expect(texto(document.querySelector("[data-erro-ibscbs-padrao]"))).toBe("Classificação tributária fora da tabela oficial para a NFS-e.");
+    expect(texto(document.querySelector("[data-erro-ibscbs-padrao]"))).toBe("Classificação tributária fora da tabela oficial da NFS-e. Escolha uma da lista.");
   });
 });

@@ -136,7 +136,7 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     expect(porId[v14].ok).toBe(true);
     expect(porId[comecou]).toMatchObject({ ok: false, motivo: expect.stringMatching(/já iniciada/) });
     expect(porId[deOutro]).toMatchObject({ ok: false, motivo: "A visita não é deste técnico." });
-    expect(porId[fora]).toMatchObject({ ok: false, motivo: "Atividade não encontrada." });
+    expect(porId[fora]).toMatchObject({ ok: false, motivo: "Atividade não encontrada. Atualize a página." });
 
     const depois = await prisma.atividadeOs.findUnique({ where: { id: v9 }, select: { tecnicoId: true, dataAgendada: true } });
     expect(depois.tecnicoId).toBe("tBia");

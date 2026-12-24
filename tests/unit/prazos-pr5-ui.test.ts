@@ -164,10 +164,10 @@ describe("Prazos: a tabela das OS", () => {
     expect(txt($("[data-contador]"))).toBe("3 OS · 4 sem prazo definido");
     await montar({ linhas: [], semPrazo: 7 });
     expect($("[data-tabela-cumprimento]")).toBeNull();
-    expect(txt($("[data-lista-vazia]"))).toBe("Nenhuma OS do período tem prazo definido.");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma OS do período tem prazo definido.");
     expect(txt(quadro("geral").querySelector("[data-percentual]"))).toBe("—");
     await montar({ linhas: [], semPrazo: 0 });
-    expect(txt($("[data-lista-vazia]"))).toBe("Nenhuma OS aberta no período.");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma OS aberta no período.");
   });
 
   it("no celular, os cartões trazem o número, o cliente e as mesmas situações", async () => {

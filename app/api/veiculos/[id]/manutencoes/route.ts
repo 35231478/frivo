@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const veiculo = await prisma.veiculo.findFirst({ where: { id, empresaId } });
-  if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado" }, { status: 404 });
+  if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
   const parsed = veiculoManutencaoSchema.safeParse(body);
@@ -73,7 +73,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (!manutencaoId) return NextResponse.json({ erro: "manutencaoId obrigatório" }, { status: 400 });
 
   const veiculo = await prisma.veiculo.findFirst({ where: { id, empresaId } });
-  if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado" }, { status: 404 });
+  if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado. Atualize a página." }, { status: 404 });
 
   const removida = await prisma.veiculoManutencao.findFirst({ where: { id: manutencaoId, veiculoId: id } });
   await prisma.veiculoManutencao.deleteMany({ where: { id: manutencaoId, veiculoId: id } });
@@ -106,7 +106,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!manutencaoId) return NextResponse.json({ erro: "manutencaoId obrigatório" }, { status: 400 });
 
   const atual = await prisma.veiculoManutencao.findFirst({ where: { id: manutencaoId, veiculoId: id, veiculo: { empresaId } }, select: { id: true, fornecedorId: true } });
-  if (!atual) return NextResponse.json({ erro: "Manutenção não encontrada" }, { status: 404 });
+  if (!atual) return NextResponse.json({ erro: "Manutenção não encontrada. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   const parsed = veiculoManutencaoSchema.safeParse(body);

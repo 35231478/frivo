@@ -109,7 +109,7 @@ describe.skipIf(!URL_PG)("PRJ-09: Gerar obra do orçamento aprovado (PostgreSQL 
     expect(await criarObra(corpo({ orcamentoId: "oEnviado" }))).toMatchObject({ status: 409, json: { erro: "Só orçamento aprovado gera obra." } });
     expect(await criarObra(corpo({ orcamentoId: "oProposta" }))).toMatchObject({ status: 409, json: { erro: "Só orçamento aprovado gera obra." } });
     expect(await criarObra(corpo({ orcamentoId: "oDoVendedor", clienteId: "c2", unidadeId: null }))).toMatchObject({ status: 400, json: { erro: "O orçamento é de outro cliente." } });
-    expect(await criarObra(corpo({ orcamentoId: "oOutra" }))).toMatchObject({ status: 404, json: { erro: "Orçamento não encontrado." } });
+    expect(await criarObra(corpo({ orcamentoId: "oOutra" }))).toMatchObject({ status: 404, json: { erro: "Orçamento não encontrado. Atualize a página." } });
     expect(await prisma.projeto.count({ where: { orcamentoId: { in: ["oEnviado", "oProposta", "oOutra"] } } })).toBe(0);
   });
 

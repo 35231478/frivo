@@ -183,7 +183,7 @@ export const quantidadeSchema = z.object({
     .transform((v) => (v === "" || v === null ? null : Math.round(v * 100) / 100)),
 });
 
-export const MSG_OS_NAO_ENCONTRADA = "OS não encontrada.";
+export const MSG_OS_NAO_ENCONTRADA = "OS não encontrada. Atualize a página.";
 export const MSG_OS_OUTRO_CLIENTE = "A OS é de outro cliente.";
 export const MSG_OS_EM_OUTRA_OBRA = (numero: string) => `A OS já está na obra ${numero}.`;
 export const MSG_SO_VINCULADA = "Só a OS ligada à mão pode ser desligada. A OS gerada pela etapa se cancela.";
