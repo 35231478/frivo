@@ -798,7 +798,7 @@ function SeletorBotao({ ativo, ativoBg, onClick, icone: Icone, label, colapsada 
     <button
       onClick={onClick}
       title={colapsada ? label : undefined}
-      aria-pressed={ativo}
+      aria-pressed={ativo} data-seletor-modulo=""
       className={cn(
         "flex items-center justify-center rounded-md text-xs font-medium transition-colors",
         colapsada ? "py-2" : "gap-1.5 py-2 px-2",

@@ -206,7 +206,8 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposO
           onClick={() => setAberta(true)}
           data-gaveta-aba-mobile
           className={cn(
-            "md:hidden fixed right-4 bottom-24 z-40 inline-flex items-center gap-2 pl-3 pr-2 py-2.5 rounded-full",
+            // abaixo do painel do sino (z-30), que abre por cima da tela inteira
+            "md:hidden fixed right-4 bottom-24 z-20 inline-flex items-center gap-2 pl-3 pr-2 min-h-11 rounded-full",
             "bg-primary-600 text-white text-sm font-semibold shadow-lg shadow-primary-900/25",
             total > 0 && "anim-gaveta-acena",
           )}

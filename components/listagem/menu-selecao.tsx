@@ -36,7 +36,7 @@ export function MenuSelecao({ caixa, opcoes }: { caixa: ReactNode; opcoes: Opcao
     <span className="inline-flex items-center gap-0.5" data-menu-selecao>
       {caixa}
       <button ref={botao} type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} aria-label="Opções de seleção" title="Opções de seleção"
-        className="p-0.5 rounded text-ink-muted hover:text-ink hover:bg-surface-border/60" data-abrir-menu-selecao>
+        className="alvo-44 p-0.5 rounded text-ink-muted hover:text-ink hover:bg-surface-border/60" data-abrir-menu-selecao>
         <ChevronDown className="w-3.5 h-3.5" aria-hidden />
       </button>
       {aberto && pos && createPortal(

@@ -237,7 +237,7 @@ export function SelectCadastroRapido({
         erro ? "border-atrasado/40 bg-atrasado-claro/60" : "border-surface-border bg-surface-page", className)}>
         <span className="text-ink-muted" data-vazio-seletor>{textoVazio ?? `${nenhum} ${entidade.singular} ${cadastrado}${contexto ? ` ${contexto}` : ""}`}</span>
         {podeCriar && (
-          <button type="button" id={idDoBotao} onClick={abrirCadastro} aria-invalid={erro || undefined} aria-describedby={campo?.descricaoId} className="inline-flex items-center gap-1 font-semibold text-primary-600 hover:text-primary-700">
+          <button type="button" id={idDoBotao} onClick={abrirCadastro} aria-invalid={erro || undefined} aria-describedby={campo?.descricaoId} className="inline-flex items-center gap-1 alvo-44 font-semibold text-primary-600 hover:text-primary-700">
             <Plus className="w-4 h-4" /> Cadastrar agora
           </button>
         )}

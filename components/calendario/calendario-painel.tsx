@@ -132,7 +132,7 @@ export function CalendarioPainel({
               type="button"
               onClick={() => setAberto((v) => !v)}
               aria-expanded={aberto} aria-controls="filtros-calendario" data-abrir-filtros
-              className={cn("md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors shrink-0",
+              className={cn("md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 min-h-11 rounded-lg text-sm font-medium border transition-colors shrink-0",
                 aberto ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-ink-muted")}
             >
               <Filter className="w-4 h-4" aria-hidden /> Filtros

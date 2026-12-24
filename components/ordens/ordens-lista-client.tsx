@@ -439,7 +439,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
           dica="Atalhos: ← → mudam o período, T volta para hoje." />
       )}
       {!semAgenda && periodo.tipo !== "todos" && (
-        <button type="button" onClick={() => setParams(urlDoAtalho("todos"))} className="text-sm font-medium text-acento hover:underline whitespace-nowrap" data-ver-todo-periodo>Todo o período</button>
+        <button type="button" onClick={() => setParams(urlDoAtalho("todos"))} className="alvo-44 text-sm font-medium text-acento hover:underline whitespace-nowrap" data-ver-todo-periodo>Todo o período</button>
       )}
       <ContadoresLista contadores={contadores} />
     </div>

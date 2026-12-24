@@ -182,7 +182,7 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
                   <h3 className="flex-1 min-w-0 text-sm font-semibold text-ink truncate">{f.label}</h3>
                   {ligado && (
                     <button type="button" onClick={() => limparUm(f)} aria-label={`Tirar o filtro ${f.label}`} title="Tirar este filtro" data-tirar-filtro={f.id}
-                      className="p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt">
+                      className="alvo-44 p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt">
                       <X className="w-4 h-4" aria-hidden />
                     </button>
                   )}

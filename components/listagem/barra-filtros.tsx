@@ -135,7 +135,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
       type="button" onClick={limpar} disabled={!ativos && !temBusca && !escolhidos.length} data-limpar-filtros
       // desabilitado, diz por quê (varredura da OS: nenhum botão apagado sem o motivo)
       title={!ativos && !temBusca && !escolhidos.length ? "Nenhum filtro aplicado" : undefined}
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline"
+      className="inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline"
     >
       <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros
     </button>
@@ -160,7 +160,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
             return (
               <button key={f.param} type="button" aria-pressed={ligado} title={f.dica} data-filtro-rapido={f.param} data-ligado={ligado || undefined}
                 onClick={() => navegar({ [f.param]: ligado ? null : f.valor, pagina: null })}
-                className={cn("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border transition-colors tabular-nums",
+                className={cn("inline-flex items-center gap-1.5 h-9 max-lg:min-h-11 px-3 rounded-lg text-sm font-semibold border transition-colors tabular-nums",
                   ligado ? "bg-atencao-claro border-atencao/40 text-atencao-texto" : "bg-white border-surface-border text-ink hover:bg-surface-alt")}>
                 {f.rotulo}
                 <span className="font-bold" data-filtro-rapido-qtd>{f.quantidade}</span>
@@ -172,7 +172,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
             <div ref={ref} className="relative">
               <button
                 type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-mais-filtros
-                className={cn("inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-semibold border transition-colors",
+                className={cn("inline-flex items-center gap-2 h-9 max-lg:min-h-11 px-4 rounded-lg text-sm font-semibold border transition-colors",
                   menu || ativos ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-primary-700 hover:bg-primary-50")}
               >
                 Mais filtros
@@ -188,7 +188,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
                     return (
                       <li key={f.id} role="none">
                         <button type="button" role="menuitem" onClick={() => escolher(f)} data-filtro-opcao={f.id}
-                          className={cn("w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-left hover:bg-surface-alt", v ? "text-primary-700 font-semibold" : "text-ink")}>
+                          className={cn("w-full flex items-center justify-between gap-2 px-4 py-2.5 max-lg:min-h-11 text-sm text-left hover:bg-surface-alt", v ? "text-primary-700 font-semibold" : "text-ink")}>
                           {f.label}
                           {v && <Check className="w-4 h-4 shrink-0" aria-hidden />}
                         </button>
@@ -216,7 +216,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
             return (
               <span key={f.id} className="inline-flex items-center gap-1 max-w-full h-7 pl-2.5 pr-1 rounded-full bg-primary-50 border border-primary-200 text-xs font-medium text-primary-700" data-etiqueta-filtro={f.id}>
                 <button type="button" onClick={() => setEscolhidos((e) => (aberto ? e.filter((id) => id !== f.id) : [...e, f.id]))} aria-expanded={aberto} title="Editar este filtro" className="truncate hover:underline">{texto}</button>
-                <button type="button" onClick={() => tirar(f)} aria-label={`Tirar o filtro ${texto}`} title="Tirar este filtro" data-tirar-etiqueta={f.id} className="p-0.5 rounded-full hover:bg-primary-100 shrink-0">
+                <button type="button" onClick={() => tirar(f)} aria-label={`Tirar o filtro ${texto}`} title="Tirar este filtro" data-tirar-etiqueta={f.id} className="alvo-44 p-0.5 rounded-full hover:bg-primary-100 shrink-0">
                   <X className="w-3.5 h-3.5" aria-hidden />
                 </button>
               </span>
@@ -236,7 +236,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
                   {...(etiquetas && ativo(f)
                     ? { onClick: () => setEscolhidos((e) => e.filter((id) => id !== f.id)), "aria-label": `Fechar o campo ${f.label}`, title: "Fechar" }
                     : { onClick: () => tirar(f), "aria-label": `Tirar o filtro ${f.label}`, title: "Tirar este filtro" })}
-                  className="text-ink-subtle hover:text-ink rounded p-0.5"><X className="w-3.5 h-3.5" /></button>
+                  className="alvo-44 text-ink-subtle hover:text-ink rounded p-0.5"><X className="w-3.5 h-3.5" /></button>
               </div>
               {f.render()}
             </div>
@@ -252,7 +252,7 @@ export function FiltroCanceladosUrl({ navegar, rotulo = "Mostrar cancelados", pa
   const sp = useSearchParams();
   const marcado = sp.get(param) === "1";
   return (
-    <label className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-ink-muted bg-white border border-surface-border rounded-lg cursor-pointer select-none" data-filtro-cancelados>
+    <label className="inline-flex items-center gap-2 px-3 py-1.5 max-lg:min-h-11 text-sm text-ink-muted bg-white border border-surface-border rounded-lg cursor-pointer select-none" data-filtro-cancelados>
       <input type="checkbox" checked={marcado} onChange={(e) => navegar({ [param]: e.target.checked ? "1" : null })} className="accent-primary-600" data-check-cancelados />
       {rotulo}
     </label>

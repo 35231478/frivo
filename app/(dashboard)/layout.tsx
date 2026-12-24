@@ -115,7 +115,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
        <ModulosProvider desligados={[...desligados]} rotasDesligadas={rotasDesligadas} contadores={contadores}>
         {/* Impressão (QA-58): a casca de tela cheia (h-screen + overflow-hidden) e a rolagem do <main> cortavam o
             papel na 1ª folha; no print tudo vira fluxo normal e as barras de navegação somem */}
-        <div className="flex h-screen overflow-hidden bg-surface-page print:block print:h-auto print:overflow-visible print:bg-white">
+        <div data-escritorio="" className="flex h-screen overflow-hidden bg-surface-page print:block print:h-auto print:overflow-visible print:bg-white">
           <Avisos />
           {/* Papel e permissões vêm do cadastro a cada requisição; este mantém o cookie (que o portão
               do middleware lê) igual a eles — conceder ou retirar acesso vale sem sair e entrar */}
