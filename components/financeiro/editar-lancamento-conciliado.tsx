@@ -126,7 +126,7 @@ export function EditarLancamentoConciliado({ l, fundo, onFechar, onSalvo, onDesf
           </MenuAcoes>
         </>
       )}>
-      <div role="status" className="rounded-lg border border-primary-300 border-l-4 border-l-acento bg-white px-4 py-3 text-sm text-ink flex items-start gap-3" data-aviso-conciliado>
+      <div role="status" className="rounded-lg border border-primary-300 bg-white px-4 py-3 text-sm text-ink flex items-start gap-3" data-aviso-conciliado>
         <Info className="w-5 h-5 mt-0.5 shrink-0 text-acento" aria-hidden />
         <div className="min-w-0 space-y-2">
           {banco && <p className="font-semibold break-words" data-linha-banco>Conciliado com o item “{banco.descricao}” de {formatarData(banco.dia)}, {formatarMoeda(Math.abs(banco.valor))}, do extrato de {banco.conta}.</p>}
