@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { FormField } from "@/components/ui/form-field";
+import { FormField, FormGrid } from "@/components/ui/form-field";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -96,7 +96,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
       ) : (
         <ol className="card divide-y divide-surface-border" data-lista-etapas>
           {etapas.map((e, i) => (
-            <li key={e.id} className="p-3 sm:p-4 grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_200px_auto] gap-x-3 gap-y-2 items-start" data-etapa={e.id}>
+            <li key={e.id} className="p-3 sm:p-4 grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_200px_auto] lg:grid-cols-[auto_1fr_30%_auto] gap-x-3 gap-y-2 items-start" data-etapa={e.id}>
               <span className="w-7 h-7 rounded-full bg-surface-alt text-xs font-semibold text-ink-muted flex items-center justify-center tabular-nums">{i + 1}</span>
               <div className="min-w-0 space-y-0.5">
                 <p className="text-sm font-semibold text-ink break-words" data-etapa-nome>{e.nome} <span className="font-normal text-ink-muted">· peso {textoPercentual(e.peso)}</span></p>
@@ -203,14 +203,14 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
 
   return (
     <ErrosDoFormulario valor={erros}>
-      <Drawer aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} titulo={existente ? "Editar etapa" : "Nova etapa"}
+      <Drawer aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} titulo={existente ? "Editar etapa" : "Nova etapa"} tamanho="grande"
         rodape={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onFechar}>Cancelar</Button><Button onClick={salvar} loading={salvando} data-salvar-etapa>Salvar</Button></div>}>
         <form ref={erros.ref} noValidate onSubmit={(e) => { e.preventDefault(); void salvar(); }} className="space-y-4" data-gaveta-etapa>
           {erros.temErros && <ResumoDeErros />}
-          <FormField label="Nome" required name="nome">
-            <Input value={f.nome} onChange={(e) => mudar("nome", e.target.value)} maxLength={120} placeholder="Ex.: Rede frigorígena" data-campo-nome-etapa />
-          </FormField>
-          <div className="grid grid-cols-2 gap-4">
+          <FormGrid cols={4}>
+            <FormField label="Nome" required name="nome" className="sm:col-span-2">
+              <Input value={f.nome} onChange={(e) => mudar("nome", e.target.value)} maxLength={120} placeholder="Ex.: Rede frigorígena" data-campo-nome-etapa />
+            </FormField>
             <FormField label="Peso (%)" name="peso">
               <Input inputMode="decimal" value={f.peso} onChange={(e) => mudar("peso", e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" data-campo-peso />
             </FormField>
@@ -219,45 +219,39 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
                 {FREQUENCIAS.map((x) => <option key={x} value={x}>{LABEL_FREQUENCIA[x]}</option>)}
               </Select>
             </FormField>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Início" name="dataInicio" formato="data"><InputData value={f.dataInicio} onChange={(v) => mudar("dataInicio", v)} aria-label="Início da etapa" /></FormField>
             <FormField label="Fim" name="dataFim" formato="data"><InputData value={f.dataFim} onChange={(v) => mudar("dataFim", v)} aria-label="Fim da etapa" /></FormField>
-          </div>
-          <FormField label="Quem executa" name="executor">
-            <Select value={f.executor} onChange={(e) => mudar("executor", e.target.value)} aria-label="Técnico ou equipe" data-campo-executor>
-              <option value="">Ninguém definido</option>
-              {equipes.length > 0 && <optgroup label="Equipes">{equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{nomeComSituacao(x, true)}</option>)}</optgroup>}
-              {tecnicos.length > 0 && <optgroup label="Técnicos">{tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{nomeComSituacao(x)}</option>)}</optgroup>}
-            </Select>
-            <CaixaOsFuturas id="executor-etapa" n={nFuturas} marcado={aplicarFuturas} onChange={setAplicarFuturas} texto={textoAplicarExecutor}
-              detalhe="Só as que estão com o executor anterior ou sem ninguém." />
-          </FormField>
-          <FormField label="Tipo de OS" name="tipoOsId">
-            <Select value={f.tipoOsId} onChange={(e) => mudar("tipoOsId", e.target.value)} aria-label="Tipo de OS" data-campo-tipo-os>
-              <option value="">Não definido</option>
-              {paraEscolher(opcoes.tiposOs, existente?.tipoOsId).map((t) => <option key={t.id} value={t.id}>{nomeComSituacao(t)}</option>)}
-            </Select>
-          </FormField>
-          <div className="grid grid-cols-2 gap-4">
+            <FormField label="Quem executa" name="executor" className="sm:col-span-2">
+              <Select value={f.executor} onChange={(e) => mudar("executor", e.target.value)} aria-label="Técnico ou equipe" data-campo-executor>
+                <option value="">Ninguém definido</option>
+                {equipes.length > 0 && <optgroup label="Equipes">{equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{nomeComSituacao(x, true)}</option>)}</optgroup>}
+                {tecnicos.length > 0 && <optgroup label="Técnicos">{tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{nomeComSituacao(x)}</option>)}</optgroup>}
+              </Select>
+              <CaixaOsFuturas id="executor-etapa" n={nFuturas} marcado={aplicarFuturas} onChange={setAplicarFuturas} texto={textoAplicarExecutor}
+                detalhe="Só as que estão com o executor anterior ou sem ninguém." />
+            </FormField>
+            <FormField label="Tipo de OS" name="tipoOsId" className="sm:col-span-2">
+              <Select value={f.tipoOsId} onChange={(e) => mudar("tipoOsId", e.target.value)} aria-label="Tipo de OS" data-campo-tipo-os>
+                <option value="">Não definido</option>
+                {paraEscolher(opcoes.tiposOs, existente?.tipoOsId).map((t) => <option key={t.id} value={t.id}>{nomeComSituacao(t)}</option>)}
+              </Select>
+            </FormField>
             <FormField label="Quantidade prevista" name="quantidadePrevista">
               <Input inputMode="decimal" value={f.quantidadePrevista} onChange={(e) => mudar("quantidadePrevista", e.target.value.replace(/[^\d.,]/g, ""))} placeholder="Opcional" data-campo-quantidade />
             </FormField>
             <FormField label="Unidade" name="unidadeQuantidade">
               <Input value={f.unidadeQuantidade} onChange={(e) => mudar("unidadeQuantidade", e.target.value)} maxLength={30} placeholder="Ex.: aparelhos" disabled={!f.quantidadePrevista.trim()} data-campo-unidade />
             </FormField>
-          </div>
-          <FormField label="Valor no contrato (R$)" name="valor" formato="valor" hint="Para a obra sem planilha do contrato">
-            <Input inputMode="decimal" value={f.valor} onChange={(e) => mudar("valor", e.target.value.replace(/[^\d.,]/g, ""))} placeholder="Opcional" className="sm:max-w-[220px]" data-campo-valor-etapa />
-          </FormField>
-          <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-4">
+            <FormField label="Valor no contrato (R$)" name="valor" formato="valor" hint="Para a obra sem planilha do contrato">
+              <Input inputMode="decimal" value={f.valor} onChange={(e) => mudar("valor", e.target.value.replace(/[^\d.,]/g, ""))} placeholder="Opcional" data-campo-valor-etapa />
+            </FormField>
             <FormField label="Avanço manual (%)" name="avancoManual">
               <Input inputMode="decimal" value={f.avancoManual} onChange={(e) => mudar("avancoManual", e.target.value.replace(/[^\d.,]/g, ""))} placeholder="Calculado" data-campo-avanco-etapa />
             </FormField>
-            <FormField label="Motivo do ajuste" required={!!f.avancoManual.trim()} name="avancoManualMotivo">
+            <FormField label="Motivo do ajuste" required={!!f.avancoManual.trim()} name="avancoManualMotivo" className="sm:col-span-2">
               <Input value={f.avancoManualMotivo} onChange={(e) => mudar("avancoManualMotivo", e.target.value)} maxLength={500} disabled={!f.avancoManual.trim()} data-campo-motivo-avanco-etapa />
             </FormField>
-          </div>
+          </FormGrid>
           <FormField label="Descrição" name="descricao">
             <Textarea value={f.descricao} onChange={(e) => mudar("descricao", e.target.value)} rows={2} maxLength={1000} />
           </FormField>

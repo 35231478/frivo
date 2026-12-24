@@ -575,7 +575,7 @@ html:has(.app-tecnico-rolagem) body {
 }
 /* Formulário largo (components/ui/form-field.tsx, FormSection e FormGrid): alargar não é esticar campo. Com a seção
    acima de 60rem, como no Conta Azul, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas:
-   - a grade de 2 dá 6 colunas a cada campo; a de 3, 4 (o que ocupava 2 de 3, 8; a linha toda, 12);
+   - a grade de 2 dá 6 colunas a cada campo; a de 3, 4 (o que ocupava 2 de 3, 8; a linha toda, 12); a de 4, 3;
    - texto longo (descrição, observações: um <textarea>) ocupa a linha toda;
    - campo curto (data, hora, CEP, UF, número, ano: `data-campo-curto`) fica com 3 colunas, sem esticar;
    - o campo sozinho fora da grade fica com 6 das 12 (o texto longo, com as 12; o curto, com a largura dele).
@@ -587,6 +587,8 @@ html:has(.app-tecnico-rolagem) body {
   [data-form-secao] [data-form-grade="3"] > * { grid-column: span 4; }
   [data-form-secao] [data-form-grade="2"] > .sm\:col-span-2 { grid-column: span 12; }
   [data-form-secao] [data-form-grade="3"] > .sm\:col-span-2 { grid-column: span 8; }
+  [data-form-secao] [data-form-grade="4"] > * { grid-column: span 3; }
+  [data-form-secao] [data-form-grade="4"] > .sm\:col-span-2 { grid-column: span 6; }
   [data-form-secao] [data-form-grade="3"] > [data-meia-linha] { grid-column: span 6; }
   [data-form-secao] [data-form-grade] > [data-form-campo]:has(textarea) { grid-column: 1 / -1; }
   [data-form-secao] [data-form-grade] > [data-form-campo][data-campo-curto] { grid-column: span 3; }
