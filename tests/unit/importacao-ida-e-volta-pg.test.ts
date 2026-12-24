@@ -195,8 +195,8 @@ describe.skipIf(!URL_PG)("exportar, alterar e importar de volta (PostgreSQL real
     const nova = t[0].map((c) => ({ cnpj_cpf: "11.222.333/0001-81", nome: "Ação e Manutenção", email: "acao@predio.exemplo" })[String(c)] ?? null);
     const r = await importar("contatos", [...t, nova], "csv");
     expect(r.json).toMatchObject({ criados: 1, comErro: 0 });
-    const r2 = await importar("contatos", await exportar("contatos"), "xlsx");
-    expect(r2.json).toMatchObject({ criados: 0, comErro: 0 });
+    const r2 = await importar("contatos", await exportar("contatos"), "xlsx", "previa");
+    expect(r2.json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, erros: 0 });
     expect(await prisma.contatoCliente.count({ where: { nome: "Ação e Manutenção" } })).toBe(1);
   });
 

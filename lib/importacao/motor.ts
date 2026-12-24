@@ -110,6 +110,11 @@ export interface ContextoImportacao {
    * mesmo com um valor que hoje não se escolhe mais (tabela de preços inativa, documento antigo, capacidade em HP).
    */
   atuais?: Map<string, Record<string, string>>;
+  /**
+   * A planilha que só cadastra (contratos, PMOC) não tem id_sistema: as linhas como a exportação as escreve, pela chave
+   * de `chaveExportada`. A linha igual à do cadastro fica de fora; a diferente diz quais colunas mudaram.
+   */
+  exportadas?: Map<string, Record<string, string>[]>;
 }
 
 export type ResultadoLinha =
@@ -149,7 +154,9 @@ export interface DefImportacao {
    * `undefined` (ao atualizar, vazio NUNCA apaga o que já existe). `atual`: as colunas do registro do id_sistema; as
    * opcionais iguais a ele já chegam vazias, e as obrigatórias a própria linha confere com `mesmoValor`.
    */
-  validar: (v: Record<string, Celula>, ctx: ContextoImportacao, atual?: Record<string, string>) => ResultadoLinha;
+  validar: (v: Record<string, Celula>, ctx: ContextoImportacao, atual?: Record<string, string>, mudou?: string[]) => ResultadoLinha;
+  /** Só na planilha que apenas cadastra: a chave da linha exportada (número do contrato; cliente, local e nome do plano) */
+  chaveExportada?: (v: Record<string, Celula>) => string | undefined;
   /**
    * Conferência ENTRE linhas, depois da análise linha a linha (ex.: duas linhas marcando "principal"
    * para o mesmo cliente). Devolve, por número de linha, o erro a aplicar.
@@ -353,6 +360,19 @@ function comoNaPlanilha(v: Celula, tipo?: TipoColuna): string {
   return String(v).replace(".", ",");
 }
 
+/** A linha exportada que voltou sem mudança (a mesma frase de lib/importacao/comparar) */
+export const MSG_LINHA_IGUAL = "Já está igual no Frivo: nada muda.";
+/** As colunas que a linha traz diferentes do que a exportação escreveu; undefined = não é linha exportada. Vazio não conta. */
+function colunasMudadas(def: DefImportacao, ctx: ContextoImportacao, v: Record<string, Celula>): string[] | undefined {
+  const chave = ctx.exportadas && def.chaveExportada?.(v);
+  const linhas = chave ? ctx.exportadas!.get(chave) : undefined;
+  if (!linhas?.length) return undefined;
+  const difere = (atual: Record<string, string>) => def.colunas
+    .filter((c) => !vazia(v[c.chave]) && !mesmoValor(v[c.chave], atual[c.chave] ?? "") && !mesmoValor(comoNaPlanilha(v[c.chave], c.tipo), atual[c.chave] ?? ""))
+    .map((c) => c.titulo);
+  return linhas.map(difere).sort((a, b) => a.length - b.length)[0];
+}
+
 /** "Total", "Total geral", "Totais:" na 1ª célula preenchida: rodapé do relatório */
 const ehTotal = (l: Celula[]) => { const p = l.find((c) => !vazia(c)); return typeof p === "string" && /^(sub)?tota(l|is)( geral| do periodo| do período)?\s*:?$/i.test(p.trim()); };
 
@@ -396,7 +416,9 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
     const atual = ctx.atuais?.get(texto(v.id_sistema) ?? "");
     if (atual) for (const c of def.colunas) if (!c.obrig && c.chave !== "id_sistema" && mesmoValor(v[c.chave], atual[c.chave])) v[c.chave] = null;
     let r: ResultadoLinha;
-    try { r = def.validar(v, ctx, atual); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha. Tente de novo."], rotulo: "" }; }
+    const mudou = colunasMudadas(def, ctx, v);
+    if (mudou && !mudou.length) return { linha, status: "fora", rotulo: String(v[def.colunas[0].chave] ?? ""), erros: [MSG_LINHA_IGUAL], valores };
+    try { r = def.validar(v, ctx, atual, mudou); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha. Tente de novo."], rotulo: "" }; }
     if (!r.ok && r.fora) return { linha, status: "fora", rotulo: r.rotulo, erros: r.erros, valores };
     if (!r.ok && ehTotal(l)) return { linha, status: "fora", rotulo: r.rotulo || "Total", erros: ["É a linha de total do relatório."], valores };
     const formato = deFormato.get(linha) ?? [];
@@ -503,7 +525,9 @@ export function linhasModelo(def: DefImportacao, refs: Record<string, OpcaoRef[]
     ["coluna", "obrigatória", "o que preencher", "valores aceitos"],
     ...def.colunas.map((c) => [c.titulo, c.obrig ? "sim" : "não", c.ajuda, (c.opcoes ?? refs[c.chave]?.map((o) => o.rotulo) ?? []).join(", ")]),
     [],
-    o.exportada
+    o.exportada && def.soCadastra
+      ? ["Importante", "", "Esta planilha veio do sistema. A linha sem mudança fica de fora ao voltar; a linha nova é cadastrada.", ""]
+      : o.exportada
       ? ["Importante", "", `Esta planilha veio do sistema: edite e envie de volta em “Importar planilha”. Cada linha ATUALIZA o seu cadastro pelo id_sistema — não altere essa coluna. Linhas novas (id_sistema vazio) são cadastradas.`, ""]
       : ["Importante", "", o.exemplos === 2 ? "As linhas de exemplo (2 e 3) são só um modelo: apague ou troque pelos seus dados antes de enviar." : `A linha de exemplo (linha 2) é só um modelo: apague ou troque pelos seus dados antes de enviar.`, ""],
     // A planilha que só cadastra (contratos, PMOC, receitas, despesas) diz isso no lugar do "são atualizados"

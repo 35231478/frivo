@@ -267,9 +267,9 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
             <Download className="w-4 h-4" /> Modelo CSV
           </a>
         </div>
-        {(def.baixar || (familiaDe("clientes").includes(entidade) && entidade !== "clientes")) && (
+        {(def.baixar || entidade === "contratos" || entidade === "pmocs" || (familiaDe("clientes").includes(entidade) && entidade !== "clientes")) && (
           <a href={`/api/importacao/${entidade}/exportar`} className="text-xs font-medium text-primary-700 hover:underline inline-flex items-center gap-1" data-acao="baixar-cadastrados">
-            <Download className="w-3.5 h-3.5" /> {def.baixar ?? <>Baixar {def.plural} já cadastrad{def.feminino ? "as" : "os"} (para editar em massa)</>}
+            <Download className="w-3.5 h-3.5" /> {def.baixar ?? <>Baixar {def.plural} já cadastrad{def.feminino ? "as" : "os"}{!def.soCadastra && " (para editar em massa)"}</>}
           </a>
         )}
         {/* Onde o "baixar" mora no próprio assistente (def.baixar), a dica de usar o botão da lista não vale */}

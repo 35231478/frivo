@@ -20,7 +20,8 @@ import {
   ARQUIVOS, arquivosDaParte, BOM, celulaCsv, COLUNAS, dia, dinheiro, ehParte, EXPORTACAO_ABANDONADA_MS, instante, leiaMe, linhaCsv, nomeDoZip,
   numero, PARTES, podeExportar, rotulo, simNao, situacaoExportacao,
 } from "@/lib/exportacao/arquivos";
-import { csvEmPedacos, emLotes, situacaoContratoImportacao } from "@/lib/exportacao/servidor";
+import { csvEmPedacos, emLotes } from "@/lib/exportacao/servidor";
+import { situacaoContratoImportacao } from "@/lib/importacao/entidades";
 import { zipEmStream, type ArquivoStream } from "@/lib/zip-stream";
 import { ENTIDADES_DA_IMPLANTACAO } from "@/lib/importacao/entidades";
 import { itemConfig, podeVerItemConfig, secoesVisiveis } from "@/lib/navegacao/configuracoes";

@@ -180,7 +180,8 @@ describe("tela: assistente de contratos e PMOC", () => {
       expect($("[data-so-cadastra]")!.textContent).toMatch(texto);
       expect(document.body.textContent).not.toMatch(/existentes \(mesmo/);
       expect($("[data-dica-exportar]")).toBeNull();
-      expect($("[data-acao='baixar-cadastrados']")).toBeNull();
+      // Baixa o que já existe para conferir (a linha igual fica de fora na volta), sem prometer edição em massa
+      expect($("[data-acao='baixar-cadastrados']")!.textContent).not.toMatch(/em massa/);
       act(() => root?.unmount()); caixa.remove(); document.body.innerHTML = "";
     }
   });

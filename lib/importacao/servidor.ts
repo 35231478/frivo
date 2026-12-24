@@ -292,7 +292,10 @@ export async function carregarContexto(
       break;
     }
     case "centros-custo": {
-      porNome(await prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }));
+      const cs = await prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, ativo: true } });
+      porNome(cs);
+      mapas.centrosInativos = new Map(cs.filter((c) => !c.ativo).map((c) => [c.id, c.nome]));
+      mapas.centrosPorCodigo = new Map(cs.filter((c) => c.codigo).map((c) => [c.codigo!, chaveNome(c.nome)]));
       break;
     }
     case "contas-bancarias": {
@@ -322,7 +325,8 @@ export async function carregarContexto(
       break;
     }
   }
-  return { existentes, refs, podeAtualizar, permitido, mapas, atuais: podeAtualizar ? await valoresAtuais(entidade, empresaId, refs) : undefined };
+  const exportadas = entidade === "contratos" || entidade === "pmocs" ? await linhasExportadas(entidade, empresaId, refs) : undefined;
+  return { existentes, refs, podeAtualizar, permitido, mapas, exportadas, atuais: podeAtualizar ? await valoresAtuais(entidade, empresaId, refs) : undefined };
 }
 
 /**
@@ -333,6 +337,18 @@ async function valoresAtuais(entidade: EntidadeImportacao, empresaId: string, re
   if (entidade === "estoque") return undefined;
   const def = IMPORTACOES[entidade];
   return new Map((await carregarExportacao(entidade, empresaId)).map((r) => [String(r.id), def.exportar(r, refs)]));
+}
+
+/** Contratos e PMOC: as linhas como a exportação as escreve, pela chave delas (a planilha não tem id_sistema) */
+async function linhasExportadas(entidade: "contratos" | "pmocs", empresaId: string, refs: Record<string, OpcaoRef[]>) {
+  const def = IMPORTACOES[entidade];
+  const por = new Map<string, Record<string, string>[]>();
+  for (const r of await carregarExportacao(entidade, empresaId)) {
+    const linha = def.exportar(r, refs);
+    const k = def.chaveExportada!(linha);
+    if (k) por.set(k, [...(por.get(k) ?? []), linha]);
+  }
+  return por;
 }
 
 /** Uma página da exportação (o backup da empresa lê em lotes, por id, para não carregar tudo na memória). */
@@ -382,8 +398,23 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
       select: { id: true, nome: true, cpf: true, telefone: true, email: true, tipo: true, tipoEquipe: true, cargoId: true, cargo: { select: { nome: true } }, crea: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, observacoes: true,
         competencias: { where: { ativo: true }, select: { nome: true }, orderBy: { nome: "asc" } } },
     });
-    case "contratos":
-    case "pmocs":
+    case "contratos": return prisma.contrato.findMany({
+      where: onde(), orderBy: pg ? porId : [{ numero: "asc" }, { id: "asc" }], take,
+      select: {
+        id: true, numero: true, tipo: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, periodicidade: true, intervaloMeses: true, diaVencimento: true, diaFaturamento: true,
+        formaPagamento: true, descricaoServicos: true, artNumero: true, observacoes: true, servico: { select: { nome: true } }, cliente: { select: { cpfCnpj: true, nome: true } },
+        unidades: { where: { unidade: { empresaId } }, select: { unidade: { select: { nome: true } } }, orderBy: { unidade: { nome: "asc" } } },
+      },
+    }) as unknown as Promise<Record<string, unknown>[]>;
+    // Plano excluído (ativo = false) não sai
+    case "pmocs": return prisma.pmoc.findMany({
+      where: onde({ ativo: true }), orderBy: pg ? porId : [{ cliente: { nome: "asc" } }, { nome: "asc" }, { id: "asc" }], take,
+      select: {
+        id: true, nome: true, dataInicio: true, dataExpiracao: true, rtNome: true, rtCrea: true, artNumero: true, descricao: true,
+        cliente: { select: { cpfCnpj: true, nome: true } }, unidade: { select: { nome: true, principal: true } },
+        equipamentos: { where: { equipamento: { empresaId } }, select: { equipamento: { select: { numeroSerie: true } } }, orderBy: { equipamento: { numeroSerie: "asc" } } },
+      },
+    }) as unknown as Promise<Record<string, unknown>[]>;
     // Receitas: a planilha só lança (a lista de Contas a receber tem o Exportar dela)
     case "receitas":
     // Despesas: idem (a lista de Contas a pagar tem o Exportar dela)
@@ -922,7 +953,7 @@ async function gravarFinanceiroDaImplantacao(
       const c = await tx.centroCusto.create({ data: { empresaId, nome: String(dados.nome), codigo: (dados.codigo as string | undefined) ?? null, ativo: true }, select: { id: true } });
       return { r: "criado", id: c.id };
     }
-    await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId }, dados.codigo ? { codigo: dados.codigo } : {});
+    await atualizar(tabela(entidade, tx), { id: l.existenteId, empresaId }, { ...(dados.codigo ? { codigo: dados.codigo } : {}), ...(dados.reativar === true && { ativo: true }) });
     return { r: "atualizado", id: l.existenteId };
   }
   const { nome, saldoInicialEm, ...resto } = dados;
