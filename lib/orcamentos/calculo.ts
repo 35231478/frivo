@@ -280,15 +280,21 @@ const SOBRA_NA_LINHA = 0.05;
  */
 function linhasQueFecham(alvo: number, itens: ItemCalculo[]): ItemCliente[] {
   const totais = itens.map(totalDoItem);
-  const valores = repartir(alvo, totais);
+  const valores = repartir(alvo, totais), soma = totais.reduce((s, v) => s + v, 0);
   const digitado = (i: number) => totais[i] !== totalDoUnitario(itens[i].quantidade, itens[i].valorUnitario);
   const linhas = itens.map((it, i) => {
-    const valorUnitario = unitarioDoTotal(valores[i], it.quantidade);
-    return { quantidade: num(it.quantidade), valorUnitario, valorTotal: digitado(i) ? valores[i] : totalDoUnitario(it.quantidade, valorUnitario) };
+    if (digitado(i)) return { quantidade: num(it.quantidade), valorUnitario: unitarioDoTotal(valores[i], it.quantidade), valorTotal: valores[i] };
+    // Pelo unitário, e não pela parte da linha: o mesmo serviço em dez linhas tem o mesmo preço nas dez
+    const valorUnitario = round2((num(it.valorUnitario) * alvo) / soma);
+    return { quantidade: num(it.quantidade), valorUnitario, valorTotal: totalDoUnitario(it.quantidade, valorUnitario) };
   });
+  // O centavo vai antes para a linha de preço único: o serviço repetido continua com um preço só
+  const vezes = new Map<number, number>();
+  for (const it of itens) vezes.set(num(it.valorUnitario), (vezes.get(num(it.valorUnitario)) ?? 0) + 1);
+  const repetida = linhas.map((_, i) => Number((vezes.get(num(itens[i].valorUnitario)) ?? 0) > 1));
   let sobra = round2(alvo - linhas.reduce((s, l) => s + l.valorTotal, 0));
   if (Math.abs(sobra) > SOBRA_NA_LINHA) {
-    for (const i of linhas.map((_, k) => k).sort((a, b) => linhas[b].quantidade - linhas[a].quantidade || a - b)) {
+    for (const i of linhas.map((_, k) => k).sort((a, b) => repetida[a] - repetida[b] || linhas[b].quantidade - linhas[a].quantidade || a - b)) {
       const l = linhas[i], valorUnitario = round2(l.valorUnitario + Math.sign(sobra) / 100), valorTotal = totalDoUnitario(l.quantidade, valorUnitario);
       const muda = round2(valorTotal - l.valorTotal);
       if (digitado(i) || !muda || valorUnitario <= 0 || Math.abs(muda) > Math.abs(sobra)) continue;
@@ -299,7 +305,7 @@ function linhasQueFecham(alvo: number, itens: ItemCalculo[]): ItemCliente[] {
   }
   if (!sobra || Math.abs(sobra) > SOBRA_NA_LINHA) return linhas;
   const cabe = (l: ItemCliente, i: number) => (l.quantidade === 1 || digitado(i)) && l.valorTotal + sobra > 0;
-  const qual = linhas.reduce((m, l, i) => (cabe(l, i) && (m < 0 || l.valorTotal > linhas[m].valorTotal) ? i : m), -1);
+  const qual = linhas.reduce((m, l, i) => (cabe(l, i) && (m < 0 || repetida[i] < repetida[m] || (repetida[i] === repetida[m] && l.valorTotal > linhas[m].valorTotal)) ? i : m), -1);
   if (qual >= 0) {
     const valorTotal = round2(linhas[qual].valorTotal + sobra);
     linhas[qual] = { ...linhas[qual], valorTotal, valorUnitario: unitarioDoTotal(valorTotal, linhas[qual].quantidade) };
