@@ -10,6 +10,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { comNumero } from "@/lib/numeracao-server";
+import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
@@ -83,6 +84,8 @@ export async function gerarOsDaOcorrencia(pmocId: string, ocorrenciaId: string, 
         empresaId: ator.empresaId, numero, clienteId: o.pmoc.clienteId, unidadeId, responsavelId: ator.usuarioId, criadoPorId: ator.usuarioId,
         prioridade: prioridadeDaGravidade(o.gravidade), status: "ABERTA", equipamentoId: equipamentoDaOs,
         descricao: descricaoParaGerar({ descricao: o.descricao, equipamento, plano: o.pmoc.nome }),
+        // O prazo padrão do tipo de OS, como na OS aberta à mão
+        prazoExecucao: prazoAoCriar({ dataAgendada: prep.execucao.dataAgendada, diasDoTipo: prep.execucao.prazoExecucaoDias }),
       },
       select: { id: true, numero: true },
     });

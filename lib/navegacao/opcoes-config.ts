@@ -5,7 +5,7 @@
  */
 export const OPCOES_CONFIG: Record<string, readonly string[]> = {
   empresa: ["Logomarca", "Razão social", "Nome fantasia", "CNPJ", "Inscrição estadual", "CNAE principal", "Endereço", "Dados bancários", "Chave PIX", "Responsáveis técnicos"],
-  preferencias: ["Mostrar o andamento ao vivo", "Pedir avaliação do cliente", "Exigir prestação de contas de material para concluir a OS", "Preencher os equipamentos previstos pelo orçamento"],
+  preferencias: ["Mostrar o andamento ao vivo", "Pedir avaliação do cliente", "Exigir prestação de contas de material para concluir a OS", "Preencher os equipamentos previstos pelo orçamento", "Garantia do serviço (dias)"],
   "materiais-campo": ["Conferir materiais das OS concluídas", "Quais OS passam pela conferência", "Faturar espera a conferência", "Controlar estoque do veículo", "Bloquear saída sem estoque", "Inventário com aprovação de outra pessoa"],
   "cadastro-clientes": ["E-mail obrigatório", "Celular (WhatsApp) obrigatório", "Telefone obrigatório", "CEP obrigatório", "Exigir pelo menos um endereço no cadastro de cliente"],
   "app-colaborador": [
@@ -18,6 +18,7 @@ export const OPCOES_CONFIG: Record<string, readonly string[]> = {
   "envio-relatorio": ["Quando enviar", "Automático ao concluir a OS", "Mensagem"],
   ocorrencias: ["Pendências técnicas ligadas", "Quem trata", "Lembretes", "Comissão por indicação do técnico", "Equipamentos que precisam de atenção", "Registrar reclamação pelo portal"],
   retornos: ["Mensagem ao cliente"],
+  prazos: ["Prazos de aviso", "Garantia do equipamento (dias)", "Medições fora da faixa (dias)", "Garantia da obra (dias)", "Documentos e revisões do veículo (dias)"],
   orcamento: [
     "Validade padrão (dias)", "Garantia dos serviços", "Garantia das peças", "Alíquota de ISS sobre serviços (%)", "Gerar a OS sozinho", "Gerar a cobrança sozinho", "Não incluso",
     "Como os materiais entram na cobrança", "Mostrar a lista de materiais ao cliente", "Pedido do cliente", "Lembrar o contato de compras por e-mail", "Orçamento a fazer", "Normas atendidas",

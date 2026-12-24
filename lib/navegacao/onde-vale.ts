@@ -38,7 +38,7 @@ export const ONDE_VALE: Record<string, readonly LugarQueVale[]> = {
   marcadores: [OS, ORC, CLIENTES],
   classificacoes: [OS],
   "motivos-pausa": [APP, OS],
-  prazos: [OS],
+  prazos: [OS, EQUIPAMENTOS, { rotulo: "Obras", href: "/projetos" }, { rotulo: "Veículos", href: "/veiculos" }],
   "kits-material": [{ rotulo: "Materiais do serviço" }],
   "categorias-produto": [ESTOQUE],
   "unidades-medida": [{ rotulo: "Produtos" }, ESTOQUE, { rotulo: "NF-e" }],
