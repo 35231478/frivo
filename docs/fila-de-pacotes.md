@@ -11,7 +11,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AP | 21 | `claude/soma-ap` | `80da4579b` | #2235, já na master |
 | AQ | 13 | `claude/soma-aq` | `547d95605` | #2235, já na master |
 | AR | 28 | `claude/pacote-fila-24-12-ar`, igual a `claude/soma-ar` | `a99e8d40f` | #2286, com a CI rodando |
-| AS | 22 | `claude/soma-as` | `3c22a23f1` | sem PR ainda |
+| AS | 22 | `claude/soma-as` | `98b3c0e3f` | sem PR ainda |
 | AT | 29 | `claude/soma-at` | a ponta do ramo | sem PR ainda |
 
 - **AR, AS e AT:** cada ramo já contém os anteriores.
@@ -32,7 +32,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Fora até novo aviso:** #2229 (sendo refeito sobre o #2189). O #2238, o #2242 e o #2245 entraram no AT.
 - **Passou:** as travas do projeto (681 arquivos), os 73 arquivos de teste sem banco e os 51 com banco que os PRs mudaram, e os testes de comissão. Os tipos do código deram dois erros, já corrigidos; a última das seis partes parou por falta de memória e se repete no AT.
 - **Falta:** suíte inteira, build e telas.
-- **Em teste, na sessão do AO:** suíte sem banco, build e documento do PMOC.
+- **Passou em outra nuvem:** build de produção, um terço da suíte sem banco (6.815 testes) e o PDF do PMOC de um local e do plano inteiro.
 - **Olhar primeiro:**
   - relatórios de vendas, Relação e Posição de contas: a leitura rápida do #2254 com a regra da fatura vencida sem nota;
   - comissão do técnico: regra inativada não apaga a prevista (#2246), agora com a leitura em lote do AQ;
