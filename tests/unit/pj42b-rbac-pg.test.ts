@@ -71,7 +71,7 @@ describe.skipIf(!URL_PG)("PJ4.2 B — RBAC que só restringe (PostgreSQL real)",
   it("trocar o vendedor do contrato: sem Contratos › Visualizar é 403 mesmo com Orçamentos › Trocar vendedor; com as duas passa da porta", async () => {
     logar("uP", montarPermissoes({ orcamentos: ["visualizar", "trocarVendedor"] }));
     const sem = await chamar("contratos/[id]/vendedor", "PATCH", { id: "ct1" }, { vendedorId: "uP", motivo: "Carteira nova" });
-    expect(sem).toEqual({ status: 403, json: { erro: "Sem permissão para ver contratos." } });
+    expect(sem).toEqual({ status: 403, json: { erro: "Sem permissão para ver contratos. Fale com o administrador." } });
     expect((await prisma.contrato.findUnique({ where: { id: "ct1" } })).vendedorId).toBe("uV"); // nada mudou
     // sem "Trocar vendedor" continua 403 (a regra antiga não afrouxou)
     logar("uP", montarPermissoes({ contratos: ["visualizar"] }));

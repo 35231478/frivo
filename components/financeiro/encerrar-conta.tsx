@@ -44,7 +44,7 @@ function Janela({ conta, situacao, onFim }: PedidoEncerrar & { onFim: (ok: boole
     void (async () => {
       const r = await fetch("/api/cadastros/contas-bancarias?ativo=sim", { cache: "no-store" }).catch(() => null);
       const d = await r?.json().catch(() => null);
-      if (!r?.ok || !Array.isArray(d)) { setErro("Não deu para buscar as contas agora. Tente de novo."); setContas([]); return; }
+      if (!r?.ok || !Array.isArray(d)) { setErro("Não foi possível carregar as contas. Atualize a página."); setContas([]); return; }
       setContas((d as ContaDestino[]).filter((c) => c.id !== conta.id && !(situacao.emAberto.cartoes && c.tipo === "CARTAO_CREDITO")));
     })();
   }, [precisa, conta.id, situacao.emAberto.cartoes]);

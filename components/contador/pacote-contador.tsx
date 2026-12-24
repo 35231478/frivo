@@ -10,6 +10,7 @@ import { rotuloMes } from "@/lib/financeiro/relacao-contas";
 import { ROTULO_SITUACAO_PACOTE, tamanhoLegivel, type EnvioPacoteTela, type SituacaoPacote } from "@/lib/contador/pacote";
 import { formatarDataHora } from "@/lib/utils";
 import { ConferenciaFechamento } from "@/components/contador/fechamento-mes";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM: Record<SituacaoPacote, TomStatus> = { ENVIANDO: "previsto", ENVIADO: "ok", PARCIAL: "atencao", FALHOU: "atrasado" };
 
@@ -52,7 +53,7 @@ export function PacoteContador({ inicial, meses, padrao, contadores, emailConfig
     try {
       const res = await fetch("/api/contador/pacote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mes }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar o pacote."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar o pacote. Tente de novo."); return; }
       const e = d.envio as EnvioPacoteTela;
       setEnvios((lista) => [e, ...lista.filter((x) => x.id !== e.id)]);
       if (e.situacao === "ENVIADO") toast(`Pacote de ${rotuloMes(e.mes)} enviado.`);
@@ -99,10 +100,7 @@ export function PacoteContador({ inicial, meses, padrao, contadores, emailConfig
       <div className="rounded-card border border-surface-border" data-pacote-historico>
         <p className="px-4 sm:px-5 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted border-b border-surface-linha">Envios</p>
         {!envios.length ? (
-          <div className="px-5 py-6 text-center" data-pacote-vazio>
-            <FileArchive className="w-7 h-7 mx-auto text-ink-muted" aria-hidden />
-            <p className="mt-2 text-sm text-ink-muted">Nenhum pacote enviado ainda.</p>
-          </div>
+          <PrimeiraVez icone={FileArchive} frase="Nenhum pacote enviado." data-pacote-vazio />
         ) : envios.map((e) => (
           <div key={e.id} className="border-b border-surface-linha last:border-0 px-4 sm:px-5 py-3" data-pacote-envio={e.id}>
             <div className="flex items-center justify-between gap-3">

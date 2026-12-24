@@ -63,7 +63,9 @@ describe("CAL-01: filtro do calendário sem ida ao servidor", () => {
   it("digitar o número da OS grava na URL sem router.replace e mantém mês, ano e visão", async () => {
     await montar();
     const espia = vi.spyOn(window.history, "replaceState");
-    const campo = document.querySelector('input[aria-label="Número da OS"]') as HTMLInputElement;
+    // O campo fica na gaveta Filtrar, como no Field
+    await act(async () => { (document.querySelector("[data-abrir-filtros]") as HTMLElement).click(); });
+    const campo = document.querySelector('input[aria-label="Identificador"]') as HTMLInputElement;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, "1295");
       campo.dispatchEvent(new Event("input", { bubbles: true }));

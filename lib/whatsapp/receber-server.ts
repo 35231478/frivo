@@ -208,6 +208,6 @@ export async function baixarMidiaDaMensagem(mensagemId: string): Promise<"OK" | 
     }
     return "OK";
   } catch (e) {
-    return await falhar(e instanceof ErroMeta ? e.message : "Não foi possível baixar o arquivo agora.");
+    return await falhar(e instanceof ErroMeta ? e.message : "Não foi possível baixar o arquivo agora. Tente de novo.");
   }
 }

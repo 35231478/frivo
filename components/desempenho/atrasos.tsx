@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { competenciaCurta, type AtrasoMedido } from "@/lib/desempenho/regras";
 import { rotuloMotivoAtraso } from "@/lib/os/prazo-execucao";
 import { formatarData } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** "AAAA-MM-DD" → "dd/mm/aaaa" (dia civil: sem fuso no meio) */
 const dia = (chave: string) => `${chave.slice(8, 10)}/${chave.slice(5, 7)}/${chave.slice(0, 4)}`;
@@ -52,5 +52,5 @@ export function ListaDeAtrasos({ atrasos, comLink }: { atrasos: AtrasoMedido[]; 
 }
 
 export function SemAtrasosJustificados({ competencia }: { competencia: string }) {
-  return <ListaVazia mensagem={`Nenhum atraso justificado em ${competenciaCurta(competencia)}.`} />;
+  return <PrimeiraVez compacto frase={`Nenhum atraso justificado em ${competenciaCurta(competencia)}.`} />;
 }

@@ -47,16 +47,16 @@ async function repeteOutro(clienteId: string, empresaId: string, contatoId: stri
 
 export async function PUT(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.contatoCliente.findFirst({
     where: { id: contatoId, clienteId: id, empresaId },
   });
-  if (!existente) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
 
@@ -72,7 +72,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const parsed = contatoClienteSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+    return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
 
   const erroPortal = await emailDoPortalRecusado(existente, parsed.data.email);
@@ -95,14 +95,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
  */
 export async function PATCH(req: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId }, select: { id: true, nome: true, email: true, telefone: true, whatsapp: true, senha: true, papelPortal: true, ativo: true } });
-  if (!existente) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   // Reativar (botão padrão dos cadastros): { ativo: true } — o contato volta às listas e seletores
@@ -116,9 +116,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ ...contatoSeguro(reativado), ...(motivo ? { aviso: avisoReativadoSemAcesso(motivo) } : {}) });
   }
   const parsed = contatoContextoSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const dados = dadosParciais(parsed.data);
-  if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
+  if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nenhuma alteração informada. Altere um campo e salve de novo." }, { status: 400 });
   const erroPortal = await emailDoPortalRecusado(existente, (dados as { email?: string | null }).email);
   if (erroPortal) return erroPortal;
   // QA-27: só o que mudou vem no corpo; a comparação é com o contato inteiro depois da mudança
@@ -131,16 +131,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
 export async function DELETE(_: NextRequest, { params }: Params) {
   const session = await auth();
-  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
 
   const existente = await prisma.contatoCliente.findFirst({
     where: { id: contatoId, clienteId: id, empresaId },
   });
-  if (!existente) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Contato não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.contatoCliente.update({ where: { id: contatoId }, data: { ativo: false } });
   return NextResponse.json({ ok: true });

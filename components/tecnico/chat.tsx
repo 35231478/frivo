@@ -453,7 +453,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem, daOs = fal
     try {
       const r = await fetch(`/api/tecnico/conversas/mensagens/${encodeURIComponent(m.id!)}`, { method: "DELETE" });
       const j = await r.json().catch(() => null);
-      if (!r.ok) return j?.erro ?? "Não foi possível excluir.";
+      if (!r.ok) return j?.erro ?? "Não foi possível excluir. Tente de novo.";
     } catch {
       return "Sem conexão: a mensagem não foi apagada.";
     }

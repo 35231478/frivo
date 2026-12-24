@@ -126,7 +126,7 @@ export async function respostaFotoDiario(empresaId: string, projetoId: string, f
     where: { id: fotoId, empresaId, atividade: { ordemServico: { projetoVinculo: { projetoId, empresaId } } } },
     select: SELECT_LEITURA_FOTO_ATENDIMENTO,
   });
-  if (!f) return Response.json({ erro: "Foto não encontrada." }, { status: 404 });
+  if (!f) return Response.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
   if (/^https?:\/\//.test(f.url)) return new Response(null, { status: 302, headers: { Location: f.url, "Cache-Control": "private, no-store" } });
   // R1: no banco ou no armazenamento de arquivos
   return respostaFotoAtendimento(empresaId, f, op);
@@ -163,7 +163,7 @@ export async function imagemFotoDiario(empresaId: string, fotoId: string): Promi
  * anexada não tem miniatura: vai inteira). O navegador guarda as duas (o conteúdo de um id não muda).
  */
 export async function respostaFotoClienteDiario(empresaId: string, projetoId: string, fotoId: string, periodo: { de: string | null; ate: string | null }, op: { miniatura?: boolean } = {}): Promise<Response> {
-  const nao = () => Response.json({ erro: "Foto não encontrada." }, { status: 404 });
+  const nao = () => Response.json({ erro: "Foto não encontrada. Atualize a página." }, { status: 404 });
   const noPeriodo = (em: Date) => { const d = diaBR(em); return (!periodo.de || d >= periodo.de) && (!periodo.ate || d <= periodo.ate); };
   const daObra = { ordemServico: { empresaId, projetoVinculo: { projetoId, empresaId } } };
   const f = await prisma.fotoAtendimento.findFirst({ where: { id: fotoId, empresaId, atividade: daObra }, select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, criadoEm: true } });

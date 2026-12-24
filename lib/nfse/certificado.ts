@@ -38,7 +38,7 @@ export function lerCertificadoA1(arquivo: Buffer, senha: string): CertificadoLid
       p12 = forge.pkcs12.pkcs12FromAsn1(asn1, false, senha);
     } catch (e) {
       if (/mac could not be verified|invalid password|password/i.test(String((e as Error)?.message))) throw new ErroCertificado("Senha do certificado incorreta.");
-      throw new ErroCertificado("Não foi possível abrir o certificado com essa senha.");
+      throw new ErroCertificado("Não foi possível abrir o certificado com essa senha. Confira a senha.");
     }
   } catch (e) {
     if (e instanceof ErroCertificado) throw e;

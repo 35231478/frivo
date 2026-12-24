@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { Skeleton } from "@/components/ui/skeleton";
 import { hrefInterno } from "@/lib/ia/lista";
 import { CARTOES, type CartaoSemana } from "@/lib/ia/semana";
 import { CartaoPropostaIA, type DesfechoProposta } from "@/components/ia/cartao-proposta-ia";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
-export const MSG_SEMANA_OFFLINE = "Sem conexão. Sua semana volta quando a conexão voltar.";
+const MSG_SEMANA_OFFLINE = "Sem conexão.";
 export const MSG_SEMANA_ERRO = "Sua semana não carregou agora.";
 
 type Estado = { fase: "carregando" } | { fase: "pronto"; cartoes: CartaoSemana[] } | { fase: "erro"; msg: string };
@@ -57,12 +58,7 @@ export function SuaSemana({ className, compacto }: { className?: string; compact
           {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-36 rounded-card" />)}
         </div>
       ) : estado.fase === "erro" ? (
-        <p className="flex items-center gap-2 rounded-card border border-surface-border bg-white px-3 py-2 text-sm text-ink-muted" data-semana-erro>
-          {estado.msg}
-          <button type="button" onClick={() => void carregar()} className="inline-flex items-center gap-1 text-acento hover:underline" data-semana-tentar>
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden />Tentar de novo
-          </button>
-        </p>
+        <div className="rounded-card border border-surface-border bg-white"><ErroAoCarregar compacto oque="os cartões da semana" motivo={estado.msg} onTentar={() => void carregar()} data-semana-erro /></div>
       ) : (
         <div className={cn("grid grid-cols-1 gap-3 items-start", compacto ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")}>
           {estado.cartoes.map((c) => <CartaoDaSemana key={c.id} c={c} />)}

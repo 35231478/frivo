@@ -35,7 +35,7 @@ export function ConferenciaMateriaisOs({ osId, versao = 0, onAprovada }: { osId:
     try {
       const r = await fetch("/api/materiais/conferencia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ osIds: [osId] }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível aprovar a conferência.", "erro"); return; }
+      if (!r.ok) { toast(j.erro ?? "Não foi possível aprovar a conferência. Tente de novo.", "erro"); return; }
       toast("Conferência aprovada.");
       await carregar();
       onAprovada?.();

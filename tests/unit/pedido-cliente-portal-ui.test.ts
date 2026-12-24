@@ -5,7 +5,7 @@
  *  - PORTAL "Pedido de compra": a lista (nº, conclusão, valor, relatório), o item em conferência sem caixa de marcar,
  *    a validação (item, número, arquivo), o corpo enviado, o erro do servidor, o recusado com o motivo, a situação;
  *    o menu só para o comprador;
- *  - ESCRITÓRIO: a etiqueta "Pedido recebido — conferir" abre a conferência; o "Último lembrete em …"; confirmar;
+ *  - ESCRITÓRIO: a etiqueta "Pedido recebido, a conferir" abre a conferência; o "Último lembrete em …"; confirmar;
  *    recusar exige o motivo; o erro do servidor fica na gaveta;
  *  - CONFIGURAÇÕES: a régua dos lembretes (validação e o que vai para o servidor) e o desligar.
  */
@@ -85,7 +85,7 @@ describe("portal: Pedido de compra", () => {
     expect([...linha.querySelectorAll("p, a")].map(txt)).toEqual(["OS-1410 · Fábrica", "Concluída em 18/11/2026 · há 9 dias", "R$ 1.800,00", "Relatório (PDF)"]);
     expect(($('[data-item-pendente="os:os1"] [data-documento-item]') as HTMLAnchorElement).getAttribute("href")).toBe("/relatorio/os/tk1?origem=portal") // PC2-19: a tela do portal acrescenta a origem; o dado (e o e-mail) fica puro;
     expect($('[data-item-pendente="orcamento:orc1"] [data-marcar-item]')).toBeNull();
-    expect(txt($('[data-item-pendente="orcamento:orc1"] [data-em-conferencia]'))).toBe("Pedido nº 4500100 enviado — em conferência");
+    expect(txt($('[data-item-pendente="orcamento:orc1"] [data-em-conferencia]'))).toBe("Pedido nº 4500100 enviado, em conferência");
     expect(txt($('[data-item-pendente="os:os3"]'))).toContain("Ainda não concluída");
     expect(txt($('[data-item-pendente="os:os3"]'))).not.toContain("há");
     // os alvos de toque: a caixa de marcar e o link do relatório têm 44 px
@@ -154,7 +154,7 @@ describe("portal: Pedido de compra", () => {
       { id: "p0", numero: "4500100", data: "2026-11-01T00:00:00.000Z", valor: 500, situacao: "CONFIRMADO", motivoRecusa: null, enviadoEm: "2026-11-01T13:00:00.000Z", itens: ["OS-1300"] },
     ]);
     expect(txt($("[data-pedido-recusado]"))).toBe("Pedido de compra nº 4500123 recusado: O valor não confere com a OS-1410. Envie um novo pedido para os serviços abaixo.");
-    expect($$("[data-situacao-pedido]").map(txt)).toEqual(["Recebido — em conferência", "Recusado", "Confirmado"]);
+    expect($$("[data-situacao-pedido]").map(txt)).toEqual(["Recebido, em conferência", "Recusado", "Confirmado"]);
     expect(txt($('[data-pedido-enviado-linha="RECUSADO"] [data-motivo-recusa-portal]'))).toBe("Motivo: O valor não confere com a OS-1410.");
     expect(txt($('[data-pedido-enviado-linha="CONFERIR"]'))).toContain("Pedido nº 4500124 · 21/11/2026 · R$ 1.800,00");
     expect($("[data-form-pedido-compra]")).toBeNull();
@@ -240,12 +240,12 @@ describe("escritório: conferir o pedido do portal", () => {
     await montar(createElement(EtiquetaPedido, { situacao, alvo: { osIds: ["os1"] }, tamanho }));
   }
 
-  it("a etiqueta 'Pedido recebido — conferir' abre a conferência: o pedido, o que cobre, quem enviou, o arquivo e o alerta de valor", async () => {
+  it("a etiqueta 'Pedido recebido, a conferir' abre a conferência: o pedido, o que cobre, quem enviou, o arquivo e o alerta de valor", async () => {
     const linha = vi.fn();
     const { EtiquetaPedido } = await import("@/components/pedido-cliente/etiqueta-pedido");
     respostas["GET /api/pedidos-cliente/p1"] = { status: 200, corpo: PEDIDO };
     await montar(createElement("div", { onClick: linha }, createElement(EtiquetaPedido, { situacao: { aguardando: true, pedido: null, conferir: { id: "p1", numero: "4500123" } }, alvo: { osIds: ["os1"] } })));
-    expect(txt($('[data-etiqueta-pedido="conferir"]'))).toBe("Pedido recebido — conferir");
+    expect(txt($('[data-etiqueta-pedido="conferir"]'))).toBe("Pedido recebido, a conferir");
     await clicar($('[data-etiqueta-pedido="conferir"]'));
     expect(linha).not.toHaveBeenCalled();
     expect(chamadas.map((c) => c.url)).toEqual(["/api/pedidos-cliente/p1"]);

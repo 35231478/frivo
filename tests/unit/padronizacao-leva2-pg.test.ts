@@ -216,18 +216,18 @@ describe.skipIf(!URL_PG)("Leva 2: editar no contexto na OS e no orçamento (Post
       const foto = async () => JSON.stringify([await prisma.cliente.findUnique({ where: { id: "c1" } }), await prisma.unidade.findUnique({ where: { id: "un1" } }), await prisma.equipamento.findUnique({ where: { id: "eq1" } }), await prisma.contatoCliente.findUnique({ where: { id: "ct1" } })]);
       const antes = await foto();
       const tentar = async () => [
-        (await chamar("clientes/[id]", "PATCH", { telefone: "9" }, { id: "c1" })).status, (await chamar("clientes/[id]/contatos/[contatoId]", "PATCH", { nome: "Sem permissão" }, { id: "c1", contatoId: "ct1" })).status,
-        (await chamar("unidades/[id]", "PATCH", { nome: "Sem permissão" }, { id: "un1" })).status, (await chamar("equipamentos/[id]", "PATCH", { marca: "Sem permissão" }, { id: "eq1" })).status,
+        (await chamar("clientes/[id]", "PATCH", { telefone: "9" }, { id: "c1" })).status, (await chamar("clientes/[id]/contatos/[contatoId]", "PATCH", { nome: "Sem permissão para esta ação. Fale com o administrador." }, { id: "c1", contatoId: "ct1" })).status,
+        (await chamar("unidades/[id]", "PATCH", { nome: "Sem permissão para esta ação. Fale com o administrador." }, { id: "un1" })).status, (await chamar("equipamentos/[id]", "PATCH", { marca: "Sem permissão para esta ação. Fale com o administrador." }, { id: "eq1" })).status,
       ];
       // quem opera OS e só VÊ clientes e equipamentos
       logar(montarPermissoes({ ordens: ["visualizar", "criar", "editar"], orcamentos: ["visualizar", "criar", "editar"], clientes: ["visualizar"], equipamentos: ["visualizar"] }));
       expect(await tentar()).toEqual([403, 403, 403, 403]);
       // cada cadastro com a permissão dele
       logar(montarPermissoes({ clientes: ["visualizar", "editar"] }));
-      expect((await chamar("equipamentos/[id]", "PATCH", { marca: "Sem permissão" }, { id: "eq1" })).status).toBe(403);
+      expect((await chamar("equipamentos/[id]", "PATCH", { marca: "Sem permissão para esta ação. Fale com o administrador." }, { id: "eq1" })).status).toBe(403);
       logar(montarPermissoes({ equipamentos: ["visualizar", "editar"] }));
       expect((await chamar("clientes/[id]", "PATCH", { telefone: "9" }, { id: "c1" })).status).toBe(403);
-      expect((await chamar("unidades/[id]", "PATCH", { nome: "Sem permissão" }, { id: "un1" })).status).toBe(403);
+      expect((await chamar("unidades/[id]", "PATCH", { nome: "Sem permissão para esta ação. Fale com o administrador." }, { id: "un1" })).status).toBe(403);
       sessao.atual = null;
       expect(await tentar()).toEqual([401, 401, 401, 401]);
       expect(await foto()).toBe(antes);

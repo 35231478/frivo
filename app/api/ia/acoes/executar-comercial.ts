@@ -45,7 +45,7 @@ export async function executarComercial(c: ConteudoProposta, ctx: ContextoIA, a:
 
   if (c.tipo === "despesa_os" || c.tipo === "faturar_os") {
     const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId }, select: { id: true, numero: true } });
-    if (!os) return recusa("OS não encontrada.", 404);
+    if (!os) return recusa("OS não encontrada. Atualize a página.", 404);
     if (c.tipo === "despesa_os") {
       const r = await lancarDespesa(a.pedido(`/api/ordens/${os.id}/despesas-campo`, "POST", { ...d.corpo, ...(a.comprovante && { foto: a.comprovante }) }), daUrl(os.id));
       if (!r.ok) return falhou(r);
@@ -78,7 +78,7 @@ export async function executarComercial(c: ConteudoProposta, ctx: ContextoIA, a:
   if (c.tipo === "aprovar_orcamento" || c.tipo === "os_do_orcamento") {
     const id = String(d.orcamentoId);
     const o = await prisma.orcamento.findFirst({ where: { id, empresaId }, select: { codigo: true, totalGeral: true } });
-    if (!o) return recusa("Orçamento não encontrado.", 404);
+    if (!o) return recusa("Orçamento não encontrado. Atualize a página.", 404);
     const href = `/orcamentos/${id}`;
     if (c.tipo === "os_do_orcamento") {
       const r = await gerarOs(a.pedido(`/api/orcamentos/${id}/gerar-os`, "POST", d.corpo), daUrl(id));

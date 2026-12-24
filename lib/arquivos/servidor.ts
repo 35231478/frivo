@@ -205,7 +205,7 @@ export async function respostaDoArquivo(empresaId: string, l: LinhaArquivo & { n
     if (op?.cacheSegundos) r.headers.set("Cache-Control", `private, max-age=${op.cacheSegundos}, immutable`);
     return r;
   }
-  if (!chaveDaEmpresa(l.chaveArquivo, empresaId)) return Response.json({ erro: "Arquivo não encontrado." }, { status: 404 });
+  if (!chaveDaEmpresa(l.chaveArquivo, empresaId)) return Response.json({ erro: "Arquivo não encontrado. Atualize a página." }, { status: 404 });
   // Vídeo vai sempre pelo endereço assinado: o iPhone só toca com leitura por faixa (Range), que o repasse não faz
   if ((l.tamanho ?? 0) > LIMITE_REPASSAR_BYTES || l.tipo?.startsWith("video/")) {
     const url = await enderecoAssinado(empresaId, l.chaveArquivo);

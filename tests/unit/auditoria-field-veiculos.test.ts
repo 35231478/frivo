@@ -47,6 +47,6 @@ describe("aproveitamento da tela (auditoria Field, lote 3)", () => {
   it("orçamento: o Compras sem pedidos é uma linha só (sem o cartão vazio)", async () => {
     const { readFileSync } = await import("node:fs");
     expect(readFileSync("app/(dashboard)/orcamentos/[id]/page.tsx", "utf8")).toContain("<ComprasSecao orcamentoId={orcamento.id} semVazio />");
-    expect(readFileSync("components/compras/compras-secao.tsx", "utf8")).toMatch(/semVazio \? null : <p[^>]*>Nenhum pedido de compra para este registro\.<\/p>/);
+    expect(readFileSync("components/compras/compras-secao.tsx", "utf8")).toMatch(/semVazio \? null : <PrimeiraVez compacto frase="Nenhum pedido de compra\." \/>/);
   });
 });

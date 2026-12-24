@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/avisos";
 import { classTribsDoCst, cstComTributacao, cstDe, nomeCst, rotuloClassTrib, rotuloIndOp } from "@/lib/nfse/classificacao-ibscbs";
 import { CSTS_IBSCBS, INDICADORES_OPERACAO, PUBLICACAO_CCLASSTRIB } from "@/lib/nfse/tabelas-ibscbs";
 import { ANCORA_IBSCBS_PADRAO } from "@/lib/navegacao/configuracoes";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "A classificação que a NFS-e do Padrão Nacional leva a partir de 2027 (Nota Técnica 009) para todo serviço que não tiver a sua. Ajuste no cadastro do serviço só o que for diferente. Os códigos são os das tabelas oficiais (cClassTrib da tabela da Receita e do Comitê Gestor; cIndOp do Anexo VII da NFS-e Nacional). Quem calcula o IBS e a CBS é a Sefin. Confirme a classificação com o contador.";
 const dataPt = (iso: string) => iso.split("-").reverse().join("/");
@@ -26,17 +27,21 @@ export function ClassificacaoIbsCbsPadrao() {
   const [proprios, setProprios] = useState(0);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const secao = useRef<HTMLElement>(null);
 
   useEffect(() => {
     void (async () => {
+      setFalhou(false);
       const r = await fetch("/api/fiscal/ibscbs-padrao").catch(() => null);
-      const j = r?.ok ? await r.json() : null;
+      if (!r?.ok) { setFalhou(true); return; }
+      const j = await r.json();
       setClassTrib(j?.classTrib ?? ""); setCst(cstDe(j?.classTrib) ?? ""); setIndOp(j?.indOp ?? "");
       setProprios(j?.servicosComClassificacaoPropria ?? 0);
       setCarregado(true);
     })();
-  }, []);
+  }, [tentativa]);
   // o atalho do cadastro de serviço abre os Dados fiscais já aqui
   useEffect(() => { if (carregado && window.location.hash === `#${ANCORA_IBSCBS_PADRAO}`) secao.current?.scrollIntoView?.({ block: "start" }); }, [carregado]);
   if (!carregado) return null;
@@ -49,7 +54,7 @@ export function ClassificacaoIbsCbsPadrao() {
     }).catch(() => null);
     setOcupado(false);
     const j = await r?.json().catch(() => null);
-    if (!r?.ok) { setErro(j?.erro ?? "Não foi possível salvar."); return; }
+    if (!r?.ok) { setErro(j?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setClassTrib(j.classTrib ?? ""); setCst(cstDe(j.classTrib) ?? ""); setIndOp(j.indOp ?? "");
     toast("Classificação padrão do IBS/CBS salva.");
   }
@@ -60,6 +65,7 @@ export function ClassificacaoIbsCbsPadrao() {
         <Tags className="h-4 w-4 text-ink-muted" /> Classificação do IBS/CBS (padrão da empresa)
         <Dica rotulo="Classificação do IBS/CBS" texto={AJUDA} />
       </h3>
+      {falhou ? <ErroAoCarregar compacto oque="a classificação" onTentar={() => setTentativa((n) => n + 1)} /> : <>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
         <FormField label="CST">
           <Select value={cst} placeholder="Escolha…" name="ibscbsCstPadrao"
@@ -91,6 +97,7 @@ export function ClassificacaoIbsCbsPadrao() {
       <div className="flex justify-end">
         <Button size="sm" onClick={salvar} disabled={ocupado} data-salvar-ibscbs-padrao>Salvar classificação</Button>
       </div>
+      </>}
     </section>
   );
 }
