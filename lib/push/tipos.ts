@@ -77,6 +77,11 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "ESTOQUE_NEGATIVO", rotulo: "Saldo negativo por uso em campo", dica: "O material lançado em campo deixou um produto com saldo negativo.", podeReceber: (q) => escritorio(q) && p(q, "estoque", "visualizar") },
 ];
 
+/** O módulo da empresa de cada aviso do escritório: desligado, o aviso não sai (o toque abriria uma tela desligada) */
+export const MODULO_DO_TIPO: Partial<Record<TipoPush, string>> = {
+  DESPESA: "financeiro", PAGAMENTO_RECEBIDO: "financeiro", CONTA_VENCE: "financeiro", IA_LIMITE: "frivoIa", ORCAMENTO_RESPOSTA: "orcamentos", ESTOQUE_NEGATIVO: "estoque", WHATSAPP_ALARME: "whatsapp",
+};
+
 const PREVISTOS: TipoPush[] = [];
 /** Tipos que já existem na lista, mas cujo evento ainda nasce em outra leva (hoje, nenhum). */
 export const ehPrevisto = (t: TipoPush) => PREVISTOS.includes(t);

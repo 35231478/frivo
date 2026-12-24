@@ -35,10 +35,10 @@ describe("regras puras", () => {
     expect(lerPreferenciaEmail([1])).toEqual({});
   });
   it("cada perfil vê só os avisos que recebe; o administrador vê todos", () => {
-    expect(tiposEmailDoUsuario(permissoesVazias(), "OPERADOR").map((t) => t.id)).toEqual(["PEDIDO_NF"]);
-    expect(tiposEmailDoUsuario(comPermissao("orcamentos", "criar"), "OPERADOR").map((t) => t.id)).toEqual(["ORCAMENTO_RESPOSTA", "ORCAMENTO_A_FAZER", "PEDIDO_NF"]);
-    expect(tiposEmailDoUsuario(comPermissao("ocorrencias", "tratarAtencao"), "OPERADOR").map((t) => t.id)).toEqual(["PEDIDO_NF", "OCORRENCIAS"]);
-    expect(tiposEmailDoUsuario(permissoesVazias(), "ADMIN")).toHaveLength(DEF_TIPOS_EMAIL.length);
+    expect(tiposEmailDoUsuario(permissoesVazias(), "OPERADOR", new Set()).map((t) => t.id)).toEqual(["PEDIDO_NF"]);
+    expect(tiposEmailDoUsuario(comPermissao("orcamentos", "criar"), "OPERADOR", new Set()).map((t) => t.id)).toEqual(["ORCAMENTO_RESPOSTA", "ORCAMENTO_A_FAZER", "PEDIDO_NF"]);
+    expect(tiposEmailDoUsuario(comPermissao("ocorrencias", "tratarAtencao"), "OPERADOR", new Set()).map((t) => t.id)).toEqual(["PEDIDO_NF", "OCORRENCIAS"]);
+    expect(tiposEmailDoUsuario(permissoesVazias(), "ADMIN", new Set())).toHaveLength(DEF_TIPOS_EMAIL.length);
   });
 });
 
