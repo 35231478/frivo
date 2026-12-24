@@ -54,7 +54,7 @@ export default async function AssinaturaDosPlanosPage({ params }: { params: Prom
                   <p className="break-words text-xs text-ink-muted">{[x.rtNome, x.rtCrea, x.artNumero && (/^art\b/i.test(x.artNumero) ? x.artNumero : `ART ${x.artNumero}`)].filter(Boolean).join(" · ")}</p>
                 </div>
                 {x.token && (
-                  <a href={caminhoPublicoDocumento(x.token)} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 font-medium text-primary-600 hover:underline" data-abrir-documento>
+                  <a href={caminhoPublicoDocumento(x.token)} target="_blank" rel="noopener noreferrer" className="-my-2 -mr-2 inline-flex min-h-[44px] shrink-0 items-center gap-1 px-2 font-medium text-primary-600 hover:underline" data-abrir-documento>
                     <FileText className="h-4 w-4" aria-hidden /> Abrir
                   </a>
                 )}

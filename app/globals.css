@@ -418,6 +418,8 @@ html:has(.app-tecnico-rolagem) body {
   @media (max-width: 639px) {
     .tela-do-cliente input, .tela-do-cliente select, .tela-do-cliente textarea { font-size: 1rem; }
   }
+  /* O texto mais claro da paleta não chega a 4,5:1: nas telas do cliente ele usa o tom de apoio */
+  .tela-do-cliente .text-ink-subtle { color: theme("colors.ink.muted"); }
   /* App do técnico no SOL (classe na raiz do app): a mesma paleta, um tom mais escura onde se lê na rua.
      Texto de apoio 8:1, alerta 8:1, botões principais com texto branco ≥ 7:1 (WCAG AAA). Só dentro do app. */
   .campo-sol .text-ink-muted { color: #434B58; }
