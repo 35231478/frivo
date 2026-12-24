@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownUp, Archive, Check, CheckSquare, ChevronDown, FileUp, Pencil, Unlink, X } from "lucide-react";
+import { ArrowDownUp, Archive, Check, CheckSquare, ChevronDown, FileUp, Pencil, Trash2, Unlink, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
@@ -11,6 +11,7 @@ import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lancamento";
+import { RegraDaLinha } from "@/components/financeiro/conciliacao/configurar-conciliacao";
 import { EditarEmLote } from "@/components/financeiro/conciliacao/editar-em-lote";
 import { EditarEncontrado, NovoLancamentoNoPainel } from "@/components/financeiro/conciliacao/lancamento-no-painel";
 import { enviar, ParConciliacao, type ContaOpcao, type ParTela } from "@/components/financeiro/conciliacao/par-conciliacao";
@@ -25,8 +26,9 @@ import {
   ehAberto, filtrarPendentes, ordenarPendentes, ROTULO_ORDEM, tipoDaLinha,
   type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
+import { paresDeDevolucao } from "@/lib/financeiro/conciliacao-devolucao";
 import {
-  aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
+  aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, regraDaLinha, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
   type EdicaoEmLote, type RascunhoLinha, type SelecaoPendentes,
 } from "@/lib/financeiro/conciliacao-selecao";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -53,6 +55,8 @@ export interface AbaPendentesProps {
   contas: ContaOpcao[];
   /** O que o Novo lançamento de cada linha já traz (automação ou a última conciliação da mesma descrição) */
   sugestoes?: Record<string, SugestaoLancamento>;
+  /** As abas da conta, no alto do cartão como no Conta Azul */
+  abas?: ReactNode;
 }
 
 const SEM_SUGESTOES: Record<string, SugestaoLancamento> = {};
@@ -69,7 +73,7 @@ const Vazio = ({ className }: { className?: string }) => <span className={classN
  * as linhas de lançamento novo já preenchidas, e o Editar preenche várias de uma vez. O que cada linha tem preenchido
  * (`rascunhos`) fica aqui, e não no cartão, para o lote e o cartão verem a mesma coisa.
  */
-export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, contas, sugestoes = SEM_SUGESTOES }: AbaPendentesProps) {
+export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, contas, sugestoes = SEM_SUGESTOES, abas }: AbaPendentesProps) {
   const janelas = useJanelasConciliacao();
   // Conciliação PR5: sem "Conciliar extrato", a tela é só para ver (o servidor recusa do mesmo jeito)
   const permissoes = usePermissoes();
@@ -92,6 +96,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const [buscando, setBuscando] = useState<{ linha: LinhaBanco; escolher: string | null } | null>(null);
   const [editando, setEditando] = useState<CandidatoFrivo | null>(null);
   const [completando, setCompletando] = useState<LinhaBanco | null>(null);
+  const [comRegra, setComRegra] = useState<LinhaBanco | null>(null);
   const [editarLote, setEditarLote] = useState(false);
   // Só o que a pessoa mexeu; o resto é o rascunho inicial (a descrição do banco e a sugestão)
   const [rascunhos, setRascunhos] = useState<Record<string, RascunhoLinha>>({});
@@ -101,6 +106,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     const porId = new Map(pares.map((p) => [p.linha.id, p]));
     return ordenarPendentes(filtrarPendentes(pares.map((p) => p.linha), tipo, q), ordem).map((l) => porId.get(l.id)!);
   }, [pares, tipo, q, ordem]);
+  const devolucoes = useMemo(() => paresDeDevolucao(pares.map((p) => p.linha)), [pares]);
   // Os primeiros já na abertura; os demais entram sozinhos em seguida (marcar todos e os contadores valem para todos)
   const desenhar = useAosPoucos(visiveis.length);
 
@@ -207,6 +213,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     atualizar();
   }
 
+  const regra = comRegra && regraDaLinha(comRegra, rascunhos[comRegra.id] ?? iniciais.get(comRegra.id)!);
   // Celular: sem lançamento marcado, os botões do lote saem (o primeiro par da conciliação sobe)
   const semMarcados = marcados.length ? undefined : "max-md:hidden";
   return (
@@ -218,21 +225,31 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         </div>
       )}
 
-      <div className="card p-4 space-y-4">
+      <div className={cn("card p-4 space-y-4", abas && "pt-1")}>
+        {abas}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <CaixaPesquisa rotulo="Pesquise o lançamento do banco" className="basis-full sm:basis-auto sm:w-80">
-              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" atalho={false} />
+              <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" />
             </CaixaPesquisa>
-            {(q || tipo !== "TODOS") && <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} className="h-10 text-sm text-primary-600 hover:underline">Limpar filtros</button>}
+            {/* Sempre à vista, apagado sem filtro, como no Conta Azul */}
+            <button type="button" onClick={() => { setQ(""); setTipo("TODOS"); }} disabled={!q && tipo === "TODOS"} data-limpar-pendentes
+              className={cn("h-10 inline-flex items-center gap-1.5 text-sm font-medium text-acento enabled:hover:underline disabled:opacity-50", !q && tipo === "TODOS" && "max-sm:hidden")}>
+              <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros
+            </button>
           </div>
-          <Button variant="outline" className="max-md:hidden" onClick={onArquivados} data-ver-arquivados><Archive className="w-4 h-4" />Ver lançamentos arquivados</Button>
+          <Button variant="outline" size="sm" className="max-md:hidden" onClick={onArquivados} data-ver-arquivados><Archive className="w-4 h-4" />Ver lançamentos arquivados</Button>
         </div>
 
-        <div className="grid grid-cols-3 rounded-card border border-surface-border overflow-hidden" role="tablist" aria-label="Tipo de lançamento do banco">
+        {!podeConc && (
+          <p className="rounded-lg bg-atencao-claro border border-atencao px-3 py-2 text-sm text-atencao-texto" data-so-ver-conciliacao>{SO_VER_CONCILIACAO}</p>
+        )}
+        {/* Os três quadros e a barra de seleção numa peça só, sem vão, como no Conta Azul */}
+        <div className="border border-surface-border" data-quadros-pendentes>
+        <div className="grid grid-cols-3" role="tablist" aria-label="Tipo de lançamento do banco">
           {contadores.map((c) => (
             <button key={c.chave} type="button" role="tab" aria-selected={tipo === c.chave} onClick={() => setTipo(c.chave)} data-contador={c.chave}
-              className={cn("py-3 text-center border-t-2 transition-colors", tipo === c.chave ? "border-primary-600 bg-white" : "border-transparent bg-surface-alt/40 hover:bg-white",
+              className={cn("py-3 text-center border-t-2 transition-colors", tipo === c.chave ? "border-primary-600 bg-white" : "border-transparent bg-white hover:bg-surface-alt/40",
                 c.chave !== "TODOS" && "border-l border-l-surface-border")}>
               <span className="block text-xs text-ink-muted">{c.rotulo}</span>
               <span className={cn("block text-xl font-semibold tabular-nums", c.cor)}>{c.n}</span>
@@ -240,10 +257,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
           ))}
         </div>
 
-        {!podeConc && (
-          <p className="rounded-lg bg-atencao-claro border border-atencao px-3 py-2 text-sm text-atencao-texto" data-so-ver-conciliacao>{SO_VER_CONCILIACAO}</p>
-        )}
-        <div className={cn("flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors", marcados.length ? "border-primary-300 bg-primary-50" : "border-surface-border bg-surface-alt/60")} data-barra-lote={marcados.length}>
+        <div className={cn("flex flex-wrap items-center justify-between gap-2 border-t border-surface-border px-3 py-2 transition-colors", marcados.length ? "bg-primary-50" : "bg-surface-alt/60")} data-barra-lote={marcados.length}>
           <div className="flex flex-wrap items-center gap-2">
             <input type="checkbox" checked={todosMarcados} disabled={!visiveis.length} aria-label="Selecionar todos"
               onChange={() => setSel(todosMarcados ? new Set() : new Set(visiveis.map((p) => p.linha.id)))} data-selecionar-todos />
@@ -270,6 +284,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             ))}
           </MenuAcoes>
         </div>
+        </div>
 
         {visiveis.length === 0 ? (
           pares.length
@@ -282,10 +297,10 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             </div>
             <CadastrosCompartilhados>
             {visiveis.slice(0, desenhar).map((p) => (
-              <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} achado={parDe(p)} hoje={hoje} outras={outras}
+              <ParConciliacao key={p.linha.id} conta={conta} linha={p.linha} outroLado={devolucoes.get(p.linha.id)} achado={parDe(p)} hoje={hoje} outras={outras}
                 categorias={categorias.itens} centros={centros.itens} sugestao={sugestoes[p.linha.id] ?? null}
                 rascunho={rascunhoDe(p)} descricaoInicial={iniciais.get(p.linha.id)!.descricao} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)}
-                onRascunho={mudarRascunho} onSelecionar={alternar} onBuscar={buscar} onDesvincular={desvincular} onEditar={setEditando} onCompletar={setCompletando} aoMudar={atualizar} />
+                onRascunho={mudarRascunho} onSelecionar={alternar} onBuscar={buscar} onDesvincular={desvincular} onEditar={setEditando} onCompletar={setCompletando} onRegra={setComRegra} aoMudar={atualizar} />
             ))}
             </CadastrosCompartilhados>
             {desenhar < visiveis.length && <p className="py-2 text-center text-sm text-ink-muted" role="status" data-completando>Carregando mais {visiveis.length - desenhar}…</p>}
@@ -296,6 +311,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         onFechar={() => { setBuscando(null); if (buscando?.escolher) router.refresh(); }} onConciliado={() => { setBuscando(null); atualizar(); }} />
       <EditarEmLote aberto={editarLote} entradas={semPar.filter((p) => tipoDaLinha(p.linha) === "ENTRADA").length} saidas={semPar.filter((p) => tipoDaLinha(p.linha) === "SAIDA").length} comPar={comPar.length}
         categorias={categorias.itens} centros={centros.itens} onFechar={() => setEditarLote(false)} onAplicar={aplicarEmLote} />
+      <RegraDaLinha inicial={regra} onFechar={() => setComRegra(null)} onSalva={() => { setComRegra(null); router.refresh(); }} />
       <EditarEncontrado candidato={editando} onFechar={() => setEditando(null)} onAlterada={() => router.refresh()} />
       <NovoLancamentoNoPainel entrada={!!completando && tipoDaLinha(completando) === "ENTRADA"} campos={completando && camposDoRascunho(completando, rascunhos[completando.id] ?? iniciais.get(completando.id)!, conta.id)}
         onVoltar={() => setCompletando(null)} onCriada={(id) => { if (completando) void conciliarCriada(completando, id); }} />

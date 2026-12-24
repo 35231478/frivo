@@ -4,7 +4,8 @@
  *   aniversário com pelo menos 12 meses de contrato; depois, um por ano;
  * - o percentual: o fixo do contrato ou, no IPCA, no IGP-M e no INPC, o informado para o aniversário (`preparos`). Sem
  *   ele, o contrato aparece na lista com "Falta o percentual" (antes, só o percentual fixo aparecia);
- * - contrato sem reajuste ligado também aparece perto do aniversário (`semRegra`), para ninguém ficar esquecido;
+ * - contrato "Sem reajuste" não entra (24/12: a pessoa já decidiu isso no cadastro). Só o que alguém já preparou, com o
+ *   percentual informado, segue até a decisão (`semRegra`);
  * - o mês seguinte já pode ser aplicado: a parcela de janeiro sai no dia 1º, antes de alguém abrir a tela. O valor novo
  *   vale só da cobrança do aniversário em diante (`valeDesde`); a do mês corrente fica como está;
  * - contrato com "Pede o aceite do cliente" só é aplicado com o aceite registrado para aquele valor;
@@ -71,7 +72,7 @@ export type SugestaoReajuste = {
   valorNovo: number;
   adiadoAte: string | null;
   indice: string | null;
-  /** O contrato está sem reajuste anual ligado: aparece para conferir, sem tocar o sino */
+  /** O contrato está sem reajuste anual ligado, mas alguém já informou o percentual deste aniversário: não toca o sino */
   semRegra: boolean;
   /** O que impede de aplicar (RENOVACAO: nenhuma cobrança do aniversário em diante cabe na vigência) */
   falta: "PERCENTUAL" | "RENOVACAO" | "ACEITE" | null;
@@ -186,8 +187,7 @@ export const MESES_DE_ANTECEDENCIA = 1;
 /**
  * A sugestão de reajuste do contrato hoje (null = nada a mostrar).
  * `decididos`: os anos de aniversário que já têm decisão (aplicado ou dispensado).
- * O contrato sem reajuste ligado só aparece perto do aniversário (o mês passado, este e o seguinte) ou com o percentual
- * já informado: a lista não vira a lista de todos os contratos.
+ * O contrato "Sem reajuste" não aparece, a menos que alguém já tenha informado o percentual deste aniversário.
  */
 export function sugestaoReajuste(c: ContratoReajuste, decididos: Iterable<number>, hoje: HojeReajuste): SugestaoReajuste | null {
   if (c.status !== "ATIVO" || !(Number(c.valorMensal) > 0)) return null;
@@ -195,13 +195,13 @@ export function sugestaoReajuste(c: ContratoReajuste, decididos: Iterable<number
   const anos = new Set(decididos);
   const preparo = (a: Competencia) => c.preparos?.find((p) => p.ano === a.ano) ?? null;
   const devido = aniversarioDevido(c, hoje);
-  if (devido && !anos.has(devido.ano) && (!semRegra || indice(hoje) - indice(devido) <= 1 || preparo(devido)?.percentual)) {
+  if (devido && !anos.has(devido.ano) && (!semRegra || preparo(devido)?.percentual)) {
     const adiado = c.reajusteAdiadoAte ? chaveDiaCivil(c.reajusteAdiadoAte) : null;
     if (adiado && adiado > chaveHoje(hoje)) return montar("ADIADO", devido, adiado);
     return montar("PENDENTE", devido, null);
   }
   const proximo = proximoAniversario(c, hoje);
-  if (anos.has(proximo.ano)) return null;
+  if (anos.has(proximo.ano) || (semRegra && !preparo(proximo)?.percentual)) return null;
   const dias = c.reajusteNotificarDias ?? 0;
   const avisado = !semRegra && c.reajusteNotificar && dias > 0 && diasAte(hoje, proximo) <= dias;
   return indice(proximo) - indice(hoje) <= MESES_DE_ANTECEDENCIA || avisado ? montar("EM_BREVE", proximo, null) : null;

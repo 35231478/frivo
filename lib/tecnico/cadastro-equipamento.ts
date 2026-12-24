@@ -10,6 +10,8 @@
 import { z } from "zod";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { colunasDaExterna, colunasExtrasDaExterna, externaDoCadastro, unidadeExternaSchema } from "@/lib/equipamento-externa";
+import { marcaInformada } from "@/lib/portal/equipamentos";
+import { TEXTO_ILEGIVEL_AVISADA } from "@/lib/equipamento/etiqueta-ilegivel";
 import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
 import type { ConhecimentoTipos } from "@/lib/tecnico/tipo-sugestao";
 
@@ -22,6 +24,27 @@ export const UNIDADES_CAPACIDADE = ["BTU/h", "TR"] as const;
 export const MSG_CADASTRO_DESLIGADO = "O cadastro de equipamento pelo app está desligado nesta empresa.";
 export const MSG_SEM_UNIDADE = "Esta OS não tem unidade: peça ao escritório.";
 export const MSG_TIPO_OBRIGATORIO = "Escolha o tipo do equipamento.";
+/**
+ * No app, a marca e o modelo são obrigatórios: quem cadastra está na frente da etiqueta, e o PMOC usa os dois. No
+ * escritório podem esperar a visita. O servidor não recusa sem eles: o que uma versão anterior do app guardou sem sinal
+ * tem de subir.
+ */
+export const msgMarcaModelo = (faltam: readonly CampoDaEtiqueta[]) => `Informe ${listaDaEtiqueta(faltam)}, como na etiqueta.`;
+export const ROTULO_COMPLETAR_CADASTRO = "Completar";
+export type CampoDaEtiqueta = "marca" | "modelo";
+const listaDaEtiqueta = (cs: readonly CampoDaEtiqueta[]) => cs.map((c) => (c === "marca" ? "a marca" : "o modelo")).join(" e ");
+
+/** Os dados da etiqueta que a ficha não tem ("N/I", "-" e afins contam como vazio). Ausente = o aparelho não sabe: não acusa */
+export function faltaDaEtiqueta(e: { marca?: string | null; modelo?: string | null }): CampoDaEtiqueta[] {
+  return (["marca", "modelo"] as const).filter((c) => e[c] !== undefined && !marcaInformada(e[c]));
+}
+/** "Falta a marca e o modelo no cadastro" (null = completo). `ilegivel`: já avisada ao escritório, a visita não cobra */
+export function textoFaltaDaEtiqueta(e: { marca?: string | null; modelo?: string | null }, ilegivel = false): string | null {
+  const f = faltaDaEtiqueta(e);
+  if (f.length && ilegivel) return TEXTO_ILEGIVEL_AVISADA;
+  return f.length ? `Falta ${listaDaEtiqueta(f)} no cadastro` : null;
+}
+
 export const MSG_SEM_SINAL_SERIE = "Sem sinal: a conferência completa da série acontece ao sincronizar.";
 
 const texto = (max: number) => z.string().trim().max(max).optional();
@@ -53,6 +76,8 @@ export const cadastroEquipamentoSchema = z.object({
    * quando houve a troca: o servidor guarda o tipo escolhido para o modelo (marca + modelo) na empresa
    */
   tipoCorrigidoDe: z.string().trim().min(1).max(80).optional(),
+  /** Sem etiqueta ou com ela apagada: o cadastro sobe sem marca ou modelo e o escritório recebe o aviso */
+  etiquetaIlegivel: z.literal(true).optional(),
 }).strict();
 export type CadastroEquipamento = z.infer<typeof cadastroEquipamentoSchema>;
 
@@ -124,6 +149,7 @@ export function apresentarCadastro(d: CadastroEquipamento, tipos: readonly TipoC
     // Item 12: capacidade, fluido e tensão da externa só quando o cadastro os trouxe (sem eles, o objeto de sempre)
     externa: externaDoCadastro({ ...colunasDaExterna(d.externa), ...(d.externa?.capacidade || d.externa?.fluido || d.externa?.tensao ? colunasExtrasDaExterna(d.externa) : {}) }),
     ligadaAId: d.ligadaAId ?? null,
+    ...(d.etiquetaIlegivel && { etiquetaIlegivel: true }),
   };
 }
 

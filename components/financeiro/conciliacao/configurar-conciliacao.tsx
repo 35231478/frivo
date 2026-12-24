@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowDownUp, ArrowUp, Info, Pencil, Plus, Trash2 } from "lucide-react";
@@ -50,8 +51,8 @@ export function ConfigurarConciliacao({ aberto, onFechar, preferencias }: { aber
   // A aba volta para a primeira só quando a janela abre (não a cada atualização da tela atrás)
   useEffect(() => { if (aberto) setAba("automacoes"); }, [aberto]);
   return (
-    <Modal aberto={aberto} onFechar={onFechar} titulo="Configuração da conciliação automática" telaCheia>
-      <div className="space-y-5" data-janela-configurar>
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Configuração da conciliação automática" telaCheia="cartao">
+      <div className="card p-4 pt-2 space-y-5" data-janela-configurar data-cartao-janela>
         <div className="flex gap-6 border-b border-surface-border" role="tablist">
           {([["automacoes", "Automações"], ["preferencias", "Preferências"]] as const).map(([k, r]) => (
             <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} data-aba-configurar={k}
@@ -78,7 +79,7 @@ function Preferencias({ preferencias, onFechar }: { preferencias: PreferenciasCo
   async function salvar() {
     setSalvando(true);
     try {
-      const r = await fetch("/api/financeiro/conciliacao/preferencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+      const r = await gravarConferindoMudanca("/api/financeiro/conciliacao/preferencias", { ...p, antes: preferencias });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Preferências salvas.");
@@ -314,6 +315,18 @@ export function Automacoes({ aberto, onFechar, escopo = "extrato" }: { aberto: b
       )}
       {onFechar && <div className="flex justify-end pt-2"><Button variant="outline" onClick={onFechar}>Fechar</Button></div>}
     </div>
+  );
+}
+
+/**
+ * Criar regra a partir de uma linha do banco (a tarifa que se repete todo mês), sem sair das pendentes: o mesmo
+ * formulário das Automações, já preenchido com a descrição do banco e com o que está no Novo lançamento.
+ */
+export function RegraDaLinha({ inicial, onFechar, onSalva }: { inicial: FormAutomacao | null; onFechar: () => void; onSalva: () => void }) {
+  return (
+    <Modal aberto={!!inicial} onFechar={onFechar} titulo="Criar regra para este lançamento" telaCheia>
+      {inicial && <div data-regra-da-linha><FormularioAutomacao escopo="extrato" inicial={inicial} onVoltar={onFechar} onSalva={async () => onSalva()} /></div>}
+    </Modal>
   );
 }
 

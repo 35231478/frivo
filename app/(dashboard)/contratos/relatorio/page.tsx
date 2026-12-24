@@ -5,7 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { RelatorioContratosClient } from "@/components/contratos/relatorio-contratos-client";
 import { anoBR, mesBR } from "@/lib/fuso";
-import { manutencoesDoMes } from "@/lib/contratos/relatorio-manutencoes-server";
+import { manutencoesDoMes, osCitadas, soOsVisiveis } from "@/lib/contratos/relatorio-manutencoes-server";
 import { anoDoEndereco, mesDoEndereco } from "@/lib/listagem/valor-do-endereco";
 
 export const metadata: Metadata = { title: "Relatório de manutenções" };
@@ -30,12 +30,12 @@ export default async function RelatorioContratosPage({ searchParams }: { searchP
   // A situação do mês conta com todas as OS; o número, a situação e o responsável, só de quem vê a OS (como na ficha do contrato)
   const u = session.user;
   const visiveis = new Set(pode(u.permissoes, "ordens", "visualizar", u.role)
-    ? await idsNoEscopo(u, "ordens", itens.map((i) => i.os?.id).filter((x): x is string => !!x)) : []);
+    ? await idsNoEscopo(u, "ordens", osCitadas(itens)) : []);
 
   return (
     <RelatorioContratosClient
       mes={mes} ano={ano}
-      itens={itens.map((i) => (i.os && !visiveis.has(i.os.id) ? { ...i, os: null } : i))}
+      itens={soOsVisiveis(itens, visiveis)}
       tecnicos={tecnicos.map((t) => ({ value: t.id, label: t.nome }))}
       clientes={clientes}
       deRelatorios={sp.voltar === "relatorios"}

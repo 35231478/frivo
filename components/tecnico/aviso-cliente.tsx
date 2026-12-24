@@ -26,7 +26,7 @@ const TOM: Record<TomAviso, string> = {
   neutro: "bg-surface-alt border-surface-border text-ink-muted",
 };
 
-// O relógio da tela é um só para o sistema inteiro (lib/ui/use-agora.ts); quem já importava daqui continua funcionando
+// O relógio das telas do app, acertado pela hora do servidor (lib/tecnico/use-agora-certa.ts); quem já importava daqui continua funcionando
 export { useAgora };
 
 /**

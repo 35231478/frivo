@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { CampoBoleto } from "@/components/financeiro/campo-boleto";
+import { CampoChavePix } from "@/components/financeiro/campo-chave-pix";
+import { lerChavePix } from "@/lib/financeiro/chave-pix";
 import { FormLancamento, type CamposDaConta, type EstadoDoLancamento, type FormLancamentoProps, type PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -89,8 +91,10 @@ export function comCamposDoDocumento(p: PreenchimentoDocumento | undefined, d: D
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, importacaoId = null, importacao, lerAoEntrar, manutencao }: {
+export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, documentoId, importacaoId = null, importacao, lerAoEntrar, manutencao }: {
   contaPadraoId?: string | null;
+  /** "Adicionar lançamento" na fatura (?cartao=): a conta já vem com o cartão e o Salvar volta para as faturas dele */
+  cartaoId?: string | null;
   copia?: CamposDaConta;
   /** D-44: a manutenção do veículo que esta despesa paga; os campos dela vêm em `copia` e o Salvar volta para a ficha */
   manutencao?: { id: string; veiculo: { id: string; placa: string } };
@@ -138,6 +142,9 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const [daManutencao, setDaManutencao] = useState(manutencao);
   const [projetoId, setProjetoId] = useState("");
   const [boleto, setBoleto] = useState(importacao?.leitura?.leitura.linhaDigitavel ?? "");
+  // Forma Pix: a chave de quem recebe, para copiar na lista na hora de pagar
+  const [chavePix, setChavePix] = useState("");
+  const comPix = (e: EstadoDoLancamento) => e.forma === "PIX" && !e.repetindo;
   // Valor a confirmar (energia, água, cartão): só na repetição, como antes (proposta, tabela 1.3)
   const [valorEstimado, setValorEstimado] = useState(false);
 
@@ -147,12 +154,12 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const telaCheia = useTelaCheia();
   const formulario = (
     // A leitura troca a tela inteira pelo que foi lido (key): os campos entram preenchidos e marcados
-    <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
+    <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} contaInicialId={cartaoId} copia={copia}
       documento={comCamposDoDocumento(leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined, importacao)} noPainelNova={importacao?.painel}
       anexoInicial={!leitura && !anexoGrande ? arquivoLido : null}
       cadastroContraparte={leitura ? cadastroDoFornecedor(leitura) : null}
       aoSalvar={() => { setLeitura(null); setArquivoLido(null); setDaManutencao(undefined); if (daFila) marcarLancado(daFila.id); }}
-      voltarPara={daFila ? URL_IMPORTAR_IA.despesa : daManutencao ? `/veiculos/${daManutencao.veiculo.id}/editar?aba=manutencoes` : undefined}
+      voltarPara={daFila ? URL_IMPORTAR_IA.despesa : daManutencao ? `/veiculos/${daManutencao.veiculo.id}/editar?aba=manutencoes` : cartaoId ? `/financeiro/contas-financeiras/${encodeURIComponent(cartaoId)}?aba=faturas` : undefined}
       encaixes={{
         antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} />
           : daManutencao ? <p className="text-sm text-ink-muted" data-da-manutencao>Manutenção do veículo <span className="font-medium text-ink">{daManutencao.veiculo.placa}</span>. Confira o vencimento e salve.</p>
@@ -171,7 +178,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
           <div id="boleto" className="max-w-xl scroll-mt-20">
             <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
           </div>
-        ) : null,
+        ) : comPix(e) ? <div className="max-w-xl"><CampoChavePix valor={chavePix} onChange={setChavePix} fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? null} /></div> : null,
         naRepeticao: (
           <label className="flex items-start gap-2 text-sm text-ink cursor-pointer" data-valor-estimado>
             <input type="checkbox" className="mt-0.5" checked={valorEstimado} onChange={(ev) => setValorEstimado(ev.target.checked)} />
@@ -186,6 +193,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
       confirmarAntesDeSalvar={leitura?.duplicadas?.length ? () => confirmar(perguntaDuplicidade(leitura.duplicadas)) : undefined}
       validarEncaixes={(e): Record<string, string> => {
         // O boleto é conferido aqui também (o dígito errado não chega ao servidor)
+        if (comPix(e) && chavePix.trim()) { const k = lerChavePix(chavePix); if (!k.ok) return { chavePix: k.erro }; }
         if (!comBoleto(e) || !boleto.replace(/\D/g, "")) return {};
         const b = lerBoleto(boleto);
         return b.ok ? {} : { boleto: `Boleto: ${b.erro}` };
@@ -194,6 +202,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
         pedidoCompraId: pedidoCompraId || null,
         ...(comObra && { projetoId: projetoId || null }),
         boleto: comBoleto(e) ? boleto.trim() || null : null,
+        ...(comPix(e) && chavePix.trim() && { chavePix: chavePix.trim() }),
         ...(e.repetindo && valorEstimado && { valorEstimado: true }),
         // A chave da NF-e lida vai junto (gravada em cada conta; a repetição não a leva)
         ...(!e.repetindo && chaveNfe && { chaveNfe }),

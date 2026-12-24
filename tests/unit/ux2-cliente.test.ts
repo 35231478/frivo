@@ -116,7 +116,7 @@ describe("E1: equipamento usa o seletor de cliente da Nova OS", () => {
     // mini-cadastro do CLIENTE (o mesmo da Nova OS)
     const dialogo = $('[role="dialog"]')!;
     expect(dialogo.textContent).toContain("CPF / CNPJ");
-    const inputs = [...dialogo.querySelectorAll("input")];
+    const inputs = [...dialogo.querySelectorAll("input:not([type=radio])")];
     await digitar(inputs[0], "12345678000190"); // CPF/CNPJ
     await digitar(inputs[1], "Clínica Vida Nova"); // Nome / razão social
     await clicar([...dialogo.querySelectorAll("button")].find((b) => b.textContent!.includes("Salvar")));

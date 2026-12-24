@@ -24,7 +24,7 @@ import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
-import type { ContratoDaLicitacao } from "@/lib/licitacoes/contrato";
+import { porCobranca, type ContratoDaLicitacao } from "@/lib/licitacoes/contrato";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -50,6 +50,8 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
+import { comNovoValor, type Acrescimos } from "@/lib/contratos/acrescimos";
+import { AvisoAcrescimo } from "@/components/contratos/aviso-acrescimo";
 import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contratos/itens-contrato";
 import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
 import { SERVICO } from "@/components/cadastro-rapido/definicoes";
@@ -70,7 +72,8 @@ import { localDePrestacao, localUnico, rotuloMunicipio } from "@/lib/fiscal/iss-
 import { Calculado, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { BlocoRecolhido, CampoVendedor, type DadosDaVenda, type VendaNaTela } from "@/components/orcamento/venda-campos";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
-import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { LOCAIS_SEM_BUSCA, localCombina } from "@/lib/locais/busca";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -159,6 +162,8 @@ interface ContratoFormProps {
   categoriaPadrao?: { nome: string } | null;
   /** D2 (como no CA): a próxima parcela prevista do contrato Ativo (null = nenhuma: o valor novo vale só para o contrato) */
   proximaParcela?: ProximaParcela | null;
+  /** Contrato com órgão público ou Sistema S: quanto já subiu por aditivo (avisa perto de 25%). null/ausente = particular */
+  acrescimos?: Acrescimos | null;
 }
 
 /**
@@ -169,7 +174,7 @@ interface ContratoFormProps {
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const idForm = useIdDoForm();
@@ -183,6 +188,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
   // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
   const daLicitacao = isEditing || doOrcamento ? null : daLicitacaoProp ?? null;
+  const [totalDividido, setTotalDividido] = useState(false);
   const modelo = isEditing || doOrcamento || daLicitacao ? null : modeloProp ?? null;
   const base = initialData ?? modelo ?? undefined;
   // OR-07: o orçamento aprovado traz o cliente e o local (como a sugestão da obra, pelo mesmo caminho)
@@ -257,6 +263,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // Novo endereço inline (aba Locais)
   // Novo endereço (local coberto) pelo cadastro rápido compartilhado
   const [novaUnidade, setNovaUnidade] = useState(false);
+  const [buscaLocal, setBuscaLocal] = useState("");
   // Criar endereço aqui já era permitido a quem cuida do contrato; mantém isso e soma quem edita clientes
   const podeCriarUnidade = usePodeCriar(PERMISSAO_UNIDADE_CONTRATO);
 
@@ -657,6 +664,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const unidadeIdsAtuais = (watch("unidadeIds") ?? []) as string[];
 
   // O local da prestação (a cidade da nota e do ISS) sai dos locais do contrato ou do cadastro do cliente, como no servidor
+  const outrosLocais = unidades.filter((u) => !unidadeIdsAtuais.includes(u.id));
+  const outrosVistos = outrosLocais.filter((u) => localCombina(u, buscaLocal));
   const locaisDoContrato = [...unidades.filter((u) => unidadeIdsAtuais.includes(u.id)), ...(localPendente ? [localPendente] : [])];
   const dosLocais = localDePrestacao([localUnico(locaisDoContrato)]);
   const localPrestacao = dosLocais ?? localDePrestacao([enderecoCliente?.end]);
@@ -682,10 +691,34 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         tabela={tabelaDoCliente} tabelaDoClienteId={tabelaDoClienteId}
         erroDesconto={erros.erroDe("desconto")}
       />
+      {/* A planilha do edital não tem serviço do catálogo, e sem ele a nota não sai: um serviço só, para todas as linhas */}
+      {daLicitacao && itens.length > 0 && catalogo.length > 0 && (
+        <div className="mt-4 max-w-md" data-servico-da-licitacao>
+          <FormField label="Serviço da nota" dica="Vale para todas as linhas: o código fiscal e as retenções da nota vêm dele.">
+            <Select value={servicoIdVal ?? ""} placeholder="Escolha o serviço" aria-label="Serviço da nota"
+              onChange={(e) => { const sv = e.target.value || null; setItens(itens.map((it) => ({ ...it, catalogoId: sv }))); }}>
+              {catalogo.map((sv) => <option key={sv.id} value={sv.id}>{sv.nome}</option>)}
+            </Select>
+          </FormField>
+        </div>
+      )}
+      {/* As quantidades totais do edital cobrariam o valor da ata inteira em todo mês */}
+      {daLicitacao && !daLicitacao.porMes && !totalDividido && itens.length > 0 && cobrancasNaVigencia != null && cobrancasNaVigencia > 1 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-total-da-licitacao>
+          <span>Quantidades do edital: são de todas as {cobrancasNaVigencia} cobranças?</span>
+          <button type="button" className="btn-secondary" data-dividir-total onClick={() => { setItens(porCobranca(itens, cobrancasNaVigencia)); setTotalDividido(true); }}>
+            Dividir em {cobrancasNaVigencia} cobranças
+          </button>
+        </div>
+      )}
       {!!naVenda?.produtos && (
         <p className="mt-3 text-xs text-atencao-texto" data-produtos-fora>
           O contrato cobra serviços: {naVenda.produtos === 1 ? "o produto digitado não entra" : `os ${naVenda.produtos} produtos digitados não entram`}.
         </p>
+      )}
+      {/* "Só a próxima cobrança" não muda o contrato: não é aditivo */}
+      {acrescimos && aplicar !== "PROXIMA" && valorMensalNum != null && (
+        <div className="mt-3"><AvisoAcrescimo a={comNovoValor(acrescimos, Number(initialData?.valorMensal ?? 0), valorMensalNum)} /></div>
       )}
     </div>
   );
@@ -727,7 +760,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-da-licitacao={daLicitacao.licitacaoId}>
       Preenchido com a licitação <strong className="font-mono">{daLicitacao.numeroLicitacao}</strong>
       {daLicitacao.porMes ? ` (quantidades por mês, ${daLicitacao.meses} meses de ata)` : ""}.{" "}
-      {!daLicitacao.porMes ? "Quantidades totais da planilha: ajuste para a cobrança. " : ""}
+      {!daLicitacao.porMes && !totalDividido ? "Quantidades totais da planilha: ajuste para a cobrança. " : ""}
       {!daLicitacao.precoFinal ? "Preços da proposta: o valor final ainda não foi repartido. " : ""}
       Confira antes de salvar.
     </p>
@@ -1020,6 +1053,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                     </button>
                   </div>
                 )}
+                {/* Muitos locais: a lista rola aqui dentro, sem esticar o formulário */}
+                <div className={unidadeIdsAtuais.length > LOCAIS_SEM_BUSCA ? "space-y-2 max-h-[420px] overflow-y-auto" : "space-y-2"}>
                 {unidades.filter((u) => unidadeIdsAtuais.includes(u.id)).map((u) => (
                   <div key={u.id} className="flex items-start gap-3 p-3 border border-surface-border rounded-lg" data-local={u.id}>
                     <Building2 className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" />
@@ -1035,6 +1070,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                     </button>
                   </div>
                 ))}
+                </div>
                 {!localPendente && unidadeIdsAtuais.length === 0 && (
                   <PrimeiraVez compacto frase="Nenhum local coberto." />
                 )}
@@ -1043,8 +1079,19 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               {/* Outros endereços do cliente: adicionar */}
               {unidades.some((u) => !unidadeIdsAtuais.includes(u.id)) && (
                 <div className="space-y-2">
-                  <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Outros endereços do cliente</p>
-                  {unidades.filter((u) => !unidadeIdsAtuais.includes(u.id)).map((u) => (
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Outros endereços do cliente ({outrosLocais.length})</p>
+                    {outrosVistos.length > 1 && (
+                      <button type="button" onClick={() => setValue("unidadeIds", [...unidadeIdsAtuais, ...outrosVistos.map((u) => u.id)])} data-adicionar-todos-locais
+                        className="alvo-44 text-sm font-semibold text-acento hover:underline">{buscaLocal.trim() ? `Adicionar os ${outrosVistos.length} da pesquisa` : `Adicionar todos (${outrosVistos.length})`}</button>
+                    )}
+                  </div>
+                  {outrosLocais.length > LOCAIS_SEM_BUSCA && (
+                    <Input value={buscaLocal} onChange={(e) => setBuscaLocal(e.target.value)} placeholder="Pesquisar nome, endereço, CEP ou CNPJ" aria-label="Pesquisar local" autoComplete="off" data-busca-local-contrato />
+                  )}
+                  {outrosVistos.length === 0 && <SemResultado compacto busca={buscaLocal.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBuscaLocal("")} />}
+                  <div className="space-y-2 max-h-[420px] overflow-y-auto" data-outros-locais>
+                  {outrosVistos.map((u) => (
                     <button
                       key={u.id} type="button" onClick={() => setValue("unidadeIds", [...unidadeIdsAtuais, u.id])} data-adicionar-local={u.id}
                       className="w-full flex items-start gap-3 p-3 border border-dashed border-surface-border rounded-lg hover:border-primary-300 text-left transition-colors"
@@ -1056,6 +1103,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                       </div>
                     </button>
                   ))}
+                  </div>
                 </div>
               )}
 

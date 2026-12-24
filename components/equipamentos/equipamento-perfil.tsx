@@ -1,12 +1,14 @@
 "use client";
 
-import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
+import { ItemExcluirRegistro, usePodeExcluir } from "@/components/exclusao/excluir-registro";
+import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { EquipamentoAtivoBotao } from "@/components/equipamentos/equipamento-ativo-botao";
+import { TrocarEquipamento } from "@/components/equipamentos/trocar-equipamento";
 import { QrBotao } from "@/components/equipamentos/qr-botao";
 import { TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { GarantiaSelo, StatusSelo } from "@/components/equipamentos/selos";
@@ -15,12 +17,12 @@ import type { VisaoGeralEquipamento as DadosVisaoGeral } from "@/lib/equipamento
 import type { EventoHistorico } from "@/lib/equipamento-historico";
 import { separarAtendimentos, tituloRepetido } from "@/lib/equipamentos/atendimentos";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { nomeDoEquipamento, nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garantia";
 import {
   Pencil, QrCode, ClipboardList, User, ExternalLink, CircleCheck, History, Wrench, FileText, Camera,
   ChevronLeft, ChevronRight, ClipboardPlus, CalendarCheck, CalendarClock, Hash, ShieldCheck,
-  Cpu, MapPin, StickyNote, PencilLine, LayoutDashboard, Paperclip, X, ListChecks,
+  Cpu, MapPin, StickyNote, PencilLine, LayoutDashboard, Paperclip, X, ListChecks, MoreHorizontal,
 } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { AnexosEquipamento } from "@/components/equipamentos/anexos-equipamento";
@@ -52,8 +54,12 @@ interface Props {
   qrAberto?: boolean;
   /** T3 (17): a condensadora a que ele está ligado e as internas ligadas a ele */
   ligacoes?: { ligadaA: EquipamentoLigacao | null; internas: EquipamentoLigacao[] };
+  /** Trocar por outro: por qual foi trocado e no lugar de qual entrou */
+  trocas?: { trocadoPor: { id: string; rotulo: string } | null; noLugarDe: { id: string; rotulo: string } | null };
   /** A24/A30: quantos dados deste cadastro foram alterados em campo e ainda estão a conferir */
   alteracoesPendentes?: number;
+  /** O único aviso a conferir é o da etiqueta ilegível (lib/equipamento/etiqueta-ilegivel) */
+  soEtiquetaIlegivel?: boolean;
   /** A32: a Visão geral (as seções da ficha do app mais os valores); ausente = a aba não aparece */
   visaoGeral?: DadosVisaoGeral | null;
   /** GER-05: os dias de aviso da garantia da empresa (sem eles, o padrão de fábrica) */
@@ -114,7 +120,7 @@ function emQuanto(iso: string) {
   return `em ${dias} dias`;
 }
 
-export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, qrAberto = false, ligacoes, alteracoesPendentes = 0, visaoGeral, avisoGarantiaDias }: Props) {
+export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, qrAberto = false, ligacoes, trocas, alteracoesPendentes = 0, soEtiquetaIlegivel = false, visaoGeral, avisoGarantiaDias }: Props) {
   const { pode } = usePermissoes();
   const painel = usePainelSobreLista();
   const podeEditar = pode("equipamentos", "editar");
@@ -124,6 +130,8 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   // Quem só cria equipamentos também precisa gerar o QR depois (não tem acesso à edição)
   const podeGerarQr = temQr && (podeEditar || pode("equipamentos", "criar"));
   const podeAbrirOs = pode("ordens", "criar");
+  const podeExcluir = usePodeExcluir("equipamento");
+  const podeTirar = podeExcluir || (e.ativo && pode("equipamentos", "excluir"));
   const podeEtiqueta = temQr && pode("qrcodes", "visualizar");
   // EQP-01: um botão só ("QR Code") para ver, imprimir, baixar, gerar, vincular e desvincular
   const podeQr = { podeVincular: podeGerarQr, podeDesvincular: temQr && podeEditar, podeImprimir: podeEtiqueta };
@@ -140,7 +148,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
 
   const cliente = e.unidade?.cliente;
   const clienteNome = cliente ? (nomeExibido(cliente)) : null;
-  const titulo = e.nome ? e.nome : `${e.marca} ${e.modelo}`;
+  const titulo = nomeOuFabricante(e);
   // Os dois formatos: data URL antiga vai direto; "arquivo:" vira a rota que confere a permissão
   const fotos: string[] = srcsDasFotos(e.fotos, ROTA_FOTO.escritorio(e.id));
   const diasGarantia = diasRestantesGarantia(e.garantiaAte);
@@ -197,10 +205,22 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                 {aba !== "dados" && <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} />}
               </div>
             </div>
+            {/* O que tira o equipamento do uso fica no menu, ao lado do fechar: a linha dos botões cabe em 390 */}
+            {podeTirar && (
+              <MenuAcoes rotulo="Mais opções" largura="min-w-44" dadosGatilho={{ "data-opcoes-equipamento": "" }} gatilho={<MoreHorizontal className="w-5 h-5" aria-hidden />}
+                classeGatilho="shrink-0 inline-flex items-center justify-center w-10 h-10 max-sm:w-11 max-sm:h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
+                {(fechar) => (
+                  <>
+                    {e.ativo && <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo variante="item" fechar={fechar} />}
+                    <ItemExcluirRegistro tipo="equipamento" id={e.id} nome={titulo} voltarPara="/equipamentos" fechar={fechar} />
+                  </>
+                )}
+              </MenuAcoes>
+            )}
             {/* No painel sobre a lista (como no Field): o X volta à lista, como o Esc */}
             {painel && (
               <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-equipamento
-                className="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
+                className="shrink-0 inline-flex items-center justify-center w-10 h-10 max-sm:w-11 max-sm:h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
                 <X className="w-5 h-5" aria-hidden />
               </button>
             )}
@@ -227,8 +247,8 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                 <Pencil className="w-4 h-4" /> Editar
               </Link>
             )}
-            <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={e.ativo} variante="botao" />
-            <ExcluirRegistro tipo="equipamento" id={e.id} nome={titulo} variante="botao" voltarPara="/equipamentos" />
+            {e.ativo && <TrocarEquipamento equipamento={e} />}
+            {!e.ativo && <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={false} variante="botao" />}
           </div>
         </div>
 
@@ -252,12 +272,19 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
         </div>
       </section>
 
+      {(trocas?.trocadoPor || trocas?.noLugarDe) && (
+        <div className="flex flex-col gap-1 rounded-card border border-surface-border bg-white px-4 py-3 text-sm text-ink-muted" data-troca-equipamento>
+          {trocas.trocadoPor && <p className="break-words">Trocado por <Link href={`/equipamentos/${trocas.trocadoPor.id}`} className="font-medium text-primary-600 hover:underline">{trocas.trocadoPor.rotulo}</Link></p>}
+          {trocas.noLugarDe && <p className="break-words">No lugar de <Link href={`/equipamentos/${trocas.noLugarDe.id}`} className="font-medium text-primary-600 hover:underline">{trocas.noLugarDe.rotulo}</Link>, com o histórico anterior</p>}
+        </div>
+      )}
+
       {/* A24/A30: dados deste cadastro alterados em campo, a conferir */}
       {alteracoesPendentes > 0 && (
         <Link href={`/equipamentos/conferir?equipamentoId=${e.id}`} data-alteracoes-pendentes={alteracoesPendentes}
           className="flex items-center gap-2 rounded-card border border-atencao/30 bg-atencao-claro text-atencao-texto px-4 py-3 text-sm font-medium hover:underline">
           <PencilLine className="w-4 h-4 shrink-0" />
-          {alteracoesPendentes === 1 ? "1 dado deste cadastro alterado em campo, a conferir" : `${alteracoesPendentes} dados deste cadastro alterados em campo, a conferir`}
+          {soEtiquetaIlegivel ? "Etiqueta ilegível na visita: falta completar a marca e o modelo" : alteracoesPendentes === 1 ? "1 dado deste cadastro alterado em campo, a conferir" : `${alteracoesPendentes} dados deste cadastro alterados em campo, a conferir`}
         </Link>
       )}
 
@@ -432,10 +459,11 @@ function Indicador({ icone: Icone, rotulo, valor, detalhe, tom, href, onClick }:
         <Icone className="hidden sm:block w-3.5 h-3.5 shrink-0" aria-hidden /> {rotulo}
       </p>
       <p className={cn("text-[15px] sm:text-lg font-bold text-ink mt-1 tabular-nums leading-tight", tom)}>{valor}</p>
-      <p className="text-[11px] text-ink-muted mt-0.5 line-clamp-2">{detalhe}</p>
+      {/* No celular a coluna é estreita e não há dica do mouse: o texto aparece inteiro */}
+      <p className="text-[11px] text-ink-muted mt-0.5 sm:line-clamp-2 [overflow-wrap:anywhere]">{detalhe}</p>
     </>
   );
-  const classe = "block text-left p-2.5 sm:p-4 min-w-0";
+  const classe = "flex flex-col items-start text-left p-2.5 sm:p-4 min-w-0";
   if (href) return <Link href={href} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</button>;
   return <div className={classe}>{conteudo}</div>;
@@ -538,6 +566,7 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
                           {ev.tecnico && <span className="flex items-center gap-1"><Wrench className="w-3 h-3" />{ev.tecnico}</span>}
                           {ev.equipamentoFeito && <span className="flex items-center gap-1 text-ok-texto"><CircleCheck className="w-3 h-3" />Equipamento atendido</span>}
                           <span className="flex items-center gap-1"><Hash className="w-3 h-3" />{ev.os.numero}</span>
+                          {ev.onde && <span className="flex items-center gap-1 min-w-0" data-onde-foi><MapPin className="w-3 h-3 shrink-0" />{ev.onde}</span>}
                         </p>
 
                         {ev.resumo && <p className="text-xs text-ink mt-2 whitespace-pre-wrap line-clamp-3">{ev.resumo}</p>}

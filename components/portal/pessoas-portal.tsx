@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, MapPin, Send, UserPlus } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
 import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
@@ -9,9 +9,12 @@ import { WhatsAppInput } from "@/components/ui/whatsapp-input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { PortalSecao } from "@/components/portal/portal-ui";
-import { mensagemDoConvite } from "@/lib/portal/pessoas";
 import { whatsappLink } from "@/lib/utils";
-import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { CampoBusca, SelectFiltro } from "@/components/listagem/listagem-ui";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
+import { LOCAIS_SEM_BUSCA } from "@/components/portal/seletor-de-local";
+import { combinaPessoa, contemTexto, mensagemDoConvite } from "@/lib/portal/pessoas";
 
 type Situacao = "ATIVO" | "CONVITE" | "INATIVO" | "BLOQUEADO";
 export interface PessoaTela {
@@ -64,6 +67,13 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erroLinha, setErroLinha] = useState<{ id: string; erro: string } | null>(null);
   const cheio = !!uso && uso.usados >= uso.limite;
+  // Rede de 40 unidades: achar quem saiu pelo nome, pelo e-mail ou pelo local, e ver só os convites que ninguém aceitou
+  const [busca, setBusca] = useState("");
+  const [situacao, setSituacao] = useState<Situacao | "">("");
+  const comFiltro = pessoas.length > LOCAIS_SEM_BUSCA;
+  const achadas = useMemo(() => pessoas.filter((p) => (!situacao || p.situacao === situacao) && combinaPessoa(p, busca)), [pessoas, situacao, busca]);
+  const lotes = useLotes(achadas.length, `${situacao}|${busca.trim()}`);
+  const situacoes = (Object.keys(SITUACAO) as Situacao[]).map((v) => ({ v, n: pessoas.filter((p) => p.situacao === v).length })).filter((x) => x.n > 0);
 
   function trocar(p: PessoaTela, vaga: -1 | 0 | 1 = 0) {
     setPessoas((ps) => (ps.some((x) => x.id === p.id) ? ps.map((x) => (x.id === p.id ? p : x)) : [...ps, p].sort((a, b) => a.nome.localeCompare(b.nome))));
@@ -121,9 +131,19 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
       )}
 
       <PortalSecao titulo="Usuários de local" apoio={pessoas.length || undefined} corpo="lista" data-pessoas-lista>
+        {comFiltro && (
+          <div className="flex flex-col sm:flex-row gap-2 p-3 border-b border-surface-linha" data-filtro-pessoas>
+            <div className="flex-1 min-w-0" data-busca-pessoas><CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar por nome, e-mail ou local" rotulo="Pesquisar pessoa" /></div>
+            {situacoes.length > 1 && (
+              <SelectFiltro valor={situacao} onChange={(v) => setSituacao(v as Situacao | "")} vazio="Todas as situações" rotulo="Situação"
+                opcoes={situacoes.map((x) => ({ value: x.v, label: `${SITUACAO[x.v].texto} (${x.n})` }))} className="min-h-[44px] sm:min-h-[36px]" />
+            )}
+          </div>
+        )}
+        {pessoas.length > 0 && !achadas.length && <SemResultado busca={busca.trim()} onLimpar={() => { setBusca(""); setSituacao(""); }} />}
         {!pessoas.length ? (
           <PrimeiraVez compacto frase="Nenhum usuário de local." texto="Convide quem cuida de cada local: a pessoa entra e vê só o que é do local dela." />
-        ) : pessoas.map((p) => (
+        ) : achadas.slice(0, lotes.mostrados).map((p) => (
           <div key={p.id} className="border-b border-surface-linha last:border-0 px-5 py-3 space-y-2" data-pessoa={p.id}>
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="min-w-0">
@@ -170,6 +190,7 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
             {erroLinha?.id === p.id && <p className="text-sm text-atrasado-texto" role="alert" data-erro-pessoa>{erroLinha.erro}</p>}
           </div>
         ))}
+        <VerMaisLote {...lotes} className="px-5 py-3" />
       </PortalSecao>
 
       {outros.length > 0 && (
@@ -193,12 +214,26 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
 function EscolhaDeLocais({ locais, marcados, padrao, onMarcados, onPadrao }: {
   locais: Local[]; marcados: string[]; padrao: string; onMarcados: (v: string[]) => void; onPadrao: (v: string) => void;
 }) {
+  const [busca, setBusca] = useState("");
+  const muitos = locais.length > LOCAIS_SEM_BUSCA;
+  const visiveis = muitos ? locais.filter((l) => contemTexto(l.nome, busca)) : locais;
+  const escolhidos = locais.filter((l) => marcados.includes(l.id));
   return (
     <div className="space-y-3">
       <fieldset className="space-y-1.5" data-escolha-locais>
         <legend className="text-sm font-medium text-ink mb-1">Locais</legend>
-        {locais.map((l) => (
-          <label key={l.id} className="flex items-center gap-2 text-sm text-ink">
+        {muitos && (
+          <div className="space-y-1.5" data-busca-locais>
+            <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar local" aria-label="Pesquisar local" autoComplete="off"
+              onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+            {/* O que já foi marcado fica à vista mesmo quando a busca esconde a linha */}
+            <p className="text-xs text-ink-muted" role="status" data-locais-marcados>{escolhidos.length ? escolhidos.map((l) => l.nome).join(", ") : "Nenhum local marcado"}</p>
+          </div>
+        )}
+        <div className={muitos ? "max-h-64 overflow-y-auto rounded-lg border border-surface-border divide-y divide-surface-linha" : "space-y-1.5"} data-lista-locais={muitos ? "com-busca" : "inteira"}>
+        {!visiveis.length && <p className="px-3 py-3 text-sm text-ink-muted">Nenhum local com esse nome.</p>}
+        {visiveis.map((l) => (
+          <label key={l.id} className={muitos ? "flex min-h-[44px] items-center gap-2 px-3 text-sm text-ink sm:min-h-[36px]" : "flex items-center gap-2 text-sm text-ink"}>
             <input
               type="checkbox" checked={marcados.includes(l.id)} data-local={l.id}
               onChange={(e) => onMarcados(e.target.checked ? [...marcados, l.id] : marcados.filter((x) => x !== l.id))}
@@ -206,6 +241,7 @@ function EscolhaDeLocais({ locais, marcados, padrao, onMarcados, onPadrao }: {
             {l.nome}
           </label>
         ))}
+        </div>
       </fieldset>
       {marcados.length > 1 && (
         <label className="block text-sm text-ink">

@@ -51,7 +51,7 @@ export const IGNORADOS = ["app/(publico)/(institucional)", "app/(publico)/(marke
 // que o sistema manda à IA (instrução para o modelo, em 2ª pessoa; a pessoa não lê esse texto).
 export const IGNORADOS_LINGUAGEM = [
   "lib/nfse/lc116.ts", "lib/nfse/tabelas-ibscbs.ts",
-  "lib/ia/antes-de-comecar.ts", "lib/ia/assistente.ts", "lib/ia/descricao-orcamento.ts", "lib/ia/resumo-conclusao.ts", "lib/ia/resumo-os.ts", "lib/ia/orcamento/conversa.ts",
+  "lib/ia/antes-de-comecar.ts", "lib/ia/assistente.ts", "lib/ia/campo-instrucoes.ts", "lib/ia/descricao-orcamento.ts", "lib/ia/resumo-conclusao.ts", "lib/ia/resumo-os.ts", "lib/ia/orcamento/conversa.ts",
 ];
 // Escopo das categorias da linguagem: todo texto que sai do sistema (telas, mensagens do servidor, e-mails, WhatsApp, PDFs)
 export const ESCOPO_LINGUAGEM = ["components", "app", "lib"];

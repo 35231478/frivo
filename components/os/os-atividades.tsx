@@ -10,14 +10,17 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { EncaixarNaVaga, temVaga } from "@/components/os/ficha/encaixar-na-vaga";
 import { cn, formatarData, formatarInstante } from "@/lib/utils";
+import { ComprovanteDaVisita, temComprovante } from "@/components/os/ficha/comprovante-visita";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
-import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, ehMsgSemExecutor, msgSemExecutor, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { atividadeSemExecutor } from "@/lib/atividade-equipe";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
-import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
+import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { FILTROS_SITUACAO, agendamentoDoCartao, duracaoRealMs, filtrarPorSituacao, observacaoDoCartao, textoDuracao, textoDuracaoEstimada } from "@/lib/os/ficha/geral-field";
+import { AvisoTrocaTipo } from "@/components/os/ficha/aviso-troca-tipo";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
@@ -32,15 +35,19 @@ import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ROTULO_ESTADO_ATIVIDADE, TOM_ESTADO_ATIVIDADE, estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { EVENTO_ATIVIDADE_ARQUIVADA } from "@/components/os/ficha/arquivar-atividades";
+import { ExcluirAtividade } from "@/components/os/ficha/excluir-atividade";
 import { pausaAberta, resumoTempo } from "@/lib/pausas/regras";
 import { TextoPausada } from "@/components/os/texto-pausada";
 import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type EscolhaContinuacao } from "@/components/os/continuidade-atividades";
 import { PresentesAtividade } from "@/components/os/presentes-atividade";
 import { ausentes } from "@/lib/equipes/presentes";
 import { visitasAbertasDeInicio } from "@/lib/os/ficha/os-grande";
+import { ResponderOQueFalta, faltaResponder } from "@/components/os/ficha/responder-o-que-falta";
 import { toast } from "@/components/ui/avisos";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { ReabrirOs } from "@/components/os/reabrir-os";
+import { EVENTO_RESUMO_ATUALIZADO } from "@/lib/os/resumo-desatualizado";
 import { EVENTO_ATIVIDADE_REABERTA, MSG_USE_REABRIR } from "@/lib/os/reabrir";
 import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } from "@/components/retornos/concluir-com-retorno";
 import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
@@ -73,7 +80,7 @@ export const ATIVIDADES_MAX = 20;
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  * `depoisDaLista`: o que vem depois da última atividade (no Field, elas começam no alto da coluna).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, depoisDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0 }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, depoisDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0, osCancelada = false }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   /** OS igual ao Field (parte 7): a atividade nova já vem com o Tipo de OS da OS */
   tipoOsPadrao?: string;
@@ -100,10 +107,14 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   onEditarAtividade?: (a: any) => void;
   /** OS concluída e sem "Reabrir OS": não há atividade nova (tiraria a OS de Concluída) */
   semNova?: boolean;
+  /** A OS inteira foi cancelada: as visitas marcadas dela também abriram horário */
+  osCancelada?: boolean;
   /** "Agendar visita" da OS sem atividade: abre o formulário da nova; o número muda a cada pedido (0 = nenhum) */
   abrirNova?: number;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
+  // A página releu (o técnico iniciou, outra pessoa mudou): o cartão acompanha, sem fechar o que está aberto
+  useEffect(() => { setAtividades(iniciais); }, [iniciais]);
   // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
   const horaPadrao = useHoraPadraoAgenda();
   // Com o atendimento, as visitas que começaram abrem sozinhas; na OS grande, as concluídas vêm recolhidas (parte 6)
@@ -117,6 +128,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erroStatus, setErroStatus] = useState("");
+  /** A atividade que não concluiu por falta de resposta: o aviso leva à tela em que se responde */
+  const [faltaNa, setFaltaNa] = useState<string | null>(null);
   /** Atividade que a trava de equipamento barrou (oferece "concluir sem equipamento — justificar") */
   const [travadaSemEquip, setTravadaSemEquip] = useState<string | null>(null);
   /** RP2: a atividade que pergunta a próxima manutenção antes de concluir */
@@ -190,7 +203,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   async function salvarEdicao() {
     if (!editando) return;
     if (!formEdicao.titulo.trim()) { setErroModal("O título é obrigatório."); return; }
-    if (!temExecutor(tecnicosEdicao)) { setFaltaExecutor(true); setErroModal(MSG_SEM_EXECUTOR_TELA); return; }
+    if (!temExecutor(tecnicosEdicao)) { setFaltaExecutor(true); setErroModal(msgSemExecutor(tecnicosEdicao)); return; }
     if (horaRuimEdicao) { setErroModal(horaRuimEdicao); return; }
     setProcessando(true); setErroModal("");
     try {
@@ -202,19 +215,6 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       if (!res.ok) { setErroModal(data.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setAtividades((p) => p.map((x) => (x.id === editando.id ? { ...x, ...data } : x)));
       setEditando(null);
-      onMudou?.();
-    } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
-  }
-
-  async function confirmarExclusao() {
-    if (!excluindo) return;
-    setProcessando(true); setErroModal("");
-    try {
-      const res = await fetch(`/api/ordens/${osId}/atividades/${excluindo.id}`, { method: "DELETE" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroModal(data.erro ?? "Não foi possível excluir. Tente de novo."); return; }
-      setAtividades((p) => p.filter((x) => x.id !== excluindo.id));
-      setExcluindo(null);
       onMudou?.();
     } catch { setErroModal("Sem conexão. Tente de novo."); } finally { setProcessando(false); }
   }
@@ -233,14 +233,15 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     return () => window.removeEventListener(EVENTO_ATIVIDADE_ARQUIVADA, ouvir);
   }, [osId]);
 
-  // Reaberta (por aqui ou pelo "Mais opções" da OS): a lista acompanha sem recarregar
+  // Reaberta (por aqui ou pelo "Mais opções" da OS) ou com o resumo atualizado: a lista acompanha sem recarregar
   useEffect(() => {
     const ouvir = (e: Event) => {
-      const d = (e as CustomEvent<{ osId: string; atividade: { id: string; status: string; iniciadaEm: string | null; concluidaEm: string | null } }>).detail;
+      const d = (e as CustomEvent<{ osId: string; atividade: { id: string } }>).detail;
       if (d?.osId === osId && d.atividade) setAtividades((p) => p.map((x) => (x.id === d.atividade.id ? { ...x, ...d.atividade } : x)));
     };
-    window.addEventListener(EVENTO_ATIVIDADE_REABERTA, ouvir);
-    return () => window.removeEventListener(EVENTO_ATIVIDADE_REABERTA, ouvir);
+    const eventos = [EVENTO_ATIVIDADE_REABERTA, EVENTO_RESUMO_ATUALIZADO];
+    eventos.forEach((e) => window.addEventListener(e, ouvir));
+    return () => eventos.forEach((e) => window.removeEventListener(e, ouvir));
   }, [osId]);
 
   /** Parte 2: arquivar tira o cartão da lista (o filtro "Arquivadas" mostra e desarquiva); nada mais muda */
@@ -260,7 +261,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
   async function criarAtividade(refazer: string[] = []) {
     setErroForm(""); setConflitosNova([]);
-    if (!temExecutor(tecnicosNova)) { setFaltaExecutor(true); setErroForm(MSG_SEM_EXECUTOR_TELA); return; }
+    if (!temExecutor(tecnicosNova)) { setFaltaExecutor(true); setErroForm(msgSemExecutor(tecnicosNova)); return; }
     if (horaRuimNova) { setErroForm(horaRuimNova); return; }
     setSalvando(true);
     try {
@@ -290,7 +291,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   }
 
   async function alterarStatusAtividade(atividadeId: string, novoStatus: string, proximaManutencao?: ProximaManutencao | null) {
-    setErroStatus(""); setTravadaSemEquip(null);
+    setErroStatus(""); setTravadaSemEquip(null); setFaltaNa(null);
     // RP2: concluir a última atividade em aberto pergunta a próxima manutenção (o servidor decide se pergunta)
     if (novoStatus === "CONCLUIDA" && proximaManutencao === undefined) {
       const oferta = await buscarOfertaRetorno(osId, atividadeId);
@@ -299,9 +300,10 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     setConcluindoRetorno(true);
     let res: Response;
     try {
-      res = await fetch(`/api/ordens/${osId}/atividades/${atividadeId}`, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: novoStatus, ...(proximaManutencao && { proximaManutencao }) }),
+      // A situação que estava na tela vai junto: o técnico iniciou ou concluiu nesse meio-tempo, a pessoa vê e decide
+      const naTela = atividades.find((a) => a.id === atividadeId)?.status;
+      res = await gravarConferindoMudanca(`/api/ordens/${osId}/atividades/${atividadeId}`, {
+        status: novoStatus, ...(naTela && { antes: { status: naTela } }), ...(proximaManutencao && { proximaManutencao }),
       });
     } catch {
       setErroStatus("Sem conexão: a situação não mudou. Tente de novo.");
@@ -315,8 +317,11 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       onMudou?.();
     } else {
       const e = await res.json().catch(() => ({}));
+      // Desistiu diante da mudança da outra pessoa: a tela relê e mostra a situação de agora
+      if (e?.mudou) onMudou?.();
       setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade. Tente de novo.");
       if (e?.semEquipamento) setTravadaSemEquip(atividadeId);
+      if (faltaResponder(e)) setFaltaNa(atividadeId);
     }
   }
 
@@ -348,7 +353,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         />
       </FormField>
       <FormField label="Quem executa" required>
-        <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
+        <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
       </FormField>
       <FormGrid>
         <FormField label="Data/hora do agendamento">
@@ -421,13 +426,13 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             </Button>
           )}
           {podeEditar && (
-            <button type="button" onClick={() => abrirEdicao(a)} title="Editar atividade"
+            <button type="button" onClick={() => (onEditarAtividade ? onEditarAtividade(a) : abrirEdicao(a))} title="Editar atividade"
               className="p-2 rounded-md text-ink-muted hover:text-acento hover:bg-white">
               <Pencil className="w-4 h-4" />
             </button>
           )}
           {podeExcluir && (
-            <button type="button" onClick={() => { setErroModal(""); setExcluindo(a); }} title="Excluir atividade"
+            <button type="button" onClick={() => setExcluindo(a)} title="Excluir atividade"
               className="p-2 rounded-md text-ink-muted hover:text-atrasado hover:bg-atrasado-claro">
               <Trash2 className="w-4 h-4" />
             </button>
@@ -481,6 +486,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       {erroStatus && (
         <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 space-y-2" data-erro-status-atividade>
           <p className="flex items-start gap-2"><X className="w-4 h-4 shrink-0 mt-0.5" /> {erroStatus}</p>
+          {faltaNa && <ResponderOQueFalta osId={osId} atividadeId={faltaNa} />}
           {travadaSemEquip && (
             <ConcluirSemEquipamento osId={osId} atividadeId={travadaSemEquip}
               onConcluido={() => {
@@ -503,9 +509,14 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         const obs = observacaoCurta(a.observacao);
         const estado = estadoVisivelDaAtividade(a);
         if (field) return <CartaoField key={a.id} a={a} estado={estado} aberto={aberto} onAbrir={() => toggleExpand(a.id)} visita={visitas.get(a.id)}
+          comprovante={temComprovante(a) && <ComprovanteDaVisita osId={osId} atividadeId={a.id} />}
           onEditar={podeEditar ? () => (onEditarAtividade ? onEditarAtividade(a) : abrirEdicao(a)) : undefined} onCompartilhar={onCompartilhar}
           onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}
-          onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>{aberto && detalhe(a)}</CartaoField>;
+          onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>
+          {/* Cancelou em cima da hora: o horário que abriu, com quem encaixar */}
+          {podeEditar && (a.status === "CANCELADA" || osCancelada) && temVaga(a) && <div className="px-3 pb-3 sm:px-4"><EncaixarNaVaga atividadeId={a.id} /></div>}
+          {aberto && detalhe(a)}
+        </CartaoField>;
         return (
           <div key={a.id} className={cn("border border-surface-border rounded-lg overflow-hidden", ABAIXO_DO_CABECALHO)} data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
@@ -590,13 +601,14 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
               />
             </FormField>
           </FormGrid>
+          {editando && <AvisoTrocaTipo osId={osId} atividadeId={editando.id} trocou={formEdicao.tipoOsId !== (editando.tipoOs?.id ?? editando.tipoOsId ?? "")} />}
           {atividadeSemExecutor(editando) && (
             <p data-aviso-sem-executor className="flex items-start gap-1.5 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-2.5 py-1.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> Atividade antiga sem executor: para salvar, escolha a equipe ou os colaboradores.
             </p>
           )}
           <FormField label="Quem executa" required>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} conhecidos={conhecidosDaAtividade(editando)} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} erro={faltaExecutor} />
+            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} conhecidos={conhecidosDaAtividade(editando)} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
           </FormField>
           <FormGrid>
             <FormField label="Data/hora do agendamento">
@@ -621,22 +633,12 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         </div>
       </Modal>
 
-      {/* ── Excluir atividade ── */}
-      <Modal aberto={!!excluindo} onFechar={() => setExcluindo(null)} titulo="Excluir atividade?" tamanho="sm">
-        <div className="space-y-4">
-          <p className="text-sm text-ink">
-            Tem certeza? A atividade <strong>{excluindo?.titulo}</strong> sai da OS (fica no histórico). Com execução registrada, não pode ser excluída: cancele-a.
-          </p>
-          {erroModal && <ErroModal texto={erroModal} />}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setExcluindo(null)}>Voltar</Button>
-            <button type="button" onClick={confirmarExclusao} disabled={processando}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-lg bg-atrasado hover:brightness-95 text-white disabled:opacity-60">
-              {processando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Sim, excluir
-            </button>
-          </div>
-        </div>
-      </Modal>
+      {/* ── Excluir atividade: a janela diz antes o que ela já tem e oferece cancelar ── */}
+      {excluindo && (
+        <ExcluirAtividade osId={osId} atividade={excluindo} podeCancelar={podeStatus} onFechar={() => setExcluindo(null)}
+          onExcluida={() => { setAtividades((p) => p.filter((x) => x.id !== excluindo.id)); setExcluindo(null); onMudou?.(); }}
+          onCancelada={(d) => { setAtividades((p) => p.map((x) => (x.id === excluindo.id ? { ...x, ...d } : x))); setExcluindo(null); onMudou?.(); }} />
+      )}
 
       {/* RP2: concluir a última atividade em aberto com a próxima manutenção (opcional) */}
       {concluirComRetorno && (
@@ -727,11 +729,13 @@ function ErroModal({ texto }: { texto: string }) {
  * "Duração estimada", "Duração real" (sem as pausas), "Data/hora do agendamento" e "Observação". Embaixo, o que é
  * do Frivo (visita N de M, prazo, feitos, formulário) e "Ver o atendimento", que abre a visita inteira.
  */
-function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, onArquivar, onReabrir, noRodape, children }: {
+function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, onArquivar, onReabrir, noRodape, comprovante, children }: {
   a: any; estado: string; aberto: boolean; onAbrir: () => void; visita?: { numero: number; total: number };
   onEditar?: () => void; onCompartilhar?: (a: any) => void; onArquivar?: () => void; noRodape?: ReactNode; children?: ReactNode;
   /** REABRIR OS: o "..." da atividade concluída (só com a permissão "Reabrir OS") */
   onReabrir?: () => void;
+  /** "Ninguém foi": o comprovante da visita */
+  comprovante?: ReactNode;
 }) {
   const agora = useAgoraNoNavegador();
   const pausa = a.status === "EM_ANDAMENTO" ? pausaAberta<{ motivo: string; inicio: string; fim: string | null; impedimento: boolean }>(a.pausas ?? []) : null;
@@ -821,6 +825,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
             <ChipPrazo a={a} />
             {noRodape}
             {a.resumo && <span data-resumo-do-tecnico className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Resumo do técnico</span>}
+            {comprovante}
           </div>
           <button type="button" onClick={onAbrir} data-abrir-atividade={a.id} aria-expanded={aberto}
             className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover">

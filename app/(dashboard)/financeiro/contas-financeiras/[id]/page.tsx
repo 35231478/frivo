@@ -118,6 +118,14 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     : null;
   const diaBr = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : null);
 
+  const abas = (
+      <AbasLink key="abas" rotulo="Detalhe da conta" active={aba} tabs={[
+        ...(cartao ? [{ id: "faturas", label: "Faturas", href: hrefAba("faturas") }] : []),
+        ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes"), badge: tela?.resumo.todos }]),
+        { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
+      ]} />
+  );
+
   return (
     <JanelasConciliacao conta={{ id, nome: conta.nome, tipo: ehTipoConta(conta.tipo) ? ROTULO_TIPO[conta.tipo] : null, ativo: conta.ativo }} mes={mes} preferencias={preferencias} saldoBanco={saldoBanco}>
     <div className="space-y-4">
@@ -127,11 +135,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
         podeEditar={!leitura && (p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar"))}
         conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0, saldoBanco: saldoBanco?.ultimo ?? null } : null}
       />
-      <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
-        ...(cartao ? [{ id: "faturas", label: "Faturas", href: hrefAba("faturas") }] : []),
-        ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes"), badge: tela?.resumo.todos }]),
-        { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
-      ]} />
+      {aba !== "pendentes" && abas}
       {automaticas && aba !== "faturas" && <AvisoAutomaticas importacaoId={automaticas.importacaoId} quantidade={automaticas.quantidade} />}
       {aba === "faturas" ? (
         <FaturasCartaoCliente
@@ -140,6 +144,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           mes={typeof sp.fatura === "string" && /^\d{4}-\d{2}$/.test(sp.fatura) ? sp.fatura : null}
           cartaoId={id}
           hrefEditar={leitura ? null : `/financeiro/contas-financeiras/${encodeURIComponent(id)}/editar`}
+          hrefAdicionar={conta.ativo && !leitura && p("financeiro", "fluxoCaixa") ? `/financeiro/contas-pagar/nova?cartao=${encodeURIComponent(id)}` : null}
           pagar={conta.ativo && !leitura ? {
             cartaoId: id, hoje, contaPadraoId: conta.contaPagamentoId,
             contas: d.contas.filter((c) => c.ativo && c.tipo !== "CARTAO_CREDITO" && c.id !== id).map((c) => ({ id: c.id, nome: c.nome })),
@@ -155,6 +160,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           hoje={hoje}
           contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo }))}
           sugestoes={tela?.sugestoes ?? {}}
+          abas={abas}
         />
       ) : (
       <ExtratoView

@@ -264,4 +264,19 @@ describe.skipIf(!URL_PG)("D10 — checklist por tipo de OS (PostgreSQL real)", (
     const r = await relatoriosDasAtividades("e1", [{ id: "aD", tipoOsId: "toCorr", concluidaEm: new Date(Date.now() + 60_000) }]);
     expect(r.get("aD")?.[0]).toMatchObject({ equipamentoId: "eq1", completo: true });
   });
+
+  it("24/12: o modelo começa com a lista pronta do serviço (instalação do split), com a faixa do vácuo", async () => {
+    comoEscritorio();
+    expect((await criarModelo({ nome: "Instalação", tiposOsIds: ["toInst"], pronto: "QUALQUER" })).status).toBe(400);
+    const r = await criarModelo({ nome: "Instalação", tiposOsIds: ["toInst"], pronto: "INSTALACAO" });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    const { json } = await checklistTipo("GET", undefined, r.json.id);
+    const { listaPronta } = await import("@/lib/checklist/prontos");
+    const chave = json.tipo.chaveEnum;
+    const campos = (i: any) => [i.texto, i.tipoResposta, i.pedirFoto, i.unidade, i.grandeza, i.valorMin, i.valorMax];
+    expect(json.itens.map(campos)).toEqual(listaPronta("INSTALACAO", chave).map(campos));
+    // salvar sem mexer passa nas regras da tela (unidade, faixa, texto repetido)
+    const put = await checklistTipo("PUT", { itens: json.itens.map(({ ordem: _o, respostas: _r, ...i }: any) => i) }, r.json.id);
+    expect(put.status, JSON.stringify(put.json)).toBe(200);
+  });
 });

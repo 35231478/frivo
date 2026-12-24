@@ -120,6 +120,50 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
     await prisma?.$disconnect();
   });
 
+  it("a OS, a atividade e o cliente são achados pelo telefone, pelo endereço e pela série", async () => {
+    await prisma.cliente.createMany({ data: [
+      { id: "cTel", empresaId: "e1", nome: "Padaria Fictícia", celular: "(62) 90000-1234" },
+      { id: "cOutroDdd", empresaId: "e1", nome: "Farmácia Fictícia", telefone: "(11) 0000-1234" },
+      { id: "cTelE2", empresaId: "e2", nome: "Padaria de Fora", celular: "(62) 90000-1234" },
+    ] });
+    await prisma.contatoCliente.create({ data: { empresaId: "e1", clienteId: "cOutroDdd", nome: "Contato Fictício", whatsapp: "62 98888-7777" } });
+    await prisma.unidade.createMany({ data: [
+      { id: "unTel", empresaId: "e1", clienteId: "cTel", nome: "Loja do centro", logradouro: "Avenida Inventada", numero: "120", bairro: "Setor Modelo" },
+      { id: "unRecado", empresaId: "e1", clienteId: "cOutroDdd", nome: "Depósito", logradouro: "Avenida Inventada", numero: "98", telefone: "6233334444" },
+    ] });
+    await prisma.equipamento.create({ data: { id: "eqSerie", empresaId: "e1", unidadeId: "unRecado", tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca", modelo: "M1", numeroSerie: "SN-AB1234X", patrimonio: "887766" } });
+    const os = (id: string, empresaId: string, clienteId: string, unidadeId: string | null, criadoPorId: string) =>
+      ({ id, empresaId, numero: `N-${id}`, clienteId, unidadeId, descricao: "Visita", criadoPorId });
+    await prisma.ordemServico.createMany({ data: [os("osTel", "e1", "cTel", "unTel", "uAdm"), os("osRecado", "e1", "cOutroDdd", "unRecado", "uAdm"), os("osTelE2", "e2", "cTelE2", null, "uOutra")] });
+    await prisma.atividadeOs.createMany({ data: [
+      { id: "atTel", empresaId: "e1", ordemServicoId: "osTel", titulo: "Limpeza" }, { id: "atRecado", empresaId: "e1", ordemServicoId: "osRecado", titulo: "Limpeza" },
+    ] });
+    await prisma.atividadeEquipamento.create({ data: { atividadeId: "atRecado", equipamentoId: "eqSerie" } });
+
+    const { whereOrdensDaLista } = await import("@/lib/listas/filtros-server");
+    const { carregarAtividades } = await import("@/lib/atividades/lista-server");
+    const quem = { id: "uAdm", role: "ADMIN", permissoes: {} };
+    const ordens = async (busca: string) => (await prisma.ordemServico.findMany({ where: await whereOrdensDaLista("e1", { busca, periodo: "todos" }, new Date(), quem as any), select: { id: true } })).map((o: any) => o.id).sort();
+    const atividades = async (busca: string) => (await carregarAtividades("e1", { busca }, new Date(), quem as any)).linhas.map((l: any) => l.id).sort();
+    for (const [texto, os, at] of [
+      // o telefone com e sem máscara, com DDI, sem o 9 e sem DDD; o de outro DDD com o mesmo final não entra
+      ["(62) 90000-1234", ["osTel"], ["atTel"]], ["62900001234", ["osTel"], ["atTel"]], ["+55 62 90000-1234", ["osTel"], ["atTel"]], ["6200001234", ["osTel"], ["atTel"]],
+      ["0000-1234", ["osRecado", "osTel"], ["atRecado", "atTel"]],
+      // o do contato do cliente e o do local
+      ["62988887777", ["osRecado"], ["atRecado"]], ["(62) 3333-4444", ["osRecado"], ["atRecado"]],
+      ["setor modelo", ["osTel"], ["atTel"]], ["avenida inventada", ["osRecado", "osTel"], ["atRecado", "atTel"]],
+      ["Avenida Inventada, 120", ["osTel"], ["atTel"]], ["avenida inventada nº 98", ["osRecado"], ["atRecado"]],
+      ["ab1234", ["osRecado"], ["atRecado"]], ["887766", ["osRecado"], ["atRecado"]],
+      ["N-osTel", ["osTel"], ["atTel"]], ["120", [], []],
+    ] as const) {
+      expect(await ordens(texto), `OS: ${texto}`).toEqual(os);
+      expect(await atividades(texto), `atividade: ${texto}`).toEqual(at);
+    }
+    logar("uAdm");
+    expect(porGrupo((await buscar("(62) 90000-1234")).json)).toMatchObject({ clientes: ["cTel"], ordens: ["osTel"] });
+    expect(JSON.stringify((await buscar("(62) 90000-1234")).json)).not.toMatch(/E2|de Fora/);
+  });
+
   it("sem sessão: 401", async () => {
     logar(null);
     expect((await buscar("polar")).status).toBe(401);
@@ -135,7 +179,7 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
     logar("uAdm");
     expect(JSON.stringify((await buscar("polar")).json)).not.toMatch(/c2|eqE2|oE2|osE2|Outra/);
     logar("uOutra");
-    expect(porGrupo((await buscar("polar")).json)).toEqual({ clientes: ["c2"], ordens: ["osE2"], equipamentos: ["eqE2"], orcamentos: ["oE2"] });
+    expect(porGrupo((await buscar("polar")).json)).toEqual({ clientes: ["c2"], ordens: ["osE2"], equipamentos: ["eqE2"], orcamentos: ["oE2"], receber: ["crE2"] });
   });
 
   it("grupos na ordem, com o título do módulo; cada item com rótulo, detalhe curto e link para a ficha existente", async () => {
@@ -145,7 +189,7 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
       ["clientes", "Clientes"], ["ordens", "Ordens de serviço"], ["equipamentos", "Equipamentos"], ["orcamentos", "Orçamentos"],
     ]);
     const itens = json.grupos.flatMap((g: any) => g.itens.map((i: any) => ({ ...i, grupo: g.id })));
-    expect(itens.find((i: any) => i.id === "osTec")).toEqual({ id: "osTec", rotulo: "OS-osTec", /* QA-17: sem "OS OS-" */ detalhe: "Polar Refrigeração Fictícia", href: "/ordens/osTec", grupo: "ordens" });
+    expect(itens.find((i: any) => i.id === "osTec")).toEqual({ id: "osTec", rotulo: "OS-osTec", /* QA-17: sem "OS OS-" */ detalhe: "Polar Refrigeração Fictícia", nota: "Aberta · sem data", href: "/ordens/osTec", grupo: "ordens" });
     for (const i of itens) {
       expect(i.rotulo).toBeTruthy();
       expect(i.href).toBe(`/${i.grupo}/${i.id}`);
@@ -196,10 +240,10 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
       logar("uGestor");
       expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens"]);
       logar("uAdm");
-      expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens"]);
+      expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens", "receber"]);
       // a outra empresa não é afetada
       logar("uOutra");
-      expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens", "equipamentos", "orcamentos"]);
+      expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens", "equipamentos", "orcamentos", "receber"]);
     } finally {
       await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1" } });
       esquecerModulos("e1");

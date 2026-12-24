@@ -165,7 +165,7 @@ describe("o relatório sai igual ao de antes (resumo do topo e ordem dos blocos)
             "Split Hi-Wall 12.000 BTU/h · Agratto ECS12",
             "COM_RESTRICAO",
             [
-              "Corrente fora do esperado",
+              "Corrente: 9 A (fora do esperado)",
             ],
             null,
             true,
@@ -315,7 +315,7 @@ describe("o relatório sai igual ao de antes (resumo do topo e ordem dos blocos)
             "Split Hi-Wall 12.000 BTU/h · Agratto ECS12",
             null,
             [
-              "Corrente fora do esperado",
+              "Corrente: 9 A (fora do esperado)",
             ],
             null,
             true,

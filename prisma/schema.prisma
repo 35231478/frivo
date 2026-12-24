@@ -527,6 +527,7 @@ model Empresa {
   checklistTipoItens      ChecklistTipoItem[]
   checklistModelos        ChecklistModelo[]
   atividadesChecklist     AtividadeChecklistModelo[]
+  atividadesFormulario    AtividadeFormulario[]
   checklistRespostas      ChecklistResposta[]
   fotosAtendimento        FotoAtendimento[]
   servicosAdicionais      ServicoAdicional[]
@@ -639,6 +640,7 @@ model Empresa {
   emailTemplates          EmailTemplate[]
   emailLogs               EmailLog[]
   avisosParados           AvisoParado[]
+  conferenciaMudanca      ConferenciaMudanca[]
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
@@ -1395,6 +1397,24 @@ model AvisoParado {
   @@map("avisos_parados")
 }
 
+/// Conferência da mudança (Configurações): o total do sistema anterior, digitado por quem confere, para comparar com o do
+/// Frivo. Uma linha por item (lib/conferencia-mudanca/regras). Apagar a linha = item sem conferência.
+model ConferenciaMudanca {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  /// clientes, equipamentos, receberAberto, receberAberto:2027-02 (o mês), saldo:<id da conta>...
+  item           String
+  valor          Decimal  @db.Decimal(16, 2)
+  informadoPorId String?  @map("informado_por_id")
+  informadoEm    DateTime @default(now()) @map("informado_em")
+
+  empresa      Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  informadoPor Usuario? @relation("ConferenciaMudancaPor", fields: [informadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, item])
+  @@map("conferencia_mudanca")
+}
+
 model EmailLog {
   id             String         @id @default(cuid())
   empresaId      String         @map("empresa_id")
@@ -1562,6 +1582,7 @@ model Usuario {
   anotacoesInternas            AnotacaoInterna[]
 
   importacoesFeitas    ImportacaoLote[]         @relation("LoteImportadoPor")
+  conferenciasMudanca ConferenciaMudanca[] @relation("ConferenciaMudancaPor")
   importacoesDesfeitas ImportacaoLote[]         @relation("LoteDesfeitoPor")
   conversaSetores      ConversaSetorAtendente[]
 
@@ -1981,6 +2002,7 @@ model Cliente {
   portalAutogestao Boolean @default(false) @map("portal_autogestao")
 
   alteracoesCadastro ClienteAlteracao[]
+  acessosPortalEventos AcessoPortalEvento[]
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
@@ -2063,6 +2085,30 @@ model ClienteAlteracao {
   @@index([clienteId, criadoEm])
   @@index([empresaId])
   @@map("cliente_alteracoes")
+}
+
+/// O histórico do acesso ao portal (#607, item e): quem liberou, convidou, inativou, bloqueou ou trocou papel, locais,
+/// permissões ou limite, e quando. Só se escreve (lib/portal/historico-acesso-server). O contato fica pelo nome, sem FK.
+/// SQL em prisma/sql/2027-07-15_acessos_portal_eventos.sql
+model AcessoPortalEvento {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  clienteId    String   @map("cliente_id")
+  contatoId    String?  @map("contato_id")
+  contatoNome  String?  @map("contato_nome")
+  acao         String
+  detalhe      String?
+  /// Quem fez: o usuário da empresa ou o contato do cliente (pelo portal)
+  usuarioId    String?  @map("usuario_id")
+  porContatoId String?  @map("por_contato_id")
+  porNome      String?  @map("por_nome")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@index([clienteId, criadoEm])
+  @@index([empresaId])
+  @@map("acessos_portal_eventos")
 }
 
 model ContatoCliente {
@@ -2917,6 +2963,7 @@ model TipoEquipamentoCustom {
   checklistItens   ChecklistTipoItem[]
   checklistModelos ChecklistModelo[]
   atividadesModelo AtividadeChecklistModelo[]
+  atividadesFormulario AtividadeFormulario[]
 
   pmocCronogramas PmocCronograma[]
   formulariosVinculos FormularioVinculo[]
@@ -3466,6 +3513,7 @@ model FormularioTemplate {
   vinculos             FormularioVinculo[]
   historico            FormularioHistorico[]
   preenchimentos       FormularioPreenchimento[]
+  atividades           AtividadeFormulario[]
 
   @@unique([empresaId, origemLegado])
   @@map("formulario_templates")
@@ -4001,6 +4049,8 @@ model AtividadeOs {
   checklistRespostas   ChecklistResposta[]
   /// D10: o modelo de checklist de cada tipo de equipamento, congelado quando a atividade começou
   checklistModelos     AtividadeChecklistModelo[]
+  /// O formulário escolhido para esta atividade (teste e start-up da obra)
+  formulariosDaAtividade AtividadeFormulario[]
   fotosAtendimento     FotoAtendimento[]
   servicosAdicionais   ServicoAdicional[]
   anexosOs             OsAnexo[]
@@ -4497,6 +4547,28 @@ model AtividadeChecklistModelo {
   @@map("atividade_checklist_modelos")
 }
 
+/// O formulário que cada tipo de equipamento responde NESTA atividade, no lugar do vínculo do tipo de OS. Hoje, as OS
+/// da obra: o teste de pressão e vácuo e o start-up. Sem linha aqui, vale o vínculo do tipo de OS, como sempre.
+model AtividadeFormulario {
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  atividadeId       String   @map("atividade_id")
+  tipoEquipamentoId String   @map("tipo_equipamento_id")
+  formularioId      String   @map("formulario_id")
+  /// "TESTE" (pressão e vácuo) ou "STARTUP"
+  finalidade        String
+  criadoEm          DateTime @default(now()) @map("criado_em")
+
+  empresa         Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  atividade       AtividadeOs           @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  tipoEquipamento TipoEquipamentoCustom @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+  formulario      FormularioTemplate    @relation(fields: [formularioId], references: [id], onDelete: Restrict)
+
+  @@unique([atividadeId, tipoEquipamentoId])
+  @@index([empresaId])
+  @@map("atividade_formularios")
+}
+
 /// Resposta de UM item do checklist para UM equipamento atendido numa atividade. Gravada item a
 /// item (nunca em lote): reabrir a execução não apaga nada.
 model ChecklistResposta {
@@ -4969,6 +5041,10 @@ model DespesaCampo {
   antecipadaEm      DateTime? @map("antecipada_em")
   antecipadaPorId   String?   @map("antecipada_por_id")
   antecipacaoMotivo String?   @map("antecipacao_motivo")
+  /// Os litros do cupom, só no COMBUSTIVEL (opcional)
+  litros         Decimal?  @db.Decimal(8, 3)
+  /// O veículo da despesa (COMBUSTIVEL, PEDAGIO e ESTACIONAMENTO): nasce com o do dia. Vazio: nenhum, ou lançada antes
+  veiculoId      String?   @map("veiculo_id")
   clientId       String    @map("client_id")
   criadoEm       DateTime  @default(now()) @map("criado_em")
   atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
@@ -4979,6 +5055,7 @@ model DespesaCampo {
   contaPagar   ContaPagar?       @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
   reembolsoConta ContaPagar?     @relation("ReembolsoDespesas", fields: [reembolsoContaId], references: [id], onDelete: SetNull)
   contaBancaria ContaBancaria?   @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
+  veiculo      Veiculo?          @relation(fields: [veiculoId], references: [id], onDelete: SetNull)
   foto         DespesaCampoFoto?
 
   @@unique([empresaId, clientId])
@@ -4987,6 +5064,7 @@ model DespesaCampo {
   @@index([ordemServicoId])
   @@index([reembolsoContaId])
   @@index([contaBancariaId])
+  @@index([veiculoId])
   @@map("despesas_campo")
 }
 
@@ -5117,6 +5195,9 @@ model OsItemOrcamento {
   conferirCampo       Boolean    @default(false) @map("conferir_campo")
   conferidoCampoEm    DateTime?  @map("conferido_campo_em")
   conferidoCampoPorId String?    @map("conferido_campo_por_id")
+  /// Grupo opcional da linha, copiado do orçamento (lib/orcamentos/grupos)
+  pavimento           String?
+  ambiente            String?
 
   ordemServico     OrdemServico       @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   orcamentoServico OrcamentoServico?  @relation(fields: [orcamentoServicoId], references: [id], onDelete: SetNull)
@@ -5354,6 +5435,9 @@ model Orcamento {
   tipoDescontoServicos    TipoDesconto      @default(VALOR) @map("tipo_desconto_servicos")
   descontoProdutos        Decimal           @default(0) @map("desconto_produtos") @db.Decimal(12, 2)
   tipoDescontoProdutos    TipoDesconto      @default(VALOR) @map("tipo_desconto_produtos")
+  /// Desconto por pavimento (lib/orcamentos/desconto-pavimento): { pavimentos: [{ pavimento, valor, tipo }], geral }.
+  /// Só a composição: a soma em R$ está nas duas colunas acima. Vazio = sem desconto por pavimento
+  descontosPavimento      Json?             @map("descontos_pavimento")
   /// ISS sobre os serviços (líquidos do desconto): a alíquota da empresa congelada no orçamento e o valor.
   /// Somado ao total; no documento do cliente vem embutido nos preços.
   issAliquota             Decimal           @default(0) @map("iss_aliquota") @db.Decimal(5, 2)
@@ -5714,7 +5798,7 @@ model OrcamentoVersao {
   /// 1, 2, 3... por orçamento
   numero      Int
   nome        String
-  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "MANUAL"
+  /// "AJUSTE" (antes de aplicar um ajuste) | "PEDIDO" (a versão nomeada no pedido) | "RESTAURAR" (antes de restaurar outra) | "REABRIR" (a enviada que voltou a rascunho) | "MANUAL"
   origem      String
   /// O retrato: { servicos, produtos, descontos } (lib/ia/orcamento/ajuste.ts, RetratoOrcamento)
   dados       Json
@@ -5782,6 +5866,9 @@ model OrcamentoServico {
   metrosLinha         Decimal? @map("metros_linha") @db.Decimal(10, 2)
   metrosPadrao        Decimal? @map("metros_padrao") @db.Decimal(10, 2)
   valorMetroAdicional Decimal? @map("valor_metro_adicional") @db.Decimal(12, 2)
+  /// Grupo opcional da linha (lib/orcamentos/grupos): pavimento com o ambiente dentro. Nulos = sem pavimento
+  pavimento       String?
+  ambiente        String?
 
   orcamento Orcamento           @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   servico   Servico?            @relation(fields: [servicoId], references: [id])
@@ -5804,6 +5891,9 @@ model OrcamentoProduto {
 
   /// E3.3 — peça (venda à parte) gerada do material de um serviço: a linha é derivada dele (não se edita aqui)
   materialId String? @unique @map("material_id")
+  /// Grupo opcional da linha (lib/orcamentos/grupos). A peça leva o do serviço de onde veio
+  pavimento  String?
+  ambiente   String?
 
   orcamento Orcamento          @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   produto   Produto?           @relation(fields: [produtoId], references: [id])
@@ -8624,6 +8714,7 @@ model Veiculo {
   checklists          ChecklistPreenchido[]
   checklistsDiarios   ChecklistDiario[]
   hodometros          VeiculoHodometro[]
+  despesasCampo       DespesaCampo[]
   colaboradoresPadrao Tecnico[]             @relation("VeiculoPadraoColaborador")
   atividadesOs        AtividadeOs[]
   pedidosFotos        VeiculoPedidoFotos[]  @relation("VeiculoPedidoFotosVeiculo")

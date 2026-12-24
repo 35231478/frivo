@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
+import { teclaDeSalvarENovo, useFocoQueSumiu } from "@/components/ui/padrao-janela";
 import { confirmarFecharSemSalvar } from "@/components/ui/proteger-saida";
 import { prenderFoco } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
@@ -49,6 +50,16 @@ export function escFechaTelaCheia(raiz: HTMLElement | null, doc: Pick<Document, 
   const outras = [...doc.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]:not([data-secao-recolhe])')]
     .filter((el) => el !== raiz && el.getClientRects().length > 0);
   return outras.length === 0;
+}
+
+/**
+ * O Ctrl+Enter salva quando nada está por cima ou quando o que está aberto é só a lista do campo em foco, que se abriu
+ * sozinha ao chegar nele (o cliente, a pesquisa de itens). Com algo digitado nela, a escolha vem antes de salvar.
+ */
+export function teclaSalvaTelaCheia(raiz: HTMLElement | null, campo: Element | null): boolean {
+  if (escFechaTelaCheia(raiz)) return true;
+  if (!(campo instanceof HTMLInputElement) || !raiz?.contains(campo) || campo.getAttribute("role") !== "combobox" || campo.getAttribute("aria-expanded") !== "true" || campo.value.trim()) return false;
+  return escFechaTelaCheia(raiz, { querySelectorAll: (s: string) => [...document.querySelectorAll(s)].filter((el) => el !== campo && el.getAttribute("role") !== "listbox") as unknown as NodeListOf<Element> });
 }
 
 const CONTROLE = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([hidden]):not([readonly]), select, textarea, button[aria-haspopup=listbox], [role=combobox]";
@@ -198,11 +209,12 @@ export function TelaCheia({ titulo, dica, nomeDaDica, lista, aoLadoDoTitulo, aco
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Tab") { if (escFechaTelaCheia(raizRef.current)) prenderFoco(e, raizRef.current); return; }
+      if (e.key === "Enter" && teclaSalvaTelaCheia(raizRef.current, document.activeElement) && teclaDeSalvarENovo(e, raizRef.current)) return;
       // Ctrl+Enter (⌘+Enter): salva de qualquer campo, inclusive de uma caixa de texto (a ação do rodapé)
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.defaultPrevented && escFechaTelaCheia(raizRef.current)) {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.defaultPrevented && teclaSalvaTelaCheia(raizRef.current, document.activeElement)) {
         const lugar = raizRef.current?.querySelector<HTMLElement>("[data-rodape-tela-cheia] > div");
         const acao = lugar ? acaoDoRodape(acharRodape(lugar, { oProprio: true }) ?? lugar) : null;
-        if (acao) { e.preventDefault(); e.stopPropagation(); acao.click(); }
+        if (acao) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) acao.click(); }
         return;
       }
       if (e.key !== "Escape" || e.defaultPrevented || !escFechaTelaCheia(raizRef.current)) return;
@@ -212,6 +224,8 @@ export function TelaCheia({ titulo, dica, nomeDaDica, lista, aoLadoDoTitulo, aco
     window.addEventListener("keydown", tecla, true);
     return () => window.removeEventListener("keydown", tecla, true);
   }, [voltar]);
+
+  useFocoQueSumiu(raizRef);
 
   // A página de baixo não rola enquanto a tela cheia está aberta
   useEffect(() => {

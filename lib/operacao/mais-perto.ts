@@ -7,7 +7,7 @@
 import { formatarDistancia, haversine } from "@/lib/geo";
 
 /** O local da OS no Mapa: de onde contar a distância */
-export interface PontoDaOs { osId: string; rotulo: string; lat: number; lng: number }
+export interface PontoDaOs { osId: string; rotulo: string; lat: number; lng: number; /** O tipo da OS, para dizer quem faz */ tipoOs?: { id: string; nome: string } | null }
 
 /** O link do Mapa a partir da OS */
 export const linkTecnicosMaisPerto = (osId: string) => `/mapa?perto=${encodeURIComponent(osId)}`;

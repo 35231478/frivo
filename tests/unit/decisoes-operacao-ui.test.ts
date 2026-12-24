@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (u: string) => nav.push.push(u), refresh: () => {}, replace: () => {}, back: () => {} }),
   usePathname: () => "/", useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 type Resp = { status: number; corpo: unknown };
 let respostas: Record<string, Resp>;
@@ -158,20 +158,20 @@ describe("D15 e CT-08: renovação automática e alertas não existem; RT e ART 
     expect($("[data-proximo-vencimento]")).toBeNull();
   });
 
-  it("visualização: o próximo vencimento é a cobrança em aberto mais antiga, como na lista (a já faturada conta)", async () => {
+  it("visualização: o próximo vencimento e as vencidas, com a mesma peça da lista", async () => {
     const { ContratoVisualizacao } = await import("@/components/contratos/contrato-visualizacao");
     const contrato = {
       ...gravado, status: "ATIVO", criadoEm: "2026-09-01T12:00:00Z", cliente: { id: "c1", nome: "Hotel Fictício", nomeFantasia: null, cpfCnpj: null }, origemOrcamento: null,
       servico: null, reajusteAtivo: false, reajusteIndice: null, responsavelTecnico: null, prazosAtendimento: [],
     };
-    const conta = (id: string, dia: string) => ({ id, numero: id, descricao: "Mensalidade", valor: 900, valorRecebido: null, status: "PREVISTO", dataVencimento: new Date(`${dia}T00:00:00Z`), refAno: null, refMes: null, parcelaNumero: null });
     await montar(createElement(ContratoVisualizacao, {
       contrato, podeEditar: true, podeCancelar: true, veClientes: true, art: null, locais: [], limiteEquipamentos: 20,
-      cobrancas: { proximas: [conta("cr1", "2026-12-24"), conta("cr2", "2027-01-31")], ultimas: [], total: 2, porAno: [] },
+      cobrancas: null, vencimentos: { proximo: { id: "cr2", data: "2027-01-31", valor: 900 }, vencidas: { quantidade: 1, desde: "2026-11-24", valor: 900 } },
       proximaParcela: { id: "cr2", vencimento: "2027-01-31", valor: 900, n: 2, total: 12 },
       podeAbrirConta: false, veFaturamento: false, planos: null, vendedor: null, horarioComercial: "comercial", diasAviso: 60, renovacao: null,
     } as any));
-    expect(txt($("[data-proximo-vencimento]"))).toBe("24/12/2026");
+    expect(txt($("[data-proximo-vencimento]"))).toBe("31/01/2027");
+    expect(txt($("[data-cobrancas-vencidas]"))).toBe("1 vencida");
   });
 });
 

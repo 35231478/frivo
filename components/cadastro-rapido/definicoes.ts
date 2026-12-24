@@ -6,6 +6,7 @@
  * criação já existente e a permissão exigida para exibir o "+ criar". Assim
  * OS, orçamento, contrato e equipamento usam exatamente o mesmo cadastro rápido.
  */
+import { enderecoDoLocal, outrosTermosDoLocal, type LocalParaBuscar } from "@/lib/locais/busca";
 import { nomeComSituacao } from "@/lib/cadastros/manter";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { createElement } from "react";
@@ -45,47 +46,66 @@ const soOQueMudou = (v: Record<string, string>, alterados: string[]) => Object.f
 const valoresDe = (registro: Record<string, unknown>, campos: readonly CampoRapido[]) => Object.fromEntries(campos.map((c) => [c.nome, registro?.[c.nome] == null ? "" : String(registro[c.nome])]));
 
 /* ───────── Cliente ───────── */
+/** O documento completo decide o tipo: 11 dígitos é CPF (pessoa física), 14 é CNPJ (empresa). Incompleto não decide. */
+const tipoPeloDocumento = (doc: unknown): "FISICA" | "JURIDICA" | null => {
+  const n = digitosDoDocumento(doc).length;
+  return n === 11 ? "FISICA" : n === 14 ? "JURIDICA" : null;
+};
+
+/** O cadastro estrangeiro troca CPF/CNPJ, CEP e UF por documento livre e país */
+const estrangeira = (v: Record<string, string>) => v.tipoPessoa === "ESTRANGEIRA";
+const naoEstrangeira = (v: Record<string, string>) => !estrangeira(v);
 export const CLIENTE = {
   entidade: { singular: "cliente", plural: "clientes" },
   permissao: { modulo: "clientes", acao: "criar" } as PermissaoCriar,
   link: "/clientes/novo",
   valoresIniciais: { tipoPessoa: "JURIDICA" },
   campos: [
-    { nome: "tipoPessoa", label: "Tipo", tipo: "select", obrigatorio: true, colunas: 2,
-      opcoes: [{ value: "JURIDICA", label: "Empresa (PJ)" }, { value: "FISICA", label: "Pessoa (PF)" }] },
+    // Sem documento, um toque escolhe; com o CPF ou o CNPJ completo, o documento decide
+    { nome: "tipoPessoa", label: "Tipo", tipo: "escolha", obrigatorio: true,
+      opcoes: [{ value: "FISICA", label: "Pessoa" }, { value: "JURIDICA", label: "Empresa" }, { value: "ESTRANGEIRA", label: "Estrangeira" }],
+      decidido: (v) => ({ FISICA: "O CPF digitado é de pessoa física.", JURIDICA: "O CNPJ digitado é de empresa." } as Record<string, string>)[tipoPeloDocumento(v.cpfCnpj) ?? ""] ?? null },
     // Empresa: "Consultar" puxa razão social, fantasia, telefone, e-mail e endereço da Receita, como no cadastro completo.
     // Sugere só no que está vazio; tudo continua editável.
     // 22/12 (Edione): não é obrigatório, como no Conta Azul; a nota fiscal e o boleto é que pedem, e completam na hora
-    { nome: "cpfCnpj", label: "CPF / CNPJ", colunas: 4, inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.",
+    { nome: "cpfCnpj", label: "CPF / CNPJ", inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.", avisoParecidos: true, visivel: naoEstrangeira,
+      // Passou de 11 dígitos só pode ser CNPJ: a escolha acompanha enquanto a pessoa digita
+      aoMudar: (valor): Record<string, string> => { const n = digitosDoDocumento(valor).length; return n === 11 ? { tipoPessoa: "FISICA" } : n > 11 ? { tipoPessoa: "JURIDICA" } : {}; },
       consulta: {
         origem: "Dados da Receita Federal",
         disponivel: (v) => (v.tipoPessoa || "JURIDICA") !== "FISICA",
         pronto: cnpjCompleto,
         buscar: async (valor) => sugestaoComEndereco(await ler(`/api/cnpj/${digitosDoDocumento(valor)}`, "Não foi possível consultar o CNPJ. Preencha à mão.")),
       } },
+    { nome: "documento", label: "Documento", colunas: 3, placeholder: "Opcional", maxLength: 40, visivel: estrangeira, dica: "Passaporte ou identificação fiscal do país." },
+    { nome: "pais", label: "País", colunas: 3, maxLength: 60, placeholder: "Ex.: Paraguai", visivel: estrangeira },
     { nome: "nome", label: "Nome / Razão social", obrigatorio: true, placeholder: "Ex: Supermercado Bom Preço Ltda" },
     { nome: "nomeFantasia", label: "Nome fantasia", colunas: 3 },
     { nome: "telefone", label: "Telefone", colunas: 3, inputMode: "tel" },
     // Opcional. A consulta do CNPJ também sugere o e-mail (só se o campo estiver vazio)
     { nome: "email", label: "E-mail", inputMode: "email", placeholder: "contato@empresa.com.br" },
     // O endereço (opcional) vira o local principal do cliente: sem ele, a OS nasce "Sem local" e o app não traça rota
-    { nome: "cep", label: "CEP", tipo: "cep", placeholder: "00000-000", colunas: 2 },
+    { nome: "cep", label: "CEP", tipo: "cep", placeholder: "00000-000", colunas: 2, visivel: naoEstrangeira },
     { nome: "logradouro", label: "Endereço", placeholder: "Rua / Avenida", colunas: 4 },
-    { nome: "numero", label: "Número", placeholder: "Nº", colunas: 2 },
+    { nome: "numero", label: "Número", placeholder: "Nº ou S/N", colunas: 2 },
     { nome: "bairro", label: "Bairro", colunas: 4 },
     { nome: "cidade", label: "Cidade", colunas: 4 },
-    { nome: "estado", label: "UF", tipo: "uf", colunas: 2 },
+    { nome: "estado", label: "UF", tipo: "uf", colunas: 2, visivel: naoEstrangeira },
   ] as CampoRapido[],
   /** Cria o cliente (POST /api/clientes). Devolve o registro bruto. */
   async criar(v: Record<string, string>) {
-    const digitos = (v.cpfCnpj ?? "").replace(/\D/g, "");
-    const esperado = v.tipoPessoa === "FISICA" ? 11 : 14;
-    if (digitos && digitos.length !== esperado) throw new Error(v.tipoPessoa === "FISICA" ? "CPF deve ter 11 dígitos." : "CNPJ deve ter 14 dígitos.");
+    const deFora = estrangeira(v);
+    const digitos = deFora ? "" : (v.cpfCnpj ?? "").replace(/\D/g, "");
+    const tipoPessoa = tipoPeloDocumento(digitos) ?? (v.tipoPessoa || "JURIDICA");
+    if (digitos && !tipoPeloDocumento(digitos)) throw new Error("O CPF tem 11 dígitos e o CNPJ, 14.");
     return postar("/api/clientes", {
-      tipoPessoa: v.tipoPessoa || "JURIDICA",
+      tipoPessoa,
       nome: v.nome,
       nomeFantasia: v.nomeFantasia || undefined,
-      cpfCnpj: digitos ? formatarCpfCnpj(digitos) : undefined,
+      cpfCnpj: deFora ? v.documento || undefined : digitos ? formatarCpfCnpj(digitos) : undefined,
+      ...(deFora && { pais: v.pais || undefined }),
+      // Licitação pela Lei 14.133: o comprador é órgão público (retenção e campos do contrato público)
+      ...(v.orgaoPublico === "SIM" ? { orgaoPublico: true } : {}),
       telefone: v.telefone || undefined,
       email: v.email || undefined,
       cep: v.cep || undefined, endereco: v.logradouro || undefined, numero: v.numero || undefined,
@@ -101,9 +121,9 @@ export const CLIENTE = {
   get camposCompletar(): CampoRapido[] {
     const [tipo, documento] = CLIENTE.campos;
     return [
-      tipo, { ...documento, obrigatorio: true, placeholder: "Somente números", dica: undefined },
+      tipo, { ...documento, obrigatorio: true, placeholder: "Somente números", dica: undefined, avisoParecidos: undefined },
       { nome: "cep", label: "CEP", tipo: "cep", colunas: 3 },
-      { nome: "numero", label: "Número", colunas: 3 },
+      { nome: "numero", label: "Número", placeholder: "Nº ou S/N", colunas: 3 },
       { nome: "logradouro", label: "Endereço" },
       { nome: "bairro", label: "Bairro" },
       { nome: "cidade", label: "Cidade", colunas: 4 },
@@ -192,8 +212,9 @@ export const UNIDADE = {
   criar(clienteId: string, v: Record<string, string>, principal = false) {
     return postar("/api/unidades", { ...v, clienteId, principal }, "Não foi possível cadastrar o local. Tente de novo.");
   },
-  opcao(u: { id: string; nome: string; cidade?: string | null; ativo?: boolean | null }): OpcaoCadastro {
-    return { value: u.id, label: nomeComSituacao(u), descricao: u.cidade ?? undefined };
+  /** O endereço ao lado do nome distingue dois locais parecidos; o CEP e o CNPJ também acham */
+  opcao(u: LocalParaBuscar): OpcaoCadastro {
+    return { value: u.id, label: nomeComSituacao(u), descricao: enderecoDoLocal(u) || undefined, busca: outrosTermosDoLocal(u) || undefined };
   },
   /** Editar no contexto: nome e endereço do CADASTRO da unidade (muda em todo lugar). */
   camposEdicao: [
@@ -375,8 +396,8 @@ export const EQUIPAMENTO = {
         opcoes: unidades.map((u) => ({ value: u.value, label: u.label })) } as CampoRapido] : []),
       { nome: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, placeholder: "Selecione o tipo",
         opcoes: Object.entries(LABELS_TIPO_EQUIPAMENTO).map(([value, label]) => ({ value, label })) },
-      { nome: "marca", label: "Marca", obrigatorio: true, colunas: 3, placeholder: "Ex: LG, Carrier" },
-      { nome: "modelo", label: "Modelo", obrigatorio: true, colunas: 3 },
+      { nome: "marca", label: "Marca", colunas: 3, placeholder: "Ex: LG, Carrier" },
+      { nome: "modelo", label: "Modelo", colunas: 3 },
       { nome: "numeroSerie", label: "Nº de série", colunas: 3, avisoSerie: true },
       { nome: "localizacao", label: "Ambiente", colunas: 3, placeholder: "Ex: Recepção" },
     ];
@@ -396,8 +417,8 @@ export const EQUIPAMENTO = {
   permissaoEditar: { modulo: "equipamentos", acao: "editar" } as PermissaoCriar,
   camposEdicao: [
     { nome: "nome", label: "Identificação", placeholder: "Ex: Split da recepção" },
-    { nome: "marca", label: "Marca", obrigatorio: true, colunas: 3 },
-    { nome: "modelo", label: "Modelo", obrigatorio: true, colunas: 3 },
+    { nome: "marca", label: "Marca", colunas: 3 },
+    { nome: "modelo", label: "Modelo", colunas: 3 },
     { nome: "numeroSerie", label: "Nº de série", colunas: 3 },
     { nome: "patrimonio", label: "Patrimônio", colunas: 3 },
     { nome: "localizacao", label: "Ambiente", placeholder: "Ex: Recepção" },

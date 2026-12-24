@@ -13,7 +13,6 @@ import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useComSelecao, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Dica } from "@/components/ui/dica";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
@@ -128,12 +127,10 @@ function Corpo(props: ListaEstoqueProps) {
   return (
     <div className="space-y-3" ref={raiz} {...(!edicao.ativa && { "data-sem-aviso": "" })} data-situacao-estoque>
       {props.deRelatorios && (
-        <CabecalhoRelatorio id="posicao-estoque" titulo="Posição de estoque" ajuda={AJUDA_ESTOQUE}
+        <CabecalhoRelatorio id="posicao-estoque" cartaoUnico={false} titulo="Posição de estoque" ajuda={AJUDA_ESTOQUE}
           acoes={<>{props.podeExportar && <ExportarDaTela id="posicao-estoque" />}<AtualizarRelatorio /></>} />
       )}
-      <div {...parado}><TopoListaEstoque {...props} soFiltros={props.deRelatorios} /></div>
-      {!props.deRelatorios && props.abasDaTela}
-      <PainelDaLista>
+      <TopoListaEstoque {...props} soFiltros={props.deRelatorios} parado={parado} entre={!props.deRelatorios && props.abasDaTela}>
       <div {...parado}><AbasEstoque contagem={contagemAbas} padrao={abaPadrao} /></div>
 
       <div className="card overflow-hidden">
@@ -255,7 +252,7 @@ function Corpo(props: ListaEstoqueProps) {
           </div>
         </div>
       </div>
-      </PainelDaLista>
+      </TopoListaEstoque>
     </div>
   );
 }

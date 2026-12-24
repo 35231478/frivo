@@ -18,13 +18,13 @@ import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ValoresDoPainel, BotaoOcultarValores } from "@/components/dashboard/valores";
-import { SecaoAtencao, SecaoEquipe, SecaoFaturamento, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
+import { SecaoAtencao, SecaoEquipe, SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
 import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import { NovoRegistro } from "@/components/dashboard/novo-registro";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
 import {
-  alternarOcultos, COOKIE_OCULTAR_VALORES, FILTRO_PARTE, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
+  alternarOcultos, COOKIE_OCULTAR_VALORES, FILTRO_PARTE, hrefPagar, hrefReceber, mesContraAnterior, textoMaiorAtraso, textoOrigens, textoVariacao,
   valoresOcultos, VALOR_OCULTO,
 } from "@/lib/dashboard/visao-geral";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
@@ -51,21 +51,25 @@ function txt(el: Element | null) {
 const params = (h: string) => Object.fromEntries(new URLSearchParams(h.split("?")[1] ?? ""));
 
 const parte = (valor: number, quantidade = 1) => ({ valor, quantidade });
-const LADO = { vencidos: parte(16320), hoje: parte(0, 0), restante: parte(6200) };
+const LADO = { vencidos: parte(16320), hoje: parte(0, 0), restante: parte(6200), amanha: parte(1500) };
+const AMANHA = "2027-01-01";
 
 describe("A receber / A pagar", () => {
   it("cada número abre a lista no filtro que ele conta; verde no receber, vermelho no pagar", () => {
-    render(createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null }, novaReceita: { rotulo: "Nova receita", href: "/financeiro/contas-receber/nova" }, novaDespesa: null }));
+    render(createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null, amanha: AMANHA }, novaReceita: { rotulo: "Nova receita", href: "/financeiro/contas-receber/nova" }, novaDespesa: null }));
     expect(href('[data-numero-painel="receber-vencidos"]')).toBe("/financeiro/contas-receber?card=VENCIDO&periodo=todos");
     expect(href('[data-numero-painel="receber-hoje"]')).toBe("/financeiro/contas-receber?card=VENCE_HOJE");
     expect(href('[data-numero-painel="receber-restante"]')).toBe("/financeiro/contas-receber?card=A_VENCER");
     expect(href('[data-numero-painel="pagar-vencidos"]')).toBe("/financeiro/contas-pagar?card=VENCIDO&periodo=todos");
+    // Amanhã é o dia, não o mês: no último dia do ano, 1º de janeiro
+    expect(href('[data-numero-painel="receber-amanha"]')).toBe("/financeiro/contas-receber?card=A_VENCER&de=2027-01-01&ate=2027-01-01");
+    expect(href('[data-numero-painel="pagar-amanha"]')).toBe("/financeiro/contas-pagar?card=A_VENCER&de=2027-01-01&ate=2027-01-01");
     for (const p of ["vencidos", "hoje", "restante"] as const) {
       expect(params(hrefReceber(p))).toEqual(FILTRO_PARTE[p]);
       expect(params(hrefPagar(p))).toEqual(FILTRO_PARTE[p]);
     }
     expect(txt($('[data-cartao="receber-vencidos"]'))).toBe("R$ 16.320,00 Vencidos");
-    expect(txt($('[data-cartao="pagar-hoje"]'))).toBe("R$ 0,00 Vencem hoje Restante do mês: R$ 6.200,00");
+    expect(txt($('[data-cartao="pagar-hoje"]'))).toBe("R$ 0,00 Vencem hoje Amanhã: R$ 1.500,00 Restante do mês: R$ 6.200,00");
     expect($('[data-cartao="receber-vencidos"] .text-ok')).not.toBeNull();
     expect($('[data-cartao="pagar-vencidos"] .text-atrasado')).not.toBeNull();
     // a ação de cada lado só aparece para quem pode criar
@@ -74,7 +78,7 @@ describe("A receber / A pagar", () => {
   });
 
   it("sem contas a receber, só o A pagar", () => {
-    render(createElement(SecaoReceberPagar, { d: { receber: null, pagar: LADO, aFaturar: null }, novaReceita: null, novaDespesa: null }));
+    render(createElement(SecaoReceberPagar, { d: { receber: null, pagar: LADO, aFaturar: null, amanha: AMANHA }, novaReceita: null, novaDespesa: null }));
     expect($('[data-bloco="receber"]')).toBeNull();
     expect($('[data-bloco="pagar"]')).not.toBeNull();
   });
@@ -98,6 +102,19 @@ describe("Precisa da sua atenção (Painel operacional)", () => {
     expect($('[data-cartao="atrasadas"] .text-atrasado')).toBeNull();
     expect(txt($('[data-cartao="atrasadas"]'))).toBe("0 Atividades atrasadas Nenhuma atividade fora do prazo");
     expect($('[data-cartao="solicitacoes"]')).toBeNull();
+  });
+
+  it("o urgente do dia só aparece quando existe, e cada número abre a lista da mesma regra", () => {
+    const urgente = { naoIniciadas: 3, prazoHoje: 2, paradas: { total: 4, motivos: [{ motivo: "Sem acesso", quantidade: 1 }, { motivo: "Falta de peça/material", quantidade: 3 }] }, esperando: { total: 1, conversaId: "c1" } };
+    render(createElement(SecaoAtencao, { d: { ...D, ...urgente }, verSolicitacoes: true }));
+    expect([...caixa.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["atrasadas", "nao-iniciadas", "paradas", "esperando", "prazo-hoje", "solicitacoes"]);
+    expect(href('[data-numero-painel="nao-iniciadas"]')).toBe("/atividades?passouHorario=1&sort=agendamento&dir=asc");
+    expect(href('[data-numero-painel="paradas"]')).toBe("/atividades?pendencia=impedimento&arquivadas=1");
+    expect(href('[data-numero-painel="prazo-hoje"]')).toBe("/ordens?prazo=hoje&periodo=todos");
+    expect(href('[data-numero-painel="esperando"]')).toBe("/atendimento?c=c1");
+    expect(txt($('[data-cartao="paradas"]'))).toBe("4 Atividades paradas Falta de peça/material: 3 · Sem acesso: 1");
+    render(createElement(SecaoAtencao, { d: { ...D, naoIniciadas: 0, prazoHoje: 0, paradas: { total: 0, motivos: [] }, esperando: { total: 0, conversaId: null } }, verSolicitacoes: true }));
+    expect(caixa.querySelectorAll("[data-cartao]")).toHaveLength(2);
   });
 
   it("os textos: singular e plural; só os canais com alguma solicitação", () => {
@@ -141,7 +158,9 @@ describe("Operação do dia (Painel operacional)", () => {
     expect(txt(grupo)).toContain("+1");
     expect(grupo.querySelectorAll("[data-atividade-painel]")).toHaveLength(4);
     expect(href('[data-atividade-painel="1"]')).toBe("/ordens/os-1");
-    expect(txt($('[data-atividade-painel="1"]'))).toBe("08:00 ~09:00 Preventiva Cliente 1 · OS-1 Concluída");
+    // 24/12: no celular a linha diz quem executa (no computador, lg:hidden: fica como era)
+    expect(txt($('[data-atividade-painel="1"]'))).toBe("08:00 ~09:00 Preventiva Cliente 1 · OS-1 Lucas Pereira Concluída");
+    expect($('[data-atividade-painel="1"] [data-quem-executa]')!.className).toContain("lg:hidden");
     expect($('[data-link-secao="operacao"]')).toBeNull();
     expect(txt(caixa)).not.toContain("R$");
   });
@@ -185,13 +204,13 @@ describe("Ocultar valores", () => {
   it("o botão esconde todo R$ da página e grava o cookie; de novo, mostra", () => {
     render(createElement(ValoresDoPainel, { usuarioId: "u1", iniciais: false, children: createElement(Fragment, null,
       createElement(BotaoOcultarValores),
-      createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null }, novaReceita: null, novaDespesa: null })) }));
+      createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null, amanha: AMANHA }, novaReceita: null, novaDespesa: null })) }));
     const botao = $('[data-acao="ocultar-valores"]');
     expect(txt(botao)).toBe("Ocultar valores");
     act(() => botao.click());
     expect(txt(botao)).toBe("Mostrar valores");
     const rs = [...caixa.querySelectorAll("[data-rs]")];
-    expect(rs.length).toBe(6);
+    expect(rs.length).toBe(8);
     for (const r of rs) expect(txt(r)).toBe(VALOR_OCULTO);
     expect(txt(caixa)).not.toMatch(/\d,\d\d/);
     expect(valoresOcultos(document.cookie.split("; ").find((c) => c.startsWith(COOKIE_OCULTAR_VALORES))!.split("=")[1], "u1")).toBe(true);
@@ -201,7 +220,7 @@ describe("Ocultar valores", () => {
 
   it("a página já nasce escondida quando o cookie diz (sem piscar o número)", () => {
     render(createElement(ValoresDoPainel, { usuarioId: "u1", iniciais: true,
-      children: createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null }, novaReceita: null, novaDespesa: null }) }));
+      children: createElement(SecaoReceberPagar, { d: { receber: LADO, pagar: LADO, aFaturar: null, amanha: AMANHA }, novaReceita: null, novaDespesa: null }) }));
     expect(txt(caixa)).not.toContain("16.320");
     expect(caixa.querySelector("[data-valores-ocultos]")).not.toBeNull();
   });
@@ -240,6 +259,18 @@ describe("Saldo em contas", () => {
     act(() => raiz.render(createElement(SecaoSaldo, { d: { total: 50, emBranco: -50, hrefSemConta: SEM_CONTA, contas: [conta("c1", 100)] }, verExtrato: false } as any)));
     expect(txt($('[data-conta-painel="sem-conta"]'))).toBe("Sem conta definida -R$ 50,00");
     expect($('[data-conta-painel="sem-conta"] a')).toBeNull();
+  });
+
+  it("empresa sem conta: o valor total vem do que está sem conta definida, com o botão de cadastrar para quem pode", () => {
+    const d = { total: 1250.5, emBranco: 1250.5, hrefSemConta: SEM_CONTA, contas: [] };
+    render(createElement(SecaoSaldo, { d, verExtrato: true, podeCadastrar: true } as any));
+    expect(txt($('[data-conta-painel="sem-conta"] a'))).toBe("Sem conta definida R$ 1.250,50");
+    expect(href("[data-nova-conta-painel]")).toBe("/financeiro/contas-financeiras?novo=1");
+    expect(txt(caixa)).toContain("Nenhuma conta cadastrada.");
+    // Quem só olha não recebe o botão; a empresa que começou ontem não tem a linha zerada
+    act(() => raiz.render(createElement(SecaoSaldo, { d: { ...d, total: 0, emBranco: 0 }, verExtrato: true } as any)));
+    expect($("[data-nova-conta-painel]")).toBeNull();
+    expect($("[data-contas-painel]")).toBeNull();
   });
 
   it("conciliações pendentes: o selo de cada conta com extrato importado, abrindo as pendentes dela; sem extrato, sem selo", () => {
@@ -297,12 +328,45 @@ describe("eixo Y dos gráficos", () => {
   });
 });
 
+describe("Fluxo de caixa diário", () => {
+  it("em cima do gráfico, as receitas e as despesas da semana, cada uma com o Extrato dela", () => {
+    render(createElement(SecaoFluxo, { d: { dias: [], semana: { de: "2026-12-28", ate: "2027-01-03", receitas: 202443.17, despesas: 0 } } }));
+    expect(txt($("[data-semana-painel]"))).toBe("Nesta semana, 28/12 a 03/01 R$ 202.443,17 Receitas R$ 0,00 Despesas");
+    expect(href('[data-numero-painel="semana-receitas"]')).toBe("/financeiro/extrato?periodo=semana&tipo=RECEITA");
+    expect(href('[data-numero-painel="semana-despesas"]')).toBe("/financeiro/extrato?periodo=semana&tipo=DESPESA");
+  });
+});
+
 describe("Faturamento", () => {
   it("uma barra por mês, cada uma abre o faturado do mês; o mês atual em destaque no eixo", () => {
     const meses = Array.from({ length: 12 }, (_, i) => ({ mes: `2026-${String(i + 1).padStart(2, "0")}`, valor: i < 6 ? 0 : 30000 + i * 1000 }));
     render(createElement(GraficoFaturamento, { meses, mesAtual: "2026-12" }));
     expect(caixa.querySelectorAll("[data-mes-painel]")).toHaveLength(12);
-    expect(href('[data-mes-painel="2026-07"]')).toBe("/financeiro/contas-receber?mes=2026-07&card=TOTAL");
+    expect(href('[data-mes-painel="2026-07"]')).toBe("/financeiro/relatorios/vendas-relacao?mes=2026-07");
+  });
+
+  it("o mês até hoje contra o anterior até o mesmo dia, cada valor com a lista dele", () => {
+    const d = (atual: number, anterior: number) => ({
+      ano: 2027, mesAtual: "2027-01", meses: [],
+      atual: { de: "2027-01-01", ate: "2027-01-24", valor: atual }, anterior: { de: "2026-12-01", ate: "2026-12-24", valor: anterior },
+    });
+    render(createElement(SecaoFaturamento, { d: d(1100, 1000) } as any));
+    expect(txt($("[data-mes-contra-anterior]"))).toMatch(/1\.100,00.*Janeiro até hoje.*10% acima · Dezembro até o dia 24 ?:.*1\.000,00/);
+    expect(href('[data-numero-painel="vendas-mes"]')).toBe("/financeiro/relatorios/vendas-relacao?de=2027-01-01&ate=2027-01-24");
+    expect(href('[data-numero-painel="vendas-mes-anterior"]')).toBe("/financeiro/relatorios/vendas-relacao?de=2026-12-01&ate=2026-12-24");
+    render(createElement(SecaoFaturamento, { d: d(500, 1000) } as any));
+    expect(txt($("[data-variacao-vendas]"))).toContain("50% abaixo");
+    // A empresa que começou ontem: sem venda no mês anterior, sem porcentagem
+    render(createElement(SecaoFaturamento, { d: d(500, 0) } as any));
+    expect(caixa.querySelector("[data-variacao-vendas]")).toBeNull();
+  });
+
+  it("os dias comparados: o mês anterior mais curto, o dia 1º do mês e o do ano", () => {
+    expect(mesContraAnterior("2026-12-24")).toEqual({ atual: { de: "2026-12-01", ate: "2026-12-24" }, anterior: { de: "2026-11-01", ate: "2026-11-24" } });
+    expect(mesContraAnterior("2026-03-31").anterior).toEqual({ de: "2026-02-01", ate: "2026-02-28" });
+    expect(mesContraAnterior("2028-03-30").anterior).toEqual({ de: "2028-02-01", ate: "2028-02-29" });
+    expect(mesContraAnterior("2027-01-01")).toEqual({ atual: { de: "2027-01-01", ate: "2027-01-01" }, anterior: { de: "2026-12-01", ate: "2026-12-01" } });
+    expect([textoVariacao(1000, 1000), textoVariacao(1083, 1000), textoVariacao(0, 1000), textoVariacao(5, 0)]).toEqual(["Igual", "8,3% acima", "100% abaixo", null]);
   });
 });
 
@@ -335,6 +399,11 @@ describe("Equipe hoje", () => {
     expect(txt(l2.querySelector("td:last-child"))).toBe("sem horário");
     expect(txt(l2.querySelectorAll("td")[1])).toBe("—");
     expect(txt($("p a"))).toBe("+ 2 na agenda");
+  });
+
+  it("o técnico com visita na mão e o app calado: há quanto tempo está sem sinal, na tabela e no cartão", () => {
+    render(createElement(SecaoEquipe, { d: { total: 1, outros: 0, linhas: [linha({ semSinal: "Sem sinal há 1 h 20 min" })] } } as any));
+    expect([...caixa.querySelectorAll("[data-sem-sinal]")].map((x) => txt(x))).toEqual(["Sem sinal há 1 h 20 min", "Sem sinal há 1 h 20 min"]);
   });
 
   it("sem atividade hoje: uma linha só", () => {
@@ -424,7 +493,8 @@ describe("Topo", () => {
   });
 
   it("o título do gráfico de vendas fica só com o nome e o ⋮; a Nova fatura vai no menu, só para quem pode faturar", () => {
-    const d = { ano: 2026, mesAtual: 12, meses: [] } as any;
+    const zero = { de: "2026-12-01", ate: "2026-12-18", valor: 0 };
+    const d = { ano: 2026, mesAtual: "2026-12", meses: [], atual: zero, anterior: zero } as any;
     render(createElement(SecaoFaturamento, { d, menu: [{ id: "nova-fatura", rotulo: "Nova fatura", href: "/financeiro/faturas/nova" }] } as any));
     expect($('[data-link-secao="faturamento"]')).toBeNull();
     expect(txt(caixa)).not.toContain("Nova fatura");

@@ -94,7 +94,7 @@ export function MovimentacoesAba({ osId, versao = 0, conferir, solicitarCompra }
       ) : visiveis.length === 0 ? (
         linhas.length
           ? <SemResultado busca={busca.trim()} onLimpar={() => { setBusca(""); setFiltro(filtroInicial(linhas)); }} data-movimentacoes-vazio />
-          : <PrimeiraVez zero frase="Nenhuma movimentação registrada." data-movimentacoes-vazio />
+          : <PrimeiraVez zero frase="Nenhuma movimentação registrada." texto="O que sair do estoque ou voltar para ele por esta OS aparece aqui." data-movimentacoes-vazio />
       ) : (
         <>
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-movimentacoes>

@@ -193,6 +193,20 @@ export function urlDoAtalho(tipo: Exclude<TipoPeriodo, "intervalo">, agora = new
 }
 
 /**
+ * O período dentro de um filtro salvo: "Este mês" fica como atalho, e não como o mês em que foi salvo (em janeiro, o
+ * filtro continuava em dezembro). Os atalhos (Hoje, Esta semana) já são relativos; o intervalo de datas fica como está.
+ */
+export function periodoParaSalvar(p: Record<string, string>, agora = new Date()): Record<string, string> {
+  const { mes, ...resto } = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== ""));
+  return mes ? { ...resto, ...(mes === mesAtual(agora) ? { periodo: "mes" } : { mes }) } : resto;
+}
+/** O filtro salvo, pronto para o endereço de hoje */
+export function doFiltroSalvo(params: Record<string, string>, agora = new Date()): Record<string, string> {
+  const { periodo, ...resto } = params;
+  return periodo === "mes" ? { ...resto, mes: mesAtual(agora) } : params;
+}
+
+/**
  * Mudanças na URL para a seta ‹ (delta -1) ou › (+1): anda uma unidade do atalho (dia, semana, mês,
  * ano, 30 dias, 12 meses, ou o tamanho do intervalo). "Todo o período" (e intervalo aberto) = null.
  */

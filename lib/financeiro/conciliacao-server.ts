@@ -14,7 +14,8 @@
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
 import { semAcento } from "@/lib/listagem";
-import { lotesDeIds } from "@/lib/lotes-ids";
+import { cicloDaFatura, diasDoCartao, faturaDoLancamento, vencimentoNoCartao } from "@/lib/financeiro/fatura-cartao";
+import { emLotesDeIds, lotesDeIds } from "@/lib/lotes-ids";
 import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
 import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
 import type { Permite } from "@/lib/clientes/perfis-server";
@@ -30,7 +31,7 @@ import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
-import { baixaRevisada, type RevisaoLancamento } from "@/lib/financeiro/conciliacao-revisar";
+import { baixaRevisada, MSG_DIFERENCA, recebidoComTarifa, revisaoMexida, type RevisaoLancamento } from "@/lib/financeiro/conciliacao-revisar";
 import { type FiltroBusca, MSG_TRAZER, servirNaBusca, TETO_BUSCA, DIAS_ANTECIPADA, DIAS_ATRASADA, foraDoPeriodo, foraPelaPesquisa } from "@/lib/financeiro/conciliacao-buscar";
 import { criarTransferencia } from "@/lib/financeiro/transferencias-server";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
@@ -39,7 +40,7 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
 import { FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
 import { categoriaParaGravar, centroCustoParaGravar, ErroRefEmpresa, fornecedorParaGravar } from "@/lib/ref-empresa";
-import { lerOfx, MAX_BYTES_OFX, MSG_OFX, textoDoOfx } from "@/lib/financeiro/ofx";
+import { lerOfx, MAX_BYTES_OFX, MSG_OFX, separarCodigoRepetido, textoDoOfx } from "@/lib/financeiro/ofx";
 import {
   avisoMesesAnteriores, chaveDaDescricao, lerChave, MSG_REVISAR, partesDaBaixa, type AjusteConciliacao, linhaDaTela, movimentoDoExtrato, MSG_CONCILIACAO as MSG, MSG_CONCILIACAO_F11 as MSG_F11,
   automacoesEmOrdem, paresSugeridos, PREFERENCIAS_AUTOMATICA_PADRAO, resumoDasPendentes, somarDias, sugestaoDaLinha, DIAS_APROXIMADA, TIPOS_AUTOMACAO,
@@ -50,6 +51,7 @@ import { CAMPOS_CONDICAO, CAMPOS_CONDICAO_DOCUMENTO, ROTULO_CONDICAO_DOCUMENTO, 
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { lancarTarifa } from "@/lib/financeiro/conciliacao-tarifa-server";
 
 type Tx = Prisma.TransactionClient;
 export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string; campos?: Record<string, string> };
@@ -101,7 +103,7 @@ export interface ResultadoImportacao {
 }
 
 /**
- * Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador) não entra de novo; a que
+ * Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador, data e valor) não entra de novo; a que
  * veio com outro identificador, mas com a mesma data, descrição e valor de uma linha de outra importação, entra já
  * arquivada (lib/financeiro/conciliacao-automatica, linhasRepetidas), e volta pelo Restaurar.
  */
@@ -112,9 +114,9 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
   if (p.bytes.byteLength > MAX_BYTES_OFX) return falha(400, MSG_OFX.grande);
   const leitura = lerOfx(textoDoOfx(p.bytes));
   if (!leitura.ok) return falha(400, leitura.erro);
-  const { linhas, inicio, fim, saldo } = leitura.extrato;
-  if (!linhas.length) return falha(400, MSG_OFX.vazio);
-  const de = inicio ?? linhas[0].data, ate = fim ?? linhas[linhas.length - 1].data;
+  const { inicio, fim, saldo } = leitura.extrato;
+  if (!leitura.extrato.linhas.length) return falha(400, MSG_OFX.vazio);
+  const de = inicio ?? leitura.extrato.linhas[0].data, ate = fim ?? leitura.extrato.linhas.at(-1)!.data;
   const r = await db.$transaction(async (tx) => {
     const imp = await tx.extratoImportacao.create({
       data: {
@@ -125,6 +127,14 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
       },
       select: { id: true },
     });
+    // Duas importações da mesma conta ao mesmo tempo entram em fila: a segunda já vê as linhas da primeira
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`extrato:${conta.id}`}))`;
+    // O banco que recomeça a contagem a cada arquivo usa o mesmo identificador em linhas diferentes: elas ganham outro
+    const doBanco = leitura.extrato.linhas;
+    const comOId = (await emLotesDeIds(doBanco.map((l) => l.idBanco), (idBanco) => tx.extratoItem.findMany({
+      where: { empresaId: p.empresaId, contaBancariaId: conta.id, idBanco: { in: idBanco } }, select: { idBanco: true, data: true, valor: true },
+    }))).map((i) => ({ idBanco: i.idBanco, data: chaveDiaCivil(i.data), valor: Number(i.valor) }));
+    const linhas = separarCodigoRepetido(doBanco, comOId);
     // As que a conta já tinha nesses dias, fora as que vieram agora com o mesmo identificador (lidas antes de gravar)
     const ids = new Set(linhas.map((l) => l.idBanco));
     const existentes = (await tx.extratoItem.findMany({
@@ -220,6 +230,16 @@ export async function candidatosDaConta(
   const daConta = busca ? (busca.conta ? { contaBancariaId: busca.conta } : {}) : { contaBancariaId: contaId };
   const abertaDaConta = busca ? daConta : { OR: [{ contaBancariaId: contaId }, { contaBancariaId: null }] };
   const faixa = { gte: diaGravado(somarDias(de, -1)), lt: diaGravado(somarDias(ate, 2)) };
+  // Cartão: a compra vence (ou é paga) com a fatura, depois do dia dela; a faixa vai até o vencimento da última fatura
+  const cartao = busca ? null : diasDoCartao(await db.contaBancaria.findFirst({ where: { id: contaId, empresaId }, select: { tipo: true, diaFechamento: true, diaVencimento: true } }));
+  const faturas = cartao && { contaBancariaId: contaId, dataVencimento: { gte: faixa.gte, lt: diaGravado(somarDias(vencimentoNoCartao(ate, cartao), 2)) } };
+  const compraNoCartao = (c: { dataVencimento: Date | null; dataCompetencia: Date | null }, baixa: Date | null): Pick<CandidatoFrivo, "compra" | "ciclo"> => {
+    const f = cartao && faturaDoLancamento({ vencimento: diaOuNada(c.dataVencimento), competencia: diaOuNada(c.dataCompetencia), baixa: diaOuNada(baixa) }, cartao);
+    if (!f) return {};
+    const ciclo = cicloDaFatura(f.mes, cartao), dentro = f.dia >= ciclo.inicio && f.dia <= ciclo.fim;
+    return { ...(dentro && { compra: f.dia }), ciclo: { de: ciclo.inicio, ate: ciclo.fim } };
+  };
+  const noCiclo = (x: Pick<CandidatoFrivo, "ciclo">) => !!x.ciclo && x.ciclo.de <= ate && x.ciclo.ate >= de;
   const serve = (valor: number) => !quantias.length || quantias.includes(cent(valor));
   const inicio = linhasDesde ? await inicioDoSaldo(empresaId, contaId, db) : null;
   const corte = inicio && linhasDesde! >= inicio ? inicio : null;
@@ -239,10 +259,10 @@ export async function candidatosDaConta(
     }),
     db.pagamentoContaPagar.findMany({
       where: {
-        ...daConta, estornadoEm: null, dataPagamento: faixa,
+        ...daConta, estornadoEm: null, ...(faturas ? { OR: [{ dataPagamento: faixa }, { contaPagar: faturas }] } : { dataPagamento: faixa }),
         contaPagar: { empresaId, status: { not: "CANCELADO" } }, conciliacoes: { none: { desfeitaEm: null } },
       },
-      select: { id: true, valor: true, jurosMulta: true, desconto: true, dataPagamento: true, ...CONTA_DO_CANDIDATO, contaPagar: { select: { id: true, numero: true, descricao: true, dataVencimento: true, ...CATEGORIA_DO_CANDIDATO, ...FORNECEDOR_DA_CONTA } } },
+      select: { id: true, valor: true, jurosMulta: true, desconto: true, dataPagamento: true, ...CONTA_DO_CANDIDATO, contaPagar: { select: { id: true, numero: true, descricao: true, dataVencimento: true, dataCompetencia: true, contaBancariaId: true, ...CATEGORIA_DO_CANDIDATO, ...FORNECEDOR_DA_CONTA } } },
     }),
     db.transferenciaConta.findMany({
       where: {
@@ -261,31 +281,33 @@ export async function candidatosDaConta(
     }),
     db.contaPagar.findMany({
       where: {
-        empresaId, status: { in: [...STATUS_PAGAR_ABERTA] }, dataVencimento: faixa,
-        ...abertaDaConta,
+        empresaId, status: { in: [...STATUS_PAGAR_ABERTA] },
+        ...(faturas ? { AND: [abertaDaConta, { OR: [{ dataVencimento: faixa }, faturas] }] } : { dataVencimento: faixa, ...abertaDaConta }),
       },
-      select: { id: true, numero: true, descricao: true, saldoRestante: true, dataVencimento: true, ...CONTA_DO_CANDIDATO, ...CATEGORIA_DO_CANDIDATO, ...FORNECEDOR_DA_CONTA },
+      select: { id: true, numero: true, descricao: true, saldoRestante: true, dataVencimento: true, dataCompetencia: true, ...CONTA_DO_CANDIDATO, ...CATEGORIA_DO_CANDIDATO, ...FORNECEDOR_DA_CONTA },
     }),
   ]);
   // Sem a permissão Folha: o lançamento de folha entra sem nome, número nem link
   const folha = semFolha ? await contasDeFolha(empresaId, [...pagamentos.map((p) => p.contaPagar.id), ...pagar.map((c) => c.id)], db) : new Set<string>();
-  const semNome = (id: string) => (folha.has(id) ? { descricao: ROTULO_FOLHA, nome: "", numero: "", href: "", folha: true, categoria: null, jurosMulta: 0, desconto: 0, lancamentoId: null } : {});
+  const semNome = (id: string) => (folha.has(id) ? { descricao: ROTULO_FOLHA, nome: "", razaoSocial: null, numero: "", href: "", folha: true, categoria: null, jurosMulta: 0, desconto: 0, lancamentoId: null } : {});
   const lista: CandidatoFrivo[] = [];
   for (const r of recebimentos) {
     const valor = reais(cent(dinheiroDoRecebimento(r)));
     if (!realizadoNoDia(r.data) || !serve(valor)) continue;
     const c = r.contaReceber;
-    lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: r.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
+    lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), razaoSocial: c.cliente?.nome ?? null, numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: r.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
       contaNome: r.contaBancaria?.nome ?? null, vencimento: diaOuNada(c.dataVencimento), baixadoEm: chaveDiaCivil(r.data), categoria: c.categoriaFinanceira?.nome ?? null,
-      jurosMulta: Number(r.jurosMulta ?? 0), desconto: Number(r.desconto ?? 0), lancamentoId: c.id });
+      jurosMulta: Number(r.jurosMulta ?? 0), desconto: Number(r.desconto ?? 0), tarifa: Number(r.tarifa ?? 0), lancamentoId: c.id });
   }
   for (const p of pagamentos) {
     const valor = reais(cent(p.valor));
-    if (!realizadoNoDia(p.dataPagamento) || !serve(valor)) continue;
     const c = p.contaPagar;
+    const noCartao = c.contaBancariaId === contaId ? compraNoCartao(c, p.dataPagamento) : {};
+    if (!realizadoNoDia(p.dataPagamento) && !(noCiclo(noCartao) && (!corte || chaveDiaCivil(p.dataPagamento) >= corte))) continue;
+    if (!serve(valor)) continue;
     lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: p.contaBancariaId,
       contaNome: p.contaBancaria?.nome ?? null, vencimento: diaOuNada(c.dataVencimento), baixadoEm: chaveDiaCivil(p.dataPagamento), categoria: c.categoriaFinanceira?.nome ?? null,
-      jurosMulta: Number(p.jurosMulta ?? 0), desconto: Number(p.desconto ?? 0), lancamentoId: c.id, ...semNome(c.id) });
+      jurosMulta: Number(p.jurosMulta ?? 0), desconto: Number(p.desconto ?? 0), lancamentoId: c.id, ...noCartao, ...semNome(c.id) });
   }
   for (const t of transferencias) {
     const valor = reais(cent(t.valor));
@@ -299,14 +321,15 @@ export async function candidatosDaConta(
   for (const c of receber) {
     const valor = reais(Math.max(0, cent(c.valor) - cent(c.valorRecebido)));
     if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
-    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
+    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), razaoSocial: c.cliente?.nome ?? null, numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
       contaNome: c.contaBancaria?.nome ?? null, vencimento: chaveDiaCivil(c.dataVencimento), categoria: c.categoriaFinanceira?.nome ?? null, lancamentoId: c.id });
   }
   for (const c of pagar) {
     const valor = reais(cent(c.saldoRestante));
-    if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
+    const noCartao = c.contaBancariaId === contaId ? compraNoCartao(c, null) : {};
+    if (!c.dataVencimento || !(noDia(c.dataVencimento) || noCiclo(noCartao)) || !valor || !serve(valor)) continue;
     lista.push({ chave: `cp:${c.id}`, origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: c.contaBancariaId,
-      contaNome: c.contaBancaria?.nome ?? null, vencimento: chaveDiaCivil(c.dataVencimento), categoria: c.categoriaFinanceira?.nome ?? null, lancamentoId: c.id, ...semNome(c.id) });
+      contaNome: c.contaBancaria?.nome ?? null, vencimento: chaveDiaCivil(c.dataVencimento), categoria: c.categoriaFinanceira?.nome ?? null, lancamentoId: c.id, ...noCartao, ...semNome(c.id) });
   }
   return lista;
 }
@@ -500,8 +523,17 @@ async function ligarChave(
       await tx.contaReceberRecebimento.update({ where: { id: r.id }, data: { contaBancariaId: conta } });
       await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: r.contaReceberId, tipo: "EDITADA", detalhe: mudouDeConta(r.contaBancaria?.nome, item, "recebimento", r.data), usuarioId: p.usuarioId }, tx);
     }
+    // O boleto baixado pelo valor cheio que o banco creditou líquido: a tarifa entra no recebimento (o Desfazer a tira)
+    let dinheiro = dinheiroDoRecebimento(r);
+    if (revisar && "chave" in revisar && revisaoMexida(revisar)) {
+      if (cent(r.tarifa)) throw new ErroConta(409, MSG_DIFERENCA.comTarifa);
+      const t = recebidoComTarifa(dinheiro, revisar);
+      if ("erro" in t) throw new ErroConta(409, t.erro);
+      await lancarTarifa(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, recebimento: r, tarifa: t.tarifa });
+      dinheiro = t.dinheiro;
+    }
     await ligar(tx, p, item, { recebimentoId: r.id });
-    return cent(dinheiroDoRecebimento(r));
+    return cent(dinheiro);
   }
   if (alvo.origem === "PAGAMENTO") {
     const pg = await tx.pagamentoContaPagar.findFirst({
@@ -599,7 +631,10 @@ export async function conciliar(
   const abertas = alvos.filter((a) => a!.origem === "RECEBER_ABERTA" || a!.origem === "PAGAR_ABERTA");
   if (p.ajuste && abertas.length !== 1) return falha(409, MSG_REVISAR.umaAberta);
   const revisoes = new Map((p.revisoes ?? []).map((r) => [r.chave, r]));
-  if ([...revisoes.keys()].some((k) => !chaves.includes(k) || !abertas.some((a) => a!.id === lerChave(k)?.id))) return falha(409, MSG_REVISAR.soAberta);
+  // A conta em aberto se revisa inteira; o recebimento já lançado, só com a tarifa, que é mexer nele: pede o poder de lançar
+  const recebidos = alvos.filter((a) => a!.origem === "RECEBIMENTO");
+  if ([...revisoes.keys()].some((k) => !chaves.includes(k) || ![...abertas, ...recebidos].some((a) => a!.id === lerChave(k)?.id))) return falha(409, MSG_REVISAR.soAberta);
+  if (p.podeReceber === false && recebidos.some((a) => revisoes.has(`r:${a!.id}`))) return falha(403, SEM_PERMISSAO_RECEITA_CONCILIACAO);
   const trazer = p.trazerDeOutraConta ? { podeReceber: p.podeReceber !== false, podePagar: p.podePagar !== false } : undefined;
   return emTransacao(async (tx) => {
     const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);

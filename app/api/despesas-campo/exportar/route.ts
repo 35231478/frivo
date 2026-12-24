@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   const despesas = await lerListaInteira(async ({ skip, take }) => (await paginaDespesas(empresaId, { ...f, contexto: false }, skip / take + 1, take)).despesas);
 
   const reais = (v: number) => v.toFixed(2).replace(".", ",");
-  const linhas = [["Data", "Colaborador", "Categoria", "Descrição", "OS", "Pagamento", "Valor", "Situação", "Decidida por", "Decidida em", "Motivo da recusa", "Conta a pagar"]];
+  const linhas = [["Data", "Colaborador", "Categoria", "Descrição", "OS", "Pagamento", "Valor", "Situação", "Decidida por", "Decidida em", "Motivo da recusa", "Conta a pagar", "Litros", "Veículo"]]; // as novas no fim: a planilha de quem já usa não desloca
   for (const d of despesas) {
     const conta = d.reembolso ?? d.contaPagar;
     const paga = conta?.status === "PAGO_TOTAL";
@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
       d.data.split("-").reverse().join("/"), d.colaborador, d.categoriaNome, d.descricao ?? "", d.os?.numero ?? "", PAGAMENTO_ESCRITORIO[d.pagamento],
       reais(d.valor), ROTULO_SITUACAO[situacaoDespesa({ status: d.status, pagamento: d.pagamento, contaPaga: paga })],
       d.decididoPor ?? "", d.decididoEm ? formatarData(d.decididoEm) : "", d.motivoRecusa ?? "", conta?.numero ?? "",
+      d.litros == null ? "" : String(d.litros).replace(".", ","), d.veiculo?.placa ?? "",
     ]);
   }
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");

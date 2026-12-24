@@ -36,7 +36,7 @@ vi.mock("@/components/ui/avisos", async (original) => {
 });
 // Mapa e autocompletar de endereço (dados da empresa) não fazem parte do que se testa aqui
 vi.mock("@/components/ui/mapa-endereco", () => ({ MapaEndereco: () => null }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 const RAIZ = path.resolve(__dirname, "../..");
 const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
@@ -474,7 +474,7 @@ describe("QR Code", () => {
   it("quem gerencia: salva (PUT com a configuração inteira) e avisa; recusa do servidor não derruba a tela", async () => {
     await abrir(GERENCIA);
     await clicar($("[data-salvar-qr]"));
-    expect(gravacoes()).toEqual([{ url: "/api/configuracoes/qr-code", metodo: "PUT", corpo: CFG }]);
+    expect(gravacoes()).toEqual([{ url: "/api/configuracoes/qr-code", metodo: "PUT", corpo: { ...CFG, antes: CFG } }]);
     expect(await toasts()).toEqual([["Configurações do QR Code salvas.", "sucesso"]]);
     // resposta de erro que NEM é JSON com { erro }: a tela mostra o texto de reserva
     respostas["PUT /api/configuracoes/qr-code"] = { status: 500, corpo: "falhou" };

@@ -269,6 +269,30 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await historico(x.id, "Serviço confirmado pelo cliente")).toHaveLength(1);
   });
 
+  it("24/12, CLIENTE AUSENTE: fica no histórico com o nome de quem informou; o aceite segue pendente; dois toques, um registro", async () => {
+    const R = "ordens/[id]/aceite/ausente";
+    const aberta = await os();
+    comOs(["visualizar", "editar", "concluir"]);
+    expect((await chamar(R, "POST", { id: aberta.id }, {})).status, "a OS não concluiu").toBe(409);
+    const x = await concluida();
+    comOs(["visualizar", "editar", "concluir"]);
+    const r = await chamar(R, "POST", { id: x.id }, { observacao: "loja fechada" });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect((await chamar(R, "POST", { id: x.id }, { observacao: "loja fechada" })).status).toBe(200);
+    expect(await prisma.osHistorico.findMany({ where: { ordemServicoId: x.id, detalhes: { startsWith: "Cliente ausente" } }, select: { detalhes: true, usuarioId: true } }))
+      .toEqual([{ detalhes: "Cliente ausente: loja fechada", usuarioId: "uA" }]);
+    expect(await aceite(x.id)).toMatchObject({ situacao: "PENDENTE", nome: null, assinatura: null });
+    expect((await chamar(R_ACEITE, "GET", { id: x.id })).json.aceite.recusa).toMatchObject({ motivo: "Cliente ausente: loja fechada" });
+    // o cliente apareceu: assina, e a ausência sai da tela
+    expect((await chamar(R_ACEITE, "POST", { id: x.id }, { nome: "João Pereira", assinatura: ASSINATURA })).status).toBe(200);
+    expect((await chamar(R, "POST", { id: x.id }, {})).status, "já confirmado").toBe(409);
+    // quem só vê não registra; outra empresa não acha a OS
+    comOs(["visualizar"]);
+    expect((await chamar(R, "POST", { id: x.id }, {})).status).toBe(403);
+    comoEscritorio(permissoesTotais(), "e2");
+    expect((await chamar(R, "POST", { id: x.id }, {})).status).toBe(404);
+  });
+
   // N12 (ajustado): "de quem só conclui" saiu da lista do que a fila recusa — quem tem só "OS › Concluir" colhe o aceite
   it("o que a fila NÃO aceita: aceite antes de concluir, sem assinatura, sem nome, ou em atividade de outro técnico (quem só conclui colhe: N12)", async () => {
     const x = await os();
@@ -597,7 +621,8 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     comoTecnico();
     await sync([opAceite(x.a)]);
     const interno = (await relatorioInterno(x.id, "e1"))!.dados.aceite!;
-    expect(interno).toMatchObject({ nome: "João Pereira da Silva", metodo: "LOCAL", ip: "189.10.20.30", assinatura: ASSINATURA, colhidoPor: "João Silva", ressalva: null });
+    expect(interno).toMatchObject({ nome: "João Pereira da Silva", metodo: "LOCAL", assinatura: ASSINATURA, colhidoPor: "João Silva", ressalva: null });
+    expect(interno).not.toHaveProperty("ip"); // 24/12: o IP fica só no histórico e no comprovante do aceite, dentro da OS
     expect(interno.confirmadoEm).toBeInstanceOf(Date);
     const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: x.id, escopo: "GERAL" } });
     expect((await relatorioPorToken(rel.tokenPublico))!.dados.aceite).toMatchObject({ nome: "João Pereira da Silva", metodo: "LOCAL" });
@@ -675,7 +700,8 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     comoEscritorio();
     const depois = await sino();
     expect(doAceite(depois)).toEqual({ aceitesRessalva: 1, aceiteRessalvaOsId: comRessalva.id, aceitesConfirmados: 2, aceiteConfirmadoOsId: noLocal.id });
-    expect(depois.total).toBe(antes.total + 3); // os três entram no número do sino
+    // a ressalva pede ação e entra no total; a confirmação só informa (Outros alertas). Os três continuam na lista do sino
+    expect([depois.total - antes.total, depois.totalGeral - antes.totalGeral]).toEqual([1, 3]);
     // Idempotente: reler não muda; tentar confirmar de novo (409) não cria outro aviso
     expect(await erro(chamar(R_PUBLICO, "POST", { token: (await aceite(simples.id)).token }, { nome: "Outra Pessoa" }))).toMatch(/^409/);
     expect(doAceite(await sino())).toEqual(doAceite(depois));

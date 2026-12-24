@@ -89,3 +89,27 @@ describe("PC2-10: convite e recuperação de senha", () => {
     expect(pagina).toContain("metadataDaEmpresa(");
   });
 });
+
+describe("#607, item c: o convite vencido oferece outro, sem digitar o e-mail", () => {
+  it("um toque pede o convite com o próprio link e mostra a confirmação; recusado, o motivo fica à vista", async () => {
+    const { PortalDefinirSenhaForm } = await import("@/components/portal/portal-definir-senha-form");
+    const pedidos: { url: string; corpo: unknown }[] = [];
+    let resposta: { status: number; corpo: unknown } = { status: 409, corpo: { erro: "Este acesso não está liberado. Fale com quem enviou o convite." } };
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      pedidos.push({ url, corpo: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify(resposta.corpo), { status: resposta.status, headers: { "content-type": "application/json" } });
+    }));
+    await montar(createElement(PortalDefinirSenhaForm, { erroDoLink: "Este convite expirou (vale 72 horas).", podePedirConvite: true }));
+    expect(texto()).toContain("Este convite expirou");
+    expect(caixa.querySelector("input")).toBeNull();
+    const botao = () => caixa.querySelector<HTMLButtonElement>("[data-pedir-convite]")!;
+    await act(async () => { botao().click(); });
+    expect(pedidos).toEqual([{ url: "/api/portal/definir-senha/novo-convite", corpo: { token: "abc.def" } }]);
+    expect(caixa.querySelector("[role=alert]")!.textContent).toBe("Este acesso não está liberado. Fale com quem enviou o convite.");
+    resposta = { status: 200, corpo: { ok: true, mensagem: "Novo convite enviado ao mesmo e-mail. O link vale 72 horas." } };
+    await act(async () => { botao().click(); });
+    expect(caixa.querySelector("[data-convite-pedido]")!.textContent).toContain("Novo convite enviado ao mesmo e-mail.");
+    expect(botao()).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});

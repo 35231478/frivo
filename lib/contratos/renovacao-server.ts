@@ -18,7 +18,8 @@ import { decidirReajuste, ErroReajuste, reajustarComPercentual } from "@/lib/con
 import { condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import type { VigenciaDoContrato } from "@/lib/contratos/atualizar";
 import {
-  diasAvisoContrato, erroDoFimNovo, motivoDaRenovacao, podeRenovar, valorTotalDaVigencia, type EntradaRenovacao,
+  diasAvisoContrato, erroDoFimNovo, motivoDaRecusa, motivoDaRenovacao, podeRenovar, valorTotalDaVigencia,
+  type EntradaRecusaRenovacao, type EntradaRenovacao,
 } from "@/lib/contratos/renovacao";
 
 export class ErroRenovacao extends Error {
@@ -124,4 +125,26 @@ export async function renovarContrato(empresaId: string, contratoId: string, e: 
   await comissoesDoContratoNoStatus(empresaId, contratoId, "EM_RENOVACAO", "ATIVO", agora);
 
   return { fimAnterior: feito.fimAtual, fimNovo: e.fimNovo, statusAnterior: feito.antes.status, previsoesCriadas, reajuste };
+}
+
+/**
+ * O cliente recusou a renovação: fica no Histórico, com o motivo e quem registrou. Nada mais muda: o contrato segue na
+ * situação dele até o fim da vigência, sem mexer em cobrança, OS nem plano (encerrar continua sendo decisão da pessoa).
+ * O segundo clique com o mesmo motivo não repete a linha; e o cliente que voltou atrás ainda pode renovar.
+ */
+export async function registrarRecusaDaRenovacao(empresaId: string, contratoId: string, e: EntradaRecusaRenovacao, usuarioId: string) {
+  return prisma.$transaction(async (tx) => {
+    const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
+    if (!trava) throw new ErroRenovacao("Contrato não encontrado. Atualize a página.", 404);
+    // sem-empresa: o contrato foi trancado com a empresa acima
+    const c = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId }, select: { status: true, dataFim: true } });
+    if (!podeRenovar(c)) throw new ErroRenovacao(c.dataFim ? "Só o contrato Ativo ou Em renovação se renova." : "Contrato de prazo indeterminado não tem renovação.");
+    const fim = chaveDiaCivil(c.dataFim!);
+    if (fim !== e.fimEsperado) throw new ErroRenovacao("O fim da vigência mudou (outra pessoa renovou ou editou). Atualize a tela.");
+    const motivo = motivoDaRecusa(fim, e.motivo);
+    const ja = await tx.contratoHistoricoStatus.findFirst({ where: { contratoId, motivo }, select: { id: true } });
+    if (ja) return { id: ja.id, motivo };
+    const h = await tx.contratoHistoricoStatus.create({ data: { empresaId, contratoId, statusAnterior: c.status, statusNovo: c.status, motivo, usuarioId }, select: { id: true } });
+    return { id: h.id, motivo };
+  });
 }

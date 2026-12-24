@@ -237,7 +237,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
 
     // editar a própria conta paga com escopo é recusado
     const r = await chamar(R.conta, "PUT", { id: paga.id }, { valorTotal: 9999, escopo: "ESTA_E_PROXIMAS" });
-    expect([r.status, r.json.erro]).toEqual([409, "Conta já paga não muda: lance um estorno ou um ajuste."]);
+    expect([r.status, r.json.erro]).toEqual([409, "Conta paga: só categoria, competência e centro de custo mudam. Para o resto, estorne o pagamento."]);
 
     // e editando a de dezembro com alcance, a paga de novembro continua intacta
     const dez = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12 } });

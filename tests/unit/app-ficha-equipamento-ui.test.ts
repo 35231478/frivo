@@ -10,6 +10,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { partesBR } from "@/lib/fuso";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
@@ -34,7 +35,7 @@ vi.mock("@/components/os/scanner-qr", async () => {
 });
 
 /* ───────── dados ───────── */
-const ANO = new Date().getFullYear();
+const ANO = partesBR().ano; // o ano de Brasília, como a tela (das 21h à meia-noite de 31/12 o do servidor já virou)
 const item = (id: string, texto: string, extra: Record<string, unknown> = {}) => ({ id, texto, pedirFoto: false, pedirObservacao: false, ativo: true, ordem: 1, tipoResposta: "OK_ATENCAO_NA" as const, unidade: null, ...extra });
 const vazio = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
 const info = (id: string, titulo: string, extra: Record<string, unknown> = {}) => ({

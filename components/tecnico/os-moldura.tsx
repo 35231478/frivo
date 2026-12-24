@@ -27,6 +27,7 @@ import { localDoInicio } from "@/lib/tecnico/inicio-dia";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import { partesCurtas, textoDaLinha, textoPosicao, type DestinoProximo, type LinhaEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
+import { PerguntarDaOs } from "@/components/tecnico/perguntar";
 import { COM_ROTULO, RotuloDaBarra, useRotulosNaBarra } from "@/components/tecnico/rotulo-barra";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
@@ -190,6 +191,36 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
         {detalhes && <div id="detalhes-os" className="border-t border-surface-border px-4 py-3"><ConteudoDetalhesOs r={r} x={x} previa={previa} /></div>}
       </div>
     </header>
+  );
+}
+
+/** Passou disto, o texto aparece cortado em 4 linhas com o "Ver tudo" */
+const TEXTO_LONGO = 160;
+/**
+ * O serviço na tela do EQUIPAMENTO, quando a OS tem um só: ela abre direto nele e o técnico não passava pelo "O que
+ * fazer" (o defeito relatado, a desinstalação). O tipo de serviço em cima e o texto da OS embaixo.
+ */
+export function ServicoNoEquipamento({ r, x }: { r: RetratoAtividade; x: ExecucaoTela }) {
+  const { config } = useTecnico();
+  const [tudo, setTudo] = useState(false);
+  const c = r.cartao;
+  if (x.equipamentos.length !== 1) return null;
+  const { tipo } = identidadeDaOs({ ...c, tipoOs: x.atividade.tipoOs ?? c.tipoOs, titulo: x.atividade.titulo || c.titulo, equipamentos: 1 }, { verDados: config.exibirDadosCliente });
+  const problema = descricaoParaApp(c.descricao, config);
+  const outro = !!problema && !mesmoTexto(problema, tipo);
+  const texto = outro ? problema : tipo;
+  if (!texto) return null;
+  const longo = texto.length > TEXTO_LONGO;
+  return (
+    <section className="px-1" data-servico-no-equipamento>
+      <h2 className={ROTULO_SECAO}>{outro ? (c.chamado ? "Problema relatado" : tipo) : "O que fazer"}</h2>
+      <p className={cn("text-base text-ink whitespace-pre-line break-words", longo && !tudo && "line-clamp-4")} data-texto-servico>{texto}</p>
+      {longo && (
+        <button type="button" onClick={() => setTudo((v) => !v)} aria-expanded={tudo} data-ver-tudo-servico className="min-h-[44px] text-sm font-semibold text-primary-700 touch-target">
+          {tudo ? "Ver menos" : "Ver tudo"}
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -485,6 +516,7 @@ export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false, p
     <>
       {pausar && podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       {orcamento && <BotaoPrecisaOrcamento x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
+      <PerguntarDaOs atividadeId={x.atividade.id} className={ITEM_MENU_OS} aoFechar={fechar} />
       <BotaoLancarDespesa atividadeId={x.atividade.id} osNumero={x.os.numero} className={ITEM_MENU_OS} aoFechar={fechar} />
       {concluir && (
         <button type="button" onClick={() => { fechar(); concluir(); }} data-concluir-atividade data-ultimo-do-menu className={ITEM_MENU_OS}>

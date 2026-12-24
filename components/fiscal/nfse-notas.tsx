@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, Mail, RefreshCw, Save, Send } from "lucide-react";
+import { AlertTriangle, Ban, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, Mail, RefreshCw, Save, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -20,10 +20,14 @@ import { descricaoLc116 } from "@/lib/nfse/lc116";
 import { rotuloLc116 } from "@/lib/nfse/servico";
 import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
 import { toast } from "@/components/ui/avisos";
+import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { MSG_CANCELAR, pedidoEmAndamento } from "@/lib/nfse/cancelamento";
 import { EmailsInput } from "@/components/ui/emails-input";
 import { MSG_EXCLUIR_PRONTA } from "@/lib/nfse/central";
 import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
 import { BlocoNota, CampoNota, OPCAO_ESTRANGEIRA, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
+import { CamposRps, erroDoRps, rpsInicial, rpsParaEnviar } from "@/components/fiscal/campos-rps";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 
@@ -38,7 +42,7 @@ interface Evento { tipo: string; status: string | null; mensagem: string | null;
 interface Nota {
   id: string; status: string; statusLabel: string; ambiente: string; codigoLc116: string | null; codigoTributacao: string | null;
   aliquotaIss: number | null; issRetido: boolean; valorServicos: number; valorDesconto: number; discriminacao: string;
-  protocolo: string | null; numero: string | null; codigoVerificacao: string | null; autorizadaEm: string | null; motivo: string | null; clienteId?: string | null; servicoId?: string | null;
+  protocolo: string | null; numero: string | null; codigoVerificacao: string | null; autorizadaEm: string | null; motivo: string | null; clienteId?: string | null; servicoId?: string | null; cancelamentoStatus?: string | null;
   criadoEm: string; medicao: { id: string; numero: string; rotulo?: string } | null; contaReceber: { id: string; numero: string } | null;
   emitidaPor: { nome: string } | null; itens: { descricao: string; valorTotal: number }[]; eventos: Evento[];
 }
@@ -100,6 +104,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   recarregarQuando?: string;
 }) {
   const router = useRouter();
+  const { pode } = usePermissoes();
   const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; medicaoCancelada?: boolean; notaExcluida?: boolean; notas: Nota[] } | null>(null);
   const [erro, setErro] = useState("");
   const [emitindo, setEmitindo] = useState(false);
@@ -233,11 +238,15 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" data-autorizada>
                 <span>NFS-e nº <strong className="font-mono">{n.numero ?? "—"}</strong></span>
                 {n.codigoVerificacao && <span className="text-ink-muted">Código de verificação <span className="font-mono text-ink">{n.codigoVerificacao}</span></span>}
-                <span className="flex gap-2 ml-auto">
+                <span className="flex flex-wrap justify-end gap-2 ml-auto">
                   <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-baixar="pdf"><Download className="w-4 h-4" /> PDF</a>
                   <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-baixar="xml"><Download className="w-4 h-4" /> XML</a>
                   {dados.podeEmitir && (
                     <Button variant="secondary" size="sm" onClick={() => setEnviarEmail(n.id)} data-acao="enviar-email-nota"><Mail className="w-4 h-4" /> Enviar por e-mail</Button>
+                  )}
+                  {/* A mesma janela da central de notas: "só a nota" ou "a nota e a venda" */}
+                  {pode("financeiro", "cancelarNfse") && (
+                    <Button variant="secondary" size="sm" onClick={() => abrirCancelamentoNfse(n.id)} data-acao="cancelar-nota"><Ban className="w-4 h-4" /> {pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</Button>
                   )}
                 </span>
               </div>
@@ -287,6 +296,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
           onEmitido={() => { setEmitindo(false); setRodadas(0); void carregar(); }}
         />
       )}
+      {pode("financeiro", "cancelarNfse") && dados.notas.some((n) => n.status === "CONCLUIDO") && <CancelarNfse onMudou={() => { void carregar(); router.refresh(); }} />}
       {enviarEmail && <EnviarNotaPorEmailModal notaId={enviarEmail} onFechar={() => setEnviarEmail(null)} />}
     </section>
   );
@@ -366,6 +376,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const semeado = useRef(false);
   // Os e-mails que vão receber a nota (guardados nela para o "Enviar por e-mail"; não vão ao PlugNotas)
   const [emails, setEmails] = useState<string[]>([]);
+  const [rps, setRps] = useState(rpsInicial);
 
   const carregar = useCallback(async () => {
     try {
@@ -428,7 +439,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       const discriminacoes = Object.fromEntries(previa.grupos.map((g) => [g.chave, discRef.current[g.chave] ?? g.discriminacao]));
       const r = await fetch("/api/fiscal/notas", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ medicaoId, origem, ordemServicoId: ordemServicoId ?? null, discriminacoes, emails }),
+        body: JSON.stringify({ medicaoId, origem, ordemServicoId: ordemServicoId ?? null, discriminacoes, emails, rps: rpsParaEnviar(rps) }),
       });
       const d = await r.json().catch(() => null);
       if (r.ok) { onEmitido(); return; }
@@ -440,7 +451,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const n = previa?.grupos.length ?? 0;
   const textoDe = (g: Grupo) => disc[g.chave] ?? g.discriminacao;
   const discInvalida = previa?.grupos.some((g) => { const t = textoDe(g).trim(); return !t || t.length > MAX_DISCRIMINACAO; }) ?? false;
-  const bloqueado = !previa || previa.pendencias.length > 0 || n === 0 || discInvalida;
+  const bloqueado = !previa || previa.pendencias.length > 0 || n === 0 || discInvalida || !!erroDoRps(rps);
   const rascunhoInvalido = previa?.grupos.some((g) => textoDe(g).length > MAX_TEXTO_RASCUNHO) ?? false;
 
   const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
@@ -508,6 +519,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                   <CampoNota rotulo="Data de emissão">{formatarData(new Date())}</CampoNota>
                   <CampoNota rotulo="Notas a emitir">{n}</CampoNota>
                 </div>
+                <CamposRps valor={rps} onChange={setRps} somenteVer={somenteVer} />
               </BlocoNota>
 
               {t && (

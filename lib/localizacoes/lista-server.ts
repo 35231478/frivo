@@ -16,11 +16,14 @@ export const ORDEM_LOCALIZACOES: MapaOrdem = {
   cidade: (d) => ({ cidade: { sort: d, nulls: "last" } }),
   equipamentos: (d) => ({ equipamentos: { _count: d } }),
 };
-const ORDEM_PADRAO = [{ nome: "asc" }];
+/** Sem coluna escolhida, as mais novas primeiro, como no Field */
+const ORDEM_PADRAO = [{ criadoEm: "desc" }];
 
 export interface LinhaLocalizacao {
   id: string; nome: string; ativo: boolean; principal: boolean;
   clienteId: string; cliente: string;
+  /** O endereço da logo do cliente; sem logo, null (a tela mostra as iniciais) */
+  clienteLogo: string | null;
   endereco: string | null; cidade: string | null;
   contato: string | null; telefone: string | null;
   equipamentos: number;
@@ -83,12 +86,17 @@ export async function carregarLocalizacoes(empresaId: string, sp: ParamsUrl, { t
     where, orderBy: ordemPrisma(lerOrdem(sp, ORDEM_LOCALIZACOES), ORDEM_LOCALIZACOES, ORDEM_PADRAO) as Prisma.UnidadeOrderByWithRelationInput[], ...(tudo ? {} : janela(pagina, porPagina)),
     select: {
       id: true, nome: true, ativo: true, principal: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, telefone: true, cnpj: true, criadoEm: true,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, ativo: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, ativo: true, atualizadoEm: true } },
       contatoResponsavel: { select: { nome: true, telefone: true, whatsapp: true, ativo: true } },
       // Só os ativos: o mesmo número da aba Vínculos do local
       _count: { select: { equipamentos: { where: { ativo: true } } } },
     },
   });
+  // Só quem tem logo, e só para a página da tela: a imagem vem por /api/clientes/[id]/logo, como na lista de Clientes
+  const comLogo = tudo || !locais.length ? [] : await prisma.cliente.findMany({
+    where: { empresaId, id: { in: [...new Set(locais.map((u) => u.cliente.id))] }, logo: { startsWith: "data:image/" }, NOT: { logo: { startsWith: "data:image/heic" } } }, select: { id: true },
+  });
+  const temLogo = new Set(comLogo.map((c) => c.id));
   return {
     total, pagina, porPagina,
     linhas: locais.map((u) => {
@@ -96,6 +104,7 @@ export async function carregarLocalizacoes(empresaId: string, sp: ParamsUrl, { t
       return {
         id: u.id, nome: u.nome, ativo: u.ativo && u.cliente.ativo, principal: u.principal,
         clienteId: u.cliente.id, cliente: (u.cliente.nomeFantasia ?? "").trim() || u.cliente.nome,
+        clienteLogo: temLogo.has(u.cliente.id) ? `/api/clientes/${u.cliente.id}/logo?v=${u.cliente.atualizadoEm.getTime()}` : null,
         endereco: enderecoCurto(u), cidade: [u.cidade, u.estado].filter(Boolean).join("/") || null,
         contato: contato?.nome ?? null, telefone: u.telefone || contato?.telefone || contato?.whatsapp || null,
         equipamentos: u._count.equipamentos, documento: u.cnpj, criadoEm: u.criadoEm.toISOString(),

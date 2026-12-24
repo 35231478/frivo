@@ -7,7 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
-import { COOKIE_PAINEL, prefPadrao, serializarPreferencia, type BlocoId, type PainelId } from "@/lib/dashboard/blocos";
+import { COOKIE_PAINEL, ordemParaGuardar, serializarPreferencia, type BlocoId, type PainelId } from "@/lib/dashboard/blocos";
 
 interface Item { id: BlocoId; titulo: string; descricao: string }
 
@@ -49,8 +49,7 @@ export function PersonalizarDashboard({ painel, blocos, ocultosIniciais }: { pai
 
   function salvar() {
     // Guarda a ordem completa (inclui blocos de outros perfis na posição padrão)
-    const meus = lista.map((b) => b.id);
-    const ordem = [...meus, ...prefPadrao(painel).ordem.filter((id) => !meus.includes(id))];
+    const ordem = ordemParaGuardar(painel, lista.map((b) => b.id));
     gravar(serializarPreferencia({ ordem, ocultos: [...ocultos] }));
   }
 

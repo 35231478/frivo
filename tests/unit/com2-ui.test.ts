@@ -130,6 +130,8 @@ describe("Configurações › Comissões (COM-2)", () => {
     await clicar($("[data-salvar-config-comissao]"));
     expect(chamadas.find((c) => c.metodo === "PUT")).toEqual({ url: "/api/comissoes", metodo: "PUT", corpo: {
       quando: "RECEBIMENTO", liquidaImpostos: false, vencimentoTipo: "DIA_UTIL", vencimentoDia: 5, executorQuando: "ACEITE", retornoDias: 45, tiposRetorno: ["toPrev"],
+      // 41ª volta: vai junto o que a tela abriu, para conferir se outra pessoa mudou
+      antes: { quando: "RECEBIMENTO", liquidaImpostos: false, vencimentoTipo: "DIA_UTIL", vencimentoDia: 5, executorQuando: "CONCLUSAO_OS", retornoDias: 30, tiposRetorno: ["toCorr"] },
     } });
     // desmarcar todos: o aviso
     await clicar($("[data-tipo-retorno='toPrev']"));

@@ -96,18 +96,23 @@ export function desdeQuando(iso: string | null | undefined, agora: number = agor
   return `desde ${String(a.dia).padStart(2, "0")}/${String(a.mes + 1).padStart(2, "0")}`;
 }
 
+const comecoMinusculo = (t: string) => (/^[A-ZÀ-Ý]{2}/.test(t) ? t : t.charAt(0).toLocaleLowerCase("pt-BR") + t.slice(1));
+
 /**
  * O motivo dentro da frase: "Pausada por chuva/condição do local", "Pausada por cliente ausente". O que já é uma
  * situação ("Aguardando aprovação do cliente") entra depois da vírgula: "Pausada, aguardando aprovação do cliente".
- * Sigla (duas maiúsculas no começo) fica como está.
+ * Sigla (duas maiúsculas no começo) fica como está. O motivo "Outro" traz o que o técnico escreveu ("Pausada: aparelho
+ * retirado para limpeza na oficina"): no dia seguinte, "outro motivo" não dizia nada.
  */
-export function textoPausada(motivo: string | null | undefined): string {
+export function textoPausada(motivo: string | null | undefined, escrito?: string | null): string {
   const m = (motivo ?? "").trim().replace(/\.+$/, "");
   if (!m) return "Pausada";
   // 23/12: o motivo "Outro" virava "Pausada por outro", que se lê como outra pessoa
-  if (/^outros?( motivos?)?$/i.test(m)) return "Pausada por outro motivo";
-  const sigla = /^[A-ZÀ-Ý]{2}/.test(m);
-  const minuscula = sigla ? m : m.charAt(0).toLocaleLowerCase("pt-BR") + m.slice(1);
+  if (/^outros?( motivos?)?$/i.test(m)) {
+    const texto = (escrito ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "");
+    return texto ? `Pausada: ${comecoMinusculo(texto)}` : "Pausada por outro motivo";
+  }
+  const minuscula = comecoMinusculo(m);
   if (/^aguardando\b/i.test(m)) return `Pausada, ${minuscula}`;
   return `Pausada por ${minuscula}`;
 }
@@ -118,13 +123,13 @@ export function textoPausada(motivo: string | null | undefined): string {
  * desde 06/12" (ou "Começou em 06/12" sem a hora do início).
  */
 export function linhaParado(
-  c: { pausa?: { motivo: string; inicio: string } | null; iniciadaEm?: string | null; dia?: string | null },
+  c: { pausa?: { motivo: string; inicio: string; observacao?: string | null } | null; iniciadaEm?: string | null; dia?: string | null },
   pausada: boolean,
   agora: number = agoraMs(),
 ): { texto: string; pausada: boolean } {
   if (pausada && c.pausa) {
     const desde = desdeQuando(c.pausa.inicio, agora);
-    return { texto: desde ? `${textoPausada(c.pausa.motivo)} · ${desde}` : textoPausada(c.pausa.motivo), pausada: true };
+    return { texto: desde ? `${textoPausada(c.pausa.motivo, c.pausa.observacao)} · ${desde}` : textoPausada(c.pausa.motivo, c.pausa.observacao), pausada: true };
   }
   if (pausada) return { texto: "Pausada", pausada: true };
   const desde = desdeQuando(c.iniciadaEm, agora);

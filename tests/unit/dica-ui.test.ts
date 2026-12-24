@@ -202,3 +202,29 @@ describe("atalho `dica` nos componentes-base", () => {
     expect(nomes).toEqual([["Ajuda: Tributação", "Regras do ISS."], ["Ajuda: Emitente", "Dados que saem na nota."], ["Ajuda: Dados fiscais", "Emissão de NFS-e."]]);
   });
 });
+
+describe("no formulário, só com o teclado", () => {
+  const tela = () => createElement("div", { role: "dialog" },
+    createElement(Dica, { texto: "Da janela", rotulo: "Janela" }),
+    createElement(FormField, { label: "Categoria", dica: "Do campo", children: createElement("input", { id: "com" }) }),
+    createElement(FormField, { label: "Descrição", children: createElement("input", { id: "sem" }) }));
+  const f1 = (id: string) => disparar(document.getElementById(id)!, "keydown", { key: "F1" });
+
+  it("o Tab não para no ⓘ; fora do formulário, para", async () => {
+    await montar(tela());
+    expect([...caixa.querySelectorAll("[data-dica]")].map((b) => (b as HTMLElement).tabIndex)).toEqual([-1, -1]);
+    act(() => root.unmount()); caixa.remove();
+    await montar(createElement(Dica, { texto: "x" }));
+    expect(botao().tabIndex).toBe(0);
+  });
+  it("F1 abre a dica do campo e, sem ela, a da janela; o Tab fecha", async () => {
+    await montar(tela());
+    const [janela, campo] = [...caixa.querySelectorAll<HTMLButtonElement>("[data-dica]")];
+    await f1("com");
+    expect([aberta(janela), aberta(campo)]).toEqual([false, true]);
+    await disparar(document.getElementById("com")!, "keydown", { key: "Tab" });
+    expect(aberta(campo)).toBe(false);
+    await f1("sem");
+    expect([aberta(janela), aberta(campo)]).toEqual([true, false]);
+  });
+});

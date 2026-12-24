@@ -160,6 +160,13 @@ function travaDoValor(c: ContaGestao): string | null {
   return temDocumentoFiscal(c.notas) ? "Valor da nota fiscal emitida." : null;
 }
 
+/**
+ * A conta e a forma da recebida são as da baixa: trocar só no lançamento dizia "atualizada" e o dinheiro continuava na
+ * conta errada (Extrato, saldo e fluxo). O caminho é estornar e informar de novo, com o rastro das duas baixas.
+ */
+export const MSG_TROCAR_CONTA_DA_BAIXA = "Para trocar a conta ou a forma, estorne o recebimento e informe de novo.";
+export const travaDaBaixa = (c: { status: string }): string | null => (c.status === "RECEBIDO" ? MSG_TROCAR_CONTA_DA_BAIXA : null);
+
 /* ───────── Repetir lançamento (PR 4): editar e cancelar com alcance ───────── */
 
 /**
@@ -229,7 +236,7 @@ export const ROTULO_EVENTO_CR: Record<string, string> = {
   CRIADA: "Criada", EDITADA: "Editada", RECEBIDA: "Recebimento informado", CANCELADA: "Cancelada", DESCANCELADA: "Reaberta", EXCLUIDA: "Excluída",
   BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", BOLETO_PAGO_ENCERRADA: "Boleto pago no banco, sem baixa", BOLETO_VENCIMENTO: "Vencimento do boleto alterado", COBRANCA_ENVIADA: "Cobrança enviada",
   FATURADA: "Faturada", REABERTA: "Voltou a ser previsão", RETENCOES: "Retenções",
-  PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", REAJUSTADA: "Parcelas reajustadas",
+  PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", TARIFA_LANCADA: "Tarifa do banco lançada", TARIFA_RETIRADA: "Tarifa do banco retirada", REAJUSTADA: "Parcelas reajustadas",
   PERDA: "Marcada como perda", PERDA_REVERTIDA: "Perda revertida", ESTORNADA: "Recebimento estornado",
   RENEGOCIADA: "Renegociada", RENEGOCIACAO: "Renegociação", RENEGOCIACAO_DESFEITA: "Renegociação desfeita",
   // PR 5: os anexos da conta (o detalhe é o nome do arquivo)

@@ -24,6 +24,8 @@ import {
   PARAMS_FILTROS_SOLICITACOES, ROTULO_SITUACAO_SOLICITACAO, SITUACOES_SOLICITACAO, lerSituacaoSolicitacao,
   type SituacaoSolicitacao, type SolicitacaoDaLista,
 } from "@/lib/solicitacoes-lista";
+import { etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
+import { soAtivos } from "@/lib/listagem/ativo-ou-escolhido";
 
 const ROTA = "/solicitacoes";
 const AJUDA = "Os pedidos dos clientes pelo portal, pelo QR Code e pelo WhatsApp. Aceitar agenda a OS; recusar cancela, com o motivo.";
@@ -35,9 +37,6 @@ const VAZIO: Record<(typeof ABAS)[number], string> = {
 };
 const ICONE_CANAL: Record<string, typeof Headset> = { "QR Code": QrCode, WhatsApp: MessageCircle };
 
-const rotuloDe = (opcoes: OpcaoBusca[], v: string) => opcoes.find((o) => o.value === v)?.label ?? v;
-/** Os nomes de um filtro de várias escolhas (os valores vêm separados por vírgula) */
-const rotulosDe = (opcoes: OpcaoBusca[], valor: string) => valor.split(",").filter(Boolean).map((v) => rotuloDe(opcoes, v)).join(", ");
 const Selo = ({ s }: { s: SituacaoSolicitacao }) => <StatusPill tom={TOM[s]} tamanho="sm" data-situacao-solicitacao={s}>{ROTULO_SITUACAO_SOLICITACAO[s]}</StatusPill>;
 
 /** O cartão da lista, como no Field: número e data, cliente, endereço e situação */
@@ -122,6 +121,7 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
   veConversas: boolean;
 }) {
   const router = useRouter();
+  const { pode } = usePermissoes();
   const sp = useSearchParams();
   const get = (k: string) => sp.get(k) ?? "";
   const [pendente, startTransition] = useTransition();
@@ -129,13 +129,15 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
   // Abrir é na hora (os dados já vieram com a lista); o endereço acompanha, para o link e o recarregar
   const [abertaId, setAbertaId] = useState(naUrl);
   useEffect(() => { setAbertaId(naUrl); }, [naUrl]);
-  const [aceitando, setAceitando] = useState(false);
+  // ?aceitar=1 (a conversa do WhatsApp, 24/12): chega com o aceite aberto
+  const [aceitando, setAceitando] = useState(() => get("aceitar") === "1");
   const aberta = linhas.find((s) => s.id === abertaId) ?? (doLink?.id === abertaId ? doLink : null);
 
   function setParams(updates: Record<string, string | null>) {
     const novo = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(updates)) { if (v) novo.set(k, v); else novo.delete(k); }
     // Trocar de aba, filtro ou página fecha a aberta
+    novo.delete("aceitar");
     if (!("id" in updates)) novo.delete("id");
     if (!("pagina" in updates) && !("id" in updates)) novo.delete("pagina");
     const q = novo.toString();
@@ -148,8 +150,8 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
   const situacao = lerSituacaoSolicitacao(get("situacao"));
   const filtros: FiltroDef[] = [
     { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={setParams} placeholder="O número da solicitação ou parte dele" rotulo="Identificador" /> },
-    { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
-    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotulosDe(opcoes.tiposOs, get("tipoOsId"))}`,
+    { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => etiquetaDeCadastro("Cliente", get("clienteId"), opcoes.clientes), render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
+    { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => etiquetaDeCadastro("Tipo de OS", get("tipoOsId"), opcoes.tiposOs),
       render: () => <FiltroEscolhas opcoes={opcoes.tiposOs} valor={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v })} rotulo="Tipo de OS" /> },
     { id: "recebida", label: "Data de abertura", params: ["de", "ate"], etiqueta: () => textoIntervalo("Abertura", get("de"), get("ate"), isoParaBr), render: () => (
       <div className="grid grid-cols-2 gap-2">
@@ -157,12 +159,12 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
         <label className="flex flex-col gap-1 text-xs text-ink-muted">Até<InputData value={get("ate")} onChange={(v) => setParams({ ate: v || null })} aria-label="Aberta até" /></label>
       </div>
     ) },
-    { id: "responsavelId", label: "Responsável", params: ["responsavelId"], etiqueta: () => `Responsável: ${rotuloDe(opcoes.responsaveis, get("responsavelId"))}`, render: () => <BuscaSelect value={get("responsavelId")} onChange={(v) => setParams({ responsavelId: v || null })} options={opcoes.responsaveis} placeholder="Todos" /> },
+    { id: "responsavelId", label: "Responsável", params: ["responsavelId"], etiqueta: () => etiquetaDeCadastro("Responsável", get("responsavelId"), opcoes.responsaveis), render: () => <BuscaSelect value={get("responsavelId")} onChange={(v) => setParams({ responsavelId: v || null })} options={opcoes.responsaveis} placeholder="Todos" /> },
   ];
   const filtrado = PARAMS_FILTROS_SOLICITACOES.some((k) => get(k) !== "");
   const limpar = () => setParams(Object.fromEntries(PARAMS_FILTROS_SOLICITACOES.map((k) => [k, null])));
   const doEndereco = new URLSearchParams(sp.toString());
-  for (const k of ["id", "pagina", "por"]) doEndereco.delete(k);
+  for (const k of ["id", "aceitar", "pagina", "por"]) doEndereco.delete(k);
 
   return (
     <div className="space-y-3" data-pagina-solicitacoes>
@@ -196,7 +198,7 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
         </section>
         <section aria-label="Solicitação aberta" className={cn("min-w-0 min-h-0 flex flex-col", !aberta && "max-lg:hidden")}>
           {!aberta ? <div className="m-auto"><PrimeiraVez icone={Inbox} frase="Nenhuma solicitação selecionada" texto="Os detalhes da solicitação escolhida na lista aparecem aqui." data-nenhuma-selecionada /></div>
-            : aceitando ? <AceitarNaGaveta id={aberta.id} tiposOs={opcoes.tiposOs.map((t) => ({ id: t.value, nome: t.label }))} onVoltar={() => setAceitando(false)} onAceito={tratada} />
+            : aceitando && aberta.situacao === "PENDENTE" && pode("ordens", "editar") ? <AceitarNaGaveta id={aberta.id} tiposOs={soAtivos(opcoes.tiposOs).map((t) => ({ id: t.value, nome: t.label }))} onVoltar={() => setAceitando(false)} onAceito={tratada} />
               : <Detalhe s={aberta} veConversas={veConversas} onAceitar={() => setAceitando(true)} onRecusada={tratada} onVoltar={() => abrir(null)} />}
         </section>
       </div>

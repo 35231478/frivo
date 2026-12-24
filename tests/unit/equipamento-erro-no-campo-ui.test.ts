@@ -49,11 +49,11 @@ const GRAVADO = {
 };
 
 describe("equipamento: erro no campo", () => {
-  it("novo e vazio: marca os quatro que faltam, foca o primeiro e não grava", async () => {
+  it("novo e vazio: marca os dois que faltam, foca o primeiro e não grava", async () => {
     await montar();
     await salvar("Cadastrar equipamento");
-    expect(comErro()).toEqual(["tipo", "marca", "modelo", "clienteId"]);
-    expect(txt(campo("marca"))).toContain("Informe a marca.");
+    expect(comErro()).toEqual(["tipo", "clienteId"]); // marca e modelo podem esperar a visita (#1860)
+    expect(txt(campo("tipo"))).toContain("Escolha o tipo de equipamento.");
     expect(campo("tipo")!.contains(document.activeElement)).toBe(true);
     expect(gravou).toEqual([]);
   });
@@ -61,20 +61,17 @@ describe("equipamento: erro no campo", () => {
   it("o erro some ao corrigir o campo, e só o dele", async () => {
     await montar();
     await salvar("Cadastrar equipamento");
-    const i = campo("marca")!.querySelector("input")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(i, "LG");
-      i.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await act(async () => { campo("tipo")!.querySelector<HTMLElement>('[role="combobox"]')!.click(); });
+    await act(async () => { document.querySelector<HTMLElement>('[role="option"]')!.click(); });
     await esperar();
-    expect(comErro()).toEqual(["tipo", "modelo", "clienteId"]);
+    expect(comErro()).toEqual(["clienteId"]);
   });
 
   it("na edição, o erro de outra aba abre a aba dele", async () => {
-    await montar({ initialData: { ...GRAVADO, marca: "" }, abaInicial: "tecnicos" });
+    await montar({ initialData: { ...GRAVADO, tipo: "" }, abaInicial: "tecnicos" });
     await salvar("Salvar");
     expect(txt(document.querySelector('[role="tab"][aria-selected="true"]'))).toBe("Identificação");
-    expect(comErro()).toEqual(["marca"]);
+    expect(comErro()).toEqual(["tipo"]);
     expect(gravou).toEqual([]);
   });
 

@@ -96,9 +96,9 @@ async function prepararTroca(i: z.infer<typeof entradaTroca>, ctx: ContextoIA): 
   }, "Trocar técnico da visita", [
     linhaDaOs(os),
     `Visita: ${t(visita.titulo, 80)}, ${quandoVisita(visita)}`,
-    `Entra: ${novo.nome}`,
-    `Sai: ${sai?.nome ?? "ninguém (a visita não tinha técnico)"}`,
-    ...(ficam.length ? [`Continua: ${ficam.map((x) => x.nome).join(", ")}`] : []),
+    ...(ficam.length
+      ? [`Entra: ${novo.nome}`, `Sai: ${sai!.nome}`, `Continua: ${ficam.map((x) => x.nome).join(", ")}`]
+      : [`Quem executa: ${novo.nome} (antes: ${sai?.nome ?? "sem técnico"})`]),
   ], avisos, registroDaOs(os));
 }
 
@@ -167,6 +167,7 @@ async function prepararCancelamento(i: z.infer<typeof entradaCancelar>, ctx: Con
     linhaDaOs(os),
     `Visita: ${t(visita.titulo, 80)}, ${quandoVisita(visita)}`,
     `Quem iria: ${nomesDe(executores(visita))}`,
+    "Situação: Cancelada (antes: Agendada)",
     `Motivo: ${t(i.motivo, 160) ?? "não informado"}`,
   ], await consequencias(os, visita.id, ctx.empresaId), registroDaOs(os));
 }

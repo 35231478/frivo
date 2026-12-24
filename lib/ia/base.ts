@@ -3,17 +3,22 @@
  * texto e a LISTA que volta com links (Fase 1). Fica aqui, e não em lib/ia/ferramentas, para as ferramentas de cada
  * área (lib/ia/ferramentas-*.ts) usarem sem importar umas às outras.
  */
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { filtroOrdens } from "@/lib/escopo/proprios";
+import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
+import { atividadesDoTecnico } from "@/lib/tecnico/atividades-do-tecnico";
+import { emModoTecnico } from "@/lib/tecnico/modo";
 
 export interface ContextoIA {
   empresaId: string;
   usuarioId: string;
   permissoes: Permissoes;
   role?: string;
+  /** O cadastro de colaborador ligado ao login (o da sessão). No app, só as OS com atividade dele existem; sem ele, nenhuma */
+  tecnicoId?: string | null;
   agora?: Date;
   /** Loja de Módulos: os módulos que a empresa desligou — ferramenta de módulo desligado nem é oferecida à IA */
   desligados?: ModulosDesligados | null;
@@ -36,8 +41,12 @@ export interface Ferramenta<S extends z.ZodTypeAny = z.ZodTypeAny> {
   executar: (input: z.infer<S>, ctx: ContextoIA) => Promise<unknown>;
 }
 
-/** O perfil técnico (o app de campo): não vê valor nem telefone de cliente (regra da Fase 1) */
-export const ehTecnico = (ctx: Pick<ContextoIA, "role">) => ctx.role === "TECNICO";
+/** Quem está no app de campo (a mesma regra que leva ao app, lib/tecnico/modo): não vê valor nem telefone de cliente */
+export const ehTecnico = (ctx: Pick<ContextoIA, "role"> & Partial<Pick<ContextoIA, "permissoes" | "tecnicoId">>) => emModoTecnico(ctx);
+
+/** As áreas que o app de campo mostra. O resto é do escritório: não abre no app, então a IA também não conta */
+const AREAS_DO_APP: readonly string[] = ["ordens", "equipamentos", "calendario"];
+export const foraDoApp = (f: Pick<Ferramenta, "exige" | "mostraValores">) => !!f.mostraValores || !f.exige.length || f.exige.some(([m]) => !AREAS_DO_APP.includes(m));
 
 export { hrefInterno, lista, listasDosResultados, type ItemListaIA, type ListaIA, type Unidade } from "@/lib/ia/lista";
 
@@ -46,8 +55,19 @@ export const podeCtx = (ctx: ContextoIA, modulo: string, acao: Acao = "visualiza
   pode(ctx.permissoes, modulo, acao, ctx.role) && !permissaoDeModuloDesligado(ctx.desligados, modulo, acao);
 export const verFinanceiro = (ctx: ContextoIA) => podeCtx(ctx, "financeiro", "visualizar");
 
-/** COM-1: "Ver só os próprios" em OS — o assistente só conta e mostra as OS do escopo de quem pergunta */
-export const escopoOs = (ctx: ContextoIA) => filtroOrdens({ id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes });
+/** No app, só as atividades da pessoa (sem colaborador ligado, nenhuma); no escritório, sem limite */
+export const escopoAtividades = (ctx: ContextoIA): Prisma.AtividadeOsWhereInput =>
+  (!ehTecnico(ctx) ? {} : ctx.tecnicoId ? atividadesDoTecnico(ctx.tecnicoId) : { id: { in: [] } });
+
+/** A ficha do equipamento conta o que todos fizeram nele, também no app: vale só o "Ver só os próprios" */
+export const escopoOsDaFicha = (ctx: ContextoIA): Prisma.OrdemServicoWhereInput => filtroOrdens({ id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes });
+
+/** As OS que existem para quem pergunta: COM-1 ("Ver só os próprios") e, no app, só as que têm atividade da pessoa */
+export const escopoOs = (ctx: ContextoIA): Prisma.OrdemServicoWhereInput =>
+  comEscopo<Prisma.OrdemServicoWhereInput>(escopoOsDaFicha(ctx), ehTecnico(ctx) ? { atividades: { some: escopoAtividades(ctx) } } : {});
+
+/** Os clientes que a pessoa pode ver pelo nome: o técnico, só os das OS do escopo dele; os outros perfis já filtram por cliente na tela */
+export const clientesVisiveis = (ctx: ContextoIA): Prisma.ClienteWhereInput => (ehTecnico(ctx) ? { ordensServico: { some: escopoOs(ctx) } } : {});
 
 /** Corta textos vindos do banco (o modelo recebe só o necessário; reduz superfície de injeção). */
 export const t = (s: string | null | undefined, max = 300) => (s == null ? null : s.length > max ? `${s.slice(0, max)}…` : s);

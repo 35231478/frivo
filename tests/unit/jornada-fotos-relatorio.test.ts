@@ -35,7 +35,7 @@ const bloco = () => {
     { url: "/f/serp.jpg", legenda: "", item: "Limpeza da serpentina evaporadora" },
   ] };
 };
-const html = (recolher: boolean) => renderToStaticMarkup(createElement(BlocoEquip, { b: bloco(), checklist: true, fotos: true, recolher }));
+const html = (recolher: boolean) => renderToStaticMarkup(createElement(BlocoEquip, { b: bloco(), checklist: true, fotos: true, modo: recolher ? "verMais" : "aberto" }));
 
 describe("Jornada 20/12: fotos no link do relatório", () => {
   it("com o Ver mais, as fotos ficam de fora (visíveis); só o resto do formulário fica recolhido", () => {

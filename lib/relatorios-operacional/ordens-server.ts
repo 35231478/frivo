@@ -13,6 +13,7 @@ import { SEM_TIPO, VARIOS_TIPOS, type RecorteLista } from "./abas";
 import { faixaCortada, type Faixa } from "./atividades";
 import { faixaDoPeriodo, whereOs, whereOsDosColaboradores, whereTiposDaOs, type ContextoRelatorio } from "./contexto";
 import { seriesDoPeriodo, type SerieGrafico } from "./grafico";
+import { tiposPorNome } from "./tipos-mesmo-nome-server";
 
 export interface PainelOrdens {
   abertas: number; concluidas: number;
@@ -40,19 +41,19 @@ export interface OsLida { id: string; em: Date | null; tipo: string }
 
 /** As OS de uma lista, da mais nova para a mais antiga, com o tipo de cada uma */
 async function lerOrdens(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em">): Promise<OsLida[]> {
-  const lidas = await lerListaInteira((j) => prisma.ordemServico.findMany({
+  const [lidas, nomes] = await Promise.all([lerListaInteira((j) => prisma.ordemServico.findMany({
     where: whereOrdens(ctx, r), orderBy: { id: "asc" }, select: { id: true, chamadoAbertoEm: true, criadoEm: true, dataConclusao: true, tipoOsId: true }, ...j,
-  }), 20_000);
+  }), 20_000), tiposPorNome(ctx.empresaId)]);
   // Só as sem tipo próprio olham as atividades
   const semTipo = lidas.filter((o) => !o.tipoOsId).map((o) => o.id);
   const tipos = new Map<string, Set<string>>();
   for (let i = 0; i < semTipo.length; i += 5000) {
     for (const g of await prisma.atividadeOs.groupBy({
       by: ["ordemServicoId", "tipoOsId"], where: { empresaId: ctx.empresaId, ordemServicoId: { in: semTipo.slice(i, i + 5000) }, status: { not: "CANCELADA" }, tipoOsId: { not: null } },
-    })) { const s = tipos.get(g.ordemServicoId); if (s) s.add(g.tipoOsId!); else tipos.set(g.ordemServicoId, new Set([g.tipoOsId!])); }
+    })) { const s = tipos.get(g.ordemServicoId), t = nomes.chaveDe(g.tipoOsId!); if (s) s.add(t); else tipos.set(g.ordemServicoId, new Set([t])); }
   }
   const tipoDe = (id: string) => { const t = tipos.get(id); return !t ? SEM_TIPO : t.size > 1 ? VARIOS_TIPOS : [...t][0]; };
-  return lidas.map((o) => ({ id: o.id, em: r.lista === "os-concluidas" ? o.dataConclusao : o.chamadoAbertoEm ?? o.criadoEm, tipo: o.tipoOsId ?? tipoDe(o.id) }))
+  return lidas.map((o) => ({ id: o.id, em: r.lista === "os-concluidas" ? o.dataConclusao : o.chamadoAbertoEm ?? o.criadoEm, tipo: o.tipoOsId ? nomes.chaveDe(o.tipoOsId) : tipoDe(o.id) }))
     .sort((a, b) => (b.em?.getTime() ?? 0) - (a.em?.getTime() ?? 0) || a.id.localeCompare(b.id));
 }
 
@@ -64,15 +65,15 @@ export async function painelOrdens(ctx: ContextoRelatorio): Promise<PainelOrdens
   ]);
   const porTipo = new Map<string, number>();
   for (const o of abertas) porTipo.set(o.tipo, (porTipo.get(o.tipo) ?? 0) + 1);
-  const nomes = await prisma.tipoOs.findMany({ where: { empresaId: ctx.empresaId, id: { in: [...porTipo.keys()] } }, select: { id: true, nome: true } });
-  const nomeDe = new Map([[SEM_TIPO, "Sem tipo"], [VARIOS_TIPOS, "Mais de um tipo"], ...nomes.map((t) => [t.id, t.nome] as const)]);
+  const nomes = await tiposPorNome(ctx.empresaId);
+  const nomeDe = (id: string) => (id === SEM_TIPO ? "Sem tipo" : id === VARIOS_TIPOS ? "Mais de um tipo" : nomes.nomeDe(id) ?? "Tipo excluído");
   const [serieAbertas, serieConcluidas] = seriesDoPeriodo(ctx.filtros.periodo.dias, [
     { dias: abertas.map((o) => chaveDiaBR(o.em!)), valorDe: (is) => is.length },
     { dias: concluidas.flatMap((o) => (o.dataConclusao ? [chaveDiaBR(o.dataConclusao)] : [])), valorDe: (is) => is.length },
   ]);
   return {
     abertas: abertas.length, concluidas: concluidas.length, atrasadas, serieAbertas, serieConcluidas,
-    porTipo: [...porTipo].map(([id, quantas]) => ({ id, nome: nomeDe.get(id) ?? "Tipo excluído", quantas })).sort((a, b) => b.quantas - a.quantas || a.nome.localeCompare(b.nome, "pt-BR")),
+    porTipo: [...porTipo].map(([id, quantas]) => ({ id, nome: nomeDe(id), quantas })).sort((a, b) => b.quantas - a.quantas || a.nome.localeCompare(b.nome, "pt-BR")),
   };
 }
 

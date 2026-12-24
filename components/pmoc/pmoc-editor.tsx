@@ -12,7 +12,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Activity, FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
-  CalendarPlus, ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen,
+  CalendarPlus, ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen, UserCheck, MapPin,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
@@ -21,7 +21,7 @@ import { PmocCancelarFuturas, type ContextoFuturas } from "@/components/pmoc/pmo
 import { cn } from "@/lib/utils";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
-import { formatarCapacidade, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
+import { formatarCapacidade, rotuloTipoEquipamento, nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
@@ -42,20 +42,23 @@ import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { copiarPmoc } from "@/components/pmoc/pmoc-copiar-botao";
 import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
 import { PmocProrrogar } from "@/components/pmoc/pmoc-prorrogar";
+import { ResponsaveisDoPlano, TrocarRt } from "@/components/pmoc/trocar-rt";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
+import { CumpridoPorLocal, DocumentoPorLocal } from "@/components/pmoc/documento-por-local";
 import { MesesAlterados, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocAcompanhamento, type DestinoNumero } from "@/components/pmoc/pmoc-acompanhamento";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
 import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
-import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, dataBR, errosPublicacao, hojeISO, locaisDoPlano, pmocSchema, resumoDosLocais, serializarPmoc, situacaoNoPlano, situacaoPmoc, dataISO } from "@/lib/pmoc";
+import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, dataBR, errosPublicacao, hojeISO, locaisDoPlano, pmocSchema, resumoDosLocais, serializarPmoc, situacaoNoPlano, situacaoPmoc, dataISO, locaisComEquipamento } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
-import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
+import { PrimeiraVez, ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
+import { temAsPalavras } from "@/lib/locais/busca";
 
 const serializar = (d: any) => serializarPmoc<PmocDados>(d);
 
@@ -111,7 +114,7 @@ function SeloNoPlano({ e, clienteId, className }: { e: EquipamentoPmoc; clienteI
 /** Quantos equipamentos o plano cobre (ativos e do mesmo cliente): a mesma conta do servidor */
 const cobertosDoPlano = (p: PmocDados) => contarCobertos(p.equipamentos.map((x) => ({ ativo: x.equipamento.ativo, unidade: x.equipamento.unidade ?? null })), p.clienteId);
 
-const rotuloEquip = (e: EquipamentoPmoc) => e.nome || `${e.marca} ${e.modelo}`.trim();
+const rotuloEquip = (e: EquipamentoPmoc) => nomeOuFabricante(e);
 // Tipo e capacidade no formato único do sistema (lib/equipamento-descricao): "48.000 BTU/h", "5 TR"
 const tipoEquip = (e: EquipamentoPmoc) => rotuloTipoEquipamento(e);
 const capacidadeEquip = (e: EquipamentoPmoc) => formatarCapacidade(e.capacidade);
@@ -279,7 +282,16 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // B2: depois de inativar, voltar para rascunho ou encurtar, o impacto nas OS futuras (e o cancelamento em lote)
   const [futuras, setFuturas] = useState<{ contexto: ContextoFuturas; apos?: string | null } | null>(null);
   // O cabeçalho: a ação que está no menu "Mais" e abre o diálogo dela
-  const [acaoMenu, setAcaoMenu] = useState<"enviar" | "renovar" | "prorrogar" | "inativar" | null>(null);
+  const [locaisVersao, setLocaisVersao] = useState(0);
+  /** Trocou o RT pela janela: a Identificação mostra o novo, sem perder o que está digitado nos outros campos */
+  async function aoTrocarRt() {
+    const r = await fetch(`/api/pmocs/${pmoc!.id}`, { cache: "no-store" }).catch(() => null), d = r?.ok ? await r.json().catch(() => null) : null;
+    if (!d) { router.refresh(); return; }
+    setPmoc(serializar(d)); setHistoricoVersao((v) => v + 1);
+    setForm((f) => ({ ...f, responsavelTecnicoId: d.responsavelTecnicoId ?? "", rtNome: d.rtNome ?? "", rtCrea: d.rtCrea ?? "", artId: d.artId ?? "", artNumero: d.artNumero ?? "" }));
+    router.refresh();
+  }
+  const [acaoMenu, setAcaoMenu] = useState<"enviar" | "renovar" | "prorrogar" | "trocar-rt" | "inativar" | "por-local" | null>(null);
 
   useEffect(() => {
     if (!form.clienteId) { setUnidades([]); return; }
@@ -380,6 +392,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // PMOC B-1: a ação principal do cabeçalho, pelo momento do plano; as outras vão para o menu "Mais"
   const encerradaEm = pmoc ? vigenciaEncerradaEm(pmoc) : null;
   // PMOC C4: os meses que já têm relatório mensal (do início do plano até o mês atual)
+  const locaisDoDocumento = pmoc ? locaisComEquipamento(pmoc) : [];
   const mesesRelatorio = pmoc ? mesesDoRelatorio(pmoc, hojeISO()) : [];
   // Enviar ao cliente pede "Editar"; quem só visualiza vê e baixa
   const podeEnviar = pode("pmoc", "editar");
@@ -436,7 +449,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               {(fechar) => (
                 <>
                   <ItemMenu id="baixar" icone={Download} href={`/api/pmocs/${pmoc.id}/documento`}>Baixar documento</ItemMenu>
+                  {locaisDoDocumento.length > 1 && <ItemMenu id="por-local" icone={MapPin} onClick={() => { fechar(); setAcaoMenu("por-local"); }}>Documentos por local</ItemMenu>}
                   {podeEnviar && principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
+                  {!somenteLeitura && pmoc.status === "PUBLICADO" && <ItemMenu id="trocar-rt" icone={UserCheck} onClick={() => { fechar(); setAcaoMenu("trocar-rt"); }}>Trocar o responsável técnico</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && (
                     <ItemMenu id="rascunho" icone={Undo2} onClick={() => { fechar(); salvar("RASCUNHO"); }}>Voltar para rascunho</ItemMenu>
                   )}
@@ -463,6 +478,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 </>
               )}
             </MenuAcoes>
+            {acaoMenu === "por-local" && <DocumentoPorLocal pmocId={pmoc.id} meses={mesesRelatorio} bloqueio={bloqueioEnvio(pmoc)} podeEnviar={podeEnviar} aoEnviar={() => setHistoricoVersao((v) => v + 1)} onFechar={() => { setAcaoMenu(null); setLocaisVersao((v) => v + 1); }} />}
             {acaoMenu === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} meses={mesesRelatorio} aoEnviar={() => setHistoricoVersao((v) => v + 1)} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "renovar" && <PmocRenovar pmocId={pmoc.id} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "prorrogar" && (
@@ -472,6 +488,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                   setAcaoMenu(null); setCiente(null); setHistoricoVersao((v) => v + 1); router.refresh();
                 }} />
             )}
+            {acaoMenu === "trocar-rt" && <TrocarRt pmocId={pmoc.id} onFechar={() => setAcaoMenu(null)} aoTrocar={() => void aoTrocarRt()} />}
             {acaoMenu === "inativar" && (
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="oculto" abrirAoMontar onFechar={() => setAcaoMenu(null)}
                 ativo={pmoc.ativo} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
@@ -549,16 +566,27 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
       {/* ── Acompanhamento: os números do plano ── */}
       {aba === "acompanhamento" && pmoc && (
-        <PmocAcompanhamento key={historicoVersao} pmocId={pmoc.id} dataInicio={pmoc.dataInicio} dataExpiracao={pmoc.dataExpiracao} onAbrir={(d) => { setDestinoNumero(d); setAba(d.aba); }} />
+        <div className="space-y-4">
+          <PmocAcompanhamento key={historicoVersao} pmocId={pmoc.id} dataInicio={pmoc.dataInicio} dataExpiracao={pmoc.dataExpiracao} onAbrir={(d) => { setDestinoNumero(d); setAba(d.aba); }} />
+          {locaisDoDocumento.length > 1 && <CumpridoPorLocal key={`locais-${locaisVersao}`} pmocId={pmoc.id} onDocumentos={() => setAcaoMenu("por-local")} />}
+        </div>
       )}
 
       {/* ── Identificação ── */}
       {aba === "identificacao" && (
         <fieldset disabled={somenteLeitura} className="bg-white border border-surface-border rounded-xl p-4 sm:p-6 space-y-6">
           <FormSection title="Dados gerais">
-            <FormField label="Nome do PMOC" required name="nome">
-              <Input aria-label="Nome do PMOC" value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex: PMOC 2026 — Hospital Santa Clara (Matriz)" />
-            </FormField>
+            <FormGrid cols={4}>
+              <FormField label="Nome do PMOC" required name="nome" className="sm:col-span-2">
+                <Input aria-label="Nome do PMOC" value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex: PMOC 2026 — Hospital Santa Clara (Matriz)" />
+              </FormField>
+              <FormField label="Data de início" required name="dataInicio" valor={form.dataInicio}>
+                <InputData aria-label="Data de início" value={form.dataInicio} onChange={(iso) => set("dataInicio", iso)} disabled={somenteLeitura} />
+              </FormField>
+              <FormField label="Data de expiração" required name="dataExpiracao" valor={form.dataExpiracao} dica="Vigente até este dia; depois vira Expirado sozinho.">
+                <InputData aria-label="Data de expiração" value={form.dataExpiracao} onChange={(iso) => set("dataExpiracao", iso)} disabled={somenteLeitura} />
+              </FormField>
+            </FormGrid>
             <FormGrid>
               <FormField label="Cliente" required name="clienteId" valor={form.clienteId}>
                 <SelectCadastroRapido
@@ -588,45 +616,37 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 {equipamentosDaObra.length === 1 ? "1 equipamento" : `${equipamentosDaObra.length} equipamentos`}{daObra?.numero ? ` da obra ${daObra.numero}` : " da obra"} {equipamentosDaObra.length === 1 ? "entra" : "entram"} no plano ao salvar.
               </p>
             )}
-            <FormGrid>
-              <FormField label="Data de início" required name="dataInicio" valor={form.dataInicio}>
-                <InputData aria-label="Data de início" value={form.dataInicio} onChange={(iso) => set("dataInicio", iso)} disabled={somenteLeitura} />
-              </FormField>
-              <FormField label="Data de expiração" required name="dataExpiracao" valor={form.dataExpiracao} dica="Vigente até este dia; depois vira Expirado sozinho.">
-                <InputData aria-label="Data de expiração" value={form.dataExpiracao} onChange={(iso) => set("dataExpiracao", iso)} disabled={somenteLeitura} />
-              </FormField>
-            </FormGrid>
           </FormSection>
 
           <FormSection title="Responsável técnico e ART">
-            {!somenteLeitura && (
-              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId}
-                dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro abaixo, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
-                <SelectCadastroRapido
-                  value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
-                  // Sem RT nenhum, o seletor mostra o estado vazio com "Cadastrar agora"; com algum, digitar à mão é uma escolha
-                  opcoes={opcoesRt.length ? [{ value: "", label: RT_MANUAL }, ...opcoesRt] : []}
-                  onChange={(v) => {
-                    const rt = rts.find((r) => r.id === v);
-                    setForm((f) => ({ ...f, responsavelTecnicoId: v, ...(rt ? { rtNome: rt.nome, rtCrea: rt.crea ?? f.rtCrea } : {}) }));
-                  }}
-                  entidade={RESPONSAVEL_TECNICO.entidade} campos={RESPONSAVEL_TECNICO.campos} campoBusca="nome"
-                  permissao={RESPONSAVEL_TECNICO.permissao} linkCadastroCompleto={RESPONSAVEL_TECNICO.link}
-                  criar={async (v) => {
-                    const t = await RESPONSAVEL_TECNICO.criar(v);
-                    setRts((l) => [...l, t].sort((a, b) => a.nome.localeCompare(b.nome)));
-                    setForm((f) => ({ ...f, responsavelTecnicoId: t.id, rtNome: t.nome, rtCrea: t.crea ?? f.rtCrea }));
-                    toast("Responsável técnico cadastrado.");
-                    return { value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) };
-                  }}
-                  edicao={form.responsavelTecnicoId ? RESPONSAVEL_TECNICO.edicao((t) => {
-                    setRts((l) => l.map((x) => (x.id === t.id ? { ...x, nome: t.nome, crea: t.crea } : x)));
-                    setForm((f) => ({ ...f, rtNome: t.nome, rtCrea: t.crea ?? f.rtCrea }));
-                  }) : undefined}
-                />
-              </FormField>
-            )}
-            <FormGrid>
+            <FormGrid cols={4}>
+              {!somenteLeitura && (
+                <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} className="sm:col-span-2"
+                  dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
+                  <SelectCadastroRapido
+                    value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
+                    // Sem RT nenhum, o seletor mostra o estado vazio com "Cadastrar agora"; com algum, digitar à mão é uma escolha
+                    opcoes={opcoesRt.length ? [{ value: "", label: RT_MANUAL }, ...opcoesRt] : []}
+                    onChange={(v) => {
+                      const rt = rts.find((r) => r.id === v);
+                      setForm((f) => ({ ...f, responsavelTecnicoId: v, ...(rt ? { rtNome: rt.nome, rtCrea: rt.crea ?? f.rtCrea } : {}) }));
+                    }}
+                    entidade={RESPONSAVEL_TECNICO.entidade} campos={RESPONSAVEL_TECNICO.campos} campoBusca="nome"
+                    permissao={RESPONSAVEL_TECNICO.permissao} linkCadastroCompleto={RESPONSAVEL_TECNICO.link}
+                    criar={async (v) => {
+                      const t = await RESPONSAVEL_TECNICO.criar(v);
+                      setRts((l) => [...l, t].sort((a, b) => a.nome.localeCompare(b.nome)));
+                      setForm((f) => ({ ...f, responsavelTecnicoId: t.id, rtNome: t.nome, rtCrea: t.crea ?? f.rtCrea }));
+                      toast("Responsável técnico cadastrado.");
+                      return { value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) };
+                    }}
+                    edicao={form.responsavelTecnicoId ? RESPONSAVEL_TECNICO.edicao((t) => {
+                      setRts((l) => l.map((x) => (x.id === t.id ? { ...x, nome: t.nome, crea: t.crea } : x)));
+                      setForm((f) => ({ ...f, rtNome: t.nome, rtCrea: t.crea ?? f.rtCrea }));
+                    }) : undefined}
+                  />
+                </FormField>
+              )}
               <FormField label="Nome do responsável técnico" name="rtNome">
                 <Input aria-label="Nome do responsável técnico" value={form.rtNome} onChange={(e) => set("rtNome", e.target.value)} placeholder="Engenheiro(a) responsável" />
               </FormField>
@@ -634,6 +654,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 <Input aria-label="Registro (CREA/CFT/CRT)" value={form.rtCrea} onChange={(e) => set("rtCrea", e.target.value)} placeholder="Ex: SP-5061234567" />
               </FormField>
             </FormGrid>
+            {pmoc?.status === "PUBLICADO" && pmoc.responsavelTecnicoId && form.responsavelTecnicoId !== pmoc.responsavelTecnicoId && (
+              <p className="text-sm text-atencao-texto" data-aviso-troca-rt>Os meses já encerrados continuam com {pmoc.rtNome || "o responsável anterior"}. Confira a ART.</p>
+            )}
             <FormGrid>
               <FormField label="ART" name="artNumero" hint="Do cadastro de ARTs do cliente">
                 <CampoArt clienteId={form.clienteId || null} artId={form.artId || null} numeroLegado={form.artId ? null : form.artNumero || null}
@@ -667,6 +690,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               )}
             </FormGrid>
           </FormSection>
+
+          {pmoc && <ResponsaveisDoPlano key={`rts-${historicoVersao}`} pmocId={pmoc.id} />}
 
           <FormSection title="Execução das OS e contrato">
             <FormGrid>
@@ -762,16 +787,19 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   const [falhou, setFalhou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [outrasUnidades, setOutrasUnidades] = useState(false);
+  const [buscaEquip, setBuscaEquip] = useState("");
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
     if (somenteLeitura) return;
-    fetch(`/api/equipamentos?clienteId=${pmoc.clienteId}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((l) => setDisponiveis(Array.isArray(l) ? l : [])).catch(() => setFalhou(true));
+    fetch(`/api/equipamentos?resumo=1&clienteId=${pmoc.clienteId}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((l) => setDisponiveis(Array.isArray(l) ? l : [])).catch(() => setFalhou(true));
   }, [pmoc.clienteId, somenteLeitura, tentativa]);
 
   const noPmoc = useMemo(() => new Set(pmoc.equipamentos.map((v) => v.equipamento.id)), [pmoc.equipamentos]);
-  const candidatos = (disponiveis ?? []).filter((e) => !noPmoc.has(e.id) && (outrasUnidades || e.unidadeId === pmoc.unidadeId));
+  const semBusca = (disponiveis ?? []).filter((e) => !noPmoc.has(e.id) && (outrasUnidades || e.unidadeId === pmoc.unidadeId));
+  // 380 equipamentos em 40 locais: acha pelo nome, TAG, tipo, setor ou local. O já marcado continua à vista
+  const candidatos = semBusca.filter((e) => selecionados.has(e.id) || temAsPalavras([rotuloEquip(e), e.marca, e.modelo, e.patrimonio, tipoEquip(e), localEquip(e), e.unidade?.nome].filter(Boolean).join(" "), buscaEquip));
   const daUnidade = (disponiveis ?? []).filter((e) => !noPmoc.has(e.id) && e.unidadeId === pmoc.unidadeId);
 
   async function adicionar(ids: string[]) {
@@ -896,7 +924,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
             <ErroAoCarregar oque="os equipamentos" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />
           ) : disponiveis === null ? (
             <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-6"><Loader2 className="w-4 h-4 animate-spin" /> Carregando equipamentos…</p>
-          ) : candidatos.length === 0 ? (
+          ) : semBusca.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">
               <Info className="w-4 h-4" /> {daUnidade.length === 0 && (disponiveis.length === 0 || !outrasUnidades)
                 ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link prefetch={false} href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
@@ -904,6 +932,12 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
             </p>
           ) : (
             <>
+              {semBusca.length > 8 && (
+                <div className="px-4 py-3 border-b border-surface-border">
+                  <Input value={buscaEquip} onChange={(e) => setBuscaEquip(e.target.value)} placeholder={`Pesquisar entre ${semBusca.length} equipamentos`} aria-label="Pesquisar equipamento" autoComplete="off" data-busca-candidatos />
+                </div>
+              )}
+              {candidatos.length === 0 && <SemResultado compacto busca={buscaEquip.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBuscaEquip("")} />}
               <ul className="divide-y divide-surface-border max-h-[420px] overflow-y-auto">
                 {candidatos.map((e) => (
                   <li key={e.id}>
