@@ -149,6 +149,8 @@ async function visitas(i: z.infer<typeof entradaVisitas>, ctx: ContextoIA) {
       },
     }),
   ]);
+  // O endereço vai dentro do texto da linha: com "Exibir dados do cliente" desligado no app, não é escrito
+  const comEndereco = proximas && (!campo || (await carregarConfigApp(e)).exibirDadosCliente);
   const titulo = `${proximas ? "Próximas visitas" : "Últimas visitas"}${quem}`;
   if (!total) return { encontrado: false, mensagem: proximas ? `Nenhuma visita marcada${quem}.` : `Nenhuma visita concluída${quem}.`, href };
   return lista(titulo, href, total, linhas.map((a) => {
@@ -156,7 +158,7 @@ async function visitas(i: z.infer<typeof entradaVisitas>, ctx: ContextoIA) {
     const equipe = [a.tecnico?.nome, ...a.tecnicosEquipe.map((x) => x.tecnico.nome)].filter(Boolean).join(", ");
     return {
       rotulo: `${dataBR(quando) ?? "Sem data"} · ${nomeCli(o.cliente)}`,
-      detalhe: [o.numero, t(a.titulo, 80), equipe || "sem técnico", proximas ? enderecoEmLinha(localDoAtendimento({ unidade: o.unidade, cliente: o.cliente }).endereco) || o.unidade?.nome : null].filter(Boolean).join(" · "),
+      detalhe: [o.numero, t(a.titulo, 80), equipe || "sem técnico", comEndereco ? enderecoEmLinha(localDoAtendimento({ unidade: o.unidade, cliente: o.cliente }).endereco) || o.unidade?.nome : null].filter(Boolean).join(" · "),
       href: `/ordens/${o.id}`,
     };
   }), 5, undefined, ["visita", "visitas"]);
