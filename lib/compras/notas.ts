@@ -322,7 +322,7 @@ export async function descartarNota({ empresaId, usuarioId, id, motivo }: { empr
       xml: n.xml || null,
     } });
     const apagadas = await tx.notaCompra.deleteMany({ where: { id, empresaId, status: { not: "LANCADA" } } });
-    if (!apagadas.count) throw new ErroNota("Nota já lançada não se descarta: o estorno é pela conta a pagar e pelo ajuste de estoque.", 409);
+    if (!apagadas.count) throw new ErroNota("Nota já lançada não se descarta: use Devolver ao fornecedor, na nota.", 409);
     return registro;
   });
 }
