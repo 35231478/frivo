@@ -47,15 +47,16 @@ describe("o Próximo em dupla", () => {
 
 describe("a OS aberta em dupla confere sozinha o que o colega fez", () => {
   let banco: BancoTecnico; let motor: MotorSync; let root: Root | null = null; let caixa: HTMLDivElement;
-  let atual: RetratoAtividade; let pedidos: string[]; let online: boolean; let recusa: { status: number; corpo: unknown } | null;
+  let atual: RetratoAtividade; let pedidos: string[]; let online: boolean; let recusa: { status: number; corpo: unknown } | null; let noSync: { status: number; erro: string } | null = null;
   const espera = async (n = 8) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
   beforeEach(async () => {
     (globalThis as any).indexedDB = new IDBFactory();
     banco = await BancoTecnico.abrir("uT");
-    pedidos = []; online = true; recusa = null; atual = retrato({ marca: "m1" });
+    pedidos = []; online = true; recusa = null; noSync = null; atual = retrato({ marca: "m1" });
     const json = (c: unknown) => new Response(JSON.stringify(c), { status: 200, headers: { "content-type": "application/json" } });
-    motor = new MotorSync(banco, { online: () => online, fetch: (async (url: string) => {
+    motor = new MotorSync(banco, { online: () => online, fetch: (async (url: string, init?: RequestInit) => {
       if (url.startsWith("/api/tecnico/atividades/")) { pedidos.push(url.endsWith("?marca=1") ? "marca" : "os"); if (recusa) return new Response(JSON.stringify(recusa.corpo), { status: recusa.status }); return json(url.endsWith("?marca=1") ? { marca: atual.marca } : atual); }
+      if (url === "/api/tecnico/sync" && noSync) { const ops = (JSON.parse(String(init?.body)) as { operacoes: { id: string }[] }).operacoes; return json({ resultados: ops.map((o) => ({ id: o.id, ok: false, ...noSync })) }); }
       return new Response("{}", { status: 404 });
     }) as unknown as typeof fetch });
   });
@@ -117,6 +118,19 @@ describe("a OS aberta em dupla confere sozinha o que o colega fez", () => {
     recusa = null;
     await motor.baixarRetrato("aA");
     expect(motor.passaramParaOutro.size).toBe(0);
+  });
+
+  it("tocou antes de a tela saber da troca: a recusa vira a faixa na hora; o 'A caminho' sai da fila, o 'Cheguei' fica à vista", async () => {
+    await motor.baixarRetrato("aA");
+    recusa = { status: 403, corpo: { foraDoEscopo: true } };
+    noSync = { status: 423, erro: "OS com outro técnico: o aviso ao cliente não entra mais." };
+    await motor.registrar([{ tipo: "avisoCliente", atividadeId: "aA", dados: { evento: "A_CAMINHO" } }] as any);
+    await motor.sincronizar(); await espera();
+    expect([...motor.passaramParaOutro]).toEqual(["aA"]);
+    expect(await banco.fila()).toEqual([]);
+    await motor.registrar([{ tipo: "avisoCliente", atividadeId: "aA", dados: { evento: "CHEGOU" } }] as any);
+    await motor.sincronizar(); await espera();
+    expect((await banco.fila()).map((o) => o.estado)).toEqual(["erro"]);
   });
 
   it("passada: nenhum botão de ação e a faixa diz com quem está; vem antes de qualquer outra faixa", async () => {
