@@ -78,6 +78,7 @@ export const EXPLICACAO_ACAO: Record<string, string> = {
   "financeiro.encargosBoleto": "Na emissão do boleto, muda a multa e os juros do padrão da empresa.",
   "financeiro.emitirNfe": "Emite, corrige e cancela a nota de venda de produto.",
   "financeiro.cancelarNfse": "Cancela ou substitui a NFS-e já autorizada.",
+  "financeiro.aprovarPagamento": "Aprova ou recusa as contas a pagar, quando a empresa exige aprovação. Não vale para a conta que a pessoa lançou.",
   "financeiro.fecharMes": "O mês fechado não aceita lançar, mudar nem excluir.",
   "equipes.gerenciar": "Cadastra e edita colaboradores, equipes e habilidades.",
   "equipes.aprovarDespesas": "Vê, aprova e recusa as despesas de campo, sem o resto do Financeiro. Não vale para a própria despesa.",

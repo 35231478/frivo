@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useRouter } from "next/navigation";
 import {
   CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Receipt, Repeat,
-  ShoppingCart, StickyNote, Undo2, UserRound,
+  ShieldCheck, ShoppingCart, StickyNote, Undo2, UserRound,
 } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,7 @@ import { textoSemJuros } from "@/lib/financeiro/vencimento-banco";
 import { situacaoNaTela, statusVisualPagar, textoVencida } from "@/lib/financeiro-status";
 import { ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
 import { formatarLinhaDigitavel, lerBoleto } from "@/lib/financeiro/boleto";
+import { CLASSE_APROVACAO, MSG_APROVACAO, ROTULO_APROVACAO } from "@/lib/financeiro/aprovacao-pagamento";
 import { hrefReciboPagar } from "@/lib/financeiro/recibo-pagamento";
 import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
 import { numeroNoConjunto, rotuloNoConjunto } from "@/lib/financeiro/parcelas";
@@ -61,6 +62,7 @@ export function acoesDoDetalhePagar(d: DetalhePagar): ContaPagarAcao {
     status: d.status, recorrenciaId: d.recorrenciaId, descricao: d.descricao, dataVencimento: d.dataVencimento,
     semBoleto: !d.linhaDigitavel && !d.naoEditar, contaBancariaId: d.contaBancariaId, agendadoEm: d.agendadoEm, formaPagamento: d.formaPagamento,
     ehParcela: !!d.lancamentoId && (d.parcelaTotal ?? 0) > 1,
+    situacaoAprovacao: d.aprovacao?.situacao ?? null, lancadaPorMim: d.aprovacao?.lancadaPorMim,
   };
 }
 
@@ -206,13 +208,31 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
             <Receipt className="w-4 h-4" /> Emitir recibo
           </a>
         )}
-        {aberta && acoes.podeMexer && (
+        {/* Aprovar pagamento: até a decisão, os dois botões ficam no lugar do Informar pagamento */}
+        {aberta && acoes.semAprovacao && acoes.podeDecidir && !d.aprovacao?.lancadaPorMim && (
+          <>
+            {!acoes.naoRecusar && <Button variant="secondary" onClick={() => acoes.abrir("recusar")} data-detalhes-recusar>Recusar</Button>}
+            <Button onClick={() => void acoes.aprovar()} loading={acoes.agendando} data-detalhes-aprovar><ShieldCheck className="w-4 h-4" /> Aprovar</Button>
+          </>
+        )}
+        {aberta && acoes.podeMexer && !acoes.semAprovacao && (
           <Button onClick={() => acoes.abrir("pagar")} aria-label={ROT.informar} data-detalhes-pagar>
             <DollarSign className="w-4 h-4" /> <span className="sm:hidden">Pagar</span><span className="hidden sm:inline">{ROT.informar}</span>
           </Button>
         )}
       </div>
     </>
+  );
+}
+
+/** Aprovar pagamento: a situação numa linha, com quem decidiu e o motivo da recusa */
+function Aprovacao({ a }: { a: NonNullable<DetalhePagar["aprovacao"]> }) {
+  const quem = [a.por && `por ${a.por}`, a.em && `em ${formatarDataHora(a.em)}`].filter(Boolean).join(" ");
+  return (
+    <p className={cn("rounded-lg px-3 py-2 text-sm", CLASSE_APROVACAO[a.situacao])} data-aprovacao={a.situacao}>
+      <strong className="font-semibold">{ROTULO_APROVACAO[a.situacao]}</strong>{quem && ` ${quem}`}{a.motivo && `: ${a.motivo}`}
+      {a.situacao === "AGUARDANDO" && a.lancadaPorMim && `. ${MSG_APROVACAO.propria}`}
+    </p>
   );
 }
 
@@ -303,6 +323,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   const frivo = <CamposDoFrivo d={d} onAlterada={recarregar} />;
   return (
     <>
+      {d.aprovacao && <Aprovacao a={d.aprovacao} />}
       {d.reembolso && <Reembolso r={d.reembolso} aberta={ABERTAS.has(d.status)} />}
       {ehParcela ? (
         <>

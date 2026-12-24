@@ -3,6 +3,7 @@
  * (Imprimir). A antiga Relação de contas a pagar em PDF saiu: a Relação agora é a do CA, uma tela só das duas listas
  * (lib/financeiro/relacao-contas.ts).
  */
+import { ROTULO_APROVACAO, situacaoDaUrl } from "@/lib/financeiro/aprovacao-pagamento";
 import { LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { ROTULO_ORIGEM_PAGAR, origemPagarDaUrl } from "@/lib/financeiro/lista-pagar";
@@ -57,6 +58,8 @@ export function textoDoFiltroPagar(sp: SP, periodoRotulo: string, nomes: NomesDo
   if (sp.status && LABELS_STATUS_CONTA_PAGAR[sp.status]) out.push(`Situação: ${LABELS_STATUS_CONTA_PAGAR[sp.status]}`);
   if (sp.agendado === "SIM") out.push("Situação do agendamento: Agendadas");
   else if (sp.agendado === "NAO") out.push("Situação do agendamento: Não agendadas");
+  const aprovacao = situacaoDaUrl(sp.aprovacao);
+  if (aprovacao) out.push(`Aprovação: ${ROTULO_APROVACAO[aprovacao]}`);
   if (SIM_NAO[sp.boleto ?? ""]) out.push(`Vinculado a boleto: ${SIM_NAO[sp.boleto!]}`);
   const valorMin = sp.valorMin ? Number(sp.valorMin) : NaN, valorMax = sp.valorMax ? Number(sp.valorMax) : NaN;
   if (!Number.isNaN(valorMin) || !Number.isNaN(valorMax)) {

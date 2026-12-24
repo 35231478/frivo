@@ -323,6 +323,8 @@ export async function PUT(req: NextRequest) {
     // Faturar o mês (PR4) — dia de corte e geração automática: rota própria (/api/configuracoes/faturar-mes); a tela geral não sobrescreve
     faturarMesCorte: _fmCorte, faturarMesAuto: _fmAuto, faturarMesDia: _fmDia, faturarMesAutoPorId: _fmPor,
     faturarMesUltima: _fmUltima, faturarMesUltimaEm: _fmUltimaEm, faturarMesUltimoResumo: _fmResumo,
+    // Aprovar pagamento: rota própria (/api/configuracoes/aprovar-pagamento); a tela geral não sobrescreve
+    pagarExigeAprovacao: _exigeAprovacao,
     // Folha no financeiro: rota própria (/api/folha/financeiro/configuracao); a tela geral não sobrescreve
     folhaFinanceiro: _folhaFin,
     // Frivo IA, Fase 3 — o limite de gasto mensal da IA é do dono do Frivo (Admin › Assinaturas › Custos); a tela geral não sobrescreve

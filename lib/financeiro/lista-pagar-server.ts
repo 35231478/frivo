@@ -19,6 +19,7 @@ import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { ORDEM_NA_REGRA_PAGAR, lerOrdemPagar, ordemNoBancoPagar, ordenarNaRegraPagar, type Direcao, type OrdemPagar } from "@/lib/financeiro/lista-pagar";
 import { filtroIdentificaPessoa } from "@/lib/financeiro/sigilo-folha";
 import { condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { exigeAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 export { naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
 
 export async function extrasDoFiltroPagar(empresaId: string, sp: { origem?: string }): Promise<ExtrasPagar> {
@@ -50,6 +51,8 @@ export interface FiltroListaPagar {
 }
 
 export async function filtroListaPagar(empresaId: string, sp: SP, agora = new Date(), semFolha = false): Promise<FiltroListaPagar> {
+  // O link da aba Aguardando aprovação, com a exigência já desligada, abre a lista inteira
+  if (sp.aprovacao && !(await exigeAprovacao(empresaId))) sp = { ...sp, aprovacao: undefined };
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
   const where = await ignorarAcento("ContaPagar", empresaId, whereListaPagar(empresaId, sp, periodo, agora, await extrasDoFiltroPagar(empresaId, sp)) as Prisma.ContaPagarWhereInput);
   const ordem = lerOrdemPagar(sp);

@@ -210,7 +210,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // "Antecipar reembolso" gera conta a pagar: é do módulo. Fiscal e folha são os módulos NFS-e e Custo de pessoal.
     // Caçada NF-e N-3: "emitirNfe" (NF-e de produto) também é do módulo, como o botão do orçamento já conferia; antes as
     // rotas /api/fiscal/nfe emitiam com o Financeiro desligado (nenhum módulo era dono da permissão)
-    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"], ["financeiro", "emitirNfe"], ["financeiro", "fecharMes"]],
+    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"], ["financeiro", "emitirNfe"], ["financeiro", "fecharMes"], ["financeiro", "aprovarPagamento"]],
   },
   {
     id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro", gateAtivo: true,

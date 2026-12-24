@@ -4,6 +4,7 @@
  * nunca divergirem. Sempre começam pelo empresaId da sessão.
  */
 
+import { situacaoDaUrl } from "@/lib/financeiro/aprovacao-pagamento";
 import type { Prisma } from "@prisma/client";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
@@ -889,6 +890,9 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
   const porRateio: any[] = condClassificacao(sp);
   if (soPrevisto(sp)) porRateio.push({ status: { in: [...PAGAR_NO_PREVISTO] } });
+  // Aprovar pagamento: só o que ainda falta pagar tem o que aprovar; sem decisão gravada = aguardando
+  const aprovacao = situacaoDaUrl(sp.aprovacao);
+  if (aprovacao) porRateio.push({ status: { in: [...PAGAR_NO_PREVISTO] }, aprovacao: aprovacao === "AGUARDANDO" ? null : aprovacao });
   // P6: a Conta da barra ("contas=id1,id2,branco"; sem o parâmetro = todas): pela conta da despesa e, nas pagas, pela
   // conta do pagamento. "branco" = sem conta
   const contas = contasDoFiltro(sp.contas);

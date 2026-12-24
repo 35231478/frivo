@@ -1145,6 +1145,8 @@ model Configuracao {
   /// Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo na separação para a OS e na saída
   /// manual (o técnico em campo não trava). Desligado (padrão): o negativo passa com aviso, como sempre.
   bloquearEstoqueNegativo Boolean @default(false) @map("bloquear_estoque_negativo")
+  /// Aprovar pagamento: a conta a pagar só recebe baixa depois de aprovada (lib/financeiro/aprovacao-pagamento). Nasce desligada
+  pagarExigeAprovacao Boolean @default(false) @map("pagar_exige_aprovacao")
 
   /// Inventário (padrão Conta Azul): desligado (padrão), concluir já ajusta o saldo. Ligado, o inventário concluído espera
   /// a aprovação de quem tem Estoque › Aprovar contagem
@@ -1514,6 +1516,7 @@ model Usuario {
   estornosReceber        ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
   estornosPagar          PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
   contasPagarAgendadas   ContaPagar[]                @relation("ContaPagarAgendadoPor")
+  contasPagarAprovadas   ContaPagar[]                @relation("ContaPagarAprovacaoPor")
   contasPagarCriadas     ContaPagar[]                @relation("ContaPagarCriadoPor")
   pagamentosPagar        PagamentoContaPagar[]       @relation("PagamentoContaPagarUsuario")
   contaPagarEventos      ContaPagarEvento[]          @relation("ContaPagarEventoUsuario")
@@ -7501,6 +7504,13 @@ model ContaPagar {
   /// situação mostra "Agendado" até a conta ser paga. Não mexe em saldo, status nem nos cards
   agendadoEm         DateTime?        @map("agendado_em")
   agendadoPorId      String?          @map("agendado_por_id")
+  /// Aprovar pagamento (lib/financeiro/aprovacao-pagamento): APROVADA | RECUSADA; nulo = ainda sem decisão. A base é o
+  /// que foi decidido (valor, quem recebe e dados de pagamento): mudou, a decisão deixa de valer
+  aprovacao          String?
+  aprovacaoEm        DateTime?        @map("aprovacao_em")
+  aprovacaoPorId     String?          @map("aprovacao_por_id")
+  aprovacaoMotivo    String?          @map("aprovacao_motivo")
+  aprovacaoBase      String?          @map("aprovacao_base")
   /// Histórico do financeiro (docs/financeiro/paridade-demais-telas.md, Parte 5): quem criou a despesa. Nulo = o Frivo
   /// criou sozinho (nota de compra, reembolso, repetição, comissão) ou a conta é de antes desta coluna
   criadoPorId        String?          @map("criado_por_id")
@@ -7533,6 +7543,7 @@ model ContaPagar {
   projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?              @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   agendadoPor         Usuario?                    @relation("ContaPagarAgendadoPor", fields: [agendadoPorId], references: [id], onDelete: SetNull)
+  aprovacaoPor        Usuario?                    @relation("ContaPagarAprovacaoPor", fields: [aprovacaoPorId], references: [id], onDelete: SetNull)
   criadoPor           Usuario?                    @relation("ContaPagarCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   /// A linha do tempo da despesa (editada, excluída), como a da receita
   eventos             ContaPagarEvento[]

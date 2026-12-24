@@ -23,6 +23,7 @@ export const OPCOES_CONFIG: Record<string, readonly string[]> = {
     "Como os materiais entram na cobrança", "Mostrar a lista de materiais ao cliente", "Pedido do cliente", "Lembrar o contato de compras por e-mail", "Orçamento a fazer", "Normas atendidas",
   ],
   comissoes: ["Pagamento das comissões", "Teto mensal"],
+  "aprovar-pagamento": ["Exigir aprovação antes de pagar"],
   "faturar-mes": ["Dia de corte", "Gerar as faturas sozinho"],
   cobrancas: ["Multa por atraso", "Juros ao mês"],
   "regua-cobranca": ["Mandar os lembretes automáticos por e-mail", "Quando mandar", "Clientes fora da régua"],

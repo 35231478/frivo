@@ -18,9 +18,10 @@ import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { temRateio } from "@/lib/financeiro/rateio";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import {
-  chaveDoVencimento, datasNovas, motivoEmAberto, motivoLotePagar, motivoLoteReceber, resumoLote, type AcaoLote, type ItemLote, type ParamsVencimento,
+  chaveDoVencimento, datasNovas, ehAprovacao, motivoEmAberto, motivoLotePagar, motivoLoteReceber, resumoLote, type AcaoLote, type ItemLote, type ParamsVencimento,
 } from "@/lib/financeiro/acoes-lote";
 import { ErroMesFechado, comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { baseDaAprovacao, exigeAprovacao, situacaoAprovacao, voltarParaAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 
 /**
  * Ações em lote nas contas — o servidor. Um pedido = UMA transação: as elegíveis são feitas todas
@@ -230,15 +231,20 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
     const linhas = await tx.contaPagar.findMany({
       where: { id: { in: ids }, empresaId: p.empresaId },
       // Definir como em aberto: os pagamentos que ainda valem, do mais novo para o mais antigo
-      include: { despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true } }, pagamentos: { where: { estornadoEm: null }, orderBy: [{ dataPagamento: "desc" }, { criadoEm: "desc" }], select: { id: true, estornadoEm: true } } },
+      include: { despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true } }, pagamentos: { where: { estornadoEm: null }, orderBy: [{ dataPagamento: "desc" }, { criadoEm: "desc" }], select: { id: true, estornadoEm: true, jurosMulta: true, desconto: true } } },
     });
+    // Aprovar pagamento: com a exigência ligada, a baixa só pega a aprovada (a mesma trava do pagamento da linha)
+    const exige = await exigeAprovacao(p.empresaId, tx);
     const itens: ItemLote[] = [];
     type Regra = (typeof linhas)[number] & { rateio: Awaited<ReturnType<typeof lerRateioPagar>> | null };
     const contas = new Map<string, Regra>();
     const extra = { valor: p.valor ?? null };
     for (const { id, linha } of naOrdem(ids, linhas)) {
       if (!linha) { itens.push({ id, numero: id, motivo: NAO_ENCONTRADA, saldo: 0 }); continue; }
-      const regra = { ...linha, rateio: p.acao === "valor" ? await lerRateioPagar(tx, linha.id) : null };
+      const regra = {
+        ...linha, rateio: p.acao === "valor" ? await lerRateioPagar(tx, linha.id) : null,
+        situacaoAprovacao: situacaoAprovacao(exige, linha), lancadaPorMim: linha.criadoPorId === p.usuarioId,
+      };
       contas.set(id, regra);
       itens.push({ id, numero: linha.numero, motivo: motivoLotePagar(p.acao, regra, p.vencimento ?? undefined, p.contaBancariaId, extra), saldo: Number(linha.saldoRestante) });
     }
@@ -289,6 +295,14 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         const marca = p.acao === "agendar";
         await tx.contaPagar.update({ where: { id: c.id }, data: { agendadoEm: marca ? new Date() : null, agendadoPorId: marca ? p.usuarioId : null } });
         feitas.push({ id: c.id, numero: c.numero, detalhe: marca ? "Agendada" : "Desmarcada" });
+      } else if (p.acao === "aprovar" || p.acao === "recusar") {
+        const aprova = p.acao === "aprovar", motivo = aprova ? null : p.motivo!.trim();
+        await tx.contaPagar.update({
+          where: { id: c.id, empresaId: p.empresaId },
+          data: { aprovacao: aprova ? "APROVADA" : "RECUSADA", aprovacaoBase: baseDaAprovacao(c), aprovacaoEm: new Date(), aprovacaoPorId: p.usuarioId, aprovacaoMotivo: motivo },
+        });
+        await registrarEventoCP({ empresaId: p.empresaId, contaPagarId: c.id, tipo: aprova ? "APROVADA" : "RECUSADA", detalhe: aprova ? formatarMoeda(item.saldo) : motivo, usuarioId: p.usuarioId }, tx);
+        feitas.push({ id: c.id, numero: c.numero, detalhe: aprova ? "Aprovada" : "Recusada" });
       } else if (p.acao === "vencimento") {
         const partes: string[] = [];
         const data: { dataVencimento?: Date; previsaoPagamento?: Date; vencimentoOriginal?: Date } = {};
@@ -332,6 +346,8 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
     // A conta de um mês fechado sai como ignorada, com o motivo, sem nada gravado; as outras seguem
     for (const item of resumo.elegiveis) {
       const antes = { feitas: feitas.length, total };
+      // Aprovar e recusar não mudam valor nem data: valem também no mês fechado
+      if (ehAprovacao(p.acao)) { await umaConta(item); continue; }
       try {
         await comMesAberto(tx, p.empresaId, { pagar: { id: item.id } }, () => umaConta(item));
       } catch (e) {
@@ -340,6 +356,8 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         resumo.ignoradas.push({ ...item, motivo: e.message });
       }
     }
+    // O valor novo tira a aprovação das que mudaram
+    if (p.acao === "valor" && feitas.length) await voltarParaAprovacao(p.empresaId, { ids: feitas.map((f) => f.id), usuarioId: p.usuarioId }, tx);
     return {
       feitas, quitadas: [],
       ignoradas: resumo.ignoradas.map((i) => ({ id: i.id, numero: i.numero, motivo: i.motivo! })),

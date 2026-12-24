@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { MSG_APROVACAO } from "@/lib/financeiro/aprovacao-pagamento";
+import { exigeAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
@@ -179,6 +181,8 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (d.baixaEm) {
     const m = motivoBaixaAoLancar("pagar", { dia: d.baixaEm, contaBancariaId: contaPagamento.contaBancariaId, parcelado, repetindo: !!regra });
     if (m) return erroNoCampo(m.campo, m.erro);
+    // Aprovar pagamento: a despesa que já nasce paga pularia a aprovação
+    if (await exigeAprovacao(empresaId)) return erroNoCampo("baixaEm", MSG_APROVACAO.criarPaga, 409);
   }
 
   const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };

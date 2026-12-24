@@ -22,6 +22,7 @@ import { TelaMarcas } from "./marcas";
 import { TelaBancoInter } from "./banco-inter";
 import { TelaCobrancas } from "./cobrancas";
 import { TelaFaturarMes } from "./faturar-mes";
+import { TelaAprovarPagamento } from "./aprovar-pagamento";
 import { TelaDadosFiscais } from "./dados-fiscais";
 import { TelaNfeProduto } from "./nfe-produto";
 import { TelaReguaCobranca } from "./regua-cobranca";
@@ -82,6 +83,7 @@ const TELAS: Record<string, () => ReactNode> = {
   "banco-inter": () => <TelaBancoInter />,
   cobrancas: () => <TelaCobrancas />,
   "faturar-mes": () => <TelaFaturarMes />,
+  "aprovar-pagamento": () => <TelaAprovarPagamento />,
   "dados-fiscais": () => <TelaDadosFiscais />,
   "nfe-produto": () => <TelaNfeProduto />,
   "regua-cobranca": () => <TelaReguaCobranca />,
