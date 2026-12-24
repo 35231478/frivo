@@ -100,7 +100,7 @@ describe.skipIf(!URL_PG)("Proposta vira plano: os planos de manutenção do cont
   async function propostaConvertida(extra: Record<string, unknown> = {}) {
     await prisma.orcamento.create({ data: {
       id: "o1", empresaId: "e1", codigo: "ORC-1", nome: "Proposta PMOC (fictícia)", clienteId: "c1", criadoPorId: "uA", tokenPublico: "tok-orc-1",
-      tipo: "PROPOSTA_CONTRATO", status: "APROVADO", frequenciaContrato: "TRIMESTRAL", diaExecucao: 10,
+      tipo: "PROPOSTA_CONTRATO", status: "APROVADO", valorMensal: 500, frequenciaContrato: "TRIMESTRAL", diaExecucao: 10,
       dataInicioContrato: new Date("2027-02-01"), dataFimContrato: new Date("2029-01-31"),
       responsavelTecnicoId: "tRT", artId: "art1", artNumero: "ART-0000-FICT", equipamentosCobertos: ["q1", "q2", "q4"], ...extra,
     } });
