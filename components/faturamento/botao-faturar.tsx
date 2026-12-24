@@ -134,7 +134,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
               <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={cn(CLASSE_SELECT, "max-sm:w-full")} data-faturar-parcelas>
                 {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n === 1 ? "À vista" : `Em ${n}×`}</option>)}
               </select>
-              <Button type="button" variant="outline" onClick={() => setModalParcial(true)} disabled={faturando} className="max-sm:flex-1 max-md:min-h-11" data-faturar-parcial>
+              <Button type="button" variant="outline" onClick={() => setModalParcial(true)} disabled={faturando} className="whitespace-nowrap max-sm:flex-auto max-sm:px-3 max-md:min-h-11" data-faturar-parcial>
                 <PieChart className="w-4 h-4" aria-hidden /> Faturar parcial
               </Button>
               {botaoFaturar}
