@@ -59,7 +59,7 @@ describe("correio lento ou fora do ar", () => {
     const pedido = { ...erro(429, "rate_limit_exceeded"), espera: "0.05" };
     respostas = [pedido, pedido, pedido, pedido, pedido];
     const inicio = Date.now();
-    expect(await mandar("re_ficticia", MSG, "cr:2")).toEqual({ ok: true });
+    expect(await mandar("re_ficticia", MSG, "cr:2")).toEqual({ ok: true, id: "ok" });
     expect(chaves).toEqual(Array(6).fill("cr:2"));
     expect(Date.now() - inicio).toBeLessThan(5_000); // com a espera fixa de 1,2 s seriam 6 s
   });

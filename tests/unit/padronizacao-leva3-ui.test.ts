@@ -374,7 +374,7 @@ describe("E-mail transacional", () => {
     await abrir(GERENCIA);
     expect($("[data-testar-email]")).not.toBeNull();
     expect(somenteLeitura()).toEqual([]);
-    expect(dica("Chave do Resend (API Key)")).toContain("Em resend.com, gere uma API Key e verifique o domínio");
+    expect(dica("Chave do Resend (API Key)")).toContain("Em resend.com, gere uma API Key com acesso total (Full access) e verifique o domínio");
     expect(txt($("[data-email-config]"))).not.toContain("Como configurar");
     expect($$("[data-email-config] ol")).toEqual([]);
     await clicar($("[data-salvar-email]"));
