@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { OS_EM_ABERTO } from "@/lib/whatsapp/cliente";
 import { calcularStatusFinanceiroDetalhado } from "@/lib/status-financeiro";
-import { valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { aPagarDoCadastro } from "@/lib/clientes/a-pagar-server";
+import { etiquetasDoTopo, valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -29,7 +30,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const cliente = await prisma.cliente.findFirst({
     where: { id, empresaId },
     select: {
-      id: true, nome: true, nomeFantasia: true, cpfCnpj: true, ativo: true,
+      id: true, nome: true, nomeFantasia: true, cpfCnpj: true, ativo: true, perfilCliente: true, fornecedor: { select: { id: true, perfilFornecedor: true } },
       contatosCliente: {
         where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: NA_VISUALIZACAO,
         select: { id: true, nome: true, cargo: true, telefone: true, whatsapp: true, email: true, principal: true },
@@ -45,20 +46,22 @@ export async function GET(_: NextRequest, { params }: Params) {
 
   const veOrdens = podeVer("ordens", "visualizar");
   const veContratos = podeVer("contratos", "visualizar");
-  const [osEmAberto, contratosAtivos, financeiro] = await Promise.all([
+  const [osEmAberto, contratosAtivos, financeiro, aPagar] = await Promise.all([
     veOrdens
       ? prisma.ordemServico.count({ where: { AND: [{ empresaId, clienteId: id, status: { in: [...OS_EM_ABERTO] } }, filtroOrdens(u)] } })
       : null,
     veContratos ? prisma.contrato.count({ where: { empresaId, clienteId: id, status: "ATIVO" } }) : null,
     calcularStatusFinanceiroDetalhado(id, empresaId),
+    aPagarDoCadastro(u, cliente.fornecedor?.id),
   ]);
 
-  const { _count, contatosCliente, unidades, ...dados } = cliente;
+  const { _count, contatosCliente, unidades, perfilCliente, fornecedor, ...dados } = cliente;
   return NextResponse.json({
     ...dados,
     contatos: contatosCliente, totalContatos: _count.contatosCliente,
     locais: unidades, totalLocais: _count.unidades,
-    osEmAberto, contratosAtivos,
+    osEmAberto, contratosAtivos, aPagar,
+    etiquetas: etiquetasDoTopo({ cliente: perfilCliente !== false, fornecedor: !!fornecedor?.perfilFornecedor }),
     financeiro: valoresDoCabecalho(financeiro, veFinanceiroDoCliente(podeVer)),
   });
 }

@@ -105,6 +105,32 @@ export async function aplicarPerfilFornecedor(empresaId: string, cliente: Client
   return { acao: "criado", fornecedorId: criado.id };
 }
 
+interface DadosEmComum { nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; tipoPessoa?: string | null; telefone?: string | null; celular?: string | null; email?: string | null }
+
+/**
+ * O cadastro do cliente mudou: o fornecedor ligado acompanha o nome, o CPF/CNPJ, o telefone e o e-mail, mas só no campo
+ * que estava igual ao do cliente (o que foi escrito de propósito no fornecedor fica). As contas já lançadas não mudam.
+ */
+export async function acompanharFornecedorLigado(db: Db, empresaId: string, clienteId: string, antes: DadosEmComum, depois: DadosEmComum): Promise<void> {
+  const f = await db.fornecedor.findFirst({ where: { empresaId, clienteId }, select: { id: true, nome: true, documento: true, telefone: true, email: true } });
+  if (!f) return;
+  const exibido = (c: DadosEmComum) => c.nomeFantasia || c.nome;
+  const vazio = (v?: string | null) => v?.trim() || null;
+  const doc = (c: DadosEmComum) => { const d = c.tipoPessoa === "ESTRANGEIRA" ? "" : digitos(c.cpfCnpj ?? ""); return d.length === 11 || d.length === 14 ? d : null; };
+  const fone = (c: DadosEmComum) => vazio(c.telefone) ?? vazio(c.celular);
+  const data: { nome?: string; documento?: string | null; telefone?: string | null; email?: string | null } = {};
+  const nome = f.nome === antes.nome ? depois.nome : f.nome === exibido(antes) ? exibido(depois) : f.nome;
+  if (nome !== f.nome) data.nome = nome;
+  if ((digitos(f.documento ?? "") || null) === doc(antes) && doc(depois) !== doc(antes)) {
+    // O CPF/CNPJ de outro fornecedor não se repete: fica o de antes
+    const outro = doc(depois) ? await fornecedorComMesmoDocumento(db, empresaId, doc(depois)!) : null;
+    if (!outro || outro.id === f.id) data.documento = doc(depois);
+  }
+  if (vazio(f.telefone) === fone(antes) && fone(depois) !== fone(antes)) data.telefone = fone(depois);
+  if (vazio(f.email) === vazio(antes.email) && vazio(depois.email) !== vazio(antes.email)) data.email = vazio(depois.email);
+  if (Object.keys(data).length) await db.fornecedor.update({ where: { id: f.id }, data });
+}
+
 /* ───────── Troca de etiqueta na lista (uma linha ou em lote), com Desfazer ───────── */
 
 export type TipoAlvo = "cliente" | "fornecedor";
@@ -256,7 +282,9 @@ type CadastroCompleto = Partial<Record<Exclude<keyof typeof CADASTRO_COMPLETO_FO
 /** O cliente criado a partir de quem era só fornecedor: nome, documento, contato, endereço e informações fiscais dele */
 export function dadosDoClienteDoFornecedor(empresaId: string, f: { nome: string; documento: string | null; telefone: string | null; email: string | null } & CadastroCompleto) {
   const d = digitos(f.documento ?? "");
-  const tipoPessoa = d.length === 11 ? "FISICA" as const : d.length === 14 ? "JURIDICA" as const : "ESTRANGEIRA" as const;
+  const tipoPessoa = d.length === 11 ? "FISICA" as const : d.length === 14 ? "JURIDICA" as const : d || (f.pais && !/^brasil$/i.test(f.pais.trim())) ? "ESTRANGEIRA" as const
+    // Sem documento e sem outro país: é daqui, só falta o CPF/CNPJ
+    : "JURIDICA" as const;
   const { razaoSocial, ...completo } = Object.fromEntries(Object.keys(CADASTRO_COMPLETO_FORNECEDOR).flatMap((k) => {
     const v = f[k as keyof CadastroCompleto];
     return v ? [[k, v]] : [];

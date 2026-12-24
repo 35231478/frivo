@@ -9,6 +9,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
 import { telefoneDaLista } from "@/lib/clientes/lista";
 import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
+import type { LadoAPagar } from "@/lib/clientes/cabecalho";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -21,6 +22,8 @@ interface ResumoCliente {
   totalLocais: number;
   osEmAberto: number | null;
   contratosAtivos: number | null;
+  etiquetas?: string[];
+  aPagar?: LadoAPagar | null;
   financeiro: { emAtraso: boolean; valorEmAtraso?: number; totalProximos30Dias?: number };
 }
 
@@ -85,6 +88,7 @@ function Conteudo({ r, ficha }: { r: ResumoCliente; ficha: string }) {
       <section className="space-y-1">
         {r.nomeFantasia && <p className="text-ink-muted">{r.nome}</p>}
         <CopiarDocumento documento={r.cpfCnpj} />
+        {!!r.etiquetas?.length && <p className="text-ink-muted" data-rapida-etiquetas>{r.etiquetas.length === 2 ? "Cliente e fornecedor" : r.etiquetas[0]}</p>}
         {!r.ativo && <p><span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span></p>}
       </section>
 
@@ -93,6 +97,15 @@ function Conteudo({ r, ficha }: { r: ResumoCliente; ficha: string }) {
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
           Inadimplente{r.financeiro.valorEmAtraso != null ? `: ${formatarMoeda(r.financeiro.valorEmAtraso)} vencido` : ""}
         </p>
+      )}
+
+      {/* O que se deve ao mesmo cadastro (também fornecedor), à parte do a receber */}
+      {r.aPagar && (r.aPagar.vencido > 0 || r.aPagar.proximos30Dias > 0) && (
+        <Link href={`/financeiro/contas-pagar?fornecedorId=${r.aPagar.fornecedorId}&periodo=todos`} className="block rounded-lg border border-surface-border px-3 py-2 hover:border-primary-300" data-rapida-a-pagar>
+          <span className="block text-ink-muted text-xs">A pagar</span>
+          {r.aPagar.vencido > 0 && <span className="block font-semibold text-ink tabular-nums">{formatarMoeda(r.aPagar.vencido)} vencido</span>}
+          {r.aPagar.proximos30Dias > 0 && <span className="block text-ink tabular-nums">{formatarMoeda(r.aPagar.proximos30Dias)} em 30 dias</span>}
+        </Link>
       )}
 
       {(r.osEmAberto != null || r.contratosAtivos != null) && (

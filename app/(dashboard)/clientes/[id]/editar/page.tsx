@@ -5,6 +5,7 @@ import { TelaCheia } from "@/components/ui/tela-cheia";
 import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { ClienteForm } from "@/components/forms/cliente-form";
+import { aPagarDoCadastro } from "@/lib/clientes/a-pagar-server";
 import { carregarFichaCliente } from "@/lib/clientes/ficha-server";
 import { perdasParaTela, valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { pode } from "@/lib/permissoes";
@@ -25,12 +26,13 @@ export default async function EditarClientePage({ params, searchParams }: { para
   // A aba Atendimento igual à da ficha: as conversas do WhatsApp do cliente, com a mesma conferência
   // (módulo ligado e quem atende ou vê todas, dentro de conversasDoCliente)
   const conversasWhatsapp = await conversasDoCliente(u, u.empresaId, id).catch(() => []);
+  const aPagar = await aPagarDoCadastro(u, ficha.dados.fornecedor?.id);
   const nome = ficha.dados.nomeFantasia || ficha.dados.nome;
   // Em tela cheia, a mesma do cadastro novo (23/12, como no Conta Azul); aberta por um link, o X leva à ficha
   return (
     <TelaCheia titulo="Editar cadastro" lista={`/clientes/${id}`} aoLadoDoTitulo={nome}>
       <ProtegerSaida>
-        <ClienteForm abaInicial={aba} perfilInicial={perfil === "fornecedor" || perfil === "cliente" ? perfil : undefined} initialData={ficha.dados} {...valores}
+        <ClienteForm abaInicial={aba} perfilInicial={perfil === "fornecedor" || perfil === "cliente" ? perfil : undefined} initialData={ficha.dados} {...valores} aPagar={aPagar}
           perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} />
       </ProtegerSaida>
     </TelaCheia>

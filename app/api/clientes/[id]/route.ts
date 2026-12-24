@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { clienteContextoSchema, clienteSchema, dadosParciais } from "@/lib/validations";
 import { avisoDoPerfil, podePerfilFornecedor } from "@/lib/clientes/perfis";
-import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
+import { acompanharFornecedorLigado, aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
 import { contatoSeguro } from "@/lib/contato-cliente";
 import { definirAtivoCliente } from "@/lib/acoes-massa/regras";
 import { erroDocumentoCliente, mesmoDocumento } from "@/lib/clientes/documento-server";
@@ -172,6 +172,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
     return c;
   });
+  await acompanharFornecedorLigado(prisma, empresaId, id, existente, atualizado);
   // Histórico do cadastro (como no Field): quem mudou o quê, de e para (só se algum campo do histórico mudou)
   const quem = { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name };
   const perfil = mudaPerfil ? await aplicarPerfilFornecedor(empresaId, atualizado, perfilFornecedor as boolean) : null;
@@ -215,8 +216,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       if (dup) return NextResponse.json({ erro: msgCadastroExistente(dup), campos: { cpfCnpj: msgCadastroExistente(dup) }, existente: dup }, { status: 409 });
     }
     const atualizado = await prisma.cliente.update({
-      where: { id }, data: await comCodigoIbge(dados, existente), select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, celular: true, email: true, observacoes: true },
+      where: { id }, data: await comCodigoIbge(dados, existente), select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, celular: true, email: true, observacoes: true, tipoPessoa: true },
     });
+    await acompanharFornecedorLigado(prisma, empresaId, id, existente, atualizado);
     await registrarAlteracaoClienteFora(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, existente, dados);
     return NextResponse.json(atualizado);
   }
