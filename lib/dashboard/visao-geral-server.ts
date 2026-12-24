@@ -29,7 +29,7 @@ import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/de
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
-import { FILTRO_PARTE, hrefLancamentosSemConta, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
+import { FILTRO_PARTE, filtroAmanha, hrefLancamentosSemConta, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
 import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
 import { dadosOsDoDia } from "@/lib/dashboard/dados";
 import { totalAFaturar } from "@/lib/financeiro/a-faturar";
@@ -41,31 +41,37 @@ const PARTES: ParteFinanceira[] = ["vencidos", "hoje", "restante"];
 /* ───────── A receber / A pagar ───────── */
 
 export interface ParteValor { valor: number; quantidade: number }
-export type LadoFinanceiro = Record<ParteFinanceira, ParteValor>;
+export type LadoFinanceiro = Record<ParteFinanceira, ParteValor> & {
+  /** O que vence amanhã (também está no Restante do mês, menos no último dia do mês) */
+  amanha: ParteValor;
+};
 
 /**
- * Vencidos, Vencem hoje e Restante do mês: os cards da lista de contas a receber e a pagar (o mesmo where e o mesmo
+ * Vencidos, Vencem hoje, Amanhã e Restante do mês: os cards da lista de contas a receber e a pagar (o mesmo where e o mesmo
  * campo somado: o saldo do que está em aberto). `receber`: só com Financeiro › Contas a receber.
  */
 export async function dadosReceberPagar(empresaId: string, ver: { receber: boolean }, agora = new Date()) {
   // A faturar (Edione, 19/12): orçamentos aprovados ainda sem fatura, a OS concluída ou não. Fica numa linha à parte
   // do A receber e NÃO entra no total: é venda ainda não cobrada. A mesma função da lista (?faturar=1)
-  const periodo = (parte: ParteFinanceira) => condPeriodoVencimento(lerPeriodo(FILTRO_PARTE[parte], agora, { permitirTodos: true }));
-  const receber = (parte: ParteFinanceira) => prisma.contaReceber.aggregate({
-    where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, periodo(parte) ?? {}, condCardPeriodoReceber(FILTRO_PARTE[parte].card, agora) ?? {}] as object[] },
+  const amanha = diaMais(hojeBR(agora), 1);
+  const filtros = [...PARTES.map((parte) => FILTRO_PARTE[parte]), filtroAmanha(amanha)];
+  type Filtro = (typeof filtros)[number];
+  const periodo = (f: Filtro) => condPeriodoVencimento(lerPeriodo(f, agora, { permitirTodos: true }));
+  const receber = (f: Filtro) => prisma.contaReceber.aggregate({
+    where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, periodo(f) ?? {}, condCardPeriodoReceber(f.card, agora) ?? {}] as object[] },
     _sum: { valor: true, valorRecebido: true }, _count: { _all: true },
   }).then((a) => ({ valor: saldoDoAgregado(a), quantidade: a._count._all }));
-  const pagar = (parte: ParteFinanceira) => prisma.contaPagar.aggregate({
-    where: { empresaId, AND: [periodo(parte) ?? {}, condCardPeriodoPagar(FILTRO_PARTE[parte].card, agora) ?? {}] as object[] },
+  const pagar = (f: Filtro) => prisma.contaPagar.aggregate({
+    where: { empresaId, AND: [periodo(f) ?? {}, condCardPeriodoPagar(f.card, agora) ?? {}] as object[] },
     _sum: { saldoRestante: true }, _count: { _all: true },
   }).then((a) => ({ valor: Number(a._sum.saldoRestante ?? 0), quantidade: a._count._all }));
   const [r, p, aFaturar] = await Promise.all([
-    ver.receber ? Promise.all(PARTES.map(receber)) : null,
-    Promise.all(PARTES.map(pagar)),
+    ver.receber ? Promise.all(filtros.map(receber)) : null,
+    Promise.all(filtros.map(pagar)),
     ver.receber ? totalAFaturar(empresaId, agora) : null,
   ]);
-  const lado = (xs: ParteValor[]) => Object.fromEntries(PARTES.map((k, i) => [k, xs[i]])) as LadoFinanceiro;
-  return { receber: r ? lado(r) : null, pagar: lado(p), aFaturar };
+  const lado = (xs: ParteValor[]) => Object.fromEntries([...PARTES, "amanha"].map((k, i) => [k, xs[i]])) as LadoFinanceiro;
+  return { amanha, receber: r ? lado(r) : null, pagar: lado(p), aFaturar };
 }
 
 /* ───────── Precisa da sua atenção (Painel operacional) ───────── */

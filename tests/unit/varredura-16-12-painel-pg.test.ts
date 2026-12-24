@@ -109,14 +109,14 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
   });
 
   /** As linhas da lista com os filtros da URL (o where e o período da página) */
-  const listaReceber = async (sp: Record<string, string>) => {
+  const listaReceber = async (sp: Record<string, string>, agora = AGORA) => {
     const { filtroListaReceber } = await import("@/lib/financeiro/lista-receber-server");
-    const rows = await prisma.contaReceber.findMany({ where: (await filtroListaReceber("e1", sp, AGORA)).where, select: { id: true }, orderBy: { id: "asc" } });
+    const rows = await prisma.contaReceber.findMany({ where: (await filtroListaReceber("e1", sp, agora)).where, select: { id: true }, orderBy: { id: "asc" } });
     return rows.map((r: { id: string }) => r.id);
   };
-  const listaPagar = async (sp: Record<string, string>) => {
+  const listaPagar = async (sp: Record<string, string>, agora = AGORA) => {
     const { filtroListaPagar } = await import("@/lib/financeiro/lista-pagar-server");
-    const rows = await prisma.contaPagar.findMany({ where: (await filtroListaPagar("e1", sp, AGORA)).where, select: { id: true }, orderBy: { id: "asc" } });
+    const rows = await prisma.contaPagar.findMany({ where: (await filtroListaPagar("e1", sp, agora)).where, select: { id: true }, orderBy: { id: "asc" } });
     return rows.map((r: { id: string }) => r.id);
   };
   const daUrl = (href: string) => Object.fromEntries(new URL(href, "http://x").searchParams);
@@ -200,5 +200,30 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
     // a previsão que vence hoje está em Vencem hoje, como na faixa da lista
     expect(await listaReceber(daUrl(hrefReceber("hoje")))).toEqual(["ar-hoje", "prev-hoje"]);
     expect(d.receber!.hoje.valor).toBe(430);
+  });
+
+  // Início do dono (24/12): o que vence amanhã, também no último dia do mês e do ano, quando o Restante do mês é zero
+  it("Amanhã: o dia seguinte dos dois lados, igual à lista que abre, também na virada do mês e do ano", async () => {
+    const { dadosReceberPagar } = await import("@/lib/dashboard/visao-geral-server");
+    const { hrefPagarAmanha, hrefReceberAmanha } = await import("@/lib/dashboard/visao-geral");
+    const receber = (id: string, valor: number, venc: string, dados = {}) =>
+      prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId: "c1", numero: `CR-${id}`, descricao: id, valor, status: "A_RECEBER", dataVencimento: dia(venc), ...dados } });
+    const pagar = (id: string, valorTotal: number, venc: string) =>
+      prisma.contaPagar.create({ data: { id, empresaId: "e1", numero: `CP-${id}`, fornecedor: "Refrigeração Polar", descricao: id, valorTotal, saldoRestante: valorTotal, status: "PENDENTE", dataVencimento: dia(venc) } });
+    await receber("z-ano", 700.1, "2027-01-01"); await receber("z-ano-2", 50.05, "2027-01-01"); await receber("z-ano-3", 900, "2027-01-02");
+    await receber("z-cancelada", 80, "2027-01-01", { status: "CANCELADO" });
+    await receber("z-mes", 60, "2026-12-01");
+    await pagar("z-pagar", 320.4, "2027-01-01");
+    const em = async (iso: string) => {
+      const agora = new Date(iso), d = await dadosReceberPagar("e1", { receber: true }, agora);
+      expect((await listaReceber(daUrl(hrefReceberAmanha(d.amanha)), agora)).length, iso).toBe(d.receber!.amanha.quantidade);
+      expect((await listaPagar(daUrl(hrefPagarAmanha(d.amanha)), agora)).length, iso).toBe(d.pagar.amanha.quantidade);
+      return { dia: d.amanha, receber: d.receber!.amanha.valor, restante: d.receber!.restante.valor, pagar: d.pagar.amanha.valor };
+    };
+    expect(await em("2026-12-31T15:00:00.000Z")).toMatchObject({ dia: "2027-01-01", receber: 750.15, pagar: 320.4 });
+    // 23h em Brasília já é dia 1º no relógio do servidor: amanhã continua o dia seguinte daqui
+    expect(await em("2027-01-01T02:00:00.000Z")).toMatchObject({ dia: "2027-01-01", receber: 750.15 });
+    expect(await em("2026-11-30T15:00:00.000Z")).toMatchObject({ dia: "2026-12-01", receber: 60 });
+    await em("2026-12-16T15:00:00.000Z");
   });
 });
