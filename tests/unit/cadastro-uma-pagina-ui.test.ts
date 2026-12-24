@@ -68,6 +68,16 @@ describe("os nomes: regra pura", () => {
     expect(nomesParaGravar("JURIDICA", nomesNoFormulario("JURIDICA", c), c)).toEqual({ nome: "Clínica Ltda", nomeFantasia: "" });
     expect(nomesParaGravar("JURIDICA", { nome: "Clínica Ltda", nomeFantasia: "Clínica" }, c).nomeFantasia).toBe("Clínica");
   });
+  it("sem documento, a razão social copiada acompanha o fantasia; com documento ou nomes diferentes, fica", () => {
+    const copia = { ...nomesParaGravar("JURIDICA", { nome: "", nomeFantasia: "Padaria" }), cpfCnpj: null };
+    const f = nomesNoFormulario("JURIDICA", copia);
+    expect(f).toEqual({ nome: "", nomeFantasia: "Padaria" });
+    // salvar sem mexer não muda nada; trocar o fantasia troca os dois
+    expect(nomesParaGravar("JURIDICA", f, copia)).toEqual({ nome: "Padaria", nomeFantasia: "Padaria" });
+    expect(nomesParaGravar("JURIDICA", { ...f, nomeFantasia: "Padaria Nova" }, copia)).toEqual({ nome: "Padaria Nova", nomeFantasia: "Padaria Nova" });
+    expect(nomesNoFormulario("JURIDICA", { ...copia, cpfCnpj: "11222333000181" }).nome).toBe("Padaria");
+    expect(nomesNoFormulario("JURIDICA", { nome: "Padaria Ltda", nomeFantasia: "Padaria" }).nome).toBe("Padaria Ltda");
+  });
   it("trocar o tipo leva o nome já digitado para o campo obrigatório", () => {
     expect(nomesAoTrocarTipo("FISICA", { nome: "", nomeFantasia: "Maria" })).toEqual({ nome: "Maria", nomeFantasia: "" });
     expect(nomesAoTrocarTipo("JURIDICA", { nome: "Clínica", nomeFantasia: "" })).toEqual({ nome: "", nomeFantasia: "Clínica" });
