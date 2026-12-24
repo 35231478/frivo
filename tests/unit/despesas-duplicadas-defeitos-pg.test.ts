@@ -8,6 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { chaveHojeBR } from "@/lib/fuso";
 import { TIPO_DUPLICIDADE_CONFERIDA } from "@/lib/financeiro/despesas-duplicadas";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -72,6 +73,27 @@ describe.skipIf(!URL_PG)("despesas duplicadas: acento, espaço e clique duplo (P
     expect([await noSino(permissoesTotais(), "ADMIN"), (await srv.telaDuplicadas("e1", false)).length]).toEqual([3, 3]);
     expect([await noSino(montarPermissoes({ financeiro: ["visualizar"] }), "OPERADOR"), (await srv.telaDuplicadas("e1", true)).length]).toEqual([2, 2]);
     await prisma.contaPagar.deleteMany({ where: { id: { in: ["s1", "s2"] } } });
+  });
+
+  // Mês dos enganos (rodada 11): o boleto pago em dobro ficava com as duas pagas e o aviso nunca aparecia
+  it("pago em dobro: as duas pagas aparecem por 60 dias depois do vencimento, até conferir ou cancelar", async () => {
+    const dia = (n: number) => new Date(`${chaveHojeBR(n)}T00:00:00.000Z`);
+    const pago = { valorTotal: 777, saldoRestante: 0, valorPago: 777, status: "PAGO_TOTAL" };
+    await cp("p1", "Distribuidora Exemplo", { ...pago, dataVencimento: dia(-5) });
+    await cp("p2", "Distribuidora Exemplo", { ...pago, dataVencimento: dia(-5) });
+    // Antigas: o histórico não enche o aviso
+    await cp("v1", "Distribuidora Exemplo", { ...pago, dataVencimento: dia(-61) });
+    await cp("v2", "Distribuidora Exemplo", { ...pago, dataVencimento: dia(-61) });
+    const pagas = async () => (await srv.telaDuplicadas("e1")).filter((g) => g.todasPagas).map((g) => g.contas.map((c) => c.id));
+    expect(await pagas()).toEqual([["p1", "p2"]]);
+    expect((await srv.telaDuplicadas("e1")).filter((g) => !g.todasPagas)).toHaveLength(2);
+    // Estornada e cancelada a que sobrou, o grupo sai; conferida ("Não são duplicadas"), também
+    await prisma.contaPagar.update({ where: { id: "p2" }, data: { status: "CANCELADO" } });
+    expect(await pagas()).toEqual([]);
+    await prisma.contaPagar.update({ where: { id: "p2" }, data: { status: "PAGO_TOTAL" } });
+    await srv.marcarNaoDuplicadas("e1", ["p1", "p2"], null);
+    expect(await pagas()).toEqual([]);
+    await prisma.contaPagar.deleteMany({ where: { id: { in: ["p1", "p2", "v1", "v2"] } } });
   });
 
   it("dois 'Não são duplicadas' ao mesmo tempo: o evento entra uma vez em cada conta", async () => {

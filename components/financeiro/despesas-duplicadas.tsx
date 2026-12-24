@@ -79,6 +79,7 @@ export function DespesasDuplicadas({ grupos }: { grupos: GrupoNaTela[] }) {
                   <CheckCheck className="w-4 h-4" /> {ocupado === g.chave ? "Marcando…" : "Não são duplicadas"}
                 </button>
               </div>
+              {g.todasPagas && <p className="px-4 py-2.5 text-sm text-atencao-texto bg-atencao-claro border-b border-surface-border" data-todas-pagas>{MSG_DUPLICADAS.todasPagas}</p>}
               <ul className="divide-y divide-surface-border">
                 {g.contas.map((c) => (
                   <li key={c.id} className="flex items-center gap-3 max-sm:flex-wrap max-sm:gap-y-1 px-4 py-2.5 text-sm" data-conta-duplicada={c.id}>
