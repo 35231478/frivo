@@ -111,7 +111,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
   });
 
   /* ───────── Conta a pagar ───────── */
-  it("conta a pagar: paga não cancela nem edita (409); em aberto cancela; com pagamento parcial não (409)", async () => {
+  it("conta a pagar: paga não cancela nem muda valor e descrição (409); em aberto cancela; com pagamento parcial não (409)", async () => {
     const cp = (id: string, status: string, valorPago = 0) => ({ id, empresaId: "e1", numero: id.toUpperCase(), fornecedor: "Refrigeração Sul", descricao: "Gás", valorTotal: 1000, valorPago, saldoRestante: 1000 - valorPago, status });
     await prisma.contaPagar.createMany({ data: [cp("cpPaga", "PAGO_TOTAL", 1000), cp("cpAberta", "PENDENTE"), cp("cpParcial", "PAGO_PARCIAL", 300), cp("cpCanc", "CANCELADO")] });
     como();
@@ -120,7 +120,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
     expect((await prisma.contaPagar.findUnique({ where: { id: "cpPaga" } })).status).toBe("PAGO_TOTAL");
 
     expect(await rota("api/contas-pagar/[id]", "PUT", { descricao: "Mudou", valorTotal: 5 }, { id: "cpPaga" }))
-      .toEqual({ status: 409, json: { erro: "Conta já paga não muda: lance um estorno ou um ajuste." } });
+      .toEqual({ status: 409, json: { erro: "Conta paga: só categoria, competência e centro de custo mudam. Para o resto, estorne o pagamento." } });
     expect((await rota("api/contas-pagar/[id]", "PUT", { descricao: "Mudou" }, { id: "cpCanc" })).status).toBe(409);
     const paga = await prisma.contaPagar.findUnique({ where: { id: "cpPaga" } });
     expect([paga.descricao, Number(paga.valorTotal)]).toEqual(["Gás", 1000]);

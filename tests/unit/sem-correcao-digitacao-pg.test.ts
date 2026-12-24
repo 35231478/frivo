@@ -86,11 +86,11 @@ describe.skipIf(!URL_PG)("Sem correção de maiúsculas e minúsculas no servido
   it("Configurações: não devolve o campo antigo, aceita a tela velha que ainda o manda e não o grava", async () => {
     const lido = (await chamar("e1", "configuracoes", "GET")).json;
     expect("corrigirDigitacao" in lido).toBe(false);
-    const r = await chamar("e1", "configuracoes", "PUT", {}, { ...lido, corrigirDigitacao: false, osExigirFoto: true });
+    const r = await chamar("e1", "configuracoes", "PUT", {}, { ...lido, corrigirDigitacao: false, osExigirPrestacaoMaterial: true });
     expect(r.status).toBe(200);
     expect("corrigirDigitacao" in r.json).toBe(false);
-    expect(await prisma.configuracao.findUnique({ where: { empresaId: "e1" }, select: { corrigirDigitacao: true, osExigirFoto: true } }))
-      .toEqual({ corrigirDigitacao: true, osExigirFoto: true }); // o vizinho grava; o antigo fica como estava
+    expect(await prisma.configuracao.findUnique({ where: { empresaId: "e1" }, select: { corrigirDigitacao: true, osExigirPrestacaoMaterial: true } }))
+      .toEqual({ corrigirDigitacao: true, osExigirPrestacaoMaterial: true }); // o vizinho grava; o antigo fica como estava
   });
 
   it("dado já gravado não muda: editar outro campo não reescreve o nome", async () => {

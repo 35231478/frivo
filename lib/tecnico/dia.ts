@@ -38,7 +38,7 @@ const SELECT_CARTAO = {
   _count: { select: { equipamentos: true, servicosAdicionais: true } },
   equipamentos: { where: { feito: true }, select: { id: true } },
   // D1: a pausa aberta ("Pausada — motivo" no cartão)
-  pausas: { where: { fim: null }, orderBy: { inicio: "desc" }, take: 1, select: { clientId: true, motivo: true, inicio: true, impedimento: true } },
+  pausas: { where: { fim: null }, orderBy: { inicio: "desc" }, take: 1, select: { clientId: true, motivo: true, inicio: true, impedimento: true, observacao: true } },
 } satisfies Prisma.AtividadeOsSelect;
 
 type AtividadeCartao = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_CARTAO }>;
@@ -142,7 +142,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     // Dado de escritório (vai para "Detalhes" no topo da OS)
     criadoPor: os.criadoPor?.nome ?? null, origem: os.origem,
     equipamentosPrevistos: os.quantidadePrevista ?? null,
-    pausa: a.pausas[0] ? { clientId: a.pausas[0].clientId, motivo: a.pausas[0].motivo, inicio: a.pausas[0].inicio.toISOString(), impedimento: a.pausas[0].impedimento } : null,
+    pausa: a.pausas[0] ? { clientId: a.pausas[0].clientId, motivo: a.pausas[0].motivo, inicio: a.pausas[0].inicio.toISOString(), impedimento: a.pausas[0].impedimento, ...(a.pausas[0].observacao?.trim() && { observacao: a.pausas[0].observacao }) } : null,
     obra: os.projetoVinculo ? {
       numero: os.projetoVinculo.projeto.numero, titulo: os.projetoVinculo.projeto.titulo, etapa: os.projetoVinculo.etapa?.nome ?? null,
       quantidadePrevista: os.projetoVinculo.etapa?.quantidadePrevista != null ? Number(os.projetoVinculo.etapa.quantidadePrevista) : null,

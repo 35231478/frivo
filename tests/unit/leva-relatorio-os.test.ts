@@ -227,7 +227,7 @@ describe("montagem do relatório por equipamento", () => {
       atendidos: 2, totalEquipamentos: 3, atividades: 1, concluidas: 1,
     });
     expect([d.numeroOs, d.numeroRelatorio, d.tipos, d.situacao, d.solicitacao]).toEqual(["OS-2026-0042", "REL-1", ["Preventiva"], "Concluída", "Manutenção preventiva mensal"]);
-    expect(d.local).toEqual({ nome: "Matriz", endereco: "Av. Paulista, 1000 — Bela Vista — São Paulo/SP — CEP 01310-100" });
+    expect(d.local).toEqual({ nome: "Matriz", endereco: "Av. Paulista, 1000 — Bela Vista — São Paulo/SP — CEP 01310-100", responsavel: null });
     expect(d.equipe).toEqual([{ atividade: "Preventiva mensal", tecnicos: "Equipe Alfa: João Silva (responsável), Maria Souza", veiculo: "ABC1D23 — Fiat Strada" }]);
     expect(d.observacoes).toEqual(["Cliente pediu retorno em 30 dias.", "Sem pendências."]);
     expect(d.envio).toEqual({ email: "fin@hosp.com", whatsapp: null });

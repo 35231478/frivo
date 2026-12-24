@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco, quandoHistoricoLivre } from "@/components/ui/camadas";
 import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
 import { BORDAS_TELA_CHEIA, CLASSE_CORPO_TELA_CHEIA, CLASSE_JANELA, tamanhoDaJanela, type TamanhoJanela, type TamanhoModalAntigo } from "@/lib/ui/janela";
-import { focarPrimeiroCampo, teclaDeConfirmar, usePadraoRodape } from "@/components/ui/padrao-janela";
+import { focarPrimeiroCampo, teclaDeConfirmar, useFocoQueSumiu, usePadraoRodape } from "@/components/ui/padrao-janela";
 
 interface ModalProps {
   aberto: boolean;
@@ -118,6 +118,7 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena",
   const corpoRef = useRef<HTMLDivElement>(null);
   const fechar = useCamadaModal(aberto, onFechar, painelRef);
   usePadraoRodape(aberto, corpoRef);
+  useFocoQueSumiu(painelRef, aberto);
 
   if (!aberto) return null;
 

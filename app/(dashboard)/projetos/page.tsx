@@ -25,6 +25,7 @@ import { alertasDasObras } from "@/lib/projetos/alertas-server";
 import { hrefAlerta, LABEL_ALERTA, TOM_ALERTA, type Alerta } from "@/lib/projetos/alertas";
 import { podeVerCustoDaObra } from "@/lib/projetos/custo-server";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { ativoOuEscolhido } from "@/lib/listagem/ativo-ou-escolhido";
 
 export const metadata: Metadata = { title: "Obras" };
 
@@ -45,7 +46,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
   // O-6 (PR C): os alertas de todas as obras num lugar só (o custo acima do orçado só para quem vê custo); "Com alerta" filtra
   const lerAlertas = () => alertasDasObras(empresaId, { verCusto: podeVerCustoDaObra(session.user), medicoes });
   const [usuarios, idsMedicao, alertasDoFiltro] = await Promise.all([
-    prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.usuario.findMany({ where: { empresaId, ...ativoOuEscolhido(sp.responsavel) }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
     medicoes ? medicoes.then((pm) => (filtroMedicao === "emitir" ? pm.aEmitir : [...new Set(pm.aguardando.map((a) => a.projetoId))])) : null,
     soComAlerta ? lerAlertas() : null,
   ]);
@@ -136,7 +137,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
           {temContador && <BarraDaLista esquerda={contadores} />}
           {filtrouProjetos(f, outrosFiltros)
             ? <SemResultado busca={f.busca} />
-            : <PrimeiraVez frase="Nenhuma obra cadastrada." acao={podeCriar && <NovoProjetoBotao usuarios={usuarios} />} />}
+            : <PrimeiraVez frase="Nenhuma obra cadastrada." acao={podeCriar && <NovoProjetoBotao usuarios={usuarios.filter((x) => x.ativo)} />} />}
         </>) : (
         <>
         {temContador && <BarraDaLista esquerda={contadores} className="md:hidden" />}

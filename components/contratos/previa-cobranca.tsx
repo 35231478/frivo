@@ -61,7 +61,7 @@ export function PreviaCobrancaContrato({ servicoId, valor, clienteId, unidadeIds
     );
   }
   if (!temValor) return <p data-previa-sem-valor className="text-xs text-ink-muted">Informe os itens para ver quanto entra de fato.</p>;
-  if (erro) return <ErroAoCarregar compacto mensagem="Não foi possível calcular a prévia." motivo={erro === "Não foi possível calcular a prévia. Tente de novo." ? null : erro} onTentar={() => setTentativa((n) => n + 1)} data-previa-erro />;
+  if (erro) return <ErroAoCarregar compacto mensagem="Não foi possível calcular a prévia. Tente de novo." motivo={erro === "Não foi possível calcular a prévia. Tente de novo." ? null : erro} onTentar={() => setTentativa((n) => n + 1)} data-previa-erro />;
   if (!previa) return <p className="text-xs text-ink-muted">Calculando…</p>;
 
   const comRetencao = previa.total > 0;

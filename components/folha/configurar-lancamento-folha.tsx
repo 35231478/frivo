@@ -3,7 +3,10 @@
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { Button } from "@/components/ui/button";
+import { RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -15,8 +18,8 @@ import { chaveCategoria } from "@/lib/financeiro/plano-categorias";
 import { DEFINICAO, DESTINOS_ENCARGO, ITENS_FOLHA, ROTULO_DESTINO, destinoDoEncargo, type ConfigFolha, type ConfigItem, type DestinoEncargo, type ItemFolha } from "@/lib/folha/financeiro";
 
 /** O que da folha vira conta a pagar, com a categoria, o centro, o fornecedor e o vencimento de cada item. Ajustado uma vez */
-export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
-  inicial: ConfigFolha; /** Os nomes nos modelos de encargos */ encargos: string[]; /** Simples ou MEI */ simples: boolean;
+export function ConfigurarLancamentoFolha({ inicial, padrao, encargos, simples }: {
+  inicial: ConfigFolha; /** O que o sistema sugere para a empresa */ padrao: ConfigFolha; /** Os nomes nos modelos de encargos */ encargos: string[]; /** Simples ou MEI */ simples: boolean;
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState(inicial);
@@ -101,7 +104,7 @@ export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
         </section>
       )}
 
-      <div className="flex justify-end"><Button onClick={salvar} loading={salvando} data-salvar-config-folha>Salvar</Button></div>
+      <RodapeTelaCheia><RodapeAcoes><VoltarAoPadrao aplicar={() => setCfg(padrao)} /><Button onClick={salvar} loading={salvando} data-salvar-config-folha>Salvar</Button></RodapeAcoes></RodapeTelaCheia>
     </div>
   );
 }

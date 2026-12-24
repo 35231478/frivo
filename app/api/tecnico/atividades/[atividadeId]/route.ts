@@ -1,9 +1,11 @@
+import { ladosDosEquipamentos } from "@/lib/checklist/lado-unidade-server";
 import { modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { comissaoParaRetrato, sincronizarExecutor } from "@/lib/comissoes/executor-server";
 import { motivosDaEmpresa, naoConcluidaParaRetrato, pausaParaRetrato } from "@/lib/pausas/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import { itensDoChecklist, itensNaConclusao, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
 import { itensDoPerfil, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -110,6 +112,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   // atividade concluída: os itens como estavam ao concluir (o mesmo que a execução)
   const concluidaEm = execucao.atividade.status === "CONCLUIDA" && execucao.atividade.concluidaEm ? new Date(execucao.atividade.concluidaEm) : null;
   const itensDosModelos = tipoIds.length ? await itensDoChecklist(empresaId, modelos) : [];
+  // VRF e multi-split: de que lado é cada unidade do local (vincular sem sinal já abre com os itens dela)
+  const lados = await ladosDosEquipamentos(empresaId, daUnidade.map((e) => e.id));
   const itens = itensDoPerfil(tipoIds.length ? itensNaConclusao(itensDosModelos, concluidaEm ? await respostasDoChecklist(empresaId, { atividadeId }) : [], concluidaEm).map(
     ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }) =>
       ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }),
@@ -239,11 +243,12 @@ export async function GET(req: NextRequest, { params }: Params) {
       // Item 4 (2ª rodada): "Acompanhado por" no Concluir (o modo do tipo, o gravado e a sugestão, sem chamada nova)
       ...(acompanhante ? { acompanhante } : {}),
       // Item 9 (2ª rodada, A22+A33): como a empresa usa a Situação (o app calcula o que falta com elas, sem sinal também)
-      regrasSituacao: config.situacaoEquipamento,
+      // Desinstalação: o aparelho foi retirado, não há Situação a informar (lib/relatorio-os/modelos › semSituacao)
+      regrasSituacao: modeloEmUso(execucao.atividade.tipoOs)?.semSituacao ? { ...config.situacaoEquipamento, situacao: "DESLIGADA" as const } : config.situacaoEquipamento,
     },
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
     motivosPausa: motivos.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto })),
-    equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...comFotosExterna(semUnidade(apresentarEquipamento(e))), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
+    equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...comFotosExterna(semUnidade(apresentarEquipamento(e))), ...(lados.has(e.id) && { lado: lados.get(e.id) }), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
     checklistsPorTipo,
     // app-07: a sala e o setor de cada equipamento do local, com quando e se foi cadastrado nesta OS (as sugestões)
     cadastro: cadastro && { ...cadastro, usos: usosParaRetrato(daUnidade, meusCadastros) },

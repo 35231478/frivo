@@ -156,12 +156,12 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: financeiro e cadastros (Pos
     const c = await chamarRota("configuracoes", "GET");
     expect(c.status).toBe(200);
     expect(Object.keys(c.json).filter((k) => k !== "id" && !k.startsWith("cliente"))).toEqual([]);
-    expect(c.json).toHaveProperty("clienteExigirDocumento");
+    expect(c.json).toHaveProperty("clienteExigirUnidade");
     const e = await chamarRota("empresa", "GET");
     expect(e.json.nome).toBe("Empresa e1");
     expect(JSON.stringify(e.json)).not.toMatch(/pix-ficticio|0001-2|plano/);
     logarComo(sessao);
-    expect((await chamarRota("configuracoes", "GET")).json).toHaveProperty("osExigirFoto");
+    expect((await chamarRota("configuracoes", "GET")).json).toHaveProperty("osAndamentoAoVivo");
     expect((await chamarRota("empresa", "GET")).json.pixChave).toBe("pix-ficticio");
   });
 

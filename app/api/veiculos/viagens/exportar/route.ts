@@ -24,10 +24,10 @@ export async function GET(req: NextRequest) {
   const sp = Object.fromEntries(req.nextUrl.searchParams);
   const { viagens } = await carregarViagens(u.empresaId, u, sp, lerPeriodo(sp), { tudo: true });
   const xlsx = gerarXlsx([{
-    nome: "Viagens", larguras: [30, 28, 14, 34, 28, 12, 10, 10, 14],
+    nome: "Viagens", larguras: [30, 28, 14, 34, 28, 12, 10, 10, 14, 14, 20],
     linhas: [
-      ["Veículo", "Colaborador", "OS", "Cliente", "Destino", "Data", "Saída", "Chegada", "Duração"],
-      ...viagens.map((v) => [v.veiculo ?? "", v.tecnico ?? "", v.os, v.cliente, v.destino ?? "", formatarData(v.saida), horaBR(v.saida), v.chegada ? horaBR(v.chegada) : "", v.minutos !== null ? textoDuracao(v.minutos) : ""]),
+      ["Veículo", "Colaborador", "OS", "Cliente", "Destino", "Data", "Saída", "Chegada", "Duração", "No cliente", "Distância estimada (km)"],
+      ...viagens.map((v) => [v.veiculo ?? "", v.tecnico ?? "", v.os, v.cliente, v.destino ?? "", formatarData(v.saida), horaBR(v.saida), v.chegada ? horaBR(v.chegada) : "", v.minutos !== null ? textoDuracao(v.minutos) : "", v.noCliente !== null ? textoDuracao(v.noCliente) : "", v.km !== null ? Math.round(v.km * 10) / 10 : ""]),
     ],
   }]);
   await registrarExportacao(u, "Histórico de viagens", { linhas: viagens.length, formato: "xlsx" });

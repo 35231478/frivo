@@ -5,8 +5,10 @@
  * das manutenções do veículo (lib/veiculos/despesas-server › idsDasContasDeVeiculo) e as das despesas de campo de
  * combustível, pedágio e estacionamento. A conta de reembolso junta várias despesas: cada uma entra com o valor dela.
  *
- * A despesa de campo não guarda o veículo. Ele é o da atividade da despesa; sem ela, o do checklist que o colaborador fez
- * antes, no dia; sem checklist no dia, o veículo padrão dele; sem nenhum, a despesa fica em "Sem veículo".
+ * O veículo da despesa de campo é o gravado nela. A lançada antes desse campo segue o da atividade; sem ela, o do checklist
+ * que o colaborador fez antes, no dia; sem checklist no dia, o veículo padrão dele; sem nenhum, fica em "Sem veículo".
+ *
+ * Os quilômetros por litro saem dos abastecimentos com litros e hodômetro (lib/veiculos/consumo). Sem dois seguidos, null.
  *
  * O que ainda não tem conta (a despesa de campo por aprovar e a manutenção com custo sem conta) fica fora da soma e aparece à parte.
  * Só para quem vê o Financeiro (./acesso).
@@ -14,6 +16,8 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
+import type { Consumo } from "@/lib/veiculos/consumo";
+import { consumosDoPeriodo } from "@/lib/veiculos/consumo-server";
 import type { RecorteLista } from "./abas";
 import type { ContextoRelatorio } from "./contexto";
 import { GRUPOS_CUSTO_VEICULO, ROTULO_CUSTO_VEICULO, ROTULO_SEM_VEICULO, SEM_VEICULO, type GrupoCustoVeiculo as GrupoCusto } from "./custo-veiculo";
@@ -25,12 +29,16 @@ export interface LinhaCustoRelatorio {
   id: string; dia: string; veiculoId: string | null; placa: string; grupo: GrupoCusto; descricao: string;
   /** Quem gastou, na despesa de campo */
   colaborador: string | null; contaId: string; conta: string; valor: number;
+  /** Só na lista do Combustível: os litros e a leitura do hodômetro do dia; null = não informado */
+  litros?: number | null; hodometro?: number | null;
 }
 export interface CustoDoVeiculo { id: string | null; placa: string; modelo: string; grupos: Record<GrupoCusto, number>; total: number;
   /** Quilômetros rodados no período; null = sem leituras que bastem */
   km: number | null;
   /** Reais por quilômetro */
   porKm: number | null;
+  /** O consumo entre abastecimentos com litros e hodômetro; null = não há dois seguidos */
+  consumo: Consumo | null;
 }
 export interface PainelCustos {
   veiculos: CustoDoVeiculo[]; grupos: Record<GrupoCusto, number>; total: number;
@@ -84,11 +92,11 @@ async function despesasDeCampo(ctx: ContextoRelatorio): Promise<Omit<LinhaCustoR
   const despesas = await prisma.despesaCampo.findMany({
     where: { empresaId, status: "APROVADA", categoria: { in: CATEGORIAS }, OR: [{ reembolsoConta: conta }, { reembolsoContaId: null, contaPagar: conta }] },
     select: {
-      id: true, data: true, categoria: true, descricao: true, valor: true, tecnicoId: true, lancadaEm: true, tecnico: { select: { nome: true, veiculoId: true } }, atividade: { select: { veiculoId: true } },
+      id: true, data: true, categoria: true, descricao: true, valor: true, litros: true, veiculoId: true, tecnicoId: true, lancadaEm: true, tecnico: { select: { nome: true, veiculoId: true } }, atividade: { select: { veiculoId: true } },
       contaPagar: { select: SELECT_CONTA }, reembolsoConta: { select: SELECT_CONTA },
     },
   });
-  const semAtividade = despesas.filter((d) => !d.atividade?.veiculoId);
+  const semAtividade = despesas.filter((d) => !d.veiculoId && !d.atividade?.veiculoId);
   const dias = semAtividade.map((d) => d.data.getTime());
   const checklists = dias.length ? await prisma.checklistPreenchido.findMany({
     where: {
@@ -108,8 +116,8 @@ async function despesasDeCampo(ctx: ContextoRelatorio): Promise<Omit<LinhaCustoR
     const antes = d.lancadaEm && chaveDiaBR(d.lancadaEm) === dia ? feitos.filter((c) => c.criadoEm <= d.lancadaEm!) : feitos;
     const c = (d.reembolsoConta ?? d.contaPagar)!, grupo = GRUPO_DA_CATEGORIA[d.categoria];
     return {
-      id: d.id, dia, veiculoId: d.atividade?.veiculoId ?? (antes.at(-1) ?? feitos[0])?.veiculoId ?? d.tecnico.veiculoId ?? null, grupo, descricao: d.descricao || ROTULO_CUSTO_VEICULO[grupo],
-      colaborador: d.tecnico.nome, contaId: c.id, conta: c.numero, valor: centavos(d.valor),
+      id: d.id, dia, veiculoId: d.veiculoId ?? d.atividade?.veiculoId ?? (antes.at(-1) ?? feitos[0])?.veiculoId ?? d.tecnico.veiculoId ?? null, grupo, descricao: d.descricao || ROTULO_CUSTO_VEICULO[grupo],
+      colaborador: d.tecnico.nome, contaId: c.id, conta: c.numero, valor: centavos(d.valor), litros: d.litros === null ? null : Number(d.litros),
     };
   });
 }
@@ -128,14 +136,13 @@ async function lerCustos(ctx: ContextoRelatorio, frota: ReadonlyMap<string, { pl
 async function foraDaSoma(ctx: ContextoRelatorio): Promise<Pick<PainelCustos, "aprovar" | "semConta">> {
   const { empresaId, filtros: { veiculoId } } = ctx, faixa = faixaCivil(ctx.filtros.periodo.dias);
   const [aprovar, manutencoes] = await Promise.all([
-    // Por aprovar, o veículo ainda não está decidido: com o filtro Veículo, não aparece
-    veiculoId ? null : prisma.despesaCampo.aggregate({ where: { empresaId, status: "PENDENTE", categoria: { in: CATEGORIAS }, ...(faixa && { data: faixa }) }, _count: { _all: true }, _sum: { valor: true } }),
+    prisma.despesaCampo.aggregate({ where: { empresaId, status: "PENDENTE", categoria: { in: CATEGORIAS }, ...(veiculoId && { veiculoId }), ...(faixa && { data: faixa }) }, _count: { _all: true }, _sum: { valor: true } }),
     prisma.veiculoManutencao.findMany({ where: { veiculo: { empresaId }, ...(veiculoId && { veiculoId }), custo: { gt: 0 }, ...(faixa && { dataRealizacao: faixa }) }, select: { custo: true, contaPagarId: true } }),
   ]);
   const vivas = new Set((await prisma.contaPagar.findMany({ where: { empresaId, id: { in: manutencoes.flatMap((m) => m.contaPagarId ?? []) }, status: { not: "CANCELADO" } }, select: { id: true } })).map((c) => c.id));
   const sem = manutencoes.filter((m) => !m.contaPagarId || !vivas.has(m.contaPagarId));
   return {
-    aprovar: { quantas: aprovar?._count._all ?? 0, valor: Number(aprovar?._sum.valor ?? 0) },
+    aprovar: { quantas: aprovar._count._all, valor: Number(aprovar._sum.valor ?? 0) },
     semConta: { quantas: sem.length, valor: sem.reduce((s, m) => s + centavos(m.custo!), 0) / 100 },
   };
 }
@@ -144,7 +151,7 @@ async function foraDaSoma(ctx: ContextoRelatorio): Promise<Pick<PainelCustos, "a
 export async function painelCustos(ctx: ContextoRelatorio, rodados: ReadonlyMap<string, number | null> | null): Promise<PainelCustos | null> {
   if (ctx.filtros.tecnicoIds.length || ctx.soTecnicoId) return null;
   const frota = await lerFrota(ctx.empresaId);
-  const [linhas, fora] = await Promise.all([lerCustos(ctx, frota), foraDaSoma(ctx)]);
+  const [linhas, fora, consumos] = await Promise.all([lerCustos(ctx, frota), foraDaSoma(ctx), consumosDoPeriodo(ctx.empresaId, ctx.filtros.periodo.dias, ctx.filtros.veiculoId)]);
   const porVeiculo = new Map<string | null, Record<GrupoCusto, number>>(), geral = zerados();
   for (const l of linhas) {
     const g = porVeiculo.get(l.veiculoId) ?? zerados();
@@ -154,7 +161,7 @@ export async function painelCustos(ctx: ContextoRelatorio, rodados: ReadonlyMap<
   const reais = (g: Record<GrupoCusto, number>) => ({ grupos: Object.fromEntries(GRUPOS_CUSTO_VEICULO.map((k) => [k, g[k] / 100])) as Record<GrupoCusto, number>, total: GRUPOS_CUSTO_VEICULO.reduce((s, k) => s + g[k], 0) / 100 });
   const veiculos = [...porVeiculo].map(([id, g]): CustoDoVeiculo => {
     const v = id ? frota.get(id) : null, r = reais(g), km = (id && rodados?.get(id)) || null;
-    return { id, placa: v?.placa ?? ROTULO_SEM_VEICULO, modelo: v?.modelo ?? "", ...r, km, porKm: km ? Math.round((r.total / km) * 100) / 100 : null };
+    return { id, placa: v?.placa ?? ROTULO_SEM_VEICULO, modelo: v?.modelo ?? "", ...r, km, porKm: km ? Math.round((r.total / km) * 100) / 100 : null, consumo: (id && consumos.porVeiculo.get(id)) || null };
   }).sort((a, b) => Number(!a.id) - Number(!b.id) || b.total - a.total || a.placa.localeCompare(b.placa));
   return { veiculos, ...reais(geral), ...fora };
 }
@@ -164,5 +171,6 @@ export async function listaDeCustos(ctx: ContextoRelatorio, r: RecorteLista): Pr
   if (ctx.filtros.tecnicoIds.length || ctx.soTecnicoId) return { todos: [], valor: 0 };
   const lidas = (await lerCustos(ctx, await lerFrota(ctx.empresaId)))
     .filter((l) => (!r.veiculo || (l.veiculoId ?? SEM_VEICULO) === r.veiculo) && (!r.cat || l.grupo === r.cat));
-  return { todos: lidas.map((l) => ({ ...l, valor: l.valor / 100 })), valor: lidas.reduce((s, l) => s + l.valor, 0) / 100 };
+  const consumos = r.cat === "combustivel" ? await consumosDoPeriodo(ctx.empresaId, ctx.filtros.periodo.dias, ctx.filtros.veiculoId) : null;
+  return { todos: lidas.map(({ litros, ...l }) => ({ ...l, valor: l.valor / 100, ...(consumos && { litros: litros ?? null, hodometro: consumos.hodometro.get(`${l.veiculoId}|${l.dia}`) ?? null }) })), valor: lidas.reduce((s, l) => s + l.valor, 0) / 100 };
 }

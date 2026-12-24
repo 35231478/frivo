@@ -5,7 +5,7 @@ import { ErroLeitura, lerItensDoOrcamento, listarItens } from "@/lib/ia/orcament
 import { comPreco } from "@/lib/ia/orcamento/preco-server";
 import type { ItemDaTela } from "@/lib/ia/orcamento/itens";
 
-/** Entrega C: com a permissão de ver custo de compra, as linhas levam o custo e o preço, e vem o resumo */
+/** Entrega C: com a permissão Ver custo e margem, as linhas levam o custo e o preço, e vem o resumo */
 async function comPrecoSePode(empresaId: string, veCusto: boolean, itens: ItemDaTela[]) {
   if (!veCusto) return { itens };
   const r = await comPreco(empresaId, itens);

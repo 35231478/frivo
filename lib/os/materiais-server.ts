@@ -160,7 +160,7 @@ export async function materiaisDosProdutosAvulsos(tx: Tx, empresaId: string, osI
   const comQuantidade = itens.filter((i) => i.quantidade > 0);
   if (!comQuantidade.length || !(await temModulo(empresaId, "estoque"))) return;
   const ids = [...new Set(comQuantidade.map((i) => i.produtoId))];
-  const produtos = new Map((await tx.produto.findMany({ where: { id: { in: ids } }, select: { id: true, nome: true, unidade: true, controlaEstoque: true } })).map((p) => [p.id, p]));
+  const produtos = new Map((await tx.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, unidade: true, controlaEstoque: true } })).map((p) => [p.id, p]));
   const kits = await kitsDosProdutos(empresaId, ids, tx);
   const custos = await custosMedios(empresaId, [...ids, ...[...kits.values()].flatMap((k) => k.itens.map((c) => c.produtoId))], tx);
   const custo = (id: string) => custos.get(id) ?? null;

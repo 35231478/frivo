@@ -153,7 +153,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
 
   it("validação dos campos: IBGE com 7 dígitos, UF, regime e ambiente válidos", async () => {
     expect(await salvar({ codigoMunicipio: "35503" })).toMatchObject({ status: 400, json: { erro: "O código IBGE do município tem 7 dígitos." } });
-    expect(await salvar({ municipioUf: "S1" })).toMatchObject({ status: 400, json: { erro: "UF inválida." } });
+    expect(await salvar({ municipioUf: "S1" })).toMatchObject({ status: 400, json: { erro: "UF inválida. Escolha outra." } });
     expect((await salvar({ regimeTributario: "OUTRO" })).status).toBe(400);
     expect((await salvar({ ambiente: "TESTE" })).status).toBe(400);
     expect((await salvar({ inscricaoMunicipal: "9".repeat(31) })).json.erro).toBe("Inscrição municipal longa demais.");
@@ -395,7 +395,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
   });
 
   it("produção: bloqueada sem o token de produção; trocar de ambiente exige reenviar o certificado; com tudo, vai à base de produção com producao=true", async () => {
-    expect(await salvar({ ambiente: "PRODUCAO" })).toMatchObject({ status: 400, json: { erro: "Produção ainda não está liberada neste servidor. Mantenha em homologação." } });
+    expect(await salvar({ ambiente: "PRODUCAO" })).toMatchObject({ status: 400, json: { erro: "Produção ainda não está liberada. Mantenha em homologação ou fale com o suporte do Frivo." } });
     process.env.PLUGNOTAS_API_TOKEN_PRODUCAO = "token-producao";
     expect(await salvar({ ambiente: "PRODUCAO" })).toMatchObject({ status: 400, json: { erro: "Para mudar para produção, envie o certificado de novo (cada ambiente do emissor de NFS-e tem o seu cadastro)." } });
     expect((await fiscal()).ambiente).toBe("HOMOLOGACAO");

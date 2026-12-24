@@ -10,7 +10,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (q.resposta) return q.resposta;
   const { id } = await params;
   const l = (await listarPersonalizados(q.u)).find((x) => x.id === id);
-  if (!l) return NextResponse.json({ erro: "Relatório não encontrado" }, { status: 404 });
+  if (!l) return NextResponse.json({ erro: "Relatório não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json({ personalizado: { id: l.id, nome: l.nome, periodoAtual: l.periodoAtual, podeAlterar: l.podeAlterar } });
 }
 

@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, ehDiaCivil } from "@/lib/fuso";
 import { enviarPush, usuariosDosTecnicos } from "@/lib/push/servidor";
-import { quandoBR, urlAppAtividade, urlOs, type MensagemPush } from "@/lib/push/tipos";
+import { clienteNoAviso, quandoBR, urlAppAtividade, urlOs, type MensagemPush, type QuemRecebe } from "@/lib/push/tipos";
 import { msgSaiuDaVisita, validadeDoAviso, type VisitaQueSaiu } from "@/lib/push/saida-visita";
 
 export interface RetratoDaVisita extends VisitaQueSaiu { id: string; osId: string; status: string; tecnicoIds: string[] }
@@ -34,6 +34,9 @@ export async function retratoDasVisitas(db: Db, empresaId: string, where: Prisma
 
 const aindaVem = (v: RetratoDaVisita, agora: Date) => !v.quando || chaveDiaCivil(v.quando) >= chaveDiaBR(agora);
 
+/** Sem o cliente, para quem não vê os dados dele no app */
+const paraEsta = <V extends { cliente: string | null }>(q: QuemRecebe, visitas: V[]): V[] => visitas.map((v) => ({ ...v, cliente: clienteNoAviso(q, v.cliente) }));
+
 /** As visitas de cada colaborador (uma pessoa, um aviso) */
 export function porTecnico(visitas: RetratoDaVisita[]): Map<string, RetratoDaVisita[]> {
   const m = new Map<string, RetratoDaVisita[]>();
@@ -47,11 +50,11 @@ export async function notificarVisitaCancelada(empresaId: string, antes: Retrato
   // Só o que saiu mesmo: a que continua de pé (gravação desfeita) não avisa
   const dePe = new Set((await prisma.atividadeOs.findMany({ where: { id: { in: abertas.map((v) => v.id) }, empresaId, status: { not: "CANCELADA" } }, select: { id: true } })).map((a) => a.id));
   for (const [tecnicoId, visitas] of porTecnico(abertas.filter((v) => !dePe.has(v.id)))) {
-    const msg: MensagemPush = { ...msgSaiuDaVisita(visitas, false, agora, visitas[0].id), validadeSegundos: validadeDoAviso(visitas, agora) };
+    const msg = (q: QuemRecebe): MensagemPush => ({ ...msgSaiuDaVisita(paraEsta(q, visitas), false, agora, visitas[0].id), validadeSegundos: validadeDoAviso(visitas, agora) });
     await enviarPush({
       empresaId, tipo: "OS_CANCELADA", alcance: "pessoal", usuarios: await usuariosDosTecnicos(empresaId, [tecnicoId]),
       chave: `visita-cancelada:${tecnicoId}:${visitas[0].id}:${agora.getTime()}`,
-      mensagem: (q) => (q.restrito ? msg : { ...msg, url: urlOs(visitas[0].osId) }),
+      mensagem: (q) => (q.restrito ? msg(q) : { ...msg(q), url: urlOs(visitas[0].osId) }),
     });
   }
 }
@@ -73,11 +76,11 @@ export async function notificarVisitaVoltou(empresaId: string, alvo: { osId: str
     status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, ordemServico: { status: { notIn: ["CANCELADA", "CONCLUIDA"] } },
   });
   for (const [tecnicoId, visitas] of porTecnico(lidas.filter((v) => aindaVem(v, agora)))) {
-    const msg = msgVisitaVoltou(visitas);
+    const msg = (q: QuemRecebe) => msgVisitaVoltou(paraEsta(q, visitas));
     await enviarPush({
       empresaId, tipo: "OS_NOVA", alcance: "pessoal", usuarios: await usuariosDosTecnicos(empresaId, [tecnicoId]),
       chave: `visita-voltou:${tecnicoId}:${visitas[0].id}:${agora.getTime()}`,
-      mensagem: (q) => (q.restrito ? msg : { ...msg, url: urlOs(visitas[0].osId) }),
+      mensagem: (q) => (q.restrito ? msg(q) : { ...msg(q), url: urlOs(visitas[0].osId) }),
     });
   }
 }

@@ -152,7 +152,7 @@ describe("Trocar quem conta (ES-09)", () => {
   it("aparece na lista e na conferência só com a contagem aberta", async () => {
     const { readFileSync } = await import("node:fs");
     expect(readFileSync("components/estoque/contagem/lista-inventarios.tsx", "utf8")).toMatch(/gestor && aberto && <ItemMenu id="trocar"/);
-    expect(readFileSync("components/estoque/contagem/conferencia.tsx", "utf8")).toMatch(/aberta && <TrocarQuemConta/);
+    expect(readFileSync("components/estoque/contagem/conferencia.tsx", "utf8")).toMatch(/aberta && <ItemMenu id="trocar"/);
   });
 });
 

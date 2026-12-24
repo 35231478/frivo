@@ -11,11 +11,14 @@ import { avisaNaoAtendidosDoTipo } from "@/lib/tecnico/conferir-conclusao";
 import type { Prisma } from "@prisma/client";
 import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
 import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
+import { itensDoLado } from "@/lib/checklist/lado-unidade";
+import { ladosDosEquipamentos } from "@/lib/checklist/lado-unidade-server";
 import { modelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { itensDoChecklist, itensNaConclusao, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { prisma } from "@/lib/prisma";
 import { lerPorPartes } from "@/lib/ler-por-partes";
-import { comFormularios, respostasEquipamentoDaAtividade, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
+import { comFormularios, respostasEquipamentoDaAtividade } from "@/lib/formularios/modelo-novo";
+import { vinculosDaAtividade } from "@/lib/formularios/da-atividade-server";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import { SELECT_FOTOS_MINIMAS, fotosMinimasDoTipo, type FotosMinimas } from "@/lib/tecnico/fotos-minimas";
@@ -231,7 +234,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
 
   const perfil = perfilDoTipoOs(atividade.tipoOs);
 
-  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras, comAudioSituacao] = await Promise.all([
+  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras, lados, comAudioSituacao] = await Promise.all([
     // Formulários, modelo único: itens e respostas do modelo novo quando a cópia foi feita; senão, das tabelas de hoje
     tipoIds.length ? itensDoChecklist(empresaId, modelos) : Promise.resolve([]),
     respostasDoChecklist(empresaId, { atividadeId }),
@@ -254,6 +257,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       select: { id: true, clientId: true, equipamentoId: true, legenda: true, origem: true, tiradaEm: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
     }),
     contarFotosGerais(osId, atividadeId),
+    // VRF e multi-split: a interna não responde o compressor, a externa não responde o filtro (lib/checklist/lado-unidade)
+    ladosDosEquipamentos(empresaId, vinculos.map((v) => v.equipamento.id)),
     prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } }),
   ]);
   const audios = new Set(comAudio);
@@ -275,7 +280,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   const equipamentos: EquipamentoExecucao[] = vinculos.map((v) => {
     const e = v.equipamento;
     const minhas = respostas.filter((r) => r.equipamentoId === e.id);
-    const ativosDoTipo = itensAtivos.filter((i) => i.tipoEquipamentoId === e.tipoEquipamentoId);
+    const lado = lados.get(e.id) ?? null;
+    const ativosDoTipo = itensDoLado(itensAtivos.filter((i) => i.tipoEquipamentoId === e.tipoEquipamentoId), lado, (id) => minhas.some((r) => r.itemId === id));
     const ids = new Set(ativosDoTipo.map((i) => i.id));
     // Itens respondidos que não estão mais no checklist do tipo (removidos, ou o tipo mudou): ficam à mostra, sem exigir
     const antigos = minhas.filter((r) => !ids.has(r.itemId)).map((r) => ({
@@ -301,7 +307,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
         .map((r) => [r.campoId, { resposta: r.resposta, arquivoUrl: r.arquivoUrl }])),
     } : null;
 
-    const equipamento = apresentarEquipamento(e);
+    const equipamento = { ...apresentarEquipamento(e), ...(lado && { lado }) };
     const entrada = paraPendencia({ feito: v.feito, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario }, comLocal);
     paraConclusao.push(entrada);
     const faltas = faltasEquipamento(entrada);
@@ -392,10 +398,10 @@ export async function portaoConsumoMaterial(empresaId: string, osId: string): Pr
 /**
  * Formulários, modelo único: o formulário de cada tipo de equipamento neste tipo de OS. Os vínculos vêm do modelo
  * novo (formulario_vinculos) quando a cópia já foi feita para a empresa; senão, de form_type_mappings, como antes.
+ * O formulário escolhido para a atividade (OS da obra) vale no lugar do vínculo.
  */
 async function formulariosDosTipos(empresaId: string, atividadeId: string, tipoOsId: string | null, tipoIds: string[]) {
-  if (!tipoOsId) return [];
-  return comFormularios(await vinculosDosTipos(empresaId, [tipoOsId], tipoIds), (ids) =>
+  return comFormularios(await vinculosDaAtividade(empresaId, atividadeId, tipoOsId, tipoIds), (ids) =>
     prisma.formularioTemplate.findMany({ where: { empresaId, id: { in: ids } }, select: selecaoForm(atividadeId) }));
 }
 

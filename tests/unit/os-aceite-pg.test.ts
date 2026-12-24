@@ -700,7 +700,8 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     comoEscritorio();
     const depois = await sino();
     expect(doAceite(depois)).toEqual({ aceitesRessalva: 1, aceiteRessalvaOsId: comRessalva.id, aceitesConfirmados: 2, aceiteConfirmadoOsId: noLocal.id });
-    expect(depois.total).toBe(antes.total + 3); // os três entram no número do sino
+    // a ressalva pede ação e entra no total; a confirmação só informa (Outros alertas). Os três continuam na lista do sino
+    expect([depois.total - antes.total, depois.totalGeral - antes.totalGeral]).toEqual([1, 3]);
     // Idempotente: reler não muda; tentar confirmar de novo (409) não cria outro aviso
     expect(await erro(chamar(R_PUBLICO, "POST", { token: (await aceite(simples.id)).token }, { nome: "Outra Pessoa" }))).toMatch(/^409/);
     expect(doAceite(await sino())).toEqual(doAceite(depois));
@@ -780,15 +781,15 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     await prisma.configuracao.deleteMany({});
     const lido = (await chamar("configuracoes", "GET", {})).json;
     expect("osExigirAssinatura" in lido).toBe(false);
-    expect(lido).toMatchObject({ osExigirFoto: false, portalAceiteObrigatorio: false }); // os vizinhos continuam vindo
+    expect(lido).toMatchObject({ osExigirPrestacaoMaterial: false, portalAceiteObrigatorio: false }); // os vizinhos continuam vindo
     // A tela manda a configuração INTEIRA de volta: a de antes da atualização vem com o campo morto dentro
-    const r = await chamar("configuracoes", "PUT", {}, { ...lido, osExigirAssinatura: true, osExigirFoto: true, portalAceiteObrigatorio: true });
+    const r = await chamar("configuracoes", "PUT", {}, { ...lido, osExigirAssinatura: true, osExigirPrestacaoMaterial: true, portalAceiteObrigatorio: true });
     expect(r.status).toBe(200);
     expect("osExigirAssinatura" in r.json).toBe(false);
     // Um campo que nunca existiu continua sendo recusado (a tolerância é só com o que saiu agora)
     expect((await chamar("configuracoes", "PUT", {}, { osExigirOutraCoisa: true })).status).toBe(400);
-    expect(await prisma.configuracao.findUnique({ where: { empresaId: "e1" }, select: { osExigirAssinatura: true, osExigirFoto: true, portalAceiteObrigatorio: true } }))
-      .toEqual({ osExigirAssinatura: false, osExigirFoto: true, portalAceiteObrigatorio: true }); // os vizinhos continuam gravando
+    expect(await prisma.configuracao.findUnique({ where: { empresaId: "e1" }, select: { osExigirAssinatura: true, osExigirPrestacaoMaterial: true, portalAceiteObrigatorio: true } }))
+      .toEqual({ osExigirAssinatura: false, osExigirPrestacaoMaterial: true, portalAceiteObrigatorio: true }); // os vizinhos continuam gravando
   });
 
 

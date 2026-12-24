@@ -10,6 +10,7 @@
  * Cada parcela leva a origem (as regras do filtro das listas e do Extrato), as categorias e os centros de custo (o
  * principal e os do rateio): os chips filtram por eles, e a lista de cada chip são os valores do mês.
  */
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, chaveHojeBR, periodoDiaCivil } from "@/lib/fuso";
 import { lerPeriodo } from "@/lib/periodo";
@@ -17,23 +18,21 @@ import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { valorAPagar } from "@/lib/financeiro/lista-pagar";
-import { FORNECEDOR_DA_CONTA, fontesDoRealizado } from "@/lib/financeiro/movimentos-server";
+import { fontesDoRealizado } from "@/lib/financeiro/movimentos-server";
 import { hrefContaPagar, movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { recebidoDaConta, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
-import { SELECT_SERIE_RECEBER, serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
+import { serieDaConta } from "@/lib/financeiro/serie";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
-import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import {
   diasDoMes, filtrarNiveis, filtrarParcelas, ladosDaUrl, montarRelacao, opcoesDosChips, opcoesDosNiveis,
   type Lado, type OpcaoChip, type OpcoesChips, type ParamsRelacao, type ParcelaRelacao, type Relacao,
 } from "@/lib/financeiro/relacao-contas";
 import { temRateio } from "@/lib/financeiro/rateio";
 import { posicoesNoRateio } from "@/lib/financeiro/rateio-posicao-server";
-import { linhasDoRateio, SELECT_RATEIO_PARTE, type RateioDoBanco } from "@/lib/financeiro/rateio-parte";
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
-import {
-  contasDeVeiculo, origemDaContaPagar, origemDaContaReceber, SELECT_ORIGEM_PAGAR, SELECT_ORIGEM_RECEBER,
-} from "@/lib/financeiro/extrato-lancamento-server";
+import { idsDe } from "@/lib/leitura-direta";
+import { lerPagarDaRelacao, lerReceberDaRelacao, type PagarDaRelacao, type ReceberDaRelacao } from "@/lib/financeiro/relacao-leitura";
+import { contasDeVeiculo, origemDaContaPagar, origemDaContaReceber } from "@/lib/financeiro/extrato-lancamento-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import type { NomesDasPilulas } from "@/lib/financeiro/pilulas-parcelas";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
@@ -43,40 +42,7 @@ import { contaDeFatura } from "@/lib/financeiro-status";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 
-/** A categoria e o centro de custo da conta, e os do rateio (os chips Categoria e Centro de custo) */
-const CLASSIFICACAO = {
-  categoriaId: true, centroCustoId: true, contaBancariaId: true, rateios: SELECT_RATEIO_PARTE,
-} as const;
-const SELECT_RECEBER = {
-  id: true, descricao: true, status: true, valor: true, valorRecebido: true, valorPerda: true,
-  dataVencimento: true, dataCompetencia: true, categoria: true, ...CLASSIFICACAO, ...SELECT_ORIGEM_RECEBER,
-  // Número da parcela (18/12): o "2/3" na frente da descrição, como nas listas
-  ...SELECT_SERIE_RECEBER,
-  clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } },
-  recebimentos: { where: { estornadoEm: null }, select: { valor: true, jurosMulta: true, desconto: true, tarifa: true } },
-} as const;
-const SELECT_PAGAR = {
-  id: true, descricao: true, status: true, valorPago: true, saldoRestante: true,
-  dataVencimento: true, dataCompetencia: true, ...FORNECEDOR_DA_CONTA, ...CLASSIFICACAO, ...SELECT_ORIGEM_PAGAR,
-  parcelaNumero: true, parcelaTotal: true,
-  pagamentos: { where: PAGAMENTO_VALENDO, select: { valor: true } },
-} as const;
-
-type Classificacao = {
-  categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null;
-  rateios: RateioDoBanco[];
-};
-type ContaReceberRel = {
-  id: string; descricao: string; status: string; valor: unknown; valorRecebido: unknown; valorPerda: unknown;
-  dataVencimento: Date | null; dataCompetencia: Date | null; clienteId: string | null; cliente: { nome: string; nomeFantasia: string | null } | null;
-  recebimentos: { valor: unknown; jurosMulta: unknown; desconto: unknown; tarifa: unknown }[]; categoria: string | null;
-} & ContaDaSerie & Classificacao & Parameters<typeof origemDaContaReceber>[0];
-type ContaPagarRel = {
-  id: string; descricao: string; status: string; valorPago: unknown; saldoRestante: unknown;
-  dataVencimento: Date | null; dataCompetencia: Date | null; pagamentos: { valor: unknown }[];
-  parcelaNumero: number | null; parcelaTotal: number | null;
-} & Parameters<typeof fornecedorDaConta>[0] & Classificacao & Parameters<typeof origemDaContaPagar>[0];
-
+type Classificacao = Pick<ReceberDaRelacao, "categoriaId" | "centroCustoId" | "rateios">;
 /** O cadastro da empresa que a parcela consulta: as categorias (a conta antiga só com o nome) e as contas de veículo */
 interface Contexto {
   categorias: CategoriaFinanceiraOpcao[]; deVeiculo: Set<string>;
@@ -91,13 +57,13 @@ function classificacao(c: Classificacao & { categoria?: string | null }, cx: Con
     ...(da && !principal && { categoriaTexto: da.nome }),
     categorias: [...new Set([...(principal ? [principal] : []), ...c.rateios.map((r) => r.categoriaId)])],
     centros: [...new Set([...(c.centroCustoId ? [c.centroCustoId] : []), ...c.rateios.flatMap((r) => r.centros.map((x) => x.centroCustoId))])],
-    ...(c.rateios.length && { rateio: linhasDoRateio(c.rateios) }),
+    ...(c.rateios.length && { rateio: c.rateios }),
   };
 }
 
 /** De quem é e quanto vale a parcela: o que a Relação e a Posição de contas têm em comum */
-type ValorReceber = Pick<ContaReceberRel, "id" | "status" | "valor" | "valorRecebido" | "valorPerda" | "dataVencimento" | "clienteId" | "cliente" | "recebimentos"> & { medicaoId?: string | null; lancamento?: { medicaoId?: string | null } | null };
-type ValorPagar = Pick<ContaPagarRel, "id" | "status" | "valorPago" | "saldoRestante" | "dataVencimento" | "pagamentos"> & Parameters<typeof fornecedorDaConta>[0];
+type ValorReceber = Pick<ReceberDaRelacao, "id" | "status" | "valor" | "valorRecebido" | "valorPerda" | "dataVencimento" | "clienteId" | "cliente" | "recebimentos" | "medicaoId"> & { lancamento: { medicaoId: string | null } | null };
+type ValorPagar = Pick<PagarDaRelacao, "id" | "status" | "valorPago" | "saldoRestante" | "dataVencimento" | "pagamentos"> & Parameters<typeof fornecedorDaConta>[0];
 function valorReceber(c: ValorReceber) {
   // O que entrou: as baixas (com juros e multa, menos desconto e tarifa); a recebida antiga, sem baixa gravada, pelo valor
   const baixado = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
@@ -110,7 +76,7 @@ function valorReceber(c: ValorReceber) {
 }
 
 /** A conta a receber como parcela do relatório (sem a data: quem chama põe) */
-function daReceber(c: ContaReceberRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
+function daReceber(c: ReceberDaRelacao, cx: Contexto): Omit<ParcelaRelacao, "data"> {
   return {
     ...valorReceber(c), id: c.id, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), href: hrefContaReceber(c.id),
     origem: origemDaContaReceber(c), conta: c.contaBancariaId, ...classificacao(c, cx),
@@ -127,7 +93,7 @@ function valorPagar(c: ValorPagar) {
     vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null, aberto: cent(valorAPagar(c) ?? 0), baixado, perda: 0,
   };
 }
-function daPagar(c: ContaPagarRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
+function daPagar(c: PagarDaRelacao, cx: Contexto): Omit<ParcelaRelacao, "data"> {
   return {
     ...valorPagar(c), id: c.id, href: hrefContaPagar(c.id),
     descricao: resumoDoLancamento({
@@ -167,8 +133,8 @@ export async function parcelasPorData(
     ? { OR: [{ dataCompetencia: faixa }, { dataCompetencia: null, dataVencimento: faixa }] }
     : { dataVencimento: faixa };
   const [receber, pagar] = await Promise.all([
-    lados.has("receber") ? prisma.contaReceber.findMany({ where: { ...BASE_RECEBER(empresaId), ...condicao }, select: SELECT_RECEBER }) : [],
-    lados.has("pagar") ? prisma.contaPagar.findMany({ where: { ...BASE_PAGAR(empresaId), ...condicao }, select: SELECT_PAGAR }) : [],
+    lados.has("receber") ? idsDe(prisma.contaReceber.findMany({ where: { ...BASE_RECEBER(empresaId), ...condicao }, select: { id: true } })).then((ids) => lerReceberDaRelacao(empresaId, ids, prisma)) : [],
+    lados.has("pagar") ? idsDe(prisma.contaPagar.findMany({ where: { ...BASE_PAGAR(empresaId), ...condicao }, select: { id: true } })).then((ids) => lerPagarDaRelacao(empresaId, ids, prisma)) : [],
   ]);
   const dataDe = (c: { dataVencimento: Date | null; dataCompetencia: Date | null }) => {
     const d = o.filtro === "competencia" ? c.dataCompetencia ?? c.dataVencimento : c.dataVencimento;
@@ -176,31 +142,69 @@ export async function parcelasPorData(
   };
   const cx = await contexto(empresaId, pagar);
   return juntarFolhaDaRelacao([
-    ...(receber as ContaReceberRel[]).map((c) => ({ ...daReceber(c, cx), data: dataDe(c) })),
-    ...(pagar as ContaPagarRel[]).map((c) => ({ ...daPagar(c, cx), data: dataDe(c) })),
+    ...receber.map((c) => ({ ...daReceber(c, cx), data: dataDe(c) })),
+    ...pagar.map((c) => ({ ...daPagar(c, cx), data: dataDe(c) })),
   ], await folhaOculta(empresaId, o.semFolha));
 }
 
-export type ParcelaPosicao = Pick<ParcelaRelacao, "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda" | "tarifa" | "previsto">;
+export type ParcelaPosicao = Pick<ParcelaRelacao, "id" | "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda" | "tarifa" | "previsto">;
 
 /**
  * As parcelas de um lado pelo vencimento, só com a pessoa e os valores: as mesmas contas de `parcelasPorData`, sem ler
  * rateio, origem e série. É o que a Posição de contas soma, em todo o período. `semFolha`: a folha numa pessoa só.
+ * As baixas de cada conta já vêm somadas do banco: com 5 anos, eram 50 mil linhas trazidas uma a uma.
  */
 export async function parcelasDaPosicao(empresaId: string, dias: { de: string | null; ate: string | null } | null, lado: Lado, semFolha = false): Promise<ParcelaPosicao[]> {
-  const condicao = dias ? { dataVencimento: periodoDiaCivil(dias.de, dias.ate) } : {};
-  if (lado === "receber") return (await prisma.contaReceber.findMany({
-    where: { ...BASE_RECEBER(empresaId), ...condicao },
-    select: {
-      id: true, status: true, valor: true, valorRecebido: true, valorPerda: true, dataVencimento: true, clienteId: true,
-      cliente: SELECT_RECEBER.cliente, recebimentos: SELECT_RECEBER.recebimentos, medicaoId: true, lancamento: { select: { medicaoId: true } },
-    },
-  })).map(valorReceber);
-  const [folha, contas] = await Promise.all([folhaOculta(empresaId, semFolha), prisma.contaPagar.findMany({
-    where: { ...BASE_PAGAR(empresaId), ...condicao },
-    select: { id: true, status: true, valorPago: true, saldoRestante: true, dataVencimento: true, ...FORNECEDOR_DA_CONTA, pagamentos: SELECT_PAGAR.pagamentos },
-  })]);
-  return contas.map((c) => (folha.has(c.id) ? { ...valorPagar(c), nome: ROTULO_FOLHA, pessoa: "folha" } : valorPagar(c)));
+  const faixa = dias ? periodoDiaCivil(dias.de, dias.ate) : null;
+  const doPeriodo = Prisma.sql`${faixa?.gte ? Prisma.sql`AND c.data_vencimento >= ${faixa.gte}` : Prisma.empty} ${faixa?.lt ? Prisma.sql`AND c.data_vencimento < ${faixa.lt}` : Prisma.empty}`;
+  if (lado === "receber") {
+    // As mesmas contas de BASE_RECEBER
+    const contas = await prisma.$queryRaw<ContaDaPosicao[]>`
+      SELECT c.id, c.status::text AS status, c.valor::float8 AS valor, c.valor_recebido::float8 AS "valorRecebido", c.valor_perda::float8 AS "valorPerda",
+             c.data_vencimento AS "dataVencimento", c.cliente_id AS "clienteId", k.nome, k.nome_fantasia AS "nomeFantasia",
+             c.medicao_id AS "medicaoId", l.medicao_id AS "lancamentoMedicaoId",
+             b.valor AS "baixaValor", b.juros AS "baixaJuros", b.desconto AS "baixaDesconto", b.tarifa AS "baixaTarifa"
+        FROM contas_receber c
+        LEFT JOIN clientes k ON k.id = c.cliente_id
+        LEFT JOIN contas_receber l ON l.id = c.lancamento_id
+        LEFT JOIN (
+          SELECT conta_receber_id, sum(valor)::float8 AS valor, sum(juros_multa)::float8 AS juros, sum(desconto)::float8 AS desconto, sum(tarifa)::float8 AS tarifa
+            FROM conta_receber_recebimentos WHERE empresa_id = ${empresaId} AND estornado_em IS NULL GROUP BY conta_receber_id
+        ) b ON b.conta_receber_id = c.id
+       WHERE c.empresa_id = ${empresaId} AND c.excluida_em IS NULL AND c.status NOT IN ('CANCELADO', 'PARCELADO') ${doPeriodo}`;
+    return contas.map(({ nome, nomeFantasia, lancamentoMedicaoId, baixaValor, baixaJuros, baixaDesconto, baixaTarifa, ...c }) => ({ id: c.id, ...valorReceber({
+      ...c, lancamento: { medicaoId: lancamentoMedicaoId }, cliente: nome === null ? null : { nome, nomeFantasia },
+      recebimentos: baixaValor === null ? [] : [{ valor: baixaValor, jurosMulta: baixaJuros ?? 0, desconto: baixaDesconto ?? 0, tarifa: baixaTarifa ?? 0 }],
+    }) }));
+  }
+  const [folha, contas] = await Promise.all([folhaOculta(empresaId, semFolha), prisma.$queryRaw<ContaPagarDaPosicao[]>`
+    SELECT c.id, c.status::text AS status, c.valor_pago::float8 AS "valorPago", c.saldo_restante::float8 AS "saldoRestante", c.data_vencimento AS "dataVencimento",
+           c.fornecedor_id AS "fornecedorId", c.fornecedor, c.fornecedor_cnpj AS "fornecedorCnpj",
+           f.nome AS "cadastroNome", f.documento AS "cadastroDocumento", f.ativo AS "cadastroAtivo", b.valor AS "baixaValor"
+      FROM contas_pagar c
+      LEFT JOIN fornecedores f ON f.id = c.fornecedor_id
+      LEFT JOIN (
+        SELECT p.conta_pagar_id, sum(p.valor)::float8 AS valor
+          FROM pagamentos_conta_pagar p JOIN contas_pagar x ON x.id = p.conta_pagar_id
+         WHERE x.empresa_id = ${empresaId} AND p.estornado_em IS NULL GROUP BY p.conta_pagar_id
+      ) b ON b.conta_pagar_id = c.id
+     WHERE c.empresa_id = ${empresaId} AND c.status <> 'CANCELADO' ${doPeriodo}`]);
+  return contas.map(({ cadastroNome, cadastroDocumento, cadastroAtivo, baixaValor, ...c }) => {
+    const p = { id: c.id, ...valorPagar({
+      ...c, pagamentos: baixaValor === null ? [] : [{ valor: baixaValor }],
+      fornecedorCadastro: c.fornecedorId && cadastroNome !== null ? { id: c.fornecedorId, nome: cadastroNome, documento: cadastroDocumento, ativo: !!cadastroAtivo } : null,
+    }) };
+    return folha.has(c.id) ? { ...p, nome: ROTULO_FOLHA, pessoa: "folha" } : p;
+  });
+}
+interface ContaDaPosicao {
+  id: string; status: string; valor: number; valorRecebido: number; valorPerda: number | null; dataVencimento: Date | null; clienteId: string | null;
+  medicaoId: string | null; lancamentoMedicaoId: string | null;
+  nome: string | null; nomeFantasia: string | null; baixaValor: number | null; baixaJuros: number | null; baixaDesconto: number | null; baixaTarifa: number | null;
+}
+interface ContaPagarDaPosicao {
+  id: string; status: string; valorPago: number; saldoRestante: number; dataVencimento: Date | null; fornecedorId: string | null; fornecedor: string | null; fornecedorCnpj: string | null;
+  cadastroNome: string | null; cadastroDocumento: string | null; cadastroAtivo: boolean | null; baixaValor: number | null;
 }
 
 /** As parcelas do mês, já com a data do relatório */
@@ -229,13 +233,13 @@ export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, ago
   }
   const ids = (lado: Lado) => [...new Set([...porContaDia.values()].filter((b) => b.lado === lado).map((b) => b.contaId))];
   const [receber, pagar] = await Promise.all([
-    ids("receber").length ? prisma.contaReceber.findMany({ where: { empresaId, id: { in: ids("receber") } }, select: SELECT_RECEBER }) : [],
-    ids("pagar").length ? prisma.contaPagar.findMany({ where: { empresaId, id: { in: ids("pagar") } }, select: SELECT_PAGAR }) : [],
+    lerReceberDaRelacao(empresaId, ids("receber"), prisma),
+    lerPagarDaRelacao(empresaId, ids("pagar"), prisma),
   ]);
   const cx = await contexto(empresaId, pagar);
   const contas = new Map<string, Omit<ParcelaRelacao, "data">>([
-    ...(receber as ContaReceberRel[]).map((c) => [`receber|${c.id}`, daReceber(c, cx)] as const),
-    ...(pagar as ContaPagarRel[]).map((c) => [`pagar|${c.id}`, daPagar(c, cx)] as const),
+    ...receber.map((c) => [`receber|${c.id}`, daReceber(c, cx)] as const),
+    ...pagar.map((c) => [`pagar|${c.id}`, daPagar(c, cx)] as const),
   ]);
   // A última baixa de cada conta no mês leva o em aberto e a perda dela
   const ultima = new Map<string, string>();
@@ -265,12 +269,12 @@ export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, ago
 export async function classificacaoDasContas(empresaId: string, lado: Lado, ids: readonly string[]): Promise<Map<string, Omit<ParcelaRelacao, "data">>> {
   if (!ids.length) return new Map();
   if (lado === "receber") {
-    const [contas, cx] = await Promise.all([prisma.contaReceber.findMany({ where: { empresaId, id: { in: [...ids] } }, select: SELECT_RECEBER }), contexto(empresaId, [])]);
-    return new Map((contas as ContaReceberRel[]).map((c) => [c.id, daReceber(c, cx)]));
+    const [contas, cx] = await Promise.all([lerReceberDaRelacao(empresaId, ids, prisma), contexto(empresaId, [])]);
+    return new Map(contas.map((c) => [c.id, daReceber(c, cx)]));
   }
-  const contas = await prisma.contaPagar.findMany({ where: { empresaId, id: { in: [...ids] } }, select: SELECT_PAGAR });
+  const contas = await lerPagarDaRelacao(empresaId, ids, prisma);
   const cx = await contexto(empresaId, contas);
-  return new Map((contas as ContaPagarRel[]).map((c) => [c.id, daPagar(c, cx)]));
+  return new Map(contas.map((c) => [c.id, daPagar(c, cx)]));
 }
 
 /** Os nomes do cadastro que as pílulas mostram */

@@ -3,7 +3,7 @@
  * gravação do Editar dela (PUT com SÓ os campos preenchidos), então valem as mesmas travas, permissões e histórico.
  * O que não gravou volta com o motivo do servidor.
  */
-import { resumoLote, type TipoLista } from "@/lib/financeiro/acoes-lote";
+import { resumoLote, soOMotivo, type TipoLista } from "@/lib/financeiro/acoes-lote";
 
 export interface CamposEditarLote { pessoaId: string; competencia: string; categoriaId: string; centroCustoId: string; observacao: string }
 export interface ResultadoEditarLote {
@@ -40,7 +40,7 @@ export async function editarContas(tipo: TipoLista, contas: readonly { id: strin
       if (r.ok) return null;
       const j = await r.json().catch(() => ({}));
       return j.erro ?? "Não foi possível salvar. Tente de novo.";
-    } catch { return "Sem conexão."; }
+    } catch { return "Sem conexão. Tente de novo."; }
   };
   const saida: ({ motivo: string | null; mudou: boolean })[] = [];
   let proxima = 0, prontas = 0;
@@ -95,5 +95,5 @@ export function avisoDoEditarLote(r: ResultadoEditarLote): { texto: string; tipo
   const n = r.feitas.length, i = r.ignoradas.length;
   const { porMotivo } = resumoLote(r.ignoradas.map((x) => ({ ...x, saldo: 0 })));
   const editadas = n ? `${n} ${n === 1 ? "conta editada" : "contas editadas"}.` : "Nenhuma conta editada.";
-  return { texto: i ? `${editadas}\n${i} com aviso: ${porMotivo.map((m) => `${m.n > 1 ? `${m.n} × ` : ""}${m.motivo.replace(/\.$/, "")}`).join(" · ")}.` : editadas, tipo: n ? "sucesso" : "info", temIgnoradas: i > 0 };
+  return { texto: i ? `${editadas}\n${i} com aviso: ${porMotivo.map((m) => `${m.n > 1 ? `${m.n} × ` : ""}${soOMotivo(m.motivo)}`).join(" · ")}.` : editadas, tipo: n ? "sucesso" : "info", temIgnoradas: i > 0 };
 }

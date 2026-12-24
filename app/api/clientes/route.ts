@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { erroDeValidacao, erroNoCampo, errosNosCampos } from "@/lib/forms/erros-server";
-import { faltandoNoCliente, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
+import { faltandoNoCliente, MSG_EXIGIR_ENDERECO, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { locaisDoClienteNovo } from "@/lib/clientes/endereco-principal";
 import { erroDocumentoCliente } from "@/lib/clientes/documento-server";
 import { auth } from "@/lib/auth";
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
           // o seletor mostra o fantasia: buscar por ele também precisa achar
           { nomeFantasia: { contains: busca, mode: "insensitive" } },
           { cpfCnpj: { contains: busca } }, ...variantesDocumento(busca).map((d) => ({ cpfCnpj: { contains: d } })),
-          ...(await BUSCA_SEM_ACENTO.clientes(empresaId, busca)),
+          ...(await BUSCA_SEM_ACENTO.clientes(empresaId, busca, { telefone: listaBasica })),
         ],
       }),
     },
@@ -177,7 +177,7 @@ export async function POST(req: NextRequest) {
     : novos.locais;
   // "Exigir endereço" da empresa vale também aqui, não só na tela: o endereço principal ou um local
   if (cfg?.clienteExigirUnidade && locais.length === 0)
-    return erroNoCampo("endereco", "Preencha o endereço principal ou adicione um local (configuração da empresa).");
+    return erroNoCampo("endereco", MSG_EXIGIR_ENDERECO);
 
   // O código IBGE da cidade vai junto com cada endereço (lista nacional de municípios)
   const [dadosCliente, locaisComCodigo] = await Promise.all([comCodigoIbge(resto), Promise.all(locais.map((u) => comCodigoIbge(u)))]);

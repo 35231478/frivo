@@ -89,12 +89,12 @@ describe.skipIf(!URL_PG)("VF-28: data da baixa que não existe (PostgreSQL real)
 
   it("lote: baixar no pagar e novo vencimento no receber recusam o dia que não existe", async () => {
     expect(await chamar("contas-pagar/lote", {}, { acao: "baixar", ids: ["cp1"], data: "2026-02-30", contaBancariaId: "cb1" }))
-      .toMatchObject({ status: 400, json: { erro: "Data inválida" } });
+      .toMatchObject({ status: 400, json: { erro: "Data inválida. Confira o dia, o mês e o ano." } });
     expect(await chamar("contas-receber/lote", {}, { acao: "vencimento", ids: ["cr1"], vencimento: { modo: "data", data: "2027-02-29" } }))
-      .toMatchObject({ status: 400, json: { erro: "Data inválida" } });
+      .toMatchObject({ status: 400, json: { erro: "Data inválida. Confira o dia, o mês e o ano." } });
     expect((await prisma.contaReceber.findUnique({ where: { id: "cr1" } })).dataVencimento.toISOString().slice(0, 10)).toBe("2099-12-10");
     expect(await chamar("financeiro/extrato/lote", {}, { acao: "quitar", linhas: ["ap-cp1"], data: "2026-06-31", contaBancariaId: "cb1" }))
-      .toMatchObject({ status: 400, json: { erro: "Data inválida" } });
+      .toMatchObject({ status: 400, json: { erro: "Data inválida. Confira o dia, o mês e o ano." } });
   });
 
   it("D-14: data futura dá 400 com a mensagem da importação no receber, no pagar, na perda, no Editar e nos lotes; hoje grava", async () => {

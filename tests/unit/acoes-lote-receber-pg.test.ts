@@ -318,7 +318,7 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       const resumo = JSON.parse(decodeURIComponent(res.headers.get("X-Lote-Resultado")!));
       expect(resumo.feitas.map((f: any) => f.numero)).toEqual([b2.numero, b1.numero]);
       expect(resumo.ignoradas.map((i: any) => [i.numero, i.motivo])).toEqual([
-        [sem.numero, "Sem boleto emitido."], [pago.numero, "Sem boleto emitido."], [outra.id, "Não encontrada (ou de outra empresa)."],
+        [sem.numero, "Sem boleto emitido."], [pago.numero, "Sem boleto emitido."], [outra.id, "Conta não encontrada. Atualize a página."],
       ]);
       expect(resumo.resumo).toEqual({ pedidas: 5, feitas: 2, ignoradas: 3 });
       expect(await eventos(b1.id)).toEqual([]);
@@ -357,7 +357,7 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
         { acao: "vencimento", vencimento: { modo: "data", data: "2027-01-01", campo: "previsao" } },
       ]) {
         const r = await lote({ ...corpo, ids: [outra.id] });
-        expect(r.json.ignoradas, corpo.acao).toEqual([{ id: outra.id, numero: outra.id, motivo: "Não encontrada (ou de outra empresa)." }]);
+        expect(r.json.ignoradas, corpo.acao).toEqual([{ id: outra.id, numero: outra.id, motivo: "Conta não encontrada. Atualize a página." }]);
       }
       const g = await prisma.contaReceber.findUnique({ where: { id: outra.id } });
       expect([g.status, Number(g.valor), g.contaBancariaId, g.previsaoRecebimento]).toEqual(["RECEBIDO", 10, null, null]);

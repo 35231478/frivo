@@ -110,11 +110,11 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR A — o plano de recebimento (Postgre
     await prisma.contaReceber.update({ where: { id: e.contas[0].id }, data: { status: "A_RECEBER" } });
     await receber(e.contas[0].id, 50000); // recebimento parcial já trava
     const lida = (await chamar("plano", "GET", { id: obra })).json;
-    expect(lida.linhas[0].travada).toBe("Já tem recebimento parcial: não pode ser cancelada.");
+    expect(lida.linhas[0].travada).toBe("Já tem recebimento parcial: estorne antes de cancelar.");
     const mudar = await salvar({ plano: "ENTRADA_PARCELAS", linhas: [linha("ENTRADA", "2026-12-05", 100000, e.id), linha("PARCELA", "2027-01-10", 340550, p.id)] });
-    expect([mudar.status, mudar.json.campos]).toEqual([409, { "linhas.0.valor": "Esta linha não pode mudar: Já tem recebimento parcial: não pode ser cancelada." }]);
+    expect([mudar.status, mudar.json.campos]).toEqual([409, { "linhas.0.valor": "Esta linha não pode mudar: Já tem recebimento parcial: estorne antes de cancelar." }]);
     const tirar = await salvar({ plano: "ENTRADA_PARCELAS", linhas: [linha("PARCELA", "2027-01-10", 340550, p.id)] });
-    expect([tirar.status, sp(tirar.json.erro)]).toEqual([409, "A entrada de R$ 145.950,00 não pode sair do plano: Já tem recebimento parcial: não pode ser cancelada."]);
+    expect([tirar.status, sp(tirar.json.erro)]).toEqual([409, "A entrada de R$ 145.950,00 não pode sair do plano: Já tem recebimento parcial: estorne antes de cancelar."]);
     const forma = await salvar({ plano: "ENTRADA_PARCELAS", faturamento: "SEPARADO", divisaoTipo: "PERCENTUAL", divisaoMateriais: 60, linhas: [linha("ENTRADA", "2026-12-05", 145950, e.id), linha("PARCELA", "2027-01-10", 340550, p.id)] });
     expect([forma.status, forma.json.campos]).toEqual([409, { faturamento: "Há linhas do plano já recebidas ou com boleto: a forma de faturamento não pode mudar." }]);
     // A parcela livre muda

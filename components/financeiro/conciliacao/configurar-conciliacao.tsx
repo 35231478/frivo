@@ -133,7 +133,7 @@ const ESCOPOS = {
     exemplo: "Ex.: posto shell, posto ipiranga", exemploNome: "Ex.: Tarifas do banco", descricaoVazia: "A do banco",
   },
   documento: {
-    rota: "/api/contas-pagar/importacoes/automacoes", acao: "fluxoCaixa", semPermissao: "Sem permissão para lançar despesas.",
+    rota: "/api/contas-pagar/importacoes/automacoes", acao: "fluxoCaixa", semPermissao: "Sem permissão para lançar despesas. Fale com o administrador.",
     campos: CAMPOS_CONDICAO_DOCUMENTO, rotulos: ROTULO_CONDICAO_DOCUMENTO as Partial<Record<CampoCondicaoDocumento, string>>, campoInicial: "CONTRAPARTE" as CampoCondicaoDocumento,
     modelos: MODELOS_AUTOMACAO_DOCUMENTO as readonly ModeloAutomacao[], intro: "Regras para os documentos que se repetem: energia, telefone, contabilidade.",
     ordem: "Quando mais de uma regra serve para o documento, vale a que está mais em cima.",
@@ -315,6 +315,18 @@ export function Automacoes({ aberto, onFechar, escopo = "extrato" }: { aberto: b
       )}
       {onFechar && <div className="flex justify-end pt-2"><Button variant="outline" onClick={onFechar}>Fechar</Button></div>}
     </div>
+  );
+}
+
+/**
+ * Criar regra a partir de uma linha do banco (a tarifa que se repete todo mês), sem sair das pendentes: o mesmo
+ * formulário das Automações, já preenchido com a descrição do banco e com o que está no Novo lançamento.
+ */
+export function RegraDaLinha({ inicial, onFechar, onSalva }: { inicial: FormAutomacao | null; onFechar: () => void; onSalva: () => void }) {
+  return (
+    <Modal aberto={!!inicial} onFechar={onFechar} titulo="Criar regra para este lançamento" telaCheia>
+      {inicial && <div data-regra-da-linha><FormularioAutomacao escopo="extrato" inicial={inicial} onVoltar={onFechar} onSalva={async () => onSalva()} /></div>}
+    </Modal>
   );
 }
 

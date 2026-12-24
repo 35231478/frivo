@@ -28,6 +28,8 @@ const OS = {
 const cliente = (valor: string, nome: string) => ({ valor, nome, nomeFantasia: null, tipo: "Cliente", falta: false });
 
 let root: Root, caixa: HTMLDivElement;
+/** A mesma gaveta, com a OS que chegou do servidor */
+let remontar: (os: object) => Promise<unknown>;
 let respostas: Record<string, { status: number; corpo: unknown }>;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 beforeAll(async () => { await Promise.all([import("@/components/os/central/editar-os"), import("@/components/providers/permissoes-provider"), import("@/components/providers/modulos-provider")]); }, 120_000);
@@ -60,8 +62,9 @@ async function montar(props: Record<string, unknown> = {}, os: object = OS) {
   ]);
   const onAtualizado = vi.fn();
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  const gaveta = createElement(EditarOs, { os, aberto: true, onFechar: () => {}, onAtualizado, trocaCliente: true, ...props } as any);
-  await act(async () => { root.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), children: createElement(ModulosProvider as any, { desligados: [], children: gaveta }) })); });
+  const gaveta = (os: object) => createElement(EditarOs, { os, aberto: true, onFechar: () => {}, onAtualizado, trocaCliente: true, ...props } as any);
+  remontar = (o) => act(async () => { root.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), children: createElement(ModulosProvider as any, { desligados: [], children: gaveta(o) }) })); });
+  await remontar(os);
   await esperar();
   return { onAtualizado };
 }
@@ -70,6 +73,27 @@ async function escolherCliente(nome: string) {
   await clicar(campo("clienteId")!.querySelector("button[aria-haspopup=listbox]"));
   await clicar([...document.querySelectorAll("[data-cliente-opcao]")].find((o) => txt(o).includes(nome)));
 }
+
+describe("Editar a OS: a OS se atualiza com a gaveta aberta", () => {
+  it("o campo intocado acompanha o que está gravado, o digitado fica e segue conferido contra o que a pessoa viu", async () => {
+    await montar();
+    const area = () => document.querySelector<HTMLTextAreaElement>('[data-campo-nome="descricao"] textarea, textarea[name="descricao"]') ?? [...document.querySelectorAll("textarea")].find((t) => t.value.startsWith("Split"))!;
+    const alvo = area();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(alvo, "Split pingando na recepção");
+      alvo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await remontar({ ...OS, prioridade: "URGENTE", descricao: "Split parado" });
+    expect(alvo.isConnected).toBe(true);
+    expect(alvo.value).toBe("Split pingando na recepção");
+    respostas["PUT /api/ordens/a1"] = { status: 200, corpo: { id: "a1" } };
+    await clicar([...document.querySelectorAll("button")].find((b) => txt(b) === "Salvar"));
+    const { corpo } = chamadas.find((c) => c.metodo === "PUT")!;
+    expect(corpo).not.toHaveProperty("prioridade");
+    expect(corpo.descricao).toBe("Split pingando na recepção");
+    expect(corpo.antes).toMatchObject({ descricao: "Split pingando", prioridade: "URGENTE" });
+  });
+});
 
 describe("Editar a OS: cliente e local", () => {
   it("trocar o cliente: o único local já vem, o contrato segue o cliente novo, a tela diz o que sai e o Salvar manda só o que mudou", async () => {

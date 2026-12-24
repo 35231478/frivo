@@ -342,13 +342,13 @@ export interface DadosAguardando {
   laudos?: readonly LaudoAVencer[];
   /** O valor do orçamento: o Usuário de local que aprova o orçamento do local vê o valor dele (vazio = `verValores`) */
   verValoresOrcamentos?: boolean;
-  orcamentos: { id: string; codigo: string; nome: string; proposta: boolean; total: number; validade: string | null; href: string }[];
+  orcamentos: { id: string; codigo: string; nome: string; proposta: boolean; total: number; validade: string | null; href: string; local?: string | null }[];
   /** Medições aguardando aprovação; `podeAprovar` = a permissão "aprovar medições" */
   faturasAprovar: { id: string; mes: number | null; ano: number | null; valor: number; pagar?: APagarDaFatura | null }[];
   podeAprovarFaturas: boolean;
   /** Faturas em aberto (boletos a receber e atrasados), já com o saldo */
   faturasAbertas: { vencimento: string | null; vencida: boolean; saldo: number }[];
-  confirmar: { osId: string; numero: string; servico: string; concluidaEm: string | null; href: string }[];
+  confirmar: { osId: string; numero: string; servico: string; concluidaEm: string | null; href: string; local?: string | null }[];
   pedidosSemCompra: number;
   contratosVencendo: { numero: string; fim: string; dias: number }[];
 }
@@ -356,6 +356,12 @@ export interface DadosAguardando {
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const dia = (chave: string | null) => (chave ? chave.slice(0, 10).split("-").reverse().join("/") : null);
 const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/**
+ * Até aqui, uma linha por orçamento (o toque abre o documento). Acima, uma linha só, que leva à aba Orçamentos: a rede com
+ * 40 locais tinha 14 linhas de orçamento antes de chegar ao equipamento parado.
+ */
+export const ORCAMENTOS_NO_INICIO = 3;
 
 /**
  * Os itens, na ordem pedida: laudo do ar vencido ou a vencer (tem prazo legal), orçamento para aprovar, fatura (para aprovar e em aberto), serviço concluído para
@@ -378,11 +384,21 @@ export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
       href: um ? `/portal/documentos?local=${um.unidadeId}` : "/portal/documentos", externo: false, acao: "Ver",
     });
   }
-  for (const o of d.orcamentos) {
+  const valorDoOrcamento = (v: number) => ((d.verValoresOrcamentos ?? d.verValores) ? reais(v) : null);
+  if (d.orcamentos.length > ORCAMENTOS_NO_INICIO) {
+    const locais = new Set(d.orcamentos.map((o) => o.local).filter(Boolean)).size;
+    const validade = d.orcamentos.map((o) => o.validade).filter((v): v is string => !!v).sort()[0] ?? null;
+    itens.push({
+      chave: "orcamentos", tipo: "orcamento", principal: `${d.orcamentos.length} orçamentos para aprovar`,
+      apoio: [locais > 1 ? `${locais} locais` : "", validade ? `Primeira validade ${dia(validade)}` : ""].filter(Boolean),
+      valor: valorDoOrcamento(d.orcamentos.reduce((s, o) => s + o.total, 0)), estado: null, href: "/portal/orcamentos", externo: false, acao: "Ver",
+    });
+  } else for (const o of d.orcamentos) {
     itens.push({
       chave: `orc:${o.id}`, tipo: "orcamento", principal: tituloDoOrcamentoParaOCliente(o),
-      apoio: [o.nome.trim(), o.validade ? `Validade ${dia(o.validade)}` : ""].filter(Boolean),
-      valor: (d.verValoresOrcamentos ?? d.verValores) ? reais(o.total) : null, estado: null, href: o.href, externo: true, acao: "Aprovar",
+      // O local do orçamento: quem cuida de vários precisa saber de qual é antes de abrir
+      apoio: [o.nome.trim(), o.local?.trim() ?? "", o.validade ? `Validade ${dia(o.validade)}` : ""].filter(Boolean),
+      valor: valorDoOrcamento(o.total), estado: null, href: o.href, externo: true, acao: "Aprovar",
     });
   }
   for (const f of d.faturasAprovar) {
@@ -409,7 +425,7 @@ export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
   for (const c of d.confirmar) {
     itens.push({
       chave: `aceite:${c.osId}`, tipo: "confirmar", principal: c.servico || c.numero,
-      apoio: [c.numero, c.concluidaEm ? `Concluída ${dia(c.concluidaEm)}` : ""].filter(Boolean),
+      apoio: [c.numero, c.local?.trim() ?? "", c.concluidaEm ? `Concluída ${dia(c.concluidaEm)}` : ""].filter(Boolean),
       valor: null, estado: null, href: c.href, externo: false, acao: "Confirmar",
     });
   }

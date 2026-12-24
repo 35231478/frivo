@@ -161,7 +161,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     expect(tudo.props.resumo.TOTAL).toEqual({ v: 1000, q: 3 });
 
     // Recusas: de novo, parcela, soma errada
-    expect(await parcelar(c.id, plano)).toMatchObject({ status: 409, json: { erro: "Esta conta já está parcelada." } });
+    expect(await parcelar(c.id, plano)).toMatchObject({ status: 409, json: { erro: "Esta conta já está parcelada. Atualize a página." } });
     expect(await parcelar(ps[1].id, [{ vencimento: "2026-12-10", valor: 200 }, { vencimento: "2027-01-10", valor: 133.33 }])).toMatchObject({ status: 409, json: { erro: "Esta já é uma parcela." } });
     const outra = await novaConta(500, "2026-12-01");
     const errada = await parcelar(outra.id, [{ vencimento: "2026-12-01", valor: 250 }, { vencimento: "2027-01-01", valor: 249.99 }]);
@@ -201,8 +201,8 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     expect(recs.map((r: any) => [Number(r.valor), chave(r.data), r.formaPagamento, r.origem, r.usuarioId, r.contaBancariaId])).toEqual([[400, "2026-11-05", "PIX", "MANUAL", "uA", "cb1"]]);
     expect((await eventos(c.id)).at(-1)).toEqual(["RECEBIMENTO_PARCIAL", expect.stringMatching(/^R\$\s?400,00 em 05\/11\/2026 · em aberto R\$\s?600,00 · PIX · Inter PJ$/)]);
 
-    expect(await chamar("contas-receber/[id]", "PUT", { id: c.id }, { status: "CANCELADO", motivoCancelamento: "Desistiu" })).toMatchObject({ status: 409, json: { erro: "Já tem recebimento parcial: não pode ser cancelada." } });
-    expect(await chamar("contas-receber/[id]", "DELETE", { id: c.id }, {})).toMatchObject({ status: 409, json: { erro: "Já tem recebimento: não pode ser excluída." } });
+    expect(await chamar("contas-receber/[id]", "PUT", { id: c.id }, { status: "CANCELADO", motivoCancelamento: "Desistiu" })).toMatchObject({ status: 409, json: { erro: "Já tem recebimento parcial: estorne antes de cancelar." } });
+    expect(await chamar("contas-receber/[id]", "DELETE", { id: c.id }, {})).toMatchObject({ status: 409, json: { erro: "Já tem recebimento: estorne antes de excluir." } });
     expect(await chamar("contas-receber/[id]", "PUT", { id: c.id }, { valor: 800 })).toMatchObject({ status: 409, json: { erro: "Já tem recebimento: o valor não muda." } });
     const demais = await receber(c.id, { valor: 600.01, data: "2026-11-06" });
     expect(demais.status).toBe(400);
@@ -213,7 +213,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     x = await conta(c.id);
     expect([x.status, Number(x.valorRecebido), chave(x.dataRecebimento)]).toEqual(["RECEBIDO", 1000, "2026-11-12"]);
     expect((await eventos(c.id)).at(-1)).toEqual(["RECEBIDA", expect.stringMatching(/^R\$\s?600,00 em 12\/11\/2026 · quitou a conta · Inter PJ$/)]);
-    expect(await receber(c.id, { data: "2026-11-13" })).toMatchObject({ status: 409, json: { erro: "Esta conta já foi recebida." } });
+    expect(await receber(c.id, { data: "2026-11-13" })).toMatchObject({ status: 409, json: { erro: "Esta conta já foi recebida. Atualize a página." } });
   });
 
   it("Baixa total antiga (PUT RECEBIDO) pelo mesmo caminho: recebimento gravado, evento no formato de sempre; 2º clique recusado", async () => {
@@ -224,7 +224,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     expect([x.status, Number(x.valorRecebido), chave(x.dataRecebimento), x.formaPagamento]).toEqual(["RECEBIDO", 1234.56, "2026-11-14", "TRANSFERENCIA"]);
     expect((await prisma.contaReceberRecebimento.findMany({ where: { contaReceberId: c.id } })).map((r: any) => [Number(r.valor), r.origem, r.observacao])).toEqual([[1234.56, "MANUAL", "ok"]]);
     expect((await eventos(c.id)).at(-1)).toEqual(["RECEBIDA", expect.stringMatching(/^R\$\s?1\.234,56 em 14\/11\/2026 · Transferência · Inter PJ · ok$/)]);
-    expect(await chamar("contas-receber/[id]", "PUT", { id: c.id }, { status: "RECEBIDO", dataRecebimento: "2026-11-14" })).toMatchObject({ status: 409, json: { erro: "Esta conta já foi recebida." } });
+    expect(await chamar("contas-receber/[id]", "PUT", { id: c.id }, { status: "RECEBIDO", dataRecebimento: "2026-11-14" })).toMatchObject({ status: 409, json: { erro: "Esta conta já foi recebida. Atualize a página." } });
   });
 
   it("PR B do detalhe: juros, multa, desconto e tarifa — gravados à parte; a conta quita pelo valor; o caixa recebe valor + juros + multa − desconto − tarifa", async () => {
@@ -233,7 +233,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     const antes = (await recebidoNoPeriodo("e1", faixa)).valor;
     const c = await novaConta(1000, "2026-11-30");
     // Negativo e desconto + tarifa acima do que entra: recusados, nada gravado
-    expect(await receber(c.id, { data: "2026-11-09", juros: -1 })).toMatchObject({ status: 400, json: { erro: "Juros, multa, desconto e tarifa não podem ser negativos" } });
+    expect(await receber(c.id, { data: "2026-11-09", juros: -1 })).toMatchObject({ status: 400, json: { erro: "Juros, multa, desconto e tarifa não podem ser negativos. Informe zero ou mais." } });
     expect(await receber(c.id, { valor: 100, data: "2026-11-09", desconto: 90, tarifa: 10.01 })).toMatchObject({ status: 400, json: { erro: "Desconto e tarifa passam do valor recebido com juros e multa." } });
     expect(await prisma.contaReceberRecebimento.count({ where: { contaReceberId: c.id } })).toBe(0);
 

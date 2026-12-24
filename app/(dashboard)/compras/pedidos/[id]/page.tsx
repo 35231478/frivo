@@ -5,7 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { CICLO_PEDIDO, LABEL_STATUS_PEDIDO as L, podeVerPedido, veValoresDoPedido } from "@/lib/compras/pedido";
 import { marcarNfVista } from "@/lib/compras/conciliacao-server";
 import { carregarPedido, pedidoNoEscopo, pedidoParaTela } from "@/lib/compras/pedido-server";
-import { PageHeader } from "@/components/ui/page-header";
+import { TelaCheia } from "@/components/ui/tela-cheia";
 import { PedidoPainel } from "@/components/compras/pedido-painel";
 import { prisma } from "@/lib/prisma";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
@@ -42,17 +42,16 @@ export default async function PedidoCompraDetalhe({ params, searchParams }: { pa
   ]);
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={`Pedido ${pedido.numero}`} description={`Solicitado por ${pedido.solicitante.nome}`} dica={AJUDA} backHref={pode(u.permissoes, "compras", "visualizar", u.role) ? "/compras/pedidos" : "/dashboard"} />
-      <div className="card-padded">
+    <TelaCheia titulo={`Pedido ${pedido.numero}`} dica={AJUDA} lista={pode(u.permissoes, "compras", "visualizar", u.role) ? "/compras/pedidos" : "/dashboard"} dados={{ "data-tela-pedido": pedido.id }}>
+      <div className="space-y-4">
         {/* A cotação escolhida troca o fornecedor e os preços do pedido: a chave muda e o painel recarrega com eles */}
         <PedidoPainel key={cotacoes?.cotacoes.find((c) => c.situacao === "ESCOLHIDA")?.id ?? "sem-escolha"} inicial={pedidoParaTela(pedido, u, acesso)} semNumero abrirReceber={abrirReceber} />
+        {cotacoes && <CotacoesPedido
+          pedidoId={pedido.id} numero={pedido.numero} empresa={empresa?.nomeFantasia || empresa?.nome || ""}
+          prazo={pedido.prazoNecessario?.toISOString() ?? null} inicial={cotacoes} podeCotar={podeCotar}
+          encerrado={pedidoEncerrado(pedido.status)} fornecedores={fornecedores}
+        />}
       </div>
-      {cotacoes && <CotacoesPedido
-        pedidoId={pedido.id} numero={pedido.numero} empresa={empresa?.nomeFantasia || empresa?.nome || ""}
-        prazo={pedido.prazoNecessario?.toISOString() ?? null} inicial={cotacoes} podeCotar={podeCotar}
-        encerrado={pedidoEncerrado(pedido.status)} fornecedores={fornecedores}
-      />}
-    </div>
+    </TelaCheia>
   );
 }

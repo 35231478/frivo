@@ -16,6 +16,7 @@ import { PackageCheck, Undo2 } from "lucide-react";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { totalDaConta } from "@/lib/arredondar";
 import { Button } from "@/components/ui/button";
+import { Subtitulo } from "@/components/financeiro/detalhe/painel-detalhe";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -117,11 +118,11 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
       if (!x.l.temProduto) return `${x.l.descricao}: escolha o produto do item (Editar) para dar entrada no estoque.`;
       if (!Number.isFinite(x.p) || x.p < 0) return `${x.l.descricao}: preço inválido.`;
     }
-    if ([frete, seguro, impostos, outras, desconto].some((v) => !Number.isFinite(num(v)) || num(v) < 0)) return "Valores de frete, seguro, impostos, outros custos e desconto não podem ser negativos.";
+    if ([frete, seguro, impostos, outras, desconto].some((v) => !Number.isFinite(num(v)) || num(v) < 0)) return "Valores de frete, seguro, impostos, outros custos e desconto não podem ser negativos. Informe zero ou mais.";
     if (descontoTipo === "%" && num(desconto) > 100) return "O desconto em % vai de 0 a 100.";
     if (calc.r.valorTotal < 0) return "O desconto passou do valor da compra.";
     if (!data) return "Informe a data de recebimento.";
-    if (data > chaveHojeBR()) return "A data de recebimento não pode ser futura.";
+    if (data > chaveHojeBR()) return "A data de recebimento não pode ser futura. Informe hoje ou um dia anterior.";
     if (comFinanceiro && total > 0) {
       if (!categoria) return "Escolha a categoria de despesa.";
       if (!pagamento.plano.length) return "Informe o vencimento.";
@@ -270,14 +271,18 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
 const ROTULO_CONTA: Record<string, string> = { PENDENTE: "A pagar", VENCIDO: "Vencida", PAGO_PARCIAL: "Paga em parte", PAGO_TOTAL: "Paga", CANCELADO: "Cancelada" };
 
 /** Os recebimentos sem NF do pedido: itens, total, parcelas e Devolver */
-export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onMudou }: {
+export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onMudou, noCartao }: {
+  /** Na página do pedido: num cartão branco com o título */
+  noCartao?: boolean;
   pedidoId: string; recebimentos: RecebimentoDoPedidoTela[]; podeDevolver: boolean; onMudou: () => void;
 }) {
   const [devolvendo, setDevolvendo] = useState<RecebimentoDoPedidoTela | null>(null);
   if (!recebimentos.length) return null;
   return (
-    <section data-recebimentos-pedido>
-      <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><PackageCheck className="w-3.5 h-3.5" /> Recebimentos sem NF</h4>
+    <section className={noCartao ? "bg-white border border-surface-border rounded-card px-4 sm:px-5 py-4 space-y-4" : undefined} data-recebimentos-pedido>
+      {noCartao ? <Subtitulo>Recebimentos sem NF</Subtitulo> : (
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><PackageCheck className="w-3.5 h-3.5" /> Recebimentos sem NF</h4>
+      )}
       <ul className="space-y-2">
         {recebimentos.map((r) => {
           const devolvivel = r.itens.some((i) => i.quantidade - i.devolvido > 1e-6);

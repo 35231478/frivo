@@ -50,7 +50,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
   const pedido = (await props?.searchParams)?.local;
   const local = typeof pedido === "string" && locais.some((l) => l.id === pedido) ? pedido : "";
 
-  const [relatoriosLidos, contratos, planosTodos] = await Promise.all([
+  const [relatoriosLidos, contratos, planosTodos, contratosDaLoja] = await Promise.all([
     prisma.relatorioOs.findMany({
       // SEG-11: a medição completa é o valor do serviço: só para quem tem "Ver valores"
       // Caçada PC5-9: o relatório da OS cancelada abre em "Documento cancelado": não entra na lista
@@ -65,11 +65,17 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
     !modulos.contratos ? Promise.resolve([]) : prisma.contrato.findMany({
       // Decisão 7 do #607: o contrato que cobre outro local fica fora para o Usuário de local
       where: { empresaId: user.empresaId, clienteId: user.clienteId, ...escopoDoContrato(user) },
-      select: { id: true, numero: true, tipo: true, status: true, artNumero: true, dataInicio: true, dataFim: true, documento: true, responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } } },
+      select: { id: true, numero: true, tipo: true, status: true, artNumero: true, dataInicio: true, dataFim: true, documento: true, unidades: { select: { unidade: { select: { id: true, nome: true } } } }, responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } } },
       orderBy: { criadoEm: "desc" },
     }),
     // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
-    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais, comDocumentoDeOutroLocal: true }, agora) : Promise.resolve([]),
+    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais, comDocumentoDeOutroLocal: true, soLocal: local || undefined }, agora) : Promise.resolve([]),
+    // O gerente da loja: o relatório mensal sai também do contrato que cobre outros locais, só com os locais dele
+    !modulos.contratos || !meusLocais ? Promise.resolve([]) : prisma.contrato.findMany({
+      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidades: { some: { unidadeId: { in: meusLocais } } }, NOT: escopoDoContrato(user) },
+      select: { id: true, numero: true, dataInicio: true, dataFim: true, unidades: { where: { unidadeId: { in: meusLocais } }, select: { unidade: { select: { id: true, nome: true } } } } },
+      orderBy: { criadoEm: "desc" },
+    }),
   ]);
 
   // A data é a do serviço (o relatório pode ser gerado dias depois), e a ordem segue a data mostrada
@@ -96,7 +102,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         </div>
       ))}
 
-      {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} podePedir={exigePermissao(sessao, "abrirChamados")} />}
+      {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} local={local || null} locaisSemPlano={locaisSemPlano} podePedir={exigePermissao(sessao, "abrirChamados")} />}
 
       <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
         {relatorios.length === 0 ? <PrimeiraVez compacto frase={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}.` : "Nenhum relatório disponível."} texto="O relatório de cada serviço concluído aparece aqui." /> : relatorios.map((r) => {
@@ -126,7 +132,10 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       </PortalSecao>
 
       {/* Rodada 3 (PR 3): o relatório mensal do contrato para o fiscal (o contrato encerrado mantém os meses da vigência) */}
-      {modulos.contratos && <RelatorioMensalContratos contratos={contratos.map((c) => ({ id: c.id, numero: c.numero, meses: mesesDoRelatorioDoContrato(c, agora) }))} />}
+      {modulos.contratos && <RelatorioMensalContratos contratos={[
+        ...contratos.map((c) => ({ id: c.id, numero: c.numero, meses: mesesDoRelatorioDoContrato(c, agora), locais: c.unidades.map((u) => u.unidade) })),
+        ...contratosDaLoja.map((c) => ({ id: c.id, numero: c.numero, meses: mesesDoRelatorioDoContrato(c, agora), locais: c.unidades.map((u) => u.unidade), soPorLocal: true })),
+      ]} />}
 
       {/* Sem ART, a seção não aparece (seção vazia só polui; o Início faz assim) */}
       {modulos.contratos && <div className={cn("grid gap-6", arts.length > 0 && "lg:grid-cols-2")}>

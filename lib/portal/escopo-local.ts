@@ -77,6 +77,16 @@ export function escopoDoContrato(u: ContatoComLocais): { unidades?: { some: { un
 }
 
 /**
+ * O contrato de onde sai o relatório mensal pedido: o Usuário de local (o gerente da loja) abre também o contrato que
+ * cobre outros locais, mas só o relatório do local DELE (`localId`). Sem local, ou com o local de outro, vale a decisão
+ * 7 do #607: só o contrato que cobre apenas os locais dele.
+ */
+export function escopoDoRelatorioDoContrato(u: ContatoComLocais, localId: string | null | undefined): { unidades?: { some: { unidadeId: { in: string[] } }; every?: { unidadeId: { in: string[] } } } } {
+  const locais = locaisDoContato(u);
+  return locais && localId && locais.includes(localId) ? { unidades: { some: { unidadeId: { in: [localId] } } } } : escopoDoContrato(u);
+}
+
+/**
  * O mesmo filtro, para espalhar DENTRO de um filtro de `unidade` que a consulta já tem
  * (`unidade: { clienteId, ativo: true, ...dentroDoLocal(user) }`). Vazio para quem vê todos os locais.
  */

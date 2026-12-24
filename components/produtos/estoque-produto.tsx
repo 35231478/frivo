@@ -27,7 +27,7 @@ export function QuantidadesDoProduto({ produtoId }: { produtoId: string }) {
     return () => { vivo = false; };
   }, [produtoId, temEstoque]);
   if (!temEstoque || (q && !q.controlaEstoque)) return null;
-  if (erro) return <p className="text-xs text-atrasado-texto" role="alert">Não foi possível carregar as quantidades em estoque.</p>;
+  if (erro) return <p className="text-xs text-atrasado-texto" role="alert">Não foi possível carregar as quantidades em estoque. Tente de novo.</p>;
   const qtd = (n: number | undefined) => (q && n != null ? `${formatarQtd(n)} ${q.unidade}` : "…");
   const itens: [string, string][] = [
     ["Quantidade disponível", qtd(q?.disponivel)], ["Quantidade reservada", qtd(q?.reservado)], ["Quantidade total", qtd(q?.total)],

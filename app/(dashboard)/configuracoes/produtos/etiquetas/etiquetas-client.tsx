@@ -134,7 +134,7 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar, inicial = n
     try {
       const r = await fetch("/api/etiquetas-produto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome, config }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível guardar a impressão.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível guardar a impressão. Tente de novo.", "erro"); return; }
       toast("Impressão guardada.");
       router.refresh();
     } catch { toast("Sem conexão: a impressão não foi guardada. Tente de novo.", "erro"); } finally { setGuardando(false); }

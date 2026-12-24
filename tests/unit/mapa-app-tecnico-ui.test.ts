@@ -305,7 +305,7 @@ describe("sem sinal e sem permissão", () => {
     await esperarAte(() => !!$("[data-cheguei]"), "de volta ao Meu dia");
     await clicar($("[data-cheguei]"));
     await esperarAte(() => vista() === "os", "entrou na OS mesmo sem localização");
-    expect(posicoes).toEqual([]);
+    expect(posicoes).toEqual([{ permissao: "NEGADA" }]); // nenhuma posição: só o aviso
     expect(outras.map((o) => o.tipo)).toEqual(["avisoCliente"]); // a chegada foi gravada normalmente
   });
 

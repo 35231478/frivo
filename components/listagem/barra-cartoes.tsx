@@ -33,10 +33,11 @@ export function BarraCartoes({ colunas, ordenacao, className }: {
   const Seta = ordenacao?.dir === "desc" ? ArrowDown : ArrowUp;
   return (
     <div className={cn("flex items-center justify-between gap-3 min-h-[52px] px-4 border-b border-surface-border print:hidden", className)} data-barra-cartoes>
-      {/* Sem nada marcável na página a caixa não aparece, e o texto sai junto */}
+      {/* Sem nada marcável na página a caixa não aparece, e o texto sai junto. Tocar no texto marca; a setinha e as opções
+          dela (que chegam aqui pelo portal) são botões e só fazem o que dizem */}
       {caixa ? (
         <div className="flex items-center gap-3 min-h-11 text-sm text-ink cursor-pointer [&:not(:has(input))]:invisible" data-selecionar-pagina
-          onClick={(e) => { if (!(e.target as HTMLElement).closest("label, input")) e.currentTarget.querySelector("input")?.click(); }}>
+          onClick={(e) => { if (!(e.target as HTMLElement).closest("label, input, button")) e.currentTarget.querySelector("input")?.click(); }}>
           {caixa}<span>Selecionar a página</span>
         </div>
       ) : <span />}

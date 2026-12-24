@@ -10,7 +10,7 @@ import { emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server"
 import { motivoNaoEmitirBoleto } from "@/lib/financeiro/acoes-lote";
 import { emailDesligado } from "@/lib/faturamento/rotina-contratos";
 import { formatarData } from "@/lib/utils";
-import { bancoDeEmissao } from "@/lib/bancos";
+import { bloqueioDeTodosOsBancos } from "@/lib/bancos";
 
 export interface ResultadoBoletosLote {
   feitas: { id: string; numero: string; detalhe: string }[];
@@ -20,8 +20,9 @@ export interface ResultadoBoletosLote {
 }
 
 export async function emitirBoletosDoLote(empresaId: string, ids: string[], usuarioId: string): Promise<ResultadoBoletosLote> {
-  // O banco desligado ou o certificado vencido vale para todas: a janela mostra a causa e nada é chamado
-  const bloqueio = await (await bancoDeEmissao(empresaId)).bloqueioDeEmissao(empresaId);
+  // Nenhum banco emite (desligado ou certificado vencido): a janela mostra a causa e nada é chamado. Com um dos dois
+  // parado, só as contas dele ficam de fora, cada uma com o motivo
+  const bloqueio = await bloqueioDeTodosOsBancos(empresaId);
   if (bloqueio) throw new ErroBoleto(bloqueio);
   const unicos = [...new Set(ids)];
   const contas = await prisma.contaReceber.findMany({

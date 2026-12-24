@@ -35,7 +35,7 @@ describe("pergunta 7: a regra", () => {
     expect(motivoLoteReceber("baixar", cr({ contaBancariaId: "cb1" }))).toBeNull();
     expect(motivoLoteReceber("baixar", cr({ contaBancariaId: null }))).toBe(SEM_CONTA_NO_LOTE.receber);
     expect(motivoLoteReceber("baixar", cr({ contaBancariaId: null }), undefined, "cb9")).toBeNull();
-    expect(motivoLoteReceber("baixar", cr({ status: "RECEBIDO", valorRecebido: 100 }))).toBe("Esta conta já foi recebida.");
+    expect(motivoLoteReceber("baixar", cr({ status: "RECEBIDO", valorRecebido: 100 }))).toBe("Esta conta já foi recebida. Atualize a página.");
     expect(motivoLoteReceber("cancelar", cr({ contaBancariaId: null }))).toBeNull();
     expect(motivoLoteReceber("vencimento", cr({ contaBancariaId: null }), { modo: "dias", dias: 5 })).toBeNull();
     const contas = [cr({ id: "a", contaBancariaId: "cb1" }), cr({ id: "b", numero: "CR-2", contaBancariaId: null, valor: 40 })];
@@ -48,7 +48,7 @@ describe("pergunta 7: a regra", () => {
     expect(motivoLotePagar("baixar", cp({ contaBancariaId: null }))).toBe(SEM_CONTA_NO_LOTE.pagar);
     expect(motivoLotePagar("baixar", cp({ contaBancariaId: null }), undefined, "cb9")).toBeNull();
     // o motivo de sempre vem antes: paga e cancelada continuam dizendo por quê
-    expect(motivoLotePagar("baixar", cp({ status: "PAGO_TOTAL", saldoRestante: 0 }))).toBe("Esta conta já foi paga.");
+    expect(motivoLotePagar("baixar", cp({ status: "PAGO_TOTAL", saldoRestante: 0 }))).toBe("Esta conta já foi paga. Atualize a página.");
     // só a baixa pede conta
     expect(motivoLotePagar("cancelar", cp({ contaBancariaId: null }))).toBeNull();
     expect(motivoLotePagar("vencimento", cp({ contaBancariaId: null }), { modo: "dias", dias: 5 })).toBe("Sem vencimento: escolha uma data única.");

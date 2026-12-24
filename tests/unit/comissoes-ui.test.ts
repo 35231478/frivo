@@ -155,7 +155,7 @@ describe("Configurações › Comissões", () => {
     const ligado = globalThis.fetch;
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     await clicar($("[data-salvar-regra]"));
-    expect(texto($("[data-erro-regra]"))).toBe("Sem conexão: a regra não foi salva.");
+    expect(texto($("[data-erro-regra]"))).toBe("Sem conexão: a regra não foi salva. Tente de novo.");
     vi.stubGlobal("fetch", ligado);
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ quemTipo: "CARGO", usuarioId: null, cargoId: "cg", papel: "VENDEDOR", sobreTipo: "SERVICO", categoria: null, servicoId: "s1", base: "PERC_LUCRO", valor: 7.5 });
   });
@@ -346,7 +346,7 @@ describe("folha do mês com comissões", () => {
     const ligado = globalThis.fetch;
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     await clicar($("[data-confirmar-revisao]"));
-    expect(document.body.textContent).toContain("Sem conexão: a decisão não foi gravada.");
+    expect(document.body.textContent).toContain("Sem conexão: a decisão não foi gravada. Tente de novo.");
     vi.stubGlobal("fetch", ligado);
     await clicar($("[data-confirmar-revisao]"));
     expect(texto($("[data-folha-total-comissao]")).replace(/\s/g, " ")).toContain("R$ 20,00");

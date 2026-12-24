@@ -13,7 +13,7 @@ import { cobrancaLigada } from "@/lib/assinatura/ligada";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
-import { IA_AUTOMATICA_NO_TESTE, ORIGENS_AUTOMATICAS_NO_TESTE, faseIaNoTeste, msgIaTesteAcabou, msgIaTesteAviso, type FaseIaNoTeste } from "@/lib/assinatura/regras";
+import { IA_AUTOMATICA_NO_TESTE, ORIGENS_AUTOMATICAS_NO_TESTE, faseIaNoTeste, msgIaTesteAcabou, type FaseIaNoTeste } from "@/lib/assinatura/regras";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -151,11 +151,4 @@ export async function iaNoTeste(empresaId: string): Promise<{ usados: number; li
 export async function conferirIaNoTeste(empresaId: string): Promise<string | null> {
   const t = await iaNoTeste(empresaId);
   return t?.fase === "acabou" ? msgIaTesteAcabou(t.limite) : null;
-}
-
-/** O aviso a partir de 80% dos pedidos do teste (para ir junto da resposta da IA); null = nada a avisar. */
-export async function avisoIaNoTeste(empresaId: string): Promise<string | null> {
-  const t = await iaNoTeste(empresaId).catch(() => null);
-  if (!t || t.fase === "livre") return null;
-  return t.fase === "acabou" ? msgIaTesteAcabou(t.limite) : msgIaTesteAviso(t.usados, t.limite);
 }

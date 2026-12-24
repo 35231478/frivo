@@ -131,6 +131,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
               <>
                 <p className="font-semibold text-ink flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-ink-muted" /> {d.local.nome}</p>
                 {d.local.endereco && <p className="text-xs text-ink-muted">{d.local.endereco}</p>}
+                {d.local.responsavel && <p className="text-xs text-ink-muted break-words" data-responsavel-local>{t.responsavelLocal}: {d.local.responsavel}</p>}
               </>
             ) : <p className="text-xs text-ink-muted">{t.enderecoCliente}</p>}
           </div>}

@@ -1,0 +1,111 @@
+/**
+ * O Início de quem acompanha a operação o dia todo (24/12), em PostgreSQL real (schema descartável, dados fictícios): cada
+ * número de "Precisa da sua atenção" é o tamanho da lista que ele abre, dentro da empresa e do "Ver só os próprios"; e a
+ * Equipe hoje diz quem está com visita na mão e o app calado.
+ *
+ *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/inicio-urgente-pg
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { HREF_ATIVIDADES_ATRASADAS, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE } from "@/lib/dashboard/visao-geral";
+import { montarPermissoes } from "@/lib/permissoes";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_inicio_urgente_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+/** 16/12/2026, meio-dia em Brasília */
+const AGORA = new Date("2026-12-16T15:00:00.000Z");
+const antes = (min: number) => new Date(AGORA.getTime() - min * 60_000);
+vi.setConfig({ testTimeout: 60_000 });
+
+describe.skipIf(!URL_PG)("O Início: os números urgentes e as listas (PostgreSQL real)", () => {
+  let prisma: any, servidor: typeof import("@/lib/dashboard/visao-geral-server");
+  const adm = { id: "u1", role: "ADMIN", permissoes: {} } as any;
+  const soDela = { id: "u2", role: "OPERADOR", permissoes: montarPermissoes({ ordens: ["visualizar", "verSoProprios"] }) } as any;
+
+  /** Quantos registros a lista do endereço traz */
+  async function naLista(href: string, quem: any): Promise<number> {
+    const u = new URL(href, "http://x"), sp = Object.fromEntries(u.searchParams);
+    if (u.pathname === "/atividades") return (await (await import("@/lib/atividades/lista-server")).carregarAtividades("e1", sp, AGORA, quem)).total;
+    const { whereOrdensDaLista } = await import("@/lib/listas/filtros-server");
+    return prisma.ordemServico.count({ where: await whereOrdensDaLista("e1", sp, AGORA, quem) });
+  }
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
+      cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
+    });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    servidor = await import("@/lib/dashboard/visao-geral-server");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AGORA);
+
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Clima Fictícia", cnpj: "12345678000190", email: "e1@ficticio.test" }, { id: "e2", nome: "Outra Fictícia", cnpj: "98765432000110", email: "e2@ficticio.test" },
+    ] });
+    await prisma.usuario.createMany({ data: [
+      { id: "u1", empresaId: "e1", nome: "Pessoa Um", email: "u1@ficticio.test", senha: "x" }, { id: "u2", empresaId: "e1", nome: "Pessoa Dois", email: "u2@ficticio.test", senha: "x" },
+      { id: "u9", empresaId: "e2", nome: "Pessoa Nove", email: "u9@ficticio.test", senha: "x" },
+      { id: "ut1", empresaId: "e1", nome: "Técnico Um", email: "t1@ficticio.test", senha: "x", ultimoContatoEm: antes(80) },
+      { id: "ut2", empresaId: "e1", nome: "Técnico Dois", email: "t2@ficticio.test", senha: "x", ultimoContatoEm: antes(5) },
+      { id: "ut3", empresaId: "e1", nome: "Técnico Três", email: "t3@ficticio.test", senha: "x", ultimoContatoEm: antes(300) },
+    ] });
+    await prisma.tecnico.createMany({ data: ["t1", "t2", "t3"].map((id, i) => ({ id, empresaId: "e1", nome: `Técnico ${id}`, cpf: `0000000000${i}`, telefone: "", email: `${id}@ficticio.test` })) });
+    await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Cliente Fictício" }, { id: "c9", empresaId: "e2", nome: "Outro Cliente" }] });
+    const hoje = new Date("2026-12-16T00:00:00.000Z");
+    const os = (id: string, extra: object = {}) => ({ id, empresaId: "e1", numero: id, clienteId: "c1", descricao: "Visita", criadoPorId: "u1", ...extra });
+    await prisma.ordemServico.createMany({ data: [
+      os("os1"), os("os2", { criadoPorId: "u2", prazoExecucao: hoje }), os("os3", { prazoExecucao: hoje }), os("os4", { status: "CONCLUIDA", prazoExecucao: hoje }), os("osCanc", { status: "CANCELADA", prazoExecucao: hoje }),
+      os("os9", { empresaId: "e2", clienteId: "c9", criadoPorId: "u9", prazoExecucao: hoje }),
+    ] });
+    const at = (id: string, ordemServicoId: string, status: string, dataAgendada: Date | null, extra: object = {}) => ({ id, empresaId: ordemServicoId === "os9" ? "e2" : "e1", ordemServicoId, titulo: "Visita", status, dataAgendada, ...extra });
+    await prisma.atividadeOs.createMany({ data: [
+      at("ontem", "os1", "AGENDADA", antes(24 * 60)),
+      at("tarde1", "os1", "AGENDADA", antes(40), { tecnicoId: "t2" }), at("tarde2", "os2", "AGENDADA", antes(60)), at("tardeCanc", "osCanc", "AGENDADA", antes(40)),
+      at("semHora", "os1", "AGENDADA", antes(40), { semHorario: true }), at("depois", "os1", "AGENDADA", antes(-60), { tecnicoId: "t3" }),
+      at("peca", "os1", "EM_ANDAMENTO", antes(120), { tecnicoId: "t1", iniciadaEm: antes(100) }), at("acesso", "os2", "EM_ANDAMENTO", antes(120)), at("almoco", "os3", "EM_ANDAMENTO", antes(120)),
+      at("fora", "os9", "AGENDADA", antes(40)), at("foraPeca", "os9", "EM_ANDAMENTO", antes(40)),
+    ] });
+    const pausa = (atividadeId: string, motivo: string, impedimento: boolean, extra: object = {}) =>
+      ({ empresaId: atividadeId === "foraPeca" ? "e2" : "e1", atividadeId, motivo, impedimento, inicio: antes(30), pausadoPorId: "u1", clientId: `p-${atividadeId}-${impedimento}-${motivo.length}`, ...extra });
+    await prisma.atividadePausa.createMany({ data: [
+      pausa("peca", "Falta de peça/material", true), pausa("acesso", "Sem acesso", true), pausa("almoco", "Almoço", false), pausa("foraPeca", "Falta de peça/material", true),
+      pausa("almoco", "Já resolvido", true, { fim: antes(10) }),
+    ] });
+  }, 300_000);
+  afterAll(async () => { vi.useRealTimers(); await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`); await prisma?.$disconnect(); });
+
+  it("cada número é o tamanho da lista que ele abre", async () => {
+    const d = await servidor.dadosAtencao("e1", adm, AGORA);
+    expect([d.atrasadas, d.naoIniciadas, d.paradas.total, d.prazoHoje]).toEqual([1, 2, 2, 2]);
+    expect(d.paradas.motivos.map((m) => m.motivo).sort()).toEqual(["Falta de peça/material", "Sem acesso"]);
+    expect(await Promise.all([HREF_ATIVIDADES_ATRASADAS, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE].map((h) => naLista(h, adm)))).toEqual([1, 2, 2, 2]);
+  });
+
+  it("com 'Ver só os próprios', os números são os das OS da pessoa, iguais à lista dela", async () => {
+    const d = await servidor.dadosAtencao("e1", soDela, AGORA);
+    expect([d.atrasadas, d.naoIniciadas, d.paradas.total, d.prazoHoje]).toEqual([0, 1, 1, 1]);
+    expect(d.paradas.motivos).toEqual([{ motivo: "Sem acesso", quantidade: 1 }]);
+    expect(await Promise.all([HREF_ATIVIDADES_ATRASADAS, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE].map((h) => naLista(h, soDela)))).toEqual([0, 1, 1, 1]);
+  });
+
+  it("sem sinal: só quem tem visita na mão e o app calado há mais de uma hora, e só para quem vê Conversas", async () => {
+    const sinais = async (ver: boolean) => Object.fromEntries((await servidor.dadosEquipe("e1", AGORA, {}, ver)).linhas.filter((l) => l.chave.startsWith("t")).map((l) => [l.chave, l.semSinal]));
+    expect(await sinais(true)).toEqual({ t1: "Sem sinal há 1 h 20 min", t2: null, t3: null });
+    expect(await sinais(false)).toEqual({ t1: null, t2: null, t3: null });
+  });
+
+  it("com mais técnicos do que o bloco mostra, quem está sem sinal vem primeiro e não fica escondido no \"+ N\"", async () => {
+    const ids = Array.from({ length: 9 }, (_, i) => `x${i}`);
+    await prisma.tecnico.createMany({ data: ids.map((id, i) => ({ id, empresaId: "e1", nome: `Reforço ${i}`, cpf: `1111111110${i}`, telefone: "", email: `${id}@ficticio.test` })) });
+    await prisma.atividadeOs.createMany({ data: ids.flatMap((id) => [1, 2, 3].map((n) => ({ id: `${id}-${n}`, empresaId: "e1", ordemServicoId: "os1", titulo: "Visita", status: "CONCLUIDA", dataAgendada: antes(60), tecnicoId: id }))) });
+    const com = await servidor.dadosEquipe("e1", AGORA, {}, true);
+    expect([com.linhas[0].chave, com.linhas.length, com.outros]).toEqual(["t1", 8, 5]);
+    const sem = await servidor.dadosEquipe("e1", AGORA, {}, false);
+    expect(sem.linhas.map((l) => l.chave)).not.toContain("t1");
+  });
+});
