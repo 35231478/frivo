@@ -41,10 +41,10 @@ export async function POST(_: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Só uma OS CONCLUÍDA pode ser faturada. Conclua a OS antes de gerar a medição." }, { status: 400 });
   }
   // OS de CONTRATO não cobra a mensalidade por aqui (F2): 3 preventivas no mês viravam
-  // 3 mensalidades. A mensalidade é do faturamento mensal do contrato (Medições › Gerar mês).
+  // 3 mensalidades. A mensalidade é do faturamento mensal do contrato (Contas a receber › Faturar o mês).
   if (os.contratoId) {
     return NextResponse.json({
-      erro: "Esta OS pertence a um contrato: a mensalidade é faturada pelo faturamento mensal do contrato (Medições › Gerar mês). Itens e adicionais desta OS saem pelo botão \"Gerar medição\".",
+      erro: "Esta OS pertence a um contrato: a mensalidade é faturada em Contas a receber › Faturar o mês. Itens e adicionais desta OS saem pelo botão \"Gerar medição\".",
     }, { status: 409 });
   }
 

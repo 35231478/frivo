@@ -1,3 +1,4 @@
+import { textoSemCobranca, textoSemOs } from "@/lib/orcamentos/aba-vazia";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -136,7 +137,10 @@ export default async function OrcamentoDetalhePage({
   const ehProposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   // Faturar: quem fatura medições; já faturado (direto ou pela OS gerada) → mostra a fatura
   // Faturar gera medição e conta: só com o módulo Financeiro ligado (desligado, o histórico de faturas continua)
-  const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro"));
+  const comFinanceiro = await temModulo(empresaId, "financeiro");
+  const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && comFinanceiro;
+  // O que a aprovação cria sozinha nesta empresa: os textos das abas OS e Cobrança vazias seguem a configuração
+  const naAprovacao = await prisma.configuracao.findUnique({ where: { empresaId }, select: { aprovacaoGeraOs: true, aprovacaoGeraCobranca: true } });
   const podeNfe = (orcamento.status === "APROVADO" || orcamento.status === "CONVERTIDA") && orcamento.produtos.length > 0
     && pode(u.permissoes, "financeiro", "emitirNfe", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
@@ -382,7 +386,7 @@ export default async function OrcamentoDetalhePage({
         )}
       {!osDoOrcamento && orcamento.status !== "APROVADO" && (
         <div className="card-padded space-y-3 text-sm text-ink-muted" data-os-vazio>
-          <p>Nenhuma OS ainda. Ela nasce sozinha quando o orçamento é aprovado.</p>
+          <p>{textoSemOs(orcamento, { geraOs: naAprovacao?.aprovacaoGeraOs ?? true })}</p>
           <RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />
         </div>
       )}
@@ -430,7 +434,7 @@ export default async function OrcamentoDetalhePage({
         )}
       {contasReceber.length === 0 && !temFaturas && !obraQueCobra && (
         <div className="card-padded space-y-3 text-sm text-ink-muted" data-cobranca-vazio>
-          <p>Nenhuma cobrança ainda. A conta a receber nasce sozinha na aprovação.</p>
+          <p>{textoSemCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar })}</p>
           <RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />
         </div>
       )}
