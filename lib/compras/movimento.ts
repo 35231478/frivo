@@ -106,15 +106,39 @@ const falta = (i: ItemRecebido) => Math.max(0, i.quantidade - i.recebido);
 /**
  * O TOTAL DA COMPRA, o mesmo na lista e no detalhe: o que chegou, pelo preço pago, mais o que falta, pelo combinado.
  * Os custos são os combinados ou os que os recebimentos levaram a mais; tudo recebido sem NF, só os que vieram.
+ * Com NF, vale o valor dela, o que foi para Contas a pagar: `daNota` é o que ela tem além dos itens do pedido (frete, IPI,
+ * ICMS ST, desconto, item a mais), e do frete e desconto combinados fica só a parte do que ainda não chegou.
  */
-export function resumoDaCompra(itens: readonly ItemRecebido[], combinado: CustosCompra, levados: CustosCompra): { totalItens: number; custos: CustosCompra; total: number } {
+export function resumoDaCompra(itens: readonly ItemRecebido[], combinado: CustosCompra, levados: CustosCompra, notas: ValorDasNotas | null = null): { totalItens: number; custos: CustosCompra; daNota: number; total: number } {
   const totalItens = cent(itens.reduce((s, i) => {
     if (!(i.recebido > 0)) return s + totalDaLinha(i.quantidade, i.valorReal ?? i.valorEstimado ?? 0);
     return s + cent(i.valorRecebido) + totalDaLinha(falta(i), i.valorEstimado ?? i.valorRecebido / i.recebido);
   }, 0));
   const soRecebimentos = itens.length > 0 && itens.every((i) => i.recebido > 0 && falta(i) <= 1e-6 && i.recebidoPorNf === 0);
-  const custos = soRecebimentos ? levados : porCusto((c) => Math.max(combinado[c], levados[c]));
-  return { totalItens, custos, total: cent(totalItens + custos.frete + custos.seguro + custos.impostos + custos.outrasDespesas - custos.desconto) };
+  const faltam = custosQueFaltam(combinado, levados), parte = parteQueFalta(itens);
+  const custos = soRecebimentos ? levados : notas ? porCusto((c) => cent(levados[c] + faltam[c] * parte)) : porCusto((c) => Math.max(combinado[c], levados[c]));
+  // Pelo valor das notas, e não pela soma dos itens arredondados: fecha no centavo com Contas a pagar
+  const daNota = notas ? cent(notas.valor + cent(itens.reduce((s, i) => s + (i.recebido > 0 ? i.valorRecebido : 0), 0) - notas.itens) - cent(itens.reduce((s, i) => s + (i.recebido > 0 ? cent(i.valorRecebido) : 0), 0))) : 0;
+  return { totalItens, custos, daNota, total: cent(totalItens + custos.frete + custos.seguro + custos.impostos + custos.outrasDespesas - custos.desconto + daNota) };
+}
+
+/** Do frete e do desconto que nenhum recebimento levou, a parte que é do que ainda não chegou (a NF traz os dela) */
+function parteQueFalta(itens: readonly ItemRecebido[]): number {
+  const soma = (q: (i: ItemRecebido) => number) => itens.reduce((s, i) => s + totalDaLinha(q(i), i.valorEstimado ?? 0), 0);
+  const semOsDaNf = soma((i) => falta(i) + Math.min(i.recebidoPorNf, i.quantidade));
+  if (soma((i) => i.quantidade) > 0) return semOsDaNf > 0 ? Math.min(1, cent(soma(falta)) / semOsDaNf) : 0;
+  return itens.some((i) => i.recebido > 0) ? 0 : 1;
+}
+
+/** As NFs da compra: o valor delas que é desta compra e a soma dos itens ligados a ela */
+export interface ValorDasNotas { valor: number; itens: number }
+/** A nota que só atende esta compra entra inteira; a dividida com outra, na proporção dos itens. Sem NF, null */
+export function valorDasNotas(notas: readonly { valorTotal: number; itensDaqui: number; itensLigados: number }[]): ValorDasNotas | null {
+  if (!notas.length) return null;
+  return {
+    valor: cent(notas.reduce((s, n) => s + (n.itensLigados > 0 ? cent((n.valorTotal * n.itensDaqui) / n.itensLigados) : n.valorTotal), 0)),
+    itens: notas.reduce((s, n) => s + n.itensDaqui, 0),
+  };
 }
 
 /**
@@ -122,11 +146,10 @@ export function resumoDaCompra(itens: readonly ItemRecebido[], combinado: Custos
  * combinado, com o frete e o desconto que nenhum recebimento levou. Na entrega por NF, eles vão na proporção.
  */
 export function parcelasQueFaltam(p: { itens: readonly ItemRecebido[]; custos: CustosCompra; levados: CustosCompra; parcelas: unknown; prazo: string | null }): ParcelaPlano[] {
-  const { itens, total } = totaisDaCompra(p.itens, p.custos);
+  const { total } = totaisDaCompra(p.itens, p.custos);
   if (!(total > 0)) return [];
   const soma = (q: (i: ItemRecebido) => number) => p.itens.reduce((s, i) => s + totalDaLinha(q(i), i.valorEstimado ?? 0), 0);
-  const itensQueFaltam = cent(soma(falta)), semOsDaNf = soma((i) => falta(i) + Math.min(i.recebidoPorNf, i.quantidade));
-  const parte = itens > 0 ? (semOsDaNf > 0 ? Math.min(1, itensQueFaltam / semOsDaNf) : 0) : p.itens.some((i) => i.recebido > 0) ? 0 : 1;
+  const itensQueFaltam = cent(soma(falta)), parte = parteQueFalta(p.itens);
   const c = custosQueFaltam(p.custos, p.levados);
   const resto = cent(itensQueFaltam + (c.frete + c.seguro + c.impostos + c.outrasDespesas - c.desconto) * parte);
   const plano = lerParcelas(p.parcelas);

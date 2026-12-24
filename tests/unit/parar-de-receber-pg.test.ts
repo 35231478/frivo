@@ -22,7 +22,8 @@ const APP = "https://app.exemplo";
 vi.setConfig({ testTimeout: 60_000 });
 process.env.NEXTAUTH_SECRET ??= "segredo-de-teste-com-tamanho-suficiente";
 
-const h = vi.hoisted(() => ({ emails: [] as any[], escritorio: null as any, portal: null as any }));
+const h = vi.hoisted(() => ({ emails: [] as any[], escritorio: null as any, portal: null as any, ip: "9.9.9.9" }));
+vi.mock("next/headers", async (orig) => ({ ...(await orig<object>()), headers: vi.fn(async () => new Headers({ "x-forwarded-for": h.ip })) }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => h.escritorio) }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => h.portal) }));
 vi.mock("@/lib/portal/modulos-server", async (orig) => ({ ...(await orig<any>()), exigirPortalNaApi: vi.fn(async () => null) }));
@@ -140,6 +141,27 @@ describe.skipIf(!URL_PG)("parar de receber (PostgreSQL real, Resend falso)", () 
     expect((await rota("api/clientes/[id]/avisos-parados", "GET", undefined, { id: "c1" })).status).toBe(404);
     entrar("e1", {}, "TECNICO");
     expect((await rota("api/clientes/[id]/avisos-parados", "GET", undefined, { id: "c1" })).status).toBe(403);
+  });
+
+  it("limite de tentativas: link recusado conta por IP, na página e na ação; a mudança conta por link, e o link bom não para por causa do IP", async () => {
+    const { NextRequest: Req } = await import("next/server");
+    const { POST } = await import("@/app/api/publico/avisos/[token]/route");
+    const pagina = (await import("@/app/(publico)/avisos/[token]/page")).default;
+    const bom = tokenDeAvisos({ empresaId: "e1", grupo: "VISITA", emails: ["ana@colegio.exemplo"] })!;
+    const mudar = async (token: string, ip: string, receber = false) =>
+      (await POST(new Req(`${APP}/x`, { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify({ email: "ana@colegio.exemplo", receber }) }), { params: Promise.resolve({ token }) })).status;
+    const abrir = async (token: string, ip: string) => { h.ip = ip; const r: any = await pagina({ params: Promise.resolve({ token }) }); return r.props.aguardeMin ?? r.props["data-pagina-avisos"] ?? "indisponivel"; };
+    await prisma.tentativaAcesso.deleteMany();
+    for (let i = 0; i < 10; i++) { expect(await mudar(`${bom}x`, "1.1.1.1")).toBe(404); expect(await abrir(`${bom}x`, "1.1.1.1")).toBe("indisponivel"); }
+    expect(await mudar(`${bom}x`, "1.1.1.1")).toBe(429);
+    expect(await abrir(`${bom}x`, "1.1.1.1")).toBe(60);
+    expect(await mudar(`${bom}x`, "2.2.2.2")).toBe(404);
+    expect(await abrir(bom, "1.1.1.1")).toBe("VISITA");
+    for (let i = 0; i < 30; i++) expect(await mudar(bom, "1.1.1.1", i % 2 === 1)).toBe(200);
+    expect(await mudar(bom, "3.3.3.3")).toBe(429);
+    expect(await prisma.avisoParado.count(), "a mudança recusada não grava").toBe(0);
+    const outro = tokenDeAvisos({ empresaId: "e1", grupo: "VISITA", emails: ["ana@colegio.exemplo", "rui@colegio.exemplo"] })!;
+    expect(await mudar(outro, "1.1.1.1")).toBe(200);
   });
 
   it("sem a tabela, o e-mail sai como antes, sem o link; o SQL (3 vezes) cria a tabela igual à do Prisma e só acrescenta", async () => {

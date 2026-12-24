@@ -133,12 +133,14 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toContain("Contratos");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("1");
-    expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
-    expect(topo.querySelector("[data-abrir-filtros]")).toBeTruthy();
+    const linha = $("[data-linha-pesquisa]")!; // embaixo do título, como no Conta Azul
+    expect(txt(linha.querySelector("[data-busca-caixa] > span"))).toBe("Pesquisar");
+    expect(linha.querySelector("input")).toBeTruthy();
+    expect(linha.querySelector("[data-botao-lupa]")).toBeTruthy();
     expect(topo.querySelector("[data-novo-contrato]")!.getAttribute("href")).toBe("/contratos/novo");
     // os cartões de resumo saíram do alto; o botão dos filtros leva o nome do Conta Azul (23/12)
     expect($("[data-card-resumo]")).toBeNull();
-    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtrar");
+    expect(txt(linha.querySelector("[data-abrir-filtros]"))).toContain("Filtrar");
     expect(topo.querySelector('[data-botao-topo="imprimir"]')).toBeTruthy();
     await clicar(topo.querySelector("[data-mais-acoes]"));
     expect($('[data-item="imprimir"]')).toBeTruthy(); // o menu do celular leva os botões do topo
@@ -190,7 +192,8 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("[data-colunas-menu]"), "o botão Colunas da TabelaPro").toBeTruthy();
     expect($("[data-contrato='ct1']")).toBeTruthy();
 
-    const faixa = txt($("[data-colunas-menu]")!.closest("div")!.parentElement);
+    expect($("thead [data-colunas-menu]")).toBeTruthy(); // o ⊕ no fim do cabeçalho, como no Conta Azul
+    const faixa = txt($("[data-somas-filtradas]"));
     expect(faixa).toContain("1 filtrado");
     expect(faixa).toContain("/mês");
     expect(faixa).toContain("/ano");

@@ -37,8 +37,9 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   if (semDadosPessoais && f.aviso.startsWith("doc_")) f.aviso = "";
   const { inicioHoje, limite } = datasAvisoColaborador();
 
-  // ── Indicadores (chips): no escopo de função/cargo/equipe, sem o próprio status/aviso ──
-  const escopo = montarWhereColaboradores(empresaId, { ...f, q: "" }, { status: true, aviso: true });
+  // ── Indicadores (chips): no escopo da pesquisa e de função/cargo/equipe, sem o próprio status/aviso ──
+  const semAcento = f.q ? await BUSCA_SEM_ACENTO.colaboradores(empresaId, f.q) : [];
+  const escopo = montarWhereColaboradores(empresaId, f, { status: true, aviso: true }, [], semAcento);
   const ativosW = { AND: [escopo, { ativo: true }] };
   const contar = (extra: object | null) => prisma.tecnico.count({ where: { AND: [ativosW, extra ?? {}] } });
 
@@ -58,7 +59,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   ]);
   const diasSemNotif = new Map(semNotif.map((x) => [x.tecnicoId, x.dias]));
   const idsSemNotif = semNotif.map((x) => x.tecnicoId);
-  const where = montarWhereColaboradores(empresaId, f, {}, idsSemNotif, f.q ? await BUSCA_SEM_ACENTO.colaboradores(empresaId, f.q) : []);
+  const where = montarWhereColaboradores(empresaId, f, {}, idsSemNotif, semAcento);
 
   // ── 2ª rodada: a página atual (paginação no servidor; o avatar em base64 NÃO vem aqui) ──
   const [linhas, total, semNotificacoes] = await Promise.all([

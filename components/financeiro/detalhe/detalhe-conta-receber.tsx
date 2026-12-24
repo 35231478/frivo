@@ -103,7 +103,7 @@ export interface DetalheConta {
   parcelas?: { id: string; numero: string; valor: number; status: string; dataVencimento: string | null; parcelaNumero: number | null; parcelaTotal: number | null; boletoStatus: string | null; valorRecebido: number; saldo: number }[];
   /** PR A: o que as ações precisam quando a conta não está na página da lista */
   clienteId?: string; whatsapp?: string | null; email?: string | null; notificacaoEnviadaEm?: string | null;
-  centroCustoId?: string | null; contaBancariaId?: string | null;
+  centroCustoId?: string | null; contaBancariaId?: string | null; contaBancariaInativa?: boolean;
   boletoEmitidoEm?: string | null; boletoVencimento?: string | null; boletoLinhaDigitavel?: string | null; boletoCodigoBarras?: string | null; boletoPixCopiaECola?: string | null;
   boletoBanco?: string | null; descontoAntecipado?: number | null; lembreteDiasAntes?: number | null;
   valorPerda?: number | null; recorrenciaId?: string | null; recorrenciaProximas?: number; recorrente?: boolean;
@@ -120,7 +120,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     dataVencimento: d.dataVencimento, status: d.status, banco: d.banco,
     clienteId: d.clienteId ?? d.cliente.id, clienteNome: d.cliente.nome, whatsapp: d.whatsapp ?? null, email: d.email ?? null,
     notificacaoEnviadaEm: d.notificacaoEnviadaEm ?? null, formaPagamento: d.formaPagamento, observacao: d.observacao,
-    centroCustoId: d.centroCustoId ?? null, centroCustoNome: d.centroCusto?.nome ?? null, contaBancariaId: d.contaBancariaId ?? null,
+    centroCustoId: d.centroCustoId ?? null, centroCustoNome: d.centroCusto?.nome ?? null, contaBancariaId: d.contaBancariaId ?? null, contaBancariaInativa: d.contaBancariaInativa,
     dataCompetencia: d.dataCompetencia ?? null, codigoReferencia: d.codigoReferencia ?? null, nsu: d.nsu ?? null, previsaoRecebimento: d.previsaoRecebimento ?? null,
     medicaoId: d.medicaoId ?? d.medicao?.id ?? null, orcamentoId: d.orcamentoId ?? d.orcamento?.id ?? null, contratoId: d.contratoId ?? d.contrato?.id ?? null,
     medicaoNumero: d.medicao?.numero ?? null, orcamentoCodigo: d.orcamento?.codigo ?? null, contratoNumero: d.contrato?.numero ?? null, medicaoAvulsa: d.medicao?.avulsa ?? null,
@@ -915,8 +915,8 @@ function Documentos({ d, temNfse, onAlterada }: { d: DetalheConta; temNfse: bool
         </div>
       )}
       {d.notas.map((n) => temNfse ? (
-        // auditoria 05/12, F11: a central abre no mês atual e sem as canceladas; a nota pode ser de outro mês ou cancelada
-        <Link key={n.id} href={`/financeiro/notas-fiscais?q=${encodeURIComponent(n.numero ?? d.numero)}&periodo=todos&cancelados=1`} className="flex items-center justify-between gap-2 text-acento hover:underline" data-detalhe-nota={n.status}>
+        // auditoria 05/12, F11: a central abre no mês atual; a nota pode ser de outro mês
+        <Link key={n.id} href={`/financeiro/notas-fiscais?q=${encodeURIComponent(n.numero ?? d.numero)}&periodo=todos`} className="flex items-center justify-between gap-2 text-acento hover:underline" data-detalhe-nota={n.status}>
           <span>NFS-e {n.numero ?? "(sem número)"} · {LABEL_STATUS_NOTA[n.status as StatusNota] ?? n.status}</span><ExternalLink className="w-3.5 h-3.5" aria-hidden />
         </Link>
       ) : (

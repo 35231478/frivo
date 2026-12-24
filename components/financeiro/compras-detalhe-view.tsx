@@ -1,6 +1,5 @@
 "use client";
 
-import { FileText, Package, ShoppingCart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { DICA_DATA_COMPRA, URL_COMPRAS } from "@/lib/financeiro/compras-relatorio";
@@ -48,18 +47,16 @@ const th = "text-right font-semibold px-3 py-2 border-l border-surface-border wh
 const thE = "text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
 const tdE = "px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted";
 const primeira = "sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[260px]";
-const ICONE = { produtos: Package, notas: FileText, itens: ShoppingCart } as const;
 
 /** Compras por produto, Relação das compras e Relação dos produtos comprados (lib/financeiro/compras-detalhe.ts) */
 export function ComprasDetalheView(p: ComprasDetalheViewProps) {
   const navegar = useNavegarRelatorio(URL_COMPRAS);
   const params = { ...paramsDoPeriodo(p.periodo), visao: p.visao };
   const filtrar = (m: Record<string, string | null>) => navegar({ ...m, pagina: null });
-  const Icone = ICONE[p.visao];
 
   return (
     <div className="space-y-3" data-relatorio-compras={p.visao}>
-      <CabecalhoRelatorio id={`compras-${p.visao}`} icone={<Icone className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VISAO_COMPRAS[p.visao]} sub={SUB_VISAO_COMPRAS[p.visao]} />
+      <CabecalhoRelatorio id={`compras-${p.visao}`} titulo={TITULO_VISAO_COMPRAS[p.visao]} sub={SUB_VISAO_COMPRAS[p.visao]} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
         <VisoesCompras visao={p.visao} navegar={navegar} />

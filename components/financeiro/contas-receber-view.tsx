@@ -52,6 +52,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { CHAVES_RECEBER, totaisReceber } from "@/lib/listagem/totais-selecao";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { numeroNoConjunto, recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -60,6 +61,7 @@ import {
   migrarPreferenciaReceber, valorAReceber, type OrigemFiltro,
 } from "@/lib/financeiro/lista-receber";
 import { ROTULO_PREVISTO_DO_FLUXO } from "@/lib/financeiro/fluxo-mensal";
+import { DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
 import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
@@ -189,14 +191,14 @@ interface PropsReceber {
 /** Os valores que a lista mostra e soma: os da conta ou, no filtro, os da parte dela (as ações usam sempre os da conta) */
 const naLista = (c: ContaView): ContaView => (c.parte ? { ...c, ...c.parte } : c);
 
-/** A faixa do resumo (Parte 5): o valor na cor do significado; um ⓘ só, no Total */
+/** A faixa do resumo (Parte 5): o valor na cor do significado; a quantidade de cada quadro fica no ⓘ */
 const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "VENCIDO", rotulo: "Vencidos (R$)", cor: "text-atrasado-texto" },
   { key: "VENCE_HOJE", rotulo: "Vencem hoje (R$)", cor: "text-atencao-texto" },
   { key: "A_VENCER", rotulo: "A vencer (R$)", cor: "text-acento" },
   { key: "RECEBIDO", rotulo: "Recebidos (R$)", cor: "text-ok-texto" },
   // "Perdas" fica fora da faixa (o total segue no painel de totais): 5, como no Conta Azul
-  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber; recebidos, pelo que já entrou, no todo ou em parte. A conta renegociada sai, e no lugar dela entram as parcelas novas; o que já tinha sido recebido nela continua em Recebidos." },
+  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-acento", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber; recebidos, pelo que já entrou, no todo ou em parte. A conta renegociada sai, e no lugar dela entram as parcelas novas; o que já tinha sido recebido nela continua em Recebidos." },
 ];
 
 /** O painel aberto (?conta= e o nível de cima, &painel=) não é filtro */
@@ -424,7 +426,7 @@ function ContasReceberCorpo({
 
   // O período, a pesquisa e as páginas: na barra de filtros e, ao rolar, na barra presa no alto (como no Conta Azul)
   const barraPeriodo = (dica?: string) => <BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica={dica} />;
-  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} aoConfirmar />;
+  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} aoConfirmar />;
   const paginas = (alta = false) => <PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} alta={alta} />;
 
   // O detalhe aberto, quando a conta está nesta página: a gaveta ganha Editar e Informar recebimento (os da linha)
@@ -455,10 +457,10 @@ function ContasReceberCorpo({
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
-                // Na ordem do Conta Azul: a Análise de inadimplentes, a Relação (a tela dela, só do receber, no mês da
+                // Na ordem do Conta Azul: os Inadimplentes, a Relação (a tela dela, só do receber, no mês da
                 // lista) e a página dos relatórios
                 <>
-                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
+                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Inadimplentes</ItemMenu>
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                 </>
@@ -480,12 +482,12 @@ function ContasReceberCorpo({
             {sincroniza && <SincronizarBoletos />}
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
-          <div className="md:hidden order-first" data-menu-topo-celular>
+          <div className="md:hidden order-last" data-menu-topo-celular>
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
                   {podeFaturarMes && <ItemMenu id="faturar-mes" icone={Receipt} href="/financeiro/faturar">Faturar o mês</ItemMenu>}
-                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
+                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Inadimplentes</ItemMenu>
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeCobrar && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.receita}>Importar com ajuda da IA</ItemMenu>}
@@ -519,7 +521,8 @@ function ContasReceberCorpo({
         {total > contas.length && <p>Contas {(pagina - 1) * porPagina + 1} a {(pagina - 1) * porPagina + contas.length} de {total} (a página da tela).</p>}
       </div>
       {/* Barra enxuta: período (pelo vencimento) + busca + Conta + "Mais filtros" */}
-      <div className="print:hidden" data-barra-filtros-receber>
+      <PainelDaLista>
+      <div className="p-3 print:hidden" data-barra-filtros-receber>
       <BarraFiltros
         compacto
         periodo={barraPeriodo("Pela data de vencimento.")}
@@ -531,7 +534,7 @@ function ContasReceberCorpo({
       </div>
       <BarraPresa filtros="[data-barra-filtros-receber]" busca={campoBusca(false)} periodo={barraPeriodo()} paginas={paginas(true)} />
       {/* "Em aberto" (o link do Painel financeiro): a soma de Vencidos, Vencem hoje e A vencer, os três marcados */}
-      <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
+      <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card || "TOTAL"} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: k === "TOTAL" || card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
       <div className="card print:border-0 print:shadow-none print:rounded-none">
@@ -556,10 +559,10 @@ function ContasReceberCorpo({
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 132, ordenar: "vencimento" },
-                { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento", saiSemEspaco: 2 },
+                { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento", dica: "A data em que o valor entrou. Na conta em aberto, um traço.", dicaVisivel: true, saiSemEspaco: 2 },
                 // Número da parcela: "3/12" (parcelado, repetição, contrato); contrato sem fim, só "7". Ordena pelo número; sem espaço, é a primeira a sair (o resumo já traz o número)
                 { id: "parcela", titulo: "Parcela", largura: 84, ordenar: "parcela", saiSemEspaco: 0, dica: "A posição da conta na série: parcela da venda, repetição ou cobrança do contrato. Contrato sem fim mostra só o número." },
-                { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
+                { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160, dica: DICA_COLUNA_RESUMO, dicaVisivel: true },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aReceber", titulo: "A receber (R$)", alinhar: "direita", largura: 124, ordenar: "aReceber" },
                 { id: "situacao", titulo: "Situação", largura: 136, ordenar: "situacao" },
@@ -718,6 +721,7 @@ function ContasReceberCorpo({
           )}
         </div>
       </div>
+      </PainelDaLista>
       <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe}
         painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} categorias={categorias} fundo="[data-lista-receber]"
         contaDaLista={contaDetalhe ? { ...contaDetalhe, interAtivo, remetente, contaPadraoId } : undefined} />

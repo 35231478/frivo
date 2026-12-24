@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  compraDaObraSchema, fimDoHorizonte, lerHorizonte, linhaDaEtapa, necessidadesDaObra, notaObraSchema, obraAceitaCompra, observacaoDaObra, pendenteDoItem,
+  compraDaObraSchema, fimDoHorizonte, lerHorizonte, linhaDaEtapa, necessidadesDaObra, notaObraSchema, obraAceitaCompra, observacaoDaObra, osDaReserva, pendenteDoItem, quantidadeDaReserva,
   reservaSchema, type EtapaMaterial, type ProdutoMaterial,
 } from "@/lib/projetos/materiais";
 
@@ -124,5 +124,38 @@ describe("apoio", () => {
     expect(compraDaObraSchema.parse({ horizonte: "4" }).horizonte).toBe(4);
     expect(compraDaObraSchema.parse({}).horizonte).toBe(0);
     expect(notaObraSchema.parse({ itens: [{ id: "i1", projetoId: "" }, { id: "i2", projetoId: "p1" }] }).itens).toEqual([{ id: "i1", projetoId: null }, { id: "i2", projetoId: "p1" }]);
+  });
+});
+
+describe("reservar para a OS: só o que a etapa dela usa", () => {
+  // Evaporadoras: 4 por etapa, 3 etapas; estoque 24
+  const itens = ["E1", "E2", "E3"].map((etapaId) => ({ produtoId: "split", etapaId, quantidade: 4 }));
+  const linha = (mov: Record<string, unknown> = {}, saldo = 24) => necessidadesDaObra(itens, ETAPAS, [{ ...SPLIT, saldo }], [{ produtoId: "split", ...mov }], { fimHorizonte: null })[0];
+  const OS = [{ id: "a", etapaId: "E1" }, { id: "b", etapaId: "E3" }, { id: "c", etapaId: "E2" }];
+
+  it("sem nada reservado: 4 para cada OS (e não 12), a primeira pela data vem marcada", () => {
+    const l = linha();
+    expect(OS.map((o) => quantidadeDaReserva(l, o.etapaId))).toEqual([4, 4, 4]);
+    expect(osDaReserva(l, OS, "")?.id).toBe("a");
+    expect(osDaReserva(l, OS, "E2")?.id).toBe("c");
+  });
+  it("a etapa já separada (ou já usada) sugere zero e a próxima vem marcada", () => {
+    const l = linha({ reservado: 5, reservadoPor: { E1: 4, E3: 1 } });
+    expect(OS.map((o) => quantidadeDaReserva(l, o.etapaId))).toEqual([0, 3, 4]);
+    expect(osDaReserva(l, OS, "")?.id).toBe("b");
+    expect(quantidadeDaReserva(linha({ usado: { E1: 4 } }), "E1")).toBe(0);
+  });
+  it("o reservado em OS sem etapa abate as primeiras etapas; o estoque é o teto", () => {
+    // 6 soltos: E1 4 → 0, E3 (18/01) 4 → 2, E2 4
+    const l = linha({ reservado: 6, reservadoPor: { "": 6 } });
+    expect(OS.map((o) => quantidadeDaReserva(l, o.etapaId))).toEqual([0, 2, 4]);
+    expect(quantidadeDaReserva(linha({}, 3), "E1")).toBe(3);
+    expect(quantidadeDaReserva(linha({}, -2), "E1")).toBe(0);
+  });
+  it("material previsto sem etapa vale para qualquer OS; a de etapa que não prevê o material não sugere", () => {
+    const [semEtapa] = necessidadesDaObra([{ produtoId: "tubo", etapaId: null, quantidade: 25 }], ETAPAS, [TUBO], [], { fimHorizonte: null });
+    expect(quantidadeDaReserva(semEtapa, "E1")).toBe(25);
+    const [soE1] = necessidadesDaObra([{ produtoId: "tubo", etapaId: "E1", quantidade: 25 }], ETAPAS, [TUBO], [], { fimHorizonte: null });
+    expect(quantidadeDaReserva(soE1, "E2")).toBe(0);
   });
 });

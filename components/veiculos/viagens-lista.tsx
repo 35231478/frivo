@@ -11,8 +11,9 @@ import type { PeriodoTela } from "@/lib/periodo";
 import { textoDuracao } from "@/lib/viagens/duracao";
 import type { Viagem } from "@/lib/viagens/lista-server";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { BotoesTopo, CabecalhoLista, MaisAcoes, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltroEscolhas } from "@/components/listagem/filtro-escolhas";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -22,19 +23,30 @@ import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const Traco = () => <span className="text-ink-subtle">—</span>;
 
-function Topo({ total, periodo, veiculos, exportar }: { exportar: boolean; total: number; periodo: PeriodoTela; veiculos: { valor: string; nome: string }[] }) {
+type OpcaoFiltro = { valor: string; nome: string };
+interface FiltrosViagens { veiculos: OpcaoFiltro[]; colaboradores: OpcaoFiltro[]; clientes: OpcaoFiltro[] }
+
+function Topo({ total, periodo, veiculos, colaboradores, clientes, exportar }: FiltrosViagens & { exportar: boolean; total: number; periodo: PeriodoTela }) {
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
-  const veiculo = sp.get("veiculo") ?? "";
-  const filtros: FiltroDef[] = [{
-    id: "veiculo", label: "Veículo", params: ["veiculo"], etiqueta: () => `Veículo: ${veiculos.find((v) => v.valor === veiculo)?.nome ?? "não encontrado"}`,
-    render: () => <SelectFiltro rotulo="Veículo" valor={veiculo} onChange={(v) => navegar({ veiculo: v || null })} vazio="Todos os veículos" className="w-full max-w-none"
-      opcoes={veiculos.map((v) => ({ value: v.valor, label: v.nome }))} />,
-  }];
+  const valor = (k: string) => sp.get(k) ?? "";
+  const opcoes = (l: OpcaoFiltro[]) => l.map((x) => ({ value: x.valor, label: x.nome }));
+  const nomes = (l: OpcaoFiltro[], k: string) => valor(k).split(",").filter(Boolean).map((v) => l.find((x) => x.valor === v)?.nome ?? "não encontrado").join(", ");
+  const unico = (id: string, label: string, vazio: string, l: OpcaoFiltro[]): FiltroDef => ({
+    id, label, params: [id], etiqueta: () => `${label}: ${nomes(l, id)}`,
+    render: () => <SelectFiltro rotulo={label} valor={valor(id)} onChange={(v) => navegar({ [id]: v || null })} vazio={vazio} className="w-full max-w-none" opcoes={opcoes(l)} />,
+  });
+  const filtros: FiltroDef[] = [
+    unico("veiculo", "Veículo", "Todos os veículos", veiculos),
+    { id: "colaborador", label: "Colaboradores", params: ["colaborador"], etiqueta: () => `Colaboradores: ${nomes(colaboradores, "colaborador")}`,
+      render: () => <FiltroEscolhas rotulo="Colaboradores" opcoes={opcoes(colaboradores)} valor={valor("colaborador")} onChange={(v) => navegar({ colaborador: v })} /> },
+    unico("cliente", "Cliente", "Todos os clientes", clientes),
+  ];
+  const acoes: BotaoDoTopo[] = exportar && total > 0 ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: `/api/veiculos/viagens/exportar?${sp.toString()}`, download: true, dados: { "data-exportar-viagens": true } }] : [];
   return (
     <>
       <CabecalhoLista titulo="Histórico de viagens" total={total} carregando={pendente} filtros={<BotaoFiltros tela="viagens" filtros={filtros} navegar={navegar} />}
-        maisAcoes={exportar && total > 0 && <MaisAcoes acoes={[{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: `/api/veiculos/viagens/exportar?${sp.toString()}`, download: true, dados: { "data-exportar-viagens": true } }]} />}
+        maisAcoes={<><BotoesTopo botoes={acoes} /><MaisAcoes acoes={[]} soCelular={acoes} /></>}
         ajuda={<Dica rotulo="Histórico de viagens" lado="direita" texto="Os deslocamentos registrados no app: a saída é o toque em A caminho; a chegada, o Cheguei ou o início do serviço." />} />
       <BarraPeriodo periodo={periodo} navegar={navegar} rotulo="Saída" />
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
@@ -43,17 +55,17 @@ function Topo({ total, periodo, veiculos, exportar }: { exportar: boolean; total
 }
 
 /** Frota › Histórico de viagens: um deslocamento por linha, do mais recente para o mais antigo */
-export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, periodo, limite = null, exportar = false }: {
+export function ViagensLista({ viagens, total, pagina, porPagina, veiculos, colaboradores, clientes, periodo, limite = null, exportar = false }: {
   /** Relatórios › Exportar */
   exportar?: boolean;
   /** O período passou do limite da tela: só as mais recentes aparecem */
   limite?: number | null;
-  viagens: Viagem[]; total: number; pagina: number; porPagina: number; veiculos: { valor: string; nome: string }[]; periodo: PeriodoTela;
-}) {
+  viagens: Viagem[]; total: number; pagina: number; porPagina: number; periodo: PeriodoTela;
+} & FiltrosViagens) {
   return (
     <ListaUrl chave="viagens" qAtual="">
       <div className="space-y-3" data-pagina-viagens>
-        <Topo exportar={exportar} total={total} periodo={periodo} veiculos={veiculos} />
+        <Topo exportar={exportar} total={total} periodo={periodo} veiculos={veiculos} colaboradores={colaboradores} clientes={clientes} />
         {limite && <p className="text-sm text-atencao-texto" data-limite-viagens>{`Limite de ${limite.toLocaleString("pt-BR")} viagens. Reduza o período.`}</p>}
         <div className="card overflow-hidden">
           <ConteudoUrl>

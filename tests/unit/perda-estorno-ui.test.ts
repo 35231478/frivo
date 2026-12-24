@@ -168,6 +168,13 @@ describe("Perda e Estorno (⋮)", () => {
     await clicar($("[data-confirmar-reverter]"));
     expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda/reverter", metodo: "POST", corpo: { modo: "RECUPERAR", motivo: null, valor: 250, data: "2026-11-15", formaPagamento: "PIX", contaBancariaId: "cbPadrao" } }]); // pergunta 7: a padrão da empresa vem marcada
 
+    // A conta da cobrança foi encerrada depois da perda: a janela sugere a padrão, não a encerrada
+    chamadas.length = 0;
+    await menu({ status: "PERDA", valorPerda: 1000, contaBancariaId: "cbEncerrada", contaBancariaInativa: true });
+    await clicar(itemMenu("reverter-perda"));
+    await clicar($("[data-confirmar-reverter]"));
+    expect(enviados("POST").map((c) => c.corpo.contaBancariaId)).toEqual(["cbPadrao"]);
+
     chamadas.length = 0;
     await menu({ status: "PERDA", valorPerda: 1000 });
     await clicar(itemMenu("reverter-perda"));

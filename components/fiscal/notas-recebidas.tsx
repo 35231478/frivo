@@ -266,7 +266,7 @@ export function RecebidasLista({ notas, periodo, vazio, paginacao, podeLancar, p
         {notas.length === 0 ? <><BarraDaLista esquerda={periodoUi} />{vazio}</> : (<>
           <BarraDaLista esquerda={periodoUi} className="md:hidden" />
           <TabelaProUrl
-            tela="notas-recebidas" barra={periodoUi}
+            tela="notas-recebidas" colunasNoCabecalho barra={periodoUi}
             atributos={{ "data-tabela-recebidas": true }}
             cartoes={
               <ul className="divide-y divide-surface-border" data-cartoes>

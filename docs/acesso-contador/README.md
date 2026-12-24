@@ -96,8 +96,13 @@ Prints (dados de demonstração do QA local): `docs/acesso-contador/prints/conta
   - `relatorios/`: DRE do mês (competência) e a relação de contas a receber e a pagar do mês (competência), em PDF e
     planilha;
   - `LEIA-ME.txt`: o mês, as pastas com as contagens e o que ficou de fora.
-  - O mês é o de Brasília (uma nota das 23h30 do último dia, no horário de Brasília, fica no mês). NF-e emitida ainda não existe no Frivo; o LEIA-ME
-    diz.
+  - O mês é o de Brasília (uma nota das 23h30 do último dia, no horário de Brasília, fica no mês).
+  - `notas-emitidas/nfe/`: XML e DANFE de cada NF-e de produto de produção; a cancelada leva o XML do cancelamento;
+  - `notas-emitidas/canceladas-no-mes/`: a nota de mês anterior cancelada neste mês (o pacote do mês dela já foi).
+- **Antes de enviar:** a confirmação repete o que falta no mês: nota sem autorização, em homologação ou emitida fora do
+  Frivo, despesa sem comprovante, conta sem categoria, nota recebida sem XML e movimento sem conciliar.
+  Também: fatura do mês sem NFS-e, mensalidade recebida antes do faturamento cuja nota automática não saiu, e mês reaberto
+  depois do último envio (o contador ficou com a versão anterior).
 - **Ficou de fora:** um arquivo que o PlugNotas não devolve não impede o pacote: entra na lista do LEIA-ME e no
   histórico ("Um arquivo ficou de fora").
 - **Enviar agora:** com confirmação. Um e-mail para cada contador com login ativo (convite pendente incluído), com o

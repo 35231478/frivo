@@ -18,7 +18,7 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import { condicoesDaFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { telasDaBusca } from "./telas";
-import { LIMITE_POR_GRUPO, TITULO_EXTRA, gruposDaBusca, tituloDoGrupo, type GrupoResultado } from "./global";
+import { LIMITE_POR_GRUPO, TITULO_EXTRA, gruposDaBusca, tituloDoGrupo, verTudoNoGrupo, type GrupoResultado } from "./global";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 export interface QuemBuscaNoTopo { id: string; empresaId: string; permissoes: Permissoes | null | undefined; role?: string | null; somenteLeitura?: boolean }
@@ -74,11 +74,11 @@ export async function buscarNoTopo(u: QuemBuscaNoTopo, q: string): Promise<Grupo
   const quem = { permissoes: u.permissoes, role: u.role ?? undefined, id: u.id };
   const [achados, financeiros] = await Promise.all([
     Promise.all(grupos.map(async (g) => {
-      const itens = (await sugerir(g, u.empresaId, termo, quem, { todoPeriodo: true }))
+      const achadas = (await sugerir(g, u.empresaId, termo, quem, { todoPeriodo: true }))
         // sem link não entra: a busca do topo só leva a uma ficha que existe e que a pessoa pode abrir
-        .filter((s): s is typeof s & { href: string } => !!s.href)
-        .slice(0, LIMITE_POR_GRUPO);
-      return { id: g, titulo: tituloDoGrupo(g), itens } as GrupoResultado;
+        .filter((s): s is typeof s & { href: string } => !!s.href);
+      const itens = achadas.slice(0, LIMITE_POR_GRUPO);
+      return { id: g, titulo: tituloDoGrupo(g), itens, ...(achadas.length > itens.length ? { verTudo: verTudoNoGrupo(g, termo) } : {}) } as GrupoResultado;
     })),
     registrosFinanceiros(u, termo, desligados),
   ]);

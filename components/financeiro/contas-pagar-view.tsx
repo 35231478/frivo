@@ -43,6 +43,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { dicaDaParte, type PartePagar } from "@/lib/financeiro/rateio-parte";
 import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
 import { rotuloSelecao, temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
@@ -51,7 +52,7 @@ import { numeroNoConjunto, resumoDoLancamento } from "@/lib/financeiro/parcelas"
 import { nomesDeCategorias, nomesDeCentros, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCentros, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import {
-  DICA_COLUNA_PAGAMENTO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
+  DICA_COLUNA_PAGAMENTO, DICA_COLUNA_RESUMO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
   migrarPreferenciaPagar, valorAPagar, type OrigemPagar,
 } from "@/lib/financeiro/lista-pagar";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -159,13 +160,13 @@ export function ContasPagarView(props: PropsPagar) {
   return <SelecaoLinhasProvider idsPagina={props.contas.map((c) => c.id)}><ContasPagarCorpo {...props} /></SelecaoLinhasProvider>;
 }
 
-/** A faixa do resumo (Parte 5): o valor na cor do significado; um ⓘ só, no Total */
+/** A faixa do resumo (Parte 5): o valor na cor do significado; a quantidade de cada quadro fica no ⓘ */
 const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "VENCIDO", rotulo: "Vencidos (R$)", cor: "text-atrasado-texto" },
   { key: "VENCE_HOJE", rotulo: "Vencem hoje (R$)", cor: "text-atencao-texto" },
   { key: "A_VENCER", rotulo: "A vencer (R$)", cor: "text-acento" },
   { key: "PAGO", rotulo: "Pagos (R$)", cor: "text-ok-texto" },
-  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo que já foi pago, no todo ou em parte." },
+  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-acento", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo que já foi pago, no todo ou em parte." },
 ];
 
 /** Os parâmetros da tela que não são filtro: o painel aberto (PR C) */
@@ -335,7 +336,7 @@ function ContasPagarCorpo({
 
   // O período, a pesquisa e as páginas: na barra de filtros e, ao rolar, na barra presa no alto (como no Conta Azul)
   const barraPeriodo = (dica?: string) => <BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica={dica} />;
-  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} aoConfirmar />;
+  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} atalho={atalho} aoConfirmar />;
   const paginas = (alta = false) => <PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} alta={alta} />;
 
   // A faixa da seleção, em cima da tabela (como no Conta Azul): sem barra flutuante
@@ -405,7 +406,7 @@ function ContasPagarCorpo({
             <button type="button" onClick={imprimir} className={BOTAO_TOPO} data-imprimir><Printer className="w-4 h-4" /> Imprimir</button>
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
-          <div className="md:hidden order-first" data-menu-topo-celular>
+          <div className="md:hidden order-last" data-menu-topo-celular>
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
@@ -432,7 +433,8 @@ function ContasPagarCorpo({
         {total > contas.length && <p>Contas {(pagina - 1) * porPagina + 1} a {(pagina - 1) * porPagina + contas.length} de {total} (a página da tela).</p>}
       </div>
       {/* Barra enxuta: período (pelo vencimento) + busca + Conta + "Mais filtros" */}
-      <div className="print:hidden" data-barra-filtros-pagar>
+      <PainelDaLista>
+      <div className="p-3 print:hidden" data-barra-filtros-pagar>
       <BarraFiltros
         compacto
         periodo={barraPeriodo("Pela data de vencimento.")}
@@ -444,7 +446,7 @@ function ContasPagarCorpo({
       </div>
       <BarraPresa filtros="[data-barra-filtros-pagar]" busca={campoBusca(false)} periodo={barraPeriodo()} paginas={paginas(true)} />
       {/* "Em aberto" (o link do Painel financeiro): a soma de Vencidos, Vencem hoje e A vencer, os três marcados */}
-      <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
+      <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card || "TOTAL"} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: k === "TOTAL" || card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
       <div className="card print:border-0 print:shadow-none print:rounded-none">
@@ -476,10 +478,10 @@ function ContasPagarCorpo({
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                 ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro] : []),
                 { id: "vencimento", titulo: "Vencimento", largura: 120, ordenar: "vencimento" },
-                { id: "pagamento", titulo: "Pagamento", largura: 124, ordenar: "pagamento", dica: DICA_COLUNA_PAGAMENTO, saiSemEspaco: 1 },
+                { id: "pagamento", titulo: "Pagamento", largura: 124, ordenar: "pagamento", dica: DICA_COLUNA_PAGAMENTO, dicaVisivel: true, saiSemEspaco: 1 },
                 // Número da parcela: "2/3" (parcelado, duplicata da nota), "5/12" (repetição); sem fim, só o número. Ordena pelo número; sem espaço, é a primeira a sair (o resumo já traz o número)
                 { id: "parcela", titulo: "Parcela", largura: 84, ordenar: "parcela", saiSemEspaco: 0, dica: "A posição da despesa na série: parcela, duplicata da nota ou repetição. Repetição sem fim mostra só o número." },
-                { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
+                { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160, dica: DICA_COLUNA_RESUMO, dicaVisivel: true },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aPagar", titulo: "A pagar (R$)", alinhar: "direita", largura: 116, ordenar: "aPagar" },
                 { id: "situacao", titulo: "Situação", largura: 136, ordenar: "situacao" },
@@ -629,6 +631,7 @@ function ContasPagarCorpo({
           )}
         </div>
       </div>
+      </PainelDaLista>
       <DetalheContaPagar id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} fundo="[data-lista-pagar]"
         painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} />
     </div>

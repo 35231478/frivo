@@ -3,10 +3,7 @@
 import { useMemo, useState } from "react";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle, Ban, Download, ExternalLink, Eye, FileSignature, FileText,
-  Loader2, RefreshCw, Repeat, RotateCcw, Send, Trash2, Undo2,
-} from "lucide-react";
+import { AlertTriangle, Ban, Download, ExternalLink, Eye, FileSignature, Loader2, RefreshCw, Repeat, RotateCcw, Send, Trash2, Undo2 } from "lucide-react";
 import { EmitirNfseModal } from "@/components/fiscal/nfse-notas";
 import { SeloAmbiente, useAcoesNota } from "@/components/fiscal/visualizar-nota";
 import { BuscaSelect } from "@/components/ui/busca-select";
@@ -30,6 +27,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { CHAVES_NOTAS, totaisNotas } from "@/lib/listagem/totais-selecao";
 import { formatarDocumento } from "@/lib/documento";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
@@ -161,7 +159,6 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       {/* Impressão: folha deitada, as colunas da tela cabem; janela aberta não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="p-2 bg-surface-alt rounded-lg print:hidden"><FileText className="w-5 h-5 text-ink-muted" /></div>
         <h1 className="page-title">Notas fiscais de serviço</h1>
         <Dica texto="NFS-e emitidas pelo PlugNotas a partir das medições e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
         {/* Os botões do topo do Conta Azul: Nova venda, Exportar, Imprimir e Mais ações */}
@@ -181,10 +178,10 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       </p>
 
       {/* Barra enxuta: período (pela data da nota) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}
-      <div className="print:hidden">
-      <BarraFiltros
+      <PainelDaLista>
+      <BarraFiltros className="print:hidden"
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => textoEtiqueta("Situação", ROTULO_SITUACAO[filtros.situacao as SituacaoCentral]), render: () => (
@@ -217,7 +214,6 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
           ) },
         ]}
       />
-      </div>
 
       {/* A faixa do período (e do ambiente escolhido), na ordem e no jeito do Conta Azul: a quantidade no rótulo e o valor
           embaixo. "Em aberto" são as faturas ainda sem nota. O total soma o que o período tem para virar
@@ -235,7 +231,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
             <div data-tabela-rolagem>
               <TabelaPro
-                tela="notas-fiscais"
+                tela="notas-fiscais" colunasNoCabecalho
                 vazia={vazia}
                 atributos={{ "data-tabela": true }}
                 barra={comSelecao ? barraSelecao() : null}
@@ -244,8 +240,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
                 colunas={[
                   // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
                   ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
-                  { id: "data", titulo: "Data", largura: 104, ordenar: "data", dica: "Data da autorização; na nota ainda não autorizada, a do envio." },
-                  { id: "numero", titulo: "Número", largura: 128, dica: "O número da NFS-e, dado pela prefeitura na autorização, e o do RPS (o recibo provisório enviado)." },
+                  { id: "data", titulo: "Data", largura: 104, ordenar: "data", dica: "Data da autorização; na nota ainda não autorizada, a do envio.", dicaVisivel: true },
+                  { id: "numero", titulo: "Número", largura: 128, dica: "O número da NFS-e, dado pela prefeitura na autorização, e o do RPS (o recibo provisório enviado).", dicaVisivel: true },
                   { id: "origem", titulo: "Venda", largura: 168 },
                   { id: "tomador", titulo: "Cliente", obrigatoria: true, minimo: 180 },
                   { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" satisfies OrdemNotas },
@@ -319,6 +315,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
           <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} onNavegar={navegar} rotulo={dados.total === 1 ? "nota" : "notas"} />
         </div>
       </div>
+      </PainelDaLista>
 
       {/* A emissão em lote das Faturas (a mesma janela, a mesma permissão no servidor), aberta para as faturas da seleção */}
       <SelecaoMassaProvider entidade="faturas" idsPagina={SEM_IDS} total={0}>

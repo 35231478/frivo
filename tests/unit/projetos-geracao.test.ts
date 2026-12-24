@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  diaPermitido, futurasNaoIniciadas, gerarSchema, naoIniciada, planejarEtapa, planoDeGeracao, planoReagendar, quantidadeSchema, segundaDaSemana,
+  diaPermitido, feriadosNasEtapas, futurasNaoIniciadas, gerarSchema, naoIniciada, planejarEtapa, planoDeGeracao, planoReagendar, quantidadeSchema, segundaDaSemana,
   vincularSchema, type EtapaParaGerar, type OsExistente,
 } from "@/lib/projetos/geracao";
 
@@ -120,6 +120,32 @@ describe("reagendar pelas etapas", () => {
   });
   it("a OS de uma etapa que não está entre as reagendadas não é tocada", () => {
     expect(planoReagendar([], UTEIS, [existente()], "2026-12-01")).toEqual({ criar: [], mover: [], cancelar: [], mantidas: [] });
+  });
+});
+
+describe("feriado não é dia de trabalho da obra", () => {
+  // Natal e Ano Novo caem em sexta; 28/12 a 04/01 atravessa o ano
+  const COM = { ...UTEIS, ehFeriado: (d: string) => d === "2026-12-25" || d === "2027-01-01" };
+  it("diária: o feriado não ganha OS, e a prévia diz quais saíram", () => {
+    const e = etapa({ dataInicio: "2026-12-28", dataFim: "2027-01-05" });
+    expect(planejarEtapa(e, COM, "2026-12-01").os.map((o) => o.dia)).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05"]);
+    expect(feriadosNasEtapas([e, e], COM, "2026-12-01")).toEqual(["2027-01-01"]);
+    expect(feriadosNasEtapas([e], COM, "2027-01-02")).toEqual([]); // já passou
+    expect(feriadosNasEtapas([e], UTEIS, "2026-12-01")).toEqual([]);
+  });
+  it("única e semanal: o dia marcado e o prazo pulam o feriado", () => {
+    expect(planejarEtapa(etapa({ frequenciaOs: "UNICA", dataInicio: "2027-01-01", dataFim: "2027-01-08" }), COM, "2026-12-01").os[0]).toMatchObject({ dia: "2027-01-04", prazo: "2027-01-08" });
+    expect(planejarEtapa(etapa({ frequenciaOs: "SEMANAL", dataInicio: "2026-12-21", dataFim: "2026-12-25" }), COM, "2026-12-01").os[0]).toMatchObject({ dia: "2026-12-21", prazo: "2026-12-24" });
+  });
+  it("o feriado que cai em dia já fora do trabalho não aparece na prévia", () => {
+    expect(feriadosNasEtapas([etapa({ dataInicio: "2027-05-01", dataFim: "2027-05-03" })], { ...UTEIS, ehFeriado: (d) => d === "2027-05-01" }, "2026-12-01")).toEqual([]);
+  });
+  it("etapa só com feriado ou fim de semana diz que falta dia de trabalho, e não que já passou", () => {
+    expect(planejarEtapa(etapa({ dataInicio: "2027-01-01", dataFim: "2027-01-03" }), COM, "2026-12-01")).toEqual({ os: [], problema: "Sem dia de trabalho no período" });
+  });
+  it("reagendar tira do feriado a OS que ainda não começou", () => {
+    const x = existente({ vinculoId: "vf", chave: "D:2027-01-01", dia: "2027-01-01", os: { id: "of", numero: "OS-40", status: "AGENDADA", atividadeId: "af", atividadeStatus: "AGENDADA", dia: "2027-01-01", feitos: 0 } });
+    expect(planoReagendar([etapa({ dataInicio: "2026-12-31", dataFim: "2027-01-04" })], COM, [x], "2026-12-01").cancelar.map((c) => c.numero)).toEqual(["OS-40"]);
   });
 });
 

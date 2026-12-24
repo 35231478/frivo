@@ -11,7 +11,7 @@ import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { SEM_TIPO, VARIOS_TIPOS, type RecorteLista } from "./abas";
 import { faixaCortada, type Faixa } from "./atividades";
-import { faixaDoPeriodo, whereOs, whereOsDoColaborador, whereTipoDaOs, type ContextoRelatorio } from "./contexto";
+import { faixaDoPeriodo, whereOs, whereOsDosColaboradores, whereTiposDaOs, type ContextoRelatorio } from "./contexto";
 import { seriesDoPeriodo, type SerieGrafico } from "./grafico";
 
 export interface PainelOrdens {
@@ -29,14 +29,14 @@ function whereOrdens(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em
   const faixa = faixaCortada(r.em, faixaDoPeriodo(ctx.filtros.periodo));
   return {
     AND: [
-      whereOs(ctx), whereTipoDaOs(ctx.filtros.tipoOsId), whereOsDoColaborador(ctx.filtros.tecnicoId),
+      whereOs(ctx), whereTiposDaOs(ctx.filtros.tipoOsIds), whereOsDosColaboradores(ctx.filtros.tecnicoIds),
       r.lista === "os-atrasadas" ? whereOsAtrasada(ctx.agora)
         : r.lista === "os-concluidas" ? { status: "CONCLUIDA", ...(faixa && { dataConclusao: faixa }) } : abertaEm(faixa),
     ],
   };
 }
 
-interface OsLida { id: string; em: Date | null; tipo: string }
+export interface OsLida { id: string; em: Date | null; tipo: string }
 
 /** As OS de uma lista, da mais nova para a mais antiga, com o tipo de cada uma */
 async function lerOrdens(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em">): Promise<OsLida[]> {
@@ -88,7 +88,7 @@ export async function listaDeOrdens(ctx: ContextoRelatorio, r: RecorteLista): Pr
   return { ids: r.tipo ? lidas.filter((o) => o.tipo === r.tipo) : lidas, detalhar: (l) => detalharOrdens(ctx.empresaId, l) };
 }
 
-async function detalharOrdens(empresaId: string, ordens: OsLida[]): Promise<LinhaOsRelatorio[]> {
+export async function detalharOrdens(empresaId: string, ordens: Pick<OsLida, "id">[]): Promise<LinhaOsRelatorio[]> {
   const de = new Map<string, LinhaOsRelatorio>();
   for (let i = 0; i < ordens.length; i += 2000) {
     for (const o of await prisma.ordemServico.findMany({

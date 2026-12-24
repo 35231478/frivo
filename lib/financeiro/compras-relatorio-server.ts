@@ -1,7 +1,7 @@
 /**
  * Compras por categoria e por mês no servidor (as regras em compras-relatorio.ts): as notas de compra LANÇADAS da
- * empresa, pela data de emissão (o dia de Brasília), e as compras recebidas SEM NOTA, pela data da compra (a mesma
- * competência da conta a pagar), menos o que já foi devolvido. Sem período na URL, o ano de hoje.
+ * empresa, pela data de emissão (o dia de Brasília), e as compras recebidas SEM NOTA, pela competência da conta a pagar
+ * (sem conta, a data da compra), menos o que já foi devolvido. Sem período na URL, o ano de hoje.
  */
 import { prisma } from "@/lib/prisma";
 import { totalDaConta } from "@/lib/arredondar";
@@ -25,12 +25,17 @@ type Sp = Record<string, string | undefined>;
  */
 async function comprasSemNota(empresaId: string, periodo: Periodo, db: Db): Promise<(NotaCompraDetalhe & { categoriaId: string | null })[]> {
   const { de, ate } = periodo.dias ?? {};
+  const noDia = { ...(de && { gte: diaCivilDeChave(de)! }), ...(ate && { lte: diaCivilDeChave(ate)! }) };
+  const VALENDO = { status: { not: "CANCELADO" }, dataCompetencia: { not: null } } as const;
+  const semConta = { contasPagar: { none: VALENDO } };
   const recebimentos = await db.pedidoCompraRecebimento.findMany({
     where: {
       empresaId,
+      // A competência é a da conta a pagar: a compra que chega em partes pode ter a data trocada depois da primeira entrega
       ...((de || ate) && { OR: [
-        { pedido: { dataCompra: { ...(de && { gte: diaCivilDeChave(de)! }), ...(ate && { lte: diaCivilDeChave(ate)! }) } } },
-        { pedido: { dataCompra: null }, data: { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) } },
+        { contasPagar: { some: { ...VALENDO, dataCompetencia: noDia } } },
+        { ...semConta, pedido: { dataCompra: noDia } },
+        { ...semConta, pedido: { dataCompra: null }, data: { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) } },
       ] }),
     },
     orderBy: { criadoEm: "asc" },
@@ -40,7 +45,7 @@ async function comprasSemNota(empresaId: string, periodo: Periodo, db: Db): Prom
         id: true, numero: true, dataCompra: true, categoriaId: true, fornecedor: { select: { id: true, nome: true } },
       } },
       // A categoria do lançamento; sem conta a pagar, a do pedido
-      contasPagar: { where: { status: { not: "CANCELADO" } }, orderBy: { numero: "asc" }, take: 1, select: { categoriaId: true } },
+      contasPagar: { where: { status: { not: "CANCELADO" } }, orderBy: { numero: "asc" }, take: 1, select: { categoriaId: true, dataCompetencia: true } },
       itens: {
         orderBy: { id: "asc" },
         select: {
@@ -61,9 +66,11 @@ async function comprasSemNota(empresaId: string, periodo: Periodo, db: Db): Prom
       r.itens.map((i) => ({ id: i.id, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), devolvido: 0, devolver: Number(i.quantidadeDevolvida) })),
       { frete: Number(r.frete), seguro: Number(r.seguro), impostos: Number(r.impostos), outrasDespesas: Number(r.outrasDespesas), desconto: Number(r.desconto) },
     );
-    const categoriaId = categoriaDe(r);
+    const categoriaId = categoriaDe(r), competencia = r.contasPagar[0]?.dataCompetencia ?? r.pedido.dataCompra;
+    const dia = competencia ? chaveDiaCivil(competencia) : chaveDiaBR(r.data);
+    if ((de && dia < de) || (ate && dia > ate)) return [];
     return [{
-      notaId: r.id, pedidoId: r.pedido.id, dia: r.pedido.dataCompra ? chaveDiaCivil(r.pedido.dataCompra) : chaveDiaBR(r.data), numero: r.pedido.numero,
+      notaId: r.id, pedidoId: r.pedido.id, dia, numero: r.pedido.numero,
       fornecedorId: r.pedido.fornecedor?.id ?? "", fornecedor: r.pedido.fornecedor?.nome ?? "Sem fornecedor",
       categoriaId, categoria: (categoriaId && nomes.get(categoriaId)) || null, valor: Math.round((Number(r.valorTotal) - devolvido) * 100) / 100,
       itens: ficou.map(({ i, numeroItem, fica }) => ({

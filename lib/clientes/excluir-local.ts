@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { esquecerAnexosExcluidos } from "@/lib/anexos-excluidos-server";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 
 /**
@@ -26,7 +27,10 @@ export async function excluirLocal(id: string, empresaId: string): Promise<{ ok:
   if (!p) return { ok: false, status: 404, erro: "Local não encontrado. Atualize a página." };
   if (!p.podeExcluir) return { ok: false, status: 409, erro: `${p.motivo ?? "Em uso."}${p.podeInativar ? ` ${CAMINHO_INATIVAR}` : ""}` };
   try {
-    await prisma.unidade.deleteMany({ where: { id, empresaId, principal: false } });
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.unidade.deleteMany({ where: { id, empresaId, principal: false } });
+      if (count) await esquecerAnexosExcluidos(tx, empresaId, [{ origem: "UNIDADE", ids: [id] }]);
+    });
   } catch (e) {
     // Passou a ser usado entre a conferência e a exclusão
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") return { ok: false, status: 409, erro: `Em uso. ${CAMINHO_INATIVAR}` };
