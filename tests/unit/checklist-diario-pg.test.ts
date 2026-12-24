@@ -480,7 +480,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
     };
     beforeEach(async () => { await prisma.veiculo.update({ where: { id: "v1" }, data: { quilometragemAtual: 45000 } }); });
 
-    it("o SQL é aditivo, roda mais de uma vez e deixa a tabela igual à do sistema", () => {
+    it("o SQL é aditivo, roda mais de uma vez e deixa a tabela igual à do sistema; antes dele, o checklist segue como era", async () => {
       const arquivo = path.join(RAIZ, "prisma/sql/2027-07-13_veiculo_hodometros.sql");
       expect(fs.readFileSync(arquivo, "utf8").replace(/--.*$/gm, "")).not.toMatch(/\b(DROP|INSERT|UPDATE "|DELETE FROM|TRUNCATE|RENAME)\b/i);
       const foto = () => psql(["-c", `SELECT column_name || udt_name || is_nullable FROM information_schema.columns WHERE table_schema = '${SCHEMA}' AND table_name = 'veiculo_hodometros' ORDER BY 1`,
@@ -488,8 +488,14 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
         "-c", `SELECT conname || pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = '${SCHEMA}.veiculo_hodometros'::regclass ORDER BY 1`], SCHEMA);
       const doPrisma = foto();
       psql(["-c", "DROP TABLE veiculo_hodometros"], SCHEMA);
+      vi.resetModules(); // o servidor recém-aberto, sem a tabela
+      const s = await import("@/lib/checklist-diario/servidor"), h = await import("@/lib/veiculos/hodometro-server");
+      expect(await s.resumoPorteiro("e1", "t1")).not.toHaveProperty("hodometro");
+      expect(await s.registrarEnvioDiario({ empresaId: "e1", usuarioId: "u1", tecnicoId: "t1", envio: envioDiarioSchema.parse(feito({ hodometro: { km: 45230 } })) })).toMatchObject({ acao: "criar" });
+      expect([await h.hodometrosDoPeriodo("e1", null), await h.hodometroDoChecklist("e1", "x"), await kmDoVeiculo()]).toEqual([null, null, 45000]);
       psql(["-f", arquivo], SCHEMA); psql(["-f", arquivo], SCHEMA);
       expect(foto()).toBe(doPrisma);
+      ({ esquecerModulos } = await import("@/lib/modulos/servidor")); ({ resumoPorteiro, registrarEnvioDiario } = s);
     });
 
     it("grava a leitura e a foto, vira a quilometragem atual do veículo; o reenvio não duplica", async () => {
