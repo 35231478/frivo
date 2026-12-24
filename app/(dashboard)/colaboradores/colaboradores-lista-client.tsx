@@ -1,5 +1,6 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -177,7 +178,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
             <BarraDaLista esquerda={contadoresUi} />
             {filtrosAtivos > 0
               ? <SemResultado busca={f.q} onLimpar={limpar} />
-              : <PrimeiraVez frase="Nenhum colaborador cadastrado." acao={podeGerenciar && <AcaoVazio rotulo="Novo colaborador" onClick={() => setNovoAberto(true)} data-vazio-novo />} />}
+              : <PrimeiraVez frase={fraseVazia("colaborador", { inativos: resumo.inativos + (resumo.demitidos ?? 0) })} acao={podeGerenciar && <AcaoVazio rotulo="Novo colaborador" onClick={() => setNovoAberto(true)} data-vazio-novo />} />}
           </div>
         ) : (
           <>

@@ -1,4 +1,5 @@
 import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa, type AcaoItem } from "@/lib/acoes-massa/acoes";
@@ -215,7 +216,7 @@ export default async function ClientesPage({
   const vazia = comFiltro
     ? <SemResultado busca={busca} />
     : (
-      <PrimeiraVez frase={aba === "fornecedores" ? "Nenhum fornecedor cadastrado." : aba === "clientes" ? "Nenhum cliente cadastrado." : "Nenhum cliente ou fornecedor cadastrado."}
+      <PrimeiraVez frase={fraseVazia(aba === "fornecedores" ? "fornecedor" : aba === "clientes" ? "cliente" : "cliente ou fornecedor", { inativos: situacoes.inativo })}
         acao={(podeCriar || podeFornecedor) && <AcaoVazio rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} data-vazio-novo-cliente />} />
     );
 
