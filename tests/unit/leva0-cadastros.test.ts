@@ -315,7 +315,7 @@ describe("4. isolamento entre empresas", () => {
 
     it("contrato: tipo de OS / técnico / local / cliente", async () => {
       const contratos = () => import("@/app/api/contratos/route");
-      const base = { clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: "2026-01-01" };
+      const base = { clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: "2026-01-01", itens: [{ descricao: "Visita mensal", quantidade: 1, valorUnitario: 100 }] };
       for (const extra of [
         { tipoOsRecorrenciaId: "toB" },
         // a recorrência por local não é mais gravada (a OS periódica vem do plano de manutenção): nada a validar nela
