@@ -36,6 +36,7 @@ export interface DadosRenovacao {
   /** D3: o início da vigência ("2026-12-01") e a periodicidade da cobrança, para a prévia da numeração das parcelas */
   inicio?: string;
   periodicidade?: string | null;
+  intervaloMeses?: number | null;
   /** A faixa da ficha: vencido, vencendo nos dias da empresa ou nada */
   situacao: "vencido" | "vencendo" | null;
   /** Dias até o fim (negativo = vencido há tantos dias) */
@@ -114,7 +115,7 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
     const n = Number(t);
     if (Number.isInteger(n) && n >= 1 && n <= RENOVAR_MESES_MAX) setFimNovo(fimMaisMeses(dados.fimAtual, n));
   };
-  const numeracao = renovar && dados.inicio ? numeracaoNaRenovacao({ inicio: dados.inicio, fimAtual: dados.fimAtual, fimNovo, periodicidade: dados.periodicidade }) : null;
+  const numeracao = renovar && dados.inicio ? numeracaoNaRenovacao({ inicio: dados.inicio, fimAtual: dados.fimAtual, fimNovo, periodicidade: dados.periodicidade, intervaloMeses: dados.intervaloMeses }) : null;
 
   // Reajustar: vem com o que está previsto no contrato; a pessoa pode trocar o índice e o percentual
   const previsto = r?.pct ? String(r.pct).replace(".", ",") : "";

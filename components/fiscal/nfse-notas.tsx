@@ -560,7 +560,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                     </BlocoNota>
 
                     <BlocoNota titulo="ISS – Imposto sobre serviço" data-bloco-nota="iss">
-                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {/* A última coluna tem a largura do botão: dividida em quatro iguais, "Meu cliente" passava por baixo dos Totais */}
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
                         <CampoNota rotulo="ISS (%)" obrigatorio data-iss-aliquota>{`${String(g.aliquota).replace(".", ",")}%`}</CampoNota>
                         <CampoNota rotulo="Desconto incondicionado">{formatarMoeda(g.valorDesconto)}</CampoNota>
                         <div data-campo-desligado="deducoes">

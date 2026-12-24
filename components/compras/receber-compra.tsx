@@ -29,7 +29,7 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoPagamento, usePagamentoCompra } from "@/components/compras/pagamento-compra";
 import { chaveHojeBR, horaBR } from "@/lib/fuso";
-import { descontoEmReais, ratearRecebimento, valorDaDevolucao } from "@/lib/compras/recebimento";
+import { descontoEmReais, ratearRecebimento, valorDaDevolucao, type Acrescimos, type ItemADevolver } from "@/lib/compras/recebimento";
 import { SEM_CUSTOS, type CustosCompra } from "@/lib/compras/movimento";
 import type { PedidoTela, RecebimentoDoPedidoTela } from "@/lib/compras/pedido";
 import { numeroDigitado } from "@/lib/forms/erros";
@@ -46,10 +46,10 @@ const preco = (n: number | null | undefined) => (n == null ? "" : Math.abs(n * 1
 
 interface LinhaForm { pedidoItemId: string; descricao: string; unidade: string; temProduto: boolean; falta: number; quantidade: string; preco: string }
 
-/** O custo combinado no pedido menos o que os recebimentos anteriores já levaram (0 = campo vazio) */
+/** O custo combinado no pedido que nenhum recebimento levou ainda (0 = campo vazio) */
 function custoQueFalta(pedido: PedidoTela, campo: keyof CustosCompra): string {
-  const combinado = (pedido.compra?.custos ?? SEM_CUSTOS)[campo], ja = (pedido.recebimentos ?? []).reduce((s, r) => s + r[campo], 0);
-  return combinado - ja > 0.004 ? (combinado - ja).toFixed(2).replace(".", ",") : "";
+  const falta = (pedido.compra?.faltaCustos ?? pedido.compra?.custos ?? SEM_CUSTOS)[campo];
+  return falta > 0.004 ? falta.toFixed(2).replace(".", ",") : "";
 }
 
 const DICA_RATEIO = "Frete, seguro, impostos e outros custos, menos o desconto, entram no custo de cada item pelo valor dele.";
@@ -309,13 +309,16 @@ export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onM
         })}
       </ul>
       {devolvendo && (
-        <DevolverFornecedor pedidoId={pedidoId} recebimento={devolvendo} onFechar={() => setDevolvendo(null)} onFeito={() => { setDevolvendo(null); onMudou(); }} />
+        <DevolverFornecedor url={`/api/pedidos-compra/${pedidoId}/recebimentos/${devolvendo.id}/devolver`} compra={devolvendo} onFechar={() => setDevolvendo(null)} onFeito={() => { setDevolvendo(null); onMudou(); }} />
       )}
     </section>
   );
 }
 
-function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedidoId: string; recebimento: RecebimentoDoPedidoTela; onFechar: () => void; onFeito: () => void }) {
+/** O diálogo Devolver ao fornecedor: da compra sem NF e da nota lançada (components/compras/devolver-nota) */
+export function DevolverFornecedor({ url, compra: recebimento, onFechar, onFeito }: {
+  url: string; compra: Acrescimos & { itens: (Omit<ItemADevolver, "devolver"> & { descricao: string; unidade: string })[]; contas: { status: string }[] }; onFechar: () => void; onFeito: () => void;
+}) {
   const [qtds, setQtds] = useState<Record<string, string>>({});
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
@@ -332,7 +335,7 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
     if (motivo.trim().length < 3) { setErro("Informe o motivo da devolução."); return; }
     setEnviando(true);
     try {
-      const res = await fetch(`/api/pedidos-compra/${pedidoId}/recebimentos/${recebimento.id}/devolver`, {
+      const res = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itens, motivo: motivo.trim() }),
       });
       const d = await res.json().catch(() => ({}));

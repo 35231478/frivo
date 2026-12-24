@@ -366,7 +366,7 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   const todos = await prisma.contrato.findMany({
     where: { ...filtroEmpresa, status: "ATIVO", faturamentoAutomatico: true },
     select: {
-      id: true, empresaId: true, dataInicio: true, dataFim: true, periodicidade: true, diaFaturamento: true, diaFixoMes: true, diaVencimento: true, atualizadoEm: true,
+      id: true, empresaId: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, diaFaturamento: true, diaFixoMes: true, diaVencimento: true, atualizadoEm: true,
       cliente: { select: { diaFaturamento: true } },
     },
   });

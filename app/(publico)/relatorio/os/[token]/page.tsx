@@ -77,8 +77,9 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
             <>
               {/* Jornada 20/12: este é o link que o cliente recebe (Compartilhar › Link do relatório): o topo é o da empresa
                   da OS, como no aceite, nunca o do Frivo. O idioma continua ao lado; o envio, só para o escritório */}
-              <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
-              <div className="flex items-center gap-2 flex-wrap">
+              {/* No celular: a empresa e o idioma numa linha, os botões na de baixo */}
+              <div className="min-w-0 max-sm:flex-1 max-sm:basis-0"><TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} /></div>
+              <div className="flex items-center gap-2 flex-wrap max-sm:contents">
                 <SeletorIdioma base={base} atual={idioma} />
                 <RelatorioEnvio token={token} numero={dados.numeroOs} empresaNome={empresaNome} comEnvio={comEnvio} emailDestino={comEnvio ? dados.envio.email : null} whatsappDestino={comEnvio ? dados.envio.whatsapp : null} publicPath={base} consulta={linkNoIdioma("", idioma)} rotulos={{ imprimir: textosRelatorio(idioma).imprimirPdf, email: textosRelatorio(idioma).enviarEmail }} />
               </div>
