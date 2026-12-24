@@ -16,6 +16,7 @@ import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
 import { colunasQueSaem, folgaParaQuemCorta, LARGURA_ELASTICA, larguraQueSobra, sobraParaQuemCorta, largurasQueCabem, ordemDeSaida, pisoDaColuna, pisoDoTitulo, pisoMedidoDoTitulo } from "@/lib/listagem/caber";
 import { deslocamentoCabecalho, ID_ROLAGEM } from "@/lib/listagem/barra-presa";
+import { useSobraEspalhada } from "@/components/listagem/espalhar-sobra";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
   ajustarPreferencia, chaveTabela, colunasVistas, LARGURA_MIN, lerPreferenciaTabela, moverColuna, ocultasEfetivas, ordenarColunas, PREFERENCIA_VAZIA,
@@ -590,6 +591,14 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   const ultimaPresa = presas ? [...presas.keys()].at(-1) : undefined;
   const classePresa = (c: ColunaPro, base: string) => (presas?.has(c.id) ? cn(base, c.id === ultimaPresa && PRESA_SOMBRA) : undefined);
   const estiloPresa = (c: ColunaPro) => (presas?.has(c.id) ? { left: presas.get(c.id) } : undefined);
+  // Monitor largo: o que sobra vai para todas as colunas, e não só para uma (lib/listagem/espalhar). Na lista de largura
+  // real, a que crescia sozinha (`cresce`) guarda a largura dela e divide a sobra com as outras
+  const queCresce = larguraReal ? visiveis.find((c) => c.cresce && pref.larguras[c.id] === undefined) ?? visiveis.filter((c) => !c.fixa).at(-1) : undefined;
+  const espalhadas = useSobraEspalhada(rolagemRef, transborda ? 0 : larguraVisivel, linhas, visiveis.map((c) => ({
+    id: c.id, largura: largura(c), parada: !!c.fixa || pref.larguras[c.id] !== undefined || arrastando?.id === c.id,
+    cresce: larguraReal ? c === queCresce : larguraDesenho(c) === undefined, reserva: larguraReal ? larguraDesenho(c) : c.reserva,
+  })));
+  const larguraNaTela = (c: ColunaPro) => espalhadas.get(c.id) ?? largura(c);
 
   // No papel vai sempre a tabela (a folha A4 é mais estreita que o "md" da tela e mostraria os cartões)
   const esconder = quebra === "sm" ? "sm:hidden print:hidden" : "md:hidden print:hidden";
@@ -714,7 +723,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
         <div ref={rolagemRef} className={cn(grudaNoAlto ? "overflow-visible" : "overflow-x-auto", "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden print:overflow-visible")} data-rolagem-tabela>
           <table className={cn(PLANILHA.tabela, "table-fixed print:!min-w-0", arrastando && "select-none")} data-tabela-planilha style={{ minWidth }} {...atributos}>
             <colgroup>
-              {visiveis.map((c) => <col key={c.id} data-col={c.id} className={naoImprime(c)} style={largura(c) ? { width: largura(c) } : undefined} />)}
+              {visiveis.map((c) => <col key={c.id} data-col={c.id} className={naoImprime(c)} style={larguraNaTela(c) ? { width: larguraNaTela(c) } : undefined} />)}
             </colgroup>
             <thead ref={cabecalhoRef} className={cabecalhoPreso && transborda ? "relative z-[4] print:!transform-none" : undefined}>
               <tr className={PLANILHA.cabecalho}>

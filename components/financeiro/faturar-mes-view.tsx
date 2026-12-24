@@ -68,8 +68,8 @@ function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFa
           </span>
         )}
       </td>
-      <td className="py-2.5 pr-3 md:w-36 text-right tabular-nums whitespace-nowrap max-md:hidden">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
-      <td className="py-2.5 pr-4 md:w-36 text-right tabular-nums font-medium whitespace-nowrap">
+      <td className="py-2.5 pr-3 md:w-36 2xl:w-48 text-right tabular-nums whitespace-nowrap max-md:hidden">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
+      <td className="py-2.5 pr-4 md:w-36 2xl:w-[26rem] text-right tabular-nums font-medium whitespace-nowrap">
         {formatarMoeda(linha.valor)}
         <RetencaoNoCelular valor={linha.retencoes} />
       </td>
@@ -123,8 +123,8 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
             {/* O nome do cliente ocupa o tipo e o título; no celular, sem a coluna do tipo, só o título */}
             <th className="py-3 pr-3 text-left font-semibold text-ink max-md:hidden" colSpan={2}>{nome}</th>
             <th className="py-3 pr-3 text-left font-semibold text-ink md:hidden">{nome}</th>
-            <th className="py-3 pr-3 md:w-36 text-right text-xs font-medium text-ink-muted max-md:hidden">Retenções</th>
-            <th className="py-3 pr-4 md:w-36 text-right text-xs font-medium text-ink-muted">Valor</th>
+            <th className="py-3 pr-3 md:w-36 2xl:w-48 text-right text-xs font-medium text-ink-muted max-md:hidden">Retenções</th>
+            <th className="py-3 pr-4 md:w-36 2xl:w-[26rem] text-right text-xs font-medium text-ink-muted">Valor</th>
           </tr>
         </thead>
         <tbody>
