@@ -7,7 +7,7 @@ import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, ranquearSuge
 import { REGRAS, type Ator, type Registro } from "@/lib/cadastros/especificos";
 import { pode, rotuloPermissao } from "@/lib/permissoes";
 import { AVISO_SEM_USO } from "@/lib/cadastros/impacto-textos";
-import { erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
+import { criarUmPorVez, ErroNomeRepetido, erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
 import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { idsSemAcento } from "@/lib/busca-sem-acento";
@@ -29,7 +29,7 @@ type Delegate = {
   /** Só os cadastros `excluivel` (excluirCadastro) */
   delete: (a: object) => Promise<Record<string, unknown>>;
 };
-export const tabela = (def: DefCadastro) => (prisma as unknown as Record<string, Delegate>)[def.modelo];
+export const tabela = (def: DefCadastro, db: object = prisma) => (db as unknown as Record<string, Delegate>)[def.modelo];
 
 /** Campo com permissão própria (ex.: dados fiscais da NFS-e = Financeiro › Fiscal) mudado sem ela = 403. */
 function bloqueioDeCampo(def: DefCadastro, ator: Ator, dados: Record<string, unknown>, existente?: Record<string, unknown>) {
@@ -78,6 +78,7 @@ async function whereTela(def: DefCadastro, empresaId: string, f: FiltroLista, fi
 const recusaNome = (erro: string): ResultadoGravacao => ({ ok: false, status: 409, erro, campos: { nome: erro } });
 async function semRepetir(def: DefCadastro, gravar: () => Promise<ResultadoGravacao>): Promise<ResultadoGravacao> {
   try { return await gravar(); } catch (e) {
+    if (e instanceof ErroNomeRepetido) return recusaNome(e.message);
     if ((e as { code?: string })?.code === "P2002") return recusaNome(`Já existe ${def.feminino ? "uma" : "um"} ${def.singular} com esses dados.`);
     throw e;
   }
@@ -181,7 +182,8 @@ export async function criarCadastro(def: DefCadastro, ator: Ator, corpo: unknown
   const especifico = REGRAS[def.entidade]?.criar;
   const r = await semRepetir(def, async () => (especifico
     ? especifico(parsed.data as Record<string, unknown>, ator)
-    : { ok: true, item: await tabela(def).create({ data: { ...(parsed.data as object), empresaId: ator.empresaId, ativo: true } }) }));
+    : { ok: true, item: await criarUmPorVez(def.entidade, ator.empresaId, (tx) => erroNomeRepetido(def, ator.empresaId, parsed.data as Record<string, unknown>, undefined, tx),
+      (tx) => tabela(def, tx).create({ data: { ...(parsed.data as object), empresaId: ator.empresaId, ativo: true } })) }));
   if (!r.ok) return r;
   const criado = (await obterBruto(def, ator.empresaId, String(r.item.id))) ?? r.item;
   await naTrilha(def, ator, `Criou ${oCadastro(def)}`, criado, mudancasDoCadastro(def, {}, criado).map((m) => m.replace(": — → ", ": ")));

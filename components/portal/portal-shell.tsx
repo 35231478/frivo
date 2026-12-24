@@ -103,7 +103,7 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
 
   return (
     <div className="min-h-screen flex flex-col bg-surface-page" style={{ ["--portal-cor" as any]: cor }}>
-      <header className="sticky top-0 z-30 bg-white border-b border-surface-border" data-portal-cabecalho>
+      <header className="sticky top-0 z-30 bg-white border-b border-surface-border pt-[var(--area-segura-topo)]" data-portal-cabecalho>
         <div className="h-[3px]" style={{ backgroundColor: cor }} aria-hidden />
         <div className="px-4 md:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -121,17 +121,17 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* PC2-15: quem está logado, também no celular (o primeiro nome), leva à Minha conta */}
             <Link href={ROTA_PERFIL_PORTAL} title={`${contatoNome} · ${TITULO_PERFIL}`} aria-current={ativo(ROTA_PERFIL_PORTAL) ? "page" : undefined} data-portal-perfil-link
-              className={cn("flex items-center gap-2 rounded-lg px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-page", ativo(ROTA_PERFIL_PORTAL) && "bg-acento-claro")}>
+              className={cn("flex min-h-[44px] items-center gap-2 rounded-lg px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-page", ativo(ROTA_PERFIL_PORTAL) && "bg-acento-claro")}>
               <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-acento-claro text-acento text-xs font-semibold shrink-0" aria-hidden>{iniciais(contatoNome)}</span>
               <span className="text-sm text-ink max-w-[88px] md:max-w-[160px] truncate" data-portal-contato>
                 <span className="md:hidden">{primeiroNome(contatoNome)}</span><span className="hidden md:inline">{contatoNome}</span>
               </span>
             </Link>
             <form action={portalLogout}>
-              <button type="submit" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink border border-surface-border bg-white hover:bg-surface-page h-9 px-3 rounded-lg transition-colors" data-portal-sair>
+              <button type="submit" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink border border-surface-border bg-white hover:bg-surface-page h-11 min-w-[44px] justify-center px-3 sm:h-9 rounded-lg transition-colors" aria-label="Sair" title="Sair" data-portal-sair>
                 <LogOut className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Sair</span>
               </button>
             </form>
@@ -166,11 +166,11 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
           </div>
         </nav>
 
-        <main className="flex-1 min-w-0 px-4 md:px-0 py-6 pb-28 md:pb-12">{children}</main>
+        <main className="flex-1 min-w-0 px-4 md:px-0 py-6 pb-28 md:pb-12 max-md:[&_select]:min-h-[44px] max-md:[&_input[type=search]]:min-h-[44px]">{children}</main>
       </div>
 
       {/* Barra inferior (celular) */}
-      <nav aria-label="Portal" className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-surface-border flex justify-around z-30 pb-[env(safe-area-inset-bottom)]" data-nav-inferior>
+      <nav aria-label="Portal" className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-surface-border flex justify-around z-30 pb-[var(--area-segura-baixo)]" data-nav-inferior>
         {naBarra.map((i) => (
           <Link key={i.href} href={i.href} aria-current={ativo(i.href) ? "page" : undefined}
             // min-w-0 + truncate: o rótulo nunca estoura a largura do celular
@@ -190,10 +190,10 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
       {mais && (
         <div className={cn("md:hidden fixed inset-0", CAMADA.gaveta)} role="dialog" aria-modal="true" aria-label="Mais opções" data-nav-mais-aberto>
           <button type="button" className="absolute inset-0 bg-ink/40" aria-label="Fechar" onClick={() => setMais(false)} />
-          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-card border-t border-surface-border shadow-elevated pb-[env(safe-area-inset-bottom)]">
-            <div className="flex items-center justify-between px-5 py-3 border-b border-surface-linha">
+          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-card border-t border-surface-border shadow-elevated pb-[var(--area-segura-baixo)]">
+            <div className="flex items-center justify-between px-5 py-1 border-b border-surface-linha">
               <p className="text-sm font-semibold text-ink">Mais</p>
-              <button type="button" onClick={() => setMais(false)} className="p-1.5 -mr-1.5 rounded-lg text-ink-muted hover:bg-surface-page" aria-label="Fechar"><X className="w-4 h-4" aria-hidden /></button>
+              <button type="button" onClick={() => setMais(false)} className="inline-flex h-11 w-11 items-center justify-center -mr-3 rounded-lg text-ink-muted hover:bg-surface-page" aria-label="Fechar"><X className="w-5 h-5" aria-hidden /></button>
             </div>
             <ul className="py-2">
               {noMais.map((i) => (
@@ -204,6 +204,14 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
                   </Link>
                 </li>
               ))}
+              {/* No celular, o Sair do topo é só o ícone: aqui ele tem nome */}
+              <li className="mt-2 border-t border-surface-linha pt-2">
+                <form action={portalLogout}>
+                  <button type="submit" className="flex w-full items-center gap-3 px-5 h-12 text-sm text-ink" data-portal-sair-mais>
+                    <LogOut className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />Sair
+                  </button>
+                </form>
+              </li>
             </ul>
           </div>
         </div>

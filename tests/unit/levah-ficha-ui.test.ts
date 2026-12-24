@@ -70,10 +70,10 @@ const CLIENTE: any = {
 };
 
 describe("cabeçalho da ficha: só o que importa", () => {
-  it("nome (fantasia), razão social · CNPJ · cidade, e nenhum sinal quando está tudo em dia", async () => {
+  it("nome (fantasia), razão social · cidade (o CNPJ já está na aba Geral, #1644), e nenhum sinal quando está tudo em dia", async () => {
     await montar({ initialData: CLIENTE, consulta: true, valorEmAtraso: 0, totalProximos30Dias: 0 });
     expect(txt($("[data-titulo-cliente]"))).toBe("Santa Luzia");
-    expect(txt($("[data-subtitulo-cliente]"))).toBe("Hospital Santa Luzia Ltda · 11.222.333/0001-81 · São Paulo/SP");
+    expect(txt($("[data-subtitulo-cliente]"))).toBe("Hospital Santa Luzia Ltda · São Paulo/SP");
     expect($("[data-sinais-cliente]")).toBeNull();
     // o antigo selo "Adimplente"/"Sem contratos"/"Ativo" não aparece
     expect(txt($("[data-cabecalho-cliente]"))).not.toMatch(/Adimplente|Sem contratos|\bAtivo\b|Sem histórico/);
@@ -83,10 +83,10 @@ describe("cabeçalho da ficha: só o que importa", () => {
   it("sem nome fantasia (ou igual à razão social), a razão social não se repete no subtítulo", async () => {
     await montar({ initialData: { ...CLIENTE, nomeFantasia: "Hospital Santa Luzia Ltda" }, consulta: true });
     expect(txt($("[data-titulo-cliente]"))).toBe("Hospital Santa Luzia Ltda");
-    expect(txt($("[data-subtitulo-cliente]"))).toBe("11.222.333/0001-81 · São Paulo/SP");
+    expect(txt($("[data-subtitulo-cliente]"))).toBe("São Paulo/SP");
     await act(async () => root.unmount()); caixa.remove();
     await montar({ initialData: { ...CLIENTE, nomeFantasia: null }, consulta: true });
-    expect(txt($("[data-subtitulo-cliente]"))).toBe("11.222.333/0001-81 · São Paulo/SP");
+    expect(txt($("[data-subtitulo-cliente]"))).toBe("São Paulo/SP");
   });
 
   it("inadimplente com o valor; contratos e a receber só com valor; link às vencidas só com o contas a receber", async () => {

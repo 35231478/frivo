@@ -2,13 +2,14 @@
 
 import { useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileSpreadsheet, FileText, RefreshCw } from "lucide-react";
+import { FileSpreadsheet, FileText, RefreshCw, Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { paramsDe } from "@/lib/listagem";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { ConteudoUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { AbasLink } from "@/components/ui/tabs";
 import { Dica } from "@/components/ui/dica";
 import { ABAS, filtrosDaAba, hrefAba, hrefExportar, type AbaRelatorio, type ListaRelatorio, type ParamFiltro } from "@/lib/relatorios-operacional/abas";
@@ -61,7 +62,7 @@ const DICA_PERIODO: Partial<Record<AbaRelatorio, string>> = {
 
 const BOTAO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt disabled:opacity-60";
 
-export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExportar, abreOs, soDele }: {
+export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExportar, abreOs, soDele, soPrazos = false }: {
   aba: AbaRelatorio;
   /** As abas de quem vê (lib/relatorios-operacional/acesso) */
   abas: AbaRelatorio[];
@@ -70,6 +71,8 @@ export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExp
   abreOs: boolean;
   /** O técnico, que vê só o que é dele: sem o filtro Colaborador */
   soDele: boolean;
+  /** Aberto pela página Relatórios do Financeiro: só o Cumprimento de prazos, com o topo dos relatórios e sem as outras abas */
+  soPrazos?: boolean;
 }) {
   const { navegar } = useListaUrl();
   const router = useRouter();
@@ -95,26 +98,35 @@ export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExp
   const escolhe: Partial<Record<ParamFiltro, boolean>> = { tecnicoId: !soDele, vendedorId: opcoes.vendedores.length > 0, veiculoId: !soDele };
   const filtros = filtrosDaAba(aba).filter((f) => escolhe[f] ?? true).map((f) => FILTROS[f]());
 
+  const botoes = (
+    <>
+      {podeExportar && (
+        <>
+          <a href={hrefExportar(aba, sp, "pdf")} target="_blank" rel="noopener" className={BOTAO} aria-label="Exportar PDF" title="Exportar PDF" data-exportar="pdf"><FileText className="w-4 h-4" aria-hidden /><span className="hidden md:inline">Exportar PDF</span></a>
+          <a href={hrefExportar(aba, sp, "xlsx")} download className={BOTAO} aria-label="Exportar para o Excel" title="Exportar para o Excel" data-exportar="xlsx"><FileSpreadsheet className="w-4 h-4" aria-hidden /><span className="hidden md:inline">Exportar para o Excel</span></a>
+        </>
+      )}
+      <button type="button" onClick={() => iniciar(() => router.refresh())} disabled={atualizando} className={BOTAO} aria-label="Atualizar" title="Atualizar" data-atualizar>
+        <RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} aria-hidden /><span className="hidden md:inline">Atualizar</span>
+      </button>
+    </>
+  );
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-cabecalho-lista>
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="page-title truncate">Relatórios</h1>
-          <Dica texto="Os números da operação no período. Cada número abre a lista que o formou, com os mesmos filtros." rotulo="Relatórios" lado="direita" />
+      {soPrazos ? (
+        <CabecalhoRelatorio id="cumprimento-prazos" semSalvar icone={<Timer className="w-5 h-5 text-ink-muted" />} titulo="Cumprimento de prazos" acoes={botoes} />
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-cabecalho-lista>
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="page-title truncate">Relatórios</h1>
+            <Dica texto="Os números da operação no período. Cada número abre a lista que o formou, com os mesmos filtros." rotulo="Relatórios" lado="direita" />
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            {botoes}
+          </div>
         </div>
-        <div className="ml-auto flex items-center gap-2">
-          {podeExportar && (
-            <>
-              <a href={hrefExportar(aba, sp, "pdf")} target="_blank" rel="noopener" className={BOTAO} aria-label="Exportar PDF" title="Exportar PDF" data-exportar="pdf"><FileText className="w-4 h-4" aria-hidden /><span className="hidden md:inline">Exportar PDF</span></a>
-              <a href={hrefExportar(aba, sp, "xlsx")} download className={BOTAO} aria-label="Exportar para o Excel" title="Exportar para o Excel" data-exportar="xlsx"><FileSpreadsheet className="w-4 h-4" aria-hidden /><span className="hidden md:inline">Exportar para o Excel</span></a>
-            </>
-          )}
-          <button type="button" onClick={() => iniciar(() => router.refresh())} disabled={atualizando} className={BOTAO} aria-label="Atualizar" title="Atualizar" data-atualizar>
-            <RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} aria-hidden /><span className="hidden md:inline">Atualizar</span>
-          </button>
-        </div>
-      </div>
-      <AbasLink compacta rotulo="Relatórios" active={aba} tabs={ABAS.filter((a) => abas.includes(a.id)).map((a) => ({ id: a.id, label: a.label, href: hrefAba(a.id, sp) }))} />
+      )}
+      {!soPrazos && <AbasLink compacta rotulo="Relatórios" active={aba} tabs={ABAS.filter((a) => abas.includes(a.id)).map((a) => ({ id: a.id, label: a.label, href: hrefAba(a.id, sp) }))} />}
       <div className="flex flex-wrap items-end gap-2" data-barra-periodo>
         <BarraPeriodo periodo={periodo} navegar={trocarPeriodo} permitirTodos seteDias dica={DICA_PERIODO[aba]} className="flex-1 sm:flex-none" />
         <BotaoFiltros tela="relatorios-operacional" filtros={filtros} navegar={navegar} />

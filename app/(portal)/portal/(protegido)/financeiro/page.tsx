@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { SELECT_SERIE_RECEBER, serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { boletoParaOCliente } from "@/lib/financeiro/boleto-situacao";
+import { paginaDoBoleto } from "@/lib/financeiro/boleto-link";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, STATUS_CONTA_PORTAL } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
@@ -123,7 +124,7 @@ export default async function PortalFinanceiro() {
                         {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
                       </p>
                       {/* O boleto da própria conta (o mesmo do e-mail "Boleto emitido"); o da medição só quando faltar */}
-                      <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo} pix={b.boleto.pix}
+                      <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo} pix={b.boleto.pix} pagarUrl={b.boletoStatus === "EMITIDO" ? paginaDoBoleto(b) : null}
                         semBoleto={{ pix: empresa?.pixChave ?? null, telefone: empresa?.telefone ?? null, email: empresa?.email ?? null }} />
                     </div>
                     {verValores && b.pagar && <div className="shrink-0"><ValoresDaFatura pagar={b.pagar} /></div>}

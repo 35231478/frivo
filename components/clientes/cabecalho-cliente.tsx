@@ -5,7 +5,7 @@ import { Calculator, ChevronDown, ChevronLeft, ClipboardPlus, FileSignature, Pen
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
-import { formatarCpfCnpj, formatarData } from "@/lib/utils";
+import { cn, formatarCpfCnpj, formatarData } from "@/lib/utils";
 import type { ItemNovo, SinalCliente } from "@/lib/clientes/cabecalho";
 
 const ICONE_NOVO: Record<ItemNovo["id"], React.ComponentType<{ className?: string }>> = {
@@ -72,6 +72,8 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
             </div>
             )}
           </div>
+          {/* No celular, o X fica ao lado do nome (docs/padrao-celular.md, regra 1); as ações, numa linha só */}
+          {painel && <BotaoFechar fechar={painel.fechar} className="sm:hidden ml-auto shrink-0" />}
         </div>
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:justify-end" data-acoes-cliente>
           {acoes}
@@ -95,24 +97,31 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
             </button>
           )}
           {inativar}
-          {painel && (
-            <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-cliente
-              className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:bg-surface-page print:hidden">
-              <X className="w-5 h-5" aria-hidden />
-            </button>
-          )}
+          {painel && <BotaoFechar fechar={painel.fechar} className="max-sm:hidden" />}
         </div>
       </div>
     </header>
   );
 }
 
-/** Razão social (quando o título é o fantasia), CPF/CNPJ formatado e cidade/UF — só o que existe */
-export function subtituloDoCliente(c: { nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; cidade?: string | null; estado?: string | null }): string[] {
+function BotaoFechar({ fechar, className }: { fechar: () => void; className: string }) {
+  return (
+    <button type="button" onClick={fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-cliente
+      className={cn("inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:bg-surface-page print:hidden", className)}>
+      <X className="w-5 h-5" aria-hidden />
+    </button>
+  );
+}
+
+/**
+ * Razão social (quando o título é o fantasia), CPF/CNPJ formatado e cidade/UF — só o que existe. No cliente aberto, sem o
+ * documento: ele é um campo da Geral (linha 113).
+ */
+export function subtituloDoCliente(c: { nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; cidade?: string | null; estado?: string | null }, semDocumento = false): string[] {
   const fantasia = c.nomeFantasia?.trim();
   return [
     fantasia && fantasia !== c.nome ? c.nome : "",
-    c.cpfCnpj ? formatarCpfCnpj(c.cpfCnpj) : "",
+    c.cpfCnpj && !semDocumento ? formatarCpfCnpj(c.cpfCnpj) : "",
     [c.cidade?.trim(), c.estado?.trim()].filter(Boolean).join("/"),
   ].filter(Boolean);
 }

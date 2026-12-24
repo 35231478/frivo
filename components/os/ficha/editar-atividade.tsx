@@ -212,6 +212,14 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
             )}
           </div>
         )}
+        {/* O que o técnico escreveu ao concluir no app, à vista de quem confere (só leitura: a correção do texto que o
+            cliente lê é na Descrição da conclusão, logo abaixo) */}
+        {concluida && a.resumo?.trim() && (
+          <div data-resumo-do-tecnico>
+            <p className="text-sm font-medium text-ink mb-1">Resumo do técnico</p>
+            <p className="text-sm text-ink whitespace-pre-wrap break-words rounded-lg border border-surface-border bg-surface-page px-3 py-2">{a.resumo.trim()}</p>
+          </div>
+        )}
         {concluida && (
           <FormField label="Descrição da conclusão">
             <Textarea value={f.relatorioConclusao} onChange={(e) => mudar({ relatorioConclusao: e.target.value.slice(0, CONCLUSAO_MAX) })} rows={4} aria-label="Descrição da conclusão" />

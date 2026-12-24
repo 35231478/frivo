@@ -52,7 +52,8 @@ describe("a mensagem ao cliente", () => {
       expect(`${tpl.assunto}${tpl.corpo}`).not.toMatch(EMOJI);
       expect(`${tpl.assunto}${tpl.corpo}`).not.toMatch(/olá|!/i);
       expect(substituirVariaveis(tpl.assunto, { empresa_nome: "Clima Total" })).toMatch(/Clima Total$/);
-      expect(tpl.botaoVar).toBeUndefined(); // sem botão: é só um aviso
+      // Varredura 23/12: o botão do chamado no portal; só sai quando o cliente entra no portal (link vazio = sem botão)
+      expect(tpl).toMatchObject({ botaoVar: "link_portal", botaoLabel: "Acompanhar no portal" });
     }
   });
 });

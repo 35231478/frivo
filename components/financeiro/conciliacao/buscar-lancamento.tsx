@@ -16,7 +16,7 @@ import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } 
 import {
   DIAS_BUSCA, ehAberto, MSG_BOLETO_AO_CONCILIAR, situacaoDoCandidato, somarDias, temBoletoEmitido, type CandidatoFrivo, type LinhaBanco,
 } from "@/lib/financeiro/conciliacao";
-import { avisoOutraConta, deOutraConta, MSG_TRAZER, ordenarBusca, proximaOrdem, rotulosSituacaoBusca, type ColunaBusca, type OrdemBusca, type SituacaoBusca } from "@/lib/financeiro/conciliacao-buscar";
+import { avisoForaDoPeriodo, avisoOutraConta, deOutraConta, MSG_TRAZER, ordenarBusca, proximaOrdem, rotulosSituacaoBusca, type ColunaBusca, type OrdemBusca, type SituacaoBusca } from "@/lib/financeiro/conciliacao-buscar";
 import { contaDaRevisao, revisaoInicial, revisaoMexida, REVISAO_VAZIA, type CamposRevisao } from "@/lib/financeiro/conciliacao-revisar";
 import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
@@ -57,6 +57,8 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   const [ordem, setOrdem] = useState<OrdemBusca | null>(null);
   const [lista, setLista] = useState<CandidatoFrivo[] | null>(null);
   const [total, setTotal] = useState(0);
+  // As contas em aberto com o mesmo valor que o período não mostra (a atrasada paga agora)
+  const [fora, setFora] = useState<CandidatoFrivo[]>([]);
   const [erro, setErro] = useState("");
   // Os escolhidos ficam guardados inteiros: mudar o filtro não tira o que já foi marcado
   const [sel, setSel] = useState<Map<string, CandidatoFrivo>>(new Map());
@@ -70,7 +72,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   const daLinha = useCallback((l: LinhaBanco) => ({ de: somarDias(l.dia, -DIAS_BUSCA), ate: somarDias(l.dia, DIAS_BUSCA) }), []);
   useEffect(() => {
     if (!linha) return;
-    setParams(daLinha(linha)); setQ(""); setContaId(""); setSituacao(""); setMaisFiltros(false); setOrdem(null); setLista(null); setErro("");
+    setParams(daLinha(linha)); setQ(""); setContaId(""); setSituacao(""); setMaisFiltros(false); setOrdem(null); setLista(null); setFora([]); setErro("");
     setSel(new Map()); setRevisoes({}); setRevisando(false); setNovo(null); setAMarcar(escolher);
   }, [linha, escolher, daLinha]);
 
@@ -89,7 +91,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
         const d = await r.json().catch(() => ({}));
         if (!vivo) return;
         if (!r.ok) { setErro(d.erro ?? "Não foi possível buscar. Tente de novo."); return; }
-        setLista(d.candidatos); setTotal(d.total ?? d.candidatos.length);
+        setLista(d.candidatos); setTotal(d.total ?? d.candidatos.length); setFora(d.fora ?? []);
       } catch { if (vivo) setErro("Sem conexão. Tente de novo."); }
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
@@ -104,6 +106,11 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   const vistos = useMemo(() => ordenarBusca(lista ?? [], ordem), [lista, ordem]);
   if (!linha) return null;
 
+  /** Mostra as de fora do período: abre o período do vencimento mais distante até a data do banco */
+  const verFora = () => {
+    const datas = fora.map((c) => c.vencimento ?? c.dia).concat(linha.dia).sort();
+    setParams({ de: datas[0], ate: datas[datas.length - 1] });
+  };
   const entrada = linha.valor > 0;
   const lanca = entrada ? podeLancar.entrada : podeLancar.saida;
   const outra = (c: CandidatoFrivo) => deOutraConta(c, conta.id);
@@ -236,6 +243,12 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
             </div>
           )}
           {erro && <ErroAoCarregar compacto oque="os lançamentos" motivo={erro} onTentar={() => setVersao((n) => n + 1)} />}
+          {fora.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-atencao/40 bg-atencao-claro px-4 py-2 text-sm text-atencao-texto" role="status" data-fora-do-periodo={fora.length}>
+              <span>{avisoForaDoPeriodo(fora.length)}</span>
+              <button type="button" onClick={verFora} className="font-semibold underline underline-offset-2 max-sm:min-h-11" data-ver-fora>Mostrar na lista</button>
+            </div>
+          )}
 
           {/* Celular: um cartão por lançamento, com a caixa, as datas, a situação e o valor à vista */}
           <ul className="sm:hidden border-t border-surface-border divide-y divide-surface-border" data-lista-buscar-celular>

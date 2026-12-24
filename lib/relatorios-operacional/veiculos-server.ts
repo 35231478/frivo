@@ -3,22 +3,29 @@
  *
  * O USO é um dia de um veículo: o dia em que uma atividade com ele foi iniciada ou teve "A caminho" ou "Cheguei", ou em
  * que o colaborador fez o checklist diário dele. O tempo percorrido vai do "A caminho" ao "Cheguei" do mesmo dia; dois
- * deslocamentos ao mesmo tempo no mesmo veículo não contam em dobro. O sistema não registra os quilômetros de cada uso.
+ * deslocamentos ao mesmo tempo no mesmo veículo não contam em dobro. Os quilômetros vêm do hodômetro do checklist diário.
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { filtroOrdens, soProprios } from "@/lib/escopo/proprios";
+import { somaKm } from "@/lib/veiculos/hodometro";
+import { hodometrosDoPeriodo } from "@/lib/veiculos/hodometro-server";
 import type { ListaVeiculo, RecorteLista } from "./abas";
 import { whereColaborador } from "./atividades";
 import { faixaDoPeriodo, type ContextoRelatorio } from "./contexto";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
 
-export interface LinhaVeiculoRelatorio { id: string; placa: string; modelo: string; status: string; usado: boolean; dias: number; horas: number }
+export interface LinhaVeiculoRelatorio { id: string; placa: string; modelo: string; status: string; usado: boolean; dias: number; horas: number;
+  /** Quilômetros rodados no período; null = sem leituras que bastem; ausente = o hodômetro ainda não é registrado */
+  km?: number | null;
+}
 export interface PainelVeiculos {
   emUso: number; parados: number; manutencao: number; total: number;
   usos: number; horas: number;
+  /** A soma dos quilômetros rodados dos veículos do relatório */
+  km?: number | null;
   /** Os dias de uso por dia: cada um é um veículo */
   serie: SerieGrafico;
   /** Os usados no período, do mais para o menos usado */
@@ -88,13 +95,13 @@ async function lerFrota(ctx: ContextoRelatorio, usos: readonly Uso[]): Promise<L
   const doColaborador: Prisma.VeiculoWhereInput = tecnicoId ? { OR: [
     { id: { in: ids } }, { colaboradoresPadrao: { some: { id: tecnicoId } } }, { responsavelId: tecnicoId }, { equipe: { OR: [{ liderId: tecnicoId }, { membros: { some: { id: tecnicoId } } }] } },
   ] } : {};
-  const veiculos = await prisma.veiculo.findMany({
+  const [hodometros, veiculos] = await Promise.all([hodometrosDoPeriodo(empresaId, ctx.filtros.periodo.dias, veiculoId), prisma.veiculo.findMany({
     where: { empresaId, ...(veiculoId && { id: veiculoId }), AND: [{ OR: [{ status: { not: "INATIVO" } }, { id: { in: ids } }] }, doColaborador] },
     select: { id: true, placa: true, marca: true, modelo: true, status: true }, orderBy: [{ placa: "asc" }, { id: "asc" }],
-  });
+  })]);
   return veiculos.map((v) => {
     const dele = usados.get(v.id) ?? [];
-    return { id: v.id, placa: v.placa, modelo: [v.marca, v.modelo].filter(Boolean).join(" "), status: v.status, usado: dele.length > 0, dias: dele.length, horas: dele.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0) };
+    return { id: v.id, placa: v.placa, modelo: [v.marca, v.modelo].filter(Boolean).join(" "), status: v.status, usado: dele.length > 0, dias: dele.length, horas: dele.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0), ...(hodometros && { km: hodometros.rodados.get(v.id) ?? null }) };
   });
 }
 
@@ -110,6 +117,7 @@ export async function painelVeiculos(ctx: ContextoRelatorio): Promise<PainelVeic
   return {
     emUso: quantos("vei-uso"), parados: quantos("vei-parados"), manutencao: quantos("vei-manutencao"), total: frota.length,
     usos: usos.length, horas: usos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0),
+    ...(frota.some((v) => v.km !== undefined) && { km: somaKm(frota.map((v) => v.km ?? null)) }),
     serie: serieDoPeriodo(ctx.filtros.periodo.dias, usos.map((u) => u.dia), (is) => is.length),
     veiculos: frota.filter((v) => v.usado).sort((a, b) => b.dias - a.dias || b.horas - a.horas || a.placa.localeCompare(b.placa)),
   };
@@ -120,7 +128,10 @@ export async function painelVeiculos(ctx: ContextoRelatorio): Promise<PainelVeic
 export const listaDeVeiculos = async (ctx: ContextoRelatorio, r: RecorteLista): Promise<LinhaVeiculoRelatorio[]> =>
   (await lerFrota(ctx, await lerUsos(ctx))).filter(NO_CARTAO[r.lista as keyof typeof NO_CARTAO]);
 
-export interface LinhaUsoRelatorio { id: string; veiculoId: string; placa: string; modelo: string; dia: string; colaboradores: string[]; ordens: string[]; checklist: boolean; horas: number }
+export interface LinhaUsoRelatorio { id: string; veiculoId: string; placa: string; modelo: string; dia: string; colaboradores: string[]; ordens: string[]; checklist: boolean; horas: number;
+  /** A leitura do hodômetro do dia; ausente = o hodômetro ainda não é registrado */
+  hodometro?: number | null;
+}
 
 /** Os dias de uso: de todos, de um veículo ou de um ponto do gráfico */
 export async function listaDeUsos(ctx: ContextoRelatorio, r: RecorteLista): Promise<{ todos: Uso[]; horas: number; detalhar: (l: Uso[]) => Promise<LinhaUsoRelatorio[]> }> {
@@ -149,7 +160,8 @@ async function detalharUsos(ctx: ContextoRelatorio, usos: Uso[]): Promise<LinhaU
     if (x.t) { u.quem.add(x.t); u.checklist = true; }
     if (a) { a.quem.forEach((t) => u.quem.add(t)); u.ordens.add(a.os); }
   }
-  const [veiculos, tecnicos] = await Promise.all([
+  const [hodometros, veiculos, tecnicos] = await Promise.all([
+    hodometrosDoPeriodo(empresaId, { de: dias[0], ate: dias[dias.length - 1] }, veiculoIds.length === 1 ? veiculoIds[0] : null),
     prisma.veiculo.findMany({ where: { empresaId, id: { in: veiculoIds } }, select: { id: true, placa: true, marca: true, modelo: true } }),
     prisma.tecnico.findMany({ where: { empresaId, id: { in: [...new Set([...doUso.values()].flatMap((u) => [...u.quem]))] } }, select: { id: true, nome: true } }),
   ]);
@@ -157,7 +169,7 @@ async function detalharUsos(ctx: ContextoRelatorio, usos: Uso[]): Promise<LinhaU
   return usos.map((u) => {
     const x = v.get(u.veiculoId), d = doUso.get(u.id)!;
     return {
-      id: u.id, veiculoId: u.veiculoId, placa: x?.placa ?? "", modelo: [x?.marca, x?.modelo].filter(Boolean).join(" "), dia: u.dia, checklist: d.checklist, horas: horasDosTrajetos(u.trajetos),
+      id: u.id, veiculoId: u.veiculoId, placa: x?.placa ?? "", modelo: [x?.marca, x?.modelo].filter(Boolean).join(" "), dia: u.dia, checklist: d.checklist, horas: horasDosTrajetos(u.trajetos), ...(hodometros && { hodometro: hodometros.doDia.get(u.id) ?? null }),
       colaboradores: [...d.quem].flatMap((id) => t.get(id) ?? []).sort((a, b) => a.localeCompare(b, "pt-BR")), ordens: [...d.ordens].sort(),
     };
   });

@@ -40,6 +40,8 @@ import { contadoresComVaga, haVagaDeContador, travarVagasDeContador } from "@/li
 export const msgPerfilPassaDoLimite = (usam: number) =>
   `${usam === 1 ? "1 usuário ativo usa" : `${usam} usuários ativos usam`} este perfil. Como Contador, a empresa passaria do limite de ${LIMITE_CONTADORES} contadores com acesso. Troque o perfil desses usuários antes.`;
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
+import { criarUmPorVez, erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
+import { AVISO_CENTRO_DO_REEMBOLSO, centroSemChave, comissoesComCargo } from "@/lib/cadastros/uso-sem-chave";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { colisaoDeCodigo, criarProdutoComCodigo, criarServicoComCodigo, servicoComCodigo } from "@/lib/cadastros/codigos-server";
@@ -101,6 +103,9 @@ export interface RegrasCadastro {
 /** `campo`: o campo do formulário a que o erro pertence (nome repetido → "nome", código → "codigo") */
 const falha = (status: number, erro: string, campo?: string): Gravacao => ({ ok: false, status, erro, ...(campo ? { campos: { [campo]: erro } } : {}) });
 const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** Cria com o nome conferido de novo na vez deste envio (os cadastros de lib/cadastros/nome-repetido) */
+const umPorVez = <T>(entidade: EntidadeCadastro, dados: Record<string, unknown>, ator: Pick<Ator, "empresaId">, criar: (tx: Prisma.TransactionClient) => Promise<T>) =>
+  criarUmPorVez(entidade, ator.empresaId, (tx) => erroNomeRepetido(CADASTROS[entidade], ator.empresaId, dados, undefined, tx), criar);
 const nomes = (xs: { nome: string }[], max = 5) =>
   xs.slice(0, max).map((x) => x.nome).join(", ") + (xs.length > max ? ` e mais ${xs.length - max}` : "");
 const admin = (a: { role?: string }) => a.role === "ADMIN";
@@ -117,7 +122,7 @@ const perfis: RegrasCadastro = {
   async criar(dados, ator) {
     // Ninguém cria perfil com acessos que ele mesmo não tem (autopromoção)
     if (excede(ator, dados.permissoes)) return falha(403, "Não é possível conceder acessos além dos do próprio usuário.");
-    const item = await prisma.perfilAcesso.create({ data: { ...(semModuloFantasma(dados) as any), empresaId: ator.empresaId, ativo: true, padraoSistema: false } });
+    const item = await umPorVez("perfis-acesso", dados, ator, (tx) => tx.perfilAcesso.create({ data: { ...(semModuloFantasma(dados) as any), empresaId: ator.empresaId, ativo: true, padraoSistema: false } }));
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -336,8 +341,8 @@ const usuarios: RegrasCadastro = {
 
 /* ───────────────────────── Tipos de equipamento ───────────────────────── */
 /** Nome único entre os tipos ATIVOS (um inativo com o mesmo nome não impede: reative-o ou use outro). */
-async function nomeTipoEmUso(empresaId: string, nome: string, exceto?: string) {
-  return !!(await prisma.tipoEquipamentoCustom.findFirst({
+async function nomeTipoEmUso(empresaId: string, nome: string, exceto?: string, db: Pick<typeof prisma, "tipoEquipamentoCustom"> = prisma) {
+  return !!(await db.tipoEquipamentoCustom.findFirst({
     where: { empresaId, ativo: true, nome: { equals: nome, mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { id: true },
   }));
 }
@@ -345,8 +350,9 @@ async function nomeTipoEmUso(empresaId: string, nome: string, exceto?: string) {
 const tiposEquipamento: RegrasCadastro = {
   async criar(dados, ator) {
     const d = dados as { nome: string; descricao: string | null; icone: string | null };
-    if (await nomeTipoEmUso(ator.empresaId, d.nome)) return falha(409, "Já existe um tipo de equipamento com esse nome.", "nome");
-    const item = await prisma.tipoEquipamentoCustom.create({ data: { empresaId: ator.empresaId, nome: d.nome, descricao: d.descricao, icone: d.icone, ativo: true } });
+    const item = await criarUmPorVez("tipos-equipamento", ator.empresaId,
+      async (tx) => (await nomeTipoEmUso(ator.empresaId, d.nome, undefined, tx) ? "Já existe um tipo de equipamento com esse nome." : null),
+      (tx) => tx.tipoEquipamentoCustom.create({ data: { empresaId: ator.empresaId, nome: d.nome, descricao: d.descricao, icone: d.icone, ativo: true } }));
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -478,7 +484,7 @@ const tabelasPreco: RegrasCadastro = {
     const erroRegra = camposDaRegraEVigencia(d);
     if (erroRegra) return { ok: false, status: 400, erro: erroRegra };
     const linhas = await montarItensTabela(itens, ator.empresaId);
-    const item = await prisma.tabelaPreco.create({ data: { ...(d as any), empresaId: ator.empresaId, ativo: true, itens: { create: linhas } } });
+    const item = await umPorVez("tabelas-preco", d, ator, (tx) => tx.tabelaPreco.create({ data: { ...(d as any), empresaId: ator.empresaId, ativo: true, itens: { create: linhas } } }));
     return { ok: true, item };
   }),
   // Parcial: sem `itens` no corpo, os itens não mudam (renomear nunca apaga preço)
@@ -530,7 +536,7 @@ const linhasEtapas = (etapas: EtapaPrazo[]) => etapas.map((e, ordem) => ({
 const modelosPrazo: RegrasCadastro = {
   async criar(dados, ator) {
     const { etapas, ...d } = dados as { etapas: EtapaPrazo[] } & Record<string, unknown>;
-    const item = await prisma.prazoTemplate.create({ data: { ...(d as any), empresaId: ator.empresaId, ativo: true, etapas: { create: linhasEtapas(etapas) } } });
+    const item = await umPorVez("modelos-prazo", d, ator, (tx) => tx.prazoTemplate.create({ data: { ...(d as any), empresaId: ator.empresaId, ativo: true, etapas: { create: linhasEtapas(etapas) } } }));
     return { ok: true, item };
   },
   // Parcial: sem `etapas`, as etapas não mudam. Prazos já abertos nas OS têm cópia das etapas: não mudam.
@@ -892,7 +898,7 @@ const kitsMaterial: RegrasCadastro = {
     if (erroMetros) return falha(400, erroMetros, campoDoErroDeMetros(erroMetros));
     const linhas = await montarItensKit(itens ?? [], ator.empresaId);
     // A resposta já traz os itens com o produto (o que a lista mostra), como a listagem
-    const item = await prisma.$transaction(async (tx) => {
+    const item = await criarUmPorVez("kits-material", ator.empresaId, async (tx) => { const igual = await kitMaterialComNome(ator.empresaId, d.nome, undefined, tx); return igual && msgKit(igual); }, async (tx) => {
       const k = await tx.kitMaterial.create({ data: { ...d, empresaId: ator.empresaId, ativo: true, itens: { create: linhas } }, include: CADASTROS["kits-material"].incluir as any });
       await sincronizarProdutoDoKit(ator.empresaId, k.id, tx);
       return k;
@@ -1099,9 +1105,8 @@ const msgCategoriaProduto = (c: { nome: string; ativo: boolean }) =>
 const categoriasProduto: RegrasCadastro = {
   antesDeListar: async (empresaId) => { await garantirCategoriasProdutoPadrao(empresaId); },
   async criar(dados, ator) {
-    const dup = await categoriaProdutoComNome(ator.empresaId, String(dados.nome));
-    if (dup) return falha(409, msgCategoriaProduto(dup), "nome");
-    const item = await prisma.categoriaProduto.create({ data: { ...(dados as { nome: string; comportamento: "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO" }), empresaId: ator.empresaId, ativo: true } });
+    const item = await criarUmPorVez("categorias-produto", ator.empresaId, async (tx) => { const dup = await categoriaProdutoComNome(ator.empresaId, String(dados.nome), undefined, tx); return dup && msgCategoriaProduto(dup); },
+      (tx) => tx.categoriaProduto.create({ data: { ...(dados as { nome: string; comportamento: "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO" }), empresaId: ator.empresaId, ativo: true } }));
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -1234,11 +1239,12 @@ const centrosCusto: RegrasCadastro = {
   async impacto(c, empresaId) {
     const noPagar = { empresaId, OR: [{ centroCustoId: c.id }, { rateios: { some: { centros: { some: { centroCustoId: c.id } } } } }] };
     const noReceber = { empresaId, OR: [{ centroCustoId: c.id }, { rateios: { some: { centros: { some: { centroCustoId: c.id } } } } }] };
-    const [contas, abertas, receber, receberAbertas, contratos, recorrencias, automacoes, fornecedores, notas, orcamentos, pedidos, produtos, servicos] = await Promise.all([
+    const [semChave, contas, abertas, receber, receberAbertas, contratos, recorrencias, automacoes, fornecedores, notas, orcamentos, pedidos, produtos, servicos] = await Promise.all([
+      centroSemChave(empresaId, c.id, { soAtivas: true }),
       prisma.contaPagar.count({ where: noPagar }),
       prisma.contaPagar.count({ where: { ...noPagar, status: { notIn: ["PAGO_TOTAL", "CANCELADO"] } } }),
       prisma.contaReceber.count({ where: noReceber }),
-      prisma.contaReceber.count({ where: { ...noReceber, status: { notIn: ["RECEBIDO", "CANCELADO"] } } }),
+      prisma.contaReceber.count({ where: { ...noReceber, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] } } }),
       prisma.contrato.count({ where: { empresaId, centroCustoId: c.id, status: { notIn: ["ENCERRADO", "CANCELADO"] } } }),
       Promise.all([
         prisma.contaPagarRecorrencia.count({ where: { empresaId, centroCustoId: c.id, encerradaEm: null } }),
@@ -1260,8 +1266,10 @@ const centrosCusto: RegrasCadastro = {
     const cr = `${pl(receber, "conta a receber", "contas a receber")}${emAberto(receberAbertas)}`;
     if (receber) avisos.push(`Usado em ${cr}: seguem com este centro (como “inativo”); só sai das contas novas.`);
     if (contratos) avisos.push(`É o centro de ${pl(contratos, "contrato ativo", "contratos ativos")}: as próximas faturas seguem com ele.`);
-    const rep = pl(recorrencias, "lançamento que se repete", "lançamentos que se repetem");
-    if (recorrencias) avisos.push(`Está em ${rep}: as próximas contas seguem com ele.`);
+    const repetem = recorrencias + semChave.repeticoes;
+    const rep = pl(repetem, "lançamento que se repete", "lançamentos que se repetem");
+    if (repetem) avisos.push(`Está em ${rep}: as próximas contas seguem com ele.`);
+    if (semChave.reembolso) avisos.push(`${AVISO_CENTRO_DO_REEMBOLSO}: os próximos reembolsos seguem com ele até a troca.`);
     if (automacoes) avisos.push(`Está em ${pl(automacoes, "regra da conciliação", "regras da conciliação")}.`);
     if (fornecedores) avisos.push(`É o padrão de ${pl(fornecedores, "fornecedor", "fornecedores")}: as próximas notas deles vêm sem centro.`);
     const nt = pl(notas, "nota de compra ainda não lançada", "notas de compra ainda não lançadas");
@@ -1275,7 +1283,8 @@ const centrosCusto: RegrasCadastro = {
         { rotulo: pl(contas, "conta a pagar", "contas a pagar"), total: contas },
         { rotulo: pl(receber, "conta a receber", "contas a receber"), total: receber },
         { rotulo: pl(contratos, "contrato ativo", "contratos ativos"), total: contratos },
-        { rotulo: pl(recorrencias, "repetição", "repetições"), total: recorrencias },
+        { rotulo: pl(repetem, "repetição", "repetições"), total: repetem },
+        { rotulo: "centro dos reembolsos", total: semChave.reembolso ? 1 : 0 },
         { rotulo: pl(automacoes, "regra da conciliação", "regras da conciliação"), total: automacoes },
         { rotulo: pl(fornecedores, "fornecedor (padrão)", "fornecedores (padrão)"), total: fornecedores },
         { rotulo: pl(notas, "nota não lançada", "notas não lançadas"), total: notas },
@@ -1419,7 +1428,7 @@ const tiposProblema: RegrasCadastro = {
   antesDeListar: async (empresaId) => { const { garantirTiposProblema } = await import("@/lib/portal/chamado-urgencia-server"); await garantirTiposProblema(empresaId); },
   criar: (dados, ator) => comRef(async () => {
     await validarRefEmpresa("tipoOs", dados.tipoOsId as string | null, ator.empresaId, "Tipo de OS", { novoAtivo: true });
-    const item = await prisma.tipoProblema.create({ data: { ...(dados as any), empresaId: ator.empresaId, ativo: true }, include: { tipoOs: { select: { id: true, nome: true, cor: true } } } });
+    const item = await umPorVez("tipos-problema", dados, ator, (tx) => tx.tipoProblema.create({ data: { ...(dados as any), empresaId: ator.empresaId, ativo: true }, include: { tipoOs: { select: { id: true, nome: true, cor: true } } } }));
     return { ok: true, item };
   }),
   editar: (existente, dados, ator) => comRef(async () => {
@@ -1435,10 +1444,10 @@ const tiposProblema: RegrasCadastro = {
 const tiposOs: RegrasCadastro = {
   criar: async (dados, ator) => {
     const abaMateriais = dados.abaMateriais !== false;
-    const item = await prisma.tipoOs.create({ data: {
+    const item = await umPorVez("tipos-os", dados, ator, (tx) => tx.tipoOs.create({ data: {
       ...(dados as any), empresaId: ator.empresaId, ativo: true,
       materiaisAoConcluir: (dados.materiaisAoConcluir as string | null | undefined) ?? materiaisAoConcluirPadrao(abaMateriais),
-    } });
+    } }));
     // Formulários, modelo único: o tipo de OS novo que usa o checklist geral ganha os vínculos dele
     if (item.checklistGeral) await espelharChecklistDaEmpresa(prisma, ator.empresaId);
     return { ok: true, item };
@@ -1512,4 +1521,6 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "unidades-medida": unidadesMedida,
   "locais-estoque": locaisEstoque,
   "kits-material": kitsMaterial,
+  // A divisão da comissão por cargo guarda o cargo sem chave no banco: excluído, a parte dele sumia da divisão
+  cargos: { usosDoPar: async (c) => { const n = await comissoesComCargo(String(c.empresaId), c.id); return n ? [{ rotulo: pl(n, "regra de comissão", "regras de comissão"), total: n }] : []; } },
 };

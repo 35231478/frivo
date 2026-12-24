@@ -46,7 +46,9 @@ describe("O catálogo", () => {
     // Virou a aba Prazos dos Relatórios do Operacional: o endereço antigo leva para lá, com a volta
     expect(pagina).toMatch(/hrefAba\("prazos", comMesPadrao\(sp, new Date\(\)\)\)/);
     expect(pagina).toContain("&voltar=relatorios");
-    expect(ler("app/(dashboard)/relatorios/page.tsx")).toMatch(/sp\.voltar === "relatorios" && \(\s*<Link href=\{URL_RELATORIOS\}/);
+    expect(ler("app/(dashboard)/relatorios/page.tsx")).toMatch(/sp\.voltar === "relatorios" && !soPrazos && \(\s*<Link href=\{URL_RELATORIOS\}/);
+    // Nesta aba, a volta vem no topo comum dos relatórios
+    expect(ler("components/relatorios-operacional/relatorios-client.tsx")).toContain('<CabecalhoRelatorio id="cumprimento-prazos"');
     expect(modulosDoCatalogo()).toContain("relatorios");
   });
 

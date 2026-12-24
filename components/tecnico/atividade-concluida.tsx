@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RotateCcw } from "lucide-react";
 import { ReabrirOs } from "@/components/os/reabrir-os";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -17,7 +17,7 @@ import type { ExecucaoTela } from "@/lib/tecnico/offline/tipos";
  * Direção A (21/12): logo abaixo do cartão escuro da OS, o cartão branco com "Concluída às 16:40" e o resumo recolhido
  * (duas linhas e "Ver tudo").
  */
-export function AtividadeConcluida({ x, agora, aEnviar }: { x: ExecucaoTela; agora: number; aEnviar: number }) {
+export function AtividadeConcluida({ x, agora, aEnviar, trazer = false }: { x: ExecucaoTela; agora: number; aEnviar: number; trazer?: boolean }) {
   const { pode } = usePermissoes();
   const { motor } = useTecnico();
   const [reabrindo, setReabrindo] = useState(false);
@@ -25,8 +25,12 @@ export function AtividadeConcluida({ x, agora, aEnviar }: { x: ExecucaoTela; ago
   const resumo = (x.atividade.resumo ?? "").trim();
   const longo = resumoConcluidaLongo(resumo);
   const podeReabrir = pode("ordens", "reabrir") && aEnviar === 0;
+  // Primeira vez no app (23/12), preventiva de 45: concluída com a lista rolada, a tela ficava no meio dela e a assinatura
+  // do cliente, logo abaixo deste cartão, fora da vista
+  const cartao = useRef<HTMLElement>(null);
+  useEffect(() => { if (trazer) cartao.current?.scrollIntoView?.({ block: "start" }); }, [trazer]);
   return (
-    <section className="rounded-card bg-white border border-surface-border px-4 py-3 space-y-2" data-atividade-concluida aria-label="Atividade concluída">
+    <section ref={cartao} className="scroll-mt-28 rounded-card bg-white border border-surface-border px-4 py-3 space-y-2" data-atividade-concluida aria-label="Atividade concluída">
       <div className="flex items-center gap-2">
         <CheckCircle2 className="w-5 h-5 shrink-0 text-success-600" aria-hidden />
         <h2 className="flex-1 text-base font-bold text-ink" data-concluida-em>
@@ -42,7 +46,8 @@ export function AtividadeConcluida({ x, agora, aEnviar }: { x: ExecucaoTela; ago
       </div>
       {resumo && (
         <div className="border-t border-surface-border pt-2">
-          <p className={cn("text-sm text-ink-muted whitespace-pre-line break-words", longo && !verTudo && "line-clamp-2")} data-resumo-concluida>{resumo}</p>
+          {/* Recolhido, a linha cortada no ponto final virava "Bloco C....": o ponto do fim da linha sai */}
+          <p className={cn("text-sm text-ink-muted whitespace-pre-line break-words", longo && !verTudo && "line-clamp-2")} data-resumo-concluida>{longo && !verTudo ? resumo.replace(/\.(?=\n)/g, "") : resumo}</p>
           {longo && (
             <button type="button" onClick={() => setVerTudo((v) => !v)} aria-expanded={verTudo} data-ver-tudo-concluida
               className="text-sm font-semibold text-primary-700 min-h-[44px] touch-target">{verTudo ? "Recolher" : "Ver tudo"}</button>

@@ -17,8 +17,8 @@ export async function garantirCategoriasProdutoPadrao(empresaId: string) {
   return r.count;
 }
 
-export async function categoriaProdutoComNome(empresaId: string, nome: string, exceto?: string) {
-  return prisma.categoriaProduto.findFirst({
+export async function categoriaProdutoComNome(empresaId: string, nome: string, exceto?: string, db: Pick<typeof prisma, "categoriaProduto"> = prisma) {
+  return db.categoriaProduto.findFirst({
     where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) },
     select: { nome: true, ativo: true },
   });

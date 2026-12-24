@@ -141,13 +141,13 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
             ) : (
             <div className="flex items-center gap-3 flex-wrap text-sm">
               {p.situacao !== "ATIVO" && (
-                <button type="button" className="text-acento font-medium hover:underline disabled:opacity-50" disabled={ocupado === p.id || (p.situacao === "INATIVO" && cheio)} onClick={() => reenviar(p)} data-reenviar>
+                <button type="button" className="inline-flex min-h-[44px] items-center sm:min-h-0 text-acento font-medium hover:underline disabled:opacity-50" disabled={ocupado === p.id || (p.situacao === "INATIVO" && cheio)} onClick={() => reenviar(p)} data-reenviar>
                   {p.situacao === "INATIVO" ? "Reativar com convite" : "Reenviar convite"}
                 </button>
               )}
-              <button type="button" className="text-acento font-medium hover:underline disabled:opacity-50" onClick={() => setEditando(editando === p.id ? null : p.id)} data-trocar-locais>Trocar locais</button>
+              <button type="button" className="inline-flex min-h-[44px] items-center sm:min-h-0 text-acento font-medium hover:underline disabled:opacity-50" onClick={() => setEditando(editando === p.id ? null : p.id)} data-trocar-locais>Trocar locais</button>
               {p.situacao !== "INATIVO" && (
-                <button type="button" className="text-ink-muted hover:text-atrasado-texto" onClick={() => setInativando(p.id)} data-inativar>Inativar</button>
+                <button type="button" className="inline-flex min-h-[44px] items-center sm:min-h-0 text-ink-muted hover:text-atrasado-texto" onClick={() => setInativando(p.id)} data-inativar>Inativar</button>
               )}
             </div>
             )}

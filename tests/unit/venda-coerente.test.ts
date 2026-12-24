@@ -31,8 +31,9 @@ describe("condição de pagamento da venda", () => {
   });
 
   it("o Tipo de venda não carrega mais a condição; ela tem campo próprio", () => {
-    expect(rotuloTipoDeVenda("COMUM")).toBe("Venda avulsa");
-    expect(rotuloTipoDeVenda("PROPOSTA_CONTRATO")).toMatch(/^Venda recorrente \(/);
+    expect(rotuloTipoDeVenda("COMUM", true)).toBe("Venda avulsa");
+    expect(rotuloTipoDeVenda("COMUM", false)).toBe("Orçamento");
+    expect(rotuloTipoDeVenda("PROPOSTA_CONTRATO", false)).toMatch(/^Venda recorrente \(/);
     expect(rotuloCondicaoPagamento("COMUM", 3)).toBe("3 parcelas mensais");
     expect(rotuloCondicaoPagamento("COMUM", 1)).toBe("À vista");
     expect(rotuloCondicaoPagamento("COMUM", null)).toBe("À vista");
@@ -41,7 +42,7 @@ describe("condição de pagamento da venda", () => {
 
   it("o detalhe do orçamento mostra Tipo de venda e Condição de pagamento separados", () => {
     const p = ler("app/(dashboard)/orcamentos/[id]/page.tsx");
-    expect(p).toContain("rotuloTipoDeVenda(orcamento.tipo)");
+    expect(p).toContain("rotuloTipoDeVenda(orcamento.tipo, !!orcamento.dataVenda)");
     expect(p).toContain("rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas)");
     expect(p).toContain("data-condicao-pagamento-detalhe");
   });
