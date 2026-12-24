@@ -63,6 +63,8 @@ const modulos = vi.hoisted(() => ({ desligados: new Set<string>() }));
 vi.mock("@/lib/modulos/servidor", () => ({ modulosDesligados: vi.fn(async () => modulos.desligados) }));
 
 import { executarFerramenta, ferramentasDisponiveis, FERRAMENTAS, iaNoTopo, type ContextoIA } from "@/lib/ia/ferramentas";
+import { FERRAMENTAS_NUMEROS } from "@/lib/ia/ferramentas-numeros";
+import { FERRAMENTAS_CAMPO } from "@/lib/ia/ferramentas-campo";
 import { custoUsd, ErroIA, INSTRUCOES, responderPergunta, type ClienteIA } from "@/lib/ia/assistente";
 
 // Módulo Frivo IA (19/12): o padrão dos testes é a empresa com tudo ligado (o módulo nasce desligado no catálogo)
@@ -179,7 +181,10 @@ describe("isolamento por empresa", () => {
     // procurar_lancamento lê as contas e as baixas inteiras: idem, em tests/unit/frivo-ia-tarefas-contas-pg
     // falta_conferir conta pelo painel de Pendências inteiro: idem, em tests/unit/frivo-ia-tarefas-os-pg
     // abrir_relatorio não consulta o banco: só o catálogo (tests/unit/frivo-ia-pedido-relatorio)
-    for (const f of FERRAMENTAS.filter((x) => !["fluxo_mes", "sua_semana", "procurar_lancamento", "falta_conferir", "abrir_relatorio"].includes(x.nome) && !x.nome.startsWith("preparar_"))) {
+    // As de número e as de campo rodam a função da tela inteira: idem, em tests/unit/frivo-ia-cem-perguntas-pg, que também prova
+    // que nenhuma grava
+    const daTela = new Set([...FERRAMENTAS_NUMEROS, ...FERRAMENTAS_CAMPO].map((f) => f.nome));
+    for (const f of FERRAMENTAS.filter((x) => !daTela.has(x.nome) && !["fluxo_mes", "sua_semana", "procurar_lancamento", "falta_conferir", "abrir_relatorio"].includes(x.nome) && !x.nome.startsWith("preparar_"))) {
       banco.chamadas.length = 0;
       const r = await executarFerramenta(f.nome, EXEMPLO[f.nome], c);
       expect(r.ok, `${f.nome}: ${JSON.stringify(r)}`).toBe(true);

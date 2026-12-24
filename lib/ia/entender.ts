@@ -169,7 +169,8 @@ function periodoBruto(norm: string, agora: Date): PeriodoFala | null {
   if ((x = tem(/\b(?:mes que vem|proximo mes|mes seguinte)\b/))) return mh === 12 ? doMes(ah + 1, 1, x) : doMes(ah, mh + 1, x);
   if ((x = tem(/\b(?:ate o |no )?fim do mes\b/))) return deAte(hoje, chave(ah, mh, ultimoDia(ah, mh)), x);
   if ((x = tem(/\b(?:ano passado)\b/))) return deAte(chave(ah - 1, 1, 1), chave(ah - 1, 12, 31), x);
-  if ((x = tem(/\b(?:esse|este|neste|nesse|desse|deste) ano\b|\bano todo\b/))) return deAte(chave(ah, 1, 1), chave(ah, 12, 31), x);
+  // "no ano", "do ano": o ano corrente (o "ano que vem" fica sem período)
+  if ((x = tem(/\b(?:esse|este|neste|nesse|desse|deste|no|do) ano\b(?! que vem)|\bano todo\b/))) return deAte(chave(ah, 1, 1), chave(ah, 12, 31), x);
 
   // nome do mês, com ou sem ano ("novembro", "em janeiro de 2027")
   const mesRe = new RegExp(`\\b(${MESES.join("|")})(?: de (\\d{4}))?\\b`);

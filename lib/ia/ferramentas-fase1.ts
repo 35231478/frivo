@@ -56,7 +56,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /* ───────── os filtros das listas financeiras (os parâmetros de URL que a tela entende) ───────── */
 
 export type SituacaoReceber = "vencidas" | "vence_hoje" | "a_vencer" | "em_aberto";
-export type SituacaoPagar = "vencidas" | "vence_hoje" | "a_vencer";
+export type SituacaoPagar = SituacaoReceber;
 type PeriodoIA = "mes" | "semana" | "hoje" | "todos";
 
 const CARD: Record<SituacaoReceber, string> = { vencidas: "VENCIDO", vence_hoje: "VENCE_HOJE", a_vencer: "A_VENCER", em_aberto: "EM_ABERTO" };
@@ -64,7 +64,7 @@ const TITULO_RECEBER: Record<SituacaoReceber, string> = {
   vencidas: "Contas a receber vencidas", vence_hoje: "Contas a receber que vencem hoje", a_vencer: "Contas a receber a vencer", em_aberto: "Contas a receber em aberto",
 };
 const TITULO_PAGAR: Record<SituacaoPagar, string> = {
-  vencidas: "Contas a pagar vencidas", vence_hoje: "Contas a pagar que vencem hoje", a_vencer: "Contas a pagar a vencer",
+  vencidas: "Contas a pagar vencidas", vence_hoje: "Contas a pagar que vencem hoje", a_vencer: "Contas a pagar a vencer", em_aberto: "Contas a pagar em aberto",
 };
 
 /**
@@ -130,7 +130,7 @@ export async function receberPorCliente(ctx: ContextoIA, sp: ParamsLista, titulo
 /* ───────── as ferramentas ───────── */
 
 const entradaReceber = entradaFinanceira(["vencidas", "vence_hoje", "a_vencer", "em_aberto"] as const);
-const entradaPagar = entradaFinanceira(["vencidas", "vence_hoje", "a_vencer"] as const);
+const entradaPagar = entradaFinanceira(["vencidas", "vence_hoje", "a_vencer", "em_aberto"] as const);
 const entradaFluxo = z.object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use AAAA-MM").optional() }).strict();
 const entradaCliente = z.object({ cliente: textoCurto(80) }).strict();
 const entradaAgenda = z.object({ semana: z.enum(["atual", "proxima"]).optional() }).strict();
@@ -157,10 +157,10 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
   {
     nome: "contas_pagar",
     descricao:
-      "Contas a pagar com o mesmo número da lista de Contas a pagar. situacao: 'vencidas' (de qualquer data), 'vence_hoje' ou 'a_vencer' "
-      + "(a partir de amanhã). periodo: 'mes' (padrão), 'semana', 'hoje' ou 'todos'; ou de/ate pelo vencimento.",
+      "Contas a pagar com o mesmo número da lista de Contas a pagar. situacao: 'vencidas' (de qualquer data), 'vence_hoje', 'a_vencer' "
+      + "(a partir de amanhã) ou 'em_aberto' (vencidas, de hoje e a vencer, no período). periodo: 'mes' (padrão), 'semana', 'hoje' ou 'todos'; ou de/ate pelo vencimento.",
     entrada: entradaPagar,
-    schema: schemaFinanceiro(["vencidas", "vence_hoje", "a_vencer"]),
+    schema: schemaFinanceiro(["vencidas", "vence_hoje", "a_vencer", "em_aberto"]),
     exige: [["financeiro", "visualizar"]],
     mostraValores: true,
     executar: async (i: z.infer<typeof entradaPagar>, ctx) => {

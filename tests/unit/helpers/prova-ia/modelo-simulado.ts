@@ -52,6 +52,7 @@ function linhaDeItem(x: any): string {
   const partes = [
     x.rotulo ?? x.numero ?? x.nome ?? x.equipamento ?? x.tecnico ?? x.titulo ?? x.dia,
     x.detalhe, x.cliente, typeof x.tecnico === "string" && (x.rotulo ?? x.numero ?? x.nome) ? x.tecnico : null, x.status, x.serie, x.documento, x.telefone, x.email, x.fim && `até ${x.fim}`, x.agendada,
+    Array.isArray(x.outrosTecnicos) && x.outrosTecnicos.length ? `com ${x.outrosTecnicos.join(", ")}` : null,
     typeof x.total === "number" && x.tecnico ? `${x.total} atividades` : null,
     typeof x.atividades === "number" ? `${x.atividades} atividades` : null,
     typeof x.atendimentos === "number" ? `${x.atendimentos} atendimentos` : null,

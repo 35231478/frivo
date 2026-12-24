@@ -13,7 +13,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import {
   MOTIVOS_ATRASO, MSG_ATRASO_OUTRO, ROTULO_MOTIVO_ATRASO, atrasoJustificado, atrasoJustificadoSchema, deslocarPrazo, lerPrazoDigitado, osAtrasada,
-  prazoAoCriar, prazoDiasSchema, prazoEfetivo, prazoPadrao, rotuloMotivoAtraso, situacaoPrazoExecucao, temPrazoProprio, whereOsAtrasada,
+  prazoAoCriar, prazoDiasSchema, prazoEfetivo, prazoPadrao, rotuloMotivoAtraso, situacaoPrazoExecucao, temPrazoProprio, whereOsAtrasada, wherePrazo,
 } from "@/lib/os/prazo-execucao";
 import {
   JORNADA_PADRAO, MSG_PRIORIDADE_REPETIDA, MSG_REGRA_VAZIA, MSG_RESOLVER_ANTES, atendimentoDaOs, duracaoCurta, limitesDoAtendimento,
@@ -364,7 +364,13 @@ describe("Prazo de execução — a regra de \"atrasada\" mora num lugar só", (
     // COM-1: a mesma regra, agora junta ao escopo "Ver só os próprios" (comEscopo faz o AND)
     expect(fonte("lib/dashboard/dados.ts")).toContain("where: comEscopo({ empresaId, ...whereOsAtrasada(agora) }, eo)");
     expect(fonte("lib/prazo-server.ts")).toContain("where: comEscopo({ empresaId, ...whereOsAtrasada(agora) } as Prisma.OrdemServicoWhereInput, escopoOs)");
-    expect(fonte("lib/ia/ferramentas.ts").match(/whereOsAtrasada\(agora\)\.OR/g)).toHaveLength(2);
+    // o resumo usa a regra; a busca de OS da Frivo IA usa o filtro da lista, que é a mesma regra
+    const ia = fonte("lib/ia/ferramentas.ts");
+    expect(ia.match(/whereOsAtrasada\(agora\)\.OR/g)).toHaveLength(1);
+    expect(ia).toContain('if (i.apenasAtrasadas) sp.prazo = "atrasadas";');
+    expect(ia).toContain("whereOrdensDaLista(");
+    const quando = br("2026-11-18", "10:00");
+    expect(wherePrazo("atrasadas", quando)).toEqual(whereOsAtrasada(quando));
     // o relatório de manutenções (a conta saiu da página para lib/contratos/relatorio-manutencoes-server, decisão C.2)
     expect(fonte("lib/contratos/relatorio-manutencoes-server.ts")).toContain("osAtrasada(os, agora)");
     expect(fonte("lib/os/central.ts")).toContain('situacaoPrazoExecucao({ ...os, status: encerrada ? "CONCLUIDA" : os.status }, agora)');
