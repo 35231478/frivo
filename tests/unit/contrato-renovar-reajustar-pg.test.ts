@@ -131,6 +131,22 @@ describe.skipIf(!URL_PG)("386 — Renovar e reajustar com percentual avulso (Pos
     expect((await listarReajustes("e1")).filter((l) => l.contratoId === "ct2")).toEqual([]);
   });
 
+  it("índice negativo: o valor, os itens e as previsões diminuem; com a renovação também; Desfazer volta", async () => {
+    await criar("ct7");
+    await previsao("n0", "ct7", 0, { status: "A_RECEBER" }); await previsao("n1", "ct7", 1);
+    const r = await reajuste("ct7", { acao: "PERCENTUAL", indice: "IGPM", percentual: -3.32, valorEsperado: 1000 });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(r.json.texto.replace(/\s/g, " ")).toContain("Reajuste de -3,32% aplicado: R$ 1.000,00 → R$ 966,80.");
+    expect([await valorDe("ct7"), await conta("n0"), await conta("n1")]).toEqual([966.8, 1000, 966.8]);
+    const itens = await prisma.contratoItem.findMany({ where: { contratoId: "ct7" } });
+    expect(Math.round(itens.reduce((t: number, i: any) => t + Number(i.quantidade) * Number(i.valorUnitario), 0) * 100)).toBe(96680);
+    expect((await reajuste("ct7", { acao: "DESFAZER", ano: null })).status).toBe(200);
+    expect([await valorDe("ct7"), await conta("n1")]).toEqual([1000, 1000]);
+    const n = await renovar("ct7", { fimNovo: chave(fim(16)), fimEsperado: chave(fim(4)), reajuste: { indice: "IGPM", percentual: -3.32, valorEsperado: 1000 } });
+    expect(n.status, JSON.stringify(n.json)).toBe(200);
+    expect(await valorDe("ct7")).toBe(966.8);
+  });
+
   it("junto da renovação: a vigência nova, as previsões novas já no valor novo e o texto no histórico", async () => {
     await criar("ct3");
     await previsao("q1", "ct3", 1);
@@ -157,6 +173,7 @@ describe.skipIf(!URL_PG)("386 — Renovar e reajustar com percentual avulso (Pos
     expect((await reajuste("ct6", p)).status).toBe(409);
     expect((await reajuste("ct4", { ...p, percentual: 0 })).status).toBe(400);
     expect((await reajuste("ct4", { ...p, percentual: 120 })).status).toBe(400);
+    expect((await reajuste("ct4", { ...p, percentual: -100 })).status).toBe(400);
     como(montarPermissoes({ contratos: ["visualizar"] }));
     expect((await reajuste("ct4", p)).status).toBe(403);
     como(EDITA, "e2");

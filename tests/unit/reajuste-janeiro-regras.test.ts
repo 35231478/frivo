@@ -127,10 +127,13 @@ describe("textos do lote", () => {
     expect(marcadosDoIndice(m.slice(0, 2), "IGPM")).toEqual([]);
   });
   it("percentual digitado, avisos e quem fica de fora", () => {
-    expect([lerPercentual("4,46"), lerPercentual(" 5% "), lerPercentual("0"), lerPercentual("-1"), lerPercentual("100"), lerPercentual(""), lerPercentual("abc")]).toEqual([4.46, 5, null, null, null, null, null]);
+    expect([lerPercentual("4,46"), lerPercentual(" 5% "), lerPercentual("0"), lerPercentual("-3,32"), lerPercentual("-100"), lerPercentual("100"), lerPercentual(""), lerPercentual("abc")]).toEqual([4.46, 5, null, -3.32, null, null, null, null]);
     expect(textoDoLote({ feitos: 2, falhas: [] }, "carta enviada", "cartas enviadas")).toBe("2 cartas enviadas.");
     expect(textoDoLote({ feitos: 1, falhas: [{ numero: "CT-7", erro: "Sem e-mail." }] }, "carta enviada", "cartas enviadas")).toBe("1 carta enviada; 1 não foi. CT-7: Sem e-mail.");
     expect(sp(textoConfirmacaoLote([{ valorAtual: 1000, valorNovo: 1050 }], 2))).toMatch(/2 marcados ficam de fora: falta o percentual, o aceite ou a renovação\.$/);
+    // Índice negativo: a confirmação diz que o valor diminui; altas e baixas juntas mostram a diferença
+    expect(sp(textoConfirmacaoLote([{ valorAtual: 1000, valorNovo: 966.8 }], 0))).toContain("R$ 33,20 a menos por mês");
+    expect(sp(textoConfirmacaoLote([{ valorAtual: 1000, valorNovo: 966.8 }, { valorAtual: 1000, valorNovo: 1050 }], 0))).toContain("R$ 16,80 a mais por mês");
     expect(textoIndice("IGPM")).toBe("IGP-M");
   });
 });
