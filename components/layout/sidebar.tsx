@@ -643,7 +643,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
         {variant === "mobile" && <NovoCelular />}
         {itensFavoritos.length > 0 && !colapsada && (
           <div className="mb-4 pb-3 border-b border-surface-linha" data-menu-favoritos>
-            <button type="button" onClick={() => setFavoritosAbertos((v) => !v)} aria-expanded={favoritosAbertos}
+            <button type="button" onClick={() => setFavoritosAbertos((v) => !v)} aria-expanded={favoritosAbertos} data-secao-recolhe
               className="flex items-center justify-between w-full pl-4 pr-3 py-2 rounded-lg text-sm font-medium text-ink hover:bg-surface-page">
               <span className="flex items-center gap-3"><Star className="w-[18px] h-[18px] shrink-0" /> Favoritos</span>
               {favoritosAbertos ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -691,6 +691,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                             : "text-ink-muted hover:bg-surface-page hover:text-ink",
                         )}
                         aria-expanded={abertos.has(e.label)}
+                        data-secao-recolhe
                       >
                         <span className="flex items-center gap-3 text-left leading-tight min-w-0">
                           <e.icone className="w-[18px] h-[18px] shrink-0" />
