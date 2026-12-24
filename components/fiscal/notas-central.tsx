@@ -119,7 +119,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
   const [emitindo, setEmitindo] = useState<string | null>(null);
   const [vendo, setVendo] = useState<string | null>(null);
   const acoesDe = (n: NotaLinha) => (
-    <AcoesNota n={n} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} onDescartar={() => descartar(n)} onEmitir={() => setEmitindo(n.medicaoId)} onVer={() => setVendo(n.medicaoId)} onExcluirPronta={() => excluirPronta(n)} consultando={consultando === n.id || descartando === n.id} />
+    <AcoesNota n={n} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id, n.origem)} onDescartar={() => descartar(n)} onEmitir={() => setEmitindo(n.medicaoId)} onVer={() => setVendo(n.medicaoId)} onExcluirPronta={() => excluirPronta(n)} consultando={consultando === n.id || descartando === n.id} />
   );
 
   const totalPeriodo = useMemo(() => totalDoPeriodo(resumo), [resumo]);
@@ -418,7 +418,7 @@ function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, onVer, 
             {a.contrato && pode("contratos", "visualizar") && modulos.tem("contratos") && <ItemMenu icone={FileSignature} href={a.contrato} id="contrato">Visualizar contrato</ItemMenu>}
             {a.origem && <ItemMenu icone={ExternalLink} href={a.origem} id="origem">{n.origem === "OS" && n.osNumero ? `Abrir OS ${n.osNumero}` : `Abrir a ${(n.medicaoRotulo ?? (n.medicaoNumero ? rotuloMedicao({ numero: n.medicaoNumero }) : "fatura")).replace(/^\S/, (c) => c.toLowerCase())}`}</ItemMenu>}
             {/* A nota com falha e a fatura em aberto não têm arquivo (a prefeitura não autorizou): os itens saem, como no Conta Azul */}
-            {!semArquivo && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!a.pdf} motivo={motivoSemArquivo(n.status, "pdf")} id="pdf">Baixar DANFSE (PDF)</ItemMenu>}
+            {!semArquivo && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!a.pdf} motivo={motivoSemArquivo(n.status, "pdf", n.origem)} id="pdf">Baixar DANFSE (PDF)</ItemMenu>}
             {!semArquivo && <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} desabilitado={!a.xml} motivo={motivoSemArquivo(n.status, "xml")} id="xml">Baixar XML</ItemMenu>}
             {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar situação</ItemMenu>}
             {a.reemitir && <ItemMenu icone={RotateCcw} href={a.reemitir} id="reemitir">Corrigir e reemitir</ItemMenu>}

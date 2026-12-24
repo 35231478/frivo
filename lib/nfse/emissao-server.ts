@@ -34,6 +34,8 @@ import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/fina
 import { erroRpsDaNota, lerNumeracaoRps, rpsNoEnvio, serieDaEmissao, type NumeracaoRps, type RpsDaNota } from "@/lib/nfse/numeracao-rps";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
 import { servicoUnico } from "@/lib/nfse/motivo";
+import { motivoSemArquivo, ORIGEM_IMPORTADA } from "@/lib/nfse/central";
+import { xmlGuardado } from "@/lib/nfse/importar-xml";
 import { concluirSubstituicao, notaASubstituir } from "@/lib/nfse/cancelamento-server";
 import {
   agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
@@ -523,7 +525,7 @@ async function efeitosAutorizacao(notaId: string, usuarioId: string | null) {
   if (!medicao) return;
   const numeroNf = nota.numero ?? nota.id;
   if (!medicao.nfs.some((nf) => nf.numero === numeroNf)) {
-    await prisma.medicaoNf.create({ data: { medicaoId: medicao.id, numero: numeroNf, url: `/api/fiscal/notas/${nota.id}/arquivo?tipo=pdf` } });
+    await prisma.medicaoNf.create({ data: { medicaoId: medicao.id, numero: numeroNf, url: `/api/fiscal/notas/${nota.id}/arquivo?tipo=${nota.origem === ORIGEM_IMPORTADA ? "xml" : "pdf"}` } });
   }
   const cobertos = new Set(medicao.notasFiscais.flatMap((n) => n.itens.map((i) => i.medicaoItemId)));
   const completa = medicao.itens.every((i) => cobertos.has(i.id));
@@ -606,14 +608,21 @@ export async function listarNotas(empresaId: string, filtro: { medicaoId?: strin
 
 /** O PDF (DANFSE) ou o XML da nota autorizada, buscado no PlugNotas com o token (que nunca vai para a tela) */
 export async function arquivoNota(empresaId: string, notaId: string, tipo: "pdf" | "xml") {
-  const nota = await prisma.notaFiscal.findFirst({ where: { id: notaId, empresaId }, select: { status: true, plugnotasId: true, ambiente: true, numero: true } });
+  const nota = await prisma.notaFiscal.findFirst({ where: { id: notaId, empresaId }, select: { status: true, plugnotasId: true, ambiente: true, numero: true, origem: true, xmlUrl: true } });
   if (!nota) throw new ErroEmissao("Nota não encontrada. Atualize a página.", 404);
+  const nome = `nfse-${(nota.numero ?? notaId).replace(/[^\w.-]+/g, "")}.${tipo}`;
+  // Importada: o XML está na própria nota; o PDF, no portal da prefeitura
+  if (nota.origem === ORIGEM_IMPORTADA) {
+    const bytes = tipo === "xml" ? xmlGuardado(nota.xmlUrl) : null;
+    if (!bytes) throw new ErroEmissao(motivoSemArquivo(nota.status, "pdf", nota.origem), 409);
+    return { bytes, contentType: "application/xml", nome };
+  }
   if ((nota.status !== "CONCLUIDO" && nota.status !== "CANCELADO") || !nota.plugnotasId) {
     throw new ErroEmissao("O PDF e o XML só existem depois que a nota é autorizada.", 409);
   }
   try {
     const a = await baixarNfse(nota.ambiente as Ambiente, tipo, nota.plugnotasId);
-    return { ...a, nome: `nfse-${(nota.numero ?? notaId).replace(/[^\w.-]+/g, "")}.${tipo}` };
+    return { ...a, nome };
   } catch (e) {
     if (e instanceof ErroPlugNotas) throw new ErroEmissao(e.message, 502);
     throw e;

@@ -19,7 +19,8 @@ import { enviarEmail, emailConfigAtiva } from "@/lib/email";
 import { montarZip, semRepetir, type ArquivoZip } from "@/lib/zip";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
 import { baixarNfse, ErroPlugNotas } from "@/lib/nfse/plugnotas";
-import { wherePeriodo } from "@/lib/nfse/central";
+import { ORIGEM_IMPORTADA, WHERE_COM_ARQUIVO, wherePeriodo } from "@/lib/nfse/central";
+import { xmlGuardado } from "@/lib/nfse/importar-xml";
 import { lerDanfe } from "@/lib/compras/danfe";
 import { gerarDanfePdf } from "@/lib/compras/danfe-pdf";
 import { dreDaEmpresa } from "@/lib/financeiro/dre-server";
@@ -36,7 +37,7 @@ import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { arquivoNfe } from "@/lib/nfe/arquivos-nfe-server";
 import { TIPOS_ARQUIVO_NFE } from "@/lib/nfe/arquivos-nfe";
-import { arquivosDoFechamento, canceladasDepoisDoMes, conferenciaDoMes, NFE_DO_PACOTE, SELECT_NFE } from "@/lib/contador/fechamento-server";
+import { arquivosDoFechamento, canceladasDepoisDoMes, conferenciaDoMes, NFE_DO_PACOTE, SELECT_NFE, SELECT_NFSE_DO_PACOTE } from "@/lib/contador/fechamento-server";
 import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import { conferirTokenDoPacote, lerTokenDoPacote, tokenDoPacote } from "@/lib/contador/pacote-link";
 import { situacaoDoMesDaEmpresa } from "@/lib/financeiro/mes-fechado-server";
@@ -119,16 +120,17 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
 
   // NFS-e emitidas (autorizadas ou canceladas), do PlugNotas. Só as de produção: as de homologação são teste
   const emitidas = !fiscal ? [] : await prisma.notaFiscal.findMany({
-    where: { empresaId, ambiente: "PRODUCAO", status: { in: ["CONCLUIDO", "CANCELADO"] }, plugnotasId: { not: null }, ...wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null }) },
-    select: { id: true, numero: true, status: true, ambiente: true, plugnotasId: true },
+    where: { empresaId, ambiente: "PRODUCAO", status: { in: ["CONCLUIDO", "CANCELADO"] }, AND: [WHERE_COM_ARQUIVO], ...wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null }) },
+    select: SELECT_NFSE_DO_PACOTE,
     orderBy: [{ autorizadaEm: "asc" }, { criadoEm: "asc" }],
   });
   const baixarNfseEmitida = async (n: (typeof emitidas)[number], pasta: string) => {
     const base = `nfse-${limpo(n.numero)}${n.status === "CANCELADO" ? "-cancelada" : ""}`;
-    for (const tipo of ["xml", "pdf"] as const) {
+    // A importada só tem o XML, guardado na própria nota
+    for (const tipo of n.origem === ORIGEM_IMPORTADA ? ["xml"] as const : ["xml", "pdf"] as const) {
       try {
-        const a = await baixarNfse(n.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO", tipo, n.plugnotasId!);
-        arquivos.push({ nome: `${pasta}/${base}.${tipo}`, bytes: a.bytes });
+        const bytes = xmlGuardado(n.xmlUrl) ?? (await baixarNfse(n.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO", tipo, n.plugnotasId!)).bytes;
+        arquivos.push({ nome: `${pasta}/${base}.${tipo}`, bytes });
       } catch (e) {
         pendencias.push(`NFS-e emitida ${n.numero ?? n.id} (${tipo.toUpperCase()}): ${motivo(e)}`);
       }
