@@ -233,6 +233,7 @@ describe("o resumo", () => {
     expect(celulas("b")).toEqual(["Inicial 5 un", "Inventariada 5 un", "Ajuste 0"]);
     expect(celulas("c")).toEqual(["Inicial —", "Inventariada —", "Ajuste —"]);
     expect($$("[data-situacao-ajuste]").map(texto)).toEqual(["A ajustar", "Sem diferença", "Não contado"]);
+    await clicar($("[data-outras-acoes]"));
     expect($("[data-exportar-resumo]")?.getAttribute("href")).toBe("/api/estoque/contagens/c1/exportar");
     await clicar($$("button").find((b) => /Com diferença/.test(texto(b))));
     expect($$("[data-linha]").map((x) => x.dataset.linha)).toEqual(["a"]);
@@ -252,8 +253,10 @@ describe("o resumo", () => {
 
   it("concluído: sem botões, com a data de conclusão; à espera sem a aprovação ligada, o botão é Concluir inventário", async () => {
     await abrir({ situacao: "APROVADA", aprovadaEm: "2026-12-22T15:00:00Z", aprovadaPor: "Caio" });
+    await clicar($("[data-outras-acoes]"));
+    expect($("[data-exportar-resumo]")).toBeTruthy();
     expect($("[data-aprovar-tudo]") ?? $("[data-cancelar]") ?? $("[data-concluir]")).toBeNull();
-    expect(texto($("[data-conferencia]"))).toMatch(/concluído por Caio em 22\/12\/2026/);
+    expect(texto($("[data-conferencia]"))).toMatch(/Concluído por\s*Caio em 22\/12\/2026/);
     await act(async () => root.unmount());
     await abrir({ situacao: "CONFERENCIA" });
     expect(texto($("[data-aprovar-tudo]"))).toBe("Concluir inventário");

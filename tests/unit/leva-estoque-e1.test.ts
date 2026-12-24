@@ -14,6 +14,7 @@
  * histórico corrige o cache (e só ele) e a conferência da empresa lista as divergências.
  * (Concorrência e atomicidade num PostgreSQL real: estoque-concorrencia.test.ts; o SQL: sql-estoque.test.ts.)
  */
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { createElement } from "react";
@@ -491,7 +492,7 @@ describe("complemento da E1", () => {
     const ex = await extratoApi("p5");
     expect(ex.status).toBe(200);
     expect(ex.json.produto).toMatchObject({ controlaEstoque: false, saldo: -2, situacao: "negativo" });
-    expect(await extrato("p5")).toContain("não controla estoque");
+    expect(await extrato("p5")).toContain("Não controla estoque");
     expect((await lancarApi("p5", { operacao: "ENTRADA", quantidade: 5 })).status).toBe(201);
     expect(prod("p5").saldo).toBe(3);
   });
@@ -637,7 +638,7 @@ describe("telas", () => {
     const h = await extrato("p1");
     expect(h).toContain("Gás R410A");
     expect(h).toMatch(/data-saldo="-1" class="[^"]*text-atrasado(?!-)/);
-    expect(h).toContain("tabular-nums\">5 kg</p>"); // mínimo
+    expect(h).toContain("tabular-nums\">5 kg</span>"); // mínimo
     expect(h).toContain("Saldo negativo: saiu mais do que entrou.");
     expect(h).not.toContain("data-divergencia");
     expect([...new Set(attrs(h, "data-mov"))]).toEqual(movs("p1").map((m) => m.id).reverse());
@@ -648,7 +649,8 @@ describe("telas", () => {
     expect(h).toContain("data-tabela-planilha"); // TabelaPro (padrão da casa) no extrato
     expect(h).toContain('data-tabela-extrato');
     expect(h).toContain("Bruno");
-    expect(h).toContain("/estoque/movimentacoes/nova?tipo=ENTRADA&amp;produto=p1");
+    // Nova movimentação fica no rodapé da tela cheia, que só existe no navegador
+    expect(readFileSync("app/(dashboard)/estoque/[produtoId]/page.tsx", "utf8")).toContain("<RodapeAcoes>{podeLancar && p.controlaEstoque && <NovaMovimentacao produtoId={p.id}");
     await expect(extrato("pB")).rejects.toThrow("NEXT_NOT_FOUND");
     logar(so({ visualizar: true }));
     expect(await extrato("p1")).not.toContain("data-nova-movimentacao");

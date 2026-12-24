@@ -99,6 +99,19 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
       .catch(() => { prontos.forEach((p) => emCurso.current.delete(p.g.id)); });
   }, [carregada, grupos, gravar, x.bloqueada]);
 
+  // Serviço sem equipamento (duto, elétrica, obra, vistoria): sem etiqueta na foto, ela só pode ser geral da OS. Vai
+  // direto, sem perguntar "Escolher o equipamento"; sem mais nada a conferir, a folha fecha
+  const semEquipamento = !!x.dispensaEquipamento && !x.equipamentos.length;
+  useEffect(() => {
+    if (!carregada || x.bloqueada || !semEquipamento) return;
+    const gerais = pendentes.filter((p) => p.identidade.motivo === "sem-qr" && !emCurso.current.has(p.g.id));
+    if (!gerais.length) return;
+    gerais.forEach((p) => emCurso.current.add(p.g.id));
+    void gravar(gerais.map((p) => ({ g: p.g, destino: { tipo: "geral" as const } })))
+      .then((n) => { toast(`${plural(n)} em Geral da OS.`); if (gerais.length === grupos.length) onFechar(); })
+      .catch(() => { gerais.forEach((p) => emCurso.current.delete(p.g.id)); });
+  }, [carregada, pendentes, grupos.length, gravar, x.bloqueada, semEquipamento, onFechar]);
+
   async function resolver(g: GrupoRapido, destino: Destino, jaNaOs?: boolean) {
     setGravando(g.id);
     try {

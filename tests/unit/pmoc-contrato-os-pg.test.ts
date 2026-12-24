@@ -320,6 +320,56 @@ describe.skipIf(!URL_PG)("Decisão C.2: o plano ligado a um contrato passa o con
     expect((await manutencoesDoMes("e2", 2026, 11, AGORA)).itens).toEqual([]);
   });
 
+  it("o Relatório de manutenções conta TODOS os locais do contrato: uma loja feita não conclui a rede", async () => {
+    const { manutencoesDoMes, osCitadas, soOsVisiveis, temTecnico } = await import("@/lib/contratos/relatorio-manutencoes-server");
+    const doPlano = async (equipamento: string, unidadeId: string) => {
+      const id = await rascunho([equipamento], { unidadeId, contratoId: "k1" });
+      await novoItem(id, { intervaloMeses: 3 });
+      expect((await publicar(id, { unidadeId, contratoId: "k1" })).status).toBe(200);
+      return (await osDoPlano(id))[0];
+    };
+    const sede = await doPlano("q1", "u1"), anexo = await doPlano("q3", "u1b");
+    const k1 = async (agora = AGORA) => (await manutencoesDoMes("e1", 2026, 11, agora)).itens.find((i: any) => i.contratoId === "k1")!;
+    const resumo = (i: any) => [i.statusMes, i.progresso, i.locaisFeitos, i.locais.map((l: any) => [l.nome, l.statusMes, l.os?.id])];
+    expect(resumo(await k1())).toEqual(["EM_ANDAMENTO", 0, 0, [["Anexo Norte", "EM_ANDAMENTO", anexo.id], ["Sede Centro", "EM_ANDAMENTO", sede.id]]]);
+    // uma feita: 1 de 2, em andamento; passada a data da outra, o contrato está atrasado
+    await prisma.ordemServico.update({ where: { id: sede.id }, data: { status: "CONCLUIDA", responsavelId: "uA" } });
+    const meio = await k1();
+    expect(resumo(meio)).toEqual(["EM_ANDAMENTO", 50, 1, [["Anexo Norte", "EM_ANDAMENTO", anexo.id], ["Sede Centro", "CONCLUIDO", sede.id]]]);
+    expect(resumo(await k1(new Date("2026-12-10T12:00:00Z"))).slice(0, 3)).toEqual(["ATRASADO", 50, 1]);
+    // o filtro de colaborador acha a OS de qualquer local; quem não vê a OS não recebe o número dela
+    expect([temTecnico(meio, "uA"), temTecnico(meio, "uB")]).toEqual([true, false]);
+    expect(osCitadas([meio]).sort()).toEqual([sede.id, anexo.id].sort());
+    const [restrito] = soOsVisiveis([meio], new Set([anexo.id]));
+    expect(restrito.locais.map((l: any) => [l.statusMes, l.os?.id ?? null])).toEqual([["EM_ANDAMENTO", anexo.id], ["CONCLUIDO", null]]);
+    // o chamado aberto na loja que já fez a preventiva não tira a manutenção dela
+    const { id: _id, criadoEm: _c, atualizadoEm: _a, ...copia } = await prisma.ordemServico.findUniqueOrThrow({ where: { id: sede.id } });
+    const chamado = await prisma.ordemServico.create({ data: { ...copia, id: "chamado-sede", numero: "OS-CH1", chamadoNumero: "CHM-1", tokenPublico: undefined, status: "AGENDADA" } });
+    expect(resumo(await k1())).toEqual(resumo(meio));
+    await prisma.ordemServico.delete({ where: { id: chamado.id } });
+    // as duas feitas: concluído; a cancelada volta a dever
+    await prisma.ordemServico.update({ where: { id: anexo.id }, data: { status: "CONCLUIDA" } });
+    expect(resumo(await k1()).slice(0, 3)).toEqual(["CONCLUIDO", 100, 2]);
+    await prisma.ordemServico.update({ where: { id: anexo.id }, data: { status: "CANCELADA" } });
+    expect(resumo(await k1()).slice(0, 3)).toEqual(["EM_ANDAMENTO", 50, 1]);
+
+    // o arquivo exportado: "1 de 2" na linha do contrato e a seção com uma linha por local
+    const { OPERACIONAIS } = await import("@/lib/relatorios/operacionais-server");
+    const u = { id: "uA", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() } as any;
+    const tab = await OPERACIONAIS.manutencoes.tabela(u, { mes: "11", ano: "2026", cliente: "c1" }, AGORA);
+    expect(tab.secoes[0].colunas!.map((c) => c.titulo)).toContain("Locais feitos");
+    expect(tab.secoes[0].linhas![0].celulas).toContain("1 de 2");
+    expect(tab.secoes[0].linhas!.every((l) => l.celulas.length === tab.secoes[0].colunas!.length)).toBe(true);
+    expect(tab.secoes[1].linhas!.map((l) => l.celulas.slice(2, 4))).toEqual([["Anexo Norte", "Pendente"], ["Sede Centro", "Concluído"]]);
+  });
+
+  it("o Relatório de manutenções com um local só fica como era: sem a lista de locais", async () => {
+    await planoPublicado({ contratoId: "k1" });
+    const { manutencoesDoMes } = await import("@/lib/contratos/relatorio-manutencoes-server");
+    const k1 = (await manutencoesDoMes("e1", 2026, 11, AGORA)).itens.find((i: any) => i.contratoId === "k1")!;
+    expect([k1.locais, k1.locaisFeitos, k1.progresso]).toEqual([[], 0, 50]);
+  });
+
   it("o SQL opcional leva o contrato para as OS abertas dos planos que já estavam ligados (mesma regra) e é idempotente", async () => {
     const id = await planoPublicado({ contratoId: "k1" });
     await prisma.pmoc.update({ where: { id }, data: { criadoPorId: "uA" } });

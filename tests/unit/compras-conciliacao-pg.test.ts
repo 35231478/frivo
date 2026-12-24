@@ -215,7 +215,8 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
   it("sino: só o solicitante vê 'NF chegou' (sem precisar de Compras); abrir o pedido apaga", async () => {
     const tec = montarPermissoes({ ordens: ["visualizar", "editar"] });
     expect(await sino("uSol", tec)).toMatchObject({ nfPedidos: 1, nfPedidoId: "pcA", pedidosPendentes: 0 });
-    expect((await sino("uSol", tec)).total).toBeGreaterThanOrEqual(1);
+    // a chegada da NF só informa: na lista do sino, fora do total
+    expect((await sino("uSol", tec)).totalGeral).toBeGreaterThanOrEqual(1);
     expect(await sino("uAdm", permissoesTotais())).toMatchObject({ nfPedidos: 0, nfPedidoId: null });
     // o detalhe do pedido não passa pelo gate de Compras do middleware (a página decide: quem pediu entra)
     expect(moduloDaRota("/compras/pedidos/pcA")).toBeNull();

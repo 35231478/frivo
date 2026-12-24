@@ -23,7 +23,7 @@ import { motivoSelecaoInvalida } from "@/lib/financeiro/renegociacao";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { AVISO_PENDENTE, CARDS_EM_ABERTO, contaDeFatura, DIAS_SEM_AVISO, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import type { PedidoNaTela } from "@/lib/financeiro/boleto-pedido";
-import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
+import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, textoDoProblema } from "@/lib/financeiro/boleto-problema";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
 import { venceuOuVenceHoje } from "@/lib/financeiro/vencimento-hoje";
 import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
@@ -828,7 +828,7 @@ const temMarcaBoleto = (c: ContaView) => !!problemaDoBoleto(c) || c.boletoStatus
 function MarcaBoleto({ conta }: { conta: ContaView }) {
   const problema = problemaDoBoleto(conta);
   if (problema) {
-    const texto = TEXTO_PROBLEMA[problema];
+    const texto = textoDoProblema(conta, problema);
     return <span title={texto} aria-label={`Boleto com problema: ${texto}`} data-boleto-problema={problema}><Barcode className="w-3.5 h-3.5 text-atrasado" /></span>;
   }
   return conta.boletoStatus === "EMITIDO" ? <Barcode className="w-3.5 h-3.5 text-ok-texto" aria-label="Boleto emitido" /> : null;

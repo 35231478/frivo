@@ -9,7 +9,7 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowUp, Loader2, Upload } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { Select } from "@/components/ui/select";
@@ -23,6 +23,12 @@ import { Automacoes } from "@/components/financeiro/conciliacao/configurar-conci
 import { Integracoes } from "@/components/financeiro/importacoes/integracoes";
 import { DocumentoAberto, MenuTransformar, acaoEmLote, plural, postar, type AcaoLote } from "@/components/financeiro/importacoes/documento-aberto";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { ImportarDadosClient } from "@/components/config/importar-dados-client";
+import { Drawer } from "@/components/ui/drawer";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { ehPlanilha } from "@/lib/importacoes/fila";
+import { planilhasDaCentral } from "@/lib/importacao/central";
 
 const hrefDoc = (aba: AbaFila | TelaAjuste, id?: string | null, tipo?: FiltroTipo | null) => `/financeiro/importacoes?aba=${aba}${tipo ? `&tipo=${tipo}` : ""}${id ? `&doc=${id}` : ""}`;
 const ABAS_DA_TELA = [...ABAS_FILA.map((a) => ({ id: a.id as AbaFila | TelaAjuste, label: a.rotulo as string })), ...TELAS_AJUSTE.map((t) => ({ id: t.id as AbaFila | TelaAjuste, label: t.rotulo as string }))];
@@ -65,11 +71,15 @@ export async function enviarParaFila(arquivos: File[], aoLer?: (feitos: number, 
   return recebidos[0]?.id ?? d.repetidos?.[0]?.id ?? null;
 }
 
-function useEnvio(aba: AbaFila) {
+/** `aoPlanilha`: a planilha solta aqui não é documento; abre o Por planilha, e os outros arquivos seguem para a fila */
+function useEnvio(aba: AbaFila, aoPlanilha?: () => void) {
   const router = useRouter();
   const [progresso, setProgresso] = useState<string | null>(null);
-  async function enviar(arquivos: File[]) {
-    if (!arquivos.length || progresso) return;
+  async function enviar(todos: File[]) {
+    if (!todos.length || progresso) return;
+    const arquivos = aoPlanilha ? todos.filter((a) => !ehPlanilha(a.name)) : todos;
+    if (aoPlanilha && arquivos.length < todos.length) { toast("Planilha não entra como documento. Escolha o cadastro dela."); aoPlanilha(); }
+    if (!arquivos.length) return;
     setProgresso("Enviando…");
     try {
       const primeiro = await enviarParaFila(arquivos, (feitos, total) => setProgresso(total > 1 ? `Lendo ${feitos + 1} de ${total}…` : "Lendo…"));
@@ -98,9 +108,9 @@ function BotaoEnviar({ aba }: { aba: AbaFila }) {
 }
 
 /** A área de soltar arquivos (o "Escolha ou arraste arquivos para importar" do Conta Azul) */
-function Soltar({ aba, grande }: { aba: AbaFila; grande?: boolean }) {
+function Soltar({ aba, grande, aoPlanilha }: { aba: AbaFila; grande?: boolean; aoPlanilha?: () => void }) {
   const campo = useRef<HTMLInputElement>(null);
-  const { enviar, progresso } = useEnvio(aba);
+  const { enviar, progresso } = useEnvio(aba, aoPlanilha);
   const [sobre, setSobre] = useState(false);
   const soltar = (e: DragEvent) => { e.preventDefault(); setSobre(false); void enviar([...e.dataTransfer.files]); };
   return (
@@ -122,7 +132,7 @@ function Soltar({ aba, grande }: { aba: AbaFila; grande?: boolean }) {
 
 /* ───────── A tela ───────── */
 
-export function FilaImportacoes({ tela, ajuste = null, podeLancar, podeReceber = false, abertoNoCelular, ajuda, caixaEmail = null, whatsapp = false, contaPadraoId = null }: {
+export function FilaImportacoes({ tela, ajuste = null, podeLancar, podeReceber = false, abertoNoCelular, ajuda, caixaEmail = null, whatsapp = false, contaPadraoId = null, podePlanilha = false }: {
   tela: TelaFila;
   /** Automações ou Integrações abertas no lugar da fila */
   ajuste?: TelaAjuste | null;
@@ -136,12 +146,18 @@ export function FilaImportacoes({ tela, ajuste = null, podeLancar, podeReceber =
   whatsapp?: boolean;
   /** A conta que o formulário da despesa e da receita já traz */
   contaPadraoId?: string | null;
+  /** Mostra "Por planilha" (o Contador só vê). Cada planilha segue a permissão do seu cadastro */
+  podePlanilha?: boolean;
 }) {
   const router = useRouter();
   const { aba, contagem, itens, selecionado, lancamentos, filtro } = tela;
   const [marcados, setMarcados] = useState<string[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [criando, setCriando] = useState<string | null>(null);
+  const [planilhas, setPlanilhas] = useState(false);
+  const { pode } = usePermissoes();
+  const modulos = useModulos();
+  const aoPlanilha = podePlanilha && planilhasDaCentral(pode, modulos.tem).length > 0 ? () => setPlanilhas(true) : undefined;
   const grupos = useMemo(() => agruparPorData(itens), [itens]);
   const visiveis = itens.map((i) => i.id);
   // O item aberto é o do arquivo, mesmo quando o endereço traz outro lançamento dele
@@ -169,7 +185,9 @@ export function FilaImportacoes({ tela, ajuste = null, podeLancar, podeReceber =
 
   return (
     <div className="space-y-4" data-fila-importacoes>
-      <CabecalhoLista titulo="Importações" ajuda={ajuda} total={contagem.pendentes} novo={podeLancar ? <BotaoEnviar aba={aba} /> : null} />
+      <CabecalhoLista titulo="Importações" ajuda={ajuda} total={contagem.pendentes} novo={podeLancar ? <BotaoEnviar aba={aba} /> : null}
+        maisAcoes={aoPlanilha && <button type="button" className="btn-secondary shrink-0 h-9 py-0" onClick={aoPlanilha} data-por-planilha><FileSpreadsheet className="w-4 h-4" aria-hidden /> Por planilha</button>} />
+      <Drawer aberto={planilhas} onFechar={() => setPlanilhas(false)} titulo="Importar por planilha" tamanho="media"><ImportarDadosClient /></Drawer>
       <AbasSituacao rotulo="Situação dos documentos" abas={podeLancar ? ABAS_DA_TELA : ABAS_DA_TELA.slice(0, ABAS_FILA.length)} valor={ajuste ?? aba} onChange={ir} contagem={contagem} className="overflow-x-auto sm:w-fit" />
 
       {ajuste === "automacoes" ? <div className="card-padded" data-automacoes-documento><Automacoes aberto escopo="documento" /></div>
@@ -180,13 +198,13 @@ export function FilaImportacoes({ tela, ajuste = null, podeLancar, podeReceber =
             frase={aba === "pendentes" ? "Nenhum documento pendente." : aba === "lancados" ? "Nenhum documento lançado." : "Nenhum documento descartado."}
             texto={aba === "pendentes" ? "Envie o PDF, a foto ou o XML e confira antes de lançar." : undefined}
           />
-          {podeLancar && aba === "pendentes" && <Soltar aba={aba} grande />}
+          {podeLancar && aba === "pendentes" && <Soltar aba={aba} grande aoPlanilha={aoPlanilha} />}
         </div>
       ) : (
         <div className={cn("grid gap-4 items-start", !comFormulario && "lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]")}>
           {/* A lista: some no celular com um documento aberto e, em qualquer tela, com o formulário ao lado do arquivo */}
           <section className={cn("card p-3 space-y-3 min-w-0", abertoNoCelular && "hidden lg:block", comFormulario && "hidden lg:hidden")} aria-label="Documentos" data-lista-fila>
-            {podeLancar && aba === "pendentes" && <Soltar aba={aba} />}
+            {podeLancar && aba === "pendentes" && <Soltar aba={aba} aoPlanilha={aoPlanilha} />}
             <Select value={filtro ?? ""} onChange={(e) => ir(aba, (e.target.value || null) as FiltroTipo | null)} aria-label="Filtrar por tipo de documento" data-filtro-tipo>
               <option value="">Todos os tipos de documento</option>
               {FILTROS_TIPO.map((f) => <option key={f.id} value={f.id}>{f.rotulo}</option>)}

@@ -90,7 +90,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     // O orçamento enviado ao cliente: quem vê valores, ou o contato a quem ele foi endereçado (lib/portal/orcamento-local-server)
     filtroOrcamentos ? prisma.orcamento.findMany({
       where: filtroOrcamentos,
-      select: { id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, valorMensal: true, validadeEm: true, tokenPublico: true },
+      select: { id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, valorMensal: true, validadeEm: true, tokenPublico: true, unidade: { select: { nome: true } } },
       orderBy: { criadoEm: "asc" },
     }) : Promise.resolve([]),
     // Painel (#607): a última OS concluída, com o técnico e o relatório (o mesmo escopo das OS acima)
@@ -119,13 +119,13 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     laudos,
     orcamentos: orcamentos.filter((o) => podeResponder(o)).map((o) => ({
       id: o.id, codigo: o.codigo, nome: o.nome, proposta: o.tipo === "PROPOSTA_CONTRATO", total: valorDaNegociacao(o),
-      validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: linkDoOrcamentoNoPortal(o.tokenPublico),
+      validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: linkDoOrcamentoNoPortal(o.tokenPublico), local: locais.length > 1 ? o.unidade?.nome : null,
     })),
     faturasAprovar: medicoesPend.map((m) => ({ id: m.id, mes: m.mes, ano: m.ano, valor: Number(m.valorLiquido), pagar: aPagarDaFatura(m) })),
     podeAprovarFaturas: !!permissoes.aprovarMedicoes,
     faturasAbertas: boletos.map((b) => ({ vencimento: b.dataVencimento ? chaveDiaCivil(b.dataVencimento) : null, vencida: !!b.dataVencimento && passouDoPrazo(chaveDiaCivil(b.dataVencimento), chaveHojeBR(), cobradaPorBoleto(b), feriados), saldo: Number(saldoDaConta(b)) })),
     confirmar: pendencias.map((p) => ({
-      osId: p.osId, numero: p.numero, servico: p.servico, concluidaEm: p.concluidaEm ? chaveDiaBR(new Date(p.concluidaEm)) : null, href: caminhoPublicoAceite(p.token),
+      osId: p.osId, numero: p.numero, servico: p.servico, concluidaEm: p.concluidaEm ? chaveDiaBR(new Date(p.concluidaEm)) : null, href: caminhoPublicoAceite(p.token), local: locais.length > 1 ? p.local : null,
     })),
     pedidosSemCompra: semPedido,
     contratosVencendo: contratosVencendo.map((c) => ({ numero: c.numero, fim: chaveDiaCivil(c.dataFim!), dias: Math.max(0, diasAteDiaCivil(c.dataFim) ?? 0) })),

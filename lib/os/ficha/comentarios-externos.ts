@@ -34,11 +34,12 @@ export const emailValido = (e: string | null | undefined): e is string => !!e &&
 
 /**
  * "Comentar para": o contato que abriu a OS primeiro, depois o e-mail do cadastro do cliente e os contatos ativos com
- * e-mail (o principal antes). Sem repetir o mesmo e-mail.
+ * e-mail (o principal antes). Sem repetir o mesmo e-mail. Quem saiu (o Usuário de local sem acesso ao portal ou bloqueado)
+ * não entra, nem quando foi quem abriu: volta à lista quando o acesso volta.
  */
 export function destinatariosDoCliente(p: {
   cliente: { nome: string; email?: string | null };
-  contatos: readonly { id: string; nome: string; email?: string | null; principal?: boolean; ativo?: boolean }[];
+  contatos: readonly { id: string; nome: string; email?: string | null; principal?: boolean; ativo?: boolean; saiu?: boolean }[];
   contatoOrigemId?: string | null;
 }): OpcaoDestinatario[] {
   const lista: OpcaoDestinatario[] = [];
@@ -50,7 +51,7 @@ export function destinatariosDoCliente(p: {
     vistos.add(e.toLowerCase());
     lista.push({ email: e, rotulo: `${rotulo} (${e})` });
   };
-  const ativos = p.contatos.filter((c) => c.ativo !== false);
+  const ativos = p.contatos.filter((c) => c.ativo !== false && !c.saiu);
   const origem = ativos.find((c) => c.id === p.contatoOrigemId);
   if (origem) por(origem.email, origem.nome);
   por(p.cliente.email, p.cliente.nome);
