@@ -126,7 +126,7 @@ async function salvar() {
 }
 
 const comportamento = (produtoId: string) => $(`[data-material='${produtoId}']`)!.getAttribute("data-comportamento-material");
-const descricoesProdutos = () => linhasProduto().map((l) => l.querySelector<HTMLInputElement>("input[aria-label='Descrição do item']")?.value);
+const descricoesProdutos = () => linhasProduto().map((l) => l.querySelector<HTMLInputElement>("[aria-label='Descrição do item']")?.value);
 /** Anotações 01/12: o painel nasce recolhido; abre todos (como a pessoa clica em "Materiais (N)") */
 async function abrirMateriais() {
   for (const b of $$("[data-abrir-materiais][aria-expanded='false']")) await clicar(b);
@@ -185,7 +185,7 @@ describe("observação do item: logo abaixo da descrição", () => {
     expect($$("[aria-label='Itens'] [role=columnheader]").map(txt)).toEqual(["Descrição", "Qtd", "Unitário", "Total", "Ações"]);
     const linha = linhasServico()[0];
     expect(linha.querySelectorAll(":scope > [role=cell], :scope > label[role=cell]")).toHaveLength(5);
-    const descricao = linha.querySelector("input[aria-label='Descrição do item']")!;
+    const descricao = linha.querySelector("[aria-label='Descrição do item']")!;
     const celula = descricao.closest("[role=cell]")!;
     const abrir = celula.querySelector("[data-abrir-observacao]");
     expect(txt(abrir)).toBe("Observação");

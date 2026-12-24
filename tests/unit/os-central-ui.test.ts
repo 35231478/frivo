@@ -1007,7 +1007,7 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     const itens = [...document.querySelectorAll("[data-menu-acoes] [role='menuitem']")].map((e) => e.textContent?.replace(/(na aba Cobrança|automático: .*|em ajuste manual|pede o motivo)$/, "").trim());
     // Linha 37 (23/12): "Imprimir" no Mais opções, como no Field, além do "Exportar em PDF" do topo. REABRIR OS
     // (19/12): na OS concluída, "Reabrir" (com a permissão "Reabrir OS"), antes do "Ajustar a situação à mão"
-    expect(itens).toEqual(["Faturar", "Arquivar atividades", "Imprimir", "Abrir relatório", "Duplicar OS", "Emitir NFS-e", "Reabrir", "Ajustar a situação à mão", "Cancelar a OS"]);
+    expect(itens).toEqual(["Faturar", "Arquivar atividades", "Imprimir", "Abrir relatório", "Clonar OS", "Emitir NFS-e", "Reabrir", "Ajustar a situação à mão", "Cancelar a OS"]);
     expect(doMenu("[data-mais-abrir-relatorio]")?.getAttribute("href")).toBe("/ordens/os1/relatorio"); // relatório único (21/12): sem versão
     await clicar(doMenu("[data-mais-arquivar-atividades]"));
     expect(document.querySelector("[data-arquivar-atividades]")?.textContent).toContain("Atividade a1");

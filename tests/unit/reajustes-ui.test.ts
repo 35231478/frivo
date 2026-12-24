@@ -85,7 +85,7 @@ describe("Reajustes a aplicar", () => {
     expect(contador("pendentes")).toBe("2Para aplicar · R$ 140,00"); // 50 + 90
     expect(contador("adiados")).toBe("1Adiados · R$ 40,00");
     expect(contador("em-breve")).toBe("1Em breve · R$ 45,00");
-    expect(caixa.querySelector('[data-contador="pendentes"]')!.getAttribute("title")).toBe("O aumento por mês, somado, se todos forem aplicados.");
+    expect(caixa.querySelector('[data-contador="pendentes"]')!.getAttribute("title")).toBe("A diferença por mês, somada, se todos forem aplicados.");
     expect(caixa.querySelector("[data-cabecalho-lista] [data-total-lista]")!.textContent).toBe("4");
     expect([tr("b").querySelector("[data-aniversario]")!.textContent, tr("b").querySelector("[data-percentual]")!.textContent,
       tr("b").querySelector("[data-valor-atual]")!.textContent, tr("b").querySelector("[data-valor-novo]")!.textContent]).toEqual(["nov/2026", "4,5%", "2.000,00", "2.090,00"]);
@@ -226,6 +226,29 @@ describe("mês de reajuste", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("índice negativo: não entra sozinho no campo; digitado, vai com o sinal, e a lista mostra o valor menor", async () => {
+    await montar([jan({ contratoId: "ipca", ...semPct }), jan({ contratoId: "caiu", percentual: -3.32, valorNovo: 966.8 })]);
+    expect(tr("caiu").querySelector("[data-percentual]")!.textContent).toBe("-3,32%");
+    expect([tr("caiu"), tr("ipca")].map((l) => l.querySelector("[data-valor-novo]")!.textContent)).toEqual(["966,80", "—"]);
+    // O cartão do celular mostra o valor novo e o percentual
+    expect(document.body.textContent!.replace(/\s/g, " ")).toContain("→ R$ 966,80");
+    expect(document.body.textContent).toContain("Percentual fixo -3,32%");
+    const doFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (u: any, i?: RequestInit) => {
+      if (String(u).includes("/reajustes/indice")) return new Response(JSON.stringify({ indice: "IPCA", percentual: -3.32, de: { ano: 2025, mes: 12 }, ate: { ano: 2026, mes: 11 } }), { status: 200 });
+      return doFetch(u, i);
+    }) as any;
+    await clicar(tr("ipca").querySelector("[data-informar]")!);
+    const modal = document.querySelector("[data-modal-percentual]")!;
+    const campo = modal.querySelector("[data-percentual-campo]") as HTMLInputElement;
+    expect(campo.value).toBe("");
+    expect(modal.textContent).toContain("-3,32% (Banco Central). Índice negativo: digite o percentual para reduzir o valor ou dispense o reajuste.");
+    resposta = { status: 200, corpo: { feitos: 1, falhas: [] } };
+    await digitar(campo, "-3,32");
+    await clicar(modal.querySelector("[data-salvar-percentual]")!);
+    expect(acoes()[0].corpo).toMatchObject({ percentual: -3.32 });
+  });
+
   it("marcados com índices diferentes: vale só para os do índice escolhido", async () => {
     await montar([jan({ contratoId: "a", ...semPct }), jan({ contratoId: "b", ...semPct, indice: "INPC" }), jan({ contratoId: "c", ...semPct, indice: "INPC" })]);
     resposta = { status: 502, corpo: {} };
@@ -253,7 +276,7 @@ describe("mês de reajuste", () => {
     await digitar(modal.querySelector("[data-percentual-campo]")!, "120");
     chamadas.length = 0;
     await clicar(modal.querySelector("[data-salvar-percentual]")!);
-    expect(modal.textContent).toContain("Informe um percentual maior que zero, até 99,99.");
+    expect(modal.textContent).toContain("Informe um percentual entre -99,99 e 99,99, diferente de zero.");
     expect(acoes()).toEqual([]);
   });
 

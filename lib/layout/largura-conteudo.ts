@@ -59,3 +59,15 @@ export function larguraDoConteudo(segmentos: readonly string[]): LarguraConteudo
 
 /** Os segmentos de um endereço (/orcamentos/novo?x=1 → ["orcamentos", "novo"]) */
 export const segmentosDoEndereco = (caminho: string) => caminho.split(/[?#]/)[0].split("/").filter(Boolean);
+
+/**
+ * A régua: as telas do financeiro e do comercial têm as medidas do Conta Azul (altura da linha, do campo e do botão, letra
+ * e espaços), num lugar só: `data-regua` no conteúdo e as folhas de app/regua (medidas em
+ * docs/financeiro/regua-conta-azul.md). O operacional (OS, Equipamentos, Veículos, Colaboradores, Contratos) segue o
+ * Field e fica fora.
+ */
+const COM_REGUA = new Set(["financeiro", "orcamentos", "compras", "estoque", "servicos", "clientes"]);
+export function temReguaContaAzul(segmentos: readonly string[]): boolean {
+  const s = segmentos.filter((x) => x && !x.startsWith("(") && !x.startsWith("__"));
+  return COM_REGUA.has(s[0]);
+}

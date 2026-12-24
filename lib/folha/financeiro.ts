@@ -199,6 +199,8 @@ export interface LinhaDaFolha {
   valorAntes: number | null;
   /** Contas lançadas à mão no mesmo mês, para a mesma pessoa ou categoria */
   manuais: ContaDaFolha[];
+  /** Contas de férias da pessoa no mesmo mês: a folha traz o mês inteiro, e os dias de férias já estão nelas */
+  ferias?: ContaDaFolha[];
 }
 export interface InformacaoDaFolha { nome: string; valor: number; motivo: string }
 export interface TotaisDaFolha { custo: number; contas: number; informacao: number; diferenca: number }
@@ -206,7 +208,12 @@ export interface PreviaDaFolha { competencia: string; linhas: LinhaDaFolha[]; in
 
 export interface JaLancada { chave: string; valorFolha: number; conta: ContaDaFolha }
 /** Conta a pagar do mês que não veio da folha */
-export interface ContaManual extends ContaDaFolha { tecnicoId: string | null; categoriaId: string | null }
+export interface ContaManual extends ContaDaFolha { tecnicoId: string | null; categoriaId: string | null; /** O nome da categoria: férias e adiantamento salarial se reconhecem por ele */ categoria?: string | null }
+
+/** O adiantamento é parte do salário do mês: sai do que falta pagar, como o salário lançado à mão */
+const ehAdiantamento = (m: ContaManual) => /^adiantamentos? (salaria(l|is)|de salarios?)$/.test(chaveCategoria(m.categoria ?? ""));
+/** As férias trazem o terço e pagam só os dias parados: não se descontam do salário, a pessoa confere */
+const ehFerias = (m: ContaManual) => /^ferias\b/.test(chaveCategoria(m.categoria ?? ""));
 
 export const MOTIVO_PROVISAO = "Provisão: a conta nasce no pagamento.";
 export const MOTIVO_DESLIGADO = "Não vira conta, pela configuração.";
@@ -232,7 +239,8 @@ export function montarPrevia(p: {
     informacoes.set(k, { nome, motivo, valor: soma([atual?.valor ?? 0, valor]) });
   };
 
-  const incluir = (item: ItemFolha, x: { chave: string; valor: number; colaborador?: FotoDoColaborador; pessoas: number; demitidos: number; horasExtras?: number; bonus?: number; manuais: ContaManual[] }) => {
+  const soConta = ({ tecnicoId: _t, categoriaId: _c, categoria: _n, ...m }: ContaManual): ContaDaFolha => m;
+  const incluir = (item: ItemFolha, x: { chave: string; valor: number; colaborador?: FotoDoColaborador; pessoas: number; demitidos: number; horasExtras?: number; bonus?: number; manuais: ContaManual[]; ferias?: ContaManual[] }) => {
     const d = DEFINICAO[item], c = config.itens[item], ja = lancadas.get(x.chave) ?? (x.colaborador && daPessoa.get(x.colaborador.colaboradorId));
     // O item desligado depois de lançado continua à vista com a conta dele
     if (!c.conta && !ja) { informar(d.rotulo, x.valor, MOTIVO_DESLIGADO); return; }
@@ -249,7 +257,8 @@ export function montarPrevia(p: {
       valorFolha: x.valor, valor: reais(Math.max(0, cent(x.valor) - jaPorFora)),
       horasExtras: x.horasExtras ?? 0, bonus: x.bonus ?? 0, pessoas: x.pessoas, demitidos: x.demitidos, ...(admissao && x.colaborador && { admissao: { em: x.colaborador.admitidoEm!, ...admissao } }),
       lancada: ja?.conta ?? null, valorAntes: ja && cent(ja.valorFolha) !== cent(x.valor) ? ja.valorFolha : null,
-      manuais: ja ? [] : x.manuais.map(({ tecnicoId: _t, categoriaId: _c, ...m }) => m),
+      manuais: ja ? [] : x.manuais.map(soConta),
+      ...(!ja && x.ferias?.length && { ferias: x.ferias.map(soConta) }),
     });
   };
 
@@ -261,7 +270,8 @@ export function montarPrevia(p: {
     if (bruto < 0) informar("Descontos", reais(bruto), MOTIVO_DESCONTO);
     incluir(item, {
       chave: `${item}:${f.colaboradorId}`, valor: reais(Math.max(0, bruto)), colaborador: f, pessoas: 1, demitidos: f.demitido ? 1 : 0, horasExtras: f.horasExtras, bonus: f.bonus,
-      manuais: manuais.filter((m) => m.tecnicoId === f.colaboradorId && (!m.categoriaId || deFolha.has(m.categoriaId))),
+      manuais: manuais.filter((m) => m.tecnicoId === f.colaboradorId && (!m.categoriaId || deFolha.has(m.categoriaId) || ehAdiantamento(m))),
+      ferias: manuais.filter((m) => m.tecnicoId === f.colaboradorId && !!m.categoriaId && !deFolha.has(m.categoriaId) && ehFerias(m)),
     });
   }
 
@@ -308,9 +318,10 @@ export const podeLancar = (l: LinhaDaFolha) => !l.lancada;
 /**
  * Vem marcada: a que tem valor e nenhuma conta à mão. Com conta à mão, a pessoa decide se lança a diferença. O salário de
  * quem foi demitido no mês vem desmarcado: o acerto é pago na rescisão (D-42). O de quem foi admitido no meio do mês
- * também: a folha traz o mês inteiro, e o proporcional é conferido antes.
+ * também: a folha traz o mês inteiro, e o proporcional é conferido antes. E o de quem tem férias lançadas no mês: os dias
+ * de férias já foram pagos.
  */
-export const vemMarcada = (l: LinhaDaFolha) => podeLancar(l) && cent(l.valor) > 0 && !l.manuais.length && !(l.colaboradorId && l.demitidos) && !l.admissao;
+export const vemMarcada = (l: LinhaDaFolha) => podeLancar(l) && cent(l.valor) > 0 && !l.manuais.length && !(l.colaboradorId && l.demitidos) && !l.admissao && !l.ferias?.length;
 
 /**
  * O rateio da conta do colaborador: horas extras e bônus nas categorias deles e o resto na categoria da conta. Sem

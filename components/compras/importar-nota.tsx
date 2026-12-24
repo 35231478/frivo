@@ -43,7 +43,7 @@ export function ImportarNota({ de }: { de?: string | null }) {
       const quantos = `${prontos} de ${total} ${total === 1 ? "item" : "itens"}`;
       toast(`NF ${j.nota.numero}/${j.nota.serie} importada: ${quantos} já com produto.`);
       for (const a of (j.avisos ?? []) as string[]) toast(a, "info");
-      router.push(`/estoque/notas/${j.nota.id}${sufixo}`);
+      router.push(`/estoque/notas/${j.nota.id}${sufixo}`); router.refresh();
     } catch {
       setErro({ texto: "Sem conexão. Tente de novo." });
     } finally {

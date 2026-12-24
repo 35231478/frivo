@@ -62,6 +62,22 @@ export function problemaDosItens(itens: readonly ItemContrato[], d: DescontoCont
 }
 
 /**
+ * O contrato que cobra não pode ficar sem o que cobrar: Ativo, ele gera a cobrança de cada período. Sem item (e, sem
+ * item, sem valor), nada saía e ninguém era avisado. Com o faturamento automático ligado, o valor também é exigido. O que
+ * não cobra (aguardando assinatura, suspenso, encerrado) grava sem itens; e o item descrito a R$ 0,00 é a forma de
+ * registrar um contrato ativo sem cobrança (garantia, cortesia). Só confere ao salvar: o que já está gravado não muda.
+ */
+export function problemaDoContratoSemValor(c: { status: string | null | undefined; faturamentoAutomatico?: boolean | null; itens: readonly ItemContrato[]; desconto: DescontoContrato }): { campo: string; erro: string } | null {
+  if (c.status !== "ATIVO") return null;
+  if (!c.itens.length) return { campo: "itens", erro: "Inclua um item com valor: o contrato ativo gera cobrança." };
+  if (!c.faturamentoAutomatico || totaisDoContrato(c.itens, c.desconto).liquido > 0) return null;
+  const semValor = c.itens.findIndex((it) => !(num(it.valorUnitario) > 0));
+  return semValor >= 0
+    ? { campo: `itens.${semValor}.valorUnitario`, erro: "Informe o valor: o faturamento automático está ligado." }
+    : { campo: "desconto", erro: "O desconto zera a cobrança, e o faturamento automático está ligado." };
+}
+
+/**
  * Os itens que a cobrança leva. Contrato com itens: eles. Sem item (contrato de antes, ainda sem o SQL): um item só,
  * com o valor e o serviço da nota do contrato e o texto de sempre ("Contrato N — mensalidade|cobrança").
  */

@@ -1,6 +1,7 @@
 "use client";
 
 import { aVista } from "@/components/ui/a-vista";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ import { filaDaAgendaSchema, type FilaDaAgenda } from "@/lib/calendario/fila-de-
  * Sem Configurações › gerenciar: só leitura.
  */
 export function FilaAgendaClient({ inicial, podeEditar }: { inicial: FilaDaAgenda; podeEditar: boolean }) {
+  const router = useRouter();
   const [folga, setFolga] = useState(String(inicial.folgaMin));
   const [almocoInicio, setAlmocoInicio] = useState(inicial.almocoInicio ?? "");
   const [almocoFim, setAlmocoFim] = useState(inicial.almocoFim ?? "");
@@ -32,6 +34,7 @@ export function FilaAgendaClient({ inicial, podeEditar }: { inicial: FilaDaAgend
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Fila da agenda salva. Vale para as próximas visitas geradas.");
+      router.refresh();
     } catch {
       setMsg("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }
