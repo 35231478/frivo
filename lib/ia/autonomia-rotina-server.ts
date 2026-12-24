@@ -7,11 +7,12 @@
  *  - o que fez fica em ia_uso (origem "ia_automatica"), e aparece em Sua semana como feito pela rotina.
  * Dinheiro, nota, boleto e mensagem ao cliente nunca passam por aqui (o teto deles é 2, no código e no banco).
  */
+import { acertoNaRotina, falhaNaRotina } from "@/lib/rotinas/servidor";
+import { enquantoDerTempo, ficouParaDepois, temTempo } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
-import { soAtivas } from "@/lib/rotinas/servidor";
-import { emFila } from "@/lib/rotinas/fila";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { empresasNoNivel } from "@/lib/ia/autonomia-server";
 import { carregarCronograma, executarCronograma } from "@/lib/pmoc-cronograma-server";
 import { planejarCronograma } from "@/lib/pmoc-cronograma";
@@ -21,16 +22,17 @@ export const ORIGEM_AUTOMATICA = "ia_automatica";
 /** O id do módulo (o mesmo de lib/ia/ferramentas › MODULO_IA, sem importar o registro das ferramentas) */
 const MODULO_IA = "frivoIa";
 
-export interface ResumoRotinaIA { empresas: number; criadas: number; puladas: { empresaId: string; motivo: string }[]; /** O prazo da rodada acabou antes destes planos: a parte seguinte continua */ faltam: number }
+export interface ResumoRotinaIA { empresas: number; criadas: number; puladas: { empresaId: string; motivo: string }[] }
 
-export async function rodarAutonomiaNivel3(agora = new Date(), prazo = Infinity): Promise<ResumoRotinaIA> {
-  const resumo: ResumoRotinaIA = { empresas: 0, criadas: 0, puladas: [], faltam: 0 };
+export async function rodarAutonomiaNivel3(agora = new Date()): Promise<ResumoRotinaIA> {
+  const resumo: ResumoRotinaIA = { empresas: 0, criadas: 0, puladas: [] };
   const noNivel = await empresasNoNivel("gerar_os_pmoc", 3);
-  const ativas = new Set(await soAtivas(noNivel.map((e) => e.empresaId)));
+  const ativas = new Set(await soEmUso(noNivel.map((e) => e.empresaId)));
   for (const { empresaId, atualizadoPor } of noNivel) {
-    if (!ativas.has(empresaId)) { resumo.puladas.push({ empresaId, motivo: "empresa inativa" }); continue; }
+    if (!ativas.has(empresaId)) { resumo.puladas.push({ empresaId, motivo: "empresa inativa ou em somente leitura" }); continue; }
     try {
       if (!(await temModulo(empresaId, MODULO_IA))) { resumo.puladas.push({ empresaId, motivo: "módulo desligado" }); continue; }
+      if (!temTempo()) { ficouParaDepois(); continue; }
       const u = atualizadoPor ? await prisma.usuario.findFirst({
         where: { id: atualizadoPor, empresaId, ativo: true },
         select: { id: true, role: true, perfilAcesso: { select: { permissoes: true, ativo: true, tipo: true } } },
@@ -44,17 +46,17 @@ export async function rodarAutonomiaNivel3(agora = new Date(), prazo = Infinity)
       const feitos: string[] = [];
       let criadas = 0;
       const inicio = Date.now();
-      // Um plano de cada vez (a numeração das OS é da empresa); passou do prazo, a parte seguinte continua
-      resumo.faltam += await emFila(planos, 1, async (p) => {
+      for (const p of enquantoDerTempo(planos)) {
         const c = await carregarCronograma(prisma, p.id, empresaId);
-        if (!c) return;
+        if (!c) continue;
         const plano = planejarCronograma(c.estado, agora);
-        if (!plano.criar.length && !plano.incluir.length) return;
+        if (!plano.criar.length && !plano.incluir.length) continue;
         const r = await executarCronograma(p.id, { empresaId, usuarioId: u.id, podeCancelarOs: false }, "criar", agora);
-        if (!r || (!r.criadas.length && !r.incluidos)) return;
+        if (!r || (!r.criadas.length && !r.incluidos)) continue;
         criadas += r.criadas.length;
         feitos.push(`${p.nome}: ${r.criadas.length}`);
-      }, prazo);
+      }
+      await acertoNaRotina(empresaId);
       if (!feitos.length) continue;
       resumo.criadas += criadas;
       await prisma.iaUso.create({
@@ -67,6 +69,7 @@ export async function rodarAutonomiaNivel3(agora = new Date(), prazo = Infinity)
     } catch (e) {
       console.error("[frivo-ia] rotina do nível 3 falhou na empresa", empresaId, e);
       resumo.puladas.push({ empresaId, motivo: "erro" });
+      await falhaNaRotina(empresaId, e);
     }
   }
   return resumo;

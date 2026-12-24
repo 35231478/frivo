@@ -7,7 +7,8 @@ import { ErroIA, MODELO_IA, custoUsd, type ClienteIA, type RespostaIA, type Uso 
  * servidor quando o modelo recusa, os erros em português e o uso para o registro. O cliente da API é injetável nos
  * testes.
  */
-const TIMEOUT_MS = 40_000;
+/** Duas tentativas cabem no minuto da rota */
+const TIMEOUT_MS = 25_000;
 
 export async function pedirTextoIA(opts: { instrucoes: string; texto: string; cliente?: ClienteIA; maxTokens?: number; recusa: string }): Promise<RespostaIA> {
   if (!opts.cliente && !process.env.ANTHROPIC_API_KEY) throw new ErroIA("IA não configurada.", 503);
@@ -40,12 +41,13 @@ export async function pedirTextoIA(opts: { instrucoes: string; texto: string; cl
     cacheEscrita: resp.usage.cache_creation_input_tokens ?? 0,
   };
   const modelo = resp.model || MODELO_IA;
-  if (resp.stop_reason === "refusal") throw new ErroIA(opts.recusa, 422);
+  const gasto = { uso, modelo, custoUsd: custoUsd(uso, modelo) };
+  if (resp.stop_reason === "refusal") throw new ErroIA(opts.recusa, 422, gasto);
   const texto = resp.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
     .map((b) => b.text)
     .join("\n")
     .trim();
-  if (!texto) throw new ErroIA("A IA não devolveu texto. Tente de novo.", 502);
-  return { resposta: texto, ferramentas: [], uso, modelo, custoUsd: custoUsd(uso, modelo) };
+  if (!texto) throw new ErroIA("A IA não devolveu texto. Tente de novo.", 502, gasto);
+  return { resposta: texto, ferramentas: [], ...gasto };
 }

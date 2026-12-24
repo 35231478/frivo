@@ -1,9 +1,9 @@
 "use client";
 
 import { fraseVazia } from "@/lib/listagem/frase-vazia";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Archive, FileUp, Pencil, Plus, ReceiptText, RotateCcw, Settings2, Star, Trash2, Upload } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
@@ -91,13 +91,25 @@ const simples = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowe
  */
 export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, podeVerDetalhe, hoje, preferencias = null }: ContasFinanceirasViewProps) {
   // Importar o extrato do banco grava (a conciliação): fora do perfil somente leitura (Contador)
-  const podeImportar = podeVerDetalhe && !usePermissoes().somenteLeitura;
+  const importa = podeVerDetalhe && !usePermissoes().somenteLeitura;
+  // O Caixinha não tem banco nem extrato (padrão Conta Azul); o que já importou um continua com o Importar
+  const podeImportar = (c: ContaDaLista) => importa && c.ativo && (c.tipo !== "CAIXINHA" || !!c.conciliacao);
   const router = useRouter();
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<Aba>("ativas");
   const [ordem, setOrdem] = useState<Ordem>(null);
   const [editando, setEditando] = useState<ContaDaLista | "nova" | null>(null);
   const [configurando, setConfigurando] = useState(false);
+
+  // Atalho "?novo=1" (o botão do Painel financeiro sem conta): abre o cadastro uma vez e tira o parâmetro
+  const pathname = usePathname(), params = useSearchParams();
+  const abriuDaUrl = useRef(false);
+  useEffect(() => {
+    if (abriuDaUrl.current || params?.get("novo") !== "1") return;
+    abriuDaUrl.current = true;
+    if (podeEditar) setEditando("nova");
+    router.replace(pathname, { scroll: false });
+  }, [params, pathname, podeEditar, router]);
 
   const ativas = contas.filter((c) => c.ativo);
   const grupos = useMemo(() => saldosPorGrupo(contas), [contas]);
@@ -153,7 +165,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             {podeVerDetalhe && (
               <ItemMenu id={`extrato-${c.id}`} icone={ReceiptText} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}`} dados={{ "data-ver-extrato": c.id }}>Ver extrato</ItemMenu>
             )}
-            {podeImportar && c.ativo && (
+            {podeImportar(c) && (
               <ItemMenu id={`importar-${c.id}`} icone={FileUp} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes&importar=1`} dados={{ "data-importar-menu": c.id }}>Importar extrato</ItemMenu>
             )}
             {podePadrao && (
@@ -257,7 +269,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       : selo;
   };
   /** Extrato bancário: "Importar" abre o detalhe da conta já com a janela de importar */
-  const Importar = ({ c }: { c: ContaDaLista }) => !podeImportar || !c.ativo ? null : (
+  const Importar = ({ c }: { c: ContaDaLista }) => !podeImportar(c) ? null : (
     <Link prefetch={false} href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
       className="alvo-44 inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:underline"><Upload className="w-3.5 h-3.5" aria-hidden /> Importar</Link>
   );

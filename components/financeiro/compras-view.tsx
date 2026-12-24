@@ -11,6 +11,8 @@ import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { VisoesCompras } from "@/components/financeiro/compras-detalhe-view";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
+import { hrefDosRegistros } from "@/lib/relatorios/registros";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface ComprasViewProps extends ComprasPorCategoria {
@@ -28,15 +30,20 @@ export function ComprasView(p: ComprasViewProps) {
   const params = paramsDoPeriodo(p.periodo);
   const series = seriesCompras(p);
   const maior = p.linhas[0];
+  /** As compras de uma categoria (sem ela, de todas) em um mês (sem ele, no período) */
+  const compras = (l: { categoriaId: string | null; nome: string } | null, mes: string | null, medida: string | undefined, v: number, texto: string) => (
+    <NumeroRegistros valor={v} texto={texto}
+      href={hrefDosRegistros({ fonte: "compras", periodo: p.periodo, medida, valor: v, campos: { ...(l && { categoria: l.categoriaId ? l.nome : null }), ...(mes && { mes }) } })} />
+  );
 
   return (
     <div className="space-y-3" data-relatorio-compras>
-      <CabecalhoRelatorio id="compras-categorias" titulo={TITULO_COMPRAS} sub={SUB_COMPRAS} />
+      <CabecalhoRelatorio id="compras-categorias" titulo={TITULO_COMPRAS} sub={SUB_COMPRAS}
+        acoes={<ExportarRelatorio href={(f) => hrefCompras(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-compras>
         <VisoesCompras visao="categorias" navegar={navegar} />
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Data" dica={DICA_DATA_COMPRA} />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefCompras(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-compras>
@@ -78,17 +85,17 @@ export function ComprasView(p: ComprasViewProps) {
                   {p.linhas.map((l) => (
                     <tr key={l.categoriaId ?? "sem"} className="hover:bg-surface-alt/40" data-categoria-compra={l.nome}>
                       <th scope="row" className={`sticky left-0 z-10 bg-white text-left px-3 py-2 max-sm:text-xs ${l.categoriaId ? "font-medium text-ink" : "font-normal text-ink-muted"}`}>{l.nome}</th>
-                      {l.valores.map((v, i) => <td key={i} className={`${celula} text-ink-muted`}>{valor(v)}</td>)}
-                      <td className={`${celula} font-semibold text-ink`}>{valor(l.total)}</td>
-                      <td className={`${celula} text-ink-muted`}>{l.notas}</td>
+                      {l.valores.map((v, i) => <td key={i} className={`${celula} text-ink-muted`}>{compras(l, p.meses[i].mes, "liquido", v, valor(v))}</td>)}
+                      <td className={`${celula} font-semibold text-ink`}>{compras(l, null, "liquido", l.total, valor(l.total))}</td>
+                      <td className={`${celula} text-ink-muted`}>{compras(l, null, undefined, l.notas, String(l.notas))}</td>
                       <td className={`${celula} text-ink-muted`}>{pct(l.percentual)}</td>
                     </tr>
                   ))}
                   <tr className="bg-surface-alt/60 font-semibold" data-categoria-compra="total">
                     <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:text-xs">Total</th>
-                    {p.meses.map((m) => <td key={m.mes} className={celula}>{valor(m.total)}</td>)}
-                    <td className={celula}>{valor(p.total.valor)}</td>
-                    <td className={celula}>{p.total.notas}</td>
+                    {p.meses.map((m) => <td key={m.mes} className={celula}>{compras(null, m.mes, "liquido", m.total, valor(m.total))}</td>)}
+                    <td className={celula}>{compras(null, null, "liquido", p.total.valor, valor(p.total.valor))}</td>
+                    <td className={celula}>{compras(null, null, undefined, p.total.notas, String(p.total.notas))}</td>
                     <td className={celula}>100,0%</td>
                   </tr>
                 </tbody>

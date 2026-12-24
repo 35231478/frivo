@@ -118,7 +118,7 @@ describe("Clientes desta tabela, no editor da tabela de preços", () => {
     await clicar(botao("Salvar"));
     const ordem = chamadas.filter((c) => c.metodo !== "GET").map((c) => `${c.metodo} ${c.url}`);
     expect(ordem).toEqual(["PATCH /api/cadastros/tabelas-preco/tb1", "PUT /api/cadastros/tabelas-preco/tb1/clientes"]);
-    expect(enviados("PUT", "/clientes")[0].corpo).toEqual({ clienteIds: ["c-anexo", "c-shop"] });
+    expect(enviados("PUT", "/clientes")[0].corpo).toEqual({ clienteIds: ["c-anexo", "c-shop"], clienteIdsAntes: ["c-hosp", "c-anexo"] });
   });
 
   it("sem mudança nos clientes, o Salvar não chama o PUT", async () => {

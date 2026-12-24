@@ -102,6 +102,8 @@ async function apagar(empresaId: string) {
   await prisma.qrcode.deleteMany({ where: { empresaId, equipamento: { unidade: { clienteId: { in: clientes } } } } });
   await prisma.equipamento.deleteMany({ where: { empresaId, unidade: { clienteId: { in: clientes } } } });
   await prisma.unidade.deleteMany({ where: { empresaId, clienteId: { in: clientes } } });
+  // A obra do servicos.ts é do cliente do robô
+  await prisma.projeto.deleteMany({ where: { empresaId, clienteId: { in: clientes } } });
   await prisma.cliente.deleteMany({ where: { id: { in: clientes } } });
   await prisma.tecnico.updateMany({ where: { id: { in: ts } }, data: { veiculoId: null } });
   await prisma.veiculo.updateMany({ where: { empresaId, placa: { startsWith: "RBD" } }, data: { responsavelId: null, equipeId: null } });

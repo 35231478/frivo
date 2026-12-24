@@ -20,7 +20,7 @@ const GUARDAS: Record<string, string> = {
   exigirConciliar: "lib/financeiro/conciliacao-permissao-server", exigirCusto: "lib/projetos/rotas-planilha", exigirDonoDoFrivo: "lib/empresa/guarda-dono",
   exigirExportacao: "lib/importacao/rotas", exigirFotosProduto: "lib/produtos/fotos-server", exigirImportacao: "lib/importacao/rotas",
   exigirImportarFotos: "lib/importacao/rotas", exigirImportarLancamentos: "lib/importacao/lancamentos-rotas", exigirLocal: "lib/localizacoes/anexos-server",
-  exigirLotes: "lib/importacao/lotes-rotas", exigirNotaRecebida: "lib/permissoes-server", exigirObraEOs: "lib/projetos/rotas-os",
+  exigirLotes: "lib/importacao/lotes-rotas", exigirNotaRecebida: "lib/permissoes-server", exigirDespesasCampo: "lib/permissoes-server", exigirObraEOs: "lib/projetos/rotas-os",
   exigirOcorrencias: "lib/ocorrencias/api-server", exigirPlanilha: "lib/projetos/rotas-planilha", guardaDaAssinatura: "lib/assinatura/rotas",
   guardaDeDocumentos: "lib/documentos/documentos-rotas", guardaDeEnvio: "lib/documentacao/pacote-rotas", guardaDoAceite: "lib/os/aceite-rotas",
   guardaDoAgendador: "lib/relatorios/agendador-rotas", guardaDoDono: "lib/anotacoes/guarda", guardaDoEnvio: "lib/relatorio-envio/rotas",
@@ -29,7 +29,7 @@ const GUARDAS: Record<string, string> = {
   ladosDaPosicao: "lib/financeiro/posicao-contas-server", ladosDasBaixas: "lib/financeiro/baixas-server", podeAbrirRelatorio: "lib/financeiro/relatorios",
   podeCotarPedido: "lib/compras/cotacao", podeEditarPedido: "lib/compras/pedido", podeEnviarPedido: "lib/compras/pedido",
   podeSolicitarCompraDoOrcamento: "lib/orcamentos/compra-faltantes-server", podeVerPedido: "lib/compras/pedido", podeVincularNf: "lib/compras/pedido",
-  portaIaOrcamento: "lib/ia/orcamento/rota", previaExclusao: "lib/exclusao/servidor", excluirRegistro: "lib/exclusao/servidor", quemAbreRelatorio: "lib/relatorios/rota",
+  portaIaOrcamento: "lib/ia/orcamento/rota", portaVersoes: "lib/orcamentos/versoes-server", previaExclusao: "lib/exclusao/servidor", excluirRegistro: "lib/exclusao/servidor", quemAbreRelatorio: "lib/relatorios/rota",
   quemPersonaliza: "lib/financeiro/relatorios-personalizados-server", relatoriosVisiveis: "lib/financeiro/relatorios",
   responderPrevia: "lib/nfe/previa-nfe-rota", rotaExcluir: "lib/cadastros/rotas", rotaImpacto: "lib/cadastros/rotas", rotaLote: "lib/financeiro/lote-rota",
   rotasColecao: "lib/cadastros/rotas", rotasItem: "lib/cadastros/rotas", sessaoDaContagem: "lib/estoque/contagem-api", sessaoPlano: "lib/financeiro/plano-categorias-rotas",
@@ -46,6 +46,7 @@ const SEM_PERMISSAO: Record<string, string> = {
   "/api/auth/*": "entrada no sistema",
   "/api/portal-auth/*": "entrada no portal do cliente",
   "/api/portal/definir-senha": "entrada no portal, por token",
+  "/api/portal/definir-senha/novo-convite": "entrada no portal, por token",
   "/api/portal/esqueci-senha": "entrada no portal",
   "/api/publico/*": "link público, por token",
   "/api/qr/[token]/chamado": "chamado pelo QR code, por token",
@@ -60,6 +61,7 @@ const SEM_PERMISSAO: Record<string, string> = {
   "/api/recentes": PESSOA,
   "/api/notificacoes": PESSOA,
   "/api/alertas/lidos": PESSOA,
+  "/api/alertas/dispensados": PESSOA,
   "/api/alertas": "o sino: cada aviso confere a permissão em lib/alertas",
   "/api/busca": "a busca: cada grupo confere a permissão em lib/busca",
   "/api/ia/chat": "o chat: cada ferramenta confere a permissão em lib/ia/ferramentas",
@@ -103,7 +105,7 @@ const DIRETA = cita(["exigirPermissao", "exigirAlgumaPermissao", "pode"]);
 const PELA_GUARDA = cita(Object.keys(GUARDAS));
 const DO_PORTAL = cita(Object.keys(GUARDAS_PORTAL));
 /** Tarefas agendadas: responderRotina confere o segredo; as que não a usam citam CRON_SECRET */
-const DO_AGENDADOR = /\bresponderRotina\(|\bresponderEmPartes\(|\bCRON_SECRET\b/;
+const DO_AGENDADOR = /\bresponderRotina\(|\bCRON_SECRET\b/;
 
 /** Os métodos sem guarda de uma rota */
 export function semGuarda(rota: string, codigo: string): string[] {

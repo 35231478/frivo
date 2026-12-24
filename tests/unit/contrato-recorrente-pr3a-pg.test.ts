@@ -270,31 +270,6 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     await prisma.contrato.update({ where: { id: d.id }, data: { status: "ENCERRADO" } });
   });
 
-  it("muitos contratos: para no prazo, a parte seguinte continua e não repete o que a rodada já tratou", async () => {
-    const { rodarFaturamentoContratos } = await import("@/lib/faturamento/rotina-contratos-server");
-    const cts = [];
-    for (let i = 0; i < 3; i++) cts.push(await criar({ clienteId: "c7", diaFaturamento: 15, faturamentoAutomatico: true }));
-    const ids = cts.map((c) => c.id);
-    email.resposta = { ok: true };
-    const faturas = () => prisma.medicao.count({ where: { contratoId: { in: ids } } });
-    const mensagens = async () => { const m = await prisma.medicao.findMany({ where: { contratoId: { in: ids } }, select: { id: true } }); return email.enviados.filter((x) => m.some((y: any) => y.id === x)).length; };
-    em("2026-11-17T11:23:00.000Z");
-    const desde = new Date();
-    const semTempo = await rodarFaturamentoContratos({ prazo: Date.now() - 1, desde });
-    expect([semTempo.novas, semTempo.processadas, semTempo.faltam >= 3, await faturas()]).toEqual([3, 0, true, 0]);
-    // A parte seguinte pega as três: uma fatura e uma mensagem de cada
-    em("2026-11-17T11:27:00.000Z");
-    const segunda = await rodarFaturamentoContratos({ desde });
-    expect([segunda.novas, segunda.faltam, await faturas(), await mensagens()]).toEqual([0, 0, 3, 3]);
-    // Continuam abertas (esperam o cliente aprovar), mas não voltam nesta rodada; no dia seguinte, voltam
-    expect((await rodarFaturamentoContratos({ desde })).processadas).toBe(0);
-    em("2026-11-18T11:23:00.000Z");
-    // (o banco grava a hora do relógio, não a do teste: "amanhã" fica bem à frente)
-    expect((await rodarFaturamentoContratos({ desde: new Date("2100-01-01T00:00:00Z") })).processadas).toBeGreaterThanOrEqual(3);
-    expect([await faturas(), await mensagens()]).toEqual([3, 3]);
-    await prisma.contrato.updateMany({ where: { id: { in: ids } }, data: { status: "ENCERRADO" } });
-  });
-
   it("aprovação do cliente: manda por e-mail e espera; o cliente aprova pelo link; a rodada seguinte conclui. E-mail que não sai vira pendência no sino; medição cancelada encerra", async () => {
     const b = await criar({ clienteId: "c7", diaFaturamento: 20, faturamentoAutomatico: true });
     const c = await criar({ clienteId: "c8", diaFaturamento: 20, faturamentoAutomatico: true });

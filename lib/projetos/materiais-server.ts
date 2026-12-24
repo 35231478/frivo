@@ -32,10 +32,10 @@ import {
 type Db = Prisma.TransactionClient | typeof prisma;
 
 /** A OS em que ainda se reserva material (a fila de separação usa a mesma regra) */
-const STATUS_OS_FECHADA = ["CONCLUIDA", "CANCELADA"];
+export const STATUS_OS_FECHADA = ["CONCLUIDA", "CANCELADA"];
 
 /** As OS da obra (com a etapa) */
-async function osDaObraComEtapa(db: Db, empresaId: string, projetoId: string) {
+export async function osDaObraComEtapa(db: Db, empresaId: string, projetoId: string) {
   const l = await db.projetoOs.findMany({
     where: { projetoId, empresaId, ordemServicoId: { not: null } },
     select: { etapaId: true, dataPrevista: true, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true } } },
@@ -342,61 +342,65 @@ export async function solicitarCompraDaObra(empresaId: string, quem: QuemFez, pr
  * separação de sempre: aparece na OS e no "O que levar" do técnico, o uso em campo abate a reserva, a sobra volta pela
  * devolução, e desfazer é na própria separação da OS. Saldo que não cobre não trava (volta o aviso, como na separação).
  */
-export async function reservarParaObra(empresaId: string, projetoId: string, quem: QuemFez, d: { produtoId: string; ordemServicoId: string; quantidade: number }) {
+export async function reservarParaObra(empresaId: string, projetoId: string, quem: QuemFez, d: ReservaDaObra) {
   try {
-    return await prisma.$transaction(async (tx) => {
-      const obra = await tx.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true, numero: true, ativo: true } });
-      if (!obra) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
-      if (!obra.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
-      const vinc = await tx.projetoOs.findFirst({
-        where: { projetoId, empresaId, ordemServicoId: d.ordemServicoId },
-        select: { etapa: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true } } },
-      });
-      if (!vinc?.ordemServico) throw new ErroProjeto("ordemServicoId", "A OS não é desta obra.", 404);
-      if (STATUS_OS_FECHADA.includes(vinc.ordemServico.status)) throw new ErroProjeto("ordemServicoId", "A OS já foi concluída ou cancelada.", 409);
-      const osId = vinc.ordemServico.id;
-      const produto = await tx.produto.findFirst({ where: { id: d.produtoId, empresaId }, select: { id: true, nome: true, unidade: true, controlaEstoque: true } });
-      if (!produto) throw new ErroProjeto("produtoId", "Produto não encontrado. Atualize a página.", 404);
-      if (!produto.controlaEstoque) throw new ErroProjeto("produtoId", "O produto não controla estoque: não há o que reservar.", 400);
-      // Uma trava por OS: duas reservas juntas não criam dois itens "Materiais da obra"
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reserva-obra:${osId}`}))`;
-      const descricao = descricaoItemMateriais(obra.numero);
-      let item = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: osId, descricao, servicoId: null, produtoId: null, materialId: null }, select: { id: true } });
-      if (!item) {
-        const ultimo = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: osId }, orderBy: { ordem: "desc" }, select: { ordem: true } });
-        item = await tx.osItemOrcamento.create({
-          data: { ordemServicoId: osId, tipo: "SERVICO", descricao, quantidade: 1, valorUnitario: 0, valorTotal: 0, valorBase: 0, valorManual: true, ordem: (ultimo?.ordem ?? -1) + 1 },
-          select: { id: true },
-        });
-      }
-      // O material deste produto no item, ainda separável (o devolvido ou consumido fica como está: nasce outro)
-      let mat = await tx.osMaterial.findFirst({
-        where: { osItemId: item.id, produtoId: produto.id, OR: [{ estadoSeparacao: null }, { estadoSeparacao: "SEPARADO" }] },
-        select: { id: true, quantidade: true, quantidadeSeparada: true },
-      });
-      if (!mat) {
-        const custo = (await custosMedios(empresaId, [produto.id], tx)).get(produto.id) ?? null;
-        const ordem = await tx.osMaterial.count({ where: { osItemId: item.id } });
-        mat = await tx.osMaterial.create({
-          data: {
-            ordemServicoId: osId, osItemId: item.id, produtoId: produto.id, descricao: produto.nome, unidade: produto.unidade || "un", comportamento: "INCLUSO_NO_SERVICO",
-            quantidade: 0, valorVendaUnit: 0, custoUnit: custo, origem: "AVULSO", ordem,
-          },
-          select: { id: true, quantidade: true, quantidadeSeparada: true },
-        });
-      }
-      const alvo = arred(Number(mat.quantidadeSeparada) + d.quantidade);
-      await tx.osMaterial.update({ where: { id: mat.id }, data: { quantidade: arred(Math.max(Number(mat.quantidade), alvo)) } });
-      const feito = await separarNaTransacao(tx, empresaId, osId, quem.usuarioId, [{ id: mat.id, quantidade: alvo }]);
-      const numeroOs = vinc.ordemServico.chamadoNumero ?? vinc.ordemServico.numero;
-      await registrar(tx, empresaId, projetoId, quem, "MATERIAL_RESERVADO",
-        `${String(d.quantidade).replace(".", ",")} ${produto.unidade || "un"} de ${produto.nome} para a OS ${numeroOs}${vinc.etapa ? ` (${vinc.etapa.nome})` : ""}`);
-      return { avisos: feito?.avisos ?? [], os: { id: osId, numero: numeroOs } };
-    }, { timeout: 60_000, maxWait: 20_000 });
+    return await prisma.$transaction((tx) => reservarNaTransacao(tx, empresaId, projetoId, quem, d), { timeout: 60_000, maxWait: 20_000 });
   } catch (e) {
     if (e instanceof ErroSeparacao) throw new ErroProjeto("quantidade", e.message, 400);
     throw e;
   }
+}
+export interface ReservaDaObra { produtoId: string; ordemServicoId: string; quantidade: number }
+
+/** A mesma reserva dentro de uma transação já aberta (D-55: a etapa inteira de uma vez) */
+export async function reservarNaTransacao(tx: Prisma.TransactionClient, empresaId: string, projetoId: string, quem: QuemFez, d: ReservaDaObra) {
+  const obra = await tx.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true, numero: true, ativo: true } });
+  if (!obra) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  if (!obra.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
+  const vinc = await tx.projetoOs.findFirst({
+    where: { projetoId, empresaId, ordemServicoId: d.ordemServicoId },
+    select: { etapa: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true } } },
+  });
+  if (!vinc?.ordemServico) throw new ErroProjeto("ordemServicoId", "A OS não é desta obra.", 404);
+  if (STATUS_OS_FECHADA.includes(vinc.ordemServico.status)) throw new ErroProjeto("ordemServicoId", "A OS já foi concluída ou cancelada.", 409);
+  const osId = vinc.ordemServico.id;
+  const produto = await tx.produto.findFirst({ where: { id: d.produtoId, empresaId }, select: { id: true, nome: true, unidade: true, controlaEstoque: true } });
+  if (!produto) throw new ErroProjeto("produtoId", "Produto não encontrado. Atualize a página.", 404);
+  if (!produto.controlaEstoque) throw new ErroProjeto("produtoId", "O produto não controla estoque: não há o que reservar.", 400);
+  // Uma trava por OS: duas reservas juntas não criam dois itens "Materiais da obra"
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reserva-obra:${osId}`}))`;
+  const descricao = descricaoItemMateriais(obra.numero);
+  let item = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: osId, descricao, servicoId: null, produtoId: null, materialId: null }, select: { id: true } });
+  if (!item) {
+    const ultimo = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: osId }, orderBy: { ordem: "desc" }, select: { ordem: true } });
+    item = await tx.osItemOrcamento.create({
+      data: { ordemServicoId: osId, tipo: "SERVICO", descricao, quantidade: 1, valorUnitario: 0, valorTotal: 0, valorBase: 0, valorManual: true, ordem: (ultimo?.ordem ?? -1) + 1 },
+      select: { id: true },
+    });
+  }
+  // O material deste produto no item, ainda separável (o devolvido ou consumido fica como está: nasce outro)
+  let mat = await tx.osMaterial.findFirst({
+    where: { osItemId: item.id, produtoId: produto.id, OR: [{ estadoSeparacao: null }, { estadoSeparacao: "SEPARADO" }] },
+    select: { id: true, quantidade: true, quantidadeSeparada: true },
+  });
+  if (!mat) {
+    const custo = (await custosMedios(empresaId, [produto.id], tx)).get(produto.id) ?? null;
+    const ordem = await tx.osMaterial.count({ where: { osItemId: item.id } });
+    mat = await tx.osMaterial.create({
+      data: {
+        ordemServicoId: osId, osItemId: item.id, produtoId: produto.id, descricao: produto.nome, unidade: produto.unidade || "un", comportamento: "INCLUSO_NO_SERVICO",
+        quantidade: 0, valorVendaUnit: 0, custoUnit: custo, origem: "AVULSO", ordem,
+      },
+      select: { id: true, quantidade: true, quantidadeSeparada: true },
+    });
+  }
+  const alvo = arred(Number(mat.quantidadeSeparada) + d.quantidade);
+  await tx.osMaterial.update({ where: { id: mat.id }, data: { quantidade: arred(Math.max(Number(mat.quantidade), alvo)) } });
+  const feito = await separarNaTransacao(tx, empresaId, osId, quem.usuarioId, [{ id: mat.id, quantidade: alvo }]);
+  const numeroOs = vinc.ordemServico.chamadoNumero ?? vinc.ordemServico.numero;
+  await registrar(tx, empresaId, projetoId, quem, "MATERIAL_RESERVADO",
+    `${String(d.quantidade).replace(".", ",")} ${produto.unidade || "un"} de ${produto.nome} para a OS ${numeroOs}${vinc.etapa ? ` (${vinc.etapa.nome})` : ""}`);
+  return { avisos: feito?.avisos ?? [], os: { id: osId, numero: numeroOs } };
 }
 
 /* ───────── A nota de compra ligada à obra ───────── */

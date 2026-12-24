@@ -9,8 +9,9 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { comEscopo, soProprios } from "@/lib/escopo/proprios";
-import { dataBR, diaBR, ehTecnico, escopoOs, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
+import { dataBR, diaBR, ehTecnico, escopoOs, escopoOsDaFicha, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
 import { porNome } from "@/lib/ia/nomes-server";
+import { semAcento } from "@/lib/ia/entender";
 import { acharEquipamentosIA, lugarDoEquipamento, rotuloEquipamento } from "@/lib/ia/achar-equipamento-server";
 import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
 import { pessoasDoDia } from "@/lib/operacao/pessoas-do-dia-server";
@@ -59,6 +60,8 @@ async function faltaConferir(ctx: ContextoIA) {
   if (ehTecnico(ctx)) return { erro: "A conferência é do escritório." };
   const quem = quemDe(ctx), agora = ctx.agora ?? new Date();
   const todo = escopoDoSino({ permissoes: ctx.permissoes, role: ctx.role, restrito: false });
+  // Sem acesso a nenhuma das filas, "nada a conferir" seria mentira
+  if (!A_CONFERIR.some((id) => todo[escopoDoItem(id)])) return { erro: "O perfil não dá acesso a nenhuma conferência." };
   const usados = new Set<string>(A_CONFERIR.map(escopoDoItem));
   // Só o que é conferência: o resto do sino nem é contado
   const escopo = Object.fromEntries(Object.entries(todo).map(([k, v]) => [k, v && usados.has(k)])) as unknown as EscopoDoSino;
@@ -79,7 +82,7 @@ async function faltaConferir(ctx: ContextoIA) {
 
 /* ───────── histórico de um equipamento ───────── */
 
-async function historicoDoEquipamento(i: { equipamento: string }, ctx: ContextoIA) {
+async function historicoDoEquipamento(i: { equipamento: string; servico?: string }, ctx: ContextoIA) {
   const achados = await acharEquipamentosIA(i.equipamento, ctx.empresaId);
   if (!achados.length) return { encontrado: false, mensagem: `Nenhum equipamento com "${t(i.equipamento, 80)}".` };
   if (achados.length > 1) {
@@ -89,9 +92,12 @@ async function historicoDoEquipamento(i: { equipamento: string }, ctx: ContextoI
     };
   }
   const e = achados[0];
-  const eventos = await carregarHistoricoEquipamento(ctx.empresaId, e.id, escopoOs(ctx));
+  const eventos = await carregarHistoricoEquipamento(ctx.empresaId, e.id, escopoOsDaFicha(ctx));
   const veOs = podeCtx(ctx, "ordens");
-  const itens: ItemListaIA[] = [...eventos].sort((a, b) => b.data.localeCompare(a.data)).map((x) => ({
+  // "Quando foi a última limpeza": só os atendimentos concluídos que dizem o serviço (no título, no tipo ou no resumo)
+  const pedido = i.servico ? semAcento(i.servico.trim().toLowerCase()) : null;
+  const doServico = pedido ? eventos.filter((x) => x.status === "CONCLUIDA" && semAcento([x.titulo, x.tipoServico?.nome, x.resumo].filter(Boolean).join(" ").toLowerCase()).includes(pedido)) : eventos;
+  const itens: ItemListaIA[] = [...doServico].sort((a, b) => b.data.localeCompare(a.data)).map((x) => ({
     rotulo: `${x.os.numero} · ${t(x.titulo, 80)}`,
     detalhe: [
       diaBR(chaveDiaBR(new Date(x.data))), x.origemStatus === "OS" ? LABELS_STATUS_OS[x.status] ?? x.status : ROTULO_ESTADO_ATIVIDADE[x.status as keyof typeof ROTULO_ESTADO_ATIVIDADE] ?? x.status,
@@ -100,7 +106,7 @@ async function historicoDoEquipamento(i: { equipamento: string }, ctx: ContextoI
     href: veOs ? `/ordens/${x.os.id}` : `/equipamentos/${e.id}`,
   }));
   const cab = { equipamento: rotuloEquipamento(e), lugar: lugarDoEquipamento(e) };
-  if (!itens.length) return { encontrado: false, mensagem: `Nenhum atendimento registrado em ${cab.equipamento}, ${cab.lugar}.`, listas: [lista(cab.equipamento, `/equipamentos/${e.id}`, 0, [], 0)] };
+  if (!itens.length) return { encontrado: false, mensagem: `Nenhum atendimento ${pedido ? `concluído com "${t(i.servico, 80)}"` : "registrado"} em ${cab.equipamento}, ${cab.lugar}.`, listas: [lista(cab.equipamento, `/equipamentos/${e.id}`, 0, [], 0)] };
   return { ...cab, ...lista(`Histórico: ${cab.equipamento}`, `/equipamentos/${e.id}`, itens.length, itens, 10, undefined, ["atendimento", "atendimentos"]) };
 }
 
@@ -148,9 +154,9 @@ export const FERRAMENTAS_OPERACAO: Ferramenta[] = [
   },
   {
     nome: "historico_equipamento",
-    descricao: "O que já foi feito em UM equipamento: cada atendimento com a OS, o dia, quem fez e o resumo. Aceita o nome falado, com o lugar e o cliente (\"split da UTI do hospital\"), a série ou o patrimônio.",
-    entrada: z.object({ equipamento: textoCurto(160) }).strict(),
-    schema: objeto({ equipamento: { type: "string", description: "Como a pessoa chamou o equipamento, com o lugar e o cliente se ela disse" } }, ["equipamento"]),
+    descricao: "O que já foi feito em UM equipamento: cada atendimento com a OS, o dia, quem fez e o resumo. Aceita o nome falado, com o lugar e o cliente (\"split da UTI do hospital\"), a série ou o patrimônio. `servico`: só os concluídos desse serviço (\"última limpeza\"), do mais recente ao mais antigo.",
+    entrada: z.object({ equipamento: textoCurto(160), servico: textoCurto(60).optional() }).strict(),
+    schema: objeto({ equipamento: { type: "string" }, servico: { type: "string" } }, ["equipamento"]),
     exige: [["equipamentos", "visualizar"]],
     executar: historicoDoEquipamento,
   },

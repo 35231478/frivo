@@ -253,8 +253,8 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
     // Contratos PR2b: + o e-mail com os detalhes da cobrança no dia escolhido (nenhuma OS)
     // FX-27: os cinco passos rodam cada um por si; se algum falhar, a rodada responde 500 com o nome dele
     expect([...cron.matchAll(/await passo\("(\w+)"/g)].map((m) => m[1])).toEqual(["horizonte", "recorrentes", "faturamento", "detalhes", "faturarMes"]);
-    // Rotinas (#1361): a resposta sai por responderEmPartes (com ok: true; o 500 com o passo vem do "Passos com erro")
-    expect(cron).toMatch(/return \{ horizonte, recorrentes, \.\.\.\(faturamento as object\), detalhes, \.\.\.\(faturarMes as object\), faltam: 0 \}/);
+    // Rotinas (#1361): a resposta sai por responderRotina (com ok: true; o 500 com o passo vem do "Passos com erro")
+    expect(cron).toMatch(/return \{ horizonte, recorrentes, \.\.\.\(faturamento as object\), detalhes, \.\.\.\(faturarMes as object\) \}/);
   });
 
   it("OP M12: o calendário não tem diálogo próprio de Nova OS; o dia leva à Nova OS completa", () => {

@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
-import { AlertCircle, Check, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 import { SENHA_MINIMA, problemaSenha } from "@/lib/acesso/senha";
 import { RequisitosSenha } from "@/components/auth/requisitos-senha";
 import { FormField } from "@/components/ui/form-field";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 
@@ -21,6 +22,8 @@ export function DefinirSenhaForm() {
   // convite (Configurações › Usuários) ou recuperação ("Esqueci minha senha"): muda só o texto
   const [usuario, setUsuario] = useState<{ nome: string; email: string; finalidade?: Finalidade } | null>(null);
   const [erroLink, setErroLink] = useState("");
+  // Não deu para conferir (sem conexão ou o servidor fora): o link pode estar bom, então a saída é tentar de novo
+  const [semResposta, setSemResposta] = useState(false);
   const [finalidadeErro, setFinalidadeErro] = useState<Finalidade>("convite");
   const [senha, setSenha] = useState("");
   const [confirmar, setConfirmar] = useState("");
@@ -29,17 +32,20 @@ export function DefinirSenhaForm() {
   const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
 
-  useEffect(() => {
+  const conferir = useCallback(() => {
     if (!token) { setErroLink("Link inválido. Peça um novo convite ao administrador."); setConferindo(false); return; }
+    setConferindo(true); setErroLink(""); setSemResposta(false);
     fetch(`/api/publico/definir-senha?token=${encodeURIComponent(token)}`)
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (r.ok) setUsuario(d);
+        else if (r.status >= 500) { setErroLink("Não foi possível conferir o link. Tente de novo."); setSemResposta(true); }
         else { setErroLink(d.erro ?? "Link inválido."); if (d.finalidade === "recuperacao") setFinalidadeErro("recuperacao"); }
       })
-      .catch(() => setErroLink("Sem conexão. Tente de novo."))
+      .catch(() => { setErroLink("Sem conexão. Tente de novo."); setSemResposta(true); })
       .finally(() => setConferindo(false));
   }, [token]);
+  useEffect(() => { conferir(); }, [conferir]);
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
@@ -63,8 +69,12 @@ export function DefinirSenhaForm() {
     <div className="space-y-3">
       <h2 className="text-xl font-bold text-ink">{finalidadeErro === "recuperacao" ? "Criar nova senha" : "Definir senha"}</h2>
       <p role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2.5 flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /> {erroLink}</p>
-      {finalidadeErro === "recuperacao" && (
-        <Link href="/esqueci-senha" className="inline-block text-sm font-semibold text-primary-600 hover:text-primary-700">Pedir um novo link</Link>
+      {semResposta ? <Button type="button" variant="secondary" onClick={conferir}><RefreshCw className="w-4 h-4" /> Tentar de novo</Button> : (
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
+          {finalidadeErro === "recuperacao" && <Link href="/esqueci-senha" className="text-primary-600 hover:text-primary-700">Pedir um novo link</Link>}
+          {/* Quem já criou a senha e abre o link de novo entra por aqui */}
+          <Link href="/login" className="text-primary-600 hover:text-primary-700">Voltar para o login</Link>
+        </div>
       )}
     </div>
   );

@@ -15,6 +15,7 @@ import { z } from "zod";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, hojeDiaCivil, inicioDiaBR } from "@/lib/fuso";
 import { arred, CASAS, numeroBr, temAteTresCasas } from "@/lib/estoque/regras";
 import { totalDaConta } from "@/lib/arredondar";
+import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 
 export type SituacaoContagem = "ABERTA" | "CONFERENCIA" | "APROVADA" | "CANCELADA";
 export const SITUACOES_CONTAGEM: readonly SituacaoContagem[] = ["ABERTA", "CONFERENCIA", "APROVADA", "CANCELADA"];
@@ -110,6 +111,8 @@ export const lancamentoContagemSchema = z.object({
 }).strict();
 export const registrarContagemSchema = z.object({
   itens: z.array(lancamentoContagemSchema).min(1, "Nada para gravar.").max(200, "No máximo 200 itens por vez."),
+  /** A hora do aparelho no envio: com ela o servidor acerta a de cada item, mesmo com o relógio do celular errado */
+  agora: z.string().datetime({ offset: true }).optional(),
 }).strict();
 export type LancamentoContagem = z.infer<typeof lancamentoContagemSchema>;
 
@@ -171,6 +174,15 @@ export const planilhaDoResumo = (linhas: readonly LinhaDoResumo[]): (string | nu
   ["Código", "Produto", "Unidade", "Quantidade inicial", "Quantidade inventariada", "Ajuste", "Valor (R$)", "Situação"],
   ...linhas.map((l) => [l.codigo ?? "", l.nome, l.unidade, l.quantidade == null ? "" : l.saldoSistema ?? 0, l.quantidade ?? "", l.diferenca ?? "", l.valor ?? "", situacaoDoAjuste(l)]),
 ];
+
+/**
+ * Os itens com a hora acertada pelo relógio do servidor: o que vale é há quanto tempo foi contado, e isso os dois horários
+ * do mesmo aparelho dizem certo (a regra do app: lib/tecnico/aviso-cliente, horarioDoToque).
+ */
+export function comHoraAcertada(itens: LancamentoContagem[], agoraAparelho: string | undefined, agora = new Date()): LancamentoContagem[] {
+  if (!agoraAparelho) return itens;
+  return itens.map((i) => (i.contadoEm ? { ...i, contadoEm: horarioDoToque(i.contadoEm, agora.getTime(), agoraAparelho).registradoEm.toISOString() } : i));
+}
 
 /** A hora em que foi contado: a do aparelho, se cabe entre a abertura da contagem e agora; senão, agora. */
 export function horaDaContagem(contadoEm: string | undefined, abertaEm: Date, agora = new Date()): Date {

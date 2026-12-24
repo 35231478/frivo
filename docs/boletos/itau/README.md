@@ -79,7 +79,11 @@ Instruções (`PATCH`, corpo como na coleção):
    `openssl req -new -subj "/CN=CLIENT_ID/OU=EMPRESA/L=CIDADE/ST=UF/C=BR" -out itau.csr -nodes -sha512 -newkey rsa:2048 -keyout itau.key`.
 2. Enviar o `.csr` com o token temporário (7 dias) para `.../certificado/solicitacao`.
 3. A resposta traz o **Client Secret** na primeira linha e o **certificado** (vale 1 ano) depois.
-4. No Frivo, enviar o `.crt` e o `.key` e colar o Client Secret. Tudo é cifrado por empresa (`lib/crypto`) e nunca
+4. **Renovar** (certificado ainda em dia, mesmo Client ID): o mesmo pedido vai para `.../certificado/renovacao`, com o
+   certificado atual na conexão. Se o banco recusar por ali, o Frivo segue pela `solicitacao` com o mesmo token. A
+   coleção não diz se a renovação devolve o Client Secret: sem ele, o de antes continua.
+5. A resposta é lida em texto (como no guia) ou em JSON. O token temporário vale uma vez só: a leitura não pode perdê-lo.
+6. No Frivo, enviar o `.crt` e o `.key` e colar o Client Secret. Tudo é cifrado por empresa (`lib/crypto`) e nunca
    volta para a tela.
 
 ## Aviso de pagamento (webhook v3)
@@ -123,9 +127,10 @@ No Frivo:
   `numero_linha_digitavel`, `codigo_barras`, `numero_nosso_numero`, `situacao_geral_boleto`; `pagamentos_cobranca`)
   e os da listagem (camelCase). A linha digitável e o código de barras saem um do outro quando só um vem. A situação
   é lida por palavra:
-  - "PAGA" ou "LIQUIDADA" = pago;
+  - "PAGO", "PAGA" ou "LIQUIDADA" = pago;
+  - "AGUARDANDO PAGAMENTO" ou "emPagamento" = em aberto (o dinheiro ainda não entrou);
   - "BAIXADA" = cancelado;
-  - "VENCIDA" = vencido;
+  - "VENCIDA" = em aberto (o cliente ainda paga, com multa e juros, e a conferência segue);
   - "EM ABERTO" = em aberto.
 
   Confirmar com o primeiro boleto de teste (Validação) e o primeiro de produção.

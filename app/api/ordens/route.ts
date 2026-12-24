@@ -1,5 +1,6 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { buscaDaOs } from "@/lib/listas/busca-os";
+import { donosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { servicoAnterior } from "@/lib/garantia/servidor";
 import { historicoCortesia, lerMotivoCortesia, motivoNaoMarcarGarantia } from "@/lib/garantia/regras";
@@ -15,6 +16,7 @@ import { confirmarRetorno, ErroRetornoFechado, travarRetornoAberto } from "@/lib
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { Prioridade, StatusOS } from "@prisma/client";
 import { daLista } from "@/lib/listagem/valor-do-endereco";
+import { erroClienteInativo } from "@/lib/clientes/cliente-inativo-server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { equipamentosDoCliente } from "@/lib/execucao/vinculos";
@@ -85,7 +87,7 @@ export async function GET(req: NextRequest) {
   // Uma origem, ou várias separadas por vírgula (as Solicitações: "PORTAL_CLIENTE,WHATSAPP")
   if (origem) where.origem = whereOrigemOs(origem);
   if (busca) {
-    where.OR = buscaDaOs(busca);
+    where.OR = buscaDaOs(busca, await donosDoTelefone(empresaId, busca));
   }
 
   const ordens = await prisma.ordemServico.findMany({
@@ -148,6 +150,9 @@ export async function POST(req: NextRequest) {
   // Cliente/endereço/contrato da mesma empresa
   if (parsed.data.clienteId && !(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
     return erroNoCampo("clienteId", "Cliente inválido.");
+  // Do contrato em vigor ou do retorno já marcado, a OS sai mesmo com o cliente inativo: o que existe segue até o fim
+  const inativo = parsed.data.contratoId || parsed.data.retornoId ? null : await erroClienteInativo(empresaId, parsed.data.clienteId);
+  if (inativo) return erroNoCampo("clienteId", inativo);
   // SEG-07: o local é do cliente da OS (e da empresa)
   const erroLocal = await erroDoLocalDaOs(empresaId, parsed.data.clienteId, parsed.data.unidadeId);
   if (erroLocal) return erroNoCampo("unidadeId", erroLocal);
@@ -172,7 +177,7 @@ export async function POST(req: NextRequest) {
   let garantiaCortesiaMotivo: string | null = null;
   let textoGarantia = "";
   if (parsed.data.emGarantia) {
-    const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: parsed.data.unidadeId || null });
+    const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: parsed.data.unidadeId || null, clienteId: parsed.data.clienteId });
     const cortesia = {
       pode: pode(session.user!.permissoes as Permissoes, "ordens", "garantiaCortesia", session.user!.role),
       motivo: lerMotivoCortesia(parsed.data.garantiaCortesiaMotivo),

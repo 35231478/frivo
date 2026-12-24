@@ -410,6 +410,17 @@ describe("documento do PMOC: o PDF", () => {
     }
   });
 
+  it("o título do planejamento nunca fica no pé da folha sem o tipo e as primeiras atividades", async () => {
+    let quebrou = 0;
+    for (let n = 1; n <= 36; n++) {
+      const equipamentos = Array.from({ length: n }, (_, i) => equip(`q${i + 1}`, { patrimonio: `AC-${String(i + 1).padStart(3, "0")}` }));
+      const folhas = await folhasDoPdf((await gerarPdfDocumento(montarDocumento(dados({ equipamentos })))).bytes), folha = folhas.find((t) => t.includes("Planejamento das atividades"))!;
+      if (!folha.includes("4. Planejado")) quebrou++;
+      expect(folha.slice(folha.indexOf("Planejamento das atividades")), `${n} equipamentos`).toMatch(/\nSplit\n[\s\S]*Limpar os filtros de ar/);
+    }
+    expect(quebrou).toBeGreaterThan(0); // a varredura passou pelo caso em que ele desce
+  });
+
   it("plano sem cronograma, sem equipamento ativo e sem execução na vigência: cada seção diz o que falta, sem página quebrada", async () => {
     const semItens = await textoDoPdf((await gerarPdfDocumento(montarDocumento(dados({ itens0: [] })))).bytes);
     expect(semItens).toContain("Este plano ainda não tem cronograma cadastrado.");

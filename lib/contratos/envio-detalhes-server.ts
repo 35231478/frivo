@@ -8,11 +8,12 @@
  * estavam assim no dia; duas rodadas ao mesmo tempo não mandam duas vezes (trava por contrato durante o envio).
  * Só com os módulos Financeiro e Contratos ligados (a mesma regra da rotina de faturamento).
  */
+import { falhaNaRotina } from "@/lib/rotinas/servidor";
+import { ENVIOS_JUNTOS, enquantoDerTempo, juntos } from "@/lib/rotinas/tempo";
 import { prisma } from "@/lib/prisma";
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
-import { soAtivas } from "@/lib/rotinas/servidor";
-import { EMPRESAS_JUNTAS, ENVIOS_JUNTOS, emFila } from "@/lib/rotinas/fila";
+import { soEmUso } from "@/lib/rotinas/servidor";
 import { inicioDiaBR, partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarLembreteVencimento } from "@/lib/email";
 import { empresasComModulo } from "@/lib/modulos/servidor";
@@ -28,9 +29,9 @@ export function filtroDiaDoEmail(hoje: { ano: number; mes: number; dia: number }
 /** FX-24: quantos dias para trás a rotina procura o e-mail que não saiu */
 export const DIAS_ATRASO_DETALHES = 3;
 
-export type ResumoDetalhes = { contratos: number; enviados: number; semCobranca: number; jaEnviados: number; falhas: number; /** O prazo da rodada acabou antes destes: a parte seguinte continua */ faltam: number };
+export type ResumoDetalhes = { contratos: number; enviados: number; semCobranca: number; jaEnviados: number; falhas: number };
 
-export async function enviarDetalhesDoDia(o: { agora?: Date; empresaId?: string; prazo?: number } = {}): Promise<ResumoDetalhes> {
+export async function enviarDetalhesDoDia(o: { agora?: Date; empresaId?: string } = {}): Promise<ResumoDetalhes> {
   const agora = o.agora ?? new Date();
   const p = partesBR(agora);
   // Hoje e os dias anteriores que podem ter ficado sem rotina: o começo de cada dia em Brasília
@@ -47,25 +48,24 @@ export async function enviarDetalhesDoDia(o: { agora?: Date; empresaId?: string;
     });
     for (const c of doDia) if (!todos.some((t) => t.id === c.id)) todos.push({ ...c, inicio, ateODia });
   }
-  const ligadas = new Set(await empresasComModulo(await empresasComModulo(await soAtivas(todos.map((c) => c.empresaId)), "financeiro"), "contratos"));
+  const ligadas = new Set(await empresasComModulo(await empresasComModulo(await soEmUso(todos.map((c) => c.empresaId)), "financeiro"), "contratos"));
   const contratos = todos.filter((c) => ligadas.has(c.empresaId));
-  const resumo: ResumoDetalhes = { contratos: contratos.length, enviados: 0, semCobranca: 0, jaEnviados: 0, falhas: 0, faltam: 0 };
+  const resumo: ResumoDetalhes = { contratos: contratos.length, enviados: 0, semCobranca: 0, jaEnviados: 0, falhas: 0 };
 
-  const mandar = async (ct: (typeof contratos)[number]) => {
+  // Dois ao todo, e não por empresa: cada um segura uma conexão do banco até o e-mail sair
+  await juntos(enquantoDerTempo(contratos), ENVIOS_JUNTOS, async (ct) => {
     // A trava dura até o e-mail ficar registrado: a rodada que chega junto não manda outro
     const r = await prisma.$transaction(async (tx) => {
       const [{ livre }] = await tx.$queryRaw<{ livre: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext(${`detalhes-contrato:${ct.id}`})) AS livre`;
       return livre ? enviarDoContrato(ct, agora) : "jaEnviados" as const;
     }, { timeout: 60_000, maxWait: 10_000 }).catch((e) => { console.error("[contratos] detalhes da cobrança", ct.id, e); return "falhas" as const; });
     resumo[r]++;
-  };
-  const porEmpresa = new Map<string, typeof contratos>();
-  for (const c of contratos) { const l = porEmpresa.get(c.empresaId); if (l) l.push(c); else porEmpresa.set(c.empresaId, [c]); }
-  await emFila([...porEmpresa.values()], EMPRESAS_JUNTAS, async (dela) => { const faltam = await emFila(dela, ENVIOS_JUNTOS, mandar, o.prazo); resumo.faltam += faltam; });
+    if (r === "falhas") await falhaNaRotina(ct.empresaId, new Error("O e-mail com os detalhes da cobrança não saiu."));
+  });
   return resumo;
 }
 
-async function enviarDoContrato(ct: { id: string; empresaId: string; inicio: Date; ateODia: Date | null }, agora: Date): Promise<Exclude<keyof ResumoDetalhes, "contratos" | "faltam">> {
+async function enviarDoContrato(ct: { id: string; empresaId: string; inicio: Date; ateODia: Date | null }, agora: Date): Promise<Exclude<keyof ResumoDetalhes, "contratos">> {
   // A cobrança em aberto do contrato (a parcela, não o lançamento parcelado) que vence primeiro
   const conta = await prisma.contaReceber.findFirst({
     where: { empresaId: ct.empresaId, excluidaEm: null, status: ABERTA, OR: [{ contratoId: ct.id }, { lancamento: { contratoId: ct.id } }] },

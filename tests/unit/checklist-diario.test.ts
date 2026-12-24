@@ -92,6 +92,11 @@ describe("decidirGravacao — um registro por colaborador por dia", () => {
     expect(decidirGravacao({ situacao: "FEITO", clientId: "a" }, { situacao: "FEITO", clientId: "b" })).toBe("manter");
     expect(decidirGravacao({ situacao: "NAO_VAI_USAR", clientId: "a" }, { situacao: "NAO_VAI_USAR", clientId: "b" })).toBe("manter");
   });
+  it("o checklist de outro veículo no mesmo dia (a troca) entra; do mesmo, ou sem saber o veículo, fica o primeiro", () => {
+    const de = (veiculoId: string | null) => ({ situacao: "FEITO" as const, clientId: "a", veiculoId });
+    const novo = { situacao: "FEITO" as const, clientId: "b", veiculoId: "v2" };
+    expect([decidirGravacao(de("v1"), novo), decidirGravacao(de("v2"), novo), decidirGravacao(de(null), novo)]).toEqual(["outroVeiculo", "manter", "manter"]);
+  });
 });
 
 describe("horário do toque e o dia aceito", () => {

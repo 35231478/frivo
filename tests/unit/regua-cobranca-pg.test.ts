@@ -31,10 +31,10 @@ const sessao = vi.hoisted(() => ({ atual: null as any }));
 // O dia da semana e a hora do teste não mudam o que sai
 vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-const resend = vi.hoisted(() => ({ enviados: [] as any[], falhar: false, cair: 0, ritmo: 0, chaves: [] as (string | undefined)[] }));
+const resend = vi.hoisted(() => ({ enviados: [] as any[], falhar: false, cair: 0, chaves: [] as (string | undefined)[] }));
 vi.mock("resend", () => ({
   Resend: class {
-    emails = { send: async (m: any, op?: { idempotencyKey?: string }) => { if (resend.ritmo-- > 0) return { error: { name: "rate_limit_exceeded", message: "Too many requests" }, headers: { "retry-after": "0.05" } }; resend.chaves.push(op?.idempotencyKey); if (resend.cair-- > 0) return { error: { name: "application_error", message: "sem conexão" } }; resend.enviados.push(m); return resend.falhar ? { error: { message: "Domínio não verificado" } } : { data: { id: "x" } }; } };
+    emails = { send: async (m: any, op?: { idempotencyKey?: string }) => { resend.chaves.push(op?.idempotencyKey); if (resend.cair-- > 0) return { error: { name: "application_error", message: "sem conexão" } }; resend.enviados.push(m); return resend.falhar ? { error: { message: "Domínio não verificado" } } : { data: { id: "x" } }; } };
   },
 }));
 const logar = (o: { empresaId?: string; perfil?: "tudo" | "receber" | "nada" } = {}) => {
@@ -112,7 +112,7 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     await prisma.emailLog.create({ data: { empresaId: "e1", para: "financeiro@alfa.com", assunto: "Boleto", referenciaId: "crO", referenciaTipo: "ContaReceber", status: "ENVIADO" } });
   }, 240_000);
 
-  beforeEach(() => { resend.enviados.length = 0; resend.chaves.length = 0; resend.falhar = false; resend.cair = 0; resend.ritmo = 0; logar(); });
+  beforeEach(() => { resend.enviados.length = 0; resend.chaves.length = 0; resend.falhar = false; resend.cair = 0; logar(); });
 
   afterAll(async () => {
     await prisma?.$disconnect();
@@ -133,7 +133,7 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
 
   it("a rotina: manda os lembretes de hoje, com o modelo certo, e registra tudo", async () => {
     const r = await srv.processarReguaCobranca();
-    expect(r).toEqual({ empresas: 1, enviados: 7, semDestinatario: 2, falhas: 0, outroEmailHoje: 1, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 }, faltam: 0 });
+    expect(r).toEqual({ empresas: 1, enviados: 7, semDestinatario: 2, falhas: 0, outroEmailHoje: 1, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } });
     const assuntos = Object.fromEntries(resend.enviados.map((m) => [m.subject.includes("atraso") ? "atraso" : "lembrete", true]));
     expect(assuntos).toEqual({ atraso: true, lembrete: true });
     expect(resend.enviados.every((m) => [m.to].flat().includes("financeiro@alfa.com"))).toBe(true);
@@ -412,41 +412,5 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect((await srv.processarReguaCobranca({ empresaId: "e2" })).enviados).toBe(0); // rodou de novo: não repete
     expect((await srv.processarReguaCobranca({ empresaId: "e2", agora: new Date(Date.now() + DIA_MS) })).enviados).toBe(1); // amanhã, a pr2
     expect(await lembretes("pr2")).toEqual(["-5 ENVIADO"]);
-  });
-
-  describe("muitos lembretes no mesmo dia (cinco anos de dados)", () => {
-    const criar = async (prefixo: string, n: number, x: Record<string, unknown> = {}) => prisma.contaReceber.createMany({ data: Array.from({ length: n }, (_, i) => ({
-      id: `${prefixo}${i}`, empresaId: "e1", clienteId: "k1", numero: `M-${prefixo}${i}`, descricao: "Mensalidade", valor: 100, status: "A_RECEBER", dataVencimento: venc(-3), ...x,
-    })) });
-    // Só as parcelas de cada teste ficam em aberto
-    beforeEach(async () => {
-      await prisma.contaReceber.updateMany({ where: { empresaId: "e1", status: { in: ["A_RECEBER", "ATRASADO"] } }, data: { status: "RECEBIDO" } });
-      await srv.salvarConfigRegua("e1", { ativa: true, dias: [-3, 0, 3], maxEnvios: 5 });
-    });
-
-    it("passou do prazo da rodada: para antes de começar outro, diz quantos faltam, e a parte seguinte manda só esses", async () => {
-      await criar("pz", 9);
-      expect(await srv.processarReguaCobranca({ empresaId: "e1", prazo: Date.now() - 1 })).toMatchObject({ enviados: 0, falhas: 0, faltam: 9 });
-      expect(resend.enviados).toHaveLength(0);
-      expect(await srv.processarReguaCobranca({ empresaId: "e1", prazo: Date.now() + 60_000 })).toMatchObject({ enviados: 9, faltam: 0 });
-      expect(new Set(resend.chaves).size).toBe(9);
-      expect(await srv.processarReguaCobranca({ empresaId: "e1", prazo: Date.now() + 60_000 })).toMatchObject({ enviados: 0, faltam: 0 });
-      expect(resend.enviados).toHaveLength(9);
-    });
-
-    it("o provedor recusa por excesso de envios no segundo: espera e manda; nada fica para o outro dia nem sai duas vezes", async () => {
-      await criar("rt", 5);
-      resend.ritmo = 4;
-      expect(await srv.processarReguaCobranca({ empresaId: "e1" })).toMatchObject({ enviados: 5, falhas: 0, faltam: 0 });
-      expect(resend.enviados).toHaveLength(5);
-      expect(await prisma.cobrancaLembrete.count({ where: { contaReceberId: { startsWith: "rt" }, status: "ENVIADO" } })).toBe(5);
-    });
-
-    it("a parte seguinte é chamada pela própria rota, com o segredo do cron", async () => {
-      const { chamarParte } = await import("@/lib/rotinas/partes");
-      const pedidos: [string, any][] = [];
-      expect(await chamarParte("/api/cron/regua-cobranca", 2, "http://localhost", (async (u: string, o: any) => { pedidos.push([u, o.headers.authorization]); }) as any, new Date(1000))).toBe(true);
-      expect(pedidos).toEqual([["http://localhost/api/cron/regua-cobranca?parte=2&desde=1000", "Bearer segredo-teste"]]);
-    });
   });
 });

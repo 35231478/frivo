@@ -10,6 +10,7 @@ import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveNome, tipoChave, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
 import { mapaDeClientes } from "@/lib/clientes/sem-documento";
+import { clientesPeloNome } from "@/lib/clientes/por-nome";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
 import {
   chaveNumeroContrato, chaveReceita, chavesDaConta, chaveCobrancaDoMes, MOTIVO_DESFAZER_IMPORTACAO, OBS_RECEBIMENTO_IMPORTADO,
@@ -52,7 +53,7 @@ export async function carregarContextoReceitas(
   permitido?: (m: string, a: Acao) => boolean,
 ) {
   const [clientes, categorias, centros, contas, crs, fornecedores, contratos, cobrancas] = await Promise.all([
-    prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, cpfCnpj: true } }),
+    prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, tipo: true, grupo: true, ativo: true } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true } }),
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true, padrao: true } }),
@@ -78,11 +79,10 @@ export async function carregarContextoReceitas(
   mapas.fornecedoresPorDoc = new Map(fornecedores.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
   mapas.clientes = mapaDeClientes(clientes);
   mapas.nomesClientes = new Map(clientes.map((c) => [c.id, c.nome]));
-  // Pelo nome (a planilha única, lib/importacao/lancamentos): só o nome que é de um cliente só
-  const docsDoNome = new Map<string, string[]>();
-  for (const c of clientes) docsDoNome.set(chaveNome(c.nome), [...(docsDoNome.get(chaveNome(c.nome)) ?? []), (c.cpfCnpj ?? "").replace(/\D/g, "")]);
-  mapas.clientesNome = new Map([...docsDoNome].filter(([, ds]) => ds.length === 1 && ds[0]).map(([k, ds]) => [k, ds[0]]));
-  mapas.clientesNomeAmbiguos = new Map([...docsDoNome].filter(([, ds]) => ds.length > 1).map(([k, ds]) => [k, String(ds.length)]));
+  // Pelo nome ou nome fantasia (a planilha única, lib/importacao/lancamentos): só o que é de um cliente só
+  const peloNome = clientesPeloNome(clientes);
+  mapas.clientesNome = peloNome.docs;
+  mapas.clientesNomeAmbiguos = peloNome.ambiguos;
   // Cadastro único, fase 2: o CPF/CNPJ de quem é só Fornecedor também casa; a linha avisa e, ao gravar, o cadastro
   // ganha a etiqueta Cliente. Só para quem pode criar cliente (conferido de novo ao gravar)
   if (permitido?.("clientes", "criar")) {

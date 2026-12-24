@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,12 +26,13 @@ export function FilaAgendaClient({ inicial, podeEditar }: { inicial: FilaDaAgend
   const [msg, setMsg] = useState<string | null>(null);
 
   const lido = filaDaAgendaSchema.safeParse({ folgaMin: folga.trim() === "" ? NaN : Number(folga), almocoInicio: almocoInicio || null, almocoFim: almocoFim || null });
+  const gravar = useGravarConfig("/api/configuracoes/agenda/fila", lido.data);
 
   async function salvar() {
     if (!lido.success) { setMsg(lido.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo."); return; }
     setSalvando(true); setMsg(null);
     try {
-      const r = await fetch("/api/configuracoes/agenda/fila", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lido.data) });
+      const r = await gravar(lido.data);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Fila da agenda salva. Vale para as próximas visitas geradas.");

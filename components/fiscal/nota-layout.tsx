@@ -80,7 +80,9 @@ export function TotaisDaNota({ t, titulo = "Totais da nota fiscal", semRetencoes
         {t.desconto > 0 && linha("Desconto incondicionado", `−${formatarMoeda(t.desconto)}`, { dado: "desconto" })}
         {linha("ISS", formatarMoeda(t.iss), { dado: "iss" })}
         {!semRetencoes && linha("INSS", formatarMoeda(t.inss), { dado: "inss" })}
-        {(!semRetencoes || t.subtraem > 0) && linha(semRetencoes ? "ISS retido pelo cliente" : "Impostos que subtraem na nota", `−${formatarMoeda(t.subtraem)}`, { negativo: true, dado: "subtraem" })}
+        {(!semRetencoes || t.subtraem > 0) && linha(semRetencoes ? "ISS retido pelo cliente" : "Impostos que subtraem na nota",
+          // Nada a subtrair: R$ 0,00 sem sinal e sem vermelho
+          `${t.subtraem > 0 ? "−" : ""}${formatarMoeda(t.subtraem)}`, { negativo: t.subtraem > 0, dado: "subtraem" })}
         {linha("Valor líquido da nota", formatarMoeda(t.liquido), { forte: true, dado: "liquido" })}
       </div>
       {semRetencoes && <p className="text-xs text-ink-muted mt-2" data-totais-sem-retencoes>{TEXTO_RETENCOES_NA_FATURA}</p>}

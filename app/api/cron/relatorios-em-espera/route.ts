@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { enviarRelatoriosEmEspera } from "@/lib/relatorio-envio/espera-server";
-import { responderEmPartes } from "@/lib/rotinas/partes";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Rotina da manhã, de segunda a sábado (vercel.json): o relatório automático das OS concluídas fora do horário de
@@ -18,5 +18,5 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return responderEmPartes(req, "relatorios-em-espera", (prazo, ctx) => enviarRelatoriosEmEspera(ctx, new Date(), prazo));
+  return responderRotina("relatorios-em-espera", (ctx) => enviarRelatoriosEmEspera(ctx), req);
 }

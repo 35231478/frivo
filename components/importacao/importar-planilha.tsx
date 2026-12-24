@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, Link2, Loader2, Upload } from "lucide-react";
+import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
+import { DesfazerImportacao } from "@/components/implantacao/importacoes-lotes";
 import { cn } from "@/lib/utils";
 import { mensagemDaLinha, nomeDaColuna } from "@/lib/importacao/nome-coluna";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -15,6 +17,7 @@ import { plural } from "@/lib/texto/plural";
 import type { Analise, ColunaImportacao, LigacaoColunas, Ligacoes, LinhaAnalisada, StatusLinha } from "@/lib/importacao/motor";
 import { colunasDaLeitura } from "@/lib/importacao/motor";
 import { errosPorColuna } from "@/lib/importacao/formato-coluna";
+import { semColunaLigada } from "@/lib/importacao/nomes-de-fora";
 
 /** O resumo antes e depois de gravar, com o plural escrito */
 const textoNovos = (n: number, feminino: boolean) => (feminino ? (n === 1 ? "nova" : "novas") : n === 1 ? "novo" : "novos");
@@ -40,7 +43,7 @@ const textoAvisos = (n: number) => (n === 1 ? "1 linha entra com aviso para revi
 type LinhaPrevia = Omit<LinhaAnalisada, "dados" | "existenteId" | "chave">;
 type LinhaErro = Pick<LinhaAnalisada, "linha" | "rotulo" | "erros" | "valores">;
 type LinhaAviso = Pick<LinhaAnalisada, "linha" | "rotulo" | "valores"> & { avisos: string[] };
-interface Resultado { criados: number; atualizados: number; fora?: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[]; observacoes?: string[]; avisos?: LinhaAviso[] }
+interface Resultado { criados: number; atualizados: number; fora?: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[]; observacoes?: string[]; avisos?: LinhaAviso[]; loteId?: string }
 
 const STATUS: Record<StatusLinha, { rotulo: string; cls: string }> = {
   criar: { rotulo: "Criar", cls: "bg-success-50 text-success-700 border-success-200" },
@@ -122,7 +125,7 @@ function EscolherPlanilha({ familia, atual, onEscolher }: { familia: EntidadeImp
           </button>
         ))}
       </div>
-      <p className="text-xs text-ink-muted">Importe nesta ordem: {familia.map((e) => IMPORTACOES[e].plural).join(" → ")}. Cada planilha se liga ao cliente pelo CNPJ/CPF.</p>
+      <p className="text-xs text-ink-muted">Importe nesta ordem: {familia.map((e) => IMPORTACOES[e].plural).join(" → ")}. Cada planilha se liga ao cliente pelo CNPJ/CPF ou pelo nome.</p>
     </section>
   );
 }
@@ -145,8 +148,10 @@ async function baixarErros(entidade: EntidadeImportacao, erros: LinhaErro[], tip
  * importação de uma lista (Contas a receber › Importar ▾ › Por planilha manualmente). `depois`: o que aparece junto
  * do resultado (ex.: o link de volta para a lista).
  */
-export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota = false }: {
-  entidade: EntidadeImportacao; onConcluido?: () => void; depois?: ReactNode;
+export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota = false, inicial }: {
+  entidade: EntidadeImportacao; onConcluido?: (r?: { criados: number; atualizados: number }) => void; depois?: ReactNode;
+  /** Arquivo já escolhido em outra tela (vários de uma vez): abre direto na conferência */
+  inicial?: File;
   /** Clientes pelos XML das NF-e de venda (lib/importacao/xml-nfe), no lugar da planilha */
   pelaNota?: boolean;
 }) {
@@ -170,6 +175,8 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
   // Ligar colunas: o de-para escolhido (vale para a prévia e para a confirmação) e o painel aberto
   const [ligacoes, setLigacoes] = useState<Ligacoes | undefined>(undefined);
   const [ligar, setLigar] = useState<LigacaoColunas | null>(null);
+  // O dado que o cadastro pede e a planilha tem com outro nome: dizer antes de gravar o que não vai entrar
+  const faltaLigar = analise?.colunas ? semColunaLigada(def, analise.colunas.ligadas, analise.colunasIgnoradas) : [];
 
   // lig: null = sem ligação (arquivo novo); ausente = a ligação atual
   async function enviar(confirmar: boolean, arqs: File[] = arquivos, lig: Ligacoes | null | undefined = ligacoes) {
@@ -191,7 +198,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
         if (d.analise) { setAnalise(d.analise); setFiltro("erro"); }
         setErro(d.erro ?? "Não foi possível ler a planilha. Tente de novo."); setEtapa(confirmar ? "previa" : "escolher"); return;
       }
-      if (confirmar) { setResultado(d); setEtapa("feito"); onConcluido?.(); }
+      if (confirmar) { setResultado(d); setEtapa("feito"); onConcluido?.(d); }
       else { setXmlRecusados(d.xmlRecusados ?? []); setAnalise(d.analise); setLigar(null); setPodeAtualizar(d.podeAtualizar !== false); setFiltro("todos"); setEtapa("previa"); }
     } catch {
       setErro("Sem conexão. Tente de novo.");
@@ -199,8 +206,14 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
     }
   }
 
-  function escolher(lista: FileList | null | undefined) {
-    const fs = [...(lista ?? [])];
+  const comecou = useRef(false);
+  useEffect(() => {
+    if (!inicial || comecou.current) return;
+    comecou.current = true;
+    escolher([inicial]);
+  });
+  function escolher(lista: ArrayLike<File> | null | undefined) {
+    const fs = Array.from(lista ?? []);
     if (inputRef.current) inputRef.current.value = "";
     if (!fs.length) return;
     // Arquivo novo: a ligação de colunas da planilha anterior não vale para ele
@@ -208,6 +221,8 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
     void enviar(false, fs, null);
   }
 
+  // Quem configura a empresa desfaz ali mesmo, como na Implantação (o servidor confere de novo)
+  const podeDesfazer = pode("configuracoes", "gerenciar");
   function recomecar() {
     setArquivos([]); setXmlRecusados([]); setAnalise(null); setResultado(null); setErro(""); setEtapa("escolher"); setLigacoes(undefined); setLigar(null);
   }
@@ -286,7 +301,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
       {etapa !== "feito" && (
         <section className="card-padded space-y-3">
           <h2 className="card-title">{aceitaXml ? "2. Envie os XML" : "2. Envie a planilha preenchida"}</h2>
-          <input ref={inputRef} type="file" accept={aceitaXml ? ".xml,text/xml,application/xml" : ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+          <input ref={inputRef} type="file" accept={aceitaXml ? ".xml,text/xml,application/xml" : ACEITA_PLANILHA}
             multiple={aceitaXml} className="hidden" onChange={(e) => escolher(e.target.files)} data-campo="arquivo" />
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()} disabled={etapa === "analisando" || etapa === "gravando"}>
@@ -300,7 +315,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               Vários de uma vez (até 500 notas e 5 MB juntos). Nenhum dado é gravado antes da confirmação.
               <Dica rotulo="Notas que ficam de fora" lado="direita" texto="Ficam de fora, com o motivo: nota de compra, de outra empresa, para a própria empresa, sem destinatário ou repetida. Arquivo que não é NF-e também fica de fora." />
             </p>
-          ) : <p className="text-xs text-ink-muted">Excel (.xlsx) ou CSV, até 5 MB e 5.000 linhas. A planilha entra inteira ou não entra.</p>}
+          ) : <p className="text-xs text-ink-muted">Excel (.xlsx ou .xls) ou CSV, até 5 MB e 5.000 linhas. A planilha entra inteira ou não entra.</p>}
           {xmlRecusados.length > 0 && (
             <div className="text-xs space-y-1" data-xml-recusados>
               <p className="font-medium text-atencao-texto">{xmlRecusados.length === 1 ? "1 arquivo ficou de fora:" : `${xmlRecusados.length} arquivos ficaram de fora:`}</p>
@@ -350,6 +365,12 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
                   </p>
                 ))}
                 {!ligar && !ehXml && <button type="button" onClick={() => setLigar(analise.colunas)} className="font-medium underline" data-acao="corrigir-ligacao">Corrigir a ligação das colunas</button>}
+              </div>
+            )}
+            {faltaLigar.length > 0 && !ehXml && (
+              <div className="rounded-lg border border-atencao bg-atencao-claro px-3 py-2 text-sm text-atencao-texto flex flex-wrap items-center justify-between gap-x-3 gap-y-1" role="status" data-falta-ligar>
+                <p><strong>Não {faltaLigar.length === 1 ? "entra" : "entram"}: {faltaLigar.join(", ")}.</strong> Nenhuma coluna da planilha foi reconhecida.</p>
+                {!ligar && <button type="button" onClick={() => setLigar(analise.colunas)} className="font-medium underline" data-acao="ligar-o-que-falta">Ligar colunas</button>}
               </div>
             )}
             {!podeAtualizar && (
@@ -437,6 +458,10 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               </Button>
             )}
             <Button type="button" variant="secondary" onClick={recomecar} data-acao="recomecar">Importar outra planilha</Button>
+            {resultado.loteId && resultado.criados > 0 && podeDesfazer && (
+              <DesfazerImportacao lote={{ id: resultado.loteId, entidade, arquivo: arquivos.map((a) => a.name).join(", "), criadoEm: new Date().toISOString() }}
+                onDesfeito={(terminou) => { if (terminou) recomecar(); onConcluido?.(); }} />
+            )}
             {depois}
           </div>
         </section>

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CabecalhoDocumento, RodapeDocumento, textoCss, textoEmissao, textoRodape } from "@/components/documento/timbre-empresa";
+import { CabecalhoDocumento, RodapeDocumento, textoCss, textoEmissao, textoRodape, CabecalhoDasFolhas, nomeDaFolha } from "@/components/documento/timbre-empresa";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 
 const RAIZ = path.resolve(__dirname, "../..");
@@ -85,6 +85,37 @@ describe("DOC-09: o rodapé único", () => {
     expect(css).not.toContain("<");
     expect(css).toBe("Clima \\22 Bom\\22  \\5c  \\3c /style\\3e ");
     expect(textoRodape({ nome: "Razão", nomeFantasia: "  ", cnpj: "11111111000111" })).toBe("Razão · CNPJ 11.111.111/0001-11");
+  });
+});
+
+describe("Cabeçalho da 2ª folha em diante (orçamento e proposta)", () => {
+  const css = (p: Partial<Parameters<typeof CabecalhoDasFolhas>[0]> = {}) => montar(renderToStaticMarkup(createElement(CabecalhoDasFolhas, {
+    empresa: { ...EMPRESA, telefone: "6530001000", email: "contato@polar.exemplo" } as any, documento: "Orçamento Nº 2026-0042", cliente: "Clínica Vitta Ltda", folha: nomeDaFolha("ORC-2026-0042"), ...p,
+  }))).querySelector("style")!.textContent!;
+
+  it("empresa, CNPJ e contato à esquerda; documento e cliente à direita; a 1ª folha fica só com o timbre", () => {
+    const c = css();
+    expect(c).toContain(`@page folha-ORC-2026-0042 { @top-left { content: "Polar Clima\\a CNPJ 11.111.111/0001-11 · Tel. (65) 3000-1000 · contato${textoCss("@")}polar.exemplo"`);
+    expect(c).toContain(`@top-right { content: "Orçamento Nº 2026-0042\\a Cliente${textoCss(":")} Clínica Vitta Ltda"`);
+    expect(c).toMatch(/@page folha-ORC-2026-0042:first \{ @top-left \{ content: none; \} @top-right \{ content: none; \} \}/);
+    expect(c).toContain('[data-folha="folha-ORC-2026-0042"] { page: folha-ORC-2026-0042; }');
+  });
+  it("nome longo é cortado; aspas e barra não quebram o CSS; código com caractere solto vira nome de folha válido", () => {
+    const c = css({ cliente: `Condomínio "Alto" ${"x".repeat(90)}` });
+    expect(c).toContain(textoCss('Condomínio "Alto"'));
+    expect(c).not.toContain("x".repeat(70));
+    expect(nomeDaFolha("ORC 12/3")).toBe("folha-ORC-12-3");
+  });
+  it("vários documentos na mesma impressão: cada um com a sua folha, no cabeçalho e no rodapé", () => {
+    const pe = (folha?: string) => montar(renderToStaticMarkup(createElement(RodapeDocumento, { empresa: EMPRESA, documento: "Orçamento Nº 1", folha }))).querySelector("style")!.textContent!;
+    expect(pe("folha-ORC-1")).toMatch(/^@page folha-ORC-1 \{ @bottom-left/);
+    expect(pe()).toMatch(/^@page \{ @bottom-left/);
+    for (const arquivo of ["components/orcamento/orcamento-documento.tsx", "components/orcamento/proposta-documento.tsx"]) {
+      const fonte = ler(arquivo);
+      expect(fonte).toContain("data-folha={folha}");
+      expect(fonte).toContain("<CabecalhoDasFolhas");
+      expect(fonte).toMatch(/<RodapeDocumento [^\n]*folha=\{folha\}/);
+    }
   });
 });
 

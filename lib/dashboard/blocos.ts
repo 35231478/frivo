@@ -17,7 +17,7 @@ export type PainelId = "operacional" | "financeiro";
 
 export type BlocoId =
   | "atencao" | "operacao" | "equipe" | "vencimentos"
-  | "receber-pagar" | "saldo" | "fluxo" | "faturamento";
+  | "receber-pagar" | "saldo" | "fluxo" | "faturamento" | "inadimplentes";
 
 export interface BlocoDef {
   id: BlocoId;
@@ -36,6 +36,8 @@ export interface BlocoDef {
   modulo?: string;
   /** Seção de mais de um módulo: some só quando TODOS estão desligados (Vence nos próximos dias) */
   algumModulo?: string[];
+  /** Começa desligada, também para quem já personalizou o painel antes de ela existir: a pessoa liga em Personalizar */
+  desligada?: boolean;
 }
 
 const fin = (p: Permissoes | undefined, r: string | undefined, acao: string) => pode(p, "financeiro", "visualizar", r) && pode(p, "financeiro", acao as never, r);
@@ -48,7 +50,7 @@ export const BLOCOS: BlocoDef[] = [
   /* ───────── Painel operacional (o Início do Field) ───────── */
   {
     id: "atencao", painel: "operacional", titulo: "Precisa da sua atenção",
-    descricao: "Atividades atrasadas e solicitações aguardando triagem",
+    descricao: "Atividades atrasadas, não iniciadas e paradas, OS com prazo hoje e solicitações a triar",
     visivel: (p, r) => pode(p, "ordens", "visualizar", r),
   },
   {
@@ -84,7 +86,13 @@ export const BLOCOS: BlocoDef[] = [
   },
   {
     id: "faturamento", painel: "financeiro", titulo: "Gráfico de vendas", grupo: "paineis", modulo: "financeiro",
-    descricao: "As vendas de cada mês do ano, pela data da venda",
+    descricao: "As vendas de cada mês do ano e o mês contra o anterior",
+    visivel: (p, r) => fin(p, r, "contasReceber"),
+  },
+  // Pedido do Edione (24/12): o Conta Azul não tem este quadro; quem quiser liga
+  {
+    id: "inadimplentes", painel: "financeiro", titulo: "Maiores inadimplentes", grupo: "paineis", modulo: "financeiro", desligada: true,
+    descricao: "Os clientes com o maior saldo vencido",
     visivel: (p, r) => fin(p, r, "contasReceber"),
   },
 ];
@@ -121,8 +129,16 @@ export interface PreferenciaDashboard { ordem: BlocoId[]; ocultos: BlocoId[] }
  */
 export const COOKIE_PAINEL: Record<PainelId, string> = { operacional: "frivo_painel_operacional", financeiro: "frivo_painel_financeiro" };
 
-export const prefPadrao = (painel: PainelId): PreferenciaDashboard => ({ ordem: blocosDoPainel(painel).map((b) => b.id), ocultos: [] });
-export const PREF_PADRAO: PreferenciaDashboard = { ordem: BLOCOS.map((b) => b.id), ocultos: [] };
+const padraoDe = (blocos: BlocoDef[]): PreferenciaDashboard => ({ ordem: blocos.map((b) => b.id), ocultos: blocos.filter((b) => b.desligada).map((b) => b.id) });
+export const prefPadrao = (painel: PainelId): PreferenciaDashboard => padraoDe(blocosDoPainel(painel));
+export const PREF_PADRAO: PreferenciaDashboard = padraoDe(BLOCOS);
+
+/**
+ * A ordem a guardar: a da pessoa e, no fim, as seções do painel que o perfil dela não vê. A desligada por padrão fica de
+ * fora dessas: fora da ordem, continua desligada se um dia o perfil passar a vê-la.
+ */
+export const ordemParaGuardar = (painel: PainelId, meus: readonly BlocoId[]): BlocoId[] =>
+  [...meus, ...blocosDoPainel(painel).filter((b) => !b.desligada && !meus.includes(b.id)).map((b) => b.id)];
 
 /** Lê o cookie com tolerância: valor inválido/antigo vira o padrão; ids desconhecidos (os do painel antigo) somem. */
 export function lerPreferencia(valor: string | undefined | null): PreferenciaDashboard {
@@ -159,7 +175,8 @@ export function serializarPreferencia(p: PreferenciaDashboard): string {
 
 /**
  * Lista final de seções a mostrar: só as permitidas, na ordem do usuário
- * (seções novas que ele ainda não ordenou entram no fim), sem as ocultas.
+ * (seções novas que ele ainda não ordenou entram no fim), sem as ocultas. A desligada por padrão que não está na ordem
+ * guardada (a pessoa personalizou antes de ela existir) também fica oculta.
  */
 export function aplicarPreferencia(permitidos: BlocoDef[], pref: PreferenciaDashboard) {
   const pos = new Map(pref.ordem.map((id, i) => [id, i]));
@@ -169,5 +186,6 @@ export function aplicarPreferencia(permitidos: BlocoDef[], pref: PreferenciaDash
     if (pa !== pb) return pa - pb;
     return BLOCOS.indexOf(a) - BLOCOS.indexOf(b);
   });
-  return { todos: ordenados, visiveis: ordenados.filter((b) => !pref.ocultos.includes(b.id)) };
+  const oculta = (b: BlocoDef) => pref.ocultos.includes(b.id) || (!!b.desligada && !pos.has(b.id));
+  return { todos: ordenados, visiveis: ordenados.filter((b) => !oculta(b)), ocultos: ordenados.filter(oculta).map((b) => b.id) };
 }

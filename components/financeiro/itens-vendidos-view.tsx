@@ -11,6 +11,8 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { NumeroRegistros } from "@/components/relatorios/numero-registros";
+import { hrefDosRegistros } from "@/lib/relatorios/registros";
 import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface ItensVendidosViewProps {
@@ -24,7 +26,7 @@ export interface ItensVendidosViewProps {
 }
 
 const valor = valorSemMoeda;
-const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
@@ -35,10 +37,15 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
   const params = { ...paramsDoPeriodo(p.periodo), tipo: p.tipo };
   const servico = p.tipo === "servico";
   const maiorPct = Math.max(1, ...p.linhas.map((l) => l.percentual));
+  /** Cada venda de um serviço ou produto (sem ele, as de todos do tipo) */
+  const itens = (l: LinhaItemVendido | null, medida: string, v: number, texto: string) => (
+    <NumeroRegistros href={hrefDosRegistros({ fonte: "itens-venda", periodo: p.periodo, fixos: { tipo: [servico ? "Serviço" : "Produto"] }, medida, valor: v, campos: l ? { item: l.chave } : undefined })} valor={v} texto={texto} />
+  );
 
   return (
     <div className="space-y-3" data-relatorio-itens-vendidos={p.tipo}>
-      <CabecalhoRelatorio id={p.tipo === "servico" ? "servicos-prestados" : "produtos-vendidos"} titulo={TITULO_ITENS[p.tipo]} sub={SUB_ITENS[p.tipo]} />
+      <CabecalhoRelatorio id={p.tipo === "servico" ? "servicos-prestados" : "produtos-vendidos"} titulo={TITULO_ITENS[p.tipo]} sub={SUB_ITENS[p.tipo]}
+        acoes={<ExportarRelatorio href={(f) => hrefItensVendidos(params, f)} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-itens-vendidos>
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="O que ver" data-tipo-itens>
@@ -50,7 +57,6 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
           ))}
         </div>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
-        <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefItensVendidos(params, f)} /></div>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-itens-vendidos>
@@ -93,10 +99,10 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
                 {p.linhas.map((l) => (
                   <tr key={l.chave} className="hover:bg-surface-alt/40" data-item-vendido={l.chave}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink max-sm:text-xs">{l.nome}</th>
-                    <td className={cn(celula, "text-ink-muted")}>{qtd(l.quantidade)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{itens(l, "quantidade", l.quantidade, qtd(l.quantidade))}</td>
                     <td className={cn(celula, "text-ink-muted")}>{l.vendas}</td>
                     <td className={cn(celula, "text-ink-muted")}>{l.clientes}</td>
-                    <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
+                    <td className={cn(celula, "text-ink font-medium")}>{itens(l, "liquido", l.valor, valor(l.valor))}</td>
                     <td className="px-3 py-2 border-l border-surface-border">
                       <div className="flex items-center gap-2">
                         <div className="h-2 flex-1 rounded bg-surface-alt overflow-hidden" aria-hidden>
@@ -105,21 +111,21 @@ export function ItensVendidosView(p: ItensVendidosViewProps) {
                         <span className="w-12 text-right tabular-nums text-xs text-ink-muted">{pct(l.percentual)}</span>
                       </div>
                     </td>
-                    <td className={cn(celula, "text-ink-muted")}>{valor(l.recebido)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{valor(l.aberto)}</td>
-                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{itens(l, "recebido", l.recebido, valor(l.recebido))}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{itens(l, "aberto", l.aberto, valor(l.aberto))}</td>
+                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{itens(l, "vencido", l.vencido, valor(l.vencido))}</td>
                   </tr>
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-item-vendido="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
-                  <td className={celula}>{qtd(p.total.quantidade)}</td>
+                  <td className={celula}>{itens(null, "quantidade", p.total.quantidade, qtd(p.total.quantidade))}</td>
                   <td className={celula}>{p.total.vendas}</td>
                   <td className={celula}>{p.total.clientes}</td>
-                  <td className={celula}>{valor(p.total.valor)}</td>
+                  <td className={celula}>{itens(null, "liquido", p.total.valor, valor(p.total.valor))}</td>
                   <td className="px-3 py-2 border-l border-surface-border" />
-                  <td className={celula}>{valor(p.total.recebido)}</td>
-                  <td className={celula}>{valor(p.total.aberto)}</td>
-                  <td className={cn(celula, p.total.vencido ? "text-atrasado" : "")}>{valor(p.total.vencido)}</td>
+                  <td className={celula}>{itens(null, "recebido", p.total.recebido, valor(p.total.recebido))}</td>
+                  <td className={celula}>{itens(null, "aberto", p.total.aberto, valor(p.total.aberto))}</td>
+                  <td className={cn(celula, p.total.vencido ? "text-atrasado" : "")}>{itens(null, "vencido", p.total.vencido, valor(p.total.vencido))}</td>
                 </tr>
               </tbody>
             </table>

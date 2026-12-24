@@ -11,7 +11,7 @@ import type { FonteId } from "./fontes";
 export type EquipamentoId = "split" | "piso-teto" | "cassete" | "vrf" | "splitao" | "chiller" | "camara-fria";
 export type ServicoId =
   | "preventiva-mensal" | "preventiva-trimestral" | "preventiva-semestral" | "preventiva-anual"
-  | "higienizacao" | "corretiva" | "instalacao" | "vistoria";
+  | "higienizacao" | "corretiva" | "instalacao" | "teste" | "vistoria";
 
 /** A pergunta como é escrita na biblioteca */
 export interface P {

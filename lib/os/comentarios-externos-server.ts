@@ -32,10 +32,12 @@ export async function comentariosExternosDaOs(empresaId: string, osId: string, q
 export async function destinatariosDaOs(empresaId: string, osId: string): Promise<OpcaoDestinatario[]> {
   const os = await prisma.ordemServico.findFirst({
     where: { id: osId, empresaId },
-    select: { contatoOrigemId: true, cliente: { select: { nome: true, nomeFantasia: true, email: true, contatosCliente: { select: { id: true, nome: true, email: true, principal: true, ativo: true } } } } },
+    select: { contatoOrigemId: true, cliente: { select: { nome: true, nomeFantasia: true, email: true, contatosCliente: { select: { id: true, nome: true, email: true, principal: true, ativo: true, papelPortal: true, senha: true, acessoBloqueadoEm: true } } } } },
   });
   if (!os?.cliente) return [];
-  return destinatariosDoCliente({ cliente: { nome: os.cliente.nomeFantasia || os.cliente.nome, email: os.cliente.email }, contatos: os.cliente.contatosCliente, contatoOrigemId: os.contatoOrigemId });
+  // Só o Usuário de local: o contato sem papel e o Administrador seguem na lista, com ou sem acesso ao portal
+  const contatos = os.cliente.contatosCliente.map(({ papelPortal, senha, acessoBloqueadoEm, ...c }) => ({ ...c, saiu: papelPortal === "LOCAL" && (!senha || !!acessoBloqueadoEm) }));
+  return destinatariosDoCliente({ cliente: { nome: os.cliente.nomeFantasia || os.cliente.nome, email: os.cliente.email }, contatos, contatoOrigemId: os.contatoOrigemId });
 }
 
 /** O e-mail do comentário ao cliente, com os anexos e o botão do portal (quando o cliente tem acesso a ele) */

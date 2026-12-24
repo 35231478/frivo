@@ -1,5 +1,5 @@
 import { modeloAtual } from "@/lib/relatorio-envio/modelo";
-import { Resend } from "resend";
+import { mandarPeloProvedor } from "@/lib/email-provedor";
 import { descricaoParaCobranca, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
 import { serieDaConta } from "@/lib/financeiro/serie";
@@ -18,7 +18,7 @@ import { diasAteDiaCivil } from "@/lib/fuso";
 import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
-import { recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
+import { SELECT_ACESSO_DO_AVISO, acessoEncerrado, recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
 import { modeloDaEtapa } from "@/lib/financeiro/regua-cobranca";
 import { deQuem, motivoNaoUsarRemetente } from "@/lib/email-remetente";
 import { amostraParaLer } from "@/lib/email-variaveis";
@@ -35,24 +35,6 @@ export interface ResultadoEmail {
 /** O endereço do sistema (links nos e-mails que saem sem um pedido do navegador, ex.: o relatório automático) */
 export function baseUrl(): string {
   return (process.env.NEXTAUTH_URL || process.env.APP_URL || "").replace(/\/$/, "");
-}
-
-/** O provedor limita os envios por segundo de cada conta: quantas vezes tenta de novo, e a espera quando ele não a diz */
-const TENTATIVAS_RITMO = 6, ESPERA_RITMO_MS = 1000;
-
-/**
- * Entrega ao provedor respeitando o ritmo dele. "Muitos envios por segundo" é recusa antes de aceitar a mensagem: espera
- * o tempo pedido e manda de novo (sem isto, com muitos lembretes no mesmo dia, os recusados só sairiam no outro)
- */
-async function noRitmo<R>(mandar: () => Promise<R>): Promise<R> {
-  for (let i = 1; ; i++) {
-    const res = await mandar();
-    const r = res as { error?: { name?: string } | null; headers?: Record<string, string> | null };
-    if (r?.error?.name !== "rate_limit_exceeded" || i >= TENTATIVAS_RITMO) return res;
-    const pedido = Number(r.headers?.["retry-after"]) * 1000;
-    // O acaso no fim espalha os que foram recusados juntos
-    await new Promise((ok) => setTimeout(ok, (pedido > 0 && pedido <= 10_000 ? pedido : ESPERA_RITMO_MS) + Math.random() * 300));
-  }
 }
 
 async function carregarConfig(empresaId: string) {
@@ -155,8 +137,8 @@ export async function enviarEmail(empresaId: string, p: {
   /** Anotações 01/12 (D3): arquivos anexos (ex.: o contrato vigente no e-mail da renovação da ART) */
   anexos?: { nome: string; conteudo: Uint8Array }[];
   /**
-   * Mensagem que não pode sair duas vezes (a régua): o provedor recusa a repetição desta chave por 24 h. Com ela, a queda
-   * da conexão no meio é tentada de novo na hora: se a primeira já tinha sido aceita, o provedor só confirma.
+   * Mensagem que não pode sair duas vezes (a régua): o provedor recusa a repetição desta chave por 24 h, também na
+   * rodada seguinte. Sem ela, a chave vale só para a nova tentativa deste envio (lib/email-provedor).
    */
   chaveUnica?: string;
   /** Roda imediatamente antes de entregar ao provedor (dali em diante a mensagem pode ter saído), com quem vai receber */
@@ -191,7 +173,6 @@ export async function enviarEmail(empresaId: string, p: {
 
   let ok = true, erro: string | undefined;
   try {
-    const resend = new Resend(cfg.apiKeyDecrypted!);
     const { from, fixo } = remetenteDoEnvio(cfg, tpl?.remetenteEmail, visual.dados.nome);
     // A resposta do cliente vai para a empresa: o e-mail fixo do modelo; sem ele, o "Responder para" configurado; sem
     // ele, o de quem chama (ex.: o comprador); sem os dois, o e-mail do cadastro da empresa. Nunca o remetente do
@@ -204,10 +185,8 @@ export async function enviarEmail(empresaId: string, p: {
     const attachments = anexos.length ? anexos : undefined;
     const mensagem = { from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments, headers: parar ? cabecalhoParar(parar, destinos.length + (p.cc?.length ?? 0)) : undefined } as any;
     await p.antesDeEnviar?.([...destinos, ...(p.cc ?? [])]);
-    const mandar = () => noRitmo(() => (p.chaveUnica ? resend.emails.send(mensagem, { idempotencyKey: p.chaveUnica }) : resend.emails.send(mensagem)));
-    let res = await mandar();
-    if (p.chaveUnica && (res as any)?.error?.name === "application_error") res = await mandar();
-    if ((res as any)?.error) { ok = false; erro = (res as any).error.message ?? "E-mail não enviado. Tente de novo."; }
+    const res = await mandarPeloProvedor(cfg.apiKeyDecrypted!, mensagem, p.chaveUnica);
+    if (!res.ok) { ok = false; erro = res.erro; }
   } catch (e: any) { ok = false; erro = e?.message ?? "E-mail não enviado. Tente de novo."; }
 
   // O e-mail já saiu: falhar ao registrar não pode virar "não enviado", senão quem chama manda outro
@@ -227,18 +206,13 @@ export async function enviarEmailInterno(
   para: string,
   assunto: string,
   html: string,
+  /** O mesmo aviso, mandado de novo pela rotina: o provedor não entrega duas vezes */
+  chaveUnica?: string,
 ): Promise<ResultadoEmail> {
   const cfg = await carregarConfig(empresaId);
   if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo." };
-  try {
-    const resend = new Resend(cfg.apiKeyDecrypted!);
-    const from = deQuem(cfg.nomeRemetente, cfg.remetente!);
-    const res = await noRitmo(() => resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: assunto, html } as any));
-    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "E-mail não enviado. Tente de novo." };
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, erro: e?.message ?? "E-mail não enviado. Tente de novo." };
-  }
+  const from = deQuem(cfg.nomeRemetente, cfg.remetente!);
+  return mandarPeloProvedor(cfg.apiKeyDecrypted!, { from, to: para, replyTo: cfg.replyTo ?? undefined, subject: assunto, html }, chaveUnica);
 }
 
 /** Envia um e-mail de teste para um destinatário. */
@@ -248,13 +222,8 @@ export async function enviarEmailTeste(empresaId: string, para: string): Promise
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_EMAIL });
   const dados: DadosEmpresaEmail = empresa ? empresaDoEmail(empresa) : { nome: "Frivo" };
   const html = montarEmailHtml({ empresa: dados, corpoHtml: "<p>Este é um <strong>e-mail de teste</strong>. Se ele chegou, a configuração do Resend está funcionando.</p>" });
-  try {
-    const resend = new Resend(cfg.apiKeyDecrypted!);
-    const from = deQuem(cfg.nomeRemetente, cfg.remetente!, dados.nome);
-    const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração · Frivo", html } as any);
-    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message };
-    return { ok: true };
-  } catch (e: any) { return { ok: false, erro: e?.message ?? "E-mail não enviado. Tente de novo." }; }
+  const from = deQuem(cfg.nomeRemetente, cfg.remetente!, dados.nome);
+  return mandarPeloProvedor(cfg.apiKeyDecrypted!, { from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração · Frivo", html });
 }
 
 /**
@@ -272,11 +241,10 @@ export async function enviarTesteDoModelo(empresaId: string, para: string, m: { 
   const { from, fixo } = remetenteDoEnvio(cfg, m.remetenteEmail, visual.dados.nome);
   try {
     const anexos = anexoDoLogo(logo);
-    const res = await new Resend(cfg.apiKeyDecrypted!).emails.send({
+    const res = await mandarPeloProvedor(cfg.apiKeyDecrypted!, {
       from, to: para, replyTo: fixo ?? cfg.replyTo ?? undefined, subject: `[Teste] ${assunto}`, html, attachments: anexos.length ? anexos : undefined,
-    } as any);
-    if ((res as any)?.error) return { ok: false, erro: (res as any).error.message ?? "E-mail não enviado. Tente de novo." };
-    return { ok: true, para };
+    });
+    return res.ok ? { ok: true, para } : res;
   } catch (e: any) { return { ok: false, erro: e?.message ?? "E-mail não enviado. Tente de novo." }; }
 }
 
@@ -294,7 +262,7 @@ export async function getContatosPorTipo(clienteId: string, tipo: TipoContato, f
   const contatos = await prisma.contatoCliente.findMany({
     where: { clienteId, tipo, ativo: true, NOT: { email: null } },
     orderBy: [{ principal: "desc" }, { nome: "asc" }],
-    select: { email: true, papelPortal: true, locaisPortal: { select: { unidadeId: true } } },
+    select: { email: true, ...SELECT_ACESSO_DO_AVISO, locaisPortal: { select: { unidadeId: true } } },
   });
   // Avisos por local (#607, item g): o Usuário de local só recebe o que é do local dele (lib/portal/avisos-local)
   const doAviso = filtro ? contatos.filter((c) => recebeAvisoDoLocal(paraAviso(c), filtro.comunicacao, filtro.alvo)) : contatos;
@@ -335,12 +303,12 @@ export async function getContatosComunicacao(
 function preferenciasDoAssunto(clienteId: string, tipo: TipoComunicacao) {
   return prisma.comunicacaoPreferencia.findMany({
     where: { clienteId, tipo, contato: { ativo: true } },
-    include: { contato: { select: { nome: true, email: true, whatsapp: true, principal: true, papelPortal: true, locaisPortal: { select: { unidadeId: true } } } } },
+    include: { contato: { select: { nome: true, email: true, whatsapp: true, principal: true, ...SELECT_ACESSO_DO_AVISO, locaisPortal: { select: { unidadeId: true } } } } },
     orderBy: { contato: { principal: "desc" } },
   });
 }
 
-const paraAviso = (c: { papelPortal?: string | null; locaisPortal?: { unidadeId: string }[] | null }) => ({ papelPortal: c.papelPortal ?? null, locais: (c.locaisPortal ?? []).map((l) => l.unidadeId) });
+const paraAviso = (c: { papelPortal?: string | null; senha?: string | null; acessoBloqueadoEm?: Date | null; locaisPortal?: { unidadeId: string }[] | null }) => ({ papelPortal: c.papelPortal ?? null, saiu: acessoEncerrado(c), locais: (c.locaisPortal ?? []).map((l) => l.unidadeId) });
 
 /**
  * E-mails que devem receber um tipo de comunicação (canais EMAIL ou AMBOS).

@@ -493,11 +493,11 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
         await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "EM_ANDAMENTO" });
         await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "CONCLUIDA" });
         await chamar("ordens/[id]", "PUT", { id: reaberta.id }, { status: "EM_ANDAMENTO" });
-        expect(await rodar()).toEqual({ ordens: 0, enviados: 0, faltam: 0 }); // ainda fora do horário
+        expect(await rodar()).toEqual({ ordens: 0, enviados: 0 }); // ainda fora do horário
         expect(resend.enviados).toHaveLength(0);
         expect(await historico(x.id, ACAO_EM_ESPERA)).toHaveLength(1);
       } finally { relogio.noHorario = true; }
-      expect(await rodar()).toEqual({ ordens: 1, enviados: 1, faltam: 0 }); // a reaberta não manda
+      expect(await rodar()).toEqual({ ordens: 1, enviados: 1 }); // a reaberta não manda
       expect(JSON.stringify(resend.enviados[0].to)).toContain("manutencao@hospital.exemplo");
       expect((await rodar()).enviados).toBe(0);
       expect(resend.enviados).toHaveLength(1);

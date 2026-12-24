@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, CreditCard, Info, Receipt, Wallet } from "lucide-react";
+import { CalendarCheck, CalendarClock, ChevronLeft, ChevronRight, CreditCard, Info, Plus, Receipt, Wallet } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Kpi } from "@/components/ui/kpi";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
-import { MSG_FATURA, podePagarFatura, ROTULO_SITUACAO_FATURA, rotuloMesFatura, type Fatura, type SituacaoFatura } from "@/lib/financeiro/fatura-cartao";
+import { contasParaBaixar, MSG_FATURA, podePagarFatura, ROTULO_SITUACAO_FATURA, rotuloMesFatura, type Fatura, type SituacaoFatura } from "@/lib/financeiro/fatura-cartao";
 import { PagarFatura, type PagarFaturaProps } from "@/components/financeiro/pagar-fatura";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -14,8 +14,12 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
  */
 
 export const TOM_SITUACAO_FATURA: Record<SituacaoFatura, TomStatus> = {
-  ABERTA: "acento", FECHADA: "atencao", VENCIDA: "atrasado", PAGA_PARCIAL: "atencao", PAGA: "ok", SEM_LANCAMENTOS: "previsto",
+  ABERTA: "acento", FECHADA: "atencao", VENCIDA: "atrasado", PAGA_PARCIAL: "atencao", PAGA: "ok", SEM_LANCAMENTOS: "previsto", PASSOU: "previsto",
 };
+
+/** A que ainda não abriu (as parcelas dos próximos meses) aparece como Futura */
+const rotuloDaFatura = (f: Fatura) => (f.futura && f.situacao === "ABERTA" ? "Futura" : ROTULO_SITUACAO_FATURA[f.situacao]);
+const tomDaFatura = (f: Fatura): TomStatus => (f.futura && f.situacao === "ABERTA" ? "previsto" : TOM_SITUACAO_FATURA[f.situacao]);
 
 const dia = (iso: string) => iso.split("-").reverse().join("/");
 const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -33,7 +37,9 @@ export interface FaturasCartaoProps {
   /** null: somente leitura (Contador), sem o atalho para editar o cartão */
   hrefEditar: string | null;
   /** C7: o que o "Pagar fatura" precisa (sem isto, o botão não aparece: cartão inativo ou somente leitura) */
-  pagar?: Omit<PagarFaturaProps, "mes" | "aPagar"> | null;
+  pagar?: Omit<PagarFaturaProps, "mes" | "aPagar" | "baixas"> | null;
+  /** "Adicionar lançamento" (padrão Conta Azul): a Nova despesa com este cartão; sem ele, o botão não aparece */
+  hrefAdicionar?: string | null;
 }
 
 /** A fatura que abre: a pedida; senão, a mais antiga ainda a pagar (fechada, vencida, paga em parte); senão, a aberta */
@@ -41,10 +47,10 @@ export function faturaInicial(faturas: readonly Fatura[], mes: string | null): F
   const pedida = mes ? faturas.find((f) => f.mes === mes) : null;
   if (pedida) return pedida;
   const aPagar = faturas.filter((f) => ["FECHADA", "VENCIDA", "PAGA_PARCIAL"].includes(f.situacao));
-  return aPagar[aPagar.length - 1] ?? faturas.find((f) => f.situacao === "ABERTA") ?? faturas[0] ?? null;
+  return aPagar[aPagar.length - 1] ?? faturas.find((f) => f.situacao === "ABERTA" && !f.futura) ?? faturas[0] ?? null;
 }
 
-export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pagar }: FaturasCartaoProps) {
+export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pagar, hrefAdicionar }: FaturasCartaoProps) {
   if (!faturas) {
     return (
       <div className="rounded-card border border-atencao/30 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto flex items-start gap-2" data-faturas-aviso>
@@ -58,6 +64,8 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
   const i = faturas.indexOf(f);
   const maisNova = i > 0 ? faturas[i - 1] : null;
   const maisAntiga = i < faturas.length - 1 ? faturas[i + 1] : null;
+  // A dívida fica na última fechada até esta fechar: na aberta, só o aviso, com o caminho para pagar
+  const faltaDaAnterior = f.situacao === "ABERTA" && !f.futura && maisAntiga && maisAntiga.aPagar > 0 ? maisAntiga : null;
   const seta = "inline-flex items-center justify-center w-9 h-9 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:bg-surface-alt";
 
   return (
@@ -72,8 +80,8 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
               : <span className={cn(seta, "opacity-40")} aria-hidden><ChevronRight className="w-4 h-4" /></span>}
           </div>
           <div className="flex items-center gap-3">
-            <StatusPill tom={TOM_SITUACAO_FATURA[f.situacao]} data-fatura-situacao={f.situacao}>{ROTULO_SITUACAO_FATURA[f.situacao]}</StatusPill>
-            {pagar && podePagarFatura(f) && <PagarFatura key={`${f.mes}-${f.aPagar}`} {...pagar} mes={f.mes} aPagar={f.aPagar} />}
+            <StatusPill tom={tomDaFatura(f)} data-fatura-situacao={f.situacao}>{rotuloDaFatura(f)}</StatusPill>
+            {pagar && podePagarFatura(f) && <PagarFatura key={`${f.mes}-${f.aPagar}`} {...pagar} mes={f.mes} aPagar={f.aPagar} baixas={contasParaBaixar(faturas, f.mes).length} />}
           </div>
         </div>
 
@@ -85,6 +93,16 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
           <Kpi icone={CreditCard} rotulo="A pagar" className="col-span-2 lg:col-span-1"><span data-fatura-a-pagar>{formatarMoeda(f.aPagar)}</span></Kpi>
         </dl>
 
+        {f.passou > 0 && maisNova && (
+          <p className="text-sm text-ink" data-fatura-passou>
+            Faltaram <b className="tabular-nums">{formatarMoeda(f.passou)}</b>, somados na <Link href={hrefFatura(maisNova.mes)} className="text-primary-700 underline">fatura de {rotuloMesFatura(maisNova.mes)}</Link>.
+          </p>
+        )}
+        {faltaDaAnterior && (
+          <p className="text-sm text-ink" data-fatura-falta-anterior>
+            Faltam <b className="tabular-nums">{formatarMoeda(faltaDaAnterior.aPagar)}</b> da <Link href={hrefFatura(faltaDaAnterior.mes)} className="text-primary-700 underline">fatura de {rotuloMesFatura(faltaDaAnterior.mes)}</Link>.
+          </p>
+        )}
         {(f.creditoAnterior > 0 || f.credito > 0) && (
           <ul className="text-sm text-ink space-y-1" data-fatura-creditos>
             {f.creditoAnterior > 0 && <li data-fatura-credito-anterior>Crédito da fatura anterior abatido: <b className="tabular-nums">{formatarMoeda(f.creditoAnterior)}</b></li>}
@@ -98,10 +116,15 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
       </section>
 
       <section className="bg-white border border-surface-border rounded-card shadow-card overflow-hidden" data-fatura-lancamentos>
-        <header className="px-4 py-3 border-b border-surface-border">
+        <header className="flex items-center justify-between gap-3 px-4 py-2 min-h-11 border-b border-surface-border">
           <h3 className="text-sm font-semibold text-ink">Lançamentos <span className="text-ink-muted font-normal">({f.lancamentos.length})</span></h3>
+          {hrefAdicionar && (
+            <Link href={hrefAdicionar} className="inline-flex items-center gap-1 min-h-11 sm:min-h-0 text-sm font-medium text-acento hover:underline" data-adicionar-lancamento>
+              <Plus className="w-4 h-4" aria-hidden />Adicionar lançamento
+            </Link>
+          )}
         </header>
-        {f.lancamentos.length === 0 ? (
+        {f.lancamentos.length === 0 && f.saldoAnterior <= 0 ? (
           <PrimeiraVez frase={MSG_FATURA.vazia} data-fatura-vazia />
         ) : (
           <>
@@ -116,6 +139,13 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-border">
+                  {f.saldoAnterior > 0 && (
+                    <tr data-saldo-anterior>
+                      <td className="px-4 py-2" />
+                      <td colSpan={2} className="px-3 py-2 text-ink">Saldo anterior</td>
+                      <td className="px-4 py-2 text-right tabular-nums whitespace-nowrap text-ink">{formatarMoeda(f.saldoAnterior)}</td>
+                    </tr>
+                  )}
                   {f.lancamentos.map((l) => (
                     <tr key={l.id} data-lancamento-fatura={l.id}>
                       <td className="px-4 py-2 tabular-nums text-ink-muted whitespace-nowrap">{dia(l.dia)}</td>
@@ -138,6 +168,11 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
               </table>
             </div>
             <ul className="sm:hidden divide-y divide-surface-border">
+              {f.saldoAnterior > 0 && (
+                <li className="px-4 py-3 flex items-start justify-between gap-3 text-ink" data-saldo-anterior-cartao>
+                  <span>Saldo anterior</span><span className="tabular-nums whitespace-nowrap font-medium">{formatarMoeda(f.saldoAnterior)}</span>
+                </li>
+              )}
               {f.lancamentos.map((l) => (
                 <li key={l.id} className="px-4 py-3 space-y-1" data-lancamento-cartao={l.id}>
                   <div className="flex items-start justify-between gap-3">
@@ -190,7 +225,7 @@ export function FaturasCartao({ faturas, aviso, mes, hrefFatura, hrefEditar, pag
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="tabular-nums text-ink">{formatarMoeda(x.total)}</span>
-                  <StatusPill tamanho="sm" tom={TOM_SITUACAO_FATURA[x.situacao]}>{ROTULO_SITUACAO_FATURA[x.situacao]}</StatusPill>
+                  <StatusPill tamanho="sm" tom={tomDaFatura(x)}>{rotuloDaFatura(x)}</StatusPill>
                 </span>
               </Link>
             </li>

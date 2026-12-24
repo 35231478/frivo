@@ -13,6 +13,7 @@ import {
   contaDaLinhaCompetencia, ROTULO_ORIGEM_COMPETENCIA, ORIGENS_COMPETENCIA, somaCompetencia,
   type LinhaCompetencia, type OrdemCompetencia, type TotaisCompetencia,
 } from "@/lib/financeiro/competencia";
+import type { ParteEditarLote } from "@/lib/financeiro/editar-lote";
 import { dicaDaParte } from "@/lib/financeiro/rateio-parte";
 import { etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
@@ -34,6 +35,7 @@ import { Modal } from "@/components/ui/modal";
 import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
 import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
 import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
+import { EditarEmLote } from "@/components/financeiro/editar-lote";
 import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
 import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
@@ -86,6 +88,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
   const [exclusao, setExclusao] = useState<ItemExclusao[] | null>(null);
+  const [edicao, setEdicao] = useState<ParteEditarLote[] | null>(null);
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
 
   const query = () => (typeof window === "undefined" ? "" : window.location.search);
@@ -147,16 +150,32 @@ function CompetenciaTela(p: CompetenciaViewProps) {
 
   const comFiltro = !!(filtros.q || filtros.categoria || filtros.centro || filtros.pessoa || filtros.origem || filtros.card);
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
-  // A barra da seleção no topo da tabela, sempre à vista (como no Conta Azul): a contagem e o Excluir lançamento(s),
-  // apagado sem nada que se possa excluir. No celular a barra flutua embaixo, só com algo marcado
+  // A barra da seleção no topo da tabela, sempre à vista (como no Conta Azul): a contagem, o Editar e o Excluir lançamento(s),
+  // apagados sem nada que se possa editar ou excluir. No celular a barra flutua embaixo, só com algo marcado
   const excluirMarcadas = () => setExclusao(marcadas.flatMap(itensExclusao));
+  // O Editar em lote das listas, com as receitas e as despesas marcadas. As linhas da mesma conta (rateio, perda,
+  // renegociação) valem uma, e a linha "3x" vale todas as parcelas; com uma conta só, abre o Editar dela, como nas listas
+  const semLote = !marcadas.some((l) => itensExclusao(l).length);
+  const editarMarcadas = () => {
+    const contas = new Map(marcadas.flatMap((l) => itensExclusao(l).map((i) => [`${i.lista}:${i.id}`, { ...i, linha: l }] as const)));
+    if (contas.size === 1) return editarLinha([...contas.values()][0].linha);
+    const partes = (["receber", "pagar"] as const).map((tipo) => ({ tipo, contas: [...contas.values()].filter((c) => c.lista === tipo).map(({ id, numero }) => ({ id, numero })) }));
+    setEdicao(partes.filter((x) => x.contas.length));
+  };
+  const aEditar = edicao?.reduce((s, x) => s + x.contas.length, 0) ?? 0;
   const barraSelecao = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" data-barra-selecao>
       <span className="text-ink whitespace-nowrap" data-barra-contagem>
         {marcadas.length} {marcadas.length === 1 ? "registro selecionado" : "registros selecionados"}
       </span>
       {!somenteLeitura && (
-        <button type="button" onClick={excluirMarcadas} disabled={!marcadas.some((l) => itensExclusao(l).length)} data-excluir-selecionados
+        <button type="button" onClick={editarMarcadas} disabled={semLote} data-editar-selecionados
+          className="font-semibold text-acento hover:underline disabled:text-ink-subtle disabled:no-underline disabled:cursor-not-allowed">
+          Editar lançamento(s)
+        </button>
+      )}
+      {!somenteLeitura && (
+        <button type="button" onClick={excluirMarcadas} disabled={semLote} data-excluir-selecionados
           className="font-semibold text-acento hover:underline disabled:text-ink-subtle disabled:no-underline disabled:cursor-not-allowed">
           Excluir lançamento(s)
         </button>
@@ -194,7 +213,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
             )}
           </MenuTopoCelular>
           <div className="hidden md:contents" data-botoes-topo>
-          <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Relatórios" semIcones largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {/* Os dois da Visão de competência do Conta Azul (print de 11/12): a relação (a tela dela, pela competência, no
                 mês da tela, com os dois lados) e a página dos relatórios */}
@@ -207,7 +226,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           </MenuAcoes>
           {/* Importar ▾ entre Relatórios e Exportar, como na Visão de competência do Conta Azul: o mesmo do Extrato */}
           {(p.podeReceber || p.podeVerPagar) && !somenteLeitura && (
-            <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
+            <MenuAcoes rotulo="Importar" semIcones largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
               gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("competencia")}>Por planilha manualmente</ItemMenu>}
             </MenuAcoes>
@@ -352,8 +371,14 @@ function CompetenciaTela(p: CompetenciaViewProps) {
             <div className="flex flex-wrap items-center gap-2 ml-auto">
               <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink px-2 py-1.5" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>
               {!somenteLeitura && (
+                <button type="button" onClick={editarMarcadas} disabled={semLote}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-ink border border-surface-border hover:bg-surface-alt disabled:opacity-50" data-editar-selecionados-celular>
+                  <Pencil className="w-4 h-4" /> Editar lançamento(s)
+                </button>
+              )}
+              {!somenteLeitura && (
                 <button type="button" onClick={excluirMarcadas}
-                  disabled={!marcadas.some((l) => itensExclusao(l).length)}
+                  disabled={semLote}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-atrasado border border-atrasado/30 hover:bg-atrasado-claro disabled:opacity-50" data-excluir-selecionados-celular>
                   <Trash2 className="w-4 h-4" /> Excluir lançamento(s)
                 </button>
@@ -370,6 +395,10 @@ function CompetenciaTela(p: CompetenciaViewProps) {
 
       <Modal aberto={!!exclusao?.length} onFechar={() => setExclusao(null)} titulo={exclusao && exclusao.length > 1 ? "Excluir lançamentos" : "Excluir lançamento"}>
         {exclusao && <ExcluirLancamento itens={exclusao} onFechar={(feito) => { setExclusao(null); if (feito) { limpar(); router.refresh(); } }} />}
+      </Modal>
+
+      <Modal aberto={!!edicao} onFechar={() => setEdicao(null)} titulo={`Editar ${aEditar} lançamentos`} folha>
+        {edicao && <EditarEmLote partes={edicao} onFechar={(mudou) => { setEdicao(null); if (mudou) { limpar(); router.refresh(); } }} />}
       </Modal>
 
       <TransferenciaGaveta aberto={!!transferencia} onFechar={() => setTransferencia(null)} editarId={transferencia === "nova" ? null : transferencia}

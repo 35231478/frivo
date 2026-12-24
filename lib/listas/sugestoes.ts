@@ -4,6 +4,7 @@
  * que a lista não acharia. Empresa sempre da sessão; permissão = ver o módulo da lista.
  * Devolve só id, rótulo, um detalhe curto e o link do registro (nada além do que a lista mostra).
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { whereClientes, whereContratos, whereOrcamentos, whereOrdens, wherePedidosCompra } from "@/lib/listas/filtros";
@@ -19,6 +20,10 @@ import { ocultaDadosPessoais, pode, type Acao, type Permissoes } from "@/lib/per
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { clienteELocal } from "@/lib/listas/busca-os";
+import { donosDoTelefone } from "@/lib/clientes/busca-telefone-server";
+import { LIMITE_POR_GRUPO } from "@/lib/busca/global";
+import { osNaPesquisa } from "@/lib/busca/notas";
+import { telefoneAchado, telefoneBuscado } from "@/lib/clientes/busca-telefone";
 import { enderecoDaGaveta } from "@/lib/equipes/endereco";
 import { hojeISO, lerFiltrosProjetos, whereProjetos } from "@/lib/projetos/regras";
 
@@ -50,16 +55,25 @@ const p = prisma as any;
 export const SUGESTOES: Record<string, DefSugestao> = {
   clientes: {
     modulo: "clientes",
-    buscar: async (empresaId, q) => (await p.cliente.findMany({
-      where: whereClientes(empresaId, { busca: q }, await BUSCA_SEM_ACENTO.clientes(empresaId, q)).where, select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true },
-      orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
-    })).map((c: any) => ({ id: c.id, rotulo: c.nome, detalhe: c.cpfCnpj, href: `/clientes/${c.id}` })),
+    buscar: async (empresaId, q) => {
+      // Pesquisa por telefone: o número (e de quem é) no lugar do CNPJ, para reconhecer quem está ligando
+      const fone = telefoneBuscado(q);
+      const numeros = fone ? {
+        telefone: true, celular: true, whatsappFaturamento: true, unidades: { select: { nome: true, telefone: true } },
+        contatosCliente: { where: { ativo: true }, select: { nome: true, telefone: true, whatsapp: true } },
+      } : {};
+      return (await p.cliente.findMany({
+        where: whereClientes(empresaId, { busca: q }, await BUSCA_SEM_ACENTO.clientes(empresaId, q)).where, select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, ...numeros },
+        orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
+      })).map((c: any) => ({ id: c.id, rotulo: c.nome, detalhe: (fone && telefoneAchado(c, fone)) || c.cpfCnpj, href: `/clientes/${c.id}` }));
+    },
   },
   ordens: {
     modulo: "ordens",
     recentesPrimeiro: true,
-    buscar: async (empresaId, q, ctx) => (await p.ordemServico.findMany({
-      where: comEscopo(await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) })), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, cliente: { select: { nome: true } }, unidade: { select: { nome: true } } },
+    // Na pesquisa do topo, as em aberto primeiro, da visita mais perto de agora, e a última concluída (lib/busca/notas)
+    buscar: async (empresaId, q, ctx) => ((os: any[]) => (ctx?.todoPeriodo ? osNaPesquisa(os, LIMITE_POR_GRUPO) : os))(await p.ordemServico.findMany({
+      where: comEscopo(await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) }, undefined, null, await donosDoTelefone(empresaId, q))), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, status: true, previsaoConclusao: true, cliente: { select: { nome: true } }, unidade: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((o: any) => ({ id: o.id, rotulo: rotuloDaOs(o.numero), detalhe: clienteELocal(o.cliente?.nome, o.unidade?.nome, q), href: `/ordens/${o.id}` })),
   },
@@ -82,7 +96,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
     buscar: async (empresaId, q) => (await p.equipamento.findMany({
       where: montarWhere(empresaId, lerFiltros({ q }), {}, undefined, await BUSCA_SEM_ACENTO.equipamentos(empresaId, q)), select: { id: true, nome: true, marca: true, modelo: true, unidade: { select: { cliente: { select: { nome: true } } } } },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
-    })).map((e: any) => ({ id: e.id, rotulo: e.nome || `${e.marca} ${e.modelo}`, detalhe: e.unidade?.cliente?.nome ?? null, href: `/equipamentos/${e.id}` })),
+    })).map((e: any) => ({ id: e.id, rotulo: nomeOuFabricante(e), detalhe: e.unidade?.cliente?.nome ?? null, href: `/equipamentos/${e.id}` })),
   },
   veiculos: {
     modulo: "veiculos",

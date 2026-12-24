@@ -204,13 +204,14 @@ describe("fornecedores (dedup por CNPJ/CPF; sem documento, pelo nome)", () => {
       ["Leroy Merlin", CNPJ_A, "", "", "Material"],
     ]);
     const p = await previa("fornecedores", arq);
-    expect(p.json.analise.resumo).toEqual({ total: 3, criar: 1, atualizar: 2, erros: 0, avisos: 0 });
+    // O aviso: o CNPJ da Leroy é o de um cliente desta empresa, e os dois ficam num cadastro só
+    expect(p.json.analise.resumo).toEqual({ total: 3, criar: 1, atualizar: 2, erros: 0, avisos: 1 });
     const c = await confirmar("fornecedores", arq);
     expect(c.json).toMatchObject({ criados: 1, atualizados: 2, comErro: 0 });
     expect(linha("fornecedor", "f-frig")).toMatchObject({ nome: "Frigelar Distribuidora SA", documento: CNPJ_B, email: "vendas@frig.com", telefone: "1100000000", observacoes: "antigo" });
     expect(linha("fornecedor", "f-posto")).toMatchObject({ nome: "Posto Ipiranga", telefone: "1199999999" });
     // CNPJ_A existe só na outra empresa: cria na e1 e não mexe na e2
-    expect(porNome("fornecedor", "Leroy Merlin")).toMatchObject({ empresaId: "e1", documento: CNPJ_A, ativo: true });
+    expect(porNome("fornecedor", "Leroy Merlin")).toMatchObject({ empresaId: "e1", documento: CNPJ_A, ativo: true, clienteId: "c-hosp" });
     expect(linha("fornecedor", "f-B")).toMatchObject({ nome: "Leroy", empresaId: "e2" });
     expect(apagou()).toBe(false);
   });

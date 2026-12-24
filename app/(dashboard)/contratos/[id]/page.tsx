@@ -21,7 +21,7 @@ import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
 import { visitasParadas } from "@/lib/contratos/locais";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, recusaDaVigencia, situacaoDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -34,6 +34,7 @@ import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
 import { PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 import { ContratoVisualizacao, type ArtDoContrato, type LocalDoContrato } from "@/components/contratos/contrato-visualizacao";
 import type { TomStatus } from "@/components/ui/status-pill";
+import { vencimentosDosContratos } from "@/lib/contratos/proximo-vencimento-server";
 
 export const metadata: Metadata = { title: "Contrato" };
 
@@ -75,10 +76,11 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const unidadeIds = contrato.unidades.map((x) => x.unidadeId);
   // Item 5: as OS do contrato (Acompanhamento e OS do contrato) só para quem vê OS, com o "Ver só os próprios" dele
   const veOs = p("ordens", "visualizar");
-  const [jornada, planos, cobrancas, cfgArt, contagens, equipamentos, os] = await Promise.all([
+  const [jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId),
     planosDoContrato(u, contrato),
     veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null),
+    veFinanceiro ? vencimentosDosContratos(empresaId, [contrato.id]) : Promise.resolve(null),
     contrato.artItens.length ? configArt(empresaId) : Promise.resolve(null),
     unidadeIds.length
       ? prisma.equipamento.groupBy({ by: ["unidadeId"], where: { empresaId, ativo: true, unidadeId: { in: unidadeIds } }, _count: { _all: true } })
@@ -152,7 +154,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       categoriaPadrao={categoriaPadrao}
       podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
-      cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
+      cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
       diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel}
@@ -171,7 +173,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
  * que já chegou pode ir junto; o próximo aparece só como informação.
  */
 function dadosDaRenovacao(
-  c: Parameters<typeof contratoDaRegra>[0] & { dataFim: Date | null; periodicidade: string | null; intervaloMeses: number | null; reajustes: { anoReferencia: number | null }[] },
+  c: Parameters<typeof contratoDaRegra>[0] & { dataFim: Date | null; periodicidade: string | null; intervaloMeses: number | null; reajustes: { anoReferencia: number | null }[]; historicoStatus: { motivo: string | null; createdAt: Date }[] },
   diasAviso: number,
 ): DadosRenovacao | null {
   if (!podeRenovar(c) || !c.dataFim) return null;
@@ -197,6 +199,7 @@ function dadosDaRenovacao(
   }
   return {
     contratoId: c.id, numero: c.numero, fimAtual, fimSugerido: fimSugerido(fimAtual),
+    recusa: recusaDaVigencia(c.historicoStatus, fimAtual),
     // D3: a prévia da numeração das parcelas (o início e a periodicidade do contrato)
     inicio: chaveDiaCivil(c.dataInicio), periodicidade: c.periodicidade, intervaloMeses: c.intervaloMeses,
     situacao: situacaoDaVigencia(fimAtual, diasAviso, chaveDiaCivil(hojeDiaCivil())), dias: diasAteDiaCivil(c.dataFim) ?? 0, reajuste,

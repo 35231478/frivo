@@ -82,4 +82,19 @@ describe("VO-19: a pendência registrada aparece", () => {
     expect(txt(document.body)).toContain("Ruído no split da recepção (fictício)");
     expect(pedidos.filter((p) => p.startsWith("GET /api/ocorrencias?")).at(-1)).toContain("aba=reclamacoes");
   });
+
+  it("vindo da ficha do cliente (24/12): o registro abre com o cliente e o tipo, e a gravação leva os dois", async () => {
+    const { PainelOcorrencias } = await import("@/components/ocorrencias/painel-ocorrencias");
+    window.history.replaceState(null, "", "/ocorrencias?registrar=reclamacao&clienteId=c1");
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => { root!.render(createElement(PainelOcorrencias, { tipos: ["PARADO", "RECLAMACAO"], abaInicial: "reclamacoes", idInicial: null, aviso: null, podeOrcar: true, podeCriarOs: true, registrarDe: "c1" })); });
+    await esperar();
+    expect(($("[data-modal-registrar] select[aria-label='Tipo']") as HTMLSelectElement).value).toBe("RECLAMACAO");
+    expect(pedidos).toContain("GET /api/equipamentos?clienteId=c1&resumo=1");
+    expect(window.location.search).toBe(""); // atualizar a página não abre de novo
+    await clicar([...document.querySelectorAll("[data-modal-registrar] button")].find((b) => txt(b) === "Registrar") ?? null);
+    const envio = vi.mocked(fetch).mock.calls.find(([, i]) => (i as RequestInit | undefined)?.method === "POST")!;
+    expect(JSON.parse(String((envio[1] as RequestInit).body))).toMatchObject({ tipo: "RECLAMACAO", clienteId: "c1" });
+    expect($("[data-modal-registrar]")).toBeNull();
+  });
 });

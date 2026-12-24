@@ -6,8 +6,7 @@ import { rolarHorizonteDeRecorrentes } from "@/lib/financeiro/conta-pagar-recorr
 import { enviarDetalhesDoDia } from "@/lib/contratos/envio-detalhes-server";
 import { rodarFaturarMesAutomatico } from "@/lib/faturamento/faturar-mes-auto-server";
 import { diaDeMensagem } from "@/lib/mensagens/horario";
-import { mensagemDoErro } from "@/lib/rotinas/servidor";
-import { responderEmPartes } from "@/lib/rotinas/partes";
+import { mensagemDoErro, responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Rotina diária do faturamento automático dos contratos (vercel.json, 1×/dia de manhã em Brasília).
@@ -31,7 +30,7 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  return responderEmPartes(req, "faturar-contratos", async (prazo, _ctx, desde) => {
+  return responderRotina("faturar-contratos", async () => {
     // Cada passo roda mesmo que o anterior falhe (antes, um erro parava os seguintes); a falha de um passo
     // derruba só ele, fica no resumo e faz a rodada sair como FALHOU no registro
     const passos: string[] = [];
@@ -40,13 +39,10 @@ export async function GET(req: NextRequest) {
     };
     const horizonte = await passo("horizonte", () => rolarHorizonteDePrevisoes());
     const recorrentes = await passo("recorrentes", () => rolarHorizonteDeRecorrentes());
-    const faturamento = await passo("faturamento", () => rodarFaturamentoContratos({ semMensagem: !diaDeMensagem(), prazo, desde }));
-    // Sobrou contrato: os passos seguintes ficam para a parte que terminar o faturamento (o e-mail leva a cobrança dele)
-    if ("faltam" in faturamento && faturamento.faltam) return { horizonte, recorrentes, ...faturamento };
-    const detalhes = await passo("detalhes", async () => (diaDeMensagem() ? enviarDetalhesDoDia({ prazo }) : { domingo: "sai na segunda" }));
-    if ("faltam" in detalhes && detalhes.faltam) return { horizonte, recorrentes, ...(faturamento as object), detalhes, faltam: detalhes.faltam };
+    const faturamento = await passo("faturamento", () => rodarFaturamentoContratos({ semMensagem: !diaDeMensagem() }));
+    const detalhes = await passo("detalhes", async () => (diaDeMensagem() ? enviarDetalhesDoDia() : { domingo: "sai na segunda" }));
     const faturarMes = await passo("faturarMes", () => rodarFaturarMesAutomatico());
     if (passos.length) throw new Error(`Passos com erro: ${passos.join(", ")}. ${JSON.stringify({ horizonte, recorrentes, faturamento, detalhes, faturarMes }).slice(0, 1500)}`);
-    return { horizonte, recorrentes, ...(faturamento as object), detalhes, ...(faturarMes as object), faltam: 0 };
-  });
+    return { horizonte, recorrentes, ...(faturamento as object), detalhes, ...(faturarMes as object) };
+  }, req);
 }

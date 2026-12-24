@@ -85,7 +85,7 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
         <span data-tipo-conta>{tipo ? ROTULO_TIPO[tipo] : "Conta financeira"}{conta.ativo ? "" : " · inativa"}</span>
       </>}
       acoes={<>
-        <MenuAcoes rotulo="Ações" largura="w-60" dadosGatilho={{ "data-acoes-conta": "pagina" }}
+        <MenuAcoes rotulo="Ações" semIcones largura="w-60" dadosGatilho={{ "data-acoes-conta": "pagina" }}
           classeGatilho="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt transition-colors"
           gatilho={<>Ações <ChevronDown className="w-4 h-4" /></>}>
           {(fechar) => (
@@ -100,7 +100,7 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
         <VoltarDaTela />
       </>}>
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2 items-start">
+      <div className="grid gap-4 md:grid-cols-2">
         <Cartao titulo="Informações da conta" completo={!!tipo} botao="Editar informações" aoEditar={() => setEditando("dados")} dados="informacoes">
           <dl className="space-y-3">
             {linhas.map(([rotulo, valor]) => (

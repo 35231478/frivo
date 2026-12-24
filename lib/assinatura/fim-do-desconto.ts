@@ -14,6 +14,7 @@ import { gatewayAsaas } from "@/lib/assinatura/asaas";
 import { BILLING_TYPE, dataBR, reais, type FormaPagamento } from "@/lib/assinatura/regras";
 import { somarDias } from "@/lib/assinatura/cupons";
 import { registrarEvento } from "@/lib/assinatura/cupons-servidor";
+import { soCorreioForaDoAr } from "@/lib/email-provedor";
 import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-teste";
 
 /** Quantos dias antes da 1ª fatura com o preço cheio saem o aviso e a volta ao preço cheio. */
@@ -34,7 +35,12 @@ export async function avisarFimDoDesconto(agora: Date = new Date(), enviar: Envi
   if (!gw) return { descontosAvisados: 0, descontosEncerrados: 0, falhasDesconto: 0 };
   const limite = hojeDiaCivil(agora, AVISO_FIM_DO_DESCONTO_DIAS);
   const lista = await prisma.assinaturaFrivo.findMany({
-    where: { descontoAte: { not: null, lte: limite }, descontoEncerradoEm: null, asaasAssinaturaId: { not: null }, situacao: { not: "ISENTA" } },
+    where: {
+      descontoAte: { not: null, lte: limite },
+      // O aviso que não saiu (correio fora do ar) é mandado mesmo depois da volta ao preço cheio, até a 1ª fatura
+      OR: [{ descontoEncerradoEm: null }, { descontoAvisadoEm: null, descontoAte: { gt: hojeDiaCivil(agora) } }],
+      asaasAssinaturaId: { not: null }, situacao: { not: "ISENTA" },
+    },
     include: { empresa: { select: { nome: true, nomeFantasia: true } }, plano: { select: { nome: true } }, cupom: { select: { codigo: true } } },
   });
   const link = baseUrl() ? `${baseUrl()}/configuracoes/assinatura` : "";
@@ -49,8 +55,12 @@ export async function avisarFimDoDesconto(agora: Date = new Date(), enviar: Envi
     if (marcouAviso.count) {
       const admins = await prisma.usuario.findMany({ where: { empresaId: a.empresaId, ativo: true, role: "ADMIN" }, select: { email: true } });
       const { assunto, html } = emailDoFimDoDesconto(a.empresa.nomeFantasia || a.empresa.nome, codigo, somarDias(primeiraCheia, -1), primeiraCheia, valorCheio, link);
-      for (const { email } of admins) await enviar(a.empresaId, email, assunto, html);
-      avisados++;
+      const envios = [];
+      for (const { email } of admins) envios.push(await enviar(a.empresaId, email, assunto, html));
+      // O correio fora do ar: a marca volta, e a rotina do dia seguinte avisa
+      // sem-empresa: rotina do Frivo; a assinatura é a que acabou de ser marcada acima
+      if (soCorreioForaDoAr(envios)) await prisma.assinaturaFrivo.updateMany({ where: { id: a.id, descontoAvisadoEm: agora }, data: { descontoAvisadoEm: null } });
+      else avisados++;
     }
 
     // 2) A volta ao preço cheio no Asaas

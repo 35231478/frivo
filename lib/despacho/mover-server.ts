@@ -34,8 +34,12 @@ export interface PedidoMover {
   /** Na troca em lote, a visita sem `de` entre os técnicos é recusada (na Linha do tempo, `de` é a linha de origem) */
   exigirDe?: boolean;
   confirmarConflito?: boolean;
+  /** D-65: a visita sem hora marcada troca de técnico e segue sem hora (`hora: null`, no mesmo dia) */
+  manterSemHora?: boolean;
   /** Linha do tempo: o dia e o `de` são o que estava na tela; se a visita já mudou, recusa (VO-44) */
   conferirTela?: boolean;
+  /** O dia e a hora que a pessoa via ao escolher (hora null = sem horário): se outra já mudou, recusa em vez de desfazer */
+  naTela?: { dia: string; hora: string | null };
   /** Fim da frase do histórico: "na Linha do tempo", "pela lista de Atividades" */
   origem: string;
   /** A ação do histórico quando só o técnico mudou (padrão: "OS reagendada", como sempre foi na Linha do tempo) */
@@ -93,7 +97,9 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   const dia = p.dia ? lerDia(p.dia) : ativ.dataAgendada ? chaveDiaBR(ativ.dataAgendada) : null;
   if (!dia) return falha(p.dia ? 400 : 422, p.dia ? "Data inválida." : MSG_SEM_AGENDAMENTO);
   let hh: number; let mm: number;
-  if (p.hora) {
+  // Só vale enquanto a visita está sem hora: se alguém marcou a hora nesse meio tempo, a hora marcada fica
+  const semHora = !!p.manterSemHora && !p.hora && ativ.semHorario && !!atual && dia === chaveDiaBR(ativ.dataAgendada!);
+  if (semHora) { hh = atual.hora; mm = atual.minuto; } else if (p.hora) {
     [hh, mm] = p.hora.split(":").map(Number);
     if (hh > 23 || mm > 59) return falha(400, "Hora inválida. Use o formato 00:00.");
   } else if (atual && !ativ.semHorario) {
@@ -111,6 +117,7 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   if (p.conferirTela && telaVelha({ diaAtual: ativ.dataAgendada ? chaveDiaBR(ativ.dataAgendada) : null, executores: atuais }, { dia, de })) {
     return falha(409, MSG_LINHA_MUDOU, { codigo: "MUDOU" });
   }
+  if (p.naTela && mudouDaTela(ativ, p.naTela)) return falha(409, p.conferirTela ? MSG_LINHA_MUDOU : MSG_VISITA_MUDOU, { codigo: "MUDOU" });
   const trocaTecnico = !!p.troca && de !== para;
   if (trocaTecnico && p.exigirDe && (!de || !atuais.includes(de))) return falha(422, MSG_NAO_E_DO_TECNICO);
   const nova = trocaTecnico && para ? trocaDeTecnico({ tecnicoIds: atuais, responsavelId: ativ.tecnicoId }, de, para) : { tecnicoIds: atuais, responsavelId: ativ.tecnicoId };
@@ -129,7 +136,7 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
 
   // Conflito: as outras visitas marcadas de quem vai executar, naquele dia
   const [a, m, d] = dia.split("-").map(Number);
-  const quando = instanteBR(a, m - 1, d, hh, mm);
+  const quando = semHora ? ativ.dataAgendada! : instanteBR(a, m - 1, d, hh, mm);
   const executores = tecnicos ? [tecnicos.responsavel, ...tecnicos.outros].filter((x): x is string => !!x) : nova.tecnicoIds;
   // VO-45: conferir e gravar numa transação só, com a visita e o dia de cada executor travados. Dois gestores pondo
   // visitas no mesmo horário do mesmo técnico ao mesmo tempo não passam os dois pela conferência
@@ -140,12 +147,12 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
     const deNovo = [agora?.tecnicoId, ...(agora?.tecnicosEquipe ?? []).map((t) => t.tecnicoId)].filter((x): x is string => !!x);
     if (!agora || agora.status !== "AGENDADA" || [...deNovo].sort().join() !== [...atuais].sort().join() || agora.dataAgendada?.getTime() !== ativ.dataAgendada?.getTime()) return { mudou: true as const };
     const outras = await visitasDosTecnicosNoDia(tx, empresaId, executores, limitesDoDia(dia), ativ.id);
-    const conflitos = conflitosNoHorario(
+    const conflitos = semHora ? [] : conflitosNoHorario(
       outras.filter((o) => o.dataAgendada).map((o) => { const q = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: q.hora * 60 + q.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),
       hh * 60 + mm, ativ.duracaoMin,
     );
     if (conflitos.length && !p.confirmarConflito) return { conflitos };
-    await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
+    if (!semHora) await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
     const novos = tecnicos ? await gravarTecnicos(tx, ativ.id, tecnicos, { avisarSaida: p.avisarSaida }) : [];
     return { conflitos, novos, gravou: true as const };
   });
@@ -154,10 +161,10 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   if (!("gravou" in res)) return falha(409, `Conflito de horário: ${conflitos.join(", ")}.`, { conflitos });
   const nomes = trocaTecnico ? await prisma.tecnico.findMany({ where: { id: { in: [de, para].filter((x): x is string => !!x) }, empresaId }, select: { id: true, nome: true } }) : [];
   const nome = (id: string | null) => nomes.find((t) => t.id === id)?.nome ?? "sem técnico";
-  const detalhes = `Movida para ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a} às ${hora} ${p.origem}`
+  const detalhes = `Movida para ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a} ${semHora ? "sem hora marcada" : `às ${hora}`} ${p.origem}`
     + (trocaTecnico ? ` (de ${nome(de)} para ${nome(para)})` : "")
     + (conflitos.length ? `, com conflito confirmado: ${conflitos.join(", ")}` : "");
-  const mudouHorario = ativ.semHorario || ativ.dataAgendada?.getTime() !== quando.getTime();
+  const mudouHorario = (ativ.semHorario && !semHora) || ativ.dataAgendada?.getTime() !== quando.getTime();
   const acao = trocaTecnico && !mudouHorario ? p.acaoSoTroca : undefined;
   await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes, novos: res.novos, ...(acao && { acao }) });
   return { ok: true, visita: { osId: os.id, osNumero: os.numero, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, quando, trocouTecnico: trocaTecnico } };

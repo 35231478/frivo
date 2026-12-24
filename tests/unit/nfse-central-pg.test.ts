@@ -176,6 +176,11 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect(ids(await carregar())).not.toContain("nD");
     expect(await prisma.notaFiscal.count({ where: { id: "nD", medicaoId: "m8" } })).toBe(1); // continua guardada, no histórico da fatura
     expect((await carregar()).resumo.aberto).toEqual({ q: 1, v: 1200 });
+    // A soma das cinco partes (o "Total do período") é a lista inteira, uma vez cada
+    const c = await carregar();
+    const partes = (["aberto", "transmissao", "emitidas", "falha", "canceladas"] as const).map((k) => c.resumo[k]);
+    expect(partes.reduce((s, x) => s + x.q, 0)).toBe(c.total);
+    expect(partes.reduce((s, x) => s + x.v, 0)).toBeCloseTo((await carregar({ porPagina: "100" })).notas.reduce((s, n) => s + n.valorServicos, 0), 2);
     // a nota nova foi recusada também: a primeira volta a pedir correção
     await prisma.notaFiscal.update({ where: { id: "nL" }, data: { status: "REJEITADO" } });
     expect(ids(await carregar({ situacao: "falha" }))).toEqual(["nL", "nE", "nD"]);

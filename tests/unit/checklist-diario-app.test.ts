@@ -247,6 +247,30 @@ describe("o porteiro no app", () => {
   });
 });
 
+describe("a troca de veículo no meio do dia", () => {
+  it("feito o checklist de um veículo, o do que ele assumiu abre; feito (ou recusado) o segundo, libera", async () => {
+    await abrirApp(RESUMO());
+    await responderTudo();
+    await clicar($("[data-porteiro-enviar]"));
+    await ate(() => !$("[data-porteiro]"), "liberar o primeiro");
+    await act(async () => root!.unmount()); root = undefined; caixa.remove();
+    // A página nova traz o outro veículo; o servidor diz de qual ele trocou
+    await abrirApp(RESUMO({ veiculo: { id: "v2", placa: "XYZ9K87", modelo: "Fiorino" }, trocouDe: "ABC1D23" }));
+    expect($("[data-porteiro-veiculo]")!.textContent).toContain("XYZ9K87");
+    expect($("[data-porteiro-troca]")!.textContent).toBe("Veículo trocado hoje. O checklist do ABC1D23 continua registrado.");
+    await responderTudo();
+    await clicar($("[data-porteiro-enviar]"));
+    await ate(() => !$("[data-porteiro]"), "liberar o segundo");
+    expect(enviados.map((e) => [e.situacao, e.veiculoId])).toEqual([["FEITO", "v1"], ["FEITO", "v2"]]);
+  });
+  it("os registros do aparelho valem por veículo; o 'não vou usar' e o guardado antigo valem para o dia", async () => {
+    const { registrosDoVeiculo } = await import("@/lib/checklist-diario/aparelho");
+    const r = [{ dia: HOJE, situacao: "FEITO" as const, veiculos: ["v1"] }, { dia: ONTEM, situacao: "FEITO" as const }, { dia: "2027-01-02", situacao: "NAO_VAI_USAR" as const, veiculos: ["v1"] }];
+    expect(registrosDoVeiculo(r, "v1")).toEqual(r);
+    expect(registrosDoVeiculo(r, "v2").map((x) => x.dia)).toEqual([ONTEM, "2027-01-02"]);
+  });
+});
+
 describe("a fila do aparelho (pura)", () => {
   const envio = (situacao: "FEITO" | "NAO_VAI_USAR", dia = HOJE, clientId = `c-${Math.random()}`) =>
     (situacao === "FEITO" ? { clientId, dia, feitoEm: "x", veiculoId: "v1", situacao, templateId: "tpl", itens: [] } : { clientId, dia, feitoEm: "x", veiculoId: "v1", situacao }) as any;
@@ -390,7 +414,7 @@ describe("D13: as respostas que ficam no aparelho (pura)", () => {
     const { feitoDoEnvio, feitoParaCorrigir } = await import("@/lib/checklist-diario/aparelho");
     const base = { clientId: "c", dia: HOJE, feitoEm: "x", veiculoId: "v1", templateId: "tpl" };
     const f1 = feitoDoEnvio(null, { ...base, situacao: "FEITO", itens: [{ itemTemplateId: "a", valor: "OK" }, { itemTemplateId: "f", foto: "data:image/jpeg;base64,AA" }], observacaoGeral: "obs" });
-    expect(f1).toEqual({ dia: HOJE, itens: [{ itemTemplateId: "a", valor: "OK", temFoto: false }, { itemTemplateId: "f", valor: null, temFoto: true }], observacaoGeral: "obs" });
+    expect(f1).toEqual({ dia: HOJE, veiculoId: "v1", itens: [{ itemTemplateId: "a", valor: "OK", temFoto: false }, { itemTemplateId: "f", valor: null, temFoto: true }], observacaoGeral: "obs" });
     expect(JSON.stringify(f1)).not.toContain("base64");
     const f2 = feitoDoEnvio(f1, { ...base, situacao: "FEITO", correcao: true, itens: [{ itemTemplateId: "a", valor: "NOK" }, { itemTemplateId: "f" }] });
     expect(f2!.itens).toEqual([{ itemTemplateId: "a", valor: "NOK", temFoto: false }, { itemTemplateId: "f", valor: null, temFoto: true }]);
@@ -402,6 +426,8 @@ describe("D13: as respostas que ficam no aparelho (pura)", () => {
     expect(feitoParaCorrigir({ ...GUARDADO_VAZIO, feito: f1 }, pag, HOJE)).toBe(f1);
     expect(feitoParaCorrigir({ ...GUARDADO_VAZIO, feito: { ...f1!, dia: ONTEM } }, pag, HOJE)).toBe(pag);
     expect(feitoParaCorrigir(null, { ...pag, dia: ONTEM }, HOJE)).toBeNull();
-    expect(comEnvio(GUARDADO_VAZIO, { ...base, situacao: "FEITO", itens: [] }).feito).toEqual({ dia: HOJE, itens: [], observacaoGeral: null });
+    expect(comEnvio(GUARDADO_VAZIO, { ...base, situacao: "FEITO", itens: [] }).feito).toEqual({ dia: HOJE, veiculoId: "v1", itens: [], observacaoGeral: null });
+    // de outro veículo (a troca no meio do dia), nenhum
+    expect([feitoParaCorrigir({ ...GUARDADO_VAZIO, feito: f1 }, null, HOJE, "v1"), feitoParaCorrigir({ ...GUARDADO_VAZIO, feito: f1 }, null, HOJE, "v2")]).toEqual([f1, null]);
   });
 });

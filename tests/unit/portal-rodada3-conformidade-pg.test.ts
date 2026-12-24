@@ -283,4 +283,37 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
     expect(html).toContain("Setembro de 2026");
     expect(html).not.toContain("Agosto de 2026");
   });
+
+  // por último: dá ao contrato um segundo local
+  it("um local só do contrato: preventivas e chamados dele, com o CNPJ; o de outro contrato, 404; o do contrato inteiro, com o resumo", async () => {
+    await prisma.unidade.create({ data: { id: "un9", empresaId: "e1", clienteId: "c1", nome: "Filial", cnpj: "11222333000262" } });
+    await prisma.contratoUnidade.createMany({ data: [{ contratoId: "ct1", unidadeId: "un1" }, { contratoId: "ct1", unidadeId: "un9" }] });
+    await prisma.ordemServico.create({ data: { id: "osF", empresaId: "e1", numero: "OS-0099", chamadoNumero: "CHM-99", clienteId: "c1", unidadeId: "un9", contratoId: "ct1", criadoPorId: "uA", descricao: "Vazamento", status: "ABERTA", criadoEm: new Date("2026-11-20T13:00:00Z") } });
+    const { dadosDoRelatorioMensal } = await import("@/lib/contratos/relatorio-mensal-server");
+    const { montarRelatorioMensal } = await import("@/lib/contratos/relatorio-mensal");
+    const de = async (localId?: string) => {
+      const r = await dadosDoRelatorioMensal({ empresaId: "e1", contratoId: "ct1", clienteId: "c1", localId }, "2026-11", AGORA);
+      if (!r.ok) throw new Error(r.motivo);
+      return montarRelatorioMensal(r.dados);
+    };
+    const tudo = await de(), filial = await de("un9"), matriz = await de("un1");
+    expect(tudo.resumoPorLocal.map((l) => [l.local, l.pmocEmDia, l.preventivasFeitas, l.chamados])).toEqual([
+      ["Filial", "Sem PMOC", "Nenhuma", "0 de 1 concluídos"], ["Matriz", "1 de 4", "1 de 4", "1 de 1 concluídos"],
+    ]);
+    expect([tudo, filial, matriz].map((r) => r.chamados.map((c) => c.numero))).toEqual([["CHM-9", "CHM-99"], ["CHM-99"], ["CHM-9"]]);
+    expect([filial.semPmoc, filial.preventivasDoMes.length, matriz.preventivasDoMes.length]).toEqual([true, 0, 4]);
+    expect(filial.identificacao.find((c) => c.rotulo === "Local")!.valor).toBe("Filial\n11.222.333/0002-62");
+
+    comHoje();
+    logar();
+    const { GET } = await import("@/app/api/portal/contratos/[id]/relatorio-mensal/route");
+    const pedir = (local: string) => GET(new NextRequest(`http://localhost/x?mes=2026-11&local=${local}`), { params: Promise.resolve({ id: "ct1" }) });
+    const ok = await pedir("un9");
+    expect([ok.status, ok.headers.get("Content-Disposition")]).toEqual([200, expect.stringContaining("Filial")]);
+    expect((await pedir("")).status).toBe(200);
+    expect((await pedir("unC2")).status).toBe(404);
+    // o formulário do portal oferece os locais do contrato
+    const Documentos = (await import("@/app/(portal)/portal/(protegido)/documentos/page")).default;
+    expect(renderToStaticMarkup(await Documentos({}))).toMatch(/name="local"[\s\S]*Todos os locais, com resumo<\/option><option value="un9">Filial<\/option><option value="un1">Matriz/);
+  });
 });

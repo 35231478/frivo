@@ -1,6 +1,6 @@
 "use client";
 
-import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_MENU, ESPERA_FECHAR_MENU, estadoMenuDoPainel, fixacaoDoClique, lerFixacaoMenu, valorCookieMenu, type FixacaoMenu } from "@/lib/layout/menu-lateral";
+import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_MENU, ESPERA_FECHAR_MENU, estadoMenuDoPainel, fixacaoDoClique, lerFixacaoMenu, valorCookieMenu, TELA_SEM_MOUSE, type FixacaoMenu } from "@/lib/layout/menu-lateral";
 import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { LinkMenu } from "@/components/layout/link-menu";
@@ -25,7 +25,7 @@ import { AlertTriangle, Stamp, ArrowLeftRight,
   Target, Star,
   BarChart3, MapPin, CalendarCheck, Route,
   Shapes, BadgeCheck,
-  Ruler, Warehouse
+  Ruler, Warehouse, ReceiptText,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -44,6 +44,10 @@ interface Item {
   qualquer?: [string, Acao][];
   /** Pede TAMBÉM esta permissão, de outro módulo (a Agenda mostra as OS: OS › Visualizar) */
   juntoCom?: [string, Acao];
+  /** Some para quem TEM esta permissão (a tela já está em outro lugar do menu para essa pessoa) */
+  exceto?: [string, Acao];
+  /** Atalho para uma tela da OUTRA vista: não leva a rota para esta (quem vê as duas continua no menu dela) */
+  daOutraVista?: boolean;
   /** Tela de configuração: some em SOMENTE LEITURA (o contador; lib/acesso/somente-leitura) */
   foraDaLeitura?: boolean;
   /**
@@ -184,6 +188,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/admissoes", icone: UserPlus, label: "Admissões", modulo: "admissao", acao: "gerenciar", somenteAcao: true },
           // Documentos dos colaboradores saindo para o cliente: permissão própria ("Documentos › Enviar ao cliente")
           { href: "/documentacao-equipe", icone: FolderOutput, label: "Documentação da equipe", modulo: "documentos", acao: "enviar", somenteAcao: true },
+          // Quem aprova as despesas de campo sem ver o financeiro; os demais as abrem em Contas a pagar
+          { href: "/financeiro/despesas-campo", icone: ReceiptText, label: "Despesas de campo", qualquer: [["equipes", "aprovarDespesas"]], exceto: ["financeiro", "visualizar"], daOutraVista: true },
           { href: "/desempenho", icone: Trophy, label: "Desempenho" },
           // D12: o App do colaborador saiu daqui; fica em Configurações › Pessoas e acesso (o link antigo abre a gaveta)
         ],
@@ -285,7 +291,7 @@ const baseHref = (i: Item) => i.href.split("#")[0];
 
 /** Todas as bases de rota marcadas com sua vista (para descobrir a qual módulo uma rota pertence). */
 const BASES_POR_VISTA: { base: string; vista: Vista }[] = (Object.keys(VISTAS) as Vista[]).flatMap((vista) =>
-  VISTAS[vista].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).flatMap((i) => [baseHref(i), ...(i.abas ?? []).map((a) => baseHref(a as Item))].map((base) => ({ base, vista }))))),
+  VISTAS[vista].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).filter((i) => !i.daOutraVista).flatMap((i) => [baseHref(i), ...(i.abas ?? []).map((a) => baseHref(a as Item))].map((base) => ({ base, vista }))))),
 );
 
 /**
@@ -340,6 +346,20 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
     esperaHover.current = setTimeout(() => setHover(v), v ? ESPERA_ABRIR_MENU : ESPERA_FECHAR_MENU);
   };
   useEffect(() => () => { if (esperaHover.current) clearTimeout(esperaHover.current); }, []);
+  // Tablet deitado (tela larga, sem mouse): o navegador imita o mouse no toque, e o menu abria por cima da tela depois de o
+  // ícone já ter trocado de página, sem o nome à vista, e ficava aberto. No toque a faixa recolhida é um botão só, que abre o
+  // menu com os nomes; escolher uma tela ou tocar fora fecha
+  const [toque, setToque] = useState(false);
+  useEffect(() => {
+    if (variant !== "desktop") return;
+    const mq = window.matchMedia?.(TELA_SEM_MOUSE);
+    if (!mq) return;
+    const aplicar = () => setToque(mq.matches);
+    aplicar();
+    mq.addEventListener?.("change", aplicar);
+    return () => mq.removeEventListener?.("change", aplicar);
+  }, [variant]);
+  const comMouse = variant === "desktop" && !toque;
   const [montado, setMontado] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
 
@@ -392,11 +412,12 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
   const { rotaDesligada, contador } = useModulos();
   const somenteLeitura = (usuario as any).somenteLeitura === true;
-  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "foraDaLeitura">) => {
+  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "exceto" | "foraDaLeitura">) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
     if (i.foraDaLeitura && somenteLeitura) return false;
     if (i.juntoCom && !pode(permissoes, i.juntoCom[0], i.juntoCom[1], role)) return false;
+    if (i.exceto && pode(permissoes, i.exceto[0], i.exceto[1], role)) return false;
     if (i.qualquer) return i.qualquer.some(([mod, a]) => pode(permissoes, mod, a, role));
     const m = i.modulo ?? moduloDaRota(href);
     if (!m) return true;
@@ -498,14 +519,16 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   return (
     <div
       className={cn(variant === "mobile" ? "contents" : cn("hidden lg:block relative shrink-0", montado && "transition-[width] duration-200 ease-in-out", estado.recolhido ? "lg:w-16" : "lg:w-[280px]"))}
-      onMouseEnter={variant === "desktop" ? () => hoverDepois(true) : undefined}
-      onMouseLeave={variant === "desktop" ? () => hoverDepois(false) : undefined}
+      onMouseEnter={comMouse ? () => hoverDepois(true) : undefined}
+      onMouseLeave={comMouse ? () => hoverDepois(false) : undefined}
       // Teclado: navegar com Tab pelos itens abre o menu; sair dele (foco fora) fecha
-      onFocus={variant === "desktop" ? () => hoverDepois(true) : undefined}
-      onBlur={variant === "desktop" ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hoverDepois(false); } : undefined}
+      onFocus={comMouse ? () => hoverDepois(true) : undefined}
+      onBlur={comMouse ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hoverDepois(false); } : undefined}
       data-menu-lateral={variant === "desktop" ? (flutuando ? "hover" : colapsada ? "recolhido" : "aberto") : undefined}
       data-menu-preferencia={variant === "desktop" ? fixacao : undefined}
+      onClick={toque && flutuando ? (e) => { if ((e.target as HTMLElement).closest("a")) setHover(false); } : undefined}
     >
+    {toque && flutuando && <div className="fixed inset-0 z-30 bg-ink/20 print:hidden" onClick={() => setHover(false)} aria-hidden data-fundo-menu />}
     <aside
       aria-label="Menu principal"
       className={cn(
@@ -514,6 +537,10 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
         variant === "mobile" ? "w-72 h-full safe-top safe-bottom" : cn("h-full relative", colapsada ? "w-16" : "w-[280px]", flutuando && "absolute inset-y-0 left-0 z-40 shadow-elevated"),
       )}
     >
+      {toque && colapsada && (
+        <button type="button" onClick={() => setHover(true)} aria-label="Abrir menu" aria-expanded={false} data-abrir-menu-toque
+          className="absolute inset-0 z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento/40" />
+      )}
       {/* Perfil do usuário */}
       <div className="px-3 pt-3 pb-3 border-b border-surface-linha relative">
         <div className="flex items-center gap-1">

@@ -70,6 +70,8 @@ export interface LeituraDocumento {
 }
 
 export class ErroDocumento extends Error {
+  /** O que a IA cobrou por uma leitura que não serviu: entra no gasto da empresa */
+  gasto?: { uso: { entrada: number; saida: number; cacheLeitura: number; cacheEscrita: number }; modelo: string; custoUsd: number };
   constructor(message: string, public status = 400) { super(message); }
 }
 

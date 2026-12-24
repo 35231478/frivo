@@ -7,6 +7,7 @@
  * Sem Configurações/Frota › gerenciar: só leitura.
  */
 import { aVista } from "@/components/ui/a-vista";
+import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,6 +21,8 @@ import { toast } from "@/components/ui/avisos";
 import { SIGLAS_DIAS, NOMES_DIAS, MSG_PORTEIRO_SEM_MODELO, dataDaChave, type ConfigChecklistDiario } from "@/lib/checklist-diario/regras";
 import { textoFrequenciaModelo } from "@/lib/veiculos/frequencia-checklist";
 
+const semOSistema = ({ desde: _desde, frequencia: _frequencia, ...editavel }: ConfigChecklistDiario) => editavel;
+
 export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGerenciar, sugestaoPadrao, podeUsarResponsavel }: {
   inicial: ConfigChecklistDiario;
   modelos: { id: string; nome: string; frequencia?: string }[];
@@ -32,6 +35,7 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
 }) {
   const router = useRouter();
   const [c, setC] = useState<ConfigChecklistDiario>(inicial);
+  const gravar = useGravarConfig("/api/checklist-diario/config", semOSistema(inicial));
   const [gravadoAtivo, setGravadoAtivo] = useState(inicial.ativo);
   const [salvando, setSalvando] = useState(false);
   const [sugestao, setSugestao] = useState<SugestaoPadrao>(sugestaoPadrao);
@@ -60,8 +64,8 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
     try {
       // O "desde" (dia em que a regra foi ligada) é do sistema: não vai na gravação
       // A frequência é do modelo (FR 4): também não vai
-      const { desde: _desde, frequencia: _frequencia, ...editavel } = c;
-      const r = await fetch("/api/checklist-diario/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editavel) });
+      const editavel = semOSistema(c);
+      const r = await gravar(editavel);
       const d = await r.json().catch(() => null);
       if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setC(d);

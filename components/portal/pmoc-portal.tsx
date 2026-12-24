@@ -19,10 +19,12 @@ const botao = "btn-secondary touch-target";
  * PMOC PR C (C1) — os planos PMOC do cliente no portal (Documentos): um cartão por plano publicado, com a vigência, o
  * responsável técnico, a ART, o documento, as OS do plano (com "Ver OS") e o laudo da qualidade do ar do local.
  */
-export function PmocDoPortal({ planos, locaisSemPlano = [], podePedir = false }: {
+export function PmocDoPortal({ planos, locaisSemPlano = [], podePedir = false, local = null }: {
   planos: PlanoPortal[]; locaisSemPlano?: LocalComLaudos[];
   /** O contato abre chamados: o aviso do laudo vencido (ou que falta) leva ao pedido da coleta */
   podePedir?: boolean;
+  /** O local escolhido no filtro da tela: o documento e o registro do mês saem só dele */
+  local?: string | null;
 }) {
   return (
     <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" data-pmoc-portal>
@@ -33,7 +35,7 @@ export function PmocDoPortal({ planos, locaisSemPlano = [], podePedir = false }:
       {planos.length === 0 ? (
         <PrimeiraVez compacto frase="Nenhum plano de manutenção (PMOC) publicado para os seus locais." data-pmoc-vazio />
       ) : (
-        <div className="divide-y divide-surface-linha">{planos.map((p) => (planos.length > PLANOS_ABERTOS ? <PlanoRecolhido key={p.id} p={p} podePedir={podePedir} /> : <CartaoPlano key={p.id} p={p} podePedir={podePedir} />))}</div>
+        <div className="divide-y divide-surface-linha">{planos.map((p) => (planos.length > PLANOS_ABERTOS ? <PlanoRecolhido key={p.id} p={p} podePedir={podePedir} local={local} /> : <CartaoPlano key={p.id} p={p} podePedir={podePedir} local={local} />))}</div>
       )}
       {/* Decisão 4: o laudo do local aparece mesmo sem plano */}
       {locaisSemPlano.map((l) => (
@@ -79,14 +81,14 @@ const nomesDosLocais = (p: PlanoPortal) => locaisDoCartao(p).map((l) => l.unidad
 /** O que pede atenção no plano, à vista mesmo com ele fechado */
 function avisosDoPlano(p: PlanoPortal): string[] {
   const avisos: string[] = [];
-  if (p.artNumero && !p.temArt) avisos.push("Sem arquivo da ART");
+  if (p.artNumero && !p.temArt && !p.artNoDocumento) avisos.push("Sem arquivo da ART");
   const locais = locaisDoCartao(p);
   if (locais.some((l) => !l.laudos.length)) avisos.push("Sem laudo do ar");
   if (locais.some((l) => l.laudos.find((x) => x.atual)?.situacao === "VENCIDO")) avisos.push("Laudo do ar vencido");
   return avisos;
 }
 
-function PlanoRecolhido({ p, podePedir }: { p: PlanoPortal; podePedir: boolean }) {
+function PlanoRecolhido({ p, podePedir, local }: { p: PlanoPortal; podePedir: boolean; local: string | null }) {
   const avisos = avisosDoPlano(p);
   const proxima = p.proximas?.find((o) => !o.aReagendar)?.data;
   return (
@@ -106,12 +108,16 @@ function PlanoRecolhido({ p, podePedir }: { p: PlanoPortal; podePedir: boolean }
         </span>
         <ChevronDown className="w-4 h-4 text-ink-subtle shrink-0 transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <CartaoPlano p={p} podePedir={podePedir} />
+      <CartaoPlano p={p} podePedir={podePedir} local={local} />
     </details>
   );
 }
 
-function CartaoPlano({ p, podePedir }: { p: PlanoPortal; podePedir: boolean }) {
+function CartaoPlano({ p, podePedir, local }: { p: PlanoPortal; podePedir: boolean; local: string | null }) {
+  // O plano de vários locais: o contato de um local (D-21) e quem filtrou a tela abrem o documento só daquele local
+  const locais = locaisDoCartao(p).filter((l) => l.temDocumento), escolhido = local ?? (p.parcial && locais.length === 1 ? locais[0].unidadeId : null);
+  const umLocal = locais.some((l) => l.unidadeId === escolhido) ? escolhido : null;
+  const documento = (id: string | null) => `/api/portal/pmocs/${encodeURIComponent(p.id)}/documento?${id ? `local=${encodeURIComponent(id)}&` : ""}inline=1`;
   const registro = registroCompletoRt({ crea: p.rtCrea, registroUf: p.rtRegistroUf, rnp: p.rtRnp });
   return (
     <article className="px-5 py-5 space-y-4" data-plano-portal={p.id}>
@@ -134,14 +140,18 @@ function CartaoPlano({ p, podePedir }: { p: PlanoPortal; podePedir: boolean }) {
             {p.artNumero && <> · ART {numeroArt(p.artNumero)}</>}
           </p>
           {p.rtContato && <p className="text-sm text-ink-muted" data-rt-contato>Contato do RT: {p.rtContato}</p>}
-          {p.artNumero && !p.temArt && (
+          {p.artNoDocumento && <p className="text-sm text-ink-muted" data-art-no-documento>Arquivo da ART no fim do documento.</p>}
+          {p.artNumero && !p.temArt && !p.artNoDocumento && (
             <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-art-sem-arquivo><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Arquivo da ART não anexado ao plano. Peça a cópia à empresa responsável.</p>
           )}
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
-          <a href={`/api/portal/pmocs/${encodeURIComponent(p.id)}/documento?inline=1`} target="_blank" rel="noopener noreferrer" className={botao} data-documento-plano>
-            <Download className="w-4 h-4" aria-hidden /> Documento do plano
-          </a>
+          {/* O contato de um local que o plano não cobre não tem documento: a rota responde que não encontrou */}
+          {(!p.parcial || locais.length > 0) && (
+            <a href={documento(umLocal)} target="_blank" rel="noopener noreferrer" className={botao} data-documento-plano>
+              <Download className="w-4 h-4" aria-hidden /> {umLocal ? "Documento do local" : "Documento do plano"}
+            </a>
+          )}
           {p.temArt && (
             <a href={`/api/portal/pmocs/${encodeURIComponent(p.id)}/art?inline=1`} target="_blank" rel="noopener noreferrer" className={botao} data-art-plano>
               <ScrollText className="w-4 h-4" aria-hidden /> ART
@@ -150,6 +160,15 @@ function CartaoPlano({ p, podePedir }: { p: PlanoPortal; podePedir: boolean }) {
         </div>
       </header>
 
+      {!umLocal && locais.length > 1 && (
+        <div data-documento-por-local>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">Documento por local</h3>
+          <div className="flex flex-wrap gap-2">
+            {locais.map((l) => <a key={l.unidadeId} href={documento(l.unidadeId)} target="_blank" rel="noopener noreferrer" className={botao} data-documento-local={l.unidadeId}><FileText className="w-4 h-4" aria-hidden /> {l.unidadeNome}</a>)}
+          </div>
+        </div>
+      )}
+
       {/* Fiscalização: o registro de cada mês (manutenções por equipamento, ocorrências e assinaturas), em PDF */}
       {!!p.meses?.length && (
         <form
@@ -157,6 +176,7 @@ function CartaoPlano({ p, podePedir }: { p: PlanoPortal; podePedir: boolean }) {
           className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3" data-relatorio-mensal-plano={p.id}
         >
           <input type="hidden" name="inline" value="1" />
+          {umLocal && <input type="hidden" name="local" value={umLocal} />}
           <label htmlFor={`mes-pmoc-${p.id}`} className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Registro do mês</label>
           <div className="flex items-center gap-2">
             <select

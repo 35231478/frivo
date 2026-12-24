@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { idsDe } from "@/lib/leitura-direta";
 import { receberDaPlanilha } from "@/lib/financeiro/planilha-contas-server";
 import { paramsDe } from "@/lib/listagem";
-import { statusVisualReceber } from "@/lib/financeiro-status";
+import { contaDeFatura, statusVisualReceber } from "@/lib/financeiro-status";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
   const reais = dinheiro;
   const pct = (v: unknown) => `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
   for (const c of contas) {
-    const sv = statusVisualReceber(c.status, c.dataVencimento);
+    const sv = statusVisualReceber(c.status, c.dataVencimento, agora, contaDeFatura(c));
     // Parcela: a origem é a do lançamento (a parcela não tem documento próprio)
     const o = c.lancamento ?? c;
     const temRateio = c.rateios.length >= 2;

@@ -22,16 +22,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { InputDataHora } from "@/components/ui/input-data-hora";
-import { SeletorExecucao, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, corpoExecucao, ehMsgSemExecutor, msgSemExecutor, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { ResponderOQueFalta, faltaResponder } from "@/components/os/ficha/responder-o-que-falta";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { EDICAO_COM_ALTERACOES, sairDaEdicao } from "@/components/os/ficha/edicao-aberta";
-import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { chaveDiaCivil } from "@/lib/os/prazos";
 import { CONCLUSAO_MAX, OBSERVACAO_MAX, horariosForaDoPrevisto, textoContador } from "@/lib/os/ficha/editar-atividade";
 import { CLASSIFICACAO_NOME_MAX, nomeDoCadastro, textoVisualizado } from "@/lib/os/ficha/dados-novos-field";
 import { cn } from "@/lib/utils";
+import { AvisoTrocaTipo } from "@/components/os/ficha/aviso-troca-tipo";
 import { MSG_USE_REABRIR } from "@/lib/os/reabrir";
 
 /** Cada situação com a cor dela, a mesma dos cartões da atividade */
@@ -109,6 +110,8 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+  /** O aviso que veio da falta de resposta ao concluir (some quando o aviso muda) */
+  const [falta, setFalta] = useState("");
   const mudar = (parcial: Partial<typeof f>) => setF((x) => ({ ...x, ...parcial }));
 
   async function criarClassificacao() {
@@ -142,7 +145,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
 
   async function salvar() {
     if (!f.titulo.trim()) { setMaisCampos(true); setErro("O título é obrigatório."); return; }
-    if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
+    if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(msgSemExecutor(execucao)); return; }
     if (campoRuim) { setErro(`${NOME_DA_HORA[campoRuim]}: ${MSG_HORA_CURTA}`); return; }
     // Como no Field, a data é obrigatória: tirar a que existia faria a atividade sumir do app do colaborador
     if (inicialF.dataAgendada && !f.dataAgendada) { setErro("Informe a data e a hora do agendamento."); return; }
@@ -169,7 +172,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
       if (!Object.keys(corpo).length) { onSalvo(); return; }
       const res = await gravarConferindoMudanca(`/api/ordens/${osId}/atividades/${a.id}`, { ...corpo, antes: { ...inicialF, ...JSON.parse(inicialExecucao) } });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar. Tente de novo."); return; }
+      if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar. Tente de novo."); setFalta(faltaResponder(data) ? data.erro ?? "" : ""); return; }
       onSalvo();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -263,6 +266,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
             <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
               <InputData value={f.prazo} onChange={(v) => mudar({ prazo: v })} aria-label="Prazo da atividade" />
             </FormField>
+            <AvisoTrocaTipo osId={osId} atividadeId={a.id} trocou={f.tipoOsId !== inicialF.tipoOsId} />
           </div>
         </div>
         {/* Parte 7: no pé, como no Field, quando o colaborador abriu a atividade no app pela primeira vez */}
@@ -274,7 +278,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
       <div className="space-y-4">
         <Cartao titulo="Atribuição de equipe" dados="equipe">
           <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={f.tipoOsId} valor={execucao} erro={faltaExecutor} cartoes conhecidos={conhecidos}
-            onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); } }} />
+            onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro((e) => (ehMsgSemExecutor(e) ? "" : e)); } }} />
         </Cartao>
       </div>
     </div>
@@ -285,6 +289,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> <span>{erro}</span>
         </div>
       )}
+      {erro && erro === falta && <ResponderOQueFalta osId={osId} atividadeId={a.id} novaAba />}
       <Button type="button" className="sm:ml-auto shrink-0" loading={salvando} onClick={salvar} disabled={!podeEditar} data-salvar-atividade>Salvar e continuar</Button>
     </div>
     </div>

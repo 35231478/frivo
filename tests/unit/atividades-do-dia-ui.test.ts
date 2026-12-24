@@ -45,6 +45,11 @@ describe("Atividades do dia no padrão do Field", () => {
     for (const parte of ["OS-12 - Hotel Modelo", "Agendada", "Preventiva", "Recepção", "Rua A, 10", "Limpeza dos filtros", "João e mais 1", "08:30 até 09:30"]) expect(t).toContain(parte);
     expect($('[data-visita="a1"] a')!.getAttribute("href")).toBe("/ordens/os1");
   });
+  it("a visita de obra diz a obra e a etapa", async () => {
+    await montar("", { visitas: [{ ...V, obra: { id: "p1", numero: "OBR-1", titulo: "Sede", etapa: "3º andar: evaporadoras" } }, { ...V, id: "a2" }] });
+    expect(txt('[data-visita="a1"] [data-etapa-da-obra]')).toBe("OBR-1 · 3º andar: evaporadoras");
+    expect($('[data-visita="a2"] [data-etapa-da-obra]')).toBeNull();
+  });
   it("sem horário, sem colaborador e em curso desde outro dia dizem isso", async () => {
     await montar("", { visitas: [{ ...V, semHorario: true, executores: [] }, { ...V, id: "a2", desde: "20/12" }] });
     expect(txt('[data-visita="a1"] [data-quem-e-quando]')).toContain("Sem colaborador");

@@ -7,7 +7,7 @@
  * destino do toque — e o sino lê daqui o rótulo e o destino dos mesmos itens, para não haver dois.
  *
  * O toque leva para onde o item se resolve: com um registro só (e o id dele), abre o registro; com vários,
- * a lista já filtrada. As contas do dia não entram no número do sino (são rotina de todo dia).
+ * a lista já filtrada. O total (o número do sino, a aba e a tela) é o de lib/alertas/resumo.
  */
 import { urlConversaEscritorio } from "@/lib/chat/regras";
 import type { EscopoDoSino } from "@/lib/alertas/sino";
@@ -18,6 +18,7 @@ import { reais } from "@/lib/pedido-cliente/regra";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
+import { urlDoAvisoOs } from "@/lib/listas/avisos-os";
 import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { urlConferirOs } from "@/lib/os/painel-conferir";
 import { ROTULO_OS_A_FATURAR, URL_OS_A_FATURAR, urlDaOsAFaturar } from "@/lib/os/a-faturar";
@@ -26,7 +27,7 @@ import { urlPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import { URL_CLIENTES_SEM_CONTATO_RELATORIO } from "@/lib/relatorio-envio/pendencia";
 import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
-import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
+import { hrefDocumentosVencendo, hrefRevisoes } from "@/lib/alertas/destinos-sino";
 import { ROTULO_PENDENCIA_RETORNO, urlConfirmarRetorno } from "@/lib/retornos/regras";
 import { ROTULO_PENDENCIA_DUPLICADAS, URL_DESPESAS_DUPLICADAS } from "@/lib/financeiro/despesas-duplicadas";
 import { hrefReceitasSemNfse, ROTULO_PENDENCIA_SEM_NFSE } from "@/lib/financeiro/receitas-sem-nfse";
@@ -53,13 +54,15 @@ export interface DadosPendencias {
   pmocsVencendo: number;
   /** Varredura operacional, PR 6: veículos com documento ou despesa vencida ou vencendo (e o veículo, quando é um só) */
   documentosVencendo?: number; documentoVencendoVeiculoId?: string | null;
+  /** Veículos com a revisão vencida ou próxima (e o veículo, quando é um só) */
+  revisoesVeiculo?: number; revisaoVeiculoId?: string | null;
   /** PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido, e o mais urgente de cada (o local e o cliente) */
   laudosVencendo?: number; laudosVencidos?: number;
   laudoVencendo?: AvisoDoLaudo | null; laudoVencido?: AvisoDoLaudo | null;
   /** PMOC: ocorrência automática nova, Alta ou Crítica (a mais recente e o plano dela) */
   ocorrenciasNovas?: number; ocorrenciaNovaId?: string | null; ocorrenciaNovaPmocId?: string | null;
   /** A34: as ocorrências abertas que estão com a pessoa (e a mais recente) */
-  ocorrenciasComigo?: number; ocorrenciaComigoId?: string | null;
+  ocorrenciasComigo?: number; ocorrenciaComigoId?: string | null; ocorrenciaComigoAba?: string | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
   /** R5: orçamento a fazer (OS concluída que pede orçamento), no prazo e vencido; a OS mais urgente de cada */
   orcamentosAFazer?: number; orcamentoAFazerOsId?: string | null;
@@ -98,6 +101,8 @@ export interface DadosPendencias {
     semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
     /** PMOC B-2: OS de PMOC com manutenção atrasada (um plano só: ele) */
     pmocOsAtrasadas?: number; pmocAtrasadoId?: string | null;
+    /** Mesa do RT: meses devolvidos (para quem edita o PMOC) e, para o RT, os do último mês que esperam a aprovação dele */
+    pmocDevolvidos?: number; pmocParaAprovar?: number;
     /** Decisão 2 do PR C: locais com plano vigente e nenhum laudo da qualidade do ar (e o primeiro deles) */
     locaisSemLaudo?: number; localSemLaudo?: AvisoDoLaudo | null;
     /** Projetos (O-1, PR B): obras atrasadas (uma só: ela) */
@@ -184,7 +189,7 @@ export const ROTULO_AREA: Record<AreaPendencia, string> = {
 
 /** Atendimento WhatsApp: uma conversa só abre ela; várias, a tela de Atendimento no filtro "Em alarme" */
 export const URL_ALARMES_WHATSAPP = "/atendimento?filtro=alarmes";
-const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista(valor, id ?? null, (c) => `/atendimento?c=${encodeURIComponent(c)}`, URL_ALARMES_WHATSAPP);
+export const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista(valor, id ?? null, (c) => `/atendimento?c=${encodeURIComponent(c)}`, URL_ALARMES_WHATSAPP);
 /** Um registro só e o id dele: abre o registro; senão, a lista filtrada */
 const umOuLista = (valor: number, id: string | null, registro: (id: string) => string, lista: string) =>
   valor === 1 && id ? registro(id) : lista;
@@ -308,6 +313,11 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "Documentos de veículo vencendo", tom: "atencao", icone: "veiculo", escopo: "veiculos",
     valor: (d) => d.documentosVencendo ?? 0, href: (d) => hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId),
   },
+  revisoesVeiculo: {
+    // A revisão vencida ou próxima, pela data ou pela quilometragem (lib/veiculos/revisao-aviso)
+    area: "operacao", rotulo: "Revisão de veículo vencida ou próxima", tom: "atencao", icone: "veiculo", escopo: "veiculos",
+    valor: (d) => d.revisoesVeiculo ?? 0, href: (d) => hrefRevisoes(d.revisoesVeiculo, d.revisaoVeiculoId),
+  },
   pmocsVencendo: {
     area: "operacao", rotulo: "PMOC perto de expirar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.pmocsVencendo, href: () => "/pmoc?status=VENCENDO&semRenovacao=1",
@@ -317,6 +327,15 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "OS do PMOC atrasadas", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.foraDoNumero?.pmocOsAtrasadas ?? 0,
     href: (d) => (d.foraDoNumero?.pmocAtrasadoId ? `/pmoc/${d.foraDoNumero.pmocAtrasadoId}?aba=cronograma` : "/pmoc?atrasadas=1"),
+  },
+  pmocDevolvidos: {
+    // Mesa do RT: o RT devolveu o mês com o motivo; o escritório corrige e reenvia
+    area: "operacao", rotulo: "Meses do PMOC devolvidos pelo RT", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.foraDoNumero?.pmocDevolvidos ?? 0, href: () => "/pmoc/aprovar?mes=todos&situacao=DEVOLVIDO",
+  },
+  pmocParaAprovar: {
+    area: "operacao", rotulo: "Meses do PMOC para aprovar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.foraDoNumero?.pmocParaAprovar ?? 0, href: () => "/pmoc/aprovar",
   },
   ocorrenciasNovas: {
     // Uma só (ou todas no mesmo plano): a aba Ocorrências do plano; de vários planos, a lista do PMOC
@@ -328,7 +347,8 @@ export const PENDENCIAS = {
     // A34: uma só abre a gaveta dela; mais de uma, o painel Ocorrências
     area: "operacao", rotulo: "Pendências técnicas a tratar", tom: "atencao", icone: "impedimento", escopo: "ocorrencias",
     valor: (d) => d.ocorrenciasComigo ?? 0,
-    href: (d) => umOuLista(d.ocorrenciasComigo ?? 0, d.ocorrenciaComigoId ?? null, (id) => `/ocorrencias?id=${id}`, "/ocorrencias"),
+    href: (d) => umOuLista(d.ocorrenciasComigo ?? 0, d.ocorrenciaComigoId ?? null, (id) => `/ocorrencias?id=${id}`,
+      `/ocorrencias?minhas=1${d.ocorrenciaComigoAba ? `&aba=${d.ocorrenciaComigoAba}` : ""}`),
   },
   obrasAtrasadas: {
     // Projetos (O-1, PR B): a obra andando com o fim previsto antes de hoje — a regra do filtro "Só atrasadas" da lista
@@ -367,12 +387,12 @@ export const PENDENCIAS = {
   orcamentosAFazerVencidos: {
     area: "comercial", rotulo: "Orçamento a fazer com prazo vencido", tom: "atrasado", icone: "orcamento", escopo: "orcamentosAFazer",
     valor: (d) => d.orcamentosAFazerVencidos ?? 0,
-    href: (d) => umOuLista(d.orcamentosAFazerVencidos ?? 0, d.orcamentoAFazerVencidoOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+    href: (d) => umOuLista(d.orcamentosAFazerVencidos ?? 0, d.orcamentoAFazerVencidoOsId ?? null, (id) => `/ordens/${id}`, urlDoAvisoOs("orcamento-vencido")),
   },
   orcamentosAFazer: {
     area: "comercial", rotulo: "Orçamento a fazer", tom: "atencao", icone: "orcamento", escopo: "orcamentosAFazer",
     valor: (d) => d.orcamentosAFazer ?? 0,
-    href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+    href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, urlDoAvisoOs("orcamento-no-prazo")),
   },
   contratosVencidos: {
     // Passou do fim e continua ativo: não cobra mais. A pessoa renova ou encerra (o mesmo número do filtro Vencido)

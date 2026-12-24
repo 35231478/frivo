@@ -4,10 +4,10 @@
  * (/api/cron/relatorios-em-espera), manda. A chave de cada envio automático é única: nada sai duas vezes.
  */
 import { prisma } from "@/lib/prisma";
+import { EMPRESAS_JUNTAS, ENVIOS_JUNTOS, enquantoDerTempo, juntos } from "@/lib/rotinas/tempo";
 import { horarioDeMensagem } from "@/lib/mensagens/horario";
 import { configDoEnvio, relatoriosDaOsConcluida } from "@/lib/relatorio-envio/server";
 import type { Contexto } from "@/lib/rotinas/servidor";
-import { EMPRESAS_JUNTAS, ENVIOS_JUNTOS, emFila } from "@/lib/rotinas/fila";
 
 export const ACAO_EM_ESPERA = "Relatório ao cliente em espera";
 export const DETALHE_EM_ESPERA = "OS concluída fora do horário de envio. O e-mail sai às 08:05 do próximo dia, de segunda a sábado.";
@@ -26,19 +26,18 @@ export async function relatoriosAoConcluir(osId: string, empresaId: string, usua
 }
 
 /** A rotina da manhã: manda o que ficou em espera (a OS reaberta ou cancelada nesse meio-tempo não manda) */
-export async function enviarRelatoriosEmEspera(ctx: Pick<Contexto, "porEmpresa">, agora: Date = new Date(), prazo = Infinity): Promise<{ ordens: number; enviados: number; faltam: number }> {
-  if (!horarioDeMensagem(agora)) return { ordens: 0, enviados: 0, faltam: 0 };
+export async function enviarRelatoriosEmEspera(ctx: Pick<Contexto, "porEmpresa">, agora: Date = new Date()): Promise<{ ordens: number; enviados: number }> {
+  if (!horarioDeMensagem(agora)) return { ordens: 0, enviados: 0 };
   const espera = await prisma.osHistorico.findMany({
     where: { acao: ACAO_EM_ESPERA, criadoEm: { gte: new Date(agora.getTime() - DIAS * 86_400_000) }, ordemServico: { status: "CONCLUIDA" } },
     distinct: ["ordemServicoId"], orderBy: { criadoEm: "asc" }, select: { ordemServicoId: true, usuarioId: true, ordemServico: { select: { empresaId: true } } },
   });
-  let enviados = 0, faltam = 0;
+  let enviados = 0;
   await ctx.porEmpresa(new Set(espera.map((e) => e.ordemServico.empresaId)), async (empresaId) => {
-    const n = await emFila(espera.filter((e) => e.ordemServico.empresaId === empresaId), ENVIOS_JUNTOS, async (e) => {
-      const q = await relatoriosDaOsConcluida(e.ordemServicoId, empresaId, e.usuarioId);
-      enviados += q;
-    }, prazo);
-    faltam += n;
+    await juntos(enquantoDerTempo(espera.filter((x) => x.ordemServico.empresaId === empresaId)), ENVIOS_JUNTOS, async (e) => {
+      const n = await relatoriosDaOsConcluida(e.ordemServicoId, empresaId, e.usuarioId);
+      enviados += n;
+    });
   }, EMPRESAS_JUNTAS);
-  return { ordens: espera.length, enviados, faltam };
+  return { ordens: espera.length, enviados };
 }

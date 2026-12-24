@@ -7,6 +7,7 @@ import { situacaoDoCartao } from "@/lib/tecnico/chegada";
 import { situacaoAndamento, textoAlerta, textoAvisoDoDia, type SituacaoAndamento } from "@/lib/tecnico/andamento";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import type { Jornada } from "@/lib/atendimento/prazo";
+import { horaDoToque } from "@/lib/tecnico/relogio";
 
 /** O que o aparelho sabe para avisar (vem da lista do dia ou do retrato) */
 export interface DadosAndamento { limiteHoras: number; jornada: Jornada }
@@ -20,7 +21,7 @@ export function inicioLocal(iniciadaEm: string | null | undefined, fila: Operaca
   if (iniciadaEm) return iniciadaEm;
   const toques = fila
     .filter((o) => o.atividadeId === atividadeId && (o.tipo === "iniciar" || (o.tipo === "avisoCliente" && o.dados.evento === "CHEGOU")))
-    .map((o) => o.em ?? o.criadoEm)
+    .map((o) => horaDoToque(o))
     .filter((t): t is string => !!t && Number.isFinite(Date.parse(t)))
     .sort((a, b) => Date.parse(a) - Date.parse(b));
   return toques[0] ?? null;

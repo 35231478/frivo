@@ -9,6 +9,7 @@ import { apagarTentativas, conferirBloqueio, limparTentativas, registrarTentativ
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { regravarSessaoPortal } from "@/lib/portal/sessao-cookie-portal";
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
+import { registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
 import { textosDaSenha } from "@/lib/portal/perfil";
 
 /**
@@ -59,6 +60,12 @@ export async function PATCH(req: NextRequest) {
   const hash = await bcrypt.hash(novaSenha, 12);
   await prisma.contatoCliente.update({ where: { id: contatoId }, data: { senha: hash, trocarSenha: false, senhaProvisoria: null } });
   if (contato.email) await limparTentativas("PORTAL_LOGIN", { email: contato.email });
+
+  // A primeira senha própria é o convite aceito; a troca de quem já entrava não é evento do acesso
+  if (sessao.user.trocarSenha) {
+    const eu = { id: contatoId, nome: sessao.user.name ?? "" };
+    await registrarNoAcesso({ empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId, contato: eu }, { contatoId, nome: eu.nome }, [{ acao: "CRIOU_SENHA" }]);
+  }
 
   const res = NextResponse.json({ ok: true });
   await regravarSessaoPortal(req, res, (t) => ({ ...t, fs: impressaoDaSenha(hash), trocarSenha: false }));

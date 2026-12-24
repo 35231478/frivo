@@ -38,8 +38,11 @@ import {
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { VisitasDoVeiculo } from "@/components/veiculos/visitas-do-veiculo";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { AvisoOsMarcadas } from "@/components/veiculos/aviso-os-marcadas";
+import type { OsMarcada } from "@/lib/veiculos/os-marcadas-server";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
@@ -61,7 +64,7 @@ const STATUS_VEICULO = [
 ];
 const TIPOS_DOC_VEICULO = [
   { v: "CRLV", l: "CRLV (licenciamento)" }, { v: "SEGURO", l: "Seguro" }, { v: "IPVA", l: "IPVA" },
-  { v: "CNH_MOTORISTA", l: "CNH do Motorista" }, { v: "OUTRO", l: "Outro" },
+  { v: "CNH_MOTORISTA", l: "CNH do Motorista" }, { v: "OUTRO", l: "Multa ou outro" },
 ];
 const TIPOS_MANUT = [
   { v: "PREVENTIVA", l: "Preventiva" }, { v: "CORRETIVA", l: "Corretiva" }, { v: "REVISAO", l: "Revisão" },
@@ -87,7 +90,7 @@ function formatarPlaca(v: string): string {
 
 const ABAS_VEICULO: Aba[] = ["identificacao", "responsavel", "documentos", "manutencoes", "checklists"];
 
-export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false }: {
+export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {}, lancaManutencao = false, osMarcadas = [] }: {
   initialData?: any;
   /** Os dias de aviso da empresa (Configurações; padrão 30): o destaque "vencendo" dos documentos */
   diasAviso?: number;
@@ -97,6 +100,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   contasDespesa?: Record<string, ContaDaDespesa>;
   /** D-44: quem cria conta a pagar lança a manutenção no Financeiro */
   lancaManutencao?: boolean;
+  /** As OS por fazer que saem com o veículo: em manutenção ou inativo, o Status avisa */
+  osMarcadas?: OsMarcada[];
   /** A aba que abre (`?aba=` da ficha: o sino leva a Documentos ou Checklists) */
   abaInicial?: string;
   ocorrencias?: { descricao: string; count: number }[];
@@ -327,7 +332,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                       {TIPOS_DOC_VEICULO.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
                     </Select>
                   </FormField>
-                  <FormField label="Nome / descrição"><Input value={doc.nome} onChange={(e) => updDoc(i, "nome", e.target.value)} placeholder="Ex: CRLV 2026" /></FormField>
+                  <FormField label="Nome / descrição"><Input value={doc.nome} onChange={(e) => updDoc(i, "nome", e.target.value)} placeholder={doc.tipo === "OUTRO" ? "Ex: Multa, rastreador, tag" : "Ex: CRLV 2026"} /></FormField>
                   {despesa && (
                     <FormField label="Início da validade" dica="A despesa entra na DRE neste mês. Sem a data, entra no mês do vencimento.">
                       <InputData value={doc.dataInicioValidade ?? ""} onChange={(v) => updDoc(i, "dataInicioValidade", v || null)} />
@@ -525,6 +530,12 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           })}
         </nav>
 
+        {/* Veículo quebrou: fora do fieldset, porque quem só vê o veículo também pode trocar o das visitas */}
+        {isEditing && veiculoId && aba === "identificacao" && pode("ordens", "editar") && (
+          <div className="px-5 sm:px-6 lg:px-8 pt-5 -mb-4">
+            <VisitasDoVeiculo veiculoId={veiculoId} status={initialData?.status ?? "ATIVO"} podeMudarStatus={!somenteLeitura && form.status === "ATIVO"} onManutencao={() => upd("status", "MANUTENCAO")} onTrocou={() => router.refresh()} />
+          </div>
+        )}
         <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 min-w-0", aba === "checklists" && "hidden")}>
           {/* ABA 1 — Identificação */}
           <div className={cn("space-y-8", aba !== "identificacao" && "hidden")}>
@@ -548,6 +559,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                   </Select>
                 </FormField>
               </FormGrid>
+              {form.status !== "ATIVO" && <AvisoOsMarcadas ordens={osMarcadas} passaJunto={pode("ordens", "editar")} />}
               {/* "Inativo" no seletor faz o mesmo que o botão Inativar: impacto, bloqueio e motivo */}
               {isEditing && <AvisoInativacaoStatus url={`/api/veiculos/${veiculoId}`} mostrar={inativandoPeloStatus} motivo={motivoInativacao} onMotivo={setMotivoInativacao} />}
               <FormGrid cols={3}>

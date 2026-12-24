@@ -25,6 +25,15 @@ export default function OfflinePage() {
     });
   }, []);
 
+  // Num monitor de parede ninguém clica em "Tentar de novo": volta sozinha quando a internet volta. O HEAD não passa pelo
+  // service worker (só GET), que responderia com a cópia guardada
+  useEffect(() => {
+    const voltar = () => fetch("/manifest.json", { method: "HEAD", cache: "no-store" }).then(() => window.location.reload()).catch(() => {});
+    const id = setInterval(voltar, 30_000);
+    window.addEventListener("online", voltar);
+    return () => { clearInterval(id); window.removeEventListener("online", voltar); };
+  }, []);
+
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-surface-page text-ink px-6 text-center">
       <FrivoMark size={72} />

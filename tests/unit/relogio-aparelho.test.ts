@@ -9,7 +9,7 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { agoraAcertado, desvioDoRelogio, DESVIO_MINIMO_MS, esquecerDesvio, registrarHoraDoServidor } from "@/lib/tecnico/relogio";
+import { DESVIO_MINIMO_MS, agoraAcertado, desvioDoRelogio, esquecerDesvio, registrarHoraDoServidor } from "@/lib/tecnico/relogio";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { montarLinhasMarca } from "@/components/tecnico/captura";

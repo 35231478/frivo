@@ -3,7 +3,7 @@
 import { CabecalhoListaImpressa } from "@/components/financeiro/cabecalho-lista-impressa";
 import { LinhaTotal as LinhaDoTotal, ValorTotal } from "@/components/documento/estilo-documento";
 import type { EmpresaDocumento } from "@/components/documento/timbre-empresa";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
@@ -14,6 +14,8 @@ import { CARTAO_VENCIDO, ClipeDoAnexo, LINHA_VENCIDA, TextoOuLink, Vencimento, t
 import { BarraPresa, PaginacaoTopo } from "@/components/listagem/barra-presa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { chaveHojeBR } from "@/lib/fuso";
+import { textoSemJuros } from "@/lib/financeiro/vencimento-banco";
 import { CARDS_EM_ABERTO, situacaoNaTela, situacaoPagar, textoVencida, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
@@ -25,10 +27,11 @@ import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
+import { ImportarComprovantes } from "@/components/financeiro/importar-comprovantes";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
-import { Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, FileText, Layers, Paperclip, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
+import { Barcode, BarChart3, Check, ChevronDown, Download, FileSpreadsheet, FileText, Paperclip, PieChart, Plus, Printer, Repeat, ScanLine, ShoppingCart, Upload, X } from "lucide-react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
@@ -55,6 +58,8 @@ import {
   DICA_COLUNA_PAGAMENTO, DICA_COLUNA_RESUMO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
   migrarPreferenciaPagar, valorAPagar, type OrigemPagar,
 } from "@/lib/financeiro/lista-pagar";
+import { APagarPorConta, type APagarNaConta } from "@/components/financeiro/a-pagar-por-conta";
+import { CopiarPagamento } from "@/components/financeiro/copiar-pagamento";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 
@@ -77,6 +82,8 @@ export interface ContaPagarView {
   /** fornecedorDaConta (o cadastro ligado; sem vínculo, o texto antigo) */
   fornecedor: { id: string | null; nome: string; documento: string | null; ativo: boolean; semCadastro: boolean };
   temBoleto: boolean;
+  /** Para copiar na própria lista: a linha digitável e a chave Pix de quem recebe (só para quem vê os dados de pagamento) */
+  linhaDigitavel?: string | null; pix?: string | null;
   notaCompra: { id: string; numero: string } | null;
   pedidoCompra: { numero: string } | null;
   /** Veio de uma despesa que se repete (a regra) e a competência dela */
@@ -140,11 +147,16 @@ interface PropsPagar {
   folha?: { quantidade: number; total: number; aberto: number } | null;
   /** Aberta pelo Previsto do Fluxo de caixa: os pedidos de compra que entram nele (já somados nos totais) */
   compras?: { quantidade: number; total: number } | null;
+  /** Com Vencidos, Vencem hoje ou A vencer escolhido: quanto sai de cada conta bancária */
+  porConta?: APagarNaConta[];
   /** A conta padrão da empresa: vem marcada no pagamento das contas sem conta de pagamento */
   contaPadraoId?: string | null;
   /** Junção de 16/12: as abas da tela (Contas a pagar e Despesas de campo) que a pessoa pode abrir */
   abas?: AbaDaTela[];
 }
+
+/** O boleto que venceu no fim de semana ou feriado, no dia útil seguinte */
+const semJuros = (c: ContaPagarView) => (c.temBoleto || c.formaPagamento === "BOLETO" ? textoSemJuros(c.dataVencimento?.slice(0, 10), chaveHojeBR()) : null);
 
 /** Os valores que a lista mostra e soma: os da conta ou, no filtro, os da parte dela (as ações usam sempre os da conta) */
 const naLista = (c: ContaPagarView): ContaPagarView => (c.parte ? { ...c, ...c.parte } : c);
@@ -177,7 +189,7 @@ const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categori
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
-  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, compras = null, podeImportarNf, contaPadraoId, abas = [],
+  total, pagina, porPagina, empresaImpressao, totalFiltrado, totalAberto, folha = null, compras = null, porConta = [], podeImportarNf, contaPadraoId, abas = [],
 }: PropsPagar) {
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
@@ -193,6 +205,9 @@ function ContasPagarCorpo({
   const podeLote = pode("financeiro", "fluxoCaixa");
   // Importar ▾ › Com ajuda da IA: a fila de documentos lidos (o mesmo Ler documento da Nova despesa), com o módulo Frivo IA
   const comIa = useModulos().tem("frivoIa");
+  // Importar › Comprovantes de pagamento: o PDF do banco com um comprovante por página
+  const arquivoComprovantes = useRef<HTMLInputElement>(null);
+  const [comprovantes, setComprovantes] = useState<File | null>(null);
   // O gráfico só lê: o perfil somente leitura (Contador) também o abre
   const veGrafico = podeVer("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
@@ -344,15 +359,10 @@ function ContasPagarCorpo({
   const barraSelecao = (celular = false): ReactNode => (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" {...(celular ? { "data-barra-selecao-celular": "" } : { "data-barra-selecao": "" })}>
       <span className="text-ink whitespace-nowrap" data-barra-contagem>{rotuloSelecao(n)}</span>
-      {podeLote && (selecionadas.length > 0
-        ? <AcoesLote emCima lista={{ tipo: "pagar", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }}
+      {podeLote && (
+          <AcoesLote emCima lista={{ tipo: "pagar", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }}
             onEditar={(id) => abrirComPainel(id, "editar")} />
-        : (
-          <button type="button" disabled title="Selecione as contas" data-acoes-lote=""
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
-            <Layers className="w-4 h-4" /> Ações em lote <ChevronDown className="w-3.5 h-3.5" />
-          </button>
-        ))}
+      )}
       {/* Sem a tabela (celular) não há a caixa da página para desmarcar tudo */}
       {celular && n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
     </div>
@@ -375,7 +385,7 @@ function ContasPagarCorpo({
           )}
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir */}
           <div className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo>
-            <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
+            <MenuAcoes rotulo="Relatórios" semIcones largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
                 // Os três do Conta Azul (print de 11/12), na ordem dele: o gráfico (a Análise por categorias nas
@@ -391,13 +401,14 @@ function ContasPagarCorpo({
             {/* Importar ▾: "Por planilha manualmente", como no Conta Azul (a permissão da Nova despesa), e a nota de
                 compra (o "Lançar a partir de NF" de antes), com a permissão de Estoque */}
             {(podeLote || podeImportarNf) && (
-              <MenuAcoes rotulo="Importar" largura="min-w-56" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
+              <MenuAcoes rotulo="Importar" semIcones largura="min-w-56" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
                 gatilho={<><Upload className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
-                {() => (
+                {(f) => (
                   <>
                     {podeLote && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.despesa}>{ROTULO_IMPORTAR_IA}</ItemMenu>}
                     {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Por planilha manualmente</ItemMenu>}
                     {podeImportarNf && <ItemMenu id="lancar-nf" icone={FileText} href={URL_IMPORTAR_NF}>Nota de compra (XML)</ItemMenu>}
+                    {podeLote && <ItemMenu id="importar-comprovantes" icone={FileText} onClick={() => { f(); arquivoComprovantes.current?.click(); }}>Comprovantes de pagamento (PDF)</ItemMenu>}
                   </>
                 )}
               </MenuAcoes>
@@ -416,6 +427,7 @@ function ContasPagarCorpo({
                   {podeLote && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.despesa}>Importar com ajuda da IA</ItemMenu>}
                   {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Importar por planilha</ItemMenu>}
                   {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
+                  {podeLote && <ItemMenu id="importar-comprovantes" icone={FileText} onClick={() => { f(); arquivoComprovantes.current?.click(); }}>Importar comprovantes (PDF)</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
                 </>
@@ -424,6 +436,13 @@ function ContasPagarCorpo({
           </div>
         </div>
       </div>
+      {podeLote && (
+        <>
+          <input ref={arquivoComprovantes} type="file" accept="application/pdf,.pdf" className="hidden" aria-label="PDF dos comprovantes" data-arquivo-comprovantes
+            onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ""; if (a) setComprovantes(a); }} />
+          <ImportarComprovantes arquivo={comprovantes} onFechar={() => setComprovantes(null)} />
+        </>
+      )}
       {/* Junção de 16/12: Despesas de campo é aba de Contas a pagar (acima da barra e da faixa da situação, sem misturar) */}
       <div className="print:hidden"><AbasDaTela abas={abas} /></div>
 
@@ -457,6 +476,7 @@ function ContasPagarCorpo({
             <p className="text-sm text-ink-muted tabular-nums"><strong className="text-ink">{formatarMoeda(compras.total)}</strong>{" · "}total com as contas <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong></p>
           </div>
         )}
+        <APagarPorConta contas={porConta} escolhida={filtros.contas || null} onEscolher={(id) => navegar({ contas: id })} />
         <div data-tabela-pagar>
           {comStatus.length === 0 ? <div className="hidden md:block print:block"><Vazio /></div> : (
             <TabelaPro
@@ -514,7 +534,7 @@ function ContasPagarCorpo({
                   titulos: { numero: c.numero },
                   celulas: {
                     sel: caixa(c),
-                    vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado, "block")}><Vencimento data={c.dataVencimento} sv={sv} /></span>,
+                    vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado, "block")}><Vencimento data={c.dataVencimento} sv={sv} semJuros={semJuros(c)} /></span>,
                     pagamento: (
                       <span className={cn(PLANILHA.data, pag.prevista ? "text-ink-subtle" : PLANILHA.apagado)} data-pagamento={pag.prevista ? "previsto" : "pago"}
                         title={pag.prevista && pag.data ? (c.previsaoPagamento ? "Previsão de pagamento" : "Sem previsão: o vencimento") : undefined}>
@@ -558,11 +578,11 @@ function ContasPagarCorpo({
                     origem: <TextoOuLink texto={c.origem ? ROTULO_ORIGEM_PAGAR[c.origem] : null} />,
                     recorrencia: <span className="text-ink">{c.recorrenciaId ? "Sim" : "Não"}</span>,
                     codigo: <TextoOuLink texto={c.codigoReferencia ?? null} />,
-                    // Ao lado de Ações, no máximo dois ícones: o anexo e o boleto
+                    // Ao lado de Ações, no máximo três ícones: o anexo, o boleto e o Pix (os dois copiam)
                     acoes: (
                       <div className="flex items-center justify-end gap-0.5" data-icones-linha>
                         <ClipeDoAnexo anexos={c.anexos ?? []} onDetalhes={() => abrirDetalhe(c.id)} />
-                        {c.temBoleto && <span className="inline-flex items-center justify-center w-7 h-7 text-primary-600" title="Boleto colado: veja no detalhe da conta" data-tem-boleto><Barcode className="w-3.5 h-3.5" /></span>}
+                        <CopiarPagamento conta={c} boleto={<Barcode className="w-3.5 h-3.5" aria-hidden />} />
                         <AcoesComBotao>{acoes(c)}</AcoesComBotao>
                       </div>
                     ),
@@ -595,13 +615,13 @@ function ContasPagarCorpo({
                   <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}</span>
                   <span className="text-xs text-ink-subtle">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                   {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
+                  {textoVencida(sv) && semJuros(c) && <span className="text-xs text-ink-muted" data-sem-juros>{semJuros(c)}</span>}
                   {c.status === "PAGO_PARCIAL" && <span className="text-xs text-ink-muted">Falta {formatarMoeda(naLista(c).saldoRestante)}</span>}
                   {c.notaCompra && <span className="text-xs text-acento">NF {c.notaCompra.numero}</span>}
-                  {c.temBoleto && <Barcode className="w-3.5 h-3.5 text-primary-600" aria-label="Boleto colado" />}
                   {!!c.anexos?.length && <Paperclip className="w-3.5 h-3.5 text-ink-muted" aria-label="Com anexo" />}
                 </div>
               </button>
-              <div className="shrink-0 -mr-1">{acoes(c)}</div>
+              <div className="flex flex-col items-center shrink-0 -mr-1">{acoes(c)}<CopiarPagamento conta={c} celular boleto={<Barcode className="w-4 h-4" aria-hidden />} /></div>
             </li>
           ))}
         </ul>

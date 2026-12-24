@@ -76,6 +76,31 @@ function segurarOSalvarDesteClique() {
   document.addEventListener("keydown", soltar, true);
 }
 
+/** O botão do mouse está apertado (no toque, o navegador imita o aperto na hora do clique) */
+let apertado = false;
+if (typeof document !== "undefined") {
+  document.addEventListener("mousedown", () => { apertado = true; }, true);
+  for (const fim of ["mouseup", "dragend"]) document.addEventListener(fim, () => { apertado = false; }, true);
+}
+
+/**
+ * O aviso empurra o que está embaixo: surgindo entre o apertar e o soltar, o botão clicado sairia do lugar e o clique se
+ * perderia. Quem saiu do campo clicando vê o aviso assim que solta; quem saiu com Tab ou Enter, na hora. Devolve como
+ * desistir.
+ */
+function quandoSoltar(fazer: () => void): () => void {
+  if (!apertado) { fazer(); return () => {}; }
+  let espera: ReturnType<typeof setTimeout> | undefined;
+  const parar = () => {
+    clearTimeout(espera);
+    for (const fim of ["mouseup", "dragend"]) document.removeEventListener(fim, soltou, true);
+  };
+  // Depois do clique, que vem junto com o soltar
+  const soltou = () => { parar(); espera = setTimeout(fazer, 0); };
+  for (const fim of ["mouseup", "dragend"]) document.addEventListener(fim, soltou, true);
+  return parar;
+}
+
 /**
  * UX-8 (G1): data SEMPRE em dd/mm/aaaa, qualquer que seja o idioma do sistema operacional
  * (o <input type="date"> nativo mostra mm/dd/yyyy num navegador em inglês). Continua com o
@@ -93,7 +118,8 @@ function segurarOSalvarDesteClique() {
  *
  * Data que não existe ou pela metade ("31/02/2026", "10/01/2") não fica na tela ao sair do campo: o valor entregue seria
  * o anterior, e era ele que se salvava. No campo obrigatório ela esvazia, e o formulário recusa; nos outros, volta a
- * última data certa, como no Conta Azul. Nos dois casos o aviso diz o que houve.
+ * última data certa, como no Conta Azul. Nos dois casos o aviso diz o que houve, embaixo do campo e no lugar dele: o que
+ * vem depois desce, nada fica coberto.
  */
 export function InputData({ value, defaultValue, onChange, name, id, className, placeholder = "dd/mm/aaaa", title, disabled, "aria-label": ariaLabel, referencia, destaque, rotuloDestaque = "dia da visita" }: {
   value?: string;
@@ -146,12 +172,13 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
 
   const campo = useCampo();
   const avisoId = useId();
-  // O aviso cobre o que está embaixo: some sozinho
-  useEffect(() => {
-    if (!aviso) return;
-    const t = setTimeout(() => setAviso(""), 8000);
-    return () => clearTimeout(t);
-  }, [aviso]);
+  // O aviso que espera o clique terminar: a tela fechada ou a data digitada de novo o cancelam
+  const desistir = useRef<(() => void) | null>(null);
+  useEffect(() => () => desistir.current?.(), []);
+  const limparAviso = () => { desistir.current?.(); setAviso(""); };
+  // O formulário acusou o campo ("Informe o vencimento"): fica a mensagem dele, uma só
+  const acusado = !!campo?.invalido;
+  useEffect(() => { if (acusado) setAviso(""); }, [acusado]);
 
   /** Ao sair do campo (ou Enter): completa a data, ou não deixa a que não existe parecer que vale. Devolve se ficou certa */
   function conferir(): boolean {
@@ -162,7 +189,9 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
     // Uma data antiga já gravada assim: quem só passou pelo campo não perde nada
     if (texto === antes) return true;
     const volta = campo?.obrigatorio ? "" : antes;
-    setAviso(volta ? `${texto} não é uma data. Ficou ${volta}.` : `${texto} não é uma data.`);
+    const novo = volta ? `${texto} não é uma data. Ficou ${volta}.` : `${texto} não é uma data.`;
+    desistir.current?.();
+    desistir.current = quandoSoltar(() => setAviso(novo));
     setTexto(volta);
     if (!volta && iso) aplicar("");
     return false;
@@ -172,65 +201,66 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
   const invalida = (texto.length === 10 && !brParaIso(texto)) || (!!aviso && !texto) || !!campo?.invalido;
 
   return (
-    <div className={cn("relative", className)}>
-      <input
-        ref={texto$} id={id} type="text" inputMode="numeric" autoComplete="off" placeholder={placeholder} title={title} disabled={disabled}
-        aria-label={ariaLabel} aria-invalid={invalida || undefined} aria-describedby={juntarIds(campo?.descricaoId, aviso && avisoId)} data-input-data value={texto}
-        aria-keyshortcuts="H ArrowUp ArrowDown Alt+ArrowDown"
-        onKeyDown={(e) => {
-          if (e.ctrlKey || e.metaKey) return;
-          const hoje = chaveDiaBR(new Date());
-          const por = (novo: string) => { e.preventDefault(); setAviso(""); setTexto(isoParaBr(novo)); aplicar(novo); };
-          if ((e.key === "ArrowDown" && e.altKey) || e.key === "F4") { e.preventDefault(); abrirCalendario(); return; }
-          if (e.altKey) return;
-          if (e.key === "Enter") { if (!conferir()) e.preventDefault(); return; }
-          if (e.key === "h" || e.key === "H") { por(hoje); return; }
-          if (e.key === "ArrowUp" || e.key === "ArrowDown") por(somarDias(brParaIso(texto) ?? hoje, brParaIso(texto) ? (e.key === "ArrowUp" ? 1 : -1) : 0));
-        }}
-        onBlur={() => { if (!conferir()) segurarOSalvarDesteClique(); }}
-        onChange={(e) => {
-          const t = mascararData(e.target.value);
-          setTexto(t); setAviso("");
-          if (!t) aplicar("");
-          else { const i = brParaIso(t); if (i) aplicar(i); }
-        }}
-        className={cn(
-          "w-full bg-white border rounded-lg pl-3 pr-10 max-md:pr-12 py-2.5 text-sm text-ink focus:outline-none focus:ring-4 transition-all disabled:opacity-60",
-          invalida ? "border-atrasado focus:border-atrasado focus:ring-atrasado/10" : "border-surface-campo focus:border-primary-500 focus:ring-primary-500/10",
-        )}
-      />
-      <button
-        ref={botao} type="button" disabled={disabled} aria-label="Abrir calendário" data-abrir-calendario tabIndex={-1}
-        aria-haspopup={daCasa ? "dialog" : undefined} aria-expanded={daCasa ? aberto : undefined}
-        onClick={() => {
-          if (daCasa) { setAberto((a) => !a); return; }
-          abrirCalendario();
-        }}
-        // No celular o botão ocupa a ponta direita do campo inteira (44 px de largura × a altura do campo)
-        className="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded text-ink-subtle hover:text-primary-600 disabled:opacity-50 max-md:right-0 max-md:top-0 max-md:bottom-0 max-md:translate-y-0 max-md:w-11 max-md:flex max-md:items-center max-md:justify-center"
-      >
-        <CalendarDays className="w-4 h-4" />
-      </button>
-      {daCasa ? (
-        aberto && !disabled && (
-          <CalendarioDoMes
-            valor={iso} referencia={referencia} destaque={destaque} rotuloDestaque={rotuloDestaque} rotulo={ariaLabel}
-            ignorar={botao}
-            onEscolher={(dia) => { setAviso(""); setTexto(isoParaBr(dia)); aplicar(dia); setAberto(false); texto$.current?.focus(); }}
-            onFechar={(devolverFoco) => { setAberto(false); if (devolverFoco) botao.current?.focus(); }}
-          />
-        )
-      ) : (
-        /* Calendário do aparelho (invisível): escolheu, vira dd/mm/aaaa no campo */
+    <div className={className}>
+      <div className="relative">
         <input
-          ref={nativo} type="date" tabIndex={-1} aria-hidden value={iso}
-          onChange={(e) => { setAviso(""); setTexto(isoParaBr(e.target.value)); aplicar(e.target.value); }}
-          className="absolute right-0 bottom-0 w-0 h-0 opacity-0 pointer-events-none"
+          ref={texto$} id={id} type="text" inputMode="numeric" autoComplete="off" placeholder={placeholder} title={title} disabled={disabled}
+          aria-label={ariaLabel} aria-invalid={invalida || undefined} aria-describedby={juntarIds(campo?.descricaoId, aviso && avisoId)} data-input-data value={texto}
+          aria-keyshortcuts="H ArrowUp ArrowDown Alt+ArrowDown"
+          onKeyDown={(e) => {
+            if (e.ctrlKey || e.metaKey) return;
+            const hoje = chaveDiaBR(new Date());
+            const por = (novo: string) => { e.preventDefault(); limparAviso(); setTexto(isoParaBr(novo)); aplicar(novo); };
+            if ((e.key === "ArrowDown" && e.altKey) || e.key === "F4") { e.preventDefault(); abrirCalendario(); return; }
+            if (e.altKey) return;
+            if (e.key === "Enter") { if (!conferir()) e.preventDefault(); return; }
+            if (e.key === "h" || e.key === "H") { por(hoje); return; }
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") por(somarDias(brParaIso(texto) ?? hoje, brParaIso(texto) ? (e.key === "ArrowUp" ? 1 : -1) : 0));
+          }}
+          onBlur={() => { if (!conferir()) segurarOSalvarDesteClique(); }}
+          onChange={(e) => {
+            const t = mascararData(e.target.value);
+            setTexto(t); limparAviso();
+            if (!t) aplicar("");
+            else { const i = brParaIso(t); if (i) aplicar(i); }
+          }}
+          className={cn(
+            "w-full bg-white border rounded-lg pl-3 pr-10 max-md:pr-12 py-2.5 text-sm text-ink focus:outline-none focus:ring-4 transition-all disabled:opacity-60",
+            invalida ? "border-atrasado focus:border-atrasado focus:ring-atrasado/10" : "border-surface-campo focus:border-primary-500 focus:ring-primary-500/10",
+          )}
         />
-      )}
+        <button
+          ref={botao} type="button" disabled={disabled} aria-label="Abrir calendário" data-abrir-calendario tabIndex={-1}
+          aria-haspopup={daCasa ? "dialog" : undefined} aria-expanded={daCasa ? aberto : undefined}
+          onClick={() => {
+            if (daCasa) { setAberto((a) => !a); return; }
+            abrirCalendario();
+          }}
+          // No celular o botão ocupa a ponta direita do campo inteira (44 px de largura × a altura do campo)
+          className="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded text-ink-subtle hover:text-primary-600 disabled:opacity-50 max-md:right-0 max-md:top-0 max-md:bottom-0 max-md:translate-y-0 max-md:w-11 max-md:flex max-md:items-center max-md:justify-center"
+        >
+          <CalendarDays className="w-4 h-4" />
+        </button>
+        {daCasa ? (
+          aberto && !disabled && (
+            <CalendarioDoMes
+              valor={iso} referencia={referencia} destaque={destaque} rotuloDestaque={rotuloDestaque} rotulo={ariaLabel}
+              ignorar={botao}
+              onEscolher={(dia) => { limparAviso(); setTexto(isoParaBr(dia)); aplicar(dia); setAberto(false); texto$.current?.focus(); }}
+              onFechar={(devolverFoco) => { setAberto(false); if (devolverFoco) botao.current?.focus(); }}
+            />
+          )
+        ) : (
+          /* Calendário do aparelho (invisível): escolheu, vira dd/mm/aaaa no campo */
+          <input
+            ref={nativo} type="date" tabIndex={-1} aria-hidden value={iso}
+            onChange={(e) => { limparAviso(); setTexto(isoParaBr(e.target.value)); aplicar(e.target.value); }}
+            className="absolute right-0 bottom-0 w-0 h-0 opacity-0 pointer-events-none"
+          />
+        )}
+      </div>
       {name && <input type="hidden" name={name} value={iso} />}
-      {/* Por cima do que está embaixo: se empurrasse a tela, o clique que tirou o foco daqui se perderia */}
-      {aviso && <p id={avisoId} role="alert" data-aviso-data className="absolute left-0 top-full z-20 mt-1 max-w-[18rem] rounded-md border border-atrasado/30 bg-white px-2 py-1 text-xs text-atrasado-texto shadow-elevated">{aviso}</p>}
+      {aviso && <p id={avisoId} role="alert" data-aviso-data className="mt-1 text-xs font-medium text-atrasado-texto">{aviso}</p>}
     </div>
   );
 }

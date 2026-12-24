@@ -9,6 +9,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { rotuloMes, type PeriodoTela } from "@/lib/periodo";
 import { hrefDiaNoExtrato, hrefFluxoDiario, type DiaFluxo, type TotaisFluxo } from "@/lib/financeiro/fluxo-diario";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
@@ -89,10 +90,10 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="fluxo-diario" titulo="Fluxo de caixa diário"
+      <CabecalhoRelatorio id="fluxo-diario" cartaoUnico={false} titulo="Fluxo de caixa diário"
         acoes={(
           <>
-        <MenuAcoes rotulo="Acessar relatório avançado" largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
+        <MenuAcoes rotulo="Acessar relatório avançado" semIcones largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
           gatilho={<><BarChart3 className="w-4 h-4" /> Acessar relatório avançado <ChevronDown className="w-4 h-4" /></>}>
           {() => <ItemMenu id="analise-categorias" icone={PieChart} href={hrefAnalise({ mes: p.mes, contas: p.contasParam || null })}>Análise por categorias</ItemMenu>}
         </MenuAcoes>
@@ -100,7 +101,9 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
           </>
         )} />
 
-      <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-fluxo>
+      {/* Filtros, gráfico e tabela num painel só, como no Conta Azul */}
+      <PainelDaLista>
+      <div className="p-3 flex flex-wrap items-end gap-3" data-barra-fluxo>
         {/* A ordem do Conta Azul: o mês, Diário|Mensal e a conta (docs/financeiro/auditoria-padrao-ca.md) */}
         <BarraPeriodo atualizar rotulo="Mês" periodo={p.periodo} navegar={navegar} somenteMes />
         <AlternarVisaoFluxo visao="diario" hrefDiario={hrefFluxoDiario(p.mes, p.contasParam || null)} hrefMensal={hrefFluxoMensal(Number(p.mes.slice(0, 4)), p.contasParam || null)} />
@@ -109,13 +112,13 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
       {/* Sem movimento no mês, o gráfico e a tabela seguem na tela, com o saldo de cada dia */}
       {p.vazio && (
-        <div className="card px-4 py-3 flex items-center justify-between gap-3 flex-wrap" data-fluxo-vazio>
+        <div className="px-3 py-3 flex items-center justify-between gap-3 flex-wrap" data-fluxo-vazio>
           <p className="text-sm text-ink">Nenhuma movimentação em {nomeMes}.</p>
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
         </div>
       )}
 
-      <div className="card-padded">
+      <div className="p-3 !border-t-0">
         <GraficoFluxoDiario dias={p.dias} contasParam={p.contasParam} />
         {!!p.comprasPrevistas && (
           <p className="mt-2 text-xs text-ink-muted" data-compras-previstas>
@@ -184,6 +187,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
           <p><span className="block text-xs text-ink-muted">Saldo final</span><strong className={cn("tabular-nums", p.saldoFinal < 0 ? "text-atrasado" : "text-ink")} data-saldo-final>{formatarMoeda(p.saldoFinal)}</strong></p>
         </div>
       </div>
+      </PainelDaLista>
 
       <TransferenciaGaveta aberto={transferencia} onFechar={() => setTransferencia(false)} editarId={null} contas={p.contasTransferencia} hoje={p.hoje} />
     </div>

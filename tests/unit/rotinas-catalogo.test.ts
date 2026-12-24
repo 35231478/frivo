@@ -1,6 +1,6 @@
 /**
  * ROTINAS (docs/rotinas/README.md): o catálogo segue o vercel.json e cada rotina agendada passa pelo registro,
- * menos a conferência dos boletos (caminho do Inter, que fica como está).
+ * a conferência dos boletos também (só a rota; a conferência e a emissão ficam como estão).
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
@@ -23,14 +23,13 @@ describe("catálogo das rotinas", () => {
     expect(horarioDaRotina(ROTINAS["resumo-manha"])).toBe("05:02, 06:02, 07:02, 08:02, 09:02");
   });
 
-  it("cada rota agendada registrada passa por responderRotina; a do Inter, não", () => {
+  it("cada rota agendada registrada passa por responderRotina", () => {
     for (const [id, d] of defs) {
       if (d.origem !== "AGENDADA") continue;
       const arquivo = path.join(RAIZ, "app", d.caminho, "route.ts");
       expect(existsSync(arquivo), arquivo).toBe(true);
       const fonte = readFileSync(arquivo, "utf8");
-      if (d.registrada === false) expect(fonte, id).not.toMatch(/responderRotina|responderEmPartes/);
-      else expect(fonte, id).toMatch(new RegExp(`responderRotina\\("${id}"|responderEmPartes\\(req, "${id}"`));
+      expect(fonte, id).toMatch(new RegExp(`responderRotina\\("${id}"`));
     }
   });
 

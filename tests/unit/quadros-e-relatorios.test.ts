@@ -14,7 +14,7 @@ describe("quadros de situação e grupos de relatórios", () => {
   it("filtros, quadros, barra de seleção e tabela num painel só em todas as listas do financeiro e do comercial (linha 682)", () => {
     const telas = ["components/financeiro/contas-receber-view.tsx", "components/financeiro/contas-pagar-view.tsx", "components/financeiro/extrato-view.tsx", "components/financeiro/competencia-view.tsx",
       "components/fiscal/notas-central.tsx", "components/fiscal/nfe-central.tsx", "components/compras/lista-compras.tsx", "components/historico/historico-view.tsx",
-      "components/estoque/contagem/lista-inventarios.tsx", "components/estoque/movimentacoes-manuais.tsx", "components/estoque/lista-estoque.tsx", "components/contratos/contratos-lista-client.tsx",
+      "components/estoque/contagem/lista-inventarios.tsx", "components/estoque/movimentacoes-manuais.tsx", "components/estoque/estoque-barra.tsx", "components/compras/topo-lista-notas.tsx", "components/orcamento/topo-lista-orcamentos.tsx", "components/financeiro/fluxo-diario-view.tsx", "components/contratos/contratos-lista-client.tsx",
       "components/clientes/topo-lista-clientes.tsx", "app/(dashboard)/financeiro/faturas/page.tsx"];
     for (const t of telas) expect(ler(t).split("<PainelDaLista>").length, t).toBe(2);
     expect(ler("components/cadastros/cadastro-padrao.tsx")).toContain("const Caixa = noPainel ? PainelDaLista : Fragment;");
