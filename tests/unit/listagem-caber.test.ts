@@ -3,7 +3,7 @@
  * da largura disponível.
  */
 import { describe, expect, it } from "vitest";
-import { LARGURA_ELASTICA, PISO_TEXTO, PISO_VALOR, colunasQueSaem, ordemDeSaida, largurasQueCabem, pisoDaColuna, folgaParaQuemCorta, pisoMedidoDoTitulo } from "@/lib/listagem/caber";
+import { LARGURA_ELASTICA, PISO_TEXTO, PISO_VALOR, colunasQueSaem, ordemDeSaida, largurasQueCabem, pisoDaColuna, folgaParaQuemCorta, pisoMedidoDoTitulo, sobraParaQuemCorta } from "@/lib/listagem/caber";
 
 const COLUNAS = [
   { id: "numero", largura: 176 },
@@ -192,5 +192,24 @@ describe("o piso do título medido na tela (24/12)", () => {
     expect(pisoMedidoDoTitulo("Forma de recebimento", m.linha, m.palavra)).toBe(m.palavra + 4); // "Forma de" / "recebimento"
     const c = medir("Data de pagto em dia");
     expect(pisoMedidoDoTitulo("Data de pagto em dia", c.linha, c.palavra)).toBe(40 + 12 * 10 + 4); // "Data de" / "pagto em dia"
+  });
+});
+
+describe("largura real: a sobra vai antes para quem corta (24/12)", () => {
+  const os = [{ id: "sel", largura: 56, natural: 90, parada: true }, { id: "cliente", largura: 260, natural: 210 }, { id: "equipe", largura: 170, natural: 230 }, { id: "status", largura: 150, natural: 170 }];
+  const total = os.reduce((s, c) => s + c.largura, 0);
+  it("cada uma recebe o que falta, o resto fica com a que cresce e ninguém encolhe", () => {
+    expect([...sobraParaQuemCorta(os, "cliente", total + 100)]).toEqual([["equipe", 230], ["status", 170], ["cliente", 280]]);
+  });
+  it("sobra menor do que o que falta: na proporção, e a soma fecha", () => {
+    const n = sobraParaQuemCorta(os, "cliente", total + 41);
+    expect(n.has("sel")).toBe(false);
+    for (const c of os) expect(n.get(c.id) ?? c.largura).toBeGreaterThanOrEqual(c.largura);
+    expect(os.reduce((s, c) => s + (n.get(c.id) ?? c.largura), 0)).toBe(total + 41);
+  });
+  it("sem sobra, sem nada cortado ou sem medida: vazio", () => {
+    expect(sobraParaQuemCorta(os, "cliente", total).size).toBe(0);
+    expect(sobraParaQuemCorta(os.map((c) => ({ ...c, natural: 10 })), "cliente", 2000).size).toBe(0);
+    expect(sobraParaQuemCorta(os, "cliente", 0).size).toBe(0);
   });
 });
