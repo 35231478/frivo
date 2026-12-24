@@ -10,12 +10,12 @@ import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
-import { CARTAO_VENCIDO, ClipeDoAnexo, LINHA_VENCIDA, SEM_JUROS_HOJE, TextoOuLink, Vencimento, type AnexoDaLinha } from "@/components/financeiro/linha-conta";
+import { CARTAO_VENCIDO, ClipeDoAnexo, LINHA_VENCIDA, TextoOuLink, Vencimento, type AnexoDaLinha } from "@/components/financeiro/linha-conta";
 import { BarraPresa, PaginacaoTopo } from "@/components/listagem/barra-presa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
-import { semJurosHoje } from "@/lib/financeiro/vencimento-banco";
+import { textoSemJuros } from "@/lib/financeiro/vencimento-banco";
 import { CARDS_EM_ABERTO, situacaoNaTela, situacaoPagar, textoVencida, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
@@ -148,7 +148,7 @@ interface PropsPagar {
 }
 
 /** O boleto que venceu no fim de semana ou feriado, no dia útil seguinte */
-const semJuros = (c: ContaPagarView) => (c.temBoleto || c.formaPagamento === "BOLETO") && semJurosHoje(c.dataVencimento?.slice(0, 10), chaveHojeBR());
+const semJuros = (c: ContaPagarView) => (c.temBoleto || c.formaPagamento === "BOLETO" ? textoSemJuros(c.dataVencimento?.slice(0, 10), chaveHojeBR()) : null);
 
 /** Os valores que a lista mostra e soma: os da conta ou, no filtro, os da parte dela (as ações usam sempre os da conta) */
 const naLista = (c: ContaPagarView): ContaPagarView => (c.parte ? { ...c, ...c.parte } : c);
@@ -599,7 +599,7 @@ function ContasPagarCorpo({
                   <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}</span>
                   <span className="text-xs text-ink-subtle">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                   {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
-                  {textoVencida(sv) && semJuros(c) && <span className="text-xs text-ink-muted" data-sem-juros-hoje>{SEM_JUROS_HOJE}</span>}
+                  {textoVencida(sv) && semJuros(c) && <span className="text-xs text-ink-muted" data-sem-juros>{semJuros(c)}</span>}
                   {c.status === "PAGO_PARCIAL" && <span className="text-xs text-ink-muted">Falta {formatarMoeda(naLista(c).saldoRestante)}</span>}
                   {c.notaCompra && <span className="text-xs text-acento">NF {c.notaCompra.numero}</span>}
                   {c.temBoleto && <Barcode className="w-3.5 h-3.5 text-primary-600" aria-label="Boleto colado" />}

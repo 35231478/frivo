@@ -36,6 +36,9 @@ export function avisoVencimentoSemBanco(vencimento: string | null | undefined): 
   return `${feriado ? `Feriado: ${feriado}` : dia[0].toUpperCase() + dia.slice(1)}. Boleto sem juros até ${semana(ate)}, ${ate.slice(8, 10)}/${ate.slice(5, 7)}.`;
 }
 
-/** Venceu no fim de semana ou feriado e hoje ainda é o dia útil seguinte: o boleto sai sem juros */
-export const semJurosHoje = (vencimento: string | null | undefined, hoje: string): boolean =>
-  ehDia(vencimento) && vencimento < hoje && hoje <= ultimoDiaSemJuros(vencimento);
+/** "sem juros até segunda", ou "até hoje" no último dia; null antes do vencimento, no dia útil e depois do prazo */
+export function textoSemJuros(vencimento: string | null | undefined, hoje: string): string | null {
+  if (!ehDia(vencimento) || vencimento >= hoje) return null;
+  const ate = ultimoDiaSemJuros(vencimento);
+  return hoje > ate ? null : `sem juros até ${hoje === ate ? "hoje" : semana(ate)}`;
+}
