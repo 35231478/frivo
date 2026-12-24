@@ -497,6 +497,9 @@ model Empresa {
   cnaePrincipal        String?  @map("cnae_principal") @db.VarChar(7)
   /// Data de fundação (início da atividade na Receita), informada ou trazida pelo "Buscar dados" do CNPJ
   dataFundacao         DateTime? @map("data_fundacao") @db.Date
+  /// "Minha empresa vende": Produto mostra a inscrição estadual, Serviço mostra a municipal
+  vendeProduto         Boolean  @default(true) @map("vende_produto")
+  vendeServico         Boolean  @default(true) @map("vende_servico")
   /// Responsável técnico padrão (Tecnico RESPONSAVEL_TECNICO com CREA): o orçamento novo nasce com ele
   responsavelTecnicoId String?  @map("responsavel_tecnico_id")
   plano                Plano    @default(BASICO)
