@@ -193,9 +193,9 @@ describe("resumo organizado (revisão do Edione, vistoria OS-4474)", () => {
     expect([a.situacao, b.situacao]).toEqual(["COM_RESTRICAO", "FUNCIONANDO"]);
     expect(c.contagem).toBe("2 equipamentos vistoriados · 1 em atenção");
   });
-  it("medição fora do esperado sem observação: o item com 'fora do esperado'", () => {
+  it("medição fora do esperado sem observação: o item com o valor lido", () => {
     const c = montarConteudoAtividade(entrada({ blocos: [bloco("1", { checklistTipo: [{ atividade: "V", itens: [{ texto: "Corrente", status: null, observacao: null, medicao: { valor: 9, unidade: "A", fora: true }, audio: false }] }] })] }));
-    expect(c.linhas[0].encontrado).toEqual(["Corrente fora do esperado"]);
+    expect(c.linhas[0].encontrado).toEqual(["Corrente: 9 A (fora do esperado)"]);
     expect(c.linhas[0].situacao).toBe("COM_RESTRICAO");
   });
   it("com mais de um setor, agrupa por setor (o pior caso primeiro; sem setor no fim) e tira o setor da linha", () => {

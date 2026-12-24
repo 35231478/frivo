@@ -86,7 +86,7 @@ interface Montagem {
 }
 
 function montar(e: EntradaResumoCliente): Montagem {
-  const r = resumoDosEquipamentos(e.atendidos, { verSituacao: true });
+  const r = resumoDosEquipamentos(e.atendidos, { verSituacao: true, valores: false }); // mensagem curta: sem os números da medição
   return {
     linhas: r.linhas, nomes: Object.fromEntries(e.atendidos.map((b) => [b.id, nomeProprio(b)])),
     variosSetores: distintos(r.linhas.map((l) => l.setor)).length > 1,

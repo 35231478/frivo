@@ -126,11 +126,11 @@ export const foraDaFaixa = (valor: number | null | undefined, faixa: Faixa | nul
 };
 
 const num = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
-/** "115–140 psi", "≥ 5 K", "≤ 16 °C" */
+/** "115–140 psi", "≥ 5 K", "≤ 16 °C"; com número negativo, "-2 a 4 °C" (o traço se confundia com o sinal) */
 export function textoFaixa(f: Faixa | null, unidade: string | null | undefined): string | null {
   if (!f || (f.min === null && f.max === null)) return null;
   const u = unidade ? ` ${unidade}` : "";
-  if (f.min !== null && f.max !== null) return `${num(f.min)}–${num(f.max)}${u}`;
+  if (f.min !== null && f.max !== null) return `${num(f.min)}${f.min < 0 || f.max < 0 ? " a " : "–"}${num(f.max)}${u}`;
   return f.min !== null ? `≥ ${num(f.min)}${u}` : `≤ ${num(f.max!)}${u}`;
 }
 /** O aviso do app: "Abaixo do esperado (115–140 psi)" */
