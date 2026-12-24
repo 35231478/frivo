@@ -291,7 +291,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
   const modulos = useModulos();
   const ent = ENTIDADE[sel.entidade];
   const def = ent.acoes[acao]!;
-  // Desfazer (Inativar ↔ Reativar): a ação contrária, com a permissão dela, só para o que mudou agora e volta inteiro
+  // Desfazer (Inativar e Reativar): a ação contrária, com a permissão dela, só para o que mudou agora e volta inteiro
   const reversa = def.reversa && podeAcao(permissoes, role, sel.entidade, def.reversa, new Set(modulos.desligados)) ? def.reversa : null;
   const [desfazendo, setDesfazendo] = useState(false);
   const [naVez, setNaVez] = useState(ids.length);
