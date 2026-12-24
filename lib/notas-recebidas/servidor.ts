@@ -365,7 +365,7 @@ export async function buscaDasRecebidas(empresaId: string, agora = new Date()) {
   return { busca, nfeLigada: !!fiscal?.recebidasNfeEm };
 }
 
-/** As notas válidas que ainda não estão em Contas a pagar nem em Notas de compra (o alerta da Frivo IA): o filtro "A informar" */
+/** As notas válidas que ainda não estão em Contas a pagar nem em Notas fiscais de compra (o alerta da Frivo IA): o filtro "A informar" */
 export const whereNotasSemDespesa = (empresaId: string): Prisma.NotaRecebidaWhereInput =>
   ({ AND: [{ empresaId, situacaoFiscal: { not: "CANCELADA" } }, naSituacao("A_INFORMAR")] });
 

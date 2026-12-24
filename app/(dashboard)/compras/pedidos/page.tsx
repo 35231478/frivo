@@ -25,7 +25,7 @@ export default async function ComprasPage({ searchParams }: { searchParams: Prom
     prisma.usuario.findMany({ where: { empresaId, pedidosComprador: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     temModulo(empresaId, "estoque"), temModulo(empresaId, "fiscal"),
   ]);
-  // A nota vira compra em Notas de compra: pede Estoque › gerenciar, como lá
+  // A nota vira compra em Notas fiscais de compra: pede Estoque › gerenciar, como lá
   const podeImportar = estoque && !u.somenteLeitura && pode(u.permissoes, "estoque", "gerenciar", u.role);
   return (
     <ListaCompras

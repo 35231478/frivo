@@ -53,7 +53,7 @@ describe("toda busca de lista com sugestões aponta para uma lista registrada (V
     });
   }
 
-  it("Notas de compra e Notas recebidas buscam sem sugestões (BuscaSimplesUrl)", () => {
+  it("Notas fiscais de compra e Notas recebidas buscam sem sugestões (BuscaSimplesUrl)", () => {
     for (const arq of ["components/compras/topo-lista-notas.tsx", "components/fiscal/notas-recebidas.tsx"]) {
       const src = fs.readFileSync(path.join(RAIZ, arq), "utf8");
       expect(src, arq).toContain("<BuscaSimplesUrl");

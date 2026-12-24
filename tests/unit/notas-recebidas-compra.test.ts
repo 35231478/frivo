@@ -2,7 +2,7 @@
 /**
  * NOTAS RECEBIDAS, PR4 — as regras puras do Gerar compra e do Reprocessar pela chave, e a tela num DOM de verdade: o
  * menu da NF-e (Gerar compra, Vincular, Abrir nota de compra), a pergunta quando há conta parecida, a ida para a nota
- * de compra, a janela do Reprocessar e o atalho "Importar automaticamente" em Notas de compra.
+ * de compra, a janela do Reprocessar e o atalho "Importar automaticamente" em Notas fiscais de compra.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -152,7 +152,7 @@ describe("o menu da NF-e: Gerar compra e Vincular", () => {
     menu = await abrirMenu();
     await act(async () => { (menu.querySelector("[data-gerar-compra]") as HTMLElement).click(); });
     await esperar();
-    expect(avisos.toast).toHaveBeenLastCalledWith("Esta NF-e já estava em Notas de compra. As duas foram ligadas.");
+    expect(avisos.toast).toHaveBeenLastCalledWith("Esta NF-e já estava em Notas fiscais de compra. As duas foram ligadas.");
     expect(nav.push).toHaveBeenLastCalledWith("/estoque/notas/nc3");
   });
 

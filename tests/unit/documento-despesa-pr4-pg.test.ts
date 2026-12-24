@@ -2,7 +2,7 @@
  * FRIVO IA, FASE 2 (PR4) — com PostgreSQL real, pela rota de verdade (POST /api/contas-pagar/ler-documento): o AVISO
  * DE DUPLICIDADE antes de salvar. Na empresa da sessão, fora as canceladas: a mesma chave da NF-e (as parcelas de um
  * lançamento contam uma vez), o mesmo boleto (linha digitável ou código de barras) ou o mesmo fornecedor + valor +
- * vencimento (o total, ou a 1ª parcela). A NF-e que já está em Notas de compra também avisa. Outra empresa nunca
+ * vencimento (o total, ou a 1ª parcela). A NF-e que já está em Notas fiscais de compra também avisa. Outra empresa nunca
  * entra (isolamento) e ler não grava nada.
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/documento-despesa-pr4-pg
  */
@@ -99,7 +99,7 @@ describe.skipIf(!URL_PG)("Ler documento, PR4: aviso de duplicidade (PostgreSQL r
     await conta("e1", { fornecedorId: "f-outro-e1", valorTotal: 1453, dataVencimento: dia("2026-12-05") });
     await conta("e1", { fornecedorId: "f-refrigas-e1", valorTotal: 1453, dataVencimento: dia("2026-12-05"), status: "CANCELADO" });
 
-    // NF-e 4855 em Notas de compra da e1 (ainda sem conta)
+    // NF-e 4855 em Notas fiscais de compra da e1 (ainda sem conta)
     await prisma.notaCompra.create({ data: {
       id: "nota-4855", empresaId: "e1", fornecedorId: "f-refrigas-e1", chaveAcesso: CHAVE_4855, numero: "4855", serie: "1",
       dataEmissao: dia("2026-11-20"), valorTotal: 2856, xml: "<nfe/>", emitenteNome: "REFRIGAS", emitenteCnpj: "33444555000162",
@@ -137,7 +137,7 @@ describe.skipIf(!URL_PG)("Ler documento, PR4: aviso de duplicidade (PostgreSQL r
     expect(r.json.duplicadas).toEqual([expect.objectContaining({ tipo: "conta", motivo: "valor", descricao: "Gás R-410A", valor: 1453, vencimento: "2026-12-05" })]);
   });
 
-  it("NF-e que já está em Notas de compra: avisa com a nota", async () => {
+  it("NF-e que já está em Notas fiscais de compra: avisa com a nota", async () => {
     como("e1");
     const r = await lerXml(xml("nfe-4855-refrigas.xml"));
     expect(r.status).toBe(200);

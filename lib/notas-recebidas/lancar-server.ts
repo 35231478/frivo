@@ -3,7 +3,7 @@
  * existia (Vincular). Empresa SEMPRE a da sessão (quem chama passa); nota, conta e fornecedor de outra empresa nunca
  * entram.
  *
- *  - Gerar: o fornecedor pelo CNPJ (criado se não existir, como em Notas de compra), a categoria que o fornecedor
+ *  - Gerar: o fornecedor pelo CNPJ (criado se não existir, como em Notas fiscais de compra), a categoria que o fornecedor
  *    usou por último (o padrão dele) ou a padrão "Nota de compra", a conta de pagamento padrão da empresa, à vista,
  *    vencimento no dia da emissão. Pelo mesmo caminho da Nova despesa (número CP- e os mesmos campos). Tudo numa
  *    transação que primeiro "pega" a nota: duas chamadas ao mesmo tempo (a rotina e o botão) geram UMA conta só.
@@ -47,7 +47,7 @@ async function notaDaEmpresa(db: Db, empresaId: string, id: string): Promise<Not
 
 const PADROES = { categoriaPadrao: { select: { id: true, ativo: true } } } as const;
 
-/** O fornecedor da empresa com o CNPJ da nota (gravado com ou sem máscara); sem ele, cria (como em Notas de compra) */
+/** O fornecedor da empresa com o CNPJ da nota (gravado com ou sem máscara); sem ele, cria (como em Notas fiscais de compra) */
 async function fornecedorDaNota(db: Db, empresaId: string, cnpj: string, nome: string, marcar?: MarcarSemCampo | null) {
   const docs = [...new Set([cnpj, formatarCpfCnpj(cnpj)])];
   const achar = () => db.fornecedor.findFirst({ where: { empresaId, documento: { in: docs } }, select: { id: true, nome: true, documento: true, ...PADROES } });

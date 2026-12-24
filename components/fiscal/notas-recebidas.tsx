@@ -33,7 +33,7 @@ const TOM_PILL = { atencao: "atencao", ok: "ok", info: "acento" } as const;
 /**
  * O ALTO DE NOTAS RECEBIDAS (o cabeçalho padrão das listas): título com o ⓘ, total, busca e Filtros (Situação); à
  * direita "Atualizar lista", que busca agora no PlugNotas (só com a busca ligada), e "Importar nota" pelo arquivo XML (a
- * mesma gaveta de Notas de compra) ou pela chave (quem cuida do fiscal; pede a busca das NF-e ligada). Em Mais ações, o
+ * mesma gaveta de Notas fiscais de compra) ou pela chave (quem cuida do fiscal; pede a busca das NF-e ligada). Em Mais ações, o
  * "Enviar ao contador" (o pacote do mês já leva as notas recebidas).
  */
 export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = false, podeChave = false, podeXml = false, podeContador = false }: {

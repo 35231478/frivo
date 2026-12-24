@@ -28,7 +28,7 @@ export async function GET(_req: Request, { params }: Params) {
 
 /**
  * POST /api/fiscal/recebidas/[id]/compra { categoriaId?, gerarFinanceiro? } — o "Gerar compra" da NF-e recebida: vira nota
- * de compra pelo mesmo importador do XML manual (Estoque › Notas de compra), onde a pessoa confere os itens e lança. Já
+ * de compra pelo mesmo importador do XML manual (Estoque › Notas fiscais de compra), onde a pessoa confere os itens e lança. Já
  * importada à mão = só liga. Estoque › gerenciar (o mesmo do Importar NF de compra; exigirPermissao já pede o módulo
  * Estoque); a categoria e o Gerar financeiro pedem Financeiro › fluxo de caixa. Empresa da sessão (outra empresa = 404).
  */

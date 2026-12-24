@@ -47,8 +47,8 @@ const nav = () => caixa.querySelector("nav")!;
 const ordem = () => [...nav().querySelectorAll("a, button[aria-expanded]")].map((e) => e.textContent!.trim());
 const botao = (rotulo: string) => [...caixa.querySelectorAll("button")].find((b) => b.textContent?.trim() === rotulo) as HTMLButtonElement | undefined;
 
-function abrirFinanceiro(permissoes: Permissoes, role?: string) {
-  act(() => { raiz.render(createElement(ModulosProvider as any, { desligados: [] }, createElement(Sidebar as any, { session: sessao(permissoes, role), variant: "desktop" }))); });
+function abrirFinanceiro(permissoes: Permissoes, role?: string, desligados: string[] = []) {
+  act(() => { raiz.render(createElement(ModulosProvider as any, { desligados }, createElement(Sidebar as any, { session: sessao(permissoes, role), variant: "desktop" }))); });
   const b = botao("Financeiro");
   if (b) act(() => { b.click(); });
 }
@@ -67,7 +67,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Visão de competência",
       "Contas financeiras",
       "Notas fiscais",
-      "Notas recebidas",
+      "Notas fiscais de compra", // a lista única; Notas recebidas fica para a empresa sem Estoque
       "Relatórios",
       "Fechamento do mês", // saída dos dados (22/12): o mês inteiro para o contador
       "Histórico",
@@ -105,5 +105,15 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
     for (const fora of ["Extrato de movimentações", "Visão de competência", "Fluxo de caixa", "Histórico", "Medições", "Notas fiscais", "Custo de pessoal"]) {
       expect(itens, fora).not.toContain(fora);
     }
+  });
+
+  it("linha 660: uma lista só das notas de compra; sem ela (empresa sem Estoque ou só leitura do financeiro), Notas recebidas", () => {
+    const quais = () => ordem().filter((x) => /^Notas (recebidas|fiscais de compra)$/.test(x));
+    abrirFinanceiro(montarPermissoes({ financeiro: ["visualizar", "fiscal"] }));
+    expect(quais()).toEqual(["Notas fiscais de compra"]);
+    abrirFinanceiro(montarPermissoes({ financeiro: ["visualizar"] }));
+    expect(quais()).toEqual(["Notas recebidas"]);
+    abrirFinanceiro(permissoesTotais(), "ADMIN", ["estoque"]);
+    expect(quais()).toEqual(["Notas recebidas"]);
   });
 });

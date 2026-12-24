@@ -1,5 +1,5 @@
 /**
- * Notas de compra 2 — regras puras:
+ * Notas fiscais de compra 2 — regras puras:
  *  - a ORDEM das colunas (componente compartilhado): aplicar a ordem do usuário sem mover as fixas; coluna
  *    nova entra junto da vizinha; mover uma posição; a preferência valida, limpa e conta a ordem;
  *  - a DANFE lida do XML (tolerante): emitente, destinatário, itens com ICMS/IPI, totais, protocolo,

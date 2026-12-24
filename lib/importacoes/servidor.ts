@@ -287,7 +287,7 @@ export interface DetalheFila {
   cliente: { id: string; nome: string } | null;
   regra: { id: string; texto: string; sozinha?: boolean; contraparteId?: string | null; centroCustoId?: string | null } | null;
   dados: DadosLancamento;
-  /** A NF-e que já está em Notas de compra: só avisa (não há conta para anexar) */
+  /** A NF-e que já está em Notas fiscais de compra: só avisa (não há conta para anexar) */
   duplicadas: { tipo: "conta" | "nota"; numero: string; valor: number | null; vencimento: string | null; motivo: "chave" | "boleto" | "valor" }[];
   /** Os lançamentos que já existem e parecem ser este documento: "Encontramos", com Anexar */
   encontrados: LancamentoParecido[];
@@ -521,7 +521,7 @@ async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | nu
   if (receita && !o.podeReceber) throw new ErroFila("Para criar receita, é preciso a permissão de Contas a receber.", 403);
   if (o.recusarParecido) {
     if (det.encontrados.some((x) => !o.recusarParecido!.has(x.id))) throw new ErroParecido("Já existe conta parecida.", 409);
-    if (det.duplicadas.length) throw new ErroParecido("A nota já está em Notas de compra.", 409);
+    if (det.duplicadas.length) throw new ErroParecido("A nota já está em Notas fiscais de compra.", 409);
   }
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>, centroCustoId: string | null;
   try {

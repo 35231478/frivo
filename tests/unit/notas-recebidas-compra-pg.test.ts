@@ -199,7 +199,7 @@ describe.skipIf(!URL_PG)("Notas recebidas PR4: Gerar compra, Vincular e Reproces
     expect(r.json).toMatchObject({ nova: false, notaCompraId: manual.nota.id });
     expect(await recebida(antes.chave)).toMatchObject({ situacao: "IMPORTADA", notaCompraId: manual.nota.id });
 
-    // 2) A nota recebida primeiro ("A informar"); o XML importado à mão depois, pela rota de Notas de compra, liga
+    // 2) A nota recebida primeiro ("A informar"); o XML importado à mão depois, pela rota de Notas fiscais de compra, liga
     const depois = await outraNfe(5003);
     await criarRecebida(depois.chave);
     const imp = await chamar("compras/notas", "POST", { corpo: { xml: depois.xml } });

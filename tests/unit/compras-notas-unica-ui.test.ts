@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Notas de compra numa lista só (linhas 660 a 664): a nota que chegou da SEFAZ e a importada na mesma tabela, com PDF e
+ * Notas fiscais de compra numa lista só (linhas 660 a 664): a nota que chegou da SEFAZ e a importada na mesma tabela, com PDF e
  * XML na linha e o botão Ações; o aviso das que ficaram sem lançar antes do mês; e a janela Gerar compra, com a
  * Categoria, o Gerar financeiro e o lançar na hora quando todos os itens já têm produto.
  */
@@ -60,7 +60,7 @@ const linha = (id: string) => $(`tr[data-linha="${id}"]`)!;
 const abrirGerar = async () => { await clicar(linha("r1").querySelector("[data-celula='acoes'] button")); await clicar($("[data-gerar-compra]")); };
 const URL_COMPRA = "/api/fiscal/recebidas/r1/compra";
 
-describe("Notas de compra: uma lista só", () => {
+describe("Notas fiscais de compra: uma lista só", () => {
   it("as duas origens na mesma tabela: Série-NF, situação, PDF e XML na linha e o botão Ações", async () => {
     await montar();
     expect([...document.querySelectorAll("thead th")].map((t) => t.getAttribute("data-coluna"))).toEqual(["emissao", "fornecedor", "nf", "valor", "arquivo", "situacao", "acoes"]);

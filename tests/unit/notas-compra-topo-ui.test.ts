@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Notas de compra no cabeçalho padrão das listas: título, total, busca, Filtros (Situação e Data do período) e o
+ * Notas fiscais de compra no cabeçalho padrão das listas: título, total, busca, Filtros (Situação e Data do período) e o
  * primário Importar NF de compra (só para quem gerencia o estoque), que abre a gaveta com o campo do XML. O botão de
  * mesmo nome no Estoque chega com `?importar=1` e a gaveta já abre (ES-07). O atalho "Sem obra" (?semObra=1, aviso
  * das obras) vira etiqueta removível; o período fica na faixa da tabela.
@@ -43,11 +43,11 @@ async function montar(props: Record<string, unknown> = {}) {
   await esperar();
 }
 
-describe("Notas de compra: o alto da lista", () => {
+describe("Notas fiscais de compra: o alto da lista", () => {
   it("uma linha: título, total, busca, Mais filtros e Importar NF de compra; o campo do XML só aparece na gaveta", async () => {
     await montar();
     const topo = $("[data-cabecalho-lista]")!;
-    expect(txt(topo.querySelector("h1"))).toBe("Notas de compra");
+    expect(txt(topo.querySelector("h1"))).toBe("Notas fiscais de compra");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("12");
     expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
     expect(topo.querySelector("[data-mais-filtros]")).toBeTruthy();

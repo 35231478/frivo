@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Notas de compra 2 nas telas, num DOM de verdade (o servidor é um substituto):
+ * Notas fiscais de compra 2 nas telas, num DOM de verdade (o servidor é um substituto):
  *  - REORDENAR COLUNAS no componente compartilhado (TabelaPro): teclado (setas, Home, End) com o foco
  *    ficando na alça e o aviso para o leitor de tela; arrastar a alça (ponteiro: mouse ou dedo); as fixas
  *    não se movem; grava na preferência do usuário; a ordem do servidor vale ao abrir; "Restaurar padrão";

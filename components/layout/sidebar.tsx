@@ -44,8 +44,8 @@ interface Item {
   qualquer?: [string, Acao][];
   /** Pede TAMBÉM esta permissão, de outro módulo (a Agenda mostra as OS: OS › Visualizar) */
   juntoCom?: [string, Acao];
-  /** Some para quem TEM esta permissão (o item já aparece em outro grupo do menu para essa pessoa) */
-  exceto?: [string, Acao];
+  /** Some quando a pessoa já tem a outra tela, que é a mesma lista (módulo ligado e uma das permissões) */
+  cedeA?: { rota: string; permissoes: [string, Acao][] };
   /** Tela de configuração: some em SOMENTE LEITURA (o contador; lib/acesso/somente-leitura) */
   foraDaLeitura?: boolean;
   /**
@@ -146,8 +146,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque/unidades", icone: Ruler, label: "Unidades de medida", modulo: "configuracoes" },
           { href: "/estoque/locais", icone: Warehouse, label: "Locais de estoque", modulo: "configuracoes" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
-          // Notas recebidas mora no Financeiro; aqui ela é aba de Notas de compra (o atalho em Compras, linha 436)
-          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque", abas: [
+          // Notas recebidas mora no Financeiro; aqui ela é aba de Notas fiscais de compra (o atalho em Compras, linha 436)
+          { href: "/estoque/notas", icone: FileText, label: "Notas fiscais de compra", modulo: "estoque", abas: [
             { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
           ] },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
@@ -203,6 +203,9 @@ const OPERACIONAL: Secao[] = [
   },
 ];
 
+/** Quem abre Notas fiscais de compra (a regra da página, podeVerNotasRecebidas) */
+const VE_NOTAS_DE_COMPRA: [string, Acao][] = [["estoque", "visualizar"], ["financeiro", "fiscal"]];
+
 /**
  * Módulo FINANCEIRO, na ordem do Conta Azul (menu aprovado pelo Edione em 16/12/2026, docs/menu-lateral-16-12.md):
  * a lista do dia a dia, depois Faturamento e Cadastros recolhidos. Custo de pessoal abre pela página Relatórios
@@ -233,11 +236,10 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
       // Notas recebidas (21/12, paridade com o Conta Azul): as NFS-e emitidas contra a empresa, trazidas do PlugNotas
-      { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro" },
-      // Acesso e contador, PR 3: as notas de compra (NF-e) para quem tem o fiscal sem ver o estoque (o contador);
-      // quem vê o estoque já as tem em Estoque › Notas de compra. Mesmo nome da tela que abre (o "Notas recebidas"
-      // acima é a busca automática das NFS-e)
-      { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "financeiro", acao: "fiscal", exceto: ["estoque", "visualizar"] },
+      { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro", cedeA: { rota: "/estoque/notas", permissoes: VE_NOTAS_DE_COMPRA } },
+      // A lista única das notas emitidas contra a empresa (linha 660 das diferenças do Conta Azul), com o mesmo nome do
+      // Estoque: para quem vê o estoque ou tem o fiscal (o contador). Sem o módulo Estoque, fica Notas recebidas, acima
+      { href: "/estoque/notas", icone: FileText, label: "Notas fiscais de compra", qualquer: VE_NOTAS_DE_COMPRA },
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
       // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
       { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
@@ -392,12 +394,12 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
   const { rotaDesligada, contador } = useModulos();
   const somenteLeitura = (usuario as any).somenteLeitura === true;
-  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "exceto" | "foraDaLeitura">) => {
+  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "cedeA" | "foraDaLeitura">) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
     if (i.foraDaLeitura && somenteLeitura) return false;
     if (i.juntoCom && !pode(permissoes, i.juntoCom[0], i.juntoCom[1], role)) return false;
-    if (i.exceto && pode(permissoes, i.exceto[0], i.exceto[1], role)) return false;
+    if (i.cedeA && !rotaDesligada(i.cedeA.rota) && i.cedeA.permissoes.some(([mod, a]) => pode(permissoes, mod, a, role))) return false;
     if (i.qualquer) return i.qualquer.some(([mod, a]) => pode(permissoes, mod, a, role));
     const m = i.modulo ?? moduloDaRota(href);
     if (!m) return true;

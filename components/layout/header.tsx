@@ -92,7 +92,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "tabelas-preco": "Tabelas de preços",
   "tipos-os": "Tipos de OS",
   estoque: "Estoque",
-  notas: "Notas de compra",
+  notas: "Notas fiscais de compra",
   separacao: "A separar",
   devolucao: "A devolver",
   // Frente E: os relatórios de compras e do estoque

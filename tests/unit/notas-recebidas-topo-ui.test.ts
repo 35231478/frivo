@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * Diferenças do Conta Azul 436 e 437: Notas recebidas continua no Financeiro (sem o Estoque) e faz parte de Notas de compra, e o alto dela
- * importa a nota pelo arquivo XML (a mesma gaveta de Notas de compra) ou pela chave, cada um com a permissão dele.
+ * Diferenças do Conta Azul 436 e 437: Notas recebidas continua no Financeiro (sem o Estoque) e faz parte de Notas fiscais de compra, e o alto dela
+ * importa a nota pelo arquivo XML (a mesma gaveta de Notas fiscais de compra) ou pela chave, cada um com a permissão dele.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -55,7 +55,7 @@ describe("Notas recebidas: importar pelo XML ou pela chave", () => {
 });
 
 describe("no menu", () => {
-  it("Notas recebidas continua no Financeiro e é aba de Notas de compra no Estoque", async () => {
+  it("Notas recebidas continua no Financeiro e é aba de Notas fiscais de compra no Estoque", async () => {
     const { VISTAS } = await import("@/components/layout/sidebar");
     const itens = (v: "operacional" | "financeiro") => VISTAS[v].flatMap((s) => s.entries).flatMap((e) => ("tipo" in e ? e.itens : [e]));
     expect(itens("financeiro").some((i) => i.href === "/financeiro/notas-recebidas")).toBe(true);

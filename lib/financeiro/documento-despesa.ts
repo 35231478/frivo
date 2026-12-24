@@ -2,7 +2,7 @@
  * FRIVO IA, FASE 2 — LANÇAR A PARTIR DE DOCUMENTO. A leitura que vira a Nova despesa preenchida.
  *
  * Arquivo puro (sem banco e sem IA). Dois leitores exatos, sem custo:
- *  - o XML da NF-e (lib/compras/nfe.ts › lerNfe, o mesmo de Notas de compra): fornecedor, número, emissão, valor,
+ *  - o XML da NF-e (lib/compras/nfe.ts › lerNfe, o mesmo de Notas fiscais de compra): fornecedor, número, emissão, valor,
  *    duplicatas (vencimentos e parcelas) e a chave de acesso;
  *  - a linha digitável ou o código de barras do boleto (lib/financeiro/boleto.ts › lerBoleto, só leitura): valor,
  *    vencimento, linha e código, com os dígitos verificadores conferidos.

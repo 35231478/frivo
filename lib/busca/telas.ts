@@ -56,7 +56,7 @@ export const TELAS_BUSCA: TelaBusca[] = [
   { rotulo: "Equipamentos", href: "/equipamentos", detalhe: "Equipamentos", termos: ["ar-condicionado", "split"] },
   { rotulo: "PMOC", href: "/pmoc", detalhe: "Equipamentos", termos: ["plano de manutenção"] },
   { rotulo: "Estoque", href: "/estoque", detalhe: "Estoque", termos: ["saldos", "produtos em estoque"] },
-  { rotulo: "Notas de compra", href: "/estoque/notas", detalhe: "Estoque", termos: ["NF-e de compra", "XML de compra", "importar nota"] },
+  { rotulo: "Notas fiscais de compra", href: "/estoque/notas", detalhe: "Estoque", termos: ["NF-e de compra", "XML de compra", "importar nota"] },
   { rotulo: "Pedidos de compra", href: "/compras/pedidos", detalhe: "Estoque", termos: ["compras", "pedido"] },
 ];
 

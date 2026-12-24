@@ -1,5 +1,5 @@
 /**
- * Caçada, 15ª volta: Notas de compra e notas recebidas, com o PostgreSQL real.
+ * Caçada, 15ª volta: Notas fiscais de compra e notas recebidas, com o PostgreSQL real.
  *  - a NF-e cuja conta foi excluída volta a gerar a compra e a ligar pelo XML importado;
  *  - o XML da NF-e vinculada a uma conta: a compra fica ligada, sem gerar a conta outra vez;
  *  - a NF-e cancelada pelo emitente não é lançada;
@@ -27,7 +27,7 @@ async function outraNfe(numero: number) {
   return { chave, xml: XML_4800.replaceAll(K4800, chave) };
 }
 
-describe.skipIf(!URL_PG)("Notas de compra e recebidas (PostgreSQL real)", () => {
+describe.skipIf(!URL_PG)("Notas fiscais de compra e recebidas (PostgreSQL real)", () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let prisma: any;
   let compra: typeof import("@/lib/notas-recebidas/compra-server"), lancar: typeof import("@/lib/notas-recebidas/lancar-server");

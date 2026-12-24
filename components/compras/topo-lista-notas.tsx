@@ -64,7 +64,7 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, tipo 
   return (
     <>
       <CabecalhoLista
-        titulo="Notas de compra" ajuda={ajuda} total={total} carregando={pendente}
+        titulo="Notas fiscais de compra" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaSimplesUrl placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
         maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeAtualizar || acoes.length > 0 ? (

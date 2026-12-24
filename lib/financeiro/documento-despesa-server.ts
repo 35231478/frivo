@@ -1,7 +1,7 @@
 /**
  * FRIVO IA, FASE 2 — o que a leitura do documento ganha no servidor, sempre dentro da empresa da sessão:
  *  - o fornecedor cadastrado com aquele CNPJ (gravado só com dígitos; cadastros antigos podem estar com máscara,
- *    como em Notas de compra);
+ *    como em Notas fiscais de compra);
  *  - o aviso quando a NF-e foi emitida para outro CNPJ (mesma raiz = a própria empresa ou uma filial);
  *  - a categoria sugerida pelo histórico daquele fornecedor na empresa (PR3);
  *  - as contas que parecem ser o mesmo documento, para o aviso de duplicidade (PR4).
@@ -77,7 +77,7 @@ export function anexoXmlNfe(bytes: Uint8Array, nomeOriginal: string): ArquivoVal
 /** Por que a conta já existente parece ser o mesmo documento */
 export type MotivoDuplicidade = "chave" | "boleto" | "valor";
 
-/** Uma conta a pagar da empresa (ou uma NF-e de Notas de compra) que parece ser o mesmo documento */
+/** Uma conta a pagar da empresa (ou uma NF-e de Notas fiscais de compra) que parece ser o mesmo documento */
 export interface Duplicidade {
   tipo: "conta" | "nota";
   id: string;
@@ -98,7 +98,7 @@ const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
  * PR4: o aviso de duplicidade antes de salvar. Dentro da empresa, fora as canceladas, uma conta a pagar com a mesma
  * chave da NF-e, o mesmo boleto (linha digitável ou código de barras) ou o mesmo fornecedor + valor + vencimento (o
  * total, ou a 1ª parcela quando o documento é parcelado). As parcelas de um lançamento contam uma vez. A NF-e que já
- * está em Notas de compra também entra (o lançamento pode ter saído de lá). Só avisa: quem decide é a pessoa.
+ * está em Notas fiscais de compra também entra (o lançamento pode ter saído de lá). Só avisa: quem decide é a pessoa.
  * `semFolha`: quem lê não tem a permissão Folha, e a conta de folha não aparece no aviso.
  */
 export async function duplicidadesDaLeitura(empresaId: string, leitura: LeituraDocumento, fornecedorId: string | null, semFolha = false): Promise<Duplicidade[]> {
@@ -166,7 +166,7 @@ export interface LeituraCompleta {
   fornecedor: { id: string; nome: string; ativo: boolean } | null;
   /** A categoria pelo histórico do fornecedor cadastrado; null = sem fornecedor ou sem histórico (fica para a pessoa) */
   categoria: CategoriaSugerida | null;
-  /** PR4: contas (ou a NF-e em Notas de compra) que parecem ser o mesmo documento; [] = nenhuma */
+  /** PR4: contas (ou a NF-e em Notas fiscais de compra) que parecem ser o mesmo documento; [] = nenhuma */
   duplicadas: Duplicidade[];
   avisos: string[];
 }

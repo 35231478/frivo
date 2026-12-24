@@ -74,7 +74,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
     <div className="space-y-5">
       {doFinanceiro
         ? <Link href="/financeiro/contas-pagar" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="contas-pagar"><ArrowLeft className="w-4 h-4" /> Contas a pagar</Link>
-        : <Link href="/estoque/notas" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Notas de compra</Link>}
+        : <Link href="/estoque/notas" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Notas fiscais de compra</Link>}
 
       <div className="card p-4 sm:p-5" data-cabecalho-nota>
         <div className="flex flex-wrap items-start justify-between gap-3">

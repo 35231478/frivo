@@ -30,7 +30,7 @@ async function enviar(url: string, init: RequestInit): Promise<{ ok: boolean; da
 /**
  * O menu ⋮ da nota recebida. "A informar": Gerar conta a pagar e Vincular a uma conta (quem lança no financeiro).
  * Com conta: Abrir conta a pagar; a vinculada também Desfazer vínculo. Sempre: Baixar XML e Baixar PDF.
- * A NF-e (PR3/PR4): Gerar compra (vira nota de compra, para conferir e lançar em Estoque › Notas de compra; quem
+ * A NF-e (PR3/PR4): Gerar compra (vira nota de compra, para conferir e lançar em Estoque › Notas fiscais de compra; quem
  * gerencia o estoque), Vincular a uma conta e as manifestações; com a compra, Abrir nota de compra.
  */
 export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerarCompra = false }: {
@@ -60,7 +60,7 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
     const { ok, dados } = await enviar(`/api/fiscal/recebidas/${n.id}/compra`, { method: "POST" });
     setOcupado(false);
     if (!ok) { toast(String(dados.erro ?? "Não foi possível gerar a compra. Tente de novo."), "erro"); router.refresh(); return; }
-    toast(dados.nova ? "Nota de compra criada. Confira os itens e lance." : "Esta NF-e já estava em Notas de compra. As duas foram ligadas.");
+    toast(dados.nova ? "Nota de compra criada. Confira os itens e lance." : "Esta NF-e já estava em Notas fiscais de compra. As duas foram ligadas.");
     router.push(hrefCompra(String(dados.notaCompraId)));
   }
 

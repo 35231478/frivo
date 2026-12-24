@@ -4,7 +4,7 @@ export const COR_STATUS_NOTA: Record<keyof typeof LABEL_STATUS_NOTA, string> = {
   IMPORTADA: "bg-atencao-claro text-atencao-texto", CONCILIADA: "bg-primary-50 text-primary-700", LANCADA: "bg-success-50 text-success-700",
 };
 /**
- * As situações do filtro da lista de Notas de compra, por aba. NF-e: a que chegou e ainda não virou compra ("A informar"),
+ * As situações do filtro da lista de Notas fiscais de compra, por aba. NF-e: a que chegou e ainda não virou compra ("A informar"),
  * as três da nota de compra e a ligada direto a uma conta. NFS-e: as das notas recebidas. "Sem lançar" junta o que pede ação.
  */
 const DA_NFE = { PENDENTES: "Sem lançar", A_INFORMAR: "A informar", ...LABEL_STATUS_NOTA, VINCULADA: "Vinculada" } as const;

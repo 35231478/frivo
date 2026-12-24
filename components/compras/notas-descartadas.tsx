@@ -11,7 +11,7 @@ export interface DescarteDaLista {
 }
 
 /**
- * "Notas descartadas" (Estoque › Notas de compra): quem descartou o quê, quando e por quê; e, na que
+ * "Notas descartadas" (Estoque › Notas fiscais de compra): quem descartou o quê, quando e por quê; e, na que
  * guardou o XML, "Restaurar" (só para quem descarta: Estoque › gerenciar — o servidor confere de novo).
  * A restaurada fica na lista com quem restaurou e quando (a trilha) e o link da nota que voltou.
  */

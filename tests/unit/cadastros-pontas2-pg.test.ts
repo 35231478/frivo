@@ -221,7 +221,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
     await prisma.notaCompraItem.create({ data: { notaId: "nfImp", numeroItem: 1, codigoFornecedor: "R410", descricaoFornecedor: "GAS R410A", unidade: "UN", quantidade: 2, valorUnitario: 1190.25, valorTotal: 2380.5 } });
 
     como();
-    // ES-20: a rota GET /api/compras/notas saiu (nenhuma tela a chamava). A lista é a da tela Notas de compra
+    // ES-20: a rota GET /api/compras/notas saiu (nenhuma tela a chamava). A lista é a da tela Notas fiscais de compra
     // (app/(dashboard)/estoque/notas/page.tsx): carregarListaNotas com a empresa da sessão e os parâmetros da URL.
     const { carregarListaNotas } = await import("@/lib/compras/notas-lista-server");
     const lista = async (q: string) => {

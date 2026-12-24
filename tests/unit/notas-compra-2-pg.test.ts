@@ -1,5 +1,5 @@
 /**
- * Notas de compra 2 — Prisma real, PostgreSQL real, rotas reais:
+ * Notas fiscais de compra 2 — Prisma real, PostgreSQL real, rotas reais:
  *  - a lista: valores do XML (produtos, frete, desconto, ICMS, ICMS-ST, IPI), pedido vinculado, quem lançou
  *    (a entrada no estoque), nota sem XML sem valores; tudo só da empresa da sessão;
  *  - o período pela emissão (padrão) ou pela entrada (o lançamento), com a virada do dia de Brasília;

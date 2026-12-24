@@ -1,5 +1,5 @@
 /**
- * Notas de compra numa lista só, como no Conta Azul (linhas 660 a 664), num PostgreSQL real:
+ * Notas fiscais de compra numa lista só, como no Conta Azul (linhas 660 a 664), num PostgreSQL real:
  *  - NF-e = as notas de compra + as recebidas sem compra, sem repetir nenhuma, na ordem da emissão e página a página;
  *    NFS-e na outra aba; sem o fiscal, só as notas de compra; nunca as da outra empresa;
  *  - a situação de cada aba, "Sem lançar", o nome antigo do filtro e o aviso das que ficaram para trás do mês aberto;
@@ -25,7 +25,7 @@ const logar = (p: Record<string, string[]>, empresaId = "e1") => {
   sessao.atual = { user: { id: `u-${empresaId}`, name: "x", email: "x@x.com", empresaId, empresaNome: "x", role: "OPERADOR", permissoes: montarPermissoes(p as never) } };
 };
 
-describe.skipIf(!URL_PG)("Notas de compra: uma lista só (PostgreSQL real)", () => {
+describe.skipIf(!URL_PG)("Notas fiscais de compra: uma lista só (PostgreSQL real)", () => {
   let prisma: any;
   let lib: typeof import("@/lib/compras/notas-lista-server");
   let seq = 0;

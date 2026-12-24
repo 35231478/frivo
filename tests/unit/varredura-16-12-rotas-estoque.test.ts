@@ -1,5 +1,5 @@
 /**
- * ES-20 (varredura 16/12, decisão do Edione): as rotas de API GET do Estoque e das Notas de compra que nenhuma tela,
+ * ES-20 (varredura 16/12, decisão do Edione): as rotas de API GET do Estoque e das Notas fiscais de compra que nenhuma tela,
  * app ou código chamava saíram. As telas leem o lib direto (listarEstoque, extratoProduto, filaSeparacao…), e as
  * regras continuam provadas nos testes delas pelo lib. Onde o arquivo tinha outro método em uso (POST, PUT, DELETE),
  * o arquivo fica e só o GET saiu.

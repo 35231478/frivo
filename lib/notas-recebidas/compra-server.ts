@@ -1,10 +1,10 @@
 /**
  * NOTAS RECEBIDAS, PR4 — a NF-e recebida vira nota de compra (Gerar compra) pelo MESMO importador do XML manual de
- * Estoque › Notas de compra: fornecedor pelo CNPJ (criado se não existir), itens com o de-para aprendido, a categoria
+ * Estoque › Notas fiscais de compra: fornecedor pelo CNPJ (criado se não existir), itens com o de-para aprendido, a categoria
  * do fornecedor ou a padrão "Nota de compra" e as duplicatas. A pessoa confere os itens e lança lá (entrada no estoque
  * e uma conta a pagar por duplicata), como sempre.
  *
- *  - Nunca duas compras: a chave de acesso é única por empresa em Notas de compra. Se a nota já foi importada à mão,
+ *  - Nunca duas compras: a chave de acesso é única por empresa em Notas fiscais de compra. Se a nota já foi importada à mão,
  *    o Gerar só liga as duas; e o XML importado à mão depois liga sozinho (ligarCompraPelaChave).
  *  - Reprocessar pela chave: pede ao PlugNotas para buscar de novo na SEFAZ as NF-e destas chaves; elas chegam na
  *    próxima atualização da lista.

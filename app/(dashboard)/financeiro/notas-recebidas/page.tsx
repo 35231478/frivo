@@ -30,7 +30,7 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
   const sp = await searchParams;
   const u = (await exigirModuloNaPagina("fiscal"))!.user!;
   if (!pode(u.permissoes, "financeiro", "visualizar", u.role)) redirect("/sem-permissao");
-  // Uma lista só com Notas de compra (linha 660 das diferenças do Conta Azul). Esta tela segue para a empresa sem o módulo
+  // Uma lista só com Notas fiscais de compra (linha 660 das diferenças do Conta Azul). Esta tela segue para a empresa sem o módulo
   // Estoque e para quem só vê o financeiro
   const temEstoque = await temModulo(u.empresaId, "estoque");
   if (temEstoque && podeVerNotasRecebidas(u.permissoes, u.role)) redirect(naListaUnica(sp));
