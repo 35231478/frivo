@@ -3,7 +3,10 @@
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { comManter } from "@/lib/cadastros/manter";
 import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
+import { AbrirArt } from "@/components/arts/abrir-art";
 import { CampoArt } from "@/components/arts/campo-art";
+import { textoDias } from "@/lib/arts/art";
+import { numeroArt } from "@/lib/arts/rotulo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -46,7 +49,7 @@ import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
 import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
-import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
+import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, dataBR, errosPublicacao, hojeISO, locaisDoPlano, pmocSchema, resumoDosLocais, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -110,7 +113,7 @@ const tipoEquip = (e: EquipamentoPmoc) => rotuloTipoEquipamento(e);
 const capacidadeEquip = (e: EquipamentoPmoc) => formatarCapacidade(e.capacidade);
 const localEquip = (e: EquipamentoPmoc) => setorESala(e, " › ") ?? "—";
 
-export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, renovadoRecente, config, avisoCiente, destino, ocorrenciasPendentes, daObra }: {
+export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, renovadoRecente, config, avisoCiente, avisoArt, renovacao, destino, ocorrenciasPendentes, daObra }: {
   inicial?: PmocDados; abaInicial?: string; copiaRecente?: boolean; criadoRecente?: boolean; renovadoRecente?: boolean;
   /** Projetos O-5 (PR D): o plano novo sugerido pela obra entregue — o cliente, o local e os equipamentos (entram ao salvar) */
   /** Plano novo pré-preenchido pela URL: a obra entregue (O-5) ou o contrato ("Novo plano de manutenção", com o contratoId) */
@@ -121,6 +124,10 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   config?: ConfigPmoc;
   /** O aviso de vencimento de hoje que já teve ciência (some do cabeçalho) */
   avisoCiente?: TipoAviso | null;
+  /** A ART do plano vencida ou perto de vencer (lib/arts/art-server › avisoDaArtDoPlano) */
+  avisoArt?: { artId: string; numero: string; situacao: "VENCIDA" | "VENCENDO"; dias: number; termino: string } | null;
+  /** O plano da próxima vigência, quando este já foi renovado */
+  renovacao?: { id: string; nome: string } | null;
   /** Para quem o documento vai: o contato principal do cliente */
   destino?: DestinoEnvio;
 }) {
@@ -390,7 +397,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <FileBadge className="w-5 h-5 text-primary-500 shrink-0" /> <span className="truncate">{titulo}</span>
               {pmoc && <PmocStatusSelo pmoc={pmoc} detalhe diasAviso={config?.diasAviso} />}
             </h1>
-            {pmoc && <p className="text-sm text-ink-muted">{nomeExibido(pmoc.cliente)} · {pmoc.unidade.nome}</p>}
+            {pmoc && <p className="text-sm text-ink-muted" data-locais-plano title={locaisDoPlano(pmoc).join(", ")}>{nomeExibido(pmoc.cliente)} · {resumoDosLocais(locaisDoPlano(pmoc))}</p>}
           </div>
         </div>
         {pmoc && (
@@ -463,14 +470,34 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           className={cn("flex items-center gap-3 flex-wrap rounded-xl px-4 py-3 text-sm border", aviso.tipo === "EXPIRADO" ? "bg-atrasado-claro border-atrasado/20 text-atrasado-texto" : "bg-atencao-claro border-atencao/20 text-atencao-texto")}>
           {aviso.tipo === "EXPIRADO" ? <ShieldX className="w-4 h-4 shrink-0" /> : <ShieldAlert className="w-4 h-4 shrink-0" />}
           <span className="flex-1 min-w-[12rem]">
-            <strong>{textoAviso(aviso, pmoc.dataExpiracao)}.</strong>{pode("pmoc", "criar") && " Use “Renovar” para criar o plano da próxima vigência, já com o cronograma."}
+            <strong>{textoAviso(aviso, pmoc.dataExpiracao)}.</strong>{renovacao
+              ? <> Próxima vigência: <Link href={`/pmoc/${renovacao.id}`} className="font-semibold underline" data-renovado-para>{renovacao.nome}</Link>.</>
+              : pode("pmoc", "criar") && " Use “Renovar” para criar o plano da próxima vigência, já com o cronograma."}
           </span>
+          {!renovacao && principal !== "renovar" && pode("pmoc", "criar") && (
+            <button type="button" onClick={() => setAcaoMenu("renovar")} data-renovar-faixa
+              className="inline-flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-1.5 bg-primary-500 hover:bg-primary-600 text-white">
+              <RefreshCw className="w-4 h-4" aria-hidden /> Renovar
+            </button>
+          )}
           {pode("pmoc", "editar") && (
             <button type="button" onClick={darCiencia} disabled={dandoCiencia} data-ciente
               className="inline-flex items-center gap-1.5 text-sm font-semibold border border-current/30 rounded-lg px-3 py-1.5 bg-white/70 hover:bg-white disabled:opacity-60">
               {dandoCiencia ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} Ciente
             </button>
           )}
+        </div>
+      )}
+      {/* A ART vencida (ou perto de vencer) do plano em vigor: o documento e o relatório do mês saem com o número dela */}
+      {pmoc?.status === "PUBLICADO" && pmoc.ativo && avisoArt && pmoc.artId === avisoArt.artId && (
+        <div data-aviso-art={avisoArt.situacao} role="status"
+          className={cn("flex items-center gap-3 flex-wrap rounded-xl px-4 py-3 text-sm border", avisoArt.situacao === "VENCIDA" ? "bg-atrasado-claro border-atrasado/20 text-atrasado-texto" : "bg-atencao-claro border-atencao/20 text-atencao-texto")}>
+          {avisoArt.situacao === "VENCIDA" ? <ShieldX className="w-4 h-4 shrink-0" /> : <ShieldAlert className="w-4 h-4 shrink-0" />}
+          <span className="flex-1 min-w-[12rem]">
+            <strong>ART {numeroArt(avisoArt.numero)} {textoDias(avisoArt.dias)} ({dataBR(avisoArt.termino)}).</strong> O documento e o relatório mensal saem com este número.
+          </span>
+          <AbrirArt artId={avisoArt.artId} data-abrir-art-faixa
+            className="inline-flex items-center gap-1.5 text-sm font-semibold border border-current/30 rounded-lg px-3 py-1.5 bg-white/70 hover:bg-white">Abrir a ART</AbrirArt>
         </div>
       )}
       {pmoc?.status === "PUBLICADO" && pmoc.ativo && <MesesAlterados key={`alterados-${historicoVersao}`} pmocId={pmoc.id} aoMudar={() => setHistoricoVersao((v) => v + 1)} />}
@@ -729,7 +756,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     // auditoria 05/12, N10: confirmação da casa antes de excluir do plano
     const ok = await confirmar({
       titulo: "Excluir do PMOC?",
-      mensagem: `${rotuloEquip(e) || "O equipamento"} deixa de ser coberto por este plano. O cadastro do equipamento continua.`,
+      mensagem: `${rotuloEquip(e) || "O equipamento"} deixa de ser coberto por este plano${pmoc.status === "PUBLICADO" ? " e sai das OS futuras que ainda não começaram" : ""}. O cadastro do equipamento e o que já foi feito continuam.`,
       confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
@@ -739,6 +766,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { onErro(d.erro ?? "Não foi possível remover. Tente de novo."); return; }
       onAtualizar(d);
+      if (d.retirada) toast(d.retirada);
     } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
   const alternar = (id: string) => setSelecionados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });

@@ -261,6 +261,10 @@ function ListaDeOs({ ordens, podeAbrir }: { ordens: OsDoCronograma[]; podeAbrir:
     : <span className="font-medium text-ink">{o.numero}</span>);
   const data = (o: OsDoCronograma) => (o.data ? dataBR(chaveDiaBR(o.data)) : "—");
   const passada = (o: OsDoCronograma) => !!o.data && chaveDiaBR(o.data) < hoje;
+  // O dia passou e a visita não começou: atrasada, como na lista de PMOCs e no relatório (antes, seguia "Agendada")
+  const situacao = (o: OsDoCronograma) => (o.status === "AGENDADA" && passada(o)
+    ? <StatusPill tom="atrasado" tamanho="sm">Atrasada</StatusPill>
+    : <StatusPill tom={TOM_ESTAGIO_OS[o.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[o.status] ?? o.status}</StatusPill>);
   return (
     <>
       <div className="hidden md:block overflow-x-auto max-h-[28rem] overflow-y-auto">
@@ -279,7 +283,7 @@ function ListaDeOs({ ordens, podeAbrir }: { ordens: OsDoCronograma[]; podeAbrir:
                 <td className="px-4 py-2.5 text-ink-muted">{o.tipoOs}</td>
                 <td className="px-4 py-2.5 text-ink-muted">{o.local ?? "—"}</td>
                 <td className="px-4 py-2.5 text-ink-muted">{o.equipamentos}</td>
-                <td className="px-4 py-2.5"><StatusPill tom={TOM_ESTAGIO_OS[o.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[o.status] ?? o.status}</StatusPill></td>
+                <td className="px-4 py-2.5">{situacao(o)}</td>
               </tr>
             ))}
           </tbody>
@@ -292,7 +296,7 @@ function ListaDeOs({ ordens, podeAbrir }: { ordens: OsDoCronograma[]; podeAbrir:
               <p className="text-sm text-ink">{data(o)} · {numero(o)}</p>
               <p className="text-xs text-ink-muted">{o.tipoOs} · {o.local ?? "—"} · {plural(o.equipamentos, "equipamento", "equipamentos")}</p>
             </div>
-            <StatusPill tom={TOM_ESTAGIO_OS[o.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[o.status] ?? o.status}</StatusPill>
+            {situacao(o)}
           </li>
         ))}
       </ul>
