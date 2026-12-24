@@ -21,6 +21,11 @@ interface Unidade { id: string; nome: string }
 interface Equip { id: string; nome: string; unidadeId: string }
 interface Foto { nome: string; tipo: string; tamanho: number; conteudo: string }
 
+/** O mesmo limite da rota (app/api/portal/chamados) */
+const FOTOS_POR_CHAMADO = 6;
+const avisoDeFotosQueSobraram = (n: number) =>
+  `Até ${FOTOS_POR_CHAMADO} fotos por chamado. ${n === 1 ? "1 foto não entrou" : `${n} fotos não entraram`}.`;
+
 export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [], prazos = {}, confirmacoesPendentes = 0, inicial, aceitaVideo = false }: {
   unidades: Unidade[]; equipamentos: Equip[]; tiposProblema: TipoProblemaPortal[];
   /** Rodada 2 (C): os motivos de Urgente e Crítico (um toque) */
@@ -61,7 +66,8 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
   );
   // Sem local escolhido e mais de um local: o nome do local vai junto, para não confundir dois "Split sala 1"
   const nomeDoLocal = useMemo(() => new Map(unidades.map((u) => [u.id, u.nome])), [unidades]);
-  const comLocal = !unidadeId && unidades.length > 1;
+  const pedeLocal = unidades.length > 1;
+  const comLocal = !unidadeId && pedeLocal;
 
   // PC-01: escolher o equipamento escolhe o local dele (o chamado nunca sai sem local quando o equipamento tem um)
   function escolherEquipamento(id: string) {
@@ -85,25 +91,29 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
     if (!motivos.some((m) => m.id === motivoId && m.nivel === u)) setMotivoId("");
   }
 
-  async function addFotos(files: FileList | null) {
-    if (!files) return;
+  async function addFotos(files: File[]) {
+    if (!files.length) return;
     erros.limpar("fotos");
     const novas: Foto[] = [];
-    for (const f of Array.from(files).slice(0, 7)) {
+    let vagas = FOTOS_POR_CHAMADO - fotos.length, sobraram = 0;
+    for (const f of files) {
       if (pareceVideo(f)) {
         const problema = aceitaVideo ? await problemaDoVideo(f) : MSG_VIDEO_DESLIGADO;
         if (problema) erros.definirCampo("fotos", problema); else setVideo(f);
         continue;
       }
+      if (vagas <= 0) { sobraram++; continue; }
       try {
         // Foto do celular sai com vários MB: reduz e recomprime antes de enviar (o servidor limita o tamanho)
         const { imagem } = await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade);
         novas.push({ nome: f.name, tipo: "image/jpeg", tamanho: imagem.bytes, conteudo: imagem.dataUrl });
+        vagas--;
       } catch {
         erros.definirCampo("fotos", `Não foi possível ler a imagem "${f.name}". Envie fotos JPG, PNG ou WEBP.`);
       }
     }
-    setFotos((p) => [...p, ...novas].slice(0, 6));
+    setFotos((p) => [...p, ...novas].slice(0, FOTOS_POR_CHAMADO));
+    if (sobraram) erros.definirCampo("fotos", avisoDeFotosQueSobraram(sobraram));
   }
 
   async function enviar(e: React.FormEvent) {
@@ -111,7 +121,11 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
     // Caçada do portal P-3: o segundo clique (ou Enter) antes de a página do chamado abrir criava outro chamado. A trava
     // em ref vale já no segundo clique, e depois do sucesso o botão continua travado até a navegação
     if (gravando.current) return;
-    if (!erros.validar(descricao.trim().length < 5 ? { descricao: "Descreva o problema com mais detalhes." } : {})) return;
+    if (!erros.validar({
+      // Varredura 23/12: com mais de um local, o chamado sem local não diz aonde o técnico vai
+      ...(pedeLocal && !unidadeId ? { unidadeId: "Escolha o local." } : {}),
+      ...(descricao.trim().length < 5 ? { descricao: "Descreva o problema com mais detalhes." } : {}),
+    })) return;
     gravando.current = true;
     setEnviando(true);
     let foi = false;
@@ -166,7 +180,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
       <ResumoDeErros className="py-2 px-3" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <FormField label="Local" name="unidadeId" valor={unidadeId}>
+        <FormField label="Local" name="unidadeId" valor={unidadeId} required={pedeLocal}>
           {/* Um cliente pode ter muitas unidades e muitos equipamentos: campo com busca */}
           <BuscaSelect
             rotulo="Local" atributos={{ "data-unidade": "" }} placeholder="Selecione"
@@ -242,21 +256,21 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
             <div key={i} className="relative w-20 h-20 rounded-lg overflow-hidden border border-surface-border">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={f.conteudo} alt={f.nome} className="w-full h-full object-cover" />
-              <button type="button" onClick={() => setFotos((p) => p.filter((_, j) => j !== i))} aria-label={`Excluir foto ${f.nome}`} className="absolute top-0 right-0 w-9 h-9 flex items-start justify-end p-1"><span className="bg-black/60 text-white rounded-full p-1"><X className="w-3.5 h-3.5" /></span></button>
+              <button type="button" onClick={() => setFotos((p) => p.filter((_, j) => j !== i))} aria-label={`Excluir foto ${f.nome}`} className="absolute top-0 right-0 w-11 h-11 flex items-start justify-end p-1"><span className="bg-black/60 text-white rounded-full p-1"><X className="w-3.5 h-3.5" /></span></button>
             </div>
           ))}
           {video && (
             <div className="relative w-20 h-20 rounded-lg border border-surface-border bg-surface-page flex flex-col items-center justify-center text-ink-muted" data-video-escolhido>
               <Video className="w-5 h-5" aria-hidden />
-              <span className="text-[10px]">{(video.size / 1024 / 1024).toFixed(1).replace(".", ",")} MB</span>
-              <button type="button" onClick={() => setVideo(null)} disabled={enviando} aria-label={`Excluir vídeo ${video.name}`} className="absolute top-0 right-0 w-9 h-9 flex items-start justify-end p-1"><span className="bg-black/60 text-white rounded-full p-1"><X className="w-3.5 h-3.5" /></span></button>
+              <span className="text-xs">{(video.size / 1024 / 1024).toFixed(1).replace(".", ",")} MB</span>
+              <button type="button" onClick={() => setVideo(null)} disabled={enviando} aria-label={`Excluir vídeo ${video.name}`} className="absolute top-0 right-0 w-11 h-11 flex items-start justify-end p-1"><span className="bg-black/60 text-white rounded-full p-1"><X className="w-3.5 h-3.5" /></span></button>
             </div>
           )}
-          {fotos.length < 6 && (
+          {fotos.length < FOTOS_POR_CHAMADO && (
             <label className="w-20 h-20 rounded-lg border-2 border-dashed border-surface-border flex flex-col items-center justify-center text-ink-subtle cursor-pointer hover:border-primary-300">
               <Upload className="w-5 h-5" />
-              <span className="text-[10px]">Adicionar</span>
-              <input type="file" accept={aceitaVideo ? "image/*,video/*" : "image/*"} multiple className="hidden" onChange={(e) => addFotos(e.target.files)} aria-label={aceitaVideo ? "Adicionar fotos ou vídeo" : "Adicionar fotos"} />
+              <span className="text-xs">Adicionar</span>
+              <input type="file" accept={aceitaVideo ? "image/*,video/*" : "image/*"} multiple className="hidden" onChange={(e) => { const novas = Array.from(e.target.files ?? []); e.target.value = ""; void addFotos(novas); }} aria-label={aceitaVideo ? "Adicionar fotos ou vídeo" : "Adicionar fotos"} />
             </label>
           )}
         </div>

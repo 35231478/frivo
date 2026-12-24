@@ -30,7 +30,13 @@ export default async function BoletoPublicoPage({ params }: { params: Promise<{ 
       ) : (
         <>
           <header className="bg-white rounded-card border border-surface-border p-5 space-y-3">
-            <p className="text-sm text-ink-muted" data-empresa>{b.empresa}</p>
+            <div className="flex items-center gap-3 min-w-0">
+              {b.logo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={b.logo} alt="" className="h-9 w-auto max-w-[120px] object-contain shrink-0" data-empresa-logo />
+              )}
+              <p className="min-w-0 text-sm font-semibold text-ink break-words" data-empresa>{b.empresa}</p>
+            </div>
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="text-xs text-ink-muted">Valor</p>

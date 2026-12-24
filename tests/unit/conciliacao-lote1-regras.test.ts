@@ -4,7 +4,7 @@ import {
   aplicarEdicao, EDICAO_VAZIA, edicaoTemAlgo, faltaNoRascunho, grauDoPar, idsDaSelecao, rascunhoInicial, textoSelecionados, type ItemSelecao,
 } from "@/lib/financeiro/conciliacao-selecao";
 import { baixaRevisada, contaDaRevisao, revisaoInicial, REVISAO_VAZIA } from "@/lib/financeiro/conciliacao-revisar";
-import { deOutraConta, ordenarBusca, proximaOrdem, servirNaBusca } from "@/lib/financeiro/conciliacao-buscar";
+import { avisoForaDoPeriodo, deOutraConta, foraDoPeriodo, ordenarBusca, proximaOrdem, servirNaBusca } from "@/lib/financeiro/conciliacao-buscar";
 import type { CandidatoFrivo, LinhaBanco } from "@/lib/financeiro/conciliacao";
 
 const linha = (valor: number, x: Partial<LinhaBanco> = {}): LinhaBanco => ({ id: "i1", dia: "2026-12-05", valor, descricao: "PIX RECEBIDO JOAO", documento: null, ...x });
@@ -78,6 +78,13 @@ describe("Pesquisar lançamento", () => {
     const f = cand({ chave: "p:f", origem: "PAGAMENTO", tipo: "SAIDA", valor: 90, folha: true });
     expect(servirNaBusca(linha(-100), [f], {})).toEqual([]);
     expect(servirNaBusca(linha(-90), [f], {})).toHaveLength(1);
+  });
+  it("fora do período: só a conta em aberto, do mesmo valor e sentido, que a lista ainda não mostra", () => {
+    const vista = cand({ chave: "cr:vista" });
+    const todos = [vista, cand({ chave: "cr:velha", dia: "2026-08-10" }), cand({ chave: "cr:outra", valor: 70 }), cand({ chave: "r:paga", origem: "RECEBIMENTO" }), cand({ chave: "cp:d", origem: "PAGAR_ABERTA", tipo: "SAIDA" })];
+    expect(foraDoPeriodo(linha(100), todos, [vista]).map((c) => c.chave)).toEqual(["cr:velha"]);
+    expect(avisoForaDoPeriodo(1)).toBe("1 conta em aberto com o mesmo valor, fora do período.");
+    expect(avisoForaDoPeriodo(2)).toBe("2 contas em aberto com o mesmo valor, fora do período.");
   });
   it("a ordem por coluna: o vazio no fim nos dois sentidos; o terceiro clique volta", () => {
     const l = [cand({ chave: "a", vencimento: null }), cand({ chave: "b", vencimento: "2026-12-09" }), cand({ chave: "c", vencimento: "2026-12-01" })];

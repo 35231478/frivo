@@ -24,7 +24,7 @@
 23;Venda: formulário;Informações fiscais;Observações complementares da nota fiscal;Digitadas só na hora de emitir a nota;muda o trabalho da pessoa;corrigir: feito no PR #1472 (vão na NFS-e e na NF-e)
 24;Venda: formulário;Natureza da operação e dados da NF-e;Na própria venda;Na tela Emitir NF-e, aberta pela venda aprovada;detalhe;decisão a confirmar com o Edione: sugestão de manter na emissão, que já sugere a natureza pelo cliente
 25;Venda: formulário;Condições, garantias, responsável técnico e normas;Não existem na venda;Ocupavam metade da tela da venda avulsa;incomoda;corrigir: feito no PR #1472 (recolhidos em Condições e responsável técnico)
-26;Venda: formulário;Previsão de entrega;Campo Previsão de entrega do produto ou serviço;Prazo de execução dos serviços, em texto livre;detalhe;"igual em função; fica o texto livre, usado na proposta"
+26;Venda: formulário;Previsão de entrega;Campo Previsão de entrega do produto ou serviço;Prazo de execução dos serviços, em texto livre;detalhe;"corrigir: feito (o campo passou para logo depois da Descrição, na posição da referência; o texto livre fica, usado na proposta)"
 27;Venda: formulário;Consultar cliente no Serasa;Link ao lado do cliente;Não existe;detalhe;decisão a tomar pelo Edione: depende de contratar um serviço de consulta de crédito
 28;Venda: formulário;Depois de salvar;Abre a venda, com enviar, imprimir e emitir nota;"Abre a venda com OS e cobrança geradas; envio marcado antes de salvar";detalhe;em PR: #1440 (enviar a cobrança por e-mail ao salvar)
 29;Venda: editar;Editar venda em andamento;Abre como venda, com os dados dela;Abria como orçamento;muda o trabalho da pessoa;corrigir: feito no PR #1472 (salvar a edição nunca aprova sozinho)
@@ -64,7 +64,7 @@
 63;Orçamentos: aberto;Data de expiração;Data de expiração, obrigatória;Validade, com padrão da empresa e opcional;detalhe;"nome em PR: #1454 (Validade do orçamento); opcional fica, porque há cliente sem prazo"
 64;Orçamentos: aberto;Reabrir vencido;Aviso e Reabrir;Reabrir com a nova validade;detalhe;em PR: #1402
 65;Orçamentos: aberto;Modelo do documento;Campo Modelo, com Padrão do sistema;Modelo único, com as opções do documento;detalhe;decisão a tomar pelo Edione: criar modelos próprios só se algum cliente pedir
-66;Orçamentos: aberto;Contador de caracteres;8/150 no nome e 85/5000 na descrição;Limite aplicado sem contador;detalhe;"fica: detalhe sem efeito no trabalho; mostrar contador em todo campo enche a tela"
+66;Orçamentos: aberto;Contador de caracteres;8/150 no nome e 85/5000 na descrição;Limite aplicado sem contador;detalhe;"corrigir: feito (o contador aparece só perto do limite, a partir de 80%)"
 67;Orçamentos: formulário;Tipo de venda e condição;Campos separados;Juntos em uma linha no orçamento aberto;incomoda;em PR: #1402
 68;Orçamentos: formulário;Vendedor responsável;No formulário (Conta Azul);Só depois de salvar;incomoda;corrigir: feito no PR #1472
 69;Orçamentos: formulário;Escolher ou criar o cliente;Pesquisa e criação no mesmo campo;Lista com pesquisa e cadastro rápido;incomoda;em PR: #1447

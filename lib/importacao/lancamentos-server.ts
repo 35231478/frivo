@@ -75,7 +75,7 @@ export async function conferirLancamentos(q: QuemImporta, p: PedidoImportacao): 
 
   // O que a planilha cita e não existe sai da leitura sem nada criado (a lista não muda quando a pessoa marca)
   const crua = analisar(p.tabela, defLancamentos(leitura, ctx, contaId), { existentes: new Map(), refs: {}, podeAtualizar: false }, p.ligacoes);
-  const faltam = inexistentesDaPlanilha(crua.linhas, leitura, ctx);
+  const faltam = inexistentesDaPlanilha(crua.linhas.filter((l) => l.status !== "fora"), leitura, ctx);
   const marcados = escolhidos(faltam, p.criar);
   // Sem o poder de cadastrar, marcar não cria
   const novos: CadastrosNovos = {
@@ -88,9 +88,9 @@ export async function conferirLancamentos(q: QuemImporta, p: PedidoImportacao): 
     contaId, analise, leitura, novos,
     previa: {
       leitura, faltam, semCriar, contas,
-      linhas: analise.linhas.map((l) => ({ linha: l.linha, status: l.status, rotulo: l.rotulo, erros: l.erros, valores: l.valores, tipo: tipoDaLinhaLida(l, leitura) })),
+      linhas: analise.linhas.map((l) => ({ linha: l.linha, status: l.status, rotulo: l.rotulo, erros: l.erros, ...(l.avisos?.length && { avisos: l.avisos }), valores: l.valores, tipo: tipoDaLinhaLida(l, leitura) })),
       resumo: analise.resumo, totais: totaisDaPlanilha(analise.linhas), colunasIgnoradas: analise.colunasIgnoradas, colunas: analise.colunas,
-      precisaDeConta: analise.linhas.some((l) => !l.valores.conta_financeira?.trim()),
+      precisaDeConta: analise.linhas.some((l) => l.status !== "fora" && !l.valores.conta_financeira?.trim()),
     },
   };
 }

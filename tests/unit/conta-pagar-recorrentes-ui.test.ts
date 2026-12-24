@@ -230,6 +230,6 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     await clicar("[data-confirmar-cancelar]");
     expect(enviados("POST", "/acao"), "a regra não é encerrada").toHaveLength(0);
     expect(enviados("POST", "/cp9/pular")).toHaveLength(1);
-    expect(toasts().at(-1)).toBe("Conta CP-9 cancelada. A repetição continua.");
+    expect(toasts().at(-1)).toBe("Conta CP-9 cancelada. As próximas continuam.");
   });
 });

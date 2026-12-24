@@ -76,6 +76,16 @@ describe("aba Financeiro da OS avulsa concluída", () => {
   const faturamento = (saldo: number, faturas: any[] = []) => ({ total: saldo, faturado: 0, saldo, faturas });
   const props = (extra: Record<string, unknown>) => ({ osId: "os1", concluida: true, medicoes: [], itensOrcamento: [{ id: "i1", valorTotal: 280, executado: false }], ...extra });
 
+  it("linha 166: a fatura aparece uma vez só, com uma situação; a medição que o faturamento não lista continua no alto", async () => {
+    const { OsFinanceiro } = await import("@/components/os/os-financeiro");
+    const f1 = { id: "m1", numero: "1", status: "PC_RECEBIDO", valor: 280, parcial: false, percentual: null, criadoEm: "2026-12-10T12:00:00Z", nfNumero: null };
+    const medicao = (id: string, numero: string) => ({ id, numero, status: "PC_RECEBIDO", valorTotal: 280 });
+    await montar(createElement(OsFinanceiro, props({ medicoes: [medicao("m1", "1"), medicao("m2", "2")], faturamento: { ...faturamento(0, [f1]), total: 280, faturado: 280 } }) as any));
+    expect(document.querySelectorAll("a.flex.items-center.justify-between[href='/financeiro/faturas/m1']")).toHaveLength(0);
+    expect(document.querySelectorAll("[data-historico-faturas] [data-fatura='m1']")).toHaveLength(1);
+    expect(document.querySelectorAll("a.flex.items-center.justify-between[href='/financeiro/faturas/m2']")).toHaveLength(1);
+  });
+
   it("sem nada a faturar: diz o porquê e o botão leva à aba Comercial (antes: só \"ainda não foi faturada\")", async () => {
     const { OsFinanceiro } = await import("@/components/os/os-financeiro");
     const onAba = vi.fn();

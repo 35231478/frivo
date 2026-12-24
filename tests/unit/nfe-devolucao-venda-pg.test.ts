@@ -188,6 +188,30 @@ describe.skipIf(!URL_PG)("NF-e: devolução, cancelar com a venda, prévia e con
     expect(await prisma.notaFiscalProdutoEvento.count({ where: { notaId: v.id, tipo: "VENDA" } })).toBe(0);
   });
 
+  it("cancelar a venda com a nota emitida é recusado; com a nota cancelada ou toda devolvida, passa", async () => {
+    const { cancelarOrcamento } = await import("@/lib/acoes-massa/regras");
+    const ctxItem = { empresaId: "e1", usuarioId: "u1", usuarioNome: "Ana", role: "ADMIN", permissoes: permissoesTotais() } as any;
+    const v = await venda();
+    await prisma.contaReceber.update({ where: { id: v.conta }, data: { status: "CANCELADO" } });
+    const situacao = async () => (await prisma.orcamento.findUnique({ where: { id: v.orcamento } })).status;
+    const recusado = await cancelarOrcamento(v.orcamento, ctxItem);
+    expect(recusado).toMatchObject({ motivo: expect.stringMatching(/^A NF-e .* está emitida: cancele ou devolva a nota antes de cancelar\.$/) });
+    expect(await situacao()).toBe("APROVADO");
+    // Devolvida em parte ainda vale; a caminho, também
+    const dev = (id: string, valorTotal: number) => ({ id, empresaId: "e1", clienteId: "c1", origem: "DEVOLUCAO", naturezaNome: "Devolução de venda", finalidade: 4, entrada: true, notaReferenciadaId: v.id, serie: 1, numero: 9000 + v.k + valorTotal,
+      destCpfCnpj: "11222333000181", destNome: "Escola", destIndicadorIe: 9, destUf: "SP", valorProdutos: valorTotal, valorTotal, status: "CONCLUIDO" });
+    await prisma.notaFiscalProduto.create({ data: dev(`d1-${v.id}`, 10) });
+    await cancelarOrcamento(v.orcamento, ctxItem);
+    expect(await situacao()).toBe("APROVADO");
+    await prisma.notaFiscalProduto.update({ where: { id: v.id }, data: { status: "PROCESSANDO" } });
+    expect(await cancelarOrcamento(v.orcamento, ctxItem)).toMatchObject({ motivo: expect.stringContaining("em transmissão") });
+    // O resto devolvido: a nota não vale mais nada, e a venda sai
+    await prisma.notaFiscalProduto.update({ where: { id: v.id }, data: { status: "CONCLUIDO" } });
+    await prisma.notaFiscalProduto.create({ data: dev(`d2-${v.id}`, 1000) });
+    await cancelarOrcamento(v.orcamento, ctxItem);
+    expect(await situacao()).toBe("CANCELADO");
+  });
+
   it("a nota e a venda: mostra o que sai; nada muda até a SEFAZ confirmar; depois sai tudo, uma vez", async () => {
     const v = await venda({ fatura: true });
     const o = await opcoes(v.id);

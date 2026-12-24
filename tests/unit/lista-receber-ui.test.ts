@@ -119,6 +119,16 @@ async function tela(o: Record<string, unknown> = {}, permissoes?: Permissoes) {
   await montar(createElement(ContasReceberView, props(o) as any), permissoes);
 }
 
+describe("ícones ao lado de Ações (diferença 7)", () => {
+  it("a conta com boleto emitido e cobrança enviada mostra os dois; o anexo vem antes", async () => {
+    await tela({ contas: [{ ...base, boletoStatus: "EMITIDO", notificacaoEnviadaEm: "2026-11-12T12:00:00.000Z", anexos: [{ href: "/a.pdf", nome: "a.pdf" }] }] });
+    const icones = $("[data-linha-conta=cr1] [data-icones-linha]")!;
+    expect(icones.children).toHaveLength(4); // anexo, cobrança enviada, boleto e Ações
+    expect(icones.firstElementChild?.hasAttribute("data-clipe-anexo")).toBe(true);
+    expect(icones.querySelector("[data-cobranca-enviada]")?.getAttribute("title")).toContain("Cobrança enviada em 12/11/2026");
+  });
+});
+
 describe("topo e faixa", () => {
   it("título sem ícone; Nova receita, Relatórios, Importar, Exportar e Imprimir; no celular, num menu", async () => {
     await tela();

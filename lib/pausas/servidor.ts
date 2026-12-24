@@ -10,7 +10,7 @@ import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import {
-  MOTIVOS_PADRAO, MSG_JA_PAUSADA, MSG_NAO_EM_ANDAMENTO, MSG_NAO_PAUSADA, MSG_SO_IMPEDIMENTO, MSG_TEXTO_OBRIGATORIO,
+  MOTIVOS_PADRAO, MSG_JA_PAUSADA, MSG_JA_RETOMADA, MSG_NAO_EM_ANDAMENTO, MSG_NAO_PAUSADA, MSG_SO_IMPEDIMENTO, MSG_TEXTO_OBRIGATORIO,
   textoNaoConcluida, type MotivoPausaTela, type TipoMotivo,
 } from "@/lib/pausas/regras";
 
@@ -118,9 +118,15 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
   // A26: a pausa deste aparelho entrou como "já pausada": vale a aberta da atividade (se for impedimento)
   const p = await prisma.atividadePausa.findFirst({ where: { clientId: d.pausaClientId, atividadeId: ctx.atividade.id }, select: sel })
     ?? await prisma.atividadePausa.findFirst({ where: { atividadeId: ctx.atividade.id, fim: null }, select: sel });
-  if (!p) return erro(404, MSG_NAO_PAUSADA);
-  if (p.naoConcluida) return ok({ pausaId: p.id, jaEstava: true });
-  if (p.fim || !p.impedimento) return erro(409, MSG_SO_IMPEDIMENTO);
+  if (p?.naoConcluida) return ok({ pausaId: p.id, jaEstava: true });
+  // 23/12: dois técnicos na mesma OS. O colega já encerrou (nada a fazer) ou já retomou (a visita segue aberta, com
+  // aviso). Recusar aqui segurava no celular todas as próximas gravações desta OS, sem nada para o técnico resolver
+  if (!p || p.fim) {
+    if (await naoConcluidaParaRetrato(ctx.atividade.id)) return ok({ pausaId: p?.id, jaEstava: true });
+    if (ctx.atividade.status === "EM_ANDAMENTO") return ok({ pausaId: p?.id, jaRetomada: true, aviso: MSG_JA_RETOMADA });
+    return p ? erro(409, MSG_SO_IMPEDIMENTO) : erro(404, MSG_NAO_PAUSADA);
+  }
+  if (!p.impedimento) return erro(409, MSG_SO_IMPEDIMENTO);
   const fim = new Date(Math.max(momentoDaConclusao(relogio).getTime(), p.inicio.getTime()));
   const texto = textoNaoConcluida(p.motivo, d.observacao);
   const feito = await prisma.$transaction(async (tx) => {
@@ -131,10 +137,12 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
     await tx.osHistorico.create({ data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Visita não concluída — reagendar", detalhes: `"${ctx.atividade.titulo}": ${texto}` } });
     return true;
   });
-  if (feito) {
-    ctx.atividade.status = "AGENDADA";
-    await sincronizarStatusOs(ctx.atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);
+  if (!feito) {
+    // Retomada (ou encerrada) pelo colega entre a leitura e a gravação
+    return (await naoConcluidaParaRetrato(ctx.atividade.id)) ? ok({ pausaId: p.id, jaEstava: true }) : ok({ pausaId: p.id, jaRetomada: true, aviso: MSG_JA_RETOMADA });
   }
+  ctx.atividade.status = "AGENDADA";
+  await sincronizarStatusOs(ctx.atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);
   return ok({ pausaId: p.id, status: "AGENDADA" });
 }
 

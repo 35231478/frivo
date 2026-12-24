@@ -143,6 +143,12 @@ export function juntarAvisos(...fontes: (AvisosTela | null | undefined)[]): Avis
   return junto;
 }
 
+/** Os avisos registrados depois de `corte` (a visita encerrada sem concluir leva junto a chegada e o "a caminho" dela) */
+export function avisosDepoisDe(avisos: AvisosTela | null | undefined, corte: string | number | Date): AvisosTela {
+  const t = new Date(corte).getTime();
+  return Object.fromEntries(Object.entries(avisos ?? {}).filter(([, a]) => a && new Date(a.em).getTime() > t)) as AvisosTela;
+}
+
 /** O toque de HOJE deste evento (o de outro dia não conta: a atividade que continua pode avisar de novo). */
 export function avisoDoDia(avisos: AvisosTela | null | undefined, evento: EventoAviso, agora: number = Date.now()): AvisoTela | null {
   const a = avisos?.[evento];

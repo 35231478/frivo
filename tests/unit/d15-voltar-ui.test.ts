@@ -536,3 +536,64 @@ describe("D15 — a raiz do app nunca sai sem querer", () => {
     expect([h.url, h.saiu]).toEqual(["/tecnico", false]);
   });
 });
+
+/** Primeira vez (23/12): "Mais ações › Lançar despesa": a folha do menu e a janela aberta por ela fecham no MESMO toque */
+describe("D15 — duas camadas que fecham juntas não deixam entrada sobrando no histórico", () => {
+  const vista = () => { h.pushState({ frivoDe: "/tecnico", frivoPilha: ["/tecnico"] }, "", "/tecnico?ver=os&a=x"); };
+  const abrir = async (n: number) => {
+    const soltar: (() => void)[] = [];
+    for (let k = 0; k < n; k++) { soltar.push(camadas.registrarVoltar({ fechar: () => {} })); await esperar(); }
+    return soltar;
+  };
+
+  for (const alvoNaChamada of [false, true]) {
+    for (const [nome, ordem] of [["a de baixo primeiro", [0, 1]], ["a de cima primeiro", [1, 0]]] as const) {
+      it(`${nome}${alvoNaChamada ? " (Chrome)" : ""}: o histórico volta para a vista`, async () => {
+        h.alvoNaChamada = alvoNaChamada;
+        vista();
+        const s = await abrir(2);
+        expect(h.i).toBe(3);
+        for (const k of ordem) s[k]();
+        await esperar();
+        expect(h.i).toBe(1);
+        expect(h.state.frivoVoltar).toBeUndefined();
+      });
+    }
+  }
+
+  it("três de uma vez (menu, despesa e câmera): volta para a vista", async () => {
+    vista();
+    const s = await abrir(3);
+    s.forEach((f) => f());
+    await esperar(10);
+    expect(h.i).toBe(1);
+  });
+
+  it("fechar só a de baixo: quando a de cima fecha pelo voltar, a entrada morta sai junto", async () => {
+    vista();
+    const [baixo] = await abrir(2);
+    baixo();
+    await esperar();
+    await voltar();
+    expect(h.i).toBe(1);
+  });
+
+  it("trocar de vista logo depois espera o histórico ficar livre", async () => {
+    vista();
+    const s = await abrir(2);
+    s.forEach((f) => f());
+    let em = -1;
+    camadas.quandoHistoricoLivre(() => { em = h.i; });
+    await esperar();
+    expect(em).toBe(1);
+  });
+
+  it("uma janela que continua aberta não perde a entrada dela", async () => {
+    vista();
+    const s = await abrir(3);
+    s[2]();
+    await esperar();
+    expect(h.i).toBe(3);
+    expect(camadas.camadasNoVoltar()).toBe(2);
+  });
+});

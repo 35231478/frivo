@@ -76,13 +76,15 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   // O padrão aparece pelo nome, como no Field; as datas estão nos gráficos e no Exportar
   const periodo = periodoTela(ctx.filtros.periodo);
   if (periodo.tipo === "7d") periodo.rotulo = "Últimos 7 dias";
+  // O relatório "Cumprimento de prazos" da página Relatórios do Financeiro: só esta aba, com o topo dos relatórios
+  const soPrazos = sp.voltar === "relatorios" && aba === "prazos";
   return (
     <ListaUrl chave="relatorios-operacional" qAtual="" lembrarFiltros={false}>
-      {/* Aberta pela página Relatórios do Financeiro (Cumprimento de prazos): a seta volta para ela */}
-      {sp.voltar === "relatorios" && (
+      {/* Aberta pela página Relatórios do Financeiro: em Cumprimento de prazos, o topo já traz a volta */}
+      {sp.voltar === "relatorios" && !soPrazos && (
         <Link href={URL_RELATORIOS} data-voltar className="inline-flex items-center gap-1 mb-2 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Relatórios do Financeiro</Link>
       )}
-      <RelatoriosClient aba={aba} abas={acesso.abas} periodo={periodo} opcoes={opcoes} conteudo={conteudo} soDele={!!ctx.soTecnicoId}
+      <RelatoriosClient soPrazos={soPrazos} aba={aba} abas={acesso.abas} periodo={periodo} opcoes={opcoes} conteudo={conteudo} soDele={!!ctx.soTecnicoId}
         podeExportar={pode(u.permissoes, "relatorios", "exportar", u.role)} abreOs={pode(u.permissoes, "ordens", "visualizar", u.role)} />
     </ListaUrl>
   );

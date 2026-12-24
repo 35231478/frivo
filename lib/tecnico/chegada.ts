@@ -14,7 +14,7 @@
  *
  * A trava vale para a atividade AGENDADA: é o "Cheguei" desta visita que abre a porta.
  */
-import { aplicarToque, avisoDoDia, chegadaAberta, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
+import { aplicarToque, avisoDoDia, avisosDepoisDe, chegadaAberta, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { estadoDaAtividade, naoAtendido } from "@/lib/tecnico/offline/estado";
 import { linhaDoEquipamento, ordemNoApp, textoCurto } from "@/lib/tecnico/equipamento-na-lista";
 import type { CartaoTela, EquipamentoTela, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -75,6 +75,15 @@ export function estadoDoCartao(status: string, avisos: AvisosTela | null | undef
 }
 
 /**
+ * 23/12: a visita encerrada sem concluir neste aparelho, que a lista na tela ainda não sabe. O escritório é quem dá a
+ * nova data: a OS sai do Meu dia e da Agenda na hora, sem sinal também (com sinal, a lista nova já vem sem ela).
+ */
+export function visitaEncerradaAqui(atividadeId: string, fila: readonly OperacaoFila[], listaEm?: number | null): boolean {
+  return fila.some((o) => o.atividadeId === atividadeId && o.tipo === "naoConcluida" && o.estado !== "erro"
+    && (o.estado !== "enviada" || new Date(o.criadoEm).getTime() > (listaEm ?? 0)));
+}
+
+/**
  * A situação do card: o que a lista baixou + o retrato guardado da OS (se for mais novo que a lista)
  * + o que o técnico gravou no aparelho e ainda não está em nenhum dos dois.
  *  - situação: iniciar/concluir ainda a enviar já contam;
@@ -90,8 +99,14 @@ export function situacaoDoCartao(
   const aEnviar = minhas.filter((o) => o.estado !== "enviada");
   const base = g && g.salvoEm > (op.listaEm ?? 0) ? g.status : c.status;
   const status = aEnviar.some((o) => o.tipo === "concluir") ? "CONCLUIDA" : aEnviar.some((o) => o.tipo === "iniciar") && base === "AGENDADA" ? "EM_ANDAMENTO" : base;
-  let avisos = juntarAvisos(c.avisos, g?.avisos);
-  for (const o of minhas) if (o.tipo === "avisoCliente") avisos = aplicarToque(avisos, o.dados.evento, o.em ?? o.criadoEm);
+  // A cópia guardada sabe a chegada que a lista ainda não sabe. A exceção é o retorno: a cópia ainda em andamento e a
+  // lista mais nova dizendo Agendada (o escritório reagendou) — aquela chegada é da visita que já foi encerrada
+  const deOutraVisita = !!g && g.status === "EM_ANDAMENTO" && c.status === "AGENDADA" && g.salvoEm < (op.listaEm ?? 0);
+  let avisos = juntarAvisos(c.avisos, deOutraVisita ? null : g?.avisos);
+  for (const o of minhas) {
+    if (o.tipo === "avisoCliente") avisos = aplicarToque(avisos, o.dados.evento, o.em ?? o.criadoEm);
+    else if (o.tipo === "naoConcluida" && o.estado !== "erro") avisos = avisosDepoisDe(avisos, o.em ?? o.criadoEm);
+  }
   const estado = estadoDoCartao(status, avisos, agora, c.dia ?? null);
   return {
     status, aEnviar: aEnviar.length, avisos, estado,
