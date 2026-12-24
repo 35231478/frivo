@@ -10,7 +10,7 @@ import { linhaAtividade, whereAtividades } from "@/lib/atividades/lista";
 import { SELECT_ATIVIDADE_LISTA, opcoesDosFiltros } from "@/lib/atividades/lista-server";
 import { PARAMS_FILTROS_DIA, lerSituacaoDoDia, ordemDoRoteiro, type VisitaDoDia } from "@/lib/atividades/dia";
 import { concluidasDoDia, contagemPorSituacao, situacaoNoPainel } from "@/lib/dashboard/operacao-dia";
-import { donosDoTelefone } from "@/lib/listas/busca-telefone";
+import { donosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { dadosOperacao } from "@/lib/dashboard/visao-geral-server";
 
 export async function carregarAtividadesDoDia(empresaId: string, sp: ParamsUrl, dia: string, agora: Date, quem: QuemVe) {

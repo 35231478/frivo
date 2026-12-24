@@ -30,7 +30,7 @@ import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/fina
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { buscaDaOs } from "@/lib/listas/busca-os";
-import type { DonosDoTelefone } from "@/lib/listas/busca-telefone";
+import type { DonosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 import { SEM_CLASSIFICACAO, idsDoFiltro } from "@/lib/financeiro/rateio-parte";
 import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO } from "@/lib/financeiro/fluxo-mensal";
@@ -117,7 +117,7 @@ export function periodoOrdens(sp: SP, agora = new Date()) {
  * `idsAtendimento`: as OS do filtro "Prazo de atendimento" (`?atendimento=`), já resolvidas por
  * `whereOrdensDaLista` (lib/listas/filtros-server.ts) — "vencendo" depende de uma fração do prazo de
  * cada OS, que o banco não calcula; a classificação é a regra única de lib/atendimento/prazo.ts.
- * `telefone`: os donos do número pesquisado, já resolvidos (lib/listas/busca-telefone).
+ * `telefone`: os donos do número pesquisado, já resolvidos (lib/clientes/busca-telefone-server).
  */
 export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAtendimento: string[] | null = null, telefone?: DonosDoTelefone | null) {
   const statusList = listaDoEnum(sp.status, ENUMS_DA_URL.statusOs);

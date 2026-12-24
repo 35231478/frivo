@@ -18,7 +18,7 @@ import { AVISO_PEDIDO_PARADO } from "@/lib/listas/avisos-os";
 import { idsPedidoAtrasado } from "@/lib/pedido-cliente/server";
 import { FILTRO_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
 import { osComAvisoChegada } from "@/lib/os/aviso-chegada-server";
-import { donosDoTelefone } from "./busca-telefone";
+import { donosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { whereOrdens } from "./filtros";
 
 type SP = Parameters<typeof whereOrdens>[1];

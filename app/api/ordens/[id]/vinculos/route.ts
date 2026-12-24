@@ -1,6 +1,6 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { buscaDaOs, clienteELocal } from "@/lib/listas/busca-os";
-import { donosDoTelefone } from "@/lib/listas/busca-telefone";
+import { donosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";

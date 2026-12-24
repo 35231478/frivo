@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { janela, lerPaginacao, paginaValida, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { linhaAtividade, orderByAtividades, whereAtividades, type LinhaAtividade } from "@/lib/atividades/lista";
-import { donosDoTelefone } from "@/lib/listas/busca-telefone";
+import { donosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { ehPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { whereImpedimentoAberto, whereNaoConcluida } from "@/lib/pausas/servidor";

@@ -1,6 +1,6 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { buscaDaOs } from "@/lib/listas/busca-os";
-import { donosDoTelefone } from "@/lib/listas/busca-telefone";
+import { donosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { servicoAnterior } from "@/lib/garantia/servidor";
 import { historicoCortesia, lerMotivoCortesia, motivoNaoMarcarGarantia } from "@/lib/garantia/regras";

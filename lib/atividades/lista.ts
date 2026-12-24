@@ -28,7 +28,7 @@ import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { condPassouDoHorario } from "@/lib/despacho/regras";
 import { obraDaVisita, type ObraDaVisita } from "@/lib/projetos/obra-da-visita";
 import { buscaDaOs } from "@/lib/listas/busca-os";
-import type { DonosDoTelefone } from "@/lib/listas/busca-telefone";
+import type { DonosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 
 /**
  * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): a que não começou

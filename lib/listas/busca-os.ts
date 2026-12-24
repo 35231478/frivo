@@ -2,11 +2,11 @@
  * A PESQUISA DA OS, uma regra só: a lista de OS, a busca do topo, a API e "Adicionar vínculo" acham a OS pelos mesmos
  * campos. Quem atende o telefone costuma ter só o nome do prédio: o local entra pelo nome, pela rua (com o número: "Rua
  * das Flores, 120") e pelo bairro. Só com número a pesquisa é pela OS ("12" não traz toda a "Rua 12" nem a "Loja 12").
- * O telefone chega resolvido em `telefone` (lib/listas/busca-telefone); a série e o patrimônio acham o equipamento da
+ * O telefone chega resolvido em `telefone` (lib/clientes/busca-telefone-server); a série e o patrimônio acham o equipamento da
  * OS e o de cada visita.
  */
 import type { Prisma } from "@prisma/client";
-import type { DonosDoTelefone } from "@/lib/listas/busca-telefone";
+import type { DonosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 
 /** Parece série ou patrimônio: uma palavra só, com algarismo e 4 ou mais letras e números (só algarismos, 6 ou mais) */
 export const pareceSerie = (texto: string) => {

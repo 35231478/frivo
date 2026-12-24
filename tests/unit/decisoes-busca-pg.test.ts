@@ -179,7 +179,7 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
     logar("uAdm");
     expect(JSON.stringify((await buscar("polar")).json)).not.toMatch(/c2|eqE2|oE2|osE2|Outra/);
     logar("uOutra");
-    expect(porGrupo((await buscar("polar")).json)).toEqual({ clientes: ["c2"], ordens: ["osE2"], equipamentos: ["eqE2"], orcamentos: ["oE2"] });
+    expect(porGrupo((await buscar("polar")).json)).toEqual({ clientes: ["c2"], ordens: ["osE2"], equipamentos: ["eqE2"], orcamentos: ["oE2"], receber: ["crE2"] });
   });
 
   it("grupos na ordem, com o título do módulo; cada item com rótulo, detalhe curto e link para a ficha existente", async () => {
@@ -189,7 +189,7 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
       ["clientes", "Clientes"], ["ordens", "Ordens de serviço"], ["equipamentos", "Equipamentos"], ["orcamentos", "Orçamentos"],
     ]);
     const itens = json.grupos.flatMap((g: any) => g.itens.map((i: any) => ({ ...i, grupo: g.id })));
-    expect(itens.find((i: any) => i.id === "osTec")).toEqual({ id: "osTec", rotulo: "OS-osTec", /* QA-17: sem "OS OS-" */ detalhe: "Polar Refrigeração Fictícia", href: "/ordens/osTec", grupo: "ordens" });
+    expect(itens.find((i: any) => i.id === "osTec")).toEqual({ id: "osTec", rotulo: "OS-osTec", /* QA-17: sem "OS OS-" */ detalhe: "Polar Refrigeração Fictícia", nota: "Aberta · sem data", href: "/ordens/osTec", grupo: "ordens" });
     for (const i of itens) {
       expect(i.rotulo).toBeTruthy();
       expect(i.href).toBe(`/${i.grupo}/${i.id}`);
@@ -240,10 +240,10 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
       logar("uGestor");
       expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens"]);
       logar("uAdm");
-      expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens"]);
+      expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens", "receber"]);
       // a outra empresa não é afetada
       logar("uOutra");
-      expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens", "equipamentos", "orcamentos"]);
+      expect(Object.keys(porGrupo((await buscar("polar")).json))).toEqual(["clientes", "ordens", "equipamentos", "orcamentos", "receber"]);
     } finally {
       await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1" } });
       esquecerModulos("e1");
