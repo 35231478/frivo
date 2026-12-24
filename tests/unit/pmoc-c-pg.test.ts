@@ -16,6 +16,7 @@ import { permissoesTotais, montarPermissoes } from "@/lib/permissoes";
 import { definirArmazenamento } from "@/lib/arquivos/armazenamento";
 import { armazenamentoEmMemoria } from "@/lib/arquivos/memoria";
 import { PDF, PNG, HTML, dataUrl } from "./arquivos-exemplo";
+import { textoDoPdf } from "./pmoc-pdf-util";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_pmocc_${process.pid}`;
@@ -607,7 +608,15 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       const ver = async () => (await rota("pmocs/[id]/aprovacao", "GET", { id: "pAlt" })).json.aprovacoes[0].alterado;
       const { gerarRelatorioMensal } = await import("@/lib/pmoc-relatorio-mensal-server");
       const pdf = async () => { const r: any = await gerarRelatorioMensal({ id: "pAlt", empresaId: "e1" }, "2027-02", new Date(), null); expect(r.pdf.bytes.length).toBeGreaterThan(1000); return r.modelo.assinaturas.alteracao; };
+      // o documento do plano: quem executou e quem aprovou (Portaria 3.523, Anexo I, item 5)
+      const { gerarDocumento } = await import("@/lib/pmoc-documento-server");
+      const documento = async () => (await textoDoPdf((await gerarDocumento({ id: "pAlt", empresaId: "e1" }, new Date()))!.bytes)).replace(/\s+/g, " ");
       try {
+        await prisma.cliente.update({ where: { id: "c2" }, data: { email: "delta@x.test", endereco: "Rua Central", numero: "10", cidade: "Goiânia", estado: "GO" } });
+        await prisma.unidade.update({ where: { id: "u3" }, data: { telefone: "(62) 3000-0003" } });
+        const antes = await documento();
+        for (const t of ["Registro das execuções", "OS-900", "Eng. Lia (fictícia)", "delta@x.test", "Rua Central, 10", "(62) 3000-0003", "Periodicidade: Manutenção Preventiva (mensal)."]) expect(antes, t).toContain(t);
+        expect(antes).not.toContain("Alterado depois da aprovação");
         expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pAlt" }, mes)).status).toBe(200);
         expect(await ver()).toBeNull();
         expect(await pdf()).toBeNull();
@@ -621,10 +630,12 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
         const esperado = { titulo: "Alterado depois da aprovação em 12/03.", mudancas: [expect.stringMatching(/^OS-900, .*Alt.*: observação do técnico alterada$/)] };
         expect(await ver()).toEqual(esperado);
         expect(await pdf()).toEqual(esperado);
+        expect(await documento()).toContain("Alterado depois da aprovação de 10/03/2027");
         // aprovar de novo, em um pedido: a trilha diz o que mudou e o aviso some
         expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pAlt" }, mes)).status).toBe(200);
         expect(await ver()).toBeNull();
         expect(await pdf()).toBeNull();
+        expect(await documento()).toMatch(/Eng\. Lia \(fictícia\), 14\/03\/2027/);
         const trilha = await prisma.pmocHistorico.findMany({ where: { pmocId: "pAlt" }, orderBy: { criadoEm: "asc" } });
         expect(trilha.map((t: any) => t.acao)).toEqual(["Aprovou o mês", "Aprovou de novo o mês"]);
         expect(trilha[1].detalhes).toContain("observação do técnico alterada");
