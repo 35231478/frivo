@@ -27,6 +27,7 @@ const GRUPOS = { [SECAO_PRODUTO]: InformacoesDoProdutoSecao, [SECAO_ESTOQUE]: Es
   [GRUPO_CONVERSAO]: ConversaoNaCompraSecao, [GRUPO_MEDIDAS]: GrupoDuasColunas, [GRUPO_NFE]: DadosFiscaisDoProdutoSecao, [GRUPO_FOTOS]: FotosDoProdutoSecao };
 const NOVO_KIT = [{ id: "kit", rotulo: "Novo kit de produtos", icone: Boxes, valores: { formato: "KIT" } }];
 const SO_KITS = { formato: "KIT" };
+const NOME_DO_KIT = { singular: "kit de produtos", plural: "kits de produtos" };
 
 /** O que cada formato não tem: o kit não tem estoque, uso nem variação próprios; só o kit tem itens */
 function esconder(parte: { secao?: string; campo?: string }, valores: Record<string, string>, item: Record<string, unknown> | null) {
@@ -54,7 +55,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
       <CadastroPadrao
         entidade="produtos" titulo={soKits ? "Kits de produtos" : "Produtos"}
         ajuda={soKits ? "Produtos vendidos juntos. O material padrão dos serviços também usa estes kits." : "Peças, materiais e kits usados nos serviços e nas vendas."}
-        filtroFixo={soKits ? SO_KITS : undefined}
+        filtroFixo={soKits ? SO_KITS : undefined} chamar={soKits ? NOME_DO_KIT : undefined}
         grupos={GRUPOS} outrosNovos={NOVO_KIT} esconder={esconder} recarregarQuando={versao}
         valoresDoNovo={(p) => (p.kit ? valoresDoKit(p.kit as KitGravado) : { formato: "SIMPLES" })}
         celula={(col, p) => {

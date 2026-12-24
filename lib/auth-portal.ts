@@ -10,6 +10,7 @@ import { conferirTokenPortal } from "@/lib/sessao-portal";
 import { escopoDoCadastro, permissoesDoPapel, type PapelPortal } from "@/lib/portal/escopo-local";
 import { COOKIE_PORTAL, SESSAO_PORTAL_SEG, atributosCookiePortal } from "@/lib/portal/sessao-cookie-portal";
 import { aoSair, encerrarSessaoDoContato } from "@/lib/acesso/sair";
+import { lembrarEmpresaDoPortal } from "@/lib/portal/empresa-lembrada";
 import { randomUUID } from "crypto";
 
 /** Muitas senhas erradas: o formulário recebe o código (com os minutos que faltam), não o motivo. */
@@ -42,7 +43,11 @@ export const {
   // SEG-15: 7 dias sem uso derrubam a sessão (cada visita renova); 30 dias desde o login, no máximo (lib/sessao-portal)
   session: { strategy: "jwt", maxAge: SESSAO_PORTAL_SEG },
   // SEG-15: o "Sair" encerra ESTE login no servidor; o token que tenha ficado em outro lugar não vale mais (lib/acesso/sair)
-  events: { signOut: aoSair(encerrarSessaoDoContato) },
+  events: {
+    signOut: aoSair(encerrarSessaoDoContato),
+    // Varredura 23/12: a entrada deste aparelho passa a mostrar a marca da empresa (lib/portal/empresa-lembrada)
+    signIn: async ({ user }) => { await lembrarEmpresaDoPortal((user as { empresaId?: unknown }).empresaId); },
+  },
   secret: process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET,
   basePath: "/api/portal-auth",
   pages: { signIn: "/portal/login", error: "/portal/login" },

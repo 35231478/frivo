@@ -17,6 +17,8 @@ import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem
 import { useSearchParams } from "next/navigation";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItensChecklist } from "@/components/veiculos/itens-checklist";
+import { avisoKmMenor, lerKm, textoKm } from "@/lib/veiculos/hodometro";
+import { Input } from "@/components/ui/input";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { PAGINA_CHECKLISTS, PERMISSAO_CHECKLIST, ROTULO_STATUS_CHECKLIST, primeiroObrigatorioFaltando, type ItemDoModelo, type RespostaDoItem } from "@/lib/veiculos/checklist";
@@ -34,6 +36,8 @@ interface Detalhe extends Omit<Linha, "totalItens" | "alertas"> {
   itens: { id: string; itemTemplateId: string; valor: string | null; foto: string | null; alerta: boolean; itemTemplate: ItemDoModelo }[];
   /** D13 — corrigido pelo colaborador no app (até o fim do dia): o que mudou */
   correcoes?: { feitoEm: string; detalhes: string }[];
+  /** A quilometragem informada no app, com a leitura anterior do veículo */
+  hodometro?: { quilometragem: number; foto: string | null; anterior: number | null } | null;
 }
 type Aba = "ativos" | "inativos";
 const ABAS: readonly { id: Aba; label: string }[] = [{ id: "ativos", label: "Ativos" }, { id: "inativos", label: "Inativos" }];
@@ -277,6 +281,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
   const [respostas, setRespostas] = useState<Record<string, RespostaDoItem>>({});
   const [observacao, setObservacao] = useState("");
   const [colaboradorId, setColaboradorId] = useState("");
+  const [quilometragem, setQuilometragem] = useState("");
   const [salvando, setSalvando] = useState(false);
   const id = aberto?.id ?? null;
   // Fechando, a gaveta sai de cena com o que mostrava (sem piscar o esqueleto nem trocar de modo)
@@ -298,6 +303,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
         setD(c);
         setRespostas(Object.fromEntries(c.itens.map((i) => [i.itemTemplateId, { valor: i.valor, foto: i.foto }])));
         setObservacao(c.observacaoGeral ?? "");
+        setQuilometragem(c.hodometro ? c.hodometro.quilometragem.toLocaleString("pt-BR") : "");
         setColaboradorId(c.colaborador?.id ?? "");
       } catch { if (vivo) setErro("Sem conexão. Tente de novo."); }
     })();
@@ -311,11 +317,13 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
     if (!d) return;
     const falta = primeiroObrigatorioFaltando(itens, respostas);
     if (falta) { setErro(falta); return; }
+    const km = d.hodometro ? lerKm(quilometragem) : null;
+    if (d.hodometro && km === null) { setErro("Quilometragem inválida. Use só números."); return; }
     setErro(""); setSalvando(true);
     try {
       const antes = new Map(d.itens.map((i) => [i.itemTemplateId, i]));
       const corpo = {
-        colaboradorId: colaboradorId || null, observacaoGeral: observacao,
+        colaboradorId: colaboradorId || null, observacaoGeral: observacao, ...(km !== null && { quilometragem: km }),
         // a foto só vai se mudou (o que não vai, o servidor mantém)
         itens: itens.map((it) => {
           const r = respostas[it.id] ?? { valor: null, foto: null };
@@ -373,6 +381,21 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
               </FormField>
             ) : (
               <div className="text-sm"><p className="text-xs text-ink-muted">Colaborador</p><p className="text-ink">{d.colaborador?.nome ?? "Sem colaborador"}</p></div>
+            )}
+
+            {d.hodometro && (
+              <div className="space-y-2 text-sm" data-hodometro-checklist>
+                {editando ? (
+                  <FormField label="Quilometragem"><Input value={quilometragem} onChange={(e) => setQuilometragem(e.target.value)} inputMode="numeric" maxLength={12} /></FormField>
+                ) : (
+                  <div><p className="text-xs text-ink-muted">Quilometragem</p><p className="text-ink tabular-nums">{textoKm(d.hodometro.quilometragem)}</p></div>
+                )}
+                {avisoKmMenor(editando ? lerKm(quilometragem) : d.hodometro.quilometragem, d.hodometro.anterior) && (
+                  <p className="text-xs text-atencao-texto" data-hodometro-aviso>{avisoKmMenor(editando ? lerKm(quilometragem) : d.hodometro.quilometragem, d.hodometro.anterior)}</p>
+                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {d.hodometro.foto && <img src={d.hodometro.foto} alt="Foto do painel" className="w-28 h-28 rounded-lg object-cover border border-surface-border" />}
+              </div>
             )}
 
             <ItensChecklist

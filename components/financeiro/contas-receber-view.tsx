@@ -235,21 +235,23 @@ function ContasReceberCorpo({
   const [renegociando, setRenegociando] = useState(false);
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
   const listaEscolhidas = podeRenegociar ? selecionadas : [];
-  // Renegociar: o porquê de não dar aparece só ao clicar (sem aviso permanente); some quando a seleção muda
+  // Renegociar: nas Ações em lote, apagado com o motivo; no botão ao lado, o porquê aparece ao clicar e some quando a seleção muda
   const [avisoReneg, setAvisoReneg] = useState<string | null>(null);
   useEffect(() => { setAvisoReneg(null); }, [selecionados]);
+  const motivoReneg = motivoSelecaoInvalida(listaEscolhidas, { cancelaBoleto: true });
   function renegociar() {
-    const motivo = motivoSelecaoInvalida(listaEscolhidas, { cancelaBoleto: true });
+    const motivo = motivoReneg;
     if (motivo) { setAvisoReneg(listaEscolhidas.length ? motivo : "Selecione as contas que vão para a renegociação."); return; }
     setRenegociando(true);
   }
   // NF-e em lote (PR3b): quem tem Financeiro › Emitir NF-e; só a receita original (não a parcela) e não cancelada
   const podeNfeLote = pode("financeiro", "emitirNfe") && !somenteLeitura;
   const [nfeLote, setNfeLote] = useState<{ tipo: "RECEITA"; id: string }[] | null>(null);
+  const aptasNfe = selecionadas.filter((c) => c.status !== "CANCELADO" && !c.lancamentoId);
+  const motivoNfe = aptasNfe.length ? null : selecionadas.length ? "Parcelas e contas canceladas não levam NF-e. Use a receita original." : "Selecione as receitas da nota.";
   function emitirNfeLote() {
-    const aptas = selecionadas.filter((c) => c.status !== "CANCELADO" && !c.lancamentoId);
-    if (!aptas.length) { setAvisoReneg(selecionadas.length ? "Parcelas e contas canceladas não levam NF-e. Use a receita original." : "Selecione as receitas da nota."); return; }
-    setNfeLote(aptas.map((c) => ({ tipo: "RECEITA" as const, id: c.id })));
+    if (motivoNfe) { setAvisoReneg(motivoNfe); return; }
+    setNfeLote(aptasNfe.map((c) => ({ tipo: "RECEITA" as const, id: c.id })));
   }
   const caixa = (c: ContaView) => <CheckboxSelecao id={c.id} rotulo={c.numero} data-escolher-conta={c.id} />;
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
@@ -401,7 +403,7 @@ function ContasReceberCorpo({
       )}
       {podeLote && (selecionadas.length > 0
         ? <AcoesLote emCima lista={{ tipo: "receber", contas: selecionadas }} contaPadraoId={contaPadraoId} onConcluido={() => { limpar(); router.refresh(); }}
-            onRenegociar={podeRenegociar ? renegociar : undefined} onEditar={(id) => abrirComPainel(id, "editar")} onEmitirNfe={podeNfeLote ? emitirNfeLote : undefined} />
+            onRenegociar={podeRenegociar ? renegociar : undefined} motivoRenegociar={motivoReneg} motivoNfe={motivoNfe} onEditar={(id) => abrirComPainel(id, "editar")} onEmitirNfe={podeNfeLote ? emitirNfeLote : undefined} />
         : (
           <button type="button" disabled title="Selecione as contas" data-acoes-lote=""
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
@@ -568,7 +570,7 @@ function ContasReceberCorpo({
                 { id: "origem", titulo: "Origem do lançamento", largura: 170, oculta: true, nova: true, classe: "truncate" },
                 { id: "recorrencia", titulo: "Recorrência", largura: 104, oculta: true, nova: true },
                 { id: "codigo", titulo: "Código de referência", largura: 160, oculta: true, nova: true, classe: "truncate" },
-                { id: "acoes", titulo: "Ações", fixa: true, largura: 160, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+                { id: "acoes", titulo: "Ações", fixa: true, largura: contas.some((c) => !!c.anexos?.length && !!c.notificacaoEnviadaEm && temMarcaBoleto(c)) ? 188 : 160, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={comStatus.map(({ c, sv }) => {
                 const origem = origemComLink(c);
@@ -621,13 +623,12 @@ function ContasReceberCorpo({
                     origem: <TextoOuLink texto={c.origemFiltro ? ROTULO_ORIGEM_FILTRO[c.origemFiltro] : null} />,
                     recorrencia: <span className="text-ink">{c.recorrenciaId ? "Sim" : "Não"}</span>,
                     codigo: <TextoOuLink texto={c.codigoReferencia ?? null} />,
-                    // Ao lado de Ações, no máximo dois ícones: o anexo e a cobrança (o boleto ou, sem ele, o envio)
+                    // Ao lado de Ações, como no Conta Azul: o anexo, a cobrança enviada e o boleto
                     acoes: (
                       <div className="flex items-center justify-end gap-0.5" data-icones-linha>
                         <ClipeDoAnexo anexos={c.anexos ?? []} onDetalhes={() => abrirDetalhe(c.id)} />
-                        {temMarcaBoleto(c)
-                          ? <span className="inline-flex items-center justify-center w-7 h-7"><MarcaBoleto conta={c} /></span>
-                          : !!aReceber && c.notificacaoEnviadaEm && <CobrancaEnviada em={c.notificacaoEnviadaEm} />}
+                        {!!aReceber && c.notificacaoEnviadaEm && <CobrancaEnviada em={c.notificacaoEnviadaEm} />}
+                        {temMarcaBoleto(c) && <span className="inline-flex items-center justify-center w-7 h-7"><MarcaBoleto conta={c} /></span>}
                         <AcoesComBotao>{acoes(c)}</AcoesComBotao>
                       </div>
                     ),

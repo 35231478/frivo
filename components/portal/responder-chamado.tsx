@@ -111,10 +111,10 @@ export function ResponderChamado({ osId }: { osId: string }) {
           onChange={(e) => { const novos = Array.from(e.target.files ?? []); e.target.value = ""; void adicionar(novos); }}
           data-resposta-arquivo
         />
-        <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()} disabled={arquivos.length >= ANEXOS_MAX_COMENTARIO} title={arquivos.length >= ANEXOS_MAX_COMENTARIO ? `Até ${ANEXOS_MAX_COMENTARIO} anexos por resposta` : undefined}>
+        <Button type="button" variant="outline" size="sm" className="min-h-[44px] md:min-h-0" onClick={() => input.current?.click()} disabled={arquivos.length >= ANEXOS_MAX_COMENTARIO} title={arquivos.length >= ANEXOS_MAX_COMENTARIO ? `Até ${ANEXOS_MAX_COMENTARIO} anexos por resposta` : undefined}>
           <Paperclip className="w-4 h-4" /> Adicionar anexo
         </Button>
-        <Button type="button" size="sm" onClick={enviar} loading={enviando} disabled={!!problema || preparando} title={problema ?? undefined} data-resposta-enviar>
+        <Button type="button" size="sm" className="min-h-[44px] md:min-h-0" onClick={enviar} loading={enviando} disabled={!!problema || preparando} title={problema ?? undefined} data-resposta-enviar>
           <Send className="w-4 h-4" /> Enviar resposta
         </Button>
       </div>

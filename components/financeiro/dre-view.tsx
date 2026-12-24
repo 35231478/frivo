@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { analiseHorizontal, analiseVertical, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
 import {
-  PERIODICIDADES, PILULAS_DRE, ROTULO_PERIODICIDADE, TITULO_COLUNA_DRE, TITULO_PILULA_DRE, hrefCelulaDre, hrefDreFiltrada, hrefExportarDre,
+  PERIODICIDADES, PILULAS_DRE, ROTULO_PERIODICIDADE, TITULO_PILULA_DRE, hrefCelulaDre, hrefDreFiltrada, hrefExportarDre, tituloColunaDre,
   type ColunaDre, type ColunaPeriodo, type OpcoesFiltroDre, type ParamsDre,
 } from "@/lib/financeiro/dre-filtros";
 import { TITULO_DRE } from "@/lib/financeiro/dre-exportar";
@@ -93,12 +93,13 @@ export function DreView(p: DreViewProps) {
     );
   };
   /** A engrenagem do título: a ordem e a lista de valores, como na Relação de contas */
-  const engrenagem = (k: ColunaDre, textos: readonly [string, string] | null, ordem: "az" | "za", aoOrdenar: (o: "az" | "za") => Partial<ParamsDre>) => {
+  const engrenagem = (k: ColunaDre, textos: readonly [string, string], ordem: "az" | "za", aoOrdenar: (o: "az" | "za") => Partial<ParamsDre>) => {
     const marcados = p.params[k];
+    const titulo = tituloColunaDre(k, p.base, p.params);
     return (
       <span className="inline-flex items-center gap-0.5 whitespace-nowrap" data-titulo-coluna={k}>
-        {TITULO_COLUNA_DRE[k]}
-        <EngrenagemNivel nivel={k} titulo={TITULO_COLUNA_DRE[k]} opcoes={p.opcoes[k]} ordem={ordem} textoOrdem={textos}
+        {titulo}
+        <EngrenagemNivel nivel={k} titulo={titulo} opcoes={p.opcoes[k]} ordem={ordem} textoOrdem={textos}
           ocultos={marcados ? p.opcoes[k].map((o) => o.valor).filter((v) => !marcados.includes(v)) : []}
           aoAplicar={(r) => ir({ [k]: r.ocultos.length ? p.opcoes[k].map((o) => o.valor).filter((v) => !r.ocultos.includes(v)) : null, ...aoOrdenar(r.ordem) })} />
       </span>
@@ -139,7 +140,7 @@ export function DreView(p: DreViewProps) {
             <tr>
               <th className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:!min-w-40 sm:min-w-[260px]">
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  {engrenagem("linhas", null, "az", () => ({}))}
+                  {engrenagem("linhas", ["Da primeira à última linha", "Da última à primeira linha"], p.params.ordemLinha ?? "az", (ordemLinha) => ({ ordemLinha }))}
                   {engrenagem("categorias", ["De A a Z", "Do maior ao menor valor"], p.params.ordemCategoria === "valor" ? "za" : "az", (o) => ({ ordemCategoria: o === "za" ? "valor" : "az" }))}
                   {engrenagem("meses", ["Do mais antigo ao mais novo", "Do mais novo ao mais antigo"], p.params.ordemMes ?? "az", (ordemMes) => ({ ordemMes }))}
                 </span>

@@ -5,6 +5,7 @@
 import { partesBR } from "@/lib/fuso";
 import { corPermitidaTipoOs } from "@/lib/os/cor-tipo-os";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
+import { unidadeGenerica } from "@/lib/tecnico/inicio-dia";
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -128,11 +129,15 @@ export const corDoTipo = (cor: string | null | undefined) => corPermitidaTipoOs(
  * "Exibir dados do cliente" desligado: sem local nem cliente (privacidade; lib/tecnico/cartao).
  */
 export function identidadeDaOs(
-  c: { tipoOs?: { nome: string; cor?: string | null } | null; titulo: string; cliente: string; unidade: string | null; endereco: string; equipamentos: number },
+  c: { tipoOs?: { nome: string; cor?: string | null } | null; titulo: string; cliente: string; unidade: string | null; variasUnidades?: boolean; endereco: string; equipamentos: number },
   op: { verDados: boolean },
 ): { tipo: string; cor: string | null; local: string | null; cliente: string | null; equip: string | null } {
   const tipo = (c.tipoOs?.nome ?? "").trim() || c.titulo.trim();
-  const local = op.verDados ? ((c.unidade ?? "").trim() || semTravessao(c.endereco ?? "").trim() || null) : null;
   const cliente = op.verDados ? semTravessao(c.cliente ?? "").trim() || null : null;
+  // Primeira vez no app (23/12): a "Próxima parada" mostrava "Principal" em destaque; nome que não diz o lugar dá a vez
+  // ao cliente (com mais de uma unidade, ele fica: é o que as separa)
+  const unidade = (c.unidade ?? "").trim();
+  const vago = !!unidade && !!cliente && !c.variasUnidades && unidadeGenerica(unidade);
+  const local = op.verDados ? ((vago ? cliente : unidade) || semTravessao(c.endereco ?? "").trim() || null) : null;
   return { tipo, cor: corDoTipo(c.tipoOs?.cor), local, cliente: cliente && cliente !== local ? cliente : null, equip: textoEquipamentos(c.equipamentos) };
 }

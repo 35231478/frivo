@@ -62,7 +62,7 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ["Data", dia(o.dataOrcamento) ?? formatarData(o.criadoEm)],
       ["Data da venda", dia(o.dataVenda)],
       ["Validade", dia(o.validadeEm)],
-      ["Tipo de venda", rotuloTipoDeVenda(o.tipo)],
+      ["Tipo de venda", rotuloTipoDeVenda(o.tipo, !!o.dataVenda)],
       ["Descrição", o.descricao],
       ["Observações internas", o.observacao],
       ["Prazo de execução", o.prazoExecucao],
