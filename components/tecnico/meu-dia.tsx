@@ -1,7 +1,9 @@
 "use client";
 
+import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
 import { MSG_ASSINATURA_NO_CAMPO, osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { AvisoGravacoesDeOutros, AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
+import { URL_AGENDA, prepararProximosDias } from "@/lib/tecnico/dia-sem-sinal";
 import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { ESPERA_DA_PRIMEIRA_MS, anotarDiaGuardado, primeiraListaDoDia } from "@/lib/tecnico/dia-adiantado";
 import { pausaDoCartao } from "@/lib/pausas/regras";
@@ -42,7 +44,7 @@ import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 /** Prioridades que merecem destaque na linha */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
 
-const horaBaixada = (ms: number | null) => (ms ? horaBR(ms) : null);
+const horaBaixada = (ms: number | null) => (ms ? horaBR(horaCertaDe(ms)) : null);
 
 /** O tom do texto do prazo: discreto enquanto há tempo, âmbar no dia e vermelho depois dele (texto, sem pílula) */
 const TEXTO_PRAZO: Record<string, string> = { NO_PRAZO: "text-ink-muted", VENCE_HOJE: "text-atencao-texto", ATRASADO: "text-atrasado-texto" };
@@ -284,7 +286,7 @@ export function useAtualizarAoVoltar(carregar: () => void | Promise<void>) {
  * depois outro com os mesmos dados (13% e 20% nos prints de 05/12). Enquanto falta o retrato de uma OS cuja conta
  * depende dos equipamentos (chegou ou em andamento), a barra espera em vez de mostrar um número que vai mudar.
  */
-export function barraDoDia(atividades: CartaoTela[], fila: OperacaoFila[], guardados: Map<string, Guardado>, listaEm: number | null, agora: number = Date.now()) {
+export function barraDoDia(atividades: CartaoTela[], fila: OperacaoFila[], guardados: Map<string, Guardado>, listaEm: number | null, agora: number = agoraMs()) {
   let completa = true;
   const dia = progressoDoDia(atividades.map((c) => {
     const g = guardados.get(c.atividadeId);
@@ -369,7 +371,7 @@ export function MeuDia() {
     // Abrir o Meu dia é um dos momentos em que o app envia a localização (só com o rastreamento ligado)
     capturarPosicao("ABRIU_APP");
     setAtualizando(true);
-    const hoje = () => chaveDiaBR(new Date());
+    const hoje = () => chaveDiaBR(agoraMs());
     // Virada do dia com o app aberto: com internet, a lista de ontem sai da tela enquanto a de hoje não chega
     if (typeof navigator === "undefined" || navigator.onLine !== false) setR((a) => (a?.dados?.dia && a.dados.dia !== hoje() ? null : a));
     // Velocidade: a lista de hoje guardada no aparelho (ou a que a página já pediu) aparece na hora, e a de agora toma o
@@ -392,7 +394,14 @@ export function MeuDia() {
     if (!x.doAparelho) window.dispatchEvent(new Event(EVENTO_DIA_GUARDADO));
     // Deixa cada OS do dia pronta para abrir sem sinal
     // (g1-07: a OS guardada há poucos minutos não é rebaixada a cada volta ao app; abrir a OS busca a cópia nova)
-    if (!x.doAparelho && x.dados) void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId), { recenteMs: RETRATO_RECENTE_MS });
+    // 24/12: depois delas, a Agenda e as OS dos próximos dias (abrir de manhã sem sinal mostra o dia de hoje)
+    if (!x.doAparelho && x.dados) {
+      const podeGravar = usuario.podeGravar, { dia } = x.dados;
+      void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId), { recenteMs: RETRATO_RECENTE_MS })
+        .then(() => (x.dados?.tecnico && dia ? prepararProximosDias(motor, dia) : 0))
+        .then((n) => { if (n && podeGravar) return motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS); })
+        .catch(() => { /* sem sinal no meio: a próxima abertura completa */ });
+    }
     // A20 (auditoria 05/12): com o dia fresco do servidor, sai do aparelho o que já subiu de OS fora do dia e da Agenda
     if (!x.doAparelho && x.dados) void faxinaDoAparelho(motor, [...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
     // …e o catálogo de materiais, para lançar o material usado sem sinal (só quem grava a execução)
@@ -421,7 +430,9 @@ export function MeuDia() {
   const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], op);
   // O contador do topo conta só os serviços de HOJE: a OS parada de outro dia aparece na seção dela (Parado)
   const resumoHoje = resumoDoDia(d?.atividades ?? [], fila, [], op);
-  const contador = d && d.tecnico ? contadorServicos(resumoHoje.total, resumoHoje.concluidas) : null;
+  // 24/12: a lista é de outro dia e a de hoje não desceu (sem sinal, sem a Agenda guardada): não há o que afirmar de hoje
+  const hojeNaoDesceu = !!r?.doAparelho && !!r.baixadoEm && chaveDiaBR(horaCertaDe(r.baixadoEm)) < diaDeAgora && !!d?.dia && d.dia < diaDeAgora;
+  const contador = d && d.tecnico && !hojeNaoDesceu ? contadorServicos(resumoHoje.total, resumoHoje.concluidas) : null;
   // Nova tela inicial (direção A): a OS de agora em destaque, depois as paradas, as que vêm depois e as encerradas
   const leitura = (c: CartaoTela) => ({ guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm });
   const g = gruposDoInicio(d?.atividades ?? [], d?.anteriores ?? [], (c) => situacaoNoInicio(c, fila, leitura(c)), (c) => {
@@ -484,7 +495,7 @@ export function MeuDia() {
           {g.depois.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
         </SecaoInicio>
       )}
-      {d && d.tecnico && !g.depois.length && <NadaMaisHoje vazio={!d.atividades.length && !d.anteriores.length} />}
+      {d && d.tecnico && !g.depois.length && <NadaMaisHoje naoDesceu={hojeNaoDesceu} vazio={!d.atividades.length && !d.anteriores.length} />}
       {d && g.encerradas.length > 0 && (
         <SecaoInicio titulo="Concluídas" data-secao-encerradas>
           {g.encerradas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
@@ -630,7 +641,7 @@ export function Agenda() {
     // "Atualizar" (e a volta do sinal) atualiza também os trechos já abertos; o que não veio fica como estava
     const { frente: desdes, antes: comAntes } = pedidos.current;
     const [base, mais, anteriores] = await Promise.all([
-      motor.baixarLista<RespostaAgenda>("agenda", "/api/tecnico/agenda?dias=14"),
+      motor.baixarLista<RespostaAgenda>("agenda", URL_AGENDA),
       Promise.all(desdes.map((desde) => baixarTrecho({ tipo: "frente", desde }))),
       comAntes ? baixarTrecho({ tipo: "antes" }) : null,
     ]);
@@ -660,8 +671,8 @@ export function Agenda() {
   const daAgenda = (l: CartaoTela[]) => l.filter((c) => !visitaEncerradaAqui(c.atividadeId, fila, r?.baixadoEm));
   const anteriores = daAgenda(d?.anteriores ?? []);
   const dias = juntarDiasAgenda(d?.dias ?? [], frente.map((f) => f.r.dados?.dias ?? []))
-    .map((g) => ({ ...g, atividades: daAgenda(g.atividades) })).filter((g) => g.atividades.length || g.dia === chaveDiaBR(new Date()));
-  const hoje = chaveDiaBR(new Date());
+    .map((g) => ({ ...g, atividades: daAgenda(g.atividades) })).filter((g) => g.atividades.length || g.dia === chaveDiaBR(agoraMs()));
+  const hoje = chaveDiaBR(agoraMs());
   const passados = antes ? diasAnteriores(antes.dados?.dias ?? [], hoje) : [];
   const desdeMais = proximoDesde(frente.length);
   const maisDoAparelho = frente.find((f) => f.r.doAparelho && f.r.baixadoEm)?.r;

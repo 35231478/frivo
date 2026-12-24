@@ -97,7 +97,7 @@ export function LogoUpload({ clienteId, logoInicial, compacto }: LogoUploadProps
           )}
         </button>
       )}
-      {!compacto && <p className="text-xs text-ink-muted">PNG, JPG ou WEBP — máx. 2 MB</p>}
+      {!compacto && <p className="text-xs text-ink-muted">PNG, JPG ou WEBP até 2 MB</p>}
     </div>
   );
 }

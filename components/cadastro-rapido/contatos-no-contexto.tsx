@@ -1,5 +1,6 @@
 "use client";
 
+import { fraseDoErro } from "@/lib/forms/erros";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, Pencil, Plus, X } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
@@ -54,7 +55,7 @@ export function ContatosNoContexto({ clienteId, aoMudar }: { clienteId: string; 
         method: atual ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(mudou.map((k) => [k, limpo[k]]))),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !d?.id) { setErro(d?.erro ?? "Não foi possível salvar o contato. Tente de novo."); return; }
+      if (!r.ok || !d?.id) { setErro(fraseDoErro(d, "Não foi possível salvar o contato. Tente de novo.")); return; }
       setContatos((l) => (atual ? (l ?? []).map((c) => (c.id === d.id ? { ...c, ...d } : c)) : [...(l ?? []), d]));
       toast(atual ? "Contato atualizado." : "Contato adicionado.");
       setAberto(null);

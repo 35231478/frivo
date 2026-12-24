@@ -21,6 +21,18 @@ describe("regime do cliente", () => {
   });
 });
 
+describe("pessoa física e estrangeiro não retêm", () => {
+  const sempre = { ...REGRA_PADRAO, ativa: true, csrf: { modo: "SEMPRE" as const, limite: 0 }, irrf: { modo: "SEMPRE" as const, limite: 0 } };
+  it("nem pela regra, nem pela marca do serviço; a empresa sem tipo gravado segue como antes", () => {
+    expect(regimeDoCliente({ tipoPessoa: "FISICA", optanteSimples: false })).toBe("NAO_RETEM");
+    expect(regimeDoCliente({ tipoPessoa: "ESTRANGEIRA", orgaoPublico: true })).toBe("NAO_RETEM");
+    expect(regimeDoCliente({ tipoPessoa: "JURIDICA" })).toBe("NORMAL");
+    expect(regimeDoCliente({})).toBe("NORMAL");
+    expect(retencoesAutomaticas(5000, "NAO_RETEM", sempre)).toEqual({ retencoes: {}, motivos: ["Pessoa física e estrangeiro não retêm imposto na fonte."] });
+    expect(sugestaoComRegra({ retencoes: { iss: 5, ir: 1.5 }, aliquotas: { iss: 5, ir: 1.5 } }, 5000, "NAO_RETEM", REGRA_PADRAO)).toMatchObject({ retencoes: {}, aliquotas: { iss: 5, ir: 1.5 }, automaticas: {} });
+  });
+});
+
 describe("limites do Conta Azul", () => {
   it("desligada (o padrão de quem já usa): nada", () => {
     expect(REGRA_PADRAO.ativa).toBe(false);

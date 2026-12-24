@@ -117,6 +117,87 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     await prisma.contrato.deleteMany({}); await prisma.servico.deleteMany({});
   });
 
+  /** Baixa a planilha exportada como a tela baixa (CSV: as mesmas linhas e colunas do Excel) */
+  async function baixar(entidade: string): Promise<string[][]> {
+    const { GET } = await import("@/app/api/importacao/[entidade]/exportar/route");
+    const r: Response = await GET(new Request(`http://localhost/api/importacao/${entidade}/exportar?formato=csv`), { params: Promise.resolve({ entidade }) });
+    const { lerPlanilha } = await import("@/lib/folha/planilha");
+    return (lerPlanilha(Buffer.from(await r.arrayBuffer()), "x.csv") as unknown[][]).map((l) => l.map((c) => (c == null ? "" : String(c))));
+  }
+
+  it("ida e volta: contratos e PMOC saem com os dados; sem mudança ficam de fora; editados dizem o que mudou, e o novo entra", async () => {
+    await prisma.contrato.createMany({ data: [
+      { id: "ct1", empresaId: "e1", clienteId: "cA", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "VENCIDO", valorMensal: 1250.5, dataInicio: new Date("2026-02-01T12:00:00Z"), diaVencimento: 10, diaFaturamento: 1, observacoes: "Portaria até 18h" },
+      { id: "ct2", empresaId: "e1", clienteId: "cB", numero: "CT-2", tipo: "LOCACAO", status: "ATIVO", valorMensal: 300, dataInicio: new Date("2026-03-01T12:00:00Z") },
+      { id: "ct9", empresaId: "e2", clienteId: "cA", numero: "CT-9", tipo: "LOCACAO", dataInicio: new Date("2026-03-01T12:00:00Z") },
+    ] });
+    await prisma.contratoUnidade.createMany({ data: [{ contratoId: "ct1", unidadeId: "uA" }, { contratoId: "ct1", unidadeId: "uA2" }] });
+    // O local inativado depois não impede a volta da linha sem mudança
+    await prisma.unidade.update({ where: { id: "uA2" }, data: { ativo: false } });
+    await prisma.pmoc.create({ data: { empresaId: "e1", clienteId: "cA", unidadeId: "uA", nome: "PMOC Sede", dataInicio: new Date("2026-02-01"), dataExpiracao: new Date("2027-02-01"), rtNome: "Rita Técnica" } });
+
+    const ct = await baixar("contratos");
+    expect(ct).toHaveLength(3); // nada da outra empresa
+    expect(ct[1].slice(0, 7)).toEqual(["CT-1", fmt(CNPJ_A), "Manutenção Preventiva", "Encerrado", "01/02/2026", "", "1250,50"]);
+    const col = (t: string[][], n: string) => t[0].indexOf(n);
+    expect(ct[1][col(ct, "unidades")]).toBe("Filial Norte; Principal");
+    const igual = await importar("contratos", csv(ct), "previa");
+    expect(igual.json.analise.resumo).toMatchObject({ total: 2, criar: 0, erros: 0, fora: 2 });
+
+    // A mesma opção escrita de outro jeito, e os locais em outra ordem, não são mudança
+    await prisma.unidade.update({ where: { id: "uA2" }, data: { ativo: true } });
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { formaPagamento: "TRANSFERENCIA" } });
+    const outroJeito = ct.map((l) => [...l]);
+    outroJeito[1][col(ct, "tipo")] = "manutencao preventiva";
+    outroJeito[1][col(ct, "forma_pagamento")] = "transferencia";
+    outroJeito[1][col(ct, "unidades")] = "Principal; Filial Norte";
+    expect((await importar("contratos", csv(outroJeito), "previa")).json.analise.resumo).toMatchObject({ total: 2, erros: 0, fora: 2 });
+
+    // Uma observação editada: não some calada. A linha nova entra na mesma planilha quando a editada sai
+    const editada = ct.map((l) => [...l]);
+    editada[1][col(ct, "observacoes")] = "Portaria até 20h";
+    const p = await importar("contratos", csv(editada), "previa");
+    expect(errosDe(p)[2]).toBe("O contrato CT-1 já está no Frivo e mudou na planilha: observacoes. A planilha não altera o que já existe: ajuste na tela do contrato e retire a linha.");
+
+    const pm = await baixar("pmocs");
+    expect(pm).toHaveLength(2);
+    expect((await importar("pmocs", csv(pm), "previa")).json.analise.resumo).toMatchObject({ total: 1, fora: 1, erros: 0 });
+    pm[1][col(pm, "rt_nome")] = "Outra Responsável";
+    expect(errosDe(await importar("pmocs", csv(pm), "previa"))[2]).toMatch(/O plano “PMOC Sede” já está no Frivo e mudou na planilha: rt_nome\./);
+  });
+
+  it("ida e volta: centro de custo igual não conta como atualizado; inativo, código repetido e reativação são ditos", async () => {
+    await prisma.centroCusto.deleteMany({});
+    await prisma.centroCusto.createMany({ data: [
+      { id: "cc1", empresaId: "e1", nome: "Obras", codigo: "10" }, { id: "cc2", empresaId: "e1", nome: "Oficina", codigo: "20" }, { id: "cc3", empresaId: "e1", nome: "Antigo", ativo: false },
+    ] });
+    const t = await baixar("centros-custo"); // Antigo, Obras, Oficina
+    const v = await importar("centros-custo", csv(t), "previa");
+    expect(v.json.analise.resumo).toMatchObject({ total: 3, criar: 0, atualizar: 0, erros: 0, fora: 3 });
+    expect(v.json.analise.linhas[0].erros).toEqual(["Já está inativo no Frivo: nada muda."]);
+    // Renomear pela planilha criaria outro centro com o mesmo código
+    const renomeada = t.map((l) => [...l]); renomeada[2][0] = "Obras e reformas";
+    expect(errosDe(await importar("centros-custo", csv(renomeada), "previa"))[3]).toMatch(/“10” já é de outro centro de custo/);
+    const reativa = t.map((l) => [...l]); reativa[1][2] = "Sim"; reativa[3][1] = "21"; reativa[2][2] = "Não";
+    const r = await importar("centros-custo", csv(reativa));
+    expect(r.json).toMatchObject({ criados: 0, atualizados: 2 });
+    expect(await prisma.centroCusto.findMany({ orderBy: { nome: "asc" }, select: { codigo: true, ativo: true } })).toEqual([{ codigo: null, ativo: true }, { codigo: "10", ativo: true }, { codigo: "21", ativo: true }]);
+    await prisma.centroCusto.deleteMany({});
+  });
+
+  it("ida e volta: locais, contatos e equipamentos sem mudança ficam de fora; só o editado é gravado", async () => {
+    await prisma.contatoCliente.create({ data: { empresaId: "e1", clienteId: "cA", nome: "Marta", email: "marta@x.com" } });
+    await prisma.equipamento.createMany({ data: [
+      { id: "eq1", empresaId: "e1", unidadeId: "uA", tipo: "OUTRO", marca: "LG", modelo: "A", numeroSerie: "S1" }, { id: "eq2", empresaId: "e1", unidadeId: "uA2", tipo: "OUTRO", marca: "LG", modelo: "B", numeroSerie: "S2" },
+    ] });
+    for (const [e, n] of [["unidades", 3], ["contatos", 1], ["equipamentos", 2]] as const)
+      expect([e, (await importar(e, csv(await baixar(e)), "previa")).json.analise.resumo]).toEqual([e, expect.objectContaining({ total: n, atualizar: 0, erros: 0, fora: n })]);
+    const t = await baixar("equipamentos");
+    t[1][t[0].indexOf("ambiente")] = "Sala 9";
+    expect((await importar("equipamentos", csv(t))).json).toMatchObject({ criados: 0, atualizados: 1 });
+    await prisma.contatoCliente.deleteMany({});
+  });
+
   it("contrato: o ativo entra SUSPENSO com tudo que cobra ou agenda desligado; as rotinas diárias não tocam nele", async () => {
     // A prévia não grava nada
     const pv = await importar("contratos", csv([CABEC_CT, ["", CNPJ_A, "preventiva", "", "01/02/2026", "", "1.250,00", "", "10", "", "Preventiva mensal"]]), "previa");

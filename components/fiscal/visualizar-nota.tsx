@@ -2,10 +2,11 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
 import { Ban, Download, ExternalLink, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
-import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TEXTO_RETENCOES_NA_FATURA, TotaisDaNota } from "@/components/fiscal/nota-layout";
+import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TEXTO_RETENCOES_NA_FATURA, TEXTO_RETIDOS, TEXTO_SEM_RETIDOS, TotaisDaNota } from "@/components/fiscal/nota-layout";
 import { StatusPill } from "@/components/ui/status-pill";
 import { RodapeTelaCheia, SairDaTela, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -19,6 +20,7 @@ import { acoesDaNota, acoesDeLeitura, MSG_EXCLUIR_NOTA, notaComFalha, TOM_STATUS
 import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
 import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { DetalheNota } from "@/lib/nfse/central-server";
+import { aguardandoResposta } from "@/lib/nfse/nota";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 
 /**
@@ -61,6 +63,9 @@ export function SeloAmbiente({ a }: { a: string }) {
   return <StatusPill tom={a === "PRODUCAO" ? "ok-solido" : "acento"} tamanho="sm" data-ambiente={a}>{a === "PRODUCAO" ? "Produção" : "Homologação"}</StatusPill>;
 }
 
+/** A prefeitura fora do ar deixa a nota em transmissão por horas: a tela diz o que esperar (rotina em vercel.json) */
+export const TEXTO_SEM_RESPOSTA = "A prefeitura ainda não respondeu. O Frivo consulta todo dia: não emita outra nota no lugar desta.";
+
 /** A nota em tela própria, como no Conta Azul: os blocos, os totais à direita e as ações no rodapé */
 export function TelaNota({ nota }: { nota: DetalheNota }) {
   return (
@@ -88,8 +93,12 @@ function CorpoNota({ n }: { n: DetalheNota }) {
       </div>
       {n.vendaMantida && <div role="alert" className="bg-atrasado-claro text-atrasado-texto rounded-lg px-3 py-2" data-gaveta-venda-mantida>{n.vendaMantida}</div>}
       {notaComFalha(n.status) && n.motivo && (
-        <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
+        <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} servicoId={n.servicoId} dados={{ "data-gaveta-motivo": "" }}
           titulo={n.status === "INTERROMPIDO" ? "O envio da NFS-e foi interrompido" : "Motivo da rejeição"} />
+      )}
+
+      {aguardandoResposta(n.status) && (
+        <p className="rounded-lg bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-gaveta-sem-resposta>{TEXTO_SEM_RESPOSTA}</p>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">
@@ -157,9 +166,14 @@ function CorpoNota({ n }: { n: DetalheNota }) {
           </BlocoNota>
 
           <BlocoNota titulo="Impostos retidos" data-bloco-nota="retidos">
+            {n.retencoes && n.retencoes.length > 0 && (
+              <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 mb-3" data-retidos>
+                {n.retencoes.map((r) => <CampoNota key={r.chave} rotulo={`${r.rotulo} (R$)`} data-retido={r.chave}>{formatarMoeda(r.valor)}</CampoNota>)}
+              </div>
+            )}
             <p className="text-ink-muted">
-              {TEXTO_RETENCOES_NA_FATURA}{" "}
-              {a?.origem && <Link prefetch={false} href={a.origem} className="text-acento hover:underline">Abrir a origem</Link>}
+              {!n.retencoes ? TEXTO_RETENCOES_NA_FATURA : n.retencoes.length ? TEXTO_RETIDOS : TEXTO_SEM_RETIDOS}{" "}
+              {a?.origem && <LinkSePode prefetch={false} href={a.origem} className="text-acento hover:underline">Abrir a origem</LinkSePode>}
             </p>
           </BlocoNota>
 
@@ -176,7 +190,7 @@ function CorpoNota({ n }: { n: DetalheNota }) {
         </div>
 
         <aside className="lg:sticky lg:top-0">
-          <TotaisDaNota semRetencoes t={totaisDaNota({ valorServicos: n.valorServicos, valorDesconto: n.valorDesconto, aliquotaIss: n.aliquotaIss, issRetido: n.issRetido })} />
+          <TotaisDaNota semRetencoes={!n.retencoes} t={totaisDaNota({ valorServicos: n.valorServicos, valorDesconto: n.valorDesconto, aliquotaIss: n.aliquotaIss, issRetido: n.issRetido, retencoes: n.retencoes ?? undefined })} />
         </aside>
       </div>
 
@@ -186,10 +200,10 @@ function CorpoNota({ n }: { n: DetalheNota }) {
           {/* No celular as ações ficam numa linha só, que rola de lado: o rodapé não toma a tela */}
           <div className="flex items-center gap-2 min-w-0 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
             {a.reconsultar && <button type="button" onClick={() => reconsultar(n.id)} disabled={ocupado === n.id} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", ocupado === n.id && "animate-spin")} /> Reconsultar situação</button>}
-            {a.reemitir && <Link prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
+            {a.reemitir && <LinkSePode semAcesso={null} prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</LinkSePode>}
             {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
             {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
-            {a.origem && <Link prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
+            {a.origem && <LinkSePode semAcesso={null} prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</LinkSePode>}
             {a.excluir && <button type="button" onClick={() => excluir(n.id)} disabled={ocupado === n.id} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
             {a.cancelar && pode("financeiro", "cancelarNfse") && <button type="button" onClick={() => abrirCancelamentoNfse(n.id)} className={cn(pedidoEmAndamento(n.cancelamentoStatus) ? "btn-secondary" : "btn-danger", "inline-flex items-center gap-1.5 text-sm")} data-gaveta="cancelar"><Ban className="w-4 h-4" /> {pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</button>}
           </div>

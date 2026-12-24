@@ -2,15 +2,15 @@
  * O custo do material que saiu do estoque para uma OS: a regra única do custo real da obra (lib/projetos/custo-real-server)
  * e da Margem por OS, obra e contrato (lib/financeiro/margem-server). Regras puras, sem banco.
  *
- *  - Cada SAÍDA vale a quantidade × o último custo de compra até a hora dela (sem compra antes, o primeiro que houver).
+ *  - Cada SAÍDA vale a quantidade × o custo médio do estoque na hora dela (lib/estoque/custo-na-data).
  *    A compra seguinte, com outro preço, não muda o que já saiu.
  *  - O ESTORNO (consumo desfeito) devolve pelo custo com que o material saiu, não pelo preço do dia do estorno: saiu e
  *    voltou, custo zero. Vale a última saída ainda não estornada com a mesma quantidade (desfazer é sempre de um
  *    material inteiro); sem ela, das últimas saídas para trás.
  */
 import { round2 as r2 } from "@/lib/arredondar";
-export interface MovimentoOs { osId: string; produtoId: string; data: Date; /** < 0 saída, > 0 estorno */ quantidade: number; /** O custo de compra na data; null = nenhuma compra */ custo: number | null }
-/** O movimento com o custo em reais: positivo na saída, negativo no estorno; null = produto sem custo de compra */
+export interface MovimentoOs { osId: string; produtoId: string; data: Date; /** < 0 saída, > 0 estorno */ quantidade: number; /** O custo médio na hora; null = nenhuma entrada com custo */ custo: number | null }
+/** O movimento com o custo em reais: positivo na saída, negativo no estorno; null = produto sem custo */
 export interface MovimentoOsComCusto extends MovimentoOs { valor: number | null }
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;

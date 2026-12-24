@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import Link from "next/link";
 import { partesSemRepetir } from "@/lib/publico/local";
 import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
@@ -87,7 +88,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     // O orçamento enviado ao cliente: quem vê valores, ou o contato a quem ele foi endereçado (lib/portal/orcamento-local-server)
     filtroOrcamentos ? prisma.orcamento.findMany({
       where: filtroOrcamentos,
-      select: { id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, validadeEm: true, tokenPublico: true },
+      select: { id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, valorMensal: true, validadeEm: true, tokenPublico: true },
       orderBy: { criadoEm: "asc" },
     }) : Promise.resolve([]),
     // Painel (#607): a última OS concluída, com o técnico e o relatório (o mesmo escopo das OS acima)
@@ -114,7 +115,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     verValoresOrcamentos: !!permissoes.verValores || user.papel === "LOCAL",
     laudos,
     orcamentos: orcamentos.filter((o) => podeResponder(o)).map((o) => ({
-      id: o.id, codigo: o.codigo, nome: o.nome, proposta: o.tipo === "PROPOSTA_CONTRATO", total: Number(o.totalGeral),
+      id: o.id, codigo: o.codigo, nome: o.nome, proposta: o.tipo === "PROPOSTA_CONTRATO", total: valorDaNegociacao(o),
       validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: linkDoOrcamentoNoPortal(o.tokenPublico),
     })),
     faturasAprovar: medicoesPend.map((m) => ({ id: m.id, mes: m.mes, ano: m.ano, valor: Number(m.valorLiquido), pagar: aPagarDaFatura(m) })),

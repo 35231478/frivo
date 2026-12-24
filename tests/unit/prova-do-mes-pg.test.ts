@@ -359,11 +359,11 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
     const { fecharMes, folhaAtual, evolucao } = await import("@/lib/folha/server");
     const { conferirSaldos, listarEstoque } = await import("@/lib/estoque/servidor");
     const { movimentacoesDaEmpresa } = await import("@/lib/estoque/relatorios-estoque-server");
-    // OS 1: 999,99 de venda; gás 4 × 50 + 2 × 60 = 320,00; 2h30 a 20,00; 85,40 de campo
+    // OS 1: 999,99 de venda; gás 4 × 50 + 2 × 54,5455 (o custo médio depois da compra a 60) = 309,09; 2h30 a 20,00; 85,40 de campo
     const linha = async (visao: string, comeca: string) => (await margemDaEmpresa(E, { mes: "2026-11", visao }, agora)).linhas.find((l) => l.rotulo.startsWith(comeca))!;
     const os = await linha("os", "OS-0001"), obra = await linha("obra", "OBR-001");
     const real: any = (await custoRealDasObras(E, ["op-obra"], false)).get("op-obra");
-    conferir("2026-11", "Lucro da OS e da obra", 544.59, { "Margem da OS": os.lucro, "Margem da obra": obra.lucro, "Ficha da obra": 999.99 - real.total });
+    conferir("2026-11", "Lucro da OS e da obra", 555.5, { "Margem da OS": os.lucro, "Margem da obra": obra.lucro, "Ficha da obra": 999.99 - real.total });
     // Contrato, de novembro a janeiro: 1.234,56 e, reajustado, 1.302,46
     for (const [mes, v] of [["2026-11", 1234.56], ["2026-12", 1302.46]] as const) conferir(mes, "Receita do contrato reajustado", v, {
       "Margem do contrato": (await margemDaEmpresa(E, { mes, visao: "contrato" }, agora)).linhas.find((l) => l.rotulo.startsWith("CT-0001"))!.receita,
@@ -388,10 +388,13 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
     const lista = await listarEstoque(E, { busca: "R410A", porPagina: "100" }, { comCusto: true });
     expect(lista.itens.find((i) => i.id === "op-gas")).toMatchObject({ saldo: 8, custoMedio: 54.5455 });
     const mov: any = await movimentacoesDaEmpresa(E, { mes: "2026-11" }, { comCusto: true, exportar: true }, agora);
-    // A saída guarda a quantidade (4 + 2 + 1 un); o valor dela é o da margem: 4 × 50 + 2 × 60 + 1 × 60
+    // 4 + 2 + 1 un, pelo custo médio da hora: 4 × 50 + 2 × 54,5455 + 1 × 54,5455, igual na margem e nas movimentações
     const saida = mov.linhas.filter((l: any) => l.produtoId === "op-gas" && l.tipo === "SAIDA").map((l: any) => Math.abs(l.quantidade));
     expect(soma(saida)).toBe(7);
-    conferir("2026-11", "Material das OS", 380, { "Margem da OS": os.material + (await linha("os", "OS-0002")).material });
+    conferir("2026-11", "Material das OS", 363.64, {
+      "Margem da OS": os.material + (await linha("os", "OS-0002")).material,
+      "Movimentações": soma(mov.linhas.filter((l: any) => l.produtoId === "op-gas" && l.tipo === "SAIDA").map((l: any) => l.valor)),
+    });
   });
 
   /** A planilha (CSV com ";"): as linhas e a soma de uma coluna */

@@ -198,7 +198,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   const [itensMed, servOrc, prodOrc, itensCt, despOrc, descontosOrc, precosMed] = await Promise.all([
     medicoes.length ? db.medicaoItem.findMany({
       where: { medicaoId: { in: medicoes }, medicao: { empresaId } },
-      select: { id: true, medicaoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
+      select: { id: true, medicaoId: true, orcamentoId: true, ordemServicoId: true, tipo: true, servicoId: true, produtoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
       orderBy: [{ ordem: "asc" }, { id: "asc" }],
     }) : [],
     orcamentos.length ? db.orcamentoServico.findMany({
@@ -246,7 +246,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         const produto = i.tipo === "PRODUTO";
         const id = produto ? i.produtoId : i.servicoId;
         const nome = (produto ? i.produto?.nome : i.servico?.nome) ?? i.descricao;
-        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...precosMed.get(i.id), ...(produto && id && { produtoId: id }) };
+        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...precosMed.get(i.id), ...(produto && id && { produtoId: id, saiuPor: { medicaoId: i.medicaoId, orcamentoId: i.orcamentoId, ordemServicoId: i.ordemServicoId } }) };
       });
     } else if (c.orcamentoId) {
       const total = Number(c.orcamento?.totalGeral ?? 0);
@@ -255,7 +255,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
       const doItem = (i: { quantidade: unknown; valorTotal: unknown }) => ({ quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal) });
       itens = [
         ...servicos.map((i, k): ItemBruto => ({ tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao, ...doItem(i), ...precos.servicos[k] })),
-        ...produtos.map((i, k): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, ...doItem(i), ...precos.produtos[k], ...(i.produtoId && { produtoId: i.produtoId }) })),
+        ...produtos.map((i, k): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, ...doItem(i), ...precos.produtos[k], ...(i.produtoId && { produtoId: i.produtoId, saiuPor: { orcamentoId: c.orcamentoId } }) })),
         // O mesmo nome da linha na fatura (lib/faturamento/fatura.ts)
         ...(porOrcDesp.get(c.orcamentoId) ?? []).map((i): ItemBruto => {
           const nome = i.frete ? i.descricao.trim() : `Despesa — ${i.descricao.trim()}`;

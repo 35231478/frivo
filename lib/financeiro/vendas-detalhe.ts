@@ -159,6 +159,8 @@ export interface ItemBruto {
   liquido?: number;
   /** O produto do cadastro (o custo médio) */
   produtoId?: string;
+  /** De onde o produto saiu do estoque: a fatura, o orçamento ou a OS */
+  saiuPor?: { medicaoId?: string | null; orcamentoId?: string | null; ordemServicoId?: string | null };
 }
 
 export interface ItemVendido extends ItemBruto {

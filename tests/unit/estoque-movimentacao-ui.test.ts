@@ -65,6 +65,14 @@ async function montarForm(props: Record<string, unknown> = {}) {
   await act(async () => { root.render(createElement(FormMovimentacao, { locais: LOCAIS, veCusto: true, ...props } as any)); });
   await esperar();
 }
+describe("Transferência com um local só", () => {
+  it("diz onde criar outro local e onde o veículo entra, com os dois links", async () => {
+    await montarForm({ locais: LOCAIS.slice(0, 1), tipoInicial: "TRANSFERENCIA" });
+    const aviso = $("[data-um-local]")!;
+    expect(aviso.textContent!.replace(/\s+/g, " ").trim()).toBe("Só há um local de estoque. Outro se cria em Locais de estoque; os veículos entram em Conferência e estoque.");
+    expect([...aviso.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/configuracoes/locais-estoque", expect.stringMatching(/^\/configuracoes\?aba=.+&secao=materiais-campo$/)]);
+  });
+});
 const quantidade = (n = 0) => $(`[data-linha-produto="${n}"] [data-campo="quantidade"]`);
 
 describe("Nova movimentação", () => {

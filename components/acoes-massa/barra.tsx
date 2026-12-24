@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Ban, CheckCircle2, ChevronDown, Download, FileText, Loader2, Printer, QrCode, Receipt, RotateCcw, Tags, Trash2, X, XCircle } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronDown, Download, FileText, Loader2, Printer, QrCode, Receipt, RotateCcw, Tags, Trash2, Undo2, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -38,7 +38,7 @@ const FormDefinirCategoriaMassa = dynamic<ComponentProps<Awaited<ReturnType<type
  * em lote grande), progresso em partes e resultado item a item ("X feitas · Y não puderam").
  */
 
-interface Item { id: string; rotulo: string; ok: boolean; detalhe?: string; codigo?: string; motivo?: string; qrcodeId?: string }
+interface Item { id: string; rotulo: string; ok: boolean; detalhe?: string; codigo?: string; motivo?: string; qrcodeId?: string; desfaz?: boolean }
 
 const ICONE: Record<AcaoItem, React.ComponentType<{ className?: string }>> = { inativar: Ban, reativar: RotateCcw, "gerar-qr": QrCode, "aplicar-fiscal": FileText, "definir-categoria": Tags, cancelar: XCircle, "emitir-nfse": Receipt, excluir: Trash2 };
 const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -287,8 +287,14 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
   avulso?: boolean;
 }) {
   const sel = useSelecaoMassa();
+  const { permissoes, role } = usePermissoes();
+  const modulos = useModulos();
   const ent = ENTIDADE[sel.entidade];
   const def = ent.acoes[acao]!;
+  // Desfazer (Inativar e Reativar): a ação contrária, com a permissão dela, só para o que mudou agora e volta inteiro
+  const reversa = def.reversa && podeAcao(permissoes, role, sel.entidade, def.reversa, new Set(modulos.desligados)) ? def.reversa : null;
+  const [desfazendo, setDesfazendo] = useState(false);
+  const [naVez, setNaVez] = useState(ids.length);
   const total = ids.length;
   // Irreversível: sempre digitar a quantidade, mesmo para um item só
   const reforcada = total >= LIMITE_CONFIRMACAO_REFORCADA || !!def.irreversivel;
@@ -314,11 +320,13 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
     return () => document.removeEventListener("keydown", fechar);
   }, [etapa, onFechar, camada]);
 
-  async function executar() {
+  async function executar(qual: AcaoItem = acao, alvo: string[] = ids) {
+    const volta = qual !== acao;
+    setDesfazendo(volta); setNaVez(alvo.length); setFeitos(0); setItens([]);
     setEtapa("executando");
     const partes: string[][] = [];
     const tamanho = def.tamanhoParte ?? TAMANHO_PARTE;
-    for (let i = 0; i < ids.length; i += tamanho) partes.push(ids.slice(i, i + tamanho));
+    for (let i = 0; i < alvo.length; i += tamanho) partes.push(alvo.slice(i, i + tamanho));
     const loteId = Math.random().toString(36).slice(2, 10);
     const acumulado: Item[] = [];
     let parar = "";
@@ -330,7 +338,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
         try {
           const r = await fetch("/api/acoes-massa", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ entidade: sel.entidade, acao, ids: parte, motivo: motivo.trim() || undefined, dados, lote: { id: loteId, parte: p + 1, partes: partes.length } }),
+            body: JSON.stringify({ entidade: sel.entidade, acao: qual, ids: parte, motivo: volta ? undefined : motivo.trim() || undefined, dados: volta ? undefined : dados, lote: { id: loteId, parte: p + 1, partes: partes.length } }),
           });
           const d = await r.json().catch(() => ({}));
           if (r.ok) acumulado.push(...(d.resultados as Item[]));
@@ -353,9 +361,12 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
   const falhas = itens.filter((i) => !i.ok);
   const jaEstavam = ok.filter((i) => i.detalhe?.startsWith("Já")).length;
   const qrIds = useMemo(() => itens.map((i) => i.qrcodeId).filter(Boolean) as string[], [itens]);
-  const pct = total ? Math.round((feitos / total) * 100) : 0;
+  const pct = naVez ? Math.round((feitos / naVez) * 100) : 0;
+  const paraDesfazer = desfazendo || !reversa ? [] : ok.filter((i) => i.desfaz).map((i) => i.id);
+  // Desfeito também muda a lista, mesmo quando nenhum voltou
+  const mudou = ok.length > 0 || desfazendo;
   const podeConfirmar = (!reforcada || digitado.replace(/\D/g, "") === String(total)) && (!def.motivoObrigatorio || motivo.trim().length > 0) && (!def.formulario || (def.formulario === "categoria-produto" ? formCategoria.categoriaProdutoId !== undefined : totalCampos(form) > 0));
-  const [um, varios] = def.resultado ?? ["feita", "feitas"];
+  const [um, varios] = desfazendo ? ["desfeita", "desfeitas"] : def.resultado ?? ["feita", "feitas"];
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label={`${def.rotulo} em massa`} data-modal-massa={etapa}>
@@ -367,7 +378,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
             {etapa === "resultado" ? "Resultado" : `${def.titulo ?? def.rotulo} ${fmt(total)} ${total === 1 ? ent.singular : ent.plural}`}
           </h3>
           {etapa !== "executando" && (
-            <button type="button" onClick={() => onFechar(etapa === "resultado" && ok.length > 0)} className="text-ink-muted hover:text-ink" aria-label="Fechar"><X className="w-5 h-5" /></button>
+            <button type="button" onClick={() => onFechar(etapa === "resultado" && mudou)} className="text-ink-muted hover:text-ink" aria-label="Fechar"><X className="w-5 h-5" /></button>
           )}
         </div>
 
@@ -400,7 +411,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
               )}
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
                 <button type="button" onClick={() => onFechar(false)} className="btn-secondary text-sm">Cancelar</button>
-                <button type="button" onClick={executar} disabled={!podeConfirmar} data-acao="confirmar-massa"
+                <button type="button" onClick={() => void executar()} disabled={!podeConfirmar} data-acao="confirmar-massa"
                   className={cn("inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50",
                     def.perigo ? "bg-atrasado hover:brightness-95" : "bg-primary-600 hover:bg-primary-700")}>
                   {def.titulo ?? def.rotulo} {fmt(total)}
@@ -413,9 +424,9 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
             <div className="space-y-2 py-2" aria-live="polite">
               <div className="flex items-center justify-between text-sm text-ink">
                 <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Processando…</span>
-                <span className="tabular-nums">{fmt(feitos)} de {fmt(total)}</span>
+                <span className="tabular-nums">{fmt(feitos)} de {fmt(naVez)}</span>
               </div>
-              <div className="h-2 rounded-full bg-surface-alt overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={feitos}>
+              <div className="h-2 rounded-full bg-surface-alt overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={naVez} aria-valuenow={feitos}>
                 <div className="h-full bg-primary-500 transition-all" style={{ width: `${pct}%` }} />
               </div>
               <p className="text-xs text-ink-muted">Não feche esta janela. Cada registro passa pelas mesmas regras da ação individual.</p>
@@ -452,8 +463,13 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
                   ))}
                 </div>
               )}
-              <div className="flex justify-end">
-                <button type="button" onClick={() => onFechar(ok.length > 0)} className="btn-primary text-sm" data-acao="fechar-resultado">Fechar</button>
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                {paraDesfazer.length > 0 && (
+                  <button type="button" onClick={() => void executar(reversa!, paraDesfazer)} data-acao="desfazer-massa" className="btn-secondary inline-flex items-center justify-center gap-1.5 text-sm">
+                    <Undo2 className="w-4 h-4" aria-hidden /> Desfazer {fmt(paraDesfazer.length)}
+                  </button>
+                )}
+                <button type="button" onClick={() => onFechar(mudou)} className="btn-primary text-sm" data-acao="fechar-resultado">Fechar</button>
               </div>
             </div>
           )}

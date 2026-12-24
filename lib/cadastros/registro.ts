@@ -1223,7 +1223,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/tipos-os",
     busca: ["nome", "descricao"],
     // Os formulários ativos vão junto (as telas de OS leem daqui); a contagem alimenta a coluna "Em uso"
-    incluir: { formularios: { where: { ativo: true }, select: { id: true, nome: true } }, _count: { select: { atividades: true } } },
+    // e os obrigatórios para concluir, por tipo de equipamento (a Nova OS avisa antes de salvar)
+    incluir: {
+      formularios: { where: { ativo: true }, select: { id: true, nome: true } }, _count: { select: { atividades: true } },
+      formTypeMappings: { where: { obrigatorioConcluir: true, formularioTemplate: { ativo: true } }, select: { tipoEquipamentoId: true, formularioTemplate: { select: { nome: true } } } },
+    },
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Manutenção Preventiva" },
       { key: "descricao", label: "Descrição", tipo: "textarea", placeholder: "O que este tipo de serviço cobre" },

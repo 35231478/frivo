@@ -147,12 +147,12 @@ async function fotografar(input: Element | null, nome: string) {
 const linhas = (sel: string) => $$(`${sel} [data-ficha-linha]`).map((l) => [l.getAttribute("data-ficha-linha"), texto(l.querySelector("dd"))]);
 
 /** Abre o equipamento (a OS já baixada com sinal), corta o sinal e abre a ficha pelo nome */
-async function abrirFicha(semSinal = true) {
+async function abrirFicha(semSinal = true, usuario: Partial<typeof USUARIO> = {}) {
   const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
   const { VistaOs } = await import("@/components/tecnico/execucao");
   online = true; // a OS baixa com sinal (o retrato de agora)
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: USUARIO, config, motorPronto: motor, children: createElement(VistaOs, { atividadeId: "aA", equipamentoId: "eqA" }) })); });
+  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: { ...USUARIO, ...usuario }, config, motorPronto: motor, children: createElement(VistaOs, { atividadeId: "aA", equipamentoId: "eqA" }) })); });
   await esperarAte(() => !!$("[data-abrir-ficha]"), "equipamento aberto");
   await esperar();
   if (semSinal) online = false;
@@ -324,5 +324,23 @@ describe("multiempresa: permissão e configuração", () => {
     expect(texto($("[data-ficha-sem-foto]"))).toBe("Foto não baixada neste celular");
     expect($("[data-ficha-sem-foto]")?.getAttribute("data-ficha-sem-foto")).toBe("nao-baixada");
     expect($("[data-ficha-sem-foto] button")).toBeNull();
+  });
+
+  // Cada perfil no seu dia (24/12): "o que o servidor recusa não aparece". O Auxiliar só consulta a OS (OS › Visualizar)
+  it("só consulta OS: a ficha sem o Corrigir e a lista de materiais sem o Adicionar; quem grava segue com os dois", async () => {
+    ajustar = (r) => ({ ...r, execucao: { ...r.execucao, materiais: [{ id: "m1", clientId: "m1", descricao: "Fita", quantidade: 1, unidade: "un", equipamentoId: null, meu: true, criadoPor: null }] } });
+    for (const grava of [true, false]) {
+      await abrirFicha(false, { podeGravar: grava });
+      expect(!!$("[data-ficha-corrigir]"), `Corrigir, grava ${grava}`).toBe(grava);
+      act(() => root.unmount()); caixa.remove();
+      const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
+      const { MateriaisUsados } = await import("@/components/tecnico/materiais");
+      caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+      await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: { ...USUARIO, podeGravar: grava }, config, motorPronto: motor, children: createElement(MateriaisUsados, { x: retrato().execucao as never, registrar: async () => {} }) })); });
+      expect(!!$("[data-novo-material]"), `Adicionar material, grava ${grava}`).toBe(grava);
+      expect($<HTMLButtonElement>('[data-material="m1"]')!.disabled).toBe(!grava);
+      act(() => root.unmount()); caixa.remove();
+    }
+    root = undefined as unknown as Root;
   });
 });

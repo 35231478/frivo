@@ -26,7 +26,7 @@ const M = (produtoId: string, descricao: string, quantidade: number, venda: numb
   ({ produtoId, descricao, unidade: "un", comportamento, quantidade, quantidadePadrao: quantidade, valorVendaUnit: venda, custoUnit, origem, kitNome });
 const MATERIAIS = [M("tubo", "Tubo de cobre 1/4", 3, 20, "INCLUSO_NO_SERVICO", 12, "KIT", "Kit instalação"), M("suporte", "Suporte", 1, 60, "INCLUSO_NO_SERVICO", null), M("cap", "Capacitor 35uF", 1, 80, "VENDA_A_PARTE", 45)];
 const SERVICOS = [{ id: "sInst", nome: "Instalação split", ativo: true }, { id: "sLimp", nome: "Limpeza", ativo: true }];
-const PRODUTOS = [{ id: "fita", nome: "Fita", ativo: true }, { id: "cap", nome: "Capacitor 35uF", ativo: true }];
+const PRODUTOS = [{ id: "cobre", nome: "Tubo de cobre 1/4", ativo: true, unidade: "kg", unidadeUso: "m", fatorUso: "0.123" }, { id: "fita", nome: "Fita", ativo: true }, { id: "cap", nome: "Capacitor 35uF", ativo: true }];
 let proximo = 0;
 
 beforeAll(async () => { await import("@/components/os/os-orcamento"); }, 120_000);
@@ -81,18 +81,42 @@ async function escolher(sel: Element | null | undefined, v: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, v); sel!.dispatchEvent(new Event("change", { bubbles: true })); });
   await esperar();
 }
-async function montar(itens: unknown[] = []) {
+async function montar(itens: unknown[] = [], extra: object = {}) {
   const { OsOrcamento } = await import("@/components/os/os-orcamento");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   // Leva 2 da padronização: lápis, lixeira e "novo item" seguem a permissão de editar OS (antes apareciam para todos)
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   const { permissoesTotais } = await import("@/lib/permissoes");
-  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(OsOrcamento as any, { osId: "os1", itens, clienteId: "c1" }) })); });
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(OsOrcamento as any, { osId: "os1", itens, clienteId: "c1", ...extra }) })); });
   await esperar(); await esperar();
 }
 const linhas = () => $$("[data-item-os]");
 const salvarItem = () => clicar($('[data-acao="salvar-item"]'));
 const posts = () => chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/ordens/os1/orcamento").map((c) => c.corpo);
+
+describe("Mês do almoxarifado: a aba Produtos", () => {
+  it("vazia: diz onde está o material lançado em campo e leva até lá", async () => {
+    const onIrMovimentacoes = vi.fn();
+    await montar([], { soTipo: "PRODUTO", onIrMovimentacoes });
+    expect(txt($("[data-itens-vazio]"))).toContain("O material lançado em campo fica em Movimentações.");
+    expect($('[data-acao="adicionar-produto"]')).toBeTruthy();
+    await clicar($('[data-acao="ir-movimentacoes"]'));
+    expect(onIrMovimentacoes).toHaveBeenCalledTimes(1);
+  });
+  it("a quantidade sai com a unidade do produto e a de uso", async () => {
+    await montar([{ id: "p1", tipo: "PRODUTO", produtoId: "cobre", descricao: "Tubo de cobre 1/4", quantidade: "0.62", valorUnitario: 100, valorTotal: 62, executado: false }], { soTipo: "PRODUTO" });
+    expect(txt($("[data-qtd-item]"))).toBe("5,04 m · 0,62 kg");
+  });
+  it("ao digitar: avisa que a terceira casa não fica e mostra em metros", async () => {
+    const { avisoQuantidadeDoItem } = await import("@/lib/os/quantidade-item");
+    const cobre = { unidade: "kg", unidadeUso: "m", fatorUso: "0.123" };
+    expect(avisoQuantidadeDoItem(0.615, cobre)).toBe("Fica 5,04 m · 0,62 kg: a quantidade vai até 2 casas.");
+    expect(avisoQuantidadeDoItem(0.62, cobre)).toBe("5,04 m · 0,62 kg");
+    expect(avisoQuantidadeDoItem(1.255, { unidade: "kg" })).toBe("Fica 1,26 kg: a quantidade vai até 2 casas.");
+    expect(avisoQuantidadeDoItem(2, { unidade: "un" })).toBeNull();
+    expect(avisoQuantidadeDoItem(2, null)).toBeNull();
+  });
+});
 
 describe("Itens da OS sem orçamento", () => {
   it("serviço do catálogo com composição: painel (kit explodido), tubo 3→5 = 840, peça derivada só leitura; POST com snapshot e total; totais separados", async () => {

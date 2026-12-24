@@ -345,6 +345,15 @@ export function msgPagamentoRecebido(a: { contaId: string; numero: string; clien
   };
 }
 
+/** O boleto pago de uma conta cancelada, renegociada ou em perda: ninguém deu baixa e o dinheiro está no banco */
+export function msgBoletoDeContaEncerrada(a: { contaId: string; numero: string; cliente?: string | null; valor: number }): MensagemPush {
+  return {
+    titulo: `Boleto pago de conta encerrada: ${reais(a.valor)}`,
+    corpo: juntar(curto(a.cliente, 60), a.numero, "reabra a conta ou devolva o valor"),
+    url: `/financeiro/contas-receber?conta=${encodeURIComponent(a.contaId)}`, tag: `boleto-encerrada-${a.contaId}`, acao: "Ver a conta",
+  };
+}
+
 /** As contas do dia, só com o lado que a pessoa vê; null = nada vence hoje */
 export function msgContasDoDia(a: { pagar: { q: number; v: number } | null; receber: { q: number; v: number } | null; urls: { pagar: string; receber: string } }): MensagemPush | null {
   const pagar = a.pagar?.q ? a.pagar : null, receber = a.receber?.q ? a.receber : null;

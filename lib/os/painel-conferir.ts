@@ -73,7 +73,7 @@ export interface ResumoPainel {
 
 const num = (v: unknown) => { const n = Number(v ?? 0); return Number.isFinite(n) ? n : 0; };
 /** Os destaques que apontam um produto (estoque negativo e fora do previsto) */
-const TIPOS_DA_LINHA = new Set<TipoDestaque>(["ESTOQUE_NEGATIVO", "FORA_DO_PREVISTO"]);
+const TIPOS_DA_LINHA = new Set<TipoDestaque>(["BAIXA_REPETIDA", "ESTOQUE_NEGATIVO", "FORA_DO_PREVISTO"]);
 
 export function painelConferir(e: EntradaPainel): ResumoPainel {
   const destaquesDoProduto = (produtoId: string | null | undefined) =>

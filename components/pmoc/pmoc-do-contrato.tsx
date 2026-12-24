@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ChevronRight, FileBadge, Plus } from "lucide-react";
-import { dataBR, dataISO, efeitoDoContrato, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
+import { dataBR, dataISO, efeitoDoContrato, hojeISO, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
 import { planosQueTerminamAntes, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
+import { planosForaDoContrato } from "@/lib/contratos/locais";
 import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
 import { Dica } from "@/components/ui/dica";
 import { CriarPlanosDosLocais } from "@/components/pmoc/criar-planos-dos-locais";
@@ -41,17 +42,23 @@ export function PlanosDoContrato({ planos }: { planos: PlanoDoContrato[] }) {
  * do contrato renovado com o plano da vigência anterior, que para de gerar OS no fim dele.
  * `contratoStatus` (D4): suspenso pausa os planos publicados, cancelado/encerrado os encerra; reativado, voltam.
  */
-export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null, contratoFim = null, contratoStatus = null, publicar = null }: {
+export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null, contratoFim = null, contratoStatus = null, publicar = null, locaisIds = [] }: {
   planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga?: boolean;
   locaisSemPlano?: { contratoId: string; nomes: string[] } | null;
   contratoFim?: string | null;
   contratoStatus?: string | null;
+  /** Os locais do contrato hoje: o plano em dia de um local que saiu ganha o aviso (ele não para sozinho) */
+  locaisIds?: string[];
   /** PMOC › Editar: publicar todos os rascunhos e pedir a assinatura do cliente (o mesmo bloco da proposta) */
   publicar?: { contratoId: string; clienteId: string; locais: LocalDoContrato[] } | null;
 }) {
   const contrato = contratoStatus ? { status: contratoStatus } : null;
   const efeito = planos.length ? efeitoDoContrato(contrato) : null;
-  const antes = new Set(planosQueTerminamAntes(planos.map((p) => ({ id: p.id, unidadeId: p.unidadeId ?? null, dataExpiracao: dataISO(p.dataExpiracao) ?? "" })), contratoFim).map((p) => p.id));
+  const comDatas = planos.map((p) => ({ id: p.id, unidadeId: p.unidadeId ?? null, dataExpiracao: dataISO(p.dataExpiracao) ?? "" }));
+  // Contrato encerrado ou suspenso já para os planos: o aviso do local não se aplica
+  const fora = new Set(efeito ? [] : planosForaDoContrato(comDatas, locaisIds, hojeISO()).map((p) => p.id));
+  // Do local que saiu não se pede a renovação
+  const antes = new Set(planosQueTerminamAntes(comDatas.filter((p) => !locaisIds.length || !p.unidadeId || locaisIds.includes(p.unidadeId)), contratoFim).map((p) => p.id));
   return (
     <div className="space-y-3" data-planos-do-contrato>
       {recorrenciaAntiga && (
@@ -63,6 +70,12 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
       {efeito && (
         <p className="text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-planos-pelo-contrato={efeito}>
           {efeito === "PAUSADO" ? AVISO_PLANOS_PAUSADOS : AVISO_PLANOS_ENCERRADOS}
+        </p>
+      )}
+      {fora.size > 0 && (
+        <p className="flex items-center gap-1.5 text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-planos-fora-do-contrato={fora.size}>
+          {fora.size === 1 ? "1 plano é de um local que saiu" : `${fora.size} planos são de locais que saíram`} do contrato e continua{fora.size === 1 ? "" : "m"} gerando OS.
+          <Dica rotulo="Local fora do contrato" texto="Tirar o local do contrato não para o plano dele. Para parar, abra o plano, Mais, Inativar: o Frivo oferece cancelar as OS que ainda não começaram." />
         </p>
       )}
       {antes.size > 0 && contratoFim && (
@@ -84,6 +97,7 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
                     <span className="font-medium text-ink min-w-0 break-words sm:truncate">{p.nome}</span>
                     <span className="text-xs text-ink-muted sm:shrink-0 tabular-nums">
                       {dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)}{s ? ` · ${s}` : ""}
+                      {fora.has(p.id) && <span className="text-atencao-texto font-medium" data-local-fora> · local fora do contrato</span>}
                       {antes.has(p.id) && <span className="text-atencao-texto font-medium" data-termina-antes> · termina antes do contrato</span>}
                     </span>
                   </span>

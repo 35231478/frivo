@@ -340,6 +340,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     // A razão social (nome) da empresa mora em Informações fiscais; o nome da pessoa física, nos Dados gerais
     rhf: errors, abaDoCampo: (c) => (c === "nome" ? (ehPessoaFisica(tipoPessoa) ? "geral" : "fiscais") : CAMPO_SECAO[c]), abrirAba: abrirSecao,
   });
+  // "?campo=cep" (o botão do motivo da falha de uma nota): abre a seção do campo e deixa o cursor nele
+  const campoDoLink = searchParams.get("campo");
+  useEffect(() => {
+    if (!consulta && campoDoLink && (campoDoLink === "nome" || CAMPO_SECAO[campoDoLink])) erros.focar(campoDoLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Trocou o tipo de pessoa (ex.: PJ → PF depois de consultar o CNPJ): o nome volta a ser editável
   // e o nome já digitado acompanha o campo obrigatório do novo tipo (nome completo ou nome fantasia)
   const tipoAnterior = useRef(tipoPessoa);

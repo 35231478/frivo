@@ -7,6 +7,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPeriodo } from "@/lib/periodo";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { filtroOrdens, soProprios } from "@/lib/escopo/proprios";
@@ -16,6 +17,7 @@ import type { ListaVeiculo, RecorteLista } from "./abas";
 import { whereColaboradores } from "./atividades";
 import { faixaDoPeriodo, type ContextoRelatorio } from "./contexto";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
+import { diasAnteriores } from "./variacao";
 
 export interface LinhaVeiculoRelatorio { id: string; placa: string; modelo: string; status: string; usado: boolean; dias: number; horas: number;
   /** Quilômetros rodados no período; null = sem leituras que bastem; ausente = o hodômetro ainda não é registrado */
@@ -26,6 +28,8 @@ export interface PainelVeiculos {
   usos: number; horas: number;
   /** A soma dos quilômetros rodados dos veículos do relatório */
   km?: number | null;
+  /** O tempo e os quilômetros dos mesmos dias logo antes do período; null = o período não tem começo ou fim */
+  anterior: { horas: number; km: number | null } | null;
   /** Os dias de uso por dia: cada um é um veículo */
   serie: SerieGrafico;
   /** Os usados no período, do mais para o menos usado */
@@ -110,13 +114,23 @@ const NO_CARTAO: Record<Exclude<ListaVeiculo, "vei-usos">, (v: LinhaVeiculoRelat
   "vei-uso": (v) => v.usado, "vei-parados": (v) => !v.usado && v.status !== "MANUTENCAO", "vei-manutencao": (v) => !v.usado && v.status === "MANUTENCAO", "vei-todos": () => true,
 };
 
+/** O período anterior, com o mesmo veículo e os mesmos colaboradores: só os números da variação */
+async function lerAnterior(ctx: ContextoRelatorio): Promise<PainelVeiculos["anterior"]> {
+  const dias = diasAnteriores(ctx.filtros.periodo.dias);
+  if (!dias) return null;
+  const antes: ContextoRelatorio = { ...ctx, filtros: { ...ctx.filtros, periodo: lerPeriodo(dias, ctx.agora) } };
+  const usos = await lerUsos(antes);
+  const frota = await lerFrota(antes, usos);
+  return { horas: usos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0), km: somaKm(frota.map((v) => v.km ?? null)) };
+}
+
 export async function painelVeiculos(ctx: ContextoRelatorio): Promise<PainelVeiculos> {
-  const usos = await lerUsos(ctx);
+  const [usos, anterior] = await Promise.all([lerUsos(ctx), lerAnterior(ctx)]);
   const frota = await lerFrota(ctx, usos);
   const quantos = (l: keyof typeof NO_CARTAO) => frota.filter(NO_CARTAO[l]).length;
   return {
     emUso: quantos("vei-uso"), parados: quantos("vei-parados"), manutencao: quantos("vei-manutencao"), total: frota.length,
-    usos: usos.length, horas: usos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0),
+    anterior, usos: usos.length, horas: usos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0),
     ...(frota.some((v) => v.km !== undefined) && { km: somaKm(frota.map((v) => v.km ?? null)) }),
     serie: serieDoPeriodo(ctx.filtros.periodo.dias, usos.map((u) => u.dia), (is) => is.length),
     veiculos: frota.filter((v) => v.usado).sort((a, b) => b.dias - a.dias || b.horas - a.horas || a.placa.localeCompare(b.placa)),

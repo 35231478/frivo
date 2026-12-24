@@ -1,4 +1,4 @@
-import { MSG_VALOR_ALTO, temCentavo, VALOR_MAX, VALOR_MAX_CONTRATO } from "@/lib/valor-minimo";
+import { MSG_QTD_ALTA, MSG_TOTAL_ALTO, MSG_VALOR_ALTO, QTD_MAX, somaCabe, temCentavo, VALOR_MAX, VALOR_MAX_CONTRATO } from "@/lib/valor-minimo";
 import "@/lib/forms/zod-ptbr";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { z } from "zod";
@@ -40,13 +40,16 @@ const valorOpcional = z.preprocess(
   z.number().positive("Deve ser maior que zero").max(VALOR_MAX_CONTRATO, MSG_VALOR_ALTO).optional()
 );
 
+/** Data que pode faltar ou vir vazia. Com data, o dia tem de existir: "abc" dava erro 500 e 31/02 virava 03/03 sem aviso */
+const diaOpcional = (msg: string) => z.string().refine((v) => !v.trim() || diaQueExiste(v), msg).optional();
+
 // decimal opcional aceitando 0 (alíquotas, percentuais) — vazio vira null
 const decimalOpcional = z.preprocess(
   (v) =>
     v === "" || v === null || v === undefined || (typeof v === "number" && isNaN(v as number))
       ? null
       : Number(v),
-  z.number().nonnegative("Não pode ser negativo").nullable()
+  z.number().nonnegative("Não pode ser negativo").max(VALOR_MAX, MSG_VALOR_ALTO).nullable()
 );
 
 export const loginSchema = z.object({
@@ -312,10 +315,10 @@ export const equipamentoSchema = z.object({
   correnteNominal: z.string().optional(),
   setor: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
   localizacao: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
-  dataInstalacao: z.string().optional(),
-  dataFabricacao: z.string().optional(),
-  garantiaInicio: z.string().optional(),
-  garantiaAte: z.string().optional(),
+  dataInstalacao: diaOpcional("Data de instalação inválida. Confira o dia, o mês e o ano."),
+  dataFabricacao: diaOpcional("Data de fabricação inválida. Confira o dia, o mês e o ano."),
+  garantiaInicio: diaOpcional("Início da garantia inválido. Confira o dia, o mês e o ano."),
+  garantiaAte: diaOpcional("Fim da garantia inválido. Confira o dia, o mês e o ano."),
   observacoes: z.string().optional(),
   observacoesTecnicas: z.string().optional(),
   fotos: z.array(z.string()).max(5, "Máximo de 5 imagens").optional(),
@@ -359,8 +362,8 @@ export const contratoSchema = z.object({
   intervaloMeses: intervaloDaCobranca,
   valorMensal: valorOpcional,
   valorTotal: valorOpcional,
-  dataInicio: z.string({ required_error: "Data de início é obrigatória" }).min(1, "Data de início é obrigatória").refine(diaDoCalendario, "Data de início inválida. Confira o dia, o mês e o ano."),
-  dataFim: z.string().refine(diaDoCalendario, "Data de término inválida. Confira o dia, o mês e o ano.").optional(),
+  dataInicio: z.string({ required_error: "Data de início é obrigatória" }).min(1, "Data de início é obrigatória").refine((v) => diaQueExiste(v), "Data de início inválida. Confira o dia, o mês e o ano."),
+  dataFim: diaOpcional("Data de término inválida. Confira o dia, o mês e o ano."),
   diaVencimento: z.preprocess(
     (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
     z.number().min(1).max(31).optional()
@@ -411,11 +414,11 @@ export const contratoSchema = z.object({
   itens: z.array(z.object({
     servicoId: z.preprocess((v) => (v === "" ? null : v), z.string().min(1).nullable().optional()).transform((v) => v ?? null),
     descricao: z.string().trim().min(1, "Informe a descrição do item.").max(500, "Descrição do item muito longa."),
-    quantidade: z.preprocess((v) => (v === "" || v == null ? 1 : quantidadeDaLinha(Number(v))), z.number().positive("A quantidade tem de ser maior que zero.")),
-    valorUnitario: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().nonnegative("O valor não pode ser negativo.")),
+    quantidade: z.preprocess((v) => (v === "" || v == null ? 1 : quantidadeDaLinha(Number(v))), z.number().positive("A quantidade tem de ser maior que zero.").max(QTD_MAX, MSG_QTD_ALTA)),
+    valorUnitario: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().nonnegative("O valor não pode ser negativo.").max(VALOR_MAX_CONTRATO, MSG_VALOR_ALTO)),
   })).max(100, "No máximo 100 itens.").optional(),
   descontoTipo: z.preprocess((v) => (v === "" ? null : v), z.enum(["VALOR", "PERCENTUAL"]).nullable().optional()),
-  desconto: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().nonnegative("O desconto não pode ser negativo.").nullable().optional()),
+  desconto: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().nonnegative("O desconto não pode ser negativo.").max(VALOR_MAX_CONTRATO, MSG_VALOR_ALTO).nullable().optional()),
   tipoVencimento: z.preprocess((v) => (v === "" || v == null ? null : v), z.nativeEnum(TipoVencimento).nullable()).default(null),
   diasAposVencimento: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).max(365).nullable()).default(null),
   diaFixoMes: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(31).nullable()).default(null),
@@ -452,7 +455,7 @@ export const contratoSchema = z.object({
   descricaoServicos: z.string().max(MAX_DESCRICAO_SERVICOS, `Descrição dos serviços: no máximo ${MAX_DESCRICAO_SERVICOS} caracteres.`).optional().nullable(),
 
   // Responsabilidade técnica
-  artVencimento: z.string().optional().nullable(),
+  artVencimento: diaOpcional("Vencimento da ART inválido. Confira o dia, o mês e o ano.").nullable(),
   /** Anotações 01/12 (D): a ART do cadastro único (undefined = não mexe; null = tira o contrato da ART) */
   artId: z.string().optional().nullable(),
   exibirRTPDF: z.boolean().default(false),
@@ -460,22 +463,22 @@ export const contratoSchema = z.object({
   // Reajuste
   reajusteAtivo: z.boolean().default(false),
   reajusteIndice: z.preprocess((v) => (v === "" || v == null ? null : v), z.nativeEnum(IndiceReajuste).nullable()).default(null),
-  reajustePercentual: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(null),
+  reajustePercentual: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).max(999, "Reajuste: até 999%.").nullable()).default(null),
   reajusteMesAniversario: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(12).nullable()).default(null),
   reajusteExigeAceite: z.boolean().default(false),
   reajusteNotificar: z.boolean().default(false),
-  reajusteNotificarDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(null),
+  reajusteNotificarDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).max(3650, "Informe até 3.650 dias.").nullable()).default(null),
 
   // D5: a multa de rescisão (só a sugestão do Encerrar a usa). Ausente = não mexe; vazio = sem multa
   multaRescisaoTipo: z.preprocess((v) => (v === "" ? null : v), z.enum(["VALOR", "PERCENTUAL"]).nullable()).optional(),
   multaRescisao: z.preprocess((v) => (v === "" ? null : v == null ? v : Number(v)), z.number().nonnegative("A multa não pode ser negativa.").max(99999999, "Multa muito alta.").nullable()).optional(),
 
   // Alertas e renovação
-  alertaDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(30),
+  alertaDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).max(3650, "Informe até 3.650 dias.").nullable()).default(30),
   renovacaoAutomatica: z.boolean().default(false),
-  renovacaoMeses: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).nullable()).default(null),
+  renovacaoMeses: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(600, "Renovação: até 600 meses.").nullable()).default(null),
   notificarClienteRenovacao: z.boolean().default(false),
-  notificarClienteDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(null),
+  notificarClienteDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).max(3650, "Informe até 3.650 dias.").nullable()).default(null),
   alertaEmailCliente: z.boolean().default(false),
 });
 
@@ -508,22 +511,22 @@ export const especialidadesSchema = z.array(z.string().trim().max(60, "Cada espe
 
 export const tecnicoSchema = z.object({
   // Dados pessoais
-  nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).transform(caixaNome),
-  cpf: z.string().min(11, "CPF inválido"),
-  rg: z.string().optional(),
-  dataNascimento: z.string().optional().nullable(),
+  nome: z.string().trim().min(1, "Informe o nome.").min(2, "Nome deve ter pelo menos 2 caracteres").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).transform(caixaNome),
+  cpf: z.string().trim().min(1, "Informe o CPF.").min(11, "CPF inválido").max(20, "CPF inválido"),
+  rg: z.string().max(30, "Use até 30 caracteres").optional(),
+  dataNascimento: diaOpcional("Data de nascimento inválida. Confira o dia, o mês e o ano.").nullable(),
   email: z.string().trim().email("E-mail inválido").optional().or(z.literal("")).transform(caixaEmail),
-  telefone: z.string().min(8, "Telefone inválido"),
-  celular: z.string().optional(),
-  whatsapp: z.string().optional(),
+  telefone: z.string().trim().min(1, "Informe o telefone.").min(8, "Telefone inválido").max(30, "Telefone inválido"),
+  celular: z.string().max(30, "Use até 30 caracteres").optional(),
+  whatsapp: z.string().max(30, "Use até 30 caracteres").optional(),
   avatar: z.string().optional(),
-  endereco: z.string().optional().transform(caixaEndereco),
-  numero: z.string().optional(),
-  complemento: z.string().optional().transform(caixaEndereco),
-  bairro: z.string().optional().transform(caixaEndereco),
-  cidade: z.string().optional().transform(caixaEndereco),
-  estado: z.string().optional(),
-  cep: z.string().optional(),
+  endereco: z.string().max(200, "Use até 200 caracteres").optional().transform(caixaEndereco),
+  numero: z.string().max(40, "Use até 40 caracteres").optional(),
+  complemento: z.string().max(200, "Use até 200 caracteres").optional().transform(caixaEndereco),
+  bairro: z.string().max(200, "Use até 200 caracteres").optional().transform(caixaEndereco),
+  cidade: z.string().max(200, "Use até 200 caracteres").optional().transform(caixaEndereco),
+  estado: z.string().max(30, "Use até 30 caracteres").optional(),
+  cep: z.string().max(15, "Use até 15 caracteres").optional(),
   // Dados profissionais
   cargoId: z.string().optional().nullable(),
   perfilAcessoId: z.string().optional().nullable(),
@@ -532,13 +535,13 @@ export const tecnicoSchema = z.object({
   // Sem padrão: "não veio" é o cadastro rápido/cliente antigo, e a rota tira a equipe do `tipo` (lib/colaborador/funcao)
   tipoEquipe: z.enum(["CAMPO", "ADMINISTRATIVO"]).optional(),
   tipo: z.nativeEnum(TipoTecnico).default(TipoTecnico.TECNICO_CAMPO),
-  crea: z.string().optional(),
+  crea: z.string().max(60, "Use até 60 caracteres").optional(),
   /** Responsável técnico: o título ou a formação que sai com o nome (lib/rt/registro) */
   formacao: z.string().trim().max(80, "A formação pode ter até 80 caracteres").optional(),
   /** Responsável técnico: o RNP (10 dígitos) e a UF do registro; vazio grava nada */
   rnp: rnpSchema.transform((v) => v || undefined),
   registroUf: registroUfSchema.transform((v) => v || undefined),
-  dataAdmissao: z.string().optional().nullable(),
+  dataAdmissao: diaOpcional("Data de admissão inválida. Confira o dia, o mês e o ano.").nullable(),
   // Salário/base NÃO entra aqui: só pela seção "Dados financeiros / Folha" (permissão financeiro.folha)
   jornadaEntrada: z.string().optional(),
   jornadaSaida: z.string().optional(),
@@ -575,8 +578,11 @@ export const tecnicoSchema = z.object({
 
 /** "45.000" é 45 mil km (antes gravava 45): a leitura única de lib/forms/erros */
 const kmOpcional = z.preprocess(
-  (v) => (v === "" || v == null ? null : typeof v === "string" ? numeroDigitado(v) ?? v : v), z.number().int().nonnegative().nullable(),
+  (v) => (v === "" || v == null ? null : typeof v === "string" ? numeroDigitado(v) ?? v : v), z.number().int().nonnegative().max(9_999_999, "Quilometragem alta demais. Confira os números digitados.").nullable(),
 ).optional();
+
+/** O ano com quatro números. A importação já recusava os outros; a tela gravava qualquer texto */
+const anoOpcional = (nome: string) => z.string().trim().refine((v) => !v || (/^\d{4}$/.test(v) && Number(v) >= 1900 && Number(v) <= 2199), `${nome}: informe os quatro números, como 2022.`).optional();
 
 export const veiculoSchema = z.object({
   // 4 ângulos (frente, traseira, laterais) + até 4 "outros"; cada foto já vem reduzida pela tela (~300 KB)
@@ -585,17 +591,17 @@ export const veiculoSchema = z.object({
   placa: z.string().min(1, "Placa é obrigatória").max(10, "Placa inválida"),
   modelo: z.string().min(1, "Modelo é obrigatório").max(NOME_CADASTRO_MAX, MSG_NOME_LONGO),
   marca: z.string().max(NOME_CADASTRO_MAX, MSG_NOME_LONGO).optional(),
-  ano: z.string().optional(),
-  anoModelo: z.string().optional(),
+  ano: anoOpcional("Ano de fabricação"),
+  anoModelo: anoOpcional("Ano modelo"),
   combustivel: z.string().max(30).optional(),
-  cor: z.string().optional(),
+  cor: z.string().max(40, "Use até 40 caracteres").optional(),
   tipo: z.nativeEnum(TipoVeiculo).default(TipoVeiculo.CARRO),
-  chassi: z.string().optional(),
-  renavam: z.string().optional(),
+  chassi: z.string().max(40, "Use até 40 caracteres").optional(),
+  renavam: z.string().max(20, "Use até 20 caracteres").optional(),
   quilometragemAtual: kmOpcional,
   proximaRevisaoKm: kmOpcional,
-  proximaRevisaoData: z.string().optional().nullable(),
-  seguroVencimento: z.string().optional().nullable(),
+  proximaRevisaoData: diaOpcional("Data da próxima revisão inválida. Confira o dia, o mês e o ano.").nullable(),
+  seguroVencimento: diaOpcional("Vencimento do seguro inválido. Confira o dia, o mês e o ano.").nullable(),
   status: z.nativeEnum(StatusVeiculo).default(StatusVeiculo.ATIVO),
   responsavelId: z.string().optional().nullable(),
   equipeId: z.string().optional().nullable(),
@@ -604,7 +610,7 @@ export const veiculoSchema = z.object({
     tipo: z.nativeEnum(TipoDocumentoVeiculo).default(TipoDocumentoVeiculo.OUTRO),
     nome: z.string().min(1),
     arquivoUrl: z.string().optional().nullable(),
-    dataVencimento: z.string().optional().nullable(),
+    dataVencimento: diaOpcional("Vencimento do documento inválido. Confira o dia, o mês e o ano.").nullable(),
   })).default([]),
 });
 
@@ -613,8 +619,8 @@ export const veiculoManutencaoSchema = z.object({
   descricao: z.string().min(1, "Descrição é obrigatória"),
   quilometragem: kmOpcional,
   custo: z.preprocess((v) => (typeof v === "string" && v.trim() ? numeroDigitado(v) ?? v : v), decimalOpcional).optional(),
-  dataRealizacao: z.string().min(1, "Data é obrigatória"),
-  proximaData: z.string().optional().nullable(),
+  dataRealizacao: z.string().min(1, "Data é obrigatória").refine((v) => !v || diaQueExiste(v), "Data da manutenção inválida. Confira o dia, o mês e o ano."),
+  proximaData: diaOpcional("Próxima data inválida. Confira o dia, o mês e o ano.").nullable(),
   proximaKm: kmOpcional,
   anexoUrl: z.string().optional().nullable(),
   /** D-44: a oficina ou a loja (cadastro de fornecedores) */
@@ -697,7 +703,7 @@ export const checklistPreenchidoSchema = z.object({
 // ─────────────────────────────────────────────
 
 /** Estoque E3.3 — um material/peça do snapshot da linha de serviço (regra em lib/orcamentos/materiais.ts) */
-const numeroNaoNegativo = (msg: string) => z.preprocess((v) => (v === "" || v == null ? 0 : typeof v === "string" ? Number(v.trim().replace(",", ".")) : Number(v)), z.number({ invalid_type_error: msg }).nonnegative(msg));
+const numeroNaoNegativo = (msg: string) => z.preprocess((v) => (v === "" || v == null ? 0 : typeof v === "string" ? Number(v.trim().replace(",", ".")) : Number(v)), z.number({ invalid_type_error: msg }).nonnegative(msg).max(QTD_MAX, "Número alto demais no material. Confira o que foi digitado."));
 export const materialOrcamentoSchema = z.object({
   id: z.string().optional().nullable(),
   produtoId: z.string().max(40).optional().nullable(),
@@ -746,16 +752,16 @@ export const orcamentoItemSchema = z.object({
   descricao: z.string().min(1, "Descrição é obrigatória"),
   quantidade: z.preprocess(
     (v) => (v === "" || v == null ? 1 : quantidadeDaLinha(Number(v))),
-    z.number().positive("Quantidade deve ser > 0")
+    z.number().positive("Quantidade deve ser > 0").max(QTD_MAX, MSG_QTD_ALTA)
   ),
   valorUnitario: z.preprocess(
     (v) => (v === "" || v == null ? 0 : Number(v)),
-    z.number().nonnegative("Valor não pode ser negativo")
+    z.number().nonnegative("Valor não pode ser negativo").max(VALOR_MAX, MSG_VALOR_ALTO)
   ),
   /** Total da linha como foi digitado (o total manda); o servidor confere com unitário × qtd */
   valorTotal: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(v)),
-    z.number().nonnegative("Valor não pode ser negativo").optional()
+    z.number().nonnegative("Valor não pode ser negativo").max(VALOR_MAX, MSG_VALOR_ALTO).optional()
   ),
   observacao: z.string().optional().nullable(),
   /** E3.3 (só serviços): o snapshot dos materiais da linha; o total digitado na mão vale quando `valorManual` */
@@ -766,7 +772,7 @@ export const orcamentoItemSchema = z.object({
 
 const descontoGrupo = z.preprocess(
   (v) => (v === "" || v == null ? undefined : Number(v)),
-  z.number().nonnegative("Desconto não pode ser negativo").optional()
+  z.number().nonnegative("Desconto não pode ser negativo").max(VALOR_MAX, "Desconto alto demais. Confira os números digitados.").optional()
 );
 
 const intOpcional = (min: number, max: number) =>
@@ -793,10 +799,10 @@ export const orcamentoSchema = z.object({
   contatoClienteId: z.string().optional().nullable(),
   descricao: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
-  validadeEm: z.string().optional().nullable(),
+  validadeEm: diaOpcional("Validade do orçamento inválida. Confira o dia, o mês e o ano.").nullable(),
   desconto: z.preprocess(
     (v) => (v === "" || v == null ? 0 : Number(v)),
-    z.number().nonnegative("Desconto não pode ser negativo")
+    z.number().nonnegative("Desconto não pode ser negativo").max(VALOR_MAX, "Desconto alto demais. Confira os números digitados.")
   ).default(0),
   tipoDesconto: z.nativeEnum(TipoDesconto).default(TipoDesconto.VALOR),
   // Desconto de cada grupo (R$ ou %). Sem eles, o `desconto` geral acima (formato antigo) é repartido.
@@ -806,8 +812,8 @@ export const orcamentoSchema = z.object({
   tipoDescontoProdutos: z.nativeEnum(TipoDesconto).default(TipoDesconto.VALOR),
   /** Na edição: trocar a alíquota de ISS congelada no orçamento pela atual da empresa */
   atualizarIss: z.boolean().default(false),
-  servicos: z.array(orcamentoItemSchema).default([]),
-  produtos: z.array(orcamentoItemSchema).default([]),
+  servicos: z.array(orcamentoItemSchema).default([]).refine((l) => somaCabe(l.map((i) => ({ quantidade: i.quantidade, valor: i.valorUnitario }))), MSG_TOTAL_ALTO),
+  produtos: z.array(orcamentoItemSchema).default([]).refine((l) => somaCabe(l.map((i) => ({ quantidade: i.quantidade, valor: i.valorUnitario }))), MSG_TOTAL_ALTO),
   ordensServicoIds: z.array(z.string()).default([]),
   /** Motivo de alterar o preço que veio da tabela de preço do cliente (lib/precos/trava-tabela; vai para a trilha) */
   motivoPrecoTabela: z.string().trim().max(300).optional().nullable(),
@@ -830,7 +836,7 @@ export const orcamentoSchema = z.object({
   ).default(null),
   intervaloContrato: intervaloDaCobranca,
   diaExecucao: intOpcional(1, 31),
-  dataInicioContrato: z.string().optional().nullable(),
+  dataInicioContrato: diaOpcional("Início do contrato inválido. Confira o dia, o mês e o ano.").nullable(),
   vigenciaMeses: intOpcional(1, 120),
   condicaoPagamento: z.string().optional().nullable(),
   // Venda recorrente (como no CA): dia da geração 1 a 30 ou 31 = último dia do mês; vencer sempre no dia (vazio = no da geração)
@@ -909,6 +915,8 @@ export const MSG_FATURA_ALTA_DEMAIS = "O total da fatura passa do limite: confir
 /** Em centavos, com o meio para cima como o banco (1,125 → 1,13; sem o EPSILON, 1,125 × 100 vira 112,4999…) */
 const centavosDaFatura = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
+const aliquotaOpcional = z.preprocess((v) => (v === "" || v == null || Number.isNaN(v) ? null : Number(v)), z.number().nonnegative("Não pode ser negativo").max(100, "A alíquota vai até 100%.").nullable());
+
 export const medicaoItemSchema = z.object({
   /** O id do item que já estava na fatura (na edição): o servidor guarda os vínculos dele (OS, orçamento, material) */
   id: z.string().max(64).optional(),
@@ -929,11 +937,11 @@ export const medicaoItemSchema = z.object({
     z.number().finite("Valor inválido.").nonnegative("Valor não pode ser negativo").max(MAX_VALOR_FATURA, "Valor alto demais.")
   ),
   codigoMunicipal: z.string().optional().nullable(),
-  aliquotaISS: decimalOpcional.optional(),
-  aliquotaPIS: decimalOpcional.optional(),
-  aliquotaCOFINS: decimalOpcional.optional(),
-  aliquotaCSLL: decimalOpcional.optional(),
-  aliquotaIR: decimalOpcional.optional(),
+  aliquotaISS: aliquotaOpcional.optional(),
+  aliquotaPIS: aliquotaOpcional.optional(),
+  aliquotaCOFINS: aliquotaOpcional.optional(),
+  aliquotaCSLL: aliquotaOpcional.optional(),
+  aliquotaIR: aliquotaOpcional.optional(),
   observacao: z.string().optional().nullable(),
 });
 
@@ -956,11 +964,11 @@ export const medicaoSchema = z.object({
   observacao: z.string().optional().nullable(),
   descontoValor: z.preprocess(
     (v) => (v === "" || v == null ? 0 : Number(v)),
-    z.number().nonnegative()
+    z.number().nonnegative("Desconto não pode ser negativo").max(VALOR_MAX, "Desconto alto demais. Confira os números digitados.")
   ).default(0),
   descontoPercent: z.preprocess(
     (v) => (v === "" || v == null ? 0 : Number(v)),
-    z.number().nonnegative().max(100)
+    z.number().nonnegative("Desconto não pode ser negativo").max(100, "O desconto vai até 100%.")
   ).default(0),
   // VF-24: a fatura tem ao menos um item, como a tela já exige (antes a API gravava fatura de R$ 0,00 sem nada)
   itens: z.array(medicaoItemSchema).min(1, MSG_FATURA_SEM_ITENS).default([])
@@ -993,7 +1001,7 @@ export const acaoMedicaoSchema = z.object({
   contaBancariaId: z.string().optional().nullable(),
   valorPago: z.preprocess(
     (v) => (v === "" || v == null ? null : Number(v)),
-    z.number().nonnegative().nullable()
+    z.number().nonnegative().max(VALOR_MAX, MSG_VALOR_ALTO).nullable()
   ).optional(),
   /** CANCELAR com NFS-e autorizada: quem cancela confirma que a nota já foi cancelada na prefeitura */
   notaCancelada: z.boolean().optional(),
@@ -1140,10 +1148,10 @@ export const pagamentoContaPagarSchema = z.object({
   comprovante: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
   /** D11: a diferença acima do saldo, confirmada na tela como juros ou multa (o servidor confere) */
-  jurosMulta: z.number().min(0).optional().nullable(),
+  jurosMulta: z.number().min(0).max(VALOR_MAX, MSG_VALOR_ALTO).optional().nullable(),
   /** PR D: a parte de `jurosMulta` que é multa, e o desconto do fornecedor na quitação (o servidor confere) */
-  multa: z.number().min(0).optional().nullable(),
-  desconto: z.number().min(0).optional().nullable(),
+  multa: z.number().min(0).max(VALOR_MAX, MSG_VALOR_ALTO).optional().nullable(),
+  desconto: z.number().min(0).max(VALOR_MAX, MSG_VALOR_ALTO).optional().nullable(),
   /** Outro lançamento igual de propósito (lib/ao-mesmo-tempo/repetida) */
   confirmarRepetida: z.boolean().optional(),
 });
@@ -1194,12 +1202,12 @@ export const pedidoCompraItemSchema = z.object({
   descricao: z.string().trim().min(1, "Descrição é obrigatória"),
   quantidade: z.preprocess(
     (v) => (v === "" || v == null ? 1 : Number(v)),
-    z.number().positive("Quantidade deve ser > 0")
+    z.number().positive("Quantidade deve ser > 0").max(QTD_MAX, MSG_QTD_ALTA)
   ),
   unidade: z.string().trim().min(1).default("un"),
   valorEstimado: z.preprocess(
     (v) => (v === "" || v == null ? null : Number(v)),
-    z.number().nonnegative().nullable()
+    z.number().nonnegative("Valor não pode ser negativo").max(VALOR_MAX, MSG_VALOR_ALTO).nullable()
   ).optional(),
   observacao: z.string().optional().nullable(),
 });
@@ -1210,7 +1218,8 @@ const pedidoCompraCampos = {
   fornecedorId: z.string().optional().nullable(),
   prazoNecessario: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
-  itens: z.array(pedidoCompraItemSchema).min(1, "Adicione ao menos um item"),
+  itens: z.array(pedidoCompraItemSchema).min(1, "Adicione ao menos um item")
+    .refine((l) => somaCabe(l.map((i) => ({ quantidade: i.quantidade, valor: i.valorEstimado }))), MSG_TOTAL_ALTO),
   // Nova compra (tela da compra): tipo, movimento, datas, classificação, custos e pagamento. Sem `movimento`, nada muda
   ...camposCompra,
 };
@@ -1255,7 +1264,7 @@ export const tabelaPrecoItemSchema = z.object({
   tipoPreco: z.nativeEnum(TipoPrecoTabela).default(TipoPrecoTabela.VALOR_FIXO),
   valorFixo: z.preprocess(
     (v) => (v === "" || v == null ? null : Number(v)),
-    z.number().nonnegative().nullable()
+    z.number().nonnegative().max(VALOR_MAX, MSG_VALOR_ALTO).nullable()
   ).optional(),
   descontoPercent: z.preprocess(
     (v) => (v === "" || v == null ? null : Number(v)),
@@ -1292,7 +1301,7 @@ export const relatorioSchema = z.object({
   ),
   valorFinanceiro: z.preprocess(
     (v) => (v === "" || v == null ? null : Number(v)),
-    z.number().nonnegative().nullable()
+    z.number().nonnegative().max(VALOR_MAX, MSG_VALOR_ALTO).nullable()
   ).optional(),
   observacao: z.string().optional().nullable(),
 });

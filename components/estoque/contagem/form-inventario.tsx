@@ -30,14 +30,14 @@ const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5
 const LISTA = "/estoque/contagens";
 const chaveLocal = (l: LocalInventario) => `${l.tipo}:${l.id}`;
 
-export function FormInventario({ planilha, locais, categorias, pessoas, usuarioId }: { planilha: boolean; locais: LocalInventario[]; categorias: Opcao[]; pessoas: Opcao[]; usuarioId: string }) {
+export function FormInventario({ planilha, locais, categorias, pessoas, usuarioId, veiculoInicial }: { planilha: boolean; veiculoInicial?: string; locais: LocalInventario[]; categorias: Opcao[]; pessoas: Opcao[]; usuarioId: string }) {
   const router = useRouter();
   const tela = useTelaCheia();
   const erros = useErrosDoFormulario();
   const [passo, setPasso] = useState(0);
   const [descricao, setDescricao] = useState("");
   const [data, setData] = useState(chaveHojeBR());
-  const [localChave, setLocal] = useState(chaveLocal(locais[0]));
+  const [localChave, setLocal] = useState(chaveLocal(locais.find((l) => l.tipo === "VEICULO" && l.id === veiculoInicial) ?? locais[0]));
   const [responsavelId, setResponsavel] = useState(pessoas.some((p) => p.id === usuarioId) ? usuarioId : "");
   const [observacao, setObservacao] = useState("");
   const [produtos, setProdutos] = useState<Map<string, ProdutoEscolhido>>(new Map());
