@@ -100,6 +100,19 @@ describe("Precisa da sua atenção (Painel operacional)", () => {
     expect($('[data-cartao="solicitacoes"]')).toBeNull();
   });
 
+  it("o urgente do dia só aparece quando existe, e cada número abre a lista da mesma regra", () => {
+    const urgente = { naoIniciadas: 3, prazoHoje: 2, paradas: { total: 4, motivos: [{ motivo: "Sem acesso", quantidade: 1 }, { motivo: "Falta de peça/material", quantidade: 3 }] }, esperando: { total: 1, conversaId: "c1" } };
+    render(createElement(SecaoAtencao, { d: { ...D, ...urgente }, verSolicitacoes: true }));
+    expect([...caixa.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["atrasadas", "nao-iniciadas", "paradas", "esperando", "prazo-hoje", "solicitacoes"]);
+    expect(href('[data-numero-painel="nao-iniciadas"]')).toBe("/atividades?passouHorario=1&sort=agendamento&dir=asc");
+    expect(href('[data-numero-painel="paradas"]')).toBe("/atividades?pendencia=impedimento&arquivadas=1");
+    expect(href('[data-numero-painel="prazo-hoje"]')).toBe("/ordens?prazo=hoje&periodo=todos");
+    expect(href('[data-numero-painel="esperando"]')).toBe("/atendimento?c=c1");
+    expect(txt($('[data-cartao="paradas"]'))).toBe("4 Atividades paradas Falta de peça/material: 3 · Sem acesso: 1");
+    render(createElement(SecaoAtencao, { d: { ...D, naoIniciadas: 0, prazoHoje: 0, paradas: { total: 0, motivos: [] }, esperando: { total: 0, conversaId: null } }, verSolicitacoes: true }));
+    expect(caixa.querySelectorAll("[data-cartao]")).toHaveLength(2);
+  });
+
   it("os textos: singular e plural; só os canais com alguma solicitação", () => {
     expect(textoMaiorAtraso(1)).toBe("Maior atraso: 1 dia");
     expect(textoOrigens({ portal: 0, whatsapp: 4 })).toBe("4 do WhatsApp");
@@ -335,6 +348,11 @@ describe("Equipe hoje", () => {
     expect(txt(l2.querySelector("td:last-child"))).toBe("sem horário");
     expect(txt(l2.querySelectorAll("td")[1])).toBe("—");
     expect(txt($("p a"))).toBe("+ 2 na agenda");
+  });
+
+  it("o técnico com visita na mão e o app calado: há quanto tempo está sem sinal, na tabela e no cartão", () => {
+    render(createElement(SecaoEquipe, { d: { total: 1, outros: 0, linhas: [linha({ semSinal: "Sem sinal há 1 h 20 min" })] } } as any));
+    expect([...caixa.querySelectorAll("[data-sem-sinal]")].map((x) => txt(x))).toEqual(["Sem sinal há 1 h 20 min", "Sem sinal há 1 h 20 min"]);
   });
 
   it("sem atividade hoje: uma linha só", () => {

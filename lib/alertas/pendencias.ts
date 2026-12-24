@@ -182,7 +182,7 @@ export const ROTULO_AREA: Record<AreaPendencia, string> = {
 
 /** Atendimento WhatsApp: uma conversa só abre ela; várias, a tela de Atendimento no filtro "Em alarme" */
 export const URL_ALARMES_WHATSAPP = "/atendimento?filtro=alarmes";
-const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista(valor, id ?? null, (c) => `/atendimento?c=${encodeURIComponent(c)}`, URL_ALARMES_WHATSAPP);
+export const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista(valor, id ?? null, (c) => `/atendimento?c=${encodeURIComponent(c)}`, URL_ALARMES_WHATSAPP);
 /** Um registro só e o id dele: abre o registro; senão, a lista filtrada */
 const umOuLista = (valor: number, id: string | null, registro: (id: string) => string, lista: string) =>
   valor === 1 && id ? registro(id) : lista;

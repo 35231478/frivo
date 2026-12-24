@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao } from "@/components/dashboard/ui";
 import { LadosReceberPagar } from "@/components/dashboard/receber-pagar";
@@ -9,9 +10,11 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
-  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber,
+  textoMaiorAtraso, textoMotivos, textoOrigens,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
+import { hrefConversa } from "@/lib/alertas/pendencias";
 import { ladoVisivel, type LadoPainel } from "@/lib/dashboard/preferencia-painel";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -79,18 +82,36 @@ export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos =
   );
 }
 
+/** As colunas no computador, conforme quantos cartões há (no celular, sempre dois por linha) */
+const COLUNAS_ATENCAO: Record<number, string> = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-3 xl:grid-cols-6" };
+
 /**
  * "Precisa da sua atenção" (o topo do Painel operacional, como o Início do Field): as atividades atrasadas, com o
- * maior atraso, e as solicitações aguardando triagem, com a origem. Cada número abre a lista filtrada.
+ * maior atraso, e as solicitações aguardando triagem, com a origem. O que é urgente no dia (visita não iniciada, parada,
+ * prazo que vence hoje, cliente sem resposta) só aparece quando existe: numa tela olhada de longe, cartão novo chama a vista.
+ * Cada número abre a lista filtrada.
  */
-export function SecaoAtencao({ d, verSolicitacoes }: { d: DadosBloco["atencao"]; verSolicitacoes: boolean }) {
+type Atencao = DadosBloco["atencao"];
+type AtencaoDeSempre = Pick<Atencao, "atrasadas" | "maiorAtraso" | "solicitacoes" | "origem">;
+export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Partial<Omit<Atencao, keyof AtencaoDeSempre>>; verSolicitacoes: boolean }) {
+  const n = (v: number) => v.toLocaleString("pt-BR");
+  const paradas = d.paradas?.total ?? 0, naoIniciadas = d.naoIniciadas ?? 0, prazoHoje = d.prazoHoje ?? 0, esperando = d.esperando?.total ?? 0;
+  const cartoes = 1 + Number(verSolicitacoes) + [naoIniciadas, paradas, prazoHoje, esperando].filter(Boolean).length;
   return (
     <section aria-labelledby="secao-atencao" data-bloco="atencao">
       <TituloSecao id="atencao" titulo="Precisa da sua atenção" />
-      <div className={verSolicitacoes ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+      <div className={cn("grid gap-3", cartoes === 1 ? "grid-cols-1" : "grid-cols-2", COLUNAS_ATENCAO[cartoes])}>
         <CartaoNumero id="atrasadas" valor={d.atrasadas.toLocaleString("pt-BR")} href={HREF_ATIVIDADES_ATRASADAS}
           rotulo={d.atrasadas === 1 ? "Atividade atrasada" : "Atividades atrasadas"} tom={d.atrasadas > 0 ? "saida" : "neutro"}
           extra={d.atrasadas > 0 ? textoMaiorAtraso(d.maiorAtraso) : "Nenhuma atividade fora do prazo"} />
+        {naoIniciadas > 0 && <CartaoNumero id="nao-iniciadas" valor={n(naoIniciadas)} href={HREF_NAO_INICIADAS} tom="saida"
+          rotulo={naoIniciadas === 1 ? "Não iniciada no horário" : "Não iniciadas no horário"} extra="Agendadas para hoje, com a hora já passada" />}
+        {paradas > 0 && <CartaoNumero id="paradas" valor={n(paradas)} href={HREF_PARADAS} tom="saida"
+          rotulo={paradas === 1 ? "Atividade parada" : "Atividades paradas"} extra={textoMotivos(d.paradas!.motivos)} />}
+        {esperando > 0 && <CartaoNumero id="esperando" valor={n(esperando)} href={hrefConversa(esperando, d.esperando?.conversaId)} tom="saida"
+          rotulo={esperando === 1 ? "Cliente esperando resposta" : "Clientes esperando resposta"} extra="WhatsApp sem resposta no prazo" />}
+        {prazoHoje > 0 && <CartaoNumero id="prazo-hoje" valor={n(prazoHoje)} href={HREF_PRAZO_HOJE} tom="atencao"
+          rotulo="OS com prazo hoje" extra="Ainda não concluídas" />}
         {verSolicitacoes && (
           <CartaoNumero id="solicitacoes" valor={d.solicitacoes.toLocaleString("pt-BR")} href={HREF_SOLICITACOES}
             rotulo={d.solicitacoes === 1 ? "Solicitação aguardando triagem" : "Solicitações aguardando triagem"}
@@ -187,6 +208,7 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                   </span>
                   {l.atual && <span className="block mt-0.5 text-ink break-words"><span className="tabular-nums text-ink-muted">{l.atual.numero}</span> {l.atual.cliente}</span>}
                   {horario && <span className="block text-xs text-ink-muted tabular-nums">{horario}</span>}
+                  {l.semSinal && <span className="block text-xs font-medium text-atencao tabular-nums" data-sem-sinal>{l.semSinal}</span>}
                 </>
               );
               return (
@@ -211,7 +233,10 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                 const horario = l.atual ? (l.atual.emAndamento ? `em execução${l.atual.hora ? ` desde ${l.atual.hora}` : ""}` : l.atual.hora ?? "sem horário") : "—";
                 return (
                   <tr key={l.chave} data-linha-equipe={l.chave}>
-                    <td className="px-5 py-2.5 text-ink max-sm:pr-2">{l.nome}</td>
+                    <td className="px-5 py-2.5 text-ink max-sm:pr-2">
+                      {l.nome}
+                      {l.semSinal && <span className="block text-xs font-medium text-atencao tabular-nums" data-sem-sinal>{l.semSinal}</span>}
+                    </td>
                     <td className="px-3 py-2.5 text-ink-muted whitespace-nowrap max-sm:hidden">{l.equipe ?? "—"}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink">{l.concluidas}/{l.total}</td>
                     <td className="px-3 py-2.5 min-w-0 max-w-[9rem] sm:max-w-[16rem] max-sm:pr-5 max-sm:[&_a]:whitespace-normal max-sm:[&_a>span]:block">

@@ -28,9 +28,9 @@ export function TituloSecao({ id, titulo, acao }: { id: string; titulo: string; 
 /** O cartão branco de um número: o valor grande e centrado, o rótulo embaixo e, opcional, uma linha a mais */
 export function CartaoNumero({ id, valor, rotulo, href, extra, tom = "neutro" }: {
   id: string; valor: React.ReactNode; rotulo: string; href?: string; extra?: React.ReactNode;
-  tom?: "neutro" | "entrada" | "saida";
+  tom?: "neutro" | "entrada" | "saida" | "atencao";
 }) {
-  const cor = tom === "entrada" ? "text-ok" : tom === "saida" ? "text-atrasado" : "text-ink";
+  const cor = tom === "entrada" ? "text-ok" : tom === "saida" ? "text-atrasado" : tom === "atencao" ? "text-atencao" : "text-ink";
   const numero = (
     <>
       <span className={cn("block font-display font-medium tracking-tight leading-none text-[22px] sm:text-[28px]", cor)}>{valor}</span>
