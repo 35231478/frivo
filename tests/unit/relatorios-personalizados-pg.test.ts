@@ -201,6 +201,23 @@ describe.skipIf(!URL_PG)("relatório personalizado pelas rotas (PostgreSQL real)
     expect((await excluir(r.corpo.id)).status).toBe(200);
   });
 
+  it("a barra Editar lê o personalizado: o nome e se pode alterar; de outra empresa ou sem a permissão do relatório, 404", async () => {
+    logar("uA", FLUXO);
+    const r = await criar({ nome: "DRE da obra", url: `${DRE}?centro=c1`, periodoAtual: false });
+    expect(r.status).toBe(201);
+    const ler = async () => { const x = await um.GET(req("GET"), { params: Promise.resolve({ id: r.corpo.id }) }); return [x.status, (await x.json()).personalizado]; };
+    expect(await ler()).toEqual([200, { id: r.corpo.id, nome: "DRE da obra", periodoAtual: false, podeAlterar: true }]);
+    expect((await listar()).find((l) => l.id === r.corpo.id).href).toBe(`${DRE}?centro=c1&personalizado=${r.corpo.id}`);
+    logar("uB", FLUXO);
+    expect((await ler())[1]).toMatchObject({ podeAlterar: false });
+    logar("uB", SO_RECEBER);
+    expect(await ler()).toEqual([404, undefined]);
+    logar("uX", FLUXO, "OPERADOR", "e2");
+    expect(await ler()).toEqual([404, undefined]);
+    logar("uA", FLUXO);
+    expect((await excluir(r.corpo.id)).status).toBe(200);
+  });
+
   it("sem sessão: 401", async () => {
     sessao.atual = null;
     expect((await lista.GET()).status).toBe(401);

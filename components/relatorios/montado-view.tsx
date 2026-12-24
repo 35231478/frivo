@@ -22,6 +22,7 @@ import {
   type QuadroMontado, type Receita,
 } from "@/lib/relatorios/montador";
 import { API_MONTADO, ROTULO_BASE, URL_MONTADO, type ModeloRelatorio } from "@/lib/relatorios/modelos";
+import { corDoDestaque, numeroFormatado } from "@/lib/relatorios/formato";
 import type { Base } from "@/lib/relatorios/fontes";
 import { SemResultado } from "@/components/ui/sem-dado";
 
@@ -41,13 +42,16 @@ export interface MontadoViewProps {
 }
 
 /** O valor de uma célula como a tela mostra */
-export function textoDaCelula(v: string | number | null, tipo: ColunaMontada["tipo"]): string {
+export function textoDaCelula(v: string | number | null, tipo: ColunaMontada["tipo"], formato?: ColunaMontada["formato"]): string {
   if (v === null || v === "") return "";
   if (typeof v === "string") return tipo === "data" ? dataCurta(v) : tipo === "mes" ? mesCurto(v) : v;
+  if (formato && (tipo === "valor" || tipo === "numero" || tipo === "percentual")) return numeroFormatado(v, tipo, formato);
   if (tipo === "percentual") return `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
   if (tipo === "numero") return v.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
   return valorSemMoeda(v);
 }
+/** O destaque do Formatar: a cor do texto e do fundo (não só a cor da letra) */
+const COR_DESTAQUE = { vermelho: "bg-atrasado-claro text-atrasado-texto", verde: "bg-ok-claro text-ok-texto", amarelo: "bg-atencao-claro text-atencao-texto" } as const;
 const ehTexto = (c: ColunaMontada) => c.tipo === "texto" || c.tipo === "data" || c.tipo === "mes";
 const todasAsChaves = (linhas: readonly LinhaMontada[]): string[] => linhas.flatMap((l) => (l.filhas ? [l.chave, ...todasAsChaves(l.filhas)] : []));
 const celula = "px-3 py-2 border-l border-surface-border whitespace-nowrap";
@@ -99,12 +103,12 @@ export function MontadoView({ modelo, base, campos, receita, periodo, filtros, q
   };
   const ariaOrdem = (id: string) => (receita.ordem?.campo === id ? { "aria-sort": receita.ordem.dir === "asc" ? "ascending" as const : "descending" as const } : {});
 
-  const valores = (l: { celulas: (string | number | null)[]; href?: string | null }, desde: number) => quadro.colunas.slice(desde).map((c, i) => {
-    const v = l.celulas[i + desde];
+  const valores = (l: { celulas: (string | number | null)[]; href?: string | null }, desde: number, total = false) => quadro.colunas.slice(desde).map((c, i) => {
+    const v = l.celulas[i + desde], destaque = total ? null : corDoDestaque(v, c.formato);
     return (
-      <td key={c.id} className={cn(celula, ehTexto(c) ? "text-left max-w-[18rem] truncate" : "text-right tabular-nums", typeof v === "number" && v < 0 && "text-atrasado")}
-        title={typeof v === "string" && c.tipo === "texto" && v.length > 28 ? v : undefined} data-coluna={c.id}>
-        {textoDaCelula(v, c.tipo)}
+      <td key={c.id} className={cn(celula, ehTexto(c) ? "text-left max-w-[18rem] truncate" : "text-right tabular-nums", typeof v === "number" && v < 0 && "text-atrasado", destaque && cn("font-medium", COR_DESTAQUE[destaque]))}
+        title={typeof v === "string" && c.tipo === "texto" && v.length > 28 ? v : undefined} data-coluna={c.id} data-destaque={destaque ?? undefined}>
+        {textoDaCelula(v, c.tipo, c.formato)}
       </td>
     );
   });
@@ -186,7 +190,7 @@ export function MontadoView({ modelo, base, campos, receita, periodo, filtros, q
               {quadro.total && (
                 <tr className="border-t-2 border-surface-border bg-surface-alt font-semibold" data-linha-montada="total">
                   <th scope="row" className={cn(PRIMEIRA_PRESA, "bg-surface-alt px-3 py-2 text-left text-ink")}>Total{!agrupado && ` (${quadro.registros.toLocaleString("pt-BR")})`}</th>
-                  {valores({ celulas: quadro.total }, agrupado ? 0 : 1)}
+                  {valores({ celulas: quadro.total }, agrupado ? 0 : 1, true)}
                 </tr>
               )}
             </tbody>

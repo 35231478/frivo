@@ -1304,7 +1304,8 @@ const centrosCusto: RegrasCadastro = {
     const nt = pl(notas, "nota de compra ainda não lançada", "notas de compra ainda não lançadas");
     if (notas) avisos.push(`Está em ${nt}: o lançamento pode seguir assim ou o centro pode ser trocado antes.`);
     if (orcamentos) avisos.push(`É o centro de ${pl(orcamentos, "orçamento", "orçamentos")}: a fatura segue com ele.`);
-    if (pedidos) avisos.push(`É o centro de ${pl(pedidos, "pedido de compra em andamento", "pedidos de compra em andamento")}: a conta a pagar segue com ele.`);
+    const pd = pl(pedidos, "pedido de compra em andamento", "pedidos de compra em andamento");
+    if (pedidos) avisos.push(`É o centro de ${pd}: a conta a pagar segue com ele.`);
     const catalogo = [produtos ? pl(produtos, "produto", "produtos") : "", servicos ? pl(servicos, "serviço", "serviços") : ""].filter(Boolean).join(" e ");
     if (catalogo) avisos.push(`Está no cadastro de ${catalogo}.`);
     return {
@@ -1318,7 +1319,7 @@ const centrosCusto: RegrasCadastro = {
         { rotulo: pl(fornecedores, "fornecedor (padrão)", "fornecedores (padrão)"), total: fornecedores },
         { rotulo: pl(notas, "nota não lançada", "notas não lançadas"), total: notas },
         { rotulo: pl(orcamentos, "orçamento", "orçamentos"), total: orcamentos },
-        { rotulo: pl(pedidos, "pedido de compra em andamento", "pedidos de compra em andamento"), total: pedidos },
+        { rotulo: pd, total: pedidos },
         { rotulo: pl(produtos, "produto", "produtos"), total: produtos },
         { rotulo: pl(servicos, "serviço", "serviços"), total: servicos },
       ],
