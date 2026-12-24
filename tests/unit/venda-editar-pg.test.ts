@@ -282,10 +282,10 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     const id = await vendaAprovada();
     const impacto = async () => (await chamar("orcamentos/[id]/impacto", "GET", { id })).json;
     const cli = (await prisma.orcamento.findUniqueOrThrow({ where: { id } })).clienteId!;
-    const obra = await prisma.projeto.create({ data: { empresaId: "e1", numero: "OBR-77", nome: "Obra", clienteId: cli, orcamentoId: id } as any });
-    await prisma.contaReceber.create({ data: { empresaId: "e1", numero: "CR-OBR-77", clienteId: cli, projetoId: obra.id, descricao: "Parcela da obra", valor: 100, vencimento: new Date("2026-12-30T12:00:00Z") } as any });
+    const obra = await prisma.projeto.create({ data: { empresaId: "e1", numero: "OBR-77", titulo: "Obra", clienteId: cli, orcamentoId: id } as any });
+    await prisma.contaReceber.create({ data: { empresaId: "e1", numero: "CR-OBR-77", clienteId: cli, projetoId: obra.id, descricao: "Parcela da obra", valor: 100, dataVencimento: new Date("2026-12-30T12:00:00Z") } as any });
     expect((await impacto()).obstaculos).toContainEqual({ texto: "Obra OBR-77 cobra este orçamento", acao: "Abrir a obra", href: `/projetos/${obra.id}?aba=financeiro`, modulo: "projetos" });
-    await prisma.contrato.create({ data: { empresaId: "e1", numero: "CT-77", clienteId: cli, origemOrcamentoId: id, dataInicio: new Date("2026-12-01T12:00:00Z") } as any });
+    await prisma.contrato.create({ data: { empresaId: "e1", numero: "CT-77", tipo: "MANUTENCAO_PREVENTIVA", clienteId: cli, origemOrcamentoId: id, dataInicio: new Date("2026-12-01T12:00:00Z") } as any });
     const com = await impacto();
     expect(com.bloqueio).toContain("CT-77");
     expect(com.obstaculos).toEqual([]);
