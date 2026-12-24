@@ -45,14 +45,14 @@ const vendidoEm = (o: { dataVenda: Date | null; assinadoEm: Date | null }) => (o
 
 async function lerOrcamentos(ctx: ContextoRelatorio, lista: ListaOrcamento, em: string | null): Promise<OrcamentoLido[]> {
   const { clienteId, periodo } = ctx.filtros;
-  // As despesas aparecem na aba Despesas, que não tem o filtro Vendedor
-  const vendedorId = lista === "orc-despesas" ? null : ctx.filtros.vendedorId;
+  // As despesas aparecem na aba Despesas, que não tem os filtros Vendedor, Localização e Situação
+  const { vendedorId, unidadeId, situacao } = lista === "orc-despesas" ? { vendedorId: null, unidadeId: null, situacao: null } : ctx.filtros;
   const faixa = faixaCortada(em, faixaDoPeriodo(periodo));
   const recusados = lista === "orc-recusados";
   const lidos = await lerListaInteira((j) => prisma.orcamento.findMany({
     where: {
       AND: [
-        { empresaId: ctx.empresaId, ...(clienteId && { clienteId }), ...(vendedorId && { vendedorId }) },
+        { empresaId: ctx.empresaId, ...(clienteId && { clienteId }), ...(vendedorId && { vendedorId }), ...(unidadeId && { unidadeId }) }, situacao ? { status: situacao } : {},
         filtroOrcamentos(ctx.quem), ctx.soTecnicoId ? { vendedorId: ctx.quem.id ?? "" } : {},
         recusados ? { status: "REPROVADO" } : { status: { in: ["APROVADO", "CONVERTIDA"] } },
         respondidoEm(recusados ? "recusadoEm" : "assinadoEm", faixa),

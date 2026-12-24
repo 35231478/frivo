@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardPlus, FileSignature, FileText, Link2, Loader2, MessageSquareWarning, Paperclip, Unlink } from "lucide-react";
+import { Check, ClipboardPlus, FileSignature, FileText, Link2, Loader2, MessageSquareWarning, Paperclip, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { FormField } from "@/components/ui/form-field";
@@ -14,6 +14,8 @@ import { formatarData, LABELS_PRIORIDADE, LABELS_STATUS_ORCAMENTO, LABELS_STATUS
 import { MAX_MIDIAS_NA_OS, dataDaOsNaConversa, faltaNoFormulario } from "@/lib/whatsapp/os";
 import type { MidiaTela, OpcoesOs, PainelOs, VinculoTela } from "@/lib/whatsapp/os-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { hrefAceitarSolicitacao } from "@/lib/solicitacoes";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const Titulo = ({ children }: { children: React.ReactNode }) => (
@@ -28,8 +30,8 @@ type Formulario = { tipo: "abrir" } | { tipo: "vincular" } | { tipo: "anexar"; v
 /**
  * ATENDIMENTO WHATSAPP — da conversa para a OS, no painel direito (abaixo do cliente):
  *  - as OS e os orçamentos ligados à conversa, com o atalho para cada um;
- *  - "Abrir OS": a Solicitação do cliente, como o portal e o QR Code (o "Aceitar" da caixa de Solicitações agenda),
- *    com a descrição já preenchida e as fotos e documentos escolhidos da conversa;
+ *  - "Abrir OS": a Solicitação do cliente, como o portal e o QR Code, com a descrição já preenchida e as
+ *    fotos e documentos escolhidos da conversa; ainda pendente, "Aceitar e agendar" abre o aceite dela;
  *  - "Vincular a uma OS" do cliente, "Anexar arquivos" numa OS ligada, "Desvincular";
  *  - "Criar orçamento": o construtor de orçamento com o cliente da conversa (ao salvar, fica ligado).
  * O que aparece segue as permissões (lib/whatsapp/os.ts).
@@ -40,6 +42,7 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
   clienteId: string | null;
   aoMudar: () => void | Promise<void>;
 }) {
+  const { pode } = usePermissoes();
   const [painel, setPainel] = useState<PainelOs | null>(null);
   const [erro, setErro] = useState(false);
   const [form, setForm] = useState<Formulario | null>(null);
@@ -102,6 +105,9 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
                 </span>
                 <span className="block text-xs text-ink-muted truncate">{v.descricao}</span>
               </Link>
+              {v.tipo === "os" && v.status === "AGUARDANDO_ATENDIMENTO" && pode("ordens", "editar") && (
+                <Link href={hrefAceitarSolicitacao(v.alvoId)} className="btn-primary mt-2 w-full justify-center" data-aceitar-da-conversa={v.alvoId}><Check className="w-4 h-4" aria-hidden /> Aceitar e agendar</Link>
+              )}
               <span className="mt-1 flex items-center justify-between gap-2">
                 {/* QA-54: na OS, a data prevista (a agenda); no orçamento, o dia em que foi criado daqui */}
                 <span className="text-[11px] text-ink-subtle" title={`Ligada à conversa em ${formatarData(v.criadoEm, "dd/MM/yyyy")}`} data-data-vinculo>
@@ -205,7 +211,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
     if (!form) return;
     if (form.tipo === "abrir") {
       await aoEnviar({ acao: "abrir", descricao: descricao.trim(), unidadeId: unidadeId || null, equipamentoId: equipamentoId || null, prioridade, midias },
-        (j) => `Solicitação ${j.os?.chamado ?? j.os?.numero ?? ""} aberta. Aceite na caixa de Solicitações para agendar.`);
+        (j) => `Solicitação ${j.os?.chamado ?? j.os?.numero ?? ""} aberta. Aceite para agendar.`);
     } else if (form.tipo === "reclamacao") {
       await aoEnviar({ acao: "reclamacao", descricao: descricao.trim(), unidadeId: unidadeId || null, equipamentoId: equipamentoId || null },
         () => "Reclamação registrada em Pendências técnicas.");

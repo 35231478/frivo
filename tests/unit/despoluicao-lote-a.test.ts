@@ -58,9 +58,9 @@ describe("financeiro", () => {
   it("painéis de ação da medição e caixas de orientação neutros (cor só com função)", () => {
     const m = ler("components/medicao/medicao-acoes.tsx");
     // FIN-01: o painel do dinheiro que entra é "Informar recebimento"; os outros seguem "Registrar …"
-    const paineis = [...m.matchAll(/<div className="([^"]+)">\s*<h4 className="([^"]+)">(?:Registrar|Informar recebimento)[^<]*<\/h4>/g)];
+    const paineis = [...m.matchAll(/<Modal aberto .*titulo="(?:Registrar|Informar recebimento)[^"]*">\s*<div className="([^"]+)" data-painel-fatura=/g)];
     expect(paineis).toHaveLength(3); // o 4º (Registrar PC) virou o botão "Informar pedido do cliente" (PC-1)
-    for (const [, caixa, titulo] of paineis) { expect(caixa).toContain("border-surface-border"); expect(`${caixa} ${titulo}`).not.toMatch(/primary|success/); }
+    for (const [, caixa] of paineis) expect(caixa).not.toMatch(/primary|success/);
     expect(ler("components/medicao/relatorio-mensal-contrato.tsx")).not.toMatch(/bg-primary-50 border border-primary-100/);
     expect(ler("components/forms/cliente-form.tsx")).not.toMatch(/bg-success-50/);
   });

@@ -26,6 +26,7 @@ import { BarraPresa, PaginacaoTopo } from "@/components/listagem/barra-presa";
 import { acoesDaLinhaContrato, type IdAcaoContrato } from "@/lib/contratos/acoes-linha";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
+import { ConfigurarCobrancaSelecionados } from "@/components/contratos/configurar-cobranca";
 import { InputData } from "@/components/ui/input-data";
 import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -40,6 +41,7 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 import { ProximoVencimento } from "@/components/contratos/proximo-vencimento";
 import { SEM_VENCIMENTOS, textoVencidas, type VencimentosDoContrato } from "@/lib/contratos/proximo-vencimento";
+import { etiquetaDeOpcao, etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
 
 interface ContratoView {
   id: string; numero: string; nome?: string | null; cliente: string; clienteLogo: string | null; periodicidade: string; intervaloMeses?: number | null; valorMensal: number | null;
@@ -55,6 +57,8 @@ interface Resumo {
   ativos: number; valorMensalTotal: number; valorAnualTotal: number; vencendo: number; vencidos: number; diasAviso: number;
   /** Os cartões do alto: quantidade e soma (equivalente por mês) de cada situação, da empresa inteira */
   cartoes?: Record<CartaoContrato, { q: number; v: number }>;
+  /** Ativos que só começam depois deste mês: fora da soma do quadro Ativos */
+  porComecar?: { q: number; v: number };
 }
 type CartaoContrato = "encerrados" | "vencidos" | "vencendo" | "ativos" | "todos";
 /** Os quadros do alto, como no Conta Azul, e a situação da URL que cada um liga (sem situação, a lista abre em Ativos) */
@@ -140,7 +144,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     },
     {
       id: "ativos", rotulo: "Ativos", v: c.ativos.v, q: c.ativos.q, cor: "text-ok-texto",
-      dica: `Contratos com a situação Ativo ou Em renovação: ${formatarMoeda(resumo.valorMensalTotal)} por mês, ${formatarMoeda(resumo.valorAnualTotal)} por ano.`,
+      dica: dicaDosAtivos(resumo, c.vencidos.q),
     },
     { id: "todos", rotulo: "Todos", v: c.todos.v, q: c.todos.q, cor: "text-acento", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
   ];
@@ -192,8 +196,9 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       <FaixaResumo itens={faixa} ativo={quadroAtivo} onEscolher={escolherQuadro} unidade={["contrato", "contratos"]} quantidadeNoRotulo />
       {/* O vencido continua ativo até alguém renovar ou encerrar: não tem quadro próprio, mas não some da vista */}
       {c.vencidos.q > 0 && status !== "VENCIDO" && (
-        <button type="button" onClick={() => setParams({ status: "VENCIDO", cancelados: null })} className="text-sm font-medium text-atrasado-texto hover:underline print:hidden" data-ver-vencidos>
+        <button type="button" onClick={() => setParams({ status: "VENCIDO", cancelados: null })} className="text-sm font-medium text-left text-atrasado-texto hover:underline print:hidden" data-ver-vencidos>
           {c.vencidos.q === 1 ? "1 contrato ativo com a vigência vencida" : `${c.vencidos.q} contratos ativos com a vigência vencida`}
+          {c.vencidos.v > 0 && <span className="font-normal" data-soma-vencidos>: {formatarMoeda(c.vencidos.v)} por mês, fora da soma</span>}
         </button>
       )}
 
@@ -226,7 +231,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
         <TabelaPro
           tela="contratos" colunasNoCabecalho atributos={{ "data-tabela-contratos": true }} cabecalhoPreso vazia={vazio}
           ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
-          barra={massa ? <BarraAcoesMassa lugar="tabela" antes={<AtualizarSelecionados contratos={escolhidos} />} /> : undefined}
+          barra={massa ? <BarraAcoesMassa lugar="tabela" antes={<><AtualizarSelecionados contratos={escolhidos} /><ConfigurarCobrancaSelecionados /></>} /> : undefined}
           barraDireita={
             <span className="flex items-center gap-3 min-w-0">
               {/* O que a lista mostra agora (com os filtros), em R$ por mês e por ano */}
@@ -308,6 +313,13 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
   );
 }
 
+/** O que a soma do quadro Ativos conta, e o que fica fora dela */
+function dicaDosAtivos(r: Resumo, vencidos: number): string {
+  const futuros = r.porComecar?.q ? ` ${r.porComecar.q === 1 ? "1 começa" : `${r.porComecar.q} começam`} depois deste mês (${formatarMoeda(r.porComecar.v)} por mês).` : "";
+  const fora = vencidos || futuros ? " Fora da soma, porque não cobram neste mês:" : "";
+  return `Contratos com a situação Ativo ou Em renovação. Cobram ${formatarMoeda(r.valorMensalTotal)} por mês, ${formatarMoeda(r.valorAnualTotal)} por ano.${fora}${vencidos ? ` ${vencidos} com a vigência vencida.` : ""}${futuros}`;
+}
+
 const ICONE_ACAO: Record<IdAcaoContrato, typeof RefreshCw> = { renovar: RefreshCw, editar: Pencil, atualizar: TrendingUp, encerrar: FileCheck };
 
 /** O menu da linha: cada ação abre a ficha já no diálogo dela (lib/contratos/acoes-linha) */
@@ -362,6 +374,8 @@ function Progresso({ ct, hoje }: { ct: ContratoView; hoje: string }) {
   );
 }
 
+/** `?status=INATIVO` de link guardado: a lista ainda filtra por ele, mas a tela não o oferece */
+const INATIVO_ANTIGO = { value: "INATIVO", label: "Suspenso, Encerrado ou Cancelado" };
 const OPCOES_STATUS = (diasAviso: number) => [
   { value: "TODOS", label: "Todas, menos as canceladas" },
   { value: "ATIVO", label: "Ativo" },
@@ -403,34 +417,33 @@ function filtrosContratos({ get, navegar, diasAviso, hoje, opcoesClientes, opcoe
   const status = OPCOES_STATUS(diasAviso);
   // CO-20: as mesmas frequências que o formulário do contrato aceita (Semanal e Quinzenal não existem lá)
   const frequencias = [...PERIODICIDADES_COBRANCA.map((value) => ({ value, label: LABELS_PERIODICIDADE[value] ?? value }) as { value: string; label: string }), { value: FREQUENCIA_OUTRA, label: "Outro intervalo" }];
-  const rotuloDe = (ops: { value: string; label: string }[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
   const largo = "w-full max-w-none";
   const reais = (v: string) => formatarMoeda(Number(v));
   return [
     {
-      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${rotuloDe(status, get("status"))}`,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => etiquetaDeOpcao("Situação", get("status"), [...status, INATIVO_ANTIGO]),
       render: () => <SelectFiltro valor={get("status") === STATUS_ATIVOS ? "" : get("status")} onChange={(v) => navegar({ status: v || null })} vazio="Ativos (Ativo e Em renovação)" rotulo="Situação" className={largo} opcoes={status} />,
     },
     {
-      id: "frequencia", label: "Frequência", params: ["frequencia"], etiqueta: () => `Frequência: ${rotuloDe(frequencias, get("frequencia"))}`,
+      id: "frequencia", label: "Frequência", params: ["frequencia"], etiqueta: () => etiquetaDeOpcao("Frequência", get("frequencia"), { ...LABELS_PERIODICIDADE, [FREQUENCIA_OUTRA]: "Outro intervalo" }),
       render: () => <SelectFiltro valor={get("frequencia")} onChange={(v) => navegar({ frequencia: v || null })} vazio="Todas as frequências" rotulo="Frequência" className={largo} opcoes={frequencias} />,
     },
     {
-      id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoesClientes, get("clienteId"))}`,
+      id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => etiquetaDeCadastro("Cliente", get("clienteId"), opcoesClientes),
       render: () => <FiltroCliente valor={get("clienteId")} onChange={(v) => navegar({ clienteId: v || null })} escolhidos={opcoesClientes} vazio="Todos os clientes" param="clienteId"
         className={cn("[&>button]:px-2.5 [&>button]:py-1.5", get("clienteId") && "[&>button]:border-primary-300 [&>button]:bg-primary-50/50")} />,
     },
     {
-      id: "servico", label: "Serviço", params: ["servicoId"], etiqueta: () => `Serviço: ${rotuloDe(opcoesServicos, get("servicoId"))}`,
+      id: "servico", label: "Serviço", params: ["servicoId"], etiqueta: () => etiquetaDeCadastro("Serviço", get("servicoId"), opcoesServicos),
       render: () => <FiltroBusca valor={get("servicoId")} onChange={(v) => navegar({ servicoId: v || null })} opcoes={opcoesServicos} rotulo="Serviço" vazio="Todos os serviços" param="servicoId" />,
     },
     {
-      id: "forma", label: "Forma de pagamento", params: ["formaPagamento"], etiqueta: () => `Forma de pagamento: ${rotuloDe(formas, get("formaPagamento"))}`,
+      id: "forma", label: "Forma de pagamento", params: ["formaPagamento"], etiqueta: () => etiquetaDeOpcao("Forma de pagamento", get("formaPagamento"), formas),
       render: () => <SelectFiltro valor={get("formaPagamento")} onChange={(v) => navegar({ formaPagamento: v || null })} vazio="Todas as formas" rotulo="Forma de pagamento" className={largo} opcoes={formas} />,
     },
     // Quem não vê o financeiro não recebe os nomes das contas: sem o filtro
     ...(opcoesContas.length ? [{
-      id: "conta", label: "Conta de recebimento", params: ["contaBancariaId"], etiqueta: () => `Conta de recebimento: ${rotuloDe(opcoesContas, get("contaBancariaId"))}`,
+      id: "conta", label: "Conta de recebimento", params: ["contaBancariaId"], etiqueta: () => etiquetaDeCadastro("Conta de recebimento", get("contaBancariaId"), opcoesContas),
       render: () => <FiltroBusca valor={get("contaBancariaId")} onChange={(v) => navegar({ contaBancariaId: v || null })} opcoes={opcoesContas} rotulo="Conta de recebimento" vazio="Todas as contas" param="contaBancariaId" />,
     } satisfies FiltroDef] : []),
     {
@@ -438,7 +451,7 @@ function filtrosContratos({ get, navegar, diasAviso, hoje, opcoesClientes, opcoe
       render: () => <SelectFiltro valor={get("ultimoReajuste")} onChange={(v) => navegar({ ultimoReajuste: v || null })} vazio="Qualquer mês" rotulo="Mês do último reajuste" className={largo} opcoes={mesesParaTras(hoje)} />,
     },
     {
-      id: "aniversario", label: "Mês de aniversário do contrato", params: ["aniversario"], etiqueta: () => `Aniversário: ${rotuloDe(OPCOES_ANIVERSARIO, get("aniversario"))}`,
+      id: "aniversario", label: "Mês de aniversário do contrato", params: ["aniversario"], etiqueta: () => etiquetaDeOpcao("Aniversário", get("aniversario"), OPCOES_ANIVERSARIO),
       render: () => <SelectFiltro valor={get("aniversario")} onChange={(v) => navegar({ aniversario: v || null })} vazio="Qualquer mês" rotulo="Mês de aniversário do contrato" className={largo} opcoes={OPCOES_ANIVERSARIO} />,
     },
     {

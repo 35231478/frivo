@@ -107,7 +107,7 @@ export function InputDataHora({ value, onChange, onProblema, id, className, disa
   }, [horaFaltando]);
 
   return (
-    <div className={cn("flex flex-wrap items-stretch gap-2", className)} data-input-data-hora>
+    <div className={cn("flex flex-wrap items-start gap-2", className)} data-input-data-hora>
       <InputData
         id={id} className="flex-1 min-w-[8.5rem]" disabled={disabled}
         aria-label={ariaLabel ? `${ariaLabel} — data` : "Data"}

@@ -12,6 +12,7 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { filaDoDia } from "@/lib/rotinas/tempo";
 import { lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
 import { literalNaBusca } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
@@ -283,7 +284,7 @@ export async function buscarRecebidasDeTodas(agora: Date = new Date()) {
   const empresas = await prisma.empresaFiscal.findMany({ where: { recebidasAtiva: true, empresa: { ativo: true } }, select: { empresaId: true } });
   let novas = 0, comErro = 0;
   // Rotinas: empresa inativa fica de fora; a falha fica registrada (aviso ao administrador, além do erro em Notas recebidas)
-  for (const empresaId of await soAtivas(empresas.map((e) => e.empresaId))) {
+  for (const empresaId of await filaDoDia(await soAtivas(empresas.map((e) => e.empresaId)))) {
     try {
       if (!(await temModulo(empresaId, "fiscal"))) continue;
       const r = await buscarRecebidas(empresaId, { agora });

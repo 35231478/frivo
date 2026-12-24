@@ -90,7 +90,7 @@ describe("Banco e rotas da parte 7", () => {
   it("o resumo: ver pede Visualizar; Refazer e o lápis pedem Editar; empresa e escopo como o aceite; o limite da IA", () => {
     const r = fonte("app/api/ordens/[id]/resumo/route.ts");
     expect(r).toContain('escopoBarra("ordem", id)');
-    expect(r).toContain('guardaDoAceite(id, refazer ? "editar" : "visualizar")');
+    expect(r).toContain('guardaDoAceite(id, refazer || atualizar ? "editar" : "visualizar")');
     expect(r).toContain('guardaDoAceite(id, "editar")');
     expect(r).toMatch(/where: \{ id, empresaId: ator\.empresaId \}/);
     expect(r).toContain("perguntasNaUltimaHora");

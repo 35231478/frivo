@@ -9,6 +9,7 @@
  *  - vale também com a atividade já concluída (a leitura é do cadastro, feita na visita): só a cancelada recusa;
  *  - fica no histórico da OS, com quem gravou, e o técnico recebe o aviso do que entrou.
  */
+import { fecharAvisoDeEtiqueta } from "@/lib/equipamento/etiqueta-ilegivel-server";
 import { prisma } from "@/lib/prisma";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -94,6 +95,8 @@ export async function preencherPelaEtiqueta(ctx: ContextoExecucao, equipamentoId
     empresaId, equipamentoId: eq.id, porId: usuarioId, ordemServicoId: ctx.atividade.ordemServico.id,
     campos: campos.filter((c) => CAMPO_NA_FICHA[c]).map((c) => ({ campo: CAMPO_NA_FICHA[c], valor: c === "capacidade" ? capacidadeGravada(efetivo.capacidade!) : String(efetivo[c]) })),
   });
+
+  await fecharAvisoDeEtiqueta(empresaId, eq.id, usuarioId);
 
   const titulo = (eq.nome ?? "").trim() || (eq.localizacao ?? "").trim() || [eq.marca || efetivo.marca, eq.modelo || efetivo.modelo].filter((v) => (v ?? "").trim()).join(" ") || "Equipamento";
   const valores = campos.map((c) => (c === "capacidade" ? capacidadeGravada(efetivo.capacidade!) : efetivo[c] as string));

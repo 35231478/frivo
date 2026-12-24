@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
+import { teclaDeSalvarENovo, useFocoQueSumiu } from "@/components/ui/padrao-janela";
 import { confirmarFecharSemSalvar } from "@/components/ui/proteger-saida";
 import { prenderFoco } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
@@ -198,8 +199,9 @@ export function TelaCheia({ titulo, dica, nomeDaDica, lista, aoLadoDoTitulo, aco
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Tab") { if (escFechaTelaCheia(raizRef.current)) prenderFoco(e, raizRef.current); return; }
+      if (escFechaTelaCheia(raizRef.current) && teclaDeSalvarENovo(e, raizRef.current)) return;
       // Ctrl+Enter (⌘+Enter): salva de qualquer campo, inclusive de uma caixa de texto (a ação do rodapé)
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.defaultPrevented && escFechaTelaCheia(raizRef.current)) {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.defaultPrevented && escFechaTelaCheia(raizRef.current)) {
         const lugar = raizRef.current?.querySelector<HTMLElement>("[data-rodape-tela-cheia] > div");
         const acao = lugar ? acaoDoRodape(acharRodape(lugar, { oProprio: true }) ?? lugar) : null;
         if (acao) { e.preventDefault(); e.stopPropagation(); acao.click(); }
@@ -212,6 +214,8 @@ export function TelaCheia({ titulo, dica, nomeDaDica, lista, aoLadoDoTitulo, aco
     window.addEventListener("keydown", tecla, true);
     return () => window.removeEventListener("keydown", tecla, true);
   }, [voltar]);
+
+  useFocoQueSumiu(raizRef);
 
   // A página de baixo não rola enquanto a tela cheia está aberta
   useEffect(() => {

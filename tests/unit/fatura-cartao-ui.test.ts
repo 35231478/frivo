@@ -71,7 +71,7 @@ describe("aba Faturas do cartão", () => {
     expect($("[data-fatura-total]")!.textContent).toBe(formatarMoeda(320.5));
     expect($("[data-fatura-pago]")!.textContent).toBe(formatarMoeda(100));
     expect($("[data-fatura-a-pagar]")!.textContent).toBe(formatarMoeda(220.5));
-    expect($("[data-fatura-ciclo]")!.textContent).toContain("Lançamentos de 05/12/2026 a 04/01/2027.");
+    expect($("[data-fatura-ciclo]")!.textContent).toContain("Lançamentos de 06/12/2026 a 05/01/2027.");
     expect([...document.querySelectorAll<HTMLElement>("tr[data-lancamento-fatura]")].map((l) => l.dataset.lancamentoFatura)).toEqual(["a", "b", "e"]);
     const b = $('tr[data-lancamento-fatura="b"]')!;
     expect(b.textContent).toContain("Compra b (2/3)");

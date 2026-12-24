@@ -148,13 +148,21 @@ describe.skipIf(!URL_PG)("Frivo IA não inventa (PostgreSQL real)", () => {
       expect(r.opcoes?.map((o) => o.rotulo)).toEqual(["Farmácia Vida · Campinas (Cliente)", "Farmácia Vida · Santos (Cliente)"]);
     });
 
-    it("para o técnico, só os clientes que têm OS: o resto do cadastro não aparece nem como opção", async () => {
+    it("para o técnico, só os clientes das OS dele: o resto do cadastro não aparece nem como opção", async () => {
+      // As duas Farmácias Vida são de visitas dele (Rafael, t1); a do Sul tem OS, mas a visita é de outro colaborador
+      const visita = (id: string, ordemServicoId: string, tecnicoId: string) => ({ id, empresaId: "e1", ordemServicoId, tecnicoId, titulo: "Limpeza", dataAgendada: hora("2026-12-16T09:00") });
+      await prisma.ordemServico.create({ data: { id: "or7", empresaId: "e1", numero: "OS-307", clienteId: "r7", criadoPorId: "u-dono", descricao: "Limpeza do split", status: "ABERTA" } });
+      await prisma.atividadeOs.createMany({ data: [visita("v1", "or1", "t1"), visita("v2", "or2", "t1"), visita("v7", "or7", "t9")] });
       const nomesDe = async (quem: Persona) => JSON.stringify(await fer.executarFerramenta("listar_os", { cliente: "farmácia" }, ctxDe(quem)));
       expect(await nomesDe("dono")).toContain("Farmácia Vida Sul");
       expect(await nomesDe("tecnico")).toContain("Farmácia Vida · Santos");
       expect(await nomesDe("tecnico")).not.toContain("Farmácia Vida Sul");
       const { pedidos } = await perguntar("as OS da farmácia vida sul", [], { quem: "tecnico" });
       expect(JSON.stringify(pedidos[0].messages)).not.toContain("Farmácia Vida Sul");
+      // Sem visita dele, nem as que têm OS aparecem
+      await prisma.atividadeOs.deleteMany({ where: { id: { in: ["v1", "v2", "v7"] } } });
+      expect(await nomesDe("tecnico")).not.toContain("Farmácia Vida");
+      await prisma.ordemServico.delete({ where: { id: "or7" } });
     });
 
     it("nunca oferece o cliente de outra empresa", async () => {

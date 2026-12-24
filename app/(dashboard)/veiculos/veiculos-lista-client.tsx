@@ -29,6 +29,7 @@ import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { etiquetaDeOpcao } from "@/lib/listagem/etiqueta-filtro";
 
 export type VeiculoLinha = {
   id: string;
@@ -201,7 +202,7 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
   return [
     {
       // "?inativos=1" é o endereço antigo de "todos": a etiqueta e o X valem para ele também
-      id: "status", label: "Status", params: ["status", "inativos"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status] ?? f.status}`,
+      id: "status", label: "Status", params: ["status", "inativos"], etiqueta: () => etiquetaDeOpcao("Status", f.status, ROTULO_STATUS),
       render: () => (
         <SelectFiltro rotulo="Status" valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Disponíveis e em manutenção" className={largo}
           opcoes={[{ value: "disponivel", label: "Disponíveis" }, { value: "manutencao", label: "Em manutenção" }, { value: "inativo", label: "Inativos" }, { value: "todos", label: "Todos" }]} />
@@ -209,12 +210,12 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
     },
     {
       id: "tipos", label: "Tipo", params: ["tipos"],
-      etiqueta: () => `Tipo: ${f.tipos.map((t) => tipos.find((o) => o.value === t)?.label ?? t).join(", ")}`,
+      etiqueta: () => etiquetaDeOpcao("Tipo", f.tipos.join(","), tipos),
       render: () => <CaixasEscolhas rotulo="Tipo" opcoes={tipos} valor={f.tipos.join(",")} onChange={(v) => navegar({ tipos: v })} />,
     },
     {
       // Os atalhos dos indicadores (documentos, revisão, checklist)
-      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => `Avisos: ${avisos.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => etiquetaDeOpcao("Avisos", f.aviso, avisos),
       render: () => (
         <SelectFiltro rotulo="Avisos" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={avisos} />
       ),

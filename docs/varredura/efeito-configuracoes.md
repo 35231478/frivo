@@ -74,7 +74,7 @@ e o "enter" colado de outro programa, que virava `_x000D_` no texto.
 ## Registro
 
 Chaves com efeito no sistema e sem tela para mudar: `appAnteriorOutrasOs`, `appSituacaoEquipamento`, `appPrimeiroAcesso`,
-`appLocaisExterna`, `appTipoEquipamentoRegras`, `artEmailEscritorio`, `iaLimiteMensalUsd`, `relatorioConfirmarRecebimento`.
+`appLocaisExterna`, `appTipoEquipamentoRegras`, `artEmailEscritorio`, `relatorioConfirmarRecebimento`.
 
 Colunas antigas sem tela e sem uso: `mostrarDistancia`, `mostrarMapa`, `mostrarTecnicoProximo`, `notifEmailAbrirOs`,
 `notifEmailConcluirOs`, `notifWhatsappAbrirOs`, `notifWhatsappConcluirOs`, `orcamentoMostrarValoresMateriais`,
