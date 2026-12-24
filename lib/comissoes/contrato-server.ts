@@ -8,7 +8,8 @@
 import { valoresVigentes } from "@/lib/contratos/valor-parcela-server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { cobrancaDoContrato } from "@/lib/faturamento/medicao-contrato-server";
+import { emLotesDeIds } from "@/lib/lotes-ids";
+import { cobrancasDosContratos } from "@/lib/faturamento/medicao-contrato-server";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { descricaoDaRegra, entradasDaFatura, liberacaoPorMes, movimentoNecessario, round2, type EntradaDaVenda, type RegraComissao } from "./regras";
@@ -50,60 +51,86 @@ const SELECT_ENTRADAS = {
  * da previsão sobre o total da fatura: a fatura única do cliente e os adicionais consolidados não contam); o que entrou
  * dela. Fatura cancelada some (a mensalidade volta a zero: estorna). Sem fatura, a previsão recebida direto também vale.
  */
-export async function mensalidadeDoContrato(db: Db, empresaId: string, contrato: { id: string; valorMensal: unknown }, comp: string): Promise<Mensalidade> {
-  const { ano, mes } = lerCompetencia(comp);
-  const [cobranca, previsao] = await Promise.all([
-    cobrancaDoContrato(db, contrato.id, ano, mes),
-    db.contaReceber.findFirst({
-      where: { empresaId, contratoId: contrato.id, refAno: ano, refMes: mes },
-      select: { ...SELECT_ENTRADAS, medicaoId: true, excluidaEm: true, parcelas: { where: { excluidaEm: null, status: { not: "CANCELADO" } }, select: SELECT_ENTRADAS } },
-    }),
+export async function mensalidadeDoContrato(db: Db, empresaId: string, contrato: ContratoDaMensalidade, comp: string): Promise<Mensalidade> {
+  return (await mensalidadesDosContratos(db, empresaId, [{ contrato, comp }]))(contrato.id, comp);
+}
+
+type ContratoDaMensalidade = { id: string; valorMensal: unknown };
+
+/** O mesmo, para muitas mensalidades de uma vez: com 300 contratos de cinco anos, uma por uma eram milhares de consultas */
+async function mensalidadesDosContratos(db: Db, empresaId: string, pares: readonly { contrato: ContratoDaMensalidade; comp: string }[]): Promise<(contratoId: string, comp: string) => Mensalidade> {
+  const contratos = [...new Map(pares.map((p) => [p.contrato.id, p.contrato])).values()], ids = contratos.map((c) => c.id);
+  const anos = [...new Set(pares.map((p) => lerCompetencia(p.comp).ano))];
+  const [cobrancaDe, previsoes, valorVigente] = await Promise.all([
+    cobrancasDosContratos(db, ids),
+    emLotesDeIds(ids, (lote) => db.contaReceber.findMany({
+      where: { empresaId, contratoId: { in: lote }, refAno: { in: anos }, refMes: { not: null } },
+      select: { ...SELECT_ENTRADAS, contratoId: true, refAno: true, refMes: true, medicaoId: true, excluidaEm: true, parcelas: { where: { excluidaEm: null, status: { not: "CANCELADO" } }, select: SELECT_ENTRADAS } },
+    })),
+    valoresVigentes(db, contratos),
   ]);
-  const doContrato = previsao ? num(previsao.valor) : (await valoresVigentes(db, [contrato]))(contrato.id, ano, mes);
-  if (cobranca) {
-    const med = await db.medicao.findFirst({ where: { id: cobranca.id, empresaId }, select: { id: true, valorTotal: true, valorLiquido: true } });
-    if (!med) return { valor: doContrato, recebido: 0, ultimaData: null, entradas: [], cobrada: false };
-    const total = num(med.valorTotal);
-    const parte = total > 0 && doContrato > 0 ? Math.min(1, doContrato / total) : 1;
-    const { porMed, brutas } = await recebidoDasMedicoes(db, empresaId, [med.id]);
-    const r = porMed.get(med.id) ?? { aCobrar: 0, recebido: 0 };
-    const f = { daVenda: round2(num(med.valorLiquido) * parte), aCobrar: round2(r.aCobrar), recebido: round2(r.recebido) };
-    const entradas = entradasDaFatura(f, brutas.get(med.id) ?? []);
-    return { valor: f.daVenda, recebido: round2(entradas.reduce((s, e) => s + e.valor, 0)), ultimaData: entradas[entradas.length - 1]?.data ?? null, entradas, cobrada: true };
-  }
+  const previsaoDe = new Map<string, (typeof previsoes)[number]>();
+  for (const p of previsoes) { const k = `${p.contratoId}|${p.refAno}|${p.refMes}`; if (!previsaoDe.has(k)) previsaoDe.set(k, p); }
+  const itens = pares.map(({ contrato, comp }) => {
+    const { ano, mes } = lerCompetencia(comp), previsao = previsaoDe.get(`${contrato.id}|${ano}|${mes}`);
+    return { chave: `${contrato.id}|${comp}`, medicaoId: cobrancaDe(contrato.id, ano, mes), previsao, doContrato: previsao ? num(previsao.valor) : valorVigente(contrato.id, ano, mes) };
+  });
   // Sem fatura viva: a previsão recebida direto (sem medição) vale; cancelada/excluída, nada
-  if (previsao && !previsao.medicaoId && !previsao.excluidaEm && previsao.status !== "CANCELADO") {
+  const direta = (i: (typeof itens)[number]) => (!i.medicaoId && i.previsao && !i.previsao.medicaoId && !i.previsao.excluidaEm && i.previsao.status !== "CANCELADO" ? i.previsao : null);
+  const medIds = [...new Set(itens.flatMap((i) => i.medicaoId ?? []))];
+  const [meds, { porMed, brutas }, renegociado] = await Promise.all([
+    emLotesDeIds(medIds, (lote) => db.medicao.findMany({ where: { id: { in: lote }, empresaId }, select: { id: true, valorTotal: true, valorLiquido: true } })),
+    recebidoDasMedicoes(db, empresaId, medIds),
+    recebidoPelaRenegociacao(db, empresaId, itens.flatMap((i) => { const p = direta(i); return p ? [p, ...p.parcelas] : []; })),
+  ]);
+  const medPorId = new Map(meds.map((m) => [m.id, m]));
+  const calcular = (i: (typeof itens)[number]): Mensalidade => {
+    if (i.medicaoId) {
+      const med = medPorId.get(i.medicaoId);
+      if (!med) return { valor: i.doContrato, recebido: 0, ultimaData: null, entradas: [], cobrada: false };
+      const total = num(med.valorTotal);
+      const parte = total > 0 && i.doContrato > 0 ? Math.min(1, i.doContrato / total) : 1;
+      const r = porMed.get(med.id) ?? { aCobrar: 0, recebido: 0 };
+      const f = { daVenda: round2(num(med.valorLiquido) * parte), aCobrar: round2(r.aCobrar), recebido: round2(r.recebido) };
+      const entradas = entradasDaFatura(f, brutas.get(med.id) ?? []);
+      return { valor: f.daVenda, recebido: round2(entradas.reduce((s, e) => s + e.valor, 0)), ultimaData: entradas[entradas.length - 1]?.data ?? null, entradas, cobrada: true };
+    }
+    const previsao = direta(i);
+    if (!previsao) return { valor: i.doContrato, recebido: 0, ultimaData: null, entradas: [], cobrada: false };
     // Caçada 29ª volta: parcelada, o dinheiro entra nas parcelas; renegociada, na conta nova
-    const cobrancas = [previsao, ...previsao.parcelas];
-    const renegociado = await recebidoPelaRenegociacao(db, empresaId, cobrancas);
-    const entradas = cobrancas.flatMap((c) => [
+    const entradas = [previsao, ...previsao.parcelas].flatMap((c) => [
       ...c.recebimentos.map((x) => ({ data: x.data, valor: num(x.valor) })),
       ...(c.status === "RECEBIDO" && !c.recebimentos.length && c.dataRecebimento ? [{ data: c.dataRecebimento, valor: num(c.valor) }] : []),
       ...(renegociado.get(c.id)?.entradas ?? []),
     ]);
-    entradas.sort((a, b) => a.data.getTime() - b.data.getTime());
+    entradas.sort((x, y) => x.data.getTime() - y.data.getTime());
     const recebido = Math.min(num(previsao.valor), entradas.reduce((s, e) => s + e.valor, 0));
     return { valor: num(previsao.valor), recebido: round2(recebido), ultimaData: entradas[entradas.length - 1]?.data ?? null, entradas, cobrada: true };
-  }
-  return { valor: doContrato, recebido: 0, ultimaData: null, entradas: [], cobrada: false };
+  };
+  const prontas = new Map(itens.map((i) => [i.chave, calcular(i)]));
+  return (contratoId, comp) => prontas.get(`${contratoId}|${comp}`)!;
 }
 
-/** As competências que o contrato já cobra (previsões e faturas mensais) — a janela "enquanto ativo" cresce por elas */
-async function competenciasCobradas(db: Db, empresaId: string, contratoId: string): Promise<string[]> {
+/** As competências que cada contrato já cobra (previsões e faturas mensais) — a janela "enquanto ativo" cresce por elas */
+async function competenciasCobradas(db: Db, empresaId: string, contratoIds: readonly string[]): Promise<(contratoId: string) => string[]> {
   const [prev, meds] = await Promise.all([
-    db.contaReceber.findMany({ where: { empresaId, contratoId, refAno: { not: null }, refMes: { not: null }, status: { not: "CANCELADO" }, excluidaEm: null }, select: { refAno: true, refMes: true } }),
-    db.medicao.findMany({ where: { empresaId, contratoId, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, status: { not: "CANCELADA" }, ano: { not: null }, mes: { not: null } }, select: { ano: true, mes: true } }),
+    emLotesDeIds(contratoIds, (lote) => db.contaReceber.findMany({ where: { empresaId, contratoId: { in: lote }, refAno: { not: null }, refMes: { not: null }, status: { not: "CANCELADO" }, excluidaEm: null }, select: { contratoId: true, refAno: true, refMes: true } })),
+    emLotesDeIds(contratoIds, (lote) => db.medicao.findMany({ where: { empresaId, contratoId: { in: lote }, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, status: { not: "CANCELADA" }, ano: { not: null }, mes: { not: null } }, select: { contratoId: true, ano: true, mes: true } })),
   ]);
-  return [...new Set([...prev.map((p) => competencia(p.refAno!, p.refMes!)), ...meds.map((m) => competencia(m.ano!, m.mes!))])].sort();
+  const de = new Map<string, Set<string>>(contratoIds.map((id) => [id, new Set()]));
+  prev.forEach((p) => de.get(p.contratoId!)!.add(competencia(p.refAno!, p.refMes!)));
+  meds.forEach((m) => de.get(m.contratoId!)!.add(competencia(m.ano!, m.mes!)));
+  return (id) => [...(de.get(id) ?? [])].sort();
 }
 
-/** O mês em que o contrato saiu de ATIVO pela última vez (null = está ativo; sem histórico, o mês da última mudança) */
-async function paradoDesde(db: Db, c: { id: string; status: string; atualizadoEm: Date }): Promise<string | null> {
-  if (c.status === "ATIVO") return null;
-  const saida = await db.contratoHistoricoStatus.findFirst({
-    where: { contratoId: c.id, statusAnterior: "ATIVO", statusNovo: { not: "ATIVO" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { createdAt: true },
-  });
-  return competenciaDe(saida?.createdAt ?? c.atualizadoEm);
+/** O mês em que cada contrato saiu de ATIVO pela última vez (null = está ativo; sem histórico, o mês da última mudança) */
+async function paradosDesde(db: Db, contratos: readonly { id: string; status: string; atualizadoEm: Date }[]): Promise<Map<string, string | null>> {
+  const saidas = await emLotesDeIds(contratos.filter((c) => c.status !== "ATIVO").map((c) => c.id), (lote) => db.contratoHistoricoStatus.findMany({
+    where: { contratoId: { in: lote }, statusAnterior: "ATIVO", statusNovo: { not: "ATIVO" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { contratoId: true, createdAt: true },
+  }));
+  const ultima = new Map<string, Date>();
+  for (const s of saidas) if (!ultima.has(s.contratoId)) ultima.set(s.contratoId, s.createdAt);
+  return new Map(contratos.map((c) => [c.id, c.status === "ATIVO" ? null : competenciaDe(ultima.get(c.id) ?? c.atualizadoEm)]));
 }
 
 /* ───────── gerar ───────── */
@@ -147,7 +174,7 @@ export async function gerarComissoesDoContrato(
   if (perc) {
     const meses = mesesDaRegra(perc);
     const janela = competenciasDaJanela({ cicloInicio, meses, passo: passoCobranca(c), ultimaVigente: c.dataFim ? competenciaDe(c.dataFim) : null })
-      ?? (await competenciasCobradas(db, empresaId, c.id)).filter((x) => naJanela(x, cicloInicio, 0));
+      ?? (await competenciasCobradas(db, empresaId, [c.id]))(c.id).filter((x) => naJanela(x, cicloInicio, 0));
     // PJ4: cada mensalidade é comissionada UMA vez por pessoa. A de outro ciclo (a janela "enquanto ativo" de antes da
     // renovação) que já liberou algo continua dona dela; a que ainda é só prevista passa para o ciclo novo (a antiga
     // fica "substituída", no histórico — nada se apaga)
@@ -157,8 +184,10 @@ export async function gerarComissoesDoContrato(
     });
     const jaTem = new Set(outras.filter((x) => x._count.lancamentos > 0).map((x) => x.competencia));
     passarAoCicloNovo = outras.filter((x) => !x._count.lancamentos).map((x) => x.id);
-    for (const comp of janela.filter((x) => !jaTem.has(x))) {
-      const m = await mensalidadeDoContrato(db, empresaId, c, comp);
+    const faltam = janela.filter((x) => !jaTem.has(x));
+    const mensalidade = await mensalidadesDosContratos(db, empresaId, faltam.map((comp) => ({ contrato: c, comp })));
+    for (const comp of faltam) {
+      const m = mensalidade(c.id, comp);
       linhas.push({
         ...base(perc), meses, competencia: comp, chave: chaveDoContrato(c.id, cicloInicio, comp, pessoa.usuarioId),
         itemTipo: "MENSALIDADE", itemId: comp, descricao: descricaoDaParte(comp), baseValor: m.valor, valor: valorDaMensalidade(perc.valor, m.valor),
@@ -226,50 +255,59 @@ export async function sincronizarContratosNaTransacao(tx: Tx, empresaId: string,
   // contrato passar a cobrar; as já criadas seguem como estão (previstas, liberadas ou pagas)
   const regraIds = [...new Set(comissoes.filter((c) => c.base === "PERC_MENSALIDADE" && c.meses === 0 && c.regraId).map((c) => c.regraId!))];
   const regrasVivas = new Set(regraIds.length ? (await tx.comissaoRegra.findMany({ where: { empresaId, id: { in: regraIds }, ativo: true }, select: { id: true } })).map((r) => r.id) : []);
+  const cobradasDe = await competenciasCobradas(tx, empresaId, contratos.map((c) => c.id));
+  const doContrato = (lista: typeof comissoes) => {
+    const m = new Map<string, typeof comissoes>(contratos.map((c) => [c.id, []]));
+    for (const c of lista) m.get(c.contratoId!)?.push(c);
+    return m;
+  };
+  let porContrato = doContrato(comissoes);
+  /** As que vão nascer: o contrato, o modelo (a comissão do mesmo ciclo) e o mês */
+  const nascem: { ct: (typeof contratos)[number]; modelo: (typeof comissoes)[number]; comp: string }[] = [];
   for (const ct of contratos) {
     if (ct.status !== "ATIVO") continue;
-    const abertas = comissoes.filter((c) => c.contratoId === ct.id && c.base === "PERC_MENSALIDADE" && c.meses === 0 && c.papel !== PAPEL_SUBSTITUIDO && !!c.regraId && regrasVivas.has(c.regraId));
+    const minhas = porContrato.get(ct.id)!;
+    const abertas = minhas.filter((c) => c.base === "PERC_MENSALIDADE" && c.meses === 0 && c.papel !== PAPEL_SUBSTITUIDO && !!c.regraId && regrasVivas.has(c.regraId));
     if (!abertas.length) continue;
-    const cobradas = await competenciasCobradas(tx, empresaId, ct.id);
+    const cobradas = cobradasDe(ct.id);
     const porCiclo = new Map<string, typeof abertas>();
     abertas.forEach((c) => porCiclo.set(`${c.cicloInicio}|${c.usuarioId}`, [...(porCiclo.get(`${c.cicloInicio}|${c.usuarioId}`) ?? []), c]));
     // PJ4: a janela aberta de um ciclo fecha onde começa o ciclo seguinte da mesma pessoa (a renovação abre outro)
-    const ciclosDe = (usuarioId: string | null) => [...new Set(comissoes.filter((c) => c.contratoId === ct.id && c.usuarioId === usuarioId && c.base === "PERC_MENSALIDADE" && c.papel !== PAPEL_SUBSTITUIDO).map((c) => c.cicloInicio!))].sort();
+    const ciclosDe = (usuarioId: string | null) => [...new Set(minhas.filter((c) => c.usuarioId === usuarioId && c.base === "PERC_MENSALIDADE" && c.papel !== PAPEL_SUBSTITUIDO).map((c) => c.cicloInicio!))].sort();
     for (const grupo of porCiclo.values()) {
       const modelo = grupo[0];
       const tem = new Set(grupo.map((c) => c.competencia));
       const proximo = ciclosDe(modelo.usuarioId).find((x) => x > modelo.cicloInicio!);
-      for (const comp of cobradas.filter((x) => naJanela(x, modelo.cicloInicio!, 0) && !tem.has(x) && (!proximo || x < proximo))) {
-        const m = await mensalidadeDoContrato(tx, empresaId, ct, comp);
-        novas.push({
-          empresaId, contratoId: ct.id, competencia: comp, cicloInicio: modelo.cicloInicio, meses: 0, usuarioId: modelo.usuarioId, beneficiarioNome: modelo.beneficiarioNome,
-          papel: "VENDEDOR", itemTipo: "MENSALIDADE", itemId: comp, descricao: descricaoDaParte(comp), quantidade: 1, regraId: modelo.regraId, regraDescricao: modelo.regraDescricao,
-          base: "PERC_MENSALIDADE", baseValor: m.valor, taxa: modelo.taxa, valor: valorDaMensalidade(num(modelo.taxa), m.valor), quando: "RECEBIMENTO", liquidaImpostos: false,
-          chave: chaveDoContrato(ct.id, modelo.cicloInicio!, comp, modelo.usuarioId!), criadoEm: agora,
-        });
-      }
+      for (const comp of cobradas.filter((x) => naJanela(x, modelo.cicloInicio!, 0) && !tem.has(x) && (!proximo || x < proximo))) nascem.push({ ct, modelo, comp });
     }
+  }
+  const mensalidadeNova = await mensalidadesDosContratos(tx, empresaId, nascem.map(({ ct, comp }) => ({ contrato: ct, comp })));
+  for (const { ct, modelo, comp } of nascem) {
+    const m = mensalidadeNova(ct.id, comp);
+    novas.push({
+      empresaId, contratoId: ct.id, competencia: comp, cicloInicio: modelo.cicloInicio, meses: 0, usuarioId: modelo.usuarioId, beneficiarioNome: modelo.beneficiarioNome,
+      papel: "VENDEDOR", itemTipo: "MENSALIDADE", itemId: comp, descricao: descricaoDaParte(comp), quantidade: 1, regraId: modelo.regraId, regraDescricao: modelo.regraDescricao,
+      base: "PERC_MENSALIDADE", baseValor: m.valor, taxa: modelo.taxa, valor: valorDaMensalidade(num(modelo.taxa), m.valor), quando: "RECEBIMENTO", liquidaImpostos: false,
+      chave: chaveDoContrato(ct.id, modelo.cicloInicio!, comp, modelo.usuarioId!), criadoEm: agora,
+    });
   }
   if (novas.length) {
     await tx.comissao.createMany({ data: novas, skipDuplicates: true });
     comissoes = await tx.comissao.findMany({ where, select });
+    porContrato = doContrato(comissoes);
   }
 
   const lancamentos: Prisma.ComissaoLancamentoCreateManyInput[] = [];
-  for (const ct of contratos) {
-    const parado = await paradoDesde(tx, ct);
-    const estado = { ativo: ct.status === "ATIVO", paradoDesde: parado };
-    const cache = new Map<string, Mensalidade>();
-    const mensalidade = async (comp: string) => {
-      if (!cache.has(comp)) cache.set(comp, await mensalidadeDoContrato(tx, empresaId, ct, comp));
-      return cache.get(comp)!;
-    };
-    const cobradas = await competenciasCobradas(tx, empresaId, ct.id);
-    for (const c of comissoes.filter((x) => x.contratoId === ct.id)) {
+  const parados = await paradosDesde(tx, contratos);
+  // O fixo segue a 1ª mensalidade cobrada do ciclo (sem nenhuma ainda, a do 1º mês)
+  const mesDa = (c: (typeof comissoes)[number], cobradas: string[]) => (c.base === "FIXO_CONTRATO" ? (cobradas.find((x) => x >= c.cicloInicio!) ?? c.cicloInicio!) : c.competencia!);
+  const partes = contratos.map((ct) => { const cobradas = cobradasDe(ct.id); return { ct, cs: porContrato.get(ct.id)!.map((c) => ({ c, comp: mesDa(c, cobradas) })) }; });
+  const mensalidade = await mensalidadesDosContratos(tx, empresaId, partes.flatMap(({ ct, cs }) => cs.map(({ comp }) => ({ contrato: ct, comp }))));
+  for (const { ct, cs } of partes) {
+    const estado = { ativo: ct.status === "ATIVO", paradoDesde: parados.get(ct.id)! };
+    for (const { c, comp } of cs) {
       const base = c.base as BaseContrato;
-      // O fixo segue a 1ª mensalidade cobrada do ciclo (sem nenhuma ainda, a do 1º mês)
-      const comp = base === "FIXO_CONTRATO" ? (cobradas.find((x) => x >= c.cicloInicio!) ?? c.cicloInicio!) : c.competencia!;
-      const m = await mensalidade(comp);
+      const m = mensalidade(ct.id, comp);
       const coberta = mensalidadeCoberta(comp, estado);
       const ja = round2(c.lancamentos.reduce((s, l) => s + num(l.valor), 0));
       const substituida = c.papel === PAPEL_SUBSTITUIDO;
