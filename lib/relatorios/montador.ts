@@ -114,10 +114,10 @@ export function rotuloDoValor(v: string | null, c: CampoGrupo): string {
 }
 
 /**
- * As escalas da soma: os números entram inteiros (décimos de milésimo), a sobra do ponto flutuante não aparece no total,
- * que sai com três casas: 0,3333 do serviço em cada uma das três parcelas soma 1.
+ * As escalas da soma: os números entram inteiros (milionésimos), a sobra do ponto flutuante não aparece no total,
+ * que sai com três casas: 0,333333 do serviço em cada uma das três parcelas soma 1.
  */
-const ESCALA = 10_000;
+const ESCALA = 1_000_000;
 const inteiro = (v: unknown) => Math.round(Number(v ?? 0) * ESCALA);
 
 /** O acumulado de um conjunto de registros: as somas e os distintos que as medidas pedem */
@@ -133,7 +133,7 @@ class Acumulado {
       this.distintos.set(id, s);
     }
   }
-  soma(k: string) { return Math.round((this.somas.get(k) ?? 0) / 10) / 1000; }
+  soma(k: string) { return Math.round((this.somas.get(k) ?? 0) / 1000) / 1000; }
 }
 interface Necessario { somas: Set<string>; distintos: Map<string, CampoGrupo | null> }
 const doisDecimais = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;

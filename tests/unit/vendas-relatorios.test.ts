@@ -98,7 +98,7 @@ describe("Relação de vendas e itens vendidos (regras puras, vendas-detalhe.ts)
     const contas = ["k1", "k2", "k3"], servico = { tipo: "servico" as const, chave: "s1", nome: "Instalação", valorTotal: 300 };
     const vs: Venda[] = contas.map((contaId, i) => ({ ...v("a", `2026-0${i + 1}-05`, 100), contaId }));
     const ano = { de: "2026-01-01", ate: "2026-12-31" };
-    const r = itensVendidos(vs, new Map(contas.map((c) => [c, [{ ...servico, quantidade: 0.3333 }]])), "servico", ano);
+    const r = itensVendidos(vs, new Map(contas.map((c) => [c, [{ ...servico, quantidade: 0.333333 }]])), "servico", ano);
     expect([r.linhas[0].quantidade, r.total.quantidade, r.total.valor]).toEqual([1, 1, 300]);
     // O material com três casas também não perde o resto
     const kg = itensVendidos(vs, new Map(contas.map((c) => [c, [{ ...servico, quantidade: 0.125 }]])), "servico", ano);
