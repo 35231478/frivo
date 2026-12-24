@@ -16,10 +16,14 @@ import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gr
 import { MSG_RT_PRINCIPAL_SAIR, registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { caixaEmail, caixaNome } from "@/lib/texto/zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { semCamposForaDaFicha } from "@/lib/colaborador/ficha";
 import { pode, veDadosPessoais, type Permissoes } from "@/lib/permissoes";
 import { impactoColaborador, lerMotivo } from "@/lib/inativacao-server";
 import { definirAtivoCadastro, inativarColaborador, reativarColaborador, statusHttp, verificarAtivoCadastro } from "@/lib/acoes-massa/regras";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
+import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { CAMPOS_DO_COLABORADOR, ENDERECO_E_JORNADA, colaboradorNaFicha } from "@/lib/colaborador/edicao-simultanea";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -44,10 +48,9 @@ export async function GET(_: NextRequest, { params }: Params) {
   return NextResponse.json(semSigilo(tecnico, session));
 }
 
-/** Tira da resposta o salário (sem a permissão de folha) e o CPF e o RG (perfil com "Ocultar CPF, RG e documentos"). */
+/** Tira da resposta o que tem tela própria (pagamento, admissão, posição), o salário (sem a permissão de folha) e o CPF e o RG (perfil com "Ocultar CPF, RG e documentos"). */
 function semSigilo<T extends { salario?: unknown; cpf?: unknown; rg?: unknown }>(t: T, session: { user?: { permissoes?: any; role?: string } | null }) {
-  const r: Partial<T> = { ...t };
-  if (!pode(session.user?.permissoes, "financeiro", "folha", session.user?.role)) delete r.salario;
+  const r = semCamposForaDaFicha(t, { salario: pode(session.user?.permissoes, "financeiro", "folha", session.user?.role) });
   if (!veDadosPessoais(session.user?.permissoes, session.user?.role)) { delete r.cpf; delete r.rg; }
   return r;
 }
@@ -60,7 +63,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = (session.user as any).empresaId as string;
 
-  const existente = await prisma.tecnico.findFirst({ where: { id, empresaId } });
+  const existente = await prisma.tecnico.findFirst({ where: { id, empresaId }, include: { competencias: { select: { id: true } } } });
   if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
@@ -71,6 +74,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!parsed.success) {
     return erroDeValidacao(parsed.error, erroDoCadastro(parsed.error));
   }
+
+  // 35ª volta: duas pessoas na mesma ficha. O que esta tela não mexeu fica como a outra deixou (o perfil de acesso, a
+  // situação); o que as duas mudaram, pergunta
+  const gravada = body?.antes ? colaboradorNaFicha(existente) : {};
+  const lida = body?.antes ? tecnicoSchema.safeParse(body.antes) : null;
+  const juntas = conferirCadastro({ antes: body?.antes, antesLido: lida?.success ? lida.data : null, enviado: parsed.data, gravado: gravada, campos: CAMPOS_DO_COLABORADOR, juntos: ENDERECO_E_JORNADA });
+  if (body?.gravarPorCima !== true && juntas.conflitos.length) {
+    for (const c of juntas.conflitos) {
+      if (c.campo === "cargoId" && existente.cargoId) c.agora = (await prisma.cargo.findFirst({ where: { id: existente.cargoId, empresaId }, select: { nome: true } }))?.nome ?? c.agora;
+      if (c.campo === "perfilAcessoId" && existente.perfilAcessoId) c.agora = (await prisma.perfilAcesso.findFirst({ where: { id: existente.perfilAcessoId, empresaId }, select: { nome: true } }))?.nome ?? c.agora;
+      if (c.campo === "veiculoId" && existente.veiculoId) c.agora = (await prisma.veiculo.findFirst({ where: { id: existente.veiculoId, empresaId }, select: { placa: true } }))?.placa ?? c.agora;
+    }
+    return NextResponse.json(corpoMudou(null, juntas.conflitos), { status: 409 });
+  }
+  parsed.data = comOQueFica(parsed.data, gravada, juntas.fica);
 
   if (parsed.data.cpf !== existente.cpf) {
     const dup = await prisma.tecnico.findFirst({

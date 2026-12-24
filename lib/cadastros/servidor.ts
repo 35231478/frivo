@@ -302,6 +302,7 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         select: { _count: { select: {
           contasPagar: true, contasReceber: true, rateiosPagar: true, rateiosReceber: true, recorrenciasPagar: true,
           recorrenciasReceber: true, contratos: true, fornecedoresPadrao: true, notasCompra: true, conciliacaoAutomacoes: true, produtos: true, servicos: true,
+          orcamentos: true, pedidosCompra: true,
         } } },
       });
       const n = c?._count;
@@ -311,6 +312,8 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         { rotulo: pl(n.contasReceber + n.rateiosReceber, "conta a receber", "contas a receber"), total: n.contasReceber + n.rateiosReceber },
         { rotulo: pl(n.recorrenciasPagar + n.recorrenciasReceber, "repetição de lançamento", "repetições de lançamento"), total: n.recorrenciasPagar + n.recorrenciasReceber },
         { rotulo: pl(n.contratos, "contrato", "contratos"), total: n.contratos },
+        { rotulo: pl(n.orcamentos, "orçamento", "orçamentos"), total: n.orcamentos },
+        { rotulo: pl(n.pedidosCompra, "pedido de compra", "pedidos de compra"), total: n.pedidosCompra },
         { rotulo: pl(n.fornecedoresPadrao, "fornecedor (centro padrão)", "fornecedores (centro padrão)"), total: n.fornecedoresPadrao },
         { rotulo: pl(n.notasCompra, "nota de compra", "notas de compra"), total: n.notasCompra },
         { rotulo: pl(n.conciliacaoAutomacoes, "regra da conciliação", "regras da conciliação"), total: n.conciliacaoAutomacoes },

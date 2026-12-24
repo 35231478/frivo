@@ -22,9 +22,19 @@ export const CORPO_ANTIGO_OS_CONCLUIDA_REVISADO =
   "<p>Olá, <strong>{{cliente_nome}}</strong>.</p><p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; a confirmação do recebimento fica no fim da página.</p>";
 const CORPOS_ANTIGOS: readonly string[] = [CORPO_ANTIGO_OS_CONCLUIDA, CORPO_ANTIGO_OS_CONCLUIDA_REVISADO];
 
+/** Os assuntos de fábrica de antes de dizerem qual é a cobrança ou a OS: três parcelas chegavam com o mesmo assunto */
+const ASSUNTOS_ANTIGOS: Readonly<Record<string, string>> = {
+  LEMBRETE_VENCIMENTO: "Lembrete: cobrança vence {{prazo_vencimento}} · {{empresa_nome}}",
+  COBRANCA_ATRASO: "Cobrança em atraso · {{empresa_nome}}",
+  CONFIRMACAO_PAGAMENTO: "Pagamento confirmado · {{empresa_nome}}",
+  RELATORIO_SERVICO: "Relatório de serviço · {{empresa_nome}}",
+};
+const assuntoAntigo = (t: { tipo: string; assunto?: string }) => !!t.assunto && t.assunto.replace(" \u2014 ", " · ") === ASSUNTOS_ANTIGOS[t.tipo];
+
 /** A cópia nunca editada do texto antigo vale como o texto de fábrica de hoje, na tela e no envio. O editado fica como está. */
-export function modeloAtual<T extends { tipo: string; corpo: string }>(t: T): T {
-  return t.tipo === TEMPLATE_AUTOMATICO && CORPOS_ANTIGOS.includes(t.corpo) ? { ...t, corpo: fabrica(t.tipo).corpo } : t;
+export function modeloAtual<T extends { tipo: string; corpo: string; assunto?: string }>(t: T): T {
+  const m = assuntoAntigo(t) ? { ...t, assunto: fabrica(t.tipo).assunto } : t;
+  return m.tipo === TEMPLATE_AUTOMATICO && CORPOS_ANTIGOS.includes(m.corpo) ? { ...m, corpo: fabrica(m.tipo).corpo } : m;
 }
 
 const editado = (t: ModeloSalvo) => { const a = modeloAtual(t), f = fabrica(t.tipo); return a.assunto !== f.assunto || a.corpo !== f.corpo; };

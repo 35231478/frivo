@@ -19,6 +19,9 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  /* Texto comprido sem espaço (nome de arquivo, código, e-mail) quebra no fim da linha. Sem isso, passava da caixa e
+     sumia cortado no celular. Quem corta de propósito (truncate, whitespace-nowrap) continua igual */
+  body { overflow-wrap: break-word; }
   /* No papel o fundo é branco: o cinza da tela aparecia numa faixa acima do conteúdo (QA-58) */
   @media print {
     html, body { background-color: theme("colors.surface.DEFAULT") !important; }

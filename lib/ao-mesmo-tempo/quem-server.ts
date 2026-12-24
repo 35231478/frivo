@@ -26,6 +26,12 @@ export const quemEditouOs = async (ordemServicoId: string, o: { atividadeId?: st
     orderBy: maisNova, select: comNome,
   }));
 
+/** O cadastro do cliente: a última linha do Histórico dele */
+export async function quemEditouCliente(clienteId: string): Promise<QuemMudou | null> {
+  const h = await prisma.clienteAlteracao.findFirst({ where: { clienteId, acao: { not: "CRIADO" } }, orderBy: maisNova, select: { criadoEm: true, usuarioNome: true } });
+  return h ? { nome: h.usuarioNome, em: h.criadoEm } : null;
+}
+
 /** O contrato: quem mexeu por último e o que a linha do histórico diz */
 export async function quemEditouContrato(contratoId: string): Promise<{ quem: QuemMudou | null; oque: string[] }> {
   const ultimas = await prisma.contratoHistoricoStatus.findMany({ where: { contratoId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 10, select: { createdAt: true, motivo: true, statusAnterior: true, statusNovo: true, usuario: { select: { nome: true } } } });

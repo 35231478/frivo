@@ -1,10 +1,11 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BadgeCheck, BellOff, CheckCircle2, ChevronRight, FileUp, FileWarning, FileX, Pencil, Phone, Plane, UserX, Users, UsersRound, Ban, Sheet } from "lucide-react";
+import { BadgeCheck, BellOff, CheckCircle2, ChevronRight, FileUp, FileWarning, FileX, Pencil, Phone, Plane, Star, UserX, Users, UsersRound, Ban, Sheet } from "lucide-react";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarTelefone } from "@/lib/utils";
@@ -177,7 +178,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
             <BarraDaLista esquerda={contadoresUi} />
             {filtrosAtivos > 0
               ? <SemResultado busca={f.q} onLimpar={limpar} />
-              : <PrimeiraVez frase="Nenhum colaborador cadastrado." acao={podeGerenciar && <AcaoVazio rotulo="Novo colaborador" onClick={() => setNovoAberto(true)} data-vazio-novo />} />}
+              : <PrimeiraVez frase={fraseVazia("colaborador", { inativos: resumo.inativos + (resumo.demitidos ?? 0) })} acao={podeGerenciar && <AcaoVazio rotulo="Novo colaborador" onClick={() => setNovoAberto(true)} data-vazio-novo />} />}
           </div>
         ) : (
           <>
@@ -311,14 +312,16 @@ function LocalizacaoSelo({ s, comNome }: { s: SituacaoLocalizacao | null | undef
 }
 
 /* ───────── Equipes / avisos ───────── */
-function Equipes({ c, max = 2 }: { c: ColaboradorLinha; max?: number }) {
+/** `linha`: na tabela, tudo numa linha só, com a estrela no lugar da palavra "Líder" */
+function Equipes({ c, max = 2, linha }: { c: ColaboradorLinha; max?: number; linha?: boolean }) {
   if (c.semEquipe) return <span data-sem-equipe className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full text-atencao-texto bg-atencao-claro"><UserX className="w-3 h-3" /> Sem equipe</span>;
   return (
-    <span className="inline-flex items-center gap-1 flex-wrap">
-      {c.lider && <span title="Líder de equipe" data-selo-lider className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary-50 text-primary-700">Líder</span>}
+    <span className={cn("items-center gap-1", linha ? "flex min-w-0" : "inline-flex flex-wrap max-w-full")}>
+      {c.lider && linha && <Star role="img" aria-label="Líder de equipe" className="w-3.5 h-3.5 shrink-0 fill-current text-primary-600" data-selo-lider />}
+      {c.lider && !linha && <span title="Líder de equipe" data-selo-lider className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary-50 text-primary-700">Líder</span>}
       {c.equipes.slice(0, max).map((e) => (
-        <span key={e.id} className="inline-flex items-center gap-1 text-[11px] text-ink bg-surface-alt border border-surface-border px-1.5 py-0.5 rounded-full max-w-[140px] truncate">
-          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: e.cor }} />{e.nome}
+        <span key={e.id} title={e.nome} className="inline-flex items-center gap-1 text-[11px] text-ink bg-surface-alt border border-surface-border px-1.5 py-0.5 rounded-full min-w-0 max-w-full">
+          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: e.cor }} /><span className="truncate">{e.nome}</span>
         </span>
       ))}
       {c.equipes.length > max && <span className="text-[11px] text-ink-subtle">+{c.equipes.length - max}</span>}
@@ -355,7 +358,7 @@ function DocSelo({ c }: { c: ColaboradorLinha }) {
 const COLUNAS: ColunaPro[] = [
   { id: "colaborador", titulo: "Colaborador", ordenar: "nome", obrigatoria: true, minimo: 200 },
   { id: "cargo", titulo: "Cargo e função", ordenar: "cargo", largura: 168, classe: "truncate" },
-  { id: "equipe", titulo: "Equipe", largura: 164 },
+  { id: "equipe", titulo: "Equipe", largura: 200 },
   { id: "contato", titulo: "Telefone", largura: 124, classe: "truncate" },
   { id: "email", titulo: "E-mail", ordenar: "email", largura: 176 },
   { id: "avisos", titulo: "Avisos", largura: 148 },
@@ -400,7 +403,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
               ? <Link prefetch={false} href={`/colaboradores/${c.id}/editar`} className="flex items-center gap-2 min-w-0 hover:text-primary-600">{nome}</Link>
               : <span className="flex items-center gap-2 min-w-0">{nome}</span>,
             cargo: <span data-cargo className="text-ink">{funcaoCargo(c)}</span>,
-            equipe: <Equipes c={c} max={1} />,
+            equipe: <Equipes c={c} max={1} linha />,
             contato: <span className={PLANILHA.apagado}>{contato}</span>,
             atividades: <span className="tabular-nums">{c.atividades}</span>,
             avisos: c.documento || c.semNotificacaoDias != null

@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const empresaNome = await nomeDaEmpresa(empresaId);
   // PMOC B-1: o plano expirado ainda vai, mas com "Vigência encerrada" na mensagem, no e-mail e no histórico
   const encerradaEm = vigenciaEncerradaEm(p);
-  const vigencia = `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}${encerradaEm ? " — VIGÊNCIA ENCERRADA" : ""}`;
+  const vigencia = `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}${encerradaEm ? " · vigência encerrada" : ""}`;
 
   const token = await tokenDoPlano(id);
   const publicUrl = `${new URL(req.url).origin}${mes ? caminhoPublicoRelatorio(token, mes) : caminhoPublicoDocumento(token)}`;
