@@ -26,7 +26,7 @@ export interface ItensVendidosViewProps {
 }
 
 const valor = valorSemMoeda;
-const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const qtd = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 const th = "text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap";
