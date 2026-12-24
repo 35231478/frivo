@@ -15,6 +15,7 @@ import { noEscopo } from "@/lib/escopo/proprios-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { ORIGENS_ENTRADA_COM_PRECO } from "@/lib/estoque/regras";
 import { recebimentosDesfeitos } from "@/lib/compras/desfeitos-server";
+import { precosPagos } from "@/lib/compras/preco-pago-server";
 import {
   RECEBIMENTO_DESFEITO, impedimentoConcluirSemNf, impedimentoReabrir, origemDoPedido, pedidoEditavel, pedidoSemValores, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras, veValoresDoPedido,
   type CompraDoPedidoTela, type NotaDoPedidoTela, type PedidoAcesso, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
@@ -41,8 +42,8 @@ export function registrarEventoPedido(
 }
 
 /**
- * Última compra de cada produto (a dica do valor estimado): o valor unitário NA UNIDADE DO PRODUTO,
- * o fornecedor e a data. Fontes, a mais recente vence:
+ * Última compra de cada produto (a dica do valor estimado): o PREÇO pago NA UNIDADE DO PRODUTO (sem o frete e os
+ * impostos que entram no custo do estoque: preco-pago-server), o fornecedor e a data. Fontes, a mais recente vence:
  *  - entrada de estoque com custo, pela NF (traz o fornecedor e a data de emissão) ou manual (ES-03: ORIGENS_ENTRADA_COM_PRECO);
  *  - item de NF já vinculado ao produto (valor ÷ fator de conversão), mesmo antes de lançar.
  * A compra recebida sem NF traz o fornecedor do pedido; a desfeita (alterada ou cancelada) não conta.
@@ -70,7 +71,8 @@ export async function ultimasCompras(empresaId: string, produtoIds: string[]): P
     }),
   ]);
   const refs = movs.map((m) => m.refId).filter((x): x is string => !!x);
-  const [notas, semNota] = await Promise.all([
+  const [precoDe, notas, semNota] = await Promise.all([
+    precosPagos(empresaId, movs),
     prisma.notaCompra.findMany({
       where: { empresaId, id: { in: refs } },
       select: { id: true, dataEmissao: true, emitenteNome: true, fornecedor: { select: { nome: true } } },
@@ -88,7 +90,7 @@ export async function ultimasCompras(empresaId: string, produtoIds: string[]): P
   for (const m of movs) {
     const nota = m.refId ? notaPorId.get(m.refId) : undefined;
     ficar(m.produtoId, {
-      valorUnitario: Number(m.custoUnitario),
+      valorUnitario: precoDe(m),
       fornecedor: nota ? nota.fornecedor?.nome ?? nota.emitenteNome : (m.refId && fornecedorSemNota.get(m.refId)) || null,
       data: nota?.dataEmissao ?? m.data,
     });
