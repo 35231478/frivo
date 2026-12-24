@@ -33,6 +33,7 @@ export async function limiteDeDesconto(usuarioId: string | null | undefined, rol
 export async function limiteAoEditar(orcamentoId: string, quem: QuemSalva): Promise<number | null> {
   const [limite, o] = await Promise.all([
     limiteDeDesconto(quem.id, quem.role),
+    // sem-empresa: a tela de edição já leu este orçamento pela empresa
     prisma.orcamento.findUnique({ where: { id: orcamentoId }, select: { descontoAprovacao: true, descontoAprovadoPct: true } }),
   ]);
   return limite == null ? null : Math.max(limite, o?.descontoAprovacao === "APROVADO" ? Number(o.descontoAprovadoPct ?? 0) : 0);
@@ -60,6 +61,7 @@ function chave(o: Dinheiro): string {
 
 /** O retrato do dinheiro antes de gravar (para saber depois se itens ou desconto mudaram) */
 export async function retratoDoDesconto(db: Db, orcamentoId: string): Promise<string> {
+  // sem-empresa: quem grava já leu este orçamento pela empresa
   return chave(await db.orcamento.findUniqueOrThrow({ where: { id: orcamentoId }, select: SELECT_DINHEIRO }));
 }
 
@@ -105,7 +107,7 @@ export interface QuemSalva { id: string | null | undefined; role?: string | null
  * (null = o orçamento não foi tocado aqui).
  */
 export async function reavaliarDesconto(tx: Tx, p: { empresaId: string; orcamentoId: string; quem: QuemSalva; antes: string | null; vendaAprovada?: boolean }): Promise<{ situacao: SituacaoDesconto | null; atualizadoEm: Date | null }> {
-  const o = await tx.orcamento.findUniqueOrThrow({ where: { id: p.orcamentoId }, select: { ...SELECT_DINHEIRO, descontoAprovacao: true, descontoAprovadoPct: true } });
+  const o = await tx.orcamento.findUniqueOrThrow({ where: { id: p.orcamentoId, empresaId: p.empresaId }, select: { ...SELECT_DINHEIRO, descontoAprovacao: true, descontoAprovadoPct: true } });
   const situacao = situacaoDoDesconto(o.descontoAprovacao);
   const mudou = p.antes === null || p.antes !== chave(o);
   if (!mudou) return { situacao, atualizadoEm: null };
@@ -115,13 +117,13 @@ export async function reavaliarDesconto(tx: Tx, p: { empresaId: string; orcament
 
   const zerado = { descontoAprovadoPct: null, descontoDecididoPorId: null, descontoDecididoEm: null, descontoMotivo: null };
   if (decisao === "LIVRE") {
-    const r = await tx.orcamento.update({ where: { id: p.orcamentoId }, data: { descontoAprovacao: null, descontoPedidoPct: null, descontoPedidoPorId: null, descontoPedidoEm: null, ...zerado }, select: { atualizadoEm: true } });
+    const r = await tx.orcamento.update({ where: { id: p.orcamentoId, empresaId: p.empresaId }, data: { descontoAprovacao: null, descontoPedidoPct: null, descontoPedidoPorId: null, descontoPedidoEm: null, ...zerado }, select: { atualizadoEm: true } });
     if (situacao !== "APROVADO") await registrarEvento({ empresaId: p.empresaId, orcamentoId: p.orcamentoId, tipo: "DESCONTO_LIBERADO", usuarioId: p.quem.id, detalhe: detalheDaConta(conta) }, tx);
     return { situacao: null, atualizadoEm: r.atualizadoEm };
   }
   if (p.vendaAprovada) throw new ErroLimiteDesconto(`O desconto de ${pctBR(conta.percentual)} passa do limite de ${pctBR(limite)} do perfil. A venda aprovada não vai para aprovação: reduza o desconto.`);
   const r = await tx.orcamento.update({
-    where: { id: p.orcamentoId }, select: { atualizadoEm: true },
+    where: { id: p.orcamentoId, empresaId: p.empresaId }, select: { atualizadoEm: true },
     data: { descontoAprovacao: "AGUARDANDO", descontoPedidoPct: conta.percentual, descontoPedidoPorId: p.quem.id ?? null, descontoPedidoEm: new Date(), ...zerado },
   });
   const evento = await registrarEvento({
@@ -140,6 +142,7 @@ export interface QuemDecide { id: string; role?: string | null; permissoes?: unk
 /** Administrador: o papel de administrador ou o perfil do tipo Administrador */
 async function ehAdministrador(quem: QuemDecide, db: Db): Promise<boolean> {
   if (ehAdmin(quem.role)) return true;
+  // sem-empresa: a própria pessoa da sessão
   const u = await db.usuario.findUnique({ where: { id: quem.id }, select: { role: true, perfilAcesso: { select: { tipo: true, ativo: true } } } });
   return ehAdmin(u?.role) || (u?.perfilAcesso?.tipo === "ADMINISTRADOR" && u.perfilAcesso.ativo);
 }

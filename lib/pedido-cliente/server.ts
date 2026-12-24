@@ -279,7 +279,7 @@ async function ligarAoPedido(
   // enquanto a nota não saiu
   if (medicaoId) {
     // Contrato público: o número é o de um empenho dele? A fatura sai do saldo desse empenho
-    const doContrato = await tx.medicao.findUnique({ where: { id: medicaoId }, select: { contratoId: true } });
+    const doContrato = await tx.medicao.findUnique({ where: { id: medicaoId, empresaId: quem.empresaId }, select: { contratoId: true } });
     const empenho = doContrato?.contratoId ? await tx.contratoEmpenho.findUnique({ where: { contratoId_numero: { contratoId: doContrato.contratoId, numero: pedido.numero } }, select: { id: true } }) : null;
     if (empenho) await tx.medicao.update({ where: { id: medicaoId }, data: { empenhoId: empenho.id } });
     await tx.medicao.updateMany({ where: { id: medicaoId, OR: [{ status: "AGUARDANDO_PC" }, { status: "PC_RECEBIDO", pcNumero: null }], itens: SEM_ORIGEM }, data: { status: "PC_RECEBIDO", pcNumero: pedido.numero, pcRecebidoEm: new Date() } });
