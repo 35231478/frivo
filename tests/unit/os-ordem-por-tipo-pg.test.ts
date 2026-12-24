@@ -32,6 +32,7 @@ it("a ordem pela posição do texto é a mesma da comparação OS a OS", () => {
 describe.skipIf(!URL_PG)("lista de OS ordenada pelo tipo (PostgreSQL real)", () => {
   let prisma: any;
   let lista: typeof import("@/lib/os/lista-server");
+  let ordem: typeof import("@/lib/os/ordem-por-tipo-server");
   let filtros: typeof import("@/lib/listas/filtros-server");
 
   beforeAll(async () => {
@@ -41,6 +42,7 @@ describe.skipIf(!URL_PG)("lista de OS ordenada pelo tipo (PostgreSQL real)", () 
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
     lista = await import("@/lib/os/lista-server");
+    ordem = await import("@/lib/os/ordem-por-tipo-server");
     filtros = await import("@/lib/listas/filtros-server");
     const r = sorteio(11);
     for (const [e, cnpj] of [["e1", "45.723.174/0001-10"], ["e2", "11.222.333/0001-81"]]) {
@@ -73,7 +75,7 @@ describe.skipIf(!URL_PG)("lista de OS ordenada pelo tipo (PostgreSQL real)", () 
     "a mesma ordem de antes, só da empresa: %s", async (_nome, sp) => {
       const where = await filtros.whereOrdensDaLista("e1", { periodo: "todos", ...sp });
       for (const dir of ["asc", "desc"] as const) {
-        const ids = await lista.idsNaOrdemDoTipo("e1", where, dir);
+        const ids = await ordem.idsNaOrdemDoTipo("e1", where, dir);
         expect(ids).toEqual(await comoEra(where, dir));
         expect(ids.every((id) => id.startsWith("e1-"))).toBe(true);
       }

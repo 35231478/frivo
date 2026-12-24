@@ -36,7 +36,8 @@ import { enderecoEmLinha } from "@/lib/tecnico/cartao";
 import { resumoStatus } from "@/lib/os/status";
 import { temposDasVisitas, ultimaVisita } from "@/lib/os/tempos-lista";
 import { totaisDaOs } from "@/lib/relatorio-os/totais";
-import { ordenarPorTipo, tiposDaOs } from "@/lib/os/ordem-por-tipo";
+import { tiposDaOs } from "@/lib/os/ordem-por-tipo";
+import { idsNaOrdemDoTipo } from "@/lib/os/ordem-por-tipo-server";
 import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { fotosDasEquipes } from "@/lib/equipes/foto";
@@ -59,23 +60,8 @@ export const SORT_ORDENS: Record<string, (dir: "asc" | "desc") => Prisma.OrdemSe
   prioridade: (dir) => ({ prioridade: dir }),
 };
 
-/** A ordenação pela coluna Tipo de OS não sai do banco (lib/os/ordem-por-tipo): os ids, já na ordem, de todas as OS do filtro */
+/** A ordenação pela coluna Tipo de OS não sai do banco (lib/os/ordem-por-tipo-server) */
 export const SORT_TIPO = "tipo";
-export async function idsNaOrdemDoTipo(empresaId: string, where: Prisma.OrdemServicoWhereInput, dir: "asc" | "desc"): Promise<string[]> {
-  // Três leituras simples no lugar de uma com as atividades dentro de cada OS: com 30 mil OS, montar a árvore levava 1,5 s
-  const [todas, atividades, tipos] = await Promise.all([
-    prisma.ordemServico.findMany({ where, select: { id: true, criadoEm: true } }),
-    prisma.atividadeOs.findMany({ where: { tipoOsId: { not: null }, ordemServico: where }, select: { ordemServicoId: true, tipoOsId: true } }),
-    prisma.tipoOs.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
-  ]);
-  const nome = new Map(tipos.map((t) => [t.id, t.nome]));
-  const daOs = new Map<string, string[]>();
-  for (const a of atividades) {
-    const n = nome.get(a.tipoOsId!), ja = daOs.get(a.ordemServicoId);
-    if (n) { if (ja) ja.push(n); else daOs.set(a.ordemServicoId, [n]); }
-  }
-  return ordenarPorTipo(todas.map((o) => ({ ...o, tipos: tiposDaOs(daOs.get(o.id) ?? []) })), dir).map((o) => o.id);
-}
 
 const porId = <T extends { id: string }>(xs: T[]) => new Map(xs.map((x) => [x.id, x]));
 
