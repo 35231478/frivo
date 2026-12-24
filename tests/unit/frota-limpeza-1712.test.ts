@@ -18,7 +18,7 @@ describe("17/12 — Frota: limpeza", () => {
   it("FR 8: a dica do seguro usa os dias de aviso da empresa", () => {
     const form = ler("components/forms/veiculo-form.tsx");
     expect(form).not.toContain("30 dias antes de vencer");
-    expect(form).toContain("dica={`Avisa no sino ${diasAviso} dias antes de vencer.`}");
+    expect(form).toContain("Avisa no sino ${diasAviso} dias antes.`}");
   });
 
   it("FR 11: o CRLV no cadastro novo não aponta para uma aba que lá não existe", () => {

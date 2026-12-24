@@ -46,7 +46,7 @@ import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
 import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
-import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVencendo, tipoQuitavel, tipoTemDespesa } from "@/lib/veiculos/despesas";
+import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, documentoSubstituido, vencimentoDoSeguro, rotuloVencendo, tipoQuitavel, tipoTemDespesa } from "@/lib/veiculos/despesas";
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -195,7 +195,14 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   }
 
   function addDoc() { setDocumentos((p) => [...p, { ...DOC_NOVO, tipo: "CRLV", nome: "" }]); }
-  function updDoc(i: number, k: keyof DocItem, v: string | null) { setDocumentos((p) => p.map((d, idx) => (idx === i ? { ...d, [k]: v } : d))); }
+  function updDoc(i: number, k: keyof DocItem, v: string | null) {
+    const novos = documentos.map((d, idx) => (idx === i ? { ...d, [k]: v } : d));
+    setDocumentos(novos);
+    // Uma data só para o seguro: o campo do veículo acompanha a apólice que vence por último
+    const era = documentos[i];
+    if (k !== "dataVencimento" && k !== "tipo") return;
+    setForm((f) => ({ ...f, seguroVencimento: vencimentoDoSeguro(era.tipo === "SEGURO" && era.dataVencimento === f.seguroVencimento ? null : f.seguroVencimento, novos) ?? "" }));
+  }
   function removeDoc(i: number) { setDocumentos((p) => p.filter((_, idx) => idx !== i)); }
   /** Abre o arquivo anexado (guardado como data URL) numa aba nova: o navegador não abre data URL direto, então vira blob */
   function abrirArquivo(dataUrl: string) {
@@ -317,8 +324,9 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           {documentos.map((doc, i) => {
             // Vencido ou vencendo nos dias de aviso da empresa (a mesma regra do sino e de Pendências)
             // D-43: o IPVA e o licenciamento pagos não avisam mais
-            const pago = !!doc.pagoAte && doc.pagoAte === doc.dataVencimento && tipoQuitavel(doc.tipo);
-            const aviso = pago ? null : avisoDoVencimento(doc.dataVencimento, diasAviso, chaveHojeBR());
+            const renovado = documentoSubstituido(doc, documentos, form.seguroVencimento);
+            const pago = !renovado && !!doc.pagoAte && doc.pagoAte === doc.dataVencimento && tipoQuitavel(doc.tipo);
+            const aviso = pago || renovado ? null : avisoDoVencimento(doc.dataVencimento, diasAviso, chaveHojeBR());
             const vencido = aviso === "vencido";
             const alerta = aviso === "vencendo";
             const despesa = geraConta && tipoTemDespesa(doc.tipo);
@@ -355,6 +363,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                       </button>
                     )}
                     {pago && <span className="text-xs font-semibold bg-ok-claro text-ok-texto px-2 py-0.5 rounded-full" data-documento-pago>Pago</span>}
+                    {renovado && <span className="text-xs font-semibold bg-surface-alt text-ink-muted px-2 py-0.5 rounded-full" data-documento-renovado>Renovado</span>}
                     {vencido && <span className="text-xs font-semibold bg-atrasado-claro text-atrasado-texto px-2 py-0.5 rounded-full">Vencido</span>}
                     {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">{rotuloVencendo(diasParaVencer(doc.dataVencimento!, chaveHojeBR()))}</span>}
                     {conta && (
@@ -597,7 +606,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           {/* ABA 3 — Documentos */}
           <div className={cn("space-y-6", aba !== "documentos" && "hidden")}>
             <FormSection title="Vencimento do seguro">
-              <FormField label="Vencimento" dica={`Avisa no sino ${diasAviso} dias antes de vencer.`}>
+              <FormField label="Vencimento" dica={`Acompanha o documento de seguro que vence por último. Avisa no sino ${diasAviso} dias antes.`}>
                 <InputData value={form.seguroVencimento} onChange={(v) => upd("seguroVencimento", v)} className="sm:max-w-xs" />
               </FormField>
             </FormSection>
