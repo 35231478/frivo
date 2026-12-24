@@ -428,10 +428,10 @@ export default function NovaOrdemPage() {
             <div className="space-y-3" data-chamado-do-cliente>
               <FormGrid>
                 {/* O mesmo nome da OS aberta (Field, linha 158) */}
-                <FormField label="Acordo de atendimento" hint={chamado ? "O prazo do contrato conta a partir de agora." : undefined}>
+                <FormField label="Acordo de atendimento" hint={chamado ? "Chamado do cliente: o prazo conta a partir de agora." : undefined}>
                   <Select value={chamado ? "contrato" : ""} onChange={(e) => setChamado(e.target.value === "contrato")} data-e-chamado>
                     <option value="">Sem acordo</option>
-                    <option value="contrato">Chamado do cliente, no prazo do contrato</option>
+                    <option value="contrato">Prazo do contrato</option>
                   </Select>
                 </FormField>
                 {chamado && (
