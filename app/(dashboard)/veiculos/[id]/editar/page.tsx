@@ -28,6 +28,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
     where: { id, empresaId },
     include: {
       documentos: { orderBy: { criadoEm: "asc" } },
+      colaboradoresPadrao: { where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } },
       manutencoes: { orderBy: { dataRealizacao: "desc" }, include: { fornecedor: { select: { id: true, nome: true } } } },
       // Só os ativos: o inativado sai do histórico e das ocorrências (a aba lista os inativos à parte)
       checklists: {

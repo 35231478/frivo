@@ -21,6 +21,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { RodapeTelaCheia, SairDaTela, useTelaCheia } from "@/components/ui/tela-cheia";
 import { Input } from "@/components/ui/input";
+import { usoComoPadrao } from "@/lib/veiculos/responsavel-padrao";
 import { Select } from "@/components/ui/select";
 import { plural } from "@/lib/texto/plural";
 import { Textarea } from "@/components/ui/textarea";
@@ -281,6 +282,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   // auditoria 05/12, E5: o link só aparece para quem pode abrir o cadastro (a mesma permissão do cadastro rápido)
   const podeAbrirColaborador = usePodeCriar(COLABORADOR.permissao);
   const podeAbrirEquipe = usePodeCriar(EQUIPE.permissao);
+  const padrao = usoComoPadrao(initialData?.colaboradoresPadrao ?? [], colaboradores.find((c) => c.id === form.responsavelId) ?? null);
   const seletorResponsavel = (
     <div data-responsavel-veiculo={form.responsavelId}>
       <SelectCadastroRapido
@@ -296,6 +298,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         }}
       />
       {form.responsavelId && podeAbrirColaborador && <LinkDoCadastro href={`/colaboradores/${form.responsavelId}/editar`} nome={colaboradores.find((c) => c.id === form.responsavelId)?.nome} tipo="colaborador" />}
+      {isEditing && padrao && <p className={cn("mt-1 text-xs", padrao.aviso ? "text-atencao-texto" : "text-ink-muted")} data-uso-padrao={padrao.aviso ? "aviso" : "ok"}>{padrao.texto}</p>}
     </div>
   );
   // Anotação do Edione (varredura operacional, PR 6): a Equipe só aparece se o motorista tem equipe, e é só leitura
