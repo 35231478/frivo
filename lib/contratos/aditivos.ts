@@ -21,7 +21,7 @@ export const nomeNoTermo = (e: Parameters<typeof nomeDoEquipamento>[0] & { unida
 export interface EquipamentoDoTermo { equipamentoId: string; nome: string; movimento: Movimento }
 
 const VALOR_MAX = 999_999_999_999;
-const dia = z.preprocess((v) => v || null, z.string().refine((v) => diaCivilDeChave(v)?.toISOString().slice(0, 10) === v, "Data inválida").nullable());
+const dia = z.preprocess((v) => v || null, z.string().refine((v) => diaCivilDeChave(v)?.toISOString().slice(0, 10) === v, "Data inválida. Confira o dia, o mês e o ano.").nullable());
 const valor = z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number({ message: "Informe um valor" }).min(0, "Informe um valor a partir de zero").max(VALOR_MAX, "Valor muito alto").nullable());
 
 /** O formulário chega em multipart (pode ter arquivo): tudo é texto, e a lista de equipamentos vem em JSON */
@@ -32,7 +32,7 @@ export const aditivoSchema = z.object({
   valeDesde: dia.refine((v) => !!v, "Informe a data").transform((v) => v as string),
   dataFimAnterior: dia, dataFimNova: dia, valorAnterior: valor, valorNovo: valor,
   equipamentos: z.preprocess((v) => { try { return typeof v === "string" && v ? JSON.parse(v) : []; } catch { return null; } },
-    z.array(z.object({ equipamentoId: z.string().min(1).max(60), movimento: z.enum(["ENTROU", "SAIU"]) }), { message: "Lista de equipamentos inválida" }).max(500, "Use até 500 equipamentos")),
+    z.array(z.object({ equipamentoId: z.string().min(1).max(60), movimento: z.enum(["ENTROU", "SAIU"]) }), { message: "Lista de equipamentos inválida. Atualize a página e escolha de novo." }).max(500, "Use até 500 equipamentos")),
   motivo: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : null), z.string().max(1000, "Use até 1000 caracteres").nullable()),
 }).superRefine((a, ctx) => {
   const erro = (campo: string, message: string) => ctx.addIssue({ code: "custom", path: [campo], message });
