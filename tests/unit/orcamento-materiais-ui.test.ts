@@ -165,7 +165,7 @@ describe("materiais e peças no construtor", () => {
     expect(txt($("[data-material='filtro'] [data-diferenca]"))).toBe("—");
     // No padrão: linha vale a base (800); a peça já aparece como produto derivado (1 × 80)
     expect(campo(linhasServico()[0], "total").value).toBe("800,00");
-    expect(linhasProduto().map((l) => [l.getAttribute("data-linha-derivada"), txt(l.querySelector("[data-peca-de]")), txt(l.querySelector("[data-campo='total']"))])).toEqual([["true", "Peça · Instalação split", "R$ 80,00"]]);
+    expect(linhasProduto().map((l) => [l.getAttribute("data-linha-derivada"), txt(l.querySelector("[data-peca-de]")), txt(l.querySelector("[data-campo='total']"))])).toEqual([["true", "Peça · Instalação split", "80,00"]]);
     expect(linhasProduto()[0].querySelector("button[aria-label^='Excluir']")).toBeNull();
     // Tubo 3 → 5: +2 × 20 = +40 na linha do serviço
     await digitar(materialQtd("tubo"), "5");

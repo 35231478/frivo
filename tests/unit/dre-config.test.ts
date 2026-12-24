@@ -36,8 +36,8 @@ describe("sem configuração, a DRE de antes", () => {
     expect(montar(configPadrao()).linhas.map((l) => (l.tipo === "resultado" ? l.rotulo : l.secao.rotulo))).toEqual([
       ROTULO_SECAO_DRE.RECEITA_BRUTA, ROTULO_RESULTADO_DRE.RECEITA_BRUTA_TOTAL, ROTULO_SECAO_DRE.DEDUCOES, ROTULO_RESULTADO_DRE.RECEITA_LIQUIDA,
       ROTULO_SECAO_DRE.CUSTOS, ROTULO_RESULTADO_DRE.LUCRO_BRUTO, ROTULO_SECAO_DRE.DESPESAS_OPERACIONAIS, ROTULO_RESULTADO_DRE.RESULTADO_OPERACIONAL,
-      ROTULO_SECAO_DRE.RECEITAS_FINANCEIRAS, ROTULO_SECAO_DRE.DESPESAS_FINANCEIRAS, ROTULO_RESULTADO_DRE.RESULTADO_FINANCEIRO,
-      ROTULO_SECAO_DRE.OUTRAS_RECEITAS, ROTULO_SECAO_DRE.OUTRAS_DESPESAS, ROTULO_RESULTADO_DRE.RESULTADO_LIQUIDO,
+      ROTULO_SECAO_DRE.RECEITAS_FINANCEIRAS, ROTULO_RESULTADO_DRE.RESULTADO_COM_RECEITAS_FINANCEIRAS, ROTULO_SECAO_DRE.DESPESAS_FINANCEIRAS, ROTULO_RESULTADO_DRE.RESULTADO_FINANCEIRO,
+      ROTULO_SECAO_DRE.OUTRAS_RECEITAS, ROTULO_RESULTADO_DRE.RESULTADO_COM_OUTRAS_RECEITAS, ROTULO_SECAO_DRE.OUTRAS_DESPESAS, ROTULO_RESULTADO_DRE.RESULTADO_LIQUIDO,
     ]);
   });
   it("quem vale: a linha da categoria, a do grupo e o código do grupo; valor inválido não conta", () => {
@@ -150,7 +150,7 @@ describe("a tela e a rota", () => {
     expect(lerConfigDre({ itens: "x" })).toBeNull();
     expect(lerConfigDre(p)).toEqual(p);
     expect(limparConfig({ ...p, linhaDe: { mat: "CUSTOS", apagada: "CUSTOS" } }, PLANO).linhaDe).toEqual({ mat: "CUSTOS" });
-    expect(ESTRUTURA_PADRAO).toHaveLength(14);
+    expect(ESTRUTURA_PADRAO).toHaveLength(16);
   });
 });
 
@@ -169,10 +169,10 @@ describe("as engrenagens dos títulos (linha 137)", () => {
     expect(valor({ linhas: ["CUSTOS"] })).toEqual([3000, 500]);
     expect(valor({ categorias: ["frete", "juros"] })).toEqual([500, 200]);
     expect(valor({ meses: ["04"] })).toEqual([700]);
-    const q: ParamsDre = { ...p, linhas: ["CUSTOS"], meses: ["01", "04"], categorias: ["frete"], ordemMes: "za", ordemCategoria: "valor" };
+    const q: ParamsDre = { ...p, linhas: ["CUSTOS"], meses: ["01", "04"], categorias: ["frete"], ordemMes: "za", ordemLinha: "za", ordemCategoria: "valor" };
     const sp = Object.fromEntries(new URLSearchParams(hrefDreFiltrada("competencia", q).split("?")[1]));
-    expect({ ...filtrosDreDaUrl(sp), ...ordensDreDaUrl(sp) }).toEqual({ grupos: null, centros: null, pessoas: null, linhas: ["CUSTOS"], meses: ["01", "04"], categorias: ["frete"], ordemMes: "za", ordemCategoria: "valor" });
-    expect(hrefDreFiltrada("competencia", { ...p, ordemMes: "az", ordemCategoria: "az" })).not.toContain("ordem");
+    expect({ ...filtrosDreDaUrl(sp), ...ordensDreDaUrl(sp) }).toEqual({ grupos: null, centros: null, pessoas: null, linhas: ["CUSTOS"], meses: ["01", "04"], categorias: ["frete"], ordemMes: "za", ordemLinha: "za", ordemCategoria: "valor" });
+    expect(hrefDreFiltrada("competencia", { ...p, ordemMes: "az", ordemLinha: "az", ordemCategoria: "az" })).not.toContain("ordem");
   });
   it("o total da empresa abre os lançamentos das linhas de cima dele", () => {
     const c = criarItem(configPadrao(), "total", "Margem", "margem", "CUSTOS");

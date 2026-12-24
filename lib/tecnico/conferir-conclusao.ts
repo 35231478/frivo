@@ -40,11 +40,11 @@ export function textoResumoDaVisita(r: ResumoDaVisita): string {
   return partes.join(" · ");
 }
 
-/** "Equipamentos registrados nesta visita: 1 de 6 previstos" (o previsto só quando a OS tem) */
+/** "Equipamentos registrados: 1 de 6" (o previsto só quando a OS tem): uma linha só no celular */
 export function textoRegistrados(registrados: number, previsto?: number | null): string {
   return previsto != null && previsto > 0
-    ? `Equipamentos registrados nesta visita: ${registrados} de ${previsto} ${previsto === 1 ? "previsto" : "previstos"}`
-    : `Equipamentos registrados nesta visita: ${registrados}`;
+    ? `Equipamentos registrados: ${registrados} de ${previsto}`
+    : `Equipamentos registrados: ${registrados}`;
 }
 
 export interface ResumoDaVisita {

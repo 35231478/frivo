@@ -154,6 +154,23 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
     expect(await ids(ctx({ mes: "2026-12" }), r("vei-usos", { veiculo: "v2" }))).toEqual(["v2|2026-12-16"]);
   });
 
+  it("Veículos: os quilômetros rodados, pela quilometragem do checklist; o inativado e a outra empresa não contam", async () => {
+    await prisma.checklistTemplate.create({ data: { id: "tplH", empresaId: "e1", nome: "Diário" } });
+    const ler = async (id: string, veiculoId: string, d: string, quilometragem: number, extra: Record<string, unknown> = {}, empresaId = "e1") => {
+      await prisma.checklistPreenchido.create({ data: { id, empresaId, veiculoId, templateId: "tplH", criadoEm: dia(d, "07:00"), ...extra } });
+      await prisma.veiculoHodometro.create({ data: { empresaId, veiculoId, checklistId: id, dia: civil(d), lidoEm: dia(d, "07:00"), quilometragem } });
+    };
+    await ler("h1", "v1", "10", 1000); await ler("h2", "v1", "16", 1100); await ler("h3", "v1", "18", 1180); await ler("h4", "v1", "19", 1250);
+    await ler("h5", "v1", "20", 9000, { inativadoEm: new Date() }); // excluído pelo escritório
+    await ler("h6", "v4", "22", 500); // uma leitura só: sem número
+    await ler("h7", "vZ", "16", 10, {}, "e2"); await ler("h8", "vZ", "20", 5010, {}, "e2");
+    const c = ctx(), p = await vei.painelVeiculos(c);
+    expect(p.veiculos.map((v: any) => [v.id, v.km])).toEqual([["v1", 150], ["v4", null]]); // de 1.100, antes do período, a 1.250
+    expect(p.km).toBe(150);
+    const usos = (await lista(c, r("vei-usos"))).linhas;
+    expect(Object.fromEntries(usos.map((u: any) => [u.id, u.hodometro]))).toEqual({ "v1|2026-12-18": 1180, "v1|2026-12-19": 1250, "v4|2026-12-22": 500 });
+  });
+
   it("Despesas: a recusada fica fora, e o reembolso pago pela conta nova ou pela antiga", async () => {
     const c = ctx();
     const p = await des.painelDespesasDaTela(c, true);

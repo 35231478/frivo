@@ -18,7 +18,7 @@ import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
  * tela cheia, quem enche a tela é esse quadro (app/globals.css › data-cabecalho-relatorio), que também prende o
  * cabeçalho das colunas de cada tabela.
  */
-export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVolta }: {
+export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVolta, semSalvar }: {
   /** O id no catálogo (lib/financeiro/relatorios): a estrela e o "Acessar outro relatório" */
   id: string;
   icone: ReactNode; titulo: string;
@@ -30,6 +30,8 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
   acoes?: ReactNode;
   /** A tela é item do menu (Inadimplentes): sem o link de volta para Relatórios */
   semVolta?: boolean;
+  /** O endereço da tela não é o do catálogo (Cumprimento de prazos): sem o Salvar filtros, que não teria o que guardar */
+  semSalvar?: boolean;
 }) {
   const topo = useRef<HTMLDivElement>(null);
   const { cheia, alternar } = useTelaCheia(() => topo.current?.parentElement ?? null);
@@ -45,7 +47,7 @@ export function CabecalhoRelatorio({ id, icone, titulo, sub, ajuda, acoes, semVo
       <div className="flex items-start gap-3 min-w-0">
         <div className="p-2 bg-surface-alt rounded-lg max-sm:hidden">{icone}</div>
         <div className="min-w-0">
-          <TituloComEstrela id={id} nome={titulo}>
+          <TituloComEstrela id={id} nome={titulo} salvar={!semSalvar}>
             <h1 className="page-title flex items-center gap-2">{titulo}{ajuda && <Dica texto={ajuda} />}</h1>
           </TituloComEstrela>
           {sub && <p className="text-sm text-ink-muted">{sub}</p>}

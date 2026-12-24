@@ -9,7 +9,7 @@ import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, horaBR } from "@/lib/fuso";
 import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { textoTecnicosDaOs } from "@/lib/atividade-equipe";
-import { estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs, type OsDoPortal } from "@/lib/portal/inicio";
+import { caminhoValendo, ESTADO_A_CAMINHO, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs, type OsDoPortal } from "@/lib/portal/inicio";
 
 /**
  * Os tipos de OS que, nesta empresa, são de VISITA programada: os da recorrência dos contratos e os do cronograma do
@@ -36,12 +36,15 @@ export const SELECT_OS_PORTAL = {
       tipoOsId: true, tipoOs: { select: { nome: true } }, equipamentos: { select: { equipamentoId: true } },
       // A hora da visita (só quando marcada de verdade)
       dataAgendada: true, semHorario: true, iniciadaEm: true,
+      avisosCliente: { where: { evento: "A_CAMINHO" }, orderBy: { registradoEm: "desc" as const }, take: 1, select: { registradoEm: true } },
     },
   },
   pmocExecucoes: { select: { equipamentoId: true } },
 } satisfies Prisma.OrdemServicoSelect;
 
 export type OsLidaPortal = Prisma.OrdemServicoGetPayload<{ select: typeof SELECT_OS_PORTAL }>;
+
+const DEPOIS_DO_CAMINHO: ReadonlySet<string> = new Set(["EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA", "CONCLUIDA", "CANCELADA"]);
 
 /** A OS lida, como o portal mostra: natureza, serviço, onde e estado */
 export function osDoPortal(o: OsLidaPortal, tiposDeVisita: ReadonlySet<string>, agora: Date = new Date()): OsDoPortal {
@@ -53,6 +56,8 @@ export function osDoPortal(o: OsLidaPortal, tiposDeVisita: ReadonlySet<string>, 
   // A hora só quando a atividade tem hora marcada e é do mesmo dia da visita da OS (nunca uma hora de outro dia)
   const atividade = visitaDaOs(o.atividades, agora);
   const visitaHora = temHoraMarcada(atividade) && chaveDiaBR(atividade.dataAgendada) === diaVisita ? horaBR(atividade.dataAgendada) : null;
+  // A atividade que já começou não está mais a caminho; a OS em execução ou encerrada, também não
+  const aCaminho = !DEPOIS_DO_CAMINHO.has(o.status) && o.atividades.some((a) => !a.iniciadaEm && caminhoValendo(a.avisosCliente[0]?.registradoEm, agora));
   return {
     id: o.id,
     numero: o.chamadoNumero ?? o.numero,
@@ -61,10 +66,11 @@ export function osDoPortal(o: OsLidaPortal, tiposDeVisita: ReadonlySet<string>, 
     onde: ondeDoServico({ unidade: o.unidade?.nome ?? null, equipamento: o.equipamento ? nomeNoPortal(o.equipamento) : null, equipamentos: equipamentos.size }),
     localId: o.unidade?.id ?? null,
     status: o.status,
-    estado: estadoParaOCliente(o.status, visitaPassou),
+    estado: aCaminho ? ESTADO_A_CAMINHO : estadoParaOCliente(o.status, visitaPassou),
     visita: diaVisita,
     visitaHora,
-    visitaPassou,
+    visitaPassou: visitaPassou && !aCaminho,
+    aCaminho,
     aberto: chaveDiaBR(o.criadoEm),
     descricao: o.descricao.split("\n")[0],
   };

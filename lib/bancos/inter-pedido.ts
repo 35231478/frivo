@@ -105,9 +105,9 @@ const PAGINAS_NO_MAXIMO = 5;
 /**
  * As cobranças com o nosso número emitidas no período (AAAA-MM-DD, inclusive). Só o número vai no filtro: valor e
  * documento são conferidos aqui, para um filtro mal lido pelo banco não virar "nada encontrado". Resposta que não dá
- * para confiar é falha, nunca lista vazia.
+ * para confiar é falha, nunca lista vazia. `aoReceber`: a resposta crua, só para o teste da emissão conferir os campos.
  */
-export async function procurarCobrancasInter(empresaId: string, o: { seuNumero: string; de: string; ate: string }): Promise<CobrancaAchada[]> {
+export async function procurarCobrancasInter(empresaId: string, o: { seuNumero: string; de: string; ate: string; aoReceber?: (json: unknown) => void }): Promise<CobrancaAchada[]> {
   const { config, token, esquecer } = await conectar(empresaId);
   const achadas: CobrancaAchada[] = [];
   for (let pagina = 0, paginas = 1; pagina < paginas; pagina++) {
@@ -118,6 +118,7 @@ export async function procurarCobrancasInter(empresaId: string, o: { seuNumero: 
     const r = await chamar(config, { metodo: "GET", caminho: `/cobranca/v3/cobrancas?${q}`, token });
     if (r.status === 401) esquecer();
     if (r.status !== 200) throw new FalhaDoBanco(`A busca no banco falhou (${r.status}): ${textoErroInter(r.json)}`, r.status === 401 || r.status === 403 ? "CONEXAO" : "PASSAGEIRA", r.status);
+    o.aoReceber?.(r.json);
     const lida = lerBusca(r.json);
     if (!lida || lida.paginas > PAGINAS_NO_MAXIMO) throw new FalhaDoBanco("A busca no banco voltou incompleta.", "PASSAGEIRA", r.status);
     achadas.push(...lida.cobrancas);

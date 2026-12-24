@@ -179,7 +179,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json().catch(() => ({}));
-  // Edição no contexto (de dentro da OS e do orçamento): só telefone, celular e e-mail, e só o que mudou.
+  // Edição no contexto (da OS, do orçamento e da Geral do cliente aberto): só os campos de clienteContextoSchema, e só o que mudou.
   // Mesma permissão da edição completa (conferida acima); o resto do cadastro não é tocado.
   if (body && typeof body === "object" && !Array.isArray(body) && !("ativo" in body)) {
     const parsed = clienteContextoSchema.safeParse(body);
@@ -197,7 +197,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       if (dup) return NextResponse.json({ erro: msgCadastroExistente(dup), campos: { cpfCnpj: msgCadastroExistente(dup) }, existente: dup }, { status: 409 });
     }
     const atualizado = await prisma.cliente.update({
-      where: { id }, data: await comCodigoIbge(dados, existente), select: { id: true, nome: true, nomeFantasia: true, telefone: true, celular: true, email: true },
+      where: { id }, data: await comCodigoIbge(dados, existente), select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, celular: true, email: true, observacoes: true },
     });
     await registrarAlteracaoClienteFora(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, existente, dados);
     return NextResponse.json(atualizado);

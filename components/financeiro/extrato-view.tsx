@@ -395,7 +395,7 @@ function ExtratoTela(p: ExtratoViewProps) {
     { id: "vencimento", label: "Vencimento original", params: ["vencOrigDe", "vencOrigAte"], etiqueta: () => textoIntervalo("Vencimento original", filtros.vencOrigDe, filtros.vencOrigAte, formatarData), render: () => datas("vencOrigDe", "vencOrigAte", "Vencimento original") },
   ];
   const Vazio = () => (
-    comFiltro ? <SemResultado periodo frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
+    comFiltro ? <SemResultado filtros={["tipo"]} periodo frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
   );
 
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";

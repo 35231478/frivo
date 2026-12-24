@@ -6,12 +6,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, CheckCircle2, Loader2 } from "lucide-react";
 import { REQUISITOS_SENHA, problemaSenha } from "@/lib/acesso/senha";
 import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
+import { CampoSenha } from "@/components/portal/campo-senha";
+import { CHAVE_EMAIL_DA_ENTRADA } from "@/lib/portal/senha-provisoria";
 import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 
 /** Define a nova senha do portal pelo link do e-mail (assinado, 1 hora, uso único). */
-export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: string; convite?: { nome: string } } = {}) {
+export function PortalDefinirSenhaForm({ erroDoLink, convite, email }: { erroDoLink?: string; convite?: { nome: string }; email?: string }) {
   const router = useRouter();
   const token = useSearchParams().get("token") ?? "";
   const [senha, setSenha] = useState("");
@@ -20,6 +21,8 @@ export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: s
   // ERRO NO CAMPO: senha fraca na senha, as duas diferentes na repetição; link vencido/conexão na faixa
   const erros = useErrosDoFormulario();
   const [ok, setOk] = useState(false);
+  const [mostrar, setMostrar] = useState(false);
+  const alternar = () => setMostrar((v) => !v);
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
@@ -30,6 +33,7 @@ export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: s
       const r = await fetch("/api/portal/definir-senha", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, senha }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a nova senha."); return; }
+      if (email) try { sessionStorage.setItem(CHAVE_EMAIL_DA_ENTRADA, email); } catch { /* sem armazenamento */ }
       setOk(true);
       setTimeout(() => router.push("/portal/login"), 2500);
     } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setSalvando(false); }
@@ -41,7 +45,7 @@ export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: s
       <p role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2.5">
         {erroDoLink ?? "Link inválido. Peça um novo em “Esqueci minha senha”, na tela de entrada do portal."}
       </p>
-      <Link href="/portal/esqueci-senha" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acento hover:underline"><ArrowLeft className="w-4 h-4" /> Pedir um novo link</Link>
+      <Link href="/portal/esqueci-senha" className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-acento hover:underline"><ArrowLeft className="w-4 h-4" /> Pedir um novo link</Link>
     </div>
   );
 
@@ -49,8 +53,8 @@ export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: s
     <div className="space-y-4 text-center">
       <CheckCircle2 className="w-10 h-10 text-success-600 mx-auto" />
       <h2 className="text-lg font-semibold text-ink">Senha criada.</h2>
-      <p className="text-sm text-ink-muted">{convite ? "A senha já vale." : "A nova senha já vale."} Redirecionando para a entrada…</p>
-      <Link href="/portal/login" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acento hover:underline">Ir agora</Link>
+      <p className="text-sm text-ink-muted">{convite ? "A senha já vale." : "A nova senha já vale."}</p>
+      <Link href="/portal/login" className="btn-primary w-full min-h-[44px]">Entrar</Link>
     </div>
   );
 
@@ -58,15 +62,18 @@ export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: s
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="space-y-5" noValidate>
       <div>
+        {/* O gerenciador de senhas do aparelho guarda a senha com o e-mail certo */}
+        {email && <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />}
         <h2 className="text-lg font-semibold text-ink" data-titulo-senha={convite ? "convite" : "recuperacao"}>{convite ? "Criar a senha" : "Criar nova senha"}</h2>
-        <p className="text-sm text-ink-muted mt-1">{convite ? `Primeiro acesso de ${primeiroNome(convite.nome)}. Escolha a senha de entrada no portal.` : "Escolha a senha de acesso ao portal."}</p>
+        <p className="text-sm text-ink-muted mt-1">{convite ? `Primeiro acesso de ${primeiroNome(convite.nome)}.` : "Escolha a senha de acesso ao portal."}</p>
+        {email && <p className="text-sm text-ink-muted mt-1">E-mail de acesso: <span className="inline-block max-w-full font-medium text-ink [overflow-wrap:anywhere]" data-email-de-acesso>{email}</span></p>}
       </div>
       <ResumoDeErros className="py-2.5 px-3" />
       <FormField label={convite ? "Senha" : "Nova senha"} name="senha">
-        <Input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="new-password" disabled={salvando} className="min-h-[44px] disabled:opacity-50" />
+        <CampoSenha mostrar={mostrar} aoAlternar={alternar} value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="new-password" disabled={salvando} />
       </FormField>
       <FormField label="Repita a senha" name="confirmar">
-        <Input type="password" value={confirmar} onChange={(e) => setConfirmar(e.target.value)} autoComplete="new-password" disabled={salvando} className="min-h-[44px] disabled:opacity-50" />
+        <CampoSenha mostrar={mostrar} aoAlternar={alternar} value={confirmar} onChange={(e) => setConfirmar(e.target.value)} autoComplete="new-password" disabled={salvando} />
       </FormField>
       <ul className="text-xs text-ink-muted space-y-1">
         {REQUISITOS_SENHA.map((r) => (

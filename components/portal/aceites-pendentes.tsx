@@ -22,7 +22,7 @@ export function AceitesPendentes({ pendencias, obrigatorio = false }: { pendenci
           <li key={p.osId} className="bg-white border border-surface-border rounded-lg px-3 py-2.5 flex items-center justify-between gap-3 flex-wrap" data-aceite-pendente={p.osId}>
             <span className="text-sm font-medium text-ink min-w-0 break-words">{rotuloDaPendencia(p)}</span>
             <Link href={caminhoPublicoAceite(p.token)} data-confirmar-pendente
-              className="inline-flex items-center gap-1.5 bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold px-3 py-2 rounded-lg shrink-0">
+              className="inline-flex items-center gap-1.5 bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold px-3 py-2 max-md:min-h-[44px] rounded-lg shrink-0">
               Ver e confirmar
             </Link>
           </li>

@@ -9,6 +9,6 @@ export async function GET() {
   const empresaId = g.session.user.empresaId;
   return responderAssinatura(async () => {
     await exigirAssinaturaLiberada(empresaId);
-    return { notas: await notasDasFaturas(empresaId) };
+    return notasDasFaturas(empresaId);
   });
 }

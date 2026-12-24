@@ -134,7 +134,7 @@ export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, downl
   desabilitado?: boolean; motivo?: string | null; perigo?: boolean; id: string; className?: string;
 }) {
   const simples = useContext(ContextoItemSimples);
-  const icone = simples ? null : <Icone className="w-3.5 h-3.5" />;
+  const icone = simples ? null : <Icone className="w-3.5 h-3.5 shrink-0" />;
   // Desabilitado vence tudo: vira texto (sem link nem clique) com o motivo na dica.
   // Cada item numa linha, alinhado à esquerda (docs/contas-receber/proposta.md, Parte 5): o menu é que cresce
   const cls = cn("flex items-center gap-2 w-full px-3 py-2 max-md:min-h-11 text-sm whitespace-nowrap text-left", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo && !simples ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");

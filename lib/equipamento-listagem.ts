@@ -2,6 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { lerPaginacao, um, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
+import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { TIPOS_INTERNOS } from "@/lib/equipamento/alteracoes-campo";
 import { lerFiltroSituacao, type FiltroSituacao } from "@/lib/equipamento/situacao-filtro";
 export { TAMANHOS_PAGINA } from "@/lib/listagem";
@@ -53,7 +55,7 @@ export function lerFiltros(sp: ParamsUrl): FiltrosListagem {
     cliente: um(sp.cliente),
     unidade: um(sp.unidade),
     setor: um(sp.setor),
-    tipos: um(sp.tipos).split(",").filter(Boolean),
+    tipos: um(sp.tipos).split(",").filter((t) => !!daLista(t, LABELS_TIPO_EQUIPAMENTO)),
     // Padrão: só ativos (o dia a dia é sobre o parque em operação)
     status: status === "inativo" || status === "todos" ? status : "ativo",
     garantia: (["vigente", "vencendo", "vencida", "sem"] as const).find((g) => g === garantia) ?? "",

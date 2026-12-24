@@ -30,7 +30,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
   return (
     <ListaEstoque
       itens={itens} total={total} pagina={pagina} porPagina={porPagina} busca={busca} contagemAbas={contagemAbas} abaPadrao={abaPadrao} totais={totais}
-      alertas={alertas} locais={locais} local={local} veCusto={veCusto}
+      deRelatorios={sp.voltar === "relatorios"} alertas={alertas} locais={locais} local={local} veCusto={veCusto}
       podeLancar={pode(u.permissoes, "estoque", "gerenciar", u.role)}
       podeInventario={pode(u.permissoes, "estoque", "aprovarContagem", u.role)}
       podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)}

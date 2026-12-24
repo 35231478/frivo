@@ -10,7 +10,7 @@ import { sair } from "@/lib/sair";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { AcessoNaSincronizacao } from "@/components/tecnico/acesso-na-sincronizacao";
 import { useRenovarPaginaAoAtualizar } from "@/lib/tecnico/offline/pagina-guardada";
-import { CalendarDays, Loader2, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
+import { CalendarDays, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
 import { Avisos, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { textoAvisoContato } from "@/lib/tecnico/offline/contato";
@@ -22,7 +22,7 @@ import { FaixaLocalizacao, IndicadorLocalizacao } from "@/components/tecnico/ind
 import { ProvedorTecnico, irPara, useTecnico, useVista, voltarPara, type UsuarioApp, type Vista } from "@/components/tecnico/contexto";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { Agenda, MeuDia } from "@/components/tecnico/meu-dia";
-import dynamic from "next/dynamic";
+import { CarregandoVista, telaSobDemanda, useAdiantarTelas } from "@/components/tecnico/sob-demanda";
 import { HostSimultaneas } from "@/components/tecnico/simultaneas";
 import { HostChegada } from "@/components/tecnico/chegada-gps";
 import { VistaFichaEquipamento } from "@/components/tecnico/qr-equipamento";
@@ -39,7 +39,6 @@ import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { SaidasDaTrava } from "@/components/tecnico/sair";
 import { areaSeguraBaixo, espacoNoFimDaTela, faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
 import { ProvedorPrimeiroAcesso, usePrimeiroAcesso } from "@/components/tecnico/primeiro-acesso";
-import { FalhaAoCarregar } from "@/components/ui/falha-ao-carregar";
 import { guiaAbre, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-acesso";
 import { exigeNoAparelho, raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { baixarMeuDia } from "@/lib/tecnico/saiu-do-dia";
@@ -51,17 +50,18 @@ type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
  * Velocidade (varredura g1-09): as vistas que não são o Meu dia nem a Agenda carregam só quando abrem. A tela da OS
  * (com câmeras, conferência e leitor), o Chat, o Perfil e o Desempenho saem do JS da primeira abertura. Sem sinal
  * continua abrindo: o app instalado já guarda todos os pedaços do build (o service worker pré-carrega os chunks).
+ * 23/12: no primeiro dia ele ainda está guardando; as telas vêm antes e se recuperam sozinhas (sob-demanda.tsx).
  */
-function CarregandoVista() {
-  return <div className="flex justify-center py-16" data-vista-carregando aria-busy><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" aria-hidden /></div>;
-}
-const VistaOs = dynamic(() => import("@/components/tecnico/execucao").then((m) => m.VistaOs), { ssr: false, loading: CarregandoVista });
-const VistaChat = dynamic(() => import("@/components/tecnico/chat").then((m) => m.VistaChat), { ssr: false, loading: CarregandoVista });
-const PerfilTecnico = dynamic(() => import("@/components/tecnico/perfil").then((m) => m.PerfilTecnico), { ssr: false, loading: CarregandoVista });
-const DesempenhoTecnico = dynamic(() => import("@/components/tecnico/desempenho").then((m) => m.DesempenhoTecnico), { ssr: false, loading: CarregandoVista });
-/** O guia do primeiro acesso não baixou: avisa, e as saídas da trava (Sincronização e Sair) continuam na tela */
-const GuiaNaoBaixou = ({ rodape }: { rodape?: React.ReactNode }) => <><FalhaAoCarregar />{rodape}</>;
-const GuiaPrimeiroAcesso = dynamic<{ rodape?: React.ReactNode }>(() => import("@/components/tecnico/primeiro-acesso-telas").then((m) => m.GuiaPrimeiroAcesso, () => GuiaNaoBaixou), { ssr: false, loading: CarregandoVista });
+const telaOs = telaSobDemanda(() => import("@/components/tecnico/execucao").then((m) => m.VistaOs));
+const telaChat = telaSobDemanda(() => import("@/components/tecnico/chat").then((m) => m.VistaChat));
+const telaPerfil = telaSobDemanda(() => import("@/components/tecnico/perfil").then((m) => m.PerfilTecnico));
+const telaDesempenho = telaSobDemanda(() => import("@/components/tecnico/desempenho").then((m) => m.DesempenhoTecnico));
+const telaGuia = telaSobDemanda<{ rodape?: React.ReactNode }>(() => import("@/components/tecnico/primeiro-acesso-telas").then((m) => m.GuiaPrimeiroAcesso));
+const VistaOs = telaOs.Tela, VistaChat = telaChat.Tela, PerfilTecnico = telaPerfil.Tela, DesempenhoTecnico = telaDesempenho.Tela, GuiaPrimeiroAcesso = telaGuia.Tela;
+/** O que o técnico usa no primeiro dia, na ordem: a OS (com a câmera e o leitor), o guia, o Perfil e o Chat */
+const TELAS_DO_PRIMEIRO_DIA = [
+  telaOs, { adiantar: () => import("@/components/tecnico/execucao").then((m) => m.adiantarDaOs()).catch(() => false) }, telaGuia, telaPerfil, telaChat,
+];
 
 const NAV = [
   { ver: "dia" as const, rotulo: "Meu dia", Icone: Sun },
@@ -146,8 +146,12 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   const pa = usePrimeiroAcesso();
   const [guiaAberto, setGuiaAberto] = useState(false);
   const outraTrava = travadoLoc || travadoPorteiro || !motor;
-  const podeAbrirGuia = !!pa && guiaAbre({ ativo: pa.regras.ativo, passos: pa.passos, emAndamento: pa.emAndamento, noMeuDia: !vista || vista.ver === "dia", travado: outraTrava });
-  const guiaSai = !pa || !pa.passos.length || pa.emAndamento !== false || outraTrava;
+  // 23/12: sem sinal no primeiro dia, a tela do guia pode ainda não estar no celular. O dia de trabalho não espera por
+  // ela: o Meu dia abre, e o guia volta quando a tela baixar (só no Meu dia, sem atividade em andamento, como sempre)
+  const semTelaDoGuia = telaGuia.useSituacao(!!pa?.passos.length) === "falhou";
+  useAdiantarTelas(TELAS_DO_PRIMEIRO_DIA, !!motor);
+  const podeAbrirGuia = !semTelaDoGuia && !!pa && guiaAbre({ ativo: pa.regras.ativo, passos: pa.passos, emAndamento: pa.emAndamento, noMeuDia: !vista || vista.ver === "dia", travado: outraTrava });
+  const guiaSai = semTelaDoGuia || !pa || !pa.passos.length || pa.emAndamento !== false || outraTrava;
   useEffect(() => {
     if (podeAbrirGuia) setGuiaAberto(true);
     else if (guiaSai) setGuiaAberto(false);
@@ -267,7 +271,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
           : travadoLoc
           ? <BloqueioLocalizacao estado={loc.estado} onTentar={loc.tentar}><SaidasDaTrava estado={estadoApp} className="mt-3" /></BloqueioLocalizacao>
           : travadoPorteiro
-            ? (porteiro.carregando ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>
+            ? (porteiro.carregando ? <CarregandoVista />
               : <>
                 <PorteiroChecklist resumo={resumoPorteiro!} porteiro={porteiro} trocando={porteiro.situacaoHoje === "NAO_VAI_USAR"} />
                 {/* N3: a saída da trava do checklist do veículo (Sincronização e Sair), no fim, discreta */}
@@ -277,7 +281,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             : travadoGuia ? <GuiaPrimeiroAcesso rodape={<SaidasDaTrava estado={estadoApp} className="mt-6" />} />
             // B11 (auditoria 05/12): sem o banco do aparelho o motor nunca liga — antes, o "carregando" ficava para sempre
             : semBanco && !motor ? <SemArmazenamento />
-            : !vista || !motor ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div> : (
+            : !vista || !motor ? <CarregandoVista /> : (
               <ProvedorBarraInterna value={{ slot, estado: estadoApp, onSync: abrirSincronizacao }}>
                 {/* Nova tela inicial (direção A): o atalho do checklist vai para baixo do "Hoje" (dentro do Meu dia) */}
                 <DepoisDoTituloInicio.Provider value={resumoPorteiro && ativa === "dia" ? <AtalhoChecklist porteiro={porteiro} /> : null}>

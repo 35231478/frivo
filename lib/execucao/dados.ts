@@ -5,6 +5,7 @@
  * tipo (tipo de OS × tipo de equipamento), com o que falta para concluir.
  * A empresa SEMPRE vem da sessão de quem chama.
  */
+import { observacaoDestaVisita } from "@/lib/pausas/regras";
 import { variosLocais } from "@/lib/listagem/em-lotes";
 import { avisaNaoAtendidosDoTipo } from "@/lib/tecnico/conferir-conclusao";
 import type { Prisma } from "@prisma/client";
@@ -204,7 +205,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     select: {
       id: true, titulo: true, status: true, tipoOsId: true,
       tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true, avisarNaoAtendidos: true, ...SELECT_FOTOS_MINIMAS } },
-      empresaId: true, iniciadaEm: true, criadoEm: true, concluidaEm: true, resumo: true,
+      empresaId: true, iniciadaEm: true, dataAgendada: true, criadoEm: true, concluidaEm: true, resumo: true,
       ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
     },
   });
@@ -300,7 +301,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     // A situação e o que precisa (o relatório lê daqui): só quando informados (o retrato não cresce à toa)
     const situacao = situacaoValida(v.situacao), necessidade = (v.necessidade ?? "").trim() || null;
     return {
-      vinculoId: v.id, feito: v.feito, observacao: v.observacao, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas),
+      vinculoId: v.id, feito: v.feito, observacao: observacaoDestaVisita(v, atividade), equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas),
       ...(situacao && { situacao }), ...(necessidade && { necessidade }),
       // Item 9 (A33): só QUAIS têm o áudio do "O que está acontecendo" (o áudio em si é servido à parte)
       ...(audiosSituacao.has(v.id) && { situacaoAudio: true }),

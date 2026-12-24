@@ -430,7 +430,8 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
           </span>
         </div>
         {/* g4-32: sincronizado = uma linha só ("Sincronizado às 17:52"); nos outros estados, o porquê. O plural certo */}
-        {doAparelho.situacao !== "sincronizado" && <p className="text-sm text-ink-muted" data-detalhe-sync>{r.detalhe}.</p>}
+        {/* O motivo das não enviadas está logo abaixo, nesta tela */}
+        {doAparelho.situacao !== "sincronizado" && doAparelho.situacao !== "erro" && <p className="text-sm text-ink-muted" data-detalhe-sync>{r.detalhe}.</p>}
         {totalAEnviar > 0 && <p className="text-sm text-ink" data-total-a-enviar>{totalAEnviar === 1 ? "1 gravação a enviar." : `${totalAEnviar} gravações a enviar.`}</p>}
         {/* A19 (auditoria 05/12): o que está esperando, com o último erro (5xx, prazo…), em vez de só a contagem */}
         {(esperando.length > 0 || checklist.pendentes > 0) && (

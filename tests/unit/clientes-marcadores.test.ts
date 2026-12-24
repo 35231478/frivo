@@ -45,7 +45,7 @@ describe("Marcadores do cliente: telas e banco", () => {
   it("o mesmo componente da OS, na ficha e no formulário; as etiquetas em texto saem da tela", () => {
     const geral = ler("components/clientes/dados-cliente-field.tsx");
     expect(geral.indexOf("<MarcadoresOs")).toBeGreaterThan(geral.indexOf("LogoUpload clienteId"));
-    expect(geral.indexOf("<MarcadoresOs")).toBeLessThan(geral.indexOf('rotulo="Nome"'));
+    expect(geral.indexOf("<MarcadoresOs")).toBeLessThan(geral.indexOf("{podeEditar ? <CamposDaGeral"));
     expect(ler("components/forms/cliente-form.tsx")).toContain("<MarcadoresOs");
     expect(existsSync(path.join(process.cwd(), "components/clientes/etiquetas-cliente.tsx"))).toBe(false);
   });

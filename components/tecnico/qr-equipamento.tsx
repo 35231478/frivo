@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BotaoVoltar, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
-import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { BotaoVoltar, BOTAO_PRINCIPAL, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { AlertTriangle, CheckCircle2, Loader2, ScanLine } from "lucide-react";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn, formatarData } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
@@ -63,12 +63,21 @@ export function LeitorQrDoDia({ atividadeIds, onFechar }: { atividadeIds: string
   return <ScannerQR titulo={ROTULO_ESCANEAR} onFechar={onFechar} onLer={ler} />;
 }
 
+/** O mesmo leitor, aberto da ficha: procura nas OS guardadas no aparelho (sem sinal também) */
+function LeitorDeNovo({ onFechar }: { onFechar: () => void }) {
+  const { motor } = useTecnico();
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => { void motor?.banco.retratos().then((rs) => setIds(rs.map((r) => r.atividadeId))).catch(() => {}); }, [motor]);
+  return <LeitorQrDoDia atividadeIds={ids} onFechar={onFechar} />;
+}
+
 type Estado = { fase: "carregando" } | { fase: "ok"; ficha: FichaEquipamento } | { fase: "erro"; texto: string; semSinal?: boolean; tentar?: boolean };
 
 /** A FICHA do equipamento (fora das OS de hoje): identificação e histórico, só leitura, sem valores. */
 export function VistaFichaEquipamento({ valor }: { valor: string }) {
   const [e, setE] = useState<Estado>({ fase: "carregando" });
   const [tentativa, setTentativa] = useState(0);
+  const [lendo, setLendo] = useState(false);
   useEffect(() => {
     let vivo = true;
     setE({ fase: "carregando" });
@@ -100,6 +109,13 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
             : <p role="alert" className="p-6 text-center font-semibold text-ink" data-ficha-erro="erro">{e.texto}</p>}
         </div>
       )}
+      {/* 23/12: a etiqueta que não abriu (código errado, outra etiqueta) se lê de novo daqui, sem voltar ao "+" do Meu dia */}
+      {e.fase === "erro" && (
+        <button type="button" onClick={() => setLendo(true)} className={BOTAO_PRINCIPAL} data-escanear-de-novo>
+          <ScanLine className="w-5 h-5" aria-hidden /> {ROTULO_ESCANEAR}
+        </button>
+      )}
+      {lendo && <LeitorDeNovo onFechar={() => setLendo(false)} />}
       {e.fase === "ok" && <Ficha f={e.ficha} />}
     </div>
   );
