@@ -20,6 +20,8 @@ import { completo, faltasEquipamento, paraPendencia, type FormularioExecucao, ty
 import { avaliacoesPorTecnico, osAvaliadas } from "@/lib/os/aceite-server";
 import { ITENS_QUE_VALEM } from "./itens-validos";
 import { itensDoPerfil, PERFIL_PADRAO, perfilDoTipoOs, SELECT_PERFIL_TIPO_OS } from "@/lib/os/perfil-tipo-os";
+import { itensDoLado } from "@/lib/checklist/lado-unidade";
+import { ladosDosEquipamentos } from "@/lib/checklist/lado-unidade-server";
 import { tipoDoItem } from "@/lib/checklist/tipo";
 import { SEM_CHECKLIST } from "@/lib/checklist/modelos-server";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
@@ -158,16 +160,20 @@ export async function relatoriosDasAtividades(
   const perfis = new Map((tipoOsIds.length ? await db.tipoOs.findMany({ where: { empresaId, id: { in: tipoOsIds } }, select: { id: true, ...SELECT_PERFIL_TIPO_OS } }) : [])
     .map((t) => [t.id, perfilDoTipoOs(t)]));
 
+  // VRF e multi-split: a interna não deve o que é da externa, e a externa não deve o que é da interna (a mesma regra do app)
+  const lados = await ladosDosEquipamentos(empresaId, vinculos.map((v) => v.equipamento.id), db);
+
   for (const v of vinculos) {
     const a = atividadeDe.get(v.atividadeId)!;
     const e = v.equipamento;
     // Só o que o checklist do tipo já pedia quando a atividade foi concluída
     const modeloDaAtividade = e.tipoEquipamentoId ? modeloDe.get(chave(a.id, e.tipoEquipamentoId)) ?? null : null;
     const perfil = (a.tipoOsId && perfis.get(a.tipoOsId)) || PERFIL_PADRAO;
-    const itensDaEpoca: ItemExecucao[] = itensDoPerfil(e.tipoEquipamentoId ? itensDoTipo.get(e.tipoEquipamentoId) ?? [] : [], perfil)
+    const respondidos = respostasDe.get(chave(a.id, e.id)) ?? [];
+    const itensDaEpoca: ItemExecucao[] = itensDoLado(itensDoPerfil(e.tipoEquipamentoId ? itensDoTipo.get(e.tipoEquipamentoId) ?? [] : [], perfil), lados.get(e.id), (id) => respondidos.some((r) => r.itemId === id))
       .filter((i) => i.modeloId === modeloDaAtividade && i.criadoEm.getTime() <= a.concluidaEm.getTime())
       .map((i) => ({ id: i.id, texto: i.texto, pedirFoto: i.pedirFoto, pedirObservacao: i.pedirObservacao, ativo: i.ativo, tipoResposta: tipoDoItem(i) as TipoResposta, unidade: i.unidade }));
-    const resp: Record<string, RespostaItem> = Object.fromEntries((respostasDe.get(chave(a.id, e.id)) ?? []).map((r) => [r.itemId, {
+    const resp: Record<string, RespostaItem> = Object.fromEntries(respondidos.map((r) => [r.itemId, {
       status: (r.status as StatusItem | null) ?? null, observacao: r.observacao, valor: numero(r.valor), unidade: r.unidade, audio: audios.has(r.id),
     }]));
     const minhasFotos = fotosDe.get(chave(a.id, e.id)) ?? [];
