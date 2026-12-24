@@ -20,6 +20,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { dataBR } from "@/lib/encerramento/regras";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { perfisPadrao } from "@/lib/empresa/padroes";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface EmpresaDaLista {
   id: string; nome: string; nomeFantasia: string | null; cnpj: string; ativo: boolean; criadoEm: string; usuarios: number;
@@ -96,7 +97,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       if (!res.ok) {
         // CNPJ ou e-mail de login já em uso: o servidor aponta o campo
         const campo = d.campo ?? (/CNPJ/.test(d.erro ?? "") ? "cnpj" : /login|e-mail/i.test(d.erro ?? "") ? "admin.email" : null);
-        erros.erroDaApi(d.campos ? d : campo ? { campos: { [campo]: d.erro } } : d, "Não foi possível criar a empresa.");
+        erros.erroDaApi(d.campos ? d : campo ? { campos: { [campo]: d.erro } } : d, "Não foi possível criar a empresa. Tente de novo.");
         return;
       }
       setCriada({ nome: f.nomeFantasia || f.razaoSocial, adminEmail: d.adminEmail, perfis: d.perfis, tiposOs: d.tiposOs });
@@ -124,7 +125,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
     try {
       const res = await fetch(`/api/admin/empresas/${e.id}/nova-senha-admin`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível gerar a nova senha.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível gerar a nova senha. Tente de novo.", "erro"); return; }
       setSenhaGerada({ empresa: nome, nome: d.admin.nome, email: d.admin.email, senha: d.senha });
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setGerando(null); }
   }
@@ -139,7 +140,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
     try {
       const res = await fetch(`/api/admin/empresas/${e.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: !e.ativo }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível alterar a empresa.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível alterar a empresa. Tente de novo.", "erro"); return; }
       setEmpresas((lista) => lista.map((x) => (x.id === e.id ? { ...x, ativo: d.ativo, encerraEm: d.ativo ? null : x.encerraEm } : x)));
       toast(d.ativo ? "Empresa reativada." : "Empresa inativada.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setMudando(null); }
@@ -194,7 +195,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
 
       <div className="bg-white rounded-card border border-surface-border overflow-hidden">
         {empresas.length === 0 ? (
-          <p className="p-6 text-sm text-ink-muted text-center">Nenhuma empresa cadastrada.</p>
+          <PrimeiraVez frase="Nenhuma empresa cadastrada." />
         ) : (
           <TabelaPro
             tela="admin-empresas" colunas={COLUNAS_EMPRESAS} atributos={{ "data-lista-empresas": true }}
@@ -331,19 +332,20 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
   const [erro, setErro] = useState("");
   // Não carregou os dados de agora: nada a salvar (salvar gravaria os campos vazios por cima)
   const [falhouCarga, setFalhouCarga] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
     fetch(`/api/admin/empresas/${empresa.id}`).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!vivo) return;
-      if (!r.ok) { setFalhouCarga(true); setErro(d.erro ?? "Não foi possível carregar a empresa."); return; }
+      if (!r.ok) { setFalhouCarga(true); setErro(d.erro ?? "Não foi possível carregar a empresa. Tente de novo."); return; }
       const e = d.empresa as DadosEmpresa;
       setF({ razaoSocial: e.razaoSocial ?? "", nomeFantasia: e.nomeFantasia ?? "", cnpj: e.cnpj ?? "", email: e.email ?? "", telefone: e.telefone ?? "" });
       setEventos(d.eventos ?? []);
     }).catch(() => { if (vivo) { setFalhouCarga(true); setErro("Sem conexão. Tente de novo."); } }).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [empresa.id]);
+  }, [empresa.id, tentativa]);
 
   const muda = (k: keyof typeof DADOS_VAZIOS) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setF((v) => ({ ...v, [k]: k === "cnpj" ? mascararCnpj(e.target.value) : e.target.value })); setErro("");
@@ -352,7 +354,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     if (falhouCarga) return;
-    if (!cnpjValido(f.cnpj)) { setErro("CNPJ inválido."); return; }
+    if (!cnpjValido(f.cnpj)) { setErro("CNPJ inválido. Confira o campo."); return; }
     setErro(""); setSalvando(true);
     try {
       const res = await fetch(`/api/admin/empresas/${empresa.id}`, {
@@ -379,7 +381,8 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
           <FormField label="E-mail da empresa" required><Input type="email" value={f.email} onChange={muda("email")} data-editar-campo="email" /></FormField>
           <FormField label="Telefone"><Input value={f.telefone} onChange={muda("telefone")} inputMode="tel" data-editar-campo="telefone" /></FormField>
         </fieldset>
-        {erro && (
+        {falhouCarga && <ErroAoCarregar compacto oque="a empresa" motivo={erro} onTentar={() => { setFalhouCarga(false); setErro(""); setCarregando(true); setTentativa((n) => n + 1); }} data-erro-editar-empresa />}
+        {erro && !falhouCarga && (
           <div role="alert" className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-editar-empresa>
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden /> {erro}
           </div>
@@ -392,7 +395,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
       <section className="mt-6 border-t border-surface-linha pt-4" data-historico-empresa>
         <h3 className="text-sm font-semibold text-ink mb-2">Histórico</h3>
         {carregando ? <p className="text-sm text-ink-muted">Carregando...</p> : eventos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-historico-vazio>Nenhum registro ainda.</p>
+          <PrimeiraVez compacto frase="Nenhum registro." data-historico-vazio />
         ) : (
           <ul className="space-y-2 max-h-60 overflow-y-auto">
             {eventos.map((ev) => (

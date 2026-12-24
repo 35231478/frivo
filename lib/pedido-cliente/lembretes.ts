@@ -4,7 +4,7 @@
  * Termos: no PORTAL o cliente vê "Pedido de compra" (o nome que ele usa); no ESCRITÓRIO, "Pedido do cliente".
  *
  * 1. O comprador do cliente vê no portal o que espera o pedido dele e ANEXA o pedido (nº, data, valor, arquivo;
- *    um pedido pode cobrir várias OS). O pedido fica "Pedido recebido — conferir": ainda NÃO libera nada.
+ *    um pedido pode cobrir várias OS). O pedido fica "Pedido recebido, a conferir": ainda NÃO libera nada.
  *    O escritório confere e CONFIRMA (aí liga às OS e o faturamento segue) ou RECUSA com o motivo, que o cliente vê.
  * 2. LEMBRETES por e-mail ao contato de compras do cliente, nos dias da régua da empresa (padrão 3, 7 e 15 dias
  *    desde o início da espera), com a lista do que está pendente e o link direto do portal. Cada etapa de cada
@@ -27,10 +27,10 @@ export type SituacaoPedidoCliente = (typeof SITUACOES_PEDIDO)[number];
 export const ehSituacaoPedido = (v: unknown): v is SituacaoPedidoCliente => typeof v === "string" && (SITUACOES_PEDIDO as readonly string[]).includes(v);
 
 /** No escritório (etiqueta da OS/orçamento, sino, gaveta) */
-export const ETIQUETA_CONFERIR = "Pedido recebido — conferir";
+export const ETIQUETA_CONFERIR = "Pedido recebido, a conferir";
 /** No portal, a situação de cada pedido de compra enviado */
 export const ROTULO_SITUACAO_PORTAL: Record<SituacaoPedidoCliente, string> = {
-  CONFERIR: "Recebido — em conferência",
+  CONFERIR: "Recebido, em conferência",
   CONFIRMADO: "Confirmado",
   RECUSADO: "Recusado",
   RESOLVIDO: "Resolvido por outro meio",
@@ -59,7 +59,7 @@ export const limparMotivoRecusa = limparMotivo;
 /* ───────── quem vê "Pedido de compra" no portal ───────── */
 
 export const PERMISSAO_PEDIDO_PORTAL = "enviarPedidoCompra";
-export const MSG_SEM_PERMISSAO_PEDIDO_PORTAL = "Sem permissão para enviar o pedido de compra.";
+export const MSG_SEM_PERMISSAO_PEDIDO_PORTAL = "Sem permissão para enviar o pedido de compra. Fale com o administrador.";
 const mesmoEmail = (a: string | null | undefined, b: string | null | undefined) =>
   !!a?.trim() && !!b?.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -195,7 +195,7 @@ export function linhaItem(i: ItemLembrete): string {
 export function variaveisLembrete(p: { contatoNome: string | null | undefined; clienteNome: string; itens: ItemLembrete[]; link: string }): Record<string, string> {
   const total = p.itens.reduce((s, i) => s + (i.valor || 0), 0);
   return {
-    contato_nome: (p.contatoNome ?? "").trim() || "comprador(a)",
+    contato_nome: (p.contatoNome ?? "").trim() || p.clienteNome,
     cliente_nome: p.clienteNome,
     quantidade_pendente: String(p.itens.length),
     total_pendente: reais(total),
@@ -210,14 +210,14 @@ export function variaveisLembrete(p: { contatoNome: string | null | undefined; c
  */
 export function variaveisLembreteSemPortal(p: { contatoNome: string | null | undefined; clienteNome: string; itens: ItemLembrete[]; base: string }): Record<string, string> {
   const { link_portal: _semPortal, ...v } = variaveisLembrete({ ...p, link: "" });
-  const link = (i: ItemLembrete) => (i.documento ? ` — <a href="${escapar(`${p.base}${i.documento}`)}">${i.tipo === "os" ? "Relatório da OS" : "Orçamento"}</a>` : "");
+  const link = (i: ItemLembrete) => (i.documento ? `: <a href="${escapar(`${p.base}${i.documento}`)}">${i.tipo === "os" ? "Relatório da OS" : "Orçamento"}</a>` : "");
   return { ...v, lista_pendencias: `<ul>${p.itens.map((i) => `<li>${escapar(linhaItem(i))}${link(i)}</li>`).join("")}</ul>` };
 }
 
 /** Leva I.2 — as variáveis do e-mail da recusa (o motivo é escapado na montagem do e-mail) */
 export function variaveisRecusa(p: { contatoNome: string | null | undefined; clienteNome: string; numero: string; motivo: string; itens: string[]; link: string }): Record<string, string> {
   return {
-    contato_nome: (p.contatoNome ?? "").trim() || "comprador(a)",
+    contato_nome: (p.contatoNome ?? "").trim() || p.clienteNome,
     cliente_nome: p.clienteNome,
     numero_pedido: p.numero,
     motivo_recusa: p.motivo,

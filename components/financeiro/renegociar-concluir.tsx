@@ -77,7 +77,7 @@ export function ConcluirRenegociacao({ titulo, passos, clienteId, clienteNome, c
           body: JSON.stringify({ vencimento: c.vencimento, descontoValor: c.descontoAntecipado || undefined }),
         });
         const d = await res.json().catch(() => ({}));
-        if (!res.ok) { setFalhas((m) => ({ ...m, [c.id]: d.erro ?? "Erro ao emitir boleto." })); continue; }
+        if (!res.ok) { setFalhas((m) => ({ ...m, [c.id]: d.erro ?? "Não foi possível emitir o boleto. Tente de novo." })); continue; }
         ok++;
         await emitiu(c, { linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null, pix: d.boletoPixCopiaECola ?? null }, c.vencimento);
       } catch { setFalhas((m) => ({ ...m, [c.id]: "Sem conexão. Confira a conta antes de emitir de novo." })); }
@@ -113,7 +113,7 @@ export function ConcluirRenegociacao({ titulo, passos, clienteId, clienteNome, c
       }
       toast(`Cobrança enviada para ${contexto?.cliente.email}.`, "sucesso");
       setJanela(null);
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setEnviando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
   const aberta = janela && "id" in janela ? cobrancas.find((c) => c.id === janela.id) ?? null : null;

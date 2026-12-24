@@ -20,11 +20,11 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   const { id } = await ctx.params;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { emite } = parsed.data;
 
   const conta = await prisma.contaBancaria.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, codigoBanco: true } });
-  if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada" }, { status: 404 });
+  if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada. Atualize a página." }, { status: 404 });
 
   if (!emite) {
     await prisma.integracaoInter.updateMany({ where: { empresaId, contaBancariaId: id }, data: { contaBancariaId: null } });

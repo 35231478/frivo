@@ -140,7 +140,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
           ...(observacao.trim() && { observacao: observacao.trim() }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível receber."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível receber. Tente de novo."); return; }
       const contas = (d.contas ?? []) as unknown[];
       toast(`Compra recebida: ${formatarMoeda(d.valorTotal)}${contas.length ? ` em ${contas.length} ${contas.length === 1 ? "conta a pagar" : "contas a pagar"}` : ""}.`, "sucesso");
       for (const a of (d.avisos ?? []) as string[]) toast(a, "info");
@@ -328,7 +328,7 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
   async function confirmar() {
     const itens = recebimento.itens.map((i) => ({ itemId: i.id, quantidade: num(qtds[i.id] ?? "") })).filter((i) => i.quantidade !== 0);
     if (!itens.length) { setErro("Informe a quantidade devolvida de ao menos um item."); return; }
-    if (itens.some((i) => !Number.isFinite(i.quantidade) || i.quantidade < 0)) { setErro("Quantidade inválida."); return; }
+    if (itens.some((i) => !Number.isFinite(i.quantidade) || i.quantidade < 0)) { setErro("Quantidade inválida. Confira o campo."); return; }
     if (motivo.trim().length < 3) { setErro("Informe o motivo da devolução."); return; }
     setEnviando(true);
     try {
@@ -336,7 +336,7 @@ function DevolverFornecedor({ pedidoId, recebimento, onFechar, onFeito }: { pedi
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itens, motivo: motivo.trim() }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível devolver."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível devolver. Tente de novo."); return; }
       const abatido = d.abatimentos?.length ? ", abatido das parcelas em aberto" : "";
       toast(`Devolvido ao fornecedor: ${formatarMoeda(d.valorDevolvido)}${abatido}.`, "sucesso");
       onFeito();

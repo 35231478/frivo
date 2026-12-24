@@ -199,7 +199,7 @@ describe("avisos por tipo e aparelhos", () => {
     respostas["PUT /api/push/preferencias"] = { status: 500, corpo: {} };
     await clicar(sw("OS_NOVA"));
     expect(sw("OS_NOVA").getAttribute("aria-checked")).toBe("true"); // voltou
-    expect((await toasts()).at(-1)).toEqual(["Não foi possível salvar a preferência.", "erro"]);
+    expect((await toasts()).at(-1)).toEqual(["Não foi possível salvar a preferência. Tente de novo.", "erro"]);
   });
   it("no escritório: os avisos à vista e os aparelhos com Revogar", async () => {
     await montar("escritorio");

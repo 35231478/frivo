@@ -9,7 +9,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { instanteNoPeriodo, lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O cabeçalho com que GET /api/ordens avisa que a lista passou do teto (app/api/ordens/route.ts) */
 const CABECALHO_LISTA_CORTADA = "X-Lista-Cortada";
@@ -64,7 +64,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
         const r = await fetch(`/api/ordens?clienteId=${clienteId}`);
         const d = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar as ordens de serviço deste cliente."); return; }
+        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar as ordens de serviço deste cliente. Tente de novo."); return; }
         const corte = Number(r.headers.get(CABECALHO_LISTA_CORTADA));
         setCortadaEm(corte > 0 ? corte : null);
         setOrdens(d);
@@ -105,7 +105,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
     </Link>
   ) : null;
 
-  if (erro !== null) return <ErroAoCarregar mensagem={erro} onTentar={tentarDeNovo} />;
+  if (erro !== null) return <ErroAoCarregar oque="as ordens de serviço" motivo={erro} onTentar={tentarDeNovo} />;
 
   if (ordens === null) {
     return <div className="flex items-center gap-2 text-sm text-ink-muted py-6"><Loader2 className="w-4 h-4 animate-spin" /> Carregando atendimentos…</div>;
@@ -113,11 +113,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
 
   if (ordens.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-        <ClipboardList className="w-8 h-8 text-ink-subtle" />
-        <p className="text-sm text-ink-muted">Nenhuma ordem de serviço para este cliente ainda.</p>
-        {botaoNova}
-      </div>
+      <PrimeiraVez icone={ClipboardList} frase="Nenhuma ordem de serviço para este cliente." acao={botaoNova} />
     );
   }
 
@@ -146,7 +142,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
       )}
 
       {filtradas.length === 0 ? (
-        <p className="text-sm text-ink-muted py-6 text-center">Nenhuma OS no período ou busca selecionados.</p>
+        <SemResultado busca={busca.trim()} frase={busca.trim() ? undefined : "Nenhuma OS no período."} onLimpar={() => { setBusca(""); setPeriodoSp({}); }} />
       ) : (
         <div className="space-y-3">
           {filtradas.map((os) => (

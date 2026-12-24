@@ -96,7 +96,7 @@ export async function emitirLoteNfe(empresaId: string, usuarioId: string | null,
     } catch (e) {
       if (!(e instanceof ErroNfe)) {
         console.error("[nfe lote] falha inesperada", e instanceof Error ? e.message : e);
-        resultados.push({ origem, nota: null, erro: "Não foi possível emitir esta nota.", pendencias: [] });
+        resultados.push({ origem, nota: null, erro: "Não foi possível emitir esta nota. Tente de novo.", pendencias: [] });
         continue;
       }
       resultados.push({ origem, nota: null, erro: e.message, pendencias: e.pendencias ?? [] });

@@ -147,7 +147,7 @@ describe("Empresas › Editar", () => {
     await digitar('[data-editar-campo="cnpj"]', "11444777000100");
     expect(($('[data-editar-campo="cnpj"]') as HTMLInputElement).value).toBe("11.444.777/0001-00");
     await enviar("[data-form-editar-empresa]");
-    expect(texto($("[data-erro-editar-empresa]"))).toBe("CNPJ inválido.");
+    expect(texto($("[data-erro-editar-empresa]"))).toBe("CNPJ inválido. Confira o campo.");
     expect(pedidos.filter((p) => p.metodo === "PUT")).toEqual([]);
 
     await digitar('[data-editar-campo="cnpj"]', "11444777000161");

@@ -119,7 +119,7 @@ describe("T2 (22): Minha assinatura", () => {
   it("g4-36: sem sinal para mostrar a assinatura: \"Sem sinal.\" (o mesmo nome do resto do app) e Tentar de novo", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     await montar();
-    expect($("[data-minha-assinatura-erro] p")!.textContent).toBe("Sem sinal.");
+    expect($("[data-minha-assinatura-erro]")!.textContent).toContain("Sem sinal.");
     expect($("[data-minha-assinatura-erro] button")!.textContent).toContain("Tentar de novo");
   });
 });

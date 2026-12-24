@@ -100,7 +100,7 @@ function lerMensagem(m: any, phoneNumberId: string, contatos: Map<string, string
     case "reaction": corpo = texto(m.reaction?.emoji, 16); break;
     case "button": corpo = texto(m.button?.text); break;
     case "interactive": corpo = texto(m.interactive?.button_reply?.title) ?? texto(m.interactive?.list_reply?.title); break;
-    default: corpo = "(mensagem de um tipo que o Frivo ainda não mostra — veja no celular)";
+    default: corpo = "(mensagem que o Frivo ainda não mostra; abrir no WhatsApp do celular)";
   }
   return {
     phoneNumberId, wamid, de, nomePerfil: contatos.get(de) ?? null, enviadaEm: dataDaMeta(m.timestamp, agora), tipo, texto: corpo,

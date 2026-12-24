@@ -17,7 +17,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
   const c = await prisma.cliente.findFirst({ where: { id, empresaId }, select: { id: true } });
-  if (!c) return NextResponse.json({ erro: "Cliente não encontrado." }, { status: 404 });
+  if (!c) return NextResponse.json({ erro: "Cliente não encontrado. Atualize a página." }, { status: 404 });
   const historico = (await historicoDosClientes(empresaId, [id])).get(id) ?? [];
   return NextResponse.json({ excluivel: historico.length === 0, historico });
 }

@@ -139,7 +139,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipoOsId }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível habilitar a competência.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível habilitar a competência. Tente de novo.", "erro"); return; }
       onCompetencia?.(tecnicoId);
       toast("Competência habilitada — o colaborador já aparece na lista.", "sucesso");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setHabilitando(false); }

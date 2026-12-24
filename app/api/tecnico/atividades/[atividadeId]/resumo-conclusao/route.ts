@@ -33,11 +33,11 @@ export async function POST(_: NextRequest, { params }: Params) {
   const { [MODULO_IA]: comIa } = await mapaDeModulos(ctx.empresaId, [MODULO_IA]);
   if (!comIa) return NextResponse.json({ erro: "A Frivo IA está desligada nesta empresa.", fallback: true }, { status: 403, headers: SEM_CACHE });
   const dados = await dadosDaConclusao(atividadeId, ctx.empresaId);
-  if (dados === null) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
+  if (dados === null) return NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   if (!dados) return NextResponse.json({ texto: null }, { headers: SEM_CACHE });
   if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "A IA não está ligada nesta instalação.", fallback: true }, { status: 503, headers: SEM_CACHE });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
-    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido.`, fallback: true }, { status: 429, headers: SEM_CACHE });
+    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`, fallback: true }, { status: 429, headers: SEM_CACHE });
   }
 
   const uso = { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, permissoes: {} as Permissoes };

@@ -315,7 +315,7 @@ describe("Ler QR do equipamento (Meu dia)", () => {
     await abrirMeuDia();
     await lerQr("QR-X");
     await esperarAte(() => !!$("[data-ficha-erro]"), "erro");
-    expect(texto($("[data-ficha-erro]"))).toBe("Sem permissão para Equipamentos.");
+    expect(texto($("[data-ficha-erro]"))).toBe("Sem permissão para ver os equipamentos.O escritório libera o acesso.");
   });
 });
 

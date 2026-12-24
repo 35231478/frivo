@@ -83,7 +83,7 @@ export function ModalReajuste({ aberto, tabelaId, itemIds, onFechar, onAplicado 
     setOcupado(true); setErro("");
     const r = await postar(url(tabelaId), corpo(true));
     setOcupado(false);
-    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível calcular a prévia."); return; }
+    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível calcular a prévia. Tente de novo."); return; }
     setPrevia(r.d.linhas);
   }
   async function aplicar() {
@@ -91,7 +91,7 @@ export function ModalReajuste({ aberto, tabelaId, itemIds, onFechar, onAplicado 
     setOcupado(true); setErro("");
     const r = await postar(url(tabelaId), corpo(false));
     setOcupado(false);
-    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível aplicar o reajuste."); return; }
+    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível aplicar o reajuste. Tente de novo."); return; }
     toast(textoAplicado(Array.isArray(r.d?.linhas) ? r.d.linhas.length : previa?.length ?? 0));
     setValor(""); setMotivo(""); setPrevia(null);
     onAplicado();
@@ -152,14 +152,14 @@ export function DesfazerReajuste({ tabelaId, lote, disabled, dica, onDesfeito }:
     setAberto(true); setPlano(null); setErro(""); setOcupado(true);
     const r = await postar(url(tabelaId, "/desfazer"), { previa: true });
     setOcupado(false);
-    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível ler o reajuste."); return; }
+    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível ler o reajuste. Tente de novo."); return; }
     setPlano(r.d.plano);
   }
   async function confirmar() {
     setOcupado(true); setErro("");
     const r = await postar(url(tabelaId, "/desfazer"), { previa: false });
     setOcupado(false);
-    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível desfazer o reajuste."); return; }
+    if (!r.ok) { setErro(r.d?.erro ?? "Não foi possível desfazer o reajuste. Tente de novo."); return; }
     setAberto(false);
     toast(textoDesfeito(Array.isArray(r.d?.plano?.voltam) ? r.d.plano.voltam.length : 0));
     onDesfeito();

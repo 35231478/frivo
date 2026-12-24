@@ -19,6 +19,7 @@ import {
   type Base, type Divisao, type Papel, type Quando, type QuandoExecutor, type Quem, type RegraComissao, type Sobre, type VencimentoFechamento, type VencimentoTipo,
 } from "@/lib/comissoes/regras";
 import { fraseDaRegra, resumoDoPagamento } from "@/lib/comissoes/frase";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface RegraNaTela extends RegraComissao { ativo: boolean; nomes: { pessoa: string | null; cargo: string | null; servico: string | null } }
 export interface TetoNaTela { id: string; quemTipo: "PESSOA" | "CARGO"; usuarioId: string | null; cargoId: string | null; valor: number; ativo: boolean; nome: string }
@@ -115,7 +116,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       setConfig((c) => ({ ...c, vencimento }));
       setDados((x) => ({ ...x, config: { ...config, vencimento } }));
       toast("Pagamento das comissões salvo.");
@@ -139,7 +140,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
       method: f.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
     });
     const d = await r.json().catch(() => ({}));
-    return r.ok ? null : (d.erro ?? "Não foi possível salvar a regra.");
+    return r.ok ? null : (d.erro ?? "Não foi possível salvar a regra. Tente de novo.");
   }
 
   async function salvarRegra() {
@@ -184,11 +185,11 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErroTeto(d.erro ?? "Não foi possível salvar o teto."); return; }
+      if (!r.ok) { setErroTeto(d.erro ?? "Não foi possível salvar o teto. Tente de novo."); return; }
       toast(teto.id ? "Teto atualizado." : "Teto criado.");
       setTeto(null);
       await recarregar().catch(() => {});
-    } catch { setErroTeto("Erro de conexão: nada foi salvo."); } finally { setSalvandoTeto(false); }
+    } catch { setErroTeto("Sem conexão: nada foi salvo. Tente de novo."); } finally { setSalvandoTeto(false); }
   }
   async function excluirTeto(t: TetoNaTela) {
     // auditoria 05/12, C8: confirma antes (grava na hora) e a falha de rede também avisa
@@ -200,11 +201,11 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
     try {
       const r = await fetch(`/api/comissoes/tetos/${t.id}`, { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir o teto.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir o teto. Tente de novo.", "erro"); return; }
       toast("Teto excluído.");
       if (teto?.id === t.id) setTeto(null);
       await recarregar().catch(() => {});
-    } catch { toast("Erro de conexão: o teto não foi excluído.", "erro"); }
+    } catch { toast("Sem conexão: o teto não foi excluído. Tente de novo.", "erro"); }
   }
   const editarTeto = (t: TetoNaTela) => {
     setErroTeto(null);
@@ -254,7 +255,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         </div>
 
         {dados.regras.length === 0 ? (
-          <p className="text-sm text-ink-muted py-2" data-sem-regras>Nenhuma regra. Sem regra, ninguém ganha comissão e nada de comissão aparece no sistema.</p>
+          <PrimeiraVez frase="Nenhuma regra cadastrada." texto="Sem regra, ninguém ganha comissão e nada de comissão aparece no sistema." data-sem-regras />
         ) : (
           <ul className="divide-y divide-surface-border -mx-1" data-lista-regras>
             {dados.regras.map((r) => (
@@ -371,7 +372,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
               <legend className="text-xs font-medium text-ink-muted flex items-center gap-1">Tipos de OS que contam como retorno
                 <Dica rotulo="Tipos de OS de retorno" texto="A mesma lista do Desempenho: mudar aqui muda lá." />
               </legend>
-              {dados.opcoes.tiposOs.length === 0 ? <p className="text-xs text-ink-muted">Nenhum tipo de OS cadastrado.</p> : (
+              {dados.opcoes.tiposOs.length === 0 ? <PrimeiraVez compacto frase="Nenhum tipo de OS cadastrado." /> : (
                 <div className="flex flex-wrap gap-2">
                   {dados.opcoes.tiposOs.map((t) => {
                     const sel = config.tiposRetorno.includes(t.id);
@@ -415,7 +416,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                 </Button>
               )}
             </div>
-            {dados.tetos.length === 0 ? <p className="text-sm text-ink-muted" data-sem-tetos>Sem teto: a comissão do mês é paga inteira.</p> : (
+            {dados.tetos.length === 0 ? <PrimeiraVez compacto frase="Nenhum teto cadastrado." texto="Sem teto, a comissão do mês é paga inteira." data-sem-tetos /> : (
               <ul className="divide-y divide-surface-border border border-surface-border rounded-lg" data-lista-tetos>
                 {dados.tetos.map((t) => (
                   <li key={t.id} className="px-3 py-1.5 flex items-center justify-between gap-2" data-teto={t.id}>

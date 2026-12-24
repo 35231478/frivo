@@ -128,7 +128,7 @@ export function EditorModeloEmail({ modelo, remetente, podeEditar, onFechar, onS
       const j = await r.json().catch(() => ({}));
       if (r.ok) toast(`Teste enviado para ${j.para}.`);
       else if (j.campo === "remetenteEmail") setErros({ remetenteEmail: j.erro });
-      else toast(j.erro ?? "Não foi possível enviar o teste.", "erro");
+      else toast(j.erro ?? "Não foi possível enviar o teste. Tente de novo.", "erro");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setTestando(false); }
   }
 
