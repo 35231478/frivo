@@ -14,7 +14,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { session } = guard;
   // Os orçamentos do cliente (com o valor) pedem Orçamentos › visualizar. A lista segue com o módulo desligado (histórico)
-  if (!pode(session.user!.permissoes as Permissoes, "orcamentos", "visualizar", session.user!.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  if (!pode(session.user!.permissoes as Permissoes, "orcamentos", "visualizar", session.user!.role)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const empresaId = session.user!.empresaId;
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
@@ -24,7 +24,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     where: { id, empresaId },
     select: { clienteId: true },
   });
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   const orcamentos = await prisma.orcamento.findMany({
     where: comEscopo({
@@ -63,8 +63,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, clienteId: true } }),
     prisma.orcamento.findFirst({ where: comEscopo({ id: orcamentoId, empresaId }, filtroOrcamentos(session.user)), select: { id: true, clienteId: true } }),
   ]);
-  if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
-  if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
+  if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   if (os.clienteId !== orc.clienteId) {
     return NextResponse.json({ erro: "OS e orçamento são de clientes diferentes" }, { status: 400 });
   }
@@ -104,7 +104,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   // Garante que o orçamento e a OS são do tenant
   const orc = await prisma.orcamento.findFirst({ where: comEscopo({ id: orcamentoId, empresaId }, filtroOrcamentos(session.user)), select: { id: true } });
-  if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
 
   await prisma.$transaction(async (tx) => {
     await tx.orcamentoOs.deleteMany({ where: { orcamentoId, ordemServicoId: id } });

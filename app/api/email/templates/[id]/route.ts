@@ -23,9 +23,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user.empresaId;
   const { id } = await params;
   const existente = await prisma.emailTemplate.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { remetenteEmail, ...dados } = parsed.data;
   const fixo = remetenteEmail || null;
   // Só confere o que mudou: o e-mail fixo de antes não trava o salvar de quem só mexeu no texto
@@ -47,7 +47,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const existente = await prisma.emailTemplate.findFirst({ where: { id, empresaId: guard.session.user.empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   await prisma.emailTemplate.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

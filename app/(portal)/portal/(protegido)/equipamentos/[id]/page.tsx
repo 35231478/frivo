@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { partesSemRepetir } from "@/lib/publico/local";
 import { notFound } from "next/navigation";
-import { ClipboardList, FileText, Headset, MessageSquareWarning } from "lucide-react";
+import { FileText, Headset, MessageSquareWarning } from "lucide-react";
 import { equipamentosQuePrecisamDeAtencao, reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { requirePortalSession, exigePermissao, podeVerChamados, escopoDasOs } from "@/lib/portal-server";
@@ -10,15 +10,16 @@ import { equipamentoDoPortal } from "@/lib/portal/equipamentos-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
-import { PortalDados, PortalSecao, PortalTitulo, PortalVazio, diaBR } from "@/components/portal/portal-ui";
+import { PortalDados, PortalSecao, PortalTitulo, diaBR } from "@/components/portal/portal-ui";
 import { FotoEquipamento } from "@/components/portal/foto-equipamento";
 import { Situacao } from "@/components/portal/equipamentos-portal";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { hojeISO } from "@/lib/pmoc";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
-export const metadata: Metadata = { title: "Portal — Equipamento" };
+export const metadata: Metadata = { title: "Portal · Equipamento" };
 export const dynamic = "force-dynamic";
 
 const COLUNAS_ATENDIMENTOS: ColunaPro[] = [
@@ -100,7 +101,7 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
       {d.atendimentos && (
         <PortalSecao titulo="Histórico de atendimentos" apoio={d.atendimentos.length || undefined} corpo="lista" data-historico-equipamento>
           {!d.atendimentos.length ? (
-            <PortalVazio compacto icone={ClipboardList} titulo="Nenhum atendimento registrado" texto="As visitas e chamados deste equipamento aparecem aqui." />
+            <PrimeiraVez compacto frase="Nenhum atendimento registrado." texto="As visitas e os chamados deste equipamento aparecem aqui." />
           ) : (
             <TabelaPro
               tela="portal-equipamento-atendimentos" preferencia="navegador" colunas={COLUNAS_ATENDIMENTOS}

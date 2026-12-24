@@ -112,11 +112,11 @@ export async function registrarEnvioDiario(
   const { empresaId, usuarioId, tecnicoId, envio } = p;
   if (!(await temModulo(empresaId, "veiculos"))) return { ok: true, acao: "ignorado", registro: null };
   const recebidoEm = p.agora ?? new Date();
-  if (!diaAceito(envio.dia, hojeBR(recebidoEm))) throw new ErroEnvioDiario("Dia do checklist inválido.");
+  if (!diaAceito(envio.dia, hojeBR(recebidoEm))) throw new ErroEnvioDiario("Dia do checklist inválido. Confira o campo.");
   const tecnico = await prisma.tecnico.findFirst({ where: { id: tecnicoId, empresaId }, select: { id: true } });
-  if (!tecnico) throw new ErroEnvioDiario("Colaborador não encontrado.");
+  if (!tecnico) throw new ErroEnvioDiario("Colaborador não encontrado. Atualize a página.");
   const veiculo = await prisma.veiculo.findFirst({ where: { id: envio.veiculoId, empresaId }, select: { id: true } });
-  if (!veiculo) throw new ErroEnvioDiario("Veículo não encontrado.");
+  if (!veiculo) throw new ErroEnvioDiario("Veículo não encontrado. Atualize a página.");
   const { feitoEm, offline } = horarioDoToque(envio.feitoEm, recebidoEm);
   const dia = diaCivilDeChave(envio.dia)!;
 
@@ -124,7 +124,7 @@ export async function registrarEnvioDiario(
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`checklist-diario:${tecnicoId}:${envio.dia}`}))`;
     // client_id é único no banco inteiro: o mesmo envio (mesmo colaborador) é repetido; de outro colaborador, recusa
     const porCliente = await tx.checklistDiario.findUnique({ where: { clientId: envio.clientId }, select: { tecnicoId: true, dia: true, situacao: true } });
-    if (porCliente && porCliente.tecnicoId !== tecnicoId) throw new ErroEnvioDiario("Envio inválido.");
+    if (porCliente && porCliente.tecnicoId !== tecnicoId) throw new ErroEnvioDiario("Envio inválido. Atualize a página e tente de novo.");
     const existente = await tx.checklistDiario.findUnique({ where: { tecnicoId_dia: { tecnicoId, dia } }, select: { id: true, situacao: true, clientId: true, checklistId: true } });
     // D13: a correção já aplicada (o mesmo envio de novo) não aplica outra vez
     const correcaoJa = !porCliente && existente ? await tx.checklistCorrecao.findUnique({ where: { clientId: envio.clientId }, select: { id: true } }) : null;
@@ -135,7 +135,7 @@ export async function registrarEnvioDiario(
     }
     if (decisao === "corrigir" && envio.situacao === "FEITO") {
       if (!correcaoNoPrazo(envio.dia, hojeBR(feitoEm))) throw new ErroEnvioDiario(MSG_CORRECAO_FORA_DO_DIA);
-      if (!existente!.checklistId) throw new ErroEnvioDiario("Checklist não encontrado.");
+      if (!existente!.checklistId) throw new ErroEnvioDiario("Checklist não encontrado. Atualize a página.");
       await corrigirChecklist(tx, { empresaId, usuarioId, checklistId: existente!.checklistId, veiculoId: veiculo.id, envio, feitoEm });
       await tx.checklistDiario.update({ where: { id: existente!.id }, data: { veiculoId: veiculo.id } });
       return { ok: true, acao: "corrigir", registro: { dia: envio.dia, situacao: "FEITO" } };
@@ -176,14 +176,14 @@ async function gravarChecklist(
     // Itens inativos também: o aparelho pode ter preenchido sem sinal antes de o modelo mudar
     select: { id: true, itens: { select: { id: true, tipo: true, opcoes: true } } },
   });
-  if (!modelo) throw new ErroEnvioDiario("Modelo de checklist não encontrado.");
+  if (!modelo) throw new ErroEnvioDiario("Modelo de checklist não encontrado. Atualize a página.");
   const doModelo = new Map(modelo.itens.map((i) => [i.id, i]));
   const vistos = new Set<string>();
   const itens = envio.itens.filter((i) => doModelo.has(i.itemTemplateId) && !vistos.has(i.itemTemplateId) && vistos.add(i.itemTemplateId)).map((i) => ({
     itemTemplateId: i.itemTemplateId, valor: i.valor?.trim() || null, foto: i.foto || null,
     alerta: itemGeraAlerta(doModelo.get(i.itemTemplateId)!, i.valor ?? null),
   }));
-  if (itens.length !== envio.itens.length) throw new ErroEnvioDiario("Item de checklist inválido.");
+  if (itens.length !== envio.itens.length) throw new ErroEnvioDiario("Item de checklist inválido. Atualize a página e tente de novo.");
   const c = await tx.checklistPreenchido.create({
     data: {
       empresaId: p.empresaId, veiculoId: p.veiculoId, templateId: modelo.id, colaboradorId: p.tecnicoId,
@@ -210,16 +210,16 @@ async function corrigirChecklist(
     where: { id: p.checklistId, empresaId: p.empresaId },
     select: { id: true, templateId: true, inativadoEm: true, observacaoGeral: true, itens: { select: { id: true, itemTemplateId: true, valor: true, foto: true } } },
   });
-  if (!atual) throw new ErroEnvioDiario("Checklist não encontrado.");
+  if (!atual) throw new ErroEnvioDiario("Checklist não encontrado. Atualize a página.");
   if (atual.inativadoEm) throw new ErroEnvioDiario(MSG_CORRECAO_INATIVADO);
   const modelo = await tx.checklistTemplate.findFirst({
     where: { id: atual.templateId, empresaId: p.empresaId },
     select: { itens: { orderBy: { ordem: "asc" }, select: { id: true, descricao: true, tipo: true, opcoes: true } } },
   });
-  if (!modelo) throw new ErroEnvioDiario("Modelo de checklist não encontrado.");
+  if (!modelo) throw new ErroEnvioDiario("Modelo de checklist não encontrado. Atualize a página.");
   const doModelo = new Map(modelo.itens.map((i) => [i.id, i]));
   if (envio.itens.some((i) => !doModelo.has(i.itemTemplateId)) || new Set(envio.itens.map((i) => i.itemTemplateId)).size !== envio.itens.length) {
-    throw new ErroEnvioDiario("Item de checklist inválido.");
+    throw new ErroEnvioDiario("Item de checklist inválido. Atualize a página e tente de novo.");
   }
   const antes = new Map(atual.itens.map((i) => [i.itemTemplateId, i]));
   const novos = envio.itens.map((i) => {
@@ -302,12 +302,12 @@ export async function historicoDiario(empresaId: string, de: string, ate: string
  */
 export async function salvarConfigDiario(empresaId: string, c: ConfigDiarioEditavel, agora: Date = new Date()): Promise<ConfigChecklistDiario> {
   if (c.templateId && !(await prisma.checklistTemplate.count({ where: { id: c.templateId, empresaId, ativo: true } }))) {
-    throw new ErroEnvioDiario("Modelo de checklist inválido.");
+    throw new ErroEnvioDiario("Modelo de checklist inválido. Escolha outro.");
   }
   if (c.ativo && !c.templateId) throw new ErroEnvioDiario("Escolha o modelo de checklist para ligar o checklist obrigatório.");
   if (c.ativo && !c.dias.length) throw new ErroEnvioDiario("Escolha ao menos um dia da semana.");
   const tecnicos = c.tecnicos.length ? (await prisma.tecnico.findMany({ where: { id: { in: c.tecnicos }, empresaId }, select: { id: true } })).map((t) => t.id) : [];
-  if (tecnicos.length !== c.tecnicos.length) throw new ErroEnvioDiario("Colaborador inválido.");
+  if (tecnicos.length !== c.tecnicos.length) throw new ErroEnvioDiario("Colaborador inválido. Escolha outro.");
   if (c.ativo && !c.todos && !tecnicos.length) throw new ErroEnvioDiario("Escolha ao menos um colaborador (ou marque todos com veículo padrão).");
   const desde = desdeAoSalvar(await carregarConfigDiario(empresaId), c.ativo, hojeBR(agora));
   const data = {

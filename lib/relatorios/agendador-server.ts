@@ -128,7 +128,7 @@ export async function listarAgendamentos(empresaId: string, quem: Quem, ligado: 
 
 async function agendamentoDaEmpresa(empresaId: string, id: string) {
   const a = await prisma.agendamentoRelatorio.findFirst({ where: { id, empresaId } });
-  if (!a) throw new ErroAgendador("Agendamento não encontrado.", 404);
+  if (!a) throw new ErroAgendador("Agendamento não encontrado. Atualize a página.", 404);
   return a;
 }
 
@@ -186,7 +186,7 @@ export async function excluirAgendamentos(ator: AtorAgendador, ids: string[]): P
   if (!unicos.length) throw new ErroAgendador("Escolha ao menos um agendamento.");
   const [ligado, ps] = await Promise.all([moduloLigadoDe(ator.empresaId), personalizadosDaEmpresa(ator.empresaId)]);
   const achados = await prisma.agendamentoRelatorio.findMany({ where: { id: { in: unicos }, empresaId: ator.empresaId }, select: { relatorios: true } });
-  if (achados.length !== unicos.length) throw new ErroAgendador("Agendamento não encontrado.", 404);
+  if (achados.length !== unicos.length) throw new ErroAgendador("Agendamento não encontrado. Atualize a página.", 404);
   for (const a of achados) conferirQuemMexe(a.relatorios, ator, ligado, ps);
   return (await prisma.agendamentoRelatorio.deleteMany({ where: { id: { in: unicos }, empresaId: ator.empresaId } })).count;
 }
@@ -405,7 +405,7 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     return await concluir(situacao, { arquivos: nomes, tamanho, pendencias, erro: erros.join("; ") || null });
   } catch (e) {
     console.error("[agendador] falha no envio", a.id, e);
-    return await concluir("FALHOU", { erro: "Falha inesperada ao montar o envio." });
+    return await concluir("FALHOU", { erro: "Não foi possível montar o envio. Tente de novo." });
   }
 }
 

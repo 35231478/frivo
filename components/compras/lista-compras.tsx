@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Copy, FileUp, Inbox, PackageCheck, Pencil, Repeat, ShoppingCart, Tag } from "lucide-react";
-import { BarraFiltros, FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, FiltroCanceladosUrl, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl, useListaUrl } from "@/components/listagem/lista-url";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TabelaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
@@ -21,6 +21,8 @@ import { useRecorrente } from "@/components/compras/recorrente-na-lista";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { FAIXAS_COMPRA, LABEL_FAIXA, LABEL_MOVIMENTO, SEM_CUSTOS, totaisDaCompra, type FaixaCompra, type MovimentoTela } from "@/lib/compras/movimento";
@@ -93,8 +95,10 @@ function Topo({ total, podeCriar, podeImportar, verRecebidas }: Pick<ListaCompra
 
 function Filtros({ periodo, compradores }: Pick<ListaComprasProps, "periodo" | "compradores">) {
   const { navegar } = useListaUrl();
+  const sp = useSearchParams();
   const seletor = (param: string, label: string, vazio: string, opcoes: { value: string; label: string }[]): FiltroDef => ({
-    id: param, label, params: [param], render: () => <FiltroSelectUrl param={param} vazio={vazio} rotulo={label} className="w-full" opcoes={opcoes} />,
+    id: param, label, params: [param], etiqueta: () => textoEtiqueta(label, opcoes.find((o) => o.value === sp.get(param))?.label),
+    render: () => <FiltroSelectUrl param={param} vazio={vazio} rotulo={label} className="w-full" opcoes={opcoes} />,
   });
   return (
     <BarraFiltros
@@ -227,11 +231,12 @@ function Corpo(props: ListaComprasProps) {
       },
     })),
   ];
-  const vazia = (
-    <ListaVazia mensagem={periodo.tipo === "todos" ? "Nenhuma compra encontrada." : `Nenhuma compra em ${periodo.rotulo.toLowerCase()}.`} busca={sp.get("q") || undefined}
-      onLimpar={() => { setBusca(""); navegar({ q: null }); }}
-      acao={periodo.tipo !== "todos" ? <button type="button" onClick={() => navegar(urlDoAtalho("todos"))} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button> : undefined} />
-  );
+  const verTodo = periodo.tipo !== "todos" && <button type="button" onClick={() => navegar(urlDoAtalho("todos"))} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>;
+  const vazia = temFiltro(Object.fromEntries(sp.entries()))
+    ? <SemResultado busca={sp.get("q")} acao={verTodo} />
+    : periodo.tipo !== "todos"
+      ? <SemResultado frase={`Nenhuma compra em ${periodo.rotulo.toLowerCase()}.`} acao={verTodo} />
+      : <PrimeiraVez frase="Nenhuma compra cadastrada." acao={podeCriar && <AcaoVazio rotulo="Nova compra" href={`${NOVO}COMPRA`} />} />;
 
   return (
     <div className="space-y-3" data-lista-compras>

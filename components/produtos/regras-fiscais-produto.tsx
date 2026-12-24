@@ -5,6 +5,7 @@ import { Pencil, Plus } from "lucide-react";
 import { FormularioCadastro, GrupoDuasColunas, type GrupoFormProps, type ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Button } from "@/components/ui/button";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { especificidade, formatarNcm, regraServe, type RegraFiscal } from "@/lib/nfe/fiscal-produto";
 
@@ -57,9 +58,9 @@ export function DadosFiscaisDoProdutoSecao(props: GrupoFormProps) {
             </div>
           )}
         </div>
-        {erro ? <p className="text-sm text-atrasado" role="alert">Não foi possível carregar as regras fiscais.</p>
+        {erro ? <ErroAoCarregar compacto oque="as regras fiscais" onTentar={() => void carregar()} />
           : !regras ? <p className="text-sm text-ink-muted">Carregando…</p>
-          : !lista.length ? <p className="text-sm text-atencao-texto">Nenhuma regra fiscal alcança este produto. Sem regra, a NF-e não é emitida.</p>
+          : !lista.length ? <PrimeiraVez compacto frase="Nenhuma regra fiscal alcança este produto." texto="Sem regra, a NF-e não é emitida." />
           : (
             <ul className="border border-surface-border rounded-lg divide-y divide-surface-linha bg-white">
               {lista.map((r) => (

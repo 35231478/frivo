@@ -148,10 +148,10 @@ async function obter(tipo: TipoExcluivel, id: string, ator: AtorExclusao, db: Tx
   const permitido = pode(ator.permissoes as Permissoes, meta.modulo, meta.acao, ator.role)
     // o modelo de checklist de veículo também é de quem gerencia Veículos (a mesma regra de criar e editar)
     || (tipo === "checklist-veiculo" && pode(ator.permissoes as Permissoes, "veiculos", "gerenciar", ator.role));
-  if (!permitido && tipo !== "pedido-compra") return { ok: false, status: 403, erro: "Sem permissão para esta ação" };
+  if (!permitido && tipo !== "pedido-compra") return { ok: false, status: 403, erro: "Sem permissão para esta ação. Fale com o administrador." };
   const r = await delegate(DEFS[tipo].modelo, db).findFirst({ where: { id, empresaId: ator.empresaId } });
-  if (!r) return { ok: false, status: 404, erro: "Não encontrado" };
-  if (!permitido && !podeEditarPedido(ator as UsuarioPedido, r as never)) return { ok: false, status: 403, erro: "Sem permissão para esta ação" };
+  if (!r) return { ok: false, status: 404, erro: "Registro não encontrado. Atualize a página." };
+  if (!permitido && !podeEditarPedido(ator as UsuarioPedido, r as never)) return { ok: false, status: 403, erro: "Sem permissão para esta ação. Fale com o administrador." };
   return r;
 }
 const ehFalha = (x: Linha | Falha): x is Falha => x.ok === false;

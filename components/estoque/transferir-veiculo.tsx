@@ -58,7 +58,7 @@ export function TransferirVeiculo({ veiculoId, rotuloVeiculo, produtosIda, produ
         produtoId: produto.id, quantidade: n, sentido, observacao: obs.trim() || null,
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível transferir."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível transferir. Tente de novo."); return; }
       toast(sentido === "PARA_VEICULO" ? "Transferido para o veículo" : "Devolvido ao almoxarifado");
       setAberto(false);
       router.refresh();

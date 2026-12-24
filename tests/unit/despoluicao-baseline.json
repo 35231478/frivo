@@ -7,10 +7,10 @@
   "exclamacao": 0,
   "titleCase": 0,
   "textoLongo": 0,
-  "termo": 4,
+  "termo": 0,
   "tom": 12,
   "fraseLonga": 14,
-  "orientacao": 12
+  "orientacao": 11
  },
  "totaisExcecoes": {
   "emoji": 0,
@@ -31,11 +31,7 @@
   "exclamacao": {},
   "titleCase": {},
   "textoLongo": {},
-  "termo": {
-   "app/api/tecnico/atividades/[atividadeId]/etiqueta/route.ts": 1,
-   "app/api/tecnico/atividades/[atividadeId]/tipo-pela-foto/route.ts": 1,
-   "components/cadastros/editores/checklist-tipo.tsx": 2
-  },
+  "termo": {},
   "tom": {
    "lib/acesso/recuperacao.ts": 1,
    "lib/acesso/sem-sessao.ts": 2,
@@ -70,7 +66,6 @@
    "components/forms/cliente-form.tsx": 1,
    "components/ia/conversa-frivo-ia.tsx": 2,
    "components/os/conferir-enviar-relatorio.tsx": 1,
-   "components/os/ficha/formularios-aba.tsx": 1,
    "components/perfil/perfil-client.tsx": 1,
    "components/pmoc/pmoc-futuras.tsx": 1
   }

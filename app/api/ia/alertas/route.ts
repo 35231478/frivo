@@ -16,7 +16,7 @@ export const maxDuration = 30;
 
 async function quem() {
   const [session, ctx] = await Promise.all([auth(), contextoDaSessao()]);
-  if (!session?.user || !ctx) return { resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
+  if (!session?.user || !ctx) return { resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   if (!iaLigada(ctx)) return { resposta: NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 }) };
   const { permissoes, role } = session.user;
   const somenteLeitura = !!session.user.somenteLeitura;

@@ -30,7 +30,7 @@ export function AvisoChegadaOs({ osId, clienteId, avisos: iniciais }: { osId: st
     try {
       const res = await fetch(`/api/ordens/${osId}/aviso-chegada`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível marcar.", "erro"); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível marcar. Tente de novo.", "erro"); return; }
       setAvisos([]);
       toast("Aviso marcado como ciente.");
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }

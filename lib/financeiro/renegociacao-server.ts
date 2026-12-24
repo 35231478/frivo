@@ -68,7 +68,7 @@ async function renegociarSemTrava(tx: Tx, p: PedidoRenegociar) {
   if (ids.length > MAX_RENEGOCIAR) throw new ErroConta(400, `No máximo ${MAX_RENEGOCIAR} contas por renegociação.`);
   for (const id of ids) await travarConta(tx, id);
   const contas = await tx.contaReceber.findMany({ where: { id: { in: ids }, empresaId: p.empresaId }, orderBy: [{ numero: "asc" }] });
-  if (contas.length !== ids.length) throw new ErroConta(404, "Conta não encontrada.");
+  if (contas.length !== ids.length) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const sel = motivoSelecaoInvalida(contas, { cancelaBoleto: p.comBoletoEmitido });
   if (sel) throw new ErroConta(409, sel);
   // Conta com baixa conciliada com o extrato do banco não se renegocia sem desfazer (lib/financeiro/conciliacao-guarda)
@@ -203,7 +203,7 @@ export async function ensaiarRenegociacao(p: PedidoRenegociar): Promise<void> {
 async function raizDaRenegociacao(tx: Tx, empresaId: string, contaId: string) {
   await travarConta(tx, contaId);
   const c = await tx.contaReceber.findFirst({ where: { id: contaId, empresaId }, select: { id: true, lancamentoId: true } });
-  if (!c) throw new ErroConta(404, "Conta não encontrada.");
+  if (!c) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const raizId = c.lancamentoId ?? c.id;
   if (raizId !== c.id) await travarConta(tx, raizId);
   const raiz = await tx.contaReceber.findFirst({ where: { id: raizId, empresaId } });

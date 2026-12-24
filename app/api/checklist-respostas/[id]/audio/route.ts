@@ -17,6 +17,6 @@ export async function GET(_: NextRequest, { params }: Params) {
     where: { id, empresaId: guard.session.user.empresaId, audioUrl: { not: null }, ...(escopo.restrito ? { atividade: filtroEscopo(escopo) } : soProprios(guard.session.user, "ordens") && { atividade: daOs(filtroOrdens(guard.session.user)) }) },
     select: { audioUrl: true },
   });
-  if (!r?.audioUrl) return NextResponse.json({ erro: "Áudio não encontrado" }, { status: 404 });
+  if (!r?.audioUrl) return NextResponse.json({ erro: "Áudio não encontrado. Atualize a página." }, { status: 404 });
   return respostaAudio(r.audioUrl, `observacao-${id}`);
 }
