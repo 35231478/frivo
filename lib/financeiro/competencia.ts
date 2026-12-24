@@ -61,7 +61,7 @@ export interface DespesaCompetencia {
   /** A soma das parcelas não canceladas do lançamento (o servidor manda na 1ª parcela) */
   valorLancamento?: unknown;
   recorrenciaId?: string | null; refAno?: number | null; refMes?: number | null;
-  notaCompraId?: string | null; pedidoCompraId?: string | null;
+  notaCompraId?: string | null; pedidoCompraId?: string | null; recebimentoCompraId?: string | null;
   categoriaId?: string | null; centroCustoId?: string | null;
   rateio?: ClassificacaoRateio;
   /** O fornecedor ou o colaborador */
@@ -154,9 +154,9 @@ export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataCompetencia" | "da
 export const origemDaReceita = (c: Pick<ReceitaCompetencia, "medicaoId" | "orcamentoId" | "contratoId" | "projetoId">): OrigemCompetencia =>
   c.medicaoId || c.orcamentoId || c.contratoId || c.projetoId ? "VENDA" : "LANCAMENTO";
 
-/** Compra: a despesa que veio da nota de compra ou do pedido de compra */
-export const origemDaDespesa = (c: Pick<DespesaCompetencia, "notaCompraId" | "pedidoCompraId">): OrigemCompetencia =>
-  c.notaCompraId || c.pedidoCompraId ? "COMPRA" : "LANCAMENTO";
+/** Compra: a despesa que veio da nota de compra, do pedido de compra ou da compra recebida sem nota */
+export const origemDaDespesa = (c: Pick<DespesaCompetencia, "notaCompraId" | "pedidoCompraId" | "recebimentoCompraId">): OrigemCompetencia =>
+  c.notaCompraId || c.pedidoCompraId || c.recebimentoCompraId ? "COMPRA" : "LANCAMENTO";
 
 export function linhaDaReceita(c: ReceitaCompetencia): LinhaCompetencia {
   return {

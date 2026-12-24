@@ -40,6 +40,7 @@ describe("F8: a linha", () => {
     expect(origemDaReceita({})).toBe("LANCAMENTO");
     expect(origemDaDespesa({ notaCompraId: "n" })).toBe("COMPRA");
     expect(origemDaDespesa({ pedidoCompraId: "p" })).toBe("COMPRA");
+    expect(origemDaDespesa({ recebimentoCompraId: "r" })).toBe("COMPRA");
     expect(origemDaDespesa({})).toBe("LANCAMENTO");
   });
   it("condição: 1x; o lançamento parcelado uma vez só, com o número de parcelas e o valor cheio; a repetição marcada", () => {

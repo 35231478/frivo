@@ -163,6 +163,9 @@ describe.skipIf(!URL_PG)("Caçada de Compras (PostgreSQL real)", () => {
     expect((await comprasDaEmpresa("e1", {})).total.valor).toBe(220);
     // O mesmo número da conta a pagar que sobrou
     expect(Number((await prisma.contaPagar.findFirst({ where: { recebimentoCompraId: rec.id } })).valorTotal)).toBe(220);
+    // Na Competência a origem é Compra, como a da nota
+    const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
+    expect((await competenciaDaEmpresa("e1", { mes: hoje.slice(0, 7) })).todas.map((l) => [l.origem, l.valor])).toEqual([["COMPRA", 220]]);
     const notas = (await comprasDetalheDaEmpresa("e1", { visao: "notas" })).notas!;
     expect(notas.linhas).toMatchObject([{ pedidoId: compraId, dia: hoje, fornecedor: "Fornecedor fC (fictício)", categoria: "Materiais", itens: 1, valor: 220 }]);
     const itens = (await comprasDetalheDaEmpresa("e1", { visao: "itens" })).itens!;

@@ -143,7 +143,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
       select: {
         id: true, numero: true, descricao: true, valorTotal: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true,
         lancamentoId: true, parcelaTotal: true, parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true, pagamentos: BAIXAS_PAGAR } }, pagamentos: BAIXAS_PAGAR,
-        recorrenciaId: true, refAno: true, refMes: true, notaCompraId: true, pedidoCompraId: true, categoriaId: true, centroCustoId: true,
+        recorrenciaId: true, refAno: true, refMes: true, notaCompraId: true, pedidoCompraId: true, recebimentoCompraId: true, categoriaId: true, centroCustoId: true,
         rateios: SELECT_RATEIO_PARTE,
         ...FORNECEDOR_DA_CONTA,
       },
