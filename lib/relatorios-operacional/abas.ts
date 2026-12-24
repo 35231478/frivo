@@ -33,12 +33,12 @@ export const lerAba = (v: string | string[] | undefined): AbaRelatorio => {
 };
 
 /** Os filtros da tela. Trocar de aba mantém todos; cada aba mostra e usa os seus (`filtrosDaAba`) */
-export const PARAMS_FILTRO = ["clienteId", "unidadeId", "tecnicoId", "tipoOsId", "vendedorId", "contratoId", "veiculoId", "categoria"] as const;
+export const PARAMS_FILTRO = ["clienteId", "unidadeId", "tecnicoId", "tipoOsId", "vendedorId", "contratoId", "veiculoId", "categoria", "situacao"] as const;
 export type ParamFiltro = (typeof PARAMS_FILTRO)[number];
 
 /** O orçamento não tem colaborador nem tipo de OS: a aba filtra pelo vendedor. Os prazos são os do contrato. */
 const FILTROS_DA_ABA: Partial<Record<AbaRelatorio, readonly ParamFiltro[]>> = {
-  orcamentos: ["clienteId", "vendedorId"], prazos: ["clienteId", "unidadeId", "contratoId", "tecnicoId", "tipoOsId"],
+  orcamentos: ["clienteId", "unidadeId", "vendedorId", "situacao"], prazos: ["clienteId", "unidadeId", "contratoId", "tecnicoId", "tipoOsId"],
   veiculos: ["tecnicoId", "veiculoId"], despesas: ["clienteId", "tecnicoId", "categoria"], climatizacao: ["clienteId", "tecnicoId"],
 };
 export const filtrosDaAba = (aba: AbaRelatorio): readonly ParamFiltro[] => FILTROS_DA_ABA[aba] ?? ["clienteId", "tecnicoId", "tipoOsId"];
@@ -46,7 +46,7 @@ export const filtrosDaAba = (aba: AbaRelatorio): readonly ParamFiltro[] => FILTR
 export interface FiltrosRelatorio {
   periodo: Periodo;
   clienteId: string | null;
-  /** A localização da OS (aba Prazos) */
+  /** A localização da OS (aba Prazos) ou do orçamento (aba Orçamentos) */
   unidadeId: string | null;
   /** Vazio = todos. Mais de um vale "qualquer um deles", como no Field */
   tecnicoIds: string[];
@@ -58,7 +58,13 @@ export interface FiltrosRelatorio {
   /** O veículo (aba Veículos) e o tipo de despesa (aba Despesas) */
   veiculoId: string | null;
   categoria: string | null;
+  /** A situação do orçamento respondido (aba Orçamentos) */
+  situacao: SituacaoRespondida | null;
 }
+
+/** O relatório soma o orçamento respondido: aprovado, já convertido em OS ou contrato, ou recusado */
+export const SITUACOES_RESPONDIDAS = ["APROVADO", "CONVERTIDA", "REPROVADO"] as const;
+export type SituacaoRespondida = (typeof SITUACOES_RESPONDIDAS)[number];
 
 /** A atividade sem tipo de OS (a fatia "Sem tipo" da distribuição) */
 export const SEM_TIPO = "sem";
@@ -77,6 +83,7 @@ export function lerFiltros(sp: ParamsUrl, agora: Date): FiltrosRelatorio {
     clienteId: texto("clienteId"), unidadeId: texto("unidadeId"), tecnicoIds: lerEscolhas(sp.tecnicoId), tipoOsIds: lerEscolhas(sp.tipoOsId),
     vendedorId: texto("vendedorId"), contratoId: texto("contratoId"),
     veiculoId: texto("veiculoId"), categoria: texto("categoria"),
+    situacao: SITUACOES_RESPONDIDAS.find((s) => s === um(sp.situacao)) ?? null,
   };
 }
 
