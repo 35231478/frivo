@@ -33,7 +33,7 @@ const COLUNAS_CSV_RECEBER = [
 const RELACOES_ORIGEM = {
   medicao: { select: { numero: true, avulsa: true } }, orcamento: { select: { codigo: true } },
   // Número da parcela (18/12): a vigência dá o "7/12" da cobrança do contrato
-  contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
+  contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true } },
   projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } }, _count: { select: { renegociadas: true } },
 } as const;
 const DOCUMENTOS = {

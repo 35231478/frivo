@@ -2513,6 +2513,9 @@ model Contrato {
   tipo                 TipoContrato
   status               StatusContrato @default(ATIVO)
   periodicidade        Periodicidade  @default(MENSAL)
+  /// "Repetir a cada N meses ou anos" (como no CA) nos intervalos sem nome (4, 18, 24…): os meses, que vencem a periodicidade.
+  /// Vazio = a periodicidade manda, como sempre. Só se lê por passoCobranca. SQL: prisma/sql/2027-07-14_contrato_intervalo_meses.sql
+  intervaloMeses       Int?           @map("intervalo_meses")
   valorMensal          Decimal?       @map("valor_mensal") @db.Decimal(10, 2)
   valorTotal           Decimal?       @map("valor_total") @db.Decimal(10, 2)
   /// Serviço padrão da mensalidade: a medição do contrato nasce com ele no item (NFS-e sem a
@@ -5295,6 +5298,8 @@ model Orcamento {
   // Proposta de contrato (usados quando tipo = PROPOSTA_CONTRATO)
   valorMensal          Decimal?           @map("valor_mensal") @db.Decimal(12, 2)
   frequenciaContrato   Periodicidade?     @map("frequencia_contrato")
+  /// O intervalo da venda recorrente fora das periodicidades de nome próprio (vira o intervaloMeses do contrato)
+  intervaloContrato    Int?               @map("intervalo_contrato")
   diaExecucao          Int?               @map("dia_execucao")
   dataInicioContrato   DateTime?          @map("data_inicio_contrato")
   vigenciaMeses        Int?               @map("vigencia_meses")
