@@ -44,5 +44,5 @@ export async function GET(req: NextRequest) {
     const faturarMes = await passo("faturarMes", () => rodarFaturarMesAutomatico());
     if (passos.length) throw new Error(`Passos com erro: ${passos.join(", ")}. ${JSON.stringify({ horizonte, recorrentes, faturamento, detalhes, faturarMes }).slice(0, 1500)}`);
     return { horizonte, recorrentes, ...(faturamento as object), detalhes, ...(faturarMes as object) };
-  });
+  }, req);
 }

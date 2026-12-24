@@ -66,8 +66,8 @@ em mês com renegociação, o Gráfico de vendas difere da Competência.
 A parcela cancelada leva a parte dela da venda, no Gráfico e nos relatórios de vendas. Exemplo: 900,00 em 3 parcelas,
 com uma cancelada, é venda de 600,00. Até 24/12/2026, os relatórios de vendas somavam os 900,00.
 
-Os relatórios de vendas mostram o bruto da nota; o Gráfico de vendas mostra o valor da cobrança. Em mês com imposto retido
-na fonte, a diferença entre os dois é o imposto retido.
+O Gráfico de vendas e os relatórios de vendas mostram o bruto da nota, com o imposto retido na fonte. A barra do mês abre a
+Relação de vendas, que soma o mesmo. Até 24/12/2026, o gráfico mostrava o valor da cobrança e abria a Competência.
 
 ## 3. Mesma regra
 
@@ -139,29 +139,25 @@ O **Gráfico de vendas** difere da **Competência** em 800,00: a venda de outubr
 | 2026-12 | Pagamentos previstos | 22.875,40 | Fluxo mensal, Análise por categoria, Contas a pagar (previsão) |
 | 2027-01 | Recebimentos previstos | 9.905,81 | Fluxo mensal, Análise por categoria, Contas a receber (previsão) |
 | 2027-01 | Pagamentos previstos | 1.622,22 | Fluxo mensal, Análise por categoria, Contas a pagar (previsão) |
-| 2026-08 | Vendas do mês | 25.000,00 | Gráfico de vendas do painel |
-| 2026-08 | Vendas do mês, com o imposto retido | 25.000,00 | Relação de vendas, Relação de vendas, linha a linha, Vendas por cliente, Vendas por vendedor, Serviços prestados |
+| 2026-08 | Vendas do mês, com o imposto retido | 25.000,00 | Gráfico de vendas do painel, Relação de vendas, Relação de vendas, linha a linha, Vendas por cliente, Vendas por vendedor, Serviços prestados |
 | 2026-08 | Receitas na competência | 25.000,00 | Competência |
 | 2026-08 | Perdas do mês | 0,00 | DRE (Outras despesas) |
 | 2026-08 | Despesas do mês | 11.500,00 | Competência |
 | 2026-08 | Resultado antes das perdas | 13.500,00 | Competência |
 | 2026-08 | Resultado do mês | 13.500,00 | DRE, Análise de centros de custo, DRE por centro de custo |
-| 2026-10 | Vendas do mês | 33.380,00 | Gráfico de vendas do painel |
-| 2026-10 | Vendas do mês, com o imposto retido | 33.380,00 | Relação de vendas, Relação de vendas, linha a linha, Vendas por cliente, Vendas por vendedor, Serviços prestados |
+| 2026-10 | Vendas do mês, com o imposto retido | 33.380,00 | Gráfico de vendas do painel, Relação de vendas, Relação de vendas, linha a linha, Vendas por cliente, Vendas por vendedor, Serviços prestados |
 | 2026-10 | Receitas na competência | 32.580,00 | Competência |
 | 2026-10 | Perdas do mês | 0,00 | DRE (Outras despesas) |
 | 2026-10 | Despesas do mês | 12.600,00 | Competência |
 | 2026-10 | Resultado antes das perdas | 19.959,84 | Competência |
 | 2026-10 | Resultado do mês | 19.959,84 | DRE, Análise de centros de custo, DRE por centro de custo |
-| 2026-11 | Vendas do mês | 45.824,65 | Gráfico de vendas do painel |
-| 2026-11 | Vendas do mês, com o imposto retido | 46.474,65 | Relação de vendas, Relação de vendas, linha a linha, Vendas por cliente, Vendas por vendedor, Serviços prestados |
+| 2026-11 | Vendas do mês, com o imposto retido | 46.474,65 | Gráfico de vendas do painel, Relação de vendas, Relação de vendas, linha a linha, Vendas por cliente, Vendas por vendedor, Serviços prestados |
 | 2026-11 | Receitas na competência | 45.824,65 | Competência |
 | 2026-11 | Perdas do mês | 0,00 | DRE (Outras despesas) |
 | 2026-11 | Despesas do mês | 13.870,50 | Competência |
 | 2026-11 | Resultado antes das perdas | 31.979,15 | Competência |
 | 2026-11 | Resultado do mês | 31.979,15 | DRE, Análise de centros de custo, DRE por centro de custo |
-| 2026-12 | Vendas do mês | 43.487,02 | Gráfico de vendas do painel |
-| 2026-12 | Vendas do mês, com o imposto retido | 43.487,02 | Relação de vendas, Relação de vendas, linha a linha, Vendas por cliente, Vendas por vendedor, Serviços prestados |
+| 2026-12 | Vendas do mês, com o imposto retido | 43.487,02 | Gráfico de vendas do painel, Relação de vendas, Relação de vendas, linha a linha, Vendas por cliente, Vendas por vendedor, Serviços prestados |
 | 2026-12 | Receitas na competência | 44.287,02 | Competência |
 | 2026-12 | Perdas do mês | 250,00 | DRE (Outras despesas) |
 | 2026-12 | Despesas do mês | 23.497,62 | Competência |

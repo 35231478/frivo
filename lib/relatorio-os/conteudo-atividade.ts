@@ -26,10 +26,11 @@
  * técnica" com o serviço, a equipe e quem acompanhou; e o limite de fotos por equipamento do tipo de OS (desligado
  * por padrão: todas).
  */
+import { responsavelDoLocal, type ContatoDoLocal } from "@/lib/localizacoes/responsavel";
 import { documentoParaMostrar, rotuloDocumento } from "@/lib/documento";
 import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { CONFIG_RELATORIO_PADRAO, mostraSecao, type ConfigRelatorioOs } from "@/lib/relatorio-os/config";
-import { higienizacaoDoRelatorio, modeloDoTipo, tituloDoRelatorio, type DadosHigienizacao, type MaterialComRegistro, type ModeloRelatorioId } from "@/lib/relatorio-os/modelos";
+import { higienizacaoDoRelatorio, modeloEmUso, tituloDoRelatorio, type DadosHigienizacao, type MaterialComRegistro, type ModeloRelatorioId } from "@/lib/relatorio-os/modelos";
 import { PARTICIPIO_PADRAO, textoEscopo } from "@/lib/relatorio-os/situacao";
 import { resumoDosEquipamentos, situacaoDoBloco, type GrupoResumo, type LinhaResumo } from "@/lib/relatorio-os/resumo-equipamentos";
 import { horasReais, type HorasReais } from "@/lib/relatorio-os/horas";
@@ -55,7 +56,7 @@ export interface EntradaConteudoAtividade {
     higienizacaoProduto?: string | null; higienizacaoFabricante?: string | null; higienizacaoRegistro?: string | null; higienizacaoMetodo?: string | null;
   };
   cliente: { cpfCnpj: string | null; tipoPessoa?: string | null; endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
-  unidade: { nome: string; logradouro?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null } | null;
+  unidade: { nome: string; logradouro?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null; contatoResponsavel?: ContatoDoLocal } | null;
   /** Os equipamentos ATENDIDOS nesta atividade (lib/relatorio-os/dados › blocosAtendidos) */
   blocos: BlocoEquipamento[];
   /** Quantos equipamentos ativos a localização tem (null/ausente = sem localização) */
@@ -81,7 +82,7 @@ export interface ConteudoAtividade {
   titulo: string;
   modelo: { id: ModeloRelatorioId; nome: string; antesDepois: boolean } | null;
   documento: { rotulo: string; valor: string };
-  localizacao: { nome: string | null; endereco: string | null };
+  localizacao: { nome: string | null; endereco: string | null; responsavel?: string | null };
   horas: HorasReais;
   /** "32 equipamentos higienizados · 1 parado" (por situação, sem zeros, cada equipamento uma vez); vazio sem atendidos */
   contagem: string;
@@ -120,10 +121,10 @@ export type ConteudoComBlocos = ConteudoAtividade & { blocos: BlocoEquipamento[]
 const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
 
 export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoComBlocos {
-  const modelo = modeloDoTipo(x.tipoOs?.modeloRelatorio);
+  const modelo = modeloEmUso(x.tipoOs);
   const config = x.config ?? CONFIG_RELATORIO_PADRAO;
   const ve = (s: Parameters<typeof mostraSecao>[1]) => mostraSecao(config, s);
-  const verSituacao = ve("situacaoEquipamento");
+  const verSituacao = ve("situacaoEquipamento") && !modelo?.semSituacao;
 
   // Os blocos como saem: a situação efetiva (a mesma da tabela) na etiqueta do cabeçalho, nenhuma com a seção
   // desligada; vistoria sem as faixas de antes e depois
@@ -178,7 +179,7 @@ export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoCo
     // Só um CPF ou CNPJ de verdade; sem ele, o campo some da capa (lib/documento)
     documento: documentoParaMostrar(x.cliente.cpfCnpj, x.cliente.tipoPessoa) ?? { rotulo: rotuloDocumento(x.cliente.cpfCnpj, x.cliente.tipoPessoa), valor: "" },
     // A localização atendida com o endereço DELA; sem endereço cadastrado na localização, o do cliente
-    localizacao: { nome: u?.nome ?? null, endereco: enderecoLocal || enderecoStr(x.cliente) || null },
+    localizacao: { nome: u?.nome ?? null, endereco: enderecoLocal || enderecoStr(x.cliente) || null, responsavel: responsavelDoLocal(u?.contatoResponsavel) },
     horas: horasReais(a),
     contagem: resumo.contagem,
     escopo: textoEscopo(linhas.length, x.totalDaLocalizacao ?? null),

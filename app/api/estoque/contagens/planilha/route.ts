@@ -15,7 +15,7 @@ import { respostaDeErro, respostaDeValidacao, sessaoDaContagem } from "@/lib/est
 export async function POST(req: NextRequest) {
   const s = await sessaoDaContagem();
   if (s.erro) return s.resposta;
-  if (!podeAprovarContagem(s.ator)) return NextResponse.json({ erro: "Sem permissão para criar inventário." }, { status: 403 });
+  if (!podeAprovarContagem(s.ator)) return NextResponse.json({ erro: "Sem permissão para criar inventário. Fale com o administrador." }, { status: 403 });
   const form = await req.formData().catch(() => null);
   const arquivo = form?.get("arquivo");
   if (!form || !(arquivo instanceof Blob)) return NextResponse.json({ erro: "Envie a planilha do inventário (.xlsx, .xls ou .csv)." }, { status: 400 });

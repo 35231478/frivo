@@ -20,7 +20,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (g.erro) return g.resposta;
   const fin = await exigirPermissao("financeiro", "fluxoCaixa");
   if (fin.erro) return fin.resposta;
-  if (!g.importacoes) return NextResponse.json({ erro: "Sem permissão para lançar despesas." }, { status: 403 });
+  if (!g.importacoes) return NextResponse.json({ erro: "Sem permissão para lançar despesas. Fale com o administrador." }, { status: 403 });
   const { id } = await params;
   const comIa = empresaTemModulo(await modulosDesligados(g.empresaId), MODULO_IA);
   try {

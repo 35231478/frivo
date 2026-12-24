@@ -114,7 +114,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
       ) : falhou ? (
         <ErroAoCarregar oque="os vínculos" onTentar={() => { setFalhou(false); setCarregando(true); setTentativa((n) => n + 1); }} />
       ) : visiveis.length === 0 ? (
-        <PrimeiraVez zero frase="Nenhum vínculo nesta OS."
+        <PrimeiraVez zero frase="Nenhum vínculo nesta OS." texto="As OS e os orçamentos ligados a esta OS aparecem aqui."
           acao={podeEditar && !adicionando && <Button type="button" size="sm" onClick={() => setAdicionando(true)} data-adicionar-vinculo>Adicionar vínculo <Plus className="w-4 h-4" /></Button>} data-vinculos-vazio />
       ) : (
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-vinculos>

@@ -23,6 +23,7 @@
  * estão na tabela); as fotos 3 por linha, em pé preenchendo a célula 3:4 (encostadas embaixo, onde fica a marca
  * d'água) e sem fundo cinza nas laterais; e a "Execução técnica" com o serviço, a equipe e quem acompanhou.
  */
+import { formatarDocumento } from "@/lib/documento";
 import { PDFDocument, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, type PDFImage, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
 import { formatarData, formatarInstante } from "@/lib/utils";
@@ -311,6 +312,7 @@ function camposCapa(x: DadosRelatorioAtividadePdf, c: ConteudoAtividade): { rotu
     ...(c.documento.valor ? [{ rotulo: c.documento.rotulo, valor: c.documento.valor }] : []),
     { rotulo: "OS", valor: x.os.numero },
     ...(c.localizacao.nome || c.localizacao.endereco ? [{ rotulo: "Local", valor: [c.localizacao.nome, c.localizacao.endereco].filter(Boolean).join("\n") }] : []),
+    ...(c.localizacao.responsavel ? [{ rotulo: "Contato responsável", valor: c.localizacao.responsavel }] : []),
     ...(h.dia ? [{ rotulo: "Data", valor: formatarData(h.dia) }] : []),
     ...(h.chegada ? [{ rotulo: "Chegada", valor: textoHora(h.chegada, h.dia) }] : []),
     ...(h.inicio ? [{ rotulo: "Início", valor: textoHora(h.inicio, h.dia) }] : []),
@@ -324,7 +326,7 @@ function capa(d: Desenho, x: DadosRelatorioAtividadePdf, n: string = x.numero) {
   d.escrever(n, d.largura - MARGEM - d.negrito.widthOfTextAtSize(d.limpo(n), 12), d.y + 2, { tamanho: 12, fonte: d.negrito, cor: C.acento });
   d.y += 26;
   const e = x.empresa;
-  d.paragrafo([e.nomeFantasia || e.nome, e.cnpj && `CNPJ ${e.cnpj}`, e.telefone, e.email].filter(Boolean).join(" · "), { tamanho: 9, cor: C.apoio, depois: 10 });
+  d.paragrafo([e.nomeFantasia || e.nome, e.cnpj && `CNPJ ${formatarDocumento(e.cnpj)}`, e.telefone, e.email].filter(Boolean).join(" · "), { tamanho: 9, cor: C.apoio, depois: 10 });
   if (x.conteudo) {
     // R15: o contrato (e o plano PMOC, a ART e o RT) junto dos dados da visita, como na página
     // DOC-72: 3 ou 4 colunas, a que deixa a última linha mais cheia (em 3, com 10 campos, o "Fim" sobrava sozinho)

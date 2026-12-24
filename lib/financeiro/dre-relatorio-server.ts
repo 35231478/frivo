@@ -30,6 +30,8 @@ export interface OpcoesDre {
 
 export interface RelatorioDre {
   base: BaseDre;
+  /** Na DRE do ano, o total de cada linha no ano anterior, com os mesmos filtros (a análise horizontal do Total) */
+  anoAnterior?: Record<string, number>;
   params: ParamsDre;
   colunas: ColunaPeriodo[];
   linhas: LinhaEstruturaDre[];
@@ -69,6 +71,17 @@ async function fonte(empresaId: string, base: BaseDre, sp: ParamsUrl, o: OpcoesD
   return { params, centros, itens, categorias, vazios, folha: await oculta, movimentos, filtrados: filtrarMovimentosDre(movimentos, params, categorias, itens) };
 }
 
+/**
+ * O total de cada linha no ano anterior. O ano que ainda corre compara com os mesmos meses (até o último mês com
+ * lançamento, em toda periodicidade: pelo fim da coluna, a Anual comparava dois meses com doze): janeiro contra janeiro, não contra o ano inteiro. O ano encerrado compara com o ano inteiro.
+ */
+function totaisDoAnoAnterior(f: Awaited<ReturnType<typeof fonte>>, ateMes: string): Record<string, number> {
+  const { linhas } = montarDreColunas({
+    colunas: 1, movimentos: f.filtrados.filter((m) => m.dia.slice(5, 7) <= ateMes), categorias: f.categorias, itens: f.itens, coluna: () => 0,
+  });
+  return Object.fromEntries(linhas.flatMap((l) => (l.tipo === "resultado" ? [l] : [l.secao, ...l.secao.grupos.flatMap((g) => [g, ...g.categorias])])).map((l) => [l.id, l.valores[0]]));
+}
+
 /** A folha somada dentro de cada coluna: somada no ano inteiro, cairia toda no último mês */
 function juntarFolhaPorColuna(movimentos: MovimentoComOrigem[], folha: ReadonlySet<string>, dias: { de: string; ate: string }): MovimentoComOrigem[] {
   if (!folha.size) return movimentos;
@@ -78,13 +91,17 @@ function juntarFolhaPorColuna(movimentos: MovimentoComOrigem[], folha: ReadonlyS
 }
 
 export async function relatorioDreDaEmpresa(empresaId: string, base: BaseDre, sp: ParamsUrl, o: OpcoesDre = {}, agora: Date = new Date(), db: Db = prisma): Promise<RelatorioDre> {
-  const f = await fonte(empresaId, base, sp, o, agora, db);
+  const [f, la] = await Promise.all([
+    fonte(empresaId, base, sp, o, agora, db),
+    mesDreDaUrl(base, um(sp.mes)) ? null : fonte(empresaId, base, { ...sp, ano: String(lerAnoDre(um(sp.ano), anoBR(agora)) - 1) }, o, agora, db),
+  ]);
   const { ano, mes, periodicidade } = f.params;
   const todas = colunasDoAno(ano, periodicidade);
   // O mês pedido ou, no ano, só os períodos com movimento; o total no fim
   const comMovimento = new Set(f.filtrados.flatMap((m) => colunaDoDia(m.dia, ano, periodicidade) ?? []));
   const indices = todas.map((_, i) => i).filter((i) => (mes ? todas[i].de.startsWith(mes) : comMovimento.has(i)));
   if (f.params.ordemMes === "za") indices.reverse();
+  const ultimoMes = f.filtrados.reduce((ate, m) => (colunaDoDia(m.dia, ano, periodicidade) != null && m.dia.slice(5, 7) > ate ? m.dia.slice(5, 7) : ate), "00");
   const posicao = new Map(indices.map((i, k) => [i, k]));
   const montar = (movimentos: MovimentoComOrigem[]) => montarDreColunas({
     colunas: indices.length, movimentos, categorias: f.categorias, itens: f.itens, vazios: f.vazios,
@@ -104,6 +121,7 @@ export async function relatorioDreDaEmpresa(empresaId: string, base: BaseDre, sp
   return {
     base, params: f.params, colunas: indices.map((i) => todas[i]), ...dre, ...(mes && { anterior: await valoresDoMesAnterior(empresaId, mes, f, agora, db) }),
     opcoes: opcoesDaDre(f.movimentos, f.categorias, f.centros, f.itens, f.params),
+    ...(la && { anoAnterior: totaisDoAnoAnterior(la, ano < anoBR(agora) ? "12" : ultimoMes) }),
   };
 }
 

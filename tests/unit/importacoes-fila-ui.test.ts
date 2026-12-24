@@ -127,6 +127,16 @@ describe("a tela da fila de importações", () => {
     expect(nav.push).toHaveBeenLastCalledWith("/financeiro/importacoes?aba=pendentes");
   });
 
+  it("Encontramos com valor diferente: diz a diferença e anexa com o valor do boleto em um toque", async () => {
+    await montar(tela({ selecionado: detalhe({ encontrados: [{ ...parecido, motivo: "diferente", diferenca: 3.5 }] }) }));
+    expect(q("[data-valor-diferente]")!.textContent!.replace(/\s/g, " ")).toBe("O boleto tem R$ 3,50 a mais");
+    expect(q("[data-anexar-editar]")).toBeNull();
+    respostas["POST /api/contas-pagar/importacoes/d1/anexar"] = { status: 200, corpo: { id: "d1", contaId: "cp7", numero: "CP-0007", boleto: true, valor: 103.5 } };
+    await clicar("[data-usar-valor=cp7]");
+    expect(chamadas.at(-1)).toBe(`POST /api/contas-pagar/importacoes/d1/anexar {"contaId":"cp7","tipo":"DESPESA","usarValor":true}`);
+    expect(avisos.toast.mock.lastCall![0].replace(/\s/g, " ")).toBe("Boleto na conta CP-0007, agora de R$ 103,50.");
+  });
+
   it("Buscar lançamento: procura com o valor do documento e anexa o escolhido", async () => {
     await montar(tela());
     respostas["GET /api/contas-pagar/importacoes/buscar"] = { status: 200, corpo: { total: 1, lancamentos: [{ ...parecido, emAberto: 0 }] } };
@@ -162,6 +172,17 @@ describe("a tela da fila de importações", () => {
     respostas["POST /api/contas-pagar/importacoes/lote"] = { status: 200, corpo: { alterados: 2 } };
     await clicar("[data-lote-descartar]");
     expect(chamadas.at(-1)).toBe(`POST /api/contas-pagar/importacoes/lote {"acao":"descartar","ids":["d1","d1b"]}`);
+  });
+
+  it("vencimento num feriado ou fim de semana: diz até quando o boleto sai sem juros; no dia útil e na receita, nada", async () => {
+    const dados = { descricao: "x", valor: 10, vencimento: "2026-12-25", categoriaId: null };
+    await montar(tela({ selecionado: detalhe({ dados }) }));
+    expect(document.body.textContent).toContain("25/12/2026. Feriado: Natal. Boleto sem juros até segunda, 28/12.");
+    for (const o of [{ dados: { ...dados, vencimento: "2026-12-16" } }, { dados, tipoLancamento: "RECEITA" as const }]) {
+      act(() => root.unmount()); root = createRoot(caixa);
+      await montar(tela({ selecionado: detalhe(o) }));
+      expect(document.body.textContent).not.toContain("sem juros");
+    }
   });
 
   it("a página de cada lançamento: abre a prévia nela; com um lançamento só, não aparece", async () => {

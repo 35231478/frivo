@@ -7,7 +7,7 @@ import { horaPadraoAgenda, horaPadraoAgendaSchema } from "@/lib/calendario/hora-
 /**
  * AGENDA da empresa da sessão (anotação do Edione, 07/12): a hora que o campo da hora já traz ao agendar.
  * GET: quem agenda (Ordens › criar ou editar, PMOC › editar) ou quem vê Configurações. PUT: Configurações › gerenciar.
- * O campo na tela de Configurações é pedido à sessão Configurações; esta rota já grava e valida.
+ * Na tela, o campo é gravado com a fila (./fila), em Configurações › Horário comercial › Agenda.
  */
 export async function GET() {
   const guard = await exigirAlgumaPermissao([["ordens", "criar"], ["ordens", "editar"], ["pmoc", "editar"], ["configuracoes", "visualizar"]]);

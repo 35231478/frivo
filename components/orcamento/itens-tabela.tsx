@@ -1,17 +1,22 @@
 "use client";
 
 import { semAcento } from "@/lib/listagem";
+import { ColarPlanilha } from "@/components/orcamento/colar-planilha";
+import type { ItemColado } from "@/lib/orcamentos/colar-itens";
 import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
-import { useState, useRef, useEffect, useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useState, useRef, useEffect, useId, useMemo, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
+import { noComputador } from "@/components/ui/padrao-janela";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
+import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { memo } from "react";
 import { numeroDigitado } from "@/lib/forms/erros";
-import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from "lucide-react";
+import { AlertTriangle, ClipboardPaste, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from "lucide-react";
 import {
   CadastroRapidoModal, usePodeCriar, type CampoRapido, type EntidadeCadastro, type PermissaoCriar,
 } from "@/components/ui/select-cadastro-rapido";
@@ -20,6 +25,7 @@ import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/
 import { useErrosCtx } from "@/components/ui/formulario-erros";
 import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { AlcaDaLinha, AdicionarPavimento, DestinoDoItem, FaixasAntes, GrupoDaLinha } from "@/components/orcamento/pavimentos";
 
 export interface ItemTabela {
   id: string;            // uuid local
@@ -58,6 +64,10 @@ export interface ItemTabela {
   metrosMedidos?: number | null;
   /** A linha veio da lista lida dos documentos do orçamento (lib/ia/orcamento/itens); salvar a marca como levada (não é gravada) */
   daLista?: DaLista;
+  /** Pavimento e ambiente da linha, opcionais, e a posição dela na tela (lib/orcamentos/grupos) */
+  pavimento?: string | null;
+  ambiente?: string | null;
+  ordem?: number | null;
   /** Tabela única (components/orcamento/itens-unicos): de qual lista a linha é (não é gravado) */
   grupo?: GrupoItem;
 }
@@ -308,6 +318,8 @@ function NomeDoItem({ valor, onChange, className, ...props }: { valor: string; o
   return (
     <textarea {...props} ref={ref} rows={1} value={valor}
       onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+      // O Enter não quebra a linha do nome: segue para o próximo campo (components/ui/linhas-teclado)
+      data-enter-segue
       onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
       className={cn("block resize-none overflow-hidden", className)} />
   );
@@ -394,7 +406,8 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
     focar.current = { id, campo: descricao ? "unitario" : "descricao" };
     onChange([...itens, { id, descricao, quantidade: 1, valorUnitario: 0, ...(comGrupo && { grupo: "SERVICO" as const }) }]);
   }
-  function adicionarDoCatalogo(c: CatalogoItem) {
+  /** A linha que o item do cadastro vira, com o preço da tabela do cliente quando há */
+  function doCadastro(c: CatalogoItem): ItemTabela {
     const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
     const tItem = tabela?.itens[c.id];
     let valorUnitario = padrao;
@@ -408,7 +421,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       bloqueado = !podeAlterarPrecoTabela;
       origemPreco = "contrato";
     }
-    const novo: ItemTabela = {
+    return {
       id: novoId(),
       catalogoId: c.id,
       descricao: descricaoDoCatalogo(c.nome, c.descricao),
@@ -420,8 +433,38 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
       ...(tItem ? { valorTabela: tItem.valorFinal } : {}),
       ...(c.grupo && { grupo: c.grupo }),
     };
+  }
+  function adicionarDoCatalogo(c: CatalogoItem) {
+    const novo = doCadastro(c);
+    // No computador, o foco segue para a quantidade do item escolhido (no celular, a pesquisa continua com o teclado)
+    if (noComputador()) focar.current = { id: novo.id, campo: "quantidade" };
     onChange([...itens, novo]);
     onAdicionadoDoCatalogo?.(novo, c);
+  }
+
+  // Colar de planilha: null = fechado; o texto = o que foi colado na busca
+  const [colando, setColando] = useState<string | null>(null);
+  const cadastroVisivel = useMemo(() => { const v = catalogoDoCliente(catalogo, tabelaDoClienteId ?? tabela?.id ?? null, tabela?.itens); return [...v.daTabela, ...v.geral]; }, [catalogo, tabela, tabelaDoClienteId]);
+  /** O preço da planilha vale; o travado pela tabela do cliente, não. Sem preço na planilha, o do cadastro */
+  function linhaColada(i: ItemColado): ItemTabela {
+    const c = i.cadastroId ? cadastroVisivel.find((x) => x.id === i.cadastroId) : undefined;
+    const base: ItemTabela = c ? doCadastro(c) : { id: novoId(), descricao: i.descricao, quantidade: 1, valorUnitario: 0, grupo: i.tipo };
+    const doTexto = i.valorUnitario !== null && !base.bloqueado;
+    return {
+      ...base, quantidade: i.quantidade, observacao: i.observacao, pavimento: i.pavimento, ambiente: i.ambiente,
+      ...(c && semAcento(c.nome) !== semAcento(i.descricao) && { descricao: i.descricao }),
+      ...(doTexto && { valorUnitario: i.valorUnitario!, valorTotal: i.valorTotal ?? undefined }),
+    };
+  }
+  function adicionarColados(lista: { linha: ItemTabela; item: ItemColado }[]) {
+    setColando(null);
+    onChange([...itens, ...lista.map((x) => x.linha)]);
+    // Os materiais padrão entram com o serviço sem preço na planilha; com preço, o da planilha já é o fechado
+    for (const { linha, item } of lista) {
+      const c = item.valorUnitario === null && linha.catalogoId ? cadastroVisivel.find((x) => x.id === linha.catalogoId) : undefined;
+      if (c) onAdicionadoDoCatalogo?.(linha, c);
+    }
+    toast(lista.length === 1 ? "1 item adicionado." : `${lista.length} itens adicionados.`);
   }
 
   // Mesmo cálculo do servidor (lib/orcamentos/calculo.ts; com materiais, lib/orcamentos/materiais.ts)
@@ -433,7 +476,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
   const subtotal = round2(itens.reduce((acc, it) => acc + totalLinha(it), 0));
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" {...LINHAS_TECLADO}>
       <div className="flex items-center justify-between gap-3">
         <h3 className="section-title flex items-center gap-1.5">{titulo}{dica && <Dica texto={dica} rotulo={titulo} />}</h3>
         <div className={cn("text-sm", rotuloBusca && !itens.length && "hidden")}>
@@ -442,7 +485,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
         </div>
       </div>
 
-      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo} ref={lista}>
+      <div className={cn("border border-surface-border rounded-lg overflow-hidden", rotuloBusca && !itens.length && "hidden")} role="table" aria-label={titulo} ref={lista} data-itens-tabela>
         <div className={cn(COLUNAS, "hidden sm:grid bg-surface-alt border-b border-surface-border px-3 py-1.5")} role="row">
           {["Descrição", "Qtd", "Unitário", "Total"].map((c, i) => (
             <span key={c} role="columnheader" className={cn("font-semibold text-ink-muted text-[11px] uppercase tracking-wider", i > 0 && "text-right")}>{c}</span>
@@ -470,9 +513,11 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
           const partes = doCatalogo ? partesEditaveisDoItem(it.descricao, catalogo.find((c) => c.id === it.catalogoId)?.nome) : { nome: it.descricao, detalhe: null };
           return (
             <div key={it.id} className="border-b border-surface-border last:border-b-0">
-            <div role="row" data-item-linha data-linha={it.id} data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
+            <FaixasAntes id={it.id} />
+            <div role="row" data-item-linha {...linhaDoTeclado(!!it.descricao.trim())} data-linha={it.id} data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha relative data-[cai=antes]:shadow-[inset_0_2px_0_0_theme(colors.acento.DEFAULT)] data-[cai=depois]:shadow-[inset_0_-2px_0_0_theme(colors.acento.DEFAULT)] gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
               <div role="cell" className="col-span-3 sm:col-span-1 min-w-0" {...cDesc.wrapper}>
               <div className="flex items-start sm:items-center gap-2 min-w-0">
+                {!derivada && <AlcaDaLinha id={it.id} nome={partes.nome} />}
                 <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5">
                   <NomeDoItem
                     valor={partes.nome}
@@ -535,7 +580,12 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                 <DescricaoItem valor={partes.detalhe} nome={partes.nome} onChange={(d) => atualizar(it.id, { descricao: juntarPartesDoItem(partes.nome, d) })} />
               )}
               {/* Observação: logo abaixo da descrição, discreta (como no PDF). Peça dos materiais não tem: edita-se lá */}
-              {!derivada && <div className="pl-0.5"><ObservacaoItem valor={it.observacao ?? ""} onChange={(v) => atualizar(it.id, { observacao: v })} descricao={partes.nome} /></div>}
+              {!derivada && (
+                <div className="flex flex-wrap items-center gap-x-3 pl-0.5 [&>:not(button):not(label)]:w-full">
+                  <ObservacaoItem valor={it.observacao ?? ""} onChange={(v) => atualizar(it.id, { observacao: v })} descricao={partes.nome} />
+                  <GrupoDaLinha id={it.id} />
+                </div>
+              )}
               </div>
 
               <label role="cell" className="block" {...cQtd.wrapper}>
@@ -610,8 +660,9 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
 
       <div className="space-y-1" data-campo-nome={nome} data-campo-com-erro={erroLista ? "" : undefined}>
       {rotuloBusca && <p className="text-sm font-medium text-ink" aria-hidden>{rotuloBusca}<span className="ml-0.5 text-atrasado">*</span></p>}
-      <div className={cn("flex flex-wrap items-center gap-2", rotuloBusca && "lg:max-w-3xl")}>
-        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} onLivre={adicionarLivre} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastros={cadastros ?? (cadastro ? [cadastro] : [])} erroId={erroLista ? `${idErro}-lista` : undefined} />
+      <DestinoDoItem />
+      <div className={cn("flex flex-wrap items-center gap-2", rotuloBusca && "lg:max-w-5xl")}>
+        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} onLivre={adicionarLivre} onColar={comGrupo ? setColando : undefined} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastros={cadastros ?? (cadastro ? [cadastro] : [])} erroId={erroLista ? `${idErro}-lista` : undefined} />
         <button
           type="button"
           onClick={() => adicionarLivre()}
@@ -619,7 +670,15 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
         >
           <Plus className="w-4 h-4" /> Linha em branco
         </button>
+        {comGrupo && (
+          <button type="button" onClick={() => setColando("")} data-colar-de-planilha
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50 hover:text-primary-700 max-sm:min-h-11">
+            <ClipboardPaste className="w-4 h-4" aria-hidden /> Colar de planilha
+          </button>
+        )}
+        <AdicionarPavimento />
       </div>
+      {colando !== null && <ColarPlanilha inicial={colando} cadastro={cadastroVisivel} linhaDe={linhaColada} totalDe={totalLinha} onAdicionar={adicionarColados} onFechar={() => setColando(null)} />}
       {erroLista && <p id={`${idErro}-lista`} className="text-xs text-atrasado-texto font-medium" data-erro-campo>{erroLista}</p>}
       </div>
     </div>
@@ -630,6 +689,7 @@ function BuscaCatalogo({
   catalogo,
   onSelect,
   onLivre,
+  onColar,
   placeholder,
   tabela,
   tabelaDoClienteId,
@@ -640,6 +700,8 @@ function BuscaCatalogo({
   onSelect: (c: CatalogoItem) => void;
   /** O que não está no cadastro entra como linha comum, com o texto já digitado */
   onLivre: (descricao: string) => void;
+  /** Linhas de planilha coladas na busca */
+  onColar?: (texto: string) => void;
   placeholder: string;
   tabela?: TabelaPrecoCliente | null;
   tabelaDoClienteId: string | null;
@@ -652,6 +714,15 @@ function BuscaCatalogo({
   /** O cadastro rápido aberto (o índice na lista) e o nome já digitado na busca */
   const [novo, setNovo] = useState<{ i: number; nome: string } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const caixaTexto = useRef<HTMLInputElement>(null);
+  // Pelas setas: os itens, "Usar sem cadastrar" e "Novo serviço/produto", na ordem da tela (-1 = nenhum destacado)
+  const listaRef = useRef<HTMLDivElement>(null);
+  const [ativo, setAtivo] = useState(-1);
+  const paradas = () => [...(listaRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+  useEffect(() => {
+    paradas().forEach((b, i) => b.toggleAttribute("data-opcao-ativa", i === ativo));
+    paradas()[ativo]?.scrollIntoView?.({ block: "nearest" });
+  });
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -687,18 +758,33 @@ function BuscaCatalogo({
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
         <input
           type="text"
+          ref={caixaTexto}
+          data-nova-linha
+          role="combobox" aria-expanded={aberto} aria-autocomplete="list" autoComplete="off"
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setAberto(true); }}
+          onChange={(e) => { setQuery(e.target.value); setAberto(true); setAtivo(-1); }}
           // Com erro, o foco que o salvar põe aqui não abre a lista: ela cobria a mensagem. O toque e a digitação abrem
           onFocus={() => { if (!erroId) setAberto(true); }}
           onClick={() => setAberto(true)}
+          onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (onColar && /[\t\n]/.test(t.trim())) { e.preventDefault(); setAberto(false); onColar(t); } }}
           onKeyDown={(e) => {
-            // Enter dentro de um formulário não envia o formulário: escolhe o primeiro item achado (varredura 16/12, 2.4)
-            if (e.key === "Enter") {
+            // Enter dentro de um formulário não envia o formulário: escolhe o destacado ou o primeiro item achado (varredura 16/12, 2.4)
+            if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
               e.preventDefault();
+              const destacado = aberto ? paradas()[ativo] : undefined;
+              if (destacado) { setAtivo(-1); destacado.click(); return; }
               const primeiro = q ? filtrados[0] : undefined;
               if (primeiro) { onSelect(primeiro); setQuery(""); setAberto(false); }
-            } else if (e.key === "Escape") setAberto(false);
+            } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              if (!aberto) { setAberto(true); setAtivo(0); return; }
+              // Com algo digitado, o primeiro achado já é o do Enter: a seta parte dele
+              const n = paradas().length, de = ativo < 0 && q && filtrados.length ? 0 : ativo;
+              if (n) setAtivo(e.key === "ArrowDown" ? Math.min(de + 1, n - 1) : Math.max(de - 1, 0));
+            } else if (e.key === "Escape" && aberto) {
+              // Fecha só a lista: o Esc seguinte é da tela
+              e.preventDefault(); e.stopPropagation(); setAberto(false); setAtivo(-1);
+            } else if (e.key === "Tab") { setAberto(false); setAtivo(-1); }
           }}
           placeholder={placeholder}
           aria-label={placeholder}
@@ -718,7 +804,7 @@ function BuscaCatalogo({
           </button>
         )}
         {aberto && (
-          <div className="absolute z-20 left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover">
+          <div ref={listaRef} className="absolute z-20 left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover [&_[data-opcao-ativa]]:bg-primary-50">
             {filtrados.length === 0 && (
               <p className="px-3 py-3 text-xs text-ink-subtle italic">
                 {catalogo.length === 0 && cadastros.length === 1
@@ -746,7 +832,7 @@ function BuscaCatalogo({
                 )}
                 {cadastros.map((c, i) => (
                   <BotaoCadastroRapido key={c.entidade.singular} cadastro={c} semItens={catalogo.length === 0} variosCadastros={cadastros.length > 1}
-                    nome={filtrados.length === 0 ? query.trim() : ""} onAbrir={(nome) => { setNovo({ i, nome }); setAberto(false); }} />
+                    nome={filtrados.length === 0 ? query.trim() : ""} onAbrir={(nome) => { caixaTexto.current?.focus({ preventScroll: true }); setNovo({ i, nome }); setAberto(false); }} />
                 ))}
               </div>
             )}

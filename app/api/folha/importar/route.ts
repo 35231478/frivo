@@ -133,6 +133,6 @@ export async function POST(req: NextRequest) {
     // CPF cadastrado por outra pessoa entre a prévia e a confirmação, por exemplo
     if (e?.code === "P2002") return NextResponse.json({ erro: "Algum CPF foi cadastrado durante a importação. Gere a prévia de novo." }, { status: 409 });
     console.error("[folha/importar]", e);
-    return NextResponse.json({ erro: "Não foi possível gravar a importação. Nada foi alterado." }, { status: 500 });
+    return NextResponse.json({ erro: "A importação não foi salva e nada mudou. Tente de novo." }, { status: 500 });
   }
 }

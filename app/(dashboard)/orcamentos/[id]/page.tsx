@@ -29,6 +29,7 @@ import { obraDoOrcamentoNaTela } from "@/lib/projetos/obra-do-orcamento-server";
 import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 import { ComprasSecao } from "@/components/compras/compras-secao";
 import { AnexosProposta } from "@/components/orcamento/anexos-proposta";
+import { VersoesDoOrcamento } from "@/components/orcamento/versoes-do-orcamento";
 import { CicloOrcamento } from "@/components/orcamento/ciclo-orcamento";
 import { GerarOs, type OsDoOrcamento } from "@/components/orcamento/gerar-os";
 import { BotaoFaturar } from "@/components/faturamento/botao-faturar";
@@ -376,8 +377,13 @@ export default async function OrcamentoDetalhePage({
   );
 
   const historico = (
-    <div className="card-padded" data-aba-conteudo="historico">
-      <CicloOrcamento orcamento={{ ...orcamento, aprovadoPeloPortal: aprovadorPortal?.nome ?? null }} eventos={eventos} />
+    <div className="space-y-4" data-aba-conteudo="historico">
+      <div className="card-padded">
+        <CicloOrcamento orcamento={{ ...orcamento, aprovadoPeloPortal: aprovadorPortal?.nome ?? null }} eventos={eventos} />
+      </div>
+      {!ehProposta && (
+        <div className="card-padded"><VersoesDoOrcamento orcamentoId={orcamento.id} podeEditar={podeEditarMarcas && orcamento.status !== "CANCELADO"} /></div>
+      )}
     </div>
   );
 

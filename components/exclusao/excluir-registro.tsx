@@ -7,6 +7,7 @@ import { ItemMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
+import { BOTAO_NOME } from "@/components/ui/acoes-linha";
 import { cn } from "@/lib/utils";
 import { TIPOS_EXCLUIVEIS, type PreviaExclusao, type TipoExcluivel } from "@/lib/exclusao/tipos";
 
@@ -65,7 +66,8 @@ export function usePodeExcluir(tipo: TipoExcluivel) {
 }
 
 export function ExcluirRegistro({ variante = "icone", permitido, className, ...alvo }: Alvo & {
-  variante?: "icone" | "botao";
+  /** "nome": o botão com o nome escrito, nas listas de Configurações */
+  variante?: "icone" | "botao" | "nome";
   /** Permissão já decidida pela tela (módulo com regra própria) */
   permitido?: boolean;
   className?: string;
@@ -76,6 +78,10 @@ export function ExcluirRegistro({ variante = "icone", permitido, className, ...a
   const Icone = ocupado ? Loader2 : Trash2;
   const icone = <Icone className={cn("w-4 h-4", ocupado && "animate-spin")} aria-hidden />;
   const clique = (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); void excluir(); };
+  if (variante === "nome") return (
+    <button type="button" onClick={clique} disabled={ocupado} title={`Excluir ${alvo.nome}`} aria-label={`Excluir ${alvo.nome}`} data-excluir-registro={alvo.tipo}
+      className={cn(BOTAO_NOME, "text-atrasado-texto hover:border-atrasado/40 hover:bg-atrasado-claro disabled:opacity-50", className)}>Excluir</button>
+  );
   return variante === "icone" ? (
     <button type="button" onClick={clique} disabled={ocupado} title="Excluir" aria-label={`Excluir ${alvo.nome}`} data-excluir-registro={alvo.tipo}
       className={cn("p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-surface-alt disabled:opacity-50", ALVO_TOQUE, className)}>{icone}</button>

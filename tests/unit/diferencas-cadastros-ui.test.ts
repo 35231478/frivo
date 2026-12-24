@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/configuracoes", useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/components/ui/mapa-endereco", () => ({ MapaEndereco: () => null }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 let root: Root, caixa: HTMLDivElement;
 let respostas: Record<string, { status: number; corpo: unknown }>;

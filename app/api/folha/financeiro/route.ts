@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(req.nextUrl.searchParams.get("resumo") ? await lancadoDaFolha(empresaId, competencia) : await previaDaFolha(empresaId, competencia));
 }
 
-const DIA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine((d) => !Number.isNaN(Date.parse(d)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d, "Data inválida.");
+const DIA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").refine((d) => !Number.isNaN(Date.parse(d)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d, "Data inválida. Confira o dia, o mês e o ano.");
 const ID = z.string().trim().min(1).max(60).nullable();
 const corpoSchema = z.object({
   competencia: z.string().refine(competenciaValida, "Competência inválida (use AAAA-MM)."),

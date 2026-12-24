@@ -6,6 +6,7 @@
  *
  * Regras PURAS (sem Prisma). A busca fica em baixas-server.ts; a tela, em components/financeiro/baixas-view.tsx.
  */
+import { compararTexto } from "@/lib/ordem-texto";
 import type { ColunaTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 import type { Base } from "@/lib/relatorios/fontes";
@@ -116,14 +117,14 @@ export function montarBaixas(p: { baixas: readonly BaixaAnalise[]; lado: LadoBai
   const linhas = p.baixas
     .filter((b) => !conta || (conta === SEM_CONTA ? !b.contaBancariaId : b.contaBancariaId === conta))
     .slice()
-    .sort((a, b) => a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome, "pt-BR") || a.id.localeCompare(b.id));
+    .sort((a, b) => a.dia.localeCompare(b.dia) || compararTexto(a.nome, b.nome) || a.id.localeCompare(b.id));
   const grupos = new Map<string, BaixaAnalise[]>();
   for (const b of linhas) {
     const k = b.contaBancariaId ?? SEM_CONTA;
     grupos.set(k, [...(grupos.get(k) ?? []), b]);
   }
   const porConta = [...grupos].map(([id, bs]) => ({ id, nome: id === SEM_CONTA ? ROTULO_SEM_CONTA : bs[0].contaNome, valores: somarBaixas(bs) }))
-    .sort((a, b) => (a.id === SEM_CONTA ? 1 : b.id === SEM_CONTA ? -1 : a.nome.localeCompare(b.nome, "pt-BR")));
+    .sort((a, b) => (a.id === SEM_CONTA ? 1 : b.id === SEM_CONTA ? -1 : compararTexto(a.nome, b.nome)));
   return { lado: p.lado, conta, linhas, total: somarBaixas(linhas), porConta };
 }
 

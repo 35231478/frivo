@@ -61,7 +61,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
     try {
       const r = await fetch(`/api/fiscal/notas/${nota}/cancelamento`);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErroCarga(d?.erro ?? "Não foi possível abrir o cancelamento."); return; }
+      if (!r.ok) { setErroCarga(d?.erro ?? "Não foi possível abrir o cancelamento. Tente de novo."); return; }
       setCtx(d);
       setModo(d.situacao?.via === "PREFEITURA" ? "prefeitura" : "cancelar");
     } catch { setErroCarga("Sem conexão. Tente de novo."); }

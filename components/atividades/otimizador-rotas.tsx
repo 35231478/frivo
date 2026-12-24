@@ -2,17 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, MapPinOff, Printer } from "lucide-react";
+import { AlertTriangle, ExternalLink, Map as MapIcone, MapPinOff, Printer } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
-import { chaveHojeBR, horaBR } from "@/lib/fuso";
-import type { RotaColaborador } from "@/lib/atividades/otimizador";
-import { htmlDaRotaImpressa } from "@/lib/atividades/rota-impressa";
+import { chaveHojeBR } from "@/lib/fuso";
+import { marcadasForaDaOrdem, type RotaColaborador } from "@/lib/atividades/otimizador";
+import { horaDaParada, htmlDaRotaImpressa } from "@/lib/atividades/rota-impressa";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
-const COMO_FUNCIONA = "As visitas do dia ainda por fazer (agendadas ou em andamento). A primeira do dia fica onde está, porque é onde o colaborador começa; as outras vão na ordem que anda menos, em linha reta. A rota no Google Maps segue as ruas. Reagendar é na Agenda ou na OS.";
+const COMO_FUNCIONA = "As visitas por fazer, na ordem que anda menos, em linha reta. Sai da visita em andamento, da última feita ou da primeira do dia. Reagendar é na Agenda ou na OS.";
 
 const km = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
 
@@ -21,7 +21,8 @@ const km = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 
  * de hoje (pelo horário), a ordem sugerida (a que anda menos, em linha reta) e quanto ela economiza — e abre a rota
  * sugerida no Google Maps. Só sugere: os horários das visitas não mudam por aqui (reagendar é no Calendário ou na OS).
  */
-export function OtimizadorRotas({ colaboradores, aberto, onFechar, diaInicial }: {
+export function OtimizadorRotas({ colaboradores, aberto, onFechar, diaInicial, onVerNoMapa }: {
+  /** No Mapa: desenha a rota da pessoa (só no dia que a tela mostra) */ onVerNoMapa?: (colaboradorId: string) => void;
   colaboradores: OpcaoBusca[]; aberto: boolean; onFechar: () => void;
   /** O dia que a tela mostra (Linha do tempo, Mapa, lista de um dia); sem ele, hoje */ diaInicial?: string;
 }) {
@@ -86,6 +87,7 @@ export function OtimizadorRotas({ colaboradores, aberto, onFechar, diaInicial }:
 
           {!carregando && rotas?.map((r) => {
             const economia = Math.round((r.kmAtual - r.kmSugerida) * 10) / 10;
+            const marcadas = marcadasForaDaOrdem(r);
             return (
               <section key={r.colaboradorId ?? "sem"} className="border border-surface-border rounded-card p-3 space-y-2" data-rota-colaborador={r.colaboradorId ?? ""}>
                 <header className="flex items-center justify-between gap-2 flex-wrap">
@@ -104,7 +106,7 @@ export function OtimizadorRotas({ colaboradores, aberto, onFechar, diaInicial }:
                           <span className="w-5 h-5 rounded-full bg-acento-claro text-acento text-[11px] font-semibold inline-flex items-center justify-center shrink-0">{i + 1}</span>
                           <Link href={`/ordens/${p.osId}`} prefetch={false} className="font-display tabular-nums text-acento hover:underline" onClick={onFechar}>{p.identificador}</Link>
                           <span className="truncate text-ink">{p.cliente}{p.localizacao ? ` · ${p.localizacao}` : ""}</span>
-                          <span className="ml-auto text-xs text-ink-muted tabular-nums shrink-0" title="Horário agendado">{horaBR(p.agendada)}</span>
+                          <span className="ml-auto text-xs text-ink-muted tabular-nums shrink-0" title="Horário agendado">{p.fase === "AGORA" ? "em andamento" : horaDaParada(p)}</span>
                           {mudou && <span className="text-[11px] text-acento shrink-0" data-mudou>mudou</span>}
                         </li>
                       );
@@ -117,9 +119,20 @@ export function OtimizadorRotas({ colaboradores, aberto, onFechar, diaInicial }:
                     Sem posição no cadastro do local (fora da conta): {r.semPosicao.map((p) => p.identificador).join(", ")}
                   </p>
                 )}
+                {marcadas.length > 0 && (
+                  <p className="text-xs text-atencao-texto flex items-start gap-1.5" data-marcadas-fora-da-ordem={marcadas.length}>
+                    <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />
+                    Fora do horário marcado: {marcadas.map((p) => p.identificador).join(", ")}. Reagendar com o cliente antes de trocar a ordem.
+                  </p>
+                )}
+                {onVerNoMapa && r.colaboradorId && dia === diaInicial && r.sugerida.length > 0 && (
+                  <button type="button" onClick={() => onVerNoMapa(r.colaboradorId!)} className="mr-4 inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline" data-ver-rota-no-mapa={r.colaboradorId}>
+                    <MapIcone className="w-3.5 h-3.5" aria-hidden /> Ver no mapa
+                  </button>
+                )}
                 {r.mapa && (
                   <a href={r.mapa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline" data-abrir-mapa>
-                    <ExternalLink className="w-3.5 h-3.5" aria-hidden /> Abrir a rota sugerida no Google Maps
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden /> Abrir a rota sugerida no Google Maps{r.foraDoMapa > 0 ? ` (sem as ${r.foraDoMapa} últimas)` : ""}
                   </a>
                 )}
               </section>

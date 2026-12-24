@@ -17,6 +17,7 @@ import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/co
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
+import { PerguntarDoDia } from "@/components/tecnico/perguntar";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
@@ -309,6 +310,10 @@ export function emAndamentoAgora(c: CartaoTela, fila: OperacaoFila[], op: Leitur
   return !pausaDoCartao(c.atividadeId, c.pausa, fila);
 }
 
+/** As OS em andamento da lista do servidor (de hoje e as começadas antes): as que um colega pode estar avançando */
+export const emAndamentoDoDia = (d: { atividades: CartaoTela[]; anteriores: CartaoTela[] }) =>
+  [...d.atividades, ...d.anteriores].filter((c) => c.status === "EM_ANDAMENTO").map((c) => c.atividadeId);
+
 /**
  * Resumo do dia para o cabeçalho: quantas OS e quantas já concluídas (contando o que ele gravou no aparelho).
  * Varredura g1-03: `anteriores` (as "Começadas antes", em andamento de outro dia) entram no contador — a lista mostra
@@ -404,6 +409,9 @@ export function MeuDia() {
     }
     // A20 (auditoria 05/12): com o dia fresco do servidor, sai do aparelho o que já subiu de OS fora do dia e da Agenda
     if (!x.doAparelho && x.dados) void faxinaDoAparelho(motor, [...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
+    // 24/12, dupla: a OS em andamento guardada há pouco não era rebaixada, e o "N de M" parava no que o colega tinha feito
+    // antes. Confere só a marca dela (poucos bytes); a OS inteira só desce quando mudou
+    if (!x.doAparelho && x.dados) for (const id of emAndamentoDoDia(x.dados)) void motor.conferirRetrato(id);
     // …e o catálogo de materiais, para lançar o material usado sem sinal (só quem grava a execução)
     // (g1-07: uma vez por dia; a tela de materiais busca o atual quando abre)
     if (!x.doAparelho && x.dados?.atividades.length && usuario.podeGravar) void motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS);
@@ -486,6 +494,9 @@ export function MeuDia() {
           {g.parados.map((c) => <CartaoParado key={c.atividadeId} {...cartao(c)} />)}
         </SecaoInicio>
       )}
+
+      {/* Frivo IA: a pergunta por voz (o que está no celular responde sem sinal) */}
+      {d && d.tecnico && <PerguntarDoDia />}
 
       {/* O que carregar no veículo antes de sair: a soma dos materiais previstos das OS ainda por fazer */}
       {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}

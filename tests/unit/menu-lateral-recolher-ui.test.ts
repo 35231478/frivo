@@ -67,6 +67,21 @@ describe("menu lateral: recolher e fixar pelo ícone ao lado do perfil (16/12)",
     expect(caixa.querySelectorAll("nav a").length).toBeGreaterThan(0);
   });
 
+  it("fixo, com um grupo aberto: não segura o Esc nem o Ctrl+Enter da tela cheia e do formulário", async () => {
+    const { escFechaTelaCheia } = await import("@/components/ui/tela-cheia");
+    const { escPodeSair } = await import("@/lib/ui/sair-sem-salvar");
+    montar("fixo");
+    const grupo = caixa.querySelector<HTMLElement>("nav button[aria-expanded]")!;
+    if (grupo.getAttribute("aria-expanded") !== "true") act(() => { grupo.click(); });
+    expect(grupo.getAttribute("aria-expanded")).toBe("true");
+    for (const el of caixa.querySelectorAll("*")) (el as any).getClientRects = () => [1]; // visível
+    expect([escFechaTelaCheia(null, caixa), escPodeSair(caixa)]).toEqual([true, true]);
+    // O menu da conta, aberto, continua segurando: o Esc é dele
+    act(() => { caixa.querySelector<HTMLElement>("aside button[aria-haspopup=menu]")!.click(); });
+    for (const el of caixa.querySelectorAll("*")) (el as any).getClientRects = () => [1];
+    expect([escFechaTelaCheia(null, caixa), escPodeSair(caixa)]).toEqual([false, false]);
+  });
+
   it("recolhido: o mouse abre por cima, o ícone vira 'Manter menu aberto', e o clique fixa", () => {
     montar("solto");
     expect(casca().dataset.menuLateral).toBe("recolhido");

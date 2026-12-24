@@ -10,7 +10,10 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { comNumero } from "@/lib/numeracao-server";
+import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
+import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
+import { camposDosPadroes, padroesOrcamento } from "@/lib/orcamentos/padroes-server";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { ErroOcorrencia } from "@/lib/pmoc-ocorrencias-server";
@@ -47,6 +50,10 @@ const travar = (tx: { $executeRaw: typeof prisma.$executeRaw }, id: string) => t
 /** Gera o ORÇAMENTO (rascunho) da ocorrência e grava o vínculo. 409 com o que já existe se ela já tem um. */
 export async function gerarOrcamentoDaOcorrencia(pmocId: string, ocorrenciaId: string, ator: AtorGerar): Promise<{ id: string; codigo: string }> {
   const { o, equipamento, unidadeId } = await ocorrenciaParaGerar(pmocId, ocorrenciaId, ator.empresaId);
+  // Os padrões de Configurações › Orçamentos e propostas e o ISS do local, como no orçamento novo da tela
+  const [padroes, iss] = await Promise.all([
+    padroesOrcamento(ator.empresaId), issDoOrcamentoNoBanco(ator.empresaId, { clienteId: o.pmoc.clienteId, unidadeId }),
+  ]);
   return prisma.$transaction(async (tx) => {
     await travar(tx, o.id);
     const atual = await tx.pmocOcorrencia.findUnique({ where: { id: o.id }, select: { orcamentoId: true, vistaEm: true, orcamento: { select: { codigo: true } } } });
@@ -56,6 +63,7 @@ export async function gerarOrcamentoDaOcorrencia(pmocId: string, ocorrenciaId: s
         empresaId: ator.empresaId, codigo, nome: nomeDoOrcamentoDaOcorrencia(equipamento), clienteId: o.pmoc.clienteId, unidadeId,
         descricao: descricaoParaGerar({ descricao: o.descricao, equipamento, plano: o.pmoc.nome }), status: "RASCUNHO",
         criadoPorId: ator.usuarioId, vendedorId: ator.usuarioId, tokenPublico: randomUUID(),
+        ...camposDosPadroes(padroes), issAliquota: iss.aliquota,
       },
       select: { id: true, codigo: true },
     }), { db: tx });
@@ -83,6 +91,8 @@ export async function gerarOsDaOcorrencia(pmocId: string, ocorrenciaId: string, 
         empresaId: ator.empresaId, numero, clienteId: o.pmoc.clienteId, unidadeId, responsavelId: ator.usuarioId, criadoPorId: ator.usuarioId,
         prioridade: prioridadeDaGravidade(o.gravidade), status: "ABERTA", equipamentoId: equipamentoDaOs,
         descricao: descricaoParaGerar({ descricao: o.descricao, equipamento, plano: o.pmoc.nome }),
+        // O prazo padrão do tipo de OS, como na OS aberta à mão
+        prazoExecucao: prazoAoCriar({ dataAgendada: prep.execucao.dataAgendada, diasDoTipo: prep.execucao.prazoExecucaoDias }),
       },
       select: { id: true, numero: true },
     });

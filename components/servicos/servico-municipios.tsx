@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoIssAlto } from "@/components/fiscal/aviso-iss-alto";
 import { useCallback, useEffect, useState } from "react";
 import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -138,6 +139,7 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
               <Input value={form.aliquotaISS} onChange={(e) => mudar("aliquotaISS", e.target.value)} inputMode="decimal" placeholder="Da cidade" data-campo-aliquota-servico />
             </label>
           </div>
+          <AvisoIssAlto valor={form.aliquotaISS} />
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1 text-sm font-medium text-ink">
               Responsável pelo ISS

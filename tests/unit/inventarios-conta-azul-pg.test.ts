@@ -106,7 +106,7 @@ describe.skipIf(!URL_PG)("Inventários como no Conta Azul (PostgreSQL real)", ()
     const base = { localTipo: "ALMOXARIFADO", responsavelId: "u-conta" };
     expect((await chamar("estoque/contagens", "POST", {}, base)).json.campos).toEqual({ descricao: "Informe a descrição." });
     const comData = (dataInventario: string) => chamar("estoque/contagens", "POST", {}, { ...base, descricao: "Geral", dataInventario });
-    expect((await comData(chaveHojeBR(1))).json.campos).toEqual({ dataInventario: "A data não pode ser depois de hoje." });
+    expect((await comData(chaveHojeBR(1))).json.campos).toEqual({ dataInventario: "A data não pode ser depois de hoje. Informe hoje ou um dia anterior." });
     expect((await comData(chaveHojeBR(-91))).status).toBe(400);
     expect((await comData("31/12/2026")).status).toBe(400);
     expect(await prisma.contagemEstoque.count()).toBe(0);

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Star } from "lucide-react";
+import { Star, Trash2 } from "lucide-react";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
-import { ExcluirSemUso } from "@/components/cadastros/excluir-sem-uso";
+import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
+import { ItemMenu } from "@/components/ui/menu-acoes";
 import { EditorModeloEncargos } from "@/components/cadastros/editores/editor-modelo-encargos";
 import { REGIME_LABEL, somaPercentuais, type ItemEncargo, type Regime } from "@/lib/folha/calculo";
 import { nomeModelo } from "@/lib/folha/nome-modelo";
@@ -26,7 +27,9 @@ export function ModelosEncargosTela({ titulo, voltar, ajuda }: { titulo?: string
   return (
     <CadastroPadrao
       entidade="modelos-encargos" titulo={titulo} voltar={voltar} ajuda={ajuda}
-      acoesLinha={(item, recarregar) => <ExcluirSemUso entidade="modelos-encargos" item={item} recarregar={recarregar} />}
+      menuLinha={(item, fechar, recarregar) => ({
+        depois: <ItemMenu id="excluir-sem-uso" icone={Trash2} perigo onClick={() => { fechar(); void excluirSemUso("modelos-encargos", item, recarregar); }} dados={{ "data-excluir-sem-uso": item.id }}>Excluir</ItemMenu>,
+      })}
       Editor={EditorModeloEncargos}
       celula={(col, m) => {
         // FIN-106: o nome ("CLT") e a estrela; o "(padrão)" não se repete no nome nem no tipo de contrato

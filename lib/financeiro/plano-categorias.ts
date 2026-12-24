@@ -124,13 +124,15 @@ export interface OperacaoPadrao {
   ajuda: string;
   /** Nome da categoria do plano padrão sugerida quando nada foi configurado */
   sugestao?: string;
+  /** Nada no financeiro lê a categoria desta operação: fica fora da tela (o que já está gravado continua no banco) */
+  semUso?: true;
 }
 
 /**
  * Lançamentos automáticos do Frivo (valem já: a conta nasce com a categoria configurada), as despesas
  * automáticas (valem desde o P2 do contas a pagar; a nota de compra usa antes a categoria aprendida do fornecedor,
- * e a despesa de campo o mapa de Configurações) e as operações financeiras na ordem da tela de lá (gravadas agora; cada parte do financeiro que
- * registrar a operação passa a usar a categoria daqui).
+ * e a despesa de campo o mapa de Configurações) e as operações financeiras na ordem da tela de lá (juros, multa, desconto e tarifa: a DRE e a
+ * competência leem a categoria na hora). As marcadas com `semUso` ninguém lê: a perda e a retenção têm linha própria.
  */
 export const OPERACOES_PADRAO: readonly OperacaoPadrao[] = [
   { id: "CONTRATO", rotulo: "Mensalidade de contrato", tipo: "RECEITA", secao: "FRIVO", ajuda: "A cobrança que o contrato gera a cada período, quando o contrato não tem categoria própria." },
@@ -142,11 +144,11 @@ export const OPERACOES_PADRAO: readonly OperacaoPadrao[] = [
   { id: "DESPESA_CAMPO", rotulo: "Despesa de campo", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "O gasto do técnico aprovado para reembolso, sem categoria escolhida." },
   { id: "VEICULO", rotulo: "Despesa de veículo", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "Combustível, manutenção e multa lançados na ficha do veículo." },
   { id: "COMISSAO", rotulo: "Fechamento de comissão", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "A conta a pagar do fechamento de comissão." },
-  { id: "FRETES_RECEBIDOS", rotulo: "Fretes recebidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "O frete cobrado do cliente na venda.", sugestao: "Receita de Produtos" },
-  { id: "FRETES_PAGOS", rotulo: "Fretes pagos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O frete pago ao fornecedor ou à transportadora.", sugestao: "Fretes pagos" },
-  { id: "IMPOSTOS_RETIDOS_VENDAS", rotulo: "Impostos retidos em vendas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "ISS, INSS, IR, PIS, Cofins e CSLL que o cliente desconta ao pagar a nota.", sugestao: "Impostos retidos em vendas" },
-  { id: "DESCONTOS_INCONDICIONAIS_OBTIDOS", rotulo: "Descontos incondicionais obtidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "O desconto que o fornecedor dá na própria nota de compra.", sugestao: "Descontos incondicionais obtidos" },
-  { id: "DESCONTOS_INCONDICIONAIS_CONCEDIDOS", rotulo: "Descontos incondicionais concedidos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O desconto dado ao cliente na própria venda, sem depender do pagamento.", sugestao: "Descontos incondicionais concedidos" },
+  { id: "FRETES_RECEBIDOS", rotulo: "Fretes recebidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "O frete cobrado do cliente na venda.", sugestao: "Receita de Produtos", semUso: true },
+  { id: "FRETES_PAGOS", rotulo: "Fretes pagos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O frete pago ao fornecedor ou à transportadora.", sugestao: "Fretes pagos", semUso: true },
+  { id: "IMPOSTOS_RETIDOS_VENDAS", rotulo: "Impostos retidos em vendas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "ISS, INSS, IR, PIS, Cofins e CSLL que o cliente desconta ao pagar a nota.", sugestao: "Impostos retidos em vendas", semUso: true },
+  { id: "DESCONTOS_INCONDICIONAIS_OBTIDOS", rotulo: "Descontos incondicionais obtidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "O desconto que o fornecedor dá na própria nota de compra.", sugestao: "Descontos incondicionais obtidos", semUso: true },
+  { id: "DESCONTOS_INCONDICIONAIS_CONCEDIDOS", rotulo: "Descontos incondicionais concedidos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O desconto dado ao cliente na própria venda, sem depender do pagamento.", sugestao: "Descontos incondicionais concedidos", semUso: true },
   { id: "DESCONTOS_FINANCEIROS_OBTIDOS", rotulo: "Descontos financeiros obtidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "O desconto recebido ao pagar uma conta, como o de pagamento antecipado.", sugestao: "Descontos financeiros obtidos" },
   { id: "DESCONTOS_FINANCEIROS_CONCEDIDOS", rotulo: "Descontos financeiros concedidos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O desconto dado ao cliente na hora do recebimento.", sugestao: "Descontos financeiros concedidos" },
   { id: "MULTAS_RECEBIDAS", rotulo: "Multas recebidas", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "A multa que o cliente paga por atraso.", sugestao: "Multas recebidas" },
@@ -154,11 +156,13 @@ export const OPERACOES_PADRAO: readonly OperacaoPadrao[] = [
   { id: "JUROS_RECEBIDOS", rotulo: "Juros recebidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "Os juros que o cliente paga por atraso.", sugestao: "Juros recebidos" },
   { id: "JUROS_PAGOS", rotulo: "Juros pagos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "Os juros pagos por atraso em uma conta a pagar.", sugestao: "Juros pagos" },
   { id: "TARIFAS", rotulo: "Tarifas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "A tarifa do banco, do boleto ou do cartão descontada na baixa.", sugestao: "Tarifas / Taxas" },
-  { id: "PERDAS", rotulo: "Perdas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O valor a receber marcado como perdido.", sugestao: "Perdas" },
+  { id: "PERDAS", rotulo: "Perdas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O valor a receber marcado como perdido.", sugestao: "Perdas", semUso: true },
 ];
 /** Só peças: tem produto e nenhum serviço nem despesa (o frete acompanha o produto) */
 export const soDeProdutos = (v: { servicos: number; produtos: number; outrasDespesas: number }) => v.produtos > 0 && v.servicos === 0 && v.outrasDespesas === 0;
 export type IdOperacao = (typeof OPERACOES_PADRAO)[number]["id"];
+/** As operações que a tela mostra: só as que alguém lê */
+export const OPERACOES_DA_TELA: readonly OperacaoPadrao[] = OPERACOES_PADRAO.filter((o) => !o.semUso);
 export const operacaoPadrao = (id: string) => OPERACOES_PADRAO.find((o) => o.id === id) ?? null;
 
 /* ───────────────────────── A categoria como a tela e o seletor veem ───────────────────────── */

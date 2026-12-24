@@ -90,7 +90,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
     if (motivo) return erroNoCampo("repeticao", motivo);
   }
 
-  if (!d.clienteId && (!d.semCliente || regra)) return erroNoCampo("clienteId", "Cliente é obrigatório");
+  if (!d.clienteId && (!d.semCliente || regra)) return erroNoCampo("clienteId", "Escolha o cliente.");
   // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
   // Cliente só é marcada depois das demais conferências, logo antes de gravar a conta
   const escolha = await prepararEscolha(guard.session.user, "cliente", d.clienteId, "clienteId");

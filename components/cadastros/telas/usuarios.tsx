@@ -55,7 +55,7 @@ export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [], titulo }: { 
       <CadastroPadrao
         entidade="usuarios" titulo={titulo}
         Editor={Editor}
-        ajuda="Cada pessoa cria a própria senha pelo link do convite (e-mail, link copiado ou WhatsApp). Sem perfil, o acesso é só à tela inicial; mudanças valem no próximo acesso."
+        ajuda="Cada pessoa cria a própria senha pelo link do convite (e-mail, link copiado ou WhatsApp). Sem perfil, o acesso é só à tela inicial. A troca de perfil vale na hora."
         cartoesEmGrupos={{
           ordem: "perfil",
           grupo: grupoDoUsuario,

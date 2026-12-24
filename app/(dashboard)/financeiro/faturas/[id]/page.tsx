@@ -14,6 +14,8 @@ import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
 import { URL_NFE_NA_FATURA } from "@/lib/nfe/fatura-da-nfe-server";
 import { PageHeader } from "@/components/ui/page-header";
+import { TelaCheia } from "@/components/ui/tela-cheia";
+import { Bloco } from "@/components/financeiro/detalhe/painel-detalhe";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
@@ -26,7 +28,7 @@ import { detalharRetencoes } from "@/lib/financeiro/retencao-por-servico";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { municipiosDasLinhas } from "@/lib/fiscal/iss-municipio-server";
-import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
+import { ArrowLeftRight, Building2 } from "lucide-react";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { formaRecebimentoDaMedicao } from "@/lib/faturamento/forma-recebimento-server";
@@ -37,6 +39,8 @@ import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } f
 import { cobrancasComBoleto, conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura, vendaSoDeProdutos } from "@/lib/faturamento/fatura-detalhe";
 import { motivoNaoEmitirNota, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
+import { documentosDaFatura } from "@/lib/faturamento/documentos-fatura-server";
+import { DocumentosDaFatura } from "@/components/medicao/documentos-da-fatura";
 import { temModulo } from "@/lib/modulos/servidor";
 import { aguardandoResposta } from "@/lib/nfse/nota";
 
@@ -60,7 +64,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     prisma.medicao.findFirst({
       where: { id, empresaId },
       include: {
-        cliente: { select: { id: true, tipoFaturamento: true, tipoPessoa: true, optanteSimples: true, orgaoPublico: true, ...SELECT_CLIENTE_DOCUMENTO } },
+        cliente: { select: { id: true, tipoFaturamento: true, tipoPessoa: true, optanteSimples: true, orgaoPublico: true, exigePcAntesNf: true, ...SELECT_CLIENTE_DOCUMENTO } },
         contrato: { select: { id: true, numero: true, materiaisCampo: true } },
         itens: { orderBy: { ordem: "asc" }, include: {
           servico: { select: SELECT_RETENCOES_SERVICO },
@@ -96,6 +100,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const pendenciaEmissao = emiteNota && !nfeDaVenda ? (await situacaoEmissaoDaEmpresa(empresaId)).pendencias.find((p) => p.id === "emissao-nfse" && p.estado === "DESCONFIGURADO") : null;
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
   const bloqueioRetencoes = bloqueioRetencoesDaFatura({ status: medicao.status, contas: vivas, notas: medicao.notasFiscais });
+
+  // Contrato com órgão público ou Sistema S: o que vai junto da fatura para o fiscal pagar
+  const documentos = medicao.status === "CANCELADA" || !medicao.contratoId ? null : await documentosDaFatura(u, medicao.id);
 
   // Fatura avulsa: "voltar" leva à origem (a OS ou o orçamento faturado)
   const origem = medicao.avulsa ? medicao.itens.find((i) => i.ordemServicoId || i.orcamentoId) : undefined;
@@ -157,6 +164,10 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const { recebido, falta } = recebidoDaFatura(liquido, cobrancas.map((c) => ({ ...c, valorRecebido: Number(c.valorRecebido) + (renegociado.get(c.id)?.recebido ?? 0) })));
   const conteudo = conteudoDaFatura({ contrato: medicao.contrato, contas: medicao.contasReceber, itens: medicao.itens, relatorios: medicao.relatorios });
 
+  // Fatura de contrato de cliente que exige o pedido, liberada sem o número: ainda dá para informar antes da nota
+  const semPedido = medicao.cliente.exigePcAntesNf && !medicao.pcNumero && !medicao.itens.some((i) => i.ordemServicoId || i.orcamentoId)
+    && !medicao.notasFiscais.some((n) => aguardandoResposta(n.status));
+
   const obra = obras.get(medicao.id) ?? null;
   const verObra = !!obra && pode(session.user.permissoes, "projetos", "visualizar", session.user.role);
 
@@ -164,14 +175,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const motivoNaoExcluir = medicao.status === "RASCUNHO" ? motivoNaoExcluirMedicao(exclusaoDaMedicao(medicao)) : null;
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={rotuloFatura(medicao.numero)}
-        description={subtituloDaFatura(medicao, conteudo)}
-        dica={AJUDA}
-        backHref={voltar}
-      />
-
+    <TelaCheia titulo={rotuloFatura(medicao.numero)} dica={AJUDA} lista={voltar} aoLadoDoTitulo={<span>{subtituloDaFatura(medicao, conteudo)}</span>} dados={{ "data-tela-fatura": medicao.id }}>
+    <div className="space-y-4">
       <div className="flex flex-wrap gap-x-6 gap-y-2 empty:hidden" data-origens>
       {/* Origem: volta ao orçamento/OS que gerou a venda (ponto 2 do detalhe consolidado) */}
       {hrefOrigem && rotuloOrigem && (
@@ -189,13 +194,10 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
       {/* "Faturas desta venda": a origem faturada em partes (P5) — leitura; destaca a fatura atual */}
       {faturasDaVenda && (
-        <div className="card-padded" data-secao-faturas-da-venda>
-          <h2 className="card-title mb-3 flex items-center gap-2">
-            <Layers className="w-4 h-4 text-primary-600" /> Faturas desta venda
-          </h2>
+        <Bloco titulo="Faturas desta venda" dados={{ "data-secao-faturas-da-venda": "" }}>
           <FaturasDaVenda faturamento={faturasDaVenda} atualId={medicao.id}
             podeVer={pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)} />
-        </div>
+        </Bloco>
       )}
 
       {/* PR2: situação, linha do tempo e as ações, com o próximo passo em destaque (um botão só) */}
@@ -216,11 +218,12 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           contaSugerida={contaSugerida}
           proximo={proximo?.chave ?? null}
           emiteNota={emiteNota}
+          semPedido={semPedido}
           desfazer={await desfazerDaFatura(medicao)}
         />
       </FaturaSituacao>
 
-      <FaturaConteudo itens={conteudo} />
+      <FaturaConteudo itens={conteudo} pedido={medicao.pcNumero} />
 
       <MateriaisCampoMedicao materiais={materiaisCampo} aConferir={aConferirCampo} />
 
@@ -230,6 +233,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           ? <NfeDaOrigem origem={{ tipo: "ORCAMENTO", id: nfeDaVenda }} abrirEmissao={abrirEmissao} daFatura />
           : <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao && !pendenciaEmissao} configurarEm={pendenciaEmissao?.href} secundario motivoTravado={motivoNaoEmitirNota(medicao)} recarregarQuando={medicao.status} />}
       </div>
+
+      {documentos && <DocumentosDaFatura medicaoId={medicao.id} documentos={documentos} />}
 
       {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção. Na cancelada não há líquido a receber */}
       {medicao.status !== "CANCELADA" && <div className="card-padded py-3">
@@ -258,16 +263,14 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       </div>
 
       {contas && (
-        <div className="card-padded">
-          <h2 className="card-title mb-3 flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-primary-600" /> Contas a receber
-          </h2>
+        <Bloco titulo="Contas a receber">
           <ContasReceberVinculadas
             contas={contas}
             podeAbrir={pode(session.user.permissoes, "financeiro", "contasReceber", session.user.role)}
           />
-        </div>
+        </Bloco>
       )}
     </div>
+    </TelaCheia>
   );
 }

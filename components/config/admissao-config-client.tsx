@@ -3,6 +3,8 @@
 import { useGravarConfig } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
+import { PADRAO_ADMISSAO } from "@/lib/config/padroes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -85,7 +87,7 @@ export function AdmissaoConfigClient() {
 
   async function salvar() {
     const foraDaExperiencia = (n: number) => !Number.isInteger(n) || n < 0 || n > EXPERIENCIA_MAX;
-    // Tudo o que falta de uma vez, cada erro no seu campo. O servidor ajusta o prazo fora do limite e tira o documento sem nome sem avisar: quem avisa é a tela.
+    // Tudo o que falta de uma vez, cada erro no seu campo. O servidor recusa o prazo fora do limite e tira o documento sem nome sem avisar: quem avisa é a tela.
     if (!erros.validar({
       ...Object.fromEntries(c.documentos.filter((d) => !d.rotulo.trim()).map((d) => [`doc-${d.id}`, "Informe o nome do documento."])),
       ...(!validadeOk && { validadeDias: MSG_VALIDADE }),
@@ -208,7 +210,8 @@ export function AdmissaoConfigClient() {
 
       <ResumoDeErros />
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <VoltarAoPadrao fica="O contrato e as orientações ficam como estão." aplicar={() => setCfg((atual) => (atual ? { ...atual, ...PADRAO_ADMISSAO, documentos: DOCUMENTOS_PADRAO } : atual))} />
         <Button type="button" onClick={salvar} loading={salvando} data-salvar-config>
           Salvar
         </Button>

@@ -37,6 +37,10 @@
     outline: 2px solid theme("colors.acento.DEFAULT");
     outline-offset: 2px;
   }
+  /* No menu, o contorno por dentro: por fora, a borda da lista o cortava */
+  [role="menuitem"]:focus-visible {
+    outline-offset: -2px;
+  }
 
   ::selection {
     background-color: theme("colors.acento.claro");
@@ -687,6 +691,30 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   }
   :has(> [data-cabecalho-relatorio="tela-cheia"]) :is(.overflow-x-auto, [data-rolagem-relatorio]):has(> table) { max-height: 88dvh; }
 }
+/*
+ * O relatório em cartão único, como a DRE e o Conta Azul (docs/financeiro/regua-das-telas.md): título, filtros, pílulas,
+ * quadros e tabelas numa moldura só. Os cartões de dentro perdem a moldura e ficam separados por um fio; os quadros viram
+ * uma faixa. `data-cartao-unico` vem do CabecalhoRelatorio.
+ */
+@media screen {
+  :has(> [data-cabecalho-relatorio="pagina"][data-cartao-unico]) { @apply bg-white rounded-card border border-surface-border shadow-card; }
+  :has(> [data-cartao-unico]) > :not([hidden]):not([hidden]):not([hidden]) { margin-top: 0; }
+  :has(> [data-cartao-unico]) > [data-cabecalho-relatorio] { @apply px-4 pt-3 pb-2; }
+  :has(> [data-cartao-unico]) > [data-cabecalho-relatorio] .page-title { @apply text-lg font-semibold tracking-normal; }
+  :has(> [data-cartao-unico]) > .card,
+  :has(> [data-cartao-unico]) > :is(section, div):not(.grid) > .card { @apply border-0 border-t rounded-none shadow-none; }
+  :has(> [data-cartao-unico]) > :last-child,
+  :has(> [data-cartao-unico]) > :last-child > .card:last-child { @apply rounded-b-card; }
+  :has(> [data-cartao-unico]) > [data-pilulas-relatorio] { @apply px-4 py-2 bg-surface-alt border-t border-surface-border; }
+  /* A faixa de quadros: o fio entre eles é o fundo da faixa, na grade de 2 do celular e na de 3 a 5 do computador */
+  :has(> [data-cartao-unico]) > .grid:has(> .card) { @apply mx-4 mb-4 rounded-lg border border-surface-border bg-surface-border overflow-hidden; gap: 1px; }
+  :has(> [data-cartao-unico]) > :is(.card, [data-pilulas-relatorio]) + .grid:has(> .card) { @apply mt-4; }
+  :has(> [data-cartao-unico]) > .grid > .card { @apply border-0 rounded-none shadow-none py-2 text-center; }
+  :has(> [data-cartao-unico]) > .grid > .card > p { @apply justify-center; }
+}
+@media screen and (max-width: 767.98px) {
+  :has(> [data-cartao-unico]) > .grid > .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 /* No celular, a tabela de vários meses já traz a Tela cheia dela (quadro-relatorio.tsx): um botão só */
 @media (max-width: 1023px) {
   :has(> [data-cabecalho-relatorio]):has([data-barra-quadro]) > [data-cabecalho-relatorio] [data-tela-cheia] { display: none; }
@@ -697,11 +725,12 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
 @media (pointer: coarse) { .alvo-dica::before { inset: -13px; } }
 
 /*
- * Toque de 44 px nas telas do escritório abaixo de lg (docs/padrao-celular.md): botões e campos das peças comuns, também
- * nas janelas que abrem fora do <main>. `data-escritorio` fica na casca do escritório: o app do colaborador, o portal e as
- * páginas públicas usam as mesmas peças e não mudam. No computador, nada muda.
+ * Toque de 44 px nas telas do escritório (docs/padrao-celular.md): abaixo de lg, e em qualquer largura na tela de toque sem
+ * mouse (o tablet deitado tem 1024, 1180 ou mais). Botões e campos das peças comuns, também nas janelas que abrem fora do
+ * <main>. `data-escritorio` fica na casca do escritório: o app do colaborador, o portal e as páginas públicas usam as mesmas
+ * peças e não mudam. No computador, nada muda.
  */
-@media (max-width: 1023.98px) {
+@media (max-width: 1023.98px), (pointer: coarse) {
   :root:has([data-escritorio]) :is(.btn-primary, .btn-success, .btn-outline, .btn-secondary, .btn-danger, .btn-ghost, [data-botao]) { min-height: 2.75rem; min-width: 2.75rem; }
   :root:has([data-escritorio]) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], .sr-only), select, button[role="tab"], button[role="option"], button[role="menuitem"], button[role="combobox"], button[aria-haspopup="listbox"]) { min-height: 2.75rem; }
   /* h-9 é a altura padrão dos controles no computador: no toque, o botão, o link e o grupo de escolha crescem */
@@ -720,13 +749,52 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
     height: max(100%, 2.75rem);
     transform: translate(-50%, -50%);
   }
-  [data-menu-celular] :is(nav a, nav button, a[href^="/configuracoes"], a[href="/instalar"]), [data-menu-celular] [data-seletor-modulo] { min-height: 2.75rem; }
-  [data-menu-celular] [data-favoritar-menu] { min-width: 2.75rem; display: inline-flex; align-items: center; justify-content: center; right: 0; }
+  :is([data-menu-celular], [data-menu-lateral]) :is(nav a, nav button, a[href^="/configuracoes"], a[href="/instalar"], [data-seletor-modulo]) { min-height: 2.75rem; }
+  :is([data-menu-celular], [data-menu-lateral]) [data-favoritar-menu] { min-width: 2.75rem; display: inline-flex; align-items: center; justify-content: center; right: 0; }
 }
 
 /* Mapa no celular: o + e o - com 44 px */
-@media (max-width: 1023.98px) {
+@media (max-width: 1023.98px), (pointer: coarse) {
   :root:has([data-escritorio]) .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+}
+
+/*
+ * O que faltava para os 44 px, sem mudar o desenho nem a altura da linha das listas:
+ *  - as classes `max-lg:` de toque das peças (setas do período, sino, Sair, abas) também no tablet deitado;
+ *  - o botão ou link pequeno (Colunas, Ações, ícone da linha, ×, chave, etiqueta) ganha a área invisível do .alvo-44. Na lista
+ *    a célula corta a área: vale a altura inteira da linha;
+ *  - o cabeçalho que ordena responde na célula toda, o calendário na ponta inteira do campo e a caixa de marcar em 44 px.
+ */
+@media (max-width: 1023.98px), (pointer: coarse) {
+  :root:has([data-escritorio]) :is(.max-lg\:min-h-11, .self-stretch.max-lg\:min-w-11, a.md\:inline-flex.rounded-lg.py-2, a.sm\:size-9) { min-height: 2.75rem; }
+  :root:has([data-escritorio]) :is(.max-lg\:min-w-11, button.w-9.h-9, button.h-9.min-w-\[2\.25rem\], a.sm\:size-9) { min-width: 2.75rem; }
+  :root:has([data-escritorio]) .max-lg\:inline-flex { display: inline-flex; }
+  :root:has([data-escritorio]) .max-lg\:items-center { align-items: center; }
+  :root:has([data-escritorio]) .max-lg\:justify-center { justify-content: center; }
+  :root:has([data-escritorio]) [data-trilha] { height: 2.75rem; line-height: 2.75rem; }
+  :root:has([data-escritorio]) :is(button, a):is(.h-7, .p-0\.5, .p-1, .p-1\.5, .p-2, .rounded-full.py-1, .rounded-full.py-0\.5, [role="switch"], .inline-flex.gap-1.text-sm):not(.absolute, .fixed, .sticky, .rounded-lg.py-2, [class*="before:"]) { position: relative; }
+  :root:has([data-escritorio]) :is(button, a):is(.h-7, .p-0\.5, .p-1, .p-1\.5, .p-2, .rounded-full.py-1, .rounded-full.py-0\.5, [role="switch"], .inline-flex.gap-1.text-sm):not(.absolute, .fixed, .sticky, .rounded-lg.py-2, [class*="before:"])::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+  /* As engrenagens dos títulos da DRE e da Relação ficam em duas ou três linhas no celular: com 44 px de altura, a de baixo
+     cobria a de cima, e o toque em DRE abria o Período. As linhas se afastam e cada uma fica só com a altura dela */
+  :root:has([data-escritorio]) [data-engrenagem-nivel] { margin-block: 5px; }
+  :root:has([data-escritorio]) [data-engrenagem-nivel]::before { height: 2rem !important; }
+  :root:has([data-escritorio]) [data-tabela-pro] th:not(.sticky):has(> [data-ordenar]) { position: relative; }
+  :root:has([data-escritorio]) [data-ordenar]::before { content: ""; position: absolute; inset: 0; }
+  :root:has([data-escritorio]) [data-abrir-calendario] { top: 0; right: 0; bottom: 0; width: 2.75rem; display: flex; align-items: center; justify-content: center; transform: none; }
+  :root:has([data-escritorio]) label.max-md\:p-3.max-md\:-m-3 { padding: 0.875rem; margin: -0.875rem; }
+  :root:has([data-escritorio]) :is(.max-lg\:h-\[46px\], div.h-9.overflow-hidden:has(> :is(button, a, select))) { height: 46px; }
+}
+/* No tablet deitado, os 8 px que as setas do período ganharam saem do meio: a barra de filtros continua numa linha só */
+@media (min-width: 1024px) and (pointer: coarse) {
+  :root:has([data-escritorio]) [data-periodo-menu] { min-width: 12.5rem; }
 }
 
 /*
@@ -740,6 +808,15 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   :root:has([data-escritorio]) main div:has([data-cartao-conversa]) { flex: 1 1 0; }
   :root:has([data-escritorio]) [data-cartao-conversa] { flex: 1 1 0; height: auto; min-height: 16rem; }
   :root:has([data-escritorio]) div:has(> [data-cartao-conversa] [data-conversa-aberta]) > :not([data-cartao-conversa]) { display: none; }
+}
+
+/*
+ * Tocar fora fecha o filtro, o menu e a lista também no iPad: o Safari só avisa a página do toque onde há algo clicável, e o
+ * toque no vazio passava em branco. O dedo não tem cursor, então nada muda à vista; o realce do toque fica só no que se toca.
+ */
+@media (hover: none) and (pointer: coarse) {
+  :root:has([data-escritorio]) body { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :root:has([data-escritorio]) :is(a, button, label, [role="button"]) { -webkit-tap-highlight-color: rgb(0 0 0 / 0.08); }
 }
 
 /* Configurações: a opção achada na busca fica marcada por um instante ao abrir a tela */

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatarDocumento } from "@/lib/documento";
 import { ehFoto } from "@/lib/anexos-enviar";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { enderecoDoCep } from "@/lib/cep";
@@ -178,7 +179,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
     shouldFocusError: false,
     defaultValues: initialData
       ? {
-          nome: initialData.nome, cpf: verDadosPessoais ? initialData.cpf : CPF_OCULTO, rg: initialData.rg ?? "",
+          nome: initialData.nome, cpf: verDadosPessoais ? formatarDocumento(initialData.cpf ?? "") : CPF_OCULTO, rg: initialData.rg ?? "",
           dataNascimento: dataIso(initialData.dataNascimento),
           email: initialData.email ?? "", telefone: initialData.telefone,
           endereco: initialData.endereco ?? "", numero: initialData.numero ?? "",

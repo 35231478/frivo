@@ -39,6 +39,7 @@ import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
 import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { osPronta } from "@/lib/os/os-antes-da-lista";
+import { versaoDaOs } from "@/lib/os/versao-server";
 import { whereToquesDaVisita } from "@/lib/os/comecou";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
@@ -65,6 +66,9 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   // Central da OS: o status automático acompanha os fatos — ao abrir, alinha OS antigas que
   // ficaram para trás (idempotente; com ajuste manual não mexe)
   const ajuste = sincronizarStatusOs(id, empresaId, session.user.id).catch(() => null);
+  // A versão é lida sempre antes da OS: o que mudar no meio (até o acerto do status) aparece na próxima pergunta da tela
+  // (components/os/ficha/usar-os-viva)
+  const lerVersao = versaoDaOs(empresaId, id).then((v) => v ?? "");
 
   // A OS e a chave das especialidades saem juntas (docs/performance-abertura-telas.md: cada ida ao banco em série soma)
   // e as relações da OS saem juntas também, em leituras menores (lib/ler-por-partes): em fila eram 28 idas
@@ -155,7 +159,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   } satisfies Prisma.OrdemServicoFindFirstArgs, (a) => prisma.ordemServico.findFirst(a));
   // Quase nunca há o que ajustar: a OS é lida enquanto o ajuste confere. Se ele mexeu em algo dela (a situação, as datas
   // ou o histórico), vale a leitura feita de novo, depois dele
-  const [lida, comEspecialidades] = await Promise.all([lerOs(), mostrarEspecialidades(empresaId), ajuste]);
+  const [versao, lida, comEspecialidades] = await Promise.all([lerVersao, lerVersao.then(lerOs), mostrarEspecialidades(empresaId), ajuste]);
   if (!lida) notFound();
   const os = (await mudouDesde(lida)) ? await lerOs() : lida;
   if (!os) notFound();
@@ -275,7 +279,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

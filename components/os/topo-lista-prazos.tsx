@@ -6,6 +6,7 @@ import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { useListaUrl } from "@/components/listagem/lista-url";
+import { etiquetaDeOpcao, etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
 
 type Opcao = { value: string; label: string };
 
@@ -18,10 +19,9 @@ export function TopoListaPrazos({ total, ajuda, status, modelos, campoStatus, ca
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
-  const rotulo = (ops: Opcao[], v: string | null) => ops.find((o) => o.value === v)?.label ?? v ?? "";
   const filtros: FiltroDef[] = [
-    { id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${rotulo(status, sp.get("status"))}`, render: () => campoStatus },
-    { id: "modelo", label: "Modelo de etapas", params: ["templateId"], etiqueta: () => `Modelo: ${rotulo(modelos, sp.get("templateId"))}`, render: () => campoModelo },
+    { id: "status", label: "Status", params: ["status"], etiqueta: () => etiquetaDeOpcao("Status", sp.get("status"), status), render: () => campoStatus },
+    { id: "modelo", label: "Modelo de etapas", params: ["templateId"], etiqueta: () => etiquetaDeCadastro("Modelo", sp.get("templateId"), modelos), render: () => campoModelo },
   ];
   return (
     <>

@@ -39,7 +39,7 @@ export interface OpcoesRenegociavel { cancelaBoleto?: boolean }
 /** Pode entrar numa renegociação: cobrança em aberto (a receber ou vencida), com saldo e sem boleto emitido */
 export function motivoNaoRenegociar(c: ContaRenegociavel, o: OpcoesRenegociavel = {}): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
-  if (c.status === "RENEGOCIADO") return "Esta conta já foi renegociada.";
+  if (c.status === "RENEGOCIADO") return "Esta conta já foi renegociada. Atualize a página.";
   if (c.status === "PERDA") return "Conta em perda: reverta a perda antes.";
   if (c.status === "PARCELADO") return "Conta parcelada: renegocie as parcelas.";
   if (c.status === "PREVISTO") return contaDeFatura(c) ? "Fatura sem NFS-e: emita a nota antes de renegociar." : "Ainda é previsão: não é cobrança.";
@@ -75,7 +75,7 @@ export function totalRenegociacao(saldos: number[], e: Encargos) {
 export function motivoEncargosInvalidos(saldo: number, e: Encargos): string | null {
   const vals = [e.juros ?? 0, e.multa ?? 0, e.desconto ?? 0];
   if (vals.some((v) => !Number.isFinite(v))) return "Juros, multa e desconto: informe valores em R$.";
-  if (vals.some((v) => v < 0)) return "Juros, multa e desconto não podem ser negativos.";
+  if (vals.some((v) => v < 0)) return "Juros, multa e desconto não podem ser negativos. Informe zero ou mais.";
   if (cent(e.desconto ?? 0) >= cent(saldo) + cent(e.juros ?? 0) + cent(e.multa ?? 0)) return "O desconto não pode zerar a renegociação.";
   if (vals.some((v) => v > VALOR_MAX) || totalRenegociacao([saldo], e).total > VALOR_MAX) return MSG_VALOR_ALTO;
   return null;
@@ -132,7 +132,7 @@ export function redistribuirDepois<P extends ParcelaPlano>(plano: P[], i: number
 export function motivoParcelasInvalidas(plano: ParcelaRenegociada[]): string | null {
   for (const [i, p] of plano.entries()) {
     const vals = [p.juros ?? 0, p.multa ?? 0, p.desconto ?? 0];
-    if (vals.some((v) => !Number.isFinite(v) || v < 0)) return `Parcela ${i + 1}: juros, multa e desconto não podem ser negativos.`;
+    if (vals.some((v) => !Number.isFinite(v) || v < 0)) return `Parcela ${i + 1}: juros, multa e desconto não podem ser negativos. Informe zero ou mais.`;
     if (!(cent(valorDaParcela(p)) > 0)) return `Parcela ${i + 1}: o desconto não pode zerar a parcela.`;
     if (vals.some((v) => v > VALOR_MAX) || valorDaParcela(p) > VALOR_MAX) return `Parcela ${i + 1}: valor alto demais. Confira os números digitados.`;
   }
@@ -210,7 +210,7 @@ export interface CobrancaDaRenegociacao { numero: string; status: string; valorR
 
 /** Desfazer: só enquanto nenhuma cobrança nova teve dinheiro, boleto, perda ou outra renegociação */
 export function motivoNaoDesfazer(r: { status: string }, cobrancas: CobrancaDaRenegociacao[]): string | null {
-  if (r.status === "CANCELADO") return "Esta renegociação já foi desfeita.";
+  if (r.status === "CANCELADO") return "Esta renegociação já foi desfeita. Atualize a página.";
   for (const c of cobrancas) {
     if (c.status === "RECEBIDO" || Number(c.valorRecebido ?? 0) > 0) return `Já entrou dinheiro em ${c.numero}: a renegociação não pode ser desfeita.`;
     if (c.boletoStatus === "EMITIDO") return `Boleto emitido em ${c.numero}: cancele o boleto antes.`;

@@ -145,7 +145,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     // reimportar a mesma planilha: tudo já está igual, nada a gravar e nenhuma unidade nova
     expect((await previa("clientes", csv(CLIENTES))).json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, fora: 4, erros: 0 });
     const r2 = await confirmar("clientes", csv(CLIENTES));
-    expect(r2).toMatchObject({ status: 400, json: { erro: "Nada a gravar: tudo já está no Frivo." } });
+    expect(r2).toMatchObject({ status: 400, json: { erro: "Nada para importar: tudo já está no Frivo." } });
     expect(await prisma.unidade.count({ where: { empresaId: "e1" } })).toBe(5); // 2 que já existiam + 3 "Principal"
   });
 

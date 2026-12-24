@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ChevronDown, Loader2, MoreVertical } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
+import { useMenuTeclado } from "@/components/ui/menu-teclado";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { posicaoFlutuante, rolagemMoveAncora, type PosicaoFlutuante } from "@/lib/ui/flutuante";
@@ -84,6 +85,7 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
     return () => { window.removeEventListener("scroll", rolar, true); window.removeEventListener("resize", fechar); };
   }, [aberto]);
   const fechar = () => setAberto(false);
+  useMenuTeclado(menu, botao, aberto && !!pos, fechar);
   // Esc fecha o menu com o foco em qualquer lugar (o clique no ⋮ deixa o foco no botão, fora do menu). Escuta na
   // captura da janela, antes de todos: fecha SÓ o menu (a gaveta, a janela e o painel da OS de trás ficam abertos,
   // e o foco volta ao ⋮). Com uma dica (ⓘ) aberta por cima, o 1º Esc é dela (components/ui/dica)

@@ -11,7 +11,9 @@ import { rotuloDaJornada } from "@/lib/atendimento/prazo";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server";
 import { textoEndereco } from "@/lib/contratos/local-padrao";
+import { licitacaoDoContrato } from "@/lib/licitacoes/contrato-server";
 import { veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { execucaoParaVer } from "@/lib/contratos/execucao-server";
 import { cobrancasDoContrato } from "@/lib/financeiro/conta-receber-server";
 import { osDoContrato } from "@/lib/contratos/acompanhamento-server";
 import { filtroOrdens } from "@/lib/escopo/proprios";
@@ -30,6 +32,7 @@ import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
   percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
 } from "@/lib/contratos/reajuste";
+import { acrescimosParaVer } from "@/lib/contratos/acrescimos-server";
 import { contratoDaRegra, hojeReajuste, reajusteDesfazivel } from "@/lib/contratos/reajuste-server";
 import type { DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
@@ -66,7 +69,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     include: {
       ...INCLUIR_CONTRATO,
       reajustesPreparo: true,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, orgaoPublico: true } },
       servico: { select: { id: true, nome: true, codigo: true } },
       origemOrcamento: { select: { id: true, codigo: true, tipo: true } },
       artItens: { where: { encerradoEm: null }, select: { artId: true, termino: true, art: { select: { id: true, numero: true, tipo: true, termino: true, encerradaEm: true } } }, take: 1 },
@@ -81,12 +84,14 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const veOs = p("ordens", "visualizar");
   // COM-1.2: o vendedor do contrato, travado; "Trocar" só com Orçamentos › "Trocar vendedor"
   const podeTrocarVendedor = p("orcamentos", "trocarVendedor");
+  const lerCobrancas = veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null);
   const [
-    jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao,
+    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos,
   ] = await Promise.all([
+    licitacaoDoContrato(u, contrato.id),
     jornadaDaEmpresa(prisma, empresaId),
     planosDoContrato(u, contrato),
-    veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null),
+    lerCobrancas,
     veFinanceiro ? vencimentosDosContratos(empresaId, [contrato.id]) : Promise.resolve(null),
     contrato.artItens.length ? configArt(empresaId) : Promise.resolve(null),
     unidadeIds.length
@@ -107,6 +112,9 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     podeEditar && contrato.status === "ATIVO" ? proximaParcelaPrevista(prisma, contrato) : null,
     // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
     contrato.categoriaFinanceira ? null : categoriaPadraoDoContrato(empresaId),
+    // Órgão público e Sistema S: quanto do contrato já foi faturado e o saldo. Só para quem vê os valores
+    lerCobrancas.then((c) => (c ? execucaoParaVer(empresaId, contrato, c.porAno) : null)),
+    acrescimosParaVer(empresaId, contrato),
   ]);
 
   const total = new Map(contagens.map((g) => [g.unidadeId, g._count._all]));
@@ -154,13 +162,13 @@ export default async function ContratoPage({ params, searchParams }: { params: P
         materiaisCampo: contrato.materiaisCampo ?? null,
         reajustes: contrato.reajustes.map((r) => ({ ...r, percentual: Number(r.percentual), valorAnterior: Number(r.valorAnterior), valorNovo: Number(r.valorNovo) })),
       }}
-      categoriaPadrao={categoriaPadrao}
+      categoriaPadrao={categoriaPadrao} licitacao={licitacao}
       podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
-      cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
+      cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} execucao={execucao} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
-      diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel}
+      diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel} acrescimos={acrescimos}
       os={os}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),

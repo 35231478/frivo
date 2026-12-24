@@ -258,7 +258,7 @@ describe.skipIf(!URL_PG)("Leva 8C — folha e fiscal (PostgreSQL real)", () => {
 
   it("mês futuro é recusado (400) e não grava foto nenhuma", async () => {
     const r = await fecharMes("2099-01");
-    expect([r.status, r.json.erro]).toEqual([400, "Mês futuro não pode ser fechado"]);
+    expect([r.status, r.json.erro]).toEqual([400, "Mês futuro não pode ser fechado. Escolha o mês atual ou um anterior."]);
     expect(await prisma.folhaSnapshot.count()).toBe(0);
   });
 

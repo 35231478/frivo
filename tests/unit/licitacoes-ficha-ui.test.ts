@@ -207,4 +207,39 @@ describe("Licitações: a ficha na tela", () => {
     expect(os.startsWith("/ordens/nova?clienteId=c1&descricao=")).toBe(true);
     expect(decodeURIComponent(os.split("descricao=")[1])).toBe("PE 45/2027: Manutenção de ar-condicionado");
   });
+
+  /* A passagem da licitação para o contrato público: o órgão nasce (ou é marcado) como órgão público */
+  const comCliente = (orgaoPublico: boolean, linha: Record<string, unknown> = {}) => (url: string) => ({
+    status: 200,
+    corpo: url.endsWith("/ficha")
+      ? FICHA({ cliente: { id: "c1", nome: "Prefeitura", orgaoPublico } }, { etapa: "GANHA", encerradaEm: "2027-03-21T12:00:00.000Z", clienteId: "c1", ...linha })
+      : url.endsWith("/contratos") ? { contratos: [] } : url === "/api/clientes" ? [{ id: "c1", nome: "Prefeitura" }] : {},
+  });
+
+  it("órgão já cadastrado sem a marca: avisa e marca num toque", async () => {
+    resposta = comCliente(false);
+    await montar({ abaInicial: "execucao", podeEditarCliente: true });
+    await clicar($("[data-marcar-orgao-publico]"));
+    expect(chamadas.find((c) => c.metodo === "PATCH")).toMatchObject({ url: "/api/clientes/c1", corpo: { orgaoPublico: true } });
+  });
+
+  it.each([
+    ["já marcado", true, {}, true],
+    ["Sistema S, que não é órgão público", false, { regulamento: "SISTEMA_S" }, true],
+    ["quem não edita clientes", false, {}, false],
+  ])("sem o aviso de órgão público: %s", async (_nome, publico, linha, podeEditarCliente) => {
+    resposta = comCliente(publico, linha);
+    await montar({ abaInicial: "execucao", podeEditarCliente });
+    expect($("[data-aba-execucao]")).toBeTruthy();
+    expect($("[data-cliente-nao-publico]")).toBeNull();
+  });
+
+  it("o cliente criado pela licitação leva a marca de órgão público; o cadastro rápido comum, não", async () => {
+    const { CLIENTE } = await import("@/components/cadastro-rapido/definicoes");
+    await CLIENTE.criar({ tipoPessoa: "JURIDICA", nome: "Fundo fictício", orgaoPublico: "SIM" });
+    await CLIENTE.criar({ tipoPessoa: "JURIDICA", nome: "Padaria fictícia" });
+    const criados = chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/clientes").map((c) => c.corpo);
+    expect(criados[0]).toMatchObject({ nome: "Fundo fictício", orgaoPublico: true });
+    expect(criados[1]).not.toHaveProperty("orgaoPublico");
+  });
 });

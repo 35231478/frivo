@@ -181,7 +181,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     expect(await chamar("contas-receber/[id]/recebimentos/estornar", "POST", { id: a.id }, { recebimentoId: rid, motivo: "Errado" })).toMatchObject({ status: 409, json: { erro: "Conta renegociada: desfaça a renegociação antes de estornar." } });
     expect(await chamar("contas-receber/[id]/perda", "POST", { id: b.id }, { motivo: "Faliu" })).toMatchObject({ status: 409, json: { erro: "Conta renegociada: marque a perda nas parcelas da renegociação." } });
     expect(await chamar("contas-receber/[id]", "PUT", { id: b.id }, { status: "CANCELADO", motivoCancelamento: "teste" })).toMatchObject({ status: 409 });
-    expect(await renegociar({ ...corpo, contaIds: [b.id] })).toMatchObject({ status: 409, json: { erro: `${b.numero}: Esta conta já foi renegociada.` } });
+    expect(await renegociar({ ...corpo, contaIds: [b.id] })).toMatchObject({ status: 409, json: { erro: `${b.numero}: Esta conta já foi renegociada. Atualize a página.` } });
     // A parcela da renegociação não se cancela nem se exclui: desfaz-se a renegociação
     expect((await chamar("contas-receber/[id]", "PUT", { id: ps[1].id }, { status: "CANCELADO", motivoCancelamento: "teste" })).status).toBe(409);
     expect((await chamar("contas-receber/[id]", "DELETE", { id: ps[1].id }, {})).status).toBe(409);
@@ -205,7 +205,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     expect(await renegociar({ contaIds: [recebida.id], parcelas: vista(80) })).toMatchObject({ status: 409, json: { erro: `${recebida.numero}: Conta recebida não se renegocia.` } });
     expect(await renegociar({ contaIds: [prevista.id], parcelas: vista(90) })).toMatchObject({ status: 409, json: { erro: `${prevista.numero}: Ainda é previsão: não é cobrança.` } });
     expect((await renegociar({ contaIds: [], parcelas: vista(1) })).status).toBe(400);
-    expect(await renegociar({ contaIds: [ok.id], juros: -1, parcelas: vista(299) })).toMatchObject({ status: 400, json: { erro: "Juros, multa e desconto não podem ser negativos." } });
+    expect(await renegociar({ contaIds: [ok.id], juros: -1, parcelas: vista(299) })).toMatchObject({ status: 400, json: { erro: "Juros, multa e desconto não podem ser negativos. Informe zero ou mais." } });
     expect(await renegociar({ contaIds: [ok.id], desconto: 300, parcelas: vista(0.01) })).toMatchObject({ status: 400, json: { erro: "O desconto não pode zerar a renegociação." } });
     const errado = await renegociar({ contaIds: [ok.id], juros: 10, parcelas: vista(300) });
     expect(errado.status).toBe(400);

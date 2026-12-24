@@ -23,11 +23,12 @@ import Link from "next/link";
 import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
 import { LABEL_DOCUMENTO } from "@/lib/projetos/recebimento";
 import {
-  acumuladoAtual, DIAS_VENCIMENTO_PADRAO, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, MSG_QUANTIDADE_MEDICAO, msgPassaDe100, percentualDe, PERIODICIDADES, quantidadeDoPercentual,
+  acumuladoAtual, DIAS_VENCIMENTO_PADRAO, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, MSG_QUANTIDADE_MEDICAO, msgPassaDe100, percentualDe, PERIODICIDADES, 
   textoPeriodo, TOM_SITUACAO_MEDICAO, valorContratadoLinha, valorPeriodoLinha, valoresDaMedicao, type CanalEnvioMedicao, type Periodicidade,
   avisoPeriodoFuturo,
   motivoMedicaoFechada,
 } from "@/lib/projetos/medicao";
+import { MSG_PERCENTUAL_TODOS, percentualEmTodos, percentualValido, quantidadeNoSaldo, textoPercentualEmTodos } from "@/lib/projetos/medicao-percentual";
 import { hojeISO } from "@/lib/projetos/regras";
 
 /** D-24: o período ainda não começou — avisa e deixa seguir */
@@ -99,7 +100,7 @@ export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: P
   ];
   return (
     <div className="space-y-4" data-aba-medicoes>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3" data-resumo-medicoes>
+      <div className={cn("grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3", cartoes.length === 5 ? "xl:grid-cols-5" : cartoes.length === 6 ? "xl:grid-cols-6" : "xl:grid-cols-7")} data-resumo-medicoes>
         {cartoes.map(([rotulo, valor, k, sub]) => (
           <div key={k} className="card p-3" data-resumo={k}>
             <p className="text-xs text-ink-muted">{rotulo}</p>
@@ -136,12 +137,12 @@ export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: P
         </p>
         {!dados.medicoes.length ? <PrimeiraVez frase="Nenhuma medição cadastrada." data-sem-medicoes /> : (
           <div className="text-sm" data-lista-medicoes>
-            <div className="hidden sm:grid grid-cols-[7rem_1fr_10rem_8rem_8rem] gap-2 text-xs text-ink-muted font-medium pb-1">
+            <div className="hidden sm:grid grid-cols-[7rem_1fr_10rem_8rem_8rem] lg:grid-cols-[1fr_1.5fr_1fr_1fr_1fr] gap-2 text-xs text-ink-muted font-medium pb-1">
               <span>Medição</span><span>Período</span><span>Situação</span><span className="text-right">Medido</span><span className="text-right">A faturar</span>
             </div>
             {dados.medicoes.map((m) => (
               <button key={m.id} type="button" onClick={() => setAberta(m.id)} data-medicao={m.numero}
-                className="w-full text-left grid grid-cols-2 sm:grid-cols-[7rem_1fr_10rem_8rem_8rem] gap-x-2 gap-y-1 items-center border-t border-surface-border/60 py-2.5 hover:bg-surface-alt rounded">
+                className="w-full text-left grid grid-cols-2 sm:grid-cols-[7rem_1fr_10rem_8rem_8rem] lg:grid-cols-[1fr_1.5fr_1fr_1fr_1fr] gap-x-2 gap-y-1 items-center border-t border-surface-border/60 py-2.5 hover:bg-surface-alt rounded">
                 <span className="font-medium text-acento">{m.titulo}</span>
                 <span className="text-ink-muted sm:text-ink text-right sm:text-left">{textoPeriodo(m.periodoInicio, m.periodoFim)}</span>
                 <span><StatusPill tom={TOM_SITUACAO_MEDICAO[m.situacao]} tamanho="sm" data-situacao-medicao={m.situacao}>{LABEL_SITUACAO_MEDICAO[m.situacao]}</StatusPill></span>
@@ -172,7 +173,7 @@ function NovaMedicao({ base, sugerido, onFechar, onCriada }: { base: string; sug
     const e: Record<string, string> = {};
     if (!inicio) e.periodoInicio = "Informe o início do período.";
     if (!fim) e.periodoFim = "Informe o fim do período.";
-    else if (inicio && fim < inicio) e.periodoFim = "O fim não pode ser antes do início.";
+    else if (inicio && fim < inicio) e.periodoFim = "O fim não pode ser antes do início. Confira as datas.";
     if (!erros.validar(e)) return;
     setSalvando(true);
     try {
@@ -281,6 +282,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
   const [fim, setFim] = useState("");
   const [obs, setObs] = useState("");
   const [sujo, setSujo] = useState(false);
+  const [pctTodos, setPctTodos] = useState("");
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [modal, setModal] = useState<"enviar" | "aprovar" | "recusar" | "cancelar" | null>(null);
   const erros = useErrosDoFormulario();
@@ -300,7 +302,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
   const quantidade = useCallback((l: Linha): number | null => {
     const n = lerNumero(texto[l.id] ?? "");
     if (n === null) return (texto[l.id] ?? "").trim() === "" ? 0 : null;
-    return modo === "PCT" ? quantidadeDoPercentual(n, l.quantidadeContratada) : r4(n);
+    return modo === "PCT" ? quantidadeNoSaldo(n, l) : r4(n);
   }, [texto, modo]);
 
   const calc = useMemo(() => {
@@ -328,6 +330,15 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
     setTexto(Object.fromEntries(m.linhas.map((l) => [l.id, paraTexto(l, quantidade(l) ?? 0, novo)])));
     setModo(novo);
   }
+  /** D-64: o mesmo % em todos os itens do período, parando no saldo de cada um */
+  function preencherTodos() {
+    const p = lerNumero(pctTodos);
+    if (!percentualValido(p)) { erros.definirCampo("percentualTodos", MSG_PERCENTUAL_TODOS); return; }
+    const { quantidades, noSaldo } = percentualEmTodos(m!.linhas, p);
+    setTexto(Object.fromEntries(m!.linhas.map((l) => [l.id, paraTexto(l, quantidades[l.id], modo)])));
+    setSujo(true); erros.limparTudo();
+    toast(textoPercentualEmTodos(textoNumero(p, 2), m!.linhas.length, noSaldo), noSaldo ? "info" : "sucesso");
+  }
   const mexer = (id: string, v: string) => { setTexto((t) => ({ ...t, [id]: v })); setSujo(true); erros.limpar(`linha:${id}`); };
 
   async function chamar(rotulo: string, caminho: string, init: RequestInit, sucesso: string): Promise<boolean> {
@@ -345,7 +356,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
     const e: Record<string, string> = {};
     if (!inicio) e.periodoInicio = "Informe o início do período.";
     if (!fim) e.periodoFim = "Informe o fim do período.";
-    else if (inicio && fim < inicio) e.periodoFim = "O fim não pode ser antes do início.";
+    else if (inicio && fim < inicio) e.periodoFim = "O fim não pode ser antes do início. Confira as datas.";
     for (const x of calc!.linhas) if (x.erro) e[`linha:${x.l.id}`] = x.erro;
     if (!erros.validar(e, calc!.nErros > 1 ? `${calc!.nErros} itens passam de 100%. Ajuste as quantidades.` : null)) return false;
     const ok = await chamar("salvar", url, {
@@ -432,17 +443,26 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
               </div>
             ) : <p className="text-sm text-ink" data-periodo>Período {textoPeriodo(m.periodoInicio, m.periodoFim)}</p>}
             {editar && (
+              <div className="flex flex-wrap items-end gap-3">
+              <FormField label="Todos os itens (%)" name="percentualTodos" dica="Percentual do contratado em cada item, neste período. Para no saldo do item.">
+                <span className="flex gap-2">
+                  <Input value={pctTodos} onChange={(e) => { setPctTodos(e.target.value.replace(/[^\d.,]/g, "")); erros.limpar("percentualTodos"); }} inputMode="decimal" placeholder="0"
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); preencherTodos(); } }} className="w-20 text-right tabular-nums" aria-label="Percentual de todos os itens" data-pct-todos />
+                  <Button variant="secondary" onClick={preencherTodos} disabled={!pctTodos.trim()} data-preencher-todos>Preencher</Button>
+                </span>
+              </FormField>
               <div className="inline-flex rounded-lg border border-surface-border overflow-hidden text-sm" role="group" aria-label="Medir em" data-modo-medicao>
                 {(["QTD", "PCT"] as const).map((x) => (
                   <button key={x} type="button" onClick={() => trocarModo(x)} aria-pressed={modo === x} data-modo={x}
                     className={cn("px-3 py-1.5", modo === x ? "bg-acento text-white" : "bg-white text-ink hover:bg-surface-alt")}>{x === "QTD" ? "Quantidade" : "%"}</button>
                 ))}
               </div>
+              </div>
             )}
           </div>
 
           <div className="text-sm" data-grade-medicao>
-            <div className="hidden lg:grid grid-cols-[1fr_3rem_6rem_6rem_7rem_6rem_6rem_7.5rem] gap-2 text-xs text-ink-muted font-medium pb-1">
+            <div className="hidden lg:grid grid-cols-[1fr_3rem_6rem_6rem_7rem_6rem_6rem_7.5rem] 2xl:grid-cols-[minmax(0,2fr)_4rem_repeat(5,minmax(0,1fr))_minmax(0,1.2fr)] gap-2 text-xs text-ink-muted font-medium pb-1">
               <span>Item</span><span>Un.</span><span className="text-right">Contratado</span><span className="text-right">Anterior</span>
               <span className="text-right">{modo === "PCT" && editar ? "Período (%)" : "Período"}</span><span className="text-right">Acumulado</span><span className="text-right">Saldo</span><span className="text-right">Valor</span>
             </div>
@@ -452,7 +472,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
                 {c.linhas.map(({ l, erro, acumulado, saldo, valor }) => {
                   const rotulo = (t: string) => <span className="lg:hidden text-xs text-ink-muted">{t}</span>;
                   return (
-                    <div key={l.id} className="grid grid-cols-2 lg:grid-cols-[1fr_3rem_6rem_6rem_7rem_6rem_6rem_7.5rem] gap-x-2 gap-y-1 items-start border-t border-surface-border/60 py-2" data-linha-medicao={l.id} data-erro={erro ? "1" : undefined}>
+                    <div key={l.id} className="grid grid-cols-2 lg:grid-cols-[1fr_3rem_6rem_6rem_7rem_6rem_6rem_7.5rem] 2xl:grid-cols-[minmax(0,2fr)_4rem_repeat(5,minmax(0,1fr))_minmax(0,1.2fr)] gap-x-2 gap-y-1 items-start border-t border-surface-border/60 py-2" data-linha-medicao={l.id} data-erro={erro ? "1" : undefined}>
                       <span className="col-span-2 lg:col-span-1 min-w-0 text-ink"><span className="text-ink-muted tabular-nums">{l.codigo ? `${l.codigo} ` : ""}</span>{l.descricao}</span>
                       <span className="hidden lg:block text-ink-muted">{l.unidade}</span>
                       <span className="text-left lg:text-right tabular-nums">{rotulo("Contratado ")}{textoNumero(l.quantidadeContratada)}<span className="lg:hidden"> {l.unidade}</span></span>
@@ -497,7 +517,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
             <h3 className="text-sm font-semibold text-ink mb-2">Contas a receber</h3>
             <ul className="divide-y divide-surface-border/60 text-sm">
               {m.contas.map((c) => (
-                <li key={c.id} className="py-2 grid grid-cols-2 sm:grid-cols-[8rem_1fr_9rem_9rem_8rem] gap-x-3 gap-y-0.5 items-center" data-conta-medicao={c.numero}>
+                <li key={c.id} className="py-2 grid grid-cols-2 sm:grid-cols-[8rem_1fr_9rem_9rem_8rem] lg:grid-cols-[1fr_1.5fr_1fr_1fr_1fr] gap-x-3 gap-y-0.5 items-center" data-conta-medicao={c.numero}>
                   <Link href={hrefContaReceber(c.id)} className="font-medium text-acento hover:underline tabular-nums">{c.numero}</Link>
                   <span className="text-ink-muted text-right sm:text-left">{c.documento ? LABEL_DOCUMENTO[c.documento as keyof typeof LABEL_DOCUMENTO] : "Única"}</span>
                   <span className={cn("text-xs w-fit", CLASSE_STATUS_CONTA_RECEBER[c.status] ?? "")} data-status-conta={c.status}>{LABELS_STATUS_CONTA_RECEBER[c.status] ?? c.status}</span>

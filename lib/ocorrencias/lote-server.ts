@@ -5,6 +5,7 @@
  * resolve sozinha (lib/ocorrencias/servidor).
  */
 import { prisma } from "@/lib/prisma";
+import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
@@ -52,6 +53,8 @@ export async function agendarCorretivas(ator: Ator, ids: string[], execucao: unk
           empresaId: ator.empresaId, numero, clienteId: grupo[0].clienteId!, unidadeId: grupo[0].unidadeId, responsavelId: ator.usuarioId, criadoPorId: ator.usuarioId,
           prioridade: prioridadeDaGravidade(maiorGravidade(grupo.map((l) => l.gravidade))), status: "ABERTA",
           equipamentoId: equips.length === 1 ? equips[0].id : null, descricao: `Corretiva das pendências:\n${descricao}`.slice(0, 4000),
+          // O prazo padrão do tipo de OS, como na OS aberta à mão
+          prazoExecucao: prazoAoCriar({ dataAgendada: prep.execucao.dataAgendada, diasDoTipo: prep.execucao.prazoExecucaoDias }),
         },
         select: { id: true, numero: true },
       });
