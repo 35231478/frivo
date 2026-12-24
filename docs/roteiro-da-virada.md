@@ -2,6 +2,8 @@
 
 Quem vai fazer a virada pela primeira vez começa pelo "Passo a passo simples". O resto é o roteiro da Termofrio, hora a hora.
 
+O preparo das três semanas antes, com quem faz, quem confere e como voltar atrás, está em [virada-termofrio-tres-semanas.md](virada-termofrio-tres-semanas.md).
+
 Termofrio, fevereiro de 2027. **Último dia nos sistemas antigos: domingo, 31/01. Primeiro dia no Frivo: segunda, 01/02.**
 
 ## Passo a passo simples: empresa nova, do zero
