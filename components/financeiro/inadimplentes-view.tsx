@@ -25,6 +25,7 @@ import { GavetaCobrancas } from "@/components/config/cobrancas-config";
 import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
+import { PerdaEmLote } from "@/components/financeiro/perda-em-lote";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
@@ -288,7 +289,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                           </label>
                         </td>
                         <td colSpan={5} className="px-3 py-2">
-                          <BarraSelecao marcadas={doCliente.length} cliente={c.clienteId} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })} />
+                          <BarraSelecao marcadas={doCliente.length} cliente={c.clienteId} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })}
+                            onPerda={() => setAcao({ tipo: "perdas", cliente: c, parcelas: c.parcelas.filter((p) => marcadas.has(p.id)) })} />
                         </td>
                       </tr>
                     )}
@@ -352,7 +354,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                     <MenuAcoes rotulo={`Ações de ${c.nome}`} dadosGatilho={{ "data-acoes-cliente-cartao": c.clienteId }}>{itensCliente(c)}</MenuAcoes>
                   </div>
                   {aberto && podePerdas && (
-                    <div className="mt-2"><BarraSelecao marcadas={doCliente.length} cliente={`${c.clienteId}-cartao`} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })} /></div>
+                    <div className="mt-2"><BarraSelecao marcadas={doCliente.length} cliente={`${c.clienteId}-cartao`} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })}
+                            onPerda={() => setAcao({ tipo: "perdas", cliente: c, parcelas: c.parcelas.filter((p) => marcadas.has(p.id)) })} /></div>
                   )}
                   {aberto && (
                     <ul className="mt-2 space-y-2">
@@ -404,6 +407,12 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
             onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
         </Modal>
       )}
+      {acao?.tipo === "perdas" && (
+        <Modal aberto onFechar={() => setAcao(null)} titulo={`Marcar como perda — ${acao.cliente.nome}`} tamanho="sm">
+          <PerdaEmLote contas={acao.parcelas.map((p) => ({ id: p.id, numero: p.numero, saldo: p.saldoConta ?? p.saldo, motivo: motivoNaoPerdaDaParcela(p) }))}
+            onPronto={depoisDaAcao} onMudou={() => { setMarcadas(new Set()); router.refresh(); }} onCancelar={() => setAcao(null)} />
+        </Modal>
+      )}
       {acao?.tipo === "historico" && (
         <Modal aberto onFechar={() => setAcao(null)} titulo={`Histórico de cobranças — ${acao.parcela?.numero ?? acao.cliente.nome}`}>
           <HistoricoCobrancas clienteId={acao.cliente.clienteId} contaId={acao.parcela?.id} />
@@ -419,18 +428,21 @@ type RemetenteLembrete = { empresa: string; pix: string | null; emailAtivo?: boo
 type Acao =
   | { tipo: "lembrete" | "renegociar"; cliente: ClienteInadimplente; /** Só estas contas (sem isso, todas as do cliente) */ contas?: string[] }
   | { tipo: "historico"; cliente: ClienteInadimplente; parcela?: ParcelaVencida }
-  | { tipo: "perda"; cliente: ClienteInadimplente; parcela: ParcelaVencida };
+  | { tipo: "perda"; cliente: ClienteInadimplente; parcela: ParcelaVencida }
+  | { tipo: "perdas"; cliente: ClienteInadimplente; parcelas: ParcelaVencida[] };
 
 /** As regras do servidor para a perda, com o que a linha sabe (a vencida em aberto, o saldo e o boleto) */
 const motivoNaoPerdaDaParcela = (p: ParcelaVencida) =>
   motivoNaoMarcarPerda({ status: "ATRASADO", valor: p.saldo, valorRecebido: 0, boletoStatus: p.boletoStatus ?? null, excluidaEm: null });
 
-/** Quantas contas do cliente estão marcadas, com o Renegociar só delas */
-function BarraSelecao({ marcadas, cliente, onRenegociar }: { marcadas: number; cliente: string; onRenegociar: () => void }) {
+/** Quantas contas do cliente estão marcadas, com o Renegociar e o Marcar como perda só delas */
+function BarraSelecao({ marcadas, cliente, onRenegociar, onPerda }: { marcadas: number; cliente: string; onRenegociar: () => void; onPerda: () => void }) {
+  const motivo = marcadas === 0 ? "Marque ao menos uma conta" : undefined;
   return (
     <div className="flex items-center gap-3 flex-wrap text-sm text-ink-muted" data-barra-selecao={cliente}>
       <span>{marcadas} {marcadas === 1 ? "registro selecionado" : "registros selecionados"}</span>
-      <Button type="button" size="sm" variant="secondary" disabled={marcadas === 0} title={marcadas === 0 ? "Marque ao menos uma conta" : undefined} onClick={onRenegociar} data-renegociar-marcadas={cliente}>Renegociar</Button>
+      <Button type="button" size="sm" variant="secondary" disabled={marcadas === 0} title={motivo} onClick={onRenegociar} data-renegociar-marcadas={cliente}>Renegociar</Button>
+      <Button type="button" size="sm" variant="secondary" disabled={marcadas === 0} title={motivo} onClick={onPerda} data-perda-marcadas={cliente}>Marcar como perda</Button>
     </div>
   );
 }
