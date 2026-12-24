@@ -53,7 +53,7 @@ const APAGA = [
   "FotoAtendimento", "ServicoAdicionalFoto", "OsAnexo", "AtividadePresente", "TecnicoPosicao", "AtividadeAviso", "ProjetoDiarioNota",
   "Veiculo", "VeiculoPedidoFotos", "VeiculoManutencao", "VeiculoDocumento", "FornecedorAnexo",
   "ConviteAcesso", "RelatorioLink", "RelatorioEnvio", "RelatorioPdf", "RelatorioOsPdf", "DocumentacaoEnvio", "DocumentacaoEnvioItem", "DocumentacaoEnvioEvento", "EmailLog",
-  "IntegracaoInter", "IntegracaoBancaria", "EmailConfig", "EmailTemplate", "CobrancaLembrete", "PedidoClienteLembrete", "ArtEnvio", "ArtRenovacao", "PmocAviso",
+  "IntegracaoInter", "InterTesteEmissao", "IntegracaoBancaria", "EmailConfig", "EmailTemplate", "CobrancaLembrete", "PedidoClienteLembrete", "ArtEnvio", "ArtRenovacao", "PmocAviso",
   "PushSubscription", "PushEnvio", "PreferenciaUsuario", "SyncOperacao", "AppMetrica", "AppPrimeiroAcessoRegistro", "IaUso", "IaAutonomia",
   "OrcamentoIaDocumento", "OrcamentoIaDocumentoParte", "OrcamentoIaMensagem", "OrcamentoIaItem", "OrcamentoIaAjuste",
   "ExportacaoDadosParte", "ImportacaoLote", "ImportacaoLoteItem", "AgendamentoRelatorio", "EnvioRelatorioAgendado", "RelatorioPersonalizado",
