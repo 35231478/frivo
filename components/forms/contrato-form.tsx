@@ -330,7 +330,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           // Sem prazo gravado, o contrato que fatura no dia 1 vence 30 dias depois (diasDoPrazo): o campo mostra o que vale
           diasAposVencimento: base.diasAposVencimento ?? (Number(base.diaFaturamento) === 1 && base.tipoVencimento !== "DIA_FIXO_MES" ? PRAZO_PADRAO_DIAS : undefined),
           diaFixoMes: base.diaFixoMes ?? undefined,
-          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
+          // Sem ajuste gravado (contrato vindo de orçamento ou de planilha), a data não muda: o seletor não pode abrir em "Antecipar"
+          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? "MANTER",
           // Escopo
           descricaoServicos: base.descricaoServicos ?? "",
           nome: base.nome ?? "",
