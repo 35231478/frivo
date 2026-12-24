@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { Check, ChevronDown, ExternalLink, Layers, Loader2, Lock, MapPin, Pencil, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { subirAcimaDoTeclado } from "@/lib/ui/acima-do-teclado";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { cepCompleto, consultarCep, enderecoDoCep, formatarCep } from "@/lib/cep";
 import { Modal } from "@/components/ui/modal";
@@ -285,7 +286,7 @@ export function SelectCadastroRapido({
             <div className="p-2 border-b border-surface-border relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle pointer-events-none" />
               <input
-                autoFocus value={busca} onChange={(e) => { setBusca(e.target.value); setAtivo(0); }}
+                autoFocus onFocus={() => subirAcimaDoTeclado(ref.current)} value={busca} onChange={(e) => { setBusca(e.target.value); setAtivo(0); }}
                 placeholder={`Pesquisar ${entidade.singular}…`} aria-label={`Pesquisar ${entidade.singular}`}
                 role="searchbox" aria-controls={idLista} aria-activedescendant={ativo >= 0 && filtradas[ativo] ? `${idLista}-${ativo}` : undefined}
                 className="w-full bg-surface-alt rounded-md pl-8 pr-2 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none"

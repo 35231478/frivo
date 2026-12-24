@@ -102,6 +102,33 @@ As planilhas de contas demoram mais porque saem inteiras: a receber, de 3,5 s co
 
 O resultado não mudou: saldos, extrato em 6 períodos, fluxo diário e mensal, "a faturar", posição de contas e Faturar o mês saíram idênticos nas duas versões, na mesma base. `tests/unit/leitura-em-lote-pg.test.ts` compara a leitura nova com a regra de origem, com estorno, cancelada, excluída, recebida antiga e instantes na meia-noite de Brasília.
 
+## Empresa grande: 3 anos
+
+Quinta rodada, 24/12/2026: 5 mil clientes, 30 mil OS, 60 mil contas, 8 mil produtos e 3 anos de dados (`tests/volume/empresa-grande.ts`, gravada por `tests/volume/semear-grande.ts`, só em banco local). Foram 78 medidas em versão compilada: abrir, filtrar, pesquisar, trocar de página, ordenar e exportar em 17 telas, mais o sino e a busca geral. Os tempos são a mediana no servidor, sem a rede da internet.
+
+Extrato, Fluxo de caixa e DRE, antes e depois:
+
+| Medida | Antes (ms) | Depois (ms) |
+|---|---:|---:|
+| Extrato: abrir | 534 | 349 |
+| Extrato: ano | 1.477 | 580 |
+| Extrato: todo o período | 446 | 299 |
+| Extrato: pesquisar no ano | 1.486 | 736 |
+| Extrato: filtrar no ano | 1.289 | 1.149 |
+| Extrato: página 20 do ano | 1.297 | 1.004 |
+| Extrato: exportar o ano | 1.412 | 1.385 |
+| Fluxo de caixa: abrir | 481 | 294 |
+| Fluxo de caixa: mensal | 2.108 | 1.130 |
+| Fluxo de caixa: exportar o mensal | 2.135 | 1.123 |
+| DRE: abrir | 1.881 | 506 |
+| DRE: ano anterior | 1.739 | 456 |
+
+As planilhas saíram iguais, byte a byte. O filtro do Extrato no ano e o Fluxo mensal ficaram em torno de 1 segundo.
+
+O que deixava lento: as três telas montavam em memória cada conta, com a pessoa, a origem e o rateio, mesmo quando só o valor e a data entravam na conta. Agora elas leem só as colunas que usam (`lib/financeiro/leitura-direta.ts`), e o Extrato busca os detalhes só das linhas da página. `tests/unit/leitura-direta-pg.test.ts` compara a leitura nova com a anterior.
+
+As outras telas abrem em menos de 0,7 segundo nessa base, sem mudança.
+
 ## Índices
 
 `prisma/sql/2027-06-30_indices_volume.sql` cria 4 índices: pagamentos por conta a pagar e itens da fatura por fatura, OS e orçamento. É aditivo, pode rodar mais de uma vez e o sistema funciona sem ele. Os tempos acima foram medidos **sem** esses índices: nessa base eles poupam milissegundos por consulta, e pesam mais quando as tabelas juntam muitas empresas.

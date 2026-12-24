@@ -316,9 +316,13 @@ export const DOCUMENTOS_PADRAO: DocumentoPedido[] = [
   { id: "comprovante_escolaridade", rotulo: "Comprovante de escolaridade", obrigatorio: false },
 ];
 
-/** A lista da empresa, ou o padrão quando ela ainda não mexeu. Sempre com rótulo e id limpos. */
+/**
+ * A lista da empresa, ou o padrão quando ela ainda não mexeu (nada gravado). Sempre com rótulo e id limpos. A lista vazia
+ * é escolha da empresa: não pedir documento nenhum. Antes ela voltava ao padrão, calada, depois do aviso de salvo.
+ */
 export function documentosDaEmpresa(config: unknown): DocumentoPedido[] {
-  if (!Array.isArray(config) || config.length === 0) return DOCUMENTOS_PADRAO;
+  if (!Array.isArray(config)) return DOCUMENTOS_PADRAO;
+  if (!config.length) return [];
   const lista: DocumentoPedido[] = [];
   for (const item of config) {
     if (!item || typeof item !== "object") continue;
@@ -402,6 +406,9 @@ export const validadeValida = (dias: number) =>
   Number.isInteger(dias) && dias >= VALIDADE_MIN && dias <= VALIDADE_MAX;
 
 export const MSG_VALIDADE = `Validade do link: de ${VALIDADE_MIN} a ${VALIDADE_MAX} dias.`;
+/** O maior período de experiência (e de prorrogação) que o contrato aceita */
+export const EXPERIENCIA_MAX = 90;
+export const MSG_EXPERIENCIA = `Informe de 0 a ${EXPERIENCIA_MAX} dias.`;
 
 /** A data em que o link para de valer. */
 export function expiraEm(dias: number, agora = new Date()): Date {

@@ -161,6 +161,23 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: operação (PostgreSQL real
     expect((await chamarRota("ordens/[id]/compartilhar", "GET", undefined, { id: "osV1" })).status).toBe(200);
   });
 
+  it("24/12: a janela Compartilhar diz para quem o e-mail vai, só a quem pode enviar; o técnico não vê o endereço", async () => {
+    await p.relatorioOs.create({ data: { empresaId: "e1", ordemServicoId: "osV1", numero: "R-1", mesReferencia: 12, anoReferencia: 2026, tokenPublico: "tok-rel-1" } });
+    await p.contatoCliente.create({ data: { id: "ctA", empresaId: "e1", clienteId: "c1", nome: "Ana", email: "ana@cliente.ficticio", principal: true } });
+    await p.ordemServico.update({ where: { id: "osV1" }, data: { contatoOrigemId: "ctA" } });
+    const para = async () => (await chamarRota("ordens/[id]/compartilhar", "GET", undefined, { id: "osV1" })).json;
+    logarComo(sessao);
+    expect(await para()).toMatchObject({ tipo: "relatorio", para: { cliente: "Cliente Fictício", emails: ["ana@cliente.ficticio"], motivo: null } });
+    logarComo(sessao, { id: "uOs", role: "GERENTE", permissoes: { ordens: { visualizar: true } } as unknown as Permissoes });
+    expect(await para()).toMatchObject({ tipo: "relatorio", para: null });
+    comoTecnico();
+    expect(JSON.stringify(await para())).not.toContain("ana@cliente.ficticio");
+    logarComo(sessao);
+    await p.cliente.update({ where: { id: "c1" }, data: { emailReceberOs: false } });
+    expect((await para()).para).toEqual({ cliente: "Cliente Fictício", emails: [], motivo: "o cliente não recebe e-mails de OS (cadastro do cliente)" });
+    await p.cliente.update({ where: { id: "c1" }, data: { emailReceberOs: true } });
+  });
+
   it("app do técnico: as rotas do escritório recusam", async () => {
     comoTecnico();
     for (const [rota, metodo, params] of [

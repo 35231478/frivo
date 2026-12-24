@@ -78,7 +78,7 @@ const $$ = <T extends Element = HTMLElement>(sel: string) => [...document.queryS
 const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const linhasServico = () => $$("[data-item-linha][data-grupo=SERVICO]");
 const linhasProduto = () => $$("[data-item-linha][data-grupo=PRODUTO]");
-const nomes = (linhas: HTMLElement[]) => linhas.map((l) => l.querySelector<HTMLInputElement>("input[aria-label='Descrição do item']")?.value ?? "");
+const nomes = (linhas: HTMLElement[]) => linhas.map((l) => l.querySelector<HTMLInputElement>("[aria-label='Descrição do item']")?.value ?? "");
 async function montarForm(props: Record<string, unknown> = {}) {
   const { OrcamentoForm } = await import("@/components/forms/orcamento-form");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");

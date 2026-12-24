@@ -123,7 +123,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
 
     const r = await confirmar("clientes", csv(CLIENTES));
     expect(r.json).toMatchObject({ criados: 2, atualizados: 1, comErro: 0 });
-    expect(r.json.observacoes).toEqual(["3 clientes ganharam a unidade “Principal” com o endereço do cadastro."]);
+    expect(r.json.observacoes).toEqual(["3 clientes ganharam o local “Principal”, com o endereço do cadastro."]);
 
     const novo = await clientePorDoc(CNPJ_NOVO1);
     const [u] = await unidadesDe(novo.id);
@@ -223,10 +223,10 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     expect(erro(4)).toMatch(/não é um CNPJ/);
     expect(erro(5)).toMatch(/nenhum cliente com o CNPJ 48\.372\.015\/0001-07 nesta empresa\. Importe a planilha de clientes primeiro/);
     expect(erro(6)).toMatch(/nenhum cliente com o CPF/);
-    expect(erro(7)).toMatch(/a linha 3 já marca a unidade principal deste cliente/);
+    expect(erro(7)).toMatch(/a linha 3 já marca o local principal deste cliente/);
     expect(erro(8)).toMatch(/estado “XX” não existe/);
     expect(erro(8)).toMatch(/cep: “123” precisa ter 8 dígitos/);
-    expect(r.json.observacoes).toEqual(["1 unidade deixou de ser a principal: a planilha marcou outro."]);
+    expect(r.json.observacoes).toEqual(["1 local deixou de ser o principal: a planilha marcou outro."]);
 
     const us = await unidadesDe("c-ok");
     expect(us.map((u: any) => [u.nome, u.principal, u.logradouro])).toEqual([
@@ -250,8 +250,8 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     ]);
     const r = await confirmar("unidades", planilha);
     expect(r.json).toMatchObject({ criados: 2, atualizados: 1, comErro: 2 });
-    expect(r.json.erros.find((e: any) => e.linha === 5).erros.join(" ")).toMatch(/é de uma unidade de outro cliente/);
-    expect(r.json.erros.find((e: any) => e.linha === 6).erros.join(" ")).toMatch(/não é de nenhuma unidade desta empresa\. Não altere essa coluna; para cadastrar uma nova/);
+    expect(r.json.erros.find((e: any) => e.linha === 5).erros.join(" ")).toMatch(/é de um local de outro cliente/);
+    expect(r.json.erros.find((e: any) => e.linha === 6).erros.join(" ")).toMatch(/não é de nenhum local desta empresa\. Não altere essa coluna; para cadastrar um novo/);
     expect((await prisma.unidade.findUnique({ where: { id: "u-ok-p" } })).principal).toBe(true);
     expect((await unidadesDe("c-velho")).map((u: any) => [u.nome, u.principal])).toEqual([["Escritório", false], ["Galpão", true]]);
     expect((await prisma.unidade.findUnique({ where: { id: "u-ok-a" } })).clienteId).toBe("c-ok");

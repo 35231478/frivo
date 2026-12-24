@@ -277,8 +277,8 @@ export function resultadoNoIdioma(r: { texto: string; relato?: string; atendidos
   if (idioma === "pt" || r.relato === undefined) return r.texto;
   const en = idioma === "en";
   const partes = [
-    r.totalEquipamentos ? (en ? `${r.atendidos} of ${r.totalEquipamentos} equipment serviced` : `${r.atendidos} de ${r.totalEquipamentos} equipo${r.totalEquipamentos === 1 ? "" : "s"} atendido${r.atendidos === 1 ? "" : "s"}`) : null,
-    r.atividades ? (en ? `${r.concluidas} of ${r.atividades} activit${r.atividades === 1 ? "y" : "ies"} completed` : `${r.concluidas} de ${r.atividades} actividad${r.atividades === 1 ? "" : "es"} concluida${r.concluidas === 1 ? "" : "s"}`) : null,
+    r.totalEquipamentos ? (en ? `${r.atendidos} of ${r.totalEquipamentos} equipment serviced` : `${r.atendidos} de ${r.totalEquipamentos} equipo${r.totalEquipamentos === 1 ? "" : "s"} atendido${r.totalEquipamentos === 1 || r.atendidos === 1 ? "" : "s"}`) : null,
+    r.atividades ? (en ? `${r.concluidas} of ${r.atividades} activit${r.atividades === 1 ? "y" : "ies"} completed` : `${r.concluidas} de ${r.atividades} actividad${r.atividades === 1 ? "" : "es"} concluida${r.atividades === 1 || r.concluidas === 1 ? "" : "s"}`) : null,
   ].filter(Boolean);
   return [partes.join(" · "), r.relato].filter(Boolean).join(". ");
 }

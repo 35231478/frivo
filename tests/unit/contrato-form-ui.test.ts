@@ -64,6 +64,12 @@ async function digitar(el: HTMLInputElement | HTMLTextAreaElement, valor: string
   });
   await flush();
 }
+/** O contrato ativo não se salva sem item: uma linha com valor, para o teste que olha outra coisa */
+async function umItem() {
+  await clicar($$("button").find((b) => b.textContent?.includes("Linha em branco")) ?? null);
+  await digitar($<HTMLInputElement>("[data-itens-contrato] [aria-label='Descrição do item']")!, "Visita mensal");
+  await digitar($<HTMLInputElement>("[data-itens-contrato] [data-campo='unitario']")!, "100");
+}
 const sp = (t: string) => t.replace(/\u00a0/g, " ");
 
 beforeEach(() => {
@@ -124,6 +130,7 @@ describe("uma página só, na ordem da venda", () => {
 
   it("salvou: o Salvar fica travado até a tela trocar (outro clique não cria um segundo contrato); com erro, volta a valer", async () => {
     await montar();
+    await umItem();
     rotas["POST /api/contratos"] = undefined; // a API recusa
     const salvar = () => $<HTMLButtonElement>("[data-salvar-contrato]")!;
     await clicar(salvar());
@@ -210,7 +217,7 @@ describe("uma página só, na ordem da venda", () => {
     await montar();
     const vencer = $<HTMLSelectElement>("[data-vencer-no]")!;
     await act(async () => { vencer.value = "GERACAO"; vencer.dispatchEvent(new Event("change", { bubbles: true })); });
-    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    await umItem(); await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ tipoVencimento: "DIAS_APOS_FATURAMENTO", diasAposVencimento: 0 });
   });
 
@@ -258,7 +265,7 @@ describe("uma página só, na ordem da venda", () => {
   it("nasce ativo; Aguardar a assinatura (nas opções avançadas) deixa as cobranças para quando for ativado", async () => {
     await montar();
     await clicar($("[data-aguardar-assinatura] button[role=switch]"));
-    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    await umItem(); await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo;
     expect(post).toMatchObject({ status: "AGUARDANDO_ASSINATURA", dataInicio: chaveHojeBR(), diaFaturamento: Number(chaveHojeBR().slice(8)) });
     expect(post.dataFim).toBeTruthy(); // 12 meses, calculado
@@ -273,7 +280,7 @@ describe("uma página só, na ordem da venda", () => {
     await act(async () => { tipo.value = "PERCENTUAL"; tipo.dispatchEvent(new Event("change", { bubbles: true })); });
     await flush();
     await digitar(m.querySelector<HTMLInputElement>("[data-multa-rescisao]")!, "12,5"); // com type="number", o navegador em inglês lia 125
-    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    await umItem(); await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ multaRescisaoTipo: "PERCENTUAL", multaRescisao: 12.5 });
   });
 
@@ -295,7 +302,7 @@ describe("nome do contrato e descrição nas OS (como no Field)", () => {
     expect(chave.getAttribute("aria-checked")).toBe("false");
     await digitar(nome, "  Lojas do centro ");
     await clicar(chave);
-    await clicar($$("button").find((x) => x.textContent?.trim() === "Salvar")!);
+    await umItem(); await clicar($$("button").find((x) => x.textContent?.trim() === "Salvar")!);
     expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ nome: "Lojas do centro", replicarDescricaoOs: true });
   });
 });
@@ -322,7 +329,7 @@ describe("1º local coberto vem do cadastro do cliente", () => {
     expect(pend.textContent).toContain("Rua A, 10, Centro, Belo Horizonte, MG");
     expect($('[data-excluir-local="pendente"]')).toBeTruthy();
     // Salvar: cria o local (uma vez) e manda o id no contrato; nada de campo que saiu
-    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    await umItem(); await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     const criarLocal = chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/unidades");
     expect(criarLocal).toHaveLength(1);
     expect(criarLocal[0].corpo).toMatchObject({ clienteId: "c1", logradouro: "Rua A", numero: "10", cidade: "Belo Horizonte", principal: true });
@@ -337,7 +344,7 @@ describe("1º local coberto vem do cadastro do cliente", () => {
     await clicar($('[data-excluir-local="pendente"]'));
     expect($("[data-local-pendente]")).toBeNull();
     expect(bloco("atendimento").textContent).toContain("Nenhum local coberto.");
-    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    await umItem(); await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/unidades")).toBe(false);
     expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo.unidadeIds).toEqual([]);
   });
@@ -479,7 +486,7 @@ describe("itens do contrato: valor e serviço da nota derivados; prévia cobran�
         { id: "i2", servicoId: null, descricao: "Relatório mensal", quantidade: 1, valorUnitario: 500 },
       ],
     }));
-    expect(linhas().map((l) => l.querySelector<HTMLInputElement>('input[aria-label="Descrição do item"]')!.value)).toEqual(["Consultoria", "Relatório mensal"]);
+    expect(linhas().map((l) => l.querySelector<HTMLInputElement>('[aria-label="Descrição do item"]')!.value)).toEqual(["Consultoria", "Relatório mensal"]);
     expect(sp($("[data-total-liquido]")!.textContent!)).toBe("R$ 900,00");
     await digitar(celula(linhas()[0], "quantidade"), "0");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
@@ -521,6 +528,13 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect(sp($("[data-valor-total]")!.textContent!)).toBe("R$ 900,00(1 cobrança)");
     rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
     expect((await salvar()).periodicidade).toBe("ANUAL");
+  });
+
+  it("caçada, 38ª volta: sem ajuste gravado (veio de orçamento ou de planilha), abrir e salvar mantém a data; antes gravava Antecipar", async () => {
+    nav.sp = new URLSearchParams();
+    await montar(permissoesTotais(), editarCt({ ajusteFinsDeSemana: null }));
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    expect((await salvar()).ajusteFinsDeSemana).toBe("MANTER");
   });
 
   it("contrato antigo semanal/quinzenal abre como mensal (o seletor não oferece os dois)", async () => {
@@ -700,7 +714,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
 describe("prazo de atendimento do contrato (em Atendimento)", () => {
   const horas = (nome: string) => $<HTMLInputElement>(`input[aria-label="${nome}"]`)!;
   const salvar = async () => {
-    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    await umItem(); await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
   };
   const enviado = () => chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")?.corpo;
 
@@ -728,7 +742,7 @@ describe("prazo de atendimento do contrato (em Atendimento)", () => {
     await montar();
     await digitar(horas("Comparecer em (horas)"), "8");
     await digitar(horas("Resolver em (horas)"), "4");
-    await salvar();
+    await umItem(); await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     expect(enviado()).toBeUndefined();
     expect(bloco("atendimento").open).toBe(true); // o bloco recolhido abre sozinho no erro
     expect(sp($("[data-erro-prazos-atendimento]")!.textContent!)).toBe("O prazo para resolver não pode ser menor que o de comparecer.");

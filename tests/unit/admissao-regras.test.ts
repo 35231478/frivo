@@ -159,7 +159,8 @@ describe("o que falta em cada etapa", () => {
 describe("a lista de documentos é da empresa, não do sistema", () => {
   it("sem configuração, vale o padrão; com configuração, vale a dela", () => {
     expect(documentosDaEmpresa(null)).toEqual(DOCUMENTOS_PADRAO);
-    expect(documentosDaEmpresa([])).toEqual(DOCUMENTOS_PADRAO);
+    // lista vazia gravada = a empresa não pede documento (24/12: antes voltava ao padrão)
+    expect(documentosDaEmpresa([])).toEqual([]);
     const daEmpresa = [{ id: "aso", rotulo: "Atestado admissional", obrigatorio: true }];
     expect(documentosDaEmpresa(daEmpresa)).toEqual(daEmpresa);
   });

@@ -160,7 +160,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
 
       <FaixaQuantidade rotuloAcessivel="Produtos do inventário" ativa={vista} onEscolher={(id) => setVista(id === vista ? "todos" : id as Vista)}
         partes={[
-          { id: "todos", rotulo: "Todos", cor: "text-ink", q: partes.todos.length },
+          { id: "todos", rotulo: "Todos", cor: "text-acento", q: partes.todos.length },
           { id: "diferencas", rotulo: "Com diferença", cor: "text-atrasado-texto", q: partes.diferencas.length },
           { id: "naoContados", rotulo: "Não contados", cor: "text-atencao-texto", q: partes.naoContados.length },
         ]} />

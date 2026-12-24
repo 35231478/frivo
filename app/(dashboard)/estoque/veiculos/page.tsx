@@ -78,7 +78,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
             <PrimeiraVez frase="Nenhum veículo cadastrado." acao={pode(u.permissoes, "veiculos", "gerenciar", u.role) && <AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" />} />
           ) : (
             <TabelaPro
-              tela="estoque-veiculos"
+              tela="estoque-veiculos" colunasNoCabecalho
               atributos={{ "data-tabela-veiculos": true }}
               quebra="md"
               cartoes={
@@ -161,7 +161,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
           <PrimeiraVez frase="Nenhum material neste veículo." acao={podeTransferir && <TransferirVeiculo veiculoId={veiculo.id} rotuloVeiculo={veiculo.placa} produtosIda={produtosIda} produtosVolta={produtosVolta} />} />
         ) : (
           <TabelaPro
-            tela="estoque-veiculo-itens"
+            tela="estoque-veiculo-itens" colunasNoCabecalho
             atributos={{ "data-tabela-itens-veiculo": true }}
             quebra="md"
             cartoes={
