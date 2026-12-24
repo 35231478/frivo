@@ -47,13 +47,14 @@ function vemAntes(antes: LancamentoDoCusto, ponto: PontoDoRazao): boolean {
 
 /** `movs`: os lançamentos dos produtos na ordem do razão (os que mudam o custo e os da separação bastam) */
 export function custoNaData(movs: readonly LancamentoDoCusto[]): CustoNaData {
-  const produtos = new Map<string, { movs: LancamentoDoCusto[]; entradas: EntradaComCusto[]; medios: Map<number, number | null> }>();
+  type DoProduto = { movs: LancamentoDoCusto[]; entradas: EntradaComCusto[]; medios: Map<number, number | null> };
+  const produtos = new Map<string, DoProduto>();
   const separado = new Map<string, number>();
   for (const m of movs) {
     // O separado para OS ainda é da empresa: pesa na média, como em custosMedios
     if (m.tipo === "RESERVA" || m.tipo === "DEVOLUCAO") { separado.set(m.produtoId, arred3((separado.get(m.produtoId) ?? 0) - m.quantidade)); continue; }
     if (!mudaOCusto(m)) continue;
-    const p = produtos.get(m.produtoId) ?? { movs: [], entradas: [], medios: new Map() };
+    const p: DoProduto = produtos.get(m.produtoId) ?? { movs: [], entradas: [], medios: new Map() };
     produtos.set(m.produtoId, p);
     const entrada = { quantidade: m.quantidade, custoUnitario: m.custoUnitario!, saldoApos: m.saldoApos, redefine: m.tipo === "AJUSTE", separado: Math.max(0, separado.get(m.produtoId) ?? 0) };
     p.movs.push(m); p.entradas.push(entrada);
