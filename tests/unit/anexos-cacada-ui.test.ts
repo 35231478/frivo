@@ -69,7 +69,7 @@ describe("antes de enviar", () => {
   it("vídeo, compactado, vazio e texto: cada um com o seu motivo", async () => {
     expect(await erroDe(arq("obra.mp4", MP4, "video/mp4"))).toContain("Vídeo");
     expect(await erroDe(arq("fotos.zip", ZIP, "application/zip"))).toContain("compactado");
-    expect(await erroDe(arq("vazio.pdf", ""))).toBe("Arquivo vazio.");
+    expect(await erroDe(arq("vazio.pdf", ""))).toBe("Arquivo vazio. Envie outro.");
     expect(await erroDe(arq("nota.txt", "oi", "text/plain"))).toContain("não permitido");
   });
   it("foto de 9 MB: reduzida até caber, com nome .jpg; a pequena vai como veio", async () => {

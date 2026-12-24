@@ -250,7 +250,7 @@ async function cancelarContas(empresaId: string, ids: string[], motivo: string, 
 /** Pular UMA ocorrência: a conta é cancelada (status, nunca delete) e a regra continua valendo. */
 export async function pularOcorrencia(empresaId: string, contaId: string, motivoCancelamento?: string, usuarioId?: string | null) {
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+  if (!conta) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
   if (!conta.recorrenciaId) throw new ErroRecorrencia("Esta conta não é de uma despesa recorrente.", 400);
   if (!ocorrenciaEditavel({ id: conta.id, refAno: conta.refAno, refMes: conta.refMes, status: conta.status, valorPago: Number(conta.valorPago) })) {
     throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
@@ -479,7 +479,7 @@ export async function encerrarRecorrencia(
   if (aPartirDe) {
     const lista = contas.map((c) => ({ id: c.id, refAno: c.refAno, refMes: c.refMes, recorrenciaNumero: c.recorrenciaNumero, status: c.status, valorPago: Number(c.valorPago) }));
     const alvo = lista.find((c) => c.id === aPartirDe.contaId);
-    if (!alvo) throw new ErroRecorrencia("Conta não encontrada.", 404);
+    if (!alvo) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
     if (!ocorrenciaEditavel(alvo)) throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
     ids = ocorrenciasDoEscopo(lista, alvo, "ESTA_E_PROXIMAS").map((c) => c.id);
   } else if (regra.situacao === "ENCERRADA") return { canceladas: 0, jaEncerrada: true };
@@ -510,7 +510,7 @@ const termino = (r: { fimAno: number | null; fimMes: number | null; ocorrencias:
 
 async function buscarRegra(empresaId: string, id: string) {
   const regra = await prisma.contaPagarRecorrencia.findFirst({ where: { id, empresaId } });
-  if (!regra) throw new ErroRecorrencia("Despesa recorrente não encontrada.", 404);
+  if (!regra) throw new ErroRecorrencia("Despesa recorrente não encontrada. Atualize a página.", 404);
   return regra;
 }
 
@@ -649,7 +649,7 @@ export async function editarOcorrenciaComEscopo(
   empresaId: string, contaId: string, escopo: EscopoEdicao, pedido: MudancaDaOcorrencia, usuarioId?: string | null,
 ) {
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+  if (!conta) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
   if (!conta.recorrenciaId) throw new ErroRecorrencia("Esta conta não é de uma despesa recorrente.", 400);
   const alvo = { id: conta.id, refAno: conta.refAno, refMes: conta.refMes, recorrenciaNumero: conta.recorrenciaNumero, status: conta.status, valorPago: Number(conta.valorPago) };
   if (!ocorrenciaEditavel(alvo)) throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
@@ -750,7 +750,7 @@ export async function tornarContaRecorrente(empresaId: string, contaId: string, 
     // A conta fica travada até o fim: dois pedidos juntos não criam duas regras (e as contas de cada uma)
     await tx.$executeRaw`SELECT id FROM contas_pagar WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId }, include: { pagamentos: PAGAMENTOS_COM_ENCARGO } });
-    if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+    if (!conta) throw new ErroRecorrencia("Conta não encontrada. Atualize a página.", 404);
     const valor = d.valor ?? valorLancadoPagar(conta);
     if (conta.recorrenciaId) throw new ErroRecorrencia(MSG_JA_RECORRENTE, 409);
     if (conta.status === "CANCELADO") throw new ErroRecorrencia("Conta cancelada não vira despesa recorrente.", 409);

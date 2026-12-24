@@ -320,7 +320,7 @@ describe("A lista de contas financeiras", () => {
       campo.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await esperar();
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma conta encontrada");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum resultado para “zzz”.Limpar filtros");
   });
 });
 

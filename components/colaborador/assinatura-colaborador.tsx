@@ -37,7 +37,7 @@ export function AssinaturaColaborador({ colaboradorId, inicial, inicialEm = null
         method: metodo, headers: { "Content-Type": "application/json" }, ...(assinatura ? { body: JSON.stringify({ assinatura }) } : {}),
       });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar a assinatura."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar a assinatura. Tente de novo."); return; }
       setAtual({ url: d?.assinatura ?? null, em: d?.assinaturaEm ?? null });
       setDesenhando(false);
       toast(metodo === "PUT" ? "Assinatura salva. Vale para os próximos relatórios." : "Assinatura excluída. Os próximos relatórios saem com o nome.");

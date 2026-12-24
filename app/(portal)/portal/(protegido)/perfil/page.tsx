@@ -9,7 +9,7 @@ import { escopoDoCadastro } from "@/lib/portal/escopo-local";
 import { SECAO_ACESSO, SECAO_DADOS, SECAO_SENHA, TITULO_PERFIL } from "@/lib/portal/perfil";
 import { formatarTelefone } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Portal — Minha conta" };
+export const metadata: Metadata = { title: "Portal · Minha conta" };
 export const dynamic = "force-dynamic";
 
 /**

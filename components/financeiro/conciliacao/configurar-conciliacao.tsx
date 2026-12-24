@@ -25,6 +25,7 @@ import {
   operadoresDe, ROTULO_CAMPO_CONDICAO, ROTULO_CONDICAO_DOCUMENTO, ROTULO_OPERADOR, type CampoCondicaoDocumento, type CondicaoAutomacao, type OperadorCondicao,
 } from "@/lib/financeiro/conciliacao-regras";
 import { MSG_AUTOMATICA } from "@/lib/financeiro/conciliacao-automatica";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 const INTERRUPTOR = "relative inline-flex h-[26px] w-[46px] shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed";
 
@@ -171,7 +172,7 @@ export function Automacoes({ aberto, onFechar, escopo = "extrato" }: { aberto: b
     try {
       const r = await fetch(e.rota);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as automações."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as automações. Tente de novo."); return; }
       setLista(d.automacoes);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [e.rota]);
@@ -260,10 +261,10 @@ export function Automacoes({ aberto, onFechar, escopo = "extrato" }: { aberto: b
           <Button size="sm" onClick={() => nova()} disabled={!podeConc} title={podeConc ? undefined : semPermissao} data-nova-automacao><Plus className="w-4 h-4" />Nova automação</Button>
         </div>
       </div>
-      {erro && <p className="text-sm text-atrasado">{erro}</p>}
-      {!lista ? <p className="text-sm text-ink-muted">Carregando…</p> : !lista.length ? (
+      {erro && <ErroAoCarregar compacto oque="as automações" motivo={erro} onTentar={() => void carregar()} />}
+      {!lista ? !erro && <p className="text-sm text-ink-muted">Carregando…</p> : !lista.length ? (
         <div className="space-y-3" data-automacoes-vazia>
-          <p className="text-sm text-ink">Nenhuma automação ainda. Comece por uma situação comum:</p>
+          <PrimeiraVez compacto frase="Nenhuma automação cadastrada." texto="Escolha uma situação comum para começar." />
           <div className="grid gap-3 sm:grid-cols-3">
             {e.modelos.map((m) => (
               <button key={m.id} type="button" disabled={!podeConc} data-modelo-automacao={m.id}

@@ -133,7 +133,7 @@ export function lerDocumentoReceitaSemIa(bytes: Uint8Array | null | undefined): 
   try {
     return { ok: true, leitura: lerXmlReceita(new TextDecoder("utf-8").decode(bytes)) };
   } catch (e) {
-    return { ok: false, precisaIa: false, erro: e instanceof ErroDocumento ? e.message : "Não foi possível ler o documento." };
+    return { ok: false, precisaIa: false, erro: e instanceof ErroDocumento ? e.message : "Não foi possível ler o documento. Tente de novo." };
   }
 }
 

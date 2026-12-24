@@ -18,6 +18,6 @@ export async function GET(req: NextRequest) {
   const clienteId = sp.get("clienteId")?.trim() || null;
   const unidadeIds = (sp.get("unidadeIds") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 200);
   const previa = await previaCobrancaContrato(empresaId, servicoId, Number.isFinite(valor) ? valor : 0, { clienteId, unidadeIds });
-  if (!previa) return NextResponse.json({ erro: "Serviço não encontrado." }, { status: 404 });
+  if (!previa) return NextResponse.json({ erro: "Serviço não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(previa);
 }

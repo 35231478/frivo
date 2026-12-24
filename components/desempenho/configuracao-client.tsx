@@ -9,7 +9,6 @@ import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
 import { Select } from "@/components/ui/select";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -20,6 +19,8 @@ import {
 import type { RegraDoMes } from "@/lib/desempenho/painel";
 import type { ConfiguracaoDoDesempenho, PerfilNaConfiguracao } from "@/lib/desempenho/servidor";
 import { CabecalhoDesempenho, Erro, JSON_HEADERS, type PodeDesempenho } from "./comum";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 // CF-10: um valor só para o prazo do retorno (o mesmo das Comissões)
@@ -51,7 +52,7 @@ export function ConfiguracaoDesempenho({ pode }: { pode: PodeDesempenho }) {
     try {
       const r = await fetch("/api/desempenho/configuracao");
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a configuração."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a configuração. Tente de novo."); return; }
       setCfg(d); setErro("");
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
@@ -60,8 +61,8 @@ export function ConfiguracaoDesempenho({ pode }: { pode: PodeDesempenho }) {
   return (
     <div className="space-y-4" data-configuracao-desempenho>
       <CabecalhoDesempenho ativa="configuracao" pode={pode} />
-      <Erro texto={erro} data-erro-configuracao="" />
-      {!cfg ? (!erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>) : (
+      {cfg && <Erro texto={erro} data-erro-configuracao="" />}
+      {!cfg ? (erro ? <div className="bg-white border border-surface-border rounded-xl"><ErroAoCarregar oque="a configuração" motivo={erro} onTentar={() => void carregar()} data-erro-configuracao="" /></div> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>) : (
         <>
           <Perfis cfg={cfg} aoMudar={carregar} />
           <Ajustes cfg={cfg} aoMudar={carregar} />
@@ -107,7 +108,7 @@ function Perfis({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
       <Erro texto={erroPerfil} data-erro-excluir-perfil="" />
       {cfg.perfis.length === 0 && (
         <div className="bg-white border border-surface-border rounded-xl" data-sem-perfis>
-          <ListaVazia mensagem="Nenhum grupo do ranking. Use Novo grupo do ranking para começar." />
+          <PrimeiraVez frase="Nenhum grupo do ranking cadastrado." acao={<AcaoVazio rotulo="Novo grupo do ranking" onClick={() => setEditando("novo")} />} />
         </div>
       )}
       <div className="grid gap-3 lg:grid-cols-2">
@@ -433,7 +434,7 @@ function Ajustes({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
         <fieldset>
           <legend className="text-sm font-medium text-ink flex items-center gap-1.5 mb-2">Tipos de OS que contam como corretiva
             <Dica rotulo="Tipos de OS que contam como corretiva" texto="Sem nenhum tipo marcado, nenhum retorno é detectado." /></legend>
-          {cfg.tiposOs.length === 0 ? <p className="text-sm text-ink-muted">Nenhum tipo de OS cadastrado.</p> : (
+          {cfg.tiposOs.length === 0 ? <PrimeiraVez compacto frase="Nenhum tipo de OS cadastrado." texto="O cadastro fica em Configurações › Tipos de OS." /> : (
             <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3" data-tipos-corretiva>
               {cfg.tiposOs.map((t) => (
                 <li key={t.id}>

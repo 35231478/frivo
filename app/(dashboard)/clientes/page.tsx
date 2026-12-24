@@ -12,7 +12,7 @@ import { calcularStatusFinanceiroEmLote, COR_STATUS_FINANCEIRO_CALC } from "@/li
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
-import { Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
+import { FileCheck, Phone, MessageCircle } from "lucide-react";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
 import { marcadoresDoFiltro } from "@/lib/clientes/marcadores-server";
@@ -34,10 +34,12 @@ import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 import { SatisfacaoCelula } from "@/components/clientes/satisfacao-cliente";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Clientes e fornecedores" };
 
@@ -199,19 +201,13 @@ export default async function ClientesPage({
 
 
   // Lista vazia: o cabeçalho da tabela continua, com o aviso no lugar das linhas, como no Conta Azul (no celular, só o aviso)
-  const vazia = (
-    <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-      <p className="text-sm font-medium text-ink">Nenhum cadastro encontrado</p>
-      {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
-      <LimparBuscaUrl />
-      {/* CLI-10: sem cliente nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo */}
-      {(podeCriar || podeFornecedor) && !comFiltro && (
-        <Link prefetch={false} href={hrefNovoCadastro(aba)} data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
-          <Plus className="w-4 h-4" aria-hidden /> Novo cadastro
-        </Link>
-      )}
-    </div>
-  );
+  // CLI-10: sem cadastro nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo
+  const vazia = comFiltro
+    ? <SemResultado busca={busca} />
+    : (
+      <PrimeiraVez frase={aba === "fornecedores" ? "Nenhum fornecedor cadastrado." : aba === "clientes" ? "Nenhum cliente cadastrado." : "Nenhum cliente ou fornecedor cadastrado."}
+        acao={(podeCriar || podeFornecedor) && <AcaoVazio rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} data-vazio-novo-cliente />} />
+    );
 
   return (
     <SelecaoMassaProvider entidade="clientes" idsPagina={linhasLista.map(chaveSel)} total={total}>

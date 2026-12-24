@@ -119,7 +119,7 @@ describe("A leitura do aviso da Meta", () => {
       ["contato", "Contato compartilhado: João Exemplo"],
       ["reacao", "👍"],
       ["texto", "Sim, pode vir"],
-      ["outro", "(mensagem de um tipo que o Frivo ainda não mostra — veja no celular)"],
+      ["outro", "(mensagem que o Frivo ainda não mostra; abrir no WhatsApp do celular)"],
     ]);
   });
 

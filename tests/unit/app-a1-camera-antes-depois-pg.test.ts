@@ -149,7 +149,7 @@ describe.skipIf(!URL_PG)("A1: antes e depois automático pelo app (PostgreSQL re
     comoTecnico();
     const res = await sync([mover("aA", { id: "fItem" }, "DEPOIS"), mover("aA", { id: "fColega" }, "DEPOIS"), mover("aA", { id: "nao-existe" }, "DEPOIS")]);
     expect(res.map((r) => [r.ok, r.status, r.erro])).toEqual([
-      [false, 400, MSG_FOTO_DE_ITEM], [false, 403, MSG_SO_QUEM_TIROU_MOVE], [false, 404, "Foto não encontrada."],
+      [false, 400, MSG_FOTO_DE_ITEM], [false, 403, MSG_SO_QUEM_TIROU_MOVE], [false, 404, "Foto não encontrada. Atualize a página."],
     ]);
     expect([await momento("fItem"), await momento("fColega")]).toEqual([null, "ANTES"]);
   });

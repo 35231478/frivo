@@ -112,7 +112,7 @@ describe("a lista do custo de pessoal é a tabela da casa", () => {
   it("os números seguem os tokens de planilha, e a lista vazia é a da casa", () => {
     expect(src).toContain('from "@/lib/planilha"');
     expect(src).toContain("PLANILHA.numero");
-    expect(src).toContain("<ListaVazia");
+    expect(src).toMatch(/<(PrimeiraVez|SemResultado)\b/);
   });
 
   it("as colunas de dinheiro são escolhíveis e as duas essenciais são obrigatórias", () => {

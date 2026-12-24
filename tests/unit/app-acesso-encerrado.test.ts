@@ -31,7 +31,7 @@ describe("app do técnico: acesso encerrado", () => {
 
   function motor(resposta: () => Response) {
     const pedidos: string[] = [];
-    const m = new MotorSync(banco, { online: () => true, fetch: (async (url: string) => { pedidos.push(url); return url === URL_SESSAO_DO_APP ? resposta() : json({ erro: "Não autorizado" }, 401); }) as any });
+    const m = new MotorSync(banco, { online: () => true, fetch: (async (url: string) => { pedidos.push(url); return url === URL_SESSAO_DO_APP ? resposta() : json({ erro: "Sessão encerrada. Entre de novo." }, 401); }) as any });
     m.aoEncerrar = vi.fn();
     return { m, pedidos };
   }

@@ -14,6 +14,7 @@ import { formatarData, LABELS_PRIORIDADE, LABELS_STATUS_ORCAMENTO, LABELS_STATUS
 import { MAX_MIDIAS_NA_OS, dataDaOsNaConversa, faltaNoFormulario } from "@/lib/whatsapp/os";
 import type { MidiaTela, OpcoesOs, PainelOs, VinculoTela } from "@/lib/whatsapp/os-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const Titulo = ({ children }: { children: React.ReactNode }) => (
   <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">{children}</h3>
@@ -73,7 +74,7 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
       <section className="space-y-1.5" data-secao-os-conversa>
         <Titulo>OS e orçamentos</Titulo>
         {erro
-          ? <p className="text-sm text-ink-muted">Não foi possível carregar. <button type="button" className="underline" onClick={() => void carregar()}>Tentar de novo</button></p>
+          ? <ErroAoCarregar compacto oque="as OS e os orçamentos" onTentar={() => void carregar()} />
           : <p className="text-sm text-ink-muted inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Carregando</p>}
       </section>
     );
@@ -87,7 +88,7 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
   return (
     <section className="space-y-2" data-secao-os-conversa>
       <Titulo>OS e orçamentos</Titulo>
-      {vinculos.length === 0 && <p className="text-sm text-ink-muted">Nada ligado a esta conversa.</p>}
+      {vinculos.length === 0 && <PrimeiraVez compacto frase="Nada ligado a esta conversa." />}
       {vinculos.length > 0 && (
         <ul className="space-y-1.5">
           {vinculos.map((v) => (
@@ -174,6 +175,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
 }) {
   const [opcoes, setOpcoes] = useState<OpcoesOs | null>(null);
   const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [descricao, setDescricao] = useState("");
   const [unidadeId, setUnidadeId] = useState("");
   const [equipamentoId, setEquipamentoId] = useState("");
@@ -189,7 +191,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((o: OpcoesOs) => { setOpcoes(o); setDescricao(o.descricao); setUnidadeId(o.unidades.length === 1 ? o.unidades[0].id : ""); })
       .catch(() => setFalhou(true));
-  }, [tipo, conversaId]);
+  }, [tipo, conversaId, tentativa]);
 
   const equipamentos = useMemo(() => (opcoes?.equipamentos ?? []).filter((e) => !unidadeId || e.unidadeId === unidadeId), [opcoes, unidadeId]);
   const titulo = tipo === "abrir" ? "Abrir OS" : tipo === "vincular" ? "Vincular a uma OS" : tipo === "reclamacao" ? "Registrar como reclamação" : "Anexar arquivos da conversa";
@@ -217,7 +219,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
   return (
     <Modal aberto={!!form} onFechar={aoFechar} titulo={titulo} tamanho="lg">
       <div className="space-y-4" data-modal-os={tipo ?? undefined}>
-        {falhou && <p className="text-sm text-atrasado-texto">Não foi possível carregar os dados da conversa.</p>}
+        {falhou && <ErroAoCarregar compacto oque="os dados da conversa" onTentar={() => setTentativa((n) => n + 1)} />}
         {!opcoes && !falhou && <p className="text-sm text-ink-muted inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Carregando</p>}
         {opcoes && (<>
           {comLocal && (<>
@@ -286,7 +288,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
 
 /** As fotos e os documentos da conversa que podem ir para a OS (até MAX_MIDIAS_NA_OS de uma vez) */
 function EscolherMidias({ midias, escolhidas, aoMudar }: { midias: MidiaTela[]; escolhidas: string[]; aoMudar: (ids: string[]) => void }) {
-  if (!midias.length) return <p className="text-xs text-ink-muted" data-sem-midias>Nenhuma foto ou documento na conversa para anexar.</p>;
+  if (!midias.length) return <PrimeiraVez compacto frase="Nenhuma foto ou documento na conversa para anexar." data-sem-midias />;
   const cheio = escolhidas.length >= MAX_MIDIAS_NA_OS;
   const alternar = (id: string) => aoMudar(escolhidas.includes(id) ? escolhidas.filter((x) => x !== id) : cheio ? escolhidas : [...escolhidas, id]);
   return (
