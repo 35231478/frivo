@@ -20,7 +20,7 @@ import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import type { LinhaRateio } from "@/lib/financeiro/rateio";
 import { faixaDaColuna, FORNECEDOR_DA_CONTA, ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
-import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type EncargoCompetencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
+import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type EncargoCompetencia, type FiltrosCompetencia, type OrdemCompetencia, type ParcelaDaLinha } from "@/lib/financeiro/competencia";
 import { noPeriodo } from "@/lib/financeiro/movimentos";
 import { mudancasDaEmpresa } from "@/lib/financeiro/renegociacao-competencia-server";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
@@ -142,7 +142,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
       },
       select: {
         id: true, numero: true, descricao: true, valorTotal: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true,
-        lancamentoId: true, parcelaTotal: true, parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true, pagamentos: BAIXAS_PAGAR } }, pagamentos: BAIXAS_PAGAR,
+        lancamentoId: true, parcelaNumero: true, parcelaTotal: true, parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true, pagamentos: BAIXAS_PAGAR } }, pagamentos: BAIXAS_PAGAR,
         recorrenciaId: true, refAno: true, refMes: true, notaCompraId: true, pedidoCompraId: true, recebimentoCompraId: true, categoriaId: true, centroCustoId: true,
         rateios: SELECT_RATEIO_PARTE,
         ...FORNECEDOR_DA_CONTA,
@@ -150,6 +150,16 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
     }),
     encargosDasBaixas(empresaId, periodo, db),
   ]);
+
+  // As parcelas que valem de cada lançamento parcelado: o Excluir da linha "3x" cancela todas, não só a primeira
+  const lancamentos = pagar.filter((d) => d.lancamentoId === d.id && (d.parcelaTotal ?? 0) > 1).map((d) => d.id);
+  const parcelasDe = new Map<string, ParcelaDaLinha[]>();
+  if (lancamentos.length) {
+    const vivas = await db.contaPagar.findMany({
+      where: { empresaId, lancamentoId: { in: lancamentos }, status: { not: "CANCELADO" } }, orderBy: { parcelaNumero: "asc" }, select: { id: true, numero: true, lancamentoId: true },
+    });
+    for (const { lancamentoId, ...x } of vivas) parcelasDe.set(lancamentoId!, [...(parcelasDe.get(lancamentoId!) ?? []), x]);
+  }
 
   const filtros = filtrosCompetenciaDaUrl(sp);
   const ordem = lerOrdem(um(sp.ordenar));
@@ -170,7 +180,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
     mudancas,
     // O pagamento com juros ou desconto muda o total da conta: a competência fica com o valor do lançamento
     despesas: pagar.map(({ parcelas, pagamentos, rateios, ...d }) => ({
-      ...d, rateio: classificacaoDoRateio(rateios), nome: fornecedorDaConta(d).nome, valorTotal: valorDoLancamentoPagar({ valorTotal: d.valorTotal, pagamentos }),
+      ...d, parcelas: parcelasDe.get(d.id), rateio: classificacaoDoRateio(rateios), nome: fornecedorDaConta(d).nome, valorTotal: valorDoLancamentoPagar({ valorTotal: d.valorTotal, pagamentos }),
       valorLancamento: parcelas.length ? somaCentavos(parcelas.map(valorDoLancamentoPagar)) : null,
     })),
     encargos: encargos.itens,

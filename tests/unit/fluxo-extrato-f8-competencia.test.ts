@@ -154,3 +154,32 @@ describe("F8, com o P1 do pagar: a despesa pela competência e o parcelado uma v
     expect(s).toContain('parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true, pagamentos: BAIXAS_PAGAR } }');
   });
 });
+
+/** Como no Conta Azul: a compra parcelada é um lançamento só, com "3x" na Cond. pagto */
+describe("a compra parcelada numa linha só", () => {
+  const compra = (n: number, extra: Partial<DespesaCompetencia> = {}) => despesa(`c${n}`, {
+    numero: `CP-${n}`, valorTotal: n === 3 ? 33.34 : 33.33, dataCompetencia: "2026-12-04", dataVencimento: `2027-0${n}-04`, parcelaNumero: n, parcelaTotal: 3, notaCompraId: "nf", ...extra,
+  });
+  const linhas = (d: DespesaCompetencia[]) => montarCompetencia({ receitas: [], despesas: d, dias: { de: "2026-12-01", ate: "2026-12-31" }, filtros: {} });
+
+  it("as três parcelas da nota viram uma linha com a soma no centavo, pela primeira; o Excluir leva as três", () => {
+    const m = linhas([compra(3), compra(1), compra(2)]);
+    expect(m.visiveis).toHaveLength(1);
+    expect(m.visiveis[0]).toMatchObject({ id: "cp-c1", numero: "CP-1", valor: 100, condicao: "3x", origem: "COMPRA", parcelas: [{ id: "c1", numero: "CP-1" }, { id: "c2", numero: "CP-2" }, { id: "c3", numero: "CP-3" }] });
+    expect(m.totais.despesas).toEqual({ v: -100, q: 1 });
+  });
+
+  it("a do recebimento sem nota também; duas compras não se misturam; a de uma parcela fica 1x", () => {
+    const semNota = { notaCompraId: null, recebimentoCompraId: "r1" };
+    const m = linhas([compra(1), compra(2), compra(1, { id: "r1a", ...semNota }), compra(2, { id: "r1b", ...semNota }), despesa("u", { dataCompetencia: "2026-12-04", notaCompraId: "n2" })]);
+    expect(m.visiveis.map((l) => [l.contaId, l.valor, l.condicao])).toEqual(expect.arrayContaining([["c1", 66.66, "3x"], ["r1a", 66.66, "3x"]]));
+    expect(m.visiveis).toHaveLength(3);
+    expect(m.visiveis.find((l) => l.contaId === "u")!.condicao).toBe("1x");
+  });
+
+  it("a parcela com outra categoria ou outra competência, e a com rateio, ficam na linha delas: a DRE não muda", () => {
+    const m = linhas([compra(1, { categoriaId: "a" }), compra(2, { categoriaId: "b" }), compra(3, { categoriaId: "a", rateio: { categorias: ["a", "b"], centros: [] } })]);
+    expect(m.visiveis.map((l) => [l.contaId, l.valor])).toEqual(expect.arrayContaining([["c1", 33.33], ["c2", 33.33], ["c3", 33.34]]));
+    expect(m.totais.despesas.v).toBe(-100);
+  });
+});

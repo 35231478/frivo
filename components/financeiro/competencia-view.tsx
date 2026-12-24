@@ -89,10 +89,12 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const imprimir = () => { window.open(`/financeiro/competencia/imprimir${query()}`, "_blank", "noopener"); };
   const ordenar = (k: string) => navegar({ ordenar: k === "competencia" ? null : k, dir: k === p.ordem && p.dir === "asc" ? "desc" : null });
 
-  const itemExclusao = (l: LinhaCompetenciaTela): ItemExclusao | null => {
+  const itensExclusao = (l: LinhaCompetenciaTela): ItemExclusao[] => {
     // O encargo da baixa (juros, desconto, tarifa) não se exclui: sai com o estorno da baixa, no detalhe da conta
     const c = l.encargo ? null : contaDaLinhaCompetencia(l.id);
-    return c && podeAbrir(l, p) ? { ...c, numero: l.numero } : null;
+    if (!c || !podeAbrir(l, p)) return [];
+    // A linha "3x" é o lançamento inteiro: exclui todas as parcelas dela
+    return l.parcelas?.length ? l.parcelas.map((x) => ({ lista: c.lista, ...x })) : [{ ...c, numero: l.numero }];
   };
   // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima da lista, no endereço
   // (?conta=ID); a despesa, o painel comum "Detalhes da despesa" (?despesa=ID)
@@ -116,14 +118,14 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const valorTexto = (l: LinhaCompetenciaTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor);
 
   const Acoes = ({ l }: { l: LinhaCompetenciaTela }) => {
-    const item = itemExclusao(l);
-    if (!item || somenteLeitura) return null;
+    const itens = itensExclusao(l);
+    if (!itens.length || somenteLeitura) return null;
     return (
       <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
         {(fechar) => (
           <>
             <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); editarLinha(l); }}>Editar lançamento</ItemMenu>
-            <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao([item]); }}>Excluir lançamento</ItemMenu>
+            <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao(itens); }}>Excluir lançamento</ItemMenu>
           </>
         )}
       </MenuAcoes>
@@ -144,14 +146,14 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   // A barra da seleção no topo da tabela, sempre à vista (como no Conta Azul): a contagem e o Excluir lançamento(s),
   // apagado sem nada que se possa excluir. No celular a barra flutua embaixo, só com algo marcado
-  const excluirMarcadas = () => setExclusao(marcadas.map(itemExclusao).filter((i): i is ItemExclusao => !!i));
+  const excluirMarcadas = () => setExclusao(marcadas.flatMap(itensExclusao));
   const barraSelecao = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" data-barra-selecao>
       <span className="text-ink whitespace-nowrap" data-barra-contagem>
         {marcadas.length} {marcadas.length === 1 ? "registro selecionado" : "registros selecionados"}
       </span>
       {!somenteLeitura && (
-        <button type="button" onClick={excluirMarcadas} disabled={!marcadas.some((l) => itemExclusao(l))} data-excluir-selecionados
+        <button type="button" onClick={excluirMarcadas} disabled={!marcadas.some((l) => itensExclusao(l).length)} data-excluir-selecionados
           className="font-semibold text-acento hover:underline disabled:text-ink-subtle disabled:no-underline disabled:cursor-not-allowed">
           Excluir lançamento(s)
         </button>
@@ -333,7 +335,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
               <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink px-2 py-1.5" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>
               {!somenteLeitura && (
                 <button type="button" onClick={excluirMarcadas}
-                  disabled={!marcadas.some((l) => itemExclusao(l))}
+                  disabled={!marcadas.some((l) => itensExclusao(l).length)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-atrasado border border-atrasado/30 hover:bg-atrasado-claro disabled:opacity-50" data-excluir-selecionados-celular>
                   <Trash2 className="w-4 h-4" /> Excluir lançamento(s)
                 </button>
