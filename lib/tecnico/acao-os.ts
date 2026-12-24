@@ -83,7 +83,7 @@ export function acaoPrincipalDaOs(e: EntradaAcaoOs): AcaoOs {
   return { tipo: "concluir", pronto: e.podeConcluir };
 }
 
-export type FaixaOs = "recusada" | "nao-concluida" | "antes-de-chegar" | "aguardando-pedido" | "esquecida" | "pausa" | "somente-leitura" | "a-enviar" | null;
+export type FaixaOs = "passou" | "recusada" | "nao-concluida" | "antes-de-chegar" | "aguardando-pedido" | "esquecida" | "pausa" | "somente-leitura" | "a-enviar" | null;
 
 export function faixaDaOs(e: {
   previa: boolean; aguardandoPedido: boolean; naoConcluida: boolean; pausada: boolean;
@@ -93,7 +93,10 @@ export function faixaDaOs(e: {
   recusadas?: number;
   /** N4: OS de dia futuro — o "Toque em Cheguei" não vale (a data fica no rodapé, no lugar do botão) */
   diaFuturo?: boolean;
+  /** 23/12: passada para outro técnico com a OS aberta aqui */
+  passou?: boolean;
 }): FaixaOs {
+  if (e.passou) return "passou";
   // B7: a recusa vem antes de tudo — as próximas gravações desta OS esperam por ela, e nada na OS apontava o caminho
   if (e.recusadas) return "recusada";
   if (e.naoConcluida) return "nao-concluida";
@@ -105,6 +108,8 @@ export function faixaDaOs(e: {
   if (e.aEnviar > 0) return "a-enviar";
   return null;
 }
+
+export const MSG_PASSOU_PARA_OUTRO = "OS com outro técnico. O que já foi gravado aqui está guardado.";
 
 /** Quantas fotos esperam a conferência, no rótulo do botão. */
 export const rotuloConferir = (n: number) => (n === 1 ? "Conferir 1 foto" : `Conferir ${n} fotos`);

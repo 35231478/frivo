@@ -400,6 +400,10 @@ describe.skipIf(!URL_PG)("T5: desvincular equipamento da OS (PostgreSQL real)", 
     expect((await sync([responder("a1", e, "i1", "NAO_SE_APLICA")]))[0]).toMatchObject({ ok: true }); marcas.push((await ler()).json.marca);
     await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: "a1", equipamentoId: e }, data: { feito: true, situacao: "PARADO" } }); marcas.push((await ler()).json.marca);
     expect(marcas.filter((m, i) => marcas.indexOf(m) !== i)).toEqual([]); // cada gravação, uma marca nova
+    // Quem não está na atividade: a recusa diz que ela é de outro técnico (a tela aberta vira só consulta)
+    comoJoao();
+    const fora = await ler("aC");
+    expect([fora.status, fora.json.foraDoEscopo]).toEqual([403, true]);
     comoOutraEmpresa();
     expect((await ler()).status).toBe(404);
   });

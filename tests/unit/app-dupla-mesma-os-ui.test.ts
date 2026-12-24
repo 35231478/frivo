@@ -47,15 +47,15 @@ describe("o Próximo em dupla", () => {
 
 describe("a OS aberta em dupla confere sozinha o que o colega fez", () => {
   let banco: BancoTecnico; let motor: MotorSync; let root: Root | null = null; let caixa: HTMLDivElement;
-  let atual: RetratoAtividade; let pedidos: string[]; let online: boolean;
+  let atual: RetratoAtividade; let pedidos: string[]; let online: boolean; let recusa: { status: number; corpo: unknown } | null;
   const espera = async (n = 8) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
   beforeEach(async () => {
     (globalThis as any).indexedDB = new IDBFactory();
     banco = await BancoTecnico.abrir("uT");
-    pedidos = []; online = true; atual = retrato({ marca: "m1" });
+    pedidos = []; online = true; recusa = null; atual = retrato({ marca: "m1" });
     const json = (c: unknown) => new Response(JSON.stringify(c), { status: 200, headers: { "content-type": "application/json" } });
     motor = new MotorSync(banco, { online: () => online, fetch: (async (url: string) => {
-      if (url.startsWith("/api/tecnico/atividades/")) { pedidos.push(url.endsWith("?marca=1") ? "marca" : "os"); return json(url.endsWith("?marca=1") ? { marca: atual.marca } : atual); }
+      if (url.startsWith("/api/tecnico/atividades/")) { pedidos.push(url.endsWith("?marca=1") ? "marca" : "os"); if (recusa) return new Response(JSON.stringify(recusa.corpo), { status: recusa.status }); return json(url.endsWith("?marca=1") ? { marca: atual.marca } : atual); }
       return new Response("{}", { status: 404 });
     }) as unknown as typeof fetch });
   });
@@ -97,9 +97,34 @@ describe("a OS aberta em dupla confere sozinha o que o colega fez", () => {
     expect(proximo()).toBe("s2");
   });
 
-  it("sozinho na OS, nenhuma consulta de tempos em tempos (bateria e dados)", async () => {
+  it("sozinho na OS, a consulta de 20 s não liga (só a de 60 s, para o que o escritório muda)", async () => {
     atual = retrato({ marca: "m1", pessoas: [DUPLA[0]] });
     const { relogios } = await abrir();
     expect(relogios).toEqual([]);
+  });
+
+  it("a OS passa para outro técnico com ela aberta: a tela fica sabendo na consulta seguinte; de volta, desfaz", async () => {
+    await motor.baixarRetrato("aA");
+    recusa = { status: 403, corpo: { erro: "Sem permissão" } };
+    await motor.conferirRetrato("aA");
+    expect(motor.passaramParaOutro.size).toBe(0); // 403 de permissão não é a OS trocada
+    recusa = { status: 403, corpo: { erro: "Esta atividade não está atribuída a este colaborador. Fale com o escritório.", foraDoEscopo: true } };
+    const antes = motor.estado.versao;
+    await motor.conferirRetrato("aA");
+    expect([...motor.passaramParaOutro]).toEqual(["aA"]);
+    expect(motor.estado.versao).toBeGreaterThan(antes);
+    expect((await banco.retrato("aA"))?.retrato).toBeTruthy(); // a cópia fica: o que foi gravado ainda se vê
+    recusa = null;
+    await motor.baixarRetrato("aA");
+    expect(motor.passaramParaOutro.size).toBe(0);
+  });
+
+  it("passada: nenhum botão de ação e a faixa diz com quem está; vem antes de qualquer outra faixa", async () => {
+    const { acaoPrincipalDaOs, faixaDaOs, MSG_PASSOU_PARA_OUTRO } = await import("@/lib/tecnico/acao-os");
+    const base = { previa: true, aguardandoPedido: false, naoConcluida: false, pausada: false, esquecida: false, encerrada: false, aEnviar: 0, recusadas: 1 };
+    expect(faixaDaOs({ ...base, passou: true })).toBe("passou");
+    expect(faixaDaOs(base)).toBe("recusada");
+    expect(acaoPrincipalDaOs({ ...base, encerrada: true, aCaminho: false, avisarCliente: true, aConferir: 0, proximoEquipamento: null, podeConcluir: false } as any)).toEqual({ tipo: "nenhuma" });
+    expect(MSG_PASSOU_PARA_OUTRO).toBe("OS com outro técnico. O que já foi gravado aqui está guardado.");
   });
 });
