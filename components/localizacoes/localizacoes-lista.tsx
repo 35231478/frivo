@@ -1,5 +1,6 @@
 "use client";
 
+import { formatarDocumento } from "@/lib/documento";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FileSpreadsheet, Pencil, QrCode } from "lucide-react";
@@ -114,7 +115,7 @@ export function LocalizacoesLista({ linhas, opcoes, total, pagina, porPagina, q,
                     titulos: { nome: l.nome, cliente: l.cliente, endereco: l.endereco ?? undefined },
                     celulas: {
                       sel: <CheckboxSelecao id={l.id} rotulo={l.nome} />,
-                      documento: l.documento ? <span className={cn(PLANILHA.apagado, "tabular-nums")}>{l.documento}</span> : <Traco />,
+                      documento: l.documento ? <span className={cn(PLANILHA.apagado, "tabular-nums")}>{formatarDocumento(l.documento)}</span> : <Traco />,
                       criadoEm: <span className={PLANILHA.data}>{formatarData(l.criadoEm)}</span>,
                       nome: (
                         <span className="flex items-center gap-2 min-w-0">
