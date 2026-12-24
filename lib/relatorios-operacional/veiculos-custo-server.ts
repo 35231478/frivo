@@ -5,8 +5,8 @@
  * das manutenções do veículo (lib/veiculos/despesas-server › idsDasContasDeVeiculo) e as das despesas de campo de
  * combustível, pedágio e estacionamento. A conta de reembolso junta várias despesas: cada uma entra com o valor dela.
  *
- * A despesa de campo não guarda o veículo. Ele é o da atividade da despesa; sem ela, o do checklist que o colaborador fez
- * antes, no dia; sem checklist no dia, o veículo padrão dele; sem nenhum, a despesa fica em "Sem veículo".
+ * O veículo da despesa de campo é o gravado nela. A lançada antes desse campo segue o da atividade; sem ela, o do checklist
+ * que o colaborador fez antes, no dia; sem checklist no dia, o veículo padrão dele; sem nenhum, fica em "Sem veículo".
  *
  * O que ainda não tem conta (a despesa de campo por aprovar e a manutenção com custo sem conta) fica fora da soma e aparece à parte.
  * Só para quem vê o Financeiro (./acesso).
@@ -84,11 +84,11 @@ async function despesasDeCampo(ctx: ContextoRelatorio): Promise<Omit<LinhaCustoR
   const despesas = await prisma.despesaCampo.findMany({
     where: { empresaId, status: "APROVADA", categoria: { in: CATEGORIAS }, OR: [{ reembolsoConta: conta }, { reembolsoContaId: null, contaPagar: conta }] },
     select: {
-      id: true, data: true, categoria: true, descricao: true, valor: true, tecnicoId: true, lancadaEm: true, tecnico: { select: { nome: true, veiculoId: true } }, atividade: { select: { veiculoId: true } },
+      id: true, data: true, categoria: true, descricao: true, valor: true, veiculoId: true, tecnicoId: true, lancadaEm: true, tecnico: { select: { nome: true, veiculoId: true } }, atividade: { select: { veiculoId: true } },
       contaPagar: { select: SELECT_CONTA }, reembolsoConta: { select: SELECT_CONTA },
     },
   });
-  const semAtividade = despesas.filter((d) => !d.atividade?.veiculoId);
+  const semAtividade = despesas.filter((d) => !d.veiculoId && !d.atividade?.veiculoId);
   const dias = semAtividade.map((d) => d.data.getTime());
   const checklists = dias.length ? await prisma.checklistPreenchido.findMany({
     where: {
@@ -108,7 +108,7 @@ async function despesasDeCampo(ctx: ContextoRelatorio): Promise<Omit<LinhaCustoR
     const antes = d.lancadaEm && chaveDiaBR(d.lancadaEm) === dia ? feitos.filter((c) => c.criadoEm <= d.lancadaEm!) : feitos;
     const c = (d.reembolsoConta ?? d.contaPagar)!, grupo = GRUPO_DA_CATEGORIA[d.categoria];
     return {
-      id: d.id, dia, veiculoId: d.atividade?.veiculoId ?? (antes.at(-1) ?? feitos[0])?.veiculoId ?? d.tecnico.veiculoId ?? null, grupo, descricao: d.descricao || ROTULO_CUSTO_VEICULO[grupo],
+      id: d.id, dia, veiculoId: d.veiculoId ?? d.atividade?.veiculoId ?? (antes.at(-1) ?? feitos[0])?.veiculoId ?? d.tecnico.veiculoId ?? null, grupo, descricao: d.descricao || ROTULO_CUSTO_VEICULO[grupo],
       colaborador: d.tecnico.nome, contaId: c.id, conta: c.numero, valor: centavos(d.valor),
     };
   });
