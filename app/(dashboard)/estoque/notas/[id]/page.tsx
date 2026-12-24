@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Barcode, CheckCircle2, FileText, Package, Tag, Undo2, Wallet } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
+import { DevolverNota } from "@/components/compras/devolver-nota";
+import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode, podeVerNotasRecebidas } from "@/lib/permissoes";
 import { MENSAGEM_SOMENTE_LEITURA } from "@/lib/acesso/somente-leitura";
@@ -19,8 +21,6 @@ import { COR_STATUS_NOTA, LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { ConciliacaoNota, type ItemConciliacao } from "@/components/compras/conciliacao-nota";
 import type { FinanceiroNota } from "@/components/compras/financeiro-nota";
 import { PedidoDaNota, type SugestaoPedidoTela } from "@/components/compras/pedido-da-nota";
-import { DevolverNota } from "@/components/compras/devolver-nota";
-import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
 import { DescartarNota } from "@/components/compras/descartar-nota";
 import { sugestoesDaNota, vinculosDaNota } from "@/lib/compras/conciliacao-server";
 import { PEDIDO_ABERTO_PARA_NF, type Avaliacao } from "@/lib/compras/conciliacao";
@@ -101,6 +101,12 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
         <p className="text-[11px] text-ink-subtle">Importada em {dataHoraBr(nota.criadoEm)}{nota.usuario && ` por ${nota.usuario.nome}`}{nota.lancadaEm && ` · lançada em ${dataHoraBr(nota.lancadaEm)}`}</p>
       </div>
 
+      {!!devolucao?.devolvido && (
+        <p className="flex items-center gap-2 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-devolvido-nota={devolucao.devolvido}>
+          <Undo2 className="w-4 h-4 shrink-0" aria-hidden /> Devolvido ao fornecedor: {formatarMoeda(devolucao.devolvido)}
+        </p>
+      )}
+
       {(cancelada || contaVinculada) && (
         <div className="flex items-start gap-2 rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" role="status" data-aviso-nota={cancelada ? "cancelada" : "vinculada"}>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
@@ -110,7 +116,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
       )}
 
       {lancada ? (
-        <Resultado nota={nota} devolvido={devolucao?.devolvido ?? 0} financeiroLigado={financeiroLigado} veContasPagar={veContasPagar} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
+        <Resultado nota={nota} financeiroLigado={financeiroLigado} veContasPagar={veContasPagar} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
           vinculos={vinculos} pedido={<PedidoDaNota notaId={nota.id} vinculos={vinculos} sugestoes={paraTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
       ) : gerencia ? (
         <ConciliacaoNota
@@ -262,7 +268,7 @@ async function avisosDeCusto(empresaId: string, nota: Nota) {
  * O pedido da nota só ganha a linha no cartão quando NÃO está no cartão Pedido de compra (o vinculado item a item já
  * aparece lá, com o link): sobra o pedido escolhido que não casou com nenhum item.
  */
-function Resultado({ nota, devolvido, financeiroLigado, veContasPagar, movs, avisos, vinculos, pedido }: { nota: Nota; devolvido: number; financeiroLigado: boolean; veContasPagar: boolean; movs: Awaited<ReturnType<typeof entradasDaNota>>; avisos: Awaited<ReturnType<typeof avisosDeCusto>>; vinculos: { pedidoId: string }[]; pedido: React.ReactNode }) {
+function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vinculos, pedido }: { nota: Nota; financeiroLigado: boolean; veContasPagar: boolean; movs: Awaited<ReturnType<typeof entradasDaNota>>; avisos: Awaited<ReturnType<typeof avisosDeCusto>>; vinculos: { pedidoId: string }[]; pedido: React.ReactNode }) {
   const convertidos = nota.itens.filter((i) => i.produto && (Number(i.fatorConversao) !== 1 || !mesmaUnidade(i.unidade, i.produto.unidade)));
   // fiscal da nota ≠ cadastro (o vazio já foi preenchido no lançamento; o que sobra é diferença — ficou o do cadastro)
   const divergenciasFiscais = nota.itens.flatMap((i) => {
@@ -282,11 +288,6 @@ function Resultado({ nota, devolvido, financeiroLigado, veContasPagar, movs, avi
       <p className="flex items-center gap-2 text-sm font-semibold text-success-700 bg-success-50 border border-success-200 rounded-lg px-3 py-2">
         <CheckCircle2 className="w-4 h-4" /> Nota lançada: {entradas === 1 ? "1 entrada" : `${entradas} entradas`} no estoque{financeiroLigado && (nota.contasPagar.length ? <> e {nota.contasPagar.length === 1 ? "1 conta" : `${nota.contasPagar.length} contas`} a pagar</> : ", sem conta a pagar")}.
       </p>
-      {devolvido > 0 && (
-        <p className="flex items-center gap-2 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-devolvido-nota={devolvido}>
-          <Undo2 className="w-4 h-4 shrink-0" aria-hidden /> Devolvido ao fornecedor: {formatarMoeda(devolvido)}
-        </p>
-      )}
       {convertidos.length > 0 && (
         <div className="text-xs text-primary-800 bg-primary-50 border border-primary-200 rounded-lg px-3 py-2 space-y-0.5" data-conversoes>
           {convertidos.map((i) => (
