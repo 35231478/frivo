@@ -191,6 +191,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
       onSalvo(r.item);
       const mes = imp?.ok && typeof d?.fim === "string" ? `&mes=${d.fim.slice(0, 7)}` : "";
       router.push(`/financeiro/contas-financeiras/${encodeURIComponent(String(r.item.id))}?aba=pendentes${imp?.ok ? mes : "&importar=1"}`);
+      router.refresh(); // o Voltar do navegador relê a lista
       return;
     }
     setSalvando(false);

@@ -11,6 +11,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }) }));
+
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: vi.fn() }));
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, Lock, LockOpen } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
@@ -130,6 +131,7 @@ function HistoricoDoFechamento({ situacao }: { situacao: SituacaoDoMes }) {
 
 /** Fechar mês e Reabrir mês, com a situação e quem fez */
 function SituacaoDoFechamento({ situacao, podeFechar, emAndamento, onMudou }: { situacao: SituacaoDoMes; podeFechar: boolean; emAndamento: boolean; onMudou: (s: SituacaoDoMes) => void }) {
+  const router = useRouter();
   const [aberta, setAberta] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -151,6 +153,7 @@ function SituacaoDoFechamento({ situacao, podeFechar, emAndamento, onMudou }: { 
       if (!r.ok) { setErro(d.erro ?? "Não foi possível gravar. Tente de novo."); return; }
       setAberta(false);
       toast(fechado ? `${rotuloMes(mes)} reaberto.` : `${rotuloMes(mes)} fechado.`);
+      router.refresh();
       onMudou(d.situacao);
     } catch {
       setErro("Sem conexão. Tente de novo.");

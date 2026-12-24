@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { Ban, CheckCircle2, Copy, Download, FileText, History, Mail, MessageCircle, PackageCheck, Pencil, RotateCcw, Unlink } from "lucide-react";
@@ -73,6 +74,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
   /** Na página do pedido o número já está no título */
   semNumero?: boolean;
 }) {
+  const router = useRouter();
   const [pedido, setPedido] = useState(inicial);
   const [editando, setEditando] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -94,6 +96,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
     const p: PedidoTela | null = await r.json().catch(() => null);
     if (!p?.id) return;
     setPedido(p);
+    router.refresh();
     onMudou?.(p);
   }
 
@@ -242,6 +245,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
               setEditando(false);
               const { mudancas, ...resto } = p;
               setPedido(resto);
+              router.refresh();
               onMudou?.(resto);
               toast(mudancas?.length ? "Pedido atualizado." : "Nada mudou.", mudancas?.length ? "sucesso" : "info");
             }}

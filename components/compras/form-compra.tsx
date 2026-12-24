@@ -223,7 +223,7 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
       for (const a of (r.avisos ?? []) as string[]) toast(a, "info");
       for (const f of falhas) toast(`O arquivo “${f.nome}” não foi anexado: ${f.erro}`, "erro");
       marcarFormularioSalvo();
-      if (telaCheia) telaCheia.voltar({ salvo: true }); else router.push("/compras/pedidos");
+      if (telaCheia) telaCheia.voltar({ salvo: true }); else { router.push("/compras/pedidos"); router.refresh(); }
     } catch { aba?.fechar(); erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 

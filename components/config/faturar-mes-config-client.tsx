@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_FATURAR_MES } from "@/lib/config/padroes";
 import { useState } from "react";
@@ -31,6 +32,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
   /** C-2: quem ligou e não pode mais (inativo ou sem Financeiro › Medições): a tela avisa e o Salvar passa para quem salvou */
   responsavelSemAcesso?: string | null;
 }) {
+  const router = useRouter();
   const [cfg, setCfg] = useState<Config>(inicial);
   const [salvando, setSalvando] = useState(false);
   const [assumiu, setAssumiu] = useState(false);
@@ -44,6 +46,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { toast(j.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(cfg.auto ? `Salvo. As faturas saem sozinhas no dia ${cfg.dia}.` : "Salvo.");
+      router.refresh();
       if (cfg.auto && responsavelSemAcesso) setAssumiu(true);
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }

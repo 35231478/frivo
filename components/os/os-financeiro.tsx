@@ -177,7 +177,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
           Quem não vê medições nem o fiscal não vê as notas */}
       {(pode("financeiro", "fiscal") || pode("financeiro", "medicoes")) && (
         <div className="border-t border-surface-linha pt-5">
-          <NotasFiscais osId={osId} origem="OS" avulsa={!temContrato} abrirEmissao={abrirNfse} onAbriu={onAbriuNfse} />
+          <NotasFiscais osId={osId} origem="OS" avulsa={!temContrato} abrirEmissao={abrirNfse} onAbriu={onAbriuNfse} recarregarQuando={medicoes.map((m) => m.status).join()} />
         </div>
       )}
 

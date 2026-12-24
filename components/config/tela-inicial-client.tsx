@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export function TelaInicialClient({ inicial, podeEditar, ocultas = [] }: {
   /** As telas de módulo desligado na empresa (o servidor calcula): não aparecem para escolher */
   ocultas?: string[];
 }) {
+  const router = useRouter();
   const [escolha, setEscolha] = useState<Escolha>(inicial);
   const [salvando, setSalvando] = useState(false);
   const [salvo, setSalvo] = useState<Escolha>(inicial);
@@ -32,6 +34,7 @@ export function TelaInicialClient({ inicial, podeEditar, ocultas = [] }: {
       if (!r.ok) { toast(await erroDaResposta(r, "Não foi possível salvar. Tente de novo."), "erro"); return; }
       setSalvo(escolha);
       toast("Tela inicial salva. Vale na próxima vez que cada pessoa entrar.");
+      router.refresh();
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");
     } finally { setSalvando(false); }

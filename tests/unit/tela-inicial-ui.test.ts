@@ -13,6 +13,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import { abasDoPerfil } from "@/lib/perfil/abas";
 
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }) }));
+
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const avisos = vi.hoisted(() => ({ toasts: [] as [string, string | undefined][] }));
 vi.mock("@/components/ui/avisos", () => ({ toast: (m: string, t?: string) => { avisos.toasts.push([m, t]); } }));

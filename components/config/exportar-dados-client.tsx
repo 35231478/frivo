@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DatabaseBackup, Download } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
@@ -35,6 +36,7 @@ function baixadoPor(e: ExportacaoTela): string | null {
  * fica pronta em segundo plano; a lista com a situação de cada uma, o link enquanto vale e quem baixou.
  */
 export function ExportarDadosClient({ inicial, usuarioId, confirmarCom }: { inicial: ExportacaoTela[]; usuarioId: string; confirmarCom: "senha" | "codigo" }) {
+  const router = useRouter();
   const [lista, setLista] = useState(inicial);
   const [parte, setParte] = useState<Parte>("tudo");
   const [fotos, setFotos] = useState(true);
@@ -77,6 +79,7 @@ export function ExportarDadosClient({ inicial, usuarioId, confirmarCom }: { inic
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível pedir a exportação. Tente de novo."); return; }
       await carregar();
+      router.refresh();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally {
@@ -122,7 +125,7 @@ export function ExportarDadosClient({ inicial, usuarioId, confirmarCom }: { inic
         <p className="text-xs text-ink-muted">O link para baixar vale {VALIDADE_DIAS} dias. Cada download fica registrado.</p>
       </div>
 
-      <ExportacaoCompleta confirmarCom={confirmarCom} ocupado={pedindo || andando} aoPedir={carregar} />
+      <ExportacaoCompleta confirmarCom={confirmarCom} ocupado={pedindo || andando} aoPedir={async () => { await carregar(); router.refresh(); }} />
 
       <div className="card p-0 overflow-hidden" data-exportar-historico>
         <p className="text-sm font-semibold text-ink px-4 pt-4 pb-2">Exportações</p>

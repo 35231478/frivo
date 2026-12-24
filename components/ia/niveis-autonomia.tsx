@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Select } from "@/components/ui/select";
 import { Dica } from "@/components/ui/dica";
@@ -15,6 +16,7 @@ import {
 export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
   inicial: MapaAutonomia; semTabela: boolean; mudancas?: { texto: string; detalhe: string }[];
 }) {
+  const router = useRouter();
   const [niveis, setNiveis] = useState(inicial);
   const [gravando, setGravando] = useState<TipoAutonomia | null>(null);
   const [erro, setErro] = useState<{ tipo: TipoAutonomia; texto: string } | null>(null);
@@ -30,6 +32,7 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
       const j = await r.json().catch(() => null) as { niveis?: MapaAutonomia; erro?: string } | null;
       if (!r.ok || !j?.niveis) throw new Error(j?.erro ?? "Não foi possível gravar agora. Tente de novo.");
       setNiveis(j.niveis);
+      router.refresh();
     } catch (e) {
       setNiveis(antes);
       setErro({ tipo, texto: e instanceof Error ? e.message : "Não foi possível gravar agora. Tente de novo." });

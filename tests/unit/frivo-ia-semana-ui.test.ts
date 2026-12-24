@@ -15,6 +15,8 @@ import { NiveisAutonomia } from "@/components/ia/niveis-autonomia";
 import { MAPA_PADRAO, TIPOS_AUTONOMIA } from "@/lib/ia/autonomia";
 import type { CartaoSemana } from "@/lib/ia/semana";
 
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }) }));
+
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 const cartao = (c: Partial<CartaoSemana> & Pick<CartaoSemana, "id" | "titulo" | "numero">): CartaoSemana => ({

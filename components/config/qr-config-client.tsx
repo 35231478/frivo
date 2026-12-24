@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ const SEM_CONTATO: ContatoQr = { whatsapp: "", site: "" };
  * gerenciar grava (o servidor recusa de qualquer jeito); sem ela, tudo fica travado e sem o botão Salvar.
  */
 export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inicial: QrConfig; contatoEmpresa?: ContatoQr }) {
+  const router = useRouter();
   const podeEditar = usePodeGerenciarConfig();
   const [cfg, setCfg] = useState<QrConfig>(inicial);
   const [salvando, setSalvando] = useState(false);
@@ -41,6 +43,7 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
       });
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast("Configurações do QR Code salvas.");
+      router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 

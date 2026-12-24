@@ -118,7 +118,7 @@ export function EditorRelatorio({ campos, receita, padrao, personalizado, nome }
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
       toast(MSG_PERSONALIZADO.excluido);
-      router.push("/financeiro/relatorios?aba=personalizados");
+      router.push("/financeiro/relatorios?aba=personalizados"); router.refresh();
     } catch { toast(SEM_CONEXAO, "erro"); }
   }
 

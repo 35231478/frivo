@@ -81,6 +81,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
       if (!r.ok || !d.id) { aoErro(d.erro ?? "Não foi possível faturar. Tente de novo."); return false; }
       avisarFaturado(d);
       router.push(hrefEmitirFatura(d.id));
+      router.refresh(); // sem reler, o Voltar do navegador mostrava a origem ainda "A faturar", com o botão ativo
       return true;
     } catch {
       aoErro("Sem conexão. Tente de novo.");
