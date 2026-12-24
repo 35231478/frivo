@@ -29,11 +29,11 @@ export interface AlvoReabertura {
  */
 export async function alvoDaReabertura(osId: string, empresaId: string, atividadeId?: string | null): Promise<AlvoReabertura | { erro: string; status: number }> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, status: true, statusManual: true } });
-  if (!os) return { erro: "Não encontrado", status: 404 };
+  if (!os) return { erro: "Registro não encontrado. Atualize a página.", status: 404 };
   const sel = { id: true, titulo: true, status: true, iniciadaEm: true, concluidaEm: true } as const;
   if (atividadeId) {
     const atividade = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: osId, empresaId }, select: sel });
-    if (!atividade) return { erro: "Não encontrado", status: 404 };
+    if (!atividade) return { erro: "Registro não encontrado. Atualize a página.", status: 404 };
     if (atividade.status !== "CONCLUIDA") return { erro: MSG_ATIVIDADE_NAO_CONCLUIDA, status: 409 };
     return { os, atividade };
   }

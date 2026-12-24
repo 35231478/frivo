@@ -25,6 +25,7 @@ import {
 import type { PlanoTela } from "@/lib/projetos/recebimento-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
 import { chaveHojeBR } from "@/lib/fuso";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface LinhaEd { chave: string; id: string | null; tipo: TipoLinha; vencimento: string; valor: string; contas: PlanoTela["linhas"][number]["contas"]; travada: string | null }
 let seq = 0;
@@ -47,6 +48,7 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
   const podeEditar = podeEditarObra && pode("projetos", "medicoes") && temFinanceiro;
   const base = `/api/projetos/${projeto.id}/plano-recebimento`;
   const [dados, setDados] = useState<PlanoTela | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [plano, setPlano] = useState<Plano | "">("");
   const [faturamento, setFaturamento] = useState<Faturamento>("SERVICO");
   const [divisaoTipo, setDivisaoTipo] = useState<Divisao>("PERCENTUAL");
@@ -67,8 +69,9 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
     setSujo(false);
   }, []);
   const carregar = useCallback(async () => {
+    setFalhou(false);
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) aplicar(await r.json());
+    if (r?.ok) aplicar(await r.json()); else setFalhou(true);
   }, [base, aplicar]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -118,7 +121,7 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
         body: JSON.stringify({ plano, faturamento, divisaoTipo: forma.divisaoTipo, divisaoMateriais: faturamento === "SEPARADO" ? divisao : null, recebimentoObs: obs || null, linhas: linhas.map((l) => ({ id: l.id, tipo: l.tipo, vencimento: l.vencimento, valor: l.valor })) }),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o plano."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o plano. Tente de novo."); return; }
       aplicar(d); toast("Plano de recebimento salvo."); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
@@ -144,7 +147,7 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
       </section>
       <section className="card p-4 lg:col-span-2" data-bloco-recebimento>
         <h2 className="text-sm font-semibold text-ink mb-3">Plano de recebimento</h2>
-        {!dados ? <p className="text-sm text-ink-muted">Carregando…</p> : (
+        {falhou && !dados ? <ErroAoCarregar compacto oque="o plano de recebimento" onTentar={() => void carregar()} /> : !dados ? <p className="text-sm text-ink-muted">Carregando…</p> : (
           <ErrosDoFormulario valor={erros}>
             <div ref={erros.ref} className="space-y-4">
               {erros.temErros && <ResumoDeErros />}
@@ -195,7 +198,7 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
                         </div>
                       );
                     })}
-                    {!linhas.length && <p className="py-2 text-sm text-ink-muted border-t border-surface-border/60" data-sem-linhas>Nenhuma linha</p>}
+                    {!linhas.length && <PrimeiraVez compacto frase="Nenhuma linha." data-sem-linhas />}
                     <div className="flex justify-between sm:grid sm:grid-cols-[8rem_10rem_9rem_1fr_2rem] gap-2 border-t border-surface-border py-1.5">
                       <span className="text-ink-muted sm:col-span-2">Total</span><span className="text-right font-semibold tabular-nums" data-total-plano>{reais(total)}</span>
                     </div>

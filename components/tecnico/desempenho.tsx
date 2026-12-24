@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
@@ -14,6 +14,8 @@ import {
   ROTULO_METRICA, ROTULO_PENALIDADE, ROTULO_SITUACAO, competenciaAtual, formatarEscore, rotuloCompetencia, type SituacaoPenalidade, type TipoPenalidade,
 } from "@/lib/desempenho/regras";
 import type { FichaDoColaborador } from "@/lib/desempenho/servidor";
+import { CARTAO } from "@/components/tecnico/grade";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** A18: o estado da penalidade em ponto e texto (sem pílula); só o que conta é vermelho */
 const TOM_SITUACAO: Record<SituacaoPenalidade, TomLinha> = { A_REVISAR: "neutra", CONTA: "atrasada", NAO_CONTA: "a-fazer" };
@@ -39,7 +41,7 @@ export function DesempenhoTecnico() {
     buscarComPrazo(`/api/tecnico/desempenho?mes=${mes}`).then(async (r) => {
       const d = await r.json().catch(() => null);
       if (!vivo) return;
-      if (!r.ok || !d) { setErro("Não foi possível carregar o desempenho."); return; }
+      if (!r.ok || !d) { setErro("Não foi possível carregar o desempenho. Tente de novo."); return; }
       setDados(d);
     }).catch(() => { if (vivo) setErro("Sem sinal. O desempenho aparece quando o sinal voltar."); });
     return () => { vivo = false; };
@@ -52,19 +54,11 @@ export function DesempenhoTecnico() {
         <SeletorDeMes mes={mes} aoMudar={setMes} max={mesAtual} />
       </div>
       {erro ? (
-        <div role="alert" className="rounded-card border border-surface-border bg-white text-sm text-ink-muted px-4 py-6 text-center space-y-2">
-          <p data-erro-desempenho>{erro}</p>
-          <button type="button" onClick={() => setTentativa((n) => n + 1)} data-tentar-desempenho
-            className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target">
-            <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
-          </button>
-        </div>
+        <div className={CARTAO}><ErroAoCarregar onde="app" oque="o desempenho" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} data-erro-desempenho /></div>
       )
         : !dados ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>
         : !dados.ficha ? (
-          <p className="rounded-card border border-surface-border bg-white text-sm text-ink-muted px-4 py-8 text-center" data-nao-participa>
-            Sem desempenho em {rotuloCompetencia(mes)}.
-          </p>
+          <div className={CARTAO}><PrimeiraVez frase={`Sem desempenho em ${rotuloCompetencia(mes)}.`} data-nao-participa /></div>
         ) : <Ficha ficha={dados.ficha} />}
     </div>
   );

@@ -20,7 +20,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = guard.session.user!.empresaId;
   if (!(await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true } })))
-    return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   const formularios = await formulariosDaOs(empresaId, id, filtroEscopo(escopoDaSessao(guard.session)));
   return NextResponse.json({ formularios });
 }

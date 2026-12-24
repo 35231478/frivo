@@ -15,6 +15,7 @@ import {
   ROTULO_TIPO_VINCULO, filtrarVinculos, nomeDaOs, tiposDeVinculo, vinculosDaOs,
   type OsLigada, type OsParaVinculos, type TipoVinculo,
 } from "@/lib/os/ficha/vinculos-field";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * OS IGUAL AO FIELD, PARTE 4: a aba Vínculos. No topo, "Filtrar por" e "Adicionar vínculo"; embaixo, uma linha por
@@ -46,15 +47,17 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
   const temOrcamentos = useModulos().tem("orcamentos");
   // O orçamento tem valor: a mesma regra do cartão Orçamentos (e a rota confere)
   const podeOrcamento = podeEditar && pode("orcamentos", "visualizar") && temOrcamentos;
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     if (ligadasIniciais) return;
     let vivo = true;
-    fetch(`/api/ordens/${osId}/vinculos`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    fetch(`/api/ordens/${osId}/vinculos`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
       if (vivo && d?.ligadas) setLigadas(d.ligadas);
-    }).catch(() => null).finally(() => vivo && setCarregando(false));
+    }).catch(() => { if (vivo) setFalhou(true); }).finally(() => vivo && setCarregando(false));
     return () => { vivo = false; };
-  }, [osId, ligadasIniciais]);
+  }, [osId, ligadasIniciais, tentativa]);
 
   const lista = useMemo(() => vinculosDaOs(os, ligadas), [os, ligadas]);
   const tipos = useMemo(() => tiposDeVinculo(lista), [lista]);
@@ -66,7 +69,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
   async function ligar(outra: OsAchada) {
     const r = await fetch(`/api/ordens/${osId}/vinculos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vinculadaId: outra.id }) });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { toast(d?.erro ?? "Não foi possível vincular.", "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? "Não foi possível vincular. Tente de novo.", "erro"); return; }
     setLigadas((l) => [...l, d.ligada]);
     setAdicionando(false);
     toast(`OS ${outra.numero} vinculada.`);
@@ -74,7 +77,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
 
   async function ligarOrcamento(o: OrcamentoLivre) {
     const r = await fetch(`/api/ordens/${osId}/orcamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orcamentoId: o.id }) }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível vincular o orçamento.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível vincular o orçamento. Tente de novo.", "erro"); return; }
     setAdicionando(false);
     toast(`Orçamento ${o.codigo} vinculado.`);
     router.refresh();
@@ -84,7 +87,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
     const ok = await confirmar({ titulo: "Remover vínculo?", mensagem: `${nome} deixa de aparecer nos vínculos desta OS (e esta OS, nos dela).`, confirmarTexto: "Remover", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/ordens/${osId}/vinculos?vinculoId=${encodeURIComponent(vinculoId)}`, { method: "DELETE" });
-    if (!r.ok) { toast("Não foi possível remover o vínculo.", "erro"); return; }
+    if (!r.ok) { toast("Não foi possível remover o vínculo. Tente de novo.", "erro"); return; }
     setLigadas((l) => l.filter((x) => x.vinculoId !== vinculoId));
   }
 
@@ -108,15 +111,11 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
 
       {carregando ? (
         <p className="text-sm text-ink-muted py-6 text-center">Carregando…</p>
+      ) : falhou ? (
+        <ErroAoCarregar oque="os vínculos" onTentar={() => { setFalhou(false); setCarregando(true); setTentativa((n) => n + 1); }} />
       ) : visiveis.length === 0 ? (
-        <div className="flex flex-col items-center text-center gap-2 py-8" data-vinculos-vazio>
-          <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center" aria-hidden><Link2 className="w-5 h-5 text-ink-muted" /></span>
-          <p className="text-sm font-medium text-ink">Nenhum vínculo.</p>
-          <p className="text-xs text-ink-muted">Outras OS e orçamentos ligados a esta OS aparecem aqui.</p>
-          {podeEditar && !adicionando && (
-            <Button type="button" size="sm" className="mt-2" onClick={() => setAdicionando(true)} data-adicionar-vinculo>Adicionar vínculo <Plus className="w-4 h-4" /></Button>
-          )}
-        </div>
+        <PrimeiraVez zero frase="Nenhum vínculo nesta OS."
+          acao={podeEditar && !adicionando && <Button type="button" size="sm" onClick={() => setAdicionando(true)} data-adicionar-vinculo>Adicionar vínculo <Plus className="w-4 h-4" /></Button>} data-vinculos-vazio />
       ) : (
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-vinculos>
           {visiveis.map((v) => {
@@ -206,16 +205,18 @@ function EscolherOrcamento({ osId, onEscolher }: { osId: string; onEscolher: (o:
 function BuscarOs({ osId, jaLigadas, onEscolher }: { osId: string; jaLigadas: string[]; onEscolher: (o: OsAchada) => void }) {
   const [busca, setBusca] = useState("");
   const [opcoes, setOpcoes] = useState<OsAchada[] | null>(null);
+  const [falhouBusca, setFalhouBusca] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     const q = busca.trim();
     if (q.length < 2) { setOpcoes(null); return; }
     let vivo = true;
     const t = setTimeout(() => {
-      fetch(`/api/ordens/${osId}/vinculos?buscar=${encodeURIComponent(q)}`).then((r) => (r.ok ? r.json() : null))
-        .then((d) => { if (vivo) setOpcoes(d?.opcoes ?? []); }).catch(() => vivo && setOpcoes([]));
+      fetch(`/api/ordens/${osId}/vinculos?buscar=${encodeURIComponent(q)}`).then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d) => { if (vivo) { setOpcoes(d?.opcoes ?? []); setFalhouBusca(false); } }).catch(() => { if (vivo) { setOpcoes([]); setFalhouBusca(true); } });
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
-  }, [busca, osId]);
+  }, [busca, osId, tentativa]);
   const livres = (opcoes ?? []).filter((o) => !jaLigadas.includes(o.id));
 
   return (
@@ -224,7 +225,7 @@ function BuscarOs({ osId, jaLigadas, onEscolher }: { osId: string; jaLigadas: st
           <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
           <Input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Número da OS, cliente ou descrição" aria-label="Pesquisar a OS para vincular" className="pl-9" />
         </div>
-      {opcoes && livres.length === 0 && <p className="text-xs text-ink-muted px-1">Nenhuma OS encontrada.</p>}
+      {opcoes && livres.length === 0 && (falhouBusca ? <ErroAoCarregar compacto oque="as OS" onTentar={() => setTentativa((n) => n + 1)} /> : <SemResultado compacto busca={busca.trim()} onLimpar={() => setBusca("")} />)}
       {livres.length > 0 && (
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden bg-white">
           {livres.map((o) => (

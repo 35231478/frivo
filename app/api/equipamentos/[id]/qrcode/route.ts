@@ -34,16 +34,16 @@ export async function POST(req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     include: { qrcode: { select: { id: true } } },
   });
-  if (!equip) return NextResponse.json({ erro: "Equipamento não encontrado" }, { status: 404 });
+  if (!equip) return NextResponse.json({ erro: "Equipamento não encontrado. Atualize a página." }, { status: 404 });
   if (equip.qrcode) return NextResponse.json({ erro: "Equipamento já possui um QR Code vinculado." }, { status: 400 });
 
   const parsed = postSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
 
   // Vincular um QR existente
   if (parsed.data.qrcodeId) {
     const qr = await prisma.qrcode.findFirst({ where: { id: parsed.data.qrcodeId, empresaId } });
-    if (!qr) return NextResponse.json({ erro: "QR Code inválido" }, { status: 400 });
+    if (!qr) return NextResponse.json({ erro: "QR Code inválido. Atualize a página e tente de novo." }, { status: 400 });
     // As mesmas regras da tela QR Codes (lib/qrcodes/regras): etiqueta cancelada nunca volta a ser vinculada
     if (qr.canceladoEm) return NextResponse.json({ erro: `${MSG_QR_CANCELADO(qr.codigo)} Cancelamento não se desfaz.` }, { status: 400 });
     if (qr.equipamentoId) return NextResponse.json({ erro: MSG_QR_JA_VINCULADO }, { status: 400 });

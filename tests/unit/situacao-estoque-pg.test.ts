@@ -112,7 +112,7 @@ describe.skipIf(!URL_PG)("Situação de estoque (PostgreSQL real)", () => {
 
   it("tudo ou nada: o saldo que mudou enquanto a lista estava aberta recusa a edição inteira, com o nome do produto", async () => {
     const r = await editar({ itens: [{ produtoId: "a", visto: 12, saldo: 1 }, { produtoId: "b", visto: 9, saldo: 1 }] });
-    expect(r).toEqual({ status: 400, corpo: { erro: "Fita: o saldo mudou para 12 un. Conferir a lista e editar de novo." } });
+    expect(r).toEqual({ status: 400, corpo: { erro: "Fita: o saldo mudou para 12 un. Confira a lista e edite de novo." } });
     expect([await saldo("a"), await saldo("b")]).toEqual([12, 12]);
   });
 

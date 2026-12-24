@@ -7,6 +7,7 @@ import type { ParamsUrl } from "@/lib/listagem";
 import { Dica } from "@/components/ui/dica";
 import { PaginacaoUrl } from "@/components/listagem/lista-url";
 import { TabelaCumprimento } from "@/components/prazos/tabela-cumprimento";
+import { SemResultado } from "@/components/ui/sem-dado";
 import { AJUDA_PRAZO, comViolacao, LEGENDA_ESTADO, medidos, PRAZOS, ROTULO_SITUACAO_PRAZO, SITUACOES_A_PARTE, SITUACOES_CARTAO, textoDaContagem, textoPercentual, type PrazoRelatado, type SituacaoPrazoRelatado } from "@/lib/prazos/cumprimento";
 import { hrefLista, hrefPdfDoCliente } from "@/lib/relatorios-operacional/abas";
 import type { PainelPrazos } from "@/lib/relatorios-operacional/prazos-server";
@@ -101,7 +102,7 @@ export function AbaPrazos({ painel, sp, abreOs, podeExportar, porPagina }: { pai
           <p className="text-xs text-ink-muted tabular-nums" data-contador>{n(total)} OS{semPrazo > 0 && ` · ${n(semPrazo)} sem prazo definido`}</p>
         </div>
         {total === 0
-          ? <p className="py-10 text-center text-sm text-ink-muted" data-lista-vazia>{semPrazo > 0 ? "Nenhuma OS do período tem prazo definido." : "Nenhuma OS aberta no período."}</p>
+          ? <SemResultado periodo frase={semPrazo > 0 ? "Nenhuma OS do período tem prazo definido." : "Nenhuma OS aberta no período."} />
           : (
             <>
               <TabelaCumprimento linhas={painel.linhas} abreOs={abreOs} />

@@ -126,7 +126,7 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
     try {
       const res = await fetch(`/api/ordens/${x.os.id}/aceite/enviar`, { method: "POST" });
       const d: PedidoDeAceite & { erro?: string } = await res.json().catch(() => ({}));
-      if (!res.ok) { aba.fechar(); toast(d.erro ?? "Não foi possível enviar o link.", "erro"); return; }
+      if (!res.ok) { aba.fechar(); toast(d.erro ?? "Não foi possível enviar o link. Tente de novo.", "erro"); return; }
       if (d.whatsappUrl) aba.ir(d.whatsappUrl); else aba.fechar();
       const recado = d.whatsappUrl || d.emailEnviado
         ? recadoDoPedido({ whatsapp: !!d.whatsappUrl, emailEnviado: d.emailEnviado, emailPara: d.emailPara, erroEmail: d.erroEmail })

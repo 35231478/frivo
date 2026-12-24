@@ -14,7 +14,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const s = await situacaoDoPedido(guard.session.user.empresaId, id);
-  if (!s) return NextResponse.json({ erro: "Veículo não encontrado." }, { status: 404 });
+  if (!s) return NextResponse.json({ erro: "Veículo não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(s, { headers: { "Cache-Control": "private, no-store" } });
 }
 

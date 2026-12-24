@@ -115,8 +115,8 @@ describe("Equipamentos do portal", () => {
   it("sem equipamento: o estado vazio com o nome da empresa", async () => {
     const { EquipamentosPortal } = await import("@/components/portal/equipamentos-portal");
     await montar(createElement(EquipamentosPortal, { equipamentos: [], empresaNome: "Clima Fictício" }));
-    expect(txt($("[data-portal-vazio]"))).toContain("Nenhum equipamento cadastrado");
-    expect(txt($("[data-portal-vazio]"))).toContain("Clima Fictício");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum equipamento cadastrado");
+    expect(txt($("[data-lista-vazia]"))).toContain("Clima Fictício");
   });
 
   it("a foto sem endereço (ou que falha) vira o marcador, no único componente da foto", async () => {

@@ -41,7 +41,7 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
     try {
       const r = await fetch("/api/veiculos/responsavel-como-padrao", { method: "POST" });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível preencher.", "erro"); return; }
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível preencher. Tente de novo.", "erro"); return; }
       setSugestao(d.sugestao);
       toast(d.aplicados.length === 1 ? `Veículo padrão preenchido: ${d.aplicados[0]}.` : `Veículo padrão preenchido para ${d.aplicados.length} colaboradores.`);
       router.refresh();

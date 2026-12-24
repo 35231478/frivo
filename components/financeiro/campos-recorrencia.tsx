@@ -15,6 +15,7 @@ import {
   ATALHOS_REPETICAO, MAX_DIA, MAX_OCORRENCIAS, MIN_DIA, MSG_TERMINO_INVALIDO, PASSO_MAX, PERSONALIZAR, atalhoDaRegra, ocorrenciasValidas,
   previaDaRegra, textoRepeticao, type FormRecorrencia,
 } from "@/lib/financeiro/conta-pagar-recorrencia";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const AJUDA_REPETICAO = "A repetição fica dentro da própria conta: ligando aqui, o sistema abre uma conta a pagar por mês (ou no intervalo escolhido), cada uma independente. Pagar, ajustar ou cancelar uma não mexe nas outras, e o ajuste de uma conta já aberta pergunta se vale só para ela ou daqui para a frente.";
 const AJUDA_PREVIA = `São as contas que vão nascer com esta regra, todas de uma vez. A repetição sempre termina: até ${MAX_OCORRENCIAS} ocorrências.`;
@@ -139,7 +140,7 @@ export function CamposRecorrencia({ valor: f, onChange, anoBase, descricao, valo
         {previaAberta && (
           <div className="border-t border-surface-border max-h-64 overflow-y-auto">
             {previa.length === 0 ? (
-              <p className="px-4 py-4 text-sm text-ink-subtle" data-previa-vazia>Nenhuma ocorrência com esta regra.</p>
+              <PrimeiraVez compacto frase="Nenhuma ocorrência com esta regra." texto="Ajuste o intervalo ou o término." data-previa-vazia />
             ) : (
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-surface-alt/80 backdrop-blur">

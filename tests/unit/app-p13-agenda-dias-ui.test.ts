@@ -247,7 +247,7 @@ describe("P-13: Agenda com 'Ver mais 14 dias' e 'Dias anteriores'", () => {
     osPorDia = { 0: ["aHoje"] };
     await abrirAgenda();
     await clicar($("[data-ver-dias-anteriores]"));
-    expect($("[data-anteriores-vazio]")!.textContent).toBe("Nenhuma OS nos 7 dias anteriores");
+    expect($("[data-anteriores-vazio]")!.textContent).toBe("Nenhuma OS nos 7 dias anteriores.");
   });
 
   it("sem sinal e nada guardado: 'Ver mais' e 'Dias anteriores' mostram o aviso de sempre; com sinal, 'Tentar de novo' traz", async () => {
@@ -412,7 +412,7 @@ describe("Agenda na direção A: a semana no topo, hoje em destaque e os dias se
   it("sem nenhuma OS no período: fica o 'Nenhuma OS agendada' (sem as linhas 'Sem OS')", async () => {
     osPorDia = {};
     await abrirAgenda();
-    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada");
+    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada.");
     expect($("[data-dia-vazio]")).toBeNull();
     expect($("[data-faixa-semana]")).not.toBeNull();
   });

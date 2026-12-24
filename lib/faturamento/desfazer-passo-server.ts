@@ -29,7 +29,7 @@ export async function desfazerPasso(empresaId: string, id: string, acao: AcaoDes
   return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: cobrancasDaMedicao(id) }, async () => {
     await travarMedicaoComCobrancas(tx, id);
     const m = await tx.medicao.findFirst({ where: { id, empresaId }, select: { status: true, avulsa: true } });
-    if (!m) return { erro: "Fatura não encontrada." };
+    if (!m) return { erro: "Fatura não encontrada. Atualize a página." };
     const erro = motivoNaoDesfazer(acao, { status: m.status, ...(await fatos(tx, id)) });
     if (erro) return { erro };
     if (acao === "VOLTAR_RASCUNHO") {

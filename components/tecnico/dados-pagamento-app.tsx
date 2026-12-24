@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { CARTAO } from "@/components/tecnico/grade";
 import { Dica } from "@/components/ui/dica";
 import { irPara } from "@/components/tecnico/contexto";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn } from "@/lib/utils";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** g4-37: o porquê, no (i) (vale para o reembolso e para a comissão) */
 export const DICA_DADOS_PAGAMENTO = "Para onde vão o reembolso das despesas e a comissão. Para mudar, fale com o escritório.";
@@ -44,13 +45,7 @@ export function DadosPagamentoApp({ aoCarregar, comFalar = !aoCarregar }: {
     <section className={cn(CARTAO, "p-4 space-y-2")} data-dados-pagamento-app>
       {estado.carregando ? <Loader2 className="w-4 h-4 animate-spin text-ink-subtle" aria-label="Carregando" />
         : estado.erro ? (
-          <>
-            <p className="text-sm text-ink-muted" data-dados-pagamento-erro>Sem sinal.</p>
-            <button type="button" onClick={() => setTentativa((n) => n + 1)} data-tentar-pagamento
-              className="-ml-1 text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
-              <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
-            </button>
-          </>
+          <ErroAoCarregar compacto onde="app" oque="os dados de pagamento" motivo="Sem sinal." onTentar={() => setTentativa((n) => n + 1)} data-dados-pagamento-erro />
         )
         : estado.resumo ? (
           <div className="flex items-start gap-2">

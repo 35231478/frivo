@@ -48,7 +48,7 @@ export function AceitePublico({ token, rotulo, nomeSugerido, pedirAvaliacao = fa
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        setErro(d.erro ?? "Não foi possível registrar a confirmação.");
+        setErro(d.erro ?? "Não foi possível registrar a confirmação. Tente de novo.");
         if (res.status === 409) router.refresh(); // já confirmado (ou OS reaberta): a página mostra o que vale
         return;
       }

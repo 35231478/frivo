@@ -44,7 +44,7 @@ export async function acharRelatorios(pedido: string, ctx: ContextoIA, cliente?:
     const o = opcaoDoPedido(id, pedido, grupos, agora);
     return o ? [o] : [];
   } catch (e) {
-    const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento.", 502);
+    const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento. Tente de novo em alguns minutos.", 502);
     await registrarUso({ ctx, pergunta: pedido, erro: erro.message, duracaoMs: Date.now() - inicio, origem: "relatorio" });
     throw erro;
   }

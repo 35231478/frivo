@@ -35,7 +35,7 @@ export function ExportacaoCompleta({ confirmarCom, ocupado, aoPedir }: { confirm
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ parte: PARTE_COMPLETA, comFotos: fotos, confirmacao }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setConfirmacao(""); erros.erroDaApi(d, "Não foi possível pedir a exportação."); return; }
+      if (!r.ok) { setConfirmacao(""); erros.erroDaApi(d, "Não foi possível pedir a exportação. Tente de novo."); return; }
       fechar();
       await aoPedir();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }

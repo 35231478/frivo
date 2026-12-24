@@ -8,14 +8,14 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Boxes, Code2, ExternalLink, History, Info, Loader2, Minus, Plus } from "lucide-react";
+import { Boxes, Code2, ExternalLink, Info, Loader2, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { erroDaResposta } from "@/components/config/permissao-config";
 import { cn, formatarData } from "@/lib/utils";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 async function lerLista<T>(url: string, reserva: string): Promise<T[]> {
   const r = await fetch(url).catch(() => null);
@@ -58,9 +58,9 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     let cancelado = false;
     setVinculos(null); setErro("");
     Promise.all([
-      lerLista<Vinculo>(`/api/formularios/${formId}/vinculos`, "Não foi possível carregar os vínculos."),
-      lerLista<Tipo>("/api/tipos-equipamento", "Não foi possível carregar os tipos de equipamento."),
-      lerLista<Tipo>("/api/tipos-os", "Não foi possível carregar os tipos de OS."),
+      lerLista<Vinculo>(`/api/formularios/${formId}/vinculos`, "Não foi possível carregar os vínculos. Tente de novo."),
+      lerLista<Tipo>("/api/tipos-equipamento", "Não foi possível carregar os tipos de equipamento. Tente de novo."),
+      lerLista<Tipo>("/api/tipos-os", "Não foi possível carregar os tipos de OS. Tente de novo."),
     ])
       .then(([v, te, to]) => { if (!cancelado) { setVinculos(v); setTiposEq(te); setTiposOs(to); } })
       .catch((e: Error) => { if (!cancelado) setErro(e.message); });
@@ -71,7 +71,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
   const eqAtivos = useMemo(() => tiposEq.filter((t) => t.ativo !== false), [tiposEq]);
   const osAtivos = useMemo(() => tiposOs.filter((t) => t.ativo !== false), [tiposOs]);
 
-  if (erro) return <ErroAoCarregar mensagem={erro} onTentar={() => setTentativa((n) => n + 1)} />;
+  if (erro) return <ErroAoCarregar oque="os vínculos" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} />;
   if (vinculos === null) return <Carregando texto="Carregando vínculos…" />;
 
   const url = (v: Pick<Vinculo, "tipoEquipamento">, id?: string) => `/api/tipos-equipamento/${v.tipoEquipamento.id}/formularios${id ? `/${id}` : ""}`;
@@ -86,7 +86,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     setGravando(null);
     if (!r?.ok) {
       setVinculos((l) => (l ?? []).map((x) => (x.id === v.id ? v : x)));
-      toast(r ? await erroDaResposta(r, "Não foi possível alterar o vínculo.") : "Sem conexão. Tente de novo.", "erro");
+      toast(r ? await erroDaResposta(r, "Não foi possível alterar o vínculo. Tente de novo.") : "Sem conexão. Tente de novo.", "erro");
       return false;
     }
     const m = await r.json();
@@ -107,7 +107,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     setGravando(v.id);
     const r = await fetch(url(v, v.id), { method: "DELETE" }).catch(() => null);
     setGravando(null);
-    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível desvincular.") : "Sem conexão. Tente de novo.", "erro"); return; }
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível desvincular. Tente de novo.") : "Sem conexão. Tente de novo.", "erro"); return; }
     setVinculos((l) => (l ?? []).filter((x) => x.id !== v.id));
     toast("Tipo de equipamento desvinculado.");
   }
@@ -120,7 +120,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
       body: JSON.stringify({ formularioTemplateId: formId, tipoOsId: novo.tipoOsId }),
     }).catch(() => null);
     setGravando(null);
-    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível vincular.") : "Sem conexão. Tente de novo.", "erro"); return; }
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível vincular. Tente de novo.") : "Sem conexão. Tente de novo.", "erro"); return; }
     const m = await r.json();
     const te = tiposEq.find((t) => t.id === novo.tipoEquipamentoId)!;
     setVinculos((l) => [...(l ?? []), { id: m.id, tipoEquipamento: { id: te.id, nome: te.nome }, tipoOs: m.tipoOs, obrigatorioConcluir: m.obrigatorioConcluir, obrigatorioImpedimento: m.obrigatorioImpedimento }]
@@ -173,10 +173,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
       )}
 
       {vinculos.length === 0 ? (
-        <div className="text-center py-8 border border-dashed border-surface-border rounded-card" data-sem-vinculos>
-          <Boxes className="w-6 h-6 text-ink-subtle mx-auto mb-2" aria-hidden />
-          <p className="text-sm text-ink-muted">Nenhum tipo de equipamento vinculado.</p>
-        </div>
+        <PrimeiraVez compacto icone={Boxes} frase="Nenhum tipo de equipamento vinculado." data-sem-vinculos />
       ) : (
         <>
           {/* Desktop: tabela como no Field */}
@@ -296,7 +293,7 @@ function Alteracoes({ formId }: { formId: string }) {
   useEffect(() => {
     let cancelado = false;
     setItens(null); setErro("");
-    lerLista<Alteracao>(`/api/formularios/${formId}/alteracoes`, "Não foi possível carregar o histórico.")
+    lerLista<Alteracao>(`/api/formularios/${formId}/alteracoes`, "Não foi possível carregar o histórico. Tente de novo.")
       .then((d) => { if (!cancelado) setItens(d); })
       .catch((e: Error) => { if (!cancelado) setErro(e.message); });
     return () => { cancelado = true; };
@@ -311,14 +308,11 @@ function Alteracoes({ formId }: { formId: string }) {
     return [...m];
   }, [itens]);
 
-  if (erro) return <ErroAoCarregar mensagem={erro} onTentar={() => setTentativa((n) => n + 1)} />;
+  if (erro) return <ErroAoCarregar oque="as alterações" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} />;
   if (itens === null) return <Carregando texto="Carregando histórico…" />;
   if (itens.length === 0) {
     return (
-      <div className="text-center py-8 border border-dashed border-surface-border rounded-card" data-sem-alteracoes>
-        <History className="w-6 h-6 text-ink-subtle mx-auto mb-2" aria-hidden />
-        <p className="text-sm text-ink-muted">Nenhuma alteração registrada.</p>
-      </div>
+      <PrimeiraVez compacto frase="Nenhuma alteração registrada." data-sem-alteracoes />
     );
   }
   const alternar = (id: string) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -383,20 +377,17 @@ function Preenchimentos({ formId }: { formId: string }) {
   useEffect(() => {
     let cancelado = false;
     setSessoes(null); setErro("");
-    lerLista<Preenchimento>(`/api/formularios/${formId}/historico`, "Não foi possível carregar os preenchimentos.")
+    lerLista<Preenchimento>(`/api/formularios/${formId}/historico`, "Não foi possível carregar os preenchimentos. Tente de novo.")
       .then((d) => { if (!cancelado) setSessoes(d); })
       .catch((e: Error) => { if (!cancelado) setErro(e.message); });
     return () => { cancelado = true; };
   }, [formId, tentativa]);
 
-  if (erro) return <ErroAoCarregar mensagem={erro} onTentar={() => setTentativa((n) => n + 1)} />;
+  if (erro) return <ErroAoCarregar oque="os preenchimentos" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} />;
   if (sessoes === null) return <Carregando texto="Carregando preenchimentos…" />;
   if (sessoes.length === 0) {
     return (
-      <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
-        <History className="w-6 h-6 text-ink-subtle mx-auto mb-2" aria-hidden />
-        <p className="text-sm text-ink-muted">Nenhum preenchimento registrado.</p>
-      </div>
+      <PrimeiraVez compacto frase="Nenhum preenchimento registrado." />
     );
   }
   return (
