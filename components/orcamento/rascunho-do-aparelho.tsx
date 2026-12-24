@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { History } from "lucide-react";
 import { confirmar } from "@/components/ui/avisos";
-import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
+import { marcarFormularioSalvo, TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { apagarRascunho, guardarRascunho } from "@/lib/orcamentos/rascunho-aparelho";
 import { formatarDataHora } from "@/lib/utils";
 
@@ -67,7 +67,12 @@ export function RascunhoRecuperado({ em, onDescartar }: { em: number; onDescarta
     <div ref={faixa} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-surface-border bg-white px-4 py-2 text-sm text-ink" role="status" data-rascunho-recuperado>
       <span className="flex items-center gap-2"><History className="h-4 w-4 shrink-0 text-acento" aria-hidden />Edição não salva recuperada, de {formatarDataHora(new Date(em))}.</span>
       <button type="button" className="min-h-[44px] font-semibold text-primary-600 hover:underline sm:min-h-0"
-        onClick={async () => { if (await confirmar({ ...TEXTO_DESCARTAR_EDICOES, perigo: true })) onDescartar(); }}>
+        onClick={async () => {
+          if (!(await confirmar({ ...TEXTO_DESCARTAR_EDICOES, perigo: true }))) return;
+          // O formulário volta em branco: não há mais o que perder, e sair (×, Esc, voltar) não pergunta outra vez
+          marcarFormularioSalvo();
+          onDescartar();
+        }}>
         Descartar edições
       </button>
     </div>
