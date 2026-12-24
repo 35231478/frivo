@@ -62,6 +62,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Equipamento | fechar o app no meio da observação ou da medição | corrigido | o texto digitado se perdia |
 | Equipamento | voltar do Android com a câmera aberta | ok | fecha a câmera e fica no equipamento |
 | Equipamento | rodapé "Voltar para a atividade" (sem Concluir dentro) | ok | |
+| Configurações: Tipos de equipamento | Aplicar listas prontas | corrigido | todos os tipos de uma vez, com prévia; o que a empresa já montou não muda |
 | Dois técnicos no mesmo equipamento | Carla marca Atenção; Paulo, com a tela mostrando o OK antigo, toca no OK | corrigido | o toque desmarcava e apagava a Atenção da Carla (o item ficava sem resposta); agora o desmarcar só vale se a resposta ainda for a que a tela mostrava |
 | Dois técnicos no mesmo equipamento | aviso "Carla também mexeu neste equipamento" | ok | |
 | Equipamento | "Tudo normal: marca OK os 1 itens…" (nome para leitor de tela) | corrigido | "marca OK o item ainda sem resposta" |

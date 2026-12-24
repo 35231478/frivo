@@ -279,4 +279,47 @@ describe.skipIf(!URL_PG)("D10 — checklist por tipo de OS (PostgreSQL real)", (
     const put = await checklistTipo("PUT", { itens: json.itens.map(({ ordem: _o, respostas: _r, ...i }: any) => i) }, r.json.id);
     expect(put.status, JSON.stringify(put.json)).toBe(200);
   });
+
+  it("24/12: as listas prontas em todos os tipos de uma vez, sem mexer no que a empresa já montou", async () => {
+    const ROTA = "tipos-equipamento/listas-prontas";
+    comoTecnico();
+    expect((await chamar(ROTA, "GET", {})).status).toBe(403);
+    comoEscritorio();
+    await prisma.tipoEquipamentoCustom.createMany({ data: [
+      { id: "teCam", empresaId: "e1", nome: "Câmara fria", chaveEnum: "CAMARA_FRIA" }, { id: "teFora", empresaId: "e1", nome: "Inativo", ativo: false },
+    ] });
+    await prisma.tipoOs.create({ data: { id: "toDes", empresaId: "e1", nome: "Desinstalação" } });
+    const foto = async () => JSON.stringify([
+      await prisma.checklistModelo.findMany({ where: { tipoEquipamentoId: "teHW" }, orderBy: { id: "asc" } }),
+      await prisma.checklistTipoItem.findMany({ where: { tipoEquipamentoId: "teHW" }, orderBy: { id: "asc" } }),
+    ]);
+    const antes = await foto();
+    const previa = (await chamar(ROTA, "GET", {})).json;
+    expect(previa.tiposOs.map((t: any) => [t.id, t.sugestao])).toEqual([["toCorr", "CORRETIVA"], ["toDes", "DESINSTALACAO"], ["toInst", "INSTALACAO"], ["toPrev", null]]);
+    expect(previa.tiposEquipamento.map((t: any) => t.id)).toEqual(["teCam", "teHW"]); // o inativo e a outra empresa ficam de fora
+    expect(await foto()).toBe(antes); // a prévia não grava
+
+    const pedido = { escolhas: { toCorr: "CORRETIVA", toInst: "INSTALACAO", toDes: "DESINSTALACAO" }, tiposEquipamentoIds: ["teCam", "teHW"] };
+    expect((await chamar(ROTA, "POST", {}, { ...pedido, escolhas: {} })).status).toBe(400);
+    expect((await chamar(ROTA, "POST", {}, { ...pedido, escolhas: { toE2: "CORRETIVA" } })).status).toBe(409);
+    expect((await chamar(ROTA, "POST", {}, { ...pedido, tiposEquipamentoIds: ["teE2"] })).status).toBe(409);
+
+    // dois cliques ao mesmo tempo: um cria, o outro não repete
+    const dois = await Promise.all([chamar(ROTA, "POST", {}, pedido), chamar(ROTA, "POST", {}, pedido)]);
+    expect(dois.map((r) => r.json.criados).sort()).toEqual([0, 4]); // câmara: 3; split: só a desinstalação (corretiva e instalação já montadas)
+    const { listaPronta } = await import("@/lib/checklist/prontos");
+    const daCamara = await prisma.checklistModelo.findMany({ where: { tipoEquipamentoId: "teCam" }, include: { itens: { orderBy: { ordem: "asc" } } } });
+    const corretiva = daCamara.find((m: any) => m.nome === "Manutenção corretiva");
+    expect(corretiva.tiposOsIds).toEqual(["toCorr"]);
+    expect(corretiva.itens.map((i: any) => i.texto)).toEqual(listaPronta("CORRETIVA", "CAMARA_FRIA").map((i) => i.texto));
+
+    // o que já existia no split está igual, item por item; só entrou a desinstalação
+    const novo = await prisma.checklistModelo.findFirstOrThrow({ where: { tipoEquipamentoId: "teHW", nome: "Desinstalação" } });
+    const [ms, its] = JSON.parse(await foto());
+    expect(JSON.stringify([ms.filter((m: any) => m.id !== novo.id), its.filter((i: any) => i.modeloId !== novo.id)])).toBe(antes);
+    expect(await prisma.checklistModelo.count({ where: { empresaId: "e2" } })).toBe(0);
+    const trilha = await prisma.empresaEvento.findMany({ where: { empresaId: "e1", detalhe: { startsWith: "Aplicou as listas prontas" } } });
+    expect(trilha).toHaveLength(1);
+    expect(trilha[0].detalhe).toContain("Split Hi-Wall: Desinstalação");
+  });
 });
