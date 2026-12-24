@@ -48,10 +48,11 @@ import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { excluirSemUso } from "@/components/cadastros/excluir-sem-uso";
-import { BotaoNovo, CabecalhoLista, LinhaComFiltros, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
+import { CaixaPesquisa, LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { opcoesCadastro } from "@/lib/cadastros/opcoes";
 import { opcoesDeUnidade } from "@/lib/estoque/unidades-medida";
 import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -540,6 +541,14 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   // Com os três blocos em cima (padraoCa), a lista encosta neles
   const moldura = cn("border border-surface-border", padraoCa ? "border-t-0 rounded-b-lg" : "rounded-lg");
 
+  // Nas telas como as do Conta Azul o rótulo Pesquisar fica em cima e o campo só diz Pesquisar
+  const campoBusca = (
+    <CampoBusca
+      valor={busca} onChange={setBusca} placeholder={padraoCa || (contaAzul && titulo) ? "Pesquisar" : `Pesquisar ${def.plural}…`} rotulo={`Pesquisar ${def.plural}`}
+      sugerir={sugerir} carregando={carregando && !!dados}
+    />
+  );
+
   return (
     <ComSelecao ativo={!!def.massa} entidade={entidade} ids={itens.map((i) => i.id)} total={dados?.total ?? 0} filtroFixo={filtroFixo}>
       <div className="space-y-4" data-cadastro={entidade}>
@@ -547,12 +556,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         {titulo ? (
           <AltoPaginaCadastro
             titulo={titulo} voltar={voltar} def={def} entidade={entidade} ajuda={ajuda} total={dados?.total} carregando={carregando && !!dados}
-            busca={(
-              <CampoBusca
-                valor={busca} onChange={setBusca} placeholder={`Pesquisar ${def.plural}…`} rotulo={`Pesquisar ${def.plural}`}
-                sugerir={sugerir} carregando={carregando && !!dados}
-              />
-            )}
+            busca={campoBusca}
             navegar={mudarUrl} sp={sp} maisOpcoes={maisOpcoes} semFiltro={filtroFixo}
             atualizar={atualizar ? () => void carregar() : undefined}
             // Baixar e Importar planilha ficam no Mais ações (o topo cabe numa linha, como nas listas do operacional)
@@ -570,7 +574,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
           />
         ) : (
         /* Abas + busca + Novo */
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+        <div className={cn("flex flex-col sm:flex-row sm:flex-wrap gap-3", padraoCa ? "sm:items-end" : "sm:items-center")}>
           {!padraoCa && (
             <div className="flex items-center gap-1.5 w-full sm:w-auto">
             <AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />
@@ -578,12 +582,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             </div>
           )}
           {/* A busca não fica espremida: com pouco espaço, os botões descem para a linha de baixo */}
-          <div className="flex-1 sm:min-w-[240px] sm:max-w-sm">
-            <CampoBusca
-              valor={busca} onChange={setBusca} placeholder={`Pesquisar ${def.plural}…`} rotulo={`Pesquisar ${def.plural}`}
-              sugerir={sugerir} carregando={carregando && !!dados}
-            />
-          </div>
+          {padraoCa ? <CaixaPesquisa>{campoBusca}</CaixaPesquisa> : <div className="flex-1 sm:min-w-[240px] sm:max-w-sm">{campoBusca}</div>}
           {/* Filtros por vínculo (ex.: produtos por categoria): na URL, valem também no "selecionar todos do filtro" */}
           {(def.filtros ?? []).map((fl) => (
             <FiltroVinculo key={fl.param} filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => mudarUrl({ [fl.param]: v || null })} />
@@ -903,15 +902,7 @@ function AltoPaginaCadastro({ titulo, voltar, def, entidade, ajuda, total, carre
         </>}
         novo={<span className="flex items-center gap-2 print:hidden">{novo}</span>}
       />
-      <LinhaComFiltros>
-      <div className="flex items-end gap-2 print:hidden" data-faixa-filtros>
-        <div className="flex-1 sm:flex-none sm:w-80 min-w-0">
-          <span className="block text-xs font-medium text-ink-muted mb-1" aria-hidden>Pesquisar</span>
-          {busca}
-        </div>
-        {filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />}
-      </div>
-      </LinhaComFiltros>
+      <LinhaPesquisa busca={busca} maisFiltros={filtros.length > 0 && <MaisFiltros filtros={filtros} navegar={navegar} />} />
       {filtros.length > 0 && <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} />}
       <div className="print:hidden">{abas}</div>
       {planilhas && <GavetaImportacao entidade={planilhas.entidade} aberto={importando} onFechar={() => setImportando(false)} onConcluido={planilhas.onConcluido} />}

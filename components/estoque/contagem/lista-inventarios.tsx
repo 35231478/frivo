@@ -72,7 +72,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
       />
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos rotulo="Período de criação" />}
-        busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar descrição, número ou local no período selecionado" />}
+        busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar descrição, número ou local no período selecionado" />}
         paramBusca="q" navegar={navegar} filtros={[]}
       />
       <FaixaQuantidade rotuloAcessivel="Inventários por situação" ativa={aba} onEscolher={(id) => navegar({ aba: id === "todos" || id === aba ? null : id, pagina: null })}

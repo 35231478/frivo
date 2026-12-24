@@ -354,7 +354,7 @@ describe("Contas financeiras: saldos do rodapé, situação e ações com nome",
     await clicar(cabecalho());
     expect(ordem()).toEqual(["itau", "principal", "caixa"]);
     expect(txt($("[data-linha-conta] [data-mais-acoes-conta]"))).toBe("Ações");
-    expect($<HTMLInputElement>("[data-busca-contas] input")!.placeholder).toBe("Pesquise pelo nome da conta");
+    expect(txt($("[data-busca-contas] label > span"))).toBe("Pesquise pelo nome da conta"); // o rótulo em cima do campo
     expect($("[data-busca-contas] [data-botao-lupa]")).not.toBeNull();
   });
 

@@ -150,7 +150,7 @@ export function HistoricoView(p: HistoricoViewProps) {
 
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} dica="Pela data e hora em que cada ação foi feita." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} botaoLupa={comValor} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={filtros && (
           <>
             <Campo rotulo="Pessoa"><SelectFiltro valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })} vazio="Todas" rotulo="Pessoa" opcoes={filtros.pessoas} className={CLASSE_FILTRO} /></Campo>

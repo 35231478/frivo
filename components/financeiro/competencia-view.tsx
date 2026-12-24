@@ -202,7 +202,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
 
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         navegar={navegar}
         filtros={[
           { id: "categoria", label: "Categoria", params: ["categoria"], etiqueta: () => textoEtiqueta("Categoria", categorias.find((x) => x.id === filtros.categoria)?.nome), render: () => (
