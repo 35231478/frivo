@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
-import { Prisma } from "@prisma/client";
+import { Prisma, StatusPedidoCompra } from "@prisma/client";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
 import { auth } from "@/lib/auth";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
   if (!pode(p, "compras", "visualizar", u.role) && !(await origemNoEscopo(u, ordemServicoId, orcamentoId))) return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });
 
   const where: Prisma.PedidoCompraInternoWhereInput = { empresaId: u.empresaId };
-  const status = sp.get("status");
+  const status = daLista(sp.get("status"), StatusPedidoCompra);
   if (status) where.status = status as Prisma.PedidoCompraInternoWhereInput["status"];
   if (ordemServicoId) where.ordemServicoId = ordemServicoId;
   if (orcamentoId) where.orcamentoId = orcamentoId;
