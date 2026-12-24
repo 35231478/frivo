@@ -4,10 +4,11 @@ import { semAcento } from "@/lib/listagem";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
-import { memo, useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
+import { useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
+import { memo } from "react";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from "lucide-react";
 import {
@@ -435,7 +436,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
           const doCatalogo = !derivada && !!it.catalogoId;
           const partes = doCatalogo ? partesEditaveisDoItem(it.descricao, catalogo.find((c) => c.id === it.catalogoId)?.nome) : { nome: it.descricao, detalhe: null };
           return (
-            <div className="border-b border-surface-border last:border-b-0">
+            <div key={it.id} className="border-b border-surface-border last:border-b-0">
             <div role="row" data-item-linha data-grupo={it.grupo} data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
               <div role="cell" className="col-span-3 sm:col-span-1 min-w-0" {...cDesc.wrapper}>
               <div className="flex items-start sm:items-center gap-2 min-w-0">
