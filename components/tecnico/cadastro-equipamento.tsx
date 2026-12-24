@@ -515,7 +515,10 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   async function salvar() {
     if (!tipo) { setErro(MSG_TIPO_OBRIGATORIO); return; }
     const faltam = [...(marca.trim() ? [] : ["marca" as const]), ...(modelo.trim() ? [] : ["modelo" as const])];
-    if (faltam.length) { setErro(msgMarcaModelo(faltam)); return; }
+    // A23, salvar sem esperar: com a etiqueta fotografada e a leitura por vir, a marca e o modelo entram dela (leiturasDepois)
+    const l = leituras.equipamento;
+    const vemDaEtiqueta = !!imagens.current.equipamento && (l?.tipo === "lendo" || (l?.tipo === "aviso" && !!l.esperaSinal));
+    if (faltam.length && !vemDaEtiqueta) { setErro(msgMarcaModelo(faltam)); return; }
     setErro(""); setSalvando(true);
     const ou = (v: string) => v.trim() || undefined;
     const fotos = [fotoEquip, fotoEtiqueta, ehExterno ? null : fotoExterna].filter((f): f is string => !!f);
