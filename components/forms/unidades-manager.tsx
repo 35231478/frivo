@@ -30,6 +30,7 @@ import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { toast } from "@/components/ui/avisos";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { Modal } from "@/components/ui/modal";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import { LaudosQualidadeAr } from "@/components/pmoc/laudos-qualidade-ar";
 import { enderecoEmUmaLinha } from "@/lib/clientes/ficha";
 import { enderecoDoLocal, PERGUNTA_ENDERECO_PRINCIPAL, perguntarAtualizarEnderecoPrincipal } from "@/lib/clientes/endereco-principal";
@@ -132,6 +133,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   useEffect(() => { onLocais?.(unidades); }, [unidades, onLocais]);
   const [inativas, setInativas] = useState<Unidade[]>(inativosIniciais);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
+  const [salvo, setSalvo] = useState<string | null>(null);
   const [form, setForm] = useState<UnidadeFormData>(emptyForm);
   const [erro, setErro] = useState("");
   const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
@@ -285,6 +287,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível criar o local. Tente de novo.")); return; }
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
+        setSalvo(nova.id);
         if (unico) { vaiSair(); aoSalvarUnico?.(nova); return; }
       } else {
         // PJ4.2 (decisão 12): o local Principal mudou de endereço e o cliente tinha o de antes: pergunta (só com o "sim")
@@ -295,6 +298,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         if (!res.ok) { const e = await res.json(); setErro(fraseDoErro(e, "Não foi possível atualizar. Tente de novo.")); return; }
         const atualizada = await res.json();
         setUnidades((prev) => prev.map((u) => (u.id === editando ? atualizada : u)));
+        setSalvo(editando);
         if (junto) onEnderecoClienteAtualizado?.(enderecoDoLocal(atualizada));
         if (unico) { marcarFormularioSalvo(); toast("Local salvo."); aoSalvarUnico?.(atualizada); return; }
       }
@@ -334,6 +338,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   });
 
   const vistas = ordenadas.filter((u) => u.id === editando || localCombina(u, buscaLocal));
+  // Cliente com dezenas de locais: a lista sai em lotes, e o local aberto na edição ou recém-salvo sempre aparece
+  const lotes = useLotes(vistas.length, buscaLocal.trim(), { garantir: Math.max(...[editando, salvo].map((id) => vistas.findIndex((u) => u.id === id))) });
 
   function renderFormInline() {
     return (
@@ -466,7 +472,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       {ordenadas.length > 0 && vistas.length === 0 && <SemResultado compacto busca={buscaLocal.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBuscaLocal("")} />}
       {vistas.length > 0 && (
         <ul className="rounded-lg border border-surface-border divide-y divide-surface-border bg-white" data-lista-enderecos>
-          {vistas.map((u) => {
+          {vistas.slice(0, lotes.mostrados).map((u) => {
             if (editando === u.id) return <li key={u.id} className="p-2">{renderFormInline()}</li>;
             const linha = enderecoEmUmaLinha(u);
             const dist = calcDistancia(u);
@@ -536,6 +542,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           })}
         </ul>
       )}
+      <VerMaisLote {...lotes} />
 
       {editando === "novo" && renderFormInline()}
 

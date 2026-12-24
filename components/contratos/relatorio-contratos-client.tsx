@@ -16,6 +16,7 @@ import {
   CheckCircle2, Clock, AlertTriangle,
 } from "lucide-react";
 import { SemResultado } from "@/components/ui/sem-dado";
+import { VerMaisLote, useLotes } from "@/components/ui/em-lotes";
 import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 type StatusMes = "CONCLUIDO" | "EM_ANDAMENTO" | "PENDENTE" | "ATRASADO";
@@ -69,6 +70,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
     (!fTecnico || i.os?.tecnicoId === fTecnico || !!i.locais?.some((l) => l.os?.tecnicoId === fTecnico)) &&
     (!fCliente || i.clienteId === fCliente),
   );
+  const lotes = useLotes(filtrados.length, `${ano}-${mes}|${fStatus}|${fTecnico}|${fCliente}`);
 
   const total = itens.length;
   const concluidos = itens.filter((i) => i.statusMes === "CONCLUIDO").length;
@@ -172,7 +174,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
           : <SemResultado periodo frase="Nenhum contrato a atender neste mês." />}</div>
       ) : (
         <div className="space-y-3">
-          {filtrados.map((i) => {
+          {filtrados.slice(0, lotes.mostrados).map((i) => {
             const aberto = expandido.has(i.contratoId);
             return (
               <div key={i.contratoId} className="card overflow-hidden">
@@ -227,6 +229,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
               </div>
             );
           })}
+          <VerMaisLote {...lotes} />
         </div>
       )}
     </div>
