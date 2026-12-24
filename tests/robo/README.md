@@ -81,6 +81,12 @@ Além das checagens de sempre, em todos os cenários (no normal também):
 - **Botão que fica girando:** o clique deixou um ícone girando (`.animate-spin`) ou uma região ocupada
   (`aria-busy`) que não acaba no prazo (12 s; 30 s com a internet lenta). Isso inclui a gravação que o robô bloqueia: a
   tela tem de parar de girar e avisar quando o pedido falha.
+  Com mais de uma janela aberta, só conta o que gira na janela da frente: o botão que abriu a confirmação espera a
+  resposta da pessoa.
+- **Antes de medir a tela:** o robô espera as folhas de estilo e tira o mouse de cima do menu lateral. Sem isso, a página
+  ainda sem estilo parecia rolar para o lado, e o menu aberto pelo mouse parecia cobrir o título.
+- **Pedido recusado no console:** o achado traz o endereço do pedido entre colchetes. A própria tela que responde 404
+  aparece uma vez só, como rota não encontrada.
 - **Tela que fica carregando:** a tela abriu e o "carregando" não acaba no prazo. O esqueleto cinza (`animate-pulse`)
   não conta.
 - **Botão que não responde:** antes de acusar, o robô espera mais um pouco pela resposta (1,2 s; 6 s com a internet
