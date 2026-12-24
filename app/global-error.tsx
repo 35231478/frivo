@@ -21,7 +21,7 @@ export default function ErroGeral({ error }: { error: Error & { digest?: string 
           cheia icone={TriangleAlert} titulo="Frivo indisponível" texto="Não foi possível abrir o Frivo agora."
           dica={<DicaCodigoErro digest={error.digest} />} data-pagina-erro="erro-geral"
         >
-          <LinkErro href="/" simples secundario data-acao-erro="inicio">Ir para o início</LinkErro>
+          <LinkErro href="/" simples secundario data-acao-erro="inicio">Ir para o Início</LinkErro>
           <BotaoErro onClick={() => window.location.reload()} data-acao-erro="tentar">
             <RotateCw className="w-4 h-4" aria-hidden /> Tentar de novo
           </BotaoErro>

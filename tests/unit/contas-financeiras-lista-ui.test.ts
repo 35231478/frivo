@@ -229,12 +229,13 @@ describe("A lista de contas financeiras", () => {
     expect(txt(celula("caixa", "banco"))).toBe("Sem banco");
   });
 
-  it("ações da linha em ícones com o nome da conta (nada de botões de texto); o lápis abre a gaveta, não a página", async () => {
+  it("Editar e Excluir escritos na linha, como no Conta Azul, com o nome da conta no rótulo; o Editar abre a gaveta, não a página", async () => {
     await montar([ITAU, PRINCIPAL]);
     const acoes = celula("itau", "acoes")!;
     expect($$("button[aria-label]", acoes).map((b) => b.getAttribute("aria-label")).filter((r) => !r!.startsWith("Ações"))).toEqual(["Editar QA Conta Itau", "Excluir QA Conta Itau", "Mais ações de QA Conta Itau"]);
     expect($$("a", acoes)).toHaveLength(0);
-    expect(txt($("[data-editar-conta]", acoes))).toBe("");
+    expect(txt($("[data-editar-conta]", acoes))).toBe("Editar");
+    expect(txt($("[data-excluir-conta]", acoes))).toBe("Excluir");
     await clicar($("[data-editar-conta]", acoes));
     expect(nav.push).not.toHaveBeenCalled();
     expect($("[data-editor-conta-financeira]")).not.toBeNull();

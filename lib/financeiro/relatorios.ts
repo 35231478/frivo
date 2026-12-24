@@ -55,6 +55,9 @@ export function hrefGraficoDespesas(params: { get(k: string): string | null } | 
   return `/financeiro/fluxo-caixa/categorias?${q.toString()}#despesas`;
 }
 
+/** A tela de trabalho aberta pela página Relatórios: ela troca o título pelo topo dos relatórios */
+export const DE_RELATORIOS = "voltar=relatorios";
+
 /**
  * Contratos › Relatório de manutenções (o do operacional, decisão 2). Aberto pela página Relatórios, leva
  * `voltar=relatorios`: a seta da tela volta para a página, e a troca de mês guarda a origem. `voltar`, o mesmo nome
@@ -231,7 +234,7 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
     },
     {
       id: "estoque", nome: "Estoque", relatorios: [
-        { id: "posicao-estoque", nome: "Posição de estoque", href: "/estoque", modo: "pagina",
+        { id: "posicao-estoque", nome: "Posição de estoque", href: `/estoque?${DE_RELATORIOS}`, modo: "pagina",
           exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
           descricao: "O saldo de cada produto, com o custo médio e o que está no mínimo, zerado ou negativo." },
         // Frente E, item 12: o razão do estoque no período (o custo é o médio de hoje)

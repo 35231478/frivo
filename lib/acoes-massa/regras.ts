@@ -190,11 +190,12 @@ export async function definirAtivoCliente(id: string, ativo: boolean, ctx: Conte
 }
 
 /* ───────── Orçamento: inativar = CANCELADO (com bloqueios); reativar = RASCUNHO ───────── */
-export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
+/** `ignorarOsId`: a OS que vira garantia no mesmo pedido (D-35) não segura o orçamento. `detalhe`: o que a linha do tempo diz */
+export async function cancelarOrcamento(id: string, ctx: ContextoItem, op: { ignorarOsId?: string; detalhe?: string } = {}): Promise<ResultadoItem> {
   const o = await prisma.orcamento.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true, codigo: true } });
   if (!o) return NAO_ENCONTRADO;
   if (o.status === "CANCELADO") return ok("Já estava cancelado");
-  const impacto = await impactoOrcamento(id, ctx.empresaId);
+  const impacto = await impactoOrcamento(id, ctx.empresaId, { ignorarOsId: op.ignorarOsId });
   if (impacto?.bloqueio) return falha("bloqueado", impacto.bloqueio);
   // Opção A (P2): a previsão antiga (conta PREVISTO da aprovação) é cancelada junto, com motivo e evento
   const recusa = await prisma.$transaction(async (tx) => {
@@ -202,7 +203,7 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
     await cancelarPrevistasDoOrcamento(tx, { id, codigo: o.codigo, empresaId: ctx.empresaId }, ctx.usuarioId);
     await reabrirRetornosDe(tx, ctx.empresaId, { orcamentoId: id });
     // Quem cancelou e quando, também em massa (a tela de Leads do site mostra isso)
-    await registrarEvento({ empresaId: ctx.empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: ctx.usuarioId, detalhe: "Cancelado" }, tx);
+    await registrarEvento({ empresaId: ctx.empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: ctx.usuarioId, detalhe: op.detalhe ?? "Cancelado" }, tx);
   }).then(() => null, (e) => { if (e instanceof ErroMesFechado) return e.message; throw e; });
   if (recusa) return falha("bloqueado", recusa);
   // A vistoria que pediu este orçamento volta à fila "Orçamento a fazer"

@@ -77,6 +77,6 @@ export const CABECALHOS_IMAGEM_PREMIACAO = { "X-Content-Type-Options": "nosniff"
 
 /** Data URL → bytes e tipo, para responder como imagem. */
 export function bytesDaImagem(dataUrl: string): { tipo: string; bytes: Buffer } | null {
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl);
+  const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(dataUrl);
   return m ? { tipo: m[1], bytes: Buffer.from(m[2], "base64") } : null;
 }

@@ -68,11 +68,11 @@ describe("excluir foto pergunta antes", () => {
 });
 
 describe("login depois de a sessão do app vencer", () => {
-  it("motivo=expirou: diz que a sessão expirou e que o que foi feito sem sinal continua guardado", async () => {
+  it("motivo=expirou: pede para entrar (sem dizer que expirou a quem nunca entrou) e diz que o que foi feito sem sinal continua guardado", async () => {
     nav.sp = new URLSearchParams("callbackUrl=%2Ftecnico&motivo=expirou");
     const { LoginForm } = await import("@/components/auth/login-form");
     await montar(createElement(LoginForm));
-    expect($("[data-sessao-expirou]")?.textContent).toBe("Sua sessão expirou. Entre de novo: o que você fez sem sinal continua guardado no celular e sobe depois.");
+    expect($("[data-sessao-expirou]")?.textContent).toBe("Entre para abrir o app. O que foi gravado sem sinal continua no celular e sobe depois.");
   });
 
   it("sem motivo, nada; 'outro aparelho' continua com a própria mensagem (e não a de sessão vencida)", async () => {

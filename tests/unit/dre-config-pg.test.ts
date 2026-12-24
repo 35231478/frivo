@@ -152,6 +152,9 @@ describe.skipIf(!URL_PG)("Configurar DRE (PostgreSQL real)", () => {
     expect(r.linhas.flatMap((l) => (l.tipo === "secao" ? [l.secao.rotulo] : []))).toEqual(["03 Custos dos serviços e das vendas", "04 Despesas da sede"]);
     // A análise vertical continua sobre a receita bruta, que ficou fora da tabela
     expect(r.receitaBruta).toEqual([10000, 10000]);
+    // Da última à primeira linha: a mesma tabela, com os mesmos valores, de baixo para cima
+    const ids = async (sp = {}) => (await relatorioDreDaEmpresa("e1", "competencia", { ano: "2026", ...sp }, {}, AGORA)).linhas.map((l) => (l.tipo === "secao" ? [l.secao.rotulo, l.secao.valores] : [l.rotulo, l.valores]));
+    expect(await ids({ ordemLinha: "za" })).toEqual((await ids()).reverse());
     expect(await abre("margem", { linhas: "sede,CUSTOS" })).toEqual(["04T Margem de contribuição", -4000, 2]);
   });
 

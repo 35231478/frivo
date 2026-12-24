@@ -159,6 +159,8 @@ export interface EquipamentoTela {
   cadastradoPorMim?: boolean;
   /** T5: vinculado em campo (e por quem está com o aparelho) e os colegas com fotos/respostas nele; ausente = previsto/antigo */
   desvinculo?: DesvinculoRetrato;
+  /** Só na tela (lib/tecnico/offline/estado): o colega desta atividade que já mexeu nele ("Bruno"); null = ninguém */
+  comColega?: string | null;
   /**
    * A situação informada (Normal / Atenção / Parado) e o que o equipamento precisa, como o relatório lê: o resumo do
    * Concluir usa (lib/relatorio-os/resumo-equipamentos). Ausentes = não informados (ou retrato antigo): pelo checklist
@@ -322,6 +324,8 @@ export interface RetratoAtividade {
    * null/ausente = o botão não aparece (módulo desligado, sem permissão ou retrato antigo)
    */
   contar?: { pmoc: boolean } | null;
+  /** A marca do que já foi gravado (lib/execucao/marca-retrato): a OS em dupla confere por ela. Ausente = retrato antigo */
+  marca?: string | null;
   geradoEm: string;
 }
 

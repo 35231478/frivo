@@ -81,7 +81,7 @@ describe.skipIf(!URL_PG)("Leva 4 — faturamento da OS (PostgreSQL real)", () =>
     const os = await novaOs({ contratoId: "ct1" });
     const r = await chamar("ordens/[id]/gerar-medicao-completa", "POST", { id: os.id });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toContain("faturamento mensal do contrato");
+    expect(r.json.erro).toContain("Contas a receber › Faturar o mês");
     expect(await prisma.medicao.count({ where: { empresaId: "e1" } })).toBe(0);
     expect(await prisma.relatorioOs.count({ where: { ordemServicoId: os.id } })).toBe(0);
   });

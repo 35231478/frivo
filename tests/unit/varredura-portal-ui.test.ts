@@ -86,7 +86,21 @@ describe("POR-03 e 04: o boleto da conta e o caminho sem boleto", () => {
 
   it("sem boleto e sem PIX: o contato da empresa", async () => {
     const div = await montar({ semBoleto: { pix: null, telefone: "6233334444", email: "contato@clima.exemplo" } });
-    expect(div.textContent).toBe("Boleto indisponível · fale com a empresa: (62) 3333-4444 · contato@clima.exemplo");
+    expect(div.querySelector('a[href="tel:6233334444"]')!.textContent).toContain("(62) 3333-4444");
+    expect(div.querySelector('a[href="mailto:contato@clima.exemplo"]')!.textContent).toContain("contato@clima.exemplo");
+    expect(div.textContent).toContain("Boleto indisponível.");
+  });
+
+  it("varredura 23/12: Pagar abre a página do boleto (QR do Pix); a cópia que falha mostra o código na tela", async () => {
+    const div = await montar({ boletoUrl: "/b.pdf", codigoBarras: "0779", pix: "00020101pix", pagarUrl: "/boleto/tk" });
+    const pagar = div.querySelector("[data-pagar-boleto]")!;
+    expect(pagar.getAttribute("href")).toBe("/boleto/tk");
+    expect(pagar.textContent).toContain("Pagar com Pix ou boleto");
+    // Alvos de toque de 44 px no celular
+    for (const a of div.querySelectorAll("a,button")) expect(a.className).toContain("min-h-[44px]");
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new Error("negado"); } } });
+    await act(async () => { (div.querySelector("[data-pix-boleto] button") as HTMLElement).click(); });
+    expect(div.querySelector("[data-copiar-a-mao]")!.textContent).toContain("00020101pix");
   });
 });
 

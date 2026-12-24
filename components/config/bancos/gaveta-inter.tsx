@@ -13,6 +13,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Upload, Plug, AlertTriangle } from "lucide-react";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+import { EmissaoInter } from "@/components/config/bancos/emissao-inter";
 import { CODIGO_INTER } from "@/lib/financeiro/bancos";
 import { formatarData } from "@/lib/utils";
 import type { SituacaoBanco } from "@/lib/bancos/registro";
@@ -294,6 +295,7 @@ export function GavetaInter({ aberto, onFechar, onMudou }: { aberto: boolean; on
                 )}
               </FormSection>
             </fieldset>
+            <EmissaoInter versao={`${d.ativo}|${d.ambiente}|${d.clientId}|${d.contaCorrente}`} alterado={alterado} />
             {!podeEditar && <SomenteLeitura />}
           </div>
         )}

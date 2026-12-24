@@ -14,10 +14,13 @@ export function parcelasDaVenda(parcelas: unknown): number {
   return Number.isFinite(n) && n > 1 ? Math.min(n, MAX_PARCELAS) : 1;
 }
 
-/** "Venda avulsa" ou "Venda recorrente (proposta de contrato)": sem as parcelas, que são da condição */
-export function rotuloTipoDeVenda(tipo: string): string {
+/**
+ * "Orçamento", "Venda avulsa" ou "Venda recorrente (proposta de contrato)", as três opções do formulário: sem as
+ * parcelas, que são da condição. Sem a data da venda, o registro comum é orçamento.
+ */
+export function rotuloTipoDeVenda(tipo: string, venda: boolean): string {
   if (tipo === "PROPOSTA_CONTRATO") return `Venda recorrente (${(LABELS_TIPO_ORCAMENTO.PROPOSTA_CONTRATO ?? "proposta de contrato").toLowerCase()})`;
-  return "Venda avulsa";
+  return venda ? "Venda avulsa" : "Orçamento";
 }
 
 /** "À vista" ou "3 parcelas mensais" (venda recorrente: "Conforme contrato") */

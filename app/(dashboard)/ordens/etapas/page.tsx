@@ -15,6 +15,7 @@ import { AlertTriangle, Clock } from "lucide-react";
 import { TopoListaPrazos } from "@/components/os/topo-lista-prazos";
 import { temFiltro } from "@/lib/listagem/tem-filtro";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { daLista } from "@/lib/listagem/valor-do-endereco";
 
 export const metadata: Metadata = { title: "Etapas com prazo" };
 
@@ -39,7 +40,8 @@ export default async function EtapasComPrazoPage({
   const where: any = { ordemServico: comEscopo({ empresaId }, filtroOrdens(session.user)) };
   // DSH-02: "Vence hoje" (o número do Painel) é o prazo ativo com a etapa vencendo hoje; os demais são o status gravado
   if (status === STATUS_VENCE_HOJE) Object.assign(where, { status: "ATIVO", etapas: { some: whereEtapaVenceHoje(new Date()) } });
-  else if (status) where.status = status;
+  // Situação que não existe (endereço antigo ou digitado): a lista abre sem ela, em vez da página de erro
+  else if (daLista(status, LABELS_STATUS_OS_PRAZO)) where.status = status;
   if (templateId) where.templateId = templateId;
 
   // A ordem é por URGÊNCIA (calculada): lê só as chaves da ordem de todas as do filtro, ordena e busca a página pelos ids

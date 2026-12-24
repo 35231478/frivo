@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { PortalEntrada } from "@/components/portal/portal-entrada";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { getPortalSession } from "@/lib/auth-portal";
+import { marcaDaEntrada } from "@/lib/portal/empresa-da-entrada";
 import { modulosDoPortal } from "@/lib/portal/modulos-server";
 import { ROTA_INICIO_PORTAL } from "@/lib/portal/senha-provisoria";
 import { portalLogout } from "@/app/(portal)/portal/actions";
@@ -20,10 +21,10 @@ export default async function PortalIndisponivelPage() {
   if (!sessao?.user) redirect("/portal/login");
   if ((await modulosDoPortal(sessao.user.empresaId)).portal) redirect(ROTA_INICIO_PORTAL);
   return (
-    <PortalEntrada>
+    <PortalEntrada marca={await marcaDaEntrada(sessao.user.empresaId)}>
       <PortalDesligado />
       <form action={portalLogout} className="mt-4 text-center">
-        <button type="submit" className="text-sm text-acento hover:underline" data-portal-sair>Sair</button>
+        <button type="submit" className="inline-flex min-h-[44px] items-center px-4 text-sm font-medium text-acento hover:underline" data-portal-sair>Sair</button>
       </form>
     </PortalEntrada>
   );
