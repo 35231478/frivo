@@ -23,7 +23,8 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
    Fica ligado por ser de graça.
 4. **Heap por lugar** (`scripts/build.mjs`, chamado pelo `npm run build`):
    - na Vercel, **5632 MB** (era 4096 MB até 24/12, ver "24/12: a compilação passou do teto na Vercel");
-   - no CI e local, **12288 MB** (era 8192 MB desde 06/12; antes, 6144 MB). Em 06/12 a checagem de tipos chegou a
+   - no job de build do CI, o mesmo da Vercel (`FRIVO_BUILD_COMO_VERCEL=1`, desde 24/12, ver abaixo);
+   - local, **12288 MB** (era 8192 MB desde 06/12; antes, 6144 MB). Em 06/12 a checagem de tipos chegou a
      6,6 GB de RSS na master e um build do CI morreu com "heap out of memory" no teto de 6 GB. Em 20/12 aconteceu o
      mesmo no teto de 8 GB (ver abaixo). O runner do GitHub tem 16 GB, e o processo da compilação já terminou quando
      os tipos são checados.
@@ -33,8 +34,9 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
      ficam com um valor só. Fora da Vercel, um teto já presente no `NODE_OPTIONS`, com hífen ou underline, vale.
    - O CI deixou de fixar o heap por fora: a fonte é o script.
 5. **Na Vercel e no build do CI, sem o cache do webpack** (`semCacheDoWebpack` em `next.config.ts`): na Vercel desde
-   16/12; no job de build do CI desde 24/12, com `FRIVO_BUILD_SEM_CACHE=1` (ver abaixo). Local e no `next dev` o
-   cache continua.
+   16/12; no job de build do CI desde 24/12 (ver abaixo). Local e no `next dev` o cache continua.
+6. **No servidor, o que quase toda tela (ou rota) repete fica num arquivo comum** (`PEDACOS_COMUNS` em
+   `next.config.ts`, desde 24/12, ver abaixo).
 
 ## Medições
 
@@ -183,11 +185,43 @@ porque lá o teto é 12288 MB.
 
 **Medição:** pendente. Entra nesta seção, com 5120, 5632 e 6144.
 
+## 24/12: a causa, o arquivo comum e o CI igual à Vercel
+
+**Causa do crescimento:** 157 dos 192 MB do servidor eram cópias. O padrão do Next só junta em arquivo comum o pedaço de
+20 KB ou mais; o módulo menor é copiado em cada uma das 993 telas e rotas. A compilação segura tudo isso na memória, e
+"Collecting build traces" relê os arquivos.
+
+**Correção:** o módulo usado por 120 telas ou mais vai para `comum-telas.js`, e o usado por 600 rotas ou mais, para
+`comum-rotas.js`. Mesma medição de antes (Pacote AW, teto 5632, grupo de 8 GB, uma rodada de cada):
+
+| Divisão | Pico total (RSS) | Sobra | Tempo | Código do servidor | Rota carrega (mediana) | Tela carrega (mediana) |
+|---|---|---|---|---|---|---|
+| Padrão do Next | 7,59 GB | 0,41 GB | 805 s | 192 MB | 1,46 MB | 7,35 MB |
+| Um arquivo só, 20 cópias ou mais | 4,80 GB | 3,20 GB | 539 s | 40 MB | 8,76 MB | 9,01 MB |
+| Telas 120, rotas 300 | 5,06 GB | 2,94 GB | 544 s | 55 MB | 3,67 MB | 7,41 MB |
+| **Telas 120, rotas 600 (escolhida)** | **5,40 GB** | **2,60 GB** | **519 s** | 68 MB | 1,90 MB | 7,42 MB |
+
+**O que os números dizem:**
+- Um arquivo só economiza mais, mas a rota pequena passaria a carregar quase 9 MB na primeira chamada. Por isso são dois,
+  com mínimo alto.
+- Carregar a rota num processo novo (24 rotas sorteadas, 3 vezes cada): 267 ms no padrão do Next, 318 ms com o mínimo de 300
+  e 272 ms com o de 600. Por isso 600.
+- Telas e rotas são divididas em separado do começo ao fim, com os grupos padrão do webpack desligados. Com eles ligados, o
+  que ia para o arquivo das telas voltava a ser copiado em cada rota, e a compilação estourou o teto (medido).
+- **Nada mudou na resposta:** as mesmas 1.450 telas e rotas (sem parâmetro e com registro da base de teste) foram pedidas ao
+  servidor montado dos dois jeitos, por um administrador. O status e o tipo de cada resposta são iguais, sem nenhum 5xx.
+
+**CI igual à Vercel** (`FRIVO_BUILD_COMO_VERCEL=1` no job "Build de produção"):
+- Mesmo teto de heap, sem tipos (job Typecheck), sem lint e sem o cache do webpack. O runner tem 16 GB, então o teto de
+  12 GB escondia o que estourava na Vercel.
+- O `scripts/build.mjs` soma a memória de todos os processos durante o build e escreve o pico no log. No CI, o pico acima
+  de **7168 MB** (8 GB menos 1 GB de sobra) reprova o job. Na Vercel e local, só informa.
+
 ## Plano B
 
-Se o projeto crescer a ponto de a compilação sozinha passar de cerca de 6 GB, há duas saídas:
+Se o build do CI reprovar pelo pico de memória, há duas saídas:
 - **Enhanced Builds da Vercel:** máquina de build maior (mais memória e CPU). É **pago**, e a decisão é do Zé.
-- **Baixar as `cpus` da geração estática:** ganho menor, porque hoje o pico está na compilação, não nas páginas.
+- **Baixar as `cpus` da geração estática:** ganho menor, porque com o arquivo comum o pico está na compilação, não nas páginas.
 
-Para acompanhar, a Vercel mostra a memória no log do build quando há OOM. Para repetir a medição local, use
-`VERCEL=1 npm run build` com um amostrador de RSS da árvore de processos.
+Para acompanhar, veja a linha "[build] Pico de memória" no log do build, na Vercel e no CI. Para repetir a medição local,
+rode `VERCEL=1 npm run build`.

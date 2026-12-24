@@ -155,20 +155,60 @@ const withPWA = withPWAInit({
 //   O Next só liga sozinho quando não há `webpack` próprio, e o next-pwa tem o dele. O PWA sai igual (medido);
 // - webpackMemoryOptimizations: um pouco menos de memória na compilação (medido: também um pouco mais rápido);
 // - na Vercel (16/12) e no build do CI (24/12), sem o cache do webpack: com ele a compilação usa 4 GB a mais.
-const naVercel = !!process.env.VERCEL;
-// No CI, o job "Build de produção" também pula a checagem de tipos (FRIVO_BUILD_SEM_TIPOS=1): o job Typecheck do MESMO
-// CI roda `tsc --noEmit` no projeto inteiro (inclusive testes e scripts, mais do que o next build olha) e o portão
-// "Typecheck e testes" exige os dois. Eram 3,7 min repetidos por PR. O lint continua no build do CI.
+// - o job "Build de produção" do CI segue as MESMAS regras (FRIVO_BUILD_COMO_VERCEL=1), com o mesmo teto de memória do
+//   scripts/build.mjs: o que não cabe na Vercel falha no CI, e não no deploy. Os tipos são do job Typecheck, exigido pelo
+//   mesmo portão. FRIVO_BUILD_SEM_TIPOS=1 pula só os tipos (o build com as rotas agrupadas usa).
+export const comoNaVercel = (env: Record<string, string | undefined>): boolean => !!env.VERCEL || env.FRIVO_BUILD_COMO_VERCEL === "1";
+const naVercel = comoNaVercel(process.env);
 const semTiposNoBuild = naVercel || process.env.FRIVO_BUILD_SEM_TIPOS === "1";
 
 /**
- * Cache do webpack desligado no build de produção da Vercel (16/12) e no job "Build de produção" do CI (24/12, com
- * FRIVO_BUILD_SEM_CACHE=1). Medições em docs/build-memoria.md. O cache em disco é
- * guardado e serializado dentro do processo da compilação: com ele esse processo chegou a 5,5 GB de RSS e a máquina
- * de 8 GB da Vercel matou o build. Sem ele a compilação fica em cerca de 3,5 GB. Local e no `next dev` continua.
+ * Cache do webpack desligado no build de produção da Vercel (16/12) e do CI (24/12). O cache em disco é guardado e
+ * serializado dentro do processo da compilação, que passa a usar cerca de 4 GB a mais (docs/build-memoria.md).
+ * FRIVO_BUILD_SEM_CACHE=1 desliga em outro lugar. Local e no `next dev` o cache continua.
  */
 export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: boolean): boolean {
-  return (!!env.VERCEL || env.FRIVO_BUILD_SEM_CACHE === "1") && !dev;
+  return (comoNaVercel(env) || env.FRIVO_BUILD_SEM_CACHE === "1") && !dev;
+}
+
+/**
+ * No bundle do SERVIDOR, o módulo que muitos arquivos repetem vai para um arquivo comum: um das telas (`comum-telas.js`)
+ * e um das rotas de API (`comum-rotas.js`).
+ *
+ * O padrão do Next só junta o código comum em pedaço de 20 KB ou mais; o módulo menor é copiado em cada rota. Com quase
+ * mil rotas e telas, 157 dos 192 MB do servidor eram cópias (24/12, docs/build-memoria.md). A compilação segura tudo isso
+ * na memória, e a etapa "Collecting build traces" relê cada arquivo.
+ *
+ * Os mínimos são altos de propósito: cada rota carrega o arquivo comum inteiro na primeira chamada, então nele só entra o
+ * que quase toda tela (ou rota) já usa. Um arquivo só para tudo economiza mais, mas faz a rota pequena carregar 9 MB.
+ *
+ * Telas e rotas são divididas em separado do começo ao fim, com os grupos padrão do webpack desligados. Quando um grupo leva
+ * um módulo, o webpack o tira de todo grupo que tenha um arquivo em comum: com telas e rotas no mesmo grupo padrão, o
+ * que ia para `comum-telas.js` voltava a ser copiado em cada rota (medido: a compilação estourou o teto).
+ * O navegador e o middleware não mudam.
+ */
+export const TELAS_PARA_O_COMUM = 120;
+export const ROTAS_PARA_O_COMUM = 600;
+type Pedaco = { name?: string | null };
+const ehTela = (pedaco: Pedaco) => /^app\/(.*\/)?page$/.test(pedaco.name ?? "");
+/** Só JavaScript (o CSS tem a divisão dele); `enforce`: vale também para o módulo pequeno, que é o que o padrão repete */
+const pedacoComum = { enforce: true, priority: 50, test: (modulo: { type?: string }) => !!modulo.type?.startsWith("javascript/") };
+/** O resto: a mesma regra padrão do webpack (dois arquivos ou mais, 20 KB), sem parar de dividir nos 30 pedaços */
+const restoComum = { minChunks: 2, priority: -20, reuseExistingChunk: true, maxInitialRequests: 100, maxAsyncRequests: 100 };
+export const PEDACOS_COMUNS = {
+  default: false as const,
+  defaultVendors: false as const,
+  comumTelas: { ...pedacoComum, name: "comum-telas", chunks: ehTela, minChunks: TELAS_PARA_O_COMUM },
+  comumRotas: { ...pedacoComum, name: "comum-rotas", chunks: (pedaco: Pedaco) => !ehTela(pedaco), minChunks: ROTAS_PARA_O_COMUM },
+  restoTelas: { ...restoComum, chunks: ehTela },
+  restoRotas: { ...restoComum, chunks: (pedaco: Pedaco) => !ehTela(pedaco) },
+};
+
+/** Só no bundle do servidor de produção (Node) */
+export function juntarRepetidosNoServidor(config: { optimization?: { splitChunks?: any } }, { dev, nextRuntime }: { dev: boolean; nextRuntime?: string }): void {
+  const divisao = config.optimization?.splitChunks;
+  if (dev || nextRuntime !== "nodejs" || !divisao) return;
+  divisao.cacheGroups = { ...divisao.cacheGroups, ...PEDACOS_COMUNS };
 }
 
 /**
@@ -267,8 +307,9 @@ export const nextConfig: NextConfig = {
   eslint: { ignoreDuringBuilds: naVercel },
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },
   // Na Vercel (produção) e no build do CI sem o cache do webpack: ver semCacheDoWebpack
-  webpack: (config, { dev, isServer }) => {
+  webpack: (config, { dev, isServer, nextRuntime }) => {
     if (semCacheDoWebpack(process.env, dev)) config.cache = false;
+    juntarRepetidosNoServidor(config, { dev, nextRuntime });
     if (!isServer) config.module.rules.push(regraSemEfeitoColateral(process.cwd()));
     // Erro 418 com o HTML igual: a correção do React 19.3 na cópia do React que vem dentro do Next 15.5
     config.module.rules.push({ test: REACT_DO_NAVEGADOR, use: [{ loader: path.resolve("scripts/react-hidratacao.cjs") }] });

@@ -33,7 +33,7 @@ Medido nas 46 rodadas de CI de PR que passaram entre 01h e 09h30 UTC de 22/12, e
 | Teste que cria um schema pelo push e outro pelo SQL e compara o catálogo inteiro: tabelas, colunas, padrões, restrições, índices, enums e sequências | `tests/unit/schema-rapido-pg.test.ts` | garante que o schema é o mesmo |
 | Postgres do CI sem fsync, `synchronous_commit` e `full_page_writes`. O banco morre com o job | `.github/actions/postgres` | cada escrita dos testes |
 | Shards divididos pelo tempo medido de cada arquivo (mediana de 4 rodadas). Todo arquivo cai em exatamente um shard, com teste | `scripts/ci/dividir-testes.mjs`, `tests/duracoes-testes.json` | o shard mais lento vira a média |
-| O `next build` do CI não checa tipos de novo, porque o job Typecheck do mesmo portão roda `tsc` no projeto inteiro. O lint continua no build | `next.config.ts` (`FRIVO_BUILD_SEM_TIPOS`) | 3,7 min → o lint |
+| O `next build` do CI não checa tipos de novo, porque o job Typecheck do mesmo portão roda `tsc` no projeto inteiro. Desde 24/12 o job segue as regras da Vercel: mesmo teto de memória, sem tipos, sem lint e sem o cache do webpack | `ci.yml › build` (`FRIVO_BUILD_COMO_VERCEL`), `docs/build-memoria.md` | 3,7 min |
 | O robô do PR roda com o build do job de build (artefato) e é chamado pelo CI. Um push novo cancela tudo junto. A varredura completa continua de madrugada e no manual | `ci.yml › robo`, `robo-varredura.yml` | −7 min de runner por PR |
 
 O cancelamento da rodada antiga do mesmo PR já existia (`concurrency` com `cancel-in-progress`). Agora vale também para o robô, que passou a fazer parte da mesma rodada.
