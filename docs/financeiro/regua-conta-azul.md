@@ -43,11 +43,14 @@ Linhas inteiras à vista, sem rolar, em 1536 × 791:
 |---|---|---|---|---|
 | Extrato | 45 | 7 | 10 | 7 |
 | Orçamentos | 43,5 | 6 | 9 | 7 |
-| Competência | 45 | sem print | 8 | 7 |
-| Contas a receber | 49,5 | sem print em tamanho real | 5 | 4 |
-| Contas a pagar | 49,5 | sem print em tamanho real | 6 | 5 |
-| Clientes | 33 | sem print | 11 | 6 |
-| Histórico | 25,5 | sem print | 20 | 9 |
+| Competência | 45 | 7 (*) | 8 | 7 |
+| Contas a receber | 49,5 | 5 a 6 (*) | 5 | 4 |
+| Contas a pagar | 49,5 | 4 (*) | 6 | 5 |
+| Clientes | 33 | 7 a 8 (*) | 11 | 6 |
+| Histórico | 25,5 | 9 (*) | 20 | 9 |
+
+(*) Contado em print reduzido, com a linha medida em torno de 57 px na escala da tela. O número pode variar em uma linha.
+A mesma altura aparece em Produtos, Situação de estoque e Centros de custo.
 
 Prints das duas alturas: `prints/regua-linha-extrato-1536.png` e `prints/regua-linha-receber-1536.png`.
 
