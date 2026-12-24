@@ -146,9 +146,12 @@ function CartaoPlano({ p, podePedir, local }: { p: PlanoPortal; podePedir: boole
           )}
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
-          <a href={documento(umLocal)} target="_blank" rel="noopener noreferrer" className={botao} data-documento-plano>
-            <Download className="w-4 h-4" aria-hidden /> {umLocal ? "Documento do local" : "Documento do plano"}
-          </a>
+          {/* O contato de um local que o plano não cobre não tem documento: a rota responde que não encontrou */}
+          {(!p.parcial || locais.length > 0) && (
+            <a href={documento(umLocal)} target="_blank" rel="noopener noreferrer" className={botao} data-documento-plano>
+              <Download className="w-4 h-4" aria-hidden /> {umLocal ? "Documento do local" : "Documento do plano"}
+            </a>
+          )}
           {p.temArt && (
             <a href={`/api/portal/pmocs/${encodeURIComponent(p.id)}/art?inline=1`} target="_blank" rel="noopener noreferrer" className={botao} data-art-plano>
               <ScrollText className="w-4 h-4" aria-hidden /> ART
