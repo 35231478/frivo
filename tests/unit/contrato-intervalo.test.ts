@@ -111,10 +111,15 @@ describe("ninguém lê a periodicidade sem o intervalo", () => {
   const arquivos = (d: string): string[] => readdirSync(path.join(RAIZ, d), { withFileTypes: true })
     .flatMap((e) => (e.isDirectory() ? arquivos(`${d}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${d}/${e.name}`] : []));
   const fontes = ["lib", "app", "components"].flatMap(arquivos).map((f) => [f, readFileSync(path.join(RAIZ, f), "utf8")] as const);
+  // A emissão do boleto do Inter está no ar e não muda sem decisão do Edione. Até lá, só estas duas leituras ficam sem o
+  // intervalo; quando ganharem a coluna, saem desta lista
+  const BOLETO_PENDENTE = ["lib/financeiro/boleto-pedido-server.ts", "lib/financeiro/boleto-server.ts"];
   it("todo select de periodicidade leva o intervaloMeses, e passoCobranca recebe o contrato", () => {
     const erros = fontes.flatMap(([f, s]) => s.split("\n").flatMap((l, i) => (
       (/\bperiodicidade: true\b/.test(l) && !/\bintervaloMeses: true\b/.test(l)) || /passoCobranca\([^()]*\.periodicidade\)/.test(l) || /by: \["periodicidade"\]/.test(l) ? [`${f}:${i + 1}`] : []
     )));
-    expect(erros).toEqual([]);
+    const doBoleto = (e: string) => BOLETO_PENDENTE.includes(e.split(":")[0]);
+    expect(erros.filter((e) => !doBoleto(e))).toEqual([]);
+    expect(erros.filter(doBoleto).map((e) => e.split(":")[0]).sort()).toEqual(BOLETO_PENDENTE);
   });
 });
