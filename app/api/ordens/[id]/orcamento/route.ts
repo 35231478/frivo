@@ -40,11 +40,15 @@ export async function POST(req: NextRequest, { params }: Params) {
   // Custo na OS: o custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriaisOs(empresaId, null, parsed.data.materiais);
   let prep;
+  // Item lançado depois de concluída a OS já foi feito: nasce executado, como os que a conclusão marca
+  // (lib/execucao/itens-ao-concluir). "desmarcar" na linha corrige.
+  let concluida = false;
   // "Orçamento E2": a regra de cobrança dos materiais da OS (fixada aqui se ainda não tinha e o item tem materiais)
   const regra = await regraDaOs(id, empresaId, !!parsed.data.materiais?.length);
   try {
     // Anotações 03/12: linha NOVA com serviço/produto exclusivo da tabela de preço de outro cliente não entra
-    const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { clienteId: true } });
+    const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { clienteId: true, status: true } });
+    concluida = os?.status === "CONCLUIDA";
     await conferirCatalogoDoCliente(empresaId, os?.clienteId, { servicoIds: [parsed.data.servicoId], produtoIds: [parsed.data.produtoId] });
     prep = await prepararItemOsConferido(empresaId, parsed.data, regra);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
@@ -52,7 +56,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const trava = await verificarItemDaOs({ user: session.user!, empresaId, osId: id, item: { ...parsed.data, ...prep }, motivo: parsed.data.motivoPrecoTabela });
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
   const criado = await prisma.$transaction(async (tx) => {
-    const item = await criarItemOs(tx, id, prep);
+    const item = await criarItemOs(tx, id, prep, concluida ? { executado: true, executadoEm: new Date() } : {});
     if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo)
       await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Preço de tabela alterado", detalhes: textoDaTrilha(trava.alteracoes, trava.veredito.motivo).slice(0, 500) } });
     await tx.osHistorico.create({

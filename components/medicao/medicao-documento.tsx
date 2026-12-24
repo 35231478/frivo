@@ -146,9 +146,10 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
       <div data-cabecalho-medicao>
         <CabecalhoDocumento empresa={empresa} semIniciais rotulo={comoFatura ? "Fatura" : "Medição"} numero={comoFatura ? numeroFatura(medicao.numero) : medicao.numero}
           titulo={comoFatura ? "Fatura" : "Medição de serviços"} emitidoEm={medicao.criadoEm} atributosNumero={{ "data-numero-medicao": true }}>
-          <span className={cn("mt-2 inline-flex", CLASSE_STATUS_MEDICAO[medicao.status])}>
+          {/* "A emitir" é a nota, assunto do escritório: no documento que o cliente recebe, a avulsa sai sem a situação */}
+          {!(medicao.avulsa && medicao.status === "PC_RECEBIDO") && <span className={cn("mt-2 inline-flex", CLASSE_STATUS_MEDICAO[medicao.status])}>
             {rotuloStatusMedicao({ ...medicao, semAprovacao: faturaSemAprovacao({ ...medicao, tipoFaturamento: cliente.tipoFaturamento }) }, LABELS_STATUS_MEDICAO)}
-          </span>
+          </span>}
         </CabecalhoDocumento>
       </div>
 

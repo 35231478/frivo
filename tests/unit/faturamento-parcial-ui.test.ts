@@ -184,7 +184,7 @@ describe("Bloco de faturamento (P5)", () => {
     await clicar($("[data-faturar]"));
     expect(avisos.confirmar.mock.calls[0][0]).toMatchObject({
       titulo: "Faturar orçamento", confirmarTexto: "Faturar",
-      mensagem: expect.stringMatching(/^Gera a fatura de R\$\s?600,00 \(o saldo a faturar\), já liberada para a nota fiscal\. A conta a receber sai pelo líquido\.$/),
+      mensagem: expect.stringMatching(/^Gera a fatura de R\$\s?600,00 \(o saldo a faturar\), já liberada para a nota fiscal\. A conta a receber sai sem as retenções\.$/),
     });
     expect(posts()).toEqual([{ url: "/api/orcamentos/orc1/faturar", metodo: "POST", corpo: null }]);
     expect(avisos.toast).toHaveBeenCalledWith("Fatura 2026-0014 (parcial 60%) criada.", "sucesso");
@@ -193,7 +193,7 @@ describe("Bloco de faturamento (P5)", () => {
     montar(); avisos.confirmar.mockClear(); chamadas.length = 0;
     await escolher($("[data-faturar-parcelas]"), "3");
     await clicar($("[data-faturar]"));
-    expect((avisos.confirmar.mock.calls[0][0] as { mensagem: string }).mensagem).toMatch(/^Gera a fatura de R\$\s?1\.000,00, já liberada para a nota fiscal\. A conta a receber sai pelo líquido, em 3 parcelas mensais/);
+    expect((avisos.confirmar.mock.calls[0][0] as { mensagem: string }).mensagem).toMatch(/^Gera a fatura de R\$\s?1\.000,00, já liberada para a nota fiscal\. A conta a receber sai sem as retenções, em 3 parcelas mensais/);
     expect(posts()[0].corpo).toEqual({ parcelamento: { quantidade: 3 } });
   });
 

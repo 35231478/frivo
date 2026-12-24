@@ -4,6 +4,7 @@ import { servicosVendidos } from "@/lib/servicos/tipo";
 import { useRouter } from "next/navigation";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, Mail, RefreshCw, Save, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -79,7 +80,9 @@ const MAX_RODADAS = 30;
 const codigoNota = (n: Pick<Nota, "codigoTributacao" | "codigoLc116">) =>
   `Código ${n.codigoTributacao ?? n.codigoLc116 ?? "—"}${n.codigoTributacao && n.codigoLc116 && n.codigoTributacao !== n.codigoLc116 ? ` (LC 116 ${n.codigoLc116})` : ""}`;
 
-export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario, motivoTravado }: {
+export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario, motivoTravado, configurarEm }: {
+  /** A empresa ainda não configurou a emissão: o endereço de Dados fiscais, no lugar de "Nenhuma nota emitida." */
+  configurarEm?: string | null;
   medicaoId?: string; osId?: string; origem: "OS" | "MEDICAO";
   /** OS avulsa (sem contrato): a nota sai da fatura ("Faturar"), não de uma medição */
   avulsa?: boolean;
@@ -185,11 +188,13 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
       {!dados.medicaoId && (
         <p className="text-sm text-ink-muted bg-surface-page rounded-lg px-3 py-2.5" data-sem-medicao>
           {avulsa
-            ? "A NFS-e sai da fatura. Use “Faturar” para emitir a nota."
+            ? "A NFS-e sai da fatura, depois de faturar a OS."
             : "A NFS-e sai da medição (o documento de cobrança). Gere a medição desta OS e aprove-a para emitir a nota."}
         </p>
       )}
-      {dados.medicaoId && dados.notas.length === 0 && <PrimeiraVez compacto frase="Nenhuma nota emitida." />}
+      {dados.medicaoId && dados.notas.length === 0 && (configurarEm && dados.podeEmitir
+        ? <PrimeiraVez compacto frase="Emissão de NFS-e não configurada." acao={<Link href={configurarEm} className="btn-secondary text-sm" data-configurar-nfse>Configurar emissão</Link>} />
+        : <PrimeiraVez compacto frase="Nenhuma nota emitida." />)}
       {pendentes.length > 0 && rodadas >= MAX_RODADAS && (
         <p className="text-xs text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2">A prefeitura ainda está processando. Use “Atualizar situação” daqui a pouco.</p>
       )}
