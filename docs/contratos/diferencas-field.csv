@@ -5,7 +5,7 @@
 4,"Contratos, lista",Abas Tabela e Grade,A lista também abre em cartões grandes,Tabela no computador e cartões no celular,detalhe,fica como está: não muda o que se vê
 5,"Contratos, lista",Logo do cliente,Logo ao lado do nome,A logo do cliente ou as iniciais ao lado do nome,detalhe,igual
 6,"Contratos, lista",Atualizar,Botão que recarrega a lista,A lista já abre com os dados do momento,detalhe,fica como está
-7,"Contratos, lista",Paginação,"25 por página, ""Mostrando 1 até 25 de 51 itens""","25 por página, com o total",detalhe,igual
+7,"Contratos, lista",Paginação,"25 por página, ""Mostrando 1 até 25 de 51 itens""","50 por página, com o total; dá para escolher 25 ou 100",detalhe,fica como está
 8,"Contratos, Mais filtros",Filtros fixados,"Situação, Cliente, Data de início e Data de término fixos no alto; os outros se fixam no alfinete","Todos na gaveta Filtros, com a estrela para marcar os preferidos",detalhe,fica como está: mesmo padrão das outras listas do Frivo
 9,"Contratos, Mais filtros",Nome,Filtra pelo nome do contrato,Não tem nome do contrato,muda o trabalho,"pronto na branch claude/field-contratos-2, com SQL só aditivo: entra na Pesquisa"
 10,"Contratos, Mais filtros",Descrição,Filtra pelo texto da descrição,A Pesquisa olha o número e o cliente,incomoda,"pronto na branch claude/field-contratos-2, com SQL só aditivo: entra na Pesquisa"

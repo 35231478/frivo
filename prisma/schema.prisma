@@ -2517,6 +2517,11 @@ model Contrato {
 
   // Escopo
   descricaoServicos String?        @map("descricao_servicos")
+  /// Como no Field: a OS que o plano do contrato gera leva a descrição do contrato (lib/pmoc-cronograma-server)
+  replicarDescricaoOs Boolean      @default(false) @map("replicar_descricao_os")
+  /// Como no Field: o apelido do contrato ("Lojas do centro"), para distinguir os do mesmo cliente. Opcional.
+  /// SQL dos dois: prisma/sql/2027-07-13_contrato_nome_replicar_descricao.sql
+  nome              String?
   itensInclusos     Json?          @map("itens_inclusos")
   qtdVisitas        Int?           @map("qtd_visitas")
   periodoVisitas    PeriodoVisita? @map("periodo_visitas")
