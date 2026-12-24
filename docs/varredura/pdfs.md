@@ -179,9 +179,22 @@ Quando a última folha fica com menos de um terço de conteúdo, o documento ape
 
 Dos 9 avisos que restam, 6 são do relatório da obra, em que a última folha tem fotos e a conferência conta só o texto. Os outros 3 (orçamento de 24 itens e proposta de 29 e 30) ficam com 23% e 24%.
 
+## Ficha do cliente
+
+"Imprimir", em Mais ações do cadastro, abria a janela de impressão da própria tela. Agora abre `/clientes/[id]/ficha`, uma folha com o mesmo padrão dos outros documentos. Só o cadastro: nenhum valor do financeiro.
+
+| Documento | Problema | Correção |
+|---|---|---|
+| Ficha do cliente | Saía a tela, com abas, botões ("Editar", "Inativar", "Novo local") e o topo cortado | Folha própria: cabeçalho com a logo, título, seções e rodapé com página X de Y |
+| Ficha do cliente | Contatos só com o nome | Tabela com nome, cargo, telefone e e-mail |
+| Ficha do cliente | Locais em cartões, sem repetir cabeçalho | Tabela com cabeçalho repetido em cada folha; a linha não parte |
+| Ficha do cliente | Sem o nome da empresa no papel e sem nome de arquivo | Timbre da empresa; o PDF sai como "Ficha do cliente - Nome" |
+
+Conferência: seis casos de prova e de 1 a 30 locais, nenhum aviso.
+
 ## Depois
 
-- Ficha do cliente e etiquetas.
+- Etiquetas.
 - Relatório da OS, relatório da atividade e anexos da medição (lote 7).
 
 ## Espera decisão do Edione
