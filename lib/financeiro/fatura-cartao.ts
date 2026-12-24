@@ -319,7 +319,7 @@ export const MSG_PAGAR_FATURA = {
   valor: "Informe um valor maior que zero.",
   jaPaga: "Esta fatura já está paga.",
   futura: "Esta fatura ainda não abriu.",
-  baixas: (n: number) => (n === 1 ? "O lançamento em aberto desta fatura fica pago." : `Os ${n} lançamentos em aberto desta fatura ficam pagos.`),
+  baixas: (n: number) => (n === 1 ? "O lançamento em aberto fica pago." : `Os ${n} lançamentos em aberto ficam pagos.`),
   passou: "O que faltava nesta fatura já está na seguinte. Pague por ela.",
   /** Pagamento acima do que falta: o excedente fica de crédito no cartão (abate a próxima fatura) */
   credito: (valor: string) => `${valor} a mais ficam de crédito no cartão e abatem a próxima fatura.`,
@@ -354,5 +354,6 @@ export const creditoDoPagamento = (f: Pick<Fatura, "aPagar">, valor: number | nu
 /** O "Pagar fatura" aparece: há o que pagar (a fatura aberta também pode ser paga antes do fechamento) */
 export const podePagarFatura = (f: Pick<Fatura, "aPagar"> & Partial<Pick<Fatura, "futura">>) => cent(f.aPagar) > 0 && !f.futura;
 
-/** As contas a pagar que o pagamento desta fatura quita (as que ainda não tiveram baixa) */
-export const contasParaBaixar = (f: Pick<Fatura, "lancamentos">) => [...new Set(f.lancamentos.flatMap((l) => (l.emAberto ? [l.emAberto.contaId] : [])))];
+/** As contas a pagar que o pagamento desta fatura quita: as sem baixa dela e das anteriores (o que faltava nelas já veio para esta) */
+export const contasParaBaixar = (faturas: readonly Pick<Fatura, "mes" | "lancamentos">[], mes: string) =>
+  [...new Set(faturas.filter((f) => f.mes <= mes).flatMap((f) => f.lancamentos.flatMap((l) => (l.emAberto ? [l.emAberto.contaId] : []))))];

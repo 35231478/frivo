@@ -109,7 +109,7 @@ export async function pagarFatura(
     db.contaBancaria.findFirst({ where: { id: d.contaOrigemId, empresaId }, select: { tipo: true } }),
   ]);
   if (origem?.tipo === "CARTAO_CREDITO") return { ok: false, status: 400, erro: MSG_PAGAR_FATURA.origemCartao, campos: { contaOrigemId: MSG_PAGAR_FATURA.origemCartao } };
-  const baixar = contasParaBaixar(fatura);
+  const baixar = contasParaBaixar(fat.faturas, d.mes);
   try {
     return await criarTransferencia(empresaId, usuarioId, {
       contaOrigemId: d.contaOrigemId, contaDestinoId: cartaoId, data: d.data, valor: d.valor, descricao: descricaoPagamentoFatura(d.mes, cartao!.nome),
