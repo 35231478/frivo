@@ -85,6 +85,35 @@ describe.skipIf(!URL_PG)("Nova despesa: fornecedor opcional, competência, códi
     expect(b.status).toBe(400);
   });
 
+  it("chave Pix do fornecedor: gravada na conta e em cada parcela, sugerida na próxima, trocada com registro mascarado; de outra empresa não aparece", async () => {
+    const ultima = async (f: string) => {
+      const mod = await import("@/app/api/contas-pagar/chave-pix/route");
+      return (await (await mod.GET(new NextRequest(`http://localhost/api/contas-pagar/chave-pix?fornecedorId=${f}`))).json()).chave;
+    };
+    const destino = async (id: string) => (await prisma.contaPagar.findUnique({ where: { id }, select: { pagamentoDestino: true } })).pagamentoDestino;
+    expect(await ultima("f1")).toBeNull();
+    const a = await nova({ fornecedorId: "f1", formaPagamento: "PIX", chavePix: "11.222.333/0001-81" });
+    expect(a.status).toBe(201);
+    expect(await destino(a.json.id)).toEqual({ forma: "PIX", pix: { tipo: "CNPJ", chave: "11222333000181" }, titular: { nome: "Imobiliária Centro", documento: null } });
+    expect(await ultima("f1")).toBe("11222333000181");
+    como("e2"); expect(await ultima("f1")).toBeNull(); como();
+    expect((await nova({ fornecedorId: "f1", formaPagamento: "PIX", chavePix: "11.222.333/0001-82" })).status).toBe(400);
+    // Sem o campo, nada muda; trocada, o Histórico diz, mascarado; vazia, sai
+    const put = (corpo: Record<string, unknown>) => chamar("contas-pagar/[id]", "PUT", corpo, { id: a.json.id });
+    expect((await put({ descricao: "Aluguel" })).status).toBe(200);
+    expect((await destino(a.json.id)).pix.chave).toBe("11222333000181");
+    expect((await put({ chavePix: "aluguel@centro.exemplo" })).status).toBe(200);
+    const ev = await prisma.contaPagarEvento.findFirst({ where: { contaPagarId: a.json.id, detalhe: { contains: "Chave Pix" } } });
+    expect(ev.detalhe).toBe("Chave Pix: **.222.333/****-** → al***@centro.exemplo");
+    expect((await put({ chavePix: "" })).status).toBe(200);
+    expect(await destino(a.json.id)).toBeNull();
+    const p = await nova({ fornecedorId: "f1", formaPagamento: "PIX", chavePix: "aluguel@centro.exemplo", parcelas: [{ vencimento: "2099-12-10", valor: 100 }, { vencimento: "2100-01-10", valor: 200 }] });
+    expect(p.status).toBe(201);
+    const parcelas = await prisma.contaPagar.findMany({ where: { empresaId: "e1", pagamentoDestino: { path: ["pix", "chave"], equals: "aluguel@centro.exemplo" } } });
+    expect(parcelas).toHaveLength(2);
+    await prisma.contaPagar.deleteMany({ where: { id: { in: [a.json.id, ...parcelas.map((x: any) => x.id)] } } });
+  });
+
   it("competência e código gravados; o Editar muda e limpa; a busca acha pelo código", async () => {
     const a = await nova({ fornecedorId: "f1", dataCompetencia: "2026-12-01", codigoReferencia: "  NF-8871  " });
     const ler = () => prisma.contaPagar.findUnique({ where: { id: a.json.id }, select: { dataCompetencia: true, codigoReferencia: true } });

@@ -1081,6 +1081,8 @@ export const contaPagarSchema = z.object({
   projetoId: z.string().optional().nullable(),
   /** Boleto colado: linha digitável (47/48) ou código de barras (44); DVs conferidos na rota. "" = sem boleto */
   boleto: z.string().max(80).optional().nullable(),
+  /** A chave Pix de quem recebe (lib/financeiro/chave-pix), conferida na rota. Ausente = não mexe; "" = sem chave */
+  chavePix: z.string().trim().max(77).optional().nullable(),
   /** Nova despesa (P1): data de competência e código de referência (até 60) */
   dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida. Confira o dia, o mês e o ano.").refine(diaDoCalendario, "Data de competência inválida. Confira o dia, o mês e o ano.").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),

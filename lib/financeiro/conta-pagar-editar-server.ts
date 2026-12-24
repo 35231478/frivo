@@ -4,6 +4,7 @@
  * abrem o MESMO formulário (EditarDespesa) com os mesmos dados e as mesmas travas.
  */
 import { prisma } from "@/lib/prisma";
+import { chaveDoDestino } from "@/lib/financeiro/chave-pix";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { ContaDoEditar } from "@/components/financeiro/lancamento/editar-despesa";
@@ -71,7 +72,7 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
       formaPagamento: conta.formaPagamento, contaBancariaId: conta.contaBancariaId,
       categoriaId: conta.categoriaId, categoriaNome: conta.categoriaFinanceira?.nome ?? null,
       centroCustoId: conta.centroCustoId, centroCustoNome: conta.centroCusto?.nome ?? null, codigoReferencia: conta.codigoReferencia,
-      observacao: conta.observacao, linhaDigitavel: conta.linhaDigitavel, projetoId: conta.projetoId,
+      observacao: conta.observacao, linhaDigitavel: conta.linhaDigitavel, ...(!conta.reembolsoTipo && { chavePix: chaveDoDestino(conta.pagamentoDestino) }), projetoId: conta.projetoId,
       rateio,
       recorrenciaId: conta.recorrenciaId,
       recorrenciaSemFim: !!regra && regraSemFim(regra),
