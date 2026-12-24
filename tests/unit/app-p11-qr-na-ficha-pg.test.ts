@@ -134,6 +134,13 @@ describe.skipIf(!URL_PG)("P-11: colar etiqueta QR pela ficha do app (PostgreSQL 
     expect(h[0]).toMatchObject({ ordemServicoId: "os1", usuarioId: "uT", detalhes: "Split UTI 2: etiqueta QR-2 colada em campo (app do colaborador)." });
   });
 
+  it("etiqueta de outro sistema (link que termina num UUID): liga pelo UUID gravado como token", async () => {
+    const uuid = "0a1b2c3d-1111-4222-8333-444455556666";
+    await prisma.qrcode.update({ where: { id: "q2" }, data: { tokenPublico: uuid } });
+    const r = await colar("eq2", { atividadeId: "a1", valor: `https://etiquetas.exemplo.test/qrcode-publico/#/${uuid}` });
+    expect(r).toEqual({ status: 200, json: { codigo: "QR-2", tokenPublico: uuid, jaEra: false } });
+  });
+
   it("pelo código também; a mesma etiqueta lida de novo no mesmo equipamento não muda nada", async () => {
     expect((await colar("eq2", { atividadeId: "a1", valor: "QR-4" })).json).toEqual({ codigo: "QR-4", tokenPublico: "tok-q4", jaEra: false });
     const de_novo = await colar("eq2", { atividadeId: "a1", valor: "tok-q4" });

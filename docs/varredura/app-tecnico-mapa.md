@@ -226,6 +226,7 @@ Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. 
 | Checklist do veículo | "Enviar checklist" com item em branco | corrigido | o item não era marcado; a tela agora vai até ele |
 | Primeiro acesso | "Instale o app" e foto de perfil | corrigido | sem o caminho escrito; foto acima de 2 MB era recusada |
 | QR | digitar "2277" ou "qr 2277" | corrigido | só aceitava "QR-2277"; a tela de erro não escaneava de novo |
+| QR | etiqueta de outro sistema já colada no aparelho (link que termina num UUID) | corrigido | o link inteiro virava o código e nada abria; o UUID do fim passa a valer, também sem sinal |
 | Equipamento | foto já enviada, sem sinal | corrigido | parecia quebrada; agora diz "Enviada" |
 | Concluir | botão apagado | corrigido | diz o que falta ("Falta: materiais") e leva ao campo |
 | Concluir | conserto | corrigido | falava de "equipamentos do local sem registro" |

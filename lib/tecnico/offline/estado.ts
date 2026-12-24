@@ -25,6 +25,7 @@ import { comFaltaDeFotos } from "@/lib/tecnico/fotos-minimas";
 import { itensDoLado } from "@/lib/checklist/lado-unidade";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
 import { horaDoToque } from "@/lib/tecnico/relogio";
+import { lerValorQr } from "@/lib/tecnico/qr-campo";
 import type { ItemTela,
   AdicionalTela, EquipamentoTela, ExecucaoTela, FotoTela, OperacaoFila, RespostaTela, RetratoAtividade,
 } from "@/lib/tecnico/offline/tipos";
@@ -104,12 +105,10 @@ export function tudoNormalNoEquipamento(e: EquipamentoTela): { e: EquipamentoTel
 
 const limpar = (v: string | null | undefined) => (v ?? "").trim() || null;
 
-/** Resolve um QR lido para um equipamento da unidade (mesma regra do servidor: URL …/qr/<token>, token ou código). */
+/** Resolve um QR lido para um equipamento da unidade (mesma regra do servidor: link da etiqueta, token ou código). */
 export function equipamentoDoQr(r: RetratoAtividade, valorLido: string) {
-  const valor = valorLido.trim();
-  const m = valor.match(/\/qr\/([^/?#\s]+)/);
-  const token = m ? m[1] : valor;
-  return r.equipamentosUnidade.find((e) => e.qr && (e.qr.tokenPublico === token || e.qr.codigo === valor)) ?? null;
+  const { token, codigo } = lerValorQr(valorLido);
+  return r.equipamentosUnidade.find((e) => e.qr && (e.qr.tokenPublico === token || e.qr.codigo === codigo)) ?? null;
 }
 
 function novoEquipamento(r: RetratoAtividade, id: string, feito: boolean): EquipamentoTela | null {

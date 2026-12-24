@@ -8,6 +8,7 @@
  * Tudo acontece no aparelho, sem rede.
  */
 import type { NovaOperacao } from "@/lib/tecnico/offline/tipos";
+import { tokenDoLink } from "@/lib/tecnico/qr-campo";
 
 /**
  * Intervalo que separa dois grupos. Fotos em rajada no mesmo equipamento saem com poucos segundos
@@ -78,10 +79,10 @@ export function agrupar(fotos: FotoRapida[], intervalo: number = INTERVALO_GRUPO
 
 /* ───────── 2. identidade: só pelo QR ───────── */
 
-/** O valor lido parece uma etiqueta do sistema (link …/qr/<token> ou código QR-…)? */
+/** O valor lido parece uma etiqueta do sistema (link com o token ou código QR-…)? */
 export function pareceEtiqueta(valor: string): boolean {
   const v = valor.trim();
-  return /\/qr\/[^/?#\s]+/.test(v) || /^QR-[\w-]+$/i.test(v);
+  return !!tokenDoLink(v) || /^QR-[\w-]+$/i.test(v);
 }
 
 export type Identidade =
