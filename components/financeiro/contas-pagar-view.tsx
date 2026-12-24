@@ -405,7 +405,7 @@ function ContasPagarCorpo({
             <button type="button" onClick={imprimir} className={BOTAO_TOPO} data-imprimir><Printer className="w-4 h-4" /> Imprimir</button>
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
-          <div className="md:hidden order-first" data-menu-topo-celular>
+          <div className="md:hidden order-last" data-menu-topo-celular>
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>

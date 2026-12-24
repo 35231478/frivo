@@ -27,6 +27,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { AcoesComBotao, MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { MenuTopoCelular } from "@/components/ui/menu-topo-celular";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
 import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
@@ -175,8 +176,21 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         <div className="flex items-center gap-3">
           <h1 className="page-title">Competência</h1>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2" data-topo-botoes>
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
+          {/* Celular: o Nova à vista e o resto no ⋮, como no Extrato (eram cinco botões em duas linhas) */}
+          <MenuTopoCelular>
+            {(f) => (
+              <>
+                <ItemMenu id="relacao" icone={FileText} href={hrefRelacaoDaTela({ filtro: "competencia", periodo })} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
+                <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                {(p.podeReceber || p.podeVerPagar) && !somenteLeitura && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("competencia")}>Importar por planilha</ItemMenu>}
+                <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
+                <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
+              </>
+            )}
+          </MenuTopoCelular>
+          <div className="hidden md:contents" data-botoes-topo>
           <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {/* Os dois da Visão de competência do Conta Azul (print de 11/12): a relação (a tela dela, pela competência, no
@@ -197,6 +211,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           )}
           <button type="button" onClick={exportar} className={botao} data-exportar-competencia><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-competencia><Printer className="w-4 h-4" /> Imprimir</button>
+          </div>
         </div>
       </div>
 

@@ -10,11 +10,13 @@ import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
 import { TELA_FAVORITOS_RELATORIOS } from "@/components/financeiro/estrela-relatorio";
 import { relatoriosFavoritos, type GrupoRelatorios, type Relatorio } from "@/lib/financeiro/relatorios";
 import { chavePersonalizado, MSG_PERSONALIZADO, type LinhaPersonalizado } from "@/lib/financeiro/relatorios-personalizados";
-import { TITULO_NOVO_PERSONALIZADO, URL_NOVO_PERSONALIZADO } from "@/lib/relatorios/tipos-personalizado";
+import { URL_NOVO_PERSONALIZADO } from "@/lib/relatorios/tipos-personalizado";
 import { EstrelaDaLista } from "@/components/financeiro/estrela-da-lista";
 import { ListaPersonalizados } from "@/components/financeiro/relatorios-personalizados";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { ItemMenu } from "@/components/ui/menu-acoes";
+import { MenuTopoCelular } from "@/components/ui/menu-topo-celular";
 
 /** A chave dos favoritos desta página (a mesma da estrela dentro de cada relatório) */
 const TELA_FAVORITOS = TELA_FAVORITOS_RELATORIOS;
@@ -104,14 +106,19 @@ export function RelatoriosView({ grupos, agendador = false, personalizados = [],
         <div className="flex flex-wrap items-center gap-2">
         {novo && (
           <Link href={URL_NOVO_PERSONALIZADO} className="btn-primary inline-flex items-center gap-1.5 text-sm" data-novo-personalizado>
-            <Plus className="w-4 h-4" aria-hidden /> {TITULO_NOVO_PERSONALIZADO}
+            <Plus className="w-4 h-4" aria-hidden /> <span>Novo<span className="max-md:sr-only"> relatório personalizado</span></span>
           </Link>
         )}
         {/* Como o do Conta Azul: o agendador manda os relatórios por e-mail numa frequência */}
         {agendador && (
-          <Link href="/financeiro/agendador" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-abrir-agendador>
+          <Link href="/financeiro/agendador" className="btn-secondary inline-flex items-center gap-1.5 text-sm max-md:hidden" data-abrir-agendador>
             <CalendarClock className="w-4 h-4" aria-hidden /> Agendador de relatórios
           </Link>
+        )}
+        {agendador && (
+          <MenuTopoCelular>
+            {(fechar) => <ItemMenu id="agendador" icone={CalendarClock} href="/financeiro/agendador" onClick={fechar}>Agendador de relatórios</ItemMenu>}
+          </MenuTopoCelular>
         )}
         </div>
       </div>
