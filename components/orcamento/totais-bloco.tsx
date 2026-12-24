@@ -74,8 +74,9 @@ export function TotaisBloco({
         {/* A conta inteira numa linha, como no Conta Azul: Itens − Desconto (+ Frete + ISS) = Total líquido. A seta abre por grupo */}
         <div className="rounded-lg border border-surface-border bg-surface-alt" data-conta-total>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-            <p className="text-sm font-bold text-ink">{rotuloTotal}</p>
-            <dl className="ml-auto flex flex-wrap items-end justify-end gap-x-3 gap-y-2 text-right">
+            {/* No celular a seta fica na linha do título; a conta, embaixo */}
+            <p className="flex-1 text-sm font-bold text-ink sm:flex-none">{rotuloTotal}</p>
+            <dl className="order-last flex w-full sm:order-none sm:ml-auto sm:w-auto flex-wrap items-end justify-end gap-x-3 gap-y-2 text-right">
               <Parte rotulo="Itens (R$)" valor={round2(t.subtotalServicos + t.subtotalProdutos)} dado="itens" />
               <Parte sinal="−" rotulo="Desconto (R$)" valor={t.descontoTotal} dado="desconto" perda />
               {frete && <Parte sinal="+" rotulo="Frete (R$)" valor={frete.valor} dado="frete" />}
@@ -84,7 +85,7 @@ export function TotaisBloco({
               <Parte sinal="=" rotulo="Total líquido (R$)" valor={t.totalGeral} dado="total-geral" total />
             </dl>
             <button type="button" onClick={() => setAberta((x) => !x)} aria-expanded={aberta} aria-controls={idConta} aria-label="Ver a conta por grupo" title="Ver a conta por grupo"
-              className="-my-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-white hover:text-ink sm:h-9 sm:w-9" data-ver-conta-por-grupo>
+              className="-my-1 max-sm:-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-white hover:text-ink sm:h-9 sm:w-9" data-ver-conta-por-grupo>
               <ChevronDown className={cn("h-5 w-5 transition-transform", aberta && "rotate-180")} aria-hidden />
             </button>
           </div>
