@@ -8,10 +8,10 @@ A emissão de boleto do Inter não mudou. Nenhum SQL novo.
 | Nº | O que acontecia | O que muda | PR |
 |---|---|---|---|
 | RM-01 | Empresa com teste vencido, fatura em atraso ou assinatura cancelada (somente leitura) seguia ganhando fatura, conta a pagar e pedido de compra, e os clientes dela recebiam lembrete | Fica fora dessas rotinas. Ao regularizar, a rodada seguinte retoma | #2157 |
-| RM-02 | Rotina que não disparou não aparecia em lugar nenhum. A cortada pela Vercel ficava "Rodando" para sempre | `/admin/rotinas` mostra o que fez, "Interrompida" e "Não rodou em…". Quem administra o Frivo recebe aviso no sino e por e-mail, uma vez por dia por rotina | @B |
-| RM-03 | Com muitas empresas, a rodada passava do limite de 300 s, e as do fim da lista ficavam sem vez, sempre as mesmas. Em 200 empresas com e-mail de 2,5 s, a régua levava 500 s | Para antes do limite, continua em partes e começa por quem está há mais tempo sem vez | @C |
-| RM-04 | Erro de uma empresa em contratos, compras recorrentes, resumo financeiro, IA e orçamentos a fazer não aparecia para o administrador dela | A falha fica no registro da empresa e some quando volta a dar certo | @C |
-| RM-05 | O resumo das pendências técnicas que caía no meio não voltava no mesmo dia para quem faltou | Sai só para quem ainda não recebeu | @C |
+| RM-02 | Rotina que não disparou não aparecia em lugar nenhum. A cortada pela Vercel ficava "Rodando" para sempre | `/admin/rotinas` mostra o que fez, "Interrompida" e "Não rodou em…". Quem administra o Frivo recebe aviso no sino e por e-mail, uma vez por dia por rotina | #2188 |
+| RM-03 | Com muitas empresas, a rodada passava do limite de 300 s, e as do fim da lista ficavam sem vez, sempre as mesmas. Em 200 empresas com e-mail de 2,5 s, a régua levava 500 s | Para antes do limite, continua em partes e começa por quem está há mais tempo sem vez | #2189 |
+| RM-04 | Erro de uma empresa em contratos, compras recorrentes, resumo financeiro, IA e orçamentos a fazer não aparecia para o administrador dela | A falha fica no registro da empresa e some quando volta a dar certo | #2189 |
+| RM-05 | O resumo das pendências técnicas que caía no meio não voltava no mesmo dia para quem faltou | Sai só para quem ainda não recebeu | #2189 |
 | RM-06 | Um erro na conferência das faturas do Frivo segurava o aviso do fim do teste, que tem dia certo | Cada passo roda sozinho. A rodada sai como falha e diz quais passos | #2049 |
 
 ## Cada rotina, situação por situação
@@ -57,11 +57,7 @@ A emissão de boleto do Inter não mudou. Nenhum SQL novo.
 - **Fornecedor inativo:** o pedido recorrente nasce sem fornecedor, para a pessoa escolher.
 - **Quem ligou a rotina ficou inativo:** a rotina não gera e diz o motivo.
 - **Responsável técnico inativo:** o e-mail da ART vai ao próximo responsável ativo.
-- **Cliente inativo:** não recebe lembrete de orçamento. O contrato que continua ativo segue sendo faturado, e a dívida segue cobrada. É a regra de hoje e pede decisão (abaixo).
-
-## Decisão pendente
-
-- **Inativar cliente com contrato ativo:** hoje a cobrança continua, e nada avisa quem inativa. Sugestão: manter a cobrança e avisar na hora de inativar ("Há contrato ativo. A cobrança continua até o encerramento do contrato.").
+- **Cliente inativo:** não recebe lembrete de orçamento. O contrato que continua ativo segue sendo faturado, e a dívida segue cobrada. A janela de inativar já mostra contratos, OS e contas em andamento (#2054). A regra da cobrança espera decisão do Edione.
 
 ## Limites que ficam
 
