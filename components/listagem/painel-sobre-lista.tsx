@@ -61,7 +61,7 @@ const areaDeRolagem = () => document.getElementById("conteudo-scroll");
 export function MemoriaDaLista() {
   useEffect(() => {
     const guardar = () => {
-      if (document.querySelector("[data-painel-lista]") || document.querySelector("[data-pagina-fixa-lista]")) return;
+      if (document.querySelector("[data-painel-sobre-lista]") || document.querySelector("[data-pagina-fixa-lista]")) return;
       const r = areaDeRolagem();
       if (r) rolagemDaLista = r.scrollTop;
       enderecoDaLista = window.location.pathname + window.location.search;
@@ -119,7 +119,7 @@ export function PainelSobreLista({ titulo, rotaLista, children }: { titulo: stri
     const p = painelRef.current;
     if (p && !p.contains(document.activeElement)) p.focus({ preventScroll: true });
     // Um painel por vez: a edição aberta por cima da ficha (link direto) esconde a ficha enquanto está aberta
-    const debaixo = [...document.querySelectorAll<HTMLElement>("[data-painel-lista]")].filter((el) => el !== raizRef.current);
+    const debaixo = [...document.querySelectorAll<HTMLElement>("[data-painel-sobre-lista]")].filter((el) => el !== raizRef.current);
     for (const el of debaixo) el.style.display = "none";
     return () => {
       for (const el of debaixo) el.style.display = "";
@@ -150,7 +150,7 @@ export function PainelSobreLista({ titulo, rotaLista, children }: { titulo: stri
   const valor = useMemo(() => ({ fechar }), [fechar]);
   return (
     <PainelCtx.Provider value={valor}>
-      <div ref={raizRef} className={cn("fixed inset-0 print:static print:z-auto", CAMADA.painelPagina)} data-painel-lista={modo}>
+      <div ref={raizRef} className={cn("fixed inset-0 print:static print:z-auto", CAMADA.painelPagina)} data-painel-sobre-lista={modo}>
         <div className="absolute inset-0 bg-ink/40 print:hidden" aria-hidden data-fundo-painel-lista />
         {/* Como no Field: o painel encosta à direita e deixa a lista à vista na esquerda (no celular, a tela toda).
             App instalado no iPhone: o X e o título da ficha (OS, orçamento) não ficam sob o relógio, nem o fim dela sob a
