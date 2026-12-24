@@ -225,9 +225,11 @@ export class Desenho {
   }
   /**
    * Uma área clicável que abre `url` (endereço completo). O texto em si é desenhado à parte; isto só põe o link por
-   * cima (o leitor de PDF muda o cursor e abre o navegador). Endereço que não for http(s) não vira link.
+   * cima (o leitor de PDF muda o cursor e abre o navegador). "#nome" leva ao `destino` com esse nome, no próprio
+   * documento. Endereço que não for http(s) não vira link.
    */
   link(x: number, yTopo: number, largura: number, altura: number, url: string) {
+    if (url.startsWith("#")) { this.internos.push({ pagina: this.pagina, rect: [x, this.altura - yTopo - altura, x + largura, this.altura - yTopo], nome: url.slice(1) }); return; }
     if (!/^https?:\/\//i.test(url)) return;
     const ctx = this.doc.context;
     const anotacao = ctx.register(ctx.obj({
@@ -235,6 +237,21 @@ export class Desenho {
       A: { Type: "Action", S: "URI", URI: PDFString.of(url) },
     }));
     this.pagina.node.addAnnot(anotacao);
+  }
+
+  /** Os links para dentro do documento: o destino pode ser desenhado depois do link (o índice vem antes) */
+  private internos: { pagina: PDFPage; rect: number[]; nome: string }[] = [];
+  private destinos = new Map<string, { pagina: PDFPage; y: number }>();
+  /** Marca este ponto da folha como o destino de "#nome" */
+  destino(nome: string) { this.destinos.set(nome, { pagina: this.pagina, y: this.altura - this.y + 6 }); }
+  /** No fim do documento: cada link interno aponta para a folha e a altura do destino; sem destino, não vira link */
+  ligarDestinos() {
+    const ctx = this.doc.context;
+    for (const l of this.internos.splice(0)) {
+      const d = this.destinos.get(l.nome);
+      if (!d) continue;
+      l.pagina.node.addAnnot(ctx.register(ctx.obj({ Type: "Annot", Subtype: "Link", Rect: l.rect, Border: [0, 0, 0], Dest: [d.pagina.ref, "XYZ", null, d.y, null] })));
+    }
   }
   caixa(x: number, yTopo: number, largura: number, altura: number, fundo?: RGB, borda?: RGB) {
     this.marcar(yTopo + altura);
