@@ -18,7 +18,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { CONFIG_APP_PADRAO, configAppParaPayload, normalizarConfigApp, type ConfigApp } from "@/lib/tecnico/config-app";
 import {
-  ROTULO_SIMULTANEAS, chaveDoLocal, conflitoSimultanea, faixasDeExecucao, modoSimultaneas, partilharHoras, textoConflito, type Ocupada,
+  ROTULO_SIMULTANEAS, chaveDoLocal, conflitoSimultanea, faixasDeExecucao, modoSimultaneas, partilharHoras, nomeDoLocal, textoConflito, type Ocupada,
 } from "@/lib/tecnico/simultaneas";
 import { ocupadasNoAparelho } from "@/lib/tecnico/simultaneas-aparelho";
 import { aplicarPrivacidade, linkRota, localDoAtendimento } from "@/lib/tecnico/cartao";
@@ -82,6 +82,10 @@ describe("o conflito", () => {
     expect(conflitoSimultanea("LIVRE", outro, [A])).toBeNull();
     expect(conflitoSimultanea("UMA", { atividadeId: "aA", local: null }, [A])).toBeNull(); // a própria não conta
     expect(textoConflito(A)).toBe("A OS-0001 está em andamento em Loja Centro. Pausar e iniciar esta?");
+    // 23/12: "em andamento em Principal" não dizia onde
+    expect(nomeDoLocal({ unidade: "Principal", endereco: "Rua 1", cliente: "Padaria Sol" })).toBe("Padaria Sol");
+    expect(nomeDoLocal({ unidade: "Loja Centro", endereco: "Rua 1", cliente: "Padaria Sol" })).toBe("Loja Centro");
+    expect(nomeDoLocal({ unidade: null, endereco: "Rua 1", cliente: "Padaria Sol" })).toBe("Rua 1");
     expect(textoConflito({ osNumero: "OS-0001", local: { chave: "e:1", nome: null } })).toBe("A OS-0001 está em andamento em outro local. Pausar e iniciar esta?");
   });
 });
