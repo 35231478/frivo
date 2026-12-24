@@ -94,7 +94,7 @@ import { PassoMateriais, chaveDosMateriais, linhasIniciais, opsDeMaterial, type 
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, previstosQueTravam, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
-import { agoraAcertado, agoraMs } from "@/lib/tecnico/relogio";
+import { agoraAcertado, agoraMs, horaDoToque } from "@/lib/tecnico/relogio";
 import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -1067,7 +1067,7 @@ export function ModalAdicional({ x, r, a, onFechar: fechar, registrar }: { x: Ex
 const TIPOS_DE_TRABALHO = new Set(["resposta", "audio", "tudoOk", "foto", "equipamento", "formulario", "scan", "vincular", "cadastrarEquipamento", "adicional", "adicionalFoto", "fotoOs", "material"]);
 /** A última gravação: a do servidor ou a mais recente no aparelho (sem sinal também). */
 export function ultimaGravacaoLocal(r: RetratoAtividade, fila: OperacaoFila[]): Date | null {
-  return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => o.em ?? o.criadoEm)]);
+  return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => horaDoToque(o))]);
 }
 
 type TempoConclusao = { inicio: string | null; ultima: Date | null; limite: number };

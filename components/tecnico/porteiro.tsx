@@ -9,7 +9,7 @@
  * registro é guardado no aparelho e LIBERA na hora; o envio sobe sozinho quando o sinal volta (lib/checklist-diario/
  * aparelho). Nunca prende: qualquer erro do porteiro libera.
  */
-import { agoraAcertado } from "@/lib/tecnico/relogio";
+import { agoraAcertado, agoraMs } from "@/lib/tecnico/relogio";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
@@ -58,7 +58,7 @@ export interface EstadoPorteiro {
 /** Liga o porteiro ao aparelho: lê o que foi guardado, decide se abre, envia a fila quando há sinal. */
 export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: { fila?: FilaDiario; agora?: () => number } = {}): EstadoPorteiro {
   const { motor, semBanco } = useTecnico();
-  const agora = opcoes.agora ?? Date.now;
+  const agora = opcoes.agora ?? agoraMs;
   const fila = useMemo(() => opcoes.fila ?? (motor ? new FilaDiario(armazemDoBanco(motor.banco)) : semBanco ? new FilaDiario(armazemNaMemoria()) : null),
     [opcoes.fila, motor, semBanco]);
   const [guardado, setGuardado] = useState<Guardado | null>(null);
