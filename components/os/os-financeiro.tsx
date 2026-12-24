@@ -2,6 +2,7 @@
 
 import { ContasReceberVinculadas, type ContaVinculada } from "@/components/financeiro/contas-receber-vinculadas";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { formatarMoeda, formatarData, LABELS_STATUS_MEDICAO } from "@/lib/utils";
@@ -122,7 +123,10 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
 
       {temContrato && (
         <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
-          OS de contrato: a <strong>mensalidade</strong> sai pelo contrato (Medições &rsaquo; Gerar mês); aqui, só itens executados e adicionais &ldquo;Cobrar&rdquo;.
+          OS de contrato: a <strong>mensalidade</strong> sai pelo contrato, em{" "}
+          {temFinanceiro && pode("financeiro", "medicoes")
+            ? <Link href="/financeiro/faturar" className="font-semibold underline underline-offset-2" data-ir-faturar-mes>Contas a receber &rsaquo; Faturar o mês</Link>
+            : <>Contas a receber &rsaquo; Faturar o mês</>}. Aqui, só itens executados e adicionais &ldquo;Cobrar&rdquo;.
         </p>
       )}
 

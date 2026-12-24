@@ -1,3 +1,4 @@
+import { semCobranca, semOs } from "@/lib/orcamentos/aba-vazia";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
@@ -137,7 +138,10 @@ export default async function OrcamentoDetalhePage({
   const ehProposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   // Faturar: quem fatura medições; já faturado (direto ou pela OS gerada) → mostra a fatura
   // Faturar gera medição e conta: só com o módulo Financeiro ligado (desligado, o histórico de faturas continua)
-  const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro"));
+  const comFinanceiro = await temModulo(empresaId, "financeiro");
+  const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && comFinanceiro;
+  // O que a aprovação cria sozinha nesta empresa: os textos das abas OS e Cobrança vazias seguem a configuração
+  const naAprovacao = await prisma.configuracao.findUnique({ where: { empresaId }, select: { aprovacaoGeraOs: true, aprovacaoGeraCobranca: true } });
   const podeNfe = (orcamento.status === "APROVADO" || orcamento.status === "CONVERTIDA") && orcamento.produtos.length > 0
     && pode(u.permissoes, "financeiro", "emitirNfe", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
@@ -383,7 +387,7 @@ export default async function OrcamentoDetalhePage({
           </div>
         )}
       {!osDoOrcamento && orcamento.status !== "APROVADO" && (
-        <PrimeiraVez compacto frase="Nenhuma OS gerada." texto="A OS nasce na aprovação do orçamento." acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-os-vazio />
+        <PrimeiraVez compacto {...semOs(orcamento, { geraOs: naAprovacao?.aprovacaoGeraOs ?? true })} acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-os-vazio />
       )}
     </div>
   );
@@ -428,7 +432,8 @@ export default async function OrcamentoDetalhePage({
           </p>
         )}
       {contasReceber.length === 0 && !temFaturas && !obraQueCobra && (
-        <PrimeiraVez compacto frase="Nenhuma cobrança gerada." texto="A conta a receber nasce na aprovação do orçamento." acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-cobranca-vazio />
+        <PrimeiraVez compacto {...semCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar })}
+          acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-cobranca-vazio />
       )}
     </div>
   );
