@@ -2,13 +2,18 @@
 // ROBÔ DE ISOLAMENTO: nada de uma empresa aparece para a outra (tests/robo/README.md › Isolamento entre empresas).
 //
 //   DATABASE_URL=postgresql://…/frivo_qa npx vite-node --config vitest.config.ts tests/robo/seed-isolamento.ts
-//   DATABASE_URL=postgresql://…/frivo_qa node tests/robo/isolamento.mjs [--partes leitura,listas,telas,portal,inativo,escrita] [--sem-servidor]
+//   DATABASE_URL=postgresql://…/frivo_qa node tests/robo/isolamento.mjs [--partes leitura,listas,telas,portal,publico,busca,rotinas,inativo,escrita] [--sem-servidor]
 //
 // Duas empresas fictícias com uma linha em cada tabela (seed-isolamento.ts). O que confere:
 //   leitura: o administrador da B pede cada GET com os ids da A (e com o pai dele e o filho da A) → nunca 2xx com dado;
 //   listas:  cada perfil da B abre cada GET sem parâmetro → nenhuma marca da A na resposta (inclusive dentro do Excel/ZIP);
 //   telas:   as páginas do painel, as de impressão e as do app, sem parâmetro e com os ids da A;
 //   portal:  o contato da B nas rotas e telas do portal com os ids da A; o contato inativo perde o acesso;
+//   publico: cada link público (orçamento, relatório, medição, boleto, QR…) aberto com o token da B e o anexo, a foto ou o
+//            item da A; e cada gravação pelo link da B com os ids da A no corpo;
+//   busca:   a busca, as listas e os filtros com o nome e o número que as duas empresas têm (seed com --gemeas);
+//   rotinas: cada tarefa automática roda com as duas empresas no banco → nenhuma linha de uma passa a citar a outra
+//            (avisos, e-mails e push na fila inclusive);
 //   inativo: cada perfil com a sessão aberta é inativado → API, tela e login recusam;
 //   escrita: POST/PUT/PATCH/DELETE da B com ids da A no endereço → nenhuma linha da A muda; e com cada id do CORPO
 //            trocado pelo da A → nenhuma linha da B passa a apontar para a A.
@@ -29,6 +34,8 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, "../..");
 const { PrismaClient, Prisma } = createRequire(import.meta.url)("@prisma/client");
 const MODELOS = Prisma.dmmf.datamodel.models;
+/** Segredo só deste servidor local (abre as rotinas para o robô): não é o de produção */
+const SEGREDO_CRON = "robo-cron-local-nao-e-de-producao";
 
 /** O registro de cada parâmetro: o segmento de antes (o mais específico primeiro, pelo começo do endereço). */
 const PARAMETROS = [
@@ -38,7 +45,8 @@ const PARAMETROS = [
   [/./, "veiculoId", "Veiculo"], [/./, "empresaId", "Empresa"], [/relatorio-foto/, "ref", "FotoAtendimento"],
   [/compras\/recorrentes/, "id", "PedidoCompraRecorrencia"], [/exportar-dados/, "id", "ExportacaoDados"], [/whatsapp\/modelos/, "id", "WhatsappModelo"], [/email\/templates/, "id", "EmailTemplate"], [/estoque\/movimentacoes/, "id", "MovimentacaoEstoque"],
   [/etiquetas-produto/, "id", "EtiquetaImpressao"], [/relatorios\/personalizados/, "id", "RelatorioPersonalizado"], [/fiscal\/nfe\//, "id", "NotaFiscalProduto"], [/folha\/colaboradores/, "id", "Tecnico"], [/^\/fornecedores/, "id", "Fornecedor"], [/^\/manuais/, "id", "ManualEquipamento"],
-  [/relatorios\/agendamentos/, "id", "AgendamentoRelatorio"],
+  [/relatorios\/agendamentos|financeiro\/agendador/, "id", "AgendamentoRelatorio"], [/^\/financeiro\/contas-financeiras/, "id", "ContaBancaria"], [/^\/localizacoes/, "id", "Unidade"],
+  [/desempenho\/colaborador\/|custo-pessoal\/colaborador/, "id", "Tecnico"], [/^\/assinatura\/simulacao/, "id", "CobrancaFrivo"],
   [/^\/financeiro\/conciliacao\/\[itemId\]/, "itemId", "ExtratoItem"],
   [/orcamentos\/\[id\]\/ia\/itens/, "itemId", "OrcamentoIaItem"], [/orcamentos\/\[id\]\/ia\/documentos/, "documentoId", "OrcamentoIaDocumento"],
   [/orcamentos\/\[id\]\/anexos/, "anexoId", "OrcamentoAnexo"], [/clientes\/\[id\]\/anexos/, "anexoId", "AnexoCliente"], [/contratos\/\[id\]\/anexos/, "anexoId", "AnexoContrato"],
@@ -147,13 +155,28 @@ async function linhasCruzadas(prisma, dono, alheio) {
     const id = m.fields.find((f) => f.isId && f.type === "String"), emp = m.fields.find((f) => f.name === "empresaId");
     const onde = [id && `"${col(id)}" LIKE '${idCanario(dono, "")}%'`, emp && `"${col(emp)}" = '${idCanario(dono, "Empresa")}'`].filter(Boolean).join(" OR ");
     if (!onde) continue;
-    const linhas = await prisma.$queryRawUnsafe(`SELECT to_jsonb(t)::text AS j FROM "${m.dbName ?? m.name}" t WHERE (${onde}) AND to_jsonb(t)::text LIKE '%${idCanario(alheio, "")}%'`);
+    const linhas = await prisma.$queryRawUnsafe(`SELECT to_jsonb(t)::text AS j FROM "${m.dbName ?? m.name}" t WHERE (${onde}) AND (to_jsonb(t)::text LIKE '%${idCanario(alheio, "")}%' OR to_jsonb(t)::text LIKE '%${marcaCanario(alheio)}%')`);
     for (const l of linhas) {
       const j = JSON.parse(l.j);
-      achados.push(`${m.name}: ${Object.entries(j).filter(([, v]) => JSON.stringify(v ?? "").includes(idCanario(alheio, ""))).map(([c]) => c).join(", ")}`);
+      achados.push(`${m.name}: ${Object.entries(j).filter(([, v]) => [idCanario(alheio, ""), marcaCanario(alheio)].some((x) => JSON.stringify(v ?? "").includes(x))).map(([c]) => c).join(", ")}`);
     }
   }
   return [...new Set(achados)];
+}
+
+/** Todo token de link público que a linha da empresa tem ("canb0orcamentotokenpublico"): o seed grava o nome da coluna. */
+async function tokensDe(prisma, k) {
+  const tokens = new Set();
+  for (const m of MODELOS) {
+    const campos = m.fields.filter((f) => f.type === "String" && !f.isList && /token|codigo|link/i.test(f.name) && !/hash/i.test(f.name));
+    if (!campos.length) continue;
+    const id = m.fields.find((f) => f.isId);
+    const l = await prisma[m.name[0].toLowerCase() + m.name.slice(1)].findFirst({ where: { [id?.name ?? "id"]: idCanario(k, m.name) } }).catch(() => null);
+    for (const f of campos) if (typeof l?.[f.name] === "string" && l[f.name].startsWith("can")) tokens.add(l[f.name]);
+  }
+  // o relatório da atividade, o logo e a imagem do setor abrem pelo id, e o boleto pelo id da conta assinado
+  for (const m of ["AtividadeOs", "ConversaSetor", "Empresa", "ContaReceber"]) tokens.add(idCanario(k, m));
+  return [...tokens];
 }
 
 /** Uma marca do conteúdo de cada tabela da empresa: muda se alguém gravar, apagar ou acrescentar. */
@@ -181,11 +204,11 @@ function idsDoCorpo(arquivo) {
 async function main() {
   const argv = process.argv.slice(2);
   const op = (n, p) => { const i = argv.indexOf(n); return i < 0 ? p : argv[i + 1]; };
-  const partes = new Set(op("--partes", "leitura,listas,telas,portal,inativo,escrita").split(","));
+  const partes = new Set(op("--partes", "leitura,listas,telas,portal,publico,busca,rotinas,inativo,escrita").split(","));
   const saida = path.join(AQUI, "saida");
   exigirBancoDeTeste(process.env.DATABASE_URL);
   const pw = await carregarPlaywright();
-  const servidor = argv.includes("--sem-servidor") ? { base: process.env.ROBO_BASE_URL, parar: () => {} } : await subirServidor({ porta: Number(op("--porta", 3397)), pastaSaida: saida });
+  const servidor = argv.includes("--sem-servidor") ? { base: process.env.ROBO_BASE_URL, parar: () => {} } : await subirServidor({ porta: Number(op("--porta", 3397)), pastaSaida: saida, cronSecret: SEGREDO_CRON });
   exigirEnderecoDeTeste(servidor.base);
   const base = servidor.base;
   const prisma = new PrismaClient({ log: [] });
@@ -281,6 +304,87 @@ async function main() {
         } finally { await prisma.contatoCliente.update({ where: { id }, data: { ativo: true } }); }
         console.log(`portal: ${apis.length} rotas e ${telas.length} telas, ${abertas} com o controle aberto; contato inativo conferido`);
       } finally { await browser.close(); }
+    }
+
+    // o link público da B não abre nada da A: nem a página, nem a foto ou o anexo da A pendurado no endereço da B
+    if (partes.has("publico")) {
+      const anonimo = await pw.request.newContext({ baseURL: base });
+      const rotasDe = (dir, prefixo) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? rotasDe(path.join(dir, d.name), /^\(.*\)$/.test(d.name) ? prefixo : `${prefixo}/${d.name}`) : /^(page|route)\.tsx?$/.test(d.name) ? [prefixo] : []));
+      const abertas = [...rotasDe(path.join(RAIZ, "app/(publico)"), ""), ...rotasDe(path.join(RAIZ, "app/api/publico"), "/api/publico"), "/api/qr/[token]/chamado"].filter((x) => x.includes("["));
+      const daB = await tokensDe(prisma, "B");
+      const filhos = MODELOS.filter((m) => /Foto|Anexo|Documento|Item|Arquivo|Imagem|Premiacao|Assinatura/.test(m.name)).map((m) => idCanario("A", m.name));
+      const entrada = new Map();
+      await emParalelo(abertas.filter((r) => r.split("[").length === 2), 4, async (rota) => {
+        for (const t of daB) {
+          const url = rota.replace(/\[\w+\]/, t);
+          const r = await chamar(anonimo, "GET", url);
+          const texto = textoDe(r);
+          if (daA(texto) || texto.includes(idCanario("A", ""))) falha("publico", `${url} traz dado da A`);
+          if (r.status < 300 && (texto.includes(marcaCanario("B")) || /^image|pdf|zip/.test(r.headers["content-type"] ?? ""))) entrada.set(rota, t);
+        }
+        if (!entrada.has(rota)) semControle.push(`público ${rota}`);
+      });
+      let trocas = 0;
+      await emParalelo(abertas.filter((r) => r.split("[").length > 2), 4, async (rota) => {
+        const pai = [...entrada].filter(([r]) => rota.startsWith(r)).sort((a, b) => b[0].length - a[0].length)[0]?.[1];
+        const segs = rota.split("/");
+        for (const t of pai ? [pai] : daB) for (const f of filhos) {
+          let i = 0;
+          const url = segs.map((s) => (s.startsWith("[") ? (i++ === 0 ? t : f) : s)).join("/");
+          const r = await chamar(anonimo, "GET", url);
+          trocas++;
+          if (daA(textoDe(r)) || (r.status < 300 && /^image|pdf|zip/.test(r.headers["content-type"] ?? ""))) falha("publico", `${url} → ${r.status}: o link da B serve um registro da A`);
+        }
+      });
+      // gravar pelo link da B com os ids da A no corpo
+      const vistos = new Set(await linhasCruzadas(prisma, "B", "A"));
+      const retratoA = await retrato(prisma, "A");
+      let gravacoes = 0;
+      for (const h of handlersDaApi(path.join(RAIZ, "app/api")).filter((h) => h.metodo !== "GET" && /^\/api\/(publico|qr)\/.*\[token\]/.test(h.rota))) {
+        const alvos = [...idsDoCorpo(h.arquivo)].map((c) => [c, alvoDoCampo(c)]).filter(([, a]) => a);
+        const corpo = Object.fromEntries(alvos.map(([c, a]) => [c, c.endsWith("Ids") ? [idCanario("A", a)] : idCanario("A", a)]));
+        for (const t of daB) {
+          const r = await chamar(anonimo, h.metodo, h.rota.replace("[token]", t).replace(/\[\w+\]/g, idCanario("A", "AdmissaoDocumento")), { ...corpo, nome: "Robô de teste", descricao: "Pedido do robô de teste", motivo: "motivo do robô de teste", telefone: "11999990000" });
+          gravacoes++;
+          if (daA(r.corpo)) falha("publico", `${h.metodo} ${h.rota} → ${r.status} devolve dado da A`);
+        }
+      }
+      for (const c of await linhasCruzadas(prisma, "B", "A")) if (!vistos.has(c)) falha("publico", `uma gravação pelo link da B guardou o vínculo com a A (${c})`);
+      for (const [m, h] of await retrato(prisma, "A")) if (retratoA.get(m) !== h && !["TentativaAcesso", "AppMetrica"].includes(m)) falha("publico", `uma gravação pelo link da B mudou linha da A: ${m}`);
+      await anonimo.dispose();
+      console.log(`publico: ${abertas.length} endereços, ${entrada.size} abertos com o token da própria empresa; ${trocas} trocas de foto, anexo ou item; ${gravacoes} gravações`);
+    }
+
+    if (partes.has("busca")) {
+      const TERMOS = ["GEMEO", "GEMEO Cliente", "GEMEO OrdemServico", "GEMEO Orcamento", "GEMEO Equipamento", "11444777000161", "CANARIO_A"];
+      const filtros = ["q", "busca", "termo", "search", "numero", "nome", "cnpj", "documento", "cliente"];
+      const rotas = [...handlers.filter((h) => h.metodo === "GET" && !h.rota.includes("[")).map((h) => h.rota), ...paginas(path.join(RAIZ, "app/(dashboard)")).filter((r) => !r.includes("[") && !r.startsWith("/admin"))];
+      let achou = 0;
+      await emParalelo(rotas.flatMap((r) => TERMOS.map((t) => [r, t])), 6, async ([rota, termo]) => {
+        const r = await chamar(adminB, "GET", `${rota}?${filtros.map((f) => `${f}=${encodeURIComponent(termo)}`).join("&")}`);
+        // o termo que a tela repete no campo de busca não conta
+        const texto = termo.startsWith("CANARIO_A") ? "" : textoDe(r);
+        if (texto.includes(idCanario("B", ""))) achou++;
+        if (daA(texto) || textoDe(r).includes(idCanario("A", ""))) falha("busca", `${rota} com "${termo}" traz registro da A`);
+        if (r.status >= 500) notas.push(`busca ${rota} com "${termo}" → ${r.status}`);
+      });
+      console.log(`busca: ${rotas.length} rotas e telas × ${TERMOS.length} termos; ${achou} respostas com registro da própria empresa`);
+    }
+
+    // as tarefas automáticas passam por todas as empresas numa volta só: o que uma gera não pode citar a outra
+    if (partes.has("rotinas")) {
+      const s = await pw.request.newContext({ baseURL: base, extraHTTPHeaders: { authorization: `Bearer ${SEGREDO_CRON}` } });
+      const crons = handlersDaApi(path.join(RAIZ, "app/api")).filter((h) => h.rota.startsWith("/api/cron/") || /^\/api\/(email\/processar-lembretes|fiscal\/reconciliar)$/.test(h.rota)).filter((h, i, t) => t.findIndex((x) => x.rota === h.rota) === i);
+      const cruzadas = async () => [...(await linhasCruzadas(prisma, "B", "A")).map((c) => `B cita A: ${c}`), ...(await linhasCruzadas(prisma, "A", "B")).map((c) => `A cita B: ${c}`)];
+      const vistos = new Set(await cruzadas());
+      let rodaram = 0;
+      for (const h of crons) {
+        const r = await chamar(s, h.metodo, h.rota);
+        if (r.status < 300) rodaram++; else semControle.push(`rotina ${h.rota} → ${r.status}`);
+        for (const c of await cruzadas()) if (!vistos.has(c)) { vistos.add(c); falha("rotinas", `${h.rota}: ${c}`); }
+      }
+      await s.dispose();
+      console.log(`rotinas: ${crons.length} tarefas, ${rodaram} rodaram com as duas empresas`);
     }
 
     // usuário inativo: a sessão que já estava aberta para de valer (API e tela) e o login novo é recusado

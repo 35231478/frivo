@@ -16,6 +16,7 @@
     "robo:permissoes": "node tests/robo/permissoes.mjs --modo completo",
     "robo:isolamento:seed": "vite-node --config vitest.config.ts tests/robo/seed-isolamento.ts",
     "robo:isolamento": "node tests/robo/isolamento.mjs",
+    "robo:isolamento:ia": "vite-node --config tests/robo/vite-ia.config.ts tests/robo/isolamento-ia.ts",
     "robo:fluxos": "node tests/robo/fluxos.mjs",
     "robo:empresa-nova": "node tests/robo/empresa-nova.mjs",
     "robo:pdfs": "node tests/robo/pdfs.mjs",

@@ -6,6 +6,10 @@
  * "canb0<Modelo>" e todo texto livre leva o nome da empresa ("CANARIO_A"), então qualquer resposta que traga dado da
  * outra empresa se denuncia. As chaves estrangeiras apontam sempre para a linha da MESMA empresa.
  *
+ * `--gemeas`: o cadastro das duas é igual ao da outra no que as pessoas digitam (nome, documento, número da OS, código,
+ * telefone, e-mail). É o caso real de duas empresas que atendem o mesmo cliente: a busca e o "já existe" por nome ou número
+ * não podem achar o da outra. Quem denuncia o vazamento é o id e o resto do texto, que continuam com a marca.
+ *
  * Só banco local e de teste. Pode rodar de novo: apaga só as linhas dos canários e recria.
  *
  *   DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npx vite-node --config vitest.config.ts tests/robo/seed-isolamento.ts
@@ -44,7 +48,20 @@ function alvoDoNome(campo: string): string | null {
 
 const daqui = (dias: number) => new Date(Date.now() + dias * 864e5);
 
+const GEMEAS = process.argv.includes("--gemeas");
+/** Coluna única no Frivo inteiro (sozinha): não dá para ser igual nas duas */
+const unicaNoFrivo = (modelo: string, c: Campo) => c.isUnique || POR_NOME.get(modelo)!.uniqueFields.some((u) => u.length === 1 && u[0] === c.name);
+/** O que a pessoa digita e se repete de uma empresa para a outra */
+const NATURAL = /^(nome|nomeFantasia|razaoSocial|numero|codigo|codigoBarras|sku|patrimonio|placa|cpf|cnpj|cpfCnpj|documento|email|telefone|whatsapp|chamadoNumero|numeroSerie)$/;
+/** O login e a empresa continuam distintos: o e-mail de acesso é um só no Frivo */
+const DISTINTOS = new Set(["Empresa", "Usuario", "PerfilAcesso", "ContatoCliente"]);
+
 function valor(modelo: string, c: Campo, k: "A" | "B"): unknown {
+  if (GEMEAS && c.type === "String" && !c.isList && NATURAL.test(c.name) && !DISTINTOS.has(modelo) && !unicaNoFrivo(modelo, c)) return valorDe(modelo, c, "A", "GEMEO");
+  return valorDe(modelo, c, k, marcaCanario(k));
+}
+
+function valorDe(modelo: string, c: Campo, k: "A" | "B", marca: string): unknown {
   const n = c.name;
   if (c.kind === "enum") {
     const v = ENUMS.get(c.type)!;
@@ -65,18 +82,20 @@ function valor(modelo: string, c: Campo, k: "A" | "B"): unknown {
     case "Json": return c.isRequired ? {} : null;
   }
   if (/^(conteudo|arquivo|dataUrl|imagem|foto|avatar|assinatura|logo|thumb|miniatura|capa)/i.test(n)) return PIXEL;
-  if (/pathname|blob|url$|storage/i.test(n)) return null;
+  // o arquivo fica no banco (conteudo, ou a url com a imagem dentro): sem chave do armazenamento, que aqui está desligado
+  if (n === "url" && /Foto/.test(modelo)) return PIXEL;
+  if (/pathname|blob|url$|storage|^chave(Arquivo|Miniatura|Capa)/i.test(n)) return null;
   if (/token|hash|segredo|secret|chave/i.test(n)) return `${idCanario(k, modelo)}${n}`.toLowerCase();
-  if (/^(mime|tipoArquivo|contentType)$/i.test(n)) return "image/png";
+  if (/^(mime|tipoArquivo|arquivoTipo|contentType)$/i.test(n) || (n === "tipo" && /Anexo$|Foto$|Imagem$/.test(modelo) && modelo !== "OrcamentoAnexo")) return "image/png";
   if (/cpfCnpj|cnpj/i.test(n)) return k === "A" ? "11444777000161" : "11222333000181";
   if (/^cpf$/i.test(n)) return k === "A" ? "52998224725" : "11144477735";
   if (/email/i.test(n)) return `${modelo}.${k}@canario.exemplo`.toLowerCase();
   if (/^(mes|competencia|faturaMes)$/i.test(n)) return new Date().toISOString().slice(0, 7);
   if (/cor$/i.test(n)) return "#0f766e";
-  if (/xml/i.test(n)) return `<x>${marcaCanario(k)}</x>`;
+  if (/xml/i.test(n)) return `<x>${marca}</x>`;
   // o texto opcional que dá significado (motivo, erro) fica vazio; nome, descrição e número levam a marca
   if (!c.isRequired && !/nome|descri|titulo|numero|codigo|texto|observ|mensagem|marca|modelo|razao|endereco|contato|tag/i.test(n)) return null;
-  return `${marcaCanario(k)} ${modelo}`;
+  return `${marca} ${modelo}`;
 }
 
 function linha(modelo: (typeof MODELOS)[number], k: "A" | "B") {
@@ -140,6 +159,8 @@ async function main() {
       const emp = m.fields.find((f) => f.name === "empresaId");
       const col = (f: Campo) => (f as { dbName?: string }).dbName ?? f.name;
       if (id) await tx.$executeRawUnsafe(`DELETE FROM "${tabela}" WHERE "${col(id)}" LIKE 'cana0%' OR "${col(id)}" LIKE 'canb0%'`);
+      // tabela de ligação, sem id próprio: sai pelas pontas
+      if (!id) for (const f of m.fields) if (f.type === "String" && !f.isList && /Id$/.test(f.name)) await tx.$executeRawUnsafe(`DELETE FROM "${tabela}" WHERE "${col(f)}" LIKE 'cana0%' OR "${col(f)}" LIKE 'canb0%'`);
       if (emp) await tx.$executeRawUnsafe(`DELETE FROM "${tabela}" WHERE "${col(emp)}" IN ('${idCanario("A", "Empresa")}', '${idCanario("B", "Empresa")}')`);
     }
     for (const k of ["A", "B"] as const) {
@@ -185,7 +206,7 @@ async function main() {
   const saida = path.join(process.cwd(), "tests/robo/saida");
   fs.mkdirSync(saida, { recursive: true });
   fs.writeFileSync(path.join(saida, "canarios.json"), JSON.stringify({ modelos: ok, falhas }, null, 1));
-  console.log(`Canários: ${ok.A.length} tabelas na A, ${ok.B.length} na B, de ${MODELOS.length}.`);
+  console.log(`${GEMEAS ? "Gêmeas (mesmos nomes e números). " : ""}Canários: ${ok.A.length} tabelas na A, ${ok.B.length} na B, de ${MODELOS.length}.`);
   for (const f of falhas) console.log("  sem linha:", f);
 }
 
