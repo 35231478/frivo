@@ -227,7 +227,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
 
       {/* Aprovação digital */}
       {medicao.assinaturaUrl && (
-        <div className="py-5 border-t-2 border-success-500 break-inside-avoid">
+        <div className="py-5 print:py-3.5 border-t-2 border-success-500 break-inside-avoid">
           <p className={cn(DOC.titulo, "text-success-700")}>Aprovação digital</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1 text-sm print:text-xs">

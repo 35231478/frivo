@@ -30,7 +30,7 @@ import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
-import { ehRegraContrato, type RegraContratoTela as RegraContrato } from "@/lib/contratos/contrato-do-chamado";
+import { ehRegraContrato, numeroENome, type RegraContratoTela as RegraContrato } from "@/lib/contratos/contrato-do-chamado";
 import { AnexosNovaOs, useAnexosDaNovaOs } from "@/components/os/nova/anexos-nova-os";
 import { AvisoConflito } from "@/components/os/nova/aviso-conflito";
 import { SituacaoDoEnvio } from "@/components/anexos/envio";
@@ -43,7 +43,7 @@ import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
 type UnidadeItem = { id: string; nome: string; cidade?: string | null };
-type ContratoItem = { id: string; numero: string };
+type ContratoItem = { id: string; numero: string; nome?: string | null };
 
 
 /** Princípio 7: a regra de vínculo dos equipamentos fica no ⓘ da seção */
@@ -389,7 +389,7 @@ export default function NovaOrdemPage() {
                   <p className="text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-sem-contrato>Sem contrato</p>
                 ) : (
                   <Select value={form.contratoId} onChange={(e) => setForm((f) => ({ ...f, contratoId: e.target.value }))} placeholder="Sem contrato" disabled={!clienteId} data-contrato-da-os data-contrato-escolher={regraContrato ? "" : undefined}>
-                    {(regraContrato?.opcoes ?? contratos).map((c) => (<option key={c.id} value={c.id}>{c.numero}{c.id === regraContrato?.contratoId ? " (sugerido)" : ""}</option>))}
+                    {(regraContrato?.opcoes ?? contratos).map((c) => (<option key={c.id} value={c.id}>{numeroENome(c)}{c.id === regraContrato?.contratoId ? " (sugerido)" : ""}</option>))}
                   </Select>
                 )}
               </FormField>

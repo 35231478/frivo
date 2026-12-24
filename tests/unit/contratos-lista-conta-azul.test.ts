@@ -50,6 +50,20 @@ describe("filtros da lista", () => {
     // quem chama direto (pesquisa do topo, Frivo IA) continua olhando todas
     expect(whereContratos("e1", { busca: "x" }, AGORA).status).toEqual({ not: "CANCELADO" });
   });
+  it("a Pesquisa acha pelo nome do contrato e pela descrição, como no Field", () => {
+    const campos = (whereContratos("e1", { busca: "lojas" }, AGORA).OR as object[]).map((c) => Object.keys(c)[0]);
+    expect(campos).toEqual(["numero", "nome", "descricaoServicos", "cliente", "cliente"]);
+  });
+  it("ao abrir uma OS, o contrato diz o número e o nome", async () => {
+    const { rotuloContrato } = await import("@/lib/contratos/contrato-do-chamado");
+    expect(rotuloContrato({ numero: "CT-40", nome: "Lojas do centro", status: "EM_RENOVACAO" })).toBe("CT-40 · Lojas do centro (em renovação)");
+    expect(rotuloContrato({ numero: "CT-41", nome: null, status: "ATIVO" })).toBe("CT-41");
+  });
+  it("Data de término: soma com a situação, que também olha a data de término (Vencido)", () => {
+    const w = whereContratos("e1", { status: "VENCIDO", terminoDe: "2026-01-01", terminoAte: "2026-03-31" }, AGORA);
+    expect(w.dataFim).toHaveProperty("lt");
+    expect(w.AND).toEqual([{ dataFim: { gte: new Date("2026-01-01T00:00:00Z"), lt: new Date("2026-04-01T00:00:00Z") } }]);
+  });
   it("serviço, forma de pagamento e conta de recebimento; valor inventado na URL não vira filtro", () => {
     const w = whereContratos("e1", { servicoId: "s1", formaPagamento: "BOLETO", contaBancariaId: "b1" }, AGORA);
     expect(w.AND).toEqual([{ OR: [{ servicoId: "s1" }, { itens: { some: { servicoId: "s1" } } }] }]);

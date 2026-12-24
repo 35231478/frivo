@@ -7,7 +7,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { faturaDaOs, faturaDoOrcamento, precosAprovadosNaOs, type OrcamentoDaOs } from "@/lib/faturamento/fatura";
-import { calcularOrcamento } from "@/lib/orcamentos/calculo";
+import { calcularOrcamento, repartirNoMaior } from "@/lib/orcamentos/calculo";
+import { baseRetencoes } from "@/lib/financeiro/retencoes";
 
 // O orçamento do roteiro (Clima Norte → Condomínio Jardim das Palmeiras): 10% nos serviços, R$ 35 nos produtos
 const ORC: OrcamentoDaOs = {
@@ -79,5 +80,64 @@ describe("precosAprovadosNaOs: a OS cobra o que o cliente aprovou", () => {
     const p = precosAprovadosNaOs(itensDaOs(), ORC);
     expect(p[0]).toEqual({ valorTotal: 1755, valorUnitario: 585 });
     expect(p[3]).toEqual({ valorTotal: 457.14, valorUnitario: 30.48 });
+  });
+});
+
+/** Sorteio com semente: os mesmos orçamentos em toda execução */
+function sorteador(semente: number) {
+  let x = semente;
+  return (min: number, max: number) => { x = (x * 1103515245 + 12345) % 2147483648; return min + (x % (max - min + 1)); };
+}
+const cent = (v: number) => Math.round(v * 100);
+
+describe("fatura direta do orçamento: os itens pelo preço aprovado, como na OS (decisão de 23/12)", () => {
+  it("o orçamento do roteiro: as mesmas linhas da OS, sem desconto solto na fatura", () => {
+    const f = faturaDoOrcamento({ id: "o1", ...ORC, despesas: [] });
+    expect(f.linhas.map((l) => [l.valorTotal, l.valorUnitario])).toEqual([[1755, 585], [324, 162], [242.86, 80.95], [457.14, 30.48]]);
+    expect([f.valorTotal, f.descontoValor, f.valorLiquido]).toEqual([2779, 0, 2779]);
+  });
+
+  it("a diferença de centavo vai inteira para o maior item", () => {
+    expect(repartirNoMaior(100, [1, 1, 1])).toEqual([33.34, 33.33, 33.33]);
+    // 90 em 10 / 10 / 13: 27,27 + 27,27 + 35,45 = 89,99; o centavo entra no maior
+    expect(repartirNoMaior(90, [10, 10, 13])).toEqual([27.27, 27.27, 35.46]);
+    expect(repartirNoMaior(0, [5, 5])).toEqual([0, 0]);
+    expect(repartirNoMaior(10, [])).toEqual([]);
+    // Muitas linhas de centavos: nenhuma fica negativa e a soma fecha
+    const muitas = repartirNoMaior(0.5, Array.from({ length: 99 }, () => 0.01));
+    expect(muitas.every((v) => v >= 0)).toBe(true);
+    expect(cent(muitas.reduce((s, v) => s + v, 0))).toBe(50);
+  });
+
+  it("600 orçamentos sorteados: soma dos itens, base do ISS e líquido iguais ao orçamento, ao centavo, e iguais aos da OS", () => {
+    const n = sorteador(20261223);
+    for (let caso = 0; caso < 600; caso++) {
+      const linha = <T extends object>(i: number, extra: T) => { const quantidade = n(1, 40) / (n(0, 3) ? 1 : 4); const valorUnitario = n(1, 250000) / 100; return { descricao: `Item ${i}`, quantidade, valorUnitario, valorTotal: cent(quantidade * valorUnitario) / 100, ordem: i, ...extra }; };
+      const servicos = Array.from({ length: n(1, 7) }, (_, i) => linha(i, { id: `s${i}`, servicoId: "cat" }));
+      const produtos = Array.from({ length: n(0, 6) }, (_, i) => linha(i, { produtoId: `p${i}` }));
+      const despesas = Array.from({ length: n(0, 2) }, (_, i) => linha(i, {}));
+      const soma = (l: { valorTotal: number }[]) => l.reduce((s, i) => s + cent(i.valorTotal), 0);
+      const desconto = (total: number) => (n(0, 1) ? { d: n(0, 9999) / 100, t: "PERCENTUAL" as const } : { d: n(0, total) / 100, t: "VALOR" as const });
+      const ds = desconto(soma(servicos)); const dp = desconto(soma(produtos));
+      const orc = { servicos, produtos, descontoServicos: ds.d, tipoDescontoServicos: ds.t, descontoProdutos: dp.d, tipoDescontoProdutos: dp.t, issAliquota: n(0, 1) ? n(200, 500) / 100 : 0 };
+      const t = calcularOrcamento({ ...orc, despesas });
+      const f = faturaDoOrcamento({ id: "o1", ...orc, despesas });
+      const msg = `caso ${caso}`;
+      expect(soma(f.linhas), msg).toBe(cent(t.totalGeral));
+      expect([cent(f.valorTotal), f.descontoValor, cent(f.valorLiquido)], msg).toEqual([cent(t.totalGeral), 0, cent(t.totalGeral)]);
+      expect(f.linhas.every((l) => l.valorTotal >= 0), msg).toBe(true);
+      // Base do ISS: serviços (e despesas, que saem como serviço) aprovados; a peça e o desconto dela não entram
+      const base = soma(f.linhas.filter((l) => l.tipo === "SERVICO"));
+      expect(base, msg).toBe(cent(t.totalServicos) + cent(t.totalDespesas));
+      expect(cent(baseRetencoes({ valorTotal: f.valorTotal, valorLiquido: f.valorLiquido, itens: f.linhas })), msg).toBe(base);
+      // A OS com os mesmos itens dá as mesmas linhas
+      const itens = [
+        ...servicos.map((s) => ({ ...s, orcamentoServicoId: s.id, tipo: "SERVICO", produtoId: null })),
+        ...produtos.map((p) => ({ ...p, orcamentoServicoId: null, tipo: "PRODUTO" })),
+      ];
+      const os = faturaDaOs("os1", aprovados(itens as never[], orc as never) as never, []);
+      const daFatura = f.linhas.filter((l) => !l.descricao.startsWith("Despesa"));
+      expect(os.linhas.map((l) => cent(l.valorTotal)), msg).toEqual(daFatura.map((l) => cent(l.valorTotal)));
+    }
   });
 });

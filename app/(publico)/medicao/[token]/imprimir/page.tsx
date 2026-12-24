@@ -43,7 +43,7 @@ export default async function ImprimirMedicaoPage({ params, searchParams }: { pa
     <>
       <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0 space-y-6">
-        <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
+        <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-folhas>
           <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} />
         </div>
         <RelatoriosDaMedicaoSecoes dados={relatorios} impressao
