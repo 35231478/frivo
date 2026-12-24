@@ -2,10 +2,11 @@
 
 import { useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
+import { Boxes } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { AcoesProdutoEstoque } from "@/components/estoque/acoes-produto";
 import { BarraEdicao, useEditarNaLista } from "@/components/estoque/editar-na-lista";
-import { AbasEstoque, ContadoresEstoque, TopoListaEstoque, type TopoEstoqueProps } from "@/components/estoque/estoque-barra";
+import { AJUDA_ESTOQUE, AbasEstoque, ContadoresEstoque, TopoListaEstoque, type TopoEstoqueProps } from "@/components/estoque/estoque-barra";
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
@@ -13,6 +14,9 @@ import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useL
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useComSelecao, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { Dica } from "@/components/ui/dica";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
+import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { LABEL_USO } from "@/lib/estoque/categoria";
 import { localPadrao, temMaisDeUmLocal, type LocalDaEmpresa } from "@/lib/estoque/locais";
@@ -39,6 +43,8 @@ export interface ListaEstoqueProps extends Omit<TopoEstoqueProps, "total"> {
   locais: LocalDaEmpresa[]; local: LocalDaEmpresa | null;
   /** O link da lista vazia para o cadastro de produtos; null = sem permissão */
   hrefCadastro: string | null;
+  /** Aberta pela página Relatórios (`?voltar=relatorios`): o topo dos relatórios no lugar do da lista */
+  deRelatorios?: boolean;
   /** As abas Almoxarifado e Veículos */
   abasDaTela?: ReactNode;
 }
@@ -112,8 +118,12 @@ function Corpo(props: ListaEstoqueProps) {
 
   return (
     <div className="space-y-3" ref={raiz} {...(!edicao.ativa && { "data-sem-aviso": "" })} data-situacao-estoque>
-      <div {...parado}><TopoListaEstoque {...props} /></div>
-      {props.abasDaTela}
+      {props.deRelatorios && (
+        <CabecalhoRelatorio id="posicao-estoque" icone={<Boxes className="w-5 h-5 text-ink-muted" />} titulo="Posição de estoque" ajuda={AJUDA_ESTOQUE}
+          acoes={<>{props.podeExportar && <ExportarDaTela id="posicao-estoque" />}<AtualizarRelatorio /></>} />
+      )}
+      <div {...parado}><TopoListaEstoque {...props} soFiltros={props.deRelatorios} /></div>
+      {!props.deRelatorios && props.abasDaTela}
       <div {...parado}><AbasEstoque contagem={contagemAbas} padrao={abaPadrao} /></div>
 
       <div className="card overflow-hidden">

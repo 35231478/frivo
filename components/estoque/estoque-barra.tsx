@@ -31,13 +31,17 @@ export interface TopoEstoqueProps {
 }
 
 const AJUDA = "O saldo de cada produto que controla estoque. Compra, venda, OS e inventário mudam o saldo sozinhos; Nova movimentação é para o que se lança à mão.";
+export { AJUDA as AJUDA_ESTOQUE };
 
 /**
  * O ALTO DA SITUAÇÃO DE ESTOQUE, com os botões do Conta Azul à vista: Novo inventário, Cadastro de produto, Exportar ▾ e
  * Nova movimentação ▾. O que é só do Frivo (Importar planilha, Importar NF de compra) fica em Mais ações. No celular os
  * botões entram no mesmo menu. A busca acha pelo nome, descrição, código, código de origem e local.
  */
-export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = false, podeInventario = false, podeCadastrar = false, situacoes, usos, categorias = [], locais = [] }: TopoEstoqueProps) {
+export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = false, podeInventario = false, podeCadastrar = false, situacoes, usos, categorias = [], locais = [], soFiltros = false }: TopoEstoqueProps & {
+  /** O relatório Posição de estoque: só a pesquisa e os filtros (o título é o topo dos relatórios) */
+  soFiltros?: boolean;
+}) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const [importando, setImportando] = useState(false);
@@ -72,13 +76,13 @@ export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = fa
   ];
   return (
     <>
-      <CabecalhoLista
+      {!soFiltros && <CabecalhoLista
         titulo="Situação de estoque" ajuda={<Dica texto={AJUDA} rotulo="Situação de estoque" lado="direita" />} total={total} carregando={pendente}
         maisAcoes={<><BotoesTopo botoes={botoes} /><MaisAcoes acoes={maisAcoes} soCelular={acoesDosBotoes(botoes)} /></>}
         novo={podeLancar ? <NovaMovimentacao veCusto={veCusto} /> : null}
-      />
+      />}
       {podeLancar && <GavetaImportacao entidade="estoque" aberto={importando} onFechar={() => setImportando(false)} />}
-      <div className="mt-3 flex items-center gap-2">
+      <div className={soFiltros ? "flex items-center gap-2" : "mt-3 flex items-center gap-2"}>
         <div className="min-w-0 flex-1 sm:flex-none sm:w-80"><BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" /></div>
         <BotaoFiltros tela="estoque" filtros={filtros} navegar={navegar} rotulo="Mais filtros" />
       </div>
