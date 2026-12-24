@@ -913,6 +913,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     permissoes: { listar: SO_GESTOR, criar: SO_GESTOR, editar: SO_GESTOR, inativar: SO_GESTOR, reativar: SO_GESTOR },
     chave: "id", editorProprio: true,
     busca: ["nome", "email"], detalheSugestao: "email",
+    // A lista são cartões por perfil: a ordem junta os do mesmo perfil na página
+    ordem: [{ perfilAcesso: { nome: "asc" } }, { nome: "asc" }],
     // Nunca saem em resposta nenhuma: o hash da senha, o segredo e os códigos de recuperação da verificação em duas
     // etapas (cifrado e em hash, mas são da pessoa), o passo usado e as marcas de sessão (aparelho ativo, "Sair")
     ocultos: ["senha", "totpSegredo", "totpUltimoPasso", "totpRecuperacao", "sessaoAtiva", "sessoesEncerradas"],

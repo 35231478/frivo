@@ -14,7 +14,8 @@ import { Modal } from "@/components/ui/modal";
 import { NotificacoesEmail } from "@/components/perfil/notificacoes-email";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
 import { PermissoesDoPerfil } from "@/components/cadastros/permissoes-do-perfil";
-import type { Permissoes } from "@/lib/permissoes";
+import { marcadas, planoDoPerfil } from "@/lib/perfis/perfil-da-pessoa";
+import { perfilSomenteLeitura, type Permissoes } from "@/lib/permissoes";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
@@ -127,18 +128,27 @@ export function criarEditorUsuario(usuarioAtualId: string) {
     const [perfilAcessoId, setPerfilAcessoId] = useState("");
     // ERRO NO CAMPO: o e-mail de login já usado (ou inválido) fica no campo do e-mail, com foco nele
     const erros = useErrosDoFormulario();
+    // As permissões mudadas aqui, ainda não gravadas (null = as do perfil)
+    const [ajuste, setAjuste] = useState<Permissoes | null>(null);
+    // O perfil criado por um salvar que parou depois dele (ex.: e-mail em uso): a nova tentativa usa o mesmo
+    const [criado, setCriado] = useState<string | null>(null);
     const [salvando, setSalvando] = useState(false);
     const [convite, setConvite] = useState<{ estado: EstadoAcesso; link: LinkNaMemoria | null } | null>(null);
     const [salvo, setSalvo] = useState<any>(null);
 
     useEffect(() => {
       if (!aberto) return;
-      erros.limparTudo(); setNome(item?.nome ?? ""); setEmail(item?.email ?? ""); setPerfilAcessoId(item?.perfilAcessoId ?? "");
+      erros.limparTudo(); setNome(item?.nome ?? ""); setEmail(item?.email ?? ""); setPerfilAcessoId(item?.perfilAcessoId ?? ""); setAjuste(null); setCriado(null);
     }, [aberto, item]);
 
     const proprio = item?.id === usuarioAtualId;
     const admin = item?.role === "ADMIN";
     const perfilEscolhido = perfis.find((p) => p.id === perfilAcessoId);
+    const doPerfil = (perfilEscolhido?.permissoes ?? {}) as Permissoes;
+    const mudou = !!ajuste && marcadas(ajuste) !== marcadas(doPerfil);
+    // O próprio perfil não se altera, e o somente leitura (Contador) não ganha nada além do modelo dele
+    const editaPermissoes = !!perfilEscolhido && !admin && !proprio && !perfilSomenteLeitura(perfilEscolhido.tipo);
+    const plano = perfilEscolhido && mudou ? planoDoPerfil(perfilEscolhido as any, nome, item?.perfilAcessoId === perfilAcessoId) : null;
 
     async function salvar() {
       const faltando: Record<string, string> = {};
@@ -147,10 +157,17 @@ export function criarEditorUsuario(usuarioAtualId: string) {
       // Usuário novo sem perfil entraria sem ver nada: o perfil é escolhido já no convite (depois dá para tirar)
       if (!item && perfis.length && !perfilAcessoId) faltando.perfilAcessoId = "Escolha o perfil de acesso.";
       if (!erros.validar(faltando)) return;
-      const corpo: Record<string, unknown> = item
-        ? { nome, ...(!proprio && !admin && { perfilAcessoId: perfilAcessoId || null }) }
-        : { nome, email, perfilAcessoId: perfilAcessoId || null };
       setSalvando(true);
+      let perfilFinal = perfilAcessoId;
+      if (plano && ajuste) {
+        const p = await salvarCadastro("perfis-acesso", criado ?? plano.id, criado || plano.id ? { permissoes: ajuste } : { ...plano.novo, permissoes: ajuste });
+        if (!p.ok) { setSalvando(false); erros.erroDaApi({ ...p, campos: { perfilAcessoId: p.erro } } as any); return; }
+        perfilFinal = p.item.id;
+        if (!plano.id) setCriado(p.item.id);
+      }
+      const corpo: Record<string, unknown> = item
+        ? { nome, ...(!proprio && !admin && { perfilAcessoId: perfilFinal || null }) }
+        : { nome, email, perfilAcessoId: perfilFinal || null };
       const r = await salvarCadastro("usuarios", item?.id ?? null, corpo);
       setSalvando(false);
       if (!r.ok) { erros.erroDaApi(r); return; }
@@ -187,11 +204,12 @@ export function criarEditorUsuario(usuarioAtualId: string) {
               ) : proprio ? (
                 <p className="text-sm text-ink-muted">{item?.perfilAcesso?.nome ?? "Sem perfil"} · ninguém altera o próprio perfil de acesso</p>
               ) : (
-                <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} onChange={setPerfilAcessoId}
+                <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} onChange={(v: string) => { setPerfilAcessoId(v); setAjuste(null); setCriado(null); }}
                   {...(item ? { vazio: "Sem perfil (sem acesso)" } : { placeholder: "Escolha o perfil" })} />
               )}
             </FormField>
-            {perfilEscolhido && !admin && <PermissoesDoPerfil nome={perfilEscolhido.nome} permissoes={(perfilEscolhido.permissoes ?? {}) as Permissoes} />}
+            {perfilEscolhido && !admin && <PermissoesDoPerfil nome={perfilEscolhido.nome} permissoes={ajuste ?? doPerfil}
+              onMudar={editaPermissoes ? setAjuste : undefined} aviso={plano?.aviso} />}
             {/* Grava na hora, como em Gerenciar perfil: é a mesma escolha */}
             {item && (
               <section className="pt-2" data-avisos-email-usuario>

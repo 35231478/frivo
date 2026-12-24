@@ -120,6 +120,8 @@ export interface CadastroPadraoProps {
   filtroFixo?: Record<string, string>;
   /** Uma mudança de fora (ex.: entrada lançada pelo menu) pede para reler a lista: o número muda, a lista relê */
   recarregarQuando?: number;
+  /** Em vez da tabela, um cartão por registro, juntos por grupo (os usuários, por perfil, como no Conta Azul) */
+  cartoesPor?: { grupo: (item: Item) => string; cartao: (item: Item) => ReactNode };
   /**
    * O desenho do Conta Azul (centros de custo): Ativos / Inativos / Todos em três blocos colados na tabela, o botão
    * "Ações ▾" na linha (Editar, Excluir e Inativar) e o formulário em tela cheia, com um cartão por grupo de campos.
@@ -191,7 +193,7 @@ function ComSelecao({ ativo, entidade, ids, total, filtroFixo, children }: { ati
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<string, number> }
 const FILTRO_ABA: Record<string, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, secaoRegistro, menuLinha, itensLote, outrosNovos, valoresDoNovo, esconder, filtroFixo, recarregarQuando, padraoCa }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, secaoRegistro, menuLinha, itensLote, outrosNovos, valoresDoNovo, esconder, filtroFixo, recarregarQuando, padraoCa, cartoesPor }: CadastroPadraoProps) {
   const contaAzul = !!CADASTROS[entidade].padraoContaAzul;
   const def = CADASTROS[entidade];
   const colunasDef = esconder ? def.colunas.filter((col) => !esconder({ campo: col.key }, {}, null)) : def.colunas;
@@ -610,6 +612,22 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
           </div>
         ) : (
           <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
+            {cartoesPor ? [...new Set(itens.map(cartoesPor.grupo))].map((grupo) => {
+              const doGrupo = itens.filter((i) => cartoesPor.grupo(i) === grupo);
+              return (
+                <section key={grupo} className="space-y-2" data-grupo-de-cartoes={grupo}>
+                  <h3 className="text-sm font-semibold text-ink">{grupo} <span className="font-normal text-ink-muted tabular-nums">({doGrupo.length})</span></h3>
+                  <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {doGrupo.map((item) => (
+                      <li key={item.id} data-linha={item.id} className={cn("flex items-start gap-2 rounded-lg border border-surface-border bg-white p-4", !item.ativo && "text-ink-muted")}>
+                        <div className="min-w-0 flex-1">{cartoesPor.cartao(item)}</div>
+                        <div className="shrink-0 -mr-1.5 -mt-1">{acoes(item)}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            }) : <>
             {/* Celular: cada registro vira um cartão */}
             <LugarBarraCartoes tela={`cadastro-${entidade}`} className="sm:hidden [&>div]:border-0 [&>div]:px-3" />
             <ul className={cn("sm:hidden space-y-2", padraoCa && "pt-3")} data-cartoes>
@@ -688,6 +706,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                 },
               }))}
             />
+            </>}
             <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} estilo={titulo ? "field" : undefined} />
           </div>
         )}
