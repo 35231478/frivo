@@ -48,6 +48,7 @@ export const COLUNAS_NOTAS: ColunaPro[] = [
   { id: "lancadoPor", titulo: "Lançada por", largura: 150, oculta: true, classe: "truncate" },
   { id: "acoes", titulo: "Ações", fixa: true, largura: 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
 ];
+const COLUNAS_COM_BOTOES = COLUNAS_NOTAS.map((c) => (c.id === "acoes" ? { ...c, largura: 236 } : c));
 
 const NADA = <span className={PLANILHA.apagado}>—</span>;
 const reais = (n: number | null | undefined) => (n == null ? NADA : <span className={PLANILHA.numero}>{formatarMoeda(n).replace("R$", "").trim()}</span>);
@@ -118,6 +119,8 @@ export function NotasLista({ linhas, tipo, porTipo, comRecebidas, poderes, perio
   const { navegar } = useListaUrl();
   const sp = useSearchParams();
   const [aberta, setAberta] = useState<string | null>(null);
+  // Com nota por lançar na página, a coluna das ações abre espaço para Gerar e Vincular
+  const temSolta = linhas.some((l) => l.recebida && !l.recebida.compra && (!l.recebida.conta || l.recebida.conta.cancelada));
   const hrefNota = (id: string) => `/estoque/notas/${id}${doFinanceiro ? "?de=contas-pagar" : ""}`;
   const porEntrada = tipo === "NFE" && sp.get("data") === "entrada";
   const periodoUi = (
@@ -130,8 +133,8 @@ export function NotasLista({ linhas, tipo, porTipo, comRecebidas, poderes, perio
         dica={porEntrada ? "Pela data de entrada (o lançamento no estoque). Nota ainda não lançada não tem entrada." : "Pela data de emissão da nota."} />
     </div>
   );
-  const acoes = (l: LinhaNota) => {
-    if (l.recebida) return <AcoesRecebida n={l.recebida} podeLancar={poderes.lancar} podeManifestar={poderes.manifestar} podeGerarCompra={poderes.gerarCompra} />;
+  const acoes = (l: LinhaNota, aVista = false) => {
+    if (l.recebida) return <AcoesRecebida n={l.recebida} podeLancar={poderes.lancar} podeManifestar={poderes.manifestar} podeGerarCompra={poderes.gerarCompra} aVista={aVista} />;
     if (l.origem !== "compra") return null;
     const conferir = poderes.gerarCompra && l.nota.status !== "LANCADA";
     const { pdf, xml } = dadosDaLinha(l);
@@ -156,13 +159,14 @@ export function NotasLista({ linhas, tipo, porTipo, comRecebidas, poderes, perio
         </p>
       )}
       {/* O período (pela emissão ou pela entrada: o filtro Data do período) na faixa de cima da tabela */}
-      <div className="card overflow-hidden">
+      {/* Sem overflow-hidden: o cabeçalho da tabela fica preso no alto ao rolar */}
+      <div className="card">
         <ConteudoUrl>
         {linhas.length === 0 ? <><BarraDaLista esquerda={periodoUi} />{vazio}</> : (<>
           {/* No celular a faixa da tabela não aparece: o período fica numa faixa própria acima dos cartões */}
           <BarraDaLista esquerda={periodoUi} className="md:hidden" />
           <TabelaProUrl
-            tela="notas-compra" colunasNoCabecalho barra={periodoUi}
+            tela="notas-compra" colunasNoCabecalho cabecalhoPreso barra={periodoUi}
             atributos={{ "data-tabela-notas": true }}
             cartoes={
               <ul className="divide-y divide-surface-border" data-cartoes>
@@ -185,7 +189,7 @@ export function NotasLista({ linhas, tipo, porTipo, comRecebidas, poderes, perio
                 })}
               </ul>
             }
-            colunas={COLUNAS_NOTAS}
+            colunas={temSolta ? COLUNAS_COM_BOTOES : COLUNAS_NOTAS}
             linhas={linhas.map((l) => {
               const d = dadosDaLinha(l), n = l.nota;
               return {
@@ -217,7 +221,7 @@ export function NotasLista({ linhas, tipo, porTipo, comRecebidas, poderes, perio
                     ? <Link prefetch={false} href={`/compras/pedidos/${n.pedido.id}`} className={cn(PLANILHA.codigo, "text-primary-700 hover:underline")}>{n.pedido.numero}</Link>
                     : NADA,
                   lancadoPor: <span className="text-ink-muted">{n?.lancadoPor ?? "—"}</span>,
-                  acoes: <AcoesComBotao>{acoes(l)}</AcoesComBotao>,
+                  acoes: <AcoesComBotao><span className="inline-flex items-center justify-end gap-1.5">{acoes(l, true)}</span></AcoesComBotao>,
                 },
               };
             })}
