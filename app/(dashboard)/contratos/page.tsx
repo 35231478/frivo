@@ -19,6 +19,7 @@ import { condContratoAtivo, condContratoCobrando, condContratoPorComecar, condCo
 import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
+import { ConfigurarCobrancaSelecionados } from "@/components/contratos/configurar-cobranca";
 import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
 import { vencimentosDosContratos } from "@/lib/contratos/proximo-vencimento-server";
 
@@ -162,7 +163,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       opcoesServicos={servicos.map((s) => ({ value: s.id, label: s.nome }))}
       opcoesContas={contas.map((c) => ({ value: c.id, label: c.nome }))}
     />
-    <BarraAcoesMassa lugar="celular" extra={<AtualizarSelecionados contratos={view.map((c) => ({ id: c.id, numero: c.numero, cliente: c.cliente }))} />} />
+    <BarraAcoesMassa lugar="celular" extra={<><AtualizarSelecionados contratos={view.map((c) => ({ id: c.id, numero: c.numero, cliente: c.cliente }))} /><ConfigurarCobrancaSelecionados /></>} />
     </SelecaoMassaProvider>
   );
 }
