@@ -143,6 +143,26 @@ describe.skipIf(!URL_PG)("lote 1 da comparação com o Field (PostgreSQL real)",
     const quem = { role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } as any;
     const v = await carregarViagens("e1", quem, {}, {} as any);
     expect(v.viagens.map((x) => [x.minutos, x.veiculoId, x.tecnico, x.destino])).toEqual([[20, "veiculo-b", "Leo", "Matriz"], [35, "veiculo-a", "Leo", "Matriz"]]);
+    // Distância da empresa ao destino (1º do veículo no dia) e o tempo da chegada à conclusão
+    await prisma.empresa.update({ where: { id: "e1" }, data: { latitude: -23.5, longitude: -46.6 } });
+    await prisma.unidade.update({ where: { id: "u1" }, data: { latitude: -23.6, longitude: -46.6 } });
+    await prisma.atividadeOs.update({ where: { id: "at1" }, data: { concluidaEm: as("12:50") } });
+    const c = (await carregarViagens("e1", quem, {}, {} as any)).viagens;
+    expect(c.map((x) => [x.noCliente, Math.round(x.km!), Math.round(x.volta!)])).toEqual([[null, 14, 14], [75, 14, 14]]);
+    // Conferência: a leitura de 10/12 fecha com a de 11/12; a outra empresa e quem só vê as próprias não entram
+    const { carregarConferencia } = await import("@/lib/viagens/conferencia-server");
+    const leitura = async (id: string, d: string, km: number) => {
+      await prisma.checklistPreenchido.create({ data: { id, empresaId: "e1", templateId: "mod-hod", veiculoId: "veiculo-a" } });
+      await prisma.veiculoHodometro.create({ data: { empresaId: "e1", veiculoId: "veiculo-a", checklistId: id, dia: new Date(`${d}T00:00:00Z`), lidoEm: new Date(`${d}T10:00:00Z`), quilometragem: km } });
+    };
+    await prisma.checklistTemplate.create({ data: { id: "mod-hod", empresaId: "e1", nome: "Veículo" } });
+    await leitura("h1", "2026-12-10", 1000); await leitura("h2", "2026-12-11", 1032); await leitura("h3", "2026-12-12", 1132);
+    const r = await carregarConferencia("e1", quem, {}, { de: "2026-12-10", ate: "2026-12-11" } as any);
+    expect(r.linhas.map((l) => [l.de, l.ate, l.viagens, l.noCliente, l.estimado, l.hodometro, l.situacao])).toEqual([
+      ["2026-12-11", "2026-12-12", 0, 0, 0, 100, "SEM_VIAGEM"], ["2026-12-10", "2026-12-11", 1, 75, 29, 32, "CONFERE"],
+    ]);
+    expect(r.conferir).toBe(1);
+    expect((await carregarConferencia("e2", quem, {}, {} as any)).total).toBe(0);
     expect((await carregarViagens("e1", quem, { veiculo: "veiculo-a" }, {} as any)).total).toBe(1);
     expect((await carregarViagens("e1", quem, {}, { gte: as("13:00") } as any)).total).toBe(1);
   });

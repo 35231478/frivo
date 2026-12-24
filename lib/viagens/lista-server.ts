@@ -3,6 +3,8 @@ import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { janela, lerPaginacao, paginaValida, TAMANHO_OPERACIONAL, um, type ParamsUrl } from "@/lib/listagem";
 import type { Periodo } from "@/lib/periodo";
+import { chaveDiaBR } from "@/lib/fuso";
+import { trechos } from "@/lib/viagens/conferencia";
 
 /**
  * Frota › Histórico de viagens (como no Field): cada deslocamento até o cliente, do "A caminho" ao "Cheguei" (ou ao
@@ -14,6 +16,9 @@ export interface Viagem {
   id: string; osId: string; os: string; cliente: string; destino: string | null;
   saida: string; chegada: string | null; minutos: number | null;
   veiculoId: string | null; veiculo: string | null; tecnico: string | null;
+  /** Minutos da chegada à conclusão */ noCliente: number | null;
+  /** Distância estimada desde a visita anterior do dia (ou a empresa), em km */ km: number | null;
+  /** Na última do dia, a volta estimada à empresa */ volta: number | null;
 }
 
 /** Acima disto o período é grande demais para uma tela: ficam as mais recentes, e a tela avisa. A planilha leva todas */
@@ -27,29 +32,32 @@ export function duracaoDaViagem(saida: Date, chegada: Date | null): number | nul
   return min >= 0 && min <= MAX_MINUTOS ? min : null;
 }
 
-const nomeVeiculo = (v: { placa: string; marca: string | null; modelo: string }) => `${v.placa} · ${[v.marca, v.modelo].filter(Boolean).join(" ")}`;
+export const nomeVeiculo = (v: { placa: string; marca: string | null; modelo: string }) => `${v.placa} · ${[v.marca, v.modelo].filter(Boolean).join(" ")}`;
 
-export async function carregarViagens(empresaId: string, quem: QuemVe, sp: ParamsUrl, periodo: Pick<Periodo, "gte" | "lt">, { tudo = false }: { /** Sem paginar, para a planilha */ tudo?: boolean } = {}) {
-  const veiculoId = um(sp.veiculo);
-  const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
-  const [saidas, veiculos] = await Promise.all([
+export const veiculosDoFiltro = async (empresaId: string) => (await prisma.veiculo.findMany({ where: { empresaId }, select: { id: true, placa: true, marca: true, modelo: true }, orderBy: { placa: "asc" } }))
+  .map((v) => ({ valor: v.id, nome: nomeVeiculo(v) }));
+
+/** As viagens do período, da mais recente para a mais antiga, com a distância estimada e o tempo no cliente */
+export async function lerViagens(empresaId: string, quem: QuemVe, periodo: Pick<Periodo, "gte" | "lt">, { limite }: { limite?: number } = {}): Promise<Viagem[]> {
+  const [saidas, veiculos, empresa] = await Promise.all([
     prisma.atividadeAviso.findMany({
       where: {
         empresaId, evento: "A_CAMINHO",
         ...(periodo.gte || periodo.lt ? { registradoEm: { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) } } : {}),
         atividade: { ordemServico: comEscopo({ empresaId }, filtroOrdens(quem)) },
       },
-      orderBy: [{ registradoEm: "desc" }, { id: "desc" }], ...(tudo ? {} : { take: MAX_VIAGENS }),
+      orderBy: [{ registradoEm: "desc" }, { id: "desc" }], ...(limite && { take: limite }),
       select: {
         id: true, dia: true, registradoEm: true,
         atividade: { select: {
-          iniciadaEm: true, veiculoId: true, tecnicoId: true, tecnico: { select: { nome: true, veiculoId: true } },
+          iniciadaEm: true, concluidaEm: true, veiculoId: true, tecnicoId: true, tecnico: { select: { nome: true, veiculoId: true } },
           avisosCliente: { where: { evento: "CHEGOU" }, select: { dia: true, registradoEm: true } },
-          ordemServico: { select: { id: true, numero: true, chamadoNumero: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } } } },
+          ordemServico: { select: { id: true, numero: true, chamadoNumero: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true, latitude: true, longitude: true } } } },
         } },
       },
     }),
-    prisma.veiculo.findMany({ where: { empresaId }, select: { id: true, placa: true, marca: true, modelo: true }, orderBy: { placa: "asc" } }),
+    prisma.veiculo.findMany({ where: { empresaId }, select: { id: true, placa: true, marca: true, modelo: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { latitude: true, longitude: true } }),
   ]);
   const tecnicos = [...new Set(saidas.map((s) => s.atividade.tecnicoId).filter((x): x is string => !!x))];
   const dias = [...new Set(saidas.map((s) => s.dia.getTime()))].map((t) => new Date(t));
@@ -59,7 +67,9 @@ export async function carregarViagens(empresaId: string, quem: QuemVe, sp: Param
   const veiculoDoDia = new Map(doDia.map((c) => [`${c.tecnicoId}:${c.dia.getTime()}`, c.veiculoId]));
   const porId = new Map(veiculos.map((v) => [v.id, nomeVeiculo(v)]));
 
-  const todas = saidas.map((s): Viagem => {
+  const ponto = (p: { latitude: number | null; longitude: number | null } | null | undefined) => (p && p.latitude !== null && p.longitude !== null ? { lat: p.latitude, lng: p.longitude } : null);
+  const destinos = new Map(saidas.map((s) => [s.id, ponto(s.atividade.ordemServico.unidade)]));
+  const viagens = saidas.map((s) => {
     const a = s.atividade, o = a.ordemServico;
     const depois = (d: Date | null | undefined) => (d && d >= s.registradoEm ? d : null);
     const chegada = depois(a.avisosCliente.find((c) => c.dia.getTime() === s.dia.getTime())?.registradoEm) ?? depois(a.iniciadaEm);
@@ -67,10 +77,20 @@ export async function carregarViagens(empresaId: string, quem: QuemVe, sp: Param
     return {
       id: s.id, osId: o.id, os: rotuloDaOs(o.chamadoNumero ?? o.numero), cliente: (o.cliente.nomeFantasia ?? "").trim() || o.cliente.nome, destino: o.unidade?.nome ?? null,
       saida: s.registradoEm.toISOString(), chegada: chegada?.toISOString() ?? null, minutos: duracaoDaViagem(s.registradoEm, chegada),
-      veiculoId: vId, veiculo: vId ? porId.get(vId) ?? null : null, tecnico: a.tecnico?.nome ?? null,
+      veiculoId: vId, veiculo: vId ? porId.get(vId) ?? null : null, tecnico: a.tecnico?.nome ?? null, tecnicoId: a.tecnicoId,
+      noCliente: chegada && a.concluidaEm ? duracaoDaViagem(chegada, a.concluidaEm) : null,
     };
-  }).filter((v) => !veiculoId || v.veiculoId === veiculoId);
+  });
+  const distancias = trechos(viagens.map((v) => ({ id: v.id, veiculoId: v.veiculoId, tecnicoId: v.tecnicoId, dia: chaveDiaBR(v.saida), saida: v.saida, destino: destinos.get(v.id) ?? null })), ponto(empresa));
+  return viagens.map(({ tecnicoId: _, ...v }) => ({ ...v, km: distancias.get(v.id)?.km ?? null, volta: distancias.get(v.id)?.volta ?? null }));
+}
+
+export async function carregarViagens(empresaId: string, quem: QuemVe, sp: ParamsUrl, periodo: Pick<Periodo, "gte" | "lt">, { tudo = false }: { /** Sem paginar, para a planilha */ tudo?: boolean } = {}) {
+  const veiculoId = um(sp.veiculo);
+  const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
+  const [lidas, veiculos] = await Promise.all([lerViagens(empresaId, quem, periodo, tudo ? {} : { limite: MAX_VIAGENS }), veiculosDoFiltro(empresaId)]);
+  const todas = lidas.filter((v) => !veiculoId || v.veiculoId === veiculoId);
   const pagina = paginaValida(pedida, porPagina, todas.length);
   const { skip, take } = janela(pagina, porPagina);
-  return { viagens: tudo ? todas : todas.slice(skip, skip + take), total: todas.length, limite: !tudo && saidas.length >= MAX_VIAGENS ? MAX_VIAGENS : null, pagina, porPagina, veiculos: veiculos.map((v) => ({ valor: v.id, nome: nomeVeiculo(v) })) };
+  return { viagens: tudo ? todas : todas.slice(skip, skip + take), total: todas.length, limite: !tudo && lidas.length >= MAX_VIAGENS ? MAX_VIAGENS : null, pagina, porPagina, veiculos };
 }
