@@ -27,7 +27,7 @@ afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGloba
 
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
 
-async function titulos(entidade: "servicos" | "locais-estoque") {
+async function titulos(entidade: "servicos" | "categorias-produto" | "marcas" | "unidades-medida" | "locais-estoque") {
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   const { CadastroPadrao } = await import("@/components/cadastros/cadastro-padrao");
   caixa = document.createElement("div");
@@ -51,5 +51,16 @@ describe("colunas dos cadastros", () => {
     const t = await titulos("locais-estoque");
     for (const c of ["Nome do local", "Situação"]) expect(t, c).toContain(c);
     expect(t).not.toContain("Descrição"); // vai embaixo do nome
+  });
+
+  it.each(["categorias-produto", "marcas", "unidades-medida", "locais-estoque"] as const)("%s: Editar e Excluir com o nome à vista em cada linha", async (entidade) => {
+    await titulos(entidade);
+    const linha = caixa.querySelector("tbody tr[data-linha]")!;
+    expect([...linha.querySelectorAll("button")].map((b) => b.textContent?.trim()).filter(Boolean)).toEqual(["Editar", "Excluir"]);
+  });
+
+  it("Locais de estoque no celular: o cartão também traz a Situação", async () => {
+    await titulos("locais-estoque");
+    expect(caixa.querySelector("[data-cartao] [data-cartao-valor=situacao]")?.parentElement?.textContent).toBe("SituaçãoAtivo");
   });
 });

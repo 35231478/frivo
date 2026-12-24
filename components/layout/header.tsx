@@ -215,6 +215,12 @@ const ROTULOS_ROTA: Record<string, string> = {
   whatsapp: "WhatsApp",
 };
 
+/** A tela com nome próprio onde o pedaço do endereço diz outra coisa: o caminho termina com o título dela */
+const ROTULOS_TELA: Record<string, string> = {
+  "/estoque": "Situação de estoque",
+  "/estoque/movimentacoes": "Movimentações manuais",
+};
+
 /** Segmento da URL que é o id de um registro (cuid ou hex), não uma palavra da rota */
 export const ehIdDeRegistro = (seg: string) => /^[0-9a-f]{8,}/i.test(seg) || /^c[a-z0-9]{20,}$/.test(seg);
 
@@ -240,6 +246,7 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
   // Os modelos de checklist da frota moram em /configuracoes, mas são da Frota (o portão pede Veículos, não
   // Configurações): a trilha começa em Veículos, como o Voltar da página, e não leva a Configurações
   if (segs[0] === "configuracoes" && segs[1] === "checklists-veiculo") itens[0] = { label: ROTULOS_ROTA.veiculos, href: "/veiculos", temPagina: true };
+  if (itens.length && ROTULOS_TELA[acc]) itens[itens.length - 1].label = ROTULOS_TELA[acc];
   return itens;
 }
 
