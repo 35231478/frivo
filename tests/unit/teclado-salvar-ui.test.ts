@@ -12,6 +12,8 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { SalvarENovo } from "@/components/ui/salvar-e-novo";
 import { acaoDoRodape } from "@/lib/ui/janela";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let caixa: HTMLDivElement; let root: Root;
 const salvar = vi.fn(), nova = vi.fn(), clonar = vi.fn();
@@ -55,6 +57,30 @@ describe("Ctrl+Enter e Ctrl+Shift+Enter", () => {
     await tecla("Enter", { ctrlKey: true });
     expect($("[data-menu-acoes]")).toBeNull();
     expect(nova).toHaveBeenCalledTimes(1);
+  });
+  it("a tecla presa não salva o formulário seguinte", async () => {
+    await act(async () => { root.render(janela(createElement("input", { id: "a" }))); });
+    await esperar();
+    $("#a")!.focus();
+    await tecla("Enter", { ctrlKey: true, shiftKey: true });
+    await tecla("Enter", { ctrlKey: true, shiftKey: true, repeat: true });
+    expect(nova).toHaveBeenCalledTimes(1);
+  });
+  it("na tela cheia, salva com a lista que se abriu sozinha; com algo digitado nela ou um menu aberto, não", async () => {
+    const { TelaCheia, RodapeTelaCheia } = await import("@/components/ui/tela-cheia");
+    const Busca = ({ valor, menu }: { valor: string; menu?: boolean }) => createElement("div", null,
+      createElement("input", { id: "busca", role: "combobox", "aria-expanded": true, defaultValue: valor }), createElement("div", { role: "listbox" }),
+      menu && createElement("div", { role: "menu" }));
+    const mostrar = async (valor: string, menu = false) => {
+      await act(async () => { root.render(createElement(TelaCheia, { key: `${valor}${menu}`, titulo: "Novo", lista: "/x", children: [
+        createElement(Busca, { key: 1, valor, menu }), createElement(RodapeTelaCheia as any, { key: 2 }, createElement("button", { type: "button", onClick: salvar }, "Salvar"))] } as never)); });
+      await esperar(); $("#busca")!.focus();
+      await tecla("Enter", { ctrlKey: true });
+    };
+    await mostrar("cap"); expect(salvar).not.toHaveBeenCalled();
+    await mostrar("", true); expect(salvar).not.toHaveBeenCalled();
+    await mostrar(""); expect(salvar).toHaveBeenCalledTimes(1);
+    await tecla("Enter", { ctrlKey: true, repeat: true }); expect(salvar).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -68,6 +68,24 @@ describe("conciliação", () => {
     await tecla("Enter", { ctrlKey: true });
     expect(conciliar.mock.calls).toEqual([["1"]]);
   });
+  it("na categoria que falta, a seta passa ao par vizinho; com a lista aberta, a seta é dela", async () => {
+    const abrir = vi.fn();
+    const comLista = (id: string, aberta = false) => h("div", { key: id, "data-par": id }, h("button", { type: "button", disabled: true, "data-parada-lista": "" }, "Conciliar"),
+      h("div", { "data-falta-no-par": "" }, h("button", { type: "button", role: "combobox", id: `lista-${id}`, "aria-expanded": aberta, onKeyDown: (e: any) => { if (e.key === "ArrowDown") abrir(id); } })));
+    await mostrar(comLista("1"), comLista("2"), par("3"));
+    $("[data-busca]").focus();
+    await tecla("ArrowDown"); expect(document.activeElement!.id).toBe("lista-1");
+    await tecla("ArrowDown"); expect(document.activeElement!.id).toBe("lista-2");
+    await tecla("ArrowDown"); expect(document.activeElement!.id).toBe("c-3");
+    await tecla("ArrowUp"); await tecla("ArrowUp"); expect(document.activeElement!.id).toBe("lista-1");
+    await tecla("ArrowUp"); expect(document.activeElement).toBe($("[data-busca]"));
+    expect(abrir).not.toHaveBeenCalled();
+    await mostrar(comLista("1", true), comLista("2"));
+    $("#lista-1").focus();
+    await tecla("ArrowDown");
+    expect(document.activeElement!.id).toBe("lista-1");
+    expect(abrir.mock.calls).toEqual([["1"]]);
+  });
   it("a tecla presa não concilia de novo", async () => {
     await mostrar(par("1"));
     $("#c-1").focus();

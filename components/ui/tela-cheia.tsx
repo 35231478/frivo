@@ -52,6 +52,16 @@ export function escFechaTelaCheia(raiz: HTMLElement | null, doc: Pick<Document, 
   return outras.length === 0;
 }
 
+/**
+ * O Ctrl+Enter salva quando nada está por cima ou quando o que está aberto é só a lista do campo em foco, que se abriu
+ * sozinha ao chegar nele (o cliente, a pesquisa de itens). Com algo digitado nela, a escolha vem antes de salvar.
+ */
+export function teclaSalvaTelaCheia(raiz: HTMLElement | null, campo: Element | null): boolean {
+  if (escFechaTelaCheia(raiz)) return true;
+  if (!(campo instanceof HTMLInputElement) || !raiz?.contains(campo) || campo.getAttribute("role") !== "combobox" || campo.getAttribute("aria-expanded") !== "true" || campo.value.trim()) return false;
+  return escFechaTelaCheia(raiz, { querySelectorAll: (s: string) => [...document.querySelectorAll(s)].filter((el) => el !== campo && el.getAttribute("role") !== "listbox") as unknown as NodeListOf<Element> });
+}
+
 const CONTROLE = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([hidden]):not([readonly]), select, textarea, button[aria-haspopup=listbox], [role=combobox]";
 const HABILITADO = ":not([disabled])";
 
@@ -199,12 +209,12 @@ export function TelaCheia({ titulo, dica, nomeDaDica, lista, aoLadoDoTitulo, aco
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Tab") { if (escFechaTelaCheia(raizRef.current)) prenderFoco(e, raizRef.current); return; }
-      if (escFechaTelaCheia(raizRef.current) && teclaDeSalvarENovo(e, raizRef.current)) return;
+      if (e.key === "Enter" && teclaSalvaTelaCheia(raizRef.current, document.activeElement) && teclaDeSalvarENovo(e, raizRef.current)) return;
       // Ctrl+Enter (⌘+Enter): salva de qualquer campo, inclusive de uma caixa de texto (a ação do rodapé)
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.defaultPrevented && escFechaTelaCheia(raizRef.current)) {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.defaultPrevented && teclaSalvaTelaCheia(raizRef.current, document.activeElement)) {
         const lugar = raizRef.current?.querySelector<HTMLElement>("[data-rodape-tela-cheia] > div");
         const acao = lugar ? acaoDoRodape(acharRodape(lugar, { oProprio: true }) ?? lugar) : null;
-        if (acao) { e.preventDefault(); e.stopPropagation(); acao.click(); }
+        if (acao) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) acao.click(); }
         return;
       }
       if (e.key !== "Escape" || e.defaultPrevented || !escFechaTelaCheia(raizRef.current)) return;
