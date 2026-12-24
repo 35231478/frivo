@@ -158,13 +158,13 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
   const avisoErro = erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>;
 
   if (etapa === "feito" && resultado) return (
-    <div className="space-y-5" data-importar-lancamentos="feito">
+    <div className="flex-1 flex flex-col gap-5" data-importar-lancamentos="feito">
       <Resultado r={resultado} />
       {resultado.loteId && pode("configuracoes", "gerenciar") && (
         <DesfazerImportacao lote={{ id: resultado.loteId, entidade: LOTE_LANCAMENTOS, arquivo: arquivo?.name ?? "", criadoEm: new Date().toISOString() }} onDesfeito={(terminou) => { if (terminou) recomecar(); }} />
       )}
       {avisoErro}
-      <RodapeJanela className="flex-wrap">
+      <RodapeJanela className="mt-auto flex-wrap">
         <Button type="button" variant="outline" onClick={onFechar} data-cancelar-janela="" data-acao="fechar-importacao">Fechar</Button>
         <Button type="button" variant="outline" onClick={recomecar} data-acao="recomecar">Importar outra</Button>
         <Link href={voltar.href} className="btn-primary inline-flex items-center text-sm" data-acao={voltar.acao}>{voltar.rotulo}</Link>
@@ -175,7 +175,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
   const indice = etapas.indexOf(etapa as Exclude<Etapa, "feito">);
   const pendencia = etapa === "pessoas" && faltam ? faltam.pessoas.find((p) => marcados.has(`pes:${p.chave}`) && erroDaPessoa(p.tipo, p.nome ?? digitados[p.chave]?.nome, p.documento ?? digitados[p.chave]?.documento)) : undefined;
   return (
-    <div className="space-y-5" data-importar-lancamentos={etapa}>
+    <div className="flex-1 flex flex-col gap-5" data-importar-lancamentos={etapa}>
       <Passos etapas={etapas} atual={indice} />
       {etapa === "arquivo" && (
         <div className="space-y-5">
@@ -252,7 +252,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
       )}
       {avisoErro}
       {pendencia && <p className="text-sm text-atrasado text-right" data-pendencia>{erroDaPessoa(pendencia.tipo, pendencia.nome ?? digitados[pendencia.chave]?.nome, pendencia.documento ?? digitados[pendencia.chave]?.documento)}</p>}
-      <RodapeJanela>
+      <RodapeJanela className="mt-auto">
         <Button type="button" variant="outline" onClick={onFechar} disabled={ocupado === "gravando"} data-cancelar-janela="" data-acao="fechar-importacao">Fechar</Button>
         {indice > 0 && <Button type="button" variant="outline" onClick={() => { setErro(""); setEtapa(etapas[indice - 1]); }} disabled={!!ocupado} data-acao="voltar-etapa">Voltar</Button>}
         {etapa === "conferencia"
@@ -333,7 +333,7 @@ function Conferencia({ p, conta, ocupado, onConta, onErros, baixando }: { p: Pre
     <div className="space-y-4">
       {p.precisaDeConta && (
         <label className="block text-sm text-ink">
-          <span className="font-medium">Conta financeira</span>
+          <span className="block font-medium">Conta financeira</span>
           <select value={conta} onChange={(e) => onConta(e.target.value)} disabled={ocupado} className="input-base text-sm mt-1 sm:w-96" data-campo="conta">
             <option value="" disabled>Escolha a conta</option>
             {p.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}

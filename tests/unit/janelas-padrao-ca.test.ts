@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, Fragment, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
-import { Modal } from "@/components/ui/modal";
+import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { Drawer } from "@/components/ui/drawer";
 import { Avisos, cancelarConfirmacao, confirmar, confirmacaoQuePerde } from "@/components/ui/avisos";
 import { InputData, completarData, somarDias } from "@/components/ui/input-data";
@@ -47,6 +47,22 @@ function dom(html: string): HTMLElement {
   return d;
 }
 
+describe("rodapé da janela em tela cheia", () => {
+  it.each([[true], ["cartao"]] as const)("telaCheia %s: com pouco conteúdo, o rodapé fica preso embaixo", async (telaCheia) => {
+    await montar(h(Modal, { aberto: true, onFechar: () => {}, titulo: "Novo centro de custo", telaCheia, children: [h("p", { key: "p" }, "campo"), h(RodapeJanela, { key: "r", children: "Salvar" })] }));
+    const corpo = $("[data-corpo-janela]")!, coluna = $("[data-rodape-janela]")!.parentElement!;
+    expect(corpo.className).toContain("flex flex-col");
+    expect(coluna.parentElement).toBe(corpo);
+    expect(coluna.className).toMatch(/flex-1 flex flex-col \[&>\[data-rodape-janela\]\]:mt-auto/);
+  });
+
+  it("Importar receitas e despesas: a etapa ocupa a altura toda, e o rodapé dela desce", () => {
+    const fonte = readFileSync("components/importacao/importar-lancamentos.tsx", "utf8");
+    expect(fonte.match(/className="flex-1 flex flex-col gap-5" data-importar-lancamentos/g)).toHaveLength(2);
+    expect(fonte.match(/<RodapeJanela className="mt-auto/g)).toHaveLength(2);
+  });
+});
+
 describe("as três larguras", () => {
   it("janela e gaveta usam os mesmos três tamanhos fixos", () => {
     expect(LARGURA_JANELA).toEqual({ pequena: 480, media: 760, grande: 1120 });
@@ -60,7 +76,7 @@ describe("as três larguras", () => {
     expect(BORDAS_TELA_CHEIA).toContain(`${LARGURA_MAXIMA.financeiro}px`);
     const ler = (p: string) => readFileSync(p, "utf8");
     expect(ler("components/ui/drawer.tsx").match(/telaCheia && BORDAS_TELA_CHEIA/g)).toHaveLength(2);
-    expect(ler("components/ui/modal.tsx")).toContain("telaCheia ? <div className={CLASSE_CORPO_TELA_CHEIA}>");
+    expect(ler("components/ui/modal.tsx")).toContain('telaCheia !== "cartao" && CLASSE_CORPO_TELA_CHEIA');
     expect(ler("components/ui/janela-cheia.tsx")).toContain(`max-w-[${LARGURA_MAXIMA.financeiro}px]`);
   });
 
