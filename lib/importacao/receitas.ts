@@ -7,7 +7,7 @@
  * sem rateio, parcelamento nem repetição (isso continua na Nova receita).
  */
 import type { Celula } from "@/lib/folha/planilha";
-import { chaveNome, numero, type OpcaoRef } from "@/lib/importacao/motor";
+import { chaveNome, numero, opcao, texto, type OpcaoRef } from "@/lib/importacao/motor";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 
 export const ENTIDADE_RECEITAS = "receitas";
@@ -39,10 +39,19 @@ export const MAX_CENTAVOS_RECEITA = 999_999_999_999;
 
 /** As formas de pagamento da Nova receita, com o que as pessoas costumam digitar */
 const APELIDOS_FORMA: Record<string, string[]> = {
-  BOLETO: ["boleto bancario"], PIX: ["pix"], TRANSFERENCIA: ["ted", "doc", "transferencia bancaria", "deposito"],
-  DINHEIRO: ["especie"], CARTAO: ["cartao de credito", "cartao de debito", "credito", "debito"], CHEQUE: [],
+  BOLETO: ["boleto bancario"], PIX: ["pix", "pix cobranca"], TRANSFERENCIA: ["ted", "doc", "transferencia bancaria", "deposito", "deposito bancario"],
+  DINHEIRO: ["especie"], CARTAO: ["cartao de credito", "cartao de debito", "credito", "debito", "cartao de credito via link"], CHEQUE: [],
 };
 export const OPCOES_FORMA_RECEITA: OpcaoRef[] = Object.entries(LABELS_FORMA_PAGAMENTO).map(([valor, rotulo]) => ({ valor, rotulo, aceitos: APELIDOS_FORMA[valor] ?? [] }));
+/** Formas que o sistema anterior tem e o Frivo não: o campo é opcional, então a linha entra sem ela, e a prévia avisa */
+const FORMAS_SEM_PAR = new Set(["debito automatico", "debito em conta", "carteira digital", "cashback", "credito da loja", "credito de loja", "credito virtual", "vale alimentacao", "programa de fidelidade", "sem pagamento", "permuta", "outro", "outros", "outras"]);
+export function lerForma(v: Celula, campo: string, erros: string[], avisos: string[]): string | undefined {
+  const t = texto(v);
+  if (t && FORMAS_SEM_PAR.has(chaveNome(t))) { avisos.push(`${campo}: “${t}” não existe no Frivo e fica em branco.`); return undefined; }
+  const forma = opcao(v, OPCOES_FORMA_RECEITA, campo);
+  if (forma.erro) erros.push(forma.erro);
+  return forma.valor;
+}
 
 export const MSG_VALOR_NEGATIVO_RECEITA = "valor: o sinal de menos marca uma saída (como na planilha do Conta Azul): importe essa linha nas despesas.";
 /** Como no Conta Azul ("Linha N com baixa em data futura"): o pagamento ou recebimento da planilha não pode ser futuro (D-14: a mesma regra das telas) */

@@ -30,7 +30,7 @@ import { gravarFuncao, MSG_RT_SEM_CREA, type TipoEquipe } from "@/lib/colaborado
 import { especialidadesSchema } from "@/lib/validations";
 import {
   AJUDA_CONTRATO_RECEITA, baixaFutura, chaveCobrancaDoMes, chaveReceita, contratoDaLinha, dataBR, lerValorReceita, refDaReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
-  OPCOES_FORMA_RECEITA,
+  lerForma, OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
 import { APELIDOS_VALOR_ORIGINAL, avisoDeMensalidade, COLUNAS_PARCELA_ANTERIOR, lerParcela, PARCELA_CANCELADA } from "@/lib/importacao/parcela-anterior";
 import { anoBR, chaveHojeBR } from "@/lib/fuso";
@@ -1409,8 +1409,8 @@ const contratos: DefImportacao = {
     if (geracao !== undefined && (geracao < 1 || geracao > 31)) erros.push("dia_geracao: de 1 a 31.");
     const servico = opcao(v.servico, ctx.refs.servico ?? [], "servico");
     if (servico.erro) erros.push(servico.erro);
-    const forma = opcao(v.forma_pagamento, OPCOES_FORMA_RECEITA, "forma_pagamento");
-    if (forma.erro) erros.push(forma.erro);
+    const avisosForma: string[] = [];
+    const formaPagamento = lerForma(v.forma_pagamento, "forma_pagamento", erros, avisosForma);
     // Unidades do cliente, pelo nome; vazio = a Principal (se o cliente tiver)
     const nomes = lista(v.unidades);
     const unidadeIds: string[] = [];
@@ -1436,6 +1436,7 @@ const contratos: DefImportacao = {
     // Sem número não há chave: a mesma planilha enviada de novo cadastraria o contrato outra vez
     const parecido = numeroTxt ? undefined : ctx.mapas?.contratosParecidos?.get(`${clienteId}|${tipo.valor}|${inicio}`);
     const avisos = [
+      ...avisosForma,
       ...(parecido ? [`Possível duplicado: o contrato ${parecido} tem o mesmo cliente, tipo e início. Informe o número para não repetir.`] : []),
       ...(geracao && dia && dia < geracao ? [`Gera no dia ${geracao} e vence no dia ${dia} do mesmo mês: a cobrança já sai vencida. Confira os dias.`] : []),
     ];
@@ -1445,7 +1446,7 @@ const contratos: DefImportacao = {
       dados: {
         numero: numeroTxt, clienteId, tipo: tipo.valor, situacao: situacao.valor ?? "ATIVO", dataInicio: inicio, dataFim: fim,
         valorMensal: valor, periodicidade: periodicidade.valor?.periodicidade ?? "MENSAL", intervaloMeses: periodicidade.valor?.intervaloMeses ?? null, diaVencimento: dia, unidadeIds,
-        diaFaturamento: geracao, servicoId: servico.valor, formaPagamento: forma.valor,
+        diaFaturamento: geracao, servicoId: servico.valor, formaPagamento,
         descricaoServicos: descricao, artNumero: texto(v.art_numero), observacoes: pLivre(texto(v.observacoes)),
       },
     };
@@ -1606,8 +1607,8 @@ const receitas: DefImportacao = {
     const contaInformada = lerRefPorNome(v.conta_de_recebimento, "conta_de_recebimento", ctx.refs.conta_de_recebimento ?? [], ctx, "contas", erros);
     // Vazio = a conta padrão da empresa (a que a Nova receita já traz marcada)
     const contaBancariaId = texto(v.conta_de_recebimento) ? contaInformada : ctx.mapas?.padroes?.get("conta");
-    const forma = opcao(v.forma_de_pagamento, OPCOES_FORMA_RECEITA, "forma_de_pagamento");
-    if (forma.erro) erros.push(forma.erro);
+    const avisosForma: string[] = [];
+    const formaPagamento = lerForma(v.forma_de_pagamento, "forma_de_pagamento", erros, avisosForma);
     const codigoReferencia = texto(v.codigo_de_referencia);
     if (codigoReferencia && codigoReferencia.length > MAX_CODIGO_REFERENCIA) erros.push(`codigo_de_referencia: no máximo ${MAX_CODIGO_REFERENCIA} caracteres.`);
     const nsu = texto(v.nsu);
@@ -1647,6 +1648,7 @@ const receitas: DefImportacao = {
     const contratosDoCliente = [...(ctx.mapas?.clienteDoContrato ?? [])].filter(([, c]) => c === clienteId).map(([id]) => ctx.mapas?.numeroDoContrato?.get(id) ?? "").filter(Boolean);
     const mensalidade = dataRecebimento ? null : avisoDeMensalidade(v, descricao!, contratosDoCliente);
     const avisos = [
+      ...avisosForma,
       // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Fornecedor (o mesmo aviso dos campos de escolher)
       ...(clienteId!.startsWith(PREFIXO_SO_FORNECEDOR) ? [avisoMarcarTipo(cliente ?? "O cadastro", "cliente").mensagem] : []),
       ...parcela.avisos, ...(mensalidade ? [mensalidade] : []),
@@ -1656,7 +1658,7 @@ const receitas: DefImportacao = {
       ...(avisos.length && { avisos }),
       dados: {
         clienteId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
-        formaPagamento: forma.valor, codigoReferencia, nsu, observacao, dataRecebimento,
+        formaPagamento, codigoReferencia, nsu, observacao, dataRecebimento,
         ...(contratoId && ref ? { contratoId, ...ref } : {}),
       },
     };
@@ -1742,8 +1744,8 @@ const despesas: DefImportacao = {
     const contaInformada = lerRefPorNome(v.conta_de_pagamento, "conta_de_pagamento", ctx.refs.conta_de_pagamento ?? [], ctx, "contas", erros);
     // Vazio = a conta padrão da empresa (a que a Nova despesa já traz marcada)
     const contaBancariaId = texto(v.conta_de_pagamento) ? contaInformada : ctx.mapas?.padroes?.get("conta");
-    const forma = opcao(v.forma_de_pagamento, OPCOES_FORMA_RECEITA, "forma_de_pagamento");
-    if (forma.erro) erros.push(forma.erro);
+    const avisosForma: string[] = [];
+    const formaPagamento = lerForma(v.forma_de_pagamento, "forma_de_pagamento", erros, avisosForma);
     const codigoReferencia = texto(v.codigo_de_referencia);
     if (codigoReferencia && codigoReferencia.length > MAX_CODIGO_REFERENCIA) erros.push(`codigo_de_referencia: no máximo ${MAX_CODIGO_REFERENCIA} caracteres.`);
     const observacao = pLivre(texto(v.observacao));
@@ -1765,13 +1767,13 @@ const despesas: DefImportacao = {
     if (existente)
       return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCP?.get(existente) ?? "uma conta a pagar"} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas: para mudar essa, use Editar na lista.`], fora: true };
     // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Cliente (o mesmo aviso dos campos de escolher)
-    const avisos = [...(fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE) ? [avisoMarcarTipo(fornecedor ?? "O cadastro", "fornecedor").mensagem] : []), ...parcela.avisos];
+    const avisos = [...(fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE) ? [avisoMarcarTipo(fornecedor ?? "O cadastro", "fornecedor").mensagem] : []), ...parcela.avisos, ...avisosForma];
     return {
       ok: true, rotulo, chaves: [chave],
       ...(avisos.length && { avisos }),
       dados: {
         fornecedorId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
-        formaPagamento: forma.valor, codigoReferencia, observacao, dataPagamento,
+        formaPagamento, codigoReferencia, observacao, dataPagamento,
       },
     };
   },
