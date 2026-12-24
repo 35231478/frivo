@@ -174,7 +174,8 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
       <BarraPeriodo atualizar rotulo="Competência" periodo={periodo} navegar={navegar} somenteMes dica="Pela competência: o mês de referência da cobrança." />
       {/* Nenhum contrato automático: os 4 cards seriam zeros acima do vazio */}
       {resumo.contratos.q > 0 && <GradeCards colunas={4}>
-        <CardResumo id="contratos" rotulo="Contratos automáticos" icone={FileSignature} cor="text-ink" v={resumo.contratos.v} q={resumo.contratos.q} unidade={["contrato", "contratos"]} />
+        <CardResumo id="contratos" rotulo="Contratos automáticos" icone={FileSignature} cor="text-ink" v={resumo.contratos.v} q={resumo.contratos.q} unidade={["contrato", "contratos"]}
+          dica="O valor soma só os contratos que cobram no mês." />
         <CardResumo id="concluidas" rotulo="Concluídas" icone={CheckCircle2} cor="text-ok" v={resumo.concluidas.v} q={resumo.concluidas.q} unidade={["contrato", "contratos"]} />
         <CardResumo id="andamento" rotulo="Em andamento" icone={Hourglass} cor="text-atencao" v={resumo.andamento.v} q={resumo.andamento.q} unidade={["contrato", "contratos"]}
           dica="Na fila para a próxima rodada ou esperando alguém (o cliente aprovar, o pedido de compra)." />

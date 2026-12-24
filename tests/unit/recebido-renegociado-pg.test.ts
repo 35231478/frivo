@@ -128,5 +128,12 @@ describe.skipIf(!URL_PG)("recebido da conta renegociada", () => {
     };
     expect(await de(2026, 12)).toEqual({ auto: { "rr-a": 500, "rr-p": 450 }, manual: 500, total: 950 });
     expect(await de(2027, 1)).toEqual({ auto: { "rr-a": 600, "rr-p": 600 }, manual: 600, total: 1200 });
+    // O anual conta na quantidade; o valor dele só soma no mês em que cobra
+    const anual = await contrato("rr-anual", 12000, { faturamentoAutomatico: true, periodicidade: "ANUAL" });
+    const inicio = anual.dataInicio as Date;
+    const outro = (inicio.getUTCMonth() + 1) % 12 + 1;
+    const cobrado = (await painelFaturamentoContratos(E, inicio.getUTCFullYear() + 1, inicio.getUTCMonth() + 1)).resumo.contratos;
+    const fora = (await painelFaturamentoContratos(E, inicio.getUTCFullYear() + (outro === 1 ? 2 : 1), outro)).resumo.contratos;
+    expect([cobrado, fora]).toEqual([{ q: 3, v: 13200 }, { q: 3, v: 1200 }]);
   });
 });
