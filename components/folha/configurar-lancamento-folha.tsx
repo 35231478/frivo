@@ -89,7 +89,7 @@ export function ConfigurarLancamentoFolha({ inicial, encargos, simples }: {
 
       {encargos.length > 0 && (
         <section className="card p-4" data-encargos-guia>
-          <h2 className="flex items-center gap-1 text-sm font-semibold text-ink">Guia de cada encargo <Dica rotulo="Guia de cada encargo" texto="Os percentuais ficam em Encargos. As provisões são só informação: a conta nasce no pagamento." /></h2>
+          <h2 className="flex items-center gap-1 text-sm font-semibold text-ink">Guia de cada encargo <Dica rotulo="Guia de cada encargo" texto="Os percentuais ficam em Encargos. As provisões são só informação: a conta é criada no pagamento." /></h2>
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {encargos.map((nome) => (
               <FormField key={nome} label={nome}>

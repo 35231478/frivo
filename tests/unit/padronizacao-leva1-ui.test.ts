@@ -240,7 +240,7 @@ describe("editar no contexto — SelectCadastroRapido › edicao", () => {
     await digitar(campo("Nome do tipo"), "   ");
     await clicar(botao("SalvarSalvar", painel()!));
     expect(salvar).not.toHaveBeenCalled();
-    expect(txt(painel())).toContain("Preencha os campos obrigatórios.");
+    expect(txt(painel())).toContain("Preencha os campos marcados.");
     await digitar(campo("Nome do tipo"), "Visita técnica");
     await clicar(botao("SalvarSalvar", painel()!));
     expect(salvar).toHaveBeenCalledTimes(1);
@@ -491,12 +491,12 @@ describe("editar no contexto — SeletorCadastro › editavel (cadastros do regi
   });
 
   it("recusa do servidor: mensagem no painel, nada muda no seletor", async () => {
-    respostas["PATCH /api/cadastros/cargos/c1"] = { status: 400, corpo: { erro: "Nome é obrigatório." } };
+    respostas["PATCH /api/cadastros/cargos/c1"] = { status: 400, corpo: { erro: "Informe o nome." } };
     const { aoEditar } = await montarSeletor();
     await clicar(lapis());
     await digitar(campo("Descrição"), "Outra");
     await clicar(botao("SalvarSalvar", painel()!));
-    expect(txt(painel())).toContain("Nome é obrigatório.");
+    expect(txt(painel())).toContain("Informe o nome.");
     expect(aoEditar).not.toHaveBeenCalled();
     expect(await toasts()).toEqual([]);
   });

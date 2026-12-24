@@ -235,7 +235,7 @@ export const MSG_BOLETO_AO_CONCILIAR = {
   aviso: "Esta conta tem boleto emitido no banco.",
   explicacao: "Se este crédito é o pagamento do boleto, confira no banco. Se o cliente pagou por outro meio, cancele o boleto para ele não pagar duas vezes.",
   depois: "A conta ainda tem boleto emitido: se o cliente pagou por outro meio, cancele o boleto na conta.",
-  semPermissao: "Sem permissão em Contas a receber para mexer no boleto.",
+  semPermissao: "Sem permissão para alterar o boleto em Contas a receber. Fale com o administrador.",
   /** A confirmação antes de cancelar (respostas do Edione: o Cancelar boleto fica na conciliação, sempre confirmado) */
   confirmarTitulo: "Cancelar o boleto no banco?",
   confirmarMensagem: "O cliente não consegue mais pagar este boleto. A conta a receber continua em aberto até a baixa.",

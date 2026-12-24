@@ -186,4 +186,4 @@ export function resumoDestino(d: DestinoPagamento | null, mascarar = true): stri
   return `${principal} · titular ${d.titular.nome}`;
 }
 
-export const MSG_SEM_DADOS_PAGAMENTO = "Sem dados de pagamento: a conta nasce incompleta. Cadastre o PIX ou a conta na ficha do colaborador.";
+export const MSG_SEM_DADOS_PAGAMENTO = "Sem dados de pagamento: a conta fica incompleta. Cadastre o PIX ou a conta na ficha do colaborador.";

@@ -153,7 +153,7 @@ export function AcoesEnvio({ envio }: { envio: EnvioDaLista }) {
 
       <Modal aberto={gerando} onFechar={() => setGerando(false)} titulo="Gerar um link novo" tamanho="sm">
         <div className="space-y-4" data-dialogo-link>
-          <p className="text-sm text-ink-muted">O link anterior não volta a valer: nasce um endereço novo para mandar ao cliente.</p>
+          <p className="text-sm text-ink-muted">O link anterior não volta a valer. Envie o novo ao cliente.</p>
           {erro && <p role="alert" className="text-sm bg-atrasado-claro border border-atrasado/20 text-atrasado-texto rounded-lg px-3 py-2" data-erro-acao>{erro}</p>}
           <SeletorValidade valor={dias} onValor={setDias} desabilitado={ocupado === "link"} />
           <div className="flex justify-end gap-2 pt-1">

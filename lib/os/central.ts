@@ -188,7 +188,7 @@ export function centralDaOs(os: OsCentralEntrada, agora: Date = new Date()) {
     }
     // Aceite do cliente: fica "a fazer" enquanto a OS está concluída (ou já faturada) sem a confirmação — não trava nada
     if (estadoDoAceite(os.status, os.aceite) === "AGUARDANDO") falta.push({ chave: "aceite", texto: "Aguardando a confirmação do cliente (aceite do serviço)", aba: "resumo", nivel: "acao" });
-    if (pagamento === "VENCIDO" && !os.semFinanceiro) falta.push({ chave: "cobranca-vencida", texto: "Cobrança vencida — acompanhar o recebimento", aba: "financeiro", nivel: "alerta" });
+    if (pagamento === "VENCIDO" && !os.semFinanceiro) falta.push({ chave: "cobranca-vencida", texto: "Cobrança vencida: acompanhar o recebimento", aba: "financeiro", nivel: "alerta" });
   }
 
   return {

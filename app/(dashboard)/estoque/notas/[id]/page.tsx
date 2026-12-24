@@ -35,7 +35,7 @@ import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export const metadata: Metadata = { title: "Nota de compra" };
 
-const AJUDA = "Ligue cada item da nota a um produto do cadastro e lance: a nota vira entrada no estoque e conta a pagar. Depois de lançada, ela não se apaga; para corrigir, use Devolver ao fornecedor.";
+const AJUDA = "Ligue cada item a um produto e lance: a nota vira entrada no estoque e conta a pagar. Nota lançada não pode ser excluída: use Devolver ao fornecedor.";
 
 const diaBr = (d: Date) => formatarData(d); // dia de Brasília
 /** "19/10/2026 às 22:15" no horário de Brasília (o mesmo do aviso de nota repetida) */
@@ -277,7 +277,7 @@ function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vincul
     if (!p) return [];
     const pares = [["NCM", i.ncm, p.ncm], ["CEST", i.cest, p.cest], ["GTIN", i.gtin, p.gtin], ["origem", i.origem, p.origemMercadoria], ["unidade tributável", i.unidadeTributavel, p.unidadeTributavel]] as const;
     return pares.flatMap(([rotulo, daNota, doCadastro]) => (daNota && doCadastro && daNota.trim() !== doCadastro.trim()
-      ? [`${p.nome}: ${rotulo} do cadastro (${doCadastro}) é diferente da nota (${daNota}) — mantido o do cadastro.`] : []));
+      ? [`${p.nome}: ${rotulo} do cadastro (${doCadastro}) é diferente da nota (${daNota}). Fica o do cadastro.`] : []));
   });
   const totalContas = nota.contasPagar.reduce((t, c) => t + (c.status === "CANCELADO" ? 0 : Number(c.valorTotal)), 0);
   const entradas = movs.filter((m) => Number(m.quantidade) > 0).length;
@@ -314,7 +314,7 @@ function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vincul
             const pr = precoRascunho(i)!;
             return (
               <p key={i.id} className="flex items-start gap-1"><Tag className="w-3.5 h-3.5 mt-px shrink-0" />
-                <span><strong>{i.produto!.nome}</strong>: preço de venda definido nesta nota — {formatarMoeda(Number(i.precoVenda ?? i.produto!.valorPadrao))}
+                <span><strong>{i.produto!.nome}</strong>: preço de venda definido nesta nota: {formatarMoeda(Number(i.precoVenda ?? i.produto!.valorPadrao))}
                   {pr.modo === "margem" ? ` (margem de ${formatarPct(pr.margem)} sobre a venda)` : " (preço fixo)"}.</span>
               </p>
             );

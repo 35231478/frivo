@@ -30,7 +30,7 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Histórico de movimentações" };
 
-const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, e o saldo que ficou depois dele. A transferência muda o local, e o saldo da empresa fica igual. O que foi lançado à mão se edita e se exclui em Movimentações manuais.";
+const AJUDA = "Do mais novo para o mais antigo, com o saldo depois de cada movimento. A transferência não muda o saldo da empresa. O lançamento manual se edita em Movimentações manuais.";
 
 const dataHora = (d: Date) => formatarData(d, "dd/MM/yyyy, HH:mm"); // Brasília
 /** Na transferência, de onde saiu e para onde foi */

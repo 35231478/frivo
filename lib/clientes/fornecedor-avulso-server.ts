@@ -29,7 +29,7 @@ const contatoSchema = z.object({
 });
 
 export const fornecedorAvulsoSchema = z.object({
-  nome: z.string().trim().min(1, "Nome é obrigatório.").max(200),
+  nome: z.string().trim().min(1, "Informe o nome.").max(200),
   tipoPessoa: z.enum(["FISICA", "JURIDICA", "ESTRANGEIRA"]).default("JURIDICA"),
   cpfCnpj: z.string().trim().max(40).optional().default(""),
   telefone: z.string().trim().max(30).optional().nullable(),

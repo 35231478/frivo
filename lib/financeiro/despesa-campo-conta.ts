@@ -71,8 +71,8 @@ export function previaDespesaEmpresa(conta: ContaDaEmpresa | null | undefined, d
   const [a, m, dd] = dia.split("-");
   if (!conta) return "Escolha a conta ou o cartão que pagou.";
   return conta.tipo === "CARTAO_CREDITO"
-    ? `Nasce a conta a pagar já paga no cartão ${conta.nome}, em ${dd}/${m}/${a}: entra na fatura do cartão, com o comprovante.`
-    : `Nasce a conta a pagar já paga em ${conta.nome}, em ${dd}/${m}/${a}, com o comprovante.`;
+    ? `A conta a pagar é criada como paga no cartão ${conta.nome}, em ${dd}/${m}/${a}: entra na fatura do cartão, com o comprovante.`
+    : `A conta a pagar é criada como paga em ${conta.nome}, em ${dd}/${m}/${a}, com o comprovante.`;
 }
 
 export const MSG_ESCOLHA_CONTA = "Escolha a conta ou o cartão da empresa que pagou.";

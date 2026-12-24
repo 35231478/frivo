@@ -314,7 +314,7 @@ export async function salvarLimiteIa(empresaId: string, corpo: Record<string, un
   return { ok: true as const };
 }
 
-export const MSG_FALTA_SQL = "Falta aplicar o SQL dos custos (2027-07-02_custos_por_empresa.sql) para salvar.";
+export const MSG_FALTA_SQL = "Os custos ainda não podem ser salvos. Fale com o suporte do Frivo.";
 
 /* ───────────────────────── O painel ───────────────────────── */
 

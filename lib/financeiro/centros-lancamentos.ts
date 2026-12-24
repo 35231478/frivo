@@ -17,7 +17,7 @@ import { API_CENTROS, BASE_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros
 export const TITULO_LANCAMENTOS_CENTROS = "Lançamentos por categoria e centro de custo";
 export const SUB_LANCAMENTOS_CENTROS = "Cada lançamento do período com a categoria e o centro de custo, dividido pelo rateio da conta.";
 export const AJUDA_LANCAMENTOS_CENTROS =
-  "Os lançamentos da Análise por centros de custo. A conta com rateio vira uma linha por categoria e centro, com o valor da parte; ao lado, o valor inteiro da conta.";
+  "A conta com rateio vira uma linha por categoria e centro, com o valor da parte e, ao lado, o valor da conta.";
 
 /** O que entra em cada movimento para virar uma linha da lista */
 export interface OrigemLancamento {

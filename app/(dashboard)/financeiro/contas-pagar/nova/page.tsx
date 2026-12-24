@@ -14,7 +14,7 @@ import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Nova despesa" };
 
-const AJUDA = "Despesa que não vem de nota de compra (serviço, aluguel, taxa). A de NF-e nasce ao lançar a nota em Estoque › Notas de compras.";
+const AJUDA = "Despesa que não vem de nota de compra (serviço, aluguel, taxa). A de NF-e é criada ao lançar a nota em Estoque › Notas de compras.";
 
 /**
  * Nova despesa: o formulário comum da Nova receita no tipo despesa (docs/contas-pagar/proposta.md, P1).

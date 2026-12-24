@@ -241,7 +241,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       <Modal aberto={aberto} onFechar={() => { if (!salvando) setAberto(false); }} titulo="Nova empresa" tamanho="lg">
         <ErrosDoFormulario valor={erros}>
         <form ref={erros.ref} onSubmit={salvar} noValidate className="space-y-5" data-form-nova-empresa>
-          <p className="text-sm text-ink-muted">Nasce com os {perfisPadrao().length} perfis de acesso, os tipos de OS de climatização e a configuração padrão.</p>
+          <p className="text-sm text-ink-muted">Criada com os {perfisPadrao().length} perfis de acesso, os tipos de OS de climatização e a configuração padrão.</p>
           <ResumoDeErros />
           <fieldset className="space-y-3" disabled={salvando}>
             <legend className="text-sm font-semibold text-ink mb-1">Empresa</legend>

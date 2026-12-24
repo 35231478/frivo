@@ -284,7 +284,7 @@ export async function abrirDownload(o: {
     where: { id: o.id, empresaId: o.empresaId },
     select: { id: true, situacao: true, criadoEm: true, iniciadaEm: true, expiraEm: true, parte: true, usuarioId: true, empresa: { select: { nome: true, nomeFantasia: true } } },
   });
-  if (!e) throw new ErroExportacao("Exportação não encontrada.", 404);
+  if (!e) throw new ErroExportacao("Exportação não encontrada. Exporte de novo.", 404);
   const completa = e.parte === PARTE_COMPLETA;
   // Quem gerou confirmou a senha; outro administrador gera a dele
   if (completa && e.usuarioId !== o.usuario.id) throw new ErroExportacao(MSG_SO_QUEM_GEROU, 403);

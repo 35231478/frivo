@@ -326,7 +326,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     expect(sede).toMatchObject({ rtNome: "Eng. Fictício", rtCrea: "MG-000", artNumero: "ART-1" });
     // Reimportar o mesmo plano: erro (a planilha só cadastra)
     const r2 = await importar("pmocs", csv([CAB, [CNPJ_A, "Principal", "pmoc 2026 — sede", "01/03/2026", "", "", "", "", ""]]), "previa");
-    expect(errosDe(r2)[2]).toMatch(/já existe um plano “pmoc 2026 — sede” nesta unidade/);
+    expect(errosDe(r2)[2]).toMatch(/já existe um plano “pmoc 2026 — sede” neste local/);
   });
 
   it("desfazer: contrato e PMOC sem uso saem (com as unidades, o histórico e os equipamentos que vieram junto); usado ou publicado fica", async () => {

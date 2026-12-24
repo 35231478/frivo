@@ -247,7 +247,7 @@ export async function renovarPmoc(pmocId: string, ator: { empresaId: string; usu
     });
     await registrarHistorico(tx, {
       pmocId: o.p.id, usuarioId: ator.usuarioId, acao: acaoRenovacaoGerada(d.nome),
-      detalhes: comReferencia(`Nova vigência: ${dataBR(d.dataInicio)} a ${dataBR(d.dataExpiracao)}. O plano novo nasce em rascunho.`, novo.id),
+      detalhes: comReferencia(`Nova vigência: ${dataBR(d.dataInicio)} a ${dataBR(d.dataExpiracao)}. O plano novo fica em rascunho.`, novo.id),
     });
     return novo.id;
   });

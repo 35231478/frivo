@@ -23,7 +23,7 @@ export function PainelAlertas({ alertas, erro, aoNavegar, aoDispensar, aoTentar 
   if (erro && !alertas) {
     return (
       <div className="p-4 text-sm text-ink-muted" role="status">
-        Não foi possível carregar os alertas.{" "}
+        Não foi possível carregar os alertas. Tente de novo.{" "}
         <button type="button" onClick={aoTentar} className="font-medium text-primary-600 hover:underline" data-tentar-alertas>Tentar de novo</button>
       </div>
     );

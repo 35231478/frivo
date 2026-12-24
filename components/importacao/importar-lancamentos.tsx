@@ -243,7 +243,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
               itens={ps.map((p) => ({ chave: `pes:${p.chave}`, nome: p.nome ?? digitados[p.chave]?.nome ?? "", linhas: p.linhas, pessoa: p }))} marcados={marcados} alternar={alternar}
               digitados={digitados} digitar={(chave, d) => setDigitados((x) => ({ ...x, [chave]: { ...(x[chave] ?? { nome: "", documento: "" }), ...d } }))} />;
           })}
-          <p className="text-xs text-ink-muted">Cada um nasce com o nome e o documento; o resto se completa na ficha.</p>
+          <p className="text-xs text-ink-muted">Cada um entra com o nome e o documento. Complete o resto na ficha.</p>
         </div>
       )}
       {etapa === "conferencia" && previa && (

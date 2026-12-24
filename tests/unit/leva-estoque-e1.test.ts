@@ -228,7 +228,7 @@ describe("movimentar: lançamento + saldo juntos", () => {
   it("ajuste sem diferença é recusado e não grava nada", async () => {
     await mov("p1", "ENTRADA", 4);
     const n = db.escritas.length;
-    await expect(mov("p1", "AJUSTE", 4, { observacao: "conferido" })).rejects.toThrow("O saldo já é esse — não há o que ajustar.");
+    await expect(mov("p1", "AJUSTE", 4, { observacao: "conferido" })).rejects.toThrow("O saldo já é esse. Informe outra quantidade.");
     expect(movs("p1")).toHaveLength(1);
     expect(db.escritas.slice(n).some((e) => e.startsWith("movimentacaoEstoque.create"))).toBe(false);
   });
@@ -306,7 +306,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
     const casos: [unknown, string][] = [
       [{ operacao: "ENTRADA", quantidade: 0 }, "A quantidade precisa ser maior que zero."],
       [{ operacao: "AJUSTE", novoSaldo: 1 }, "Ajuste exige o motivo (observação)."],
-      [{ operacao: "AJUSTE", novoSaldo: 0, observacao: "zerado" }, "O saldo já é esse — não há o que ajustar."],
+      [{ operacao: "AJUSTE", novoSaldo: 0, observacao: "zerado" }, "O saldo já é esse. Informe outra quantidade."],
       [{ operacao: "SAIDA", quantidade: 1 }, "Saída exige o motivo (observação)."],
       [{ operacao: "RESERVA", quantidade: 1 }, "Escolha entrada, saída, ajuste ou custo médio."],
       [{ operacao: "ENTRADA", quantidade: 1, empresaId: "e2" }, "Campo não permitido: empresaId."],

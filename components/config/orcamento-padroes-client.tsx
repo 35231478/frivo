@@ -48,8 +48,8 @@ export interface PadroesOrcamentoTela {
 }
 
 /* Orçamentos 18d (lib/orcamentos/aprovado-server): aprovado pelo escritório ou pelo cliente no link */
-const DICA_APROVACAO_OS = "Ligado: a OS nasce sem técnico e sem data, na fila Sem técnico. Desligado: use Gerar OS.";
-const DICA_APROVACAO_COBRANCA = "Ligado: a conta a receber nasce com o total. Desligado: fature pela OS ou em partes.";
+const DICA_APROVACAO_OS = "Ligado: a OS é criada sem técnico e sem data, na fila Sem técnico. Desligado: use Gerar OS.";
+const DICA_APROVACAO_COBRANCA = "Ligado: a conta a receber é criada com o total. Desligado: fature pela OS ou em partes.";
 const DICA_ISS = "Somada ao total dos serviços, após o desconto. No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços. Use 0 para não aplicar.";
 
 /**

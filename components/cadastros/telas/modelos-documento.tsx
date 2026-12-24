@@ -11,7 +11,7 @@ export function ModelosDocumentoTela({ titulo, voltar }: { titulo?: string; volt
     <CadastroPadrao
       entidade="modelos-documento" titulo={titulo} voltar={voltar}
       Editor={EditorModeloDocumento}
-      ajuda="O texto que vira ficha de EPI, termo de responsabilidade, advertência ou aditivo na ficha de alguém. O sistema preenche os campos entre chaves com os dados da pessoa; o papel gerado guarda o texto como estava no dia — mudar o modelo não altera o que já foi entregue."
+      ajuda="O texto da ficha de EPI, do termo de responsabilidade, da advertência ou do aditivo. O sistema preenche os campos entre chaves com os dados da pessoa; o documento gerado guarda o texto do dia. Mudar o modelo não altera o que já foi entregue."
       celula={(col, m) => {
         if (col === "nome") {
           return (

@@ -65,7 +65,7 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
               <li key={dia} data-dia={dia} className={cn("px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2", !l.ativo && "bg-surface-alt/40")}>
                 <div className="flex items-center gap-3 w-36 shrink-0">
                   <button
-                    type="button" role="switch" aria-checked={l.ativo} aria-label={`Expediente — ${DIAS_DA_SEMANA[dia]}`} disabled={!podeEditar}
+                    type="button" role="switch" aria-checked={l.ativo} aria-label={`Expediente de ${DIAS_DA_SEMANA[dia]}`} disabled={!podeEditar}
                     onClick={() => mudar(dia, { ativo: !l.ativo })}
                     className={cn("relative inline-flex h-[22px] w-[40px] shrink-0 rounded-full transition-colors disabled:opacity-60", l.ativo ? "bg-success-500" : "bg-surface-border")}
                   >
@@ -76,9 +76,9 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
                 {l.ativo ? (
                   <div className="flex items-center gap-2 text-sm text-ink-muted">
                     <span>das</span>
-                    <InputHora aria-label={`Início do expediente — ${DIAS_DA_SEMANA[dia]}`} value={l.inicio} onChange={(h) => mudar(dia, { inicio: h })} disabled={!podeEditar} className="w-24" />
+                    <InputHora aria-label={`Início do expediente de ${DIAS_DA_SEMANA[dia]}`} value={l.inicio} onChange={(h) => mudar(dia, { inicio: h })} disabled={!podeEditar} className="w-24" />
                     <span>às</span>
-                    <InputHora aria-label={`Fim do expediente — ${DIAS_DA_SEMANA[dia]}`} value={l.fim} onChange={(h) => mudar(dia, { fim: h })} disabled={!podeEditar} className="w-24" />
+                    <InputHora aria-label={`Fim do expediente de ${DIAS_DA_SEMANA[dia]}`} value={l.fim} onChange={(h) => mudar(dia, { fim: h })} disabled={!podeEditar} className="w-24" />
                   </div>
                 ) : (
                   <span className="text-sm text-ink-muted">Sem expediente</span>

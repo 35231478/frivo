@@ -8,7 +8,7 @@ export async function PUT(req: NextRequest) {
   const g = await exigirDonoDoFrivo();
   if (g.erro) return g.erro;
   const l = lerPrazos(await req.json().catch(() => null));
-  if (!l.ok) return NextResponse.json({ erro: "Há prazo inválido.", campos: l.campos }, { status: 400 });
+  if (!l.ok) return NextResponse.json({ erro: "Há prazo inválido. Confira os campos.", campos: l.campos }, { status: 400 });
   await salvarPrazosDeGuarda(l.prazos, g.session.user.id);
   return NextResponse.json({ ok: true });
 }

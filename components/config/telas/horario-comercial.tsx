@@ -23,7 +23,7 @@ export async function TelaHorarioComercial() {
     <div>
       <PageHeader
         title="Horário comercial"
-        dica="Usado no prazo de atendimento dos contratos marcados como “contar só em horário comercial”: fora do expediente e nos feriados (Configurações › Feriados) o relógio do prazo para."
+        dica="Vale para os contratos que contam o prazo só em horário comercial. Fora do expediente e nos feriados, a contagem para."
         backHref="/configuracoes/operacionais"
       />
       <HorarioComercialClient inicial={inicial} podeEditar={podeEditar} />

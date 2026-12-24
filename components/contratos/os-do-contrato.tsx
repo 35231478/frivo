@@ -204,7 +204,7 @@ export function PainelAgendamentos({ oss, cortada }: { oss: OsDaLista[]; cortada
   return (
     <FormSection title={`Agendamentos (${total})`} icon={<CalendarCheck className="w-3.5 h-3.5" />} dica="As OS que o cronograma do plano de manutenção gerou.">
       <div className="space-y-3" data-os-previstas="">
-        {!oss.length ? <PrimeiraVez compacto frase="Nenhuma visita agendada." texto="Quem gera é o cronograma do plano." /> : (
+        {!oss.length ? <PrimeiraVez compacto frase="Nenhuma visita agendada." texto="O cronograma do plano gera as visitas." /> : (
           <>
             <div data-filtros-da-lista><FiltroSituacao lista="agendamentos" oss={oss} /></div>
             {total === 0 && <SemResultado compacto onLimpar={() => mudar("agendamentos", SEM_FILTRO)} data-nada-no-filtro />}

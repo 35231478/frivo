@@ -292,7 +292,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     expect(Math.abs(reg.registradoEm.getTime() - (agora - 40 * MIN))).toBeLessThan(5000);
     // O escritório vê o horário REAL do toque na linha do tempo, com o motivo de não ter havido aviso
     const h = (await historico("osA")).find((x: any) => x.criadoEm.getTime() === reg.registradoEm.getTime());
-    expect(h.detalhes).toBe(`"Preventiva mensal": horário registrado; cliente não avisado — tocado sem sinal; chegou ao sistema 40 min depois (app do colaborador)`);
+    expect(h.detalhes).toBe(`"Preventiva mensal": horário registrado; cliente não avisado: tocado sem sinal; chegou ao sistema 40 min depois (app do colaborador)`);
   });
 
   it("o sinal voltou 3 min depois do toque: ainda faz sentido — o aviso sai e o horário é o do toque", async () => {
@@ -353,7 +353,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     // QA-07: o técnico vê só o horário registrado; o motivo fica para o escritório, no histórico da OS
     expect(r).toMatchObject({ ok: true, dados: { status: "SEM_DESTINO", aviso: "Horário registrado." } });
     expect(resend.enviados).toHaveLength(0);
-    expect((await historico("osSem"))[0].detalhes).toBe(`"Preventiva mensal": horário registrado; cliente não avisado — o cliente não tem e-mail para avisos de OS (app do colaborador)`);
+    expect((await historico("osSem"))[0].detalhes).toBe(`"Preventiva mensal": horário registrado; cliente não avisado: o cliente não tem e-mail para avisos de OS (app do colaborador)`);
   });
 
   it("cliente que NÃO recebe e-mails de OS (cadastro do cliente): respeitado — sem aviso", async () => {
@@ -373,7 +373,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
       expect(resend.enviados).toHaveLength(0);
       expect((await registros(a))[0].avisoDetalhe).toBe("e-mail da empresa não configurado (Configurações › E-mail)");
       // o escritório lê o motivo no histórico da OS
-      expect((await historico("osA")).at(-1).detalhes).toContain("cliente não avisado — e-mail da empresa não configurado (Configurações › E-mail)");
+      expect((await historico("osA")).at(-1).detalhes).toContain("cliente não avisado: e-mail da empresa não configurado (Configurações › E-mail)");
     } finally {
       await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: true } });
     }

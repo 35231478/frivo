@@ -373,10 +373,10 @@ describe("dados fiscais do XML", () => {
     const h = await detalhe(id2);
     expect(texto(h)).toContain("NCM: cadastro 29037990 · nota 38247800 (fica o do cadastro)");
     const r = await lancarApi(id2);
-    expect(r.json.avisos).toEqual(["Gás R404A: NCM do cadastro (29037990) é diferente da nota (38247800) — mantido o do cadastro."]);
+    expect(r.json.avisos).toEqual(["Gás R404A: NCM do cadastro (29037990) é diferente da nota (38247800). Fica o do cadastro."]);
     expect(prod("pGas").ncm).toBe("29037990");
     // e o resultado da nota lançada continua mostrando a diferença
-    expect(texto(await detalhe(id2))).toContain("Gás R404A: NCM do cadastro (29037990) é diferente da nota (38247800) — mantido o do cadastro.");
+    expect(texto(await detalhe(id2))).toContain("Gás R404A: NCM do cadastro (29037990) é diferente da nota (38247800). Fica o do cadastro.");
     expect(await detalhe(id)).not.toContain("data-divergencias-fiscais"); // a 1ª nota bate com o cadastro
     expect(id).not.toBe(id2);
   });

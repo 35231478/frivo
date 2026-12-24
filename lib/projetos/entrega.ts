@@ -201,8 +201,8 @@ export function repetirAbaixo(linhas: readonly LinhaEquipamento[], i: number): L
 
 export const MSG_TIPO_EQUIPAMENTO = "Escolha o tipo.";
 // As mesmas regras do cadastro de equipamento (lib/validations › equipamentoSchema): marca e modelo obrigatórios
-export const MSG_MARCA = "Marca é obrigatória";
-export const MSG_MODELO = "Modelo é obrigatório";
+export const MSG_MARCA = "Informe a marca";
+export const MSG_MODELO = "Informe o modelo";
 export const MSG_SEM_LOCAL = "Defina o local da obra.";
 export const MSG_LOTE_VAZIO = "Nada para cadastrar.";
 

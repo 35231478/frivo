@@ -84,7 +84,7 @@ export const TIPOS: TipoDef[] = [
       { id: "medida", rotulo: "Medida aplicada", obrigatorio: true },
       { id: "diasSuspensao", rotulo: "Dias de suspensão", formato: "numero" },
     ],
-    dica: "Papel sensível: só quem tem a permissão de advertência gera — e só quem tem enxerga na ficha. Para suspensão, use {{diasSuspensao}} no texto: a tela só pergunta o que o modelo usa.",
+    dica: "Só quem tem a permissão de advertência gera e vê na ficha. Para suspensão, use {{diasSuspensao}} no texto.",
   },
   {
     id: "ADITIVO",
@@ -109,7 +109,7 @@ export const TIPOS: TipoDef[] = [
     assinatura: true,
     acao: "criar",
     campos: [],
-    dica: "Declaração, comunicado, recibo — qualquer papel que a empresa precise com os dados da pessoa.",
+    dica: "Declaração, comunicado, recibo ou outro papel com os dados da pessoa.",
   },
 ];
 
@@ -302,7 +302,7 @@ export function erroDoModelo(m: ModeloEntrada): string | null {
   if (m.categoria && !CATEGORIAS.some((c) => c.id === m.categoria)) return "Categoria desconhecida.";
 
   const def = tipoDe(m.tipo);
-  if (def.itens === "exige" && m.temItens === false) return `${def.rotulo} tem lista de itens — é o que a NR-6 pede.`;
+  if (def.itens === "exige" && m.temItens === false) return `${def.rotulo} tem lista de itens, como a NR-6 pede.`;
   if (def.itens === "nao" && m.temItens) return `${def.rotulo} não tem lista de itens.`;
 
   const dias = m.validadeDias;

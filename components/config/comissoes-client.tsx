@@ -43,16 +43,16 @@ export interface TelaComissoesDados {
   tetos: TetoNaTela[];
 }
 
-const DICA_PRECEDENCIA = `Quando mais de uma regra serve, vale a primeira nesta ordem: ${ORDEM_PRECEDENCIA.map((o, i) => `${i + 1}. ${o}`).join("; ")}. O item manda, a pessoa desempata; peças só valem para as linhas de peça. Exemplo: Ana tem 7% fixo (pessoa + todos os serviços); no item Instalação VRF vale a regra do serviço (3%). Regra não se apaga: inativada, a comissão que já nasceu guarda a regra como era.`;
-const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte proporcional da comissão. Na aprovação do orçamento ou na conclusão da OS: libera tudo de uma vez (e estorna se a fatura for cancelada). O fechamento do mês mostra por data de emissão da fatura ou de recebimento. A comissão nasce na aprovação e guarda a regra daquele dia: mudar aqui não mexe no passado.";
-const DICA_VENCIMENTO = "A data de vencimento da conta a pagar que o fechamento do mês gera para cada pessoa (bônus e comissão juntos). Dia útil = segunda a sexta; feriados não entram. Se a data já passou quando o mês é fechado, vence no dia.";
+const DICA_PRECEDENCIA = `Quando mais de uma regra serve, vale a primeira nesta ordem: ${ORDEM_PRECEDENCIA.map((o, i) => `${i + 1}. ${o}`).join("; ")}. Primeiro vale o item, depois a pessoa. Exemplo: Ana tem 7% em todos os serviços, mas na Instalação VRF vale a regra do serviço, 3%. A comissão já criada guarda a regra do dia.`;
+const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte dela. Na aprovação do orçamento ou na conclusão da OS: libera tudo de uma vez e estorna se a fatura for cancelada. Mudar aqui não altera o passado.";
+const DICA_VENCIMENTO = "O vencimento da conta a pagar que o fechamento gera para cada pessoa, com bônus e comissão. Dia útil é de segunda a sexta, sem feriado. Data já passada: vence no dia do fechamento.";
 
-const DICA_EXECUTOR = "A comissão do técnico nasce por equipamento atendido com o relatório completo (checklist, fotos, medições e formulário que a OS pede) e fica Prevista. Ela é liberada no gatilho escolhido. Na % da venda, cada equipamento ganha a parte da linha (valor ÷ equipamentos da OS).";
+const DICA_EXECUTOR = "A comissão do técnico é criada por equipamento atendido com o relatório completo e fica Prevista até a liberação escolhida. Na % da venda, o valor da linha é dividido pelos equipamentos da OS.";
 const DICA_EXECUTOR_GARANTIA = `${DICA_EXECUTOR} ${DICA_COMISSAO_GARANTIA}`;
-const DICA_RETORNO = "Outra OS de um tipo de retorno, no mesmo equipamento, dentro destes dias depois do serviço: a comissão do técnico fica em revisão (não libera) até o encarregado decidir, em Desempenho › Fechamento. Quem registrou o problema no serviço não entra. É o mesmo prazo do Desempenho: mudar aqui muda lá.";
-const DICA_DIVISAO = "Igual: cada técnico da atividade recebe a mesma parte. Para quem executou: vai para quem marcou o equipamento como feito. % por cargo: pelo cargo de quem estava lá (60/40 entre Técnico e Ajudante, por exemplo). Pelas horas de cada um: proporcional às horas de cada técnico presente na atividade (sem horas registradas, parte igual). Quem fez sozinho recebe tudo. Entra na divisão quem participou da atividade, com ou sem login; quem não tem regra, ou tem regra zero, não recebe e a parte vai para os outros.";
-const DICA_TETO = "O máximo de comissão por mês. O teto da pessoa vence o do cargo. O que passar fica para o mês seguinte (não se perde).";
-const DICA_CONTRATO = "Regras com \"Sobre: Contratos\". A comissão é do vendedor do contrato e nasce prevista quando o contrato vira Ativo. Cada mensalidade recebida dentro da janela libera a parte dela; o valor fixo sai com a 1ª mensalidade recebida. Contrato cancelado ou suspenso para de gerar dali em diante; mensalidade estornada estorna a comissão dela. Contratos de antes não geram nada.";
+const DICA_RETORNO = "Retorno no mesmo equipamento dentro destes dias: a comissão do técnico fica em revisão até a decisão em Desempenho › Fechamento. Quem registrou o problema no serviço não entra. O prazo é o mesmo do Desempenho.";
+const DICA_DIVISAO = "Igual: partes iguais entre os técnicos da atividade. Para quem executou: quem marcou o equipamento como feito. % por cargo: por exemplo, 60/40 entre Técnico e Ajudante. Pelas horas de cada um: sem horas registradas, partes iguais. Quem não tem regra não recebe, e a parte vai para os outros.";
+const DICA_TETO = "O máximo de comissão por mês. O teto da pessoa vence o do cargo. O que passar fica para o mês seguinte.";
+const DICA_CONTRATO = "A comissão é do vendedor e fica prevista quando o contrato vira Ativo. Cada mensalidade recebida no período da regra libera a parte dela; o valor fixo sai com a primeira. Contrato cancelado ou suspenso para de gerar, e mensalidade estornada estorna a comissão. Contrato anterior à regra não gera.";
 const DICA_MESES = "Conta a partir do 1º mês do contrato. 0 = enquanto o contrato estiver ativo.";
 
 type Form = {
@@ -520,7 +520,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                 <Input value={form.valor} onChange={(e) => set("valor", e.target.value)} inputMode="decimal"
                   placeholder={form.base === "FIXO_ITEM" ? "15,00" : form.base === "FIXO_CONTRATO" ? "200,00" : "5"} data-campo-valor />
               </FormField>
-              <FormField label="Calculado como" required hint={form.base === "PERC_LUCRO" ? "Calculado no servidor com o custo; o vendedor vê só o valor." : undefined}>
+              <FormField label="Calculado como" required hint={form.base === "PERC_LUCRO" ? "Calculado com o custo. O vendedor vê só o valor." : undefined}>
                 <Select value={form.base} onChange={(e) => set("base", e.target.value as Base)} data-campo-base>
                   {BASES.filter((b) => ehBaseDeContrato(b) === (form.sobreTipo === "CONTRATOS")).map((b) => <option key={b} value={b}>{ROTULO_BASE[b]}</option>)}
                 </Select>

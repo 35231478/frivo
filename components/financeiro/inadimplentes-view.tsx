@@ -404,13 +404,13 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
           onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
       )}
       {acao?.tipo === "perda" && (
-        <Modal aberto onFechar={() => setAcao(null)} titulo={`Marcar como perda — ${acao.parcela.numero}`} tamanho="sm">
+        <Modal aberto onFechar={() => setAcao(null)} titulo={`Marcar como perda: ${acao.parcela.numero}`} tamanho="sm">
           <MarcarPerda conta={{ id: acao.parcela.id, numero: acao.parcela.numero, status: "ATRASADO", valor: acao.parcela.valor ?? acao.parcela.saldo, valorRecebido: acao.parcela.valorRecebido ?? 0 }}
             onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
         </Modal>
       )}
       {acao?.tipo === "perdas" && (
-        <Modal aberto onFechar={() => setAcao(null)} titulo={`Marcar como perda — ${acao.cliente.nome}`} tamanho="sm">
+        <Modal aberto onFechar={() => setAcao(null)} titulo={`Marcar como perda: ${acao.cliente.nome}`} tamanho="sm">
           <PerdaEmLote contas={acao.parcelas.map((p) => ({ id: p.id, numero: p.numero, saldo: p.saldoConta ?? p.saldo, motivo: motivoNaoPerdaDaParcela(p) }))}
             onPronto={depoisDaAcao} onMudou={() => { setMarcadas(new Set()); router.refresh(); }} onCancelar={() => setAcao(null)} />
         </Modal>

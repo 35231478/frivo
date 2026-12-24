@@ -182,7 +182,7 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
     else if (igual) avisos.push(`Já existe uma despesa igual: ${rotuloConta(igual)}.`);
   }
   if (!cat.categoria) avisos.push("Sem categoria: a despesa fica fora das categorias dos relatórios.");
-  if (!pagaEm && vencimento < hoje) avisos.push("O vencimento já passou: a conta nasce vencida.");
+  if (!pagaEm && vencimento < hoje) avisos.push("O vencimento já passou: a conta entra vencida.");
 
   const corpo = {
     ...(fornecedor && { fornecedorId: fornecedor.id }), descricao, valorTotal: total, dataVencimento: vencimento, dataCompetencia: pagaEm ?? (vezes ? vencimento : hoje),

@@ -131,7 +131,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         <ToggleGroup title="O que o colaborador enxerga do cliente">
           <ToggleSwitch
             label="Exibir dados do cliente no app"
-            dica="Desligado: o app não mostra o nome, o local nem a descrição do cliente — só a OS, o tipo e os equipamentos."
+            dica="Desligado: o app mostra só a OS, o tipo e os equipamentos, sem o nome, o local e a descrição do cliente."
             checked={cfg.exibirDadosCliente} onChange={set("exibirDadosCliente")}
           />
           {/* App de campo, item 2 (19/12): os contatos do cliente nunca aparecem no app (antes, uma chave aqui) */}
@@ -173,7 +173,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           )}
           <ToggleSwitch
             label="Foto somente pela câmera"
-            dica="Ligado: bloqueia enviar foto da galeria — só a câmera do aparelho (no celular)."
+            dica="Ligado: a foto sai só da câmera do celular, sem a galeria."
             checked={cfg.fotoSomenteCamera} onChange={set("fotoSomenteCamera")}
           />
           <div className="py-2" data-fotos-gerais-limite>

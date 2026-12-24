@@ -62,7 +62,7 @@ describe("modelo: exportar e importar", () => {
     expect(lerArquivoDeModelo(JSON.stringify({ ...ok, formato: "outro" }))).toEqual({ ok: false, erro: MSG_MODELO_INVALIDO });
     expect(lerArquivoDeModelo(JSON.stringify({ ...ok, versao: 2 }))).toEqual({ ok: false, erro: MSG_MODELO_INVALIDO });
     expect(lerArquivoDeModelo(JSON.stringify({ ...ok, perguntas: [ok.perguntas[0], { ...ok.perguntas[1], tipo: "MEDICAO" }] })))
-      .toEqual({ ok: false, erro: "A pergunta 2 do arquivo é inválida." });
+      .toEqual({ ok: false, erro: "A pergunta 2 do arquivo é inválida. Exporte o modelo de novo." });
     expect(lerArquivoDeModelo(JSON.stringify({ ...ok, perguntas: [ok.perguntas[0], { ...ok.perguntas[2], chave: "p1" }] })))
       .toEqual({ ok: false, erro: 'A pergunta 2 do arquivo repete a chave "p1".' });
   });

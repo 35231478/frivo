@@ -128,7 +128,7 @@ export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Custo mé
   return (
     <div className={cn(compacto ? "space-y-2" : "space-y-3", className)} data-preco-venda={produtoId ?? "novo"}>
       <p className={cn("text-[11px] font-semibold uppercase tracking-wider", simulando ? "text-atencao-texto" : "text-ink-muted")} data-situacao-preco={situacao}>
-        {!simulando ? (produtoId ? "Preço atual" : "Produto novo — sem preço ainda") : rascunho ? "Novo preço — vai para o produto ao confirmar e lançar" : "Simulação — ainda não salvo"}
+        {!simulando ? (produtoId ? "Preço atual" : "Produto novo, sem preço") : rascunho ? "Novo preço: vai para o produto ao confirmar e lançar" : "Simulação, ainda não salva"}
       </p>
       <div className={cn("grid gap-2", compacto ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 lg:grid-cols-4")}>
         <Valor compacto={compacto} rotulo="Custo" valor={moeda(custo, 4)} sub={semCusto ? "sem compra com custo ainda" : `${rotuloCusto} · por ${unidade}`} attr="data-custo" />

@@ -464,11 +464,11 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           </FormField>
         </Bloco>
 
-        <Bloco numero={4} titulo="Documentos e revisão" descricao="Seguro, CRLV, IPVA e a próxima revisão — geram alertas antes de vencer." opcional>
+        <Bloco numero={4} titulo="Documentos e revisão" descricao="Seguro, CRLV, IPVA e próxima revisão geram alerta antes de vencer." opcional>
           <FormGrid cols={3}>
             <FormField label="Vencimento do seguro"><InputData value={form.seguroVencimento} onChange={(v) => upd("seguroVencimento", v)} /></FormField>
-            <FormField label="Próxima revisão — km"><Input type="number" value={form.proximaRevisaoKm} onChange={(e) => upd("proximaRevisaoKm", e.target.value)} placeholder="Ex: 60000" /></FormField>
-            <FormField label="Próxima revisão — data"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
+            <FormField label="Próxima revisão (km)"><Input type="number" value={form.proximaRevisaoKm} onChange={(e) => upd("proximaRevisaoKm", e.target.value)} placeholder="Ex: 60000" /></FormField>
+            <FormField label="Próxima revisão (data)"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
           </FormGrid>
           <details className="group/det" open={documentos.length > 0}>
             <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700">
@@ -617,8 +617,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           <div className={cn("space-y-8", aba !== "manutencoes" && "hidden")}>
             <FormSection title="Próxima revisão">
               <FormGrid>
-                <FormField label="Próxima revisão — Quilometragem"><Input type="number" value={form.proximaRevisaoKm} onChange={(e) => upd("proximaRevisaoKm", e.target.value)} placeholder="Ex: 60000" /></FormField>
-                <FormField label="Próxima revisão — Data"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
+                <FormField label="Próxima revisão (km)"><Input type="number" value={form.proximaRevisaoKm} onChange={(e) => upd("proximaRevisaoKm", e.target.value)} placeholder="Ex: 60000" /></FormField>
+                <FormField label="Próxima revisão (data)"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
               </FormGrid>
             </FormSection>
             {isEditing && <ManutencoesPanel contas={contasDespesa} lanca={lancaManutencao} veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
@@ -829,8 +829,8 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
           </FormField>
           <FormGrid cols={3}>
             <FormField label="Custo"><InputDinheiro aria-label="Custo" valor={reaisOuNulo(m.custo)} onChange={(v) => setM((s) => ({ ...s, custo: v == null ? "" : String(v) }))} /></FormField>
-            <FormField label="Próxima — Data"><InputData value={m.proximaData} onChange={(v) => setM((s) => ({ ...s, proximaData: v }))} /></FormField>
-            <FormField label="Próxima — Km"><Input type="number" value={m.proximaKm} onChange={(e) => setM((s) => ({ ...s, proximaKm: e.target.value }))} /></FormField>
+            <FormField label="Próxima (data)"><InputData value={m.proximaData} onChange={(v) => setM((s) => ({ ...s, proximaData: v }))} /></FormField>
+            <FormField label="Próxima (km)"><Input type="number" value={m.proximaKm} onChange={(e) => setM((s) => ({ ...s, proximaKm: e.target.value }))} /></FormField>
           </FormGrid>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setMostra(false)}>Cancelar</Button>

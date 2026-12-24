@@ -78,7 +78,7 @@ describe("a conversa quando a Frivo IA falha", () => {
     await montar();
     await perguntar();
     const erro = caixa.textContent!;
-    expect(erro).toContain("Sem conexão com o servidor. Tente de novo.");
+    expect(erro).toContain("Sem conexão. Tente de novo.");
     expect(erro).not.toMatch(/você|!/i);
   });
 

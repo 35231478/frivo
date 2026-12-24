@@ -36,7 +36,7 @@ const GRUPOS: GrupoFolha[] = ["PESSOAS", "ENCARGOS", "BENEFICIOS"];
 const cent = (v: number) => Math.round(v * 100);
 const soma = (xs: readonly number[]) => xs.reduce((s, x) => s + cent(x), 0) / 100;
 const href = (c: string) => `/financeiro/custo-pessoal/lancar?competencia=${c}`;
-const AJUDA = "Cada conta nasce em Contas a pagar com a competência do mês trabalhado. "
+const AJUDA = "Cada conta entra em Contas a pagar com a competência do mês trabalhado. "
   + "Os valores são os da folha do Frivo: ajuste pelo holerite e pelas guias do contador. "
   + "O INSS e o IRRF descontados do colaborador saem do salário e somam na guia.";
 

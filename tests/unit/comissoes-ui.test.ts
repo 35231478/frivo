@@ -127,7 +127,7 @@ describe("Configurações › Comissões", () => {
     expect($("[data-ordem-precedencia]")).toBeNull();
     const dica = $$("[role='tooltip']").map((t) => texto(t)).join(" | ");
     expect(dica).toContain("1. Pessoa + um serviço");
-    expect(dica).toContain("Ana tem 7% fixo");
+    expect(dica).toContain("Ana tem 7% em todos os serviços");
   });
 
   it("empresa sem regra: o aviso de que nada de comissão aparece", async () => {
@@ -146,7 +146,7 @@ describe("Configurações › Comissões", () => {
     await escolher($("[data-campo-sobre]"), "SERVICO");
     await escolher($("[data-campo-servico]"), "s1");
     await escolher($("[data-campo-base]"), "PERC_LUCRO");
-    expect(texto($("[data-form-regra]"))).toContain("Calculado no servidor com o custo");
+    expect(texto($("[data-form-regra]"))).toContain("Calculado com o custo");
     await digitar($("[data-campo-valor]"), "7,5");
     respostas["POST /api/comissoes/regras"] = { status: 409, corpo: { erro: "Já existe uma regra ativa para a mesma pessoa/cargo e o mesmo alvo. Edite a que existe." } };
     await clicar($("[data-salvar-regra]"));

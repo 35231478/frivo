@@ -72,7 +72,7 @@ describe("F19: os textos da medição dizem o que o sistema faz", () => {
   it("nova medição: o desconto entra no formulário (nos totais); as retenções, na ficha", () => {
     const form = ler("components/medicao/medicao-form.tsx");
     const ajuda = form.match(/^const AJUDA_NOVA = "(.*)";$/m)![1];
-    expect(ajuda).toContain("o desconto entra aqui, e as retenções, depois, na ficha.");
+    expect(ajuda).toContain("O desconto entra aqui; as retenções, depois, na ficha.");
     expect(ajuda).not.toContain("O desconto e as retenções entram depois");
     // o formulário tem mesmo os campos de desconto
     expect(form).toContain('<FormField label="Desconto (R$)">');

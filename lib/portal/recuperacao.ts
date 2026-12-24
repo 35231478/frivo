@@ -179,7 +179,7 @@ export async function enviarConvitePortal(
   let token: string;
   try { token = gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now(), true); } catch (e) {
     console.warn(`[portal] convite não enviado (contato ${c.id}): ${e instanceof Error ? e.message : e}`);
-    return { ok: false, erro: "Link do convite indisponível no servidor." };
+    return { ok: false, erro: "Link do convite indisponível. Fale com o suporte do Frivo." };
   }
   const link = `${baseUrl.replace(/\/$/, "")}/portal/definir-senha?token=${encodeURIComponent(token)}`;
   const r = await enviarEmail(c.empresaId, {

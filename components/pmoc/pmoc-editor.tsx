@@ -696,7 +696,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           <FormSection title="Execução das OS e contrato">
             <FormGrid>
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
-                dica="As OS do cronograma nascem com este técnico ou equipe. Ao trocar, a tela pergunta se as OS futuras não iniciadas recebem o novo; quem foi escolhido à mão não muda. Vazio, as OS nascem sem técnico; cada item pode trocar.">
+                dica="As OS do cronograma são criadas com este técnico ou equipe. Cada item pode ter outro. Ao trocar, a tela pergunta se as OS futuras mudam.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
                   opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
                 <CaixaOsFuturas id="executor-plano" n={nFuturasExecutor} marcado={levarExecutor} onChange={setLevarExecutor} texto={textoLevarExecutor}

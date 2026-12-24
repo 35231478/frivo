@@ -91,8 +91,8 @@ export function minhasDespesas(fila: OperacaoFila[], servidor: DespesaTela[]): D
     if (o.tipo !== "despesaEditar" && o.tipo !== "despesaExcluir" && o.tipo !== "despesaReenviar") continue;
     const alvo = o.dados.clientId;
     if (o.estado === "erro") {
-      const erro = o.tipo === "despesaReenviar" ? `Reenvio não enviado: ${o.erro ?? "recusado pelo servidor."}`
-        : `${o.tipo === "despesaExcluir" ? "Exclusão" : "Correção"} não enviada: ${o.erro ?? "recusada pelo servidor."}`;
+      const erro = o.tipo === "despesaReenviar" ? `Reenvio não enviado: ${o.erro ?? "envie de novo."}`
+        : `${o.tipo === "despesaExcluir" ? "Exclusão" : "Correção"} não enviada: ${o.erro ?? "envie de novo."}`;
       lista = lista.map((d) => (d.clientId === alvo ? { ...d, erroCorrecao: erro } : d));
       continue;
     }

@@ -23,7 +23,7 @@ describe("camposValidacao (pura)", () => {
     expect(p.success).toBe(false);
     const campos = camposValidacao(p.error!, def);
     expect(Object.keys(campos).sort()).toEqual(["email", "nome"]);
-    expect(campos.nome).toBe("Nome é obrigatório.");
+    expect(campos.nome).toBe("Informe o nome.");
     expect(mensagemValidacao(p.error!, def)).toMatch(/^Nome \/ razão social: /);
   });
   it("campo desconhecido não vira campo (fica só na mensagem geral)", () => {

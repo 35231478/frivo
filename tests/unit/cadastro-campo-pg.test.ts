@@ -256,7 +256,7 @@ describe.skipIf(!URL_PG)("Cadastro de equipamento em campo (PostgreSQL real)", (
     const [r1] = await sync([deOutro]);
     expect(r1.ok).toBe(true);
     expect(r1.dados.qr).toMatch(/^QR-100\d\d$/);
-    expect(r1.dados.aviso).toBe(`QR ${r1.dados.qr} gerado: a etiqueta QR-2026-0500 já é de outro equipamento. Cadastro mantido — o escritório foi avisado.`);
+    expect(r1.dados.aviso).toBe(`QR ${r1.dados.qr} gerado: a etiqueta QR-2026-0500 já é de outro equipamento. Cadastro mantido. O escritório foi avisado.`);
     const alheia = cadastro("a1", { qrLido: "tok-da-outra-empresa" });
     const [r2] = await sync([alheia]);
     expect(r2.dados.aviso).toContain("a etiqueta lida não é desta empresa");
@@ -270,7 +270,7 @@ describe.skipIf(!URL_PG)("Cadastro de equipamento em campo (PostgreSQL real)", (
     const [r] = await sync([c]);
     expect(r).toMatchObject({ ok: true, status: 201 });
     expect(r.dados.serieRepetida).toBe(1); // o da outra EMPRESA não conta
-    expect(r.dados.aviso).toBe("O nº de série serie-hosp-1 já existia em outro equipamento. Cadastro mantido — o escritório foi avisado.");
+    expect(r.dados.aviso).toBe("O nº de série serie-hosp-1 já existia em outro equipamento. Cadastro mantido. O escritório foi avisado.");
     expect(await prisma.equipamento.findUnique({ where: { id: (c as any).dados.id } })).toMatchObject({ numeroSerie: "serie-hosp-1" });
     expect((await historico()).at(-1)).toContain("O nº de série serie-hosp-1 já existia em outro equipamento.");
   });

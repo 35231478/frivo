@@ -160,7 +160,7 @@ describe("PMOC › Renovar: o diálogo", () => {
     await abrirDialogo();
     expect(pedidos.filter((p) => p.url === URL_R).map((p) => p.metodo)).toEqual(["GET"]);
     expect([valor(NOME), valor(INICIO), valor(EXPIRA)]).toEqual(["PMOC 2028 — Hospital", "12/11/2027", "11/11/2028"]);
-    expect(texto($("[data-modal-renovar]"))).toContain("Ele nasce em rascunho: nenhuma OS é gerada até publicar.");
+    expect(texto($("[data-modal-renovar]"))).toContain("Ele fica em rascunho: nenhuma OS é gerada até publicar.");
     expect(texto($("[data-modal-renovar]"))).toContain("A vigência atual termina em 11/11/2027");
     expect($("[data-aviso-vigencia]")).toBeNull();
     expect($("[data-ja-renovado]")).toBeNull();

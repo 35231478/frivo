@@ -28,7 +28,7 @@ import type { LancamentoParecido } from "@/lib/importacoes/parecidos-server";
 const GATILHO = "inline-flex h-8 items-center gap-1 rounded-lg border border-surface-border bg-white px-2 text-xs font-medium text-ink whitespace-nowrap hover:bg-surface-alt disabled:opacity-50";
 export const outroTipo = (t: TipoLancamentoFila): TipoLancamentoFila => (t === "RECEITA" ? "DESPESA" : "RECEITA");
 export const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
-const SEM_RECEBER = "Sem permissão de Contas a receber.";
+const SEM_RECEBER = "Sem permissão de Contas a receber. Fale com o administrador.";
 
 export async function postar(url: string, corpo?: unknown) {
   const r = await fetch(url, { method: "POST", ...(corpo !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) }).catch(() => null);

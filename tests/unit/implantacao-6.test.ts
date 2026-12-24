@@ -129,7 +129,7 @@ describe("PMOC (motor)", () => {
     const amb = validar("pmocs", { cnpj_cpf: CNPJ_A, nome: "X", data_inicio: "01/02/2026", equipamentos: "SN009" }, ctx());
     expect((amb as any).erros).toEqual(["equipamentos: a série “SN009” está em mais de um equipamento deste cliente. Vincule pela tela do PMOC."]);
     const dup = validar("pmocs", { cnpj_cpf: CNPJ_A, nome: "PMOC  SEDE", data_inicio: "01/02/2026" }, ctx());
-    expect((dup as any).erros.join()).toMatch(/já existe um plano “PMOC SEDE” nesta unidade/);
+    expect((dup as any).erros.join()).toMatch(/já existe um plano “PMOC SEDE” neste local/);
     const val = validar("pmocs", { cnpj_cpf: CNPJ_A, nome: "Y", data_inicio: "01/02/2026", data_expiracao: "01/01/2026" }, ctx());
     expect((val as any).erros).toEqual(["data_expiracao: precisa ser depois da data de início."]);
     const semPr = validar("pmocs", { cnpj_cpf: CNPJ_A, nome: "Y", data_inicio: "01/02/2026" }, ctx({ mapas: { ...ctx().mapas, unidades: new Map() } }));

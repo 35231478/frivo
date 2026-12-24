@@ -376,7 +376,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
                 <p className="text-sm text-ink-muted" data-ja-repete>Compra do pedido recorrente <Link href="/compras/pedidos?mov=recorrente" className="text-acento hover:underline">{jaRepete.nome}</Link>.</p>
               ) : !cancelada && (
                 <div className="space-y-3">
-                  <div className="w-fit" data-repetir-compra><ToggleSwitch checked={repetir} onChange={setRepetir} label="Repetir compra" dica="Cria o pedido recorrente com estes itens, a categoria, os custos e o pagamento. Cada repetição nasce como pedido de compra." /></div>
+                  <div className="w-fit" data-repetir-compra><ToggleSwitch checked={repetir} onChange={setRepetir} label="Repetir compra" dica="Cria o pedido recorrente com estes itens, a categoria, os custos e o pagamento. Cada repetição é um pedido de compra." /></div>
                   {repetir && (
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-repeticao-compra>
                       <FormField label="Repetir"><Select value={frequencia} onChange={(e) => { const f = e.target.value as Frequencia; setFrequencia(f); setProximaEm(somarPeriodo(hoje, f, Number(intervalo) || 1)); }}>
