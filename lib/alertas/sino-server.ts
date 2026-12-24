@@ -294,7 +294,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // App do técnico: despesas de campo esperando aprovação
     // (quem aprova só pela permissão de equipes não aprova as próprias: elas não contam)
     e.despesasCampo && temFinanceiro
-      ? colaboradoresQueNaoAprova({ id: usuarioId, empresaId, role: quem?.role ?? "", permissoes: quem?.permissoes ?? null }).then((nao) => contarDespesasPendentes(empresaId, nao)) : Promise.resolve(0),
+      ? colaboradoresQueNaoAprova({ id: usuarioId, empresaId, role: quem?.role, permissoes: quem?.permissoes }).then((nao) => contarDespesasPendentes(empresaId, nao)) : Promise.resolve(0),
     // OS em aberto sem técnico (lib/os/sem-tecnico): a mais antiga vai no link quando é uma só
     e.osSemTecnico
       ? Promise.all([prisma.ordemServico.count({ where: whereSemTecnico }), prisma.ordemServico.findFirst({ where: whereSemTecnico, orderBy: { criadoEm: "asc" }, select: { id: true } })])
