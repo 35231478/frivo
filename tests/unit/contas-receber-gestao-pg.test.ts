@@ -182,6 +182,20 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     expect(deNovo.json.erro).toBe("Esta conta já foi recebida.");
   });
 
+  // Mês dos enganos (rodada 11): a troca dizia "atualizada" e o dinheiro continuava na conta errada
+  it("recebida: a conta e a forma são as da baixa (409, com o caminho do estorno); o resto da edição grava", async () => {
+    const c = await conta({ contaBancariaId: "cb1", formaPagamento: "PIX" });
+    expect((await item("PUT", c.id, { status: "RECEBIDO", dataRecebimento: "2026-12-01", formaPagamento: "PIX" })).status).toBe(200);
+    for (const corpo of [{ contaBancariaId: null }, { formaPagamento: "BOLETO" }]) {
+      const r = await item("PUT", c.id, corpo);
+      expect(r).toMatchObject({ status: 409, json: { erro: "Para trocar a conta ou a forma, estorne o recebimento e informe de novo." } });
+    }
+    expect((await item("PUT", c.id, { descricao: "Preventiva", formaPagamento: "PIX", contaBancariaId: "cb1", categoriaId: "cat1", dataCompetencia: "2026-11-20" })).status).toBe(200);
+    const g = await prisma.contaReceber.findUnique({ where: { id: c.id }, include: { recebimentos: true } });
+    expect(g).toMatchObject({ descricao: "Preventiva", contaBancariaId: "cb1", categoriaId: "cat1", status: "RECEBIDO" });
+    expect(g.recebimentos.map((x: any) => x.contaBancariaId)).toEqual(["cb1"]);
+  });
+
   it("baixa em dois cliques simultâneos: só um vence (os outros = 409) e o histórico tem UMA baixa", async () => {
     const c = await conta();
     const rs = await Promise.all([1, 2, 3].map(() => item("PUT", c.id, { status: "RECEBIDO", dataRecebimento: "2026-11-18" })));

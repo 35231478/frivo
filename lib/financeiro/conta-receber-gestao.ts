@@ -151,6 +151,13 @@ export function travasDaConta(c: ContaGestao): { valor: string | null; venciment
   return { valor: temDocumentoFiscal(c.notas) ? "Valor da nota fiscal emitida." : null, vencimento: null };
 }
 
+/**
+ * A conta e a forma da recebida são as da baixa: trocar só no lançamento dizia "atualizada" e o dinheiro continuava na
+ * conta errada (Extrato, saldo e fluxo). O caminho é estornar e informar de novo, com o rastro das duas baixas.
+ */
+export const MSG_TROCAR_CONTA_DA_BAIXA = "Para trocar a conta ou a forma, estorne o recebimento e informe de novo.";
+export const travaDaBaixa = (c: { status: string }): string | null => (c.status === "RECEBIDO" ? MSG_TROCAR_CONTA_DA_BAIXA : null);
+
 /* ───────── Repetir lançamento (PR 4): editar e cancelar com alcance ───────── */
 
 /**
