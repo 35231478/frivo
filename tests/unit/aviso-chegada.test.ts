@@ -68,11 +68,12 @@ describe("Pendências", () => {
     expect(escopoDoSino({ permissoes: PRESETS.TECNICO, role: "TECNICO", restrito: true }).avisosChegada).toBe(false);
   });
 
-  it("uma ou várias OS: o toque abre a mais recente; zero não aparece", () => {
+  it("uma OS: o toque abre ela; várias: a lista só com elas; zero não aparece", () => {
     expect(PENDENCIAS.avisosChegada).toMatchObject({ area: "operacao", rotulo: "Cliente não avisado da chegada", tom: "atencao" });
     const d = { foraDoNumero: { avisosChegada: 2, avisoChegadaOsId: "os9" } } as unknown as DadosPendencias;
-    expect(itemPendencia("avisosChegada", d)).toMatchObject({ valor: 2, href: "/ordens/os9" });
-    expect(itemPendencia("avisosChegada", vazio)).toMatchObject({ valor: 0, href: "/ordens" });
+    expect(itemPendencia("avisosChegada", d)).toMatchObject({ valor: 2, href: "/ordens?aviso=chegada&periodo=todos" });
+    expect(itemPendencia("avisosChegada", { foraDoNumero: { avisosChegada: 1, avisoChegadaOsId: "os9" } } as unknown as DadosPendencias).href).toBe("/ordens/os9");
+    expect(itemPendencia("avisosChegada", vazio)).toMatchObject({ valor: 0 });
     const escopo = escopoDoSino({ permissoes: montarPermissoes({ ordens: ["visualizar"] }), role: "OPERADOR", restrito: false });
     expect(painelDePendencias(d, escopo).flatMap((a) => a.itens.map((i) => i.id))).toContain("avisosChegada");
     expect(painelDePendencias(vazio, escopo).flatMap((a) => a.itens.map((i) => i.id))).not.toContain("avisosChegada");

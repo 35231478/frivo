@@ -15,6 +15,7 @@
  * "Registrar chegada" é o MESMO "Cheguei" do card (useAcoesDeChegada): as mesmas perguntas, a mesma fila (sem sinal
  * também) e a mesma entrada na OS. "Agora não" vale para aquela atividade naquele dia (guardado no aparelho).
  */
+import { inicioBloqueado, osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTecnico, useVista } from "@/components/tecnico/contexto";
 import { emAndamentoAgora } from "@/components/tecnico/meu-dia";
@@ -118,8 +119,9 @@ export function HostChegada(op: OpcoesChegada) {
     aindaNaoChegou: (c) => {
       // Encerrada sem concluir neste aparelho (23/12): sem sinal, a lista ainda a traz, mas ela espera o escritório
       if (visitaEncerradaAqui(c.atividadeId, dia.fila, dia.listaEm)) return false;
-      const { estado } = situacaoDoCartao(c, dia.fila, { guardado: dia.guardados.get(c.atividadeId), listaEm: dia.listaEm, agora });
-      return estado === "antes" || estado === "a-caminho";
+      const { status, avisos, estado } = situacaoDoCartao(c, dia.fila, { guardado: dia.guardados.get(c.atividadeId), listaEm: dia.listaEm, agora });
+      // Assinatura do Frivo em atraso: a OS que ainda não começou não pergunta a chegada
+      return estado === "a-caminho" || (estado === "antes" && !inicioBloqueado(usuario.assinaturaPendente, osJaComecou(status, avisos)));
     },
   }) : []), [ligado, ocupado, dia, hoje, agora]);
 

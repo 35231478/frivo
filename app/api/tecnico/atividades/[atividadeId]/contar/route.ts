@@ -30,7 +30,7 @@ type Params = { params: Promise<{ atividadeId: string }> };
  * com o modelo ou só com a regra.
  */
 export async function POST(req: NextRequest, { params }: Params) {
-  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
+  const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]], { noCampo: true });
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
   const semApp = await exigirModuloNaApi(empresaId, "app-tecnico");

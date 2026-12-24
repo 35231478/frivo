@@ -23,6 +23,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+// O dia da semana e a hora do teste não mudam o que sai
+vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 

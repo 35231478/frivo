@@ -28,7 +28,7 @@ import { TotaisBloco } from "@/components/orcamento/totais-bloco";
 import { descontoUnicoDe, repartirDesconto, type Desconto } from "@/lib/orcamentos/desconto-unico";
 import { SalvarDividido, type DepoisDeSalvar } from "@/components/orcamento/salvar-dividido";
 import {
-  BlocoRecolhido, TipoESituacao, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, podeAprovarNoTipo, useVenda, type DadosDaVenda, type VendaInicial,
+  BlocoRecolhido, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, podeAprovarNoTipo, useVenda, type DadosDaVenda, type VendaInicial,
 } from "@/components/orcamento/venda-campos";
 import { AtalhoDoCliente } from "@/components/orcamento/atalho-do-cliente";
 import { DetalharItens, ItemSimples, type TipoItemSimples } from "@/components/orcamento/venda-item-simples";
@@ -38,7 +38,9 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera } from "lucide-react";
+import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera, RotateCcw } from "lucide-react";
+import { AVISO_EDITA_REABRINDO } from "@/lib/orcamentos/reabrir";
+import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
 import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
@@ -201,6 +203,8 @@ interface OrcamentoFormProps {
   criarVenda?: boolean;
   /** Venda ou orçamento já aprovado: salvar atualiza a OS e a cobrança (lib/orcamentos/editar-venda-server) */
   aprovada?: { travaItens: string | null };
+  /** Já enviado ou recusado: o Salvar devolve a Rascunho */
+  reabre?: boolean;
   /**
    * Venda recorrente = o contrato (23/12, como no Conta Azul: um formulário só). Quem abre a tela entrega o formulário do
    * contrato (components/contratos/novo-contrato) e ele toma o lugar deste enquanto o tipo for Venda recorrente; os
@@ -320,6 +324,7 @@ export function OrcamentoForm({
   itemInicial,
   criarVenda = false,
   aprovada,
+  reabre = false,
   contrato,
   soContrato,
   padroes,
@@ -824,6 +829,7 @@ export function OrcamentoForm({
       // Clone: a trilha do orçamento novo e a do original registram a cópia
       ...(mode === "novo" && copiaDe ? { copiaDeId: copiaDe.id } : {}),
       ...(mode === "editar" && inicial?.versao ? { versao: inicial.versao } : {}),
+      ...(reabre ? { reabrir: true } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {
@@ -1101,6 +1107,12 @@ export function OrcamentoForm({
         </p>
       )}
 
+      {reabre && (
+        <p className="flex items-start gap-1.5 text-sm text-atencao-texto" role="note" data-edita-reabrindo>
+          <RotateCcw className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{AVISO_EDITA_REABRINDO}
+        </p>
+      )}
+
       {tabelaPreco && <SeloTabelaCliente nome={tabelaPreco.nome} podeAlterar={podeAlterarPrecoTabela} />}
       {tabelaInativa && (
         <p className="text-xs text-atencao-texto" data-aviso-tabela-inativa>{tabelaInativa.aviso ?? `A tabela do cliente (“${tabelaInativa.nome}”) está inativa: valem os preços padrão do catálogo.`}</p>
@@ -1322,9 +1334,12 @@ export function OrcamentoForm({
     return contrato({
       tipo: (
         <FormGrid cols={3}>
-          <TipoESituacao venda={venda} modo={modoVenda} onModo={mudarModo} podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} contratoDireto={contratoDireto} soContrato={soContrato} />
+          <div className="sm:col-span-2" data-meia-linha>
+            <TipoDaVenda valor={modoVenda} onChange={(m) => { mudarModo(m); venda.voltarSituacao(); }} podeAprovar={podeAprovarVenda} soContrato={soContrato} />
+          </div>
         </FormGrid>
       ),
+      onProposta: soContrato ? undefined : () => venda.setSituacao("EM_ANDAMENTO"),
       cliente: escolhaCliente, produtos: produtos.filter((p) => p.descricao.trim()).length, itens: servicos, onItens: setServicos, venda,
       onCliente: (v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); },
     });

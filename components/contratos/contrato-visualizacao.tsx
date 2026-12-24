@@ -246,7 +246,8 @@ function InformacoesDaVenda({ contrato: c, veClientes, diasAviso, podeEditar, po
   const vig = vigencia(c, diasAviso);
   const nomeCliente = c.cliente.nomeFantasia || c.cliente.nome;
   const cliente = veClientes ? <Link href={`/clientes/${c.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{nomeCliente}</Link> : nomeCliente;
-  const proximo = proximaParcela?.vencimento ?? cobrancas?.proximas[0]?.dataVencimento ?? null;
+  // A cobrança em aberto mais antiga, como na lista de contratos (a já faturada e não recebida também conta)
+  const proximo = cobrancas?.proximas[0]?.dataVencimento ?? proximaParcela?.vencimento ?? null;
   return (
     <Secao id="dados" titulo="Informações da venda" icone={<FileSignature className="w-3.5 h-3.5" />} colunas={4} linhas={[
       ["Cliente", cliente],
@@ -302,7 +303,7 @@ function Recorrencia({ contrato: c, podeEditar }: ContratoVisualizacaoProps) {
               ["Último reajuste", textoUltimoReajuste(c.reajustes) ?? "Nenhum aplicado ainda"],
             ]} />
             <ProximoReajuste
-              c={{ ...c, itens: c.itens?.map((i) => ({ ...i, servicoId: null })), desconto: { tipo: c.descontoTipo ?? null, valor: c.desconto ?? null } }} comSugestao podeDecidir={podeEditar}
+              c={{ ...c, itens: c.itens?.map((i) => ({ ...i, servicoId: null })), desconto: { tipo: c.descontoTipo ?? null, valor: c.desconto ?? null } }} podeDecidir={podeEditar}
               decididos={c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
             />
           </div>
@@ -355,8 +356,8 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
                     {l.equipamentos.map((e) => (
                       <li key={e.id} className="py-1.5 flex flex-wrap items-baseline gap-x-2 text-sm">
                         <Thermometer className="w-3.5 h-3.5 text-ink-subtle self-center" aria-hidden />
-                        <Link href={`/equipamentos/${e.id}`} className="font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</Link>
-                        <span className="text-xs text-ink-muted">{e.descricao}{e.ambiente ? ` · ${e.ambiente}` : ""}</span>
+                        <Link href={`/equipamentos/${e.id}`} className="min-w-0 font-medium text-acento hover:underline" data-equipamento-contrato={e.id}>{e.rotulo}</Link>
+                        <span className="min-w-0 text-xs text-ink-muted">{e.descricao}{e.ambiente ? ` · ${e.ambiente}` : ""}</span>
                       </li>
                     ))}
                   </ul>

@@ -22,6 +22,7 @@ import { GRUPO_A_DEFINIR_HORARIO, separarPorHorario } from "@/lib/calendario/hor
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { avisarAgendaOcupada } from "@/components/calendario/usar-agenda-viva";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
 import { ROTULO_SEM_HORARIO, pelaHora, textoDaHora } from "@/lib/calendario/grid";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
@@ -29,7 +30,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface CardOs {
-  /** Chave única do card (OS + dia): uma OS com visitas em dias diferentes gera um card por dia. */
+  /** Chave única do card (OS + dia + visita): cada visita tem o seu card. */
   chave: string;
   id: string;
   numero: string;
@@ -81,7 +82,12 @@ export interface CelulaDia {
   inMonth: boolean;
   isToday: boolean;
   rowIndex: number;
+  /** O nome do feriado nacional do dia */
+  feriado?: string | null;
 }
+
+/** O cartão depois de mudar de dia: a chave leva a OS, o dia e a visita */
+const chaveNoDia = (card: CardOs, dia: string) => `${card.id}:${dia}${card.atividadeId ? `:${card.atividadeId}` : ""}`;
 
 interface TecnicoOpc extends OpcaoBusca { avatar?: string | null }
 /** O cadastro do tipo de OS (o que o "editar no contexto" mostra), além do par value/label. */
@@ -228,6 +234,8 @@ export function CalendarioGrid({
     });
   }
 
+  // Com um cartão na mão ou a pergunta do conflito aberta, a atualização automática espera
+  useEffect(() => { avisarAgendaOcupada(!!arrastando || !!conflito); return () => avisarAgendaOcupada(false); }, [arrastando, conflito]);
   // Reconcilia com os dados do servidor após refresh
   useEffect(() => { setEventos(eventosPorDia); }, [eventosPorDia]);
 
@@ -248,7 +256,7 @@ export function CalendarioGrid({
   function moverNaTela(card: CardOs, fromDay: string, destino: string, hora?: string) {
     setEventos((prev) => {
       const origem = (prev[fromDay] ?? []).filter((c) => c.chave !== card.chave);
-      const movido = { ...card, chave: `${card.id}:${destino}`, dataFmt: dataCurta(destino), hora: hora ?? card.hora };
+      const movido = { ...card, chave: chaveNoDia(card, destino), dataFmt: dataCurta(destino), hora: hora ?? card.hora };
       const alvo = [...(prev[destino] ?? []).filter((c) => c.chave !== movido.chave), movido].sort(pelaHora);
       return { ...prev, [fromDay]: origem, [destino]: alvo };
     });
@@ -280,7 +288,8 @@ export function CalendarioGrid({
       const res = await fetch(`/api/ordens/${card.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: destino, atividadeId: card.atividadeId, ...(confirmarConflito ? { confirmarConflito: true } : {}) }),
+        // `naTela`: outro despachante pode ter movido a visita depois que esta tela abriu
+        body: JSON.stringify({ data: destino, atividadeId: card.atividadeId, ...(card.atividadeId ? { naTela: { dia: fromDay, hora: card.hora } } : {}), ...(confirmarConflito ? { confirmarConflito: true } : {}) }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -289,9 +298,11 @@ export function CalendarioGrid({
           setConflito({ card, fromDay, destino, conflitos: err.conflitos });
           return;
         }
+        if (err.codigo === "MUDOU") router.refresh();
         throw new Error(err.erro ?? "Não foi possível reagendar a OS. Tente de novo.");
       }
-      toast(`${rotuloDaOs(card.numero)} movida para ${dataCurta(destino)}.`);
+      const feriado = celulas.find((c) => c.dateKey === destino)?.feriado;
+      toast(`${rotuloDaOs(card.numero)} movida para ${dataCurta(destino)}${feriado ? `, feriado (${feriado})` : ""}.`);
       router.refresh();
     } catch (err: any) {
       voltarNaTela(card, fromDay, destino);
@@ -303,7 +314,7 @@ export function CalendarioGrid({
   function voltarNaTela(card: CardOs, fromDay: string, destino: string) {
     // Reverte
     setEventos((prev) => {
-      const alvo = (prev[destino] ?? []).filter((c) => c.chave !== `${card.id}:${destino}`);
+      const alvo = (prev[destino] ?? []).filter((c) => c.chave !== chaveNoDia(card, destino));
       const origem = [...(prev[fromDay] ?? []), card].sort(pelaHora);
       return { ...prev, [destino]: alvo, [fromDay]: origem };
     });
@@ -371,7 +382,7 @@ export function CalendarioGrid({
       {/* Modal "ver mais" do dia */}
       {modalDia && (
         <ModalDia
-          dateKey={modalDia} eventos={eventos[modalDia] ?? []} dimmedIds={dimmedIds}
+          dateKey={modalDia} feriado={celulas.find((c) => c.dateKey === modalDia)?.feriado} eventos={eventos[modalDia] ?? []} dimmedIds={dimmedIds}
           onClose={() => setModalDia(null)}
           onNavegar={(c) => { setModalDia(null); setGavetaCard(c); }}
           onCriar={podeCriar ? () => { const d = modalDia; setModalDia(null); if (d) abrirNovaOs(d); } : undefined}
@@ -469,7 +480,8 @@ function Celula({
         type="button"
         data-dia-mobile={cel.dateKey}
         onClick={onVerMais}
-        className={cn("md:hidden bg-white min-h-[56px] p-1 flex flex-col items-center gap-1 text-left", cel.isToday && "bg-primary-50/50")}
+        aria-label={`${cel.dayNum}${cel.feriado ? `, feriado: ${cel.feriado}` : ""}, ${cards.length} OS`}
+        className={cn("md:hidden bg-white min-h-[56px] min-w-0 p-1 flex flex-col items-center gap-1 text-left", cel.isToday && "bg-primary-50/50")}
       >
         <span
           className={cn("text-[11px] font-semibold w-5 h-5 flex items-center justify-center rounded-full", cel.isToday ? "bg-primary-500 text-white anim-hoje-pulso" : "text-ink")}
@@ -488,6 +500,7 @@ function Celula({
             </span>
           </>
         )}
+        {cel.feriado && <span className="max-w-full truncate text-[10px] leading-tight text-atencao-texto" data-feriado={cel.feriado}>Feriado</span>}
       </button>
 
       {/* ── Desktop: quadrado do dia (a grade mantém a altura padrão; o expandido é sobreposto) ── */}
@@ -524,6 +537,7 @@ function Celula({
             >
               {cel.dayNum}
             </div>
+            {cel.feriado && <span className="flex-1 min-w-0 truncate text-[11px] font-medium text-atencao-texto" title={`Feriado: ${cel.feriado}`} data-feriado={cel.feriado}>{cel.feriado}</span>}
             <div className="flex items-center">
               {/* Rede de segurança: o que não coube fica SEMPRE indicado e a um clique (na linha do dia, sem ocupar uma linha) */}
               {extra > 0 && (
@@ -775,12 +789,14 @@ function Tooltip({ card, rect }: { card: CardOs; rect: DOMRect }) {
 }
 
 function ModalDia({
-  dateKey, eventos, dimmedIds, onClose, onNavegar, onCriar,
-}: { dateKey: string; eventos: CardOs[]; dimmedIds?: Set<string>; onClose: () => void; onNavegar: (c: CardOs) => void; onCriar?: () => void }) {
+  dateKey, feriado, eventos, dimmedIds, onClose, onNavegar, onCriar,
+}: { dateKey: string; feriado?: string | null; eventos: CardOs[]; dimmedIds?: Set<string>; onClose: () => void; onNavegar: (c: CardOs) => void; onCriar?: () => void }) {
+  // A OS com duas visitas no dia tem dois cartões e conta uma vez
+  const totalOs = new Set(eventos.map((e) => e.id)).size;
   // CAL-05: o Modal comum (Esc, foco preso, voltar do aparelho e role="dialog")
   return (
     <Modal aberto onFechar={onClose} titulo={diaPorExtenso(dateKey)} tamanho="sm">
-        <p className="-mt-2 mb-3 text-xs text-ink-muted" data-total-dia>{eventos.length} {eventos.length === 1 ? "ordem de serviço" : "ordens de serviço"}</p>
+        <p className="-mt-2 mb-3 text-xs text-ink-muted" data-total-dia>{totalOs} {totalOs === 1 ? "ordem de serviço" : "ordens de serviço"}{feriado ? ` · Feriado: ${feriado}` : ""}</p>
         <div className="space-y-2" data-lista-dia>
           {eventos.length === 0 && <PrimeiraVez compacto frase="Nenhuma OS neste dia." />}
           {/* Agenda (anotação do Edione, 07/12): primeiro as com hora; depois o grupo "A definir horário" */}

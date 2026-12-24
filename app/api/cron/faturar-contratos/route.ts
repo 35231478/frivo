@@ -5,6 +5,7 @@ import { rolarHorizonteDePrevisoes } from "@/lib/financeiro-server";
 import { rolarHorizonteDeRecorrentes } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { enviarDetalhesDoDia } from "@/lib/contratos/envio-detalhes-server";
 import { rodarFaturarMesAutomatico } from "@/lib/faturamento/faturar-mes-auto-server";
+import { diaDeMensagem } from "@/lib/mensagens/horario";
 import { mensagemDoErro, responderRotina } from "@/lib/rotinas/servidor";
 
 /**
@@ -14,7 +15,7 @@ import { mensagemDoErro, responderRotina } from "@/lib/rotinas/servidor";
  *  1. horizonte rolante (PR4): contrato ativo sem data de fim ganha as previsões que faltam para ~12 meses à frente;
  *  2. horizonte das DESPESAS RECORRENTES (contas a pagar): cada regra ativa ganha os meses que faltam;
  *  3. faturamento automático: só contrato com "Faturamento automático" ligado;
- *  4. Contratos PR2b: o e-mail com os detalhes da cobrança em aberto, no dia escolhido no contrato;
+ *  4. Contratos PR2b: o e-mail com os detalhes da cobrança em aberto, no dia escolhido no contrato (domingo: na segunda);
  *  5. Faturar o mês (PR4): a empresa que ligou "Faturar o mês sozinho" gera as faturas do mês que acabou, no dia escolhido.
  * As OS recorrentes do CONTRATO não são mais geradas aqui (anotação do dono, 30/11): a OS periódica vem do plano de
  * manutenção (PMOC), num lugar só — dois lugares gerando davam OS duplicada.
@@ -38,8 +39,8 @@ export async function GET(req: NextRequest) {
     };
     const horizonte = await passo("horizonte", () => rolarHorizonteDePrevisoes());
     const recorrentes = await passo("recorrentes", () => rolarHorizonteDeRecorrentes());
-    const faturamento = await passo("faturamento", () => rodarFaturamentoContratos());
-    const detalhes = await passo("detalhes", () => enviarDetalhesDoDia());
+    const faturamento = await passo("faturamento", () => rodarFaturamentoContratos({ semMensagem: !diaDeMensagem() }));
+    const detalhes = await passo("detalhes", async () => (diaDeMensagem() ? enviarDetalhesDoDia() : { domingo: "sai na segunda" }));
     const faturarMes = await passo("faturarMes", () => rodarFaturarMesAutomatico());
     if (passos.length) throw new Error(`Passos com erro: ${passos.join(", ")}. ${JSON.stringify({ horizonte, recorrentes, faturamento, detalhes, faturarMes }).slice(0, 1500)}`);
     return { horizonte, recorrentes, ...(faturamento as object), detalhes, ...(faturarMes as object) };
