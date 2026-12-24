@@ -21,7 +21,7 @@ import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaE
 import { emConciliacao, parcelaCobrada } from "@/lib/financeiro/em-conciliacao-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
-import { cobradaPorBoleto, ehDiaUtilDaCobranca, passouDoPrazo, type FeriadosDaEmpresa } from "@/lib/financeiro/dia-util-cobranca";
+import { cobradaPorBoleto, ehDiaUtilDaCobranca, passouDoPrazo } from "@/lib/financeiro/dia-util-cobranca";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
 export interface ConfigRegua { ativa: boolean; dias: number[]; maxEnvios: number; whatsapp: ConfigReguaWhatsapp }
@@ -66,8 +66,8 @@ export async function definirClienteNaRegua(empresaId: string, clienteId: string
 }
 
 /** As parcelas em aberto, com saldo, do cliente na régua, cujo vencimento pode ter etapa hoje (decididas por canal) */
-async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, canal: CanalRegua, feriados: FeriadosDaEmpresa) {
-  const f = faixaDeVencimentos(cfg.dias);
+async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, canal: CanalRegua) {
+  const f = faixaDeVencimentos(cfg.dias), feriados = await feriadosDaEmpresa(prisma, empresaId);
   const contas = await prisma.contaReceber.findMany({
     where: {
       empresaId, status: { in: ["A_RECEBER", "ATRASADO"] }, excluidaEm: null, perdaEm: null,
@@ -79,9 +79,10 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
     },
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
     select: {
-      id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, formaPagamento: true, boletoStatus: true,
+      id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, emailsFaturamento: true, emailReceberLembretes: true, whatsappFaturamento: true } },
       lembretesCobranca: { where: { canal }, select: { etapa: true, status: true, chave: true } },
+      formaPagamento: true, boletoStatus: true, boletoBanco: true,
     },
   });
   const comSaldo = contas
@@ -123,13 +124,13 @@ export async function semEnvioHoje(empresaId: string, agora = new Date()): Promi
 
 /** O que a rotina mandaria hoje (a tela mostra antes de ligar e enquanto ligada): o e-mail e, se ligado, o WhatsApp */
 export async function previaDoDia(empresaId: string, agora = new Date()): Promise<ItemPrevia[]> {
-  const cfg = await configRegua(empresaId), feriados = await feriadosDaEmpresa(prisma, empresaId);
+  const cfg = await configRegua(empresaId);
   const itens: ItemPrevia[] = [];
   const base = (c: Awaited<ReturnType<typeof candidatas>>[number]["conta"], etapa: number, canal: CanalRegua) => ({
     contaId: c.id, numero: c.numero, descricao: c.descricao, cliente: c.cliente.nomeFantasia || c.cliente.nome,
     vencimento: c.dataVencimento!.toISOString().slice(0, 10), saldo: saldoDaConta(c), etapa, canal,
   });
-  for (const { conta: c, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL", feriados)) {
+  for (const { conta: c, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
     const etapa = etapaNaPrevia(decisao);
     if (etapa === null) continue;
     const para = c.cliente.emailReceberLembretes ? await getEmailsCobranca(c.cliente) : [];
@@ -143,7 +144,7 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
   }
   if (cfg.whatsapp.ativo) {
     const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
-    for (const { conta: c, decisao, vencida } of await candidatas(empresaId, cfg, agora, "WHATSAPP", feriados)) {
+    for (const { conta: c, decisao, vencida } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
       const etapa = etapaNaPrevia(decisao);
       if (etapa === null) continue;
       const modelo = canal.ok ? modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapaDoTexto(etapa, vencida)) : canal.motivo;
@@ -335,11 +336,11 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   }
 
   async function reguaDaEmpresa(empresaId: string) {
-    const cfg = await configRegua(empresaId), feriados = await feriadosDaEmpresa(prisma, empresaId);
+    const cfg = await configRegua(empresaId);
 
     if (cfg.ativa && (await emailConfigAtiva(empresaId))) {
       resumo.empresas++;
-      for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL", feriados)) {
+      for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
         if ("motivo" in decisao || conta.emConciliacao) continue;
         await mandarEmail(empresaId, conta, decisao.etapa);
       }
@@ -348,7 +349,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
     const canal = await canalWhatsapp(empresaId, cfg.whatsapp);
     if (!canal.ok) return;
     resumo.whatsapp.empresas++;
-    for (const { conta, decisao, vencida } of await candidatas(empresaId, cfg, agora, "WHATSAPP", feriados)) {
+    for (const { conta, decisao, vencida } of await candidatas(empresaId, cfg, agora, "WHATSAPP")) {
       if ("motivo" in decisao || conta.emConciliacao) continue;
       const modelo = modeloDaEtapaNoCanal(canal, cfg.whatsapp, etapaDoTexto(decisao.etapa, vencida));
       if (typeof modelo === "string") continue; // a etapa sem modelo não sai por WhatsApp (a prévia mostra por quê)
