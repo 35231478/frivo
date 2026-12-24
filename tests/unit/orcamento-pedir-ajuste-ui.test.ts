@@ -99,7 +99,7 @@ describe("Pedir ajuste no link do orçamento", () => {
 
   it("registrada a resposta, a confirmação vem para a tela com o foco; sair do formulário sem responder não rola", async () => {
     const { ResultadoDaResposta } = await import("@/components/public/atualizar-pagina");
-    const resultado = () => createElement(ResultadoDaResposta, { "data-aviso-ajuste": "" }, "Ajuste pedido");
+    const resultado = () => createElement(ResultadoDaResposta, { "data-aviso-ajuste": "", children: "Ajuste pedido" });
     const antes = Element.prototype.scrollIntoView;
     const rolar = vi.fn();
     Element.prototype.scrollIntoView = rolar;
