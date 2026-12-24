@@ -15,7 +15,7 @@ import { anoBR, hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstant
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago, condForaCanceladasSemPagamento } from "@/lib/financeiro/boleto-problema";
-import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
+import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, lerSemResposta, whereEtapa, whereOrcamentoVencendo, whereSemResposta } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
@@ -343,6 +343,9 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   if (sp.resposta === "nova") e.push({ status: { in: ["APROVADO", "REPROVADO"] }, respostaVistaEm: null });
   // Painel de pendências: enviados que vencem até o prazo do aviso da empresa (lib/orcamentos/ciclo.ts)
   if (sp.validade === FILTRO_VENCENDO) e.push(whereOrcamentoVencendo(hojeDiaCivil(agora), diasVencendo));
+  // Sem resposta do cliente há 7 ou 15 dias
+  const semResposta = lerSemResposta(sp.semResposta);
+  if (semResposta) e.push(whereSemResposta(semResposta, agora));
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
   e.push(...condNegociacao(sp));
   if (e.length) where.AND = e;
