@@ -31,6 +31,10 @@ import { CampoPerguntaIA } from "@/components/dashboard/campo-pergunta-ia";
 import { CartoesRecentes } from "@/components/recentes/cartoes-recentes";
 import { listarRecentes } from "@/lib/recentes/servidor";
 import { RECENTES_NO_INICIO } from "@/lib/recentes/regras";
+import { SecaoMinhasVendas } from "@/components/dashboard/minhas-vendas";
+import { minhasVendas, vendeNoInicio } from "@/lib/orcamentos/minhas-vendas-server";
+import { inicioMesBR, partesBR } from "@/lib/fuso";
+import { nomeMes } from "@/lib/utils";
 import { linhaDoInicio } from "@/lib/dashboard/operacao-dia";
 
 export const metadata: Metadata = { title: "Início" };
@@ -74,13 +78,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const hoje = hojeBR();
   const verOs = podeVer("ordens");
   const operacaoDeHoje = dia === hoje && visiveis.some((b) => b.id === "operacao");
-  const [dados, implantacao, primeirosPassos, recentes, foraDoBloco] = await Promise.all([
+  const [dados, implantacao, primeirosPassos, recentes, foraDoBloco, vendas] = await Promise.all([
     carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user, fontesVencimento, dia }),
     implantacaoP,
     passosP,
     listarRecentes(user, RECENTES_NO_INICIO).catch(() => []),
     // O "N atividades para hoje" sai do bloco Operação do dia; em outro dia ou com ele oculto, conta à parte
     verOs && !operacaoDeHoje ? atividadesDoDia(user.empresaId, user, hoje).catch(() => null) : Promise.resolve(null),
+    // Quem vende e não tem o financeiro: o mês dele e a comissão
+    vendeNoInicio(permissoes, user.role) && temModulo("orcamentos") ? minhasVendas(user.empresaId, user.id!).catch(() => null) : Promise.resolve(null),
   ]);
   const bloco = operacaoDeHoje ? dados.operacao : null;
   const deHoje = bloco && !("erro" in bloco) ? (bloco as DadosBloco["operacao"]).atividades : foraDoBloco;
@@ -136,6 +142,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {comIA && <CampoPerguntaIA podeAnexar={temModulo("financeiro") && podeVer("financeiro", "fluxoCaixa")}
         perguntas={temModulo("ordens") && podeVer("ordens", "visualizar") && !Object.keys(filtroOrdens(session.user)).length ? PERGUNTAS_INICIO : []} />}
+
+      {vendas && <SecaoMinhasVendas d={vendas} mes={nomeMes(partesBR().mes + 1).toLowerCase()} mesAnterior={nomeMes(partesBR(inicioMesBR(new Date(), -1)).mes + 1).toLowerCase()} />}
 
       {!primeiroODia && suaSemana}
 
