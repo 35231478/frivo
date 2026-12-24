@@ -630,7 +630,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                   <li key={i.href} className="relative group/estrela" data-favorito-menu={baseHref(i)}>
                     <LinkMenu href={i.href} className={cn("flex items-center gap-2.5 pl-4 pr-10 py-2 rounded-lg text-sm transition-colors", itemAtivo(i) ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:bg-surface-page hover:text-ink")}>
                       <i.icone className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{i.label}</span>
+                      <span className="truncate" title={i.label}>{i.label}</span>
                     </LinkMenu>
                     {estrela(i)}
                   </li>
@@ -690,7 +690,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
                                 aria-current={itemAtivo(i) ? "page" : undefined}
                               >
                                 <i.icone className="w-4 h-4 shrink-0" />
-                                <span className="truncate">{i.label}</span>
+                                <span className="truncate" title={i.label}>{i.label}</span>
                                 <ContadorMenu valor={contador(i.href)} />
                               </LinkMenu>
                               {estrela(i)}
@@ -810,7 +810,7 @@ function SeletorBotao({ ativo, ativoBg, onClick, icone: Icone, label, colapsada 
       )}
     >
       <Icone className={cn(colapsada ? "w-[18px] h-[18px]" : "w-4 h-4 shrink-0")} />
-      {!colapsada && <span className="truncate">{label}</span>}
+      {!colapsada && <span className="truncate" title={label}>{label}</span>}
     </button>
   );
 }
@@ -862,7 +862,7 @@ function SidebarLink({ href, icone: Icone, label, ativo, ativoBg, colapsada }: S
       aria-current={ativo ? "page" : undefined}
     >
       <Icone className="w-[18px] h-[18px] shrink-0" />
-      {!colapsada && <span className="truncate">{label}</span>}
+      {!colapsada && <span className="truncate" title={label}>{label}</span>}
     </LinkMenu>
   );
 }

@@ -235,7 +235,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
 }
 
 /** Muda quando o layout do PDF do documento muda (a versão guardada deixa de valer) */
-const GERADOR_DOCUMENTO = "pmoc-documento-3"; // 3: o padrão dos documentos (docs/varredura/pdfs.md)
+const GERADOR_DOCUMENTO = "pmoc-documento-4"; // 4: a última folha com menos de um terço aperta os espaços; 3: o padrão dos documentos (docs/varredura/pdfs.md)
 
 /**
  * O PDF do documento do plano (null = plano não existe para esta referência). DOC-83: guardado pelo conteúdo

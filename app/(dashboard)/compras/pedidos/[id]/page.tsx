@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
-import { CICLO_PEDIDO, LABEL_STATUS_PEDIDO as L, podeVerPedido } from "@/lib/compras/pedido";
+import { CICLO_PEDIDO, LABEL_STATUS_PEDIDO as L, podeVerPedido, veValoresDoPedido } from "@/lib/compras/pedido";
 import { marcarNfVista } from "@/lib/compras/conciliacao-server";
 import { carregarPedido, pedidoNoEscopo, pedidoParaTela } from "@/lib/compras/pedido-server";
 import { PageHeader } from "@/components/ui/page-header";
@@ -33,10 +33,10 @@ export default async function PedidoCompraDetalhe({ params, searchParams }: { pa
   if (!podeVerPedido(u, acesso)) redirect("/sem-permissao");
   // Quem pediu abriu o pedido depois que a NF chegou: apaga o aviso do sino
   await marcarNfVista(pedido, u.id, u.empresaId);
-  // Frente F, item 3: as cotações (quem vê o pedido vê a comparação; pedir e escolher, quem cota)
+  // Frente F, item 3: as cotações (quem vê os valores do pedido vê a comparação; pedir e escolher, quem cota)
   const podeCotar = podeCotarPedido(u, pedido);
   const [cotacoes, fornecedores, empresa] = await Promise.all([
-    cotacoesDoPedido(u.empresaId, pedido.id),
+    veValoresDoPedido(u, acesso) ? cotacoesDoPedido(u.empresaId, pedido.id) : null,
     podeCotar ? prisma.fornecedor.findMany({ where: { empresaId: u.empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, telefone: true, email: true } }) : [],
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, nomeFantasia: true } }),
   ]);
@@ -46,13 +46,13 @@ export default async function PedidoCompraDetalhe({ params, searchParams }: { pa
       <PageHeader title={`Pedido ${pedido.numero}`} description={`Solicitado por ${pedido.solicitante.nome}`} dica={AJUDA} backHref={pode(u.permissoes, "compras", "visualizar", u.role) ? "/compras/pedidos" : "/dashboard"} />
       <div className="card-padded">
         {/* A cotação escolhida troca o fornecedor e os preços do pedido: a chave muda e o painel recarrega com eles */}
-        <PedidoPainel key={cotacoes.cotacoes.find((c) => c.situacao === "ESCOLHIDA")?.id ?? "sem-escolha"} inicial={pedidoParaTela(pedido, u, acesso)} semNumero abrirReceber={abrirReceber} />
+        <PedidoPainel key={cotacoes?.cotacoes.find((c) => c.situacao === "ESCOLHIDA")?.id ?? "sem-escolha"} inicial={pedidoParaTela(pedido, u, acesso)} semNumero abrirReceber={abrirReceber} />
       </div>
-      <CotacoesPedido
+      {cotacoes && <CotacoesPedido
         pedidoId={pedido.id} numero={pedido.numero} empresa={empresa?.nomeFantasia || empresa?.nome || ""}
         prazo={pedido.prazoNecessario?.toISOString() ?? null} inicial={cotacoes} podeCotar={podeCotar}
         encerrado={pedidoEncerrado(pedido.status)} fornecedores={fornecedores}
-      />
+      />}
     </div>
   );
 }

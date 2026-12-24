@@ -25,6 +25,13 @@ Testes: `tests/unit/cacada-folha-pg.test.ts` (rotas reais no PostgreSQL) e `test
 - Diarista já cadastrado pode estar com 220 h gravadas. A ficha dele agora mostra a conta embaixo do campo ("10 dias × 8 h = 80 h"): apagar as horas e salvar acerta. A planilha importada de novo acerta sozinha.
 - Mês passado já fechado não muda. Se alguém entrou ou saiu perto dele, "Refazer fechamento" tira a foto certa.
 
-## Decisão para o Edione
+## Decisão do Edione
 
-**D-42. Quem é demitido no meio do mês entra na folha daquele mês?** Hoje não entra, e a hora extra lançada antes da demissão sai junto. Recomendação: entrar na foto, marcado "demitido neste mês", e vir desmarcado em Lançar no financeiro, porque o acerto dele é pago na rescisão.
+**D-42. Quem é demitido no meio do mês entra na folha daquele mês. Aprovado e feito.** Entra na foto com a marca "demitido
+neste mês" e a hora extra lançada antes, e vem desmarcado em Lançar no financeiro, porque o acerto dele é pago na rescisão.
+Hora extra com data depois da demissão é recusada. Mês já fechado só muda com "Refazer fechamento".
+
+## Decisões para o Edione
+
+- **Valor do mês de quem saiu.** Entra o salário cheio, como já acontece com quem é admitido no meio do mês. O proporcional aos dias mudaria os dois casos.
+- **Guias e benefícios.** FGTS, INSS, vale-transporte e os outros benefícios são uma conta só da empresa, que continua somando a parte de quem saiu. A linha diz quantos demitidos tem. Tirar a parte dele é ajuste à mão, no lápis.
