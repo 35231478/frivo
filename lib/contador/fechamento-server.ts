@@ -11,6 +11,7 @@
  */
 
 import type { EmpresaDoTimbre } from "@/lib/pdf/timbre";
+import { whereFalhaResolvida } from "@/lib/nfse/nota";
 import { prisma } from "@/lib/prisma";
 import type { ArquivoZip } from "@/lib/zip";
 import { lerBytes } from "@/lib/arquivos/servidor";
@@ -25,6 +26,13 @@ import { desenharRelacaoContas, FORMATOS_PLANILHA, linhasPlanilha, titulosPlanil
 import { desenharTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
 import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { gerarXlsx } from "@/lib/folha/planilha";
+import { wherePeriodo } from "@/lib/nfse/central";
+import { STATUS_VIVOS, whereMedicaoSemNota } from "@/lib/nfse/nota";
+import { diaDaReceita } from "@/lib/financeiro/competencia";
+import { ondeCompetenciaDaReceita } from "@/lib/financeiro/movimentos-server";
+import { empresaTemModulo } from "@/lib/modulos/catalogo";
+import { modulosDesligados } from "@/lib/modulos/servidor";
+import { lerPeriodo } from "@/lib/periodo";
 import { chaveDiaCivil, chaveHojeBR, periodoInstanteBR } from "@/lib/fuso";
 import { nomeDeArquivo, nomeDoComprovante, type ContagensFechamento } from "@/lib/contador/fechamento";
 
@@ -33,6 +41,21 @@ export interface CtxFechamento { empresa: EmpresaDoTimbre; geradoEm: string }
 /** A conta financeira que não é cartão de crédito (o tipo é opcional: nulo é conta comum) */
 const SEM_CARTAO = [{ tipo: null }, { tipo: { not: "CARTAO_CREDITO" } }];
 const STATUS_NFSE_SEM_FIM = ["ENVIANDO", "PROCESSANDO", "REJEITADO", "INTERROMPIDO"];
+const STATUS_NFE_SEM_FIM = ["ENVIANDO", "PROCESSANDO", "REJEITADO", "DENEGADO"];
+
+/** As NF-e de produto que valem para o contador: só as de produção (as de homologação são teste) */
+export const NFE_DO_PACOTE = (empresaId: string) => ({ empresaId, ambiente: "PRODUCAO", status: { in: ["CONCLUIDO", "CANCELADO"] }, plugnotasId: { not: null } });
+export const SELECT_NFE = { id: true, status: true, serie: true, numero: true } as const;
+
+/** As notas emitidas antes do mês e canceladas nele: no pacote do mês delas foram como autorizadas */
+export async function canceladasDepoisDoMes(empresaId: string, instante: { gte?: Date; lt?: Date }) {
+  const quando = { empresaId, ambiente: "PRODUCAO", status: "CANCELADO", plugnotasId: { not: null }, canceladaEm: instante, autorizadaEm: { lt: instante.gte } };
+  const [nfse, nfe] = await Promise.all([
+    prisma.notaFiscal.findMany({ where: quando, select: { id: true, numero: true, status: true, ambiente: true, plugnotasId: true }, orderBy: { canceladaEm: "asc" } }),
+    prisma.notaFiscalProduto.findMany({ where: quando, select: SELECT_NFE, orderBy: { canceladaEm: "asc" } }),
+  ]);
+  return { nfse, nfe };
+}
 
 /** Sem nome nem valor: quem baixou não tem a permissão Custo de pessoal */
 export const PENDENCIA_FOLHA = "Comprovantes da folha de pagamento: fora do pacote, pedem a permissão Custo de pessoal";
@@ -196,11 +219,39 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
   return { arquivos, pendencias, extratos: contas.length, comprovantes };
 }
 
+/**
+ * A receita de serviço do mês (pela competência, como na DRE) sem NFS-e. A fatura sem nota segue a regra do sino e da
+ * central (whereMedicaoSemNota). A mensalidade que o cliente pagou antes do dia de faturar não passa pela fatura: a
+ * rotina a encerra sem emitir a nota do contrato. Com a NFS-e desligada nos módulos, nada a conferir.
+ */
+async function receitasSemNota(empresaId: string, mes: string) {
+  if (!empresaTemModulo(await modulosDesligados(empresaId), "fiscal")) return { faturas: 0, mensalidades: 0 };
+  const dias = diasDoMes(mes);
+  const [ano, m] = mes.split("-").map(Number);
+  const [contas, antecipadas] = await Promise.all([
+    prisma.contaReceber.findMany({
+      // A fatura sem nota tem a cobrança ainda prevista, e ela já conta na DRE pela competência
+      where: { empresaId, excluidaEm: null, status: { not: "CANCELADO" }, medicao: { status: "PC_RECEBIDO", ...whereMedicaoSemNota() }, AND: [ondeCompetenciaDaReceita(lerPeriodo(dias))] },
+      select: { medicaoId: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, refAno: true, refMes: true },
+    }),
+    prisma.contaReceber.findMany({
+      where: {
+        empresaId, excluidaEm: null, status: { notIn: ["CANCELADO", "PREVISTO"] }, medicaoId: null, refAno: ano, refMes: m, notasFiscais: { none: { status: { in: [...STATUS_VIVOS] } } },
+        contrato: { emitirNfseAuto: true, execucoesFaturamento: { some: { refAno: ano, refMes: m, situacao: "CANCELADA" } } },
+      },
+      select: { contratoId: true }, distinct: ["contratoId"],
+    }),
+  ]);
+  return { faturas: new Set(contas.filter((c) => diaDaReceita(c).slice(0, 7) === mes).map((c) => c.medicaoId)).size, mensalidades: antecipadas.length };
+}
+
 /** As contagens do que falta no mês (a tela mostra antes de baixar; o LEIA-ME repete) */
 export async function conferenciaDoMes(empresaId: string, mes: string, agora: Date = new Date()): Promise<ContagensFechamento> {
   const dias = diasDoMes(mes);
   const instante = periodoInstanteBR(dias.de, dias.ate)!;
-  const [pagamentos, recebimentos, nfseComProblema, recebidasSemXml, contas, importadas] = await Promise.all([
+  const periodo = wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null });
+  const emTeste = { empresaId, ambiente: "HOMOLOGACAO", status: "CONCLUIDO", ...periodo };
+  const [pagamentos, recebimentos, nfseComProblema, recebidasSemXml, contas, importadas, nfeComProblema, nfseTeste, nfeTeste, depois, notaForaDoFrivo, semNota, reabriu, enviou] = await Promise.all([
     prisma.pagamentoContaPagar.findMany({
       where: { contaPagar: { empresaId }, estornadoEm: null, dataPagamento: instante },
       select: { comprovante: true, contaPagarId: true, contaPagar: { select: { categoriaId: true, _count: { select: { anexos: true } } } } },
@@ -209,10 +260,19 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
       where: { empresaId, estornadoEm: null, data: instante },
       select: { contaReceberId: true, contaReceber: { select: { categoriaId: true, categoria: true } } },
     }),
-    prisma.notaFiscal.count({ where: { empresaId, ambiente: "PRODUCAO", status: { in: STATUS_NFSE_SEM_FIM }, criadoEm: instante } }),
+    prisma.notaFiscal.count({ where: { empresaId, ambiente: "PRODUCAO", status: { in: STATUS_NFSE_SEM_FIM }, criadoEm: instante, NOT: whereFalhaResolvida() } }),
     prisma.notaRecebida.count({ where: { empresaId, ambiente: "PRODUCAO", dataEmissao: instante, xml: null } }),
     prisma.contaBancaria.findMany({ where: { empresaId, ativo: true, OR: SEM_CARTAO }, select: { id: true, nome: true, saldoInicialEm: true } }),
     prisma.extratoImportacao.findMany({ where: { empresaId }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
+    prisma.notaFiscalProduto.count({ where: { empresaId, ambiente: "PRODUCAO", status: { in: STATUS_NFE_SEM_FIM }, criadoEm: instante } }),
+    prisma.notaFiscal.count({ where: emTeste }),
+    prisma.notaFiscalProduto.count({ where: emTeste }),
+    canceladasDepoisDoMes(empresaId, instante),
+    // A nota emitida pelo Frivo grava o endereço dela no próprio sistema; a registrada à mão, não
+    prisma.medicaoNf.count({ where: { emitidaEm: instante, medicao: { empresaId, status: { not: "CANCELADA" } }, OR: [{ url: null }, { NOT: { url: { startsWith: "/api/fiscal/notas/" } } }] } }),
+    receitasSemNota(empresaId, mes),
+    prisma.financeiroFechamento.findFirst({ where: { empresaId, competencia: mes, acao: "REABRIR" }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
+    prisma.pacoteContadorEnvio.findFirst({ where: { empresaId, competencia: mes, situacao: { in: ["ENVIADO", "PARCIAL"] } }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
   ]);
 
   // Despesa paga sem comprovante: nenhum pagamento dela no mês com comprovante, e a conta sem anexo
@@ -233,6 +293,13 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     pagasSemComprovante,
     semCategoria: semCatPagar.size + semCatReceber.size,
     nfseComProblema,
+    nfeComProblema,
+    emHomologacao: nfseTeste + nfeTeste,
+    canceladasDepois: depois.nfse.length + depois.nfe.length,
+    notaForaDoFrivo,
+    faturasSemNota: semNota.faturas,
+    mensalidadesSemNota: semNota.mensalidades,
+    enviadoAntesDeReabrir: !!reabriu && !!enviou && enviou.criadoEm < reabriu.criadoEm,
     recebidasSemXml,
     naoConciliados,
     contasSemSaldoInicial: contas.filter((c) => !c.saldoInicialEm).length,

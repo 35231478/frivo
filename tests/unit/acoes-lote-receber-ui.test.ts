@@ -244,6 +244,39 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect(posts()[0].corpo).toEqual({ acao: "baixar", ids: ["cr1", "cr2", "cr6"], data: "2026-11-15", formaPagamento: null, contaBancariaId: "cb1" });
   });
 
+  it("Definir como recebido com boletos valendo: cancela um a um antes; o já pago no banco e o não cancelado ficam de fora, com o motivo", async () => {
+    const comBoleto = contas.map((c) => (["cr1", "cr4", "cr6"].includes(c.id) ? { ...c, boletoStatus: "EMITIDO" } : c));
+    respostas["DELETE /api/contas-receber/cr1/boleto"] = { status: 200, corpo: { ok: true } };
+    respostas["DELETE /api/contas-receber/cr4/boleto"] = { status: 409, corpo: { erro: "O banco informa que este boleto já foi pago. A conta foi baixada." } };
+    respostas["DELETE /api/contas-receber/cr6/boleto"] = { status: 502, corpo: { erro: "O banco não respondeu." } };
+    respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 1700, feitas: [{ id: "cr1", numero: "CR-1", detalhe: "" }, { id: "cr5", numero: "CR-5", detalhe: "" }], ignoradas: [] } };
+    await tela({ contas: comBoleto, contaPadraoId: "cb1" });
+    await marcar(["cr1", "cr4", "cr5", "cr6"]);
+    await abrirAcao("baixar");
+    expect(txt($("[data-boleto-ao-receber]"))).toContain("3 contas têm boleto emitido no banco.");
+    await clicar($("[data-confirmar-lote]"));
+    expect(chamadas.filter((c) => c.metodo === "DELETE").map((c) => c.url.split("/")[3])).toEqual(["cr1", "cr4", "cr6"]);
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0].corpo.ids).toEqual(["cr1", "cr5"]);
+    const [texto] = await avisoDoCanto();
+    expect(texto).toContain("2 contas baixadas");
+    expect(texto).toContain("2 ignoradas");
+    expect(texto).toMatch(/já paga pelo boleto no banco/i);
+    expect(texto).toMatch(/não foi cancelado no banco/i);
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("Definir como recebido com a caixinha desmarcada: lança sem mexer nos boletos", async () => {
+    respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 1000, feitas: [{ id: "cr4", numero: "CR-4", detalhe: "" }], ignoradas: [] } };
+    await tela({ contaPadraoId: "cb1" });
+    await marcar(["cr4"]);
+    await abrirAcao("baixar");
+    await clicar($("[data-cancelar-boleto-antes]"));
+    await clicar($("[data-confirmar-lote]"));
+    expect(chamadas.some((c) => c.metodo === "DELETE")).toBe(false);
+    expect(posts()[0].corpo.ids).toEqual(["cr4"]);
+  });
+
   it("Definir como em aberto: recebidas à mão entram; o pago pelo boleto e a sem recebimento ficam, com o motivo; só confirmar (como no Conta Azul); o aviso no canto", async () => {
     respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 1300, feitas: [{ id: "cr2", numero: "CR-2", detalhe: "Estorno de R$ 1.000,00: volta a faltar" }, { id: "cr5", numero: "CR-5", detalhe: "Estorno de R$ 300,00: volta a faltar" }], ignoradas: [] } };
     await tela();
@@ -288,7 +321,7 @@ describe("Ações em lote do receber (PR 7)", () => {
     await tela();
     await marcar(TODAS);
     await abrirAcao("valor");
-    expect(resumo()).toBe("2 serão alteradas, 4 ignoradas (2 recebida · 1 boleto emitido: cancele o boleto para mudar · 1 já tem recebimento: o valor não muda)");
+    expect(resumo()).toBe("2 serão alteradas, 4 ignoradas (2 recebidas · 1 boleto emitido: cancele o boleto para mudar · 1 já tem recebimento: o valor não muda)");
     await clicar($("[data-confirmar-lote]"));
     expect(erroNoCampo()).toBe("Informe o novo valor, maior que zero.");
     await digitar($("[data-valor-lote]"), "0,50");

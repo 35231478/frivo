@@ -85,7 +85,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       tipo: tipoResolvido.tipo as any,
       tipoEquipamentoId: tipoResolvido.tipoEquipamentoId,
       dataInstalacao: dataInstalacao ? new Date(dataInstalacao) : null,
-      dataFabricacao: dataFabricacao ? new Date(dataFabricacao) : null,
+      // A tela não tem este campo: sem ele no pedido, fica o que está gravado
+      ...(dataFabricacao !== undefined && { dataFabricacao: dataFabricacao ? new Date(dataFabricacao) : null }),
       garantiaInicio: garantiaInicio ? new Date(garantiaInicio) : null,
       garantiaAte: garantiaAte ? new Date(garantiaAte) : null,
     },

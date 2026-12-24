@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
@@ -9,7 +10,7 @@ import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeir
  * cliente ou fornecedor. Passar o mouse mostra os três inteiros. `extra` vai no fim da segunda linha (a origem do
  * Frivo, quando a tela quiser). `etiqueta` vai no lugar da categoria (a transferência: "Transferência de Saída").
  */
-export function ResumoLancamento({ descricao, parcela, conta, categorias, nome, etiqueta, extra, className }: {
+export function ResumoLancamento({ descricao, parcela, conta, categorias, nome, etiqueta, extra, repete, className }: {
   descricao: string;
   /** "2/3" (null = sem parcela) */
   parcela?: string | null;
@@ -21,6 +22,8 @@ export function ResumoLancamento({ descricao, parcela, conta, categorias, nome, 
   /** No lugar da etiqueta da categoria (texto) */
   etiqueta?: string | null;
   extra?: ReactNode;
+  /** O lançamento se repete: o ícone antes da descrição, como nas listas de receber e pagar */
+  repete?: boolean;
   className?: string;
 }) {
   const titulo = parcela ? `${parcela} - ${descricao}` : descricao;
@@ -29,7 +32,9 @@ export function ResumoLancamento({ descricao, parcela, conta, categorias, nome, 
   return (
     <div className={cn("min-w-0", className)} title={dica} data-resumo-lancamento>
       {/* No cartão do celular (até md) o texto quebra a linha: não há mouse para ler o resto na dica */}
-      <p className="md:truncate text-ink max-md:break-words">{titulo}</p>
+      <p className="md:truncate text-ink max-md:break-words">
+        {repete && <Repeat className="inline w-3 h-3 mr-1 align-[-1px] text-ink-muted" aria-label="Lançamento que se repete" data-repeticao />}{titulo}
+      </p>
       {(etiqueta || categoria || nome || extra) && (
         <div className="flex items-center gap-1.5 min-w-0 mt-0.5 text-[11px] max-md:flex-wrap">
           {etiqueta && <span className="shrink-0 px-1.5 py-px rounded bg-surface-alt text-ink-muted font-medium" data-etiqueta>{etiqueta}</span>}
