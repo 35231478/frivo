@@ -30,7 +30,7 @@ async function chamadoDoContato(params: Params["params"]) {
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return { resposta: semModulo };
   const p = sessao.user.permissoes;
-  if (!p?.verOS && !p?.abrirChamados) return { resposta: erro("Sem permissão para ver os chamados.", 403) };
+  if (!p?.verOS && !p?.abrirChamados) return { resposta: erro("Sem permissão para ver os chamados. Fale com a empresa.", 403) };
   const { empresaId, clienteId } = sessao.user;
   const { id } = await params;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId, clienteId, ...escopoDasOs(sessao.user) }, select: { id: true, status: true } });
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const q = req.nextUrl.searchParams;
   const envio = q.get("envio") ?? "", parte = Number(q.get("parte")), partes = Number(q.get("partes"));
-  if (!ENVIO_VALIDO.test(envio) || !Number.isInteger(parte) || !Number.isInteger(partes) || parte < 0 || partes < 1 || parte >= partes) return erro("Dados inválidos", 400);
+  if (!ENVIO_VALIDO.test(envio) || !Number.isInteger(parte) || !Number.isInteger(partes) || parte < 0 || partes < 1 || parte >= partes) return erro("Dados inválidos. Confira os campos e tente de novo.", 400);
   if (partes > VIDEO_MAX_PARTES) return erro(MSG_VIDEO_GRANDE, 413);
 
   const clientId = `${MARCA_VIDEO}${contatoId}:${os.id}:${envio}`;
@@ -124,5 +124,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     where: { id: req.nextUrl.searchParams.get("anexo") ?? "", ordemServicoId: c.os.id, clientId: { startsWith: MARCA_VIDEO } },
     select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true },
   });
-  return a ? respostaDoArquivo(c.empresaId, a, true) : erro("Vídeo não encontrado.", 404);
+  return a ? respostaDoArquivo(c.empresaId, a, true) : erro("Vídeo não encontrado. Atualize a página.", 404);
 }

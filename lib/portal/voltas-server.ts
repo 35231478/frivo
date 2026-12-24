@@ -66,7 +66,7 @@ export async function corrigirComentarioDoPortal(contato: ContatoDoPortal, osId:
     where: { id: comentarioId, ordemServicoId: osId, empresaId: contato.empresaId, ordemServico: { AND: [{ clienteId: contato.clienteId }, contato.escopo] } },
     select: { id: true, texto: true, criadoEm: true, doCliente: true, contatoClienteId: true, ordemServico: { select: { status: true } }, anexos: { select: { tamanho: true } } },
   });
-  if (!c) return falha(404, "Comentário não encontrado.");
+  if (!c) return falha(404, "Comentário não encontrado. Atualize a página.");
   if (!c.doCliente || c.contatoClienteId !== contato.id) return falha(403, MSG_COMENTARIO_DE_OUTRO);
   if (c.ordemServico.status === "CANCELADA") return falha(409, "Este chamado foi cancelado e não recebe mais respostas.");
   if (!dentroDoPrazoDoComentario(c.criadoEm, agora)) return falha(409, MSG_PRAZO_COMENTARIO);

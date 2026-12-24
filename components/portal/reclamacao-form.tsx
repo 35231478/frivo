@@ -34,7 +34,7 @@ export function ReclamacaoForm({ unidades, equipamentos, inicial }: { unidades: 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ unidadeId: unidadeId || null, equipamentoId: equipamentoId || null, descricao: descricao.trim() }),
       });
-      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao registrar a reclamação."); return; }
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível registrar a reclamação. Tente de novo."); return; }
       setEnviada(true);
     } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setEnviando(false); }
   }

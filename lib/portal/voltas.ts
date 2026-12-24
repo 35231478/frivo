@@ -9,11 +9,11 @@ export const MINUTOS_CORRIGIR_COMENTARIO = 15;
 export const MOTIVO_CANCELAR_MAX = 300;
 
 export const MSG_CHAMADO_EM_ATENDIMENTO = "O atendimento já começou. Para cancelar, fale com a empresa.";
-export const MSG_CHAMADO_ENCERRADO = "Este chamado já foi encerrado.";
+export const MSG_CHAMADO_ENCERRADO = "Este chamado já foi encerrado. Abra um novo chamado.";
 export const MSG_CHAMADO_DE_OUTRO = "Só quem abriu o chamado pode cancelar pelo portal.";
-export const MSG_PRAZO_COMENTARIO = `O prazo de ${MINUTOS_CORRIGIR_COMENTARIO} minutos para corrigir o comentário acabou.`;
+export const MSG_PRAZO_COMENTARIO = `O prazo de ${MINUTOS_CORRIGIR_COMENTARIO} minutos para corrigir o comentário acabou. Envie outro comentário.`;
 export const MSG_COMENTARIO_DE_OUTRO = "Só quem escreveu corrige o comentário.";
-export const MSG_PEDIDO_JA_CONFERIDO = "Este pedido já saiu da conferência e não pode mais ser retirado.";
+export const MSG_PEDIDO_JA_CONFERIDO = "Este pedido já foi conferido e não pode mais ser retirado. Fale com a empresa.";
 
 export interface ChamadoParaCancelar {
   origem: string; status: string; contatoOrigemId: string | null;

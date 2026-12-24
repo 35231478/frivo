@@ -33,7 +33,7 @@ export function PmocDoPortal({ planos, locaisSemPlano = [], podePedir = false, l
         <h2 className="text-sm font-semibold text-ink">PMOC</h2>
       </div>
       {planos.length === 0 ? (
-        <PrimeiraVez compacto frase="Nenhum plano de manutenção (PMOC) publicado para os seus locais." data-pmoc-vazio />
+        <PrimeiraVez compacto frase="Nenhum plano de manutenção (PMOC) publicado para os locais deste acesso." data-pmoc-vazio />
       ) : (
         <div className="divide-y divide-surface-linha">{planos.map((p) => (planos.length > PLANOS_ABERTOS ? <PlanoRecolhido key={p.id} p={p} podePedir={podePedir} local={local} /> : <CartaoPlano key={p.id} p={p} podePedir={podePedir} local={local} />))}</div>
       )}

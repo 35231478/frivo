@@ -27,7 +27,7 @@ const MAX_CORPO_CHAMADO_QR = 6 * 1024 * 1024;
 const chamadoSchema = z.object({
   tipo: z.enum(["CHAMADO", "ORCAMENTO"]).default("CHAMADO"),
   nome: z.string().min(2, "Informe seu nome").max(120),
-  email: z.string().email("E-mail inválido").max(160).optional().or(z.literal("")),
+  email: z.string().email("E-mail inválido: confira o endereço.").max(160).optional().or(z.literal("")),
   telefone: z.string().max(20).optional().or(z.literal("")),
   descricao: z.string().min(5, "Descreva o problema (mín. 5 caracteres)").max(2000),
   // Fotos no mesmo formato do chamado do portal (C2): data URL já reduzida no navegador
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   });
   // Inativo ou CANCELADO (etiqueta perdida/danificada) não abre chamado
   if (!qrcode || !qrcode.equipamento || !qrUtilizavel(qrcode)) {
-    return NextResponse.json({ erro: "QR Code inválido ou não vinculado a um equipamento." }, { status: 404 });
+    return NextResponse.json({ erro: "QR Code sem equipamento. Fale com a empresa." }, { status: 404 });
   }
   const equip = qrcode.equipamento;
   const empresaId = equip.empresaId;
@@ -93,10 +93,10 @@ export async function POST(req: NextRequest, { params }: Params) {
   // Gating por tipo, conforme configurações
   if (d.tipo === "ORCAMENTO") {
     if (!cfg.botaoOrcamento || (cfg.orcamentoSomenteLogado && !logado)) {
-      return NextResponse.json({ erro: "Solicitação de orçamento pública não está disponível." }, { status: 403 });
+      return NextResponse.json({ erro: "A empresa não recebe pedido de orçamento por aqui. Fale com a empresa." }, { status: 403 });
     }
   } else if (!cfg.botaoChamado || (cfg.chamadoSomenteLogado && !logado)) {
-    return NextResponse.json({ erro: "Abertura de chamado pública não está disponível." }, { status: 403 });
+    return NextResponse.json({ erro: "A empresa não recebe chamado por aqui. Fale com a empresa." }, { status: 403 });
   }
 
   // SEG-14: sem login, no máximo CHAMADO_QR_ETIQUETA chamados por etiqueta em 24 horas (só o chamado criado conta)

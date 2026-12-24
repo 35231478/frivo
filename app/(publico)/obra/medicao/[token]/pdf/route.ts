@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   const op = lerOpcoesDiario(o, token);
   const diario = op.diario && o ? { anotacoes: op.anotacoes, srcFoto: (f: { id: string }) => `${url.origin}${caminhoFotoClienteDiario(f.id, { medicao: token }, o)}` } : null;
   const b = await carregarBoletim({ token }, url.origin, new Date(), { diario });
-  if (!b) return NextResponse.json({ erro: "Medição não encontrada." }, { status: 404 });
+  if (!b) return NextResponse.json({ erro: "Medição não encontrada. Confira o link com a empresa." }, { status: 404 });
   if (medicaoCancelada(b.situacao)) return respostaPdfIndisponivel(req, "cancelado", () => empresaDoToken("medicaoObra", token));
   if (await medicaoObraVencidaNoLink(token)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("medicaoObra", token));
   return respostaPdfArquivo(await gerarPdfBoletim(b), !url.searchParams.get("baixar"));

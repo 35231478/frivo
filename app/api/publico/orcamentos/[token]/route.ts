@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
     },
   });
 
-  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (orcamento.status === "CANCELADO") {
     return NextResponse.json({ erro: "Orçamento cancelado" }, { status: 410 });
   }

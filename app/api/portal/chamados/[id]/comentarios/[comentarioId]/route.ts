@@ -16,7 +16,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
   const p = sessao.user.permissoes;
-  if (!p?.verOS && !p?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para responder nos chamados." }, { status: 403 });
+  if (!p?.verOS && !p?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para responder nos chamados. Fale com a empresa." }, { status: 403 });
   const { id: contatoId, empresaId, clienteId } = sessao.user;
   // A correção avisa a empresa: conta no mesmo limite das respostas (SEG-29)
   const bloqueio = await conferirBloqueio("PORTAL_COMENTARIO", { usuarioId: contatoId });

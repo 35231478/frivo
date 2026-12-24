@@ -15,10 +15,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const { token } = await params;
   const body = await req.json().catch(() => null);
   const parsed = aprovacaoPublicaSchema.safeParse(body);
-  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Dados da assinatura inválidos");
+  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Faltam dados da assinatura. Confira o nome, o CPF e a assinatura.");
   if (!cpfValido(parsed.data.cpf)) return NextResponse.json({ erro: "Informe um CPF válido.", campos: { cpf: "Informe um CPF válido." } }, { status: 400 });
   const pedido = await pedidoPeloToken(token);
-  if (!pedido) return NextResponse.json({ erro: "Link indisponível." }, { status: 404 });
+  if (!pedido) return NextResponse.json({ erro: "Link indisponível. Peça um novo link a quem enviou." }, { status: 404 });
   if (linkVencido([pedido.enviadoEm]) && !(await abreSemValidade(pedido))) return NextResponse.json({ erro: MSG_LINK_VENCIDO }, { status: 410 });
   try {
     const r = await assinarPlanos(token, {

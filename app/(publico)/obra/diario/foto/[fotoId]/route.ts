@@ -7,7 +7,7 @@ import { medicaoObraVencidaNoLink, relatorioObraVencidoNoLink } from "@/lib/publ
 import { respostaFotoClienteDiario } from "@/lib/projetos/diario-server";
 
 const TOKEN = /^[A-Za-z0-9_-]{20,80}$/;
-const naoEncontrada = () => NextResponse.json({ erro: "Foto não encontrada." }, { status: 404 });
+const naoEncontrada = () => NextResponse.json({ erro: "Foto não encontrada. Confira o link com a empresa." }, { status: 404 });
 
 /**
  * GET ?r=<token do relatório> | ?m=<token da medição>, &o=<opções assinadas> — a foto do diário de obra pelo link do

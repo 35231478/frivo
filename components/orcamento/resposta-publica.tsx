@@ -45,7 +45,7 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
         if (foiRespondido(e)) mostrarResultado(); // a resposta de antes se perdeu: a página mostra o que vale
-        setErro(e.erro ?? "Não foi possível registrar o pedido de ajuste.");
+        setErro(e.erro ?? "Não foi possível registrar o pedido de ajuste. Confira a internet e envie de novo.");
         return;
       }
       mostrarResultado();
@@ -106,7 +106,7 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
         if (foiRespondido(e)) mostrarResultado(); // a resposta de antes se perdeu: a página mostra o que vale
-        setErro(e.erro ?? "Não foi possível registrar a recusa.");
+        setErro(e.erro ?? "Não foi possível registrar a recusa. Confira a internet e envie de novo.");
         return;
       }
       mostrarResultado();

@@ -225,7 +225,7 @@ export function htmlRenovacao(d: DadosRenovacao): string {
 
 /** A mensagem pronta do WhatsApp (o mesmo conteúdo, em texto) */
 export function textoWhatsappRenovacao(d: DadosRenovacao): string {
-  const cab = `Olá${d.rtNome ? `, ${d.rtNome}` : ""}! A ART ${numeroArt(d.artNumero)}${d.origem === "ITEM_MULTIPLA" ? " (item de ART múltipla)" : ""} ${textoDias(d.dias)}${d.artTermino ? ` (término ${d.artTermino})` : ""}. Precisamos da renovação.`;
+  const cab = `Olá${d.rtNome ? `, ${d.rtNome}` : ""}. A ART ${numeroArt(d.artNumero)}${d.origem === "ITEM_MULTIPLA" ? " (item de ART múltipla)" : ""} ${textoDias(d.dias)}${d.artTermino ? ` (término ${d.artTermino})` : ""}. É preciso renovar.`;
   const contrato = d.aguardandoContrato ? "\n\n*Aguardando renovação do contrato*: a vigência ainda não está confirmada." : "";
   const corpo = linhasRenovacao(d).map((x) => `*${x.rotulo}:* ${x.valor}`).join("\n");
   return `${cab}${contrato}\n\n${corpo}\n\nEnvie a ART nova (PDF, número, início e término) por este link, válido até ${d.validadeLink}:\n${d.link}\n\n${d.empresaNome}`;

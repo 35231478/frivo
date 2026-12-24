@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId, "equipamentos");
   if (semModulo) return semModulo;
-  if (!sessao.user.permissoes?.verEquipamentos) return NextResponse.json({ erro: "Sem permissão para ver os equipamentos." }, { status: 403 });
+  if (!sessao.user.permissoes?.verEquipamentos) return NextResponse.json({ erro: "Sem permissão para ver os equipamentos. Fale com a empresa." }, { status: 403 });
   const { empresaId, clienteId } = sessao.user;
   const naoAchou = NextResponse.json({ erro: "Sem foto" }, { status: 404 });
   if (!(await atencaoNoPortal(empresaId))) return naoAchou;

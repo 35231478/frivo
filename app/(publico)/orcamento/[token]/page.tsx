@@ -113,14 +113,14 @@ export default async function OrcamentoPublicoPage({
             <StatusAviso
               tipo="erro"
               titulo="Orçamento cancelado"
-              mensagem="Este orçamento foi cancelado pela empresa e não pode mais ser aprovado."
+              mensagem="Este orçamento foi cancelado. Para uma nova proposta, fale com a empresa."
             />
           )}
           {expirado && (
             <StatusAviso
               tipo="atencao"
               titulo="Orçamento vencido"
-              mensagem={`Válido até ${formatarData(orcamento.validadeEm)}. Entre em contato com a empresa para uma nova proposta.`}
+              mensagem={`Válido até ${formatarData(orcamento.validadeEm)}. Para uma nova proposta, fale com a empresa.`}
             />
           )}
           {aprovado && (
@@ -171,7 +171,7 @@ export default async function OrcamentoPublicoPage({
                 {LABELS_STATUS_ORCAMENTO[orcamento.status]}
               </span>
               <p className="text-sm text-ink-muted">
-                Este orçamento ainda não foi enviado pela empresa.
+                Este orçamento ainda não foi enviado. Fale com a empresa.
               </p>
             </div>
           )}

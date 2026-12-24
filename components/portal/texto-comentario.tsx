@@ -23,7 +23,7 @@ export function TextoComentario({ osId, id, texto, podeCorrigir }: { osId: strin
       setRascunho(null);
       router.refresh();
     } catch {
-      setErro("Sem conexão. A correção não foi salva.");
+      setErro("Sem conexão: a correção não foi salva. Tente de novo.");
     } finally {
       setSalvando(false);
     }

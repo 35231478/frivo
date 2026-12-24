@@ -19,7 +19,7 @@ export async function guardaPortalDocumentos(
   const sessao = await getPortalSession({ comTroca: true });
   if (!sessao?.user) return { resposta: NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
   if (sessao.user.trocarSenha) return { resposta: NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 }) };
-  if (!sessao.user.permissoes?.verDocumentos) return { resposta: NextResponse.json({ erro: "Sem permissão para ver os documentos." }, { status: 403 }) };
+  if (!sessao.user.permissoes?.verDocumentos) return { resposta: NextResponse.json({ erro: "Sem permissão para ver os documentos. Fale com a empresa." }, { status: 403 }) };
   // Loja de Módulos: o portal e o módulo da rota (o PMOC para as rotas do plano) ligados na empresa do contato
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId, modulo);
   if (semModulo) return { resposta: semModulo };
