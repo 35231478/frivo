@@ -62,7 +62,7 @@ import { PERIODICIDADES_COBRANCA, PRAZO_PADRAO_DIAS, passoCobranca, repeticaoDoP
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
-import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, mesesDoPeriodo } from "@/lib/orcamentos/recorrencia";
 import { DICA_CLIENTE_TRAVADO, DICA_INICIO_TRAVADO } from "@/lib/contratos/edicao";
 import { vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
@@ -118,6 +118,8 @@ export interface ContratoNaVenda {
   itens: ItemTabela[];
   onItens: React.Dispatch<React.SetStateAction<ItemTabela[]>>;
   venda: VendaNaTela;
+  /** Mandar antes ao cliente, como proposta (Opções avançadas); ausente = quem só cria contratos */
+  onProposta?: () => void;
 }
 
 interface ContratoFormProps {
@@ -175,6 +177,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // Editar só a próxima cobrança: a tela mostra só os itens e o valor dela (o contrato fica como está)
   const soProxima = isEditing && aplicar === "PROXIMA" && !!proximaParcela;
   const versaoAberta = useRef(versao);
+  // Gravou: a tela só troca quando a página do contrato chega. Até lá o Salvar fica travado (o número é automático: outro
+  // clique criava um segundo contrato)
+  const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
   // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
   const daLicitacao = isEditing || doOrcamento ? null : daLicitacaoProp ?? null;
@@ -536,7 +541,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     inicio: dataInicioVal, fim: dataFimVal, ...repeticao, diaFaturamento: diaFaturamentoVal, tipoVencimento: tipoVencimentoVal,
     diasAposVencimento: diasAposVal, diaFixoMes: diaFixoVal, diaVencimento: base?.diaVencimento ?? null, ajusteFinsDeSemana: watch("ajusteFinsDeSemana"),
     primeiroVencimento: (watch("primeiroVencimento") as string) || null,
-  }, { hoje, quantidade: 4, diaCliente: enderecoCliente?.end.diaFaturamento ?? null, aPartirDe: isEditing ? hoje : null });
+  }, { hoje, quantidade: 4, diaCliente: enderecoCliente?.end.diaFaturamento ?? null, aPartirDe: isEditing ? hoje : null, doMesAtual: !isEditing });
   const primeiraVenda = dataPrimeiraVenda(dataInicioVal, diaFaturamentoVal ? Number(diaFaturamentoVal) : null);
   const venceAntes = !isEditing && !!vencimentos[0] && !!primeiraVenda && vencimentos[0] < primeiraVenda
     || isEditing && vencimentoFixoAntesDaGeracao(tipoVencimentoVal, diaFixoVal, diaFaturamentoVal);
@@ -548,6 +553,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   }
 
   async function onSubmit(data: ContratoInput, escolhido?: AplicarValor) {
+    if (!comecar()) return;
+    try { await gravar(data, escolhido); } finally { terminar(); }
+  }
+  async function gravar(data: ContratoInput, escolhido?: AplicarValor) {
     erros.limparTudo(); setErroPrazos("");
     // Prazo de atendimento: confere antes de enviar (a mesma regra que o servidor aplica)
     const prazos = regrasAtendimentoSchema.safeParse(prazosDoFormulario(prazosAtendimento));
@@ -617,10 +626,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
         setPerguntaValor(null);
         return;
       }
+      // Trava o Salvar até a tela sair; e sem isto, "Sair sem salvar?" perguntava depois de salvar (FX-17)
+      vaiSair();
       const saved = await res.json().catch(() => ({}));
       if (saved?.versao) versaoAberta.current = saved.versao;
-      // FX-17: o botão Salvar não é o envio do formulário; sem isto, "Sair sem salvar?" perguntava depois de salvar
-      marcarFormularioSalvo();
       // Anotações 02/12: "Salvar" volta para a VISUALIZAÇÃO do contrato (o criado também)
       const id = isEditing ? initialData!.id : saved?.id;
       setPerguntaValor(null);
@@ -657,7 +666,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     <ProximoReajuste
       c={{ itens: itensContrato, desconto, status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
       decididos={(initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
-      comSugestao={isEditing} podeDecidir={podePerm("contratos", "editar")}
+      podeDecidir={isEditing && podePerm("contratos", "editar")}
     />
   );
 
@@ -867,9 +876,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             </FormField>
           </FormGrid>
           <p className="text-sm text-ink-muted" data-vencimentos={vencimentos.join(",")}>
-            {vencimentos.length === 0 ? "Escolha a data de início para ver os vencimentos." : (<>
+            {vencimentos.length === 0 ? (dataInicioVal ? "Nenhuma cobrança do mês atual em diante." : "Escolha a data de início para ver os vencimentos.") : (<>
               {isEditing ? "Próximo vencimento" : "Primeiro vencimento"}: <strong className="text-ink">{formatarData(vencimentos[0])}</strong>
-              {vencimentos.length > 1 && <>. Depois: {vencimentos.slice(1).map((v) => formatarData(v)).join(", ")}{cobrancasNaVigencia == null || cobrancasNaVigencia > vencimentos.length ? "…" : ""}</>}
+              {vencimentos.length > 1 && <>. Depois: {vencimentos.slice(1).map((v) => formatarData(v)).join(", ")}{!dataFimVal || (vencimentos.length === 4 && (cobrancasNaVigencia ?? 0) > 4) ? "…" : ""}</>}
             </>)}
           </p>
           {venceAntes && (
@@ -1231,13 +1240,16 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </FormField>
         </FormGrid>
         {!isEditing && (
-          <div className="rounded-lg border border-surface-border px-3" data-aguardar-assinatura>
+          <div className="divide-y divide-surface-border rounded-lg border border-surface-border px-3" data-aguardar-assinatura>
             <ToggleSwitch
               label="Aguardar a assinatura"
               description="As cobranças começam quando o contrato for ativado."
               checked={statusVal === "AGUARDANDO_ASSINATURA"}
               onChange={(v) => setValue("status", v ? "AGUARDANDO_ASSINATURA" : "ATIVO", { shouldDirty: true })}
             />
+            {naVenda?.onProposta && (
+              <ToggleSwitch label="Mandar antes como proposta" description="Vai ao cliente como orçamento e vira contrato quando for aprovado." checked={false} onChange={naVenda.onProposta} />
+            )}
           </div>
         )}
         <div className="space-y-2" data-faturamento-adicionais>
@@ -1331,7 +1343,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           <RodapeTelaCheia>
             <div className="flex items-center justify-between gap-3" data-botoes-contrato="rodape">
               <SairDaTela aoSairFora={() => router.push(isEditing ? `/contratos/${initialData!.id}` : "/contratos")} />
-              <Button type="submit" form={idForm} loading={isSubmitting} data-salvar-contrato>Salvar</Button>
+              <Button type="submit" form={idForm} loading={isSubmitting || salvando} data-salvar-contrato>Salvar</Button>
             </div>
           </RodapeTelaCheia>
         </form>

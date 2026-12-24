@@ -1,5 +1,6 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
+import { fotoDoEscritorio } from "@/lib/veiculos/checklist-foto";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { itensDoModeloVeiculo, itensDosChecklistsVeiculo } from "@/lib/formularios/veiculo-novo";
@@ -95,6 +96,13 @@ export async function POST(req: NextRequest) {
   const porId = new Map(doModelo.map((i) => [i.id, i]));
   if (itemIds.some((id) => !porId.has(id))) return NextResponse.json({ erro: "Item de checklist inválido. Atualize a página e tente de novo." }, { status: 400 });
 
+  const fotos: (string | null)[] = [];
+  for (const i of itens) {
+    const f = fotoDoEscritorio(i.foto);
+    if (!f.ok) return NextResponse.json({ erro: f.erro }, { status: 400 });
+    fotos.push(f.foto);
+  }
+
   // Como na edição (PUT) e no app do técnico: obrigatórios e alertas conferidos aqui, não confiados à tela
   const respostas = Object.fromEntries(itens.map((i) => [i.itemTemplateId, { valor: i.valor ?? null, foto: i.foto ?? null }]));
   const faltando = primeiroObrigatorioFaltando(doModelo, respostas);
@@ -115,7 +123,7 @@ export async function POST(req: NextRequest) {
         create: itens.map((i, n) => ({
           itemTemplateId: i.itemTemplateId,
           valor: i.valor || null,
-          foto: i.foto || null,
+          foto: fotos[n],
           alerta: alertas[n],
         })),
       },

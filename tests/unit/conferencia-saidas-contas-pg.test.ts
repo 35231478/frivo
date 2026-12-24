@@ -11,6 +11,8 @@ import { permissoesTotais } from "@/lib/permissoes";
 import { URL_PG, bancoDeTeste } from "../util/modulos-pg";
 
 const sessao = vi.hoisted(() => ({ atual: null as any, portal: null as any }));
+// O dia da semana e a hora do teste não mudam o que sai
+vi.mock("@/lib/mensagens/horario", async (real) => ({ ...(await real<typeof import("@/lib/mensagens/horario")>()), diaDaSemanaBR: () => 3, diaDeMensagem: () => true, horarioDeMensagem: () => true }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => sessao.portal) }));
 vi.mock("@/lib/portal-server", async (orig) => ({

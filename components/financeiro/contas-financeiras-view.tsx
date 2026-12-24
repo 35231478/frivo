@@ -1,5 +1,6 @@
 "use client";
 
+import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -312,7 +313,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
           <div className="border border-surface-border rounded-lg">
             {busca.trim()
               ? <SemResultado busca={busca.trim()} onLimpar={() => setBusca("")} />
-              : <PrimeiraVez frase={aba === "ativas" ? "Nenhuma conta cadastrada." : "Nenhuma conta inativa."}
+              : <PrimeiraVez frase={aba === "ativas" ? fraseVazia("conta", { feminino: true, inativos: inativas.length }) : "Nenhuma conta inativa."}
                   acao={podeEditar && aba === "ativas" && <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} />} />}
           </div>
         ) : (

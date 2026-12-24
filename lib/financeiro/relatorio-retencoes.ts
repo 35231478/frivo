@@ -2,6 +2,9 @@ import type { FormatoTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { RETENCOES, type ChaveRetencao, type LinhaRetencao } from "@/lib/financeiro/retencoes";
 import type { CategoriaDre, MovimentoDre } from "@/lib/financeiro/dre";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
+import type { Base } from "@/lib/relatorios/fontes";
+import { filtrosEmTexto, type FiltroMontado } from "@/lib/relatorios/montador";
 import { GRUPOS_SITUACAO, type GrupoSituacao } from "@/lib/nfse/central";
 
 /**
@@ -128,12 +131,16 @@ export function lerMesRetencoes(v: string | undefined | null): number | null {
   const n = Number(v);
   return /^\d{1,2}$/.test(v ?? "") && n >= 1 && n <= 12 ? n : null;
 }
-type ParamsRetencoes = { ano: number; mes?: number | null; situacao?: string | null; cliente?: string | null };
+/** Sem escolha em "Filtrar período por", a competência (a data da DRE) */
+export const BASE_RETENCOES = "competencia" as const;
+type ParamsRetencoes = { ano: number; mes?: number | null; situacao?: string | null; cliente?: string | null; base?: string | null; filtros?: Record<string, string | null> };
 function queryRetencoes(p: ParamsRetencoes) {
   const q = new URLSearchParams({ ano: String(p.ano) });
   if (p.mes) q.set("mes", String(p.mes));
   if (p.situacao) q.set("situacao", p.situacao);
   if (p.cliente) q.set("cliente", p.cliente);
+  if (p.base && p.base !== BASE_RETENCOES) q.set("base", p.base);
+  for (const [k, v] of Object.entries(p.filtros ?? {})) if (v) q.set(k, v);
   return q.toString();
 }
 export const hrefRetencoes = (p: ParamsRetencoes) => `${URL_RETENCOES}?${queryRetencoes(p)}`;
@@ -225,11 +232,11 @@ export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas
 }
 
 /** As mesmas abas como relatório em tabela: o PDF e o CSV */
-export function tabelaRetencoes(r: RelatorioRetencoes): RelatorioTabela {
+export function tabelaRetencoes(r: RelatorioRetencoes & { base?: Base; filtros?: readonly FiltroMontado[] }): RelatorioTabela {
   const situacao = SITUACOES_RETENCAO.find((s) => s.id === r.filtro.situacao)?.rotulo, cliente = r.clientes.find((c) => c.id === r.filtro.cliente)?.nome;
   return {
     titulo: TITULO_RETENCOES, arquivo: nomeArquivoRetencoes(r.ano, r.mes).replace(/\.xlsx$/, ""),
-    filtros: [`Período: ${r.mes ? `${MESES_RETENCOES[r.mes - 1]} de ${r.ano}` : r.ano}`, `Situação da nota: ${situacao ?? "Todas"}`, `Cliente: ${cliente ?? "Todos"}`],
+    filtros: [`Período: ${r.mes ? `${MESES_RETENCOES[r.mes - 1]} de ${r.ano}` : r.ano}`, `Situação da nota: ${situacao ?? "Todas"}`, `Cliente: ${cliente ?? "Todos"}`, ...(r.base && r.base !== BASE_RETENCOES ? [`Período por: ${ROTULO_BASE[r.base]}`] : []), ...filtrosEmTexto(r.filtros ?? [])],
     secoes: planilhaRetencoes(r).map((aba) => ({
       titulo: aba.nome, larguraPrimeiraPdf: aba.nome === "Notas" ? 60 : 110,
       colunas: aba.linhas[0].map((t, i) => ({ titulo: String(t), largura: aba.larguras[i], tipo: aba.formatos[i] === "valor" ? "valor" as const : t === "Lançamentos" ? "numero" as const : "texto" as const })),
