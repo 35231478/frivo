@@ -401,7 +401,7 @@ export function EditarOs({
         )}
 
         {/* 8. Observações */}
-        <FormField label="Observações">
+        <FormField label="Observações" dica="Aparece no relatório que o cliente recebe.">
           <Textarea value={form.observacoes} onChange={(e) => upd("observacoes", e.target.value)} rows={2} disabled={travado} data-observacoes-os />
         </FormField>
 
