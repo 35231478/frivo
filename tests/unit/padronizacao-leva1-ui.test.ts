@@ -767,7 +767,7 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     expect(cartao.querySelector(`[data-cadastro='${entidade}']`)).not.toBeNull();
     // o padrão de lista: abas, busca e Novo
     expect($$("[role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["ativos", "inativos", "todos"]);
-    expect(cartao.querySelector("input[placeholder^='Pesquisar ']")).not.toBeNull();
+    expect(cartao.querySelector("input[aria-label^='Pesquisar ']")).not.toBeNull();
     expect(txt($("[data-acao='novo-cadastro']"))).toMatch(/^Nov[oa] /);
     for (const p of tela.querySelectorAll("p")) if (!p.closest("[role='tooltip']")) expect(txt(p).length, txt(p)).toBeLessThan(110);
     // largura: nenhuma tela mais estreita que as outras
@@ -805,7 +805,7 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     // A barra das outras listas: situação (Ativas / Inativas / Todas), busca e os botões à direita; embaixo, as abas de tipo
     expect($$("[data-barra-categorias] [role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["ativas", "inativas", "todas"]);
     expect($$("[data-abas-em-bloco] [role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["RECEITA", "DESPESA", "CLASSIFICAR"]);
-    expect(cartao.querySelector("input[placeholder^='Pesquisar ']")).not.toBeNull();
+    expect(cartao.querySelector("input[aria-label^='Pesquisar ']")).not.toBeNull();
     expect(txt(cartao)).toContain("3.01 Receitas de serviços");
     expect($("[data-cadastrar]")).not.toBeNull();
     for (const n of tela.querySelectorAll("p")) if (!n.closest("[role='tooltip']")) expect(txt(n).length, txt(n)).toBeLessThan(110);

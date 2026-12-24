@@ -80,7 +80,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
         novo={podeLancar ? <NovaMovimentacao veCusto={veCusto} /> : null} />
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da movimentação." />}
-        busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar produto ou observação no período selecionado" />}
+        busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar produto ou observação no período selecionado" />}
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "produto", label: "Produto", params: ["produto"], etiqueta: () => textoEtiqueta("Produto", linhas[0]?.produto), render: () => <SeletorCadastro entidade="produtos" valor={produtoId} vazio="Todos os produtos" semCriar onChange={(v) => navegar({ produto: v || null, pagina: null })} /> },

@@ -103,7 +103,7 @@ function Filtros({ periodo, compradores }: Pick<ListaComprasProps, "periodo" | "
   return (
     <BarraFiltros
       periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da compra. O pedido recorrente aparece enquanto a repetição vale." />}
-      busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
+      busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
       paramBusca="q" navegar={navegar}
       filtros={[
         seletor("tipo", "Tipo", "Produto e serviço", TIPOS),

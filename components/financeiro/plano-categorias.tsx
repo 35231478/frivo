@@ -11,6 +11,7 @@ import { BuscaSelect } from "@/components/ui/busca-select";
 import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
+import { CaixaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { Dica } from "@/components/ui/dica";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -151,14 +152,16 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
   return (
     <div className="space-y-4" data-plano-categorias>
       {/* A barra das listas de Configurações: situação (com o número), busca e os botões à direita, o principal por último */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3" data-barra-categorias>
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3" data-barra-categorias>
         {aba !== "CLASSIFICAR" && (
           <div className="flex items-center gap-1.5 w-full sm:w-auto">
             <AbasSituacao abas={SITUACOES} valor={situacao} contagem={contagem} onChange={setSituacao} rotulo="Situação das categorias" />
           </div>
         )}
-        <div className="flex-1 sm:min-w-[240px] sm:max-w-sm" data-busca-categorias>
-          <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar categorias…" rotulo="Pesquisar categorias pelo nome ou pelo número do grupo" />
+        <div className="contents" data-busca-categorias>
+        <CaixaPesquisa>
+          <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar categorias pelo nome ou pelo número do grupo" />
+        </CaixaPesquisa>
         </div>
         <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:ml-auto shrink-0">
           <BaixarPlanilha entidade="categorias-financeiras" className="flex-1 sm:flex-none" />

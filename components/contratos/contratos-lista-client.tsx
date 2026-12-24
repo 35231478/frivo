@@ -29,6 +29,7 @@ import { InputData } from "@/components/ui/input-data";
 import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
@@ -157,7 +158,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
 
   const campoBusca = (atalho = true) => (
     <CampoBusca
-      valor={buscaLocal} onChange={setBuscaLocal} placeholder="Pesquisar contratos" rotulo="Pesquisar por número ou cliente"
+      valor={buscaLocal} onChange={setBuscaLocal} placeholder="Pesquisar" rotulo="Pesquisar por número ou cliente"
       sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente} atalho={atalho}
     />
   );
@@ -179,11 +180,11 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       <div data-topo-contratos>
       <CabecalhoLista
         titulo="Contratos" ajuda={<Dica texto={AJUDA} rotulo="Contratos" lado="direita" />} total={total} carregando={pendente}
-        busca={campoBusca()}
-        filtros={<><BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} /><BotoesTopo botoes={[imprimir]} /></>}
+        filtros={<BotoesTopo botoes={[imprimir]} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={[imprimir]} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo contrato" href="/contratos/novo" dados={{ "data-novo-contrato": "" }} /> : null}
       />
+      <LinhaPesquisa className="mt-3" busca={campoBusca()} maisFiltros={<BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} />} />
       </div>
       <BarraPresa filtros="[data-topo-contratos]" busca={campoBusca(false)} periodo={null}
         paginas={<PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={setParams} alta />} />

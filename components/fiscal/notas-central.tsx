@@ -171,7 +171,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       <div className="print:hidden">
       <BarraFiltros
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => textoEtiqueta("Situação", ROTULO_SITUACAO[filtros.situacao as SituacaoCentral]), render: () => (

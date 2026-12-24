@@ -14,10 +14,11 @@ import { ABAS_PERFIL, PARAM_SITUACAO, hrefNovoCadastro, situacaoDaLista, type Ab
 import { cn, formatarData } from "@/lib/utils";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
-import { BotaoNovo, BotoesTopo, CabecalhoLista, LinhaComFiltros, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
+import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { FiltroMarcadores, nomesEscolhidos } from "@/components/listagem/marcadores-lista";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
@@ -159,15 +160,9 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={acoesDosBotoes(botoes)} />}
         novo={podeNovoCadastro ? <BotaoNovo rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} dados={{ "data-novo-cliente": "" }} /> : null}
       />
-      <LinhaComFiltros>
-      <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between md:gap-4 print:hidden">
-        {abas.length > 1 ? <AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} /> : <span />}
-        <div className="flex items-center gap-2 md:pb-1" data-linha-pesquisa>
-          <div className="flex-1 min-w-0 md:w-72 md:flex-none"><BuscaUrl lista="clientes" placeholder="Pesquisar cadastros" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" /></div>
-          <MaisFiltros filtros={filtros} navegar={navegar} />
-        </div>
-      </div>
-      </LinhaComFiltros>
+      {abas.length > 1 && <div className="print:hidden"><AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} /></div>}
+      <LinhaPesquisa busca={<BuscaUrl lista="clientes" placeholder="Pesquisar" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" />}
+        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />} />
       <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} onLimpar={limpar} />
       <FaixaQuantidade rotuloAcessivel="Situação dos cadastros" ativa={situacaoDaLista(sp.get("inativos"))}
         onEscolher={(id) => navegar({ inativos: PARAM_SITUACAO[id as SituacaoCadastro], pagina: null })}

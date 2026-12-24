@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LayoutGrid, Loader2, Rows3, Search, SearchX, X,
   type LucideIcon,
@@ -124,6 +124,9 @@ export function AlternarVisao({ visao, onTrocar }: { visao: Visao; onTrocar: (v:
   );
 }
 
+/** Nas telas do financeiro e do comercial (CaixaPesquisa, components/listagem/linha-pesquisa) a lupa é um botão à direita */
+export const LupaEmBotao = createContext(false);
+
 /**
  * Campo de busca das listas: lupa, "x" para limpar, atalho "/" (desktop) e — se a tela passar
  * `sugerir` — uma sugestão compacta com as ~5 que mais combinam (não um dropdown gigante).
@@ -149,7 +152,7 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
   // a outra pesquisa da tela) vale
   const [rascunho, setRascunho] = useState(valor);
   useEffect(() => { setRascunho(valor); }, [valor]);
-  const texto = aoConfirmar ? rascunho : valor, comLupa = botaoLupa || aoConfirmar;
+  const texto = aoConfirmar ? rascunho : valor, lupaDaTela = useContext(LupaEmBotao), comLupa = botaoLupa || aoConfirmar || lupaDaTela;
   const pesquisar = () => { if (rascunho !== valor) onChange(rascunho); };
 
   // Atalho "/": foca a busca (fora de campos de texto)

@@ -2,12 +2,10 @@
 
 import { useSearchParams } from "next/navigation";
 import { ClipboardCheck, Clock } from "lucide-react";
-import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { useListaUrl } from "@/components/listagem/lista-url";
 import { ContadoresLista } from "@/components/listagem/filtros-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import type { CARDS_PERIODO_ORCAMENTOS } from "@/lib/listas/filtros";
-import { SeletorNegociacao } from "@/components/orcamento/seletor-negociacao";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { DICA_FILTRO_ORCAMENTO } from "@/lib/orcamentos/pendencia";
 import { DICA_FILTRO_AGUARDANDO } from "@/lib/pedido-cliente/regra";
@@ -29,27 +27,21 @@ export const ROTULO_CARD_ORCAMENTOS: Record<string, string> = {
 };
 
 /**
- * A faixa da tabela de Orçamentos: o período (pela DATA do orçamento ou da venda: mês com ‹ ›, intervalo ou todo o período),
- * Todos/Vendas/Orçamentos e os atalhos "Vistorias sem orçamento" (as OS que esperam orçamento, de qualquer período) e
- * "Aguardando pedido", quando a empresa usa. A lista é do servidor: isto só mexe na URL.
+ * Os atalhos no fim da linha dos filtros de Orçamentos: "Vistorias sem orçamento" (as OS que esperam orçamento, de
+ * qualquer período) e "Aguardando pedido", quando a empresa usa. A lista é do servidor: isto só mexe na URL.
  */
-export function FaixaOrcamentos({ periodo, resumoPedido = null, vistorias = null, vendoVistorias = false }: {
-  periodo: PeriodoTela;
+export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, vendoVistorias = false }: {
   /** O atalho "Aguardando pedido" (contagem e R$); null = a empresa não tem cliente que exige pedido */
   resumoPedido?: { quantidade: number; total: number } | null;
   /** Quantas OS esperam orçamento; null = a pessoa não vê OS */
   vistorias?: number | null;
-  /** Com o filtro das vistorias ligado, o período e o tipo de negociação não valem: saem da faixa */
+  /** Com o filtro das vistorias ligado, o período e o tipo de negociação não valem: saem da linha */
   vendoVistorias?: boolean;
 }) {
   const { navegar } = useListaUrl();
   const pedido = useSearchParams().get("pedido") === FILTRO_AGUARDANDO_PEDIDO;
   return (
-    <div className="flex items-center gap-2 min-w-0 max-md:flex-wrap" data-faixa-orcamentos>
-      {!vendoVistorias && <><BarraPeriodo rotulo="Data" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data do orçamento ou da venda."
-        className="shrink-0 [&>[data-periodo-rotulo-tela]]:sr-only" />
-      <SeletorNegociacao /></>}
-      <ContadoresLista className="max-md:basis-full" contadores={[
+      <ContadoresLista className="sm:min-h-9" contadores={[
         ...(vistorias != null ? [{
           id: "vistorias", rotulo: vistorias === 1 ? "Vistoria sem orçamento" : "Vistorias sem orçamento", valor: vistorias, icone: ClipboardCheck, dica: DICA_FILTRO_ORCAMENTO,
           ativo: vendoVistorias, onClick: () => navegar({ vistorias: vendoVistorias ? null : "sem-orcamento" }),
@@ -59,7 +51,6 @@ export function FaixaOrcamentos({ periodo, resumoPedido = null, vistorias = null
           ativo: pedido, onClick: () => navegar({ pedido: pedido ? null : FILTRO_AGUARDANDO_PEDIDO }),
         }] : []),
       ]} />
-    </div>
   );
 }
 
