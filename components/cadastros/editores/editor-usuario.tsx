@@ -147,7 +147,7 @@ export function criarEditorUsuario(usuarioAtualId: string) {
     const doPerfil = (perfilEscolhido?.permissoes ?? {}) as Permissoes;
     const mudou = !!ajuste && marcadas(ajuste) !== marcadas(doPerfil);
     // O próprio perfil não se altera, e o somente leitura (Contador) não ganha nada além do modelo dele
-    const editaPermissoes = !!perfilEscolhido && !admin && !proprio && !perfilSomenteLeitura(perfilEscolhido.tipo);
+    const editaPermissoes = !!perfilEscolhido && !admin && !proprio && !perfilSomenteLeitura(String(perfilEscolhido.tipo ?? ""));
     const plano = perfilEscolhido && mudou ? planoDoPerfil(perfilEscolhido as any, nome, item?.perfilAcessoId === perfilAcessoId) : null;
 
     async function salvar() {
