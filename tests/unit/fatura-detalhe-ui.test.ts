@@ -78,8 +78,8 @@ describe("próximo passo: um botão só; o resto no Mais ações", () => {
       createElement("div", { id: "nfse" }, createElement(NotasFiscais, { medicaoId: "m1", origem: "MEDICAO" }))));
     expect(txt(principal())).toBe("Emitir nota");
     expect(principal()!.hasAttribute("data-proximo-emitir-nota")).toBe(true);
-    // Um botão só no topo: o próximo passo e o "Mais ações"
-    expect([...caixa.querySelectorAll("[data-acoes-medicao] > *")].map((e) => txt(e))).toEqual(["Emitir nota", "Mais ações"]);
+    // O rodapé da tela cheia: Voltar à esquerda, Outras ações e, por último, um botão cheio só, o próximo passo
+    expect([...caixa.querySelectorAll("[data-acoes-medicao] button")].map((e) => txt(e))).toEqual(["Voltar", "Outras ações", "Emitir nota"]);
     expect(await itensDoMenu()).toEqual(["Registrar NF emitida", "Informar recebimento", "Ver página do cliente", "Cancelar fatura"]);
 
     await act(async () => { $("[data-proximo-emitir-nota]")!.click(); });

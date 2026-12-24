@@ -13,9 +13,12 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
   Mail, MessageCircle, Link2, Send, Ban, Pencil, Check, AlertCircle,
-  FileCheck, ScrollText, Receipt, DollarSign, Trash2, MoreHorizontal, Undo2,
+  FileCheck, ScrollText, Receipt, DollarSign, Trash2, Undo2,
 } from "lucide-react";
-import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { Modal } from "@/components/ui/modal";
+import { OutrasAcoes, RodapeAcoes } from "@/components/ui/rodape-acoes";
+import { RodapeTelaCheia } from "@/components/ui/tela-cheia";
 import { motivoNaoRegistrarPagamento, numeroFatura } from "@/lib/faturamento/fatura";
 import { EVENTO_EMITIR_NOTA, type ChavePasso } from "@/lib/faturamento/fatura-detalhe";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -90,8 +93,6 @@ interface AcaoFatura {
   /** A chave de `carregando` desta ação (o giro no botão ou no "Mais ações") */
   carregando?: string;
 }
-
-const BOTAO_MAIS = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
 
 /** O que o toast diz quando a ação dá certo. */
 const FEITO = (acao: string, doc: string): string => ({
@@ -337,41 +338,39 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
       )}
       {clienteId && feedback?.tipo === "erro" && feedback.msg.includes(PREFIXO_FALTAS_PAGADOR) && <CompletarCliente clienteId={clienteId} aoSalvar={() => setFeedback(null)} />}
 
-      {/* Ajustes do Faturar o mês (ponto 4): o próximo passo é o único botão; o resto fica no "Mais ações" */}
-      <div className="flex flex-wrap items-center gap-2" data-acoes-medicao>
-        {principal && (
-          <Button variant={principal.id === "pagamento" ? "success" : "primary"} onClick={principal.onClick} loading={!!principal.carregando && carregando === principal.carregando}
-            data-acao-principal={principal.id} {...principal.dados}>
-            <principal.icone className="w-4 h-4" /> {principal.rotulo}
-          </Button>
-        )}
-        {unica && (unica.href ? (
-          <a href={unica.href} target={unica.novaAba ? "_blank" : undefined} rel="noopener" className="btn-secondary" {...unica.dados}>
-            <unica.icone className="w-4 h-4" /> {unica.rotulo}
-          </a>
-        ) : (
-          <Button variant="secondary" disabled={!!unica.motivo} title={unica.motivo ?? undefined} onClick={unica.onClick} {...unica.dados}>
-            <unica.icone className="w-4 h-4" /> {unica.rotulo}
-          </Button>
-        ))}
-        {!unica && outras.length > 0 && (
-          <MenuAcoes
-            rotulo="Mais ações" largura="min-w-56" ocupado={!!carregando && carregando !== principal?.carregando}
-            gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais ações</>}
-            classeGatilho={BOTAO_MAIS} dadosGatilho={{ "data-mais-acoes": "" }}
-          >
-            {(fechar) => outras.map((a, i) => (
-              <Fragment key={a.id}>
-                {a.perigo && i > 0 && !outras[i - 1].perigo && <SeparadorMenu />}
-                <ItemMenu id={a.id} icone={a.icone} href={a.href} novaAba={a.novaAba} perigo={a.perigo} desabilitado={!!a.motivo} motivo={a.motivo}
-                  dados={a.dados} onClick={a.href ? fechar : () => { fechar(); a.onClick?.(); }}>
-                  {a.rotulo}
-                </ItemMenu>
-              </Fragment>
-            ))}
-          </MenuAcoes>
-        )}
-      </div>
+      {/* Ajustes do Faturar o mês (ponto 4): o próximo passo é o único botão cheio, por último; o resto fica em Outras ações */}
+      <RodapeTelaCheia>
+        <RodapeAcoes dados={{ "data-acoes-medicao": "" }}>
+          {unica && (unica.href ? (
+            <a href={unica.href} target={unica.novaAba ? "_blank" : undefined} rel="noopener" className="btn-secondary" {...unica.dados}>
+              <unica.icone className="w-4 h-4" /> {unica.rotulo}
+            </a>
+          ) : (
+            <Button variant="secondary" disabled={!!unica.motivo} title={unica.motivo ?? undefined} onClick={unica.onClick} {...unica.dados}>
+              <unica.icone className="w-4 h-4" /> {unica.rotulo}
+            </Button>
+          ))}
+          {!unica && outras.length > 0 && (
+            <OutrasAcoes ocupado={!!carregando && carregando !== principal?.carregando} dados={{ "data-mais-acoes": "" }}>
+              {(fechar) => outras.map((a, i) => (
+                <Fragment key={a.id}>
+                  {a.perigo && i > 0 && !outras[i - 1].perigo && <SeparadorMenu />}
+                  <ItemMenu id={a.id} icone={a.icone} href={a.href} novaAba={a.novaAba} perigo={a.perigo} desabilitado={!!a.motivo} motivo={a.motivo}
+                    dados={a.dados} onClick={a.href ? fechar : () => { fechar(); a.onClick?.(); }}>
+                    {a.rotulo}
+                  </ItemMenu>
+                </Fragment>
+              ))}
+            </OutrasAcoes>
+          )}
+          {principal && (
+            <Button variant={principal.id === "pagamento" ? "success" : "primary"} onClick={principal.onClick} loading={!!principal.carregando && carregando === principal.carregando}
+              data-acao-principal={principal.id} {...principal.dados}>
+              <principal.icone className="w-4 h-4" /> {principal.rotulo}
+            </Button>
+          )}
+        </RodapeAcoes>
+      </RodapeTelaCheia>
 
       {/* Por que um botão está indisponível: visível também no celular (o title só aparece no mouse) */}
       {podeMexer && podeReceber && status === "AGUARDANDO_APROVACAO" && motivoPagamento && (
@@ -387,76 +386,79 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
 
       {/* Painel: NF */}
       {painel === "NF" && (
-        <div className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
-          <h4 className="text-sm font-semibold text-ink">Registrar nota fiscal</h4>
-          <FormGrid cols={2}>
-            <FormField label="Número da NF" required>
-              <Input value={nfNumero} onChange={(e) => setNfNumero(e.target.value)} placeholder="Ex.: 12345" />
-            </FormField>
-            <FormField label="Link da NF (URL)" hint="Opcional">
-              <Input value={nfUrl} onChange={(e) => setNfUrl(e.target.value)} placeholder="https://..." />
-            </FormField>
-          </FormGrid>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
-            <Button onClick={() => executar("REGISTRAR_NF", { nfNumero, nfUrl })} loading={carregando === "REGISTRAR_NF"}>
-              <Check className="w-4 h-4" /> Confirmar NF
-            </Button>
+        <Modal aberto onFechar={() => setPainel(null)} titulo="Registrar nota fiscal">
+          <div className="space-y-4" data-painel-fatura="NF">
+            <FormGrid cols={2}>
+              <FormField label="Número da NF" required>
+                <Input value={nfNumero} onChange={(e) => setNfNumero(e.target.value)} placeholder="Ex.: 12345" />
+              </FormField>
+              <FormField label="Link da NF (URL)" hint="Opcional">
+                <Input value={nfUrl} onChange={(e) => setNfUrl(e.target.value)} placeholder="https://..." />
+              </FormField>
+            </FormGrid>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
+              <Button onClick={() => executar("REGISTRAR_NF", { nfNumero, nfUrl })} loading={carregando === "REGISTRAR_NF"}>
+                <Check className="w-4 h-4" /> Confirmar NF
+              </Button>
+            </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Painel: Boleto */}
       {painel === "BOLETO" && (
-        <div className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
-          <h4 className="text-sm font-semibold text-ink">Registrar boleto</h4>
-          <FormGrid cols={2}>
-            <FormField label="Link do boleto (URL)" hint="Opcional">
-              <Input value={boletoUrl} onChange={(e) => setBoletoUrl(e.target.value)} placeholder="https://..." />
-            </FormField>
-            <FormField label="Linha digitável / código de barras" hint="Opcional">
-              <Input value={boletoCodigo} onChange={(e) => setBoletoCodigo(e.target.value)} placeholder="00000.00000 ..." />
-            </FormField>
-          </FormGrid>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
-            <Button onClick={() => executar("REGISTRAR_BOLETO", { boletoUrl, boletoCodigoBarras: boletoCodigo })} loading={carregando === "REGISTRAR_BOLETO"}>
-              <Check className="w-4 h-4" /> Confirmar boleto
-            </Button>
+        <Modal aberto onFechar={() => setPainel(null)} titulo="Registrar boleto">
+          <div className="space-y-4" data-painel-fatura="BOLETO">
+            <FormGrid cols={2}>
+              <FormField label="Link do boleto (URL)" hint="Opcional">
+                <Input value={boletoUrl} onChange={(e) => setBoletoUrl(e.target.value)} placeholder="https://..." />
+              </FormField>
+              <FormField label="Linha digitável / código de barras" hint="Opcional">
+                <Input value={boletoCodigo} onChange={(e) => setBoletoCodigo(e.target.value)} placeholder="00000.00000 ..." />
+              </FormField>
+            </FormGrid>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
+              <Button onClick={() => executar("REGISTRAR_BOLETO", { boletoUrl, boletoCodigoBarras: boletoCodigo })} loading={carregando === "REGISTRAR_BOLETO"}>
+                <Check className="w-4 h-4" /> Confirmar boleto
+              </Button>
+            </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Painel: Pagamento */}
       {painel === "PAGAMENTO" && (
-        <div className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
-          <h4 className="text-sm font-semibold text-ink">Informar recebimento</h4>
-          <FormGrid cols={2}>
-            <FormField label="Data do recebimento" required error={baixaFutura(dataPagamento) ? msgBaixaFutura("Data do recebimento") : undefined}>
-              <InputData value={dataPagamento} onChange={(v) => setDataPagamento(v)} />
-            </FormField>
-            <FormField label="Forma de pagamento">
-              <Select value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value)}>
-                {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => (
-                  <option key={v} value={v}>{l}</option>
-                ))}
-              </Select>
-            </FormField>
-            <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} />
-          </FormGrid>
-          {boletosEmAberto > 0 && (
-            <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-aviso-boleto-aberto>
-              {boletosEmAberto === 1 ? "O boleto emitido continua válido no banco." : `Os ${boletosEmAberto} boletos emitidos continuam válidos no banco.`} Recebido por outro meio, cancele o boleto na conta a receber.
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
-            <Button variant="success" onClick={() => executar("REGISTRAR_PAGAMENTO", { dataPagamento, formaPagamento, contaBancariaId: contaBancariaId || null })} loading={carregando === "REGISTRAR_PAGAMENTO"}
-              disabled={baixaFutura(dataPagamento)} data-confirmar-pagamento-fatura>
-              <Check className="w-4 h-4" /> Confirmar recebimento
-            </Button>
+        <Modal aberto onFechar={() => setPainel(null)} titulo="Informar recebimento">
+          <div className="space-y-4" data-painel-fatura="PAGAMENTO">
+            <FormGrid cols={2}>
+              <FormField label="Data do recebimento" required error={baixaFutura(dataPagamento) ? msgBaixaFutura("Data do recebimento") : undefined}>
+                <InputData value={dataPagamento} onChange={(v) => setDataPagamento(v)} />
+              </FormField>
+              <FormField label="Forma de pagamento">
+                <Select value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value)}>
+                  {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => (
+                    <option key={v} value={v}>{l}</option>
+                  ))}
+                </Select>
+              </FormField>
+              <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} />
+            </FormGrid>
+            {boletosEmAberto > 0 && (
+              <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-aviso-boleto-aberto>
+                {boletosEmAberto === 1 ? "O boleto emitido continua válido no banco." : `Os ${boletosEmAberto} boletos emitidos continuam válidos no banco.`} Recebido por outro meio, cancele o boleto na conta a receber.
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
+              <Button variant="success" onClick={() => executar("REGISTRAR_PAGAMENTO", { dataPagamento, formaPagamento, contaBancariaId: contaBancariaId || null })} loading={carregando === "REGISTRAR_PAGAMENTO"}
+                disabled={baixaFutura(dataPagamento)} data-confirmar-pagamento-fatura>
+                <Check className="w-4 h-4" /> Confirmar recebimento
+              </Button>
+            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -74,7 +74,7 @@ describe("faturar só para quem pode", () => {
     for (const marca of ["data-enviar-email", "data-aprovar-manual", "data-registrar-pagamento", "data-cancelar-medicao", "data-editar-medicao"]) {
       expect($(`[${marca}]`), marca).toBeNull();
     }
-    expect(botoes()).toEqual(["Ver página do cliente"]);
+    expect(botoes()).toEqual(["Voltar", "Ver página do cliente"]);
   });
 
   it("com Financeiro › medições, o passo do status aparece", async () => {

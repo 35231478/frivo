@@ -4,13 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import Link from "next/link";
-import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, FileSpreadsheet, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, Pencil, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Check, Clock3, FastForward, FileSpreadsheet, Image as ImageIcon, Info, Loader2, MapPin, Pencil, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
-import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
+import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { FaixaResumo } from "@/components/listagem/faixa-resumo";
+import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { Paginacao } from "@/components/listagem/listagem-ui";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paramsDe } from "@/lib/listagem";
@@ -38,11 +40,11 @@ import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-d
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
 /** FIN-90: as situações viram os cards de cima (o padrão das listas do Financeiro), com a quantidade e o valor */
-const CARDS: { id: Exclude<Filtro, "EXCLUIDAS">; nome: string; icone: typeof Hourglass; cor: string }[] = [
-  { id: "PENDENTE", nome: "A aprovar", icone: Hourglass, cor: "text-atencao" },
-  { id: "APROVADA", nome: "Aprovadas", icone: CheckCircle2, cor: "text-ok" },
-  { id: "RECUSADA", nome: "Recusadas", icone: Ban, cor: "text-atrasado" },
-  { id: "TODAS", nome: "Todas", icone: ListChecks, cor: "text-primary-600" },
+const CARDS: { id: Exclude<Filtro, "EXCLUIDAS">; nome: string; cor: string }[] = [
+  { id: "PENDENTE", nome: "A aprovar", cor: "text-atencao-texto" },
+  { id: "APROVADA", nome: "Aprovadas", cor: "text-ok-texto" },
+  { id: "RECUSADA", nome: "Recusadas", cor: "text-atrasado-texto" },
+  { id: "TODAS", nome: "Todas", cor: "text-acento" },
 ];
 // D7: o colaborador exclui pelo app enquanto não houve decisão; aqui fica o que ela era (filtro rápido ao lado de "Mais filtros")
 const FILTROS: Filtro[] = [...CARDS.map((c) => c.id), "EXCLUIDAS"];
@@ -215,6 +217,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       {/* Junção de 16/12: Despesas de campo é aba de Contas a pagar */}
       <AbasDaTela abas={abas} />
 
+      <PainelDaLista>
       {filtro === "EXCLUIDAS" ? (
         <BarraFiltros compacto busca={null} navegar={navegarBarra} rapidos={[rapidoExcluidas]} />
       ) : (
@@ -224,17 +227,15 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       )}
 
       {situacoes && (
-        <GradeCards colunas={4}>
-          {CARDS.map((c) => (
-            <CardResumo key={c.id} id={c.id} rotulo={c.nome} icone={c.icone} cor={c.cor} q={situacoes[c.id].q} v={situacoes[c.id].v} unidade={["despesa", "despesas"]}
-              legenda={c.id === "PENDENTE" && situacoes.aReembolsar > 0 ? `${situacoes.PENDENTE.q} ${situacoes.PENDENTE.q === 1 ? "despesa" : "despesas"} · ${formatarMoeda(situacoes.aReembolsar)} de reembolso` : undefined}
-              ativo={filtro === c.id} onClick={() => setFiltro(filtro === c.id && c.id !== "TODAS" ? "TODAS" : c.id)} />
-          ))}
-        </GradeCards>
+        <FaixaResumo quantidadeNoRotulo unidade={["despesa", "despesas"]} ativo={filtro} onEscolher={(id) => setFiltro(filtro === id && id !== "TODAS" ? "TODAS" : id as Filtro)}
+          itens={CARDS.map((c) => ({
+            id: c.id, rotulo: c.nome, cor: c.cor, q: situacoes[c.id].q, v: situacoes[c.id].v,
+            dica: c.id === "PENDENTE" && situacoes.aReembolsar > 0 ? `${formatarMoeda(situacoes.aReembolsar)} de reembolso.` : undefined,
+          }))} />
       )}
 
       {podeDecidir && filtro === "PENDENTE" && elegiveis.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-surface-border bg-white px-3 py-2" data-barra-massa>
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2" data-barra-massa>
           <label className="flex items-center gap-2 text-sm min-h-[44px]">
             <input type="checkbox" checked={marcadas.size > 0 && marcadas.size === elegiveis.length} aria-label="Marcar todas as sem alerta"
               onChange={(e) => setMarcadas(e.target.checked ? new Set(elegiveis.map((d) => d.id)) : new Set())} data-marcar-todas />
@@ -250,13 +251,13 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       )}
 
       {erroLista && (
-        <div className="rounded-card bg-white border border-surface-border"><ErroAoCarregar oque="as despesas" motivo={erroLista} onTentar={() => void carregar()} data-despesas-erro /></div>
+        <div><ErroAoCarregar oque="as despesas" motivo={erroLista} onTentar={() => void carregar()} data-despesas-erro /></div>
       )}
       {lista === null && !erroLista && <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {lista && filtro === "EXCLUIDAS" && (excluidas.length ? (
-        <ul className="space-y-2" data-excluidas>
+        <ul className="divide-y divide-surface-border" data-excluidas>
           {excluidas.map((x, i) => (
-            <li key={`${x.id}-${i}`} className="rounded-card bg-white border border-surface-border p-4 space-y-1" data-despesa-excluida={x.id}>
+            <li key={`${x.id}-${i}`} className="px-4 py-3 space-y-1" data-despesa-excluida={x.id}>
               <p className="font-semibold text-ink">{x.colaborador}</p>
               <p className="text-sm text-ink-muted">{x.detalhes}</p>
               <p className="text-xs text-ink-subtle" data-excluida-por>{x.porEscritorio
@@ -272,12 +273,12 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
           : <PrimeiraVez frase={filtro === "PENDENTE" ? "Nenhuma despesa esperando aprovação." : "Nenhuma despesa."} data-vazio />
       )}
       {lista && lista.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-surface-border">
           {lista.map((d) => {
             const c = d.contexto;
             const elegivel = podeDecidir && d.status === "PENDENTE" && !comSinal(d);
             return (
-              <li key={d.id} className={cn("rounded-card bg-white border p-4 flex flex-wrap sm:flex-nowrap items-start gap-3", comSinal(d) && d.status === "PENDENTE" ? "border-atencao/50" : "border-surface-border")}
+              <li key={d.id} className={cn("px-4 py-3 flex flex-wrap sm:flex-nowrap items-start gap-3", comSinal(d) && d.status === "PENDENTE" && "bg-atencao-claro/40")}
                 data-despesa-campo={d.id} data-status={d.status} data-com-sinal={comSinal(d) ? "sim" : "nao"}>
                 {podeDecidir && d.status === "PENDENTE" && (
                   <label className="-m-2.5 flex min-h-[44px] min-w-[44px] shrink-0 self-start items-start justify-center pt-2.5" data-alvo-marcar>
@@ -364,7 +365,8 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
         </ul>
       )}
       {/* FIN-92: paginada no servidor (antes parava em 500, sem aviso) */}
-      {lista && filtro !== "EXCLUIDAS" && <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo={total === 1 ? "despesa" : "despesas"} />}
+      {lista && filtro !== "EXCLUIDAS" && <div className="px-4 py-3 empty:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo={total === 1 ? "despesa" : "despesas"} /></div>}
+      </PainelDaLista>
 
       {aberta && (
         <DetalhesDespesa d={aberta} onFechar={() => setAberta(null)} onCupom={() => setCupom(aberta)} podeDecidir={podeDecidir}
