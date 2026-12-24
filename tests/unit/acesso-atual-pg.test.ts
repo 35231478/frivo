@@ -59,8 +59,11 @@ describe.skipIf(!URL_PG)("acesso do cadastro de agora (PostgreSQL real + Auth.js
 
   async function lerSessao(cookie: string) {
     const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
-    const valor = res.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1).split(";")[0];
-    return { sessao: await res.json(), token: valor ? ((await decode({ salt: COOKIE, secret: SEGREDO, token: valor })) as any) : null };
+    // Com muitas permissões o cookie passa de 4 KB e o Auth.js o divide (".0", ".1"), apagando o inteiro
+    const partes = res.headers.getSetCookie().map((c) => c.split(";")[0]).filter((c) => /^authjs\.session-token(\.\d+)?=./.test(c))
+      .sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+    const valor = partes.map((c) => c.slice(c.indexOf("=") + 1)).join("");
+    return { sessao: await res.json(), regravado: partes.join("; "), partes: partes.length, token: valor ? ((await decode({ salt: COOKIE, secret: SEGREDO, token: valor })) as any) : null };
   }
 
   it("o administrador concede \"Admissão digital › Gerenciar\" ao perfil: a próxima requisição já entra em /admissoes", async () => {
@@ -74,6 +77,22 @@ describe.skipIf(!URL_PG)("acesso do cadastro de agora (PostgreSQL real + Auth.js
     expect(depois.sessao.user.acessoMudou).toBe(true);
     expect(portaoBarra("/admissoes", depois.sessao.user.permissoes, depois.sessao.user.role)).toBe(false);
     expect(portaoBarra("/admissoes", depois.token.permissoes, depois.token.role), "o cookie regravado (o que o middleware lê)").toBe(false);
+    const seguinte = await lerSessao(depois.regravado);
+    expect(portaoBarra("/admissoes", seguinte.sessao.user.permissoes, seguinte.sessao.user.role), "a requisição seguinte, com o cookie regravado").toBe(false);
+  });
+
+  it("cookie dividido em partes: a sessão e o portão de entrada leem o acesso inteiro", async () => {
+    const permissoes = montarPermissoes({ equipes: ["visualizar"], admissao: ["gerenciar"] });
+    await prisma.perfilAcesso.update({ where: { id: "pRh" }, data: { permissoes } });
+    const token = await encode({ salt: COOKIE, secret: SEGREDO, token: { sub: "uRh", id: "uRh", name: "Rita do RH ".repeat(60), email: "rita@climatotal.com", empresaId: "e1", role: "OPERADOR", permissoes } });
+    expect(token.length).toBeGreaterThan(3936);
+    const cookie = `${COOKIE}.0=${token.slice(0, 3936)}; ${COOKIE}.1=${token.slice(3936)}`;
+    expect((await lerSessao(cookie)).sessao.user.permissoes.admissao.gerenciar).toBe(true);
+    // O portão usa a instância leve (auth.config), sem banco
+    const { authConfig } = await import("@/auth.config");
+    const leve = (await import("next-auth")).default(authConfig);
+    const res = await leve.handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
+    expect((await res.json()).user.permissoes.admissao.gerenciar).toBe(true);
   });
 
   it("o administrador inativa o perfil: a próxima requisição fica só com o Dashboard", async () => {
