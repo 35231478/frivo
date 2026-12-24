@@ -22,7 +22,7 @@ describe("vencimento sem banco aberto", () => {
     expect(ultimoDiaSemJuros("2027-02-08")).toBe("2027-02-10");
   });
   it("sem juros hoje: só depois do vencimento e até o dia útil seguinte", () => {
-    expect(["2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17"].map((hoje) => textoSemJuros("2026-11-14", hoje))).toEqual([null, "sem juros até segunda", "sem juros até hoje", null]);
+    expect(["2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17"].map((hoje) => textoSemJuros("2026-11-14", hoje))).toEqual([null, "sem juros até 16/11", "sem juros até hoje", null]);
     expect(textoSemJuros("2026-11-10", "2026-11-11")).toBeNull();
     expect(textoSemJuros(null, "2026-11-11")).toBeNull();
   });

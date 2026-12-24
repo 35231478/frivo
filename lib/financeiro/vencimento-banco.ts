@@ -11,6 +11,7 @@ import { ehDiaUtil, feriadosNacionais, nomeDoFeriado } from "@/lib/dias-uteis";
 const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"] as const;
 const somar = (chave: string, dias: number) => new Date(Date.parse(`${chave}T00:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
 const semana = (chave: string) => SEMANA[new Date(`${chave}T00:00:00Z`).getUTCDay()];
+const diaMes = (chave: string) => `${chave.slice(8, 10)}/${chave.slice(5, 7)}`;
 const ehDia = (chave: string | null | undefined): chave is string => !!chave && /^\d{4}-\d{2}-\d{2}$/.test(chave) && !Number.isNaN(Date.parse(`${chave}T00:00:00Z`));
 
 /** "Carnaval" ou "Corpus Christi" no dia, contados da Sexta-feira Santa (dois dias antes da Páscoa) */
@@ -33,12 +34,12 @@ export function avisoVencimentoSemBanco(vencimento: string | null | undefined): 
   const ate = ultimoDiaSemJuros(vencimento);
   if (ate === vencimento) return null;
   const feriado = nomeDoFeriado(vencimento) ?? diaSemBanco(vencimento), dia = semana(vencimento);
-  return `${feriado ? `Feriado: ${feriado}` : dia[0].toUpperCase() + dia.slice(1)}. Boleto sem juros até ${semana(ate)}, ${ate.slice(8, 10)}/${ate.slice(5, 7)}.`;
+  return `${feriado ? `Feriado: ${feriado}` : dia[0].toUpperCase() + dia.slice(1)}. Boleto sem juros até ${semana(ate)}, ${diaMes(ate)}.`;
 }
 
-/** "sem juros até segunda", ou "até hoje" no último dia; null antes do vencimento, no dia útil e depois do prazo */
+/** "sem juros até 23/11", ou "até hoje" no último dia; null antes do vencimento, no dia útil e depois do prazo */
 export function textoSemJuros(vencimento: string | null | undefined, hoje: string): string | null {
   if (!ehDia(vencimento) || vencimento >= hoje) return null;
   const ate = ultimoDiaSemJuros(vencimento);
-  return hoje > ate ? null : `sem juros até ${hoje === ate ? "hoje" : semana(ate)}`;
+  return hoje > ate ? null : `sem juros até ${hoje === ate ? "hoje" : diaMes(ate)}`;
 }
