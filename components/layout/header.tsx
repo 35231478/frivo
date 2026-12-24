@@ -162,7 +162,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "vendas-vendedores": "Vendas por vendedor",
   "vendas-relacao": "Relação de vendas",
   "vendas-itens": "Serviços e produtos vendidos",
-  dre: "DRE",
+  dre: "DRE Gerencial",
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
   "impostos-notas": "Impostos por nota fiscal",
@@ -171,10 +171,10 @@ const ROTULOS_ROTA: Record<string, string> = {
   "posicao-contas": "Posição de contas por cliente/fornecedor",
   "situacao-contratos": "Situação dos contratos",
   "situacao-orcamentos": "Situação dos orçamentos",
-  retencoes: "Retenções",
+  retencoes: "Retenções na fonte",
   margem: "Margem por OS, obra e contrato",
   "analise-centros": "Análise por centros de custo",
-  "categorias-mensal": "Receitas e despesas por categoria",
+  "categorias-mensal": "Gráfico de receitas e despesas por categoria",
   imprimir: "Imprimir",
   executar: "Executar",
   foto: "Foto",
@@ -221,6 +221,8 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
   for (const seg of segs) {
     acc += "/" + seg;
     const label =
+      // Uma página com dois relatórios (recebimentos e pagamentos): o nome do que está aberto vem dela
+      (seg === "baixas" ? nomes.get(seg) : undefined) ??
       ROTULOS_ROTA[seg] ??
       // Endereço com número que não é tela do painel (um código que não existe): nunca o código como nome
       (ehIdDeRegistro(seg) || (/\d/.test(seg) && !temPaginaNoPainel(acc, ehIdDeRegistro)) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
