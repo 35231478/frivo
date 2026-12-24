@@ -5,7 +5,7 @@ import type { APagarDaFatura } from "@/lib/financeiro/retencoes";
 import { formatarMoeda, nomeMes } from "@/lib/utils";
 import { linkDoCartaoDaFatura, tituloDaFaturaNoPortal, type ResumoDaFatura } from "@/lib/portal/fatura-portal";
 
-const SEM_PERMISSAO = "Sem permissão para aprovar faturas.";
+const SEM_PERMISSAO = "Sem permissão para aprovar faturas. Fale com a empresa.";
 
 /**
  * PC2-11 e PC2-12: a fatura que espera a aprovação do cliente, com o que está sendo cobrado (as OS e os itens)

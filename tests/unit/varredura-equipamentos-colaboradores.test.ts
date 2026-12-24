@@ -8,7 +8,7 @@ const COL = "app/(dashboard)/colaboradores/colaboradores-lista-client.tsx";
 /** Varredura dos cliques de Equipamentos e Colaboradores (docs/os-field/cliques-cadastros.md) */
 describe("Equipamentos: o alto da lista como no Field", () => {
   const s = fonte(EQ);
-  it("Exportar para o Excel (no menu Mais ações) baixa a planilha dos equipamentos (o formato da importação), para quem vê o módulo", () => {
+  it("Exportar para o Excel (no menu Mais opções) baixa a planilha dos equipamentos (o formato da importação), para quem vê o módulo", () => {
     expect(s).toMatch(/pode\("equipamentos", "visualizar"\) \? \[\{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "\/api\/importacao\/equipamentos\/exportar", download: true/);
     expect(s).toContain("data-exportar-equipamentos");
   });
@@ -19,10 +19,10 @@ describe("Equipamentos: o alto da lista como no Field", () => {
     expect(cab).toMatch(/useAtualizarSozinha\(atualizarSozinha\)/);
     expect(cab).toMatch(/roteador\.refresh\(\)/);
   });
-  it("QR Codes (no menu Mais ações) leva à tela das etiquetas, só com o módulo e a permissão", () => {
+  it("QR Codes (no menu Mais opções) leva à tela das etiquetas, só com o módulo e a permissão", () => {
     expect(s).toMatch(/temQr && pode\("qrcodes", "visualizar"\) \? \[\{ id: "qrcodes", rotulo: "QR Codes", icone: QrCode, href: "\/qrcodes"/);
   });
-  it("em 1366 o alto cabe numa linha: Importar, Exportar e QR Codes moram no Mais ações; Por foto é opção do Novo", () => {
+  it("em 1366 o alto cabe numa linha: Importar, Exportar e QR Codes moram no Mais opções; Por foto é opção do Novo", () => {
     expect(s).toContain("<MaisAcoes acoes={maisAcoes} />");
     expect(s).toMatch(/rotulo: "Importar planilha", icone: FileUp, onClick: \(\) => setImportando\(true\)/);
     expect(s).toMatch(/<BotaoNovo[\s\S]*?opcoes=\{\[\{ id: "por-foto"/);
@@ -43,7 +43,7 @@ describe("Equipamentos: o alto da lista como no Field", () => {
 
 describe("Colaboradores: o alto da lista e as colunas como no Field", () => {
   const s = fonte(COL);
-  it("Importar e Exportar para o Excel (no menu Mais ações) só para quem gerencia a equipe (dados pessoais); sem Atualizar", () => {
+  it("Importar e Exportar para o Excel (no menu Mais opções) só para quem gerencia a equipe (dados pessoais); sem Atualizar", () => {
     expect(s).toMatch(/\.\.\.\(podeGerenciar \? \[\s*\{ id: "importar", rotulo: "Importar planilha"[^\n]*\n\s*\.\.\.\(f\.semDadosPessoais \? \[\] : \[\{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "\/api\/importacao\/colaboradores\/exportar", download: true/);
     expect(s).toMatch(/\{podeGerenciar && <GavetaImportacao entidade="colaboradores"/);
     expect(s).toMatch(/<CabecalhoLista/);

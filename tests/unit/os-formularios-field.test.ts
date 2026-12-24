@@ -42,6 +42,12 @@ describe("as perguntas", () => {
     expect(perguntaDoChecklist(med, { status: null, observacao: null, valor: 90, unidade: "psi" }, []).alerta).toBe(true);
     expect(perguntaDoChecklist({ ...med, tipoResposta: "TEXTO_LONGO" }, { status: null, observacao: "Tudo certo", valor: null, unidade: null }, []).resposta).toBe("Tudo certo");
   });
+  it("medição em outra unidade: a faixa do item vai para a unidade medida antes de comparar", () => {
+    const camara = { id: "m", texto: "Temperatura medida na câmara", tipoResposta: "MEDICAO", unidade: "°C", valorMin: -22, valorMax: -18 };
+    expect(perguntaDoChecklist(camara, { status: null, observacao: null, valor: -4, unidade: "°F" }, []).alerta).toBe(false);
+    expect(perguntaDoChecklist(camara, { status: null, observacao: null, valor: -20, unidade: "°F" }, []).alerta).toBe(true);
+    expect(perguntaDoChecklist(camara, { status: null, observacao: null, valor: -12, unidade: "°C" }, []).alerta).toBe(true);
+  });
   it("formulário: a escolha com os pontos de cada opção; Sim/Não com Atenção; a soma e a situação", () => {
     const escolha = perguntaDoFormulario({ id: "c1", label: "Estado", tipo: "MULTIPLA_ESCOLHA", opcoes: ["Bom", "Ruim"], pontos: { Bom: 5, Ruim: 0, Lixo: "x" } }, { resposta: "Bom", arquivoUrl: null });
     expect(escolha.opcoes).toEqual([{ texto: "Bom", pontos: 5, marcada: true }, { texto: "Ruim", pontos: 0, marcada: false }]);

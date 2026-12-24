@@ -23,7 +23,7 @@ import {
 
 /** O SQL da nota (2027-07-13_nota_da_mensalidade) ainda não foi aplicado: tudo segue como antes, sem nota automática. */
 const semTabela = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2021" || e.code === "P2022");
-export const MSG_FALTA_SQL_NOTA = "Falta aplicar o SQL da nota fiscal. Nada foi salvo.";
+export const MSG_FALTA_SQL_NOTA = "Nada foi salvo. Fale com o suporte do Frivo.";
 const MSG_SEM_CHAVE = "Falta a chave do Asaas. A nota automática não liga sem ela.";
 
 const numero = (d: Prisma.Decimal | null) => (d === null ? null : Number(d));

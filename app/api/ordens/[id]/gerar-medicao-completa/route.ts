@@ -44,7 +44,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   // 3 mensalidades. A mensalidade é do faturamento mensal do contrato (Contas a receber › Faturar o mês).
   if (os.contratoId) {
     return NextResponse.json({
-      erro: "Esta OS pertence a um contrato: a mensalidade é faturada em Contas a receber › Faturar o mês. Itens e adicionais desta OS saem pelo botão \"Gerar medição\".",
+      erro: "A mensalidade desta OS de contrato sai em Contas a receber › Faturar o mês. Para itens e adicionais, use \"Gerar medição\".",
     }, { status: 409 });
   }
 

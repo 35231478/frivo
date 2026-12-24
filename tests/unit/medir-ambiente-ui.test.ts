@@ -33,8 +33,8 @@ describe("a regra", () => {
   });
   it("o que falta ou não vale, dito em uma frase", () => {
     expect(medir(f({ largura: "4" })).erro).toBe("Informe a largura e o comprimento, ou a área.");
-    expect(medir(f({ area: "10", metros: "abc" })).erro).toBe("Metros de tubulação inválidos.");
-    expect(medir(f({ area: "10", quantidade: "1,5" })).erro).toBe("Quantidade inválida.");
+    expect(medir(f({ area: "10", metros: "abc" })).erro).toBe("Metros de tubulação inválidos. Confira o campo.");
+    expect(medir(f({ area: "10", quantidade: "1,5" })).erro).toBe("Quantidade inválida. Confira o campo.");
     expect(medir(f({ tipo: "galpao", area: "500" })).erro).toContain("Aumente a quantidade.");
   });
   it("do cadastro: o menor que atende e, na mesma capacidade, o mais barato; suporte não é aparelho", () => {

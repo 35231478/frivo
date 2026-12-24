@@ -271,7 +271,7 @@ export async function criarExigencia(empresaId: string, licitacaoId: string, d: 
 
 async function exigenciaDaLicitacao(empresaId: string, licitacaoId: string, id: string) {
   const e = await prisma.licitacaoExigencia.findFirst({ where: { id, licitacaoId, empresaId }, select: { id: true } });
-  if (!e) throw new ErroLicitacao("Exigência não encontrada.", 404);
+  if (!e) throw new ErroLicitacao("Exigência não encontrada. Atualize a página.", 404);
 }
 
 export async function editarExigencia(empresaId: string, licitacaoId: string, id: string, d: ExigenciaInput): Promise<void> {
@@ -310,7 +310,7 @@ export async function criarLance(empresaId: string, usuarioId: string, licitacao
 export async function excluirLance(empresaId: string, usuarioId: string, licitacaoId: string, id: string): Promise<void> {
   const era = await prisma.licitacaoLance.findFirst({ where: { id, licitacaoId, empresaId }, select: { valor: true, nosso: true, licitante: true, licitacao: { select: { numero: true } } } });
   const r = await prisma.licitacaoLance.deleteMany({ where: { id, licitacaoId, empresaId } });
-  if (!r.count) throw new ErroLicitacao("Lance não encontrado.", 404);
+  if (!r.count) throw new ErroLicitacao("Lance não encontrado. Atualize a página.", 404);
   if (era) await registrarTrilha({
     empresaId, usuarioId, grupo: "LICITACAO", acao: "Excluiu um lance da licitação", nome: era.licitacao.numero,
     mudancas: [`Valor: ${valorDaTrilha(era.valor, "moeda")}`, era.nosso ? "Lance da empresa" : `Licitante: ${era.licitante ?? "não informado"}`],
@@ -322,7 +322,7 @@ export async function excluirLance(empresaId: string, usuarioId: string, licitac
 
 async function achadoDaLicitacao(db: Tx | typeof prisma, empresaId: string, licitacaoId: string, id: string) {
   const a = await db.licitacaoAchado.findFirst({ where: { id, licitacaoId, empresaId } });
-  if (!a) throw new ErroLicitacao("Achado não encontrado.", 404);
+  if (!a) throw new ErroLicitacao("Achado não encontrado. Atualize a página.", 404);
   return a;
 }
 

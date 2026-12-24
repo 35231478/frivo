@@ -120,9 +120,9 @@ describe.skipIf(!URL_PG)("PMOC — ambientes climatizados (PostgreSQL real)", ()
     const id = await plano();
     await criar(id);
     const sala = await criar(id, { nome: "Sala de reunião", setor: null });
-    expect(await erro(chamar("lista", "POST", { id, corpo: { nome: "RECEPCAO", setor: "bloco  á" } }))).toBe("409 Este ambiente já está no plano.");
-    expect(await erro(chamar("lista", "POST", { id, corpo: { nome: "sala de reuniao", setor: "" } }))).toBe("409 Este ambiente já está no plano.");
-    expect(await erro(chamar("um", "PUT", { id, amb: sala.id, corpo: { nome: "Recepção", setor: "Bloco A" } }))).toBe("409 Este ambiente já está no plano.");
+    expect(await erro(chamar("lista", "POST", { id, corpo: { nome: "RECEPCAO", setor: "bloco  á" } }))).toBe("409 Este ambiente já está no plano. Escolha outro.");
+    expect(await erro(chamar("lista", "POST", { id, corpo: { nome: "sala de reuniao", setor: "" } }))).toBe("409 Este ambiente já está no plano. Escolha outro.");
+    expect(await erro(chamar("um", "PUT", { id, amb: sala.id, corpo: { nome: "Recepção", setor: "Bloco A" } }))).toBe("409 Este ambiente já está no plano. Escolha outro.");
     // Editar o próprio (só a caixa do nome) não é repetir; noutro setor é outro ambiente
     expect((await chamar("um", "PUT", { id, amb: sala.id, corpo: { nome: "SALA DE REUNIÃO" } })).status).toBe(200);
     await criar(id, { nome: "Recepção", setor: "Bloco B" });
@@ -132,7 +132,7 @@ describe.skipIf(!URL_PG)("PMOC — ambientes climatizados (PostgreSQL real)", ()
   it("valida o pedido: nome obrigatório, números não negativos, ocupante inteiro", async () => {
     const id = await plano();
     expect(await erro(chamar("lista", "POST", { id, corpo: { nome: " " } }))).toBe("400 Informe o nome do ambiente.");
-    expect(await erro(chamar("lista", "POST", { id, corpo: { nome: "Sala", areaM2: -2 } }))).toBe("400 Área: não pode ser negativa.");
+    expect(await erro(chamar("lista", "POST", { id, corpo: { nome: "Sala", areaM2: -2 } }))).toBe("400 Área: não pode ser negativa. Informe zero ou mais.");
     expect(await erro(chamar("lista", "POST", { id, corpo: { nome: "Sala", ocupantesFlutuantes: 1.5 } }))).toBe("400 Ocupantes flutuantes: número inteiro.");
     expect(await prisma.pmocAmbiente.count()).toBe(0);
   });

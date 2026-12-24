@@ -130,7 +130,7 @@ describe.skipIf(!URL_PG)("nota de compra no PostgreSQL real", () => {
     const r = await lib.lancarNota({ empresaId: "e1", usuarioId: "u1", notaId: n2.id });
     expect(r.entradas[0]).toMatchObject({ quantidade: 27.2, custoUnitario: 105 });
     expect(r.avisosCusto.map((a) => [a.custoAnterior, a.custoNovo, a.precoParaManter])).toEqual([[100, 105, 150]]);
-    expect(r.avisos).toEqual(["Gás R404A: NCM do cadastro (29037990) é diferente da nota (38247800) — mantido o do cadastro."]);
+    expect(r.avisos).toEqual(["Gás R404A: NCM do cadastro (29037990) é diferente da nota (38247800). Fica o do cadastro."]);
     const depois = await prisma.produto.findUnique({ where: { id: "pR404" } });
     expect([depois.valorPadrao.toString(), depois.margemVenda.toString(), depois.saldo.toString(), depois.ncm]).toEqual(["142.86", "30", "40.8", "29037990"]);
   }, 60_000);

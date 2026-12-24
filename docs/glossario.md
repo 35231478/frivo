@@ -27,6 +27,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Ambiente | Cômodo, Sala (como nome do grupo) | O grupo dentro do pavimento: "Recepção", "Sala 101". |
 | Desconto do pavimento | Desconto do grupo, Desconto parcial | O desconto de um pavimento, em R$ ou %, sobre os itens dele. |
 | Desconto da venda | Desconto geral, Desconto total (como nome do campo) | O desconto da venda inteira. Com desconto do pavimento, vale sobre o que sobra. |
+| Limite de desconto | Teto de desconto, Alçada | O percentual máximo que o perfil de acesso dá no orçamento sem aprovação. Conta o desconto digitado e o preço abaixo da tabela. Decisão do Edione em 24/12/2026. |
+| Aprovar desconto, Recusar desconto | Liberar desconto, Autorizar desconto | A decisão sobre o orçamento acima do limite. Até lá, ele fica "Desconto a aprovar". |
 | OS | Ordem de serviço | OS em rótulos, colunas e etiquetas; "Ordem de serviço" em título de página e na primeira menção em texto corrido. |
 
 ## Ações
@@ -118,6 +120,7 @@ O teste `tests/unit/glossario.test.ts` lê esta tabela e reprova qualquer termo 
 | Gravar | Salvar | |
 | Buscar | Pesquisar | |
 | Procurar | Pesquisar | |
+| Mais ações | Mais opções | No rodapé do registro aberto, Outras ações. |
 | Finalizar | Concluir | |
 | Desativar | Inativar | "Desativar o link"; "Desativar a verificação"; "Desativar neste aparelho" |
 | Frivo Técnico | Frivo | |

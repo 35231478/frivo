@@ -10,8 +10,8 @@ import { MSG_EMAIL_DO_TECNICO, emModoTecnico } from "@/lib/tecnico/modo";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
 
 const schema = z.object({
-  nome: z.string().trim().min(1, "Nome é obrigatório").max(120, "Use até 120 caracteres").optional(),
-  email: z.string().trim().email("E-mail inválido").optional(),
+  nome: z.string().trim().min(1, "Informe o nome.").max(120, "Use até 120 caracteres").optional(),
+  email: z.string().trim().email("E-mail inválido: confira o endereço.").optional(),
   confirmacaoEmail: z.string().trim().email().optional(),
   senhaAtual: z.string().optional(),
   // Telefone de contato (opcional; vazio apaga). Não é login: não pede senha

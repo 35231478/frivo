@@ -92,4 +92,4 @@ export function itensDoPerfil<T extends { texto: string; tipoResposta?: string |
 
 /** A validação no servidor (o cadastro manda texto; vazio = o padrão) */
 export const etapasTipoOsSchema = z.preprocess((v) => (v === undefined || v === null || v === "" ? "ANTES_DEPOIS" : v),
-  z.enum(ETAPAS_TIPO_OS, { errorMap: () => ({ message: "Abas do equipamento inválidas." }) }));
+  z.enum(ETAPAS_TIPO_OS, { errorMap: () => ({ message: "Abas do equipamento inválidas. Escolha outras." }) }));

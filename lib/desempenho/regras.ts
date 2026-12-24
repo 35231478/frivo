@@ -105,7 +105,7 @@ const inteiro = (min: number, max: number, nome: string) =>
 export const faixaSchema = z.object({
   nome: z.string().trim().min(1, "Dê um nome à faixa.").max(30, "Nome da faixa com no máximo 30 caracteres."),
   minimo: inteiro(0, 100, "Escore mínimo da faixa"),
-  valor: z.number({ invalid_type_error: "Valor da faixa: informe um número." }).min(0, "O valor da faixa não pode ser negativo.").max(1_000_000, "Valor da faixa alto demais.")
+  valor: z.number({ invalid_type_error: "Valor da faixa: informe um número." }).min(0, "O valor da faixa não pode ser negativo. Informe zero ou mais.").max(1_000_000, "Valor da faixa alto demais.")
     .transform((v) => Math.round(v * 100) / 100),
 }).strict();
 

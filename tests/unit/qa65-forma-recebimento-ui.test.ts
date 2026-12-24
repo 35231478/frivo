@@ -40,7 +40,7 @@ async function montar(props: Record<string, unknown>, permissoes = permissoesTot
   await act(async () => {});
 }
 async function abrirPagamento() {
-  // Ajustes do Faturar o mês (ponto 4): fora do próximo passo, o "Informar recebimento" fica no "Mais ações"
+  // Ajustes do Faturar o mês (ponto 4): fora do próximo passo, o "Informar recebimento" fica no "Mais opções"
   if (!caixa.querySelector("[data-registrar-pagamento]")) await clicar(caixa.querySelector("[data-mais-acoes]"));
   await clicar(caixa.querySelector("[data-registrar-pagamento]") ?? document.querySelector("[data-menu-acoes] [data-registrar-pagamento]"));
   return [...caixa.querySelectorAll("select")].find((s) => txt(s.closest("label, div")).includes("Forma de pagamento")) ?? caixa.querySelectorAll("select")[0];
@@ -48,7 +48,7 @@ async function abrirPagamento() {
 const confirmar = () => clicar([...caixa.querySelectorAll("button")].find((b) => txt(b).includes("Confirmar recebimento")));
 
 describe("Informar recebimento da fatura: permissão de Contas a Receber", () => {
-  it("sem ela, o botão não aparece nem no Mais ações; as outras ações continuam", async () => {
+  it("sem ela, o botão não aparece nem no Mais opções; as outras ações continuam", async () => {
     await montar({}, montarPermissoes({ financeiro: ["visualizar", "medicoes"] }));
     await clicar(caixa.querySelector("[data-mais-acoes]"));
     expect(document.querySelector("[data-cancelar-medicao]")).toBeTruthy();

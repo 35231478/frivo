@@ -83,7 +83,7 @@ export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [], titulo }: { 
                 {semTecnico && (
                   <span data-aviso-tecnico className="inline-flex items-center gap-1 text-[10px] font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full"
                     title="Sem técnico ativo com este e-mail em Equipes › Colaboradores: a pessoa entra no sistema comum, não no app. Cadastre o técnico com o mesmo e-mail.">
-                    <AlertTriangle className="w-3 h-3" /> sem técnico vinculado — não cai no app
+                    <AlertTriangle className="w-3 h-3" /> Sem técnico vinculado: não entra no app
                   </span>
                 )}
               </div>

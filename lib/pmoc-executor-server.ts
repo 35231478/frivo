@@ -40,12 +40,12 @@ export async function validarExecutor(
       where: { id: e.tecnicoId, empresaId },
       select: { nome: true, ativo: true, ...(tipoOsId ? { competencias: { where: { id: tipoOsId }, select: { id: true } } } : {}) },
     });
-    if (!t || !t.ativo) throw new ErroPmoc("Técnico inválido ou inativo.", 400, campos.tecnico);
+    if (!t || !t.ativo) throw new ErroPmoc("Técnico inválido ou inativo. Escolha outro.", 400, campos.tecnico);
     if (tipoOsId && !(t as { competencias?: unknown[] }).competencias?.length) throw new ErroPmoc(`Sem competência neste tipo de OS: ${t.nome}.`, 400, campos.tecnico);
   }
   if (e.equipeId) {
     const eq = await lerEquipe(prisma, empresaId, e.equipeId, tipoOsId);
-    if (!eq || eq.status !== "ATIVA") throw new ErroPmoc("Equipe inválida ou inativa.", 400, campos.equipe);
+    if (!eq || eq.status !== "ATIVA") throw new ErroPmoc("Equipe inválida ou inativa. Escolha outra.", 400, campos.equipe);
     if (!composicaoDaEquipe({ liderId: eq.liderId, membros: membrosDe(eq, tipoOsId) }))
       throw new ErroPmoc(tipoOsId
         ? "A equipe não tem colaboradores ativos com competência neste tipo de OS. Adicione colaboradores à equipe."

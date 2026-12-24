@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
   const nome = nomeDoCadastro(pedido.nome);
   const existe = await prisma.classificacaoAtividade.findFirst({ where: { empresaId, nome: { equals: nome, mode: "insensitive" } }, select: { ...SELECT, ativo: true } });
-  if (existe?.ativo) return NextResponse.json({ erro: "Já existe uma classificação com esse nome." }, { status: 409 });
+  if (existe?.ativo) return NextResponse.json({ erro: "Já existe uma classificação com esse nome. Use outro nome." }, { status: 409 });
   const classificacao = existe
     ? await prisma.classificacaoAtividade.update({ where: { id: existe.id }, data: { ativo: true }, select: SELECT })
     : await prisma.classificacaoAtividade.create({ data: { empresaId, nome }, select: SELECT });

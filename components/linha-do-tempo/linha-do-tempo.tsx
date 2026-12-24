@@ -36,7 +36,7 @@ const SEM_TECNICO = "__sem_tecnico__";
 const ALTURA_FAIXA = 34;
 const CHAVE_PREFS = "frivo:linha-do-tempo:prefs";
 
-const AJUDA = "Uma linha por colaborador, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Ponto verde: app do colaborador aberto nos últimos 2 minutos. Clique para abrir a OS. Arraste para outro horário ou outro técnico. Com \"Aplicar horário\" desligado, a atividade sem hora marcada troca de linha e segue sem hora. O sistema pede confirmação e confere a competência e o conflito de horário. O triângulo na barra é o deslocamento que não cabe no intervalo, pela distância em linha reta.";
+const AJUDA = "Cada barra é uma atividade, na cor da situação. A barra cinza é o deslocamento. Ponto verde: app aberto nos últimos 2 minutos. Triângulo: o deslocamento não cabe no intervalo. Clique para abrir a OS ou arraste para mudar o horário e o técnico. Com \"Aplicar horário\" desligado, a atividade sem hora marcada segue sem hora.";
 
 interface Props {
   dia: string;

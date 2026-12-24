@@ -25,7 +25,7 @@ import { TAMANHO_MAX_ANEXO_RECEBER } from "@/lib/financeiro/anexos-receber";
 /** O módulo Frivo IA (lib/modulos/catalogo.ts; o mesmo de MODULO_IA, que mora num arquivo do servidor) */
 const MODULO_IA = "frivoIa";
 
-const AJUDA_VALOR_ESTIMADO = "Para energia, água e cartão: cada conta nasce com o valor previsto e marcada a confirmar. O ajuste vem com o boleto.";
+const AJUDA_VALOR_ESTIMADO = "Para energia, água e cartão: cada conta é criada com o valor previsto, a confirmar. O ajuste vem com o boleto.";
 
 /** Pedido de compra: só quando o fornecedor tem pedido (FIN-36), só os dele e só o número */
 function CampoPedidoCompra({ fornecedorId, valor, onChange }: { fornecedorId: string; valor: string; onChange: (v: string) => void }) {

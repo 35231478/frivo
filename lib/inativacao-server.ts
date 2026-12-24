@@ -247,7 +247,7 @@ export async function impactoEquipe(id: string, empresaId: string): Promise<Impa
   if (obras.length) avisos.push(`Executa etapas ${forma(obras.length, "da obra", "das obras")} ${lista(obras.map((o) => o.numero))}: escolha outra equipe antes de gerar novas OS.`);
   if (e.pmocsPadrao.length) avisos.push(`É a equipe padrão ${forma(e.pmocsPadrao.length, "do plano", "dos planos")} ${lista(e.pmocsPadrao.map((p) => p.nome))}.`);
   if (e.membros.length) avisos.push(`${plural(e.membros.length, "membro continua ativo como colaborador", "membros continuam ativos como colaboradores")}; só o agrupamento é inativado.`);
-  if (e.veiculos.length) avisos.push(`${forma(e.veiculos.length, "O veículo", "Os veículos")} ${lista(e.veiculos.map((v) => v.placa))} ${forma(e.veiculos.length, "continua vinculado", "continuam vinculados")} a esta equipe — troque a equipe no cadastro do veículo se for o caso.`);
+  if (e.veiculos.length) avisos.push(`${forma(e.veiculos.length, "O veículo", "Os veículos")} ${lista(e.veiculos.map((v) => v.placa))} ${forma(e.veiculos.length, "continua vinculado", "continuam vinculados")} a esta equipe. Se preciso, troque a equipe no cadastro do veículo.`);
   return { bloqueio: null, avisos };
 }
 

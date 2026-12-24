@@ -48,7 +48,7 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   servicos: { delegate: "servico", model: "Servico", singular: "serviço", plural: "serviços", ordem: 1, permissao: CADASTROS.servicos.permissoes.inativar, falta: "inativar serviços" },
   fornecedores: { delegate: "fornecedor", model: "Fornecedor", singular: "fornecedor", plural: "fornecedores", ordem: 1, permissao: CADASTROS.fornecedores.permissoes.inativar, falta: "inativar fornecedores" },
   contatos: { delegate: "contatoCliente", model: "ContatoCliente", singular: "contato", plural: "contatos", ordem: 2, permissao: [["clientes", "excluir"]], falta: "excluir clientes" },
-  unidades: { delegate: "unidade", model: "Unidade", singular: "unidade", plural: "unidades", ordem: 2, permissao: [["clientes", "excluir"]], falta: "excluir clientes", ignorar: ["alteracoes", "anexos"] },
+  unidades: { delegate: "unidade", model: "Unidade", singular: "local", plural: "locais", ordem: 2, permissao: [["clientes", "excluir"]], falta: "excluir clientes", ignorar: ["alteracoes", "anexos"] },
   colaboradores: { delegate: "tecnico", model: "Tecnico", singular: "colaborador", plural: "colaboradores", ordem: 2, permissao: [["equipes", "excluir"]] },
   tiposEquipamento: { delegate: "tipoEquipamentoCustom", model: "TipoEquipamentoCustom", singular: "tipo de equipamento", plural: "tipos de equipamento", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
   clientes: { delegate: "cliente", model: "Cliente", singular: "cliente", plural: "clientes", ordem: 3, permissao: [["clientes", "excluir"]] },
@@ -172,9 +172,9 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Formulários, modelo único (22/12): o formulário preenchido no equipamento ou no veículo, e o vínculo do tipo
   formulariosPreenchimentos: "formulários preenchidos", formulariosVinculos: "vínculos de formulário",
   checklistItens: "itens de checklist do tipo", checklistModelos: "modelos de checklist do tipo", atividadesModelo: "checklists das OS que já começaram", atividadesFormulario: "formulários das OS que já começaram", materiaisCampo: "materiais usados em campo", despesasCampo: "despesas de campo",
-  relatorios: "relatórios", reajustes: "reajustes", reajustesPreparo: "reajustes em preparo", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
+  relatorios: "relatórios", reajustes: "reajustes", reajustesPreparo: "reajustes em preparo", empenhos: "empenhos", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
   prazosAtendimento: "prazos de atendimento", execucoesFaturamento: "faturamentos do contrato", cronograma: "cronograma do PMOC",
-  execucoes: "execuções do PMOC", historico: "histórico", ocorrencias: "ocorrências do PMOC", avisos: "avisos enviados",
+  execucoes: "execuções do PMOC", aditivos: "termos aditivos", historico: "histórico", ocorrencias: "ocorrências do PMOC", avisos: "avisos enviados",
   ambientes: "ambientes climatizados do PMOC", aprovacoesMes: "aprovações do mês do PMOC",
   // C3 (cadastros iguais ao Field): o histórico do cadastro do cliente (de e para)
   alteracoesCadastro: "alterações do cadastro",

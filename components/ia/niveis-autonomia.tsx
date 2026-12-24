@@ -67,7 +67,7 @@ export function NiveisAutonomia({ inicial, semTabela, mudancas = [] }: {
       </div>
       {semTabela && (
         <p className="mx-4 mb-2 rounded-card bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-autonomia-sem-sql>
-          Valem os níveis padrão. A gravação depende do SQL da Fase 6.
+          Valem os níveis padrão. Para mudar, fale com o suporte do Frivo.
         </p>
       )}
       <ul className="divide-y divide-surface-border border-t border-surface-border">

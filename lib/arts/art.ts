@@ -102,8 +102,8 @@ export const formatarTr = (tr: number) => `${tr.toLocaleString("pt-BR", { maximu
 // Validação
 
 const dataOpcional = z.string().trim().optional().nullable().transform((v) => v || null)
-  .refine((v) => v == null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Data inválida.");
-const dataObrigatoria = (msg: string) => z.string({ required_error: msg }).trim().min(1, msg).regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.");
+  .refine((v) => v == null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Data inválida. Confira o dia, o mês e o ano.");
+const dataObrigatoria = (msg: string) => z.string({ required_error: msg }).trim().min(1, msg).regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.");
 const textoOpcional = (max: number) => z.string().trim().max(max, `Até ${max} caracteres.`).optional().nullable().transform((v) => v || null);
 
 /** "1.234,56", "1234.56" ou número → número com 2 casas; vazio → null */
@@ -128,7 +128,7 @@ export const artSchema = z.object({
   termino: dataOpcional,
   valor: z.unknown().transform((v, ctx) => {
     const n = valorDe(v);
-    if (n === "invalido") { ctx.addIssue({ code: "custom", message: "Valor inválido." }); return z.NEVER; }
+    if (n === "invalido") { ctx.addIssue({ code: "custom", message: "Valor inválido. Confira o campo." }); return z.NEVER; }
     if (n !== null && n > VALOR_MAX) { ctx.addIssue({ code: "custom", message: MSG_VALOR_ALTO }); return z.NEVER; }
     return n;
   }),
@@ -225,7 +225,7 @@ export function htmlRenovacao(d: DadosRenovacao): string {
 
 /** A mensagem pronta do WhatsApp (o mesmo conteúdo, em texto) */
 export function textoWhatsappRenovacao(d: DadosRenovacao): string {
-  const cab = `Olá${d.rtNome ? `, ${d.rtNome}` : ""}! A ART ${numeroArt(d.artNumero)}${d.origem === "ITEM_MULTIPLA" ? " (item de ART múltipla)" : ""} ${textoDias(d.dias)}${d.artTermino ? ` (término ${d.artTermino})` : ""}. Precisamos da renovação.`;
+  const cab = `Olá${d.rtNome ? `, ${d.rtNome}` : ""}. A ART ${numeroArt(d.artNumero)}${d.origem === "ITEM_MULTIPLA" ? " (item de ART múltipla)" : ""} ${textoDias(d.dias)}${d.artTermino ? ` (término ${d.artTermino})` : ""}. É preciso renovar.`;
   const contrato = d.aguardandoContrato ? "\n\n*Aguardando renovação do contrato*: a vigência ainda não está confirmada." : "";
   const corpo = linhasRenovacao(d).map((x) => `*${x.rotulo}:* ${x.valor}`).join("\n");
   return `${cab}${contrato}\n\n${corpo}\n\nEnvie a ART nova (PDF, número, início e término) por este link, válido até ${d.validadeLink}:\n${d.link}\n\n${d.empresaNome}`;

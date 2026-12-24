@@ -215,7 +215,7 @@ const ehAdiantamento = (m: ContaManual) => /^adiantamentos? (salaria(l|is)|de sa
 /** As férias trazem o terço e pagam só os dias parados: não se descontam do salário, a pessoa confere */
 const ehFerias = (m: ContaManual) => /^ferias\b/.test(chaveCategoria(m.categoria ?? ""));
 
-export const MOTIVO_PROVISAO = "Provisão: a conta nasce no pagamento.";
+export const MOTIVO_PROVISAO = "Provisão: a conta é criada no pagamento.";
 export const MOTIVO_DESLIGADO = "Não vira conta, pela configuração.";
 export const MOTIVO_DESCONTO = "Descontos acima da remuneração: sem valor a pagar.";
 

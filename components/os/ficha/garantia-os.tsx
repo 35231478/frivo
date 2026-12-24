@@ -68,7 +68,7 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
       const res = await fetch(`/api/ordens/${osId}/garantia`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok && Array.isArray(data.orcamentos)) { setPergunta({ orcamentos: data.orcamentos, motivoCortesia }); return; }
-      if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar a garantia."); return; }
+      if (!res.ok) { setErro(data.erro ?? "Não foi possível salvar a garantia. Tente de novo."); return; }
       setPergunta(null);
       setCortesiaAberta(false); setMotivo("");
       router.refresh();

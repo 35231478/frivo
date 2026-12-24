@@ -92,7 +92,7 @@ export function diasRemarcados(visitas: { osId: string; dia: string }[], inicio:
 }
 
 const id = z.string().min(1).max(40);
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe o novo dia.").refine((d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d, "Data inválida.");
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe o novo dia.").refine((d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d, "Data inválida. Confira o dia, o mês e o ano.");
 const observacao = z.string().trim().max(500, "O texto vai até 500 caracteres.").optional().nullable().transform((v) => v || null);
 export const MAX_VISITAS_DO_MES = 50;
 export const MSG_ESCOLHA_VISITA = "Escolha pelo menos uma visita.";

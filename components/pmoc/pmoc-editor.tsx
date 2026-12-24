@@ -104,7 +104,7 @@ function SeloNoPlano({ e, clienteId, className }: { e: EquipamentoPmoc; clienteI
   if (s === "COBERTO") return null;
   const outro = s === "OUTRO_CLIENTE";
   return (
-    <span data-selo-no-plano={s} title={outro ? "Está numa unidade de outro cliente: não gera OS nem entra no documento deste plano. Exclua-o daqui." : "Inativo: não gera OS nem entra no documento."}
+    <span data-selo-no-plano={s} title={outro ? "Está em um local de outro cliente: não gera OS nem entra no documento. Exclua-o deste plano." : "Inativo: não gera OS nem entra no documento."}
       className={cn("text-[10px] px-1 rounded whitespace-nowrap", outro ? "bg-atencao-claro text-atencao-texto font-semibold" : "text-ink-muted bg-surface-linha", className)}>
       {outro ? "outro cliente" : "inativo"}
     </span>
@@ -443,7 +443,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="botao" ativo={false} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
                 aoConcluir={(ativo) => { setPmoc((p) => (p ? { ...p, ativo } : p)); router.refresh(); }} />
             )}
-            <MenuAcoes rotulo="Mais ações do plano" largura="min-w-64" dadosGatilho={{ "data-menu-mais": "" }}
+            <MenuAcoes rotulo="Mais opções do plano" largura="min-w-64" dadosGatilho={{ "data-menu-mais": "" }}
               classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
               gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => (
@@ -696,7 +696,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           <FormSection title="Execução das OS e contrato">
             <FormGrid>
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
-                dica="As OS do cronograma nascem com este técnico ou equipe. Ao trocar, a tela pergunta se as OS futuras não iniciadas recebem o novo; quem foi escolhido à mão não muda. Vazio, as OS nascem sem técnico; cada item pode trocar.">
+                dica="As OS do cronograma são criadas com este técnico ou equipe. Cada item pode ter outro. Ao trocar, a tela pergunta se as OS futuras mudam.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
                   opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
                 <CaixaOsFuturas id="executor-plano" n={nFuturasExecutor} marcado={levarExecutor} onChange={setLevarExecutor} texto={textoLevarExecutor}

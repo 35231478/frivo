@@ -11,6 +11,7 @@ import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server
 import { textoEndereco } from "@/lib/contratos/local-padrao";
 import { licitacaoDoContrato } from "@/lib/licitacoes/contrato-server";
 import { veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { empenhosParaVer } from "@/lib/contratos/empenhos-server";
 import { execucaoParaVer } from "@/lib/contratos/execucao-server";
 import { cobrancasDoContrato } from "@/lib/financeiro/conta-receber-server";
 import { osDoContrato } from "@/lib/contratos/acompanhamento-server";
@@ -26,6 +27,7 @@ import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, recusaDaVigencia, situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { valorTotalDoContrato } from "@/lib/contratos/total-vigencia-server";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
+import { aditivosParaVer } from "@/lib/contratos/aditivos-server";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
@@ -141,6 +143,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
 
   // Órgão público e Sistema S: quanto do contrato já foi faturado e o saldo. Só para quem vê os valores
   const execucao = cobrancas ? await execucaoParaVer(empresaId, contrato, cobrancas.porAno) : null;
+  const empenhos = await empenhosParaVer(empresaId, contrato);
 
   // Contrato público: o número e o processo no órgão, o fiscal e o gestor
   const orgao = await contratoPublico(empresaId, contrato.id, contrato.cliente) ? {
@@ -172,7 +175,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       categoriaPadrao={categoriaPadrao} licitacao={licitacao}
       podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
-      cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} execucao={execucao} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
+      cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} execucao={execucao} empenhos={empenhos} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
       diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel} acrescimos={await acrescimosParaVer(empresaId, contrato)}
@@ -180,6 +183,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),
         { status: contrato.status, dataFim: contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, locais: planos.locaisIds }, chaveDiaCivil(hojeDiaCivil())) : null}
+      aditivos={await aditivosParaVer(empresaId, contrato)}
       duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}
     />
   );

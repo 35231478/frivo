@@ -50,7 +50,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste, noAparelho }
   async function confirmar() {
     setErro("");
     if (nome.trim().length < 3) return setErro("Informe o nome completo.");
-    if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido.");
+    if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido: confira os dígitos.");
     if (!sigRef.current || sigRef.current.isEmpty()) {
       return setErro("Assine no quadro para confirmar.");
     }

@@ -54,7 +54,7 @@ export const MSG_NAO_REABRE_ADITIVO = "Só o aditivo enviado ou recusado volta a
 export const MSG_NAO_CANCELA_ADITIVO = "Este aditivo não pode ser cancelado.";
 export const MSG_LINK_ADITIVO_INDISPONIVEL = "Este aditivo não está disponível para aprovação.";
 export const MSG_OBRA_POR_ETAPAS = "A obra mede pelas etapas com valor. Cadastre a planilha do contrato para lançar itens no aditivo.";
-export const MSG_ITEM_NAO_ENCONTRADO = "Item não encontrado na planilha do contrato.";
+export const MSG_ITEM_NAO_ENCONTRADO = "Item não encontrado na planilha do contrato. Atualize a página.";
 export const ACAO_ENVIO_ADITIVO: Record<CanalEnvioAditivo, string> = { WHATSAPP: "Enviou por WhatsApp", EMAIL: "Enviou por e-mail", LINK: "Copiou o link" };
 
 /** A trava do aditivo na obra (a mesma ordem sempre: aditivo → medição → planilha do contrato → planilha de custo) */
@@ -530,7 +530,7 @@ export async function enviarAditivo(empresaId: string, projetoId: string, aditiv
       const r = await enviarEmail(empresaId, {
         tipo: "PROJETO_ADITIVO", para: email, referenciaId: a.id, referenciaTipo: "ProjetoAditivo",
         variaveis: { cliente_nome: nomeExibido(obra.cliente), aditivo: tituloAditivo(a.numero), obra: nomeObra, valor: reais(Number(a.valor)), link_documento: publicUrl },
-      }).catch(() => ({ ok: false, erro: "Erro no envio." }));
+      }).catch(() => ({ ok: false, erro: "Não foi possível enviar. Tente de novo." }));
       emailEnviado = r.ok;
       if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
       detalhe = email;

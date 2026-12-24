@@ -225,7 +225,7 @@ export function AcessoPorConvite({
       <FormField label="E-mail de login" name="email" required={digitar} hint={digitar ? undefined : dicaEmail ?? `É o e-mail de ${ondeEmail}. Para trocar, altere lá e salve.`}>
         {digitar
           ? <Input type="email" caixa="email" value={digitado} onChange={(e) => setDigitado(e.target.value)} data-acesso-email placeholder="colaborador@empresa.com.br" />
-          : <Input value={email} readOnly data-acesso-email className="bg-surface-linha text-ink-muted" placeholder={`Sem e-mail — preencha em ${ondeEmail}`} />}
+          : <Input value={email} readOnly data-acesso-email className="bg-surface-linha text-ink-muted" placeholder={`Sem e-mail: preencha em ${ondeEmail}`} />}
       </FormField>
 
       {semEmail && (

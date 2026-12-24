@@ -8,7 +8,7 @@ export function TelaFeriados() {
     <div data-tela-cadastro-lista>
       <CadastroPadrao
         entidade="feriados" titulo="Feriados"
-        ajuda="Feriados nacionais já contam, sem cadastro. Aqui entram os municipais, os estaduais e os recessos da empresa. São dias sem expediente nos prazos, na agenda e nos avisos do WhatsApp."
+        ajuda="Os nacionais já contam. Cadastre os municipais, os estaduais e os recessos: ficam sem expediente nos prazos, na agenda e nos avisos do WhatsApp."
       />
     </div>
   );

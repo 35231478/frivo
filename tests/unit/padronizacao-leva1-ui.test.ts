@@ -240,7 +240,7 @@ describe("editar no contexto — SelectCadastroRapido › edicao", () => {
     await digitar(campo("Nome do tipo"), "   ");
     await clicar(botao("SalvarSalvar", painel()!));
     expect(salvar).not.toHaveBeenCalled();
-    expect(txt(painel())).toContain("Preencha os campos obrigatórios.");
+    expect(txt(painel())).toContain("Preencha os campos marcados.");
     await digitar(campo("Nome do tipo"), "Visita técnica");
     await clicar(botao("SalvarSalvar", painel()!));
     expect(salvar).toHaveBeenCalledTimes(1);
@@ -491,12 +491,12 @@ describe("editar no contexto — SeletorCadastro › editavel (cadastros do regi
   });
 
   it("recusa do servidor: mensagem no painel, nada muda no seletor", async () => {
-    respostas["PATCH /api/cadastros/cargos/c1"] = { status: 400, corpo: { erro: "Nome é obrigatório." } };
+    respostas["PATCH /api/cadastros/cargos/c1"] = { status: 400, corpo: { erro: "Informe o nome." } };
     const { aoEditar } = await montarSeletor();
     await clicar(lapis());
     await digitar(campo("Descrição"), "Outra");
     await clicar(botao("SalvarSalvar", painel()!));
-    expect(txt(painel())).toContain("Nome é obrigatório.");
+    expect(txt(painel())).toContain("Informe o nome.");
     expect(aoEditar).not.toHaveBeenCalled();
     expect(await toasts()).toEqual([]);
   });
@@ -607,7 +607,7 @@ describe("Tipos de OS no padrão", () => {
     expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Inativar"]);
     await clicar($("table tr[data-linha='t2'] [data-mais-acoes-registro]"));
     await clicar($("table button[aria-label='Editar Visita técnica']"));
-    // Decisão do Edione (#1347 com #1344): rodapé com Fechar à esquerda e Salvar à direita; o resto no Mais ações
+    // Decisão do Edione (#1347 com #1344): rodapé com Fechar à esquerda e Salvar à direita; o resto no Mais opções
     expect(painel()!.querySelector("[data-situacao-no-rodape]")).toBeNull();
     await clicar(painel()!.querySelector("[data-mais-acoes-registro='t2']"));
     expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Inativar", "Excluir"]);
@@ -672,7 +672,7 @@ describe("Tipos de OS no padrão", () => {
     await clicar(botao("Sim, inativar"));
     expect(chamadas.filter((c) => c.metodo === "DELETE").map((c) => c.url)).toEqual(["/api/cadastros/tipos-os/t1"]);
     expect(await toasts()).toEqual(["Tipo de OS inativado."]);
-    // o inativo: no Mais ações do editor, sem "Inativar", com "Reativar"
+    // o inativo: no Mais opções do editor, sem "Inativar", com "Reativar"
     await clicar($("table tr[data-linha='t3'] button[aria-label='Editar Instalação antiga']"));
     await clicar(painel()!.querySelector("[data-mais-acoes-registro='t3']"));
     expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Clonar", "Reativar", "Excluir"]);
@@ -905,7 +905,7 @@ describe("cadastros do operacional no cabeçalho de lista (auditoria Field, B7)"
     }
   });
 
-  it("no cabeçalho de lista, Baixar e Importar planilha ficam no Mais ações e não ao lado do Novo", () => {
+  it("no cabeçalho de lista, Baixar e Importar planilha ficam no Mais opções e não ao lado do Novo", () => {
     const s = readFileSync(path.join(RAIZ, "components/cadastros/cadastro-padrao.tsx"), "utf8");
     const alto = s.slice(s.indexOf("<AltoPaginaCadastro"), s.indexOf(") : (", s.indexOf("<AltoPaginaCadastro")));
     expect(alto).not.toContain("<BaixarPlanilha");

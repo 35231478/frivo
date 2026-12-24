@@ -31,7 +31,7 @@ describe("o que o provedor disse", () => {
     expect(["sent", "queued", "scheduled", "delivery_delayed", "canceled", "outro", null, undefined].map(destinoDoEnvio)).toEqual(Array(8).fill("ESPERAR"));
   });
   it("com mais de um endereço, não afirma qual voltou", () => {
-    expect(detalheDevolvida("a@x.test")).toBe("E-mail para a@x.test. O endereço não existe ou recusou a mensagem. Conferir o e-mail de cobrança no cadastro do cliente.");
+    expect(detalheDevolvida("a@x.test")).toBe("E-mail para a@x.test. O endereço não existe ou recusou a mensagem. Confira o e-mail de cobrança no cadastro do cliente.");
     expect(detalheDevolvida("a@x.test, b@x.test")).toContain("Pelo menos um dos endereços não existe");
   });
 });

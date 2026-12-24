@@ -41,7 +41,7 @@ const GATILHO_ACOES_LINHA = cn("inline-flex items-center gap-1 h-7 px-2.5 rounde
  * (1rem de folga); `largura` é o mínimo (`min-w-*`). Um `w-*` fixo ainda vale, para o menu cujos itens têm uma
  * segunda linha que deve quebrar (ex.: os da ficha da OS).
  */
-export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho, desabilitado, motivo, semIcones = false }: {
+export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais opções", gatilho, classeGatilho, dadosGatilho, desabilitado, motivo, semIcones = false }: {
   children: (fechar: () => void) => React.ReactNode;
   /** Botão com texto no lugar do ⋮ (ex.: "Novo ▾"); sem isso, o ⋮ de sempre */
   gatilho?: React.ReactNode;

@@ -88,7 +88,7 @@ describe("5. medição/fatura — preço de tabela travado na tela", () => {
     await abrir("OPERADOR", { financeiro: ["visualizar", "medicoes"] });
     expect($("[data-trava-tabela]")!.textContent).toBe("Preços da tabela travados");
     expect($('[data-campo="unitario"]')).toBeNull();
-    expect($('[title="Preço definido em contrato — não pode ser alterado"]')).toBeTruthy();
+    expect($('[title="Preço definido em contrato: não pode ser alterado"]')).toBeTruthy();
     expect(tela()).toContain("120,00");
     expect($("[data-motivo-preco-tabela]")).toBeNull();
     await salvar();

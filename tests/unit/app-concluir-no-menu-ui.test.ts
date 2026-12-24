@@ -2,7 +2,7 @@
 /**
  * Item 14 (D3, 2ª rodada do app) — "CONCLUIR ATIVIDADE" NO FIM DO MENU e o "FALTAM N", na tela, com o banco do aparelho
  * e o motor reais (sem sinal: tudo calculado no aparelho a partir do retrato + fila):
- *  - o Concluir é o último item do "Mais ações" (⋯);
+ *  - o Concluir é o último item do "Mais opções" (⋯);
  *  - com equipamento a fazer: a folha (P-07: "Antes de concluir"; antes, "Faltam N") com a lista curta por bloco com os
  *    chips, (i), Continuar e Voltar, sem gravar nada; o atalho abre o equipamento; Voltar fecha; Continuar abre o
  *    Concluir de sempre e conclui pela fila;

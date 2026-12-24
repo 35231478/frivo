@@ -135,7 +135,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 1: cadastro base (PostgreSQL real)", ()
   });
 
   it("vínculos: unidade de OUTRO cliente, cliente de outra empresa e RT de outra empresa são recusados", async () => {
-    expect(await chamar("lista", "POST", { corpo: base({ unidadeId: "u2" }) })).toMatchObject({ status: 400, json: { erro: "A unidade/local não pertence a este cliente." } });
+    expect(await chamar("lista", "POST", { corpo: base({ unidadeId: "u2" }) })).toMatchObject({ status: 400, json: { erro: "O local não é deste cliente. Escolha outro." } });
     expect((await chamar("lista", "POST", { corpo: base({ clienteId: "cE2", unidadeId: "uE2" }) })).status).toBe(400);
     expect(await chamar("lista", "POST", { corpo: base({ responsavelTecnicoId: "rtE2" }) })).toMatchObject({ status: 400, json: { erro: "Responsável técnico inválido. Escolha outro." } });
     expect(await prisma.pmoc.count()).toBe(0);

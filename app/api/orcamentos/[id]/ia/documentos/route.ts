@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const p = await portaIaOrcamento(id, "editar");
   if (p.erro) return p.erro;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Dados do arquivo inválidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Dados do arquivo inválidos. Envie o arquivo de novo." }, { status: 400 });
   try {
     const r = await iniciarDocumento({ empresaId: p.empresaId, orcamentoId: id, usuarioId: p.usuarioId, ...parsed.data });
     return NextResponse.json(r, { status: 201 });

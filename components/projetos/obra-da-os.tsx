@@ -27,7 +27,7 @@ export function ObraDaOsInfo({ osId, obra, fechada }: { osId: string; obra: Obra
 
   async function salvar() {
     const n = qtd.trim() ? numeroDigitado(qtd) : null;
-    if (qtd.trim() && (n === null || n < 0)) { toast("Quantidade inválida.", "erro"); return; }
+    if (qtd.trim() && (n === null || n < 0)) { toast("Quantidade inválida. Confira o campo.", "erro"); return; }
     if (n === obra.quantidadeExecutada) return;
     setSalvando(true);
     try {

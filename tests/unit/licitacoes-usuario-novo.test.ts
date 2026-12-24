@@ -95,7 +95,7 @@ describe("4. ganhou vira obra", () => {
     expect(e).toContain("data-vincular-obra");
     expect(e).toContain('acao({ acao: "obra", projetoId: e.target.value }, "Obra vinculada.")');
     const r = ler("app/api/licitacoes/[id]/ficha/route.ts");
-    expect(r).toMatch(/case "obra":\n\s+if \(!\(await veObras\(u\)\)\) throw new ErroLicitacao\("Sem permissão para ver obras\.", 403\);/);
+    expect(r).toMatch(/case "obra":\n\s+if \(!\(await veObras\(u\)\)\) throw new ErroLicitacao\("Sem permissão para ver obras\. Fale com o administrador\.", 403\);/);
     expect(ler("app/(dashboard)/licitacoes/[id]/page.tsx")).toContain('podeCriarObra={temObras && pode(u.permissoes, "projetos", "criar", u.role)}');
   });
   it("SQL só aditivo e idempotente", () => {

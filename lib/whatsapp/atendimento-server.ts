@@ -297,7 +297,7 @@ export async function executarAcao(empresaId: string, p: PapelAtendimento, id: s
     }
     case "transferir": {
       if (!pedido.paraUsuarioId) return falha(400, "Escolha para quem transferir.");
-      if (pedido.paraUsuarioId === c.atendenteId) return falha(400, "A conversa já está com essa pessoa.");
+      if (pedido.paraUsuarioId === c.atendenteId) return falha(400, "A conversa já está com essa pessoa. Atualize a página.");
       const destino = (await atendentesDaEmpresa(empresaId)).find((u) => u.id === pedido.paraUsuarioId);
       if (!destino) return falha(400, "Essa pessoa não atende o WhatsApp (precisa da permissão Atender).");
       const r = await prisma.whatsappConversa.updateMany({
@@ -321,7 +321,7 @@ export async function executarAcao(empresaId: string, p: PapelAtendimento, id: s
         where: { id: c.id, empresaId, situacao: "ENCERRADA" },
         data: { situacao: "ABERTA", abertaEm: agora, encerradaEm: null, encerradaPorId: null, motivoEncerramento: null, atendenteId: p.usuarioId, atendenteDesde: agora },
       });
-      if (!r.count) return falha(409, "A conversa já foi reaberta.");
+      if (!r.count) return falha(409, "A conversa já foi reaberta. Atualize a página.");
       await evento(empresaId, c.id, p.usuarioId, `${nomeDeQuem} reabriu a conversa`, agora);
       return { ok: true };
     }

@@ -69,11 +69,11 @@ async function listaVazia(filtros: Record<string, unknown> = {}, permissoes = GE
 describe("24/12: nenhum item que o servidor recusa", () => {
   it("Exportar para o Excel some para quem não vê CPF, RG e documentos; Importar fica", async () => {
     await listaVazia();
-    await clicar($("[data-mais-acoes-lista], [data-mais-acoes], button[aria-label^='Mais ações']"));
+    await clicar($("[data-mais-acoes-lista], [data-mais-acoes], button[aria-label^='Mais opções']"));
     expect($("[data-exportar-colaboradores]")).toBeTruthy();
     act(() => root?.unmount()); caixa?.remove(); document.body.innerHTML = "";
     await listaVazia({ semDadosPessoais: true });
-    await clicar($("[data-mais-acoes-lista], [data-mais-acoes], button[aria-label^='Mais ações']"));
+    await clicar($("[data-mais-acoes-lista], [data-mais-acoes], button[aria-label^='Mais opções']"));
     expect($("[data-exportar-colaboradores]")).toBeNull();
     expect($("[data-importar='colaboradores']")).toBeTruthy();
   });
@@ -115,7 +115,7 @@ describe("o alto da lista (cabeçalho padrão das listas)", () => {
   }
   afterEach(() => { nav.busca = ""; });
 
-  it("uma linha: título, total, busca, Filtros, Mais ações e Novo colaborador; sem Atualizar", async () => {
+  it("uma linha: título, total, busca, Filtros, Mais opções e Novo colaborador; sem Atualizar", async () => {
     await abrirLista("");
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt($("h1", topo))).toBe("Colaboradores");

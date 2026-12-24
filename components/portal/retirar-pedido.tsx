@@ -22,7 +22,7 @@ export function RetirarPedido({ id, numero }: { id: string; numero: string }) {
       setAberto(false);
       router.refresh();
     } catch {
-      setErro("Sem conexão. O pedido não foi retirado.");
+      setErro("Sem conexão: o pedido não foi retirado. Tente de novo.");
     } finally {
       setEnviando(false);
     }

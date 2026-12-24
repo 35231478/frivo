@@ -80,7 +80,7 @@ describe("Documentos da empresa: o alto da lista", () => {
     expect(txt(document.body)).toContain("Novo documento");
   });
 
-  it("sem editar e sem criar: nem Mais ações nem Novo documento", async () => {
+  it("sem editar e sem criar: nem Mais opções nem Novo documento", async () => {
     await montar({ podeCriar: false, podeEditar: false });
     expect($("[data-mais-acoes]")).toBeNull();
     expect($("[data-novo-documento]")).toBeNull();

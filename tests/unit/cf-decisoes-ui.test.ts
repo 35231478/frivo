@@ -219,7 +219,7 @@ describe("CF-07 e CF-08: Dados da empresa e Preferências", () => {
 /* ═════════ CF-10 ═════════ */
 describe("CF-10: o prazo do retorno é um só", () => {
   it("Comissões e Desempenho dizem que é o mesmo prazo", () => {
-    expect(fonte("components/config/comissoes-client.tsx")).toContain("É o mesmo prazo do Desempenho: mudar aqui muda lá.");
+    expect(fonte("components/config/comissoes-client.tsx")).toContain("O prazo é o mesmo do Desempenho.");
     expect(fonte("components/config/comissoes-client.tsx")).not.toContain("0 desliga");
     expect(fonte("components/desempenho/configuracao-client.tsx")).toContain("É o mesmo prazo das Comissões.");
   });

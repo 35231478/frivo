@@ -205,7 +205,7 @@ async function prepararAcordo(i: z.infer<typeof entradaAcordo>, ctx: ContextoIA)
     ...(enc.juros ? [`Juros: ${formatarMoeda(enc.juros)}`] : []), ...(enc.desconto ? [`Desconto: ${formatarMoeda(enc.desconto)}`] : []),
     `Total do acordo: ${formatarMoeda(total)}`,
     n === 1 ? `Vencimento: ${diaBR(parcelas[0].vencimento)}` : `Parcelas: ${n}, ${n <= 4 ? parcelas.map((p) => `${formatarMoeda(p.valor)} em ${diaBR(p.vencimento)}`).join("; ") : `de ${formatarMoeda(parcelas[n - 1].valor)}, de ${diaBR(parcelas[0].vencimento)} a ${diaBR(parcelas[n - 1].vencimento)}`}`,
-    "As contas de hoje ficam como renegociadas, e nasce uma conta nova",
+    "As contas de hoje ficam como renegociadas, e uma conta nova é criada",
   ], s.avisos, registros(vao));
 }
 

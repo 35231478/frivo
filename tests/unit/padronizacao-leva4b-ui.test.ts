@@ -666,7 +666,7 @@ describe("lista de veículos", () => {
     expect(src).not.toMatch(/<table|<thead|ThOrd/);
   });
 
-  it("o alto da lista (cabeçalho padrão): título, total, busca, Filtros, Mais ações › Importar e Novo veículo; indicadores só com contagem", async () => {
+  it("o alto da lista (cabeçalho padrão): título, total, busca, Filtros, Mais opções › Importar e Novo veículo; indicadores só com contagem", async () => {
     await abrir(V(["visualizar", "gerenciar"]));
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt($("h1", topo))).toBe("Veículos");
@@ -680,7 +680,7 @@ describe("lista de veículos", () => {
     // (a mesma faixa no celular e na barra da tabela: a última é a da tabela)
     expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "disponiveis", "inativos", "sem_checklist"]);
     await clicar($("[data-mais-acoes]", topo));
-    // VO-05: Exportar para o Excel (a planilha da frota, que já existia no servidor) entrou no Mais ações
+    // VO-05: Exportar para o Excel (a planilha da frota, que já existia no servidor) entrou no Mais opções
     expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["importar", "exportar"]);
     expect($('[data-menu-acoes] [data-item="exportar"]')!.getAttribute("href")).toBe("/api/importacao/veiculos/exportar");
     await clicar($('[data-menu-acoes] [data-item="importar"]'));
@@ -689,7 +689,7 @@ describe("lista de veículos", () => {
       await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       expect($("[data-gaveta-importacao]")).toBeTruthy();
     }, { timeout: 30_000 });
-    // quem só visualiza: Mais ações só com Exportar (importar é de quem gerencia) e sem Novo
+    // quem só visualiza: Mais opções só com Exportar (importar é de quem gerencia) e sem Novo
     act(() => root.unmount()); caixa.remove();
     await abrir(V(["visualizar"]));
     await clicar($("[data-mais-acoes]"));

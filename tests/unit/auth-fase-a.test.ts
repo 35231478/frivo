@@ -268,8 +268,8 @@ describe("limite de tentativas no login", () => {
 
   it("mensagens do formulário: senha errada é genérica; bloqueio diz quantos minutos", async () => {
     const { mensagemErroLogin } = await import("@/components/auth/login-form");
-    expect(mensagemErroLogin("credentials")).toBe("E-mail ou senha inválidos.");
-    expect(mensagemErroLogin(undefined)).toBe("E-mail ou senha inválidos.");
+    expect(mensagemErroLogin("credentials")).toBe("E-mail ou senha inválidos. Confira os dois e tente de novo.");
+    expect(mensagemErroLogin(undefined)).toBe("E-mail ou senha inválidos. Confira os dois e tente de novo.");
     expect(mensagemErroLogin("bloqueado-12")).toMatch(/Aguarde 12 min/);
   });
 });

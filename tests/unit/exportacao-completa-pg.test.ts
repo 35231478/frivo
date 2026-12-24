@@ -204,7 +204,7 @@ describe.skipIf(!URL_PG)("exportação completa", () => {
     const segredo = gerarSegredo();
     await banco.prisma.usuario.update({ where: { id: ANA }, data: { totpSegredo: criptografar(segredo), totpAtivadoEm: new Date(), totpUltimoPasso: null } });
     try {
-      expect(await pedir()).toMatchObject({ status: 400, json: { campos: { confirmacao: "Código inválido." } } });
+      expect(await pedir()).toMatchObject({ status: 400, json: { campos: { confirmacao: "Código inválido. Confira os números e tente de novo." } } });
       expect((await pedir({ confirmacao: codigoDoPasso(deBase32(segredo)!, passoDoInstante(Date.now())) })).status).toBe(202);
     } finally {
       await banco.prisma.usuario.update({ where: { id: ANA }, data: { totpSegredo: null, totpAtivadoEm: null, totpUltimoPasso: null } });

@@ -274,7 +274,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   }
 
   async function salvar() {
-    if (!form.nome.trim()) { setErro("Nome do local é obrigatório."); return; }
+    if (!form.nome.trim()) { setErro("Informe o nome do local."); return; }
     if (!comecar()) return;
     setErro("");
     const payload = { ...form, clienteId };

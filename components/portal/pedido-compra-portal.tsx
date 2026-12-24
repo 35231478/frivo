@@ -182,7 +182,7 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
             <label className="block text-sm">
               <span className="font-medium text-ink">Valor (R$)</span>
               <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="0,00" className={cn("input-base mt-1", tentou && !valorOk && "border-atrasado")} data-pc-valor />
-              {tentou && !valorOk && <span className="text-xs text-atrasado-texto">Valor inválido.</span>}
+              {tentou && !valorOk && <span className="text-xs text-atrasado-texto">Valor inválido. Confira o campo.</span>}
             </label>
           </div>
           <div className="flex items-center gap-2 flex-wrap">

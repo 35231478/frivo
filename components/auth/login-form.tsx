@@ -32,7 +32,7 @@ export function mensagemErroLogin(code: string | undefined): string {
   const minutos = /^bloqueado-(\d+)$/.exec(code ?? "")?.[1];
   if (minutos) return `Muitas tentativas. Aguarde ${minutos} min e tente de novo, ou use “Esqueci minha senha”.`;
   if (code === CODIGO_2FA_INVALIDO) return "Código inválido. Use o código atual do aplicativo ou um código de recuperação não usado.";
-  return "E-mail ou senha inválidos.";
+  return "E-mail ou senha inválidos. Confira os dois e tente de novo.";
 }
 
 /** O login depois de o técnico entrar em outro aparelho (lib/sessao-ativa › motivoDoEncerramento) */

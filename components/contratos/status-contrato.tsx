@@ -245,12 +245,12 @@ export function JanelaStatusContrato({ contratoId, alvo, onFechar, onMudou, titu
         body: JSON.stringify({ status: alvo, motivo: motivo || undefined, ...corpoDoCobrar(alvo, impacto, cobrar) }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível mudar a situação.", "erro"); onFechar(); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível mudar a situação. Tente de novo.", "erro"); onFechar(); return; }
       onMudou?.(alvo);
       router.refresh();
       toast(d?.multa ? `Contrato encerrado. Multa lançada: ${d.multa.numero}.` : `Situação alterada para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
       onFechar();
-    } catch { toast("Erro de conexão: a situação não mudou.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Sem conexão: a situação não mudou. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
   return (

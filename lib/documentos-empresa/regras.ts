@@ -57,7 +57,7 @@ export const nomeDoDocumento = (tipo: string, nome: string | null | undefined) =
 // Validação
 
 const dataOpcional = z.string().trim().optional().nullable().transform((v) => v || null)
-  .refine((v) => v == null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Data inválida.");
+  .refine((v) => v == null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Data inválida. Confira o dia, o mês e o ano.");
 const textoOpcional = (max: number) => z.string().trim().max(max, `Até ${max} caracteres.`).optional().nullable().transform((v) => v || null);
 
 export const documentoSchema = z.object({

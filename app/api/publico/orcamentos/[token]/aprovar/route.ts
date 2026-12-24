@@ -12,13 +12,14 @@ import { getPortalSession } from "@/lib/auth-portal";
 import { contatoQueAprovou } from "@/lib/portal/orcamento-local-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 import { corpoJaRespondido, fraseDoOrcamentoRespondido } from "@/lib/publico/ja-respondido";
+import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 
 /** Já respondido (a resposta de antes pode ter se perdido na internet do cliente): 409, e a tela mostra o que vale */
 function naoResponde(status: string) {
   const frase = fraseDoOrcamentoRespondido(status);
   return frase
     ? NextResponse.json(corpoJaRespondido(frase), { status: 409 })
-    : NextResponse.json({ erro: "Este orçamento não está disponível para aprovação" }, { status: 400 });
+    : NextResponse.json({ erro: "Este orçamento não está aberto para aprovação. Fale com a empresa." }, { status: 400 });
 }
 
 /**
@@ -32,12 +33,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const body = await req.json().catch(() => null);
 
   const parsed = aprovacaoPublicaSchema.safeParse(body);
-  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Dados de aprovação inválidos");
+  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Faltam dados da aprovação. Confira o nome, o CPF e a assinatura.");
 
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token } });
-  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
-  if (orcamento.status !== "ENVIADO") return naoResponde(orcamento.status);
+  if (orcamento.status !== "ENVIADO" || travaDoDesconto(orcamento)) return naoResponde(travaDoDesconto(orcamento) ? "" : orcamento.status);
   if (diaCivilPassou(orcamento.validadeEm)) { // validade é dia civil: aprova até o fim do dia (Brasília)
     return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
   }
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const aparelhoDe = equipe?.user?.empresaId === orcamento.empresaId ? equipe.user.name ?? "um usuário da empresa" : null;
 
   const r = await prisma.orcamento.updateMany({
-    where: { id: orcamento.id, status: "ENVIADO" },
+    where: { id: orcamento.id, status: "ENVIADO", ...ONDE_DESCONTO_LIVRE },
     data: {
       status: "APROVADO",
       assinadoEm: new Date(),

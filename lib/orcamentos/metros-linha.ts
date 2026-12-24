@@ -114,7 +114,7 @@ export function erroDosMetrosDoKit(kit: KitComMetros, itens: readonly ItemDoKitC
   const temC = kit.comprimentoPadrao !== null && kit.comprimentoPadrao !== undefined && kit.comprimentoPadrao !== "";
   const temV = kit.valorMetroAdicional !== null && kit.valorMetroAdicional !== undefined && kit.valorMetroAdicional !== "";
   if (temC && !(num(kit.comprimentoPadrao) > 0 && num(kit.comprimentoPadrao) < 100_000)) return "O comprimento padrão precisa ser maior que zero.";
-  if (temV && !(num(kit.valorMetroAdicional) >= 0)) return "O valor do metro adicional não pode ser negativo.";
+  if (temV && !(num(kit.valorMetroAdicional) >= 0)) return "O valor do metro adicional não pode ser negativo. Informe zero ou mais.";
   if (temV && !temC) return "Informe o comprimento padrão do kit (o valor do metro adicional depende dele).";
   if (!temC && itens.some((i) => i.escalaComprimento)) return "Informe o comprimento padrão do kit para os itens que acompanham os metros.";
   return null;

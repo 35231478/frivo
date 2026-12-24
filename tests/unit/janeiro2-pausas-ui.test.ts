@@ -214,7 +214,7 @@ describe("app: pausada", () => {
 });
 
 describe("telas: onde a pausa aparece", () => {
-  it("app: a faixa na OS e no equipamento; o botão Pausar na OS (menu 'Mais ações'); pausada, o principal é 'Retomar' (sem Concluir) e a 'esquecida' não aparece", () => {
+  it("app: a faixa na OS e no equipamento; o botão Pausar na OS (menu 'Mais opções'); pausada, o principal é 'Retomar' (sem Concluir) e a 'esquecida' não aparece", () => {
     // A moldura da OS (topo, faixa única, rodapé e menu) e as regras do botão e da faixa
     const mo = lerArq("components/tecnico/os-moldura.tsx");
     expect(mo).toContain("<FaixaPausa x={x} registrar={registrar} semRetomar />");

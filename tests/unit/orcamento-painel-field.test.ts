@@ -50,7 +50,7 @@ describe("abas e rota", () => {
     expect(ler(`${d}/layout.tsx`)).toContain("data-lista-orcamentos-sob-painel");
   });
 
-  it("o topo tem Reabrir, Mais ações, Compartilhar e X; o Esc fecha só sem outra camada por cima", () => {
+  it("o topo tem Reabrir, Mais opções, Compartilhar e X; o Esc fecha só sem outra camada por cima", () => {
     const c = ler("components/orcamento/painel-orcamento.tsx");
     const ordem = ["data-reabrir", "data-mais-acoes", "data-compartilhar", "data-fechar-orcamento"].map((t) => c.indexOf(t));
     expect(ordem.every((i) => i > 0)).toBe(true);

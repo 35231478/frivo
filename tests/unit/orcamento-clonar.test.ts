@@ -1,6 +1,6 @@
 /**
  * Frente F, item 1: clonar orçamento. A regra pura da cópia (lib/orcamentos/copia) e o que a tela liga a ela: o item
- * "Clonar orçamento" em Mais ações (com a permissão de criar) e o construtor em modo novo com a faixa "Cópia do …".
+ * "Clonar orçamento" em Mais opções (com a permissão de criar) e o construtor em modo novo com a faixa "Cópia do …".
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -45,7 +45,7 @@ describe("copiaDoOrcamento", () => {
 });
 
 describe("a tela do clone", () => {
-  it("Mais ações tem Clonar orçamento, com a permissão de criar, e leva ao orçamento novo com copiarDe", () => {
+  it("Mais opções tem Clonar orçamento, com a permissão de criar, e leva ao orçamento novo com copiarDe", () => {
     const painel = ler("components/orcamento/painel-orcamento.tsx");
     expect(painel).toMatch(/\/orcamentos\/novo\?copiarDe=/);
     expect(painel).toMatch(/desabilitado=\{!pode\("orcamentos", "criar"\)\}/);

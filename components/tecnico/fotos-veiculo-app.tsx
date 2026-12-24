@@ -68,7 +68,7 @@ export function FotosVeiculoDoDia({ pedidos }: { pedidos: PedidoFotosApp[] | und
   return (
     <div className="space-y-2" data-fotos-veiculo-dia>
       {visiveis.map(({ p, s }) => (
-        <FaixaPedido key={p.id} pedido={p} erro={s === "recusado" ? (opDoPedido(fila, p.id)?.erro ?? "Recusada pelo servidor.") : null} />
+        <FaixaPedido key={p.id} pedido={p} erro={s === "recusado" ? (opDoPedido(fila, p.id)?.erro ?? "O escritório não recebeu. Tente de novo.") : null} />
       ))}
     </div>
   );

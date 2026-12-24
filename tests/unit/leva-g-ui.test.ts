@@ -140,7 +140,7 @@ describe("grade do orçamento — preço de tabela travado", () => {
     const item = (bloqueado: boolean) => ({ id: "i1", catalogoId: "s1", descricao: "Limpeza", quantidade: 1, valorUnitario: 150, origemPreco: "contrato" as const, valorTabela: 150, bloqueado });
     await montar(createElement(ItensTabela, { titulo: "Serviços", catalogo: [], itens: [item(true)], onChange: () => {}, tabela: { nome: "Contrato", tipo: "PERSONALIZADA", itens: { s1: { valorFinal: 150, tipoPreco: "VALOR_FIXO", descontoPercent: null } } } } as any));
     expect($('[data-campo="unitario"]')).toBeNull();
-    expect($('[title="Preço definido em contrato — não pode ser alterado"]')).toBeTruthy();
+    expect($('[title="Preço definido em contrato: não pode ser alterado"]')).toBeTruthy();
     act(() => raiz!.unmount()); raiz = null;
     await montar(createElement(ItensTabela, { titulo: "Serviços", catalogo: [], itens: [item(false)], onChange: () => {}, podeAlterarPrecoTabela: true } as any));
     expect($('[data-campo="unitario"]')).toBeTruthy();

@@ -92,7 +92,7 @@ export async function prepararDataUrl(f: File, op: OpcoesPreparar = {}): Promise
   } catch { return { ok: false, erro: "Não foi possível ler o arquivo. Escolha de novo." }; }
 }
 
-export const MSG_SEM_CONEXAO_ENVIO = "Sem conexão: não foi enviado.";
+export const MSG_SEM_CONEXAO_ENVIO = "Sem conexão: não foi enviado. Tente de novo.";
 export type ResultadoEnvio<T = any> = { ok: true; dados: T } | { ok: false; erro: string; tentarDeNovo: boolean };
 
 export async function enviarArquivo<T = any>(url: string, f: File, campos: Record<string, string> = {}): Promise<ResultadoEnvio<T>> {

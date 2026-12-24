@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     },
     select: { id: true, clienteId: true, unidadeId: true },
   });
-  if (!os?.clienteId) return NextResponse.json({ erro: "OS não encontrada entre as suas." }, { status: 404 });
+  if (!os?.clienteId) return NextResponse.json({ erro: "OS não encontrada. Atualize a tela." }, { status: 404 });
   const equipamentoId = d.equipamentoId && (await temModulo(empresaId, "equipamentos")) ? d.equipamentoId : null;
   try {
     const { id } = await registrarOcorrencia({

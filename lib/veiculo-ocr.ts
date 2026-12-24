@@ -130,7 +130,7 @@ export function sanearCrlv(campos: Record<CampoCrlv, string | null>, duvidosos: 
 export async function lerCrlv(dataUrl: unknown, empresaId?: string): Promise<LeituraCrlv> {
   const bruto = await chamarClaude(PROMPT_CRLV, SCHEMA_CRLV, lerDataUrl(dataUrl), empresaId);
   const r = RespostaCrlv.safeParse(bruto);
-  if (!r.success) throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502);
+  if (!r.success) throw new ErroOcr("A leitura não deu certo. Tente de novo ou preencha os campos.", 502);
   const duv = new Set(r.data.duvidosos.filter((c): c is CampoCrlv => (CAMPOS_CRLV as readonly string[]).includes(c)));
   const campos = sanearCrlv(r.data.campos, duv);
   const naoLidos = CAMPOS_CRLV.filter((c) => !campos[c]);

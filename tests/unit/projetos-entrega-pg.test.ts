@@ -139,7 +139,7 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR C — a entrega da obra (PostgreSQL r
       const r = await chamar(LOTE, "POST", { id: obra }, { vincular: ["eqCampo"], linhas: [linha(), linha({ marca: " " }), linha({ tipoEquipamentoId: "t3" }), linha({ numeroSerie: "sn-campo-1" }), linha({ tipoEquipamentoId: "tInativo" })] });
       expect(r.status).toBe(400);
       expect(r.json.campos).toEqual({
-        "linha:1.marca": "Marca é obrigatória", "linha:2.tipoEquipamentoId": "Tipo de equipamento não encontrado. Atualize a página.",
+        "linha:1.marca": "Informe a marca", "linha:2.tipoEquipamentoId": "Tipo de equipamento não encontrado. Atualize a página.",
         "linha:3.numeroSerie": "Já existe um equipamento com este número de série neste cliente.", "linha:4.tipoEquipamentoId": "Tipo de equipamento inativo: escolha um ativo.",
       });
       expect(r.json.erro).toBe("Corrija as 4 linhas marcadas.");

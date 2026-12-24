@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   if (g.erro) return g.erro;
   const corpo = (await req.json().catch(() => ({}))) as { cobranca?: unknown; resultado?: unknown; recusarNota?: unknown };
   return responderAssinatura(async () => {
-    if (typeof corpo.cobranca !== "string" || (corpo.resultado !== "PAGA" && corpo.resultado !== "VENCIDA")) throw new ErroAssinatura("Pedido inválido.", 400);
+    if (typeof corpo.cobranca !== "string" || (corpo.resultado !== "PAGA" && corpo.resultado !== "VENCIDA")) throw new ErroAssinatura("Pedido inválido. Atualize a página e tente de novo.", 400);
     return simularAviso(g.session.user.empresaId, corpo.cobranca, corpo.resultado, new Date(), corpo.recusarNota === true);
   });
 }

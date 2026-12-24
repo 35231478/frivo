@@ -155,7 +155,7 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
 
     it("validação: CNPJ inválido, senha fraca e campo desconhecido são recusados (400)", async () => {
       como("SUPER_ADMIN", permissoesTotais(), "uDono");
-      expect((await chamar("admin/empresas", "POST", {}, { ...NOVA, cnpj: "11.222.333/0001-00" })).json).toMatchObject({ erro: "CNPJ inválido.", campo: "cnpj" });
+      expect((await chamar("admin/empresas", "POST", {}, { ...NOVA, cnpj: "11.222.333/0001-00" })).json).toMatchObject({ erro: "CNPJ inválido: confira os dígitos.", campo: "cnpj" });
       const fraca = await chamar("admin/empresas", "POST", {}, { ...NOVA, cnpj: "11.444.777/0001-61", admin: { ...NOVA.admin, email: "x@y.ficticio", senha: "123" } });
       expect(fraca.status).toBe(400);
       expect(fraca.json.campo).toBe("admin.senha");

@@ -39,7 +39,7 @@ const schema = z.object({
 
 export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   const { token, senha, confirmar } = parsed.data;
   if (senha !== confirmar) return erroNoCampo("confirmar", "A confirmação não confere com a senha.");
   const parado = await bloqueado(req);

@@ -6,6 +6,7 @@ import { motivoDaLinhaDoOrcamento } from "@/lib/edicao-contexto";
 import type { OrcamentoInput } from "@/lib/validations";
 import { registrarEvento, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
+import { reavaliarDesconto, retratoDoDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { chaveCatalogo, textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { precoComparavelDoServico, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 
@@ -99,6 +100,7 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
 
   await prisma.$transaction(async (tx) => {
     const antesDaLinha = await retratoDoOrcamento(tx, orcamentoId);
+    const dinheiroAntes = await retratoDoDesconto(tx, orcamentoId);
     if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo) {
       await registrarEvento({ empresaId, orcamentoId, tipo: "PRECO_TABELA", usuarioId: quem?.id, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
     }
@@ -114,6 +116,7 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
     await tx.orcamento.update({ where: { id: orcamentoId }, data: valores.campos });
     await registrarMudancaDeTotal({ empresaId, orcamentoId, usuarioId: quem?.id, antes: o.totalGeral, depois: valores.totais.totalGeral }, tx);
     await registrarCampos(tx, { empresaId, orcamentoId, usuarioId: quem?.id, antes: antesDaLinha });
+    if (quem) await reavaliarDesconto(tx, { empresaId, orcamentoId, quem, antes: dinheiroAntes });
   });
   return {
     ok: true, totalGeral: valores.totais.totalGeral,

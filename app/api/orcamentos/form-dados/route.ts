@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { dadosNovoOrcamento } from "@/lib/orcamentos/form-dados";
+import { limiteDeDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 /**
@@ -22,5 +23,5 @@ export async function GET(req: NextRequest) {
   }
   const dados = await dadosNovoOrcamento(empresaId, { clienteId: searchParams.get("clienteId"), osId, origemOsId });
   if ((osId && !dados.osInicial) || (origemOsId && !dados.osOrigem)) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
-  return NextResponse.json(dados);
+  return NextResponse.json({ ...dados, limiteDesconto: await limiteDeDesconto(guard.session.user!.id, guard.session.user!.role) });
 }

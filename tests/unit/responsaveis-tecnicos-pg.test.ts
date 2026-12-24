@@ -126,7 +126,7 @@ describe.skipIf(!URL_PG)("lista de responsáveis técnicos (PostgreSQL real)", (
     const { responsaveisTecnicos } = await import("@/lib/rt/responsaveis-server");
     expect((await responsaveisTecnicos("e1")).find((t) => t.id === "rosa")).toMatchObject({ email: "rosa@clima.exemplo", rnp: "2612345678", registroUf: "SP" });
 
-    for (const [corpo, msg] of [[{ rnp: "12345" }, MSG_RNP], [{ registroUf: "XX" }, MSG_UF_REGISTRO], [{ email: "rosa@" }, "E-mail inválido"]] as const) {
+    for (const [corpo, msg] of [[{ rnp: "12345" }, MSG_RNP], [{ registroUf: "XX" }, MSG_UF_REGISTRO], [{ email: "rosa@" }, "E-mail inválido: confira o endereço."]] as const) {
       r = await rota("api/tecnicos/[id]", "PATCH", corpo, { id: "rosa" });
       expect(r.status, JSON.stringify(corpo)).toBe(400);
       expect(r.json.erro).toBe(msg);

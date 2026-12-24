@@ -120,7 +120,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
 
     await abrirLista(montarPermissoes({ contratos: ["visualizar"] }));
     expect($("[data-novo-contrato]")).toBeNull();
-    // e o resto da tela continua: a lista e o relatório (no Mais ações) seguem acessíveis
+    // e o resto da tela continua: a lista e o relatório (no Mais opções) seguem acessíveis
     expect($("[data-tabela-contratos]")).toBeTruthy();
     await clicar($("[data-mais-acoes]"));
     expect($("[data-ir-relatorio]")!.getAttribute("href")).toBe("/contratos/relatorio");
@@ -128,7 +128,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("[data-ir-reajustes]")).toBeNull();
   });
 
-  it("o alto é o cabeçalho padrão: título, total, busca, Filtrar, Imprimir, Mais ações (Relatório e Reajustes) e Novo contrato", async () => {
+  it("o alto é o cabeçalho padrão: título, total, busca, Filtrar, Imprimir, Mais opções (Relatório e Reajustes) e Novo contrato", async () => {
     await abrirLista(permissoesTotais());
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toContain("Contratos");
@@ -209,7 +209,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     await abrirLista(permissoesTotais());
     const ajuda = dica("Contratos");
     expect(ajuda).toContain("O valor é o de cada cobrança");
-    // CO-12: a ajuda ficou curta; os Reajustes a aplicar estão no Mais ações
+    // CO-12: a ajuda ficou curta; os Reajustes a aplicar estão no Mais opções
     expect($("h1")!.textContent).toContain("Contratos");
   });
 

@@ -97,7 +97,7 @@ describe("UX-1: SeletorCadastro cria sem sair da tela", () => {
 
     // obrigatório vazio não envia nada
     await clicar($$("[role=dialog] button").find((b) => b.textContent!.includes("Salvar")));
-    expect($("[role=dialog]")!.textContent).toContain("Preencha os campos obrigatórios");
+    expect($("[role=dialog]")!.textContent).toContain("Preencha os campos marcados");
     expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([]);
 
     await digitar($("[role=dialog] input"), "Nova Peças Ltda");

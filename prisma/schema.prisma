@@ -737,9 +737,11 @@ model Empresa {
   documentosEmpresa       DocumentoEmpresa[]
   documentosEmpresaConfig DocumentoEmpresaConfig?
   licitacoes              Licitacao[]
+  contratoEmpenhos        ContratoEmpenho[]
   licitacaoDatas          LicitacaoData[]
   conciliacaoAutomacoes   ConciliacaoAutomacao[]
   osFormulariosEstado     OsFormularioEstado[]
+  contratoAditivos        ContratoAditivo[]
   osVinculos              OsVinculo[]
   osComentariosExternos   OsComentarioExterno[]
   osComentarioAnexos      OsComentarioAnexo[]
@@ -1498,6 +1500,8 @@ model Usuario {
   interacoesCliente      InteracaoCliente[]
   orcamentosCriados      Orcamento[]                 @relation("OrcamentoCriador")
   orcamentosVendidos     Orcamento[]                 @relation("OrcamentoVendedor")
+  descontosPedidos       Orcamento[]                 @relation("OrcamentoDescontoPedidoPor")
+  descontosDecididos     Orcamento[]                 @relation("OrcamentoDescontoDecididoPor")
   osVendidas             OrdemServico[]              @relation("OsVendedor")
   medicoesVendidas       Medicao[]                   @relation("MedicaoVendedor")
   contratosVendidos      Contrato[]                  @relation("ContratoVendedor")
@@ -2771,6 +2775,8 @@ model Contrato {
   reajustes            ReajusteContrato[]
   reajustesPreparo     ReajustePreparo[]
   historicoStatus      ContratoHistoricoStatus[]
+  /// Contrato público: os termos aditivos e as apostilas
+  aditivos             ContratoAditivo[]
   recorrenciasLocais   ContratoRecorrenciaLocal[]
   pmocs                Pmoc[]
   pmocAssinaturas      PmocAssinatura[]
@@ -2780,6 +2786,8 @@ model Contrato {
   execucoesFaturamento FaturamentoContratoExecucao[]
   documentacaoEnvios   DocumentacaoEnvio[]
   comissoes            Comissao[]
+  /// Contrato público: os empenhos do órgão
+  empenhos             ContratoEmpenho[]
 
   /// Anotações 01/12 (D): a ART deste contrato é o item de ART que aponta para ele (um jeito só)
   artItens ArtItem[]
@@ -2904,6 +2912,37 @@ model AnexoContrato {
   @@map("anexos_contrato")
 }
 
+/// Contrato com órgão público ou Sistema S: a nota de empenho. O saldo é calculado (valor - anulado - faturas ligadas)
+model ContratoEmpenho {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  contratoId      String   @map("contrato_id")
+  numero          String
+  tipo            String? // ORDINARIO | ESTIMATIVO | GLOBAL
+  data            DateTime @db.Date
+  valor           Decimal  @db.Decimal(14, 2)
+  valorAnulado    Decimal  @default(0) @map("valor_anulado") @db.Decimal(14, 2)
+  observacao      String?
+  arquivoNome     String?  @map("arquivo_nome")
+  arquivoTipo     String?  @map("arquivo_tipo")
+  arquivoTamanho  Int?     @map("arquivo_tamanho")
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  atualizadoEm    DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa  Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contrato Contrato  @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  faturas  Medicao[]
+
+  @@unique([contratoId, numero])
+  @@index([empresaId])
+  @@map("contrato_empenhos")
+}
+
 // Histórico de reajustes aplicados ao contrato
 model ReajusteContrato {
   id            String           @id @default(cuid())
@@ -2936,6 +2975,41 @@ model ReajusteContrato {
   @@unique([contratoId, anoReferencia])
   @@index([usuarioId])
   @@map("reajustes_contrato")
+}
+
+/// Contrato com órgão público ou Sistema S: o termo aditivo ou a apostila, com o antes e o depois. Não muda o contrato
+model ContratoAditivo {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  contratoId      String    @map("contrato_id")
+  numero          String
+  tipo            String // PRAZO | ACRESCIMO | SUPRESSAO | PRAZO_E_VALOR | APOSTILA
+  assinadoEm      DateTime? @map("assinado_em") @db.Date
+  valeDesde       DateTime  @map("vale_desde") @db.Date
+  dataFimAnterior DateTime? @map("data_fim_anterior") @db.Date
+  dataFimNova     DateTime? @map("data_fim_nova") @db.Date
+  /// Por cobrança, como o valor do contrato
+  valorAnterior   Decimal?  @map("valor_anterior") @db.Decimal(14, 2)
+  valorNovo       Decimal?  @map("valor_novo") @db.Decimal(14, 2)
+  /// [{equipamentoId, nome, movimento: ENTROU | SAIU}]
+  equipamentos    Json?
+  motivo          String?
+  arquivoNome     String?   @map("arquivo_nome")
+  arquivoTipo     String?   @map("arquivo_tipo")
+  arquivoTamanho  Int?      @map("arquivo_tamanho")
+  conteudo        String    @default("") @db.Text
+  chaveArquivo    String?   @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean   @default(false) @map("arquivo_pendente")
+  criadoPorId     String?   @map("criado_por_id")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  @@index([contratoId, valeDesde])
+  @@index([empresaId])
+  @@map("contrato_aditivos")
 }
 
 /// O preparo do reajuste de um aniversário, antes de aplicar (um por contrato × ano): o índice e o percentual informados,
@@ -5478,6 +5552,17 @@ model Orcamento {
   /// Desconto por pavimento (lib/orcamentos/desconto-pavimento): { pavimentos: [{ pavimento, valor, tipo }], geral }.
   /// Só a composição: a soma em R$ está nas duas colunas acima. Vazio = sem desconto por pavimento
   descontosPavimento      Json?             @map("descontos_pavimento")
+  /// Desconto acima do limite do perfil (lib/orcamentos/aprovacao-desconto): AGUARDANDO | APROVADO | RECUSADO; nulo = nunca
+  /// precisou. Os percentuais são sobre a soma dos itens a preço de tabela. SQL: prisma/sql/2027-07-18_limite_desconto.sql
+  descontoAprovacao       String?           @map("desconto_aprovacao")
+  descontoPedidoPct       Decimal?          @map("desconto_pedido_pct") @db.Decimal(7, 4)
+  /// Até quanto foi aprovado: a edição que não passa disso não pede de novo
+  descontoAprovadoPct     Decimal?          @map("desconto_aprovado_pct") @db.Decimal(7, 4)
+  descontoPedidoPorId     String?           @map("desconto_pedido_por_id")
+  descontoPedidoEm        DateTime?         @map("desconto_pedido_em")
+  descontoDecididoPorId   String?           @map("desconto_decidido_por_id")
+  descontoDecididoEm      DateTime?         @map("desconto_decidido_em")
+  descontoMotivo          String?           @map("desconto_motivo")
   /// ISS sobre os serviços (líquidos do desconto): a alíquota da empresa congelada no orçamento e o valor.
   /// Somado ao total; no documento do cliente vem embutido nos preços.
   issAliquota             Decimal           @default(0) @map("iss_aliquota") @db.Decimal(5, 2)
@@ -5558,6 +5643,8 @@ model Orcamento {
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
   empresa            Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  descontoPedidoPor   Usuario?             @relation("OrcamentoDescontoPedidoPor", fields: [descontoPedidoPorId], references: [id], onDelete: SetNull)
+  descontoDecididoPor Usuario?             @relation("OrcamentoDescontoDecididoPor", fields: [descontoDecididoPorId], references: [id], onDelete: SetNull)
   cliente            Cliente               @relation("OrcamentoCliente", fields: [clienteId], references: [id])
   /// Parte 18e: o Contratante (o cliente que contrata e paga o serviço feito em outro; vazio = o próprio cliente)
   contratanteId      String?               @map("contratante_id")
@@ -5626,6 +5713,7 @@ model Orcamento {
   @@index([contaBancariaId])
   natureza      NaturezaOperacao?    @relation("OrcamentoNatureza", fields: [naturezaId], references: [id], onDelete: SetNull)
   @@index([naturezaId])
+  @@index([empresaId, descontoAprovacao])
   @@index([empresaId, dataOrcamento])
 
   @@unique([codigo, empresaId])
@@ -6075,6 +6163,9 @@ model Medicao {
 
   pcNumero     String?   @map("pc_numero")
   pcAnexoUrl   String?   @map("pc_anexo_url") @db.Text
+  /// Contrato público: de qual empenho a fatura sai, e o porquê da glosa (o dinheiro dela é o desconto)
+  empenhoId    String?   @map("empenho_id")
+  glosaMotivo  String?   @map("glosa_motivo")
   pcRecebidoEm DateTime? @map("pc_recebido_em")
 
   nfNumero String? @map("nf_numero")
@@ -6096,6 +6187,7 @@ model Medicao {
   empresa       Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   cliente       Cliente        @relation(fields: [clienteId], references: [id])
   contrato      Contrato?      @relation(fields: [contratoId], references: [id])
+  empenho       ContratoEmpenho? @relation(fields: [empenhoId], references: [id], onDelete: SetNull)
   itens         MedicaoItem[]
   nfs           MedicaoNf[]
   contasReceber ContaReceber[]
@@ -6108,6 +6200,7 @@ model Medicao {
   execucoesFaturamento FaturamentoContratoExecucao[]
 
   @@unique([numero, empresaId])
+  @@index([empenhoId])
   @@index([empresaId, status])
   @@index([clienteId])
   @@index([contratoId])
@@ -8628,6 +8721,9 @@ model PerfilAcesso {
   permissoes    Json
   /// Quem tem este perfil só usa o sistema com a verificação em duas etapas ligada (lib/acesso/dois-fatores-obrigatorio)
   exigirDoisFatores Boolean      @default(false) @map("exigir_dois_fatores")
+  /// Limite de desconto no orçamento, em % (lib/orcamentos/aprovacao-desconto). Nulo = sem limite; acima dele, o orçamento
+  /// espera quem tem Orçamentos › Aprovar desconto. SQL: prisma/sql/2027-07-18_limite_desconto.sql
+  limiteDesconto    Decimal?     @map("limite_desconto") @db.Decimal(5, 2)
   criadoEm      DateTime         @default(now()) @map("criado_em")
   atualizadoEm  DateTime         @updatedAt @map("atualizado_em")
 

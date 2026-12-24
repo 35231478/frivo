@@ -159,7 +159,7 @@ export type MotivoSemGerar = "INATIVO" | "RASCUNHO" | "EXPIRADO" | "PAUSADO" | "
 export const TEXTO_SEM_GERAR: Record<MotivoSemGerar, string> = {
   INATIVO: "Plano inativo: o cronograma não gera OS.",
   RASCUNHO: "Plano em rascunho: as OS são geradas quando ele for publicado.",
-  EXPIRADO: "Plano expirado: o cronograma não gera mais OS.",
+  EXPIRADO: "Plano expirado: o cronograma não gera mais OS. Renove o plano.",
   PAUSADO: "Plano pausado (contrato suspenso): o cronograma não gera OS até o contrato voltar a ativo.",
   ENCERRADO: "Plano encerrado (contrato cancelado ou encerrado): o cronograma não gera mais OS.",
 };

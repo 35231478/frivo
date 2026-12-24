@@ -410,7 +410,7 @@ export async function editarOcorrencia(ator: Ator, id: string, e: { descricao: s
         where: { id: e.equipamentoId, empresaId: ator.empresaId, ...(atual.clienteId ? { unidade: { clienteId: atual.clienteId } } : {}) },
         select: { unidadeId: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { clienteId: true } } },
       });
-      if (!eq) throw new ErroOcorrencias(atual.clienteId ? "Equipamento não encontrado neste cliente." : "Equipamento não encontrado. Atualize a página.", 400);
+      if (!eq) throw new ErroOcorrencias(atual.clienteId ? "Equipamento não encontrado neste cliente. Atualize a página." : "Equipamento não encontrado. Atualize a página.", 400);
       data.equipamentoId = e.equipamentoId;
       data.unidadeId = eq.unidadeId;
       if (!atual.clienteId && eq.unidade?.clienteId) data.clienteId = eq.unidade.clienteId;

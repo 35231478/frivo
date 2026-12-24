@@ -15,7 +15,7 @@ export async function problemaDoVideo(f: File): Promise<string | null> {
 
 const TENTATIVAS = 3;
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export const MSG_VIDEO_PAROU = "O vídeo parou no meio. Confira a internet e toque em Tentar de novo.";
+export const MSG_VIDEO_PAROU = "O envio do vídeo parou. Confira a internet e toque em Tentar de novo.";
 
 /** Envia (ou continua). Devolve null quando terminou, ou a mensagem do que deu errado */
 export async function enviarVideo(osId: string, e: EnvioDeVideo, andamento: (porcento: number) => void, pausaMs = 1500, naAbertura = false): Promise<string | null> {

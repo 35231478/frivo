@@ -22,7 +22,7 @@ export const contratoPublicoSchema = z.object({
   limiteAcrescimo: z.number().positive("Informe um percentual maior que zero").max(100, "Informe um percentual até 100").nullable(),
   fiscalContatoId: id,
   gestorContatoId: id,
-  reajusteDataBase: z.string().nullable().refine((v) => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))), "Data inválida").transform((v) => v || null),
+  reajusteDataBase: z.string().nullable().refine((v) => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))), "Data inválida. Confira o dia, o mês e o ano.").transform((v) => v || null),
   vencimentoDoAteste: z.boolean(),
 });
 export type ContratoPublicoEntrada = z.infer<typeof contratoPublicoSchema>;

@@ -25,7 +25,7 @@ export async function POST(_: NextRequest, { params }: Params) {
     const cancelado = prazo.status === "CANCELADO", concluido = prazo.status === "CONCLUIDO";
     const ordem = cancelado || concluido ? prazo.etapaAtual : prazo.etapaAtual - 1;
     const alvo = prazo.etapas.find((e) => e.ordem === ordem);
-    if (!alvo) return { erro: "Já está na primeira etapa.", status: 409 };
+    if (!alvo) return { erro: "O prazo já está na primeira etapa. Atualize a página.", status: 409 };
     const saindo = prazo.etapas.find((e) => e.ordem === prazo.etapaAtual);
     if (saindo && saindo.id !== alvo.id) await tx.osPrazoEtapa.update({ where: { id: saindo.id }, data: { status: "PENDENTE" } });
     const atrasada = alvo.prazoLimite < new Date();

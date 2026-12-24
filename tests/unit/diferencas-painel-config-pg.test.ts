@@ -103,7 +103,7 @@ describe.skipIf(!URL_PG)("Diferenças 290 a 313 (PostgreSQL real)", () => {
 
   it("310: nem o próprio, nem o último administrador, nem o de outra empresa", async () => {
     logar("adm");
-    expect(await excluir("adm")).toEqual({ status: 409, json: { erro: "Não é possível excluir o próprio usuário." } });
+    expect(await excluir("adm")).toEqual({ status: 409, json: { erro: "O próprio usuário não pode ser excluído. Fale com outro administrador." } });
     expect((await excluir("outra")).status).toBe(404);
     logar("simples", "OPERADOR", permissoesTotais());
     expect((await excluir("adm")).status).toBe(409);

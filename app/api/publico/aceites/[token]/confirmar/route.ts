@@ -14,7 +14,7 @@ import { aceiteVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const parsed = aceitePublicoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (await aceiteVencidoNoLink(token)) return respostaLinkVencido();
   const sessao = await getPortalSession().catch(() => null);
   const contato = sessao?.user ? { id: sessao.user.id, clienteId: sessao.user.clienteId, empresaId: sessao.user.empresaId } : null;

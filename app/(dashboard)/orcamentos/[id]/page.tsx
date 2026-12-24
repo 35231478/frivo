@@ -59,6 +59,9 @@ import { ElaborarComIA } from "@/components/orcamento/elaborar-com-ia";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { MSG_CANCELADO } from "@/lib/ia/orcamento/rota";
 import { MSG_SO_RASCUNHO } from "@/lib/ia/orcamento/itens";
+import { FaixaDesconto, SeloDesconto } from "@/components/orcamento/decidir-desconto";
+import { motivoNaoDecide, situacaoDoDesconto, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { podeAprovarDesconto, quemDecideDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -85,6 +88,7 @@ export default async function OrcamentoDetalhePage({
         ...INCLUDE_DOCUMENTO_ORCAMENTO,
         criadoPor: { select: { id: true, nome: true } },
         vendedor: { select: { id: true, nome: true } },
+        descontoPedidoPor: { select: { nome: true } }, descontoDecididoPor: { select: { nome: true } },
         // Parte 18e: marcadores e contratante (as "Etiquetas" e o "Contratante" do Field)
         marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
         contratante: { select: { id: true, nome: true, nomeFantasia: true } },
@@ -200,12 +204,23 @@ export default async function OrcamentoDetalhePage({
   const ajuste = ajusteEmAberto(orcamento.status, eventos);
 
   // A mesma regra do "Cliente aprovou" (Mais ações), para a aba vazia ter o próximo passo
-  const podeRegistrarAprovacao = respostaPorFora(etapa, { aprova: pode(u.permissoes, "orcamentos", "aprovar", u.role), edita: pode(u.permissoes, "orcamentos", "editar", u.role) }).aprovou;
+  const podeRegistrarAprovacao = respostaPorFora(etapa, { aprova: pode(u.permissoes, "orcamentos", "aprovar", u.role), edita: pode(u.permissoes, "orcamentos", "editar", u.role), travaDesconto: travaDoDesconto(orcamento) }).aprovou;
+
+  // O desconto que passou do limite do perfil: a situação, quem decide e o que fica travado até lá
+  const situacaoDesconto = orcamento.status === "CANCELADO" ? null : situacaoDoDesconto(orcamento.descontoAprovacao);
+  const naoDecide = situacaoDesconto ? motivoNaoDecide({ situacao: situacaoDesconto, pedidoPorId: orcamento.descontoPedidoPorId }, await quemDecideDesconto(u)) : null;
+  const travaDesconto = travaDoDesconto(orcamento);
 
   const dadosDaVenda = await DadosDaVendaAberta({ orcamento });
   const geral = (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
       <div className="flex flex-col gap-6 min-w-0">
+        {situacaoDesconto && (
+          <FaixaDesconto situacao={situacaoDesconto} percentual={Number(orcamento.descontoPedidoPct ?? 0) || null} motivo={orcamento.descontoMotivo}
+            {...(situacaoDesconto === "AGUARDANDO"
+              ? { por: orcamento.descontoPedidoPor?.nome ?? null, em: orcamento.descontoPedidoEm, observacao: orcamento.descontoPedidoPorId === u.id && podeAprovarDesconto(u) ? naoDecide : null }
+              : { por: orcamento.descontoDecididoPor?.nome ?? null, em: orcamento.descontoDecididoEm })} />
+        )}
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
         {etapa === "RECUSADO" && orcamento.recusaMotivo && <AvisoRecusado quem={orcamento.recusadoPor} motivo={orcamento.recusaMotivo} em={orcamento.recusadoEm} />}
         {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
@@ -221,7 +236,7 @@ export default async function OrcamentoDetalhePage({
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
             <Campo rotulo="Número"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
-            <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} venda={!!orcamento.dataVenda} /></Campo>
+            <Campo rotulo="Situação">{travaDesconto && situacaoDesconto && etapa === "RASCUNHO" ? <SeloDesconto situacao={situacaoDesconto} /> : <PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} venda={!!orcamento.dataVenda} />}</Campo>
             <Campo rotulo={valeOValorMensal(orcamento) ? "Valor mensal" : "Total"}><strong className="tabular-nums" data-total-detalhe>{formatarMoeda(valorDaNegociacao(orcamento))}</strong></Campo>
             {/* A venda não vence: sem validade, o campo não aparece */}
             {(orcamento.validadeEm || !orcamento.dataVenda) && <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>}
@@ -321,7 +336,7 @@ export default async function OrcamentoDetalhePage({
             <Campo rotulo="Moeda">Real (R$)</Campo>
             {/* R5: a OS (a vistoria) de onde o orçamento nasceu */}
             {orcamento.osOrigem && (
-              <Campo rotulo="Nasceu da vistoria">
+              <Campo rotulo="Criado na vistoria">
                 <span data-os-origem={orcamento.osOrigem.id} className="inline-flex items-center gap-2">
                   {podeVerOs ? (
                     <Link href={`/ordens/${orcamento.osOrigem.id}`} className="font-mono font-semibold text-primary-600 hover:underline">{orcamento.osOrigem.numero}</Link>
@@ -460,12 +475,12 @@ export default async function OrcamentoDetalhePage({
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: veFinanceiro || podeFaturar ? Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) : undefined }]}
         topo={{
           id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
-          contatos, total: formatarMoeda(Number(orcamento.totalGeral)),
+          contatos, desconto: situacaoDesconto && { situacao: situacaoDesconto, naoDecide }, total: formatarMoeda(Number(orcamento.totalGeral)),
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}
         compartilhar={
           <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
-            etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} venda={!!orcamento.dataVenda} />
+            etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} venda={!!orcamento.dataVenda} travaDesconto={travaDesconto} />
         }
         ia={comIa ? <ElaborarComIA orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={podeEditarMarcas && orcamento.status !== "CANCELADO"}
           aviso={orcamento.status === "CANCELADO" ? MSG_CANCELADO : undefined}

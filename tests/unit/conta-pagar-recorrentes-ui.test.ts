@@ -175,7 +175,7 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     await clicar("button[aria-label^='Ações']");
     await clicarBotao("Repetir lançamento");
     // FIN-09b: a frase curta à vista; "mesmo número, mesmos pagamentos…" na (i), que fica no DOM fechada
-    expect(texto($("[data-aviso-tornar]"))).toContain("As próximas nascem a partir da conta");
+    expect(texto($("[data-aviso-tornar]"))).toContain("As próximas são criadas a partir da conta");
     expect(document.body.textContent).toContain("mesmo número, mesmos pagamentos, mesmo histórico");
     // a descrição e o valor da conta já viajam com ela (a prévia mostra os dois)
     await clicar("[data-abrir-previa]");

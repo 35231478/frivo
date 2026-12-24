@@ -79,7 +79,7 @@ export async function validarVinculosEtapa(empresaId: string, d: VinculosEtapa, 
     d.equipeId ? prisma.equipe.findFirst({ where: { id: d.equipeId, empresaId }, select: { nome: true, status: true } }) : null,
     d.tipoOsId ? prisma.tipoOs.findFirst({ where: { id: d.tipoOsId, empresaId }, select: { nome: true, ativo: true } }) : null,
   ]);
-  if (d.tecnicoId && !tecnico) throw new ErroProjeto("tecnicoId", "Técnico não encontrado.", 404);
+  if (d.tecnicoId && !tecnico) throw new ErroProjeto("tecnicoId", "Técnico não encontrado. Atualize a página.", 404);
   if (tecnico && !tecnico.ativo && d.tecnicoId !== atual?.tecnicoId) throw new ErroProjeto("tecnicoId", "O técnico está inativo.");
   if (d.equipeId && !equipe) throw new ErroProjeto("equipeId", "Equipe não encontrada. Atualize a página.", 404);
   if (equipe && equipe.status !== "ATIVA" && d.equipeId !== atual?.equipeId) throw new ErroProjeto("equipeId", "A equipe está inativa.");

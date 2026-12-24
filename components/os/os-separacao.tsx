@@ -59,10 +59,10 @@ export const TOM_SITUACAO_SEPARACAO: Record<SituacaoSeparacao, TomStatus> = { "s
 
 /** A ⓘ do título muda com o módulo: com Estoque fala de separação; sem ele, do custo da OS. */
 const AJUDA_COM_ESTOQUE = "Antes de sair, o almoxarifado separa o material da OS (fica reservado no estoque). Na execução, quem conclui informa o que foi consumido de verdade: só isso sai do estoque; a sobra fica reservada até ser devolvida.";
-const AJUDA_SEM_ESTOQUE = "O material usado no serviço, informado por quem executa — é o custo desta OS. A empresa não usa o módulo Estoque: não há separação, reserva nem devolução; o consumo fica registrado aqui.";
+const AJUDA_SEM_ESTOQUE = "O material informado por quem executa entra no custo desta OS. Sem o módulo Estoque, não há separação, reserva nem devolução.";
 /** O rodapé da barra de consumo, pelo mesmo motivo. */
 const RODAPE_COM_ESTOQUE = "Em branco, assume o separado. Menos: sobra pendente de devolução. Mais: a diferença sai do estoque.";
-const RODAPE_SEM_ESTOQUE = "Quanto foi usado de verdade no serviço. Vem preenchido com o previsto do item — corrija o que for diferente.";
+const RODAPE_SEM_ESTOQUE = "A quantidade usada no serviço. Vem preenchida com o previsto: corrija o que for diferente.";
 
 const paraNumero = (v: string) => numeroDigitado(v) ?? NaN;
 /** Material que ainda aceita consumo: tem produto e não está consumido/devolvido */

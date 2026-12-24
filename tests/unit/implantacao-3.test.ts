@@ -374,7 +374,7 @@ describe("tela: Implantação", () => {
     expect($("[data-implantacao-progresso]")!.dataset.implantacaoProgresso).toBe("85");
     expect($("[data-implantacao-progresso]")!.textContent).toMatch(/6 de 7 etapas.*85%.*Próxima etapa: Empresa e configurações/);
     expect($$("[data-etapa]").map((e) => `${e.dataset.etapa}:${e.dataset.etapaFeita}`)).toEqual(["empresa:nao", "clientes:sim", "equipamentos:sim", "fotosEquipamentos:nao", "estoque:sim", "colaboradores:sim", "veiculos:sim", "contratos:sim", "servicos:nao", "contas:nao", "financeiro:nao", "primeiraOs:nao"]);
-    expect($("[data-etapa='clientes']")!.textContent).toMatch(/Clientes10.*Unidades12.*Contatos8/);
+    expect($("[data-etapa='clientes']")!.textContent).toMatch(/Clientes10.*Locais12.*Contatos8/);
     expect($("[data-etapa='empresa'] [data-item-etapa='Logo']")!.textContent).toMatch(/Logofalta/);
     expect($("[data-etapa='empresa'] [data-item-etapa='Logo'] a")!.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=empresa");
     expect($("[data-etapa='empresa'] [data-item-etapa='Tipos de OS'] a")!.getAttribute("href")).toBe("/configuracoes?aba=operacao&secao=tipos-os");

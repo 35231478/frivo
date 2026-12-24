@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
   const p = sessao.user.permissoes;
-  if (!p?.verOS && !p?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para responder nos chamados." }, { status: 403 });
+  if (!p?.verOS && !p?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para responder nos chamados. Fale com a empresa." }, { status: 403 });
   const { empresaId, clienteId, id: contatoId } = sessao.user;
   const { id } = await params;
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId, clienteId, ...escopoDasOs(sessao.user) }, select: { id: true, status: true } });

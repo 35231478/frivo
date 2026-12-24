@@ -100,7 +100,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const ligadoAntes = !!fornecedorLigado?.perfilFornecedor;
   const mudaPerfil = typeof perfilFornecedor === "boolean" && perfilFornecedor !== ligadoAntes;
   if (mudaPerfil && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
-    return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador." }, { status: 403 });
   const clienteDepois = typeof perfilCliente === "boolean" ? perfilCliente : existente.perfilCliente !== false;
   const fornecedorDepois = typeof perfilFornecedor === "boolean" ? perfilFornecedor : ligadoAntes;
   if (!clienteDepois && !fornecedorDepois) return erroNoCampo("perfis", MSG_UM_PERFIL);

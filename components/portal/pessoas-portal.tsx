@@ -278,7 +278,7 @@ function FormConvite({ locais, onCancelar, onConvidado }: { locais: Local[]; onC
         body: JSON.stringify({ nome: nome.trim(), email: email.trim(), whatsapp: whatsapp || null, locais: marcados, localPadrao: padrao || null }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { erros.erroDaApi(d, "Não foi possível enviar o convite."); return; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível enviar o convite. Tente de novo."); return; }
       onConvidado(d);
     } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setEnviando(false); }
   }

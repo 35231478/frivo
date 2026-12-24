@@ -87,7 +87,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const existe = await prisma.osVinculo.findFirst({
     where: { empresaId, OR: [{ ordemServicoId: id, vinculadaId }, { ordemServicoId: vinculadaId, vinculadaId: id }] }, select: { id: true },
   });
-  if (existe) return NextResponse.json({ erro: "Esta OS já está vinculada." }, { status: 409 });
+  if (existe) return NextResponse.json({ erro: "Esta OS já está vinculada. Atualize a página." }, { status: 409 });
   const criado = await prisma.$transaction(async (tx) => {
     const v = await tx.osVinculo.create({ data: { empresaId, ordemServicoId: id, vinculadaId, criadoPorId: usuarioId }, select: { id: true } });
     await tx.osHistorico.createMany({ data: [

@@ -186,7 +186,7 @@ describe.skipIf(!URL_PG)("Leva I.2 — grupo A (PostgreSQL real)", () => {
 
     it("CNPJ inválido 400; CNPJ de outra empresa (com ou sem máscara) 409; campo desconhecido 400", async () => {
       dono();
-      expect((await chamar("admin/empresas/[id]", "PUT", { id: "eA" }, { ...DADOS, cnpj: "11.222.333/0001-00" })).json).toMatchObject({ erro: "CNPJ inválido.", campo: "cnpj" });
+      expect((await chamar("admin/empresas/[id]", "PUT", { id: "eA" }, { ...DADOS, cnpj: "11.222.333/0001-00" })).json).toMatchObject({ erro: "CNPJ inválido: confira os dígitos.", campo: "cnpj" });
       expect(await chamar("admin/empresas/[id]", "PUT", { id: "eA" }, { ...DADOS, cnpj: "04.252.011/0001-10" })).toMatchObject({ status: 409, json: { erro: "Já existe uma empresa com este CNPJ." } });
       expect((await chamar("admin/empresas/[id]", "PUT", { id: "eA" }, { ...DADOS, cnpj: "45723174000110" })).status).toBe(409);
       expect((await chamar("admin/empresas/[id]", "PUT", { id: "eA" }, { ...DADOS, ativo: false })).status).toBe(400);

@@ -7,6 +7,7 @@ import { ipDaRequisicao, MOTIVO_RECUSA_MAX, MOTIVO_RECUSA_MIN } from "@/lib/orca
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 import { corpoJaRespondido, fraseDoOrcamentoRespondido } from "@/lib/publico/ja-respondido";
+import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 
 const recusaSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome.").max(120),
@@ -18,7 +19,7 @@ function naoResponde(status: string) {
   const frase = fraseDoOrcamentoRespondido(status);
   return frase
     ? NextResponse.json(corpoJaRespondido(frase), { status: 409 })
-    : NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+    : NextResponse.json({ erro: "Este orçamento não está aberto para resposta. Fale com a empresa." }, { status: 400 });
 }
 
 /**
@@ -30,18 +31,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const parsed = recusaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     const e = parsed.error.flatten().fieldErrors;
-    return NextResponse.json({ erro: e.nome?.[0] ?? e.motivo?.[0] ?? "Dados inválidos" }, { status: 400 });
+    return NextResponse.json({ erro: e.nome?.[0] ?? e.motivo?.[0] ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
 
-  const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, status: true, validadeEm: true } });
-  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, status: true, validadeEm: true, descontoAprovacao: true } });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
-  if (orcamento.status !== "ENVIADO") return naoResponde(orcamento.status);
+  if (orcamento.status !== "ENVIADO" || travaDoDesconto(orcamento)) return naoResponde(travaDoDesconto(orcamento) ? "" : orcamento.status);
   if (diaCivilPassou(orcamento.validadeEm)) return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
 
   const ip = ipDaRequisicao(req.headers);
   const r = await prisma.orcamento.updateMany({
-    where: { id: orcamento.id, status: "ENVIADO" },
+    where: { id: orcamento.id, status: "ENVIADO", ...ONDE_DESCONTO_LIVRE },
     data: { status: "REPROVADO", recusadoEm: new Date(), recusadoPor: parsed.data.nome, recusaMotivo: parsed.data.motivo, recusadoIp: ip },
   });
   if (r.count !== 1) {

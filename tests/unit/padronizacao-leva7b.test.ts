@@ -62,7 +62,7 @@ describe("o ⓘ e o vocabulário", () => {
       const ajuda = ler(arq).match(/^const AJUDA = "(.*)";$/m)![1];
       expect(ajuda, arq).toMatch(/entrada no estoque/i);
       expect(ajuda, arq).toMatch(/conta a pagar/i);
-      expect(ajuda, arq).toMatch(/não se apaga|não se apagam/i);
+      expect(ajuda, arq).toMatch(/não se apaga|não se apagam|não pode ser excluída/i);
     }
   });
 

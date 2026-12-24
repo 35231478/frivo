@@ -602,7 +602,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                 {travado ? (
                   <div
                     className="flex items-center justify-end gap-1 bg-surface-alt text-ink-muted rounded px-1.5 py-1.5 sm:py-0.5 cursor-not-allowed"
-                    title={derivada ? "Preço da peça: edite nos materiais do serviço" : "Preço definido em contrato — não pode ser alterado"}
+                    title={derivada ? "Preço da peça: edite nos materiais do serviço" : "Preço definido em contrato: não pode ser alterado"}
                   >
                     {!derivada && <Lock className="w-3 h-3 shrink-0" />}
                     <span className="font-medium tabular-nums">{formatarMoeda(Number(it.valorUnitario) || 0)}</span>

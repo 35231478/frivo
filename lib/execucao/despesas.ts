@@ -687,7 +687,7 @@ export async function categoriasParaTela(empresaId: string) {
 export async function salvarMapa(empresaId: string, mapa: MapaCategorias): Promise<Resultado<{ mapa: MapaCategorias }>> {
   const ids = [...new Set(Object.values(mapa))];
   const validas = await prisma.categoriaFinanceira.count({ where: { empresaId, id: { in: ids } } });
-  if (validas !== ids.length) return erro(400, "Categoria financeira inválida.");
+  if (validas !== ids.length) return erro(400, "Categoria financeira inválida. Escolha outra.");
   await prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, despesasCampoCategorias: mapa }, update: { despesasCampoCategorias: mapa } });
   return { ok: true, status: 200, dados: { mapa } };
 }

@@ -324,7 +324,7 @@ export default function NovaOrdemPage() {
           ...(marcadores.length ? { marcadorIds: marcadores.map((m) => m.id) } : {}),
         }),
       });
-      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao criar OS."); return; }
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível criar a OS. Tente de novo."); return; }
       const os = await res.json();
       if (arquivos.length) {
         setCriada({ id: os.id, numero: os.numero });
@@ -441,7 +441,7 @@ export default function NovaOrdemPage() {
               )}
             </FormField>
             {/* O prazo da OS: é o que a central usa para dizer se está no prazo ou atrasada */}
-            <FormField label="Prazo para concluir" name="prazoExecucao" formato="data" dica="Opcional. Após esta data, a OS é sinalizada como atrasada. Se o tipo de OS tem prazo padrão, o campo já vem sugerido a partir do dia agendado — dá para ajustar."
+            <FormField label="Prazo para concluir" name="prazoExecucao" formato="data" dica="Opcional. Depois desta data, a OS fica atrasada. O tipo de OS com prazo padrão já sugere a data, que pode ser mudada."
               hint={prazoSugerido && !prazoMexido ? `Sugerido pelo tipo de OS: ${diasDoTipo === 0 ? "no dia agendado" : `${diasDoTipo} dia${diasDoTipo === 1 ? "" : "s"} após o agendamento`}.` : undefined}>
               <InputData aria-label="Prazo para concluir" value={form.prazoExecucao} onChange={(v) => { setPrazoMexido(true); setForm((f) => ({ ...f, prazoExecucao: v })); }} />
               {prazoMexido && prazoSugerido && form.prazoExecucao !== prazoSugerido && (

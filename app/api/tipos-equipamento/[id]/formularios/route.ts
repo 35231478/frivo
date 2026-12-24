@@ -10,8 +10,8 @@ import { SELECT_VINCULO_HISTORICO, registrarHistorico, vinculoParaHistorico } fr
 type Params = { params: Promise<{ id: string }> };
 
 const schema = z.object({
-  formularioTemplateId: z.string().min(1, "Formulário é obrigatório"),
-  tipoOsId: z.string().min(1, "Tipo de OS é obrigatório"),
+  formularioTemplateId: z.string().min(1, "Escolha o formulário."),
+  tipoOsId: z.string().min(1, "Escolha o tipo de OS."),
   obrigatorioConcluir: z.boolean().optional().default(false),
   obrigatorioImpedimento: z.boolean().optional().default(false),
 });

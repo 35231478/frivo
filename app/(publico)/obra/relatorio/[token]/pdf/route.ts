@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   const op = lerOpcoesDiario(o, token);
   const diario = op.diario && o ? { anotacoes: op.anotacoes, de: op.de, ate: op.ate, srcFoto: (f: { id: string }) => `${url.origin}${caminhoFotoClienteDiario(f.id, { relatorio: token }, o)}` } : null;
   const r = await carregarRelatorio({ token }, url.origin, periodoDoRelatorio(q.get("de"), q.get("ate")), new Date(), { diario });
-  if (!r) return NextResponse.json({ erro: "Relatório não encontrado." }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Relatório não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await relatorioObraVencidoNoLink(token)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("relatorioObra", token));
   return respostaPdfArquivo(await gerarPdfRelatorio(r), !q.get("baixar"));
 }

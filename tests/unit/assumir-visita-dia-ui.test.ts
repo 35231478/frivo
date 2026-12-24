@@ -105,4 +105,15 @@ describe("a visita assumida no Hoje", () => {
     expect(vezes("OS-b")).toBe(1);
     expect(enviados.filter((o) => /Visita/.test(o.tipo))).toHaveLength(0);
   });
+
+  it("assumida sem sinal: a tela não diz que não há mais nada hoje", async () => {
+    doDia = [cartao("a", "13:00")]; daEquipe = [visita("c", false)];
+    await abrir();
+    expect(document.body.textContent).toContain("Nada mais agendado hoje");
+    online = false;
+    await tocar("[data-abrir-equipe]");
+    await tocar("[data-acao-visita='assumir']");
+    await ate(() => document.body.textContent!.includes("Assumida, aguardando sinal"), "a visita à espera");
+    expect(document.body.textContent).not.toContain("Nada mais agendado hoje");
+  });
 });

@@ -29,7 +29,7 @@ export function AvisoPlugNotas({ webhook: w, onAtualizar }: { webhook: SituacaoW
     try {
       const r = await fetch("/api/fiscal/webhook", { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível gerar a URL."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível gerar o endereço. Tente de novo."); return; }
       setUrl(d.url);
       onAtualizar(d.webhook);
       if (d.registrado) toast("Aviso automático ligado no emissor de NFS-e.");

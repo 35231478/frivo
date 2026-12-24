@@ -14,7 +14,7 @@ import { MOTIVO_MINIMO, MSG_MOTIVO_CURTO } from "@/lib/os/sem-equipamento";
 export { MOTIVO_MINIMO };
 
 /**
- * Saída pontual da trava de equipamento: "Concluir sem equipamento — justificar". Só para quem pode
+ * Saída pontual da trava de equipamento: "Concluir sem equipamento: justificar". Só para quem pode
  * concluir OS (o servidor exige o mesmo). O motivo é obrigatório e fica na OS e no histórico; com
  * `atividadeId`, a atividade que travou já é concluída junto.
  */
@@ -40,7 +40,7 @@ export function ConcluirSemEquipamento({ osId, atividadeId, onConcluido, classNa
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir sem equipamento. Tente de novo."); return; }
       setAberto(false); setMotivo("");
-      toast(atividadeId ? "Atividade concluída sem equipamento — motivo registrado no histórico." : "Conclusão sem equipamento autorizada — motivo registrado no histórico.");
+      toast(atividadeId ? "Atividade concluída sem equipamento. Motivo registrado no histórico." : "Conclusão sem equipamento autorizada. Motivo registrado no histórico.");
       onConcluido({ status: d.status ?? null });
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
@@ -49,7 +49,7 @@ export function ConcluirSemEquipamento({ osId, atividadeId, onConcluido, classNa
     <>
       <button type="button" onClick={() => { setErro(""); setAberto(true); }} data-concluir-sem-equipamento
         className={className ?? "inline-flex items-center gap-1.5 text-sm font-semibold text-atencao-texto bg-atencao-claro border border-atencao/20 hover:bg-atencao-claro rounded-lg px-3 py-2"}>
-        <ShieldAlert className="w-4 h-4" /> Concluir sem equipamento — justificar
+        <ShieldAlert className="w-4 h-4" /> Concluir sem equipamento: justificar
       </button>
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Concluir sem equipamento">
         <div className="space-y-4" data-modal-sem-equipamento>

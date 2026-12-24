@@ -22,7 +22,7 @@ export const SERIE_MIN = 3;
 export const UNIDADES_CAPACIDADE = ["BTU/h", "TR"] as const;
 
 export const MSG_CADASTRO_DESLIGADO = "O cadastro de equipamento pelo app está desligado nesta empresa.";
-export const MSG_SEM_UNIDADE = "Esta OS não tem unidade: peça ao escritório.";
+export const MSG_SEM_UNIDADE = "Esta OS não tem local: peça ao escritório.";
 export const MSG_TIPO_OBRIGATORIO = "Escolha o tipo do equipamento.";
 /**
  * No app, a marca e o modelo são obrigatórios: quem cadastra está na frente da etiqueta, e o PMOC usa os dois. No
@@ -51,7 +51,7 @@ const texto = (max: number) => z.string().trim().max(max).optional();
 
 export const cadastroEquipamentoSchema = z.object({
   /** Id do equipamento, gerado no aparelho */
-  id: z.string().uuid("Identificador do equipamento inválido."),
+  id: z.string().uuid("Equipamento não reconhecido. Atualize a tela e tente de novo."),
   /** Valor do seletor de tipo: chave do tipo padrão ou "custom:<id>" — sempre um tipo que JÁ existe */
   tipo: z.string().trim().min(1, MSG_TIPO_OBRIGATORIO).max(80),
   marca: texto(80),

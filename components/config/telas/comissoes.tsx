@@ -17,7 +17,7 @@ export async function TelaComissoes() {
       <PageHeader
         title="Comissões"
         description="Quem ganha comissão, sobre o quê e quando"
-        dica="A comissão nasce na aprovação do orçamento, para o vendedor, e é paga no fechamento do mês (Desempenho › Fechamento): cada pessoa vira uma conta a pagar com bônus e comissão."
+        dica="A comissão é criada na aprovação do orçamento, para o vendedor, e é paga no fechamento do mês (Desempenho › Fechamento): cada pessoa vira uma conta a pagar com bônus e comissão."
         backHref="/configuracoes/operacionais"
       />
       {podeGerenciar ? (

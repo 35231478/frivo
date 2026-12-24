@@ -427,7 +427,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
     ...(resumoPedido ? [
       { param: "pedido", valor: FILTRO_AGUARDANDO_PEDIDO, rotulo: "Aguardando pedido", quantidade: resumoPedido.quantidade, total: resumoPedido.total, dica: DICA_FILTRO_AGUARDANDO },
       // PC-2: o sino leva para cá
-      { param: "pedido", valor: FILTRO_CONFERIR_PEDIDO, rotulo: "Pedido recebido — conferir", quantidade: resumoPedido.conferir ?? 0, dica: DICA_FILTRO_CONFERIR },
+      { param: "pedido", valor: FILTRO_CONFERIR_PEDIDO, rotulo: "Pedido recebido: conferir", quantidade: resumoPedido.conferir ?? 0, dica: DICA_FILTRO_CONFERIR },
     ] : []),
     // Leva I: o período olha a data agendada; a OS sem data aparece aqui, para não se perder
     { param: "agenda", valor: FILTRO_SEM_AGENDAMENTO, rotulo: "Sem agendamento", quantidade: semAgendamento, dica: DICA_SEM_AGENDAMENTO },

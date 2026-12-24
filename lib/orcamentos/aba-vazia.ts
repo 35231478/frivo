@@ -16,12 +16,12 @@ export function semCobranca(o: Orcamento, ctx: { geraCobranca: boolean; financei
     if (ctx.veFinanceiro === false && !ctx.podeFaturar) return COBRANCA_DO_FINANCEIRO;
     return { frase, texto: ctx.podeFaturar ? "Fature o orçamento para criar a conta a receber." : "A conta a receber é criada quando o orçamento é faturado." };
   }
-  return { frase, texto: ctx.geraCobranca ? "A conta a receber nasce na aprovação do orçamento." : "Depois da aprovação, fature o orçamento para criar a conta a receber." };
+  return { frase, texto: ctx.geraCobranca ? "A conta a receber é criada na aprovação do orçamento." : "Depois da aprovação, fature o orçamento para criar a conta a receber." };
 }
 
 export function semOs(o: Orcamento, ctx: { geraOs: boolean }): AbaVazia {
   const frase = "Nenhuma OS gerada.";
   if (o.tipo === "PROPOSTA_CONTRATO" || o.status === "CONVERTIDA") return { frase, texto: "As OS saem do contrato." };
   if (ENCERRADOS.includes(o.status)) return { frase };
-  return { frase, texto: ctx.geraOs ? "A OS nasce na aprovação do orçamento." : "Depois da aprovação, use Gerar OS." };
+  return { frase, texto: ctx.geraOs ? "A OS é criada na aprovação do orçamento." : "Depois da aprovação, use Gerar OS." };
 }

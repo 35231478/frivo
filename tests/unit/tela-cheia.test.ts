@@ -109,7 +109,7 @@ describe("o X, o Voltar e o Esc", () => {
       return escFechaTelaCheia(null, d);
     };
     expect(com('<button aria-expanded="true" data-secao-recolhe>Dados gerais</button>')).toBe(true);
-    expect(com('<button aria-expanded="true">Mais ações</button>')).toBe(false);
+    expect(com('<button aria-expanded="true">Mais opções</button>')).toBe(false);
   });
 
   it("salvar e voltar para a ficha que a lista intercepta carrega a página; para a lista, segue pelo router", async () => {

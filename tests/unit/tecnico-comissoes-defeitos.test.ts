@@ -22,9 +22,9 @@ describe("card Comissões do Meu dia: o que tem a receber", () => {
 
 describe("Minhas comissões vazio: o texto de quem executa", () => {
   it("técnico (regra de Executor) fala de equipamento feito com relatório completo; vendedor, de orçamento; os dois, um texto que serve a ambos", () => {
-    expect(textoSemComissao({ vendedor: false, executor: true })).toBe("Nenhuma comissão ainda. Ela nasce quando você conclui um equipamento com o relatório completo.");
-    expect(textoSemComissao({ vendedor: true, executor: false })).toBe("Nenhuma comissão ainda. Ela nasce quando um orçamento seu é aprovado.");
-    const neutro = "Nenhuma comissão ainda. Ela nasce do seu trabalho: orçamento seu aprovado ou equipamento concluído com o relatório completo.";
+    expect(textoSemComissao({ vendedor: false, executor: true })).toBe("Nenhuma comissão ainda. Ela entra ao concluir um equipamento com o relatório completo.");
+    expect(textoSemComissao({ vendedor: true, executor: false })).toBe("Nenhuma comissão ainda. Ela entra quando o orçamento vendido é aprovado.");
+    const neutro = "Nenhuma comissão ainda. Ela entra com orçamento aprovado ou equipamento concluído com o relatório completo.";
     expect(textoSemComissao({ vendedor: true, executor: true })).toBe(neutro);
     expect(textoSemComissao(null)).toBe(neutro);
   });

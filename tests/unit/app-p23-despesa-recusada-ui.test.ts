@@ -244,7 +244,7 @@ describe("P-23: as regras da fila", () => {
     expect([enviada.situacao, enviada.motivoRecusa, enviada.reenviadaNoAparelho]).toEqual(["RECUSADA", "De novo.", undefined]);
     const [comErro] = minhasDespesas([op({ dados, estado: "erro", erro: "Corrija a despesa antes de reenviar." })], [S()]);
     expect([comErro.situacao, comErro.valor, comErro.erroCorrecao]).toEqual(["RECUSADA", 187.4, "Reenvio não enviado: Corrija a despesa antes de reenviar."]);
-    expect(minhasDespesas([op({ dados, estado: "erro" })], [S()])[0].erroCorrecao).toBe("Reenvio não enviado: recusado pelo servidor.");
+    expect(minhasDespesas([op({ dados, estado: "erro" })], [S()])[0].erroCorrecao).toBe("Reenvio não enviado: envie de novo.");
   });
 
   it("o reenvio recusado não trava a fila; o servidor aceita o tipo só com os campos da correção", () => {

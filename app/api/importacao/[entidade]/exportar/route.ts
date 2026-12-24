@@ -34,7 +34,7 @@ export async function GET(req: Request, ctx: Ctx) {
   if (formato !== "xlsx") {
     await registrar();
     return formato === "csv" ? anexo(gerarCsv(linhas), "text/csv; charset=utf-8", nome)
-      : anexo(gerarXmlDaLista(def.entidade, def.singular, def.colunas.map((c) => c.chave), linhas.slice(1)), "application/xml; charset=utf-8", nome);
+      : anexo(gerarXmlDaLista(def.entidade, def.entidade === "unidades" ? "unidade" : def.singular, def.colunas.map((c) => c.chave), linhas.slice(1)), "application/xml; charset=utf-8", nome);
   }
   const { instrucoes } = linhasModelo(def, refs, { exportada: true });
   const larguras = def.colunas.map((c, i) => Math.min(60, Math.max(12, c.titulo.length + 4, ...linhas.slice(1, 200).map((l) => l[i].length + 2))));

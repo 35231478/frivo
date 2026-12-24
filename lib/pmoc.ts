@@ -161,7 +161,7 @@ O plano contempla a relação dos equipamentos cobertos, a periodicidade das ati
 
 /* ───────── Validação (POST/PUT) ───────── */
 const texto = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => (v ? v : null));
-const dataStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida");
+const dataStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.");
 export const TIPOS_ART = ["application/pdf", "image/jpeg", "image/png"] as const;
 /**
  * 3 MB: o arquivo viaja em base64 dentro do pedido (4 MB de texto), e a hospedagem recusa pedidos

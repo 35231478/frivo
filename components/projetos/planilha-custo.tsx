@@ -262,8 +262,8 @@ function EditorModelo({ inicial, catalogo, onVoltar, onSalvo, onFechar }: { inic
       if (!(l.descricao.trim() || l.quantidade.trim() || l.custoUnitario.trim())) return;
       if (!l.descricao.trim()) e[`itens.${k}.descricao`] = "Informe a descrição.";
       const q = l.quantidade.trim() ? lerNumero(l.quantidade) : 0, c = l.custoUnitario.trim() ? lerNumero(l.custoUnitario) : 0;
-      if (q === null || q < 0) e[`itens.${k}.quantidade`] = "Quantidade inválida.";
-      if (c === null || c < 0) e[`itens.${k}.custoUnitario`] = "Custo inválido.";
+      if (q === null || q < 0) e[`itens.${k}.quantidade`] = "Quantidade inválida. Confira o campo.";
+      if (c === null || c < 0) e[`itens.${k}.custoUnitario`] = "Custo inválido. Confira o campo.";
     });
     if (!erros.validar(e)) return;
     setOcupado(true);

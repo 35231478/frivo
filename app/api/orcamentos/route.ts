@@ -9,6 +9,7 @@ import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { artDoCliente, ErroArt } from "@/lib/arts/art-server";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { reavaliarDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { itensDoOrcamentoParaTrava, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { StatusOrcamento, TipoOrcamento } from "@prisma/client";
@@ -131,7 +132,7 @@ export async function POST(req: NextRequest) {
     });
     if (validas !== data.ordensServicoIds.length) {
       return NextResponse.json(
-        { erro: "Uma ou mais ordens de serviço são inválidas ou não pertencem a este cliente" },
+        { erro: "Há ordem de serviço de outro cliente. Confira as escolhidas." },
         { status: 400 }
       );
     }
@@ -148,7 +149,7 @@ export async function POST(req: NextRequest) {
     ? await prisma.ordemServico.findFirst({ where: { id: data.osOrigemId, empresaId, clienteId: data.clienteId }, select: { unidadeId: true } })
     : null;
   if (data.osOrigemId && !osOrigem) {
-    return NextResponse.json({ erro: "A OS de origem é inválida ou não pertence a este cliente" }, { status: 400 });
+    return NextResponse.json({ erro: "A OS de origem é de outro cliente. Escolha outra." }, { status: 400 });
   }
   // A OS que dá o contexto (o "Para:" sugerido e o nome automático): as vinculadas ou, sem elas, a de origem
   const osDoContexto = data.ordensServicoIds.length || !data.osOrigemId ? data.ordensServicoIds : [data.osOrigemId];
@@ -259,7 +260,9 @@ export async function POST(req: NextRequest) {
         await registrarEvento({ empresaId, orcamentoId: copiaDe.id, tipo: "COPIADO", usuarioId, detalhe: `Copiado para o ${criado.codigo}` }, tx);
       }
       if (retornoId) await confirmarRetorno(empresaId, retornoId, { orcamentoId: criado.id, clienteId: criado.clienteId }, session.user!.name ?? "Usuário", tx);
-      return criado;
+      // Acima do limite de desconto de quem cria, nasce aguardando aprovação
+      const desconto = await reavaliarDesconto(tx, { empresaId, orcamentoId: criado.id, quem: { id: usuarioId, role: session.user!.role }, antes: null });
+      return desconto.atualizadoEm ? tx.orcamento.findUniqueOrThrow({ where: { id: criado.id } }) : criado;
   });
   } catch (e) {
     if (e instanceof NumeroEmUso) return erroNoCampo("codigo", e.message, 409);

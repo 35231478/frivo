@@ -216,10 +216,10 @@ export function resumoMateriais(ms: readonly MaterialOrcamento[] | null | undefi
 export function erroDosMateriais(ms: readonly Partial<MaterialOrcamento>[] | null | undefined): string | null {
   for (const m of ms ?? []) {
     if (!m.descricao?.trim()) return "Todo material precisa de uma descrição.";
-    if (!ehComportamento(m.comportamento)) return "Comportamento de faturamento do material inválido.";
-    if (!(num(m.quantidade) >= 0) || !(num(m.quantidadePadrao) >= 0)) return "A quantidade do material não pode ser negativa.";
-    if (num(m.valorVendaUnit) < 0 || (m.custoUnit != null && num(m.custoUnit) < 0)) return "Valor do material não pode ser negativo.";
-    if (m.origem && !ORIGENS_MATERIAL.includes(m.origem)) return "Origem do material inválida.";
+    if (!ehComportamento(m.comportamento)) return "Comportamento de faturamento do material inválido. Escolha outro.";
+    if (!(num(m.quantidade) >= 0) || !(num(m.quantidadePadrao) >= 0)) return "A quantidade do material não pode ser negativa. Informe zero ou mais.";
+    if (num(m.valorVendaUnit) < 0 || (m.custoUnit != null && num(m.custoUnit) < 0)) return "Valor do material não pode ser negativo. Informe zero ou mais.";
+    if (m.origem && !ORIGENS_MATERIAL.includes(m.origem)) return "Origem do material inválida. Escolha outra.";
   }
   return null;
 }

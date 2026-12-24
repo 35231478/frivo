@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
   if (!sessao.user.permissoes?.abrirChamados) {
-    return NextResponse.json({ erro: "Sem permissão para abrir chamados" }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para abrir chamados. Fale com a empresa." }, { status: 403 });
   }
   const { clienteId, empresaId } = sessao.user;
   const contatoId = sessao.user.id;
@@ -70,13 +70,13 @@ export async function POST(req: NextRequest) {
   if (unidadeId) {
     // Caçada do portal P4-4: só local ativo (a tela já lista só os ativos; o local padrão do Usuário de local pode ter sido inativado)
     const u = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId, ativo: true }, select: { id: true } });
-    if (!u || (meusLocais && !meusLocais.includes(u.id))) return erroNoCampo("unidadeId", "Local inválido.");
+    if (!u || (meusLocais && !meusLocais.includes(u.id))) return erroNoCampo("unidadeId", "Local inválido. Escolha outro.");
   }
   if (d.equipamentoId) {
     const e = await prisma.equipamento.findFirst({
       where: { id: d.equipamentoId, empresaId, ativo: true, unidade: { clienteId, ativo: true, ...(meusLocais ? { id: { in: meusLocais } } : {}) } }, select: { id: true, unidadeId: true },
     });
-    if (!e) return erroNoCampo("equipamentoId", "Equipamento inválido.");
+    if (!e) return erroNoCampo("equipamentoId", "Equipamento inválido. Escolha outro.");
     // PC-01/PC-02: o local do chamado é o do equipamento. Escolheu só o equipamento, o local vem dele; local e
     // equipamento de lugares diferentes é recusado no campo (a OS não pode apontar dois locais).
     if (unidadeId && unidadeId !== e.unidadeId) return erroNoCampo("equipamentoId", "Este equipamento é de outro local.");

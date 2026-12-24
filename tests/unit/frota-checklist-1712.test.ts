@@ -40,6 +40,6 @@ describe("17/12 — Frota: textos do checklist do veículo", () => {
   it("FR 11: sem modelo, a mensagem diz 'Modelo de checklist'", () => {
     const r = checklistPreenchidoSchema.safeParse({ veiculoId: "v1", templateId: "" });
     expect(r.success).toBe(false);
-    expect(JSON.stringify(r.error?.issues)).toContain("Modelo de checklist é obrigatório");
+    expect(JSON.stringify(r.error?.issues)).toContain("Escolha o modelo de checklist.");
   });
 });

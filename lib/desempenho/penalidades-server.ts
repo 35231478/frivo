@@ -34,7 +34,7 @@ export const MSG_PROPRIA = "Não é possível revisar a própria penalidade. Pe�
 export const MSG_PENALIDADE_NAO_ENCONTRADA = "Item não encontrado. Atualize a página.";
 export const MSG_SO_MANUAL = "Só a reclamação registrada à mão pode ser editada ou excluída.";
 export const MSG_FORA_DO_DESEMPENHO = "Este colaborador não participa do Desempenho.";
-export const MSG_DATA_FUTURA = "A data da reclamação não pode ser no futuro.";
+export const MSG_DATA_FUTURA = "A data da reclamação não pode ser no futuro. Informe hoje ou um dia anterior.";
 export const MSG_OS_NAO_ENCONTRADA = "OS não encontrada. Confira o número ou deixe em branco.";
 
 const curto = (texto: string, max = 240) => (texto.length > max ? `${texto.slice(0, max - 1).trimEnd()}…` : texto);

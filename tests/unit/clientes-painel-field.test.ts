@@ -35,8 +35,8 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(destinoDoX("/clientes", "/ordens")).toBe("/clientes");
   });
 
-  // Tela única (22/12): Imprimir e Inativar foram para "Mais ações" do cadastro aberto (com Orçar, Vender e Excluir)
-  it("topo: Atualizado, Mais ações (Imprimir, Inativar sem apagar) e o X dentro do painel", () => {
+  // Tela única (22/12): Imprimir e Inativar foram para "Mais opções" do cadastro aberto (com Orçar, Vender e Excluir)
+  it("topo: Atualizado, Mais opções (Imprimir, Inativar sem apagar) e o X dentro do painel", () => {
     const cab = fonte("components/clientes/cabecalho-cliente.tsx");
     expect(cab).toMatch(/Atualizado \{formatarData\(atualizadoEm, "dd\/MM\/yyyy HH:mm"\)\}/);
     // um X só à vista: ao lado do nome no celular, no fim das ações no computador

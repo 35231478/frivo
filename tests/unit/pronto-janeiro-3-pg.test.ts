@@ -6,7 +6,7 @@
  *    outro caminho sai do sino, do filtro e da lista); um pedido só de orçamento leva ao orçamento; a lista de OS conta
  *    o filtro "conferir";
  *  - o cliente abre o arquivo que ELE enviou pelo portal (o de outro cliente, ou o lançado pelo escritório, dá 404);
- *  - Cliente › Portal: e-mail inválido diz "E-mail inválido" (não "Dados inválidos");
+ *  - Cliente › Portal: e-mail inválido diz "E-mail inválido: confira o endereço." (não "Dados inválidos");
  *  - o arquivo do pedido acima de 3 MB é recusado no servidor também.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/pronto-janeiro-3-pg
  */
@@ -134,7 +134,7 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 3 — correções do servidor (Post
   it("Cliente › Portal: e-mail inválido diz o campo (\"E-mail inválido\")", async () => {
     como("ADMIN");
     const r = await chamar("clientes/[id]/contatos/[contatoId]/acesso-portal", "PUT", { id: "cA", contatoId: "ctA" }, { email: "paula@", ativo: true, permissoes: {} });
-    expect([r.status, r.json.erro]).toEqual([400, "E-mail inválido"]);
+    expect([r.status, r.json.erro]).toEqual([400, "E-mail inválido: confira o endereço."]);
   });
 
   it("o arquivo do pedido acima de 3 MB é recusado no servidor (o mesmo limite da tela)", async () => {

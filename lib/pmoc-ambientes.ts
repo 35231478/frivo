@@ -160,12 +160,12 @@ export const textoBtuh = (n: number | null | undefined) => (n === null || n === 
 export const textoArea = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 }));
 
 const inteiro = (rotulo: string, max: number) => z.number({ invalid_type_error: `${rotulo}: informe um número.` }).int(`${rotulo}: número inteiro.`)
-  .min(0, `${rotulo}: não pode ser negativo.`).max(max, `${rotulo}: valor alto demais.`).nullable().default(null);
+  .min(0, `${rotulo}: não pode ser negativo. Informe zero ou mais.`).max(max, `${rotulo}: valor alto demais.`).nullable().default(null);
 
 export const ambienteSchema = z.object({
   nome: z.string({ required_error: "Informe o nome do ambiente." }).transform(limpar).pipe(z.string().min(1, "Informe o nome do ambiente.").max(120, "Nome do ambiente: até 120 caracteres.")),
   setor: z.string().nullish().transform(limpar).pipe(z.string().max(120, "Setor: até 120 caracteres.")),
-  areaM2: z.number({ invalid_type_error: "Área: informe um número." }).min(0, "Área: não pode ser negativa.").max(99_999_999, "Área: valor alto demais.").nullable().default(null)
+  areaM2: z.number({ invalid_type_error: "Área: informe um número." }).min(0, "Área: não pode ser negativa. Informe zero ou mais.").max(99_999_999, "Área: valor alto demais.").nullable().default(null)
     .transform((v) => (v === null ? null : Math.round(v * 100) / 100)),
   areaEstimada: z.boolean().default(false),
   ocupantesFixos: inteiro("Ocupantes fixos", 1_000_000),

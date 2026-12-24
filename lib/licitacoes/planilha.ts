@@ -162,7 +162,7 @@ export function lanceDiantePiso(valor: number, t: Pick<TotaisPlanilha, "piso" | 
 const texto = (max: number) => z.string().trim().max(max, `Até ${max} caracteres.`).optional().nullable().transform((v) => v || null);
 const decimal = (casas: number, obrigatorio?: string) => z.unknown().transform((v, ctx) => {
   const n = numeroDe(v, casas);
-  if (n === "invalido") { ctx.addIssue({ code: "custom", message: "Valor inválido." }); return z.NEVER; }
+  if (n === "invalido") { ctx.addIssue({ code: "custom", message: "Valor inválido. Confira o campo." }); return z.NEVER; }
   if (n == null && obrigatorio) { ctx.addIssue({ code: "custom", message: obrigatorio }); return z.NEVER; }
   return n;
 });
@@ -239,7 +239,7 @@ export function repartirValorFinal(valorFinal: number, linhas: { id: string; qua
 export const ataSchema = z.object({
   ataNumero: z.string({ required_error: "Informe o número da ata." }).trim().min(1, "Informe o número da ata.").max(60, "Até 60 caracteres."),
   /** "AAAA-MM-DD" */
-  ataAssinadaEm: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").optional().nullable().or(z.literal("")).transform((v) => v || null),
+  ataAssinadaEm: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").optional().nullable().or(z.literal("")).transform((v) => v || null),
   ataValidaAte: z.string({ required_error: "Informe a validade." }).trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a validade."),
 }).superRefine((d, ctx) => {
   if (d.ataAssinadaEm && d.ataAssinadaEm > d.ataValidaAte) ctx.addIssue({ code: "custom", path: ["ataValidaAte"], message: "A validade vem depois da assinatura." });

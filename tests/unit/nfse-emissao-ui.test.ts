@@ -231,13 +231,13 @@ describe("o modal Emitir NFS-e", () => {
   it("homologação, tomador, 'vão sair 2 notas', cada nota com código, itens, valor, ISS e a discriminação", async () => {
     await abrirModal();
     expect(texto(document.querySelector('[role="dialog"] h3'))).toBe("Emitir NFS-e — medição MED-2026-0012");
-    expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Homologação (testes): a nota vai para o ambiente de testes do PlugNotas e não tem valor fiscal.");
+    expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Homologação (testes): nota de teste, sem valor fiscal.");
     // Informações do cliente (o tomador da nota), em campos como no Conta Azul
     expect(texto(modal()!.querySelector("[data-tomador-nome]"))).toBe("Cliente *Condomínio Jardim");
     expect(texto(modal()!.querySelector("[data-tomador]"))).toContain("CNPJ *11.222.333/0001-81");
     expect(modal()!.querySelector('[data-tipo-pessoa] [aria-pressed="true"]')!.textContent).toBe("Jurídica");
     expect([...modal()!.querySelectorAll("[data-bloco-nota]")].map((b) => b.getAttribute("data-bloco-nota"))).toEqual(["nota", "cliente", "servico", "iss", "retidos", "servico", "iss", "retidos"]);
-    expect(texto(modal()!.querySelector("[data-varias-notas]"))).toBe("Vão sair 2 notas, uma por código de serviço: a prefeitura não aceita códigos diferentes (nem regras de ISS diferentes) na mesma nota.");
+    expect(texto(modal()!.querySelector("[data-varias-notas]"))).toBe("Vão sair 2 notas, uma por código de serviço e regra de ISS, como a prefeitura exige.");
     const g = [...modal()!.querySelectorAll("[data-grupo]")];
     expect(g.map((x) => x.getAttribute("data-grupo"))).toEqual(["140101", "140601"]);
     expect(texto(g[0].querySelector("[data-nota-de]"))).toBe("Nota 1 de 2");
@@ -368,14 +368,14 @@ describe("o modal Emitir NFS-e", () => {
   it("nada a emitir: avisa e trava", async () => {
     previa.grupos = [];
     await abrirModal();
-    expect(texto(modal())).toContain("Nada a emitir: os serviços desta medição já estão em notas.");
+    expect(texto(modal())).toContain("Os serviços desta medição já estão em notas.");
     expect(confirmar().disabled).toBe(true);
   });
 
   it("Produção: o aviso muda e o botão não diz homologação", async () => {
     previa.ambiente = "PRODUCAO"; previa.ambienteLabel = "Produção";
     await abrirModal();
-    expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Produção: a nota vale de verdade.");
+    expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Produção: nota com valor fiscal.");
     expect(texto(confirmar())).toBe("Emitir 2 notas");
   });
 });

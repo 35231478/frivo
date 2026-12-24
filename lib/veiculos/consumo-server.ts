@@ -1,6 +1,7 @@
 /**
- * O consumo no banco: os abastecimentos são as despesas de campo de combustível com o veículo gravado. A recusada não conta.
- * A que espera aprovação conta: o combustível já entrou no tanque, e sem ela o consumo sairia maior do que é.
+ * O consumo no banco: os abastecimentos são as despesas de campo de combustível com o veículo gravado. Só a aprovada conta, como
+ * na lista que o número abre (decisão de 24/12). A que espera aprovação interrompe o trecho: pular os litros dela daria
+ * um consumo maior do que é. A recusada é como se não existisse.
  */
 import { prisma } from "@/lib/prisma";
 import { hodometroLigado } from "@/lib/veiculos/hodometro-server";
@@ -21,7 +22,7 @@ export async function consumosDoPeriodo(empresaId: string, dias: { de?: string |
   // Os dias com abastecimento no período e, de cada veículo, o último antes dele
   const linhas = await prisma.$queryRaw<{ v: string; dia: string; litros: number | null; ultimo: Date | null; dentro: boolean }[]>`
     SELECT x.v, x.dia::text AS dia, x.litros, x.ultimo, x.dentro FROM (
-      SELECT d.veiculo_id AS v, d.data AS dia, (CASE WHEN bool_and(d.litros > 0) THEN sum(d.litros) END)::float8 AS litros,
+      SELECT d.veiculo_id AS v, d.data AS dia, (CASE WHEN bool_and(d.litros > 0 AND d.status = 'APROVADA') THEN sum(d.litros) END)::float8 AS litros,
         max(d.lancada_em) FILTER (WHERE ((d.lancada_em AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo')::date = d.data) AS ultimo,
         (${de}::date IS NULL OR d.data >= ${de}::date) AS dentro,
         row_number() OVER (PARTITION BY d.veiculo_id, (${de}::date IS NULL OR d.data >= ${de}::date) ORDER BY d.data DESC) AS n

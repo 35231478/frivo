@@ -8,7 +8,7 @@
  *  - toda ação confirma por toast, com a palavra certa (medição ou fatura);
  *  - o erro do servidor fica na tela, sem toast e sem atualizar;
  *  - cancelar pergunta antes e diz o que acontece com as contas a receber.
- * Ajustes do Faturar o mês (ponto 4): o resto do próximo passo fica no "Mais ações" (em portal); a montagem abre o menu.
+ * Ajustes do Faturar o mês (ponto 4): o resto do próximo passo fica no "Mais opções" (em portal); a montagem abre o menu.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";

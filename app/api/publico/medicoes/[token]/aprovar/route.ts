@@ -9,18 +9,18 @@ import { agendarPush, notificarFaturaAprovada } from "@/lib/push/eventos";
 import { medicaoVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 import { recusaPeloPortal } from "@/lib/portal/aprovar-pelo-portal-server";
 
-const JA_APROVADA = "Esta fatura já foi aprovada.";
+const JA_APROVADA = "Esta fatura já foi aprovada. Atualize a página.";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const parsed = aprovacaoMedicaoSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Dados de aprovação inválidos");
+  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Faltam dados da aprovação. Confira o nome, o CPF e a assinatura.");
 
   const medicao = await prisma.medicao.findUnique({
     where: { tokenPublico: token },
     include: { cliente: true },
   });
-  if (!medicao) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
+  if (!medicao) return NextResponse.json({ erro: "Medição não encontrada. Confira o link com a empresa." }, { status: 404 });
   // Caçada do portal P4-1: aberto pelo portal, vale a permissão "Aprovar faturas" do contato
   const semPermissao = await recusaPeloPortal(medicao.empresaId, medicao.clienteId);
   if (semPermissao) return semPermissao;
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (medicao.status !== "AGUARDANDO_APROVACAO") {
     // A resposta do primeiro envio pode ter se perdido na internet do cliente: a tela recarrega e mostra a aprovação
     if (medicao.dataAprovacao && medicao.status !== "CANCELADA") return NextResponse.json(corpoJaRespondido(JA_APROVADA), { status: 409 });
-    return NextResponse.json({ erro: "Esta medição não está disponível para aprovação" }, { status: 400 });
+    return NextResponse.json({ erro: "Esta fatura não está aberta para aprovação. Fale com a empresa." }, { status: 400 });
   }
 
   const cpfLimpo = parsed.data.cpf.replace(/\D/g, "");

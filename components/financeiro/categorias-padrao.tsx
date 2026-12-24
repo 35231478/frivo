@@ -15,8 +15,8 @@ import { ErroAoCarregar } from "@/components/ui/sem-dado";
 const SECOES: { id: SecaoOperacao; titulo: string; texto: string; aviso?: string }[] = [
   { id: "FINANCEIRA", titulo: "Operações financeiras", texto: "A categoria de cada operação, quando ela for registrada no recebimento ou no pagamento.",
     aviso: "A troca muda também a DRE dos meses passados, com o que já foi registrado." },
-  { id: "FRIVO", titulo: "Receitas automáticas", texto: "A conta a receber que o Frivo cria sozinho já nasce com esta categoria." },
-  { id: "FRIVO_DESPESA", titulo: "Despesas automáticas", texto: "A conta a pagar que o Frivo cria sozinho já nasce com esta categoria." },
+  { id: "FRIVO", titulo: "Receitas automáticas", texto: "Categoria das contas a receber criadas pelo Frivo." },
+  { id: "FRIVO_DESPESA", titulo: "Despesas automáticas", texto: "Categoria das contas a pagar criadas pelo Frivo." },
 ];
 
 /**

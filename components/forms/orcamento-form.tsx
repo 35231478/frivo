@@ -28,6 +28,7 @@ import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { OsVinculadas } from "@/components/orcamento/os-vinculadas";
 import { TotaisBloco } from "@/components/orcamento/totais-bloco";
+import { AvisoLimiteDesconto, contaDaTela } from "@/components/orcamento/aviso-limite-desconto";
 import { soDeProdutos } from "@/lib/financeiro/plano-categorias";
 import { lerDescontosPorPavimento, repartirPorPavimento, type DescontoDoPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { descontoUnicoDe, repartirDesconto, type Desconto } from "@/lib/orcamentos/desconto-unico";
@@ -88,6 +89,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { rotuloRt } from "@/lib/rt/registro";
 import { issDoOrcamento, type RegraIssOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
+import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ClienteOpt {
@@ -259,6 +261,8 @@ interface OrcamentoFormProps {
   copiaDe?: { id: string; codigo: string };
   /** A empresa manda e-mail pelo Frivo (Configurações › E-mail)? Sem isso, "Enviar por e-mail ao salvar" fica desligado */
   emailAtivo?: boolean;
+  /** Limite de desconto do perfil de quem está na tela (ou o já aprovado neste orçamento, se maior); null = sem limite */
+  limiteDesconto?: number | null;
 }
 
 export interface PadroesOrcamentoForm {
@@ -388,6 +392,7 @@ function Formulario({
   retornoProgramado,
   copiaDe,
   emailAtivo = false,
+  limiteDesconto = null,
 }: OrcamentoFormProps & { guardado: GuardadoNoAparelho }) {
   const r = guardado.rascunho?.dados;
   const router = useRouter();
@@ -673,6 +678,11 @@ function Formulario({
     despesas: despesasDoTotal > 0 ? [{ quantidade: 1, valorUnitario: despesasDoTotal, valorTotal: despesasDoTotal }] : [],
   });
 
+  // Limite de desconto do perfil: a mesma conta do servidor, só para avisar antes de salvar
+  const contaLimite = useMemo(() => (limiteDesconto == null ? null : contaDaTela({
+    servicos, produtos, pecas: pecasDerivadas, desconto: totais.descontoTotal, regra: regraMateriais, tabela: tabelaPreco, catalogoServicos, catalogoProdutos,
+  })), [limiteDesconto, servicos, produtos, pecasDerivadas, totais.descontoTotal, regraMateriais, tabelaPreco, catalogoServicos, catalogoProdutos]);
+
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
   const venda = useVenda({ modo: modoVenda, guardada: r?.venda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, soProdutos: soDeProdutos({ servicos: itensDoCalculo.servicos.length, produtos: itensDoCalculo.produtos.length, outrasDespesas: Number(inicial?.outrasDespesas ?? 0) }), total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
   // A recorrente aprovada é o contrato: o formulário dele toma o lugar deste. Em andamento, segue como proposta
@@ -734,7 +744,7 @@ function Formulario({
     try {
       const res = await fetch(`/api/orcamentos/materiais-padrao?servicoId=${encodeURIComponent(c.id)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
-      if (!res.ok || !Array.isArray(d?.materiais)) { toast(d?.erro ?? "Não foi possível carregar os materiais do serviço.", "erro"); return; }
+      if (!res.ok || !Array.isArray(d?.materiais)) { toast(d?.erro ?? "Não foi possível carregar os materiais do serviço. Tente de novo.", "erro"); return; }
       const padrao = d.materiais.map((m: any, i: number) => ({ ...m, id: `${item.id}:m${i}` }));
       // Vistoria: os metros medidos valem no lugar do comprimento do kit (os materiais já entram recalculados)
       const medidos = d.metros ? item.metrosMedidos ?? null : null;
@@ -818,7 +828,7 @@ function Formulario({
         body: JSON.stringify({ osId: osDaIa, nome: nome.trim() || null, servicos: itens(servicos), produtos: itens(produtos) }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.descricao) { toast(d.erro ?? "Não foi possível gerar a descrição.", "erro"); return; }
+      if (!res.ok || !d.descricao) { toast(d.erro ?? "Não foi possível gerar a descrição. Tente de novo.", "erro"); return; }
       if (!descricao.trim()) {
         setDescricao(d.descricao);
         setSugestaoIa(null);
@@ -1039,7 +1049,16 @@ function Formulario({
       }
       // As fotos das medidas, antes do envio (depois de enviado, os anexos não mudam); a que falhar é avisada
       const semFoto = saved?.id && fotosMedidas.length ? await enviarFotosDasMedidas(saved.id, fotosMedidas) : 0;
-      if (semFoto) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: `Orçamento salvo, mas ${semFoto === 1 ? "1 foto não foi enviada" : `${semFoto} fotos não foram enviadas`}. Envie de novo em Anexos.${podeEnviarAoSalvar && enviarAoSalvar ? " O e-mail ao cliente não saiu." : ""}` });
+      const avisoFotos = semFoto ? `Orçamento salvo, mas ${semFoto === 1 ? "1 foto não foi enviada" : `${semFoto} fotos não foram enviadas`}. Envie de novo em Anexos.${podeEnviarAoSalvar && enviarAoSalvar ? " O e-mail ao cliente não saiu." : ""}` : "";
+      if (avisoFotos) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: avisoFotos });
+      // Desconto acima do limite: salvou e espera aprovação. Não envia, não imprime e não registra a venda
+      if (saved?.id && saved.descontoAprovacao && travaDoDesconto(saved)) {
+        const msg = `${avisoFotos || "Salvo."} ${travaDoDesconto(saved)}`;
+        if (embutido) { toast(msg, avisoFotos ? "erro" : "info"); embutido.onSalvo(saved); return; }
+        guardarAvisoDoEnvio(saved.id, { tipo: avisoFotos ? "erro" : "info", msg });
+        seguir(`/orcamentos/${saved.id}`, true);
+        return;
+      }
       // "Enviar por e-mail ao salvar": o mesmo envio do Compartilhar (o servidor confere a permissão, marca Enviado e
       // registra na linha do tempo). Falhar no envio não desfaz o salvar: o aviso diz o que houve na tela do orçamento
       if (!semFoto && podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
@@ -1088,6 +1107,7 @@ function Formulario({
       rotuloTotal={ehAvulsa || ehRecorrente ? "Total da venda" : "Total do orçamento"}
       desconto={desconto}
       onDesconto={setDesconto}
+      aviso={contaLimite && <AvisoLimiteDesconto conta={contaLimite} limite={limiteDesconto} vendaAprovada={!!aprovada} />}
       descontoPavimentos={round2(comPavimento.partes.reduce((s, p) => s + p.valor, 0))}
       frete={comFrete ? { valor: frete, onChange: setFrete } : undefined}
       issAliquotaEmpresa={mode === "editar" && (destinosLidos || !clienteId) ? issHoje.aliquota : undefined}
@@ -1296,10 +1316,10 @@ function Formulario({
           {clienteId && (
             <div data-destinatario>
               <FormGrid cols={2}>
-                <FormField label={tipo === "PROPOSTA_CONTRATO" ? "Local" : "Unidade (endereço do “Para:”)"} dica={tipo === "PROPOSTA_CONTRATO"
+                <FormField label={tipo === "PROPOSTA_CONTRATO" ? "Local" : "Local (endereço do “Para:”)"} dica={tipo === "PROPOSTA_CONTRATO"
                   ? "Com equipamentos marcados, o contrato cobre os locais deles. Sem nenhum marcado, cobre este local."
                   : osOrigem
-                  ? `O endereço onde a ${rotuloDaOs(osOrigem.numero)} foi feita. O orçamento que nasce da OS é para o mesmo local.`
+                  ? `O endereço onde a ${rotuloDaOs(osOrigem.numero)} foi feita. O orçamento vale para o mesmo local.`
                   : "Endereço exibido no campo “Para:” do documento. Em branco, é usado o endereço do cadastro do cliente."}>
                   <div className="flex items-center gap-1.5" data-campo-com-edicao="unidade">
                     <div className="flex-1 min-w-0">
@@ -1307,7 +1327,7 @@ function Formulario({
                       <SeletorLocal value={unidadeId} onChange={setUnidadeId} locais={destinos.unidades} vazio="Endereço do cliente" disabled={!!osOrigem}
                         atributos={{ "data-unidade-orcamento": "", "data-unidade-da-os": osOrigem ? "" : undefined }} />
                     </div>
-                    {unidadeId && !osOrigem && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar a unidade selecionada" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
+                    {unidadeId && !osOrigem && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar o local selecionado" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
                   </div>
                 </FormField>
                 <FormField label="A/C (aos cuidados de)" dica="Contato do cliente que recebe a proposta.">
@@ -1339,7 +1359,7 @@ function Formulario({
                 loading={gerandoIa}
                 disabled={!iaDisponivel}
                 data-gerar-descricao-ia
-                title={iaDisponivel ? "Rascunha o texto com a descrição da OS, os equipamentos, as fotos e os itens — revise antes de salvar" : "IA não configurada"}
+                title={iaDisponivel ? "Rascunha o texto com a descrição da OS, os equipamentos, as fotos e os itens. Revise antes de salvar" : "IA não configurada"}
               >
                 {descricao.trim() ? <RefreshCw className="w-3.5 h-3.5" aria-hidden /> : <Sparkles className="w-3.5 h-3.5" aria-hidden />}
                 {descricao.trim() ? "Gerar outra descrição (IA)" : "Gerar descrição profissional (IA)"}

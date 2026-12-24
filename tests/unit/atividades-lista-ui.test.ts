@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * O alto da lista de Atividades no cabeçalho padrão das listas (components/atividades/atividades-lista-client):
- *  - uma linha: título, total, busca (o número da OS), Filtros, Mais ações (Exportar para o Excel e Otimizador de
+ *  - uma linha: título, total, busca (o número da OS), Filtros, Mais opções (Exportar para o Excel e Otimizador de
  *    rotas) e Nova OS; sem Atualizar (a lista se atualiza sozinha);
  *  - Ver hoje e Colunas na faixa da própria tabela;
  *  - os filtros aplicados viram etiquetas com X; Ver hoje ligado também.
@@ -78,7 +78,7 @@ describe("D-58: a obra na lista de Atividades", () => {
 });
 
 describe("o alto da lista de Atividades", () => {
-  it("uma linha: título, total, busca, Filtros, Mais ações e Nova OS; Ver hoje e Colunas na faixa da tabela; sem Atualizar", async () => {
+  it("uma linha: título, total, busca, Filtros, Mais opções e Nova OS; Ver hoje e Colunas na faixa da tabela; sem Atualizar", async () => {
     await montar("clienteId=c1");
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Atividades");
@@ -94,7 +94,7 @@ describe("o alto da lista de Atividades", () => {
     expect(txt($('[data-etiqueta-filtro="clienteId"]'))).toBe("Cliente: Hospital (fictício)");
   });
 
-  it("Mais ações: Exportar para o Excel (com os filtros); o Otimizador de rotas no alto, como no Field (abre a gaveta)", async () => {
+  it("Mais opções: Exportar para o Excel (com os filtros); o Otimizador de rotas no alto, como no Field (abre a gaveta)", async () => {
     await montar("situacao=AGENDADA");
     await clicar($("[data-cabecalho-lista] [data-mais-acoes]"));
     expect($("[data-menu-acoes] [data-exportar-atividades]")!.getAttribute("href")).toBe("/api/atividades/export?situacao=AGENDADA");

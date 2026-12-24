@@ -147,7 +147,7 @@ describe.skipIf(!URL_PG)("importação com arquivo ruim (PostgreSQL real)", () =
       const antes = await rastro();
       const r = await enviar("colaboradores", xlsx([["cpf", "nome", "cargo"], ["529.982.247-25", "Primeiro", "Mecânico novo"], ["111.444.777-35", "Segundo", ""], ["390.533.447-05", "Terceiro", ""]]), "confirmar");
       expect(r.status).toBe(409);
-      expect(r.json).toEqual({ erro: "Linha 4 (Terceiro): Não foi possível gravar esta linha. Gere a prévia de novo. Nada foi gravado.", linha: 4 });
+      expect(r.json).toEqual({ erro: "Linha 4 (Terceiro): Não foi possível salvar esta linha. Gere a prévia de novo. Nada foi gravado.", linha: 4 });
       expect(await rastro()).toEqual(antes);
     } finally { await prisma.$executeRawUnsafe(`DROP TRIGGER recusa ON ${SCHEMA}.tecnicos`); }
   });

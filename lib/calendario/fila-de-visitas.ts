@@ -165,7 +165,7 @@ export const ALMOCO_MAX_MIN = 180;
 const minutosDaHora = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
 /** Configurações › Horário comercial › Agenda: a folga entre locais e o almoço padrão (os dois ou nenhum) */
 export const filaDaAgendaSchema = z.object({
-  folgaMin: z.number({ invalid_type_error: "Informe a folga em minutos." }).int("Informe a folga em minutos inteiros.").min(0, "A folga não pode ser negativa.").max(240, "A folga vai até 240 minutos."),
+  folgaMin: z.number({ invalid_type_error: "Informe a folga em minutos." }).int("Informe a folga em minutos inteiros.").min(0, "A folga não pode ser negativa. Informe zero ou mais.").max(240, "A folga vai até 240 minutos."),
   almocoInicio: z.string().regex(HORA_FILA, "Informe o início do almoço no formato hh:mm.").nullable(),
   almocoFim: z.string().regex(HORA_FILA, "Informe o fim do almoço no formato hh:mm.").nullable(),
 }).superRefine((d, ctx) => {

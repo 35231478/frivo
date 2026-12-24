@@ -51,7 +51,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "editar");
   if (guard.erro) return guard.resposta;
   const corpo = await req.json().catch(() => ({}));
-  if (typeof corpo?.visivelCliente !== "boolean") return NextResponse.json({ erro: "Valor inválido.", campos: { visivelCliente: "Valor inválido." } }, { status: 400 });
+  if (typeof corpo?.visivelCliente !== "boolean") return NextResponse.json({ erro: "Valor inválido. Confira o campo.", campos: { visivelCliente: "Valor inválido. Confira o campo." } }, { status: 400 });
   const { id, documentoId } = await params;
   return tratar(async () => NextResponse.json(await definirVisibilidadeDocumento(guard.session.user!.empresaId, id, documentoId, corpo.visivelCliente, quemDa(guard.session))));
 }

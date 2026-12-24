@@ -228,7 +228,7 @@ export async function processarRenovacoesDaEmpresa(empresaId: string, agora = ne
           },
           anexos: bytes?.length ? [{ nome: c.contratoAnexo!.nome, conteudo: bytes }] : undefined,
         });
-        ok = res.ok; erro = res.ok ? null : (res.erro ?? "Erro no envio.");
+        ok = res.ok; erro = res.ok ? null : (res.erro ?? "Não foi possível enviar. Tente de novo.");
       }
       // A chave só no envio que deu certo: a falha fica no histórico e é tentada de novo amanhã
       await concluirEnvio(reservado, ok, erro, !para);
@@ -252,7 +252,7 @@ async function avisarEscritorio(empresaId: string, alvo: Pick<AlvoArt, "artId" |
         cliente_nome: dados.contratante.nome, dados_art: htmlRenovacao({ ...dados, link: "", validadeLink: "" }),
       },
     });
-    ok = res.ok; erro = res.ok ? null : (res.erro ?? "Erro no envio.");
+    ok = res.ok; erro = res.ok ? null : (res.erro ?? "Não foi possível enviar. Tente de novo.");
   }
   await concluirEnvio(reservado, ok, erro);
   return ok;

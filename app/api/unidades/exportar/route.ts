@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const bloqueio = bloqueioPainelTecnico(guard.session);
   if (bloqueio) return bloqueio;
   const u = guard.session.user!;
-  if (!podeExportar(u.permissoes, u.role, "clientes")) return NextResponse.json({ erro: "Sem permissão para exportar." }, { status: 403 });
+  if (!podeExportar(u.permissoes, u.role, "clientes")) return NextResponse.json({ erro: "Sem permissão para exportar. Fale com o administrador." }, { status: 403 });
   const { linhas } = await carregarLocalizacoes(u.empresaId, Object.fromEntries(req.nextUrl.searchParams), { tudo: true });
   const xlsx = gerarXlsx([{
     nome: "Localizações", larguras: [34, 20, 34, 12, 40, 24, 24, 18, 14, 10],

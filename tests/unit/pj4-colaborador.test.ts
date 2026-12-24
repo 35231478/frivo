@@ -50,8 +50,8 @@ describe("J13: a recusa diz o que está errado", () => {
   const erro = (corpo: unknown) => { const r = tecnicoSchema.safeParse(corpo); expect(r.success).toBe(false); return erroDoCadastro((r as any).error); };
   it("a 1ª mensagem do schema (em português), inclusive a do e-mail (que é e-mail OU vazio)", () => {
     expect(erro({ ...BASE, nome: "A" })).toBe("Nome deve ter pelo menos 2 caracteres");
-    expect(erro({ ...BASE, telefone: "123" })).toBe("Telefone inválido");
-    expect(erro({ ...BASE, email: "nao-e-email" })).toBe("E-mail inválido");
+    expect(erro({ ...BASE, telefone: "123" })).toBe("Telefone inválido. Confira o DDD e o número.");
+    expect(erro({ ...BASE, email: "nao-e-email" })).toBe("E-mail inválido: confira o endereço.");
   });
   it("vazio (ou só espaço) pede o dado; preenchido errado diz que é inválido", () => {
     for (const v of ["", "            "]) {
@@ -59,7 +59,7 @@ describe("J13: a recusa diz o que está errado", () => {
       expect(erro({ ...BASE, cpf: v })).toBe("Informe o CPF.");
       expect(erro({ ...BASE, telefone: v })).toBe("Informe o telefone.");
     }
-    expect(erro({ ...BASE, cpf: "123" })).toBe("CPF inválido");
+    expect(erro({ ...BASE, cpf: "123" })).toBe("CPF inválido: confira os dígitos.");
   });
   it("campo ausente, tipo errado ou valor fora da lista (mensagem do zod em inglês) ficam no genérico", () => {
     expect(erro({ nome: "Carlos Oliveira", cpf: BASE.cpf })).toBe("Dados inválidos. Confira os campos e tente de novo.");

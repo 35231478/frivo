@@ -14,7 +14,7 @@ export function dominioDoEmail(email: string | null | undefined): string | null 
 export function motivoNaoUsarRemetente(fixo: string, remetenteDaEmpresa: string | null | undefined): string | null {
   const e = fixo.trim();
   if (!e) return "Informe o e-mail fixo.";
-  if (!EMAIL.test(e)) return "E-mail inválido.";
+  if (!EMAIL.test(e)) return "E-mail inválido: confira o endereço.";
   const dominio = dominioDoEmail(remetenteDaEmpresa);
   if (!dominio) return "Sem remetente em Configurações › E-mail. Preencha-o antes de usar um e-mail fixo.";
   if (dominioDoEmail(e) !== dominio) return `Use um e-mail de @${dominio}, o domínio verificado em Configurações › E-mail.`;

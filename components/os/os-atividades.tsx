@@ -202,7 +202,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
   async function salvarEdicao() {
     if (!editando) return;
-    if (!formEdicao.titulo.trim()) { setErroModal("O título é obrigatório."); return; }
+    if (!formEdicao.titulo.trim()) { setErroModal("Informe o título."); return; }
     if (!temExecutor(tecnicosEdicao)) { setFaltaExecutor(true); setErroModal(msgSemExecutor(tecnicosEdicao)); return; }
     if (horaRuimEdicao) { setErroModal(horaRuimEdicao); return; }
     setProcessando(true); setErroModal("");
@@ -779,7 +779,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
               </button>
             )}
             {onReabrir && (
-              <MenuAcoes rotulo="Mais ações da atividade" largura="w-56" dadosGatilho={{ "data-mais-atividade": a.id }}
+              <MenuAcoes rotulo="Mais opções da atividade" largura="w-56" dadosGatilho={{ "data-mais-atividade": a.id }}
                 classeGatilho="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento"
                 gatilho={<MoreHorizontal className="w-4 h-4" aria-hidden />}>
                 {(fechar) => (

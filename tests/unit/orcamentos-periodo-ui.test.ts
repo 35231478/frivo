@@ -59,7 +59,7 @@ const CHIPS = [
 ];
 
 describe("Orçamentos: o alto da lista, o período e os contadores do funil", () => {
-  it("cabeçalho padrão: título, total, busca, Filtros, Mais ações › Exportar e Novo orçamento; sem Atualizar", async () => {
+  it("cabeçalho padrão: título, total, busca, Filtros, Mais opções › Exportar e Novo orçamento; sem Atualizar", async () => {
     nav.qs = "busca=hospital";
     await montar();
     const topo = $("[data-cabecalho-lista]")!;

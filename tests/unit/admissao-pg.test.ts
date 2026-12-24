@@ -236,7 +236,7 @@ describe.skipIf(!URL_PG)("Admissão digital (PostgreSQL real)", () => {
   });
 
   it("CPF inválido e CPF já cadastrado são recusados — sem criar colaborador nenhum", async () => {
-    expect(await erro(chamar("lista", "POST", { corpo: { nome: "Marina Alves", cpf: "11111111111" } }))).toBe("400 CPF inválido");
+    expect(await erro(chamar("lista", "POST", { corpo: { nome: "Marina Alves", cpf: "11111111111" } }))).toBe("400 CPF inválido: confira os dígitos.");
     expect(await erro(chamar("lista", "POST", { corpo: { nome: "Ma", cpf: CPF_MARINA } }))).toBe("400 Informe o nome completo do colaborador");
     expect(await prisma.tecnico.count()).toBe(0);
     const a = await convidar();

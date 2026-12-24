@@ -93,7 +93,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         if (!(await veContratos(u))) throw new ErroLicitacao("Sem permissão para ver contratos. Fale com o administrador.", 403);
         await vincularContrato(empresaId, id, typeof b.contratoId === "string" && b.contratoId ? b.contratoId : null); break;
       case "obra":
-        if (!(await veObras(u))) throw new ErroLicitacao("Sem permissão para ver obras.", 403);
+        if (!(await veObras(u))) throw new ErroLicitacao("Sem permissão para ver obras. Fale com o administrador.", 403);
         await vincularObra(empresaId, id, typeof b.projetoId === "string" && b.projetoId ? b.projetoId : null); break;
       case "resumo": await salvarResumo(empresaId, id, validar(textoOpcional, b.resumo)); break;
       default: throw new ErroLicitacao("Ação inválida. Atualize a página e tente de novo.", 400);

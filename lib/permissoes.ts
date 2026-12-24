@@ -10,7 +10,7 @@ export type Acao =
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe" | "cancelarNfse" | "fecharMes" | "aprovarPagamento"
   | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir" | "garantiaCortesia" | "aprovarDespesas" | "verMapa" | "cadastrarProdutos" | "lancarNotas"
-  | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
+  | "aprovarDesconto" | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 
@@ -46,6 +46,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   alterarPrecoTabela: "Alterar preço de tabela",
   liberarSemPedido: "Liberar sem pedido do cliente",
   trocarVendedor: "Trocar vendedor",
+  aprovarDesconto: "Aprovar desconto",
   verSoProprios: "Ver só os próprios",
   ocultarDadosPessoais: "Ocultar CPF, RG e documentos",
   anteciparReembolso: "Antecipar reembolso",
@@ -158,7 +159,9 @@ export const SECOES: SecaoDef[] = [
       // (fica travado); o administrador tem sempre (lib/precos/trava-tabela).
       // trocarVendedor (COM-1): o vendedor nasce = quem criou e fica travado; com esta permissão a pessoa troca,
       // informando o motivo (vai para a trilha). Perfil gravado antes não a tem; o administrador tem sempre.
-      { id: "orcamentos", label: "Orçamentos", icone: "Calculator", acoes: ["visualizar", "criar", "editar", "aprovar", "excluir", "verCusto", "alterarPrecoTabela", "trocarVendedor", "verSoProprios"] },
+      // aprovarDesconto (24/12): decide o orçamento que passou do Limite de desconto do perfil de quem salvou. Perfil gravado
+      // antes não a tem; na empresa nova, só o Administrador e o Supervisor nascem com ela (lib/orcamentos/aprovacao-desconto).
+      { id: "orcamentos", label: "Orçamentos", icone: "Calculator", acoes: ["visualizar", "criar", "editar", "aprovar", "aprovarDesconto", "excluir", "verCusto", "alterarPrecoTabela", "trocarVendedor", "verSoProprios"] },
       // excluir = CANCELAR o contrato (nada é apagado), como em OS e orçamentos. Perfil gravado antes desta
       // permissão não a tem: o administrador marca em Configurações › Perfis de acesso (o SQL opcional está
       // em docs/sql-opcional/contratos-excluir.sql). Administrador e super admin podem tudo, sem nada no banco.
@@ -612,6 +615,7 @@ export const PRESETS: Record<string, Permissoes> = {
     pmoc: ["visualizar", "criar", "editar"],
     ocorrencias: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"],
     retornos: ["visualizar", "gerenciar"],
+    orcamentos: ["visualizar", "aprovarDesconto"], // 24/12: para aprovar o desconto é preciso ver o orçamento
     calendario: ["visualizar"],
     qrcodes: ["visualizar", "gerenciar"],
     equipes: ["visualizar", "gerenciar", "aprovarDespesas", "ocultarDadosPessoais"], // 22/12: sem CPF, RG nem documentos; 24/12: aprova despesa de campo, menos a própria

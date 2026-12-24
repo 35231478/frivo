@@ -116,7 +116,7 @@ async function abrir(eqs: Eq[] = OS, config = CONFIG_APP_PADRAO, atividade: obje
   await act(async () => { root!.render(createElement(ProvedorTecnico, { usuario: { id: "uT", nome: "Técnico", email: "t@x.com", empresaNome: "Empresa", podeGravar: true }, config, motorPronto: motor, children: createElement(Vistas) })); });
   await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os", "OS aberta");
   await esperar();
-  // com equipamento não atendido, o botão principal é o próximo equipamento: o Concluir fica no menu "Mais ações"
+  // com equipamento não atendido, o botão principal é o próximo equipamento: o Concluir fica no menu "Mais opções"
   if (!$("[data-concluir-atividade]")) await clicar($("[data-mais-acoes]"));
   await clicar($("[data-concluir-atividade]"));
   await esperarAte(() => !!area(), "Concluir aberto");

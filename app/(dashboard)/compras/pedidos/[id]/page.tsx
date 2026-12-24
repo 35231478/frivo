@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Pedido de compra" };
 
 // O ciclo vem da própria lista de status (o cancelado é a saída do ciclo, não um passo)
 const CICLO = new Intl.ListFormat("pt-BR").format(CICLO_PEDIDO.filter((s) => s !== "CANCELADO").map((s) => L[s]));
-const AJUDA = `O ciclo do pedido: ${CICLO}, ou ${L.CANCELADO}. Quando a NF de compra chegar, importe em Estoque › Notas de compras e ligue a nota a este pedido.`;
+const AJUDA = `O ciclo do pedido: ${CICLO}, ou ${L.CANCELADO}. Importe a NF em Estoque › Notas de compras e ligue ao pedido.`;
 
 export default async function PedidoCompraDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ receber?: string }> }) {
   const { id } = await params;

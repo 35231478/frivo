@@ -251,7 +251,7 @@ export async function removerMaterial(ctx: ContextoExecucao, ref: { id?: string;
     where: { empresaId, atividadeId: ctx.atividade.id, ...(ref.clientId ? { clientId: ref.clientId } : { id: ref.id }) },
     select: SELECT_LINHA,
   });
-  if (!l) return erro(404, "Material não encontrado nesta atividade.");
+  if (!l) return erro(404, "Material não encontrado nesta atividade. Atualize a tela.");
   if (l.removidoEm) return ok({ removido: true }); // reenvio: já está fora
   if (!podeMexerNoQueLancou({ usuarioId }, l.criadoPorId)) return erro(403, MSG_SO_O_SEU);
   return retirar(l, usuarioId, null);

@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
     mesmoCliente: new Set(itens.map((i) => i.clienteId)).size <= 1,
     cliente: c ? { nome: nomeExibido(c), comprasNome: c.comprasNome, comprasEmail: c.comprasEmail, comprasTelefone: c.comprasTelefone } : null,
     total: veValor ? fatura?.total ?? await totalLigado(oss.map((o) => o.id), orcs.map((o) => o.id)) : null,
-    fatura: fatura && { rotulo: rotuloMedicao(fatura), ultimoPedido: fatura.ultimoPedido },
+    fatura: fatura && { rotulo: rotuloMedicao(fatura), ultimoPedido: fatura.ultimoPedido, empenhos: veValor ? fatura.empenhos : fatura.empenhos.map((e) => ({ ...e, saldo: null })) },
     podeLiberar: podeLiberarSemPedido(session),
   });
 }

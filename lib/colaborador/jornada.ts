@@ -84,7 +84,7 @@ export function problemasDaJornada(faixas: readonly FaixaJornada[]): { faixas: s
     if (!f.dias.length) p.push("Escolha os dias desta faixa.");
     const e = minutosDaHora(f.entrada), s = minutosDaHora(f.saida);
     if (e === null || s === null) p.push("Informe a entrada e a saída (hh:mm).");
-    else if (s === e) p.push("A saída não pode ser igual à entrada.");
+    else if (s === e) p.push("A saída não pode ser igual à entrada. Confira os horários.");
     const temIni = !!(f.intervaloInicio ?? "").trim(), temFim = !!(f.intervaloFim ?? "").trim();
     if (temIni !== temFim) p.push("Informe o início e o fim do intervalo (ou deixe os dois em branco).");
     else if (temIni && e !== null && s !== null && s !== e) {

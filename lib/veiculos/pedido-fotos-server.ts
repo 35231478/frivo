@@ -140,7 +140,7 @@ export function fotosPedidasNoChecklist(pedidos: readonly PedidoFotosApp[], veic
  */
 export async function atenderPedidoFotos(ator: Ator, d: DadosFotosVeiculo): Promise<ResultadoAcao<unknown>> {
   const tecnicoId = ator.escopo.tecnicoId;
-  if (!tecnicoId) return { ok: false, status: 403, erro: "Usuário sem colaborador ligado: as fotos do veículo não podem ser enviadas." };
+  if (!tecnicoId) return { ok: false, status: 403, erro: "Usuário sem colaborador ligado: as fotos não podem ser enviadas. Fale com o escritório." };
   if (!(await temModulo(ator.empresaId, "veiculos"))) return { ok: false, status: 403, erro: "A empresa não usa o módulo de veículos." };
   const fotos: { angulo: (typeof ANGULOS_VEICULO)[number]; dataUrl: string }[] = [];
   for (const f of d.fotos) {

@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
-  if (!sessao.user.permissoes?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para registrar reclamação." }, { status: 403 });
+  if (!sessao.user.permissoes?.abrirChamados) return NextResponse.json({ erro: "Sem permissão para registrar reclamação. Fale com a empresa." }, { status: 403 });
   const { empresaId, clienteId } = sessao.user;
   if (!(await reclamacaoNoPortal(empresaId))) return NextResponse.json({ erro: MSG_RECLAMACAO_DESLIGADA }, { status: 403 });
 
@@ -44,9 +44,9 @@ export async function POST(req: NextRequest) {
   const meusLocais = locaisDoContato(sessao.user);
   let unidadeId = d.unidadeId ?? null;
   if (meusLocais) {
-    if (unidadeId && !meusLocais.includes(unidadeId)) return erroNoCampo("unidadeId", "Local inválido.");
+    if (unidadeId && !meusLocais.includes(unidadeId)) return erroNoCampo("unidadeId", "Local inválido. Escolha outro.");
     if (equipamentoId && !(await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId, unidade: { clienteId, id: { in: meusLocais } } }, select: { id: true } }))) {
-      return erroNoCampo("equipamentoId", "Equipamento inválido.");
+      return erroNoCampo("equipamentoId", "Equipamento inválido. Escolha outro.");
     }
     if (!unidadeId && !equipamentoId) unidadeId = sessao.user.localPadrao ?? null;
     if (!unidadeId && !equipamentoId) return erroNoCampo("unidadeId", "Escolha o local.");

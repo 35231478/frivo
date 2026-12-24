@@ -65,8 +65,8 @@ describe("o que a tela manda", () => {
     expect(erros({ ...base, linhas: [] }).linhas).toBe("Lance ao menos um item novo ou uma alteração de quantidade.");
     expect(erros({ ...base, linhas: [{ tipo: "NOVO", capitulo: "Dutos", descricao: "", quantidade: "0" }] })).toMatchObject({ "linhas.0.descricao": "Informe a descrição.", "linhas.0.quantidade": "Informe a quantidade." });
     expect(erros({ ...base, linhas: [{ tipo: "NOVO", capitulo: "", descricao: "x", quantidade: "abc" }] })).toMatchObject({ "linhas.0.capitulo": "Informe o capítulo.", "linhas.0.quantidade": "Informe a quantidade." });
-    expect(erros({ ...base, linhas: [{ tipo: "ALTERACAO", itemId: "i1", quantidade: 1 }, { tipo: "ALTERACAO", itemId: "i1", quantidade: 2 }] })["linhas.1.itemId"]).toBe("O item já está neste aditivo.");
-    expect(erros({ ...base, linhas: [{ tipo: "NOVO", capitulo: "D", descricao: "x", quantidade: 1, valorUnitario: "-1" }] })["linhas.0.valorUnitario"]).toBe("Preço inválido.");
+    expect(erros({ ...base, linhas: [{ tipo: "ALTERACAO", itemId: "i1", quantidade: 1 }, { tipo: "ALTERACAO", itemId: "i1", quantidade: 2 }] })["linhas.1.itemId"]).toBe("O item já está neste aditivo. Escolha outro.");
+    expect(erros({ ...base, linhas: [{ tipo: "NOVO", capitulo: "D", descricao: "x", quantidade: 1, valorUnitario: "-1" }] })["linhas.0.valorUnitario"]).toBe("Preço inválido. Confira o campo.");
   });
   it("os textos", () => {
     expect(tiposDe("PRAZO,ESCOPO,XX")).toEqual(["ESCOPO", "PRAZO"]);

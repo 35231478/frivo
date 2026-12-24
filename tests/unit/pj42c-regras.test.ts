@@ -52,7 +52,7 @@ describe("PJ4.2 (decisão 10): a faixa que passa da meia-noite", () => {
     expect(minutosDaFaixa(F(["SEG"], "22:00", "06:00", "05:30", "07:00"))).toBeNull();
     expect(minutosDaFaixa(F(["SEG"], "22:00", "06:00", "21:00", "23:00"))).toBeNull();
     const p = problemasDaJornada([F(["SEG"], "22:00", "06:00", "02:00", "03:00"), F(["TER"], "22:00", "06:00", "05:30", "07:00"), F(["QUA"], "09:00", "09:00")]);
-    expect(p.faixas).toEqual([[], ["O intervalo tem de ficar dentro do horário."], ["A saída não pode ser igual à entrada."]]);
+    expect(p.faixas).toEqual([[], ["O intervalo tem de ficar dentro do horário."], ["A saída não pode ser igual à entrada. Confira os horários."]]);
   });
   it("o contrato: a noturna no mesmo formato ('22:00 às 06:00'); as horas da semana contam a noite", () => {
     const noite = [F(["SEG", "TER", "QUA", "QUI", "SEX"], "22:00", "06:00", "02:00", "03:00")];

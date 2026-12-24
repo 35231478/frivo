@@ -77,9 +77,9 @@ export function PerfisEmLote({ pode }: { pode: PodeEtiqueta }) {
     } finally { setOcupado(false); }
   }
   return (
-    // Retorno do Edione (22/12): marcar ou desmarcar vários de uma vez fica em "Mais ações" da seleção
-    <MenuAcoes rotulo="Mais ações" largura="min-w-56" ocupado={ocupado} dadosGatilho={{ "data-etiqueta-lote": "" }}
-      gatilho={<span className="inline-flex items-center gap-1.5"><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais ações</span>}
+    // Retorno do Edione (22/12): marcar ou desmarcar vários de uma vez fica em "Mais opções" da seleção
+    <MenuAcoes rotulo="Mais opções" largura="min-w-56" ocupado={ocupado} dadosGatilho={{ "data-etiqueta-lote": "" }}
+      gatilho={<span className="inline-flex items-center gap-1.5"><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais opções</span>}
       classeGatilho="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white hover:bg-surface-page px-3 py-1.5 text-sm font-medium">
       {(fechar) => opcoes.map((o) => (
         <ItemMenu key={`${o.id}-${o.marcar}`} id={`etiqueta-${o.marcar ? "marcar" : "tirar"}-${o.id}`} icone={o.marcar ? Plus : Tag} dados={{ "data-etiqueta-lote-opcao": `${o.marcar ? "marcar" : "tirar"}-${o.id}` }}

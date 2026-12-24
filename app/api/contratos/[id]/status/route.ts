@@ -36,7 +36,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Situação inválida. Atualize a página e tente de novo." }, { status: 400 });
   }
   if (acaoDoStatusContrato(novoStatus) === "excluir" && !pode(session.user!.permissoes, "contratos", "excluir", session.user!.role)) {
-    return NextResponse.json({ erro: "Sem permissão para cancelar contratos (Contratos › Excluir)." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para cancelar contratos (Contratos › Excluir). Fale com o administrador." }, { status: 403 });
   }
 
   // D5: o que a pessoa confirmou ao Encerrar (valores conferidos; fora do Encerrado, ignorados)
@@ -49,12 +49,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
   // A multa é uma conta a receber nova: precisa também de Financeiro › Contas a receber (como a Nova receita)
   if (multa && !pode(session.user!.permissoes, "financeiro", "contasReceber", session.user!.role)) {
-    return NextResponse.json({ erro: "Sem permissão para lançar a multa (Financeiro › Contas a receber)." }, { status: 403 });
+    return NextResponse.json({ erro: "Sem permissão para lançar a multa (Financeiro › Contas a receber). Fale com o administrador." }, { status: 403 });
   }
   if (prop) {
     const atual = await prisma.contrato.findFirst({ where: { id, empresaId }, select: { status: true } });
     if (!atual) return NextResponse.json({ erro: "Contrato não encontrado. Atualize a página." }, { status: 404 });
-    if (atual.status === "ENCERRADO") return NextResponse.json({ erro: "O contrato já está neste status." }, { status: 409 });
+    if (atual.status === "ENCERRADO") return NextResponse.json({ erro: "O contrato já está nesta situação. Atualize a página." }, { status: 409 });
     try { await aplicarProporcional({ empresaId, contratoId: id, contaId: prop.contaId, valor: prop.valor!, usuarioId }); }
     catch (e) { if (e instanceof ErroEncerramento) return NextResponse.json({ erro: e.message }, { status: 409 }); throw e; }
   }

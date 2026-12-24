@@ -176,7 +176,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
   it("contrato: cancelar exige Contratos › Excluir (editar não basta; suspender sim); com a permissão, cancela", async () => {
     como(montarPermissoes({ contratos: ["visualizar", "editar"] }));
     const status = (s: string) => rota("api/contratos/[id]/status", "PATCH", { status: s }, { id: "ct1" });
-    expect(await status("CANCELADO")).toEqual({ status: 403, json: { erro: "Sem permissão para cancelar contratos (Contratos › Excluir)." } });
+    expect(await status("CANCELADO")).toEqual({ status: 403, json: { erro: "Sem permissão para cancelar contratos (Contratos › Excluir). Fale com o administrador." } });
     expect((await prisma.contrato.findUnique({ where: { id: "ct1" } })).status).toBe("ATIVO");
     // o impacto é de quem edita (o modal mostra antes de qualquer troca)
     expect((await rota("api/contratos/[id]/impacto", "GET", undefined, { id: "ct1" }, "?status=SUSPENSO")).status).toBe(200);

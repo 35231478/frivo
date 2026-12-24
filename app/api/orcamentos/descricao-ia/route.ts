@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ descricao: resultado.resposta });
   } catch (e) {
-    const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento.", 502);
+    const erro = e instanceof ErroIA ? e : new ErroIA("Frivo IA indisponível. Tente de novo mais tarde.", 502);
     if (!(e instanceof ErroIA)) console.error("[orcamento-ia] erro inesperado:", e);
     await registrarUso({ ctx, pergunta, erro: erro.message, gasto: erro.gasto, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ erro: erro.message }, { status: erro.status });

@@ -138,7 +138,7 @@ describe.skipIf(!URL_PG)("Relatórios › Veículos: o custo por veículo (Postg
     await prisma.despesaCampo.updateMany({ where: { id: { in: ["g3", "g8"] } }, data: { veiculoId: null } });
   });
 
-  it("km por litro: só entre dois abastecimentos com litros e hodômetro, na tela, na lista e na planilha", async () => {
+  it("km por litro: só entre dois abastecimentos aprovados com litros e hodômetro, na tela, na lista e na planilha", async () => {
     await prisma.veiculo.createMany({ data: ["v4", "v5"].map((id, i) => ({ id, empresaId: "e1", placa: `FIC2B0${i}`, modelo: "Strada" })) });
     const ler = async (v: string, d: string, km: number, mes = "12") => { const criadoEm = new Date(`2026-${mes}-${d}T07:00:00-03:00`), id = `h-${v}-${mes}${d}`;
       await prisma.checklistPreenchido.create({ data: { id, empresaId: "e1", templateId: "ck1", colaboradorId: "tC", veiculoId: v, criadoEm } });
@@ -146,11 +146,14 @@ describe.skipIf(!URL_PG)("Relatórios › Veículos: o custo por veículo (Postg
     const abastecer = async (v: string, d: string, litros: number | null, extra: Record<string, unknown> = {}, mes = "12") => { const id = `ab-${v}-${mes}${d}-${litros}`;
       await prisma.contaPagar.create({ data: { id, empresaId: "e1", numero: id, fornecedor: "Posto", descricao: "Combustível", valorTotal: 100, saldoRestante: 100, dataVencimento: civil(d, mes), dataCompetencia: civil(d, mes), status: "PENDENTE" } });
       await prisma.despesaCampo.create({ data: { id, empresaId: "e1", tecnicoId: "tC", usuarioId: "uA", categoria: "COMBUSTIVEL", valor: 100, data: civil(d, mes), pagamento: "EMPRESA", status: "APROVADA", clientId: id, veiculoId: v, litros, contaPagarId: id, ...extra } }); };
-    // v4: o de novembro abre o primeiro trecho. 1.000 → 1.400 km com 40 L (um deles por aprovar) e 1.400 → 1.700 com 25 L. O recusado não conta
+    // v4: o de novembro abre o primeiro trecho. 1.000 → 1.400 km com 40 L (um deles espera aprovação) e 1.400 → 1.700 com 25 L. O recusado não conta
     await ler("v4", "28", 1000, "11"); await ler("v4", "05", 1400); await ler("v4", "10", 1700); await ler("v4", "12", 1750);
     await abastecer("v4", "28", 30, {}, "11"); await abastecer("v4", "05", 15); await abastecer("v4", "05", 25, { status: "PENDENTE", contaPagarId: null }); await abastecer("v4", "10", 25); await abastecer("v4", "11", 9, { status: "RECUSADA" });
     // v5: um só com tudo, um sem litros, um sem hodômetro
     await ler("v5", "02", 500); await ler("v5", "05", 800); await abastecer("v5", "02", 20); await abastecer("v5", "05", null); await abastecer("v5", "09", 30);
+    // O que espera aprovação interrompe os dois trechos: o número só sai depois da decisão
+    expect((await custo.painelCustos(ctx(), null))!.veiculos.find((v) => v.id === "v4")!.consumo).toBeNull();
+    await prisma.despesaCampo.update({ where: { id: "ab-v4-1205-25" }, data: { status: "APROVADA", contaPagarId: "ab-v4-1205-25" } });
     const p = (await custo.painelCustos(ctx(), null))!, de = (id: string) => p.veiculos.find((v) => v.id === id)!.consumo;
     expect(de("v4")).toEqual({ kmPorLitro: 10.8, km: 700, litros: 65, trechos: 2 });
     expect(de("v5")).toBeNull();

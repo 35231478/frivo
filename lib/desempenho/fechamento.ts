@@ -15,7 +15,7 @@ import type { GrupoRanking, Painel, PremiacaoNaTela } from "./painel";
 export interface PainelCongelado extends Painel { premiacoes: PremiacaoNaTela[] }
 
 export const MSG_MES_FECHADO = (competencia: string) => `O mês ${competenciaCurta(competencia)} está fechado. Reabra o mês para mudar.`;
-export const MSG_JA_FECHADO = "Este mês já está fechado.";
+export const MSG_JA_FECHADO = "Este mês já está fechado. Atualize a página.";
 export const MSG_FUTURO = "Este mês ainda não começou.";
 export const AVISO_PENDENTES = (n: number) =>
   `${n === 1 ? "Há 1 item a revisar" : `Há ${n} itens a revisar`} neste mês. Sem revisão, ${n === 1 ? "ele não pesa" : "eles não pesam"} no escore fechado.`;

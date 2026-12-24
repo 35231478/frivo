@@ -12,7 +12,7 @@ describe("auditoria Field, lote 5", () => {
     expect(rotuloDasOrigens("")).toBe("");
   });
 
-  it("Rotas: o Otimizador no alto da lista de Atividades (um clique, como no Field), fora do Mais ações", () => {
+  it("Rotas: o Otimizador no alto da lista de Atividades (um clique, como no Field), fora do Mais opções", () => {
     const f = ler("components/atividades/atividades-lista-client.tsx");
     expect(f).not.toContain('{ id: "otimizador"');
     expect(f).toContain("filtros={<>{botaoOtimizador}<BotaoFiltros");

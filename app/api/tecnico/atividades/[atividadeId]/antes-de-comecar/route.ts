@@ -57,7 +57,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   const longas = linhasLongas(antes.linhas);
   if (!longas.length) return NextResponse.json({ base, linhas: antes.linhas }, { headers: SEM_CACHE });
 
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "A IA não está ligada nesta instalação.", fallback: true }, { status: 503, headers: SEM_CACHE });
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: "Frivo IA indisponível. Fale com o suporte do Frivo.", fallback: true }, { status: 503, headers: SEM_CACHE });
   const usuarioId = guard.session.user.id;
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde.`, fallback: true }, { status: 429, headers: SEM_CACHE });
