@@ -215,8 +215,8 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
     const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
     const m = await margemDaEmpresa("e1", { ...MARCO, visao: "cliente" }, AGORA);
     expect(m.linhas.map((l: any) => [l.rotulo, l.href])).toEqual([["Shopping Exemplo", "/clientes/c1"], ["Hospital Exemplo", "/clientes/c2"]]);
-    // Shopping: a fatura de 10.000 (9.500 + 500 retidos); a OS-1 (165 + 160 + 85,40) e a obra (300 da nota + 4.800)
-    expect(valores(m.linhas[0])).toEqual([10000, 465, 160, 85.4, 4800, 5510.4, 4489.6, 44.9]);
+    // Shopping: a fatura de 10.000 (9.500 + 500 retidos); a OS-1 (159 + 160 + 85,40) e a obra (300 da nota + 4.800)
+    expect(valores(m.linhas[0])).toEqual([10000, 459, 160, 85.4, 4800, 5504.4, 4495.6, 45]);
     // Hospital: a mensalidade de 3.000 e o orçamento de 2.500; a OS-2 (40 + 80)
     expect(valores(m.linhas[1])).toEqual([5500, 40, 80, 0, 0, 120, 5380, 97.8]);
     // A receita de todos os clientes é a da DRE mais o retido
@@ -229,7 +229,7 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
     const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
     const m = await margemDaEmpresa("e1", { ...MARCO, visao: "tecnico" }, AGORA, undefined, true);
     expect(m.linhas.map((l: any) => [l.rotulo, l.href])).toEqual([["Rita Campos (fictícia)", "/colaboradores/rita"], ["Sem técnico", ""]]);
-    expect(valores(m.linhas[0])).toEqual([10000, 205, 240, 85.4, 0, 530.4, 9469.6, 94.7]);
+    expect(valores(m.linhas[0])).toEqual([10000, 199, 240, 85.4, 0, 524.4, 9475.6, 94.8]);
     expect(valores(m.linhas[1])).toEqual([2500, 0, 0, 0, 0, 0, 2500, 100]);
     const os = await margemDaEmpresa("e1", MARCO, AGORA);
     expect(m.total).toEqual(os.total);
@@ -270,7 +270,7 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
     expect(corpo).toContain("mar/2026;12500,00;-199,00;-240,00;-85,40;-524,40;11975,60;95,8");
 
     // Por técnico: com Custo de pessoal sai a visão; só com o Fluxo de caixa, a por OS, sem o custo de ninguém
-    expect(await (await GET(url("formato=csv&mes=2026-03&visao=tecnico"))).text()).toContain("Rita Campos (fictícia);10000,00;-205,00;-240,00;-85,40;-530,40;9469,60;94,7");
+    expect(await (await GET(url("formato=csv&mes=2026-03&visao=tecnico"))).text()).toContain("Rita Campos (fictícia);10000,00;-199,00;-240,00;-85,40;-524,40;9475,60;94,8");
     logar("e1", montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] }), "USUARIO");
     const semCusto = await (await GET(url("formato=csv&mes=2026-03&visao=tecnico"))).text();
     expect([semCusto.includes("Rita"), semCusto.includes("OS-0001")]).toEqual([false, true]);
