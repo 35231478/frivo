@@ -127,6 +127,7 @@ Ativar e conferir a próxima cobrança no painel de contratos. A primeira sai na
 | Saldo em 27/02 | R$ 55.287,74 | o banco, sem diferença |
 | Folha | custo R$ 36.326,16; contas a pagar R$ 25.272,00 | INSS e provisões ficam só no custo |
 | Receita de fevereiro na DRE | R$ 24.053,70 de contratos, venda, orçamento e OS | as 18 notas |
+| Fechamento do mês, em 05/03 | fechado. Restaram dois avisos: despesas sem comprovante e uma despesa sem categoria | a tela de Fechamento |
 
 ## Já feito em novembro
 
