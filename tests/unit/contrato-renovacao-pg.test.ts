@@ -95,6 +95,13 @@ describe.skipIf(!URL_PG)("Proposta 5.4: renovação e dias de aviso do contrato 
       const d = await contarSino({ empresaId: "e1", usuarioId: "uAdmin", escopo, filtroTecnico: {}, agora, painel: true });
       expect(d.foraDoNumero).toMatchObject({ contratosVencendo: 3, contratoVencendoId: null });
       expect(itemPendencia("contratosVencendo", d)).toMatchObject({ rotulo: "Contratos vencendo", valor: 3, href: "/contratos?status=VENCENDO" });
+      // o que já venceu continua no painel, em item próprio: um só abre a ficha; mais, o filtro Vencido da lista
+      expect(itemPendencia("contratosVencidos", d)).toMatchObject({ rotulo: "Contratos vencidos", valor: 1, tom: "atrasado", href: "/contratos/ct-emrenov" });
+      await prisma.contrato.update({ where: { id: "ct-renova" }, data: { dataFim: dia(-1) } });
+      const virou = await contarSino({ empresaId: "e1", usuarioId: "uAdmin", escopo, filtroTecnico: {}, agora, painel: true });
+      expect([itemPendencia("contratosVencendo", virou).valor, itemPendencia("contratosVencidos", virou).valor, itemPendencia("contratosVencidos", virou).href]).toEqual([2, 2, "/contratos?status=VENCIDO"]);
+      expect((await abrirLista({ status: "VENCIDO" })).contratos.map((c) => c.id).sort()).toEqual(["ct-emrenov", "ct-renova"]);
+      await prisma.contrato.update({ where: { id: "ct-renova" }, data: { dataFim: dia(10) } });
       // o sino (sem o painel) não conta: o número do sino não muda
       const sino = await contarSino({ empresaId: "e1", usuarioId: "uAdmin", escopo, filtroTecnico: {}, agora });
       expect(sino.foraDoNumero?.contratosVencendo).toBeUndefined();
