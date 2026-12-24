@@ -139,7 +139,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Desconto a aprovar e foto que não subiu:** saem na mesma mensagem ao salvar o orçamento.
 - **Conflitos do AV:** cinco arquivos do orçamento, com o texto novo do AV e a trava do limite de desconto.
 - **Passou:** tipos do código inteiro e dos testes, e os testes que os PRs mudaram ou que chegam aos arquivos mudados pelos dois lados.
-- **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas com o pacote junto.
+- **Telas do financeiro:** conferidas em 1440 e 390, sem defeito que impeça publicar. Os quatro consertos foram para o AX.
+- **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas do operacional.
 - **Travas acertadas:** as consultas novas do desconto e do empenho dizem a empresa, e os empenhos entraram na tabela de telas sem dado.
 - **Supervisor de empresa nova (#2329):** vê Orçamentos para aprovar o desconto. Com isso, exporta a lista em Excel, vê as fotos da OS no orçamento e consulta orçamentos pela Frivo IA. Perfil já gravado não muda.
 - **Termos aditivos (#2331):** a pesquisa de equipamento ignora acento.
@@ -156,6 +157,11 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Salvar OS (#2334 com o AV):** as conferências saem juntas, com o texto novo do AV.
 - **Conciliação (#2339 com o AW):** a linha conciliada sai na hora, e o aviso de devolução continua.
 - **Nova OS para você (#2343 com o #2334):** fica a função do #2343. A outra avisava só os técnicos adicionais.
+- **Consertos do AW já juntos** (achados na conferência das telas):
+  - a fatura ligada a um empenho não volta a Aguardando pedido ao ser aprovada;
+  - o número corrigido no empenho vai para as faturas dele sem nota;
+  - o empenho só com fatura cancelada pode ser excluído;
+  - a glosa em % aparece no quadro Execução do contrato.
 - **Testes acertados:** o banco simulado conhece a consulta nova da numeração, e a configuração da empresa é lida em separado na sessão. A regra de um aparelho por vez não mudou.
 - **Falta:** a suíte inteira, o build e o robô na CI do PR, e as telas com o pacote junto.
 - **Olhar primeiro:**
@@ -164,7 +170,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - conciliação: conciliar uma linha e em lote, e a recusa com o mês fechado;
   - ficha da OS, do orçamento, do contrato e do equipamento;
   - app do técnico: concluir a OS, com o relatório por e-mail;
-  - Nova OS com responsável e adicionais: cada pessoa recebe um aviso.
+  - Nova OS com responsável e adicionais: cada pessoa recebe um aviso;
+  - contrato público: aprovar a fatura com empenho em cliente que exige pedido, e a glosa em %.
 
 ## Arquivos de SQL
 
