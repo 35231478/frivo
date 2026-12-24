@@ -121,7 +121,7 @@ describe("aba NF-e", () => {
   it("colunas da referência: Série - NF, Emissão, Cliente/Fornecedor, Tipo, Situação, Valor por último; busca por cliente ou NF", async () => {
     await tela();
     const cab = $$("[data-tabela-nfe] thead th").map(txt).filter(Boolean);
-    expect(cab.slice(0, 7)).toEqual(["Série - NF", "Emissão", "Cliente/Fornecedor", "Tipo", "Situação", "Venda", "Valor (R$)"]);
+    expect(cab.slice(0, 7)).toEqual(["Série - NF", "Emissão", "Cliente/Fornecedor", "Tipo de NF", "Status da Nota Fiscal", "Venda", "Valor (R$)"]);
     expect(txt($("[data-serie-nf]", linhaTabela("nA")))).toBe("001 - 12");
     expect(txt($("[data-tipo-nfe]", linhaTabela("nA")))).toBe("Saída");
     expect(($('input[placeholder="Pesquisar no período selecionado"]') as HTMLInputElement | null)).toBeTruthy();
