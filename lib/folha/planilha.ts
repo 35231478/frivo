@@ -255,7 +255,7 @@ const ESTILO_PROPRIO = 6, NUMFMT_PROPRIO = 167;
 
 /** "21/12/2026" (ou "21/12/2026 14:30", "21/12/2026 às 14:30") como o Excel guarda a data: os dias desde 30/12/1899. Outro texto: null */
 export function dataDoExcel(texto: string): { serie: number; comHora: boolean } | null {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})(?:(?: às)? (\d{2}):(\d{2}))?$/.exec(texto.trim());
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})(?:(?: às|,)? (\d{2}):(\d{2}))?$/.exec(texto.trim());
   if (!m) return null;
   const [dia, mes, ano, h, min] = m.slice(1).map((x) => (x === undefined ? 0 : Number(x)));
   const d = new Date(Date.UTC(ano, mes - 1, dia));

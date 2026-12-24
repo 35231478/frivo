@@ -15,6 +15,7 @@ describe("a data na planilha", () => {
     expect(dataDoExcel("29/02/2024")?.serie).toBe(45351);
     expect(dataDoExcel("21/12/2026 06:00")).toEqual({ serie: 46377.25, comHora: true });
     expect(dataDoExcel("21/12/2026 às 12:00")?.serie).toBe(46377.5);
+    expect(dataDoExcel("21/12/2026, 18:00")?.serie).toBe(46377.75); // Movimentações de estoque
   });
 
   it("o que não é um dia continua texto", () => {
