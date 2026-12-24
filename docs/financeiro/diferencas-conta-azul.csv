@@ -631,7 +631,7 @@
 "630";"Compras";"Coluna Data da compra";"Data da compra e previsão";"Só o prazo; a data do pedido não aparece";"incomoda";"corrigir: a coluna se chama Compra, e não Data da compra"
 "631";"Compras";"Coluna Nº da NF";"Número da nota ligada à compra";"Sem a coluna";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
 "632";"Compras";"Enviar na linha";"Ícone de enviar em cada linha";"Só depois de abrir o pedido";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
-"633";"Compras";"Ações da linha";"Menu Ações com Editar, Clonar e Excluir";"Sem ações na linha";"muda o trabalho da pessoa";"em PR #NNNN: Editar, Clonar e Excluir também no pedido recorrente"
+"633";"Compras";"Ações da linha";"Menu Ações com Editar, Clonar e Excluir";"Sem ações na linha";"muda o trabalho da pessoa";"em PR #1715: Editar, Clonar e Excluir também no pedido recorrente"
 "634";"Compras";"Recorrentes";"A recorrente aparece na mesma lista, na faixa Pedido Recorrente";"Aba separada, em cartões";"incomoda";"corrigido (conferido na master de 23/12, #1612)"
 "635";"Nova compra";"Tipo de compra";"Compra de produto ou de serviço";"Só produto: não há compra de serviço";"muda o trabalho da pessoa";"corrigido (conferido na master de 23/12, #1612)"
 "636";"Nova compra";"Tipo de movimento";"Cotação, Pedido recorrente, Pedido de compra, Compra ou Cancelada, trocado a qualquer hora no formulário";"Situação muda sozinha (Solicitado, Em cotação, Parcial, Concluído); não se escolhe";"muda o trabalho da pessoa";"corrigir: Cancelada só aparece ao editar"
