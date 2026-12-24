@@ -173,7 +173,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
               </ul>
               <div data-tabela-extrato>
                 <TabelaProUrl
-                  tela="estoque-extrato"
+                  tela="estoque-extrato" colunasNoCabecalho
                   colunas={[
                     { id: "data", titulo: "Data", largura: 140, obrigatoria: true },
                     { id: "tipo", titulo: "Tipo", largura: 100, obrigatoria: true },

@@ -193,7 +193,7 @@ function Corpo(props: ListaEstoqueProps) {
               {/* Computador: a tabela com as colunas na ordem do Conta Azul; o resto liga no menu Colunas */}
               <div data-tabela-estoque>
                 <TabelaProUrl
-                  tela="situacao-estoque" padrao="nome"
+                  tela="situacao-estoque" padrao="nome" colunasNoCabecalho
                   barra={<div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">{comSelecao && barra()}{!edicao.ativa && contadores}</div>}
                   colunas={colunas}
                   linhas={itens.map((p) => {

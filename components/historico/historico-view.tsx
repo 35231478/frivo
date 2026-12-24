@@ -168,7 +168,7 @@ export function HistoricoView(p: HistoricoViewProps) {
             : <SemResultado periodo frase="Nenhuma ação no período." />
         ) : (
           <TabelaPro
-            tela={p.chave}
+            tela={p.chave} colunasNoCabecalho
             atributos={{ "data-tabela-historico": true }}
             ordenacao={{ ativa: "quando", dir: p.dir, onOrdenar: ordenar }}
             colunas={[

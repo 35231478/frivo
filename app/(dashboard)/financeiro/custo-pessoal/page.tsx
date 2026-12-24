@@ -177,7 +177,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
           busca ? <SemResultado busca={busca} /> : <PrimeiraVez frase="Nenhum colaborador ativo." texto="O cadastro fica em Equipes › Colaboradores; a planilha entra em Importar." />
         ) : (
           <TabelaPro
-            tela="custo-pessoal"
+            tela="custo-pessoal" colunasNoCabecalho
             atributos={{ "data-tabela-custo-pessoal": true }}
             barra={
               <p className="text-xs text-ink-muted" data-resumo-folha>

@@ -125,7 +125,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
       <div className="card overflow-hidden">
         <TabelaPro
-          tela="fluxo-diario"
+          tela="fluxo-diario" colunasNoCabecalho
           atributos={{ "data-tabela-fluxo": true }}
           colunas={[
             { id: "data", titulo: "Data", largura: 110, obrigatoria: true },

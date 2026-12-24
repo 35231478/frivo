@@ -224,7 +224,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           ))}
         </ul>
         <TabelaPro
-          tela="contratos" atributos={{ "data-tabela-contratos": true }} cabecalhoPreso vazia={vazio}
+          tela="contratos" colunasNoCabecalho atributos={{ "data-tabela-contratos": true }} cabecalhoPreso vazia={vazio}
           ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
           barra={massa ? <BarraAcoesMassa lugar="tabela" antes={<AtualizarSelecionados contratos={escolhidos} />} /> : undefined}
           barraDireita={

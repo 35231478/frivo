@@ -487,7 +487,7 @@ function ExtratoTela(p: ExtratoViewProps) {
       {!porDia && <div className="card overflow-hidden">
         {linhas.length === 0 ? <Vazio /> : (
           <TabelaPro
-            tela="extrato"
+            tela="extrato" colunasNoCabecalho
             atributos={{ "data-tabela-extrato": true }}
             barra={comSelecao ? barraSelecao : null}
             ordenacao={{ ativa: "data", dir: ordem, onOrdenar: () => navegar({ ordem: ordem === "asc" ? "desc" : null }) }}

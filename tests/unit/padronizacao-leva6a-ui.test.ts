@@ -192,7 +192,8 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("[data-colunas-menu]"), "o botão Colunas da TabelaPro").toBeTruthy();
     expect($("[data-contrato='ct1']")).toBeTruthy();
 
-    const faixa = txt($("[data-colunas-menu]")!.closest("div")!.parentElement);
+    expect($("thead [data-colunas-menu]")).toBeTruthy(); // o ⊕ no fim do cabeçalho, como no Conta Azul
+    const faixa = txt($("[data-somas-filtradas]"));
     expect(faixa).toContain("1 filtrado");
     expect(faixa).toContain("/mês");
     expect(faixa).toContain("/ano");

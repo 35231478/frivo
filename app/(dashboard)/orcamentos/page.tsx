@@ -234,7 +234,7 @@ export default async function OrcamentosPage({
         {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
         <div data-tabela-orcamentos>
           <TabelaProUrl
-            tela="orcamentos" padrao="data" dirPadrao="desc" barra={barraSelecao}
+            tela="orcamentos" colunasNoCabecalho padrao="data" dirPadrao="desc" barra={barraSelecao}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
               { id: "data", titulo: "Data", largura: 88, ordenar: "data", obrigatoria: true },
