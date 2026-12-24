@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, Loader2, MoreHorizontal, Plus } from "lucide-react";
@@ -13,13 +13,19 @@ type Icone = ComponentType<{ className?: string }>;
 /** O intervalo em que a lista aberta e à vista se carrega de novo sozinha */
 export const ATUALIZAR_LISTA_MS = 60_000;
 
+/** A lista embaixo de uma OS aberta não relê: a OS se atualiza sozinha (os/ficha/usar-os-viva), sem mexer no que está sendo digitado */
+function useReleituraDaLista() {
+  const rota = useRouter();
+  return useMemo(() => ({ refresh: () => { if (!document.querySelector("[data-painel-os]")) rota.refresh(); } }), [rota]);
+}
+
 /**
  * A lista se atualiza sozinha (por isso o alto não tem botão Atualizar): a cada minuto enquanto a aba está à vista e
  * assim que a pessoa volta para a aba. `router.refresh()` relê só os dados do servidor: busca, filtros, seleção e
  * rolagem ficam como estão.
  */
 export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_MS) {
-  const roteador = useRouter();
+  const roteador = useReleituraDaLista();
   useEffect(() => {
     if (!ligado) return;
     let ultima = Date.now();

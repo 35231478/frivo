@@ -2,7 +2,7 @@
 
 import { MSG_JA_COMECOU } from "@/lib/linha-do-tempo/regras";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ClienteELocal } from "@/components/os/central/cliente-e-local";
@@ -177,13 +177,32 @@ export function EditarOs({
   const execInicial = execGravada ?? valorExecucaoDaAtividade(daVisita);
   const opcoesExecucao = useOpcoesExecucao(aberto && execucao !== null);
   const podeTrocarTecnico = !!daVisita && !somenteLeitura && !["CONCLUIDA", "CANCELADA"].includes(daVisita.status);
-  useEffect(() => { if (aberto) { setExecucao(null); setExecGravada(null); } }, [aberto, os, atividadeDaVisita]);
+  useEffect(() => { if (aberto) { setExecucao(null); setExecGravada(null); } }, [aberto, os.id, atividadeDaVisita]);
 
   // Reabrir a gaveta começa do que está gravado (descarta o rascunho de uma edição cancelada)
   useEffect(() => {
     if (aberto) { setAberta({ form: inicial(), ...agendaInicial() }); setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); erros.limparTudo(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto, os, atividadeDaVisita]);
+  }, [aberto, os.id, atividadeDaVisita]);
+  // A OS chegou nova com a gaveta aberta (outra pessoa mudou, ou um "Salvar" gravou parte): o campo que ninguém tocou passa a
+  // mostrar o que está gravado; o que a pessoa digitou fica, e a mudança do outro no mesmo campo é avisada ao salvar
+  const osLida = useRef(os);
+  useEffect(() => {
+    if (osLida.current === os) return;
+    osLida.current = os;
+    if (!aberto) return;
+    const novo = inicial(), agenda = agendaInicial();
+    const intacto = (c: Campo) => form[c] === aberta.form[c], salvo = (c: Campo) => form[c] === novo[c];
+    const campos = Object.keys(novo) as Campo[];
+    const agendaIntacta = dia === aberta.dia && hora === aberta.hora, agendaSalva = dia === agenda.dia && hora === agenda.hora;
+    setForm((f) => Object.fromEntries(campos.map((c) => [c, intacto(c) ? novo[c] : f[c]])) as Record<Campo, string>);
+    setAberta((a) => ({
+      form: Object.fromEntries(campos.map((c) => [c, intacto(c) || salvo(c) ? novo[c] : a.form[c]])) as Record<Campo, string>,
+      ...(agendaIntacta || agendaSalva ? agenda : { dia: a.dia, hora: a.hora }),
+    }));
+    if (agendaIntacta) { setDia(agenda.dia); setHora(agenda.hora); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [os]);
   useEffect(() => {
     if (!aberto || somenteLeitura || usuarios.length) return;
     fetch("/api/usuarios", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l) => setUsuarios(Array.isArray(l) ? l : [])).catch(() => {});
