@@ -890,7 +890,7 @@ export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: 
     orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
   });
   const hojeBR = partesBR();
-  const plano = planoSincronizacao(abertas, contrato, mudancasDaCobranca(antes, contrato), { ano: hojeBR.ano, mes: hojeBR.mes + 1 }, contrato.cliente?.diaFaturamento,
+  const plano = planoSincronizacao(abertas, contrato, mudancasDaCobranca(antes, contrato, contrato.cliente?.diaFaturamento), { ano: hojeBR.ano, mes: hojeBR.mes + 1 }, contrato.cliente?.diaFaturamento,
     reajuste && { desde: reajuste.desde, valorAnterior: valorMensalDe(antes) });
 
   let canceladas = 0;

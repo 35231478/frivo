@@ -602,7 +602,14 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
     expect(p.querySelector("[data-bloco=editar-condicao] [data-editar-previsao]")).not.toBeNull();
     expect(p.querySelector("[data-editar-nsu]")).toBeNull();
     expect(p.querySelector("[data-habilitar-rateio] input[role=switch]")).not.toBeNull();
+    // A chave ao lado da categoria e a mesma ordem da despesa (editar-despesa-ui)
+    const lancamento = txt(p.querySelector("[data-bloco=editar-lancamento]"));
+    const lugares = ["Código", "ompetência", "Habilitar rateio", "Categoria", "Descrição", "Centro de custo", "Valor"].map((r) => lancamento.indexOf(r));
+    expect(lugares).not.toContain(-1);
+    expect([...lugares].sort((x, y) => x - y)).toEqual(lugares);
     expect([...p.querySelectorAll("[data-rodape-detalhe] button")].map((b) => txt(b))).toEqual(["Voltar", "MaisOutras ações", "Salvar"]);
+    // Linha 735: Observações e Anexo no pé do cartão da condição, como na despesa
+    expect(p.querySelector("[data-bloco=editar-condicao] [data-bloco=observacoes]")).not.toBeNull();
   });
 
   // Como no Conta Azul, o destaque do Editar é o Valor total, com ou sem recebimento (o que falta fica no detalhe)
@@ -680,7 +687,14 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
   });
 
   it("Valor com a máscara de moeda: R$ na frente, '1.500,00'; '1850,5' vira '1.850,50' ao sair e vai como 1850.5", async () => {
-    await abrirDetalheEEditar();
+    // Sem fatura: o valor da cobrança que vem dela é travado (caso seguinte)
+    const avulsa = { medicaoId: null, medicaoNumero: null, origem: "MANUAL" };
+    respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: { ...DETALHE, ...avulsa, medicao: null } };
+    window.history.replaceState(null, "", URL_LISTA);
+    nav.qs = URL_LISTA.split("?")[1];
+    await tela({ contas: [{ ...base, ...avulsa }, contas[1]], filtros: { q: "manut", status: "A_RECEBER" } });
+    await clicar($("[data-linha-conta=cr1] [data-valor]"));
+    await clicar($("[data-rodape-detalhe] [data-detalhes-editar]"));
     const campo = $<HTMLInputElement>("[data-painel-editar] [data-valor-editar]")!;
     expect(campo.type).toBe("text");
     expect(campo.inputMode).toBe("decimal");
@@ -692,6 +706,14 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
     expect(campo.value).toBe("1.850,50");
     await clicar($("[data-salvar-conta]"));
     expect(enviados("PUT")[0].corpo).toMatchObject({ valor: 1850.5 });
+  });
+
+  it("a cobrança de fatura abre com o valor travado e o motivo, e ele não vai no Salvar", async () => {
+    await abrirDetalheEEditar();
+    expect($<HTMLInputElement>("[data-painel-editar] [data-valor-editar]")!.disabled).toBe(true);
+    expect(txt($("[data-trava-valor]"))).toBe("O valor vem da fatura. Para mudar, cancele a fatura e gere outra.");
+    await clicar($("[data-salvar-conta]"));
+    expect(enviados("PUT")[0].corpo).not.toHaveProperty("valor");
   });
 
   it("Mais ▾ › Salvar e informar recebimento: grava e troca o Editar pelo Informar (o mesmo nível); Cancelar volta ao detalhe", async () => {

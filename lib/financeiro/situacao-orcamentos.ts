@@ -16,6 +16,9 @@ export const URL_SITUACAO_ORCAMENTOS = "/financeiro/relatorios/situacao-orcament
 export const API_SITUACAO_ORCAMENTOS = "/api/financeiro/relatorios/situacao-orcamentos";
 export const AJUDA_SITUACAO_ORCAMENTOS =
   "Pela data de criação do orçamento. Vencido: enviado e sem resposta depois da validade. Taxa de aprovação: aprovados e convertidos sobre os que tiveram desfecho (aprovados, convertidos, recusados e vencidos). O valor é o total do orçamento.";
+/** O cartão soma as duas etapas; o "Total aprovado" dos Relatórios do Operacional usa outra data */
+export const AJUDA_ORCAMENTOS_APROVADOS =
+  "As etapas Aprovado e Convertido, dos orçamentos criados no período. O Total aprovado dos Relatórios do Operacional conta pelo dia da aprovação.";
 
 const APROVADOS: EtapaCiclo[] = ["APROVADO", "CONVERTIDO"];
 const COM_DESFECHO: EtapaCiclo[] = ["APROVADO", "CONVERTIDO", "RECUSADO", "EXPIRADO"];

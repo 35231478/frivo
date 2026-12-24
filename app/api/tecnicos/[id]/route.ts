@@ -19,8 +19,8 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { semCamposForaDaFicha } from "@/lib/colaborador/ficha";
 import { pode, veDadosPessoais, type Permissoes } from "@/lib/permissoes";
 import { impactoColaborador, lerMotivo } from "@/lib/inativacao-server";
-import { desligarColaborador } from "@/lib/colaborador/desligar-server";
 import { inativarColaborador, reativarColaborador, statusHttp } from "@/lib/acoes-massa/regras";
+import { conferirLoginLigado, inativarLoginLigado } from "@/lib/colaborador/login-ligado-server";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
 import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
@@ -224,9 +224,17 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const u = session.user!;
   const ctx = { empresaId, usuarioId: u.id, usuarioNome: u.name ?? "usuário", motivo, role: u.role, permissoes: u.permissoes as Permissoes };
 
-  const r = await desligarColaborador(id, ctx, { inativarUsuario: corpo?.inativarUsuario === true });
-  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
-  return NextResponse.json(r.aviso ? { ok: true, aviso: r.aviso } : { ok: true, usuarioInativado: r.usuarioInativado });
+  // Inativar o USUÁRIO de login junto (opcional): mesma regra e travas de Configurações › Usuários,
+  // conferidas ANTES de mexer no colaborador (nada pela metade)
+  const login = await conferirLoginLigado(id, corpo?.inativarUsuario, ctx);
+  if (!login.ok) return NextResponse.json({ erro: login.erro }, { status: login.status });
+
+  // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)
+  const r = await inativarColaborador(id, ctx);
+  if (!r.ok) return NextResponse.json({ erro: r.codigo === "nao_encontrado" ? "Não encontrado" : r.motivo }, { status: statusHttp(r) });
+  const falhou = await inativarLoginLigado(login.usuarioId, ctx);
+  if (falhou) return NextResponse.json({ ok: true, aviso: `Colaborador inativado, mas o usuário não: ${falhou}` });
+  return NextResponse.json({ ok: true, usuarioInativado: !!login.usuarioId });
 }
 
 /**

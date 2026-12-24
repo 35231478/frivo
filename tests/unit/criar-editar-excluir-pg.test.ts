@@ -327,6 +327,22 @@ describe.skipIf(!URL_PG)("criar, editar, excluir e desfazer (PostgreSQL real)", 
     expect((await chamar(R.despesaReabrir, "POST", { id: d.id })).status).toBe(409);
   });
 
+  it("orçamento aprovado: a OS gerada (duas ligações) e a fatura (uma por item) contam uma vez; a OS ligada só pela origem também segura", async () => {
+    comoGestao();
+    const previa = async (id: string) => (await chamar(R.exclusao, "GET", { tipo: "orcamento", id })).json;
+    const o = await CASOS.orcamento.criar();
+    await os({ orcamentoOrigemId: o.id, orcamentos: { create: { orcamentoId: o.id } } });
+    const linha = { descricao: "Instalação", tipo: "SERVICO", quantidade: 1, valorUnitario: 10, valorTotal: 10, orcamentoId: o.id };
+    await prisma.medicao.create({ data: { empresaId: "e1", clienteId: "c1", numero: "FT-EX", tokenPublico: "tk-ex", itens: { create: [linha, linha] } } });
+    expect((await previa(o.id)).motivo).toBe("Em uso: 1 OS e 1 fatura. Para tirar da rotina, cancele.");
+    await os({ orcamentos: { create: { orcamentoId: o.id } } });
+    expect((await previa(o.id)).motivo).toMatch(/^Em uso: 2 OS e 1 fatura\./);
+
+    const soOrigem = await CASOS.orcamento.criar();
+    await os({ orcamentoOrigemId: soOrigem.id });
+    expect((await previa(soOrigem.id)).motivo).toMatch(/^Em uso: 1 OS\./);
+  });
+
   it("modelo de etapas muda de nome (sem repetir), a legenda da foto do orçamento se corrige no rascunho e a foto do perfil sai", async () => {
     comoGestao();
     const [m] = await Promise.all(["Básico", "Completo"].map((nome) => prisma.projetoModelo.create({ data: { empresaId: "e1", nome } })));

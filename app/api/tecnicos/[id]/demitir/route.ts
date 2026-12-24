@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import type { Permissoes } from "@/lib/permissoes";
-import { desligarColaborador } from "@/lib/colaborador/desligar-server";
+import { inativarColaborador, statusHttp } from "@/lib/acoes-massa/regras";
+import { conferirLoginLigado, inativarLoginLigado } from "@/lib/colaborador/login-ligado-server";
 import { lerDemissao, textoDemitido } from "@/lib/colaborador/demissao";
 
 /**
  * Demitir o colaborador (como no Field): a mesma permissão e as mesmas travas do Inativar (equipes › excluir,
  * impacto e bloqueio), mais a data e o motivo da demissão. Nada é apagado: o demitido sai da lista padrão e volta
- * pelo filtro Demitidos; Reativar é readmitir.
+ * pelo filtro Demitidos; Reativar é readmitir. `inativarUsuario`: o usuário de login sai junto, como no Inativar.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("equipes", "excluir");
@@ -22,15 +23,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const lido = lerDemissao(corpo, t.dataAdmissao);
   if (!lido.ok) return NextResponse.json({ erro: lido.erro, campo: lido.campo }, { status: 400 });
 
+  const motivo = [textoDemitido(lido.data), lido.motivo].filter(Boolean).join(": ");
+  const ctx = { empresaId: u.empresaId, usuarioId: u.id, usuarioNome: u.name ?? "usuário", motivo, role: u.role, permissoes: u.permissoes as Permissoes };
+  // O login é conferido antes: com impedimento, o colaborador não é demitido
+  const login = await conferirLoginLigado(id, corpo?.inativarUsuario, ctx);
+  if (!login.ok) return NextResponse.json({ erro: login.erro }, { status: login.status });
+
   // Primeiro a inativação, pela MESMA função do botão Inativar e da ação em massa: bloqueada, nada muda
-  const inativarUsuario = corpo?.inativarUsuario === true;
-  let aviso: string | undefined;
-  if (t.ativo || inativarUsuario) {
-    const motivo = [textoDemitido(lido.data), lido.motivo].filter(Boolean).join(": ");
-    const r = await desligarColaborador(id, { empresaId: u.empresaId, usuarioId: u.id, usuarioNome: u.name ?? "usuário", motivo, role: u.role, permissoes: u.permissoes as Permissoes }, { inativarUsuario, jaInativo: !t.ativo });
-    if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
-    aviso = r.aviso;
+  if (t.ativo) {
+    const r = await inativarColaborador(id, ctx);
+    if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
   }
   await prisma.tecnico.update({ where: { id }, data: { dataDemissao: lido.data, motivoDemissao: lido.motivo } });
-  return NextResponse.json({ ok: true, dataDemissao: lido.data.toISOString(), ...(aviso && { aviso }) });
+  const falhou = await inativarLoginLigado(login.usuarioId, ctx);
+  if (falhou) return NextResponse.json({ ok: true, aviso: `Colaborador demitido, mas o usuário não foi inativado: ${falhou}` });
+  return NextResponse.json({ ok: true, usuarioInativado: !!login.usuarioId, dataDemissao: lido.data.toISOString() });
 }

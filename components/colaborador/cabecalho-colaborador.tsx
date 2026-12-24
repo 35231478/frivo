@@ -2,15 +2,16 @@
 
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Loader2, UserX, X } from "lucide-react";
+import { ChevronLeft, UserX, X } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { AvisosImpacto, InativarRegistro } from "@/components/ui/inativar-registro";
+import { AvisosImpacto, InativarRegistro, OpcaoInativarLogin } from "@/components/ui/inativar-registro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { InputData } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -80,20 +81,26 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
   const [gravando, setGravando] = useState(false);
-  // O mesmo que o Inativar mostra: as OS em aberto, as equipes, os veículos e o usuário de login
-  const { pode } = usePermissoes();
-  const [impacto, setImpacto] = useState<{ bloqueio: string | null; avisos: string[]; usuarioVinculado: { email: string } | null } | null>(null);
+  // O mesmo impacto do Inativar: o que está com a pessoa e o login do escritório, que a demissão sozinha não bloqueia
+  const [impacto, setImpacto] = useState<{ avisos: string[]; usuarioVinculado?: { email: string } | null } | null>(null);
   const [falhaVinculos, setFalhaVinculos] = useState("");
   const [inativarUsuario, setInativarUsuario] = useState(false);
+  const [terminouEmParte, setTerminouEmParte] = useState(false);
+
+  const lerImpacto = useCallback(async () => {
+    setFalhaVinculos("");
+    const res = await fetch(`/api/tecnicos/${id}/impacto`, { cache: "no-store" }).catch(() => null);
+    const d = await res?.json().catch(() => null);
+    if (res?.ok && d) setImpacto(d); else setFalhaVinculos(d?.erro ?? (res ? "Não foi possível carregar. Tente de novo." : "Sem conexão."));
+  }, [id]);
   useEffect(() => {
     if (!aberto) return;
-    let vale = true;
-    setImpacto(null); setFalhaVinculos(""); setInativarUsuario(false);
-    fetch(`/api/tecnicos/${id}/impacto`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (vale) { if (r.ok && d) setImpacto(d); else setFalhaVinculos(d?.erro ?? "Não foi possível verificar os vínculos."); } })
-      .catch(() => { if (vale) setFalhaVinculos("Não foi possível verificar os vínculos."); });
-    return () => { vale = false; };
-  }, [aberto, id]);
+    setImpacto(null); setInativarUsuario(false); setErro(""); setTerminouEmParte(false);
+    void lerImpacto();
+  }, [aberto, lerImpacto]);
+
+  // Confirmar só depois de ver o impacto (ou a falha ao ler, que tem o Tentar de novo)
+  const conferindo = !impacto && !falhaVinculos;
 
   async function demitir() {
     setGravando(true); setErro("");
@@ -101,8 +108,10 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
       const res = await fetch(`/api/tecnicos/${id}/demitir`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data, motivo, ...(inativarUsuario && { inativarUsuario: true }) }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível demitir. Tente de novo."); return; }
+      // Demitiu, mas o login não saiu: a janela fica aberta dizendo o que faltou
+      if (d.aviso) { setErro(d.aviso); setTerminouEmParte(true); router.refresh(); return; }
       onFechar();
-      if (d.aviso) toast(d.aviso, "erro"); else toast("Colaborador demitido.");
+      toast("Colaborador demitido.");
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setGravando(false); }
   }
@@ -111,17 +120,6 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
     <Modal aberto={aberto} onFechar={onFechar} titulo={`Demitir ${nome}?`}>
       <div className="space-y-4" data-modal-demitir>
         <p className="text-sm text-ink-muted">Sai das listas e volta pelo filtro Demitidos. Nada é apagado; Readmitir desfaz.</p>
-        {!impacto && !falhaVinculos && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Verificando vínculos…</p>}
-        {falhaVinculos && <p className="text-sm text-atencao-texto" role="alert" data-falha-vinculos>{falhaVinculos}</p>}
-        {impacto?.bloqueio
-          ? <p className="text-sm text-atrasado-texto bg-atrasado-claro rounded-lg px-3 py-2" role="alert" data-bloqueio>{impacto.bloqueio}</p>
-          : <AvisosImpacto avisos={impacto?.avisos} />}
-        {!impacto?.bloqueio && impacto?.usuarioVinculado && pode("configuracoes", "gerenciar") && (
-          <label className="flex items-start gap-2 text-sm text-ink bg-surface-alt rounded-lg px-3 py-2" data-inativar-usuario>
-            <input type="checkbox" checked={inativarUsuario} onChange={(e) => setInativarUsuario(e.target.checked)} className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600" />
-            <span>Inativar também o usuário de login <strong>{impacto.usuarioVinculado.email}</strong></span>
-          </label>
-        )}
         <div className="block text-sm font-medium text-ink" data-campo="dataDemissao">
           Data da demissão
           <InputData value={data} onChange={setData} aria-label="Data da demissão" className="mt-1 block w-full sm:w-56" />
@@ -131,10 +129,14 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
           <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={MOTIVO_DEMISSAO_MAX} rows={3} data-campo="motivoDemissao"
             className="mt-1 block w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
         </label>
+        {conferindo && <p className="text-sm text-ink-muted" data-conferindo-vinculos>Verificando vínculos…</p>}
+        <AvisosImpacto avisos={impacto?.avisos} />
+        {impacto?.usuarioVinculado && <OpcaoInativarLogin email={impacto.usuarioVinculado.email} marcado={inativarUsuario} onMarcar={setInativarUsuario} />}
+        {falhaVinculos && <ErroAoCarregar compacto oque="os vínculos" motivo={falhaVinculos} onTentar={() => void lerImpacto()} />}
         {erro && <p className="text-sm text-atrasado" role="alert" data-erro-demitir>{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
-          <Button type="button" variant="danger" onClick={demitir} loading={gravando} disabled={!data || (!impacto && !falhaVinculos) || !!impacto?.bloqueio} data-confirmar-demitir>Sim, demitir</Button>
+          <Button type="button" variant="danger" onClick={demitir} loading={gravando} disabled={!data || conferindo || terminouEmParte} data-confirmar-demitir>Sim, demitir</Button>
         </div>
       </div>
     </Modal>

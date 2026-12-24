@@ -99,13 +99,16 @@ export async function movimentosDasObras(db: Db, empresaId: string, projetoIds: 
     const etapas = etapaDaOs.get(projetoId)!;
     const daObra = (osId: string) => etapas.has(osId);
     const por = new Map<string, MovimentoMaterial>();
-    const de = (id: string) => { let m = por.get(id); if (!m) { m = { produtoId: id, reservado: 0, solicitado: 0, comprado: 0, recebido: 0, usado: {} }; por.set(id, m); } return m; };
+    const de = (id: string) => { let m = por.get(id); if (!m) { m = { produtoId: id, reservado: 0, solicitado: 0, comprado: 0, recebido: 0, usado: {}, reservadoPor: {} }; por.set(id, m); } return m; };
     const somarUsado = (m: MovimentoMaterial, osId: string, q: number) => { const k = etapas.get(osId) ?? ""; m.usado![k] = arred((m.usado![k] ?? 0) + q); };
     for (const x of materiais) {
       if (!daObra(x.ordemServicoId)) continue;
       const m = de(x.produtoId!);
       if (x.estadoSeparacao === "SEPARADO" || x.estadoSeparacao === "CONSUMIDO") {
-        m.reservado = arred(m.reservado! + Math.max(0, Number(x.quantidadeSeparada) - Number(x.quantidadeConsumida) - Number(x.quantidadeDevolvida)));
+        const q = Math.max(0, Number(x.quantidadeSeparada) - Number(x.quantidadeConsumida) - Number(x.quantidadeDevolvida));
+        const k = etapas.get(x.ordemServicoId) ?? "";
+        m.reservado = arred(m.reservado! + q);
+        m.reservadoPor![k] = arred((m.reservadoPor![k] ?? 0) + q);
       }
       if (Number(x.quantidadeConsumida) > 0) somarUsado(m, x.ordemServicoId, Number(x.quantidadeConsumida));
     }

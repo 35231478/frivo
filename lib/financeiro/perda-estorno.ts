@@ -36,6 +36,12 @@ export function motivoNaoMarcarPerda(c: ContaPerda): string | null {
   return null;
 }
 
+/**
+ * A recuperação de uma perda de um mês já fechado: a perda continua no mês dela e o que o cliente pagou entra na DRE no
+ * mês do recebimento. Com o mês da perda aberto, vale a D-13: a perda diminui no próprio mês (origem RECUPERACAO).
+ */
+export const RECUPERACAO_POSTERIOR = "RECUPERACAO_POSTERIOR";
+
 export const motivoNaoReverterPerda = (c: { status: string }): string | null =>
   c.status === "PERDA" ? null : "Esta conta não está marcada como perda.";
 
@@ -51,7 +57,8 @@ export const temBaixaAntiga = (c: { status: string; valorRecebido?: unknown }) =
  */
 export function motivoNaoEstornar(c: ContaPerda, r?: RecebimentoEstorno | null): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
-  if (c.status === "PERDA") return "Conta em perda: reverta a perda antes de estornar.";
+  // A recuperação lançada depois do fechamento não mexeu na perda: estornada, o valor volta a ficar perdido
+  if (c.status === "PERDA" && r?.origem !== RECUPERACAO_POSTERIOR) return "Conta em perda: reverta a perda antes de estornar.";
   if (c.status === "RENEGOCIADO") return "Conta renegociada: desfaça a renegociação antes de estornar.";
   if (r) {
     if (r.estornadoEm) return "Este recebimento já foi estornado.";
@@ -71,7 +78,7 @@ export const motivoTextoInvalido = (motivo: string | null | undefined, rotulo = 
 /** Rótulo de onde veio o recebimento (gaveta, linha do tempo) */
 export const ORIGEM_RECEBIMENTO: Record<string, string> = {
   MANUAL: "Informado à mão", BOLETO: "Boleto pago no banco", MEDICAO: "Pagamento da fatura/medição",
-  RECUPERACAO: "Recuperação de perda", LEGADO: "Baixa antiga (antes do histórico)",
+  RECUPERACAO: "Recuperação de perda", RECUPERACAO_POSTERIOR: "Recuperação de perda", LEGADO: "Baixa antiga (antes do histórico)",
 };
 
 /** Doze meses para trás (o alerta de inadimplência no cadastro do cliente) */

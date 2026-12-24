@@ -413,6 +413,8 @@ export interface FiltrosDespesas {
   tecnicoId?: string; os?: string; de?: string; ate?: string; categoria?: CategoriaDespesa;
   /** true = só com sinal de atenção; false = só sem; ausente = todas */
   comSinal?: boolean;
+  /** Só as aprovadas pagas pelo colaborador: com o reembolso ainda a pagar ou já pago */
+  reembolso?: "a-pagar" | "pago";
   /** Calcula o contexto e os sinais (a tela do escritório) */
   contexto?: boolean;
   /** FIN-92: a página pedida (sem: as 500 mais recentes, como antes) */
@@ -427,6 +429,19 @@ function whereDespesas(empresaId: string, f: FiltrosDespesas): Prisma.DespesaCam
     empresaId, ...(f.osId && { ordemServicoId: f.osId }),
     ...(f.tecnicoId && { tecnicoId: f.tecnicoId }), ...(f.categoria && { categoria: f.categoria }), ...(periodo && { data: periodo }),
     ...(osBusca && { OR: buscaDespesas(osBusca) }),
+    ...(f.reembolso && { AND: [whereReembolso(f.reembolso)] }),
+  };
+}
+
+/**
+ * O "A pagar" e o "Histórico de pagamentos" dos Reembolsos do Field: a aprovada do bolso do colaborador, pela situação da
+ * conta do reembolso (a do grupo ou a própria, das antigas). Conta cancelada não está a pagar nem paga.
+ */
+function whereReembolso(r: "a-pagar" | "pago"): Prisma.DespesaCampoWhereInput {
+  const conta = (status: Prisma.ContaPagarWhereInput["status"]): Prisma.DespesaCampoWhereInput => ({ OR: [{ reembolsoConta: { is: { status } } }, { contaPagar: { is: { status } } }] });
+  return {
+    pagamento: "PROPRIO", status: "APROVADA",
+    ...(r === "pago" ? conta("PAGO_TOTAL") : { NOT: conta({ in: ["PAGO_TOTAL", "CANCELADO"] }) }),
   };
 }
 

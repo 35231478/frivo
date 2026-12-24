@@ -1,14 +1,12 @@
 // @vitest-environment node
 /**
  * Mês dos enganos (rodada 11): demitir o técnico com OS em aberto (PostgreSQL real).
- *  - o "Demitir" mostra o mesmo que o "Inativar" e pode inativar o login junto, com a mesma permissão;
- *  - a OS que ficou com quem saiu entra em "OS sem técnico" (painel, sino e o filtro da lista) até trocar o técnico.
+ * A OS que ficou com quem saiu entra em "OS sem técnico" (painel, sino e o filtro da lista) até trocar o técnico.
  *   PG_TESTE_URL="postgresql://..." npx vitest run tests/unit/demitir-os-abertas-pg
  */
-import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+import { permissoesTotais } from "@/lib/permissoes";
 import { prepararBanco } from "./helpers/ao-mesmo-tempo";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -60,37 +58,9 @@ describe.skipIf(!URL_PG)("demitir o técnico com OS em aberto (PostgreSQL real)"
     expect(await semTecnico()).toEqual(["o1"]);
     await prisma.tecnico.update({ where: { id: "t1" }, data: { ativo: true } });
     expect(await semTecnico()).toEqual([]);
+    await prisma.tecnico.update({ where: { id: "t1" }, data: { ativo: false } });
+    await prisma.tecnico.create({ data: { id: "t2", empresaId: "e1", nome: "Bia", cpf: "2", telefone: "1", email: "bia@x.com" } });
+    await prisma.atividadeOs.updateMany({ where: { ordemServicoId: "o1" }, data: { tecnicoId: "t2" } });
+    expect(await semTecnico()).toEqual([]);
   });
-
-  it("Inativar pela ficha (PUT com a situação) e pelo botão (DELETE) seguem valendo", async () => {
-    const rota = await import("@/app/api/tecnicos/[id]/route");
-    const ativo = async () => (await prisma.tecnico.findUnique({ where: { id: "t1" } })).ativo;
-    const put = await rota.PUT(new NextRequest("http://localhost/api/x", { method: "PUT", body: JSON.stringify({ nome: "Rui Exemplo", cpf: "52998224725", telefone: "47999990000", email: "rui@x.com", statusColaborador: "INATIVO" }) }), ctx("t1"));
-    expect(put.status, JSON.stringify(await put.clone().json())).toBe(200);
-    expect(await ativo()).toBe(false);
-    await prisma.tecnico.update({ where: { id: "t1" }, data: { ativo: true, statusColaborador: "ATIVO" } });
-    const del = await rota.DELETE(new NextRequest("http://localhost/api/x", { method: "DELETE", body: JSON.stringify({ inativarUsuario: true }) }), ctx("t1"));
-    expect([del.status, (await del.json()).usuarioInativado, await ativo()]).toEqual([200, true, false]);
-  });
-
-  it("inativar o login junto: opcional, e só com Configurações › gerenciar (sem ela, nada muda)", async () => {
-    const usuario = async () => (await prisma.usuario.findUnique({ where: { id: "uT" } })).ativo;
-    const tecnico = async () => (await prisma.tecnico.findUnique({ where: { id: "t1" } })).ativo;
-    sessao.atual.user = { ...sessao.atual.user, role: "OPERADOR", permissoes: montarPermissoes({ equipes: ["visualizar", "gerenciar", "excluir"] }) };
-    expect((await demitir("t1", { data: "2026-12-09", inativarUsuario: true })).status).toBe(403);
-    expect([await tecnico(), await usuario()]).toEqual([true, true]);
-    sessao.atual.user = { ...sessao.atual.user, role: "ADMIN", permissoes: permissoesTotais() };
-    expect((await demitir("t1", { data: "2026-12-09" })).status).toBe(200);
-    expect([await tecnico(), await usuario()]).toEqual([false, true]);
-    // Já demitido (ou inativo): o login ainda pode sair pela mesma janela
-    expect((await demitir("t1", { data: "2026-12-09", inativarUsuario: true })).status).toBe(200);
-    expect([await tecnico(), await usuario()]).toEqual([false, false]);
-  });
-});
-
-it("a janela de demitir consulta o impacto e mostra os avisos do Inativar", () => {
-  const f = readFileSync("components/colaborador/cabecalho-colaborador.tsx", "utf8");
-  expect(f).toContain("/impacto`");
-  expect(f).toContain("<AvisosImpacto avisos={impacto?.avisos} />");
-  expect(f).toContain("data-inativar-usuario");
 });

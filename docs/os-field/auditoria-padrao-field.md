@@ -1,23 +1,25 @@
 # Auditoria de padrão Field Control no operacional
 
 <!-- placar -->
-## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 15 novas da OS do começo ao fim)
+## Placar (24/12/2026: 153 linhas conferidas no master em 23/12 e 90 novas)
 
-- **168 linhas** na lista de diferenças do Field.
-- **119 corrigidas, já no master**, e mais 17 em PR.
-- **Nenhuma por corrigir.**
-- As outras 32 ficam como estão: 31 por decisão do Edione ou regra já adotada (93 e 115 ficam para depois da virada) e 1 sem solução gratuita (imagem de satélite).
+- **243 linhas** na lista de diferenças do Field.
+- **146 corrigidas, já no master**, e mais 47 em PR. As de #1827 a #1830 e de #1863 a #1868 já foram aprovadas.
+- **1 por corrigir** (229): os filtros Situação e Localização dos orçamentos entram depois do Pacote AD; os de equipamento pedem coluna nova.
+- 2 esperam um print do Field.
+- As outras 47 ficam como estão: 46 por decisão, por regra já adotada ou porque já eram iguais (93 e 115 ficam para depois da virada), e a 196, Recorrências, que espera o Edione.
 
 | Situação | Linhas |
 |---|---:|
-| Corrigidas, já no master | 119 |
-| Corrigidas, em PR esperando aprovação | 17 |
-| Falta corrigir | 0 |
-| Ficam diferentes, por decisão ou regra já adotada | 31 |
-| Fora, com o motivo na linha | 1 |
-| **Total** | **168** |
+| Corrigidas, já no master | 146 |
+| Corrigidas, em PR | 47 |
+| Falta corrigir | 1 |
+| Falta print do Field | 2 |
+| Ficam como estão, por decisão, regra já adotada ou por já serem iguais | 46 |
+| Espera decisão do Edione (196) | 1 |
+| **Total** | **243** |
 
-Por peso, corrigidas: muda o trabalho, 23 de 25; incomoda, 78 de 85; detalhe, 30 de 58. A situação de cada linha está em `diferencas-field.csv`.
+Por peso, corrigidas: muda o trabalho, 32 de 35; incomoda, 107 de 113; detalhe, 54 de 95. A situação de cada linha está em `diferencas-field.csv`.
 
 Conferência: cada correção foi procurada no código do master e aberta na tela, em 1440 e 390, com o banco de demonstração.
 Cinco só puderam ser vistas no código: 9 (o Frivo IA pede chave), 40 (pede movimentação pendente), 104 (só em plano com limite),
@@ -298,7 +300,7 @@ Telas que apareciam só nos prints antigos. Mesma regra: nada de nome, número, 
 
 ## Lista de diferenças: decisões de 23/12 e quem corrige
 
-A lista completa está em `docs/os-field/diferencas-field.csv` (168 linhas). Regra do Edione: operacional como o Field,
+A lista completa está em `docs/os-field/diferencas-field.csv` (226 linhas). Regra do Edione: operacional como o Field,
 financeiro e vendas como o Conta Azul; o que o Frivo tem a mais e é útil continua.
 
 - **20**: a lista de OS abre com as criadas nos últimos 3 meses, sem as canceladas, da mais nova para a mais antiga (decisão corrigida em 23/12). **76**: Orçamentos e vendas abre no mês atual.
@@ -393,13 +395,49 @@ foi comparado com os prints do Field.
 
 Decisão de negócio anotada: no Field, a atividade pode nascer sem responsável; no Frivo, a equipe ou o colaborador é obrigatório (157).
 
+### Depois do Pacote W (24/12, linhas 169 a 177)
+
+O que o Pacote W trouxe foi comparado com o Field em OS, equipamentos, colaboradores, veículos e contratos. As nove diferenças
+estão corrigidas no #1772.
+
+### As telas que faltavam (24/12, linhas 178 a 208)
+
+Comparadas com sete prints do Field, só no computador. Os prints não entram no repositório.
+
+| Tela | Linhas | Resultado |
+|---|---|---|
+| Atividades do dia | 178 a 185 | Era só o resumo do dia. Virou a lista do Field, com filtros, seleção e a OS por cima da lista |
+| Solicitações | 186 a 195 | Não existia no menu. Virou tela própria, com aceitar, recusar e o motivo da recusa |
+| Recorrências | 196 | Não existe no Frivo. Decisão de negócio; a recomendação é fazer depois da virada |
+| Mapa | 197 a 200 | Já seguia o Field; o zoom foi para baixo, à direita |
+| Reembolsos | 201 a 203 | É Despesas de campo, no financeiro. Ganhou o filtro A pagar e Pago |
+| Clientes | 204 a 208 | A lista segue o Conta Azul por decisão de 23/12. O X do cliente aberto no celular já está certo pelo Pacote X |
+
+### Relatórios operacionais (24/12, linhas 209 a 226)
+
+A página já existia, com as onze abas do Field na mesma ordem e a de Climatização. O acesso por perfil já estava certo:
+quem não vê valor não vê Despesas nem Orçamentos. A comparação usou quatro prints, só no computador.
+
+| Aba | O que já tinha | O que faltava |
+|---|---|---|
+| Todas | Período, Exportar PDF e Excel, quadros que abrem a lista | Filtros à vista e várias escolhas (209 e 210) |
+| Atividades e Ordens de serviço | Os quadros, os gráficos e as listas | Cor e período em cada número (212 e 213) |
+| Colaboradores | Horas, atividades e avaliação de cada um | OS atendidas (214) |
+| Prazos | Os três prazos, os motivos e o PDF do cliente | Localização, gráfico da situação e vazio em uma linha (211 e 215 a 217) |
+| Veículos e viagens | Uso, tempo, quilometragem e a lista das viagens | Lista do km, Exportar à vista e filtros (218 a 220) |
+| Despesas e Formulários | Totais, tipos, perguntas e respostas | Dois números sem lista (222 e 223) |
+| Avaliações, Orçamentos, Pontuação e Mapa de calor | Todo número com a lista | Nada até chegar o print (224) |
+
+Na conferência apareceu uma falha antiga nos filtros de várias escolhas das listas, como a de OS: marcar duas opções seguidas
+guarda só a segunda (226). A peça é comum a todas as listas e está com outra sessão.
+
 ## Falta print
 
 O que ainda não apareceu em nenhum print do Field. A comparação dessas telas usa só o padrão geral e fica para a volta
 seguinte.
 
-1. **Nova OS**: o formulário chegou; falta o que aparece depois de salvar. No celular, falta também o Mapa e o relatório do cliente (164 e 167).
-2. **Nova atividade** dentro da OS, e Editar atividade ainda Agendada (só há o da Concluída). Chegou em 23/12.
+1. **Nova OS**: o formulário chegou; falta o que aparece depois de salvar, ao trocar o cliente no meio e em um tipo de OS com formulário obrigatório. No celular, falta também o Mapa e o relatório do cliente (164 e 167).
+2. **Nova atividade** dentro da OS, e Editar atividade ainda Agendada (só há o da Concluída). Chegou em 23/12. Falta o que acontece ao sair com alterações e ao apagar a data.
 3. **OS, gaveta Filtros**: rolar até o fim (só aparecem os três primeiros). Chegou em 23/12.
 4. **Menu Colunas** até o fim: o da OS chegou em 23/12; faltam Atividades, Orçamentos e Clientes.
 5. **Atividades, gaveta Filtros**: inteira.
@@ -411,11 +449,17 @@ seguinte.
 11. **Equipamento**: o resto do formulário, e as abas Campos personalizados, Atendimento e Histórico; Novo equipamento.
 12. **Veículo e Colaborador abertos** e os dois formulários de cadastro. Filtros das duas listas.
 13. **Equipes**: a lista e a equipe aberta.
-14. **Localizações** (menu Clientes) e **Histórico de viagens** (menu Ativos).
+14. **Localizações** (menu Clientes): a lista, a gaveta Filtros e um local aberto, com todas as abas. O Histórico de viagens chegou em 24/12, sem viagens na lista.
 15. **Cliente**: o resto da aba Geral, abas Atendimento, Modelos, Anexos, Campos customizados e Histórico.
 16. **Mapa**, **Linha do tempo** e **Atividades do dia**. Chegou em 23/12.
 17. **Central de notificações** e uma notificação aberta.
-18. **Relatórios**: a página inicial e os relatórios do operacional.
+18. **Relatórios**: as onze abas chegaram em 24/12. Falta o que abre ao clicar em um número, em qualquer uma delas.
 19. **Telas com erro e carregando**: qualquer uma (sem internet, por exemplo).
 20. **Nome da coluna** de situação na lista de OS (Status ou Situação) e os avisos que aparecem depois de salvar.
 21. **No celular (390)**: a lista de OS, a OS aberta e as Atividades abertas no navegador do telefone.
+22. **Mapa**: o que abre em Opções, na barra do dia.
+23. **Solicitações**: a solicitação aberta, a visão Quadro, Gerenciar, Insights e as ações ao marcar várias.
+24. **Recorrências**: o formulário de Nova recorrência e os filtros.
+25. **Atividades do dia**: a gaveta de filtros até o fim, e o alto da lista sem a gaveta por cima.
+26. **Reembolsos**: um reembolso a pagar aberto e a aba Histórico de pagamentos com itens.
+27. **Histórico de viagens**: a gaveta de filtros e a lista com viagens.

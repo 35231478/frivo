@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco } from "@/components/ui/camadas";
@@ -9,6 +9,17 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { valorSemMoeda } from "@/lib/planilha";
 import type { LinhasDoQuadro, RotulosLancamento } from "@/lib/financeiro/detalhe-lancamento";
+
+const PeDoPainel = createContext<HTMLElement | null | undefined>(undefined);
+/**
+ * O pé do painel, posto de dentro do formulário (os botões continuam nele, com o estado dele), como o RodapeTelaCheia.
+ * Fora de um painel, ou no painel que tem o próprio rodapé, `fora`.
+ */
+export function RodapeDoPainel({ children, fora }: { children: ReactNode; fora: ReactNode }) {
+  const pe = useContext(PeDoPainel);
+  if (pe === undefined) return <>{fora}</>;
+  return pe ? createPortal(children, pe) : null;
+}
 
 /**
  * O painel do "Detalhe do lançamento" (docs/financeiro/detalhe-do-lancamento.md, PR A): em TELA CHEIA, como no Conta
@@ -37,6 +48,7 @@ export function PainelDetalhe({ aberto, onFechar, titulo, documento, rodape, chi
   const fecharRef = useRef(onFechar);
   fecharRef.current = onFechar;
   const [montado, setMontado] = useState(false);
+  const [pe, setPe] = useState<HTMLElement | null>(null);
   useEffect(() => setMontado(true), []);
 
   useEffect(() => {
@@ -97,12 +109,11 @@ export function PainelDetalhe({ aberto, onFechar, titulo, documento, rodape, chi
           </button>
         </header>
         {/* relative: rótulo e campo invisíveis (sr-only) ficam dentro da área que rola; fora dela, o foco empurrava o painel inteiro */}
-        <div className={cn("relative flex-1 overflow-y-auto overscroll-contain py-4 space-y-4", BORDAS_MIOLO)} data-miolo-detalhe>{children}</div>
-        {rodape && (
-          <footer className={cn("flex flex-wrap items-center justify-between gap-2 py-3 bg-white border-t border-surface-border pb-[max(0.75rem,var(--area-segura-baixo))]", BORDAS_TELA_CHEIA)} data-rodape-detalhe>
-            {rodape}
-          </footer>
-        )}
+        <div className={cn("relative flex-1 overflow-y-auto overscroll-contain py-4 space-y-4", BORDAS_MIOLO)} data-miolo-detalhe><PeDoPainel.Provider value={rodape ? undefined : pe}>{children}</PeDoPainel.Provider></div>
+        {/* Sem `rodape`, a faixa espera a do formulário (RodapeDoPainel) e, vazia, não aparece */}
+        <footer ref={setPe} className={cn("empty:hidden flex flex-wrap items-center justify-between gap-2 py-3 bg-white border-t border-surface-border pb-[max(0.75rem,var(--area-segura-baixo))]", BORDAS_TELA_CHEIA)} data-rodape-detalhe>
+          {rodape}
+        </footer>
       </div>
     </div>,
     document.body,

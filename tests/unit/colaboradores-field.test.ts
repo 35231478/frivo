@@ -24,8 +24,8 @@ describe("Colaboradores como no Field: Demitir", () => {
     const r = fonte("app/api/tecnicos/[id]/demitir/route.ts");
     expect(r).toMatch(/exigirPermissao\("equipes", "excluir"\)/);
     expect(r).toMatch(/empresaId: u\.empresaId/);
-    expect(r.indexOf("await desligarColaborador(")).toBeGreaterThan(0);
-    expect(r.indexOf("await desligarColaborador(")).toBeLessThan(r.indexOf("dataDemissao: lido.data"));
+    expect(r.indexOf("inativarColaborador(")).toBeGreaterThan(0);
+    expect(r.indexOf("inativarColaborador(")).toBeLessThan(r.indexOf("dataDemissao: lido.data"));
     expect(r).not.toMatch(/\.delete\(/);
   });
 
@@ -79,7 +79,7 @@ describe("Colaboradores como no Field: a ficha por cima da lista", () => {
     expect(c).toMatch(/pode\("equipes", "excluir"\)/);
     expect(c).toMatch(/onClick=\{painel\.fechar\}/);
     const f = fonte("components/forms/colaborador-form.tsx");
-    expect(f).toMatch(/if \(painel\) painel\.fechar\(\); else router\.push\("\/colaboradores"\)/);
+    expect(f).toMatch(/if \(painel\) painel\.fechar\(\); else router\.push\(preencher && !isEditing \? "\/dashboard" : "\/colaboradores"\)/);
     expect(f).toMatch(/label: "Habilidades"/);
   });
 });

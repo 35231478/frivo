@@ -20,7 +20,7 @@
 import { motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, travasDaConta, type ContaGestao } from "@/lib/financeiro/conta-receber-gestao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
-import { MOTIVO_MINIMO, motivoNaoEstornar, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
+import { MOTIVO_MINIMO, RECUPERACAO_POSTERIOR, motivoNaoEstornar, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
@@ -145,6 +145,7 @@ export function motivoNaoDefinirEmAberto(c: ContaReceberLote): string | null {
   if (c.status === "PERDA" || c.status === "RENEGOCIADO") return motivoNaoEstornar(c);
   const ativos = (c.recebimentos ?? []).filter((r) => !r.estornadoEm);
   if (Number(c.valorRecebido ?? 0) > 0) {
+    if (ativos.some((r) => r.origem === RECUPERACAO_POSTERIOR)) return "Perda recuperada: estorne o recebimento na conta.";
     for (const r of ativos) { const m = motivoNaoEstornar(c, r); if (m) return m; }
     return null;
   }
@@ -323,7 +324,7 @@ export interface ResumoLote {
   ignoradas: ItemLote[];
   /** Soma do saldo das elegíveis (o que a baixa vai registrar) */
   total: number;
-  /** Quantas por motivo, para o resumo curto ("2 já recebidas · 1 cancelada") */
+  /** Quantas por motivo, para o resumo curto ("2 já foram recebidas · 1 cancelada") */
   porMotivo: { motivo: string; n: number }[];
 }
 export function resumoLote(itens: { id: string; numero: string; motivo: string | null; saldo: number }[]): ResumoLote {
@@ -338,9 +339,36 @@ export function resumoLote(itens: { id: string; numero: string; motivo: string |
   };
 }
 
-/** "1 já foi recebida · 2 cancelada": quantas por motivo, sem repetir "conta" */
+/**
+ * O motivo é escrito para uma conta ("já foi recebida", "não está agendada"); com mais de uma, o verbo e a situação vão
+ * para o plural. O que não muda com a quantidade ("sem boleto emitido", "em perda") fica como está.
+ */
+const NO_PLURAL: [RegExp, string][] = [
+  [/^já existe um boleto emitido para esta conta/, "já têm boleto emitido"],
+  [/^(já )?foi ([a-zà-ú]+)/, "$1foram $2s"],
+  [/^((?:já|não) )está (agendada|cancelada)/, "$1estão $2s"],
+  [/^((?:já|não) )está /, "$1estão "],
+  [/^(já )?tem /, "$1têm "],
+  [/^recebida\/cancelada /, "recebidas/canceladas "],
+  [/^(já )?(recebida|cancelada|paga|pago|parcelada|renegociada)(?=[ :]|$)/, "$1$2s"],
+  [/não tem (?=pagamento|recebimento)/, "não têm "],
+  [/não pode ser (excluída|cancelada)/, "não podem ser $1s"],
+  [/^([^:]*) não (muda|recebe|emite)(?= |:|$)/, "$1 não $2m"],
+];
+const motivoCurto = (motivo: string, n: number) => {
+  const t = motivo.replace(/\.$/, "").replace(/^(Esta conta|Conta) /, ""), um = t.charAt(0).toLowerCase() + t.slice(1);
+  return n === 1 ? um : NO_PLURAL.reduce((t, [de, para]) => t.replace(de, para), um);
+};
+/**
+ * "1 já foi recebida · 2 canceladas": quantas por motivo, sem repetir "conta". Só a primeira letra muda (o motivo pode
+ * citar uma tela pelo nome). O motivo de mais de uma frase, sozinho, dispensa a contagem, que já vem antes dele: "1
+ * ignorada: dezembro de 2026 está fechado: … Para alterar, reabra em Fechamento do mês."
+ */
 export const textoIgnoradas = (porMotivo: { motivo: string; n: number }[]) =>
-  porMotivo.map((m) => `${m.n} ${m.motivo.replace(/\.$/, "").replace(/^(Esta conta|Conta) /, "").toLowerCase()}`).join(" · ");
+  porMotivo.map((m) => {
+    const texto = motivoCurto(m.motivo, m.n);
+    return porMotivo.length === 1 && texto.includes(". ") ? texto : `${m.n} ${texto}`;
+  }).join(" · ");
 
 /**
  * O aviso do canto depois do lote (como no Conta Azul, sem janela para fechar): o que foi feito, com a soma quando há, e
