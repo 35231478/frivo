@@ -499,12 +499,12 @@ const contatos: DefImportacao = {
 /* ───────── Equipamentos: cliente pelo CNPJ/CPF, unidade pelo nome (vazia = a principal) ───────── */
 /** Apelidos que as pessoas (e outros sistemas) usam para os tipos do Frivo */
 export const APELIDOS_TIPO_EQUIPAMENTO: Record<string, string[]> = {
-  AR_CONDICIONADO_SPLIT: ["split", "hi wall", "hi-wall", "hiwall", "split hi wall", "split hi-wall", "parede", "split parede"],
+  AR_CONDICIONADO_SPLIT: ["split", "hi wall", "hi-wall", "hiwall", "split hi wall", "split hi-wall", "parede", "split parede", "split inverter", "hi wall inverter", "split hi wall inverter"],
   AR_CONDICIONADO_JANELA: ["janela", "acj", "ar de janela"],
   AR_CONDICIONADO_CENTRAL: ["central", "ar central"],
   AR_CONDICIONADO_PORTATIL: ["portatil", "portátil"],
-  CASSETE: ["cassete", "cassette", "k7"],
-  PISO_TETO: ["piso teto", "piso-teto", "pisoteto", "piso/teto"],
+  CASSETE: ["cassete", "cassette", "k7", "split cassete", "split cassette", "split k7", "cassete inverter"],
+  PISO_TETO: ["piso teto", "piso-teto", "pisoteto", "piso/teto", "split piso teto", "split piso-teto", "split piso/teto"],
   VRF: ["vrf", "vrv", "vrf/vrv"],
   FANCOIL: ["fancoil", "fan coil", "fan-coil"],
   SELF_CONTAINED: ["self", "self contained", "self-contained"],
@@ -627,7 +627,7 @@ const equipamentos: DefImportacao = {
           : "unidade: este cliente não tem unidade principal. Informe o nome da unidade.");
     }
     const tipo = opcao(v.tipo, ctx.refs.tipo ?? [], "tipo");
-    if (tipo.erro) erros.push(tipo.erro);
+    if (tipo.erro) erros.push(`${tipo.erro} Outro tipo se cadastra em Configurações › Tipos de equipamento.`);
     const cap = lerCapacidade(v.capacidade);
     if (cap.erro) erros.push(cap.erro);
     // Cada chave com o que a pessoa DIGITOU (as mensagens mostram o valor dela, não o normalizado)

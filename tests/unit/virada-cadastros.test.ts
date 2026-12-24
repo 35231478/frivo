@@ -5,8 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { consertarAcento } from "@/lib/importacao/acento";
 import { montarEtapas, type Contagens } from "@/lib/implantacao/etapas";
-import { IMPORTACOES } from "@/lib/importacao/entidades";
-import { analisar, type ContextoImportacao } from "@/lib/importacao/motor";
+import { APELIDOS_TIPO_EQUIPAMENTO, IMPORTACOES } from "@/lib/importacao/entidades";
+import { analisar, chaveNome, type ContextoImportacao } from "@/lib/importacao/motor";
 
 const ZERO: Contagens = {
   dadosEmpresa: false, logo: false, tiposOs: 0, usuarios: 1, clientes: 0, unidades: 0, contatos: 0, equipamentos: 0, produtosEstoque: 0, produtosComSaldo: 0,
@@ -83,6 +83,10 @@ describe("produtos, serviços, estoque e equipamentos", () => {
   it("sem o SKU no cadastro, o saldo casa pelo nome", () => {
     const e = analisar([CAB_P, ["P9", "Filtro G4", "UN", null, null, 3, null, null, null]], IMPORTACOES.estoque, ctx({ existentes: new Map([["nome:filtro g4", "p1"]]) }));
     expect(e.linhas[0]).toMatchObject({ status: "atualizar", existenteId: "p1" });
+  });
+  it("os tipos do Field com “Split” na frente são os tipos do Frivo", () => {
+    for (const [lido, tipo] of [["Split Cassete", "CASSETE"], ["Split K7", "CASSETE"], ["Split Piso Teto", "PISO_TETO"], ["Split Inverter", "AR_CONDICIONADO_SPLIT"]])
+      expect(APELIDOS_TIPO_EQUIPAMENTO[tipo].map(chaveNome)).toContain(chaveNome(lido));
   });
   it("o código de barras que não confere fica de fora, e o produto entra", () => {
     const p = analisar([["Nome", "Código EAN"], ["Filtro", "7890000000001"]], IMPORTACOES.produtos, ctx());
