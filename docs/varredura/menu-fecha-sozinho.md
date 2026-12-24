@@ -9,6 +9,6 @@ rolagem de dentro do próprio menu, quando ele é mais alto que a tela, tinha o 
 **Correção:** só a rolagem da página ou de uma área em volta do botão fecha o menu (`rolagemMoveAncora`, em `lib/ui/flutuante.ts`).
 Vale para o menu de ações, a dica (ⓘ), "Acessar outro relatório" e "Colunas" da relação de contas.
 
-**Como reproduzir:** em 1440, Configurações › Marcadores, pesquisar o nome inteiro de um marcador longo e clicar em Ações.
+**Como reproduzir:** em 1440, Configurações › Marcas, pesquisar o nome inteiro de uma marca de nome longo e abrir o menu da linha.
 
 Teste: `menu-acoes-esc-ui`. Sem SQL.
