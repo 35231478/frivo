@@ -23,11 +23,12 @@ import Link from "next/link";
 import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
 import { LABEL_DOCUMENTO } from "@/lib/projetos/recebimento";
 import {
-  acumuladoAtual, DIAS_VENCIMENTO_PADRAO, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, MSG_QUANTIDADE_MEDICAO, msgPassaDe100, percentualDe, PERIODICIDADES, quantidadeDoPercentual,
+  acumuladoAtual, DIAS_VENCIMENTO_PADRAO, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, MSG_QUANTIDADE_MEDICAO, msgPassaDe100, percentualDe, PERIODICIDADES, 
   textoPeriodo, TOM_SITUACAO_MEDICAO, valorContratadoLinha, valorPeriodoLinha, valoresDaMedicao, type CanalEnvioMedicao, type Periodicidade,
   avisoPeriodoFuturo,
   motivoMedicaoFechada,
 } from "@/lib/projetos/medicao";
+import { MSG_PERCENTUAL_TODOS, percentualEmTodos, percentualValido, quantidadeNoSaldo, textoPercentualEmTodos } from "@/lib/projetos/medicao-percentual";
 import { hojeISO } from "@/lib/projetos/regras";
 
 /** D-24: o período ainda não começou — avisa e deixa seguir */
@@ -281,6 +282,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
   const [fim, setFim] = useState("");
   const [obs, setObs] = useState("");
   const [sujo, setSujo] = useState(false);
+  const [pctTodos, setPctTodos] = useState("");
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [modal, setModal] = useState<"enviar" | "aprovar" | "recusar" | "cancelar" | null>(null);
   const erros = useErrosDoFormulario();
@@ -300,7 +302,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
   const quantidade = useCallback((l: Linha): number | null => {
     const n = lerNumero(texto[l.id] ?? "");
     if (n === null) return (texto[l.id] ?? "").trim() === "" ? 0 : null;
-    return modo === "PCT" ? quantidadeDoPercentual(n, l.quantidadeContratada) : r4(n);
+    return modo === "PCT" ? quantidadeNoSaldo(n, l) : r4(n);
   }, [texto, modo]);
 
   const calc = useMemo(() => {
@@ -327,6 +329,15 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
     if (!m || novo === modo) return;
     setTexto(Object.fromEntries(m.linhas.map((l) => [l.id, paraTexto(l, quantidade(l) ?? 0, novo)])));
     setModo(novo);
+  }
+  /** D-64: o mesmo % em todos os itens do período, parando no saldo de cada um */
+  function preencherTodos() {
+    const p = lerNumero(pctTodos);
+    if (!percentualValido(p)) { erros.definirCampo("percentualTodos", MSG_PERCENTUAL_TODOS); return; }
+    const { quantidades, noSaldo } = percentualEmTodos(m!.linhas, p);
+    setTexto(Object.fromEntries(m!.linhas.map((l) => [l.id, paraTexto(l, quantidades[l.id], modo)])));
+    setSujo(true); erros.limparTudo();
+    toast(textoPercentualEmTodos(textoNumero(p, 2), m!.linhas.length, noSaldo), noSaldo ? "info" : "sucesso");
   }
   const mexer = (id: string, v: string) => { setTexto((t) => ({ ...t, [id]: v })); setSujo(true); erros.limpar(`linha:${id}`); };
 
@@ -432,11 +443,20 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
               </div>
             ) : <p className="text-sm text-ink" data-periodo>Período {textoPeriodo(m.periodoInicio, m.periodoFim)}</p>}
             {editar && (
+              <div className="flex flex-wrap items-end gap-3">
+              <FormField label="Todos os itens (%)" name="percentualTodos" dica="Percentual do contratado em cada item, neste período. Para no saldo do item.">
+                <span className="flex gap-2">
+                  <Input value={pctTodos} onChange={(e) => { setPctTodos(e.target.value.replace(/[^\d.,]/g, "")); erros.limpar("percentualTodos"); }} inputMode="decimal" placeholder="0"
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); preencherTodos(); } }} className="w-20 text-right tabular-nums" aria-label="Percentual de todos os itens" data-pct-todos />
+                  <Button variant="secondary" onClick={preencherTodos} disabled={!pctTodos.trim()} data-preencher-todos>Preencher</Button>
+                </span>
+              </FormField>
               <div className="inline-flex rounded-lg border border-surface-border overflow-hidden text-sm" role="group" aria-label="Medir em" data-modo-medicao>
                 {(["QTD", "PCT"] as const).map((x) => (
                   <button key={x} type="button" onClick={() => trocarModo(x)} aria-pressed={modo === x} data-modo={x}
                     className={cn("px-3 py-1.5", modo === x ? "bg-acento text-white" : "bg-white text-ink hover:bg-surface-alt")}>{x === "QTD" ? "Quantidade" : "%"}</button>
                 ))}
+              </div>
               </div>
             )}
           </div>
