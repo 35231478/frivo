@@ -81,7 +81,7 @@ export async function pedirFotos(p: { empresaId: string; usuarioId: string; veic
   return prisma.$transaction(async (tx) => {
     await travar(tx, p.veiculoId);
     const v = await tx.veiculo.findFirst({ where: { id: p.veiculoId, empresaId: p.empresaId }, select: { status: true, responsavelId: true } });
-    if (!v) return { ok: false as const, status: 404, erro: "Veículo não encontrado." };
+    if (!v) return { ok: false as const, status: 404, erro: "Veículo não encontrado. Atualize a página." };
     const motivo = motivoSemPedir(v);
     if (motivo) return { ok: false as const, status: 409, erro: `${motivo}.` };
     // O responsável precisa ser da mesma empresa e estar ativo (dado antigo de outra empresa não recebe pedido)
@@ -104,7 +104,7 @@ export async function cancelarPedido(p: { empresaId: string; veiculoId: string }
   return prisma.$transaction(async (tx) => {
     await travar(tx, p.veiculoId);
     const v = await tx.veiculo.findFirst({ where: { id: p.veiculoId, empresaId: p.empresaId }, select: { id: true } });
-    if (!v) return { ok: false as const, status: 404, erro: "Veículo não encontrado." };
+    if (!v) return { ok: false as const, status: 404, erro: "Veículo não encontrado. Atualize a página." };
     const aberto = await tx.veiculoPedidoFotos.findFirst({ where: { empresaId: p.empresaId, veiculoId: p.veiculoId, ...ABERTO }, select: { id: true } });
     if (!aberto) return { ok: false as const, status: 404, erro: "Não há pedido de fotos aberto para este veículo." };
     await tx.veiculoPedidoFotos.update({ where: { id: aberto.id }, data: { canceladoEm: new Date() } });

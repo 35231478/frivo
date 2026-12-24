@@ -665,7 +665,7 @@ async function linhasDeConversao(cs: ConversaoCompra[], unidade: string, empresa
   const erro = erroDasConversoes(cs, unidade);
   if (erro) return { erro };
   const ids = [...new Set(cs.flatMap((c) => (c.fornecedorId ? [c.fornecedorId] : [])))];
-  if (ids.length && await prisma.fornecedor.count({ where: { empresaId, id: { in: ids } } }) !== ids.length) return { erro: "Fornecedor não encontrado." };
+  if (ids.length && await prisma.fornecedor.count({ where: { empresaId, id: { in: ids } } }) !== ids.length) return { erro: "Fornecedor não encontrado. Atualize a página." };
   return { linhas: cs.map((c) => ({ empresaId, fornecedorId: c.fornecedorId ?? null, unidade: c.unidade, fator: c.fator })) };
 }
 
@@ -689,7 +689,7 @@ async function comErrosDoProduto(fazer: () => Promise<Gravacao>): Promise<Gravac
   catch (e) {
     if (e instanceof ErroVariacao) return falha(e.status, e.message, "variacaoAtributos");
     if (e instanceof ErroEstoque) return falha(400, e.message, "quantidadeInicial");
-    if (colisaoDeSku(e)) return falha(409, "Este código acabou de ser usado em outro produto. Informar outro.", "sku");
+    if (colisaoDeSku(e)) return falha(409, "Este código acabou de ser usado em outro produto. Informe outro.", "sku");
     throw e;
   }
 }
@@ -1012,7 +1012,7 @@ async function conferirContaPagamento(id: string, empresaId: string, existente?:
   const msg = (erro: string): Gravacao => falha(400, erro, "contaPagamentoId");
   if (existente && id === existente.id) return msg("A fatura é paga por outra conta, não pelo próprio cartão.");
   const c = await prisma.contaBancaria.findFirst({ where: { id, empresaId }, select: { tipo: true, ativo: true } });
-  if (!c) return msg("Conta não encontrada.");
+  if (!c) return msg("Conta não encontrada. Atualize a página.");
   if (c.tipo === "CARTAO_CREDITO") return msg("A fatura é paga por uma conta, não por outro cartão.");
   if (!c.ativo && id !== existente?.contaPagamentoId) return msg("Conta inativa: escolha uma conta ativa.");
   return null;

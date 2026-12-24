@@ -62,7 +62,7 @@ export function EmailConfigClient() {
     setCarregando(true); setErroLeitura("");
     try {
       const r = await fetch("/api/email/config");
-      if (!r.ok) { setErroLeitura(await erroDaResposta(r, "Não foi possível carregar a configuração de e-mail.")); return; }
+      if (!r.ok) { setErroLeitura(await erroDaResposta(r, "Não foi possível carregar a configuração de e-mail. Tente de novo.")); return; }
       const d = await r.json();
       setTemApiKey(!!d.temApiKey); setC((p) => ({ ...p, ...d }));
     } catch { setErroLeitura("Sem conexão. Tente de novo."); } finally { setCarregando(false); }

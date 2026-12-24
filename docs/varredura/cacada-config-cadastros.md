@@ -23,6 +23,7 @@ Em 16 cadastros: nome repetido (com outra caixa), editar, nome vazio, inativar, 
 ## Registrado, sem mudança
 
 - Dois cadastros repetidos que já existem continuam: a correção vale para os novos. O caminho é inativar ou excluir um deles.
+- A coluna "Usado em" da lista de centros continua contando só receitas, despesas e contratos: o uso em repetição e reembolso aparece ao inativar ou excluir.
 - O total da vigência gravado no banco não é reescrito: a tela calcula na hora, com a mesma conta do formulário.
 
 ## Lido, sem defeito

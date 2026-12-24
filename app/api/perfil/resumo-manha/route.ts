@@ -12,7 +12,7 @@ export const maxDuration = 30;
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   if (!(await tabelaPronta())) return NextResponse.json({ pronto: false, disponivel: false });
   const [config, previa, canais] = await Promise.all([lerConfig(u.id), previaDoResumo(u.id, u.empresaId), canaisDaEmpresa(u.empresaId)]);
@@ -22,11 +22,11 @@ export async function GET() {
 /** PUT { ativo, canal, hora, telefone }: grava a escolha (desligar também grava, e para de sair no dia seguinte) */
 export async function PUT(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   if (!(await tabelaPronta())) return NextResponse.json({ erro: "O resumo da manhã ainda não está disponível." }, { status: 409 });
   const p = configSchema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
+  if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   if (p.data.ativo && !(await previaDoResumo(u.id, u.empresaId))) return NextResponse.json({ erro: "O resumo da manhã é para gestores, com a Frivo IA ligada." }, { status: 403 });
   await salvarConfig(u.id, u.empresaId, p.data);
   return NextResponse.json({ ok: true, config: await lerConfig(u.id) });

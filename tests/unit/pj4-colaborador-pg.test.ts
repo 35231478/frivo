@@ -103,7 +103,7 @@ describe.skipIf(!URL_PG)("PJ4 — colaborador (PostgreSQL real)", () => {
     const email = await rota("api/tecnicos/[id]", "PUT", { ...base(0), email: "nao-e-email" }, { id });
     expect(email).toMatchObject({ status: 400, json: { erro: "E-mail inválido" } });
     const ausente = await rota("api/tecnicos", "POST", { nome: "Carlos Oliveira", cpf: CPFS[3] });
-    expect(ausente.json.erro).toBe("Dados inválidos");
+    expect(ausente.json.erro).toBe("Dados inválidos. Confira os campos e tente de novo.");
   });
 
   it("J18: especialidades aparadas, sem vazia nem repetida (maiúscula não conta); 61 caracteres ou 21 itens recusados", async () => {

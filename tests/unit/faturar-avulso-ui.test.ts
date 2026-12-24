@@ -148,10 +148,10 @@ describe("Fatura avulsa: documento e envio dizem \"Fatura\" (D1)", () => {
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     act(() => root.render(createElement(MedicaoEnvio, { token: "tk", numero: "MED-2026-0012", avulsa: true, empresaNome: "Clima Total", emailDestino: "fin@h.com" })));
     const mailto = decodeURIComponent(caixa.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')!.getAttribute("href")!);
-    expect(mailto).toContain("subject=Fatura nº 2026-0012 — Clima Total");
+    expect(mailto).toContain("subject=Fatura nº 2026-0012 · Clima Total");
     expect(mailto).toContain("Segue a fatura nº 2026-0012:");
     expect(mailto).not.toContain("MED-");
     act(() => root.render(createElement(MedicaoEnvio, { token: "tk", numero: "MED-2026-0012", empresaNome: "Clima Total" })));
-    expect(decodeURIComponent(caixa.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')!.getAttribute("href")!)).toContain("subject=Medição MED-2026-0012 — Clima Total");
+    expect(decodeURIComponent(caixa.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')!.getAttribute("href")!)).toContain("subject=Medição MED-2026-0012 · Clima Total");
   });
 });

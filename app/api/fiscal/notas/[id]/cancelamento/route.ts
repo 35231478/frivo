@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const ator = { id: user.id ?? null, empresaId: user.empresaId };
   const { id } = await params;
   const corpo = await req.json().catch(() => null);
-  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   try {
     switch (corpo.acao) {
       case "cancelar": return NextResponse.json(await pedirCancelamento(ator, id, corpo));

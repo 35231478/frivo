@@ -21,6 +21,6 @@ export async function GET(req: NextRequest) {
     if (foraDoEscopo) return foraDoEscopo;
   }
   const dados = await dadosNovoOrcamento(empresaId, { clienteId: searchParams.get("clienteId"), osId, origemOsId });
-  if ((osId && !dados.osInicial) || (origemOsId && !dados.osOrigem)) return NextResponse.json({ erro: "OS não encontrada." }, { status: 404 });
+  if ((osId && !dados.osInicial) || (origemOsId && !dados.osOrigem)) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
   return NextResponse.json(dados);
 }
