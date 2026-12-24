@@ -11,12 +11,24 @@ function pascoa(ano: number): Date {
   return new Date(Date.UTC(ano, mes - 1, dia));
 }
 
+/** Os feriados nacionais de data fixa ("MM-DD") e o nome de cada um. O de 20/11 é nacional desde 2024 */
+const FIXOS: Record<string, string> = {
+  "01-01": "Confraternização Universal", "04-21": "Tiradentes", "05-01": "Dia do Trabalho", "09-07": "Independência", "10-12": "Nossa Senhora Aparecida",
+  "11-02": "Finados", "11-15": "Proclamação da República", "11-20": "Consciência Negra", "12-25": "Natal",
+};
+
+/** O nome do feriado NACIONAL do dia ("AAAA-MM-DD"), ou null. Feriado estadual e municipal não entram: não há cadastro */
+export function nomeDoFeriado(chave: string): string | null {
+  if (!feriadosNacionais(Number(chave.slice(0, 4))).has(chave)) return null;
+  return FIXOS[chave.slice(5)] ?? "Sexta-feira Santa";
+}
+
 const cacheFeriados = new Map<number, Set<string>>();
 /** Os feriados NACIONAIS do ano ("AAAA-MM-DD"): os de data fixa (Lei 662/1949, 6.802/1980, 14.759/2023) e a Sexta-feira Santa */
 export function feriadosNacionais(ano: number): Set<string> {
   let s = cacheFeriados.get(ano);
   if (!s) {
-    const fixos = ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "12-25", ...(ano >= 2024 ? ["11-20"] : [])];
+    const fixos = Object.keys(FIXOS).filter((d) => d !== "11-20" || ano >= 2024);
     const sexta = pascoa(ano); sexta.setUTCDate(sexta.getUTCDate() - 2);
     s = new Set([...fixos.map((d) => `${ano}-${d}`), chaveUTC(sexta)]);
     cacheFeriados.set(ano, s);

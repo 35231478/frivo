@@ -17,6 +17,7 @@ import { ItensTabela, type ItemTabela, type CatalogoItem } from "@/components/or
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { LABELS_TIPO_MEDICAO, MESES_PT, formatarMoeda } from "@/lib/utils";
 import { AlertCircle } from "lucide-react";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { anoBR, mesBR } from "@/lib/fuso";
@@ -40,6 +41,8 @@ interface ContratoOpt {
 interface MedicaoInicial {
   id?: string;
   numero?: string;
+  /** O atualizadoEm da fatura aberta (lib/ao-mesmo-tempo) */
+  versao?: string;
   clienteId: string;
   contratoId?: string | null;
   tipo: string;
@@ -177,9 +180,11 @@ export function MedicaoForm({
       return setErro("Informe o motivo da alteração do preço de tabela.");
     }
 
+    const idsGravados = new Set([...(inicial?.servicos ?? []), ...(inicial?.produtos ?? [])].map((i) => i.id));
     const mapItem = (it: ItemTabela, t: "SERVICO" | "PRODUTO") => ({
-      // O id do item da fatura (na edição): o servidor guarda o vínculo com a OS e o material de campo (caçada FA-1)
-      id: it.id,
+      // O id do item da fatura (na edição): o servidor guarda o vínculo com a OS e o material de campo (caçada FA-1).
+      // A linha nova não manda id: assim o servidor sabe qual item outra pessoa removeu
+      id: idsGravados.has(it.id) ? it.id : undefined,
       tipo: t,
       servicoId: t === "SERVICO" ? it.catalogoId ?? null : null,
       produtoId: t === "PRODUTO" ? it.catalogoId ?? null : null,
@@ -206,17 +211,14 @@ export function MedicaoForm({
       descontoPercent: Number(descontoPercent) || 0,
       itens,
       motivoPrecoTabela: pedirMotivo ? motivoPrecoTabela.trim() : null,
+      ...(inicial?.versao && { versao: inicial.versao }),
     };
 
     setSalvando(true);
     try {
       const url = mode === "novo" ? "/api/medicoes" : `/api/medicoes/${inicial!.id}`;
       const method = mode === "novo" ? "POST" : "PUT";
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const res = await gravarConferindoMudanca(url, payload, method);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         setErro(err.erro ?? "Não foi possível salvar. Tente de novo.");

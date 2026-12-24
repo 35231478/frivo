@@ -137,7 +137,7 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
     expect(por("pedido-conf-pc1").detalhe).toBe("Sem assinatura");
     expect(por("nota-n1")).toMatchObject({ detalhe: "Pediu visita na sexta", autor: "Ana" });
     expect(por("fatura-m1")).toMatchObject({ detalhe: "R$ 1.500,00", href: "/financeiro/faturas/m1" });
-    expect(por("cobranca-ce1").detalhe).toBe("por e-mail");
+    expect(por("cobranca-ce1").detalhe).toBe("Parcela 1 · por e-mail");
     expect(por("email-em1").detalhe).toBe("manut@c1.com");
     // nada do c2 nem da outra empresa
     expect(evs.some((e) => /OS-9|OS-X|Nota do c2|Do c2/.test(`${e.titulo} ${e.detalhe ?? ""}`))).toBe(false);
@@ -256,6 +256,50 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
     expect(await calcularStatusFinanceiroDetalhado("cf", "e1")).toEqual({ status: "INADIMPLENTE", totalProximos30Dias: 250, valorEmAtraso: 1100.55 });
     // a outra empresa não enxerga nada disso
     expect((await calcularStatusFinanceiroDetalhado("cf", "e2")).valorEmAtraso).toBe(0);
+  });
+
+  it("todo e-mail para o cliente aparece, com para quem e a falha; o que já tem linha própria não repete; cada módulo só para quem o vê", async () => {
+    const mail = (id: string, referenciaTipo: string, referenciaId: string, em: string, x: Record<string, unknown> = {}) =>
+      prisma.emailLog.create({ data: { id, empresaId: "e1", para: "z@c4.com", assunto: `Assunto ${id}`, referenciaTipo, referenciaId, enviadoEm: D(em), ...x } });
+    await prisma.cliente.create({ data: { id: "c4", empresaId: "e1", nome: "Cliente c4", cpfCnpj: "44444444000144", tipoPessoa: "JURIDICA" } });
+    await prisma.contatoCliente.create({ data: { id: "k4", empresaId: "e1", clienteId: "c4", nome: "Zeca", email: "z@c4.com" } });
+    await prisma.ordemServico.create({ data: { id: "os4", empresaId: "e1", clienteId: "c4", numero: "OS-4", criadoPorId: "u1", descricao: "Visita", criadoEm: D("2026-01-01T12:00:00Z") } });
+    await prisma.orcamento.create({ data: { id: "orc4", empresaId: "e1", clienteId: "c4", codigo: "ORC-4", nome: "Troca", criadoPorId: "u1", tokenPublico: "tk-orc-4", criadoEm: D("2026-01-01T12:00:00Z") } });
+    await prisma.orcamentoEvento.create({ data: { empresaId: "e1", orcamentoId: "orc4", tipo: "ENVIADO_EMAIL", detalhe: "para z@c4.com", criadoEm: D("2026-11-02T12:00:05Z") } });
+    await prisma.contaReceber.create({ data: { id: "cr4", empresaId: "e1", clienteId: "c4", numero: "CR-4", descricao: "Parcela", valor: 10, dataVencimento: D("2026-11-15T00:00:00Z") } });
+    await prisma.contaReceberEvento.create({ data: { empresaId: "e1", contaReceberId: "cr4", tipo: "COBRANCA_ENVIADA", detalhe: "Lembrete automático", criadoEm: D("2026-11-12T12:00:03Z") } });
+    await prisma.cobrancaLembrete.create({ data: { empresaId: "e1", contaReceberId: "cr4", canal: "WHATSAPP", etapa: 3, chave: "cr4-wa-3", status: "ERRO", para: "5562999990000", erro: "Número inválido", criadoEm: D("2026-11-18T12:00:00Z") } });
+    await prisma.medicao.create({ data: { id: "m4", empresaId: "e1", clienteId: "c4", numero: "FAT-4", tokenPublico: "tk-med-4", valorLiquido: 10, criadoEm: D("2026-01-02T12:00:00Z"), dataEnvio: D("2026-11-13T12:00:02Z") } });
+    await prisma.unidade.create({ data: { id: "un4", empresaId: "e1", clienteId: "c4", nome: "Matriz" } });
+    await prisma.pmoc.create({ data: { id: "pm4", empresaId: "e1", clienteId: "c4", unidadeId: "un4", nome: "PMOC 2026", dataInicio: D("2026-01-01T00:00:00Z"), dataExpiracao: D("2027-01-01T00:00:00Z") } });
+    await mail("convite", "CONTATO_CLIENTE", "k4", "2026-11-01T12:00:00Z");
+    await mail("orc", "Orcamento", "orc4", "2026-11-02T12:00:00Z");           // é a linha "enviado por e-mail"
+    await mail("lembrete", "Orcamento", "orc4", "2026-11-05T12:00:00Z");
+    await mail("resposta", "OS", "os4", "2026-11-06T12:00:00Z");
+    await mail("regua", "ContaReceber", "cr4", "2026-11-12T12:00:00Z");       // é a linha "Cobrança enviada"
+    await mail("falha", "ContaReceber", "cr4", "2026-11-12T12:00:01Z", { status: "ERRO", erro: "Domínio não verificado" });
+    await mail("fatura", "Medicao", "m4", "2026-11-13T12:00:00Z", { para: "z@c4.com, copia@c4.com" }); // é a linha da fatura
+    await mail("pmoc", "Pmoc", "pm4", "2026-11-14T12:00:00Z");
+    await mail("alheio", "OrdemServico", "os9", "2026-11-14T12:00:00Z");
+    const tudo = await historicoServer.carregarHistoricoCliente("e1", "c4", { comFinanceiro: true });
+    expect(tudo.filter((e) => e.quando >= D("2026-10-01T00:00:00Z")).map((e) => `${e.titulo} | ${e.detalhe ?? ""}`)).toEqual([
+      "Cobrança por WhatsApp não entregue | 5562999990000 · Motivo: Número inválido",
+      "E-mail enviado: Assunto pmoc | z@c4.com",
+      "Fatura FAT-4 enviada ao cliente | z@c4.com, copia@c4.com",
+      "Cobrança enviada | Parcela · Lembrete automático",
+      "E-mail não entregue: Assunto falha | z@c4.com · Motivo: Domínio não verificado",
+      "E-mail enviado: Assunto resposta | z@c4.com",
+      "E-mail enviado: Assunto lembrete | z@c4.com",
+      "Orçamento ORC-4 enviado por e-mail | para z@c4.com",
+      "E-mail enviado: Assunto convite | z@c4.com",
+    ]);
+    expect(tudo.find((e) => e.id === "email-resposta")?.href).toBe("/ordens/os4");
+    // Só quem vê clientes: nenhum e-mail dos outros módulos
+    logar(montarPermissoes({ clientes: ["visualizar"] }), "OPERADOR", "e1", "u1");
+    expect((await historicoApi("c4")).json.eventos.map((e: any) => e.titulo)).toEqual(["E-mail enviado: Assunto convite"]);
+    logar();
+    // A empresa errada não traz nada
+    expect(await historicoServer.carregarHistoricoCliente("e2", "c4", { comFinanceiro: true })).toEqual([]);
   });
 
   it("\"Ver só os próprios\" (COM-1): o vendedor vê no histórico só as OS, os orçamentos, os pedidos e os lembretes dele", async () => {

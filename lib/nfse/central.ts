@@ -201,6 +201,10 @@ export interface Acoes {
    * autorizada), então sai da lista; os serviços dela já estão livres para uma nota nova (lib/nfse/excluir-nota-server)
    */
   excluir: boolean;
+  /** Em aberto (pronta para envio): "Visualizar NFS-e" mostra como a nota vai sair, sem enviar nada */
+  visualizarAberta: boolean;
+  /** Em aberto (pronta para envio): "Excluir nota" tira da lista; a fatura e a conta a receber continuam */
+  excluirAberta: boolean;
   /** Em aberto: abre a emissão da fatura */
   emitir: string | null;
   /** Em aberto com rascunho salvo: "Descartar rascunho" */
@@ -236,6 +240,8 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
     cancelar: autorizada,
     reemitir: falhou && n.medicaoId ? hrefEmissao(n.medicaoId) : null,
     excluir: falhou,
+    visualizarAberta: aberta && !!n.medicaoId,
+    excluirAberta: aberta && !!n.medicaoId,
     emitir: aberta && n.medicaoId ? hrefEmissao(n.medicaoId) : null,
     descartarRascunho: aberta && !!n.temRascunho,
   };
@@ -246,7 +252,7 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
  * Cancelar, Excluir) e a origem (a OS e a medição, que esse perfil não abre)
  */
 export function acoesDeLeitura(a: Acoes): Acoes {
-  return { ...a, origem: null, contrato: null, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false };
+  return { ...a, origem: null, contrato: null, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false, excluirAberta: false };
 }
 
 /** Por que o PDF/XML não está disponível (dica do botão desabilitado) */
@@ -287,6 +293,18 @@ export const MSG_DESCARTAR_RASCUNHO = {
   pergunta: "A descrição e os e-mails guardados saem. A fatura continua em aberto. Descartar?",
   confirmar: "Descartar",
   feito: "Rascunho descartado.",
+} as const;
+
+/** "Excluir nota" da linha pronta para envio, como no Conta Azul: sai só a nota; a fatura e a conta a receber continuam */
+export const MSG_EXCLUIR_PRONTA = {
+  item: "Excluir nota",
+  titulo: "Excluir a nota não enviada",
+  pergunta: "A nota sai da lista. A fatura e a conta a receber continuam. Para emitir depois, abra a fatura. Excluir?",
+  confirmar: "Excluir",
+  feito: "Nota excluída. A conta a receber continua.",
+  naoPronta: "Só a nota que ainda não foi enviada pode ser excluída aqui. Atualize a página.",
+  naFatura: "Nota excluída da lista de notas a emitir. Para emitir, use Emitir NFS-e.",
+  semMedicoes: "Excluir a nota requer a permissão Financeiro › Faturas.",
 } as const;
 
 /** Os textos do "Excluir nota com falha" (fora do JSX: a régua de despoluição pede textos longos em constantes) */

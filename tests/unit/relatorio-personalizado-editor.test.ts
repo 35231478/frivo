@@ -9,7 +9,11 @@ import { lerSugestao, sugerirRelatorio } from "@/lib/ia/sugestao-relatorio";
 import { hrefEditar } from "@/lib/relatorios/editar";
 import { camposDaFonte } from "@/lib/relatorios/fontes";
 import { LIVRES, modeloPorId, URL_MONTADO } from "@/lib/relatorios/modelos";
-import { ajustarReceita, marcadosDaUrl, receitaDaUrl, receitaParaUrl } from "@/lib/relatorios/montador";
+import { PDFDocument } from "pdf-lib";
+import { corDoDestaque, formatosDaUrl, numeroFormatado } from "@/lib/relatorios/formato";
+import { ajustarReceita, marcadosDaUrl, montarQuadro, receitaDaUrl, receitaParaUrl, tabelaDoQuadro } from "@/lib/relatorios/montador";
+import { linhasDoCsv, textoDaCelula } from "@/lib/relatorios/tabela";
+import { desenharTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
 import { TIPOS_PERSONALIZADO } from "@/lib/relatorios/tipos-personalizado";
 
 const vendas = modeloPorId("livre-vendas")!, campos = camposDaFonte("vendas", true);
@@ -52,7 +56,8 @@ describe("a receita com o que mostrar", () => {
     expect(receitaDaUrl(Object.fromEntries(new URLSearchParams(salvo.split("?")[1])), vendas.receita)).toMatchObject({ linhas: ["vendedor"], colunas: ["liquido"], colunaPor: "mes", grafico: "linhas" });
     expect(resumoDosFiltros(salvo, true, ["modelo"])).toBe("Período: este mês · campos próprios");
     expect(hrefDoPersonalizado(salvo, "p1")).toBe(`${salvo}&personalizado=p1`);
-    expect(hrefDoPersonalizado("/financeiro/relatorios/dre?centro=c1", "p1")).toBe("/financeiro/relatorios/dre?centro=c1");
+    expect(hrefDoPersonalizado("/financeiro/relatorios/dre?centro=c1", "p1")).toBe("/financeiro/relatorios/dre?centro=c1&personalizado=p1");
+    expect(hrefDoPersonalizado("/estoque", "p1")).toBe("/estoque?personalizado=p1");
   });
 });
 
@@ -70,6 +75,48 @@ describe("o Editar dos relatórios prontos", () => {
     }
     expect(marcadosDaUrl(Object.fromEntries(new URLSearchParams(hrefEditar("servicos-prestados", new URLSearchParams())!.split("?")[1])))).toEqual({ tipo: ["Serviço"] });
     expect(hrefEditar("dre", new URLSearchParams())).toBeNull();
+  });
+});
+
+describe("o Formatar", () => {
+  const registros = [
+    { chave: "1", v: { dia: "2026-03-02", vendedor: "Ana", liquido: 1234.56 } }, { chave: "2", v: { dia: "2026-03-09", vendedor: "Bia", liquido: 1000.4 } },
+    { chave: "3", v: { dia: "2026-04-01", vendedor: "Bia", liquido: -0.4 } },
+  ];
+  const receita = { ...vendas.receita, linhas: ["vendedor"], colunas: ["liquido", "percentual"], formato: { liquido: { casas: 0, moeda: true as const, destaque: { op: "maior" as const, valor: 1100, cor: "verde" as const } }, percentual: { casas: 2 } } };
+
+  it("vai para o endereço e volta igual; o que não existe ou está errado sai; o personalizado guarda", () => {
+    const url = Object.fromEntries(Object.entries(receitaParaUrl(receita, vendas.receita)).filter(([, v]) => v !== null)) as Record<string, string>;
+    expect(url.fmt).toBe("liquido~c0~m~maior1100-verde;percentual~c2");
+    expect(receitaDaUrl(url, vendas.receita).formato).toEqual(receita.formato);
+    expect(urlParaSalvar(URL_MONTADO, `modelo=livre-vendas&fmt=${encodeURIComponent(url.fmt)}&editar=1`, true)).toContain("fmt=liquido");
+    expect(resumoDosFiltros(`${URL_MONTADO}?modelo=livre-vendas&fmt=x`, true, ["modelo"])).toBe("Período: o atual · campos próprios");
+    expect(formatosDaUrl("liquido~c9~x;<b>~c1;aberto~menor-10.5-vermelho~s")).toEqual({ aberto: { semMilhar: true, destaque: { op: "menor", valor: -10.5, cor: "vermelho" } } });
+    expect(ajustarReceita(campos, { ...receita, colunas: ["percentual"] }, vendas.receita).formato).toEqual({ percentual: { casas: 2 } });
+    expect(ajustarReceita(campos, { ...receita, formato: { liquido: {} } }, vendas.receita)).not.toHaveProperty("formato");
+  });
+
+  it("muda só como o número aparece: a soma, a planilha e o CSV continuam com o valor inteiro", async () => {
+    const q = montarQuadro(campos, registros, receita), semFormato = montarQuadro(campos, registros, { ...receita, formato: undefined });
+    expect(q.total).toEqual(semFormato.total);
+    expect(q.linhas).toEqual(semFormato.linhas);
+    const t = tabelaDoQuadro(q, { titulo: "Vendas", filtros: [], arquivo: "x" }), [, valor, pct] = t.secoes[0].colunas;
+    expect([...t.secoes[0].linhas.map((l) => textoDaCelula(l.celulas[1], valor.tipo, valor.formato)), textoDaCelula(t.secoes[0].linhas[0].celulas[2], pct.tipo, pct.formato)]).toEqual(["R$ 1.235", "R$ 1.000", "R$ 2.235", "55,25%"]);
+    expect(linhasDoCsv(t)[1][1]).toBe("1234,56");
+    const xlsx = planilhaDaTabela(t, "hoje").toString("latin1");
+    expect(xlsx).toContain('formatCode="&quot;R$ &quot;#,##0;-&quot;R$ &quot;#,##0"');
+    expect(xlsx).toContain('<c r="B2" s="4"><v>1234.56</v></c>');
+    expect((await PDFDocument.load((await desenharTabela({ relatorio: t, empresa: { nome: "Empresa", cnpj: "" } as any, geradoEm: "hoje" })).pdf)).getPageCount()).toBe(1);
+  });
+
+  it("uma coluna por mês leva o formato da medida; o negativo com o sinal antes do R$ e o que arredonda para zero sem sinal", () => {
+    const q = montarQuadro(campos, registros, { ...receita, colunaPor: "mes" });
+    expect(q.colunas.map((c) => [c.titulo, c.formato?.casas])).toEqual([["mar/2026", 0], ["abr/2026", 0], ["Total", 0]]);
+    expect(numeroFormatado(-1234.5, "valor", { moeda: true })).toBe("-R$ 1.234,50");
+    expect(numeroFormatado(-0.4, "valor", { casas: 0, moeda: true })).toBe("R$ 0");
+    expect(numeroFormatado(1234567.891, "numero", { semMilhar: true, casas: 3 })).toBe("1234567,891");
+    const f = receita.formato.liquido;
+    expect([corDoDestaque(1100, f), corDoDestaque(1100.01, f), corDoDestaque(null, f)]).toEqual([null, "verde", null]);
   });
 });
 

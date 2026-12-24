@@ -6,8 +6,10 @@ import { PerfilDadosForm } from "@/components/portal/perfil-dados-form";
 import { PerfilSenhaForm } from "@/components/portal/perfil-senha-form";
 import { textoDoPapel } from "@/lib/portal/limite-acessos";
 import { escopoDoCadastro } from "@/lib/portal/escopo-local";
-import { SECAO_ACESSO, SECAO_DADOS, SECAO_SENHA, TITULO_PERFIL } from "@/lib/portal/perfil";
+import { SECAO_ACESSO, SECAO_AVISOS, SECAO_DADOS, SECAO_SENHA, TITULO_PERFIL } from "@/lib/portal/perfil";
 import { formatarTelefone } from "@/lib/utils";
+import { PerfilAvisos } from "@/components/portal/perfil-avisos";
+import { assuntosParados } from "@/lib/mensagens/parar-server";
 
 export const metadata: Metadata = { title: "Portal · Minha conta" };
 export const dynamic = "force-dynamic";
@@ -26,6 +28,7 @@ export default async function PortalPerfil() {
     },
   });
   if (!contato) return null;
+  const parados = contato.email ? (await assuntosParados(user.empresaId, [contato.email])).map((a) => a.grupo) : null;
   const acesso = textoDoPapel(escopoDoCadastro({ papelPortal: contato.papelPortal }).papel, contato.locaisPortal.map((l) => ({ nome: l.unidade.nome, padrao: l.padrao })));
 
   return (
@@ -39,10 +42,15 @@ export default async function PortalPerfil() {
       </PortalSecao>
       <PortalSecao titulo={SECAO_ACESSO} data-perfil-secao="acesso">
         <dl className="grid gap-3 sm:grid-cols-2 text-sm">
-          <div><dt className="text-xs text-ink-muted">Cliente</dt><dd className="text-ink" data-perfil-cliente>{user.clienteNome}</dd></div>
+          <div className="min-w-0"><dt className="text-xs text-ink-muted">Cliente</dt><dd className="text-ink" data-perfil-cliente>{user.clienteNome}</dd></div>
           <div><dt className="text-xs text-ink-muted">Acesso</dt><dd className="text-ink" data-perfil-papel>{acesso}</dd></div>
         </dl>
       </PortalSecao>
+      {parados && (
+        <PortalSecao titulo={SECAO_AVISOS} data-perfil-secao="avisos">
+          <PerfilAvisos parados={parados} />
+        </PortalSecao>
+      )}
       <PortalSecao titulo={SECAO_SENHA} data-perfil-secao="senha">
         <PerfilSenhaForm />
       </PortalSecao>

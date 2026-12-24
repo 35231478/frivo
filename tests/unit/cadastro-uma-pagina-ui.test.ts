@@ -156,16 +156,17 @@ describe("o formulário", () => {
     expect(post()!.corpo).toMatchObject({ nome: "Peças", razaoSocial: "Peças Ltda", inscricaoEstadual: "123", endereco: "Rua A", tipoPessoa: "JURIDICA", contatos: [], marcadorIds: [] });
   });
 
-  it("só fornecedor (editar): os contatos e os marcadores gravados aparecem e vão inteiros no salvar; desmarcar Cliente não esconde os do cadastro", async () => {
+  it("só fornecedor (editar): os contatos e os marcadores gravados aparecem, e no salvar vai só a lista em que a pessoa mexeu (#1762); desmarcar Cliente não esconde os do cadastro", async () => {
     semSair(); rotas["PUT /api/cadastros-perfis/fornecedor/f1"] = { corpo: { id: "f1" } };
     await montar({ fornecedorAvulso: { id: "f1", nome: "Peças", documento: null, telefone: null, email: null, observacoes: null, perfilFornecedor: true,
       contatos: [{ id: "ct1", nome: "Leo", cargo: null, tipo: "OUTRO", telefone: "(62) 3333-4444", whatsapp: null, email: null, principal: true }], marcadores: [{ id: "m1", nome: "Importado", cor: "#2563eb" }] } });
     expect(txt($("[data-secao-contatos]"))).toContain("Leo");
     expect($('[data-marcador-os="m1"]')).toBeTruthy();
+    await clicar($('[data-marcador-os="m1"] button'));
     await clicar($("[data-salvar-cliente]"));
     const put = chamadas.find((c) => c.metodo === "PUT")!;
-    expect(put.corpo.contatos).toEqual([{ nome: "Leo", cargo: "", tipo: "OUTRO", telefone: "(62) 3333-4444", whatsapp: "", email: "", principal: true }]);
-    expect(put.corpo.marcadorIds).toEqual(["m1"]);
+    expect(put.corpo.marcadorIds).toEqual([]);
+    expect(put.corpo).not.toHaveProperty("contatos"); // sem mexer, o contato que outra pessoa pôs enquanto isso continua
   });
 
   it("cadastro com a etiqueta Cliente desmarcada: Contatos e Marcadores continuam no formulário", async () => {

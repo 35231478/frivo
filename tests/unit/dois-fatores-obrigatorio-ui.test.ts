@@ -77,7 +77,7 @@ describe("Perfis de acesso: exigir a verificação em duas etapas", () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(nome, "Contador externo");
       nome.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await clicar(botao("Criar perfil"));
+    await clicar(botao("Salvar"));
     expect(salvo.corpo).toMatchObject({ tipo: "CONTADOR", exigirDoisFatores: true });
 
     await act(async () => root?.unmount()); caixa?.remove();

@@ -13,6 +13,7 @@ import { respostaAcao, travaConclusao } from "@/lib/execucao/acoes";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { ErroTecnicos, INCLUDE_TECNICOS_ATIVIDADE, especialidadesConformeEmpresa, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { agendarPush, notificarReagendamento } from "@/lib/push/eventos";
+import { notificarVisitaCancelada, notificarVisitaVoltou, retratoDasVisitas } from "@/lib/push/visita-cancelada";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -196,6 +197,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (horarios?.ok && horarios.iniciadaEm !== undefined) data.iniciadaEm = horarios.iniciadaEm;
   if (horarios?.ok && horarios.concluidaEm !== undefined) data.concluidaEm = horarios.concluidaEm;
 
+  // Cancelar só a visita: quem ia recebe "Não precisa mais ir" (o retrato leva quem estava nela antes desta gravação)
+  const cancelando = status === "CANCELADA" && existente.status !== "CANCELADA";
+  const retrato = cancelando ? await retratoDasVisitas(prisma, empresaId, { id: atividadeId }) : [];
   const gravar = () => prisma.$transaction(async (tx) => {
     if (conferir) {
       // Travada: se outra gravação entrou depois da leitura lá em cima, esta não passa por cima dela
@@ -223,6 +227,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   if (!gravada) return NextResponse.json({ erro: await fraseSituacaoMudou(atividadeId) }, { status: 409 });
   const atualizado = gravada;
+  if (cancelando) agendarPush(() => notificarVisitaCancelada(empresaId, retrato));
+  // Voltou depois de cancelada: quem tinha sido avisado de que não precisava ir recebe que voltou
+  if (status !== undefined && status !== "CANCELADA" && existente.status === "CANCELADA") agendarPush(() => notificarVisitaVoltou(empresaId, { atividadeId }));
   const mudouEquipe = !!tecnicos && (
     tecnicos.responsavel !== existente.tecnicoId || tecnicos.equipeId !== existente.equipeId
     || [...tecnicos.outros].sort().join() !== antes.map((a) => a.tecnicoId).sort().join()
@@ -354,7 +361,9 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     }, { status: 409 });
   }
 
+  const retrato = await retratoDasVisitas(prisma, empresaId, { id: atividadeId });
   await prisma.atividadeOs.delete({ where: { id: atividadeId } });
+  agendarPush(() => notificarVisitaCancelada(empresaId, retrato));
   await prisma.osHistorico.create({
     data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Atividade excluída", detalhes: atividade.titulo },
   });
