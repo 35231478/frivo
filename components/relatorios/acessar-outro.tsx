@@ -6,6 +6,7 @@ import { ArrowLeftRight, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import type { GrupoRelatorios } from "@/lib/financeiro/relatorios";
+import { rolagemMoveAncora } from "@/lib/ui/flutuante";
 
 const simples = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const LARGURA = 336;
@@ -30,11 +31,12 @@ export function AcessarOutroRelatorio({ atual }: { atual: string }) {
     // O Esc fecha só a lista, e não a tela cheia de trás
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(); botao.current?.focus(); } };
     document.addEventListener("mousedown", fora);
-    window.addEventListener("scroll", fora, true);
+    const rolar = (e: Event) => { if (rolagemMoveAncora(e, botao.current)) fechar(); };
+    window.addEventListener("scroll", rolar, true);
     window.addEventListener("resize", fechar);
     window.addEventListener("keydown", tecla, true);
     return () => {
-      document.removeEventListener("mousedown", fora); window.removeEventListener("scroll", fora, true);
+      document.removeEventListener("mousedown", fora); window.removeEventListener("scroll", rolar, true);
       window.removeEventListener("resize", fechar); window.removeEventListener("keydown", tecla, true);
     };
   }, [aberto]);
