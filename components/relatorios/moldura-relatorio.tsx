@@ -68,7 +68,7 @@ export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, aco
   const quadro = useRef<HTMLElement>(null);
   const { cheia, alternar } = useTelaCheia(() => quadro.current);
   const [mais, setMais] = useState(false);
-  const icone = "p-2 rounded-lg text-primary-700 hover:bg-surface-alt disabled:opacity-40 disabled:pointer-events-none";
+  const icone = "p-2 max-lg:p-3.5 rounded-lg text-primary-700 hover:bg-surface-alt disabled:opacity-40 disabled:pointer-events-none";
   return (
     <section ref={quadro} className={cn("card flex flex-col", cheia && cn("fixed inset-0 !m-0 rounded-none border-0 bg-white pt-[var(--area-segura-topo)] pb-[var(--area-segura-baixo)]", CAMADA.painelPagina))}
       data-quadro-relatorio={cheia ? "tela-cheia" : "pagina"} {...(cheia && { role: "dialog", "aria-modal": true, "aria-label": titulo })}>

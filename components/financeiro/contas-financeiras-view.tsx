@@ -233,13 +233,13 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       : <StatusPill tom="ok" tamanho="sm" data-pendencias={0}>Sem pendências</StatusPill>;
     // "N pendências" abre as Conciliações pendentes da conta, como no Conta Azul
     return podeVerDetalhe
-      ? <Link prefetch={false} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
+      ? <Link prefetch={false} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="alvo-44 hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
       : selo;
   };
   /** Extrato bancário: "Importar" abre o detalhe da conta já com a janela de importar */
   const Importar = ({ c }: { c: ContaDaLista }) => !podeImportar || !c.ativo ? null : (
     <Link prefetch={false} href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
-      className="text-sm font-medium text-primary-600 hover:underline">Importar</Link>
+      className="alvo-44 text-sm font-medium text-primary-600 hover:underline">Importar</Link>
   );
   const saldoCls = (v: number) => (v < 0 ? "text-atrasado" : "text-ink");
   const vazio = busca.trim() ? "Nenhuma conta encontrada" : aba === "ativas" ? "Nenhuma conta cadastrada. Use Nova conta financeira para incluir." : "Nenhuma conta inativa.";
@@ -254,13 +254,20 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             {/* Como no Conta Azul: Nova conta financeira e Configurar conciliação (a mesma janela de dentro da conta) */}
             {podeEditar && (
               <Button type="button" onClick={() => setEditando("nova")} data-nova-conta>
-                <Plus className="w-4 h-4" /> Nova conta financeira
+                <Plus className="w-4 h-4" aria-hidden /> <span>Nova<span className="max-sm:sr-only"> conta financeira</span></span>
               </Button>
             )}
             {preferencias && podeVerDetalhe && (
-              <Button type="button" variant="secondary" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
-                <Settings2 className="w-4 h-4" /> Configurar conciliação
-              </Button>
+              <>
+                <Button type="button" variant="secondary" className="max-md:hidden" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
+                  <Settings2 className="w-4 h-4" /> Configurar conciliação
+                </Button>
+                <div className="md:hidden order-first" data-menu-topo-celular>
+                  <MenuAcoes rotulo="Mais ações">
+                    {(fechar) => <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); setConfigurando(true); }}>Configurar conciliação</ItemMenu>}
+                  </MenuAcoes>
+                </div>
+              </>
             )}
           </>
         )}

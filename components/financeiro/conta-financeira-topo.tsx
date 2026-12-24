@@ -154,7 +154,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
                   {Math.round(conciliacao.saldoBanco.diferenca * 100) === 0 ? "Bate com o Frivo" : `Frivo no dia: ${formatarMoeda(conciliacao.saldoBanco.frivo)}`}
                 </span>
                 {janelas && (
-                  <button type="button" onClick={() => janelas.abrir("saldos")} className="text-xs font-medium text-primary-600 hover:underline" data-ver-saldo-dia>Saldo por dia</button>
+                  <button type="button" onClick={() => janelas.abrir("saldos")} className="alvo-44 text-xs font-medium text-primary-600 hover:underline" data-ver-saldo-dia>Saldo por dia</button>
                 )}
               </div>
             )}

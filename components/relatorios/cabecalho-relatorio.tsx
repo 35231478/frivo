@@ -22,7 +22,7 @@ export const RECOLHIDO = "max-md:hidden";
 export const TITULO_RECOLHIDO = "max-md:[&_[data-acoes-titulo]]:hidden";
 export function VoltaDoRelatorio() {
   return (
-    <Link prefetch={false} href={URL_RELATORIOS} aria-label="Voltar para Relatórios" className="md:hidden alvo-44 shrink-0 p-1 -ml-1 text-ink-muted print:hidden" data-voltar-celular>
+    <Link prefetch={false} href={URL_RELATORIOS} aria-label="Voltar aos relatórios" className="md:hidden alvo-44 shrink-0 p-1 -ml-1 text-ink-muted print:hidden" data-voltar-celular>
       <ArrowLeft className="w-5 h-5" aria-hidden />
     </Link>
   );

@@ -56,7 +56,7 @@ export function AcessarOutroRelatorio({ atual }: { atual: string }) {
   return (
     <span ref={caixa} className="relative inline-flex">
       <button ref={botao} type="button" onClick={() => (aberto ? setPos(null) : abrir())} aria-expanded={aberto} aria-haspopup="dialog"
-        className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-acessar-outro>
+        className="max-lg:min-h-11 inline-flex items-center gap-1 text-primary-700 hover:underline" data-acessar-outro>
         <ArrowLeftRight className="w-4 h-4" aria-hidden /> Acessar outro relatório
       </button>
       {pos && (

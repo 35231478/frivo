@@ -119,7 +119,7 @@ export function DreView(p: DreViewProps) {
 
   return (
     <div ref={tela} className="space-y-3" data-relatorio-dre={p.base}>
-      <div className={cn("flex flex-wrap items-end gap-3 print:hidden", !maisFiltros && "max-md:[&_[data-filtro-extra]]:hidden")} data-barra-dre>
+      <div className={cn("flex flex-wrap items-end gap-3 max-md:gap-x-1.5 print:hidden", !maisFiltros && "max-md:[&_[data-filtro-extra]]:hidden")} data-barra-dre>
         <div className="contents" data-filtro-extra>
         <EscolhaRelatorio rotulo="Filtrar período por" dado="por" valor={p.params.por} travado={p.base === "caixa"} aoEscolher={(por) => ir({ por })}
           opcoes={POR.map((valor) => ({ valor, rotulo: ROTULO_FILTRO_PERIODO[valor] }))} />
@@ -135,10 +135,10 @@ export function DreView(p: DreViewProps) {
           Mais filtros <ChevronDown className={cn("w-4 h-4", maisFiltros && "rotate-180")} aria-hidden />
         </button>
         <div className="contents" data-filtro-extra>
-        <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
+        <label className="inline-flex items-center gap-2 text-sm text-ink h-9 max-lg:min-h-11">
           <input type="checkbox" checked={av} onChange={(e) => setAv(e.target.checked)} data-analise-vertical /> Análise vertical
         </label>
-        <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
+        <label className="inline-flex items-center gap-2 text-sm text-ink h-9 max-lg:min-h-11">
           <input type="checkbox" checked={ah} onChange={(e) => setAh(e.target.checked)} data-analise-horizontal /> Análise horizontal
         </label>
         </div>
