@@ -16,6 +16,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { POR_MATERIAL, ROTULO_POR, porDaLinha, previaMaterial, type PorMaterial } from "@/lib/materiais/regras";
 import { MSG_FAIXA_INVALIDA, faixaValida, textoDaFaixa } from "@/lib/tecnico/material-padrao";
 import { cn } from "@/lib/utils";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 type ProdutoLista = ItemCadastro & { unidade?: string; ativo?: boolean };
 interface LinhaEdit { _id: string; produtoId: string; por: PorMaterial; quantidade: string; capacidadeMin: string; capacidadeMax: string }
@@ -61,6 +62,7 @@ export function SecaoMaterialEquipamento({ campos, mudar, item, copiaDe }: Grupo
   const [aberta, setAberta] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(!!(item ?? copiaDe));
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const produtos = useCadastro<ProdutoLista>("produtos");
 
   useEffect(() => {
@@ -73,7 +75,7 @@ export function SecaoMaterialEquipamento({ campos, mudar, item, copiaDe }: Grupo
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item, copiaDe]);
+  }, [item, copiaDe, tentativa]);
 
   const atualizar = (novas: LinhaEdit[]) => { setLinhas(novas); mudar(campo.key, JSON.stringify(paraCorpo(novas))); };
   const patch = (id: string, p: Partial<LinhaEdit>) => atualizar(linhas.map((l) => (l._id === id ? { ...l, ...p } : l)));
@@ -83,10 +85,10 @@ export function SecaoMaterialEquipamento({ campos, mudar, item, copiaDe }: Grupo
 
   return (
     <div className="space-y-3" data-secao-material-equipamento data-linhas={linhas.length}>
-      {erro && <p role="alert" className="text-sm bg-atrasado-claro border border-atrasado/20 text-atrasado-texto rounded-lg px-3 py-2">{erro} Esta lista não será alterada ao salvar.</p>}
+      {erro && <ErroAoCarregar compacto oque="o material do campo" texto="Esta lista não será alterada ao salvar." onTentar={() => { setErro(""); setCarregando(true); setTentativa((n) => n + 1); }} />}
       {carregando && <p className="text-sm text-ink-subtle">Carregando…</p>}
       {!carregando && !erro && linhas.length === 0 && (
-        <p className="text-sm text-ink-subtle" data-sem-material-equipamento>Nenhum material do campo.</p>
+        <PrimeiraVez compacto frase="Nenhum material do campo." data-sem-material-equipamento />
       )}
       <div className="space-y-2">
         {linhas.map((l) => {

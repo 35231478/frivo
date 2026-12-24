@@ -131,7 +131,7 @@ export function acoesDaAlteracao(a: { situacao: string; aplicada: boolean }): Ac
   return a.aplicada ? ["manter", "voltar"] : ["aplicar", "descartar"];
 }
 
-export const MSG_JA_DECIDIDA = "Esta alteração já foi conferida.";
+export const MSG_JA_DECIDIDA = "Esta alteração já foi conferida. Atualize a página.";
 export const msgCampoMudou = (campo: string, agora: string | null) =>
   `${rotuloCampo(campo)} mudou depois da alteração em campo (agora: ${agora ?? "vazio"}). Nada foi trocado: confira o cadastro.`;
 

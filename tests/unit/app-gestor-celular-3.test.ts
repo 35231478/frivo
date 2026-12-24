@@ -55,10 +55,10 @@ describe("menu Nova (Extrato, Fluxo de caixa, Competência) no celular", () => {
 });
 
 describe("Mais filtros (Contas a receber e a pagar, Extrato, Medições, conta financeira) e o voltar do Android", () => {
-  const c = ler("components/listagem/barra-filtros.tsx");
+  const c = ler("components/listagem/mais-filtros.tsx");
   it("com a lista aberta, o voltar do aparelho fecha só a lista, como no menu de ações (antes saía da tela)", () => {
     expect(c).toMatch(/import \{ registrarVoltar \} from "@\/components\/ui\/camadas";/);
-    expect(c).toMatch(/const soltarVoltar = registrarVoltar\(\{ fechar: \(\) => setMenu\(false\) \}\);/);
+    expect(c).toMatch(/const soltarVoltar = registrarVoltar\(\{ fechar: \(\) => setAberto\(false\) \}\);/);
     expect(c).toMatch(/return \(\) => \{ document\.removeEventListener\("mousedown", onDoc\); document\.removeEventListener\("keydown", onKey\); soltarVoltar\(\); \};/);
     // o mesmo padrão do menu de ações, que já fechava pelo voltar
     expect(ler("components/ui/menu-acoes.tsx")).toMatch(/registrarVoltar\(\{ fechar: \(\) => setAberto\(false\) \}\)/);

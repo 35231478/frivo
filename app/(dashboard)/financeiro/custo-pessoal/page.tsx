@@ -11,7 +11,6 @@ import { agrupar, evolucao, folhaAtual } from "@/lib/folha/server";
 import { AVISO_GESTAO, FUNCOES_CUSTO_HORA, REGIME_LABEL, competenciaDe, rotuloCompetencia } from "@/lib/folha/calculo";
 import { FecharMes } from "@/components/folha/fechar-mes";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { BuscaSimplesUrl, ConteudoUrl, ListaUrl } from "@/components/listagem/lista-url";
 import { BotaoLancamentos } from "@/components/folha/botao-lancamentos";
 import { contagemColaboradores, filtrarFolha } from "@/lib/folha/lista";
@@ -19,6 +18,7 @@ import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
 import { saldoDosLancamentos, valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
 import { PLANILHA } from "@/lib/planilha";
 import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Percent, Settings2, Users, Wallet } from "lucide-react";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Custo de pessoal" };
 
@@ -95,23 +95,21 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
 
       {semDadosNoMes ? (
         // FIN-101: o mês sem dados é um vazio só (antes: 4 indicadores em zero, gráfico tracejado e dois "Sem dados.")
-        <section className="rounded-card bg-white border border-surface-border px-6 py-10 text-center space-y-3" data-vazio-custo>
-          <Users className="w-8 h-8 mx-auto text-ink-subtle" aria-hidden />
-          <p className="text-sm font-medium text-ink">
-            {linhas.length ? "Nenhum colaborador com salário ou dados de folha." : "Nenhum colaborador ativo."}
-          </p>
-          <p className="text-sm text-ink-muted">
-            {linhas.length ? "Preencha os salários na ficha de cada um ou importe uma planilha para ver o custo do mês." : "Cadastre os colaboradores ou importe uma planilha para ver o custo do mês."}
-          </p>
-          <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <Link prefetch={false} href={pendentes[0] ? `/financeiro/custo-pessoal/colaborador/${pendentes[0].id}` : "/colaboradores/novo"}
-              className="btn-primary inline-flex items-center gap-1.5 text-sm" data-acao="preencher-salarios">
-              <BadgeDollarSign className="w-4 h-4" aria-hidden /> {linhas.length ? "Preencher salários" : "Cadastrar colaborador"}
-            </Link>
-            <Link href="/financeiro/custo-pessoal/importar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="importar-vazio">
-              <FileSpreadsheet className="w-4 h-4" aria-hidden /> Importar planilha
-            </Link>
-          </div>
+        <section className="rounded-card bg-white border border-surface-border" data-vazio-custo>
+          <PrimeiraVez icone={Users}
+            frase={linhas.length ? "Nenhum colaborador com salário ou dados de folha." : "Nenhum colaborador ativo."}
+            texto={linhas.length ? "Preencha os salários ou importe uma planilha para ver o custo do mês." : "Cadastre os colaboradores ou importe uma planilha para ver o custo do mês."}
+            acao={
+              <span className="flex flex-wrap justify-center gap-2">
+                <Link prefetch={false} href={pendentes[0] ? `/financeiro/custo-pessoal/colaborador/${pendentes[0].id}` : "/colaboradores/novo"}
+                  className="btn-primary inline-flex items-center gap-1.5 text-sm" data-acao="preencher-salarios">
+                  <BadgeDollarSign className="w-4 h-4" aria-hidden /> {linhas.length ? "Preencher salários" : "Cadastrar colaborador"}
+                </Link>
+                <Link href="/financeiro/custo-pessoal/importar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="importar-vazio">
+                  <FileSpreadsheet className="w-4 h-4" aria-hidden /> Importar planilha
+                </Link>
+              </span>
+            } />
         </section>
       ) : (
       <>
@@ -180,10 +178,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
       <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" aria-labelledby="titulo-colaboradores">
         <h2 id="titulo-colaboradores" className="sr-only">Por colaborador</h2>
         {naLista.length === 0 ? (
-          <ListaVazia
-            mensagem={busca ? "Nenhum colaborador com essa busca." : "Nenhum colaborador ativo. Cadastre em Equipes › Colaboradores ou importe uma planilha."}
-            busca={busca || undefined}
-          />
+          busca ? <SemResultado busca={busca} /> : <PrimeiraVez frase="Nenhum colaborador ativo." texto="O cadastro fica em Equipes › Colaboradores; a planilha entra em Importar." />
         ) : (
           <TabelaPro
             tela="custo-pessoal"
@@ -327,7 +322,7 @@ function Distribuicao({ titulo, itens, total }: { titulo: string; itens: { chave
   return (
     <section className="card-padded min-w-0">
       <h2 className="card-title mb-3">{titulo}</h2>
-      {itens.length === 0 ? <p className="text-sm text-ink-muted">Sem dados.</p> : (
+      {itens.length === 0 ? <PrimeiraVez compacto frase="Nenhum custo neste mês." /> : (
         <ul className="space-y-3">
           {itens.map((i) => (
             <li key={i.chave} className="min-w-0" title={`${i.chave}: ${formatarMoeda(i.total)}`}>

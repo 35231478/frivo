@@ -22,7 +22,7 @@ export class ErroPublicar extends Error {
  */
 export async function completarRascunhos(empresaId: string, contratoId: string, d: { artId?: string | null; responsavelTecnicoId?: string | null }, op: { podeEditarContrato: boolean }): Promise<{ atualizados: number }> {
   const contrato = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { clienteId: true, responsavelTecnicoId: true } });
-  if (!contrato) throw new ErroPublicar("Contrato não encontrado.", 404);
+  if (!contrato) throw new ErroPublicar("Contrato não encontrado. Atualize a página.", 404);
   const [art, rt] = await Promise.all([
     d.artId ? prisma.art.findFirst({ where: { id: d.artId, empresaId, clienteId: contrato.clienteId }, select: { id: true, numero: true } }) : null,
     d.responsavelTecnicoId ? prisma.tecnico.findFirst({ where: { id: d.responsavelTecnicoId, empresaId }, select: { id: true, nome: true, crea: true } }) : null,
@@ -55,7 +55,7 @@ export async function publicarPlano(session: Session, id: string): Promise<{ osG
     select: { ativo: true, status: true, clienteId: true, unidadeId: true, rtNome: true, rtCrea: true, artNumero: true, dataInicio: true, dataExpiracao: true,
       equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } },
   });
-  if (!p) throw new ErroPublicar("PMOC não encontrado", 404);
+  if (!p) throw new ErroPublicar("PMOC não encontrado. Atualize a página.", 404);
   if (!p.ativo) throw new ErroPublicar("PMOC inativo: reative antes de publicar.", 409);
   if (p.status === "PUBLICADO") return { osGeradas: 0, jaPublicado: true, avisos: [] };
   const faltam = pendenciasPublicacao(p, contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId));

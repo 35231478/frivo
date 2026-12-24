@@ -32,7 +32,7 @@ export async function emitirBoletosDoLote(empresaId: string, ids: string[], usua
   const r: ResultadoBoletosLote = { feitas: [], ignoradas: [], total: 0 };
   for (const id of unicos) {
     const c = porId.get(id);
-    if (!c) { r.ignoradas.push({ id, numero: "—", motivo: "Conta não encontrada." }); continue; }
+    if (!c) { r.ignoradas.push({ id, numero: "—", motivo: "Conta não encontrada. Atualize a página." }); continue; }
     const motivo = motivoNaoEmitirBoleto(c);
     if (motivo) { r.ignoradas.push({ id, numero: c.numero, motivo }); continue; }
     try {
@@ -44,7 +44,7 @@ export async function emitirBoletosDoLote(empresaId: string, ids: string[], usua
       if (!(e instanceof ErroBoleto)) {
         // Erro inesperado: a conta fica de fora com uma frase limpa (o detalhe técnico fica no log, sem credencial)
         console.error("[lote-boletos] falha ao emitir", c.id, e instanceof Error ? e.message : e);
-        r.ignoradas.push({ id, numero: c.numero, motivo: "Falha ao emitir: tente de novo pela conta." });
+        r.ignoradas.push({ id, numero: c.numero, motivo: "Boleto não emitido: tente de novo pela conta." });
         continue;
       }
       r.ignoradas.push({ id, numero: c.numero, motivo: e.message });

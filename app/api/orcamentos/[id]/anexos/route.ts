@@ -23,7 +23,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const orc = await orcamentoParaAnexos(empresaId, id);
-  if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   const anexos = await prisma.orcamentoAnexo.findMany({ where: { orcamentoId: id, empresaId }, select: SELECT_ANEXO_ORCAMENTO });
   return NextResponse.json(ordenarAnexos(anexos), { headers: { "Cache-Control": "private, no-store" } });
 }
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   const orc = await orcamentoParaAnexos(empresaId, id);
-  if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
   if (orc.status !== "RASCUNHO") return NextResponse.json({ erro: MSG_SO_RASCUNHO }, { status: 409 });
   if (orc._count.anexos >= MAX_ANEXOS_ORCAMENTO) return NextResponse.json({ erro: MSG_LIMITE_ANEXOS }, { status: 400 });
 

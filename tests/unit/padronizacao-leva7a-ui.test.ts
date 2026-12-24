@@ -86,7 +86,7 @@ describe("separação da OS", () => {
   const linha = () => $('[data-tabela-separacao] [data-material-sep="m1"]');
 
   it("403: nada muda na tela (nem separado, nem situação) e o erro aparece", async () => {
-    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrir();
     expect(txt(linha()!.querySelector("[data-separado]"))).toBe("0");
     await clicar($$("button").find((b) => b.textContent?.includes("Confirmar separação")));
@@ -94,7 +94,7 @@ describe("separação da OS", () => {
     expect(txt(linha()!.querySelector("[data-separado]"))).toBe("0");
     expect(linha()!.getAttribute("data-situacao-material")).toBe("pendente");
     expect(avisos.lista).toEqual([]);
-    expect(document.body.textContent).toContain("Sem permissão para esta ação");
+    expect(document.body.textContent).toContain("Sem permissão para esta ação. Fale com o administrador.");
   });
 
   it("a planilha é a da casa (zebra e cabeçalho dos tokens), com a coluna Disponível explicada no ⓘ", async () => {

@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const u = guard.session.user!;
   const c = await req.json().catch(() => null) as Record<string, unknown> | null;
-  if (!c || typeof c !== "object") return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
+  if (!c || typeof c !== "object") return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   try {
     const r = await concluirEnvio(u.empresaId, u.id, {
       envio: texto(c.envio), partes: Number(c.partes), nomeArquivo: texto(c.nomeArquivo) || "manual.pdf", marca: texto(c.marca), modelo: texto(c.modelo), nome: texto(c.nome),

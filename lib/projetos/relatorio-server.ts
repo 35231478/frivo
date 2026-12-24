@@ -11,7 +11,8 @@ import { prisma } from "@/lib/prisma";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { emailContatoPrincipal, whatsappContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { whatsappLink } from "@/lib/utils";
-import { chaveDiaBR } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
+import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { linkRelatorioCliente } from "@/lib/pmoc-documento";
 import { prazoDaObra, textoPrazo, labelSituacao, hojeISO } from "@/lib/projetos/regras";
@@ -84,16 +85,21 @@ export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string
   // As medições e o recebido: só com a opção ligada na obra
   let financeiro: null | { medicoes: { titulo: string; periodo: string; valor: number; situacao: string; href: string | null }[]; medido: number; recebido: number } = null;
   if (base.relatorioFinanceiro && !op.semFinanceiro) {
-    const [medicoes, recebimentos] = await Promise.all([
+    const daObra = { empresaId: base.empresaId, OR: [{ projetoId: base.id }, { lancamento: { projetoId: base.id } }] };
+    const [medicoes, recebimentos, renegociadas] = await Promise.all([
       prisma.projetoMedicao.findMany({
         where: { empresaId: base.empresaId, projetoId: base.id, situacao: { notIn: ["RASCUNHO", "CANCELADA"] } }, orderBy: { numero: "asc" },
         select: { numero: true, periodoInicio: true, periodoFim: true, valorLiquido: true, valorBruto: true, situacao: true, tokenPublico: true },
       }),
       prisma.contaReceberRecebimento.findMany({
-        where: { empresaId: base.empresaId, estornadoEm: null, contaReceber: { OR: [{ projetoId: base.id }, { lancamento: { projetoId: base.id } }] } },
-        select: { valor: true },
+        where: { empresaId: base.empresaId, estornadoEm: null, contaReceber: daObra },
+        select: { valor: true, data: true },
       }),
+      prisma.contaReceber.findMany({ where: { ...daObra, status: "RENEGOCIADO", excluidaEm: null }, select: { id: true, status: true } }),
     ]);
+    // Caçada 29ª volta: o recebido é o do período, como as medições, e segue a conta renegociada
+    const entradas = [...recebimentos, ...[...(await recebidoPelaRenegociacao(prisma, base.empresaId, renegociadas)).values()].flatMap((x) => x.entradas)]
+      .filter((r) => dentroDoPeriodo(chaveDiaCivil(r.data), periodo));
     const lista = medicoes.filter((m) => dentroDoPeriodo(m.periodoFim.toISOString().slice(0, 10), periodo));
     financeiro = {
       medicoes: lista.map((m) => ({
@@ -102,7 +108,7 @@ export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string
         href: origem ? `${origem.replace(/\/+$/, "")}${caminhoPublicoMedicao(m.tokenPublico)}` : null,
       })),
       medido: r2(lista.reduce((s, m) => s + Number(m.valorBruto), 0)),
-      recebido: r2(recebimentos.reduce((s, r) => s + Number(r.valor), 0)),
+      recebido: r2(entradas.reduce((s, r) => s + Number(r.valor), 0)),
     };
   }
   // O diário: o período pedido ou, sem ele, do início da obra até hoje
@@ -209,7 +215,7 @@ export async function enviarRelatorio(empresaId: string, projetoId: string, cana
         variaveis: { cliente_nome: nomeExibido(p.cliente), obra: nomeObra, periodo: textoPeriodo, link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
-      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
+      if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
     }
   }
   if (!erroEmail) {

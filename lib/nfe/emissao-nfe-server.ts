@@ -65,7 +65,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
       where: { id: origem.id, empresaId },
       select: { id: true, codigo: true, status: true, observacaoNota: true, naturezaId: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, cliente: { select: SELECT_CLIENTE }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } },
     });
-    if (!o) throw new ErroNfe("Orçamento não encontrado.", 404);
+    if (!o) throw new ErroNfe("Orçamento não encontrado. Atualize a página.", 404);
     if (o.status !== "APROVADO" && o.status !== "CONVERTIDA") throw new ErroNfe("A NF-e sai do orçamento aprovado. Aprove o orçamento antes.", 422);
     return {
       rotulo: `Orçamento ${o.codigo}`, cliente: o.cliente as ClienteCarga, linhas: o.produtos as LinhaOrcamento[], linhasDaOrigem: true,
@@ -81,7 +81,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
       orcamento: { select: { id: true, codigo: true, observacaoNota: true, naturezaId: true, despesas: { where: { frete: true }, select: { valorTotal: true } }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } } },
     },
   });
-  if (!c) throw new ErroNfe("Receita não encontrada.", 404);
+  if (!c) throw new ErroNfe("Receita não encontrada. Atualize a página.", 404);
   if (c.status === "CANCELADO") throw new ErroNfe("A receita está cancelada.", 422);
   if (c.lancamentoId) throw new ErroNfe("Esta é uma parcela: emita a NF-e pelo lançamento (a receita original).", 422);
   const doOrcamento = (c.orcamento?.produtos.length ?? 0) > 0;
@@ -292,7 +292,7 @@ async function linhasInformadas(empresaId: string, linhas: LinhaInformada[]) {
   const nomes = new Map((await prisma.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } })).map((p) => [p.id, p.nome]));
   return linhas.map((l) => ({
     produtoId: nomes.has(l.produtoId) ? l.produtoId : null,
-    descricao: nomes.get(l.produtoId) ?? "Produto não encontrado",
+    descricao: nomes.get(l.produtoId) ?? "Produto não encontrado. Atualize a página.",
     quantidade: l.quantidade, valorUnitario: l.valorUnitario,
   }));
 }
@@ -456,7 +456,7 @@ export async function enviar(empresaId: string, notaId: string, usuarioId: strin
 
 export async function consultarNfeProduto(empresaId: string, notaId: string, usuarioId: string | null) {
   const n = await prisma.notaFiscalProduto.findFirst({ where: { id: notaId, empresaId }, select: { ...SELECT_NOTA, empresa: { select: { fiscal: { select: { emitenteCnpj: true } } } } } });
-  if (!n) throw new ErroNfe("Nota não encontrada.", 404);
+  if (!n) throw new ErroNfe("Nota não encontrada. Atualize a página.", 404);
   const { empresa, ...nota } = n;
   if (!aguardandoNfe(nota.status)) {
     // emitida: o que pode estar pendente é o cancelamento ou a carta de correção (PR4)
@@ -508,7 +508,7 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
       itens: { select: { produtoId: true, quantidade: true, valorUnitario: true }, orderBy: { ordem: "asc" } },
     },
   });
-  if (!n) throw new ErroNfe("Nota não encontrada.", 404);
+  if (!n) throw new ErroNfe("Nota não encontrada. Atualize a página.", 404);
   if (n.status !== "REJEITADO") throw new ErroNfe("Só a nota com falha vai de novo.", 409);
   // A devolução parte da nota devolvida, não de uma venda: quem a refaz é lib/nfe/devolucao-nfe-server
   if (n.origem === "DEVOLUCAO") throw new ErroNfe("A devolução vai de novo pela lista de notas.", 409);
@@ -572,7 +572,7 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
 /** Uma nota, como a tela mostra (depois de cancelar ou corrigir) */
 export async function notaNfe(empresaId: string, notaId: string) {
   const n = await prisma.notaFiscalProduto.findFirst({ where: { id: notaId, empresaId }, select: SELECT_NOTA });
-  if (!n) throw new ErroNfe("Nota não encontrada.", 404);
+  if (!n) throw new ErroNfe("Nota não encontrada. Atualize a página.", 404);
   return n;
 }
 

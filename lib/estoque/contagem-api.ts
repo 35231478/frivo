@@ -24,7 +24,7 @@ export function respostaDeErro(e: unknown) {
 
 export function respostaDeValidacao(e: ZodError) {
   const i = e.issues[0];
-  const msg = i?.code === "unrecognized_keys" ? "Campo não permitido." : i?.message ?? "Dados inválidos.";
+  const msg = i?.code === "unrecognized_keys" ? "Campo não permitido." : i?.message ?? "Dados inválidos. Confira os campos e tente de novo.";
   const campo = i?.path?.[0];
   return NextResponse.json({ erro: msg, ...(typeof campo === "string" && { campos: { [campo]: msg } }) }, { status: 400 });
 }

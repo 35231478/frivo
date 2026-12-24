@@ -28,7 +28,7 @@ export async function executarOs(c: ConteudoProposta, ctx: ContextoIA, a: Ajuda)
   if (!TIPOS.includes(c.tipo)) return null;
   const d = c.dados as Record<string, any>;
   const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId: ctx.empresaId }, select: { id: true, numero: true, status: true } });
-  if (!os) return { ok: false, erro: "OS não encontrada.", status: 404 };
+  if (!os) return { ok: false, erro: "OS não encontrada. Atualize a página.", status: 404 };
   const base = `/api/ordens/${os.id}`, href = `/ordens/${os.id}`;
   const daOs = { params: Promise.resolve({ id: os.id }) };
   const feito = async (texto: string, registro: string, detalhe = ""): Promise<Execucao> => {

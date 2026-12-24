@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user.empresaId;
   const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: { tecnicoId: true, pagamento: true, pagamentoMeio: true, contaBancariaId: true, data: true } });
-  if (!d) return NextResponse.json({ erro: "Despesa não encontrada." }, { status: 404 });
+  if (!d) return NextResponse.json({ erro: "Despesa não encontrada. Atualize a página." }, { status: 404 });
   const cabecalhos = { headers: { "Cache-Control": "private, no-store" } };
   if (d.pagamento === "EMPRESA") {
     const [{ contas, sugerida }, centros, cfg] = await Promise.all([

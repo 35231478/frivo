@@ -32,7 +32,7 @@ export function ModeloDocumentoCampo({ orcamentoId, inicial, podeEditar, travado
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mostrarMateriais: novo === "PADRAO" }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setModelo(antes); toast(d.erro ?? "Não foi possível salvar o modelo.", "erro"); return; }
+      if (!r.ok) { setModelo(antes); toast(d.erro ?? "Não foi possível salvar o modelo. Tente de novo.", "erro"); return; }
       toast("Modelo do documento atualizado.");
       router.refresh();
     } catch {

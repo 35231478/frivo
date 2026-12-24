@@ -14,19 +14,19 @@ import { perfilSchema } from "@/lib/portal/perfil";
  */
 export async function PATCH(req: NextRequest) {
   const sessao = await getPortalSession({ comTroca: true });
-  if (!sessao?.user?.id) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!sessao?.user?.id) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
 
   const parsed = perfilSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
 
   const feito = await prisma.contatoCliente.updateMany({
     where: { id: sessao.user.id, empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId, ativo: true },
     data: parsed.data,
   });
-  if (!feito.count) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!feito.count) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
 
   const res = NextResponse.json({ ok: true, nome: parsed.data.nome });
   await regravarSessaoPortal(req, res, (t) => ({ ...t, name: parsed.data.nome }));

@@ -9,7 +9,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("clientes", "excluir");
   if (guard.erro) return guard.resposta;
   const p = await previaExcluirLocal((await params).id, guard.session.user!.empresaId);
-  return p ? NextResponse.json(p) : NextResponse.json({ erro: "Local não encontrado." }, { status: 404 });
+  return p ? NextResponse.json(p) : NextResponse.json({ erro: "Local não encontrado. Atualize a página." }, { status: 404 });
 }
 
 export async function POST(_: NextRequest, { params }: Params) {

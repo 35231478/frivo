@@ -164,7 +164,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR A — a planilha do contrato (Postgre
       const outra = await novaObra("Galpão (fictício)");
       const eOutra = await etapa(outra, "Instalação");
       const r = await salvar([{ nome: "Equipamentos", itens: [item("Split", 1, 1), item("Suporte", 1, 1, { etapaId: eOutra })] }], null);
-      expect([r.status, r.json.campos]).toEqual([404, { "capitulos.0.itens.1.etapaId": "Etapa não encontrada." }]);
+      expect([r.status, r.json.campos]).toEqual([404, { "capitulos.0.itens.1.etapaId": "Etapa não encontrada. Atualize a página." }]);
       expect(await prisma.projetoItem.count({ where: { projetoId: obra } })).toBe(0); // nada gravado pela metade
       await prisma.projeto.update({ where: { id: outra }, data: { ativo: false } });
       expect((await salvar([], null, outra)).status).toBe(409);
