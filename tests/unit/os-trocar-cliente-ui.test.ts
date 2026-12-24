@@ -74,6 +74,7 @@ async function escolherCliente(nome: string) {
 describe("Editar a OS: cliente e local", () => {
   it("trocar o cliente: o único local já vem, o contrato segue o cliente novo, a tela diz o que sai e o Salvar manda só o que mudou", async () => {
     const { onAtualizado } = await montar();
+    expect($("[data-equipamentos-os]")).not.toBeNull();
     expect(txt(campo("clienteId"))).toContain("Mercado Errado");
     expect(txt(campo("unidadeId"))).toContain("Loja Centro");
     expect($("[data-contrato-da-troca]")).toBeNull(); // nada mudou: o contrato não entra em jogo
@@ -81,6 +82,7 @@ describe("Editar a OS: cliente e local", () => {
     expect(txt(campo("unidadeId"))).toContain("Edifício Certo");
     expect($<HTMLSelectElement>("[data-contrato-da-troca]")!.value).toBe("k2");
     expect(txt($("[data-troca-aviso]"))).toBe("Saem da OS: 2 equipamentos do cliente anterior. O link já enviado deixa de abrir.");
+    expect($("[data-equipamentos-os]")).toBeNull(); // o aparelho que vai sair não fica na tela do cliente novo
     await clicar($("[data-salvar-os]"));
     const put = chamadas.find((c) => c.metodo === "PUT")!;
     expect(put.corpo).toMatchObject({ clienteId: "c2", unidadeId: "u2", contratoId: "k2", antes: { clienteId: "c1", unidadeId: "u1", contratoId: "k1" } });
@@ -97,6 +99,7 @@ describe("Editar a OS: cliente e local", () => {
     expect($("[data-troca-aviso]")).toBeNull();
     await escolherCliente("Mercado Errado");
     expect($("[data-troca-recusada]")).toBeNull();
+    expect($("[data-equipamentos-os]")).not.toBeNull();
     expect(txt(campo("unidadeId"))).toContain("Loja Centro");
     await clicar($("[data-salvar-os]"));
     expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false); // nada mudou
