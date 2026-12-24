@@ -146,7 +146,6 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
         ...(daSefaz?.contaPagar && { gerarFinanceiro: false }),
         itens: { create: itens },
       },
-      // Número e série: o aviso da importação diz qual nota entrou
       select: { id: true, numero: true, serie: true, status: true, categoriaId: true, centroCustoId: true, formaPagamento: true },
     });
     // Notas recebidas (PR4): a mesma NF-e que chegou da SEFAZ deixa de ser "A informar" (ligada a esta compra)
