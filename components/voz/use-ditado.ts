@@ -15,7 +15,7 @@ export const ctorReconhecedor = (): (new () => Reconhecedor) | null =>
  * ou sem suporte, `pode` é falso e o botão não aparece: o campo segue no teclado.
  */
 export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem sinal para ditar: digite.", continuo }: {
-  texto: string; aoMudar: (t: string) => void; aoFim?: (t: string) => void; desabilitado?: boolean;
+  texto: string; aoMudar: (t: string) => void; /** `falhou` = o ditado parou por erro (sinal, microfone): o texto pode estar pela metade */ aoFim?: (t: string, falhou: boolean) => void; desabilitado?: boolean;
   /** O aviso quando o sinal cai no meio do ditado (o campo com gravação oferece o áudio) */ semSinal?: string;
   /** Ouve até tocar de novo (o relato longo do "Contar o que foi feito"); ausente = para na primeira pausa */ continuo?: boolean;
 }) {
@@ -38,7 +38,7 @@ export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem
     const r = new Ctor();
     r.lang = "pt-BR"; r.interimResults = true; r.continuous = !!continuo;
     const antes = texto.trim();
-    let ultimo = texto;
+    let ultimo = texto, falhou = false;
     r.onresult = (e: any) => {
       let falado = "";
       for (let i = 0; i < e.results.length; i++) falado += e.results[i][0].transcript;
@@ -46,9 +46,10 @@ export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem
       aoMudar(ultimo);
     };
     r.onerror = (e: any) => {
+      falhou = true;
       setAviso(e?.error === "network" ? semSinal : e?.error === "not-allowed" ? "Libere o microfone para ditar." : "Não entendi. Tente de novo ou digite.");
     };
-    r.onend = () => { setOuvindo(false); rec.current = null; aoFim?.(ultimo); };
+    r.onend = () => { setOuvindo(false); rec.current = null; aoFim?.(ultimo, falhou); };
     rec.current = r;
     setOuvindo(true);
     r.start();
