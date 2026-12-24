@@ -32,7 +32,7 @@ const PREVIA = {
   grupos: [grupo("g1", "Manutenção preventiva"), grupo("g2", "Instalação")],
 };
 /** O ano corrente: a frase só esconde o ano quando é o de hoje, e um ano fixo aqui falharia a partir de janeiro */
-const ANO = new Date().getFullYear();
+const ANO = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
 const RASCUNHO = { discriminacoes: { g1: "Manutenção de dezembro | Bloco A" }, emails: ["dir@rede.com"], atualizadoEm: instanteBR(ANO, 11, 22, 14, 50).toISOString(), por: "Marina Souza" };
 
 let previa: any; let rascunho: any; let chamadas: { url: string; metodo: string; corpo: any }[];
