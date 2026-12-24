@@ -32,6 +32,14 @@ describe("quem pode ir", () => {
     expect(Object.fromEntries(d)).toEqual({ a: "Perto", b: "Longe", d: null, c: expect.stringMatching(/Perto|Longe/) });
   });
 
+  it("preso em visita que passou do previsto: diz isso e fica depois de quem está livre", () => {
+    const presa = { ...ocupado("7", 0, 595), alem: true };
+    const lista = quemPode(v("x", 600), [c("Preso", { posicao: local(1), visitas: [presa] }), c("Livre", { posicao: local(9) })]);
+    expect(lista.map((q) => q.id)).toEqual(["Livre", "Preso"]);
+    expect(lista[1].texto).toContain("Livre depois da visita em andamento");
+    expect(quemPode(v("x", 540), [c("Preso", { visitas: [presa] })])[0].texto).toContain("Ocupado: OS-7 em andamento");
+  });
+
   it("sem hora marcada: não ocupa hora e qualquer apto serve", () => {
     expect(quemPode(v("x", null), [c("A", { visitas: [ocupado("1", 480, 1080)] })])[0].livre).toBe(true);
   });
