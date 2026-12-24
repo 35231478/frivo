@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
   // Lote 8: a reclamação vai ligada à OS do último serviço no equipamento (ou local) quando ele está em garantia ou
   // venceu há pouco; o escritório lê a garantia no próprio evento
   const servico = equipamentoId || unidadeId
-    ? await servicoAnterior(empresaId, { equipamentoIds: equipamentoId ? [equipamentoId] : [], unidadeId: equipamentoId ? null : unidadeId }).catch(() => null)
+    ? await servicoAnterior(empresaId, { equipamentoIds: equipamentoId ? [equipamentoId] : [], unidadeId: equipamentoId ? null : unidadeId, clienteId }).catch(() => null)
     : null;
   const ligada = servico && mostrarServicoAnterior(servico) ? servico : null;
   try {

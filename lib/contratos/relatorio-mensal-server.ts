@@ -6,6 +6,7 @@
 import { empresaDoTimbre } from "@/lib/pdf/timbre-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { locaisNaData } from "@/lib/equipamento/local-na-data-server";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { chaveDiaBR, inicioDiaBR } from "@/lib/fuso";
 import { dataISO, hojeISO } from "@/lib/pmoc";
@@ -102,6 +103,9 @@ export async function dadosDoRelatorioMensal(
     select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, patrimonio: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true } } },
   }) : [];
   const equip = new Map(equipamentos.map((e) => [e.id, e]));
+  // O local em que o equipamento estava no dia da manutenção, e não o de hoje
+  const onde = await locaisNaData(ref.empresaId, equipIds);
+  const localDe = (x: { equipamentoId: string; feitaEm?: string | null }) => onde(x.equipamentoId, x.feitaEm ? new Date(`${x.feitaEm}T23:59:59-03:00`) : null, { clienteId: contrato.clienteId, unidade: null }).texto;
 
   return {
     ok: true,
@@ -115,7 +119,7 @@ export async function dadosDoRelatorioMensal(
       preventivas: execucoes.map((x) => {
         const e = equip.get(x.equipamentoId);
         const nome = e ? semTravessao(nomeDoEquipamento(e)) : "Equipamento retirado";
-        return { ...x, equipamento: e?.patrimonio?.trim() ? `${nome}\nTAG ${e.patrimonio.trim()}` : nome, local: e?.unidade.nome ?? "", servico: semTravessao(x.servico) };
+        return { ...x, equipamento: e?.patrimonio?.trim() ? `${nome}\nTAG ${e.patrimonio.trim()}` : nome, local: localDe(x) ?? "", servico: semTravessao(x.servico) };
       }),
       chamados: ordens.map((o) => ({
         numero: o.chamadoNumero ?? o.numero,

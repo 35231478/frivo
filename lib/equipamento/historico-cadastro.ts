@@ -38,6 +38,7 @@ export const CAMPOS_DO_HISTORICO_EQUIPAMENTO: Record<string, string> = {
   garantiaAte: "Fim da garantia",
   observacoesTecnicas: "Observações técnicas",
   observacoes: "Observações",
+  ligadaA: "Ligada a",
   externaMarca: "Unidade externa: marca",
   externaModelo: "Unidade externa: modelo",
   externaNumeroSerie: "Unidade externa: nº de série",

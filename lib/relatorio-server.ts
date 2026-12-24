@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { comLocalDaEpoca } from "@/lib/equipamento/local-na-data-server";
 import { semFormulariosPrivados } from "@/lib/relatorio-os/privados";
 import { chavesPrivadas } from "@/lib/relatorio-os/privados-server";
 import { conformeEspecialidades } from "@/lib/atividade-equipe";
@@ -135,6 +136,7 @@ export async function carregarRelatorioPorToken(token: string, op: { fotos?: Car
   });
 
   if (!relatorio) return null;
+  await comLocalDaEpoca(relatorio.empresaId, relatorio.ordemServico.atividades, relatorio.ordemServico);
   // fotos que moram no armazenamento (Fase 1); por referência, nenhum arquivo é lido
   if (carga === "conteudo") await resolverFotosServico(relatorio.ordemServico.atividades);
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
@@ -201,6 +203,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
     },
   });
   if (!atividade || atividade.id !== atividadeId) return null;
+  await comLocalDaEpoca(atividade.empresaId, [atividade], atividade.ordemServico);
   // fotos que moram no armazenamento (Fase 1); por referência, nenhum arquivo é lido
   if (carga === "conteudo") await resolverFotosServico([atividade]);
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)

@@ -36,7 +36,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const { empresaId, id: usuarioId } = guard.session.user;
   const os = await prisma.ordemServico.findFirst({
     where: { id, empresaId },
-    select: { id: true, numero: true, status: true, criadoEm: true, unidadeId: true, emGarantia: true, garantiaDeOsId: true },
+    select: { id: true, numero: true, status: true, criadoEm: true, clienteId: true, unidadeId: true, emGarantia: true, garantiaDeOsId: true },
   });
   if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
@@ -52,7 +52,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 
   const [equipamentoIds, fatura] = await Promise.all([equipamentosDaOs(empresaId, id), osJaFaturada(id).then((f) => f ?? materialJaFaturado(id))]);
-  const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, excetoOsId: id });
+  const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId, clienteId: os.clienteId }, { referencia: os.criadoEm, excetoOsId: id });
   // Já é garantia deste mesmo serviço (duas telas abertas, clique repetido): nada muda e o histórico não repete
   if (os.emGarantia && servico && os.garantiaDeOsId === servico.osId) return NextResponse.json({ emGarantia: true, garantiaDeOsId: servico.osId });
   const { permissoes, role } = guard.session.user;
