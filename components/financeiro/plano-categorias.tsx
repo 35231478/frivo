@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, FileUp, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -18,9 +18,11 @@ import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadast
 import { permissaoCriarCadastro, permissaoEditarCadastro } from "@/components/cadastros/seletor-cadastro";
 import { ConfigurarCategoriasPadrao } from "@/components/financeiro/categorias-padrao";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
-import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { ExcluirCategoriaEmUso } from "@/components/financeiro/excluir-categoria";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CADASTROS } from "@/lib/cadastros/registro";
+import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
 import { corDado } from "@/lib/ui/tokens";
 import { cn } from "@/lib/utils";
 import {
@@ -76,7 +78,11 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
   const [padraoAberto, setPadraoAberto] = useState(abrirPadrao);
   const [criandoPlano, setCriandoPlano] = useState(false);
 
+  const [importando, setImportando] = useState(false);
   const podeCriar = usePodeCriar(permissaoCriarCadastro(DEF));
+  const { pode } = usePermissoes();
+  const reqBaixar = PERMISSOES_EXPORTACAO["categorias-financeiras"];
+  const podeBaixar = !reqBaixar || reqBaixar.some(([m, a]) => pode(m, a));
   const podeEditar = usePodeCriar(permissaoEditarCadastro(DEF));
 
   const carregar = useCallback(async () => {
@@ -159,15 +165,16 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
         <div className="flex-1 sm:min-w-[240px] sm:max-w-sm" data-busca-categorias>
           <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar categorias…" rotulo="Pesquisar categorias pelo nome ou pelo número do grupo" />
         </div>
-        <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:ml-auto shrink-0">
-          <BaixarPlanilha entidade="categorias-financeiras" className="flex-1 sm:flex-none" />
-          {podeCriar && <ImportarPlanilha entidade="categorias-financeiras" onConcluido={() => void carregar()} className="flex-1 sm:flex-none" />}
-          <Button variant="secondary" onClick={() => setPadraoAberto(true)} className="flex-1 sm:flex-none" data-configurar-padrao>
+        <div className="flex gap-2 sm:ml-auto shrink-0">
+          {/* No celular, só o Cadastrar fica à vista: planilha e categorias padrão vão para o ⋮ */}
+          <BaixarPlanilha entidade="categorias-financeiras" className="hidden sm:inline-flex" />
+          {podeCriar && <span className="hidden sm:contents"><ImportarPlanilha entidade="categorias-financeiras" onConcluido={() => void carregar()} /></span>}
+          <Button variant="secondary" onClick={() => setPadraoAberto(true)} className="hidden sm:inline-flex" data-configurar-padrao>
             <Settings2 className="w-4 h-4" /> Configurar categorias padrão
           </Button>
           {podeCriar && (
             <MenuAcoes rotulo="Cadastrar" largura="min-w-64" dadosGatilho={{ "data-cadastrar": "" }}
-              classeGatilho="inline-flex items-center justify-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover w-full sm:w-auto"
+              classeGatilho="inline-flex items-center justify-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover flex-1 sm:flex-none"
               gatilho={<>Cadastrar <ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => (
                 <>
@@ -177,6 +184,18 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
               )}
             </MenuAcoes>
           )}
+          <span className="sm:hidden" data-mais-opcoes-categorias>
+            <MenuAcoes rotulo="Mais opções">
+              {(fechar) => (
+                <>
+                  {podeCriar && <ItemMenu id="importar-planilha" icone={FileUp} onClick={() => { fechar(); setImportando(true); }}>Importar planilha</ItemMenu>}
+                  {podeBaixar && <ItemMenu id="baixar-planilha" icone={Download} download href="/api/importacao/categorias-financeiras/exportar" onClick={fechar}>Baixar planilha</ItemMenu>}
+                  <ItemMenu id="configurar-padrao" icone={Settings2} onClick={() => { fechar(); setPadraoAberto(true); }}>Configurar categorias padrão</ItemMenu>
+                </>
+              )}
+            </MenuAcoes>
+          </span>
+          <GavetaImportacao entidade="categorias-financeiras" aberto={importando} onFechar={() => setImportando(false)} onConcluido={() => void carregar()} />
         </div>
       </div>
 

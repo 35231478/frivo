@@ -165,7 +165,7 @@ describe("o ⓘ e o vocabulário", () => {
       // a tela do emitente e a central de notas moram no componente; o resto, na própria página
       const junto: Record<string, string> = { [FISCAL]: "components/config/telas/dados-fiscais.tsx", [NOTAS]: CENTRAL };
       const src = ler(arq) + (junto[arq] ? ler(junto[arq]) : "");
-      expect(src, arq).toMatch(/<Dica |dica[=:]|dica=\{/);
+      expect(src, arq).toMatch(/<Dica |dica[=:]|dica=\{|ajuda=/);
     }
   });
 

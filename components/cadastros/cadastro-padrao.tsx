@@ -326,6 +326,8 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   // No cabeçalho de lista (titulo), a linha do computador tem o Editar e o botão Ações (Clonar, Inativar ou Reativar e
   // Excluir), o mesmo menu do registro aberto; sem título, os ícones na linha
   const situacaoForaDaLinha = !!titulo;
+  // O cartão do celular não repete a situação que já é coluna do cadastro (tabela de preços, centro de custo)
+  const temColunaSituacao = colunasDef.some((c) => c.label === "Situação" && !c.oculta);
   const clonar = (item: Item) => { setVendo(null); setValoresNovo(valoresDoNovo?.(item) ?? {}); setOrigemClone(item); setEditando("novo"); };
   const fecharEditor = () => { setEditando(null); setOrigemClone(null); };
   const fecharRegistro = () => { setVendo(null); setEditando(null); setOrigemClone(null); };
@@ -403,8 +405,8 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       )}
     </div>
   );
-  /** Cabeçalho de lista: o Editar à vista e o resto no botão Ações, como em Produtos */
-  const acoesComMenu = (item: Item) => (
+  /** Cabeçalho de lista: o Editar à vista e o resto no botão Ações, como em Produtos; no cartão do celular, no ⋮ */
+  const acoesComMenu = (item: Item, cartao: boolean) => (
     <div className="flex items-center justify-end gap-1">
       {acoesLinha?.(item, () => void carregar())}
       {podeCad("editar") && (
@@ -412,10 +414,10 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
           <Pencil className="w-4 h-4" />
         </button>
       )}
-      <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>
+      {cartao ? maisAcoes(item, true) : <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>}
     </div>
   );
-  const acoes = (item: Item, cartao = false) => padraoCa ? menuDaLinha(item) : contaAzul ? acoesContaAzul(item, cartao) : def.acoesComNome && !cartao ? acoesComNome(item) : situacaoForaDaLinha && !cartao ? acoesComMenu(item) : (
+  const acoes = (item: Item, cartao = false) => padraoCa ? menuDaLinha(item) : contaAzul ? acoesContaAzul(item, cartao) : def.acoesComNome && !cartao ? acoesComNome(item) : situacaoForaDaLinha ? acoesComMenu(item, cartao) : (
     <AcoesLinha rotulo={item.nome}>
       {acoesLinha?.(item, () => void carregar())}
       {podeCad("editar") && (
@@ -651,7 +653,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                           {colunasDef.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
                         </div>
                       )}
-                      {!item.ativo && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">Inativo</span>}
+                      {!item.ativo && !temColunaSituacao && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">{def.feminino ? "Inativa" : "Inativo"}</span>}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
                         {colunasDef.slice(nTitulo).map((col, i) => !col.oculta && (
                           <div key={col.key} className="contents">
@@ -698,7 +700,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                   ...Object.fromEntries(colunasDef.map((col, i) => [col.key, celulaDaTabela(col, item, i)])),
                   situacao: (
                     <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full", item.ativo ? "bg-ok-claro text-ok-texto" : "bg-surface-alt text-ink-muted")}>
-                      {item.ativo ? "Ativo" : "Inativo"}
+                      {`${item.ativo ? "Ativ" : "Inativ"}${def.feminino ? "a" : "o"}`}
                     </span>
                   ),
                   acoes: padraoCa ? <AcoesComBotao>{acoes(item)}</AcoesComBotao> : acoes(item),

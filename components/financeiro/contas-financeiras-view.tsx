@@ -257,9 +257,17 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
               </Button>
             )}
             {preferencias && podeVerDetalhe && (
-              <Button type="button" variant="secondary" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
+              <Button type="button" variant="secondary" className="hidden sm:inline-flex" onClick={() => setConfigurando(true)} data-configurar-conciliacao>
                 <Settings2 className="w-4 h-4" /> Configurar conciliação
               </Button>
+            )}
+            {/* No celular, só o Nova conta fica à vista */}
+            {preferencias && podeVerDetalhe && (
+              <span className="sm:hidden" data-mais-opcoes-contas>
+                <MenuAcoes rotulo="Mais opções">
+                  {(fechar) => <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); setConfigurando(true); }}>Configurar conciliação</ItemMenu>}
+                </MenuAcoes>
+              </span>
             )}
           </>
         )}
