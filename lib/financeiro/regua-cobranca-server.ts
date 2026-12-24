@@ -14,11 +14,12 @@ import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca } from "@/lib/email";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import {
-  chaveLembrete, decidirLembrete, detalheDoLembrete, lembreteDoVencimento, faixaDeVencimentos, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
+  chaveLembrete, decidirSemDomingo, detalheDoLembrete, lembreteDoVencimento, faixaDeVencimentos, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
   MSG_REGUA,
 } from "@/lib/financeiro/regua-cobranca";
 import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaEtapaNoCanal } from "@/lib/financeiro/regua-whatsapp-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
+import { diaDaSemanaBR } from "@/lib/mensagens/horario";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 
 export interface ConfigRegua { ativa: boolean; dias: number[]; maxEnvios: number; whatsapp: ConfigReguaWhatsapp }
@@ -71,7 +72,7 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
       // Caçada da cobrança K-3: o boleto que o banco deu por pago e a baixa não entrou ("Boleto com problema") não é
       // cobrado: o cliente pagou (sem boleto, o campo é nulo: o OR mantém essas)
       OR: [{ boletoStatus: null }, { boletoStatus: { not: "PAGO" } }],
-      dataVencimento: { gte: hojeDiaCivil(agora, f.de), lte: hojeDiaCivil(agora, f.ate) },
+      dataVencimento: { gte: hojeDiaCivil(agora, f.de), lte: hojeDiaCivil(agora, Math.max(f.ate, 1)) }, // o de amanhã entra: sábado cobre o domingo
       cliente: { reguaCobrancaAtiva: true },
     },
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
@@ -90,7 +91,7 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
       // K-6: só contam as etapas do vencimento atual (a data mudou: a régua recomeça)
       const vencAtual = chaveDiaCivil(c.dataVencimento!);
       const enviadas = c.lembretesCobranca.filter((l) => l.status === "ENVIADO" && lembreteDoVencimento(l.chave, vencAtual)).map((l) => l.etapa);
-      return { conta: c, atraso, decisao: decidirLembrete({ regua: cfg.dias, maxEnvios: cfg.maxEnvios, atraso, enviadas }) };
+      return { conta: c, atraso, decisao: decidirSemDomingo({ regua: cfg.dias, maxEnvios: cfg.maxEnvios, atraso, enviadas, diaSemana: diaDaSemanaBR(agora) }) };
     });
 }
 
@@ -306,7 +307,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
       const enviadas = c.lembretesCobranca.filter((l) => lembreteDoVencimento(l.chave, vencAtual)).map((l) => l.etapa);
       // -0 não é um dia da régua: a etapa do dia do vencimento é 0
       const etapa = c.lembreteDiasAntes ? -c.lembreteDiasAntes : 0;
-      const d = decidirLembrete({ regua: [etapa], maxEnvios: enviadas.length + 1, atraso: -(diasAteDiaCivil(c.dataVencimento, agora) ?? 0) || 0, enviadas });
+      const d = decidirSemDomingo({ regua: [etapa], maxEnvios: enviadas.length + 1, atraso: -(diasAteDiaCivil(c.dataVencimento, agora) ?? 0) || 0, enviadas, diaSemana: diaDaSemanaBR(agora) });
       return "motivo" in d ? [] : [{ conta: c, etapa: d.etapa }];
     });
     if (!hoje.length || !(await emailConfigAtiva(empresaId))) return;

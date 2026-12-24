@@ -42,7 +42,7 @@ const encerrar = (id: string, situacao: "CONCLUIDA" | "CANCELADA", erro: string 
   gravar(id, { situacao, erro, proximaTentativa: null, concluidaEm: new Date(), ...(situacao === "CONCLUIDA" ? { etapa: "CONCLUIDA" } : {}) });
 
 /** Um passo da máquina. true = avançou e dá para seguir na mesma rodada */
-async function avancar(ex: Execucao): Promise<boolean> {
+async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
   const ct = ex.contrato;
   const { refAno: ano, refMes: mes } = ex;
 
@@ -123,6 +123,8 @@ async function avancar(ex: Execucao): Promise<boolean> {
     // Aprovação do cliente: envia (D6: por e-mail) e espera; cada rodada confere de novo. Envia de novo
     // quando a execução volta para a fila ("Tentar de novo" na pendência do e-mail, ou medição adotada já enviada à mão)
     if (m.status === "RASCUNHO" || (m.status === "AGUARDANDO_APROVACAO" && ex.situacao === "PENDENTE")) {
+      // Domingo (lib/mensagens/horario): a fatura fica pronta e o e-mail ao cliente sai na rodada de segunda
+      if (semMensagem) return false;
       await marcarEnviada(m.id);
       const email = await enviarMedicao(m.id).catch((e) => ({ ok: false, erro: (e as Error)?.message ?? "erro no envio" }));
       await gravar(ex.id, email.ok
@@ -326,7 +328,7 @@ async function rotinaLigada(empresaId: string) {
  * Processa UMA execução até onde der hoje. Pega a posse antes (outra rodada simultânea pula) e
  * solta no fim. Erro → conta a tentativa (D7: na 3ª, FALHA e sino).
  */
-export async function processarExecucao(id: string, agora = new Date()): Promise<"ocupada" | "ok" | "falhou"> {
+export async function processarExecucao(id: string, agora = new Date(), semMensagem = false): Promise<"ocupada" | "ok" | "falhou"> {
   const posse = await prisma.faturamentoContratoExecucao.updateMany({
     where: { id, situacao: { in: [...ABERTAS] }, OR: [{ processandoAte: null }, { processandoAte: { lt: agora } }] },
     data: { processandoAte: new Date(agora.getTime() + LEASE_MS) },
@@ -338,7 +340,7 @@ export async function processarExecucao(id: string, agora = new Date()): Promise
       const ex = await carregar(id);
       if (!ex || !(ABERTAS as readonly string[]).includes(ex.situacao)) break;
       try {
-        if (!(await avancar(ex))) break;
+        if (!(await avancar(ex, semMensagem))) break;
       } catch (e) {
         resultado = "falhou";
         await gravar(id, { ...aposFalha(ex.tentativas, agora), erro: mensagemDeErro(e) });
@@ -357,7 +359,7 @@ export type ResumoRotina = { contratos: number; novas: number; processadas: numb
  * A rodada do dia (cron): 1) abre a execução da competência devida de cada contrato com faturamento
  * automático; 2) processa toda execução aberta cuja hora de tentar chegou.
  */
-export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: string } = {}): Promise<ResumoRotina> {
+export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: string; semMensagem?: boolean } = {}): Promise<ResumoRotina> {
   const agora = o.agora ?? new Date();
   const p = partesBR(agora);
   const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
@@ -412,7 +414,7 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId));
   const resumo: ResumoRotina = { contratos: contratos.length, novas: criadas.count, processadas: 0, falhas: 0, ocupadas: 0 };
   for (const e of abertas) {
-    const r = await processarExecucao(e.id, agora).catch((err) => { console.error("[faturamento-contratos]", e.id, (err as Error)?.message); return "falhou" as const; });
+    const r = await processarExecucao(e.id, agora, o.semMensagem).catch((err) => { console.error("[faturamento-contratos]", e.id, (err as Error)?.message); return "falhou" as const; });
     if (r === "ocupada") resumo.ocupadas++;
     else { resumo.processadas++; if (r === "falhou") resumo.falhas++; }
   }

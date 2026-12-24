@@ -41,9 +41,11 @@ const certo = (r: { status: number; json: any }) => { expect(r.status, JSON.stri
 
 /** As rotinas do vercel.json, na hora de cada uma (UTC). Ficam de fora as que só falam com serviço externo */
 const ROTINAS: [string, string][] = [
-  ["09:00", "email/processar-lembretes"], ["09:51", "cron/relatorios-agendados"], ["11:23", "cron/faturar-contratos"], ["11:37", "cron/ocorrencias"],
+  ["09:51", "cron/relatorios-agendados"], ["11:05", "cron/relatorios-em-espera"], ["11:12", "email/processar-lembretes"], ["11:23", "cron/faturar-contratos"], ["11:37", "cron/ocorrencias"],
   ["11:41", "cron/lembretes-pedido"], ["11:47", "cron/orcamentos-a-fazer"], ["11:53", "cron/arts"], ["12:31", "cron/regua-cobranca"],
 ];
+/** De segunda a sábado (vercel.json, "* * 1-6"): o que só manda mensagem ao cliente */
+const SEM_DOMINGO = new Set(["cron/relatorios-em-espera", "email/processar-lembretes", "cron/lembretes-pedido", "cron/regua-cobranca"]);
 /** Os dias em que nenhuma rotina rodou: sempre um dia em que algo tinha de acontecer */
 const FALHOU = ["2027-02-05", "2027-03-31", "2027-05-01", "2027-07-01", "2027-07-20", "2027-10-05", "2027-12-31"];
 const dobrado = (dia: string) => FALHOU.includes(new Date(Date.parse(`${dia}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10));
@@ -107,7 +109,9 @@ describe.skipIf(!URL_PG)("O ano inteiro de uma empresa (PostgreSQL real)", () =>
   };
 
   const rodar = async (dia: string) => {
+    const domingo = new Date(`${dia}T12:00:00Z`).getUTCDay() === 0;
     for (const [hora, rota] of ROTINAS) {
+      if (domingo && SEM_DOMINGO.has(rota)) continue;
       await relogio(`${dia}T${hora}:00Z`);
       const uma = () => chamar(rota, "GET", {}, undefined, { authorization: `Bearer ${SEGREDO}` })
         .then((r) => { if (r.status !== 200) erros.push(`${dia} ${rota}: ${r.status}`); }).catch((e) => { erros.push(`${dia} ${rota}: ${e.message.slice(-200)}`); });
