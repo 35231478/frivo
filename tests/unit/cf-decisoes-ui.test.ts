@@ -153,7 +153,7 @@ describe("CF-06: E-mail sem a chave 'OS concluída'", () => {
     respostas["GET /api/email/config"] = { status: 200, corpo: { ativo: true, remetente: "contato@clima.ficticio", nomeRemetente: "Clima", replyTo: "", temApiKey: true, notifOsConcluida: true } };
     await montar(createElement(EmailConfigClient), GERENCIA);
     expect(txt(document.body)).not.toContain("OS concluída");
-    expect(txt(document.body)).toContain("Orçamento enviado");
+    expect(txt(document.body)).toContain("Confirmação de pagamento"); // "Orçamento enviado" saiu: nada a lia (config-orcamento-tela-ui)
     const aviso = $("[data-link-envio-relatorio]")!;
     expect(txt(aviso)).toBe("O relatório ao concluir a OS fica em Envio do relatório.");
     expect($<HTMLAnchorElement>("a", aviso)!.getAttribute("href")).toBe(hrefSecaoConfig("envio-relatorio"));

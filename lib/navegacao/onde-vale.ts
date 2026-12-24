@@ -44,7 +44,7 @@ export const ONDE_VALE: Record<string, readonly LugarQueVale[]> = {
   "unidades-medida": [{ rotulo: "Produtos" }, ESTOQUE, { rotulo: "NF-e" }],
   "locais-estoque": [ESTOQUE, { rotulo: "Compras", href: "/compras/pedidos" }],
   marcas: [ESTOQUE],
-  orcamento: [ORC, OS],
+  orcamento: [ORC, OS, CONTRATOS, NFSE],
   comissoes: [{ rotulo: "Desempenho", href: "/desempenho" }, PAGAR],
   "categorias-financeiras": [RECEBER, PAGAR],
   "centros-custo": [RECEBER, PAGAR, CONTRATOS, { rotulo: "DRE", href: "/financeiro/relatorios/dre" }],

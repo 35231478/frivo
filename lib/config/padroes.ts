@@ -29,7 +29,7 @@ export const PADRAO_FATURAR_MES = { faturarMesCorte: 10, faturarMesAuto: false, 
 
 /** Os avisos e lembretes por e-mail (EmailConfig). A conexão, o remetente e o "E-mails ativos" ficam como estão */
 export const PADRAO_AVISOS_EMAIL = {
-  notifBoletoEmitido: false, notifConfirmacaoPagamento: false, notifOrcamentoEnviado: false,
+  notifBoletoEmitido: false, notifConfirmacaoPagamento: false,
   lembreteOrcNaoRespondido: false, lembreteOrcVencendo: false, lembreteOrcVencido: false, lembreteOrcAprovadoSemOs: false, pararSeVisualizado: true,
   diasLembreteOrcamento: 3, diasLembreteOrcamentoVencendo: 3, diasAposAprovacaoSemOs: 5, maxLembretesOrcamento: 3,
 } as const;

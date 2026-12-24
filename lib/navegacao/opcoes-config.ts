@@ -29,7 +29,7 @@ export const OPCOES_CONFIG: Record<string, readonly string[]> = {
   "despesas-reembolso": ["Quando reembolsar", "Exigir a OS", "Exigir a foto do cupom", "Dia do salário"],
   "dados-fiscais": ["Certificado digital A1", "Inscrição municipal", "Regime tributário", "Reforma tributária (IBS/CBS)"],
   email: [
-    "E-mails ativos", "E-mail remetente", "E-mail de resposta", "Enviar boleto ao emitir", "Confirmação de pagamento", "Orçamento enviado", "Lembretes de orçamentos", "Orçamento não respondido",
+    "E-mails ativos", "E-mail remetente", "E-mail de resposta", "Enviar boleto ao emitir", "Confirmação de pagamento", "Lembretes de orçamentos", "Orçamento não respondido",
     "Orçamento vencendo", "Orçamento vencido", "Parar se o cliente visualizou",
   ],
   portal: ["Cor primária do portal", "Logo do portal", "Mensagem de boas-vindas", "Pedir a confirmação dos serviços antes de um novo chamado", "Tolerância da preventiva do PMOC (dias)"],
