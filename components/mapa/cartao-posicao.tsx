@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BatteryMedium, Clock, ExternalLink, MapPin, Wrench } from "lucide-react";
+import { BatteryMedium, Clock, ExternalLink, MapPin, Users, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import {
@@ -7,6 +7,8 @@ import {
 } from "@/lib/tecnico/posicao";
 import { horaBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { ROTULO_ATRASO, type Atraso } from "@/lib/operacao/atraso-do-dia";
+import { linkTecnicosMaisPerto } from "@/lib/operacao/mais-perto";
 import { ROTULO_SITUACAO, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia } from "@/lib/operacao/atividades-do-dia-server";
 
@@ -66,19 +68,25 @@ export function CartaoPosicao({ nome, os, posicao, agora }: { nome: string; os: 
  * O que aparece ao clicar no pino da atividade (padrão Field): a OS e o cliente, a situação na cor dela (a mesma da
  * Linha do tempo), o horário, o local e quem executa, com o link para abrir a OS.
  */
-export function CartaoAtividade({ atividade: a, nomes }: { atividade: AtividadeDoDia; /** id → nome de quem executa */ nomes?: Record<string, string> }) {
+export function CartaoAtividade({ atividade: a, nomes }: { atividade: AtividadeDoDia & { atraso?: Atraso | null }; /** id → nome de quem executa */ nomes?: Record<string, string> }) {
   const hora = a.desde ? `desde ${a.desde}` : a.inicio && !a.semHorario ? horaBR(a.inicio) : "sem horário";
   const quem = a.tecnicoIds.map((id) => nomes?.[id]).filter(Boolean).join(", ");
   return (
     <div className="space-y-1.5 text-sm text-ink min-w-[14rem]" data-cartao-atividade={a.id}>
       <p className="font-display font-bold text-base leading-tight">{rotuloDaOs(a.numero)} · {a.cliente}</p>
-      <p><span className="inline-block rounded-full px-2 py-0.5 text-xs font-semibold" style={estiloSituacao(a.situacao)} data-situacao-cartao>{ROTULO_SITUACAO[a.situacao]}</span></p>
+      <p><span className="inline-block rounded-full px-2 py-0.5 text-xs font-semibold" style={estiloSituacao(a.situacao)} data-situacao-cartao>{ROTULO_SITUACAO[a.situacao]}</span>
+        {a.atraso && <span className="ml-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-semibold bg-atrasado-claro text-atrasado-texto" data-atraso-cartao={a.atraso}>{ROTULO_ATRASO[a.atraso]}</span>}</p>
       <p className="flex items-start gap-2"><Clock className="w-4 h-4 text-ink-subtle shrink-0 mt-0.5" aria-hidden /><span>{hora}{a.tipoOs ? ` · ${a.tipoOs.nome}` : ""}</span></p>
       {a.unidade && <p className="flex items-start gap-2"><MapPin className="w-4 h-4 text-ink-subtle shrink-0 mt-0.5" aria-hidden /><span>{a.unidade.nome}</span></p>}
       <p className="flex items-start gap-2"><Wrench className="w-4 h-4 text-ink-subtle shrink-0 mt-0.5" aria-hidden /><span className={cn(!quem && "text-ink-muted")}>{quem || "Sem técnico"}</span></p>
       <Link href={`/ordens/${a.osId}`} className="inline-flex items-center gap-1 text-xs font-semibold text-acento-hover hover:underline pt-1" data-abrir-os>
         <ExternalLink className="w-3.5 h-3.5" aria-hidden /> Abrir a OS
       </Link>
+      {a.movel && a.unidade && (
+        <Link href={linkTecnicosMaisPerto(a.osId)} prefetch={false} className="ml-3 inline-flex items-center gap-1 text-xs font-semibold text-acento-hover hover:underline pt-1" data-tecnicos-mais-perto>
+          <Users className="w-3.5 h-3.5" aria-hidden /> Técnicos mais perto
+        </Link>
+      )}
     </div>
   );
 }

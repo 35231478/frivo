@@ -36,7 +36,7 @@ vi.mock("@/components/ui/avisos", async (original) => {
 });
 // Mapa e autocompletar de endereço (dados da empresa) não fazem parte do que se testa aqui
 vi.mock("@/components/ui/mapa-endereco", () => ({ MapaEndereco: () => null }));
-vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => {} }));
+vi.mock("@/hooks/use-auto-geocode", () => ({ useAutoGeocode: () => ({ problema: null, conhecer: () => {} }) }));
 
 const RAIZ = path.resolve(__dirname, "../..");
 const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");

@@ -185,7 +185,7 @@ describe.skipIf(!URL_PG)("Conciliação: desfazer com as 3 opções (PostgreSQL 
       linha: { itemId: item.B1, dia: "2026-12-03", valor: 300, descricao: "PIX JOAO", conta: "Itaú" },
       lancamentos: [{ tipo: "RECEITA", id: "cr1", baixaId: rec.R1, numero: "R-1", descricao: "Serviço R-1", valor: 300, estornar: null, excluir: null }],
       bloqueio: { ESTORNAR: null, EXCLUIR: null },
-      outrasLinhas: 0,
+      outrasLinhas: 0, tarifa: 0,
     });
     // pela linha do banco também (a rota da linha)
     const porItem = await chamar("financeiro/conciliacao/[itemId]/desfazer", "GET", { itemId: item.B1 });

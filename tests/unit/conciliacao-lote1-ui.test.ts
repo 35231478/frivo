@@ -143,6 +143,23 @@ describe("a barra de seleção", () => {
   });
 });
 
+describe("Criar regra na linha", () => {
+  it("abre o formulário das Automações já preenchido e salvar fecha a janela", async () => {
+    resposta = (url) => (url.endsWith("/automacoes") ? json({ id: "a1" }, 201) : json(url.includes("categorias-financeiras") ? CADASTROS : []));
+    await montar();
+    await clicar("[data-par='i4'] [data-criar-regra]");
+    expect($("[data-regra-da-linha] [data-form-automacao]")).not.toBeNull();
+    await clicar("[data-salvar-automacao]");
+    expect(corpos).toEqual([{ url: "/api/financeiro/conciliacao/automacoes", corpo: {
+      nome: "Tarifa pacote", tipo: "DESPESA", condicoes: [{ campo: "DESCRICAO", operador: "CONTEM", valor: "TARIFA PACOTE" }],
+      descricao: null, categoriaId: "catD", contraparteId: null, centroCustoId: null, conciliar: true, ativo: true,
+    } }]);
+    expect($("[data-regra-da-linha]")).toBeNull();
+    // Só a linha sem lançamento encontrado tem o botão
+    expect($("[data-par='i1'] [data-criar-regra]")).toBeNull();
+  });
+});
+
 describe("os cartões", () => {
   it("o selo e os dados do lançamento encontrado; Editar só com o lançamento e o poder de lançar", async () => {
     await montar();

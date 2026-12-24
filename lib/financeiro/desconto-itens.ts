@@ -4,7 +4,7 @@
  * contrato, dentro da fatura com mais coisas): ele sai só dos itens a que pertence. O desconto geral, digitado na fatura
  * inteira, continua na proporção de todos. Regras puras; o banco fica em desconto-itens-server.ts.
  */
-import { valorDesconto, repartir, versaoCliente, type EntradaCalculo } from "@/lib/orcamentos/calculo";
+import { calcularOrcamento, valorDesconto, repartir, versaoCliente, type EntradaCalculo } from "@/lib/orcamentos/calculo";
 import { mensalidadesDaFatura, type ContratoDaFatura } from "@/lib/contratos/itens";
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -80,7 +80,9 @@ function doContrato(f: Fatura): Grupo[] {
 function doOrcamento(f: Fatura): Grupo[] {
   return [...f.orcamentos].flatMap(([id, o]): Grupo[] => {
     const dele = f.linhas.flatMap((l, k) => (l.orcamentoId === id ? [k] : []));
-    const v = versaoCliente(o);
+    // Aquelas linhas foram cobradas com o imposto na mesma proporção no preço e no desconto
+    const t = calcularOrcamento(o);
+    const v = versaoCliente(o, { pavimentos: [], geral: { valor: t.descontoServicos, tipo: "PERCENTUAL", percentual: t.subtotalServicos > 0 ? (t.descontoServicos / t.subtotalServicos) * 100 : 0 } });
     const cobrado = soma(dele.map((k) => f.linhas[k].valorTotal));
     // O preço da linha já é o aprovado: o desconto está dentro dela
     if (!dele.length || cobrado <= v.totalGeral + 0.01) return [];

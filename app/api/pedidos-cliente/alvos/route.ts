@@ -3,7 +3,9 @@ import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { SELECT_LINHA_FATURA, SELECT_PEDIDO_ORCAMENTO, SELECT_PEDIDO_OS, semPedidoNaFatura, situacaoDaOs, situacaoDoOrcamento, totalLigado, valoresDasOs } from "@/lib/pedido-cliente/server";
+import { SELECT_LINHA_FATURA, SELECT_PEDIDO_ORCAMENTO, SELECT_PEDIDO_OS, semPedidoNaFatura, situacaoDaOs, situacaoDoOrcamento, faturaSemOrigem, totalLigado, valoresDasOs } from "@/lib/pedido-cliente/server";
+import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { pode } from "@/lib/permissoes";
 import { aguardandoPedido } from "@/lib/pedido-cliente/regra";
 import { podeLiberarSemPedido, veValorDoPedidoCliente } from "@/lib/pedido-cliente/acesso";
 import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
@@ -50,13 +52,16 @@ export async function GET(req: NextRequest) {
     ...oss.map((o) => ({ tipo: "os" as const, id: o.id, numero: o.chamadoNumero ?? o.numero, clienteId: o.clienteId, valor: valores.get(o.id) ?? 0, aguardando: aguardandoPedido(situacaoDaOs(o)), pedido: o.pedidoCliente, liberado: !!o.pedidoLiberadoEm })),
     ...orcs.map((o) => ({ tipo: "orcamento" as const, id: o.id, numero: o.codigo, clienteId: o.clienteId, valor: Number(o.totalGeral) || 0, aguardando: aguardandoPedido(situacaoDoOrcamento(o)), pedido: o.pedidoCliente, liberado: !!o.pedidoLiberadoEm })),
   ];
+  // A fatura de contrato não tem OS nem orçamento: a gaveta mostra a própria fatura, o total dela e o último pedido usado
+  const fatura = medicaoId && pode(session.user.permissoes, "financeiro", "medicoes", session.user.role) ? await faturaSemOrigem(empresaId, medicaoId) : null;
   const c = oss[0]?.cliente ?? orcs[0]?.cliente ?? clienteDaFatura;
   const veValor = veValorDoPedidoCliente(session);
   return NextResponse.json({
     itens: veValor ? itens : itens.map((i) => ({ ...i, valor: null })),
     mesmoCliente: new Set(itens.map((i) => i.clienteId)).size <= 1,
     cliente: c ? { nome: nomeExibido(c), comprasNome: c.comprasNome, comprasEmail: c.comprasEmail, comprasTelefone: c.comprasTelefone } : null,
-    total: veValor ? await totalLigado(oss.map((o) => o.id), orcs.map((o) => o.id)) : null,
+    total: veValor ? fatura?.total ?? await totalLigado(oss.map((o) => o.id), orcs.map((o) => o.id)) : null,
+    fatura: fatura && { rotulo: rotuloMedicao(fatura), ultimoPedido: fatura.ultimoPedido },
     podeLiberar: podeLiberarSemPedido(session),
   });
 }

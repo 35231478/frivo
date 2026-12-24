@@ -172,16 +172,17 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     setCfg((c) => ({ ...c, [key]: !c[key] }));
   }
 
-  const handleAutoGeocode = useCallback((coords: { lat: number; lng: number }) => {
-    setEmp((f) => ({ ...f, latitude: coords.lat, longitude: coords.lng }));
+  const handleAutoGeocode = useCallback((coords: { lat: number; lng: number } | null) => {
+    setEmp((f) => ({ ...f, latitude: coords?.lat ?? null, longitude: coords?.lng ?? null }));
   }, []);
 
-  useAutoGeocode(
+  const { problema: semPosicao, conhecer } = useAutoGeocode(
     { logradouro: emp.endereco, numero: emp.numero, cidade: emp.cidade, estado: emp.estado },
-    handleAutoGeocode,
+    handleAutoGeocode, { temPosicao: emp.latitude != null && emp.longitude != null },
   );
 
   function handleEnderecoSelect(e: EnderecoSelecionado) {
+    conhecer(e);
     setEmp((f) => ({
       ...f, endereco: e.logradouro, numero: e.numero, bairro: e.bairro,
       cidade: e.cidade, estado: e.estado, cep: e.cep,
@@ -434,7 +435,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </FormGrid>
 
           {emp.endereco && emp.cidade && emp.estado && (
-            <MapaEndereco logradouro={emp.endereco} numero={emp.numero} cidade={emp.cidade} estado={emp.estado} cep={emp.cep} />
+            <MapaEndereco logradouro={emp.endereco} numero={emp.numero} cidade={emp.cidade} estado={emp.estado} posicao={{ lat: emp.latitude, lng: emp.longitude }} problema={semPosicao} />
           )}
           {emp.latitude && emp.longitude && (
             <p className="text-xs text-ink-muted">Coordenadas: {emp.latitude.toFixed(6)}, {emp.longitude.toFixed(6)}</p>

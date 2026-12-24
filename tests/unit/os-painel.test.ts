@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PAGINAS_FIXAS_ORDENS, ROTA_LISTA_OS, ehIdDeOs, escFechaPainelOs, fecharPainelOs } from "@/lib/os/painel";
+import { PAGINAS_FIXAS_ORDENS, ROTA_LISTA_OS, ehIdDeOs, escFechaPainelOs, fecharPainelOs, origemDaOs } from "@/lib/os/painel";
 import { valorCamada } from "@/lib/ui/camadas";
 
 const raiz = path.resolve(__dirname, "../..");
@@ -17,6 +17,17 @@ describe("o X do painel", () => {
     expect(fecharPainelOs("sobre-lista")).toBe("voltar");
     expect(fecharPainelOs("direto")).toBe("ir-para-lista");
     expect(ROTA_LISTA_OS).toBe("/ordens");
+  });
+  it("aberta de outra tela do sistema, volta para ela; uma OS aberta de dentro de outra mantém a origem da primeira", () => {
+    const linha = { url: "/linha-do-tempo?dia=2026-12-24" }, inicio = { url: "/dashboard" };
+    expect(origemDaOs(linha, null)).toBe(linha);
+    expect(origemDaOs(inicio, linha)).toBe(inicio);
+    expect(origemDaOs({ url: "/ordens/abc?aba=vinculos" }, linha)).toBe(linha);
+    expect(origemDaOs({ url: "/ordens/abc" }, null)).toBeNull();
+    // A mesma OS montada de novo: não há clique novo, vale a origem que já estava
+    expect(origemDaOs(null, linha)).toBe(linha);
+    // A lista com filtros e as páginas fixas são tela de origem como as outras
+    for (const url of ["/ordens?status=AGENDADA", "/ordens/etapas"]) expect(origemDaOs({ url }, linha)).toEqual({ url });
   });
   it("o Esc fecha como o X, só quando nada mais quer o Esc (campo, outra camada por cima, já tratado)", () => {
     expect(escFechaPainelOs({ jaTratado: false, digitando: false, outrasCamadas: 0 })).toBe(true);
