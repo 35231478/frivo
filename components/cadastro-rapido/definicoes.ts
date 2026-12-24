@@ -52,6 +52,9 @@ const tipoPeloDocumento = (doc: unknown): "FISICA" | "JURIDICA" | null => {
   return n === 11 ? "FISICA" : n === 14 ? "JURIDICA" : null;
 };
 
+/** O cadastro estrangeiro troca CPF/CNPJ, CEP e UF por documento livre e país */
+const estrangeira = (v: Record<string, string>) => v.tipoPessoa === "ESTRANGEIRA";
+const naoEstrangeira = (v: Record<string, string>) => !estrangeira(v);
 export const CLIENTE = {
   entidade: { singular: "cliente", plural: "clientes" },
   permissao: { modulo: "clientes", acao: "criar" } as PermissaoCriar,
@@ -59,13 +62,13 @@ export const CLIENTE = {
   valoresIniciais: { tipoPessoa: "JURIDICA" },
   campos: [
     // Sem documento, um toque escolhe; com o CPF ou o CNPJ completo, o documento decide
-    { nome: "tipoPessoa", label: "Tipo", tipo: "escolha", obrigatorio: true, colunas: 3,
-      opcoes: [{ value: "FISICA", label: "Pessoa" }, { value: "JURIDICA", label: "Empresa" }],
+    { nome: "tipoPessoa", label: "Tipo", tipo: "escolha", obrigatorio: true,
+      opcoes: [{ value: "FISICA", label: "Pessoa" }, { value: "JURIDICA", label: "Empresa" }, { value: "ESTRANGEIRA", label: "Estrangeira" }],
       decidido: (v) => ({ FISICA: "O CPF digitado é de pessoa física.", JURIDICA: "O CNPJ digitado é de empresa." } as Record<string, string>)[tipoPeloDocumento(v.cpfCnpj) ?? ""] ?? null },
     // Empresa: "Consultar" puxa razão social, fantasia, telefone, e-mail e endereço da Receita, como no cadastro completo.
     // Sugere só no que está vazio; tudo continua editável.
     // 22/12 (Edione): não é obrigatório, como no Conta Azul; a nota fiscal e o boleto é que pedem, e completam na hora
-    { nome: "cpfCnpj", label: "CPF / CNPJ", colunas: 3, inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.", avisoParecidos: true,
+    { nome: "cpfCnpj", label: "CPF / CNPJ", inputMode: "numeric", placeholder: "Opcional", dica: "Exigido só na nota fiscal e no boleto.", avisoParecidos: true, visivel: naoEstrangeira,
       // Passou de 11 dígitos só pode ser CNPJ: a escolha acompanha enquanto a pessoa digita
       aoMudar: (valor): Record<string, string> => { const n = digitosDoDocumento(valor).length; return n === 11 ? { tipoPessoa: "FISICA" } : n > 11 ? { tipoPessoa: "JURIDICA" } : {}; },
       consulta: {
@@ -74,29 +77,33 @@ export const CLIENTE = {
         pronto: cnpjCompleto,
         buscar: async (valor) => sugestaoComEndereco(await ler(`/api/cnpj/${digitosDoDocumento(valor)}`, "Não foi possível consultar o CNPJ. Preencha à mão.")),
       } },
+    { nome: "documento", label: "Documento", colunas: 3, placeholder: "Opcional", maxLength: 40, visivel: estrangeira, dica: "Passaporte ou identificação fiscal do país." },
+    { nome: "pais", label: "País", colunas: 3, maxLength: 60, placeholder: "Ex.: Paraguai", visivel: estrangeira },
     { nome: "nome", label: "Nome / Razão social", obrigatorio: true, placeholder: "Ex: Supermercado Bom Preço Ltda" },
     { nome: "nomeFantasia", label: "Nome fantasia", colunas: 3 },
     { nome: "telefone", label: "Telefone", colunas: 3, inputMode: "tel" },
     // Opcional. A consulta do CNPJ também sugere o e-mail (só se o campo estiver vazio)
     { nome: "email", label: "E-mail", inputMode: "email", placeholder: "contato@empresa.com.br" },
     // O endereço (opcional) vira o local principal do cliente: sem ele, a OS nasce "Sem local" e o app não traça rota
-    { nome: "cep", label: "CEP", tipo: "cep", placeholder: "00000-000", colunas: 2 },
+    { nome: "cep", label: "CEP", tipo: "cep", placeholder: "00000-000", colunas: 2, visivel: naoEstrangeira },
     { nome: "logradouro", label: "Endereço", placeholder: "Rua / Avenida", colunas: 4 },
-    { nome: "numero", label: "Número", placeholder: "Nº", colunas: 2 },
+    { nome: "numero", label: "Número", placeholder: "Nº ou S/N", colunas: 2 },
     { nome: "bairro", label: "Bairro", colunas: 4 },
     { nome: "cidade", label: "Cidade", colunas: 4 },
-    { nome: "estado", label: "UF", tipo: "uf", colunas: 2 },
+    { nome: "estado", label: "UF", tipo: "uf", colunas: 2, visivel: naoEstrangeira },
   ] as CampoRapido[],
   /** Cria o cliente (POST /api/clientes). Devolve o registro bruto. */
   async criar(v: Record<string, string>) {
-    const digitos = (v.cpfCnpj ?? "").replace(/\D/g, "");
+    const deFora = estrangeira(v);
+    const digitos = deFora ? "" : (v.cpfCnpj ?? "").replace(/\D/g, "");
     const tipoPessoa = tipoPeloDocumento(digitos) ?? (v.tipoPessoa || "JURIDICA");
     if (digitos && !tipoPeloDocumento(digitos)) throw new Error("O CPF tem 11 dígitos e o CNPJ, 14.");
     return postar("/api/clientes", {
       tipoPessoa,
       nome: v.nome,
       nomeFantasia: v.nomeFantasia || undefined,
-      cpfCnpj: digitos ? formatarCpfCnpj(digitos) : undefined,
+      cpfCnpj: deFora ? v.documento || undefined : digitos ? formatarCpfCnpj(digitos) : undefined,
+      ...(deFora && { pais: v.pais || undefined }),
       telefone: v.telefone || undefined,
       email: v.email || undefined,
       cep: v.cep || undefined, endereco: v.logradouro || undefined, numero: v.numero || undefined,
@@ -114,7 +121,7 @@ export const CLIENTE = {
     return [
       tipo, { ...documento, obrigatorio: true, placeholder: "Somente números", dica: undefined, avisoParecidos: undefined },
       { nome: "cep", label: "CEP", tipo: "cep", colunas: 3 },
-      { nome: "numero", label: "Número", colunas: 3 },
+      { nome: "numero", label: "Número", placeholder: "Nº ou S/N", colunas: 3 },
       { nome: "logradouro", label: "Endereço" },
       { nome: "bairro", label: "Bairro" },
       { nome: "cidade", label: "Cidade", colunas: 4 },

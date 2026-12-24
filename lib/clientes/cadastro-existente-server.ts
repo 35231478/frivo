@@ -15,7 +15,7 @@ export async function cadastroComMesmoDocumento(empresaId: string, doc: string, 
   const fim = d.slice(-2);
   const [clientes, fornecedores] = await Promise.all([
     prisma.cliente.findMany({
-      where: { empresaId, cpfCnpj: { contains: fim } },
+      where: { empresaId, tipoPessoa: { not: "ESTRANGEIRA" }, cpfCnpj: { contains: fim } },
       select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, ativo: true, perfilCliente: true, fornecedor: { select: { id: true, perfilFornecedor: true } } },
     }),
     prisma.fornecedor.findMany({ where: { empresaId, clienteId: null, documento: { contains: fim } }, select: { id: true, nome: true, documento: true, ativo: true, perfilFornecedor: true } }),

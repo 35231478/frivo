@@ -39,9 +39,9 @@ const abrir = async (busca: string) => {
 const salvar = () => clicar([...janela().querySelectorAll("button")].find((b) => /Salvar/.test(b.textContent ?? "")));
 
 describe("cliente novo no orçamento: pessoa ou empresa", () => {
-  it("sem documento, as duas opções ficam à vista e um toque troca", async () => {
+  it("sem documento, as três opções ficam à vista e um toque troca", async () => {
     await abrir("Rita Falcão");
-    expect([...janela().querySelectorAll("[data-escolha='tipoPessoa'] label")].map((l) => l.textContent)).toEqual(["Pessoa", "Empresa"]);
+    expect([...janela().querySelectorAll("[data-escolha='tipoPessoa'] label")].map((l) => l.textContent)).toEqual(["Pessoa", "Empresa", "Estrangeira"]);
     expect(janela().querySelector("[role='radiogroup']")!.getAttribute("aria-labelledby")).toBeTruthy();
     expect([opcao("FISICA").disabled, opcao("JURIDICA").disabled]).toEqual([false, false]);
     await clicar(opcao("FISICA"));

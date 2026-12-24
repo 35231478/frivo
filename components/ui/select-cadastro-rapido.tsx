@@ -74,6 +74,8 @@ export interface CampoRapido {
   dica?: string;
   /** Botão "Consultar" ao lado do campo: sugere os outros campos a partir deste (ex.: CNPJ). */
   consulta?: ConsultaDoCampo;
+  /** O campo só vale para estes valores (ex.: País, no cadastro estrangeiro). Escondido, não é exigido nem enviado */
+  visivel?: (valores: Record<string, string>) => boolean;
 }
 
 /**
@@ -87,7 +89,7 @@ export interface ConsultaDoCampo {
   disponivel?: (valores: Record<string, string>) => boolean;
   /** O valor do campo já dá para consultar? (ex.: 14 dígitos) */
   pronto: (valor: string) => boolean;
-  /** Busca e devolve { campo: valor sugerido } (lance Error(msg) em falha) */
+  /** Busca e devolve { campo: valor sugerido } (lance Error(msg) em falha). `_aviso` vira a frase de atenção, não um campo */
   buscar: (valor: string) => Promise<Record<string, string>>;
 }
 
@@ -582,7 +584,7 @@ function MiniCadastro({
   const valoresRef = useRef(valores);
   valoresRef.current = valores;
   const idBase = useId();
-  const [notaConsulta, setNotaConsulta] = useState<{ campo: string; texto: string; erro?: boolean } | null>(null);
+  const [notaConsulta, setNotaConsulta] = useState<{ campo: string; texto: string; aviso?: string; erro?: boolean } | null>(null);
 
   // Reinicia a cada abertura (com o texto da busca, se houver)
   useEffect(() => {
@@ -608,7 +610,7 @@ function MiniCadastro({
       setValores((s) => {
         const vindo = enderecoDoCep(s, r.endereco, { logradouro: "logradouro", bairro: "bairro", cidade: "cidade", estado: "estado" });
         const novo: Record<string, string> = { ...s };
-        for (const [k, v] of Object.entries(vindo)) if (nomes.has(k) && v) novo[k] = v;
+        for (const [k, v] of Object.entries(vindo)) if (nomes.has(k) && v !== undefined) novo[k] = v;
         return novo;
       });
     } finally { if (cepDigitado.current === digitos) setBuscandoCep(false); }
@@ -624,7 +626,7 @@ function MiniCadastro({
       // Os valores do momento em que a resposta chega: o que foi digitado durante a consulta fica
       const r = aplicarSugestao(valoresRef.current, sugestao, outros.map((x) => x.nome));
       setValores(r.valores);
-      setNotaConsulta({ campo: c.nome, texto: notaDaSugestao(r.preenchidos, Object.fromEntries(outros.map((x) => [x.nome, x.label])), c.consulta.origem) });
+      setNotaConsulta({ campo: c.nome, aviso: sugestao._aviso, texto: notaDaSugestao(r.preenchidos, Object.fromEntries(outros.map((x) => [x.nome, x.label])), c.consulta.origem) });
       setFaltando((f) => { const n = new Set(f); for (const k of r.preenchidos) n.delete(k); return n; });
     } catch (e) {
       setNotaConsulta({ campo: c.nome, texto: e instanceof Error && e.message ? e.message : "Não foi possível consultar. Preencha manualmente.", erro: true });
@@ -632,12 +634,13 @@ function MiniCadastro({
   }
 
   async function salvar() {
-    const falta = new Set(campos.filter((c) => c.obrigatorio && !(valores[c.nome] ?? "").trim()).map((c) => c.nome));
+    const falta = new Set(campos.filter((c) => c.visivel?.(valores) !== false && c.obrigatorio && !(valores[c.nome] ?? "").trim()).map((c) => c.nome));
     setFaltando(falta);
     if (falta.size) { setErro("Preencha os campos obrigatórios."); return; }
     setSalvando(true); setErro("");
     try {
-      const aparados = Object.entries(valores).map(([k, v]) => [k, v.trim()] as const);
+      const escondidos = new Set(campos.filter((c) => c.visivel?.(valores) === false).map((c) => c.nome));
+      const aparados = Object.entries(valores).filter(([k]) => !escondidos.has(k)).map(([k, v]) => [k, v.trim()] as const);
       // Criar: campo vazio não vai. Editar: vai (apagar o que estava escrito é uma mudança)
       const limpos = Object.fromEntries(modo === "editar" ? campos.map((c) => [c.nome, (valores[c.nome] ?? "").trim()]) : aparados.filter(([, v]) => v));
       onCriado(await criar(limpos));
@@ -661,7 +664,7 @@ function MiniCadastro({
         {contexto && <p className="text-xs text-ink-muted -mt-1">Cadastro rápido {contexto}. Os dados já preenchidos no formulário são mantidos.</p>}
 
         <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
-          {campos.map((c, i) => {
+          {campos.filter((c) => c.visivel?.(valores) !== false).map((c, i) => {
             // Campo com consulta: o botão e a frase não podem ficar dentro do <label> (entrariam no nome do
             // campo para o leitor de tela). A caixa vira <div> e o rótulo aponta para o campo pelo id.
             // A forma não muda quando o botão some (CPF no lugar do CNPJ): trocar a caixa tiraria o foco de quem digita.
@@ -751,6 +754,9 @@ function MiniCadastro({
                 );
               })()}
               {c.tipo === "cep" && dicaCep && <p role="status" className="text-xs mt-1 text-ink-muted" data-dica-cep={dicaCep}>{DICA_CEP[dicaCep]}</p>}
+              {notaConsulta?.campo === c.nome && notaConsulta.aviso && (
+                <p role="status" data-aviso-consulta className="text-xs mt-1 font-medium text-atencao-texto">{notaConsulta.aviso}</p>
+              )}
               {notaConsulta?.campo === c.nome && (
                 <p role="status" data-nota-consulta={notaConsulta.erro ? "erro" : "ok"} className={cn("text-xs mt-1", notaConsulta.erro ? "text-atrasado" : "text-ink-muted")}>{notaConsulta.texto}</p>
               )}
