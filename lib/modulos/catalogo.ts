@@ -228,7 +228,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     aoDesligar: "A obra continua com o último custo de mão de obra gravado; as telas do custo de pessoal saem.",
     // Desligado: as telas e a aba Folha do colaborador somem; o custo da obra já congelado fica, e a atividade
     // concluída continua congelando com o último custo gravado (nunca bloqueia concluir).
-    rotas: ["/financeiro/custo-pessoal", "/api/folha"],
+    rotas: ["/financeiro/custo-pessoal", "/financeiro/folha-do-mes", "/api/folha"],
     permissoes: [["financeiro", "folha"]], dependeDe: ["financeiro"],
   },
   {

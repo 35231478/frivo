@@ -48,15 +48,15 @@ const numeros = (html: string, onde: "tabela" | "cartoes") => {
 describe("a lista Por colaborador (página real)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("linhas numeradas 1, 2, 3 na tabela e nos cartões; o total de colaboradores na faixa; a coluna dos lançamentos", async () => {
+  it("linhas numeradas 1, 2, 3 na tabela e nos cartões; o total de colaboradores na faixa; lançar é na Folha do mês", async () => {
     const html = await pagina();
     expect(numeros(html, "tabela")).toEqual([1, 2, 3]);
     expect(numeros(html, "cartoes")).toEqual([1, 2, 3]);
     expect(texto(html.slice(html.indexOf("data-total-colaboradores="), html.indexOf("data-total-colaboradores=") + 120))).toContain("3 colaboradores");
     expect(html).toContain('placeholder="Colaborador, função ou equipe"');
-    // o atalho: o saldo do mês de quem tem lançamento; "Lançar" de quem não tem
-    expect(texto(html)).toContain("+ R$ 468,30");
-    expect(html).toMatch(/data-abrir-lancamentos="t2"[^>]*>[\s\S]*?Lançar/);
+    // Só análise: a ação do mês é um link para a Folha do mês
+    expect(html).toMatch(/<a[^>]*data-acao="folha-do-mes"[^>]*href="\/financeiro\/folha-do-mes"|<a[^>]*href="\/financeiro\/folha-do-mes"[^>]*data-acao="folha-do-mes"/);
+    expect(html).not.toMatch(/data-abrir-lancamentos|data-acao="(?:fechar-mes|lancar-no-financeiro)"/);
   });
 
   it("valor zerado sai R$ 0,00, como nos outros relatórios, sem travessão (diferenças do Conta Azul, linha 118)", async () => {
@@ -94,7 +94,7 @@ describe("a lista Por colaborador (página real)", () => {
     expect(html).not.toContain("data-tabela-custo-pessoal");
   });
 
-  it("FIN-101/104: mês sem ninguém com dados é um vazio só, com as duas saídas; 'Fechar mês' desligado", async () => {
+  it("FIN-101/104: mês sem ninguém com dados é um vazio só, com as duas saídas", async () => {
     const { folhaAtual } = await import("@/lib/folha/server");
     const semDados = LINHAS.map((l) => ({ ...l, semDados: true }));
     vi.mocked(folhaAtual).mockResolvedValueOnce({ linhas: semDados, modelos: [] } as any);
@@ -111,7 +111,6 @@ describe("a lista Por colaborador (página real)", () => {
     // a lista fica: é por ela que se chega a cada colaborador para preencher
     expect(html).toContain("data-tabela-custo-pessoal");
     expect(html).toContain('data-linha="t3"');
-    expect(html).toMatch(/data-acao="fechar-mes"[^>]*disabled=""|disabled=""[^>]*data-acao="fechar-mes"/);
   });
 });
 

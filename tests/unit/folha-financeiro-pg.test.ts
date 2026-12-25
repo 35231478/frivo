@@ -48,7 +48,7 @@ const soma = (xs: number[]) => xs.reduce((s, x) => s + Math.round(x * 100), 0) /
 describe.skipIf(!URL_PG)("folha no financeiro (PostgreSQL real)", () => {
   let prisma: any;
   const previa = async (mes = FEV) => (await chamar("folha/financeiro", "GET", undefined, undefined, `?competencia=${mes}`)).json;
-  const pedir = (l: any, extra = {}) => ({ chave: l.chave, descricao: l.descricao, valor: l.valor, vencimento: l.vencimento, competencia: l.competencia, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId, fornecedorId: l.fornecedorId, ...extra });
+  const pedir = (l: any, extra = {}) => ({ chave: l.chave, descricao: l.descricao, valor: l.valor, vencimento: l.vencimento, competencia: l.competencia, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId, fornecedorId: l.fornecedorId, valorFolha: l.valorFolha, vale: l.vale, ...extra });
   const lancar = (linhas: unknown[], competencia = FEV) => chamar("folha/financeiro", "POST", { competencia, linhas });
   const dreDeFevereiro = async () => {
     const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
@@ -108,13 +108,16 @@ describe.skipIf(!URL_PG)("folha no financeiro (PostgreSQL real)", () => {
     if (URL_PG) execFileSync("psql", [URL_PG, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("antes: a DRE de fevereiro é −16.516,74 só com os salários à mão; sem fechar a folha, nada se lança", async () => {
+  it("antes: a DRE de fevereiro é −16.516,74 só com os salários à mão; a prévia do mês aberto é a mesma do fechado", async () => {
     expect(await dreDeFevereiro()).toBe(-16516.74);
     expect((await porCategoria())["Salários"]).toBe(46880);
+    const aberta = await previa();
+    expect(aberta.fechada).toBe(false);
+    expect((await lancar([])).json.erro).toBe("Marque ao menos uma conta para gerar.");
     expect((await previa()).fechada).toBe(false);
-    expect((await lancar([{ chave: "FGTS", descricao: "FGTS", valor: 1, vencimento: "2026-03-20", competencia: "2026-02-28", categoriaId: null, centroCustoId: null, fornecedorId: null }])).json.erro).toMatch(/não está fechada/);
     const f = await chamar("folha/fechar-mes", "POST", { competencia: FEV });
     expect([f.status, f.json.total]).toEqual([200, 82325.19]);
+    expect((await previa()).previa).toEqual(aberta.previa);
     expect(await dreDeFevereiro()).toBe(-16516.74);
   });
 
@@ -165,7 +168,7 @@ describe.skipIf(!URL_PG)("folha no financeiro (PostgreSQL real)", () => {
     const { previa: p } = await previa();
     expect(p.linhas.every((l: any) => l.lancada)).toBe(true);
     const r = await lancar(p.linhas.map((l: any) => pedir(l, { valor: l.valorFolha })));
-    expect([r.status, r.json.erro]).toEqual([409, expect.stringMatching(/já lançada na conta CP-/)]);
+    expect([r.status, r.json.erro]).toEqual([409, expect.stringMatching(/já gerada na conta CP-/)]);
     expect(await vivas()).toBe(19);
     // Um item cancelado libera só ele; duas abas ao mesmo tempo lançam uma conta
     const vt = await prisma.contaPagar.findFirst({ where: { folhaItem: { is: { chave: "VT" } } } });
@@ -175,7 +178,7 @@ describe.skipIf(!URL_PG)("folha no financeiro (PostgreSQL real)", () => {
     expect(rs.map((x) => x.status).sort()).toEqual([201, 409, 409]);
     // A conta antiga não reabre: o vale-transporte ficaria em dobro
     const antiga = await chamar("contas-pagar/[id]/reabrir", "POST", undefined, vt.id);
-    expect([antiga.status, antiga.json.erro]).toEqual([409, "A conta vem da folha. Lance o mês de novo em Custo de pessoal."]);
+    expect([antiga.status, antiga.json.erro]).toEqual([409, "A conta vem da folha. Gere de novo em Folha do mês."]);
     expect(await vivas()).toBe(19);
     expect(await dreDeFevereiro()).toBe(-42568.04);
   });

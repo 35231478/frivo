@@ -1,13 +1,12 @@
 // @vitest-environment happy-dom
 /**
- * LANÇAMENTOS DO MÊS — o componente único (components/folha/lancamentos-do-mes) e o atalho da linha
- * (components/folha/botao-lancamentos) num DOM de verdade (anotação do dono, 30/11):
+ * LANÇAMENTOS DO MÊS — o componente único (components/folha/lancamentos-do-mes) num DOM de verdade (anotação do dono, 30/11):
  *  - a hora extra começa "por horas" com a sugestão (hora normal + 50%) e a conta ao vivo; o POST leva o que a tela mostra;
  *  - bônus e desconto vão pelo valor; o erro do campo cai no campo (o da tela e o do servidor);
  *  - a lista mostra quem lançou e quando, quem alterou e quem excluiu (o excluído fica riscado e sem ações);
  *  - editar troca o formulário e faz PUT; excluir pergunta e faz POST …/excluir (nunca DELETE);
  *  - mês fechado: sem formulário e sem ações, com o motivo;
- *  - o atalho da linha mostra o saldo do mês e abre a gaveta com o componente; ao fechar depois de lançar, a lista refaz.
+ *  - na Folha do mês, o mês passado aberto lê e grava na competência dele, com a data dentro do mês.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactElement } from "react";
@@ -175,26 +174,14 @@ describe("Lançamentos do mês — a lista, editar e excluir", () => {
     expect(txt($("[data-folha-fechada]"))).toContain("já foi fechada");
     expect($$("[data-editar-lancamento], [data-excluir-lancamento]")).toHaveLength(0);
   });
-});
 
-describe("o atalho da linha do Custo de pessoal", () => {
-  it("mostra o saldo do mês (ou \"Lançar\"), abre a gaveta com o componente e, ao fechar depois de lançar, a lista refaz", async () => {
-    respostas[GET] = { status: 200, corpo: ESTADO() };
+  it("mês passado aberto: lê e grava na competência dele, e a data começa no último dia do mês", async () => {
+    respostas[`${GET}&competencia=2026-02`] = { status: 200, corpo: { ...ESTADO(), competencia: "2026-02" } };
     respostas["POST /api/folha/lancamentos"] = { status: 201, corpo: { id: "l9" } };
-    const { BotaoLancamentos } = await import("@/components/folha/botao-lancamentos");
-    await montar(createElement("div", null,
-      createElement(BotaoLancamentos, { key: "a", colaboradorId: "t1", nome: "Carlos Dias", valorHoraExtra: 21.83, quantidade: 0, saldo: 0 }),
-      createElement(BotaoLancamentos, { key: "b", colaboradorId: "t2", nome: "Dora", valorHoraExtra: 0, quantidade: 2, saldo: -50 })));
-    expect(txt($("[data-abrir-lancamentos='t1']"))).toBe("Lançar");
-    expect(txt($("[data-abrir-lancamentos='t2']"))).toBe("− R$ 50,00");
-    expect($("[data-abrir-lancamentos='t2']")!.getAttribute("aria-label")).toBe("Lançamentos do mês de Dora (2 lançamentos)");
-
-    await clicar($("[data-abrir-lancamentos='t1']"));
-    expect($("[data-lancamentos-do-mes='t1']")).toBeTruthy();
+    const { LancamentosDoMes } = await import("@/components/folha/lancamentos-do-mes");
+    await montar(createElement(LancamentosDoMes, { colaboradorId: "t1", nome: "Carlos Dias", valorHoraExtra: 20, competencia: "2026-02" }));
     await digitar($("[data-campo='horas']"), "2");
     await clicar($("[data-salvar-lancamento]"));
-    expect(nav.refresh).not.toHaveBeenCalled();
-    await clicar(document.querySelector('[role="dialog"] button[aria-label="Fechar"]'));
-    expect(nav.refresh).toHaveBeenCalledTimes(1);
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ colaboradorId: "t1", competencia: "2026-02", data: "2026-02-28", horas: 2 });
   });
 });

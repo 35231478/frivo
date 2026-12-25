@@ -135,6 +135,8 @@ describe("os avisos do número", () => {
       retornosAConfirmar: null,
       // Cobrança C5: despesa possivelmente duplicada e receita de serviço sem NFS-e ficam fora do número (no sino e no painel)
       despesasDuplicadas: null, receitasSemNfse: null,
+      // Folha do mês sem gerar perto do dia do salário: fora do número
+      folhaAGerar: null,
     });
   });
 });

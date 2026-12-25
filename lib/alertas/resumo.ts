@@ -39,7 +39,7 @@ export const contaNoTotal = (campo: string): boolean => ehAvisoDoNumero(campo) &
 
 /** Os itens do catálogo que o sino não desenha um a um: a aba Pendências os lista depois dos outros, para somar o total */
 export const NO_FIM_DA_ABA: readonly IdPendencia[] = [
-  "contasPagarHoje", "contasReceberHoje", "certificadoBancoVencido", "certificadoBancoVencendo", "certificadoDigitalVencido", "certificadoDigitalVencendo",
+  "folhaAGerar", "contasPagarHoje", "contasReceberHoje", "certificadoBancoVencido", "certificadoBancoVencendo", "certificadoDigitalVencido", "certificadoDigitalVencendo",
   "pedidosCliente", "contratosVencidos", "contratosVencendo", "documentosEmpresaVencidos", "documentosEmpresaVencendo", "licitacoesDocumentoAntes",
   "pmocParaAprovar", "pmocDevolvidos", "pmocOsAtrasadas", "laudosAusentes", "artsVencidas", "artsVencendo", "obrasAtrasadas", "medicoesAEmitir", "medicoesAguardando", "osObraSemMaterial", "notasSemObra", "obrasCustoAcima",
   "cadastrosAConferir", "retornosAConfirmar", "relatorioSemContato", "avisosChegada", "semNotificacoes",

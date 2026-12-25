@@ -3,8 +3,8 @@
  * Não é folha oficial: não calcula INSS/FGTS/IRRF do empregado para fins legais, não gera holerite.
  * Arquivo puro (sem Prisma), usado no servidor, na tela e nos testes.
  *
- * Custo total = remuneração (base + adicional + horas extras) + encargos + benefícios − descontos
- *   - encargos = remuneração × soma dos percentuais do modelo de encargos do regime;
+ * Custo total = remuneração (base + adicional + horas extras + itens fixos) + encargos + benefícios − descontos
+ *   - encargos = remuneração × soma dos percentuais do modelo de encargos do regime (o item fixo sem encargos fica fora da base);
  *   - desconto de VT (só CLT): até 6% da base, limitado ao valor do VT.
  */
 
@@ -49,6 +49,9 @@ export const MODELOS_PADRAO: { nome: string; regime: Regime; itens: ItemEncargo[
   { nome: "Autônomo (padrão)", regime: "AUTONOMO", itens: [{ nome: "INSS patronal sobre RPA", percentual: 20 }] },
 ];
 
+/** O que o colaborador recebe todo mês além do salário (assiduidade, gratificação, comissão, pró-labore) */
+export interface ItemFixo { id: string; nome: string; valor: number; categoriaId: string | null; comEncargos: boolean }
+
 /** Dados que entram no cálculo (já convertidos para número). Campos vazios = 0. */
 export interface DadosFolha {
   regime: Regime;
@@ -66,12 +69,15 @@ export interface DadosFolha {
   planoSaude?: number | null;
   outrosBeneficios?: number | null;
   descontos?: number | null;
+  itensFixos?: readonly Pick<ItemFixo, "valor" | "comEncargos">[];
 }
 
 export interface CustoColaborador {
   base: number;
   adicional: number;
   horasExtras: number;
+  /** A soma dos itens fixos */
+  fixos: number;
   remuneracao: number;
   percentualEncargos: number;
   encargos: number;
@@ -112,11 +118,14 @@ export function calcularCusto(d: DadosFolha, itensEncargo: ItemEncargo[]): Custo
     ? 0
     : n(d.adicionalValor) > 0 ? centavos(n(d.adicionalValor)) : centavos(base * n(d.adicionalPercent) / 100);
   const horasExtras = centavos(n(d.horasExtrasValor));
-  const remuneracao = centavos(base + adicional + horasExtras);
+  const fixos = centavos((d.itensFixos ?? []).reduce((s, i) => s + n(i.valor), 0));
+  const semEncargos = (d.itensFixos ?? []).reduce((s, i) => s + (i.comEncargos ? 0 : n(i.valor)), 0);
+  const remuneracao = centavos(base + adicional + horasExtras + fixos);
+  const baseEncargos = centavos(remuneracao - semEncargos);
 
   const encargosItens = itensEncargo
     .filter((i) => n(i.percentual) > 0)
-    .map((i) => ({ nome: i.nome, percentual: n(i.percentual), valor: centavos(remuneracao * n(i.percentual) / 100) }));
+    .map((i) => ({ nome: i.nome, percentual: n(i.percentual), valor: centavos(baseEncargos * n(i.percentual) / 100) }));
   const encargos = centavos(encargosItens.reduce((s, i) => s + i.valor, 0));
 
   const vt = n(d.valeTransporte);
@@ -129,7 +138,7 @@ export function calcularCusto(d: DadosFolha, itensEncargo: ItemEncargo[]): Custo
   const total = centavos(Math.max(0, remuneracao + encargos + beneficios - descontos));
   const horasMes = horasDoMes(d);
   return {
-    base, adicional, horasExtras, remuneracao,
+    base, adicional, horasExtras, fixos, remuneracao,
     percentualEncargos: somaPercentuais(itensEncargo), encargos, encargosItens,
     beneficios, descontoVt, outrosDescontos, descontos,
     total, horasMes, custoHora: horasMes > 0 ? centavos(total / horasMes) : 0,

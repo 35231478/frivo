@@ -148,6 +148,8 @@ describe("catálogo do painel", () => {
       retornosAConfirmar: "retornos",
       // Cobrança C5: as duplicadas para quem vê Contas a pagar; a receita sem NFS-e para quem emite nota (Fiscal)
       despesasDuplicadas: "despesasDuplicadas", receitasSemNfse: "receitasSemNfse",
+      // Folha do mês sem gerar: quem vê a folha
+      folhaAGerar: "folha",
     });
   });
 });

@@ -23,6 +23,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Etiqueta | QR Code (quando é o adesivo) | O adesivo físico com o QR, colado no equipamento. "QR Code" continua como o código. Aprovado em 09/12/2026. |
 | Atendente | Dono (da conversa) | Quem está com a conversa do WhatsApp no Atendimento: "Sem atendente", "em atendimento por". Varredura 16/12/2026. |
 | Plano e faturamento | Plano e assinatura, Minha assinatura | A tela da empresa cliente com o plano do Frivo, a forma de pagamento e as faturas. Decisão do Edione em 22/12/2026. |
+| Adiantamento de salário | Vale (do colaborador) | O dinheiro pago antes do salário e descontado na folha. Botão "Novo adiantamento", coluna "Adiantamentos", categoria Adiantamento Salarial. "Vale" fica só em vale-transporte e vale-alimentação. Decisão do Edione em 25/12/2026. |
+| Folha do mês | Fechar folha, Folha no financeiro | A tela do Financeiro com os salários, as guias e os benefícios do mês, de onde saem as contas a pagar. "Custo de pessoal" é só a análise, em Relatórios. |
 | Pavimento | Andar, Piso, Bloco (como nome do grupo) | O grupo opcional dos itens do orçamento e da OS, com subtotal. O nome de cada um é livre: "Térreo", "Cobertura", "Bloco B". |
 | Ambiente | Cômodo, Sala (como nome do grupo) | O grupo dentro do pavimento: "Recepção", "Sala 101". |
 | Desconto do pavimento | Desconto do grupo, Desconto parcial | O desconto de um pavimento, em R$ ou %, sobre os itens dele. |
@@ -125,6 +127,8 @@ O teste `tests/unit/glossario.test.ts` lê esta tabela e reprova qualquer termo 
 | Finalizar | Concluir | |
 | Desativar | Inativar | "Desativar o link"; "Desativar a verificação"; "Desativar neste aparelho" |
 | Frivo Técnico | Frivo | |
+| Novo vale | Novo adiantamento | |
+| Vales | Adiantamentos | |
 
 O item "Carga de gás refrigerante e verificação de vazamentos" é o nome gravado do item no checklist de fábrica das empresas que já usam: trocar o texto exige mudar dado gravado, o que fica para decisão.
 

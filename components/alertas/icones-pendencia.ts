@@ -14,6 +14,8 @@ export const ICONE_PENDENCIA: Record<IconePendencia, LucideIcon> = {
   // Rotinas: rotina automática ou aviso de fora com falha
   rotina: RefreshCwOff,
   exportacao: DatabaseBackup,
+  // o mesmo ícone da Folha do mês no menu
+  folha: HandCoins,
 };
 
 /** A cor do ícone pelo tom (tokens da identidade) */

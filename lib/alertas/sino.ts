@@ -129,6 +129,8 @@ export interface EscopoDoSino {
   despesasDuplicadas: boolean;
   /** Cobrança C5: receita de serviço sem NFS-e (fatura com pedido recebido e sem nota) — quem emite nota (Financeiro › Fiscal); fora do número */
   receitasSemNfse: boolean;
+  /** Folha do mês ainda sem gerar perto do dia do salário: quem vê a folha (Financeiro › Custo de pessoal); fora do número */
+  folha: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = false }: QuemPergunta): EscopoDoSino {
@@ -189,5 +191,6 @@ export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = fals
     // Caçada da cobrança K-4: o toque abre a fatura (ou a lista de faturas), que pede Medições; só Fiscal (o Contador)
     // via o alerta e caía em "Sem permissão"
     receitasSemNfse: daEmpresa && p("financeiro", "fiscal") && p("financeiro", "medicoes"),
+    folha: daEmpresa && p("financeiro", "folha"),
   };
 }

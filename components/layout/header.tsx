@@ -127,6 +127,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   // UX-8 (G5): fim do segmento cru ("Medicoes", "Contas-pagar", "Fluxo-caixa") no breadcrumb
   medicoes: "Medições",
   "contas-pagar": "Contas a pagar",
+  "folha-do-mes": "Folha do mês",
   "despesas-campo": "Despesas de campo",
   "contas-receber": "Contas a receber",
   "fluxo-caixa": "Fluxo de caixa",

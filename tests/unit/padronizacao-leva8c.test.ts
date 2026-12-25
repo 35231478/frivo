@@ -125,11 +125,11 @@ describe("a lista do custo de pessoal é a tabela da casa", () => {
 });
 
 describe("sucesso é toast; o erro fica na tela", () => {
-  it("fechar o mês avisa por toast e deixa o erro ao lado do botão", () => {
+  it("fechar o mês avisa por toast e devolve o erro", () => {
     const src = ler(FECHAR);
     expect(src).toContain('from "@/components/ui/avisos"');
     expect(src).toMatch(/toast\(`\$\{rotulo\} fechado:/);
-    expect(src).toContain("data-erro-fechar");
+    expect(src).toContain("return { erro: d.erro ??");
     // nada de "salvo com sucesso" verde fixado na tela
     expect(src).not.toMatch(/text-success-600/);
   });
@@ -157,7 +157,7 @@ describe("o ⓘ e o vocabulário", () => {
     expect(src).toMatch(/^const AJUDA = "(?:[^"\\]|\\.)*"\s*\+\s*`\$\{AVISO_GESTAO\}/m);
     expect(ajuda).toMatch(/encargos/i);
     expect(ajuda).toMatch(/Encargos/); // aponta a tela dos percentuais
-    expect(ajuda).toMatch(/mês fechado/i);
+    expect(ajuda).toMatch(/Folha do mês/);
   });
 
   it("todas as telas da leva têm ⓘ (ou o título com dica) e nenhuma instrução solta", () => {

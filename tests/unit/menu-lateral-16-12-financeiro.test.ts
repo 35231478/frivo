@@ -23,6 +23,8 @@ describe("menu lateral de 16/12: Financeiro", () => {
     expect(grupos("financeiro")).toEqual([
       // Importações (21/12; no alto desde a auditoria de 23/12, linha 252): a fila única dos documentos que chegam
       [null, ["Painel"]], [null, ["Importações"]], [null, ["Contas a receber"]], [null, ["Inadimplentes"]], [null, ["Contas a pagar"]],
+      // Folha do mês (24/12): a ação do mês; a análise segue em Relatórios
+      [null, ["Folha do mês"]],
       [null, ["Extrato de movimentações"]], [null, ["Fluxo de caixa"]], [null, ["Visão de competência"]], [null, ["Contas financeiras"]],
       // Notas de compras (linha 660): a mesma lista e o mesmo nome do Estoque, num item só
       [null, ["Notas fiscais"]], [null, ["Notas de compras"]], [null, ["Relatórios"]], [null, ["Fechamento do mês"]], [null, ["Histórico"]],

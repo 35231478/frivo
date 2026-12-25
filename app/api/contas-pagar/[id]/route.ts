@@ -33,6 +33,7 @@ import { ErroRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server
 import { conferirRateioDespesa, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { descreverAlteracoes, type AlteracaoConta } from "@/lib/financeiro/conta-receber-gestao";
+import { exigirValeLivre, MSG_VALE_OUTRA_PESSOA } from "@/lib/folha/vales-server";
 import { recusaFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { motivoValorAbaixoDoPago } from "@/lib/financeiro/pagamento-pagar";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
@@ -151,6 +152,7 @@ async function editar(req: NextRequest, { params }: Params) {
       deDespesaCampo: ehReembolsoDeCampo(existente), deComissao: existente._count.fechamentoLinhas > 0,
     });
     if (mudou && travada) return erroNoCampo("fornecedorId", travada, 409);
+    if (mudou && (await prisma.folhaVale.count({ where: { empresaId, contaPagarId: id } }))) return erroNoCampo("fornecedorId", MSG_VALE_OUTRA_PESSOA, 409);
   }
 
   // Cadastro único, fase 2: quem é só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico) e a conta grava o
@@ -275,6 +277,7 @@ async function editar(req: NextRequest, { params }: Params) {
       const [{ pago }] = await tx.$queryRaw<{ pago: unknown }[]>`SELECT valor_pago AS pago FROM contas_pagar WHERE id = ${id} FOR UPDATE`;
       const motivo = motivoValorAbaixoDoPago(Number(d.valorTotal), Number(pago));
       if (motivo) throw new ErroConta(409, motivo, { campos: { valorTotal: motivo } });
+      await exigirValeLivre(tx, empresaId, id, { valor: Number(d.valorTotal) });
     }
     await tx.contaPagar.update({
       where: { id },
@@ -360,6 +363,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id } }, async () => {
       // Pagamento conciliado com o extrato do banco: não cancela sem desfazer a conciliação (lib/financeiro/conciliacao-guarda)
       await exigirSemConciliacao(tx, { empresaId, alvo: { contasPagar: [id] }, acao: "cancelar" });
+      await exigirValeLivre(tx, empresaId, id, { cancelar: true });
       // Outra aba pode ter informado um pagamento desde a leitura: o banco confere de novo na hora de gravar
       const { count } = await tx.contaPagar.updateMany({ where: { id, empresaId, ...CANCELAVEL }, data: { status: "CANCELADO", motivoCancelamento: lido.motivo } });
       if (!count) throw new ErroConta(409, motivoNaoCancelarContaPagar(await tx.contaPagar.findUniqueOrThrow({ where: { id } })) ?? "A conta mudou. Atualize a tela e tente de novo.");

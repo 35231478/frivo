@@ -9,7 +9,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calcularCusto, MODELOS_PADRAO, type Regime } from "@/lib/folha/calculo";
-import { dadosDoColaborador, listarModelos, modeloAplicado, type ModeloResumo } from "@/lib/folha/server";
+import { dadosDoColaborador, ITENS_FIXOS_DA_FICHA, listarModelos, modeloAplicado, type ModeloResumo } from "@/lib/folha/server";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
 import { comprasSemNotaNaObra, custosNaObra, passouPeloEstoque } from "@/lib/compras/custo-na-obra-server";
 import { custoReal, horasDaAtividade, type ContaObra, type CustoReal, type FontesCustoReal, type HorasPessoa } from "@/lib/projetos/custo-real";
@@ -34,7 +34,7 @@ export const contaAceitaObra = (c: { notaCompraId?: string | null; recebimentoCo
 export async function custosPorHora(db: Db, empresaId: string, ids: string[]): Promise<Map<string, { nome: string; custoHora: number }>> {
   if (!ids.length) return new Map();
   const [tecnicos, gravados] = await Promise.all([
-    db.tecnico.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, salario: true, folha: true } }),
+    db.tecnico.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, salario: true, folha: true, folhaItensFixos: ITENS_FIXOS_DA_FICHA } }),
     listarModelos(empresaId),
   ]);
   const modelos: ModeloResumo[] = gravados.length ? gravados : MODELOS_PADRAO.map((m, i) => ({ id: `padrao-${i}`, nome: m.nome, regime: m.regime, padrao: true, ativo: true, itens: m.itens }));

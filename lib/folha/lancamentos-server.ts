@@ -24,19 +24,19 @@ export interface Autor { id: string; nome: string }
 
 export const competenciaAtual = () => { const { ano, mes } = partesBR(); return competenciaDe(ano, mes); };
 
-/** A competência está aberta para lançar? (é a do mês atual e não tem a foto do mês) */
+/** A competência está aberta para lançar? (já começou e não tem a foto do mês) */
 export async function estadoDaCompetencia(empresaId: string, competencia: string, db: DbFolha = prisma) {
   const atual = competenciaAtual();
   const fechada = (await db.folhaSnapshot.count({ where: { empresaId, competencia } })) > 0;
-  const aberta = competencia === atual && !fechada;
+  const aberta = competencia <= atual && !fechada;
   const motivo = aberta ? null
     : fechada ? `A folha de ${rotuloCompetencia(competencia, true)} já foi fechada: os lançamentos dela não mudam.`
-      : `Só a folha do mês atual (${rotuloCompetencia(atual, true)}) recebe lançamentos.`;
+      : `A folha de ${rotuloCompetencia(competencia, true)} ainda não começou.`;
   return { aberta, fechada, motivo };
 }
 
 /** Grava com a folha do mês travada e ainda aberta */
-const comFolhaAberta = <T>(empresaId: string, competencia: string, gravar: (tx: DbFolha) => Promise<T>): Promise<T> =>
+export const comFolhaAberta = <T>(empresaId: string, competencia: string, gravar: (tx: DbFolha) => Promise<T>): Promise<T> =>
   prisma.$transaction(async (tx) => {
     await travarMesDaFolha(tx, empresaId, competencia);
     const e = await estadoDaCompetencia(empresaId, competencia, tx);
@@ -44,7 +44,7 @@ const comFolhaAberta = <T>(empresaId: string, competencia: string, gravar: (tx: 
     return gravar(tx);
   }, { timeout: 20_000, maxWait: 10_000 });
 
-async function exigirColaborador(empresaId: string, colaboradorId: string) {
+export async function exigirColaborador(empresaId: string, colaboradorId: string) {
   const c = await prisma.tecnico.findFirst({ where: { id: colaboradorId, empresaId }, select: { id: true, nome: true, ativo: true, dataAdmissao: true, dataDemissao: true } });
   if (!c) throw new ErroLancamento("Colaborador não encontrado. Atualize a página.", 404);
   return c;
@@ -87,9 +87,9 @@ function dadosGravados(d: LancamentoEntrada) {
   };
 }
 
-export async function criarLancamento(empresaId: string, colaboradorId: string, d: LancamentoEntrada, autor: Autor) {
+/** Sem a competência, é a do mês atual */
+export async function criarLancamento(empresaId: string, colaboradorId: string, d: LancamentoEntrada, autor: Autor, competencia = competenciaAtual()) {
   const pessoa = await exigirColaborador(empresaId, colaboradorId);
-  const competencia = competenciaAtual();
   const fora = motivoForaDaFolha(pessoa, competencia);
   if (fora) throw new ErroLancamento(fora, 409);
   const erroData = erroDaData(d.data, competencia);

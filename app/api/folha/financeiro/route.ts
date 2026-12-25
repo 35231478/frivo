@@ -4,15 +4,17 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 import { competenciaValida } from "@/lib/folha/calculo";
-import { MSG_LANCAR_SEM_PERMISSAO, MSG_NADA_MARCADO } from "@/lib/folha/financeiro";
-import { lancadoDaFolha, lancarFolha, previaDaFolha } from "@/lib/folha/financeiro-server";
+import { motivoNaoFecharMes } from "@/lib/folha/fechamento";
+import { competenciaAtual } from "@/lib/folha/lancamentos-server";
+import { MSG_LANCAR_SEM_PERMISSAO } from "@/lib/folha/financeiro";
+import { gerarFolha, lancadoDaFolha, previaDaFolha } from "@/lib/folha/financeiro-server";
 
 /**
- * Lançar a folha no financeiro. Permissão: Financeiro › Custo de pessoal; para lançar, também Financeiro › Fluxo de caixa
+ * A folha do mês no financeiro. Permissão: Financeiro › Custo de pessoal; para gerar, também Financeiro › Fluxo de caixa
  * (a de lançar despesa). A empresa é sempre a da sessão.
  *   GET  ?competencia=AAAA-MM            a prévia: cada conta que vai nascer e o que já foi lançado
  *   GET  ?competencia=AAAA-MM&resumo=1   só as contas já lançadas (o aviso de refazer e de reabrir)
- *   POST { competencia, linhas }         cria as contas marcadas de uma vez
+ *   POST { competencia, linhas }         Gerar contas a pagar: fecha o mês e cria as contas marcadas, tudo ou nada
  */
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "folha");
@@ -33,7 +35,8 @@ const corpoSchema = z.object({
     valor: z.number().positive("O valor precisa ser maior que zero.").max(9_999_999_999, "Valor acima do limite.")
       .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Valor com até 2 casas decimais."),
     vencimento: DIA, competencia: DIA, categoriaId: ID, centroCustoId: ID, fornecedorId: ID,
-  })).min(1, MSG_NADA_MARCADO).max(1000),
+    valorFolha: z.number().min(0), vale: z.number().min(0),
+  })).max(1000),
 }).strict();
 
 export async function POST(req: NextRequest) {
@@ -44,8 +47,10 @@ export async function POST(req: NextRequest) {
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const { competencia, linhas } = parsed.data;
+  const futuro = motivoNaoFecharMes(competencia, competenciaAtual());
+  if (futuro) return NextResponse.json({ erro: futuro }, { status: 400 });
   if (new Set(linhas.map((l) => l.chave)).size !== linhas.length) return NextResponse.json({ erro: "A mesma conta veio duas vezes." }, { status: 400 });
   return comRecusaDaConta(async () => NextResponse.json(
-    await lancarFolha({ empresaId: user.empresaId, competencia, linhas, quem: { id: user.id!, nome: user.name || "Usuário" } }), { status: 201 },
+    await gerarFolha({ empresaId: user.empresaId, competencia, linhas, quem: { id: user.id!, nome: user.name || "Usuário" } }), { status: 201 },
   ));
 }

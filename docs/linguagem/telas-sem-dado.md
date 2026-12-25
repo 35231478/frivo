@@ -484,8 +484,10 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Editar equipe · Formulário | `components/forms/equipe-form.tsx` | sim: “Nenhum veículo cadastrado.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Editar veículo e Novo veículo · histórico | `components/veiculos/historico-veiculo.tsx` | sim: “Nenhum uso registrado em … dias.” | sem pesquisa | página | sim |
 | Equipes · equipes lista | `app/(dashboard)/equipes/equipes-lista-client.tsx` | sim: “equipe” | sim | página | página |
+| Folha do mês · Colaborador | `components/folha/pessoa-do-mes.tsx` | não se aplica: abre com a folha da pessoa, e sem adiantamento diz "Nenhum adiantamento" | sem pesquisa | página | sim |
+| Folha do mês | `components/folha/folha-do-mes-view.tsx` | sim: “Nenhuma guia nem benefício neste mês.” | sim | página | página |
+| Folha do mês · Gerar contas a pagar | `components/folha/previa-folha.tsx` | não se aplica: abre só com colaborador na folha | sem pesquisa | página | página |
 | Histórico de viagens · viagens lista | `components/veiculos/viagens-lista.tsx` | a mesma do período | sim | página | página |
-| Lançar a folha no financeiro · Lançar a folha | `components/folha/lancar-folha-view.tsx` | não se aplica: sem mês fechado, oferece Abrir Custo de pessoal | sem pesquisa | página | página |
 | Lançar a folha no financeiro e Custo de pessoal · Reabrir folha | `components/folha/reabrir-folha.tsx` | não se aplica: diz "Nenhuma conta lançada no financeiro" | sem pesquisa | página | sim |
 | Métricas do app | `components/equipes/metricas-app.tsx` | sim: “Nenhuma atividade concluída nos últimos … dias.” | sem pesquisa | página | página |
 | Novo envio de documentação · Colaboradores | `components/documentacao/novo-envio.tsx` | não se aplica: o envio começa pela escolha do cliente | sem pesquisa | sim | sim |

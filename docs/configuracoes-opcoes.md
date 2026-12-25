@@ -105,11 +105,13 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Desempenho | Prazo do retorno (dias) | `retornoDias` | 30 | 1 a 365 na tela e no servidor | retornos-server.ts; executor-server.ts (Comissões); climatizacao-server.ts | não | cf-decisoes-pg, desempenho-pg |
 | Desempenho | Tipos de OS que contam como retorno | desempenho_tipo_retorno | corretiva | lista | Retornos do Desempenho e das Comissões | não | cf-decisoes-pg |
 | Desempenho | Modo TV (gerar, trocar, desligar) | `tvToken` | desligado | — | /relatorio/desempenho/[token] | não | desempenho-pg, prazos-pr3-pg |
-| Configurar lançamento | Vira conta (10 itens) | `folhaFinanceiro` (itens) | ligado; INSS desligado no Simples/MEI | sim/não | lib/folha/financeiro.ts `montarPrevia` | não | folha-financeiro, folha-financeiro-pg |
-| Configurar lançamento | Categoria, Centro de custo, Fornecedor | itens.*.*Id | — | cadastro da empresa | `montarPrevia` | não | folha-financeiro-pg |
-| Configurar lançamento | Vencimento | itens.*.vencimento | por item | dia 1 a 31; dia útil até o 15º | `vencimentoDoItem` | não | folha-financeiro |
-| Configurar lançamento | Categoria das horas extras, do bônus | `categoriaHoraExtraId`, `categoriaBonusId` | a do salário | cadastro | `rateioDaConta` | não | folha-financeiro |
-| Configurar lançamento | Guia de cada encargo | encargos | pelo nome | 4 destinos | `destinoDoEncargo` | não | folha-financeiro |
+| Folha do mês | Vira conta (10 itens) | `folhaFinanceiro` (itens) | ligado; INSS desligado no Simples/MEI | sim/não | lib/folha/financeiro.ts `montarPrevia` | não | folha-financeiro, folha-financeiro-pg |
+| Folha do mês | Categoria, Centro de custo, Fornecedor | itens.*.*Id | — | cadastro da empresa | `montarPrevia` | não | folha-financeiro-pg |
+| Folha do mês | Vencimento | itens.*.vencimento | por item | dia 1 a 31; dia útil até o 15º | `vencimentoDoItem` | não | folha-financeiro |
+| Folha do mês | Categoria das horas extras, do bônus | `categoriaHoraExtraId`, `categoriaBonusId` | a do salário | cadastro | `rateioDaConta` | não | folha-financeiro |
+| Folha do mês | Guia de cada encargo | encargos | pelo nome | 4 destinos | `destinoDoEncargo` | não | folha-financeiro |
+| Folha do mês | Pago em (cada benefício) | itens.*.pagoEm | cartão | cartão ou direto; exceção na ficha e no mês | `montarPrevia` | não | folha-do-mes-pg |
+| Folha do mês | Avisar no sino antes do vencimento do salário | diasAviso | 3 | 0 (sem aviso) a 15 | lib/folha/mes.ts `mesDoAviso` | não | folha-mes, folha-do-mes-pg |
 | Encargos | Modelo: nome, tipo, padrão do tipo, itens % | modelo_encargos | modelos do sistema | 0 a 100 por item, até 20 itens; soma livre | lib/folha/server.ts `modeloAplicado`; custo das obras | não | folha-calculo, rotas-folha |
 | Reembolso | Quando reembolsar | `reembolsoConfig` (todas as opções de reembolso) | junto com o salário | 4 opções | lib/reembolso/config.ts; servidor.ts | sim (texto) | reembolso-regras, reembolso-pg |
 | Reembolso | Dia do salário | tipo e dia | 5º útil | útil 1 a 20, fixo 1 a 31 | config.ts | sim (texto) | reembolso-regras |

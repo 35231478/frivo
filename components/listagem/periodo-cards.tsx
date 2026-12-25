@@ -7,7 +7,7 @@ import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { cn, formatarMoeda } from "@/lib/utils";
-import { ATALHO_CRIADAS, ATALHOS, ehAtual, nomeAtalho, PARAMS_PERIODO, urlDoAtalho, urlVizinho, type Periodo, type PeriodoTela, type TipoPeriodo } from "@/lib/periodo";
+import { ATALHO_CRIADAS, ATALHOS, ehAtual, mesAtual, nomeAtalho, PARAMS_PERIODO, urlDoAtalho, urlVizinho, type Periodo, type PeriodoTela, type TipoPeriodo } from "@/lib/periodo";
 
 type Navegar = (m: Record<string, string | null>) => void;
 export type { PeriodoTela } from "@/lib/periodo";
@@ -18,7 +18,7 @@ export type { PeriodoTela } from "@/lib/periodo";
  * Todo o período · Período personalizado) e as setas andam uma unidade do atalho escolhido. Tudo na
  * URL via `navegar` (compartilhável; o "voltar" do navegador funciona). O mês atual não vai para a URL.
  */
-export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, somenteMes, seteDias, dica, className, rotulo = "Período", atualizar }: {
+export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, somenteMes, semFuturo, seteDias, dica, className, rotulo = "Período", atualizar }: {
   periodo: PeriodoTela; navegar: Navegar;
   /** Mostra "Todo o período" (ex.: Contas a Receber — busca de uma conta antiga) */
   permitirTodos?: boolean;
@@ -26,6 +26,8 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, some
   comCriadas?: boolean;
   /** Só mês a mês (sem atalhos nem "Período personalizado"): telas por competência */
   somenteMes?: boolean;
+  /** Com `somenteMes`: a seta para no mês atual (a folha não tem mês futuro) */
+  semFuturo?: boolean;
   /** Mostra "Últimos 7 dias" (os Relatórios do Operacional, que abrem nele) */
   seteDias?: boolean;
   /** ⓘ do que a data do período significa (ex.: "Pela data de vencimento.") */
@@ -53,7 +55,7 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, some
 
   const p = periodo as Periodo;
   const atual = ehAtual(p);
-  const anterior = urlVizinho(p, -1), seguinte = urlVizinho(p, 1);
+  const anterior = urlVizinho(p, -1), seguinte = semFuturo && p.mes && p.mes >= mesAtual() ? null : urlVizinho(p, 1);
   const ir = (m: Record<string, string | null> | null) => { if (m) navegar(m); };
   const escolher = (tipo: TipoPeriodo) => {
     if (tipo === "intervalo") { setPersonalizado(true); return; }

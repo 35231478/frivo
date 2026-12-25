@@ -14,8 +14,9 @@ import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/avisos";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { plural } from "@/lib/texto/plural";
 import { chaveCategoria } from "@/lib/financeiro/plano-categorias";
-import { DEFINICAO, DESTINOS_ENCARGO, ITENS_FOLHA, ROTULO_DESTINO, destinoDoEncargo, type ConfigFolha, type ConfigItem, type DestinoEncargo, type ItemFolha } from "@/lib/folha/financeiro";
+import { DEFINICAO, DESTINOS_ENCARGO, ITENS_FOLHA, MAX_DIAS_AVISO, PAGO_EM, ROTULO_DESTINO, ROTULO_PAGO_EM, destinoDoEncargo, type ConfigFolha, type ConfigItem, type DestinoEncargo, type ItemFolha, type PagoEm } from "@/lib/folha/financeiro";
 
 /** O que da folha vira conta a pagar, com a categoria, o centro, o fornecedor e o vencimento de cada item. Ajustado uma vez */
 export function ConfigurarLancamentoFolha({ inicial, padrao, encargos, simples }: {
@@ -40,6 +41,14 @@ export function ConfigurarLancamentoFolha({ inicial, padrao, encargos, simples }
 
   return (
     <div className="space-y-4" data-config-folha>
+      <section className="card p-4" data-aviso-folha>
+        <FormField label="Avisar no sino antes do vencimento do salário" className="max-w-xs">
+          <Select value={cfg.diasAviso} onChange={(e) => setCfg((c) => ({ ...c, diasAviso: Number(e.target.value) }))} data-dias-aviso>
+            <option value={0}>Não avisar</option>
+            {Array.from({ length: MAX_DIAS_AVISO }, (_, i) => <option key={i} value={i + 1}>{plural(i + 1, "dia", "dias")}</option>)}
+          </Select>
+        </FormField>
+      </section>
       {simples && (
         <p className="rounded-lg border border-surface-border bg-white px-3 py-2.5 text-sm text-ink" data-aviso-simples>
           Simples: no Anexo III, o INSS patronal já está no DAS. No Anexo IV, ligue o item INSS.
@@ -58,6 +67,13 @@ export function ConfigurarLancamentoFolha({ inicial, padrao, encargos, simples }
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <FormField label="Categoria"><SeletorCategoria tipo="DESPESA" valor={c.categoriaId} vazio="Sem categoria" onChange={(v) => mudar(i, { categoriaId: v || null })} /></FormField>
                 <FormField label="Centro de custo"><SeletorCadastro entidade="centros-custo" valor={c.centroCustoId} vazio="Sem centro de custo" onChange={(v) => mudar(i, { centroCustoId: v || null })} /></FormField>
+                {d.grupo === "BENEFICIOS" && (
+                  <FormField label="Pago em">
+                    <Select value={c.pagoEm ?? "CARTAO"} onChange={(e) => mudar(i, { pagoEm: e.target.value as PagoEm })} data-pago-em={i}>
+                      {PAGO_EM.map((x) => <option key={x} value={x}>{ROTULO_PAGO_EM[x]}</option>)}
+                    </Select>
+                  </FormField>
+                )}
                 {d.grupo !== "PESSOAS" && (
                   <FormField label="Fornecedor"><SeletorCadastro entidade="fornecedores" valor={c.fornecedorId} vazio={d.favorecido || "Não definido"} onChange={(v) => mudar(i, { fornecedorId: v || null })} /></FormField>
                 )}

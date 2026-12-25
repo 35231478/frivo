@@ -19,9 +19,11 @@ import { principalDoRateio } from "@/lib/financeiro/rateio";
 import { diasDoMes, rotuloMes } from "@/lib/financeiro/relacao-contas";
 import type { Regime } from "@/lib/folha/calculo";
 import {
-  configPadrao, itemSigiloso, lerConfig, montarPrevia, msgFolhaAberta, msgJaLancada, rateioDaConta,
-  type ConfigFolha, type ContaDaFolha, type ContaManual, type FotoDoColaborador, type JaLancada, type LancadoDaFolha, type PreviaDaFolha,
+  BENEFICIOS, configPadrao, lerConfig, linhaSigilosa, montarPrevia, MSG_FOLHA_MUDOU, MSG_NADA_MARCADO, msgJaLancada, rateioDaConta,
+  type ConfigFolha, type ContaDaFolha, type ContaManual, type FotoDoColaborador, type JaLancada, type LancadoDaFolha, type LinhaDaFolha, type PreviaDaFolha,
 } from "@/lib/folha/financeiro";
+import { fecharMesEm, fotoDoMesAberto, garantirModelosPadrao, travarMesDaFolha } from "@/lib/folha/server";
+import { travarVales, valesAte } from "@/lib/folha/vales-server";
 import { categoriaParaGravar, centroCustoParaGravar, ErroRefEmpresa, fornecedorParaGravar } from "@/lib/ref-empresa";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 
@@ -74,10 +76,16 @@ export async function encargosDaEmpresa(empresaId: string): Promise<string[]> {
  * e só os lançamentos de hora extra e bônus do mês saem do salário.
  */
 export async function fotosDaFolha(empresaId: string, competencia: string, db: Db = prisma): Promise<FotoDoColaborador[]> {
-  const fs = await db.folhaSnapshot.findMany({ where: { empresaId, competencia }, orderBy: { nome: "asc" } });
+  return lerFotos(empresaId, await db.folhaSnapshot.findMany({ where: { empresaId, competencia }, orderBy: { nome: "asc" } }), db);
+}
+
+type FotoGravada = Pick<Prisma.FolhaSnapshotGetPayload<object>, "colaboradorId" | "nome" | "regime" | "detalhe">
+  & Record<"base" | "adicionais" | "beneficios" | "descontos" | "custoTotal", unknown>;
+async function lerFotos(empresaId: string, fs: readonly FotoGravada[], db: Db): Promise<FotoDoColaborador[]> {
   type Detalhe = {
     encargos?: { nome: string; valor: number }[]; lancamentos?: { horasExtras?: number; bonus?: number };
     adicional?: number; horasExtras?: number; beneficios?: FotoDoColaborador["beneficios"]; demitidoNoMes?: boolean; admitidoEm?: string;
+    fixos?: FotoDoColaborador["fixos"]; diretos?: string[];
   };
   const antigas = fs.filter((f) => !(f.detalhe as Detalhe | null)?.beneficios && num(f.beneficios) > 0).map((f) => f.colaboradorId);
   const cadastro = new Map((antigas.length
@@ -87,14 +95,16 @@ export async function fotosDaFolha(empresaId: string, competencia: string, db: D
     const d = (f.detalhe ?? {}) as Detalhe;
     const bonus = num(d.lancamentos?.bonus);
     const horasExtras = d.horasExtras === undefined ? num(d.lancamentos?.horasExtras) : (cent(d.horasExtras) - cent(bonus)) / 100;
+    const fixos = d.fixos ?? [], diretos = BENEFICIOS.filter((b) => d.diretos?.includes(b));
     const hoje = cadastro.get(f.colaboradorId);
     const mesma = hoje && cent(hoje.vt) + cent(hoje.va) + cent(hoje.plano) + cent(hoje.outros) === cent(f.beneficios);
     return {
       colaboradorId: f.colaboradorId, nome: f.nome, regime: f.regime as Regime, base: num(f.base),
-      adicional: (cent(f.adicionais) - cent(horasExtras) - cent(bonus)) / 100, horasExtras, bonus, descontos: num(f.descontos),
+      adicional: (cent(f.adicionais) - cent(horasExtras) - cent(bonus) - fixos.reduce((s, x) => s + cent(x.valor), 0)) / 100, horasExtras, bonus, descontos: num(f.descontos),
       encargos: (d.encargos ?? []).map((e) => ({ nome: e.nome, valor: num(e.valor) })),
       beneficios: d.beneficios ?? (mesma ? hoje : { vt: 0, va: 0, plano: 0, outros: num(f.beneficios) }),
       custoTotal: num(f.custoTotal), ...(d.demitidoNoMes && { demitido: true }), ...(d.admitidoEm && { admitidoEm: d.admitidoEm }),
+      ...(fixos.length && { fixos }), ...(diretos.length && { diretos }),
     };
   });
 }
@@ -115,13 +125,13 @@ async function jaLancadas(empresaId: string, competencia: string, db: Db = prism
   return itens.flatMap((i) => (i.contaPagar ? [{ chave: i.chave, valorFolha: num(i.valorFolha), conta: contaDaFolha(i.contaPagar) }] : []));
 }
 
-/** As contas do mês lançadas à mão: pela competência ou, sem ela, pelo vencimento. Reembolso e comissão fechada não são */
-async function contasAMao(empresaId: string, competencia: string): Promise<ContaManual[]> {
+/** As contas do mês lançadas à mão: pela competência ou, sem ela, pelo vencimento. Reembolso, comissão fechada e vale não são */
+async function contasAMao(empresaId: string, competencia: string, db: Db = prisma): Promise<ContaManual[]> {
   const { de, ate } = diasDoMes(competencia);
   const faixa = { gte: new Date(`${de}T00:00:00.000Z`), lte: new Date(`${ate}T23:59:59.999Z`) };
-  const cs = await prisma.contaPagar.findMany({
+  const cs = await db.contaPagar.findMany({
     where: {
-      empresaId, status: { not: "CANCELADO" }, reembolsoTipo: null, despesaCampo: { is: null }, fechamentoLinhas: { none: {} }, folhaItem: { is: null },
+      empresaId, status: { not: "CANCELADO" }, reembolsoTipo: null, despesaCampo: { is: null }, fechamentoLinhas: { none: {} }, folhaItem: { is: null }, folhaVale: { is: null },
       OR: [{ dataCompetencia: faixa }, { dataCompetencia: null, dataVencimento: faixa }],
     },
     select: { ...CONTA, tecnicoId: true, categoriaId: true, categoriaFinanceira: { select: { nome: true } } }, orderBy: { numero: "asc" },
@@ -139,17 +149,24 @@ export interface TelaDaFolha {
   previa: PreviaDaFolha;
 }
 
-export async function previaDaFolha(empresaId: string, competencia: string): Promise<TelaDaFolha> {
-  const [fotos, { config, gravada }, lancadas, manuais, mes] = await Promise.all([
+/** A prévia do mês: fechado, pela foto dele; aberto, pela folha de agora, com a mesma conta da foto */
+export const previaDaFolha = async (empresaId: string, competencia: string): Promise<TelaDaFolha> => (await lerPrevia(empresaId, competencia)).tela;
+
+/** A prévia e do que ela saiu: a foto de cada pessoa, a folha de agora (só no mês aberto) e os vales */
+export async function lerPrevia(empresaId: string, competencia: string) {
+  const [gravadas, { config, gravada }, lancadas, manuais, vales, mes] = await Promise.all([
     fotosDaFolha(empresaId, competencia), configDaFolha(empresaId), jaLancadas(empresaId, competencia), contasAMao(empresaId, competencia),
-    situacaoDoMesDaEmpresa(empresaId, competencia),
+    valesAte(empresaId, competencia), situacaoDoMesDaEmpresa(empresaId, competencia),
   ]);
+  const aberto = gravadas.length ? null : await fotoDoMesAberto(empresaId, competencia);
+  const fotos = aberto ? await lerFotos(empresaId, aberto.fotos, prisma) : gravadas;
   const ids = Object.values(config.itens).flatMap((i) => (i.fornecedorId ? [i.fornecedorId] : []));
   const fornecedores = new Map((ids.length ? await prisma.fornecedor.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } }) : []).map((f) => [f.id, f.nome]));
-  return {
-    competencia, fechada: fotos.length > 0, mesFechado: mes.fechado, configGravada: gravada,
-    previa: montarPrevia({ competencia, fotos, config, fornecedores, lancadas, manuais }),
+  const tela: TelaDaFolha = {
+    competencia, fechada: gravadas.length > 0, mesFechado: mes.fechado, configGravada: gravada,
+    previa: montarPrevia({ competencia, fotos, config, fornecedores, lancadas, manuais, vales }),
   };
+  return { tela, fotos, linhas: aberto?.linhas ?? null, vales, config };
 }
 
 /** O que a folha do mês já tem no financeiro, para o aviso de refazer e de reabrir */
@@ -169,6 +186,9 @@ export interface LinhaPedida {
   categoriaId: string | null;
   centroCustoId: string | null;
   fornecedorId: string | null;
+  /** O que a prévia mostrou: se a folha ou o vale mudou depois, nada é gravado */
+  valorFolha: number;
+  vale: number;
 }
 
 /** A trava do mês: uma linha por competência, segurada até o fim da gravação */
@@ -178,8 +198,23 @@ async function travarFolha(tx: Tx, empresaId: string, competencia: string): Prom
   return linha.id;
 }
 
-/** Cria as contas marcadas de uma vez: ou todas, ou nenhuma */
-export async function lancarFolha(p: { empresaId: string; competencia: string; linhas: readonly LinhaPedida[]; quem: QuemLanca }): Promise<{ contas: ContaDaFolha[]; total: number }> {
+/** O salário que o vale cobriu inteiro: não tem conta a criar, só o desconto a gravar */
+const cobertaPeloVale = (l: LinhaDaFolha) => l.grupo === "PESSOAS" && !l.lancada && cent(l.valor) === 0 && cent(l.vale) > 0;
+
+/** O que a folha do mês descontou de cada vale, no lugar do que estivesse gravado para a pessoa */
+async function gravarDescontos(tx: Tx, empresaId: string, competencia: string, linhas: readonly LinhaDaFolha[]) {
+  const pessoas = linhas.filter((l) => l.grupo === "PESSOAS" && l.colaboradorId).map((l) => l.colaboradorId!);
+  if (!pessoas.length) return;
+  await tx.folhaValeDesconto.deleteMany({ where: { empresaId, competencia, colaboradorId: { in: pessoas } } });
+  const data = linhas.flatMap((l) => l.vales.filter((v) => cent(v.desconto) > 0).map((v) => ({ empresaId, valeId: v.id, colaboradorId: l.colaboradorId!, competencia, valor: v.desconto })));
+  if (data.length) await tx.folhaValeDesconto.createMany({ data });
+}
+
+/**
+ * Gerar contas a pagar: fecha o mês (se ainda está aberto), cria as contas marcadas e desconta os vales, de uma vez: ou
+ * tudo, ou nada.
+ */
+export async function gerarFolha(p: { empresaId: string; competencia: string; linhas: readonly LinhaPedida[]; quem: QuemLanca }): Promise<{ contas: ContaDaFolha[]; total: number }> {
   const { empresaId, competencia, quem } = p;
   const { config } = await configDaFolha(empresaId);
   /* Os vínculos, uma vez por cadastro */
@@ -201,20 +236,29 @@ export async function lancarFolha(p: { empresaId: string; competencia: string; l
     throw e;
   }
   const contaBancariaId = await contaPadraoDaEmpresa(empresaId);
+  await garantirModelosPadrao(empresaId);
   const contas = await prisma.$transaction(async (tx) => {
+    await travarMesDaFolha(tx, empresaId, competencia);
     const folhaId = await travarFolha(tx, empresaId, competencia);
+    await travarVales(tx, empresaId, competencia);
+    if (!(await tx.folhaSnapshot.count({ where: { empresaId, competencia } }))) await fecharMesEm(tx, empresaId, competencia, quem.nome);
     const fotos = await fotosDaFolha(empresaId, competencia, tx);
-    if (!fotos.length) throw new ErroConta(409, msgFolhaAberta(competencia));
+    if (!fotos.length) throw new ErroConta(409, `Ninguém na folha de ${rotuloMes(competencia).toLowerCase()}: ninguém trabalhou nesse mês.`);
     // A prévia lida de novo, já com a trava: a chave precisa existir na folha e não ter conta viva
-    const atual = new Map(montarPrevia({ competencia, fotos, config, lancadas: await jaLancadas(empresaId, competencia, tx) }).linhas.map((l) => [l.chave, l]));
+    const { linhas } = montarPrevia({
+      competencia, fotos, config, lancadas: await jaLancadas(empresaId, competencia, tx), manuais: await contasAMao(empresaId, competencia, tx), vales: await valesAte(empresaId, competencia, tx),
+    });
+    const atual = new Map(linhas.map((l) => [l.chave, l])), cobertas = linhas.filter(cobertaPeloVale);
+    if (!p.linhas.length && !cobertas.length) throw new ErroConta(400, MSG_NADA_MARCADO);
     const existem = new Set((await tx.tecnico.findMany({ where: { empresaId, id: { in: fotos.map((f) => f.colaboradorId) } }, select: { id: true } })).map((t) => t.id));
     const criadas: ContaDaFolha[] = [];
     for (const pedida of p.linhas) {
       const l = atual.get(pedida.chave);
-      if (!l) throw new ErroConta(409, "A folha mudou depois da prévia. Atualize a tela.");
+      if (!l) throw new ErroConta(409, MSG_FOLHA_MUDOU);
       if (l.lancada) throw new ErroConta(409, msgJaLancada(l.favorecido || l.descricao, l.lancada.numero));
+      if (cent(l.valorFolha) !== cent(pedida.valorFolha) || cent(l.vale) !== cent(pedida.vale)) throw new ErroConta(409, MSG_FOLHA_MUDOU);
       const f = pedida.fornecedorId && !l.colaboradorId ? await fornecedor(pedida.fornecedorId) : null;
-      const rateio = rateioDaConta({ ...pedida, horasExtras: l.horasExtras, bonus: l.bonus }, config);
+      const rateio = rateioDaConta({ ...pedida, horasExtras: l.horasExtras, bonus: l.bonus, fixos: l.fixos }, config);
       const principal = rateio.length ? principalDoRateio(rateio) : { categoriaId: pedida.categoriaId, centroCustoId: pedida.centroCustoId };
       const c = await criarDespesa(tx, {
         empresaId,
@@ -226,7 +270,7 @@ export async function lancarFolha(p: { empresaId: string; competencia: string; l
         },
       });
       if (rateio.length) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: rateio });
-      const dados = { item: l.item, contaPagarId: c.id, valorFolha: l.valorFolha, sigilosa: itemSigiloso(l.item), lancadoPorId: quem.id, lancadoPorNome: quem.nome, lancadoEm: new Date() };
+      const dados = { item: l.item, contaPagarId: c.id, valorFolha: l.valorFolha, sigilosa: linhaSigilosa(l), lancadoPorId: quem.id, lancadoPorNome: quem.nome, lancadoEm: new Date() };
       await tx.folhaFinanceiroItem.upsert({
         where: { folhaId_chave: { folhaId, chave: l.chave } }, create: { empresaId, folhaId, chave: l.chave, ...dados }, update: dados,
       });
@@ -234,9 +278,10 @@ export async function lancarFolha(p: { empresaId: string; competencia: string; l
       await registrarEventoCP({ empresaId, contaPagarId: c.id, tipo: "FOLHA", detalhe: `Folha de ${rotuloMes(competencia).toLowerCase()}`, usuarioId: quem.id }, tx);
       criadas.push(contaDaFolha(c));
     }
+    await gravarDescontos(tx, empresaId, competencia, [...p.linhas.map((x) => atual.get(x.chave)!), ...cobertas]);
     await registrarTrilha({
-      empresaId, usuarioId: quem.id, grupo: "FOLHA", acao: "Lançou no financeiro a folha de", nome: rotuloMes(competencia).toLowerCase(),
-      mudancas: [`Contas: ${criadas.map((c) => c.numero).join(", ")}`],
+      empresaId, usuarioId: quem.id, grupo: "FOLHA", acao: "Gerou as contas a pagar da folha de", nome: rotuloMes(competencia).toLowerCase(),
+      mudancas: criadas.length ? [`Contas: ${criadas.map((c) => c.numero).join(", ")}`] : [],
     }, tx);
     return criadas;
   }, { timeout: 60_000, maxWait: 10_000 });
@@ -247,16 +292,18 @@ export async function lancarFolha(p: { empresaId: string; competencia: string; l
 
 /**
  * Tira a foto do mês, e a folha volta a aceitar mudança. As contas já lançadas ficam; `cancelarAbertas` cancela as que
- * ainda não têm pagamento, para lançar de novo. Conta com pagamento nunca é tocada.
+ * ainda não têm pagamento, para lançar de novo. Conta com pagamento nunca é tocada. O desconto do vale sai junto, menos o
+ * de quem continua com a conta do salário: ela já nasceu com ele.
  */
 export async function reabrirFolha(p: { empresaId: string; competencia: string; cancelarAbertas: boolean; quem: QuemLanca }): Promise<{ canceladas: ContaDaFolha[]; mantidas: ContaDaFolha[] }> {
   const { empresaId, competencia, quem } = p;
   const mes = rotuloMes(competencia).toLowerCase();
   return prisma.$transaction(async (tx) => {
+    await travarMesDaFolha(tx, empresaId, competencia);
     const id = await travarFolha(tx, empresaId, competencia);
     const { count } = await tx.folhaSnapshot.deleteMany({ where: { empresaId, competencia } });
     if (!count) throw new ErroConta(409, `A folha de ${mes} não está fechada.`);
-    const contas = (await jaLancadas(empresaId, competencia, tx)).map((l) => l.conta);
+    const lancadas = await jaLancadas(empresaId, competencia, tx), contas = lancadas.map((l) => l.conta);
     const abertas = p.cancelarAbertas ? contas.filter((c) => !c.paga) : [];
     const ids = abertas.map((c) => c.id);
     if (ids.length) {
@@ -269,6 +316,8 @@ export async function reabrirFolha(p: { empresaId: string; competencia: string; 
         await tx.contaPagarEvento.createMany({ data: ids.map((contaPagarId) => ({ empresaId, contaPagarId, tipo: "CANCELADA", detalhe: motivo, usuarioId: quem.id })) });
       });
     }
+    const mantidas = lancadas.filter((l) => !ids.includes(l.conta.id) && /^(SALARIO|AUTONOMO|PJ):/.test(l.chave)).map((l) => l.chave.split(":")[1]);
+    await tx.folhaValeDesconto.deleteMany({ where: { empresaId, competencia, colaboradorId: { notIn: mantidas } } });
     await tx.folhaFinanceiro.update({ where: { id }, data: { reabertaEm: new Date(), reabertaPorNome: quem.nome } });
     await registrarTrilha({
       empresaId, usuarioId: quem.id, grupo: "FOLHA", acao: "Reabriu a folha de", nome: mes,

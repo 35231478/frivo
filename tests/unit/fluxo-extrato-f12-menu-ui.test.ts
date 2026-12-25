@@ -63,6 +63,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Contas a receber",
       "Inadimplentes", // como no Conta Azul (23/12)
       "Contas a pagar", // Despesas de campo é aba de Contas a pagar (junção de 16/12)
+      "Folha do mês", // logo abaixo de Contas a pagar (24/12)
       "Extrato de movimentações",
       "Fluxo de caixa",
       "Visão de competência",

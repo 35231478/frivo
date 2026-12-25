@@ -153,7 +153,7 @@ describe.skipIf(!URL_PG)("Lançamentos do mês — rotas reais (PostgreSQL real)
     // o cálculo é o mesmo de sempre, só com os dados do mês somados
     const { calcularCusto } = await import("@/lib/folha/calculo");
     const { dadosDoColaborador } = await import("@/lib/folha/server");
-    const t = await prisma.tecnico.findUnique({ where: { id: "t1" }, include: { folha: true } });
+    const t = await prisma.tecnico.findUnique({ where: { id: "t1" }, include: { folha: true, folhaItensFixos: true } });
     const dados = { ...dadosDoColaborador(t), horasExtrasValor: 518.3, descontos: 50 };
     expect(l.custo).toEqual(calcularCusto(dados, [{ nome: "INSS patronal", percentual: 20 }, { nome: "FGTS", percentual: 8 }]));
   });
@@ -212,13 +212,18 @@ describe.skipIf(!URL_PG)("Lançamentos do mês — rotas reais (PostgreSQL real)
     expect([l.json.aberta, l.json.fechada]).toEqual([false, true]);
   });
 
-  it("só o mês atual recebe lançamento: o de outro mês (não fechado) fica só leitura", async () => {
+  it("o mês passado ainda aberto recebe lançamento; o que não começou, não", async () => {
     const { json: { id } } = await lancar(BONUS);
     vi.setSystemTime(new Date("2027-01-05T10:00:00-03:00"));
     try {
       const r = await editar(id, { ...BONUS, valor: 10 });
-      expect([r.status, r.json.erro]).toEqual([409, "Só a folha do mês atual (janeiro de 2027) recebe lançamentos."]);
-      expect((await listar("t1", "2026-12")).json.aberta).toBe(false);
+      expect(r.status).toBe(200);
+      expect((await listar("t1", "2026-12")).json.aberta).toBe(true);
+      const novo = await lancar({ ...BONUS, competencia: "2026-12" });
+      expect(novo.status).toBe(201);
+      expect((await prisma.folhaLancamento.findUnique({ where: { id: novo.json.id } })).competencia).toBe("2026-12");
+      const futuro = await lancar({ ...BONUS, competencia: "2027-02" });
+      expect([futuro.status, futuro.json.erro]).toEqual([409, "A folha de fevereiro de 2027 ainda não começou."]);
     } finally { vi.setSystemTime(new Date("2026-12-10T15:00:00-03:00")); }
   });
 

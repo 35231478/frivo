@@ -19,7 +19,7 @@ import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * LANÇAMENTOS DO MÊS — o componente único (anotação do dono, 30/11): hora extra, bônus e desconto de UM colaborador na
- * folha do mês. O mesmo na gaveta da lista do Custo de pessoal e na ficha do colaborador.
+ * folha do mês. O mesmo no painel da Folha do mês e na ficha do colaborador.
  *
  *  - Lançar rápido: tipo, valor OU horas × valor da hora (a hora extra sugere a hora normal + 50%), data e observação.
  *  - A lista do mês, com quem lançou e quando (e quem alterou/excluiu). Editar e excluir enquanto a folha do mês não foi
@@ -40,14 +40,18 @@ interface Rascunho { tipo: TipoLancamento; porHoras: boolean; valor: string; hor
 const paraTexto = (v: number | null | undefined) => (v == null ? "" : String(v).replace(".", ","));
 const num = (s: string) => { const v = lerValor(s); return v == null || Number.isNaN(v) ? null : v; };
 const dataBR = (iso: string) => { const [a, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${a}`; };
+/** Hoje, se cabe no mês; no mês passado, o último dia dele */
+const diaNoMes = (competencia: string, hoje: string) => (hoje <= fimDaCompetencia(competencia) ? hoje : fimDaCompetencia(competencia));
 const LANCADO: Record<TipoLancamento, string> = { HORA_EXTRA: "Hora extra lançada na folha.", BONUS: "Bônus lançado na folha.", DESCONTO: "Desconto lançado na folha." };
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar }: {
+export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, competencia, aoMudar }: {
   colaboradorId: string;
   nome: string;
   /** A sugestão do valor da hora extra (a hora normal + 50%), do cadastro do colaborador; 0 = sem salário */
   valorHoraExtra: number;
+  /** AAAA-MM; sem ela, o mês atual */
+  competencia?: string;
   aoMudar?: () => void;
 }) {
   const [estado, setEstado] = useState<Estado | null>(null);
@@ -55,19 +59,19 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
   const [enviando, setEnviando] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
   const novo = useCallback((): Rascunho => ({
-    tipo: "HORA_EXTRA", porHoras: valorHoraExtra > 0, valor: "", horas: "", valorHora: paraTexto(valorHoraExtra || null), data: chaveHojeBR(), observacao: "",
-  }), [valorHoraExtra]);
+    tipo: "HORA_EXTRA", porHoras: valorHoraExtra > 0, valor: "", horas: "", valorHora: paraTexto(valorHoraExtra || null), data: competencia ? diaNoMes(competencia, chaveHojeBR()) : chaveHojeBR(), observacao: "",
+  }), [valorHoraExtra, competencia]);
   const [r, setR] = useState<Rascunho>(novo);
   const erros = useErrosDoFormulario();
 
   const carregar = useCallback(async () => {
     try {
-      const res = await fetch(`/api/folha/lancamentos?colaboradorId=${encodeURIComponent(colaboradorId)}`, { cache: "no-store" });
+      const res = await fetch(`/api/folha/lancamentos?colaboradorId=${encodeURIComponent(colaboradorId)}${competencia ? `&competencia=${competencia}` : ""}`, { cache: "no-store" });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErroCarga(d.erro ?? "Não foi possível carregar os lançamentos. Tente de novo."); return; }
       setEstado(d); setErroCarga("");
     } catch { setErroCarga("Sem conexão. Tente de novo."); }
-  }, [colaboradorId]);
+  }, [colaboradorId, competencia]);
   useEffect(() => { void carregar(); }, [carregar]);
 
   const set = <K extends keyof Rascunho>(k: K, v: Rascunho[K]) => { setR((x) => ({ ...x, [k]: v })); erros.limpar(k); };
@@ -97,7 +101,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
     try {
       const res = await fetch(editando ? `/api/folha/lancamentos/${editando}` : "/api/folha/lancamentos", {
         method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editando ? c : { colaboradorId, ...c }),
+        body: JSON.stringify(editando ? c : { colaboradorId, ...(competencia && { competencia }), ...c }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar o lançamento. Tente de novo."); if (res.status === 409) void carregar(); return; }
@@ -139,7 +143,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
   return (
     <div className="space-y-4" data-lancamentos-do-mes={colaboradorId}>
       <p className="flex items-center gap-1 text-sm text-ink-muted">
-        <span>Folha de <strong className="text-ink">{rotuloCompetencia(estado.competencia, true)}</strong> · {nome}</span>
+        {competencia ? <strong className="font-semibold text-ink">Lançamentos</strong> : <span>Folha de <strong className="text-ink">{rotuloCompetencia(estado.competencia, true)}</strong> · {nome}</span>}
         <Dica rotulo="Lançamentos do mês" texto="Hora extra e bônus entram na remuneração, com encargos. O desconto reduz o custo do mês." />
       </p>
 

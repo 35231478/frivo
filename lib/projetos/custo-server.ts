@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { calcularCusto, MODELOS_PADRAO, type Regime } from "@/lib/folha/calculo";
-import { dadosDoColaborador, listarModelos, modeloAplicado, type ModeloResumo } from "@/lib/folha/server";
+import { dadosDoColaborador, ITENS_FIXOS_DA_FICHA, listarModelos, modeloAplicado, type ModeloResumo } from "@/lib/folha/server";
 import { custosParaTela } from "@/lib/estoque/composicao-server";
 import { totalPlanilha, type CapituloGrade } from "@/lib/projetos/planilha";
 import {
@@ -47,7 +47,7 @@ const num = (d: { toString(): string } | number | null | undefined) => (d === nu
 export async function mediasPorFuncao(empresaId: string, podeVerOrigem: boolean): Promise<MediaFuncao[]> {
   const [cargos, colaboradores, gravados] = await Promise.all([
     prisma.cargo.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.tecnico.findMany({ where: { empresaId, ativo: true, cargoId: { not: null } }, select: { cargoId: true, salario: true, folha: true } }),
+    prisma.tecnico.findMany({ where: { empresaId, ativo: true, cargoId: { not: null } }, select: { cargoId: true, salario: true, folha: true, folhaItensFixos: ITENS_FIXOS_DA_FICHA } }),
     listarModelos(empresaId),
   ]);
   // Sem modelos de encargos gravados (a empresa nunca abriu o Custo de pessoal), valem os do sistema, sem gravar nada

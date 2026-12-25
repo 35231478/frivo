@@ -30,6 +30,7 @@ import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
 import { hrefDocumentosVencendo, hrefRevisoes } from "@/lib/alertas/destinos-sino";
 import { ROTULO_PENDENCIA_RETORNO, urlConfirmarRetorno } from "@/lib/retornos/regras";
 import { ROTULO_PENDENCIA_DUPLICADAS, URL_DESPESAS_DUPLICADAS } from "@/lib/financeiro/despesas-duplicadas";
+import { hrefFolhaDoMes, ROTULO_PENDENCIA_FOLHA } from "@/lib/folha/destino";
 import { hrefReceitasSemNfse, ROTULO_PENDENCIA_SEM_NFSE } from "@/lib/financeiro/receitas-sem-nfse";
 
 /** R5: a lista das OS com orçamento a fazer (o filtro da lista de OS) */
@@ -38,7 +39,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "solicitacao" | "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse" | "rotina" | "exportacao";
+export type IconePendencia = "solicitacao" | "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse" | "rotina" | "exportacao" | "folha";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -142,6 +143,8 @@ export interface DadosPendencias {
     cadastrosAConferir?: number; cadastroAConferirEquipamentoId?: string | null;
     /** Retorno programado: a manutenção combinada chegando, a confirmar com o cliente (um só: ele) */
     retornosAConfirmar?: number; retornoAConfirmarId?: string | null;
+    /** Folha do mês sem gerar perto do dia do salário: o mês e os dias que faltam (nunca nome nem valor) */
+    folhaAGerar?: { competencia: string; dias: number };
   };
 }
 
@@ -565,6 +568,12 @@ export const PENDENCIAS = {
     area: "financeiro", rotulo: "Certificado digital vencendo", tom: "atencao", icone: "documento", escopo: "certificadoDigital",
     valor: (d) => { const n = d.foraDoNumero?.certificadoDigitalDias; return n != null && n >= 0 && n <= DIAS_AVISO_CERTIFICADO ? 1 : 0; },
     href: () => URL_DADOS_FISCAIS, detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoDigitalDias),
+  },
+  folhaAGerar: {
+    // Folha do mês: entra nos dias de aviso da empresa (Configurar a folha do mês) e sai quando as contas são geradas
+    area: "financeiro", rotulo: ROTULO_PENDENCIA_FOLHA, tom: "atencao", icone: "folha", escopo: "folha",
+    valor: (d) => (d.foraDoNumero?.folhaAGerar ? 1 : 0), href: (d) => hrefFolhaDoMes(d.foraDoNumero?.folhaAGerar?.competencia),
+    detalhe: (d) => { const f = d.foraDoNumero?.folhaAGerar; return f ? `salário vence ${textoDiasCertificado(f.dias)}` : null; },
   },
   contasReceberHoje: {
     area: "financeiro", rotulo: "Contas a receber vencendo hoje", tom: "acento", icone: "receber", escopo: "contasReceberHoje",
