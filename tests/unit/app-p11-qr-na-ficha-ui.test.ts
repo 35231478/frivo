@@ -84,13 +84,15 @@ let recusa: { status: number; erro: string } | null = null;
 let existe = true;
 /** A conexão que não responde (sinal fraco) */
 let pendurar = false;
+const presos: ((e: Error) => void)[] = [];
+const semResposta = () => new Promise<Response>((_, falha) => { presos.push(falha); });
 const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (!online) throw new TypeError("Failed to fetch");
   const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "content-type": "application/json" } });
   pedidos.push({ url, metodo: String(init?.method ?? "GET"), corpo: init?.body ? JSON.parse(String(init.body)) : null });
   if (url.startsWith("/api/tecnico/atividades/")) return json(retrato(decodeURIComponent(url.split("/").pop()!)));
   if (url === "/api/tecnico/equipamentos/eqA/qr" && init?.method === "POST") {
-    if (pendurar) return new Promise<Response>(() => {});
+    if (pendurar) return semResposta();
     if (recusa) return json({ erro: recusa.erro }, recusa.status);
     if (!existe && !JSON.parse(String(init.body)).criar) return json({ erro: "QR Code não reconhecido.", perguntar: true }, 404);
     qrNoServidor = { tokenPublico: "tok-novo-1", codigo: "QR-0077" };
@@ -98,7 +100,7 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   }
   if (url === "/api/tecnico/sync") {
     // Sinal fraco vale para o envio da fila também: com resposta na hora, a marca "a enviar" sumia antes de ser vista
-    if (pendurar) return new Promise<Response>(() => {});
+    if (pendurar) return semResposta();
     const { operacoes } = JSON.parse(String(init!.body));
     return json({ resultados: operacoes.map((o: any) => ({ id: o.id, ok: true, status: 200, dados: {} })) });
   }
@@ -119,7 +121,10 @@ beforeEach(async () => {
   motor = new MotorSync(banco, { fetch: fetchFalso as unknown as typeof fetch, online: () => online });
   window.history.replaceState(null, "", "/tecnico?ver=os&a=aA");
 });
-afterEach(() => {
+afterEach(async () => {
+  // O sinal cai e o envio da fila termina antes de o banco fechar: fechado no meio, o erro solto reprova o arquivo
+  online = false;
+  await act(async () => { for (const falha of presos.splice(0)) falha(new TypeError("Failed to fetch")); await motor.aguardar(); });
   if (root) act(() => root.unmount());
   caixa?.remove(); document.body.innerHTML = "";
   root = undefined as unknown as Root;
