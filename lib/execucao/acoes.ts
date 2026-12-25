@@ -43,6 +43,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { marcarItensAoConcluirUltima } from "@/lib/execucao/itens-ao-concluir";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciaDaResposta } from "@/lib/pmoc-ocorrencias-auto-server";
+import { erroDaAssinatura } from "@/lib/formularios/assinatura-resposta";
 import { fecharPausaAoConcluir } from "@/lib/pausas/servidor";
 import { PREFIXO_NAO_CONCLUIDA } from "@/lib/pausas/regras";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
@@ -292,8 +293,12 @@ function conferirResposta(tipo: string, d: { resposta?: string | null; arquivoUr
     const v = validarDataUrl(arquivoUrl, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
     if (!v.ok) return erro(400, v.erro);
     arquivoUrl = v.arquivo.conteudo;
+  } else if (arquivoUrl && tipo === "ASSINATURA" && /^data:/i.test(arquivoUrl)) {
+    // o desenho do quadro: só PNG de verdade, conferido pelos bytes e pelo tamanho
+    const falha = erroDaAssinatura(arquivoUrl);
+    if (falha) return erro(400, falha);
   } else if (arquivoUrl && (arquivoUrl.length > 300 || pareceEndereco(arquivoUrl))) {
-    // SEG-23: fora da FOTO, o campo guarda texto (a ASSINATURA manda o nome de quem assina); um endereço ali vira a
+    // SEG-23: fora daqui, o campo guarda texto (o app antigo manda só o nome de quem assina); um endereço ali vira a
     // imagem da assinatura no relatório do cliente, carregada de fora (rastreio)
     return erro(400, "Valor inválido para este campo. Confira o campo.");
   }

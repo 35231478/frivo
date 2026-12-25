@@ -18,6 +18,7 @@ import {
 import { podeSerNegativa, SinalDeMenos, trocarSinal } from "@/components/tecnico/sinal-de-menos";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { MAX_TEXTO_LONGO } from "@/lib/checklist/tipo";
+import { CampoAssinatura } from "@/components/os/campo-assinatura";
 
 /* ───────── Tipos (o JSON de GET .../execucao) ───────── */
 export interface ItemTela {
@@ -322,8 +323,7 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, semRotulo = f
       {c.tipo === "TEXTO_LONGO" && <Textarea rows={2} defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
       {c.tipo === "NUMERO" && <CampoNumero campo={c} valor={v} somenteLeitura={somenteLeitura} onSair={aoSair} />}
       {c.tipo === "DATA" && <InputData defaultValue={v} disabled={somenteLeitura} onChange={(v) => aoSair(v)} aria-label={c.label} />}
-      {c.tipo === "ASSINATURA" && <Input defaultValue={v} disabled={somenteLeitura} placeholder="Nome de quem assina" aria-label={c.label}
-        onBlur={(e) => { if (e.target.value !== v) onSalvar({ resposta: e.target.value, arquivoUrl: e.target.value }); }} />}
+      {c.tipo === "ASSINATURA" && <CampoAssinatura rotulo={c.label} valor={valor} somenteLeitura={somenteLeitura} onSalvar={onSalvar} />}
       {c.tipo === "SIM_NAO" && (
         <div className="flex flex-wrap gap-2">
           {respostasSimNao(c).map((op) => (

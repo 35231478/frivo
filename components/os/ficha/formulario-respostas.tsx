@@ -254,11 +254,11 @@ function Resposta({ p, r, edita, avaliado, onMudar, onAbrir }: {
             </li>
           ))}
         </ul>
-      ) : e?.de === "campo" && (e.tipo === "FOTO" || e.tipo === "MULTIPLAS_IMAGENS" || (e.tipo === "ASSINATURA" && arquivoNaTela(e, r)?.startsWith("data:image"))) ? (
-        <ImagensDaResposta p={p} e={e} r={r} edita={edita && e.tipo !== "ASSINATURA"} onMudar={onMudar} onAbrir={onAbrir} />
+      ) : e?.de === "campo" && (e.tipo === "FOTO" || e.tipo === "MULTIPLAS_IMAGENS") ? (
+        <ImagensDaResposta p={p} e={e} r={r} edita={edita} onMudar={onMudar} onAbrir={onAbrir} />
       ) : e?.de === "campo" && edita && (e.tipo === "TEXTO_CURTO" || e.tipo === "TEXTO_LONGO") ? (
         <TextoComContador valor={respostaNaTela(e, r) ?? ""} maximo={MAX_RESPOSTA} linhas={e.tipo === "TEXTO_CURTO" ? 1 : 3} rotulo={p.texto} onMudar={(v) => onMudar({ resposta: v })} />
-      ) : e?.de === "campo" && (edita || e.tipo === "DOCUMENTO") ? (
+      ) : e?.de === "campo" && (edita || e.tipo === "DOCUMENTO" || e.tipo === "ASSINATURA") ? (
         <CampoFormulario semRotulo somenteLeitura={!edita} valor={{ resposta: respostaNaTela(e, r), arquivoUrl: arquivoNaTela(e, r) }}
           campo={{ id: p.id, label: p.texto, tipo: e.tipo, obrigatorio: e.obrigatorio, ordem: 0, opcoes: e.opcoes, ativo: true }} onSalvar={onMudar} />
       ) : e?.de === "item" && edita && e.tipo === "MEDICAO" && !e.calculada ? (
