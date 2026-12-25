@@ -10,6 +10,7 @@ import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-ser
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { ExtratoView } from "@/components/financeiro/extrato-view";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export const metadata: Metadata = { title: "Extrato" };
 
@@ -29,7 +30,7 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
     extratoDaEmpresa(empresaId, sp, agora, undefined, { semFolha: semFolhaPara(u), marcasDepois: true }),
     saldosDaEmpresa(empresaId, agora),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
-    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId),
   ]);
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const total = e.visiveis.length;

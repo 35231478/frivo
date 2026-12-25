@@ -19,6 +19,8 @@ import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { juntarFolhaDosCentros } from "@/lib/financeiro/sigilo-folha";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { categoriasDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
+import { comCodigoNoNome } from "@/lib/financeiro/centros-custo";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export interface AnaliseCentrosDaEmpresa extends AnaliseCentros {
   periodo: PeriodoTela;
@@ -41,7 +43,7 @@ export function periodoDoRelatorioAnual(sp: ParamsUrl, agora: Date) {
 async function pedido(empresaId: string, sp: ParamsUrl, agora: Date, db: Db) {
   const { periodo, dias } = periodoDoRelatorioAnual(sp, agora);
   const [centros, plano] = await Promise.all([
-    db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId, db).then(comCodigoNoNome),
     categoriasDaEmpresa(empresaId, db),
   ]);
   const categorias = [...plano, ...categoriasDeRetencao(), ...categoriasDePerda()].filter((c) => !c.grupo);

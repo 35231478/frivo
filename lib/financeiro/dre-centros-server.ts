@@ -28,6 +28,8 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolhaDosCentros } from "@/lib/financeiro/sigilo-folha";
 import { montarLancamentosDoValor, type LancamentosDoValor } from "@/lib/relatorios/lancamentos-valor";
+import { comCodigoNoNome } from "@/lib/financeiro/centros-custo";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export interface DreCentrosDaEmpresa extends DreCentros {
   periodo: PeriodoTela;
@@ -128,7 +130,7 @@ async function fonteDreCentros(empresaId: string, sp: ParamsUrl, o: OpcoesDreCen
   const [{ movimentos: todos, comRateio }, estrutura, centros, folha] = await Promise.all([
     base === "caixa" ? movimentosDoCaixa(empresaId, dias, agora, db) : movimentosPorCentro(empresaId, periodo, agora, db),
     categoriasDaEmpresa(empresaId, db).then((plano) => estruturaDaDre(empresaId, base, plano, db)),
-    db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId, db).then(comCodigoNoNome),
     folhaOculta(empresaId, o.semFolha, db),
   ]);
   const movimentos = folha.size ? juntarFolhaDosCentros(todos as MovimentoComOrigem[], folha) : (todos as MovimentoComOrigem[]);

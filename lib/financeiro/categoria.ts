@@ -2,6 +2,8 @@
  * Categoria financeira de uma conta (a receber / a pagar) — Leva 5.1: o vínculo é o ID.
  * Puro (sem Prisma): usado pelas telas, pela exportação e pelos testes.
  */
+import { comCodigoNoNome, type CentroComCodigo } from "@/lib/financeiro/centros-custo";
+
 export interface CategoriaFinanceiraOpcao {
   id: string; nome: string; cor: string; ativo: boolean;
   /** Plano de categorias (PR 2): RECEITA, DESPESA ou vazio ("A classificar"); grupo só agrupa */
@@ -58,4 +60,4 @@ export function nomesDoFiltro(valor: string | undefined, lista: readonly { id: s
   return chaves.map((c) => nomeDaChave(c, lista, o.sem)).filter(Boolean).join(", ") || undefined;
 }
 export const nomesDeCategorias = (v: string | undefined, lista: readonly { id: string; nome: string }[]) => nomesDoFiltro(v, lista, { sem: "Sem categoria", varios: "categorias" });
-export const nomesDeCentros = (v: string | undefined, lista: readonly { id: string; nome: string }[]) => nomesDoFiltro(v, lista, { sem: "Sem centro de custo", varios: "centros" });
+export const nomesDeCentros = (v: string | undefined, lista: readonly CentroComCodigo[]) => nomesDoFiltro(v, comCodigoNoNome(lista), { sem: "Sem centro de custo", varios: "centros" });

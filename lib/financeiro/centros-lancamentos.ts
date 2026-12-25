@@ -14,6 +14,7 @@ import { FILTRO_BASE } from "@/lib/financeiro/analise-base";
 import type { Base } from "@/lib/relatorios/fontes";
 import { ROTULO_BASE } from "@/lib/relatorios/modelos";
 import { API_CENTROS, BASE_CENTROS, URL_CENTROS } from "@/lib/financeiro/centros-analise";
+import { comparadorDeCentros, type CentroComCodigo } from "@/lib/financeiro/centros-custo";
 
 export const TITULO_LANCAMENTOS_CENTROS = "Lançamentos por categoria e centro de custo";
 export const SUB_LANCAMENTOS_CENTROS = "Cada lançamento do período com a categoria e o centro de custo, dividido pelo rateio da conta.";
@@ -82,11 +83,11 @@ export const SEM_CATEGORIA = "__sem__";
 export function montarLancamentosCentros(p: {
   movimentos: readonly (MovimentoComOrigem & { categoria?: string | null })[];
   categorias: readonly { id: string; nome: string }[];
-  centros: readonly { id: string; nome: string }[];
+  centros: readonly CentroComCodigo[];
   tipo?: string | null;
 }): LancamentosCentros {
   const nomeCat = new Map(p.categorias.map((c) => [c.id, c.nome]));
-  const nomeCentro = new Map(p.centros.map((c) => [c.id, c.nome]));
+  const nomeCentro = new Map(p.centros.map((c) => [c.id, c.nome])), porCodigo = comparadorDeCentros(p.centros);
   const todas: LinhaLancamentoCentro[] = p.movimentos.filter((m) => cent(m.valor) !== 0).map((m, i) => {
     const o = m.origem;
     const centroId = m.centroCustoId && nomeCentro.has(m.centroCustoId) ? m.centroCustoId : null;
@@ -102,7 +103,7 @@ export function montarLancamentosCentros(p: {
   const tipo = tipoLancamentoDaUrl(p.tipo);
   const linhas = todas
     .filter((l) => !tipo || (tipo === "receitas") === (l.tipo === "ENTRADA"))
-    .sort((a, b) => Number(!a.centroId) - Number(!b.centroId) || compararTexto(a.centro, b.centro)
+    .sort((a, b) => Number(!a.centroId) - Number(!b.centroId) || porCodigo(a.centroId ?? "", b.centroId ?? "") || compararTexto(a.centro, b.centro)
       || compararTexto(a.categoria, b.categoria) || a.dia.localeCompare(b.dia) || compararTexto(a.descricao, b.descricao) || b.valor - a.valor);
 
   const g = new Map<string, GrupoLancamentos & { r: number; d: number }>();

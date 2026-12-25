@@ -22,6 +22,7 @@ import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 import { z } from "zod";
+import { gravarPadraoDoLigado, padraoParaGravar } from "@/lib/clientes/padrao-fornecedor-server";
 
 const unidadeInlineSchema = z.object({
   nome: z.string().min(1).transform(caixaEndereco),
@@ -118,13 +119,16 @@ export async function POST(req: NextRequest) {
   // Frente F, item 5: o perfil Fornecedor não é coluna do cliente (é o fornecedor ligado): sai do corpo antes do schema
   // Tela única (22/12): a etiqueta Cliente e o `fornecedorId` (o cadastro só de fornecedor que ganhou a etiqueta Cliente
   // no formulário: o cliente nasce ligado a ele) também vêm à parte
-  const { perfilFornecedor, perfilCliente, fornecedorId, marcadorIds: marcadoresPedidos, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
+  const { perfilFornecedor, perfilCliente, padraoFornecedor, fornecedorId, marcadorIds: marcadoresPedidos, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
   const idFornecedor = typeof fornecedorId === "string" && fornecedorId ? fornecedorId : null;
   if (perfilCliente === false && perfilFornecedor !== true && !idFornecedor) return erroNoCampo("perfis", MSG_UM_PERFIL);
   if (idFornecedor && !(await prisma.fornecedor.findFirst({ where: { id: idFornecedor, empresaId, clienteId: null }, select: { id: true } })))
     return NextResponse.json({ erro: "Fornecedor não encontrado. Atualize a página." }, { status: 404 });
   if (perfilFornecedor === true && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
     return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador." }, { status: 403 });
+  // O padrão das compras só acompanha a etiqueta Fornecedor, já conferida acima
+  const padrao = await padraoParaGravar(empresaId, perfilFornecedor === true ? padraoFornecedor : undefined);
+  if ("resposta" in padrao) return padrao.resposta;
   const parsed = clienteComUnidadesSchema.safeParse(body);
 
   if (!parsed.success) {
@@ -230,6 +234,7 @@ export async function POST(req: NextRequest) {
   await registrarAlteracaoClienteFora(cliente.id, "CRIADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, null, cliente);
   // Frente F, item 5: perfil Fornecedor marcado = liga ao fornecedor de mesmo CPF/CNPJ (sem criar repetido) ou cria
   let perfil = idFornecedor || perfilFornecedor === true ? await aplicarPerfilFornecedor(empresaId, cliente, true, prisma, idFornecedor ?? undefined) : null;
+  if (perfil && perfil.acao !== "recusado") await gravarPadraoDoLigado(empresaId, cliente.id, padrao.dados);
   // Veio de um cadastro só de fornecedor e a etiqueta Fornecedor foi desmarcada no formulário: liga e tira a etiqueta
   if (idFornecedor && perfilFornecedor === false && perfil?.acao !== "recusado") perfil = await aplicarPerfilFornecedor(empresaId, cliente, false);
   return NextResponse.json({ ...cliente, ...(perfil ? { perfilFornecedor: perfil, avisoPerfil: avisoDoPerfil(perfil) } : {}) }, { status: 201 });

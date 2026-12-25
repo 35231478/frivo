@@ -19,6 +19,7 @@ import { SEM_CENTRO_ID, SEM_CENTRO_ROTULO, type ColunaCentro } from "@/lib/finan
 import { rotuloMesMargem } from "@/lib/financeiro/margem";
 import { seriesDoGrafico, type SerieComCor } from "@/lib/relatorios/grafico-mensal";
 import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
+import { comparadorDeCentros } from "@/lib/financeiro/centros-custo";
 
 export const TITULO_CENTROS = "Análise por centros de custo";
 export const SUB_CENTROS = "As receitas, as despesas e o saldo de cada centro de custo no período, e o saldo de cada um mês a mês.";
@@ -75,6 +76,7 @@ export function montarAnaliseCentros(p: {
   const vale = (x: Soma) => x.r !== 0 || x.d !== 0 || x.s.aberto !== 0 || x.s.vencido !== 0 || x.s.baixado !== 0 || x.s.perda !== 0;
   const valores = (x: Soma): ValoresLinha => ({ ...fechar(x.r, x.d), situacao: situacaoEmReais(x.s) });
   const conhecidos = new Map(p.centros.map((c) => [c.id, c])), nomes = new Map(p.categorias?.map((c) => [c.id, c.nome]));
+  const porCodigo = comparadorDeCentros(p.centros);
   const idx = new Map(p.meses.map((m, i) => [m, i]));
   const total = zero(), porMes = p.meses.map(zero);
   const soma = new Map<string, Soma & { mes: Soma[]; categorias: Map<string, Soma & { id: string | null; nome: string }> }>();
@@ -94,7 +96,7 @@ export function montarAnaliseCentros(p: {
     saldoMes: s.mes.map((x) => reais(x.r - x.d)),
     categorias: [...s.categorias.values()].filter(vale).sort((a, b) => Number(!a.r) - Number(!b.r) || b.r - a.r || b.d - a.d || a.nome.localeCompare(b.nome, "pt-BR"))
       .map((c) => ({ id: c.id, nome: c.nome, ...valores(c) })),
-  })).sort((a, b) => (a.id === SEM_CENTRO_ID ? 1 : b.id === SEM_CENTRO_ID ? -1 : a.nome.localeCompare(b.nome, "pt-BR")));
+  })).sort((a, b) => (a.id === SEM_CENTRO_ID ? 1 : b.id === SEM_CENTRO_ID ? -1 : porCodigo(a.id, b.id) || a.nome.localeCompare(b.nome, "pt-BR")));
   return {
     linhas, total: fechar(total.r, total.d), situacao: situacaoEmReais(total.s),
     meses: p.meses.map((mes, i) => ({ mes, rotulo: rotuloMesMargem(mes), ...fechar(porMes[i].r, porMes[i].d) })),

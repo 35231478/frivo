@@ -24,6 +24,8 @@ import { CONTA_EM_BRANCO, ehCompraPrevista } from "@/lib/financeiro/extrato";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { PAGAR_NO_PREVISTO, RECEBER_NO_PREVISTO, anoDoFluxo, filtrosDasCategorias, lerVer, montarFluxoMensal, type FluxoMensal, type LancamentoMensal, type VerMensal } from "@/lib/financeiro/fluxo-mensal";
+import { comCodigoNoNome } from "@/lib/financeiro/centros-custo";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export interface FluxoDiarioDaEmpresa extends FluxoDiario {
   /** Quanto do previsto do mês vem de Pedidos de compra em aberto */
@@ -112,7 +114,7 @@ export async function fluxoMensalDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   const [{ extrato: e, realizados, previstos }, categorias, centrosDb] = await Promise.all([
     movimentosDoMensal(empresaId, ano, contasParam, agora, db),
     categoriasDaEmpresa(empresaId, db),
-    db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId, db).then(comCodigoNoNome),
   ]);
   // Ano que ainda não começou: o saldo do extrato em 31/12 já traz o que está em aberto; o realizado é o saldo de hoje
   const saldoAnteriorRealizado = ano > anoAtual ? await saldoDeHoje(empresaId, e.escolhidas, agora, db) : e.saldoAnterior;

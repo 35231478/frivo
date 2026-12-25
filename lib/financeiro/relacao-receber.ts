@@ -19,7 +19,7 @@ type SP = Record<string, string | undefined>;
 export interface NomesDoFiltro {
   clientes?: readonly { id: string; nome: string }[];
   categorias?: readonly { id: string; nome: string }[];
-  centros?: readonly { id: string; nome: string }[];
+  centros?: readonly { id: string; nome: string; codigo?: string | null }[];
   contas?: readonly { id: string; nome: string }[];
 }
 

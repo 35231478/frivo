@@ -8,6 +8,7 @@ import {
 import { enderecosIguais } from "@/lib/clientes/endereco-principal";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { rotuloDoCentro } from "@/lib/financeiro/centros-custo";
 
 const ICONE: Record<string, React.ReactNode> = {
   identificacao: <Building2 className="w-3.5 h-3.5" />,
@@ -15,6 +16,7 @@ const ICONE: Record<string, React.ReactNode> = {
   fiscal: <Receipt className="w-3.5 h-3.5" />,
   comercial: <DollarSign className="w-3.5 h-3.5" />,
   cobranca: <Wallet className="w-3.5 h-3.5" />,
+  fornecedor: <Wallet className="w-3.5 h-3.5" />,
 };
 
 /**
@@ -26,7 +28,11 @@ export interface ObraEntregueDaFicha { id: string; numero: string; titulo: strin
 
 const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
-export function FichaCliente({ cliente, layoutField = false }: {
+/** A categoria e o centro de custo que as compras do fornecedor já sugerem */
+export interface PadraoDaFicha { categoriaPadrao?: { nome: string } | null; centroCustoPadrao?: { nome: string; codigo?: string | null } | null }
+
+export function FichaCliente({ cliente, layoutField = false, padraoFornecedor }: {
+  padraoFornecedor?: PadraoDaFicha | null;
   cliente: ClienteDaFicha & { contatosCliente?: ContatoDaFicha[]; obrasEntregues?: ObraEntregueDaFicha[]; unidades?: EnderecoDaFicha[] };
   /** Na Geral igual ao Field, os contatos (coluna da direita) e as observações (Dados do cliente) já estão à vista */
   layoutField?: boolean;
@@ -38,6 +44,10 @@ export function FichaCliente({ cliente, layoutField = false }: {
   const topo = secoes.filter((x) => x.id === "identificacao" || x.id === "endereco");
   const resto = secoes.filter((x) => !topo.includes(x));
   const observacoes = cliente.observacoes?.trim();
+  const padrao = [
+    { rotulo: "Categoria padrão", valor: padraoFornecedor?.categoriaPadrao?.nome ?? "" },
+    { rotulo: "Centro de custo padrão", valor: padraoFornecedor?.centroCustoPadrao ? rotuloDoCentro(padraoFornecedor.centroCustoPadrao) : "" },
+  ].filter((l) => l.valor);
 
   return (
     <>
@@ -63,6 +73,8 @@ export function FichaCliente({ cliente, layoutField = false }: {
       </FormSection>}
 
       {resto.map((s) => <Secao key={s.id} id={s.id} titulo={s.titulo} linhas={s.linhas} />)}
+
+      {padrao.length > 0 && <Secao id="fornecedor" titulo="Padrão das compras" linhas={padrao} />}
 
       {!!cliente.obrasEntregues?.length && (
         <FormSection title="Obras entregues" icon={<ShieldCheck className="w-3.5 h-3.5" />}>

@@ -144,7 +144,7 @@ describe("o formulário", () => {
   it("só fornecedor: endereço, informações fiscais e contatos no formulário e no que grava; as seções do cliente não aparecem", async () => {
     semSair(); rotas["POST /api/cadastros-perfis/fornecedor"] = { status: 201, corpo: { id: "f1", href: "/clientes/fornecedor/f1" } };
     await montar({ perfilInicial: "fornecedor" });
-    expect(secoes()).toEqual(["geral", "adicionais", "fiscais", "endereco", "contatos", "observacoes"]);
+    expect(secoes()).toEqual(["geral", "adicionais", "fiscais", "endereco", "contatos", "padrao-fornecedor", "observacoes"]);
     expect($("[data-marcadores-os]")).toBeTruthy();
     await clicar($("[data-salvar-cliente]"));
     expect(erroDe("nomeFantasia")).toBe("Informe o nome fantasia.");
@@ -154,6 +154,20 @@ describe("o formulário", () => {
     await digitar($('input[name="endereco"]'), "Rua A");
     await clicar($("[data-salvar-cliente]"));
     expect(post()!.corpo).toMatchObject({ nome: "Peças", razaoSocial: "Peças Ltda", inscricaoEstadual: "123", endereco: "Rua A", tipoPessoa: "JURIDICA", contatos: [], marcadorIds: [] });
+  });
+
+  it("fornecedor: a categoria e o centro de custo padrão aparecem com o código, e no salvar vai só o que mudou", async () => {
+    semSair(); rotas["PUT /api/cadastros-perfis/fornecedor/f1"] = { corpo: { id: "f1" } };
+    rotas["GET /api/cadastros/centros-custo?ativo=todos"] = { corpo: [{ id: "c1", nome: "Frota", codigo: "10.01", ativo: true }, { id: "c2", nome: "Obras", codigo: "2.02", ativo: true }] };
+    rotas["GET /api/cadastros/categorias-financeiras?ativo=todos"] = { corpo: [{ id: "k1", nome: "Peças", tipo: "DESPESA", grupo: false, ativo: true }] };
+    await montar({ fornecedorAvulso: { id: "f1", nome: "Peças", documento: null, telefone: null, email: null, observacoes: null, perfilFornecedor: true, categoriaPadraoId: "k1", centroCustoPadraoId: "c1" } });
+    const campo = $("[data-padrao-fornecedor] [data-seletor-cadastro='centros-custo']")!;
+    expect(txt($("[data-padrao-fornecedor]"))).toContain("Peças");
+    expect(txt(campo)).toContain("10.01 Frota");
+    await clicar(campo.querySelector("button"));
+    await clicar(campo.querySelector("[data-opcao='c2']"));
+    await clicar($("[data-salvar-cliente]"));
+    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo.padraoFornecedor).toEqual({ centroCustoId: "c2" });
   });
 
   it("só fornecedor (editar): os contatos e os marcadores gravados aparecem, e no salvar vai só a lista em que a pessoa mexeu (#1762); desmarcar Cliente não esconde os do cadastro", async () => {

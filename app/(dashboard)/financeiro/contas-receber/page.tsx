@@ -26,6 +26,7 @@ import { contasDoFiltro } from "@/lib/listas/filtros";
 import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta, somaDoFiltroReceber } from "@/lib/financeiro/lista-receber-server";
 import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export const metadata: Metadata = { title: "Contas a receber" };
 
@@ -74,7 +75,7 @@ export default async function ContasReceberPage({
     // Quem cobra e a chave PIX, na mensagem de cobrança pelo WhatsApp
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
     // O filtro por centro de custo (acha a conta pelo centro dela ou de qualquer linha do rateio)
-    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId),
     // A conta que vem marcada ao informar o recebimento quando a conta não tem uma (pergunta 7)
     contaPadraoDaEmpresa(empresaId),
     // A Conta da barra (PR 6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)

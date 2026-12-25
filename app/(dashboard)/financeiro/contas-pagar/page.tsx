@@ -25,6 +25,7 @@ import { abasContasPagar } from "@/lib/financeiro/abas-contas-pagar";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { podeVerDadosPagamento, type DestinoPagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 /** Os quadros do que falta pagar: com um deles escolhido, a tela mostra a soma por conta bancária */
 const CARDS_EM_ABERTO = ["VENCIDO", "VENCE_HOJE", "A_VENCER"];
@@ -86,7 +87,7 @@ export default async function ContasPagarPage({
     // Todas (ativas e inativas): cor/nome das contas que já usam uma categoria inativa não somem
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true }, orderBy: { nome: "asc" } }),
     prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
-    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId),
     contaPadraoDaEmpresa(empresaId),
     // A Conta da barra (P6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),

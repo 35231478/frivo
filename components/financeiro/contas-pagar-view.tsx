@@ -63,6 +63,7 @@ import { APagarPorConta, type APagarNaConta } from "@/components/financeiro/a-pa
 import { CopiarPagamento } from "@/components/financeiro/copiar-pagamento";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { opcoesDeCentros } from "@/lib/financeiro/centros-custo";
 
 /** Rateio (P3): os nomes dos centros de custo das linhas, sem repetir (dois ou mais: a coluna mostra "2 centros") */
 const centrosDoRateio = (c: { rateio?: LinhaRateioView[] | null }) =>
@@ -110,7 +111,7 @@ export interface ContaPagarView {
   /** As colunas do Conta Azul e o clipe da linha */
   codigoReferencia?: string | null; origem?: OrigemPagar; anexos?: AnexoDaLinha[];
 }
-interface Opcao { id: string; nome: string; ativo: boolean }
+interface Opcao { id: string; nome: string; ativo: boolean; codigo?: string | null }
 
 type CardKey = "VENCIDO" | "VENCE_HOJE" | "A_VENCER" | "PAGO" | "TOTAL";
 const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
@@ -308,7 +309,7 @@ function ContasPagarCorpo({
     ) },
     { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", nomesDeCentros(filtros.centro, centros)), render: () => (
       <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
-        opcoes={comOValorAtual(centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` })), filtros.centro, nomesDeCentros(filtros.centro, centros))} />
+        opcoes={comOValorAtual(opcoesDeCentros(centros), filtros.centro, nomesDeCentros(filtros.centro, centros))} />
     ) },
     { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
     { id: "forma", label: "Forma de pagamento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de pagamento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (
