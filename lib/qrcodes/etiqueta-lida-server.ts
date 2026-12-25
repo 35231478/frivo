@@ -31,6 +31,7 @@ export function etiquetaDaEmpresa(empresaId: string, valorLido: string) {
  * por equipamento): null = o valor já está em uso (nesta ou em outra empresa) ou o equipamento ganhou etiqueta agora.
  */
 export async function criarEtiquetaLida(empresaId: string, equipamentoId: string, tokenPublico: string) {
+  // sem-empresa: o token é único no sistema todo; lê só se ele já existe, nunca de quem é nem de qual empresa
   if (await prisma.qrcode.count({ where: { tokenPublico } })) return null;
   try {
     return await comNumero(empresaId, "qrcode", (codigo, tx) => tx.qrcode.create({ data: { empresaId, codigo, equipamentoId, tokenPublico }, select: DADOS }));
@@ -60,7 +61,7 @@ export async function vincularEtiquetaLida(equipamentoId: string, valorLido: str
     q.tokenPublico === nova.token ? { ok: true, id: q.id, codigo: q.codigo, tokenPublico: q.tokenPublico, jaEra: true, nova: false } : recusa(400, MSG_EQUIPAMENTO_COM_QR);
   if (equip.qrcode) return comOutra(equip.qrcode);
   if (!criar) {
-    // Sem empresa de propósito: o token é único no sistema todo. Só a existência sai daqui, nunca de quem é
+    // sem-empresa: o token é único no sistema todo; lê só se ele já existe, nunca de quem é nem de qual empresa
     if (await prisma.qrcode.count({ where: { tokenPublico: nova.token } })) return recusa(400, MSG_QR_JA_VINCULADO);
     return { ...recusa(404, MSG_QR_NAO_RECONHECIDO), perguntar: true };
   }
