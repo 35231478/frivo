@@ -924,7 +924,7 @@ describe("formulário da equipe", () => {
 
   it("as instruções dos campos estão no ⓘ (nenhuma solta na tela)", async () => {
     await abrir(GERENCIA);
-    expect(dica("Veículos da equipe")).toBe("Marque todos os veículos que ficam com esta equipe.");
+    expect(dica("Veículos da equipe")).toBe("Marque todos os veículos que ficam com esta equipe. Nas OS dela entra o primeiro em uso, pela ordem da placa.");
     expect(txt($("[data-form-equipe]"))).not.toMatch(/Marque todos os veículos|Selecione…/);
     expect(fonte("components/forms/equipe-form.tsx")).not.toMatch(/hint=/);
   });
