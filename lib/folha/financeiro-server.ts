@@ -150,18 +150,23 @@ export interface TelaDaFolha {
 }
 
 /** A prévia do mês: fechado, pela foto dele; aberto, pela folha de agora, com a mesma conta da foto */
-export async function previaDaFolha(empresaId: string, competencia: string): Promise<TelaDaFolha> {
+export const previaDaFolha = async (empresaId: string, competencia: string): Promise<TelaDaFolha> => (await lerPrevia(empresaId, competencia)).tela;
+
+/** A prévia e do que ela saiu: a foto de cada pessoa, a folha de agora (só no mês aberto) e os vales */
+export async function lerPrevia(empresaId: string, competencia: string) {
   const [gravadas, { config, gravada }, lancadas, manuais, vales, mes] = await Promise.all([
     fotosDaFolha(empresaId, competencia), configDaFolha(empresaId), jaLancadas(empresaId, competencia), contasAMao(empresaId, competencia),
     valesAte(empresaId, competencia), situacaoDoMesDaEmpresa(empresaId, competencia),
   ]);
-  const fotos = gravadas.length ? gravadas : await lerFotos(empresaId, (await fotoDoMesAberto(empresaId, competencia)).fotos, prisma);
+  const aberto = gravadas.length ? null : await fotoDoMesAberto(empresaId, competencia);
+  const fotos = aberto ? await lerFotos(empresaId, aberto.fotos, prisma) : gravadas;
   const ids = Object.values(config.itens).flatMap((i) => (i.fornecedorId ? [i.fornecedorId] : []));
   const fornecedores = new Map((ids.length ? await prisma.fornecedor.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } }) : []).map((f) => [f.id, f.nome]));
-  return {
+  const tela: TelaDaFolha = {
     competencia, fechada: gravadas.length > 0, mesFechado: mes.fechado, configGravada: gravada,
     previa: montarPrevia({ competencia, fotos, config, fornecedores, lancadas, manuais, vales }),
   };
+  return { tela, fotos, linhas: aberto?.linhas ?? null, vales, config };
 }
 
 /** O que a folha do mês já tem no financeiro, para o aviso de refazer e de reabrir */

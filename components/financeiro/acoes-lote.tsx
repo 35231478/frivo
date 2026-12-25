@@ -166,6 +166,17 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
   );
 }
 
+/** A baixa em lote de Contas a pagar, aberta direto (Folha do mês › Informar pagamento) */
+export function BaixaEmLote({ contas, onFechar }: { contas: Extract<Lista, { tipo: "pagar" }>["contas"]; onFechar: (mudou: boolean) => void }) {
+  const mudou = useRef(false);
+  const lista = useMemo<Lista>(() => ({ tipo: "pagar", contas }), [contas]);
+  return (
+    <Modal aberto onFechar={() => onFechar(mudou.current)} titulo={`Informar pagamento — ${contas.length} ${unidade("pagar", contas.length)}`} folha>
+      <ExecucaoLote lista={lista} acao="baixar" contaPadraoId={null} onMudou={() => { mudou.current = true; }} onFechar={(m) => onFechar(m || mudou.current)} />
+    </Modal>
+  );
+}
+
 interface Resultado { feitas: { id: string; numero: string; detalhe: string }[]; ignoradas: { id: string; numero: string; motivo: string }[]; total: number }
 
 /** Download de cobrança: o PDF vira um arquivo baixado (o navegador não abre data: em aba nova) */

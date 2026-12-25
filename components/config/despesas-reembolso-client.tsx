@@ -102,7 +102,7 @@ export function DespesasReembolsoClient({ inicial, centros, hoje, podeEditar, fo
         {cfg.quando === "SALARIO" && folha && (
           <p className="text-sm text-ink" data-salario-da-folha>
             <span className="font-medium">Dia do salário:</span> {rotuloVencimento(folha)}, como na{" "}
-            {podeVerFolha ? <Link href="/financeiro/custo-pessoal/configurar-lancamento" className="font-medium text-primary-700 hover:underline">Folha no financeiro</Link> : "Folha no financeiro"}.
+            {podeVerFolha ? <Link href="/financeiro/folha-do-mes/configurar" className="font-medium text-primary-700 hover:underline">Folha do mês</Link> : "Folha do mês"}.
           </p>
         )}
         {cfg.quando === "SALARIO" && !folha && (

@@ -34,6 +34,7 @@ export const TELAS_BUSCA: TelaBusca[] = [
   { rotulo: "Nova receita", href: "/financeiro/contas-receber/nova", detalhe: FIN, termos: ["lançar receita", "nova cobrança"], modulo: "financeiro", acao: "contasReceber" },
   { rotulo: "Contas a pagar", href: "/financeiro/contas-pagar", detalhe: FIN, termos: ["despesas", "pagamento", "boletos a pagar"], modulo: "financeiro" },
   { rotulo: "Nova despesa", href: "/financeiro/contas-pagar/nova", detalhe: FIN, termos: ["lançar despesa"], modulo: "financeiro", acao: "fluxoCaixa" },
+  { rotulo: "Folha do mês", href: "/financeiro/folha-do-mes", detalhe: FIN, termos: ["folha de pagamento", "salário", "vale", "adiantamento de salário", "fechar folha", "custo de pessoal"], modulo: "financeiro", acao: "folha" },
   { rotulo: "Extrato de movimentações", href: "/financeiro/extrato", detalhe: FIN, termos: ["lançamentos", "movimentações", "transferência"], modulo: "financeiro", acao: "fluxoCaixa" },
   { rotulo: "Fluxo de caixa", href: "/financeiro/fluxo-caixa", detalhe: FIN, termos: ["caixa", "saldo diário"], modulo: "financeiro", acao: "fluxoCaixa" },
   { rotulo: "Visão de competência", href: "/financeiro/competencia", detalhe: FIN, termos: ["competência", "vendas do mês"], modulo: "financeiro", acao: "fluxoCaixa" },

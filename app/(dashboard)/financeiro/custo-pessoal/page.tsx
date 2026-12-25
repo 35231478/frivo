@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Dica } from "@/components/ui/dica";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
@@ -11,15 +10,13 @@ import { partesBR } from "@/lib/fuso";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { agrupar, evolucao, folhaAtual } from "@/lib/folha/server";
 import { AVISO_GESTAO, FUNCOES_CUSTO_HORA, REGIME_LABEL, competenciaDe, rotuloCompetencia } from "@/lib/folha/calculo";
-import { FecharMes } from "@/components/folha/fechar-mes";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { BuscaSimplesUrl, ConteudoUrl, ListaUrl } from "@/components/listagem/lista-url";
 import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { PainelDaLista } from "@/components/listagem/painel-lista";
-import { BotaoLancamentos } from "@/components/folha/botao-lancamentos";
 import { contagemColaboradores, filtrarFolha } from "@/lib/folha/lista";
 import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
-import { saldoDosLancamentos, valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
+import { hrefFolhaDoMes } from "@/lib/folha/mes";
 import { PLANILHA } from "@/lib/planilha";
 import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Percent, Settings2, Users, Wallet } from "lucide-react";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -27,7 +24,7 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 export const metadata: Metadata = { title: "Custo de pessoal" };
 
 // FIN-100: o aviso de "ferramenta de gestão" mora aqui, na (i) do título, e não numa faixa no meio da tela
-const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e horas extras, mais encargos e benefícios pelos percentuais de Encargos. Os dados vêm do cadastro do colaborador; a planilha importada preenche os mesmos campos. Os lançamentos do mês (hora extra, bônus e desconto) entram na conta de quem recebeu. \"Fechar mês\" guarda a foto do custo: reajuste depois não muda mês fechado, e os lançamentos dele travam. Em \"Fechar outro mês\", no menu ao lado, fecha um mês passado; mês futuro não fecha. "
+const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e horas extras, mais encargos e benefícios pelos percentuais de Encargos. Os dados vêm do cadastro do colaborador; a planilha importada preenche os mesmos campos. Os lançamentos do mês (hora extra, bônus e desconto) entram na conta de quem recebeu. Lançar, fechar o mês e gerar as contas a pagar ficam na Folha do mês. "
   + `${AVISO_GESTAO} Confira os percentuais de encargos com o contador.`;
 
 /**
@@ -82,12 +79,9 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
           <Link href="/financeiro/custo-pessoal/importar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="importar-planilha">
             <FileSpreadsheet className="w-4 h-4" /> Importar planilha
           </Link>
-          {historico.length > 0 && (
-            <Link href="/financeiro/custo-pessoal/lancar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="lancar-no-financeiro">
-              <Wallet className="w-4 h-4" /> Lançar no financeiro
-            </Link>
-          )}
-          <FecharMes competencia={competencia} rotulo={rotuloCompetencia(competencia, true)} jaFechado={fechadoAtual} semDados={semDadosNoMes} />
+          <Link href={hrefFolhaDoMes()} className="btn-primary inline-flex items-center gap-1.5 text-sm" data-acao="folha-do-mes">
+            <Wallet className="w-4 h-4" /> Folha do mês
+          </Link>
           <AtualizarRelatorio />
         </>} />
 
@@ -139,7 +133,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
           <p className="text-xs text-ink-muted">Meses fechados (foto mensal){!fechadoAtual && " · tracejado = mês atual ainda não fechado"}<span className="sm:hidden"> · valores em R$ mil</span></p>
         </div>
         {barras.length <= 1 && historico.length === 0 ? (
-          <p className="flex items-center gap-1 text-sm text-ink-muted mb-3">Nenhum mês fechado. Use “Fechar mês” para guardar o histórico. <Dica rotulo="Fechar mês" texto="Mudanças posteriores de salário ou encargos não alteram os meses já fechados." /></p>
+          <p className="text-sm text-ink-muted mb-3">Nenhum mês fechado.</p>
         ) : null}
         <div className="flex items-end gap-1.5 sm:gap-3 h-48 overflow-x-auto pb-1" role="list" aria-label="Custo total da folha por mês">
           {barras.map((b) => (
@@ -219,10 +213,6 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
                             Base {formatarMoeda(l.custo.base)} · Encargos {formatarMoeda(l.custo.encargos)} · Benefícios {formatarMoeda(l.custo.beneficios)}
                           </p>
                         )}
-                        <div className="mt-2">
-                          <BotaoLancamentos colaboradorId={l.id} nome={l.nome} valorHoraExtra={valorHoraExtraSugerido(l.custo)}
-                            quantidade={l.lancamentos.quantidade} saldo={saldoDosLancamentos(l.lancamentos)} compacto />
-                        </div>
                       </li>
                       ))}
                   </ul>
@@ -230,7 +220,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
             }
             colunas={[
               // A numeração (1, 2, 3…) da lista mostrada (anotação do dono, 30/11): coluna de serviço, sempre visível e presa
-              // com o nome ao rolar. FIN-102: colunas mais estreitas, para em 1366 caberem todas, até "Lançamentos". Tirar a
+              // com o nome ao rolar. FIN-102: colunas mais estreitas, para em 1366 caberem todas. Tirar a
               // numeração fica como proposta ao Edione (foi pedido dele).
               { id: "n", titulo: "Número da linha", semTitulo: true, fixa: true, largura: 44, alinhar: "direita" },
               { id: "nome", titulo: "Colaborador", minimo: 180, obrigatoria: true, classe: "truncate" },
@@ -244,7 +234,6 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
               { id: "descontos", titulo: "Descontos", alinhar: "direita", largura: 104, oculta: true },
               { id: "total", titulo: "Custo total", alinhar: "direita", largura: 120, obrigatoria: true },
               { id: "hora", titulo: "Custo-hora", alinhar: "direita", largura: 100, saiSemEspaco: 1 },
-              { id: "lancamentos", titulo: "Lançamentos", dica: "Lançamentos do mês: hora extra, bônus e desconto", largura: 120 },
             ]}
             linhas={naLista.map((l, i) => ({
               id: l.id,
@@ -268,8 +257,6 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
                   ? <span className="text-xs text-atencao-texto">Sem dados de folha</span>
                   : <span className={cn(PLANILHA.numero, "font-semibold text-ink")}>{formatarMoeda(l.custo.total)}</span>,
                 hora: <Num v={l.custo.custoHora} vazio={l.semDados} />,
-                lancamentos: <BotaoLancamentos colaboradorId={l.id} nome={l.nome} valorHoraExtra={valorHoraExtraSugerido(l.custo)}
-                  quantidade={l.lancamentos.quantidade} saldo={saldoDosLancamentos(l.lancamentos)} />,
               },
             }))}
           />

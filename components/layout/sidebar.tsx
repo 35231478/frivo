@@ -17,7 +17,7 @@ import { ROTAS_PAGINA_CONFIG, secoesVisiveis as secoesVisiveisConfig } from "@/l
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import { AlertTriangle, Stamp, ArrowLeftRight,
+import { HandCoins, AlertTriangle, Stamp, ArrowLeftRight,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
@@ -233,6 +233,8 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro", abas: [
         { href: "/financeiro/despesas-campo", modulo: "financeiro" },
       ] },
+      // O fechamento da folha e as contas dela (a análise é o Custo de pessoal, em Relatórios): só com a permissão da folha
+      { href: "/financeiro/folha-do-mes", icone: HandCoins, label: "Folha do mês", modulo: "financeiro", acao: "folha" },
       { href: "/financeiro/extrato", icone: ScrollText, label: "Extrato de movimentações", modulo: "financeiro", acao: "fluxoCaixa" },
       // auditoria 05/12, N3: a mesma ação que a página exige (fluxo-caixa/page.tsx)
       { href: "/financeiro/fluxo-caixa", icone: TrendingUp, label: "Fluxo de caixa", modulo: "financeiro", acao: "fluxoCaixa" },

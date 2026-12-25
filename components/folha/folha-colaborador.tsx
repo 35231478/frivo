@@ -1,8 +1,8 @@
 "use client";
 
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AlertCircle, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,8 @@ import {
   ADICIONAIS, ADICIONAL_LABEL, AVISO_GESTAO, REGIMES, REGIME_LABEL, calcularCusto, horasDoMes,
   type Adicional, type ItemEncargo, type Regime,
 } from "@/lib/folha/calculo";
+import { BENEFICIOS, DEFINICAO, PAGO_EM, ROTULO_PAGO_EM, type Beneficio, type PagoEm } from "@/lib/folha/financeiro";
+import { ehProLabore, MAX_ITENS_FIXOS } from "@/lib/folha/itens-fixos";
 import { horasAutomaticas } from "@/lib/folha/horas-mes";
 import { nomeModelo } from "@/lib/folha/nome-modelo";
 import { lerValor } from "@/lib/folha/validacao";
@@ -35,10 +37,16 @@ type Modelo = { id: string; nome: string; regime: Regime; padrao: boolean; ativo
 const CAMPOS_VALOR = ["salario", "valorDiaria", "diasMes", "horasMes", "adicionalPercent", "adicionalValor", "horasExtrasValor",
   "valeTransporte", "valeAlimentacao", "planoSaude", "outrosBeneficios", "descontos"] as const;
 type CampoValor = (typeof CAMPOS_VALOR)[number];
+/** O campo da ficha de cada benefício */
+const CAMPO_DA_FICHA = { VT: "valeTransporte", VA: "valeAlimentacao", PLANO: "planoSaude", OUTROS_BENEFICIOS: "outrosBeneficios" } as const satisfies Record<Beneficio, CampoValor>;
+
+/** Uma linha dos itens fixos: `id` nulo é a nova; `comEncargos` nunca vale no pró-labore */
+type ItemFixo = { id: string | null; nome: string; valor: string; categoriaId: string; comEncargos: boolean };
 
 type Estado = Record<CampoValor, string> & {
   regime: Regime; adicionalTipo: Adicional; descontaVt: boolean; modeloEncargosId: string;
   descontosDescricao: string; observacoes: string;
+  itensFixos: ItemFixo[]; beneficiosPagoEm: Partial<Record<Beneficio, PagoEm>>;
 };
 
 /**
@@ -58,6 +66,9 @@ const paraGravar = (e: Estado) => ({
   regime: e.regime, adicionalTipo: e.adicionalTipo, descontaVt: e.descontaVt,
   modeloEncargosId: e.modeloEncargosId || null,
   descontosDescricao: e.descontosDescricao || null, observacoes: e.observacoes || null,
+  // A linha nova em branco não é item
+  itensFixos: e.itensFixos.filter((i) => i.id || i.nome.trim() || i.valor.trim()).map((i) => ({ id: i.id, nome: i.nome.trim(), valor: valorNum(i.valor), categoriaId: i.categoriaId || null, comEncargos: i.comEncargos })),
+  beneficiosPagoEm: e.beneficiosPagoEm,
 });
 
 /** `rodape`: na página própria (tela cheia), as ações antes do Salvar; sem ele, dentro da ficha do colaborador, o Salvar fica no fim */
@@ -70,13 +81,17 @@ export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: str
 
   // A ficha como abriu: o servidor confere se outra pessoa mudou enquanto isso
   const [aberta, setAberta] = useState<Estado | null>(null);
+  const [doCadastro, setDoCadastro] = useState<{ categorias: { id: string; nome: string }[]; pagoEm: Partial<Record<Beneficio, PagoEm>> }>({ categorias: [], pagoEm: {} });
   function aplicar(d: any) {
     const f = d.folha;
     setModelos(d.modelos);
+    setDoCadastro({ categorias: d.categorias ?? [], pagoEm: d.pagoEmEmpresa ?? {} });
     const ficha: Estado = {
       ...Object.fromEntries(CAMPOS_VALOR.map((c) => [c, paraTexto(f[c])])) as Record<CampoValor, string>,
       regime: f.regime, adicionalTipo: f.adicionalTipo, descontaVt: f.descontaVt,
       modeloEncargosId: f.modeloEncargosId ?? "", descontosDescricao: f.descontosDescricao ?? "", observacoes: f.observacoes ?? "",
+      itensFixos: (f.itensFixos ?? []).map((i: { id: string; nome: string; valor: number; categoriaId: string | null; comEncargos: boolean }) => ({ ...i, valor: paraTexto(i.valor), categoriaId: i.categoriaId ?? "" })),
+      beneficiosPagoEm: f.beneficiosPagoEm ?? {},
     };
     setE(ficha); setAberta(ficha);
   }
@@ -114,7 +129,8 @@ export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: str
   const custo = useMemo(() => {
     if (!e) return null;
     const v = Object.fromEntries(CAMPOS_VALOR.map((c) => [c, valorNum(e[c])]));
-    return calcularCusto({ ...v, regime: e.regime, adicionalTipo: e.adicionalTipo, descontaVt: e.descontaVt }, modelo?.itens ?? []);
+    return calcularCusto({ ...v, regime: e.regime, adicionalTipo: e.adicionalTipo, descontaVt: e.descontaVt,
+      itensFixos: e.itensFixos.map((i) => ({ valor: valorNum(i.valor) ?? 0, comEncargos: i.comEncargos && !ehProLabore(i.nome) })) }, modelo?.itens ?? []);
   }, [e, modelo]);
 
   async function salvar() {
@@ -123,6 +139,7 @@ export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: str
     for (const c of CAMPOS_VALOR) {
       if (e[c].trim() && Number.isNaN(lerValor(e[c]))) { setErro("Confira os valores: use números como 3200,00."); return; }
     }
+    if (paraGravar(e).itensFixos.some((i) => !i.nome || !i.valor || i.valor <= 0)) { setErro("Item fixo: informe o nome e o valor."); return; }
     setSalvando(true);
     try {
       const r = await gravarConferindoMudanca(`/api/folha/colaboradores/${colaboradorId}`, { ...paraGravar(e), ...(aberta && { antes: paraGravar(aberta) }) });
@@ -152,6 +169,16 @@ export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: str
         <Input inputMode="decimal" value={e[k]} onChange={(ev) => (k === "diasMes" ? setComHoras({ diasMes: ev.target.value }) : set(k, ev.target.value))} placeholder={opts.placeholder ?? "0,00"}
           aria-label={rotulo} data-campo={k} className={opts.prefixo ? "pl-9" : undefined} />
       </div>
+    </FormField>
+  );
+  const mudarItem = (n: number, p: Partial<ItemFixo>) => set("itensFixos", e.itensFixos.map((i, k) => (k === n ? { ...i, ...p } : i)));
+  const pagoEm = (b: Beneficio) => (
+    <FormField label={`${DEFINICAO[b].rotulo}: pago em`}>
+      <Select value={e.beneficiosPagoEm[b] ?? ""} data-pago-em={b}
+        onChange={(ev) => { const { [b]: _, ...resto } = e.beneficiosPagoEm; set("beneficiosPagoEm", ev.target.value ? { ...resto, [b]: ev.target.value as PagoEm } : resto); }}>
+        <option value="">Padrão da empresa: {ROTULO_PAGO_EM[doCadastro.pagoEm[b] ?? "CARTAO"]}</option>
+        {PAGO_EM.map((x) => <option key={x} value={x}>{ROTULO_PAGO_EM[x]}</option>)}
+      </Select>
     </FormField>
   );
   const linhaResumo = (rotulo: string, valor: number, sinal: "+" | "−" = "+", destaque = false) => (
@@ -214,6 +241,34 @@ export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: str
             <FormGrid>{campo("horasExtrasValor", "Horas extras (estimativa mensal)", { prefixo: "R$" })}</FormGrid>
           </FormSection>
 
+          <FormSection title="Itens fixos">
+            <div className="space-y-3" data-itens-fixos>
+              {e.itensFixos.map((i, n) => (
+                <div key={i.id ?? `novo-${n}`} className="grid grid-cols-[1fr_auto] gap-3 rounded-lg border border-surface-border p-3 sm:grid-cols-[1fr_9rem_1fr_auto] sm:items-end" data-item-fixo={n}>
+                  <FormField label="Nome" className="max-sm:col-span-2"><Input value={i.nome} maxLength={60} placeholder="Assiduidade" onChange={(ev) => mudarItem(n, { nome: ev.target.value })} /></FormField>
+                  <FormField label="Valor (R$)" className="max-sm:col-span-2"><Input inputMode="decimal" value={i.valor} placeholder="0,00" onChange={(ev) => mudarItem(n, { valor: ev.target.value })} /></FormField>
+                  <FormField label="Categoria" className="max-sm:col-span-2">
+                    <Select value={i.categoriaId} onChange={(ev) => mudarItem(n, { categoriaId: ev.target.value })}>
+                      <option value="">A do salário</option>
+                      {doCadastro.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                    </Select>
+                  </FormField>
+                  <button type="button" onClick={() => set("itensFixos", e.itensFixos.filter((_, k) => k !== n))} aria-label={`Tirar ${i.nome || "o item"}`} className="rounded-lg p-2 text-ink-muted hover:bg-surface-alt hover:text-atrasado max-sm:order-last"><Trash2 className="h-4 w-4" /></button>
+                  {!ehProLabore(i.nome) && (
+                    <label className="flex items-center gap-2 text-sm text-ink sm:col-span-4">
+                      <input type="checkbox" checked={i.comEncargos} onChange={(ev) => mudarItem(n, { comEncargos: ev.target.checked })} className="w-4 h-4 rounded border-surface-border text-primary-600" />
+                      Entra na conta dos encargos
+                    </label>
+                  )}
+                </div>
+              ))}
+              {e.itensFixos.length < MAX_ITENS_FIXOS && (
+                <button type="button" onClick={() => set("itensFixos", [...e.itensFixos, { id: null, nome: "", valor: "", categoriaId: "", comEncargos: false }])}
+                  className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline" data-novo-item-fixo><Plus className="h-4 w-4" aria-hidden /> Item fixo</button>
+              )}
+            </div>
+          </FormSection>
+
           <FormSection title="Benefícios (custo mensal da empresa)">
             <FormGrid>
               {campo("valeTransporte", "Vale-transporte", { prefixo: "R$" })}
@@ -221,6 +276,7 @@ export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: str
               {campo("planoSaude", "Plano de saúde", { prefixo: "R$" })}
               {campo("outrosBeneficios", "Outros benefícios", { prefixo: "R$" })}
             </FormGrid>
+            {BENEFICIOS.some((b) => valorNum(e[CAMPO_DA_FICHA[b]])) && <FormGrid>{BENEFICIOS.filter((b) => valorNum(e[CAMPO_DA_FICHA[b]])).map((b) => <Fragment key={b}>{pagoEm(b)}</Fragment>)}</FormGrid>}
             {e.regime === "CLT" && (
               <label className="flex items-center gap-2 text-sm text-ink">
                 <input type="checkbox" checked={e.descontaVt} onChange={(ev) => set("descontaVt", ev.target.checked)}
@@ -250,6 +306,7 @@ export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: str
           {linhaResumo(diarista ? "Base (diárias)" : "Salário/base", custo.base)}
           {custo.adicional > 0 && linhaResumo(ADICIONAL_LABEL[e.adicionalTipo], custo.adicional)}
           {custo.horasExtras > 0 && linhaResumo("Horas extras", custo.horasExtras)}
+          {custo.fixos > 0 && linhaResumo("Itens fixos", custo.fixos)}
           {linhaResumo(`Encargos (${custo.percentualEncargos.toLocaleString("pt-BR")}%)`, custo.encargos)}
           {linhaResumo("Benefícios", custo.beneficios)}
           {custo.descontos > 0 && linhaResumo(custo.descontoVt > 0 ? "Descontos (inclui 6% VT)" : "Descontos", custo.descontos, "−")}

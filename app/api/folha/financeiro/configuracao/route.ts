@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { respostaRefEmpresa } from "@/lib/ref-empresa";
-import { DESTINOS_ENCARGO, DIAS_AVISO_PADRAO, ITENS_FOLHA, PAGO_EM, type ConfigFolha, type ItemFolha } from "@/lib/folha/financeiro";
+import { DESTINOS_ENCARGO, DIAS_AVISO_PADRAO, MAX_DIAS_AVISO, ITENS_FOLHA, PAGO_EM, type ConfigFolha, type ItemFolha } from "@/lib/folha/financeiro";
 import { configDaFolha, salvarConfigDaFolha } from "@/lib/folha/financeiro-server";
 
 /** Folha no financeiro: o que vira conta, com categoria, centro, fornecedor e vencimento. Financeiro › Custo de pessoal */
@@ -18,7 +18,7 @@ const corpoSchema = z.object({
   itens: z.object(Object.fromEntries(ITENS_FOLHA.map((i) => [i, itemSchema])) as Record<ItemFolha, typeof itemSchema>).strict(),
   categoriaHoraExtraId: ID, categoriaBonusId: ID,
   encargos: z.record(z.string().max(120), z.enum(DESTINOS_ENCARGO)),
-  diasAviso: z.number().int().min(0, "Escolha de 0 a 15 dias.").max(15, "Escolha de 0 a 15 dias.").default(DIAS_AVISO_PADRAO),
+  diasAviso: z.number().int().min(0, "Escolha de 0 a 15 dias.").max(MAX_DIAS_AVISO, "Escolha de 0 a 15 dias.").default(DIAS_AVISO_PADRAO),
 }).strict();
 
 export async function PUT(req: NextRequest) {

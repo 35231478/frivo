@@ -630,8 +630,8 @@ describe("Configurações: Quando reembolsar e a política", () => {
     const abrir = (podeVerFolha: boolean) => montar(createElement(DespesasReembolsoClient, { inicial: REEMBOLSO_PADRAO, centros: [], hoje: HOJE, podeEditar: true, folha, podeVerFolha }));
     await abrir(true);
     expect($("[data-campos-salario]")).toBeNull();
-    expect(texto($("[data-salario-da-folha]"))).toBe("Dia do salário: Dia 20 do mês seguinte, como na Folha no financeiro.");
-    expect($("[data-salario-da-folha] a")!.getAttribute("href")).toBe("/financeiro/custo-pessoal/configurar-lancamento");
+    expect(texto($("[data-salario-da-folha]"))).toBe("Dia do salário: Dia 20 do mês seguinte, como na Folha do mês.");
+    expect($("[data-salario-da-folha] a")!.getAttribute("href")).toBe("/financeiro/folha-do-mes/configurar");
     expect(texto($("[data-previa-quando]"))).toBe(`Junto com o salário: Dia 20 do mês seguinte. Aprovado hoje: reembolso em ${dmA(diaDoReembolso(REEMBOLSO_PADRAO, HOJE, folha))}.`);
     await act(async () => { root!.unmount(); }); caixa!.remove();
     await abrir(false);

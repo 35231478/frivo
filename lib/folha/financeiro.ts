@@ -69,6 +69,9 @@ export const itemDoRegime = (r: Regime): ItemFolha => (r === "PJ" ? "PJ" : r ===
 /** O valor individual e as guias seguem o sigilo da folha; o benefício do conjunto, não */
 export const linhaSigilosa = (l: { item: ItemFolha; colaboradorId: string | null }) => DEFINICAO[l.item].grupo !== "BENEFICIOS" || !!l.colaboradorId;
 
+/** A conta do salário (ou da remuneração) de alguém */
+export const linhaDePessoa = (l: { item: ItemFolha; colaboradorId: string | null }) => DEFINICAO[l.item].grupo === "PESSOAS" && !!l.colaboradorId;
+
 /* ───────── Benefício: cartão ou direto ───────── */
 
 export const BENEFICIOS = ["VT", "VA", "PLANO", "OUTROS_BENEFICIOS"] as const;
@@ -120,6 +123,7 @@ export interface ConfigFolha {
   diasAviso: number;
 }
 export const DIAS_AVISO_PADRAO = 3;
+export const MAX_DIAS_AVISO = 15;
 export interface CategoriaBasica { id: string; nome: string; tipo?: string | null; grupo?: boolean; ativo?: boolean }
 
 /** No Simples (Anexo III, o da instalação e manutenção) o INSS patronal já está no DAS */

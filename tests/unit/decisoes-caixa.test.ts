@@ -147,7 +147,7 @@ describe("D13: fechar mês do custo de pessoal", () => {
     for (const c of ["12/2026", "2026-13", "2026-00", "1999-12", "abc"]) expect(motivoNaoFecharMes(c, ATUAL), c).toBe(MSG_COMPETENCIA_INVALIDA);
   });
   it("a tela usa a regra; a rota (intocada) faz a mesma conta com as mesmas frases", () => {
-    expect(ler("components/folha/fechar-mes.tsx")).toContain("motivoNaoFecharMes(competencia, atual)");
+    expect(ler("app/(dashboard)/financeiro/folha-do-mes/page.tsx")).toContain("motivoNaoFecharMes(pedido, competenciaAtual())");
     const rota = ler("app/api/folha/fechar-mes/route.ts");
     expect(rota).toContain(`refine(competenciaValida, "${MSG_COMPETENCIA_INVALIDA}")`);
     expect(rota).toContain(`if (parsed.data.competencia > competenciaDe(ano, mes)) return NextResponse.json({ erro: "${MSG_MES_FUTURO}" }`);

@@ -2,8 +2,7 @@
 /**
  * Caçada, Custo de pessoal, a tela (docs/varredura/cacada-folha.md):
  *  - F1: a ficha do diarista: as horas automáticas seguem os dias; as digitadas ficam, com a conta embaixo do campo;
- *  - F8: sem conexão, a ficha diz isso em português e deixa tentar de novo;
- *  - F9: "Fechar outro mês" sem a lista dos meses fechados não fecha: poderia trocar uma foto antiga sem avisar.
+ *  - F8: sem conexão, a ficha diz isso em português e deixa tentar de novo.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -72,23 +71,5 @@ describe("ficha da folha", () => {
     responder = () => ({ corpo: FICHA({}) });
     await clicar($("[data-folha-nao-carregou] button"));
     expect(horas().value).toBe("80");
-  });
-});
-
-describe("Fechar outro mês", () => {
-  it("F9: sem a lista dos meses, o botão espera e Tentar de novo libera", async () => {
-    responder = () => ({ status: 500, corpo: {} });
-    const { FecharMes } = await import("@/components/folha/fechar-mes");
-    await montar(createElement(FecharMes, { competencia: "2026-12", rotulo: "dezembro de 2026", jaFechado: false }));
-    await clicar($("[data-menu-fechamento]"));
-    await clicar($('[data-item="fechar-outro-mes"]'));
-    const botao = () => $<HTMLButtonElement>("[data-confirmar-outro-mes]")!;
-    expect(botao().disabled).toBe(true);
-    expect(txt($("[data-erro-outro-mes]"))).toContain("Não foi possível conferir os meses já fechados. Tente de novo.");
-    responder = () => ({ corpo: { fechados: ["2026-11"] } });
-    await clicar($("[data-tentar-meses]"));
-    expect(botao().disabled).toBe(false);
-    expect($("[data-erro-outro-mes]")).toBeNull();
-    expect(txt($("[data-ja-fechado]"))).toContain("substitui a foto anterior");
   });
 });

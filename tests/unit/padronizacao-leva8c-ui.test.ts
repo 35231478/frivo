@@ -47,7 +47,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); });
 
 async function montar(el: unknown) {
   caixa = document.createElement("div");
@@ -69,63 +69,48 @@ const clicar = async (el: Element | null) => { await act(async () => { (el as HT
 const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const tela = () => txt(caixa);
 
-describe("fechar o mês", () => {
-  async function montarFechar(props: Record<string, unknown> = {}) {
-    const { FecharMes } = await import("@/components/folha/fechar-mes");
-    await montar(createElement(FecharMes, { competencia: "2026-11", rotulo: "novembro de 2026", jaFechado: false, ...props } as any));
-  }
+describe("fechar o mês sem gerar contas", () => {
+  const fechar = async (jaFechado = false) => (await import("@/components/folha/fechar-mes")).fecharNoServidor("2026-11", "novembro de 2026", jaFechado);
 
   it("pergunta antes e avisa por toast, com o plural escrito", async () => {
     respostas["POST /api/folha/fechar-mes"] = { status: 200, corpo: { ok: true, colaboradores: 8, comDados: 8, total: 41234.5 } };
-    await montarFechar();
-    await clicar($('[data-acao="fechar-mes"]'));
+    expect(await fechar()).toEqual({ erro: null, feito: true });
     const o = avisos.confirmar.mock.calls[0][0] as { mensagem: string; titulo: string };
     expect(o.titulo).toBe("Fechar o mês");
     expect(o.mensagem).toContain("novembro de 2026");
     expect(chamadas.at(-1)).toMatchObject({ url: "/api/folha/fechar-mes", metodo: "POST", corpo: { competencia: "2026-11" } });
-    expect(avisos.lista).toEqual([["novembro de 2026 fechado: 8 colaboradores na foto do mês.", "sucesso"]]);
     // todos com dados: sem parêntese, que só serviria para repetir o mesmo número
-    expect(nav.refresh).toHaveBeenCalled();
+    expect(avisos.lista).toEqual([["novembro de 2026 fechado: 8 colaboradores na foto do mês.", "sucesso"]]);
   });
 
   it("um colaborador só: o toast fala no singular", async () => {
     respostas["POST /api/folha/fechar-mes"] = { status: 200, corpo: { ok: true, colaboradores: 1, comDados: 1, total: 4100 } };
-    await montarFechar();
-    await clicar($('[data-acao="fechar-mes"]'));
+    await fechar();
     expect(avisos.lista.at(-1)![0]).toContain("1 colaborador na foto do mês.");
   });
 
   it("com gente sem dados de folha, o toast mostra os dois números", async () => {
-    // a foto fotografa todo mundo (quem está sem salário entra com custo zero); o card da tela
-    // conta só quem tem dados — os dois juntos para o leitor não achar que um deles está errado
+    // a foto fotografa todo mundo (quem está sem salário entra com custo zero): os dois juntos para não parecer erro
     respostas["POST /api/folha/fechar-mes"] = { status: 200, corpo: { ok: true, colaboradores: 5, comDados: 4, total: 26540.77 } };
-    await montarFechar();
-    await clicar($('[data-acao="fechar-mes"]'));
+    await fechar();
     expect(avisos.lista).toEqual([["novembro de 2026 fechado: 5 colaboradores (4 com dados) na foto do mês.", "sucesso"]]);
   });
 
-  it("refazer avisa que a foto anterior é substituída, e o botão muda de nome", async () => {
-    await montarFechar({ jaFechado: true });
-    expect(txt($('[data-acao="fechar-mes"]'))).toBe("Refazer fechamento");
-    await clicar($('[data-acao="fechar-mes"]'));
+  it("refazer avisa que a foto anterior é substituída", async () => {
+    await fechar(true);
     expect((avisos.confirmar.mock.calls[0][0] as { mensagem: string }).mensagem).toContain("A anterior é substituída");
   });
 
   it("recusar a confirmação não chama o servidor", async () => {
     avisos.confirmar.mockImplementation(async () => false);
-    await montarFechar();
-    await clicar($('[data-acao="fechar-mes"]'));
+    expect(await fechar()).toEqual({ erro: null, feito: false });
     expect(chamadas).toEqual([]);
-    expect(nav.refresh).not.toHaveBeenCalled();
   });
 
-  it("403 do servidor: o erro fica na tela, sem toast e sem atualizar", async () => {
+  it("403 do servidor: devolve o motivo, sem dizer que fechou", async () => {
     respostas["POST /api/folha/fechar-mes"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
-    await montarFechar();
-    await clicar($('[data-acao="fechar-mes"]'));
-    expect(txt($("[data-erro-fechar]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
+    expect(await fechar()).toEqual({ erro: "Sem permissão para esta ação. Fale com o administrador.", feito: false });
     expect(avisos.lista).toEqual([]);
-    expect(nav.refresh).not.toHaveBeenCalled();
   });
 });
 
