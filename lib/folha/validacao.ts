@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { ADICIONAIS, REGIMES } from "@/lib/folha/calculo";
+import { PAGO_EM } from "@/lib/folha/financeiro";
+import { MAX_ITENS_FIXOS } from "@/lib/folha/itens-fixos";
 
 /** Valor em R$: vazio/null → null; aceita número ou texto ("1.234,56", "R$ 2.500"). */
 export function lerValor(v: unknown): number | null | typeof NaN {
@@ -19,6 +21,15 @@ const valor = (max: number, msg: string) =>
 const inteiro = (min: number, max: number, msg: string) =>
   z.preprocess((v) => { const x = lerValor(v); return x == null || Number.isNaN(x) ? x : Math.round(x); },
     z.number({ invalid_type_error: msg }).int().min(min, msg).max(max, msg).nullable()).optional();
+
+const itemFixoSchema = z.object({
+  id: z.string().max(40).optional().nullable(),
+  nome: z.string().trim().min(1, "Informe o nome do item fixo.").max(60, "Nome do item fixo com até 60 caracteres."),
+  valor: z.preprocess(lerValor, z.number({ invalid_type_error: "Informe o valor do item fixo.", required_error: "Informe o valor do item fixo." }).positive("Informe o valor do item fixo.").max(1_000_000, "Valor do item fixo inválido. Confira o campo.")),
+  categoriaId: z.string().max(40).optional().nullable(),
+  comEncargos: z.boolean().default(true),
+}).strict();
+const pagoEm = z.enum(PAGO_EM).optional();
 
 /** Seção "Dados financeiros / Folha" do colaborador (PUT /api/folha/colaboradores/[id]). */
 export const folhaColaboradorSchema = z.object({
@@ -40,6 +51,10 @@ export const folhaColaboradorSchema = z.object({
   descontosDescricao: z.string().trim().max(200).optional().nullable(),
   modeloEncargosId: z.string().max(40).optional().nullable(),
   observacoes: z.string().trim().max(1000).optional().nullable(),
+  /** Sem a lista, os itens fixos ficam como estão */
+  itensFixos: z.array(itemFixoSchema).max(MAX_ITENS_FIXOS, `Até ${MAX_ITENS_FIXOS} itens fixos.`).optional(),
+  /** A exceção do colaborador, por benefício; vazio = o padrão da empresa */
+  beneficiosPagoEm: z.object({ VT: pagoEm, VA: pagoEm, PLANO: pagoEm, OUTROS_BENEFICIOS: pagoEm }).strict().optional().nullable(),
 }).strict();
 
 export type FolhaColaboradorInput = z.infer<typeof folhaColaboradorSchema>;

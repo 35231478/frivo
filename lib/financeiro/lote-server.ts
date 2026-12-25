@@ -20,6 +20,7 @@ import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original
 import {
   chaveDoVencimento, datasNovas, ehAprovacao, motivoEmAberto, motivoLotePagar, motivoLoteReceber, resumoLote, type AcaoLote, type ItemLote, type ParamsVencimento,
 } from "@/lib/financeiro/acoes-lote";
+import { motivosDoVale } from "@/lib/folha/vales-server";
 import { ErroMesFechado, comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { baseDaAprovacao, exigeAprovacao, situacaoAprovacao, voltarParaAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 
@@ -252,6 +253,11 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
     if (ACOES_LOTE_TRAVADAS.has(p.acao)) {
       const conciliadas = await contasConciliadas(tx, p.empresaId, "pagar", ids);
       for (const it of itens) if (!it.motivo && conciliadas.has(it.id)) it.motivo = MSG_LOTE_CONCILIADA;
+    }
+    // O vale que uma folha gerada já descontou não cancela nem baixa de valor (lib/folha/vales-server)
+    if (p.acao === "cancelar" || p.acao === "valor") {
+      const vales = await motivosDoVale(tx, p.empresaId, ids, p.acao === "valor" ? { valor: Number(p.valor) } : { cancelar: true });
+      for (const it of itens) it.motivo ??= vales.get(it.id) ?? null;
     }
     const resumo = resumoLote(itens);
     const feitas: ItemFeito[] = [];

@@ -3,10 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import {
-  MODELOS_PADRAO, calcularCusto, competenciaAnterior, type CustoColaborador, type DadosFolha, type ItemEncargo, type Regime,
+  MODELOS_PADRAO, calcularCusto, centavos, competenciaAnterior, type CustoColaborador, type DadosFolha, type ItemEncargo, type ItemFixo, type Regime,
 } from "@/lib/folha/calculo";
 import { itensDoModelo } from "@/lib/folha/validacao";
 import { admissaoNoMeio, demitidoNoMes, quemEntraNaFolha } from "@/lib/folha/quem-entra";
+import { beneficiosDiretos, lerPagoEm, pagoEmDaEmpresa, type Beneficio, type PagoEmPorBeneficio } from "@/lib/folha/financeiro";
+import { AJUSTE_ITEM_FORA, AJUSTE_PAGO_EM } from "@/lib/folha/itens-fixos";
 import { comLancamentos, SOMA_VAZIA, somarLancamentos, type SomaLancamentos } from "@/lib/folha/lancamentos";
 
 /**
@@ -64,17 +66,26 @@ export async function usoDosModelos(empresaId: string): Promise<Record<string, n
   return uso;
 }
 
+/** Os itens fixos que estão na ficha: quem calcula o custo do colaborador lê junto com a folha */
+export const ITENS_FIXOS_DA_FICHA = {
+  where: { removidoEm: null }, orderBy: [{ criadoEm: "asc" as const }, { id: "asc" as const }],
+  select: { id: true, nome: true, valor: true, categoriaId: true, comEncargos: true },
+} satisfies Prisma.Tecnico$folhaItensFixosArgs;
+
 const selectColaborador = {
   id: true, nome: true, tipo: true, salario: true, dataAdmissao: true, dataDemissao: true, ativo: true,
   cargo: { select: { nome: true } },
   equipesLideradas: { where: { status: "ATIVA" as const }, select: { nome: true }, orderBy: { nome: "asc" as const } },
   equipesMembro: { where: { status: "ATIVA" as const }, select: { nome: true }, orderBy: { nome: "asc" as const } },
-  folha: true,
+  folha: true, folhaItensFixos: ITENS_FIXOS_DA_FICHA,
 } satisfies Prisma.TecnicoSelect;
 
 type ColaboradorComFolha = Prisma.TecnicoGetPayload<{ select: typeof selectColaborador }>;
 
-export function dadosDoColaborador(c: { salario: Prisma.Decimal | number | null; folha: ColaboradorComFolha["folha"] }): DadosFolha {
+type ItemLido = ColaboradorComFolha["folhaItensFixos"][number];
+export const itemFixoLido = (i: ItemLido): ItemFixo => ({ id: i.id, nome: i.nome, valor: Number(i.valor), categoriaId: i.categoriaId, comEncargos: i.comEncargos });
+
+export function dadosDoColaborador(c: { salario: Prisma.Decimal | number | null; folha: ColaboradorComFolha["folha"]; folhaItensFixos: readonly ItemLido[] }) {
   const f = c.folha;
   return {
     regime: (f?.regime ?? "CLT") as Regime,
@@ -85,7 +96,8 @@ export function dadosDoColaborador(c: { salario: Prisma.Decimal | number | null;
     valeTransporte: num(f?.valeTransporte), descontaVt: f?.descontaVt ?? true,
     valeAlimentacao: num(f?.valeAlimentacao), planoSaude: num(f?.planoSaude), outrosBeneficios: num(f?.outrosBeneficios),
     descontos: num(f?.descontos),
-  };
+    itensFixos: c.folhaItensFixos.map(itemFixoLido),
+  } satisfies DadosFolha;
 }
 
 export interface LinhaFolha {
@@ -108,11 +120,24 @@ export interface LinhaFolha {
   custo: CustoColaborador;
   /** Os benefícios do `custo`, separados: cada um vira uma conta em Lançar no financeiro */
   beneficios: { vt: number; va: number; plano: number; outros: number };
+  /** Os benefícios pagos direto à pessoa neste mês; os outros vão no cartão */
+  diretos: Beneficio[];
+  /** Os itens fixos da ficha; `fora` = tirado só neste mês (não está no `custo`) */
+  itensFixos: (ItemFixo & { fora: boolean })[];
 }
 
-export function montarLinha(c: ColaboradorComFolha, modelos: ModeloResumo[], competencia?: string, lancamentos: SomaLancamentos = SOMA_VAZIA): LinhaFolha {
+/** O que vale só no mês: os itens fixos tirados e o benefício no cartão ou direto */
+export interface AjustesDoMes { itensFora: ReadonlySet<string>; pagoEm: PagoEmPorBeneficio }
+const SEM_AJUSTES: AjustesDoMes = { itensFora: new Set(), pagoEm: {} };
+
+export function montarLinha(
+  c: ColaboradorComFolha, modelos: ModeloResumo[], competencia?: string, lancamentos: SomaLancamentos = SOMA_VAZIA,
+  ajustes: AjustesDoMes = SEM_AJUSTES, pagoEmEmpresa: PagoEmPorBeneficio = {},
+): LinhaFolha {
   // Os lançamentos do mês entram pelo cálculo de sempre (lib/folha/lancamentos › comLancamentos)
-  const dados = comLancamentos(dadosDoColaborador(c), lancamentos);
+  const ficha = dadosDoColaborador(c);
+  const itensFixos = ficha.itensFixos.map((i) => ({ ...i, fora: ajustes.itensFora.has(i.id) }));
+  const dados = comLancamentos({ ...ficha, itensFixos: itensFixos.filter((i) => !i.fora) }, lancamentos);
   const modelo = modeloAplicado(modelos, dados.regime, c.folha?.modeloEncargosId);
   const custo = calcularCusto(dados, modelo?.itens ?? []);
   const equipe = c.equipesLideradas[0]?.nome ?? c.equipesMembro[0]?.nome ?? null;
@@ -128,6 +153,8 @@ export function montarLinha(c: ColaboradorComFolha, modelos: ModeloResumo[], com
     lancamentos,
     custo,
     beneficios: { vt: dados.valeTransporte ?? 0, va: dados.valeAlimentacao ?? 0, plano: dados.planoSaude ?? 0, outros: dados.outrosBeneficios ?? 0 },
+    diretos: beneficiosDiretos(pagoEmEmpresa, lerPagoEm(c.folha?.beneficiosPagoEm), ajustes.pagoEm),
+    itensFixos,
   };
 }
 
@@ -141,20 +168,32 @@ export async function folhaAtual(empresaId: string, competencia?: string) {
 }
 
 async function lerFolha(db: DbFolha, empresaId: string, competencia?: string) {
-  const [colaboradores, modelos, lancamentos] = await Promise.all([
+  const [colaboradores, modelos, lancamentos, ajustes, cfg] = await Promise.all([
     db.tecnico.findMany({ where: { empresaId, ...(competencia ? quemEntraNaFolha(competencia) : { ativo: true }) }, select: selectColaborador, orderBy: { nome: "asc" } }),
     listarModelos(empresaId, db),
     competencia
       ? db.folhaLancamento.findMany({ where: { empresaId, competencia, excluidoEm: null }, select: { colaboradorId: true, tipo: true, valor: true } })
       : Promise.resolve([]),
+    competencia
+      ? db.folhaAjusteMes.findMany({ where: { empresaId, competencia }, select: { colaboradorId: true, tipo: true, referencia: true, valor: true } })
+      : Promise.resolve([]),
+    db.configuracao.findUnique({ where: { empresaId }, select: { folhaFinanceiro: true } }),
   ]);
+  const pagoEmEmpresa = pagoEmDaEmpresa(cfg?.folhaFinanceiro);
+  const ajustesDe = (id: string): AjustesDoMes => {
+    const dele = ajustes.filter((a) => a.colaboradorId === id);
+    return {
+      itensFora: new Set(dele.filter((a) => a.tipo === AJUSTE_ITEM_FORA).map((a) => a.referencia)),
+      pagoEm: lerPagoEm(Object.fromEntries(dele.filter((a) => a.tipo === AJUSTE_PAGO_EM).map((a) => [a.referencia, a.valor]))),
+    };
+  };
   const porColaborador = new Map<string, { tipo: string; valor: number }[]>();
   for (const l of lancamentos) {
     const lista = porColaborador.get(l.colaboradorId) ?? [];
     lista.push({ tipo: l.tipo, valor: Number(l.valor) });
     porColaborador.set(l.colaboradorId, lista);
   }
-  return { linhas: colaboradores.map((c) => montarLinha(c, modelos, competencia, somarLancamentos(porColaborador.get(c.id) ?? []))), modelos };
+  return { linhas: colaboradores.map((c) => montarLinha(c, modelos, competencia, somarLancamentos(porColaborador.get(c.id) ?? []), ajustesDe(c.id), pagoEmEmpresa)), modelos };
 }
 
 /** O mês fechado, pela foto dele (vazio: o mês não foi fechado) */
@@ -165,7 +204,7 @@ export async function folhaFechada(empresaId: string, competencia: string) {
     return {
       nome: f.nome, funcao: f.funcao ?? "", equipe: f.equipe, regime: f.regime as Regime, semDados: !!detalhe.semDados, demitidoNoMes: !!detalhe.demitidoNoMes,
       custo: {
-        base: Number(f.base), adicional: Number(f.adicionais), horasExtras: 0, encargos: Number(f.encargos), beneficios: Number(f.beneficios),
+        base: Number(f.base), adicional: Number(f.adicionais), horasExtras: 0, fixos: 0, encargos: Number(f.encargos), beneficios: Number(f.beneficios),
         descontos: Number(f.descontos), total: Number(f.custoTotal), custoHora: Number(f.custoHora),
       },
     };
@@ -189,30 +228,44 @@ export function agrupar(linhas: LinhaFolha[], por: (l: LinhaFolha) => string): A
 export const travarMesDaFolha = (tx: DbFolha, empresaId: string, competencia: string) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`folha-mes:${empresaId}:${competencia}`}))`;
 
+/** A foto de cada linha: a mesma que o fechamento grava e que a prévia do mês aberto lê */
+const fotografar = (linhas: LinhaFolha[], empresaId: string, competencia: string, criadoPor: string) => linhas.map((l) => {
+  const fixos = l.itensFixos.filter((i) => !i.fora).map(({ nome, valor, categoriaId }) => ({ nome, valor, categoriaId }));
+  return {
+    empresaId, competencia, colaboradorId: l.id, nome: l.nome, funcao: l.funcao, equipe: l.equipe, regime: l.regime,
+    base: l.custo.base, adicionais: centavos(l.custo.adicional + l.custo.horasExtras + l.custo.fixos), encargos: l.custo.encargos,
+    beneficios: l.custo.beneficios, descontos: l.custo.descontos, custoTotal: l.custo.total,
+    horasMes: l.custo.horasMes, custoHora: l.custo.custoHora,
+    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos, adicional: l.custo.adicional, horasExtras: l.custo.horasExtras, beneficios: l.beneficios, ...(l.demitidoNoMes && { demitidoNoMes: true }), ...(l.admitidoEm && { admitidoEm: l.admitidoEm }), ...(fixos.length && { fixos }), ...(l.diretos.length && { diretos: l.diretos }) } as any,
+    criadoPor,
+  };
+});
+
+/** A foto do mês ainda aberto, sem gravar nada */
+export async function fotoDoMesAberto(empresaId: string, competencia: string) {
+  const { linhas } = await folhaAtual(empresaId, competencia);
+  return { linhas, fotos: fotografar(linhas, empresaId, competencia, "") };
+}
+
+/** Grava a foto do mês dentro da transação de quem chama: substitui a da competência */
+export async function fecharMesEm(tx: DbFolha, empresaId: string, competencia: string, criadoPor: string) {
+  await travarMesDaFolha(tx, empresaId, competencia);
+  const { linhas } = await lerFolha(tx, empresaId, competencia);
+  const data = fotografar(linhas, empresaId, competencia, criadoPor);
+  // Ninguém trabalhava no mês: a foto que houver fica como está
+  if (data.length) {
+    await tx.folhaSnapshot.deleteMany({ where: { empresaId, competencia } });
+    await tx.folhaSnapshot.createMany({ data });
+  }
+  return { linhas, data };
+}
+
 /** Grava a foto do mês: substitui a da competência (refazer = fotografar de novo com os dados atuais). */
 export async function fecharMes(empresaId: string, competencia: string, criadoPor: string) {
   await garantirModelosPadrao(empresaId);
-  const foto = (linhas: LinhaFolha[]) => linhas.map((l) => ({
-    empresaId, competencia, colaboradorId: l.id, nome: l.nome, funcao: l.funcao, equipe: l.equipe, regime: l.regime,
-    base: l.custo.base, adicionais: l.custo.adicional + l.custo.horasExtras, encargos: l.custo.encargos,
-    beneficios: l.custo.beneficios, descontos: l.custo.descontos, custoTotal: l.custo.total,
-    horasMes: l.custo.horasMes, custoHora: l.custo.custoHora,
-    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos, adicional: l.custo.adicional, horasExtras: l.custo.horasExtras, beneficios: l.beneficios, ...(l.demitidoNoMes && { demitidoNoMes: true }), ...(l.admitidoEm && { admitidoEm: l.admitidoEm }) } as any,
-    criadoPor,
-  }));
   // Duas pessoas fechando juntas: uma foto por vez (a última vale), sem a segunda cair na chave única. Os dados são lidos
   // DEPOIS da trava, que é a mesma do lançamento do mês: o que foi lançado no mesmo instante ou entra na foto, ou é recusado
-  const { linhas, data } = await prisma.$transaction(async (tx) => {
-    await travarMesDaFolha(tx, empresaId, competencia);
-    const { linhas } = await lerFolha(tx, empresaId, competencia);
-    const data = foto(linhas);
-    // Ninguém trabalhava no mês: a foto que houver fica como está
-    if (data.length) {
-      await tx.folhaSnapshot.deleteMany({ where: { empresaId, competencia } });
-      await tx.folhaSnapshot.createMany({ data });
-    }
-    return { linhas, data };
-  }, { timeout: 20_000, maxWait: 10_000 });
+  const { linhas, data } = await prisma.$transaction((tx) => fecharMesEm(tx, empresaId, competencia, criadoPor), { timeout: 20_000, maxWait: 10_000 });
   // `comDados` só conta: a foto grava todo colaborador do mês, inclusive quem entra com custo zero
   return {
     colaboradores: data.length,

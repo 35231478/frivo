@@ -26,6 +26,7 @@ import {
   bloqueiosDoDesfazer, MSG_DESFAZER, msgOrigemProtegida, origemProtegidaDespesa, origemProtegidaReceita,
   type LancamentoDesfazer, type ModoDesfazer, type PreviaDesfazer,
 } from "@/lib/financeiro/conciliacao-desfazer";
+import { exigirValeLivre } from "@/lib/folha/vales-server";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
@@ -232,6 +233,7 @@ async function cancelarDespesaSemTrava(tx: Tx, empresaId: string, id: string, us
   if (!conta) throw new ErroConta(404, MSG.parNaoEncontrado);
   const m = motivoNaoCancelarContaPagar(conta);
   if (m) throw new ErroConta(409, `${conta.numero}: ${m}`);
+  await exigirValeLivre(tx, empresaId, id, { cancelar: true });
   await tx.contaPagar.update({ where: { id }, data: { status: "CANCELADO", motivoCancelamento: motivo } });
   await tx.contaPagarEvento.create({ data: { empresaId, contaPagarId: id, tipo: "CANCELADA", detalhe: motivo || null, usuarioId } });
 }

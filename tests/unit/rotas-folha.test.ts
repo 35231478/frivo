@@ -33,6 +33,7 @@ vi.mock("@/lib/prisma", () => {
   const comRelacoes = (nome: string, r: Linha) => nome !== "tecnico" ? { ...r } : {
     ...r,
     folha: t("colaboradorFolha").find((f) => f.colaboradorId === r.id) ?? null,
+    folhaItensFixos: t("folhaItemFixo").filter((i) => i.colaboradorId === r.id && !i.removidoEm),
     cargo: t("cargo").find((c) => c.id === r.cargoId) ?? null,
     equipesLideradas: [], equipesMembro: (r._equipes ?? []).map((id: string) => t("equipe").find((e) => e.id === id)).filter(Boolean),
     competencias: [], documentos: [],

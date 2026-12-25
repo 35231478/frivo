@@ -108,8 +108,8 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
         secoes: [{
           titulo: "Por colaborador", vazio: "Nenhum colaborador ativo.",
           colunas: [texto("Colaborador", 32), texto("Função", 20), texto("Equipe", 18), texto("Contrato", 12), dinheiro("Base (R$)"), dinheiro("Adicionais (R$)"), dinheiro("Encargos (R$)"), dinheiro("Benefícios (R$)"), dinheiro("Descontos (R$)"), dinheiro("Custo total (R$)"), dinheiro("Custo-hora (R$)")],
-          linhas: linhas.length ? [...linhas.map(({ custo: c, ...l }) => ({ celulas: [l.demitidoNoMes ? `${l.nome} (${DEMITIDO_NO_MES})` : l.nome, l.funcao, l.equipe, REGIME_LABEL[l.regime], ...(l.semDados ? Array(7).fill(null) : [c.base, centavos([c.adicional, c.horasExtras]), c.encargos, c.beneficios, c.descontos, c.total, c.custoHora])] })),
-            total(["Total", null, null, null, soma((l) => l.custo.base), soma((l) => l.custo.adicional + l.custo.horasExtras), soma((l) => l.custo.encargos), soma((l) => l.custo.beneficios), soma((l) => l.custo.descontos), soma((l) => l.custo.total), null])] : [],
+          linhas: linhas.length ? [...linhas.map(({ custo: c, ...l }) => ({ celulas: [l.demitidoNoMes ? `${l.nome} (${DEMITIDO_NO_MES})` : l.nome, l.funcao, l.equipe, REGIME_LABEL[l.regime], ...(l.semDados ? Array(7).fill(null) : [c.base, centavos([c.adicional, c.horasExtras, c.fixos]), c.encargos, c.beneficios, c.descontos, c.total, c.custoHora])] })),
+            total(["Total", null, null, null, soma((l) => l.custo.base), soma((l) => l.custo.adicional + l.custo.horasExtras + l.custo.fixos), soma((l) => l.custo.encargos), soma((l) => l.custo.beneficios), soma((l) => l.custo.descontos), soma((l) => l.custo.total), null])] : [],
         }],
       };
     },
