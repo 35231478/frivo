@@ -1,0 +1,61 @@
+{
+ "blocos": [
+  "link: Estoque",
+  "título: Notas de compras",
+  "botão: Ajuda: Notas de compras",
+  "botão: Atualizar lista",
+  "botão: Mais opções",
+  "botão: Importar NF de compra",
+  "link: Abrir Dados fiscais",
+  "botão: Desligar busca",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "aba: NF-e (#)",
+  "aba: NFS-e (#)",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "coluna: Emissão",
+  "coluna: Fornecedor",
+  "coluna: Série - NF",
+  "coluna: Valor (R$)",
+  "coluna: Situação",
+  "coluna: PDF e XML",
+  "coluna: Ações",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais ações": [
+   "Reprocessar pela chave",
+   "Enviar ao contador"
+  ],
+  "Ações, a informar": [
+   "Confirmar operação",
+   "Desconhecer operação",
+   "Operação não realizada",
+   "Baixar XML",
+   "Baixar PDF"
+  ],
+  "Ações, importada": [
+   "Conferir e lançar",
+   "Baixar PDF",
+   "Baixar XML"
+  ],
+  "Ações, lançada": [
+   "Abrir a nota",
+   "Baixar PDF",
+   "Baixar XML"
+  ]
+ },
+ "cliques": {
+  "Importar NF de compra": "janela: Importar NF de compra",
+  "Linha": "janela: NF #",
+  "NFS-e": "/estoque/notas"
+ },
+ "preso": []
+}

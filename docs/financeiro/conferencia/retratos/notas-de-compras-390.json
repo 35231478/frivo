@@ -1,0 +1,27 @@
+{
+ "blocos": [
+  "link: Estoque",
+  "título: Notas de compras",
+  "botão: Ajuda: Notas de compras",
+  "botão: Atualizar lista",
+  "botão: Novo",
+  "botão: Mais opções",
+  "link: Abrir Dados fiscais",
+  "botão: Desligar busca",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "aba: NF-e (#)",
+  "aba: NFS-e (#)",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {},
+ "cliques": {},
+ "preso": []
+}

@@ -1,0 +1,52 @@
+{
+ "blocos": [
+  "botão: Nova",
+  "botão: Mais opções",
+  "título: Extrato",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Selecionar todas",
+  "botão: Mais filtros",
+  "botão: Receitas em aberto (R$) #",
+  "botão: Receitas realizadas (R$) #",
+  "botão: Despesas em aberto (R$) #",
+  "botão: Despesas realizadas (R$) #",
+  "botão: Total do período (R$) -#",
+  "botão: Ajuda: Receitas em aberto (R$)",
+  "botão: Ajuda: Receitas realizadas (R$)",
+  "botão: Ajuda: Despesas em aberto (R$)",
+  "botão: Ajuda: Despesas realizadas (R$)",
+  "botão: Ajuda: Total do período (R$)",
+  "botão: Ordenar",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais filtros": [
+   "Baixa",
+   "Categoria",
+   "Centro de custo",
+   "Cliente/Fornecedor",
+   "Data de cadastro",
+   "Forma de pagamento",
+   "Origem do lançamento",
+   "Previsão de pagamento/recebimento",
+   "Recorrência",
+   "Situação",
+   "Situação da conciliação",
+   "Situação do agendamento",
+   "Tipo",
+   "Valor em aberto",
+   "Valor pago/recebido",
+   "Vencimento original"
+  ]
+ },
+ "cliques": {
+  "Abrir o cartão": "/financeiro/extrato + janela: Detalhes da despesa"
+ },
+ "preso": []
+}

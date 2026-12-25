@@ -1,0 +1,67 @@
+{
+ "blocos": [
+  "título: Competência",
+  "botão: Nova",
+  "botão: Relatórios",
+  "botão: Importar",
+  "botão: Exportar",
+  "botão: Imprimir",
+  "campo: Pesquisar no período selecionado /",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Limpar filtros",
+  "botão: Receitas (R$) #",
+  "botão: Despesas (R$) -#",
+  "botão: Total do período (R$) -#",
+  "botão: Ajuda: Receitas (R$)",
+  "botão: Ajuda: Despesas (R$)",
+  "botão: Ajuda: Total do período (R$)",
+  "botão: Editar lançamento(s)",
+  "botão: Excluir lançamento(s)",
+  "coluna: Selecionar a página",
+  "coluna: Competência",
+  "coluna: Origem do lançamento",
+  "coluna: Resumo do lançamento",
+  "coluna: Cond. pagto",
+  "coluna: Valor (R$)",
+  "coluna: Ações",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Nova": [
+   "Receita Alt+R",
+   "Despesa Alt+D",
+   "Transferência Alt+T"
+  ],
+  "Relatórios": [
+   "Relação de contas a receber/pagar",
+   "Relatórios financeiros"
+  ],
+  "Importar": [
+   "Por planilha manualmente"
+  ],
+  "Mais filtros": [
+   "Categoria",
+   "Centro de custo",
+   "Cliente/Fornecedor",
+   "Origem do lançamento"
+  ],
+  "Ações da linha": [
+   "Editar lançamento",
+   "Excluir lançamento"
+  ]
+ },
+ "cliques": {
+  "Abrir a linha": "/financeiro/competencia + janela: Detalhes da despesa"
+ },
+ "preso": [
+  "coluna presa na tabela"
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "blocos": [
+  "botão: Nova",
+  "título: Histórico",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Ordenar",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {},
+ "cliques": {
+  "Período anterior": "/financeiro/historico"
+ },
+ "preso": []
+}

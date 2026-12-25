@@ -1,0 +1,49 @@
+{
+ "blocos": [
+  "título: Produtos",
+  "botão: Ajuda: Sobre produtos",
+  "botão: Mais opções",
+  "botão: Novo produto",
+  "botão: Outros jeitos de novo produto",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "botão: Mais filtros #",
+  "botão: Formato: Kit de produtos",
+  "botão: Tirar o filtro Formato: Kit de produtos",
+  "botão: Limpar filtros",
+  "botão: Ativos #",
+  "botão: Inativos #",
+  "botão: Todos #",
+  "botão: Ações em lote",
+  "coluna: Selecionar a página",
+  "coluna: Produto",
+  "coluna: SKU",
+  "coluna: Formato",
+  "coluna: Valor (R$)",
+  "coluna: Estoque disponível",
+  "coluna: Situação",
+  "coluna: Ações",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Outros jeitos de novo produto": [
+   "Novo kit de produtos"
+  ],
+  "Ações da linha": [
+   "Ver situação do estoque",
+   "Clonar",
+   "Gerar etiqueta",
+   "Inativar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Editar": "janela: Editar Kit de instalação split parede",
+  "Linha": "janela: Editar Kit de instalação split parede"
+ },
+ "preso": []
+}

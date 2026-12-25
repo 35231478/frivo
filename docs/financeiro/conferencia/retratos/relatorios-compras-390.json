@@ -1,0 +1,42 @@
+{
+ "blocos": [
+  "título: Relação dos produtos comprados",
+  "botão: Marcar Relação dos produtos comprados como favorito",
+  "link: Voltar aos relatórios",
+  "botão: Mais opções",
+  "botão: Categorias",
+  "botão: Produtos",
+  "botão: Notas",
+  "botão: Itens",
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "botão: Ajuda: Período",
+  "título: Itens das compras",
+  "botão: Ajuda: O valor de cada item",
+  "coluna: Produto",
+  "coluna: Data",
+  "coluna: Nota ou pedido",
+  "coluna: Fornecedor",
+  "coluna: Quantidade",
+  "coluna: Valor unitário",
+  "coluna: Valor bruto",
+  "coluna: Desconto",
+  "coluna: Frete e outros",
+  "coluna: Valor líquido",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {},
+ "cliques": {
+  "Mais ações": "na própria tela"
+ },
+ "preso": [
+  "Produto Data Nota ou pedido Fornecedor Quantidade Valor unitário Valor bruto Desconto Frete e outros Valor líquido",
+  "Produto",
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

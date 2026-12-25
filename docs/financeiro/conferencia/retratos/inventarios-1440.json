@@ -1,0 +1,69 @@
+{
+ "blocos": [
+  "título: Inventários",
+  "botão: Ajuda: Inventários",
+  "link: Novo inventário via planilha",
+  "link: Novo inventário",
+  "campo: Pesquisar no período selecionado /",
+  "botão: Período anterior",
+  "botão: Todo o período",
+  "botão: Período seguinte",
+  "botão: Pesquisar",
+  "botão: Limpar filtros",
+  "botão: Concluídos #",
+  "botão: Em andamento #",
+  "botão: Todos #",
+  "coluna: Data do inventário",
+  "coluna: Data de conclusão",
+  "coluna: Descrição",
+  "coluna: Número",
+  "coluna: Local",
+  "coluna: Contados",
+  "coluna: Quem conta",
+  "coluna: Situação",
+  "coluna: Ações",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Ações, concluído": [
+   "Visualizar",
+   "Ver resumo",
+   "Exportar planilha",
+   "Excluir"
+  ],
+  "Ações, em andamento": [
+   "Continuar",
+   "Visualizar",
+   "Exportar planilha",
+   "Trocar quem conta",
+   "Cancelar inventário",
+   "Excluir"
+  ],
+  "Ações, nada contado": [
+   "Contar",
+   "Visualizar",
+   "Exportar planilha",
+   "Trocar quem conta",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Novo inventário": "/estoque/contagens/nova + janela: Novo inventário",
+  "Novo inventário via planilha": "/estoque/contagens/nova + janela: Novo inventário via planilha",
+  "Período": "na própria tela",
+  "Linha": "/estoque/contagens/… + janela: Peças do almoxarifado"
+ },
+ "preso": [
+  "Data do inventário",
+  "Data de conclusão",
+  "Descrição",
+  "Número",
+  "Local",
+  "Contados",
+  "Quem conta",
+  "Situação"
+ ]
+}

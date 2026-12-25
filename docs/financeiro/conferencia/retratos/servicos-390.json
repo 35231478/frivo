@@ -1,0 +1,33 @@
+{
+ "blocos": [
+  "botão: Mais opções",
+  "botão: Novo",
+  "título: Serviços",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Ativos #",
+  "botão: Inativos #",
+  "botão: Todos #",
+  "botão: Ações em lote",
+  "botão: Ordenar",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Ações do cartão": [
+   "Editar",
+   "Clonar",
+   "Replicar impostos",
+   "Inativar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Novo serviço": "janela: Novo serviço"
+ },
+ "preso": []
+}

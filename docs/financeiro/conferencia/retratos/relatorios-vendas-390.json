@@ -1,0 +1,47 @@
+{
+ "blocos": [
+  "título: Relação de vendas",
+  "botão: Marcar Relação de vendas como favorito",
+  "link: Voltar aos relatórios",
+  "botão: Mais opções",
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "botão: Ajuda: Período",
+  "campo: Vendedor Todos os vendedores Marina Duarte Sem vendedor",
+  "campo: Situação Todas Recebida Em aberto Vencida Perda",
+  "botão: Recebidas # # vendas",
+  "botão: Em aberto, a vencer # # vendas",
+  "botão: Vencidas # # vendas",
+  "botão: Perdas # # vendas",
+  "título: Total por mês",
+  "título: Vendas",
+  "botão: Ajuda: Recebido, em aberto e vencido",
+  "coluna: Cliente",
+  "coluna: Data",
+  "coluna: Origem",
+  "coluna: Nota fiscal",
+  "coluna: Situação da nota",
+  "coluna: Negociação",
+  "coluna: Vendedor",
+  "coluna: Valor bruto",
+  "coluna: Desconto",
+  "coluna: Valor líquido",
+  "coluna: Recebido",
+  "coluna: Em aberto",
+  "coluna: Vencido",
+  "coluna: Situação",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {},
+ "cliques": {
+  "Mais ações": "na própria tela"
+ },
+ "preso": [
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

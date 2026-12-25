@@ -1,0 +1,24 @@
+{
+ "blocos": [
+  "link: Novo",
+  "botão: Mais opções",
+  "título: Inventários",
+  "botão: Ajuda: Inventários",
+  "botão: Período anterior",
+  "botão: Todo o período",
+  "botão: Período seguinte",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Concluídos #",
+  "botão: Em andamento #",
+  "botão: Todos #",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {},
+ "cliques": {
+  "Novo inventário": "/estoque/contagens/nova + janela: Novo inventário"
+ },
+ "preso": []
+}

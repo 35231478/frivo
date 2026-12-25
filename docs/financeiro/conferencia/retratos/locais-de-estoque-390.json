@@ -1,0 +1,32 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Locais de estoque",
+  "botão: Ajuda: Sobre locais de estoque",
+  "botão: Imprimir",
+  "botão: Novo",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Ativos #",
+  "botão: Inativos #",
+  "botão: Todos #",
+  "botão: Ações em lote",
+  "botão: Ordenar",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Ações do cartão": [
+   "Editar",
+   "Inativar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Novo local de estoque": "janela: Novo local de estoque"
+ },
+ "preso": []
+}

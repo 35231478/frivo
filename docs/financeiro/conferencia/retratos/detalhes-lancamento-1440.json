@@ -1,0 +1,53 @@
+{
+ "blocos": [
+  "título: Detalhes da receita",
+  "botão: Fechar",
+  "título: Informações de lançamento",
+  "botão: Ajuda: Código de referência",
+  "link: Padaria Grão Dourado",
+  "botão: Editar categoria",
+  "botão: Editar centro de custo",
+  "botão: Ajuda: Previsão de recebimento",
+  "botão: Editar descrição",
+  "título: Informações detalhadas do recebimento",
+  "botão: Ações",
+  "botão: Esconder o detalhe dos valores",
+  "título: Observações",
+  "botão: Inserir observação",
+  "botão: Abrir Observações",
+  "título: Anexos",
+  "botão: Inserir anexos",
+  "botão: Abrir Anexos",
+  "título: Informações de categoria e centro de custo",
+  "botão: Abrir Informações de categoria e centro de custo",
+  "botão: Voltar",
+  "botão: Editar",
+  "botão: Informar recebimento",
+  "título: NF-e de produto",
+  "botão: Abrir NF-e de produto",
+  "título: Histórico",
+  "botão: Abrir Histórico"
+ ],
+ "menus": {
+  "Ações da parcela": [
+   "Gerar cobrança",
+   "Informar recebimento",
+   "Editar",
+   "Marcar como perda",
+   "Renegociar",
+   "Enviar cobrança por WhatsApp",
+   "Enviar cobrança por e-mail",
+   "Parcelar",
+   "Cancelar cobrança",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Observações": "janela: Detalhes da receita",
+  "Anexos": "janela: Detalhes da receita",
+  "Editar": "/financeiro/contas-receber + janela: Editar lançamento",
+  "Informar recebimento": "/financeiro/contas-receber + janela: Informar recebimento",
+  "Voltar": "/financeiro/contas-receber"
+ },
+ "preso": []
+}

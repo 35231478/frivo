@@ -1,0 +1,50 @@
+{
+ "blocos": [
+  "título: Importações",
+  "botão: Ajuda: Importações",
+  "botão: Por planilha",
+  "botão: Enviar documentos",
+  "aba: Pendentes (#)",
+  "aba: Lançados (#)",
+  "aba: Descartados (#)",
+  "aba: Automações",
+  "aba: Integrações",
+  "título: Confirme o lançamento deste arquivo",
+  "título: Arquivo recebido",
+  "link: Baixar",
+  "botão: Descartar",
+  "botão: Escolha ou arraste arquivos para importar",
+  "campo: # lançamentos selecionados",
+  "botão: Criar",
+  "botão: Transformar em",
+  "botão: Descartar",
+  "campo: # registros selecionados",
+  "botão: Criar",
+  "botão: Transformar em",
+  "botão: Descartar",
+  "título: HOJE",
+  "link: fatura-cartao.pdf # # lançamentos R$ #",
+  "link: recibo-cliente.pdf # Receita R$ #",
+  "link: Papel e pastas do escritório",
+  "link: Papelaria Girassol Exemplo # Despesa R$ #",
+  "botão: Anexar",
+  "botão: Anexar e informar pagamento",
+  "link: Energia Clara Exemplo # Despesa R$ #",
+  "botão: Criar despesa",
+  "botão: Pesquisar lançamento",
+  "botão: Ações"
+ ],
+ "menus": {
+  "Ações do lançamento": [
+   "Transformar em receita",
+   "Descartar"
+  ]
+ },
+ "cliques": {
+  "Criar despesa": "na própria tela",
+  "Pesquisar lançamento": "janela: Pesquisar lançamento",
+  "Automações": "/financeiro/importacoes",
+  "Integrações": "/financeiro/importacoes"
+ },
+ "preso": []
+}

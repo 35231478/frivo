@@ -1,0 +1,49 @@
+{
+ "blocos": [
+  "link: Nova despesa",
+  "botão: Mais opções",
+  "título: Contas a pagar",
+  "botão: Período anterior",
+  "botão: Todo o período",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Limpar busca",
+  "botão: Selecionar todas",
+  "botão: Mais filtros",
+  "botão: Limpar filtros",
+  "botão: Vencidos (R$) #",
+  "botão: Ajuda: Vencidos (R$)",
+  "botão: Vencem hoje (R$) #",
+  "botão: Ajuda: Vencem hoje (R$)",
+  "botão: A vencer (R$) #",
+  "botão: Ajuda: A vencer (R$)",
+  "botão: Pagos (R$) #",
+  "botão: Ajuda: Pagos (R$)",
+  "botão: Total do período (R$) #",
+  "botão: Ajuda: Total do período (R$)",
+  "botão: Ordenar",
+  "título: Totais do período",
+  "botão: Ver a quebra",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais opções": [
+   "Gráfico de despesas por categoria",
+   "Relação de contas a receber/pagar",
+   "Relatórios financeiros",
+   "Importar por planilha",
+   "Importar nota de compra (XML)",
+   "Importar comprovantes (PDF)",
+   "Exportar",
+   "Imprimir"
+  ]
+ },
+ "cliques": {
+  "Nova despesa": "/financeiro/contas-pagar/nova + janela: Nova despesa"
+ },
+ "preso": []
+}

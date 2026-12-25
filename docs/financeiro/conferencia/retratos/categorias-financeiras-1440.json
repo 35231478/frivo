@@ -1,0 +1,34 @@
+{
+ "blocos": [
+  "título: Categorias financeiras",
+  "link: Baixar planilha",
+  "botão: Importar planilha",
+  "botão: Configurar categorias padrão",
+  "botão: Cadastrar",
+  "link: Voltar",
+  "botão: Ajuda: Categorias financeiras",
+  "campo: Pesquisar /",
+  "aba: Ativas (#)",
+  "aba: Inativas (#)",
+  "aba: Todas (#)",
+  "botão: Pesquisar",
+  "aba: Categorias de receita",
+  "aba: Categorias de despesa",
+  "aba: A classificar (#)",
+  "botão: Ajuda: Sobre categorias financeiras",
+  "botão: Completar com o plano padrão"
+ ],
+ "menus": {
+  "Cadastrar": [
+   "Categoria de receita",
+   "Categoria de despesa"
+  ]
+ },
+ "cliques": {
+  "Configurar categorias padrão": "janela: Configurar categorias financeiras padrão",
+  "Editar grupo": "janela: Editar categoria de receita",
+  "Nova categoria no grupo": "janela: Nova categoria de receita",
+  "Categorias de despesa": "na própria tela"
+ },
+ "preso": []
+}

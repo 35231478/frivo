@@ -1,0 +1,36 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Marcas",
+  "botão: Ajuda: Sobre marcas",
+  "botão: Imprimir",
+  "botão: Nova marca",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "botão: Ativas #",
+  "botão: Inativas #",
+  "botão: Todas #",
+  "botão: Ações em lote",
+  "coluna: Selecionar a página",
+  "coluna: Marca",
+  "coluna: Produtos",
+  "coluna: Situação",
+  "coluna: Ações",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Ações da linha": [
+   "Inativar"
+  ]
+ },
+ "cliques": {
+  "Nova marca": "janela: Nova marca",
+  "Editar": "janela: Editar Frigotec",
+  "Linha": "janela: Editar Frigotec"
+ },
+ "preso": []
+}

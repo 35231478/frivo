@@ -1,0 +1,53 @@
+{
+ "blocos": [
+  "campo: Filtrar período por Competência Vencimento (caixa) Baixa (pago/recebido)",
+  "campo: Periodicidade Mensal Bimestral Trimestral Semestral Anual",
+  "botão: Ano anterior",
+  "botão: #",
+  "botão: Próximo ano",
+  "botão: Atualizar",
+  "campo: Análise vertical",
+  "campo: Análise horizontal",
+  "título: DRE Gerencial",
+  "botão: Marcar DRE Gerencial como favorito",
+  "botão: Editar",
+  "botão: Salvar filtros",
+  "link: Configurar DRE",
+  "botão: Exportar",
+  "botão: Recolher tudo",
+  "botão: Tela cheia",
+  "botão: Ajuda: De onde vem cada seção",
+  "link: Relatórios",
+  "botão: Acessar outro relatório",
+  "botão: Categoria superior Todos",
+  "botão: Centro de custo Todos",
+  "botão: Nome do cliente ou fornecedor Todos",
+  "coluna: DRE Categoria Mês de competência",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: Total #"
+ ],
+ "menus": {
+  "Exportar": [
+   "Imprimir (PDF)",
+   "Planilha (Excel)",
+   "CSV"
+  ]
+ },
+ "cliques": {
+  "Categoria superior": "janela: Categoria superior",
+  "Engrenagem DRE": "janela: DRE",
+  "Um valor": "janela: # Receitas operacionais",
+  "Recolher tudo": "na própria tela",
+  "Configurar": "/financeiro/relatorios/dre/configurar + janela: Configurar DRE"
+ },
+ "preso": [
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

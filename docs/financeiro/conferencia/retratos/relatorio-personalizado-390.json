@@ -1,0 +1,32 @@
+{
+ "blocos": [
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "botão: Mais opções",
+  "link: Voltar aos relatórios",
+  "título: Total de vendas por mês",
+  "botão: Marcar Total de vendas por mês como favorito",
+  "botão: Situação da nota Todos",
+  "botão: Cliente Todos",
+  "botão: Cidade Todos",
+  "botão: Vendedor Todos",
+  "botão: Tipo de negociação Todos",
+  "botão: Situação Todos",
+  "coluna: Mês",
+  "coluna: Valor líquido",
+  "coluna: Vendas",
+  "coluna: Valor médio",
+  "coluna: Valor bruto",
+  "coluna: Desconto"
+ ],
+ "menus": {},
+ "cliques": {
+  "Mais ações": "na própria tela"
+ },
+ "preso": [
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

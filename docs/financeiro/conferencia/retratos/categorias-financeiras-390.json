@@ -1,0 +1,29 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Categorias financeiras",
+  "botão: Ajuda: Categorias financeiras",
+  "botão: Cadastrar",
+  "botão: Mais opções",
+  "aba: Ativas (#)",
+  "aba: Inativas (#)",
+  "aba: Todas (#)",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "aba: Categorias de receita",
+  "aba: Categorias de despesa",
+  "aba: A classificar (#)",
+  "botão: Ajuda: Sobre categorias financeiras",
+  "botão: Completar com o plano padrão"
+ ],
+ "menus": {
+  "Cadastrar": [
+   "Categoria de receita",
+   "Categoria de despesa"
+  ]
+ },
+ "cliques": {
+  "Categorias de despesa": "na própria tela"
+ },
+ "preso": []
+}

@@ -1,0 +1,25 @@
+{
+ "blocos": [
+  "título: Nota fiscal de serviço · NFS-e #",
+  "botão: Fechar",
+  "título: Informações da nota fiscal",
+  "link: CNF-E#",
+  "título: Informações do cliente",
+  "título: Informações do serviço",
+  "link: PDF",
+  "link: XML",
+  "link: Abrir origem",
+  "botão: Voltar",
+  "botão: Cancelar nota",
+  "título: ISS – Imposto sobre serviço",
+  "título: Impostos retidos",
+  "link: Abrir a origem",
+  "título: Histórico"
+ ],
+ "menus": {},
+ "cliques": {},
+ "preso": [
+  "Nota fiscal de serviço · NFS-e # Emitida Homologação Informações da nota fiscal Número da NFS-e # Data de emissão # RPS ",
+  "Totais da nota fiscal Valor total do serviço R$ # ISS R$ # INSS R$ # Impostos que subtraem na nota R$ # Valor líquido da"
+ ]
+}

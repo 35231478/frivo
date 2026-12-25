@@ -1,0 +1,42 @@
+{
+ "blocos": [
+  "título: Inadimplentes",
+  "botão: Marcar Inadimplentes como favorito",
+  "botão: Mais opções",
+  "botão: Período anterior",
+  "botão: Todo o período",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "campo: Filtrar período por Vencimento Competência Baixa",
+  "botão: Origem do lançamento Todos",
+  "botão: Categoria Todos",
+  "botão: Centro de custo Todos",
+  "botão: Conta Todos",
+  "botão: Cliente ou fornecedor Todos",
+  "título: Recuperar lançamentos atrasados",
+  "campo: Pesquisar cliente ou conta",
+  "aba: Atrasadas #",
+  "aba: Em andamento #",
+  "aba: Resolvidas #",
+  "botão: Recolher tudo"
+ ],
+ "menus": {
+  "Ações da conta": [
+   "Enviar lembrete",
+   "Renegociar",
+   "Informar recebimento",
+   "Marcar como perda"
+  ],
+  "Ações do cliente": [
+   "Enviar lembrete",
+   "Renegociar",
+   "Histórico de cobranças"
+  ]
+ },
+ "cliques": {
+  "Mais ações": "na própria tela",
+  "Aba Em andamento": "/financeiro/relatorios/inadimplentes",
+  "Aba Resolvidas": "/financeiro/relatorios/inadimplentes"
+ },
+ "preso": []
+}

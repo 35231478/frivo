@@ -1,0 +1,102 @@
+{
+ "blocos": [
+  "título: Produtos",
+  "botão: Ajuda: Sobre produtos",
+  "botão: Mais opções",
+  "botão: Novo produto",
+  "botão: Outros jeitos de novo produto",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Limpar busca",
+  "botão: Ativos #",
+  "botão: Inativos #",
+  "botão: Todos #",
+  "botão: Ações em lote",
+  "coluna: Selecionar a página",
+  "coluna: Produto",
+  "coluna: SKU",
+  "coluna: Formato",
+  "coluna: Valor (R$)",
+  "coluna: Estoque disponível",
+  "coluna: Situação",
+  "coluna: Ações",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Mais opções": [
+   "Importar",
+   "Exportar",
+   "Editar em planilha",
+   "Etiquetas guardadas",
+   "Reajustes de preço",
+   "Imprimir"
+  ],
+  "Outros jeitos de novo produto": [
+   "Novo kit de produtos"
+  ],
+  "Mais filtros": [
+   "Formato",
+   "Categoria",
+   "Marca",
+   "Disponível para",
+   "NCM"
+  ],
+  "Colunas (⊕)": [
+   "Todas as colunas",
+   "",
+   "Produto",
+   "",
+   "SKU",
+   "",
+   "Formato",
+   "",
+   "Uso",
+   "",
+   "Categoria",
+   "",
+   "Marca",
+   "",
+   "Valor (R$)",
+   "",
+   "Estoque disponível",
+   "",
+   "Custo médio (R$)",
+   "",
+   "Unidade",
+   "",
+   "Est. mín.",
+   "",
+   "Est. máx.",
+   "",
+   "Situação",
+   "Restaurar padrão"
+  ],
+  "Ações da linha": [
+   "Ver saldo",
+   "Adicionar entrada",
+   "Clonar",
+   "Gerar etiqueta",
+   "Inativar",
+   "Excluir"
+  ],
+  "Ações do kit": [
+   "Ver situação do estoque",
+   "Clonar",
+   "Gerar etiqueta",
+   "Inativar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Novo produto": "janela: Novo produto",
+  "Primeira linha": "janela: Editar Controle remoto universal",
+  "Quadro Inativos": "/estoque/produtos"
+ },
+ "preso": [],
+ "volta": "como estava"
+}

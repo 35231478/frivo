@@ -1,0 +1,38 @@
+{
+ "blocos": [
+  "link: Novo relatório personalizado",
+  "botão: Mais opções",
+  "título: Relatórios",
+  "título: DRE Configurável",
+  "botão: DRE Configurável",
+  "link: Configurar DRE",
+  "título: Fluxo de caixa",
+  "botão: Fluxo de caixa",
+  "título: Visão de caixa Configurável",
+  "botão: Visão de caixa Configurável",
+  "link: Configurar Visão de caixa",
+  "título: Análise financeira",
+  "botão: Análise financeira",
+  "título: Vendas",
+  "botão: Vendas",
+  "título: Compras",
+  "botão: Compras",
+  "título: Estoque",
+  "botão: Estoque",
+  "título: Pessoal",
+  "botão: Pessoal",
+  "título: Serviços",
+  "botão: Serviços"
+ ],
+ "menus": {},
+ "cliques": {
+  "DRE": "na própria tela",
+  "Análise financeira": "na própria tela",
+  "Favoritos": "na própria tela",
+  "Personalizados": "na própria tela",
+  "Configurar DRE": "/financeiro/relatorios/dre/configurar + janela: Configurar DRE",
+  "Novo relatório personalizado": "/financeiro/relatorios/novo + janela: Novo relatório personalizado"
+ },
+ "preso": [],
+ "volta": "como estava"
+}
