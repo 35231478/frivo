@@ -14,6 +14,7 @@ import { idsSemAcento } from "@/lib/busca-sem-acento";
 import { registrarPrecos, registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { acaoDeExcluir, grupoDoCadastro, mudancasDoCadastro, oCadastro, separarPreco } from "@/lib/auditoria/cadastro";
 import { precosDaTabela } from "@/lib/auditoria/trilha";
+import { ordenarPorCodigo } from "@/lib/financeiro/centros-custo";
 
 /**
  * Cadastros padronizados — lado do servidor (Prisma). Toda operação recebe o empresaId da SESSÃO;
@@ -93,7 +94,8 @@ export async function listarCadastro(def: DefCadastro, empresaId: string, f: Fil
   });
   // O que se calcula por registro (ex.: custo médio do produto) só vem quando pedido: os seletores não usam
   const enriquecer = comCalculados && itens.length ? REGRAS[def.entidade]?.enriquecer : undefined;
-  return (enriquecer ? await enriquecer(itens as Registro[], empresaId) : itens).map((i) => limpar(def, i));
+  const naOrdem = def.porCodigo ? ordenarPorCodigo(itens) : itens;
+  return (enriquecer ? await enriquecer(naOrdem as Registro[], empresaId) : naOrdem).map((i) => limpar(def, i));
 }
 
 export interface PaginaCadastro {
@@ -120,13 +122,27 @@ export async function listarCadastroPaginado(def: DefCadastro, empresaId: string
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = paginaValida(pedida, porPagina, total);
   const mapa = mapaOrdemCadastro(def);
-  const itens = total === 0 ? [] : await t.findMany({
-    where: f.ativo === "todos" ? comBusca : { ...comBusca, ativo: f.ativo === "sim" }, orderBy: ordemPrisma(lerOrdem(sp, mapa), mapa, def.ordem ?? { nome: "asc" }),
+  const where = f.ativo === "todos" ? comBusca : { ...comBusca, ativo: f.ativo === "sim" }, ordem = lerOrdem(sp, mapa);
+  const itens = total === 0 ? [] : def.porCodigo && (!ordem.campo || ordem.campo === "codigo") ? await paginaPorCodigo(def, where, ordem.dir, janela(pagina, porPagina)) : await t.findMany({
+    where, orderBy: ordemPrisma(ordem, mapa, def.ordem ?? { nome: "asc" }),
     ...janela(pagina, porPagina), ...(def.incluir && { include: def.incluir }),
   });
   const enriquecer = REGRAS[def.entidade]?.enriquecer;
   const prontos = enriquecer && itens.length ? await enriquecer(itens as Registro[], empresaId) : itens;
   return { itens: prontos.map((i) => limpar(def, i)), total, pagina, porPagina, contagens: { ativos, inativos, todos: ativos + inativos } };
+}
+
+/**
+ * A página na ordem numérica do código, que o banco não sabe fazer (para ele, 10.01 vem antes de 2.02): lê só o id e o
+ * código de todos, ordena e busca os da página. Os sem código ficam no fim, pelo nome, também do maior para o menor.
+ */
+async function paginaPorCodigo(def: DefCadastro, where: object, dir: "asc" | "desc", { skip, take }: { skip: number; take: number }) {
+  const t = tabela(def);
+  const todos = ordenarPorCodigo(await t.findMany({ where, select: { id: true, codigo: true }, orderBy: [{ nome: "asc" }, { id: "asc" }] }));
+  const com = todos.filter((x) => x.codigo), sem = todos.filter((x) => !x.codigo);
+  const ids = [...(dir === "desc" ? com.reverse() : com), ...sem].slice(skip, skip + take).map((x) => String(x.id));
+  const porId = new Map((await t.findMany({ where: { id: { in: ids } }, ...(def.incluir && { include: def.incluir }) })).map((x) => [String(x.id), x]));
+  return ids.map((id) => porId.get(id)).filter((x) => !!x) as Record<string, unknown>[];
 }
 
 const whereFaixa = (base: object, fx: FaixaCadastro) => ({ AND: [base, fx.where?.() ?? {}], ...(fx.ativo !== "todos" && { ativo: fx.ativo === "sim" }) });

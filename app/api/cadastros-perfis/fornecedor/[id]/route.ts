@@ -9,6 +9,7 @@ import { valoresDoFormulario } from "@/lib/clientes/fornecedor-valores";
 import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
 import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
 import { CAMPOS_DO_FORNECEDOR, ENDERECO_JUNTO } from "@/lib/clientes/edicao-simultanea";
+import { padraoParaGravar } from "@/lib/clientes/padrao-fornecedor-server";
 
 /** Edita o cadastro só de fornecedor (sem cliente ligado). Outra empresa ou já ligado a um cliente: 404. */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -22,14 +23,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     include: { contatos: true, marcadores: { select: { marcadorId: true } } } });
   if (!atual) return NextResponse.json({ erro: "Cadastro não encontrado. Atualize a página." }, { status: 404 });
   // 35ª volta: duas pessoas no mesmo cadastro (lib/ao-mesmo-tempo/cadastro)
-  const { antes, gravarPorCima, ...corpo } = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const { antes, gravarPorCima, padraoFornecedor, ...corpo } = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const gravado = valoresDoFormulario(atual);
   const juntas = conferirCadastro({ antes, enviado: corpo, gravado, campos: CAMPOS_DO_FORNECEDOR, juntos: ENDERECO_JUNTO });
   if (gravarPorCima !== true && juntas.conflitos.length) return NextResponse.json(corpoMudou(null, juntas.conflitos), { status: 409 });
   const r = await dadosFornecedorAvulso(u.empresaId, comOQueFica(corpo, gravado, juntas.fica), id);
   if ("resposta" in r) return r.resposta;
+  const padrao = await padraoParaGravar(u.empresaId, padraoFornecedor, atual);
+  if ("resposta" in padrao) return padrao.resposta;
   await prisma.$transaction(async (tx) => {
-    await tx.fornecedor.update({ where: { id }, data: r.dados });
+    await tx.fornecedor.update({ where: { id }, data: { ...r.dados, ...padrao.dados } });
     await gravarPartesDoFornecedor(tx, u.empresaId, id, r.partes);
   });
   return NextResponse.json({ id, href: hrefFornecedorAvulso(id) });

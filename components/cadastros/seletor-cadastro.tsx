@@ -156,7 +156,7 @@ export function SeletorCadastro({
   // O valor de uma opção adicional não é do cadastro: não vira "(cadastro removido)"
   const valorAdicional = !!valor && !!adicionais?.some((a) => a.value === valor);
   const opcoes = useMemo(
-    () => (carregando ? [] : opcoesCadastro(filtrar ? filtrar(itens, valor) : itens, valorAdicional ? [] : [valor], def.chave, { feminino: def.feminino })),
+    () => (carregando ? [] : opcoesCadastro(filtrar ? filtrar(itens, valor) : itens, valorAdicional ? [] : [valor], def.chave, { feminino: def.feminino, porCodigo: def.porCodigo })),
     [carregando, itens, filtrar, valor, valorAdicional, def],
   );
   const textoVazio = vazio ?? placeholder ?? "Selecione…";

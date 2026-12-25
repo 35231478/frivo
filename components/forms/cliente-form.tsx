@@ -73,17 +73,19 @@ import {
   Building2, IdCard, Users, Paperclip, Globe, Send, Receipt, Wallet, StickyNote,
 } from "lucide-react";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
-import { FichaCliente } from "@/components/clientes/ficha-cliente";
+import { FichaCliente, type PadraoDaFicha } from "@/components/clientes/ficha-cliente";
 import type { ObraEntregueFicha } from "@/lib/projetos/entrega-server";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import type { ResumoSatisfacao } from "@/lib/clientes/satisfacao";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
+import { DICA_PADRAO_FORNECEDOR, PadraoFornecedor, type PadraoDoFornecedor } from "@/components/clientes/padrao-fornecedor";
 
 const DICA_PERFIS = "Cliente: OS, orçamentos, contratos e contas a receber. Fornecedor: contas a pagar e compras. Desmarcar não apaga nada.";
 const MOTIVO_SEM_PERFIL_FORNECEDOR = "Pede Financeiro › Fluxo de caixa ou Configurações › Gerenciar";
 
 type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
 export interface FornecedorAvulsoForm { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; observacoes: string | null; perfilFornecedor: boolean;
+  categoriaPadraoId?: string | null; centroCustoPadraoId?: string | null;
   razaoSocial?: string | null; codigo?: string | null; rg?: string | null; dataNascimento?: Date | string | null; celular?: string | null; pais?: string | null;
   inscricaoEstadual?: string | null; indicadorInscricaoEstadual?: string | null; inscricaoMunicipal?: string | null;
   cep?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
@@ -105,7 +107,7 @@ interface ClienteFormProps {
     /** Cadastro inativo: o que ainda segue em andamento (contrato, OS, conta) */
     pendencias?: string[];
     /** Frente F, item 5: o fornecedor ligado (etiqueta Fornecedor do cadastro único) */
-    fornecedor?: { id: string; nome: string; perfilFornecedor?: boolean } | null;
+    fornecedor?: ({ id: string; nome: string; perfilFornecedor?: boolean; categoriaPadraoId?: string | null; centroCustoPadraoId?: string | null } & PadraoDaFicha) | null;
     marcadores?: { marcador: Marcador }[] | null;
   };
   /**
@@ -144,7 +146,7 @@ interface ClienteFormProps {
 /** As abas da ficha em consulta */
 const IDS_ABAS = ["geral", "enderecos", "portal", "documentos", "historico", "comunicacao"];
 /** O formulário é uma página só, com seções que recolhem (23/12, como no Conta Azul); estas já chegam abertas */
-const SECOES_ABERTAS = ["geral", "endereco", "contatos", "observacoes"];
+const SECOES_ABERTAS = ["geral", "endereco", "contatos", "padrao-fornecedor", "observacoes"];
 /** Links antigos: ?aba=relacionamento virou o Histórico automático; ?aba=atendimento entrou no Histórico (IN-20) */
 const ABA_ANTIGA: Record<string, string> = { relacionamento: "historico", atendimento: "historico" };
 
@@ -162,6 +164,7 @@ const CAMPOS_DA_SECAO: Record<string, string[]> = {
   fiscais: ["razaoSocial", "inscricaoEstadual", "optanteSimples", "orgaoPublico", "indicadorInscricaoEstadual", "inscricaoMunicipal", "inscricaoSuframa"],
   endereco: ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado"],
   cobranca: ["emailsFaturamento", "whatsappFaturamento", "comprasNome", "comprasEmail", "comprasTelefone"],
+  "padrao-fornecedor": ["categoriaPadraoId", "centroCustoPadraoId"],
   observacoes: ["observacoes"],
   comunicacao: ["emailsCopia"],
 };
@@ -216,6 +219,13 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const perfilFornecedor = perfis.fornecedor;
   const [erroPerfis, setErroPerfis] = useState("");
   const [marcadores, setMarcadores] = useState<Marcador[]>(avulso?.marcadores ?? []);
+  // A categoria e o centro de custo que as compras deste fornecedor já sugerem; só vão no salvar se a pessoa trocou
+  const padraoAoAbrir: PadraoDoFornecedor = {
+    categoriaId: (avulso ?? initialData?.fornecedor)?.categoriaPadraoId ?? "", centroCustoId: (avulso ?? initialData?.fornecedor)?.centroCustoPadraoId ?? "",
+  };
+  const [padraoFornecedor, setPadraoFornecedor] = useState(padraoAoAbrir);
+  const trocas = Object.entries(padraoFornecedor).filter(([k, v]) => v !== padraoAoAbrir[k as keyof PadraoDoFornecedor]);
+  const padraoParaSalvar = perfilFornecedor && podeFornecedor && trocas.length ? { padraoFornecedor: Object.fromEntries(trocas) } : {};
   const soFornecedor = !initialData && !perfis.cliente;
   const podeCliente = pode("clientes", isEditing ? "editar" : "criar");
   const podeSalvar = soFornecedor ? podeFornecedor : podeCliente;
@@ -501,7 +511,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     erros.limparTudo();
     if (!erros.validar(validarConfigDinamica())) return;
 
-    const payload: any = montarCadastro(data);
+    const payload: any = { ...montarCadastro(data), ...padraoParaSalvar };
     if (isEditing) payload.antes = aoAbrir.current;
     if (!isEditing) {
       if (marcadores.length) payload.marcadorIds = marcadores.map((m) => m.id);
@@ -598,7 +608,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       const partes = partesDoFornecedor(), abertas = partesAoAbrir.current;
       const mexidas = Object.fromEntries(Object.entries(partes).filter(([k, lista]) => JSON.stringify(lista) !== JSON.stringify(abertas?.[k as keyof typeof partes])));
       const res = await gravarConferindoMudanca(avulso ? `/api/cadastros-perfis/fornecedor/${avulso.id}` : "/api/cadastros-perfis/fornecedor",
-        { ...montarFornecedor(v), ...(avulso ? { ...mexidas, antes: { ...fornecedorAoAbrir.current, ...abertas } } : partes) }, avulso ? "PUT" : "POST");
+        { ...montarFornecedor(v), ...padraoParaSalvar, ...(avulso ? { ...mexidas, antes: { ...fornecedorAoAbrir.current, ...abertas } } : partes) }, avulso ? "PUT" : "POST");
       const r = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (r?.existente) setAchado(r.existente);
@@ -755,7 +765,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               {temModulo("retornos") && pode("retornos", "visualizar") && (
                 <ProximaManutencao clienteId={initialData!.id} podeGerenciar={pode("retornos", "gerenciar")} />
               )}
-              <FichaCliente cliente={initialData!} layoutField />
+              <FichaCliente cliente={initialData!} layoutField padraoFornecedor={perfis.fornecedor && temModulo("financeiro") ? initialData!.fornecedor : null} />
             </div>
           )}
           <fieldset disabled={!podeSalvar && !consulta} className={cn("min-w-0", !consulta && "space-y-4")}>
@@ -1104,6 +1114,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         </SecaoCadastro>
 
         </>)}
+
+        {!consulta && perfis.fornecedor && temModulo("financeiro") && (
+          <SecaoCadastro {...secao("padrao-fornecedor")} titulo="Padrão das compras" icone={<Wallet className="w-4 h-4" />} dica={DICA_PADRAO_FORNECEDOR}>
+            <PadraoFornecedor valor={padraoFornecedor} onChange={setPadraoFornecedor} podeEditar={podeFornecedor && podeSalvar} />
+          </SecaoCadastro>
+        )}
 
         {/* As do fornecedor só com a etiqueta Fornecedor (os anexos existem depois de gravado) */}
         {perfis.fornecedor && idFornecedor && (

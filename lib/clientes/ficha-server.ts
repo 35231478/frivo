@@ -7,6 +7,7 @@ import { SEM_AVALIACAO } from "@/lib/clientes/satisfacao";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { impactoCliente } from "@/lib/inativacao-server";
 import { obrasEntreguesDoCliente } from "@/lib/projetos/entrega-server";
+import { SELECT_PADRAO_FORNECEDOR } from "@/lib/clientes/padrao-fornecedor-server";
 
 /**
  * O cliente como a ficha e a edição precisam: o mesmo carregamento nas duas telas (/clientes/[id] em
@@ -23,7 +24,7 @@ export async function carregarFichaCliente(id: string, empresaId: string, quem?:
       contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
       _count: { select: { contratos: { where: { status: "ATIVO" } } } },
       // Frente F, item 5: o perfil Fornecedor (o fornecedor ligado)
-      fornecedor: { select: { id: true, nome: true, perfilFornecedor: true } },
+      fornecedor: { select: { id: true, nome: true, perfilFornecedor: true, ...SELECT_PADRAO_FORNECEDOR } },
       marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
     },
   });

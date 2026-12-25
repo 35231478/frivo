@@ -71,6 +71,7 @@ import { nomesDeCategorias, nomesDeCentros, type CategoriaFinanceiraOpcao } from
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import { plural } from "@/lib/texto/plural";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
+import { opcoesDeCentros } from "@/lib/financeiro/centros-custo";
 
 export interface ContaView {
   id: string; numero: string; descricao: string; valor: number;
@@ -175,7 +176,7 @@ interface PropsReceber {
   noutroPeriodo?: number;
   contas: ContaView[]; clientes: Opcao[]; categorias: CategoriaFinanceiraOpcao[];
   /** Os centros de custo do filtro (ativos e inativos) */
-  centros?: { id: string; nome: string; ativo: boolean }[];
+  centros?: { id: string; nome: string; ativo: boolean; codigo?: string | null }[];
   /** As contas bancárias da Conta da barra (ativas e inativas) e as escolhidas na URL (null = todas) */
   contasBancarias?: { id: string; nome: string; ativo: boolean }[];
   contasEscolhidas?: string[] | null;
@@ -335,7 +336,7 @@ function ContasReceberCorpo({
     ) },
     { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", nomesDeCentros(filtros.centro, centros)), render: () => (
       <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro ?? ""} onChange={(v) => navegar({ centro: v || null })}
-        opcoes={comOValorAtual(centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` })), filtros.centro ?? "", nomesDeCentros(filtros.centro, centros))} />
+        opcoes={comOValorAtual(opcoesDeCentros(centros), filtros.centro ?? "", nomesDeCentros(filtros.centro, centros))} />
     ) },
     { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], etiqueta: () => textoIntervalo("Data do lançamento", filtros.lancDe, filtros.lancAte, diaBR), render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
     { id: "forma", label: "Forma de recebimento", params: ["forma"], etiqueta: () => textoEtiqueta("Forma de recebimento", LABELS_FORMA_PAGAMENTO[filtros.forma as keyof typeof LABELS_FORMA_PAGAMENTO]), render: () => (

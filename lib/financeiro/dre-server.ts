@@ -16,6 +16,8 @@ import { montarDre, type BaseDre, type Dre, type MovimentoDre } from "@/lib/fina
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { movimentosCompetencia, movimentosDoCaixa } from "@/lib/financeiro/dre-centros-server";
 import { estruturaDaDre } from "@/lib/financeiro/dre-config-server";
+import { comCodigoNoNome } from "@/lib/financeiro/centros-custo";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export interface DreDaEmpresa extends Dre {
   base: BaseDre;
@@ -48,7 +50,7 @@ export async function dreDaEmpresa(empresaId: string, base: BaseDre, sp: ParamsU
   const [movimentos, estrutura, centrosDb] = await Promise.all([
     movimentosDoAno(empresaId, base, ano, agora, db),
     categoriasDaEmpresa(empresaId, db).then((plano) => estruturaDaDre(empresaId, base, plano, db)),
-    db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId, db).then(comCodigoNoNome),
   ]);
   const pedido = um(sp.centro) || null;
   const centro = pedido && centrosDb.some((c) => c.id === pedido) ? pedido : null;

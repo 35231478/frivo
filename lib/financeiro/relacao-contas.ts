@@ -234,16 +234,17 @@ export function filtrarParcelas(parcelas: ParcelaRelacao[], f: FiltrosChips): Pa
 
 /**
  * A lista de cada chip: os valores que as parcelas do mês têm (como o filtro de uma tabela dinâmica), com os nomes do
- * cadastro da empresa. A origem na ordem do filtro do Extrato; categorias e centros pelo alfabeto, o "sem" no fim.
+ * cadastro da empresa. A origem na ordem do filtro do Extrato; categorias pelo alfabeto, centros pelo código e
+ * depois pelo alfabeto, o "sem" no fim.
  */
-export function opcoesDosChips(parcelas: ParcelaRelacao[], nomes: { categorias: Map<string, string>; centros: Map<string, string> }): OpcoesChips {
+export function opcoesDosChips(parcelas: ParcelaRelacao[], nomes: { categorias: Map<string, string>; centros: Map<string, string>; compararCentros?: (a: string, b: string) => number }): OpcoesChips {
   const presentes = (c: ChaveChip) => new Set(parcelas.flatMap((p) => valoresNoChip(p, c)));
   const origens = presentes("origens");
   const porNome = (c: "categorias" | "centros"): OpcaoChip[] => {
     const valores = presentes(c);
     const lista = [...valores].filter((v) => v !== SEM_VALOR)
       .map((v) => ({ valor: v, rotulo: nomes[c].get(v) ?? (c === "categorias" ? "(Categoria não encontrada)" : "(Centro não encontrado)") }))
-      .sort((a, b) => compararSemAcento(a.rotulo, b.rotulo));
+      .sort((a, b) => (c === "centros" && nomes.compararCentros?.(a.valor, b.valor)) || compararSemAcento(a.rotulo, b.rotulo));
     return valores.has(SEM_VALOR) ? [...lista, { valor: SEM_VALOR, rotulo: ROTULO_SEM[c] }] : lista;
   };
   return {

@@ -39,6 +39,8 @@ import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { juntarFolhaDaRelacao, ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { contaDeFatura } from "@/lib/financeiro-status";
+import { comCodigoNoNome, comparadorDeCentros } from "@/lib/financeiro/centros-custo";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 
@@ -280,9 +282,9 @@ export async function classificacaoDasContas(empresaId: string, lado: Lado, ids:
 /** Os nomes do cadastro que as pílulas mostram */
 export async function nomesDasPilulas(empresaId: string): Promise<NomesDasPilulas> {
   const por = { where: { empresaId }, select: { id: true, nome: true } } as const;
-  const [categorias, centros, contas] = await Promise.all([prisma.categoriaFinanceira.findMany(por), prisma.centroCusto.findMany(por), prisma.contaBancaria.findMany(por)]);
+  const [categorias, centros, contas] = await Promise.all([prisma.categoriaFinanceira.findMany(por), centrosDaEmpresa(empresaId).then(comCodigoNoNome), prisma.contaBancaria.findMany(por)]);
   const mapa = (l: { id: string; nome: string }[]) => new Map(l.map((x) => [x.id, x.nome]));
-  return { categorias: mapa(categorias), centros: mapa(centros), contas: mapa(contas) };
+  return { categorias: mapa(categorias), centros: mapa(centros), contas: mapa(contas), compararCentros: comparadorDeCentros(centros) };
 }
 
 /** Os lados que a pessoa vê: o receber com a permissão do Contas a receber, o pagar com a do Contas a pagar */
@@ -310,10 +312,10 @@ export async function relacaoContasDaEmpresa(
   const [parcelas, categorias, centros] = await Promise.all([
     parcelasDaRelacao(empresaId, p, agora, semFolha),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
-    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
+    centrosDaEmpresa(empresaId).then(comCodigoNoNome),
   ]);
   const opcoes = opcoesDosChips(parcelas, {
-    categorias: new Map(categorias.map((c) => [c.id, c.nome])), centros: new Map(centros.map((c) => [c.id, c.nome])),
+    categorias: new Map(categorias.map((c) => [c.id, c.nome])), centros: new Map(centros.map((c) => [c.id, c.nome])), compararCentros: comparadorDeCentros(centros),
   });
   const nosChips = filtrarParcelas(parcelas, p);
   return { ...montarRelacao(filtrarNiveis(nosChips, p.ocultos), chaveHojeBR(0, agora), p.ordem), opcoes, niveis: opcoesDosNiveis(nosChips) };

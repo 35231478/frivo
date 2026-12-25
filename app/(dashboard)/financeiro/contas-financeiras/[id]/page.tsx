@@ -23,6 +23,7 @@ import { ROTULO_TIPO, ehTipoConta } from "@/lib/financeiro/contas-financeiras";
 import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
 import { FaturasCartaoCliente } from "@/components/financeiro/faturas-cartao-cliente";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export const metadata: Metadata = { title: "Conta financeira" };
 
@@ -70,7 +71,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     contasFinanceirasDaEmpresa(empresaId, agora),
     extratoDaEmpresa(empresaId, sp, agora, undefined, { contaTravada: id, semFolha: semFolhaPara(u), marcasDepois: true }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
-    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId),
     lerConciliacao(),
   ]);
   const conta = d.contas.find((c) => c.id === id);

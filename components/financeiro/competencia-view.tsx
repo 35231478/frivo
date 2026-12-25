@@ -16,7 +16,7 @@ import {
 import type { ParteEditarLote } from "@/lib/financeiro/editar-lote";
 import { dicaDaParte } from "@/lib/financeiro/rateio-parte";
 import { etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
-import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { nomesDeCentros, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { hrefImportarReceitas } from "@/lib/importacao/receitas";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
@@ -43,13 +43,14 @@ import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-
 import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 import { SemResultado } from "@/components/ui/sem-dado";
+import { opcoesDeCentros } from "@/lib/financeiro/centros-custo";
 
 /** Uma linha da competência já pronta para a tela */
 export type LinhaCompetenciaTela = Omit<LinhaCompetencia, "contaId">;
 
 export interface FiltrosCompetenciaTela { q: string; categoria: string; centro: string; pessoa: string; origem: string; card?: string }
 
-interface Opcao { id: string; nome: string; ativo: boolean }
+interface Opcao { id: string; nome: string; ativo: boolean; codigo?: string | null }
 
 export interface CompetenciaViewProps {
   linhas: LinhaCompetenciaTela[];
@@ -247,9 +248,9 @@ function CompetenciaTela(p: CompetenciaViewProps) {
             <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
               opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
           ) },
-          { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", centros.find((x) => x.id === filtros.centro)?.nome), render: () => (
+          { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", nomesDeCentros(filtros.centro, centros)), render: () => (
             <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
-              opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+              opcoes={opcoesDeCentros(centros)} />
           ) },
           { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], etiqueta: () => textoEtiqueta("Cliente/Fornecedor", filtros.pessoa), render: () => (
             <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}

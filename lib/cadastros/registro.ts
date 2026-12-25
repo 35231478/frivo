@@ -239,6 +239,11 @@ export interface DefCadastro {
   incluirItem?: Record<string, unknown>;
   /** orderBy da lista (padrão: nome) */
   ordem?: unknown;
+  /**
+   * Primeiro os que têm código, em ordem numérica, depois os sem código pelo nome (lib/financeiro/centros-custo): na
+   * lista, enquanto ninguém escolhe outra coluna, e nos seletores, com o código antes do nome.
+   */
+  porCodigo?: boolean;
   /** O formulário é um editor próprio (passado pela página ao CadastroPadrao), não os `campos` */
   editorProprio?: boolean;
   /**
@@ -1085,7 +1090,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Igual às categorias financeiras (a outra classificação da despesa): qualquer usuário logado lê
     // (seletor da conta a pagar e da nota de compra); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/financeiro/centros-custo",
-    busca: ["codigo", "nome"], detalheSugestao: "codigo", criarOutro: true,
+    busca: ["codigo", "nome"], detalheSugestao: "codigo", criarOutro: true, porCodigo: true,
     campos: [
       { key: "codigo", label: "Código", placeholder: "Opcional", grupo: "Informações gerais" },
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo", grupo: "Informações gerais" },

@@ -7,6 +7,8 @@ import { soEscritorio } from "@/lib/execucao/despesas";
 import { configDaEmpresa, previaDoReembolso } from "@/lib/reembolso/servidor";
 import { podeVerDadosPagamento } from "@/lib/reembolso/pagamento";
 import { contaSugeridaDaDespesa } from "@/lib/financeiro/despesa-campo-conta-server";
+import { rotuloDoCentro } from "@/lib/financeiro/centros-custo";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -29,7 +31,7 @@ export async function GET(_req: Request, { params }: Params) {
   if (d.pagamento === "EMPRESA") {
     const [{ contas, sugerida }, centros, cfg] = await Promise.all([
       contaSugeridaDaDespesa(empresaId, d),
-      prisma.centroCusto.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+      centrosDaEmpresa(empresaId, prisma, { soAtivos: true }).then((l) => l.map((c) => ({ id: c.id, nome: rotuloDoCentro(c) }))),
       configDaEmpresa(empresaId),
     ]);
     const centroPadrao = cfg.centroCustoId && centros.some((c) => c.id === cfg.centroCustoId) ? cfg.centroCustoId : null;

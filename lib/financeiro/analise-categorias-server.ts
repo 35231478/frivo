@@ -15,6 +15,8 @@ import { categoriasDePerda } from "@/lib/financeiro/perdas-dre";
 import { categoriasDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
 import type { Base } from "@/lib/relatorios/fontes";
 import type { FiltroMontado } from "@/lib/relatorios/montador";
+import { comCodigoNoNome } from "@/lib/financeiro/centros-custo";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export interface AnaliseDaEmpresa extends AnaliseCategorias {
   periodo: Periodo;
@@ -33,7 +35,7 @@ export async function lancamentosDaAnalise(empresaId: string, sp: ParamsUrl, o: 
   const [a, plano, centros] = await Promise.all([
     analiseDaBase(empresaId, { base, dias, marcados: marcadosDaAnalise(sp), ...o }, agora, db),
     categoriasDaEmpresa(empresaId, db),
-    db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
+    centrosDaEmpresa(empresaId, db).then(comCodigoNoNome),
   ]);
   // As retenções e a perda não são do plano, mas entram na competência com o nome da DRE
   const categorias = [...plano, ...[...categoriasDeRetencao(), ...categoriasDePerda()].filter((c) => !c.grupo).map((c) => ({ id: c.id, nome: c.nome, cor: COR_SEM_CATEGORIA, ativo: true }))];

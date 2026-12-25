@@ -54,6 +54,7 @@ import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar
 import { SemResultado } from "@/components/ui/sem-dado";
 import { MovimentacoesPorDia } from "@/components/financeiro/conciliacao/movimentacoes-por-dia";
 import type { CartaoDia } from "@/lib/financeiro/movimentacoes-dia";
+import { opcoesDeCentros } from "@/lib/financeiro/centros-custo";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
@@ -75,7 +76,7 @@ export interface FiltrosExtratoTela {
   forma?: string; origem?: string; prevDe?: string; prevAte?: string; recorrencia?: string; agendamento?: string; cadDe?: string; cadAte?: string; vencOrigDe?: string; vencOrigAte?: string;
 }
 
-interface Opcao { id: string; nome: string; ativo: boolean }
+interface Opcao { id: string; nome: string; ativo: boolean; codigo?: string | null }
 
 export interface ExtratoViewProps {
   linhas: LinhaExtratoTela[];
@@ -346,7 +347,7 @@ function ExtratoTela(p: ExtratoViewProps) {
     ) },
     { id: "centro", label: "Centro de custo", params: ["centro"], etiqueta: () => textoEtiqueta("Centro de custo", nomesDeCentros(filtros.centro, centros)), render: () => (
       <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
-        opcoes={comOValorAtual(centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` })), filtros.centro, nomesDeCentros(filtros.centro, centros))} />
+        opcoes={comOValorAtual(opcoesDeCentros(centros), filtros.centro, nomesDeCentros(filtros.centro, centros))} />
     ) },
     { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], etiqueta: () => textoEtiqueta("Cliente/Fornecedor", filtros.pessoa), render: () => (
       <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
