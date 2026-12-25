@@ -29,6 +29,8 @@ export interface Contagens {
   equipamentos: number;
   /** Equipamentos ativos com pelo menos uma foto (etapa opcional "Fotos dos equipamentos") */
   equipamentosComFoto?: number;
+  /** Equipamentos ativos com etiqueta QR (etapa opcional "Etiquetas QR dos equipamentos") */
+  equipamentosComEtiqueta?: number;
   /** Produtos ativos que controlam estoque */
   produtosEstoque: number;
   /** Desses, os que já têm alguma movimentação (saldo lançado) */
@@ -110,6 +112,8 @@ export interface Etapa {
   opcional: boolean;
   /** A etapa importa a planilha "Fotos dos equipamentos" (assistente próprio: baixa as fotos dos links) */
   planilhaFotos: boolean;
+  /** A etapa importa a planilha "Etiquetas QR dos equipamentos" (o mesmo assistente) */
+  planilhaEtiquetas: boolean;
 }
 
 /**
@@ -124,6 +128,8 @@ interface DefinicaoEtapa {
   descricao: string;
   /** Módulos da empresa de que a etapa depende: some só se TODOS estiverem desligados. Sem = núcleo. */
   modulos?: readonly string[];
+  /** Módulos que precisam estar TODOS ligados, além de `modulos` */
+  exige?: readonly string[];
   feita: (c: Contagens) => boolean;
   itens: (c: Contagens, temModulo: (m: string) => boolean) => ItemEtapa[];
   importacoes?: readonly EntidadeImportacao[];
@@ -132,6 +138,7 @@ interface DefinicaoEtapa {
   nota?: string;
   opcional?: boolean;
   planilhaFotos?: boolean;
+  planilhaEtiquetas?: boolean;
 }
 
 const DEFINICOES = [
@@ -166,6 +173,15 @@ const DEFINICOES = [
     itens: (c) => [{ rotulo: "Equipamentos com foto", valor: c.equipamentosComFoto ?? 0 }, { rotulo: "Equipamentos", valor: c.equipamentos }],
     href: "/equipamentos",
     nota: "A foto se prende ao equipamento com o mesmo nº de série (ou patrimônio). Se ele já tem foto, a nova vira a capa e a antiga continua. Desfazer a importação tira só as fotos que ela pôs.",
+  },
+  {
+    // Opcional: quem já tem a etiqueta QR de outro sistema colada nos equipamentos
+    id: "etiquetasEquipamentos", titulo: "Etiquetas QR dos equipamentos", descricao: "As etiquetas já coladas, por uma planilha com o nº de série e o QR Code.",
+    modulos: ["qrcodes"], exige: ["equipamentos"], opcional: true, planilhaEtiquetas: true,
+    feita: (c) => (c.equipamentosComEtiqueta ?? 0) > 0,
+    itens: (c) => [{ rotulo: "Equipamentos com etiqueta", valor: c.equipamentosComEtiqueta ?? 0 }, { rotulo: "Equipamentos", valor: c.equipamentos }],
+    href: "/qrcodes",
+    nota: "A etiqueta entra no equipamento com o mesmo nº de série (ou patrimônio). O que já tem etiqueta fica como está.",
   },
   {
     id: "estoque", titulo: "Estoque inicial", descricao: "Os produtos e o saldo contado de cada um (custo opcional).", modulos: ["estoque"],
@@ -248,7 +264,7 @@ export const concluida = (e: Pick<Etapa, "feita" | "dispensada">) => e.feita || 
 
 export function montarEtapas(c: Contagens, temModulo: (m: string) => boolean, dispensadas: readonly string[] = []): Etapa[] {
   return (DEFINICOES as readonly DefinicaoEtapa[])
-    .filter((d) => !d.modulos || d.modulos.some(temModulo))
+    .filter((d) => (!d.modulos || d.modulos.some(temModulo)) && (d.exige ?? []).every(temModulo))
     .map((d, i, lista) => {
       const feita = d.feita(c);
       // QA-12: só as obrigatórias são numeradas ("0 de 7 etapas" e a lista vão até 7); a opcional fica sem número
@@ -262,7 +278,7 @@ export function montarEtapas(c: Contagens, temModulo: (m: string) => boolean, di
         ...(d.href ? { href: typeof d.href === "function" ? d.href(temModulo) : d.href } : {}),
         ...(d.novo ? { novo: typeof d.novo === "function" ? d.novo(temModulo) : d.novo } : {}),
         ...(d.nota ? { nota: d.nota } : {}),
-        opcional: !!d.opcional, planilhaFotos: !!d.planilhaFotos,
+        opcional: !!d.opcional, planilhaFotos: !!d.planilhaFotos, planilhaEtiquetas: !!d.planilhaEtiquetas,
       };
     });
 }
