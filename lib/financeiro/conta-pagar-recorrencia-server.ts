@@ -13,6 +13,7 @@
  *    status na regra + cancelamento das contas FUTURAS que ainda estão em aberto (as pagas e as
  *    passadas ficam como estão).
  */
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { falhaNaRotina } from "@/lib/rotinas/servidor";
 import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { empresasComModulo } from "@/lib/modulos/servidor";
@@ -454,7 +455,7 @@ async function reabrirDaPausa(tx: Prisma.TransactionClient, regra: Awaited<Retur
   const { ano, mes } = competenciaCorrente();
   const dentro = dentroDoPeriodo(regra, { ano, mes });
   const canceladas = (await tx.contaPagar.findMany({
-    where: { empresaId, recorrenciaId: regra.id, status: "CANCELADO", valorPago: 0, observacao: { endsWith: MSG_PAUSADA }, dataVencimento: { gte: new Date(Date.UTC(ano, mes - 1, 1)) } },
+    where: { empresaId, recorrenciaId: regra.id, status: "CANCELADO", valorPago: 0, observacao: { endsWith: MSG_PAUSADA }, ...SEM_DESPESA_EXCLUIDA, dataVencimento: { gte: new Date(Date.UTC(ano, mes - 1, 1)) } },
     select: { id: true, observacao: true, refAno: true, refMes: true },
   })).filter(dentro);
   for (const c of canceladas) {

@@ -18,7 +18,8 @@ describe("Histórico do financeiro: o texto da ação", () => {
     expect(acaoDoEvento("receber", "EDITADA", "Venda 1042")).toBe("Editou a receita “Venda 1042”");
     expect(acaoDoEvento("receber", "COBRANCA_ENVIADA", "Venda 1042")).toBe("Enviou a cobrança da receita “Venda 1042”");
     expect(acaoDoEvento("pagar", "EDITADA", "Aluguel")).toBe("Editou a despesa “Aluguel”");
-    expect(acaoDoEvento("pagar", "CANCELADA", "Aluguel")).toBe("Excluiu a despesa “Aluguel”");
+    expect(acaoDoEvento("pagar", "CANCELADA", "Aluguel")).toBe("Cancelou a despesa “Aluguel”");
+    expect(acaoDoEvento("pagar", "EXCLUIDA", "Aluguel")).toBe("Excluiu a despesa “Aluguel”");
   });
 
   it("os eventos que já têm linha por outro registro não viram linha (nada aparece duas vezes)", () => {

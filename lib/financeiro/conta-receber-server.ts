@@ -57,7 +57,7 @@ export function excluirContaReceber(
   return comMesAberto(db, p.empresaId, { receber: { id: p.conta.id } }, () => excluirContaReceberSemTrava(db, p));
 }
 
-async function excluirContaReceberSemTrava(
+export async function excluirContaReceberSemTrava(
   db: Cliente,
   p: {
     empresaId: string; usuarioId?: string | null; justificativa?: string | null;

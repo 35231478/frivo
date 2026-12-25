@@ -3,6 +3,7 @@
  * "a CP-12"), a pagar ou a receber. Sempre na empresa da sessão; a folha some para quem não tem a permissão Folha.
  * Nunca escolhe entre parecidas: devolve as opções com número, valor e vencimento, e o link de cada uma.
  */
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { falaNoNome, semAcento } from "@/lib/ia/entender";
@@ -72,7 +73,7 @@ export async function carregarContas(ctx: ContextoIA, lado: Lado, situacao: Situ
   if (lado === "pagar") {
     const folha = semFolhaPara(ctx) ? [(await condicoesDaFolha(ctx.empresaId)).semFolha] : [];
     const where: Prisma.ContaPagarWhereInput = {
-      empresaId: ctx.empresaId, AND: folha,
+      empresaId: ctx.empresaId, AND: [...folha, SEM_DESPESA_EXCLUIDA],
       ...(situacao === "aberta" && { status: { in: ["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] } }),
       ...(situacao === "baixada" && { status: { not: "CANCELADO" }, pagamentos: { some: { estornadoEm: null } } }),
     };
