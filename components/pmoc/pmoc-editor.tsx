@@ -5,7 +5,7 @@ import { comManter } from "@/lib/cadastros/manter";
 import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
 import { AbrirArt } from "@/components/arts/abrir-art";
 import { CampoArt } from "@/components/arts/campo-art";
-import { textoDias } from "@/lib/arts/art";
+import { arquivoNoPlano, textoDias } from "@/lib/arts/art";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -68,12 +68,14 @@ export interface EquipamentoPmoc {
   capacidade: string | null; setor: string | null; localizacao: string | null; ativo: boolean; unidadeId: string;
   tipoEquipamento?: { nome: string } | null; unidade?: { nome: string; clienteId?: string } | null;
 }
+type ArtDoPlano = Parameters<typeof arquivoNoPlano>[0];
+
 export interface PmocDados {
   id: string; nome: string; descricao: string | null; clienteId: string; unidadeId: string; dataInicio: string; dataExpiracao: string;
   status: "RASCUNHO" | "PUBLICADO"; responsavelTecnicoId: string | null; rtNome: string | null; rtCrea: string | null;
   artNumero: string | null; artArquivoNome: string | null; artArquivoTipo: string | null; artArquivoTamanho: number | null; ativo: boolean;
   /** Anotações 01/12 (D): a ART do cadastro único e o arquivo dela */
-  artId?: string | null; art?: { arquivoNome: string | null } | null;
+  artId?: string | null; art?: ArtDoPlano | null;
   cliente: { id: string; nome: string; nomeFantasia: string | null };
   unidade: { id: string; nome: string; cidade: string | null; estado: string | null };
   equipamentos: { id: string; equipamento: EquipamentoPmoc }[];
@@ -403,7 +405,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     : podeEnviar ? "enviar" : "ver";
   const temArt = !removerArt && !!pmoc?.artArquivoNome;
   // Anotações 01/12 (D): com a ART do cadastro, o arquivo é o dela (o anexo antigo do plano só aparece sem ART do cadastro)
-  const arquivoDoCadastro = form.artId ? (pmoc?.artId === form.artId ? pmoc?.art?.arquivoNome ?? null : null) : null;
+  const artDoPlano = pmoc && form.artId && pmoc.artId === form.artId ? pmoc.art ?? null : null;
+  const deOnde = artDoPlano && pmoc ? arquivoNoPlano(artDoPlano, pmoc) : null;
+  const arquivoDoCadastro = deOnde ? (deOnde.itemId ? artDoPlano!.itens.find((i) => i.id === deOnde.itemId)?.arquivoNome : artDoPlano!.arquivoNome) ?? null : null;
 
   const botaoSalvar = (
     <button type="button" onClick={() => salvar()} disabled={!!salvando}
@@ -668,7 +672,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                     <FileText className="w-4 h-4 text-primary-600 shrink-0" />
                     {arquivoDoCadastro && pmoc
                       ? <a href={`/api/pmocs/${pmoc.id}/art?inline=1`} target="_blank" rel="noreferrer" className="truncate flex-1 text-primary-600 hover:underline">{arquivoDoCadastro}</a>
-                      : <span className="truncate flex-1 text-ink-muted">{pmoc?.artId === form.artId ? "A ART do cadastro está sem arquivo" : "Vem do cadastro da ART ao salvar"}</span>}
+                      : <span className="truncate flex-1 text-ink-muted">{pmoc?.artId === form.artId ? (artDoPlano?.arquivoNome ? "O item deste cliente na ART está sem PDF" : "A ART do cadastro está sem arquivo") : "Vem do cadastro da ART ao salvar"}</span>}
                   </div>
                 </FormField>
               ) : (

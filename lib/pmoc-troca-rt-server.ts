@@ -5,6 +5,8 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { dataISO, hojeISO, locaisDoPlano, resumoDosLocais } from "@/lib/pmoc";
 import { mesesDoRelatorio, tituloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 import { ErroPmoc } from "@/lib/pmoc-server";
+import { itemQueCobre, type AlvoDoPlano } from "@/lib/arts/art";
+import { ondeArtDoCliente } from "@/lib/arts/art-server";
 import { responsaveisParaArt } from "@/lib/rt/responsaveis-server";
 import {
   ACAO_TROCA_RT, detalheDaTroca, erroDoDia, lerTrocas, MSG_ART_DO_NOVO, MSG_MESMO_RT, periodosDeRt, podeAprovarMes, rtDoMes,
@@ -96,7 +98,7 @@ const trocarNoPlano = (empresaId: string, usuarioId: string, novo: NovoRt, d: Pe
   if (!p.ativo) throw new ErroPmoc("PMOC inativo: reative antes de trocar.", 409);
   if (p.responsavelTecnicoId === novo.id) throw new ErroPmoc(MSG_MESMO_RT, 409);
   const rascunho = p.status !== "PUBLICADO";
-  const art = pedido.artId ? await tx.art.findFirst({ where: { id: pedido.artId, empresaId, clienteId: p.clienteId, encerradaEm: null }, select: { id: true, numero: true, responsavelTecnicoId: true } }) : null;
+  const art = pedido.artId ? await tx.art.findFirst({ where: { id: pedido.artId, empresaId, ...ondeArtDoCliente(p.clienteId), encerradaEm: null }, select: { id: true, numero: true, responsavelTecnicoId: true } }) : null;
   if (pedido.artId && !art) throw new ErroPmoc("ART não encontrada neste cliente. Atualize a página.", 404);
   if (art?.responsavelTecnicoId && art.responsavelTecnicoId !== novo.id) throw new ErroPmoc(`A ART ${art.numero} é de outro responsável técnico.`, 409);
   const artNumero = art?.numero ?? (pedido.artNumero?.trim() || null);
@@ -129,15 +131,22 @@ export async function dadosDaTroca(empresaId: string, pmocId?: string | null): P
       where: { empresaId, ativo: true, ...(pmocId ? { id: pmocId } : { OR: [{ status: "RASCUNHO" }, { status: "PUBLICADO", dataExpiracao: { gte: new Date(`${hojeISO()}T00:00:00Z`) } }] }) },
       orderBy: [{ cliente: { nome: "asc" } }, { dataInicio: "asc" }],
       select: {
-        id: true, nome: true, status: true, clienteId: true, unidadeId: true, dataInicio: true, dataExpiracao: true, responsavelTecnicoId: true, rtNome: true, responsavelTecnico: { select: { nome: true } },
+        id: true, nome: true, status: true, clienteId: true, contratoId: true, unidadeId: true, dataInicio: true, dataExpiracao: true, responsavelTecnicoId: true, rtNome: true, responsavelTecnico: { select: { nome: true } },
         cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } },
         equipamentos: { select: { equipamento: { select: { ativo: true, unidadeId: true, unidade: { select: { nome: true, clienteId: true } } } } } },
       },
     }),
   ]);
   const artes = await prisma.art.findMany({
-    where: { empresaId, clienteId: { in: [...new Set(planos.map((p) => p.clienteId))] }, encerradaEm: null, responsavelTecnicoId: { not: null }, OR: [{ termino: null }, { termino: { gte: new Date(`${hojeISO()}T00:00:00Z`) } }] },
-    orderBy: { criadoEm: "desc" }, select: { id: true, numero: true, termino: true, clienteId: true, responsavelTecnicoId: true },
+    where: { empresaId, ...ondeArtDoCliente([...new Set(planos.map((p) => p.clienteId))], { abertos: true }), encerradaEm: null, responsavelTecnicoId: { not: null } },
+    orderBy: { criadoEm: "desc" },
+    select: { id: true, numero: true, tipo: true, termino: true, clienteId: true, responsavelTecnicoId: true, itens: { where: { encerradoEm: null }, select: { clienteId: true, contratoId: true, unidadeId: true, termino: true } } },
+  });
+  // O término que vale para o plano: na múltipla, o do item que o cobre. A vencida não é oferecida
+  const artesDoPlano = (p: AlvoDoPlano) => artes.flatMap((a) => {
+    if (a.clienteId !== p.clienteId && !(a.tipo === "MULTIPLA" && a.itens.some((i) => i.clienteId === p.clienteId))) return [];
+    const termino = dataISO((a.tipo === "MULTIPLA" && itemQueCobre(a, p)?.termino) || a.termino);
+    return termino && termino < hojeISO() ? [] : [{ id: a.id, numero: a.numero, termino, tecnicoId: a.responsavelTecnicoId }];
   });
   return {
     rts: rts.map(({ id, nome, crea }) => ({ id, nome, crea })),
@@ -146,7 +155,7 @@ export async function dadosDaTroca(empresaId: string, pmocId?: string | null): P
       return {
         id: p.id, nome: p.nome, cliente: nomeExibido(p.cliente), local: resumoDosLocais(locaisDoPlano(p)), rascunho: p.status !== "PUBLICADO", rtChave: p.responsavelTecnicoId ?? `nome:${rt}`, rt,
         inicio: dataISO(p.dataInicio)!, fim: dataISO(p.dataExpiracao)!,
-        artes: artes.filter((a) => a.clienteId === p.clienteId).map((a) => ({ id: a.id, numero: a.numero, termino: dataISO(a.termino), tecnicoId: a.responsavelTecnicoId })),
+        artes: artesDoPlano(p),
       };
     }),
   };

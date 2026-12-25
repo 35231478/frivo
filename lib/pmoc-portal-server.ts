@@ -4,6 +4,8 @@
  * da qualidade do ar do local (C3). Sempre filtrado pela empresa E pelo cliente da sessão; rascunho, plano inativo e
  * local inativo não aparecem. Nada de valor: o PMOC não tem preço, e a OS aparece só com número e data.
  */
+import { arquivoNoPlano } from "@/lib/arts/art";
+import { SELECT_ARQUIVO_DA_ART } from "@/lib/arts/art-server";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO, situacaoPmoc } from "@/lib/pmoc";
@@ -99,7 +101,7 @@ async function planosSoDocumento(empresaId: string, clienteId: string, locais: r
   const planos = await prisma.pmoc.findMany({
     where: { ...ondeDocumentoDoPortal(empresaId, clienteId, agora, locais), id: { notIn: [...jaListados] } },
     select: {
-      id: true, nome: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, contrato: { select: { status: true } },
+      id: true, nome: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, clienteId: true, contratoId: true, unidadeId: true, art: { select: SELECT_ARQUIVO_DA_ART }, contrato: { select: { status: true } },
       responsavelTecnico: { select: { registroUf: true, rnp: true } },
       equipamentos: { where: { equipamento: { ativo: true, unidadeId: { in: [...locais] } } }, select: { equipamento: { select: { unidade: { select: { id: true, nome: true } } } } } },
     },
@@ -119,7 +121,7 @@ async function planosSoDocumento(empresaId: string, clienteId: string, locais: r
     const meus = cobertos[i].map((x) => ({ unidadeId: x.id, unidadeNome: x.nome, laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === x.id), agora, diasAviso), temDocumento: true }));
     return [{
       id: p.id, nome: p.nome, unidadeId: u.id, unidadeNome: u.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!,
-      situacao: situacaoNoPortal(situacaoPmoc(p, agora)), rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: false, artNoDocumento: !!(p.art?.arquivoNome || p.artArquivoNome),
+      situacao: situacaoNoPortal(situacaoPmoc(p, agora)), rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: false, artNoDocumento: !!((p.art && arquivoNoPlano(p.art, p)) || p.artArquivoNome),
       rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
       feitas: null, proximas: null, laudos: meus[0].laudos, locais: meus, soDocumento: true, parcial: true,
     }];
@@ -135,7 +137,7 @@ export async function planosDoPortal(empresaId: string, clienteId: string, op: {
 async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null; soLocal?: string }, agora: Date): Promise<PlanoPortal[]> {
   const planos = await prisma.pmoc.findMany({
     where: { ...ondePlanoDoPortal(empresaId, clienteId, agora, op.locais), ...(op.soLocal ? { OR: [{ unidadeId: op.soLocal }, { equipamentos: { some: { equipamento: { ativo: true, unidadeId: op.soLocal, unidade: { ativo: true } } } } }] } : {}) },
-    select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
+    select: { id: true, nome: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, clienteId: true, contratoId: true, unidadeId: true, art: { select: SELECT_ARQUIVO_DA_ART }, responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
       unidade: { select: { nome: true } }, contrato: { select: { status: true } },
       // Os outros locais do cliente que o plano cobre (o Usuário de local vê só os dele)
       equipamentos: {
@@ -213,7 +215,7 @@ async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: 
     const laudosDosLocais = doPlanoLocais.map(([unidadeId, unidadeNome]) => ({ unidadeId, unidadeNome, laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === unidadeId), agora, diasAviso), temDocumento: p.equipamentos.some((e) => e.equipamento.unidade?.id === unidadeId) }));
     return {
       id: p.id, nome: p.nome, unidadeId: p.unidadeId, unidadeNome: p.unidade.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, situacao,
-      rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: !!(p.art?.arquivoNome || p.artArquivoNome),
+      rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: !!((p.art && arquivoNoPlano(p.art, p)) || p.artArquivoNome),
       rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
       rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null,
       meses: op.locais && !laudosDosLocais.some((l) => l.temDocumento) ? [] : mesesDoRelatorio({ dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje),

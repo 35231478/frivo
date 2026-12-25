@@ -19,6 +19,8 @@ import { textoMedidos, textoPercentual } from "@/lib/prazos/cumprimento";
 import { mesDoContratoValido, mesesDoContrato, montarRelatorioMensal, type ArtDoRelatorio, type DadosRelatorioMensal, type RelatorioMensal } from "@/lib/contratos/relatorio-mensal";
 import { gerarPdfRelatorioMensalContrato } from "@/lib/contratos/relatorio-mensal-pdf";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
+import { itemQueCobre } from "@/lib/arts/art";
+import { ondeArtDoCliente } from "@/lib/arts/art-server";
 
 /** O contrato que o relatório pode abrir: da empresa e, quando dado, do cliente */
 async function contratoDoRelatorio(empresaId: string, contratoId: string, clienteId?: string) {
@@ -38,17 +40,19 @@ const SELECT_ART = {
  * contrato. Só ART não encerrada, da empresa e do cliente. Validade: a do item na múltipla (como o espelho do contrato).
  */
 async function artDoRelatorio(c: { empresaId: string; clienteId: string }, contratoId: string, planoIds: string[]): Promise<ArtDoRelatorio | null> {
-  const daArt = { empresaId: c.empresaId, clienteId: c.clienteId, encerradaEm: null } satisfies Prisma.ArtWhereInput;
+  const daArt = { empresaId: c.empresaId, ...ondeArtDoCliente(c.clienteId), encerradaEm: null } satisfies Prisma.ArtWhereInput;
   const item = await prisma.artItem.findFirst({
     where: { empresaId: c.empresaId, contratoId, encerradoEm: null, art: daArt },
     orderBy: { criadoEm: "desc" }, select: { termino: true, art: { select: SELECT_ART } },
   });
   const plano = item || !planoIds.length ? null : await prisma.pmoc.findFirst({
-    where: { id: { in: planoIds }, empresaId: c.empresaId, art: daArt }, orderBy: { nome: "asc" }, select: { art: { select: SELECT_ART } },
+    where: { id: { in: planoIds }, empresaId: c.empresaId, art: daArt }, orderBy: { nome: "asc" },
+    select: { clienteId: true, contratoId: true, unidadeId: true, art: { select: { ...SELECT_ART, clienteId: true, itens: { where: { encerradoEm: null }, select: { clienteId: true, contratoId: true, unidadeId: true, termino: true } } } } },
   });
   const a = item?.art ?? plano?.art;
   if (!a) return null;
-  const termino = item && a.tipo === "MULTIPLA" ? (item.termino ?? a.termino) : a.termino;
+  const cobre = item ?? (plano?.art ? itemQueCobre(plano.art, plano) : null);
+  const termino = a.tipo === "MULTIPLA" ? (cobre?.termino ?? a.termino) : a.termino;
   return {
     numero: a.numero.trim(),
     rtNome: a.responsavelTecnico?.nome.trim() || null,

@@ -13,6 +13,7 @@ import { erroDaProrrogacao } from "@/lib/pmoc-renovacao";
 import { paraData } from "@/lib/pmoc-server";
 import { conflitosVigentes, mensagemConflito } from "@/lib/pmoc-vigente-server";
 import { chaveDiaBR } from "@/lib/fuso";
+import { itemQueCobre } from "@/lib/arts/art";
 
 export class ErroProrrogar extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -30,7 +31,8 @@ async function conferir(id: string, empresaId: string, ate: string) {
   const p = await prisma.pmoc.findFirst({
     where: { id, empresaId },
     select: {
-      ativo: true, status: true, clienteId: true, dataInicio: true, dataExpiracao: true, art: { select: { numero: true, termino: true } }, contrato: { select: { numero: true, dataFim: true } },
+      ativo: true, status: true, clienteId: true, contratoId: true, unidadeId: true, dataInicio: true, dataExpiracao: true,
+      art: { select: { numero: true, tipo: true, clienteId: true, termino: true, itens: { where: { encerradoEm: null }, select: { clienteId: true, contratoId: true, unidadeId: true, termino: true } } } }, contrato: { select: { numero: true, dataFim: true } },
       equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } },
     },
   });
@@ -49,10 +51,12 @@ export async function previaDaProrrogacao(id: string, empresaId: string, ate: st
   const c = (await carregarCronograma(prisma, id, empresaId))!;
   const plano = planejarCronograma({ ...c.estado, pmoc: { ...c.estado.pmoc, dataExpiracao: ate } }, agora);
   const servico = new Map(c.linhas.map((l) => [l.id, l.tipoOs.nome]));
+  // Na múltipla, vale o término do item que cobre o plano
+  const terminoDaArt = (p.art?.tipo === "MULTIPLA" && itemQueCobre(p.art, p)?.termino) || p.art?.termino;
   const antes = (rotulo: string, fim: Date | null | undefined) => { const f = dataISO(fim); return f && f < ate ? [`${rotulo} termina em ${dataBR(f)}, antes da nova expiração.`] : []; };
   return {
     visitas: plano.criar.map((v) => ({ data: chaveDiaBR(v.data), servico: servico.get(v.itemId) ?? "Visita" })).sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0)),
-    avisos: [...antes(`A ART ${p.art?.numero}`, p.art?.termino), ...antes(`O contrato ${p.contrato?.numero}`, p.contrato?.dataFim)],
+    avisos: [...antes(`A ART ${p.art?.numero}`, terminoDaArt), ...antes(`O contrato ${p.contrato?.numero}`, p.contrato?.dataFim)],
   };
 }
 

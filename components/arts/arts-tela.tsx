@@ -115,7 +115,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
 
   const filtradas = useMemo(() => {
     const t = semAcento(texto);
-    return (lista ?? []).filter((a) => !t || [a.numero, a.clienteNome, a.rtNome ?? ""].some((x) => semAcento(x).includes(t)));
+    return (lista ?? []).filter((a) => !t || [a.numero, a.clienteNome, ...a.clientes.map((c) => c.nome), a.rtNome ?? ""].some((x) => semAcento(x).includes(t)));
   }, [lista, texto]);
 
   return (
@@ -142,7 +142,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
             id: a.id, aoAbrir: () => abrir(a.id), atributos: { "data-art-linha": a.numero },
             celulas: {
               numero: <span className="font-medium text-ink">ART {a.numero}</span>,
-              cliente: a.clienteNome,
+              cliente: a.clientes.length > 1 ? <span title={a.clientes.map((c) => c.nome).join(", ")}>{a.clientesResumo}</span> : a.clientesResumo,
               tipo: ROTULO_TIPO_ART[a.tipo as TipoArt],
               rt: a.rtNome ?? <span className="text-ink-muted">Sem RT</span>,
               prazo: <span className="text-ink-muted">{a.tipo === "MULTIPLA" ? plural(a.itens.filter((i) => !i.encerrado).length, "item", "itens") : `até ${dataBr(a.termino)}`}</span>,
@@ -160,7 +160,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
                   <button type="button" onClick={() => abrir(a.id)} className="flex w-full flex-wrap items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-surface-page focus-visible:ring-2 focus-visible:ring-acento" data-art={a.numero}>
                     <span className="min-w-0 flex-1">
                       <span className="font-medium text-ink">ART {a.numero}</span>
-                      <span className="block text-xs text-ink-muted">{a.clienteNome} · {ROTULO_TIPO_ART[a.tipo as TipoArt]}{a.rtNome ? ` · ${a.rtNome}` : ""}</span>
+                      <span className="block text-xs text-ink-muted">{a.clientesResumo} · {ROTULO_TIPO_ART[a.tipo as TipoArt]}{a.rtNome ? ` · ${a.rtNome}` : ""}</span>
                     </span>
                     <span className="text-xs text-ink-muted">{a.tipo === "MULTIPLA" ? plural(a.itens.filter((i) => !i.encerrado).length, "item", "itens") : `até ${dataBr(a.termino)}`}</span>
                     <StatusPill tom={TOM_SITUACAO_ART[a.situacao]} tamanho="sm" data-situacao={a.situacao}>

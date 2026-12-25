@@ -1,8 +1,9 @@
 /**
  * ARTs (anotações de 01/12, parte D) — as regras puras (tela, servidor e testes).
  *
- *  - O cadastro é ÚNICO e por cliente: número, RT, registro, tipo (individual/múltipla), início, término, valor,
- *    arquivo e os itens (locais/contratos cobertos). Contrato (pelo item), PMOC e orçamento apontam para ele.
+ *  - O cadastro é ÚNICO: número, RT, registro, tipo (individual/múltipla), início, término, valor, arquivo e os itens
+ *    (locais/contratos cobertos). Contrato (pelo item), PMOC e orçamento apontam para ele.
+ *  - A individual é de um cliente. A múltipla cobre vários: cada item diz o cliente dele (vazio = o da ART).
  *  - Vence o quê: a ART individual vence no término dela; na múltipla, cada item vence no término próprio (vazio = o
  *    da ART). É sobre cada um desses "alvos" que saem a pendência, o e-mail ao RT e o link de renovação.
  *  - O texto da renovação (e-mail e WhatsApp) sai de UMA lista de linhas (`linhasRenovacao`).
@@ -62,6 +63,47 @@ export function alvosDaArt(a: {
   if (a.tipo !== "MULTIPLA") return [{ artId: a.id, itemId: null, termino: a.termino }];
   return a.itens.filter((i) => !i.encerradoEm).map((i) => ({ artId: a.id, itemId: i.id, termino: i.termino ?? a.termino }));
 }
+
+/**
+ * O item da múltipla que vale para um plano (ou contrato): o do contrato; sem ele, o do local; sem ele, o do cliente
+ * inteiro, ou o único que o cliente tem. Vários itens do cliente e nenhum do contrato nem do local: null (não se adivinha).
+ */
+export interface AlvoDoPlano { clienteId: string; contratoId?: string | null; unidadeId?: string | null }
+export function itemQueCobre<T extends { clienteId: string | null; contratoId: string | null; unidadeId: string | null }>(art: { clienteId: string; itens: T[] }, p: AlvoDoPlano): T | null {
+  const doCliente = art.itens.filter((i) => (i.clienteId ?? art.clienteId) === p.clienteId);
+  const doContrato = p.contratoId ? doCliente.find((i) => i.contratoId === p.contratoId) : null;
+  if (doContrato) return doContrato;
+  // O item de outro contrato não cobre este
+  const livres = p.contratoId ? doCliente.filter((i) => !i.contratoId) : doCliente;
+  return (p.unidadeId ? livres.find((i) => i.unidadeId === p.unidadeId) : null)
+    ?? livres.find((i) => !i.contratoId && !i.unidadeId)
+    ?? (livres.length === 1 && !(p.unidadeId && livres[0].unidadeId) ? livres[0] : null);
+}
+
+/**
+ * De onde sai o arquivo da ART de um plano: o do item que o cobre (aberto antes do encerrado), senão o da própria ART.
+ * O arquivo geral da múltipla traz os contratos de todos os clientes: com mais de um cliente nela, ele não vai para o
+ * documento nem para o portal de nenhum, e cada item leva o próprio PDF. null: sem arquivo para este plano.
+ */
+export function arquivoNoPlano<T extends { id: string; clienteId: string | null; contratoId: string | null; unidadeId: string | null; arquivoNome: string | null; encerradoEm: Date | string | null }>(
+  art: { tipo: string; clienteId: string; arquivoNome: string | null; itens: T[] }, p: AlvoDoPlano,
+): { itemId: string | null } | null {
+  if (art.tipo === "MULTIPLA") {
+    const item = itemQueCobre({ ...art, itens: art.itens.filter((i) => !i.encerradoEm) }, p) ?? itemQueCobre({ ...art, itens: art.itens.filter((i) => i.encerradoEm) }, p);
+    if (item?.arquivoNome) return { itemId: item.id };
+    if (art.itens.some((i) => (i.clienteId ?? art.clienteId) !== p.clienteId)) return null;
+  }
+  return art.arquivoNome ? { itemId: null } : null;
+}
+
+/** Os clientes cobertos, sem repetir: os dos itens (na ordem); sem item, o da ART */
+export function clientesDaArt<C extends { id: string }>(art: { cliente: C; itens: { cliente: C | null; encerradoEm: Date | string | null }[] }): C[] {
+  const abertos = art.itens.filter((i) => !i.encerradoEm).map((i) => i.cliente ?? art.cliente);
+  return [...new Map((abertos.length ? abertos : [art.cliente]).map((c) => [c.id, c])).values()];
+}
+
+/** "Hotel Brisa", "Hotel Brisa e mais 3" */
+export const resumoDosClientes = (nomes: string[]) => (nomes.length > 1 ? `${nomes[0]} e mais ${nomes.length - 1}` : nomes[0] ?? "");
 
 export type EtapaEnvio = "AVISO" | "LEMBRETE";
 /** A chave do envio que impede repetir: "art:<id>|AVISO", "item:<id>|LEMBRETE"… */
@@ -137,12 +179,14 @@ export const artSchema = z.object({
 export type ArtInput = z.infer<typeof artSchema>;
 
 export const itemArtSchema = z.object({
+  /** Só na múltipla: o cliente do item (vazio = o da ART) */
+  clienteId: z.string().trim().optional().nullable().transform((v) => v || null),
   contratoId: z.string().trim().optional().nullable().transform((v) => v || null),
   unidadeId: z.string().trim().optional().nullable().transform((v) => v || null),
   contratante: textoOpcional(150),
   inicio: dataOpcional,
   termino: dataOpcional,
-}).refine((d) => d.contratoId || d.unidadeId || d.contratante, { path: ["contratoId"], message: "Escolha o contrato ou o local (ou informe o contratante)." })
+}).refine((d) => d.clienteId || d.contratoId || d.unidadeId || d.contratante, { path: ["contratoId"], message: "Escolha o contrato ou o local (ou informe o contratante)." })
   .refine((d) => !d.inicio || !d.termino || d.termino >= d.inicio, { path: ["termino"], message: "O término é antes do início." });
 export type ItemArtInput = z.infer<typeof itemArtSchema>;
 

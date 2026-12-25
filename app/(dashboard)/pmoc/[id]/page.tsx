@@ -32,7 +32,7 @@ export default async function PmocPage({ params, searchParams }: {
   const ordenados = [...locais].sort(([a, x], [b, y]) => Number(b === pmoc.unidadeId) - Number(a === pmoc.unidadeId) || x.localeCompare(y, "pt-BR", { numeric: true }));
   const [destino, pendentes, avisoArt, renovacoes] = await Promise.all([
     alvoDoPlano(pmoc).then((alvo) => destinoDoCliente(pmoc.clienteId, empresaId, alvo)), ocorrenciasPendentes(pmoc.id),
-    avisoDaArtDoPlano(empresaId, pmoc.artId, pmoc.contratoId), renovacoesDoPlano(pmoc.id, empresaId),
+    avisoDaArtDoPlano(empresaId, pmoc.artId, pmoc), renovacoesDoPlano(pmoc.id, empresaId),
   ]);
   const quem = session.user;
   // O aviso de vencimento de hoje já teve ciência? (aí não aparece mais no cabeçalho do plano)

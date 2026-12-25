@@ -2049,8 +2049,9 @@ model Cliente {
   pmocs Pmoc[]
   projetos Projeto[]
 
-  /// Anotações 01/12 (D): as ARTs do cliente (o cadastro único)
+  /// Anotações 01/12 (D): as ARTs do cliente (o cadastro único) e os itens dele nas múltiplas
   arts Art[]
+  artItens ArtItem[]
 
   /// Atendimento WhatsApp (Fase 1)
   whatsappConversas WhatsappConversa[]
@@ -10193,6 +10194,8 @@ model ArtItem {
   artId               String    @map("art_id")
   contratoId          String?   @map("contrato_id")
   unidadeId           String?   @map("unidade_id")
+  /// O cliente do item (a ART múltipla cobre vários); vazio = o cliente da ART
+  clienteId           String?   @map("cliente_id")
   contratante         String?
   inicio              DateTime? @db.Date
   termino             DateTime? @db.Date
@@ -10212,12 +10215,14 @@ model ArtItem {
   art             Art            @relation("ArtItens", fields: [artId], references: [id], onDelete: Cascade)
   contrato        Contrato?      @relation(fields: [contratoId], references: [id], onDelete: SetNull)
   unidade         Unidade?       @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
+  cliente         Cliente?       @relation(fields: [clienteId], references: [id], onDelete: Cascade)
   substituidoPor  Art?           @relation("ArtItemRenovado", fields: [substituidoPorArtId], references: [id], onDelete: SetNull)
   envios          ArtEnvio[]
   renovacoes      ArtRenovacao[]
 
   @@index([artId])
   @@index([empresaId, contratoId])
+  @@index([empresaId, clienteId])
   @@map("art_itens")
 }
 

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  alvosDaArt, artSchema, btuDe, chaveEnvio, etapaDevida, htmlRenovacao, itemArtSchema, linhasRenovacao, objetoPadrao,
+  alvosDaArt, arquivoNoPlano, clientesDaArt, itemQueCobre, resumoDosClientes, artSchema, btuDe, chaveEnvio, etapaDevida, htmlRenovacao, itemArtSchema, linhasRenovacao, objetoPadrao,
   renovacaoSchema, situacaoDoTermino, textoDias, textoWhatsappRenovacao, totalTr, valorDe, type DadosRenovacao,
 } from "@/lib/arts/art";
 
@@ -132,5 +132,35 @@ describe("o texto da renovação (e-mail e WhatsApp da mesma fonte)", () => {
   it("o objeto padrão quando o contrato não descreve os serviços", () => {
     expect(objetoPadrao({ sistemas: ["Split"], trTotal: "10 TR", local: "Torre A", contrato: "CT-7" }))
       .toBe("Manutenção preventiva e corretiva dos sistemas de climatização (Split), capacidade total de 10 TR, no local Torre A, conforme o contrato nº CT-7, com Plano de Manutenção, Operação e Controle (PMOC) conforme a Lei 13.589/2018.");
+  });
+});
+
+describe("a múltipla com vários clientes", () => {
+  const i = (id: string, extra: Record<string, unknown> = {}) => ({ id, clienteId: null as string | null, contratoId: null as string | null, unidadeId: null as string | null, arquivoNome: null as string | null, encerradoEm: null as string | null, ...extra });
+  const art = (itens: ReturnType<typeof i>[], extra: Record<string, unknown> = {}) => ({ tipo: "MULTIPLA", clienteId: "c1", arquivoNome: "geral.pdf" as string | null, itens, ...extra });
+
+  it("o item que vale para o plano: o do contrato, o do local, o do cliente; nunca o de outro contrato ou de outro cliente", () => {
+    const a = art([i("i1", { contratoId: "k1" }), i("i2", { clienteId: "c2", contratoId: "k2" }), i("i3", { clienteId: "c2", unidadeId: "u3" }), i("i4", { clienteId: "c3" })]);
+    const de = (clienteId: string, contratoId: string | null = null, unidadeId: string | null = null) => itemQueCobre(a, { clienteId, contratoId, unidadeId })?.id ?? null;
+    expect([de("c1", "k1"), de("c2", "k2"), de("c2", null, "u3"), de("c3", "k9", "u9")]).toEqual(["i1", "i2", "i3", "i4"]);
+    expect([de("c1", "k7"), de("c2"), de("c9")]).toEqual([null, null, null]);
+    expect(de("c1")).toBe("i1"); // o único item do cliente, para o plano sem contrato
+  });
+
+  it("o arquivo geral só serve quando a ART é de um cliente só; o do item vem antes, inclusive o já encerrado", () => {
+    const p1 = { clienteId: "c1", contratoId: "k1" };
+    expect(arquivoNoPlano(art([i("i1", { contratoId: "k1" })]), p1)).toEqual({ itemId: null });
+    expect(arquivoNoPlano(art([i("i1", { contratoId: "k1" }), i("i2", { clienteId: "c2" })]), p1)).toBeNull();
+    expect(arquivoNoPlano(art([i("i1", { contratoId: "k1", arquivoNome: "x.pdf" }), i("i2", { clienteId: "c2" })]), p1)).toEqual({ itemId: "i1" });
+    expect(arquivoNoPlano(art([i("i1", { contratoId: "k1", arquivoNome: "x.pdf", encerradoEm: "2027-01-01" }), i("i2", { clienteId: "c2" })]), p1)).toEqual({ itemId: "i1" });
+    expect(arquivoNoPlano(art([], { tipo: "INDIVIDUAL", arquivoNome: null }), p1)).toBeNull();
+  });
+
+  it("os clientes da ART: sem repetir, dos itens abertos; sem item, o da ART", () => {
+    const c = (id: string) => ({ id, nome: `Cliente ${id}` });
+    const de = (itens: { cliente: { id: string; nome: string } | null; encerradoEm: string | null }[]) => resumoDosClientes(clientesDaArt({ cliente: c("c1"), itens }).map((x) => x.nome));
+    expect(de([])).toBe("Cliente c1");
+    expect(de([{ cliente: c("c2"), encerradoEm: null }])).toBe("Cliente c2");
+    expect(de([{ cliente: null, encerradoEm: null }, { cliente: c("c2"), encerradoEm: null }, { cliente: c("c2"), encerradoEm: null }, { cliente: c("c3"), encerradoEm: "2027-01-01" }])).toBe("Cliente c1 e mais 1");
   });
 });

@@ -13,6 +13,8 @@ import path from "node:path";
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-30_arts.sql");
+/** O cliente de cada item (24/12): a coluna que veio depois */
+const ITENS_CLIENTE = path.join(RAIZ, "prisma/sql/2027-07-19_art_itens_cliente.sql");
 const MIGRAR = path.join(RAIZ, "docs/sql-opcional/arts-migrar-existentes.sql");
 const SCHEMA = `teste_arts_sql_${process.pid}`;
 // A única empresa que o SQL opcional pode tocar (aprovado pelo dono em 03/12); "e2" é a outra, que fica como está
@@ -88,10 +90,22 @@ describe.skipIf(!URL)("SQL de produção: ARTs — o cadastro único, os itens, 
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª e 3ª vez: idempotente
     psql(["-f", ARQUIVO]);
+    sql(`INSERT INTO "arts" ("id", "empresa_id", "cliente_id", "numero", "atualizado_em") VALUES ('a0', '${ALVO}', 'c1', 'ANTES-1', now());
+      INSERT INTO "art_itens" ("id", "empresa_id", "art_id", "contrato_id", "atualizado_em") VALUES ('i0', '${ALVO}', 'a0', 'k4', now())`);
+    psql(["-f", ITENS_CLIENTE]);
+    psql(["-f", ITENS_CLIENTE]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" }); });
+
+  it("o cliente do item: só acrescenta; o item que já existia fica sem cliente (vale o da ART)", () => {
+    expect(sql(`SELECT coalesce("cliente_id", 'vazio') || '|' || "contrato_id" FROM "art_itens" WHERE "id" = 'i0'`)).toBe("vazio|k4");
+    expect(() => sql(`UPDATE "art_itens" SET "cliente_id" = 'nao-existe' WHERE "id" = 'i0'`)).toThrow(/art_itens_cliente_id_fkey/);
+    const fonte = fs.readFileSync(ITENS_CLIENTE, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    expect(fonte.replace(/ON (DELETE|UPDATE) CASCADE/g, "")).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE|INSERT|ALTER COLUMN|CREATE TABLE)\b/i);
+    sql(`DELETE FROM "arts" WHERE "id" = 'a0'`);
+  });
 
   it("as tabelas novas são IDÊNTICAS às que o Prisma espera: colunas, tipos, padrões, índices e chaves", () => {
     for (const t of ["arts", "art_itens", "art_envios", "art_renovacoes"]) {

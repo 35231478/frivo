@@ -245,7 +245,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   const rt = rtDoDia(trocasRt, {
     tecnicoId: p.responsavelTecnicoId, nome: p.rtNome, crea: p.rtCrea, registroUf: p.responsavelTecnico?.registroUf ?? null, rnp: p.responsavelTecnico?.rnp ?? null, artId: p.artId, artNumero: p.artNumero,
   }, fimDoPlano < hoje ? fimDoPlano : hoje);
-  const doCadastro = rt.artId ? await arquivoDaArtDoPlano(p.empresaId, rt.artId, p.contratoId) : null;
+  const doCadastro = rt.artId ? await arquivoDaArtDoPlano(p.empresaId, rt.artId, p) : null;
   const anexo = p.artArquivo && !trocasRt.some((t) => t.arquivoAnterior && t.arquivoAnterior === p.artArquivoNome) ? p.artArquivo : null;
   const bytesArt = doCadastro ? await lerBytes(doCadastro) : anexo ? decodificarDataUrl(anexo) : null;
   const nomeArt = doCadastro ? doCadastro.nome : anexo ? p.artArquivoNome : null;

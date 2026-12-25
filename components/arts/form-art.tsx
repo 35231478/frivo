@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
+import { Dica } from "@/components/ui/dica";
 import { ROTULO_TIPO_ART, TIPOS_ART, artSchema, type TipoArt } from "@/lib/arts/art";
 import { nomeComFormacao, registroRt, rtPadrao } from "@/lib/rt/registro";
 
@@ -19,9 +20,11 @@ export interface ValoresArt {
 }
 export const ART_VAZIA: ValoresArt = { clienteId: "", numero: "", tipo: "INDIVIDUAL", responsavelTecnicoId: "", registroRt: "", inicio: "", termino: "", valor: "", observacao: "" };
 
-const Campo = ({ rotulo, erro, children, className = "" }: { rotulo: string; erro?: string; children: React.ReactNode; className?: string }) => (
+const DICA_CLIENTE_PRINCIPAL = "Os outros clientes entram nos itens da ART, cada um com o próprio contrato, local e vigência.";
+
+const Campo = ({ rotulo, dica, erro, children, className = "" }: { rotulo: string; dica?: string; erro?: string; children: React.ReactNode; className?: string }) => (
   <label className={`flex flex-col gap-1 text-sm font-medium text-ink ${className}`}>
-    {rotulo}
+    {dica ? <span className="flex items-center gap-1">{rotulo}<Dica texto={dica} rotulo={rotulo} /></span> : rotulo}
     {children}
     {erro && <span role="alert" className="text-xs font-normal text-atrasado-texto">{erro}</span>}
   </label>
@@ -84,7 +87,7 @@ export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancel
     <div className="space-y-3" data-form-art>
       <div className="grid gap-3 sm:grid-cols-2">
         {!clienteFixo && (
-          <Campo rotulo="Cliente" erro={erros.clienteId} className="sm:col-span-2">
+          <Campo rotulo={v.tipo === "MULTIPLA" ? "Cliente principal" : "Cliente"} dica={v.tipo === "MULTIPLA" ? DICA_CLIENTE_PRINCIPAL : undefined} erro={erros.clienteId} className="sm:col-span-2">
             <Select value={v.clienteId} onChange={(e) => mudar("clienteId", e.target.value)} placeholder="Escolha o cliente" data-campo-cliente-art>
               {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </Select>

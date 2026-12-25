@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { decodificarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { diaCivilDeChave } from "@/lib/fuso";
-import { alvosDaArt, DIAS_AVISO_PADRAO, DIAS_LEMBRETE_PADRAO, situacaoDoTermino, type ArtInput, type ItemArtInput, type SituacaoArt } from "@/lib/arts/art";
+import { alvosDaArt, arquivoNoPlano, clientesDaArt, itemQueCobre, resumoDosClientes, type AlvoDoPlano, DIAS_AVISO_PADRAO, DIAS_LEMBRETE_PADRAO, situacaoDoTermino, type ArtInput, type ItemArtInput, type SituacaoArt } from "@/lib/arts/art";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 export class ErroArt extends Error {
@@ -38,9 +38,28 @@ export async function salvarConfigArt(empresaId: string, c: ConfigArt): Promise<
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// De quem é a ART
+
+/**
+ * As ARTs que servem ao cliente: as dele e as múltiplas com item dele. `abertos`: só com o item aberto (o que se oferece
+ * para escolher); sem isso, a já escolhida continua valendo depois que o item saiu.
+ */
+export const ondeArtDoCliente = (clienteId: string | string[], op: { abertos?: boolean } = {}): Prisma.ArtWhereInput => {
+  const cliente = Array.isArray(clienteId) ? { in: clienteId } : clienteId;
+  return { OR: [{ clienteId: cliente }, { tipo: "MULTIPLA", itens: { some: { clienteId: cliente, ...(op.abertos ? { encerradoEm: null } : {}) } } }] };
+};
+
+/** O que `arquivoNoPlano` precisa ler da ART */
+export const SELECT_ARQUIVO_DA_ART = {
+  tipo: true, clienteId: true, arquivoNome: true,
+  itens: { select: { id: true, clienteId: true, contratoId: true, unidadeId: true, arquivoNome: true, encerradoEm: true }, orderBy: { criadoEm: "desc" } },
+} satisfies Prisma.ArtSelect;
+
+// ---------------------------------------------------------------------------------------------------------------
 // Leitura
 
 const SELECT_ITEM = {
+  clienteId: true, cliente: { select: { id: true, nome: true } },
   id: true, contratoId: true, unidadeId: true, contratante: true, inicio: true, termino: true, arquivoNome: true, encerradoEm: true, substituidoPorArtId: true,
   contrato: { select: { numero: true } }, unidade: { select: { nome: true } },
 } satisfies Prisma.ArtItemSelect;
@@ -48,19 +67,22 @@ const SELECT_ITEM = {
 const SELECT_ART = {
   id: true, clienteId: true, numero: true, tipo: true, responsavelTecnicoId: true, registroRt: true, inicio: true, termino: true, valor: true,
   observacao: true, arquivoNome: true, arquivoTamanho: true, encerradaEm: true, substituidaPorId: true, criadoEm: true,
-  cliente: { select: { nome: true } }, responsavelTecnico: { select: { nome: true, registroUf: true, rnp: true } },
+  cliente: { select: { id: true, nome: true } }, responsavelTecnico: { select: { nome: true, registroUf: true, rnp: true } },
   substituidaPor: { select: { id: true, numero: true } },
   itens: { select: SELECT_ITEM, orderBy: { criadoEm: "asc" } },
 } satisfies Prisma.ArtSelect;
 type LinhaArt = Prisma.ArtGetPayload<{ select: typeof SELECT_ART }>;
 
 export interface ItemArtTela {
-  id: string; contratoId: string | null; contratoNumero: string | null; unidadeId: string | null; unidadeNome: string | null;
+  id: string; clienteId: string; clienteNome: string; contratoId: string | null; contratoNumero: string | null; unidadeId: string | null; unidadeNome: string | null;
   contratante: string | null; inicio: string | null; termino: string | null; arquivoNome: string | null;
   encerrado: boolean; substituidoPorArtId: string | null; situacao: SituacaoArt; dias: number | null;
 }
 export interface ArtTela {
-  id: string; clienteId: string; clienteNome: string; numero: string; tipo: string; responsavelTecnicoId: string | null; rtNome: string | null;
+  id: string; clienteId: string; clienteNome: string;
+  /** Os clientes cobertos: um na individual; na múltipla, os dos itens */
+  clientes: { id: string; nome: string }[]; clientesResumo: string;
+  numero: string; tipo: string; responsavelTecnicoId: string | null; rtNome: string | null;
   registroRt: string | null; inicio: string | null; termino: string | null; valor: number | null; observacao: string | null;
   /** A UF do registro e o RNP do responsável técnico da ART (o cadastro dele) */
   rtRegistroUf: string | null; rtRnp: string | null;
@@ -77,7 +99,7 @@ export function artParaTela(a: LinhaArt, diasAviso: number, agora = new Date()):
   const itens: ItemArtTela[] = a.itens.map((i) => {
     const s = situacaoDoTermino(a.tipo === "MULTIPLA" ? (i.termino ?? a.termino) : a.termino, encerrada || !!i.encerradoEm, diasAviso, agora);
     return {
-      id: i.id, contratoId: i.contratoId, contratoNumero: i.contrato?.numero ?? null, unidadeId: i.unidadeId, unidadeNome: i.unidade?.nome ?? null,
+      id: i.id, clienteId: i.clienteId ?? a.clienteId, clienteNome: i.cliente?.nome ?? a.cliente.nome, contratoId: i.contratoId, contratoNumero: i.contrato?.numero ?? null, unidadeId: i.unidadeId, unidadeNome: i.unidade?.nome ?? null,
       contratante: i.contratante, inicio: iso(i.inicio), termino: iso(i.termino), arquivoNome: i.arquivoNome, encerrado: !!i.encerradoEm,
       substituidoPorArtId: i.substituidoPorArtId, situacao: s.situacao, dias: s.dias,
     };
@@ -85,9 +107,11 @@ export function artParaTela(a: LinhaArt, diasAviso: number, agora = new Date()):
   const alvos = alvosDaArt({ ...a, itens: a.itens }).map((x) => situacaoDoTermino(x.termino, false, diasAviso, agora));
   const pior = alvos.length
     ? alvos.sort((x, y) => ORDEM_URGENCIA.indexOf(x.situacao) - ORDEM_URGENCIA.indexOf(y.situacao) || (x.dias ?? 1e9) - (y.dias ?? 1e9))[0]
-    : situacaoDoTermino(a.termino, encerrada || a.tipo === "MULTIPLA", diasAviso, agora);
+    // A múltipla recém-cadastrada, ainda sem item, mostra a própria vigência; com todos os itens encerrados, está encerrada
+    : situacaoDoTermino(a.termino, encerrada || a.itens.length > 0, diasAviso, agora);
+  const clientes = clientesDaArt(a);
   return {
-    id: a.id, clienteId: a.clienteId, clienteNome: a.cliente.nome, numero: a.numero, tipo: a.tipo, responsavelTecnicoId: a.responsavelTecnicoId,
+    id: a.id, clienteId: a.clienteId, clienteNome: a.cliente.nome, clientes, clientesResumo: resumoDosClientes(clientes.map((c) => c.nome)), numero: a.numero, tipo: a.tipo, responsavelTecnicoId: a.responsavelTecnicoId,
     rtNome: a.responsavelTecnico?.nome ?? null, registroRt: a.registroRt, inicio: iso(a.inicio), termino: iso(a.termino),
     rtRegistroUf: a.responsavelTecnico?.registroUf ?? null, rtRnp: a.responsavelTecnico?.rnp ?? null,
     valor: a.valor != null ? Number(a.valor) : null, observacao: a.observacao, arquivoNome: a.arquivoNome, encerrada,
@@ -95,14 +119,23 @@ export function artParaTela(a: LinhaArt, diasAviso: number, agora = new Date()):
   };
 }
 
-/** As ARTs da empresa (de um cliente, se pedir), as abertas primeiro e as mais urgentes antes */
+/** Na múltipla vista por um cliente, só os itens dele: a situação e o prazo são os dele, não os dos outros */
+function soDoCliente(a: LinhaArt, clienteId: string): LinhaArt {
+  if (a.tipo !== "MULTIPLA") return a;
+  const itens = a.itens.filter((i) => (i.clienteId ?? a.clienteId) === clienteId);
+  const abertos = itens.filter((i) => !i.encerradoEm);
+  return { ...a, itens, termino: abertos.length ? menorTermino(abertos.map((i) => i.termino ?? a.termino)) : a.termino };
+}
+const menorTermino = (ts: (Date | null)[]) => ts.reduce<Date | null>((m, t) => (!t ? m : !m || t < m ? t : m), null);
+
+/** As ARTs da empresa (de um cliente, se pedir: as dele e as múltiplas com item dele), as abertas primeiro e as mais urgentes antes */
 export async function listarArts(empresaId: string, filtro: { clienteId?: string | null; encerradas?: boolean } = {}, agora = new Date()): Promise<ArtTela[]> {
   const cfg = await configArt(empresaId);
   const linhas = await prisma.art.findMany({
-    where: { empresaId, ...(filtro.clienteId ? { clienteId: filtro.clienteId } : {}), ...(filtro.encerradas ? {} : { encerradaEm: null }) },
+    where: { empresaId, ...(filtro.clienteId ? ondeArtDoCliente(filtro.clienteId) : {}), ...(filtro.encerradas ? {} : { encerradaEm: null }) },
     select: SELECT_ART, orderBy: [{ termino: { sort: "asc", nulls: "last" } }, { numero: "asc" }],
   });
-  return linhas.map((a) => artParaTela(a, cfg.avisoDias, agora))
+  return linhas.map((a) => artParaTela(filtro.clienteId ? soDoCliente(a, filtro.clienteId) : a, cfg.avisoDias, agora))
     .sort((x, y) => ORDEM_URGENCIA.indexOf(x.situacao) - ORDEM_URGENCIA.indexOf(y.situacao) || (x.dias ?? 1e9) - (y.dias ?? 1e9));
 }
 
@@ -112,8 +145,18 @@ export interface ArtDetalhe extends ArtTela {
   pmocs: { id: string; nome: string }[];
   orcamentos: { id: string; numero: string }[];
   anteriores: { id: string; numero: string; termino: string | null }[];
-  /** Para incluir item: os contratos e locais do cliente */
-  opcoes: { contratos: { id: string; numero: string }[]; unidades: { id: string; nome: string }[] };
+  /** Para incluir item: os contratos e locais do cliente da ART e, na múltipla, os clientes da empresa */
+  opcoes: OpcoesDoItem & { clientes: { id: string; nome: string }[] };
+}
+export interface OpcoesDoItem { contratos: { id: string; numero: string }[]; unidades: { id: string; nome: string }[] }
+
+/** Os contratos e locais de um cliente, para o item da ART */
+export async function opcoesDoItem(empresaId: string, clienteId: string): Promise<OpcoesDoItem> {
+  const [contratos, unidades] = await Promise.all([
+    prisma.contrato.findMany({ where: { empresaId, clienteId }, select: { id: true, numero: true }, orderBy: { numero: "asc" } }),
+    prisma.unidade.findMany({ where: { empresaId, clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+  ]);
+  return { contratos, unidades };
 }
 
 export async function obterArt(empresaId: string, id: string, agora = new Date()): Promise<ArtDetalhe | null> {
@@ -128,29 +171,29 @@ export async function obterArt(empresaId: string, id: string, agora = new Date()
     },
   });
   if (!a) return null;
-  const [cfg, contratos, unidades] = await Promise.all([
+  const [cfg, opcoes, clientes] = await Promise.all([
     configArt(empresaId),
-    prisma.contrato.findMany({ where: { empresaId, clienteId: a.clienteId }, select: { id: true, numero: true }, orderBy: { numero: "asc" } }),
-    prisma.unidade.findMany({ where: { empresaId, clienteId: a.clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    opcoesDoItem(empresaId, a.clienteId),
+    a.tipo === "MULTIPLA" ? prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }) : [],
   ]);
   return {
     ...artParaTela(a, cfg.avisoDias, agora),
-    opcoes: { contratos, unidades },
+    opcoes: { ...opcoes, clientes },
     envios: a.envios.map((e) => ({ id: e.id, etapa: e.etapa, canal: e.canal, para: e.para, cc: e.cc, ok: e.ok, erro: e.erro, itemId: e.artItemId, criadoEm: e.criadoEm.toISOString() })),
     pmocs: a.pmocs, orcamentos: a.orcamentos.map((o) => ({ id: o.id, numero: o.codigo })),
     anteriores: a.anteriores.map((x) => ({ id: x.id, numero: x.numero, termino: iso(x.termino) })),
   };
 }
 
-/** Para o campo "ART" do contrato, do PMOC e do orçamento: as ARTs do cliente (as abertas; a já escolhida, mesmo encerrada) */
+/** Para o campo "ART" do contrato, do PMOC e do orçamento: as ARTs que servem ao cliente (as abertas; a já escolhida, mesmo encerrada) */
 export async function artsParaEscolher(empresaId: string, clienteId: string, incluirId?: string | null, agora = new Date()) {
   const cfg = await configArt(empresaId);
   const linhas = await prisma.art.findMany({
-    where: { empresaId, clienteId, OR: [{ encerradaEm: null }, ...(incluirId ? [{ id: incluirId }] : [])] },
+    where: { empresaId, OR: [{ encerradaEm: null, ...ondeArtDoCliente(clienteId, { abertos: true }) }, ...(incluirId ? [{ id: incluirId, ...ondeArtDoCliente(clienteId) }] : [])] },
     select: SELECT_ART, orderBy: [{ termino: { sort: "desc", nulls: "last" } }],
   });
   return linhas.map((a) => {
-    const t = artParaTela(a, cfg.avisoDias, agora);
+    const t = artParaTela(soDoCliente(a, clienteId), cfg.avisoDias, agora);
     return { id: t.id, numero: t.numero, tipo: t.tipo, termino: t.termino, situacao: t.situacao, dias: t.dias, rtNome: t.rtNome, encerrada: t.encerrada };
   });
 }
@@ -168,8 +211,11 @@ async function conferirRefs(tx: Tx, empresaId: string, d: { clienteId: string; r
 }
 
 async function numeroLivre(tx: Tx, empresaId: string, numero: string, menosId?: string) {
-  const outra = await tx.art.findFirst({ where: { empresaId, numero, ...(menosId ? { NOT: { id: menosId } } : {}) }, select: { id: true, cliente: { select: { nome: true } } } });
-  if (outra) throw new ErroArt(`A ART ${numero} já está cadastrada (${outra.cliente.nome}).`, 409, { numero: "Este número já está cadastrado." });
+  const outra = await tx.art.findFirst({ where: { empresaId, numero, ...(menosId ? { NOT: { id: menosId } } : {}) }, select: { id: true, tipo: true, cliente: { select: { nome: true } } } });
+  if (outra) {
+    const incluir = outra.tipo === "MULTIPLA" ? " Para cobrir outro cliente, inclua um item nela." : "";
+    throw new ErroArt(`A ART ${numero} já está cadastrada (${outra.cliente.nome}).${incluir}`, 409, { numero: "Este número já está cadastrado." });
+  }
 }
 
 const dadosArt = (d: ArtInput) => ({
@@ -196,12 +242,17 @@ export async function editarArt(empresaId: string, id: string, d: ArtInput, arqu
   if (atual.clienteId !== d.clienteId && (atual._count.pmocs || atual._count.orcamentos || atual._count.itens)) {
     throw new ErroArt("A ART já está ligada a contratos, locais, PMOC ou orçamentos deste cliente: o cliente não muda. Cadastre outra ART.", 409, { clienteId: "ART em uso: o cliente não muda. Cadastre outra ART." });
   }
+  if (d.tipo !== "MULTIPLA" && (await prisma.artItem.count({ where: { empresaId, artId: id, encerradoEm: null, clienteId: { not: null }, NOT: { clienteId: d.clienteId } } }))) {
+    throw new ErroArt(MSG_ITENS_DE_OUTROS_CLIENTES, 409, { tipo: MSG_ITENS_DE_OUTROS_CLIENTES });
+  }
   await conferirRefs(prisma, empresaId, d);
   await numeroLivre(prisma, empresaId, d.numero, id);
   const { g, campos } = await camposArquivo(empresaId, arquivo);
   await criarComArquivo([g], () => prisma.art.update({ where: { id }, data: { ...dadosArt(d), ...campos } }));
   await espelhar(prisma, empresaId, id);
 }
+
+export const MSG_ITENS_DE_OUTROS_CLIENTES = "A ART tem itens de outros clientes: continua Múltipla.";
 
 /** Encerra a ART à mão (não vale mais; continua no histórico). Os vínculos ficam como estão. */
 export async function encerrarArt(empresaId: string, id: string): Promise<void> {
@@ -232,7 +283,14 @@ export async function excluirArt(empresaId: string, id: string, usuarioId?: stri
   await registrarTrilha({ empresaId, usuarioId, grupo: "CLIENTE", acao: "Excluiu a ART", nome: a.numero, mudancas: [`Cliente: ${a.cliente.nome}`] });
 }
 
-async function conferirItem(tx: Tx, empresaId: string, clienteId: string, d: ItemArtInput) {
+/** O cliente do item: na múltipla, o escolhido (vazio = o da ART); na individual, sempre o da ART */
+const clienteDoItem = (art: { tipo: string; clienteId: string }, d: ItemArtInput) => (art.tipo === "MULTIPLA" && d.clienteId) || art.clienteId;
+
+async function conferirItem(tx: Tx, empresaId: string, art: { tipo: string; clienteId: string }, d: ItemArtInput) {
+  const clienteId = clienteDoItem(art, d);
+  if (clienteId !== art.clienteId && !(await tx.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } }))) {
+    throw new ErroArt("Cliente não encontrado. Atualize a página.", 404, { clienteId: "Cliente não encontrado. Atualize a página." });
+  }
   if (d.contratoId && !(await tx.contrato.findFirst({ where: { id: d.contratoId, empresaId, clienteId }, select: { id: true } }))) {
     throw new ErroArt("Contrato não encontrado neste cliente. Atualize a página.", 404, { contratoId: "Contrato não encontrado neste cliente. Atualize a página." });
   }
@@ -241,21 +299,21 @@ async function conferirItem(tx: Tx, empresaId: string, clienteId: string, d: Ite
   }
 }
 
-const dadosItem = (tipo: string, d: ItemArtInput) => ({
-  contratoId: d.contratoId, unidadeId: d.unidadeId, contratante: d.contratante,
+const dadosItem = (art: { tipo: string; clienteId: string }, d: ItemArtInput) => ({
+  clienteId: clienteDoItem(art, d), contratoId: d.contratoId, unidadeId: d.unidadeId, contratante: d.contratante,
   // Na individual, a vigência é a da ART (o item é só o que ela cobre)
-  inicio: tipo === "MULTIPLA" ? data(d.inicio) : null, termino: tipo === "MULTIPLA" ? data(d.termino) : null,
+  inicio: art.tipo === "MULTIPLA" ? data(d.inicio) : null, termino: art.tipo === "MULTIPLA" ? data(d.termino) : null,
 });
 
 /** Inclui o item (local/contrato). Um contrato tem UMA ART aberta: incluir aqui encerra o item dele em outra ART. */
 export async function incluirItem(empresaId: string, artId: string, d: ItemArtInput, arquivo?: ArquivoValidado | null): Promise<{ id: string }> {
   const art = await prisma.art.findFirst({ where: { id: artId, empresaId, encerradaEm: null }, select: { clienteId: true, tipo: true } });
   if (!art) throw new ErroArt("ART não encontrada (ou encerrada).", 404);
-  await conferirItem(prisma, empresaId, art.clienteId, d);
+  await conferirItem(prisma, empresaId, art, d);
   const { g, campos } = await camposArquivo(empresaId, art.tipo === "MULTIPLA" ? arquivo : null);
   const item = await criarComArquivo([g], () => prisma.$transaction(async (tx) => {
     if (d.contratoId) await tx.artItem.updateMany({ where: { empresaId, contratoId: d.contratoId, encerradoEm: null }, data: { encerradoEm: new Date() } });
-    return tx.artItem.create({ data: { empresaId, artId, ...dadosItem(art.tipo, d), ...campos }, select: { id: true } });
+    return tx.artItem.create({ data: { empresaId, artId, ...dadosItem(art, d), ...campos }, select: { id: true } });
   }));
   await espelhar(prisma, empresaId, artId);
   return item;
@@ -264,11 +322,11 @@ export async function incluirItem(empresaId: string, artId: string, d: ItemArtIn
 export async function editarItem(empresaId: string, artId: string, itemId: string, d: ItemArtInput, arquivo?: ArquivoValidado | null): Promise<void> {
   const item = await prisma.artItem.findFirst({ where: { id: itemId, artId, empresaId, encerradoEm: null }, select: { art: { select: { clienteId: true, tipo: true } } } });
   if (!item) throw new ErroArt("Item não encontrado. Atualize a página.", 404);
-  await conferirItem(prisma, empresaId, item.art.clienteId, d);
+  await conferirItem(prisma, empresaId, item.art, d);
   const { g, campos } = await camposArquivo(empresaId, item.art.tipo === "MULTIPLA" ? arquivo : null);
   await criarComArquivo([g], () => prisma.$transaction(async (tx) => {
     if (d.contratoId) await tx.artItem.updateMany({ where: { empresaId, contratoId: d.contratoId, encerradoEm: null, NOT: { id: itemId } }, data: { encerradoEm: new Date() } });
-    await tx.artItem.update({ where: { id: itemId }, data: { ...dadosItem(item.art.tipo, d), ...campos } });
+    await tx.artItem.update({ where: { id: itemId }, data: { ...dadosItem(item.art, d), ...campos } });
   }));
   await espelhar(prisma, empresaId, artId);
 }
@@ -291,27 +349,23 @@ export async function arquivoDaArt(empresaId: string, artId: string, itemId?: st
   return { conteudo: l.conteudo, chaveArquivo: l.chaveArquivo, tipo: l.arquivoTipo, nome: l.arquivoNome, tamanho: l.arquivoTamanho ?? 0 };
 }
 
-/**
- * O arquivo da ART de um plano (PMOC): na múltipla, o do item aberto do contrato do plano, quando ele tem arquivo;
- * senão o da própria ART. null: a ART não tem arquivo (quem lê cai no anexo antigo do plano, se houver).
- */
-export async function arquivoDaArtDoPlano(empresaId: string, artId: string, contratoId: string | null): Promise<(LinhaArquivo & { nome: string; tamanho: number }) | null> {
-  const item = contratoId
-    ? await prisma.artItem.findFirst({ where: { empresaId, artId, contratoId, encerradoEm: null, arquivoNome: { not: null } }, select: { id: true } })
-    : null;
-  return (item && (await arquivoDaArt(empresaId, artId, item.id))) || arquivoDaArt(empresaId, artId);
+/** O arquivo da ART de um plano (PMOC), pela regra de `arquivoNoPlano`. null: quem lê cai no anexo antigo do plano, se houver */
+export async function arquivoDaArtDoPlano(empresaId: string, artId: string, plano: AlvoDoPlano): Promise<(LinhaArquivo & { nome: string; tamanho: number }) | null> {
+  const art = await prisma.art.findFirst({ where: { id: artId, empresaId }, select: SELECT_ARQUIVO_DA_ART });
+  const de = art && arquivoNoPlano(art, plano);
+  return de ? arquivoDaArt(empresaId, artId, de.itemId) : null;
 }
 
 /** A ART do plano vencida ou perto de vencer (o prazo de Configurações); null: em dia, sem término ou encerrada */
-export async function avisoDaArtDoPlano(empresaId: string, artId: string | null, contratoId: string | null, agora = new Date()): Promise<{ artId: string; numero: string; situacao: "VENCIDA" | "VENCENDO"; dias: number; termino: string } | null> {
+export async function avisoDaArtDoPlano(empresaId: string, artId: string | null, plano: AlvoDoPlano, agora = new Date()): Promise<{ artId: string; numero: string; situacao: "VENCIDA" | "VENCENDO"; dias: number; termino: string } | null> {
   if (!artId) return null;
   const [a, cfg] = await Promise.all([
-    prisma.art.findFirst({ where: { id: artId, empresaId }, select: { id: true, numero: true, tipo: true, termino: true, encerradaEm: true, itens: { where: { encerradoEm: null }, select: { contratoId: true, termino: true } } } }),
+    prisma.art.findFirst({ where: { id: artId, empresaId }, select: { id: true, clienteId: true, numero: true, tipo: true, termino: true, encerradaEm: true, itens: { where: { encerradoEm: null }, select: { clienteId: true, contratoId: true, unidadeId: true, termino: true } } } }),
     configArt(empresaId),
   ]);
   if (!a) return null;
-  // Na múltipla, vale o término da linha do contrato do plano
-  const termino = (a.tipo === "MULTIPLA" && contratoId && a.itens.find((i) => i.contratoId === contratoId)?.termino) || a.termino;
+  // Na múltipla, vale o término do item que cobre o plano
+  const termino = (a.tipo === "MULTIPLA" && itemQueCobre(a, plano)?.termino) || a.termino;
   const s = situacaoDoTermino(termino, !!a.encerradaEm, cfg.avisoDias, agora);
   return termino && s.dias !== null && (s.situacao === "VENCIDA" || s.situacao === "VENCENDO") ? { artId: a.id, numero: a.numero, situacao: s.situacao, dias: s.dias, termino: termino.toISOString().slice(0, 10) } : null;
 }
@@ -322,20 +376,31 @@ export async function avisoDaArtDoPlano(empresaId: string, artId: string | null,
 /** O contrato aponta para a ART pela linha (item). null tira o contrato da ART em que estava. */
 export async function definirArtDoContrato(tx: Tx, empresaId: string, contratoId: string, clienteId: string, artId: string | null): Promise<void> {
   const aberto = await tx.artItem.findFirst({ where: { empresaId, contratoId, encerradoEm: null }, select: { id: true, artId: true } });
-  if (aberto?.artId === artId) { await espelharContrato(tx, empresaId, contratoId); return; }
+  if (aberto && aberto.artId === artId) {
+    // O contrato mudou de cliente dentro da mesma múltipla: o item acompanha
+    await tx.artItem.updateMany({ where: { id: aberto.id, clienteId: { not: null }, NOT: { clienteId } }, data: { clienteId } });
+    await espelharContrato(tx, empresaId, contratoId);
+    return;
+  }
   if (artId) {
-    const art = await tx.art.findFirst({ where: { id: artId, empresaId, clienteId }, select: { id: true } });
+    const art = await tx.art.findFirst({ where: { id: artId, empresaId, ...ondeArtDoCliente(clienteId) }, select: { id: true } });
     if (!art) throw new ErroArt("ART não encontrada neste cliente. Atualize a página.", 404, { artId: "ART não encontrada neste cliente. Atualize a página." });
   }
   if (aberto) await tx.artItem.update({ where: { id: aberto.id }, data: { encerradoEm: new Date() } });
-  if (artId) await tx.artItem.create({ data: { empresaId, artId, contratoId } });
+  if (artId) {
+    // A múltipla já cobre o cliente (ou o local) deste contrato: o item do contrato nasce com a mesma vigência
+    const c = await tx.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { unidades: { select: { unidadeId: true } } } });
+    const art = await tx.art.findFirst({ where: { id: artId, empresaId, tipo: "MULTIPLA" }, select: { clienteId: true, itens: { where: { encerradoEm: null }, select: { clienteId: true, contratoId: true, unidadeId: true, inicio: true, termino: true } } } });
+    const cobre = art && itemQueCobre(art, { clienteId, contratoId, unidadeId: c?.unidades.length === 1 ? c.unidades[0].unidadeId : null });
+    await tx.artItem.create({ data: { empresaId, artId, clienteId, contratoId, inicio: cobre?.inicio ?? null, termino: cobre?.termino ?? null } });
+  }
   await espelharContrato(tx, empresaId, contratoId);
 }
 
 /** A ART do PMOC/orçamento: confere que é desta empresa e do cliente; devolve o número (o espelho) */
 export async function artDoCliente(tx: Tx, empresaId: string, clienteId: string, artId: string | null | undefined): Promise<{ id: string; numero: string } | null> {
   if (!artId) return null;
-  const a = await tx.art.findFirst({ where: { id: artId, empresaId, clienteId }, select: { id: true, numero: true } });
+  const a = await tx.art.findFirst({ where: { id: artId, empresaId, ...ondeArtDoCliente(clienteId) }, select: { id: true, numero: true } });
   if (!a) throw new ErroArt("ART não encontrada neste cliente. Atualize a página.", 404, { artId: "ART não encontrada neste cliente. Atualize a página." });
   return a;
 }
@@ -372,13 +437,14 @@ export async function contarAvisosArt(empresaId: string, agora = new Date()): Pr
   const cfg = await configArt(empresaId);
   const arts = await prisma.art.findMany({
     where: { empresaId, encerradaEm: null },
-    select: { id: true, tipo: true, numero: true, termino: true, encerradaEm: true, cliente: { select: { nome: true } }, itens: { where: { encerradoEm: null }, select: { id: true, termino: true, encerradoEm: true } } },
+    select: { id: true, tipo: true, numero: true, termino: true, encerradaEm: true, cliente: { select: { nome: true } }, itens: { where: { encerradoEm: null }, select: { id: true, termino: true, encerradoEm: true, cliente: { select: { nome: true } } } } },
   });
   const r: ContagemArts = { ...SEM_ARTS };
   for (const a of arts) {
     for (const alvo of alvosDaArt(a)) {
       const s = situacaoDoTermino(alvo.termino, false, cfg.avisoDias, agora);
-      const aviso = { artId: a.id, itemId: alvo.itemId, clienteNome: a.cliente.nome, numero: a.numero, dias: s.dias ?? 0 };
+      const doItem = a.itens.find((i) => i.id === alvo.itemId)?.cliente?.nome;
+      const aviso = { artId: a.id, itemId: alvo.itemId, clienteNome: doItem ?? a.cliente.nome, numero: a.numero, dias: s.dias ?? 0 };
       if (s.situacao === "VENCENDO") { r.artsVencendo++; if (!r.artVencendo || aviso.dias < r.artVencendo.dias) r.artVencendo = aviso; }
       if (s.situacao === "VENCIDA") { r.artsVencidas++; if (!r.artVencida || aviso.dias > r.artVencida.dias) r.artVencida = aviso; }
     }

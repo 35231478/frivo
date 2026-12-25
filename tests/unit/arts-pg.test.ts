@@ -75,6 +75,8 @@ async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: strin
   return { status: res.status, json: tipo.includes("json") ? await res.json().catch(() => null) : null, bytes: tipo.includes("json") ? null : new Uint8Array(await res.arrayBuffer()) };
 }
 
+/** O plano do cliente c1, sem contrato */
+const P1 = { clienteId: "c1" };
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const emDias = (n: number) => iso(new Date(AGORA.getTime() + n * DIA));
 
@@ -274,16 +276,16 @@ describe.skipIf(!URL_PG)("ARTs (PostgreSQL real)", () => {
     await expect(artDoPmoc("e2", { clienteId: "c1", artId: a } as any)).rejects.toMatchObject({ status: 404 });
 
     await prisma.pmoc.create({ data: { id: "p1", empresaId: "e1", clienteId: "c1", unidadeId: "u1", nome: "Plano (fictício)", dataInicio: new Date("2027-01-01"), dataExpiracao: new Date("2027-12-31"), artId: a, artNumero: "SP-40" } });
-    const l = await srv.arquivoDaArtDoPlano("e1", a, null);
+    const l = await srv.arquivoDaArtDoPlano("e1", a, P1);
     expect(l?.nome).toBe("art-sp40.pdf");
     // O aviso na ficha do plano: em dia, nada; perto de vencer e vencida, com os dias; outra empresa, nada
     const em = (dias: number) => new Date(`${emDias(dias)}T00:00:00Z`);
-    const aviso = async (termino: Date | null) => { await prisma.art.update({ where: { id: a }, data: { termino } }); return srv.avisoDaArtDoPlano("e1", a, null); };
+    const aviso = async (termino: Date | null) => { await prisma.art.update({ where: { id: a }, data: { termino } }); return srv.avisoDaArtDoPlano("e1", a, P1); };
     expect(await aviso(em(200))).toBeNull();
     expect(await aviso(null)).toBeNull();
     expect(await aviso(em(10))).toMatchObject({ artId: a, situacao: "VENCENDO", dias: 10, termino: emDias(10) });
     expect(await aviso(em(-84))).toMatchObject({ situacao: "VENCIDA", dias: -84 });
-    expect([await srv.avisoDaArtDoPlano("e2", a, null), await srv.avisoDaArtDoPlano("e1", null, null)]).toEqual([null, null]);
+    expect([await srv.avisoDaArtDoPlano("e2", a, P1), await srv.avisoDaArtDoPlano("e1", null, P1)]).toEqual([null, null]);
     // Editar o número no cadastro atualiza o espelho do plano
     como();
     expect((await chamar("art", "PUT", { id: a, form: formulario({ clienteId: "c1", numero: "SP-40A", termino: emDias(100) }) })).status).toBe(200);
@@ -303,6 +305,81 @@ describe.skipIf(!URL_PG)("ARTs (PostgreSQL real)", () => {
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     expect(await prisma.artItem.findFirst({ where: { contratoId: r.json.contratoId, encerradoEm: null }, select: { artId: true } })).toEqual({ artId: a });
     expect((await prisma.contrato.findUnique({ where: { id: r.json.contratoId } })).artNumero).toBe("SP-45");
+  });
+
+  /* ───────────────────────── a múltipla com vários clientes ───────────────────────── */
+
+  it("a mesma ART cobre dois clientes: cada item com o contrato, a vigência e o PDF dele; o que é de um não aparece para o outro", async () => {
+    await prisma.contrato.createMany({ data: [
+      { id: "kA", empresaId: "e1", clienteId: "c1", numero: "CT-A", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-04-01") },
+      { id: "kB", empresaId: "e1", clienteId: "c2", numero: "CT-B", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-04-01") },
+    ] });
+    const m = await novaArt({ numero: "SP-60", tipo: "MULTIPLA", termino: emDias(300), responsavelTecnicoId: "t1" }, pdf("geral.pdf"));
+    // Recém-cadastrada, ainda sem item: vale a vigência dela (não aparece como encerrada)
+    expect((await srv.listarArts("e1"))[0].situacao).toBe("VIGENTE");
+    // Antes do item, a ART não serve ao outro cliente
+    expect((await srv.artsParaEscolher("e1", "c2")).length).toBe(0);
+    await expect(srv.artDoCliente(prisma, "e1", "c2", m)).rejects.toThrow(/não encontrada neste cliente/);
+    const incluir = async (campos: Record<string, string | File>) => chamar("itens", "POST", { id: m, form: formulario(campos) });
+    expect((await incluir({ clienteId: "c1", contratoId: "kA", inicio: emDias(-300), termino: emDias(200) })).status).toBe(201);
+    const b = await incluir({ clienteId: "c2", contratoId: "kB", unidadeId: "u2", inicio: emDias(-350), termino: emDias(12), arquivo: pdf("hotel.pdf") });
+    expect(b.status, JSON.stringify(b.json)).toBe(201);
+    // Contrato, local e cliente trocados: erro no campo
+    expect((await incluir({ clienteId: "c2", contratoId: "kA" })).json.campos.contratoId).toBeTruthy();
+    expect((await incluir({ clienteId: "c2", unidadeId: "u1" })).json.campos.unidadeId).toBeTruthy();
+    expect((await incluir({ clienteId: "c9" })).json.campos.clienteId).toBeTruthy();
+
+    // O espelho de cada contrato tem o término do item dele
+    const venc = async (id: string) => (await prisma.contrato.findUnique({ where: { id }, select: { artNumero: true, artVencimento: true } }));
+    expect(await venc("kA")).toEqual({ artNumero: "SP-60", artVencimento: new Date(`${emDias(200)}T00:00:00Z`) });
+    expect(await venc("kB")).toEqual({ artNumero: "SP-60", artVencimento: new Date(`${emDias(12)}T00:00:00Z`) });
+
+    // A lista: uma ART só, com os dois clientes; pela ótica de cada cliente, a situação é a dele
+    const [toda] = await srv.listarArts("e1");
+    expect([toda.clientesResumo, toda.situacao, toda.itens.length]).toEqual(["Condomínio Aurora (fictício) e mais 1", "VENCENDO", 2]);
+    const de = async (clienteId: string) => (await srv.listarArts("e1", { clienteId })).map((a) => [a.numero, a.situacao, a.itens.length, a.termino]);
+    expect(await de("c1")).toEqual([["SP-60", "VIGENTE", 1, emDias(200)]]);
+    expect(await de("c2")).toEqual([["SP-60", "VENCENDO", 1, emDias(12)]]);
+    expect((await srv.artsParaEscolher("e1", "c2")).map((a) => [a.id, a.termino, a.situacao])).toEqual([[m, emDias(12), "VENCENDO"]]);
+
+    // O aviso diz o cliente do item que vence, e só ele
+    const c = await srv.contarAvisosArt("e1", AGORA);
+    expect([c.artsVencendo, c.artsVencidas, c.artVencendo?.clienteNome, c.artVencendo?.dias]).toEqual([1, 0, "Hotel Brisa (fictício)", 12]);
+    expect(await srv.avisoDaArtDoPlano("e1", m, { clienteId: "c1", contratoId: "kA" })).toBeNull();
+    expect(await srv.avisoDaArtDoPlano("e1", m, { clienteId: "c2", contratoId: "kB" })).toMatchObject({ situacao: "VENCENDO", dias: 12 });
+    expect(await srv.avisoDaArtDoPlano("e1", m, { clienteId: "c2", contratoId: null, unidadeId: "u2" })).toMatchObject({ dias: 12 }); // plano sem contrato: vale o local
+    expect(await srv.avisoDaArtDoPlano("e1", m, { clienteId: "c2", contratoId: "kZ", unidadeId: "u2" })).toBeNull(); // o item é de outro contrato
+
+    // O arquivo: o do item; sem PDF no item, o geral (com os contratos do outro cliente) não vai para o plano
+    expect((await srv.arquivoDaArtDoPlano("e1", m, { clienteId: "c2", contratoId: "kB" }))?.nome).toBe("hotel.pdf");
+    expect(await srv.arquivoDaArtDoPlano("e1", m, { clienteId: "c1", contratoId: "kA" })).toBeNull();
+
+    // Com item de outro cliente, não volta a individual; o número repetido diz o que fazer
+    const ind = await chamar("art", "PUT", { id: m, form: formulario({ clienteId: "c1", numero: "SP-60", tipo: "INDIVIDUAL" }) });
+    expect([ind.status, ind.json.campos.tipo]).toEqual([409, srv.MSG_ITENS_DE_OUTROS_CLIENTES]);
+    const rep = await chamar("arts", "POST", { form: formulario({ clienteId: "c2", numero: "SP-60" }) });
+    expect(rep.json.erro).toMatch(/inclua um item nela/);
+    // Os contratos e locais do cliente do item, para a tela; a outra empresa não lê nada
+    const op = async () => (await chamar("arts", "GET", { query: "opcoes=1&clienteId=c2" })).json;
+    expect(await op()).toEqual({ contratos: [{ id: "kB", numero: "CT-B" }], unidades: [{ id: "u2", nome: "Recepção" }] });
+    como(permissoesTotais(), "e2");
+    expect(await op()).toEqual({ contratos: [], unidades: [] });
+    como();
+    // O cliente com item na ART tem histórico: não se exclui
+    const { historicoDosClientes } = await import("@/lib/clientes/exclusao-server");
+    expect((await historicoDosClientes("e1", ["c2"])).get("c2")).toContain("ARTs");
+  });
+
+  it("o contrato do outro cliente escolhe a múltipla que já cobre o cliente: o item nasce com a mesma vigência", async () => {
+    await prisma.contrato.create({ data: { id: "kC", empresaId: "e1", clienteId: "c2", numero: "CT-C", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-04-01") } });
+    const m = await novaArt({ numero: "SP-61", tipo: "MULTIPLA", termino: emDias(300) });
+    expect((await chamar("itens", "POST", { id: m, form: formulario({ clienteId: "c2", termino: emDias(90) }) })).status).toBe(201);
+    await prisma.$transaction((tx: any) => srv.definirArtDoContrato(tx, "e1", "kC", "c2", m));
+    expect(await prisma.artItem.findFirst({ where: { contratoId: "kC", encerradoEm: null }, select: { artId: true, clienteId: true, termino: true } }))
+      .toEqual({ artId: m, clienteId: "c2", termino: new Date(`${emDias(90)}T00:00:00Z`) });
+    const { artsDosContratos, rtEArtDoContrato } = await import("@/lib/pmoc-rt-art-do-contrato-server");
+    expect((await artsDosContratos("e1", ["kC"])).get("kC")).toMatchObject({ id: m, termino: emDias(90) });
+    expect(await rtEArtDoContrato("e1", "kC")).toMatchObject({ artId: m, artNumero: "SP-61" });
   });
 
   /* ───────────────────────── Pendências ───────────────────────── */
@@ -473,5 +550,29 @@ describe.skipIf(!URL_PG)("ARTs (PostgreSQL real)", () => {
     expect((await prisma.artItem.findUnique({ where: { id: i1 } })).encerradoEm).not.toBeNull();
     expect(await prisma.artItem.count({ where: { artId: m, encerradoEm: null } })).toBe(1);
     expect(await prisma.contrato.findUnique({ where: { id: "k3" }, select: { artNumero: true, artVencimento: true } })).toMatchObject({ artNumero: "SP-91", artVencimento: new Date(`${emDias(370)}T00:00:00Z`) });
+  });
+
+  it("item de outro cliente: o e-mail e o link trazem os dados DELE, e a ART nova nasce no cadastro dele, com o PMOC do contrato", async () => {
+    await ligarRenovacao();
+    await prisma.contrato.create({ data: { id: "k4", empresaId: "e1", clienteId: "c2", numero: "CT-4", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-04-01"), dataFim: new Date("2028-03-31") } });
+    const m = await novaArt({ numero: "SP-92", tipo: "MULTIPLA", responsavelTecnicoId: "t1", termino: emDias(300) });
+    await chamar("itens", "POST", { id: m, form: formulario({ clienteId: "c2", contratoId: "k4", termino: emDias(10) }) });
+    await chamar("itens", "POST", { id: m, form: formulario({ clienteId: "c1", unidadeId: "u1" }) });
+    const vig = { dataInicio: new Date("2027-01-01"), dataExpiracao: new Date("2027-12-31"), artId: m, artNumero: "SP-92", empresaId: "e1" };
+    await prisma.pmoc.createMany({ data: [
+      { id: "pH", clienteId: "c2", unidadeId: "u2", contratoId: "k4", nome: "Plano do hotel (fictício)", ...vig },
+      { id: "pC", clienteId: "c1", unidadeId: "u1", nome: "Plano do condomínio (fictício)", ...vig },
+    ] });
+    await ren.processarRenovacoesArt(AGORA);
+    expect(correio.enviados.map((x) => x.variaveis.cliente_nome)).toEqual(["Hotel Brisa (fictício)"]);
+    expect(correio.enviados[0].variaveis.dados_art).not.toContain("Aurora");
+    const tok = tokenDoUltimo();
+    expect((await chamar("publico", "GET", { token: tok })).json.dados.contratante).toMatchObject({ nome: "Hotel Brisa (fictício)", documento: "00.000.000/0004-00" });
+    const r = await chamar("publico", "POST", { token: tok, form: formulario({ numero: "SP-93", inicio: emDias(5), termino: emDias(370), arquivo: pdf() }) });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    const nova = await prisma.art.findFirst({ where: { numero: "SP-93" }, select: { id: true, clienteId: true, itens: { select: { clienteId: true, contratoId: true } } } });
+    expect(nova).toMatchObject({ clienteId: "c2", itens: [{ clienteId: "c2", contratoId: "k4" }] });
+    expect(await prisma.pmoc.findUnique({ where: { id: "pH" }, select: { artId: true, artNumero: true } })).toEqual({ artId: nova.id, artNumero: "SP-93" });
+    expect(await prisma.pmoc.findUnique({ where: { id: "pC" }, select: { artId: true, artNumero: true } })).toEqual({ artId: m, artNumero: "SP-92" });
   });
 });

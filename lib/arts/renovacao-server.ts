@@ -42,6 +42,8 @@ function endereco(e: { logradouro?: string | null; endereco?: string | null; num
   return [rua, e.complemento, e.bairro, cidade].filter((x) => x && String(x).trim()).join(" · ") || null;
 }
 
+const SELECT_CLIENTE = { nome: true, cpfCnpj: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } as const;
+
 const STATUS_PARADO = ["SUSPENSO", "ENCERRADO", "CANCELADO", "VENCIDO"];
 
 /** Tudo o que a renovação de um alvo precisa (dados do texto, RT, contrato anexo). null: alvo não existe nesta empresa */
@@ -50,12 +52,12 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
     where: { id: alvo.artId, empresaId },
     select: {
       id: true, numero: true, tipo: true, inicio: true, termino: true, encerradaEm: true, clienteId: true,
-      cliente: { select: { nome: true, cpfCnpj: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
+      cliente: { select: SELECT_CLIENTE },
       responsavelTecnico: { select: { ativo: true, nome: true, email: true, whatsapp: true, celular: true } },
       itens: {
         where: alvo.itemId ? { id: alvo.itemId } : { encerradoEm: null },
         select: {
-          id: true, contratante: true, inicio: true, termino: true, encerradoEm: true, unidadeId: true,
+          id: true, contratante: true, cliente: { select: SELECT_CLIENTE }, inicio: true, termino: true, encerradoEm: true, unidadeId: true,
           unidade: { select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
           contrato: {
             select: {
@@ -72,6 +74,8 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
   if (!art) return null;
   const item = alvo.itemId ? art.itens[0] ?? null : null;
   if (alvo.itemId && !item) return null;
+  // O contratante é o cliente do item (a múltipla cobre vários); sem ele, o da ART
+  const cliente = item?.cliente ?? art.cliente;
   const linhas = item ? [item] : art.itens;
   const contrato = linhas.find((i) => i.contrato)?.contrato ?? null;
   const locais = [...new Map([
@@ -108,9 +112,9 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
     origem: item && art.tipo === "MULTIPLA" ? "ITEM_MULTIPLA" : "INDIVIDUAL",
     artNumero: art.numero, artInicio: brData(inicio), artTermino: brData(termino), dias: diasAteDiaCivil(termino, agora),
     contratante: {
-      nome: item?.contratante || art.cliente.nome,
-      documento: art.cliente.cpfCnpj ? formatarCpfCnpj(art.cliente.cpfCnpj) : null,
-      endereco: endereco(art.cliente), cep: art.cliente.cep,
+      nome: item?.contratante || cliente.nome,
+      documento: cliente.cpfCnpj ? formatarCpfCnpj(cliente.cpfCnpj) : null,
+      endereco: endereco(cliente), cep: cliente.cep,
     },
     local: local ? { nome: local.nome, endereco: endereco(local), cep: local.cep } : null,
     contrato: contrato ? {
@@ -301,7 +305,7 @@ export async function abrirLinkRenovacao(token: string, agora = new Date()) {
 }
 
 /**
- * O RT mandou a ART nova: grava a ART (cliente, RT e itens da anterior), encerra a anterior (ou o item da múltipla),
+ * O RT mandou a ART nova: grava a ART (cliente, do item na múltipla; RT e itens da anterior), encerra a anterior (ou o item da múltipla),
  * leva os PMOCs e os espelhos para a nova, marca o link como usado e avisa o escritório. Tudo ou nada.
  */
 export async function receberRenovacao(token: string, d: RenovacaoInput, arquivo: ArquivoValidado, agora = new Date()): Promise<{ numero: string; avisado: boolean }> {
@@ -309,30 +313,34 @@ export async function receberRenovacao(token: string, d: RenovacaoInput, arquivo
   const antiga = await prisma.art.findFirst({
     where: { id: r.artId, empresaId: r.empresaId },
     select: { id: true, clienteId: true, numero: true, tipo: true, responsavelTecnicoId: true, registroRt: true, encerradaEm: true,
-      itens: { where: r.artItemId ? { id: r.artItemId } : { encerradoEm: null }, select: { id: true, contratoId: true, unidadeId: true, contratante: true, encerradoEm: true } } },
+      itens: { where: r.artItemId ? { id: r.artItemId } : { encerradoEm: null }, select: { id: true, clienteId: true, contratoId: true, unidadeId: true, contratante: true, encerradoEm: true } } },
   });
   if (!antiga || antiga.encerradaEm || (r.artItemId && (!antiga.itens.length || antiga.itens[0].encerradoEm))) throw new ErroArt("Esta ART já foi renovada ou encerrada.", 410);
   const mesma = await prisma.art.findFirst({ where: { empresaId: r.empresaId, numero: d.numero }, select: { id: true } });
   if (mesma) throw new ErroArt("Este número de ART já está cadastrado. Confira o número da ART nova.", 409);
 
+  const clienteId = (r.artItemId && antiga.itens[0].clienteId) || antiga.clienteId;
   const g = await guardar(r.empresaId, "art", decodificarDataUrl(arquivo.conteudo) ?? new Uint8Array(), arquivo.tipo);
   const nova = await criarComArquivo([g.ok ? g : null], () => prisma.$transaction(async (tx) => {
     // O link é usado uma vez só (corrida: quem marca primeiro leva)
     const marcou = await tx.artRenovacao.updateMany({ where: { id: r.id, usadoEm: null }, data: { usadoEm: agora } });
     if (!marcou.count) throw new ErroArt("Esta ART já foi renovada por este link.", 410);
     const n = await tx.art.create({ data: {
-      empresaId: r.empresaId, clienteId: antiga.clienteId, numero: d.numero, tipo: "INDIVIDUAL", responsavelTecnicoId: antiga.responsavelTecnicoId,
+      empresaId: r.empresaId, clienteId, numero: d.numero, tipo: "INDIVIDUAL", responsavelTecnicoId: antiga.responsavelTecnicoId,
       registroRt: antiga.registroRt, inicio: diaCivilDeChave(d.inicio), termino: diaCivilDeChave(d.termino),
       arquivoNome: arquivo.nome.slice(0, 200), arquivoTipo: arquivo.tipo, arquivoTamanho: arquivo.tamanho, ...camposDoArquivo(g, arquivo.conteudo),
       observacao: `Renovação da ART ${antiga.numero}, recebida pelo link do responsável técnico.`,
     }, select: { id: true, numero: true } });
     for (const i of antiga.itens) {
-      await tx.artItem.create({ data: { empresaId: r.empresaId, artId: n.id, contratoId: i.contratoId, unidadeId: i.unidadeId, contratante: i.contratante } });
+      await tx.artItem.create({ data: { empresaId: r.empresaId, artId: n.id, clienteId, contratoId: i.contratoId, unidadeId: i.unidadeId, contratante: i.contratante } });
       await tx.artItem.update({ where: { id: i.id }, data: { encerradoEm: agora, substituidoPorArtId: n.id } });
     }
     if (!r.artItemId) {
       await tx.art.update({ where: { id: antiga.id }, data: { encerradaEm: agora, substituidaPorId: n.id } });
       await tx.pmoc.updateMany({ where: { empresaId: r.empresaId, artId: antiga.id }, data: { artId: n.id } });
+    } else if (antiga.itens[0].contratoId) {
+      // Na múltipla, só os planos do contrato renovado passam para a ART nova; os dos outros itens ficam
+      await tx.pmoc.updateMany({ where: { empresaId: r.empresaId, artId: antiga.id, contratoId: antiga.itens[0].contratoId }, data: { artId: n.id } });
     }
     await tx.artRenovacao.update({ where: { id: r.id }, data: { novaArtId: n.id } });
     await tx.artEnvio.create({ data: { empresaId: r.empresaId, artId: antiga.id, artItemId: r.artItemId, etapa: "RENOVADA", canal: "LINK", para: `ART nova ${n.numero}`, ok: true } });

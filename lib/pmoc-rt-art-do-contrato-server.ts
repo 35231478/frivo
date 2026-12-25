@@ -18,8 +18,8 @@ export interface RtEArtDoContrato {
 export const SEM_RT_E_ART: RtEArtDoContrato = { responsavelTecnicoId: null, rtNome: null, rtCrea: null, artId: null, artNumero: null };
 
 /**
- * O RT e a ART do contrato (null = o contrato não é desta empresa). A ART do cadastro só vale se é do mesmo cliente
- * do contrato (a regra do plano: a ART é do cadastro do cliente).
+ * O RT e a ART do contrato (null = o contrato não é desta empresa). A ART do cadastro só vale se o item é do mesmo
+ * cliente do contrato (na múltipla, o do item; sem ele, o da ART).
  */
 export async function rtEArtDoContrato(empresaId: string, contratoId: string): Promise<(RtEArtDoContrato & { clienteId: string }) | null> {
   const c = await prisma.contrato.findFirst({
@@ -27,12 +27,12 @@ export async function rtEArtDoContrato(empresaId: string, contratoId: string): P
     select: {
       clienteId: true, artNumero: true,
       responsavelTecnico: { select: { id: true, nome: true, crea: true } },
-      artItens: { where: { encerradoEm: null }, orderBy: { criadoEm: "desc" }, take: 1, select: { art: { select: { id: true, numero: true, clienteId: true } } } },
+      artItens: { where: { encerradoEm: null }, orderBy: { criadoEm: "desc" }, take: 1, select: { clienteId: true, art: { select: { id: true, numero: true, clienteId: true } } } },
     },
   });
   if (!c) return null;
-  const art = c.artItens[0]?.art;
-  const artDoCliente = art && art.clienteId === c.clienteId ? art : null;
+  const item = c.artItens[0];
+  const artDoCliente = item && (item.clienteId ?? item.art.clienteId) === c.clienteId ? item.art : null;
   return {
     clienteId: c.clienteId,
     responsavelTecnicoId: c.responsavelTecnico?.id ?? null,
@@ -48,9 +48,9 @@ export interface ArtDoContrato { id: string; numero: string; /** "AAAA-MM-DD" */
 export async function artsDosContratos(empresaId: string, contratoIds: string[]): Promise<Map<string, ArtDoContrato>> {
   const itens = contratoIds.length ? await prisma.artItem.findMany({
     where: { empresaId, contratoId: { in: contratoIds }, encerradoEm: null, art: { empresaId, encerradaEm: null } }, orderBy: { criadoEm: "asc" },
-    select: { contratoId: true, termino: true, contrato: { select: { clienteId: true } }, art: { select: { id: true, numero: true, tipo: true, termino: true, clienteId: true } } },
+    select: { contratoId: true, clienteId: true, termino: true, contrato: { select: { clienteId: true } }, art: { select: { id: true, numero: true, tipo: true, termino: true, clienteId: true } } },
   }) : [];
-  return new Map(itens.filter((i) => i.contrato?.clienteId === i.art.clienteId).map((i) => {
+  return new Map(itens.filter((i) => i.contrato?.clienteId === (i.clienteId ?? i.art.clienteId)).map((i) => {
     const termino = i.art.tipo === "MULTIPLA" ? i.termino ?? i.art.termino : i.art.termino;
     return [i.contratoId!, { id: i.art.id, numero: i.art.numero, termino: termino?.toISOString().slice(0, 10) ?? null }];
   }));

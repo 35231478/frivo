@@ -9,7 +9,7 @@ import { conflitosVigentes, mensagemConflito, outrosPlanosNoLocal } from "@/lib/
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
 import { artQueCobre, artsDosContratos, rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
-import { definirArtDoContrato } from "@/lib/arts/art-server";
+import { definirArtDoContrato, ondeArtDoCliente } from "@/lib/arts/art-server";
 
 export class ErroPublicar extends Error {
   constructor(message: string, public status = 400, public campo?: string) { super(message); }
@@ -24,7 +24,7 @@ export async function completarRascunhos(empresaId: string, contratoId: string, 
   const contrato = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { clienteId: true, responsavelTecnicoId: true } });
   if (!contrato) throw new ErroPublicar("Contrato não encontrado. Atualize a página.", 404);
   const [art, rt] = await Promise.all([
-    d.artId ? prisma.art.findFirst({ where: { id: d.artId, empresaId, clienteId: contrato.clienteId }, select: { id: true, numero: true } }) : null,
+    d.artId ? prisma.art.findFirst({ where: { id: d.artId, empresaId, ...ondeArtDoCliente(contrato.clienteId) }, select: { id: true, numero: true } }) : null,
     d.responsavelTecnicoId ? prisma.tecnico.findFirst({ where: { id: d.responsavelTecnicoId, empresaId }, select: { id: true, nome: true, crea: true } }) : null,
   ]);
   if (d.artId && !art) throw new ErroPublicar("ART não encontrada neste cliente. Atualize a página.", 404, "artId");
