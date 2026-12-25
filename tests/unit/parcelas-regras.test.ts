@@ -106,10 +106,10 @@ describe("baixa parcial: recebido × em aberto", () => {
 
 describe("travas da gestão com parcelas e baixa parcial", () => {
   const conta = { status: "A_RECEBER", boletoStatus: null, notas: [] as { status: string }[] };
-  it("lançamento parcelado: nada se faz nele (as ações ficam nas parcelas)", () => {
+  it("lançamento parcelado: só se exclui inteiro, pelo detalhe dele; as outras ações ficam nas parcelas", () => {
     const l = { ...conta, status: "PARCELADO" };
     const msg = "Conta parcelada: as ações ficam em cada parcela.";
-    expect(motivoNaoExcluir(l)).toBe(msg);
+    expect(motivoNaoExcluir(l)).toBe("Conta parcelada: exclua pelo detalhe do lançamento.");
     expect(motivoNaoCancelar(l)).toBe(msg);
     expect(motivoNaoReceber(l)).toBe("Conta parcelada: informe o recebimento em cada parcela.");
     expect(travasDaConta(l)).toEqual({ valor: msg, vencimento: msg });
@@ -117,7 +117,7 @@ describe("travas da gestão com parcelas e baixa parcial", () => {
   });
   it("parcela: cancela (não exclui), valor travado (vem do parcelamento), vencimento livre; cliente do lançamento", () => {
     const p = { ...conta, lancamentoId: "l1" };
-    expect(motivoNaoExcluir(p)).toBe("Parcela: use Cancelar.");
+    expect(motivoNaoExcluir(p)).toBe("Parcela: exclua o lançamento parcelado inteiro ou use Cancelar.");
     expect(motivoNaoCancelar(p)).toBeNull();
     expect(travasDaConta(p)).toEqual({ valor: "Parcela: o valor vem do parcelamento.", vencimento: null });
     expect(motivoNaoTrocarCliente(p)).toBe("O cliente vem do lançamento parcelado.");

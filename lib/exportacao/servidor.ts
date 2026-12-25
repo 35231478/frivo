@@ -10,6 +10,7 @@
  *    documentos pessoais (lib/importacao/servidor, carregarExportacao).
  *  - Os cadastros que a Implantação importa saem com as MESMAS colunas da planilha de importação.
  */
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
@@ -252,7 +253,7 @@ function contasReceber(empresaId: string, conta: Contagem) {
 
 function contasPagar(empresaId: string, conta: Contagem) {
   const lotes = emLotes((depoisDe, take) => prisma.contaPagar.findMany({
-    where: { empresaId, ...depois(depoisDe) }, orderBy: porId, take,
+    where: { empresaId, ...SEM_DESPESA_EXCLUIDA, ...depois(depoisDe) }, orderBy: porId, take,
     select: {
       id: true, numero: true, fornecedorId: true, fornecedor: true, fornecedorCnpj: true, tecnicoId: true, descricao: true, valorTotal: true, valorPago: true, saldoRestante: true, status: true,
       dataVencimento: true, dataPagamento: true, formaPagamento: true, refMes: true, refAno: true, observacao: true, criadoEm: true, dataCompetencia: true,

@@ -308,7 +308,7 @@ describe("menu ⋮ e detalhes", () => {
     expect(itens.map(txt)).toEqual([
       "Acessar cobrança", "Download do boleto", "Enviar cobrança", "Cancelar cobrança",
       "Informar recebimento", "Editar parcela", "Marcar como perda", "Ver detalhes da parcela", "Ver detalhes do lançamento",
-      "Clonar lançamento", "Excluir parcela", "Renegociar",
+      "Clonar lançamento", "Excluir lançamento parcelado", "Renegociar",
     ]);
     for (const i of itens) { expect(i.className).toContain("whitespace-nowrap"); expect(i.className).toContain("text-left"); }
     await clicar($('[data-menu-acoes] [data-item="detalhes-lancamento"]'));

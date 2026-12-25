@@ -15,7 +15,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
-import { Copy, RotateCcw, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX, Receipt, ShieldCheck, ShieldX } from "lucide-react";
+import { Copy, RotateCcw, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX, Receipt, ShieldCheck, ShieldX, Trash2 } from "lucide-react";
 import { motivoNaoDecidir, motivoSemAprovacao, type SituacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento";
 import { motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
@@ -24,6 +24,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
+import { ExcluirParcelado } from "@/components/financeiro/excluir-parcelado";
 import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
 import { motivoNaoAbrirEditarPagar, motivoNaoCancelarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
@@ -62,7 +63,7 @@ export interface ContaPagarAcao {
 }
 
 /** As ações que abrem alguma coisa (modal, o painel de cima ou outra tela) */
-export type AcaoPagar = "pagar" | "editar" | "boleto" | "historico" | "recorrente" | "cancelar" | "estornar" | "recusar";
+export type AcaoPagar = "pagar" | "editar" | "boleto" | "historico" | "recorrente" | "cancelar" | "excluir" | "excluirLancamento" | "estornar" | "recusar";
 type ModalPagar = Exclude<AcaoPagar, "pagar" | "editar" | "boleto">;
 
 /**
@@ -78,11 +79,13 @@ const consumirBoleto = (id: string) => { const sim = boletoPendente === id; if (
  * "Informar pagamento" fica guardado aqui (sem endereço). `onPainel`: a lista abre o painel com o nível de cima
  * (abrirComPainel) em vez de abrir aqui.
  */
-export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onAlterada, blocosInformar }: {
+export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onAlterada, onExcluida, blocosInformar }: {
   /** O lançamento e o rateio no "Informar pagamento" (detalhe/blocos-informar): quem monta é o detalhe */
   blocosInformar?: { antes: ReactNode; depois: ReactNode };
   conta: ContaPagarAcao; contaPadraoId?: string | null;
   painel?: ControlePainel; onPainel?: (p: PainelEmpilhado) => void; onAlterada?: () => void;
+  /** A conta foi excluída (o painel fecha) */
+  onExcluida?: () => void;
 }) {
   const router = useRouter();
   // Pagar, editar e cancelar mexem em dinheiro: só para quem tem Financeiro › fluxo de caixa
@@ -112,6 +115,11 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
     ctlPainel.fechar();
   }, [onPainel, ctlPainel.atual, motivoFechada]); // eslint-disable-line react-hooks/exhaustive-deps
   const pronto = () => { fechar(); router.refresh(); onAlterada?.(); };
+  // Excluída, a conta não tem mais detalhe: o painel fecha (a linha da lista só atualiza)
+  const excluida = () => {
+    if (!onExcluida) { pronto(); return; }
+    fechar(); onExcluida(); depoisDoVoltar(() => router.refresh());
+  };
 
   // P7: Marcar / Desmarcar como agendado e Aprovar, pela mesma rota do lote (uma conta só; as mesmas regras e permissão)
   const [agendando, setAgendando] = useState(false);
@@ -186,6 +194,9 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
           <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar lançamento</ItemMenu>
         </>
       )}
+      {/* Como no Conta Azul: a cancelada sai da lista e o parcelado sai inteiro (a janela mostra as parcelas e o que impede) */}
+      {podeMexer && conta.status === "CANCELADO" && <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} perigo id="excluir">{conta.ehParcela ? "Excluir parcela" : "Excluir lançamento"}</ItemMenu>}
+      {podeMexer && conta.ehParcela && <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluirLancamento"); }} perigo id="excluir-lancamento">Excluir lançamento parcelado</ItemMenu>}
     </>
   );
 
@@ -226,6 +237,13 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
         ) : (
           <CancelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
         )}
+      </Modal>
+
+      <Modal aberto={modal === "excluir"} onFechar={fechar} titulo={`Excluir ${conta.numero}`} folha>
+        <ExcluirParcelado lado="pagar" contaId={conta.id} inteiro={false} onPronto={excluida} onCancelar={fechar} />
+      </Modal>
+      <Modal aberto={modal === "excluirLancamento"} onFechar={fechar} titulo="Excluir lançamento parcelado" folha>
+        <ExcluirParcelado lado="pagar" contaId={conta.id} inteiro onPronto={excluida} onCancelar={fechar} />
       </Modal>
     </>
   );

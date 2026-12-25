@@ -1,3 +1,5 @@
+import { lerMotivoExclusao } from "@/lib/financeiro/excluir-lancamento";
+import { excluirLancamentoReceber } from "@/lib/financeiro/excluir-lancamento-server";
 import { agendarPush } from "@/lib/push/eventos";
 import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import type { Prisma } from "@prisma/client";
@@ -382,7 +384,7 @@ async function editar(req: NextRequest, { params }: Params) {
 }
 
 /**
- * Excluir = exclusão LÓGICA, só para conta MANUAL sem nota fiscal (conta de medição, orçamento ou
+ * Excluir = exclusão LÓGICA, só para conta MANUAL sem nota fiscal, a avulsa ou a parcelada inteira (conta de medição, orçamento ou
  * contrato, ou com nota emitida, se cancela). A conta sai das listas e dos totais (fica CANCELADA com
  * `excluidaEm`); o registro e o histórico permanecem.
  */
@@ -394,6 +396,12 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   const conta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, include: { notasFiscais: { select: { status: true } } } });
   if (!conta) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
+  // O lançamento parcelado sai inteiro, com todas as parcelas, e pede o motivo
+  if (conta.status === "PARCELADO") {
+    const lido = lerMotivoExclusao(await req.json().catch(() => null));
+    if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });
+    return comRecusaDaConta(async () => NextResponse.json({ ok: true, ...(await excluirLancamentoReceber({ empresaId, id, motivo: lido.motivo, usuarioId: guard.session.user!.id ?? null })) }));
+  }
   const motivo = motivoNaoExcluir({ ...conta, notas: conta.notasFiscais, renegociacao: await ehRenegociacao(prisma, conta) });
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
   const corpo = await req.json().catch(() => ({}));

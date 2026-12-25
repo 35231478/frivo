@@ -430,6 +430,7 @@ describe("rodapé: Voltar | Editar ou Outras ações | a ação principal", () =
     expect(itensDoMenu().map(([id, t]) => [id, t])).toEqual([
       ["adicionar-anexos", "Adicionar anexos"], ["adicionar-observacao", "Adicionar observação"],
       ["visualizar-lancamento", "Visualizar lançamento"], ["editar-parcela", "Editar parcela"],
+      ["excluir-lancamento", "Excluir lançamento parcelado"],
     ]);
     await clicar($('[data-menu-acoes] [data-item="adicionar-observacao"]'));
     expect($("[data-secao=observacoes] [data-alternar-secao]")!.getAttribute("aria-expanded")).toBe("true");

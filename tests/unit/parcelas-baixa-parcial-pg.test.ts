@@ -168,9 +168,10 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     expect(errada.status).toBe(400);
     expect(errada.json.erro).toMatch(/^A soma das parcelas \(R\$\s?499,99\) tem que ser igual ao valor da conta \(R\$\s?500,00\)\.$/);
     expect((await conta(outra.id)).status).toBe("A_RECEBER");
-    // O lançamento parcelado não se edita nem se exclui
+    // O lançamento parcelado não se edita, e só se exclui inteiro e com motivo (excluir-parcelado-pg)
     expect(await chamar("contas-receber/[id]", "PUT", { id: c.id }, { descricao: "x" })).toMatchObject({ status: 409, json: { erro: "Conta parcelada: edite as parcelas." } });
-    expect((await chamar("contas-receber/[id]", "DELETE", { id: c.id }, {})).status).toBe(409);
+    expect(await chamar("contas-receber/[id]", "DELETE", { id: c.id }, {})).toMatchObject({ status: 400, json: { erro: "Informe o motivo da exclusão." } });
+    expect((await conta(c.id)).excluidaEm).toBeNull();
     // A numeração segue: a próxima conta não tropeça no "/3" das parcelas
     const prox = await novaConta(10, "2026-12-01");
     expect(outra.numero).toMatch(/^CR-\d+$/);
