@@ -471,8 +471,8 @@ export const FREQUENCIAS_RECORRENCIA = ["MENSAL", "BIMESTRAL", "TRIMESTRAL", "SE
 
 export const LABELS_TRATAMENTO_FIM_SEMANA: Record<string, string> = {
   MANTER: "Manter na data original",
-  ADIANTAR: "Adiantar para sexta-feira",
-  POSTERGAR: "Postergar para segunda-feira",
+  ADIANTAR: "Adiantar para o dia útil anterior",
+  POSTERGAR: "Postergar para o próximo dia útil",
 };
 
 // ── Contratos ──

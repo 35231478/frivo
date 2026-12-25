@@ -29,6 +29,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Desconto da venda | Desconto geral, Desconto total (como nome do campo) | O desconto da venda inteira. Com desconto do pavimento, vale sobre o que sobra. |
 | Limite de desconto | Teto de desconto, Alçada | O percentual máximo que o perfil de acesso dá no orçamento sem aprovação. Conta o desconto digitado e o preço abaixo da tabela. Decisão do Edione em 24/12/2026. |
 | Aprovar desconto, Recusar desconto | Liberar desconto, Autorizar desconto | A decisão sobre o orçamento acima do limite. Até lá, ele fica "Desconto a aprovar". |
+| Dia não útil | Fim de semana (na regra do cronograma do PMOC) | Sábado, domingo, feriado nacional e feriado de Configurações › Feriados. A visita do PMOC adianta, posterga ou mantém a data. |
 | OS | Ordem de serviço | OS em rótulos, colunas e etiquetas; "Ordem de serviço" em título de página e na primeira menção em texto corrido. |
 
 ## Ações

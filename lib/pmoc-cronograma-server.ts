@@ -20,6 +20,7 @@ import { horaAoRemarcar, naHora } from "@/lib/calendario/hora-padrao";
 import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { lugaresDasVisitas } from "@/lib/calendario/fila-de-visitas-server";
 import { horaDeMinutos } from "@/lib/atendimento/prazo";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { STATUS_FINAIS_OS } from "@/lib/os/prazo-execucao";
 import { executorDoItem } from "@/lib/pmoc-executor";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
@@ -75,9 +76,10 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     },
   });
   if (!pmoc) return null;
-  const [tipos, ordens] = await Promise.all([
+  const [tipos, ordens, feriados] = await Promise.all([
     db.tipoEquipamentoCustom.findMany({ where: { empresaId }, select: { id: true, chaveEnum: true } }),
     carregarOs(db, [...new Set(pmoc.execucoes.map((x) => x.ordemServicoId).filter((id): id is string => !!id))]),
+    feriadosDaEmpresa(db, empresaId),
   ]);
   const justificativas = justificativasDoHistorico(pmoc.historico);
   if (justificativas.size) for (const os of ordens.values()) { const j = justificativas.get(os.numero); if (j) os.justificativa = j; }
@@ -97,7 +99,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
       pmoc: { status: pmoc.status, ativo: pmoc.ativo, dataInicio: dataISO(pmoc.dataInicio)!, dataExpiracao: dataISO(pmoc.dataExpiracao)!, contrato: pmoc.contrato },
       // Só conta o equipamento ativo e do MESMO cliente (lib/pmoc › cobertoPeloPlano): o que mudou de cliente
       // ou foi inativado fica fora das OS novas, como o inativo sempre ficou
-      itens, tipos, execucoes,
+      itens, tipos, execucoes, feriados,
       equipamentos: pmoc.equipamentos.map(({ equipamento: e }) => ({
         id: e.id, unidadeId: e.unidadeId, tipoEquipamentoId: e.tipoEquipamentoId, tipo: e.tipo, ativo: cobertoPeloPlano(e, pmoc.clienteId),
       })),
@@ -115,7 +117,7 @@ export async function carregarOs(db: Db, ids: string[], agora: Date = new Date()
     where: { id: { in: ids } },
     select: {
       id: true, numero: true, status: true, planoVisitas: { select: { id: true } },
-      atividades: { orderBy: { criadoEm: "asc" }, select: { id: true, ...SELECT_COMECOU, equipamentos: { select: { equipamentoId: true, feito: true, observacao: true } } } },
+      atividades: { orderBy: { criadoEm: "asc" }, select: { id: true, ...SELECT_COMECOU, avisosCliente: { select: { evento: true, registradoEm: true } }, equipamentos: { select: { equipamentoId: true, feito: true, observacao: true } } } },
     },
   });
   return new Map(ordens.map((o) => {
@@ -134,6 +136,7 @@ export async function carregarOs(db: Db, ids: string[], agora: Date = new Date()
       ...(Object.keys(naoAtendidos).length ? { naoAtendidos } : {}),
       ...(emVisitas ? { emVisitas } : {}),
       ...(consideradas.some((x) => visitaComecou(x, agora)) ? { comecou: true } : {}),
+      ...(consideradas.some((x) => x.avisosCliente.some((v) => v.registradoEm >= inicioHojeBR(agora))) ? { aCaminho: true } : {}),
     }];
   }));
 }
@@ -197,12 +200,14 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
     // 1. OS novas: uma por (item, competência, local), com todos os equipamentos na atividade
     const numeros = await reservarNumeros(tx, c.empresaId, "os", plano.criar.length);
     // D-20: as visitas do mesmo técnico no mesmo dia entram em fila pela duração, dentro do expediente; o que não cabe
-    // vai para o próximo dia com expediente (a execução guarda o dia do cronograma: o "Reagendar" não a puxa de volta)
+    // vai para outro dia com expediente (a execução guarda o dia do cronograma: o "Reagendar" não a puxa de volta)
     const nomesUnidade = new Map((plano.criar.length ? await tx.unidade.findMany({ where: { id: { in: [...new Set(plano.criar.map((n) => n.unidadeId))] } }, select: { id: true, nome: true } }) : []).map((u) => [u.id, u.nome]));
-    const naFila: { chave: string; dia: string; tecnicos: string[]; nome: string; local: { id: string } }[] = [];
+    // A fila também não passa do fim da vigência
+    const limites = { de: hojeISO(agora) > c.estado.pmoc.dataInicio ? hojeISO(agora) : c.estado.pmoc.dataInicio, ate: c.estado.pmoc.dataExpiracao };
+    const naFila: { chave: string; dia: string; tecnicos: string[]; nome: string; local: { id: string }; limites: typeof limites }[] = [];
     for (const [i, nova] of plano.criar.entries()) {
       const comp = await composicaoDoItem(nova.itemId);
-      naFila.push({ chave: String(i), dia: chaveDiaBR(nova.data), tecnicos: comp && "responsavel" in comp ? [comp.responsavel, ...comp.outros] : [], nome: nomesUnidade.get(nova.unidadeId) ?? "", local: { id: nova.unidadeId } });
+      naFila.push({ chave: String(i), dia: chaveDiaBR(nova.data), tecnicos: comp && "responsavel" in comp ? [comp.responsavel, ...comp.outros] : [], nome: nomesUnidade.get(nova.unidadeId) ?? "", local: { id: nova.unidadeId }, limites });
     }
     const ordemFila = [...naFila].sort((a, b) => a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
     const lugares = await lugaresDasVisitas(tx, c.empresaId, ordemFila, horaPadrao);
@@ -361,6 +366,8 @@ export interface CronogramaTela {
   /** OS geradas: as que ainda vão acontecer primeiro (por data), depois as passadas (da mais nova) */
   ordens: OsDoCronograma[];
   totais: { futuras: number; passadas: number };
+  /** Os feriados da empresa, para as próximas datas do item na tela (os nacionais já contam) */
+  feriados: { datas: string[]; todoAno: string[] };
   motivo: MotivoSemGerar | null;
   /** O que "Reagendar atividades" faria agora */
   previa: ResumoPlano;
@@ -443,6 +450,7 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
   return {
     opcoes, itens, semCronograma: equipamentosSemCronograma(c.estado.itens, c.estado.equipamentos, c.estado.tipos),
     ordens: [...futuras, ...passadas].slice(0, MAX_OS_NA_TELA), totais: { futuras: futuras.length, passadas: passadas.length },
+    feriados: { datas: [...(c.estado.feriados?.datas ?? [])], todoAno: [...(c.estado.feriados?.todoAno ?? [])] },
     motivo: plano.motivo, previa: resumirPlano(plano),
     executorPlano: await nomeDoExecutorPlano(c.executorPlano),
   };

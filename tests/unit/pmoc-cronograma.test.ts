@@ -533,13 +533,54 @@ describe("cronograma: dia de execução em sábado ou domingo — manter, adiant
     expect(ago.map((o) => [o.periodo, o.data.toISOString().slice(0, 10)])).toEqual([["2027-08", "2027-07-30"]]);
   });
 
-  it("o ajuste nunca passa dos limites: adiantar para antes do início do item e postergar para depois da expiração não geram", () => {
-    // início no sábado 14/11, dia 14, adiantar: a sexta 13/11 é antes do início — a primeira é a de dezembro
-    expect(dias({ dataInicio: "2026-11-14", diaExecucao: 14, fimSemana: "ADIANTAR" }, "2026-12-31")).toEqual(["2026-12-14"]);
+  it("o ajuste nunca passa dos limites, e a visita não se perde: a postergada que passaria do fim é adiantada, e a adiantada que cairia antes do início é postergada", () => {
+    // início no sábado 14/11, dia 14, adiantar: a sexta 13/11 é antes do início, então segunda 16/11
+    expect(dias({ dataInicio: "2026-11-14", diaExecucao: 14, fimSemana: "ADIANTAR" }, "2026-12-31")).toEqual(["2026-11-16", "2026-12-14"]);
     expect(dias({ dataInicio: "2026-11-14", diaExecucao: 14, fimSemana: "MANTER" }, "2026-12-31")).toEqual(["2026-11-14", "2026-12-14"]);
-    // expira no domingo 14/02/2027: postergar levaria para 15/02, depois da expiração
-    expect(dias({ diaExecucao: 14, fimSemana: "POSTERGAR", intervaloMeses: 3 }, "2027-02-14")).toEqual(["2026-11-16"]);
+    // expira no domingo 14/02/2027: segunda 15/02 é depois da expiração, então sexta 12/02
+    expect(dias({ diaExecucao: 14, fimSemana: "POSTERGAR", intervaloMeses: 3 }, "2027-02-14")).toEqual(["2026-11-16", "2027-02-12"]);
     expect(dias({ diaExecucao: 14, fimSemana: "MANTER", intervaloMeses: 3 }, "2027-02-14")).toEqual(["2026-11-14", "2027-02-14"]);
+    // vigência só de fim de semana: sem dia útil dentro dela, fica na data original
+    expect(dias({ dataInicio: "2026-11-14", diaExecucao: 14, fimSemana: "POSTERGAR" }, "2026-11-15")).toEqual(["2026-11-14"]);
+    // o dia de execução depois do fim não vira visita ao postergar
+    expect(dias({ diaExecucao: 14, fimSemana: "POSTERGAR", intervaloMeses: 3 }, "2027-02-13")).toEqual(["2026-11-16"]);
+  });
+
+  it("FERIADO nacional: os casos de 2026 e 2027, nas três opções", () => {
+    const em = (dia: string, fimSemana: "MANTER" | "ADIANTAR" | "POSTERGAR") => dias({ dataInicio: `${dia.slice(0, 8)}01`, diaExecucao: Number(dia.slice(8)), intervaloMeses: 12, fimSemana }, `${dia.slice(0, 4)}-12-31`)[0];
+    const casos: [string, string, string][] = [ // o dia, adiantar, postergar
+      ["2026-04-21", "2026-04-20", "2026-04-22"], ["2026-09-07", "2026-09-04", "2026-09-08"], ["2026-10-12", "2026-10-09", "2026-10-13"],
+      ["2026-11-02", "2026-10-30", "2026-11-03"], ["2026-11-15", "2026-11-13", "2026-11-16"], ["2027-11-15", "2027-11-12", "2027-11-16"],
+      ["2027-03-26", "2027-03-25", "2027-03-29"], // Sexta-feira Santa
+    ];
+    for (const [dia, antes, depois] of casos) {
+      expect(em(dia, "MANTER"), dia).toBe(dia);
+      expect([em(dia, "POSTERGAR"), dia]).toEqual([depois, dia]);
+      if (antes >= `${dia.slice(0, 8)}01`) expect(em(dia, "ADIANTAR"), dia).toBe(antes);
+    }
+    // sábado 05/09/2026: segunda é 07/09, feriado, então terça
+    expect(em("2026-09-05", "POSTERGAR")).toBe("2026-09-08");
+    // o plano que começa em 1º de janeiro com "adiantar" não perde a visita de janeiro
+    expect(em("2027-01-01", "ADIANTAR")).toBe("2027-01-04");
+  });
+
+  it("FERIADO da empresa: o de uma data só e o de todo ano; no último dia da vigência, adianta", () => {
+    const feriados = { datas: new Set(["2027-02-09"]), todoAno: new Set(["06-24"]) };
+    const oc = (extra: Partial<ItemCronograma>, exp: string) => ocorrenciasDoItem({ dataInicio: "2027-01-01", intervaloMeses: 1, diaExecucao: 9, fimSemana: "POSTERGAR", ...extra }, exp, feriados).map((o) => [o.periodo, o.data.toISOString().slice(0, 10)]);
+    expect(oc({}, "2027-02-28")).toEqual([["2027-01", "2027-01-11"], ["2027-02", "2027-02-10"]]);
+    expect(oc({}, "2027-02-09")).toEqual([["2027-01", "2027-01-11"], ["2027-02", "2027-02-08"]]);
+    expect(oc({ dataInicio: "2027-06-01", diaExecucao: 24, intervaloMeses: 12 }, "2028-07-31")).toEqual([["2027-06", "2027-06-25"], ["2028-06", "2028-06-26"]]); // 24/06/2028: sábado
+  });
+
+  it("Reagendar tira do feriado só a visita não iniciada: a iniciada, a do técnico a caminho e a mudada à mão ficam", () => {
+    const itens = [item("i1", { dataInicio: "2027-09-01", diaExecucao: 7, intervaloMeses: 1, fimSemana: "POSTERGAR" })];
+    const pmoc = { ...PMOC, dataInicio: "2027-09-01", dataExpiracao: "2027-09-30" }, agora = new Date("2027-09-02T15:00:00.000Z");
+    const com = (extra: Partial<OsDaExecucao>, dia = "2027-09-07") => planejarCronograma(estado({ pmoc, itens, equipamentos: [eq("q1")],
+      execucoes: [exec("q1", "2027-09", os("o1", dia, { equipamentoIds: ["q1"], ...extra }), { dataPrevista: meioDia("2027-09-07") })] }), agora);
+    expect(com({}).mover.map((m) => m.para.toISOString().slice(0, 10))).toEqual(["2027-09-08"]);
+    for (const extra of [{ status: "EM_ANDAMENTO", atividadeStatus: "EM_ANDAMENTO" }, { status: "CONCLUIDA", atividadeStatus: "CONCLUIDA" }, { aCaminho: true }, { comecou: true }])
+      expect(planoTemMudanca(com(extra)), JSON.stringify(extra)).toBe(false);
+    expect(com({}, "2027-09-15")).toMatchObject({ mover: [], mantidas: ["o1"] });
   });
 
   it("a próxima execução e o plano usam a data ajustada", () => {
@@ -576,7 +617,7 @@ describe("cronograma: dia de execução em sábado ou domingo — manter, adiant
     const ok = { tipoOsId: "to1", dataInicio: "2026-11-12", intervaloMeses: 1, diaExecucao: 25 };
     expect(itemCronogramaSchema.parse(ok).fimSemana).toBeUndefined();
     for (const f of FINS_DE_SEMANA) expect(itemCronogramaSchema.parse({ ...ok, fimSemana: f }).fimSemana).toBe(f);
-    expect(itemCronogramaSchema.safeParse({ ...ok, fimSemana: "ANTECIPAR" }).error?.issues[0].message).toBe("Escolha o que fazer no fim de semana.");
+    expect(itemCronogramaSchema.safeParse({ ...ok, fimSemana: "ANTECIPAR" }).error?.issues[0].message).toBe("Escolha o que fazer no fim de semana ou feriado.");
     expect(itemCronogramaSchema.safeParse({ ...ok, fimSemana: "" }).success).toBe(false);
   });
 });
