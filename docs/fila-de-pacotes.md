@@ -20,7 +20,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AY | 2 (#2347 e #2348), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | `004e35773` | #2349, já na master |
 | AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | `584fa21a2` | #2377, já na master |
 | BA | 8 (#2378, #2379, #2380, #2382, #2383, #2385, #2386 e #2387) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | `59420c4cd` | #2388, já na master |
-| BB | 1 (#2390) e dois consertos | `claude/pacote-fila-25-12-bb`, sobre a master | a ponta do ramo | PR próprio |
+| BB | 1 (#2390) e três consertos | `claude/pacote-fila-25-12-bb`, sobre a master | a ponta do ramo | PR próprio |
 
 - **O que chegar agora:** vai para o pacote seguinte ao BB.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -214,6 +214,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **PR:** #2390, excluir o lançamento parcelado inteiro (receita e despesa) e a conta a pagar cancelada. Sem mudança na emissão de boleto.
 - **Conserto de texto:** ao concluir a OS sem checklist, o aviso não manda mais responder o checklist. Veio da conferência de tela do BA.
 - **Conserto de teste:** `nfe-devolucao-venda-pg` usava uma autorização com data fixa, e o prazo de 24 h para cancelar venceu em 25/12.
+- **Outro conserto de teste:** `seg-qr-chamado-anonimo-pg` agora espera os avisos de celular antes de apagar o banco temporário.
 - **SQL e conflitos:** nenhum.
 
 ## Arquivos de SQL
