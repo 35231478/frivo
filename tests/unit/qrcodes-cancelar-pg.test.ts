@@ -270,6 +270,25 @@ describe.skipIf(!URL_PG)("QR Codes — inativar com motivo e cancelar etiqueta (
     expect(await prisma.atividadeEquipamento.count({ where: { atividadeId: "a1" } })).toBe(0);
   });
 
+  it("link de outro sistema que termina num UUID: a ficha, a leitura na OS e o cadastro em campo usam o UUID como token", async () => {
+    const u1 = randomUUID(), u2 = randomUUID(), link = (u: string) => `https://etiquetas.exemplo.test/qrcode-publico/#/${u}`;
+    await prisma.qrcode.update({ where: { id: "q1" }, data: { tokenPublico: u1 } });
+    await prisma.qrcode.update({ where: { id: "q2" }, data: { tokenPublico: u2 } });
+    const dono = (await qr("q1")).equipamentoId;
+    const ficha = await chamar("tecnico/equipamentos/qr", "GET", undefined, {}, `?valor=${encodeURIComponent(link(u1))}`);
+    expect([ficha.status, ficha.json.equipamento?.id]).toEqual([200, dono]);
+    expect((await chamar("tecnico/equipamentos/qr", "GET", undefined, {}, `?valor=${encodeURIComponent(link(randomUUID()))}`)).status).toBe(404);
+
+    const { carregarContexto } = await import("@/lib/execucao/contexto");
+    const { vincularPorQr } = await import("@/lib/execucao/acoes");
+    const { cadastrarEquipamentoEmCampo } = await import("@/lib/execucao/cadastro-campo");
+    const ctx: any = await carregarContexto({ empresaId: "e1", usuarioId: "uA", escopo: { restrito: false, tecnicoId: null } }, "a1");
+    expect(await vincularPorQr(ctx, link(u1))).toMatchObject({ ok: true, dados: { equipamentoId: dono } });
+    const id = randomUUID();
+    expect(await cadastrarEquipamentoEmCampo(ctx, { id, tipo: "AR_CONDICIONADO_SPLIT", qrLido: link(u2) } as any)).toMatchObject({ ok: true, dados: { qr: "QR-2" } });
+    expect((await qr("q2")).equipamentoId).toBe(id);
+  });
+
   it("cadastro em campo: etiqueta cancelada lida NÃO é religada — o equipamento ganha número novo e o técnico é avisado", async () => {
     await massa("cancelar", ["q2"], { motivo: "Perdida" });
     const { carregarContexto } = await import("@/lib/execucao/contexto");

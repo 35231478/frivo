@@ -18,12 +18,13 @@
  */
 import { formatarCapacidade } from "@/lib/equipamento-descricao";
 import { chaveComparacao, mesmaChave } from "@/lib/texto/comparar";
+import { tokenDoLink } from "@/lib/tecnico/qr-campo";
 import type { EquipamentoInfo, EquipamentoTela, EquipamentoUnidade, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
-/** O valor lido parece um QR da Frivo (link …/qr/<token> ou código QR-…)? Senão, é tratado como nº de série/código de barras */
+/** O valor lido parece uma etiqueta de equipamento (link com o token ou código QR-…)? Senão, é tratado como nº de série/código de barras */
 export function ehQrFrivo(valor: string): boolean {
   const v = valor.trim();
-  return /\/qr\/[^/?#\s]+/.test(v) || /^QR-\d/i.test(v);
+  return !!tokenDoLink(v) || /^QR-\d/i.test(v);
 }
 
 /** O equipamento da OS como o leitor precisa: o cadastro e se já foi atendido (os pendentes vêm antes) */

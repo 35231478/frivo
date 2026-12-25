@@ -37,7 +37,9 @@ Leva com duas partes. Primeiro, a foto do equipamento sai do banco e vai para o 
 Fica em Configurações › Empresa › Implantação, na etapa **Fotos dos equipamentos**, logo depois de Equipamentos. A etapa é **opcional**.
 
 - **Planilha** (CSV/XLSX): `numero_serie` (ou `patrimonio`) e `url_foto`.
-  - A chave é normalizada como no resto da importação: sem espaço, hífen, ponto ou barra, e em maiúsculas.
+  - O equipamento é procurado primeiro pelo número **exato** (só as pontas aparadas) e só depois pelo normalizado: sem espaço, hífen, ponto ou barra, e em maiúsculas. Assim `9000-01` e `9.000 01`, de clientes diferentes, não dão repetido.
+  - A planilha exportada do Field entra direto: os cabeçalhos dela (Número de Série, Url da Imagem, QR Code, Tag de identificação) e **todas as abas** (uma por tipo de equipamento). Aba sem as colunas fica de fora, e a prévia diz qual.
+  - Linha sem foto é pulada, sem virar erro.
   - O modelo e as instruções podem ser baixados na própria etapa.
 - **Prévia**: nada é baixado nem gravado. Cada linha cai numa situação:
   - **achado**;
@@ -98,3 +100,15 @@ Fica em Configurações › Empresa › Implantação, na etapa **Fotos dos equi
   - desfazer só do lote;
   - limite de 5 fotos;
   - permissão e módulo.
+
+## 3. Importação "Etiquetas QR dos equipamentos" (Implantação)
+
+Etapa opcional, logo depois da de fotos, com o mesmo assistente e a mesma leitura da planilha (`lib/importacao/planilha-equipamentos.ts`). Serve para a etiqueta de outro sistema, já colada no aparelho, abrir o equipamento no Frivo. **SQL: nenhum.**
+
+- **Planilha**: `numero_serie` (ou `patrimonio`) e `qr_code`, o UUID puro ou um link que termina nele. O UUID vai em minúsculas para `qrcodes.token_publico`; o código sai do contador normal (QR-n) e a etiqueta já nasce no equipamento.
+- **Prévia**: achado; não achado; número repetido; já tem etiqueta (não é trocada); QR Code em uso; QR Code com erro (não é UUID).
+  - O token é único no sistema todo. A mensagem de "em uso" é a mesma para a etiqueta desta empresa e para a de outra.
+  - Na dúvida não grava: o mesmo número em linhas com QR Codes diferentes, ou o mesmo QR Code em dois equipamentos da planilha.
+- **Gravar em lotes de 100 linhas**. Reenviar não duplica: a etiqueta que já está no equipamento conta como feita.
+- **Desfazer**: tira só as etiquetas que o lote pôs e que ninguém mudou depois (soltou, trocou de equipamento, inativou ou cancelou).
+- **Permissão**: Equipamentos › Editar, com os módulos Equipamentos e QR Codes ligados.

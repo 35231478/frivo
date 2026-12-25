@@ -9,17 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { IMPORTACOES, type EntidadeImportacao } from "@/lib/importacao/entidades";
-import { CADASTROS_DO_LOTE, LOTE_LANCAMENTOS, loteDeContas, resumoContagens, ROTULO_SITUACAO, situacaoDoLote } from "@/lib/importacao/lotes-regras";
+import { CADASTROS_DO_LOTE, COMPLEMENTOS, LOTE_LANCAMENTOS, loteDeContas, resumoContagens, ROTULO_SITUACAO, situacaoDoLote } from "@/lib/importacao/lotes-regras";
 import type { ItemDesfazer, LoteLista, PreviaDesfazer } from "@/lib/importacao/lotes";
-import { ENTIDADE_FOTOS, NOME_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const nomePlanilha = (e: string) => {
-  const p = e === LOTE_LANCAMENTOS ? "receitas e despesas" : e === ENTIDADE_FOTOS ? NOME_FOTOS.plural : IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
+  const p = e === LOTE_LANCAMENTOS ? "receitas e despesas" : COMPLEMENTOS[e]?.planilha ?? IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
   return p[0].toUpperCase() + p.slice(1);
 };
 const nomeCadastro = (e: string, n: number) =>
-  (e === ENTIDADE_FOTOS ? (n === 1 ? "foto" : "fotos") : n === 1 ? CADASTROS_DO_LOTE[e]?.singular : CADASTROS_DO_LOTE[e]?.plural) ?? e;
+  (COMPLEMENTOS[e] ?? CADASTROS_DO_LOTE[e])?.[n === 1 ? "singular" : "plural"] ?? e;
 const DICA_LOTES = "Cada planilha importada vira um lote. Desfazer apaga só o que o lote criou e ainda não foi usado; o que ele só atualizou nunca é desfeito.";
 const linhaDe = (i: ItemDesfazer) => (i.linha ? `linha ${i.linha}` : "criado pela importação");
 /** O lote cujo desfazer EXCLUI (as receitas: conta lançada não se apaga) em vez de apagar */
@@ -69,11 +68,11 @@ function useDesfazerLote(onDesfeito?: (terminou: boolean) => void) {
         setFaltam(j.restantes);
       }
       j = { ...j, apagados: feitos };
-      const fotos = aberto.entidade === ENTIDADE_FOTOS;
+      const complemento = COMPLEMENTOS[aberto.entidade];
       // Receitas (conta lançada não se apaga): saem como no Excluir da linha
       const logica = excluiLogico(aberto.entidade);
       toast(j.apagados
-        ? `${j.apagados} ${fotos ? (j.apagados === 1 ? "foto tirada" : "fotos tiradas") : logica ? (j.apagados === 1 ? "registro excluído" : "registros excluídos") : j.apagados === 1 ? "registro apagado" : "registros apagados"}${j.ficam?.length ? ` · ${j.ficam.length} ficaram` : ""}`
+        ? `${j.apagados} ${complemento ? (j.apagados === 1 ? `${complemento.singular} tirada` : `${complemento.plural} tiradas`) : logica ? (j.apagados === 1 ? "registro excluído" : "registros excluídos") : j.apagados === 1 ? "registro apagado" : "registros apagados"}${j.ficam?.length ? ` · ${j.ficam.length} ficaram` : ""}`
         : logica ? "Nada foi excluído" : "Nada foi apagado");
       setAberto(null); setPrevia(null); terminou = true;
     } catch (e) {
@@ -155,7 +154,7 @@ export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semD
                   </p>
                   <p className="text-xs text-ink-muted">
                     {formatarDataHora(l.criadoEm)} · {l.quem ?? "usuário removido"} · <span className="tabular-nums">{resumoContagens(l)}</span>
-                    {l.desfeitoEm && <> · desfeita {formatarDataHora(l.desfeitoEm)}{l.desfeitoPor ? ` por ${l.desfeitoPor}` : ""} ({l.apagados} {l.apagados === 1 ? "apagado" : "apagados"})</>}
+                    {l.desfeitoEm && <> · desfeita {formatarDataHora(l.desfeitoEm)}{l.desfeitoPor ? ` por ${l.desfeitoPor}` : ""} ({l.apagados} {COMPLEMENTOS[l.entidade] ? (l.apagados === 1 ? "tirada" : "tiradas") : l.apagados === 1 ? "apagado" : "apagados"})</>}
                   </p>
                 </div>
                 <Button variant="secondary" size="sm" className="self-start sm:self-auto shrink-0" onClick={() => abrir(l)} data-acao="ver-lote">
@@ -208,7 +207,7 @@ function JanelaDoLote({ aberto, previa, carregando, desfazendo, faltam, erro, fe
   aberto: LoteAberto | null; previa: PreviaDesfazer | null; carregando: boolean; desfazendo: boolean; faltam: number | null; erro: string; fechar: () => void; desfazer: () => void;
 }) {
   return (
-      <Modal aberto={!!aberto} onFechar={fechar} titulo={aberto ? `Importação de ${nomePlanilha(aberto.entidade).toLowerCase()}` : ""} tamanho="lg">
+      <Modal aberto={!!aberto} onFechar={fechar} titulo={aberto ? `Importação de ${nomePlanilha(aberto.entidade)[0].toLowerCase()}${nomePlanilha(aberto.entidade).slice(1)}` : ""} tamanho="lg">
         {aberto && (
           <div className="space-y-4" data-previa-lote={aberto.id}>
             <p className="text-xs text-ink-muted">{aberto.arquivo} · {formatarDataHora(aberto.criadoEm)}{aberto.quem !== undefined && ` · ${aberto.quem ?? "usuário removido"}`}</p>
@@ -217,7 +216,7 @@ function JanelaDoLote({ aberto, previa, carregando, desfazendo, faltam, erro, fe
               <>
                 {previa.nota && <p className="text-sm text-ink bg-surface-alt/60 border border-surface-border rounded-lg p-3" data-previa-nota>{previa.nota}</p>}
                 {previa.bloqueio && <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/40 rounded-lg p-3" role="alert" data-previa-bloqueio>{previa.bloqueio}</p>}
-                <Grupo titulo={aberto.entidade === ENTIDADE_FOTOS ? "Sai do equipamento" : excluiLogico(aberto.entidade) ? "Será excluído (o histórico fica)" : "Será apagado"}
+                <Grupo titulo={COMPLEMENTOS[aberto.entidade] ? "Sai do equipamento" : excluiLogico(aberto.entidade) ? "Será excluído (o histórico fica)" : "Será apagado"}
                   vazio={excluiLogico(aberto.entidade) ? "Nada para excluir." : "Nada para apagar."} itens={previa.apagar} data="apagar" destaque />
                 {previa.ficam.length > 0 && (
                   <Grupo titulo="Fica (com o motivo)" itens={previa.ficam} data="ficam"
@@ -237,8 +236,8 @@ function JanelaDoLote({ aberto, previa, carregando, desfazendo, faltam, erro, fe
               <Button variant="secondary" onClick={fechar} disabled={desfazendo}>{previa?.apagar.length && !previa.bloqueio ? "Cancelar" : "Fechar"}</Button>
               {previa && !previa.bloqueio && previa.apagar.length > 0 && (
                 <Button variant="danger" onClick={desfazer} loading={desfazendo} data-acao="confirmar-desfazer">
-                  {aberto.entidade === ENTIDADE_FOTOS
-                    ? `Tirar ${previa.apagar.length} ${previa.apagar.length === 1 ? "foto" : "fotos"}`
+                  {COMPLEMENTOS[aberto.entidade]
+                    ? `Tirar ${previa.apagar.length} ${nomeCadastro(aberto.entidade, previa.apagar.length)}`
                     : `${excluiLogico(aberto.entidade) ? "Excluir" : "Apagar"} ${previa.apagar.length} ${previa.apagar.length === 1 ? "registro" : "registros"}`}
                 </Button>
               )}
