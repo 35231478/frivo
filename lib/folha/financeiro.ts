@@ -289,7 +289,7 @@ export function montarPrevia(p: {
   };
 
   const soConta = ({ tecnicoId: _t, categoriaId: _c, categoria: _n, ...m }: ContaManual): ContaDaFolha => m;
-  const incluir = (item: ItemFolha, x: { chave: string; valor: number; colaborador?: FotoDoColaborador; pessoas: number; demitidos: number; horasExtras?: number; bonus?: number; fixos?: ItemFixoDaFoto[]; categoriaId?: string | null; vales?: ValeVivo[]; manuais: ContaManual[]; ferias?: ContaManual[] }) => {
+  const incluir = (item: ItemFolha, x: { chave: string; valor: number; colaborador?: FotoDoColaborador; pessoas: number; demitidos: number; horasExtras?: number; bonus?: number; fixos?: ItemFixoDaFoto[]; categoriaId?: string | null; /** No lugar de "Salário" */ nome?: string; vales?: ValeVivo[]; manuais: ContaManual[]; ferias?: ContaManual[] }) => {
     const d = DEFINICAO[item], c = config.itens[item], ja = lancadas.get(x.chave) ?? (x.colaborador && d.grupo === "PESSOAS" ? daPessoa.get(x.colaborador.colaboradorId) : undefined);
     // O item desligado depois de lançado continua à vista com a conta dele
     if (!c.conta && !ja) { informar(d.rotulo, x.valor, MOTIVO_DESLIGADO); return; }
@@ -304,7 +304,7 @@ export function montarPrevia(p: {
       chave: x.chave, item, grupo: d.grupo, colaboradorId: x.colaborador?.colaboradorId ?? null,
       favorecido: x.colaborador?.nome ?? ((c.fornecedorId && p.fornecedores?.get(c.fornecedorId)) || d.favorecido),
       fornecedorId: x.colaborador ? null : c.fornecedorId,
-      descricao: `${d.grupo === "PESSOAS" && item !== "SALARIO" ? "Remuneração" : d.rotulo} de ${mes}`,
+      descricao: `${x.nome ?? (d.grupo === "PESSOAS" && item !== "SALARIO" ? "Remuneração" : d.rotulo)} de ${mes}`,
       categoriaId: x.categoriaId ?? c.categoriaId, centroCustoId: c.centroCustoId,
       competencia: ultimoDia, vencimento: vencimentoDoItem(competencia, c.vencimento),
       valorFolha: x.valor, valor: reais(Math.max(0, falta - cent(vale))), vale, vales,
@@ -326,7 +326,7 @@ export function montarPrevia(p: {
     const soDeles = !doSalario && fixos.length && fixos.every((x) => x.categoriaId === fixos[0].categoriaId) ? fixos[0].categoriaId : null;
     if (bruto < 0) informar("Descontos", reais(bruto), MOTIVO_DESCONTO);
     incluir(item, {
-      chave: `${item}:${f.colaboradorId}`, valor: reais(Math.max(0, bruto)), colaborador: f, pessoas: 1, demitidos: f.demitido ? 1 : 0, horasExtras: f.horasExtras, bonus: f.bonus, fixos, categoriaId: soDeles,
+      chave: `${item}:${f.colaboradorId}`, valor: reais(Math.max(0, bruto)), colaborador: f, pessoas: 1, demitidos: f.demitido ? 1 : 0, horasExtras: f.horasExtras, bonus: f.bonus, fixos, categoriaId: soDeles, nome: !doSalario && fixos.length === 1 ? fixos[0].nome : undefined,
       vales: (p.vales ?? []).filter((v) => v.colaboradorId === f.colaboradorId),
       manuais: manuais.filter((m) => m.tecnicoId === f.colaboradorId && (!m.categoriaId || deFolha.has(m.categoriaId) || ehAdiantamento(m))),
       ferias: manuais.filter((m) => m.tecnicoId === f.colaboradorId && !!m.categoriaId && !deFolha.has(m.categoriaId) && ehFerias(m)),

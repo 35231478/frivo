@@ -118,7 +118,8 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
   const nome = l.favorecido || DEFINICAO[l.item].rotulo;
   const partes = [
     l.pessoas > 1 && `${l.pessoas} colaboradores`, !l.colaboradorId && l.demitidos > 0 && `${plural(l.demitidos, "demitido", "demitidos")} neste mês`,
-    l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`, l.vale > 0 && `já com o adiantamento de ${formatarMoeda(l.vale)}`,
+    l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`,
+    ...l.fixos.filter((x) => !l.descricao.startsWith(x.nome)).map((x) => `${x.nome.toLocaleLowerCase("pt-BR")} ${formatarMoeda(x.valor)}`), l.vale > 0 && `já com o adiantamento de ${formatarMoeda(l.vale)}`,
   ].filter(Boolean);
   return (
     <tr className={cn("border-t border-surface-border align-top", !marcada && "text-ink-muted")} data-conta-folha={l.chave} data-marcada={marcada ? "1" : "0"}>
