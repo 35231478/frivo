@@ -1,3 +1,5 @@
+import { levarVeiculoAsFuturas, mudancaDoColaborador } from "@/lib/veiculos/veiculo-futuras-server";
+import { textoVeiculoLevado } from "@/lib/veiculos/veiculo-futuras";
 import { trilhaDoVeiculo } from "@/lib/veiculos/trilha-server";
 import { grafiasDoCpf } from "@/lib/documento";
 import { NextRequest, NextResponse } from "next/server";
@@ -170,6 +172,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
   }
 
+  // "Levar o veículo às N OS futuras" (a caixa da tela). Mexer na OS pede também Ordens de serviço › Editar.
+  const levar = body?.levarVeiculo === true && veiculoId !== undefined && !virandoInativo && pode(u.permissoes, "ordens", "editar", u.role);
+  const mudancas = levar ? await mudancaDoColaborador(prisma, empresaId, id, veiculoId || null) : [];
   const trilha = await trilhaDoVeiculo({ empresaId, usuarioId: u.id }, veiculoId !== undefined && (veiculoId || null) !== existente.veiculoId ? [existente.veiculoId, veiculoId] : []);
   const atualizado = await prisma.tecnico.update({
     where: { id },
@@ -191,6 +196,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     },
   });
   await trilha.gravar();
+  const osVeiculo = textoVeiculoLevado(await levarVeiculoAsFuturas({ empresaId, usuarioId: u.id }, mudancas));
   // O convite que foi ao e-mail antigo deixa de valer (o reenvio vai ao novo).
   // Renomeia o login junto (evita um login órfão no e-mail velho); a unicidade já foi conferida acima
   if (login) {
@@ -207,7 +213,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
     return NextResponse.json({ ...semSigilo({ ...atualizado, ativo: false, statusColaborador: "INATIVO" as const }, session), ...avisos });
   }
-  return NextResponse.json({ ...semSigilo(atualizado, session), ...avisos });
+  return NextResponse.json({ ...semSigilo(atualizado, session), ...avisos, ...(osVeiculo && { osVeiculo }) });
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { sugerirVeiculo } from "@/lib/veiculo-sugestao";
+import { veiculoSugerido } from "@/lib/veiculos/sugerido-server";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 
 /**
@@ -212,12 +212,5 @@ export async function resolverVeiculo(
     return v.id;
   }
   if (pedido === null) return null;
-  const [veiculos, resp] = await Promise.all([
-    prisma.veiculo.findMany({
-      where: { empresaId, status: "ATIVO", OR: [{ equipeId: r.equipeId ?? "__nenhuma__" }, { colaboradoresPadrao: { some: { id: r.responsavel ?? "__nenhum__" } } }] },
-      select: { id: true, placa: true, modelo: true, marca: true, status: true, equipeId: true },
-    }),
-    r.responsavel ? prisma.tecnico.findUnique({ where: { id: r.responsavel }, select: { veiculoId: true } }) : null,
-  ]);
-  return sugerirVeiculo({ equipeId: r.equipeId, responsavelId: r.responsavel }, veiculos, () => resp?.veiculoId).veiculoId;
+  return veiculoSugerido(prisma, empresaId, r);
 }

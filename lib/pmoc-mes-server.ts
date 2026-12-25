@@ -26,6 +26,7 @@ import {
   ACAO_JUSTIFICOU, ACAO_NOVA_VISITA, ACAO_REMARCOU_MES, ACAO_RETIROU_JUSTIFICATIVA, detalheDaJustificativa, porMesEDia, visitasSemFazer,
   type PedidoDoMes, type ResultadoDaVisita, type VisitaDoMes, type VisitaNaTela,
 } from "@/lib/pmoc-mes";
+import { veiculoSugerido } from "@/lib/veiculos/sugerido-server";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { tituloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 import { agendarLote, notificarAtribuicao, notificarOsCancelada } from "@/lib/push/eventos";
@@ -190,7 +191,8 @@ export async function marcarNovaVisita(pmocId: string, ator: AtorDoMes, d: Pedid
     // Quem fez a primeira; se saiu da empresa, quem o plano manda
     const outros = (a?.tecnicosEquipe ?? []).filter((t) => t.tecnico.ativo).map((t) => t.tecnico.id);
     const doPlano = executorDoItem(linha, c.executorPlano);
-    const comp = a?.tecnico?.ativo ? { responsavel: a.tecnico.id, outros, equipeId: a.equipeId } : doPlano ? await composicaoParaGerar(tx, c.empresaId, doPlano, linha.tipoOsId) : null;
+    const mesmos = a?.tecnico?.ativo ? { responsavel: a.tecnico.id, equipeId: a.equipeId } : null;
+    const comp = mesmos ? { ...mesmos, outros, veiculoId: await veiculoSugerido(tx, c.empresaId, mesmos) } : doPlano ? await composicaoParaGerar(tx, c.empresaId, doPlano, linha.tipoOsId) : null;
     const executor = comp && "responsavel" in comp ? comp : null;
     const horaPadrao = await horaPadraoDaEmpresa(c.empresaId, tx);
     const lugar = (await lugaresDasVisitas(tx, c.empresaId, [{ chave: "0", dia: d.dia, tecnicos: executor ? [executor.responsavel, ...executor.outros] : [], local: { id: antiga.unidadeId! } }], horaPadrao)).get("0");

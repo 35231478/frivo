@@ -62,7 +62,7 @@ export async function aplicarExecutorDaEtapa(
       if (!tipoOsId) { r.ficaram.push({ numero: x.numero, motivo: "a OS não tem tipo de OS" }); continue; }
       const comp = await trocarExecutorDaAtividade(tx, empresaId, x.atividade, para, tipoOsId, avisos);
       if (!("responsavel" in comp)) { r.ficaram.push({ numero: x.numero, motivo: comp.motivo }); continue; }
-      await tx.osHistorico.create({ data: { ordemServicoId: x.osId, usuarioId: quem.usuarioId, acao: "Executor trocado pela obra", detalhes: `${a.obra.numero}, etapa ${a.etapa.nome}: ${comp.equipeId ? "a equipe" : "o técnico"} da etapa mudou.` } });
+      await tx.osHistorico.create({ data: { ordemServicoId: x.osId, usuarioId: quem.usuarioId, acao: "Executor trocado pela obra", detalhes: `${a.obra.numero}, etapa ${a.etapa.nome}: ${comp.equipeId ? "a equipe" : "o técnico"} da etapa mudou.${comp.veiculo}` } });
       r.aplicadas.push(x.numero);
     }
     if (r.aplicadas.length || r.ficaram.length) {

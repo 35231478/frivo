@@ -21,6 +21,8 @@ import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { rotuloVeiculo, sufixoStatusVeiculo, type VeiculoResumo } from "@/lib/veiculo-sugestao";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useVeiculoNasFuturas } from "@/components/veiculos/caixa-veiculo-futuras";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { mensagemDaFoto, reduzirImagem } from "@/lib/imagem-cliente";
 import { FolhaColaborador } from "@/components/folha/folha-colaborador";
@@ -138,6 +140,10 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
   // CAMPO-PONTE (Loja de Módulos): o colaborador é do núcleo, o veículo padrão é da Frota.
   // Frota desligada: o campo some (o vínculo que já existia fica no banco e volta ao religar).
   const temFrota = useModulos().tem("veiculos");
+  // Trocou o veículo padrão? A caixa marcada leva o novo às OS futuras não iniciadas dele
+  const { pode } = usePermissoes();
+  const futuras = useVeiculoNasFuturas(isEditing && temFrota && !somenteLeitura && veiculoId !== (initialData?.veiculoId ?? "") && pode("ordens", "editar")
+    ? `/api/tecnicos/${initialData.id}/veiculo-futuras?veiculoId=${veiculoId}` : null);
 
   useEffect(() => {
     // Competências = os tipos de OS da empresa (Configurações › Tipos de OS); o inativo some da lista, menos o já marcado
@@ -268,13 +274,13 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
     try {
       const url = isEditing ? `/api/tecnicos/${initialData.id}` : "/api/tecnicos";
       // Na edição, o que outra pessoa mudou na mesma ficha continua; o que as duas mudaram, pergunta
-      const res = await gravarConferindoMudanca(url, { ...montarFicha(data), ...(isEditing && { antes: aoAbrir.current }) }, isEditing ? "PUT" : "POST");
+      const res = await gravarConferindoMudanca(url, { ...montarFicha(data), ...(isEditing && { antes: aoAbrir.current }), ...(futuras.levar && { levarVeiculo: true }) }, isEditing ? "PUT" : "POST");
       // O erro do servidor cai no campo certo ({ erro, campos }: CPF já cadastrado, e-mail em uso, CREA…)
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar o colaborador. Tente de novo."); return; }
       // Salvou, com aviso (e-mail repetido entre colaboradores, login do painel que não mudou): o toast vai junto
       const salvo = await res.json().catch(() => ({}));
       // QA-48: voltava para a lista calado
-      toast(isEditing ? "Colaborador salvo." : "Colaborador cadastrado.");
+      toast(isEditing ? `Colaborador salvo.${salvo?.osVeiculo ?? ""}` : "Colaborador cadastrado.");
       for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
       vaiSair();
@@ -460,6 +466,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                       <option key={v.id} value={v.id}>{rotuloVeiculo(v)}{sufixoStatusVeiculo(v.status)}</option>
                     ))}
                   </Select>
+                  {futuras.caixa && <div className="mt-2">{futuras.caixa}</div>}
                 </FormField>
               )}
               {/* Leva J: dois conceitos claros no lugar de "Tipo" e "Tipo de equipe" (decisão no doc da leva) */}

@@ -146,7 +146,7 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhe
   const veiculoSel = opcoes.veiculos.find((v) => v.id === valor.veiculoId);
   const listaVeiculos = opcoes.veiculos.filter((v) => v.status === "ATIVO" || v.id === valor.veiculoId);
   const origem = !valor.veiculoId
-    ? (temExecutor(valor) ? (valor.equipeId ? "A equipe não tem veículo vinculado (opcional)." : "Sem veículo padrão vinculado (opcional).") : "Puxado automaticamente ao escolher quem executa.")
+    ? (sugestao.veiculoId ? "Sem veículo nesta OS." : temExecutor(valor) ? (valor.equipeId ? "A equipe não tem veículo vinculado (opcional)." : "Sem veículo padrão vinculado (opcional).") : "Puxado automaticamente ao escolher quem executa.")
     : valor.veiculoId === sugestao.veiculoId && sugestao.origem === "equipe" ? `Puxado da equipe ${equipe?.nome ?? ""}.`
     : valor.veiculoId === sugestao.veiculoId && sugestao.origem === "colaborador" ? `Veículo padrão de ${responsavel?.nome ?? "colaborador"}.`
     : "Escolhido para esta OS (não altera o vínculo padrão).";
@@ -174,7 +174,7 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhe
         </CampoCtx.Provider>
         <p className="text-[11px] text-ink-subtle mt-1" data-origem-veiculo>
           {origem}
-          {veiculoSel && valor.veiculoId !== sugestao.veiculoId && sugestao.veiculoId && (
+          {sugestao.veiculoId && valor.veiculoId !== sugestao.veiculoId && (veiculoSel || !valor.veiculoId) && (
             <button type="button" className="ml-1 font-semibold text-primary-600 hover:text-primary-700"
               onClick={() => onChange({ ...valor, veiculoId: sugestao.veiculoId })}>Usar o padrão</button>
           )}

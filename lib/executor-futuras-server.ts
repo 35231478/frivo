@@ -10,6 +10,7 @@ import { agendarLote, notificarAtribuicao } from "@/lib/push/eventos";
 import { notificarSaidaDaVisita } from "@/lib/push/saida-visita";
 import { composicaoParaGerar, type Composicao } from "@/lib/pmoc-executor-server";
 import type { Executor } from "@/lib/pmoc-executor";
+import { placasDe, veioDoExecutor } from "@/lib/veiculos/sugerido-server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,11 +34,13 @@ export function entraNaTroca(a: AtividadeComExecutor, de: Executor | null, para:
 /**
  * Troca o executor de uma atividade pela composição nova. Os membros da equipe anterior saem da lista de técnicos da
  * visita; quem foi acrescentado à mão fica. `null` = ninguém apto (a OS fica como estava).
+ * O veículo acompanha quando a OS estava sem ou com o do executor anterior; o escolhido à mão fica. `veiculo`: a frase
+ * para o Histórico da OS ("" = não mudou).
  * `avisos` junta quem entrou e quem saiu: quem chama solta depois da gravação (avisarTrocas).
  */
 export async function trocarExecutorDaAtividade(
   tx: Tx, empresaId: string, atividade: { id: string; tecnicoId: string | null; equipeId: string | null }, para: Executor, tipoOsId: string, avisos?: TrocaFeita[],
-): Promise<Composicao | { motivo: string }> {
+): Promise<(Composicao & { veiculo: string }) | { motivo: string }> {
   const comp = await composicaoParaGerar(tx, empresaId, para, tipoOsId);
   if (!("responsavel" in comp)) return comp;
   const antes = avisos ? await quemEstaNa(tx, atividade.id) : [];
@@ -47,7 +50,10 @@ export async function trocarExecutorDaAtividade(
   }
   // O novo responsável não fica repetido entre os acompanhantes
   await tx.atividadeTecnico.deleteMany({ where: { atividadeId: atividade.id, tecnicoId: comp.responsavel } });
-  await tx.atividadeOs.update({ where: { id: atividade.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId } });
+  const { veiculoId: atual } = await tx.atividadeOs.findFirstOrThrow({ where: { id: atividade.id, empresaId }, select: { veiculoId: true } });
+  const acompanha = atual !== comp.veiculoId && (!atual || await veioDoExecutor(tx, empresaId, atual, { responsavel: atividade.tecnicoId, equipeId: atividade.equipeId }));
+  const placa = acompanha ? await placasDe(tx, empresaId, [atual, comp.veiculoId]) : null;
+  await tx.atividadeOs.update({ where: { id: atividade.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId, ...(acompanha && { veiculoId: comp.veiculoId }) } });
   // A lista de equipes da visita acompanha (antes, a lista de OS seguia mostrando a equipe anterior)
   if (atividade.equipeId && atividade.equipeId !== comp.equipeId) await tx.atividadeEquipe.deleteMany({ where: { atividadeId: atividade.id, equipeId: atividade.equipeId } });
   if (comp.equipeId) await tx.atividadeEquipe.createMany({ data: [{ atividadeId: atividade.id, equipeId: comp.equipeId }], skipDuplicates: true });
@@ -56,7 +62,7 @@ export async function trocarExecutorDaAtividade(
     const depois = await quemEstaNa(tx, atividade.id);
     avisos.push({ atividadeId: atividade.id, entraram: depois.filter((t) => !antes.includes(t)), sairam: antes.filter((t) => !depois.includes(t)) });
   }
-  return comp;
+  return { ...comp, veiculo: placa ? ` Veículo: ${placa(atual)} → ${placa(comp.veiculoId)}.` : "" };
 }
 
 export interface TrocaFeita { atividadeId: string; entraram: string[]; sairam: string[] }

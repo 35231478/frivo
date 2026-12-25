@@ -318,12 +318,12 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
         id: { in: [...execPorAtividade.keys()] }, status: "AGENDADA", tecnicoId: null, equipeId: null, dataAgendada: { gte: hoje },
         ordemServico: { status: { notIn: [...STATUS_FINAIS_OS] } },
       },
-      select: { id: true, ordemServicoId: true },
+      select: { id: true, ordemServicoId: true, veiculoId: true },
     }) : [];
     for (const a of semNinguem) {
       const comp = await composicaoDoItem(execPorAtividade.get(a.id)!);
       if (!comp || !("responsavel" in comp)) continue;
-      await tx.atividadeOs.update({ where: { id: a.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId } });
+      await tx.atividadeOs.update({ where: { id: a.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId, veiculoId: a.veiculoId ?? comp.veiculoId } });
       if (comp.outros.length) await tx.atividadeTecnico.createMany({ data: comp.outros.map((tecnicoId) => ({ atividadeId: a.id, tecnicoId })), skipDuplicates: true });
       await historico(a.ordemServicoId, "Executor atribuído pelo cronograma do PMOC", `Plano ${c.nome}: a OS estava sem técnico e recebeu o executor ${comp.equipeId ? "(equipe) " : ""}do plano.`);
       avisos.push(() => notificarAtribuicao(a.id, [comp.responsavel, ...comp.outros].filter((t): t is string => !!t)));

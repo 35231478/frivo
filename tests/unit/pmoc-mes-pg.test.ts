@@ -141,12 +141,14 @@ describe.skipIf(!URL_PG)("PMOC: o mês que não foi feito (PostgreSQL real)", ()
   });
 
   it("NOVA VISITA do equipamento sem acesso: OS nova na mesma competência, ligada à primeira; não se repete, nem o cronograma desfaz", async () => {
+    await prisma.veiculo.create({ data: { id: "vt2", empresaId: "e1", placa: "TEC2A22", modelo: "Strada" } });
+    await prisma.tecnico.update({ where: { id: "t2" }, data: { veiculoId: "vt2" } });
     const r = await agir({ acao: "nova-visita", osId: "os109", dia: "2026-11-17", equipamentoIds: ["q12"] });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     const id = r.json.resultados[0].osId, nova = await prisma.ordemServico.findUnique({ where: { id }, include: { atividades: { include: { equipamentos: true } } } });
     expect(nova).toMatchObject({ status: "AGENDADA", unidadeId: "u1", clienteId: "c1", tipoOsId: "toMensal", empresaId: "e1" });
     expect(nova.descricao).toContain("Nova visita da OS-109");
-    expect(nova.atividades[0]).toMatchObject({ tecnicoId: "t2" }); expect(nova.atividades[0].equipamentos.map((e: any) => e.equipamentoId)).toEqual(["q12"]);
+    expect(nova.atividades[0]).toMatchObject({ tecnicoId: "t2", veiculoId: "vt2" }); expect(nova.atividades[0].equipamentos.map((e: any) => e.equipamentoId)).toEqual(["q12"]);
     expect(await prisma.pmocExecucao.findMany({ where: { pmocId: "p1", periodo: "2026-09" }, orderBy: { equipamentoId: "asc" }, select: { equipamentoId: true, ordemServicoId: true } })).toEqual([{ equipamentoId: "q11", ordemServicoId: "os109" }, { equipamentoId: "q12", ordemServicoId: id }]);
     expect(await prisma.osVinculo.count({ where: { ordemServicoId: id, vinculadaId: "os109" } })).toBe(1);
     expect(avisos.lista).toEqual(["atribuída t2"]);
