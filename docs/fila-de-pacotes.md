@@ -19,7 +19,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | `c18bde918` | #2345, já na master |
 | AY | 2 (#2347 e #2348), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | `004e35773` | #2349, já na master |
 | AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | `584fa21a2` | #2377, já na master |
-| BA | 7 (#2378, #2379, #2380, #2382, #2383, #2385 e #2386) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | a ponta do ramo | PR próprio |
+| BA | 8 (#2378, #2379, #2380, #2382, #2383, #2385, #2386 e #2387) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | a ponta do ramo | PR próprio |
 
 - **O que chegar agora:** vai para o pacote seguinte ao BA.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -198,11 +198,11 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### BA
 
-- **PRs, na ordem:** #2379, #2380, #2383, #2382, #2385, #2386 e #2378. Sem mudança na emissão de boleto.
-- **Fica de fora:** #2384 (importar etiquetas QR, que já traz o #2381), publicado sozinho pelo dono do produto.
+- **PRs, na ordem:** #2379, #2380, #2383, #2382, #2385, #2386, #2378 e #2387. Sem mudança na emissão de boleto.
+- **Fica de fora:** #2384 (importar etiquetas QR), publicado sozinho pelo dono do produto. O #2381 entra junto com o #2387, que já o traz.
 - **SQL antes do merge:** os três do BA na tabela abaixo.
 - **Conflitos:** #2382 com #2385 em três arquivos dos formulários da OS e #2385 com #2386 em `lib/execucao/acoes.ts`. Os dois lados ficaram; a assinatura vale também no formulário por tipo de OS.
-- **Acertos da soma:** o exemplo da ART em `pmoc-etapa3-ui`, a empresa na consulta das respostas da atividade, o texto das respostas que faltam no app e a linha nova em telas sem dado.
+- **Acertos da soma:** o exemplo da ART em `pmoc-etapa3-ui`, as colunas novas no teste do SQL dos formulários, a empresa na consulta das respostas da atividade, o texto das respostas que faltam no app e a linha nova em telas sem dado.
 - **Depois do deploy:** Reagendar atividades nos planos do PMOC com visita em feriado, conferir os vínculos antigos por tipo de OS e só então ligar as obrigações.
 
 ## Arquivos de SQL
