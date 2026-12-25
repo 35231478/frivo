@@ -97,6 +97,8 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
     return json({ codigo: "QR-0077", tokenPublico: "tok-novo-1", jaEra: false });
   }
   if (url === "/api/tecnico/sync") {
+    // Sinal fraco vale para o envio da fila também: com resposta na hora, a marca "a enviar" sumia antes de ser vista
+    if (pendurar) return new Promise<Response>(() => {});
     const { operacoes } = JSON.parse(String(init!.body));
     return json({ resultados: operacoes.map((o: any) => ({ id: o.id, ok: true, status: 200, dados: {} })) });
   }
