@@ -144,6 +144,27 @@ describe.skipIf(!URL_PG)("criar, editar, excluir e desfazer (PostgreSQL real)", 
     }
   });
 
+  it("contrato refeito com o número do excluído ganha as próprias cobranças previstas; a conta antiga excluída à mão não volta", async () => {
+    comoGestao();
+    const { gerarPrevisaoContratoContasReceber } = await import("@/lib/financeiro-server");
+    const ano = new Date().getUTCFullYear() + 1;
+    const contrato = (numero: string) => prisma.contrato.create({ data: {
+      empresaId: "e1", clienteId: "c1", numero, tipo: "LOCACAO", status: "ATIVO", valorMensal: 500, dataInicio: new Date(Date.UTC(ano, 0, 1)), dataFim: new Date(Date.UTC(ano, 2, 31)) } });
+    const abertas = (contratoId: string) => prisma.contaReceber.count({ where: { contratoId, excluidaEm: null, status: "PREVISTO" } });
+    const numero = `CT-REFEITO-${++n}`;
+    const antigo = await contrato(numero);
+    expect(await gerarPrevisaoContratoContasReceber(antigo.id)).toBe(3);
+    expect((await chamar(R.exclusao, "DELETE", { tipo: "contrato", id: antigo.id })).status).toBe(200);
+    const novo = await contrato(numero);
+    expect(await gerarPrevisaoContratoContasReceber(novo.id)).toBe(3);
+    expect(await abertas(novo.id)).toBe(3);
+    expect(await gerarPrevisaoContratoContasReceber(novo.id)).toBe(0);
+    // Dado de antes da competência gravada: vale o número, mesmo excluída
+    const legado = await contrato(`CT-LEGADO-${++n}`);
+    await prisma.contaReceber.create({ data: { empresaId: "e1", clienteId: "c1", numero: `${legado.numero}/${ano}02`, descricao: "Mensalidade", valor: 500, status: "CANCELADO", dataVencimento: hoje, excluidaEm: hoje } });
+    expect(await gerarPrevisaoContratoContasReceber(legado.id)).toBe(2);
+  });
+
   for (const tipo of Object.keys(CASOS) as TipoExcluivel[]) {
     it(`${tipo}: sem uso exclui de vez; em uso recusa com o motivo; outra empresa e sem permissão não alcançam`, async () => {
       comoGestao();

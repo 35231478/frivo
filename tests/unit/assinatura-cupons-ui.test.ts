@@ -304,8 +304,9 @@ describe("o painel do dono: cupons, resumo e empresas", () => {
   it("reajuste: garantia perto do fim em destaque, reajustar com data do Frivo, cancelar; sem assinar, desabilitado", async () => {
     const { PainelAssinaturas } = await import("@/components/assinatura/painel-assinaturas");
     const { somarDias } = await import("@/lib/assinatura/cupons");
-    const d = new Date();
-    const hoje = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    // O dia de Brasília, como na tela: das 21h à meia-noite, o da máquina (UTC) já é o seguinte
+    const { chaveHojeBR } = await import("@/lib/fuso");
+    const hoje = chaveHojeBR();
     const br = (iso: string) => iso.split("-").reverse().join("/");
     const garantia = somarDias(hoje, 20);
     const casos = [

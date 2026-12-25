@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Download, ExternalLink, FilePlus2, HelpCircle, Link2, Loader2, PackagePlus, Search, Unlink, XCircle } from "lucide-react";
 import { erroJustificativa, JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN, lerChaves, MAX_CHAVES_REPROCESSAR } from "@/lib/notas-recebidas/nfe";
 import { Modal } from "@/components/ui/modal";
-import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { GATILHO_ACOES_LINHA, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { serieNumero } from "@/lib/notas-recebidas/regras";
@@ -33,8 +33,10 @@ async function enviar(url: string, init: RequestInit): Promise<{ ok: boolean; da
  * A NF-e (PR3/PR4): Gerar compra (vira nota de compra, para conferir e lançar em Estoque › Notas de compra; quem
  * gerencia o estoque), Vincular a uma conta e as manifestações; com a compra, Abrir nota de compra.
  */
-export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerarCompra = false }: {
+export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerarCompra = false, aVista = false }: {
   n: NotaRecebidaLinha; podeLancar: boolean; podeManifestar?: boolean; podeGerarCompra?: boolean;
+  /** Notas de compras no computador: Gerar e Vincular são botões na linha, como no Conta Azul, e saem do menu */
+  aVista?: boolean;
 }) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
@@ -120,18 +122,28 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
     router.refresh();
   }
 
+  const naLinha = aVista && semConta && !n.cancelada;
+  const gera = nfse ? podeLancar : podeGerarCompra && !n.bloqueioCompra;
   return (
     <>
+      {naLinha && gera && (
+        <button type="button" className={cn(GATILHO_ACOES_LINHA, "disabled:opacity-60")} disabled={ocupado} title={nfse ? "Gerar conta a pagar" : "Gerar compra"}
+          onClick={(e) => { e.stopPropagation(); void (nfse ? gerar() : gerarCompra()); }} data-gerar-na-linha>Gerar</button>
+      )}
+      {naLinha && podeLancar && (
+        <button type="button" className={cn(GATILHO_ACOES_LINHA, "disabled:opacity-60")} disabled={ocupado} title="Vincular a uma conta"
+          onClick={(e) => { e.stopPropagation(); setVinculando(true); }} data-vincular-na-linha>Vincular</button>
+      )}
       <MenuAcoes ocupado={ocupado}>
         {(fechar) => (
           <>
             {!nfse && semConta && (podeGerarCompra || podeLancar) && (
               <>
-                {podeGerarCompra && (
+                {podeGerarCompra && !(naLinha && gera) && (
                   <ItemMenu icone={PackagePlus} id="gerar-compra" desabilitado={!!n.bloqueioCompra} motivo={n.bloqueioCompra ?? undefined}
                     onClick={() => { fechar(); void gerarCompra(); }} dados={{ "data-gerar-compra": true }}>Gerar compra</ItemMenu>
                 )}
-                {podeLancar && (
+                {podeLancar && !naLinha && (
                   <ItemMenu icone={Link2} id="vincular" desabilitado={n.cancelada} motivo="A nota foi cancelada pelo emitente."
                     onClick={() => { fechar(); setVinculando(true); }} dados={{ "data-vincular-conta": true }}>Vincular a uma conta</ItemMenu>
                 )}
@@ -148,7 +160,7 @@ export function AcoesRecebida({ n, podeLancar, podeManifestar = false, podeGerar
                   onClick={() => { fechar(); setNaoRealizada(true); }} dados={{ "data-manifestar": "NAO_REALIZADA" }}>Operação não realizada</ItemMenu>
               </>
             )}
-            {podeLancar && semConta && nfse && (
+            {!naLinha && podeLancar && semConta && nfse && (
               <>
                 <ItemMenu icone={FilePlus2} id="gerar" desabilitado={n.cancelada} motivo="A nota foi cancelada pelo fornecedor."
                   onClick={() => { fechar(); void gerar(); }} dados={{ "data-gerar-conta": true }}>Gerar conta a pagar</ItemMenu>

@@ -23,7 +23,7 @@ import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PainelDaLista } from "@/components/listagem/painel-lista";
-import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { AcoesComBotao, ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -173,7 +173,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
                   { id: "situacao", titulo: "Situação", largura: 240, obrigatoria: true },
                   { id: "origem", titulo: "Venda", largura: 120 },
                   { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
-                  { id: "acoes", titulo: "Ações", fixa: true, largura: 56, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+                  { id: "acoes", titulo: "Ações", fixa: true, largura: 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
                 ]}
                 linhas={dados.notas.map((n) => ({
                   id: n.id,
@@ -196,7 +196,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
                     situacao: <Situacao n={n} />,
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")}>{valorSemMoeda(n.valorTotal)}</span>,
                     origem: n.origem ? <LinkSePode href={n.origem.link} className="text-acento hover:underline whitespace-nowrap">{n.origem.rotulo}</LinkSePode> : <span className="text-ink-subtle">—</span>,
-                    acoes: acoesDa(n),
+                    acoes: <AcoesComBotao>{acoesDa(n)}</AcoesComBotao>,
                   },
                 }))}
               />

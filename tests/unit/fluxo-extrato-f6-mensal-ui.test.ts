@@ -128,6 +128,8 @@ describe("F6: a tela do fluxo mensal", () => {
     const linhas = $$("[data-linha-mensal]").map((e) => e.getAttribute("data-linha-mensal"));
     expect(linhas).toEqual(["recebimentos", "pagamentos", "resultado"]);
     expect(txt($('[data-chip="centros"] [data-chip-rotulo]'))).toBe("Obras");
+    // Ao lado da conta, na barra do alto, como no Conta Azul (diferenças, linha 146)
+    expect($("[data-seletor-contas]")!.nextElementSibling!.querySelector('[data-chip="centros"]') ?? $("[data-seletor-contas] + [data-chip]")).toBeTruthy();
   });
 
   it("sem a permissão da lista, clicar no previsto abre a gaveta dos lançamentos do mês, do lado e da linha; o saldo não abre", async () => {

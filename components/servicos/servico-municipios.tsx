@@ -1,15 +1,16 @@
 "use client";
 
 import { AvisoIssAlto } from "@/components/fiscal/aviso-iss-alto";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
+import type { GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { UFS } from "@/lib/admissao/admissao";
-import { resumoRegraServico, rotuloMunicipio, type RegraServicoMunicipio } from "@/lib/fiscal/iss-municipio";
+import { resumoRegraServico, rotuloMunicipio, validarRegraServico, type RegraServicoMunicipio } from "@/lib/fiscal/iss-municipio";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "A regra deste serviço numa cidade. Vale quando o ISS é devido nela: no município do prestador (a regra geral) ou no local da prestação (exceção marcada). Ordem: a cidade aqui, depois a cidade em ISS por município, depois o cadastro acima. Campo vazio usa a regra seguinte.";
@@ -25,12 +26,17 @@ const doRegistro = (r: RegraServicoMunicipio): Rascunho => ({
 });
 
 /**
- * Impostos por cidade de prestação (Frente F, item 7), dentro do cadastro do serviço: uma linha por cidade com o resumo
+ * Impostos municipais (Frente F, item 7), dentro do cadastro do serviço: uma linha por cidade com o resumo
  * ("ISS 2% retido · código 14.01") e um formulário só para incluir e editar. Grava na hora, fora do Salvar do serviço
- * (como ISS por município nos Dados fiscais). Serviço novo: primeiro salvar.
+ * (como ISS por município nos Dados fiscais). Serviço novo, como no Conta Azul: as cidades ficam no formulário e são
+ * gravadas logo depois de o serviço ser criado.
  */
-export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
-  const [lista, setLista] = useState<RegraServicoMunicipio[] | null>(null);
+export function ServicoMunicipios({ servicoId, aposCriar, aoMudarNovas }: {
+  servicoId: string | null; aposCriar?: GrupoFormProps["aposCriar"];
+  /** Quantas cidades o serviço novo já tem: conta como mudança do formulário */
+  aoMudarNovas?: (quantas: number) => void;
+}) {
+  const [lista, setLista] = useState<RegraServicoMunicipio[] | null>(servicoId ? null : []);
   const [form, setForm] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -44,12 +50,42 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
+  // Serviço novo: o que está na lista, mais a cidade ainda aberta no formulário (o Salvar do serviço não a perde)
+  const novas = useRef<Rascunho[]>([]);
+  const aberta = form?.cidade.trim() ? form : null;
+  novas.current = servicoId ? [] : [...(lista ?? []).map(doRegistro).map((r) => (r.id === aberta?.id ? aberta! : r)), ...(aberta && !aberta.id ? [aberta] : [])];
+  const quantas = novas.current.length;
+  const avisarNovas = useRef(aoMudarNovas);
+  avisarNovas.current = aoMudarNovas;
+  useEffect(() => { if (!servicoId) avisarNovas.current?.(quantas); }, [servicoId, quantas]);
+  useEffect(() => {
+    if (servicoId || !aposCriar) return;
+    aposCriar("municipios", async (id) => {
+      const falhas: string[] = [];
+      for (const { id: _local, ...dados } of novas.current) {
+        const r = await fetch(`/api/servicos/${id}/municipios`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) }).catch(() => null);
+        if (!r?.ok) falhas.push(`${dados.cidade}: ${(await r?.json().catch(() => null))?.erro ?? "não foi possível salvar."}`);
+      }
+      return falhas.length ? `Serviço salvo sem ${falhas.length === 1 ? "uma cidade" : `${falhas.length} cidades`}. ${falhas[0]}` : null;
+    });
+    return () => aposCriar("municipios", null);
+  }, [servicoId, aposCriar]);
+
   const mudar = <K extends keyof Rascunho>(k: K, v: Rascunho[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
 
   async function salvar() {
-    if (!form || !base) return;
-    setOcupado(true); setErro("");
+    if (!form) return;
     const { id, ...dados } = form;
+    if (!base) {
+      const v = validarRegraServico(dados);
+      if (!v.ok) { setErro(v.erro); return; }
+      if (lista?.some((r) => r.chave === v.dados.chave && r.id !== id)) { setErro(`${rotuloMunicipio(v.dados)} já está neste serviço: edite a linha dela.`); return; }
+      const regra = { ...v.dados, id: id ?? `nova-${v.dados.chave}` };
+      setLista((l) => (id ? (l ?? []).map((r) => (r.id === id ? regra : r)) : [...(l ?? []), regra]));
+      setForm(null); setErro("");
+      return;
+    }
+    setOcupado(true); setErro("");
     const r = await fetch(id ? `${base}/${id}` : base, {
       method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados),
     }).catch(() => null);
@@ -61,7 +97,7 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
   }
 
   async function tirar(r: RegraServicoMunicipio) {
-    if (!base) return;
+    if (!base) { setLista((l) => (l ?? []).filter((x) => x.id !== r.id)); if (form?.id === r.id) setForm(null); return; }
     const ok = await confirmar({
       titulo: `Remover ${rotuloMunicipio(r)} deste serviço?`,
       mensagem: "Volta a valer ISS por município ou o cadastro acima. Notas e faturas já feitas não mudam.",
@@ -75,20 +111,16 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
     await carregar();
   }
 
-  if (!servicoId) {
-    return <p data-servico-municipios-novo className="text-xs text-ink-muted">Salve o serviço para incluir cidades com regra própria.</p>;
-  }
-
   return (
     <div data-servico-municipios className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-xs text-ink-muted flex items-center gap-1">
           <MapPin className="h-3.5 w-3.5" aria-hidden /> Impostos deste serviço em cada cidade.
-          <Dica rotulo="Impostos por cidade de prestação" texto={AJUDA} />
+          <Dica rotulo="Impostos municipais" texto={AJUDA} />
         </p>
         {!form && (
           <Button type="button" size="sm" variant="secondary" className="ml-auto" onClick={() => { setErro(""); setForm({ ...VAZIO }); }} data-incluir-cidade-servico>
-            <Plus className="h-3.5 w-3.5" /> Incluir cidade
+            <Plus className="h-3.5 w-3.5" /> Nova cidade
           </Button>
         )}
       </div>
@@ -120,7 +152,7 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
 
       {form && (
         <div data-form-cidade-servico className="space-y-3 rounded-lg border border-surface-border bg-surface-alt/50 p-3">
-          <div className="grid grid-cols-[1fr_5.5rem] sm:grid-cols-[1fr_5.5rem_8rem] gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] sm:grid-cols-[minmax(0,1fr)_5.5rem_8rem] gap-3">
             {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
             <div className="flex flex-col gap-1 text-sm font-medium text-ink">
               <span aria-hidden>Cidade</span>

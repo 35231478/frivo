@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { TITULO_COMPRAS } from "@/lib/financeiro/compras-relatorio";
 import { TITULO_VISAO_COMPRAS, visaoComprasDaUrl } from "@/lib/financeiro/compras-detalhe";
 import { comprasDaEmpresa, comprasDetalheDaEmpresa } from "@/lib/financeiro/compras-relatorio-server";
@@ -25,8 +26,9 @@ export default async function ComprasPage({ searchParams }: { searchParams: Prom
   if (!pode(u.permissoes, "financeiro", "visualizar", u.role)) redirect("/sem-permissao");
   if (visaoComprasDaUrl(sp.visao) !== "categorias") {
     const d = await comprasDetalheDaEmpresa(u.empresaId, sp);
-    return <ComprasDetalheView {...d} visao={d.visao as "produtos" | "notas" | "itens"} />;
+    const visao = d.visao as "produtos" | "notas" | "itens";
+    return <><NomeNaTrilha id="compras-categorias" nome={TITULO_VISAO_COMPRAS[visao]} /><ComprasDetalheView {...d} visao={visao} /></>;
   }
   const r = await comprasDaEmpresa(u.empresaId, sp);
-  return <ComprasView periodo={r.periodo} meses={r.meses} linhas={r.linhas} total={r.total} />;
+  return <><NomeNaTrilha id="compras-categorias" nome={TITULO_COMPRAS} /><ComprasView periodo={r.periodo} meses={r.meses} linhas={r.linhas} total={r.total} /></>;
 }

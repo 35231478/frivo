@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * Impostos por cidade de prestação no serviço (Frente F, item 7) — o bloco no cadastro do serviço: serviço novo pede
- * para salvar antes; lista vazia explica; incluir manda a regra para a rota do serviço; erro do servidor aparece;
+ * Impostos municipais no serviço (Frente F, item 7) — o bloco no cadastro do serviço: serviço novo guarda
+ * as cidades e grava depois de criado; lista vazia explica; incluir manda a regra para a rota do serviço; erro do servidor aparece;
  * editar abre preenchido (PUT); tirar pergunta antes; nenhum botão é de envio de formulário.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,19 +38,41 @@ async function digitar(el: Element | null, v: string) {
 async function escolher(el: Element | null, v: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("change", { bubbles: true })); });
 }
-async function montar(servicoId: string | null = "s1") {
+async function montar(servicoId: string | null = "s1", mais: object = {}) {
   const { ServicoMunicipios } = await import("@/components/servicos/servico-municipios");
   const { Avisos } = await import("@/components/ui/avisos");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root!.render(createElement("div", null, createElement(ServicoMunicipios, { servicoId }), createElement(Avisos))); });
+  await act(async () => { root!.render(createElement("div", null, createElement(ServicoMunicipios, { servicoId, ...mais }), createElement(Avisos))); });
   await esperar();
 }
 
-describe("Impostos por cidade de prestação (cadastro do serviço)", () => {
-  it("serviço novo: pede para salvar antes e não lê nada", async () => {
-    await montar(null);
-    expect(txt($("[data-servico-municipios-novo]"))).toBe("Salve o serviço para incluir cidades com regra própria.");
-    expect(chamadas).toEqual([]);
+describe("Impostos municipais (cadastro do serviço)", () => {
+  it("serviço novo: as cidades ficam no formulário e são gravadas depois de criar o serviço", async () => {
+    let gravar: ((id: string) => Promise<string | null>) | null = null;
+    const quantas: number[] = [];
+    await montar(null, { aposCriar: (_: string, f: typeof gravar) => { gravar = f; }, aoMudarNovas: (n: number) => quantas.push(n) });
+    expect(txt($("[data-incluir-cidade-servico]"))).toBe("Nova cidade");
+    const incluir = async (cidade: string, uf: string) => {
+      await clicar($("[data-incluir-cidade-servico]"));
+      await digitar($("[data-campo-cidade-servico]"), cidade); await escolher($("[data-campo-uf-servico]"), uf);
+      await digitar($("[data-campo-aliquota-servico]"), "2,5");
+      await clicar($("[data-salvar-cidade-servico]"));
+    };
+    await incluir("Goiânia", "GO");
+    expect(txt($('[data-cidade-servico="Goiânia/GO"] [data-resumo-cidade-servico]'))).toBe("ISS 2,5%");
+    await incluir("goiania", "GO");
+    expect(txt($("[data-erro-cidade-servico]"))).toContain("já está neste serviço");
+    await clicar([...document.querySelectorAll("[data-form-cidade-servico] button")].find((b) => txt(b) === "Cancelar"));
+    await incluir("Anápolis", "GO");
+    await clicar(document.querySelectorAll("[data-tirar-cidade-servico]")[1]);
+    expect(document.querySelectorAll("[data-cidade-servico]")).toHaveLength(1);
+    expect(quantas.at(-1)).toBe(1);
+    expect(chamadas.filter((c) => c.url.startsWith("/api/servicos"))).toEqual([]);
+
+    expect(await gravar!("s9")).toBeNull();
+    expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([{ url: "/api/servicos/s9/municipios", metodo: "POST", corpo: expect.objectContaining({ cidade: "Goiânia", uf: "GO", aliquotaISS: "2,5" }) }]);
+    respostaGravar = { status: 400, corpo: { erro: "Cidade não encontrada." } };
+    expect(await gravar!("s9")).toBe("Serviço salvo sem uma cidade. Goiânia: Cidade não encontrada.");
   });
 
   it("vazia explica; incluir manda a regra; erro do servidor aparece e o formulário fica; depois a linha aparece", async () => {

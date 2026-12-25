@@ -10,7 +10,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { permissoesTotais } from "@/lib/permissoes";
 import { chaveHojeBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
-import { deslocamentoCabecalho, mostraBarraPresa } from "@/lib/listagem/barra-presa";
+import { ALTURA_BARRA_PRESA, ENCAIXE_CABECALHO, deslocamentoCabecalho, mostraBarraPresa } from "@/lib/listagem/barra-presa";
 import { ajustarPreferencia, colunasVistas, ocultasEfetivas } from "@/lib/preferencias";
 import { situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import { camposDoEditarLote, editarContas } from "@/lib/financeiro/editar-lote";
@@ -53,6 +53,8 @@ describe("barra presa e páginas no topo (linhas 1 a 4)", () => {
     expect(deslocamentoCabecalho({ ...m, tabelaTopo: 300 })).toBe(0);
     expect(deslocamentoCabecalho({ ...m, tabelaTopo: 20 })).toBe(98);
     expect(deslocamentoCabecalho({ ...m, tabelaTopo: -5000 })).toBe(920);
+    // Lista sem a barra: encosta no topo, sem o vão da barra
+    expect(deslocamentoCabecalho({ ...m, tabelaTopo: 20, comBarra: false })).toBe(98 - ALTURA_BARRA_PRESA + ENCAIXE_CABECALHO);
   });
 
   it("‹ 26 - 50 de 64 ›: as setas trocam a página e o meio escolhe quantas por página", async () => {

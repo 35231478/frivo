@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { documentoComLetras } from "@/lib/documento";
 import { chaveDiaCivil, ehDiaCivil, relogioBR } from "@/lib/fuso";
 
 export function cn(...inputs: ClassValue[]) {
@@ -44,6 +45,8 @@ export function formatarMoeda(valor: number | null | undefined): string {
 }
 
 export function formatarCpfCnpj(valor: string | null | undefined): string {
+  const comLetras = documentoComLetras(valor);
+  if (comLetras) return comLetras;
   // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): sem documento, nada
   const numeros = (valor ?? "").replace(/\D/g, "");
   if (!numeros) return "";

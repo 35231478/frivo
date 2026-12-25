@@ -56,7 +56,7 @@ import { numeroNoConjunto, resumoDoLancamento } from "@/lib/financeiro/parcelas"
 import { nomesDeCategorias, nomesDeCentros, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCentros, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import {
-  DICA_COLUNA_PAGAMENTO, DICA_COLUNA_RESUMO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
+  DICA_COLUNA_ORIGEM, DICA_COLUNA_PAGAMENTO, DICA_COLUNA_RESUMO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
   migrarPreferenciaPagar, valorAPagar, type OrigemPagar,
 } from "@/lib/financeiro/lista-pagar";
 import { APagarPorConta, type APagarNaConta } from "@/components/financeiro/a-pagar-por-conta";
@@ -529,7 +529,7 @@ function ContasPagarCorpo({
                 { id: "nota", titulo: "Nota fiscal", largura: 120, oculta: true, nova: true, classe: "truncate" },
                 { id: "fornecedor", titulo: "Fornecedor", largura: 200, oculta: true, nova: true, classe: "truncate" },
                 { id: "descricao", titulo: "Descrição", largura: 220, oculta: true, nova: true, classe: "truncate" },
-                { id: "origem", titulo: "Origem do lançamento", largura: 170, oculta: true, nova: true, classe: "truncate" },
+                { id: "origem", titulo: "Origem do lançamento", largura: 190, oculta: true, nova: true, classe: "truncate", dica: DICA_COLUNA_ORIGEM, dicaVisivel: true },
                 { id: "recorrencia", titulo: "Recorrência", largura: 104, oculta: true, nova: true },
                 { id: "codigo", titulo: "Código de referência", largura: 160, oculta: true, nova: true, classe: "truncate" },
                 { id: "acoes", titulo: "Ações", fixa: true, largura: 160, semTitulo: true, alinhar: "direita", classe: "py-0.5" },

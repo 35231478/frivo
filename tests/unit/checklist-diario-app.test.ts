@@ -77,7 +77,8 @@ afterEach(() => {
 
 const esperar = async (n = 8) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
 async function ate(cond: () => boolean, msg = "condição") {
-  for (let i = 0; i < 200; i++) { if (cond()) return; await esperar(1); }
+  // Prazo em tempo real, e não em voltas: a máquina lenta da CI leva mais de 1 s para abrir uma tela do app. O Date aqui é falso
+  for (const fim = performance.now() + 15_000; performance.now() < fim;) { if (cond()) return; await esperar(1); }
   throw new Error(`não aconteceu: ${msg}`);
 }
 const $ = (s: string) => document.querySelector(s) as HTMLElement | null;

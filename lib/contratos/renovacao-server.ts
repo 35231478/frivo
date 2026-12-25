@@ -14,7 +14,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
-import { decidirReajuste, ErroReajuste, reajustarComPercentual } from "@/lib/contratos/reajuste-server";
+import { basesDoPercentual, decidirReajuste, ErroReajuste, reajustarComPercentual } from "@/lib/contratos/reajuste-server";
 import { condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import type { VigenciaDoContrato } from "@/lib/contratos/atualizar";
 import {
@@ -58,15 +58,18 @@ export async function contarContratosVencendo(empresaId: string, agora = new Dat
   };
 }
 
-/** A vigência dos contratos escolhidos em "Atualizar contratos": o fim de agora e se dá para renovar */
+/** A vigência dos contratos escolhidos em "Atualizar contratos" (o fim de agora e se dá para renovar) e a base do percentual informado */
 export async function vigenciasDosContratos(empresaId: string, ids: string[]): Promise<VigenciaDoContrato[]> {
-  const contratos = await prisma.contrato.findMany({
-    where: { empresaId, id: { in: ids } },
-    select: { id: true, numero: true, status: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
-  });
+  const [contratos, bases] = await Promise.all([
+    prisma.contrato.findMany({
+      where: { empresaId, id: { in: ids } },
+      select: { id: true, numero: true, status: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    }),
+    basesDoPercentual(empresaId, ids),
+  ]);
   return contratos.map((c) => ({
     contratoId: c.id, numero: c.numero, cliente: nomeExibido(c.cliente),
-    fim: c.dataFim ? chaveDiaCivil(c.dataFim) : null, renovavel: podeRenovar(c),
+    fim: c.dataFim ? chaveDiaCivil(c.dataFim) : null, renovavel: podeRenovar(c), base: bases.get(c.id),
   }));
 }
 

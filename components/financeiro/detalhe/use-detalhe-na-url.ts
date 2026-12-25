@@ -50,6 +50,11 @@ export function useDetalheNaUrl({ inicial, aceitar, param = PARAM_DETALHE }: {
   const idRef = useRef(id);
   idRef.current = id;
 
+  // Clique dentro do sistema: a tela monta antes de o Next trocar o endereço, e o `&painel=` só se lê depois da montagem
+  useEffect(() => {
+    if (idRef.current) setPainel((p) => p ?? painelDoEndereco(window.location.search));
+  }, []);
+
   // O voltar/avançar do navegador: o endereço manda
   useEffect(() => {
     const aoVoltar = () => {

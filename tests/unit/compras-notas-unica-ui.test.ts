@@ -57,7 +57,7 @@ async function montar(props: Record<string, unknown> = {}) {
   await esperar();
 }
 const linha = (id: string) => $(`tr[data-linha="${id}"]`)!;
-const abrirGerar = async () => { await clicar(linha("r1").querySelector("[data-celula='acoes'] button")); await clicar($("[data-gerar-compra]")); };
+const abrirGerar = () => clicar(linha("r1").querySelector("[data-gerar-na-linha]"));
 const URL_COMPRA = "/api/fiscal/recebidas/r1/compra";
 
 describe("Notas de compra: uma lista só", () => {
@@ -72,6 +72,20 @@ describe("Notas de compra: uma lista só", () => {
     expect(txt(linha("n1").querySelector("[data-celula='acoes'] button"))).toBe("Ações");
     await clicar(linha("n1").querySelector("[data-celula='acoes'] button"));
     expect(txt($("[data-item='abrir']"))).toBe("Conferir e lançar");
+  });
+
+  it("nota por lançar: Gerar e Vincular à vista na linha, fora do menu; a bloqueada mostra o motivo no menu", async () => {
+    const nomes = (id: string) => [...linha(id).querySelectorAll("[data-celula='acoes'] button")].map(txt);
+    await montar();
+    expect([nomes("r1"), nomes("n1")]).toEqual([["Gerar", "Vincular", "Ações"], ["Ações"]]);
+    await clicar([...linha("r1").querySelectorAll("[data-celula='acoes'] button")].at(-1)!);
+    expect([$("[data-gerar-compra]"), $("[data-vincular-conta]")]).toEqual([null, null]);
+    act(() => root.unmount()); caixa.remove();
+
+    await montar({ linhas: [{ origem: "recebida", id: "r1", nota: null, recebida: { ...RECEBIDA, bloqueioCompra: "O XML completo ainda não chegou da SEFAZ." } }] });
+    expect(nomes("r1")).toEqual(["Vincular", "Ações"]);
+    await clicar([...linha("r1").querySelectorAll("[data-celula='acoes'] button")].at(-1)!);
+    expect($("[data-gerar-compra]")?.getAttribute("title")).toBe("O XML completo ainda não chegou da SEFAZ.");
   });
 
   it("nota sem o arquivo: travessão no lugar de um link que falharia", async () => {
