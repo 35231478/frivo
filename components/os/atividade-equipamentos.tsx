@@ -23,6 +23,7 @@ import { nadaLancado, type OQueExiste } from "@/lib/tecnico/desvincular";
 import type { RemovidoNaTela } from "@/lib/execucao/desvincular-equipamento";
 import { ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { progressoDoFormulario } from "@/lib/formularios/perguntas";
 
 interface Props {
   osId: string;
@@ -214,6 +215,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
           const sit = situacaoEquipamento(e);
           const ativos = e.itens.filter((i) => i.ativo);
           const respondidos = ativos.filter((i) => e.respostas[i.id]?.status).length;
+          const form = e.formulario ? progressoDoFormulario(e.formulario) : null;
           return (
             <div key={e.vinculoId} className="bg-white border border-surface-linha rounded-lg px-2.5 py-2" data-equipamento-vinculado={e.equipamento.id} data-situacao={sit.chave}>
               <div className="flex items-center justify-between gap-2">
@@ -235,6 +237,8 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
               <div className="flex items-center gap-3 text-[11px] text-ink-muted mt-1">
                 {ativos.length ? (
                   <span className="flex items-center gap-1" data-progresso-checklist><ListChecks className="w-3 h-3" /> Checklist {respondidos}/{ativos.length}</span>
+                ) : form ? (
+                  <span className="flex items-center gap-1" data-progresso-formulario><ListChecks className="w-3 h-3" /> Formulário {form.feitas}/{form.total}</span>
                 ) : (
                   <span className="text-atencao-texto" data-sem-checklist>Tipo sem checklist cadastrado</span>
                 )}

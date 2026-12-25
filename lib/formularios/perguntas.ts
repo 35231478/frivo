@@ -326,3 +326,12 @@ export function camposVisiveis<T extends { id: string; tipo: string; condicao?: 
   const porId = new Map(campos.map((c) => [c.id, c]));
   return campos.filter((c) => perguntaVisivel(c, porId, (k) => respostas[k]?.resposta));
 }
+
+/** Quantas perguntas à vista já têm resposta (texto ou arquivo) */
+export function progressoDoFormulario(f: {
+  campos: readonly { id: string; tipo: string; condicao?: CondicaoPergunta | null }[];
+  respostas: Readonly<Record<string, { resposta: string | null; arquivoUrl?: string | null } | undefined>>;
+}): { feitas: number; total: number } {
+  const visiveis = camposVisiveis(f.campos, f.respostas);
+  return { feitas: visiveis.filter((c) => !!((f.respostas[c.id]?.resposta ?? "").trim() || f.respostas[c.id]?.arquivoUrl)).length, total: visiveis.length };
+}

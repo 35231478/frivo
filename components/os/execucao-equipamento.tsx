@@ -12,7 +12,7 @@ import { ROTULO_STATUS, STATUS_ITEM, respondido, textoFaltas, type FaltasEquipam
 import { InputData } from "@/components/ui/input-data";
 import { InputHora } from "@/components/ui/input-hora";
 import {
-  ATENCAO, MAX_DOCUMENTO_PERGUNTA, MAX_IMAGENS_PERGUNTA, avisoDoNumero, camposVisiveis, configNumero, gravarMultiplos, imagensDaResposta, normalizarResposta, opcoesDaEscolha,
+  ATENCAO, MAX_DOCUMENTO_PERGUNTA, MAX_IMAGENS_PERGUNTA, avisoDoNumero, camposVisiveis, progressoDoFormulario, configNumero, gravarMultiplos, imagensDaResposta, normalizarResposta, opcoesDaEscolha,
   respostasSimNao, textoEsperado, textoQuantasImagens, valoresMultiplos, type CondicaoPergunta,
 } from "@/lib/formularios/perguntas";
 import { podeSerNegativa, SinalDeMenos, trocarSinal } from "@/components/tecnico/sinal-de-menos";
@@ -97,6 +97,21 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
     for (const a of arquivos) acoes.adicionarFoto(alvoFoto.current, a);
   }
 
+  // O formulário do tipo (tipo de OS × tipo de equipamento), deste equipamento. Sem checklist, ele vem no lugar dele
+  const formulario = e.formulario && (
+    <div className="rounded-lg border border-primary-100 bg-primary-50/30 p-3 space-y-3" data-formulario={e.formulario.id}>
+      <p className="text-xs font-semibold text-primary-800">
+        Formulário: {e.formulario.nome}
+        {e.formulario.obrigatorioConcluir && <span className="ml-1.5 text-[10px] font-semibold bg-atrasado-claro text-atrasado px-1.5 py-0.5 rounded-full">obrigatório para concluir</span>}
+      </p>
+      {camposVisiveis(e.formulario.campos, e.formulario.respostas).map((c) => (
+        <CampoFormulario key={c.id} campo={c} valor={e.formulario!.respostas[c.id]} somenteLeitura={somenteLeitura}
+          onSalvar={(v) => acoes.responderCampo(c, v)} />
+      ))}
+    </div>
+  );
+  const progresso = !totalAtivos && e.formulario ? progressoDoFormulario(e.formulario) : null;
+
   return (
     <section className={cn("bg-white rounded-card border overflow-hidden", sit.chave === "completo" ? "border-success-200" : "border-surface-border")} data-equipamento-card={eq.id} data-situacao={sit.chave}>
       <button type="button" onClick={onAlternar} aria-expanded={aberto} className="w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-surface-page">
@@ -107,6 +122,7 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
           </span>
           <span className="block text-xs text-ink-muted mt-0.5">{[comLocal && eq.unidade, eq.tipo?.nome, eq.local, eq.fabricante].filter(Boolean).join(" · ")}</span>
           {totalAtivos > 0 && <span className="block text-[11px] text-ink-muted mt-0.5" data-progresso>{respondidos} de {totalAtivos} itens respondidos</span>}
+          {progresso && <span className="block text-[11px] text-ink-muted mt-0.5" data-progresso>{progresso.feitas} de {progresso.total} perguntas respondidas</span>}
         </span>
         <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", sit.classe)} data-chip-situacao>{sit.rotulo}</span>
         <ChevronDown className={cn("w-4 h-4 text-ink-muted shrink-0 mt-0.5 transition-transform", aberto && "rotate-180")} />
@@ -122,8 +138,8 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
             </p>
           )}
 
-          {/* ── Checklist do tipo ── */}
-          <div>
+          {/* ── Checklist do tipo; sem checklist, o formulário ligado ── */}
+          {!e.itens.length && formulario ? formulario : <div>
             <p className="text-xs font-semibold text-ink-muted uppercase mb-2">Checklist{eq.tipo ? ` — ${eq.tipo.nome}` : ""}</p>
             {/* G4: 17 itens não precisam de 17 cliques — igual ao app do técnico */}
             {!somenteLeitura && e.itens.some((i) => i.ativo && i.tipoResposta === "OK_ATENCAO_NA" && !e.respostas[i.id]?.status) && (
@@ -212,7 +228,7 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
                 })}
               </ol>
             )}
-          </div>
+          </div>}
 
           {/* ── Fotos e observação DESTE equipamento ── */}
           <div>
@@ -225,19 +241,7 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
               onBlur={(ev) => { if (ev.target.value.trim() !== (e.observacao ?? "").trim()) acoes.observarEquipamento(ev.target.value); }} aria-label="Observação do equipamento" />
           </div>
 
-          {/* ── Formulário do tipo (tipo de OS × tipo de equipamento), deste equipamento ── */}
-          {e.formulario && (
-            <div className="rounded-lg border border-primary-100 bg-primary-50/30 p-3 space-y-3" data-formulario={e.formulario.id}>
-              <p className="text-xs font-semibold text-primary-800">
-                Formulário: {e.formulario.nome}
-                {e.formulario.obrigatorioConcluir && <span className="ml-1.5 text-[10px] font-semibold bg-atrasado-claro text-atrasado px-1.5 py-0.5 rounded-full">obrigatório para concluir</span>}
-              </p>
-              {camposVisiveis(e.formulario.campos, e.formulario.respostas).map((c) => (
-                <CampoFormulario key={c.id} campo={c} valor={e.formulario!.respostas[c.id]} somenteLeitura={somenteLeitura}
-                  onSalvar={(v) => acoes.responderCampo(c, v)} />
-              ))}
-            </div>
-          )}
+          {e.itens.length > 0 && formulario}
 
           {!somenteLeitura && (
             <div className="flex justify-end">

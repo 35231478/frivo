@@ -34,6 +34,10 @@ export const ETAPAS_ANTES_DEPOIS_AUTO: readonly DefEtapa[] = [
 export const etapasDoTipo = (etapas: EtapasTipoOs | null | undefined): readonly DefEtapa[] =>
   (etapas === "FOTOS" ? ETAPAS_VISTORIA : etapas === "ANTES_DEPOIS_ABAS" ? ETAPAS_EQUIPAMENTO : ETAPAS_ANTES_DEPOIS_AUTO);
 
+/** Sem checklist e com formulário ligado, a etapa do meio é o formulário: a aba diz isso, sem falar em checklist */
+export const comFormularioNoLugar = (etapas: readonly DefEtapa[], soFormulario: boolean): readonly DefEtapa[] =>
+  (soFormulario ? etapas.map((e) => (e.id === "checklist" ? { ...e, rotulo: "Formulário", curto: "formulário" } : e)) : etapas);
+
 export interface QuadroEquipamento {
   fotosAntes: number;
   fotosDepois: number;

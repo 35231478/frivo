@@ -131,7 +131,7 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
           ) : !filtrados.length ? (
             lista.length
               ? <SemResultado frase={arquivados ? "Nenhum formulário arquivado." : "Nenhum formulário com esse filtro."} onLimpar={() => { setTipo(""); setBusca(""); setArquivados(false); setPagina(0); }} data-formularios-vazio />
-              : <PrimeiraVez frase="Nenhum formulário nesta OS." texto="O checklist de cada equipamento atendido aparece aqui." data-formularios-vazio />
+              : <PrimeiraVez frase="Nenhum formulário nesta OS." texto="O checklist ou o formulário de cada equipamento aparece aqui." data-formularios-vazio />
           ) : visiveis.map((f) => (
             <CartaoFormulario key={f.chave} f={f} selecionado={atual?.chave === f.chave} onEscolher={() => void escolher(f)} />
           ))}

@@ -202,7 +202,7 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
         </div>
       )}
       <ol ref={listaRef} className="p-5 space-y-4" onInput={(e) => { if ((e.target as HTMLElement).closest("[data-campo-form]")) setDigitando(true); }}>
-        {f.perguntas.length === 0 && <li className="text-sm text-ink-muted">Este equipamento não tem perguntas no checklist.</li>}
+        {f.perguntas.length === 0 && <li className="text-sm text-ink-muted">{f.origem === "checklist" ? "Nenhum checklist ou formulário para este equipamento." : "Formulário sem perguntas."}</li>}
         {perguntas.map((p) => (
           <li key={`${p.id}:${versao}`} className={cn("rounded-card border p-4 space-y-3", erros[p.id] ? "border-atrasado" : "border-surface-border")}
             data-pergunta={p.numero} data-pergunta-id={p.id} data-alerta={p.alerta ? "" : undefined}>
@@ -215,10 +215,10 @@ export function RespostasDoFormulario({ osId, f, fotos, podeEditar, onMudou, onG
             {erros[p.id] && <p className="text-xs text-atrasado" role="alert" data-erro-pergunta>{erros[p.id]}</p>}
           </li>
         ))}
-        {f.origem === "checklist" && (edita || !!f.fotosGerais?.length) && (
+        {f.fotosGerais && (edita || f.fotosGerais.length > 0) && (
           <li className="rounded-card border border-surface-border p-4 space-y-3" data-fotos-gerais>
-            <p className="font-semibold text-ink">Fotos do equipamento{f.fotosGerais?.length ? ` (${f.fotosGerais.length})` : ""}</p>
-            {blocoDeFotos(null, f.fotosGerais ?? [], "Fotos do equipamento")}
+            <p className="font-semibold text-ink">Fotos do equipamento{f.fotosGerais.length ? ` (${f.fotosGerais.length})` : ""}</p>
+            {blocoDeFotos(null, f.fotosGerais, "Fotos do equipamento")}
           </li>
         )}
       </ol>
