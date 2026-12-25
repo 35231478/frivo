@@ -1,6 +1,6 @@
-# Fila de pacotes: onde parou (24/12/2026)
+# Fila de pacotes: onde parou (25/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AY já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345 e #2349, commit `209671b32`). Na fila: AZ.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AZ já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349 e #2377, commit `05caef893`). Na fila: BA.
 
 ## Situação
 
@@ -18,9 +18,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AW | 11, com os 8 do AV, e quatro consertos | `claude/pacote-fila-24-12-aw`, igual a `claude/soma-aw` | `48a743302` | #2341, já na master |
 | AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | `c18bde918` | #2345, já na master |
 | AY | 2 (#2347 e #2348), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | `004e35773` | #2349, já na master |
-| AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | a ponta do ramo | PR próprio |
+| AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | `584fa21a2` | #2377, já na master |
+| BA | 7 (#2378, #2379, #2380, #2382, #2383, #2385 e #2386) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** vai para o pacote seguinte ao AZ.
+- **O que chegar agora:** vai para o pacote seguinte ao BA.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -193,10 +194,20 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Contas e regras:** o contrato refeito com o número do excluído volta a ganhar as cobranças previstas (#2350), e Reajustar vários contratos aceita índice ou percentual informado (#2376). O resto é tela, ordem de campo, filtro e texto.
 - **Passou:** tipos do projeto inteiro e lint sem erro; 397 arquivos ligados aos 22 primeiros (5.104 testes) e 155 aos cinco últimos (2.336). Uma falha, de texto, no #2376: o aviso de contrato não encontrado agora diz para atualizar a página.
 - **Olhar primeiro na tela:** Atualizar contratos com percentual informado, janelas em tela cheia (o rodapé fica preso embaixo em todas), cabeçalho preso em Compras, Notas de compras e Inventários, serviço novo com Impostos municipais e a pesquisa das listas.
+- **Suíte inteira, build e robô rápido:** verdes na CI do #2377 (32.267 testes).
+
+### BA
+
+- **PRs, na ordem:** #2379, #2380, #2383, #2382, #2385, #2386 e #2378. Sem mudança na emissão de boleto.
+- **Fica de fora:** #2384 (importar etiquetas QR, que já traz o #2381), publicado sozinho pelo dono do produto.
+- **SQL antes do merge:** os três do BA na tabela abaixo.
+- **Conflitos:** #2382 com #2385 em três arquivos dos formulários da OS e #2385 com #2386 em `lib/execucao/acoes.ts`. Os dois lados ficaram; a assinatura vale também no formulário por tipo de OS.
+- **Acertos da soma:** o exemplo da ART em `pmoc-etapa3-ui`, a empresa na consulta das respostas da atividade, o texto das respostas que faltam no app e a linha nova em telas sem dado.
+- **Depois do deploy:** Reagendar atividades nos planos do PMOC com visita em feriado, conferir os vínculos antigos por tipo de OS e só então ligar as obrigações.
 
 ## Arquivos de SQL
 
-Todos só criam, e todos já foram aplicados em produção pelo dono do produto. Nenhum precisa rodar de novo. O AS e o AX não têm SQL.
+Todos só criam. Os do BA ainda precisam rodar em produção, antes do merge. Os demais já foram aplicados pelo dono do produto e não precisam rodar de novo. O AS e o AX não têm SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -215,6 +226,9 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 | AW | `2027-07-17_contrato_publico_2_empenhos.sql` |
 | AW | `2027-07-17_contrato_publico_3_aditivos.sql` |
 | AW | `2027-07-18_limite_desconto.sql` |
+| BA | `2027-07-19_art_itens_cliente.sql` |
+| BA | `2027-07-20_troca_email_login.sql` |
+| BA | `2027-07-19_formulario_tipo_os.sql` |
 
 ## Decisões de 24/12
 
