@@ -121,6 +121,8 @@ export interface EquipamentoInfo {
   externaSugerida?: Partial<Record<keyof UnidadeExterna, string | null>> | null;
   /** A etiqueta dada como ilegível NESTE aparelho (na fila ou enviada, até o próximo retrato); ausente = não */
   etiquetaIlegivel?: boolean;
+  /** A etiqueta QR colada ou lida no cadastro NESTE aparelho (na fila ou enviada, até o próximo retrato); ausente = nenhuma */
+  etiquetaColada?: string | null;
 }
 /** Uma foto da unidade externa: `src` = a rota do app (servidor) ou a imagem guardada no aparelho (`pendente`) */
 export interface FotoExterna { src: string; clientId?: string | null; pendente?: boolean }

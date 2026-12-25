@@ -255,7 +255,7 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
     if (!email.trim() && !telefone.trim()) { setErro(SEM_CONTATO); return; }
     setErro(""); setEnviando(true);
     try {
-      const res = await fetch(`/api/qr/${token}/chamado`, {
+      const res = await fetch(`/api/qr/${encodeURIComponent(token)}/chamado`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tipo, nome, email, telefone, descricao, fotos }),

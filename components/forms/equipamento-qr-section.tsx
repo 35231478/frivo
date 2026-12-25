@@ -4,7 +4,9 @@ import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { FormSection } from "@/components/ui/form-field";
-import { QrCode, Download, Unlink, Plus, Link2, Printer } from "lucide-react";
+import { QrCode, Download, Unlink, Plus, Link2, Printer, ScanLine } from "lucide-react";
+import { ScannerQR } from "@/components/os/scanner-qr";
+import { perguntaVincular } from "@/lib/qrcodes/etiqueta-lida";
 import { confirmar, toast } from "@/components/ui/avisos";
 
 type QrRef = { id: string; codigo: string };
@@ -41,6 +43,7 @@ export function EquipamentoQrSection({
   const [selecionado, setSelecionado] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
+  const [lendo, setLendo] = useState(false);
 
   const carregarImagem = useCallback(async (qrId: string) => {
     try {
@@ -91,6 +94,25 @@ export function EquipamentoQrSection({
       const d = await res.json();
       setQr({ id: d.id, codigo: d.codigo });
       toast(`QR Code ${d.codigo} vinculado.`);
+      onMudou?.();
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
+  }
+
+  /** A etiqueta lida (câmera, foto ou digitada): a livre é ligada; a que ainda não existe pergunta antes de criar */
+  async function vincularLida(valor: string, criar = false) {
+    setLendo(false); setErro(""); setCarregando(true);
+    try {
+      const res = await fetch(`/api/equipamentos/${equipamentoId}/qrcode`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ valor, ...(criar && { criar }) }),
+      });
+      const d = await res.json().catch(() => null);
+      if (!res.ok && d?.perguntar && !criar) {
+        if (await confirmar(perguntaVincular())) await vincularLida(valor, true);
+        return;
+      }
+      if (!res.ok || !d?.codigo) { setErro(d?.erro ?? "Não foi possível vincular a etiqueta. Tente de novo."); return; }
+      setQr({ id: d.id, codigo: d.codigo });
+      toast(`Etiqueta ${d.codigo} vinculada.`);
       onMudou?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }
@@ -161,12 +183,17 @@ export function EquipamentoQrSection({
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-ink-muted">Este equipamento ainda não tem QR Code.</p>
-          {podeVincular && <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
-            <Button type="button" onClick={gerar} loading={carregando} data-gerar-qr>
-              <Plus className="w-4 h-4" /> Gerar QR Code
-            </Button>
-            <span className="text-xs text-ink-subtle sm:pb-2.5">ou</span>
-            <div className="flex gap-2 items-center flex-1">
+          {podeVincular && <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <Button type="button" onClick={gerar} loading={carregando} data-gerar-qr>
+                <Plus className="w-4 h-4" /> Gerar QR Code
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setLendo(true)} disabled={carregando} data-ler-etiqueta-qr>
+                <ScanLine className="w-4 h-4" /> Ler etiqueta
+              </Button>
+            </div>
+            <span className="block text-xs text-ink-subtle">ou</span>
+            <div className="flex gap-2 items-center">
               <Select value={selecionado} onChange={(e) => setSelecionado(e.target.value)} placeholder="Vincular QR existente" aria-label="QR Code livre para vincular" className="max-w-xs">
                 {disponiveis.map((q) => <option key={q.id} value={q.id}>{q.codigo}</option>)}
               </Select>
@@ -177,6 +204,7 @@ export function EquipamentoQrSection({
           </div>}
         </div>
       )}
+      {lendo && <ScannerQR titulo="Ler etiqueta" onLer={(v) => { void vincularLida(v); }} onFechar={() => setLendo(false)} />}
     </>
   );
   return semMoldura ? <div data-qr-equipamento-corpo>{corpo}</div> : <FormSection title="QR Code">{corpo}</FormSection>;

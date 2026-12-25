@@ -23,9 +23,12 @@ import { loginComDestino } from "@/lib/portal/senha-provisoria";
 
 export const dynamic = "force-dynamic";
 
+/** A etiqueta de outro sistema pode ter "/" ou ":" no valor: aqui ele chega escapado */
+const tokenDoEndereco = (v: string) => { try { return decodeURIComponent(v); } catch { return v; } };
+
 /** G5: quem escaneia o QR vê na aba e na prévia a empresa do equipamento, nunca o Frivo */
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
-  const { token } = await params;
+  const token = tokenDoEndereco((await params).token);
   const q = token.length <= 200 ? await prisma.qrcode.findUnique({ where: { tokenPublico: token }, select: { empresaId: true } }) : null;
   return metadataDaEmpresa(q?.empresaId, { titulo: "Equipamento", caminho: `/qr/${encodeURIComponent(token)}` });
 }
@@ -58,7 +61,7 @@ function EmpresaDaEtiqueta({ nome, logo }: { nome: string; logo: string | null }
 }
 
 export default async function QrPublicoPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+  const token = tokenDoEndereco((await params).token);
 
   const qrcode = await prisma.qrcode.findUnique({
     where: { tokenPublico: token },

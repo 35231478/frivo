@@ -226,6 +226,11 @@ Passo a passo, defeitos graves e decisões: `docs/app-tecnico/primeira-vez.md`. 
 | Checklist do veículo | "Enviar checklist" com item em branco | corrigido | o item não era marcado; a tela agora vai até ele |
 | Primeiro acesso | "Instale o app" e foto de perfil | corrigido | sem o caminho escrito; foto acima de 2 MB era recusada |
 | QR | digitar "2277" ou "qr 2277" | corrigido | só aceitava "QR-2277"; a tela de erro não escaneava de novo |
+| QR | etiqueta de outro sistema já colada no aparelho (link que termina num UUID) | corrigido | o link inteiro virava o código e nada abria; o UUID do fim passa a valer, também sem sinal |
+| Ficha do equipamento | "Colar etiqueta QR" com uma etiqueta que não foi gerada no Frivo | corrigido | recusava ("QR Code não reconhecido."); agora pergunta "Vincular esta etiqueta ao equipamento?" e cria a etiqueta com o valor lido |
+| Ficha do equipamento | "Colar etiqueta QR" sem sinal | corrigido | o botão só avisava "Sem sinal"; agora pergunta, guarda no celular ("Etiqueta QR a enviar") e sobe com o sinal |
+| Ficha do equipamento | etiqueta já em outro equipamento, cancelada ou curta demais | ok | recusa com o motivo; o aviso, que ficava atrás do rodapé, agora rola para o meio da tela |
+| Cadastrar equipamento | "Ler QR" com etiqueta que não foi gerada no Frivo | corrigido | só descobria a recusa depois de salvar; agora pergunta na hora e o cadastro leva a etiqueta |
 | Equipamento | foto já enviada, sem sinal | corrigido | parecia quebrada; agora diz "Enviada" |
 | Concluir | botão apagado | corrigido | diz o que falta ("Falta: materiais") e leva ao campo |
 | Concluir | conserto | corrigido | falava de "equipamentos do local sem registro" |

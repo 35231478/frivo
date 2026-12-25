@@ -53,7 +53,7 @@ export default async function ImprimirQrPage({ searchParams }: { searchParams: P
     qrcodes.map(async (q) => ({
       id: q.id,
       codigo: q.codigo,
-      imagem: await gerarQrDataUrl(`${base}/qr/${q.tokenPublico}`),
+      imagem: await gerarQrDataUrl(`${base}/qr/${encodeURIComponent(q.tokenPublico)}`),
       ...textosDaEtiqueta(q.equipamento),
     })),
   );

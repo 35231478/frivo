@@ -26,6 +26,7 @@ import { comFaltaDeFotos } from "@/lib/tecnico/fotos-minimas";
 import { itensDoLado } from "@/lib/checklist/lado-unidade";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
 import { horaDoToque } from "@/lib/tecnico/relogio";
+import { lerValorQr } from "@/lib/tecnico/qr-campo";
 import type { ItemTela,
   AdicionalTela, EquipamentoTela, ExecucaoTela, FotoTela, OperacaoFila, RespostaTela, RetratoAtividade,
 } from "@/lib/tecnico/offline/tipos";
@@ -43,7 +44,8 @@ const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unida
 // A24: a correção do cadastro recusada também (a ficha volta a mostrar o cadastro do servidor)
 // Item 12 (A30+A31): a unidade externa recusada também (a tela mostra a ligação, os dados e as fotos do servidor) — os
 // dados vão pela correção do cadastro (A24/A30, `corrigirEquipamento`), que entra aqui junto
-export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza", "audioSituacao", ...OPS_EXTERNA]);
+// 24/12: a etiqueta QR recusada também (a ficha volta a dizer "Sem QR")
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza", "audioSituacao", "colarEtiquetaQr", ...OPS_EXTERNA]);
 
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
@@ -105,12 +107,10 @@ export function tudoNormalNoEquipamento(e: EquipamentoTela): { e: EquipamentoTel
 
 const limpar = (v: string | null | undefined) => (v ?? "").trim() || null;
 
-/** Resolve um QR lido para um equipamento da unidade (mesma regra do servidor: URL …/qr/<token>, token ou código). */
+/** Resolve um QR lido para um equipamento da unidade (mesma regra do servidor: link da etiqueta, token ou código). */
 export function equipamentoDoQr(r: RetratoAtividade, valorLido: string) {
-  const valor = valorLido.trim();
-  const m = valor.match(/\/qr\/([^/?#\s]+)/);
-  const token = m ? m[1] : valor;
-  return r.equipamentosUnidade.find((e) => e.qr && (e.qr.tokenPublico === token || e.qr.codigo === valor)) ?? null;
+  const { token, codigo } = lerValorQr(valorLido);
+  return r.equipamentosUnidade.find((e) => e.qr && (e.qr.tokenPublico === token || e.qr.codigo === codigo)) ?? null;
 }
 
 function novoEquipamento(r: RetratoAtividade, id: string, feito: boolean): EquipamentoTela | null {
@@ -316,7 +316,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       if (x.equipamentos.some((e) => e.equipamento.id === op.dados.id)) return x;
       const { tipoEquipamentoId, ...semLoja } = apresentarCadastro(op.dados, r.cadastro?.tipos ?? []);
       // O cadastro em campo é sempre na loja da OS: sem o nome dela, a lista diria "Sem local" até sincronizar
-      const equipamento = { ...semLoja, unidade: r.cartao.unidade ?? null };
+      const equipamento = { ...semLoja, unidade: r.cartao.unidade ?? null, ...(op.dados.qrLido && { etiquetaColada: op.dados.qrLido }) };
       const novo: EquipamentoTela = {
         vinculoId: null, feito: false, observacao: null, equipamento, itens: tipoEquipamentoId ? (r.checklistsPorTipo[tipoEquipamentoId] ?? []) : [],
         respostas: {}, fotos: [], formulario: null, faltas: { semResposta: [], semFoto: [], semObservacao: [], formulario: null }, completo: false, pendente: true,
@@ -335,6 +335,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
 
     case "etiquetaIlegivel":
       return mudarEquip(op.equipamentoId, (e) => ({ ...e, equipamento: { ...e.equipamento, etiquetaIlegivel: true } }));
+
+    // 24/12: a etiqueta QR colada sem sinal (a ficha diz que ela está a enviar; o QR vem no próximo retrato)
+    case "colarEtiquetaQr":
+      return mudarEquip(op.equipamentoId, (e) => ({ ...e, equipamento: { ...e.equipamento, etiquetaColada: op.dados.valor } }));
 
     // Item 7: a foto do cadastro tirada na ficha aparece na hora (sem sinal também); a primeira vale (o servidor só
     // grava no cadastro sem foto)

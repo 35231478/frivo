@@ -58,6 +58,7 @@ import { MSG_SO_QUEM_LANCOU, MSG_SO_QUEM_TIROU } from "@/lib/tecnico/autoria";
 import { conferirVinculos } from "@/lib/os/continuidade-server";
 import { normalizarRecado, RECADO_MAX } from "@/lib/os/continuidade";
 import { DO_APP, NOME_APP } from "@/lib/colaborador/app";
+import { lerValorQr } from "@/lib/tecnico/qr-campo";
 
 export type ResultadoAcao<T = Record<string, unknown>> =
   | { ok: true; status: number; dados: T }
@@ -655,7 +656,7 @@ export async function vincularEquipamentos(ctx: ContextoExecucao, equipamentoIds
 }
 
 /**
- * Resolve um QR escaneado (URL .../qr/<token>, token puro ou código QR-AAAA-NNNN) para o equipamento:
+ * Resolve um QR escaneado (link da etiqueta, token puro ou código QR-AAAA-NNNN) para o equipamento:
  * já vinculado à atividade → marca como atendido; ainda não → VINCULA (se for do cliente da OS e
  * estiver ativo) já como atendido. Equipamento de outro cliente nunca entra.
  */
@@ -664,11 +665,9 @@ export async function vincularPorQr(ctx: ContextoExecucao, valorLido: string) {
   // Ler etiqueta é do módulo QR Codes (que, pela cascata, já cai junto com Equipamentos)
   if (!(await temModulo(empresaId, "qrcodes"))) return erro(403, MSG_MODULO_DESLIGADO("qrcodes"));
   const atividadeId = ctx.atividade.id;
-  const valor = valorLido.trim();
-  const m = valor.match(/\/qr\/([^/?#\s]+)/);
-  const token = m ? m[1] : valor;
+  const { token, codigo } = lerValorQr(valorLido);
   // Etiqueta CANCELADA (perdida/danificada) não é reconhecida
-  const qrcode = await prisma.qrcode.findFirst({ where: { empresaId, ...WHERE_QR_NAO_CANCELADO, OR: [{ tokenPublico: token }, { codigo: valor }] }, select: { equipamentoId: true } });
+  const qrcode = await prisma.qrcode.findFirst({ where: { empresaId, ...WHERE_QR_NAO_CANCELADO, OR: [{ tokenPublico: token }, { codigo }] }, select: { equipamentoId: true } });
   if (!qrcode?.equipamentoId) return erro(404, "QR Code não reconhecido.");
   const equipamentoId = qrcode.equipamentoId;
   const eq = await prisma.equipamento.findFirst({

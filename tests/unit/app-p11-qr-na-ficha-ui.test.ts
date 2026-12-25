@@ -3,7 +3,8 @@
  * P-11 (g3-35) — "Sem QR" e "Colar etiqueta QR" na ficha do equipamento, num DOM de verdade, com o banco do aparelho
  * de verdade (IndexedDB via fake-indexeddb) e o motor real. O leitor é o do app (components/os/scanner-qr, aqui um
  * falso que "lê" um valor). Confere: a permissão (a mesma de vincular QR no escritório: Equipamentos › Editar ou
- * Criar), o módulo QR Codes, a OS aberta para gravar, o "Sem sinal" e a recusa do servidor na hora. Dados fictícios.
+ * Criar), o módulo QR Codes, a OS aberta para gravar, a recusa do servidor na hora e, 24/12, a etiqueta que não existe
+ * (pergunta e cria) e a gravação sem sinal (fila). Dados fictícios.
  */
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
@@ -20,8 +21,17 @@ import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/tecnico", useSearchParams: () => new URLSearchParams() }));
+// O prazo da gravação, curto no teste (o de verdade é de segundos)
+vi.mock("@/lib/tecnico/buscar-com-prazo", async (original) => {
+  const real = await original<typeof import("@/lib/tecnico/buscar-com-prazo")>();
+  return { ...real, buscarComPrazo: (url: string, init: RequestInit) => real.buscarComPrazo(url, init, 60) };
+});
+// A pergunta antes de criar a etiqueta: a resposta de cada teste
+const perguntas: any[] = [];
+let responder = false;
+vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<typeof import("@/components/ui/avisos")>()), confirmar: async (o: any) => { perguntas.push(o); return responder; } }));
 // O leitor do app: um falso com o título e um botão que "lê" a etiqueta
-const leitura = vi.hoisted(() => ({ valor: "https://app.exemplo.test/qr/tok-novo" }));
+const leitura = vi.hoisted(() => ({ valor: "https://app.exemplo.test/qr/tok-novo-1" }));
 vi.mock("@/components/os/scanner-qr", async () => {
   const { createElement: h } = await import("react");
   return {
@@ -70,15 +80,21 @@ let online = true;
 let pedidos: { url: string; metodo: string; corpo: any }[] = [];
 /** A resposta do servidor ao colar (null = aceita e liga) */
 let recusa: { status: number; erro: string } | null = null;
+/** A etiqueta lida já existe no servidor (livre)? */
+let existe = true;
+/** A conexão que não responde (sinal fraco) */
+let pendurar = false;
 const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (!online) throw new TypeError("Failed to fetch");
   const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "content-type": "application/json" } });
   pedidos.push({ url, metodo: String(init?.method ?? "GET"), corpo: init?.body ? JSON.parse(String(init.body)) : null });
   if (url.startsWith("/api/tecnico/atividades/")) return json(retrato(decodeURIComponent(url.split("/").pop()!)));
   if (url === "/api/tecnico/equipamentos/eqA/qr" && init?.method === "POST") {
+    if (pendurar) return new Promise<Response>(() => {});
     if (recusa) return json({ erro: recusa.erro }, recusa.status);
-    qrNoServidor = { tokenPublico: "tok-novo", codigo: "QR-0077" };
-    return json({ codigo: "QR-0077", tokenPublico: "tok-novo", jaEra: false });
+    if (!existe && !JSON.parse(String(init.body)).criar) return json({ erro: "QR Code não reconhecido.", perguntar: true }, 404);
+    qrNoServidor = { tokenPublico: "tok-novo-1", codigo: "QR-0077" };
+    return json({ codigo: "QR-0077", tokenPublico: "tok-novo-1", jaEra: false });
   }
   if (url === "/api/tecnico/sync") {
     const { operacoes } = JSON.parse(String(init!.body));
@@ -94,7 +110,7 @@ beforeAll(async () => {
 }, 120_000);
 beforeEach(async () => {
   (globalThis as any).indexedDB = new IDBFactory();
-  online = true; pedidos = []; ajustar = (r) => r; qrNoServidor = null; recusa = null; fetchFalso.mockClear();
+  online = true; pedidos = []; ajustar = (r) => r; qrNoServidor = null; recusa = null; existe = true; pendurar = false; responder = false; perguntas.length = 0; leitura.valor = "https://app.exemplo.test/qr/tok-novo-1"; fetchFalso.mockClear();
   vi.stubGlobal("fetch", fetchFalso);
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => online });
   banco = await BancoTecnico.abrir("uQ");
@@ -148,7 +164,7 @@ describe("P-11: equipamento sem QR na ficha", () => {
     expect($("[data-scanner-falso]")!.getAttribute("data-titulo")).toBe(ROTULO_COLAR_QR);
     await clicar($("[data-scanner-ler]"));
     await esperarAte(() => !$("[data-ficha-sem-qr]"), "QR ligado");
-    expect(posts()).toEqual([{ url: "/api/tecnico/equipamentos/eqA/qr", metodo: "POST", corpo: { atividadeId: "aA", valor: "https://app.exemplo.test/qr/tok-novo" } }]);
+    expect(posts()).toEqual([{ url: "/api/tecnico/equipamentos/eqA/qr", metodo: "POST", corpo: { atividadeId: "aA", valor: "https://app.exemplo.test/qr/tok-novo-1" } }]);
     expect($("[data-scanner-falso]")).toBeNull();
     expect(texto($("[data-ficha-ident]"))).toContain("QR-0077");
     expect(texto($('[data-ficha-tecnicos] [data-ficha-linha="qr"] dd'))).toBe("QR-0077");
@@ -169,23 +185,66 @@ describe("P-11: equipamento sem QR na ficha", () => {
     expect($("[data-ficha-colar-qr]")).toBeNull();
   });
 
-  it("sem sinal: o aviso padrão, o leitor nem abre e nada é enviado", async () => {
+  const fila = async () => (await banco.fila()).filter((o: any) => o.tipo === "colarEtiquetaQr");
+  const LINK = "https://etiquetas.exemplo.test/e/00012345";
+
+  it("24/12, etiqueta que não existe: pergunta; 'Cancelar' não grava, 'Vincular' cria", async () => {
+    leitura.valor = LINK; existe = false;
+    await abrirFicha(EDITAR);
+    await clicar($("[data-ficha-colar-qr]")); await clicar($("[data-scanner-ler]"));
+    await esperarAte(() => perguntas.length === 1, "pergunta");
+    expect(perguntas[0]).toMatchObject({ titulo: "Vincular esta etiqueta ao equipamento?", confirmarTexto: "Vincular" });
+    expect(perguntas[0].mensagem).toContain("“Split Sala 1”");
+    expect(posts().map((p) => p.corpo.criar)).toEqual([undefined]);
+    expect(texto($("[data-ficha-sem-qr]"))).toContain(ROTULO_SEM_QR);
+    responder = true;
+    await clicar($("[data-ficha-colar-qr]")); await clicar($("[data-scanner-ler]"));
+    await esperarAte(() => !$("[data-ficha-sem-qr]"), "QR ligado");
+    expect(posts().map((p) => p.corpo.criar)).toEqual([undefined, undefined, true]);
+    expect(await fila()).toEqual([]);
+  });
+
+  it("sem sinal: pergunta no aparelho, guarda na fila e a ficha diz que está a enviar; com o sinal, sobe", async () => {
+    leitura.valor = LINK; responder = true;
     await abrirFicha(EDITAR, true);
-    await clicar($("[data-ficha-colar-qr]"));
-    expect($("[data-scanner-falso]")).toBeNull();
-    expect(texto($('[data-ficha-colar-qr-erro][role="alert"]'))).toBe(MSG_QR_SEM_SINAL);
-    expect(posts()).toEqual([]);
+    await clicar($("[data-ficha-colar-qr]")); await clicar($("[data-scanner-ler]"));
+    await esperarAte(() => !!$("[data-ficha-qr-guardado]"), "guardada");
+    expect(perguntas).toHaveLength(1);
+    expect(texto($("[data-ficha-qr-guardado]"))).toBe("Etiqueta QR a enviar");
+    expect($("[data-ficha-colar-qr]")).toBeNull();
+    expect((await fila()).map((o: any) => [o.equipamentoId, o.dados, o.estado])).toEqual([["eqA", { valor: LINK }, "pendente"]]);
+    online = true; qrNoServidor = { tokenPublico: LINK, codigo: "QR-0088" };
+    await act(async () => { await motor.sincronizar(); });
+    await esperarAte(() => !$("[data-ficha-qr-guardado]") && texto($("[data-ficha-ident]")).includes("QR-0088"), "subiu e o retrato trouxe o QR");
+  });
+
+  it("sem sinal, a etiqueta curta e o código que só o servidor conhece: o motivo, sem pergunta e sem fila", async () => {
+    await abrirFicha(EDITAR, true);
+    for (const [valor, erro] of [["1234", "Etiqueta curta demais. Use outra etiqueta."], ["QR-2277", MSG_QR_SEM_SINAL]]) {
+      leitura.valor = valor;
+      await clicar($("[data-ficha-colar-qr]")); await clicar($("[data-scanner-ler]"));
+      await esperarAte(() => texto($('[data-ficha-colar-qr-erro][role="alert"]')) === erro, erro);
+    }
+    expect([perguntas.length, (await fila()).length, posts().length]).toEqual([0, 0, 0]);
     expect(texto($("[data-ficha-sem-qr]"))).toContain(ROTULO_SEM_QR);
   });
 
-  it("o sinal cai depois de ler: o aviso padrão e o equipamento continua sem QR", async () => {
+  it("o sinal cai depois de ler: não se perde, pergunta e vai para a fila", async () => {
+    responder = true;
     await abrirFicha(EDITAR);
     await clicar($("[data-ficha-colar-qr]"));
     online = false;
     await clicar($("[data-scanner-ler]"));
-    await esperarAte(() => !!$("[data-ficha-colar-qr-erro]"), "aviso");
-    expect(texto($("[data-ficha-colar-qr-erro]"))).toBe(MSG_QR_SEM_SINAL);
-    expect(texto($("[data-ficha-sem-qr]"))).toContain(ROTULO_SEM_QR);
+    await esperarAte(() => !!$("[data-ficha-qr-guardado]"), "guardada");
+    expect(await fila()).toHaveLength(1);
+  });
+
+  it("sinal fraco, sem resposta: passado o prazo, pergunta e guarda na fila em vez de girar sem fim", async () => {
+    responder = true; pendurar = true;
+    await abrirFicha(EDITAR);
+    await clicar($("[data-ficha-colar-qr]")); await clicar($("[data-scanner-ler]"));
+    await esperarAte(() => !!$("[data-ficha-qr-guardado]"), "guardada");
+    expect(perguntas).toHaveLength(1);
   });
 
   it("etiqueta de outro equipamento: a mensagem do servidor, sem ligar nada", async () => {

@@ -5,13 +5,16 @@
  *  - o equipamento tem de estar na atividade do técnico (o escopo dele), com ela aberta;
  *  - liga a etiqueta livre (pela URL, o token ou o código) e grava no histórico da OS; a mesma leitura de novo não
  *    muda nada;
- *  - nunca tira o QR de outro equipamento ("Este QR Code já está vinculado."); cancelada, de outra empresa e
- *    equipamento que já tem QR recusam com a mensagem do servidor;
+ *  - nunca tira o QR de outro equipamento ("Este QR Code já está vinculado."); cancelada e equipamento que já tem QR
+ *    recusam com a mensagem do servidor;
+ *  - 24/12: a etiqueta que não existe pergunta e, confirmada, nasce com o valor lido (app com e sem sinal, e
+ *    escritório); a de outra empresa recusa com a mesma mensagem da que já está em outro equipamento;
  *  - o serviço do escritório (vincularQrcode) sem a opção nova segue como era.
  *
  *   PG_TESTE_URL="postgresql://postgres@localhost:5433/frivo" npx vitest run tests/unit/app-p11-qr-na-ficha-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
@@ -116,7 +119,7 @@ describe.skipIf(!URL_PG)("P-11: colar etiqueta QR pela ficha do app (PostgreSQL 
       { id: "q2", empresaId: "e1", codigo: "QR-2", tokenPublico: "tok-q2" },
       { id: "q3", empresaId: "e1", codigo: "QR-3", tokenPublico: "tok-q3", ativo: false, canceladoEm: new Date(), cancelamentoMotivo: "Perdida" },
       { id: "q4", empresaId: "e1", codigo: "QR-4", tokenPublico: "tok-q4" },
-      { id: "q9", empresaId: "e2", codigo: "QR-9", tokenPublico: "tok-q9" },
+      { id: "q9", empresaId: "e2", codigo: "QR-9", tokenPublico: "tok-da-outra-9" },
     ] });
   });
 
@@ -134,11 +137,73 @@ describe.skipIf(!URL_PG)("P-11: colar etiqueta QR pela ficha do app (PostgreSQL 
     expect(h[0]).toMatchObject({ ordemServicoId: "os1", usuarioId: "uT", detalhes: "Split UTI 2: etiqueta QR-2 colada em campo (app do colaborador)." });
   });
 
+  it("etiqueta de outro sistema (link que termina num UUID): liga pelo UUID gravado como token", async () => {
+    const uuid = "0a1b2c3d-1111-4222-8333-444455556666";
+    await prisma.qrcode.update({ where: { id: "q2" }, data: { tokenPublico: uuid } });
+    const r = await colar("eq2", { atividadeId: "a1", valor: `https://etiquetas.exemplo.test/qrcode-publico/#/${uuid}` });
+    expect(r).toEqual({ status: 200, json: { codigo: "QR-2", tokenPublico: uuid, jaEra: false } });
+  });
+
   it("pelo código também; a mesma etiqueta lida de novo no mesmo equipamento não muda nada", async () => {
     expect((await colar("eq2", { atividadeId: "a1", valor: "QR-4" })).json).toEqual({ codigo: "QR-4", tokenPublico: "tok-q4", jaEra: false });
     const de_novo = await colar("eq2", { atividadeId: "a1", valor: "tok-q4" });
     expect(de_novo).toEqual({ status: 200, json: { codigo: "QR-4", tokenPublico: "tok-q4", jaEra: true } });
     expect(await historico()).toHaveLength(1);
+  });
+
+  const LINK = "https://etiquetas.exemplo.test/e/00012345";
+  it("etiqueta que não existe: pergunta sem gravar; confirmada, nasce com o valor lido e o número do contador; lida de novo, já era", async () => {
+    expect(await colar("eq2", { atividadeId: "a1", valor: LINK })).toEqual({ status: 404, json: { erro: msg.NAO_RECONHECIDO, perguntar: true } });
+    expect(await prisma.qrcode.count()).toBe(5);
+    const r = await colar("eq2", { atividadeId: "a1", valor: LINK, criar: true });
+    expect(r).toEqual({ status: 200, json: { codigo: expect.stringMatching(/^QR-\d+$/), tokenPublico: LINK, jaEra: false } });
+    expect(await prisma.qrcode.findUnique({ where: { equipamentoId: "eq2" } })).toMatchObject({ empresaId: "e1", codigo: r.json.codigo, tokenPublico: LINK, ativo: true });
+    expect((await historico())[0].detalhes).toContain(`etiqueta ${r.json.codigo} colada em campo`);
+    expect((await colar("eq2", { atividadeId: "a1", valor: LINK, criar: true })).json).toEqual({ ...r.json, jaEra: true });
+    expect(await historico()).toHaveLength(1);
+    // Já em um equipamento, a mesma etiqueta não vai para outro
+    await prisma.qrcode.update({ where: { equipamentoId: "eq2" }, data: { equipamentoId: "eq3" } });
+    expect(await colar("eq2", { atividadeId: "a1", valor: LINK, criar: true })).toEqual({ status: 400, json: { erro: msg.JA_VINCULADO } });
+  });
+
+  it("dois envios da mesma etiqueta ao mesmo tempo: uma etiqueta só", async () => {
+    const rs = await Promise.all(Array.from({ length: 6 }, () => colar("eq2", { atividadeId: "a1", valor: LINK, criar: true })));
+    expect(rs.map((r) => r.status)).toEqual(Array(6).fill(200));
+    expect(await prisma.qrcode.count({ where: { tokenPublico: LINK } })).toBe(1);
+  });
+
+  it("sem sinal: a gravação da fila cria a etiqueta; recusada, não segura a gravação seguinte; permissão e módulo", async () => {
+    const { processarLote } = await import("@/lib/tecnico/sync");
+    const ator = { empresaId: "e1", usuarioId: "uT", escopo: { ehTecnico: true, tecnicoId: "t1" } } as any;
+    const op = (valor: string, equipamentoId = "eq2") => ({ id: randomUUID(), em: new Date().toISOString(), tipo: "colarEtiquetaQr", atividadeId: "a1", equipamentoId, dados: { valor } });
+    const [semPermissao] = await processarLote(ator, [op(LINK)], { podeEditarEquipamento: false, podeCriarEquipamento: false });
+    expect(semPermissao).toMatchObject({ ok: false, status: 403 });
+    const [emUso, cria] = await processarLote(ator, [op("tok-da-outra-9"), op(LINK)]);
+    expect(emUso).toMatchObject({ ok: false, status: 400, erro: msg.JA_VINCULADO });
+    expect(cria).toMatchObject({ ok: true, dados: { tokenPublico: LINK, jaEra: false } });
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "qrcodes", ativo: false } });
+    (await import("@/lib/modulos/servidor")).esquecerModulos();
+    expect((await processarLote(ator, [op("ETIQUETA-0009")]))[0]).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("no escritório: a mesma regra pela etiqueta lida na ficha do equipamento", async () => {
+    const { POST } = await import("@/app/api/equipamentos/[id]/qrcode/route");
+    const vincular = async (id: string, corpo: unknown) => {
+      const res = await POST(new NextRequest("http://localhost/api/x", { method: "POST", body: JSON.stringify(corpo) }), { params: Promise.resolve({ id }) });
+      return { status: res.status, json: await res.json() };
+    };
+    sessao.atual = { user: { id: "uA", name: "Ana", email: "ana@x.com", empresaId: "e1", role: "OPERADOR", permissoes: EDITAR } };
+    expect(await vincular("eq2", { valor: LINK })).toEqual({ status: 404, json: { erro: msg.NAO_RECONHECIDO, perguntar: true } });
+    const nova = await vincular("eq2", { valor: LINK, criar: true });
+    expect(nova).toMatchObject({ status: 201, json: { codigo: expect.stringMatching(/^QR-\d+$/) } });
+    expect((await qr(nova.json.id)).tokenPublico).toBe(LINK);
+    expect(await vincular("eq3", { valor: LINK, criar: true })).toEqual({ status: 400, json: { erro: msg.JA_VINCULADO } });
+    expect(await vincular("eq3", { valor: "tok-da-outra-9", criar: true })).toEqual({ status: 400, json: { erro: msg.JA_VINCULADO } });
+    expect(await vincular("eq3", { valor: "tok-q3" })).toEqual({ status: 409, json: { erro: msg.CANCELADO("QR-3") } });
+    expect(await vincular("eq3", { valor: "tok-q2" })).toEqual({ status: 200, json: { id: "q2", codigo: "QR-2" } });
+    expect((await vincular("eq9", { valor: "ETIQUETA-0009", criar: true })).status).toBe(404);
+    sessao.atual.user.permissoes = SO_VER;
+    expect((await vincular("eq2", { valor: "ETIQUETA-0009" })).status).toBe(403);
   });
 
   it("etiqueta de OUTRO equipamento: recusa com a mensagem do escritório e não tira o QR de lá", async () => {
@@ -150,10 +215,12 @@ describe.skipIf(!URL_PG)("P-11: colar etiqueta QR pela ficha do app (PostgreSQL 
     expect(await historico()).toHaveLength(0);
   });
 
-  it("cancelada, de outra empresa e leitura que não é etiqueta: recusa com a mensagem do servidor", async () => {
+  it("cancelada, de outra empresa e código que não existe: recusa com a mensagem do servidor", async () => {
     expect(await colar("eq2", { atividadeId: "a1", valor: "tok-q3" })).toEqual({ status: 409, json: { erro: msg.CANCELADO("QR-3") } });
-    expect(await colar("eq2", { atividadeId: "a1", valor: "https://app.exemplo.test/qr/tok-q9" })).toEqual({ status: 404, json: { erro: msg.NAO_RECONHECIDO } });
-    expect(await colar("eq2", { atividadeId: "a1", valor: "qualquer coisa" })).toEqual({ status: 404, json: { erro: msg.NAO_RECONHECIDO } });
+    expect(await colar("eq2", { atividadeId: "a1", valor: "https://app.exemplo.test/qr/tok-da-outra-9", criar: true })).toEqual({ status: 400, json: { erro: msg.JA_VINCULADO } });
+    expect(await colar("eq2", { atividadeId: "a1", valor: "tok-da-outra-9" })).toEqual({ status: 400, json: { erro: msg.JA_VINCULADO } });
+    expect(await colar("eq2", { atividadeId: "a1", valor: "QR-9999", criar: true })).toEqual({ status: 404, json: { erro: msg.NAO_RECONHECIDO } });
+    expect(await colar("eq2", { atividadeId: "a1", valor: "1234", criar: true })).toEqual({ status: 400, json: { erro: "Etiqueta curta demais. Use outra etiqueta." } });
     expect((await qr("q3")).equipamentoId).toBeNull();
     expect((await qr("q9")).equipamentoId).toBeNull();
   });
