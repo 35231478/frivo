@@ -129,6 +129,14 @@ describe("aba NF-e", () => {
     expect(($('input[placeholder="Pesquisar"][aria-label="Pesquisar no período selecionado"]') as HTMLInputElement | null)).toBeTruthy();
   });
 
+  it("o menu da linha abre pelo botão Ações, como na nota de serviço; o cartão do celular segue com o ⋮", async () => {
+    await tela();
+    for (const n of NOTAS) expect(txt($("[data-acao=menu]", linhaTabela(n.id)))).toBe("Ações");
+    const cartao = $(`[data-cartoes-nfe] [data-nfe="${NOTAS[0].id}"] [data-acao=menu]`);
+    expect(cartao).toBeTruthy();
+    expect(txt(cartao)).toBe("");
+  });
+
   it("lista: motivo da falha legível com o atalho; carta e cancelamento pendentes", async () => {
     await tela();
     const b = linhaTabela("nB");

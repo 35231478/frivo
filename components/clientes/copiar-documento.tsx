@@ -4,8 +4,11 @@ import { Copy } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { formatarCpfCnpj } from "@/lib/utils";
 
-/** O tipo do documento pelo tamanho (11 dígitos = CPF; o resto = CNPJ, inclusive o alfanumérico) */
-export const tipoDocumento = (doc: string) => (doc.replace(/\D/g, "").length === 11 ? "CPF" : "CNPJ");
+/** O tipo pelo tamanho: CPF (11 dígitos), CNPJ (14, inclusive o alfanumérico) ou documento (o do cadastro estrangeiro) */
+export const tipoDocumento = (doc: string) => {
+  const c = doc.replace(/[.\-/\s]/g, "");
+  return /^\d{11}$/.test(c) ? "CPF" : /^[A-Z0-9]{12}\d{2}$/i.test(c) ? "CNPJ" : "documento";
+};
 
 /**
  * O CPF/CNPJ na lista, com o botão de copiar ao lado (para colar no site da Receita, no banco, num e-mail).
@@ -17,7 +20,7 @@ export function CopiarDocumento({ documento, className }: { documento: string | 
   const tipo = tipoDocumento(documento ?? "");
   const copiar = () => {
     (navigator.clipboard?.writeText(texto) ?? Promise.reject()).then(
-      () => toast(`${tipo} copiado.`),
+      () => toast(`${tipo[0].toUpperCase()}${tipo.slice(1)} copiado.`),
       () => toast(`Não foi possível copiar. Selecione o ${tipo} e copie.`, "erro"),
     );
   };

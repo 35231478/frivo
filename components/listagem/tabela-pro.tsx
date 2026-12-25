@@ -15,7 +15,7 @@ import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
 import { colunasQueSaem, folgaParaQuemCorta, LARGURA_ELASTICA, larguraQueSobra, sobraParaQuemCorta, largurasQueCabem, ordemDeSaida, pisoDaColuna, pisoDoTitulo, pisoMedidoDoTitulo } from "@/lib/listagem/caber";
-import { deslocamentoCabecalho, ID_ROLAGEM } from "@/lib/listagem/barra-presa";
+import { deslocamentoCabecalho, ID_ROLAGEM, VAR_TOPO_PRESO } from "@/lib/listagem/barra-presa";
 import { useSobraEspalhada } from "@/components/listagem/espalhar-sobra";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
@@ -72,8 +72,11 @@ const PRESA_TH = "sticky z-[2] bg-surface-alt";
  * SEMPRE à vista. Trilho claro, alça na cor do texto apagado; no Firefox, a fina com as mesmas cores.
  */
 const BARRA_DESENHADA = "[scrollbar-width:thin] [scrollbar-color:rgb(0_0_0/0.3)_transparent] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-surface-alt [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/30 hover:[&::-webkit-scrollbar-thumb]:bg-ink/50";
-/** O cabeçalho preso no alto (`cabecalhoPreso`): a distância vem da barra presa da lista (lib/listagem/barra-presa) */
-const TH_NO_ALTO = "sticky z-[4] top-[var(--topo-preso,0px)] bg-surface-alt shadow-[inset_0_-1px_0_rgb(0_0_0/0.1)] print:static print:shadow-none";
+/**
+ * O cabeçalho preso no alto (`cabecalhoPreso`): a distância vem da barra presa da lista (lib/listagem/barra-presa). Sem
+ * a barra, encosta no topo: desconta o respiro da área que rola (p-4 sm:p-6), senão uma linha passa por cima dele.
+ */
+const TH_NO_ALTO = "sticky z-[4] top-[var(--topo-preso,-1rem)] sm:top-[var(--topo-preso,-1.5rem)] bg-surface-alt shadow-[inset_0_-1px_0_rgb(0_0_0/0.1)] print:static print:shadow-none";
 /** O título das colunas nas listas do financeiro e do comercial: letra normal, como no Conta Azul (as operacionais, em maiúsculas) */
 const TH_CONTA_AZUL = "text-xs normal-case tracking-normal py-1.5";
 const PRESA_SOMBRA = "shadow-[6px_0_6px_-6px_rgb(0_0_0/0.18)]";
@@ -850,7 +853,7 @@ function useCabecalhoPreso(ligado: boolean) {
     const posicionar = () => {
       quadro = 0;
       const tabela = cabecalho.parentElement!.getBoundingClientRect();
-      const desce = deslocamentoCabecalho({ areaTopo: area.getBoundingClientRect().top, tabelaTopo: tabela.top, tabelaAltura: tabela.height, cabecalhoAltura: cabecalho.offsetHeight });
+      const desce = deslocamentoCabecalho({ areaTopo: area.getBoundingClientRect().top, tabelaTopo: tabela.top, tabelaAltura: tabela.height, cabecalhoAltura: cabecalho.offsetHeight, comBarra: !!area.style.getPropertyValue(VAR_TOPO_PRESO) });
       cabecalho.style.transform = desce ? `translateY(${desce}px)` : "";
     };
     const agendar = () => { if (!quadro) quadro = requestAnimationFrame(posicionar); };

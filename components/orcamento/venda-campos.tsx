@@ -225,8 +225,9 @@ export function VendaInformacoes({ venda: v, modo, onModo, tipoTravado = false, 
         <InputData value={v.dataVenda} onChange={v.setDataVenda} aria-label={`Data ${daVenda}`} />
       </FormField>
       {validade}
-      {dados && <CampoVendedor venda={v} dados={dados} novo={novo} />}
+      {/* Categoria, centro de custo e vendedor: a ordem do Conta Azul */}
       {comFinanceiro && <CamposClassificacao venda={v} />}
+      {dados && <CampoVendedor venda={v} dados={dados} novo={novo} />}
       {children}
     </FormGrid>
   );
@@ -370,7 +371,7 @@ export function VendaObservacoes({ venda: v, recorrente, naturezas = [], perfilN
           <Textarea value={v.observacaoPagamento} onChange={(e) => v.setObservacaoPagamento(e.target.value)} rows={3} maxLength={MAX_OBSERVACAO_PAGAMENTO} data-observacao-pagamento />
         </FormField>
       </BlocoRecolhido>
-      <BlocoRecolhido titulo="Informações fiscais" aberto={!!v.observacaoNota || !!v.naturezaId} dado="informacoes-fiscais">
+      <BlocoRecolhido titulo="Informações fiscais" aberto dado="informacoes-fiscais">
         {comNatureza && (
           <FormField label="Natureza de operação" name="naturezaId" valor={v.naturezaId || sugerida.id} dica="Da NF-e de produto. Vem do perfil fiscal do cliente e pode ser trocada aqui ou na emissão.">
             <Select value={v.naturezaId || sugerida.id} onChange={(e) => v.setNaturezaId(e.target.value === sugerida.id ? "" : e.target.value)} data-natureza-venda>

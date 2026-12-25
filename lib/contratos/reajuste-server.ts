@@ -27,6 +27,7 @@ import {
   type Competencia, type ContratoReajuste, type HojeReajuste, type PreparoReajuste, type ResumoReajustesLigados, type SugestaoReajuste,
 } from "@/lib/contratos/reajuste";
 import { valorTotalDaVigencia, type PercentualAvulso } from "@/lib/contratos/renovacao";
+import type { BaseDoPercentual } from "@/lib/contratos/atualizar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 
 export class ErroReajuste extends Error {
@@ -295,16 +296,38 @@ export async function reajustarComPercentual(empresaId: string, contratoId: stri
       throw new ErroReajuste(`O valor do contrato mudou (agora ${formatarMoeda(valorAtual)}). Atualize a tela e confira o reajuste.`);
     }
     const hoje = hojeReajuste(agora);
-    const regra = contratoDaRegra(c, (await competenciasCobradas(tx, [contratoId], hoje)).get(contratoId));
-    const s = sugestaoReajuste(regra, (await decididosPorContrato(tx, [contratoId])).get(contratoId) ?? [], hoje);
-    const aniversario = s && indiceDe(s.aniversario) - indiceDe(hoje) <= MESES_DE_ANTECEDENCIA ? s.aniversario : null;
-    const desde = aniversario ? desdeDoReajuste(c, aniversario, hoje) : { ano: hoje.ano, mes: hoje.mes };
-    const valeDesde = primeiraComValorNovo(regra, desde);
+    const { aniversario, desde, valeDesde } = alcanceDoPercentual(
+      c, (await competenciasCobradas(tx, [contratoId], hoje)).get(contratoId), (await decididosPorContrato(tx, [contratoId])).get(contratoId), hoje,
+    );
     if (!valeDesde) throw new ErroReajuste("O contrato termina antes da primeira cobrança com o valor novo: renove o contrato primeiro.");
     const { antes, valorNovo } = await gravarReajuste(tx, empresaId, contratoId, { indice: e.indice, percentual: e.percentual, valorAtual, aniversario, motivo: null, usuarioId, agora });
     return { antes, percentual: e.percentual, valorAtual, valorNovo, valeDesde, desde };
   }).catch(duplicado);
   return depoisDoReajuste(contratoId, feito, usuarioId, agora);
+}
+
+/** O que o percentual digitado alcança: o aniversário que ele decide (ou nenhum) e a 1ª cobrança com o valor novo */
+function alcanceDoPercentual(c: ContratoLido, cobradas: Competencia[] | undefined, decididos: number[] | undefined, hoje: HojeReajuste) {
+  const regra = contratoDaRegra(c, cobradas);
+  const s = sugestaoReajuste(regra, decididos ?? [], hoje);
+  const aniversario = s && indiceDe(s.aniversario) - indiceDe(hoje) <= MESES_DE_ANTECEDENCIA ? s.aniversario : null;
+  const desde = aniversario ? desdeDoReajuste(c, aniversario, hoje) : { ano: hoje.ano, mes: hoje.mes };
+  return { regra, aniversario, desde, valeDesde: primeiraComValorNovo(regra, desde) };
+}
+
+/** A base da prévia de "Atualizar contratos" com percentual informado, por contrato. Só leitura; gravar é `reajustarComPercentual` */
+export async function basesDoPercentual(empresaId: string, ids: string[], agora = new Date()): Promise<Map<string, BaseDoPercentual>> {
+  const contratos = await prisma.contrato.findMany({ where: { empresaId, id: { in: ids } }, select: CAMPOS });
+  const achados = contratos.map((c) => c.id), hoje = hojeReajuste(agora);
+  const [cobradas, decididos] = await Promise.all([competenciasCobradas(prisma, achados, hoje), decididosPorContrato(prisma, achados)]);
+  return new Map(contratos.map((c) => {
+    const { regra, aniversario, valeDesde } = alcanceDoPercentual(c, cobradas.get(c.id), decididos.get(c.id), hoje);
+    const valorMensal = Number(c.valorMensal ?? 0);
+    return [c.id, {
+      valorMensal, itens: regra.itens ?? [], desconto: regra.desconto ?? { tipo: null, valor: null }, indice: c.reajusteAtivo ? c.reajusteIndice : null, aniversario,
+      impede: !(valorMensal > 0) ? "SEM_VALOR" : c.reajusteExigeAceite ? "ACEITE" : c.status !== "ATIVO" ? "INATIVO" : !valeDesde ? "TERMINA" : null,
+    }];
+  }));
 }
 
 /** Os itens e o desconto do contrato antes do reajuste (itens vazio: o contrato não tinha item gravado) */

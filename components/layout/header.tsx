@@ -215,6 +215,12 @@ const ROTULOS_ROTA: Record<string, string> = {
   whatsapp: "WhatsApp",
 };
 
+/** A tela com nome próprio onde o pedaço do endereço diz outra coisa: o caminho termina com o título dela */
+const ROTULOS_TELA: Record<string, string> = {
+  "/estoque": "Situação de estoque",
+  "/estoque/movimentacoes": "Movimentações manuais",
+};
+
 /** Segmento da URL que é o id de um registro (cuid ou hex), não uma palavra da rota */
 export const ehIdDeRegistro = (seg: string) => /^[0-9a-f]{8,}/i.test(seg) || /^c[a-z0-9]{20,}$/.test(seg);
 
@@ -230,8 +236,8 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
   for (const seg of segs) {
     acc += "/" + seg;
     const label =
-      // Uma página com dois relatórios (recebimentos e pagamentos): o nome do que está aberto vem dela
-      (seg === "baixas" ? nomes.get(seg) : undefined) ??
+      // Uma página com vários relatórios (recebimentos e pagamentos, as compras, o estoque, os montados): o nome do que está aberto vem dela
+      (RELATORIOS_NA_PAGINA.has(seg) ? nomes.get(seg) : undefined) ??
       ROTULOS_ROTA[seg] ??
       // Endereço com número que não é tela do painel (um código que não existe): nunca o código como nome
       (ehIdDeRegistro(seg) || (/\d/.test(seg) && !temPaginaNoPainel(acc, ehIdDeRegistro)) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
@@ -240,8 +246,12 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
   // Os modelos de checklist da frota moram em /configuracoes, mas são da Frota (o portão pede Veículos, não
   // Configurações): a trilha começa em Veículos, como o Voltar da página, e não leva a Configurações
   if (segs[0] === "configuracoes" && segs[1] === "checklists-veiculo") itens[0] = { label: ROTULOS_ROTA.veiculos, href: "/veiculos", temPagina: true };
+  if (itens.length && ROTULOS_TELA[acc]) itens[itens.length - 1].label = ROTULOS_TELA[acc];
   return itens;
 }
+
+/** As páginas de relatório que abrem mais de um relatório pelo endereço */
+const RELATORIOS_NA_PAGINA: ReadonlySet<string> = new Set(["baixas", "compras-categorias", "giro-abc", "consulta"]);
 
 export function Header({ session, avatarUrl, frivoIA = false, planoAparece = false }: HeaderProps) {
   const usuario = session.user;

@@ -79,10 +79,11 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, gesto
       />
       <FaixaQuantidade rotuloAcessivel="Inventários por situação" ativa={aba} onEscolher={(id) => navegar({ aba: id === "todos" || id === aba ? null : id, pagina: null })}
         partes={ABAS_INVENTARIO.map((a) => ({ id: a.id, rotulo: a.label, cor: COR[a.id], q: contagem[a.id] }))} />
-      <div className="card overflow-hidden">
+      {/* Sem overflow-hidden: o cabeçalho da tabela fica preso no alto ao rolar */}
+      <div className="card">
         <ConteudoUrl>
           <TabelaPro
-            tela="inventarios" colunasNoCabecalho quebra="md" vazia={vazia}
+            tela="inventarios" colunasNoCabecalho cabecalhoPreso quebra="md" vazia={vazia}
             colunas={[
               { id: "data", titulo: "Data do inventário", largura: 150, obrigatoria: true },
               { id: "conclusao", titulo: "Data de conclusão", largura: 150 },

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import type { GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
+import { dinheiroParaForm, type GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { QuantidadeUso } from "@/components/estoque/quantidade-uso";
 import { ComportamentoDoProduto, useCustosProdutos } from "@/components/estoque/composicao";
@@ -31,7 +31,7 @@ const textoNum = (v: unknown) => (v == null || v === "" ? "" : String(v).replace
 /** "1.500,00" / "2,5" → número; vazio = null; o que não é número segue como veio e o servidor recusa */
 const lerNum = (t: string) => (t.trim() ? numeroDigitado(t) ?? t.trim() : null);
 const paraEdicao = (itens: readonly ItemKitGravado[]): ItemEdit[] => itens.map((i) => ({
-  _id: uid(), produtoId: i.produtoId, quantidade: textoNum(i.quantidade), valorUnitario: textoNum(i.valorUnitario), escalaComprimento: !!i.escalaComprimento, arredondaCima: !!i.arredondaCima,
+  _id: uid(), produtoId: i.produtoId, quantidade: textoNum(i.quantidade), valorUnitario: dinheiroParaForm(i.valorUnitario), escalaComprimento: !!i.escalaComprimento, arredondaCima: !!i.arredondaCima,
 }));
 const paraGravar = (itens: readonly ItemEdit[]): ItemKitGravado[] => itens.filter((i) => i.produtoId || i.quantidade !== "1").map((i) => ({
   produtoId: i.produtoId, quantidade: lerNum(i.quantidade), valorUnitario: lerNum(i.valorUnitario), ...(i.escalaComprimento && { escalaComprimento: true, arredondaCima: i.arredondaCima }),
@@ -43,7 +43,7 @@ export const valoresDoKit = (kit: KitGravado): Record<string, string> => ({
   formato: "KIT",
   itensKit: JSON.stringify((kit.itens ?? []).map((i) => ({ produtoId: i.produtoId, quantidade: Number(i.quantidade), valorUnitario: i.valorUnitario == null ? null : Number(i.valorUnitario), escalaComprimento: !!i.escalaComprimento, arredondaCima: !!i.arredondaCima }))),
   ...(kit.comprimentoPadrao != null && { comprimentoPadrao: textoNum(kit.comprimentoPadrao) }),
-  ...(kit.valorMetroAdicional != null && { valorMetroAdicional: textoNum(kit.valorMetroAdicional) }),
+  ...(kit.valorMetroAdicional != null && { valorMetroAdicional: dinheiroParaForm(kit.valorMetroAdicional) }),
 });
 
 /**
@@ -62,7 +62,7 @@ export function ItensDoKitSecao({ item, valores, mudar, bloqueado, campos }: Gru
   const produtoDe = (id: string) => produtos.itens.find((p) => p.id === id) ?? null;
 
   const comprimento = valores.comprimentoPadrao ?? textoNum(kit?.comprimentoPadrao);
-  const valorMetro = valores.valorMetroAdicional ?? textoNum(kit?.valorMetroAdicional);
+  const valorMetro = valores.valorMetroAdicional ?? dinheiroParaForm(kit?.valorMetroAdicional);
   const metros = { comprimentoPadrao: lerNum(comprimento) };
   const comprimentoNum = comprimentoDoKit(metros);
 

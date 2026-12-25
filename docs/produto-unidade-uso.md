@@ -8,7 +8,7 @@
 
 No cadastro do produto (Configurações › Produtos), dois campos opcionais:
 - **Unidade de uso** (ex.: m) — a mesma lista de unidades do estoque; vazio = "a mesma do estoque";
-- **1 unidade de uso vale (na unidade do estoque)** — o fator (ex.: tubo de cobre 1/4: **1 m = 0,123 kg**).
+- **1 unidade de uso vale** — o fator, na unidade do estoque (ex.: tubo de cobre 1/4: **1 m = 0,123 kg**).
 
 Os dois juntos ou nenhum; o fator é maior que zero (até 6 casas) e a unidade de uso é diferente da de estoque (o erro cai
 no campo). **Sem eles, nada muda.**

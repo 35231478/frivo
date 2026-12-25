@@ -14,6 +14,13 @@ import { describe, expect, it } from "vitest";
 import { CADASTROS, ENTIDADES_CADASTRO } from "@/lib/cadastros/registro";
 import { ENTIDADES, ENTIDADE } from "@/lib/acoes-massa/acoes";
 
+describe("rótulos do produto", () => {
+  it("cabem em uma linha com quatro campos por linha: o que passa disso vai para o ⓘ, senão fica por baixo do campo", () => {
+    for (const c of CADASTROS.produtos.campos) if (!["booleano", "textarea", "estruturado"].includes(c.tipo ?? "")) expect(c.label.length, c.label).toBeLessThanOrEqual(32);
+    expect(CADASTROS.produtos.campos.find((c) => c.key === "fatorUso")?.ajuda).toMatch(/^Na unidade do estoque\./);
+  });
+});
+
 describe("registro de cadastros × ações em massa", () => {
   it("todo cadastro com massa:true está registrado nas ações em massa", () => {
     const prometem = ENTIDADES_CADASTRO.filter((e) => CADASTROS[e].massa);

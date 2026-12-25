@@ -31,6 +31,12 @@ describe("trilha dos Relatórios do Financeiro", () => {
     // Os outros rótulos fixos não mudam por um nome registrado
     expect(ultimo("dre", new Map([["dre", "Outro"]]))).toBe("DRE Gerencial");
     expect(readFileSync(join(PASTA, "baixas/page.tsx"), "utf8")).toContain('<NomeNaTrilha id="baixas" nome={TITULO_LADO_BAIXAS[b.lado]} />');
+    // Compras, estoque e os montados: cada endereço com vários relatórios diz o nome do que está aberto
+    for (const seg of ["compras-categorias", "consulta"]) {
+      expect(readFileSync(join(PASTA, seg, "page.tsx"), "utf8")).toContain(`<NomeNaTrilha id="${seg}" nome={`);
+      expect(ultimo(seg, new Map([[seg, "Total de vendas por mês"]]))).toBe("Total de vendas por mês");
+    }
+    expect(gerarBreadcrumb("/estoque/relatorios/giro-abc", new Map([["giro-abc", "Giro de estoque"]])).at(-1)!.label).toBe("Giro de estoque");
   });
 
   it("todo relatório tem rótulo próprio, não o segmento cru da URL", () => {

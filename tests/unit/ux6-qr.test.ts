@@ -20,6 +20,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 // Anônimo por padrão; cada teste pode "logar" trocando o valor
 const sessaoPortal = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => sessaoPortal.atual) }));
+// O aviso no celular roda depois da resposta: solto, ainda lia o banco quando o fim do teste apagava o schema (deadlock)
+vi.mock("@/lib/push/eventos", async (orig) => ({ ...(await orig<object>()), agendarPush: () => {} }));
 
 vi.setConfig({ testTimeout: 60_000 });
 

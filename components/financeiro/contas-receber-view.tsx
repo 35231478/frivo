@@ -62,7 +62,7 @@ import {
   migrarPreferenciaReceber, valorAReceber, type OrigemFiltro,
 } from "@/lib/financeiro/lista-receber";
 import { ROTULO_PREVISTO_DO_FLUXO } from "@/lib/financeiro/fluxo-mensal";
-import { DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
+import { DICA_COLUNA_ORIGEM, DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
 import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
@@ -570,7 +570,7 @@ function ContasReceberCorpo({
                 { id: "nota", titulo: "Nota fiscal", largura: 120, oculta: true, nova: true, classe: "truncate" },
                 { id: "cliente", titulo: "Cliente", largura: 200, oculta: true, nova: true, classe: "truncate" },
                 { id: "descricao", titulo: "Descrição", largura: 220, oculta: true, nova: true, classe: "truncate" },
-                { id: "origem", titulo: "Origem do lançamento", largura: 170, oculta: true, nova: true, classe: "truncate" },
+                { id: "origem", titulo: "Origem do lançamento", largura: 190, oculta: true, nova: true, classe: "truncate", dica: DICA_COLUNA_ORIGEM, dicaVisivel: true },
                 { id: "recorrencia", titulo: "Recorrência", largura: 104, oculta: true, nova: true },
                 { id: "codigo", titulo: "Código de referência", largura: 160, oculta: true, nova: true, classe: "truncate" },
                 { id: "acoes", titulo: "Ações", fixa: true, largura: contas.some((c) => !!c.anexos?.length && !!c.notificacaoEnviadaEm && temMarcaBoleto(c)) ? 188 : 160, semTitulo: true, alinhar: "direita", classe: "py-0.5" },

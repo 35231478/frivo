@@ -122,7 +122,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
           </dl>
         </Bloco>
 
-        <h2 className="font-display text-base font-semibold text-ink">Movimentações</h2>
+        <h2 className="font-display text-base font-semibold text-ink">Histórico de movimentações</h2>
         <PainelDaLista>
         {/* Período (pela data da movimentação) + busca na observação + tipo/origem — padrão da casa */}
         <BarraExtrato

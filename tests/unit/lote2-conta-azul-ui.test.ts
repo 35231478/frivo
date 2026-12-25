@@ -85,6 +85,15 @@ describe("Favoritos no menu", () => {
     expect($("[data-menu-favoritos]")).toBeNull();
   });
 
+  it("no Agendador de relatórios, o item aceso é Relatórios, não Painel", async () => {
+    nav.path = "/financeiro/agendador";
+    try {
+      await menu();
+      const aceso = (nome: string) => $$("nav a").find((x) => txt(x) === nome)!.className.includes("bg-acento-claro");
+      expect([aceso("Relatórios"), aceso("Painel")]).toEqual([true, false]);
+    } finally { nav.path = "/financeiro/contas-receber"; }
+  });
+
   it("os gravados voltam na ordem; o de uma tela sem permissão não aparece", async () => {
     responder = (url) => (url === "/api/preferencias/filtros:menu" ? { status: 200, corpo: { valor: { favoritos: ["/financeiro/extrato", "/financeiro/contas-receber"] } } } : null);
     await menu();
