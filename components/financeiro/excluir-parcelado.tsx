@@ -6,6 +6,7 @@ import { aVista } from "@/components/ui/a-vista";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { Textarea } from "@/components/ui/textarea";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { lerMotivoExclusao, type PreviaExcluir } from "@/lib/financeiro/excluir-lancamento";
@@ -32,6 +33,9 @@ export function ExcluirParcelado({ lado, contaId, inteiro, onPronto, onCancelar 
   const [previa, setPrevia] = useState<PreviaExcluir | null>(null);
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
+  /** A prévia não veio: o motivo e o Tentar de novo */
+  const [semPrevia, setSemPrevia] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
@@ -39,11 +43,11 @@ export function ExcluirParcelado({ lado, contaId, inteiro, onPronto, onCancelar 
     fetch(`${base}/exclusao${alcance}`)
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (vivo) { if (r.ok) setPrevia(j); else setErro(j.erro ?? "Não foi possível carregar. Tente de novo."); }
+        if (vivo) { if (r.ok) setPrevia(j); else setSemPrevia(j.erro ?? "Não foi possível carregar. Tente de novo."); }
       })
-      .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
+      .catch(() => vivo && setSemPrevia("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
-  }, [base, alcance]);
+  }, [base, alcance, tentativa]);
 
   async function excluir() {
     const lido = lerMotivoExclusao({ motivo });
@@ -64,7 +68,8 @@ export function ExcluirParcelado({ lado, contaId, inteiro, onPronto, onCancelar 
   return (
     <div className="space-y-4" data-excluir-parcelado={inteiro ? "inteiro" : "conta"}>
       {erro && <div ref={aVista} role="alert" className={FAIXA} data-erro-excluir>{erro}</div>}
-      {!previa && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
+      {semPrevia && <ErroAoCarregar oque="o lançamento" motivo={semPrevia} onTentar={() => { setSemPrevia(""); setTentativa((n) => n + 1); }} data-erro-previa />}
+      {!previa && !semPrevia && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
       {previa && (
         <>
           <p className="text-sm text-ink break-words"><strong>{previa.descricao}</strong> · {previa.pessoa} · {formatarMoeda(previa.valor)}</p>
