@@ -360,11 +360,11 @@ export async function responderFormularioDaAtividade(ctx: ContextoExecucao, d: z
   const [vinculos, campo, ja] = await Promise.all([
     vinculosDoTipoOs(ctx.empresaId, ctx.atividade.tipoOsId),
     prisma.formularioCampo.findFirst({ where: { id: campoId, formularioId, formulario: { empresaId: ctx.empresaId } }, select: { id: true, tipo: true, ativo: true, formulario: { select: { ativo: true } } } }),
-    prisma.atividadeResposta.findFirst({ where: { atividadeId, formularioId }, select: { id: true } }),
+    prisma.atividadeResposta.findFirst({ where: { atividadeId, formularioId, atividade: { empresaId: ctx.empresaId } }, select: { id: true } }),
   ]);
   const vinculado = vinculos.some((v) => v.formularioId === formularioId) && campo?.formulario.ativo;
   if (!campo || (!vinculado && !ja)) return erro(400, "Este campo não é do formulário desta atividade.");
-  if (!campo.ativo && !(await prisma.atividadeResposta.findFirst({ where: { atividadeId, campoId }, select: { id: true } }))) return erro(400, "Este campo não é do formulário desta atividade.");
+  if (!campo.ativo && !(await prisma.atividadeResposta.findFirst({ where: { atividadeId, campoId, atividade: { empresaId: ctx.empresaId } }, select: { id: true } }))) return erro(400, "Este campo não é do formulário desta atividade.");
   const valor = conferirResposta(campo.tipo, d);
   if (!valor.ok) return valor;
   const { resposta, arquivoUrl } = valor.dados;

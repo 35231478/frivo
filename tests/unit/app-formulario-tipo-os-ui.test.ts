@@ -99,7 +99,7 @@ describe("formulário do tipo de OS no app, sem sinal", () => {
     expect(vista()).toBe("os");
     await clicar($("[data-acao-principal=formulario]"));
     expect(vista()).toBe("formulario-atividade");
-    expect(texto($("[data-faltam-respostas]"))).toBe("Faltam 2 respostas obrigatórias");
+    expect(texto($("[data-faltam-respostas]"))).toBe("Respostas obrigatórias em falta: 2");
     await marcar(0, "Sim");
     expect(await tipos()).toEqual(["formularioAtividade"]);
     await marcar(1, "Sim");

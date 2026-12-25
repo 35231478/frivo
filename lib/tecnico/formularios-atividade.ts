@@ -22,8 +22,7 @@ export function textoObrigatorio(f: Pick<FormularioDaAtividade, "obrigatorioInic
   return `Obrigatório ${quando.length > 1 ? `${quando.slice(0, -1).join(", ")} e ${quando.at(-1)}` : quando[0]}`;
 }
 
-/** "1 resposta obrigatória" / "3 respostas obrigatórias" */
-export const textoRespostasQueFaltam = (n: number) => (n === 1 ? "Falta 1 resposta obrigatória" : `Faltam ${n} respostas obrigatórias`);
+export const textoRespostasQueFaltam = (n: number) => `Respostas obrigatórias em falta: ${n}`;
 
 /** As respostas gravadas neste toque, já na tela, para saber se o início pode ir */
 export function comRespostas<T extends ComFormularios>(x: T, ops: readonly NovaOperacao[]): T {
