@@ -41,10 +41,10 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   ART_PUBLICA: { janelaMs: 60 * MIN, max: { ip: 20 } },
   // Link do pacote do contador (Acesso e contador, PR 5): a mesma regra — só TOKEN RECUSADO conta.
   PACOTE_CONTADOR_PUBLICO: { janelaMs: 60 * MIN, max: { ip: 20 } },
-  // Link de convite / nova senha (/definir-senha): só LINK RECUSADO conta (não existe, venceu, já usado). Quem tem o
+  // Link de convite / nova senha (/definir-senha) e do novo e-mail de login (/confirmar-email): só LINK RECUSADO conta (não existe, venceu, já usado). Quem tem o
   // link bom cria a senha; varrer tokens no escuro, não.
   DEFINIR_SENHA: { janelaMs: 60 * MIN, max: { ip: 20 } },
-  // Convite de acesso enviado (por login convidado): o reenvio normal sobra; não vira máquina de mandar e-mail.
+  // Convite de acesso ou confirmação do novo e-mail enviados (por login): o reenvio normal sobra; não vira máquina de mandar e-mail.
   CONVITE_ENVIO: { janelaMs: 60 * MIN, max: { usuario: 10 } },
   // SEG-14: chamados SEM LOGIN abertos pela mesma etiqueta do QR em 24 horas (o alvo "usuario" é a etiqueta).
   // Conta só o chamado criado; com IPs trocados, o limite por IP sozinho não segura a fila de OS.

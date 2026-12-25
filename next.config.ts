@@ -34,7 +34,7 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
     // de terceiros (cliente, portaria, recepção): a cópia guardada mostraria CPF/CNPJ, valores e o próprio token
     // a quem usar o aparelho depois, sem login nenhum. Não precisam de modo offline.
     urlPattern: ({ url }: { url: URL }) =>
-      /^\/(portal(\/|$)|api\/(portal|portal-auth|publico|qr)(\/|$)|(orcamento|relatorio|r|medicao|obra|boleto|pedido-compra|art|admissao|documentacao|qr)\/|definir-senha(\/|$))/.test(url.pathname),
+      /^\/(portal(\/|$)|api\/(portal|portal-auth|publico|qr)(\/|$)|(orcamento|relatorio|r|medicao|obra|boleto|pedido-compra|art|admissao|documentacao|qr)\/|(definir-senha|confirmar-email)(\/|$))/.test(url.pathname),
     handler: "NetworkOnly",
   },
   {

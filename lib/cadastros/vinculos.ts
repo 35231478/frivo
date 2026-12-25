@@ -22,7 +22,7 @@ const PROPRIAS: Partial<Record<ModeloComVinculo, readonly string[]>> = {
   // Os anexos e o histórico do local são do cadastro, como os do cliente
   unidade: ["ContatoClienteLocal", "UnidadeAnexo", "UnidadeAlteracao"],
   // Do próprio acesso da pessoa: o convite dela, as preferências, os aparelhos e o que ela já leu
-  usuario: ["ConviteAcesso.usuarioId", "PreferenciaUsuario", "PushSubscription", "PushEnvio", "AppPrimeiroAcessoRegistro", "WhatsappLeitura", "ConversaLeitura.usuarioId", "ConversaLeituraCanal.usuarioId", "OsComentarioLeitura", "AppMetrica"],
+  usuario: ["ConviteAcesso.usuarioId", "TrocaEmailLogin.usuarioId", "PreferenciaUsuario", "PushSubscription", "PushEnvio", "AppPrimeiroAcessoRegistro", "WhatsappLeitura", "ConversaLeitura.usuarioId", "ConversaLeituraCanal.usuarioId", "OsComentarioLeitura", "AppMetrica"],
 };
 /** Colunas que guardam o id sem chave estrangeira no banco */
 const SEM_CHAVE: Partial<Record<ModeloComVinculo, readonly [modelo: string, campo: string, lista?: boolean][]>> = {

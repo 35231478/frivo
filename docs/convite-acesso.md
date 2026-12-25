@@ -46,6 +46,27 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-04-05_convites_acesso
 A lista de Usuários mostra "Convite enviado · expira …", "Convite expirado" ou "Convite cancelado" na coluna Último
 acesso de quem ainda não entrou.
 
+## Trocar o e-mail de login (Configurações › Usuários)
+
+Em **Editar**, o e-mail de login pode mudar. O novo e-mail recebe um link de confirmação (72 horas, uso único) e, até a
+pessoa confirmar em `/confirmar-email`, o login continua com o atual. A senha, a verificação em duas etapas e as sessões
+abertas não mudam.
+
+| Caso | O que acontece |
+|---|---|
+| Já tem senha | "Novo e-mail a confirmar" na gaveta e no cartão, com **Reenviar link** e **Cancelar troca** |
+| Ainda não criou a senha | O e-mail muda na hora, o convite anterior para de valer e sai outro para o e-mail certo |
+| O próprio e-mail | Só em Meu perfil, com a senha atual |
+| Login do app ligado a um colaborador | Só na ficha do colaborador, que leva o login junto |
+| Quem tem mais acesso | Só um administrador troca |
+| E-mail já usado em outro login | Recusado no pedido e, de novo, na confirmação |
+| Empresa sem e-mail configurado | Recusado: sem o link não há confirmação |
+
+O link nunca volta para quem pediu. Abrir o link não troca nada: a troca é no botão. A ficha do colaborador com o e-mail
+antigo, se for uma só, acompanha o login. O pedido, o reenvio, o cancelamento e a confirmação ficam em Configurações ›
+Histórico (Usuários e acesso). Código: `lib/acesso/troca-email.ts`; tabela `trocas_email_login`
+(`prisma/sql/2027-07-20_troca_email_login.sql`).
+
 ## Segurança
 
 - Nada de senha em e-mail, WhatsApp, log ou resposta de API: só o link. O hash da senha nunca sai.

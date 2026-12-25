@@ -32,6 +32,7 @@ import { juntarItens } from "@/lib/precos/juntar-itens";
 import { travarTabela } from "@/lib/precos/reajuste-tabela-server";
 import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
+import { trocasPendentes } from "@/lib/acesso/troca-email";
 import { situacaoDoAcesso } from "@/lib/acesso/convite-estado";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
 import { LIMITE_CONTADORES, MSG_LIMITE_CONTADORES } from "@/lib/contador/acessos";
@@ -262,15 +263,18 @@ async function conferirPerfil(perfilAcessoId: string | null | undefined, ator: A
 }
 
 const usuarios: RegrasCadastro = {
-  // A situação do acesso (convite enviado / expirado / ativo…) para a coluna da lista — uma consulta para a página
-  async enriquecer(itens) {
-    const convites = await prisma.conviteAcesso.findMany({
-      where: { usuarioId: { in: itens.map((i) => i.id) } },
-      select: { usuarioId: true, criadoEm: true, expiraEm: true, encerradoEm: true, encerradoMotivo: true, emailEnviado: true },
-    });
+  // A situação do acesso (convite enviado / expirado / ativo…) e o novo e-mail a confirmar: uma consulta de cada para a página
+  async enriquecer(itens, empresaId) {
+    const [convites, trocas] = await Promise.all([
+      prisma.conviteAcesso.findMany({
+        where: { usuarioId: { in: itens.map((i) => i.id) } },
+        select: { usuarioId: true, criadoEm: true, expiraEm: true, encerradoEm: true, encerradoMotivo: true, emailEnviado: true },
+      }),
+      trocasPendentes(empresaId, itens.map((i) => ({ id: i.id, email: String(i.email) }))),
+    ]);
     return itens.map((u) => {
       const login = { ativo: u.ativo === true, ultimoAcesso: (u.ultimoAcesso as Date | null) ?? null };
-      return { ...u, acesso: situacaoDoAcesso(login, convites.filter((c) => c.usuarioId === u.id)) };
+      return { ...u, acesso: situacaoDoAcesso(login, convites.filter((c) => c.usuarioId === u.id)), trocaEmail: trocas.get(u.id) ?? null };
     });
   },
   async criar(dados, ator) {

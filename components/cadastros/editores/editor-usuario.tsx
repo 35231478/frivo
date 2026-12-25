@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, ShieldCheck, ShieldOff } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { formatarData } from "@/lib/utils";
@@ -15,8 +15,11 @@ import { NotificacoesEmail } from "@/components/perfil/notificacoes-email";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
 import { PermissoesDoPerfil } from "@/components/cadastros/permissoes-do-perfil";
 import type { Permissoes } from "@/lib/permissoes";
+import type { TrocaPendente } from "@/lib/acesso/troca-email";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+
+const limpo = (email: string) => email.trim().toLowerCase();
 
 /**
  * O acesso de um usuário num modal: o MESMO componente do Acesso ao app do colaborador (components/acesso) — enviar
@@ -49,7 +52,7 @@ export function ModalAcessoUsuario({ usuario, inicial = null, linkInicial = null
         : <>
             <AcessoPorConvite endpoint={`/api/usuarios/${usuario.id}/acesso`} nome={usuario.nome} email={usuario.email}
               telefone={usuario.telefone} empresaNome={empresaNome} inicial={estado} linkInicial={linkInicial} ondeEmail="o cadastro do usuário"
-              dicaEmail="O e-mail é o login: não muda depois de criado." />
+              dicaEmail="É o login. A troca é feita em Editar." />
             {(estado as EstadoComDoisFatores).doisFatores && (
               <DoisFatoresDoUsuario usuarioId={usuario.id} nome={usuario.nome} inicial={(estado as EstadoComDoisFatores).doisFatores!} />
             )}
@@ -115,11 +118,11 @@ function DoisFatoresDoUsuario({ usuarioId, nome, inicial }: { usuarioId: string;
 }
 
 /**
- * Editor de usuário (CadastroPadrao › usuarios): nome, e-mail (só ao criar — é o login) e perfil de
- * acesso. A senha NÃO é definida aqui: ao criar, o sistema envia o convite. As travas (o próprio
+ * Editor de usuário (CadastroPadrao › usuarios): nome, e-mail de login e perfil de acesso. Na edição, o e-mail novo só
+ * vale depois que a pessoa abre o link mandado a ele (lib/acesso/troca-email); até lá, fica "a confirmar" aqui e na lista. A senha NÃO é definida aqui: ao criar, o sistema envia o convite. As travas (o próprio
  * perfil, perfil com mais acesso, último admin…) ficam no servidor.
  */
-export function criarEditorUsuario(usuarioAtualId: string) {
+export function criarEditorUsuario(usuarioAtualId: string, emailsTecnicos: string[] = []) {
   return function EditorUsuario({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
     const { itens: perfis } = useCadastro("perfis-acesso");
     const [nome, setNome] = useState("");
@@ -130,23 +133,70 @@ export function criarEditorUsuario(usuarioAtualId: string) {
     const [salvando, setSalvando] = useState(false);
     const [convite, setConvite] = useState<{ estado: EstadoAcesso; link: LinkNaMemoria | null } | null>(null);
     const [salvo, setSalvo] = useState<any>(null);
+    // O login de agora (muda na hora para quem ainda não criou a senha) e o novo e-mail a confirmar
+    const [login, setLogin] = useState("");
+    const [pendente, setPendente] = useState<TrocaPendente | null>(null);
+    const [mexendo, setMexendo] = useState<"reenviar" | "cancelar" | null>(null);
+    // Reenviou ou cancelou sem salvar: ao fechar, a lista relê
+    const mudouTroca = useRef(false);
 
     useEffect(() => {
       if (!aberto) return;
+      mudouTroca.current = false; setLogin(item?.email ?? ""); setPendente(item?.trocaEmail ?? null);
       erros.limparTudo(); setNome(item?.nome ?? ""); setEmail(item?.email ?? ""); setPerfilAcessoId(item?.perfilAcessoId ?? "");
     }, [aberto, item]);
 
     const proprio = item?.id === usuarioAtualId;
     const admin = item?.role === "ADMIN";
+    // Quem troca o e-mail em outro lugar: a própria pessoa (Meu perfil pede a senha) e o login do app (a ficha do colaborador)
+    const emailEmOutroLugar = !item ? null : proprio ? "A troca é feita em Meu perfil." : item.role === "SUPER_ADMIN" ? "A própria pessoa troca em Meu perfil."
+      : item.role === "TECNICO" && emailsTecnicos.includes(limpo(item.email ?? "")) ? "Login do app: a troca é feita na ficha do colaborador." : null;
     const perfilEscolhido = perfis.find((p) => p.id === perfilAcessoId);
+
+    /** Pede a troca (ou reenvia). null = recusada, com o motivo no campo */
+    async function pedirTroca(novo: string): Promise<{ pendente?: TrocaPendente; email?: string; convite?: LinkNaMemoria | null } | null> {
+      try {
+        const r = await fetch(`/api/usuarios/${item!.id}/email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: novo }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { erros.erroDaApi(d, "Não foi possível trocar o e-mail. Tente de novo."); return null; }
+        mudouTroca.current = true;
+        if (d.pendente) setPendente(d.pendente); else { setPendente(null); setLogin(d.email); }
+        return d;
+      } catch { erros.definirGeral("Sem conexão: nada foi salvo. Tente de novo."); erros.focar(); return null; }
+    }
+    async function reenviar() {
+      if (!pendente) return;
+      erros.limparTudo(); setMexendo("reenviar");
+      if (await pedirTroca(pendente.email)) toast("Link enviado de novo.");
+      setMexendo(null);
+    }
+    async function cancelarTroca() {
+      erros.limparTudo(); setMexendo("cancelar");
+      try {
+        const r = await fetch(`/api/usuarios/${item!.id}/email`, { method: "DELETE" });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) { mudouTroca.current = true; setPendente(null); toast("Troca de e-mail cancelada."); } else toast(d.erro ?? "Não foi possível cancelar. Tente de novo.", "erro");
+      } catch { toast("Sem conexão: nada foi alterado. Tente de novo.", "erro"); } finally { setMexendo(null); }
+    }
+
+    const fechar = () => (mudouTroca.current ? onSalvo(item!) : onFechar());
 
     async function salvar() {
       const faltando: Record<string, string> = {};
       if (!nome.trim()) faltando.nome = "Informe o nome.";
-      if (!item && !email.trim()) faltando.email = "Informe o e-mail (é o login).";
+      if (!email.trim()) faltando.email = "Informe o e-mail (é o login).";
       // Usuário novo sem perfil entraria sem ver nada: o perfil é escolhido já no convite (depois dá para tirar)
       if (!item && perfis.length && !perfilAcessoId) faltando.perfilAcessoId = "Escolha o perfil de acesso.";
       if (!erros.validar(faltando)) return;
+      // O e-mail primeiro: recusado, nada foi salvo e o motivo fica no campo
+      const novo = limpo(email);
+      let troca: Awaited<ReturnType<typeof pedirTroca>> = null;
+      if (item && !emailEmOutroLugar && novo !== limpo(login) && novo !== limpo(pendente?.email ?? "")) {
+        setSalvando(true);
+        troca = await pedirTroca(novo);
+        if (!troca) { setSalvando(false); return; }
+        setEmail(troca.email ?? login);
+      }
       const corpo: Record<string, unknown> = item
         ? { nome, ...(!proprio && !admin && { perfilAcessoId: perfilAcessoId || null }) }
         : { nome, email, perfilAcessoId: perfilAcessoId || null };
@@ -160,16 +210,22 @@ export function criarEditorUsuario(usuarioAtualId: string) {
         setConvite({ estado: { email: r.item.email, temLogin: true, acessoAtivo: true, role: r.item.role, ...r.item.acesso }, link: r.item.convite ?? null });
         return;
       }
+      if (troca?.pendente) toast(`Link de confirmação enviado para ${troca.pendente.email}.`);
+      // Ainda sem senha: o e-mail já mudou e saiu outro convite. Abre o acesso com o link novo, como ao criar
+      if (troca?.email) {
+        const acesso = await fetch(`/api/usuarios/${item!.id}/acesso`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+        if (acesso) { setSalvo({ ...r.item, email: troca.email }); setConvite({ estado: acesso, link: troca.convite ?? null }); return; }
+      }
       onSalvo(r.item);
     }
 
     return (
       <>
         <Drawer
-          aberto={aberto && !convite} onFechar={onFechar}
+          aberto={aberto && !convite} onFechar={fechar}
           titulo={item ? `Editar ${item.nome}` : "Novo usuário"}
           rodape={<>
-            <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
+            <Button type="button" variant="secondary" onClick={fechar}>Cancelar</Button>
             <Button type="button" loading={salvando} onClick={salvar}><Check className="w-4 h-4" /> {item ? "Salvar" : "Criar e enviar convite"}</Button>
           </>}
         >
@@ -177,9 +233,20 @@ export function criarEditorUsuario(usuarioAtualId: string) {
           <div className="space-y-4" ref={erros.ref}>
             <ResumoDeErros />
             <FormField label="Nome" required name="nome"><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome completo" /></FormField>
-            <FormField label="E-mail (login)" required name="email" formato="email" hint={item ? "O e-mail é o login: não muda depois de criado." : "Vai receber o convite para definir a própria senha."}>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={!!item} placeholder="nome@empresa.com.br" />
+            <FormField label="E-mail (login)" required name="email" formato="email" hint={item ? emailEmOutroLugar ?? undefined : "Vai receber o convite para definir a própria senha."}
+              dica={item && !emailEmOutroLugar ? "O novo e-mail recebe um link de confirmação. Até a pessoa confirmar, o login é o atual. A senha não muda." : undefined}>
+              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={!!emailEmOutroLugar} placeholder="nome@empresa.com.br" />
             </FormField>
+            {item && pendente && (
+              <div className="rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2.5 text-sm text-atencao-texto" role="status" data-email-a-confirmar>
+                <p className="[overflow-wrap:anywhere]">Novo e-mail a confirmar: <strong>{pendente.email}</strong></p>
+                <p className="text-xs mt-0.5">Link válido até {formatarData(pendente.expiraEm, "dd/MM 'às' HH:mm")}.</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="secondary" loading={mexendo === "reenviar"} disabled={!!mexendo} onClick={() => void reenviar()} data-reenviar-troca>Reenviar link</Button>
+                  <Button type="button" size="sm" variant="secondary" loading={mexendo === "cancelar"} disabled={!!mexendo} onClick={() => void cancelarTroca()} data-cancelar-troca>Cancelar troca</Button>
+                </div>
+              </div>
+            )}
             <FormField label="Perfil de acesso" name="perfilAcessoId" valor={perfilAcessoId} required={!item && perfis.length > 0}
               hint={item ? "Define o que a pessoa vê e faz. Sem perfil = sem acesso (só o início)." : "Define o que a pessoa vê e faz."}>
               {admin ? (
