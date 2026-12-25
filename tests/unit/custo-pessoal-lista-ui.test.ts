@@ -59,6 +59,12 @@ describe("a lista Por colaborador (página real)", () => {
     expect(html).toMatch(/data-abrir-lancamentos="t2"[^>]*>[\s\S]*?Lançar/);
   });
 
+  it("valor zerado sai R$ 0,00, como nos outros relatórios, sem travessão (diferenças do Conta Azul, linha 118)", async () => {
+    const linha = (await pagina()).match(/<tr[^>]*data-linha="t2"[\s\S]*?<\/tr>/)![0];
+    expect(texto(linha)).toContain("R$ 0,00");
+    expect(texto(linha)).not.toContain("—");
+  });
+
   it("D-42: demitido no mês aparece marcado na tabela e no cartão do celular", async () => {
     const { folhaAtual } = await import("@/lib/folha/server");
     vi.mocked(folhaAtual).mockResolvedValueOnce({ linhas: LINHAS.map((l) => ({ ...l, demitidoNoMes: l.id === "t2" })), modelos: [] } as any);

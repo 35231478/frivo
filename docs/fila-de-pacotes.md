@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (24/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AX já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341 e #2345, commit `c5a5af460`). Na fila: AY.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AY já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345 e #2349, commit `209671b32`). Na fila: AZ.
 
 ## Situação
 
@@ -17,9 +17,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AV | 8 | `claude/soma-av`, por cima do AU | `916eded45` | #2341, já na master |
 | AW | 11, com os 8 do AV, e quatro consertos | `claude/pacote-fila-24-12-aw`, igual a `claude/soma-aw` | `48a743302` | #2341, já na master |
 | AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | `c18bde918` | #2345, já na master |
-| AY | 2 (#2347 e #2348), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | a ponta do ramo | PR próprio |
+| AY | 2 (#2347 e #2348), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | `004e35773` | #2349, já na master |
+| AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** vai para o AZ, com os PRs de Paridade com o Conta Azul.
+- **O que chegar agora:** vai para o pacote seguinte ao AZ.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -181,9 +182,17 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 ### AY
 
 - **PRs:** #2347 (CI com as regras de memória da Vercel e lint de verdade) e #2348 (cinco frases do termo aditivo, do desconto e da glosa). O #2346 entrou direto na master. Sem SQL.
-- **Consertos achados na conferência do AX** (`claude/soma-ax-correcoes`, `6e5dbbb1e`): número de contrato repetido por duas pessoas salvando juntas vira aviso no campo Número; o Valor contratado do quadro Execução não cai mais com glosa ou retenção antes da nota. Tipos dos arquivos mexidos, 6 testes sem banco e 38 com banco verdes. Falta ver os dois em tela.
-- **CI:** os oito grupos de teste divididos de novo pelo tempo medido, e o limite de cada um sobe de 20 para 30 minutos. Os mesmos 3.056 arquivos, nenhum pulado (`docs/ci-tempo.md`). A primeira rodada do PR confirma.
-- **Ficou para o AZ:** a Paridade com o Conta Azul, que não abriu PR até as 18h55.
+- **Consertos achados na conferência do AX** (`claude/soma-ax-correcoes`, `6e5dbbb1e`): número de contrato repetido por duas pessoas salvando juntas vira aviso no campo Número; o Valor contratado do quadro Execução não cai mais com glosa ou retenção antes da nota. Tipos dos arquivos mexidos, 6 testes sem banco e 38 com banco verdes. Os dois conferidos em tela no AY.
+- **CI:** os oito grupos de teste divididos de novo pelo tempo medido, e o limite de cada um sobe de 20 para 30 minutos. Os mesmos 3.056 arquivos, nenhum pulado (`docs/ci-tempo.md`). Na CI do #2349, os grupos levaram de 10,7 a 16,8 minutos.
+- **Suíte inteira:** verde na CI do #2349, com 32.226 testes, tipos, lint e build.
+- **Ficou para o AZ:** a Paridade com o Conta Azul, que abriu os PRs depois do AY.
+
+### AZ
+
+- **PRs, na ordem:** #2350 a #2376, os 27 da Paridade com o Conta Azul. Sem SQL e sem mudança na emissão de boleto. Nenhum conflito.
+- **Contas e regras:** o contrato refeito com o número do excluído volta a ganhar as cobranças previstas (#2350), e Reajustar vários contratos aceita índice ou percentual informado (#2376). O resto é tela, ordem de campo, filtro e texto.
+- **Passou:** tipos do projeto inteiro e lint sem erro; 397 arquivos ligados aos 22 primeiros (5.104 testes) e 155 aos cinco últimos (2.336). Uma falha, de texto, no #2376: o aviso de contrato não encontrado agora diz para atualizar a página.
+- **Olhar primeiro na tela:** Atualizar contratos com percentual informado, janelas em tela cheia (o rodapé fica preso embaixo em todas), cabeçalho preso em Compras, Notas de compras e Inventários, serviço novo com Impostos municipais e a pesquisa das listas.
 
 ## Arquivos de SQL
 
@@ -215,7 +224,7 @@ Todos só criam, e todos já foram aplicados em produção pelo dono do produto.
 
 ## Como retomar
 
-1. **AY:** com a CI do PR verde e a conferência de tela, merge.
+1. **AZ:** com a CI do PR verde e a conferência de tela, merge.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

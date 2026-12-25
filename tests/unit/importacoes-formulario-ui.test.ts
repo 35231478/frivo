@@ -102,6 +102,17 @@ describe("Criar despesa a partir do documento", () => {
     expect(onCriada).toHaveBeenCalledTimes(1);
   });
 
+  it("a NF-e lida: a chave desce para a linha dela quando não cabe ao lado da obra, e a obra não encolhe", async () => {
+    const d = detalhe();
+    (d.completa as any).leitura = { ...(leitura as object), chaveNfe: "31261211222333000181550010000004551000004550" };
+    await abrir(d);
+    const chave = $<HTMLTextAreaElement>("[data-chave-nfe]")!, obra = $("[data-campo-obra-conta]")!;
+    expect(chave.value.replace(/ /g, "")).toHaveLength(44);
+    const linha = chave.closest(".flex-wrap")!;
+    expect(linha.contains(obra)).toBe(true);
+    expect([...linha.children].map((x) => x.className)).toEqual([expect.stringContaining("max(25%,15rem)"), expect.stringContaining("min(100%,28rem)")]);
+  });
+
   // Linha 723: havia dois "Pago", e o de cima salvava a despesa e tentava o pagamento depois, sem exigir a conta
   it("um Pago só, o do formulário: a conta nasce paga, na mesma gravação", async () => {
     await abrir();

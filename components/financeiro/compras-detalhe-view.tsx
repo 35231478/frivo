@@ -177,7 +177,7 @@ function Notas({ linhas, linhasTotal, pagina, porPagina, total, navegar }: NonNu
               </tbody>
             </table>
           </div>
-          <Paginacao total={linhasTotal} pagina={pagina} porPagina={porPagina} rotulo="compras" onNavegar={(m) => navegar(m)} />
+          <div className="px-4 py-3 empty:hidden"><Paginacao total={linhasTotal} pagina={pagina} porPagina={porPagina} rotulo="compras" onNavegar={(m) => navegar(m)} /></div>
         </section>
       )}
     </>
@@ -225,7 +225,7 @@ function Itens({ linhas, linhasTotal, pagina, porPagina, total, comprado, navega
               </tbody>
             </table>
           </div>
-          <Paginacao total={linhasTotal} pagina={pagina} porPagina={porPagina} rotulo="itens" onNavegar={(m) => navegar(m)} />
+          <div className="px-4 py-3 empty:hidden"><Paginacao total={linhasTotal} pagina={pagina} porPagina={porPagina} rotulo="itens" onNavegar={(m) => navegar(m)} /></div>
         </section>
       )}
     </>

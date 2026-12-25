@@ -59,8 +59,21 @@ export function documentoParaMostrar(s: string | null | undefined, tipoPessoa?: 
   return { rotulo: d.length === 11 ? "CPF" : "CNPJ", valor: formatarDocumento(d) };
 }
 
+/**
+ * O documento com letras não é CPF nem CNPJ só de números: o CNPJ alfanumérico (12 letras ou números e 2 dígitos) ganha a
+ * pontuação do CNPJ; o do cadastro estrangeiro fica como foi digitado. Sem letras, null: vale a máscara de sempre.
+ */
+export function documentoComLetras(s: string | null | undefined): string | null {
+  const t = (s ?? "").trim();
+  if (!/\p{L}/u.test(t)) return null;
+  const c = t.toUpperCase();
+  return /^[A-Z0-9]{12}\d{2}$/.test(c) ? c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, "$1.$2.$3/$4-$5") : t;
+}
+
 /** 000.000.000-00 / 00.000.000/0000-00 (como o cadastro de clientes guarda). */
 export function formatarDocumento(s: string): string {
+  const comLetras = documentoComLetras(s);
+  if (comLetras) return comLetras;
   const d = digitos(s);
   if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
   if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");

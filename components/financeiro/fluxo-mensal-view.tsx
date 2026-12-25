@@ -106,6 +106,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
         <AnoComSetas ano={p.ano} ir={(ano) => ir({ ano })} />
         <AlternarVisaoFluxo visao="mensal" hrefDiario={hrefFluxoDiario(p.mesDoDiario, contas)} hrefMensal={hrefFluxoMensal(p.ano, contas, p.ver, p.centros)} />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={(m) => { if (m.contas !== undefined) ir({ contas: m.contas }); }} titulo="Filtrar por conta" />
+        <PilulaRelatorio id="centros" titulo="Centro de custo" opcoes={p.opcoesCentro} marcados={p.centros} aoMudar={(centros) => ir({ centros })} />
         <EscolhaRelatorio rotulo="Mostrar" dado="ver" valor={p.ver} aoEscolher={(ver) => ir({ ver })} opcoes={VER_MENSAL.map((valor) => ({ valor, rotulo: ROTULO_VER[valor] }))} />
         <BotaoAtualizar atualizar={() => iniciar(() => router.refresh())} carregando={carregando} />
       </div>
@@ -113,8 +114,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
       <MolduraRelatorio id="fluxo-mensal" titulo="Fluxo de caixa mensal" grupo="Fluxo de caixa" carregando={carregando} exportar={exportar}
         sub={p.centros ? "Com filtro de centro de custo, a tabela mostra o resultado do mês, sem o saldo das contas." : undefined}
         grafico={<GraficoFluxoMensal meses={p.meses} ver={p.ver} contasParam={p.contasParam} semSaldo={!!p.centros} />}
-        niveis={{ tudoAberto, alternar: () => setAbertos(tudoAberto ? new Set() : new Set(queAbrem)), vazio: !queAbrem.length }}
-        pilulas={<PilulaRelatorio id="centros" titulo="Centro de custo" opcoes={p.opcoesCentro} marcados={p.centros} aoMudar={(centros) => ir({ centros })} />}>
+        niveis={{ tudoAberto, alternar: () => setAbertos(tudoAberto ? new Set() : new Set(queAbrem)), vazio: !queAbrem.length }}>
         <table className="min-w-full text-sm" data-tabela-mensal data-lados={lados.length}>
           <thead className={CABECALHO_PRESO}>
             <tr>

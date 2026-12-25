@@ -131,7 +131,10 @@ export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids
   }
 
   const campo = COMO.find((c) => c.id === como)!;
-  const cel = "px-3 py-2 align-middle";
+  // No celular cada produto vira um cartão: nome em cima, os valores de hoje e os dois campos, sem rolar para o lado
+  const cel = "px-3 py-2 align-middle max-sm:p-0 max-sm:min-w-0";
+  const lido = "max-sm:col-span-2 max-sm:text-left", aDigitar = "max-sm:col-span-3";
+  const nomeNoCartao = (nome: string) => <span className="block text-xs text-ink-muted sm:hidden" data-nome-no-cartao>{nome}</span>;
   return (
     <Drawer
       aberto onFechar={fechar} telaCheia titulo="Atualizar preço de venda"
@@ -176,8 +179,8 @@ export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids
           {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}
           {!previa ? !erro && <p className="text-sm text-ink-muted">Carregando…</p> : (
             <div className="border border-surface-border rounded-lg overflow-x-auto" data-previa-reajuste>
-              <table className="w-full text-sm">
-                <thead className="bg-surface-page text-xs text-ink-muted border-b border-surface-border">
+              <table className="w-full text-sm max-sm:block">
+                <thead className="bg-surface-page text-xs text-ink-muted border-b border-surface-border max-sm:hidden">
                   <tr>
                     <th className={`${cel} text-left font-semibold sticky left-0 z-10 bg-surface-page`}>Produto</th>
                     {veCusto && <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Custo médio</th>}
@@ -187,28 +190,30 @@ export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids
                     <th className={`${cel} text-right font-semibold whitespace-nowrap`}>Novo preço (R$)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-surface-linha">
+                <tbody className="divide-y divide-surface-linha max-sm:block">
                   {linhas.slice(0, mostrar).map((l) => {
                     const a = ajustes[l.produtoId];
                     const novo = precoFinal(l);
                     const margem = margemSobreVenda(novo, l.custo);
                     return (
-                      <tr key={l.produtoId} data-previa-linha={l.produtoId} data-muda={novo != null && novo !== l.antes ? "" : undefined}>
-                        <td className={cn(cel, "min-w-[120px] sm:min-w-[180px] sticky left-0 z-10 bg-white")}>
+                      <tr key={l.produtoId} className="max-sm:grid max-sm:grid-cols-6 max-sm:gap-x-3 max-sm:gap-y-2 max-sm:p-3" data-previa-linha={l.produtoId} data-muda={novo != null && novo !== l.antes ? "" : undefined}>
+                        <td className={cn(cel, "max-sm:col-span-6 sm:min-w-[180px] sm:sticky sm:left-0 sm:z-10 bg-white")}>
                           <span className="block text-ink">{l.nome}</span>
                           <span className="block text-xs text-ink-muted">{l.codigo ?? ""}{!a && l.depois == null && l.motivo ? `${l.codigo != null ? " · " : ""}${l.motivo}` : ""}</span>
                         </td>
-                        {veCusto && <td className={`${cel} text-right tabular-nums whitespace-nowrap text-ink-muted`}>{preco(l.custo ?? null)}</td>}
-                        {veCusto && <td className={`${cel} text-right tabular-nums whitespace-nowrap text-ink-muted`}>{porcento(margemSobreVenda(l.antes, l.custo))}</td>}
-                        <td className={`${cel} text-right tabular-nums whitespace-nowrap`} data-preco-atual>{preco(l.antes)}</td>
+                        {veCusto && <td className={`${cel} ${lido} text-right tabular-nums whitespace-nowrap text-ink-muted`}>{nomeNoCartao("Custo médio")}{preco(l.custo ?? null)}</td>}
+                        {veCusto && <td className={`${cel} ${lido} text-right tabular-nums whitespace-nowrap text-ink-muted`}>{nomeNoCartao("Margem atual")}{porcento(margemSobreVenda(l.antes, l.custo))}</td>}
+                        <td className={cn(cel, "text-right tabular-nums whitespace-nowrap", veCusto ? lido : `${aDigitar} max-sm:text-left`)} data-preco-atual>{nomeNoCartao("Preço atual")}{preco(l.antes)}</td>
                         {veCusto && (
-                          <td className={cel}>
-                            <Input inputMode="decimal" className="w-24 ml-auto text-right" aria-label={`Nova margem de ${l.nome}`} disabled={!(l.custo && l.custo > 0)} data-nova-margem={l.produtoId}
+                          <td className={`${cel} ${aDigitar}`}>
+                            {nomeNoCartao("Nova margem (%)")}
+                            <Input inputMode="decimal" className="w-24 max-sm:w-full ml-auto text-right" aria-label={`Nova margem de ${l.nome}`} disabled={!(l.custo && l.custo > 0)} data-nova-margem={l.produtoId}
                               value={a?.campo === "margem" ? a.texto : margem == null ? "" : numeroBR(margem, 1)} onChange={(e) => ajustar(l, "margem", e.target.value)} onBlur={() => conferirAjuste(l.produtoId)} />
                           </td>
                         )}
-                        <td className={cel}>
-                          <Input inputMode="decimal" className={cn("w-28 ml-auto text-right", novo != null && novo !== l.antes && "font-semibold")} aria-label={`Novo preço de ${l.nome}`} data-novo-preco={l.produtoId}
+                        <td className={`${cel} ${aDigitar}`}>
+                          {nomeNoCartao("Novo preço (R$)")}
+                          <Input inputMode="decimal" className={cn("w-28 max-sm:w-full ml-auto text-right", novo != null && novo !== l.antes && "font-semibold")} aria-label={`Novo preço de ${l.nome}`} data-novo-preco={l.produtoId}
                             value={a?.campo === "preco" ? a.texto : novo == null ? "" : numeroBR(novo)} onChange={(e) => ajustar(l, "preco", e.target.value)} onBlur={() => conferirAjuste(l.produtoId)} />
                         </td>
                       </tr>

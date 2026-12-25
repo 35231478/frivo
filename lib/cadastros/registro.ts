@@ -720,7 +720,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "unidadeUso", secao: SECAO_ESTOQUE, label: "Unidade de uso", tipo: "select", opcoes: [{ value: "", label: "A mesma do estoque" }, ...UNIDADES_PRODUTO], unidadeDaEmpresa: true,
         ajuda: "Opcional. Ex.: tubo de cobre estocado em kg e usado em metro. No kit, no serviço, no orçamento e na OS digita-se em metro; o estoque guarda e baixa em kg.",
       },
-      { key: "fatorUso", secao: SECAO_ESTOQUE, label: "1 unidade de uso vale (na unidade do estoque)", tipo: "numero", placeholder: "Ex.: 0,123", ajuda: "Ex.: 1 m de tubo de cobre 1/4 = 0,123 kg." },
+      { key: "fatorUso", secao: SECAO_ESTOQUE, label: "1 unidade de uso vale", tipo: "numero", placeholder: "Ex.: 0,123", ajuda: "Na unidade do estoque. Ex.: 1 m de tubo de cobre 1/4 = 0,123 kg." },
       { key: "conversoesCompra", label: GRUPO_CONVERSAO, tipo: "estruturado", grupo: GRUPO_CONVERSAO },
       { key: "profundidadeCm", grupo: GRUPO_MEDIDAS, label: "Profundidade (cm)", tipo: "numero", placeholder: "0,00" },
       { key: "larguraCm", grupo: GRUPO_MEDIDAS, label: "Largura (cm)", tipo: "numero", placeholder: "0,00" },
@@ -1663,7 +1663,8 @@ export const LISTAS_DE_CONFIGURACAO: EntidadeCadastro[] = [
   "naturezas-operacao", "regras-fiscais", "series-nfe",
 ];
 for (const e of LISTAS_DE_CONFIGURACAO) CADASTROS[e].acoesComNome = true;
-for (const e of ["cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "locais-estoque", "tipos-os"] as const) CADASTROS[e].detalhe = "descricao";
+// Locais de estoque fica de fora: no Conta Azul, a Descrição é coluna
+for (const e of ["cargos", "perfis-acesso", "tipos-equipamento", "termos-referencia", "tipos-os"] as const) CADASTROS[e].detalhe = "descricao";
 
 export function ehEntidadeCadastro(v: string): v is EntidadeCadastro {
   return (ENTIDADES_CADASTRO as readonly string[]).includes(v);

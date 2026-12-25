@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { BarChart3, Check, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Trash2, Unlink, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
+import { DICA_COLUNA_ORIGEM, DICA_COLUNA_RESUMO } from "@/lib/financeiro/lista-pagar";
 import { LINHA_VENCIDA, CARTAO_VENCIDO, Vencimento } from "@/components/financeiro/linha-conta";
 import { situacaoNaTela, statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
 import {
@@ -505,7 +505,7 @@ function ExtratoTela(p: ExtratoViewProps) {
               { id: "situacao", titulo: "Situação", largura: 132 },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
               { id: "saldo", titulo: "Saldo (R$)", alinhar: "direita", largura: 128, dica: "O saldo inicial das contas escolhidas mais o que entrou, menos o que saiu. Em cinza, com o que está em aberto. O que está em aberto e já venceu não entra.", dicaVisivel: true },
-              { id: "origem", titulo: "Origem do lançamento", largura: 160, classe: "truncate", oculta: true },
+              { id: "origem", titulo: "Origem do lançamento", largura: 190, classe: "truncate", oculta: true, dica: DICA_COLUNA_ORIGEM, dicaVisivel: true },
               { id: "descricao", titulo: "Descrição", largura: 200, classe: "truncate", oculta: true },
               { id: "pessoa", titulo: "Cliente/Fornecedor", largura: 180, classe: "truncate", oculta: true },
               { id: "recorrencia", titulo: "Recorrência", largura: 110, oculta: true, dica: "Sim: a conta veio de uma repetição." },

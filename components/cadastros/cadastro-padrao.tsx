@@ -190,13 +190,13 @@ const vazioParaForm = (def: DefCadastro, c: CampoCadastro) => (c.tipo === "cor" 
 // Campo estruturado (lista editada por uma seção própria): começa vazio no formulário e só é enviado se a seção mexer
 // Número com vírgula, como se digita: com ponto, o fator gravado 1.234 voltaria do formulário como mil duzentos e trinta e quatro
 const NUMERICOS: readonly CampoCadastro["tipo"][] = ["moeda", "numero", "inteiro"];
-export const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "")
-  : c.tipo === "data" ? String(v).slice(0, 10) : c.formatar ? c.formatar(String(v)) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
-/** Na edição da lista o dinheiro sai com os centavos (60,80), como na coluna que ele substitui */
-const valorDaCelula = (c: CampoCadastro, v: unknown) => {
-  const texto = valorParaForm(c, v);
-  return c.tipo === "moeda" && /^-?\d+(,\d)?$/.test(texto) ? Number(texto.replace(",", ".")).toFixed(2).replace(".", ",") : texto;
+/** Dinheiro sempre com os centavos (107,80), como na lista; mais de duas casas ficam como foram gravadas */
+export const dinheiroParaForm = (v: unknown) => {
+  const texto = v == null ? "" : String(v).replace(".", ",");
+  return /^-?\d+(,\d)?$/.test(texto) ? Number(texto.replace(",", ".")).toFixed(2).replace(".", ",") : texto;
 };
+export const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "")
+  : c.tipo === "data" ? String(v).slice(0, 10) : c.formatar ? c.formatar(String(v)) : c.tipo === "moeda" ? dinheiroParaForm(v) : NUMERICOS.includes(c.tipo) ? String(v).replace(".", ",") : String(v));
 
 /** Seleção em massa: só cadastros registrados nas ações em massa e com alguma ação permitida. */
 function useMassa(def: DefCadastro) {
@@ -453,7 +453,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
       {cartao ? maisAcoes(item, true) : <AcoesComBotao>{maisAcoes(item, true)}</AcoesComBotao>}
     </div>
   );
-  const acoes = (item: Item, cartao = false) => padraoCa ? menuDaLinha(item) : contaAzul ? acoesContaAzul(item, cartao) : def.acoesComNome && !cartao ? acoesComNome(item) : situacaoForaDaLinha ? acoesComMenu(item, cartao) : (
+  const acoes = (item: Item, cartao = false) => padraoCa ? menuDaLinha(item) : def.acoesComNome && !cartao ? acoesComNome(item) : contaAzul ? acoesContaAzul(item, cartao) : situacaoForaDaLinha ? acoesComMenu(item, cartao) : (
     <AcoesLinha rotulo={item.nome}>
       {acoesLinha?.(item, () => void carregar())}
       {podeCad("editar") && (
@@ -513,7 +513,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   const podeEditarNaLista = contaAzul && !!def.editarNaLista && podeCad("editar");
   const mudadas = Object.entries(edicao ?? {}).flatMap(([id, campos]) => {
     const item = itens.find((x) => x.id === id);
-    const novos = Object.entries(campos).filter(([k, v]) => item && v !== valorDaCelula(def.campos.find((x) => x.key === k)!, item[k]));
+    const novos = Object.entries(campos).filter(([k, v]) => item && v !== valorParaForm(def.campos.find((x) => x.key === k)!, item[k]));
     return item && novos.length ? [{ id, corpo: Object.fromEntries(novos), item }] : [];
   });
   const sairDaEdicao = () => { setEdicao(null); setErrosEdicao({}); };
@@ -565,7 +565,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     if (!campo) return filhos.has(item.id) && i === 0 ? <span className="pl-7">{valorLido(col, item, i)}</span> : valor(col, item, i);
     return (
       <span className="block">
-        <Input value={edicao![item.id]?.[campo.key] ?? valorDaCelula(campo, item[campo.key])} disabled={salvandoEdicao} aria-label={`${campo.label} de ${item.nome}`} data-editar-celula={`${item.id}:${campo.key}`}
+        <Input value={edicao![item.id]?.[campo.key] ?? valorParaForm(campo, item[campo.key])} disabled={salvandoEdicao} aria-label={`${campo.label} de ${item.nome}`} data-editar-celula={`${item.id}:${campo.key}`}
           inputMode={campo.tipo === "moeda" ? "decimal" : undefined} placeholder={col.formato === "codigo" && item[col.key] != null ? String(item[col.key]) : campo.tipo === "moeda" ? "0,00" : undefined}
           className={cn("h-8 px-2 text-sm", campo.tipo === "moeda" && "text-right")}
           onChange={(e) => setEdicao((x) => ({ ...x, [item.id]: { ...x?.[item.id], [campo.key]: e.target.value } }))} />
@@ -711,7 +711,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                           {colunasDef.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
                         </div>
                       )}
-                      {!item.ativo && !temColunaSituacao && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">{def.feminino ? "Inativa" : "Inativo"}</span>}
+                      {!item.ativo && !temColunaSituacao && !def.situacaoSempre && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">{def.feminino ? "Inativa" : "Inativo"}</span>}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
                         {colunasDef.slice(nTitulo).map((col, i) => !col.oculta && (
                           <div key={col.key} className="contents">
@@ -720,6 +720,13 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                             <dd className={cn("text-ink min-w-0", col.key === "documento" ? "[overflow-wrap:anywhere]" : "truncate")} data-cartao-valor={col.key}>{valor(col, item, i + nTitulo)}</dd>
                           </div>
                         ))}
+                        {/* A Situação que no computador é coluna sempre (locais de estoque) */}
+                        {def.situacaoSempre && !temColunaSituacao && (
+                          <div className="contents">
+                            <dt className="text-ink-subtle">{def.tituloSituacao ?? "Situação"}</dt>
+                            <dd className="text-ink min-w-0" data-cartao-valor="situacao">{`${item.ativo ? "Ativ" : "Inativ"}${def.feminino ? "a" : "o"}`}</dd>
+                          </div>
+                        )}
                       </dl>
                     </div>
                     <div className="absolute top-2 right-2">{acoes(item, true)}</div>
@@ -746,7 +753,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                 ...((aba === "todos" || contaAzul || def.situacaoSempre) && !colunasDef.some((c) => c.label === "Situação") ? [{ id: "situacao", titulo: def.tituloSituacao ?? "Situação", largura: 96 }] : []),
                 // Presa à direita: numa gaveta estreita (Configurações › Produtos) a tabela rola e as ações sumiam depois da última coluna
                 contaAzul || (situacaoForaDaLinha && !def.acoesComNome && !padraoCa)
-                  ? { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: contaAzul || !acoesLinha ? 124 : 156, alinhar: "direita" as const, classe: "py-0.5" }
+                  ? { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: def.acoesComNome ? 184 : contaAzul || !acoesLinha ? 124 : 156, alinhar: "direita" as const, classe: "py-0.5" }
                   : { id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: def.acoesComNome ? 184 : larguraAcoes, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" },
               ]}
               linhas={itens.map((item) => ({
@@ -1171,8 +1178,9 @@ export function FormularioCadastro({
     const corpo = Object.fromEntries(def.campos
       .filter((c) => !escondido(c) && (!item || form[c.key] !== valorParaForm(c, item[c.key])))
       .map((c) => [c.key, form[c.key]]));
-    // O que as seções próprias põem no formulário fora dos campos (formato, quantidade inicial, metros do kit)
-    for (const [k, v] of Object.entries(form)) if (!chaves.has(k) && (item || v !== "")) corpo[k] = v;
+    // O que as seções próprias põem no formulário fora dos campos (formato, quantidade inicial, metros do kit). Com "_",
+    // só conta como mudança na tela: a seção grava por conta própria (aposCriar)
+    for (const [k, v] of Object.entries(form)) if (!chaves.has(k) && !k.startsWith("_") && (item || v !== "")) corpo[k] = v;
     // O interruptor de situação: só vai quando mudou, e como a rota espera
     if ("ativo" in corpo) { if (item && corpo.ativo !== String(item.ativo)) (corpo as Record<string, unknown>).ativo = corpo.ativo === "true"; else delete corpo.ativo; }
     if (item && !Object.keys(corpo).length) { onFechar(); return; }

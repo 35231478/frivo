@@ -11,6 +11,8 @@ const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/financeiro/contas-financeiras", useSearchParams: () => new URLSearchParams() }));
 const avisos = vi.hoisted(() => ({ toast: vi.fn(), confirmar: vi.fn(async () => true) }));
 vi.mock("@/components/ui/avisos", () => avisos);
+/** A mensagem da última pergunta */
+const perguntou = () => String((avisos.confirmar.mock.lastCall as unknown as [{ mensagem: string }])[0].mensagem);
 
 let root: Root, el: HTMLElement, situacao: Record<string, unknown>;
 let pedidos: { url: string; metodo: string; corpo: any }[] = [];
@@ -70,6 +72,11 @@ describe("204: excluir a conta com lançamentos", () => {
     situacao = { semUso: true, saldo: 0, tipo: null, bloqueio: null, emAberto: VAZIO };
     expect((await abrir()).fim).toBe("excluida");
     expect(pedidos.map((p) => p.metodo)).toEqual(["DELETE"]);
+    expect(perguntou()).not.toContain("saldo");
+    // Só com o saldo inicial: a pergunta diz quanto deixa de contar
+    situacao = { semUso: true, saldo: 500, tipo: null, bloqueio: null, emAberto: VAZIO };
+    await abrir();
+    expect(perguntou().replace(/\s/g, " ")).toContain("O saldo de R$ 500,00 deixa de contar nos totais.");
     pedidos = [];
     situacao = { semUso: false, saldo: 0, tipo: "CORRENTE", bloqueio: "Desligue “Emite boleto” antes.", emAberto: VAZIO };
     expect((await abrir()).fim).toBeNull();

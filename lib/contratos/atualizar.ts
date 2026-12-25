@@ -2,7 +2,8 @@
  * "Atualizar contratos" (pedido do Edione, 23/12, como no Conta Azul): renovar por mais meses e aplicar o reajuste anual
  * dos contratos escolhidos, numa janela só. Regras puras: o que muda em cada um e por que os outros ficam como estão.
  */
-import { textoCompetencia, type SugestaoReajuste } from "@/lib/contratos/reajuste";
+import { textoCompetencia, textoIndice, valorNovoDe, type Competencia, type SugestaoReajuste } from "@/lib/contratos/reajuste";
+import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
 import { fimMaisMeses } from "@/lib/contratos/renovacao";
 
 export interface ContratoEscolhido { id: string; numero: string; cliente: string }
@@ -38,22 +39,49 @@ export function separarParaAtualizar(escolhidos: readonly ContratoEscolhido[], a
 /** Seleção máxima da janela: os contratos vão um a um, e cada um recalcula as previsões */
 export const MAX_ATUALIZAR = 100;
 
-export interface VigenciaDoContrato { contratoId: string; numero: string; cliente: string; fim: string | null; renovavel: boolean }
+/** O que o percentual informado na janela encontra no contrato: a base da conta e o que impede (o servidor confere de novo) */
+export interface BaseDoPercentual {
+  valorMensal: number; itens: readonly ItemContrato[]; desconto: DescontoContrato;
+  /** O índice combinado no reajuste anual, quando há */
+  indice: string | null;
+  /** O aniversário em aberto (ou no mês que vem) que este percentual decide; null = reajuste avulso */
+  aniversario: Competencia | null;
+  /** TERMINA e INATIVO se resolvem quando o contrato renova junto */
+  impede: "SEM_VALOR" | "ACEITE" | "INATIVO" | "TERMINA" | null;
+}
+export interface PercentualInformado { indice: string; percentual: number }
+export interface VigenciaDoContrato { contratoId: string; numero: string; cliente: string; fim: string | null; renovavel: boolean; base?: BaseDoPercentual }
 export interface LinhaPlano {
   contrato: ContratoEscolhido;
   /** Vai renovar: do fim de agora ao novo */
   renovacao: { fim: string; fimNovo: string } | null;
   reajuste: ReajusteAberto | null;
+  /** Vai reajustar com o percentual informado na janela, no lugar do previsto */
+  informado: (PercentualInformado & { valorAtual: number; valorNovo: number; aniversario: Competencia | null }) | null;
   /** O que foi pedido e não entra neste contrato (o resto dele muda) */
   aviso: string | null;
 }
 
+const IMPEDE_INFORMADO = {
+  SEM_VALOR: "O contrato está sem valor", ACEITE: "Pede o aceite do cliente: reajuste em Contratos › Reajustes",
+  INATIVO: "Só o contrato ativo se reajusta", TERMINA: IMPEDIMENTO.RENOVACAO,
+} as const;
+
+/** O percentual informado entra neste contrato? null = entra; senão, o motivo */
+function motivoDoInformado(b: BaseDoPercentual | undefined, renovando: boolean): string | null {
+  if (!b) return "Contrato não encontrado. Atualize a página.";
+  if (!b.impede || (renovando && (b.impede === "TERMINA" || b.impede === "INATIVO"))) return null;
+  return IMPEDE_INFORMADO[b.impede];
+}
+
 /**
  * O que "Atualizar contratos" vai fazer com cada escolhido, como no Conta Azul: renovar por mais meses, reajustar ou os
- * dois, cada um com a sua chave. Quem não muda em nada vai para `fora`, com o motivo.
+ * dois, cada um com a sua chave. O reajuste é o anual previsto de cada um ou, com `informado`, o mesmo percentual em
+ * todos (a conta do Renovar contrato). Quem não muda em nada vai para `fora`, com o motivo.
  */
 export function planoDeAtualizacao(escolhidos: readonly ContratoEscolhido[], o: {
   reajustes: readonly ReajusteAberto[]; vigencias: readonly VigenciaDoContrato[]; renovarMeses: number | null; reajustar: boolean;
+  informado?: PercentualInformado | null;
 }): { linhas: LinhaPlano[]; fora: LinhaSemReajuste[] } {
   const reajustes = new Map(o.reajustes.map((r) => [r.contratoId, r])), vigencias = new Map(o.vigencias.map((v) => [v.contratoId, v]));
   const linhas: LinhaPlano[] = [], fora: LinhaSemReajuste[] = [];
@@ -62,17 +90,29 @@ export function planoDeAtualizacao(escolhidos: readonly ContratoEscolhido[], o: 
     const contrato = { id: e.id, numero: e.numero || v?.numero || r?.numero || DE_OUTRA_PAGINA, cliente: e.cliente || v?.cliente || r?.cliente || "" };
     const renova = o.renovarMeses != null && !!v?.renovavel && !!v.fim;
     const semRenovar = o.renovarMeses == null || renova ? null : v && !v.fim ? "Vigência indeterminada: não há o que renovar" : "Só o contrato ativo se renova";
-    const semReajuste = o.reajustar ? motivoDoReajuste(r, renova) : null;
+    const informado = o.reajustar ? o.informado ?? null : null;
+    const semReajuste = !o.reajustar ? null : informado ? motivoDoInformado(v?.base, renova) : motivoDoReajuste(r, renova);
     const reajusta = o.reajustar && !semReajuste;
     if (!renova && !reajusta) { fora.push({ contrato, motivo: semReajuste ?? semRenovar ?? "Nada a atualizar" }); continue; }
     linhas.push({
-      contrato, reajuste: reajusta ? r! : null,
+      contrato, reajuste: reajusta && !informado ? r! : null,
+      informado: reajusta && informado ? { ...informado, valorAtual: v!.base!.valorMensal, valorNovo: valorNovoDe(v!.base!, informado.percentual), aniversario: v!.base!.aniversario } : null,
       renovacao: renova ? { fim: v!.fim!, fimNovo: fimMaisMeses(v!.fim!, o.renovarMeses!) } : null,
       // "Sem reajuste" num contrato que renova é o normal: só o que falta fazer vira aviso
-      aviso: semRenovar ?? (semReajuste && semReajuste !== MOTIVO_SEM_REAJUSTE ? semReajuste : null),
+      aviso: semRenovar ?? (semReajuste && semReajuste !== MOTIVO_SEM_REAJUSTE ? semReajuste : null) ?? (reajusta && informado ? outroIndice(v?.base?.indice, informado.indice) : null),
     });
   }
   return { linhas, fora };
+}
+
+/** Vários contratos com o mesmo índice: quem combinou outro entra, mas a linha avisa */
+const outroIndice = (doContrato: string | null | undefined, escolhido: string) =>
+  doContrato && doContrato !== escolhido && escolhido !== "PERCENTUAL_FIXO" ? `Índice do contrato: ${textoIndice(doContrato)}` : null;
+
+/** O índice que a janela sugere: o dos contratos, quando é um só */
+export function indiceDosContratos(vigencias: readonly VigenciaDoContrato[]): string {
+  const indices = new Set(vigencias.map((v) => v.base?.indice ?? null));
+  return (indices.size === 1 && [...indices][0]) || "PERCENTUAL_FIXO";
 }
 
 /** "3 contratos atualizados. 1 não mudou." */

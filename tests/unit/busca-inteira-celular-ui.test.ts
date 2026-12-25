@@ -28,7 +28,7 @@ describe("busca no celular", () => {
   it("o filtro único ocupa a linha de baixo no celular e volta para o lado da busca no computador", () => {
     const filtro = { id: "tipo", label: "Tipo", params: ["tipo"], render: () => createElement("select") } as any;
     act(() => root.render(createElement(CabecalhoLista, { titulo: "Perfis", atualizarSozinha: false, busca: createElement("input"), maisFiltros: createElement(MaisFiltros, { filtros: [filtro], navegar: () => {} }) })));
-    expect(classes("[data-filtro-unico]")).toEqual(expect.arrayContaining(["w-full", "sm:w-48"]));
+    expect(classes("[data-filtro-unico]")).toEqual(expect.arrayContaining(["w-full", "sm:w-60"]));
     expect([...caixa.querySelector("[data-busca-lista]")!.parentElement!.classList]).toContain("max-sm:flex-wrap");
   });
 });

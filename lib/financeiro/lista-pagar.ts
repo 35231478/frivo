@@ -104,6 +104,7 @@ export function dataDaColunaPagamento(c: LinhaPagamento): { data: string | null;
 
 /** A coluna Resumo do lançamento, igual nas listas de contas, no Extrato e na Competência */
 export const DICA_COLUNA_RESUMO = "A descrição do lançamento, a categoria e o cliente ou fornecedor.";
+export const DICA_COLUNA_ORIGEM = "De onde o lançamento veio: venda, compra ou lançamento financeiro.";
 export const DICA_COLUNA_PAGAMENTO = "Na conta paga, a data do pagamento. Na em aberto, em cinza, a previsão de pagamento ou, sem ela, o vencimento.";
 
 /* ───────── Ordem ───────── */
