@@ -546,7 +546,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
   const coletadas: AssinaturaColetada[] = [];
   const vistas = new Set<string>();
   const add = (a: AssinaturaColetada) => { if (!vistas.has(a.url)) { vistas.add(a.url); coletadas.push(a); } };
-  for (const a of ativs) for (const x of assinaturasDaAtividade(a)) add({ ...x, nome: null, data: null });
+  for (const a of ativs) for (const x of assinaturasDaAtividade(a)) add({ ...x, data: null });
   if (relatorio?.assinaturaUrl) add({ rotulo: "Aprovação do cliente", url: relatorio.assinaturaUrl, nome: relatorio.assinadoPor, data: relatorio.assinadoEm });
 
   const atendimentoDe = (a: Atividade): AtendimentoRelatorio => {
@@ -596,7 +596,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
       } : null,
       adicionais: adicionaisDe([a]),
       geral: { checklist: checklistDosFormularios(formulariosDaAtividade(a), a.titulo), fotos: fotosDosFormularios(formulariosDaAtividade(a)) },
-      assinaturas: assinaturasDaAtividade(a).filter((x) => !vistasDaVisita.has(x.url) && vistasDaVisita.add(x.url)).map((x) => ({ ...x, nome: null, data: null })),
+      assinaturas: assinaturasDaAtividade(a).filter((x) => !vistasDaVisita.has(x.url) && vistasDaVisita.add(x.url)).map((x) => ({ ...x, data: null })),
     }];
   });
 

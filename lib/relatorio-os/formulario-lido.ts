@@ -11,6 +11,7 @@
  * formulários marcados Privado já chegam fora (lib/relatorio-os/privados, na carga): não entram para ninguém.
  */
 import type { FotoRelatorio, GrupoChecklist } from "@/lib/relatorio-os/dados";
+import { desenhoDaAssinatura, nomeDaAssinatura } from "@/lib/formularios/assinatura-resposta";
 import { valorSimNao } from "@/lib/formularios/perguntas";
 import { refFoto } from "@/lib/relatorio-os/foto-link";
 
@@ -64,7 +65,9 @@ export function formulariosDasRespostas(atividadeId: string, respostas: Resposta
 const ehImagem = (url: string | null) => !!url && /^data:image\//.test(url);
 /** Campo de foto (ou um arquivo de imagem num campo que não é assinatura) */
 export const campoEhFoto = (c: CampoLido) => !!c.arquivoUrl && (c.tipo === "FOTO" || (c.tipo !== "ASSINATURA" && ehImagem(c.arquivoUrl)));
-export const campoEhAssinatura = (c: CampoLido) => c.tipo === "ASSINATURA" && !!c.arquivoUrl;
+const daAssinatura = (c: CampoLido) => ({ resposta: c.valor, arquivoUrl: c.arquivoUrl });
+/** A assinatura desenhada; a resposta antiga, só com o nome, entra como texto na lista de perguntas */
+export const campoEhAssinatura = (c: CampoLido) => c.tipo === "ASSINATURA" && !!desenhoDaAssinatura(daAssinatura(c));
 
 /** Valor da resposta para leitura humana: Sim/Não/Atenção, data dd/mm/aaaa, lista "a, b". */
 export function valorResposta(tipo: string, resposta: string | null): string {
@@ -82,7 +85,7 @@ export function valorResposta(tipo: string, resposta: string | null): string {
 export function checklistDosFormularios(formularios: FormularioLido[], atividade: string): GrupoChecklist[] {
   const grupos = new Map<string, { formulario: string; atividade: string; campos: CampoLido[] }>();
   for (const f of formularios) for (const c of f.campos) {
-    if (campoEhFoto(c) || c.tipo === "FOTO" || c.tipo === "ASSINATURA" || !(c.valor ?? "").trim()) continue;
+    if (campoEhFoto(c) || c.tipo === "FOTO" || campoEhAssinatura(c) || !(c.valor ?? "").trim()) continue;
     const g = grupos.get(f.nome) ?? { formulario: f.nome, atividade, campos: [] };
     g.campos.push(c);
     grupos.set(f.nome, g);
@@ -98,6 +101,6 @@ export function checklistDosFormularios(formularios: FormularioLido[], atividade
 export const fotosDosFormularios = (formularios: FormularioLido[]): FotoRelatorio[] =>
   formularios.flatMap((f) => f.campos.filter(campoEhFoto).map((c) => ({ url: c.arquivoUrl!, legenda: c.rotulo, ...(c.ref && { ref: c.ref }) })));
 
-/** As assinaturas colhidas nos formulários (rótulo = nome do campo) */
+/** As assinaturas colhidas nos formulários (rótulo = nome do campo), com o nome de quem assinou quando informado */
 export const assinaturasDosFormularios = (formularios: FormularioLido[]) =>
-  formularios.flatMap((f) => f.campos.filter(campoEhAssinatura).map((c) => ({ rotulo: c.rotulo, url: c.arquivoUrl! })));
+  formularios.flatMap((f) => f.campos.filter(campoEhAssinatura).map((c) => ({ rotulo: c.rotulo, url: c.arquivoUrl!, nome: nomeDaAssinatura(daAssinatura(c)) })));

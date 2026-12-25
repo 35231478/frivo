@@ -35,6 +35,7 @@ import { UnidadeExternaLigacao } from "@/components/equipamentos/unidade-externa
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { ehUnidadeInterna } from "@/lib/equipamento/alteracoes-campo";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
+import { desenhoDaAssinatura } from "@/lib/formularios/assinatura-resposta";
 import { miniaturaDaFoto } from "@/lib/arquivos/miniatura-url";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -685,6 +686,10 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
 }
 
 function renderValor(c: any) {
+  if (c.tipo === "ASSINATURA" && desenhoDaAssinatura(c)) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={c.arquivoUrl} alt={c.label} className="h-14 max-w-[10rem] rounded-lg object-contain border border-surface-border bg-white inline-block" />;
+  }
   if (c.tipo === "FOTO") {
     return c.arquivoUrl
       // eslint-disable-next-line @next/next/no-img-element

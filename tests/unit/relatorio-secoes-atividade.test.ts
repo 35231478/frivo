@@ -60,7 +60,7 @@ describe("FormularioLido: o relatório lê o formulário por uma interface", () 
       { label: "Pressão de sucção", tipo: "NUMERO", valor: "12" }, // o número como a empresa escreveu, sem unidade inventada
     ] }]);
     expect(fotosDosFormularios(formulariosDasRespostas("a1", respostas, "ra"))).toEqual([{ url: IMG("FOTO"), legenda: "Foto do quadro", ref: "ra:r3" }]);
-    expect(assinaturasDosFormularios(formulariosDasRespostas("a1", respostas, "ra"))).toEqual([{ rotulo: "Assinatura do responsável", url: IMG("ASS") }]);
+    expect(assinaturasDosFormularios(formulariosDasRespostas("a1", respostas, "ra"))).toEqual([{ rotulo: "Assinatura do responsável", url: IMG("ASS"), nome: null }]);
   });
 
   it("o modelo novo só precisa entregar FormularioLido: o relatório funciona igual", () => {
