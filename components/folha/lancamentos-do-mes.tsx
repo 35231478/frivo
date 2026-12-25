@@ -143,7 +143,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, competen
   return (
     <div className="space-y-4" data-lancamentos-do-mes={colaboradorId}>
       <p className="flex items-center gap-1 text-sm text-ink-muted">
-        <span>Folha de <strong className="text-ink">{rotuloCompetencia(estado.competencia, true)}</strong> · {nome}</span>
+        {competencia ? <strong className="font-semibold text-ink">Lançamentos</strong> : <span>Folha de <strong className="text-ink">{rotuloCompetencia(estado.competencia, true)}</strong> · {nome}</span>}
         <Dica rotulo="Lançamentos do mês" texto="Hora extra e bônus entram na remuneração, com encargos. O desconto reduz o custo do mês." />
       </p>
 

@@ -264,7 +264,7 @@ export function FolhaColaborador({ colaboradorId, rodape }: { colaboradorId: str
               ))}
               {e.itensFixos.length < MAX_ITENS_FIXOS && (
                 <button type="button" onClick={() => set("itensFixos", [...e.itensFixos, { id: null, nome: "", valor: "", categoriaId: "", comEncargos: false }])}
-                  className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline" data-novo-item-fixo><Plus className="h-4 w-4" aria-hidden /> Item fixo</button>
+                  className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline" data-novo-item-fixo><Plus className="h-4 w-4" aria-hidden /> Adicionar item fixo</button>
               )}
             </div>
           </FormSection>

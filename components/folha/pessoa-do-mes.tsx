@@ -55,6 +55,9 @@ export function PessoaNoMes({ pessoa: p, competencia, aberto, podeVale, aoVale, 
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
+  // O foco começa no título, e não no "Pago em": uma seta do teclado ali já gravaria outra forma
+  const titulo = useCallback((h: HTMLHeadingElement | null) => h?.focus({ preventScroll: true }), []);
+
   const f = p.foto;
   const fixos = aberto ? p.itensFixos : (f.fixos ?? []).map((x, i) => ({ id: String(i), nome: x.nome, valor: x.valor, fora: false }));
   return (
@@ -62,7 +65,7 @@ export function PessoaNoMes({ pessoa: p, competencia, aberto, podeVale, aoVale, 
       <div className="space-y-6" data-pessoa-do-mes={p.id}>
         <section>
           <div className="mb-1 flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold text-ink first-letter:uppercase">{rotuloCompetencia(competencia, true)}</h3>
+            <h3 ref={titulo} tabIndex={-1} className="text-sm font-semibold text-ink outline-none first-letter:uppercase">{rotuloCompetencia(competencia, true)}</h3>
             <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${p.id}`} className={BOTAO} data-abrir-ficha>Dados da folha</Link>
           </div>
           <ul className="divide-y divide-surface-border border-y border-surface-border" data-composicao>
