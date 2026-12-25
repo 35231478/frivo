@@ -34,7 +34,7 @@ const TITULO = "text-base font-semibold text-ink";
 const SECUNDARIO = "w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target";
 
 export function FolhaAntesDeConcluir({
-  antes, incompletos, semEquipamento, naoAtendidos, regraFotos, salasSemFoto, qrDe, onIr, onMateriais, onSeguir, onVoltar, onMarcarNaoAtendidos,
+  antes, incompletos, semEquipamento, formularios, naoAtendidos, regraFotos, salasSemFoto, qrDe, onIr, onMateriais, onSeguir, onVoltar, onMarcarNaoAtendidos,
 }: {
   /** As contas da folha (lib/tecnico/faltam-ao-concluir) */
   antes: AntesDeConcluir;
@@ -42,6 +42,8 @@ export function FolhaAntesDeConcluir({
   incompletos: readonly CartaoDaPendencia[];
   /** A trava sem equipamento (o que fazer e a justificativa), montada pelo Concluir; null = não trava */
   semEquipamento: ReactNode;
+  /** Os formulários do tipo de OS que faltam (os cartões, com o atalho), montados pelo Concluir */
+  formularios?: ReactNode;
   /** Os a fazer (lib/tecnico/faltam-ao-concluir › pendentesAoConcluir), na ordem da lista */
   naoAtendidos: readonly EquipamentoTela[];
   regraFotos: FotosMinimas | null;
@@ -67,11 +69,12 @@ export function FolhaAntesDeConcluir({
   };
   return (
     <div className="space-y-5" data-antes-de-concluir>
-      {(incompletos.length > 0 || semEquipamento) && (
+      {(incompletos.length > 0 || semEquipamento || formularios) && (
         <div className="space-y-3" data-pendencias>
           {/* g2-40: um título que diz o que é, em texto escuro (vermelho é erro; aqui é o que falta fazer) */}
           <p className={TITULO} data-titulo-pendencias>{TITULO_FALTA_PARA_CONCLUIR}</p>
-          {semEquipamento ?? (
+          {formularios}
+          {semEquipamento ?? (incompletos.length > 0 && (
             // Item 17: os mesmos cartões por bloco da lista da OS; o que falta em cada um, embaixo da linha curta
             <ListaPorBloco itens={incompletos} noModal>
               {({ equipamento, p, e }) => (
@@ -85,7 +88,7 @@ export function FolhaAntesDeConcluir({
                   )} />
               )}
             </ListaPorBloco>
-          )}
+          ))}
         </div>
       )}
       {naoAtendidos.length > 0 && (

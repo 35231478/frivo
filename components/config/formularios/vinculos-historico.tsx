@@ -2,18 +2,21 @@
 
 /**
  * Formulários, modelo único (passo 4): as abas Vínculos e Histórico da gaveta, no padrão do Field.
- *  - Vínculos: os tipos de equipamento que pedem o formulário, com o tipo de OS e a obrigatoriedade ao concluir e ao
+ *  - Vínculos: os tipos de OS (uma vez por atividade, vinculos-tipo-os.tsx) e os tipos de equipamento que pedem o formulário, com o tipo de OS e a obrigatoriedade ao concluir e ao
  *    impedir. Grava no vínculo que o app do técnico já lê (tipo de equipamento × tipo de OS).
  *  - Histórico: as alterações do formulário por data, com antes e depois; e os preenchimentos feitos nas OS.
  */
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Boxes, Code2, ExternalLink, Info, Loader2, Minus, Plus } from "lucide-react";
+import { Boxes, ClipboardList, Code2, ExternalLink, Info, Loader2, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { erroDaResposta } from "@/components/config/permissao-config";
+import { Interruptor } from "@/components/config/formularios/interruptor-vinculo";
+import { VinculosTipoOs } from "@/components/config/formularios/vinculos-tipo-os";
+import type { VinculoTipoOsTela } from "@/lib/formularios/vinculo-tipo-os";
 import { cn, formatarData } from "@/lib/utils";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
@@ -43,10 +46,18 @@ interface Tipo { id: string; nome: string; ativo?: boolean }
 /** "Obrigatório ao impedir" saiu da tela (24/12): nem o app nem o servidor cobravam o formulário na pausa. A coluna e a API ficam */
 type Flag = "obrigatorioConcluir";
 
-const AVISO_VINCULOS = "O formulário aparece na atividade da OS do tipo escolhido, para cada equipamento do tipo vinculado.";
+type Alvo = "TIPO_OS" | "TIPO_EQUIPAMENTO";
+const AVISO_VINCULOS: Record<Alvo, string> = {
+  TIPO_OS: "O formulário aparece uma vez em cada atividade do tipo de OS vinculado, sem depender de equipamento.",
+  TIPO_EQUIPAMENTO: "O formulário aparece na atividade da OS do tipo escolhido, para cada equipamento do tipo vinculado.",
+};
 
 export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; podeGerenciar: boolean }) {
   const [vinculos, setVinculos] = useState<Vinculo[] | null>(null);
+  const [doTipoOs, setDoTipoOs] = useState<VinculoTipoOsTela[]>([]);
+  // Abre no que já tem vínculo; sem nenhum, nos tipos de OS
+  const [escolhido, setEscolhido] = useState<Alvo | null>(null);
+  const [novoTipoOs, setNovoTipoOs] = useState(false);
   const [tiposEq, setTiposEq] = useState<Tipo[]>([]);
   const [tiposOs, setTiposOs] = useState<Tipo[]>([]);
   const [erro, setErro] = useState("");
@@ -61,8 +72,9 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
       lerLista<Vinculo>(`/api/formularios/${formId}/vinculos`, "Não foi possível carregar os vínculos. Tente de novo."),
       lerLista<Tipo>("/api/tipos-equipamento", "Não foi possível carregar os tipos de equipamento. Tente de novo."),
       lerLista<Tipo>("/api/tipos-os", "Não foi possível carregar os tipos de OS. Tente de novo."),
+      lerLista<VinculoTipoOsTela>(`/api/formularios/${formId}/tipos-os`, "Não foi possível carregar os vínculos. Tente de novo."),
     ])
-      .then(([v, te, to]) => { if (!cancelado) { setVinculos(v); setTiposEq(te); setTiposOs(to); } })
+      .then(([v, te, to, vo]) => { if (!cancelado) { setVinculos(v); setDoTipoOs(vo); setTiposEq(te); setTiposOs(to); } })
       .catch((e: Error) => { if (!cancelado) setErro(e.message); });
     return () => { cancelado = true; };
   }, [formId, tentativa]);
@@ -129,25 +141,35 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     toast("Tipo de equipamento vinculado.");
   }
 
+  const alvo: Alvo = escolhido ?? (vinculos.length && !doTipoOs.length ? "TIPO_EQUIPAMENTO" : "TIPO_OS");
+  const incluindo = alvo === "TIPO_OS" ? novoTipoOs : !!novo;
   const todos = (flag: Flag) => vinculos.length > 0 && vinculos.every((v) => v[flag]);
 
   return (
     <div className="space-y-3" data-vinculos-formulario>
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-acento bg-primary-50 px-3 py-1 text-sm font-medium text-primary-700" data-chip-vinculos="TIPO_EQUIPAMENTO">
-          <Boxes className="w-4 h-4" aria-hidden /> Tipos de equipamentos ({vinculos.length})
-        </span>
-        {podeGerenciar && !novo && (
-          <Button type="button" variant="secondary" size="sm" className="ml-auto" onClick={() => setNovo({ tipoEquipamentoId: "", tipoOsId: "" })} data-vincular-tipo>
+        {([["TIPO_OS", "Tipos de OS", ClipboardList, doTipoOs.length], ["TIPO_EQUIPAMENTO", "Tipos de equipamentos", Boxes, vinculos.length]] as const).map(([id, rotulo, Icone, n]) => (
+          <button key={id} type="button" aria-pressed={alvo === id} onClick={() => setEscolhido(id)} data-chip-vinculos={id}
+            className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 max-sm:min-h-11 text-sm font-medium",
+              alvo === id ? "border-acento bg-primary-50 text-primary-700" : "border-surface-border bg-white text-ink-muted hover:text-ink")}>
+            <Icone className="w-4 h-4" aria-hidden /> {rotulo} ({n})
+          </button>
+        ))}
+        {podeGerenciar && !incluindo && (
+          <Button type="button" variant="secondary" size="sm" className="ml-auto" onClick={() => (alvo === "TIPO_OS" ? setNovoTipoOs(true) : setNovo({ tipoEquipamentoId: "", tipoOsId: "" }))} data-vincular-tipo>
             <Plus className="w-4 h-4" aria-hidden /> Vincular tipo
           </Button>
         )}
       </div>
       <p className="flex items-start gap-2 rounded-lg bg-primary-50/60 px-3 py-2 text-sm text-ink" data-aviso-vinculos>
-        <Info className="w-4 h-4 mt-0.5 shrink-0 text-acento" aria-hidden /> {AVISO_VINCULOS}
+        <Info className="w-4 h-4 mt-0.5 shrink-0 text-acento" aria-hidden /> {AVISO_VINCULOS[alvo]}
       </p>
 
-      {novo && (
+      {alvo === "TIPO_OS" && (
+        <VinculosTipoOs formId={formId} podeGerenciar={podeGerenciar} vinculos={doTipoOs} onMudar={setDoTipoOs} tiposOs={tiposOs} incluindo={novoTipoOs} onIncluir={setNovoTipoOs} />
+      )}
+
+      {alvo === "TIPO_EQUIPAMENTO" && novo && (
         <div className="rounded-lg border border-surface-border p-3 space-y-2" data-novo-vinculo>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="block space-y-1">
@@ -172,7 +194,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
         </div>
       )}
 
-      {vinculos.length === 0 ? (
+      {alvo === "TIPO_EQUIPAMENTO" && (vinculos.length === 0 ? (
         <PrimeiraVez compacto icone={Boxes} frase="Nenhum tipo de equipamento vinculado." data-sem-vinculos />
       ) : (
         <>
@@ -224,18 +246,8 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
             ))}
           </ul>
         </>
-      )}
+      ))}
     </div>
-  );
-}
-
-/** Interruptor sem rótulo visível (a coluna da tabela já diz o que é) */
-function Interruptor({ checked, disabled, onChange, rotulo, dado }: { checked: boolean; disabled: boolean; onChange: (v: boolean) => void; rotulo: string; dado: Flag }) {
-  return (
-    <label className={cn("inline-flex items-center cursor-pointer select-none", disabled && "opacity-50 cursor-not-allowed")}>
-      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={rotulo} data-flag-vinculo={dado} className="peer sr-only" />
-      <span aria-hidden className="relative w-8 h-[18px] rounded-full bg-surface-border transition-colors peer-checked:bg-acento peer-focus-visible:ring-2 peer-focus-visible:ring-acento/40 after:absolute after:top-[2px] after:left-[2px] after:w-[14px] after:h-[14px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[14px]" />
-    </label>
   );
 }
 

@@ -100,7 +100,7 @@ export function pendentesAgrupados(aEnviar: readonly OperacaoFila[], osDe: Recor
 export const ROTULO_SEM_NOME = "Gravação";
 export const ROTULO_OPERACAO: Record<string, string> = {
   iniciar: "Atividade iniciada", visualizada: "Atividade aberta", avisoCliente: "A caminho / Cheguei", cadastrarEquipamento: "Equipamento cadastrado", resposta: "Resposta do checklist", audio: "Observação em áudio", tudoOk: "Tudo normal",
-  foto: "Foto", fotoRemover: "Foto retirada", fotoMomento: "Foto movida entre Antes e Depois", iniciarLimpeza: "Início da limpeza", equipamento: "Equipamento feito ou observação", situacaoEquipamento: "Situação do equipamento", audioSituacao: "Áudio da situação", formulario: "Formulário",
+  foto: "Foto", fotoRemover: "Foto retirada", fotoMomento: "Foto movida entre Antes e Depois", iniciarLimpeza: "Início da limpeza", equipamento: "Equipamento feito ou observação", situacaoEquipamento: "Situação do equipamento", audioSituacao: "Áudio da situação", formulario: "Formulário", formularioAtividade: "Formulário da atividade",
   vincular: "Equipamento vinculado", scan: "Etiqueta lida", adicional: "Serviço extra", adicionalRemover: "Serviço extra retirado",
   adicionalFoto: "Foto do serviço extra", adicionalFotoRemover: "Foto do serviço extra retirada",
   fotoOs: "Foto da atividade", fotoOsRemover: "Foto da atividade retirada", fotoOsClassificar: "Classificação das fotos da atividade", fotoOsLegenda: "Legenda da foto da atividade", concluir: "Conclusão da atividade",

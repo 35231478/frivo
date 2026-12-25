@@ -21,7 +21,9 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { opsDoRecado } from "@/lib/tecnico/continuidade";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
-import { useTecnico } from "@/components/tecnico/contexto";
+import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { CartaoFormulario } from "@/components/tecnico/formulario-atividade";
+import { faltamParaImpedir } from "@/lib/tecnico/formularios-atividade";
 import { MOTIVO_OFICINA, MOTIVOS_PADRAO, OBSERVACAO_MAX, duracaoCurta, problemaDaPausa, type MotivoPausaTela } from "@/lib/pausas/regras";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { useAgora } from "@/lib/tecnico/use-agora-certa";
@@ -88,6 +90,7 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
   const p = x.pausa;
   if (!p) return null;
   const atividadeId = x.atividade.id;
+  const faltam = faltamParaImpedir(x);
   // Item 15 (A26): encerrar pede, antes, o "Recado para a próxima equipe" (opcional), que vai na fila junto
   async function encerrar(recado: string) {
     setPerguntando(false);
@@ -120,7 +123,19 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
           <XCircle className="w-4 h-4" aria-hidden /> {ROTULO_ENCERRAR_SEM_CONCLUIR}
         </button>
       )}
-      {perguntando && <ModalEncerrarVisita atividadeId={atividadeId} motivo={p.motivo} onFechar={() => setPerguntando(false)} onEncerrar={(recado) => void encerrar(recado)} />}
+      {/* O formulário do tipo de OS obrigatório ao encerrar sem concluir: responde antes (o servidor confere de novo) */}
+      {perguntando && faltam.length > 0 && (
+        <Modal aberto folha titulo="Antes de encerrar" onFechar={() => setPerguntando(false)}>
+          <div className="space-y-3" data-falta-para-encerrar={faltam.length}>
+            {faltam.map((p) => {
+              const f = x.formulariosAtividade?.find((q) => q.id === p.formularioId);
+              return f && <CartaoFormulario key={f.id} f={f} falta={p} onClick={() => { setPerguntando(false); irPara({ ver: "os", a: atividadeId, f: f.id }); }} />;
+            })}
+            <button type="button" onClick={() => setPerguntando(false)} className="w-full rounded-card border border-surface-border bg-white py-3 font-semibold text-ink touch-target">Voltar</button>
+          </div>
+        </Modal>
+      )}
+      {perguntando && !faltam.length && <ModalEncerrarVisita atividadeId={atividadeId} motivo={p.motivo} onFechar={() => setPerguntando(false)} onEncerrar={(recado) => void encerrar(recado)} />}
     </section>
   );
 }

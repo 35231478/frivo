@@ -13,7 +13,8 @@
  */
 // Fotos do veículo pelo app ("Pedir fotos ao responsável"): as fotos do veículo também não esperam nada — não são de
 // OS nenhuma, e uma recusa sem OS anterior (ex.: uma gravação inválida) não pode segurá-las no aparelho
-export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario", "fotosVeiculo"]);
+// O formulário do tipo de OS também: é ele que destrava o encerramento ou a conclusão recusada por falta dele
+export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario", "fotosVeiculo", "formularioAtividade"]);
 // B5 (auditoria 05/12): o LANÇAMENTO da despesa também — recusado (ex.: o escritório desligou despesas ou passou a exigir
 // a foto enquanto o técnico estava sem sinal), ele segurava o "Concluir" da OS e, fora de OS, as despesas seguintes
 // N6: o "desfazer cadastro" recusado (ex.: o escritório já mexeu no equipamento) também: o equipamento só fica na OS
@@ -67,7 +68,7 @@ export const STATUS_JA_CONCLUIDA = 410;
  * já tinha gravado nesta atividade (lib/execucao/contexto) e nunca troca a resposta de outra pessoa (lib/tecnico/sync).
  */
 export const STATUS_TECNICO_TROCADO = 423;
-export const ENTRAM_DEPOIS_DA_TROCA: ReadonlySet<string> = new Set(["foto", "fotoMomento", "fotoOs", "resposta", "tudoOk", "audio", "formulario", "situacaoEquipamento", "iniciarLimpeza"]);
+export const ENTRAM_DEPOIS_DA_TROCA: ReadonlySet<string> = new Set(["foto", "fotoMomento", "fotoOs", "resposta", "tudoOk", "audio", "formulario", "formularioAtividade", "situacaoEquipamento", "iniciarLimpeza"]);
 /**
  * Uma semana de rua (24/12) — N9 com a mesma lista da troca. Dupla nos chillers, o João sem sinal: a Maria concluiu e o
  * "Tudo normal" dele (o checklist inteiro num toque), a situação e o início do serviço voltavam recusados, enquanto a foto

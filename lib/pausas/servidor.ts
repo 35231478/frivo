@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { travaDosFormularios } from "@/lib/formularios/tipo-os-server";
 import {
   MOTIVOS_PADRAO, MSG_JA_PAUSADA, MSG_JA_RETOMADA, MSG_NAO_EM_ANDAMENTO, MSG_NAO_PAUSADA, MSG_SO_IMPEDIMENTO, MSG_TEXTO_OBRIGATORIO,
   textoNaoConcluida, type MotivoPausaTela, type TipoMotivo,
@@ -128,6 +129,9 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
     return p ? erro(409, MSG_SO_IMPEDIMENTO) : erro(404, MSG_NAO_PAUSADA);
   }
   if (!p.impedimento) return erro(409, MSG_SO_IMPEDIMENTO);
+  // O formulário do tipo de OS obrigatório ao impedir (o app cobra antes; aqui, de novo)
+  const semFormulario = await travaDosFormularios(ctx.empresaId, ctx.atividade.id, "impedir");
+  if (semFormulario) return erro(422, semFormulario);
   const fim = new Date(Math.max(momentoDaConclusao(relogio).getTime(), p.inicio.getTime()));
   const texto = textoNaoConcluida(p.motivo, d.observacao);
   const feito = await prisma.$transaction(async (tx) => {

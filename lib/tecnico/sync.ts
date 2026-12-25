@@ -18,7 +18,7 @@ import { conclusaoExigeResumo } from "@/lib/tecnico/config-app-server";
 import {
   adicionalSchema, adicionarFoto, adicionarFotoOs, classificarFotosOs, classificarFotosOsSchema, concluirAtividade, fotoOsSchema, removerFotoOs, concluirSchema, equipamentoSchema, formularioSchema, fotoAdicional, fotoAdicionalSchema, fotoSchema,
   gravarAudio, iniciarAtividade, registrarVisualizacao, marcarEquipamento, removerAdicional, removerFoto, removerFotoAdicional, respostaSchema, responderItem,
-  responderFormulario, salvarAdicional, tudoOk, vincularEquipamentos, vincularPorQr, type ResultadoAcao,
+  responderFormulario, responderFormularioDaAtividade, salvarAdicional, tudoOk, vincularEquipamentos, vincularPorQr, type ResultadoAcao,
 } from "@/lib/execucao/acoes";
 
 import { cadastroEquipamentoSchema } from "@/lib/tecnico/cadastro-equipamento";
@@ -118,6 +118,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // Item 9 (A33): o áudio do "O que está acontecendo" da situação (null tira) — o mesmo áudio do checklist
   z.object({ ...base, tipo: z.literal("audioSituacao"), equipamentoId: id, dataUrl: z.string().min(30).nullable() }).strict(),
   z.object({ ...base, tipo: z.literal("formulario"), equipamentoId: id, dados: formularioSchema }).strict(),
+  // O formulário do tipo de OS: uma vez por atividade, sem equipamento
+  z.object({ ...base, tipo: z.literal("formularioAtividade"), dados: formularioSchema }).strict(),
   // `origem: "qr"`: incluído pelo QR lido no Meu dia (o técnico confirmou) — fica no histórico da OS
   // A26: `refazer`, os que entram de novo de propósito (já atendidos em outra atividade da OS: "Atender de novo")
   z.object({ ...base, tipo: z.literal("vincular"), equipamentoIds: z.array(id).min(1).max(200), origem: z.literal("qr").optional(), refazer: z.array(id).max(200).optional() }).strict(),
@@ -252,7 +254,7 @@ export const MSG_ASSINATURA_NAO_E_DE_OS = "A assinatura do colaborador não é d
 const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   // g4-31: o mesmo vocabulário da Sincronização (Perfil): "Tudo normal", "atividade"
   iniciar: "o início da atividade", avisoCliente: "o aviso ao cliente", audio: "o áudio", tudoOk: "o “Tudo normal”",
-  fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", audioSituacao: "o áudio da situação", formulario: "o formulário",
+  fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", audioSituacao: "o áudio da situação", formulario: "o formulário", formularioAtividade: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
   fotoCadastroEquipamento: "a foto do cadastro", etiquetaIlegivel: "o aviso da etiqueta ilegível", corrigirEquipamento: "a correção do cadastro do equipamento",
@@ -308,6 +310,10 @@ async function respondidoPorOutro(ctx: ContextoExecucao, op: Operacao): Promise<
       select: { respondidoPorId: true },
     });
     return !!r && r.respondidoPorId !== ctx.escopo.tecnicoId;
+  }
+  if (op.tipo === "formularioAtividade") {
+    const r = await prisma.atividadeResposta.findUnique({ where: { atividadeId_campoId: { atividadeId, campoId: op.dados.campoId } }, select: { respondidoPorId: true } });
+    return !!r && r.respondidoPorId !== ctx.usuarioId;
   }
   return false;
 }
@@ -406,6 +412,7 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
     case "situacaoEquipamento": return gravarSituacaoEquipamento(ctx, op.dados);
     case "audioSituacao": return gravarAudioSituacao(ctx, op.dataUrl);
     case "formulario": return responderFormulario(ctx, op.dados);
+    case "formularioAtividade": return responderFormularioDaAtividade(ctx, op.dados);
     case "vincular": return vincularEquipamentos(ctx, op.equipamentoIds, { origem: op.origem, refazer: op.refazer });
     case "scan": return vincularPorQr(ctx, op.valor);
     case "cadastrarEquipamento": return cadastrarEquipamentoEmCampo(ctx, op.dados);

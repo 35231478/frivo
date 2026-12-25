@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 
-/** A recusa de concluir por falta de resposta (PUT da atividade, 422) traz as pendências ou a falta de equipamento */
-export const faltaResponder = (resposta: { pendencias?: unknown[]; semEquipamento?: boolean } | null | undefined): boolean =>
-  !!resposta?.pendencias?.length || !!resposta?.semEquipamento;
+/** A recusa por falta de resposta (PUT da atividade, 422): concluir traz as pendências ou a falta de equipamento; iniciar, o formulário */
+export const faltaResponder = (resposta: { pendencias?: unknown[]; formularios?: unknown[]; faltaFormulario?: boolean; semEquipamento?: boolean } | null | undefined): boolean =>
+  !!resposta?.pendencias?.length || !!resposta?.formularios?.length || !!resposta?.faltaFormulario || !!resposta?.semEquipamento;
 
 /**
  * Ao lado do aviso "Para concluir, falta…": leva direto à tela em que se responde o checklist e o formulário.
