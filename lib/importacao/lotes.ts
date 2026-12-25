@@ -6,6 +6,8 @@
  * e várias dessas relações apagam em cascata, por isso a conta é feita antes e de novo na hora de apagar.
  */
 import { Prisma } from "@prisma/client";
+import { ENTIDADE_ETIQUETAS } from "@/lib/importacao/etiquetas-equipamentos-regras";
+import { desfazerLoteEtiquetas, previaDesfazerEtiquetas } from "@/lib/importacao/etiquetas-equipamentos-server";
 import { prisma } from "@/lib/prisma";
 import type { Acao } from "@/lib/permissoes";
 import {
@@ -202,6 +204,7 @@ export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma):
   if (!lote) return null;
   // "Fotos dos equipamentos": o lote não criou cadastros, pôs fotos — o desfazer tira só essas fotos
   if (lote.entidade === ENTIDADE_FOTOS) return previaDesfazerFotos(loteId, ctx, db);
+  if (lote.entidade === ENTIDADE_ETIQUETAS) return previaDesfazerEtiquetas(loteId, ctx, db);
   const porEntidade = new Map<string, string[]>();
   for (const it of lote.itens) porEntidade.set(it.entidade, [...(porEntidade.get(it.entidade) ?? []), it.registroId]);
   const nomes = new Map<string, string>();
@@ -282,6 +285,7 @@ export async function desfazerLote(loteId: string, ctx: Ctx & { usuarioId: strin
   const existe = await prisma.importacaoLote.findFirst({ where: { id: loteId, empresaId: ctx.empresaId }, select: { id: true, entidade: true } });
   if (!existe) return null;
   if (existe.entidade === ENTIDADE_FOTOS) return desfazerLoteFotos(loteId, ctx);
+  if (existe.entidade === ENTIDADE_ETIQUETAS) return desfazerLoteEtiquetas(loteId, ctx);
   const usuarioId = ctx.usuarioId && (await prisma.usuario.count({ where: { id: ctx.usuarioId } })) ? ctx.usuarioId : null;
   return prisma.$transaction(async (tx) => {
     const inicio = Date.now();

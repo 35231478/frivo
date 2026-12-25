@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { FileUp } from "lucide-react";
 import { ImportacoesLotes } from "@/components/implantacao/importacoes-lotes";
-import { ImportarFotosEquipamentos } from "@/components/implantacao/importar-fotos-equipamentos";
+import { ImportarEtiquetasEquipamentos, ImportarFotosEquipamentos } from "@/components/implantacao/importar-fotos-equipamentos";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { VariosArquivos } from "@/components/importacao/varios-arquivos";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -20,6 +20,7 @@ export function ImportarDadosClient() {
   const modulos = useModulos();
   const grupos = planilhasDaCentral(pode, modulos.tem);
   const fotos = pode("equipamentos", "editar") && modulos.tem("equipamentos");
+  const etiquetas = fotos && modulos.tem("qrcodes");
   // O que já entrou, com o Desfazer: quem configura a empresa (a mesma permissão da rota)
   const veLotes = pode("configuracoes", "gerenciar");
   const [lotes, setLotes] = useState<LoteLista[]>([]);
@@ -50,7 +51,10 @@ export function ImportarDadosClient() {
               );
             })}
             {fotos && g.planilhas.some((p) => p.entidade === "equipamentos") && (
-              <li className={linha} data-planilha="fotos"><span className="text-sm text-ink">Fotos dos equipamentos</span><ImportarFotosEquipamentos rotulo="Importar" /></li>
+              <li className={linha} data-planilha="fotos"><span className="text-sm text-ink">Fotos dos equipamentos</span><ImportarFotosEquipamentos rotulo="Importar" onConcluido={carregar} /></li>
+            )}
+            {etiquetas && g.planilhas.some((p) => p.entidade === "equipamentos") && (
+              <li className={linha} data-planilha="etiquetas"><span className="text-sm text-ink">Etiquetas QR dos equipamentos</span><ImportarEtiquetasEquipamentos rotulo="Importar" onConcluido={carregar} /></li>
             )}
           </ul>
         </section>

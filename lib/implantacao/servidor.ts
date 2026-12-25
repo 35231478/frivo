@@ -30,6 +30,7 @@ export async function contarImplantacao(empresaId: string): Promise<Contagens> {
   ]);
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { orcamentoCobrancaMateriais: true } });
   // Etapa opcional "Fotos dos equipamentos": conta sem ler as fotos (só se a lista tem alguma)
+  const equipamentosComEtiqueta = await prisma.equipamento.count({ where: { empresaId, ativo: true, qrcode: { isNot: null } } });
   const equipamentosComFoto = await prisma.equipamento.count({ where: { empresaId, ativo: true, NOT: { fotos: { isEmpty: true } } } });
   // O login do app é um usuário com o papel de técnico (o cadastro do colaborador se liga a ele pelo e-mail).
   // As contagens do financeiro são da etapa opcional da mudança de sistema: contas com saldo, plano, centros, fornecedores e as contas lançadas
@@ -49,7 +50,7 @@ export async function contarImplantacao(empresaId: string): Promise<Contagens> {
     colaboradoresComApp, servicos, contasFinanceiras, ordens,
     dadosEmpresa: !!empresa && preenchido(empresa.nome) && preenchido(empresa.cnpj) && preenchido(empresa.endereco) && preenchido(empresa.cidade),
     logo: preenchido(empresa?.logo),
-    tiposOs, usuarios, clientes, unidades, contatos, equipamentos, equipamentosComFoto, produtosEstoque, produtosComSaldo, colaboradores, veiculos, contratos, pmocs,
+    tiposOs, usuarios, clientes, unidades, contatos, equipamentos, equipamentosComFoto, equipamentosComEtiqueta, produtosEstoque, produtosComSaldo, colaboradores, veiculos, contratos, pmocs,
     cobrancaMateriais: cfg?.orcamentoCobrancaMateriais ?? null,
     financeiro: { contasFinanceiras, contasComSaldo, categorias, centrosCusto, fornecedores, contasReceber, contasPagar },
   };

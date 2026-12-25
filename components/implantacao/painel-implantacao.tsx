@@ -9,7 +9,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { ImportacoesLotes } from "@/components/implantacao/importacoes-lotes";
-import { ImportarFotosEquipamentos } from "@/components/implantacao/importar-fotos-equipamentos";
+import { ImportarEtiquetasEquipamentos, ImportarFotosEquipamentos } from "@/components/implantacao/importar-fotos-equipamentos";
+import { ENTIDADE_ETIQUETAS } from "@/lib/importacao/etiquetas-equipamentos-regras";
 import { ENTIDADE_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 import { hrefSecaoConfig, itemConfig } from "@/lib/navegacao/configuracoes";
 import { familiaDe, IMPORTACOES, MODULO_DA_IMPORTACAO, PERMISSOES_IMPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
@@ -24,10 +25,13 @@ const botaoLink = (destaque: boolean) => cn("inline-flex items-center justify-ce
   destaque ? "bg-acento text-white hover:bg-acento-hover" : "bg-white text-ink border border-surface-border hover:bg-surface-page");
 const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
+/** As planilhas que completam os equipamentos (fotos e etiquetas), pela etapa: a "entidade" do lote */
+const complementoDe = (e: Etapa) => (e.planilhaFotos ? [ENTIDADE_FOTOS] : e.planilhaEtiquetas ? [ENTIDADE_ETIQUETAS] : []) as string[];
+
 /** O rótulo da contagem no singular ("1 usuário com acesso") */
 const UM: Record<string, string> = {
   "Usuários com acesso": "usuário com acesso", Clientes: "cliente", Locais: "local", Contatos: "contato", Equipamentos: "equipamento",
-  "Equipamentos com foto": "equipamento com foto", "Produtos que controlam estoque": "produto que controla estoque", "Colaboradores ativos": "colaborador ativo",
+  "Equipamentos com foto": "equipamento com foto", "Equipamentos com etiqueta": "equipamento com etiqueta", "Produtos que controlam estoque": "produto que controla estoque", "Colaboradores ativos": "colaborador ativo",
   "Veículos": "veículo", Contratos: "contrato", "Planos PMOC": "plano PMOC", "Serviços": "serviço", "Contas financeiras": "conta financeira",
   "Ordens de serviço": "ordem de serviço", "Tipos de OS": "tipo de OS",
   "Contas com saldo inicial": "conta com saldo inicial", Categorias: "categoria", "Centros de custo": "centro de custo", Fornecedores: "fornecedor",
@@ -48,6 +52,7 @@ function situacao(e: Etapa): string {
 type Acao =
   | { tipo: "importar"; entidade: EntidadeImportacao; rotulo: string }
   | { tipo: "fotos" }
+  | { tipo: "etiquetas" }
   | { tipo: "secao"; secao: string; rotulo: string }
   | { tipo: "novo"; href: string; rotulo: string }
   | { tipo: "lista"; href: string };
@@ -85,9 +90,10 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
   const podeImportar = (e: EntidadeImportacao) =>
     (!PERMISSOES_IMPORTACAO[e].criar || PERMISSOES_IMPORTACAO[e].criar!.some(([m, a]) => pode(m, a))) && (!MODULO_DA_IMPORTACAO[e] || modulos.tem(MODULO_DA_IMPORTACAO[e]!));
   // As importações de entidades sem etapa na tela (ex.: módulo desligado depois) continuam acessíveis no fim
-  const daTela = new Set(etapas.flatMap((e) => [...(e.importacoes as string[]), ...(e.planilhaFotos ? [ENTIDADE_FOTOS] : [])]));
+  const daTela = new Set(etapas.flatMap((e) => [...(e.importacoes as string[]), ...complementoDe(e)]));
   // "Fotos dos equipamentos": prender foto é editar o equipamento (o servidor confere de novo)
   const podeFotos = pode("equipamentos", "editar") && modulos.tem("equipamentos");
+  const podeEtiquetas = podeFotos && modulos.tem("qrcodes");
   const outrosLotes = (lotes ?? []).filter((l) => !daTela.has(l.entidade));
 
   return (
@@ -122,14 +128,16 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
           // A ação principal (só na etapa que falta): a 1ª planilha; sem planilha, o que falta configurar; senão a lista
           const faltaSecao = e.itens.find((it) => it.secao && !temValor(it));
           const fotos = e.planilhaFotos && podeFotos;
+          const etiquetas = e.planilhaEtiquetas && podeEtiquetas;
+          const complemento = fotos ? "fotos" : etiquetas ? "etiquetas" : null;
           const acao: Acao | null = e.feita || e.dispensada ? null
-            : fotos ? { tipo: "fotos" }
+            : complemento ? { tipo: complemento }
             : botoes[0] ? { tipo: "importar", entidade: botoes[0], rotulo: rotuloImportar(botoes[0]) }
             : faltaSecao?.secao ? { tipo: "secao", secao: faltaSecao.secao, rotulo: `Abrir ${minuscula(itemConfig(faltaSecao.secao)?.label ?? faltaSecao.rotulo)}` }
             : e.novo ? { tipo: "novo", ...e.novo }
             : e.href ? { tipo: "lista", href: e.href } : null;
           const outrosBotoes = acao?.tipo === "importar" ? botoes.slice(1) : botoes;
-          const lotesDaEtapa = (lotes ?? []).filter((l) => (e.importacoes as string[]).includes(l.entidade) || (e.planilhaFotos && l.entidade === ENTIDADE_FOTOS));
+          const lotesDaEtapa = (lotes ?? []).filter((l) => (e.importacoes as string[]).includes(l.entidade) || complementoDe(e).includes(l.entidade));
           return (
             <li key={e.id} className={cn(proxima && "bg-primary-50/30")}
               data-etapa={e.id} data-etapa-feita={e.feita ? "sim" : e.dispensada ? "depois" : "nao"}>
@@ -156,6 +164,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                       <Link href={e.novo.href} className="order-last sm:order-first text-sm font-medium text-primary-700 hover:underline" data-novo-pela-tela={e.id}>{e.novo.rotulo}</Link>
                     )}
                     {acao.tipo === "fotos" ? <ImportarFotosEquipamentos rotulo="Importar fotos" />
+                      : acao.tipo === "etiquetas" ? <ImportarEtiquetasEquipamentos rotulo="Importar etiquetas" />
                       : acao.tipo === "importar" ? <ImportarPlanilha entidade={acao.entidade} rotulo={acao.rotulo} variante={proxima ? "primary" : "secondary"} />
                       : acao.tipo === "secao" ? <Link href={hrefSecaoConfig(acao.secao)} scroll={false} className={botaoLink(proxima)}>{acao.rotulo}</Link>
                       : acao.tipo === "novo" ? <Link href={acao.href} data-novo-pela-tela={e.id} className={botaoLink(proxima)}>{acao.rotulo}</Link>
@@ -193,10 +202,11 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                   })}
                 </ul>
                 {e.nota && <p className="text-xs text-ink-muted" data-etapa-nota>{e.nota}</p>}
-                {(outrosBotoes.length > 0 || (fotos && acao?.tipo !== "fotos") || (e.href && acao?.tipo !== "lista")) && (
+                {(outrosBotoes.length > 0 || (complemento && acao?.tipo !== complemento) || (e.href && acao?.tipo !== "lista")) && (
                   <div className="flex flex-wrap items-center gap-2">
                     {outrosBotoes.map((x) => <ImportarPlanilha key={x} entidade={x} rotulo={rotuloImportar(x)} />)}
                     {fotos && acao?.tipo !== "fotos" && <ImportarFotosEquipamentos rotulo="Importar mais fotos" />}
+                    {etiquetas && acao?.tipo !== "etiquetas" && <ImportarEtiquetasEquipamentos rotulo="Importar mais etiquetas" />}
                     {e.href && acao?.tipo !== "lista" && (
                       <Link href={e.href} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline px-1" data-abrir-lista={e.id}>
                         Abrir a lista <ChevronRight className="w-4 h-4" aria-hidden />
@@ -204,11 +214,11 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                     )}
                   </div>
                 )}
-                {fotos && (
+                {complemento && (
                   <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span>Modelo:</span>
-                    <a href="/api/importacao/fotos-equipamentos/modelo?formato=xlsx" className="inline-flex items-center gap-1 font-medium text-primary-700 hover:underline" data-modelo={ENTIDADE_FOTOS}>
-                      <Download className="w-3.5 h-3.5" aria-hidden /> Fotos dos equipamentos
+                    <a href={`/api/importacao/${complemento}-equipamentos/modelo?formato=xlsx`} className="inline-flex items-center gap-1 font-medium text-primary-700 hover:underline" data-modelo={complementoDe(e)[0]}>
+                      <Download className="w-3.5 h-3.5" aria-hidden /> {e.titulo}
                     </a>
                   </p>
                 )}

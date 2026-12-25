@@ -88,3 +88,10 @@ export async function exigirImportarFotos() {
     return { ok: false as const, resposta: NextResponse.json({ erro: MSG_MODULO_DESLIGADO("equipamentos"), modulo: "equipamentos" }, { status: 403 }) };
   return { ok: true as const, empresaId: u.empresaId as string, usuarioId: (u.id as string | undefined) ?? null };
 }
+
+/** "Etiquetas QR dos equipamentos": a mesma permissão das fotos, mais o módulo QR Codes ligado (cria etiqueta nova). */
+export async function exigirImportarEtiquetas() {
+  const g = await exigirImportarFotos();
+  if (!g.ok || (await temModulo(g.empresaId, "qrcodes"))) return g;
+  return { ok: false as const, resposta: NextResponse.json({ erro: MSG_MODULO_DESLIGADO("qrcodes"), modulo: "qrcodes" }, { status: 403 }) };
+}

@@ -11,7 +11,14 @@
 import type { Requisito } from "@/lib/cadastros/registro";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import type { Acao } from "@/lib/permissoes";
-import { ENTIDADE_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
+import { ENTIDADE_FOTOS, NOME_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
+import { ENTIDADE_ETIQUETAS, NOME_ETIQUETAS } from "@/lib/importacao/etiquetas-equipamentos-regras";
+
+/** As planilhas que COMPLETAM os equipamentos: o lote não cria cadastro, põe foto ou etiqueta em quem já existe */
+export const COMPLEMENTOS: Record<string, { planilha: string; singular: string; plural: string }> = {
+  [ENTIDADE_FOTOS]: { planilha: NOME_FOTOS.plural, singular: "foto", plural: "fotos" },
+  [ENTIDADE_ETIQUETAS]: { planilha: NOME_ETIQUETAS.plural, singular: "etiqueta", plural: "etiquetas" },
+};
 
 export interface CadastroDoLote {
   /** Delegate do Prisma */
@@ -297,10 +304,10 @@ export const ROTULO_SITUACAO: Record<Situacao, string> = {
 
 /** "3 criados · 2 atualizados · 1 com erro · 4 avisos" (o que é zero não aparece, exceto quando tudo é zero) */
 export function resumoContagens(l: { criados: number; atualizados: number; comErro: number; avisos: number; entidade?: string }): string {
-  // "Fotos dos equipamentos" (lib/importacao/fotos-equipamentos): o que o lote "criou" são fotos presas nos equipamentos
-  const fotos = l.entidade === ENTIDADE_FOTOS;
+  // Fotos e etiquetas dos equipamentos: o que o lote "criou" foi preso em equipamentos que já existiam
+  const c = COMPLEMENTOS[l.entidade ?? ""];
   const p = [
-    l.criados ? `${l.criados} ${fotos ? (l.criados === 1 ? "foto" : "fotos") : l.criados === 1 ? "criado" : "criados"}` : "",
+    l.criados ? `${l.criados} ${c ? (l.criados === 1 ? c.singular : c.plural) : l.criados === 1 ? "criado" : "criados"}` : "",
     l.atualizados ? `${l.atualizados} ${l.atualizados === 1 ? "atualizado" : "atualizados"}` : "",
     l.comErro ? `${l.comErro} com erro` : "",
     l.avisos ? `${l.avisos} ${l.avisos === 1 ? "aviso" : "avisos"}` : "",

@@ -20,7 +20,6 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { Tabela } from "@/lib/folha/planilha";
 import type { Acao } from "@/lib/permissoes";
 import { baixarImagem, type OpcoesBaixar } from "@/lib/arquivos/baixar-imagem";
 import { guardarFotoEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
@@ -30,6 +29,7 @@ import {
   analisarFotos, ENTIDADE_FOTOS, lerRegistroDaFoto, MAX_FOTOS_EQUIPAMENTO, registroDaFoto, TAMANHO_LOTE_FOTOS,
   type AnaliseFotos, type ContextoFotos, type EquipamentoFoto,
 } from "@/lib/importacao/fotos-equipamentos";
+import { rotuloDoEquipamento, type AbaPlanilha } from "@/lib/importacao/planilha-equipamentos";
 import type { ItemDesfazer, PreviaDesfazer, ResultadoDesfazer } from "@/lib/importacao/lotes";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -41,19 +41,15 @@ export const idDaFoto = (valor: string) => idDaFotoArquivo(valor) ?? createHash(
 const FOTO_COM_ID = (x: string, id: string) =>
   `((${x} LIKE 'arquivo:%' AND ${x} LIKE '%/' || ${id} || '.%') OR (${x} NOT LIKE 'arquivo:%' AND md5(${x}) = ${id}))`;
 
-const rotuloEquip = (e: { marca: string | null; modelo: string | null; localizacao: string | null; numero_serie: string | null; patrimonio: string | null }) =>
-  [[e.marca, e.modelo].filter(Boolean).join(" ") || "Equipamento", e.localizacao].filter(Boolean).join(" — ")
-  + (e.numero_serie ? ` (série ${e.numero_serie})` : e.patrimonio ? ` (patrimônio ${e.patrimonio})` : "");
-
 /** As fotos que lotes ainda não desfeitos puseram e que CONTINUAM no equipamento: `<equip>|<hash do link>` → lote */
 async function fotosJaImportadas(empresaId: string, db: Db = prisma): Promise<ContextoFotos["jaImportadas"]> {
-  const linhas = await db.$queryRawUnsafe<{ registro_id: string; lote_id: string; linha: number | null }[]>(`
-    SELECT i.registro_id, i.lote_id, i.linha FROM importacao_lote_itens i
+  const linhas = await db.$queryRawUnsafe<{ registro_id: string; lote_id: string }[]>(`
+    SELECT i.registro_id, i.lote_id FROM importacao_lote_itens i
     JOIN equipamentos e ON e.id = split_part(i.registro_id, '|', 1) AND e.empresa_id = i.empresa_id
     WHERE i.empresa_id = $1 AND i.entidade = $2 AND i.acao = 'CRIADO' AND i.desfeito_em IS NULL
       AND EXISTS (SELECT 1 FROM unnest(e.fotos) x WHERE ${FOTO_COM_ID("x", "split_part(i.registro_id, '|', 2)")})`, empresaId, ENTIDADE_FOTOS);
-  const m = new Map<string, { loteId: string; linha: number | null }>();
-  for (const l of linhas) { const r = lerRegistroDaFoto(l.registro_id); if (r) m.set(`${r.equipamentoId}|${r.hashLink}`, { loteId: l.lote_id, linha: l.linha == null ? null : Number(l.linha) }); }
+  const m = new Map<string, { loteId: string }>();
+  for (const l of linhas) { const r = lerRegistroDaFoto(l.registro_id); if (r) m.set(`${r.equipamentoId}|${r.hashLink}`, { loteId: l.lote_id }); }
   return m;
 }
 
@@ -62,13 +58,13 @@ export async function contextoFotos(empresaId: string): Promise<ContextoFotos> {
   const eqs = await prisma.$queryRaw<{ id: string; numero_serie: string | null; patrimonio: string | null; ativo: boolean; n: number; marca: string | null; modelo: string | null; localizacao: string | null }[]>`
     SELECT id, numero_serie, patrimonio, ativo, COALESCE(cardinality(fotos), 0)::int AS n, marca, modelo, localizacao
     FROM equipamentos WHERE empresa_id = ${empresaId}`;
-  const equipamentos: EquipamentoFoto[] = eqs.map((e) => ({ id: e.id, numeroSerie: e.numero_serie, patrimonio: e.patrimonio, ativo: e.ativo, nFotos: Number(e.n), rotulo: rotuloEquip(e) }));
+  const equipamentos: EquipamentoFoto[] = eqs.map((e) => ({ id: e.id, numeroSerie: e.numero_serie, patrimonio: e.patrimonio, ativo: e.ativo, nFotos: Number(e.n), rotulo: rotuloDoEquipamento(e) }));
   return { equipamentos, jaImportadas: await fotosJaImportadas(empresaId) };
 }
 
-export async function analisarPlanilhaFotos(tabela: Tabela, empresaId: string) {
+export async function analisarPlanilhaFotos(abas: AbaPlanilha[], empresaId: string) {
   const ctx = await contextoFotos(empresaId);
-  return { analise: analisarFotos(tabela, ctx), ctx };
+  return { analise: analisarFotos(abas, ctx), ctx };
 }
 
 export interface ResultadoLinhaFoto { linha: number; ok: boolean; erro?: string }
@@ -81,7 +77,7 @@ export class ErroLoteFotos extends Error {}
  * primeira requisição: o lote da importação nasce aqui (o mesmo lote recebe as próximas).
  */
 export async function gravarLoteFotos(
-  tabela: Tabela, linhasPedidas: number[],
+  abas: AbaPlanilha[], linhasPedidas: number[],
   o: { empresaId: string; usuarioId: string | null; arquivo: string; loteId?: string | null; baixar?: OpcoesBaixar },
 ): Promise<ResultadoLoteFotos> {
   const pedidas = [...new Set(linhasPedidas)].slice(0, TAMANHO_LOTE_FOTOS);
@@ -91,7 +87,7 @@ export async function gravarLoteFotos(
     if (!lote) throw new ErroLoteFotos("Importação não encontrada. Comece de novo.");
     if (lote.desfeitoEm) throw new ErroLoteFotos("Esta importação foi desfeita. Comece uma nova.");
   }
-  const { analise, ctx } = await analisarPlanilhaFotos(tabela, o.empresaId);
+  const { analise, ctx } = await analisarPlanilhaFotos(abas, o.empresaId);
   const porLinha = new Map(analise.linhas.map((l) => [l.linha, l]));
   const resultados: ResultadoLinhaFoto[] = [];
   const alvo = pedidas.map((n) => porLinha.get(n)).filter((l): l is NonNullable<typeof l> => !!l);
@@ -102,8 +98,7 @@ export async function gravarLoteFotos(
     if (l.situacao !== "achado") {
       // Reenvio de um lote que já gravou: ESTA linha já pôs a foto nesta mesma importação → conta como feita
       // (outra linha com a mesma foto continua "repetida")
-      const ja = l.situacao === "repetido" ? ctx.jaImportadas.get(`${l.equipamentoId}|${l.hashLink}`) : undefined;
-      const doMesmo = !!loteId && ja?.loteId === loteId && ja.linha === l.linha;
+      const doMesmo = !!loteId && !!l.jaImportada && ctx.jaImportadas.get(`${l.equipamentoId}|${l.hashLink}`)?.loteId === loteId;
       return { l, pronto: null, erro: doMesmo ? null : l.motivo ?? "não gravada", jaFeita: !!doMesmo };
     }
     const b = await baixarImagem(l.url, o.baixar);
@@ -137,7 +132,7 @@ export async function gravarLoteFotos(
           UPDATE equipamentos SET fotos = COALESCE(fotos[1:${k}::int], '{}') || ARRAY[${valor}]::text[] || COALESCE(fotos[${k + 1}::int:], '{}')
           WHERE id = ${p.l.equipamentoId} AND empresa_id = ${o.empresaId} AND COALESCE(cardinality(fotos), 0) < ${MAX_FOTOS_EQUIPAMENTO}::int`;
         if (n !== 1) throw new ErroLoteFotos(`o equipamento já tem ${MAX_FOTOS_EQUIPAMENTO} fotos (ou foi apagado)`);
-        await tx.importacaoLoteItem.create({ data: { loteId: loteId!, empresaId: o.empresaId, entidade: ENTIDADE_FOTOS, registroId, acao: "CRIADO", linha: p.l.linha } });
+        await tx.importacaoLoteItem.create({ data: { loteId: loteId!, empresaId: o.empresaId, entidade: ENTIDADE_FOTOS, registroId, acao: "CRIADO", linha: p.l.linhaAba ?? p.l.linha } });
       });
       resultados.push({ linha: p.l.linha, ok: true });
       ok++;
@@ -173,7 +168,7 @@ export async function previaDesfazerFotos(loteId: string, ctx: CtxLote, db: Db =
   if (ids.length) {
     const eqs = await db.$queryRawUnsafe<{ id: string; marca: string | null; modelo: string | null; localizacao: string | null; numero_serie: string | null; patrimonio: string | null }[]>(
       `SELECT id, marca, modelo, localizacao, numero_serie, patrimonio FROM equipamentos WHERE id = ANY($1::text[]) AND empresa_id = $2`, ids, ctx.empresaId);
-    for (const e of eqs) rotulos.set(e.id, rotuloEquip(e));
+    for (const e of eqs) rotulos.set(e.id, rotuloDoEquipamento(e));
     const achadas = await db.$queryRawUnsafe<{ registro_id: string }[]>(`
       SELECT i.registro_id FROM importacao_lote_itens i JOIN equipamentos e ON e.id = split_part(i.registro_id, '|', 1) AND e.empresa_id = i.empresa_id
       WHERE i.lote_id = $1 AND i.empresa_id = $2 AND i.desfeito_em IS NULL
