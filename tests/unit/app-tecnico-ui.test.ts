@@ -782,7 +782,7 @@ describe("execução guiada", () => {
     // concluir: nenhum equipamento atendido → mostra o motivo, nada vai para a fila
     await concluirAtividade();
     // A22: a trava dita para o técnico (o que ele pode fazer agora), sem o "tipo de OS" do escritório
-    expect($("[data-trava-sem-equipamento] [data-o-que-fazer]")!.textContent).toContain("responda o checklist");
+    expect($("[data-trava-sem-equipamento] [data-o-que-fazer]")!.textContent).toContain("preencha o que falta");
     expect($("[data-pendencias]")!.textContent).not.toContain("tipo de OS");
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
   });
@@ -1336,7 +1336,7 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     await clicar($("[data-salvar-adicional]"));
     await esperarAte(() => $$("[data-adicional]").length === 1, "adicional");
     await concluirAtividade();
-    expect($("[data-trava-sem-equipamento] [data-o-que-fazer]")!.textContent).toContain("responda o checklist");
+    expect($("[data-trava-sem-equipamento] [data-o-que-fazer]")!.textContent).toContain("preencha o que falta");
     expect($("[data-confirmar-conclusao]")).toBeNull();
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
   });

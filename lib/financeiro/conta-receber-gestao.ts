@@ -69,6 +69,8 @@ export function numeroNotaDaLista(notas: { status: string; numero?: string | nul
 
 const quitada = (s: string) => s === "RECEBIDO" || s === "CANCELADO";
 const temRecebimento = (c: ContaGestao) => Number(c.valorRecebido ?? 0) > 0;
+const MSG_EXCLUIR_PARCELADA = "Conta parcelada: exclua pelo detalhe do lançamento.";
+const MSG_EXCLUIR_PARCELA = "Parcela: exclua o lançamento parcelado inteiro ou use Cancelar.";
 const MSG_PARCELADA = "Conta parcelada: as ações ficam em cada parcela.";
 const MSG_PERDA = "Conta em perda: reverta a perda antes.";
 export const MSG_RENEGOCIADA = "Conta renegociada: desfaça a renegociação antes.";
@@ -84,11 +86,12 @@ export const MSG_EXCLUIR_NOTA = "Conta com nota fiscal: use Cancelar.";
  */
 export function motivoNaoExcluir(c: ContaGestao): string | null {
   if (c.excluidaEm) return "Esta conta já foi excluída.";
-  if (c.status === "PARCELADO") return MSG_PARCELADA;
+  // O lançamento parcelado sai inteiro, com as parcelas (lib/financeiro/excluir-lancamento); aqui, só a conta avulsa
+  if (c.status === "PARCELADO") return MSG_EXCLUIR_PARCELADA;
   if (c.status === "PERDA") return MSG_PERDA;
   if (c.status === "RENEGOCIADO") return MSG_RENEGOCIADA;
   if (c.renegociacao) return MSG_RENEGOCIACAO;
-  if (c.lancamentoId) return "Parcela: use Cancelar.";
+  if (c.lancamentoId) return MSG_EXCLUIR_PARCELA;
   if (temRecebimento(c)) return "Já tem recebimento: estorne antes de excluir.";
   if (temDocumentoFiscal(c.notas)) return MSG_EXCLUIR_NOTA;
   const origem = origemDaConta(c);

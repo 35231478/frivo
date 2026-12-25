@@ -151,6 +151,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Contas a pagar | `components/financeiro/contas-pagar-view.tsx` | sim: “Nenhuma conta a pagar lançada.” | sim | página | página |
 | Contas a receber · Recibo | `app/(impressao)/financeiro/contas-receber/[id]/recibo/page.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Contas a receber | `components/financeiro/contas-receber-view.tsx` | sim: “Nenhuma conta a receber lançada.” | sim | página | página |
+| Contas a pagar e Contas a receber · Excluir lançamento parcelado | `components/financeiro/excluir-parcelado.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Contas a receber e Análise de inadimplentes · Ações da conta | `components/financeiro/conta-receber-acoes.tsx` | sim: “Nenhum recebimento para estornar.” | sem pesquisa | página | sim |
 | Contas a receber e Análise de inadimplentes · Contas | `components/financeiro/renegociar-modal.tsx` | sim: “Nenhuma conta em aberto deste cliente.” | sem pesquisa | página | sim |
 | Contas financeiras | `components/financeiro/contas-financeiras-view.tsx` | sim: “ativas” | sim | página | página |

@@ -1,3 +1,4 @@
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -30,6 +31,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
       tecnico: { select: { id: true, nome: true, ativo: true } },
       contas: {
+        where: SEM_DESPESA_EXCLUIDA,
         orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
         select: { id: true, numero: true, refAno: true, refMes: true, status: true, valorTotal: true, valorPago: true, valorEstimado: true, dataVencimento: true },
       },

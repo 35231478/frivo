@@ -6,6 +6,7 @@
  * Prova de 22/12 (a "busca de funcionalidades e registros" do Conta Azul): também as telas (lib/busca/telas), as contas
  * a receber e a pagar (pelo número ou pela descrição; a folha fica fora para quem não a vê) e os fornecedores.
  */
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -55,7 +56,7 @@ async function registrosFinanceiros(u: QuemBuscaNoTopo, termo: string, desligado
   const [receber, pagar, fornecedores] = await Promise.all([
     verReceber ? contasDoTermo(u.empresaId, termo) : [],
     verPagar ? prisma.contaPagar.findMany({
-      where: await ignorarAcento("ContaPagar", u.empresaId, { empresaId: u.empresaId, AND: [{ OR: [{ numero: contem(termo) }, { descricao: contem(termo) }, { fornecedor: contem(termo) }] }, ...(folha ? [folha] : [])] }),
+      where: await ignorarAcento("ContaPagar", u.empresaId, { empresaId: u.empresaId, AND: [{ OR: [{ numero: contem(termo) }, { descricao: contem(termo) }, { fornecedor: contem(termo) }] }, SEM_DESPESA_EXCLUIDA, ...(folha ? [folha] : [])] }),
       orderBy: [{ dataVencimento: "desc" }], take: LIMITE_POR_GRUPO,
       select: { id: true, numero: true, descricao: true, valorTotal: true, dataVencimento: true, fornecedor: true },
     }) : [],

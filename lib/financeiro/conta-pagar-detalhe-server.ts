@@ -6,6 +6,7 @@
  * A linha do tempo junta o que o pagar já grava: os eventos (conta_pagar_eventos: editada, cancelada), a criação,
  * o agendamento, cada pagamento e cada estorno. Nada novo é gravado para isto.
  */
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { prisma } from "@/lib/prisma";
 import type { SituacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento";
 import { exigeAprovacao, situacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
@@ -72,7 +73,7 @@ export interface DetalhePagar {
 /** A despesa para o painel (null = não é da empresa ou não existe) */
 export async function detalheContaPagar(empresaId: string, id: string, quem: { id?: string; permissoes?: Permissoes | null; role?: string }): Promise<DetalhePagar | null> {
   const c = await prisma.contaPagar.findFirst({
-    where: { id, empresaId },
+    where: { id, empresaId, ...SEM_DESPESA_EXCLUIDA },
     include: {
       // Sem o comprovante (arquivo embutido, pesado): quem tem comprovante vem na consulta de baixo
       pagamentos: {
@@ -118,7 +119,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
     anexosDoDetalhePagar(empresaId, c.id, c.lancamentoId),
     ondeIrmas
       ? prisma.contaPagar.findMany({
-          where: { empresaId, ...ondeIrmas }, orderBy: [{ parcelaNumero: "asc" }, { dataVencimento: "asc" }],
+          where: { empresaId, ...ondeIrmas, ...SEM_DESPESA_EXCLUIDA }, orderBy: [{ parcelaNumero: "asc" }, { dataVencimento: "asc" }],
           select: { id: true, numero: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true, parcelaNumero: true, parcelaTotal: true, agendadoEm: true },
         })
       : Promise.resolve([]),
