@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Loader2, RefreshCw, Sca
 import { Dica } from "@/components/ui/dica";
 import { DICA_ETIQUETA_ILEGIVEL, ROTULO_ETIQUETA_ILEGIVEL } from "@/lib/equipamento/etiqueta-ilegivel";
 import { Modal } from "@/components/ui/modal";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 // Junto do app: sem sinal, o import na hora da foto não chegava e a etiqueta guardada para ler depois se perdia
 import { FOTO_ETIQUETA, reduzirImagem } from "@/lib/imagem-cliente";
 import { ScannerQR } from "@/components/os/scanner-qr";
@@ -14,6 +14,7 @@ import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { AvisoRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar-com-rascunho";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
+import { etiquetaGeradaAqui, etiquetaNova, MSG_ETIQUETA_RECUSADA, perguntaVincular } from "@/lib/qrcodes/etiqueta-lida";
 import { novoId } from "@/lib/tecnico/offline/motor";
 import {
   MSG_SEM_SINAL_SERIE, MSG_TIPO_OBRIGATORIO, SERIE_MIN, msgMarcaModelo, UNIDADES_CAPACIDADE, apresentarCadastro, mesmaSerie, montarCapacidade, seriesNoAparelho,
@@ -302,6 +303,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const [scan, setScan] = useState(false);
   const [qrLido, setQrLido] = useState<string | null>(() => qrInicial?.trim() || null);
   const [qrDeOutro, setQrDeOutro] = useState<EquipamentoUnidade | null>(null);
+  const [erroQr, setErroQr] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const marcaFoto = { osNumero: x.os.numero, endereco };
@@ -508,11 +510,18 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     }
   }
 
-  function aoLerQr(valor: string) {
-    setScan(false);
+  async function aoLerQr(valor: string) {
+    setScan(false); setErroQr(null);
     const existente = equipamentoDoQr(r, valor);
     if (existente) { setQrDeOutro(existente); setQrLido(null); return; }
-    setQrDeOutro(null); setQrLido(valor.trim());
+    setQrDeOutro(null);
+    // 24/12: qualquer etiqueta serve. A gerada aqui entra direto; a de fora pergunta antes (o servidor a cria ao salvar)
+    if (!etiquetaGeradaAqui(valor)) {
+      const nova = etiquetaNova(valor);
+      if ("recusa" in nova) { setErroQr(MSG_ETIQUETA_RECUSADA[nova.recusa]); return; }
+      if (!(await confirmar(perguntaVincular()))) return;
+    }
+    setQrLido(valor.trim());
   }
 
   async function salvar() {
@@ -781,6 +790,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
             <button type="button" onClick={() => setScan(true)} data-ler-qr-cadastro
               className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target"><ScanLine className="w-5 h-5" /> Ler QR</button>
           )}
+          {erroQr && <p role="alert" className="text-sm text-atrasado" data-qr-recusado>{erroQr}</p>}
           {qrDeOutro && (
             <div role="status" className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink space-y-1.5" data-qr-de-outro>
               <p className="font-semibold">Este QR já é de {qrDeOutro.titulo}.</p>

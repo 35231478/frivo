@@ -41,7 +41,8 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario", "fotosVei
 // do colaborador, sempre sem OS: a despesa sem OS, o primeiro acesso e as fotos do veículo que vierem depois seguem
 // P-23: o reenvio da despesa recusada também (ex.: o escritório desligou despesas): a linha mostra o motivo
 // A9: "Quem está junto?" recusada (ex.: o escritório desligou a pergunta ou trocou a equipe) também: não é o serviço
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["assumirVisita", "devolverVisita", "visualizada", "scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "etiquetaIlegivel", "corrigirEquipamento", "recado", "ligarExterna", "fotoExterna", "fotosVeiculo", "minhaAssinatura", "presentes"]);
+// 24/12: a etiqueta QR colada na ficha recusada (já está em outro equipamento) também: é do cadastro, não do serviço
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["colarEtiquetaQr", "assumirVisita", "devolverVisita", "visualizada", "scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "etiquetaIlegivel", "corrigirEquipamento", "recado", "ligarExterna", "fotoExterna", "fotosVeiculo", "minhaAssinatura", "presentes"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como
@@ -93,7 +94,7 @@ export const esperaRecusada = (tipo: string, statusRecusada?: number | null) =>
 export const FECHAM_ATIVIDADE: ReadonlySet<string> = new Set(["concluir", "naoConcluida"]);
 /** Não travam a atividade quando recusadas (NAO_TRAVAM), mas o servidor não as aceita depois de concluída */
 export const PERDEM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = new Set([
-  "situacaoEquipamento", "audioSituacao", "iniciarLimpeza", "gravarSerie", "fotoCadastroEquipamento", "etiquetaIlegivel", "corrigirEquipamento", "ligarExterna", "fotoExterna",
+  "situacaoEquipamento", "audioSituacao", "iniciarLimpeza", "gravarSerie", "fotoCadastroEquipamento", "etiquetaIlegivel", "colarEtiquetaQr", "corrigirEquipamento", "ligarExterna", "fotoExterna",
   "desfazerCadastroEquipamento", "desvincularEquipamento", "presentes",
 ]);
 export const falhaPassageira = (status: number) => status >= 500 || status === 408 || status === 429;

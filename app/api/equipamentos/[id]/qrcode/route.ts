@@ -4,15 +4,19 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { MSG_QR_CANCELADO, gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { MSG_QR_JA_VINCULADO } from "@/lib/qrcodes/regras";
+import { vincularEtiquetaLida } from "@/lib/qrcodes/etiqueta-lida-server";
 
 type Params = { params: Promise<{ id: string }> };
 
 const postSchema = z.object({
   qrcodeId: z.string().optional(),
+  /** A etiqueta lida (ou digitada) na ficha: a livre é ligada; a que não existe pede confirmação (`criar`) */
+  valor: z.string().trim().min(1).max(500).optional(),
+  criar: z.boolean().optional(),
 });
 
 /**
- * Gera um novo QR Code já vinculado ao equipamento, OU vincula um QR existente.
+ * Gera um novo QR Code já vinculado ao equipamento, OU vincula um QR existente (pelo id, ou pela etiqueta lida).
  * Aceita "criar" além de "editar": quem cadastra o equipamento precisa poder gerar o QR
  * depois (só acrescenta; trocar/desvincular continua exigindo "editar").
  *
@@ -39,6 +43,12 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const parsed = postSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
+
+  if (parsed.data.valor) {
+    const r = await vincularEtiquetaLida(id, parsed.data.valor, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", origem: "individual" }, !!parsed.data.criar);
+    if (!r.ok) return NextResponse.json({ erro: r.erro, ...(r.perguntar && { perguntar: true }) }, { status: r.status });
+    return NextResponse.json({ id: r.id, codigo: r.codigo }, { status: r.nova ? 201 : 200 });
+  }
 
   // Vincular um QR existente
   if (parsed.data.qrcodeId) {

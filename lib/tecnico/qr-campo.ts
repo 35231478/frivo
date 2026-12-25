@@ -12,6 +12,9 @@
 import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { veiculoDoQr } from "@/lib/veiculos/qrcode";
 
+const UUID_PURO = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** O token de uma etiqueta de fora pode ter caractere que o endereço escapa ("%2F") */
+const semEscape = (v: string) => { try { return decodeURIComponent(v); } catch { return v; } };
 const UUID_NO_FIM = /[/#=]([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i;
 /**
  * O token que o LINK da etiqueta traz: o do endereço público (…/qr/<token>) ou, em qualquer outro link, o UUID do fim
@@ -21,14 +24,14 @@ const UUID_NO_FIM = /[/#=]([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i;
 export function tokenDoLink(valorLido: string): string | null {
   const valor = valorLido.trim();
   const daqui = valor.match(/\/qr\/([^/?#\s]+)/);
-  if (daqui) return daqui[1];
+  if (daqui) return semEscape(daqui[1]);
   return veiculoDoQr(valor) ? null : UUID_NO_FIM.exec(valor)?.[1].toLowerCase() ?? null;
 }
 
 /** O que a etiqueta traz: o token do link (tokenDoLink), o token puro ou o código (QR-AAAA-NNNN). */
 export function lerValorQr(valorLido: string): { token: string; codigo: string } {
   const valor = valorLido.trim();
-  return { token: tokenDoLink(valor) ?? valor, codigo: valor };
+  return { token: tokenDoLink(valor) ?? (UUID_PURO.test(valor) ? valor.toLowerCase() : valor), codigo: valor };
 }
 
 const soLetrasENumeros = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");

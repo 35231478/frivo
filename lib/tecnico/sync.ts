@@ -28,6 +28,9 @@ import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
 import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
 import { correcaoEquipamentoSchema } from "@/lib/equipamento/alteracoes-campo";
 import { avisarEtiquetaIlegivel } from "@/lib/equipamento/etiqueta-ilegivel-server";
+import { colarEtiquetaQr } from "@/lib/tecnico/qr-na-ficha-server";
+import { temModulo } from "@/lib/modulos/servidor";
+import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { corrigirEquipamentoEmCampo } from "@/lib/equipamento/alteracoes-campo-server";
 import { MSG_CADASTRO_SEM_PERMISSAO } from "@/lib/tecnico/permissao-equipamento";
 import { gravarFotoCadastroEmCampo } from "@/lib/execucao/foto-cadastro-campo";
@@ -132,6 +135,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // Item 7 (ficha do equipamento): "Adicionar foto" no cadastro SEM foto (só preenche o vazio — servidor confere)
   // Sem etiqueta ou com ela apagada: aviso ao escritório, sem mudar o cadastro (lib/equipamento/etiqueta-ilegivel)
   z.object({ ...base, tipo: z.literal("etiquetaIlegivel"), equipamentoId: id }).strict(),
+  // 24/12: "Colar etiqueta QR" sem sinal (a pessoa já confirmou no aparelho; a que não existe é criada)
+  z.object({ ...base, tipo: z.literal("colarEtiquetaQr"), equipamentoId: id, dados: z.object({ valor: z.string().trim().min(1).max(500) }).strict() }).strict(),
   z.object({ ...base, tipo: z.literal("fotoCadastroEquipamento"), equipamentoId: id, dados: z.object({ dataUrl: z.string().min(30) }).strict() }).strict(),
   // Item 12 (A30+A31): a unidade externa depois do cadastro — ligar/desligar evaporadoras de uma condensadora da unidade
   // (os equipamentos vão em `dados`: são da unidade, nem sempre desta OS) e as fotos da unidade externa (no equipamento
@@ -241,6 +246,7 @@ export interface OpcoesLote {
 export const OPS_CADASTRO_EM_CAMPO: ReadonlySet<string> = new Set(["cadastrarEquipamento", "gravarSerie", "fotoCadastroEquipamento", "etiquetaLida"]);
 
 export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente. Fale com o administrador.";
+export const MSG_SEM_PERMISSAO_QR = "Sem permissão para vincular a etiqueta QR. Fale com o administrador.";
 export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem equipamento: fale com o escritório.";
 export const MSG_ASSINATURA_NAO_E_DE_OS = "A assinatura do colaborador não é de uma OS.";
 
@@ -255,7 +261,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", audioSituacao: "o áudio da situação", formulario: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
-  fotoCadastroEquipamento: "a foto do cadastro", etiquetaIlegivel: "o aviso da etiqueta ilegível", corrigirEquipamento: "a correção do cadastro do equipamento",
+  fotoCadastroEquipamento: "a foto do cadastro", etiquetaIlegivel: "o aviso da etiqueta ilegível", colarEtiquetaQr: "a etiqueta QR", corrigirEquipamento: "a correção do cadastro do equipamento",
   ligarExterna: "a ligação da unidade externa", fotoExterna: "a foto da unidade externa",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto da atividade", fotoOsRemover: "a exclusão da foto da atividade",
@@ -419,6 +425,12 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
     case "corrigirEquipamento": return (await recusaDaCorrecaoNaExterna(ctx, op.equipamentoId, op.dados))
       ?? corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
     case "etiquetaIlegivel": return avisarEtiquetaIlegivel(ctx, op.equipamentoId);
+    // A mesma permissão e o mesmo módulo da gravação com sinal (POST /api/tecnico/equipamentos/[id]/qr)
+    case "colarEtiquetaQr": {
+      if (lote.podeEditarEquipamento === false && lote.podeCriarEquipamento === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_QR };
+      if (!(await temModulo(ctx.empresaId, "qrcodes"))) return { ok: false, status: 403, erro: MSG_MODULO_DESLIGADO("qrcodes") };
+      return colarEtiquetaQr(ctx, op.equipamentoId, op.dados.valor, "", true);
+    }
     case "etiquetaLida": return preencherPelaEtiqueta(ctx, op.equipamentoId, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);

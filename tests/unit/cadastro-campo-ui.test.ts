@@ -673,6 +673,27 @@ describe("QR Code no cadastro", () => {
     expect((await cadastrosNaFila())[0].dados.qrLido).toBe("https://app.frivo.com.br/qr/tok-etiqueta-avulsa");
   });
 
+  it("24/12, etiqueta que não foi gerada aqui: pergunta antes; 'Cancelar' não guarda, 'Vincular' vai no cadastro; a curta recusa", async () => {
+    let responder = false;
+    const pergunta = vi.fn((_mensagem: string) => responder);
+    vi.stubGlobal("confirm", pergunta);
+    await abrirCadastro();
+    const ler = async (valor: string) => { qr.valor = valor; await clicar($("[data-ler-qr-cadastro]")); await clicar($("[data-scanner-falso]")); };
+    await ler("https://etiquetas.exemplo.test/e/00012345");
+    expect(pergunta.mock.calls).toEqual([["Ao vincular, a etiqueta passa a abrir este equipamento."]]);
+    expect($("[data-qr-lido]")).toBeNull();
+    await ler("1234");
+    expect(texto($('[data-qr-recusado][role="alert"]'))).toBe("Etiqueta curta demais. Use outra etiqueta.");
+    expect(pergunta).toHaveBeenCalledTimes(1);
+    responder = true;
+    await ler("https://etiquetas.exemplo.test/e/00012345");
+    expect($("[data-qr-recusado]")).toBeNull();
+    expect(texto($("[data-qr-lido]"))).toContain("Etiqueta QR lida.");
+    await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await salvarComEtiqueta();
+    expect((await cadastrosNaFila())[0].dados.qrLido).toBe("https://etiquetas.exemplo.test/e/00012345");
+  });
+
   it("o QR lido já é de um equipamento da unidade: avisa qual e oferece VINCULAR — não cadastra em duplicidade", async () => {
     await abrirCadastro();
     qr.valor = "QR-77";

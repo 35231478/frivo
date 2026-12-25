@@ -655,6 +655,36 @@ describe("Equipamentos", () => {
       expect(await toasts()).toEqual([]);
     });
 
+    it("24/12, ler etiqueta: a que não existe pergunta; cancelar não cria; confirmar cria, avisa e mostra o código; a recusa aparece na seção", async () => {
+      const rota = "POST /api/equipamentos/eq1/qrcode", LINK = "https://etiquetas.exemplo.test/e/00012345";
+      respostas[rota] = { status: 404, corpo: { erro: "QR Code não reconhecido.", perguntar: true } };
+      await abrir(null);
+      const ler = async () => {
+        await clicar($("[data-ler-etiqueta-qr]"));
+        const manual = [...document.querySelectorAll("[role=dialog] input")].find((i) => (i as HTMLInputElement).type !== "file")!;
+        await digitar(manual as HTMLElement, LINK);
+        await act(async () => { manual.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+        await esperar();
+      };
+      await ler();
+      expect(txt(confirmacao())).toContain("Vincular esta etiqueta ao equipamento?");
+      await clicar($("[data-confirmar-nao]"));
+      expect(gravacoes().map((g) => g.corpo)).toEqual([{ valor: LINK }]);
+      expect($("[data-erro-qr]")).toBeNull();
+      await ler();
+      respostas[rota] = { status: 201, corpo: { id: "q7", codigo: "QR-107" } };
+      await clicar($("[data-confirmar-sim]"));
+      expect(gravacoes().at(-1)).toEqual({ url: "/api/equipamentos/eq1/qrcode", metodo: "POST", corpo: { valor: LINK, criar: true } });
+      expect(await toasts()).toEqual([["Etiqueta QR-107 vinculada.", "sucesso"]]);
+      expect($("[data-desvincular-qr]")).toBeTruthy();
+      act(() => root.unmount());
+      respostas[rota] = { status: 400, corpo: { erro: "Este QR Code já está vinculado." } };
+      await abrir(null);
+      await ler();
+      expect(confirmacao()).toBeNull();
+      expect(txt($("[data-erro-qr]"))).toBe("Este QR Code já está vinculado.");
+    });
+
     it("gerar: avisa com o código; erro sem JSON não derruba a aba", async () => {
       respostas["POST /api/equipamentos/eq1/qrcode"] = { status: 201, corpo: { id: "q7", codigo: "QR-107" } };
       await abrir(null);
