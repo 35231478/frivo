@@ -75,6 +75,8 @@ export function proximasOcorrencias(opts: {
   fimSemana?: TratamentoFimSemana | string | null;
   limite?: number;
   aPartirDe?: Date;
+  /** Troca o ajuste do fim de semana por outro (cronograma do PMOC: também o feriado, sem passar da vigência) */
+  ajustar?: (data: Date) => Date;
 }): OcorrenciaRecorrencia[] {
   const limite = opts.limite ?? 12;
   const intervalo = opts.intervaloMeses && opts.intervaloMeses >= 1 ? Math.floor(opts.intervaloMeses) : intervaloMeses(opts.frequencia);
@@ -94,7 +96,7 @@ export function proximasOcorrencias(opts: {
     const mes = cursorMes0 + 1;
     if (fim && diaCivilUTC(ano, mes - 1, 1) >= fim) break;
     if (ehOcorrencia(inicio, ano, mes, intervalo)) {
-      const data = dataAgendadaRecorrencia(ano, mes, opts.diaRecorrencia ?? 1, opts.fimSemana);
+      const data = opts.ajustar ? opts.ajustar(dataAgendadaRecorrencia(ano, mes, opts.diaRecorrencia ?? 1, null)) : dataAgendadaRecorrencia(ano, mes, opts.diaRecorrencia ?? 1, opts.fimSemana);
       if ((!fim || data < fim) && data >= desde) {
         out.push({ ano, mes, periodo: `${ano}-${String(mes).padStart(2, "0")}`, data });
       }

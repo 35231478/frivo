@@ -166,7 +166,7 @@ function cronograma(d: Desenho, m: ModeloDocumento, numero: number) {
   const larguras = [44, 84, 73, 72, 28, 73, 60];
   d.tabela(
     [{ titulo: "Código", largura: larguras[0], negrito: true }, { titulo: "Serviço", largura: larguras[1] }, { titulo: "Aplica-se a", largura: d.util - larguras.reduce((t, l) => t + l, 0) }, { titulo: "Equipamentos", largura: larguras[2], direita: true },
-      { titulo: "Periodicidade", largura: larguras[3] }, { titulo: "Dia", largura: larguras[4], direita: true }, { titulo: "Fim de semana", largura: larguras[5] }, { titulo: "Início", largura: larguras[6] }],
+      { titulo: "Periodicidade", largura: larguras[3] }, { titulo: "Dia", largura: larguras[4], direita: true }, { titulo: "Dia não útil", largura: larguras[5] }, { titulo: "Início", largura: larguras[6] }],
     m.itens.map((i) => [i.codigo, i.servico, i.aplicaSe, String(i.equipamentos), i.frequencia, String(i.dia), i.fimSemana, i.inicio]),
   );
   if (!m.meses.length) {

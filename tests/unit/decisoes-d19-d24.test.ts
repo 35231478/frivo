@@ -75,6 +75,16 @@ describe("D-20: a fila das visitas do técnico no dia", () => {
     const s = enfileirarVisitas([v("s", "2026-11-28")], [], JORNADA_PADRAO, h(8), { janelaDoTecnico, almocoPadrao: ALMOCO });
     expect(s.get("s")).toEqual({ dia: "2026-11-30", inicioMin: h(8), passou: true });
   });
+  it("PMOC: a fila não passa do fim da vigência; o que não cabe vai para o dia útil anterior, nunca antes de hoje", () => {
+    const cheio = (dia: string) => ({ tecnicoId: "tRita", dia, inicioMin: h(8), duracaoMin: 600 });
+    const visita = (de: string, ate: string) => ({ ...v("p", "2026-11-30"), limites: { de, ate } }); // segunda
+    const lugar = (de: string, ate: string, ocupadas: string[]) => enfileirarVisitas([visita(de, ate)], ocupadas.map(cheio), JORNADA_PADRAO, h(8), {}).get("p");
+    expect(lugar("2026-11-01", "2026-12-31", ["2026-11-30"])).toMatchObject({ dia: "2026-12-01", passou: true });
+    expect(lugar("2026-11-01", "2026-11-30", ["2026-11-30"])).toMatchObject({ dia: "2026-11-27", passou: true }); // pula o fim de semana
+    expect(lugar("2026-11-01", "2026-12-01", ["2026-11-30", "2026-12-01", "2026-11-27"])).toMatchObject({ dia: "2026-11-26" });
+    // Sem dia livre entre hoje e o fim: fica no dia do cronograma
+    expect(lugar("2026-11-30", "2026-11-30", ["2026-11-30"])).toEqual({ dia: "2026-11-30", inicioMin: h(8), passou: false });
+  });
   it("equipe: a janela comum (o primeiro fim manda) e o almoço de cada um", () => {
     const fichas: Record<string, Janela> = { tLia: { inicio: h(8), fim: h(17), almoco: ALMOCO }, tBeto: { inicio: h(8), fim: h(15), almoco: { inicio: h(11, 30), fim: h(12, 30) } } };
     const r = enfileirarVisitas(Array.from({ length: 6 }, (_, i) => v(`e${i}`, "2026-11-25", ["tLia", "tBeto"])), [], JORNADA_PADRAO, h(8), { janelaDoTecnico: (t) => fichas[t], almocoPadrao: ALMOCO });

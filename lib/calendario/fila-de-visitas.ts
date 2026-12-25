@@ -14,6 +14,8 @@
  *   • Visita sem técnico não entra na fila: fica na hora padrão do dia, como sempre.
  *   • Dia sem expediente (o cronograma pode manter o sábado): a fila usa o expediente padrão daquele dia.
  *   • Visita maior que a janela inteira: fica no dia pedido, no início da janela (nunca roda para sempre).
+ *   • Visita com `limites` (a do PMOC: a vigência do plano) nunca sai deles: o próximo dia útil que passaria do fim vira o
+ *     dia útil anterior ao pedido.
  *   • Nada cabe em LIMITE_DIAS dias: fica no dia pedido, na hora padrão (nunca some da agenda).
  */
 import { z } from "zod";
@@ -26,7 +28,7 @@ export const FOLGA_PADRAO_MIN = 30;
 
 /** O local da visita: a unidade da OS (id para saber se é o mesmo lugar; coordenadas para o deslocamento) */
 export interface LocalDaVisita { id: string; lat?: number | null; lng?: number | null }
-export interface VisitaNaFila { chave: string; dia: string; tecnicos: readonly string[]; duracaoMin?: number | null; local?: LocalDaVisita | null }
+export interface VisitaNaFila { chave: string; dia: string; tecnicos: readonly string[]; duracaoMin?: number | null; local?: LocalDaVisita | null; /** Entre estes dias, inclusive */ limites?: { de: string; ate: string } }
 export interface Ocupacao { tecnicoId: string; dia: string; inicioMin: number; duracaoMin?: number | null; local?: LocalDaVisita | null }
 export interface Lugar { dia: string; inicioMin: number; passou: boolean }
 /** A janela de um técnico num dia da semana: início, fim e o intervalo (almoço), em minutos desde a meia-noite */
@@ -59,11 +61,11 @@ function expedienteDo(dia: string, jornada: Jornada): Expediente {
   return expedienteDoDia(jornada, dia) ?? jornada[diaDaSemana(dia)] ?? JORNADA_PADRAO[diaDaSemana(dia)] ?? { inicio: 8 * 60, fim: 18 * 60 };
 }
 
-/** O próximo dia, depois de `dia`, com expediente na jornada */
-export function proximoDiaUtil(dia: string, jornada: Jornada): string {
+/** O próximo dia, depois de `dia` (ou antes, com `passo` -1), com expediente na jornada */
+export function proximoDiaUtil(dia: string, jornada: Jornada, passo: 1 | -1 = 1): string {
   const j = temAlgum(jornada) ? jornada : JORNADA_PADRAO;
-  for (let i = 1; i <= 60; i++) { const d = somarDias(dia, i); if (expedienteDoDia(j, d)) return d; }
-  return somarDias(dia, 1);
+  for (let i = 1; i <= 60; i++) { const d = somarDias(dia, i * passo); if (expedienteDoDia(j, d)) return d; }
+  return somarDias(dia, passo);
 }
 
 /** Minutos para ir de um local a outro: o mesmo local, nada; com as duas coordenadas, o estimado; sem, a folga */
@@ -105,9 +107,16 @@ export function enfileirarVisitas(
     const local = v.local ?? null;
     let dia = v.dia;
     let lugar: Lugar | null = null;
-    for (let tentativa = 0; tentativa < LIMITE_DIAS && !lugar; tentativa++) {
+    // Para a frente até o fim dos limites; daí, para trás a partir do dia pedido. Sem dia que sirva, `dia` fica vazio
+    let passo: 1 | -1 = 1;
+    const outroDia = () => {
+      let d = proximoDiaUtil(dia, jornada, passo);
+      if (v.limites && passo === 1 && d > v.limites.ate) { passo = -1; d = proximoDiaUtil(v.dia, jornada, passo); }
+      return v.limites && d < v.limites.de ? "" : d;
+    };
+    for (let tentativa = 0; tentativa < LIMITE_DIAS && !lugar && dia; tentativa++) {
       const janelas = v.tecnicos.map((t) => janelaDe(t, dia));
-      if (janelas.some((j) => !j)) { dia = proximoDiaUtil(dia, jornada); continue; }
+      if (janelas.some((j) => !j)) { dia = outroDia(); continue; }
       const inicio = Math.max(...janelas.map((j) => j!.inicio)), fim = Math.min(...janelas.map((j) => j!.fim));
       const primeiro = paraCima(Math.max(inicio, horaPadraoMin));
       // Visita maior que a janela comum: não cabe em dia nenhum; fica no dia pedido, no começo da janela
@@ -129,7 +138,7 @@ export function enfileirarVisitas(
         }
       }
       if (ini + dur <= fim) lugar = { dia, inicioMin: ini, passou: dia !== v.dia };
-      else dia = proximoDiaUtil(dia, jornada);
+      else dia = outroDia();
     }
     if (!lugar) lugar = { dia: v.dia, inicioMin: horaPadraoMin, passou: false };
     for (const t of v.tecnicos) marcar(t, lugar.dia, { ini: lugar.inicioMin, fim: lugar.inicioMin + dur, local, pausa: false });

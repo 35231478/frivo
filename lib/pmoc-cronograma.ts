@@ -23,8 +23,9 @@
  * execução que EXISTE ou ainda PODE existir (já gerada, ou com data de hoje em diante): uma execução
  * que ficou no passado sem nunca ter sido gerada não tira o lugar de outra.
  *
- * FIM DE SEMANA (Etapa 2.1): por item — manter, adiantar para a sexta ou postergar para a segunda,
- * com a mesma regra da recorrência de OS dos contratos (`ajustarFimDeSemana`).
+ * FIM DE SEMANA E FERIADO: por item — manter, adiantar para o dia útil anterior ou postergar para o próximo
+ * (`ajustarDiaNaoUtil`). Feriado: os nacionais e os de Configurações › Feriados. A data nunca sai da vigência: a
+ * postergada que passaria do fim é adiantada.
  *
  * "Reagendar atividades" (o plano completo) também acerta o que já foi gerado e AINDA NÃO COMEÇOU:
  *  - muda a data da OS quando o cronograma mudou — a menos que alguém já tenha mudado a data à mão;
@@ -35,6 +36,7 @@
  */
 import { z } from "zod";
 import { proximasOcorrencias } from "@/lib/recorrencia-helpers";
+import { ajustarDiaNaoUtil, SEM_FERIADOS_DA_EMPRESA, type FeriadosDaEmpresa } from "@/lib/dias-uteis";
 import { chaveDiaBR, diaCivilUTC, instanteBR } from "@/lib/fuso";
 import { hojeISO, situacaoPmoc, type ContratoDoPmoc } from "@/lib/pmoc";
 import type { MotivoDoMes } from "@/lib/pmoc-mes";
@@ -47,13 +49,13 @@ export const INTERVALO_MESES_MAX = 60;
 /** Teto de segurança de competências por item (20 anos de mensal) */
 const LIMITE_OCORRENCIAS = 240;
 
-/** O que fazer quando o dia de execução cai em sábado ou domingo — os mesmos valores dos contratos */
+/** O que fazer quando o dia de execução cai em fim de semana ou feriado — os mesmos valores dos contratos */
 export const FINS_DE_SEMANA = ["MANTER", "ADIANTAR", "POSTERGAR"] as const;
 export type FimSemana = (typeof FINS_DE_SEMANA)[number];
 /** O que a tela propõe num item NOVO: a visita não se perde nem cai antes da data combinada */
 export const FIM_SEMANA_PADRAO: FimSemana = "POSTERGAR";
 /** Nome curto para a lista de itens (o nome completo está em LABELS_TRATAMENTO_FIM_SEMANA, o dos contratos) */
-export const FIM_SEMANA_CURTO: Record<FimSemana, string> = { MANTER: "", ADIANTAR: "fim de semana: sexta", POSTERGAR: "fim de semana: segunda" };
+export const FIM_SEMANA_CURTO: Record<FimSemana, string> = { MANTER: "", ADIANTAR: "dia não útil: adianta", POSTERGAR: "dia não útil: posterga" };
 
 export const FREQUENCIAS = [
   { meses: 1, rotulo: "Mensal" },
@@ -80,7 +82,7 @@ export const itemCronogramaSchema = z.object({
   diaExecucao: z.number({ invalid_type_error: "Informe o dia de execução." }).int("Informe um dia inteiro.")
     .min(1, "O dia de execução vai de 1 a 28.").max(DIA_EXECUCAO_MAX, "O dia de execução vai de 1 a 28."),
   /** Ausente = o servidor decide (item novo: o padrão proposto; edição: mantém o que estava) */
-  fimSemana: z.enum(FINS_DE_SEMANA, { errorMap: () => ({ message: "Escolha o que fazer no fim de semana." }) }).optional(),
+  fimSemana: z.enum(FINS_DE_SEMANA, { errorMap: () => ({ message: "Escolha o que fazer no fim de semana ou feriado." }) }).optional(),
   /**
    * PMOC B-1: quem executa as OS deste item, no lugar do padrão do plano (um OU outro). Ausente = na edição, fica o que
    * estava; vazio = volta a valer o padrão do plano.
@@ -130,11 +132,11 @@ export type DatasDoItem = Pick<ItemCronograma, "dataInicio" | "intervaloMeses" |
 /**
  * Todas as execuções de um item, da data de início até a data de expiração do plano (inclusive).
  * A primeira é o primeiro "dia de execução" NA data de início ou depois dela: início em 26/11 com
- * dia 25 começa em 25/12; daí em diante, de N em N meses. O dia que cai em sábado ou domingo segue a
- * opção do item (a competência continua sendo o mês do dia de execução, mesmo que a data ajustada
+ * dia 25 começa em 25/12; daí em diante, de N em N meses. O dia que cai em fim de semana ou feriado segue
+ * a opção do item, entre o início do item e a expiração do plano (a competência continua sendo o mês do dia de execução, mesmo que a data ajustada
  * escorregue para o mês vizinho).
  */
-export function ocorrenciasDoItem(item: DatasDoItem, dataExpiracao: string): Ocorrencia[] {
+export function ocorrenciasDoItem(item: DatasDoItem, dataExpiracao: string, feriados: FeriadosDaEmpresa = SEM_FERIADOS_DA_EMPRESA): Ocorrencia[] {
   const [a, m, d] = item.dataInicio.split("-").map(Number);
   if (!a || !m || !d || item.dataInicio > dataExpiracao) return [];
   const dia = Math.min(Math.max(Math.floor(item.diaExecucao) || 1, 1), DIA_EXECUCAO_MAX);
@@ -142,15 +144,19 @@ export function ocorrenciasDoItem(item: DatasDoItem, dataExpiracao: string): Oco
   const ancora = diaCivilUTC(a, m - 1 + (dia < d ? 1 : 0), 1);
   return proximasOcorrencias({
     dataInicio: ancora, dataFim: new Date(`${dataExpiracao}T00:00:00Z`), frequencia: null,
-    intervaloMeses: Math.max(1, Math.floor(item.intervaloMeses) || 1), diaRecorrencia: dia, fimSemana: item.fimSemana ?? "MANTER",
+    intervaloMeses: Math.max(1, Math.floor(item.intervaloMeses) || 1), diaRecorrencia: dia,
     limite: LIMITE_OCORRENCIAS, aPartirDe: instanteBR(a, m - 1, d, 12),
+    ajustar: (data) => {
+      const [aa, mm, dd] = ajustarDiaNaoUtil(chaveDiaBR(data), item.fimSemana, feriados, { de: item.dataInicio, ate: dataExpiracao }).split("-").map(Number);
+      return instanteBR(aa, mm - 1, dd, 12);
+    },
   }).map((o) => ({ periodo: o.periodo, data: o.data }));
 }
 
 /** A próxima execução de um item a partir de hoje (null = não há mais nenhuma dentro do plano) */
-export function proximaOcorrencia(item: DatasDoItem, dataExpiracao: string, agora: Date = new Date()): Ocorrencia | null {
+export function proximaOcorrencia(item: DatasDoItem, dataExpiracao: string, agora: Date = new Date(), feriados?: FeriadosDaEmpresa): Ocorrencia | null {
   const hoje = hojeISO(agora);
-  return ocorrenciasDoItem(item, dataExpiracao).find((o) => chaveDiaBR(o.data) >= hoje) ?? null;
+  return ocorrenciasDoItem(item, dataExpiracao, feriados).find((o) => chaveDiaBR(o.data) >= hoje) ?? null;
 }
 
 /* ───────── o plano pode gerar? ───────── */
@@ -191,6 +197,8 @@ export interface OsDaExecucao {
   justificativa?: { motivo: MotivoDoMes; observacao: string | null };
   /** Alguma visita já começou (lib/os/comecou): a data passada não é atraso */
   comecou?: boolean;
+  /** O técnico já avisou "A caminho" ou "Cheguei" na visita de hoje: o reagendamento não a tira do dia */
+  aCaminho?: boolean;
   /** A OS foi dividida em visitas diárias (lib/os/visitas): o reagendamento do cronograma não mexe nela */
   emVisitas?: boolean;
 }
@@ -206,6 +214,8 @@ export interface EstadoCronograma {
   equipamentos: EquipamentoPlano[];
   tipos: TipoEquipamentoPlano[];
   execucoes: ExecucaoExistente[];
+  /** Os de Configurações › Feriados (os nacionais já contam) */
+  feriados?: FeriadosDaEmpresa;
 }
 
 export interface OsACriar { itemId: string; periodo: string; data: Date; unidadeId: string; equipamentoIds: string[] }
@@ -240,6 +250,7 @@ const OS_ABERTA = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA"];
 export function execucaoPendente(x: ExecucaoExistente, hoje: string): boolean {
   const os = x.os;
   if (!os || !os.atividadeId || !os.dataAgendada) return false;
+  if (os.comecou || os.aCaminho) return false;
   if (os.emVisitas) return false; // quem manda nas datas e nos lotes é o planejamento de visitas da OS
   if (!OS_ABERTA.includes(os.status) || os.atividadeStatus !== "AGENDADA") return false;
   if (os.feitos.includes(x.equipamentoId)) return false;
@@ -274,7 +285,7 @@ export function execucoesDesejadas(estado: EstadoCronograma, agora: Date = new D
     if (!item.ativo) continue;
     const equipamentos = estado.equipamentos.filter((e) => e.ativo && equipamentoNoItem(item, e, estado.tipos));
     if (!equipamentos.length) continue;
-    for (const oc of ocorrenciasDoItem(item, estado.pmoc.dataExpiracao))
+    for (const oc of ocorrenciasDoItem(item, estado.pmoc.dataExpiracao, estado.feriados))
       for (const equipamento of equipamentos) desejado.set(chave(item.id, equipamento.id, oc.periodo), { item, equipamento, periodo: oc.periodo, data: oc.data });
   }
 

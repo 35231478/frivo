@@ -48,3 +48,25 @@ export interface FeriadosDaEmpresa { datas: ReadonlySet<string>; todoAno: Readon
 /** O dia ("AAAA-MM-DD") é feriado para a empresa: nacional ou cadastrado por ela */
 export const ehFeriado = (dia: string, f: FeriadosDaEmpresa) =>
   feriadosNacionais(Number(dia.slice(0, 4))).has(dia) || f.datas.has(dia) || f.todoAno.has(dia.slice(5));
+export const SEM_FERIADOS_DA_EMPRESA: FeriadosDaEmpresa = { datas: new Set(), todoAno: new Set() };
+
+const outroDia = (dia: string, n: number) => { const [a, m, d] = dia.split("-").map(Number); return chaveUTC(new Date(Date.UTC(a, m - 1, d + n))); };
+/** O dia ("AAAA-MM-DD") cai em sábado, domingo ou feriado da empresa (os nacionais e os cadastrados por ela) */
+export function ehDiaNaoUtil(dia: string, feriados: FeriadosDaEmpresa): boolean {
+  const semana = new Date(`${dia}T00:00:00Z`).getUTCDay();
+  return semana === 0 || semana === 6 || ehFeriado(dia, feriados);
+}
+/**
+ * O dia que cai em fim de semana ou feriado, pela opção escolhida: manter, adiantar para o dia útil anterior ou postergar
+ * para o próximo. Fica dentro de `limites`: o postergado que passaria do fim é adiantado, e o adiantado que cairia antes
+ * do começo é postergado. Sem dia útil dentro dos limites, fica na data original.
+ */
+export function ajustarDiaNaoUtil(dia: string, opcao: string | null | undefined, feriados: FeriadosDaEmpresa, limites: { de: string; ate: string }): string {
+  if ((opcao !== "ADIANTAR" && opcao !== "POSTERGAR") || !ehDiaNaoUtil(dia, feriados)) return dia;
+  const andar = (passo: 1 | -1) => { for (let i = 1; i <= 60; i++) { const d = outroDia(dia, i * passo); if (!ehDiaNaoUtil(d, feriados)) return d; } return dia; };
+  const cabe = (d: string) => d >= limites.de && d <= limites.ate;
+  const preferido = andar(opcao === "ADIANTAR" ? -1 : 1);
+  if (cabe(preferido) || !cabe(dia)) return preferido;
+  const outro = andar(opcao === "ADIANTAR" ? 1 : -1);
+  return cabe(outro) ? outro : dia;
+}

@@ -38,7 +38,7 @@ const osTela = (id: string, dia: string, extra: Partial<OsDoCronograma> = {}): O
 });
 const SEM_PREVIA = { criar: 0, incluir: 0, mover: 0, retirar: 0, cancelar: 0, mantidas: 0, substituidos: 0 };
 const tela = (extra: Partial<CronogramaTela> = {}): CronogramaTela => ({
-  itens: [itemTela("i1")], semCronograma: [], ordens: [osTela("101", "2026-11-25"), osTela("102", "2026-12-25")], totais: { futuras: 2, passadas: 0 }, motivo: null, previa: SEM_PREVIA, executorPlano: null,
+  itens: [itemTela("i1")], semCronograma: [], ordens: [osTela("101", "2026-11-25"), osTela("102", "2026-12-25")], totais: { futuras: 2, passadas: 0 }, feriados: { datas: [], todoAno: [] }, motivo: null, previa: SEM_PREVIA, executorPlano: null,
   opcoes: {
     tiposOs: [{ id: "to1", nome: "Manutenção preventiva" }, { id: "to2", nome: "Higienização" }],
     tiposEquipamento: [{ id: "teChiller", nome: "Chiller", equipamentos: 1 }, { id: "teSplit", nome: "Split", equipamentos: 3 }],
@@ -286,7 +286,7 @@ describe("aba Cronograma: o item", () => {
 });
 
 describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
-  const selFim = () => $("select[aria-label='Se cair no fim de semana']") as HTMLSelectElement;
+  const selFim = () => $("select[aria-label='Se cair em dia não útil']") as HTMLSelectElement;
   const GERADO = { motivo: null, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: 0, aCancelar: 0 };
   const balao = (b: Element | null) => texto(document.getElementById(b!.getAttribute("aria-describedby")!));
 
@@ -295,7 +295,7 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
     await clicar($("[data-novo-item]"));
     expect(selFim().value).toBe("POSTERGAR");
     expect([...selFim().querySelectorAll("option")].map((o) => [o.value, o.textContent])).toEqual([
-      ["MANTER", "Manter na data original"], ["ADIANTAR", "Adiantar para sexta-feira"], ["POSTERGAR", "Postergar para segunda-feira"],
+      ["MANTER", "Manter na data original"], ["ADIANTAR", "Adiantar para o dia útil anterior"], ["POSTERGAR", "Postergar para o próximo dia útil"],
     ]);
   });
 
@@ -304,9 +304,9 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
     await clicar($("[data-novo-item]"));
     await digitar("input[aria-label='Dia de execução']", "14");
     expect(texto($("[data-proximas]"))).toContain("Próximas execuções: 16/11/2026, 14/12/2026, 14/01/2027, 15/02/2027 e mais 8.");
-    await digitar("select[aria-label='Se cair no fim de semana']", "ADIANTAR");
+    await digitar("select[aria-label='Se cair em dia não útil']", "ADIANTAR");
     expect(texto($("[data-proximas]"))).toContain("Próximas execuções: 13/11/2026, 14/12/2026, 14/01/2027, 12/02/2027 e mais 8.");
-    await digitar("select[aria-label='Se cair no fim de semana']", "MANTER");
+    await digitar("select[aria-label='Se cair em dia não útil']", "MANTER");
     expect(texto($("[data-proximas]"))).toContain("Próximas execuções: 14/11/2026, 14/12/2026, 14/01/2027, 14/02/2027 e mais 8.");
   });
 
@@ -317,16 +317,16 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
     await clicar($("[data-novo-item]"));
     await digitar("select[aria-label='Tipo de OS']", "to2");
     await digitar("input[aria-label='Dia de execução']", "14");
-    await digitar("select[aria-label='Se cair no fim de semana']", "MANTER");
+    await digitar("select[aria-label='Se cair em dia não útil']", "MANTER");
     await clicar($("[data-salvar-item]"));
     expect(pedidos.find((p) => p.metodo === "POST")!.corpo).toMatchObject({ diaExecucao: 14, fimSemana: "MANTER" });
 
     await clicar($("[data-item='i1'] button[aria-label='Editar item']"));
     expect(selFim().value).toBe("MANTER"); // o item de exemplo foi gravado antes de a opção existir
-    await digitar("select[aria-label='Se cair no fim de semana']", "ADIANTAR");
+    await digitar("select[aria-label='Se cair em dia não útil']", "ADIANTAR");
     await clicar($("[data-salvar-item]"));
     expect(pedidos.find((p) => p.metodo === "PUT")!.corpo).toMatchObject({ fimSemana: "ADIANTAR" });
-    expect(texto($("[data-item='i1'] [data-fim-semana]"))).toBe("fim de semana: sexta");
+    expect(texto($("[data-item='i1'] [data-fim-semana]"))).toBe("dia não útil: adianta");
   });
 
   it("a lista mostra a opção de cada item (manter não polui) e quantas execuções o item cede a um de maior intervalo", async () => {
@@ -339,8 +339,8 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
     const linhas = $$("[data-item]").map((tr) => [...tr.querySelectorAll("td")].map((td) => texto(td)));
     expect(linhas.map((l) => [l[0], l[6]])).toEqual([
       ["Manutenção preventivaSplit · 3 equipamentos4 execuções substituídas", "25/11/2026"], // "substituídas" fica numa linha própria, abaixo
-      ["HigienizaçãoSplit · 3 equipamentos", "26/04/2027fim de semana: segunda"],
-      ["Manutenção preventivaSplit · 3 equipamentos1 execução substituída", "25/11/2026fim de semana: sexta"],
+      ["HigienizaçãoSplit · 3 equipamentos", "26/04/2027dia não útil: posterga"],
+      ["Manutenção preventivaSplit · 3 equipamentos1 execução substituída", "25/11/2026dia não útil: adianta"],
     ]);
     expect($$("[data-item] [data-substituidas]").map((e) => texto(e))).toEqual(["4 execuções substituídas", "1 execução substituída"]);
     expect($$("[data-fim-semana]").map((e) => e.getAttribute("data-fim-semana"))).toEqual(["POSTERGAR", "ADIANTAR"]);
@@ -349,8 +349,8 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
     expect(cards[0]).toContain("Split · 3 equipamentos"); // o serviço vem antes, como na tabela
     expect($$("[data-item-card] [data-substituidas]").map((e) => texto(e))).toEqual(["4 execuções substituídas", "1 execução substituída"]); // numa linha própria
     expect(cards[0]).toContain("Mensal, dia 25");
-    expect(cards[0]).not.toContain("fim de semana");
-    expect(cards[1]).toContain("Semestral, dia 25 (fim de semana: segunda)");
+    expect(cards[0]).not.toContain("não útil");
+    expect(cards[1]).toContain("Semestral, dia 25 (dia não útil: posterga)");
     expect(cards[1]).not.toContain("substituída");
     expect(cards[2]).toContain("1 execução substituída");
   });
@@ -365,7 +365,7 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
     await clicar($("[data-novo-item]"));
     expect(balao($("[data-form-item] button[aria-label='Ajuda: Tipo de OS']"))).toBe(
       "Define o serviço e o checklist da OS gerada. O serviço de maior intervalo substitui os outros no mês: o checklist dele deve incluir também a rotina leve. Os tipos ficam em Configurações.");
-    expect(balao($("[data-form-item] button[aria-label='Ajuda: Se cair no fim de semana']"))).toBe("Vale quando o dia de execução cai em sábado ou domingo. Feriados não entram na conta.");
+    expect(balao($("[data-form-item] button[aria-label='Ajuda: Se cair em dia não útil']"))).toBe("Dia não útil: sábado, domingo, feriado nacional e os de Configurações › Feriados. A data nunca passa do fim da vigência: a postergada que passaria é adiantada.");
     // Já existe outro item no plano: o formulário lembra que este pode ser substituído
     expect(texto($("[data-aviso-substituicao]"))).toBe("No mês de um item de maior intervalo, este não gera OS.");
   });
@@ -399,7 +399,7 @@ describe("aba Cronograma: fim de semana e substituição (Etapa 2.1)", () => {
     respostas[`GET ${URL_CRON}`].corpo = tela({ itens: [itemTela("i1", { fimSemana: "POSTERGAR", substituidas: 2 })] });
     await abrirAba(montarPermissoes({ pmoc: ["visualizar"] }), true); // o editor abre a aba só para leitura sem "PMOC › Editar"
     expect(texto($("[data-item='i1']"))).toContain("2 execuções substituídas");
-    expect(texto($("[data-item='i1'] [data-fim-semana]"))).toBe("fim de semana: segunda");
+    expect(texto($("[data-item='i1'] [data-fim-semana]"))).toBe("dia não útil: posterga");
     expect($("[data-novo-item]")).toBeNull();
     expect($("[data-item='i1'] button[aria-label='Editar item']")).toBeNull();
   });

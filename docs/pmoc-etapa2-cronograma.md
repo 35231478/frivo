@@ -28,7 +28,7 @@ DEFAULT 'MANTER'`. Aditivo e idempotente; não cria nem altera enum. A substitui
 | Data de início | A primeira execução é o primeiro "dia de execução" nessa data ou depois dela. |
 | Frequência / a cada N meses | Mensal, bimestral, trimestral, semestral, anual, ou qualquer número de meses (1 a 60). |
 | Dia de execução | 1 a 28 (existe em todo mês), como na recorrência dos contratos. |
-| Se cair no fim de semana | Manter, adiantar para a sexta-feira ou postergar para a segunda-feira (Etapa 2.1). |
+| Se cair em dia não útil | Manter, adiantar para o dia útil anterior ou postergar para o próximo. |
 
 ## Substituição: um serviço por equipamento no mês (Etapa 2.1)
 
@@ -61,24 +61,24 @@ do campo "Tipo de OS"; não há configuração nova.
 Na lista de itens, cada item mostra quantas execuções ele cede ("4 execuções substituídas"), e a
 coluna "Próxima" já desconta a substituição.
 
-## Fim de semana (Etapa 2.1)
+## Fim de semana e feriado
 
-A opção é **por item** e usa a mesma regra da recorrência de OS dos contratos
-(`ajustarFimDeSemana`, em `lib/recorrencia-helpers.ts`):
+A opção é **por item** (`ajustarDiaNaoUtil`, em `lib/dias-uteis.ts`). Dia não útil: sábado, domingo, feriado nacional
+e os de Configurações › Feriados.
 
-| Opção | Sábado | Domingo |
-|---|---|---|
-| Manter na data original | fica | fica |
-| Adiantar para sexta-feira | sexta | sexta |
-| Postergar para segunda-feira | segunda | segunda |
+| Opção | O que faz |
+|---|---|
+| Manter na data original | fica |
+| Adiantar para o dia útil anterior | anda para trás até um dia útil |
+| Postergar para o próximo dia útil | anda para a frente até um dia útil |
 
 - O formulário propõe **postergar** nos itens novos. Os itens gravados antes da opção ficam em
   **manter**: nada muda neles nem nas OS já geradas.
 - A competência continua sendo o mês do dia de execução, mesmo quando a data ajustada cai no mês
   vizinho (dia 28 num domingo, postergado, vai para o dia 1º — e segue sendo a execução daquele mês).
-- O ajuste respeita os limites: adiantar para antes do início do item, ou postergar para depois da
-  expiração do plano, não gera.
-- Feriados não entram na conta.
+- O ajuste respeita os limites sem perder a visita: a postergada que passaria da expiração do plano é adiantada, e a
+  adiantada que cairia antes do início do item é postergada. A fila da jornada também não passa da expiração.
+- Feriado cadastrado depois da geração aparece como diferença: "Reagendar atividades" tira a visita do feriado.
 - Trocar a opção num item já gerado não mexe na agenda ao salvar; "Reagendar atividades" leva as OS
   que ainda não começaram para a data nova.
 
@@ -109,11 +109,11 @@ acontecem em **Reagendar atividades**, depois de uma confirmação que diz o que
 ## Reagendar atividades
 
 Deixa a agenda igual ao cronograma. Só mexe em OS que **ainda não começou** (aberta ou agendada,
-atividade agendada, equipamento não atendido, data de hoje em diante).
+atividade agendada, equipamento não atendido, data de hoje em diante, técnico sem “A caminho” nem “Cheguei” no dia).
 
 | O que mudou | O que o reagendamento faz |
 |---|---|
-| Dia de execução, data de início ou opção de fim de semana | Muda a data da OS — a menos que alguém já tenha mudado a data à mão, ou que a data nova caia no passado. |
+| Dia de execução, data de início ou opção de dia não útil, ou feriado novo | Muda a data da OS — a menos que alguém já tenha mudado a data à mão, ou que a data nova caia no passado. |
 | Entrou um item de maior intervalo no mesmo mês (substituição) | O equipamento sai da OS do item substituído; o histórico da OS diz qual serviço passou a atendê-lo. OS já iniciada ou concluída fica como histórico. |
 | Equipamento inativado ou tirado do plano | Tira o equipamento das OS futuras. |
 | Equipamento novo no plano | Entra na OS aberta do mesmo item, competência e local; noutro local, ganha OS própria. |
