@@ -10,6 +10,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroPmoc } from "@/lib/pmoc-server";
 import { composicaoDaEquipe, executorValido, type Executor } from "@/lib/pmoc-executor";
+import { veiculoSugerido } from "@/lib/veiculos/sugerido-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -65,7 +66,8 @@ export async function executorMantidoInativo(empresaId: string, novo: Executor, 
   return !!eq && (eq.status !== "ATIVA" || !eq.membros.some((m) => m.ativo));
 }
 
-export type Composicao = { responsavel: string; outros: string[]; equipeId: string | null };
+/** `veiculoId`: o da equipe ou o padrão do técnico (lib/veiculos/sugerido-server); null = sem vínculo */
+export type Composicao = { responsavel: string; outros: string[]; equipeId: string | null; veiculoId: string | null };
 
 /** Quem entra na OS que o cronograma vai gerar; `{ motivo }` quando ninguém pode (a OS nasce sem técnico) */
 export async function composicaoParaGerar(db: Db, empresaId: string, e: Executor, tipoOsId: string): Promise<Composicao | { motivo: string }> {
@@ -76,14 +78,14 @@ export async function composicaoParaGerar(db: Db, empresaId: string, e: Executor
     });
     if (!t || !t.ativo) return { motivo: `o técnico padrão ${t?.nome ?? ""} está inativo`.replace("  ", " ") };
     if (!t.competencias.length) return { motivo: `${t.nome} não tem competência neste tipo de OS` };
-    return { responsavel: e.tecnicoId, outros: [], equipeId: null };
+    return { responsavel: e.tecnicoId, outros: [], equipeId: null, veiculoId: await veiculoSugerido(db, empresaId, { responsavel: e.tecnicoId, equipeId: null }) };
   }
   if (e.equipeId) {
     const eq = await lerEquipe(db, empresaId, e.equipeId, tipoOsId);
     if (!eq || eq.status !== "ATIVA") return { motivo: `a equipe ${eq?.nome ?? ""} está inativa`.replace("  ", " ") };
     const c = composicaoDaEquipe({ liderId: eq.liderId, membros: membrosDe(eq, tipoOsId) });
     if (!c) return { motivo: `a equipe ${eq.nome} não tem colaboradores aptos neste tipo de OS` };
-    return { ...c, equipeId: eq.id };
+    return { ...c, equipeId: eq.id, veiculoId: await veiculoSugerido(db, empresaId, { responsavel: c.responsavel, equipeId: eq.id }) };
   }
   return { motivo: "sem executor" };
 }
@@ -91,7 +93,7 @@ export async function composicaoParaGerar(db: Db, empresaId: string, e: Executor
 /** O que a OS recebe na criação da atividade (Prisma) */
 export function dadosDaComposicao(c: Composicao) {
   return {
-    tecnicoId: c.responsavel, equipeId: c.equipeId,
+    tecnicoId: c.responsavel, equipeId: c.equipeId, veiculoId: c.veiculoId,
     ...(c.outros.length ? { tecnicosEquipe: { create: c.outros.map((tecnicoId) => ({ tecnicoId })) } } : {}),
   };
 }

@@ -13,6 +13,8 @@ import { impactoEquipe, lerMotivo } from "@/lib/inativacao-server";
 import { inativarEquipe, reativarEquipe, statusHttp } from "@/lib/acoes-massa/regras";
 import { aplicarVeiculosEquipe, planejarVeiculosEquipe, validarPessoasEquipe } from "@/lib/equipe-veiculos";
 import { fotoParaGravar } from "@/lib/equipes/foto";
+import { levarVeiculoAsFuturas, mudancaDaEquipe } from "@/lib/veiculos/veiculo-futuras-server";
+import { textoVeiculoLevado } from "@/lib/veiculos/veiculo-futuras";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -100,16 +102,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
     omit: { foto: true },
   });
 
+  // "Levar o veículo às N OS futuras" (a caixa da tela). Mexer na OS pede também Ordens de serviço › Editar.
+  const levar = body?.levarVeiculo === true && veiculoIds !== undefined && !virandoInativa && pode(u.permissoes, "ordens", "editar", u.role);
+  const mudancas = levar ? await mudancaDaEquipe(prisma, empresaId, id, plano.vincular) : [];
   const trilha = await trilhaDoVeiculo({ empresaId, usuarioId: session.user!.id }, [...plano.vincular, ...plano.desvincular.map((v) => v.id)]);
   await aplicarVeiculosEquipe(empresaId, id, plano);
   await trilha.gravar();
+  const osVeiculo = textoVeiculoLevado(await levarVeiculoAsFuturas({ empresaId, usuarioId: u.id }, mudancas));
 
   if (virandoInativa) {
     const r = await inativarEquipe(id, ctxStatus);
     if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
     return NextResponse.json({ ...equipe, status: "INATIVA" });
   }
-  return NextResponse.json(equipe);
+  return NextResponse.json(osVeiculo ? { ...equipe, osVeiculo } : equipe);
 }
 
 /**

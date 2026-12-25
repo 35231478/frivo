@@ -8,6 +8,8 @@ import { mensagemDaFoto, reduzirImagem } from "@/lib/imagem-cliente";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useVeiculoNasFuturas } from "@/components/veiculos/caixa-veiculo-futuras";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,6 +76,10 @@ export function EquipeForm({ initialData, voltarPara = "/equipes" }: { initialDa
     setVeiculoIds((p) => (p.includes(id) ? p.filter((v) => v !== id) : [...p, id]));
   }
   const saindo = veiculos.filter((v) => vinculadosAntes.includes(v.id) && !veiculoIds.includes(v.id));
+  // Trocou o veículo da equipe? A caixa marcada leva o novo às OS futuras não iniciadas
+  const { pode } = usePermissoes();
+  const trocouVeiculo = [...veiculoIds].sort().join() !== [...vinculadosAntes].sort().join();
+  const futuras = useVeiculoNasFuturas(trocouVeiculo && pode("ordens", "editar") ? `/api/equipes/${initialData.id}/veiculo-futuras?veiculos=${veiculoIds.join(",")}` : null);
   const vindoDeOutra = veiculos.filter((v) => veiculoIds.includes(v.id) && v.equipe && v.equipe.id !== initialData.id);
 
   async function escolherFoto(e: React.ChangeEvent<HTMLInputElement>) {
@@ -99,12 +105,12 @@ export function EquipeForm({ initialData, voltarPara = "/equipes" }: { initialDa
       const res = await fetch(`/api/equipes/${initialData.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...fotoParaEnviar, veiculoIds, confirmarDesvinculo, observacoes }),
+        body: JSON.stringify({ ...fotoParaEnviar, veiculoIds, confirmarDesvinculo, observacoes, ...(futuras.levar && { levarVeiculo: true }) }),
       });
       const e = await res.json().catch(() => ({}));
       if (res.status === 409 && e.requerConfirmacao) { setConfirmar(e.desvincular ?? []); return; }
       if (!res.ok) { setErro(fraseDoErro(e, "Não foi possível salvar a equipe. Tente de novo.")); return; }
-      toast("Equipe salva.");
+      toast(`Equipe salva.${e.osVeiculo ?? ""}`);
       router.push(voltarPara);
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -146,7 +152,7 @@ export function EquipeForm({ initialData, voltarPara = "/equipes" }: { initialDa
 
         {temFrota && (
         <FormSection title="Veículos">
-          <FormField label="Veículos da equipe" dica="Marque todos os veículos que ficam com esta equipe.">
+          <FormField label="Veículos da equipe" dica="Marque todos os veículos que ficam com esta equipe. Nas OS dela entra o primeiro em uso, pela ordem da placa.">
             {veiculos.length === 0 ? (
               <PrimeiraVez compacto frase="Nenhum veículo cadastrado." />
             ) : (
@@ -186,6 +192,7 @@ export function EquipeForm({ initialData, voltarPara = "/equipes" }: { initialDa
                 {vindoDeOutra.length > 0 && <p className="flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {vindoDeOutra.map((v) => `${v.placa} sai da equipe ${v.equipe!.nome}`).join("; ")} e passa para esta.</p>}
               </div>
             )}
+            {futuras.caixa && <div className="mt-2">{futuras.caixa}</div>}
           </FormField>
         </FormSection>
         )}

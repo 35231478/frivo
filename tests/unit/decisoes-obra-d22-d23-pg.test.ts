@@ -109,6 +109,20 @@ describe.skipIf(!URL_PG)("Decisões D-22 e D-23 (PostgreSQL real)", () => {
     expect((await atividades()).slice(2).every((a) => a.equipeId === "eqNorte" && a.tecnicoId === "tLia")).toBe(true);
   });
 
+  it("o veículo da equipe entra na OS gerada pela obra e acompanha a troca da etapa", async () => {
+    await prisma.veiculo.createMany({ data: [{ id: "vNorte", empresaId: "e1", placa: "NOR1A11", modelo: "Strada", equipeId: "eqNorte" }, { id: "vSul", empresaId: "e1", placa: "SUL1A11", modelo: "Strada", equipeId: "eqSul" }] });
+    await prisma.projetoOs.deleteMany({});
+    await prisma.ordemServico.deleteMany({});
+    const g = await chamar("gerar", "POST", { id: obra, corpo: { etapas: [{ id: etapa, frequenciaOs: "DIARIA", tipoOsId: "toInst", equipeId: "eqNorte", tecnicoId: null }], incluiSabado: false, incluiDomingo: false, confirmar: true } });
+    expect(g.json.criadas, JSON.stringify(g.json)).toHaveLength(6);
+    const doVeiculo = (veiculoId: string) => prisma.atividadeOs.count({ where: { veiculoId } });
+    expect(await doVeiculo("vNorte")).toBe(6);
+    await chamar("etapa", "PUT", { id: obra, etapaId: etapa, corpo: { ...ETAPA, equipeId: "eqSul", aplicarNasFuturas: true } });
+    expect(await doVeiculo("vSul")).toBe(6);
+    expect((await prisma.osHistorico.findFirst({ where: { acao: "Executor trocado pela obra" }, orderBy: { criadoEm: "desc" } })).detalhes).toMatch(/a equipe da etapa mudou\. Veículo: NOR1A11 → SUL1A11\.$/);
+    await prisma.veiculo.deleteMany({});
+  });
+
   it("D-23: sem a caixa, ou sem OS › Editar, a etapa muda e as OS ficam", async () => {
     const sem = await chamar("etapa", "PUT", { id: obra, etapaId: etapa, corpo: { ...ETAPA, equipeId: "eqSul" } });
     expect(sem.json).toEqual({ mudou: true });

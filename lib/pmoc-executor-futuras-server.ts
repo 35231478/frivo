@@ -84,7 +84,7 @@ export async function levarExecutorAsFuturas(pmocId: string, ator: { empresaId: 
     for (const x of await alcancadas(tx, c, t, agora)) {
       const comp = await trocarExecutorDaAtividade(tx, ator.empresaId, x.atividade, t.para!, x.tipoOsId, avisos);
       if (!("responsavel" in comp)) { r.ficaram.push({ numero: x.os.numero, motivo: comp.motivo }); continue; }
-      await tx.osHistorico.create({ data: { ordemServicoId: x.os.id, usuarioId: ator.usuarioId, acao: "Executor trocado pelo PMOC", detalhes: `${c.nome}: ${comp.equipeId ? "a equipe" : "o técnico"} ${t.itemId ? "do item" : "do plano"} mudou.` } });
+      await tx.osHistorico.create({ data: { ordemServicoId: x.os.id, usuarioId: ator.usuarioId, acao: "Executor trocado pelo PMOC", detalhes: `${c.nome}: ${comp.equipeId ? "a equipe" : "o técnico"} ${t.itemId ? "do item" : "do plano"} mudou.${comp.veiculo}` } });
       r.levadas.push(x.os.numero);
     }
     if (r.levadas.length || r.ficaram.length) {
