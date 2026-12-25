@@ -29,7 +29,7 @@ export async function analisarPlanilhaEtiquetas(abas: AbaPlanilha[], empresaId: 
   const lida = lerEtiquetas(abas);
   const [equipamentos, usadas] = await Promise.all([
     prisma.equipamento.findMany({ where: { empresaId }, select: { id: true, ativo: true, ...DO_ROTULO, qrcode: { select: { codigo: true, tokenPublico: true } } } }),
-    // Sem empresa de propósito: o token é único no sistema todo. Só a existência sai daqui, nunca de quem é
+    // sem-empresa: o token é único no sistema todo; lê só se ele já existe, nunca de quem é nem de qual empresa
     prisma.qrcode.findMany({ where: { tokenPublico: { in: uuidsDaPlanilha(lida) } }, select: { tokenPublico: true } }),
   ]);
   return analisarEtiquetas(lida, {
