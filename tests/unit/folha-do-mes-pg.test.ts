@@ -89,7 +89,7 @@ describe.skipIf(!URL_PG)("folha do mês (PostgreSQL real)", () => {
     const r = await vale();
     expect([r.status, r.json.competencia], JSON.stringify(r.json)).toEqual([201, NOV]);
     const conta = await prisma.contaPagar.findUnique({ where: { id: r.json.conta.id } });
-    expect([Number(conta.valorTotal), conta.status, conta.tecnicoId, conta.categoriaId, conta.fornecedor, conta.descricao]).toEqual([500, "PENDENTE", "a", cat["Adiantamento Salarial"], "Ana Prado", "Vale de 10/11/2026"]);
+    expect([Number(conta.valorTotal), conta.status, conta.tecnicoId, conta.categoriaId, conta.fornecedor, conta.descricao]).toEqual([500, "PENDENTE", "a", cat["Adiantamento Salarial"], "Ana Prado", "Adiantamento de salário de 10/11/2026"]);
     const l = await linha("SALARIO:a");
     expect([l.valorFolha, l.vale, l.valor, l.manuais]).toEqual([3000, 500, 2500, []]);
     const g = await gerar();
@@ -121,13 +121,13 @@ describe.skipIf(!URL_PG)("folha do mês (PostgreSQL real)", () => {
     expect((await linha("SALARIO:a")).valor).toBe(3000);
     const { json: { conta } } = await vale();
     await gerar();
-    const motivo = "Vale já descontado na folha de novembro de 2026. Reabra o mês para cancelar.";
+    const motivo = "Adiantamento de salário já descontado na folha de novembro de 2026. Reabra o mês para cancelar.";
     const c = await chamar("contas-pagar/[id]", "DELETE", { motivo: "Engano" }, conta.id);
     expect([c.status, c.json.erro]).toEqual([409, motivo]);
     const lote = await chamar("contas-pagar/lote", "POST", { acao: "cancelar", ids: [conta.id], motivo: "Engano" });
     expect([lote.json.feitas, lote.json.ignoradas?.map((i: any) => i.motivo)]).toEqual([[], [motivo]]);
     const menor = await chamar("contas-pagar/[id]", "PUT", { valorTotal: 300 }, conta.id);
-    expect([menor.status, menor.json.erro]).toEqual([409, "Vale com R$ 500,00 já descontados na folha de novembro de 2026. Reabra o mês para baixar o valor.".replace("R$ ", "R$\u00a0")]);
+    expect([menor.status, menor.json.erro]).toEqual([409, "Adiantamento de salário com R$ 500,00 já descontados na folha de novembro de 2026. Reabra o mês para baixar o valor.".replace("R$ ", "R$\u00a0")]);
     expect((await chamar("contas-pagar/[id]", "PUT", { tecnicoId: "b", fornecedorId: null }, conta.id)).status).toBe(409);
     expect((await reabrir()).status).toBe(200);
     expect(await prisma.folhaValeDesconto.count()).toBe(0);
@@ -268,5 +268,27 @@ describe.skipIf(!URL_PG)("folha do mês (PostgreSQL real)", () => {
     expect((await vale()).status).toBe(400);
     expect((await chamar("folha/vales", "GET", undefined, undefined, "?colaboradorId=a")).json.vales).toEqual([]);
     expect((await chamar("folha/ajustes", "PUT", { tipo: "ITEM_FORA", colaboradorId: "c", competencia: NOV, referencia: "pro", fora: true })).status).toBe(404);
+  });
+
+  it("aviso no sino: nos dias antes do salário, até gerar; só para quem tem a folha, sem nome nem valor", async () => {
+    const { contarSino } = await import("@/lib/alertas/sino-server");
+    const { escopoDoSino } = await import("@/lib/alertas/sino");
+    const { itemPendencia } = await import("@/lib/alertas/pendencias");
+    const aviso = async (o: { folha?: boolean; empresaId?: string; agora?: Date } = {}) => {
+      const permissoes = permissoesTotais();
+      if (o.folha === false) permissoes.financeiro.folha = false;
+      const d = await contarSino({ empresaId: o.empresaId ?? "e1", usuarioId: "ana", filtroTecnico: {}, agora: o.agora ?? new Date(), painel: true, escopo: escopoDoSino({ permissoes, role: "OPERADOR", restrito: false }) } as any);
+      return { bruto: d.foraDoNumero.folhaAGerar, item: itemPendencia("folhaAGerar", d as any) };
+    };
+    // O 5º dia útil de dezembro cai no sábado, 05/12: o salário vence na sexta, 04/12. Aviso de fábrica: 3 dias antes
+    expect((await aviso({ agora: new Date("2026-11-30T15:00:00.000Z") })).bruto).toBeUndefined();
+    const perto = { agora: new Date("2026-12-01T15:00:00.000Z") };
+    const a = await aviso(perto);
+    expect(a.bruto).toEqual({ competencia: NOV, dias: 3 });
+    expect(a.item).toMatchObject({ rotulo: "Folha do mês a gerar", valor: 1, href: "/financeiro/folha-do-mes?mes=2026-11", detalhe: "salário vence em 3 dias" });
+    expect((await aviso({ ...perto, folha: false })).bruto).toBeUndefined();
+    expect((await aviso({ ...perto, empresaId: "e2" })).bruto).toBeUndefined();
+    await gerar();
+    expect((await aviso(perto)).bruto).toBeUndefined();
   });
 });

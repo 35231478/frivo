@@ -9,8 +9,7 @@ import { ehProLabore } from "@/lib/folha/itens-fixos";
 const cent = (v: number) => Math.round(v * 100);
 const soma = (xs: readonly number[]) => xs.reduce((s, x) => s + cent(x), 0) / 100;
 
-export const hrefFolhaDoMes = (competencia?: string) => `/financeiro/folha-do-mes${competencia ? `?mes=${competencia}` : ""}`;
-export const HREF_CONFIGURAR_FOLHA = "/financeiro/folha-do-mes/configurar";
+export { hrefFolhaDoMes, HREF_CONFIGURAR_FOLHA } from "@/lib/folha/destino";
 
 /* ───────── A situação ───────── */
 

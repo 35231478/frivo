@@ -147,8 +147,8 @@ describe("gerar as contas a pagar da folha", () => {
     dados.previa = montarPrevia({ competencia: "2026-02", config: configPadrao(cats, "LUCRO_PRESUMIDO"), fotos: [pessoa("Beto", 2000), pessoa("Caio", 3000)], vales: [vale("Beto", 500), vale("Caio", 3400)] });
     await montar(dados);
     expect(linha("SALARIO:Beto").dataset.marcada).toBe("1");
-    expect(linha("SALARIO:Beto").textContent!.replace(/\s/g, " ")).toMatch(/já com o vale de R\$ 500,00.*R\$ 1\.500,00/);
-    expect(linha("SALARIO:Caio").querySelector("[data-vale-nao-coube]")!.textContent!.replace(/\s/g, " ")).toBe("O vale passa do valor a pagar: R$ 400,00 fica para o mês seguinte.");
+    expect(linha("SALARIO:Beto").textContent!.replace(/\s/g, " ")).toMatch(/já com o adiantamento de R\$ 500,00.*R\$ 1\.500,00/);
+    expect(linha("SALARIO:Caio").querySelector("[data-vale-nao-coube]")!.textContent!.replace(/\s/g, " ")).toBe("O adiantamento passa do valor a pagar: R$ 400,00 fica para o mês seguinte.");
     await clicar("[data-lancar-folha]");
     expect(pedidos[0].corpo.linhas.map((l: any) => [l.chave, l.valor, l.vale])).toEqual([["SALARIO:Beto", 1500, 500], ["FGTS", 400, 0]]);
   });

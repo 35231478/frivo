@@ -16,7 +16,7 @@ import { competenciaAnterior, rotuloCompetencia } from "@/lib/folha/calculo";
 import { MAX_MESES_VALE, parcelasDoVale } from "@/lib/folha/vales";
 import { formatarMoeda } from "@/lib/utils";
 
-/** Novo vale (adiantamento de salário): cria a conta a pagar e o desconto na folha, na mesma gravação */
+/** Novo adiantamento de salário: cria a conta a pagar e o desconto na folha, na mesma gravação */
 export function NovoVale({ competencia, pessoas, colaboradorId = "", contaPadraoId, exigeAprovacao, aoFechar, aoFeito }: {
   competencia: string;
   pessoas: { id: string; nome: string; /** A folha dela neste mês já foi gerada: o vale vai para o seguinte */ gerada: boolean }[];
@@ -45,15 +45,15 @@ export function NovoVale({ competencia, pessoas, colaboradorId = "", contaPadrao
     try {
       const r = await fetch("/api/folha/vales", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, contaBancariaId: f.contaBancariaId || null, competencia }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível lançar o vale. Tente de novo."); return; }
-      toast(`Vale lançado: conta ${d.conta.numero}, desconto a partir de ${rotuloCompetencia(d.competencia, true)}.`);
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível lançar o adiantamento. Tente de novo."); return; }
+      toast(`Adiantamento de salário lançado na conta ${d.conta.numero}.`);
       aoFeito();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
   }
 
   return (
-    <Drawer aberto onFechar={aoFechar} tamanho="pequena" titulo="Novo vale"
-      rodape={<><Button type="button" variant="secondary" onClick={aoFechar}>Cancelar</Button><Button type="button" onClick={salvar} loading={enviando} data-salvar-vale>Lançar vale</Button></>}>
+    <Drawer aberto onFechar={aoFechar} tamanho="pequena" titulo="Novo adiantamento"
+      rodape={<><Button type="button" variant="secondary" onClick={aoFechar}>Cancelar</Button><Button type="button" onClick={salvar} loading={enviando} data-salvar-vale>Lançar adiantamento</Button></>}>
       <ErrosDoFormulario valor={erros}>
         <div className="space-y-4" data-novo-vale>
           <ResumoDeErros erros={erros} />
@@ -82,8 +82,8 @@ export function NovoVale({ competencia, pessoas, colaboradorId = "", contaPadrao
           </div>
           {partes.length > 0 && (
             <p className="text-sm text-ink-muted" data-vale-desconto>
-              {partes.length === 1 ? `Desconta na folha de ${rotuloCompetencia(primeiro, true)}.`
-                : `Desconta ${formatarMoeda(partes[0].valor)} por mês, de ${rotuloCompetencia(primeiro, true)} a ${rotuloCompetencia(partes.at(-1)!.competencia, true)}.`}
+              {partes.length === 1 ? <>Desconta na folha de {rotuloCompetencia(primeiro, true)}.</>
+                : <>Desconta {formatarMoeda(partes[0].valor)} por mês, de {rotuloCompetencia(primeiro, true)} a {rotuloCompetencia(partes.at(-1)!.competencia, true)}.</>}
             </p>
           )}
         </div>

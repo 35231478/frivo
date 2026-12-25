@@ -113,7 +113,7 @@ describe("o painel da pessoa", () => {
   it("compõe o valor, tira o item fixo só neste mês e troca o Pago em", async () => {
     await montar();
     await clicar('tr[data-pessoa="bia"] [data-abrir-pessoa]');
-    expect(txt("[data-composicao]")).toMatch(/Salário.*2\.000,00.*Assiduidade.*150,00.*Vales.*− R\$ 400,00.*A pagar.*1\.750,00/);
+    expect(txt("[data-composicao]")).toMatch(/Salário.*2\.000,00.*Assiduidade.*150,00.*Adiantamentos.*− R\$ 400,00.*A pagar.*1\.750,00/);
     await clicar('[data-item-fixo="i1"]');
     expect(pedidos.at(-1)).toMatchObject({ url: "/api/folha/ajustes", metodo: "PUT", corpo: { tipo: "ITEM_FORA", colaboradorId: "bia", competencia: "2026-02", referencia: "i1", fora: true } });
     await escolher('[data-pago-em="VA"]', "DIRETO");

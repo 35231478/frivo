@@ -112,7 +112,7 @@ export async function criarVale(empresaId: string, v: NovoVale, quem: { id: stri
     const c = await criarDespesa(tx, {
       empresaId,
       entrada: {
-        favorecido: pessoa.nome, tecnicoId: pessoa.id, descricao: `Vale de ${formatarData(new Date(`${v.data}T12:00:00Z`))}`, valor: v.valor,
+        favorecido: pessoa.nome, tecnicoId: pessoa.id, descricao: `Adiantamento de salário de ${formatarData(new Date(`${v.data}T12:00:00Z`))}`, valor: v.valor,
         dataVencimento: v.data, dataCompetencia: competenciaDaConta(v.data, competencia),
         contaBancariaId: conta.contaBancariaId ?? null, categoriaId, criadoPorId: quem.id,
       },
@@ -128,7 +128,7 @@ export async function criarVale(empresaId: string, v: NovoVale, quem: { id: stri
       });
     }
     await registrarTrilha({
-      empresaId, usuarioId: quem.id, grupo: "FOLHA", acao: "Lançou um vale de", nome: pessoa.nome,
+      empresaId, usuarioId: quem.id, grupo: "FOLHA", acao: "Lançou um adiantamento de salário de", nome: pessoa.nome,
       mudancas: [`${formatarMoeda(v.valor)}, conta ${c.numero}, desconta em ${rotuloMes(competencia).toLowerCase()}${v.meses > 1 ? ` e mais ${v.meses - 1}` : ""}`],
     }, tx);
     return { id: vale.id, conta: { id: c.id, numero: c.numero }, competencia, meses: v.meses };
@@ -152,8 +152,8 @@ export async function motivosDoVale(tx: Db, empresaId: string, contaIds: readonl
     if (!descontado || ("valor" in mudanca && cent(mudanca.valor) >= descontado)) return [];
     const meses = v.descontos.map((d) => rotuloMes(d.competencia).toLowerCase()).join(", ");
     return [[v.contaPagarId, "cancelar" in mudanca
-      ? `Vale já descontado na folha de ${meses}. Reabra o mês para cancelar.`
-      : `Vale com ${formatarMoeda(descontado / 100)} já descontados na folha de ${meses}. Reabra o mês para baixar o valor.`] as const];
+      ? `Adiantamento de salário já descontado na folha de ${meses}. Reabra o mês para cancelar.`
+      : `Adiantamento de salário com ${formatarMoeda(descontado / 100)} já descontados na folha de ${meses}. Reabra o mês para baixar o valor.`] as const];
   }));
 }
 export async function exigirValeLivre(tx: Tx, empresaId: string, contaId: string, mudanca: { cancelar: true } | { valor: number }) {
@@ -161,4 +161,4 @@ export async function exigirValeLivre(tx: Tx, empresaId: string, contaId: string
   const motivo = (await motivosDoVale(tx, empresaId, [contaId], mudanca)).get(contaId);
   if (motivo) throw new ErroConta(409, motivo, "valor" in mudanca ? { campos: { valorTotal: motivo } } : undefined);
 }
-export const MSG_VALE_OUTRA_PESSOA = "Esta conta é um vale. Para outra pessoa, cancele esta e lance um vale novo.";
+export const MSG_VALE_OUTRA_PESSOA = "Esta conta é um adiantamento de salário. Para outra pessoa, cancele esta e lance um adiantamento novo.";

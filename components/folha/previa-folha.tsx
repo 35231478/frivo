@@ -106,7 +106,7 @@ export function AvisosDaLinha({ l }: { l: LinhaDaFolha }) {
           Lançado à mão neste mês: <Contas contas={l.manuais} />. {l.valor > 0 ? "O valor é a diferença: marque para gerar." : `Na folha: ${formatarMoeda(l.valorFolha)}. Nada a completar.`}
         </p>
       )}
-      {sobra > 0 && <p className={classe} data-vale-nao-coube>O vale passa do valor a pagar: {formatarMoeda(sobra)} fica para o mês seguinte.</p>}
+      {sobra > 0 && <p className={classe} data-vale-nao-coube>O adiantamento passa do valor a pagar: {formatarMoeda(sobra)} fica para o mês seguinte.</p>}
     </>
   );
 }
@@ -118,7 +118,7 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
   const nome = l.favorecido || DEFINICAO[l.item].rotulo;
   const partes = [
     l.pessoas > 1 && `${l.pessoas} colaboradores`, !l.colaboradorId && l.demitidos > 0 && `${plural(l.demitidos, "demitido", "demitidos")} neste mês`,
-    l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`, l.vale > 0 && `já com o vale de ${formatarMoeda(l.vale)}`,
+    l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`, l.vale > 0 && `já com o adiantamento de ${formatarMoeda(l.vale)}`,
   ].filter(Boolean);
   return (
     <tr className={cn("border-t border-surface-border align-top", !marcada && "text-ink-muted")} data-conta-folha={l.chave} data-marcada={marcada ? "1" : "0"}>
@@ -183,7 +183,7 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível gerar. Tente de novo.", "erro"); if (r.status === 409) router.refresh(); return; }
-      toast(d.contas.length ? `${plural(d.contas.length, "conta gerada", "contas geradas")}: ${formatarMoeda(d.total)}.` : "Vale descontado na folha.");
+      toast(d.contas.length ? `${plural(d.contas.length, "conta gerada", "contas geradas")}: ${formatarMoeda(d.total)}.` : "Adiantamento de salário descontado na folha.");
       aoFechar();
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setGerando(false); }

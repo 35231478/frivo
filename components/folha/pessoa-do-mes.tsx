@@ -76,7 +76,7 @@ export function PessoaNoMes({ pessoa: p, competencia, aberto, podeVale, aoVale, 
             {f.horasExtras > 0 && <Linha rotulo="Horas extras" valor={f.horasExtras} />}
             {f.bonus > 0 && <Linha rotulo="Bônus" valor={f.bonus} />}
             {f.descontos > 0 && <Linha rotulo="Descontos" valor={f.descontos} menos />}
-            {p.vales > 0 && <Linha rotulo="Vales" valor={p.vales} menos />}
+            {p.vales > 0 && <Linha rotulo="Adiantamentos" valor={p.vales} menos />}
             <Linha rotulo="A pagar" valor={p.aPagar} forte><SeloSituacao situacao={p.situacao} />
               {p.linha?.lancada && <Link prefetch={false} href={`/financeiro/contas-pagar/${p.linha.lancada.id}`} className={BOTAO}>{p.linha.lancada.numero}</Link>}
             </Linha>
@@ -108,11 +108,11 @@ export function PessoaNoMes({ pessoa: p, competencia, aberto, podeVale, aoVale, 
 
         <section data-vales-da-pessoa>
           <div className="mb-1 flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold text-ink">Vales</h3>
-            {podeVale && <button type="button" onClick={aoVale} className={cn(BOTAO, "inline-flex items-center gap-1")} data-novo-vale-da-pessoa><Plus className="h-3.5 w-3.5" aria-hidden /> Novo vale</button>}
+            <h3 className="text-sm font-semibold text-ink">Adiantamentos</h3>
+            {podeVale && <button type="button" onClick={aoVale} className={cn(BOTAO, "inline-flex items-center gap-1")} data-novo-vale-da-pessoa><Plus className="h-3.5 w-3.5" aria-hidden /> Novo adiantamento</button>}
           </div>
-          {erroVales ? <ErroAoCarregar compacto oque="os vales" onTentar={lerVales} />
-            : vales && !vales.length ? <p className="text-sm text-ink-muted" data-sem-vales>Nenhum vale.</p>
+          {erroVales ? <ErroAoCarregar compacto oque="os adiantamentos" onTentar={lerVales} />
+            : vales && !vales.length ? <p className="text-sm text-ink-muted" data-sem-vales>Nenhum adiantamento.</p>
             : (
               <ul className="divide-y divide-surface-border border-y border-surface-border">
                 {vales?.map((v) => {

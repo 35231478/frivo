@@ -1,5 +1,5 @@
 /**
- * O vale (adiantamento de salário) na folha do mês: regras puras, sem Prisma (o servidor é vales-server.ts).
+ * O adiantamento de salário ("vale" só no código; na tela, sempre o nome inteiro) na folha do mês: regras puras, sem Prisma (o servidor é vales-server.ts).
  *
  * O vale é uma conta a pagar da categoria Adiantamento Salarial. A folha desconta dele, no mês do vale ou em N meses:
  *  - o previsto de cada mês é o valor dividido, e o último leva o centavo;

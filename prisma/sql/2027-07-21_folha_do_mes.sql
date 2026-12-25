@@ -1,4 +1,4 @@
--- Folha do mês (25/12/2026): vale do colaborador, item fixo e benefício em cartão ou direto.
+-- Folha do mês (25/12/2026): adiantamento de salário, item fixo e benefício em cartão ou direto.
 -- Só aditivo e idempotente: QUATRO tabelas novas, os índices delas e UMA coluna nova (vazia) em colaborador_folha.
 -- Nenhum dado existente muda. Aplicar ANTES de publicar o código.
 --
@@ -7,8 +7,8 @@
 --    pró-labore), com a categoria dele. Tirado da ficha, a linha fica marcada em removido_em;
 --  - folha_ajustes_mes: a exceção de um mês só. ITEM_FORA: o item fixo não entra naquele mês. PAGO_EM: o benefício sai
 --    no cartão ou direto naquele mês;
---  - folha_vales: o vale (adiantamento de salário). O valor e o cancelamento são os da conta a pagar dele;
---  - folha_vale_descontos: quanto de cada vale a folha gerada do mês descontou. Reabrir o mês apaga o desconto;
+--  - folha_vales: o adiantamento de salário. O valor e o cancelamento são os da conta a pagar dele;
+--  - folha_vale_descontos: quanto de cada adiantamento a folha gerada do mês descontou. Reabrir o mês apaga o desconto;
 --  - colaborador_folha.beneficios_pago_em: a exceção do colaborador, por benefício. Vazia, vale o padrão da empresa.
 
 BEGIN;

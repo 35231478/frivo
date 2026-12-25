@@ -116,7 +116,7 @@ function Tela({ dados, periodo, contaPadraoId }: Props) {
     { id: "salario", titulo: "Salário (R$)", alinhar: "direita", largura: 124 },
     { id: "extras", titulo: "Extras (R$)", dica: "Horas extras, bônus e itens fixos do mês", alinhar: "direita", largura: 116, saiSemEspaco: 1 },
     { id: "descontos", titulo: "Descontos (R$)", alinhar: "direita", largura: 128, saiSemEspaco: 2 },
-    { id: "vales", titulo: "Vales (R$)", alinhar: "direita", largura: 112, saiSemEspaco: 3 },
+    { id: "vales", titulo: "Adiantamentos (R$)", alinhar: "direita", largura: 152, saiSemEspaco: 3 },
     { id: "aPagar", titulo: "A pagar (R$)", alinhar: "direita", largura: 124, obrigatoria: true },
     { id: "situacao", titulo: "Situação", largura: 124, obrigatoria: true },
     { id: "acoes", titulo: "Ações", fixa: true, largura: 64, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
@@ -164,7 +164,7 @@ function Tela({ dados, periodo, contaPadraoId }: Props) {
       <div className="flex items-center justify-between gap-3" data-topo-lista>
         <h1 className="page-title min-w-0">Folha do mês</h1>
         <div className="flex shrink-0 items-center gap-2 print:hidden">
-          {podePagar && <button type="button" onClick={() => setAberta("vale")} className={cn(TOPO, "max-md:hidden")} data-novo-vale-topo><Plus className="w-4 h-4" aria-hidden /> Novo vale</button>}
+          {podePagar && <button type="button" onClick={() => setAberta("vale")} className={cn(TOPO, "max-md:hidden")} data-novo-vale-topo><Plus className="w-4 h-4" aria-hidden /> Novo adiantamento</button>}
           {(dados.aGerar || !dados.fechada) && (
             <Button type="button" onClick={() => setAberta("previa")} disabled={semDados} title={semDados ? MOTIVO_SEM_DADOS : undefined} data-gerar-contas>
               <span className="max-md:hidden">Gerar contas a pagar</span><span className="md:hidden">Gerar contas</span>
@@ -174,7 +174,7 @@ function Tela({ dados, periodo, contaPadraoId }: Props) {
           <MenuAcoes rotulo="Mais opções" largura="min-w-60">
             {(f) => (
               <>
-                {podePagar && <div className="md:hidden"><ItemMenu id="novo-vale" icone={HandCoins} onClick={() => { f(); setAberta("vale"); }}>Novo vale</ItemMenu></div>}
+                {podePagar && <div className="md:hidden"><ItemMenu id="novo-vale" icone={HandCoins} onClick={() => { f(); setAberta("vale"); }}>Novo adiantamento</ItemMenu></div>}
                 <div className="md:hidden"><ItemMenu id="configurar" icone={Settings2} href={HREF_CONFIGURAR_FOLHA}>Configurar</ItemMenu></div>
                 {dados.fechada && <ItemMenu id="reabrir-mes" icone={LockOpen} onClick={() => { f(); setAberta("reabrir"); }}>Reabrir mês</ItemMenu>}
                 <ItemMenu id="fechar-mes" icone={Camera} desabilitado={semDados} motivo={semDados ? MOTIVO_SEM_DADOS : null} onClick={() => { f(); void fecharSemGerar(); }}>
@@ -203,7 +203,7 @@ function Tela({ dados, periodo, contaPadraoId }: Props) {
               <ul className="divide-y divide-surface-border md:hidden" data-cartoes-folha>
                 {vePessoas.map((p) => (
                   <Cartao key={p.id} marca={ativa ? caixa(contaDe(p.linha)) : undefined} nome={p.nome} valor={p.aPagar} situacao={p.situacao} onAbrir={() => setPessoaId(p.id)} acoes={contaDe(p.linha) && acoes(contaDe(p.linha)!)}
-                    detalhe={p.semDados ? "Sem dados de folha" : [`Salário ${formatarMoeda(p.salario)}`, p.extras > 0 && `extras ${formatarMoeda(p.extras)}`, p.descontos > 0 && `descontos ${formatarMoeda(p.descontos)}`, p.vales > 0 && `vales ${formatarMoeda(p.vales)}`].filter(Boolean).join(" · ")} />
+                    detalhe={p.semDados ? "Sem dados de folha" : [`Salário ${formatarMoeda(p.salario)}`, p.extras > 0 && `extras ${formatarMoeda(p.extras)}`, p.descontos > 0 && `descontos ${formatarMoeda(p.descontos)}`, p.vales > 0 && `adiantamentos ${formatarMoeda(p.vales)}`].filter(Boolean).join(" · ")} />
                 ))}
                 {veOutras.map((o) => (
                   <Cartao key={o.linha.chave} marca={ativa ? caixa(contaDe(o.linha)) : undefined} nome={nomeDaConta(o)} valor={o.aPagar} situacao={o.situacao} detalhe={detalheDaConta(o)}

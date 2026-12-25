@@ -11,7 +11,7 @@ import { BENEFICIOS, CAMPO_BENEFICIO, DEFINICAO, linhaDePessoa } from "@/lib/fol
 import { configDaFolha, lerPrevia } from "@/lib/folha/financeiro-server";
 import { valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
 import { competenciaAtual } from "@/lib/folha/lancamentos-server";
-import { aPagarDaLinha, colunasDaPessoa, mesQueAbre, situacaoDaLinha, temAGerar, type ContaDoMes, type PessoaDoMes } from "@/lib/folha/mes";
+import { aPagarDaLinha, colunasDaPessoa, mesDoAviso, mesQueAbre, situacaoDaLinha, temAGerar, type ContaDoMes, type PessoaDoMes } from "@/lib/folha/mes";
 
 /** As contas a pagar das linhas geradas, com o que as ações da linha e o lote de Contas a pagar pedem */
 async function contasDasLinhas(empresaId: string, ids: string[], usuarioId: string) {
@@ -47,6 +47,16 @@ export async function mesDaTela(empresaId: string): Promise<string> {
   const atual = competenciaAtual();
   const [{ config }, geradoAnterior] = await Promise.all([configDaFolha(empresaId), folhaGerada(empresaId, competenciaAnterior(atual))]);
   return mesQueAbre({ atual, hoje: chaveHojeBR(), config, geradoAnterior });
+}
+
+/** O aviso no sino: o salário vence nos próximos dias e a folha dele ainda não foi gerada */
+export async function avisoDaFolha(empresaId: string, agora = new Date()): Promise<{ competencia: string; dias: number } | null> {
+  const { config } = await configDaFolha(empresaId), hoje = chaveHojeBR(0, agora);
+  const aviso = mesDoAviso(hoje.slice(0, 7), hoje, config);
+  if (!aviso || await folhaGerada(empresaId, aviso.competencia)) return null;
+  // Sem ninguém com salário, ou com tudo lançado à mão, não falta gerar nada
+  const { tela } = await lerPrevia(empresaId, aviso.competencia);
+  return temAGerar(tela.previa.linhas, new Set()) ? { competencia: aviso.competencia, dias: aviso.dias } : null;
 }
 
 export async function folhaDoMes(empresaId: string, competencia: string, usuarioId: string) {
