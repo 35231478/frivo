@@ -22,6 +22,8 @@ import { juntarFolhaDosCentros } from "@/lib/financeiro/sigilo-folha";
 import { montarLancamentosDoValor, type LancamentosDoValor } from "@/lib/relatorios/lancamentos-valor";
 import { filtrosDaDreEmTexto } from "@/lib/financeiro/dre-exportar";
 import type { Db } from "@/lib/financeiro/movimentos-server";
+import { comCodigoNoNome } from "@/lib/financeiro/centros-custo";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export interface OpcoesDre {
   /** Quem pede não tem a permissão Folha: a folha entra somada, sem o nome do colaborador */
@@ -62,7 +64,7 @@ async function fonte(empresaId: string, base: BaseDre, sp: ParamsUrl, o: OpcoesD
   const [movimentos, estrutura, centros] = await Promise.all([
     oculta.then((folha) => movimentosDosDias(empresaId, params.por, mes ? diasDoMes(mes) : doAnoInteiro(params.ano), folha, agora, db)),
     categoriasDaEmpresa(empresaId, db).then((plano) => estruturaDaDre(empresaId, base, plano, db)),
-    db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId, db).then(comCodigoNoNome),
   ]);
   const { itens, categorias, doPlano } = estrutura;
   // Como no Conta Azul, o grupo sem valor aparece zerado. Com a escolha de categorias ou de grupos, só o que foi escolhido

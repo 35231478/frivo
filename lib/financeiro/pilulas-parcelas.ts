@@ -20,7 +20,10 @@ export interface Classificado {
   pessoa?: string | null;
   nomePessoa?: string | null;
 }
-export type NomesDasPilulas = Record<"categorias" | "centros" | "contas", ReadonlyMap<string, string>>;
+export type NomesDasPilulas = Record<"categorias" | "centros" | "contas", ReadonlyMap<string, string>> & {
+  /** Os centros pelo código (centros-custo.ts); zero, vale o nome */
+  compararCentros?: (a: string, b: string) => number;
+};
 
 export const PILULAS_PARCELAS = ["origem", "categoria", "centro", "conta", "pessoa"] as const;
 export type PilulaParcela = (typeof PILULAS_PARCELAS)[number];
@@ -56,7 +59,7 @@ export function filtrarPelasPilulas<T extends Classificado>(
       if (!opcoes.has(v)) opcoes.set(v, { valor: v, rotulo: nome(v) ?? (p === "pessoa" && r.nomePessoa ? r.nomePessoa : "Registro não encontrado. Atualize a página.") });
     }
     const lista = p === "origem" ? ORIGENS_EXTRATO.flatMap((x) => opcoes.get(x) ?? [])
-      : [...opcoes.values()].sort((a, b) => Number(a.valor === SEM) - Number(b.valor === SEM) || compararSemAcento(a.rotulo, b.rotulo));
+      : [...opcoes.values()].sort((a, b) => Number(a.valor === SEM) - Number(b.valor === SEM) || (p === "centro" && nomes.compararCentros?.(a.valor, b.valor)) || compararSemAcento(a.rotulo, b.rotulo));
     const { opcoes: todas, marcados: ativo } = marcarOpcoes(lista, marcados[p], nome);
     if (ativo) ativos.push([p, new Set(ativo)]);
     if (todas.length > 1 || ativo) filtros.push({ id: p, titulo: o.titulos?.[p] ?? TITULO[p], opcoes: todas, marcados: ativo });
@@ -79,11 +82,11 @@ export function filtrarPelasPilulas<T extends Classificado>(
  * contas em todo o período): marcar um valor já traz a lista certa.
  */
 export function pilulasDoCadastro(nomes: NomesDasPilulas, quais: readonly ("origem" | "categoria" | "centro" | "conta")[]): FiltroMontado[] {
-  const doMapa = (m: ReadonlyMap<string, string>, sem: string): OpcaoFiltro[] =>
-    [...[...m].map(([valor, rotulo]) => ({ valor, rotulo })).sort((a, b) => compararSemAcento(a.rotulo, b.rotulo)), { valor: SEM, rotulo: sem }];
+  const doMapa = (m: ReadonlyMap<string, string>, sem: string, antes?: NomesDasPilulas["compararCentros"]): OpcaoFiltro[] =>
+    [...[...m].map(([valor, rotulo]) => ({ valor, rotulo })).sort((a, b) => antes?.(a.valor, b.valor) || compararSemAcento(a.rotulo, b.rotulo)), { valor: SEM, rotulo: sem }];
   const opcoes = {
     origem: () => ORIGENS_EXTRATO.map((x) => ({ valor: x, rotulo: ROTULO_ORIGEM_EXTRATO[x] })),
-    categoria: () => doMapa(nomes.categorias, ROTULO_SEM.categoria), centro: () => doMapa(nomes.centros, ROTULO_SEM.centro), conta: () => doMapa(nomes.contas, ROTULO_SEM.conta),
+    categoria: () => doMapa(nomes.categorias, ROTULO_SEM.categoria), centro: () => doMapa(nomes.centros, ROTULO_SEM.centro, nomes.compararCentros), conta: () => doMapa(nomes.contas, ROTULO_SEM.conta),
   };
   return quais.map((id) => ({ id, titulo: TITULO[id], opcoes: opcoes[id](), marcados: null })).filter((f) => f.opcoes.length > 1);
 }

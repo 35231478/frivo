@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recalcularContaPagar } from "@/lib/financeiro-server";
+import { EVENTO_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
@@ -15,13 +16,16 @@ const MSG_MUDOU = "A conta mudou. Atualize a tela e tente de novo.";
 /** Reabre a conta a pagar cancelada: volta a Pendente ou Vencida, pela data */
 export async function reabrirContaPagar({ empresaId, id, usuarioId }: Quem) {
   return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id } }, async () => {
+    // Trancada: o Excluir da mesma conta, no meio, não deixa a excluída voltar
+    await tx.$queryRaw`SELECT id FROM contas_pagar WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
     const c = await tx.contaPagar.findFirst({
       where: { id, empresaId },
-      include: { notaCompra: { select: { status: true } }, recebimentoCompra: { select: { observacao: true } }, despesaCampo: { select: { id: true } }, eventos: { where: { tipo: "FOLHA" }, select: { id: true }, take: 1 }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
+      include: { notaCompra: { select: { status: true } }, recebimentoCompra: { select: { observacao: true } }, despesaCampo: { select: { id: true } }, eventos: { where: { tipo: { in: ["FOLHA", EVENTO_DESPESA_EXCLUIDA] } }, select: { tipo: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
     });
     if (!c) throw new ErroConta(404, "Registro não encontrado. Atualize a página.");
     const motivo = motivoNaoReabrirPagar({
-      ...c, notaStatus: c.notaCompra?.status, compraDesfeita: c.recebimentoCompra?.observacao === RECEBIMENTO_DESFEITO, temDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0, temFechamento: c._count.fechamentoLinhas > 0, daFolha: c.eventos.length > 0,
+      ...c, notaStatus: c.notaCompra?.status, compraDesfeita: c.recebimentoCompra?.observacao === RECEBIMENTO_DESFEITO, temDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0, temFechamento: c._count.fechamentoLinhas > 0, daFolha: c.eventos.some((e) => e.tipo === "FOLHA"),
+      excluida: c.eventos.some((e) => e.tipo === EVENTO_DESPESA_EXCLUIDA),
     });
     if (motivo) throw new ErroConta(409, motivo);
     // Dois cliques: só o primeiro reabre

@@ -16,6 +16,7 @@ import {
 import type { MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
 import { RE_MES, SEM_VALOR, filtroPeriodoDaUrl, listaDaUrl, type FiltroPeriodo, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
 import type { FormatoTabela } from "@/lib/relatorios/tabela";
+import { comparadorDeCentros, type CentroComCodigo } from "@/lib/financeiro/centros-custo";
 
 /* ───────── O período ───────── */
 
@@ -209,7 +210,7 @@ export function filtrarMovimentosDre<T extends MovimentoComOrigem>(movimentos: r
 const alfabeto = (a: OpcaoChip, b: OpcaoChip) => compararSemAcento(a.rotulo, b.rotulo);
 
 /** A lista de cada pílula e de cada engrenagem: os valores que os movimentos do ano têm, com o "sem" no fim */
-export function opcoesDaDre(movimentos: readonly MovimentoComOrigem[], categorias: readonly CategoriaDre[], centros: readonly { id: string; nome: string }[],
+export function opcoesDaDre(movimentos: readonly MovimentoComOrigem[], categorias: readonly CategoriaDre[], centros: readonly CentroComCodigo[],
   itens: readonly ItemEstruturaDre[] = ESTRUTURA_PADRAO, p?: Pick<ParamsDre, "ano" | "periodicidade">): OpcoesFiltroDre {
   const porId = mapa(categorias);
   const nomeCentro = new Map(centros.map((c) => [c.id, c.nome]));
@@ -225,10 +226,11 @@ export function opcoesDaDre(movimentos: readonly MovimentoComOrigem[], categoria
     usados.set(c, c === SEM_VALOR ? "(Sem centro de custo)" : nomeCentro.get(c) ?? "(Centro não encontrado)");
     pessoas.add(pessoaDo(m));
   }
-  const ordenar = (lista: OpcaoChip[], sem: string) => lista.sort((a, b) => Number(a.valor === sem) - Number(b.valor === sem) || alfabeto(a, b));
+  const ordenar = (lista: OpcaoChip[], sem: string, antes?: (a: string, b: string) => number) =>
+    lista.sort((a, b) => Number(a.valor === sem) - Number(b.valor === sem) || antes?.(a.valor, b.valor) || alfabeto(a, b));
   return {
     grupos: ordenar([...grupos].map(([valor, rotulo]) => ({ valor, rotulo })), SEM_GRUPO_FILTRO),
-    centros: ordenar([...usados].map(([valor, rotulo]) => ({ valor, rotulo })), SEM_VALOR),
+    centros: ordenar([...usados].map(([valor, rotulo]) => ({ valor, rotulo })), SEM_VALOR, comparadorDeCentros(centros)),
     pessoas: ordenar([...pessoas].map((valor) => ({ valor, rotulo: valor })), SEM_PESSOA),
     linhas: estruturaCompleta(itens).filter((i) => i.tipo === "linha" && linhas.has(i.id)).map((i) => ({ valor: i.id, rotulo: i.numero ? `${i.numero} ${i.nome}` : i.nome })),
     meses: p ? colunasDoAno(p.ano, periodicidade).filter((c) => meses.has(c.de.slice(5, 7))).map((c) => ({ valor: c.de.slice(5, 7), rotulo: c.rotulo })) : [],

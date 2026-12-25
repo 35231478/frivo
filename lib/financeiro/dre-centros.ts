@@ -17,6 +17,7 @@ import {
 } from "@/lib/financeiro/dre";
 import { pedacoDoRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import type { ColunaTabela, FormatoTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
+import { comparadorDeCentros } from "@/lib/financeiro/centros-custo";
 
 export const TITULO_DRE_CENTROS = "DRE por centro de custo";
 export const SUB_DRE_CENTROS = "O resultado de cada centro de custo (ou obra) no período, pela competência, com o rateio das contas.";
@@ -51,7 +52,7 @@ export function dividirPeloRateio(m: MovimentoDre, linhas: readonly LinhaRateio[
   return [...porCentro].filter(([, v]) => v !== 0).map(([centroCustoId, v]) => ({ ...m, centroCustoId, valor: v / 100 }));
 }
 
-export interface ColunaCentro { id: string; nome: string; ativo: boolean }
+export interface ColunaCentro { id: string; nome: string; ativo: boolean; codigo?: string | null }
 
 export interface ResumoCentro {
   receitaBruta: number;
@@ -103,14 +104,14 @@ export function resumoDaColuna(linhas: readonly LinhaEstruturaDre[], i: number):
  */
 export function montarDreCentros(p: { movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centros: readonly ColunaCentro[]; itens?: readonly ItemEstruturaDre[] }): DreCentros {
   const conhecidos = new Map(p.centros.map((c) => [c.id, c]));
-  const usados = new Set<string>();
+  const usados = new Set<string>(), porCodigo = comparadorDeCentros(p.centros);
   let semCentro = false;
   for (const m of p.movimentos) {
     const c = m.centroCustoId && conhecidos.has(m.centroCustoId) ? m.centroCustoId : null;
     if (c) usados.add(c); else semCentro = true;
   }
   const colunas: ColunaCentro[] = [
-    ...p.centros.filter((c) => usados.has(c.id)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    ...p.centros.filter((c) => usados.has(c.id)).sort((a, b) => porCodigo(a.id, b.id) || a.nome.localeCompare(b.nome, "pt-BR")),
     ...(semCentro ? [{ id: SEM_CENTRO_ID, nome: SEM_CENTRO_ROTULO, ativo: true }] : []),
   ];
   const indice = new Map(colunas.map((c, i) => [c.id, i]));

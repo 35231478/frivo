@@ -79,7 +79,8 @@ export const ACAO_EVENTO_RECEITA: Record<string, string> = {
 /** Os eventos da despesa (conta_pagar_eventos): o que só ali fica registrado (a criação e a baixa têm registro próprio) */
 export const ACAO_EVENTO_DESPESA: Record<string, string> = {
   EDITADA: "Editou a despesa",
-  CANCELADA: "Excluiu a despesa",
+  CANCELADA: "Cancelou a despesa",
+  EXCLUIDA: "Excluiu a despesa",
   DESCANCELADA: "Reabriu a despesa",
   DUPLICIDADE_CONFERIDA: "Conferiu que não é duplicada a despesa",
   APROVADA: "Aprovou o pagamento da despesa",

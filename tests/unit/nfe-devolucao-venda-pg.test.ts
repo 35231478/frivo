@@ -185,7 +185,7 @@ describe.skipIf(!URL_PG)("NF-e: devolução, cancelar com a venda, prévia e con
     await prisma.medicao.create({ data: { id: v.fatura, empresaId: "e1", clienteId: "c1", numero: `MED-${v.k}`, avulsa: true, status: "PC_RECEBIDO", valorTotal: 1000, valorLiquido: 1000, tokenPublico: `tm-${v.k}`,
       itens: { create: extra.itens ?? [{ tipo: "PRODUTO", orcamentoId: v.orcamento, descricao: "Compressor", valorUnitario: 1000, valorTotal: 1000 }] }, ...extra.fatura } });
     await prisma.contaReceber.update({ where: { id: v.conta }, data: { medicaoId: v.fatura, orcamentoId: null, status: "PREVISTO" } });
-    plug.respostas[`GET /nfe/pn-${v.id}/resumo`] = { status: 200, corpo: [{ id: `pn-${v.id}`, status: "CONCLUIDO", chave: String(v.k).padStart(44, "3"), protocolo: "1", dataAutorizacao: "2026-12-24T10:00:00-03:00" }] };
+    plug.respostas[`GET /nfe/pn-${v.id}/resumo`] = { status: 200, corpo: [{ id: `pn-${v.id}`, status: "CONCLUIDO", chave: String(v.k).padStart(44, "3"), protocolo: "1", dataAutorizacao: new Date(Date.now() - 3_600_000).toISOString() }] };
     return v;
   };
   const semNota = async () => {

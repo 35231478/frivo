@@ -97,7 +97,7 @@ export interface PagamentoEstorno { estornadoEm?: Date | string | null }
  * (EDITADA, CANCELADA) e os montados das outras colunas (criada, agendada, cada pagamento e cada estorno)
  */
 export const ROTULO_EVENTO_CP: Record<string, string> = {
-  CRIADA: "Criada", EDITADA: "Editada", CANCELADA: "Cancelada", DESCANCELADA: "Reaberta", AGENDADA: "Marcada como agendada",
+  CRIADA: "Criada", EDITADA: "Editada", CANCELADA: "Cancelada", EXCLUIDA: "Excluída", DESCANCELADA: "Reaberta", AGENDADA: "Marcada como agendada",
   PAGAMENTO: "Pagamento informado", ESTORNO: "Pagamento estornado",
   // C5: "Não são duplicadas" (Despesas possivelmente duplicadas)
   DUPLICIDADE_CONFERIDA: "Conferida: não é duplicada",

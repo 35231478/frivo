@@ -24,6 +24,7 @@ import { comOQueFica, conferirCadastro } from "@/lib/ao-mesmo-tempo/cadastro";
 import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
 import { quemEditouCliente } from "@/lib/ao-mesmo-tempo/quem-server";
 import { CAMPOS_DO_CLIENTE, ENDERECO_JUNTO } from "@/lib/clientes/edicao-simultanea";
+import { gravarPadraoDoLigado, padraoParaGravar } from "@/lib/clientes/padrao-fornecedor-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -77,7 +78,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Frente F, item 5: o perfil Fornecedor (o fornecedor ligado) vem à parte; sem o campo, fica como está
   // Tela única (22/12): a etiqueta Cliente (perfilCliente) também vem à parte; tirar uma etiqueta com conta em aberto
   // pede `confirmarPerfil` (a tela pergunta antes)
-  const { atualizarLocalPrincipal, perfilFornecedor: fornecedorPedido, perfilCliente: clientePedido, confirmarPerfil, antes, gravarPorCima, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
+  const { atualizarLocalPrincipal, perfilFornecedor: fornecedorPedido, perfilCliente: clientePedido, padraoFornecedor, confirmarPerfil, antes, gravarPorCima, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
   const parsed = clienteSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
@@ -96,13 +97,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const aberto = (antes ?? {}) as Record<string, unknown>;
   const perfilFornecedor = aberto.perfilFornecedor === fornecedorPedido ? undefined : fornecedorPedido;
   const perfilCliente = aberto.perfilCliente === clientePedido ? undefined : clientePedido;
-  const fornecedorLigado = await prisma.fornecedor.findFirst({ where: { empresaId, clienteId: id }, select: { id: true, perfilFornecedor: true } });
+  const fornecedorLigado = await prisma.fornecedor.findFirst({ where: { empresaId, clienteId: id }, select: { id: true, perfilFornecedor: true, categoriaPadraoId: true, centroCustoPadraoId: true } });
   const ligadoAntes = !!fornecedorLigado?.perfilFornecedor;
   const mudaPerfil = typeof perfilFornecedor === "boolean" && perfilFornecedor !== ligadoAntes;
-  if (mudaPerfil && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
+  if ((mudaPerfil || padraoFornecedor) && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
     return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações). Fale com o administrador." }, { status: 403 });
   const clienteDepois = typeof perfilCliente === "boolean" ? perfilCliente : existente.perfilCliente !== false;
   const fornecedorDepois = typeof perfilFornecedor === "boolean" ? perfilFornecedor : ligadoAntes;
+  const padrao = await padraoParaGravar(empresaId, fornecedorDepois ? padraoFornecedor : undefined, fornecedorLigado);
+  if ("resposta" in padrao) return padrao.resposta;
   if (!clienteDepois && !fornecedorDepois) return erroNoCampo("perfis", MSG_UM_PERFIL);
   // Tirar uma etiqueta com conta em aberto: a tela pergunta antes (409 com o aviso; com `confirmarPerfil`, segue)
   if (confirmarPerfil !== true) {
@@ -182,6 +185,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Histórico do cadastro (como no Field): quem mudou o quê, de e para (só se algum campo do histórico mudou)
   const quem = { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name };
   const perfil = mudaPerfil ? await aplicarPerfilFornecedor(empresaId, atualizado, perfilFornecedor as boolean) : null;
+  if (perfil?.acao !== "recusado") await gravarPadraoDoLigado(empresaId, id, padrao.dados);
   const fornecedorFinal = perfil && perfil.acao !== "recusado" && perfil.acao !== "nada" ? fornecedorDepois : ligadoAntes;
   await registrarAlteracaoClienteFora(id, existente.ativo && !atualizado.ativo ? "ARQUIVADO" : !existente.ativo && atualizado.ativo ? "DESARQUIVADO" : "ATUALIZADO", quem,
     { ...existente, perfilFornecedor: ligadoAntes }, { ...atualizado, perfilFornecedor: fornecedorFinal });

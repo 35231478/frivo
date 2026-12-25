@@ -22,6 +22,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
   SEM_PERMISSAO_PERDAS, abrirPdfBoleto, conferirBoletoNoBanco, hrefRecibo, useAcoesContaReceber, type Categoria, type ContaAcoes,
+  ItemExcluir,
 } from "@/components/financeiro/conta-receber-acoes";
 import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
 import { Bloco, Campo, PainelDetalhe, QuadroValores, Recolhivel, Subtitulo, TabelaMovimentos, ValorGrande, type LinhaMovimento } from "@/components/financeiro/detalhe/painel-detalhe";
@@ -243,7 +244,7 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
   const controle = painel !== undefined && onAbrirPainel && onFecharPainel ? { atual: painel, abrir: onAbrirPainel, fechar: onFecharPainel } : undefined;
   const lancamento = d ? dadosDoLancamento(d, podeEditar) : null;
   const acoes = useAcoesContaReceber({
-    conta: conta ?? CONTA_VAZIA, categorias: listaCategorias, onAlterada: alterada, painel: controle,
+    conta: conta ?? CONTA_VAZIA, categorias: listaCategorias, onAlterada: alterada, onExcluida: () => { onFechar(); onAlterada?.(); }, painel: controle,
     blocosInformar: lancamento ? {
       antes: <InformacoesDoLancamento d={lancamento} categorias={listaCategorias as unknown as ItemCadastro[]} onGravado={() => { alterada(); router.refresh(); }} />,
       depois: <RateioDoLancamento d={lancamento} />,
@@ -346,10 +347,13 @@ function Rodape({ d, acoes, onFechar, onAbrirConta, abrirSecao }: {
                 <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(d.lancamentoId!); }} id="visualizar-lancamento">Visualizar lançamento</ItemMenu>
                 {/* O lançamento parcelado não se edita no Frivo (o servidor recusa: "edite as parcelas"); o que se edita é a parcela */}
                 {grava && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar-parcela">Editar parcela</ItemMenu>}
+                {grava && <ItemExcluir f={f} regras={regras} abrir={abrir} rotulo="Excluir" />}
               </>
             )}
           </MenuAcoes>
-        ) : d.status !== "PARCELADO" && grava && (
+        ) : d.status === "PARCELADO" ? grava && (
+          <Button variant="secondary" onClick={() => abrir("excluirLancamento")} data-detalhes-excluir><Trash2 className="w-4 h-4" /> Excluir lançamento</Button>
+        ) : grava && (
           <Button variant="secondary" onClick={() => abrir("editar")} data-detalhes-editar><Pencil className="w-4 h-4" /> Editar</Button>
         )}
         {principal}
@@ -759,7 +763,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
             <ItemMenu icone={Unlink} onClick={() => { f(); abrir("desfazerReneg"); }} desabilitado={!regras.podePerdas} motivo={regras.podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao">Desfazer renegociação</ItemMenu>
           )}
           <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!regras.naoCancelar} motivo={regras.naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
-          <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!regras.naoExcluir} motivo={regras.naoExcluir} perigo id="excluir">{d.lancamentoId ? "Excluir parcela" : "Excluir"}</ItemMenu>
+          <ItemExcluir f={f} regras={regras} abrir={abrir} rotulo="Excluir" />
         </>
       )),
     });
@@ -793,7 +797,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
       situacao: { rotulo: sv.label, classe: sv.classe, detalhe: d.canceladaEm ? `em ${formatarData(d.canceladaEm)}` : undefined },
       acoes: menu("cancelada", (f) => (<>
         <ItemMenu icone={RotateCcw} onClick={() => { f(); void reabrir(); }} id="reabrir">Reabrir lançamento</ItemMenu>
-        <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!regras.naoExcluir} motivo={regras.naoExcluir} perigo id="excluir">{d.lancamentoId ? "Excluir parcela" : "Excluir"}</ItemMenu>
+        <ItemExcluir f={f} regras={regras} abrir={abrir} rotulo="Excluir" />
       </>)),
     });
   }

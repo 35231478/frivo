@@ -11,6 +11,8 @@ import { criptografar } from "@/lib/crypto";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { bancoDeTeste, URL_PG } from "../util/modulos-pg";
 
+// A régua só cobra em dia útil: o dia do teste é fixo
+await vi.hoisted(async () => (await import("../util/dia-util")).relogioEmDiaUtil());
 vi.setConfig({ testTimeout: 90_000 });
 const LIMITE_MS = 300_000, POR_EMAIL_MS = 2_500;
 const correio = vi.hoisted(() => ({ para: [] as string[], falhar: "", pausa: 0, noAr: [] as string[], picoDaEmpresa: 0, picoDeEmpresas: 0 }));

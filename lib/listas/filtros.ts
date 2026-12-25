@@ -28,6 +28,7 @@ import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orca
 import { condContratoAtivo, condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { buscaDaOs } from "@/lib/listas/busca-os";
@@ -895,6 +896,8 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   ];
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
   const porRateio: any[] = condClassificacao(sp);
+  // A excluída não volta nem com as canceladas à vista
+  if (status === "CANCELADO" || (!status && mostrarCancelados(sp))) porRateio.push(SEM_DESPESA_EXCLUIDA);
   if (soPrevisto(sp)) porRateio.push({ status: { in: [...PAGAR_NO_PREVISTO] } });
   // Aprovar pagamento: só o que ainda falta pagar tem o que aprovar; sem decisão gravada = aguardando
   const aprovacao = situacaoDaUrl(sp.aprovacao);

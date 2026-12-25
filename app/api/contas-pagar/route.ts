@@ -1,3 +1,4 @@
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
@@ -72,7 +73,7 @@ export async function GET() {
 
   const { semFolha } = await condicoesDaFolha(empresaId);
   const contas = await prisma.contaPagar.findMany({
-    where: { empresaId, ...(semFolhaPara(guard.session.user) && { AND: [semFolha] }) },
+    where: { empresaId, ...SEM_DESPESA_EXCLUIDA, ...(semFolhaPara(guard.session.user) && { AND: [semFolha] }) },
     include: {
       pedidoCompra: { select: { numero: true } },
       categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } },

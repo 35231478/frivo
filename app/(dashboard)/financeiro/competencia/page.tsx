@@ -10,6 +10,7 @@ import { cardCompetencia } from "@/lib/financeiro/competencia";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { CompetenciaView } from "@/components/financeiro/competencia-view";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 export const metadata: Metadata = { title: "Competência" };
 
@@ -30,7 +31,7 @@ export default async function CompetenciaPage({ searchParams }: { searchParams: 
     saldosDaEmpresa(empresaId, agora),
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { padrao: "desc" }, { nome: "asc" }] }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
-    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    centrosDaEmpresa(empresaId),
   ]);
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const total = c.visiveis.length;

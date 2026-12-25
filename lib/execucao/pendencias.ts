@@ -200,7 +200,7 @@ export function textoFaltas(f: FaltasEquipamento): string {
   return partes.join("; ");
 }
 
-export const MSG_SEM_EQUIPAMENTO = "Para concluir, vincule pelo menos 1 equipamento atendido (pelo QR Code ou pela lista do local) e responda o checklist dele.";
+export const MSG_SEM_EQUIPAMENTO = "Para concluir, vincule pelo menos 1 equipamento atendido (pelo QR Code ou pela lista do local).";
 /** As saídas, ditas junto da trava (todo caso sem equipamento termina com o que fazer). */
 export const MSG_SAIDAS_SEM_EQUIPAMENTO = "Serviço sem equipamento (visita técnica, vistoria)? Use um tipo de OS que não exige equipamento, ou conclua sem equipamento justificando o motivo (quem pode concluir OS).";
 

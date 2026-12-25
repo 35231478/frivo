@@ -193,7 +193,7 @@ describe("A22 — a trava sem equipamento, dita para o técnico", () => {
 
   it("sem permissão de concluir OS: o caminho é o escritório; com vinculados por fazer: abrir e responder", () => {
     expect(textoSemEquipamentoNoApp({ ...base, podeJustificar: false }).saida).toContain("Fale com o escritório");
-    expect(textoSemEquipamentoNoApp({ ...base, naoAtendidos: 1 }).oQueFazer).toBe("O equipamento desta OS ainda não foi atendido: abra o equipamento e responda o checklist.");
+    expect(textoSemEquipamentoNoApp({ ...base, naoAtendidos: 1 }).oQueFazer).toBe("O equipamento desta OS ainda não foi atendido: abra o equipamento e preencha o que falta.");
     expect(textoSemEquipamentoNoApp({ ...base, naoAtendidos: 3 }).oQueFazer).toContain("Os 3 equipamentos desta OS");
   });
 });

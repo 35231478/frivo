@@ -13,6 +13,8 @@ import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolhaDosCentros } from "@/lib/financeiro/sigilo-folha";
 import { montarLancamentosDoValor, type LancamentosDoValor } from "@/lib/relatorios/lancamentos-valor";
 import type { Db } from "@/lib/financeiro/movimentos-server";
+import { comCodigoNoNome } from "@/lib/financeiro/centros-custo";
+import { centrosDaEmpresa } from "@/lib/financeiro/centros-custo-server";
 
 const TITULO = { recebimentos: "Total de recebimentos", pagamentos: "Total de pagamentos" } as const;
 
@@ -25,7 +27,7 @@ export async function lancamentosDaCelulaMensal(empresaId: string, sp: ParamsUrl
   if (mes !== "total" && !new RegExp(`^${ano}-(0[1-9]|1[0-2])$`).test(mes)) return null;
   const [fonte, categorias, listaCentros, folha] = await Promise.all([
     movimentosDoMensal(empresaId, ano, contasParam, agora, db), categoriasDaEmpresa(empresaId, db),
-    db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
+    centrosDaEmpresa(empresaId, db).then(comCodigoNoNome),
     folhaOculta(empresaId, o.semFolha, db),
   ]);
   const entrada = tipo === "recebimentos";

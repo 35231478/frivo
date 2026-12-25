@@ -6,6 +6,8 @@
 const NAO_CANCELADA = "A conta não está cancelada.";
 
 export interface PagarReabrir {
+  /** Excluída (evento EXCLUIDA): não volta */
+  excluida?: boolean;
   status: string; valorTotal: unknown;
   motivoCancelamento?: string | null;
   reembolsoTipo?: string | null;
@@ -18,6 +20,7 @@ export interface PagarReabrir {
   compraDesfeita?: boolean;
 }
 export function motivoNaoReabrirPagar(c: PagarReabrir): string | null {
+  if (c.excluida) return "A conta foi excluída.";
   if (c.status !== "CANCELADO") return NAO_CANCELADA;
   if (c.reembolsoTipo || c.temDespesaCampo) return "A conta vem de despesa de campo. Aprove a despesa de novo na OS.";
   if (c.temFechamento) return "A conta vem do fechamento do desempenho. Feche o mês de novo.";

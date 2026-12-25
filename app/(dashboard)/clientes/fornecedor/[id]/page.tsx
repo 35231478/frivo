@@ -23,7 +23,7 @@ export default async function FornecedorAvulsoPage({ params, searchParams }: { p
   const { id } = await params;
   const f = await prisma.fornecedor.findFirst({
     where: { id, empresaId: u.empresaId },
-    select: { id: true, nome: true, documento: true, telefone: true, email: true, observacoes: true, perfilFornecedor: true, clienteId: true, ...CADASTRO_COMPLETO_FORNECEDOR,
+    select: { id: true, nome: true, documento: true, telefone: true, email: true, observacoes: true, perfilFornecedor: true, clienteId: true, categoriaPadraoId: true, centroCustoPadraoId: true, ...CADASTRO_COMPLETO_FORNECEDOR,
       contatos: { select: { id: true, nome: true, cargo: true, tipo: true, telefone: true, whatsapp: true, email: true, principal: true }, orderBy: { criadoEm: "asc" } },
       marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } } },
   });
