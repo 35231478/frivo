@@ -157,7 +157,7 @@ export function leiaMeCompleta(i: { empresa: string; cnpj?: string | null; gerad
     ...ARQUIVOS.map((a) => `    ${a.nome}: ${a.descricao}`),
     "- dados/: todas as tabelas da empresa, uma planilha por tabela, com todas as colunas e o que foi excluído e ficou",
     "  guardado. Colaboradores: tecnicos.csv (com salário, documentos e conta bancária), colaborador_folha.csv,",
-    "  folha_snapshots.csv, folha_lancamentos.csv e colaborador_dependentes.csv. Tabela sem registro não aparece.",
+    "  folha_snapshots.csv, folha_lancamentos.csv, folha_vales.csv, folha_itens_fixos.csv e colaborador_dependentes.csv. Tabela sem registro não aparece.",
     "- colaboradores/<nome>/: os documentos, a admissão e a assinatura de cada colaborador.",
     "- anexos/<tabela>/: os outros arquivos. O nome começa com o id do registro, e a coluna da planilha traz o caminho.",
     "- notas/: XML e PDF das notas de serviço emitidas. O XML das notas recebidas está em anexos/.",

@@ -590,6 +590,10 @@ model Empresa {
   folhasFinanceiro FolhaFinanceiro[]
   folhaFinanceiroItens FolhaFinanceiroItem[]
   folhaLancamentos        FolhaLancamento[]
+  folhaItensFixos         FolhaItemFixo[]
+  folhaAjustesMes         FolhaAjusteMes[]
+  folhaVales              FolhaVale[]
+  folhaValeDescontos      FolhaValeDesconto[]
   issMunicipios           IssMunicipio[]
   servicoMunicipios       ServicoMunicipio[]
   veiculos                Veiculo[]
@@ -1872,6 +1876,9 @@ model Tecnico {
   respostasEquipamento  RespostaFormularioEquipamento[]
   folha                 ColaboradorFolha?
   folhaLancamentos      FolhaLancamento[]
+  folhaItensFixos       FolhaItemFixo[]
+  folhaAjustesMes       FolhaAjusteMes[]
+  folhaVales            FolhaVale[]
   posicao               TecnicoPosicao?
 
   pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
@@ -6876,6 +6883,7 @@ model CategoriaFinanceira {
   notasCompra        NotaCompra[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
   pedidosCompra      PedidoCompraInterno[]
+  folhaItensFixos    FolhaItemFixo[]
 
   @@index([empresaId, tipo])
   @@map("categorias_financeiras")
@@ -7711,6 +7719,8 @@ model ContaPagar {
   fechamentoLinhas    DesempenhoFechamentoLinha[] @relation("FechamentoLinhaContaPagar")
   /// O item da folha do mês que gerou esta conta (Lançar no financeiro)
   folhaItem           FolhaFinanceiroItem?
+  /// O vale (adiantamento de salário) pago por esta conta
+  folhaVale           FolhaVale?
 
   @@unique([numero, empresaId])
   /// Uma conta por competência da regra: é esta trava que impede a geração dobrada
@@ -9263,6 +9273,8 @@ model ColaboradorFolha {
   /// Outros descontos que reduzem o custo da empresa (ex.: coparticipação)
   descontos          Decimal?          @db.Decimal(12, 2)
   descontosDescricao String?           @map("descontos_descricao")
+  /// Folha do mês: { VT|VA|PLANO|OUTROS_BENEFICIOS: CARTAO|DIRETO }; sem o benefício, o padrão da empresa
+  beneficiosPagoEm   Json?             @map("beneficios_pago_em")
   /// Modelo de encargos específico; vazio = padrão do regime
   modeloEncargosId   String?           @map("modelo_encargos_id")
   observacoes        String?
@@ -9372,6 +9384,93 @@ model FolhaFinanceiroItem {
   @@unique([folhaId, chave])
   @@index([empresaId])
   @@map("folha_financeiro_itens")
+}
+
+/// Folha do mês: o que o colaborador recebe todo mês além do salário (assiduidade, gratificação, comissão, pró-labore)
+model FolhaItemFixo {
+  id            String    @id @default(cuid())
+  empresaId     String    @map("empresa_id")
+  colaboradorId String    @map("colaborador_id")
+  nome          String    @db.VarChar(60)
+  valor         Decimal   @db.Decimal(12, 2)
+  categoriaId   String?   @map("categoria_id")
+  /// Entra na base dos encargos do modelo; o pró-labore não
+  comEncargos   Boolean   @default(true) @map("com_encargos")
+  criadoPorNome String    @map("criado_por_nome")
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  /// Tirado da ficha: a linha fica, e os meses gerados têm a foto deles
+  removidoEm    DateTime? @map("removido_em")
+
+  empresa     Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  colaborador Tecnico              @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  categoria   CategoriaFinanceira? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId])
+  @@index([colaboradorId])
+  @@map("folha_itens_fixos")
+}
+
+/// Folha do mês: a exceção de um mês só. ITEM_FORA (referência = item fixo) ou PAGO_EM (referência = benefício)
+model FolhaAjusteMes {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  colaboradorId String   @map("colaborador_id")
+  /// "AAAA-MM"
+  competencia   String   @db.VarChar(7)
+  tipo          String   @db.VarChar(20)
+  referencia    String   @db.VarChar(40)
+  /// PAGO_EM: CARTAO ou DIRETO
+  valor         String?  @db.VarChar(20)
+  criadoPorNome String   @map("criado_por_nome")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  empresa     Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  colaborador Tecnico @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+
+  @@unique([colaboradorId, competencia, tipo, referencia])
+  @@index([empresaId, competencia])
+  @@map("folha_ajustes_mes")
+}
+
+/// Folha do mês: o vale (adiantamento de salário). O valor e o cancelamento são os da conta a pagar dele
+model FolhaVale {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  colaboradorId String   @map("colaborador_id")
+  contaPagarId  String   @unique @map("conta_pagar_id")
+  data          DateTime @db.Date
+  /// O primeiro mês que desconta ("AAAA-MM") e em quantos meses
+  competencia   String   @db.VarChar(7)
+  meses         Int      @default(1)
+  criadoPorNome String   @map("criado_por_nome")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  empresa     Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  colaborador Tecnico             @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  contaPagar  ContaPagar          @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  descontos   FolhaValeDesconto[]
+
+  @@index([empresaId, colaboradorId])
+  @@map("folha_vales")
+}
+
+/// Quanto do vale a folha gerada do mês descontou. O que faltar passa para o mês seguinte
+model FolhaValeDesconto {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  valeId        String   @map("vale_id")
+  colaboradorId String   @map("colaborador_id")
+  /// "AAAA-MM"
+  competencia   String   @db.VarChar(7)
+  valor         Decimal  @db.Decimal(12, 2)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  vale    FolhaVale @relation(fields: [valeId], references: [id], onDelete: Cascade)
+
+  @@unique([valeId, competencia])
+  @@index([empresaId, competencia])
+  @@map("folha_vale_descontos")
 }
 
 /// Lançamentos do mês (anotação do dono, 30/11): hora extra, bônus e desconto de UM colaborador numa competência.
