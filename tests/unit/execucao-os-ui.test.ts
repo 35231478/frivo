@@ -325,9 +325,9 @@ describe("detalhe da OS: equipamentos atendidos", () => {
     await montar(createElement(AtividadeEquipamentos, { osId: "os1", atividadeId: "a1", clienteId: "c1", unidadeId: "un1" }));
   }
 
-  it("sem equipamento: avisa que abre, mas só conclui com 1 atendido e o checklist dele", async () => {
+  it("sem equipamento: avisa que abre, mas só conclui com 1 atendido", async () => {
     await montarDetalhe([]);
-    expect(txt("[data-sem-equipamento]")).toContain("só é concluída com pelo menos 1 equipamento atendido e o checklist dele respondido");
+    expect(txt("[data-sem-equipamento]")).toContain("só é concluída com pelo menos 1 equipamento atendido");
   });
 
   it("cada equipamento com a situação, o progresso do checklist, as fotos e o que falta", async () => {

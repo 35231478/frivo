@@ -196,7 +196,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
       {execucao && equipamentos.length === 0 && !mostraAdd && temEquipamentos && (
         <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-2.5 py-2 flex items-start gap-1.5" data-sem-equipamento>
           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-          Nenhum equipamento vinculado. A atividade pode ser aberta assim, mas só é concluída com pelo menos 1 equipamento atendido e o checklist dele respondido.
+          Nenhum equipamento vinculado. A atividade pode ser aberta assim, mas só é concluída com pelo menos 1 equipamento atendido.
         </p>
       )}
 
