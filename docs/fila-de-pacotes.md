@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (25/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AZ já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349 e #2377, commit `05caef893`), e depois entrou o #2384. Na fila: BA.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BA já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377 e #2388, commit `1f6b6c462`). O #2384 e o #2389 entraram sozinhos. Na fila: BB.
 
 ## Situação
 
@@ -19,9 +19,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AX | 11 | `claude/pacote-fila-24-12-ax`, igual a `claude/soma-ax`, sobre a master | `c18bde918` | #2345, já na master |
 | AY | 2 (#2347 e #2348), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | `004e35773` | #2349, já na master |
 | AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | `584fa21a2` | #2377, já na master |
-| BA | 8 (#2378, #2379, #2380, #2382, #2383, #2385, #2386 e #2387) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | a ponta do ramo | PR próprio |
+| BA | 8 (#2378, #2379, #2380, #2382, #2383, #2385, #2386 e #2387) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | `59420c4cd` | #2388, já na master |
+| BB | 1 (#2390) e dois consertos | `claude/pacote-fila-25-12-bb`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** vai para o pacote seguinte ao BA.
+- **O que chegar agora:** vai para o pacote seguinte ao BB.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -205,9 +206,19 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Acertos da soma:** o exemplo da ART em `pmoc-etapa3-ui`, o teste da etiqueta com sinal fraco, as colunas novas no teste do SQL dos formulários, a empresa na consulta das respostas da atividade, o texto das respostas que faltam no app e a linha nova em telas sem dado.
 - **Depois do deploy:** Reagendar atividades nos planos do PMOC com visita em feriado, conferir os vínculos antigos por tipo de OS e só então ligar as obrigações.
 
+- **Suíte inteira:** verde na CI do #2388.
+- **Telas:** a soma foi conferida em 1440, 390 e no app. Ficaram sem clique o formulário e a etiqueta no app com sinal o tempo todo, e o PMOC em 390.
+
+### BB
+
+- **PR:** #2390, excluir o lançamento parcelado inteiro (receita e despesa) e a conta a pagar cancelada. Sem mudança na emissão de boleto.
+- **Conserto de texto:** ao concluir a OS sem checklist, o aviso não manda mais responder o checklist. Veio da conferência de tela do BA.
+- **Conserto de teste:** `nfe-devolucao-venda-pg` usava uma autorização com data fixa, e o prazo de 24 h para cancelar venceu em 25/12.
+- **SQL e conflitos:** nenhum.
+
 ## Arquivos de SQL
 
-Todos só criam. Os do BA ainda precisam rodar em produção, antes do merge. Os demais já foram aplicados pelo dono do produto e não precisam rodar de novo. O AS e o AX não têm SQL.
+Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já está na master. Os demais já foram aplicados e não precisam rodar de novo. O AS, o AX e o BB não têm SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -238,7 +249,7 @@ Todos só criam. Os do BA ainda precisam rodar em produção, antes do merge. Os
 
 ## Como retomar
 
-1. **AZ:** com a CI do PR verde e a conferência de tela, merge.
+1. **BB:** com a CI do PR verde e a conferência de tela, merge.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
