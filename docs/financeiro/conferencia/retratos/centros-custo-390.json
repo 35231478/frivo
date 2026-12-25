@@ -1,0 +1,30 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Centros de custo",
+  "botão: Ajuda: Sobre centros de custo",
+  "botão: Novo",
+  "botão: Mais opções",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "aba: Ativos #",
+  "aba: Inativos #",
+  "aba: Todos #",
+  "botão: Ordenar",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Mais opções": [
+   "Baixar planilha",
+   "Importar planilha"
+  ]
+ },
+ "cliques": {
+  "Novo centro de custo": "janela: Novo centro de custo"
+ },
+ "preso": []
+}

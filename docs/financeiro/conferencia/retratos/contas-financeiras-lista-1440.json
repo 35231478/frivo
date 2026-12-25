@@ -1,0 +1,55 @@
+{
+ "blocos": [
+  "título: Contas financeiras",
+  "botão: Nova conta financeira",
+  "botão: Configurar conciliação",
+  "link: Voltar",
+  "botão: Ajuda: Contas financeiras",
+  "campo: Pesquise pelo nome da conta /",
+  "aba: Ativas (#)",
+  "aba: Inativas (#)",
+  "botão: Pesquisar",
+  "coluna: Banco",
+  "coluna: Nome da conta",
+  "coluna: Tipo de conta",
+  "coluna: Conciliações",
+  "coluna: Extrato bancário",
+  "coluna: Saldo atual",
+  "coluna: Ações",
+  "botão: Ajuda: Lançamentos sem conta",
+  "link: Integrações bancárias"
+ ],
+ "menus": {
+  "Ações da linha": [
+   "Ver extrato",
+   "Importar extrato",
+   "Tornar padrão",
+   "Inativar"
+  ],
+  "Colunas (⊕)": [
+   "Todas as colunas",
+   "",
+   "Banco",
+   "",
+   "Nome da conta",
+   "",
+   "Tipo de conta",
+   "",
+   "Situação",
+   "",
+   "Conciliações",
+   "",
+   "Extrato bancário",
+   "",
+   "Saldo atual",
+   "Restaurar padrão"
+  ]
+ },
+ "cliques": {
+  "Nova conta financeira": "janela: Cadastrar conta financeira",
+  "Configurar conciliação": "janela: Configuração da conciliação automática",
+  "Editar da linha": "janela: Editar Banco Aurora",
+  "Aba Inativas": "na própria tela"
+ },
+ "preso": []
+}

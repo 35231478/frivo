@@ -1,0 +1,17 @@
+{
+ "blocos": [
+  "título: Atualizar preço de venda",
+  "botão: Fechar",
+  "campo: Reajuste para todos",
+  "campo: Percentual (%)",
+  "campo: Arredondamento",
+  "botão: Ajuda: Arredondamento",
+  "campo: Motivo (opcional)",
+  "botão: Cancelar",
+  "botão: Atualizar preços"
+ ],
+ "menus": {},
+ "cliques": {
+  "Cancelar": "na própria tela"
+ }
+}

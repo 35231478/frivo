@@ -18,6 +18,7 @@ import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
+import { travaDosFormularios } from "@/lib/formularios/tipo-os-server";
 import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
 import { CONCLUSAO_MAX, conferirHorarios } from "@/lib/os/ficha/editar-atividade";
 import { formatarDataHora } from "@/lib/utils";
@@ -175,6 +176,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (status === "EM_ANDAMENTO" && existente.status !== "EM_ANDAMENTO") {
     const semPedido = await travaIniciarAtividade(empresaId, atividadeId);
     if (semPedido) return NextResponse.json({ erro: semPedido }, { status: 409 });
+    // O formulário do tipo de OS obrigatório ao iniciar (na reabertura, a atividade já tinha começado)
+    const semFormulario = existente.status === "AGENDADA" ? await travaDosFormularios(empresaId, atividadeId, "iniciar") : null;
+    if (semFormulario) return NextResponse.json({ erro: semFormulario, faltaFormulario: true }, { status: 422 });
   }
 
   const horarios = iniciadaEm !== undefined || concluidaEm !== undefined

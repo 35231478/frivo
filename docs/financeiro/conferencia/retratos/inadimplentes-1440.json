@@ -1,0 +1,62 @@
+{
+ "blocos": [
+  "título: Inadimplentes",
+  "botão: Editar",
+  "botão: Salvar filtros",
+  "botão: Tela cheia",
+  "botão: Marcar Inadimplentes como favorito",
+  "botão: Atualizar",
+  "link: Extrato",
+  "botão: Relatórios",
+  "botão: Exportar",
+  "botão: Configurar cobranças",
+  "botão: Acessar outro relatório",
+  "campo: Filtrar período por Vencimento Competência Baixa",
+  "botão: Período anterior",
+  "botão: Todo o período",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "botão: Origem do lançamento Todos",
+  "botão: Categoria Todos",
+  "botão: Centro de custo Todos",
+  "botão: Conta Todos",
+  "botão: Cliente ou fornecedor Todos",
+  "título: Recuperar lançamentos atrasados",
+  "campo: Pesquisar cliente ou conta",
+  "aba: Atrasadas #",
+  "aba: Em andamento #",
+  "aba: Resolvidas #",
+  "botão: Recolher tudo",
+  "coluna: Marcar",
+  "coluna: Descrição",
+  "coluna: Vencimento",
+  "coluna: Valor",
+  "coluna: Histórico",
+  "coluna: Ações"
+ ],
+ "menus": {
+  "Relatórios": [
+   "Relação de contas a receber/pagar",
+   "Relatórios financeiros"
+  ],
+  "Ações da conta": [
+   "Enviar lembrete",
+   "Renegociar",
+   "Informar recebimento",
+   "Marcar como perda"
+  ],
+  "Ações do cliente": [
+   "Enviar lembrete",
+   "Renegociar",
+   "Histórico de cobranças"
+  ]
+ },
+ "cliques": {
+  "Configurar cobranças": "janela: Multa e juros",
+  "Histórico da conta": "janela: Histórico de cobranças — CR-#",
+  "Aba Em andamento": "/financeiro/relatorios/inadimplentes",
+  "Aba Resolvidas": "/financeiro/relatorios/inadimplentes",
+  "Extrato": "/financeiro/extrato"
+ },
+ "preso": []
+}

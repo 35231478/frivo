@@ -27,7 +27,8 @@ import { ACAO_CADASTRO_CAMPO } from "@/lib/tecnico/desfazer-cadastro";
 import { grafiaExistente } from "@/lib/texto/comparar";
 import { aprenderTipoDoModelo, conhecimentoParaRetrato } from "@/lib/execucao/tipo-sugestao-server";
 import { DO_APP } from "@/lib/colaborador/app";
-import { lerValorQr } from "@/lib/tecnico/qr-campo";
+import { etiquetaNova, type RecusaEtiqueta } from "@/lib/qrcodes/etiqueta-lida";
+import { criarEtiquetaLida, etiquetaDaEmpresa } from "@/lib/qrcodes/etiqueta-lida-server";
 
 /** A observação técnica com que o equipamento cadastrado em campo nasce (N6: marca o que nasceu aqui) */
 export const MARCA_CADASTRO_CAMPO = "Cadastrado em campo, pelo app do colaborador.";
@@ -103,11 +104,18 @@ export async function equipamentosComSerie(empresaId: string, numero: string, ig
   });
 }
 
-/** Liga ao equipamento a etiqueta QR que já estava colada nele (lida no app). Só etiqueta AVULSA da empresa. */
+/**
+ * Liga ao equipamento a etiqueta QR que já estava colada nele (lida no app): a livre da empresa ou, 24/12, a que ainda
+ * não existe (nasce com o valor lido). O valor em uso em outra empresa recusa sem dizer de quem é.
+ */
 async function usarEtiquetaLida(empresaId: string, equipamentoId: string, valorLido: string): Promise<{ codigo: string | null; motivo: string | null }> {
-  const { token, codigo } = lerValorQr(valorLido);
-  const qr = await prisma.qrcode.findFirst({ where: { empresaId, OR: [{ tokenPublico: token }, { codigo }] }, select: { id: true, codigo: true, equipamentoId: true, canceladoEm: true } });
-  if (!qr) return { codigo: null, motivo: "a etiqueta lida não é desta empresa" };
+  const qr = await etiquetaDaEmpresa(empresaId, valorLido);
+  if (!qr) {
+    const nova = etiquetaNova(valorLido);
+    if ("recusa" in nova) return { codigo: null, motivo: MOTIVO_ETIQUETA[nova.recusa] };
+    const criada = await criarEtiquetaLida(empresaId, equipamentoId, nova.token);
+    return criada ? { codigo: criada.codigo, motivo: null } : { codigo: null, motivo: "a etiqueta lida já está vinculada" };
+  }
   // Cancelada (perdida/danificada) nunca volta a valer: o equipamento ganha um número novo
   if (qr.canceladoEm) return { codigo: null, motivo: `a etiqueta ${qr.codigo} foi cancelada e não vale mais` };
   if (qr.equipamentoId === equipamentoId) return { codigo: qr.codigo, motivo: null };
@@ -116,6 +124,10 @@ async function usarEtiquetaLida(empresaId: string, equipamentoId: string, valorL
   const { count } = await prisma.qrcode.updateMany({ where: { id: qr.id, equipamentoId: null, ...WHERE_QR_NAO_CANCELADO }, data: { equipamentoId } });
   return count ? { codigo: qr.codigo, motivo: null } : { codigo: null, motivo: `a etiqueta ${qr.codigo} já é de outro equipamento` };
 }
+
+const MOTIVO_ETIQUETA: Record<RecusaEtiqueta, string> = {
+  curta: "a etiqueta lida é curta demais", veiculo: "o QR Code lido é de um veículo", codigo: "a etiqueta lida não foi reconhecida",
+};
 
 export interface ResultadoCadastroCampo {
   equipamentoId: string; vinculoId: string;

@@ -11,14 +11,16 @@ const corpoSchema = z.object({
   atividadeId: z.string().min(1).max(64),
   /** O que o leitor leu: a URL da etiqueta, o token ou o código */
   valor: z.string().trim().min(1).max(500),
+  /** A pessoa confirmou: a etiqueta que ainda não existe é criada com o valor lido */
+  criar: z.boolean().optional(),
 }).strict();
 
 /**
  * P-11 (g3-35): "Colar etiqueta QR" na ficha do equipamento, no app do técnico. A MESMA permissão de vincular QR no
  * escritório (POST /api/equipamentos/[id]/qrcode: Equipamentos › Editar ou Criar, com o módulo QR Codes) e o mesmo
  * serviço (lib/qrcodes/regras › vincularQrcode); pelo app, só equipamento de uma atividade do técnico (o contexto da
- * execução confere o escopo e o vínculo) e nunca a etiqueta de outro equipamento. Precisa de sinal: a resposta vem na
- * hora (o app diz "Sem sinal" e não grava nada sem ela).
+ * execução confere o escopo e o vínculo) e nunca a etiqueta de outro equipamento. Com sinal, a resposta vem na hora; sem
+ * sinal, a mesma gravação sobe pela fila do app (lib/tecnico/sync › "colarEtiquetaQr").
  */
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirAlgumaPermissao([["equipamentos", "editar"], ["equipamentos", "criar"]], { noCampo: true });
@@ -37,7 +39,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const ctx = await carregarContexto(atorDaSessao(session), parsed.data.atividadeId, { equipamentoId: id });
   if (!ctx.ok) return ctx.resposta;
 
-  const r = await colarEtiquetaQr(ctx, id, parsed.data.valor, session.user.name ?? "usuário");
-  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+  const r = await colarEtiquetaQr(ctx, id, parsed.data.valor, session.user.name ?? "usuário", parsed.data.criar);
+  if (!r.ok) return NextResponse.json({ erro: r.erro, ...(r.perguntar && { perguntar: true }) }, { status: r.status });
   return NextResponse.json(r.dados, { headers: { "Cache-Control": "private, no-store" } });
 }

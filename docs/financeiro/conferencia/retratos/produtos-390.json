@@ -1,0 +1,43 @@
+{
+ "blocos": [
+  "botão: Mais opções",
+  "botão: Novo",
+  "botão: Outros jeitos de novo produto",
+  "título: Produtos",
+  "botão: Ajuda: Sobre produtos",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Limpar busca",
+  "botão: Ativos #",
+  "botão: Inativos #",
+  "botão: Todos #",
+  "botão: Ações em lote",
+  "botão: Ordenar",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Mais opções": [
+   "Importar",
+   "Exportar",
+   "Etiquetas guardadas",
+   "Reajustes de preço",
+   "Imprimir"
+  ],
+  "Mais filtros": [
+   "Formato",
+   "Categoria",
+   "Marca",
+   "Disponível para",
+   "NCM"
+  ]
+ },
+ "cliques": {
+  "Novo produto": "janela: Novo produto"
+ },
+ "preso": []
+}

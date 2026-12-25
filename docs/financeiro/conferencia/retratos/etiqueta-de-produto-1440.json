@@ -1,0 +1,16 @@
+{
+ "blocos": [
+  "título: Etiquetas de produto",
+  "link: Voltar para produtos",
+  "botão: Ajuda: Etiquetas de produto",
+  "botão: Imprimir",
+  "título: Formato",
+  "botão: Filtro de ar # BTU SKU FIL-# # Nome e código de barras",
+  "campo: Quantidade de etiquetas A mesma para todos os produtos Uma para cada produto",
+  "campo: Nome da impressão",
+  "botão: Guardar impressão",
+  "título: Impressões guardadas"
+ ],
+ "menus": {},
+ "cliques": {}
+}

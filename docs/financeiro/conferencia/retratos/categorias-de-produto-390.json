@@ -1,0 +1,32 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Categorias de produto",
+  "botão: Ajuda: Sobre categorias de produto",
+  "botão: Imprimir",
+  "botão: Novo",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Ativas #",
+  "botão: Inativas #",
+  "botão: Todas #",
+  "botão: Ações em lote",
+  "botão: Ordenar",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Ações do cartão": [
+   "Editar",
+   "Inativar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Nova categoria de produto": "janela: Nova categoria de produto"
+ },
+ "preso": []
+}

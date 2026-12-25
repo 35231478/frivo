@@ -28,6 +28,7 @@ import { chegadasAbertas, fimDaVisitaNaoConcluida } from "@/lib/os/em-curso-serv
 import { travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
+import { travaDosFormularios } from "@/lib/formularios/tipo-os-server";
 import { ACAO_LONGE, detalheLonge } from "@/lib/tecnico/chegada-longe";
 import { gravarPosicaoDoLocal } from "@/lib/execucao/posicao-local";
 import { DO_APP } from "@/lib/colaborador/app";
@@ -226,7 +227,9 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   // G (Pronto pra janeiro 2): chegou = começou. A atividade Agendada passa a Em andamento (hora do toque) e a OS
   // segue para Em execução pelo status automático — o ajuste manual de status da OS é respeitado (sincronizarStatusOs)
   // import() tardio: acoes → sincronizar-status → aceite-server → este arquivo; importar acoes no topo fecharia o ciclo
-  if (d.evento === "CHEGOU") await (await import("@/lib/execucao/acoes")).iniciarAtividade(ctx, relogio);
+  // Com formulário do tipo de OS obrigatório ao iniciar, a chegada fica registrada e a atividade começa quando ele é
+  // respondido (o app manda o início depois das respostas)
+  if (d.evento === "CHEGOU" && !(await travaDosFormularios(empresaId, atividade.id, "iniciar"))) await (await import("@/lib/execucao/acoes")).iniciarAtividade(ctx, relogio);
 
   const [config, os, chegada, tecnico, portal] = await Promise.all([
     carregarConfigApp(empresaId),

@@ -5,15 +5,39 @@
  * retrato, sem QR). Com a permissão de vincular QR no escritório (Equipamentos › Editar ou Criar, a mesma da rota
  * POST /api/equipamentos/[id]/qrcode) e o módulo QR Codes, aparece "Colar etiqueta QR": o leitor do app lê a etiqueta e
  * o servidor liga o QR ao equipamento (lib/qrcodes/regras › vincularQrcode, sem tirar o QR de outro equipamento).
- * Precisa de sinal: a resposta do servidor (etiqueta de outro equipamento, cancelada, de outra empresa) vem na hora.
+ * Com sinal, a resposta do servidor (etiqueta de outro equipamento, cancelada) vem na hora. 24/12: a etiqueta que não
+ * existe pergunta antes de criar. Sem sinal, o aparelho confere o que sabe, pergunta e guarda a gravação na fila
+ * ("colarEtiquetaQr"); a recusa do servidor aparece na Sincronização e a ficha volta a dizer "Sem QR".
  */
-import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { etiquetaNova, MSG_ETIQUETA_RECUSADA } from "@/lib/qrcodes/etiqueta-lida";
+import { lerValorQr, qrConfere } from "@/lib/tecnico/qr-campo";
+import type { EquipamentoInfo, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 export const ROTULO_SEM_QR = "Sem QR";
 export const ROTULO_COLAR_QR = "Colar etiqueta QR";
 /** O mesmo texto das outras ações do app que precisam de sinal (ex.: Minha assinatura) */
 export const MSG_QR_SEM_SINAL = "Sem sinal. Tente de novo quando o sinal voltar.";
 export const msgQrColado = (codigo: string) => `Etiqueta ${codigo} ligada ao equipamento.`;
+
+export const ROTULO_QR_GUARDADO = "Etiqueta QR a enviar";
+export const MSG_QR_GUARDADO = "Etiqueta guardada no celular. Sobe quando houver sinal.";
+export const msgQrDeOutro = (titulo: string) => `Este QR já é de ${titulo}.`;
+
+/**
+ * Sem sinal, o que o aparelho já sabe da etiqueta lida: por que ela não serve, ou null (a pessoa confirma e vai para a
+ * fila). O código digitado de uma etiqueta gerada aqui ("QR-2277") só o servidor sabe se existe: espera o sinal.
+ */
+export function recusaSemSinal(
+  r: Pick<RetratoAtividade, "equipamentosUnidade"> | null | undefined, naOs: readonly Pick<EquipamentoInfo, "id" | "titulo" | "etiquetaColada">[], equipamentoId: string, valorLido: string,
+): string | null {
+  const { token } = lerValorQr(valorLido);
+  const dono = r?.equipamentosUnidade.find((u) => u.id !== equipamentoId && qrConfere(u.qr, valorLido))
+    ?? naOs.find((e) => e.id !== equipamentoId && !!e.etiquetaColada && lerValorQr(e.etiquetaColada).token === token);
+  if (dono) return msgQrDeOutro(dono.titulo);
+  const nova = etiquetaNova(valorLido);
+  if (!("recusa" in nova)) return null;
+  return nova.recusa === "codigo" ? MSG_QR_SEM_SINAL : MSG_ETIQUETA_RECUSADA[nova.recusa];
+}
 
 /** O endereço da gravação no servidor */
 export const urlColarQr = (equipamentoId: string) => `/api/tecnico/equipamentos/${encodeURIComponent(equipamentoId)}/qr`;

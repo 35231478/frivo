@@ -1,0 +1,35 @@
+{
+ "blocos": [
+  "botão: Nova",
+  "botão: Mais opções",
+  "título: Competência",
+  "botão: Período anterior",
+  "botão: mês de #",
+  "botão: Período seguinte",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Receitas (R$) #",
+  "botão: Ajuda: Receitas (R$)",
+  "botão: Despesas (R$) -#",
+  "botão: Ajuda: Despesas (R$)",
+  "botão: Total do período (R$) -#",
+  "botão: Ajuda: Total do período (R$)",
+  "botão: Ordenar",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais filtros": [
+   "Categoria",
+   "Centro de custo",
+   "Cliente/Fornecedor",
+   "Origem do lançamento"
+  ]
+ },
+ "cliques": {
+  "Abrir o cartão": "menu: Editar lançamento, Excluir lançamento"
+ },
+ "preso": []
+}

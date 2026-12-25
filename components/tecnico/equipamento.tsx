@@ -29,7 +29,7 @@ import {
 import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, ServicoNoEquipamento, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { ROTULO_PROXIMO_EQUIPAMENTO, ROTULO_VOLTAR_PARA_ATIVIDADE } from "@/lib/tecnico/conferir-conclusao";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, temVariosLocais, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
-import { etapaDasFotos, etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
+import { etapaDasFotos, etapaInicial, comFormularioNoLugar, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { GruposAntesDepois } from "@/components/tecnico/fotos-antes-depois";
 import {
@@ -226,7 +226,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // As etapas: Antes › Checklist e medições › Depois (guiam, não travam: o técnico vai e volta pelo passo a passo).
   // T2 (13): o tipo de OS define as abas — vistoria: Fotos › Checklist e medições; e se a OS mostra Materiais
   const perfil = perfilDoTipoOs(x.atividade.tipoOs);
-  const etapas = etapasDoTipo(perfil.etapasEquipamento);
+  const etapas = comFormularioNoLugar(etapasDoTipo(perfil.etapasEquipamento), !e.itens.length && !!e.formulario);
   const temEtapa = (id: EtapaEquipamento) => etapas.some((et) => et.id === id);
   // A1: antes e depois automático — UMA câmera (no rodapé); o grupo vem do passo: a primeira passagem é ANTES; depois
   // de "Iniciar limpeza", ou de volta ao equipamento que já tinha fotos (o que havia quando a tela abriu), é DEPOIS
@@ -704,7 +704,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         {/* g3-15: sem o título "Checklist" solto (a aba "Checklist e medições" já diz). Direção A: cada seção é um cartão
             que abre e fecha, com o marcador (vazio = falta, verde com o check = resolvida) e a contagem */}
         <section className="space-y-2" data-secao="checklist">
-          {!e.itens.length && <p className="text-sm text-ink-muted" data-sem-checklist>Sem checklist para este tipo.</p>}
+          {!e.itens.length && !e.formulario && !x.formulariosAtividade?.length && <p className="text-sm text-ink-muted" data-sem-checklist>Sem checklist para este tipo.</p>}
           {secoes.map((sc) => {
             const aberta = abertas.has(sc.chave);
             return (

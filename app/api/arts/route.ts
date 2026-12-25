@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { responsaveisParaArt } from "@/lib/rt/responsaveis-server";
 import { artSchema, errosDoZod } from "@/lib/arts/art";
-import { artsParaEscolher, criarArt, listarArts } from "@/lib/arts/art-server";
+import { artsParaEscolher, criarArt, listarArts, opcoesDoItem } from "@/lib/arts/art-server";
 import { arquivoDoForm, responderArt, textosDoForm } from "@/lib/arts/rotas";
 
 /**
  * GET /api/arts — anotações 01/12 (D): as ARTs da empresa (`?clienteId=` de um cliente; `?encerradas=1` com as
- * encerradas; `?escolher=1&clienteId=&incluir=<artId>` a lista curta do campo "ART" do contrato/PMOC/orçamento; `?rts=1` os RTs).
+ * encerradas; `?escolher=1&clienteId=&incluir=<artId>` a lista curta do campo "ART" do contrato/PMOC/orçamento; `?rts=1` os RTs;
+ * `?opcoes=1&clienteId=` os contratos e locais do cliente, para o item da múltipla).
  * Pede Clientes › Visualizar.
  */
 export async function GET(req: NextRequest) {
@@ -24,6 +25,7 @@ export async function GET(req: NextRequest) {
     if (!clienteId) return NextResponse.json([]);
     return responderArt(() => artsParaEscolher(empresaId, clienteId, q.get("incluir")));
   }
+  if (q.get("opcoes") === "1") return NextResponse.json(clienteId ? await opcoesDoItem(empresaId, clienteId) : { contratos: [], unidades: [] });
   return responderArt(() => listarArts(empresaId, { clienteId, encerradas: q.get("encerradas") === "1" }));
 }
 

@@ -247,7 +247,8 @@ describe("montagem do relatório por equipamento", () => {
     const quando = new Date("2026-10-03T10:00:00Z");
     const d = montarRelatorioOs(await osCarregada(), { numero: "R", observacao: null, assinaturaUrl: IMG("CLI"), assinadoPor: "Dra. Carla", assinadoEm: quando });
     expect(d.assinaturas.coletadas).toEqual([
-      { rotulo: "Assinatura do técnico", url: IMG("ASS"), nome: null, data: null },
+      // o nome respondido junto com a assinatura no formulário (24/12)
+      { rotulo: "Assinatura do técnico", url: IMG("ASS"), nome: "João Silva", data: null },
       { rotulo: "Aprovação do cliente", url: IMG("CLI"), nome: "Dra. Carla", data: quando },
     ]);
     // O RT e a ART do contrato (a regra única de lib/pmoc-rt-relatorio): a ART agora vai junto na assinatura

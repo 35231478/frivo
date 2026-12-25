@@ -1,0 +1,53 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Centros de custo",
+  "botão: Ajuda: Sobre centros de custo",
+  "botão: Mais opções",
+  "botão: Novo centro de custo",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "aba: Ativos #",
+  "aba: Inativos #",
+  "aba: Todos #",
+  "coluna: Selecionar a página",
+  "coluna: Código",
+  "coluna: Nome",
+  "coluna: Situação",
+  "coluna: Usado em",
+  "coluna: Ações",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Mais ações": [
+   "Baixar planilha",
+   "Importar planilha"
+  ],
+  "Ações da linha": [
+   "Editar",
+   "Excluir",
+   "Inativar"
+  ],
+  "Colunas": [
+   "Todas as colunas",
+   "",
+   "Código",
+   "",
+   "Nome",
+   "",
+   "Situação",
+   "",
+   "Usado em",
+   "Restaurar padrão"
+  ]
+ },
+ "cliques": {
+  "Novo centro de custo": "janela: Novo centro de custo",
+  "Inativos": "/financeiro/centros-custo"
+ },
+ "preso": []
+}

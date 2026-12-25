@@ -361,7 +361,7 @@ describe("PMOC › ART e texto técnico", () => {
     const put = pedidos.find((p) => p.metodo === "PUT")!.corpo;
     expect(put).toMatchObject({ removerArt: true });
     expect(put).not.toHaveProperty("artArquivo");
-    await abrirEditor({ inicial: plano({ artId: "a1", art: { arquivoNome: "ART do cadastro.pdf" } }) });
+    await abrirEditor({ inicial: plano({ artId: "a1", art: { tipo: "INDIVIDUAL", clienteId: "c1", arquivoNome: "ART do cadastro.pdf", itens: [] } }) });
     expect(texto($("[data-art-do-cadastro]"))).toContain("ART do cadastro.pdf");
     expect($("[data-art-arquivo]")).toBeNull();
   });

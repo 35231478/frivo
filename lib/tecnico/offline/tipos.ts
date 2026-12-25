@@ -5,7 +5,7 @@
  */
 import type { LadoUnidade } from "@/lib/checklist/lado-unidade";
 import type { RetratoPresentes } from "@/lib/equipes/presentes";
-import type { DispensaEquipamento, ItemExecucao, RespostaItem, ResultadoConclusao, FaltasEquipamento, FormularioExecucao } from "@/lib/execucao/pendencias";
+import type { DispensaEquipamento, ItemExecucao, RespostaItem, ResultadoConclusao, FaltasEquipamento, FormularioDaAtividade, FormularioExecucao } from "@/lib/execucao/pendencias";
 import type { Operacao } from "@/lib/tecnico/sync";
 import type { CadastroCampo, TipoCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import type { UnidadeExterna } from "@/lib/equipamento-externa";
@@ -121,6 +121,8 @@ export interface EquipamentoInfo {
   externaSugerida?: Partial<Record<keyof UnidadeExterna, string | null>> | null;
   /** A etiqueta dada como ilegível NESTE aparelho (na fila ou enviada, até o próximo retrato); ausente = não */
   etiquetaIlegivel?: boolean;
+  /** A etiqueta QR colada ou lida no cadastro NESTE aparelho (na fila ou enviada, até o próximo retrato); ausente = nenhuma */
+  etiquetaColada?: string | null;
 }
 /** Uma foto da unidade externa: `src` = a rota do app (servidor) ou a imagem guardada no aparelho (`pendente`) */
 export interface FotoExterna { src: string; clientId?: string | null; pendente?: boolean }
@@ -212,6 +214,7 @@ export interface FotoServicoTela {
   /** N10: quem tirou (o nome), para o "Lançado por Fulano" da foto de outro; ausente em retratos antigos */
   criadoPor?: string | null;
 }
+export type FormularioAtividadeTela = Omit<FormularioDaAtividade, "campos"> & { campos: CampoFormularioTela[] };
 export interface ExecucaoTela {
   /**
    * T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os).
@@ -240,6 +243,8 @@ export interface ExecucaoTela {
   conclusao: ResultadoConclusao;
   /** Saída da exigência de equipamento (tipo, recorrente, justificada); ausente em retratos antigos */
   dispensaEquipamento?: DispensaEquipamento | null;
+  /** Os formulários do tipo de OS, respondidos uma vez por atividade; ausente = o tipo não tem (ou retrato antigo) */
+  formulariosAtividade?: FormularioAtividadeTela[];
   /** "A caminho" / "Cheguei" registrados hoje nesta atividade; ausente em retratos antigos */
   avisos?: AvisosTela;
   /** Aceite do cliente colhido NESTE aparelho (ainda na fila ou já enviado) */

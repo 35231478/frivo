@@ -219,9 +219,9 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Agenda · Solicitações | `components/calendario/solicitacoes-gaveta.tsx` | sim: “Nenhuma solicitação pendente.” | sem pesquisa | sim | sim |
 | Configurações · Comissões | `components/config/comissoes-client.tsx` | sim: “Nenhuma regra cadastrada.” | sem pesquisa | página | página |
 | Contrato · Acompanhamento | `components/contratos/acompanhamento-contrato.tsx` | sim: “Nenhum plano de manutenção ligado a este contrato.” | sem pesquisa | página | página |
-| Contrato · Termos aditivos e apostilas | `components/contratos/aditivos-contrato.tsx` | sim: “Nenhum termo registrado.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Contrato · Agendamentos e Ocorrências | `components/contratos/os-do-contrato.tsx` | sim: “Nenhuma visita agendada.” | sim | página | página |
 | Contrato · Empenhos | `components/contratos/empenhos-contrato.tsx` | sim: “Nenhum empenho cadastrado.” | sem pesquisa | página | página |
+| Contrato · Termos aditivos e apostilas | `components/contratos/aditivos-contrato.tsx` | sim: “Nenhum termo registrado.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Contrato · Visualização | `components/contratos/contrato-visualizacao.tsx` | sim: “Nenhum local neste contrato.” | sem pesquisa | página | página |
 | Contratos · Atualizar contratos | `components/contratos/atualizar-contratos.tsx` | não se aplica: a janela abre com contratos escolhidos | sem pesquisa | sim | sim |
 | Contratos · Configurar cobrança | `components/contratos/configurar-cobranca.tsx` | não se aplica: a janela abre com contratos escolhidos | sem pesquisa | página | sim |
@@ -539,6 +539,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Várias telas · Anexos | `components/cadastros/anexos-fornecedor.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Várias telas · Cadastro padrão | `components/cadastros/cadastro-padrao.tsx` | sim | sim | sim | sim |
 | Verificação em duas etapas e Meu perfil · Verificação em duas etapas | `components/perfil/dois-fatores.tsx` | não se aplica: mostra os códigos depois de ligar | sem pesquisa | página | sim |
+| Formulários · Vínculos por tipo de OS | `components/config/formularios/vinculos-tipo-os.tsx` | sim: “Nenhum tipo de OS vinculado.” | sem pesquisa | página | página |
 
 ## Outras partes do sistema
 

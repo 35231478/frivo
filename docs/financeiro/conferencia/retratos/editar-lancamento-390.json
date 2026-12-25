@@ -1,0 +1,49 @@
+{
+ "blocos": [
+  "título: Editar lançamento",
+  "botão: Fechar",
+  "título: Informações do lançamento",
+  "botão: Renegociar saldo em aberto (R$ #)",
+  "campo: Cliente",
+  "botão: PG Padaria Grão Dourado Cliente",
+  "campo: Código de referência",
+  "campo: Data de competência",
+  "botão: Abrir calendário",
+  "campo: Habilitar rateio",
+  "campo: Categoria",
+  "botão: Ajuda: Categoria",
+  "botão: Editar categoria",
+  "campo: Descrição*",
+  "botão: Editar descrição",
+  "campo: Centro de custo",
+  "botão: Ajuda: Centro de custo",
+  "campo: Valor*",
+  "botão: Editar centro de custo",
+  "campo: Origem",
+  "campo: Recorrente",
+  "botão: Voltar",
+  "botão: Mais",
+  "botão: Salvar",
+  "título: Condição de pagamento",
+  "campo: Vencimento",
+  "botão: Abrir calendário",
+  "campo: Previsão de recebimento",
+  "botão: Ajuda: Previsão de recebimento",
+  "botão: Abrir calendário",
+  "campo: Forma de pagamento",
+  "campo: Conta de recebimento",
+  "botão: Ajuda: Conta de recebimento",
+  "botão: Conta principal"
+ ],
+ "menus": {
+  "Outras ações": [
+   "Salvar e informar recebimento"
+  ]
+ },
+ "cliques": {
+  "Renegociar saldo em aberto": "janela: Renegociar — Padaria Grão Dourado",
+  "Aba Anexo": "janela: Editar lançamento",
+  "Voltar": "/financeiro/contas-receber + janela: Detalhes da receita"
+ },
+ "preso": []
+}

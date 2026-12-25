@@ -100,7 +100,7 @@ export function pendentesAgrupados(aEnviar: readonly OperacaoFila[], osDe: Recor
 export const ROTULO_SEM_NOME = "Gravação";
 export const ROTULO_OPERACAO: Record<string, string> = {
   iniciar: "Atividade iniciada", visualizada: "Atividade aberta", avisoCliente: "A caminho / Cheguei", cadastrarEquipamento: "Equipamento cadastrado", resposta: "Resposta do checklist", audio: "Observação em áudio", tudoOk: "Tudo normal",
-  foto: "Foto", fotoRemover: "Foto retirada", fotoMomento: "Foto movida entre Antes e Depois", iniciarLimpeza: "Início da limpeza", equipamento: "Equipamento feito ou observação", situacaoEquipamento: "Situação do equipamento", audioSituacao: "Áudio da situação", formulario: "Formulário",
+  foto: "Foto", fotoRemover: "Foto retirada", fotoMomento: "Foto movida entre Antes e Depois", iniciarLimpeza: "Início da limpeza", equipamento: "Equipamento feito ou observação", situacaoEquipamento: "Situação do equipamento", audioSituacao: "Áudio da situação", formulario: "Formulário", formularioAtividade: "Formulário da atividade",
   vincular: "Equipamento vinculado", scan: "Etiqueta lida", adicional: "Serviço extra", adicionalRemover: "Serviço extra retirado",
   adicionalFoto: "Foto do serviço extra", adicionalFotoRemover: "Foto do serviço extra retirada",
   fotoOs: "Foto da atividade", fotoOsRemover: "Foto da atividade retirada", fotoOsClassificar: "Classificação das fotos da atividade", fotoOsLegenda: "Legenda da foto da atividade", concluir: "Conclusão da atividade",
@@ -110,7 +110,7 @@ export const ROTULO_OPERACAO: Record<string, string> = {
   gravarSerie: "Nº de série gravado no cadastro",
   fotoCadastroEquipamento: "Foto do cadastro do equipamento",
   ligarExterna: "Ligação da unidade externa", fotoExterna: "Foto da unidade externa", corrigirEquipamento: "Correção do cadastro do equipamento",
-  etiquetaLida: "Etiqueta lida no cadastro", etiquetaIlegivel: "Etiqueta ilegível",
+  etiquetaLida: "Etiqueta lida no cadastro", etiquetaIlegivel: "Etiqueta ilegível", colarEtiquetaQr: "Etiqueta QR do equipamento",
   desvincularEquipamento: "Equipamento desvinculado",
   desfazerCadastroEquipamento: "Cadastro desfeito", precisaOrcamento: "Precisa de orçamento", presentes: "Presentes", assumirVisita: "Visita assumida", devolverVisita: "Visita devolvida",
   primeiroAcesso: "Primeiro acesso",

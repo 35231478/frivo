@@ -1,0 +1,37 @@
+{
+ "blocos": [
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "link: Editar",
+  "botão: Salvar filtros",
+  "botão: Tela cheia",
+  "título: Total de vendas por mês",
+  "botão: Marcar Total de vendas por mês como favorito",
+  "botão: Mais informações",
+  "botão: Exportar",
+  "link: Relatórios",
+  "botão: Acessar outro relatório",
+  "botão: Situação da nota Todos",
+  "botão: Cliente Todos",
+  "botão: Cidade Todos",
+  "botão: Vendedor Todos",
+  "botão: Tipo de negociação Todos",
+  "botão: Situação Todos",
+  "coluna: Mês",
+  "coluna: Valor líquido",
+  "coluna: Vendas",
+  "coluna: Valor médio",
+  "coluna: Valor bruto",
+  "coluna: Desconto"
+ ],
+ "menus": {},
+ "cliques": {
+  "Editar": "/financeiro/relatorios/consulta"
+ },
+ "preso": [
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

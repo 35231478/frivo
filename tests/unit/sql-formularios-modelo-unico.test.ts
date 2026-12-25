@@ -17,6 +17,8 @@ const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-06-28_formularios_modelo_unico.
 const FAIXA = path.join(RAIZ, "prisma/sql/2027-07-02_formularios_resposta_faixa.sql");
 // Biblioteca de climatização: de que modelo o formulário foi importado
 const BIBLIOTECA = path.join(RAIZ, "prisma/sql/2027-07-04_formularios_biblioteca.sql");
+// Formulário por tipo de OS: a obrigação ao iniciar no vínculo, e quem e quando na resposta da atividade
+const TIPO_OS = path.join(RAIZ, "prisma/sql/2027-07-19_formulario_tipo_os.sql");
 const SCHEMA = `teste_sql_form_unico_${process.pid}`;
 const PRISMA = `teste_sql_form_unico_prisma_${process.pid}`;
 
@@ -59,6 +61,11 @@ describe("SQL de produção: formulários, modelo único (texto)", () => {
     const comandos = fs.readFileSync(BIBLIOTECA, "utf8").replace(/^--.*$/gm, "").split(";").map((c) => c.trim()).filter(Boolean);
     expect(comandos).toEqual([`ALTER TABLE "formulario_templates" ADD COLUMN IF NOT EXISTS "origem_biblioteca" TEXT`]);
   });
+  it("o de 19/07 só acrescenta colunas, todas com IF NOT EXISTS", () => {
+    const comandos = fs.readFileSync(TIPO_OS, "utf8").replace(/^--.*$/gm, "").split(";").map((c) => c.trim()).filter((c) => c && !/^(BEGIN|COMMIT)$/.test(c));
+    expect(comandos).toHaveLength(3);
+    for (const c of comandos) expect(c).toMatch(/^ALTER TABLE "(formulario_vinculos|atividade_respostas)" ADD COLUMN IF NOT EXISTS "/);
+  });
   it("o de 05/07 só acrescenta a coluna primeiro_por_id, com IF NOT EXISTS", () => {
     const texto = fs.readFileSync(path.join(RAIZ, "prisma/sql/2027-07-05_checklist_primeiro_autor.sql"), "utf8");
     expect(texto.replace(/^--.*$/gm, "").split(";").map((c) => c.trim()).filter(Boolean))
@@ -74,7 +81,7 @@ describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQ
     sql(`CREATE TABLE "empresas" ("id" TEXT PRIMARY KEY); CREATE TABLE "usuarios" ("id" TEXT PRIMARY KEY);
       CREATE TABLE "tipos_os" ("id" TEXT PRIMARY KEY); CREATE TABLE "tipos_equipamento_custom" ("id" TEXT PRIMARY KEY);
       CREATE TABLE "atividades_os" ("id" TEXT PRIMARY KEY); CREATE TABLE "equipamentos" ("id" TEXT PRIMARY KEY);
-      CREATE TABLE "veiculos" ("id" TEXT PRIMARY KEY);
+      CREATE TABLE "veiculos" ("id" TEXT PRIMARY KEY); CREATE TABLE "atividade_respostas" ("id" TEXT PRIMARY KEY);
       CREATE TYPE "TipoCampo" AS ENUM ('TEXTO_CURTO','TEXTO_LONGO','NUMERO','SIM_NAO','MULTIPLA_ESCOLHA','DATA','FOTO','ASSINATURA');
       CREATE TABLE "formulario_templates" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL, "nome" TEXT NOT NULL);
       CREATE TABLE "formulario_campos" ("id" TEXT PRIMARY KEY, "formulario_id" TEXT NOT NULL, "label" TEXT NOT NULL, "tipo" "TipoCampo" NOT NULL);
@@ -83,6 +90,7 @@ describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQ
     for (let i = 0; i < 3; i++) psql(["-f", ARQUIVO]); // 3×: idempotente
     for (let i = 0; i < 3; i++) psql(["-f", FAIXA]); // o de 02/07 por cima, também 3×
     for (let i = 0; i < 3; i++) psql(["-f", BIBLIOTECA]); // o de 04/07 também
+    for (let i = 0; i < 3; i++) psql(["-f", TIPO_OS]); // o de 19/07 também
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 240_000);
@@ -93,6 +101,12 @@ describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQ
     expect(colunas(SCHEMA, tabela)).toBe(colunas(PRISMA, tabela));
     expect(indices(SCHEMA, tabela)).toBe(indices(PRISMA, tabela));
     expect(chaves(SCHEMA, tabela)).toBe(chaves(PRISMA, tabela));
+  });
+
+  it("as colunas novas de atividade_respostas são as do Prisma", () => {
+    const novas = "AND column_name IN ('respondido_em','respondido_por_id')";
+    expect(colunas(SCHEMA, "atividade_respostas", novas)).toBe(colunas(PRISMA, "atividade_respostas", novas));
+    expect(colunas(SCHEMA, "atividade_respostas", novas)).not.toBe("");
   });
 
   it("as colunas novas de formulario_templates e formulario_campos são as do Prisma", () => {

@@ -1,0 +1,42 @@
+{
+ "blocos": [
+  "título: Configurações › Usuários",
+  "botão: Fechar",
+  "título: Usuários",
+  "botão: Novo usuário",
+  "botão: Ajuda: Sobre usuários",
+  "aba: Ativos (#)",
+  "aba: Inativos (#)",
+  "aba: Todos (#)",
+  "título: Administrador #",
+  "botão: Marina Duarte",
+  "botão: Editar Marina Duarte",
+  "botão: Ações de Marina Duarte",
+  "título: Técnico #",
+  "botão: Acesso e convite de Bianca Prado",
+  "botão: Editar Bianca Prado",
+  "botão: Ações de Bianca Prado",
+  "botão: Acesso e convite de Otávio Reis",
+  "botão: Editar Otávio Reis",
+  "botão: Ações de Otávio Reis",
+  "botão: Acesso e convite de Rafael Moura",
+  "botão: Editar Rafael Moura",
+  "botão: Ações de Rafael Moura",
+  "botão: Bianca Prado",
+  "botão: Otávio Reis",
+  "botão: Rafael Moura",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {},
+ "cliques": {
+  "Novo usuário": "janela: Novo usuário",
+  "Editar usuário": "janela: Editar Bianca Prado"
+ },
+ "preso": [
+  "Empresa Usuários e acesso Equipe de campo Operação Comercial e financeiro Clientes e comunicação"
+ ]
+}

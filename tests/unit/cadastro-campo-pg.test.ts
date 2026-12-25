@@ -251,7 +251,7 @@ describe.skipIf(!URL_PG)("Cadastro de equipamento em campo (PostgreSQL real)", (
     expect((await prisma.numeracao.findUnique({ where: { empresaId_tipo: { empresaId: "e1", tipo: "qrcode" } } })).proximo).toBe(proximoAntes);
   });
 
-  it("etiqueta que já é de outro equipamento, ou que não é da empresa: NÃO trava — gera um número novo e avisa", async () => {
+  it("etiqueta que já é de outro equipamento, ou em uso noutra empresa: NÃO trava — gera um número novo e avisa", async () => {
     const deOutro = cadastro("a1", { qrLido: "QR-2026-0500" }); // acabou de ser usada no teste anterior
     const [r1] = await sync([deOutro]);
     expect(r1.ok).toBe(true);
@@ -259,9 +259,20 @@ describe.skipIf(!URL_PG)("Cadastro de equipamento em campo (PostgreSQL real)", (
     expect(r1.dados.aviso).toBe(`QR ${r1.dados.qr} gerado: a etiqueta QR-2026-0500 já é de outro equipamento. Cadastro mantido. O escritório foi avisado.`);
     const alheia = cadastro("a1", { qrLido: "tok-da-outra-empresa" });
     const [r2] = await sync([alheia]);
-    expect(r2.dados.aviso).toContain("a etiqueta lida não é desta empresa");
+    expect(r2.dados.aviso).toContain("a etiqueta lida já está vinculada"); // sem dizer que é de outra empresa
     expect((await prisma.qrcode.findUnique({ where: { id: "qE2" } })).equipamentoId).toBeNull(); // a etiqueta da outra empresa fica intocada
-    expect((await historico()).at(-1)).toContain("a etiqueta lida não é desta empresa");
+    expect((await historico()).at(-1)).toContain("a etiqueta lida já está vinculada");
+  });
+
+  it("24/12, etiqueta que ainda não existe: nasce com o valor lido, já no equipamento; a curta demais ganha um número novo e avisa", async () => {
+    const uuid = "0A1B2C3D-1111-4222-8333-444455556666";
+    const c = cadastro("a1", { qrLido: `https://etiquetas.exemplo.test/#/${uuid}` });
+    const [r] = await sync([c]);
+    expect(r.dados).toMatchObject({ aviso: null });
+    expect(await prisma.qrcode.findUnique({ where: { equipamentoId: (c as any).dados.id } })).toMatchObject({ empresaId: "e1", codigo: r.dados.qr, tokenPublico: uuid.toLowerCase(), ativo: true });
+    const [curta] = await sync([cadastro("a1", { qrLido: "123" })]);
+    expect(curta.ok).toBe(true);
+    expect(curta.dados.aviso).toContain("a etiqueta lida é curta demais");
   });
 
   /* ───────── série repetida ───────── */

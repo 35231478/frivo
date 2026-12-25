@@ -1,0 +1,39 @@
+{
+ "blocos": [
+  "título: Movimentações manuais",
+  "botão: Ajuda: Movimentações manuais",
+  "link: Novo",
+  "botão: Outros jeitos de nova movimentação",
+  "botão: Período anterior",
+  "botão: Todo o período",
+  "botão: Período seguinte",
+  "botão: Ajuda: Período",
+  "campo: Pesquisar no período selecionado",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Entradas #",
+  "botão: Saídas #",
+  "botão: Transferências #",
+  "botão: Ajustes de custo médio #",
+  "botão: Todos #",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais filtros": [
+   "Produto",
+   "Local"
+  ],
+  "Ações do cartão": [
+   "Detalhes",
+   "Editar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Cartão": "janela: Detalhes da movimentação"
+ },
+ "preso": [],
+ "volta": "como estava"
+}

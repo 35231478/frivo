@@ -38,13 +38,13 @@ function ultimoAcesso(u: ItemCadastroTela): ReactNode {
 }
 
 /**
- * Usuários do sistema no padrão, em cartões agrupados pelo perfil de acesso (como no Conta Azul): criar (com convite para a pessoa definir a senha), editar nome e
- * perfil, inativar/reativar. Travas no servidor: ninguém inativa a si mesmo nem o último
+ * Usuários do sistema no padrão, em cartões agrupados pelo perfil de acesso (como no Conta Azul): criar (com convite para a pessoa definir a senha), editar nome,
+ * e-mail de login (a pessoa confirma pelo novo e-mail) e perfil, inativar/reativar. Travas no servidor: ninguém inativa a si mesmo nem o último
  * administrador; ninguém altera o próprio perfil; quem não é administrador não mexe em quem tem
  * mais acesso. Usuário inativado perde o acesso na hora (sessão conferida a cada requisição).
  */
 export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [], titulo }: { titulo?: string; usuarioAtualId: string; emailsTecnicos?: string[] }) {
-  const Editor = useMemo(() => criarEditorUsuario(usuarioAtualId), [usuarioAtualId]);
+  const Editor = useMemo(() => criarEditorUsuario(usuarioAtualId, emailsTecnicos), [usuarioAtualId, emailsTecnicos]);
   // O acesso (convite) de quem a linha mostra: o mesmo componente do Acesso ao app do colaborador
   const [acesso, setAcesso] = useState<{ id: string; nome: string; email: string; telefone?: string | null } | null>(null);
   // Fechou o modal: a lista relê (a coluna mostra a situação do convite)
@@ -74,7 +74,9 @@ export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [], titulo }: { 
                 </div>
                 <dl className="space-y-1.5 text-sm">
                   <Linha rotulo="Tipo de usuário"><span data-tipo-usuario>{tipoDoUsuario(u)}</span></Linha>
-                  <Linha rotulo="Login"><span className="[overflow-wrap:anywhere]" data-login-usuario>{u.email}</span></Linha>
+                  <Linha rotulo="Login"><span className="[overflow-wrap:anywhere]" data-login-usuario>{u.email}</span>
+                    {u.trocaEmail && <span className="mt-1 block" data-troca-email><StatusPill tom="atencao" tamanho="sm">Novo e-mail a confirmar</StatusPill> <span className="text-xs text-ink-muted [overflow-wrap:anywhere]">{u.trocaEmail.email}</span></span>}
+                  </Linha>
                   <Linha rotulo="Último acesso">{ultimoAcesso(u)}</Linha>
                 </dl>
                 {u.perfilAcesso && !u.perfilAcesso.ativo && u.role !== "ADMIN" && <span className="inline-block text-[10px] font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full" title="Perfil inativo: este usuário está sem acesso">perfil inativo · sem acesso</span>}

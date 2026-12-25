@@ -1,0 +1,58 @@
+{
+ "blocos": [
+  "título: Situação de estoque",
+  "botão: Ajuda: Situação de estoque",
+  "link: Novo",
+  "botão: Outros jeitos de nova movimentação",
+  "botão: Mais opções",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Disponível #",
+  "botão: Reservado #",
+  "botão: Esgotado #",
+  "botão: Todos #",
+  "botão: # Saldo negativo",
+  "botão: # Sem estoque",
+  "botão: # Abaixo do mínimo",
+  "botão: Editar na lista",
+  "botão: Comprar",
+  "botão: Ajuda: Total dos filtrados",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais ações": [
+   "Novo inventário",
+   "Cadastro de produto",
+   "Exportar em PDF",
+   "Exportar em Excel",
+   "Exportar em CSV",
+   "Planilha de saldos para importação",
+   "Importar planilha",
+   "Importar NF de compra"
+  ],
+  "Mais filtros": [
+   "Categoria",
+   "Saldo de estoque",
+   "Local de estoque",
+   "Uso",
+   "Inativos"
+  ],
+  "Ações do cartão": [
+   "Adicionar entrada",
+   "Adicionar saída",
+   "Adicionar transferência",
+   "Adicionar ajuste de custo médio",
+   "Adicionar ajuste de saldo",
+   "Comprar",
+   "Ver histórico de movimentações"
+  ]
+ },
+ "cliques": {
+  "Produto": "/estoque/… + janela: Bomba de dreno compacta"
+ },
+ "preso": [],
+ "volta": "como estava"
+}

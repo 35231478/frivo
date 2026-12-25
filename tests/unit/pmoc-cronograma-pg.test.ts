@@ -836,6 +836,54 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     expect((await ler(adiantar.id)).itens[0]).toMatchObject({ fimSemana: "ADIANTAR", proxima: "2026-11-13" });
   });
 
+  it("FERIADO: o nacional e o de Configurações › Feriados seguem a mesma opção; 'Reagendar' só tira do feriado a visita não iniciada", async () => {
+    // Dia 7: 07/12/2026 (segunda) e 07/01/2027 (quinta) são dias comuns; a empresa cadastra os dois. Dia 25: Natal
+    const natal = await publicado(["q1"], { fimSemana: "POSTERGAR", intervaloMeses: 12, dataInicio: "2026-12-01" });
+    expect(await datas(natal.id)).toEqual(["2026-12-28"]); // sexta 25/12, depois o fim de semana
+    const id = await rascunho(["q2"], { dataExpiracao: new Date("2027-02-07T00:00:00Z") });
+    await novoItem(id, { diaExecucao: 7, fimSemana: "POSTERGAR", dataInicio: "2026-12-01" });
+    expect((await publicar(id, { dataExpiracao: "2027-02-07" })).status).toBe(200);
+    // 07/02/2027 é o domingo em que o plano expira: a visita é adiantada para a sexta, nunca some nem passa da vigência
+    expect(await datas(id)).toEqual(["2026-12-07", "2027-01-07", "2027-02-05"]);
+
+    await prisma.feriado.createMany({ data: [
+      { empresaId: "e1", nome: "Aniversário da cidade", data: new Date("2020-12-07T00:00:00Z"), todoAno: true },
+      { empresaId: "e1", nome: "Recesso", data: new Date("2027-01-07T00:00:00Z") },
+      { empresaId: "e2", nome: "De outra empresa", data: new Date("2027-02-05T00:00:00Z") },
+      { empresaId: "e1", nome: "Inativo", data: new Date("2027-02-05T00:00:00Z"), ativo: false },
+    ] });
+    try {
+      const lido = await ler(id);
+      expect(lido.previa).toMatchObject({ mover: 2, criar: 0, cancelar: 0 });
+      expect(lido.feriados).toEqual({ datas: ["2027-01-07"], todoAno: ["12-07"] });
+      // O técnico já saiu para a de janeiro: ela fica
+      const [, jan] = await ordens(id);
+      await prisma.atividadeAviso.create({ data: { empresaId: "e1", atividadeId: jan.atividadeId, evento: "A_CAMINHO", dia: new Date(), registradoEm: new Date(), usuarioId: "uA" } });
+      expect((await reagendar(id)).json.resultado).toMatchObject({ movidas: 1, criadas: [], canceladas: 0 });
+      expect(await datas(id)).toEqual(["2026-12-08", "2027-01-07", "2027-02-05"]);
+      await prisma.atividadeAviso.deleteMany({});
+      expect((await reagendar(id)).json.resultado).toMatchObject({ movidas: 1 });
+      expect(await datas(id)).toEqual(["2026-12-08", "2027-01-08", "2027-02-05"]);
+      expect((await reagendar(id)).json.resultado).toEqual(ZERO);
+    } finally { await prisma.feriado.deleteMany({}); }
+  });
+
+  it("a jornada cheia no último dia da vigência: a visita vai para um dia útil anterior, não para depois do fim", async () => {
+    await prisma.tecnico.create({ data: { id: "tFila", empresaId: "e1", nome: "Rita Campos", cpf: "111.222.333-44", telefone: "62999990000", competencias: { connect: [{ id: "toMensal" }] } } });
+    const id = await rascunho(["q1"], { dataExpiracao: new Date("2026-11-25T00:00:00Z") });
+    await novoItem(id, { fimSemana: "POSTERGAR", dataInicio: "2026-11-12" });
+    // O dia 25 inteiro já está ocupado
+    const os = await prisma.ordemServico.create({ data: { empresaId: "e1", numero: "OS-CHEIA", clienteId: "c1", unidadeId: "u1", criadoPorId: "uA", tipoOsId: "toMensal", status: "AGENDADA", descricao: "x",
+      atividades: { create: { empresaId: "e1", tipoOsId: "toMensal", titulo: "x", status: "AGENDADA", tecnicoId: "tFila", dataAgendada: oitoHoras("2026-11-25"), duracaoMin: 600, semHorario: false } } } });
+    await prisma.pmoc.update({ where: { id }, data: { tecnicoPadraoId: "tFila" } });
+    try {
+      expect((await publicar(id, { dataExpiracao: "2026-11-25", tecnicoPadraoId: "tFila" })).status).toBe(200);
+      const [visita] = await ordens(id);
+      expect(visita.dia).toBe("2026-11-24");
+      expect((await reagendar(id)).json.resultado).toEqual({ ...ZERO, mantidas: 1 });
+    } finally { await prisma.ordemServico.update({ where: { id: os.id }, data: { status: "CANCELADA" } }); }
+  });
+
   it("item NOVO sem a opção recebe POSTERGAR (o padrão proposto); item que já existia no banco continua MANTER", async () => {
     const novo = await planoDia14();
     expect((await ler(novo.id)).itens[0].fimSemana).toBe("POSTERGAR");
@@ -870,7 +918,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     expect((await reagendar(id)).json.resultado).toMatchObject({ movidas: 3 });
     expect(await datas(id)).toEqual(["2026-11-13", "2026-12-14", "2027-01-14", "2027-02-12", "2027-03-12"]);
     const invalido = await chamar("item", "PUT", { id, itemId, corpo: item({ diaExecucao: 14, fimSemana: "ANTECIPAR" }) });
-    expect(invalido).toMatchObject({ status: 400, json: { erro: "Escolha o que fazer no fim de semana." } });
+    expect(invalido).toMatchObject({ status: 400, json: { erro: "Escolha o que fazer no fim de semana ou feriado." } });
     expect((await ler(id)).itens[0].fimSemana).toBe("ADIANTAR");
   });
 

@@ -1,0 +1,49 @@
+{
+ "blocos": [
+  "botão: Editar",
+  "botão: Salvar filtros",
+  "botão: Tela cheia",
+  "título: Giro de estoque",
+  "botão: Marcar Giro de estoque como favorito",
+  "botão: Exportar",
+  "link: Relatórios",
+  "botão: Acessar outro relatório",
+  "campo: Classe Todas as classes Classe A Classe B Classe C Sem saída",
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "botão: Ajuda: Período",
+  "botão: Ajuda: Giro do estoque",
+  "botão: Classe A # # consumido",
+  "botão: Classe B # # consumido",
+  "botão: Classe C # # consumido",
+  "botão: Sem saída # # parado",
+  "título: Produtos",
+  "botão: Ajuda: Como a curva é feita",
+  "coluna: Produto",
+  "coluna: Classe",
+  "coluna: Saldo inicial",
+  "coluna: Entradas",
+  "coluna: Consumo",
+  "coluna: Ajustes",
+  "coluna: Saldo final",
+  "coluna: Giro",
+  "coluna: Cobertura",
+  "coluna: Custo médio",
+  "coluna: Valor consumido",
+  "coluna: Valor em estoque"
+ ],
+ "menus": {
+  "Exportar": [
+   "Imprimir (PDF)",
+   "Planilha (Excel)",
+   "CSV"
+  ]
+ },
+ "cliques": {},
+ "preso": [
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

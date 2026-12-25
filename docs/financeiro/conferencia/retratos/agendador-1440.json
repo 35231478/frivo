@@ -1,0 +1,33 @@
+{
+ "blocos": [
+  "link: Voltar",
+  "título: Agendador de relatórios",
+  "link: Novo agendamento",
+  "campo: Pesquisar /",
+  "botão: Pesquisar",
+  "coluna: Selecionar",
+  "coluna: Nome",
+  "coluna: Relatórios",
+  "coluna: Recorrência",
+  "coluna: Próximo envio em",
+  "coluna: Último envio",
+  "coluna: Criado em",
+  "coluna: Ações"
+ ],
+ "menus": {
+  "Ações da linha": [
+   "Editar",
+   "Clonar",
+   "Pausar",
+   "Enviar agora",
+   "Histórico de envios",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Novo agendamento": "/financeiro/agendador/novo + janela: Novo agendamento",
+  "Uma linha": "/financeiro/agendador/… + janela: Editar agendamento"
+ },
+ "preso": [],
+ "volta": "mudou: /financeiro/agendador, entrou \"campo: Pesquisar /\""
+}

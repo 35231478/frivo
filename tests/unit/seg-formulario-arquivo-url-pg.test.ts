@@ -122,6 +122,16 @@ describe.skipIf(!URL_PG)("SEG-23 — endereço no campo de texto/assinatura do f
     expect(await gravado("cDoc")).toMatchObject({ resposta: "laudo.pdf" });
   });
 
+  it("assinatura desenhada: PNG do quadro é gravado com o nome; outro arquivo é recusado", async () => {
+    const antes = await gravado("cAss");
+    for (const v of ["data:image/svg+xml;base64,PHN2Zz4=", "data:text/html;base64,PGgxPg==", "data:image/png;base64,iVBORw0KGgoA" + "A".repeat(420_000)]) {
+      expect((await enviar("cAss", "Maria Souza", v)).ok, v.slice(0, 40)).toBe(false);
+    }
+    expect(await gravado("cAss")).toEqual(antes);
+    expect((await enviar("cAss", "Maria Souza", PNG)).ok).toBe(true);
+    expect(await gravado("cAss")).toEqual({ resposta: "Maria Souza", arquivoUrl: PNG });
+  });
+
   it("telefone: inválido é recusado; válido é gravado formatado", async () => {
     const r = await enviar("cFone", "1234");
     expect(r.ok).toBe(false);

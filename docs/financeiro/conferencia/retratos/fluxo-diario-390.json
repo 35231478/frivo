@@ -1,0 +1,21 @@
+{
+ "blocos": [
+  "botão: Mais opções",
+  "link: Voltar aos relatórios",
+  "título: Fluxo de caixa diário",
+  "botão: Marcar Fluxo de caixa diário como favorito",
+  "botão: Período anterior",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "link: Diário",
+  "link: Mensal",
+  "botão: Selecionar todas"
+ ],
+ "menus": {},
+ "cliques": {
+  "Mais ações": "na própria tela",
+  "Contas": "na própria tela"
+ },
+ "preso": [],
+ "volta": "como estava"
+}

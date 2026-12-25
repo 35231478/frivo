@@ -450,11 +450,12 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
 
   const intervalo = Number(f.intervaloMeses);
   const dia = Number(f.diaExecucao);
+  const feriados = useMemo(() => ({ datas: new Set(dados.feriados.datas), todoAno: new Set(dados.feriados.todoAno) }), [dados.feriados]);
   const proximas = useMemo(() => {
     if (!f.dataInicio || !Number.isInteger(intervalo) || intervalo < 1 || !Number.isInteger(dia) || dia < 1 || dia > DIA_EXECUCAO_MAX) return [];
     const hoje = hojeISO();
-    return ocorrenciasDoItem({ dataInicio: f.dataInicio, intervaloMeses: intervalo, diaExecucao: dia, fimSemana: f.fimSemana }, dataExpiracao).map((o) => chaveDiaBR(o.data)).filter((d) => d >= hoje);
-  }, [f.dataInicio, intervalo, dia, f.fimSemana, dataExpiracao]);
+    return ocorrenciasDoItem({ dataInicio: f.dataInicio, intervaloMeses: intervalo, diaExecucao: dia, fimSemana: f.fimSemana }, dataExpiracao, feriados).map((o) => chaveDiaBR(o.data)).filter((d) => d >= hoje);
+  }, [f.dataInicio, intervalo, dia, f.fimSemana, dataExpiracao, feriados]);
 
   async function salvar() {
     setErro("");
@@ -527,8 +528,8 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
           </FormField>
         </FormGrid>
         <FormGrid>
-          <FormField label="Se cair no fim de semana" required dica="Vale quando o dia de execução cai em sábado ou domingo. Feriados não entram na conta.">
-            <Select aria-label="Se cair no fim de semana" value={f.fimSemana} onChange={(e) => set("fimSemana", e.target.value as FimSemana)}>
+          <FormField label="Se cair em dia não útil" required dica="Dia não útil: sábado, domingo, feriado nacional e os de Configurações › Feriados. A data nunca passa do fim da vigência: a postergada que passaria é adiantada.">
+            <Select aria-label="Se cair em dia não útil" value={f.fimSemana} onChange={(e) => set("fimSemana", e.target.value as FimSemana)}>
               {FINS_DE_SEMANA.map((v) => <option key={v} value={v}>{LABELS_TRATAMENTO_FIM_SEMANA[v]}</option>)}
             </Select>
           </FormField>

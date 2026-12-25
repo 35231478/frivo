@@ -18,7 +18,8 @@ import { z } from "zod";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { historicoTermino, inicioDaAtividade, MSG_TERMINO_FORA, terminoValido } from "@/lib/tecnico/andamento";
 import { prisma } from "@/lib/prisma";
-import { espelharResposta } from "@/lib/formularios/modelo-novo";
+import { espelharResposta, espelharRespostaDaAtividade } from "@/lib/formularios/modelo-novo";
+import { vinculosDoTipoOs } from "@/lib/formularios/tipo-os-server";
 import { vinculosDaAtividade } from "@/lib/formularios/da-atividade-server";
 import { espelharChecklistDaAtividade } from "@/lib/formularios/checklist-novo";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
@@ -42,6 +43,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { marcarItensAoConcluirUltima } from "@/lib/execucao/itens-ao-concluir";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciaDaResposta } from "@/lib/pmoc-ocorrencias-auto-server";
+import { erroDaAssinatura } from "@/lib/formularios/assinatura-resposta";
 import { fecharPausaAoConcluir } from "@/lib/pausas/servidor";
 import { PREFIXO_NAO_CONCLUIDA } from "@/lib/pausas/regras";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
@@ -264,6 +266,46 @@ export const formularioSchema = z.object({
 export const pareceEndereco = (v: string) =>
   /^\s*(?:(?:https?|data|javascript|vbscript|blob|ftp|file|wss?|mailto|tel|cid):|\/|\\)/i.test(v);
 
+/** A resposta de uma pergunta conferida pelo tipo dela: texto formatado, foto, imagens e documento como arquivo */
+function conferirResposta(tipo: string, d: { resposta?: string | null; arquivoUrl?: string | null }): ResultadoAcao<{ resposta: string | null | undefined; arquivoUrl: string | null | undefined }> {
+  let arquivoUrl = d.arquivoUrl;
+  let resposta = d.resposta;
+  // Tipos novos (modelo único): texto conferido e formatado; imagens e documento conferidos como arquivo
+  if (resposta && ["TELEFONE", "EMAIL", "HORA", "MOEDA"].includes(tipo)) {
+    const n = normalizarResposta(tipo, resposta);
+    if (!n.ok) return erro(400, n.erro);
+    resposta = n.valor;
+  }
+  if (arquivoUrl && tipo === "MULTIPLAS_IMAGENS") {
+    const imagens = imagensDaResposta(arquivoUrl);
+    if (!arquivoUrl.trim().startsWith("[") || !imagens.length || imagens.length > MAX_IMAGENS_PERGUNTA) return erro(400, `Envie de 1 a ${MAX_IMAGENS_PERGUNTA} imagens.`);
+    const conferidas: string[] = [];
+    for (const img of imagens) {
+      const v = validarDataUrl(img, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
+      if (!v.ok) return erro(400, v.erro);
+      conferidas.push(v.arquivo.conteudo);
+    }
+    arquivoUrl = JSON.stringify(conferidas);
+  } else if (arquivoUrl && tipo === "DOCUMENTO") {
+    const v = validarDataUrl(arquivoUrl, resposta || "documento.pdf", { tipos: ["application/pdf", ...TIPOS_IMAGEM], tamanhoMax: MAX_DOCUMENTO_PERGUNTA, mensagemTipo: "Envie um PDF ou uma imagem." });
+    if (!v.ok) return erro(400, v.erro);
+    arquivoUrl = v.arquivo.conteudo;
+  } else if (arquivoUrl && tipo === "FOTO") {
+    const v = validarDataUrl(arquivoUrl, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
+    if (!v.ok) return erro(400, v.erro);
+    arquivoUrl = v.arquivo.conteudo;
+  } else if (arquivoUrl && tipo === "ASSINATURA" && /^data:/i.test(arquivoUrl)) {
+    // o desenho do quadro: só PNG de verdade, conferido pelos bytes e pelo tamanho
+    const falha = erroDaAssinatura(arquivoUrl);
+    if (falha) return erro(400, falha);
+  } else if (arquivoUrl && (arquivoUrl.length > 300 || pareceEndereco(arquivoUrl))) {
+    // SEG-23: fora daqui, o campo guarda texto (o app antigo manda só o nome de quem assina); um endereço ali vira a
+    // imagem da assinatura no relatório do cliente, carregada de fora (rastreio)
+    return erro(400, "Valor inválido para este campo. Confira o campo.");
+  }
+  return ok({ resposta, arquivoUrl });
+}
+
 /**
  * Responde UM campo do formulário do tipo (tipo de OS × tipo de equipamento) para ESTE equipamento.
  * Só o campo enviado muda, só neste equipamento (nada é replicado para outro do mesmo tipo).
@@ -282,37 +324,9 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   const ja = await prisma.respostaFormularioEquipamento.findFirst({ where: { atividadeId, equipamentoId, campoId }, select: { id: true } });
   if (!campo || (!mapeado && !ja) || (!campo.ativo && !ja)) return erro(400, "Este campo não é do formulário deste equipamento.");
 
-  let arquivoUrl = d.arquivoUrl;
-  let resposta = d.resposta;
-  // Tipos novos (modelo único): texto conferido e formatado; imagens e documento conferidos como arquivo
-  if (resposta && ["TELEFONE", "EMAIL", "HORA", "MOEDA"].includes(campo.tipo)) {
-    const n = normalizarResposta(campo.tipo, resposta);
-    if (!n.ok) return erro(400, n.erro);
-    resposta = n.valor;
-  }
-  if (arquivoUrl && campo.tipo === "MULTIPLAS_IMAGENS") {
-    const imagens = imagensDaResposta(arquivoUrl);
-    if (!arquivoUrl.trim().startsWith("[") || !imagens.length || imagens.length > MAX_IMAGENS_PERGUNTA) return erro(400, `Envie de 1 a ${MAX_IMAGENS_PERGUNTA} imagens.`);
-    const conferidas: string[] = [];
-    for (const img of imagens) {
-      const v = validarDataUrl(img, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
-      if (!v.ok) return erro(400, v.erro);
-      conferidas.push(v.arquivo.conteudo);
-    }
-    arquivoUrl = JSON.stringify(conferidas);
-  } else if (arquivoUrl && campo.tipo === "DOCUMENTO") {
-    const v = validarDataUrl(arquivoUrl, resposta || "documento.pdf", { tipos: ["application/pdf", ...TIPOS_IMAGEM], tamanhoMax: MAX_DOCUMENTO_PERGUNTA, mensagemTipo: "Envie um PDF ou uma imagem." });
-    if (!v.ok) return erro(400, v.erro);
-    arquivoUrl = v.arquivo.conteudo;
-  } else if (arquivoUrl && campo.tipo === "FOTO") {
-    const v = validarDataUrl(arquivoUrl, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
-    if (!v.ok) return erro(400, v.erro);
-    arquivoUrl = v.arquivo.conteudo;
-  } else if (arquivoUrl && (arquivoUrl.length > 300 || pareceEndereco(arquivoUrl))) {
-    // SEG-23: fora da FOTO, o campo guarda texto (a ASSINATURA manda o nome de quem assina); um endereço ali vira a
-    // imagem da assinatura no relatório do cliente, carregada de fora (rastreio)
-    return erro(400, "Valor inválido para este campo. Confira o campo.");
-  }
+  const valor = conferirResposta(campo.tipo, d);
+  if (!valor.ok) return valor;
+  const { resposta, arquivoUrl } = valor.dados;
 
   const agora = new Date();
   // Grava na tabela de hoje (o relatório, o PMOC e o desempenho leem dela) e, com a cópia feita, no modelo novo
@@ -335,6 +349,38 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   });
   if ((r.resposta ?? "").trim() || r.arquivoUrl) await marcarAtendido(vinculo);
   return ok({ ...r, feito: vinculo.feito });
+}
+
+/**
+ * Responde UM campo do formulário vinculado ao TIPO DE OS: uma vez por atividade, sem equipamento. Vale o formulário
+ * vinculado ao tipo desta atividade ou o que já tem resposta nela.
+ */
+export async function responderFormularioDaAtividade(ctx: ContextoExecucao, d: z.infer<typeof formularioSchema>) {
+  const { formularioId, campoId } = d;
+  const atividadeId = ctx.atividade.id;
+  const [vinculos, campo, ja] = await Promise.all([
+    vinculosDoTipoOs(ctx.empresaId, ctx.atividade.tipoOsId),
+    prisma.formularioCampo.findFirst({ where: { id: campoId, formularioId, formulario: { empresaId: ctx.empresaId } }, select: { id: true, tipo: true, ativo: true, formulario: { select: { ativo: true } } } }),
+    prisma.atividadeResposta.findFirst({ where: { atividadeId, formularioId, atividade: { empresaId: ctx.empresaId } }, select: { id: true } }),
+  ]);
+  const vinculado = vinculos.some((v) => v.formularioId === formularioId) && campo?.formulario.ativo;
+  if (!campo || (!vinculado && !ja)) return erro(400, "Este campo não é do formulário desta atividade.");
+  if (!campo.ativo && !(await prisma.atividadeResposta.findFirst({ where: { atividadeId, campoId, atividade: { empresaId: ctx.empresaId } }, select: { id: true } }))) return erro(400, "Este campo não é do formulário desta atividade.");
+  const valor = conferirResposta(campo.tipo, d);
+  if (!valor.ok) return valor;
+  const { resposta, arquivoUrl } = valor.dados;
+  const quem = { respondidoEm: new Date(), respondidoPorId: ctx.usuarioId };
+  const r = await prisma.$transaction(async (tx) => {
+    const gravada = await tx.atividadeResposta.upsert({
+      where: { atividadeId_campoId: { atividadeId, campoId } },
+      create: { atividadeId, campoId, formularioId, resposta: resposta ?? null, arquivoUrl: arquivoUrl ?? null, ...quem },
+      update: { ...(resposta !== undefined && { resposta }), ...(arquivoUrl !== undefined && { arquivoUrl }), ...quem },
+      select: { id: true, resposta: true, arquivoUrl: true },
+    });
+    await espelharRespostaDaAtividade(tx, ctx.empresaId, { ...gravada, atividadeId, formularioId, campoId, respondidoEm: quem.respondidoEm, usuarioId: ctx.usuarioId });
+    return gravada;
+  });
+  return ok({ formularioId, campoId, resposta: r.resposta, arquivoUrl: r.arquivoUrl });
 }
 
 /* ───────────────────────── Fotos do equipamento ───────────────────────── */
@@ -832,7 +878,9 @@ export async function registrarVisualizacao(ctx: ContextoExecucao, relogio: Relo
 export async function travaConclusao(empresaId: string, osId: string, atividadeId: string) {
   const exec = await carregarExecucao(empresaId, osId, atividadeId);
   if (exec && !exec.conclusao.ok) {
-    return erro(422, exec.conclusao.mensagem ?? "Execução incompleta.", { pendencias: exec.conclusao.pendencias, semEquipamento: exec.conclusao.semEquipamento });
+    return erro(422, exec.conclusao.mensagem ?? "Execução incompleta.", {
+      pendencias: exec.conclusao.pendencias, semEquipamento: exec.conclusao.semEquipamento, ...(exec.conclusao.formularios && { formularios: exec.conclusao.formularios }),
+    });
   }
   return null;
 }

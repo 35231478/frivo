@@ -8,7 +8,7 @@
  *
  * CRONOGRAMA: é o do plano inteiro, da data de início à expiração, com as MESMAS regras que geram as
  * OS (lib/pmoc-cronograma): a substituição já aplicada — no mesmo equipamento e no mesmo mês só aparece
- * o serviço de maior intervalo, nunca os dois — e as datas já ajustadas pelo fim de semana. É o
+ * o serviço de maior intervalo, nunca os dois — e as datas já ajustadas pelo fim de semana e pelo feriado. É o
  * plano, não a agenda: não depende de quais OS já foram geradas, mudadas à mão ou canceladas.
  */
 import { responsavelDoLocal, type ContatoDoLocal } from "@/lib/localizacoes/responsavel";

@@ -1,0 +1,47 @@
+{
+ "blocos": [
+  "título: Informar recebimento",
+  "botão: Fechar",
+  "título: Informações do lançamento",
+  "botão: Editar categoria",
+  "botão: Editar centro de custo",
+  "título: Informações da parcela #",
+  "botão: Editar descrição",
+  "título: Informações do recebimento",
+  "campo: Valor da parcela",
+  "campo: Data do recebimento*",
+  "campo: Forma de recebimento",
+  "campo: Conta*",
+  "botão: Conta principal",
+  "botão: Abrir calendário",
+  "campo: Valor recebido*",
+  "botão: Ajuda: Valor recebido",
+  "campo: Juros*",
+  "campo: Multa*",
+  "campo: Desconto*",
+  "campo: Tarifa*",
+  "botão: Abrir Observações",
+  "título: Observações",
+  "botão: Inserir observação",
+  "botão: Outras ações",
+  "botão: Cancelar",
+  "botão: Confirmar recebimento",
+  "botão: Abrir Anexos",
+  "título: Anexos",
+  "botão: Inserir anexos",
+  "botão: Abrir Informações de categoria e centro de custo",
+  "título: Informações de categoria e centro de custo"
+ ],
+ "menus": {
+  "Outras ações": [
+   "Confirmar e emitir recibo"
+  ]
+ },
+ "cliques": {
+  "Observações": "janela: Informar recebimento",
+  "Anexos": "janela: Informar recebimento",
+  "Categoria e centro": "janela: Informar recebimento",
+  "Cancelar": "/financeiro/contas-receber + janela: Detalhes da parcela #"
+ },
+ "preso": []
+}

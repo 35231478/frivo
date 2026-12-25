@@ -10,6 +10,7 @@
 import { avaliarFaixa, faixaNaUnidade } from "@/lib/checklist/faixas";
 import { ROTULO_STATUS } from "@/lib/execucao/pendencias";
 import { ehEscolha, opcoesDaEscolha, respostasSimNao, valoresMultiplos } from "@/lib/formularios/perguntas";
+import { desenhoDaAssinatura, nomeDaAssinatura } from "@/lib/formularios/assinatura-resposta";
 import type { EditorDaPergunta } from "@/lib/os/ficha/formularios-editar";
 
 export type OrigemFormulario = "checklist" | "formulario_equipamento" | "formulario_atividade";
@@ -50,6 +51,8 @@ export interface FormularioDaOs {
   /** "chk:<atividade>:<equipamento>", "feq:<atividade>:<equipamento>:<formulário>" ou "fat:<atividade>:<formulário>" */
   chave: string;
   origem: OrigemFormulario;
+  /** O formulário vinculado ao tipo de OS (respondido uma vez por atividade): aparece e se responde aqui, também sem resposta */
+  doTipoOs?: true;
   /** O nome do formulário ("Checklist do equipamento" no checklist) — o filtro "Tipo de formulário" usa este */
   tipo: string;
   /** O que aparece em destaque no cartão: o equipamento, ou o nome do formulário da atividade */
@@ -168,10 +171,10 @@ export function perguntaDoFormulario(campo: { id: string; label: string; tipo: s
   if (lista) opcoes = lista.map((o) => ({ texto: o, pontos: pontos[o] ?? 0, marcada: marcadas.includes(o) }));
   return {
     id: campo.id, texto: campo.label,
-    resposta: ARQUIVO.has(campo.tipo) ? (r?.arquivoUrl ? (campo.tipo === "ASSINATURA" || campo.tipo === "FOTO" ? "Enviado" : resposta ?? "Enviado") : null)
+    resposta: ARQUIVO.has(campo.tipo) ? (r?.arquivoUrl ? (campo.tipo === "ASSINATURA" ? nomeDaAssinatura(r) ?? "Assinado" : campo.tipo === "FOTO" ? "Enviado" : resposta ?? "Enviado") : null)
       : campo.tipo === "MULTIPLA_ESCOLHA" ? (marcadas.join(", ") || null) : resposta,
     opcoes, observacao: null, fotos: [], alerta: resposta === "Atenção", // a imagem e a assinatura vão como arquivo; múltiplas imagens e documento aparecem pelo texto ("3 imagens", o nome do arquivo)
-    arquivo: campo.tipo === "FOTO" || campo.tipo === "ASSINATURA" ? r?.arquivoUrl ?? null : null,
+    arquivo: campo.tipo === "ASSINATURA" ? desenhoDaAssinatura(r) : campo.tipo === "FOTO" ? r?.arquivoUrl ?? null : null,
   };
 }
 

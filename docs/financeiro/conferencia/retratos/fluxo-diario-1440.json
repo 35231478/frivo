@@ -1,0 +1,40 @@
+{
+ "blocos": [
+  "título: Fluxo de caixa diário",
+  "botão: Editar",
+  "botão: Salvar filtros",
+  "botão: Tela cheia",
+  "botão: Marcar Fluxo de caixa diário como favorito",
+  "botão: Acessar relatório avançado",
+  "botão: Exportar",
+  "link: Relatórios",
+  "botão: Acessar outro relatório",
+  "botão: Período anterior",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "link: Diário",
+  "link: Mensal",
+  "botão: Selecionar todas",
+  "coluna: Data",
+  "coluna: Recebimentos",
+  "coluna: Pagamentos",
+  "coluna: Transferências (entrada)",
+  "coluna: Transferências (saída)",
+  "coluna: Saldo final",
+  "coluna: Escolher colunas"
+ ],
+ "menus": {
+  "Exportar": [
+   "Imprimir (PDF)",
+   "Planilha (Excel)",
+   "CSV"
+  ]
+ },
+ "cliques": {
+  "Contas": "na própria tela"
+ },
+ "preso": [
+  "Data Recebimentos Pagamentos Transferências (entrada) Transferências (saída) Saldo final Escolher colunas"
+ ],
+ "volta": "como estava"
+}

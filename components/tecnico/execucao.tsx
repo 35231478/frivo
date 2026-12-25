@@ -70,6 +70,8 @@ import { Dica } from "@/components/ui/dica";
 import { InputHora } from "@/components/ui/input-hora";
 import { inicioLocal } from "@/components/tecnico/andamento";
 import { podePausar, useRetomar } from "@/components/tecnico/pausa";
+import { CartaoFormulario, FormulariosDaOs, TelaFormularioAtividade } from "@/components/tecnico/formulario-atividade";
+import { MSG_FORMULARIO_PARA_INICIAR, faltamParaIniciar } from "@/lib/tecnico/formularios-atividade";
 import { contarAndamento, resumoEquipamentos, textoComPendencia } from "@/lib/tecnico/topo-os";
 import {
   RASCUNHO_RESUMO, guardarRascunhoResumo, horariosDaConclusao, lerRascunhoResumo, linhasDoResumo, linhasDoResumoAberto, resumoAutomatico, resumoLongo,
@@ -170,13 +172,14 @@ export function ordemDaLista<T extends EquipamentoTela>(lista: readonly T[]): T[
 }
 
 /** A OS no app: local, equipamentos (com o que falta), serviço extra e a conclusão (com a trava da Etapa 1). */
-export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, primeiro, fotos }: {
-  atividadeId: string; equipamentoId?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ camera?: boolean;
+export function VistaOs({ atividadeId, equipamentoId, formularioId, camera, incluir, fim, primeiro, fotos }: {
+  atividadeId: string; equipamentoId?: string | null; /** O formulário do tipo de OS aberto */ formularioId?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ camera?: boolean;
   /** P-07: o atalho das fotos do "Antes de concluir" — o equipamento abre já na etapa das fotos ("camera" = com a câmera aberta) */ fotos?: boolean | "camera";
   /** QR lido no Meu dia: equipamento da unidade fora desta atividade — pergunta se inclui */ incluir?: string | null;
   /** Endereço antigo do último equipamento (…&fim=1): só sai do endereço (app de campo, item 1) */ fim?: boolean;
   /** Acabou de chegar ("Cheguei"): segue para o primeiro equipamento a fazer */ primeiro?: boolean;
 }) {
+  const { usuario } = useTecnico();
   const { retrato, tela, passou, fila, aEnviar, registrar, carregando, semSinal, baixar, atualizar } = useAtividade(atividadeId);
   // 23/12: de volta à lista, o que o colega fez nesta OS enquanto o técnico estava no equipamento
   useEffect(() => { if (!equipamentoId) atualizar(); }, [equipamentoId, atualizar]);
@@ -185,8 +188,11 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, agoraMs(), retrato?.cartao.dia ?? null);
   useEffect(() => {
     if (!primeiro || !tela || !pronta) return;
-    const id = primeiroAoChegar(tela);
     irPara({ ver: "os", a: atividadeId }, true);
+    // Formulário obrigatório ao iniciar: ele vem antes do primeiro equipamento
+    const antes = faltamParaIniciar(tela)[0];
+    if (antes) { irPara({ ver: "os", a: atividadeId, f: antes.formularioId }); return; }
+    const id = primeiroAoChegar(tela);
     if (id) irPara({ ver: "os", a: atividadeId, e: id });
   }, [primeiro, pronta]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -211,7 +217,21 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   if (!podeEntrar(tela.atividade.status, tela.avisos, agoraMs(), retrato?.cartao.dia ?? null)) {
     return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
   }
-  const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
+  const paraIniciar = faltamParaIniciar(tela);
+  const f = formularioId ? tela.formulariosAtividade?.find((q) => q.id === formularioId) : null;
+  if (f) {
+    const voltar = () => voltarPara({ ver: "os", a: atividadeId });
+    const seguir = () => {
+      const outro = paraIniciar.find((p) => p.formularioId !== f.id);
+      const id = paraIniciar.length ? null : retrato.execucao.atividade.status === "AGENDADA" ? primeiroAoChegar(tela) : null;
+      if (outro) irPara({ ver: "os", a: atividadeId, f: outro.formularioId }, true);
+      else if (id) irPara({ ver: "os", a: atividadeId, e: id }, true);
+      else voltar();
+    };
+    return <TelaFormularioAtividade key={f.id} x={tela} f={f} so={tela.bloqueada || passou || !usuario.podeGravar} registrar={registrar} onVoltar={voltar} onContinuar={seguir} />;
+  }
+  // Com o formulário do início por responder, o equipamento espera: a OS mostra o que falta
+  const e = equipamentoId && !paraIniciar.length ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
     qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
     daUnidade={unidadeNaTela(retrato, fila)} ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} abrirNasFotos={fotos} />;
@@ -241,7 +261,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
   // Antes do "Cheguei", tudo é só leitura (a execução abre com ele). Sem permissão de registrar (só OS › Visualizar),
   // também: nada vai para a fila que o servidor recusaria (varredura do app, 22/12)
-  const so = x.bloqueada || passou || previa || !usuario.podeGravar;
+  // Com o formulário obrigatório ao iniciar por responder, a execução também espera (o formulário responde)
+  const paraIniciar = previa ? [] : faltamParaIniciar(x);
+  const so = x.bloqueada || passou || previa || !usuario.podeGravar || paraIniciar.length > 0;
   // T3 (11): o leitor único "Ler etiqueta ou QR" (QR da Frivo, código de barras/nº de série, foto da etiqueta)
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
@@ -323,7 +345,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
     aba: previa ? undefined : aba,
     // N4 (decisão do Edione): OS de dia futuro, sem "Cheguei" nem "A caminho" — a data no lugar do botão
     diaFuturo: chegada.futuro ? c.dia : null,
-    somenteConsulta: !usuario.podeGravar,
+    somenteConsulta: !usuario.podeGravar, formularioParaIniciar: paraIniciar[0]?.formularioId,
     inicioBloqueado: chegada.inicioBloqueado,
   });
   const adicionalAberto = adicional && adicional !== "novo" ? adicionalAtual(x.adicionais, adicional) : null;
@@ -357,6 +379,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
     if (tipo === "a-caminho") void chegada.aCaminho();
     else if (tipo === "cheguei") void chegada.chegar();
     else if (tipo === "retomar") void retomar();
+    else if (tipo === "formulario") irPara({ ver: "os", a: atividadeId, f: paraIniciar[0]?.formularioId });
     else if (tipo === "conferir") setConferindo(true);
     else if (tipo === "proximo" && proximo) irPara({ ver: "os", a: atividadeId, e: proximo });
     else if (tipo === "concluir") abrirConcluir();
@@ -441,7 +464,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
                 <button type="button" onClick={() => { if (acao.tipo === "cheguei") toast(MSG_TOQUE_ANTES_DE_CHEGAR, "info"); }} className={cn(CAIXA_CARTAO, "min-h-[56px] touch-target")}
                   data-equip-previa={e.equipamento.id} data-tom={s.tom}>{corpo}</button>
               ) : (
-                <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave} data-tom={s.tom}
+                <button type="button" onClick={() => (paraIniciar.length ? toast(MSG_FORMULARIO_PARA_INICIAR, "info") : irPara({ ver: "os", a: atividadeId, e: e.equipamento.id }))} data-equip-linha={e.equipamento.id} data-situacao={s.chave} data-tom={s.tom}
                   data-proximo-na-lista={ehProximo || undefined}
                   className={cn(CAIXA_CARTAO, "min-h-[56px] active:bg-surface-alt touch-target", ehProximo && "border-primary-600 ring-1 ring-primary-600")}>
                   {corpo}
@@ -498,6 +521,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
       <EnviarRelatorio r={r} x={x} aEnviar={aEnviar} />
       {/* Concluída: a próxima OS do dia, a um toque (a lista do Meu dia guardada no aparelho) */}
       {!previa && x.atividade.status === "CONCLUIDA" && <ProximaParada atividadeId={atividadeId} />}
+
+      {/* O formulário do tipo de OS, uma vez por atividade. Antes de chegar, só para ver que ele existe */}
+      <FormulariosDaOs x={x} onAbrir={(f) => { if (!previa) irPara({ ver: "os", a: atividadeId, f }); else if (acao.tipo === "cheguei") toast(MSG_TOQUE_ANTES_DE_CHEGAR, "info"); }} />
 
       {/* Antes de chegar: o que levar desta OS, aberto (é a hora de conferir o veículo) */}
       {previa && <OQueLevarDaOs c={c} className="rounded-card bg-white border border-surface-border px-4 py-3" />}
@@ -1065,7 +1091,7 @@ export function ModalAdicional({ x, r, a, onFechar: fechar, registrar }: { x: Ex
 }
 
 /** Gravações da execução (as que dizem que o técnico estava trabalhando): base do término sugerido */
-const TIPOS_DE_TRABALHO = new Set(["resposta", "audio", "tudoOk", "foto", "equipamento", "formulario", "scan", "vincular", "cadastrarEquipamento", "adicional", "adicionalFoto", "fotoOs", "material"]);
+const TIPOS_DE_TRABALHO = new Set(["resposta", "audio", "tudoOk", "foto", "equipamento", "formulario", "formularioAtividade", "scan", "vincular", "cadastrarEquipamento", "adicional", "adicionalFoto", "fotoOs", "material"]);
 /** A última gravação: a do servidor ou a mais recente no aparelho (sem sinal também). */
 export function ultimaGravacaoLocal(r: RetratoAtividade, fila: OperacaoFila[]): Date | null {
   return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => horaDoToque(o))]);
@@ -1235,7 +1261,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const naoAtendidos = pendentesAoConcluir(base);
   const antes: AntesDeConcluir = {
     incompletos: c.semEquipamento ? 0 : c.pendencias.length,
-    semEquipamento: c.semEquipamento && !(podeJustificar && justificado),
+    semEquipamento: c.semEquipamento && !(podeJustificar && justificado), formularios: c.formularios?.length ?? 0,
     naoAtendidos: naoAtendidos.length, fotos: regraFotos ? semFotos.length : 0, materiais: !!travaMat, podePularFotos,
   };
   const [etapa, setEtapa] = useState<"antes" | "concluir">("antes");
@@ -1303,6 +1329,14 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
         <FolhaAntesDeConcluir antes={antes} incompletos={c.semEquipamento ? [] : pendenciasNaTela(x, c.pendencias)} naoAtendidos={naoAtendidos}
           regraFotos={regraFotos} salasSemFoto={semFotos} qrDe={qrDe} onIr={irAoEquipamento}
           onMateriais={() => { setEtapa("concluir"); setIrMateriais(true); }} onSeguir={() => setEtapa("concluir")} onVoltar={onFechar}
+          formularios={c.formularios?.length ? (
+            <div className="space-y-2" data-formularios-que-faltam>
+              {c.formularios.map((p) => {
+                const f = x.formulariosAtividade?.find((q) => q.id === p.formularioId);
+                return f && <CartaoFormulario key={f.id} f={f} falta={p} onClick={() => { onFechar(); irPara({ ver: "os", a: x.atividade.id, f: f.id }); }} />;
+              })}
+            </div>
+          ) : null}
           // P-21 (g2-39): os a fazer viram não atendidos, com o motivo, pela fila (a gravação do "Não atendido" de cada
           // um). A folha recalcula: sem mais nada, segue para o Concluir (com o recado para a próxima equipe)
           onMarcarNaoAtendidos={registrar ? () => registrar(opsMarcarNaoAtendidos(x.atividade.id, naoAtendidos)) : undefined}

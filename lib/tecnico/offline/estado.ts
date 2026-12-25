@@ -5,6 +5,7 @@
  * falta para concluir é calculado com as regras da trava (lib/execucao/pendencias).
  */
 import { variosLocais } from "@/lib/listagem/em-lotes";
+import { comRespostas, faltamParaIniciar } from "@/lib/tecnico/formularios-atividade";
 import { completo, faltasEquipamento, paraPendencia, verificarConclusao, type StatusItem } from "@/lib/execucao/pendencias";
 import { apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
@@ -43,7 +44,8 @@ const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unida
 // A24: a correção do cadastro recusada também (a ficha volta a mostrar o cadastro do servidor)
 // Item 12 (A30+A31): a unidade externa recusada também (a tela mostra a ligação, os dados e as fotos do servidor) — os
 // dados vão pela correção do cadastro (A24/A30, `corrigirEquipamento`), que entra aqui junto
-export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza", "audioSituacao", ...OPS_EXTERNA]);
+// 24/12: a etiqueta QR recusada também (a ficha volta a dizer "Sem QR")
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza", "audioSituacao", "colarEtiquetaQr", ...OPS_EXTERNA]);
 
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
@@ -85,7 +87,7 @@ export function recalcular(x: ExecucaoTela): ExecucaoTela {
     const faltas = faltasEquipamento(entradas[i]);
     return { ...e, faltas, completo: completo(faltas) };
   }), x.atividade.tipoOs, x.atividade.status);
-  return { ...x, equipamentos, conclusao: verificarConclusao(entradas, x.dispensaEquipamento ?? null) };
+  return { ...x, equipamentos, conclusao: verificarConclusao(entradas, x.dispensaEquipamento ?? null, x.formulariosAtividade) };
 }
 
 /**
@@ -175,7 +177,9 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       const avisos = aplicarToque(x.avisos, op.dados.evento, horaDoToque(op));
       // Primeira vez no app (23/12): chegar já começa a atividade, como no servidor. Sem sinal ela seguia "A fazer", e o
       // menu não tinha o Pausar: com o cliente ausente, não havia o que fazer
-      const comeca = op.dados.evento === "CHEGOU" && op.estado !== "erro" && x.atividade.status === "AGENDADA" && !x.naoConcluida && !x.bloqueada && !r.cartao?.aguardandoPedido;
+      const comeca = op.dados.evento === "CHEGOU" && op.estado !== "erro" && x.atividade.status === "AGENDADA" && !x.naoConcluida && !x.bloqueada && !r.cartao?.aguardandoPedido
+        // O formulário do tipo de OS obrigatório ao iniciar: a chegada vale, e a atividade começa quando ele é respondido
+        && !faltamParaIniciar(x).length;
       const atividade = comeca ? { ...x.atividade, status: "EM_ANDAMENTO" } : x.atividade;
       return avisos === x.avisos && !comeca ? x : { ...x, avisos, atividade };
     }
@@ -295,6 +299,9 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
         return { ...e, feito, formulario: { ...e.formulario, respostas: { ...e.formulario.respostas, [op.dados.campoId]: nova } } };
       });
 
+    case "formularioAtividade":
+      return comRespostas(x, [op]);
+
     case "vincular": {
       const novos = op.equipamentoIds
         .filter((id) => !x.equipamentos.some((e) => e.equipamento.id === id))
@@ -309,7 +316,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       if (x.equipamentos.some((e) => e.equipamento.id === op.dados.id)) return x;
       const { tipoEquipamentoId, ...semLoja } = apresentarCadastro(op.dados, r.cadastro?.tipos ?? []);
       // O cadastro em campo é sempre na loja da OS: sem o nome dela, a lista diria "Sem local" até sincronizar
-      const equipamento = { ...semLoja, unidade: r.cartao.unidade ?? null };
+      const equipamento = { ...semLoja, unidade: r.cartao.unidade ?? null, ...(op.dados.qrLido && { etiquetaColada: op.dados.qrLido }) };
       const novo: EquipamentoTela = {
         vinculoId: null, feito: false, observacao: null, equipamento, itens: tipoEquipamentoId ? (r.checklistsPorTipo[tipoEquipamentoId] ?? []) : [],
         respostas: {}, fotos: [], formulario: null, faltas: { semResposta: [], semFoto: [], semObservacao: [], formulario: null }, completo: false, pendente: true,
@@ -328,6 +335,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
 
     case "etiquetaIlegivel":
       return mudarEquip(op.equipamentoId, (e) => ({ ...e, equipamento: { ...e.equipamento, etiquetaIlegivel: true } }));
+
+    // 24/12: a etiqueta QR colada sem sinal (a ficha diz que ela está a enviar; o QR vem no próximo retrato)
+    case "colarEtiquetaQr":
+      return mudarEquip(op.equipamentoId, (e) => ({ ...e, equipamento: { ...e.equipamento, etiquetaColada: op.dados.valor } }));
 
     // Item 7: a foto do cadastro tirada na ficha aparece na hora (sem sinal também); a primeira vale (o servidor só
     // grava no cadastro sem foto)

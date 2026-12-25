@@ -11,8 +11,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
-  const p = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { artId: true, contratoId: true, artArquivo: true, artArquivoNome: true } });
-  const doCadastro = p?.artId ? await arquivoDaArtDoPlano(empresaId, p.artId, p.contratoId) : null;
+  const p = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { artId: true, clienteId: true, contratoId: true, unidadeId: true, artArquivo: true, artArquivoNome: true } });
+  const doCadastro = p?.artId ? await arquivoDaArtDoPlano(empresaId, p.artId, p) : null;
   if (doCadastro) return respostaDoArquivo(empresaId, doCadastro, req.nextUrl.searchParams.get("inline") === "1");
   const m = p?.artArquivo ? /^data:([^;,]+);base64,([\s\S]*)$/.exec(p.artArquivo) : null;
   if (!m) return NextResponse.json({ erro: "Este PMOC não tem arquivo de ART." }, { status: 404 });

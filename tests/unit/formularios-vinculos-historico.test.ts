@@ -199,7 +199,7 @@ describe("aba Vínculos", () => {
 
   it("tabela com tipo de OS e obrigatoriedade; trocar o tipo de OS e ligar um interruptor gravam o vínculo", async () => {
     const g = await abrirAba("Vínculos");
-    expect(txt($("[data-chip-vinculos]", g))).toBe("Tipos de equipamentos (2)");
+    expect(txt($("[data-chip-vinculos='TIPO_EQUIPAMENTO']", g))).toBe("Tipos de equipamentos (2)");
     const tabela = $("[data-tabela-vinculos]", g)!;
     expect(todos("tbody tr td:first-child", tabela).map(txt)).toEqual(["Split", "Cassete"]);
     respostas["PUT /api/tipos-equipamento/te1/formularios/m1"] = { status: 200, corpo: { ...VINCULOS[0], tipoOs: { id: "to2", nome: "Corretiva", cor: "#a00" } } };
@@ -244,7 +244,7 @@ describe("aba Vínculos", () => {
     respostas["POST /api/tipos-equipamento/te3/formularios"] = { status: 201, corpo: { id: "m3", tipoOs: { id: "to2", nome: "Corretiva", cor: "#a00" }, obrigatorioConcluir: false, obrigatorioImpedimento: false } };
     await clicar($("[data-confirmar-vinculo]", g));
     expect(gravacoes()).toEqual([{ url: "/api/tipos-equipamento/te3/formularios", metodo: "POST", corpo: { formularioTemplateId: "f1", tipoOsId: "to2" } }]);
-    expect(txt($("[data-chip-vinculos]", g))).toBe("Tipos de equipamentos (3)");
+    expect(txt($("[data-chip-vinculos='TIPO_EQUIPAMENTO']", g))).toBe("Tipos de equipamentos (3)");
     expect($("[data-novo-vinculo]", g)).toBeNull();
   });
 
@@ -257,7 +257,7 @@ describe("aba Vínculos", () => {
     respostas["POST /api/tipos-equipamento/te1/formularios"] = { status: 409, corpo: { erro: "Este tipo de equipamento já tem um formulário vinculado para esse tipo de OS." } };
     await clicar($("[data-confirmar-vinculo]", g));
     expect(toast).toHaveBeenLastCalledWith("Este tipo de equipamento já tem um formulário vinculado para esse tipo de OS.", "erro");
-    expect(txt($("[data-chip-vinculos]", g))).toBe("Tipos de equipamentos (2)");
+    expect(txt($("[data-chip-vinculos='TIPO_EQUIPAMENTO']", g))).toBe("Tipos de equipamentos (2)");
     expect($("[data-novo-vinculo]", g)).not.toBeNull();
   });
 

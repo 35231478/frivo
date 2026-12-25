@@ -1,0 +1,40 @@
+{
+ "blocos": [
+  "botão: Personalizar",
+  "botão: Ocultar valores",
+  "título: Painel financeiro",
+  "botão: A receber e a pagar",
+  "link: Relação de contas a receber/pagar",
+  "título: A receber",
+  "link: Nova venda",
+  "título: A pagar",
+  "link: Nova despesa",
+  "link: R$# Vencem hoje",
+  "link: R$# Vencem hoje",
+  "link: R$# Vencidos",
+  "link: R$# Vencidos",
+  "link: Amanhã: R$ #",
+  "link: Amanhã: R$ #",
+  "link: Restante do mês: R$ #",
+  "link: Restante do mês: R$ #",
+  "botão: Ajuda: A faturar",
+  "botão: Relatórios: Fluxo de caixa diário",
+  "botão: Relatórios: Gráfico de vendas #",
+  "título: Contas financeiras",
+  "título: Fluxo de caixa diário",
+  "título: Gráfico de vendas #",
+  "link: R$ # Receitas",
+  "link: R$ # Despesas",
+  "link: Novembro até o dia # R$ #"
+ ],
+ "menus": {
+  "Menu da pessoa": [
+   "Configurações",
+   "Gerenciar perfil"
+  ]
+ },
+ "cliques": {
+  "Configurações": "janela: Configurações"
+ },
+ "preso": []
+}

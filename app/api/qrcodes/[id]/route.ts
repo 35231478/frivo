@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 
 function urlPublica(token: string) {
   const base = process.env.NEXTAUTH_URL || "";
-  return `${base}/qr/${token}`;
+  return `${base}/qr/${encodeURIComponent(token)}`;
 }
 
 export async function GET(_req: NextRequest, { params }: Params) {

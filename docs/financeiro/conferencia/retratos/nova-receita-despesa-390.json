@@ -1,0 +1,51 @@
+{
+ "blocos": [
+  "título: Nova receita",
+  "botão: Ajuda: Nova receita",
+  "botão: Fechar",
+  "título: Informações do lançamento",
+  "campo: Cliente*",
+  "campo: Data de competência*",
+  "campo: Valor*",
+  "botão: Abrir calendário",
+  "campo: Descrição*",
+  "campo: Habilitar rateio",
+  "campo: Categoria*",
+  "botão: Ajuda: Categoria",
+  "campo: Centro de custo",
+  "botão: Ajuda: Centro de custo",
+  "campo: Código de referência",
+  "botão: Ajuda: Código de referência",
+  "botão: Voltar",
+  "título: Retenções na fonte",
+  "botão: Salvar",
+  "botão: Mais opções de salvar",
+  "campo: Reter impostos na fonte?",
+  "botão: Ajuda: Reter impostos na fonte?",
+  "campo: Repetir lançamento?",
+  "botão: Ajuda: Repetir lançamento?",
+  "título: Condição de pagamento",
+  "campo: Parcelamento*",
+  "campo: Vencimento*",
+  "botão: Abrir calendário",
+  "campo: Forma de pagamento",
+  "campo: Conta de recebimento",
+  "campo: Recebido",
+  "campo: Informar NSU?",
+  "campo: Observações"
+ ],
+ "menus": {
+  "Mais opções de salvar": [
+   "Salvar e clonar",
+   "Salvar e nova em branco"
+  ]
+ },
+ "cliques": {
+  "Habilitar rateio": "janela: Nova receita",
+  "Aba Anexo": "janela: Nova receita",
+  "Voltar": "/financeiro/contas-receber"
+ },
+ "preso": [
+  "Nova receita Informações do lançamento Cliente* Data de competência* Descrição* Valor* R$ Habilitar rateio Categoria* Ce"
+ ]
+}

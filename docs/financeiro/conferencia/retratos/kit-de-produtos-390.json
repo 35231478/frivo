@@ -1,0 +1,37 @@
+{
+ "blocos": [
+  "botão: Mais opções",
+  "botão: Novo",
+  "botão: Outros jeitos de novo produto",
+  "título: Produtos",
+  "botão: Ajuda: Sobre produtos",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Mais filtros #",
+  "botão: Formato: Kit de produtos",
+  "botão: Tirar o filtro Formato: Kit de produtos",
+  "botão: Limpar filtros",
+  "botão: Ativos #",
+  "botão: Inativos #",
+  "botão: Todos #",
+  "botão: Ações em lote",
+  "botão: Ordenar",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Ações do cartão": [
+   "Editar",
+   "Ver situação do estoque",
+   "Clonar",
+   "Gerar etiqueta",
+   "Inativar",
+   "Excluir"
+  ]
+ },
+ "cliques": {},
+ "preso": []
+}

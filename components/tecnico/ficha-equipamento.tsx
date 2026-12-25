@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, Fan, ImageOff, Loader2, Pencil, QrCode, ScanLine, Tag } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
 import { BARRA_DIVIDIDA, CARTAO, LEGENDA, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { PartesDoEquipamento } from "@/components/tecnico/os-moldura";
@@ -20,7 +20,11 @@ import { ManuaisDoEquipamento } from "@/components/tecnico/manuais-equipamento";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
-import { MSG_QR_SEM_SINAL, ROTULO_COLAR_QR, ROTULO_SEM_QR, msgQrColado, podeColarQr, semQrNoAparelho, urlColarQr } from "@/lib/tecnico/qr-na-ficha";
+import {
+  MSG_QR_GUARDADO, MSG_QR_SEM_SINAL, ROTULO_COLAR_QR, ROTULO_QR_GUARDADO, ROTULO_SEM_QR, msgQrColado, podeColarQr, recusaSemSinal, semQrNoAparelho, urlColarQr,
+} from "@/lib/tecnico/qr-na-ficha";
+import { perguntaVincular } from "@/lib/qrcodes/etiqueta-lida";
+import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { linhaDoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import {
@@ -48,8 +52,12 @@ const BOTAO_RODAPE = "flex-1 min-w-0 min-h-[56px] inline-flex flex-col items-cen
  * Visualizar"; o valor das peças só com "Esconder valores" desligado (o servidor nem manda). As ações (foto, ler
  * etiqueta, corrigir) só com a OS aberta para gravar; sem `x`/`registrar`, a ficha é só leitura.
  * P-11 (g3-35): equipamento sem QR mostra "Sem QR"; com a permissão de vincular QR (lib/tecnico/qr-na-ficha), "Colar
- * etiqueta QR" lê a etiqueta e liga o QR a ele — só com sinal (a recusa do servidor aparece na hora).
+ * etiqueta QR" lê a etiqueta e liga o QR a ele: com sinal, a resposta vem na hora; sem sinal, vai para a fila. A que
+ * ainda não existe pergunta antes de criar.
  */
+/** Sinal fraco: o técnico não espera a gravação mais que isto */
+const PRAZO_COLAR_MS = 15_000;
+
 export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, registrar, endereco, onFechar }: {
   e: EquipamentoInfo;
   /** O código do QR do equipamento aberto (como na tela do equipamento) */
@@ -100,9 +108,12 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   const cadastroEmCampo = cadastroNoAparelho(config, usuario) && r?.modulos?.equipamentos !== false;
   const podeFoto = podeGravar && cadastroEmCampo && !!ficha;
   const podeLerEtiqueta = podeGravar && !!r && cadastroEmCampo && faltando(tecnicos).includes("serie");
-  // P-11 (g3-35): "Sem QR" e, com a permissão de vincular QR no escritório, "Colar etiqueta QR" (precisa de sinal)
+  // P-11 (g3-35): "Sem QR" e, com a permissão de vincular QR no escritório, "Colar etiqueta QR"
   const semQr = !qrAtual && semQrNoAparelho(r, atual.id);
   const podeColar = podeColarQr({ semQr, podeGravar, modulos: r?.modulos, permissao: { editar: pode("equipamentos", "editar"), criar: pode("equipamentos", "criar") } });
+
+  // 24/12: a etiqueta colada sem sinal, ainda no aparelho
+  const qrGuardado = semQr && !!(daOs ?? atual).etiquetaColada;
 
   const [corrigir, setCorrigir] = useState<false | "folha" | "conversa">(false);
   const [qrGrande, setQrGrande] = useState(false);
@@ -124,27 +135,43 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
     await registrar([{ tipo: "fotoCadastroEquipamento", atividadeId: x.atividade.id, equipamentoId: atual.id, dados: { dataUrl } } as NovaOperacao]);
     toast("Foto guardada no cadastro.");
   };
-  const abrirColarQr = () => {
-    setErroQr(null);
-    if (typeof navigator !== "undefined" && navigator.onLine === false) { setErroQr(MSG_QR_SEM_SINAL); return; }
-    setLeitorQr(true);
-  };
-  // O servidor responde na hora: etiqueta de outro equipamento, cancelada ou de outra empresa volta com o motivo
+  // O motivo da recusa nasce atrás do rodapé: a tela rola até ele
+  const avisoQr = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (erroQr) avisoQr.current?.scrollIntoView?.({ block: "center" }); }, [erroQr]);
+  const abrirColarQr = () => { setErroQr(null); setLeitorQr(true); };
+  // Com sinal, o servidor responde na hora (outro equipamento, cancelada); a etiqueta que não existe pergunta e cria.
+  // Sem sinal (ou com sinal fraco, passado o prazo), o aparelho confere o que sabe, pergunta e guarda na fila: se a
+  // gravação já tinha chegado, a mesma etiqueta no mesmo equipamento não duplica
   const colarQr = async (valor: string) => {
     setLeitorQr(false);
-    if (!x) return;
-    const id = atual.id;
+    if (!x || !registrar) return;
+    const id = atual.id, atividadeId = x.atividade.id;
+    const perguntar = () => confirmar(perguntaVincular(atual.titulo));
+    const enviar = async (criar: boolean) => {
+      const resp = await buscarComPrazo(urlColarQr(id), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ atividadeId, valor, ...(criar && { criar }) }) }, PRAZO_COLAR_MS);
+      return { ok: resp.ok, d: await resp.json().catch(() => null) };
+    };
+    let confirmada = false;
     setColandoQr(true); setErroQr(null);
     try {
-      const resp = await fetch(urlColarQr(id), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ atividadeId: x.atividade.id, valor }) });
-      const d = await resp.json().catch(() => null);
-      if (!resp.ok || !d?.codigo) { setErroQr(d?.erro ?? MSG_QR_SEM_SINAL); return; }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("sem sinal");
+      let { ok, d } = await enviar(false);
+      if (!ok && d?.perguntar) {
+        if (!(await perguntar())) return;
+        confirmada = true;
+        ({ ok, d } = await enviar(true));
+      }
+      if (!ok || !d?.codigo) { setErroQr(d?.erro ?? MSG_QR_SEM_SINAL); return; }
       setColados((c) => ({ ...c, [id]: { codigo: d.codigo, tokenPublico: d.tokenPublico } }));
       toast(msgQrColado(d.codigo));
       // O retrato novo traz o QR na lista da unidade (o resto do app passa a reconhecer a etiqueta)
-      void motor?.baixarRetrato(x.atividade.id);
+      void motor?.baixarRetrato(atividadeId);
     } catch {
-      setErroQr(MSG_QR_SEM_SINAL);
+      const recusa = recusaSemSinal(r, x.equipamentos.map((q) => q.equipamento), id, valor);
+      if (recusa) { setErroQr(recusa); return; }
+      if (!confirmada && !(await perguntar())) return;
+      await registrar([{ tipo: "colarEtiquetaQr", atividadeId, equipamentoId: id, dados: { valor } }]);
+      toast(MSG_QR_GUARDADO, "info");
     } finally { setColandoQr(false); }
   };
 
@@ -270,7 +297,12 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
             <section className="space-y-2" data-ficha-tecnicos>
               <h3 className={TITULO_GRUPO}>Dados técnicos</h3>
               <Linhas linhas={tecnicos} juntarFaltas />
-              {semQr && (
+              {qrGuardado && (
+                <p className={cn(CARTAO, "min-h-[56px] flex items-center gap-2 px-3 py-2 text-sm text-ink")} data-ficha-qr-guardado>
+                  <QrCode className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />{ROTULO_QR_GUARDADO}
+                </p>
+              )}
+              {semQr && !qrGuardado && (
                 <div className={cn(CARTAO, "min-h-[56px] flex items-center justify-between gap-3 px-3 py-2")} data-ficha-sem-qr>
                   <p className="flex items-center gap-2 text-sm text-ink-muted min-w-0"><QrCode className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />{ROTULO_SEM_QR}</p>
                   {podeColar && (
@@ -281,7 +313,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
                   )}
                 </div>
               )}
-              {semQr && erroQr && <p className="text-sm text-atrasado" role="alert" data-ficha-colar-qr-erro>{erroQr}</p>}
+              {semQr && erroQr && <p ref={avisoQr} className="text-sm text-atrasado" role="alert" data-ficha-colar-qr-erro>{erroQr}</p>}
               {podeLerEtiqueta && (
                 <button type="button" onClick={() => setLeitor(true)} data-ficha-ler-etiqueta
                   className={cn(CARTAO, "w-full min-h-[52px] inline-flex items-center justify-center gap-2 text-base font-semibold text-primary-700 active:bg-primary-50 touch-target")}>

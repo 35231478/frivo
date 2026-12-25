@@ -1,0 +1,69 @@
+{
+ "blocos": [
+  "botão: Editar",
+  "botão: Salvar filtros",
+  "botão: Tela cheia",
+  "título: Análise por centros de custo",
+  "botão: Marcar Análise por centros de custo como favorito",
+  "botão: Exportar",
+  "link: Relatórios",
+  "botão: Acessar outro relatório",
+  "campo: Filtrar período por Vencimento Competência Baixa",
+  "botão: Período anterior",
+  "botão: #",
+  "botão: Período seguinte",
+  "botão: Atualizar",
+  "botão: Resumo",
+  "botão: Lançamentos",
+  "botão: Ajuda: Período",
+  "botão: Origem do lançamento Todos",
+  "botão: Categoria Todos",
+  "botão: Centro de custo Todos",
+  "botão: Conta Todos",
+  "botão: Cliente ou fornecedor Todos",
+  "título: Saldo mensal por centro de custo",
+  "título: Por centro de custo",
+  "botão: Ajuda: De onde vem cada valor",
+  "botão: Expandir",
+  "coluna: Centro de custo e categoria",
+  "coluna: Receitas",
+  "coluna: Despesas",
+  "coluna: Saldo",
+  "coluna: Margem",
+  "coluna: Em aberto",
+  "coluna: Vencido",
+  "coluna: Baixado",
+  "coluna: Perda",
+  "título: Saldo mês a mês",
+  "coluna: Centro de custo",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: mês/#",
+  "coluna: Total"
+ ],
+ "menus": {
+  "Exportar": [
+   "Imprimir (PDF)",
+   "Planilha (Excel)",
+   "CSV"
+  ]
+ },
+ "cliques": {
+  "Abrir um centro": "na própria tela"
+ },
+ "preso": [
+  "Centro de custo e categoria Receitas Despesas Saldo Margem Em aberto Vencido Baixado Perda",
+  "Centro de custo e categoria",
+  "coluna presa na tabela"
+ ],
+ "volta": "como estava"
+}

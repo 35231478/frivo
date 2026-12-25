@@ -1,0 +1,40 @@
+{
+ "blocos": [
+  "título: Clientes e fornecedores",
+  "link: Novo",
+  "botão: Mais opções",
+  "aba: Todos #",
+  "aba: Clientes #",
+  "aba: Fornecedores #",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Ativo #",
+  "botão: Inativo #",
+  "botão: Todos #",
+  "botão: Ajuda: Ativo",
+  "botão: Ordenar",
+  "campo: Itens por página # # #",
+  "botão: Primeira página",
+  "botão: Página anterior",
+  "botão: Próxima página",
+  "botão: Última página"
+ ],
+ "menus": {
+  "Mais ações": [
+   "Importar planilha",
+   "Importar por nota fiscal de venda",
+   "Imprimir",
+   "Exportar em XLSX (Excel)",
+   "Exportar em CSV",
+   "Exportar em XML",
+   "Cadastros repetidos",
+   "Ver no mapa"
+  ]
+ },
+ "cliques": {
+  "Novo cadastro": "/clientes/novo + janela: Novo cadastro",
+  "Primeiro cartão": "/clientes/fornecedor/… + janela: Editar cadastro"
+ },
+ "preso": []
+}

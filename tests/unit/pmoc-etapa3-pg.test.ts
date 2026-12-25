@@ -169,7 +169,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
       "PMOC 2027 — Hospital", "Vigente · 12/11/2026 a 11/11/2027", "Hospital Santa Clara (Hospital Santa Clara Ltda)", "11.222.333/0001-81", "Rua das Flores, 250 — São Paulo/SP",
       "Eng. Paula Reis", "SP-5061234567", "28027230241234567", "Clima Total", "CNPJ 12.345.678/0001-90",
       "AC-001", "Split da recepção", "48.000 BTU/h", "36.000 BTU/h", "Matriz", "2º andar · UTI 1",
-      "Manutenção Preventiva", "Limpeza Química", "Postergar para segunda-feira", "26/04", "Limpar os filtros de ar", "Verificar o dreno de condensado",
+      "Manutenção Preventiva", "Limpeza Química", "Postergar para o próximo dia útil", "26/04", "Limpar os filtros de ar", "Verificar o dreno de condensado",
     ]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     for (const norma of ["13.589/2018", "3.523/GM/MS", "RE nº 09/2003", "NBR 13971", "NBR 16401"]) expect(texto, norma).toContain(norma);
     // O serviço que vale em cada mês: 10 meses da leve e 2 da química, por equipamento — nunca os dois no mesmo mês

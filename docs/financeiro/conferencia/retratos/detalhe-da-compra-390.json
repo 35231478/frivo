@@ -1,0 +1,28 @@
+{
+ "blocos": [
+  "título: Pedido PCI-#",
+  "botão: Fechar",
+  "botão: Ajuda: Pedido PCI-#",
+  "título: Informações da compra",
+  "botão: Outras ações",
+  "link: Editar",
+  "botão: Receber",
+  "título: Itens da compra",
+  "coluna: PRODUTO / DESCRIÇÃO",
+  "coluna: QTD",
+  "título: Notas de compra",
+  "botão: Vincular nota",
+  "título: Anexos",
+  "campo: Arraste os arquivos aqui ou clique para escolher PDF ou imagem, até # MB cada",
+  "título: Histórico",
+  "botão: Pedir cotação",
+  "título: Cotações"
+ ],
+ "menus": {},
+ "cliques": {
+  "Receber": "janela: Receber PCI-#"
+ },
+ "preso": [
+  "Pedido PCI-# Informações da compra Fornecedor Frio Norte Distribuidora Ltda · vendas#@fornecedor.exemplo · (#) # Situaçã"
+ ]
+}

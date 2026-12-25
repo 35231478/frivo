@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { TIPOS_ART, TAMANHO_MAX_ART, type PmocInput } from "@/lib/pmoc";
 import { validarDataUrl } from "@/lib/anexos-server";
-import { ErroArt, artDoCliente } from "@/lib/arts/art-server";
+import { ErroArt, artDoCliente, SELECT_ARQUIVO_DA_ART } from "@/lib/arts/art-server";
 
 /** `campo`: o erro mora num campo do formulário (padrão de erro no campo: a rota responde `{ erro, campos }`) */
 export class ErroPmoc extends Error {
@@ -20,7 +20,7 @@ export const SELECT_PMOC = {
   responsavelTecnicoId: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, artArquivoTipo: true,
   artArquivoTamanho: true, ativo: true, criadoEm: true, atualizadoEm: true,
   // Anotações 01/12 (D): a ART do cadastro único (o arquivo vem dela)
-  artId: true, art: { select: { arquivoNome: true } },
+  artId: true, art: { select: SELECT_ARQUIVO_DA_ART },
   // PMOC B-1: quem executa as OS do cronograma e o contrato ligado
   tecnicoPadraoId: true, equipePadraoId: true, contratoId: true,
   contrato: { select: { id: true, numero: true, status: true } }, // D4: o status pausa ou encerra o plano
@@ -85,7 +85,7 @@ export function dadosArt(d: Pick<PmocInput, "artArquivo" | "artArquivoNome" | "r
 }
 
 /**
- * Anotações 01/12 (D): a ART do cadastro (do mesmo cliente) manda no número do plano — `artNumero` vira o espelho
+ * Anotações 01/12 (D): a ART do cadastro (do cliente do plano, ou a múltipla com item dele) manda no número do plano — `artNumero` vira o espelho
  * dela. `artId` ausente no body = não mexe; vazio/null = sem ART do cadastro (fica o número digitado de antes).
  */
 export async function artDoPmoc(empresaId: string, d: PmocInput): Promise<{ artId?: string | null }> {

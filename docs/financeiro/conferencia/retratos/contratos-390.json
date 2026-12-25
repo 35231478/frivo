@@ -1,0 +1,35 @@
+{
+ "blocos": [
+  "botão: Mais opções",
+  "link: Novo",
+  "título: Contratos",
+  "botão: Ajuda: Contratos",
+  "campo: Pesquisar",
+  "botão: Pesquisar",
+  "botão: Filtrar",
+  "botão: Encerrados (#) R$ #",
+  "botão: Ajuda: Encerrados",
+  "botão: Próximos do término (#) R$ #",
+  "botão: Ajuda: Próximos do término",
+  "botão: Ativos (#) R$ #",
+  "botão: Ajuda: Ativos",
+  "botão: Todos (#) R$ #",
+  "botão: Ajuda: Todos",
+  "botão: Ordenar",
+  "campo: Registros Por página # # #",
+  "botão: Anterior",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Mais ações": [
+   "Imprimir",
+   "Relatório de manutenções",
+   "Reajustes a aplicar"
+  ]
+ },
+ "cliques": {
+  "Filtrar": "janela: Filtros",
+  "Abrir o cartão": "/contratos/… + janela: Contrato CT-#"
+ },
+ "preso": []
+}

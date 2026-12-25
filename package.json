@@ -10,6 +10,7 @@
     "lint": "next lint",
     "test": "vitest run",
     "e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",
+    "conferencia": "node docs/financeiro/conferencia/robo.mjs",
     "robo": "node tests/robo/varredura.mjs --modo completo",
     "robo:rapido": "node tests/robo/varredura.mjs --modo rapido",
     "robo:seed": "vite-node --config vitest.config.ts tests/robo/seed-robo.ts && vite-node --config vitest.config.ts tests/robo/seed-registros.ts && vite-node --config vitest.config.ts tests/robo/seed-permissoes.ts && vite-node --config vitest.config.ts tests/robo/seed-tecnico.ts && vite-node --config vitest.config.ts tests/robo/seed-cenarios.ts",

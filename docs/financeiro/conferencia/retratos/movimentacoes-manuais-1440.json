@@ -1,0 +1,58 @@
+{
+ "blocos": [
+  "título: Movimentações manuais",
+  "botão: Ajuda: Movimentações manuais",
+  "link: Nova movimentação",
+  "botão: Outros jeitos de nova movimentação",
+  "campo: Pesquisar no período selecionado /",
+  "botão: Período anterior",
+  "botão: Todo o período",
+  "botão: Período seguinte",
+  "botão: Pesquisar",
+  "botão: Mais filtros",
+  "botão: Ajuda: Período",
+  "botão: Limpar filtros",
+  "botão: Entradas #",
+  "botão: Saídas #",
+  "botão: Transferências #",
+  "botão: Ajustes de custo médio #",
+  "botão: Todos #",
+  "coluna: Data",
+  "coluna: Tipo",
+  "coluna: Produto",
+  "coluna: Local",
+  "coluna: Quantidade",
+  "coluna: U.M",
+  "coluna: Custo (R$)",
+  "coluna: Observação",
+  "coluna: Ações",
+  "campo: Registros por página # # #",
+  "botão: Anterior",
+  "botão: #",
+  "botão: Próximo"
+ ],
+ "menus": {
+  "Nova movimentação": [
+   "Entrada",
+   "Saída",
+   "Transferência",
+   "Ajuste de custo médio",
+   "Ajuste de saldo"
+  ],
+  "Mais filtros": [
+   "Produto",
+   "Local"
+  ],
+  "Ações da linha": [
+   "Detalhes",
+   "Editar",
+   "Excluir"
+  ]
+ },
+ "cliques": {
+  "Linha": "janela: Detalhes da movimentação",
+  "Nova movimentação": "/estoque/movimentacoes/nova + janela: Nova movimentação"
+ },
+ "preso": [],
+ "volta": "como estava"
+}
