@@ -9,6 +9,8 @@ import { criptografar } from "@/lib/crypto";
 import { hojeDiaCivil, partesBR } from "@/lib/fuso";
 import { bancoDeTeste, URL_PG } from "../util/modulos-pg";
 
+// A régua só cobra em dia útil: o dia do teste é fixo
+await vi.hoisted(async () => (await import("../util/dia-util")).relogioEmDiaUtil());
 vi.setConfig({ testTimeout: 90_000 });
 const correio = vi.hoisted(() => ({ para: [] as string[] }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: async (m: any) => { correio.para.push(String(m.to)); return { data: { id: "x" } }; } }; } }));
