@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (25/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AZ já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349 e #2377, commit `05caef893`). Na fila: BA.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a AZ já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349 e #2377, commit `05caef893`), e depois entrou o #2384. Na fila: BA.
 
 ## Situação
 
@@ -199,10 +199,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 ### BA
 
 - **PRs, na ordem:** #2379, #2380, #2383, #2382, #2385, #2386, #2378 e #2387. Sem mudança na emissão de boleto.
-- **Fica de fora:** #2384 (importar etiquetas QR), publicado sozinho pelo dono do produto. O #2381 entra junto com o #2387, que já o traz.
+- **Já na master:** #2384 (importar etiquetas QR), publicado sozinho pelo dono do produto, commit `213c5ed63`. A master com ele já está no BA. O #2381 entra junto com o #2387, que já o traz.
 - **SQL antes do merge:** os três do BA na tabela abaixo.
 - **Conflitos:** #2382 com #2385 em três arquivos dos formulários da OS e #2385 com #2386 em `lib/execucao/acoes.ts`. Os dois lados ficaram; a assinatura vale também no formulário por tipo de OS.
-- **Acertos da soma:** o exemplo da ART em `pmoc-etapa3-ui`, as colunas novas no teste do SQL dos formulários, a empresa na consulta das respostas da atividade, o texto das respostas que faltam no app e a linha nova em telas sem dado.
+- **Acertos da soma:** o exemplo da ART em `pmoc-etapa3-ui`, o teste da etiqueta com sinal fraco, as colunas novas no teste do SQL dos formulários, a empresa na consulta das respostas da atividade, o texto das respostas que faltam no app e a linha nova em telas sem dado.
 - **Depois do deploy:** Reagendar atividades nos planos do PMOC com visita em feriado, conferir os vínculos antigos por tipo de OS e só então ligar as obrigações.
 
 ## Arquivos de SQL
