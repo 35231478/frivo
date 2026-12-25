@@ -25,7 +25,7 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { rotuloCompetencia } from "@/lib/folha/calculo";
 import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
-import { DEFINICAO, linhaDePessoa, MSG_LANCAR_SEM_PERMISSAO, podeLancar, vemMarcada, type GrupoFolha, type LinhaDaFolha } from "@/lib/folha/financeiro";
+import { DEFINICAO, linhaDePessoa, MSG_LANCAR_SEM_PERMISSAO, podeLancar, temSalarioClt, vemMarcada, type GrupoFolha, type LinhaDaFolha } from "@/lib/folha/financeiro";
 import type { TelaDaFolha } from "@/lib/folha/financeiro-server";
 import { HREF_CONFIGURAR_FOLHA } from "@/lib/folha/mes";
 import { sobraDosVales } from "@/lib/folha/vales";
@@ -209,6 +209,7 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
         {dados.mesFechado && <AvisoMesFechado mes={competencia} />}
         {!podeCriar && <Aviso data-sem-permissao>{MSG_LANCAR_SEM_PERMISSAO}</Aviso>}
         {semCategoria > 0 && <Aviso data-sem-categoria>{plural(semCategoria, "conta está", "contas estão")} sem categoria.</Aviso>}
+        {temSalarioClt(previa.linhas) && <Aviso data-sem-inss-irrf>INSS e IRRF do colaborador não entram no cálculo. Confira o líquido no contracheque.</Aviso>}
         {!dados.configGravada && !previa.linhas.some((l) => l.lancada) && (
           <Aviso tom="neutro" data-config-padrao>
             Categorias, guias e vencimentos no padrão do Frivo. Confira com o contador antes do primeiro mês.{" "}

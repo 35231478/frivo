@@ -18,6 +18,7 @@ import { diasDoMes, rotuloMes } from "@/lib/financeiro/relacao-contas";
 import type { Regime } from "@/lib/folha/calculo";
 import { proporcionalDaAdmissao } from "@/lib/folha/quem-entra";
 import { normalizarRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { ehProLabore } from "@/lib/folha/itens-fixos";
 import { descontarVales, somaDosVales, valesGerados, type ValeNoMes, type ValeVivo } from "@/lib/folha/vales";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
@@ -384,6 +385,9 @@ export function montarPrevia(p: {
 
 /** Pode nascer: a que já foi lançada, não */
 export const podeLancar = (l: LinhaDaFolha) => !l.lancada;
+/** Há salário de CLT na prévia? O INSS e o IRRF dele não são calculados, e a tela avisa. Só pró-labore não é CLT. */
+export const temSalarioClt = (linhas: readonly LinhaDaFolha[]) => linhas.some((l) => l.item === "SALARIO"
+  && cent(l.valorFolha) > l.fixos.filter((x) => ehProLabore(x.nome)).reduce((s, x) => s + cent(x.valor), 0));
 /**
  * Vem marcada: a que tem valor e nenhuma conta à mão. Com conta à mão, a pessoa decide se lança a diferença. O salário de
  * quem foi demitido no mês vem desmarcado: o acerto é pago na rescisão (D-42). O de quem foi admitido no meio do mês

@@ -84,7 +84,7 @@ FGTS e INSS seguem o sigilo da folha: o total entra, sem nome nem valor individu
 ## Limite conhecido
 
 O Frivo não calcula o INSS e o IRRF descontados do colaborador. O salário sai sem esses descontos, e a guia sai só com a
-parte da empresa. Ajuste pelo holerite na prévia: o que sai do salário soma na guia.
+parte da empresa. Com CLT na lista, a prévia avisa. Ajuste pelo contracheque na prévia: o que sai do salário soma na guia.
 
 ## A prova de fevereiro
 

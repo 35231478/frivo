@@ -17,6 +17,7 @@ describe("caminho do topo", () => {
   it("Visão de competência (texto da guardiã da linguagem, #1260) e Notas fiscais sem hífen", () => {
     expect(gerarBreadcrumb("/financeiro/competencia").map((i) => i.label)).toEqual(["Financeiro", "Visão de competência"]);
     expect(gerarBreadcrumb("/financeiro/notas-fiscais").map((i) => i.label)).toEqual(["Financeiro", "Notas fiscais"]);
+    expect(gerarBreadcrumb("/financeiro/folha-do-mes").map((i) => i.label)).toEqual(["Financeiro", "Folha do mês"]);
     expect(gerarBreadcrumb("/financeiro/notas-recebidas").at(-1)!.label).toBe("Notas de compras");
   });
 

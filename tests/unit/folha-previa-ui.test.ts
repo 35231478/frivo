@@ -152,4 +152,14 @@ describe("gerar as contas a pagar da folha", () => {
     await clicar("[data-lancar-folha]");
     expect(pedidos[0].corpo.linhas.map((l: any) => [l.chave, l.valor, l.vale])).toEqual([["SALARIO:Beto", 1500, 500], ["FGTS", 400, 0]]);
   });
+
+  it("avisa que INSS e IRRF do colaborador não entram no cálculo só quando há CLT na prévia", async () => {
+    const com = async (...fotos: any[]) => { const dados = tela(); dados.previa = montarPrevia({ competencia: "2026-02", config: configPadrao(cats, "LUCRO_PRESUMIDO"), fotos }); await montar(dados); return el("[data-sem-inss-irrf]")?.textContent ?? null; };
+    const semEncargo = (id: string, base: number, x: object) => ({ ...pessoa(id, base), encargos: [], ...x });
+    const pj = semEncargo("Pia", 4000, { regime: "PJ" }), autonomo = semEncargo("Leo", 900, { regime: "AUTONOMO" }), diarista = semEncargo("Nei", 700, { regime: "DIARISTA" });
+    const socia = semEncargo("Rosa", 0, { fixos: [{ nome: "Pró-labore", valor: 5000, categoriaId: null }] });
+    expect(await com(pj, autonomo, diarista, socia)).toBeNull();
+    expect(linha("SALARIO:Rosa")).toBeTruthy();
+    expect(await com(pj, pessoa("Caio", 3000))).toBe("INSS e IRRF do colaborador não entram no cálculo. Confira o líquido no contracheque.");
+  });
 });
