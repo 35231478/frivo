@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const texto = req.nextUrl.searchParams.get("competencia");
   const comp = texto ? lerCompetencia(texto) : await competenciaPadraoDaEmpresa(guard.session.user!.empresaId);
-  if (!comp) return NextResponse.json({ erro: "Competência inválida (use AAAA-MM)." }, { status: 400 });
+  if (!comp) return NextResponse.json({ erro: "Competência inválida. Confira o mês e o ano." }, { status: 400 });
   return NextResponse.json(await aFaturarDoMes(guard.session.user!.empresaId, comp));
 }
 
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const comp = lerCompetencia(parsed.data.competencia);
-  if (!comp) return NextResponse.json({ erro: "Competência inválida (use AAAA-MM)." }, { status: 400 });
+  if (!comp) return NextResponse.json({ erro: "Competência inválida. Confira o mês e o ano." }, { status: 400 });
   if (!parsed.data.clientes.some((c) => c.chaves.length)) return NextResponse.json({ erro: "Marque ao menos um item para faturar." }, { status: 400 });
   const resumo = await gerarFaturasDoMes({
     empresaId: user.empresaId, usuarioId: user.id, competencia: comp, selecao: parsed.data.clientes,

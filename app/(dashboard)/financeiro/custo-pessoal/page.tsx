@@ -24,7 +24,7 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 export const metadata: Metadata = { title: "Custo de pessoal" };
 
 // FIN-100: o aviso de "ferramenta de gestão" mora aqui, na (i) do título, e não numa faixa no meio da tela
-const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e horas extras, mais encargos e benefícios pelos percentuais de Encargos. Os dados vêm do cadastro do colaborador; a planilha importada preenche os mesmos campos. Os lançamentos do mês (hora extra, bônus e desconto) entram na conta de quem recebeu. Lançar, fechar o mês e gerar as contas a pagar ficam na Folha do mês. "
+const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais, horas extras, benefícios e os percentuais de Encargos. Os dados vêm do cadastro do colaborador ou da planilha importada. Lançar, fechar o mês e gerar as contas a pagar ficam na Folha do mês. "
   + `${AVISO_GESTAO} Confira os percentuais de encargos com o contador.`;
 
 /**

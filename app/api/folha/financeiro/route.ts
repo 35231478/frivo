@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "folha");
   if (guard.erro) return guard.resposta;
   const competencia = req.nextUrl.searchParams.get("competencia") ?? "";
-  if (!competenciaValida(competencia)) return NextResponse.json({ erro: "Competência inválida (use AAAA-MM)." }, { status: 400 });
+  if (!competenciaValida(competencia)) return NextResponse.json({ erro: "Competência inválida. Confira o mês e o ano." }, { status: 400 });
   const { empresaId } = guard.session.user;
   return NextResponse.json(req.nextUrl.searchParams.get("resumo") ? await lancadoDaFolha(empresaId, competencia) : await previaDaFolha(empresaId, competencia));
 }
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 const DIA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida. Confira o dia, o mês e o ano.").refine((d) => !Number.isNaN(Date.parse(d)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d, "Data inválida. Confira o dia, o mês e o ano.");
 const ID = z.string().trim().min(1).max(60).nullable();
 const corpoSchema = z.object({
-  competencia: z.string().refine(competenciaValida, "Competência inválida (use AAAA-MM)."),
+  competencia: z.string().refine(competenciaValida, "Competência inválida. Confira o mês e o ano."),
   linhas: z.array(z.object({
     chave: z.string().min(1).max(80),
     descricao: z.string().trim().min(1, "Informe a descrição.").max(200, "Descrição com até 200 caracteres."),
