@@ -400,10 +400,12 @@ export function avisosInativarModeloChecklist(preenchimentos: number): string[] 
   return [`Já foi preenchido ${vezes}: os preenchimentos continuam no histórico.`];
 }
 
-export function avisosInativarFormulario(vinculos: number): string[] {
-  if (vinculos <= 0) return [];
+export function avisosInativarFormulario(vinculos: number, tiposOs = 0): string[] {
   const qtd = pl(vinculos, "combinação", "combinações");
-  return [`Em uso em ${qtd} de equipamento e tipo de OS: sai das próximas OS; as respostas já dadas ficam.`];
+  return [
+    ...(vinculos > 0 ? [`Em uso em ${qtd} de equipamento e tipo de OS: sai das próximas OS; as respostas já dadas ficam.`] : []),
+    ...(tiposOs > 0 ? [`Vinculado a ${pl(tiposOs, "tipo", "tipos")} de OS: sai das próximas atividades; as respostas já dadas ficam.`] : []),
+  ];
 }
 
 /* ───────── Nota de compra: descartar só a importada por engano, antes de lançar ───────── */

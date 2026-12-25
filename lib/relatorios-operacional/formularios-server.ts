@@ -45,19 +45,19 @@ export async function respondidos(ctx: ContextoRelatorio, soForm: string | null 
   const lerForms = !so || so.origem === "formulario", lerChecklists = !so || so.origem !== "formulario";
   const doForm = so ? Prisma.sql`AND r.formulario_id = ${so.id}` : Prisma.empty;
   const doChecklist = !so ? Prisma.empty : so.origem === "modelo" ? Prisma.sql`AND i.modelo_id = ${so.id}` : Prisma.sql`AND i.modelo_id IS NULL AND i.tipo_equipamento_id = ${so.id}`;
-  const doDia = Prisma.sql`coalesce(a.concluida_em, a.iniciada_em, a.data_agendada, a.criado_em)`;
+  const daResposta = Prisma.sql`coalesce(r.respondido_em, a.concluida_em, a.iniciada_em, a.data_agendada, a.criado_em)`;
   const [doEquipamento, daAtividade, checklists] = await Promise.all([
     lerForms ? prisma.$queryRaw<Bruto[]>`
       SELECT r.atividade_id AS a, r.equipamento_id AS e, r.formulario_id AS f, NULL AS g, max(r.respondido_em) AS em, ${quem} AS quem
       FROM respostas_formulario_equipamento r
       WHERE r.empresa_id = ${empresaId} ${desde} ${doForm} AND ${COM_RESPOSTA}
       GROUP BY 1, 2, 3 ${ate}` : [],
-    // O formulário da atividade não guarda quem nem quando: valem o responsável e o dia da atividade
+    // Formulário da atividade: a resposta da versão anterior não guardou quem nem quando (valem o responsável e o dia da atividade)
     lerForms ? prisma.$queryRaw<Bruto[]>`
-      SELECT r.atividade_id AS a, NULL AS e, r.formulario_id AS f, NULL AS g, ${doDia} AS em, NULL AS quem
+      SELECT r.atividade_id AS a, NULL AS e, r.formulario_id AS f, NULL AS g, max(${daResposta}) AS em, (array_agg(r.respondido_por_id ORDER BY r.respondido_em DESC NULLS LAST, r.id))[1] AS quem
       FROM atividade_respostas r JOIN atividades_os a ON a.id = r.atividade_id
-      WHERE a.empresa_id = ${empresaId} ${doForm} AND ${COM_RESPOSTA} ${gte ? Prisma.sql`AND ${doDia} >= ${gte}` : Prisma.empty} ${lt ? Prisma.sql`AND ${doDia} < ${lt}` : Prisma.empty}
-      GROUP BY 1, 3, 5` : [],
+      WHERE a.empresa_id = ${empresaId} ${doForm} AND ${COM_RESPOSTA} ${gte ? Prisma.sql`AND ${daResposta} >= ${gte}` : Prisma.empty}
+      GROUP BY 1, 3 ${lt ? Prisma.sql`HAVING max(${daResposta}) < ${lt}` : Prisma.empty}` : [],
     lerChecklists ? prisma.$queryRaw<Bruto[]>`
       SELECT r.atividade_id AS a, r.equipamento_id AS e, i.modelo_id AS f, i.tipo_equipamento_id AS g, max(r.respondido_em) AS em, ${quem} AS quem
       FROM checklist_respostas r JOIN checklist_tipo_itens i ON i.id = r.item_id
@@ -65,7 +65,8 @@ export async function respondidos(ctx: ContextoRelatorio, soForm: string | null 
       GROUP BY 1, 2, 3, 4 ${ate}` : [],
   ]);
   const lidos: (Respondido & { usuario: boolean })[] = [
-    ...[...doEquipamento, ...daAtividade].map((b) => ({ form: chaveForm("formulario", b.f), atividadeId: b.a, equipamentoId: b.e, em: b.em, quem: b.quem, usuario: false })),
+    ...[...doEquipamento.map((b) => ({ ...b, usuario: false })), ...daAtividade.map((b) => ({ ...b, usuario: true }))]
+      .map((b) => ({ form: chaveForm("formulario", b.f), atividadeId: b.a, equipamentoId: b.e, em: b.em, quem: b.quem, usuario: b.usuario })),
     ...checklists.map((b) => ({ form: b.f ? chaveForm("modelo", b.f) : chaveForm("geral", b.g!), atividadeId: b.a, equipamentoId: b.e, em: b.em, quem: b.quem, usuario: true })),
   ];
   if (!lidos.length) return [];

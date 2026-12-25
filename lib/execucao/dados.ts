@@ -20,6 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { lerPorPartes } from "@/lib/ler-por-partes";
 import { comFormularios, respostasEquipamentoDaAtividade } from "@/lib/formularios/modelo-novo";
 import { vinculosDaAtividade } from "@/lib/formularios/da-atividade-server";
+import { formulariosDaAtividade, type FormularioDaAtividadeCarregado } from "@/lib/formularios/tipo-os-server";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import { SELECT_FOTOS_MINIMAS, fotosMinimasDoTipo, type FotosMinimas } from "@/lib/tecnico/fotos-minimas";
@@ -31,7 +32,7 @@ import { paraSeparavel } from "@/lib/estoque/separacao-server";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { externaDoCadastro } from "@/lib/equipamento-externa";
 import {
-  completo, faltasEquipamento, paraPendencia, verificarConclusao, textoDispensa, MSG_SEM_EQUIPAMENTO, MSG_SAIDAS_SEM_EQUIPAMENTO,
+  completo, faltasEquipamento, mensagemFaltaFormularios, paraPendencia, verificarConclusao, textoDispensa, MSG_SEM_EQUIPAMENTO, MSG_SAIDAS_SEM_EQUIPAMENTO,
   type DispensaEquipamento, type EquipamentoParaPendencia, type FaltasEquipamento, type FormularioExecucao, type ItemExecucao, type RespostaItem, type ResultadoConclusao, type StatusItem,
 } from "@/lib/execucao/pendencias";
 
@@ -177,6 +178,8 @@ export interface Execucao {
   conclusao: ResultadoConclusao;
   /** Saída da exigência de equipamento desta atividade (a tela e o app recalculam a conclusão com ela) */
   dispensaEquipamento: DispensaEquipamento | null;
+  /** Os formulários do tipo de OS, respondidos uma vez por atividade; ausente = o tipo não tem */
+  formulariosAtividade?: FormularioDaAtividadeCarregado[];
 }
 
 /**
@@ -238,7 +241,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
 
   const perfil = perfilDoTipoOs(atividade.tipoOs);
 
-  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras, lados, comAudioSituacao] = await Promise.all([
+  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras, lados, comAudioSituacao, formsAtividade] = await Promise.all([
     // Formulários, modelo único: itens e respostas do modelo novo quando a cópia foi feita; senão, das tabelas de hoje
     tipoIds.length ? itensDoChecklist(empresaId, modelos) : Promise.resolve([]),
     respostasDoChecklist(empresaId, { atividadeId }),
@@ -264,6 +267,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     // VRF e multi-split: a interna não responde o compressor, a externa não responde o filtro (lib/checklist/lado-unidade)
     ladosDosEquipamentos(empresaId, vinculos.map((v) => v.equipamento.id)),
     prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } }),
+    formulariosDaAtividade(empresaId, atividade),
   ]);
   const audios = new Set(comAudio);
   const audiosSituacao = new Set(comAudioSituacao.map((v) => v.id));
@@ -326,7 +330,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       ...(v.limpezaIniciadaEm && { limpezaIniciadaEm: v.limpezaIniciadaEm }),
     };
   });
-  const conclusao = verificarConclusao(paraConclusao, dispensaEquipamento);
+  const conclusao = verificarConclusao(paraConclusao, dispensaEquipamento, formsAtividade);
   const tipoOs = atividade.tipoOs ? {
     id: atividade.tipoOs.id, nome: atividade.tipoOs.nome, cor: atividade.tipoOs.cor, ...perfil,
     ...(atividade.tipoOs.modeloRelatorio && { modeloRelatorio: atividade.tipoOs.modeloRelatorio }),
@@ -351,6 +355,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     fotosGeraisOutras,
     conclusao,
     dispensaEquipamento,
+    ...(formsAtividade.length > 0 && { formulariosAtividade: formsAtividade }),
   };
 }
 
@@ -376,10 +381,12 @@ export async function verificarConclusaoOs(empresaId: string, osId: string): Pro
     );
     if (!dispensada) return { ok: false, mensagem: `${MSG_SEM_EQUIPAMENTO} ${MSG_SAIDAS_SEM_EQUIPAMENTO}`, pendencias: [], materiais: null };
   }
-  const pendencias = execs.filter((x) => x.conclusao.pendencias.length).map((x) => ({ atividade: x.atividade.titulo, pendencias: x.conclusao.pendencias }));
+  // A atividade sem equipamento atendido não trava a OS (outra atendeu); o formulário do tipo de OS dela, sim
+  const comFalta = execs.filter((x) => x.conclusao.pendencias.length || x.conclusao.formularios?.length);
+  const pendencias = comFalta.map((x) => ({ atividade: x.atividade.titulo, pendencias: x.conclusao.pendencias }));
   const materiais = await portaoConsumoMaterial(empresaId, osId);
   if (!pendencias.length && !materiais) return { ok: true, mensagem: null, pendencias, materiais };
-  const linhas = execs.filter((x) => x.conclusao.pendencias.length).map((x) => `Atividade “${x.atividade.titulo}”: ${x.conclusao.mensagem!.replace(/^Para concluir, falta: /, "").replace(/\.$/, "")}`);
+  const linhas = comFalta.map((x) => `Atividade “${x.atividade.titulo}”: ${(x.conclusao.semEquipamento ? mensagemFaltaFormularios(x.conclusao.formularios!, "concluir")! : x.conclusao.mensagem!).replace(/^Para concluir, falta: /, "").replace(/\.$/, "")}`);
   if (materiais) linhas.push(materiais);
   return { ok: false, mensagem: `Para concluir a OS, falta: ${linhas.join(" | ")}.`, pendencias, materiais };
 }

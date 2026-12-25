@@ -11,6 +11,7 @@
  *  - Materiais: o passo Materiais ainda a confirmar (A17); o atalho abre o passo, no próprio Concluir.
  *
  * As regras de sempre, só juntas numa folha (nada novo trava nem deixa de travar):
+ *  - o formulário do tipo de OS com resposta obrigatória faltando trava para todos, com o atalho para respondê-lo;
  *  - o atendido com pendência e o "nenhum atendido" sem justificativa travam para todos;
  *  - as fotos travam para quem não tem a permissão "Concluir sem as fotos mínimas"; quem tem vê "Concluir mesmo assim";
  *  - o a fazer só avisa: "Continuar" para todos;
@@ -38,6 +39,8 @@ export interface AntesDeConcluir {
   incompletos: number;
   /** Nenhum atendido e sem a justificativa */
   semEquipamento: boolean;
+  /** Formulários do tipo de OS com resposta obrigatória faltando; ausente = nenhum */
+  formularios?: number;
   /** A fazer, que ficam como não atendidos */
   naoAtendidos: number;
   /** Salas atendidas sem as fotos mínimas */
@@ -48,10 +51,10 @@ export interface AntesDeConcluir {
 }
 
 /** A folha abre? Só o material a confirmar não abre (o passo Materiais já está no Concluir) */
-export const pedeFolhaAntes = (a: AntesDeConcluir) => a.incompletos > 0 || a.semEquipamento || a.naoAtendidos > 0 || a.fotos > 0;
+export const pedeFolhaAntes = (a: AntesDeConcluir) => a.incompletos > 0 || a.semEquipamento || !!a.formularios || a.naoAtendidos > 0 || a.fotos > 0;
 
 /** O que segura a conclusão para quem está com o aparelho (sem saída na folha) */
-export const travaAntes = (a: AntesDeConcluir) => a.incompletos > 0 || a.semEquipamento || (a.fotos > 0 && !a.podePularFotos);
+export const travaAntes = (a: AntesDeConcluir) => a.incompletos > 0 || a.semEquipamento || !!a.formularios || (a.fotos > 0 && !a.podePularFotos);
 
 /**
  * O botão de seguir da folha: "Concluir mesmo assim" (fotos faltando, com a permissão), "Continuar" (só o aviso dos
@@ -64,7 +67,7 @@ export function seguirDaFolha(a: AntesDeConcluir): "mesmo-assim" | "continuar" |
 }
 
 /** "Tirar as fotos" (g2-38) é o botão principal quando só as fotos travam (sem a permissão) */
-export const soFotosTravam = (a: AntesDeConcluir) => a.fotos > 0 && !a.podePularFotos && !a.incompletos && !a.semEquipamento;
+export const soFotosTravam = (a: AntesDeConcluir) => a.fotos > 0 && !a.podePularFotos && !a.incompletos && !a.semEquipamento && !a.formularios;
 
 export const TITULO_ANTES_DE_CONCLUIR = "Antes de concluir";
 /** g2-40: o título da trava (antes, "Ainda não dá para concluir:" em vermelho) */

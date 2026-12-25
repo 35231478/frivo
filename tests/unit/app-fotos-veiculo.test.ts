@@ -103,7 +103,7 @@ describe("regras puras", () => {
 
 describe("a op na fila: não trava nada e não espera nada", () => {
   it("as listas exatas", () => {
-    expect([...NAO_ESPERAM].sort()).toEqual(["comentario", "fotosVeiculo"]);
+    expect([...NAO_ESPERAM].sort()).toEqual(["comentario", "formularioAtividade", "fotosVeiculo"]);
     expect(NAO_TRAVAM.has("fotosVeiculo")).toBe(true);
     expect(travaAtividade({ estado: "erro", tipo: "fotosVeiculo" })).toBe(false);
     expect(esperaRecusada("fotosVeiculo")).toBe(false);

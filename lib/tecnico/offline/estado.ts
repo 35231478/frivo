@@ -5,6 +5,7 @@
  * falta para concluir é calculado com as regras da trava (lib/execucao/pendencias).
  */
 import { variosLocais } from "@/lib/listagem/em-lotes";
+import { comRespostas, faltamParaIniciar } from "@/lib/tecnico/formularios-atividade";
 import { completo, faltasEquipamento, paraPendencia, verificarConclusao, type StatusItem } from "@/lib/execucao/pendencias";
 import { apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
@@ -84,7 +85,7 @@ export function recalcular(x: ExecucaoTela): ExecucaoTela {
     const faltas = faltasEquipamento(entradas[i]);
     return { ...e, faltas, completo: completo(faltas) };
   }), x.atividade.tipoOs, x.atividade.status);
-  return { ...x, equipamentos, conclusao: verificarConclusao(entradas, x.dispensaEquipamento ?? null) };
+  return { ...x, equipamentos, conclusao: verificarConclusao(entradas, x.dispensaEquipamento ?? null, x.formulariosAtividade) };
 }
 
 /**
@@ -176,7 +177,9 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       const avisos = aplicarToque(x.avisos, op.dados.evento, horaDoToque(op));
       // Primeira vez no app (23/12): chegar já começa a atividade, como no servidor. Sem sinal ela seguia "A fazer", e o
       // menu não tinha o Pausar: com o cliente ausente, não havia o que fazer
-      const comeca = op.dados.evento === "CHEGOU" && op.estado !== "erro" && x.atividade.status === "AGENDADA" && !x.naoConcluida && !x.bloqueada && !r.cartao?.aguardandoPedido;
+      const comeca = op.dados.evento === "CHEGOU" && op.estado !== "erro" && x.atividade.status === "AGENDADA" && !x.naoConcluida && !x.bloqueada && !r.cartao?.aguardandoPedido
+        // O formulário do tipo de OS obrigatório ao iniciar: a chegada vale, e a atividade começa quando ele é respondido
+        && !faltamParaIniciar(x).length;
       const atividade = comeca ? { ...x.atividade, status: "EM_ANDAMENTO" } : x.atividade;
       return avisos === x.avisos && !comeca ? x : { ...x, avisos, atividade };
     }
@@ -295,6 +298,9 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
         const feito = e.feito || !!((nova.resposta ?? "").trim() || nova.arquivoUrl);
         return { ...e, feito, formulario: { ...e.formulario, respostas: { ...e.formulario.respostas, [op.dados.campoId]: nova } } };
       });
+
+    case "formularioAtividade":
+      return comRespostas(x, [op]);
 
     case "vincular": {
       const novos = op.equipamentoIds

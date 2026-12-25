@@ -3730,6 +3730,8 @@ model FormularioVinculo {
   alvo                AlvoVinculoFormulario
   tipoOsId            String?               @map("tipo_os_id")
   tipoEquipamentoId   String?               @map("tipo_equipamento_id")
+  /// Só no alvo TIPO_OS: a atividade não começa sem ele
+  obrigatorioIniciar  Boolean               @default(false) @map("obrigatorio_iniciar")
   obrigatorioConcluir Boolean               @default(false) @map("obrigatorio_concluir")
   obrigatorioImpedir  Boolean               @default(false) @map("obrigatorio_impedir")
   criadoEm            DateTime              @default(now()) @map("criado_em")
@@ -4402,6 +4404,9 @@ model AtividadeResposta {
   formularioId String  @map("formulario_id")
   resposta     String? @db.Text
   arquivoUrl   String? @db.Text
+  /// Quando e quem (usuário) respondeu; vazios nas respostas antigas
+  respondidoEm    DateTime? @map("respondido_em")
+  respondidoPorId String?   @map("respondido_por_id")
 
   atividade  AtividadeOs        @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
   campo      FormularioCampo    @relation(fields: [campoId], references: [id])

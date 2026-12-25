@@ -5,8 +5,8 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 type Params = { params: Promise<{ id: string }> };
 
 /**
- * Histórico de respostas deste formulário, agrupado por sessão (atividade + equipamento):
- * qual OS respondeu, qual equipamento, data e técnico. Ordenado do mais recente.
+ * Histórico de respostas deste formulário, agrupado por sessão (atividade + equipamento; no formulário do tipo de OS,
+ * só a atividade): qual OS respondeu, qual equipamento, data e técnico. Ordenado do mais recente.
  */
 export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("configuracoes", "visualizar");
@@ -45,6 +45,21 @@ export async function GET(_: NextRequest, { params }: Params) {
       equipamentoNome: r.equipamento.nome ?? "—",
       tecnicoNome: r.respondidoPor?.nome ?? null,
       respondidoEm: r.respondidoEm,
+    });
+  }
+
+  // Vinculado ao tipo de OS: uma vez por atividade. A resposta da versão anterior não guardou a data (vale a da atividade)
+  const daAtividade = await prisma.atividadeResposta.findMany({
+    where: { formularioId: id, atividade: { empresaId } }, orderBy: { respondidoEm: { sort: "desc", nulls: "last" } },
+    select: { atividadeId: true, respondidoEm: true, respondidoPorId: true, atividade: { select: { titulo: true, concluidaEm: true, criadoEm: true, ordemServico: { select: { id: true, numero: true } } } } },
+  });
+  const quemIds = [...new Set(daAtividade.flatMap((r) => r.respondidoPorId ?? []))];
+  const nomes = new Map(quemIds.length ? (await prisma.usuario.findMany({ where: { id: { in: quemIds }, empresaId }, select: { id: true, nome: true } })).map((u) => [u.id, u.nome]) : []);
+  for (const r of daAtividade) {
+    if (sessoes.has(r.atividadeId)) continue;
+    sessoes.set(r.atividadeId, {
+      ordemId: r.atividade.ordemServico.id, ordemNumero: r.atividade.ordemServico.numero, equipamentoNome: r.atividade.titulo,
+      tecnicoNome: (r.respondidoPorId && nomes.get(r.respondidoPorId)) || null, respondidoEm: r.respondidoEm ?? r.atividade.concluidaEm ?? r.atividade.criadoEm,
     });
   }
 

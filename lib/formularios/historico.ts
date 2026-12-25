@@ -66,3 +66,19 @@ export function mudancaDoVinculo(antes: VinculoHistorico | null, depois: Vinculo
   if (a.every((x, i) => x === d[i])) return null;
   return { acao: "vinculo_alterado", descricao: `alterou o vínculo do tipo de equipamento ${depois.tipoEquipamento}`, antes: a, depois: d };
 }
+
+export interface VinculoTipoOsHistorico { tipoOs: string; obrigatorioIniciar: boolean; obrigatorioConcluir: boolean; obrigatorioImpedir: boolean }
+const linhasDoVinculoTipoOs = (v: VinculoTipoOsHistorico) => [
+  `Tipo de OS: ${v.tipoOs}`, `Obrigatório ao iniciar: ${simNao(v.obrigatorioIniciar)}`,
+  `Obrigatório ao concluir: ${simNao(v.obrigatorioConcluir)}`, `Obrigatório ao impedir: ${simNao(v.obrigatorioImpedir)}`,
+];
+
+/** O vínculo do formulário com o tipo de OS (uma vez por atividade) */
+export function mudancaDoVinculoTipoOs(antes: VinculoTipoOsHistorico | null, depois: VinculoTipoOsHistorico | null): EntradaHistorico | null {
+  if (!antes && depois) return { acao: "vinculo_incluido", descricao: `vinculou o tipo de OS ${depois.tipoOs}`, antes: null, depois: linhasDoVinculoTipoOs(depois) };
+  if (antes && !depois) return { acao: "vinculo_excluido", descricao: `desvinculou o tipo de OS ${antes.tipoOs}`, antes: linhasDoVinculoTipoOs(antes), depois: null };
+  if (!antes || !depois) return null;
+  const a = linhasDoVinculoTipoOs(antes), d = linhasDoVinculoTipoOs(depois);
+  if (a.every((x, i) => x === d[i])) return null;
+  return { acao: "vinculo_alterado", descricao: `alterou o vínculo do tipo de OS ${depois.tipoOs}`, antes: a, depois: d };
+}

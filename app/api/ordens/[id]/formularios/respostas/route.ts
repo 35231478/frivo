@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { lerChave } from "@/lib/os/ficha/formularios-field";
 import { MAX_OBSERVACAO, MAX_RESPOSTA } from "@/lib/os/ficha/formularios-editar";
 import { atorDaSessao, carregarContexto } from "@/lib/execucao/contexto";
-import { responderFormulario, responderItem } from "@/lib/execucao/acoes";
+import { responderFormulario, responderFormularioDaAtividade, responderItem } from "@/lib/execucao/acoes";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -22,7 +22,7 @@ const corpoSchema = z.object({ chave: z.string().min(1).max(200), respostas: z.a
 
 /**
  * OS igual ao Field: PUT { chave, respostas } — o Salvar da aba Formulários. Corrige as respostas de um formulário da
- * OS pelas mesmas ações da execução (checklist do equipamento e formulário do equipamento): atividade aberta, só o que
+ * OS pelas mesmas ações da execução (checklist e formulário do equipamento, formulário do tipo de OS): atividade aberta, só o que
  * veio muda, a ocorrência do PMOC e o ΔT acompanham. Fica no histórico da OS.
  * A recusa no meio não desfaz as anteriores: a resposta diz qual pergunta parou e quantas já ficaram salvas.
  */
@@ -35,9 +35,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) return NextResponse.json({ erro: corpo.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const chave = lerChave(corpo.data.chave);
-  if (!chave || !chave.equipamentoId) return NextResponse.json({ erro: "Este formulário não pode ser editado aqui." }, { status: 400 });
-  // A atividade é desta OS e desta empresa, está aberta e o equipamento é dela (a chave vem do cliente)
-  const ctx = await carregarContexto(atorDaSessao(guard.session), chave.atividadeId, { osId: id, equipamentoId: chave.equipamentoId, canal: "escritorio" });
+  if (!chave) return NextResponse.json({ erro: "Este formulário não pode ser editado aqui." }, { status: 400 });
+  // A atividade é desta OS e desta empresa, está aberta e o equipamento, quando há, é dela (a chave vem do cliente)
+  const ctx = await carregarContexto(atorDaSessao(guard.session), chave.atividadeId, { osId: id, ...(chave.equipamentoId && { equipamentoId: chave.equipamentoId }), canal: "escritorio" });
   if (!ctx.ok) return NextResponse.json({ erro: ctx.erro }, { status: ctx.status });
 
   let salvas = 0;
@@ -46,7 +46,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const { id: perguntaId, status, valor, observacao, resposta, arquivoUrl } = r;
     const g = chave.origem === "checklist"
       ? await responderItem(ctx, perguntaId, { status, valor, observacao })
-      : await responderFormulario(ctx, { formularioId: chave.formularioId!, campoId: perguntaId, resposta, arquivoUrl });
+      : await (chave.equipamentoId ? responderFormulario : responderFormularioDaAtividade)(ctx, { formularioId: chave.formularioId!, campoId: perguntaId, resposta, arquivoUrl });
     if (!g.ok) { falhou = { status: g.status, erro: g.erro, pergunta: perguntaId }; break; }
     salvas++;
   }

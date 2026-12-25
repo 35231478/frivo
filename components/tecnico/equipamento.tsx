@@ -704,7 +704,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         {/* g3-15: sem o título "Checklist" solto (a aba "Checklist e medições" já diz). Direção A: cada seção é um cartão
             que abre e fecha, com o marcador (vazio = falta, verde com o check = resolvida) e a contagem */}
         <section className="space-y-2" data-secao="checklist">
-          {!e.itens.length && <p className="text-sm text-ink-muted" data-sem-checklist>Sem checklist para este tipo.</p>}
+          {!e.itens.length && !x.formulariosAtividade?.length && <p className="text-sm text-ink-muted" data-sem-checklist>Sem checklist para este tipo.</p>}
           {secoes.map((sc) => {
             const aberta = abertas.has(sc.chave);
             return (

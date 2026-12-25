@@ -8,7 +8,7 @@ import type { Prisma } from "@prisma/client";
  * equipamentos) apenas quando ela muda. null = a atividade não existe ou está fora do escopo de quem pergunta.
  */
 export async function marcaDaAtividade(empresaId: string, atividadeId: string, filtro: Prisma.AtividadeOsWhereInput = {}): Promise<string | null> {
-  const [a, respostas, fotos, materiais, pausas, formularios, adicionais] = await Promise.all([
+  const [a, respostas, fotos, materiais, pausas, formularios, adicionais, daAtividade] = await Promise.all([
     prisma.atividadeOs.findFirst({
       where: { id: atividadeId, empresaId, ...filtro },
       select: {
@@ -22,7 +22,8 @@ export async function marcaDaAtividade(empresaId: string, atividadeId: string, f
     prisma.atividadePausa.findMany({ where: { atividadeId }, orderBy: { inicio: "asc" }, select: { id: true, fim: true } }),
     prisma.respostaFormularioEquipamento.count({ where: { atividadeId } }),
     prisma.servicoAdicional.count({ where: { atividadeId } }),
+    prisma.atividadeResposta.aggregate({ where: { atividadeId }, _count: true, _max: { respondidoEm: true } }),
   ]);
   if (!a) return null;
-  return createHash("sha1").update(JSON.stringify([a, respostas, fotos, materiais, pausas, formularios, adicionais])).digest("hex").slice(0, 16);
+  return createHash("sha1").update(JSON.stringify([a, respostas, fotos, materiais, pausas, formularios, adicionais, daAtividade])).digest("hex").slice(0, 16);
 }

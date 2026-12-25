@@ -12,13 +12,14 @@ import { SeletorEquipamentos } from "@/components/os/seletor-equipamentos";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { EquipamentoExecucaoCard, type AcoesEquipamento, type CampoTela, type EquipamentoTela } from "@/components/os/execucao-equipamento";
+import { FormulariosDaAtividade, type FormularioAtividadeNaTela } from "@/components/os/formularios-atividade";
 import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import { variosLocais } from "@/lib/listagem/em-lotes";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
 import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } from "@/components/retornos/concluir-com-retorno";
 import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
 import type { ProximaManutencao } from "@/lib/retornos/regras";
-import { completo, faltasEquipamento, paraPendencia, textoFaltas, verificarConclusao, type DispensaEquipamento, type ResultadoConclusao, type StatusItem } from "@/lib/execucao/pendencias";
+import { MSG_SEM_EQUIPAMENTO, completo, faltasEquipamento, paraPendencia, textoFaltaFormulario, textoFaltas, verificarConclusao, type DispensaEquipamento, type ResultadoConclusao, type StatusItem } from "@/lib/execucao/pendencias";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Props {
@@ -37,6 +38,8 @@ interface ExecucaoTela {
   conclusao: ResultadoConclusao;
   /** Saída da exigência de equipamento (tipo, recorrente, justificada); ausente em retratos antigos */
   dispensaEquipamento?: DispensaEquipamento | null;
+  /** Os formulários do tipo de OS (uma vez por atividade); ausente = o tipo não tem */
+  formulariosAtividade?: FormularioAtividadeNaTela[];
 }
 /** `servidor`: recusa do servidor (fica até a próxima tentativa); senão é a conferência da tela, que some quando tudo fica respondido */
 type Pendencias = { erro: string; pendencias?: { equipamentoId: string; titulo: string }[]; servidor: boolean };
@@ -50,7 +53,7 @@ function recalcular(x: ExecucaoTela): ExecucaoTela {
     const faltas = faltasEquipamento(paraPendencia(e));
     return { ...e, faltas, completo: completo(faltas) };
   });
-  return { ...x, equipamentos, conclusao: verificarConclusao(equipamentos.map((e) => paraPendencia(e, comLocal)), x.dispensaEquipamento ?? null) };
+  return { ...x, equipamentos, conclusao: verificarConclusao(equipamentos.map((e) => paraPendencia(e, comLocal)), x.dispensaEquipamento ?? null, x.formulariosAtividade) };
 }
 
 /**
@@ -186,6 +189,14 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
     };
   }
 
+  /** A resposta do formulário do tipo de OS (sem equipamento) */
+  async function responderFormulario(formularioId: string, campoId: string, valor: { resposta?: string | null; arquivoUrl?: string | null }) {
+    const d = await enviar(`${base}/execucao/formulario`, { method: "PUT", body: JSON.stringify({ formularioId, campoId, ...valor }) });
+    if (d) setExec((x) => (x ? recalcular({
+      ...x, formulariosAtividade: x.formulariosAtividade?.map((f) => (f.id === formularioId ? { ...f, respostas: { ...f.respostas, [campoId]: { resposta: d.resposta, arquivoUrl: d.arquivoUrl } } } : f)),
+    }) : x));
+  }
+
   async function processarScan(valor: string) {
     const d = await enviar(`${base}/scan`, { method: "POST", body: JSON.stringify({ valor }) });
     if (!d) return;
@@ -297,11 +308,13 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
               <p className="text-sm font-semibold text-ink">{resumo!.atendidos} de {resumo!.total} equipamento{resumo!.total === 1 ? "" : "s"} atendido{resumo!.atendidos === 1 ? "" : "s"}</p>
               <p className="text-xs text-ink-muted">
                 {exec.conclusao.ok && exec.conclusao.dispensa ? <span data-dispensa-equipamento={exec.conclusao.dispensa.motivo}>{exec.conclusao.dispensa.texto}</span>
-                  : exec.conclusao.ok ? "Tudo respondido: pronto para concluir." : exec.conclusao.semEquipamento ? "Nenhum equipamento atendido ainda." : `${exec.conclusao.pendencias.length} com pendência.`}
+                  : exec.conclusao.ok ? "Tudo respondido: pronto para concluir." : exec.conclusao.semEquipamento ? "Nenhum equipamento atendido ainda." : exec.conclusao.pendencias.length ? `${exec.conclusao.pendencias.length} com pendência.` : "Falta responder o formulário."}
               </p>
             </div>
             {exec.conclusao.ok ? <CircleCheck className="w-6 h-6 text-success-600 shrink-0" /> : <ClipboardCheck className="w-6 h-6 text-ink-subtle shrink-0" />}
           </div>
+
+          <FormulariosDaAtividade formularios={exec.formulariosAtividade} somenteLeitura={somenteLeitura} onSalvar={(f, c, v) => void responderFormulario(f, c, v)} />
 
           {exec.equipamentos.length === 0 ? (
             <PrimeiraVez icone={HardDrive} frase="Nenhum equipamento nesta atividade."
@@ -309,7 +322,7 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
           ) : (
             <div className="space-y-3">
               {exec.equipamentos.slice(0, lotes.mostrados).map((e) => (
-                <EquipamentoExecucaoCard key={e.equipamento.id} e={e} comLocal={comLocal} somenteLeitura={somenteLeitura}
+                <EquipamentoExecucaoCard key={e.equipamento.id} e={e} comLocal={comLocal} formularioNaAtividade={!!exec.formulariosAtividade?.length} somenteLeitura={somenteLeitura}
                   aberto={abertos.has(e.equipamento.id)}
                   onAlternar={() => setAbertos((a) => { const n = new Set(a); if (n.has(e.equipamento.id)) n.delete(e.equipamento.id); else n.add(e.equipamento.id); return n; })}
                   acoes={acoesDe(e)} />
@@ -321,9 +334,14 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
           {pendencias && (pendencias.servidor || !exec.conclusao.ok) && (
             <div role="alert" className="mt-4 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto rounded-card px-4 py-3 text-sm space-y-2" data-pendencias>
               <p className="font-semibold flex items-center gap-2"><AlertCircle className="w-4 h-4" /> Falta para concluir</p>
+              {!!exec.conclusao.formularios?.length && (
+                <ul className="space-y-1.5 list-disc pl-5" data-pendencias-formulario>
+                  {exec.conclusao.formularios.map((f) => <li key={f.formularioId} className="first-letter:uppercase">{textoFaltaFormulario(f)}.</li>)}
+                </ul>
+              )}
               {exec.conclusao.semEquipamento ? (
                 <>
-                  <p>{exec.conclusao.mensagem}</p>
+                  <p>{exec.conclusao.formularios?.length ? MSG_SEM_EQUIPAMENTO : exec.conclusao.mensagem}</p>
                   <ConcluirSemEquipamento osId={osId} atividadeId={atividadeId}
                     onConcluido={async () => { setPendencias(null); setMensagem({ tipo: "ok", texto: "Atividade concluída sem equipamento." }); await carregar(); }} />
                 </>

@@ -136,11 +136,14 @@ describe("CF-02: Formulários sem o 'Tipo de OS vinculado'", () => {
     expect("tipoOsId" in put.corpo).toBe(false);
     // sem vínculo ainda: o vínculo por tipo de equipamento é feito na própria aba Vínculos (Formulários, passo 4)
     respostas["GET /api/formularios/f1/vinculos"] = { status: 200, corpo: [] };
+    respostas["GET /api/formularios/f1/tipos-os"] = { status: 200, corpo: [] };
     respostas["GET /api/tipos-equipamento"] = { status: 200, corpo: [] };
     respostas["GET /api/tipos-os"] = { status: 200, corpo: [] };
     await clicar($("[data-formulario='f1'] [data-abrir-formulario]"));
     const g2 = gaveta()!;
     await clicar([...g2.querySelectorAll("nav button")].find((b) => txt(b) === "Vínculos") as HTMLElement);
+    expect(txt($("[data-sem-vinculos]", g2))).toBe("Nenhum tipo de OS vinculado.");
+    await clicar($("[data-chip-vinculos='TIPO_EQUIPAMENTO']", g2));
     expect(txt($("[data-sem-vinculos]", g2))).toBe("Nenhum tipo de equipamento vinculado.");
     expect(txt($("[data-vincular-tipo]", g2))).toBe("Vincular tipo");
   });

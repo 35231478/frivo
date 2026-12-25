@@ -11,6 +11,9 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const form = await prisma.formularioTemplate.findFirst({ where: { id, empresaId }, select: { id: true } });
   if (!form) return NextResponse.json({ erro: "Formulário não encontrado. Atualize a página." }, { status: 404 });
-  const vinculos = await prisma.formTypeMapping.count({ where: { empresaId, formularioTemplateId: id } });
-  return NextResponse.json({ bloqueio: null, avisos: avisosInativarFormulario(vinculos) });
+  const [vinculos, tiposOs] = await Promise.all([
+    prisma.formTypeMapping.count({ where: { empresaId, formularioTemplateId: id } }),
+    prisma.formularioVinculo.count({ where: { empresaId, formularioId: id, alvo: "TIPO_OS" } }),
+  ]);
+  return NextResponse.json({ bloqueio: null, avisos: avisosInativarFormulario(vinculos, tiposOs) });
 }

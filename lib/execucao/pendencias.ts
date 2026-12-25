@@ -8,6 +8,8 @@
  *    em áudio) — o adm precisa ver o problema;
  *  - e, se o tipo tem formulário obrigatório para concluir (tipo de OS × tipo de equipamento), todos
  *    os campos ativos dele preenchidos — POR EQUIPAMENTO, contando o valor (não só a linha gravada).
+ *  - o formulário vinculado ao TIPO DE OS (uma vez por atividade, sem equipamento), quando obrigatório ao iniciar ou ao
+ *    concluir: vale também na atividade que dispensa equipamento.
  * Equipamento vinculado e NÃO atendido não trava: sai como "não atendido" no relatório.
  *
  * Saídas da exigência de equipamento (os ATENDIDOS continuam exigindo o checklist completo):
@@ -60,6 +62,10 @@ export interface FormularioExecucao {
   campos: CampoExecucao[];
   respostas: Record<string, { resposta: string | null; arquivoUrl: string | null }>;
 }
+/** O formulário do tipo de OS: respondido uma vez por atividade, sem equipamento */
+export interface FormularioDaAtividade extends FormularioExecucao { obrigatorioIniciar: boolean; obrigatorioImpedir: boolean }
+export interface FaltaFormulario { formularioId: string; nome: string; campos: string[] }
+export type MomentoFormulario = "iniciar" | "concluir" | "impedir";
 export interface EquipamentoParaPendencia {
   equipamentoId: string;
   titulo: string;
@@ -109,6 +115,26 @@ export function respondido(it: Pick<ItemExecucao, "tipoResposta">, r: RespostaIt
   return it.tipoResposta === "MEDICAO" ? r.valor !== null && Number.isFinite(r.valor) : !!r.status;
 }
 
+/** As perguntas obrigatórias ainda sem resposta: só as que estão à vista (a condicional escondida não conta) */
+const camposEmFalta = (form: Pick<FormularioExecucao, "campos" | "respostas">) => camposVisiveis(form.campos, form.respostas)
+  .filter((c) => c.ativo && c.obrigatorio !== false && !preenchido(form.respostas[c.id]?.resposta) && !preenchido(form.respostas[c.id]?.arquivoUrl)).map((c) => c.label);
+
+/** O obrigatório ao iniciar também trava a conclusão: a atividade começada de outro jeito não termina sem ele */
+const cobrado = (f: FormularioDaAtividade, quando: MomentoFormulario) =>
+  quando === "iniciar" ? f.obrigatorioIniciar : quando === "impedir" ? f.obrigatorioImpedir : f.obrigatorioConcluir || f.obrigatorioIniciar;
+
+/** Os formulários do tipo de OS com pergunta obrigatória sem resposta, no momento perguntado */
+export function faltasDosFormularios(forms: readonly FormularioDaAtividade[] | null | undefined, quando: MomentoFormulario): FaltaFormulario[] {
+  return (forms ?? []).filter((f) => cobrado(f, quando))
+    .map((f) => ({ formularioId: f.id, nome: f.nome, campos: camposEmFalta(f) })).filter((f) => f.campos.length > 0);
+}
+
+/** "formulário “Laudo”: “Pressão”, “Foto”" */
+export const textoFaltaFormulario = (f: Pick<FaltaFormulario, "nome" | "campos">) => `formulário “${f.nome}”: ${listaCurta(f.campos)}`;
+const INICIO_DA_FALTA: Record<MomentoFormulario, string> = { iniciar: "Para iniciar, falta", concluir: "Para concluir, falta", impedir: "Para encerrar sem concluir, falta" };
+export const mensagemFaltaFormularios = (l: readonly FaltaFormulario[], quando: MomentoFormulario): string | null =>
+  l.length ? `${INICIO_DA_FALTA[quando]}: ${l.map(textoFaltaFormulario).join(" | ")}.` : null;
+
 /** O que falta neste equipamento (vazio = completo). */
 export function faltasEquipamento(e: EquipamentoParaPendencia): FaltasEquipamento {
   const f: FaltasEquipamento = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
@@ -125,9 +151,7 @@ export function faltasEquipamento(e: EquipamentoParaPendencia): FaltasEquipament
   }
   const form = e.formulario;
   if (form?.obrigatorioConcluir) {
-    // Só as obrigatórias que estão à vista (a condicional escondida não conta)
-    const campos = camposVisiveis(form.campos, form.respostas)
-      .filter((c) => c.ativo && c.obrigatorio !== false && !preenchido(form.respostas[c.id]?.resposta) && !preenchido(form.respostas[c.id]?.arquivoUrl)).map((c) => c.label);
+    const campos = camposEmFalta(form);
     if (campos.length) f.formulario = { nome: form.nome, campos };
   }
   if (e.situacao) f.situacao = [...e.situacao];
@@ -153,6 +177,8 @@ export interface ResultadoConclusao {
   atendidos: number;
   naoAtendidos: number;
   mensagem: string | null;
+  /** Os formulários do tipo de OS que faltam (sem equipamento); ausente = nenhum */
+  formularios?: FaltaFormulario[];
 }
 
 /** Lista curta: até 3 nomes entre aspas e "mais N". */
@@ -192,9 +218,20 @@ export const PENDENCIAS_NO_AVISO = 4;
 
 /**
  * Pode concluir? Se não, o que falta — por equipamento, com mensagem pronta. `dispensa`: a atividade
- * tem saída da exigência de equipamento (tipo, recorrente ou justificada).
+ * tem saída da exigência de equipamento (tipo, recorrente ou justificada). `formularios`: os do tipo de OS.
  */
-export function verificarConclusao(equipamentos: EquipamentoParaPendencia[], dispensa: DispensaEquipamento | null = null): ResultadoConclusao {
+export function verificarConclusao(equipamentos: EquipamentoParaPendencia[], dispensa: DispensaEquipamento | null = null, formularios?: readonly FormularioDaAtividade[] | null): ResultadoConclusao {
+  const r = conclusaoDosEquipamentos(equipamentos, dispensa);
+  const faltam = faltasDosFormularios(formularios, "concluir");
+  if (!faltam.length) return r;
+  const daVisita = mensagemFaltaFormularios(faltam, "concluir")!;
+  const mensagem = !r.mensagem ? daVisita
+    : r.semEquipamento ? `${r.mensagem} Falta também: ${faltam.map(textoFaltaFormulario).join(" | ")}.`
+      : r.mensagem.replace(/\.$/, "") + ` | ${faltam.map(textoFaltaFormulario).join(" | ")}.`;
+  return { ...r, ok: false, formularios: faltam, mensagem };
+}
+
+function conclusaoDosEquipamentos(equipamentos: EquipamentoParaPendencia[], dispensa: DispensaEquipamento | null): ResultadoConclusao {
   const atendidos = equipamentos.filter((e) => e.feito);
   const naoAtendidos = equipamentos.length - atendidos.length;
   if (!atendidos.length) {

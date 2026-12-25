@@ -7,6 +7,7 @@
  *                            discreto (C1, auditoria 05/12: a mesma ordem da linha do Meu dia)
  *   dia futuro ............. nenhum botão: o texto "Agendada para sex, 12 dez" (N4, decisão do Edione)
  *   pausada ................ "Retomar"
+ *   formulário do tipo de OS obrigatório ao iniciar, sem resposta .. "Responder formulário"
  *   fotos sem equipamento .. "Conferir N fotos" (concluir espera a conferência)
  *   equipamento a fazer .... "Próximo equipamento"
  *   nada a fazer ........... "Concluir"
@@ -27,6 +28,8 @@ export type AcaoOs =
   | { tipo: "agendada"; dia: string }
   | { tipo: "aguardando-pedido" }
   | { tipo: "retomar" }
+  /** O formulário do tipo de OS obrigatório ao iniciar: a atividade começa depois dele */
+  | { tipo: "formulario"; formularioId: string }
   | { tipo: "conferir"; fotos: number }
   | { tipo: "proximo"; equipamentoId: string }
   | { tipo: "concluir"; pronto: boolean }
@@ -68,6 +71,8 @@ export interface EntradaAcaoOs {
   diaFuturo?: string | null;
   /** O acesso não grava (sem OS › Editar nem OS › Concluir): `usuario.podeGravar` falso */
   somenteConsulta?: boolean;
+  /** O formulário do tipo de OS que falta para começar (lib/tecnico/formularios-atividade) */
+  formularioParaIniciar?: string | null;
   /** Assinatura do Frivo em atraso e a OS ainda não começou */
   inicioBloqueado?: boolean;
 }
@@ -83,6 +88,7 @@ export function acaoPrincipalDaOs(e: EntradaAcaoOs): AcaoOs {
     return e.avisarCliente && !e.aCaminho ? { tipo: "cheguei", aCaminho: true } : { tipo: "cheguei" };
   }
   if (e.pausada) return { tipo: "retomar" };
+  if (e.formularioParaIniciar) return { tipo: "formulario", formularioId: e.formularioParaIniciar };
   if (e.aConferir > 0) return { tipo: "conferir", fotos: e.aConferir };
   if (e.proximoEquipamento) return e.aba && e.aba !== "equipamentos" ? { tipo: "nenhuma" } : { tipo: "proximo", equipamentoId: e.proximoEquipamento };
   return { tipo: "concluir", pronto: e.podeConcluir };

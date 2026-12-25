@@ -78,7 +78,9 @@ export function situacaoEquipamento(e: EquipamentoTela): { rotulo: string; class
  * foto e a observação que cada item pede), as fotos DELE, a observação e o formulário do tipo. Cada
  * toque grava na hora, só aquele campo.
  */
-export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteLeitura, comLocal = false }: {
+export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteLeitura, comLocal = false, formularioNaAtividade = false }: {
+  /** O tipo de OS tem formulário próprio, respondido na atividade: o equipamento sem checklist não pede para cadastrar um */
+  formularioNaAtividade?: boolean;
   /** A OS atende mais de um local: o cartão diz qual */
   comLocal?: boolean;
   e: EquipamentoTela; aberto: boolean; onAlternar: () => void; acoes: AcoesEquipamento; somenteLeitura: boolean;
@@ -123,7 +125,7 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
           )}
 
           {/* ── Checklist do tipo ── */}
-          <div>
+          {(e.itens.length > 0 || !formularioNaAtividade) && <div>
             <p className="text-xs font-semibold text-ink-muted uppercase mb-2">Checklist{eq.tipo ? ` — ${eq.tipo.nome}` : ""}</p>
             {/* G4: 17 itens não precisam de 17 cliques — igual ao app do técnico */}
             {!somenteLeitura && e.itens.some((i) => i.ativo && i.tipoResposta === "OK_ATENCAO_NA" && !e.respostas[i.id]?.status) && (
@@ -212,7 +214,7 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
                 })}
               </ol>
             )}
-          </div>
+          </div>}
 
           {/* ── Fotos e observação DESTE equipamento ── */}
           <div>

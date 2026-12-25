@@ -50,6 +50,8 @@ export interface FormularioDaOs {
   /** "chk:<atividade>:<equipamento>", "feq:<atividade>:<equipamento>:<formulário>" ou "fat:<atividade>:<formulário>" */
   chave: string;
   origem: OrigemFormulario;
+  /** O formulário vinculado ao tipo de OS (respondido uma vez por atividade): aparece e se responde aqui, também sem resposta */
+  doTipoOs?: true;
   /** O nome do formulário ("Checklist do equipamento" no checklist) — o filtro "Tipo de formulário" usa este */
   tipo: string;
   /** O que aparece em destaque no cartão: o equipamento, ou o nome do formulário da atividade */

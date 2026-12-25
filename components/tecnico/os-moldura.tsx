@@ -1,5 +1,7 @@
 "use client";
 
+import { ROTULO_RESPONDER_FORMULARIO } from "@/lib/tecnico/formularios-atividade";
+
 /**
  * A MOLDURA da tela da OS no app do técnico: o topo enxuto, a faixa de aviso (uma só), o rodapé com UM botão
  * principal (muda conforme o momento) e o menu "Mais opções". O corpo (equipamentos, materiais, fotos, extras)
@@ -474,6 +476,8 @@ function BotaoPrincipal({ acao, tocando, proximo, onAcao }: { acao: AcaoOs; toca
       return <button type="button" disabled data-acao-principal="aguardando-pedido" className={cn(BOTAO, "bg-surface-linha text-ink-muted")}><Hourglass className="w-6 h-6" aria-hidden /> Aguardando pedido</button>;
     case "retomar":
       return <button type="button" onClick={() => onAcao("retomar")} disabled={tocando} data-retomar data-acao-principal="retomar" className={cn(BOTAO, "bg-primary-600 text-white active:bg-primary-700")}><PlayCircle className="w-6 h-6" aria-hidden /> Retomar</button>;
+    case "formulario":
+      return <button type="button" onClick={() => onAcao("formulario")} data-responder-formulario={acao.formularioId} data-acao-principal="formulario" className={cn(BOTAO, "bg-primary-600 text-white active:bg-primary-700")}>{ROTULO_RESPONDER_FORMULARIO}</button>;
     case "conferir":
       // A18: o âmbar é só do prazo — conferir as fotos é a ação da vez, na cor das ações
       return <button type="button" onClick={() => onAcao("conferir")} data-conferir-fotos data-acao-principal="conferir" className={cn(BOTAO, "bg-primary-600 text-white active:bg-primary-700")} aria-label={`${rotuloConferir(acao.fotos)}: fotos a identificar`}><Images className="w-6 h-6" aria-hidden /> {rotuloConferir(acao.fotos)}</button>;

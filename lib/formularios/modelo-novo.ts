@@ -22,8 +22,9 @@ export const idLegado = (prefixo: "fl" | "fc" | "fv" | "fp" | "fr", origem: stri
 
 /** A cópia já rodou para esta empresa? */
 export async function modeloNovoAtivo(empresaId: string, db: Db = prisma): Promise<boolean> {
-  // um vínculo, ou algo copiado (a empresa pode ter apagado todos os vínculos depois da cópia)
-  if (await db.formularioVinculo.findFirst({ where: { empresaId }, select: { id: true } })) return true;
+  // um vínculo, ou algo copiado (a empresa pode ter apagado todos os vínculos depois da cópia). O vínculo por tipo de OS
+  // criado na tela existe só em formulario_vinculos, com ou sem a cópia: ele não prova nada (o copiado tem id "fv…")
+  if (await db.formularioVinculo.findFirst({ where: { empresaId, OR: [{ alvo: { not: "TIPO_OS" } }, { id: { startsWith: "fv" } }] }, select: { id: true } })) return true;
   if (await db.formularioTemplate.findFirst({ where: { empresaId, origemLegado: { not: null } }, select: { id: true } })) return true;
   return !!(await db.formularioPreenchimento.findFirst({ where: { empresaId, origemLegado: { not: null } }, select: { id: true } }));
 }
@@ -141,6 +142,34 @@ export async function espelharResposta(db: Db, empresaId: string, r: {
   });
 }
 
+/** Uma resposta gravada em atividade_respostas (formulário do tipo de OS, sem equipamento) → a mesma no modelo novo */
+export async function espelharRespostaDaAtividade(db: Db, empresaId: string, r: {
+  id: string; atividadeId: string; formularioId: string; campoId: string; resposta: string | null; arquivoUrl: string | null;
+  respondidoEm: Date; usuarioId: string | null;
+}) {
+  if (!(await modeloNovoAtivo(empresaId, db))) return;
+  const origemP = `formulario_atividade:${r.atividadeId}:${r.formularioId}`;
+  const fp = idLegado("fp", origemP);
+  await db.formularioPreenchimento.upsert({
+    where: { id: fp },
+    create: { id: fp, empresaId, formularioId: r.formularioId, atividadeId: r.atividadeId, origemLegado: origemP, criadoEm: r.respondidoEm, concluidoEm: r.respondidoEm },
+    update: { concluidoEm: r.respondidoEm },
+  });
+  const campo = await db.formularioCampo.findFirst({ where: { id: r.campoId, formulario: { empresaId } }, select: { label: true } });
+  const origemR = `formulario_atividade_resposta:${r.id}`;
+  const fr = idLegado("fr", origemR);
+  const dados = {
+    valor: r.resposta, arquivos: r.arquivoUrl ? [{ url: r.arquivoUrl }] : Prisma.DbNull,
+    textoPergunta: campo?.label ?? null, respondidoEm: r.respondidoEm, ...(r.usuarioId && { respondidoPorId: r.usuarioId }),
+  };
+  // pela pergunta, e não pelo id: a resposta apagada e respondida de novo tem outro id e a mesma pergunta
+  await db.formularioResposta.upsert({
+    where: { preenchimentoId_campoId: { preenchimentoId: fp, campoId: r.campoId } },
+    create: { id: fr, preenchimentoId: fp, campoId: r.campoId, origemLegado: origemR, ...dados },
+    update: dados,
+  });
+}
+
 /**
  * Depois de gravar respostas de formulário numa atividade (responder, desvincular equipamento): refaz no modelo novo
  * os preenchimentos dos formulários configuráveis dessa atividade a partir das tabelas antigas, com os ids da cópia.
@@ -178,19 +207,22 @@ export async function espelharRespostasDaAtividade(db: Db, empresaId: string, at
   }
   const daAtividade = await db.atividadeResposta.findMany({
     where: { atividadeId, formulario: { empresaId } },
-    select: { id: true, formularioId: true, campoId: true, resposta: true, arquivoUrl: true, campo: { select: { label: true } } },
+    select: { id: true, formularioId: true, campoId: true, resposta: true, arquivoUrl: true, respondidoEm: true, respondidoPorId: true, campo: { select: { label: true } } },
   });
   const porForm = new Map<string, typeof daAtividade>();
   for (const r of daAtividade) porForm.set(r.formularioId, [...(porForm.get(r.formularioId) ?? []), r]);
   for (const [formularioId, rs] of porForm) {
     const origem = `formulario_atividade:${atividadeId}:${formularioId}`;
+    const datas = rs.flatMap((r) => (r.respondidoEm ? [r.respondidoEm.getTime()] : []));
     await db.formularioPreenchimento.create({
       data: {
         id: idLegado("fp", origem), empresaId, formularioId, atividadeId, origemLegado: origem,
+        ...(datas.length > 0 && { concluidoEm: new Date(Math.max(...datas)), criadoEm: new Date(Math.min(...datas)) }),
         respostas: {
           create: rs.map((r) => ({
             id: idLegado("fr", `formulario_atividade_resposta:${r.id}`), campoId: r.campoId, valor: r.resposta,
             arquivos: r.arquivoUrl ? [{ url: r.arquivoUrl }] : Prisma.DbNull, textoPergunta: r.campo.label,
+            ...(r.respondidoEm && { respondidoEm: r.respondidoEm }), ...(r.respondidoPorId && { respondidoPorId: r.respondidoPorId }),
             origemLegado: `formulario_atividade_resposta:${r.id}`,
           })),
         },

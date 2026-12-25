@@ -8,6 +8,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync, type EstadoSync } from "@/lib/tecnico/offline/motor";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { iniciaAtividade } from "@/lib/tecnico/offline/trava";
+import { comRespostas, faltamParaIniciar } from "@/lib/tecnico/formularios-atividade";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO, marcarAvisado, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
@@ -202,7 +203,7 @@ export type Vista =
   /** A29: `a` = a atividade de onde o chat foi aberto (a OS dela já vem escolhida no seletor) */
   /** P-09: `daOs` = aberto pelo "Comentários" da OS ou do equipamento: já filtrado na OS, e o voltar volta para lá */
   | { ver: "chat"; c?: ChaveConversa; a?: string; daOs?: boolean }
-  | { ver: "os"; a: string; e?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ cam?: boolean;
+  | { ver: "os"; a: string; e?: string | null; /** O formulário do tipo de OS aberto */ f?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ cam?: boolean;
       /** QR lido no Meu dia: equipamento da unidade que o técnico pode incluir nesta atividade (pergunta antes) */ inc?: string | null;
       /** Concluiu o último equipamento: a OS abre já na confirmação da conclusão */ fim?: boolean;
       /** Acabou de chegar: a OS segue para o primeiro equipamento a fazer */ primeiro?: boolean;
@@ -220,7 +221,7 @@ export function lerVista(search: string): Vista {
   const q = new URLSearchParams(search);
   const ver = q.get("ver");
   const a = q.get("a");
-  if (ver === "os" && a) return { ver: "os", a, e: q.get("e"), ...(q.get("cam") === "1" && { cam: true }), ...(q.get("inc") && { inc: q.get("inc") }), ...(q.get("fim") === "1" && { fim: true }), ...(q.get("primeiro") === "1" && { primeiro: true }), ...(q.get("fotos") === "1" && { fotos: true }), ...(q.get("fotos") === "camera" && { fotos: "camera" as const }) };
+  if (ver === "os" && a) return { ver: "os", a, e: q.get("e"), ...(q.get("f") && { f: q.get("f") }), ...(q.get("cam") === "1" && { cam: true }), ...(q.get("inc") && { inc: q.get("inc") }), ...(q.get("fim") === "1" && { fim: true }), ...(q.get("primeiro") === "1" && { primeiro: true }), ...(q.get("fotos") === "1" && { fotos: true }), ...(q.get("fotos") === "camera" && { fotos: "camera" as const }) };
   const qr = q.get("q");
   if (ver === "equipamento" && qr) return { ver: "equipamento", q: qr };
   const sec = q.get("sec");
@@ -237,7 +238,7 @@ export function lerVista(search: string): Vista {
 
 export function urlDaVista(v: Vista): string {
   if (v.ver === "dia") return "/tecnico";
-  if (v.ver === "os") return `/tecnico?ver=os&a=${encodeURIComponent(v.a)}${v.e ? `&e=${encodeURIComponent(v.e)}` : ""}${v.cam ? "&cam=1" : ""}${v.inc ? `&inc=${encodeURIComponent(v.inc)}` : ""}${v.fim ? "&fim=1" : ""}${v.primeiro ? "&primeiro=1" : ""}${v.fotos ? `&fotos=${v.fotos === "camera" ? "camera" : "1"}` : ""}`;
+  if (v.ver === "os") return `/tecnico?ver=os&a=${encodeURIComponent(v.a)}${v.e ? `&e=${encodeURIComponent(v.e)}` : ""}${v.f ? `&f=${encodeURIComponent(v.f)}` : ""}${v.cam ? "&cam=1" : ""}${v.inc ? `&inc=${encodeURIComponent(v.inc)}` : ""}${v.fim ? "&fim=1" : ""}${v.primeiro ? "&primeiro=1" : ""}${v.fotos ? `&fotos=${v.fotos === "camera" ? "camera" : "1"}` : ""}`;
   if (v.ver === "equipamento") return `/tecnico?ver=equipamento&q=${encodeURIComponent(v.q)}`;
   if (v.ver === "perfil" && v.sec) return `/tecnico?ver=perfil&sec=${v.sec}`;
   if (v.ver === "levar") return `/tecnico?ver=levar${v.dia ? `&dia=${v.dia}` : ""}`;
@@ -452,18 +453,25 @@ export function useAtividade(atividadeId: string) {
 
   const tela = useMemo(() => (retrato ? estadoDaAtividade(retrato, fila) : null), [retrato, fila]);
   const iniciou = useRef(false);
+  /** As respostas do formulário da atividade já pedidas nesta tela (duas seguidas, antes de ela redesenhar, contam as duas) */
+  const respostasDaVisita = useRef<NovaOperacao[]>([]);
   // Saiu de "Agendada" (o início já vale): a marca volta ao zero, para uma eventual reabertura
   useEffect(() => { if (tela && tela.atividade.status !== "AGENDADA") iniciou.current = false; }, [tela]);
 
   /** Grava (na fila do aparelho). A 1ª gravação numa atividade agendada também a marca como iniciada. */
   const registrar = useCallback(async (ops: NovaOperacao[]) => {
     if (!motor) return;
+    // Formulário obrigatório ao iniciar: enquanto falta resposta, a atividade não começa; na última, o início vai atrás dela
+    // (da foto basta saber que existe: a imagem não fica repetida na memória)
+    respostasDaVisita.current.push(...ops.flatMap((o) => (o.tipo === "formularioAtividade" ? [{ ...o, dados: { ...o.dados, ...(o.dados.arquivoUrl && { arquivoUrl: "x" }) } }] : [])));
+    const segura = !!tela && faltamParaIniciar(comRespostas(tela, respostasDaVisita.current)).length > 0;
+    const soFormulario = ops.length > 0 && ops.every((o) => o.tipo === "formularioAtividade");
     // "A caminho" / "Cheguei" e o chat não começam o atendimento: só as gravações da execução marcam o início (D3)
-    const iniciar = tela?.atividade.status === "AGENDADA" && !fila.some((o) => o.tipo === "iniciar") && !ops.some((o) => o.tipo === "iniciar")
+    const iniciar = !(soFormulario && segura) && tela?.atividade.status === "AGENDADA" && !fila.some((o) => o.tipo === "iniciar") && !ops.some((o) => o.tipo === "iniciar")
       && iniciaAtividade(ops) && !iniciou.current;
     // Duas gravações seguidas, antes de a tela redesenhar, não marcam o início duas vezes
     if (iniciar) iniciou.current = true;
-    const todas: NovaOperacao[] = iniciar ? [{ tipo: "iniciar", atividadeId }, ...ops] : ops;
+    const todas: NovaOperacao[] = !iniciar ? ops : soFormulario ? [...ops, { tipo: "iniciar", atividadeId }] : [{ tipo: "iniciar", atividadeId }, ...ops];
     let feitas: OperacaoFila[];
     try {
       feitas = await motor.registrar(todas);
@@ -475,7 +483,7 @@ export function useAtividade(atividadeId: string) {
       throw marcarAvisado(e);
     }
     setFila((f) => [...f, ...feitas]);
-  }, [motor, tela?.atividade.status, fila, atividadeId]);
+  }, [motor, tela, fila, atividadeId]);
 
   const aEnviar = fila.filter((o) => o.estado !== "enviada").length;
   /** O escritório passou a OS para outro técnico com ela aberta aqui */
