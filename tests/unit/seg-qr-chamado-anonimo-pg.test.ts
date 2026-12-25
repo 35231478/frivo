@@ -19,6 +19,14 @@ const RAIZ = path.resolve(__dirname, "../..");
 const sessaoPortal = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => sessaoPortal.atual) }));
 
+// Os avisos de depois da resposta (push do chamado novo) precisam terminar antes de o fim do teste apagar o schema: apagar o
+// schema com um aviso ainda no banco dá deadlock no PostgreSQL (o mesmo de seg-qr-limites-pg)
+const depoisDaResposta = vi.hoisted(() => [] as Promise<unknown>[]);
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: (fn: () => Promise<unknown>) => { depoisDaResposta.push(fn()); },
+}));
+
 vi.setConfig({ testTimeout: 60_000 });
 
 describe.skipIf(!URL_PG)("SEG-13: chamado anônimo do QR não é atribuído a um contato real (PostgreSQL real)", () => {
@@ -43,6 +51,7 @@ describe.skipIf(!URL_PG)("SEG-13: chamado anônimo do QR não é atribuído a um
   }, 240_000);
 
   afterAll(async () => {
+    await Promise.allSettled(depoisDaResposta);
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma?.$disconnect();
   });

@@ -8,7 +8,9 @@ describe("listas do financeiro e de Clientes", () => {
   it("receber e pagar com os mesmos nomes no menu Ações (o Cancelar do pagar fica: decisão do Edione, linha 33)", () => {
     const receber = ler("components/financeiro/conta-receber-acoes.tsx"), pagar = ler("components/financeiro/conta-pagar-acoes.tsx");
     for (const nome of ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento"]) for (const t of [receber, pagar]) expect(t).toContain(nome);
-    expect(receber).toContain('"Excluir parcela" : "Excluir lançamento"');
+    // A parcela tira o lançamento parcelado inteiro, nos dois lados
+    expect(receber).toContain('rotulo="Excluir lançamento"');
+    for (const t of [receber, pagar]) expect(t).toContain("Excluir lançamento parcelado");
     expect(receber).not.toMatch(/: "(Editar|Ver detalhes|Excluir)"\}/);
   });
   it("Conciliar da barra com o mesmo desenho de Editar, Desvincular e Arquivar", () => {

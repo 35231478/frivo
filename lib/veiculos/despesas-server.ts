@@ -9,6 +9,7 @@
  *
  * Nada apaga conta: documento removido ou sem valor deixa a conta como está (o Financeiro cancela, se for o caso).
  */
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -167,7 +168,7 @@ async function lancarDocumento(
 export async function contasDaFicha(empresaId: string, ids: (string | null)[]) {
   const validos = ids.filter((i): i is string => !!i);
   if (!validos.length) return {};
-  const contas = await prisma.contaPagar.findMany({ where: { empresaId, id: { in: validos } }, select: { id: true, numero: true, status: true, categoriaId: true, _count: { select: { rateios: true } } } });
+  const contas = await prisma.contaPagar.findMany({ where: { empresaId, id: { in: validos }, ...SEM_DESPESA_EXCLUIDA }, select: { id: true, numero: true, status: true, categoriaId: true, _count: { select: { rateios: true } } } });
   // Rateada, a categoria está em cada linha do rateio
   return Object.fromEntries(contas.map((c) => [c.id, { numero: c.numero, status: c.status as string, semCategoria: !c.categoriaId && !c._count.rateios }]));
 }

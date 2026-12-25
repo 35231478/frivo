@@ -21,10 +21,10 @@ export const MSG_JUSTIFICAR_SEM_SINAL = "Serviço sem equipamento (visita técni
 export function textoSemEquipamentoNoApp(s: SituacaoSemEquipamento): { oQueFazer: string; saida: string } {
   const n = s.naoAtendidos;
   const oQueFazer = n > 0
-    ? `${n === 1 ? "O equipamento desta OS ainda não foi atendido" : `Os ${n} equipamentos desta OS ainda não foram atendidos`}: abra ${n === 1 ? "o equipamento" : "um deles"} e responda o checklist.`
+    ? `${n === 1 ? "O equipamento desta OS ainda não foi atendido" : `Os ${n} equipamentos desta OS ainda não foram atendidos`}: abra ${n === 1 ? "o equipamento" : "um deles"} e preencha o que falta.`
     : !s.temEquipamentos
       ? "Esta OS precisa de um equipamento atendido para concluir."
-      : `Para concluir, vincule pelo menos 1 equipamento e responda o checklist dele: ${s.temQr ? "leia o QR Code ou escolha na lista" : "escolha na lista"} do local.`;
+      : `Para concluir, vincule pelo menos 1 equipamento: ${s.temQr ? "leia o QR Code ou escolha na lista" : "escolha na lista"} do local.`;
   const saida = !s.podeJustificar
     ? "Serviço sem equipamento (visita técnica, vistoria)? Fale com o escritório: ele libera a conclusão."
     : MSG_JUSTIFICAR_SEM_SINAL;

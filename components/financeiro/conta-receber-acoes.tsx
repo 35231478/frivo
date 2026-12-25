@@ -26,6 +26,7 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
+import { ExcluirParcelado } from "@/components/financeiro/excluir-parcelado";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import {
@@ -149,7 +150,7 @@ export interface ContaAcoes {
   rateio?: LinhaRateioView[] | null;
 }
 export type Categoria = { id: string; nome: string; cor: string; ativo: boolean };
-type Modais = null | "cobrar" | "whatsapp" | "email" | "receber" | "parcelar" | "editar" | "cancelar" | "excluir" | "boletoEmitir" | "boletoConfig" | "boletoEmitido"
+type Modais = null | "cobrar" | "whatsapp" | "email" | "receber" | "parcelar" | "editar" | "cancelar" | "excluir" | "excluirLancamento" | "boletoEmitir" | "boletoConfig" | "boletoEmitido"
   | "perda" | "reverterPerda" | "estornar" | "renegociar" | "desfazerReneg";
 
 /** Enviar cobrança apagado: o cliente não tem por onde receber */
@@ -181,12 +182,14 @@ export type AcaoContaReceber = Exclude<Modais, null>;
  * "Detalhe do lançamento" (Ações da linha, rodapé, Outras ações) chamam os MESMOS modais. `abrir` abre o modal da
  * ação; `modais` vai na árvore de quem usa. As regras são as do servidor (lib/financeiro/conta-receber-gestao).
  */
-export function useAcoesContaReceber({ conta, categorias = [], onAlterada, painel, onPainel, blocosInformar }: {
+export function useAcoesContaReceber({ conta, categorias = [], onAlterada, onExcluida, painel, onPainel, blocosInformar }: {
   /** O lançamento e o rateio no "Informar recebimento" (detalhe/blocos-informar): quem monta é o detalhe */
   blocosInformar?: { antes: ReactNode; depois: ReactNode };
   conta: ContaAcoes; categorias?: Categoria[];
   /** Uma ação mudou a conta (o painel relê) */
   onAlterada?: () => void;
+  /** A conta foi excluída (o painel fecha) */
+  onExcluida?: () => void;
   /**
    * PR B: o nível empilhado por cima do detalhe ("Informar recebimento"), quando quem usa guarda no endereço
    * (`?painel=receber`). Sem ele, o hook guarda sozinho (sem endereço) e mostra o mesmo painel.
@@ -229,6 +232,11 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   }, [informando, encargosPadrao]);
   // Uma ação gravou. A perda marcada (ou revertida) de dentro do Editar fecha o Editar junto: volta ao detalhe
   const pronto = () => { fechar(); if (ctlPainel.atual === "editar") ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); };
+  // Excluída, a conta não tem mais detalhe: o painel fecha (a linha da lista só atualiza)
+  const excluida = () => {
+    if (!onExcluida) { pronto(); return; }
+    fechar(); onExcluida(); depoisDoVoltar(() => router.refresh());
+  };
   const ehParcela = !!conta.lancamentoId;
 
   const regra = { ...conta, notas: conta.notas ?? [], boletoPedidoSituacao: conta.pedidoBoleto?.situacao ?? null };
@@ -428,7 +436,10 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
         <CancelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
       <Modal aberto={modal === "excluir"} onFechar={fechar} titulo={`Excluir ${conta.numero}`} tamanho="sm">
-        <ExcluirConta conta={conta} onPronto={pronto} onCancelar={fechar} />
+        <ExcluirConta conta={conta} onPronto={excluida} onCancelar={fechar} />
+      </Modal>
+      <Modal aberto={modal === "excluirLancamento"} onFechar={fechar} titulo={`Excluir lançamento${conta.lancamentoNumero || !ehParcela ? ` ${conta.lancamentoNumero ?? conta.numero}` : " parcelado"}`} folha>
+        <ExcluirParcelado lado="receber" contaId={conta.lancamentoId ?? conta.id} inteiro onPronto={excluida} onCancelar={fechar} />
       </Modal>
       {/* Marcar perda: do menu (Voltar fecha) ou de dentro do "Editar" (Voltar retorna ao Editar); reverter, do Editar */}
       {/* Marcar e reverter perda abrem também de dentro do Editar: no corpo da página, ficam por cima do painel dele */}
@@ -478,7 +489,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
   onPainel?: (p: PainelEmpilhado) => void;
 }) {
   const { abrir, reabrir, abrirBoleto, baixarPdfBoleto, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
-  const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
+  const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoRecibo, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
   // O perfil somente leitura (Contador): só o que consulta (o PDF do boleto já emitido, os detalhes e o recibo)
   const { somenteLeitura } = usePermissoes();
 
@@ -526,7 +537,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               )}
               {/* A cópia abre a Nova receita preenchida (a mesma do Extrato); a parcela copia o lançamento dela */}
               <ItemMenu icone={Copy} href={`/financeiro/contas-receber/nova?clonar=${conta.id}`} onClick={f} id="clonar-lancamento">Clonar lançamento</ItemMenu>
-              <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir lançamento"}</ItemMenu>
+              <ItemExcluir f={f} regras={regras} abrir={abrir} rotulo="Excluir lançamento" />
               {!quitada && conta.status !== "PARCELADO" && (
                 <ItemMenu icone={Handshake} onClick={() => { f(); abrir("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>
               )}
@@ -545,6 +556,13 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
       {modais}
     </>
   );
+}
+
+/** O Excluir do menu da linha e do detalhe. Na parcela, sai o lançamento parcelado inteiro (a janela mostra as parcelas e o que impede) */
+export function ItemExcluir({ f, regras, abrir, rotulo }: { f: () => void; regras: RegrasContaReceber; abrir: (a: AcaoContaReceber) => void; rotulo: string }) {
+  // A renegociação se desfaz: o item fica apagado, dizendo isso
+  if (regras.ehParcela && !regras.podeDesfazer) return <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluirLancamento"); }} perigo id="excluir-lancamento">Excluir lançamento parcelado</ItemMenu>;
+  return <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!regras.naoExcluir} motivo={regras.naoExcluir} perigo id="excluir">{rotulo}</ItemMenu>;
 }
 
 /** Como no Conta Azul, "Download do boleto" fica no menu, apagado enquanto não há boleto */

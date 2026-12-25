@@ -3,6 +3,7 @@
  * "Encontramos" da tela e a lista do Pesquisar lançamento. Só leitura, só da empresa. Conta de folha fica de fora para quem
  * não tem a permissão Folha (e do Encontramos, sempre: documento de fora não é folha).
  */
+import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { STATUS_PAGAR_ABERTA, STATUS_RECEBER_ABERTA } from "@/lib/financeiro/conciliacao-server";
@@ -128,7 +129,7 @@ export async function parecidos(empresaId: string, p: {
     const { semFolha } = await condicoesDaFolha(empresaId);
     const cs = await prisma.contaPagar.findMany({
       where: {
-        empresaId, AND: [semFolha],
+        empresaId, AND: [semFolha, SEM_DESPESA_EXCLUIDA],
         OR: [
           ...(ids.length ? [{ id: { in: ids } }] : []),
           ...(porValor ? [{

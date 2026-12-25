@@ -44,7 +44,7 @@ import { LinkSePode } from "@/components/ui/link-se-pode";
 
 const ROT = ROTULOS_LANCAMENTO.despesa;
 /** A regra do dinheiro, no ⓘ do valor (era o ⓘ da ficha antiga) */
-const AJUDA = "Pagamento parcial deixa a conta em aberto pelo que falta. Conta lançada não se apaga: cancelar deixa no histórico; com pagamento, estorne antes.";
+const AJUDA = "Pagamento parcial deixa a conta em aberto pelo que falta. Conta lançada não se apaga: cancelar ou excluir deixa no histórico; com pagamento, estorne antes.";
 const ABERTAS = new Set(["PENDENTE", "PAGO_PARCIAL", "VENCIDO"]);
 const forma = (f: string | null | undefined) => (f ? LABELS_FORMA_PAGAMENTO[f] ?? f : "—");
 const data = (d: string | null | undefined) => (d ? formatarData(d) : "—");
@@ -127,7 +127,7 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
   const controle = painel !== undefined && onAbrirPainel && onFecharPainel ? { atual: painel, abrir: onAbrirPainel, fechar: onFecharPainel } : undefined;
   const lancamento = d ? dadosDoLancamento(d, podeEditar) : null;
   const acoes = useAcoesContaPagar({
-    conta: conta ?? CONTA_VAZIA, contaPadraoId: d?.contaPadraoId, painel: controle, onAlterada: alterada,
+    conta: conta ?? CONTA_VAZIA, contaPadraoId: d?.contaPadraoId, painel: controle, onAlterada: alterada, onExcluida: () => { onFechar(); onAlterada?.(); },
     blocosInformar: lancamento ? {
       antes: <InformacoesDoLancamento d={lancamento} onGravado={() => { alterada(); router.refresh(); }} />,
       depois: <RateioDoLancamento d={lancamento} />,
