@@ -199,14 +199,14 @@ function Tela({ dados, periodo, contaPadraoId }: Props) {
             <>
               <TabelaPro tela={TELA} barra={ativa ? barra() : null} cabecalhoPreso colunasNoCabecalho colunas={colunas} linhas={linhas} />
               {marcadas.length > 0 && <div className="border-b border-surface-border px-4 py-2 md:hidden">{barra(true)}</div>}
-              <LugarBarraCartoes tela={TELA} className="md:hidden" />
+              {dados.contas.length > 0 && <LugarBarraCartoes tela={TELA} className="md:hidden" />}
               <ul className="divide-y divide-surface-border md:hidden" data-cartoes-folha>
                 {vePessoas.map((p) => (
-                  <Cartao key={p.id} marca={ativa ? caixa(contaDe(p.linha)) : undefined} nome={p.nome} valor={p.aPagar} situacao={p.situacao} onAbrir={() => setPessoaId(p.id)} acoes={contaDe(p.linha) && acoes(contaDe(p.linha)!)}
+                  <Cartao key={p.id} marca={ativa && dados.contas.length ? caixa(contaDe(p.linha)) : undefined} nome={p.nome} valor={p.aPagar} situacao={p.situacao} onAbrir={() => setPessoaId(p.id)} acoes={contaDe(p.linha) && acoes(contaDe(p.linha)!)}
                     detalhe={p.semDados ? "Sem dados de folha" : [`Salário ${formatarMoeda(p.salario)}`, p.extras > 0 && `extras ${formatarMoeda(p.extras)}`, p.descontos > 0 && `descontos ${formatarMoeda(p.descontos)}`, p.vales > 0 && `adiantamentos ${formatarMoeda(p.vales)}`].filter(Boolean).join(" · ")} />
                 ))}
                 {veOutras.map((o) => (
-                  <Cartao key={o.linha.chave} marca={ativa ? caixa(contaDe(o.linha)) : undefined} nome={nomeDaConta(o)} valor={o.aPagar} situacao={o.situacao} detalhe={detalheDaConta(o)}
+                  <Cartao key={o.linha.chave} marca={ativa && dados.contas.length ? caixa(contaDe(o.linha)) : undefined} nome={nomeDaConta(o)} valor={o.aPagar} situacao={o.situacao} detalhe={detalheDaConta(o)}
                     onAbrir={contaDe(o.linha) && (() => abrir(o.linha.lancada!.id))} acoes={contaDe(o.linha) && acoes(contaDe(o.linha)!)} />
                 ))}
               </ul>

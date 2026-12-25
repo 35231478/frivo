@@ -95,7 +95,7 @@ export function PessoaNoMes({ pessoa: p, competencia, aberto, podeVale, aoVale, 
                 <li key={b.item} className="flex items-center gap-3 py-1.5 text-sm">
                   <span className="min-w-0 flex-1 text-ink">{b.rotulo}</span>
                   {aberto ? (
-                    <Select value={b.pagoEm} disabled={enviando} aria-label={`${b.rotulo}: pago em, neste mês`} className="w-44" data-pago-em={b.item}
+                    <Select value={b.pagoEm} disabled={enviando} aria-label={`${b.rotulo}: pago em, neste mês`} className="w-28 sm:w-44" data-pago-em={b.item}
                       onChange={(e) => ajustar({ tipo: "PAGO_EM", referencia: b.item, pagoEm: e.target.value as PagoEm })}>
                       {PAGO_EM.map((x) => <option key={x} value={x}>{ROTULO_PAGO_EM[x]}</option>)}
                     </Select>
