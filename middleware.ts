@@ -25,6 +25,7 @@ const rotasPublicas = [
   "/login",
   "/sessao-encerrada", // limpa o cookie de uma sessão que o servidor já não aceita
   "/definir-senha",    // convite de usuário e "esqueci a senha" (link assinado, uso único)
+  "/confirmar-email",  // a pessoa confirma o novo e-mail de login (link com token, uso único)
   "/esqueci-senha",    // pede o link de nova senha (resposta sempre genérica)
   "/api/auth",        // endpoints internos do Auth.js
   "/api/webhooks",    // webhooks externos (ex.: Banco Inter)

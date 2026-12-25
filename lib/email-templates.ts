@@ -21,7 +21,7 @@ export const VARIAVEIS_DISPONIVEIS = [
   "link_boleto", "linha_digitavel", "link_documento", "link_orcamento",
   "empresa_nome", "empresa_telefone", "empresa_email", "empresa_site",
   "mes_referencia", "data_aprovacao",
-  "usuario_nome", "link_definir_senha", "validade_convite", "validade_link",
+  "usuario_nome", "link_definir_senha", "validade_convite", "validade_link", "link_confirmar_email",
   "fornecedor_nome", "numero_pedido", "prazo_necessario", "link_pedido",
   "colaborador_nome", "cargo_nome", "link_admissao", "codigo",
   "quantidade_colaboradores",
@@ -193,6 +193,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "RECUPERACAO_SENHA", nome: "Recuperação de senha", assunto: "Criar nova senha · {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido de nova senha de acesso ao sistema de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Quem não fez o pedido pode ignorar este e-mail: a senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
+  // Troca do e-mail de login (Configurações › Usuários): vai ao NOVO e-mail; o login só muda depois da confirmação
+  { tipo: "TROCA_EMAIL_LOGIN", nome: "Confirmação do novo e-mail de login", assunto: "Confirmar o novo e-mail de acesso · {{empresa_nome}}",
+    corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido para usar este e-mail no acesso ao sistema de <strong>{{empresa_nome}}</strong>. Confirme pelo botão abaixo. A senha continua a mesma.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Até a confirmação, o acesso continua com o e-mail anterior. Quem não esperava este pedido pode ignorar este e-mail.</p>`,
+    botaoLabel: "Confirmar e-mail", botaoVar: "link_confirmar_email" },
   // Varredura EML-06: "Esqueci a senha" do PORTAL DO CLIENTE (o contato do cliente não usa "o sistema")
   { tipo: "PORTAL_RECUPERACAO_SENHA", nome: "Nova senha do portal do cliente", assunto: "Nova senha do portal do cliente · {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido de nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Quem não fez o pedido pode ignorar este e-mail: a senha atual continua valendo.</p>`,
@@ -239,7 +243,7 @@ export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATUR
  * gravado como inativo vale como ativo (lib/relatorio-envio/modelo › modeloAtual). O texto continua editável.
  */
 export const MODELOS_DE_ACESSO: ReadonlySet<string> = new Set([
-  "CONVITE_USUARIO", "RECUPERACAO_SENHA", "PORTAL_CONVITE", "PORTAL_RECUPERACAO_SENHA", "ADMISSAO_CONVITE", "ADMISSAO_CODIGO",
+  "CONVITE_USUARIO", "RECUPERACAO_SENHA", "TROCA_EMAIL_LOGIN", "PORTAL_CONVITE", "PORTAL_RECUPERACAO_SENHA", "ADMISSAO_CONVITE", "ADMISSAO_CODIGO",
 ]);
 export const MSG_MODELO_DE_ACESSO = "Modelo de acesso (senha, convite ou código): fica sempre ativo.";
 

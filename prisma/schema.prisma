@@ -712,6 +712,7 @@ model Empresa {
 
   /// Convite de acesso por e-mail (link de uso único)
   convitesAcesso ConviteAcesso[]
+  trocasEmailLogin       TrocaEmailLogin[]
 
   whatsappVinculos      WhatsappVinculo[]
   whatsappModelos       WhatsappModelo[]
@@ -1613,6 +1614,9 @@ model Usuario {
   /// Convite de acesso por e-mail (link de uso único): os deste login e os que este usuário enviou
   convitesAcesso         ConviteAcesso[] @relation("ConviteAcessoUsuario")
   convitesAcessoEnviados ConviteAcesso[] @relation("ConviteAcessoEnviadoPor")
+  /// Troca do e-mail de login a confirmar: as deste login e as que este usuário pediu
+  trocasEmail            TrocaEmailLogin[] @relation("TrocaEmailUsuario")
+  trocasEmailPedidas     TrocaEmailLogin[] @relation("TrocaEmailPedidoPor")
 
   whatsappVinculosCriados  WhatsappVinculo[]  @relation("WhatsappVinculoCriadoPor")
   whatsappModelosCriados   WhatsappModelo[]   @relation("WhatsappModeloCriadoPor")
@@ -13310,6 +13314,32 @@ model ConviteAcesso {
   @@index([usuarioId, criadoEm])
   @@index([empresaId])
   @@map("convites_acesso")
+}
+
+/// Troca do e-mail de login pedida em Configurações › Usuários (lib/acesso/troca-email): só vale depois que a pessoa abre
+/// o link mandado ao novo e-mail. No banco fica só o hash do token. Uma linha por pedido; a última aberta é a que vale.
+model TrocaEmailLogin {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  usuarioId       String    @map("usuario_id")
+  /// O login na hora do pedido: se mudou por outro caminho (Meu perfil), o link não vale mais
+  emailAtual      String    @map("email_atual")
+  emailNovo       String    @map("email_novo")
+  tokenHash       String    @unique @map("token_hash")
+  pedidoPorId     String?   @map("pedido_por_id")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  expiraEm        DateTime  @map("expira_em")
+  encerradoEm     DateTime? @map("encerrado_em")
+  /// CONFIRMADO | SUBSTITUIDO | CANCELADO | NAO_ENVIADO
+  encerradoMotivo String?   @map("encerrado_motivo")
+
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario   Usuario  @relation("TrocaEmailUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  pedidoPor Usuario? @relation("TrocaEmailPedidoPor", fields: [pedidoPorId], references: [id])
+
+  @@index([usuarioId, criadoEm])
+  @@index([empresaId])
+  @@map("trocas_email_login")
 }
 
 /// ATENDIMENTO WHATSAPP (PR 2) — até onde CADA pessoa leu cada conversa: lido/não lido é por pessoa (o dono vê tudo,
