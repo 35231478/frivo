@@ -40,7 +40,7 @@ export function ordemDoMotivoOficina(lista: readonly { nome: string; pedeTexto: 
 
 export const ROTULO_TIPO_MOTIVO: Record<TipoMotivo, string> = { IMPEDIMENTO: "Impedimento", INTERVALO: "Intervalo" };
 /** A espera entre a conclusão e a retomada da OS reaberta (lib/os/reabrir-server): não é hora de serviço */
-export const MOTIVO_REABERTA = "OS reaberta";
+export const MOTIVO_REABERTA = "Reabertura da OS";
 export const OBSERVACAO_MAX = 500;
 export const MOTIVO_MAX = 80;
 
