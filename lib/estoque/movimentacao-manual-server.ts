@@ -7,7 +7,7 @@ import { formatarDataHora } from "@/lib/utils";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
 import { ErroEstoque, ErroEstoqueRepetido, movimentar } from "@/lib/estoque/servidor";
 import { bloqueiaSaidaSemEstoque } from "@/lib/estoque/bloqueio";
-import { ORIGEM_MANUAL } from "@/lib/estoque/veiculos-server";
+import { ORIGEM_MANUAL, outrasPontas } from "@/lib/estoque/transferencia-par";
 import { localPadrao, type LocalDaEmpresa } from "@/lib/estoque/locais";
 import { locaisDaEmpresa, nomesDosLocais, saldoNoLocal } from "@/lib/estoque/locais-server";
 import {
@@ -72,7 +72,7 @@ async function transferir(tx: Tx, ator: AtorManual, o: { produtoId: string; de: 
     return;
   }
   const noVeiculo = { ...comum, origem: ORIGEM_MANUAL, criadoEm: o.data };
-  // De um veículo para outro: sai de um e entra no outro, passando pelo local principal
+  // De um veículo para outro: sai de um e entra no outro (as duas pontas são uma transferência só: lib/estoque/transferencia-par)
   if (o.de.tipo === "VEICULO") await tx.estoqueTransferencia.create({ data: { ...noVeiculo, veiculoId: o.de.id, quantidade: -o.quantidade, localId: o.para.tipo === "LOCAL" ? localGravado(o.para) : null } });
   if (o.para.tipo === "VEICULO") await tx.estoqueTransferencia.create({ data: { ...noVeiculo, veiculoId: o.para.id, quantidade: o.quantidade, localId: o.de.tipo === "LOCAL" ? localGravado(o.de) : null } });
 }
@@ -186,8 +186,8 @@ export async function movimentacaoManual(empresaId: string, idTela: string, db: 
   }
   const t = await db.estoqueTransferencia.findFirst({ where: { id: ref.id, empresaId, origem: ORIGEM_MANUAL }, include: { produto } });
   if (!t) return null;
-  const q = Number(t.quantidade);
-  return { fonte: "vei" as const, id: t.id, tipo: "TRANSFERENCIA" as const, produtoId: t.produtoId, produto: t.produto, quantidade: Math.abs(q), custo: null, observacao: t.observacao, data: t.criadoEm, localId: q > 0 ? t.localId : t.veiculoId, paraLocalId: q > 0 ? t.veiculoId : t.localId, criadoEm: t.criadoEm, porId: t.criadoPorId, por: null };
+  const q = Number(t.quantidade), par = (await outrasPontas(empresaId, [t], db)).get(t.id);
+  return { fonte: "vei" as const, id: t.id, tipo: "TRANSFERENCIA" as const, produtoId: t.produtoId, produto: t.produto, quantidade: Math.abs(q), custo: null, observacao: t.observacao, data: t.criadoEm, localId: q > 0 ? par?.veiculoId ?? t.localId : t.veiculoId, paraLocalId: q > 0 ? t.veiculoId : par?.veiculoId ?? t.localId, parId: par?.id ?? null, criadoEm: t.criadoEm, porId: t.criadoPorId, por: null };
 }
 
 type Achada = NonNullable<Awaited<ReturnType<typeof movimentacaoManual>>>;
@@ -197,7 +197,8 @@ const descrever = (m: { quantidade: number; custo: number | null; data: Date }, 
 /** Desfaz o efeito e apaga a linha */
 async function apagar(tx: Tx, empresaId: string, m: Achada) {
   if (m.fonte === "loc") { await tx.estoqueTransferenciaLocal.delete({ where: { id: m.id } }); return; }
-  if (m.fonte === "vei") { await tx.estoqueTransferencia.delete({ where: { id: m.id } }); return; }
+  // De um veículo para outro, as duas pontas saem juntas: uma só deixaria o material no local principal
+  if (m.fonte === "vei") { await tx.estoqueTransferencia.deleteMany({ where: { empresaId, id: { in: [m.id, ...(m.parId ? [m.parId] : [])] } } }); return; }
   await tx.movimentacaoEstoque.delete({ where: { id: m.id } });
   await tx.produto.update({ where: { id: m.produtoId, empresaId }, data: { saldo: { increment: -m.quantidade } } });
   await refazerSaldos(tx, empresaId, m.produtoId, m.data);

@@ -1,11 +1,9 @@
-import { codigoDoProduto } from "@/lib/produtos/codigo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Truck, Users } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Truck, Users } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
-import { prisma } from "@/lib/prisma";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
@@ -16,7 +14,7 @@ import { AbasDaTela } from "@/components/layout/abas-da-tela";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
-import { TransferirVeiculo, type ProdutoTransferencia } from "@/components/estoque/transferir-veiculo";
+import { hrefTransferirParaVeiculo } from "@/lib/estoque/movimentacao-manual";
 import { AcoesVeiculoEstoque } from "@/components/estoque/acoes-veiculo";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -25,7 +23,7 @@ export const metadata: Metadata = { title: "Estoque dos veículos" };
 export const dynamic = "force-dynamic";
 
 const ABAS = [{ href: "/estoque", label: "Almoxarifado", exata: true }, { href: "/estoque/veiculos", label: "Veículos" }];
-const AJUDA = "O que cada veículo leva: o saldo vem da última contagem aprovada do veículo, mais o que entrou e menos o que foi usado em campo ou voltou ao almoxarifado. Transferir não muda o saldo da empresa.";
+const AJUDA = "O que cada veículo leva: o saldo vem da última contagem aprovada do veículo, mais o que entrou e menos o que saiu dele. Transferir não muda o saldo da empresa.";
 const DICA_SEM_CONTAGEM = "Sem contagem aprovada deste veículo: aparece só o que foi registrado nele, entrou menos saiu.";
 const vazio = <span className="text-ink-subtle">—</span>;
 const qtd = (n: number, un: string) => `${formatarQtd(n)} ${un}`;
@@ -142,29 +140,22 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
   const estoque = await estoqueDoVeiculo(u.empresaId, veiculoId);
   if (!estoque) redirect("/estoque/veiculos");
   const { veiculo, itens, transferencias } = estoque;
-  const noVeiculo = (i?: { saldo: number | null; registrado?: number }) => ({ saldoVeiculo: i?.saldo ?? null, registrado: i?.registrado });
-  const produtosIda: ProdutoTransferencia[] = podeTransferir
-    ? (await prisma.produto.findMany({
-      where: { empresaId: u.empresaId, ativo: true, controlaEstoque: true }, orderBy: { nome: "asc" },
-      select: { id: true, codigo: true, sku: true, nome: true, unidade: true, saldo: true },
-    })).map((p) => ({ id: p.id, codigo: codigoDoProduto(p), nome: p.nome, unidade: p.unidade, saldoEmpresa: Number(p.saldo), ...noVeiculo(itens.find((i) => i.produtoId === p.id)) }))
-    : [];
-  const produtosVolta: ProdutoTransferencia[] = itens
-    .filter((i) => i.saldo == null || i.saldo > 0)
-    .map((i) => ({ id: i.produtoId, codigo: i.codigo, nome: i.nome, unidade: i.unidade, saldoEmpresa: i.saldoEmpresa, ...noVeiculo(i) }));
+  const transferir = podeTransferir ? (
+    <Link prefetch={false} href={hrefTransferirParaVeiculo(veiculo.id)} className="btn-primary" data-transferir><ArrowLeftRight className="w-4 h-4" aria-hidden /> Transferir</Link>
+  ) : null;
 
   return (
     <div className="space-y-3" data-estoque-veiculos="veiculo" data-veiculo={veiculo.id}>
       <Link href="/estoque/veiculos" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar-veiculos><ArrowLeft className="w-4 h-4" /> Todos os veículos</Link>
       <CabecalhoLista
         titulo={veiculo.rotulo} total={itens.length} ajuda={<Dica rotulo="Estoque do veículo" lado="direita" texto={AJUDA} />}
-        novo={podeTransferir ? <TransferirVeiculo abertoAoEntrar={sp.transferir === "1"} veiculoId={veiculo.id} rotuloVeiculo={veiculo.placa} produtosIda={produtosIda} produtosVolta={produtosVolta} /> : null}
+        novo={transferir}
       />
       <p className="text-sm text-ink-muted -mt-1 inline-flex items-center gap-1.5" data-equipe-veiculo><Users className="w-4 h-4 text-ink-subtle" aria-hidden />{veiculo.equipe ?? "Sem equipe"}</p>
 
       <div className="card overflow-hidden">
         {itens.length === 0 ? (
-          <PrimeiraVez frase="Nenhum material neste veículo." acao={podeTransferir && <TransferirVeiculo veiculoId={veiculo.id} rotuloVeiculo={veiculo.placa} produtosIda={produtosIda} produtosVolta={produtosVolta} />} />
+          <PrimeiraVez frase="Nenhum material neste veículo." acao={transferir} />
         ) : (
           <TabelaPro
             tela="estoque-veiculo-itens" colunasNoCabecalho
@@ -186,10 +177,10 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
             colunas={[
               { id: "produto", titulo: "Produto", minimo: 220, obrigatoria: true, classe: "truncate" },
               { id: "saldo", titulo: "No veículo", alinhar: "direita", largura: 190, obrigatoria: true },
-              { id: "entrou", titulo: "Entrou", alinhar: "direita", largura: 110, dica: "Depois da última contagem: transferido do almoxarifado e carregado pelo app" },
-              { id: "saiu", titulo: "Saiu", alinhar: "direita", largura: 110, dica: "Depois da última contagem: usado em campo e devolvido ao almoxarifado" },
+              { id: "entrou", titulo: "Entrou", alinhar: "direita", largura: 110, dica: "Depois da última contagem: transferido para o veículo e carregado pelo app" },
+              { id: "saiu", titulo: "Saiu", alinhar: "direita", largura: 110, dica: "Depois da última contagem: usado em campo e transferido para outro local" },
               { id: "contado", titulo: "Contado em", largura: 120 },
-              { id: "empresa", titulo: "Saldo da empresa", alinhar: "direita", largura: 140, dica: "O saldo do produto na empresa (almoxarifado e veículos juntos)" },
+              { id: "empresa", titulo: "Saldo da empresa", alinhar: "direita", largura: 140, dica: "O saldo do produto na empresa (todos os locais e veículos juntos)" },
             ]}
             linhas={itens.map((i) => ({
               id: i.produtoId,
@@ -225,7 +216,7 @@ export default async function EstoqueVeiculosPage({ searchParams }: { searchPara
                   {t.sentido === "PARA_VEICULO" ? "+" : "−"}{qtd(t.quantidade, t.unidade)}
                 </span>
                 <span className="text-ink min-w-0 truncate">{t.produto}</span>
-                <span className="text-xs text-ink-muted">{t.sentido === "PARA_VEICULO" ? "Almoxarifado → veículo" : "Veículo → almoxarifado"} · {t.origem === "APP" ? "Carregado no app" : "Manual"}</span>
+                <span className="text-xs text-ink-muted">{t.trajeto} · {t.origem === "APP" ? "Carregado no app" : "Manual"}</span>
                 <span className="text-xs text-ink-subtle sm:ml-auto">{formatarDataHora(t.criadoEm)}{t.por ? ` · ${t.por}` : ""}</span>
                 {t.observacao && <span className="basis-full text-xs text-ink-muted">{t.observacao}</span>}
               </li>
