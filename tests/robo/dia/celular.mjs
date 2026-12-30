@@ -7,6 +7,9 @@ import { SENHA_DEMO } from "../perfis.mjs";
 import { deslocamento, scriptRelogio, agoraDoDia, hhmm } from "./relogio.mjs";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+/** O que o celular do dia já deu ao app; `negar` tira (a recusa de verdade, o navegador não pergunta mais) */
+const PERMISSOES = (chromium) => ["geolocation", ...(chromium ? ["camera", "microphone", "notifications"] : [])];
+const NOME_NO_CHROME = { camera: "videoCapture" };
 export const TAMANHOS = { 390: { largura: 390, altura: 844, topo: 47, baixo: 34 }, 360: { largura: 360, altura: 800, topo: 24, baixo: 0 } };
 
 /** Na página: cada toque de verdade (isTrusted), com o rótulo, a folha aberta e o endereço, vai para o robô. */
@@ -26,7 +29,7 @@ function contarToques() {
 /** O toque é de foto (a câmera ou o botão que abre a câmera)? Fica fora da conta da preventiva simples. */
 export const toqueDeFoto = (t) => !!t.foto || /^c[âa]mera/i.test(t.d) || /fotograf|^c[âa]mera|foto|obturador/i.test(t.r);
 
-export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, motor = "chromium", local = [-16.6869, -49.2648] }) {
+export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, motor = "chromium", local = [-16.6869, -49.2648], convite = null, negar = [], lento = false }) {
   const pw = await carregarPlaywright();
   const t = TAMANHOS[tamanho];
   const chromium = motor === "chromium";
@@ -34,25 +37,26 @@ export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, 
   fs.mkdirSync(perfil, { recursive: true });
   const ctx = await pw[motor].launchPersistentContext(perfil, {
     ...(chromium ? {} : { serviceWorkers: "block" }), // no WebKit, o que passa pelo service worker não pode ser cortado por aqui
-    viewport: { width: t.largura, height: t.altura }, hasTouch: true, ...(chromium ? { isMobile: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] } : {}),
+    viewport: { width: t.largura, height: t.altura }, hasTouch: true, ...(chromium ? { isMobile: true, args: ["--use-fake-device-for-media-stream", ...(negar.includes("camera") ? [] : ["--use-fake-ui-for-media-stream"])] } : {}),
     userAgent: chromium ? "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
       : "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
-    locale: "pt-BR", timezoneId: "America/Sao_Paulo", permissions: ["geolocation", ...(chromium ? ["camera", "microphone"] : [])], geolocation: { latitude: local[0], longitude: local[1], accuracy: 10 },
+    locale: "pt-BR", timezoneId: "America/Sao_Paulo", permissions: PERMISSOES(chromium).filter((p) => !negar.includes(p)), geolocation: { latitude: local[0], longitude: local[1], accuracy: 10 },
   });
   const cel = { pessoa, ctx, toques: [], erros: [], respostas: [], os: null, semSinal: false, tamanho, pasta, ligado: true };
   await ctx.exposeBinding("__toque", (_, x) => { cel.toques.push({ ...x, foto: !!cel.naFoto, os: cel.os, h: hhmm(), t: Date.now() }); });
   await ctx.addInitScript(scriptRelogio(deslocamento()));
   await ctx.addInitScript(`(${contarToques})();`);
   // O WebKit do Playwright não tem câmera de mentira: um desenho que muda faz as vezes dela (sem isso, o primeiro acesso para na câmera)
-  if (!chromium) await ctx.addInitScript(() => {
+  if (!chromium) await ctx.addInitScript((negada) => {
     const abrir = async () => {
+      if (negada) throw new DOMException("The request is not allowed by the user agent", "NotAllowedError");
       const c = Object.assign(document.createElement("canvas"), { width: 1280, height: 960 }), x = c.getContext("2d"); let i = 0;
       const pintar = () => { x.fillStyle = `hsl(${(i += 7) % 360} 70% 45%)`; x.fillRect(0, 0, 1280, 960); x.fillStyle = "#fff"; x.fillRect((i * 9) % 1200, 400, 80, 160); }; pintar(); setInterval(pintar, 150);
       return c.captureStream(10);
     };
     const md = navigator.mediaDevices ?? {}; md.getUserMedia = abrir; if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: md });
-    const p = navigator.permissions, q = p?.query?.bind(p); if (p) p.query = async (d) => (d.name === "camera" ? { state: "granted", addEventListener() {}, removeEventListener() {} } : q(d));
-  });
+    const p = navigator.permissions, q = p?.query?.bind(p); if (p) p.query = async (d) => (d.name === "camera" ? { state: negada ? "denied" : "granted", addEventListener() {}, removeEventListener() {} } : q(d));
+  }, negar.includes("camera"));
   await ctx.addInitScript(`(() => { const f = () => { if (document.getElementById("__seg")) return; const s = document.createElement("style"); s.id = "__seg"; s.textContent = "html:root{--area-segura-topo:${t.topo}px;--area-segura-baixo:${t.baixo}px}"; document.documentElement?.appendChild(s); }; f(); document.addEventListener("DOMContentLoaded", f); })();`);
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url());
@@ -60,7 +64,7 @@ export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, 
     return r.request().resourceType() === "image" ? r.fulfill({ status: 200, contentType: "image/png", body: PNG }) : r.abort("blockedbyclient");
   });
   const page = cel.page = ctx.pages()[0] ?? await ctx.newPage();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(lento ? 30_000 : 8000);
   page.on("pageerror", (e) => cel.erros.push(`${hhmm()} ${String(e).slice(0, 200)}`));
   page.on("response", (r) => { if (r.status() >= 400 && r.status() !== 401) cel.respostas.push(`${hhmm()} ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
   cel.relogio = () => page.evaluate((d) => window.__acertar?.(d), deslocamento()).catch(() => {});
@@ -78,6 +82,19 @@ export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, 
   cel.texto = () => page.evaluate(() => document.body.innerText);
   // O sistema mata o app: nada de despedida
   cel.desligar = async () => { cel.ligado = false; await ctx.close().catch(() => {}); };
+  // Permissão negada de verdade (o navegador não pergunta mais), e o aparelho simples: processador 6 vezes mais lento e 3G
+  if (chromium) {
+    const cdp = await ctx.newCDPSession(page);
+    for (const p of negar) await cdp.send("Browser.setPermission", { permission: { name: NOME_NO_CHROME[p] ?? p }, setting: "denied", origin: base }).catch((e) => cel.erros.push(String(e)));
+    if (lento) {
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+      await cdp.send("Network.enable");
+      cel.rede = (o) => cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 400, downloadThroughput: 50_000, uploadThroughput: 30_000, ...o });
+      await cel.rede({});
+    }
+  }
+  // Quem acabou de receber o convite: o celular nunca abriu o Frivo, e a primeira tela é a do link
+  if (convite) { await page.goto(convite, { waitUntil: "load", timeout: 60_000 }); await cel.relogio(); return cel; }
   await page.goto(`${base}/tecnico`, { waitUntil: "load" });
   if (/\/login/.test(page.url())) {
     await page.waitForLoadState("networkidle").catch(() => {});
