@@ -122,7 +122,7 @@ export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar,
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-3 items-end gap-3">
+          <div className="grid grid-cols-3 items-end gap-3 max-[379px]:grid-cols-2">
             {campo("Largura", "largura", { placeholder: "m" })}
             {campo("Comprimento", "comprimento", { placeholder: "m" })}
             {campo("Área", "area", { placeholder: calculada != null ? `${numero(calculada)} m²` : "m²" })}
@@ -167,8 +167,8 @@ export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar,
 
           {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-medida>{erro}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => adicionar(true)} data-adicionar-outro>Adicionar e medir outro</Button>
-            <Button type="button" onClick={() => adicionar(false)} data-adicionar-ambiente>Adicionar</Button>
+            <Button type="button" variant="secondary" className="max-[379px]:px-2.5" onClick={() => adicionar(true)} data-adicionar-outro>Adicionar e medir outro</Button>
+            <Button type="button" className="max-[379px]:px-2.5" onClick={() => adicionar(false)} data-adicionar-ambiente>Adicionar</Button>
           </div>
         </div>
       </Modal>

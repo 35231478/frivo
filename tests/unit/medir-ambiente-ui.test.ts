@@ -147,6 +147,17 @@ describe("no formulário do orçamento", () => {
     expect(orc.produtos.map((l: any) => l.observacao ?? null)).toEqual([null, null]);
   });
 
+  it("depois de medir, o nome do pavimento não volta a pedir o teclado", async () => {
+    await montar();
+    await clicar("[data-adicionar-pavimento]");
+    expect((document.activeElement as HTMLInputElement).value).toBe("Térreo");
+    await act(async () => { (document.activeElement as HTMLElement).blur(); });
+    await clicar("[data-medir-ambiente]");
+    await digitar("ambiente", "Salão"); await digitar("area", "30"); await digitar("metros", "4");
+    await clicar("[data-adicionar-ambiente]");
+    expect((document.activeElement as HTMLInputElement | null)?.value).not.toBe("Térreo");
+  });
+
   it("medir outro limpa a janela e conta; o aparelho que o cliente já tem fica de fora", async () => {
     await montar();
     await clicar("[data-medir-ambiente]");
