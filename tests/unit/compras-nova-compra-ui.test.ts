@@ -241,6 +241,34 @@ describe("Detalhe e Receber", () => {
     expect(put.corpo).toMatchObject({ versao: "v1", movimento: "PEDIDO", codigoReferencia: "REF-1", formaPagamento: "PIX", parcelas: PEDIDO.compra!.parcelas, itens: [{ id: "i1" }] });
   });
 
+  it("compra com nota: o que veio dela fica à vista e travado; categoria, código e observação se editam (633)", async () => {
+    const contas = [{ id: "cp1", numero: "CP-0010", vencimento: "2026-11-10", valor: 118, situacao: "A pagar" }];
+    const daNotaLancada = { categoria: { id: "catD", nome: "Materiais" }, centroCusto: null, contas };
+    const comNota = { ...PEDIDO, status: "CONCLUIDO", podeEditar: false, itens: [{ ...PEDIDO.itens[0], recebido: 4, valorPago: 27 }], notas: [{ notaId: "n1", numero: "20/1", emitente: "Frigelar", dataEmissao: "2026-10-28T12:00:00Z", automatico: false, itens: [] }],
+      compra: { ...PEDIDO.compra!, movimento: "COMPRA", categoria: null, pelaNota: true, resumo: { totalItens: 108, custos: PEDIDO.compra!.custos, daNota: 10, total: 118 } } };
+    await abrir({ pedido: comNota, daNotaLancada });
+    expect($("[data-aviso-compra-com-nota]")).toBeTruthy();
+    for (const s of ["[data-tipo-movimento]", "[data-campo='quantidade']", "[data-campo='valorEstimado']", "[data-campo='descricao']", "input[aria-label='Data da compra']"]) expect($(s)!.matches(":disabled, fieldset:disabled *"), s).toBe(true);
+    expect($("[data-itens-travados]")).toBeTruthy();
+    for (const s of ["[data-adicionar-item]", "[data-excluir-item]", "[data-custo]", "[data-bloco='pagamento']", "[data-vincular-nota]"]) expect($(s), s).toBeNull();
+    expect($("[data-total-compra]")!.dataset.totalCompra).toBe("118");
+    expect(texto($("[data-outros-da-nota]"))).toBe("Impostos, frete e desconto da nota+ R$ 10,00");
+    expect(texto($("[data-conta-da-nota='cp1']"))).toBe("CP-0010 · vence 10/11/2026 · A pagarR$ 118,00");
+    await digitar($("[data-codigo-referencia]"), "INT-9");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ versao: "v1", movimento: "COMPRA", codigoReferencia: "INT-9", categoriaId: "catD", itens: [{ id: "i1", quantidade: 4, valorEstimado: 25 }] });
+  });
+
+  it("Editar na nota sem pedido: a compra nasce ligada à nota, com o que veio dela travado (633)", async () => {
+    const notaFixa = { id: "n9", numero: "88", serie: "1", dataEmissao: "2026-10-20", valorTotal: 60, fornecedorId: "f1", itens: [{ produtoId: "p1", descricao: "Filtro secador", quantidade: 2, unidade: "un", valorUnitario: 30 }] };
+    await abrir({ notaFixa, daNotaLancada: { categoria: { id: "catD", nome: "Materiais" }, centroCusto: null, contas: [] } });
+    expect($("[data-soltar-nota]")).toBeNull();
+    expect($("[data-outros-da-nota]")).toBeNull();
+    await digitar($("[data-codigo-referencia]"), "AV-1");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ movimento: "COMPRA", notaCompraId: "n9", classificarContas: true, fornecedorId: "f1", dataCompra: "2026-10-20", categoriaId: "catD", codigoReferencia: "AV-1", itens: [{ produtoId: "p1", quantidade: 2, valorEstimado: 30 }] });
+  });
+
   it("Receber já traz o combinado e manda data, categoria, forma e as parcelas; em parte, as parcelas se ajustam", async () => {
     respostas["POST /api/pedidos-compra/pc1/recebimentos"] = { status: 201, corpo: { valorTotal: 120, contas: [{}, {}], avisos: [] } };
     const { ReceberCompra } = await import("@/components/compras/receber-compra");
