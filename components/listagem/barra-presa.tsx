@@ -81,16 +81,18 @@ export function BarraPresa({ filtros, busca, periodo, paginas }: { filtros: stri
       quadro = 0;
       const alvo = document.querySelector<HTMLElement>(filtros);
       if (!alvo) return;
-      area.style.setProperty(VAR_TOPO_PRESO, `${ALTURA_BARRA_PRESA - ENCAIXE_CABECALHO - (parseFloat(getComputedStyle(area).paddingTop) || 0)}px`);
-      const r = area.getBoundingClientRect();
+      // Lê tudo antes de escrever: mudar a variável no meio das leituras fazia o navegador arrumar a tela inteira outra vez
+      const topoPreso = `${ALTURA_BARRA_PRESA - ENCAIXE_CABECALHO - (parseFloat(getComputedStyle(area).paddingTop) || 0)}px`;
+      const r = area.getBoundingClientRect(), largura = area.clientWidth;
       const mostra = r.height > 0 && mostraBarraPresa({ filtrosFundo: alvo.getBoundingClientRect().bottom, areaTopo: r.top });
+      if (area.style.getPropertyValue(VAR_TOPO_PRESO) !== topoPreso) area.style.setProperty(VAR_TOPO_PRESO, topoPreso);
       // A pesquisa deixou a lista curta e a barra vai sair: quem digita continua digitando no campo da tela
       if (!mostra && caixa.current?.contains(document.activeElement)) {
         alvo.querySelector<HTMLInputElement>("[data-busca]")?.focus({ preventScroll: true });
       }
       setLugar((a) => {
         if (!mostra) return null;
-        const n = { topo: r.top, esquerda: r.left, largura: area.clientWidth };
+        const n = { topo: r.top, esquerda: r.left, largura };
         return a && a.topo === n.topo && a.esquerda === n.esquerda && a.largura === n.largura ? a : n;
       });
     };
