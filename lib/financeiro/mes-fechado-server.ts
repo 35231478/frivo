@@ -18,7 +18,7 @@ import { diaDaDespesa, diaDaReceita } from "@/lib/financeiro/competencia";
 import { encargosDaRenegociacao, encargosDoPagamento, encargosDoRecebimento, valorDoLancamentoPagar, type ParteEncargo } from "@/lib/financeiro/encargos-baixa";
 import { ErroConta } from "@/lib/financeiro/erro-conta";
 import {
-  MSG_MES_EM_ANDAMENTO, MSG_MOTIVO_REABRIR, mesesMexidos, msgCompetenciaMantida, msgJaFechado, msgMesFechado, msgNaoFechado, situacaoDoMes,
+  MSG_MES_EM_ANDAMENTO, MSG_MOTIVO_REABRIR, mesesMexidos, msgBaixaEmMesFechado, msgCompetenciaMantida, msgJaFechado, msgMesFechado, msgNaoFechado, situacaoDoMes,
   type AcaoFechamento, type AtoFechamento, type FotoDaCompetencia, type SituacaoDoMes,
 } from "@/lib/financeiro/mes-fechado";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
@@ -29,7 +29,7 @@ type Db = Tx | typeof prisma;
 
 /** A gravação mudaria um mês fechado (409). `extra` leva o código e os meses para a tela */
 export class ErroMesFechado extends ErroConta {
-  constructor(public meses: string[]) { super(409, msgMesFechado(meses), { codigo: "MES_FECHADO", meses }); }
+  constructor(public meses: string[], mensagem = msgMesFechado(meses)) { super(409, mensagem, { codigo: "MES_FECHADO", meses }); }
 }
 
 /* ───────── Quais meses estão fechados ───────── */
@@ -100,6 +100,12 @@ export async function exigirMesAberto(tx: Db, empresaId: string, dias: readonly 
   if (!fechados.size) return;
   const meses = dias.map((d) => (d ? chaveDiaCivil(d) : chaveHojeBR()).slice(0, 7)).filter((m) => fechados.has(m));
   if (meses.length) throw new ErroMesFechado([...new Set(meses)].sort());
+}
+
+/** Recusa o pagamento ou o recebimento com data dentro de um mês fechado. O que o banco comprova não passa por aqui */
+export async function exigirBaixaEmMesAberto(tx: Db, empresaId: string, data: Date): Promise<void> {
+  const mes = chaveDiaCivil(data).slice(0, 7);
+  if ((await fechadosParaGravar(tx, empresaId)).has(mes)) throw new ErroMesFechado([mes], msgBaixaEmMesFechado(mes));
 }
 
 /* ───────── A conta que já existe ───────── */
