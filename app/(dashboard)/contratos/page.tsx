@@ -8,6 +8,7 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
+import { logosDaLista } from "@/lib/clientes/logo-da-lista-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { equivalenteEmMeses } from "@/lib/financeiro/contrato-previsao";
 import { spDaListaContratos, whereContratos } from "@/lib/listas/filtros";
@@ -76,7 +77,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     prisma.contrato.findMany({
       where,
       include: {
-        cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
+        cliente: { select: { id: true, nome: true, nomeFantasia: true } },
         ordensServico: { where: comEscopo({ previsaoConclusao: { gte: hoje } }, filtroOrdens(u)), orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
         // O cifrão da linha: o reajuste aplicado há pouco (os mesmos dias da tela de Reajustes)
         reajustes: {
@@ -116,7 +117,10 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   };
 
   // Próximo vencimento: a mesma regra do contrato aberto
-  const vencimentos = veCobrancas ? await vencimentosDosContratos(empresaId, contratos.map((c) => c.id), agora) : null;
+  const [vencimentos, logos] = await Promise.all([
+    veCobrancas ? vencimentosDosContratos(empresaId, contratos.map((c) => c.id), agora) : null,
+    logosDaLista(empresaId, contratos.map((c) => c.cliente.id), u),
+  ]);
   const view = contratos.map((c) => {
     const fim = c.dataFim;
     const vencido = contratoVencido(c, agora);
@@ -126,7 +130,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       numero: c.numero,
       nome: c.nome,
       cliente: nomeExibido(c.cliente),
-      clienteLogo: c.cliente.logo ?? null,
+      clienteLogo: logos.get(c.cliente.id) ?? null,
       periodicidade: c.periodicidade,
       intervaloMeses: c.intervaloMeses,
       valorMensal: c.valorMensal ? Number(c.valorMensal) : null,

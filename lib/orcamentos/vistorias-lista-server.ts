@@ -5,6 +5,7 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { logosDaLista, type QuemVeOLogo } from "@/lib/clientes/logo-da-lista-server";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { janela, paginaValida } from "@/lib/listagem";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -23,7 +24,7 @@ export interface VistoriaSemOrcamento {
   id: string; numero: string; concluidaEm: Date | null; cliente: string; clienteLogo: string | null; local: string; prazo: string; vencida: boolean;
 }
 
-export async function vistoriasSemOrcamento(empresaId: string, escopo: Prisma.OrdemServicoWhereInput, o: { busca?: string; pagina: number; porPagina: number }, agora = new Date()) {
+export async function vistoriasSemOrcamento(empresaId: string, escopo: Prisma.OrdemServicoWhereInput, o: { busca?: string; pagina: number; porPagina: number }, agora = new Date(), quem?: QuemVeOLogo) {
   const contem = { contains: o.busca?.trim() ?? "", mode: "insensitive" as const };
   const where = await ignorarAcento<Prisma.OrdemServicoWhereInput>("OrdemServico", empresaId, {
     AND: [whereDe(empresaId, escopo), contem.contains ? { OR: [{ numero: contem }, { cliente: { OR: [{ nome: contem }, { nomeFantasia: contem }] } }, { unidade: { nome: contem } }] } : {}],
@@ -33,14 +34,15 @@ export async function vistoriasSemOrcamento(empresaId: string, escopo: Prisma.Or
   const linhas = total ? await prisma.ordemServico.findMany({
     where, orderBy: [{ pendenciaOrcamento: { prazoEm: "asc" } }, { id: "asc" }], ...janela(pagina, o.porPagina),
     select: {
-      id: true, numero: true, dataConclusao: true, cliente: { select: { nome: true, nomeFantasia: true, logo: true } }, unidade: { select: { nome: true } },
+      id: true, numero: true, dataConclusao: true, cliente: { select: { id: true, nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } },
       pendenciaOrcamento: { select: { situacao: true, prazoEm: true } },
     },
   }) : [];
+  const logos = await logosDaLista(empresaId, linhas.map((l) => l.cliente.id), quem);
   return {
     total, pagina,
     linhas: linhas.map((l): VistoriaSemOrcamento => ({
-      id: l.id, numero: l.numero, concluidaEm: l.dataConclusao, cliente: nomeExibido(l.cliente), clienteLogo: l.cliente.logo, local: l.unidade?.nome ?? "",
+      id: l.id, numero: l.numero, concluidaEm: l.dataConclusao, cliente: nomeExibido(l.cliente), clienteLogo: logos.get(l.cliente.id) ?? null, local: l.unidade?.nome ?? "",
       prazo: l.pendenciaOrcamento ? textoDoPrazo(l.pendenciaOrcamento.prazoEm) : "", vencida: !!l.pendenciaOrcamento && estadoDaPendencia(l.pendenciaOrcamento, agora) === "VENCIDA",
     })),
   };
