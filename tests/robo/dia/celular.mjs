@@ -37,7 +37,7 @@ export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, 
   fs.mkdirSync(perfil, { recursive: true });
   const ctx = await pw[motor].launchPersistentContext(perfil, {
     ...(chromium ? {} : { serviceWorkers: "block" }), // no WebKit, o que passa pelo service worker não pode ser cortado por aqui
-    viewport: { width: t.largura, height: t.altura }, hasTouch: true, ...(chromium ? { isMobile: true, args: ["--use-fake-device-for-media-stream", ...(negar.includes("camera") ? [] : ["--use-fake-ui-for-media-stream"])] } : {}),
+    viewport: { width: t.largura, height: t.altura }, hasTouch: true, deviceScaleFactor: Number(process.env.ROBO_ESCALA) || 1, ...(chromium ? { isMobile: true, args: ["--use-fake-device-for-media-stream", ...(negar.includes("camera") ? [] : ["--use-fake-ui-for-media-stream"])] } : {}),
     userAgent: chromium ? "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
       : "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
     locale: "pt-BR", timezoneId: "America/Sao_Paulo", permissions: PERMISSOES(chromium).filter((p) => !negar.includes(p)), geolocation: { latitude: local[0], longitude: local[1], accuracy: 10 },
