@@ -97,7 +97,7 @@ export interface LinhaCompetencia {
   contaId: string;
   lista: "receber" | "pagar";
   tipo: "ENTRADA" | "SAIDA";
-  /** A despesa parcelada: as parcelas que valem (o Excluir lançamento cancela todas) */
+  /** A despesa parcelada: as parcelas que valem (o Editar em lote vale para todas) */
   parcelas?: ParcelaDaLinha[];
   /** A competência ("AAAA-MM-DD") */
   dia: string;

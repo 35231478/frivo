@@ -394,7 +394,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
 
-  const conta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, include: { notasFiscais: { select: { status: true } } } });
+  const conta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, include: { notasFiscais: { select: { status: true } }, notasProduto: { select: { status: true } } } });
   if (!conta) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   // O lançamento parcelado sai inteiro, com todas as parcelas, e pede o motivo
   if (conta.status === "PARCELADO") {
@@ -402,7 +402,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });
     return comRecusaDaConta(async () => NextResponse.json({ ok: true, ...(await excluirLancamentoReceber({ empresaId, id, motivo: lido.motivo, usuarioId: guard.session.user!.id ?? null })) }));
   }
-  const motivo = motivoNaoExcluir({ ...conta, notas: conta.notasFiscais, renegociacao: await ehRenegociacao(prisma, conta) });
+  const motivo = motivoNaoExcluir({ ...conta, notas: [...conta.notasFiscais, ...conta.notasProduto], renegociacao: await ehRenegociacao(prisma, conta) });
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
   const corpo = await req.json().catch(() => ({}));
   const justificativa = typeof corpo?.motivo === "string" ? corpo.motivo.trim().slice(0, 500) : "";

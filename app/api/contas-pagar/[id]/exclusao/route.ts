@@ -6,7 +6,7 @@ import { lerMotivoExclusao } from "@/lib/financeiro/excluir-lancamento";
 import { excluirContaPagar, previaExcluirPagar } from "@/lib/financeiro/excluir-lancamento-server";
 
 type Params = { params: Promise<{ id: string }> };
-/** `?lancamento=1`: o lançamento parcelado inteiro da conta; sem ele, só a conta (que precisa estar cancelada) */
+/** `?lancamento=1`: o lançamento inteiro da conta (com as parcelas, se houver); sem ele, só a conta (que precisa estar cancelada) */
 const inteiro = (req: NextRequest) => req.nextUrl.searchParams.get("lancamento") === "1";
 
 /** O que vai sair e o que impede, para a janela */
