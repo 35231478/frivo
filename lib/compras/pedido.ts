@@ -343,6 +343,8 @@ export interface RecebimentoDoPedidoTela {
 export interface NotaDoPedidoTela {
   notaId: string; numero: string; emitente: string; dataEmissao: string; automatico: boolean;
   itens: { descricao: string; quantidade: number; unidade: string }[];
+  /** Vinculada depois de a compra ser lançada: a nota só documenta, sem estoque nem conta dela */
+  soDocumenta?: boolean;
 }
 export interface EventoPedidoTela { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuarioNome: string | null }
 export interface PedidoTela {
@@ -371,6 +373,8 @@ export interface PedidoTela {
   podeEnviar: boolean;
   /** Compras › gerenciar: desfazer o vínculo de uma NF */
   podeDesvincular: boolean;
+  /** Compra já lançada sem nota: aceita uma nota do fornecedor, que só documenta */
+  podeVincularNaLancada?: boolean;
   /** Decisão D20: quem edita o pedido, com ele em aberto e sem NF vinculada */
   podeConcluirSemNf?: boolean;
   /** CE-03: quem edita, com o pedido encerrado; `naoReabrir` diz por que não */

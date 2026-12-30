@@ -152,7 +152,9 @@ export const INCLUDE_PEDIDO = {
     },
   },
   // Decisão D20: NF ligada ao pedido pelo cabeçalho (além dos vínculos por item) também impede "Concluir sem NF"
-  _count: { select: { notasCompra: true } },
+  // (a que só documenta a compra já lançada não conta: a mercadoria e as contas são do recebimento sem NF)
+  _count: { select: { notasCompra: { where: { lancadaPelaCompra: false } } } },
+  notasCompra: { where: { lancadaPelaCompra: true }, orderBy: { dataEmissao: "asc" }, select: { id: true, numero: true, serie: true, emitenteNome: true, dataEmissao: true, lancadaPelaCompra: true } },
 } satisfies Prisma.PedidoCompraInternoInclude;
 
 export type PedidoCompleto = Prisma.PedidoCompraInternoGetPayload<{ include: typeof INCLUDE_PEDIDO }>;
@@ -269,6 +271,10 @@ function telaCompleta(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso)
     n.itens.push({ descricao: v.pedidoItem.descricao, quantidade: Number(v.quantidade), unidade: v.pedidoItem.unidade });
     notas.set(v.nota.id, n);
   }
+  // A nota vinculada depois de lançar: só documenta, sem itens ligados
+  for (const n of p.notasCompra) {
+    if (n.lancadaPelaCompra) notas.set(n.id, { notaId: n.id, numero: `${n.numero}/${n.serie}`, emitente: n.emitenteNome, dataEmissao: n.dataEmissao.toISOString(), automatico: false, itens: [], soDocumenta: true });
+  }
   return {
     id: p.id, versao: p.atualizadoEm.toISOString(), numero: p.numero, status: p.status as StatusPedido, statusEm: p.statusEm.toISOString(), criadoEm: p.criadoEm.toISOString(),
     prazoNecessario: p.prazoNecessario ? chaveDiaCivil(p.prazoNecessario) : null,
@@ -304,6 +310,7 @@ function telaCompleta(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso)
     podeEditar: podeEditarPedido(u, acesso) && pedidoEditavel(p.status),
     podeEnviar: podeEnviarPedido(u, p),
     podeDesvincular: podeVincularNf(u),
+    podeVincularNaLancada: podeVincularNf(u) && !notas.size && !!p.fornecedorId && !pedidoTemNf(p) && ["CONCLUIDO", "ENTREGUE"].includes(p.status) && temRecebimentoValendo(p),
     podeReabrir: podeEditarPedido(u, acesso) && !pedidoEditavel(p.status),
     naoReabrir: impedimentoReabrir({ status: p.status, temNf: pedidoTemNf(p), recebida: temRecebimentoValendo(p) }),
     podeExcluir: podeEditarPedido(u, acesso) && (podeVincularNf(u) || !temRecebimentoValendo(p)),

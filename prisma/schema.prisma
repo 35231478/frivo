@@ -9554,6 +9554,8 @@ model NotaCompra {
   gerarFinanceiro Boolean         @default(true) @map("gerar_financeiro")
   usuarioId      String?          @map("usuario_id")
   lancadaEm      DateTime?        @map("lancada_em")
+  /// Vinculada numa compra que já tinha entrado no estoque e nas contas: a nota só documenta, nada foi lançado por ela
+  lancadaPelaCompra Boolean       @default(false) @map("lancada_pela_compra")
   criadoEm       DateTime         @default(now()) @map("criado_em")
   atualizadoEm   DateTime         @updatedAt @map("atualizado_em")
 

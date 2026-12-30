@@ -13,7 +13,7 @@ export interface NotaDisponivel {
 
 export async function notasDisponiveis(empresaId: string, fornecedorId: string): Promise<NotaDisponivel[]> {
   const notas = await prisma.notaCompra.findMany({
-    where: { empresaId, fornecedorId, status: "LANCADA", vinculosPedido: { none: {} } },
+    where: { empresaId, fornecedorId, status: "LANCADA", lancadaPelaCompra: false, vinculosPedido: { none: {} } },
     orderBy: { dataEmissao: "desc" },
     select: {
       id: true, numero: true, serie: true, dataEmissao: true, valorTotal: true,

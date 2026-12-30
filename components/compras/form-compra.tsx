@@ -492,7 +492,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
                 {notas.length > 0 ? (
                   <ul className="text-sm space-y-1">{notas.map((n) => <li key={n.notaId}><Link href={`/estoque/notas/${n.notaId}`} className="font-medium text-acento hover:underline">NF {n.numero}</Link><span className="text-ink-muted"> · {n.emitente} · {formatarData(n.dataEmissao)}</span></li>)}</ul>
                 ) : <PrimeiraVez compacto frase="Nenhuma nota vinculada." />}
-                {!recebida && pedido.fornecedor && <VincularNota pedidoId={pedido.id} onFeito={() => { setNotas([]); marcarFormularioSalvo(); window.location.reload(); }} />}
+                {(!recebida || pedido.podeVincularNaLancada && !notas.length) && pedido.fornecedor && <VincularNota pedidoId={pedido.id} valorCompra={pedido.podeVincularNaLancada ? c?.total : undefined} onFeito={() => { setNotas([]); marcarFormularioSalvo(); window.location.reload(); }} />}
               </section>
             )}
 

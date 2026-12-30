@@ -15,6 +15,7 @@ import { erroNoCampo } from "@/lib/forms/erros-server";
 import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, type PedidoComparavel } from "@/lib/compras/pedido";
 import { carregarPedido, compraDoPedido, compradorValido, impedimentoAlterar, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { recalcularPedido } from "@/lib/compras/conciliacao-server";
+import { soltarNotasDaCompraLancada } from "@/lib/compras/nota-na-compra-lancada-server";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
@@ -103,7 +104,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
         const agora = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
         if (agora.status !== pedido.status) throw new ErroRecebimento(409, MSG_PEDIDO_MUDOU);
         if (mudou(agora.atualizadoEm)) throw new ErroMudouAgora();
-        if (recebida) await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: motivoCancelamento, refaz: false });
+        if (recebida) {
+          await soltarNotasDaCompraLancada(tx, { empresaId, usuarioId: u.id, pedidoId: id });
+          await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: motivoCancelamento, refaz: false });
+        }
         await tx.pedidoCompraInterno.update({ where: { id }, data: { status: "CANCELADO", statusEm: new Date() } });
         await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "CANCELADO", detalhe: motivoCancelamento, usuarioId: u.id }, tx);
       }, { timeout: 30_000 });
@@ -178,6 +182,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       return null;
     }
     if (recebida) {
+      // A nota que documenta esta compra fica com ela, menos quando a compra deixa de ser do mesmo fornecedor ou de estar lançada
+      if (compra!.movimento !== "COMPRA" || fornecedorId !== pedido.fornecedorId) await soltarNotasDaCompraLancada(tx, { empresaId, usuarioId: u.id, pedidoId: id });
       await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: `Compra ${pedido.numero} alterada`, refaz: compra!.movimento === "COMPRA" });
     }
     // Recebido pela NF e também sem NF: o item que já chegou não sai do pedido nem fica com menos do que veio
