@@ -175,8 +175,9 @@ export function codigosDaRespostaItau(json: any): CodigosBoleto {
   if (!linha && barras?.length === 44) linha = linhaDoCodigoBarras(barras);
   const nn = so(primeiro(individual, "numero_nosso_numero", "nossoNumero", "numeroNossoNumero") ?? primeiro(raiz, "nossoNumero")) || null;
   const qr = raiz?.dados_qrcode ?? raiz?.dadosQrcode ?? individual?.dados_qrcode ?? null;
+  const txid = primeiro(qr, "txid") ?? primeiro(raiz, "txid") ?? primeiro(individual, "txid");
   const pix = primeiro(qr, "emv", "pix_copia_e_cola") ?? primeiro(raiz, "pixCopiaECola", "pix_copia_e_cola") ?? primeiro(individual, "pixCopiaECola", "pix_copia_e_cola");
-  return { nossoNumero: nn ? nossoNumeroItau(nn) : null, linhaDigitavel: linha, codigoBarras: barras, pixCopiaECola: pix ? String(pix) : null };
+  return { nossoNumero: nn ? nossoNumeroItau(nn) : null, linhaDigitavel: linha, codigoBarras: barras, pixCopiaECola: pix ? String(pix) : null, txid: txid ? String(txid).slice(0, 35) : null };
 }
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -198,18 +199,33 @@ export function conferenciaItau(situacao: string): Conferencia {
   const s = situacao.toUpperCase();
   if (!s) return "DESCONHECIDA";
   if (/AGUARD|PENDENTE|EM_?\s?PAGAMENTO|A PAGAR|NAO (FOI )?(PAG|LIQUID)/.test(s)) return "EM_ABERTO";
-  if (/\bPAG[OA]\b|LIQUIDAD|PAGAMENTO (EFETUADO|CONFIRMADO|REALIZADO)|BAIXAD[OA] POR (PAGAMENTO|LIQUIDACAO)/.test(s)) return "PAGO";
+  if (/\bPAG[OA]\b|LIQUIDAD|PAGAMENTO (EFETUADO|CONFIRMADO|REALIZADO)|BAIXAD[OA] (POR|VIA) (PAGAMENTO|LIQUIDACAO|PIX)/.test(s)) return "PAGO";
   if (/BAIX|CANCEL|EXCLU/.test(s)) return "CANCELADO";
   if (/ABERT|VENCID|A VENCER|REGISTR|EMITID/.test(s)) return "EM_ABERTO";
   return "DESCONHECIDA";
 }
 
-/** O pagamento informado na consulta: o último lançamento de pagamento */
-function pagamentoDaResposta(json: any): any {
+/**
+ * A conferência da consulta inteira. "Baixada" com um pagamento registrado é boleto pago (o QR Pix, por exemplo, encerra
+ * o boleto), não cancelado: senão o dinheiro entrou e a conta seguiria em aberto.
+ */
+export function conferenciaDaRespostaItau(json: any): Conferencia {
+  const c = conferenciaItau(situacaoDaRespostaItau(json));
+  return c === "CANCELADO" && listaDePagamentos(json)?.length && (valorRecebidoItau(json) ?? 0) > 0 ? "PAGO" : c;
+}
+
+function listaDePagamentos(json: any): any[] | null {
   const { raiz, individual } = boletoDaResposta(json);
   const dado = raiz?.dado_boleto ?? raiz?.dadoBoleto ?? {};
   const lista = dado?.pagamentos_cobranca ?? individual?.pagamentos_cobranca ?? raiz?.pagamentos_cobranca ?? dado?.pagamentosCobranca;
-  if (Array.isArray(lista) && lista.length) return lista[lista.length - 1];
+  return Array.isArray(lista) ? lista : null;
+}
+
+/** O pagamento informado na consulta: o último lançamento de pagamento */
+function pagamentoDaResposta(json: any): any {
+  const { raiz, individual } = boletoDaResposta(json);
+  const lista = listaDePagamentos(json);
+  if (lista?.length) return lista[lista.length - 1];
   return { ...raiz, ...individual };
 }
 
@@ -218,8 +234,8 @@ export function valorRecebidoItau(json: any): number | null {
   const v = primeiro(p, "valor_pago_total_cobranca", "valorPagoTotalCobranca", "valor_pago_total", "valorPagoTotal");
   if (v === null) return null;
   const s = String(v);
-  // "000000000000300" (centavos) ou "300.00"
-  const n = /^\d+$/.test(s) && s.length >= 15 ? Number(s) / 100 : Number(s.replace(",", "."));
+  // "000000000000300" (centavos), "300.00" ou "1.300,00"
+  const n = /^\d+$/.test(s) && s.length >= 15 ? Number(s) / 100 : Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 

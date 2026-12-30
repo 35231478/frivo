@@ -30,6 +30,7 @@ const itau = vi.hoisted(() => ({
   hosts: new Set<string>(),
   recusarToken: false,
   consultaFora: false,
+  avisosForaDoAr: false,
 }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("https", async () => {
@@ -38,6 +39,7 @@ vi.mock("https", async () => {
   const responder = (host: string, metodo: string, caminho: string, corpo: any): [number, any] => {
     if (host === "sts.itau.com.br" && caminho === "/api/oauth/token") return itau.recusarToken ? [401, { mensagem: "invalid_client" }] : [200, { access_token: "tok-itau", expires_in: 300 }];
     if (host === "boletos.cloud.itau.com.br" && caminho === "/boletos/v3/notificacoes_boletos" && metodo === "POST") { itau.avisos.push(corpo); return [201, corpo?.data]; }
+    if (host === "boletos.cloud.itau.com.br" && caminho.startsWith("/boletos/v3/notificacoes_boletos?")) return itau.avisosForaDoAr ? [503, null] : [200, { data: [] }];
     if (host === "api.itau.com.br" && caminho === "/cash_management/v2/boletos" && metodo === "POST") {
       const ind = corpo?.data?.dado_boleto?.dados_individuais_boleto?.[0];
       if (corpo?.data?.etapa_processo_boleto === "validacao") return [200, { data: { etapa_processo_boleto: "validacao" } }];
@@ -203,9 +205,16 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect((await chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, { ativo: true, carteira: "" })).json.erro).toBe("Para ligar, falta carteira.");
     expect((await chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, { nossoNumeroProximo: 5 })).status).toBe(200);
     expect((await chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, { nossoNumeroProximo: 3 })).json.erro).toBe("O próximo nosso número não pode voltar: o atual é 5.");
-    const r = await chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, { ativo: true, ambiente: "PRODUCAO" });
+    // Sem saber o que já está cadastrado, nada é cadastrado: fica pendente e a próxima gravação tenta de novo
+    itau.avisosForaDoAr = true;
+    expect((await chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, { ativo: true, ambiente: "PRODUCAO" })).json)
+      .toEqual({ ok: true, avisoRegistrado: false, avisoPendente: "O Itaú não mostrou os avisos já cadastrados (503)." });
+    expect(itau.avisos).toHaveLength(0);
+    itau.avisosForaDoAr = false;
+    const r = await chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, { ativo: true });
     expect(r.json).toEqual({ ok: true, avisoRegistrado: true, avisoPendente: null });
-    const [aviso] = itau.avisos;
+    expect(itau.avisos.map((a) => Array.isArray(a.data) && a.data.length)).toEqual([1]);
+    const aviso = { data: itau.avisos[0].data[0] };
     const i = await integ();
     expect(aviso.data).toMatchObject({ id_beneficiario: "150000572639", webhook_url: "https://frivo.teste/api/webhooks/itau", webhook_oauth_url: "https://frivo.teste/api/webhooks/itau/token",
       webhook_client_id: i.id, tipos_notificacoes: ["BAIXA_EFETIVA", "BAIXA_OPERACIONAL"] });
@@ -335,6 +344,21 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     expect(c.recebimentos.map((r: any) => [Number(r.valor), Number(r.jurosMulta), r.contaBancariaId, r.data.toISOString().slice(0, 10)])).toEqual([[700, 7, "kItau", "2026-12-18"]]);
     const depois = await integ();
     expect(depois.ultimoAvisoTexto).toBe(`boleto pago ${c.numero}`);
+    // A efetiva depois da operacional: nada entra de novo
+    expect((await avisar(`Bearer ${tk.json.access_token}`)).json).toEqual({ ok: true, processados: 0 });
+    expect((await conta(id)).recebimentos).toHaveLength(1);
+    // Pago a menor (a conta segue em aberto) e os dois avisos ao mesmo tempo: uma baixa só
+    logar();
+    const parcial = await novaConta();
+    await chamar("contas-receber/[id]/boleto", "POST", { id: parcial }, { vencimento: "2026-12-28" });
+    const nnParcial = (await conta(parcial)).boletoNossoNumero;
+    sessao.atual = null;
+    itau.situacao[nnParcial] = "Paga"; itau.pagamento[nnParcial] = { valor: "300.00", data: "2026-12-18" };
+    const corpo = { boletos: [{ idBeneficiario: "150000572639", codigoCarteira: "109", numeroNossoNumero: nnParcial, valorPagoTotalCobranca: "300.00", valorCreditado: null, dataInclusaoPagamento: "2026-12-18", dataCredito: "2026-12-19", chavePix: null, txid: null, endToEndId: null }] };
+    const rs = await Promise.all([1, 2, 3].map(() => chamar("webhooks/itau", "POST", {}, corpo, { authorization: `Bearer ${tk.json.access_token}` })));
+    expect(rs.map((r) => r.status)).toEqual([200, 200, 200]);
+    const p = await conta(parcial);
+    expect([p.status, p.boletoStatus, Number(p.valorRecebido), p.recebimentos.map((r: any) => Number(r.valor))]).toEqual(["A_RECEBER", "PAGO", 300, [300]]);
   });
 
   it("aguardando pagamento e vencido no Itaú: a conta não baixa e a conferência diária segue até o pagamento com multa e juros", async () => {
