@@ -36,6 +36,17 @@ describe("o campo em foco à vista", () => {
     deixarCampoAVista(document.getElementById("campo"));
     expect(topoDoCampo - rola().scrollTop + 40).toBe(440 - 12);
   });
+  it("com o teclado aberto, a pesquisa com a lista aberta sobe para o topo; fechada, fica onde está", () => {
+    const campo = document.getElementById("campo")!;
+    topoDoCampo = 300; teclado(500); document.documentElement.dataset.teclado = "";
+    campo.setAttribute("role", "combobox"); campo.setAttribute("aria-expanded", "false");
+    deixarCampoAVista(campo);
+    expect(rola().scrollTop).toBe(0);
+    campo.setAttribute("aria-expanded", "true");
+    deixarCampoAVista(campo);
+    delete document.documentElement.dataset.teclado;
+    expect(topoDoCampo - rola().scrollTop).toBe(100 + 12);
+  });
   it("o que já está à vista e a caixa de marcar não mexem na tela", () => {
     topoDoCampo = 200; teclado(500);
     deixarCampoAVista(document.getElementById("campo"));
