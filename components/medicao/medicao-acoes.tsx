@@ -1,5 +1,6 @@
 "use client";
 
+import { MSG_PAGO_PELO_BOLETO } from "@/lib/financeiro/perda-estorno";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -57,6 +58,8 @@ interface MedicaoAcoesProps {
   boletosEmAberto?: number;
   /** Todas as cobranças em aberto já têm boleto no banco (cobrancasComBoleto): não oferece outro */
   comBoleto?: boolean;
+  /** O banco confirmou o boleto: o estorno não se faz em Contas a receber */
+  pagaPeloBoleto?: boolean;
   /** Fatura de contrato liberada sem o número do pedido: dá para informar enquanto a nota não saiu */
   semPedido?: boolean;
   /** Emite NFS-e aqui (módulo fiscal e permissão): o "Emitir nota" abre a emissão no quadro da NFS-e */
@@ -110,7 +113,7 @@ const FEITO = (acao: string, doc: string): string => ({
   DESFAZER_BOLETO: "Registro do boleto desfeito.",
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0, comBoleto = false, semPedido = false }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0, comBoleto = false, pagaPeloBoleto = false, semPedido = false }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -319,7 +322,7 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
   // A paga e a cancelada dizem por que não mudam (antes as ações sumiam)
   if (podeMexer && (status === "PAGO" || status === "CANCELADA")) {
     acoes.push({ id: "cancelar", rotulo: "Cancelar fatura", icone: Ban, perigo: true, dados: { "data-cancelar-medicao": "" }, onClick: () => {},
-      motivo: status === "PAGO" ? "Fatura paga. Estorne o recebimento em Contas a receber antes." : "Fatura já cancelada. Para cobrar de novo, gere outra fatura." });
+      motivo: status === "PAGO" ? (pagaPeloBoleto ? MSG_PAGO_PELO_BOLETO : "Fatura paga. Estorne o recebimento em Contas a receber antes.") : "Fatura já cancelada. Para cobrar de novo, gere outra fatura." });
   }
   // Cancelar. No rascunho que se exclui, só "Excluir"; o cancelar volta quando o rascunho já gerou conta ou nota
   if (podeMexer && status !== "PAGO" && status !== "CANCELADA" && (status !== "RASCUNHO" || !!motivoNaoExcluir)) {

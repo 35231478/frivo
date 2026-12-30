@@ -11,6 +11,7 @@
  *
  * Regras puras (tela, rota e testes usam as mesmas). O servidor está em lib/os/reabrir-server.ts.
  */
+import { numeroFatura } from "@/lib/faturamento/fatura";
 import { pode, type Permissoes } from "@/lib/permissoes";
 
 export const MOTIVO_REABRIR_MIN = 10;
@@ -100,7 +101,7 @@ export function impedimentosDaReabertura(f: FatosReabrir): ImpedimentoReabrir[] 
     });
   }
   if (f.fatura) {
-    const nome = f.fatura.avulsa ? `na fatura ${f.fatura.numero}` : `na medição ${f.fatura.numero}`;
+    const nome = f.fatura.avulsa ? `na fatura ${numeroFatura(f.fatura.numero)}` : `na medição ${f.fatura.numero}`;
     r.push({
       codigo: "FATURADA",
       mensagem: `A OS já está ${nome}.`,

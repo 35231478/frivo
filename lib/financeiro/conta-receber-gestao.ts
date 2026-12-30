@@ -3,6 +3,7 @@
  * com ela em cada situação (receber, cancelar, excluir, recibo) e quais campos ficam travados.
  * A tela usa estas regras para habilitar o menu ⋮ e o servidor usa as MESMAS para recusar.
  */
+import { MSG_PAGO_PELO_BOLETO } from "@/lib/financeiro/perda-estorno";
 import { emDuvida } from "@/lib/financeiro/boleto-pedido";
 import { numeroFatura, rotuloMedicao } from "@/lib/faturamento/fatura";
 
@@ -92,7 +93,7 @@ export function motivoNaoExcluir(c: ContaGestao): string | null {
   if (c.status === "RENEGOCIADO") return MSG_RENEGOCIADA;
   if (c.renegociacao) return MSG_RENEGOCIACAO;
   if (c.lancamentoId) return MSG_EXCLUIR_PARCELA;
-  if (temRecebimento(c)) return "Já tem recebimento: estorne antes de excluir.";
+  if (temRecebimento(c)) return c.boletoStatus === "PAGO" ? MSG_PAGO_PELO_BOLETO : "Já tem recebimento: estorne antes de excluir.";
   if (temDocumentoFiscal(c.notas)) return MSG_EXCLUIR_NOTA;
   const origem = origemDaConta(c);
   if (origem === "MEDICAO") return "Conta de medição: use Cancelar.";
@@ -106,7 +107,7 @@ export function motivoNaoExcluir(c: ContaGestao): string | null {
 export function motivoNaoCancelar(c: ContaGestao): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
   if (c.status === "CANCELADO") return "Esta conta já está cancelada.";
-  if (c.status === "RECEBIDO") return "Conta recebida: estorne o recebimento antes de cancelar.";
+  if (c.status === "RECEBIDO") return c.boletoStatus === "PAGO" ? MSG_PAGO_PELO_BOLETO : "Conta recebida: estorne o recebimento antes de cancelar.";
   if (c.status === "PARCELADO") return MSG_PARCELADA;
   if (c.status === "PERDA") return MSG_PERDA;
   if (c.status === "RENEGOCIADO") return MSG_RENEGOCIADA;

@@ -123,3 +123,14 @@ describe("permissão Financeiro › Perdas", () => {
     expect(PRESETS.FINANCEIRO.financeiro.perdas ?? false).toBe(false);
   });
 });
+
+describe("conta paga pelo boleto: a orientação não manda para um estorno que é recusado", () => {
+  const conta = { status: "RECEBIDO", valor: 1300, valorRecebido: 1300 } as never as Parameters<typeof motivoNaoCancelar>[0];
+  it("pago pelo boleto: quem resolve é o banco; recebida à mão: estornar antes", () => {
+    const doBanco = "Pago pelo boleto no banco: o estorno é com o banco, não aqui.";
+    expect(motivoNaoCancelar({ ...conta, boletoStatus: "PAGO" })).toBe(doBanco);
+    expect(motivoNaoExcluir({ ...conta, boletoStatus: "PAGO" })).toBe(doBanco);
+    expect(motivoNaoCancelar(conta)).toContain("estorne o recebimento");
+    expect(motivoNaoExcluir(conta)).toContain("estorne antes");
+  });
+});

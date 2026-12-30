@@ -1,5 +1,6 @@
 "use client";
 
+import { numeroFatura } from "@/lib/faturamento/fatura";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Receipt } from "lucide-react";
@@ -35,7 +36,7 @@ export function MateriaisDoContrato({ osId, modo, aConferir, aFaturar, podeFatur
       const d = await r.json().catch(() => null);
       if (!r.ok) { toast(d?.erro ?? "Não foi possível faturar os materiais. Tente de novo.", "erro"); return; }
       setFatura(d.fatura);
-      toast(`Fatura ${d.fatura.numero} criada com ${d.itens} ${d.itens === 1 ? "material" : "materiais"}.`);
+      toast(`Fatura ${numeroFatura(d.fatura.numero)} criada com ${d.itens} ${d.itens === 1 ? "material" : "materiais"}.`);
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
