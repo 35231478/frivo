@@ -8,7 +8,7 @@ import { AJUSTE_ITEM_FORA, AJUSTE_PAGO_EM } from "@/lib/folha/itens-fixos";
 import { autorDa, tratar } from "@/lib/folha/lancamentos-rotas";
 
 /** O que vale só no mês da folha: tirar o item fixo e pagar o benefício no cartão ou direto. Financeiro › Custo de pessoal */
-const comum = { colaboradorId: z.string().min(1).max(60), competencia: z.string().refine(competenciaValida, "Competência inválida (use AAAA-MM).") };
+const comum = { colaboradorId: z.string().min(1).max(60), competencia: z.string().refine(competenciaValida, "Competência inválida. Confira o mês e o ano.") };
 const schema = z.discriminatedUnion("tipo", [
   z.object({ ...comum, tipo: z.literal(AJUSTE_ITEM_FORA), referencia: z.string().min(1).max(40), fora: z.boolean() }).strict(),
   z.object({ ...comum, tipo: z.literal(AJUSTE_PAGO_EM), referencia: z.enum(BENEFICIOS), pagoEm: z.enum(PAGO_EM).nullable() }).strict(),

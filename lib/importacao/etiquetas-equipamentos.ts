@@ -22,7 +22,7 @@ export * from "@/lib/importacao/etiquetas-equipamentos-regras";
 
 export const COLUNAS_ETIQUETAS: ColunaImportacao[] = [
   COLUNA_SERIE, COLUNA_PATRIMONIO,
-  { chave: "qr_code", titulo: "qr_code", obrig: true, ajuda: "O que a etiqueta colada traz: o link que termina no código (UUID) ou só o código", exemplo: "https://exemplo.com.br/equipamento/3f2b8c1e-5a4d-4c7b-9e21-0d6f7a8b9c10", apelidos: ["qrcode", "qr", "codigo_qr", "link_qr_code", "link_do_qr_code", "url_qr_code", "url_do_qr_code", "etiqueta_qr", "uuid"] },
+  { chave: "qr_code", titulo: "qr_code", obrig: true, ajuda: "O que a etiqueta colada traz: o link inteiro ou só o código do fim dele", exemplo: "https://exemplo.com.br/equipamento/3f2b8c1e-5a4d-4c7b-9e21-0d6f7a8b9c10", apelidos: ["qrcode", "qr", "codigo_qr", "link_qr_code", "link_do_qr_code", "url_qr_code", "url_do_qr_code", "etiqueta_qr", "uuid"] },
 ];
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -57,7 +57,7 @@ export function analisarEtiquetas(lida: PlanilhaLida, ctx: ContextoEtiquetas): A
     const e = b.equipamento;
     const comEquip = { ...base, equipamentoId: e.id, equipamento: e.rotulo };
     const uuid = uuidDaEtiqueta(valor);
-    if (!uuid) return { ...comEquip, situacao: "invalido", motivo: "o valor não é um código UUID nem um link que termina nele" };
+    if (!uuid) return { ...comEquip, situacao: "invalido", motivo: "o QR Code não traz um código válido: confira o link ou o código da etiqueta" };
     if (e.etiqueta?.token.toLowerCase() === uuid) return { ...comEquip, uuid, situacao: "ja_tem", jaImportada: true, motivo: `esta etiqueta já está no equipamento (${e.etiqueta.codigo})` };
     if (e.etiqueta) return { ...comEquip, uuid, situacao: "ja_tem", motivo: `o equipamento já tem a etiqueta ${e.etiqueta.codigo}, que não é trocada` };
     if (ctx.emUso.has(uuid)) return { ...comEquip, uuid, situacao: "em_uso", motivo: MOTIVO_EM_USO };

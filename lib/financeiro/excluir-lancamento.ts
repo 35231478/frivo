@@ -101,7 +101,7 @@ export function impedeContaPagar(c: ContaPagarExcluir): string | null {
   if (c.deCompra) return "vem de compra. Ajuste pela compra.";
   if (c.deNotaRecebida) return "vem de nota fiscal recebida. Ajuste em Notas recebidas.";
   if (c.deDespesaCampo) return "vem de despesa de campo da OS. Desaprove a despesa na OS.";
-  if (c.daFolha) return "vem da folha. Ajuste em Custo de pessoal.";
+  if (c.daFolha) return "vem da folha. Ajuste em Folha do mês.";
   if (c.doDesempenho) return "vem do fechamento do desempenho. Reabra o mês do desempenho.";
   return null;
 }

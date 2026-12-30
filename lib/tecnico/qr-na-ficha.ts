@@ -17,7 +17,7 @@ export const ROTULO_SEM_QR = "Sem QR";
 export const ROTULO_COLAR_QR = "Colar etiqueta QR";
 /** O mesmo texto das outras ações do app que precisam de sinal (ex.: Minha assinatura) */
 export const MSG_QR_SEM_SINAL = "Sem sinal. Tente de novo quando o sinal voltar.";
-export const msgQrColado = (codigo: string) => `Etiqueta ${codigo} ligada ao equipamento.`;
+export const msgQrColado = (codigo: string) => `Etiqueta ${codigo} vinculada ao equipamento.`;
 
 export const ROTULO_QR_GUARDADO = "Etiqueta QR a enviar";
 export const MSG_QR_GUARDADO = "Etiqueta guardada no celular. Sobe quando houver sinal.";

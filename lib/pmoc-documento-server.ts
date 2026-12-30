@@ -9,7 +9,7 @@ import { corpoDoArquivo } from "@/lib/pdf/fluxo";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { contatosDoAssunto } from "@/lib/cliente/contato-marcado";
+import { contatosDoAssunto, contatosDoAssuntoEmLote, type ContatosDoAssunto } from "@/lib/cliente/contato-marcado";
 import type { AlvoDoAviso } from "@/lib/portal/avisos-local";
 import { comFormularios, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { cobertoPeloPlano, dataISO } from "@/lib/pmoc";
@@ -89,16 +89,8 @@ export async function tokenDoPlano(pmocId: string): Promise<string> {
 /* ───────── para quem vai ───────── */
 
 export interface DestinoDoCliente { contato: string | null; whatsapp: string | null; email: string | null; emails: string[] }
-/**
- * Os contatos marcados em Ordens de Serviço e Agendamentos (a seção do PMOC na aba Comunicação); sem nenhum, o contato
- * principal; sem ele (ou sem o dado nele), o que está no cadastro do cliente. `alvo`: de que local é o documento.
- */
-export async function destinoDoCliente(clienteId: string, empresaId: string, alvo: AlvoDoAviso = "CLIENTE"): Promise<DestinoDoCliente> {
-  const [{ emails, whatsapp, principal }, cliente] = await Promise.all([
-    contatosDoAssunto(clienteId, "ORDENS", alvo),
-    prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { email: true, celular: true, telefone: true } }),
-  ]);
-  const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
+const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
+const destinoDosContatos = ({ emails, whatsapp, principal }: ContatosDoAssunto, cliente: { email: string | null; celular: string | null; telefone: string | null } | null | undefined): DestinoDoCliente => {
   const reserva = principal?.email ?? limpo(cliente?.email);
   const para = emails.length ? emails : reserva ? [reserva] : [];
   return {
@@ -106,13 +98,36 @@ export async function destinoDoCliente(clienteId: string, empresaId: string, alv
     whatsapp: whatsapp?.numero ?? principal?.whatsapp ?? principal?.telefone ?? limpo(cliente?.celular) ?? limpo(cliente?.telefone),
     email: para.join(", ") || null, emails: para,
   };
+};
+/**
+ * Os contatos marcados em Ordens de Serviço e Agendamentos (a seção do PMOC na aba Comunicação); sem nenhum, o contato
+ * principal; sem ele (ou sem o dado nele), o que está no cadastro do cliente. `alvo`: de que local é o documento.
+ */
+export async function destinoDoCliente(clienteId: string, empresaId: string, alvo: AlvoDoAviso = "CLIENTE"): Promise<DestinoDoCliente> {
+  const [contatos, cliente] = await Promise.all([
+    contatosDoAssunto(clienteId, "ORDENS", alvo),
+    prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { email: true, celular: true, telefone: true } }),
+  ]);
+  return destinoDosContatos(contatos, cliente);
+}
+
+/** O destino de cada plano da lista de PMOC, pela mesma regra do plano aberto (alvoDoPlano e destinoDoCliente): uma leitura para a página toda */
+export async function destinosDosPlanos(planos: { id: string; clienteId: string; unidadeId: string; equipamentos: { equipamento: { unidadeId: string } }[] }[], empresaId: string): Promise<Map<string, DestinoDoCliente>> {
+  const ids = [...new Set(planos.map((p) => p.clienteId))];
+  if (!ids.length) return new Map();
+  const clientes = await prisma.cliente.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, email: true, celular: true, telefone: true } });
+  const contatos = await contatosDoAssuntoEmLote(clientes.map((c) => c.id), "ORDENS");
+  return new Map(planos.map((p) => {
+    const alvo: AlvoDoAviso = p.equipamentos.some((v) => v.equipamento.unidadeId !== p.unidadeId) ? "CLIENTE" : { unidadeId: p.unidadeId };
+    return [p.id, destinoDosContatos(contatos(p.clienteId, alvo), clientes.find((c) => c.id === p.clienteId))];
+  }));
 }
 
 /** O responsável pelo local (cadastro do local), com o WhatsApp e o e-mail dele. null = sem responsável ativo */
 export async function destinoDoLocal(unidadeId: string, clienteId: string, empresaId: string): Promise<(DestinoDoCliente & { local: string }) | null> {
   const u = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { nome: true, contatoResponsavel: { select: { nome: true, whatsapp: true, telefone: true, email: true, ativo: true } } } });
   if (!u) return null;
-  const c = u.contatoResponsavel?.ativo ? u.contatoResponsavel : null, limpo = (v: string | null | undefined) => (v ?? "").trim() || null, email = limpo(c?.email);
+  const c = u.contatoResponsavel?.ativo ? u.contatoResponsavel : null, email = limpo(c?.email);
   return { local: u.nome, contato: limpo(c?.nome), whatsapp: limpo(c?.whatsapp) ?? limpo(c?.telefone), email, emails: email ? [email] : [] };
 }
 
