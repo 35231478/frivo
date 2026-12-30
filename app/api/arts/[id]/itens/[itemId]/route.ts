@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { errosDoZod, itemArtSchema } from "@/lib/arts/art";
 import { editarItem, tirarItem } from "@/lib/arts/art-server";
-import { arquivoDoForm, responderArt, textosDoForm } from "@/lib/arts/rotas";
+import { arquivoDoForm, moverDeDoForm, responderArt, textosDoForm } from "@/lib/arts/rotas";
 
 type Params = { params: Promise<{ id: string; itemId: string }> };
 
@@ -15,7 +15,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!form) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   const parsed = itemArtSchema.safeParse(textosDoForm(form));
   if (!parsed.success) return NextResponse.json(errosDoZod(parsed.error.issues), { status: 400 });
-  return responderArt(async () => { await editarItem(guard.session.user!.empresaId, id, itemId, parsed.data, await arquivoDoForm(form)); return { ok: true }; });
+  return responderArt(async () => { await editarItem(guard.session.user!.empresaId, id, itemId, parsed.data, await arquivoDoForm(form), moverDeDoForm(form)); return { ok: true }; });
 }
 
 /** DELETE — tira o item da ART (fica no histórico como encerrado). Clientes › Editar. */
