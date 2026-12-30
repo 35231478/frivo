@@ -208,8 +208,8 @@ describe.skipIf(!URL_PG)("Importações: os lançamentos de um arquivo (PostgreS
     const { id: doc2 } = await entrar("boleto-da-nota", [leitura({ ...doFornecedor, ...B2 })]);
     expect((await srv.detalheDoDocumento("e1", doc2))!.encontrados.map((x) => x.id)).toContain("cp-nota");
     expect((await chamar(ANEXAR, "POST", { params: { id: doc2 }, corpo: { contaId: "cp-nota", tipo: "DESPESA" } })).json).toMatchObject({ numero: "CP-NOTA", boleto: true });
-    expect(await prisma.contaPagar.findUnique({ where: { id: "cp-nota" }, include: { eventos: true } })).toMatchObject({
-      linhaDigitavel: B2.linhaDigitavel, codigoBarrasBoleto: B2.codigoBarras, formaPagamento: "BOLETO", eventos: [{ tipo: "EDITADA", usuarioId: "u-e1" }],
+    expect(await prisma.contaPagar.findUnique({ where: { id: "cp-nota" }, include: { eventos: { orderBy: { tipo: "asc" } } } })).toMatchObject({
+      linhaDigitavel: B2.linhaDigitavel, codigoBarrasBoleto: B2.codigoBarras, formaPagamento: "BOLETO", eventos: [{ tipo: "ANEXO_ADICIONADO", usuarioId: "u-e1" }, { tipo: "EDITADA", usuarioId: "u-e1" }],
     });
     // A que já tem boleto e a que já está paga recebem só o arquivo
     await conta({ id: "cp-com", numero: "CP-COM", linhaDigitavel: B1.linhaDigitavel, formaPagamento: "PIX" });

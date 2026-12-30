@@ -26,7 +26,7 @@ const FEITO: Record<ModoDesfazer, string> = {
  * cada um com o próprio botão: só desfazer, voltar o lançamento para em aberto ou excluí-lo. Um clique conclui. A opção que não serve fica desabilitada com o motivo (fatura, contrato,
  * boleto pago no banco...). `movimento` é a linha do extrato ("r-", "p-", "ts-", "te-" e o id).
  */
-export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string; onFechar: (feito: boolean) => void }) {
+export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string; onFechar: (feito: boolean, modo?: ModoDesfazer) => void }) {
   const [previa, setPrevia] = useState<PreviaDesfazer | null>(null);
   const [erroPrevia, setErroPrevia] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -56,7 +56,7 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
     setEnviando(null);
     if (!r?.ok) { setErro(d?.erro ?? "Não foi possível desfazer a conciliação. Tente de novo."); return; }
     toast(FEITO[modo]);
-    onFechar(true);
+    onFechar(true, modo);
   }
 
   if (erroPrevia) {

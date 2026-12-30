@@ -525,7 +525,9 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
 
       {acao === "excluir" && (
         <p className="text-sm text-ink">As contas saem da lista e dos totais. O registro e o histórico ficam guardados.{" "}
-          <Dica rotulo="Excluir em lote" texto="Só a conta lançada à mão, sem recebimento, boleto nem nota fiscal. A de contrato, orçamento ou medição se cancela." />
+          {tipo === "receber"
+            ? <Dica rotulo="Excluir em lote" texto="Só a conta lançada à mão, sem recebimento, boleto nem nota fiscal. A de contrato, orçamento ou medição se cancela." />
+            : <Dica rotulo="Excluir em lote" texto="Só a conta lançada à mão e sem pagamento. A de compra, folha ou despesa de campo muda na origem." />}
         </p>
       )}
 

@@ -285,6 +285,30 @@ Prints: `prints/antes-despesa-descartar-1366.png` e `prints/depois-despesa-desca
 
 ---
 
+## Parte 7. A mesma ação nas cinco telas (30/12)
+
+Conferido no código e no navegador, nas telas Contas a receber, Contas a pagar, Extrato, Competência e Conciliação. A
+regra é uma só: a ação faz a mesma coisa, com as mesmas travas e o mesmo registro no histórico, de onde quer que se abra.
+
+| Ação | Como é em todas | O que divergia |
+|---|---|---|
+| Editar | O detalhe com o Editar por cima. **Conciliada:** só a descrição e os anexos, com o aviso e o "Desfazer a conciliação" | Só o Extrato abria assim. As outras abriam o formulário inteiro e a recusa vinha ao salvar |
+| Excluir | Sai das listas e dos totais, com motivo. O parcelado sai inteiro. A janela mostra o que impede | Contas a pagar só cancelava, na linha e no lote. "Desfazer e excluir" da Conciliação só cancelava a despesa |
+| Excluir com nota de produto | A NF-e emitida impede, como a NFS-e | O lote do receber e a Conciliação só olhavam a NFS-e |
+| Estornar | Na linha e no detalhe, com motivo. No lote, só confirma | O lote do Extrato exigia motivo |
+| Duplicar | "Clonar lançamento" na linha e no detalhe, na receita e na despesa | O detalhe da receita não tinha |
+| Anexar | O histórico guarda quem anexou e quem removeu | A despesa não guardava |
+| Recorrência | Editar e Cancelar perguntam o alcance: esta, as próximas ou todas | Nada |
+
+A Competência tem só Editar e Excluir no menu da linha, como no Conta Azul. As outras ações ficam no detalhe.
+
+"Cancelar" continua em Contas a receber e a pagar: é do Frivo, deixa a conta na lista com a situação Cancelado e pode
+ser reaberta. O Excluir de Contas a pagar substitui a resposta 8 de `docs/contas-pagar/perguntas.md`.
+
+**D-60. Excluir uma ocorrência de lançamento recorrente.** Hoje sai só a ocorrência aberta, na receita e na despesa, e a
+repetição continua. Falta o print do Conta Azul (item 13 de `cliques-conta-azul.md`) para saber se ele pergunta o
+alcance. Recomendação: perguntar como no Cancelar: esta, as próximas ou todas. Nada mudou até a decisão.
+
 ## Perguntas para o Edione (respondidas em 11/12)
 
 O Edione respondeu: valem as quatro sugestões, porque batem com as regras dele ("igual ao Conta Azul"; editar em lote

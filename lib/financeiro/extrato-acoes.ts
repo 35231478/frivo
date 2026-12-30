@@ -12,6 +12,7 @@
  */
 import { MAX_LOTE, resumoLote, type ResumoLote } from "@/lib/financeiro/acoes-lote";
 import { SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
+import { MSG_EXCLUIR_PAGA } from "@/lib/cadastros/regras-arquivar";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 
 export { MAX_LOTE };
@@ -137,7 +138,7 @@ export function separarPorLista(linhaIds: string[]) {
 }
 
 /** Validação do pedido (tela e rota), antes de tocar em qualquer registro */
-export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: string | null; contaBancariaId?: string | null; motivo?: string | null }): string | null {
+export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: string | null; contaBancariaId?: string | null }): string | null {
   const dia = /^\d{4}-\d{2}-\d{2}$/;
   const valida = (x?: string | null) => !!x && dia.test(x) && !Number.isNaN(new Date(`${x}T00:00:00Z`).getTime());
   if (acao === "quitar" && !valida(d.data)) return "Informe a data.";
@@ -145,7 +146,6 @@ export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: s
   if (acao === "quitar" && baixaFutura(d.data)) return msgBaixaFutura("Data da baixa");
   if (acao === "data" && !valida(d.data)) return "Informe a nova data prevista.";
   if (acao === "conta" && !d.contaBancariaId) return "Escolha a conta.";
-  if (acao === "abrir" && (d.motivo ?? "").trim().length < 3) return "Informe o motivo.";
   return null;
 }
 
@@ -179,7 +179,7 @@ export function motivoNaoExclui(linhaId: string, conciliada?: boolean): string |
   const a = alvoDaLinha(linhaId);
   if (a?.tipo !== "pagamento" && a?.tipo !== "recebimento") return null;
   if (conciliada) return "Conciliado com o extrato do banco: use Desfazer conciliação.";
-  return a.tipo === "pagamento" ? "Despesa paga: estorne o pagamento antes." : "Receita recebida: estorne o recebimento antes.";
+  return a.tipo === "pagamento" ? MSG_EXCLUIR_PAGA : "Receita recebida: estorne o recebimento antes.";
 }
 
 /** Os endereços de cada ação, pela conta por trás da linha (a receita abre na lista dela; a despesa, na ficha) */

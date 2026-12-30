@@ -22,6 +22,7 @@ import { motivoNaoExcluir } from "@/lib/financeiro/conta-receber-gestao";
 import { motivosDoVale } from "@/lib/folha/vales-server";
 import { excluirContaReceberSemTrava } from "@/lib/financeiro/conta-receber-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
+import { MSG_EXCLUIR_PARCELA_PAGAR } from "@/lib/financeiro/acoes-lote";
 import { EVENTO_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import {
   fraseDaConta, impedeContaPagar, impedeLancamentoReceber, impedeParcelaReceber, MSG_EXCLUIR_SO_CANCELADA, MSG_JA_EXCLUIDA,
@@ -102,12 +103,25 @@ const SELECT_PAGAR = {
 type ContaPagarLida = Prisma.ContaPagarGetPayload<{ select: typeof SELECT_PAGAR }>;
 
 const excluida = (c: ContaPagarLida) => c.status === "CANCELADO" && c.eventos.some((e) => e.tipo === EVENTO_DESPESA_EXCLUIDA);
-const impedePagar = (c: ContaPagarLida, conciliadas: ReadonlySet<string>) => impedeContaPagar({
-  ...c, valorPago: c.pagamentos.length ? Math.max(Number(c.valorPago), 0.01) : c.valorPago, conciliada: conciliadas.has(c.id),
+/** De onde a conta veio: a compra, a nota recebida, a despesa de campo, a folha e o desempenho se ajustam lá */
+const origemDaPagar = (c: ContaPagarLida) => ({
   deCompra: !!(c.notaCompraId || c.pedidoCompraId || c.recebimentoCompraId), deNotaRecebida: c.notasRecebidas.length > 0,
   deDespesaCampo: !!c.reembolsoTipo || !!c.despesaCampo || c._count.despesasReembolso > 0,
   daFolha: !!c.folhaItem || c.eventos.some((e) => e.tipo === "FOLHA"), doDesempenho: c._count.fechamentoLinhas > 0,
 });
+const impedePagar = (c: ContaPagarLida, conciliadas: ReadonlySet<string>) => impedeContaPagar({
+  status: c.status, valorPago: c.pagamentos.length ? Math.max(Number(c.valorPago), 0.01) : c.valorPago, conciliada: conciliadas.has(c.id), ...origemDaPagar(c),
+});
+
+/**
+ * O que impediria excluir a conta já sem as baixas dela (o Desfazer e excluir da conciliação estorna antes): a parcela, a
+ * compra, a nota recebida, a despesa de campo, a folha ou o desempenho. null = nada.
+ */
+export async function impedeExcluirPagarSemBaixas(db: Db, empresaId: string, id: string): Promise<string | null> {
+  const c = await db.contaPagar.findFirst({ where: { id, empresaId }, select: SELECT_PAGAR });
+  if (!c) return NAO_ENCONTRADA;
+  return c.lancamentoId && (c.parcelaTotal ?? 0) > 1 ? MSG_EXCLUIR_PARCELA_PAGAR : fraseDaConta(impedeContaPagar({ status: "PENDENTE", ...origemDaPagar(c) }));
+}
 
 /** `inteiro`: o lançamento da conta (todas as parcelas; a avulsa é ela mesma); senão, só a conta, que precisa estar cancelada */
 async function lerPagar(db: Db, empresaId: string, id: string, inteiro: boolean) {
@@ -142,25 +156,26 @@ async function lerPagar(db: Db, empresaId: string, id: string, inteiro: boolean)
 export const previaExcluirPagar = async (empresaId: string, id: string, inteiro: boolean): Promise<PreviaExcluir> => (await lerPagar(prisma, empresaId, id, inteiro)).previa;
 
 /** Exclui a conta a pagar cancelada ou, com `inteiro`, o lançamento dela (em aberto ou cancelado). Devolve quantas contas saíram */
-export function excluirContaPagar(p: Pedido & { inteiro: boolean }): Promise<{ contas: number }> {
-  return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`
-      SELECT id FROM contas_pagar WHERE empresa_id = ${p.empresaId} AND (id = ${p.id} OR (${p.inteiro}::boolean AND lancamento_id = (SELECT lancamento_id FROM contas_pagar WHERE id = ${p.id} AND empresa_id = ${p.empresaId})))
-      ORDER BY id FOR UPDATE`;
-    const { contas, previa } = await lerPagar(tx, p.empresaId, p.id, p.inteiro);
-    const recusa = recusaDaExclusao(previa);
-    if (recusa) throw new ErroConta(409, recusa);
-    const ids = contas.map((c) => c.id);
-    return comMesAberto(tx, p.empresaId, { pagar: { id: { in: ids } } }, async () => {
-      await exigirSemConciliacao(tx, { empresaId: p.empresaId, alvo: { contasPagar: ids }, acao: "excluir" });
-      for (const c of contas) {
-        if (c.status !== "CANCELADO") await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO", motivoCancelamento: p.motivo } });
-        await registrarEventoCP({
-          empresaId: p.empresaId, contaPagarId: c.id, tipo: EVENTO_DESPESA_EXCLUIDA, usuarioId: p.usuarioId,
-          detalhe: `${c.numero} — ${formatarMoeda(Number(c.valorTotal))} (situação anterior: ${LABELS_STATUS_CONTA_PAGAR[c.status] ?? c.status}) · ${p.motivo}`,
-        }, tx);
-      }
-      return { contas: ids.length };
-    });
-  }, PRAZO_TX);
+export const excluirContaPagar = (p: Pedido & { inteiro: boolean }) => prisma.$transaction((tx) => excluirContaPagarNaTx(tx, p), PRAZO_TX);
+
+/** A mesma exclusão dentro da transação de quem chama (o lote e o Desfazer e excluir da conciliação) */
+export async function excluirContaPagarNaTx(tx: Tx, p: Pedido & { inteiro: boolean }): Promise<{ contas: number }> {
+  await tx.$queryRaw`
+    SELECT id FROM contas_pagar WHERE empresa_id = ${p.empresaId} AND (id = ${p.id} OR (${p.inteiro}::boolean AND lancamento_id = (SELECT lancamento_id FROM contas_pagar WHERE id = ${p.id} AND empresa_id = ${p.empresaId})))
+    ORDER BY id FOR UPDATE`;
+  const { contas, previa } = await lerPagar(tx, p.empresaId, p.id, p.inteiro);
+  const recusa = recusaDaExclusao(previa);
+  if (recusa) throw new ErroConta(409, recusa);
+  const ids = contas.map((c) => c.id);
+  return comMesAberto(tx, p.empresaId, { pagar: { id: { in: ids } } }, async () => {
+    await exigirSemConciliacao(tx, { empresaId: p.empresaId, alvo: { contasPagar: ids }, acao: "excluir" });
+    for (const c of contas) {
+      if (c.status !== "CANCELADO") await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO", motivoCancelamento: p.motivo } });
+      await registrarEventoCP({
+        empresaId: p.empresaId, contaPagarId: c.id, tipo: EVENTO_DESPESA_EXCLUIDA, usuarioId: p.usuarioId,
+        detalhe: `${c.numero} — ${formatarMoeda(Number(c.valorTotal))} (situação anterior: ${LABELS_STATUS_CONTA_PAGAR[c.status] ?? c.status}) · ${p.motivo}`,
+      }, tx);
+    }
+    return { contas: ids.length };
+  });
 }

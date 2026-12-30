@@ -8,6 +8,9 @@ import { TelaCheia } from "@/components/ui/tela-cheia";
 import { EditarDespesa } from "@/components/financeiro/lancamento/editar-despesa";
 import { dadosDoEditarPagar } from "@/lib/financeiro/conta-pagar-editar-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { baixaConciliadaDaConta } from "@/lib/financeiro/conciliacao-guarda";
+import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
+import { prisma } from "@/lib/prisma";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Editar despesa" };
@@ -31,6 +34,9 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
     // Paga ou cancelada está encerrada (a rota recusa a gravação): volta para a ficha da conta
     redirect(`/financeiro/contas-pagar/${id}`);
   }
+
+  // Conciliada com o extrato do banco: o detalhe, onde o Editar abre só com a descrição e os anexos
+  if (await baixaConciliadaDaConta(prisma, u.empresaId, "pagar", id)) redirect(hrefDetalhePagar(id));
 
   return (
     // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o X, o Voltar e o Esc voltam para a lista

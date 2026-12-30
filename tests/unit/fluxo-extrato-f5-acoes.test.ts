@@ -101,13 +101,12 @@ describe("F5: ações em lote, na ordem do Conta Azul", () => {
     expect(r.total).toBe(150.5);
     expect(r.ignoradas.map((i) => i.id)).toEqual(["r-3", "ts-4"]);
   });
-  it("o pedido: data no quitar e na data prevista, conta no alterar conta, motivo no em aberto", () => {
+  it("o pedido: data no quitar e na data prevista, conta no alterar conta; o em aberto só confirma", () => {
     expect(motivoPedidoExtratoInvalido("quitar", { data: "" })).toBe("Informe a data.");
     expect(motivoPedidoExtratoInvalido("quitar", { data: "2026-12-10" })).toBeNull();
     expect(motivoPedidoExtratoInvalido("data", { data: "2026-13-40" })).toMatch(/data prevista/);
     expect(motivoPedidoExtratoInvalido("conta", { contaBancariaId: "" })).toBe("Escolha a conta.");
-    expect(motivoPedidoExtratoInvalido("abrir", { motivo: " a " })).toBe("Informe o motivo.");
-    expect(motivoPedidoExtratoInvalido("abrir", { motivo: "baixa errada" })).toBeNull();
+    expect(motivoPedidoExtratoInvalido("abrir", {})).toBeNull();
   });
 });
 

@@ -95,6 +95,12 @@ export async function baixasConciliadas(tx: Tx, empresaId: string, a: Pick<AlvoC
   return new Set(ligs.flatMap((l) => [l.recebimentoId, l.pagamentoId, l.transferenciaId].filter((x): x is string => !!x)));
 }
 
+/** A baixa conciliada de UMA conta (null = nenhuma): com ela, o Editar da conta abre só com a descrição e os anexos */
+export async function baixaConciliadaDaConta(tx: Tx, empresaId: string, lado: "receber" | "pagar", contaId: string): Promise<string | null> {
+  if (lado === "pagar") return (await ligacoesDoAlvo(tx, empresaId, { contasPagar: [contaId] }))[0]?.pagamentoId ?? null;
+  return (await ligacoesDoAlvo(tx, empresaId, { contasReceber: [contaId] })).find((l) => l.recebimento?.contaReceberId === contaId)?.recebimentoId ?? null;
+}
+
 /** A linha do banco de uma ligação, como o aviso mostra */
 export const linhaDoAviso = (l: Awaited<ReturnType<typeof ligacoesDoAlvo>>[number]): LinhaConciliada => ({
   itemId: l.extratoItem.id,
