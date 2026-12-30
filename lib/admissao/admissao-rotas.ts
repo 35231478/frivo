@@ -11,6 +11,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/acesso/limite";
 import { ErroAdmissao } from "@/lib/admissao/admissao-server";
+import { RecusaDaAssinatura } from "@/lib/assinatura-reforcada/prova-server";
 
 export const MODULO_ADMISSAO = "admissao";
 
@@ -54,6 +55,7 @@ export async function responderPublico<T>(req: NextRequest, fazer: () => Promise
       if (TOKEN_RECUSADO.includes(e.status)) await registrarTentativa("ADMISSAO_PUBLICA", alvos);
       return NextResponse.json({ erro: e.message }, { status: e.status, headers: SEM_CACHE });
     }
+    if (e instanceof RecusaDaAssinatura) return NextResponse.json({ erro: e.message }, { status: e.status, headers: SEM_CACHE });
     throw e;
   }
 }

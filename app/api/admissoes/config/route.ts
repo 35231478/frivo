@@ -3,6 +3,7 @@ import { conferirConfig } from "@/lib/ao-mesmo-tempo/config-rota";
 import { NextRequest } from "next/server";
 import { camposDesconhecidos, documentosDaEmpresa } from "@/lib/admissao/admissao";
 import { configDaEmpresa, salvarConfig, type ConfigEntrada } from "@/lib/admissao/admissao-server";
+import { REPRESENTANTE_MAX } from "@/lib/assinatura-reforcada/regras";
 import { corpo, guardaDoRh, responderAdmissao } from "@/lib/admissao/admissao-rotas";
 
 /**
@@ -23,6 +24,7 @@ export async function GET() {
 const ROTULOS = {
   contratoModelo: "Modelo de contrato", orientacoes: "Orientações finais", documentos: "Documentos pedidos", validadeDias: "Validade do link (dias)",
   experienciaDias: "Experiência (dias)", experienciaProrrogacaoDias: "Prorrogação (dias)",
+  assinaturaReforcada: "Assinatura reforçada", representanteNome: "Nome do representante", representanteCargo: "Cargo do representante",
 };
 
 function lerCampos(v: unknown): ConfigEntrada {
@@ -34,6 +36,9 @@ function lerCampos(v: unknown): ConfigEntrada {
     validadeDias: typeof b.validadeDias === "number" ? b.validadeDias : undefined,
     experienciaDias: typeof b.experienciaDias === "number" ? b.experienciaDias : undefined,
     experienciaProrrogacaoDias: typeof b.experienciaProrrogacaoDias === "number" ? b.experienciaProrrogacaoDias : undefined,
+    assinaturaReforcada: typeof b.assinaturaReforcada === "boolean" ? b.assinaturaReforcada : undefined,
+    representanteNome: typeof b.representanteNome === "string" ? b.representanteNome.trim().slice(0, REPRESENTANTE_MAX) : undefined,
+    representanteCargo: typeof b.representanteCargo === "string" ? b.representanteCargo.trim().slice(0, REPRESENTANTE_MAX) : undefined,
   };
 }
 

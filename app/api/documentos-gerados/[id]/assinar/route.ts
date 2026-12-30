@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { corpo, guardaDeDocumentos, responderDocumento } from "@/lib/documentos/documentos-rotas";
+import { corpo, guardaDeDocumentos, lerAssinatura, responderDocumento } from "@/lib/documentos/documentos-rotas";
 import { assinarDocumento } from "@/lib/documentos/documentos-server";
 import { ipDaRequisicao } from "@/lib/acesso/limite";
 
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const b = await corpo(req);
   return responderDocumento(() => assinarDocumento(
     id, ator.empresaId,
-    { nome: String(b.nome ?? ""), selfie: String(b.selfie ?? "") },
+    lerAssinatura(b),
     { ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent") },
     undefined,
     { podeDisciplinar: ator.podeDisciplinar },

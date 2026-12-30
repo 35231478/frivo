@@ -19,6 +19,7 @@ import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
+import { comRubrica, partesDoPapel, provaReforcada, textoComTitulos, type ProvaNoPdf } from "@/lib/assinatura-reforcada/pdf";
 
 /** O traço que ocupa o lugar do campo não preenchido. */
 export const VAZIO = "—";
@@ -153,8 +154,9 @@ export interface DadosContratoPdf {
   };
   /** A selfie tirada na assinatura (data URL), se houver */
   selfie: string | null;
+  /** A prova da assinatura reforçada. Sem ela, o contrato sai igual ao de sempre */
+  reforcada?: ProvaNoPdf | null;
 }
-
 
 async function folhasDoContrato(dados: DadosContratoPdf, ajustes: AjustesFolhas) {
   const doc = await PDFDocument.create();
@@ -164,6 +166,21 @@ async function folhasDoContrato(dados: DadosContratoPdf, ajustes: AjustesFolhas)
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
   const padrao = await documentoPadrao(doc, dados.empresa, `Contrato de trabalho de ${dados.colaborador.nome}`, dados.geradoEm, ajustes), { d } = padrao;
+  const fechar = () => ({ d, salvar: async () => ({
+    bytes: await doc.save(),
+    paginas: doc.getPageCount(),
+    nomeArquivo: `Contrato assinado - ${dados.colaborador.nome}.pdf`.replace(/\s+/g, " "),
+  }) });
+  if (dados.reforcada) {
+    await comRubrica(doc, d, dados.reforcada, dados.assinatura);
+    d.novaPagina();
+    timbre(padrao, "Contrato de trabalho", { linhas: [["Situação", "Assinado"]] });
+    d.campos(partesDoPapel(dados.empresa, dados.colaborador));
+    textoComTitulos(d, dados.texto, { depois: 8 });
+    await provaReforcada(doc, d, dados.reforcada, dados);
+    d.rodapes(d.paginas.length);
+    return fechar();
+  }
   d.novaPagina();
   timbre(padrao, "Contrato de trabalho", { linhas: [["Situação", "Assinado"]] });
   d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
@@ -195,11 +212,7 @@ async function folhasDoContrato(dados: DadosContratoPdf, ajustes: AjustesFolhas)
   );
 
   d.rodapes(d.paginas.length);
-  return { d, salvar: async () => ({
-    bytes: await doc.save(),
-    paginas: doc.getPageCount(),
-    nomeArquivo: `Contrato assinado - ${dados.colaborador.nome}.pdf`.replace(/\s+/g, " "),
-  }) };
+  return fechar();
 }
 
 /**

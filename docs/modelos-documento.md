@@ -47,9 +47,9 @@ outra gaveta; sem escolher, vale a do tipo.
 
 ## 3. Os campos
 
-**O sistema preenche, não inventa.** São dezenove campos vindos do cadastro da pessoa e da empresa
+**O sistema preenche, não inventa.** São vinte campos vindos do cadastro da pessoa e da empresa
 (`{{nome}}`, `{{cpf}}`, `{{rg}}`, `{{pis}}`, `{{ctps}}`, `{{endereco}}`, `{{cargo}}`, `{{cbo}}`,
-`{{salario}}`, `{{jornada}}`, `{{admissao}}`, `{{contratoEm}}`, `{{empresa}}`, `{{empresaCnpj}}`,
+`{{salario}}`, `{{jornada}}`, `{{admissao}}`, `{{contratoEm}}`, `{{empresa}}`, `{{razaoSocial}}`, `{{empresaCnpj}}`,
 `{{cidade}}`, `{{data}}`…), mais os campos próprios do tipo, que quem gera completa na hora.
 
 Campo que o sistema **não conhece fica visível no texto**, exatamente como foi escrito: é erro de
@@ -108,11 +108,17 @@ nascer com elas é pergunta para o Zé.
 | `POST /api/tecnicos/[id]/documentos-gerados` | gera o papel a partir de um modelo |
 | `POST /api/tecnicos/[id]/documentos-gerados/previa` | monta a prévia sem gravar nada |
 | `POST /api/documentos-gerados/[id]/assinar` | a assinatura presencial, com a prova |
+| `GET/POST /api/documentos-gerados/[id]/visto` | as partes do documento e o visto de cada uma |
+| `POST/DELETE /api/documentos-gerados/[id]/link` | envia para assinar à distância e desativa o link |
+| `POST /api/publico/documento/[token]` (e `/visto`, `/assinar`, `/pdf`) | o link do colaborador, com o CPF em toda chamada |
+| `/api/tecnico/documentos` (e `/[id]`, `/visto`, `/assinar`, `/pdf`) | os documentos enviados à própria pessoa, no app |
 | `POST /api/documentos-gerados/[id]/cancelar` | cancela com razão, tira o anexo |
 | `GET /api/documentos-gerados/[id]/pdf` | o PDF (`?ver=1` abre na aba) |
 
 Sem sessão 401, sem a permissão 403, de outra empresa 404 — nunca o arquivo. O CRUD dos modelos usa
 a rota do kit de cadastros (`/api/cadastros/modelos-documento`).
+
+A assinatura à distância e a prova completa estão em `docs/assinatura-reforcada.md`.
 
 ## 8. O banco
 

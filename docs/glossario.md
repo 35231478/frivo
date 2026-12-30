@@ -57,7 +57,9 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Backup da conta | O arquivo com todos os dados da empresa (Configurações › Exportar dados). "Exportar dados" é a exportação por parte | Exportação completa |
 | Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | Aceite do cliente, aprovação do orçamento, relatório ao cliente |
 | Revisar e enviar | Ler o relatório da visita (e corrigir o texto do colaborador) antes de mandar ao cliente | A conferência da OS para cobrar |
-| Desativar o link | Tirar do ar um link enviado (admissão, documentação da equipe, modo TV); o selo fica "Link desativado". Varredura 16/12/2026. "Desativar" também desliga um recurso da própria pessoa (verificação em duas etapas, notificações do aparelho) | Inativar um cadastro |
+| Enviar para assinar | Gerar o link de um documento do colaborador e liberar o documento no app dele | Solicitar assinatura, Compartilhar |
+| Dar visto | Registrar a leitura de uma parte do contrato ou documento (cláusula, anexo). A assinatura só abre com todos os vistos. Decisão do Edione, 30/12/2026 | Rubricar, Li e concordo, Marcar como lido |
+| Desativar o link | Tirar do ar um link enviado (admissão, documento para assinar, documentação da equipe, modo TV); o selo fica "Link desativado". Varredura 16/12/2026. "Desativar" também desliga um recurso da própria pessoa (verificação em duas etapas, notificações do aparelho) | Inativar um cadastro |
 | Arquivar | Só atividade da OS (some da lista e volta com "Com as arquivadas") | Cadastro |
 
 ## Conceitos que ficam distintos

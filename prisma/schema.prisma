@@ -688,6 +688,7 @@ model Empresa {
   admissaoConfig         AdmissaoConfig?
   documentoModelos       DocumentoModelo[]
   documentosEmitidos     DocumentoEmitido[]
+  assinaturaProvas          AssinaturaProva[]
   documentacaoEnvios     DocumentacaoEnvio[]
   modulos                EmpresaModulo[]
   anotacoesInternas      AnotacaoInterna[]
@@ -1594,6 +1595,7 @@ model Usuario {
   documentoModelosCriados      DocumentoModelo[]         @relation("DocumentoModeloCriadoPor")
   documentosEmitidosCriados    DocumentoEmitido[]        @relation("DocumentoEmitidoCriadoPor")
   documentosEmitidosCancelados DocumentoEmitido[]        @relation("DocumentoEmitidoCanceladoPor")
+  documentosEmitidosLinks      DocumentoEmitido[]        @relation("DocumentoEmitidoLinkCriadoPor")
   documentacaoEnviosCriados    DocumentacaoEnvio[]       @relation("DocumentacaoEnvioCriadoPor")
   documentacaoEnviosRevogados  DocumentacaoEnvio[]       @relation("DocumentacaoEnvioRevogadoPor")
   documentacaoEventos          DocumentacaoEnvioEvento[]
@@ -11373,6 +11375,8 @@ model Admissao {
   enviadoContadorPor Usuario? @relation("AdmissaoContadorPor", fields: [enviadoContadorPorId], references: [id], onDelete: SetNull)
   semEmailConfirmadoPor Usuario? @relation("AdmissaoSemEmailPor", fields: [semEmailConfirmadoPorId], references: [id], onDelete: SetNull)
 
+  prova AssinaturaProva?
+
   @@index([empresaId, situacao])
   @@index([colaboradorId])
   @@map("admissoes")
@@ -11393,6 +11397,12 @@ model AdmissaoConfig {
   /// Período de experiência do modelo de contrato (45 + 45 é o padrão da CLT)
   experienciaDias            Int     @default(45) @map("experiencia_dias")
   experienciaProrrogacaoDias Int     @default(45) @map("experiencia_prorrogacao_dias")
+  /// Assinatura reforçada: localização, visto por parte, assinatura desenhada, código de integridade e representante da
+  /// empresa, na admissão e nos documentos gerados. Desligada, tudo segue como antes.
+  assinaturaReforcada        Boolean @default(false) @map("assinatura_reforcada")
+  /// Quem assina pela empresa (exigidos para ligar a assinatura reforçada)
+  representanteNome          String? @map("representante_nome")
+  representanteCargo         String? @map("representante_cargo")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -11492,6 +11502,12 @@ model DocumentoEmitido {
   canceladoPorId     String?   @map("cancelado_por_id")
   cancelamentoMotivo String?   @map("cancelamento_motivo")
 
+  /// A assinatura à distância: o link (randomBytes(32).base64url), que também mostra o documento no app do colaborador
+  linkToken       String?   @unique @map("link_token")
+  linkExpiraEm    DateTime? @map("link_expira_em")
+  linkCriadoEm    DateTime? @map("link_criado_em")
+  linkCriadoPorId String?   @map("link_criado_por_id")
+
   criadoPorId  String?  @map("criado_por_id")
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -11503,9 +11519,67 @@ model DocumentoEmitido {
   criadoPor    Usuario?              @relation("DocumentoEmitidoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   canceladoPor Usuario?              @relation("DocumentoEmitidoCanceladoPor", fields: [canceladoPorId], references: [id], onDelete: SetNull)
 
+  linkCriadoPor Usuario?         @relation("DocumentoEmitidoLinkCriadoPor", fields: [linkCriadoPorId], references: [id], onDelete: SetNull)
+  prova         AssinaturaProva?
+
   @@index([empresaId, tipo])
   @@index([colaboradorId, canceladoEm])
   @@map("documento_emitidos")
+}
+
+/// A PROVA DA ASSINATURA REFORÇADA, de uma admissão ou de um documento gerado. Nasce no primeiro visto e fecha na
+/// assinatura. Papel assinado sem esta linha segue com a prova e o PDF de sempre.
+model AssinaturaProva {
+  id                 String  @id @default(cuid())
+  empresaId          String  @map("empresa_id")
+  admissaoId         String? @unique @map("admissao_id")
+  documentoEmitidoId String? @unique @map("documento_emitido_id")
+
+  /// LINK | APP | PRESENCIAL
+  canal      String?
+  assinadaEm DateTime? @map("assinada_em")
+  /// O texto inteiro que a pessoa leu, congelado na assinatura, e o SHA-256 dele em hexadecimal
+  texto      String?   @db.Text
+  hash       String?
+  /// A assinatura desenhada no quadro (PNG em data URL)
+  desenho    String?   @db.Text
+
+  /// A posição do aparelho na hora de assinar. NULL = não informada.
+  latitude      Float?
+  longitude     Float?
+  /// Raio da leitura, em metros
+  precisao      Float?
+  localizacaoEm DateTime? @map("localizacao_em")
+
+  /// Quem assina pela empresa, copiado da configuração na assinatura
+  representanteNome  String?   @map("representante_nome")
+  representanteCargo String?   @map("representante_cargo")
+  representanteEm    DateTime? @map("representante_em")
+
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  empresa          Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  admissao         Admissao?         @relation(fields: [admissaoId], references: [id], onDelete: Cascade)
+  documentoEmitido DocumentoEmitido? @relation(fields: [documentoEmitidoId], references: [id], onDelete: Cascade)
+  vistos           AssinaturaVisto[]
+
+  @@index([empresaId])
+  @@map("assinatura_provas")
+}
+
+/// O visto de uma parte do texto (cláusula ou anexo). O hash é o da parte lida: se o texto muda, o visto não vale.
+model AssinaturaVisto {
+  id      String   @id @default(cuid())
+  provaId String   @map("prova_id")
+  ordem   Int
+  titulo  String
+  hash    String
+  em      DateTime @default(now())
+
+  prova AssinaturaProva @relation(fields: [provaId], references: [id], onDelete: Cascade)
+
+  @@unique([provaId, ordem, hash])
+  @@map("assinatura_vistos")
 }
 
 /// DOCUMENTAÇÃO DA EQUIPE PARA O CLIENTE: o pacote que foi montado e enviado — para qual cliente,

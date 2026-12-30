@@ -146,6 +146,7 @@ export const CAMPOS_AUTOMATICOS: { id: string; rotulo: string }[] = [
   { id: "admissao", rotulo: "Data de admissão" },
   { id: "contratoEm", rotulo: "Data do contrato assinado" },
   { id: "empresa", rotulo: "Empresa" },
+  { id: "razaoSocial", rotulo: "Razão social da empresa" },
   { id: "empresaCnpj", rotulo: "CNPJ da empresa" },
   { id: "cidade", rotulo: "Cidade da empresa" },
   { id: "data", rotulo: "Data de hoje" },
@@ -216,6 +217,9 @@ export function camposPreenchidos(
 }
 
 /* ───────────────────────── a lista de itens ───────────────────────── */
+
+/** O título da lista: o termo de responsabilidade também lista o que está sob guarda, mas lá não é "entrega de EPI" */
+export const tituloDosItens = (tipo: string | null | undefined) => (tipo === "TERMO" ? "Material sob guarda" : "Itens entregues");
 
 /** Uma linha da tabela do documento (a ficha de EPI é a razão de ela existir). */
 export interface ItemDocumento {
