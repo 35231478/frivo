@@ -14,8 +14,8 @@ export function ListaDoQueSai({ lado, linhas, ocorrencias }: { lado: "receber" |
     <ul className="max-h-72 overflow-y-auto divide-y divide-surface-border text-sm border border-surface-border rounded-lg" {...{ [ocorrencias ? "data-ocorrencias-excluir" : "data-parcelas-excluir"]: "" }}>
       {linhas.map((p) => (
         <li key={p.id} className="px-3 py-2" {...{ [ocorrencias ? "data-ocorrencia-excluir" : "data-parcela-excluir"]: p.rotulo }}>
-          <div className="flex items-center gap-3">
-            <span className="w-10 shrink-0 tabular-nums text-ink-muted">{p.rotulo}</span>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="min-w-7 sm:w-10 shrink-0 tabular-nums text-ink-muted">{p.rotulo}</span>
             <span className="shrink-0 tabular-nums text-ink-muted">{p.vencimento ? formatarData(p.vencimento) : "—"}</span>
             <span className="min-w-0 truncate text-ink-muted">{situacoes[p.status] ?? p.status}</span>
             <span className={cn("ml-auto tabular-nums font-medium", p.status === "CANCELADO" ? "text-ink-muted line-through" : "text-ink")}>{formatarMoeda(p.valor)}</span>
