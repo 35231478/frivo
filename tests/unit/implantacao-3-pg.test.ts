@@ -126,11 +126,11 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
 
   /* ───────────────────────── Estoque inicial ───────────────────────── */
 
-  it("estoque: sobe com ENTRADA de inventário e o custo; desce com ajuste sem custo; igual não lança; erros claros", async () => {
+  it("estoque: sobe com ENTRADA de inventário e o custo; desce com ajuste, e o custo só entra em quem não tem nenhum; igual não lança; erros claros", async () => {
     const r = await importar("estoque", csv([
       ["codigo", "produto", "quantidade", "custo_unitario"],
       ["1", "", "12,5", "389,90"], // 2: 0 → 12,5 com custo
-      ["", "filtro de ar", "4", "50"], // 3: 10 → 4 (baixa: o custo não entra)
+      ["", "filtro de ar", "4", "50"], // 3: 10 → 4 (baixa; nunca teve custo: o da planilha vira o custo médio)
       ["", "Capacitor", "3", ""], // 4: nome em 2 produtos
       ["", "Produto Que Não Existe", "1", ""], // 5
       ["5", "", "1", ""], // 6: não controla estoque
@@ -149,10 +149,11 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     expect(erroGravado(r, 9)).toMatch(/não pode ser negativo/);
     expect(erroGravado(r, 10)).toMatch(/quantidade: “abc” não é um número/);
 
-    const movs = await prisma.movimentacaoEstoque.findMany({ where: { empresaId: "e1" }, orderBy: { produtoId: "asc" } });
+    const movs = await prisma.movimentacaoEstoque.findMany({ where: { empresaId: "e1" }, orderBy: [{ produtoId: "asc" }, { custoUnitario: { sort: "asc", nulls: "first" } }] });
     expect(movs.map((m: any) => ({ p: m.produtoId, tipo: m.tipo, origem: m.origem, q: Number(m.quantidade), custo: m.custoUnitario == null ? null : Number(m.custoUnitario), u: m.usuarioId, obs: m.observacao })))
       .toEqual([
         { p: "p-filtro", tipo: "AJUSTE", origem: "INVENTARIO", q: -6, custo: null, u: "u1", obs: "Saldo inicial (planilha de implantação)" },
+        { p: "p-filtro", tipo: "AJUSTE", origem: "AJUSTE", q: 0, custo: 50, u: "u1", obs: "Ajuste de custo médio — Saldo inicial (planilha de implantação)" },
         { p: "p-gas", tipo: "ENTRADA", origem: "INVENTARIO", q: 12.5, custo: 389.9, u: "u1", obs: "Saldo inicial (planilha de implantação)" },
       ]);
     expect(Number((await prisma.produto.findUnique({ where: { id: "p-gas" } })).saldo)).toBe(12.5);
