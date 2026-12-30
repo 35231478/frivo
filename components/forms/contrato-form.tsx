@@ -55,6 +55,7 @@ import { ContratoPublicoCampos, type ContatoDoOrgao } from "@/components/contrat
 import { contratoEhPublico, diasDoAteste, publicoParaOFormulario, resumoDoPublico } from "@/lib/contratos/publico";
 import { comNovoValor, type Acrescimos } from "@/lib/contratos/acrescimos";
 import { AvisoAcrescimo } from "@/components/contratos/aviso-acrescimo";
+import { ItensDosLocais } from "@/components/contratos/itens-do-local";
 import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contratos/itens-contrato";
 import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
 import { SERVICO } from "@/components/cadastro-rapido/definicoes";
@@ -1113,6 +1114,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                   <PrimeiraVez compacto frase="Nenhum local coberto." />
                 )}
               </div>
+
+              {/* Um item por local: o que saiu continua cobrando e o que entrou não cobra, até a pessoa acertar os itens */}
+              <ItensDosLocais itens={itens} locais={unidades} noContrato={unidadeIdsAtuais} onChange={(l) => { setItens(l); erros.limpar("itens"); }} />
 
               {/* Outros endereços do cliente: adicionar */}
               {unidades.some((u) => !unidadeIdsAtuais.includes(u.id)) && (
