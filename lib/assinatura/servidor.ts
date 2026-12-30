@@ -471,7 +471,13 @@ export async function assinar(
         await prisma.assinaturaFrivo.update({ where: { id: a.id }, data: { asaasAssinaturaId } });
         cobrancas = (await gw.atualizarAssinatura(existente.id, { valorCentavos, billingType, descricao })).cobrancas;
       } else {
-        const criada = await gw.criarAssinatura({ clienteId, valorCentavos, billingType, primeiroVencimento, descricao, empresaId });
+        const criada = await gw.criarAssinatura({ clienteId, valorCentavos, billingType, primeiroVencimento, descricao, empresaId }).catch(async (e) => {
+          // Sem resposta, o Asaas pode ter criado (e já mandado a fatura por e-mail): procura antes de desistir. Sem ela
+          // ligada aqui, o pagamento chegaria e a empresa não seria liberada
+          const feita = e instanceof ErroAsaas && e.status >= 500 ? await gw.assinaturaAtivaDaEmpresa(empresaId).catch(() => null) : null;
+          if (!feita) throw e;
+          return { id: feita.id, cobrancas: await gw.cobrancasDaAssinatura(feita.id).catch(() => []) };
+        });
         asaasAssinaturaId = criada.id;
         // Grava já: se algo falhar daqui em diante, o próximo clique atualiza esta assinatura em vez de criar outra
         await prisma.assinaturaFrivo.update({ where: { id: a.id }, data: { asaasAssinaturaId } });
@@ -548,6 +554,7 @@ export async function aplicarCobranca(
   a: { id: string; empresaId: string }, c: CobrancaAsaas, evento = "",
   /** Assinou ou trocou de plano agora: a fatura em aberto passa ao plano e ao preço cheio de agora */
   termosNovos = false,
+  tentativa = 1,
 ): Promise<SituacaoCobranca | null> {
   const existente = await prisma.cobrancaFrivo.findUnique({ where: { asaasCobrancaId: c.id } });
   // Uma cobrança de outra assinatura nunca muda por aqui (o id do Asaas é a chave; a assinatura confere)
@@ -569,17 +576,27 @@ export async function aplicarCobranca(
     forma: formaDoBillingType(c.billingType) ?? existente?.forma ?? null,
     linkPagamento: c.invoiceUrl ?? existente?.linkPagamento ?? null,
   };
-  const gravar = () => prisma.cobrancaFrivo.upsert({
-    where: { asaasCobrancaId: c.id },
-    create: { assinaturaId: a.id, empresaId: a.empresaId, asaasCobrancaId: c.id, ...dados },
-    update: dados,
-  });
+  // Dois avisos da mesma cobrança ao mesmo tempo (a vencida e a paga): só grava se a fatura ainda está como foi lida; se
+  // outro gravou antes, lê de novo e decide de novo. Sem isso, a "vencida" podia passar por cima da "paga"
+  const gravar = async (): Promise<boolean> => {
+    if (existente) return (await prisma.cobrancaFrivo.updateMany({ where: { id: existente.id, situacao: existente.situacao }, data: dados })).count === 1;
+    try {
+      await prisma.cobrancaFrivo.create({ data: { assinaturaId: a.id, empresaId: a.empresaId, asaasCobrancaId: c.id, ...dados } });
+      return true;
+    } catch (e) {
+      if (P2002(e)) return false;
+      throw e;
+    }
+  };
   // A conferência diária relê todas as faturas: a que não mudou não é regravada, senão o estorno pareceria sempre de hoje
   const mudou = !existente || Object.entries(dados).some(([k, v]) => {
     const antes = existente[k as keyof typeof existente];
     return (antes instanceof Date ? antes.getTime() : antes) !== (v instanceof Date ? v.getTime() : v);
   });
-  if (mudou) try { await gravar(); } catch (e) { if (P2002(e)) await gravar(); else throw e; } // dois avisos da mesma cobrança ao mesmo tempo
+  if (mudou && !(await gravar())) {
+    if (tentativa >= 5) throw new Error("A fatura mudou durante a gravação."); // o Asaas reenvia o aviso
+    return aplicarCobranca(a, c, evento, termosNovos, tentativa + 1);
+  }
   if (nova === "PAGA") {
     await prisma.assinaturaFrivo.updateMany({ where: { id: a.id, primeiroPagamentoEm: null }, data: { primeiroPagamentoEm: pagaEm ?? new Date() } });
     if (existente?.situacao === "CANCELADA") await acessoDoPagamentoTardio(a.id, vencimento);
@@ -648,9 +665,10 @@ export async function processarAviso(
   // A situação vem da cobrança relida no Asaas, quando há como reler; sumiu de lá = removida
   let atual = c;
   let evento = aviso.evento;
-  if (conferir && evento !== "PAYMENT_DELETED") {
+  // Também a removida: o aviso atrasado não cancela a cobrança que foi restaurada (nem libera quem deve)
+  if (conferir) {
     const lida = await conferir(c.id);
-    if (lida) { atual = { ...c, ...lida }; if (evento !== EVENTO_DESFEZ_O_DINHEIRO) evento = ""; } else { atual = { ...c, deleted: true }; }
+    if (lida) { atual = { ...c, ...lida, deleted: lida.deleted === true }; if (evento !== EVENTO_DESFEZ_O_DINHEIRO) evento = ""; } else { atual = { ...c, deleted: true }; }
   }
   const situacao = await aplicarCobranca(assinatura, atual, evento);
   return concluir("aplicado", situacao);

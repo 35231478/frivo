@@ -812,14 +812,26 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     const e = await empresa("eRespostaPerdida");
     expect((await dono(e, { acao: "ligar-cobranca" })).status).toBe(200);
     asaas.falhar("POST /subscriptions", 1, true);
+    // O Asaas criou e a resposta se perdeu: o Frivo procura antes de desistir, e a fatura que ele já mandou por e-mail é conhecida
     const r1 = await cliente(e, { acao: "assinar", planoId: PC, forma: "PIX" });
-    expect(r1.status).toBeGreaterThanOrEqual(400);
-    expect(asaas.ativasDa(e)).toHaveLength(1); // o Asaas criou
+    expect(r1.status).toBe(200);
+    expect(asaas.ativasDa(e)).toHaveLength(1);
+    expect((await faturas(e)).map((f: any) => f.situacao)).toEqual(["PENDENTE"]);
     const r2 = await cliente(e, { acao: "assinar", planoId: PC, forma: "PIX" });
     expect(r2.status).toBe(200);
     expect(asaas.ativasDa(e)).toHaveLength(1);
     expect(await subDa(e)).toBe(asaas.ativasDa(e)[0].id);
     expect((await faturas(e)).map((f: any) => f.situacao)).toEqual(["PENDENTE"]);
+
+    // Perdeu a resposta e a procura também falhou: erro na tela, e o novo clique usa a que já existe
+    const e1b = await empresa("eProcuraFalha");
+    expect((await dono(e1b, { acao: "ligar-cobranca" })).status).toBe(200);
+    asaas.falhar("POST /subscriptions", 1, true);
+    asaas.falharDepoisDe("POST /subscriptions", "GET /subscriptions");
+    expect((await cliente(e1b, { acao: "assinar", planoId: PC, forma: "PIX" })).status).toBeGreaterThanOrEqual(400);
+    expect(asaas.ativasDa(e1b)).toHaveLength(1);
+    expect((await cliente(e1b, { acao: "assinar", planoId: PC, forma: "PIX" })).status).toBe(200);
+    expect(asaas.ativasDa(e1b)).toHaveLength(1);
 
     const e2 = await empresa("eListaFalha");
     expect((await dono(e2, { acao: "ligar-cobranca" })).status).toBe(200);
@@ -1043,6 +1055,57 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect((await dono(e, { acao: "cancelar-reajuste" })).status).toBe(200);
     expect(valores()).toEqual([697, 697]);
     expect((await faturas(e)).map((f: any) => f.valorCentavos)).toEqual([69700, 69700, 69700]);
+  });
+
+  it("o aviso de removida que chega atrasado não cancela a fatura que voltou, nem a paga, nem a assinatura nova", async () => {
+    dia("2027-03-01");
+    const e = await empresa("eRemovidaTarde");
+    expect((await assinarDo(e, PE, "BOLETO")).status).toBe(200);
+    const sub = await subDa(e);
+    const [bol] = asaas.cobrancasDa(sub);
+    dia("2027-03-12");
+    asaas.mudar(bol.id, "OVERDUE");
+    // Removida e restaurada no painel do Asaas; o aviso da remoção chega depois do da restauração
+    const removida = asaas.aviso("PAYMENT_DELETED", bol.id, undefined, { deleted: true });
+    await aviso(asaas.aviso("PAYMENT_RESTORED", bol.id));
+    await aviso(removida);
+    expect((await faturas(e))[0].situacao).toBe("VENCIDA");
+    expect(await fase(e)).toEqual({ fase: "LEITURA", bloqueada: true }); // não libera quem deve
+    asaas.pagar(bol.id, "2027-03-12");
+    await aviso(asaas.aviso("PAYMENT_RECEIVED", bol.id));
+    await aviso({ ...removida, id: "evt_removida_de_novo" });
+    expect((await faturas(e))[0].situacao).toBe("PAGA");
+    expect(await fase(e)).toEqual({ fase: "EM_DIA", bloqueada: false });
+    // Removida de verdade: sai do que há a pagar
+    const abr = asaas.gerarProxima(sub);
+    await aviso(asaas.aviso("PAYMENT_CREATED", abr.id));
+    asaas.cobrancas.get(abr.id)!.deleted = true;
+    await aviso(asaas.aviso("PAYMENT_DELETED", abr.id));
+    expect((await faturas(e)).map((f: any) => f.situacao)).toEqual(["PAGA", "CANCELADA"]);
+
+    // Cancelou e assinou de novo: o aviso da assinatura antiga não mexe na nova
+    expect((await cliente(e, { acao: "cancelar" })).status).toBe(200);
+    const antiga = asaas.avisoDaAssinatura("SUBSCRIPTION_DELETED", sub);
+    expect((await cliente(e, { acao: "assinar", planoId: PC, forma: "PIX" })).status).toBe(200);
+    expect((await aviso(antiga)).d.resultado).toBe("desconhecido");
+    expect((await ass(e))).toMatchObject({ situacao: "ATIVA", asaasAssinaturaId: asaas.ativasDa(e)[0].id });
+  });
+
+  it("vencida e paga ao mesmo tempo: a fatura termina paga, em qualquer ordem", async () => {
+    dia("2027-03-01");
+    const e = await empresa("eAoMesmoTempo");
+    expect((await assinarDo(e, PE, "PIX")).status).toBe(200);
+    const a = await ass(e);
+    const [base] = asaas.cobrancasDa(a!.asaasAssinaturaId);
+    for (let i = 0; i < 40; i++) {
+      const id = `pay_corrida_${i}`;
+      const c = { ...base, id };
+      await srv.aplicarCobranca(a!, { ...c, status: "PENDING" });
+      const paga = () => srv.aplicarCobranca(a!, { ...c, status: "RECEIVED", paymentDate: "2027-03-01" });
+      const vencida = () => srv.aplicarCobranca(a!, { ...c, status: "OVERDUE" });
+      await Promise.all(i % 2 ? [paga(), vencida()] : [vencida(), paga()]);
+      expect((await prisma.cobrancaFrivo.findUnique({ where: { asaasCobrancaId: id } })).situacao, `corrida ${i}`).toBe("PAGA");
+    }
   });
 
   it("no fim: nenhuma empresa com duas assinaturas ativas no Asaas nem fatura repetida", async () => {
