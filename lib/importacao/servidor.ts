@@ -17,7 +17,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { CADASTROS, type Requisito } from "@/lib/cadastros/registro";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { chaveNome, resumoDasLinhas, type Analise, type ContextoImportacao, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
-import { APELIDOS_TIPO_EQUIPAMENTO, CAMPOS_FISCAIS_FORNECEDOR, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, refsDeUnidades, statusImportado, type EntidadeImportacao } from "@/lib/importacao/entidades";
+import { APELIDOS_TIPO_EQUIPAMENTO, CAMPOS_FISCAIS_FORNECEDOR, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, refsDeUnidades, statusImportado, umAvisoPorCategoria, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { proximoNumero, reservarNumeros } from "@/lib/numeracao-server";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
@@ -1167,6 +1167,7 @@ async function gravarTudo(
   const tipos = entidade === "equipamentos" ? await resolverTipos(tx, gravar, empresaId, tiposCriados) : new Map<string, TipoResolvido>();
   const cargosCriados = entidade === "colaboradores" ? await resolverCargos(gravar, empresaId, cargosCriadosIds, tx) : [];
   const categoriasCriadasIds: string[] = [];
+  if (entidade === "produtos") umAvisoPorCategoria(gravar, 0);
   const categoriasCriadas = entidade === "produtos" ? await resolverCategorias(gravar, empresaId, categoriasCriadasIds, tx) : [];
   for (const id of categoriasCriadasIds) itens.push({ entidade: "categoriasProduto", registroId: id, acao: "CRIADO", linha: null });
   for (const id of tiposCriados) itens.push({ entidade: "tiposEquipamento", registroId: id, acao: "CRIADO", linha: null });

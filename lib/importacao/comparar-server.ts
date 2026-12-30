@@ -6,7 +6,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { resumoDasLinhas, type Analise } from "@/lib/importacao/motor";
-import type { EntidadeImportacao } from "@/lib/importacao/entidades";
+import { umAvisoPorCategoria, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { MSG_IGUAL, avisoMexidoNoFrivo, diferencas, textoDasDiferencas } from "@/lib/importacao/comparar";
 
 const MODELOS: Partial<Record<EntidadeImportacao, { model: string; delegate: string }>> = {
@@ -42,6 +42,7 @@ function camposEscalares(model: string): string[] {
 type Atual = Record<string, unknown> & { id: string; atualizadoEm?: Date; _count?: { unidades: number } };
 
 export async function compararComOFrivo(entidade: EntidadeImportacao, analise: Analise, empresaId: string): Promise<Analise> {
+  if (entidade === "produtos") umAvisoPorCategoria(analise.linhas);
   const m = MODELOS[entidade];
   if (!m) return analise;
   const linhas = analise.linhas.filter((l) => l.status === "atualizar" && l.existenteId && l.dados);

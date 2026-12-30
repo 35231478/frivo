@@ -89,9 +89,10 @@ describe.skipIf(!URL_PG)("produtos e saldo do Conta Azul (PostgreSQL real)", () 
     const t = [["Nome", "Categoria", "Aplicação"], ["Cabo PP", "eletrica", "Material"], ["R-410A", "Fluidos", "Consumo"], ["R-32", "FLUIDOS", ""], ["Gaxeta", "Antiga", "Peça"]];
     const p = (await importar("produtos", "previa", t)).json.analise;
     expect([p.resumo.erros, p.colunasIgnoradas]).toEqual([0, []]);
-    expect(p.linhas.map((l: any) => l.avisos ?? [])).toEqual([[], ["categoria “Fluidos” não existe: será criada."], ["categoria “FLUIDOS” não existe: será criada."], ["categoria “Antiga” está inativa e fica de fora. Reative em Estoque › Categorias de produto."]]);
+    expect(p.linhas.map((l: any) => l.avisos ?? [])).toEqual([[], ["categoria “Fluidos” não existe: será criada."], [], ["categoria “Antiga” está inativa e fica de fora. Reative em Estoque › Categorias de produto."]]);
     const r = (await importar("produtos", "confirmar", t)).json;
     expect(r.observacoes).toContain("Categoria criada (revise em Estoque › Categorias de produto): Fluidos.");
+    expect(r.avisos.map((a: any) => a.linha)).toEqual([5]); // só a inativa: as criadas já estão na observação
     const lista = async () => (await prisma.produto.findMany({ where: { empresaId: "e1" }, orderBy: { nome: "asc" }, include: { categoriaProduto: true } })).map((x: any) => [x.nome, x.categoriaProduto?.nome ?? null, x.categoriaProduto?.empresaId ?? null, x.uso]);
     expect(await lista()).toEqual([["Cabo PP", "Elétrica", "e1", "MATERIAL"], ["Gaxeta", null, null, "PECA"], ["R-32", "Fluidos", "e1", "MATERIAL"], ["R-410A", "Fluidos", "e1", "MATERIAL"]]);
     // Trocar a categoria na planilha diz o nome, não o código; igual fica de fora

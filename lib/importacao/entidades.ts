@@ -614,6 +614,21 @@ export const chaveCodigo = (t: string) => t.replace(/[\s\-./_]+/g, "").toUpperCa
 /** "Mesmo equipamento?" quando não há série nem patrimônio: cliente + unidade + marca + modelo + capacidade */
 export const chaveParecido = (clienteId: string, unidadeId: string, marca: string, modelo: string, capacidade?: string | null) =>
   `${clienteId}|${unidadeId}|${chaveNome(marca)}|${chaveNome(modelo)}|${chaveNome(capacidade ?? "")}`;
+/** Na planilha de produtos: a categoria que a importação vai criar */
+const avisoCategoriaNova = (nome: string) => `categoria “${nome}” não existe: será criada.`;
+/** A categoria nova avisa só na primeira linha dela: em 300 produtos, 11 avisos e não 300. Na gravação, sai de todas: o resultado já lista as criadas */
+export function umAvisoPorCategoria(linhas: LinhaAnalisada[], sobra = 1) {
+  const vistas = new Map<string, number>();
+  for (const l of linhas) {
+    const nova = l.dados?.categoriaNova as string | undefined;
+    if (!nova) continue;
+    const n = (vistas.get(chaveNome(nova)) ?? 0) + 1;
+    vistas.set(chaveNome(nova), n);
+    if (n <= sobra) continue;
+    const outros = l.avisos?.filter((a) => a !== avisoCategoriaNova(nova)) ?? [];
+    l.avisos = outros.length ? outros : undefined;
+  }
+}
 const livre = (v: Celula) => { const t = texto(v); return t ? apararTextoLivre(t) : undefined; };
 
 /** A data do cadastro como a planilha a mostra e a lê de volta: dd/mm/aaaa */
@@ -969,7 +984,7 @@ const produtos: DefImportacao = {
     if (categoria.erro && nomeCategoria) {
       if (ctx.mapas?.categoriasInativas?.has(chaveNome(nomeCategoria))) avisos.push(`categoria “${nomeCategoria}” está inativa e fica de fora. Reative em Estoque › Categorias de produto.`);
       else if (nomeCategoria.length > 100) erros.push("categoria: no máximo 100 letras.");
-      else { categoriaNova = nomeCategoria; avisos.push(`categoria “${nomeCategoria}” não existe: será criada.`); }
+      else { categoriaNova = nomeCategoria; avisos.push(avisoCategoriaNova(nomeCategoria)); }
     }
     const mercadoria = lerOrigemMercadoria(v.origem);
     if (mercadoria.erro) erros.push(mercadoria.erro);
