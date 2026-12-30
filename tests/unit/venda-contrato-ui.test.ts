@@ -193,6 +193,19 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect($$("[data-aguardar-assinatura] button[role=switch]")).toHaveLength(1);
   });
 
+  it("proposta: o valor mensal igual ao total acompanha a revisão do preço; o combinado à mão não muda", async () => {
+    await montar({ contrato: null });
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    await clicar($("[data-usar-total-itens]"));
+    expect($("[data-usar-total-itens]")).toBeNull();
+    const preco = () => $$<HTMLInputElement>("input").find((i) => /^Valor unitário/.test(i.getAttribute("aria-label") ?? ""));
+    await digitar(preco(), "450,00");
+    expect($("[data-usar-total-itens]")).toBeNull();
+    await salvar();
+    expect(Number(postOrcamento().valorMensal)).toBe(450);
+  });
+
   it("quem não cria contratos: a Venda recorrente segue como proposta", async () => {
     await montar({ contrato: null });
     await tipo("RECORRENTE");

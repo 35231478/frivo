@@ -67,7 +67,7 @@ export function ConverterContrato({ orcamentoId }: ConverterContratoProps) {
         {erro && <p className="text-sm text-atrasado mt-1 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {erro}</p>}
       </div>
       <Button type="button" variant="primary" loading={carregando} onClick={converter}>
-        <FileSignature className="w-4 h-4" /> Converter em Contrato
+        <FileSignature className="w-4 h-4" /> Converter em contrato
       </Button>
     </div>
   );

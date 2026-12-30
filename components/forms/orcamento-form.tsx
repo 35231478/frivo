@@ -678,6 +678,18 @@ function Formulario({
     despesas: despesasDoTotal > 0 ? [{ quantidade: 1, valorUnitario: despesasDoTotal, valorTotal: despesasDoTotal }] : [],
   });
 
+  // Proposta de contrato: o valor mensal que é o total dos itens acompanha a revisão de preço e de desconto. O combinado
+  // à mão (outro valor) fica como está, com o atalho "Usar o total dos itens"
+  const totalDosItens = round2(totais.totalGeral);
+  const totalAnterior = useRef(totalDosItens);
+  useEffect(() => {
+    const era = totalAnterior.current;
+    // Lista vazia a caminho de outro item: a comparação continua sendo com o último total
+    if (totalDosItens <= 0 || era === totalDosItens) return;
+    totalAnterior.current = totalDosItens;
+    if (tipo === "PROPOSTA_CONTRATO" && era > 0) setProposta((p) => (Number(p.valorMensal) === era ? { ...p, valorMensal: totalDosItens.toFixed(2) } : p));
+  }, [totalDosItens, tipo]);
+
   // Limite de desconto do perfil: a mesma conta do servidor, só para avisar antes de salvar
   const contaLimite = useMemo(() => (limiteDesconto == null ? null : contaDaTela({
     servicos, produtos, pecas: pecasDerivadas, desconto: totais.descontoTotal, regra: regraMateriais, tabela: tabelaPreco, catalogoServicos, catalogoProdutos,
@@ -1473,7 +1485,7 @@ function Formulario({
           clienteId={clienteId}
           locais={destinos.unidades}
           onCadastrados={() => { setVersaoEquipamentos((n) => n + 1); setVersaoDestinos((n) => n + 1); }}
-          totalItens={Math.round((totais.totalGeral + Number.EPSILON) * 100) / 100}
+          totalItens={totalDosItens}
         />
       )}
 
