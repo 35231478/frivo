@@ -4,7 +4,7 @@
  * que o Frivo faz ao Asaas: sem dado de cartão, a chave só no cabeçalho, nunca na mensagem de erro.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { gatewayAsaas, linkDaSimulacao, modoAsaas, tokenDoAvisoConfere, urlDaApi } from "@/lib/assinatura/asaas";
+import { ErroAsaas, ambienteDaChave, gatewayAsaas, linkDaSimulacao, modoAsaas, tokenDoAvisoConfere, urlDaApi } from "@/lib/assinatura/asaas";
 
 const CHAVE = "chave-ficticia-de-teste";
 const env = (o: Record<string, string | undefined>) => ({ NODE_ENV: "test", ...o }) as unknown as NodeJS.ProcessEnv;
@@ -23,6 +23,12 @@ describe("modos e endereço", () => {
   it("sandbox por padrão; produção só com ASAAS_AMBIENTE=producao", () => {
     expect(urlDaApi(env({}))).toBe("https://api-sandbox.asaas.com/v3");
     expect(urlDaApi(env({ ASAAS_AMBIENTE: "producao" }))).toBe("https://api.asaas.com/v3");
+    // Digitado na Vercel de outro jeito, vale o mesmo; o que não é "produção" fica no teste
+    for (const v of ["produção", "Producao", " PRODUÇÃO "]) expect(urlDaApi(env({ ASAAS_AMBIENTE: v })), v).toBe("https://api.asaas.com/v3");
+    for (const v of ["", "sandbox", "teste", "nao-producao"]) expect(urlDaApi(env({ ASAAS_AMBIENTE: v })), v).toBe("https://api-sandbox.asaas.com/v3");
+    expect(ambienteDaChave(env({ ASAAS_API_KEY: "$aact_prod_ficticia" }))).toBe("producao");
+    expect(ambienteDaChave(env({ ASAAS_API_KEY: "$aact_hmlg_ficticia" }))).toBe("teste");
+    expect(ambienteDaChave(env({ ASAAS_API_KEY: CHAVE }))).toBeNull();
     expect(urlDaApi(env({ ASAAS_API_URL: "https://outra.exemplo/v3/" }))).toBe("https://outra.exemplo/v3");
   });
 });
@@ -69,6 +75,17 @@ describe("Asaas de verdade (fetch falso)", () => {
       expect(p.url).not.toContain(CHAVE);
       expect(JSON.stringify(p.corpo ?? {})).not.toContain(CHAVE);
     }
+  });
+
+  it("chave recusada: a empresa lê que a cobrança está indisponível, nunca o erro da chave", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    falso({ "POST /customers": { status: 401, corpo: { errors: [{ description: "A chave de API informada não pertence a este ambiente." }] } } });
+    const e = await gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!.criarCliente({ nome: "X", cpfCnpj: "1", email: "x@x.exemplo", empresaId: "e1" }).catch((x) => x);
+    expect(e).toBeInstanceOf(ErroAsaas);
+    expect(e.message).toBe("A cobrança está indisponível agora. Tente de novo mais tarde.");
+    expect(e.chaveRecusada).toBe(true);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(CHAVE);
+    log.mockRestore();
   });
 
   it("troca de plano ou forma atualiza as faturas em aberto (updatePendingPayments)", async () => {

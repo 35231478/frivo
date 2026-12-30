@@ -142,6 +142,48 @@ describe.skipIf(!URL_PG)("cobrança desligada e empresas que já existem (Postgr
     expect(enviar).not.toHaveBeenCalled();
   });
 
+  it("produção sem a chave: o dono não começa um teste grátis que correria sem aviso; com a chave, começa", async () => {
+    await prisma.empresa.create({ data: { id: "eNova", nome: "Nova (fictícia)", cnpj: "55.666.777/0001-88", email: "a@nova.exemplo" } });
+    vi.stubEnv("NODE_ENV", "production");
+    await expect(srv.acaoDoDono("eNova", { acao: "iniciar-teste", planoId: "pC" }, AGORA, "Edione")).rejects.toThrow("Falta a chave do Asaas");
+    expect(await linhas("eNova")).toEqual({ assinaturas: 0, faturas: 0, eventos: 0 });
+    vi.stubEnv("ASAAS_API_KEY", "chave-ficticia-de-teste");
+    await srv.acaoDoDono("eNova", { acao: "iniciar-teste", planoId: "pC" }, AGORA, "Edione");
+    expect(await linhas("eNova")).toEqual({ assinaturas: 1, faturas: 0, eventos: 1 });
+  });
+
+  it("conexão com o Asaas: só o dono vê; aponta a chave trocada de ambiente, a chave recusada, o token que falta e o último aviso", async () => {
+    const { conferirConexao } = await import("@/lib/assinatura/conexao");
+    const rotaConexao = await import("@/app/api/admin/assinaturas/conexao/route");
+    sessao.atual = usuario("uLivre", "eLivre");
+    expect((await rotaConexao.GET()).status).toBe(403);
+    sessao.atual = usuario("uDono", "eFrivo", "SUPER_ADMIN");
+    expect(await (await rotaConexao.GET()).json()).toEqual({ modo: "simulado", ambiente: null, problemas: [], ultimoAviso: null });
+
+    const pedidos: string[] = [];
+    let status = 200;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+      pedidos.push(`${init.method} ${url}`);
+      return new Response(JSON.stringify(status === 200 ? { data: [] } : { errors: [{ description: "Chave inválida." }] }), { status });
+    }));
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const env = (o: Record<string, string>) => ({ NODE_ENV: "production", ASAAS_API_KEY: "$aact_prod_ficticia", ASAAS_AMBIENTE: "producao", ASAAS_WEBHOOK_TOKEN: "token-ficticio", ...o }) as unknown as NodeJS.ProcessEnv;
+    expect(await conferirConexao(env({}))).toEqual({ modo: "real", ambiente: "producao", problemas: [], ultimoAviso: null });
+    expect(pedidos).toEqual(["GET https://api.asaas.com/v3/customers?limit=1"]);
+    expect((await conferirConexao(env({ ASAAS_WEBHOOK_TOKEN: "" }))).problemas).toEqual([expect.stringContaining("ASAAS_WEBHOOK_TOKEN")]);
+    status = 401;
+    expect(await conferirConexao(env({ ASAAS_AMBIENTE: "" }))).toMatchObject({ ambiente: "teste", problemas: ["A chave é de produção e o ambiente é de teste. Confira ASAAS_AMBIENTE na Vercel."] });
+    expect((await conferirConexao(env({}))).problemas).toEqual(["O Asaas não aceitou a chave. Confira ASAAS_API_KEY na Vercel."]);
+    status = 503;
+    expect((await conferirConexao(env({}))).problemas).toEqual(["O Asaas não respondeu. Atualize a página em alguns minutos."]);
+    status = 200;
+    await prisma.avisoAsaas.create({ data: { eventoId: "evt_1", tipo: "PAYMENT_CREATED", recebidoEm: new Date("2027-01-05T13:20:00Z") } });
+    const r = await conferirConexao(env({}));
+    expect(r.ultimoAviso).toBe("2027-01-05T13:20:00.000Z");
+    expect(JSON.stringify([r, log.mock.calls])).not.toContain("ficticia");
+    log.mockRestore();
+  });
+
   it("a mesma empresa com a cobrança ligada (simulação): o teste vencido trava e tem o limite do plano (o contraste)", async () => {
     expect(ligada.cobrancaLigada()).toBe(true);
     vi.useFakeTimers({ toFake: ["Date"] });

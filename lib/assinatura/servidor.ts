@@ -36,6 +36,7 @@ import { contadorDeQueda } from "@/lib/rotinas/fora-do-ar";
 
 export { ErroAssinatura };
 
+export const MSG_TESTE_SEM_CHAVE = "Falta a chave do Asaas: a empresa não receberia os avisos do fim do teste.";
 export const MSG_DESLIGADA = "A assinatura pelo Frivo ainda não está disponível.";
 const ROTULO_CANCELADA = "Cancelada";
 
@@ -1042,6 +1043,8 @@ export async function acaoDoDono(
   } else if (acao === "iniciar-teste") {
     if (a?.asaasAssinaturaId) throw new ErroAssinatura("A empresa já assinou.", 409);
     if (a?.situacao === "ISENTA") throw new ErroAssinatura("Tire a isenção antes.", 409);
+    // Sem a chave, os 30 dias correriam sem faixa nem e-mail, e a empresa travaria no dia em que a chave entrasse
+    if (modoAsaas() === "desligado") throw new ErroAssinatura(MSG_TESTE_SEM_CHAVE, 409);
     const plano = await planoParaContratar(corpo.planoId);
     if (plano.diasTeste < 1) throw new ErroAssinatura("Este plano não tem teste grátis.", 409);
     const ate = hojeDiaCivil(agora, plano.diasTeste - 1);
