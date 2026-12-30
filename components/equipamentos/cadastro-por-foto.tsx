@@ -542,7 +542,7 @@ export function CadastroPorFoto() {
                 ["Marca / modelo", [valores.marca, valores.modelo].filter(Boolean).join(" · ")],
                 ["Capacidade", valores.capacidade_valor ? `${valores.capacidade_valor} ${valores.capacidade_unidade}` : ""],
                 ["Tensão / fase", [valores.tensao, valores.fase].filter(Boolean).join(" · ")],
-                ["Gás", valores.fluido],
+                ["Fluido refrigerante", valores.fluido],
                 ["Nº de série", valores.numero_serie],
                 ["Patrimônio / TAG", valores.tag_patrimonio],
                 ["Local", [unidades.find((u) => u.id === unidadeId)?.nome, setor, ambiente].filter(Boolean).join(" › ")],

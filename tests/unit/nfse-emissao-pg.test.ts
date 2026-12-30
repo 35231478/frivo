@@ -206,7 +206,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
         ["Código 140601 (LC 116 14.06)", 600, 60, ["i2"]],
       ]);
       expect(p.produtos).toEqual({ quantidade: 1, valor: 100 });
-      expect(p.grupos[0].discriminacao).toBe("Higienização de ar-condicionado | Higienização split 12k — 2 x R$ 150,00 = R$ 300,00 | Manutenção corretiva — R$ 100,00 | Local da prestação: Senador Canedo/GO | Ref.: Medição MED-2026-0012 · OS 2026-0045");
+      expect(p.grupos[0].discriminacao).toBe("Higienização de ar-condicionado | Higienização split 12k — 2 x R$ 150,00 = R$ 300,00 | Manutenção corretiva — R$ 100,00 | Local da prestação: Senador Canedo/GO | Ref.: Fatura nº 2026-0012 · OS 2026-0045");
       expect(r.json.podeEmitir).toBe(true);
       expect(pn.viacep).toEqual([]); // cliente na cidade do emitente: o código IBGE já é conhecido
     });
@@ -220,7 +220,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       const p = (await previa()).json.previa;
       expect(p.pendencias.map((x: any) => [x.area, x.texto, x.link ?? null])).toEqual([
         ["emitente", "A empresa ainda não está ativa como emitente no PlugNotas.", "/configuracoes?aba=comercial&secao=dados-fiscais"],
-        ["medicao", "A medição MED-2026-0012 precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “Rascunho”.", "/financeiro/faturas/m1"],
+        ["medicao", "A fatura 2026-0012 precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “Rascunho”.", "/financeiro/faturas/m1"],
         ["tomador", "Endereço do cliente: número, CEP.", "/clientes/c1/editar"],
         ["servico", "Serviço “Sem LC”: falta Código do serviço (LC 116).", "/configuracoes?aba=operacao&secao=servicos"],
         ["item", "Item “Manutenção corretiva”: escolha o serviço do catálogo (de onde vêm os dados fiscais).", null],
@@ -276,7 +276,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
         "A emissão em Produção ainda não está liberada: nesta fase as notas saem só em Homologação (testes).",
         "O certificado digital venceu: envie o novo em Dados fiscais.",
         "A emissão de NFS-e não está ligada. Fale com o suporte do Frivo.",
-        "A medição MED-2026-0012 já tem NF registrada à mão (nº 555): não emitimos outra.",
+        "A fatura 2026-0012 já tem NF registrada à mão (nº 555): não emitimos outra.",
       ]);
     });
 
@@ -653,7 +653,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
     };
     await emitir();
     const r = await acao({ acao: "REGISTRAR_NF", nfNumero: "999" });
-    expect(r).toEqual({ status: 409, json: { erro: "Esta medição já tem NFS-e emitida pelo sistema (veja “Notas fiscais (NFS-e)”). Não registre outra à mão." } });
+    expect(r).toEqual({ status: 409, json: { erro: "Esta fatura já tem NFS-e emitida pelo sistema (veja “Notas fiscais (NFS-e)”). Não registre outra à mão." } });
     expect(await prisma.medicaoNf.count()).toBe(0);
     await prisma.notaFiscal.updateMany({ data: { status: "REJEITADO" } });
     expect((await acao({ acao: "REGISTRAR_NF", nfNumero: "999" })).status).toBe(200);

@@ -490,7 +490,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
     : c.tipoVencimento === "DIAS_APOS_FATURAMENTO"
       ? c.diasAposVencimento === 0 ? "Dia da geração" : `${LABELS_TIPO_VENCIMENTO.DIAS_APOS_FATURAMENTO}${c.diasAposVencimento != null ? `: ${c.diasAposVencimento} dias` : ""}`
       : null;
-  const etapas = [c.faturamentoAutomatico && "medição", c.aprovacaoAutomatica && "aprovação", c.emitirNfseAuto && (c.nfseSoQuandoPago ? "NFS-e quando paga" : "NFS-e"), c.emitirBoletoAuto && "boleto"].filter(Boolean) as string[];
+  const etapas = [c.faturamentoAutomatico && "fatura", c.aprovacaoAutomatica && "aprovação", c.emitirNfseAuto && (c.nfseSoQuandoPago ? "NFS-e quando paga" : "NFS-e"), c.emitirBoletoAuto && "boleto"].filter(Boolean) as string[];
   return (
     <>
       <Secao id="pagamento" titulo="Pagamento" icone={<Receipt className="w-3.5 h-3.5" />} colunas={4} linhas={[

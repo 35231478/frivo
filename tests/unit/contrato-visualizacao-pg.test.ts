@@ -158,7 +158,7 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).not.toContain("/equipamentos/eq3");
     // faturamento e cobranças (próximas e últimas; a cancelada não aparece)
     expect(h).toContain("Dia 5");
-    expect(h).toContain("Ligado (medição, aprovação)");
+    expect(h).toContain("Ligado (fatura, aprovação)");
     expect(h).toContain("data-cobrancas-proximas");
     expect(h).toContain('data-conta-vinculada="cr2"');
     expect(h).toContain('data-conta-vinculada="cr1"');

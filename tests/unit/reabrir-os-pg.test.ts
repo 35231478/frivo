@@ -244,7 +244,7 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
     await prisma.medicaoItem.create({ data: { medicaoId: m2.id, ordemServicoId: med.os, descricao: "Preventiva", valorUnitario: 300, valorTotal: 300 } });
     const i = await bloqueada(med, "FATURADA");
     expect(i).toMatchObject({ href: "/financeiro/medicoes" });
-    expect(i.mensagem).toContain("medição MED-0001");
+    expect(i.mensagem).toContain("fatura 0001");
 
     await prisma.medicao.update({ where: { id: m2.id }, data: { status: "CANCELADA" } });
     entrar(permissoesTotais());

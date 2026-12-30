@@ -53,7 +53,7 @@ describe("a regra da OS do contrato", () => {
     expect([materialTemCaminhoProprio("JUNTO_FATURA"), materialTemCaminhoProprio("A_PARTE"), materialTemCaminhoProprio("INCLUSO"), materialTemCaminhoProprio(null)]).toEqual([true, true, false, false]);
   });
   it("o aviso na OS diz onde o material conferido é cobrado (nada sem opção)", () => {
-    expect(avisoDoModoNaOs("JUNTO_FATURA")).toMatch(/próxima medição do contrato/);
+    expect(avisoDoModoNaOs("JUNTO_FATURA")).toMatch(/próxima fatura do contrato/);
     expect(avisoDoModoNaOs("A_PARTE")).toMatch(/fatura só dos materiais/);
     expect(avisoDoModoNaOs("INCLUSO")).toMatch(/não é cobrado/);
     expect(avisoDoModoNaOs(null)).toBeNull();

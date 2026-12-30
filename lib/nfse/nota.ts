@@ -27,6 +27,7 @@ import { retencaoPlugNotas, retencoesPorItem, somarRetencoes, type RetencaoNota 
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { classificacaoDoServico, pendenciasClassificacao, type ClassificacaoIbsCbs } from "@/lib/nfse/classificacao-ibscbs";
 import { hrefIbsCbsPadrao, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 /* ───────── Status ───────── */
 export const STATUS_NOTA = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", "CANCELADO", "INTERROMPIDO"] as const;
@@ -143,10 +144,10 @@ export interface MedicaoEmissao {
 
 export function pendenciasMedicao(m: MedicaoEmissao, rotuloStatus: string): Pendencia[] {
   const link = `/financeiro/faturas/${m.id}`;
-  if (m.status === "CANCELADA") return [{ area: "medicao", texto: `A medição ${m.numero} está cancelada.`, link, rotuloLink: "Abrir a medição" }];
-  if (m.nfManual) return [{ area: "medicao", texto: `A medição ${m.numero} já tem NF registrada à mão (nº ${m.nfManual}): não emitimos outra.`, link, rotuloLink: "Abrir a medição" }];
+  if (m.status === "CANCELADA") return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} está cancelada.`, link, rotuloLink: "Abrir a fatura" }];
+  if (m.nfManual) return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} já tem NF registrada à mão (nº ${m.nfManual}): não emitimos outra.`, link, rotuloLink: "Abrir a fatura" }];
   if (!(STATUS_MEDICAO_EMITE as readonly string[]).includes(m.status)) {
-    return [{ area: "medicao", texto: `A medição ${m.numero} precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “${rotuloStatus}”.`, link, rotuloLink: "Abrir a medição" }];
+    return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “${rotuloStatus}”.`, link, rotuloLink: "Abrir a fatura" }];
   }
   return [];
 }
@@ -311,7 +312,7 @@ export function discriminacaoPadrao(g: Pick<GrupoNota, "itens">, ctx: ContextoDi
       ? `${item.descricao.trim()} — ${String(q).replace(".", ",")} x ${reais(unit)} = ${reais(item.valorTotal)}`
       : `${item.descricao.trim()} — ${reais(item.valorTotal)}`;
   });
-  const ref = [ctx.referencia ?? `Medição ${ctx.medicaoNumero}`, ...(ctx.osNumeros?.length ? [listaDeOs(ctx.osNumeros)] : [])].join(" · ");
+  const ref = [ctx.referencia ?? `Fatura nº ${numeroFatura(ctx.medicaoNumero)}`, ...(ctx.osNumeros?.length ? [listaDeOs(ctx.osNumeros)] : [])].join(" · ");
   const obs = ctx.observacao?.replace(/\s+/g, " ").trim();
   // 17/12, item 2: o local da prestação vai na nota como informação (não muda onde o ISS é devido)
   const locais = locaisDoGrupo(g);

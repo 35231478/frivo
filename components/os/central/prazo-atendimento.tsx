@@ -74,7 +74,7 @@ export function SeloDeAtendimento({ os }: { os: any }) {
   if (!alerta) return null;
   return (
     <StatusPill tom={alerta === "ESTOURADO" ? "atrasado" : "atencao"} tamanho="sm" data-selo-atendimento={alerta}>
-      {alerta === "ESTOURADO" ? "Prazo de atendimento estourado" : "Prazo de atendimento vencendo"}
+      {alerta === "ESTOURADO" ? "Prazo de atendimento vencido" : "Prazo de atendimento vencendo"}
     </StatusPill>
   );
 }

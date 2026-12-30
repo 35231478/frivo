@@ -84,7 +84,7 @@ export function SeletorColaboradores({
 
       <div className="grid sm:grid-cols-2 gap-3">
         {equipes.length > 0 && (
-          <FormField label="Puxar uma equipe">
+          <FormField label="Adicionar uma equipe">
             <Select value="" disabled={desabilitado || carregando} data-puxar-equipe onChange={(e) => { if (e.target.value) onPuxarEquipe(e.target.value); }}>
               <option value="">Escolher a equipe…</option>
               {equipes.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}

@@ -162,7 +162,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="page-title">Notas fiscais de serviço</h1>
-        <Dica texto="NFS-e emitidas pelo PlugNotas a partir das medições e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
+        <Dica texto="NFS-e emitidas pelo PlugNotas a partir das faturas e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
         {/* Os botões do topo do Conta Azul: Nova venda, Exportar, Imprimir e Mais ações */}
         <BotoesTopoNotas />
         {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}

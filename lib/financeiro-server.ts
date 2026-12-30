@@ -18,7 +18,7 @@ import { filtrosPainel } from "@/lib/financeiro/painel-links";
 import { lerPeriodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { saldoPrevisto } from "@/lib/financeiro/fluxo-caixa";
-import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
+import { linhasMedicaoCompleta, rotuloMedicao, numeroFatura } from "@/lib/faturamento/fatura";
 import { cancelarParcelas, faixasDeDias, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -63,7 +63,7 @@ export async function gerarContaReceberDaMedicao(medicaoId: string) {
  * "paga" sem dinheiro nenhum no caixa; agora a aprovação para, e a mensagem diz por quê.
  */
 export class ErroCobrancaMedicao extends Error {}
-const MSG_SEM_CONTA = "A conta a receber desta medição não foi criada. Nada foi aprovado: confira a competência do contrato e tente de novo.";
+const MSG_SEM_CONTA = "A conta a receber desta fatura não foi criada. Nada foi aprovado: confira a competência do contrato e tente de novo.";
 
 /**
  * A cobrança da medição dentro da transação de quem a aprova (aprovar e criar a conta são uma coisa só: se a conta
@@ -113,7 +113,7 @@ async function absorverPrevisoes(tx: Db, m: { empresaId: string; numero: string 
       data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivoFaturadaNaMedicao(m.numero) },
     });
     await tx.contaReceberEvento.create({
-      data: { empresaId: m.empresaId, contaReceberId: p.id, tipo: "CANCELADA", detalhe: `Cobrada na conta ${cobranca.numero} (medição ${m.numero}).` },
+      data: { empresaId: m.empresaId, contaReceberId: p.id, tipo: "CANCELADA", detalhe: `Cobrada na conta ${cobranca.numero} (fatura ${numeroFatura(m.numero)}).` },
     });
   }
 }
@@ -216,8 +216,8 @@ async function repartirPorContrato(
           data: {
             empresaId: m.empresaId, contaReceberId: conta.id, tipo: "CRIADA",
             detalhe: ocupada.status === "CANCELADO"
-              ? `Parte do contrato ${ct.numero} na medição ${m.numero}. A conta ${ocupada.numero} desta competência (${mm}/${ano}) estava cancelada.`
-              : `Parte do contrato ${ct.numero} na medição ${m.numero}. A competência ${mm}/${ano} deste contrato já tem a conta ${ocupada.numero}: confira se não é cobrança em dobro.`,
+              ? `Parte do contrato ${ct.numero} na fatura ${numeroFatura(m.numero)}. A conta ${ocupada.numero} desta competência (${mm}/${ano}) estava cancelada.`
+              : `Parte do contrato ${ct.numero} na fatura ${numeroFatura(m.numero)}. A competência ${mm}/${ano} deste contrato já tem a conta ${ocupada.numero}: confira se não é cobrança em dobro.`,
           },
         });
       }
@@ -365,7 +365,7 @@ async function contaDaMedicaoSemTrava(tx: Prisma.TransactionClient, medicaoId: s
     });
     if (ocupada && ocupada.status !== "CANCELADO" && !ocupada.excluidaEm) {
       const competencia = `${String(medicao.mes).padStart(2, "0")}/${medicao.ano}`;
-      throw new ErroCobrancaMedicao(`A competência ${competencia} do contrato ${ocupada.contrato?.numero ?? ""} já foi cobrada na conta ${ocupada.numero}. Nada foi aprovado: cancele esta medição ou, para cobrar um serviço a mais, faça uma medição Adicional.`);
+      throw new ErroCobrancaMedicao(`A competência ${competencia} do contrato ${ocupada.contrato?.numero ?? ""} já foi cobrada na conta ${ocupada.numero}. Nada foi aprovado: cancele esta fatura ou, para cobrar um serviço a mais, faça uma fatura do tipo Adicional.`);
     }
     if (ocupada) { ocupaMes = false; canceladaAntes = ocupada.numero; }
   }
@@ -382,7 +382,7 @@ async function contaDaMedicaoSemTrava(tx: Prisma.TransactionClient, medicaoId: s
       refAno: ocupaMes ? medicao.ano : null,
       dataCompetencia: ocupaMes ? null : competenciaDaFatura(medicao),
       numero,
-      descricao: medicao.descricao || `Medição ${medicao.numero}`,
+      descricao: medicao.descricao || `Fatura ${numeroFatura(medicao.numero)}`,
       valor,
       status,
       dataVencimento: medicao.dataVencimento,
@@ -500,12 +500,12 @@ async function desfazerContasDaMedicaoSemTrava(m: { id: string; numero: string; 
   for (const c of vinculadas) {
     // Conta parcelada (quem chama já recusou se alguma parcela teve dinheiro/boleto): as parcelas são
     // canceladas e o lançamento segue a regra da origem, como uma conta comum
-    if (c.status === "PARCELADO") await cancelarParcelas(db, { lancamentoId: c.id, empresaId: m.empresaId, motivo: `Medição ${m.numero} cancelada`, usuarioId });
+    if (c.status === "PARCELADO") await cancelarParcelas(db, { lancamentoId: c.id, empresaId: m.empresaId, motivo: `Fatura ${numeroFatura(m.numero)} cancelada`, usuarioId });
     const paradoPor = c.contrato ? motivoSemPrevisao(c.contrato, c) : null;
     if (c.contratoId && paradoPor) {
       // O contrato já não cobra esta competência: a previsão não volta (seria receita que ninguém vai faturar). Fica
       // cancelada em nome do contrato, solta da fatura, e revive sozinha se ele voltar a ativo
-      const motivo = `Fatura ${m.numero} cancelada: ${paradoPor}`;
+      const motivo = `Fatura ${numeroFatura(m.numero)} cancelada: ${paradoPor}`;
       await db.contaReceber.update({
         where: { id: c.id },
         data: { medicaoId: null, status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo, valor: await valorDaPrevisao(c) },
@@ -523,21 +523,21 @@ async function desfazerContasDaMedicaoSemTrava(m: { id: string; numero: string; 
           where: { id: c.id },
           data: { medicaoId: null, status: "PREVISTO", valor: saldo },
         });
-        await evento(c.id, "REABERTA", `Medição ${m.numero} cancelada: volta a ser a previsão do orçamento.`);
+        await evento(c.id, "REABERTA", `Fatura ${numeroFatura(m.numero)} cancelada: volta a ser a previsão do orçamento.`);
       } else {
         // Outra medição viva já cobre o orçamento inteiro: nada a prever
         await db.contaReceber.update({
           where: { id: c.id },
-          data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: `Medição ${m.numero} cancelada` },
+          data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: `Fatura ${numeroFatura(m.numero)} cancelada` },
         });
-        await evento(c.id, "CANCELADA", `Medição ${m.numero} cancelada.`);
+        await evento(c.id, "CANCELADA", `Fatura ${numeroFatura(m.numero)} cancelada.`);
       }
     } else {
       await db.contaReceber.update({
         where: { id: c.id },
-        data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: `Medição ${m.numero} cancelada` },
+        data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: `Fatura ${numeroFatura(m.numero)} cancelada` },
       });
-      await evento(c.id, "CANCELADA", `Medição ${m.numero} cancelada.`);
+      await evento(c.id, "CANCELADA", `Fatura ${numeroFatura(m.numero)} cancelada.`);
     }
   }
   const absorvidas = await db.contaReceber.findMany({
@@ -554,7 +554,7 @@ async function desfazerContasDaMedicaoSemTrava(m: { id: string; numero: string; 
       : 0;
     if (outraViva) continue;
     await db.contaReceber.update({ where: { id: a.id }, data: { status: "PREVISTO", canceladaEm: null, motivoCancelamento: null, valor: saldo } });
-    await evento(a.id, "REABERTA", `Medição ${m.numero} cancelada: volta a ser a previsão do orçamento.`);
+    await evento(a.id, "REABERTA", `Fatura ${numeroFatura(m.numero)} cancelada: volta a ser a previsão do orçamento.`);
   }
 }
 

@@ -76,12 +76,12 @@ export const ROTULO_PAGAMENTO: Record<SituacaoPagamento, string> = {
 export interface Pendencia { chave: string; texto: string; aba: string; nivel: "alerta" | "acao" }
 
 /**
- * O passo de faturar da OS concluída, no vocabulário de cada caso: a de contrato entra numa medição;
+ * O passo de faturar da OS concluída, "Faturar" nos dois casos (30/12): a de contrato entra na fatura do contrato;
  * a avulsa tem "Faturar" — e, se nenhum item foi marcado como executado (nem há adicional "Cobrar"),
  * não há o que faturar ainda: o passo leva à aba Comercial, onde os itens são marcados.
  */
 export function pendenciaFaturar(os: Pick<OsCentralEntrada, "contratoId" | "itensOrcamento" | "servicosAdicionais">): Pendencia {
-  if (os.contratoId) return { chave: "faturar", texto: "Gerar a medição para faturar a OS", aba: "financeiro", nivel: "acao" };
+  if (os.contratoId) return { chave: "faturar", texto: "Faturar a OS", aba: "financeiro", nivel: "acao" };
   const itens = os.itensOrcamento;
   const nadaExecutado = itens.length > 0 && itens.every((i) => i.executado === false)
     && !(os.servicosAdicionais ?? []).some((a) => a.statusCobranca === "COBRAR");

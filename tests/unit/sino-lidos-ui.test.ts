@@ -132,7 +132,7 @@ describe("sino: cada aviso leva ao item certo", () => {
     expect(link("Solicitações de clientes")?.getAttribute("href")).toBe("/solicitacoes");
     expect(link("Compras pendentes")?.getAttribute("href")).toBe("/compras/pedidos?abertos=1");
     expect(link("Veículos em manutenção")?.getAttribute("href")).toBe("/veiculos?status=manutencao");
-    expect(link("Prazo de atendimento estourado")?.getAttribute("href")).toBe("/ordens?atendimento=estourado&periodo=todos");
+    expect(link("Prazo de atendimento vencido")?.getAttribute("href")).toBe("/ordens?atendimento=estourado&periodo=todos");
     expect(link("Prazo de atendimento vencendo")?.getAttribute("href")).toBe("/ordens?atendimento=vencendo&periodo=todos");
   });
   it("resposta de orçamento: uma só abre o orçamento; várias, ou sem o id, a lista", async () => {

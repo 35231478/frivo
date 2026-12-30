@@ -120,7 +120,7 @@ describe.skipIf(!URL_PG)("CHAT-2A: Meu encarregado (PostgreSQL real)", () => {
     // a equipe inativa (líder Helena) não conta
     expect(await lista()).toEqual([
       { chave: "principal", nome: "Escritório", detalhe: null, imagem: null, naoLidas: 0 },
-      { chave: "encarregado", nome: "Meu encarregado", detalhe: "Bruna Líder", imagem: null, naoLidas: 0 },
+      { chave: "encarregado", nome: "Líder da equipe", detalhe: "Bruna Líder", imagem: null, naoLidas: 0 },
     ]);
     // a líder da equipe INATIVA não atende ninguém por ela
     comoTec("helena");
@@ -249,7 +249,7 @@ describe.skipIf(!URL_PG)("CHAT-2A: Meu encarregado (PostgreSQL real)", () => {
       // com OS: também só a líder (nunca o colega da OS nem o escritório)
       [["uBruna"], "pessoal", "/tecnico?ver=chat&c=equipe%3AuDiego", "conversa-encarregado-uDiego"],
     ]);
-    expect(push.envios[1].mensagem.titulo).toContain("Meu encarregado");
+    expect(push.envios[1].mensagem.titulo).toContain("Líder da equipe");
     // sem líder: nenhum aviso
     push.envios.length = 0;
     await notificarMensagem({ empresaId: "e1", comentarioId: doDiego.id, osId: null, autorId: "uGil", paraUsuarioId: null, origem: "APP", texto: "x", canal: "ENCARREGADO" });

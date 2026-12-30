@@ -150,7 +150,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     const t = texto(h);
     expect(t).toContain("Esta NF parece ser do Pedido PCI-2026-0001 — vincular?");
     expect(t).toContain("Mesmo fornecedor da NF");
-    expect(t).toContain("2 de 2 itens batem: Filtro secador (produto); Gás R410A (produto)");
+    expect(t).toContain("2 de 2 itens conferem: Filtro secador (produto); Gás R410A (produto)");
     expect(t).toContain("Quantidades: a NF cobre tudo o que falta");
     expect(h).toContain("data-vai-sozinho");
     // o campo com busca nasce fechado: o que a página mostra é o estado vazio dele

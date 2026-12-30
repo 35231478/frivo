@@ -95,7 +95,7 @@ export function motivoNaoExcluir(c: ContaGestao): string | null {
   if (temRecebimento(c)) return "Já tem recebimento: estorne antes de excluir.";
   if (temDocumentoFiscal(c.notas)) return MSG_EXCLUIR_NOTA;
   const origem = origemDaConta(c);
-  if (origem === "MEDICAO") return "Conta de medição: use Cancelar.";
+  if (origem === "MEDICAO") return "Conta de fatura: use Cancelar.";
   if (origem === "ORCAMENTO") return "Conta de orçamento aprovado: use Cancelar.";
   if (origem === "CONTRATO") return "Conta de contrato: use Cancelar.";
   if (boletoAtivo(c.boletoStatus)) return "Cancele o boleto antes de excluir.";

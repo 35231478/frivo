@@ -131,7 +131,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   contratosFiscal: "contratos em que é o fiscal", contratosGestor: "contratos em que é o gestor",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
-  orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
+  orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "faturas", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
   equipamentos: "equipamentos", ordensAbertas: "OS abertas pelo contato", orcamentosAc: "orçamentos", aceitesConfirmados: "aceites de OS",
   // Parte 16: as respostas do contato pelo portal (Comentários › Comunicação externa da OS)
   comentariosExternos: "respostas pelo portal",
@@ -146,7 +146,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   whatsappConversas: "conversas do WhatsApp",
   desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes", recorrenciasReceber: "receitas recorrentes",
   notasCompra: "notas de compra", notasRecebidas: "notas recebidas", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
-  orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
+  orcamentoItens: "itens de orçamento", medicaoItens: "itens de fatura", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
   movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de produtos", kit: "itens do kit",
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",

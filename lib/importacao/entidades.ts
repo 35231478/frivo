@@ -2048,7 +2048,7 @@ export const DIAS_SALDO_SEM_AVISO = 31;
 export function avisoSaldoAntigo(dataSaldo: string, hoje: string): string | null {
   const dias = Math.round((Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${dataSaldo}T00:00:00Z`)) / 86_400_000);
   if (dias <= DIAS_SALDO_SEM_AVISO) return null;
-  return `Saldo de ${dataBR(dataSaldo)}: o saldo de hoje só bate com o banco se todos os recebimentos e pagamentos desde essa data forem importados. Na mudança de sistema, use o saldo do extrato do último dia no sistema antigo, com a data do primeiro dia no Frivo.`;
+  return `Saldo de ${dataBR(dataSaldo)}: o saldo de hoje só confere com o banco se todos os recebimentos e pagamentos desde essa data forem importados. Na mudança de sistema, use o saldo do extrato do último dia no sistema antigo, com a data do primeiro dia no Frivo.`;
 }
 
 const contasBancarias: DefImportacao = {

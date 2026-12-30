@@ -22,6 +22,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_pr3b_${process.pid}`;
@@ -375,7 +376,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
     expect(vivas).toHaveLength(1);
     // Quem perdeu a corrida recebeu "outra emissão começou" (a tela) ou ficou esperando (a rotina)
     const falhas = rs.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-    for (const f of falhas) expect(f.reason.message).toBe("Outra emissão desta medição acabou de começar. Atualize a tela.");
+    for (const f of falhas) expect(f.reason.message).toBe("Outra emissão desta fatura acabou de começar. Atualize a tela.");
     expect(["AGUARDANDO"]).toContain((await execucao(c.id)).situacao);
   });
 
@@ -616,7 +617,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
     em("2026-11-11T11:23:00.000Z");
     await chamar("faturamento-contratos/[id]/tentar", "POST", { id: ex.id });
     ex = await execucao(x.id);
-    expect([ex.situacao, ex.erro]).toEqual(["CANCELADA", `A medição ${m.numero} foi cancelada.`]);
+    expect([ex.situacao, ex.erro]).toEqual(["CANCELADA", `A fatura ${numeroFatura(m.numero)} foi cancelada.`]);
 
     em("2026-11-10T11:23:00.000Z");
     const cliPc = await novoCliente();

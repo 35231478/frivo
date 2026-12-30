@@ -50,9 +50,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       notasFiscais: { select: { status: true } },
     },
   });
-  if (!medicao) return NextResponse.json({ erro: "Medição não encontrada. Atualize a página." }, { status: 404 });
+  if (!medicao) return NextResponse.json({ erro: "Fatura não encontrada. Atualize a página." }, { status: 404 });
   if (medicao.status === "PAGO" || medicao.status === "CANCELADA") {
-    return NextResponse.json({ erro: medicao.status === "PAGO" ? "Medição paga: as retenções não mudam mais." : "Medição cancelada." }, { status: 409 });
+    return NextResponse.json({ erro: medicao.status === "PAGO" ? "Fatura paga: as retenções não mudam mais." : "Fatura cancelada." }, { status: 409 });
   }
   const porNota = bloqueioRetencoesPorNota(medicao.notasFiscais);
   if (porNota) return NextResponse.json({ erro: porNota }, { status: 409 });
@@ -74,7 +74,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Caçada FA-3: com recebimento parcial, o valor da conta não muda (a mesma trava do Contas a receber). Antes, R$ 900
   // recebidos de R$ 1.000 e IR de 15% deixavam a conta em R$ 850, com saldo negativo e ainda "A receber"
   if (contas.some((c) => Number(c.valorRecebido ?? 0) > 0)) return NextResponse.json({ erro: MSG_RETENCAO_COM_RECEBIMENTO }, { status: 409 });
-  if (contas.length > 1) return NextResponse.json({ erro: "Esta medição tem várias contas (contratos): retenção não disponível aqui." }, { status: 409 });
+  if (contas.length > 1) return NextResponse.json({ erro: "Esta fatura tem várias contas (contratos): retenção não disponível aqui." }, { status: 409 });
 
   const detalhe = cada?.detalhe ?? calcularRetencoes(base, novas);
   const campos = cada?.campos ?? camposDaMedicao(novas);

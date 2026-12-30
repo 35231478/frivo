@@ -9,6 +9,7 @@ import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
 import { respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -38,13 +39,13 @@ export async function POST(_: NextRequest, { params }: Params) {
   // Lote 8: a OS de garantia não gera cobrança, nem a de contrato (lib/garantia/regras)
   if (os.emGarantia) return NextResponse.json({ erro: MSG_OS_GARANTIA_NAO_COBRA }, { status: 409 });
   if (os.status !== "CONCLUIDA") {
-    return NextResponse.json({ erro: "Só uma OS CONCLUÍDA pode ser faturada. Conclua a OS antes de gerar a medição." }, { status: 400 });
+    return NextResponse.json({ erro: "Só a OS concluída pode ser faturada. Conclua a OS antes." }, { status: 400 });
   }
   // OS de CONTRATO não cobra a mensalidade por aqui (F2): 3 preventivas no mês viravam
   // 3 mensalidades. A mensalidade é do faturamento mensal do contrato (Contas a receber › Faturar o mês).
   if (os.contratoId) {
     return NextResponse.json({
-      erro: "A mensalidade desta OS de contrato sai em Contas a receber › Faturar o mês. Para itens e adicionais, use \"Gerar medição\".",
+      erro: "A mensalidade desta OS de contrato sai em Contas a receber › Faturar o mês. Para itens e adicionais, use \"Faturar\" na OS.",
     }, { status: 409 });
   }
 
@@ -56,10 +57,10 @@ export async function POST(_: NextRequest, { params }: Params) {
   // A trava única também enxerga o OUTRO caminho (itens já numa medição de adicional)
   const outra = await osJaFaturada(id);
   if (outra) {
-    return NextResponse.json({ erro: `Esta OS já está na medição ${outra.numero}. Cancele-a antes de refaturar.` }, { status: 409 });
+    return NextResponse.json({ erro: `Esta OS já está na fatura ${numeroFatura(outra.numero)}. Cancele-a antes de faturar de novo.` }, { status: 409 });
   }
   // E4.3 — Portões 2/3
-  const portao = await respostaPortaoPrestacao(empresaId, id, "gerar a medição");
+  const portao = await respostaPortaoPrestacao(empresaId, id, "faturar");
   if (portao) return portao;
   // Ficha da OS, parte 5: com "Faturar espera a conferência", a OS a conferir não fatura (lib/os/conferencia)
   const aConferir = await respostaPortaoConferencia(empresaId, session.user!, id);
@@ -99,7 +100,7 @@ export async function POST(_: NextRequest, { params }: Params) {
     throw e;
   });
   if (medicao && "recusa" in medicao) return NextResponse.json({ erro: medicao.recusa }, { status: 409 });
-  if (!medicao) return NextResponse.json({ erro: "Não foi possível gerar a medição. Tente de novo." }, { status: 500 });
+  if (!medicao) return NextResponse.json({ erro: "Não foi possível faturar. Tente de novo." }, { status: 500 });
 
   return NextResponse.json({ ok: true, medicaoToken: medicao.tokenPublico, jaExistia: false }, { status: 201 });
 }

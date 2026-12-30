@@ -14,6 +14,7 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { registrarPrecoDeTabelaNaFatura, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
 import { competenciaJaCobrada } from "@/lib/faturamento/medicao-contrato-server";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "medicoes");
@@ -130,7 +131,7 @@ export async function POST(req: NextRequest) {
       osIds: data.itens.map((i) => i.ordemServicoId), orcamentoIds: data.itens.map((i) => i.orcamentoId),
     });
     const ja = [...travadas.os, ...travadas.orcamentos][0];
-    if (ja) return { conflito: `Um item desta medição já está faturado na medição ${ja.medicao.numero}. Cancele-a antes de faturar de novo.` };
+    if (ja) return { conflito: `Um item desta fatura já está na fatura ${numeroFatura(ja.medicao.numero)}. Cancele-a antes de faturar de novo.` };
     // Caçada FA-4: o contrato trancado e a competência conferida de novo, como no caminho automático (duas abas, ou a
     // rotina no mesmo instante, criavam duas faturas do mesmo mês)
     if (data.contratoId) {

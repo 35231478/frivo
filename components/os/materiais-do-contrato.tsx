@@ -25,7 +25,7 @@ export function MateriaisDoContrato({ osId, modo, aConferir, aFaturar, podeFatur
   async function faturar() {
     const ok = await confirmar({
       titulo: "Faturar os materiais de campo conferidos?",
-      mensagem: "Sai uma fatura só dos materiais desta OS, separada da medição do contrato.",
+      mensagem: "Sai uma fatura só dos materiais desta OS, separada da fatura do contrato.",
       confirmarTexto: "Faturar materiais",
     });
     if (!ok) return;

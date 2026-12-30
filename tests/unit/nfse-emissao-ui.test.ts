@@ -206,7 +206,7 @@ describe("as notas da medição", () => {
     lista = { medicaoId: null, podeEmitir: true, notas: [] };
     await montar({ osId: "os1", origem: "OS" });
     expect((fetch as any).mock.calls[0][0]).toBe("/api/fiscal/notas?osId=os1");
-    expect(texto(document.querySelector("[data-sem-medicao]"))).toBe("A NFS-e sai da medição (o documento de cobrança). Gere a medição desta OS e aprove-a para emitir a nota.");
+    expect(texto(document.querySelector("[data-sem-medicao]"))).toBe("A NFS-e sai da fatura. Fature esta OS e aprove a fatura para emitir a nota.");
     expect(document.querySelector('[data-acao="emitir-nfse"]')).toBeNull();
   });
 
@@ -230,7 +230,7 @@ describe("as notas da medição", () => {
 describe("o modal Emitir NFS-e", () => {
   it("homologação, tomador, 'vão sair 2 notas', cada nota com código, itens, valor, ISS e a discriminação", async () => {
     await abrirModal();
-    expect(texto(document.querySelector('[role="dialog"] h3'))).toBe("Emitir NFS-e — medição MED-2026-0012");
+    expect(texto(document.querySelector('[role="dialog"] h3'))).toBe("Emitir NFS-e — fatura 2026-0012");
     expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Homologação (testes): nota de teste, sem valor fiscal.");
     // Informações do cliente (o tomador da nota), em campos como no Conta Azul
     expect(texto(modal()!.querySelector("[data-tomador-nome]"))).toBe("Cliente *Condomínio Jardim");
@@ -368,7 +368,7 @@ describe("o modal Emitir NFS-e", () => {
   it("nada a emitir: avisa e trava", async () => {
     previa.grupos = [];
     await abrirModal();
-    expect(texto(modal())).toContain("Os serviços desta medição já estão em notas.");
+    expect(texto(modal())).toContain("Os serviços desta fatura já estão em notas.");
     expect(confirmar().disabled).toBe(true);
   });
 
