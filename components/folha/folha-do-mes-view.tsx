@@ -7,7 +7,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, Camera, HandCoins, LockOpen, Plus, Settings2 } from "lucide-react";
+import { BarChart3, Camera, FileUp, HandCoins, LockOpen, Plus, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -28,6 +28,7 @@ import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fecha
 import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { fecharNoServidor, MOTIVO_SEM_DADOS } from "@/components/folha/fechar-mes";
+import { ImportarContracheques } from "@/components/folha/importar-contracheques";
 import { NovoVale } from "@/components/folha/novo-vale";
 import { PessoaNoMes } from "@/components/folha/pessoa-do-mes";
 import { PreviaFolha } from "@/components/folha/previa-folha";
@@ -36,6 +37,7 @@ import { SeloSituacao } from "@/components/folha/selo-situacao";
 import { chaveNome } from "@/lib/empresa/padroes";
 import { motivoAcaoApagada } from "@/lib/financeiro/acoes-lote";
 import { rotuloCompetencia } from "@/lib/folha/calculo";
+import { MSG_FOLHA_FECHADA } from "@/lib/folha/contracheque/previa";
 import { DEFINICAO } from "@/lib/folha/financeiro";
 import { filtrarFolha } from "@/lib/folha/lista";
 import { HREF_CONFIGURAR_FOLHA, hrefFolhaDoMes, totaisDoMes, type ContaDoMes, type PessoaDoMes } from "@/lib/folha/mes";
@@ -66,12 +68,13 @@ function Tela({ dados, periodo, contaPadraoId }: Props) {
   const [busca, setBusca] = useState("");
   const [card, setCard] = useState<"PESSOAS" | "CONTAS" | "TOTAL">("TOTAL");
   const [pessoaId, setPessoaId] = useState<string | null>(null);
-  const [aberta, setAberta] = useState<"previa" | "vale" | "reabrir" | "baixa" | null>(null);
+  const [aberta, setAberta] = useState<"previa" | "vale" | "reabrir" | "baixa" | "contracheques" | null>(null);
 
   const { competencia, pessoas, outras } = dados;
   const rotulo = rotuloCompetencia(competencia, true);
   const aberto = !dados.fechada && !somenteLeitura;
   const semDados = pessoas.every((p) => p.semDados);
+  const semImportar = dados.fechada ? MSG_FOLHA_FECHADA : pessoas.length ? null : "Nenhum colaborador neste mês.";
   const contas = useMemo(() => new Map(dados.contas.map((c) => [c.id, c])), [dados.contas]);
   const pessoa = pessoaId ? pessoas.find((p) => p.id === pessoaId) : undefined;
   const contaDe = (l: PessoaDoMes["linha"]) => (l?.lancada ? contas.get(l.lancada.id) : undefined);
@@ -164,6 +167,7 @@ function Tela({ dados, periodo, contaPadraoId }: Props) {
       <div className="flex items-center justify-between gap-3" data-topo-lista>
         <h1 className="page-title min-w-0">Folha do mês</h1>
         <div className="flex shrink-0 items-center gap-2 print:hidden">
+          {!somenteLeitura && <button type="button" onClick={() => setAberta("contracheques")} disabled={!!semImportar} title={semImportar ?? undefined} className={cn(TOPO, "max-lg:hidden disabled:cursor-not-allowed disabled:opacity-50")} data-importar-contracheques-topo><FileUp className="w-4 h-4" aria-hidden /> Importar contracheques</button>}
           {podePagar && <button type="button" onClick={() => setAberta("vale")} className={cn(TOPO, "max-md:hidden")} data-novo-vale-topo><Plus className="w-4 h-4" aria-hidden /> Novo adiantamento</button>}
           {(dados.aGerar || !dados.fechada) && (
             <Button type="button" onClick={() => setAberta("previa")} disabled={semDados} title={semDados ? MOTIVO_SEM_DADOS : undefined} data-gerar-contas>
@@ -175,6 +179,7 @@ function Tela({ dados, periodo, contaPadraoId }: Props) {
             {(f) => (
               <>
                 {podePagar && <div className="md:hidden"><ItemMenu id="novo-vale" icone={HandCoins} onClick={() => { f(); setAberta("vale"); }}>Novo adiantamento</ItemMenu></div>}
+                {!somenteLeitura && <div className="lg:hidden"><ItemMenu id="importar-contracheques" icone={FileUp} desabilitado={!!semImportar} motivo={semImportar} onClick={() => { f(); setAberta("contracheques"); }}>Importar contracheques</ItemMenu></div>}
                 <div className="md:hidden"><ItemMenu id="configurar" icone={Settings2} href={HREF_CONFIGURAR_FOLHA}>Configurar</ItemMenu></div>
                 {dados.fechada && <ItemMenu id="reabrir-mes" icone={LockOpen} onClick={() => { f(); setAberta("reabrir"); }}>Reabrir mês</ItemMenu>}
                 <ItemMenu id="fechar-mes" icone={Camera} desabilitado={semDados} motivo={semDados ? MOTIVO_SEM_DADOS : null} onClick={() => { f(); void fecharSemGerar(); }}>
@@ -220,6 +225,7 @@ function Tela({ dados, periodo, contaPadraoId }: Props) {
           aoVale={() => setAberta("vale")} aoMudar={() => router.refresh()} aoFechar={() => setPessoaId(null)} />
       )}
       {aberta === "previa" && <PreviaFolha dados={dados} aoFechar={() => setAberta(null)} />}
+      {aberta === "contracheques" && <ImportarContracheques competencia={competencia} aoFechar={() => setAberta(null)} aoFeito={() => { setAberta(null); router.refresh(); }} />}
       {aberta === "vale" && (
         <NovoVale competencia={competencia} colaboradorId={pessoaId ?? ""} contaPadraoId={contaPadraoId} exigeAprovacao={dados.exigeAprovacao}
           pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome, gerada: !!p.linha?.lancada }))}
