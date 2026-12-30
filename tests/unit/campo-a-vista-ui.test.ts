@@ -44,6 +44,9 @@ describe("o campo em foco à vista", () => {
     expect(rola().scrollTop).toBe(0);
     campo.setAttribute("aria-expanded", "true");
     deixarCampoAVista(campo);
+    expect(topoDoCampo - rola().scrollTop).toBe(100 + 12);
+    rola().scrollTop = 400; // o seletor rolou até o fim da lista, e o campo passou do topo
+    deixarCampoAVista(campo);
     delete document.documentElement.dataset.teclado;
     expect(topoDoCampo - rola().scrollTop).toBe(100 + 12);
   });
