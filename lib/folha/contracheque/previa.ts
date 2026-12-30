@@ -28,6 +28,8 @@ export interface PaginaDaPrevia {
   pulada: boolean;
   /** Por que a página não fecha */
   problemas: string[];
+  /** Não entra sozinha, mas a pessoa pode mandar entrar */
+  aceitaMesmoAssim: boolean;
   /** Não entra de jeito nenhum: o motivo */
   recusa: string | null;
   liquido: number | null;

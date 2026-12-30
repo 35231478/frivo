@@ -24,6 +24,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Atendente | Dono (da conversa) | Quem está com a conversa do WhatsApp no Atendimento: "Sem atendente", "em atendimento por". Varredura 16/12/2026. |
 | Plano e faturamento | Plano e assinatura, Minha assinatura | A tela da empresa cliente com o plano do Frivo, a forma de pagamento e as faturas. Decisão do Edione em 22/12/2026. |
 | Adiantamento de salário | Vale (do colaborador) | O dinheiro pago antes do salário e descontado na folha. Botão "Novo adiantamento", coluna "Adiantamentos", categoria Adiantamento Salarial. "Vale" fica só em vale-transporte e vale-alimentação. Decisão do Edione em 25/12/2026. |
+| Contracheque | Holerite, recibo de pagamento | O PDF do contador com o salário de cada um. Botão "Importar contracheques" na Folha do mês; "Contador" e "Frivo" são as colunas da conferência. |
 | Folha do mês | Fechar folha, Folha no financeiro | A tela do Financeiro com os salários, as guias e os benefícios do mês, de onde saem as contas a pagar. "Custo de pessoal" é só a análise, em Relatórios. |
 | Pavimento | Andar, Piso, Bloco (como nome do grupo) | O grupo opcional dos itens do orçamento e da OS, com subtotal. O nome de cada um é livre: "Térreo", "Cobertura", "Bloco B". |
 | Ambiente | Cômodo, Sala (como nome do grupo) | O grupo dentro do pavimento: "Recepção", "Sala 101". |

@@ -109,11 +109,12 @@ async function analisar(p: PedidoContracheques) {
     const problemas = problemasDoContracheque(c);
     if (colaboradorId && !recusa && donos.has(colaboradorId)) problemas.push(`${fotos.get(colaboradorId)!.nome} já tem outra página neste arquivo.`);
     const repetida = !!colaboradorId && donos.has(colaboradorId);
-    const entra = !!colaboradorId && !recusa && !repetida && c.liquido !== null && (!problemas.length || !!escolha?.mesmoAssim);
+    const pode = !!colaboradorId && !recusa && !repetida && c.liquido !== null;
+    const entra = pode && (!problemas.length || !!escolha?.mesmoAssim);
     if (colaboradorId && !recusa && !repetida) donos.set(colaboradorId, lida.chave);
     if (entra) entram.push({ lida, c, colaboradorId: colaboradorId! });
     return {
-      c, chave: lida.chave, pagina: lida.pagina, codigo: c.codigo, nome: c.nome, cargo: c.cargo, colaboradorId, parecidos: achado.colaboradorId ? [achado.colaboradorId] : achado.parecidos, entra, pulada, problemas, recusa,
+      c, chave: lida.chave, pagina: lida.pagina, codigo: c.codigo, nome: c.nome, cargo: c.cargo, colaboradorId, parecidos: "parecidos" in achado ? achado.parecidos : [achado.colaboradorId], entra, pulada, problemas, aceitaMesmoAssim: pode && problemas.length > 0, recusa,
       liquido: c.liquido, frivo: null, somam: [], adiantamento: 0, aPagar: null, diferencas: [],
     };
   });

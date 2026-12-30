@@ -430,8 +430,8 @@ export function montarPrevia(p: {
 
 /** Pode nascer: a que já foi lançada, não */
 export const podeLancar = (l: LinhaDaFolha) => !l.lancada;
-/** Há salário de CLT sem contracheque na prévia? O INSS e o IRRF dele não são calculados, e a tela avisa. Só pró-labore não é CLT. */
-export const temSalarioClt = (linhas: readonly LinhaDaFolha[]) => linhas.some((l) => l.item === "SALARIO" && !l.contracheque
+/** Os salários de CLT sem contracheque na prévia: o INSS e o IRRF deles não são calculados, e a tela avisa. Só pró-labore não é CLT. */
+export const cltSemContracheque = (linhas: readonly LinhaDaFolha[]) => linhas.filter((l) => l.item === "SALARIO" && !l.contracheque
   && cent(l.valorFolha) > l.fixos.filter((x) => ehProLabore(x.nome)).reduce((s, x) => s + cent(x.valor), 0));
 /**
  * Vem marcada: a que tem valor e nenhuma conta à mão. Com conta à mão, a pessoa decide se lança a diferença. O salário de

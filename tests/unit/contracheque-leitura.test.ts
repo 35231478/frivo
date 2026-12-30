@@ -1,5 +1,7 @@
 /** Os contracheques do contador: ler o PDF por texto e posição, conferir a página e achar de quem é */
 import { beforeAll, describe, expect, it } from "vitest";
+import { CATEGORIA_CONTRACHEQUE, CATEGORIAS, rotuloCategoria } from "@/lib/colaborador/documentos";
+import { categoriaEnviavel } from "@/lib/documentacao/pacote";
 import { casarContracheque } from "@/lib/folha/contracheque/casar";
 import { MODELOS, problemasDoContracheque, type Contracheque, type Pedaco } from "@/lib/folha/contracheque/leitura";
 import { pedacosDoPdf, separarPaginas } from "@/lib/folha/contracheque/pdf-server";
@@ -84,6 +86,14 @@ describe("a leitura do PDF", () => {
     const texto = (await pedacosDoPdf(so))!.flat().map((p) => p.texto).join(" ");
     expect(texto).toContain("BRUNO LEMOS");
     expect(texto).not.toContain("ANA");
+  });
+});
+
+describe("o contracheque nos documentos do colaborador", () => {
+  it("tem nome próprio, não se anexa pela ficha e não vai no pacote do cliente", () => {
+    expect(rotuloCategoria({ categoria: CATEGORIA_CONTRACHEQUE })).toBe("Contracheque");
+    expect(CATEGORIAS.map((c) => c.id)).not.toContain(CATEGORIA_CONTRACHEQUE);
+    expect(categoriaEnviavel(CATEGORIA_CONTRACHEQUE)).toBe(false);
   });
 });
 

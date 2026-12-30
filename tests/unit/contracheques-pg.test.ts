@@ -255,7 +255,7 @@ describe.skipIf(!URL_PG)("contracheques do contador (PostgreSQL real)", () => {
     expect((await enviar(await folha(), "previa")).json.erro).toMatch(/^O arquivo é do CNPJ/);
     // A trilha conta quantos, sem nome nem valor
     const eventos = await prisma.empresaEvento.findMany({ where: { empresaId: "e1" } });
-    expect(eventos.map((e: any) => e.detalhe).filter((d: string) => /contracheque/i.test(d))).toEqual([expect.stringMatching(/novembro de 2026.*Colaboradores: 2/s)]);
+    expect(eventos.map((e: any) => e.detalhe).filter((d: string) => /contracheque/i.test(d))).toEqual([expect.stringMatching(/novembro de 2026[^]*Colaboradores: 2/)]);
     expect(JSON.stringify(eventos)).not.toMatch(/Ana Prado|2\.800/);
   });
 
