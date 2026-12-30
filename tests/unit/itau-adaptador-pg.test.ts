@@ -191,6 +191,7 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
     const [e] = chamadasA("api.itau.com.br/cash_management/v2/boletos", "POST");
     expect(e.corpo.data).toMatchObject({ etapa_processo_boleto: "validacao", beneficiario: { id_beneficiario: "150000572639" },
       dado_boleto: { codigo_carteira: "109", dados_individuais_boleto: [{ numero_nosso_numero: "00000001", valor_titulo: "00000000000070000", data_vencimento: "2026-12-28" }] } });
+    expect([e.corpo.data.dado_boleto.descricao_instrumento_cobranca, "dados_qrcode" in e.corpo.data]).toEqual(["boleto", false]);
     expect([e.headers["x-itau-apikey"], e.headers.Authorization, e.cert]).toEqual(["cid-itau", "Bearer tok-itau", "CERT-ITAU"]);
     const c = await conta(id);
     expect([c.boletoId, c.boletoStatus]).toEqual([null, null]);
