@@ -161,7 +161,7 @@ export async function registrarClienteAusente(quem: { empresaId: string; usuario
 /* ───────── remoto: o pedido ───────── */
 
 const SELECT_OS_PEDIDO = {
-  id: true, numero: true, status: true, clienteId: true, unidadeId: true,
+  id: true, numero: true, chamadoNumero: true, status: true, clienteId: true, unidadeId: true,
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } },
   empresa: { select: { nome: true, nomeFantasia: true } },
@@ -198,7 +198,7 @@ export async function pedirAceite(ator: { empresaId: string; usuarioId: string; 
   // G6: cumprimenta quem recebe o WhatsApp (o contato do chamado, o de Ordens ou o principal), não só o do chamado
   const destino = await destinoDoWhatsapp(os);
   const mensagem = mensagemPedido({
-    contato: destino?.nome ?? (os.contatoOrigem?.ativo && !acessoEncerrado(os.contatoOrigem) ? os.contatoOrigem.nome : null), numeroOs: os.numero, empresa, url: publicUrl,
+    contato: destino?.nome ?? (os.contatoOrigem?.ativo && !acessoEncerrado(os.contatoOrigem) ? os.contatoOrigem.nome : null), numeroOs: os.chamadoNumero || os.numero, empresa, url: publicUrl,
     servico: servicoDaOs(os.atividades.map((a) => a.tipoOs?.nome), null), local: os.unidade?.nome,
     comEquipamentos: os.atividades.some((a) => a._count.equipamentos > 0),
   });
@@ -217,7 +217,7 @@ export async function pedirAceite(ator: { empresaId: string; usuarioId: string; 
     try {
       envio = await enviarEmail(ator.empresaId, {
         tipo: TEMPLATE_ACEITE, para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
-        variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, link_documento: publicUrl },
+        variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.chamadoNumero || os.numero, link_documento: publicUrl },
       });
     } catch (e) {
       console.error("[aceite do cliente] falha ao enviar o e-mail", e);
@@ -354,10 +354,10 @@ export async function pendenciasDoCliente(
     // Acessos por local (#607): o Usuário de local confirma só as do local dele (o escopo traz `unidade`)
     where: { empresaId, situacao: "PENDENTE", ordemServico: { clienteId, empresaId, status: "CONCLUIDA", ...escopo } },
     orderBy: { ordemServico: { dataConclusao: "desc" } },
-    select: { token: true, ordemServico: { select: { id: true, unidade: { select: { nome: true } }, numero: true, descricao: true, dataConclusao: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } } },
+    select: { token: true, ordemServico: { select: { id: true, unidade: { select: { nome: true } }, numero: true, chamadoNumero: true, descricao: true, dataConclusao: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } } },
   });
   return linhas.map(({ token, ordemServico: os }) => ({
-    osId: os.id, numero: os.numero, token, concluidaEm: os.dataConclusao, servico: servicoDaOs(os.atividades.map((x) => x.tipoOs?.nome), os.descricao), local: os.unidade?.nome ?? null,
+    osId: os.id, numero: os.chamadoNumero || os.numero, token, concluidaEm: os.dataConclusao, servico: servicoDaOs(os.atividades.map((x) => x.tipoOs?.nome), os.descricao), local: os.unidade?.nome ?? null,
   }));
 }
 

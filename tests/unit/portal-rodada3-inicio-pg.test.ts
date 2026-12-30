@@ -486,4 +486,43 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(await inicial("un2")).toEqual({ unidadeId: "un2" });
     expect(await inicial("unE2")).toBeUndefined();
   });
+
+  // ── A visita marcada dentro da OS, sem mudar a previsão (três clientes no portal, 30/12) ──
+  it("a visita marcada só na atividade aparece no Início, na Agenda e nos Detalhes, com a hora, e só para quem é do cliente e do local", async () => {
+    const os = (id: string, numero: string, extra: Record<string, unknown> = {}) => prisma.ordemServico.create({ data: {
+      id, numero, empresaId: "e1", clienteId: "c1", criadoPorId: "u1", unidadeId: "un1", descricao: `Serviço ${id}`, prioridade: "NORMAL", status: "AGENDADA", ...extra,
+    } });
+    const visita = (ordemServicoId: string, dataAgendada: Date, extra: Record<string, unknown> = {}) =>
+      prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId, titulo: "Atendimento", status: "AGENDADA", dataAgendada, ...extra } });
+    await prisma.cliente.create({ data: { id: "c3", empresaId: "e1", nome: "Outro cliente", cpfCnpj: "11222333000343" } });
+    await prisma.unidade.create({ data: { id: "unOutro", empresaId: "e1", clienteId: "c1", nome: "Depósito" } });
+    await os("osAg", "OS-301", { chamadoNumero: "CHM-31" });
+    await visita("osAg", new Date("2026-12-12T01:30:00Z"));
+    // remarcada pela OS: a previsão ficou no dia velho, que já passou
+    await os("osRemarcada", "OS-302", { previsaoConclusao: new Date("2026-12-04T00:00:00Z") });
+    await visita("osRemarcada", new Date("2026-12-13T12:00:00Z"));
+    await os("osCancelada", "OS-303"); await visita("osCancelada", new Date("2026-12-12T12:00:00Z"), { status: "CANCELADA" });
+    await os("osOutroCliente", "OS-304", { clienteId: "c3", unidadeId: null }); await visita("osOutroCliente", new Date("2026-12-12T12:00:00Z"));
+    await os("osOutroLocal", "OS-305", { unidadeId: "unOutro" }); await visita("osOutroLocal", new Date("2026-12-12T12:00:00Z"));
+    const relogio = new Date();
+    vi.setSystemTime(new Date("2026-12-10T15:00:00Z"));
+    entrar();
+    const { default: Agenda } = await import("@/app/(portal)/portal/(protegido)/agenda/page");
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    const proximas = async () => bloco(renderToStaticMarkup(await Agenda({ searchParams: Promise.resolve({}) } as any)), "data-agenda-proximas");
+    let html = await proximas();
+    expect(html).toMatch(/CHM-31[\s\S]*?11\/12\/2026<span[^>]*> às 22:30</);
+    expect(html).toMatch(/OS-302[\s\S]*?13\/12\/2026<span[^>]*> às 09:00</);
+    expect(html).toContain("OS-305");
+    for (const n of ["OS-303", "OS-304", "OS-900"]) expect(html, n).not.toContain(n);
+    const andamento = bloco(renderToStaticMarkup(await Inicio({})), "data-inicio-andamento");
+    expect(andamento).toContain("Técnico vem amanhã, 22:30");
+    expect(await detalhe("osAg")).toMatch(/data-visita-prevista[^>]*>11\/12\/2026 22:30</);
+    // O Usuário de local só vê a do local dele
+    sessao.portal.user = { ...sessao.portal.user, papel: "LOCAL", locais: ["un1"] };
+    html = await proximas();
+    expect(html).toContain("CHM-31");
+    expect(html).not.toContain("OS-305");
+    vi.setSystemTime(relogio);
+  });
 });

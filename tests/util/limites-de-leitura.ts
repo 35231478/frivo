@@ -9,7 +9,7 @@
 export type Tratamento = "pagina" | "avisa" | "recentes" | "busca" | "rotina" | "amostra" | "sem tela";
 export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> = {
   "app/(dashboard)/admissoes/page.tsx": [1, "pagina"],
-  "app/(portal)/portal/(protegido)/agenda/page.tsx": [3, "avisa"],
+  "app/(portal)/portal/(protegido)/agenda/page.tsx": [1, "avisa"],
   "app/(portal)/portal/(protegido)/documentos/page.tsx": [1, "avisa"],
   "app/(portal)/portal/(protegido)/financeiro/page.tsx": [2, "avisa"],
   "app/(dashboard)/orcamentos/[id]/editar/page.tsx": [1, "recentes"],
