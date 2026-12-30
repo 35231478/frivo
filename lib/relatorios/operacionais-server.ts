@@ -5,7 +5,7 @@
  */
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
-import { ROTULO_SITUACAO_ESTOQUE } from "@/lib/estoque/regras";
+import { ROTULO_SITUACAO_ESTOQUE, valorEmEstoque } from "@/lib/estoque/regras";
 import { ABAS_ESTOQUE, FILTROS_SITUACAO, listarEstoque } from "@/lib/estoque/servidor";
 import { painelFaturamentoContratos } from "@/lib/faturamento/painel-contratos-server";
 import { retentavel, ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rotina-contratos";
@@ -78,7 +78,7 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
       const custo = usuarioVeCustoDeCompra(u);
       // A mesma aba da tela aberta sem nada no endereço
       const { itens, aba, situacao, busca, inativos, local } = await listarEstoque(u.empresaId, sp, { comCusto: custo, abaPadrao: "disponivel", todos: true });
-      const totalDe = (p: (typeof itens)[number]) => (p.custoMedio == null ? null : Math.round(Math.max(0, p.saldo + p.reservado) * p.custoMedio * 100) / 100);
+      const totalDe = (p: (typeof itens)[number]) => valorEmEstoque(p.saldo, p.reservado, p.custoMedio);
       return {
         titulo: "Posição de estoque", arquivo: `posicao-estoque-${agora.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })}`,
         filtros: [`Posição em ${formatarData(agora)}`, `Mostrar: ${ABAS_ESTOQUE.find((a) => a.id === aba)!.label}`, ...(situacao ? [`Situação: ${FILTROS_SITUACAO[situacao]}`] : []), ...(local ? [`Local: ${local.nome}`] : []), ...(busca ? [`Busca: ${busca}`] : []), ...(inativos ? ["Com os inativos"] : [])],

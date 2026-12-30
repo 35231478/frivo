@@ -26,6 +26,13 @@ export type Operacao = "ENTRADA" | "SAIDA" | "ESTORNO_SAIDA" | "DEVOLUCAO" | "ES
 export const CASAS = 3;
 export const arred = (n: number) => Math.round(n * 10 ** CASAS) / 10 ** CASAS;
 
+/**
+ * O valor do que a empresa tem (disponível + reservado, sem negativo) pelo custo médio, em centavos inteiros. A soma é
+ * arredondada antes de multiplicar: 68,648 + 1,35 kg é 69,998, e reservar não tira um centavo do estoque.
+ */
+export const valorEmEstoque = (disponivel: number, reservado: number, medio: number | null | undefined): number | null =>
+  medio == null ? null : Math.round(Number((Math.max(0, arred(disponivel + reservado)) * medio * 100).toFixed(4))) / 100;
+
 /** Rótulo de tela do tipo (o extrato). RESERVA é o movimento da separação para a OS: na tela, "Separação" (o dado gravado segue RESERVA) */
 export const LABEL_TIPO: Record<TipoMov, string> = { ENTRADA: "Entrada", SAIDA: "Saída", AJUSTE: "Ajuste", DEVOLUCAO: "Devolução", RESERVA: "Separação" };
 /** No histórico entra também a transferência entre locais, que mora em tabela própria (lib/estoque/transferencias-server) */

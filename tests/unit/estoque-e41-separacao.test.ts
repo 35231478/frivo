@@ -95,6 +95,8 @@ describe("E4.1 — separação de material (regra pura)", () => {
     expect(avisoSaldoSeparacao(2, 3, "m")).toBe("Saldo disponível (2 m) não cobre: faltam 1 m.");
     expect(avisoSaldoSeparacao(0, 3, "un")).toBe("Sem saldo disponível (0 un): faltam 3 un.");
     expect(avisoSaldoSeparacao(-1.5, 2, "")).toBe("Sem saldo disponível (-1,5): faltam 3,5.");
+    expect(avisoSaldoSeparacao(32.903, 40, "kg", 22.2)).toBe("Saldo disponível (32,903 kg) não cobre: faltam 7,097 kg. Em outros locais: 22,2 kg.");
+    expect(avisoSaldoSeparacao(50, 40, "kg", 22.2)).toBeNull();
   });
 
   it("corpo do POST: alvo por material, número aceita vírgula; lista vazia, campo estranho, id comprido e quantidade em branco são recusados", () => {
