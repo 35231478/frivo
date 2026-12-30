@@ -12,10 +12,13 @@
  * O deslocamento dos itens: o item que começava junto com o plano (ou antes) começa junto com o plano
  * novo; os demais andam o mesmo número de meses que o início do plano andou — numa renovação de um
  * ano, o mesmo dia e mês no ano seguinte. Nenhum item começa antes do plano novo.
+ *
+ * Quando os meses andados não cabem certo no intervalo do item (plano prorrogado ou renovado adiantado: semestral e 14
+ * meses), o item continua de onde parou: um intervalo depois da última execução prevista no plano antigo.
  */
 import { z } from "zod";
 import { dataBR } from "@/lib/pmoc";
-import type { FimSemana } from "@/lib/pmoc-cronograma";
+import { ocorrenciasDoItem, type FimSemana } from "@/lib/pmoc-cronograma";
 
 /* ───────── datas ("AAAA-MM-DD", sem hora) ───────── */
 
@@ -61,6 +64,18 @@ export function deslocarInicioDoItem(inicioDoItem: string, inicioAntigo: string,
   if (inicioDoItem <= inicioAntigo) return inicioNovo;
   const deslocado = somarMeses(inicioDoItem, mesesDeDeslocamento(inicioAntigo, inicioNovo));
   return deslocado < inicioNovo ? inicioNovo : deslocado;
+}
+
+/**
+ * O início do item sem quebrar a periodicidade: junho e dezembro continuam junho e dezembro quando o plano novo começa em março.
+ * Conta as execuções previstas até o fim do plano antigo (ou até a véspera do novo) e segue da próxima.
+ * Se a próxima já passou (ficou um tempo sem plano), o item começa com o plano novo.
+ */
+export function inicioDoItemRenovado(i: Pick<ItemDeOrigem, "dataInicio" | "intervaloMeses" | "diaExecucao">, antiga: Vigencia, nova: Vigencia): string {
+  if (mesesDeDeslocamento(antiga.dataInicio, nova.dataInicio) % i.intervaloMeses === 0) return deslocarInicioDoItem(i.dataInicio, antiga.dataInicio, nova.dataInicio);
+  const vespera = somarDias(nova.dataInicio, -1), ate = antiga.dataExpiracao < vespera ? antiga.dataExpiracao : vespera;
+  const proximo = somarMeses(i.dataInicio, ocorrenciasDoItem(i, ate).length * i.intervaloMeses);
+  return proximo < nova.dataInicio ? nova.dataInicio : proximo;
 }
 
 /* ───────── nome do plano novo ───────── */
@@ -127,7 +142,7 @@ export function planejarRenovacao(origem: OrigemRenovacao, nova: Vigencia): Plan
   const emOrdem = origem.itens.filter((i) => i.ativo).sort((a, b) => (a.criadoEm < b.criadoEm ? -1 : a.criadoEm > b.criadoEm ? 1 : a.id < b.id ? -1 : 1));
   for (const i of emOrdem) {
     if (i.equipamentoId && !ativos.has(i.equipamentoId)) { plano.itensFora.push({ id: i.id, motivo: "EQUIPAMENTO_INATIVO" }); continue; }
-    const dataInicio = deslocarInicioDoItem(i.dataInicio, origem.pmoc.dataInicio, nova.dataInicio);
+    const dataInicio = inicioDoItemRenovado(i, origem.pmoc, nova);
     if (dataInicio > nova.dataExpiracao) { plano.itensFora.push({ id: i.id, motivo: "DEPOIS_DA_EXPIRACAO" }); continue; }
     plano.itens.push({
       origemId: i.id, tipoEquipamentoId: i.tipoEquipamentoId, equipamentoId: i.equipamentoId, tipoOsId: i.tipoOsId,

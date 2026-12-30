@@ -144,6 +144,20 @@ describe.skipIf(!URL_PG)("PMOC, 2º ano: renovar (PostgreSQL real)", () => {
     expect((await chamar("[id]/prorrogacao", "POST", { id: a, corpo: { dataExpiracao: "2027-03-31" } })).status).toBe(404);
   });
 
+  it("PRORROGAR, RENOVAR e PUBLICAR: a semestral de junho e dezembro continua em junho e dezembro, sem repetir visita", async () => {
+    await prisma.tipoOs.upsert({ where: { id: "toSemestral" }, create: { id: "toSemestral", empresaId: "e1", nome: "Limpeza semestral" }, update: {} });
+    const item = (tipoOsId: string, inicio: string, intervaloMeses: number) => ({ tipoOsId, dataInicio: dia(inicio), intervaloMeses, diaExecucao: 23, fimSemana: "POSTERGAR" });
+    const a = await plano(1, { cronograma: { create: [item("toMensal", "2026-01-01", 1), item("toSemestral", "2026-06-01", 6)] } });
+    expect((await chamar("[id]/prorrogacao", "POST", { id: a, corpo: { dataExpiracao: "2027-02-28" } })).status).toBe(200);
+    const novo = await renovar(a);
+    await art(1, "2028-02-29");
+    expect((await chamar("publicar", "POST", { corpo: { pmocId: novo } })).status).toBe(200);
+    const visitas = await prisma.pmocExecucao.findMany({ where: { equipamentoId: "q11" }, select: { periodo: true, cronograma: { select: { tipoOsId: true } } }, orderBy: { periodo: "asc" } });
+    expect(visitas.filter((v: any) => v.cronograma.tipoOsId === "toSemestral").map((v: any) => v.periodo)).toEqual(["2026-12", "2027-06", "2027-12"]);
+    expect(new Set(visitas.map((v: any) => v.periodo)).size).toBe(visitas.length);
+    expect(visitas.at(-1).periodo).toBe("2028-02");
+  });
+
   it("PRORROGAR com a renovação já publicada é recusado: os dois planos cobririam os mesmos equipamentos", async () => {
     const a = await plano(1), novo = await renovar(a); await art(1, "2027-12-31");
     await chamar("publicar", "POST", { corpo: { pmocId: novo } });
