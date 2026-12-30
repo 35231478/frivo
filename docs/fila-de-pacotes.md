@@ -222,6 +222,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 - **PRs:** #2394 (seis textos) e #1664 (lista de PMOC com as colunas e o menu de ações do Field).
 - **#1664 com a master atual:** ficam a Renovação, a seleção em lote e o filtro sem renovação. O destino do Enviar segue os contatos marcados por assunto e por local. A ART múltipla segue o item que cobre o plano.
+- **Teste com data:** `equipamento-muda-de-lugar-pg` caía em todo PR desde 28/12, porque a data da mudança vinha do relógio do banco. Agora ela é fixa.
+- **Robô com internet lenta:** passava dos 200 minutos toda madrugada. Agora são duas máquinas, 1440 e 390, com as mesmas telas e os mesmos cliques.
 - **Superados, fora do pacote:** #2015 e #2004. O código dos dois está na master desde o Pacote AI.
 - **Esperam decisão, fora do pacote:** #1959, #1870, #1767, #1759, #1646, #1431 e #1118.
 - **Falta testar na tela:** a lista de PMOC em 1440 e 390, com a caixa de seleção, o menu da linha e a coluna Renovação.
