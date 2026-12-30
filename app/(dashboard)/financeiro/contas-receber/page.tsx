@@ -7,7 +7,9 @@ import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { adaptadorItau } from "@/lib/bancos/itau";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { cobradaPorBoleto, textoSemJuros } from "@/lib/financeiro/dia-util-cobranca";
@@ -59,7 +61,7 @@ export default async function ContasReceberPage({
   // FIN-23: marcar as vencidas não segura mais a leitura (ia antes, em fila). A lista, os cards e os filtros já
   // tratam a A_RECEBER de vencimento passado como vencida (condStatusVisualReceber, statusVisualReceber); a marca
   // no banco é para as outras telas. PREVISTO não vira ATRASADO (C6/F5): regra única em marcarContasReceberVencidas.
-  const [, total, somaFiltrada, aggCards, clientes, categorias, integracao, empresa, centros, contaPadraoId, contasBancarias, recebidas, doTotal, emailAtivo] = await Promise.all([
+  const [, total, somaFiltrada, aggCards, clientes, categorias, integracao, empresa, centros, contaPadraoId, contasBancarias, recebidas, doTotal, emailAtivo, feriados, empresaImpressao] = await Promise.all([
     marcarContasReceberVencidas(empresaId),
     prisma.contaReceber.count({ where }),
     // O total e o que falta receber no filtro (com categoria ou centro, só a parte filtrada da conta com rateio)
@@ -86,6 +88,8 @@ export default async function ContasReceberPage({
     prisma.contaReceber.groupBy({ by: ["status"], where: whereCard("TOTAL"), _sum: { valor: true, valorRecebido: true } }),
     // O "Enviar" da cobrança por e-mail (prova 22/12): só com o e-mail da empresa configurado
     emailDaEmpresaPronto(empresaId),
+    feriadosDaEmpresa(prisma, empresaId),
+    empresaDaListaImpressa(empresaId),
   ]);
 
   const pagina = paginaValida(paginaPedida, porPagina, total);
@@ -96,12 +100,13 @@ export default async function ContasReceberPage({
   const noutroPeriodo = total || periodo.tipo === "todos" ? 0
     : await prisma.contaReceber.count({ where: (await filtroListaReceber(empresaId, { ...sp, mes: undefined, de: undefined, ate: undefined, periodo: "todos" }, agora)).where });
   const doBanco = consulta
-    ? await prisma.contaReceber.findMany({
+    // A página e o que cada linha mostra saem juntos (lib/ler-por-partes): em fila eram de seis a quinze idas ao banco
+    ? await lerPorPartes({
         where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
         include: {
           cliente: {
             select: {
-              id: true, nome: true, nomeFantasia: true, logo: true, cpfCnpj: true,
+              id: true, nome: true, nomeFantasia: true, cpfCnpj: true,
               email: true, telefone: true, celular: true, whatsappFaturamento: true, emailsFaturamento: true,
             },
           },
@@ -139,7 +144,7 @@ export default async function ContasReceberPage({
             },
           },
         },
-      })
+      } satisfies Prisma.ContaReceberFindManyArgs, (a) => prisma.contaReceber.findMany(a), 4)
     : [];
   const contas = naOrdemDaConsulta(doBanco, consulta?.ids ?? null);
 
@@ -156,7 +161,7 @@ export default async function ContasReceberPage({
     },
   ])) as ResumoReceber;
 
-  const feriados = await feriadosDaEmpresa(prisma, empresaId), hojeBR = chaveHojeBR();
+  const hojeBR = chaveHojeBR();
   const view: ContaView[] = contas.map((c) => {
     // Parcela: origem/notas do lançamento
     const o = c.lancamento ?? c;
@@ -177,7 +182,6 @@ export default async function ContasReceberPage({
     clienteId: c.cliente?.id ?? "",
     clienteNome: nomeDoCliente(c.cliente),
     clienteCnpj: c.clienteCnpj ?? c.cliente?.cpfCnpj ?? null,
-    clienteLogo: c.cliente?.logo ?? null,
     whatsapp: c.cliente?.whatsappFaturamento ?? c.cliente?.celular ?? c.cliente?.telefone ?? null,
     email: c.cliente?.emailsFaturamento?.[0] ?? c.cliente?.email ?? null,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm ? c.notificacaoEnviadaEm.toISOString() : null,
@@ -213,7 +217,7 @@ export default async function ContasReceberPage({
 
   return (
     <ContasReceberView
-      empresaImpressao={await empresaDaListaImpressa(empresaId)}
+      empresaImpressao={empresaImpressao}
       contas={view}
       clientes={clientes.map((c) => ({ id: c.id, nome: nomeExibido(c) }))}
       categorias={categorias}

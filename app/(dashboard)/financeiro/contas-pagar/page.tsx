@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { empresaDaListaImpressa } from "@/lib/financeiro/lista-impressa-server";
 import { redirect } from "next/navigation";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { pode } from "@/lib/permissoes";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { contasDeVeiculo, origemDaContaPagar } from "@/lib/financeiro/extrato-lancamento-server";
@@ -78,7 +80,7 @@ export default async function ContasPagarPage({
   });
   const statusGravado = sp.status === "VENCIDO" || sp.status === "PENDENTE";
   if (statusGravado) await marcarVencidas();
-  const [, total, somaFiltrada, aggCards, categorias, fornecedores, centros, contaPadraoId, contasBancarias] = await Promise.all([
+  const [[, total, somaFiltrada, aggCards, categorias, fornecedores, centros, contaPadraoId, contasBancarias, empresaImpressao], [folha, compras, porConta, desligados, aguardando]] = await Promise.all([Promise.all([
     statusGravado ? null : marcarVencidas(),
     prisma.contaPagar.count({ where }),
     // O total e o que falta pagar no filtro (com categoria ou centro, só a parte filtrada da conta com rateio)
@@ -91,19 +93,20 @@ export default async function ContasPagarPage({
     contaPadraoDaEmpresa(empresaId),
     // A Conta da barra (P6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
-  ]);
-  const [folha, compras, porConta, desligados, aguardando] = await Promise.all([
+    empresaDaListaImpressa(empresaId),
+  ]), Promise.all([
     resumoDaFolha(filtro), comprasDoPrevisto(empresaId, sp),
     CARDS_EM_ABERTO.includes(sp.card ?? "") ? aPagarPorConta(empresaId, sp, agora, semFolhaPara(u)) : [],
     modulosDesligados(empresaId),
     exige ? filtroListaPagar(empresaId, { periodo: "todos", aprovacao: "AGUARDANDO" }, agora, semFolhaPara(u)).then((f) => prisma.contaPagar.count({ where: { AND: [{ empresaId }, f.where] } })) : 0,
-  ]);
+  ])]);
   const vePagamento = podeVerDadosPagamento(u.permissoes, u.role, desligados);
   const pagina = paginaValida(paginaPedida, porPagina, total);
   // Ordem (P6: as colunas ordenáveis): a página na ordem da tela (lib/financeiro/lista-pagar-server)
   const consulta = total ? await consultaNaOrdemPagar(filtro, janela(pagina, porPagina), agora) : null;
   const doBanco = consulta
-    ? await prisma.contaPagar.findMany({
+    // A página e o que cada linha mostra saem juntos (lib/ler-por-partes), não uma relação depois da outra
+    ? await lerPorPartes({
         where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
         include: {
           contaBancaria: { select: { nome: true } }, pagamentos: PAGAMENTOS_COM_ENCARGO,
@@ -123,7 +126,7 @@ export default async function ContasPagarPage({
             },
           },
         },
-      })
+      } satisfies Prisma.ContaPagarFindManyArgs, (a) => prisma.contaPagar.findMany(a), 4)
     : [];
   const contas = naOrdemDaConsulta(doBanco, consulta?.ids ?? null);
 
@@ -140,7 +143,7 @@ export default async function ContasPagarPage({
       // A aba Aguardando aprovação guarda os filtros dela à parte
       key={aprovacao ? "aprovacao" : "contas"}
       exigeAprovacao={exige}
-      empresaImpressao={await empresaDaListaImpressa(empresaId)}
+      empresaImpressao={empresaImpressao}
       contas={contas.map((c) => ({
         id: c.id, numero: c.numero, descricao: c.descricao,
         valorTotal: Number(c.valorTotal), valorLancado: valorLancadoPagar(c), valorPago: Number(c.valorPago), saldoRestante: Number(c.saldoRestante),
