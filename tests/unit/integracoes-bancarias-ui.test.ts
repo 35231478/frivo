@@ -250,7 +250,7 @@ describe("Integrações bancárias — a gaveta do Itaú", () => {
       recusa = false;
       await clicar($("[data-gerar-certificado-itau]"));
       expect($("[data-erro-certificado]")).toBeNull();
-      expect(txt("[data-proximo-passo]")).toBe("Próximo passo: Certificado salvo. Preencha agência, conta com dígito e conta de recebimento e salve.");
+      expect(txt("[data-proximo-passo]")).toBe("Próximo passo: Certificado salvo. Falta preencher agência, conta com dígito e conta de recebimento.");
     } finally { Object.assign(ITAU, antes); }
   });
 

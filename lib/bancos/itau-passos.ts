@@ -46,7 +46,7 @@ export function proximoPassoItau(d: EstadoDaGavetaItau): string | null {
   const faltas = faltasDoItau({ clientId: d.clientId, temSecret: true, temCertificado: true, temChave: true, agencia: d.agencia, conta: d.conta, carteira: d.carteira })
     .map((f) => (f === "conta" ? "conta com dígito" : f));
   if (!d.contaBancariaId) faltas.push("conta de recebimento");
-  if (faltas.length) return `Certificado salvo. Preencha ${juntar(faltas)} e salve.`;
+  if (faltas.length) return `Certificado salvo. Falta preencher ${juntar(faltas)}.`;
   if (!d.ativo) return "Dados completos. Teste a conexão e ligue o Itaú.";
   if (d.ambiente === "SANDBOX") return "Itaú ligado em Teste. Emita um boleto pela conta do Itaú; aprovado, mude o modo para Produção.";
   return null;
