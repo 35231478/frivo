@@ -14,13 +14,13 @@ export const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u03
 
 /** Abreviações e vícios de digitação e de voz → a palavra inteira (sempre sem acento) */
 const TROCAS: Record<string, string> = {
-  hj: "hoje", hje: "hoje", hoj: "hoje", amnh: "amanha", amanh: "amanha", onte: "ontem",
+  hj: "hoje", hje: "hoje", hoj: "hoje", amnh: "amanha", amanh: "amanha", amnha: "amanha", amaha: "amanha", onte: "ontem",
   vc: "voce", vcs: "voces", q: "que", oq: "o que", oque: "o que", pq: "porque", qdo: "quando", qnd: "quando",
   qto: "quanto", qnto: "quanto", qnt: "quanto", qt: "quanto", qtos: "quantos", qnts: "quantos", qts: "quantos", qtas: "quantas",
   ta: "esta", tao: "estao", to: "estou", tah: "esta", pra: "para", pro: "para", pros: "para os", pras: "para as",
   td: "tudo", tds: "todos", mt: "muito", mto: "muito", mts: "muitos", n: "nao", naum: "nao", nd: "nada",
   msm: "mesmo", tb: "tambem", tbm: "tambem", cmg: "comigo", dps: "depois", ngm: "ninguem", hr: "hora", hrs: "horas",
-  sab: "sabado", qua: "quarta", qui: "quinta", sex: "sexta",
+  sab: "sabado", qua: "quarta", qui: "quinta", sex: "sexta", sesta: "sexta",
   prox: "proxima", mez: "mes", nro: "numero", nr: "numero",
 };
 

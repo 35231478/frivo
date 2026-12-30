@@ -7,8 +7,9 @@ import { iaLigada, MODULO_IA, podeUsar, type ContextoIA } from "@/lib/ia/ferrame
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
+import type { EdicaoOs } from "@/lib/ia/abrir-os";
 import type { FeitoIA } from "@/lib/ia/proposta";
-import { POST as criarOs } from "@/app/api/ordens/route";
+import { edicaoOsSchema, executarAbrirOs } from "@/app/api/ia/acoes/abrir-os";
 import { PUT as salvarAtividade } from "@/app/api/ordens/[id]/atividades/[atividadeId]/route";
 import { POST as criarContaReceber } from "@/app/api/contas-receber/route";
 import { POST as renovarContratoRota } from "@/app/api/contratos/[id]/renovacao/route";
@@ -50,6 +51,8 @@ const corpoSchema = z.object({
   token: z.string().min(10).max(8000),
   comprovante: z.string().regex(/^data:(image\/|application\/pdf|application\/x-ofx)/).max(6_000_000).optional(),
   arquivoNome: z.string().trim().max(200).optional(),
+  /** Nova OS: os campos como a pessoa deixou no cartão. A rota da tela confere cada um, como se viessem dela */
+  edicao: edicaoOsSchema.optional(),
 }).strict();
 const TIPO_ARQUIVO: Partial<Record<TipoAcao, RegExp>> = {
   despesa_os: /^data:image\//, anexar_pagar: /^data:(image\/|application\/pdf)/, anexar_receber: /^data:(image\/|application\/pdf)/, importar_extrato: /^data:application\/x-ofx/,
@@ -160,7 +163,7 @@ async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string
   return null;
 }
 
-async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comprovante?: string, nomeArquivo?: string): Promise<Execucao> {
+async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comprovante?: string, nomeArquivo?: string, edicao?: EdicaoOs): Promise<Execucao> {
   const semana = await executarSemana(c, ctx, base);
   if (semana) return semana;
   const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: OBSERVACAO });
@@ -174,13 +177,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comp
   const grupo4 = (await executarBanco(c, ctx, ajuda)) ?? (await executarCobranca(c, ctx, ajuda));
   if (grupo4) return grupo4;
   const d = c.dados as Record<string, any>;
-  if (c.tipo === "criar_os") {
-    const r = await criarOs(pedido(base, "/api/ordens", "POST", d));
-    if (!r.ok) return { ok: false, erro: await erroDa(r), status: r.status };
-    const os = await r.json() as { id: string; numero: string };
-    await prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: "Frivo IA", detalhes: `OS aberta. ${NOTA_HISTORICO}` } });
-    return { ok: true, feito: { texto: `${os.numero} aberta.`, href: `/ordens/${os.id}` }, registro: os.id };
-  }
+  if (c.tipo === "criar_os") return executarAbrirOs(d, edicao, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO });
   if (c.tipo === "agendar_visita") {
     const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId: ctx.empresaId }, select: { id: true, numero: true } });
     if (!os) return { ok: false, erro: "OS não encontrada. Atualize a página.", status: 404 };
@@ -234,6 +231,7 @@ export async function POST(req: NextRequest) {
   if (!lida.ok) return NextResponse.json({ erro: lida.erro, ...(lida.vencida && { vencida: true }) }, { status: lida.vencida ? 410 : 400 });
   const c = lida.conteudo;
   if (corpo.data.comprovante && !TIPO_ARQUIVO[c.tipo]?.test(corpo.data.comprovante)) return NextResponse.json({ erro: "Este cartão não aceita esse arquivo." }, { status: 400 });
+  if (corpo.data.edicao && (c.tipo !== "criar_os" || c.volta)) return NextResponse.json({ erro: "Este cartão não aceita edição." }, { status: 400 });
   // De outra empresa ou de outra pessoa: o mesmo "não vale" de um selo torto (não diz de quem é)
   if (c.empresaId !== ctx.empresaId || c.usuarioId !== ctx.usuarioId) return NextResponse.json({ erro: "Esta proposta não vale mais. Peça de novo no chat." }, { status: 400 });
   if (!podeUsar(REQUISITOS_ACAO[c.tipo], ctx)) return NextResponse.json({ erro: "O seu perfil não permite esta ação." }, { status: 403 });
@@ -257,11 +255,13 @@ export async function POST(req: NextRequest) {
     reservaId = reserva.id;
     const primeira = await prisma.iaUso.findFirst({
       where: { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, ferramentas: { has: ref } },
-      orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true, ferramentas: true },
     });
     if (primeira?.id !== reservaId) {
       await prisma.iaUso.update({ where: { id: reservaId }, data: { ferramentas: [acao, "repetida"], erro: "Confirmação repetida" } });
-      return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : "Esta proposta já foi confirmada." }, { status: 409 });
+      // A resposta que se perdeu no caminho: o cartão mostra a OS que a primeira confirmação abriu
+      const aberta = c.tipo === "criar_os" && !volta ? primeira?.ferramentas.find((f) => f.startsWith("registro:"))?.slice("registro:".length) : undefined;
+      return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : "Esta proposta já foi confirmada.", ...(aberta && { href: `/ordens/${aberta}` }) }, { status: 409 });
     }
   } catch (e) {
     console.error("[frivo-ia] reserva da ação falhou:", e);
@@ -276,7 +276,7 @@ export async function POST(req: NextRequest) {
     if (!volta) antes = await fotoDeAntes(c, ctx);
     r = volta
       ? await executarVolta(c.tipo, volta, ctx, { pedido: (caminho, metodo, dados) => pedido(req.url, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO })
-      : await executar(c, ctx, req.url, corpo.data.comprovante, corpo.data.arquivoNome);
+      : await executar(c, ctx, req.url, corpo.data.comprovante, corpo.data.arquivoNome, corpo.data.edicao);
   } catch (e) {
     console.error(`[frivo-ia] ação ${c.tipo} falhou:`, e);
     r = { ok: false, erro: "Não foi possível gravar agora. Tente de novo.", status: 500 };
