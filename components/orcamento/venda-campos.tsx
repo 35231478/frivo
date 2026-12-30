@@ -124,7 +124,17 @@ export function useVenda({ modo = "AVULSA", guardada: g, inicial, dados, podeApr
     /** O número trocado à mão; igual ao sugerido, o servidor usa o próximo da sequência */
     codigoDigitado,
     /** O tipo mudou: a situação volta à do tipo */
-    voltarSituacao: () => setSituacao(null), vencimentoOpcional: modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO",
+    voltarSituacao: () => setSituacao(null),
+    /** O que já foi escolhido no contrato (Mandar antes como proposta); em branco lá, fica o daqui */
+    receber: (d: { categoriaId: string; centroCustoId: string; contaBancariaId: string; observacaoPagamento: string; observacaoNota: string; vendedorId: string }) => {
+      if (d.categoriaId) setCategoriaId(d.categoriaId);
+      if (d.centroCustoId) setCentroCustoId(d.centroCustoId);
+      if (d.contaBancariaId) setContaBancariaId(d.contaBancariaId);
+      if (d.observacaoPagamento.trim()) setObservacaoPagamento(d.observacaoPagamento);
+      if (d.observacaoNota.trim()) setObservacaoNota(d.observacaoNota);
+      if (d.vendedorId) setVendedorId(d.vendedorId);
+    },
+     vencimentoOpcional: modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO",
     situacao, setSituacao, dataVenda, setDataVenda, categoriaId, setCategoriaId, categoriaPadrao, centroCustoId, setCentroCustoId, contaBancariaId, setContaBancariaId,
     observacaoPagamento, setObservacaoPagamento, observacaoNota, setObservacaoNota, vendedorId, setVendedorId,
     vencimento, plano, motivoPlano: semVencimento ? null : motivoPlanoDaVenda(total, plano),

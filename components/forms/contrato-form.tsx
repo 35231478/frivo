@@ -75,6 +75,7 @@ import { vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevisto
 import { localDePrestacao, localUnico, rotuloMunicipio } from "@/lib/fiscal/iss-municipio";
 import { Calculado, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { BlocoRecolhido, CampoVendedor, type DadosDaVenda, type VendaNaTela } from "@/components/orcamento/venda-campos";
+import type { PropostaState } from "@/components/orcamento/proposta-campos";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { LOCAIS_SEM_BUSCA, localCombina } from "@/lib/locais/busca";
@@ -128,8 +129,15 @@ export interface ContratoNaVenda {
   itens: ItemTabela[];
   onItens: React.Dispatch<React.SetStateAction<ItemTabela[]>>;
   venda: VendaNaTela;
-  /** Mandar antes ao cliente, como proposta (Opções avançadas); ausente = quem só cria contratos */
-  onProposta?: () => void;
+  /** Mandar antes ao cliente, como proposta (Opções avançadas), com o que já foi digitado; ausente = quem só cria contratos */
+  onProposta?: (digitado: ContratoDigitado) => void;
+}
+
+/** O que a pessoa já digitou no contrato e a proposta também tem. Início e dia da geração só quando mudaram: os de hoje são só o padrão */
+export interface ContratoDigitado {
+  nome: string; descricao: string; observacao: string; unidadeId: string | null;
+  proposta: Partial<Pick<PropostaState, "valorMensal" | "frequenciaContrato" | "intervaloContrato" | "dataInicioContrato" | "vigenciaMeses" | "diaFaturamento" | "diaVencimentoContrato" | "responsavelTecnicoId" | "artId" | "artNumero">>;
+  venda: { categoriaId: string; centroCustoId: string; contaBancariaId: string; observacaoPagamento: string; observacaoNota: string; vendedorId: string };
 }
 
 interface ContratoFormProps {
@@ -568,6 +576,28 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     setValue("tipoVencimento", fixo ? "DIA_FIXO_MES" : "DIAS_APOS_FATURAMENTO", mudou);
     setValue("diaFixoMes", fixo ? Number(v) : null, mudou);
     setValue("diasAposVencimento", v === "DIAS" ? (diasAposVal || PRAZO_PADRAO_DIAS) : fixo ? null : 0, mudou);
+  }
+  function digitado(): ContratoDigitado {
+    const v = getValues(), texto = (x: unknown) => (typeof x === "string" ? x : "");
+    const inicio = toDateInput(v.dataInicio), dia = Number(v.diaFaturamento) || null;
+    const locais = (v.unidadeIds ?? []) as string[];
+    return {
+      nome: texto(v.nome), descricao: texto(v.descricaoServicos), observacao: texto(v.observacoes), unidadeId: locais.length === 1 ? locais[0] : null,
+      proposta: {
+        ...(valorMensalVal && { valorMensal: String(valorMensalVal) }),
+        frequenciaContrato: repeticao.periodicidade ?? "MENSAL", intervaloContrato: repeticao.intervaloMeses ?? null,
+        ...(inicio && inicio !== hoje && { dataInicioContrato: inicio }),
+        ...(dia && dia !== Number(hoje.slice(8)) && { diaFaturamento: String(dia) }),
+        ...(!termino.emData && { vigenciaMeses: termino.meses }),
+        ...(v.tipoVencimento === "DIA_FIXO_MES" && v.diaFixoMes && { diaVencimentoContrato: String(v.diaFixoMes) }),
+        ...(v.responsavelTecnicoId && { responsavelTecnicoId: v.responsavelTecnicoId }),
+        ...(artSel.id && { artId: artSel.id, artNumero: artSel.numero ?? "" }),
+      },
+      venda: {
+        categoriaId: texto(v.categoriaId), centroCustoId: texto(v.centroCustoId), contaBancariaId: texto(v.contaBancariaId),
+        observacaoPagamento: texto(v.observacoesPagamento), observacaoNota: texto(v.observacaoNota), vendedorId,
+      },
+    };
   }
   const vencimentos = vencimentosPrevistos({
     inicio: dataInicioVal, fim: dataFimVal, ...repeticao, diaFaturamento: diaFaturamentoVal, tipoVencimento: tipoVencimentoVal,
@@ -1337,7 +1367,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               onChange={(v) => setValue("status", v ? "AGUARDANDO_ASSINATURA" : "ATIVO", { shouldDirty: true })}
             />
             {naVenda?.onProposta && (
-              <ToggleSwitch label="Mandar antes como proposta" dica="Vai ao cliente como orçamento e vira contrato quando for aprovado." checked={false} onChange={naVenda.onProposta} />
+              <ToggleSwitch label="Mandar antes como proposta" dica="Vai ao cliente como orçamento e vira contrato quando for aprovado." checked={false} onChange={() => naVenda.onProposta?.(digitado())} />
             )}
           </div>
         )}
