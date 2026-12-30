@@ -137,7 +137,13 @@ describe("Menu de ações: link", () => {
 });
 
 describe("Menu de ações: rolagem", () => {
-  const rolar = async (alvo: EventTarget) => { await act(async () => { alvo.dispatchEvent(new Event("scroll")); }); await esperar(); };
+  const avisar = async (alvo: EventTarget, tipo = "scroll") => { await act(async () => { alvo.dispatchEvent(new Event(tipo)); }); await esperar(); };
+  /** A rolagem de verdade: o botão muda de lugar na tela e o navegador avisa */
+  const rolar = async (alvo: EventTarget, sel = '[data-acao="menu"]') => {
+    const b = $(sel)!, em = b.getBoundingClientRect();
+    b.getBoundingClientRect = () => ({ ...em, top: em.top - 40, bottom: em.bottom - 40, left: em.left, right: em.right }) as DOMRect;
+    await avisar(alvo);
+  };
 
   it("a rolagem do campo de busca e a do próprio menu não fecham; a da área em volta do botão e a da página fecham", async () => {
     const area = () => createElement("div", { "data-area": "" }, createElement("input", { "data-busca": "" }), menu());
@@ -153,12 +159,29 @@ describe("Menu de ações: rolagem", () => {
     expect($("[data-menu-acoes]")).toBeNull();
   });
 
+  it("o aviso de uma rolagem que já acabou e o da barra de endereço do celular não fecham: o botão está no lugar", async () => {
+    await montar(createElement("div", { "data-area": "" }, menu()));
+    await clicar($('[data-acao="menu"]'));
+    await avisar($("[data-area]")!);
+    await avisar(document);
+    await avisar(window, "resize");
+    expect($("[data-menu-acoes]")).not.toBeNull();
+    const largura = window.innerWidth;
+    try {
+      Object.defineProperty(window, "innerWidth", { value: largura - 200, configurable: true, writable: true });
+      await avisar(window, "resize");
+      expect($("[data-menu-acoes]")).toBeNull();
+    } finally { Object.defineProperty(window, "innerWidth", { value: largura, configurable: true, writable: true }); }
+  });
+
   it("a dica (ⓘ) segue a mesma regra", async () => {
     await montar(createElement("div", { "data-area": "" }, createElement("input", { "data-busca": "" }), createElement(Dica, { texto: "Texto da dica", rotulo: "Campo" })));
     await clicar($("[data-dica]"));
-    await rolar($("[data-busca]")!);
+    await avisar($("[data-busca]")!);
     expect($("[data-dica-texto]:not([hidden])")).not.toBeNull();
-    await rolar($("[data-area]")!);
+    await avisar($("[data-area]")!);
+    expect($("[data-dica-texto]:not([hidden])")).not.toBeNull();
+    await rolar($("[data-area]")!, "[data-dica]");
     expect($("[data-dica-texto]:not([hidden])")).toBeNull();
   });
 });
