@@ -171,6 +171,7 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
   const total = soma(escolhidas.map((l) => l.valor));
   const travada = !podeCriar || dados.mesFechado;
   const semContracheque = cltSemContracheque(previa.linhas);
+  const quemFalta = semContracheque.length > 3 ? plural(semContracheque.length, "colaborador", "colaboradores") : semContracheque.map((l) => l.favorecido).join(", ");
   const semCategoria = escolhidas.filter((l) => !l.categoriaId).length;
 
   const alternar = (chaves: string[], ligar: boolean) => setMarcadas((s) => { const n = new Set(s); for (const c of chaves) (ligar ? n.add(c) : n.delete(c)); return n; });
@@ -213,7 +214,7 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
         {semContracheque.length > 0 && (
           <Aviso data-sem-inss-irrf>
             {previa.linhas.some((l) => l.contracheque)
-              ? `Sem contracheque: ${semContracheque.length > 3 ? plural(semContracheque.length, "colaborador", "colaboradores") : semContracheque.map((l) => l.favorecido).join(", ")}. INSS e IRRF não entram no cálculo.`
+              ? `Sem contracheque: ${quemFalta}. INSS e IRRF não entram no cálculo.`
               : "INSS e IRRF do colaborador não entram no cálculo. Confira o líquido no contracheque."}
           </Aviso>
         )}
