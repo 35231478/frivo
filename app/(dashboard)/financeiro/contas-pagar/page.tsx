@@ -13,7 +13,7 @@ import { hojeDiaCivil } from "@/lib/fuso";
 import { ContasPagarView, type ResumoPagar } from "@/components/financeiro/contas-pagar-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
-import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
+import { contaSugeridaNaBaixa } from "@/lib/financeiro/conta-padrao";
 import { contasDoFiltro } from "@/lib/listas/filtros";
 import { aPagarPorConta, comprasDoPrevisto, consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, resumoDaFolha, somaDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
 import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/pagamento-pagar";
@@ -88,7 +88,7 @@ export default async function ContasPagarPage({
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true }, orderBy: { nome: "asc" } }),
     prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
     centrosDaEmpresa(empresaId),
-    contaPadraoDaEmpresa(empresaId),
+    contaSugeridaNaBaixa(empresaId),
     // A Conta da barra (P6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
   ]);

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
-import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
+import { contaSugeridaNaBaixa } from "@/lib/financeiro/conta-padrao";
 import { motivoNaoFecharMes } from "@/lib/folha/fechamento";
 import { competenciaAtual } from "@/lib/folha/lancamentos-server";
 import { folhaDoMes, mesDaTela } from "@/lib/folha/mes-server";
@@ -18,6 +18,6 @@ export default async function FolhaDoMesPage({ searchParams }: { searchParams: P
   if (!pode(u.permissoes, "financeiro", "folha", u.role)) redirect("/sem-permissao");
   const pedido = (await searchParams).mes ?? "";
   const competencia = motivoNaoFecharMes(pedido, competenciaAtual()) ? await mesDaTela(u.empresaId) : pedido;
-  const [dados, contaPadraoId] = await Promise.all([folhaDoMes(u.empresaId, competencia, u.id!), contaPadraoDaEmpresa(u.empresaId)]);
+  const [dados, contaPadraoId] = await Promise.all([folhaDoMes(u.empresaId, competencia, u.id!), contaSugeridaNaBaixa(u.empresaId)]);
   return <FolhaDoMesView dados={dados} contaPadraoId={contaPadraoId} periodo={periodoTela(lerPeriodo({ mes: competencia }))} />;
 }

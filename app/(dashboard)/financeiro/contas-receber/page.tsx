@@ -3,7 +3,7 @@ import { origemDaContaReceber } from "@/lib/financeiro/extrato-lancamento-server
 import { hrefAnexoReceber } from "@/lib/financeiro/anexos-receber";
 import type { Metadata } from "next";
 import { empresaDaListaImpressa } from "@/lib/financeiro/lista-impressa-server";
-import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { contaSugeridaNaBaixa } from "@/lib/financeiro/conta-padrao";
 import { adaptadorItau } from "@/lib/bancos/itau";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
@@ -77,7 +77,7 @@ export default async function ContasReceberPage({
     // O filtro por centro de custo (acha a conta pelo centro dela ou de qualquer linha do rateio)
     centrosDaEmpresa(empresaId),
     // A conta que vem marcada ao informar o recebimento quando a conta não tem uma (pergunta 7)
-    contaPadraoDaEmpresa(empresaId),
+    contaSugeridaNaBaixa(empresaId),
     // A Conta da barra (PR 6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
     // O valor do card "Recebidos": as recebidas e a parte que já entrou das outras
