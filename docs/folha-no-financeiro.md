@@ -16,7 +16,7 @@ SQL: `prisma/sql/2027-07-07_folha_no_financeiro.sql` e `2027-07-21_folha_do_mes.
 
 ## Adiantamento de salário
 
-- Vira uma conta a pagar na categoria Adiantamento Salarial, com o colaborador como favorecido.
+- Vira uma conta a pagar na categoria Adiantamento Salarial, com o colaborador como favorecido e o centro de custo que a configuração da folha dá ao salário dele.
 - Desconta sozinho na folha do mês escolhido, ou dividido em até N meses. Salário mais adiantamento dão o salário.
 - O que não cabe no valor a pagar passa para o mês seguinte, com aviso. Mês já gerado: o desconto vai para o seguinte.
 - Cancelar a conta desfaz o desconto. Se a folha já descontou, é preciso reabrir o mês antes.

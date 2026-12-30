@@ -17,7 +17,9 @@ import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/paga
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { chaveCategoria } from "@/lib/financeiro/plano-categorias";
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
-import { competenciaAnterior } from "@/lib/folha/calculo";
+import { competenciaAnterior, type Regime } from "@/lib/folha/calculo";
+import { itemDoRegime } from "@/lib/folha/financeiro";
+import { configDaFolha } from "@/lib/folha/financeiro-server";
 import { motivoForaDaFolha } from "@/lib/folha/quem-entra";
 import { travarMesDaFolha } from "@/lib/folha/server";
 import { CATEGORIA_VALE, competenciaDaConta, type ValeVivo } from "@/lib/folha/vales";
@@ -88,9 +90,15 @@ async function mesDoVale(tx: Tx, empresaId: string, colaboradorId: string, desde
   }
 }
 
+/** O centro de custo do salário da pessoa na configuração da folha: o vale é parte do salário e soma no mesmo centro */
+async function centroDoSalario(empresaId: string, regime: Regime): Promise<string | null> {
+  const id = (await configDaFolha(empresaId)).config.itens[itemDoRegime(regime)].centroCustoId;
+  return id && (await prisma.centroCusto.count({ where: { id, empresaId, ativo: true } })) ? id : null;
+}
+
 /** Cria a conta a pagar do vale (paga ou não) e o desconto na folha, na mesma gravação */
 export async function criarVale(empresaId: string, v: NovoVale, quem: { id: string; nome: string }) {
-  const pessoa = await prisma.tecnico.findFirst({ where: { id: v.colaboradorId, empresaId }, select: { id: true, nome: true, ativo: true, dataAdmissao: true, dataDemissao: true } });
+  const pessoa = await prisma.tecnico.findFirst({ where: { id: v.colaboradorId, empresaId }, select: { id: true, nome: true, ativo: true, dataAdmissao: true, dataDemissao: true, folha: { select: { regime: true } } } });
   const recusa = (campo: string, erro: string, status = 400) => new ErroConta(status, erro, { campo, campos: { [campo]: erro } });
   if (!pessoa) throw recusa("colaboradorId", "Colaborador não encontrado. Atualize a página.");
   const fora = motivoForaDaFolha(pessoa, v.competencia);
@@ -107,6 +115,7 @@ export async function criarVale(empresaId: string, v: NovoVale, quem: { id: stri
   }
   const categorias = await prisma.categoriaFinanceira.findMany({ where: { empresaId, ativo: true, grupo: false, tipo: { not: "RECEITA" } }, select: { id: true, nome: true } });
   const categoriaId = categorias.find((c) => chaveCategoria(c.nome) === chaveCategoria(CATEGORIA_VALE))?.id ?? null;
+  const centroCustoId = await centroDoSalario(empresaId, pessoa.folha?.regime ?? "CLT");
   return prisma.$transaction(async (tx) => {
     const competencia = await mesDoVale(tx, empresaId, pessoa.id, v.competencia);
     const c = await criarDespesa(tx, {
@@ -114,7 +123,7 @@ export async function criarVale(empresaId: string, v: NovoVale, quem: { id: stri
       entrada: {
         favorecido: pessoa.nome, tecnicoId: pessoa.id, descricao: `Adiantamento de salário de ${formatarData(new Date(`${v.data}T12:00:00Z`))}`, valor: v.valor,
         dataVencimento: v.data, dataCompetencia: competenciaDaConta(v.data, competencia),
-        contaBancariaId: conta.contaBancariaId ?? null, categoriaId, criadoPorId: quem.id,
+        contaBancariaId: conta.contaBancariaId ?? null, categoriaId, centroCustoId, criadoPorId: quem.id,
       },
     });
     const vale = await tx.folhaVale.create({
