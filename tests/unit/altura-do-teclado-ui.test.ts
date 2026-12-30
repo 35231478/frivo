@@ -54,6 +54,6 @@ describe("a altura que sobra com o teclado aberto", () => {
   it("ligada só na casca do escritório, com as janelas, a casca e a barra de baixo na folha de estilo", () => {
     expect(readFileSync("components/layout/mobile-shell.tsx", "utf8")).toContain("useAlturaDoTeclado();");
     const css = readFileSync("app/globals.css", "utf8");
-    for (const alvo of ["[data-escritorio] {", "[data-barra-de-baixo] {", ".fixed:is(.inset-0, .inset-y-0) {", "[data-modal] > [data-painel-modal] {"]) expect(css).toContain(`:root[data-teclado] ${alvo}`);
+    for (const alvo of ["[data-escritorio] {", "[data-barra-de-baixo] {", ".fixed:is(.inset-0, .inset-y-0) {", "[data-modal] > [data-painel-modal] {"]) expect(css).toContain(`:root:has([data-escritorio])[data-teclado] ${alvo}`);
   });
 });
