@@ -186,7 +186,7 @@ export default semFiltroLembrado([{
       await acoes(t, "501"); await escolher(t, "Cancelar"); await t.pronta(500); await t.temTexto(/Só a nota.*A nota e a venda, com o financeiro/, "[role=dialog]");
       await t.clicar("[role=dialog] [data-opcao=venda]"); await t.temTexto(/CNF-E7|conta a receber|receita/i, "[role=dialog]"); await t.esc();
     } },
-    435: { confere: "O menu Nova emite NF-e de compra e de remessa avulsas", aberta: "espera o PlugNotas e o contador: falta emitir NF-e de compra e de remessa avulsas", faz: async (t) => {
+    435: { confere: "O menu Nova emite NF-e de compra e de remessa avulsas", aberta: "espera o PlugNotas: falta emitir NF-e de compra e de remessa avulsas", faz: async (t) => {
       const l = await t.menu("main button", /^\s*Nova\s*$/); t.certo(l.some((x) => /ompra|ntrada/.test(x)) && l.some((x) => /emessa/.test(x)), `Nova tem ${l.join(", ")}`);
     } },
     721: { confere: "Faixa sem ícones, a mesma da nota de serviço", faz: async (t) => { await semIcone(t); t.certo(await t.ha("[data-faixa-quantidade]"), "a faixa não é a da nota de serviço"); await t.ir(NFSE); await semIcone(t); t.certo(await t.ha("[data-faixa-quantidade]"), "a nota de serviço mudou de faixa"); } },

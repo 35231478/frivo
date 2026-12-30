@@ -39,14 +39,14 @@ export default [{
   id: "analise-centros", nome: "Análise por centros de custo", rota: CENTROS,
   retrato: {
     menus: [["Exportar", "[data-exportar-relatorio]"]],
-    cliques: [["Abrir um centro", 'main table button[aria-label="Abrir Obra Serra Azul"]']],
+    cliques: [["Abrir um centro", 'main table button[aria-label="Abrir RB-O Obra Serra Azul"]']],
     volta: { abrir: async (t) => { await t.clicar("[data-voltar-relatorios]"); } },
     celular: noCelular(["Centro de custo", "main button[data-chip]", "Centro de custo"]),
   },
   linhas: {
     159: { confere: "Cada centro aberto por categoria, com Em aberto, Vencido e Baixado", faz: async (t) => {
       const c = (await tabela(t)).colunas; t.ordem(c, [/^Centro de custo/, "Em aberto", "Vencido", "Baixado"], "colunas");
-      const [pai, filho] = await abrirNivel(t, "Obra Serra Azul"); t.certo(pai && filho && /Compra de peças|Locação de climatizador|Venda de/.test(filho[0]), `abaixo de ${pai?.[0]} vem ${filho?.[0]}`);
+      const [pai, filho] = await abrirNivel(t, "RB-O Obra Serra Azul"); t.certo(pai && filho && /Compra de peças|Locação de climatizador|Venda de/.test(filho[0]), `abaixo de ${pai?.[0]} vem ${filho?.[0]}`);
       for (const k of ["Em aberto", "Vencido", "Baixado"]) t.certo(/^-?[\d.]+,\d{2}$/.test(filho[c.indexOf(k)]), `${k} da categoria: ${filho[c.indexOf(k)]}`);
       t.certo(centavos(pai[c.indexOf("Baixado")]) !== 0, `Baixado do centro: ${pai[c.indexOf("Baixado")]}`);
     } },
@@ -87,7 +87,7 @@ export default [{
       }
     } },
     163: { confere: "Cada baixa com Categoria e Centro de custo, nos dois lados", faz: async (t) => {
-      for (const [lado, descricao, categoria, centro] of [["receber", "Assistência técnica mensal", "Venda de serviços técnicos", "Contratos Norte"], ["pagar", "Conta de energia da sede", "Energia elétrica", "Contratos Norte"]]) {
+      for (const [lado, descricao, categoria, centro] of [["receber", "Assistência técnica mensal", "Venda de serviços técnicos", "RB-C Contratos Norte"], ["pagar", "Conta de energia da sede", "Energia elétrica", "RB-C Contratos Norte"]]) {
         await t.ir(`${R}/baixas?lado=${lado}&${NO_ANO}`); const { colunas: c, linhas: l } = await tabela(t, BAIXAS), [a, b] = [c.indexOf("Categoria"), c.indexOf("Centro de custo")];
         t.certo(a > 0 && b > 0, `colunas: ${c.join(", ")}`); const x = l.find((y) => y.join(" ").includes(descricao)); t.certo(x, `a baixa de ${descricao} não aparece`); t.igual([x[a], x[b]], [categoria, centro], descricao);
       }

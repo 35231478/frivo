@@ -48,6 +48,11 @@ async function colunasDoMais(t) {
   return t.textos("[data-item-coluna]");
 }
 /** Liga a coluna no ⊕, vê se ela vira coluna da tabela e volta ao padrão */
+/** Volta as colunas ao padrão e espera a tela gravar, para a próxima conferência não achar a coluna que esta ligou */
+const restaurarColunas = async (t) => {
+  await colunasDoMais(t); const gravou = t.pg.waitForResponse((r) => r.url().includes("/api/preferencias/tabela") && r.request().method() === "PUT", { timeout: 5000 }).catch(() => {});
+  await t.clicar("[data-menu-colunas] button", "Restaurar padrão"); await t.esc(); await gravou;
+};
 const viraColuna = (nome) => ({ confere: `O ⊕ oferece ${nome}, e marcar faz dela uma coluna`, rota: null, faz: async (t) => {
   await abrir(t, RECEBER, "Câmara");
   const opcoes = await colunasDoMais(t);
@@ -55,7 +60,7 @@ const viraColuna = (nome) => ({ confere: `O ⊕ oferece ${nome}, e marcar faz de
   try {
     await t.clicar("[data-item-coluna] [role=menuitemcheckbox]", nome); await t.esc(); await t.pronta(400);
     await ate(t, async () => (await t.colunas()).includes(nome), 10000); const l = await t.colunas(); t.certo(l.includes(nome), `marcar ${nome} no ⊕ não põe a coluna na tabela: ${l.join(", ")}`);
-  } finally { await colunasDoMais(t); await t.clicar("[data-menu-colunas] button", "Restaurar padrão"); await t.esc(); }
+  } finally { await restaurarColunas(t); }
 } });
 const DO_CA = { receber: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento"], pagar: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento"] };
 
@@ -66,7 +71,7 @@ const duas685 = nasDuas(async (t, lista, lado) => {
         await colunasDoMais(t); await t.clicar("[data-item-coluna] [role=menuitemcheckbox]", "Origem do lançamento"); await t.esc(); await t.pronta(300);
         const o = t.achar("main thead th", "Origem").first(); t.certo(await o.count(), `${lista}: a coluna Origem do lançamento não aparece`);
         t.certo(await o.locator("[aria-label^=Ajuda]").count(), `${lista}: Origem do lançamento não tem ⓘ`);
-      } finally { await colunasDoMais(t); await t.clicar("[data-menu-colunas] button", "Restaurar padrão"); await t.esc(); }
+      } finally { await restaurarColunas(t); }
     }, { receber: "Câmara", pagar: "furgão" });
 
 export default [{
@@ -223,7 +228,7 @@ export default [{
     } },
     23: { confere: "O menu tem só as ações da parcela, na ordem do Conta Azul", faz: async (t) => {
       t.igual(await acoes(t, RECEBER, "Troca de compressor"), ["Acessar cobrança", "Download do boleto", "Enviar cobrança", "Cancelar cobrança", "Informar recebimento", "Editar lançamento", "Marcar como perda", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento", "Renegociar"], "Ações da vencida");
-      t.igual(await acoes(t, RECEBER, "Câmara de resfriamento"), ["Acessar cobrança", "Download do boleto", "Enviar cobrança", "Cancelar cobrança", "Informar recebimento", "Editar parcela", "Marcar como perda", "Ver detalhes da parcela", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir parcela", "Renegociar"], "Ações da parcela");
+      t.igual(await acoes(t, RECEBER, "Câmara de resfriamento"), ["Acessar cobrança", "Download do boleto", "Enviar cobrança", "Cancelar cobrança", "Informar recebimento", "Editar parcela", "Marcar como perda", "Ver detalhes da parcela", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento parcelado", "Renegociar"], "Ações da parcela");
     } },
     24: viraColuna("Nota fiscal"), 25: viraColuna("Cliente"), 26: viraColuna("Descrição"), 27: viraColuna("Origem do lançamento"), 28: viraColuna("Recorrência"), 29: viraColuna("Código de referência"),
     30: { confere: "A faixa de seleção tem só Renegociar e Ações em lote", faz: async (t) => {
