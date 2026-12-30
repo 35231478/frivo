@@ -151,6 +151,21 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
     await prisma?.$disconnect();
   });
 
+  it("reabrir no dia seguinte: o início fica, a espera vira pausa e as horas são só as trabalhadas", async () => {
+    const { tempoDeExecucaoMs } = await import("@/lib/pausas/regras");
+    const c = await concluida();
+    entrar(permissoesTotais());
+    expect((await reabrir(c.os, { atividadeId: c.at })).status).toBe(200);
+    const ler = () => prisma.atividadeOs.findUnique({ where: { id: c.at }, include: { pausas: true } });
+    const a = await ler();
+    expect(a.iniciadaEm).toEqual(new Date("2026-12-18T12:00:00Z"));
+    expect(a.pausas).toMatchObject([{ motivo: "OS reaberta", impedimento: false, inicio: new Date("2026-12-18T15:00:00Z"), fim: null }]);
+    // Sem ninguém retomar, as horas são as 3 h da visita; retomada às 9 h do dia seguinte por 30 min, 3 h 30
+    const horas = (fim: string, pausas: any[]) => tempoDeExecucaoMs(a.iniciadaEm, new Date(fim), pausas) / 3_600_000;
+    expect(horas("2026-12-19T12:30:00Z", a.pausas)).toBe(3);
+    expect(horas("2026-12-19T12:30:00Z", [{ ...a.pausas[0], fim: new Date("2026-12-19T12:00:00Z") }])).toBe(3.5);
+  });
+
   it("reabrir permitido: atividade Em andamento, OS fora de Concluída, rascunhos e aceite descartados, motivo no histórico", async () => {
     const c = await concluida();
     entrar(permissoesTotais());
