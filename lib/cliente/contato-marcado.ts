@@ -4,7 +4,7 @@
  * passam pelo filtro de avisos por local (lib/portal/avisos-local): o Usuário de local nunca recebe o que é de outro
  * local, do cliente inteiro ou do Financeiro. O cadastro do cliente, última reserva, é de quem chama.
  */
-import type { TipoComunicacao } from "@prisma/client";
+import type { CanalComunicacao, Prisma, TipoComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
 
@@ -22,6 +22,18 @@ export interface ContatosDoAssunto {
   principal: { nome: string | null; email: string | null; whatsapp: string | null; telefone: string | null } | null;
 }
 
+type Contato = Prisma.ContatoClienteGetPayload<{ select: typeof SELECT }>;
+function escolher(prefs: { canal: CanalComunicacao; contato: Contato }[], principais: Contato[], tipo: TipoComunicacao, alvo: AlvoDoAviso): ContatosDoAssunto {
+  const marcados = prefs.filter((p) => recebe(p.contato, tipo, alvo));
+  const emails = [...new Set(marcados.filter((p) => p.canal !== "WHATSAPP").map((p) => limpo(p.contato.email)).filter((e): e is string => !!e))];
+  const zap = marcados.find((p) => p.canal !== "EMAIL" && limpo(p.contato.whatsapp))?.contato;
+  const principal = principais.find((c) => recebe(c, tipo, alvo));
+  return {
+    emails, whatsapp: zap ? { nome: limpo(zap.nome), numero: limpo(zap.whatsapp)! } : null,
+    principal: principal ? { nome: limpo(principal.nome), email: limpo(principal.email), whatsapp: limpo(principal.whatsapp), telefone: limpo(principal.telefone) } : null,
+  };
+}
+
 export async function contatosDoAssunto(clienteId: string, tipo: TipoComunicacao, alvo: AlvoDoAviso): Promise<ContatosDoAssunto> {
   const [prefs, principais] = await Promise.all([
     // sem-empresa: o cliente vem de quem chama, lido com a empresa
@@ -32,14 +44,21 @@ export async function contatosDoAssunto(clienteId: string, tipo: TipoComunicacao
     // sem-empresa: o cliente vem de quem chama, lido com a empresa
     prisma.contatoCliente.findMany({ where: { clienteId, ativo: true, principal: true }, orderBy: { criadoEm: "asc" }, select: SELECT }),
   ]);
-  const marcados = prefs.filter((p) => recebe(p.contato, tipo, alvo));
-  const emails = [...new Set(marcados.filter((p) => p.canal !== "WHATSAPP").map((p) => limpo(p.contato.email)).filter((e): e is string => !!e))];
-  const zap = marcados.find((p) => p.canal !== "EMAIL" && limpo(p.contato.whatsapp))?.contato;
-  const principal = principais.find((c) => recebe(c, tipo, alvo));
-  return {
-    emails, whatsapp: zap ? { nome: limpo(zap.nome), numero: limpo(zap.whatsapp)! } : null,
-    principal: principal ? { nome: limpo(principal.nome), email: limpo(principal.email), whatsapp: limpo(principal.whatsapp), telefone: limpo(principal.telefone) } : null,
-  };
+  return escolher(prefs, principais, tipo, alvo);
+}
+
+/** O mesmo, para vários clientes numa leitura só (listas): devolve quem escolhe o contato de cada cliente */
+export async function contatosDoAssuntoEmLote(clienteIds: string[], tipo: TipoComunicacao): Promise<(clienteId: string, alvo: AlvoDoAviso) => ContatosDoAssunto> {
+  const [prefs, principais] = await Promise.all([
+    // sem-empresa: os clientes vêm de quem chama, lidos com a empresa
+    prisma.comunicacaoPreferencia.findMany({
+      where: { clienteId: { in: clienteIds }, tipo, contato: { ativo: true } }, orderBy: [{ contato: { principal: "desc" } }, { criadoEm: "asc" }],
+      select: { clienteId: true, canal: true, contato: { select: SELECT } },
+    }),
+    // sem-empresa: os clientes vêm de quem chama, lidos com a empresa
+    prisma.contatoCliente.findMany({ where: { clienteId: { in: clienteIds }, ativo: true, principal: true }, orderBy: { criadoEm: "asc" }, select: { clienteId: true, ...SELECT } }),
+  ]);
+  return (clienteId, alvo) => escolher(prefs.filter((p) => p.clienteId === clienteId), principais.filter((c) => c.clienteId === clienteId), tipo, alvo);
 }
 
 /**

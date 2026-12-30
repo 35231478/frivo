@@ -57,7 +57,7 @@ npm run robo:rapido                 # telas principais (o do PR)
 npm run robo                        # tudo (1 a 2 h)
 ```
 
-Opções: `--perfis admin,tecnico`, `--telas 390` (só o celular; `1440`, só o computador), `--limite-rotas 10`, `--paralelo 3` (trilhas ao mesmo tempo: perfil × largura, e a tela larga do administrador em partes), `--prazo 100` (minutos; passado o prazo, só as checagens de tela), `--dev` (next dev), `--porta 3399`, `--saida <pasta>`, `--relatorio <pasta>`. O Playwright não é dependência do projeto: o robô usa o da máquina, ou `npm i --no-save playwright` e `npx playwright install chromium`.
+Opções: `--perfis admin,tecnico`, `--telas 390` (só o celular; `1440`, só o computador), `--limite-rotas 10`, `--paralelo 3` (trilhas ao mesmo tempo: perfil × largura, e a tela larga do administrador em partes; com `--telas 390`, o celular também), `--prazo 100` (minutos; passado o prazo, só as checagens de tela), `--dev` (next dev), `--porta 3399`, `--saida <pasta>`, `--relatorio <pasta>`. O Playwright não é dependência do projeto: o robô usa o da máquina, ou `npm i --no-save playwright` e `npx playwright install chromium`.
 
 No GitHub Actions (`.github/workflows/robo-varredura.yml`): a varredura completa roda toda madrugada (05h UTC) e pode ser disparada à mão (Actions › Robô de varredura › Run workflow). Em todo PR roda o subconjunto rápido, com limite de 8 minutos. O relatório e os prints ficam no artefato `robo-varredura-<modo>`. O resumo também aparece na página da execução.
 
@@ -71,6 +71,7 @@ supervisor e técnico), no computador e no celular:
   fica ligado, para o técnico entrar);
 - `--cenario rede-lenta`: a empresa de demonstração com a internet lenta (cada pedido espera 400 ms; a banda é a de um
   3G fraco). O robô espera até 6 s pela resposta do clique e até 30 s pelo fim do "carregando".
+  Na CI, ele roda em duas máquinas, uma com `--telas 1440` e outra com `--telas 390`: numa só, passava dos 200 minutos.
 
 As duas empresas vêm do `tests/robo/seed-cenarios.ts` (já no `npm run robo:seed`). Nos cenários, os cadastros não rodam
 (a empresa vazia continua vazia). O relatório sai em `docs/varredura/robo/relatorio-<cenario>.md` e os prints em
