@@ -10,7 +10,7 @@ import { reabrirFolha } from "@/lib/folha/financeiro-server";
  * Reabrir a folha do mês: tira a foto. As contas lançadas ficam; `cancelarAbertas` cancela as sem pagamento, e pede também
  * Financeiro › Fluxo de caixa. Conta com pagamento nunca é tocada.
  */
-const schema = z.object({ competencia: z.string().refine(competenciaValida, "Competência inválida (use AAAA-MM)."), cancelarAbertas: z.boolean().default(false) }).strict();
+const schema = z.object({ competencia: z.string().refine(competenciaValida, "Competência inválida. Confira o mês e o ano."), cancelarAbertas: z.boolean().default(false) }).strict();
 
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "folha");

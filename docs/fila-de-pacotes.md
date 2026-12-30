@@ -1,6 +1,6 @@
-# Fila de pacotes: onde parou (25/12/2026)
+# Fila de pacotes: onde parou (30/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BA já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377 e #2388, commit `1f6b6c462`). O #2384 e o #2389 entraram sozinhos. Na fila: BB.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. Na fila: BC.
 
 ## Situação
 
@@ -20,9 +20,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AY | 2 (#2347 e #2348), dois consertos e a CI | `claude/pacote-fila-24-12-ay`, igual a `claude/soma-ay`, sobre a master | `004e35773` | #2349, já na master |
 | AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | `584fa21a2` | #2377, já na master |
 | BA | 8 (#2378, #2379, #2380, #2382, #2383, #2385, #2386 e #2387) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | `59420c4cd` | #2388, já na master |
-| BB | 1 (#2390) e três consertos | `claude/pacote-fila-25-12-bb`, sobre a master | a ponta do ramo | PR próprio |
+| BB | 1 (#2390) e três consertos | `claude/pacote-fila-25-12-bb`, sobre a master | `0cd2bb64c` | #2392, já na master |
+| BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** vai para o pacote seguinte ao BB.
+- **O que chegar agora:** vai para o BD, o pacote seguinte ao BC.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -217,9 +218,19 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Outro conserto de teste:** `seg-qr-chamado-anonimo-pg` agora espera os avisos de celular antes de apagar o banco temporário.
 - **SQL e conflitos:** nenhum.
 
+### BC
+
+- **PRs:** #2394 (seis textos) e #1664 (lista de PMOC com as colunas e o menu de ações do Field).
+- **#1664 com a master atual:** ficam a Renovação, a seleção em lote e o filtro sem renovação. O destino do Enviar segue os contatos marcados por assunto e por local. A ART múltipla segue o item que cobre o plano.
+- **Teste com data:** `equipamento-muda-de-lugar-pg` caía em todo PR desde 28/12, porque a data da mudança vinha do relógio do banco. Agora ela é fixa.
+- **Robô com internet lenta:** passava dos 200 minutos toda madrugada. Agora são duas máquinas, 1440 e 390, com as mesmas telas e os mesmos cliques.
+- **Superados, fora do pacote:** #2015 e #2004. O código dos dois está na master desde o Pacote AI.
+- **Esperam decisão, fora do pacote:** #1959, #1870, #1767, #1759, #1646, #1431 e #1118.
+- **Falta testar na tela:** a lista de PMOC em 1440 e 390, com a caixa de seleção, o menu da linha e a coluna Renovação.
+
 ## Arquivos de SQL
 
-Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já está na master. Os demais já foram aplicados e não precisam rodar de novo. O AS, o AX e o BB não têm SQL.
+Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já está na master. Os demais já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB e o BC não têm SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -250,7 +261,7 @@ Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já 
 
 ## Como retomar
 
-1. **BB:** com a CI do PR verde e a conferência de tela, merge.
+1. **BC:** com a CI do PR verde e a conferência de tela, merge.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
