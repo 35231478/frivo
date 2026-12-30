@@ -116,6 +116,8 @@ describe.skipIf(!URL_PG)("equipamento muda de lugar (PostgreSQL real)", () => {
     await feita("OS-2", "c1", null, "a", "2026-12-20T15:00:00Z");
     expect((await avisos("a", "sede")).avisos[0]).toBe("2 OS concluídas continuam em Sul, e o histórico segue nesta ficha.");
     await mudar("a", "sede");
+    // A data da mudança nasce no relógio do banco: sem fixar, depois de 27/12 a OS-3 ficava antes da mudança
+    await prisma.equipamentoAlteracao.updateMany({ where: { equipamentoId: "a" }, data: { criadoEm: AGORA } });
     vi.setSystemTime(new Date("2026-12-28T12:00:00Z"));
     await feita("OS-3", "c2", "sede", "a", "2026-12-27T15:00:00Z");
     const { carregarHistoricoEquipamento } = await import("@/lib/equipamento-historico");

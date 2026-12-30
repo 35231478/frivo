@@ -169,10 +169,11 @@ async function main() {
       fila = fila.slice(0, o.limiteRotas);
       const estado = { perfil, resumo, storageState, doPerfil, fila, linksChecados: new Map(), linksPorPadrao: new Map(), moldura: { "1440": new Set(), "390": new Set() }, feitas: { "1440": new Set(), "390": new Set() } };
       porPerfil.set(perfil.id, estado);
-      // a trilha da tela larga do administrador é longa: vai em partes (módulos inteiros em cada parte)
+      // a trilha da tela larga do administrador é longa: vai em partes (módulos inteiros em cada parte); a do celular
+      // também, quando a rodada é só dela (a internet lenta na CI)
       const partes = o.modo === "completo" && fila.length > 40 ? Math.max(1, o.paralelo) : 1;
       for (const tela of o.telas) {
-        const fatias = Array.from({ length: tela === "1440" ? partes : 1 }, () => []);
+        const fatias = Array.from({ length: tela === "1440" || o.telas.length === 1 ? partes : 1 }, () => []);
         const modulos = [...new Set(fila.map((c) => c.split("/")[1]))];
         fila.forEach((c) => fatias[modulos.indexOf(c.split("/")[1]) % fatias.length].push(c));
         fatias.forEach((f, i) => trilhas.push({ estado, tela, fila: f, nome: `${perfil.id} ${tela}${fatias.length > 1 ? ` (${i + 1}/${fatias.length})` : ""}` }));

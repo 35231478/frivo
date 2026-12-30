@@ -163,15 +163,20 @@ jobs:
 
   # Cenários difíceis (tests/robo/README.md): os quatro perfis numa empresa vazia, numa empresa com os módulos opcionais
   # desligados e com a internet lenta. Só de madrugada e no manual (completo): cada um numa máquina, ao mesmo tempo.
+  # A internet lenta vai em duas, a tela larga e o celular: numa só passava dos 200 minutos e o job caía.
   cenarios:
-    name: Robô, cenário ${{ matrix.cenario }}
+    name: Robô, cenário ${{ matrix.cenario }}${{ matrix.telas != '1440,390' && format(' em {0}', matrix.telas) || '' }}
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.modo == 'completo')
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        cenario: [vazia, modulos, rede-lenta]
+        include:
+          - { cenario: vazia, telas: "1440,390" }
+          - { cenario: modulos, telas: "1440,390" }
+          - { cenario: rede-lenta, telas: "1440" }
+          - { cenario: rede-lenta, telas: "390" }
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       NEXT_TELEMETRY_DISABLED: 1
@@ -205,12 +210,12 @@ jobs:
         uses: ./.github/actions/playwright
       - name: Robô (cenário ${{ matrix.cenario }})
         timeout-minutes: 200
-        run: node tests/robo/varredura.mjs --modo completo --cenario "${{ matrix.cenario }}" --prazo 180
+        run: node tests/robo/varredura.mjs --modo completo --cenario "${{ matrix.cenario }}" --telas "${{ matrix.telas }}" --prazo 180
       - name: Relatório e prints
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: robo-cenario-${{ matrix.cenario }}
+          name: robo-cenario-${{ matrix.cenario }}${{ matrix.telas != '1440,390' && format('-{0}', matrix.telas) || '' }}
           path: tests/robo/saida/${{ matrix.cenario }}
           retention-days: 14
           if-no-files-found: ignore
