@@ -166,7 +166,7 @@ function Pagina({ x, pessoas, ocupado, aoMudar }: { x: PaginaDaPrevia; pessoas: 
         {nome && !trocando
           ? <p className="flex flex-wrap items-baseline gap-x-3 text-sm font-medium text-ink"><span className="min-w-0">{nome}</span><button type="button" className={ACAO} disabled={ocupado} onClick={() => setTrocando(true)} data-trocar-colaborador>Trocar</button></p>
           : !x.recusa && (
-            <Select value={x.colaboradorId ?? (x.pulada ? "pular" : "")} disabled={ocupado} aria-label={`Colaborador de ${x.nome}`} data-colaborador className="md:max-w-sm" /* largura-propria: lista curta de nomes */
+            <Select value={x.colaboradorId ?? (x.pulada ? "pular" : "")} disabled={ocupado} aria-label={`Colaborador de ${x.nome}`} data-colaborador className="md:max-w-sm"
               onChange={(e) => { setTrocando(false); aoMudar({ colaboradorId: e.target.value === "pular" ? "" : e.target.value, mesmoAssim: false }); }}>
               <option value="" disabled>Escolha o colaborador</option>
               {parecidas.map(opcao)}
