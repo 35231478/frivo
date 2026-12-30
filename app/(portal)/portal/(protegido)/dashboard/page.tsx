@@ -195,7 +195,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
           {ultima && (
             <PortalSecao titulo="Última visita" corpo="lista" acao={permissoes.verOS ? verTodos("/portal/agenda", "Agenda") : verTodos("/portal/chamados", "Chamados")} data-inicio-ultima-visita>
               <PortalLinha
-                principal={<Link href={`/portal/chamados/${ultima.id}`} className="hover:text-acento">{ultima.servico ?? ultima.numero}</Link>}
+                principal={<Link href={`/portal/chamados/${ultima.id}`} className="hover:text-acento max-md:-my-3 max-md:inline-block max-md:py-3">{ultima.servico ?? ultima.numero}</Link>}
                 apoio={<>
                   <span className="flex flex-wrap gap-x-3">
                     {ultima.local && !local && <span className="min-w-0">{ultima.local}</span>}

@@ -4,7 +4,7 @@ import type { RelatorioMensalContrato } from "@/lib/relatorio-mensal-contrato";
 
 /**
  * D1 — bloco "o seu mês" da medição do contrato: resumo das OS do período (serviço,
- * equipamentos, quantidades, valores quando cobrados e o nº da OS para buscar no portal)
+ * equipamentos, quantidades, valores quando cobrados e o nº da OS)
  * e a data da próxima manutenção agendada. Os relatórios completos (preventiva com fotos)
  * são embutidos pela página logo abaixo deste bloco.
  */
@@ -14,7 +14,7 @@ export function RelatorioMensalContratoResumo({ dados }: { dados: RelatorioMensa
     <section className="space-y-4" data-relatorio-mensal>
       <div className="flex items-center justify-between gap-3 flex-wrap pb-2 border-b border-surface-border">
         <p className="text-xs uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
-          <ClipboardList className="w-4 h-4" /> Movimentação do contrato {dados.contratoNumero} · {ref}
+          <ClipboardList className="w-4 h-4" /> Serviços do contrato {dados.contratoNumero} · {ref}
         </p>
         {dados.valorMensal != null && (
           <p className="text-xs text-ink-muted">{dados.cobrancaPeriodica ? "Cobrança" : "Mensalidade"} do contrato: <strong className="text-ink">{formatarMoeda(dados.valorMensal)}</strong></p>
@@ -52,7 +52,6 @@ export function RelatorioMensalContratoResumo({ dados }: { dados: RelatorioMensa
                   </tbody>
                 </table>
               )}
-              <p className="text-[11px] text-ink-subtle mt-2">Acompanhe esta OS no portal pelo número {os.numero}.</p>
             </div>
           ))}
         </div>
