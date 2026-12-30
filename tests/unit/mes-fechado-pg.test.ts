@@ -179,6 +179,15 @@ describe.skipIf(!URL_PG)("mês fechado (PostgreSQL real)", () => {
     expect(await retrato()).toBe(antes);
   });
 
+  it("recuperar uma perda com data do mês fechado é recusado; com data de mês aberto entra", async () => {
+    const c = (await receita({ descricao: "Perdida", dataVencimento: "2026-03-05" })).json.id;
+    await prisma.contaReceber.update({ where: { id: c }, data: { status: "PERDA", valorPerda: 1000, perdaEm: new Date("2026-03-06T12:00:00Z"), motivoPerda: "Cliente fechou" } });
+    const recuperar = (data: string, valor: number) => () => chamar("contas-receber/[id]/perda/reverter", "POST", { modo: "RECUPERAR", valor, data, contaBancariaId: "cb1" }, c);
+    await recusa(recuperar("2026-02-28", 1000), FEV_BAIXA);
+    await recusa(recuperar("2026-02-28", 300), FEV_BAIXA);
+    expect((await recuperar("2026-03-10", 1000)()).status).toBe(200);
+  });
+
   it("o que o banco comprova entra: o boleto pago e a linha do extrato com data do mês fechado", async () => {
     const { registrarRecebimento } = await import("@/lib/financeiro/parcelas-server");
     const { registrarPagamentoPagar } = await import("@/lib/financeiro/pagamento-pagar-server");

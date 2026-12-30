@@ -22,7 +22,7 @@ Meses com pacote já enviado ficam fechados quando o código for publicado. Reab
 | Recuperar uma perda do mês fechado (o cliente pagou depois) | Aceito: a perda continua no mês dela e a recuperação entra na DRE no mês do recebimento |
 | Voltar a cobrar uma perda do mês fechado | Recusado, com o motivo |
 | Receber ou pagar com data de mês aberto | Aceito, com ou sem juros, multa, desconto e tarifa |
-| Receber ou pagar com data dentro do mês fechado (na linha, em lote, pelo comprovante, pela fatura ou já no lançamento) | Recusado, com o motivo |
+| Receber ou pagar com data dentro do mês fechado (na linha, em lote, pelo comprovante, pela fatura, já no lançamento ou ao recuperar uma perda) | Recusado, com o motivo |
 | Boleto pago avisado pelo banco | Sempre entra |
 | Baixa pela linha do extrato, na Conciliação | Aceita o principal, com qualquer data; juros, multa, desconto e tarifa no mês fechado são recusados |
 | Renegociar conta do mês fechado | Aceito; a competência original fica |
