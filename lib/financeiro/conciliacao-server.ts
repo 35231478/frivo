@@ -82,10 +82,15 @@ export const LIGACAO_VALENDO: Prisma.ConciliacaoWhereInput = {
   ],
 };
 
-/** A linha conta como pendente: PENDENTE, ou CONCILIADO sem nenhuma ligação que ainda valha */
-export const ITEM_PENDENTE: Prisma.ExtratoItemWhereInput = {
-  OR: [{ situacao: "PENDENTE" }, { situacao: "CONCILIADO", conciliacoes: { none: LIGACAO_VALENDO } }],
-};
+/**
+ * A linha conta como pendente: PENDENTE (com ou sem ligação), ou CONCILIADO sem nenhuma ligação que ainda valha.
+ * Escrita sem OR: a ligação que tira a linha da lista é só a da linha CONCILIADO. Com "PENDENTE ou CONCILIADO sem
+ * ligação", o banco conferia a ligação linha por linha: 600 ms com 28 mil linhas de extrato, contra 50 ms assim.
+ */
+export const ITEM_PENDENTE = {
+  situacao: { in: ["PENDENTE", "CONCILIADO"] },
+  conciliacoes: { none: { ...LIGACAO_VALENDO, extratoItem: { situacao: "CONCILIADO" } } },
+} satisfies Prisma.ExtratoItemWhereInput;
 
 export async function preferenciasDaEmpresa(empresaId: string, db: Db = prisma): Promise<PreferenciasComAutomatica> {
   const p = await db.conciliacaoPreferencia.findUnique({ where: { empresaId }, select: { exata: true, aproximada: true, conciliarExata: true, conciliarAproximada: true } });

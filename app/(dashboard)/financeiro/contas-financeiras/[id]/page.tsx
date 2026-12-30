@@ -61,10 +61,12 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     ? { de: daUrl.dias.de, ate: daUrl.dias.ate }
     : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
   const lerConciliacao = async () => {
-    const resumo = (await resumoConciliacaoDasContas(empresaId)).get(id);
-    if (!resumo) return [null, null, null] as const;
-    const [tela, saldo] = await Promise.all([conciliacaoDaConta(empresaId, id, dias, undefined, semFolhaPara(u)), saldoDoBancoDaConta(empresaId, id, dias, agora)]);
-    return [resumo, tela, saldo] as const;
+    // Os três saem juntos; a conta que nunca importou extrato não mostra nenhum
+    const [resumos, tela, saldo] = await Promise.all([
+      resumoConciliacaoDasContas(empresaId), conciliacaoDaConta(empresaId, id, dias, undefined, semFolhaPara(u)), saldoDoBancoDaConta(empresaId, id, dias, agora),
+    ]);
+    const resumo = resumos.get(id);
+    return resumo ? [resumo, tela, saldo] as const : [null, null, null] as const;
   };
 
   const [d, e, categorias, centros, [resumoConc, tela, saldoBanco]] = await Promise.all([
