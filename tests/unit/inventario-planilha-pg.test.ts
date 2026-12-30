@@ -115,6 +115,7 @@ describe.skipIf(!URL_PG)("Inventário por planilha (PostgreSQL real)", () => {
     expect(tabela.slice(1).map((l) => [Number(l[0]), l[1], l[2], l[3] ?? ""])).toEqual([
       [2, "Capacitor 35uF", "un", ""], [3, "Gás R-410A", "kg", ""], [1, "Tubo de cobre 1/4", "kg", ""],
     ]);
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, update: { controlarEstoqueVeiculo: true }, create: { empresaId: "e1", controlarEstoqueVeiculo: true } });
     const cat = lerPlanilha(Buffer.from(await (await baixar("local=VEICULO&veiculoId=v1&categoriaProdutoId=cat-gas")).arrayBuffer()), "x.xlsx");
     expect(cat.slice(1).map((l) => l[1])).toEqual(["Gás R-410A"]);
     expect((await baixar("local=VEICULO")).status).toBe(400);
@@ -172,6 +173,7 @@ describe.skipIf(!URL_PG)("Inventário por planilha (PostgreSQL real)", () => {
   });
 
   it("veículo: o local certo; veículo de outra empresa = 400", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, update: { controlarEstoqueVeiculo: true }, create: { empresaId: "e1", controlarEstoqueVeiculo: true } });
     const r = await enviar("codigo;quantidade_contada\n3;2", { descricao: "Fim de ano", etapa: "confirmar", local: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas" });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     expect(await prisma.contagemEstoque.findUnique({ where: { id: r.json.id } })).toMatchObject({ localTipo: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas" });

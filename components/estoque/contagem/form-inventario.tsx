@@ -6,6 +6,7 @@
  * Via planilha, a segunda etapa é a planilha preenchida, e o próximo passo é o resumo.
  */
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { EscolherProdutos, type ProdutoEscolhido } from "@/components/estoque/contagem/escolher-produtos";
@@ -30,7 +31,7 @@ const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5
 const LISTA = "/estoque/contagens";
 const chaveLocal = (l: LocalInventario) => `${l.tipo}:${l.id}`;
 
-export function FormInventario({ planilha, locais, categorias, pessoas, usuarioId, veiculoInicial }: { planilha: boolean; veiculoInicial?: string; locais: LocalInventario[]; categorias: Opcao[]; pessoas: Opcao[]; usuarioId: string }) {
+export function FormInventario({ planilha, locais, categorias, pessoas, usuarioId, veiculoInicial, veiculosDesligados }: { planilha: boolean; veiculoInicial?: string; /** Há veículo, e "Controlar estoque do veículo" está desligado */ veiculosDesligados?: boolean; locais: LocalInventario[]; categorias: Opcao[]; pessoas: Opcao[]; usuarioId: string }) {
   const router = useRouter();
   const tela = useTelaCheia();
   const erros = useErrosDoFormulario();
@@ -105,7 +106,8 @@ export function FormInventario({ planilha, locais, categorias, pessoas, usuarioI
           dica={`Até ${DIAS_INVENTARIO} dias atrás. Em data anterior, as quantidades valem para o fim daquele dia, e o que entrou e saiu depois continua valendo.`}>
           <InputData value={data} onChange={setData} data-data-inventario />
         </FormField>
-        <FormField label="Local" name="veiculoId" valor={localChave}>
+        <FormField label="Local" name="veiculoId" valor={localChave}
+          hint={veiculosDesligados && <span data-veiculos-desligados>Para contar veículo, <Link href="/configuracoes?aba=operacao&secao=materiais-campo" className="font-medium text-brand-700 underline">ligue o estoque do veículo</Link>.</span>}>
           <Select value={localChave} onChange={(e) => { setLocal(e.target.value); setArquivo(null); setPrevia(null); }} data-local-inventario>
             {locais.map((l) => <option key={chaveLocal(l)} value={chaveLocal(l)}>{l.nome}</option>)}
           </Select>

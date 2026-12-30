@@ -116,6 +116,10 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
   it("abre com os produtos ativos que controlam estoque (da categoria, se escolhida) e numera por empresa", async () => {
     const id = await abrir();
     expect((await prisma.contagemEstoqueItem.findMany({ where: { contagemId: id }, orderBy: { produtoId: "asc" } })).map((i: any) => i.produtoId)).toEqual(["p-cap", "p-gas", "p-tubo"]);
+    // Desligado, contar o veículo trocaria o saldo da empresa inteira: recusa, com o motivo no campo
+    const recusa = await chamar("estoque/contagens", "POST", {}, { descricao: "Furgão", localTipo: "VEICULO", veiculoId: "v1", responsavelId: "u-conta" });
+    expect([recusa.status, recusa.json.campos]).toEqual([409, { veiculoId: "Contagem de veículo exige Controlar estoque do veículo ligado, em Configurações › Conferência e estoque." }]);
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, update: { controlarEstoqueVeiculo: true }, create: { empresaId: "e1", controlarEstoqueVeiculo: true } });
     const id2 = await abrir({ localTipo: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas" });
     expect((await prisma.contagemEstoqueItem.findMany({ where: { contagemId: id2 } })).map((i: any) => i.produtoId)).toEqual(["p-gas"]);
     const lista = await listaDaSessao();

@@ -18,8 +18,8 @@ import { pode, permissoesDoUsuario, type Permissoes } from "@/lib/permissoes";
 import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { custosMedios } from "@/lib/estoque/custo";
-import { controlaEstoqueVeiculo, primeiroSaldoDoVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
-import { contasDoAlmoxarifado, registradoNoVeiculo } from "@/lib/estoque/contagem-almoxarifado";
+import { controlaEstoqueVeiculo } from "@/lib/estoque/veiculo";
+import { contasDoAlmoxarifado, saldosNoVeiculoContado } from "@/lib/estoque/contagem-almoxarifado";
 import { movimentosDosLocais } from "@/lib/estoque/locais-movimentos";
 import { hojeDiaCivil } from "@/lib/fuso";
 import {
@@ -76,21 +76,9 @@ export async function saldoEm(db: Tx | typeof prisma, empresaId: string, produto
 }
 
 /**
- * A17: o "saldo do sistema" de um produto numa contagem de veículo (com o estoque do veículo ligado): o saldo do
- * veículo naquele momento (lib/estoque/veiculo). Sem contagem aprovada anterior (a PRIMEIRA contagem do veículo):
- * a contagem vira a base. O que já estava no veículo antes de o sistema saber não é sobra (vale a quantidade contada, sem
- * diferença), mas o que foi registrado nele e não foi achado é falta: o saldo é o registrado, e a diferença vira ajuste.
- */
-async function saldoSistemaDoVeiculo(db: Tx | typeof prisma, empresaId: string, veiculoId: string, produtoId: string, contado: number, quando: Date): Promise<number> {
-  const s = (await saldosDoVeiculo(empresaId, veiculoId, [produtoId], db, quando)).get(produtoId);
-  if (s !== undefined) return s;
-  return primeiroSaldoDoVeiculo(contado, (await registradoNoVeiculo(db, empresaId, veiculoId, [produtoId], quando)).get(produtoId));
-}
-
-/**
  * O saldo do sistema de cada item (id → saldo), com o que OUTRAS contagens do mesmo local corrigiram depois que ele foi
  * contado: o produto contado em duas contagens não é ajustado duas vezes. No veículo com estoque ligado, o saldo dele
- * naquele momento, relido (a base pode ser de outra contagem); no almoxarifado com ele ligado, a conta empresa − veículos,
+ * naquele momento, relido (a base pode ser de outra contagem, e a do almoxarifado muda a primeira do veículo); no almoxarifado com ele ligado, a conta empresa − veículos,
  * também relida (lib/estoque/contagem-almoxarifado); no resto, o da hora da contagem mais esses ajustes.
  */
 async function saldosCorrigidos(
@@ -106,14 +94,19 @@ async function saldosCorrigidos(
     for (const [id, conta] of contas) saldos.set(id, conta.esperado);
     return saldos;
   }
+  const doVeiculo = c.localTipo === "VEICULO" && !!c.veiculoId && comVeiculos;
   const outros = await db.contagemEstoqueItem.findMany({
-    where: { empresaId: c.empresaId, produtoId: { in: pendentes.map((i) => i.produtoId) }, situacao: "APROVADO", contagemId: { not: c.id }, contagem: { localTipo: c.localTipo, veiculoId: c.veiculoId } },
+    where: {
+      empresaId: c.empresaId, produtoId: { in: pendentes.map((i) => i.produtoId) }, situacao: "APROVADO", contagemId: { not: c.id },
+      contagem: { OR: [{ localTipo: c.localTipo, veiculoId: c.veiculoId }, ...(doVeiculo ? [{ localTipo: "ALMOXARIFADO" }] : [])] },
+    },
     select: { produtoId: true, aprovadoEm: true, movimentacaoId: true },
   });
   const mexidos = pendentes.filter((i) => outros.some((o) => o.produtoId === i.produtoId && o.aprovadoEm && o.aprovadoEm > i.contadoEm!));
   if (!mexidos.length) return saldos;
-  if (c.localTipo === "VEICULO" && c.veiculoId && await controlaEstoqueVeiculo(c.empresaId, db)) {
-    for (const i of mexidos) saldos.set(i.id, await saldoSistemaDoVeiculo(db, c.empresaId, c.veiculoId, i.produtoId, Number(i.quantidade), i.contadoEm!));
+  if (doVeiculo) {
+    const relidos = await saldosNoVeiculoContado(db, c.empresaId, c.veiculoId!, mexidos.map((i) => ({ id: i.id, produtoId: i.produtoId, contado: Number(i.quantidade), contadoEm: i.contadoEm! })));
+    for (const [id, saldo] of relidos) saldos.set(id, saldo);
     return saldos;
   }
   const ajustes = await db.movimentacaoEstoque.findMany({
@@ -123,6 +116,9 @@ async function saldosCorrigidos(
     saldos.set(i.id, arred((saldos.get(i.id) ?? 0) + ajustes.filter((a) => a.produtoId === i.produtoId && a.data > i.contadoEm!).reduce((s, a) => s + Number(a.quantidade), 0)));
   return saldos;
 }
+
+/** Com o estoque do veículo desligado, a contagem dele trocaria o saldo da empresa inteira pelo que está no veículo */
+export const MSG_VEICULO_SEM_CONTROLE = "Contagem de veículo exige Controlar estoque do veículo ligado, em Configurações › Conferência e estoque.";
 
 /* ───────── Quem pode contar (o seletor do Novo inventário) ───────── */
 export async function pessoasQueContam(empresaId: string) {
@@ -143,6 +139,7 @@ export async function abrirContagem(ator: AtorContagem, d: AbrirContagem) {
   const veiculoId = d.localTipo === "ALMOXARIFADO" ? null : d.veiculoId!;
   if (d.localTipo === "VEICULO" && !(await prisma.veiculo.findFirst({ where: { id: veiculoId!, empresaId }, select: { id: true } })))
     throw new ErroContagem("Veículo inválido. Escolha outro.", 400, "veiculoId");
+  if (d.localTipo === "VEICULO" && !(await controlaEstoqueVeiculo(empresaId))) throw new ErroContagem(MSG_VEICULO_SEM_CONTROLE, 409, "veiculoId");
   if (d.localTipo === "LOCAL" && !(await prisma.localEstoque.findFirst({ where: { id: veiculoId!, empresaId, principal: false, ativo: true }, select: { id: true } })))
     throw new ErroContagem("Local não encontrado. Escolha de novo.", 400, "veiculoId");
   const { data: dataInventario, erro: erroData } = lerDataInventario(d.dataInventario);
@@ -291,7 +288,7 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
     // Decisão de 22/12: no almoxarifado, com a mesma configuração ligada, o que está nos veículos sai da conta
     const saldoDoLocal = async (itemId: string, l: LancamentoContagem, quando: Date) => {
       if (doLocal) return saldoDoLocalEm(tx, ator.empresaId, doLocal, l.produtoId, quando);
-      if (doVeiculo) return saldoSistemaDoVeiculo(tx, ator.empresaId, c.veiculoId!, l.produtoId, l.quantidade, quando);
+      if (doVeiculo) return (await saldosNoVeiculoContado(tx, ator.empresaId, c.veiculoId!, [{ id: itemId, produtoId: l.produtoId, contado: l.quantidade, contadoEm: quando }])).get(itemId)!;
       if (descontaLocais) return (await contasDoAlmoxarifado(tx, ator.empresaId, id, [{ id: itemId, produtoId: l.produtoId, contadoEm: quando }], { comVeiculos: controla })).get(itemId)!.esperado;
       return saldoEm(tx, ator.empresaId, l.produtoId, quando);
     };

@@ -156,8 +156,8 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
 
       {dados.descontaVeiculos && (
         <p className="flex items-center gap-1 text-sm text-ink-muted" data-desconta-veiculos>
-          Esperado no almoxarifado: saldo da empresa menos o que está nos veículos e nos outros locais.
-          <Dica rotulo="Esperado no almoxarifado" texto="O saldo de cada veículo parte do último inventário concluído dele, mais o carregado e menos o usado em campo. Vale o saldo da hora em que o produto foi contado." />
+          Esperado em {dados.local}: saldo da empresa menos o que está nos veículos e nos outros locais.
+          <Dica rotulo={`Esperado em ${dados.local}`} texto="O saldo de cada veículo parte do último inventário concluído dele, mais o carregado e menos o usado em campo. Vale o saldo da hora em que o produto foi contado." />
         </p>
       )}
       {!!dados.veiculosSemContagem?.length && (

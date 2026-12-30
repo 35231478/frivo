@@ -116,12 +116,18 @@ describe("a lista de Inventários", () => {
 });
 
 describe("Novo inventário em etapas", () => {
-  const form = async (usuarioId = "u1") => {
+  const form = async (usuarioId = "u1", extra: Record<string, unknown> = {}) => {
     const { FormInventario } = await import("@/components/estoque/contagem/form-inventario");
     await montar(createElement(FormInventario, { planilha: false, usuarioId, locais: [{ id: "", tipo: "ALMOXARIFADO", nome: "Almoxarifado" }, { id: "l2", tipo: "LOCAL", nome: "Filial" }] as any,
-      pessoas: [{ id: "u1", nome: "Caio" }, { id: "u2", nome: "Bia" }], categorias: [{ id: "c1", nome: "Elétrica" }] }));
+      pessoas: [{ id: "u1", nome: "Caio" }, { id: "u2", nome: "Bia" }], categorias: [{ id: "c1", nome: "Elétrica" }], ...extra }));
   };
   const local = async (v: string) => { const s = $<HTMLSelectElement>("[data-local-inventario]")!; await act(async () => { s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }); await esperar(); };
+
+  it("com o estoque do veículo desligado, o campo Local diz como contar um veículo, com o atalho", async () => {
+    await form("u1", { veiculosDesligados: true });
+    expect($("[data-veiculos-desligados]")?.textContent).toBe("Para contar veículo, ligue o estoque do veículo.");
+    expect($("[data-veiculos-desligados] a")?.getAttribute("href")).toBe("/configuracoes?aba=operacao&secao=materiais-campo");
+  });
 
   it("a descrição é obrigatória; um produto por vez ou todos; criar manda os escolhidos e abre as quantidades", async () => {
     await form();
