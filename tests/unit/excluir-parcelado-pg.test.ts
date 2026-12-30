@@ -296,6 +296,38 @@ describe.skipIf(!URL_PG)("Excluir o lançamento parcelado (PostgreSQL real)", ()
       expect((await prisma.contaPagar.findMany({ where: { recorrenciaId: regra.id } })).map((x: any) => [x.id, x.status])).toEqual([[c.id, "CANCELADO"]]);
     });
 
+    it("parcela de folha no lançamento: sem Custo de pessoal, não mostra o valor dela nem exclui; com a permissão, segue", async () => {
+      const cat = await prisma.categoriaFinanceira.create({ data: { empresaId: "e1", nome: "Salários", tipo: "DESPESA", codigo: "4.03.01" } });
+      const { ps, ids } = await despesa({ categoriaId: cat.id, valorTotal: 777, saldoRestante: 777 });
+      await prisma.contaPagarAnexo.create({ data: { empresaId: "e1", contaPagarId: ps[0].id, nome: "contrato.pdf", tipo: "application/pdf", tamanho: 1 } });
+      const parcelas = async (id: string) => { const r = await chamar("contas-pagar/[id]/detalhe", "GET", id); expect(r.status).toBe(200); return r.json; };
+      como("e1", ["financeiro", "folha"]);
+      const previa = await chamar("contas-pagar/[id]/exclusao", "GET", ps[0].id, undefined, "?lancamento=1");
+      expect(previa.status).toBe(403);
+      expect(JSON.stringify(previa.json)).not.toContain("777");
+      expect((await pagar(ps[0].id)).status).toBe(403);
+      expect(await eventosP(ids)).toHaveLength(0);
+      expect((await parcelas(ps[0].id)).parcelas.map((p: any) => p.id)).toEqual([ps[0].id, ps[2].id]);
+      expect((await parcelas(ps[2].id)).anexos).toHaveLength(1);
+      // O lançamento é a parcela de folha: o anexo dele também não aparece nas irmãs
+      await prisma.contaPagar.update({ where: { id: ps[0].id }, data: { categoriaId: cat.id } });
+      expect((await parcelas(ps[2].id)).anexos).toHaveLength(0);
+      // Clonar leva o lançamento inteiro (valor e parcelas): a parcela de folha barra a cópia
+      const { recusaFolhaDoLancamento } = await import("@/lib/financeiro/sigilo-folha-server");
+      expect((await recusaFolhaDoLancamento(sessao.atual.user, ps[2].id))?.status).toBe(403);
+      // O "a pagar" da ficha é a soma de um favorecido só: a folha fica de fora
+      const { aPagarDoCadastro } = await import("@/lib/clientes/a-pagar-server");
+      await prisma.fornecedor.create({ data: { id: "fSocio", empresaId: "e1", nome: "Sócio" } });
+      await prisma.contaPagar.updateMany({ where: { id: { in: ids } }, data: { fornecedorId: "fSocio", dataVencimento: D("2026-01-10") } });
+      expect((await aPagarDoCadastro(sessao.atual.user, "fSocio"))?.vencido).toBe(100);
+      como();
+      expect((await parcelas(ps[2].id)).parcelas).toHaveLength(3);
+      expect((await aPagarDoCadastro(sessao.atual.user, "fSocio"))?.vencido).toBe(977);
+      expect(await recusaFolhaDoLancamento(sessao.atual.user, ps[2].id)).toBeNull();
+      expect((await pagar(ps[2].id)).status).toBe(200);
+      expect(await eventosP(ids)).toHaveLength(3);
+    });
+
     it("outra empresa não acha; sem a permissão, 403", async () => {
       const { ps, ids } = await despesa();
       como("e2");
