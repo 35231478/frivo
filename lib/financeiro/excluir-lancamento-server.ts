@@ -1,7 +1,7 @@
 /**
- * Excluir o lançamento parcelado inteiro (receita e despesa) e a conta a pagar cancelada. A exclusão é lógica, como a da
- * conta a receber avulsa: sai das listas, das buscas e dos totais; o registro, o motivo e o histórico ficam. A receita
- * usa `excluidaEm`; a despesa fica cancelada com o evento EXCLUIDA (SEM_DESPESA_EXCLUIDA tira das leituras).
+ * Excluir o lançamento (receita e despesa): o parcelado inteiro, a conta avulsa e a conta a pagar cancelada. A exclusão é
+ * lógica: sai das listas, das buscas e dos totais; o registro, o motivo e o histórico ficam. A receita usa
+ * `excluidaEm`; a despesa fica cancelada com o evento EXCLUIDA (SEM_DESPESA_EXCLUIDA tira das leituras).
  *
  * A prévia (janela) e a gravação usam a mesma leitura e a mesma regra; na gravação, com o lançamento e as parcelas
  * TRANCADOS: a baixa, o boleto ou o segundo clique que chegar no meio espera, e a exclusão vê o que ele gravou.
@@ -18,11 +18,13 @@ import { contasConciliadas, exigirSemConciliacao } from "@/lib/financeiro/concil
 import { comMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
 import { msgMesFechado } from "@/lib/financeiro/mes-fechado";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
+import { motivoNaoExcluir } from "@/lib/financeiro/conta-receber-gestao";
+import { motivosDoVale } from "@/lib/folha/vales-server";
 import { excluirContaReceberSemTrava } from "@/lib/financeiro/conta-receber-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { EVENTO_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import {
-  fraseDaConta, impedeContaPagar, impedeLancamentoReceber, impedeParcelaReceber, MSG_EXCLUIR_SO_CANCELADA, MSG_JA_EXCLUIDA, MSG_NAO_PARCELADA,
+  fraseDaConta, impedeContaPagar, impedeLancamentoReceber, impedeParcelaReceber, MSG_EXCLUIR_SO_CANCELADA, MSG_JA_EXCLUIDA,
   recusaDaExclusao, type ParcelaExcluir, type PreviaExcluir,
 } from "@/lib/financeiro/excluir-lancamento";
 
@@ -41,19 +43,24 @@ interface Pedido { empresaId: string; id: string; motivo: string; usuarioId: str
 const NOTAS = { notasFiscais: { select: { status: true } }, notasProduto: { select: { status: true } } } as const;
 const notasDe = (c: { notasFiscais: { status: string }[]; notasProduto: { status: string }[] }) => [...c.notasFiscais, ...c.notasProduto];
 
-async function lerReceber(db: Db, empresaId: string, id: string) {
-  const c = await db.contaReceber.findFirst({
-    where: { id, empresaId },
-    include: { ...NOTAS, cliente: { select: { nome: true, nomeFantasia: true } }, parcelas: { where: { excluidaEm: null }, include: NOTAS, orderBy: { parcelaNumero: "asc" } } },
-  });
+const INCLUDE_RECEBER = {
+  ...NOTAS, cliente: { select: { nome: true, nomeFantasia: true } }, parcelas: { where: { excluidaEm: null }, include: NOTAS, orderBy: { parcelaNumero: "asc" } },
+} satisfies Prisma.ContaReceberInclude;
+type ReceberLida = Prisma.ContaReceberGetPayload<{ include: typeof INCLUDE_RECEBER }>;
+
+/** A parcela responde pelo lançamento dela; a conta avulsa segue a regra do Excluir da lista (motivoNaoExcluir) */
+async function lerReceber(db: Db, empresaId: string, id: string): Promise<{ c: ReceberLida; previa: PreviaExcluir }> {
+  const c = await db.contaReceber.findFirst({ where: { id, empresaId }, include: INCLUDE_RECEBER });
   if (!c) throw new ErroConta(404, NAO_ENCONTRADA);
-  const abertas = c.parcelas.filter((p) => p.status !== "CANCELADO");
+  if (c.lancamentoId) return lerReceber(db, empresaId, c.lancamentoId);
+  const avulsa = c.status !== "PARCELADO", regra = { ...c, notas: notasDe(c), renegociacao: await ehRenegociacao(db, c) };
+  const abertas = avulsa ? [c].filter((x) => x.status !== "CANCELADO") : c.parcelas.filter((p) => p.status !== "CANCELADO");
   const conciliadas = await contasConciliadas(db, empresaId, "receber", c.parcelas.map((p) => p.id));
   const fechadas = await mesFechadoDasContas(empresaId, "receber", abertas.map((p) => p.id), db);
   const previa: PreviaExcluir = {
     id: c.id, numero: c.numero, descricao: c.descricao, pessoa: nomeDoCliente(c.cliente), valor: Number(c.valor),
     // A competência é a do lançamento: o mês fechado prende todas as parcelas juntas
-    impede: impedeLancamentoReceber({ ...c, notas: notasDe(c), renegociacao: await ehRenegociacao(db, c) }) ?? doMes([...fechadas.values()][0]),
+    impede: (avulsa ? motivoNaoExcluir(regra) : impedeLancamentoReceber(regra)) ?? doMes([...fechadas.values()][0]),
     parcelas: c.parcelas.map((p): ParcelaExcluir => ({
       id: p.id, numero: p.numero, rotulo: `${p.parcelaNumero}/${p.parcelaTotal}`, valor: Number(p.valor), status: p.status, vencimento: dia(p.dataVencimento),
       impede: impedeParcelaReceber({ ...p, notas: notasDe(p), conciliada: conciliadas.has(p.id) }),
@@ -102,29 +109,31 @@ const impedePagar = (c: ContaPagarLida, conciliadas: ReadonlySet<string>) => imp
   daFolha: !!c.folhaItem || c.eventos.some((e) => e.tipo === "FOLHA"), doDesempenho: c._count.fechamentoLinhas > 0,
 });
 
-/** `inteiro`: o lançamento parcelado da conta (todas as parcelas); senão, só a conta, que precisa estar cancelada */
+/** `inteiro`: o lançamento da conta (todas as parcelas; a avulsa é ela mesma); senão, só a conta, que precisa estar cancelada */
 async function lerPagar(db: Db, empresaId: string, id: string, inteiro: boolean) {
   const c = await db.contaPagar.findFirst({ where: { id, empresaId }, select: SELECT_PAGAR });
   if (!c) throw new ErroConta(404, NAO_ENCONTRADA);
   const base = { numero: c.numero, descricao: c.descricao, pessoa: fornecedorDaConta(c).nome };
-  if (!inteiro) {
+  // As parcelas apontam para a 1ª, que é o lançamento (inclusive ela)
+  const todas = inteiro && c.lancamentoId ? await db.contaPagar.findMany({ where: { empresaId, lancamentoId: c.lancamentoId }, select: SELECT_PAGAR, orderBy: { parcelaNumero: "asc" } }) : [];
+  // O adiantamento já descontado na folha não sai (como no Cancelar)
+  const doVale = async (abertas: string[]) => motivosDoVale(db, empresaId, abertas, { cancelar: true });
+  if (todas.length < 2) {
     const conciliadas = await contasConciliadas(db, empresaId, "pagar", [c.id]);
     const mes = (await mesFechadoDasContas(empresaId, "pagar", [c.id], db)).get(c.id);
-    const impede = excluida(c) ? MSG_JA_EXCLUIDA : fraseDaConta(impedePagar(c, conciliadas)) ?? (c.status !== "CANCELADO" ? MSG_EXCLUIR_SO_CANCELADA : null) ?? doMes(mes);
+    const impede = excluida(c) ? MSG_JA_EXCLUIDA : fraseDaConta(impedePagar(c, conciliadas)) ?? (c.status === "CANCELADO" ? null : !inteiro ? MSG_EXCLUIR_SO_CANCELADA : (await doVale([c.id])).get(c.id)) ?? doMes(mes);
     return { contas: [c], previa: { ...base, id: c.id, valor: Number(c.valorTotal), parcelas: [], impede } satisfies PreviaExcluir };
   }
-  // As parcelas apontam para a 1ª, que é o lançamento (inclusive ela)
-  const todas = c.lancamentoId ? await db.contaPagar.findMany({ where: { empresaId, lancamentoId: c.lancamentoId }, select: SELECT_PAGAR, orderBy: { parcelaNumero: "asc" } }) : [];
   const contas = todas.filter((x) => !excluida(x));
   const abertas = contas.filter((x) => x.status !== "CANCELADO").map((x) => x.id);
   const conciliadas = await contasConciliadas(db, empresaId, "pagar", contas.map((x) => x.id));
-  const fechadas = await mesFechadoDasContas(empresaId, "pagar", abertas, db);
+  const fechadas = await mesFechadoDasContas(empresaId, "pagar", abertas, db), vales = await doVale(abertas);
   const previa: PreviaExcluir = {
     ...base, id: c.lancamentoId ?? c.id, numero: todas.find((x) => x.id === c.lancamentoId)?.numero ?? c.numero,
     valor: contas.reduce((s, x) => s + Math.round(Number(x.valorTotal) * 100), 0) / 100,
-    impede: todas.length < 2 ? MSG_NAO_PARCELADA : !contas.length ? MSG_JA_EXCLUIDA : doMes([...fechadas.values()][0]),
+    impede: !contas.length ? MSG_JA_EXCLUIDA : doMes([...fechadas.values()][0]),
     parcelas: contas.map((x): ParcelaExcluir => ({
-      id: x.id, numero: x.numero, rotulo: `${x.parcelaNumero}/${x.parcelaTotal}`, valor: Number(x.valorTotal), status: x.status, vencimento: dia(x.dataVencimento), impede: impedePagar(x, conciliadas),
+      id: x.id, numero: x.numero, rotulo: `${x.parcelaNumero}/${x.parcelaTotal}`, valor: Number(x.valorTotal), status: x.status, vencimento: dia(x.dataVencimento), impede: impedePagar(x, conciliadas) ?? vales.get(x.id) ?? null,
     })),
   };
   return { contas, previa };
@@ -132,7 +141,7 @@ async function lerPagar(db: Db, empresaId: string, id: string, inteiro: boolean)
 
 export const previaExcluirPagar = async (empresaId: string, id: string, inteiro: boolean): Promise<PreviaExcluir> => (await lerPagar(prisma, empresaId, id, inteiro)).previa;
 
-/** Exclui a conta a pagar cancelada ou, com `inteiro`, o lançamento parcelado dela. Devolve quantas contas saíram */
+/** Exclui a conta a pagar cancelada ou, com `inteiro`, o lançamento dela (em aberto ou cancelado). Devolve quantas contas saíram */
 export function excluirContaPagar(p: Pedido & { inteiro: boolean }): Promise<{ contas: number }> {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`

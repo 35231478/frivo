@@ -97,13 +97,16 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const imprimir = () => { window.open(`/financeiro/competencia/imprimir${query()}`, "_blank", "noopener"); };
   const ordenar = (k: string) => navegar({ ordenar: k === "competencia" ? null : k, dir: k === p.ordem && p.dir === "asc" ? "desc" : null });
 
-  const itensExclusao = (l: LinhaCompetenciaTela): ItemExclusao[] => {
+  /** As contas da linha, para o Editar em lote: a linha "3x" é o lançamento inteiro e vale todas as parcelas dela */
+  const contasDaLinha = (l: LinhaCompetenciaTela): ItemExclusao[] => {
     // O encargo da baixa (juros, desconto, tarifa) não se exclui: sai com o estorno da baixa, no detalhe da conta
     const c = l.encargo ? null : contaDaLinhaCompetencia(l.id);
     if (!c || !podeAbrir(l, p)) return [];
-    // A linha "3x" é o lançamento inteiro: exclui todas as parcelas dela
     return l.parcelas?.length ? l.parcelas.map((x) => ({ lista: c.lista, ...x })) : [{ ...c, numero: l.numero }];
   };
+  /** O que o Excluir tira: um lançamento por linha (o parcelado sai com as parcelas); as linhas da mesma conta valem uma */
+  const itensExclusao = (ls: LinhaCompetenciaTela[]): ItemExclusao[] => [...new Map(ls.filter((l) => contasDaLinha(l).length)
+    .map((l) => { const c = contaDaLinhaCompetencia(l.id)!; return [`${c.lista}:${c.id}`, { ...c, numero: l.numero }] as const; })).values()];
   // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima da lista, no endereço
   // (?conta=ID); a despesa, o painel comum "Detalhes da despesa" (?despesa=ID)
   const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, fecharPainel } = useDetalheNaUrl({ param: PARAM_DETALHE });
@@ -126,7 +129,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const valorTexto = (l: LinhaCompetenciaTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor);
 
   const Acoes = ({ l }: { l: LinhaCompetenciaTela }) => {
-    const itens = itensExclusao(l);
+    const itens = itensExclusao([l]);
     if (!itens.length || somenteLeitura) return null;
     return (
       <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
@@ -153,12 +156,12 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   // A barra da seleção no topo da tabela, sempre à vista (como no Conta Azul): a contagem, o Editar e o Excluir lançamento(s),
   // apagados sem nada que se possa editar ou excluir. No celular a barra flutua embaixo, só com algo marcado
-  const excluirMarcadas = () => setExclusao(marcadas.flatMap(itensExclusao));
+  const excluirMarcadas = () => setExclusao(itensExclusao(marcadas));
   // O Editar em lote das listas, com as receitas e as despesas marcadas. As linhas da mesma conta (rateio, perda,
   // renegociação) valem uma, e a linha "3x" vale todas as parcelas; com uma conta só, abre o Editar dela, como nas listas
-  const semLote = !marcadas.some((l) => itensExclusao(l).length);
+  const semLote = !marcadas.some((l) => contasDaLinha(l).length);
   const editarMarcadas = () => {
-    const contas = new Map(marcadas.flatMap((l) => itensExclusao(l).map((i) => [`${i.lista}:${i.id}`, { ...i, linha: l }] as const)));
+    const contas = new Map(marcadas.flatMap((l) => contasDaLinha(l).map((i) => [`${i.lista}:${i.id}`, { ...i, linha: l }] as const)));
     if (contas.size === 1) return editarLinha([...contas.values()][0].linha);
     const partes = (["receber", "pagar"] as const).map((tipo) => ({ tipo, contas: [...contas.values()].filter((c) => c.lista === tipo).map(({ id, numero }) => ({ id, numero })) }));
     setEdicao(partes.filter((x) => x.contas.length));

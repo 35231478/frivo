@@ -1,5 +1,5 @@
 /**
- * Excluir o lançamento parcelado inteiro (receita e despesa) e a conta a pagar cancelada, como no Conta Azul: regras
+ * Excluir o lançamento (receita e despesa), com todas as parcelas quando é parcelado, como no Conta Azul: regras
  * puras, sem Prisma. A janela mostra o que impede antes de pedir o motivo e o servidor recusa com as MESMAS frases
  * (lib/financeiro/excluir-lancamento-server). A parcela já cancelada não impede.
  */
