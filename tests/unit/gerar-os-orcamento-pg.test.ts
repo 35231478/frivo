@@ -145,6 +145,33 @@ describe.skipIf(!URL_PG)("Gerar OS a partir do orçamento aprovado (PostgreSQL r
     expect(await prisma.contaReceber.count()).toBe(0);
   });
 
+  it("orçamento sem local: o único local do cliente vai para a OS; com mais de um, a OS nasce sem", async () => {
+    await prisma.cliente.create({ data: { id: "c2", empresaId: "e1", nome: "Padaria Trigo", cpfCnpj: "22333444000181" } });
+    await prisma.unidade.createMany({ data: [
+      { id: "un3", empresaId: "e1", clienteId: "c2", nome: "Loja" }, { id: "un4", empresaId: "e1", clienteId: "c2", nome: "Loja antiga", ativo: false },
+    ] });
+    const unidadeDa = async (dados: Record<string, unknown>) => {
+      const r = await gerar(await orcamento({ unidadeId: null, ...dados }));
+      return (await prisma.ordemServico.findUnique({ where: { id: r.json.os.id } })).unidadeId;
+    };
+    expect(await unidadeDa({ clienteId: "c2" })).toBe("un3");
+    expect(await unidadeDa({ clienteId: "c1" })).toBeNull();
+  });
+
+  it("orçamento feito da vistoria: os aparelhos dela entram na 1ª atividade, só os ativos e do local da OS", async () => {
+    const equip = (id: string, unidadeId: string, ativo = true) => ({ id, empresaId: "e1", unidadeId, nome: id, marca: "Ártico", modelo: "S-12", tipo: "AR_CONDICIONADO_SPLIT" as const, ativo });
+    await prisma.equipamento.createMany({ data: [equip("eq1", "un2"), equip("eq2", "un2", false), equip("eq3", "un1")] });
+    await prisma.ordemServico.create({ data: { id: "vist1", empresaId: "e1", numero: "OS-2026-9003", clienteId: "c1", unidadeId: "un2", descricao: "Vistoria", criadoPorId: "u1", status: "CONCLUIDA" } });
+    await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "vist1", titulo: "Vistoria", status: "CONCLUIDA", equipamentos: { create: ["eq1", "eq2", "eq3"].map((equipamentoId) => ({ equipamentoId })) } } });
+    const aparelhos = async (dados: Record<string, unknown>) => {
+      const r = await gerar(await orcamento(dados));
+      const l = await prisma.atividadeEquipamento.findMany({ where: { atividade: { ordemServicoId: r.json.os.id } } });
+      return l.map((x: any) => x.equipamentoId);
+    };
+    expect(await aparelhos({ osOrigemId: "vist1" })).toEqual(["eq1"]);
+    expect(await aparelhos({})).toEqual([]);
+  });
+
   it("segundo clique devolve a mesma OS (jaExistia) e não cria outra", async () => {
     const id = await orcamento();
     const a = await gerar(id);

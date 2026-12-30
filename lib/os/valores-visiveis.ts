@@ -30,3 +30,9 @@ export function orcamentosVisiveis<T extends Ligado>(ligados: T[], u: QuemVe): T
     return { ...l, orcamento: { ...resto, semAcesso: true } };
   }) as T[];
 }
+
+/** O orçamento que gerou a OS: as observações internas dele só para quem abre aquele orçamento */
+export function origemVisivel<T extends { observacao?: string | null; vendedorId?: string | null }>(o: T, u: QuemVe): Omit<T, "vendedorId"> {
+  const { vendedorId, ...resto } = o;
+  return veOrcamentos(u) && (!soProprios(u, "orcamentos") || vendedorId === u.id) ? resto : { ...resto, observacao: null };
+}
