@@ -33,13 +33,14 @@ import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteN
 import { clienteRetem } from "@/lib/financeiro/regra-retencao";
 import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { erroRpsDaNota, lerNumeracaoRps, rpsNoEnvio, serieDaEmissao, type NumeracaoRps, type RpsDaNota } from "@/lib/nfse/numeracao-rps";
-import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
+import { LABEL_AMBIENTE, type Ambiente, type Regime } from "@/lib/nfse/regras";
+import { envioSimplesLigado, simplesNaNota } from "@/lib/nfse/ibscbs";
 import { servicoUnico } from "@/lib/nfse/motivo";
 import { motivoSemArquivo, ORIGEM_IMPORTADA } from "@/lib/nfse/central";
 import { xmlGuardado } from "@/lib/nfse/importar-xml";
 import { concluirSubstituicao, notaASubstituir } from "@/lib/nfse/cancelamento-server";
 import {
-  agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
+  agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, pendenciasSimplesIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
   pendenciasMedicao, pendenciasNotas, pendenciasTomador, statusVivo,
   type GrupoNota, type ItemEmissao, type Pendencia, type ResultadoConsulta, type StatusNota, type TomadorEmissao,
 } from "@/lib/nfse/nota";
@@ -363,10 +364,13 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   // Consultado ANTES de gravar as notas: no Padrão Nacional, a classificação incompleta é pendência (nada é enviado)
   const noEmissor = await consultarEmpresa(p.ambiente, prestadorCnpj).catch(() => null);
   const padraoNacional = emiteNoPadraoNacional(noEmissor);
+  // Reforma tributária: os dois dados do Simples Nacional só vão com a chave ligada (desligada, a nota é a de sempre)
+  const comSimples = padraoNacional && envioSimplesLigado();
   if (padraoNacional) {
-    const faltaIbsCbs = pendenciasIbsCbs(grupos);
+    const faltaIbsCbs = [...pendenciasIbsCbs(grupos), ...(comSimples ? pendenciasSimplesIbsCbs(grupos, p.c.fiscal) : [])];
     if (faltaIbsCbs.length) throw new ErroEmissao("Falta corrigir alguns dados antes de emitir.", 409, faltaIbsCbs);
   }
+  const simples = comSimples ? simplesNaNota(p.c.fiscal!.regimeTributario as Regime | null, p.c.fiscal) : null;
   const numeracao = await prepararRps(p.ambiente, prestadorCnpj, noEmissor, o.rps);
   // Trava a medição: duas emissões ao mesmo tempo (clique duplo, duas abas) não geram nota em dobro
   const notas = await prisma.$transaction(async (tx) => {
@@ -418,7 +422,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
     const corpo = {
       ...corpoNotaPlugNotas({
         id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
-        valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs,
+        valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs, simples,
       }),
       ...(await camposDaSubstituicao(nota.substituiNotaId, padraoNacional)),
       ...rpsNoEnvio(o.rps, numeracao, i),

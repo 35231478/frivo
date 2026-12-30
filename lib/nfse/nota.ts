@@ -21,12 +21,13 @@
 import { cnpjValido, cpfValido, digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
 import { codigosPadraoNacional, pendenciasServicoNfse, servicoPlugNotas, type ServicoFiscal } from "@/lib/nfse/servico";
-import { ehCodigoIbge, LABEL_AMBIENTE, separarLogradouro, type Ambiente } from "@/lib/nfse/regras";
+import { ehCodigoIbge, LABEL_AMBIENTE, separarLogradouro, type Ambiente, type Regime } from "@/lib/nfse/regras";
 import { rotuloDaOs } from "@/lib/os/aceite";
 import { retencaoPlugNotas, retencoesPorItem, somarRetencoes, type RetencaoNota } from "@/lib/nfse/retencoes-nota";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { classificacaoDoServico, pendenciasClassificacao, type ClassificacaoIbsCbs } from "@/lib/nfse/classificacao-ibscbs";
-import { hrefIbsCbsPadrao, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { atividadeForaDoItem, ehAtividadeSn, pedeDadosIbsCbs, pendenciasIbsCbs as faltaNaEmpresa, type DadosIbsCbs, type SimplesNaNota } from "@/lib/nfse/ibscbs";
+import { hrefDadosIbsCbs, hrefIbsCbsPadrao, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
 /* ───────── Status ───────── */
 export const STATUS_NOTA = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", "CANCELADO", "INTERROMPIDO"] as const;
@@ -402,6 +403,28 @@ export function pendenciasIbsCbs(grupos: readonly Pick<GrupoNota, "chave" | "rot
     : { area: "emitente" as const, chave: g.chave, texto: `${g.rotulo}: falta ${falta} na classificação padrão da empresa.`, link: hrefIbsCbsPadrao(), rotuloLink: "Abrir Dados fiscais" }));
 }
 
+/**
+ * Reforma tributária: o que falta em Dados fiscais para a nota do Simples Nacional que leva o grupo IBS/CBS (NT 009,
+ * item 2.4: regime de apuração e código da atividade). Só com o envio ligado (lib/nfse/ibscbs › envioSimplesLigado).
+ * A nota sem classificação não leva o grupo nem os dois dados: não é pendência.
+ */
+export function pendenciasSimplesIbsCbs(
+  grupos: readonly Pick<GrupoNota, "chave" | "rotulo" | "ibscbs" | "codigoLc116">[], fiscal: ({ regimeTributario?: string | null } & Partial<DadosIbsCbs>) | null | undefined,
+): Pendencia[] {
+  const regime = (fiscal?.regimeTributario ?? null) as Regime | null;
+  const comGrupo = grupos.filter((g) => g.ibscbs);
+  if (!pedeDadosIbsCbs(regime) || !comGrupo.length) return [];
+  const onde = { area: "emitente" as const, link: hrefDadosIbsCbs(), rotuloLink: "Abrir Dados fiscais" };
+  const falta = faltaNaEmpresa(regime, fiscal);
+  if (falta.length) return [{ ...onde, texto: `Falta em Dados fiscais, para a NFS-e com IBS e CBS: ${falta.join("; ")}.` }];
+  const atividade = fiscal?.codigoAtividadeSn;
+  if (!ehAtividadeSn(atividade)) return [];
+  return comGrupo.flatMap((g) => {
+    const fora = atividadeForaDoItem(atividade, g.codigoLc116);
+    return fora ? [{ ...onde, chave: g.chave, texto: `${g.rotulo}: ${fora}. Em Dados fiscais está o ${atividade}.` }] : [];
+  });
+}
+
 /* ───────── Corpo da nota no PlugNotas ───────── */
 export interface DadosNota {
   /** idIntegracao: o id da nota no Frivo */
@@ -418,6 +441,8 @@ export interface DadosNota {
   padraoNacional?: boolean;
   /** Reforma tributária: a classificação do IBS/CBS (vai só no Padrão Nacional; null/ausente = a nota vai como hoje) */
   ibscbs?: ClassificacaoIbsCbs | null;
+  /** Reforma tributária: regime de apuração e atividade do Simples Nacional (só com o envio ligado, e só com o grupo) */
+  simples?: SimplesNaNota | null;
 }
 
 /** Leiaute da NT 009 da NFS-e Nacional no PlugNotas (inclui as regras da RTC007 para PIS/COFINS/CSLL retidos) */
@@ -453,9 +478,10 @@ export function corpoNotaPlugNotas(n: DadosNota) {
   const { codigoTributacao: municipal, ...servico } = n.servico;
   const codigos = n.padraoNacional ? codigosPadraoNacional(n.servico.codigo, municipal !== n.servico.codigo ? municipal : null) : null;
   const ibscbs = levaIbsCbs(n) ? grupoIbsCbsPlugNotas(n.ibscbs) : null;
+  const simples = ibscbs ? n.simples ?? null : null;
   return {
     idIntegracao: n.id,
-    prestador: { cpfCnpj: digitos(n.prestadorCnpj) },
+    prestador: { cpfCnpj: digitos(n.prestadorCnpj), ...(simples ? { regimeApuracaoIBSCBSSN: simples.regimeApuracao } : {}) },
     tomador: {
       cpfCnpj: digitos(t.cpfCnpj ?? ""),
       razaoSocial: t.nome.trim(),
@@ -481,6 +507,7 @@ export function corpoNotaPlugNotas(n: DadosNota) {
       ...(retencao ? { retencao } : {}),
       valor: { servico: n.valorServicos, ...(n.valorDesconto > 0 ? { descontoIncondicionado: n.valorDesconto } : {}) },
       ...(ibscbs ? { ibscbs } : {}),
+      ...(simples ? { codigoAtividadeSN: simples.atividade } : {}),
     }],
     // Reforma tributária: o leiaute da NT 009 só quando a nota leva o grupo IBS/CBS (sem ele, nada muda)
     ...(ibscbs ? { versaoEsquema: VERSAO_ESQUEMA_IBSCBS } : {}),
