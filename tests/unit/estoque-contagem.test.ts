@@ -3,7 +3,7 @@
  * a hora da contagem e a operação nova do razão. Dados fictícios.
  */
 import { describe, expect, it } from "vitest";
-import { confirmar, enfileirar, filtrarItens, itemDoCodigo, lerQuantidade, loteDaFila, progresso, proximoAContar, quantidadeVista, type ItemParaContar } from "@/lib/estoque/contagem-fila";
+import { confirmar, enfileirar, filtrarItens, itemDoCodigo, lerQuantidade, loteDaFila, ordemDeContar, progresso, proximoAContar, quantidadeVista, type ItemParaContar } from "@/lib/estoque/contagem-fila";
 import { abrirContagemSchema, comHoraAcertada, diferencaDoItem, horaDaContagem, registrarContagemSchema, resumoConferencia, rotuloLocal, valorDaDiferenca } from "@/lib/estoque/contagem";
 import { calcularMovimento } from "@/lib/estoque/regras";
 import { PERMISSOES_DE_CAMPO, destinoModoTecnico, ehTecnicoPuro } from "@/lib/tecnico/modo";
@@ -35,6 +35,11 @@ describe("a fila do celular", () => {
     expect(proximoAContar(ITENS, f, "p1")?.produtoId).toBe("p3");
     expect(proximoAContar(ITENS, f, "p3")).toBeNull();
     expect(proximoAContar(ITENS, {}, "p3")?.produtoId).toBe("p1");
+  });
+
+  it("a ordem de contar: pelo lugar e pelo nome, com os números na ordem dos números; sem lugar, no fim", () => {
+    const l = [item("a", "Cabo 10 mm", { onde: "A10" }), item("b", "Fita"), item("c", "Cabo 10 mm", { onde: "A2" }), item("d", "Cabo 2,5 mm", { onde: "A2" }), item("e", "Abraçadeira", { onde: null })];
+    expect([...l].sort(ordemDeContar).map((i) => i.produtoId)).toEqual(["d", "c", "a", "e", "b"]);
   });
 
   it("busca sem acento por palavras, pelo código e pelo código de barras", () => {

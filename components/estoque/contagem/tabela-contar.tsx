@@ -125,7 +125,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
             return (
               <div role="row" key={i.produtoId} className={cn(GRADE, "py-1.5 border-b border-surface-border text-sm")} data-item={i.produtoId}>
                 <span role="cell" className="text-ink-muted tabular-nums">{i.codigo ?? "—"}</span>
-                <span role="cell" className="min-w-0 truncate text-ink" title={i.nome}>{i.nome}{(i.recontar || i.incluido) && <span className="text-xs text-ink-muted"> · {i.recontar ? "recontar" : "incluído"}</span>}</span>
+                <span role="cell" className="min-w-0 truncate text-ink" title={i.nome}>{i.nome}{i.onde && <span className="text-xs text-ink-muted" data-onde> · {i.onde}</span>}{(i.recontar || i.incluido) && <span className="text-xs text-ink-muted"> · {i.recontar ? "recontar" : "incluído"}</span>}</span>
                 <span role="cell" className="text-ink-muted">{i.unidade}</span>
                 <span role="cell">
                   <Input inputMode="decimal" disabled={!aberta} className={cn(PLANILHA.numero, "h-9")} error={!!erro} aria-label={`Quantidade inventariada de ${i.nome} (${i.unidade})`} aria-invalid={!!erro}

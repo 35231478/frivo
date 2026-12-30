@@ -130,6 +130,12 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     const texto = JSON.stringify(r.json);
     expect(texto).not.toMatch(/saldo|custo|valor|diferenca/i);
     expect(r.json.itens.map((i: any) => i.nome)).toEqual(["Capacitor 35uF", "Gás R-410A", "Tubo de cobre 1/4"]);
+    // Com o Local no estoque, a lista segue o lugar; no veículo, esse lugar não vale
+    await prisma.produto.update({ where: { id: "p-tubo" }, data: { localEstoque: "A2" } }); await prisma.produto.update({ where: { id: "p-gas" }, data: { localEstoque: "A10" } });
+    const doLugar = async () => (await chamar("estoque/contagens/[id]", "GET", { id }, undefined, "?para=contar")).json.itens.map((i: any) => [i.nome, i.onde]);
+    expect(await doLugar()).toEqual([["Tubo de cobre 1/4", "A2"], ["Gás R-410A", "A10"], ["Capacitor 35uF", null]]);
+    await prisma.contagemEstoque.update({ where: { id }, data: { localTipo: "VEICULO", veiculoId: "v1" } });
+    expect(await doLugar()).toEqual([["Capacitor 35uF", null], ["Gás R-410A", null], ["Tubo de cobre 1/4", null]]);
     // Quem conta não abre a conferência
     expect((await chamar("estoque/contagens/[id]", "GET", { id }, undefined, "?para=conferir")).status).toBe(404);
     como("u-outro", PERM_CONTAR);

@@ -218,6 +218,8 @@ function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: 
 
   const concluir = () => void contagem.concluir(() => { router.push(voltar); router.refresh(); });
   const aberta = dados.situacao === "ABERTA";
+  /** Pular: o não contado seguinte; este continua em Faltam */
+  const proximo = atual && proximoAContar(itens, fila, atual.produtoId);
 
   return (
     <div className="max-w-lg mx-auto space-y-3 pb-28" data-contar data-situacao={dados.situacao}>
@@ -248,6 +250,7 @@ function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: 
           <div>
             <p className="font-semibold text-ink leading-snug">{atual.nome}</p>
             <p className="text-xs text-ink-muted">{[atual.codigo != null && `SKU ${atual.codigo}`, atual.gtin, atual.unidade].filter(Boolean).join(" · ")}</p>
+            {atual.onde && <p className="text-sm font-medium text-ink" data-onde>{atual.onde}</p>}
           </div>
           <div className="flex gap-2">
             <input ref={entrada} inputMode="decimal" enterKeyHint="next" value={valor} onChange={(e) => { setValor(e.target.value); setErro(""); }}
@@ -258,7 +261,10 @@ function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: 
             </button>
           </div>
           {erro && <p role="alert" className="text-sm text-atrasado">{erro}</p>}
-          <button type="button" onClick={() => setAtual(null)} className="text-xs text-ink-muted underline">Fechar</button>
+          <div className="flex items-center justify-between">
+            <button type="button" onClick={() => setAtual(null)} className="touch-target text-sm text-ink-muted underline">Fechar</button>
+            {proximo && !valor.trim() && <button type="button" onClick={() => abrirItem(proximo)} className="touch-target text-sm text-ink-muted underline" data-pular>Pular</button>}
+          </div>
         </form>
       )}
 
@@ -291,7 +297,7 @@ function ContarNoCelular({ contagemId, contagem, dados, voltar, podeCancelar }: 
                 className={cn("w-full flex items-center gap-3 px-4 py-3 text-left touch-target", atual?.produtoId === i.produtoId && "bg-acento/5")}>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink truncate">{i.nome}</span>
-                  <span className="block text-xs text-ink-muted">{[i.codigo != null && `SKU ${i.codigo}`, i.recontar && "recontar", i.incluido && "incluído"].filter(Boolean).join(" · ") || i.unidade}</span>
+                  <span className="block text-xs text-ink-muted">{[i.onde, i.codigo != null && `SKU ${i.codigo}`, i.recontar && "recontar", i.incluido && "incluído"].filter(Boolean).join(" · ") || i.unidade}</span>
                 </span>
                 <span className={cn("text-sm font-semibold tabular-nums", q == null ? "text-ink-subtle" : "text-ink")} data-contado={q ?? ""}>
                   {q == null ? "—" : `${formatarQtd(q)} ${i.unidade}`}{fila[i.produtoId] && <span className="sr-only"> (a enviar)</span>}
