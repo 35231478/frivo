@@ -18,7 +18,7 @@ import { faltaDescontar } from "@/lib/folha/vales";
 import type { ValeDaPessoa } from "@/lib/folha/vales-server";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 
-const BOTAO = "text-xs font-medium text-primary-600 hover:underline disabled:opacity-50";
+const BOTAO = "alvo-44 text-xs font-medium text-primary-600 hover:underline disabled:opacity-50";
 
 function Linha({ rotulo, valor, menos, forte, riscada, children }: { rotulo: React.ReactNode; valor: number; menos?: boolean; forte?: boolean; riscada?: boolean; children?: React.ReactNode }) {
   return (
