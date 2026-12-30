@@ -500,13 +500,24 @@ export async function encerrarRecorrencia(
   return { canceladas, jaEncerrada: false };
 }
 
+/** A exclusão de "esta e as próximas" ou de todas: a regra para de vez e a rotina não gera de novo. Na transação de quem exclui */
+export async function encerrarNaExclusao(tx: Prisma.TransactionClient, p: { empresaId: string; id: string; motivo: string; usuarioId?: string | null; excluidas: number }) {
+  const { count } = await tx.contaPagarRecorrencia.updateMany({
+    where: { id: p.id, empresaId: p.empresaId, situacao: { not: "ENCERRADA" } },
+    data: { situacao: "ENCERRADA", encerradaEm: new Date(), encerramentoMotivo: p.motivo },
+  });
+  if (!count) return;
+  const regra = await tx.contaPagarRecorrencia.findUniqueOrThrow({ where: { id: p.id } });
+  await naTrilha(regra, p.usuarioId, "Encerrou a despesa recorrente", [`Contas excluídas: ${p.excluidas}`, `Motivo: ${p.motivo}`], regra, tx);
+}
+
 /** Quem mexeu na repetição: a de folha vai para o grupo da folha, que pede a permissão Folha para ler */
 async function naTrilha(
-  regra: Awaited<ReturnType<typeof buscarRegra>>, usuarioId: string | null | undefined, acao: string, mudancas: string[] = [], antes = regra,
+  regra: Awaited<ReturnType<typeof buscarRegra>>, usuarioId: string | null | undefined, acao: string, mudancas: string[] = [], antes = regra, tx?: Prisma.TransactionClient,
 ) {
   const ehFolha = await ehRepeticaoDeFolha(regra.empresaId);
   const folha = ehFolha(regra) || ehFolha(antes);
-  await registrarTrilha({ empresaId: regra.empresaId, usuarioId, grupo: folha ? "FOLHA" : "DESPESA", acao, nome: regra.descricao, mudancas });
+  await registrarTrilha({ empresaId: regra.empresaId, usuarioId, grupo: folha ? "FOLHA" : "DESPESA", acao, nome: regra.descricao, mudancas }, tx);
 }
 
 const termino = (r: { fimAno: number | null; fimMes: number | null; ocorrencias: number | null }) =>

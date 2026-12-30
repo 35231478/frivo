@@ -13,6 +13,7 @@
  * que veio do boleto pago no banco não se estorna no Frivo.
  */
 import { pode } from "@/lib/permissoes";
+import type { RepeticaoExcluir } from "@/lib/financeiro/excluir-lancamento";
 
 export const MODOS_DESFAZER = ["MANTER", "ESTORNAR", "EXCLUIR"] as const;
 export type ModoDesfazer = (typeof MODOS_DESFAZER)[number];
@@ -31,6 +32,8 @@ export interface LancamentoDesfazer {
   valor: number;
   estornar: string | null;
   excluir: string | null;
+  /** O lançamento que se repete e pode ser excluído: as ocorrências, para a pergunta do alcance */
+  repeticao?: RepeticaoExcluir | null;
 }
 
 export interface LinhaBancoDesfazer { itemId: string; dia: string; valor: number; descricao: string; conta: string }

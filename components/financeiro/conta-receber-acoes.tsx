@@ -442,8 +442,10 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, onExc
       <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar ${conta.numero}`} tamanho="sm">
         <CancelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
-      <Modal aberto={modal === "excluir"} onFechar={fechar} titulo={`Excluir ${conta.numero}`} tamanho="sm">
-        <ExcluirConta conta={conta} onPronto={excluida} onCancelar={fechar} />
+      <Modal aberto={modal === "excluir"} onFechar={fechar} titulo={`Excluir ${conta.numero}`} tamanho={conta.recorrenciaId ? "md" : "sm"} folha={!!conta.recorrenciaId}>
+        {/* A que se repete pergunta o alcance, na mesma janela do Extrato, da Competência e do pagar */}
+        {conta.recorrenciaId ? <ExcluirParcelado lado="receber" contaId={conta.id} inteiro onPronto={excluida} onCancelar={fechar} />
+          : <ExcluirConta conta={conta} onPronto={excluida} onCancelar={fechar} />}
       </Modal>
       <Modal aberto={modal === "excluirLancamento"} onFechar={fechar} titulo={`Excluir lançamento${conta.lancamentoNumero || !ehParcela ? ` ${conta.lancamentoNumero ?? conta.numero}` : " parcelado"}`} folha>
         <ExcluirParcelado lado="receber" contaId={conta.lancamentoId ?? conta.id} inteiro onPronto={excluida} onCancelar={fechar} />

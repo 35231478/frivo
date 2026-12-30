@@ -25,7 +25,8 @@ import {
   bloqueiosDoDesfazer, MSG_DESFAZER, msgOrigemProtegida, origemProtegidaDespesa, origemProtegidaReceita,
   type LancamentoDesfazer, type ModoDesfazer, type PreviaDesfazer,
 } from "@/lib/financeiro/conciliacao-desfazer";
-import { excluirContaPagarNaTx, impedeExcluirPagarSemBaixas } from "@/lib/financeiro/excluir-lancamento-server";
+import { excluirComAlcanceNaTx, excluirContaPagarNaTx, impedeExcluirPagarSemBaixas, repeticaoDaConta } from "@/lib/financeiro/excluir-lancamento-server";
+import type { AlcanceExcluir } from "@/lib/financeiro/excluir-lancamento";
 import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
@@ -148,19 +149,23 @@ export async function previaDesfazer(p: { empresaId: string; itemId: string; pod
   const r = await montarPrevia(db, p.empresaId, p.itemId, p.podeReceber);
   if (!r) return falha(404, MSG.itemNaoEncontrado);
   if (r.situacao !== "CONCILIADO") return falha(409, MSG_F11.naoConciliado);
+  // O lançamento que se repete: o Desfazer e excluir pergunta o alcance, como o Excluir das listas
+  const unico = r.lancamentos.length === 1 && !r.bloqueio.EXCLUIR ? r.lancamentos[0] : null;
+  const repeticao = unico && unico.tipo !== "TRANSFERENCIA" ? await repeticaoDaConta(db, p.empresaId, unico.tipo === "RECEITA" ? "receber" : "pagar", unico.id, { livre: true }) : null;
+  if (unico && repeticao) unico.repeticao = repeticao;
   return { ok: true, previa: { linha: r.linha, lancamentos: r.lancamentos, bloqueio: r.bloqueio, outrasLinhas: r.outrasLinhas, tarifa: r.tarifa } };
 }
 
-export interface ResultadoDesfazer { itemId: string; modo: ModoDesfazer; estornados: number; excluidos: number; outrasLinhas: number }
+export interface ResultadoDesfazer { itemId: string; modo: ModoDesfazer; estornados: number; excluidos: number; outrasLinhas: number; ficaram?: { numero: string; motivo: string }[] }
 
 /**
  * Desfaz a conciliação da linha do banco no modo escolhido (MANTER, ESTORNAR ou EXCLUIR), numa transação só. ESTORNAR e
  * EXCLUIR gravam o motivo no estorno e na exclusão (sem um, "Conciliação desfeita") e conferem de novo o que a prévia mostrou: um lançamento que não
  * pode trava a opção inteira. A exclusão da transferência desfaz também a linha da outra conta (as duas voltam para as
- * pendentes).
+ * pendentes). `alcance`, no EXCLUIR do lançamento que se repete: as outras ocorrências saem junto.
  */
 export async function desfazerComModo(
-  p: { empresaId: string; usuarioId: string | null; itemId: string; modo: ModoDesfazer; motivo?: string | null; podeReceber: boolean },
+  p: { empresaId: string; usuarioId: string | null; itemId: string; modo: ModoDesfazer; motivo?: string | null; alcance?: AlcanceExcluir; podeReceber: boolean },
   agora = new Date(), db: typeof prisma = prisma,
 ): Promise<Resultado<ResultadoDesfazer>> {
   if (p.modo !== "MANTER" && p.motivo?.trim()) {
@@ -195,6 +200,11 @@ export async function desfazerComModo(
       }
       if (p.modo === "ESTORNAR") return res;
 
+      const [unico, ...outros] = previa.lancamentos;
+      if (p.alcance && p.alcance !== "esta" && unico && !outros.length && unico.tipo !== "TRANSFERENCIA") {
+        const r = await excluirComAlcanceNaTx(tx, { empresaId: p.empresaId, id: unico.id, lado: unico.tipo === "RECEITA" ? "receber" : "pagar", alcance: p.alcance, motivo, usuarioId: p.usuarioId });
+        return { ...res, excluidos: r.excluidas, ficaram: r.ficaram };
+      }
       const feitas = new Set<string>();
       for (const l of previa.lancamentos) {
         if (feitas.has(`${l.tipo}:${l.id}`)) continue;
@@ -205,7 +215,7 @@ export async function desfazerComModo(
         res.excluidos++;
       }
       return res;
-    }, { timeout: 20_000 });
+    }, { timeout: 60_000 });
     return { ok: true, ...r };
   } catch (e) {
     if (e instanceof ErroConta) return falha(e.status, e.message);
