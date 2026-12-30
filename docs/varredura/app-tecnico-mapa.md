@@ -70,6 +70,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Equipamento | "Tudo normal: marca OK os 1 itens…" (nome para leitor de tela) | corrigido | "marca OK o item ainda sem resposta" |
 | Extras | Adicionar serviço extra (texto de 224 caracteres, equipamento, foto) | ok | servicos_adicionais com o texto inteiro e o equipamento |
 | Materiais | Adicionar material (busca no catálogo, 1,5 cil, equipamento) | ok | atividade_materiais 1,5 e SAIDA de -1,5 no veículo |
+| Materiais | Pedir material (na OS e no equipamento) | ok | atalho da pausa: abre "Pausar atividade" com "Falta de peça/material" marcado; o mesmo registro e o mesmo aviso ao escritório |
 | Concluir | materiais, acompanhante, Precisa de orçamento, resumo | ok | |
 | Concluir | resumo ao cliente com texto longo | corrigido | cortava no meio da palavra ("próxim…") |
 | Concluir | "Concluir com menos equipamentos? 44 sem registro" numa corretiva de 1 equipamento | decisão | ver abaixo |
@@ -379,3 +380,13 @@ pendente, sem e-mail nem WhatsApp configurados); "Resumo do relatório desatuali
 | Visitas da equipe › título em 390 | "Orçamento/Vistoria" quebrava no meio; o título tem a largura toda e o botão fica embaixo | corrigido |
 
 Prints: `docs/varredura/prints/app-tecnico/assumir-visita/`.
+
+## Pedir material (30/12)
+
+O atalho fica na área de Materiais, na OS e no equipamento. É a pausa de sempre, com o motivo já marcado: não há regra nova.
+Aparece só quando a pausa é possível (em andamento, sem outra pausa, com permissão de gravar).
+
+**Para o Edione decidir:** pedir material sem pausar a visita. Hoje não existe: todo pedido para a atividade e o relógio
+dela. Seria regra nova, com registro próprio do pedido e aviso próprio ao escritório.
+
+Prints: `docs/varredura/prints/app-tecnico/pedir-material/`.
