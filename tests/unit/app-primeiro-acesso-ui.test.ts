@@ -108,9 +108,12 @@ async function abrirApp({ config = {}, servidor = SERVIDOR, esperarPor, extra = 
 describe("A13 — o guia no Meu dia", () => {
   it("abre só com o que falta, em ordem, sem a barra de baixo e com as saídas das travas; cada passo vira gravação da fila", async () => {
     await abrirApp({ esperarPor: () => !!$("[data-guia-primeiro-acesso]") });
-    // falta: dados, LGPD (obrigatórios); instalar e foto (recomendados). Assinatura feita; GPS, câmera e notificações indisponíveis
-    expect(passo()).toBe("dados");
+    // falta: instalar (sempre o primeiro); dados, LGPD (obrigatórios); foto (recomendado). Assinatura feita; GPS, câmera
+    // e notificações indisponíveis
+    expect(passo()).toBe("instalar");
     expect(texto($("[data-contador-guia]"))).toBe("1 de 4");
+    await clicar($("[data-agora-nao]"));
+    await ate(() => passo() === "dados", "o passo dos dados");
     expect(document.querySelectorAll("[data-nav]")).toHaveLength(0);
     expect($("[data-saidas-trava]")).toBeTruthy();
     expect($("[data-agora-nao]")).toBeNull(); // obrigatório não tem "Agora não"
@@ -121,7 +124,7 @@ describe("A13 — o guia no Meu dia", () => {
     expect($("[data-passo-conferir] input")).toBeNull();
     await clicar($("[data-esta-certo]"));
     await ate(() => passo() === "lgpd", "o passo da LGPD");
-    expect(texto($("[data-contador-guia]"))).toBe("2 de 4");
+    expect(texto($("[data-contador-guia]"))).toBe("3 de 4");
     expect(texto(document.body)).not.toContain("Conferido."); // o aviso cobria o título do passo seguinte
     await ate(() => primeiroAcessoEnviado().length === 1, "o registro dos dados subir");
     expect(primeiroAcessoEnviado()[0]).toMatchObject({ atividadeId: "sem-os", dados: { item: "DADOS", resultado: "CONFERIDO" } });
@@ -132,15 +135,13 @@ describe("A13 — o guia no Meu dia", () => {
     await clicar($("[data-li-ciente] input"));
     expect(($("[data-confirmar-lgpd]") as HTMLButtonElement).disabled).toBe(false);
     await clicar($("[data-confirmar-lgpd]"));
-    await ate(() => passo() === "instalar", "o passo de instalar");
+    await ate(() => passo() === "foto", "o passo da foto");
     await ate(() => primeiroAcessoEnviado().length === 2, "a ciência subir");
     const entrada = { empresa: "Clima Exemplo", rastrearLocalizacao: false, exigirLocalizacao: false, marcaDaguaCoordenadas: false, lancarDespesas: true, pix: false, textoEmpresa: null };
     expect(primeiroAcessoEnviado()[1].dados).toMatchObject({ item: "LGPD", resultado: "CIENTE", versao: versaoLgpd(textoLgpd(entrada)), texto: textoLgpd(entrada) });
 
     // recomendados: "Agora não" tira do guia; acabou, o Meu dia volta com a barra
-    expect(texto($("[data-contador-guia]"))).toBe("3 de 4");
-    await clicar($("[data-agora-nao]"));
-    await ate(() => passo() === "foto", "o passo da foto");
+    expect(texto($("[data-contador-guia]"))).toBe("4 de 4");
     await clicar($("[data-agora-nao]"));
     await ate(() => !$("[data-guia-primeiro-acesso]") && !!$("[data-nav='dia']"), "o Meu dia de volta");
 
@@ -156,19 +157,19 @@ describe("A13 — o guia no Meu dia", () => {
   it("QA-14: o total do contador não muda no meio — fechar e abrir o app no passo 2 continua '2 de 4'; terminado, o total sai do aparelho", async () => {
     await abrirApp({ esperarPor: () => !!$("[data-guia-primeiro-acesso]") });
     expect(texto($("[data-contador-guia]"))).toBe("1 de 4");
-    await clicar($("[data-esta-certo]"));
-    await ate(() => passo() === "lgpd", "o passo da LGPD");
+    await clicar($("[data-agora-nao]"));
+    await ate(() => passo() === "dados" && !!$("[data-esta-certo]"), "o passo dos dados");
     expect(texto($("[data-contador-guia]"))).toBe("2 de 4");
     // o app fecha e abre (outra montagem do guia): antes recomeçava em "1 de 3"
     act(() => root!.unmount()); root = undefined; caixa.remove();
     await abrirApp({ esperarPor: () => !!$("[data-guia-primeiro-acesso]") });
-    expect(passo()).toBe("lgpd");
+    expect(passo()).toBe("dados");
     expect(texto($("[data-contador-guia]"))).toBe("2 de 4");
+    await ate(() => !!$("[data-esta-certo]"), "os dados");
+    await clicar($("[data-esta-certo]"));
+    await ate(() => passo() === "lgpd", "o passo da LGPD");
     await clicar($("[data-li-ciente] input"));
     await clicar($("[data-confirmar-lgpd]"));
-    await ate(() => passo() === "instalar", "o passo de instalar");
-    expect(texto($("[data-contador-guia]"))).toBe("3 de 4");
-    await clicar($("[data-agora-nao]"));
     await ate(() => passo() === "foto", "o passo da foto");
     expect(texto($("[data-contador-guia]"))).toBe("4 de 4");
     await clicar($("[data-agora-nao]"));
@@ -201,6 +202,7 @@ describe("A13 — o guia no Meu dia", () => {
 
   it("quem cadastra a equipe corrige a própria ficha: o passo leva a ela, sem avisar o escritório", async () => {
     await abrirApp({ esperarPor: () => !!$("[data-guia-primeiro-acesso]"), extra: { escritorio: { cobrar: true, ficha: "/colaboradores/t1/editar" } } });
+    await ate(() => passo() === "instalar", "instalar antes"); await clicar($("[data-agora-nao]"));
     await ate(() => !!$("[data-dados-conferir]"), "os dados");
     expect($("[data-corrigir-na-ficha]")!.getAttribute("href")).toBe("/colaboradores/t1/editar");
     expect($("[data-avisar-escritorio]")).toBeNull();
@@ -218,6 +220,7 @@ describe("A13 — o guia no Meu dia", () => {
 
   it("Avisar o escritório: a mensagem vai no chat (fila sem OS) e o registro diz que avisou", async () => {
     await abrirApp({ esperarPor: () => !!$("[data-guia-primeiro-acesso]") });
+    await ate(() => passo() === "instalar", "instalar antes"); await clicar($("[data-agora-nao]"));
     await ate(() => !!$("[data-dados-conferir]"), "os dados");
     await clicar($("[data-avisar-escritorio]"));
     await clicar($("[data-enviar-aviso]"));
@@ -248,6 +251,51 @@ describe("A13 — o guia no Meu dia", () => {
     await ate(() => primeiroAcessoEnviado().length === 1, "o envio");
     expect(enviadas.find((o) => o.tipo === "comentario")).toMatchObject({ atividadeId: "sem-os", dados: { texto: "Meus dados de pagamento (Pix) não estão cadastrados." } });
     expect(primeiroAcessoEnviado()[0].dados).toMatchObject({ item: "PIX", resultado: "AVISOU", texto: "Meus dados de pagamento (Pix) não estão cadastrados." });
+  });
+
+  describe("o primeiro dia, com a permissão negada e a instalação", () => {
+    const FEITO = { ...SERVIDOR, dados: true };
+    const guardar = async (g: object) => { const b = await BancoTecnico.abrir("uT"); await b.gravar(CHAVE_PRIMEIRO_ACESSO, g); b.fechar(); };
+    const cameraNegada = (estado: string) => {
+      Object.defineProperty(window.navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => { throw new DOMException("não", "NotAllowedError"); } } });
+      Object.defineProperty(window.navigator, "permissions", { configurable: true, value: { query: async () => ({ state: estado }) } });
+    };
+    afterEach(() => {
+      delete window.__frivoInstalar; delete window.__frivoInstalado;
+      Object.defineProperty(window.navigator, "permissions", { configurable: true, value: undefined });
+    });
+
+    it.each([["já negada", "denied"], ["negada agora (o iPhone volta a perguntar)", "prompt"]])("câmera %s: diz onde liberar e 'Fazer depois' leva ao dia; na próxima abertura o passo volta", async (_n, estado) => {
+      cameraNegada(estado);
+      await guardar({ dispensados: ["instalar", "foto"] });
+      await abrirApp({ servidor: FEITO, esperarPor: () => passo() === "camera" });
+      if (estado === "prompt") {
+        expect($("[data-fazer-depois]")).toBeNull(); // ainda não perguntou: a câmera é pedida antes
+        await clicar($("[data-permitir=camera]"));
+        await ate(() => !!$("[data-fazer-depois]"), "a saída");
+      }
+      expect(texto($("[data-como-liberar]"))).toBe("Toque no ícone ao lado do endereço: Permissões › Câmera › Permitir.");
+      expect(texto($("[data-permitir=camera]"))).toBe("Tentar de novo");
+      await clicar($("[data-fazer-depois]"));
+      await ate(() => passo() === "lgpd", "o passo seguinte");
+      act(() => root!.unmount()); root = undefined; caixa.remove();
+      await abrirApp({ servidor: FEITO, esperarPor: () => passo() === "camera" });
+    });
+
+    it("o pedido de instalar que chegou no login dá o botão; aceito, o passo termina e não volta", async () => {
+      const prompt = vi.fn(async () => {});
+      window.__frivoInstalar = Object.assign(new Event("beforeinstallprompt"), { prompt, userChoice: Promise.resolve({ outcome: "accepted" as const }) });
+      await abrirApp({ esperarPor: () => passo() === "instalar" });
+      await ate(() => !!$("[data-instalar-app]"), "o botão");
+      expect($("[data-como-instalar]")).toBeNull();
+      await clicar($("[data-instalar-app]"));
+      await ate(() => passo() === "dados", "o passo seguinte");
+      expect(prompt).toHaveBeenCalledTimes(1);
+      expect(texto(document.body)).toContain("Frivo instalado. O ícone está na tela inicial.");
+      delete window.__frivoInstalado;
+      act(() => root!.unmount()); root = undefined; caixa.remove();
+      await abrirApp({ esperarPor: () => passo() === "dados" });
+    });
   });
 
   it("NÃO INTERROMPE: com atividade em andamento o guia não abre (o Meu dia fica como está)", async () => {

@@ -116,7 +116,7 @@ describe("passosDoGuia: só o que falta", () => {
   });
   it("'Agora não' tira só o recomendado; 'Fazer depois' (adiado) tira o obrigatório nesta abertura", () => {
     const l = lista({ dados: "falta", foto: "falta", instalar: "falta" });
-    expect(passosDoGuia(l, { dispensados: ["foto", "dados"] }).map((i) => i.item)).toEqual(["dados", "instalar"]);
+    expect(passosDoGuia(l, { dispensados: ["foto", "dados"] }).map((i) => i.item)).toEqual(["instalar", "dados"]);
     expect(passosDoGuia(l, { adiados: ["dados"] }).map((i) => i.item)).toEqual(["instalar", "foto"]);
   });
 });
