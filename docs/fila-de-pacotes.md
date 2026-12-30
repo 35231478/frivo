@@ -235,6 +235,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Mais urgente:** #2397, o boleto com Pix do Itaú no endereço novo e o certificado sem gastar o token. A emissão do Inter não muda.
 - **Conflitos:** nenhum. O glossário e o documento da folha receberam trechos de dois PRs, e os dois ficaram.
 - **SQL:** `2027-07-22_contracheques.sql` (#2406), já aplicado em produção.
+- **Consertos da soma:** as tabelas do contracheque ganharam nome no motivo de não desfazer a importação (#2406). O teste com banco da compra segue a regra nova do Excluir na nota sem pedido (#2405): estorna e não apaga nada.
 - **#2406:** entra com o conserto do nome inteiro no contracheque (`38ff963c2`).
 - **Olhar primeiro:**
   - Integrações bancárias: a gaveta do Itaú, com a linha Próximo passo;

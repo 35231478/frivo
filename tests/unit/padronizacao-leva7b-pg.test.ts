@@ -232,9 +232,35 @@ describe.skipIf(!URL_PG)("Leva 7B — Comprar (PostgreSQL real)", () => {
     const r = await salvarRascunho(notaId, { itens: [{ itemId: itens[0].id, produtoId: "pTubo" }] });
     expect(r.status).toBe(409);
     expect(r.json.erro).toContain("não mudam mais");
-    // e a rota de nota não tem como apagar o que foi lançado
     const mod: Record<string, unknown> = await import("@/app/api/compras/notas/[id]/lancar/route");
-    for (const verbo of ["DELETE", "PUT", "PATCH"]) expect(mod[verbo], verbo).toBeUndefined();
+    for (const verbo of ["PUT", "PATCH"]) expect(mod[verbo], verbo).toBeUndefined();
+  });
+
+  it("Excluir a compra que é só a nota: pede Compras › gerenciar, estorna e não apaga nada", async () => {
+    const { json } = await importar(XML);
+    const notaId = json.nota.id;
+    const itens = await prisma.notaCompraItem.findMany({ where: { notaId }, orderBy: { numeroItem: "asc" } });
+    await salvarRascunho(notaId, { itens: itens.map((i: any, k: number) => ({ itemId: i.id, produtoId: ["pGas", "pCap", "pTubo"][k] })) });
+    const saldos = () => prisma.produto.findMany({ where: { empresaId: "e1" }, orderBy: { id: "asc" }, select: { id: true, saldo: true } });
+    const saldoAntes = await saldos();
+    expect((await lancar(notaId)).status).toBeLessThan(300);
+    const lancada = await contagens();
+    expect(await saldos()).not.toEqual(saldoAntes);
+
+    const { DELETE } = await import("@/app/api/compras/notas/[id]/lancar/route");
+    const excluir = () => DELETE(new NextRequest("http://localhost/api/x", { method: "DELETE" }), { params: Promise.resolve({ id: notaId }) });
+    como(montarPermissoes({ estoque: ["visualizar", "gerenciar"], compras: ["visualizar"] }));
+    expect((await excluir()).status).toBe(403);
+    expect(await contagens()).toEqual(lancada);
+
+    como();
+    expect((await excluir()).status).toBe(200);
+    // A entrada continua no razão, com a saída que a desfaz; as contas ficam canceladas; a nota volta a ficar por lançar
+    const depois = await contagens();
+    expect([depois.notas, depois.contas, depois.movs]).toEqual([lancada.notas, lancada.contas, lancada.movs * 2]);
+    expect(await saldos()).toEqual(saldoAntes);
+    expect((await prisma.contaPagar.findMany({ where: { notaCompraId: notaId }, select: { status: true } })).every((c: any) => c.status === "CANCELADO")).toBe(true);
+    expect((await prisma.notaCompra.findUnique({ where: { id: notaId } })).status).not.toBe("LANCADA");
   });
 
   /* ───────── a sugestão lendo o estoque de verdade ───────── */
