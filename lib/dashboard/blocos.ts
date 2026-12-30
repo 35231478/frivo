@@ -10,7 +10,7 @@
  * Os dois no mesmo padrão visual (o do #1027). Cada seção declara a permissão necessária: quem não a tem nem vê a
  * seção (e o servidor nem roda as consultas dela).
  */
-import { pode, type Permissoes } from "@/lib/permissoes";
+import { MODULOS, pode, type Permissoes } from "@/lib/permissoes";
 import { empresaTemModulo, type ModulosDesligados } from "@/lib/modulos/catalogo";
 
 export type PainelId = "operacional" | "financeiro";
@@ -119,6 +119,16 @@ export function blocosPermitidos(painel: PainelId, p: Permissoes | undefined, ro
 export function soFinanceiro(p: Permissoes | undefined, role?: string, desligados?: ModulosDesligados): boolean {
   return blocosPermitidos("operacional", p, role, desligados).length === 0 && blocosPermitidos("financeiro", p, role, desligados).length > 0;
 }
+
+/** O mesmo para quem cuida do estoque, sem a operação, sem o financeiro e sem vender: abre direto na Situação de estoque */
+export function soEstoque(p: Permissoes | undefined, role?: string, desligados?: ModulosDesligados): boolean {
+  return pode(p, "estoque", "visualizar", role) && (!desligados || empresaTemModulo(desligados, "estoque")) && !pode(p, "orcamentos", "criar", role)
+    && (["operacional", "financeiro"] as const).every((painel) => blocosPermitidos(painel, p, role, desligados).length === 0);
+}
+
+/** O perfil abre alguma tela além do Início? Sem nenhuma seção no Início, separa "nada liberado" de "está no menu" */
+export const algumaTelaLiberada = (p: Permissoes | undefined, role?: string, desligados?: ModulosDesligados) =>
+  MODULOS.some((m) => m.id !== "dashboard" && (!desligados || empresaTemModulo(desligados, m.id)) && m.acoes.some((a) => pode(p, m.id, a, role)));
 
 /** Quem trata as solicitações: a mesma regra da caixa de solicitações (edita ou exclui a OS) */
 export const trataSolicitacoes = (p: Permissoes | undefined, role?: string) => pode(p, "ordens", "editar", role) || pode(p, "ordens", "excluir", role);
