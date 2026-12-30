@@ -6,6 +6,7 @@
  *  - troca de técnico: competência no tipo de OS e técnico ativo (lib/atividade-tecnicos › resolverTecnicos);
  *  - tela velha (outra pessoa mudou o dia ou o técnico): 409 com o código MUDOU, sem gravar;
  *  - conflito com outra visita marcada de quem executa no dia (409 com a lista; só move com `confirmarConflito`).
+ * Trocou o responsável: o veículo acompanha (lib/veiculos/sugerido-server › veiculoAcompanha); o escolhido à mão fica.
  * Depois: a data prevista da OS, o push "OS reagendada", o histórico e o status (lib/os/reagendar-server).
  * Quem chama confere a permissão ("ordens › editar") e o painel do técnico antes.
  */
@@ -22,6 +23,7 @@ import { MSG_JA_COMECOU, MSG_LINHA_MUDOU, MSG_OS_FECHADA, conflitosNoHorario, te
 import { semRepetir, textosDosConflitos } from "@/lib/calendario/conflito-visivel-server";
 import { MSG_NAO_E_DO_TECNICO, MSG_SEM_AGENDAMENTO, MSG_SEM_HORARIO, MSG_VISITA_MUDOU } from "@/lib/despacho/regras";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { veiculoAcompanha, veiculoSugerido } from "@/lib/veiculos/sugerido-server";
 
 export interface PedidoMover {
   atividadeId: string;
@@ -146,7 +148,7 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   const res = await prisma.$transaction(async (tx) => {
     await travarVisitaNoDia(tx, ativ.id, executores, dia);
     // Com a visita travada: alguém mudou o técnico ou o dia, ou o técnico começou, entre a leitura e a trava?
-    const agora = await tx.atividadeOs.findUnique({ where: { id: ativ.id }, select: { status: true, dataAgendada: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
+    const agora = await tx.atividadeOs.findUnique({ where: { id: ativ.id }, select: { status: true, dataAgendada: true, tecnicoId: true, equipeId: true, veiculoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
     const deNovo = [agora?.tecnicoId, ...(agora?.tecnicosEquipe ?? []).map((t) => t.tecnicoId)].filter((x): x is string => !!x);
     if (!agora || agora.status !== "AGENDADA" || [...deNovo].sort().join() !== [...atuais].sort().join() || agora.dataAgendada?.getTime() !== ativ.dataAgendada?.getTime()) return { mudou: true as const };
     const outras = await visitasDosTecnicosNoDia(tx, empresaId, executores, limitesDoDia(dia), ativ.id);
@@ -157,7 +159,11 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
     if (conflitos.length && !p.confirmarConflito) return { conflitos };
     if (!semHora || !mesmoDia) await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: semHora } });
     const novos = tecnicos ? await gravarTecnicos(tx, ativ.id, tecnicos, { avisarSaida: p.avisarSaida }) : [];
-    return { conflitos, novos, gravou: true as const };
+    // Só a troca do responsável mexe no veículo: trocar quem acompanha deixa como está
+    const veiculo = tecnicos && tecnicos.responsavel !== agora.tecnicoId
+      ? await veiculoAcompanha(tx, empresaId, agora.veiculoId, { responsavel: agora.tecnicoId, equipeId: agora.equipeId }, await veiculoSugerido(tx, empresaId, tecnicos)) : null;
+    if (veiculo) await tx.atividadeOs.update({ where: { id: ativ.id }, data: { veiculoId: veiculo.para } });
+    return { conflitos, novos, veiculo, gravou: true as const };
   });
   if ("mudou" in res) return falha(409, p.conferirTela ? MSG_LINHA_MUDOU : MSG_VISITA_MUDOU, { codigo: "MUDOU" });
   const conflitos = semRepetir(await textosDosConflitos(empresaId, res.conflitos));
@@ -166,9 +172,10 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   const nome = (id: string | null) => nomes.find((t) => t.id === id)?.nome ?? "sem técnico";
   const detalhes = `Movida para ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a} ${semHora ? "sem hora marcada" : `às ${hora}`} ${p.origem}`
     + (trocaTecnico ? ` (de ${nome(de)} para ${nome(para)})` : "")
-    + (conflitos.length ? `, com conflito confirmado: ${conflitos.join(", ")}` : "");
+    + (conflitos.length ? `, com conflito confirmado: ${conflitos.join(", ")}` : "")
+    + (res.veiculo ? `.${res.veiculo.frase}` : "");
   const mudouHorario = (ativ.semHorario && !semHora) || ativ.dataAgendada?.getTime() !== quando.getTime();
   const acao = trocaTecnico && !mudouHorario ? p.acaoSoTroca : undefined;
-  await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes, novos: res.novos, ...(acao && { acao }) });
+  await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes, novos: res.novos, ...(acao && { acao }), ...(res.veiculo && { mudancas: [res.veiculo.mudanca] }) });
   return { ok: true, visita: { osId: os.id, osNumero: os.numero, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, quando, trocouTecnico: trocaTecnico, semHora } };
 }
