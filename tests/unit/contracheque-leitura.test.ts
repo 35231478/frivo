@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CATEGORIA_CONTRACHEQUE, CATEGORIAS, rotuloCategoria } from "@/lib/colaborador/documentos";
 import { categoriaEnviavel } from "@/lib/documentacao/pacote";
 import { casarContracheque } from "@/lib/folha/contracheque/casar";
-import { MODELOS, problemasDoContracheque, type Contracheque, type Pedaco } from "@/lib/folha/contracheque/leitura";
+import { juntarPalavras, MODELOS, problemasDoContracheque, type Contracheque, type Pedaco } from "@/lib/folha/contracheque/leitura";
 import { pedacosDoPdf, separarPaginas } from "@/lib/folha/contracheque/pdf-server";
 import { jaNoContracheque, resumoDasRubricas, type Rubrica } from "@/lib/folha/contracheque/rubricas";
 import { contrachequesFicticios, pdfSemTexto, type FolhaFicticia } from "../util/contracheque-ficticio";
@@ -66,6 +66,26 @@ describe("a leitura do PDF", () => {
     const [c] = MODELOS[0].ler(soltos);
     expect(c).toMatchObject({ nome: "ANA PRADO DE SOUZA", codigo: "12", liquido: 2781.08, fgts: 259.32, admissao: "2024-02-01", competencia: "2026-10" });
     expect(c.rubricas).toEqual(lidos[0][0].rubricas);
+  });
+
+  it("em letra de largura fixa, com cada palavra num pedaço, o nome sai inteiro e a leitura é a mesma", async () => {
+    const fixa = await contrachequesFicticios(FOLHA, { fixa: true });
+    const pagina = (await pedacosDoPdf(fixa))![0];
+    const ana = pagina.find((p) => p.texto === "ANA")!, prado = pagina.find((p) => p.texto === "PRADO" && Math.abs(p.y - ana.y) < 1)!;
+    expect([ana.altura, ana.largura / 3, prado.x - ana.x - ana.largura].map((v) => Math.round(v * 10) / 10)).toEqual([9, 5.4, 5.4]);
+    expect(pagina.filter((p) => /\s/.test(p.texto.trim()))).toEqual([]);
+    expect(await ler(fixa)).toEqual(lidos);
+    expect(await ler(await contrachequesFicticios(FOLHA, { fixa: true, deitada: true }))).toEqual(lidos);
+  });
+
+  it("a coluna vizinha não gruda: a dois espaços na largura fixa, e na letra comum", () => {
+    const linha = (letra: number, altura: number, ...ps: [string, number][]) => juntarPalavras(ps.map(([texto, x]) => ({ texto, x: x * letra, y: 10, largura: texto.length * letra, altura }))).map((p) => p.texto);
+    // A segunda conta é em letras: "12", dois espaços, o nome, dois espaços, o CBO, dois espaços, o departamento
+    expect(linha(5.4, 9, ["12", 0], ["ANA", 4], ["PRADO", 8], ["725705", 15], ["1", 23])).toEqual(["12", "ANA PRADO", "725705", "1"]);
+    expect(linha(5.4, 9, ["48", 0], ["VALE", 4], ["TRANSPORTE", 9], ["6,00", 20], ["144,00", 25])).toEqual(["48", "VALE TRANSPORTE", "6,00", "144,00"]);
+    expect(linha(4, 8, ["Código", 0], ["Nome", 8], ["do", 12.7], ["Funcionário", 15.4], ["CBO", 28.4])).toEqual(["Código", "Nome do Funcionário", "CBO"]);
+    // A letra larga do vizinho não estica o limite: vale a menor das duas
+    expect(juntarPalavras([{ texto: "GERAL", x: 0, y: 10, largura: 60, altura: 9 }, { texto: "1", x: 67, y: 10, largura: 5.4, altura: 9 }])).toHaveLength(2);
   });
 
   it("a página que não fecha diz por quê", async () => {

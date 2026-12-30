@@ -16,10 +16,14 @@ const soma = (rs: RubricaFicticia[], k: "venc" | "desc") => Math.round(rs.reduce
 const brl = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const LINHA = 11;
 
-function via(page: PDFPage, f: PDFFont, n: PDFFont, topo: number, x0: number, d: FolhaFicticia, p: PessoaFicticia) {
+function via(page: PDFPage, f: PDFFont, n: PDFFont, topo: number, x0: number, d: FolhaFicticia, p: PessoaFicticia, fixa = false) {
   const t = (s: string, x: number, y: number, o: { fonte?: PDFFont; tam?: number; fim?: boolean } = {}) => {
-    const tam = o.tam ?? 8, fonte = o.fonte ?? f;
-    page.drawText(s, { x: x0 + (o.fim ? x - fonte.widthOfTextAtSize(s, tam) : x), y: topo - y, size: tam, font: fonte });
+    const tam = o.tam ?? (fixa ? 9 : 8), fonte = o.fonte ?? f;
+    const inicio = x0 + (o.fim ? x - fonte.widthOfTextAtSize(s, tam) : x);
+    if (!fixa) return page.drawText(s, { x: inicio, y: topo - y, size: tam, font: fonte });
+    // Letra de largura fixa, cada palavra num pedaço e de trás para a frente: o leitor de PDF não junta nada sozinho
+    const letra = fonte.widthOfTextAtSize("A", tam);
+    [...s.matchAll(/\S+/g)].reverse().forEach((m) => page.drawText(m[0], { x: inicio + m.index * letra, y: topo - y, size: tam, font: fonte }));
   };
   const venc = soma(p.rubricas, "venc"), desc = soma(p.rubricas, "desc"), fgts = p.fgts ?? Math.round(venc * 8) / 100;
   // Fora de ordem de propósito: o rodapé antes das rubricas, como sai de muito programa de folha
@@ -46,14 +50,14 @@ function via(page: PDFPage, f: PDFFont, n: PDFFont, topo: number, x0: number, d:
   });
 }
 
-export async function contrachequesFicticios(d: FolhaFicticia, op: { deitada?: boolean; umaVia?: boolean } = {}): Promise<Uint8Array> {
+export async function contrachequesFicticios(d: FolhaFicticia, op: { deitada?: boolean; umaVia?: boolean; /** Largura fixa (altura 9, letra e espaço de 5,4), palavra por palavra */ fixa?: boolean } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const f = await doc.embedFont(StandardFonts.Helvetica), n = await doc.embedFont(StandardFonts.HelveticaBold);
+  const f = await doc.embedFont(op.fixa ? StandardFonts.Courier : StandardFonts.Helvetica), n = await doc.embedFont(op.fixa ? StandardFonts.CourierBold : StandardFonts.HelveticaBold);
   for (const p of d.pessoas) {
     const page = doc.addPage(op.deitada ? [1080, 420] : [595.28, 841.89]);
     const alto = page.getHeight();
-    via(page, f, n, alto - 24, 20, d, p);
-    if (!op.umaVia) (op.deitada ? via(page, f, n, alto - 24, 540, d, p) : via(page, f, n, alto - 24 - 400, 20, d, p));
+    via(page, f, n, alto - 24, 20, d, p, op.fixa);
+    if (!op.umaVia) (op.deitada ? via(page, f, n, alto - 24, 540, d, p, op.fixa) : via(page, f, n, alto - 24 - 400, 20, d, p, op.fixa));
   }
   return doc.save();
 }

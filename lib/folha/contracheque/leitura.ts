@@ -49,6 +49,10 @@ const direita = (p: Pedaco) => p.x + p.largura;
 const meio = (p: Pedaco) => p.x + p.largura / 2;
 const mesmaLinha = (a: Pedaco, b: Pedaco) => Math.abs(a.y - b.y) <= Math.max(a.altura, b.altura) * 0.5;
 
+/** O maior espaço entre duas palavras da mesma frase: 45% da altura ou, na letra de largura fixa, uma letra (com folga). Dois espaços já são outra coluna */
+const letra = (p: Pedaco) => p.largura / p.texto.length;
+const espacoDaFrase = (a: Pedaco, b: Pedaco) => Math.max(Math.max(a.altura, b.altura) * 0.45, Math.min(letra(a), letra(b)) * 1.2);
+
 /** Junta as palavras de uma mesma frase; o valor nunca se junta ao vizinho */
 export function juntarPalavras(pedacos: readonly Pedaco[]): Pedaco[] {
   const ordem = pedacos.filter((p) => p.texto.trim()).map((p) => ({ ...p, texto: p.texto.trim() })).sort((a, b) => a.y - b.y || a.x - b.x);
@@ -61,7 +65,7 @@ export function juntarPalavras(pedacos: readonly Pedaco[]): Pedaco[] {
     const juntos: Pedaco[] = [];
     for (const p of linha.sort((a, b) => a.x - b.x)) {
       const antes = juntos.at(-1);
-      const perto = antes && p.x - direita(antes) <= Math.max(antes.altura, p.altura) * 0.45;
+      const perto = antes && p.x - direita(antes) <= espacoDaFrase(antes, p);
       if (antes && perto && !DINHEIRO.test(p.texto) && !DINHEIRO.test(antes.texto)) {
         antes.texto = `${antes.texto}${p.x - direita(antes) > 0.5 ? " " : ""}${p.texto}`;
         antes.largura = direita(p) - antes.x;
