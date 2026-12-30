@@ -298,7 +298,7 @@ describe("sem sinal e sem permissão", () => {
     // T1 (3): com problema, a faixa volta (uma linha: o rótulo e "Ver", que abre o porquê no Perfil)
     expect(texto($("[data-faixa-localizacao]"))).toBe("Localização bloqueada Ver");
     await clicar($("[data-faixa-localizacao-ver]"));
-    expect(texto($("[data-localizacao-bloqueada]"))).toBe("Localização bloqueada: nada é enviado. Libere a permissão no navegador.");
+    expect(texto($("[data-localizacao-bloqueada]"))).toBe("Localização bloqueada: nada é enviado. Toque no ícone ao lado do endereço: Permissões › Localização › Permitir.");
     expect(texto($("[data-ultima-leitura]"))).toBe("—");
     const { irPara } = await import("@/components/tecnico/contexto");
     await act(async () => { irPara({ ver: "dia" }); });
