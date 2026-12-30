@@ -15,6 +15,7 @@ import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/compon
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { formatarData } from "@/lib/utils";
 import type { SituacaoBanco } from "@/lib/bancos/registro";
+import { proximoPassoItau } from "@/lib/bancos/itau-passos";
 
 const DICA_AMBIENTE = "Em Teste, o Itaú confere cada boleto e não registra nada: o cliente não recebe cobrança. Em Produção, o boleto é registrado de verdade.";
 const DICA_CREDENCIAIS = "O Client ID vem no e-mail de implantação do Itaú; o Client Secret vem na resposta do certificado.";
@@ -75,26 +76,30 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
   const [tokenTemporario, setTokenTemporario] = useState("");
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState("");
+  /** O erro de gerar o certificado aparece junto do botão, no meio da gaveta */
+  const [erroCertificado, setErroCertificado] = useState("");
   const certRef = useRef<HTMLInputElement>(null);
   const chaveRef = useRef<HTMLInputElement>(null);
 
   function aplicar(x: Leitura) {
     setD(x); setAmbiente(x.ambiente); setClientId(x.clientId ?? ""); setAgencia(x.agencia ?? ""); setConta(x.conta ?? ""); setCarteira(x.carteira ?? "");
     setNossoNumero(String(x.nossoNumeroProximo ?? 1));
-    setPixNoBoleto(!!x.pixNoBoleto); setPixChave(x.pixChave ?? ""); setTokenTemporario("");
+    setPixNoBoleto(!!x.pixNoBoleto); setPixChave(x.pixChave ?? "");
     setContaId(x.contaBancariaId ?? ""); setClientSecret(""); setCertificado(""); setChavePrivada(""); setTrocandoSecret(false); setTrocandoCert(false);
   }
   async function carregar() {
     setErroCarga("");
     try {
       const r = await fetch("/api/integracoes/bancos/itau");
-      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar a integração.")); return; }
-      aplicar(await r.json());
-    } catch { setErroCarga("Sem conexão ao carregar a integração."); }
+      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar a integração.")); return null; }
+      const x: Leitura = await r.json();
+      aplicar(x);
+      return x;
+    } catch { setErroCarga("Sem conexão ao carregar a integração."); return null; }
   }
   useEffect(() => {
     if (!aberto) return;
-    setD(null); setErro(""); setTeste(null); setPassos(false);
+    setD(null); setErro(""); setErroCertificado(""); setTokenTemporario(""); setTeste(null); setPassos(false);
     void carregar();
   }, [aberto]);
 
@@ -144,15 +149,16 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
   }
 
   async function gerarCertificado() {
-    setGerando(true); setErro("");
+    setGerando(true); setErro(""); setErroCertificado("");
     try {
       const res = await fetch("/api/integracoes/bancos/itau/certificado", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId, tokenTemporario }) });
-      if (!res.ok) { setErro(await erroDaResposta(res, "O certificado não foi gerado.")); setGerando(false); return; }
+      if (!res.ok) { setErroCertificado(await erroDaResposta(res, "O certificado não foi gerado.")); setGerando(false); return; }
       const r = await res.json().catch(() => ({}));
-      toast(`Certificado gerado e salvo${r?.validoAte ? `, válido até ${formatarData(r.validoAte)}` : ""}. O Client Secret veio junto e também ficou salvo.`, "sucesso");
-      await carregar();
+      setTokenTemporario("");
+      const x = await carregar();
+      toast(`Certificado gerado e salvo${r?.validoAte ? `, válido até ${formatarData(r.validoAte)}` : ""}.${x?.temClientSecret ? " O Client Secret veio junto e também ficou salvo." : ""}`, "sucesso");
       onMudou();
-    } catch { setErro("Sem conexão. Tente de novo."); }
+    } catch { setErroCertificado("Sem conexão. Feche e abra a gaveta para ver se o certificado foi salvo antes de tentar de novo."); }
     setGerando(false);
   }
 
@@ -181,6 +187,7 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
   }
 
   const s = d?.situacaoBanco;
+  const passo = d && podeEditar ? proximoPassoItau(d) : null;
   const rodape = d && podeEditar ? (
     <div className="flex items-center justify-between gap-2 w-full">
       <Button type="button" variant="secondary" loading={testando} disabled={alterado || (s?.codigo === "PENDENTE" && s.motivo !== "Desligado")} onClick={testar} data-testar-itau>
@@ -203,7 +210,7 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
           <div className="space-y-6" data-gaveta-itau>
             <div className="flex items-center justify-between gap-3" data-situacao-banco={s?.codigo}>
               <div className="min-w-0">
-                {s?.motivo && (
+                {s?.motivo && !(passo && s.codigo === "PENDENTE" && s.motivo !== "Desligado") && (
                   <p className={`text-sm flex items-center gap-1 ${s.codigo === "ERRO" ? "text-atrasado-texto" : "text-ink-muted"}`} data-motivo-situacao>
                     {s.motivo}
                   </p>
@@ -219,6 +226,9 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
               </div>
             </div>
 
+            {passo && (
+              <p className="text-sm rounded-lg px-3 py-2 bg-surface-alt text-ink" data-proximo-passo><strong className="font-semibold">Próximo passo:</strong> {passo}</p>
+            )}
             {d.simulado && (
               <p className="text-sm rounded-lg px-3 py-2 bg-previsto-claro text-previsto-texto" data-aviso-simulado>{d.simulado}</p>
             )}
@@ -284,6 +294,7 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
                         Gerar certificado
                       </Button>
                     </div>
+                    {erroCertificado && <p role="alert" className="text-sm bg-atrasado-claro text-atrasado-texto rounded-lg px-3 py-2" data-erro-certificado>{erroCertificado}</p>}
                   </div>
                 )}
                 {(trocandoCert || !(d.temCertificado || d.temChavePrivada)) && (
