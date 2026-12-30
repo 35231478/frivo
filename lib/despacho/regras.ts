@@ -74,3 +74,6 @@ export function condPassouDoHorario(agora: Date): Prisma.AtividadeOsWhereInput {
     dataAgendada: { gte: inicioHojeBR(agora), lt: agora },
   };
 }
+
+/** Remarcar no horário livre: o dia do técnico já está cheio */
+export const MSG_SEM_HORA_LIVRE = "Sem hora livre no dia para a duração da visita.";

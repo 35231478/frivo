@@ -10,7 +10,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /**
  * NOVA OS e ACEITE DA SOLICITAÇÃO — quem executa já tem visita nesse horário? Só avisa (a OS abre do mesmo jeito): a mesma conta do arrastar da
- * Agenda e da Linha do tempo. A visita que a pessoa não vê aparece sem o número (lib/calendario/conflito-visivel-server). `quando`: ISO; `tecnicos`: ids separados por vírgula; `duracao`: minutos (vazio = 60).
+ * Agenda e da Linha do tempo. A visita que a pessoa não vê aparece sem o número (lib/calendario/conflito-visivel-server). `quando`: ISO; `tecnicos`: ids separados por vírgula; `duracao`: minutos (vazio = 60); `exceto`: a visita aberta na gaveta Editar a OS, que não choca com ela mesma.
  */
 export async function GET(req: NextRequest) {
   const guard = await exigirAlgumaPermissao([["ordens", "criar"], ["ordens", "editar"]]);
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   if (!pedidos.length) return NextResponse.json({ conflitos: [] });
   const duracao = Number(sp.get("duracao")) || null;
   const [visitas, tecnicos] = await Promise.all([
-    visitasDosTecnicosNoDia(prisma, empresaId, pedidos, limitesDoDia(chaveDiaBR(quando))),
+    visitasDosTecnicosNoDia(prisma, empresaId, pedidos, limitesDoDia(chaveDiaBR(quando)), sp.get("exceto") || undefined),
     prisma.tecnico.findMany({ where: { empresaId, id: { in: pedidos } }, select: { id: true, nome: true } }),
   ]);
   const p = partesBR(quando);

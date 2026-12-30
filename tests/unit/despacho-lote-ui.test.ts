@@ -155,6 +155,53 @@ describe("o dia do despachante na lista de Atividades", () => {
     expect(pedidos.find((p) => p.url === "/api/atividades/lote")!.corpo).toMatchObject({ acao: "remarcar", dia: "2026-12-14", motivo: "Chuva", avisarClientes: true });
   });
 
+  it("chuva em dia cheio: Usar horários livres manda só as que chocaram e mostra a hora em que cada uma entrou", async () => {
+    await montar();
+    await marcar("a1"); await marcar("a2");
+    await clicar($("[data-lote-remarcar]")); await clicar($("[data-proximo-dia]"));
+    const corpos: any[] = [];
+    const respostas = [
+      [{ id: "a1", rotulo: "OS-0012", ok: true }, { id: "a2", rotulo: "OS-0013", ok: false, conflito: true, motivo: "Conflito de horário: OS-0099 às 10:00." }],
+      [{ id: "a2", rotulo: "OS-0013", ok: true, hora: "16:00" }],
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, o?: RequestInit) => { corpos.push(JSON.parse(String(o?.body))); return new Response(JSON.stringify({ itens: respostas.shift() })); }));
+    await clicar($("[data-confirmar-lote]"));
+    expect(txt($("[data-confirmar-conflito-lote]"))).toBe("Mover mesmo assim");
+    await clicar($("[data-horario-livre-lote]"));
+    expect(corpos[1]).toMatchObject({ ids: ["a2"], horarioLivre: true, confirmarConflito: false });
+    expect(txt($("[data-hora-livre]"))).toBe("Remarcada para 16:00");
+    expect($("[data-horario-livre-lote]")).toBeNull();
+    expect($("[data-confirmar-conflito-lote]")).toBeNull();
+  });
+
+  it("dia cheio: Escolher outro dia volta só com as que sobraram, com o motivo já escrito", async () => {
+    await montar();
+    await marcar("a1"); await marcar("a2");
+    await clicar($("[data-lote-remarcar]")); await clicar($("[data-proximo-dia]"));
+    await act(async () => { const i = $<HTMLInputElement>("[data-motivo-remarcar]")!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(i, "Chuva"); i.dispatchEvent(new Event("input", { bubbles: true })); });
+    const corpos: any[] = [], urls: string[] = [];
+    const respostas = [
+      [{ id: "a1", rotulo: "OS-0012", ok: true, hora: "12:15" }, { id: "a2", rotulo: "OS-0013", ok: false, conflito: true, motivo: "Sem hora livre no dia para a duração da visita." }],
+      [{ id: "a2", rotulo: "OS-0013", ok: true }],
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (u: string, o?: RequestInit) => {
+      urls.push(String(u));
+      if (String(u).startsWith("/api/despacho/proximo-dia")) return new Response(JSON.stringify({ dia: "2026-12-15" }));
+      corpos.push(JSON.parse(String(o?.body))); return new Response(JSON.stringify({ itens: respostas.shift() }));
+    }));
+    await clicar($("[data-confirmar-lote]"));
+    expect($("[data-horario-livre-lote]")).toBeNull();
+    await clicar($("[data-outro-dia-lote]"));
+    expect(urls.at(-1)).toBe("/api/despacho/proximo-dia?depois=2026-12-14");
+    expect(txt($("[role=dialog]"))).toContain("Remarcar 1 visita");
+    await clicar($("[data-proximo-dia]")); await clicar($("[data-confirmar-lote]"));
+    expect(corpos[1]).toMatchObject({ ids: ["a2"], dia: "2026-12-15", motivo: "Chuva" });
+    nav.refresh.mockClear();
+    await clicar($$("[role=dialog] button").find((b) => txt(b) === "Fechar"));
+    expect(nav.refresh, "a primeira leva também mudou a lista").toHaveBeenCalled();
+    expect($("[data-barra-lote-atividades]")).toBeNull();
+  });
+
   it("Passou do horário fica ao lado do Ver hoje, liga o filtro e vira etiqueta", async () => {
     await montar();
     const botao = $("[data-passou-horario]")!;
