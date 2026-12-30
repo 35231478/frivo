@@ -142,11 +142,17 @@ function linha(e: EquipamentoPortal, hoje: string): LinhaPro {
   };
 }
 
-/** No celular: lista compacta (foto, nome, local, situação e a próxima) */
-function Cartoes({ itens, hoje }: { itens: EquipamentoPortal[]; hoje: string }) {
+/**
+ * No celular: lista compacta (foto, nome, local, situação e a próxima). `comLocal`: com mais de um local na lista, o nome do
+ * local vem numa linha própria (a rede com 12 lojas via "Cassete salão" 12 vezes, sem saber de qual loja era cada um).
+ */
+function Cartoes({ itens, hoje, comLocal }: { itens: EquipamentoPortal[]; hoje: string; comLocal: boolean }) {
   return (
     <ul className="divide-y divide-surface-linha" data-cartoes-equipamentos>
-      {itens.map((e) => (
+      {itens.map((e) => {
+        // O local já dito na linha dele não se repete ao lado do tipo
+        const lugar = comLocal ? partesNovas([e.local], [e.setor])[0] : e.setor ?? e.local;
+        return (
         <li key={e.id}>
           <Link href={href(e)} className="flex items-center gap-3 px-4 py-3 active:bg-surface-page" data-equipamento-portal={e.id}>
             <FotoEquipamento src={e.foto} nome={e.nome} tamanho="md" />
@@ -154,12 +160,13 @@ function Cartoes({ itens, hoje }: { itens: EquipamentoPortal[]; hoje: string }) 
               {/* Jornada 20/12: sem nome cadastrado, o nome é "Split Hi-Wall (parede) Gree — 9.000 BTU/h" e no iPhone cortava
                   na capacidade ("Gree — 9...."): os equipamentos de uma escola ficavam todos iguais. Agora quebra em 2 linhas */}
               <p className="text-sm font-medium text-ink line-clamp-2 break-words" data-nome-equipamento>{e.nome}</p>
+              {comLocal && <p className="text-xs font-medium text-ink break-words" data-loja-cartao>{e.local}</p>}
               {/* o local e, ao lado, o tipo em cinza mais claro, sem "·" (padrão visual); o tipo não se repete quando o nome
                   já começa por ele, e a sala não some no corte. Decisão 9: quando o nome é a sala, o aparelho no lugar do tipo */}
               <p className="text-xs break-words" data-local-tipo-cartao>
-                <span className="text-ink-muted">{e.setor ?? e.local}</span>
-                {e.aparelho ? <>{(e.setor ?? e.local) ? " " : null}<span className="text-ink-subtle" data-aparelho-cartao>{e.aparelho}</span></>
-                  : e.tipo && !e.nome.startsWith(e.tipo) && <>{(e.setor ?? e.local) ? " " : null}<span className="text-ink-subtle">{e.tipo}</span></>}
+                <span className="text-ink-muted">{lugar}</span>
+                {e.aparelho ? <>{lugar ? " " : null}<span className="text-ink-subtle" data-aparelho-cartao>{e.aparelho}</span></>
+                  : e.tipo && !e.nome.startsWith(e.tipo) && <>{lugar ? " " : null}<span className="text-ink-subtle">{e.tipo}</span></>}
               </p>
               <div className="mt-1 flex items-start gap-x-3 gap-y-1 flex-wrap">
                 <Situacao e={e} hoje={hoje} tamanho="sm" />
@@ -171,16 +178,17 @@ function Cartoes({ itens, hoje }: { itens: EquipamentoPortal[]; hoje: string }) 
             <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
           </Link>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
 
-function Tabela({ itens, barra, colunas, hoje }: { itens: EquipamentoPortal[]; barra?: React.ReactNode; colunas: ColunaPro[]; hoje: string }) {
+function Tabela({ itens, barra, colunas, hoje, comLocal = false }: { itens: EquipamentoPortal[]; barra?: React.ReactNode; colunas: ColunaPro[]; hoje: string; comLocal?: boolean }) {
   return (
     <TabelaPro
       tela={TELA} preferencia="navegador" colunas={colunas} linhas={itens.map((e) => linha(e, hoje))} barra={barra}
-      cartoes={<Cartoes itens={itens} hoje={hoje} />} atributos={{ "data-tabela-equipamentos-portal": true }}
+      cartoes={<Cartoes itens={itens} hoje={hoje} comLocal={comLocal} />} atributos={{ "data-tabela-equipamentos-portal": true }}
     />
   );
 }
@@ -280,7 +288,7 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
             ))}
           </div>
         ) : (
-          <Tabela itens={filtrados.slice(0, mostrados)} barra={contador} colunas={colunas} hoje={hoje} />
+          <Tabela itens={filtrados.slice(0, mostrados)} barra={contador} colunas={colunas} hoje={hoje} comLocal={opcoes.locais.length > 1 && !local} />
         )}
         <VerMaisLote mostrados={mostrados} total={filtrados.length} tamanho={LOTE} mais={() => filtro.definir("lotes", String(lotes + 1))} className="px-4 py-3 border-t border-surface-border" />
         {filtrando && filtrados.length > 0 && (
