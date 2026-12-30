@@ -164,7 +164,7 @@ describe("Compras: a tabela", () => {
 
   it("a nota sem pedido é compra: Editar, Clonar e Excluir nas Ações, com as da nota; Excluir desfaz o lançamento (633)", async () => {
     const nota = (k: string, d: Record<string, unknown> = {}) => linha(9, { id: k, numero: "", avulsa: true, podeDevolver: true, movimento: "COMPRA", status: "CONCLUIDO", notas: [{ id: k, numero: "8821", serie: "1" }], podeReceber: false, podeEnviar: false, ...d });
-    await montar({ linhas: [nota("nf9"), nota("nf8", { podeDevolver: false, podeAlterar: false, podeDuplicar: false, podeExcluir: false })] });
+    await montar({ regras: [], linhas: [nota("nf9"), nota("nf8", { podeDevolver: false, podeAlterar: false, podeDuplicar: false, podeExcluir: false })] });
     for (const onde of ["[data-linha=nf9]", "[data-cartao=nf9]"]) {
       await clicar($(`${onde} [aria-label="Ações da NF-e 8821-1"]`));
       expect([...document.querySelectorAll("[role=menuitem]")].map((i) => [txt(i), i.getAttribute("href")])).toEqual([
@@ -174,6 +174,12 @@ describe("Compras: a tabela", () => {
       ]);
       await clicar($(`${onde} [aria-label="Ações da NF-e 8821-1"]`));
     }
+    // Sem caixa de marcar (linha 745, como era): a nota só se exclui uma a uma, no Ações
+    expect($("[data-linha=nf9] input[type=checkbox]")).toBeNull();
+    expect($("[data-cartao=nf9] input[type=checkbox]")).toBeNull();
+    const pagina = $("thead input[type=checkbox]") as HTMLInputElement | null;
+    if (pagina && !pagina.disabled) await clicar(pagina);
+    expect(document.body.textContent).toContain("0 registros selecionados");
     await clicar($("[data-linha=nf9] [aria-label='Ações da NF-e 8821-1']"));
     await clicar($("[data-item='excluir']"));
     expect(document.body.textContent).toContain("Excluir NF-e 8821-1?");

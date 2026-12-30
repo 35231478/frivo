@@ -61,7 +61,7 @@ export interface ListaComprasProps {
 export function ListaCompras(props: ListaComprasProps) {
   // Só entra na seleção o que a pessoa pode excluir
   const { linhas, regras, podeCriar } = props;
-  const ids = useMemo(() => [...(podeCriar ? regras.map((r) => `r-${r.id}`) : []), ...linhas.filter((l) => l.podeExcluir).map((l) => l.id)], [linhas, regras, podeCriar]);
+  const ids = useMemo(() => [...(podeCriar ? regras.map((r) => `r-${r.id}`) : []), ...linhas.filter((l) => l.podeExcluir && !l.avulsa).map((l) => l.id)], [linhas, regras, podeCriar]);
   return (
     <ListaUrl chave="compras" paramBusca="q" qAtual={props.q}>
       <SelecaoLinhasProvider idsPagina={ids}><Corpo {...props} /></SelecaoLinhasProvider>
@@ -241,7 +241,7 @@ function Corpo(props: ListaComprasProps) {
     ...linhas.map((l): LinhaPro => ({
       id: l.id, atributos: { "data-linha": l.id }, href: hrefDa(l), titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens, nf: l.notas.map(etiquetaNota).join(", ") },
       celulas: {
-        sel: l.podeExcluir ? <CheckboxSelecao id={l.id} rotulo={l.avulsa ? etiquetaNota(l.notas[0]) : l.numero} /> : null,
+        sel: l.podeExcluir && !l.avulsa ? <CheckboxSelecao id={l.id} rotulo={l.numero} /> : null,
         numero: l.avulsa ? <span className={PLANILHA.apagado}>—</span> : <Link prefetch={false} href={hrefDa(l)} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{l.numero}</Link>,
         data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.data)}</span>,
         previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{l.previsao ? formatarData(l.previsao) : "—"}</span>,
@@ -315,7 +315,7 @@ function Corpo(props: ListaComprasProps) {
             ))}
             {linhas.map((l) => (
               <li key={l.id} className="px-4 py-3 flex items-start gap-2" data-cartao={l.id}>
-                {comSelecao && l.podeExcluir && <CheckboxSelecao id={l.id} rotulo={l.avulsa ? etiquetaNota(l.notas[0]) : l.numero} className="mt-0.5" />}
+                {comSelecao && l.podeExcluir && !l.avulsa && <CheckboxSelecao id={l.id} rotulo={l.numero} className="mt-0.5" />}
                 <Link prefetch={false} href={hrefDa(l)} className="min-w-0 flex-1 space-y-1">
                   <span className="flex items-baseline justify-between gap-2">
                     <span className={cn(PLANILHA.codigo, "text-primary-600")}>{l.avulsa ? etiquetaNota(l.notas[0]) : l.numero}</span>
