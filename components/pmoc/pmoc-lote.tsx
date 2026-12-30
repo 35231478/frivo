@@ -53,7 +53,7 @@ export function LotePmoc() {
   );
 }
 
-function JanelaLotePmoc({ acao, ids, onFechar }: { acao: Acao; ids: string[]; onFechar: (mudou: boolean) => void }) {
+export function JanelaLotePmoc({ acao, ids, onFechar }: { acao: Acao; ids: string[]; onFechar: (mudou: boolean) => void }) {
   const router = useRouter();
   const { pode } = usePermissoes();
   const [planos, setPlanos] = useState<LinhaDoLote[] | null>(null);
