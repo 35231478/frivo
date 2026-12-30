@@ -30,7 +30,7 @@ const schema = z.object({
   data: z.string().refine(diaDoCalendario, "Data inválida. Confira o dia, o mês e o ano."),
   contaBancariaId: z.string().max(60).nullable().default(null),
   pago: z.boolean().default(false),
-  competencia: z.string().refine(competenciaValida, "Competência inválida (use AAAA-MM)."),
+  competencia: z.string().refine(competenciaValida, "Competência inválida. Confira o mês e o ano."),
   meses: z.number().int().min(1, "Desconte em ao menos 1 mês.").max(MAX_MESES_VALE, `Desconte em até ${MAX_MESES_VALE} meses.`).default(1),
 }).strict();
 
