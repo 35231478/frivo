@@ -367,6 +367,16 @@ Etiqueta por foto (OCR); o relatório do cliente aberto pelo link depois de conc
 pendente, sem e-mail nem WhatsApp configurados); "Resumo do relatório desatualizado" e "Lista cortada depois de concluir"
 (reabrir e concluir de novo: no dia simulado a OS não reabriu porque já tinha comissão liberada, como manda a regra).
 
+## Pedir material (30/12)
+
+O atalho fica na área de Materiais, na OS e no equipamento. É a pausa de sempre, com o motivo já marcado: não há regra nova.
+Aparece só quando a pausa é possível (em andamento, sem outra pausa, com permissão de gravar).
+
+**Para o Edione decidir:** pedir material sem pausar a visita. Hoje não existe: todo pedido para a atividade e o relógio
+dela. Seria regra nova, com registro próprio do pedido e aviso próprio ao escritório.
+
+Prints: `docs/varredura/prints/app-tecnico/pedir-material/`.
+
 ## Assumir a visita de um colega (24/12, desligado por padrão)
 
 | Tela | O que faz | Resultado |
@@ -380,13 +390,3 @@ pendente, sem e-mail nem WhatsApp configurados); "Resumo do relatório desatuali
 | Visitas da equipe › título em 390 | "Orçamento/Vistoria" quebrava no meio; o título tem a largura toda e o botão fica embaixo | corrigido |
 
 Prints: `docs/varredura/prints/app-tecnico/assumir-visita/`.
-
-## Pedir material (30/12)
-
-O atalho fica na área de Materiais, na OS e no equipamento. É a pausa de sempre, com o motivo já marcado: não há regra nova.
-Aparece só quando a pausa é possível (em andamento, sem outra pausa, com permissão de gravar).
-
-**Para o Edione decidir:** pedir material sem pausar a visita. Hoje não existe: todo pedido para a atividade e o relógio
-dela. Seria regra nova, com registro próprio do pedido e aviso próprio ao escritório.
-
-Prints: `docs/varredura/prints/app-tecnico/pedir-material/`.
