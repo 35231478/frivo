@@ -273,7 +273,10 @@ function PassoPermissao({ tipo, situacao, aoFalhar }: { tipo: "localizacao" | "c
     } else {
       // Velocidade (g1-09): o módulo da câmera (com o leitor de QR) só carrega aqui, no toque, e não na abertura do app
       const { abrirCamera, causaSemCamera, pararCamera } = await import("@/lib/qr/leitor");
-      try { pararCamera(await abrirCamera()); ok = true; } catch (e) { setMotivo(causaSemCamera(e)); }
+      try { pararCamera(await abrirCamera()); ok = true; } catch (e) {
+        // Negada: o mesmo aviso da localização (o caminho para liberar está logo acima)
+        setMotivo((await permissaoCamera()) === "denied" ? "Câmera não permitida neste celular." : causaSemCamera(e));
+      }
     }
     if (ok) await pa.marcar(tipo === "localizacao" ? { localizacao: Date.now() } : { camera: Date.now() });
     const aviso = avisoDaPermissao(tipo, antes, ok);

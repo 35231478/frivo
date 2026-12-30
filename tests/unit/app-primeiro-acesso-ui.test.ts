@@ -276,6 +276,11 @@ describe("A13 — o guia no Meu dia", () => {
       }
       expect(texto($("[data-como-liberar]"))).toBe("Toque no ícone ao lado do endereço: Permissões › Câmera › Permitir.");
       expect(texto($("[data-permitir=camera]"))).toBe("Tentar de novo");
+      if (estado === "denied") {
+        await clicar($("[data-permitir=camera]"));
+        await ate(() => !!$("[data-motivo-permissao]"), "o aviso");
+        expect(texto($("[data-motivo-permissao]"))).toBe("Câmera não permitida neste celular.");
+      }
       await clicar($("[data-fazer-depois]"));
       await ate(() => passo() === "lgpd", "o passo seguinte");
       act(() => root!.unmount()); root = undefined; caixa.remove();
