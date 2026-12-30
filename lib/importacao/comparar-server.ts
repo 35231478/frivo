@@ -22,7 +22,7 @@ const MODELOS: Partial<Record<EntidadeImportacao, { model: string; delegate: str
   "centros-custo": { model: "CentroCusto", delegate: "centroCusto" },
 };
 /** O que vem em `dados` e não se compara por coluna: presente, a linha muda (o tipo do equipamento) */
-const SEM_COLUNA: Partial<Record<EntidadeImportacao, string[]>> = { equipamentos: ["tipoRef"], "centros-custo": ["reativar"] };
+const SEM_COLUNA: Partial<Record<EntidadeImportacao, string[]>> = { equipamentos: ["tipoRef"], produtos: ["categoriaNova"], "centros-custo": ["reativar"] };
 /** Chaves e campos que a gravação não muda pela planilha */
 const NAO_MUDA: Partial<Record<EntidadeImportacao, string[]>> = { veiculos: ["placa"], "centros-custo": ["nome"] };
 
@@ -66,6 +66,11 @@ export async function compararComOFrivo(entidade: EntidadeImportacao, analise: A
     if (!antes || i.lote.criadoEm > antes) importadoEm.set(i.registroId, i.lote.criadoEm);
   }
 
+  // A categoria do produto se compara pelo id e se mostra pelo nome
+  const categorias = entidade === "produtos" && linhas.some((l) => l.dados!.categoriaProdutoId)
+    ? new Map((await prisma.categoriaProduto.findMany({ where: { empresaId }, select: { id: true, nome: true } })).map((c) => [c.id, c.nome])) : null;
+  const nome = (id: string | null) => (id && categorias?.get(id)) || id;
+
   let mudou = false;
   for (const l of linhas) {
     const a = porId.get(l.existenteId!);
@@ -74,7 +79,8 @@ export async function compararComOFrivo(entidade: EntidadeImportacao, analise: A
     // "Não" em principal só quer dizer que não vira o principal: não é mudança
     const naoVira = entidade === "unidades" && l.dados!.principal === false ? ["principal"] : [];
     const peloNome = l.chave?.startsWith("nome:") || (l.chave?.includes("|") && !l.chave.startsWith("ctmail:")) ? ["nome"] : [];
-    const ds = diferencas(a, l.dados!, [...peloNome, ...naoVira, ...(NAO_MUDA[entidade] ?? [])]);
+    const ds = diferencas(a, l.dados!, [...peloNome, ...naoVira, ...(NAO_MUDA[entidade] ?? [])])
+      .map((d) => (d.campo === "categoriaProdutoId" ? { ...d, antes: nome(d.antes), depois: nome(d.depois) } : d));
     const semColuna = (SEM_COLUNA[entidade] ?? []).some((k) => l.dados![k] !== undefined);
     if (!ds.length && semColuna) continue;
     if (!ds.length) {

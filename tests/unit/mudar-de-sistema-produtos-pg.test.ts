@@ -59,7 +59,7 @@ describe.skipIf(!URL_PG)("produtos e saldo do Conta Azul (PostgreSQL real)", () 
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
   beforeEach(async () => {
-    for (const m of ["movimentacaoEstoque", "produto", "usuario", "empresa"]) await prisma[m].deleteMany({});
+    for (const m of ["importacaoLoteItem", "importacaoLote", "movimentacaoEstoque", "produto", "categoriaProduto", "usuario", "empresa"]) await prisma[m].deleteMany({});
     await prisma.empresa.create({ data: { id: "e1", nome: "Clima", cnpj: "12345678000190", email: "e@x.com" } });
     await prisma.usuario.create({ data: { id: "u1", empresaId: "e1", nome: "Zé", email: "ze@x.com", senha: "x" } });
     sessao.atual = { user: { id: "u1", name: "Zé", email: "ze@x.com", empresaId: "e1", role: "OPERADOR", permissoes: permissoesTotais() } };
@@ -82,5 +82,41 @@ describe.skipIf(!URL_PG)("produtos e saldo do Conta Azul (PostgreSQL real)", () 
     await importar("estoque", "confirmar", SITUACAO);
     expect(await saldos()).toEqual([["PRD-002", null, 7.5], ["500", "7891000315507", 12]]);
     expect((await prisma.movimentacaoEstoque.findMany()).map((m: any) => Number(m.custoUnitario)).sort((a: number, b: number) => a - b)).toEqual([6, 500]);
+  });
+
+  it("produtos com categoria e aplicação: a que não existe é criada uma vez, a inativa fica de fora, e o lote desfaz as duas coisas", async () => {
+    await prisma.categoriaProduto.createMany({ data: [{ id: "c-ele", empresaId: "e1", nome: "Elétrica" }, { id: "c-ant", empresaId: "e1", nome: "Antiga", ativo: false }, { id: "c-e2", empresaId: (await prisma.empresa.create({ data: { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" } })).id, nome: "Fluidos" }] });
+    const t = [["Nome", "Categoria", "Aplicação"], ["Cabo PP", "eletrica", "Material"], ["R-410A", "Fluidos", "Consumo"], ["R-32", "FLUIDOS", ""], ["Gaxeta", "Antiga", "Peça"]];
+    const p = (await importar("produtos", "previa", t)).json.analise;
+    expect([p.resumo.erros, p.colunasIgnoradas]).toEqual([0, []]);
+    expect(p.linhas.map((l: any) => l.avisos ?? [])).toEqual([[], ["categoria “Fluidos” não existe: será criada."], ["categoria “FLUIDOS” não existe: será criada."], ["categoria “Antiga” está inativa e fica de fora. Reative em Estoque › Categorias de produto."]]);
+    const r = (await importar("produtos", "confirmar", t)).json;
+    expect(r.observacoes).toContain("Categoria criada (revise em Estoque › Categorias de produto): Fluidos.");
+    const lista = async () => (await prisma.produto.findMany({ where: { empresaId: "e1" }, orderBy: { nome: "asc" }, include: { categoriaProduto: true } })).map((x: any) => [x.nome, x.categoriaProduto?.nome ?? null, x.categoriaProduto?.empresaId ?? null, x.uso]);
+    expect(await lista()).toEqual([["Cabo PP", "Elétrica", "e1", "MATERIAL"], ["Gaxeta", null, null, "PECA"], ["R-32", "Fluidos", "e1", "MATERIAL"], ["R-410A", "Fluidos", "e1", "MATERIAL"]]);
+    // Trocar a categoria na planilha diz o nome, não o código; igual fica de fora
+    const de = (await importar("produtos", "previa", [["Nome", "Categoria"], ["R-32", "Elétrica"], ["R-410A", "Fluidos"], ["Cabo PP", "Cabos"]])).json.analise.linhas;
+    expect(de.map((l: any) => [l.status, l.muda ?? null])).toEqual([["atualizar", "Muda: categoria (Fluidos → Elétrica)."], ["fora", null], ["atualizar", null]]);
+    // Desfazer apaga os produtos e a categoria que a importação criou; a que já existia fica
+    const { POST } = await import("@/app/api/importacao/lotes/[id]/desfazer/route");
+    expect((await POST(new Request("http://localhost/x", { method: "POST" }), { params: Promise.resolve({ id: r.loteId }) })).status).toBe(200);
+    expect(await lista()).toEqual([]);
+    expect((await prisma.categoriaProduto.findMany({ where: { empresaId: "e1" }, orderBy: { nome: "asc" } })).map((c: any) => c.nome)).toEqual(["Antiga", "Elétrica"]);
+  });
+
+  it("produto contado, ainda sem custo: a planilha com o mesmo saldo traz o custo médio; de novo, não muda", async () => {
+    const { movimentar } = await import("@/lib/estoque/servidor"), { custosMedios } = await import("@/lib/estoque/custo");
+    await importar("produtos", "confirmar", [["Nome", "Unidade"], ["R-410A", "kg"], ["Fita", "un"]]);
+    const [fita, gas] = await prisma.produto.findMany({ orderBy: { nome: "asc" } });
+    await movimentar({ empresaId: "e1", produtoId: gas.id, operacao: "DIFERENCA_CONTAGEM", valor: 32.903, usuarioId: "u1" });
+    await movimentar({ empresaId: "e1", produtoId: fita.id, operacao: "ENTRADA", valor: 10, custoUnitario: 4, usuarioId: "u1" });
+    const t = [["produto", "quantidade", "custo_unitario"], ["R-410A", "32,903", "87,50"], ["Fita", "10", "9,00"]];
+    expect((await importar("estoque", "previa", t)).json.analise.linhas.map((l: any) => l.avisos)).toEqual([["O saldo já é 32,903: entra só o custo médio, R$ 87,50."], ["O saldo já é 10: nada a lançar (o custo só entra junto com uma entrada de quantidade)."]]);
+    const r = (await importar("estoque", "confirmar", t)).json;
+    expect([r.atualizados, r.observacoes]).toEqual([1, ["1 produto já estava com esse saldo: nada foi lançado."]]);
+    expect(await custosMedios("e1", [gas.id, fita.id])).toEqual(new Map([[gas.id, 87.5], [fita.id, 4]]));
+    expect(Number((await prisma.produto.findUnique({ where: { id: gas.id } })).saldo)).toBe(32.903);
+    expect((await importar("estoque", "confirmar", [t[0], ["R-410A", "32,903", "99,00"]])).json).toMatchObject({ atualizados: 0 });
+    expect((await custosMedios("e1", [gas.id])).get(gas.id)).toBe(87.5);
   });
 });

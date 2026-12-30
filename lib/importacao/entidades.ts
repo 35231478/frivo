@@ -918,7 +918,8 @@ const produtos: DefImportacao = {
     // "Estoque" sozinho, na planilha do sistema anterior, é o SALDO (vai na planilha de estoque), não o mínimo
     { chave: "estoque_minimo", titulo: "estoque_minimo", ajuda: "Estoque mínimo (número inteiro)", exemplo: "5", apelidos: ["minimo", "estoque_min", "qtd_minima", "quantidade_minima"] },
     { chave: "estoque_maximo", titulo: "estoque_maximo", ajuda: "Estoque máximo (número inteiro): a sugestão de compra completa até ele. Vazio = não muda.", exemplo: "20", apelidos: ["maximo", "estoque_max", "qtd_maxima", "quantidade_maxima"] },
-    { chave: "uso", titulo: "uso", ajuda: "Material (consumo do serviço; a cobrança segue Configurações › Orçamento) ou Peça (vendida à parte). Vazio: produto novo vira Material; o que já existe não muda.", exemplo: "Material", opcoes: OPCOES_USO_PRODUTO.map((o) => o.rotulo), apelidos: ["tipo_uso", "uso_produto", "classificacao"] },
+    { chave: "uso", titulo: "uso", ajuda: "Material (consumo do serviço; a cobrança segue Configurações › Orçamento) ou Peça (vendida à parte). Vazio: produto novo vira Material; o que já existe não muda.", exemplo: "Material", opcoes: OPCOES_USO_PRODUTO.map((o) => o.rotulo), apelidos: ["tipo_uso", "uso_produto", "classificacao", "aplicacao"] },
+    { chave: "categoria", titulo: "categoria", ajuda: "Categoria de produto (Estoque › Categorias de produto). Se não existir, é criada e aparece no resultado para revisar. Vazio = não muda.", exemplo: "Fluidos refrigerantes", apelidos: ["categoria_do_produto", "categoria_produto", "categoria_de_produto"] },
     // ANOTAÇÕES 02/12 (Estoque): texto livre; vazio = não muda o que já está no cadastro
     { chave: "local_estoque", titulo: "local_estoque", ajuda: "Onde o produto fica guardado (ex.: Almoxarifado · prateleira B3). Vazio = não muda.", exemplo: "Almoxarifado · prateleira B3", apelidos: ["local", "local_no_estoque", "localizacao", "localizacao_estoque", "endereco_estoque"] },
     { chave: "codigo_origem", titulo: "codigo_origem", ajuda: "O código do produto no sistema anterior (ex.: o Cód. Field), só para consulta e busca. Não é o código do Frivo. Vazio = não muda.", exemplo: "004512", apelidos: ["cod_origem", "cod_field", "codigo_field", "codigo_externo", "cod_externo", "codigo_sistema_anterior", "codigo_antigo", "cod_antigo"] },
@@ -934,7 +935,7 @@ const produtos: DefImportacao = {
   }],
   exportar: (p, refs) => ({
     codigo: txt(p.codigo), sku: txt(p.sku), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(refs.unidade ?? UNIDADES_PRODUTO, p.unidade),
-    valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), estoque_maximo: num(p.estoqueMaximo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso),
+    valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), estoque_maximo: num(p.estoqueMaximo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso), categoria: nomeLigado(p.categoriaProduto),
     local_estoque: txt(p.localEstoque), codigo_origem: txt(p.codigoOrigem),
     ncm: txt(formatarNcm(p.ncm as string | null)), cest: txt(formatarCest(p.cest as string | null)), origem: txt(p.origemMercadoria),
     unidade_tributavel: txt(p.unidadeTributavel), ean: txt(p.gtin), id_sistema: txt(p.id),
@@ -961,6 +962,15 @@ const produtos: DefImportacao = {
     if (typeof estoque === "number" && typeof maximo === "number" && maximo < estoque) erros.push("estoque_maximo: precisa ser igual ou maior que o estoque_minimo.");
     const uso = opcao(v.uso, OPCOES_USO_PRODUTO, "uso");
     if (uso.erro) erros.push(uso.erro);
+    // Categoria: uma ativa da empresa; a que não existe é CRIADA na gravação (como o cargo do colaborador); a inativa não volta
+    const nomeCategoria = livre(v.categoria);
+    const categoria = opcao(v.categoria, ctx.refs.categoriaProduto ?? [], "categoria");
+    let categoriaNova: string | undefined;
+    if (categoria.erro && nomeCategoria) {
+      if (ctx.mapas?.categoriasInativas?.has(chaveNome(nomeCategoria))) avisos.push(`categoria “${nomeCategoria}” está inativa e fica de fora. Reative em Estoque › Categorias de produto.`);
+      else if (nomeCategoria.length > 100) erros.push("categoria: no máximo 100 letras.");
+      else { categoriaNova = nomeCategoria; avisos.push(`categoria “${nomeCategoria}” não existe: será criada.`); }
+    }
     const mercadoria = lerOrigemMercadoria(v.origem);
     if (mercadoria.erro) erros.push(mercadoria.erro);
     // O código de origem também acha o produto na 2ª importação da mesma planilha (antes do nome)
@@ -978,12 +988,12 @@ const produtos: DefImportacao = {
     const ean = normalizarGtin(texto(v.ean));
     if (ean.erro) avisos.push(`ean: “${texto(v.ean)}” não é um código de barras válido e fica de fora.`);
     const r = validarPeloCadastro(CADASTROS.produtos, {
-      nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, estoqueMaximo: maximo, uso: uso.valor,
+      nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, estoqueMaximo: maximo, uso: uso.valor, categoriaProdutoId: categoria.valor,
       sku: texto(v.sku), localEstoque: texto(v.local_estoque), codigoOrigem: origem,
       ncm: texto(v.ncm), cest: texto(v.cest), origemMercadoria: mercadoria.valor, unidadeTributavel: texto(v.unidade_tributavel), gtin: ean.valor ?? undefined,
     }, erros, rotulo, chaves, ctx);
     if (inativoNaOrigem(v) && !chaves.some((k) => ctx.existentes.has(k))) avisos.push(AVISO_INATIVO);
-    return r.ok && avisos.length ? { ...r, avisos } : r;
+    return r.ok ? { ...r, ...(avisos.length && { avisos }), ...(categoriaNova && { dados: { ...r.dados, categoriaNova } }) } : r;
   },
 };
 
@@ -1000,7 +1010,7 @@ const estoque: DefImportacao = {
     // Nem código nem nome são obrigatórios sozinhos: a planilha de outro sistema pode trazer só um dos dois (a linha exige um)
     { chave: "produto", titulo: "produto", ajuda: "Nome do produto, como está cadastrado (obrigatório quando não há código)", exemplo: "Fluido R410A cilindro 11 kg", apelidos: ["nome", "nome_produto", "descricao", "item", "nome_do_produto", "descricao_do_produto"] },
     { chave: "quantidade", titulo: "quantidade", obrig: true, ajuda: "Saldo contado, na unidade do produto (ex.: 3 ou 2,5). É o saldo FINAL, não o que entra.", exemplo: "3", apelidos: ["saldo", "qtd", "qtde", "estoque", "quantidade_em_estoque", "saldo_atual", "estoque_disponivel", "estoque_atual", "saldo_em_estoque"] },
-    { chave: "custo_unitario", tipo: "valor", titulo: "custo_unitario", ajuda: "Opcional: custo de compra por unidade, em R$. Entra como o último custo do produto (alimenta custo e margem do orçamento).", exemplo: "389,90", apelidos: ["custo", "custo_unit", "preco_custo", "valor_custo", "custo_medio", "custo_medio_r", "custo_r", "valor_de_custo"], restrita: veCusto },
+    { chave: "custo_unitario", tipo: "valor", titulo: "custo_unitario", ajuda: "Opcional: custo de compra por unidade, em R$. Entra com a quantidade que sobe. No produto ainda sem custo, entra mesmo com o saldo igual.", exemplo: "389,90", apelidos: ["custo", "custo_unit", "preco_custo", "valor_custo", "custo_medio", "custo_medio_r", "custo_r", "valor_de_custo"], restrita: veCusto },
     COLUNA_ID,
   ],
   // As planilhas de produtos e de estoque do sistema anterior trazem o saldo e o "Código (SKU)" ou "Código do produto", que
@@ -1057,8 +1067,10 @@ const estoque: DefImportacao = {
     const quantidade = arred(qtd!);
     if (produtoId) {
       const atual = Number(ctx.mapas?.saldos?.get(produtoId) ?? 0);
-      if (quantidade === atual) avisos.push(`O saldo já é ${fmtQtd(atual)}: nada a lançar${custo !== undefined ? " (o custo só entra junto com uma entrada de quantidade)" : ""}.`);
-      else if (quantidade < atual) avisos.push(`O saldo cai de ${fmtQtd(atual)} para ${fmtQtd(quantidade)} (ajuste de inventário)${custo !== undefined ? "; numa baixa o custo não entra" : ""}.`);
+      const soCusto = custo !== undefined && quantidade > 0 && !ctx.mapas?.comCusto?.has(produtoId) ? `R$ ${custo.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}` : "";
+      if (quantidade === atual && soCusto) avisos.push(`O saldo já é ${fmtQtd(atual)}: entra só o custo médio, ${soCusto}.`);
+      else if (quantidade === atual) avisos.push(`O saldo já é ${fmtQtd(atual)}: nada a lançar${custo !== undefined ? " (o custo só entra junto com uma entrada de quantidade)" : ""}.`);
+      else if (quantidade < atual) avisos.push(`O saldo cai de ${fmtQtd(atual)} para ${fmtQtd(quantidade)} (ajuste de inventário)${soCusto ? `. O custo médio passa a ${soCusto}` : custo !== undefined ? "; numa baixa o custo não entra" : ""}.`);
       else if (ctx.mapas?.comMovimento?.has(produtoId)) avisos.push(`Este produto já tem movimentações: entra só a diferença (+${fmtQtd(arred(quantidade - atual))}).`);
     }
     return { ok: true, rotulo, chaves, avisos, dados: { quantidade, custoUnitario: custo } };
