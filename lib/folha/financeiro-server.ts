@@ -22,7 +22,7 @@ import {
   BENEFICIOS, configPadrao, lerConfig, linhaSigilosa, montarPrevia, MSG_FOLHA_MUDOU, MSG_NADA_MARCADO, msgJaLancada, rateioDaConta,
   type ConfigFolha, type ContaDaFolha, type ContaManual, type FotoDoColaborador, type JaLancada, type LancadoDaFolha, type LinhaDaFolha, type PreviaDaFolha,
 } from "@/lib/folha/financeiro";
-import { fecharMesEm, fotoDoMesAberto, garantirModelosPadrao, travarMesDaFolha } from "@/lib/folha/server";
+import { fecharMesEm, fotoDoMesAberto, garantirModelosPadrao, travarMesDaFolha, type ContrachequesDoMes } from "@/lib/folha/server";
 import { travarVales, valesAte } from "@/lib/folha/vales-server";
 import { categoriaParaGravar, centroCustoParaGravar, ErroRefEmpresa, fornecedorParaGravar } from "@/lib/ref-empresa";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
@@ -85,7 +85,7 @@ async function lerFotos(empresaId: string, fs: readonly FotoGravada[], db: Db): 
   type Detalhe = {
     encargos?: { nome: string; valor: number }[]; lancamentos?: { horasExtras?: number; bonus?: number };
     adicional?: number; horasExtras?: number; beneficios?: FotoDoColaborador["beneficios"]; demitidoNoMes?: boolean; admitidoEm?: string;
-    fixos?: FotoDoColaborador["fixos"]; diretos?: string[];
+    fixos?: FotoDoColaborador["fixos"]; diretos?: string[]; contracheque?: FotoDoColaborador["contracheque"];
   };
   const antigas = fs.filter((f) => !(f.detalhe as Detalhe | null)?.beneficios && num(f.beneficios) > 0).map((f) => f.colaboradorId);
   const cadastro = new Map((antigas.length
@@ -104,7 +104,7 @@ async function lerFotos(empresaId: string, fs: readonly FotoGravada[], db: Db): 
       encargos: (d.encargos ?? []).map((e) => ({ nome: e.nome, valor: num(e.valor) })),
       beneficios: d.beneficios ?? (mesma ? hoje : { vt: 0, va: 0, plano: 0, outros: num(f.beneficios) }),
       custoTotal: num(f.custoTotal), ...(d.demitidoNoMes && { demitido: true }), ...(d.admitidoEm && { admitidoEm: d.admitidoEm }),
-      ...(fixos.length && { fixos }), ...(diretos.length && { diretos }),
+      ...(fixos.length && { fixos }), ...(diretos.length && { diretos }), ...(d.contracheque && { contracheque: d.contracheque }),
     };
   });
 }
@@ -152,13 +152,16 @@ export interface TelaDaFolha {
 /** A prévia do mês: fechado, pela foto dele; aberto, pela folha de agora, com a mesma conta da foto */
 export const previaDaFolha = async (empresaId: string, competencia: string): Promise<TelaDaFolha> => (await lerPrevia(empresaId, competencia)).tela;
 
-/** A prévia e do que ela saiu: a foto de cada pessoa, a folha de agora (só no mês aberto) e os vales */
-export async function lerPrevia(empresaId: string, competencia: string) {
+/**
+ * A prévia e do que ela saiu: a foto de cada pessoa, a folha de agora (só no mês aberto) e os vales. `contracheques`: os da
+ * prévia da importação, no lugar dos gravados
+ */
+export async function lerPrevia(empresaId: string, competencia: string, contracheques?: ContrachequesDoMes) {
   const [gravadas, { config, gravada }, lancadas, manuais, vales, mes] = await Promise.all([
     fotosDaFolha(empresaId, competencia), configDaFolha(empresaId), jaLancadas(empresaId, competencia), contasAMao(empresaId, competencia),
     valesAte(empresaId, competencia), situacaoDoMesDaEmpresa(empresaId, competencia),
   ]);
-  const aberto = gravadas.length ? null : await fotoDoMesAberto(empresaId, competencia);
+  const aberto = gravadas.length ? null : await fotoDoMesAberto(empresaId, competencia, contracheques);
   const fotos = aberto ? await lerFotos(empresaId, aberto.fotos, prisma) : gravadas;
   const ids = Object.values(config.itens).flatMap((i) => (i.fornecedorId ? [i.fornecedorId] : []));
   const fornecedores = new Map((ids.length ? await prisma.fornecedor.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } }) : []).map((f) => [f.id, f.nome]));

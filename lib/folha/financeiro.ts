@@ -8,6 +8,8 @@
  *  - por benefício, uma conta da empresa (vale-transporte, vale-alimentação, plano de saúde e outros), pago no cartão; pago
  *    direto ao colaborador, uma conta para cada um;
  *  - o vale do colaborador (lib/folha/vales) sai do valor a pagar do salário, e não do valor da folha;
+ *  - com o contracheque do contador, o valor da pessoa é o líquido dele mais os itens que ele não conhece; a guia do FGTS
+ *    usa o FGTS do mês do arquivo, e o INSS descontado do colaborador soma na guia do INSS;
  *  - as provisões de 13º e de férias são só informação: a conta nasce quando o 13º e as férias são pagos.
  *
  * A soma fecha: contas + só informação = custo da folha.
@@ -19,6 +21,7 @@ import type { Regime } from "@/lib/folha/calculo";
 import { proporcionalDaAdmissao } from "@/lib/folha/quem-entra";
 import { normalizarRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ehProLabore } from "@/lib/folha/itens-fixos";
+import { jaNoContracheque, resumoDasRubricas, type Rubrica } from "@/lib/folha/contracheque/rubricas";
 import { descontarVales, somaDosVales, valesGerados, type ValeNoMes, type ValeVivo } from "@/lib/folha/vales";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
@@ -206,7 +209,11 @@ export interface FotoDoColaborador {
   fixos?: ItemFixoDaFoto[];
   /** Os benefícios pagos direto à pessoa; os outros vão no cartão */
   diretos?: Beneficio[];
+  /** O contracheque do contador: com ele, o líquido e as guias da pessoa são os dele */
+  contracheque?: ContrachequeDaFoto;
 }
+/** O que o contador calculou para a pessoa no mês (lib/folha/contracheques-server.ts) */
+export interface ContrachequeDaFoto { id: string; vencimentos: number; descontos: number; liquido: number; fgts: number | null; rubricas: Rubrica[] }
 export interface ItemFixoDaFoto { nome: string; valor: number; categoriaId: string | null }
 
 /* ───────── A prévia ───────── */
@@ -249,6 +256,8 @@ export interface LinhaDaFolha {
   manuais: ContaDaFolha[];
   /** Contas de férias da pessoa no mesmo mês: a folha traz o mês inteiro, e os dias de férias já estão nelas */
   ferias?: ContaDaFolha[];
+  /** Com contracheque: o líquido do contador e o adiantamento que ele já descontou (o `vale` não sai de novo do valor) */
+  contracheque?: { liquido: number; adiantamento: number };
 }
 export interface InformacaoDaFolha { nome: string; valor: number; motivo: string }
 export interface TotaisDaFolha { custo: number; contas: number; informacao: number; diferenca: number }
@@ -265,7 +274,15 @@ const ehFerias = (m: ContaManual) => /^ferias\b/.test(chaveCategoria(m.categoria
 
 export const MOTIVO_PROVISAO = "Provisão: a conta é criada no pagamento.";
 export const MOTIVO_DESLIGADO = "Não vira conta, pela configuração.";
+export const MOTIVO_RETIDO = "Descontado no contracheque: a conta é paga à parte.";
 export const MOTIVO_DESCONTO = "Descontos acima da remuneração: sem valor a pagar.";
+
+/* ───────── O contracheque do contador ───────── */
+
+/** Os itens do Frivo que o contracheque não traz: somam ao líquido. Sem contracheque, todos */
+export const itensForaDoContracheque = <T extends { nome: string }>(itens: readonly T[], c: ContrachequeDaFoto | undefined): T[] => (c ? itens.filter((i) => !jaNoContracheque(i.nome, c.rubricas)) : [...itens]);
+const NOMES_DO_BONUS = ["Bônus", "Bonificação", "Gratificação"];
+export const bonusDaFoto = (f: FotoDoColaborador) => (f.contracheque && NOMES_DO_BONUS.some((n) => jaNoContracheque(n, f.contracheque!.rubricas)) ? 0 : f.bonus);
 
 export function montarPrevia(p: {
   competencia: string; fotos: readonly FotoDoColaborador[]; config: ConfigFolha;
@@ -290,16 +307,18 @@ export function montarPrevia(p: {
   };
 
   const soConta = ({ tecnicoId: _t, categoriaId: _c, categoria: _n, ...m }: ContaManual): ContaDaFolha => m;
-  const incluir = (item: ItemFolha, x: { chave: string; valor: number; colaborador?: FotoDoColaborador; pessoas: number; demitidos: number; horasExtras?: number; bonus?: number; fixos?: ItemFixoDaFoto[]; categoriaId?: string | null; /** No lugar de "Salário" */ nome?: string; vales?: ValeVivo[]; manuais: ContaManual[]; ferias?: ContaManual[] }) => {
+  const incluir = (item: ItemFolha, x: { chave: string; valor: number; colaborador?: FotoDoColaborador; pessoas: number; demitidos: number; horasExtras?: number; bonus?: number; fixos?: ItemFixoDaFoto[]; categoriaId?: string | null; /** No lugar de "Salário" */ nome?: string; vales?: ValeVivo[]; manuais: ContaManual[]; ferias?: ContaManual[]; contracheque?: LinhaDaFolha["contracheque"]; /** Vira conta mesmo com o item desligado */ sempre?: boolean }) => {
     const d = DEFINICAO[item], c = config.itens[item], ja = lancadas.get(x.chave) ?? (x.colaborador && d.grupo === "PESSOAS" ? daPessoa.get(x.colaborador.colaboradorId) : undefined);
     // O item desligado depois de lançado continua à vista com a conta dele
-    if (!c.conta && !ja) { informar(d.rotulo, x.valor, MOTIVO_DESLIGADO); return; }
+    if (!c.conta && !ja && !x.sempre) { informar(d.rotulo, x.valor, MOTIVO_DESLIGADO); return; }
     if (!cent(x.valor) && !ja) return;
-    const admissao = item === "SALARIO" && x.colaborador?.admitidoEm ? proporcionalDaAdmissao(x.colaborador.base, x.colaborador.admitidoEm) : null;
+    const admissao = item === "SALARIO" && !x.contracheque && x.colaborador?.admitidoEm ? proporcionalDaAdmissao(x.colaborador.base, x.colaborador.admitidoEm) : null;
     const jaPorFora = ja ? 0 : x.manuais.reduce((s, m) => s + cent(m.valor), 0);
     // Já gerada: o vale é o que foi descontado nela. A gerar: o que está previsto e cabe no valor a pagar
     const falta = Math.max(0, cent(x.valor) - jaPorFora);
-    const vales = ja ? valesGerados(x.vales ?? [], competencia) : descontarVales(x.vales ?? [], competencia, reais(falta));
+    // O contador já descontou: o adiantamento do Frivo é dado como descontado até o valor dele, sem sair de novo do líquido
+    const doContador = cent(x.contracheque?.adiantamento);
+    const vales = ja ? valesGerados(x.vales ?? [], competencia) : descontarVales(x.vales ?? [], competencia, reais(doContador || falta));
     const vale = somaDosVales(vales);
     linhas.push({
       chave: x.chave, item, grupo: d.grupo, colaboradorId: x.colaborador?.colaboradorId ?? null,
@@ -308,28 +327,35 @@ export function montarPrevia(p: {
       descricao: `${x.nome ?? (d.grupo === "PESSOAS" && item !== "SALARIO" ? "Remuneração" : d.rotulo)} de ${mes}`,
       categoriaId: x.categoriaId ?? c.categoriaId, centroCustoId: c.centroCustoId,
       competencia: ultimoDia, vencimento: vencimentoDoItem(competencia, c.vencimento),
-      valorFolha: x.valor, valor: reais(Math.max(0, falta - cent(vale))), vale, vales,
+      valorFolha: x.valor, valor: reais(Math.max(0, falta - (doContador ? 0 : cent(vale)))), vale, vales,
       horasExtras: x.horasExtras ?? 0, bonus: x.bonus ?? 0, fixos: x.fixos ?? [], pessoas: x.pessoas, demitidos: x.demitidos, ...(admissao && x.colaborador && { admissao: { em: x.colaborador.admitidoEm!, ...admissao } }),
       lancada: ja?.conta ?? null, valorAntes: ja && cent(ja.valorFolha) !== cent(x.valor) ? ja.valorFolha : null,
       manuais: ja ? [] : x.manuais.map(soConta),
-      ...(!ja && x.ferias?.length && { ferias: x.ferias.map(soConta) }),
+      ...(!ja && x.ferias?.length && { ferias: x.ferias.map(soConta) }), ...(x.contracheque && { contracheque: x.contracheque }),
     });
   };
 
   /* Uma conta por colaborador: remuneração menos descontos */
   const deFolha = new Set([config.categoriaHoraExtraId, config.categoriaBonusId, ...(["SALARIO", "AUTONOMO", "PJ"] as const).map((i) => config.itens[i].categoriaId)]);
+  const remuneracao = new Map<string, number>();
   for (const f of [...p.fotos].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))) {
     const item = itemDoRegime(f.regime);
-    const fixos = (f.fixos ?? []).filter((x) => cent(x.valor) > 0);
-    const doSalario = cent(f.base) + cent(f.adicional) + cent(f.horasExtras) + cent(f.bonus);
-    const bruto = doSalario + fixos.reduce((s, x) => s + cent(x.valor), 0) - cent(f.descontos);
+    const cc = f.contracheque, resumo = cc && resumoDasRubricas(cc.rubricas);
+    const todos = (f.fixos ?? []).filter((x) => cent(x.valor) > 0), fixos = itensForaDoContracheque(todos, cc);
+    const horasExtras = resumo ? resumo.extras : f.horasExtras, bonus = bonusDaFoto(f);
+    // Com contracheque, o líquido do contador no lugar da conta do Frivo; os itens que ele não conhece somam
+    const doSalario = cc ? cent(cc.liquido) + cent(bonus) : cent(f.base) + cent(f.adicional) + cent(f.horasExtras) + cent(f.bonus);
+    const bruto = doSalario + fixos.reduce((s, x) => s + cent(x.valor), 0) - (cc ? 0 : cent(f.descontos));
     // Só itens fixos de uma categoria (o pró-labore do sócio): a conta inteira é dela
-    const soDeles = !doSalario && fixos.length && fixos.every((x) => x.categoriaId === fixos[0].categoriaId) ? fixos[0].categoriaId : null;
+    const proLabore = resumo?.soProLabore && !fixos.length ? todos.find((x) => ehProLabore(x.nome)) : undefined;
+    const soDeles = proLabore ? proLabore.categoriaId : !doSalario && fixos.length && fixos.every((x) => x.categoriaId === fixos[0].categoriaId) ? fixos[0].categoriaId : null;
+    remuneracao.set(f.colaboradorId, Math.max(0, bruto));
     if (bruto < 0) informar("Descontos", reais(bruto), MOTIVO_DESCONTO);
     incluir(item, {
-      chave: `${item}:${f.colaboradorId}`, valor: reais(Math.max(0, bruto)), colaborador: f, pessoas: 1, demitidos: f.demitido ? 1 : 0, horasExtras: f.horasExtras, bonus: f.bonus, fixos, categoriaId: soDeles, nome: !doSalario && fixos.length === 1 ? fixos[0].nome : undefined,
+      chave: `${item}:${f.colaboradorId}`, valor: reais(Math.max(0, bruto)), colaborador: f, pessoas: 1, demitidos: f.demitido ? 1 : 0, horasExtras, bonus, fixos, categoriaId: soDeles, nome: proLabore?.nome ?? (!doSalario && fixos.length === 1 ? fixos[0].nome : undefined),
+      ...(cc && { contracheque: { liquido: cc.liquido, adiantamento: resumo!.adiantamento } }),
       vales: (p.vales ?? []).filter((v) => v.colaboradorId === f.colaboradorId),
-      manuais: manuais.filter((m) => m.tecnicoId === f.colaboradorId && (!m.categoriaId || deFolha.has(m.categoriaId) || ehAdiantamento(m))),
+      manuais: manuais.filter((m) => m.tecnicoId === f.colaboradorId && (resumo?.adiantamento && ehAdiantamento(m) ? false : !m.categoriaId || deFolha.has(m.categoriaId) || ehAdiantamento(m))),
       ferias: manuais.filter((m) => m.tecnicoId === f.colaboradorId && !!m.categoriaId && !deFolha.has(m.categoriaId) && ehFerias(m)),
     });
   }
@@ -351,19 +377,33 @@ export function montarPrevia(p: {
 
   /* As guias e os benefícios: uma conta da empresa por item */
   const demitidos = new Set(p.fotos.filter((f) => f.demitido).map((f) => f.colaboradorId));
-  const conjunto = (item: ItemFolha, partes: { pessoa: string; valor: number }[]) => {
+  const conjunto = (item: ItemFolha, partes: { pessoa: string; valor: number }[], sempre = false) => {
     const com = partes.filter((x) => cent(x.valor) > 0);
     const cat = config.itens[item].categoriaId;
     // Dois itens na mesma categoria: a conta à mão entra só no primeiro, para não descontar duas vezes
-    const dona = ITENS_FOLHA.find((i) => DEFINICAO[i].grupo !== "PESSOAS" && config.itens[i].conta && config.itens[i].categoriaId === cat);
+    const dona = ITENS_FOLHA.find((i) => DEFINICAO[i].grupo !== "PESSOAS" && (config.itens[i].conta || (sempre && i === item)) && config.itens[i].categoriaId === cat);
     incluir(item, {
+      sempre,
       chave: item, valor: soma(com.map((x) => x.valor)), pessoas: new Set(com.map((x) => x.pessoa)).size,
       demitidos: new Set(com.map((x) => x.pessoa).filter((id) => demitidos.has(id))).size,
       manuais: cat && dona === item ? manuais.filter((m) => !m.tecnicoId && m.categoriaId === cat) : [],
     });
   };
-  const encargos = p.fotos.flatMap((f) => f.encargos.map((e) => ({ pessoa: f.colaboradorId, nome: e.nome, valor: e.valor, destino: destinoDoEncargo(e.nome, config) })));
-  for (const item of ["FGTS", "INSS", "OUTROS_ENCARGOS"] as const) conjunto(item, encargos.filter((e) => e.destino === item));
+  const encargos = p.fotos.flatMap((f) => {
+    const doFrivo = f.encargos.map((e) => ({ pessoa: f.colaboradorId, nome: e.nome, valor: e.valor, destino: destinoDoEncargo(e.nome, config) }));
+    // Com contracheque, o FGTS do mês é o do contador
+    return f.contracheque?.fgts == null ? doFrivo : [...doFrivo.filter((e) => e.destino !== "FGTS"), { pessoa: f.colaboradorId, nome: "FGTS", valor: f.contracheque.fgts, destino: "FGTS" as const }];
+  });
+  // O INSS descontado do colaborador é pago na guia, junto do patronal. No Simples o patronal não vira conta, e ele vira
+  const comContracheque = p.fotos.flatMap((f) => (f.contracheque ? [{ pessoa: f.colaboradorId, ...resumoDasRubricas(f.contracheque.rubricas) }] : []));
+  const descontado = comContracheque.filter((c) => cent(c.inss) > 0).map((c) => ({ pessoa: c.pessoa, nome: "INSS descontado", valor: c.inss }));
+  for (const item of ["FGTS", "INSS", "OUTROS_ENCARGOS"] as const) {
+    const dele = encargos.filter((e) => e.destino === item);
+    if (item !== "INSS" || !descontado.length) conjunto(item, dele);
+    else if (config.itens.INSS.conta) conjunto(item, [...dele, ...descontado]);
+    else { informar(DEFINICAO.INSS.rotulo, soma(dele.map((e) => e.valor)), MOTIVO_DESLIGADO); conjunto(item, descontado, true); }
+  }
+  for (const c of comContracheque) for (const r of c.retidos) informar(r.nome, r.valor, MOTIVO_RETIDO);
   for (const e of encargos) if (e.destino === "PROVISAO") informar(e.nome, e.valor, MOTIVO_PROVISAO);
   for (const item of BENEFICIOS) {
     const campo = CAMPO_BENEFICIO[item], cat = config.itens[item].categoriaId;
@@ -379,14 +419,19 @@ export function montarPrevia(p: {
   }
 
   const lista = [...informacoes.values()];
-  const custo = soma(p.fotos.map((f) => f.custoTotal)), contas = soma(linhas.map((l) => l.valorFolha)), informacao = soma(lista.map((i) => i.valor));
+  // Com contracheque, o custo é o que se paga: o líquido e os extras, o que foi descontado para as guias, os encargos e os benefícios
+  const doContador = new Map(comContracheque.map((c) => [c.pessoa, soma([c.inss, ...c.retidos.map((r) => r.valor)])]));
+  const custoDe = (f: FotoDoColaborador) => (!f.contracheque ? f.custoTotal : soma([
+    reais(remuneracao.get(f.colaboradorId) ?? 0), doContador.get(f.colaboradorId) ?? 0, ...encargos.filter((e) => e.pessoa === f.colaboradorId).map((e) => e.valor), ...BENEFICIOS.map((b) => f.beneficios[CAMPO_BENEFICIO[b]]),
+  ]));
+  const custo = soma(p.fotos.map(custoDe)), contas = soma(linhas.map((l) => l.valorFolha)), informacao = soma(lista.map((i) => i.valor));
   return { competencia, linhas, informacoes: lista, totais: { custo, contas, informacao, diferenca: soma([custo, -contas, -informacao]) } };
 }
 
 /** Pode nascer: a que já foi lançada, não */
 export const podeLancar = (l: LinhaDaFolha) => !l.lancada;
-/** Há salário de CLT na prévia? O INSS e o IRRF dele não são calculados, e a tela avisa. Só pró-labore não é CLT. */
-export const temSalarioClt = (linhas: readonly LinhaDaFolha[]) => linhas.some((l) => l.item === "SALARIO"
+/** Há salário de CLT sem contracheque na prévia? O INSS e o IRRF dele não são calculados, e a tela avisa. Só pró-labore não é CLT. */
+export const temSalarioClt = (linhas: readonly LinhaDaFolha[]) => linhas.some((l) => l.item === "SALARIO" && !l.contracheque
   && cent(l.valorFolha) > l.fixos.filter((x) => ehProLabore(x.nome)).reduce((s, x) => s + cent(x.valor), 0));
 /**
  * Vem marcada: a que tem valor e nenhuma conta à mão. Com conta à mão, a pessoa decide se lança a diferença. O salário de
