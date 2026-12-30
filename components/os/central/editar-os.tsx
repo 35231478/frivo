@@ -20,6 +20,7 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import type { ErrosDeCampo } from "@/lib/forms/erros";
 import { InputData, isoParaBr } from "@/components/ui/input-data";
 import { CamposAgendamento } from "@/components/os/campos-agendamento";
+import { CaixaAvisarCliente, avisarClienteRemarcada } from "@/components/os/avisar-remarcada";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
@@ -163,6 +164,8 @@ export function EditarOs({
   const [sugestoes, setSugestoes] = useState<Sugestoes>(SEM_SUGESTAO);
   // Celular: por que a visita mudou de dia (opcional; vai para o histórico da OS)
   const [motivo, setMotivo] = useState("");
+  // O cliente que pediu outra data: o e-mail "Visita remarcada" sai junto, se marcado
+  const [avisar, setAvisar] = useState(false);
   const travado = somenteLeitura || salvando;
 
   const atividades: any[] = Array.isArray(os.atividades) ? os.atividades : [];
@@ -186,7 +189,7 @@ export function EditarOs({
 
   // Reabrir a gaveta começa do que está gravado (descarta o rascunho de uma edição cancelada)
   useEffect(() => {
-    if (aberto) { setAberta({ form: inicial(), ...agendaInicial() }); setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); setMotivo(""); erros.limparTudo(); }
+    if (aberto) { setAberta({ form: inicial(), ...agendaInicial() }); setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); setMotivo(""); setAvisar(false); erros.limparTudo(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, os.id, atividadeDaVisita]);
   // A OS chegou nova com a gaveta aberta (outra pessoa mudou, ou um "Salvar" gravou parte): o campo que ninguém tocou passa a
@@ -300,6 +303,7 @@ export function EditarOs({
           return;
         }
         if (visita) onReagendado?.({ atividadeId: visita.atividadeId, data: dia, hora });
+        if (visita && avisar) void avisarClienteRemarcada(visita.atividadeId, motivo);
         const quando = `${isoParaBr(dia)}${hora ? ` às ${hora}` : " (sem horário)"}`;
         toast(salvouCampos
           ? `OS salva e ${visita ? "visita reagendada" : "reagendada"} para ${quando}.`
@@ -471,6 +475,7 @@ export function EditarOs({
             </Select>
           </FormField>
         )}
+        {visita && agendaMudou && !!dia && !agendaTravada && <CaixaAvisarCliente marcada={avisar} onMudar={setAvisar} desativada={travado} />}
 
         {/* 6. Prazo: o calendário abre no mês do dia agendado, com ele marcado */}
         <div data-prazo-os>

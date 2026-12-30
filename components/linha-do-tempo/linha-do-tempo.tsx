@@ -17,6 +17,7 @@ import { PontoPresenca } from "@/components/chat/situacao-tecnico";
 import { toast } from "@/components/ui/avisos";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { avisarAgendaOcupada, useAgendaViva } from "@/components/calendario/usar-agenda-viva";
+import { CaixaAvisarCliente, avisarClienteRemarcada } from "@/components/os/avisar-remarcada";
 import { EmpurrarSeguintes } from "@/components/linha-do-tempo/empurrar-seguintes";
 import { deslocamentosApertados } from "@/lib/linha-do-tempo/despacho";
 import { chaveDiaBR, instanteBR } from "@/lib/fuso";
@@ -57,7 +58,7 @@ interface Props {
 /** O arrasto em andamento: a barra, a linha de origem, onde está agora e o deslocamento do ponteiro dentro dela */
 interface Arrasto { atividade: AtividadeDoDia; de: string; para: string; /** Minutos do dia; null = segue sem hora marcada (D-65) */ ini: number | null; offsetPx: number; x0: number; y0: number; movendo: boolean }
 /** O que a confirmação mostra */
-interface Pedido { atividade: AtividadeDoDia; de: string; para: string; ini: number | null; conflitos: string[]; erro: string; forcar: boolean }
+interface Pedido { atividade: AtividadeDoDia; de: string; para: string; ini: number | null; conflitos: string[]; erro: string; forcar: boolean; /** O e-mail "Visita remarcada" ao cliente, se marcado */ avisar?: boolean }
 
 function dataBR(dia: string) {
   const [a, m, d] = dia.split("-");
@@ -236,6 +237,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
       if (!r.ok) { setPedido({ ...pedido, erro: typeof d.erro === "string" ? d.erro : "Não foi possível mover a atividade. Tente de novo." }); return; }
       const destino = pedido.ini === null ? nomeDaLinha(pedido.para) : horaDe(pedido.ini);
       toast(`${rotuloDaOs(pedido.atividade.numero)} movida para ${destino}.`);
+      if (pedido.avisar) void avisarClienteRemarcada(pedido.atividade.id);
       setPedido(null);
       atualizar();
     } catch {
@@ -245,6 +247,8 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
     }
   }
 
+  // Só o novo horário é assunto do cliente; a troca de técnico na mesma hora não
+  const mudaAHora = (p: Pedido) => p.ini !== null && (p.atividade.semHorario || !p.atividade.inicio || minutosNoDia(p.atividade.inicio, dia) !== p.ini);
   const nomeDaLinha = (id: string) => (id === SEM_TECNICO ? "Sem colaborador" : tecnicos.find((t) => t.id === id)?.nome ?? "—");
   const novaOs = (tecnicoId?: string, hora = 8) => {
     const [a, m, d] = dia.split("-").map(Number);
@@ -467,6 +471,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, versao = "", feriado = null,
                 <span>Conflito de horário com {pedido.conflitos.join(", ")}.</span>
               </p>
             )}
+            {mudaAHora(pedido) && <CaixaAvisarCliente marcada={!!pedido.avisar} onMudar={(avisar) => setPedido({ ...pedido, avisar })} desativada={enviando} />}
             {pedido.erro && <p className="rounded-lg bg-atrasado-claro text-atrasado-texto px-3 py-2" role="alert" data-erro-mover>{pedido.erro}</p>}
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="outline" size="sm" onClick={() => setPedido(null)} disabled={enviando}>Cancelar</Button>

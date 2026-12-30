@@ -25,6 +25,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { avisarAgendaOcupada } from "@/components/calendario/usar-agenda-viva";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
 import { ROTULO_SEM_HORARIO, pelaHora, textoDaHora } from "@/lib/calendario/grid";
+import { avisarClienteRemarcada } from "@/components/os/avisar-remarcada";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -302,7 +303,10 @@ export function CalendarioGrid({
         throw new Error(err.erro ?? "Não foi possível reagendar a OS. Tente de novo.");
       }
       const feriado = celulas.find((c) => c.dateKey === destino)?.feriado;
-      toast(`${rotuloDaOs(card.numero)} movida para ${dataCurta(destino)}${feriado ? `, feriado (${feriado})` : ""}.`);
+      // O cliente que pediu outra data recebe o e-mail em um toque, sem sair da Agenda
+      const { atividadeId } = card;
+      toast(`${rotuloDaOs(card.numero)} movida para ${dataCurta(destino)}${feriado ? `, feriado (${feriado})` : ""}.`, "sucesso",
+        atividadeId ? { rotulo: "Avisar o cliente", onClick: () => void avisarClienteRemarcada(atividadeId) } : undefined);
       router.refresh();
     } catch (err: any) {
       voltarNaTela(card, fromDay, destino);
