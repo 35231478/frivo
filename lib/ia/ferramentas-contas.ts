@@ -22,6 +22,7 @@ import { motivoNaoParcelarDespesa } from "@/lib/financeiro/nova-despesa";
 import { motivoRepeticao, regraDaEntrada } from "@/lib/financeiro/recorrencia-receber-server";
 import { ocorrenciasDaRegra } from "@/lib/financeiro/recorrencia";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { rotuloDoCentro } from "@/lib/financeiro/centros-custo";
 import { baixaFutura } from "@/lib/financeiro/baixa-futura";
 import { motivoNaoEstornarPagamento } from "@/lib/financeiro/pagamento-pagar";
 import { motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
@@ -95,7 +96,7 @@ const entradaDespesa = z.object({
 async function acharFornecedor(dito: string, ctx: ContextoIA) {
   const todos = await prisma.fornecedor.findMany({
     where: { empresaId: ctx.empresaId, ativo: true, perfilFornecedor: true }, take: 5000, orderBy: { nome: "asc" },
-    select: { id: true, nome: true, categoriaPadraoId: true, cliente: { select: { nomeFantasia: true } } },
+    select: { id: true, nome: true, categoriaPadraoId: true, centroCustoPadrao: { select: { id: true, nome: true, codigo: true, ativo: true } }, cliente: { select: { nomeFantasia: true } } },
   });
   return citados(dito, todos, (f) => [f.nome, f.cliente?.nomeFantasia ?? ""].filter(Boolean));
 }
@@ -154,6 +155,7 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
   descricao ||= fornecedor?.nome ?? i.fornecedor!;
   const cat = await acharCategoria(i.categoria, fornecedor, ctx);
   if (!("categoria" in cat)) return cat;
+  const centro = fornecedor?.centroCustoPadrao?.ativo ? fornecedor.centroCustoPadrao : null;
   let banco: { id: string; nome: string } | null = null;
   if (i.conta) {
     const b = await acharBanco(i.conta, ctx);
@@ -187,7 +189,7 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
 
   const corpo = {
     ...(fornecedor && { fornecedorId: fornecedor.id }), descricao, valorTotal: total, dataVencimento: vencimento, dataCompetencia: pagaEm ?? (vezes ? vencimento : hoje),
-    ...(cat.categoria && { categoriaId: cat.categoria.id }), ...(banco && { contaBancariaId: banco.id }), ...(i.forma && { formaPagamento: i.forma }),
+    ...(cat.categoria && { categoriaId: cat.categoria.id }), ...(centro && { centroCustoId: centro.id }), ...(banco && { contaBancariaId: banco.id }), ...(i.forma && { formaPagamento: i.forma }),
     ...(plano && { parcelas: plano }), ...(repeticao && { repeticao }),
   };
   const ultima = regra ? ocorrenciasDaRegra(regra).at(-1)?.vencimento : null;
@@ -201,6 +203,7 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
       ...(!plano && !repeticao && !pagaEm ? [`Vencimento: ${diaBR(vencimento)}`] : []),
       ...(pagaEm ? [`Pagamento: ${diaBR(pagaEm)}`] : []),
       `Categoria: ${cat.categoria ? `${cat.categoria.nome}${cat.origem ? ` (${cat.origem})` : ""}` : "não informada"}`,
+      ...(centro ? [`Centro de custo: ${rotuloDoCentro(centro)} (o padrão do fornecedor)`] : []),
       `Conta de pagamento: ${banco?.nome ?? "não informada"}`,
       `Forma: ${i.forma ? ROTULO_FORMA[i.forma] : "a definir"}`,
     ], avisos);
