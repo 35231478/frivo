@@ -166,6 +166,16 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
     expect(horas("2026-12-19T12:30:00Z", [{ ...a.pausas[0], fim: new Date("2026-12-19T12:00:00Z") }])).toBe(3.5);
   });
 
+  it("atividade concluída sem início: reabre parada, e a contagem só começa ao retomar", async () => {
+    const c = await concluida();
+    await prisma.atividadeOs.update({ where: { id: c.at }, data: { iniciadaEm: null } });
+    entrar(permissoesTotais());
+    expect((await reabrir(c.os, { atividadeId: c.at })).status).toBe(200);
+    const a = await prisma.atividadeOs.findUnique({ where: { id: c.at }, include: { pausas: true } });
+    expect(a.pausas).toHaveLength(1);
+    expect(a.pausas[0]).toMatchObject({ inicio: a.iniciadaEm, fim: null });
+  });
+
   it("reabrir permitido: atividade Em andamento, OS fora de Concluída, rascunhos e aceite descartados, motivo no histórico", async () => {
     const c = await concluida();
     entrar(permissoesTotais());

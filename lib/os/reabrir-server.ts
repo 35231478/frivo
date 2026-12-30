@@ -152,12 +152,11 @@ export async function reabrir(alvo: AlvoReabertura, empresaId: string, usuarioId
         data: { status: "EM_ANDAMENTO", ...marcaDeConclusao(atividade.status, "EM_ANDAMENTO", agora), ...(atividade.iniciadaEm ? {} : marcaDeInicio(atividade.status, "EM_ANDAMENTO", agora)) },
       });
       // Da conclusão até alguém retomar ninguém trabalhou: a espera é pausa, não hora de serviço
-      if (atividade.iniciadaEm && atividade.concluidaEm) {
-        await tx.atividadePausa.updateMany({ where: { atividadeId: atividade.id, fim: null }, data: { fim: atividade.concluidaEm } });
-        await tx.atividadePausa.create({
-          data: { empresaId, atividadeId: atividade.id, motivo: MOTIVO_REABERTA, impedimento: false, inicio: atividade.concluidaEm, pausadoPorId: usuarioId, clientId: `reabertura:${randomUUID()}` },
-        });
-      }
+      const parada = (atividade.iniciadaEm && atividade.concluidaEm) || agora;
+      await tx.atividadePausa.updateMany({ where: { atividadeId: atividade.id, fim: null }, data: { fim: parada } });
+      await tx.atividadePausa.create({
+        data: { empresaId, atividadeId: atividade.id, motivo: MOTIVO_REABERTA, impedimento: false, inicio: parada, pausadoPorId: usuarioId, clientId: `reabertura:${randomUUID()}` },
+      });
     }
     // A OS sai de Concluída (e do ajuste manual, que prenderia a situação): o automático decide em seguida
     await tx.ordemServico.update({
