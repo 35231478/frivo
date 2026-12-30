@@ -145,9 +145,13 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
   }
 
   const lista = async (id: string) => {
-    const r = await pedir<{ data?: CobrancaAsaas[] }>("GET", `/subscriptions/${encodeURIComponent(id)}/payments`);
+    // Sem `limit`, o Asaas devolve só 10: depois de um ano, a fatura de agora ficaria fora da conferência
+    const r = await pedir<{ data?: CobrancaAsaas[] }>("GET", `/subscriptions/${encodeURIComponent(id)}/payments?limit=100`);
     return r?.data ?? [];
   };
+
+  /** Muda uma cobrança em aberto. PUT, como o Asaas documenta (o POST neste endereço não está na documentação). */
+  const mudarCobranca = (id: string, corpo: { billingType: string; value: number; dueDate: string }) => pedir<CobrancaAsaas>("PUT", `/payments/${encodeURIComponent(id)}`, corpo);
 
   const listarNotas = async (caminho: string): Promise<NotaLida[]> => {
     const r = await pedir<{ data?: unknown[] }>("GET", caminho);
@@ -197,21 +201,33 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
       return { id: r.id, cobrancas: await lista(r.id).catch(() => []) };
     },
     async atualizarAssinatura(id, d) {
-      await pedir("POST", `/subscriptions/${encodeURIComponent(id)}`, {
+      await pedir("PUT", `/subscriptions/${encodeURIComponent(id)}`, {
         billingType: d.billingType, value: d.valorCentavos / 100, description: d.descricao, updatePendingPayments: true,
       });
-      return { cobrancas: await lista(id) };
+      // O Asaas só muda as que ainda vão vencer. A vencida fica com o valor dela e passa à forma nova: sem isso, quem teve
+      // o cartão recusado e escolheu o Pix abriria a fatura e só poderia pagar com cartão
+      const cobrancas = await lista(id);
+      for (const c of cobrancas) {
+        if (c.status !== "OVERDUE" || c.deleted || c.billingType === d.billingType) continue;
+        try {
+          await mudarCobranca(c.id, { billingType: d.billingType, value: c.value, dueDate: c.dueDate });
+          c.billingType = d.billingType;
+        } catch (e) { // a assinatura já mudou: a recusa desta fatura não desfaz a troca
+          console.error("[assinatura] forma da fatura vencida não mudou no Asaas", c.id, e instanceof Error ? e.message : e);
+        }
+      }
+      return { cobrancas };
     },
     async encerrarDesconto(id, d, cobrancas) {
-      await pedir("POST", `/subscriptions/${encodeURIComponent(id)}`, {
+      await pedir("PUT", `/subscriptions/${encodeURIComponent(id)}`, {
         billingType: d.billingType, value: d.valorCentavos / 100, description: d.descricao, updatePendingPayments: false,
       });
       for (const c of cobrancas) {
-        await pedir("POST", `/payments/${encodeURIComponent(c.id)}`, { billingType: c.billingType, value: d.valorCentavos / 100, dueDate: c.vencimento });
+        await mudarCobranca(c.id, { billingType: c.billingType, value: d.valorCentavos / 100, dueDate: c.vencimento });
       }
     },
     async mudarValorDaCobranca(id, d) {
-      await pedir("POST", `/payments/${encodeURIComponent(id)}`, { billingType: d.billingType, value: d.valorCentavos / 100, dueDate: d.vencimento });
+      await mudarCobranca(id, { billingType: d.billingType, value: d.valorCentavos / 100, dueDate: d.vencimento });
     },
     cobrancasDaAssinatura: lista,
     async clienteDaEmpresa(empresaId) {

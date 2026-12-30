@@ -457,7 +457,9 @@ export async function assinar(
     if (asaasAssinaturaId) {
       cobrancas = (await gw.atualizarAssinatura(asaasAssinaturaId, { valorCentavos, billingType, descricao })).cobrancas;
       if (gw.modo === "simulado") {
-        await prisma.cobrancaFrivo.updateMany({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, data: { valorCentavos, forma, planoNome: plano.nome, valorCheioCentavos: base } });
+        // Como no Asaas: a que ainda vai vencer muda toda; a vencida só passa à forma nova
+        await prisma.cobrancaFrivo.updateMany({ where: { assinaturaId: a.id, situacao: "PENDENTE" }, data: { valorCentavos, forma, planoNome: plano.nome, valorCheioCentavos: base } });
+        await prisma.cobrancaFrivo.updateMany({ where: { assinaturaId: a.id, situacao: "VENCIDA" }, data: { forma } });
       }
       const proxima = await prisma.cobrancaFrivo.findFirst({ where: { assinaturaId: a.id, situacao: { in: ["PENDENTE", "VENCIDA"] } }, orderBy: { vencimento: "asc" }, select: { vencimento: true } });
       primeiraFatura = proxima ? chaveDiaCivil(proxima.vencimento) : hoje;
@@ -558,7 +560,8 @@ export async function aplicarCobranca(
   const pagaEm = nova === "PAGA" ? (existente?.pagaEm ?? dataDoAsaas(c.paymentDate) ?? dataDoAsaas(c.confirmedDate) ?? hojeDiaCivil()) : null;
   const valorCentavos = Math.round((Number(c.value) || 0) * 100) || existente?.valorCentavos || 0;
   // O plano e o preço cheio ficam na fatura como estavam quando ela nasceu: o histórico não muda com o plano
-  const contrato = !existente || (termosNovos && emAberto(nova))
+  // A vencida também não: o Asaas só muda o valor das que ainda vão vencer
+  const contrato = !existente || (termosNovos && nova === "PENDENTE")
     ? await prisma.assinaturaFrivo.findUnique({ where: { id: a.id }, select: { valorCheioCentavos: true, plano: { select: { nome: true } } } }) : null;
   const cartao = cartaoDaCobranca(c);
   const dados = {

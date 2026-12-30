@@ -1005,10 +1005,10 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect((await faturas(e)).map((f: any) => f.valorCentavos)).toEqual([55760, 55760, 69700]);
     // A assinatura segue com desconto até 7 dias antes, e a rotina do dia seguinte não mexe de novo
     expect(asaas.assinaturas.get(sub)!.value).toBe(557.6);
-    const pedidos = asaas.contar("POST", "/payments/");
+    const pedidos = asaas.contar("PUT", "/payments/");
     dia("2028-06-01");
     expect((await cron()).d).toMatchObject({ faturasAcertadas: 0 });
-    expect(asaas.contar("POST", "/payments/")).toBe(pedidos);
+    expect(asaas.contar("PUT", "/payments/")).toBe(pedidos);
     // Junho pago: a próxima renovação já é o valor cheio, a mais de 7 dias do fim do desconto
     asaas.pagar(junho.id, "2028-06-10"); await aviso(asaas.aviso("PAYMENT_RECEIVED", junho.id));
     dia("2028-06-11");
@@ -1031,13 +1031,13 @@ describe.skipIf(!URL_PG)("assinatura do Frivo contra o Asaas falso (PostgreSQL r
     expect(valores()).toEqual([697, 697]);
     // 30 dias antes: aviso e fatura no mesmo dia. O Asaas falhou: fica para a rodada seguinte
     dia("2028-09-01");
-    asaas.falhar("POST /payments/");
+    asaas.falhar("PUT /payments/");
     expect((await cron()).d).toMatchObject({ reajustesAvisados: 1, faturasAcertadas: 0, falhasFaturas: 1 });
     expect((await faturas(e)).map((f: any) => f.valorCentavos)).toEqual([69700, 69700, 69700]);
     expect((await cron()).d).toMatchObject({ reajustesAvisados: 0, faturasAcertadas: 1, falhasFaturas: 0 });
     expect(valores()).toEqual([697, 750]);
     // Cancelar com o Asaas fora do ar: o reajuste continua marcado; na segunda vez, a fatura volta ao valor de antes
-    asaas.falhar("POST /payments/");
+    asaas.falhar("PUT /payments/");
     expect((await dono(e, { acao: "cancelar-reajuste" })).status).toBeGreaterThanOrEqual(400);
     expect((await ass(e))!.reajusteCentavos).toBe(75000);
     expect((await dono(e, { acao: "cancelar-reajuste" })).status).toBe(200);
