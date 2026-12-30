@@ -6,7 +6,8 @@
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { ROTULO_SITUACAO_ESTOQUE } from "@/lib/estoque/regras";
-import { ABAS_ESTOQUE, FILTROS_SITUACAO, listarEstoque } from "@/lib/estoque/servidor";
+import { ehUso, LABEL_USO } from "@/lib/estoque/categoria";
+import { ABAS_ESTOQUE, FILTROS_SITUACAO, listarEstoque, SEM_CATEGORIA } from "@/lib/estoque/servidor";
 import { painelFaturamentoContratos } from "@/lib/faturamento/painel-contratos-server";
 import { retentavel, ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rotina-contratos";
 import { competenciaDe, REGIME_LABEL, rotuloCompetencia } from "@/lib/folha/calculo";
@@ -16,6 +17,7 @@ import { folhaAtual, folhaFechada } from "@/lib/folha/server";
 import { anoBR, mesBR, partesBR } from "@/lib/fuso";
 import { PERMISSOES_EXPORTACAO, temRequisito } from "@/lib/importacao/servidor";
 import { manutencoesDoMes, osCitadas, soOsVisiveis, temTecnico, type StatusMes } from "@/lib/contratos/relatorio-manutencoes-server";
+import { prisma } from "@/lib/prisma";
 import { lerPeriodo } from "@/lib/periodo";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { alvoDoRelatorio, relatorioCumprimento } from "@/lib/prazos/cumprimento-server";
@@ -78,10 +80,13 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
       const custo = usuarioVeCustoDeCompra(u);
       // A mesma aba da tela aberta sem nada no endereço
       const { itens, aba, situacao, busca, inativos, local } = await listarEstoque(u.empresaId, sp, { comCusto: custo, abaPadrao: "disponivel", todos: true });
+      const uso = ehUso(sp.uso) ? LABEL_USO[sp.uso] : null;
+      const categoria = !sp.categoria ? null : sp.categoria === SEM_CATEGORIA ? "Sem categoria"
+        : (await prisma.categoriaProduto.findFirst({ where: { id: sp.categoria, empresaId: u.empresaId }, select: { nome: true } }))?.nome ?? null;
       const totalDe = (p: (typeof itens)[number]) => (p.custoMedio == null ? null : Math.round(Math.max(0, p.saldo + p.reservado) * p.custoMedio * 100) / 100);
       return {
         titulo: "Posição de estoque", arquivo: `posicao-estoque-${agora.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })}`,
-        filtros: [`Posição em ${formatarData(agora)}`, `Mostrar: ${ABAS_ESTOQUE.find((a) => a.id === aba)!.label}`, ...(situacao ? [`Situação: ${FILTROS_SITUACAO[situacao]}`] : []), ...(local ? [`Local: ${local.nome}`] : []), ...(busca ? [`Busca: ${busca}`] : []), ...(inativos ? ["Com os inativos"] : [])],
+        filtros: [`Posição em ${formatarData(agora)}`, `Mostrar: ${ABAS_ESTOQUE.find((a) => a.id === aba)!.label}`, ...(situacao ? [`Situação: ${FILTROS_SITUACAO[situacao]}`] : []), ...(local ? [`Local: ${local.nome}`] : []), ...(busca ? [`Busca: ${busca}`] : []), ...(categoria ? [`Categoria: ${categoria}`] : []), ...(uso ? [`Uso: ${uso}`] : []), ...(inativos ? ["Com os inativos"] : [])],
         secoes: [{
           titulo: "Produtos", vazio: "Nenhum produto encontrado.",
           colunas: [texto("Produto", 36), texto("Código", 10), texto("Un.", 7), { titulo: "Disponível", tipo: "numero", largura: 12 }, { titulo: "Reservado", tipo: "numero", largura: 12 }, { titulo: "Mínimo", tipo: "numero", largura: 10 },
