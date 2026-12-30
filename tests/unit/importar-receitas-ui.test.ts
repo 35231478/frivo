@@ -138,7 +138,7 @@ const previa = (o: Record<string, unknown> = {}) => ({
   leitura: "SINAL", linhas: [linha(2, "RECEITA", "Manutenção preventiva"), linha(3, "DESPESA", "Combustível da equipe"), linha(4, "DESPESA", "Tarifa", ["vencimento: obrigatório."])],
   resumo: { total: 3, criar: 2, atualizar: 0, erros: 1, avisos: 0 }, totais: { RECEITA: { quantidade: 1, valor: 1250.37, baixados: 0 }, DESPESA: { quantidade: 1, valor: 154.19, baixados: 1 } },
   colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] }, faltam: { categorias: [], centros: [], pessoas: [] },
-  semCriar: { categorias: null, centros: null, clientes: null, fornecedores: null }, contas: [{ id: "cb1", nome: "Banco Fictício", padrao: true }, { id: "cb2", nome: "Caixa", padrao: false }], precisaDeConta: true, ...o,
+  semCriar: { categorias: null, centros: null, clientes: null, fornecedores: null }, contas: [{ id: "cb1", nome: "Banco Fictício", padrao: true }, { id: "cb2", nome: "Caixa", padrao: false }], semSaldo: [], precisaDeConta: true, ...o,
 });
 const FALTAM = {
   categorias: [{ chave: "DESPESA|combustivel", tipo: "DESPESA", nome: "Combustível", linhas: 1 }], centros: [{ chave: "obra sul", nome: "Obra Sul", linhas: 2 }],
@@ -188,6 +188,17 @@ describe("tela: Importar receitas e despesas", () => {
     expect($("[data-acao=ver-contas-receber]")!.getAttribute("href")).toBe("/financeiro/contas-receber");
     // A planilha errada se percebe no resultado: quem configura a empresa desfaz ali mesmo
     expect(txt($("[data-acao=desfazer-importacao]"))).toBe("Desfazer importação");
+  });
+
+  it("a baixa antiga em conta sem saldo inicial e a linha já lançada que mudou avisam na conferência", async () => {
+    const jaPaga = { ...linha(3, "RECEITA", "Visita", ["Já lançada: CR-0009."]), status: "fora", avisos: ["Baixada na planilha em 04/03/2027 e em aberto no Frivo (R$ 400,00). Registre o recebimento na CR-0009."] };
+    const p = previa({ linhas: [linha(2, "RECEITA", "Manutenção preventiva"), jaPaga], resumo: { total: 2, criar: 1, atualizar: 0, erros: 0, avisos: 1, fora: 1 }, semSaldo: [{ conta: "Caixa", quantidade: 2 }] });
+    rede([{ status: 200, json: p }, { status: 200, json: p }]);
+    await pagina(); await escolherArquivo(); await clicar($("[data-acao=continuar]"));
+    expect(txt($("[data-sem-saldo]"))).toBe("Caixa está sem saldo inicial: 2 baixas da planilha mudam o saldo dela. Informe o saldo e a data em Contas financeiras.");
+    expect(txt($("[data-linha-aviso]"))).toMatch(/^Baixada na planilha em 04\/03\/2027/);
+    // Aviso não trava
+    expect(($("[data-acao=confirmar-importacao]") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("o que não existe aparece em duas etapas, marcado; o cliente sem documento pede o CNPJ, e só o marcado vai", async () => {

@@ -6,6 +6,7 @@
  * O molde é a importação de receitas (lib/importacao/receitas): uma linha = uma despesa à vista, criada pelo mesmo
  * caminho da Nova despesa (lib/financeiro/nova-despesa-server), sem rateio, parcelamento nem repetição.
  */
+import type { Chave } from "@/lib/importacao/ja-lancada";
 import { chaveNome } from "@/lib/importacao/motor";
 import { centavos, chaveCodigoReferencia } from "@/lib/importacao/receitas";
 
@@ -33,18 +34,8 @@ export function chaveDespesa(p: { fornecedorId?: string | null; codigoReferencia
     : `desp:${f}|${chaveNome(p.descricao)}|${p.vencimento}|${centavos(p.valor)}`;
 }
 
-/**
- * As chaves de uma despesa que JÁ existe (de qualquer origem: Nova despesa, nota de compra, repetição, importação
- * anterior): a de "sem código" sempre e a de código quando ela tem. Sem vencimento, nenhuma. A cancelada não conta
- * (quem chama a deixa de fora): desfeita a importação, dá para importar de novo.
- */
-export function chavesDaDespesa(c: { fornecedorId?: string | null; codigoReferencia?: string | null; descricao: string; dataVencimento: Date | string | null; valorTotal: unknown }): string[] {
-  if (!c.dataVencimento) return [];
-  const vencimento = (c.dataVencimento instanceof Date ? c.dataVencimento.toISOString() : String(c.dataVencimento)).slice(0, 10);
-  const base = { fornecedorId: c.fornecedorId, descricao: c.descricao, vencimento, valor: Number(c.valorTotal) };
-  const cod = c.codigoReferencia?.trim();
-  return [chaveDespesa(base), ...(cod ? [chaveDespesa({ ...base, codigoReferencia: cod })] : [])];
-}
+/** A mesma chave, para as contas do banco e para as linhas (lib/importacao/ja-lancada) */
+export const CHAVE_DESPESA: Chave = (c) => chaveDespesa({ ...c, fornecedorId: c.pessoa });
 
 /** A coluna "fornecedor": um CNPJ/CPF (11 ou 14 dígitos, com ou sem pontuação) ou o nome do cadastro */
 export function tipoDoFornecedor(t: string): { doc: string } | { nome: string } {

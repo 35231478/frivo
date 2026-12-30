@@ -13,7 +13,10 @@ import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveNome, tipoChave, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
-import { chaveDespesa, chavesDaDespesa, MOTIVO_DESFAZER_DESPESA, OBS_PAGAMENTO_IMPORTADO } from "@/lib/importacao/despesas";
+import { CHAVE_DESPESA, MOTIVO_DESFAZER_DESPESA, OBS_PAGAMENTO_IMPORTADO } from "@/lib/importacao/despesas";
+import {
+  chavesDaLinha, contasParaComparar, detalheDoSaldo, indicePorChave, PAGA_EM_PARTE, parcelaDoDetalhe, type ContaLida, type ContasNoFrivo,
+} from "@/lib/importacao/ja-lancada";
 import { lerUmaVez, porNome } from "@/lib/importacao/receitas-server";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar } from "@/lib/ref-empresa";
 import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
@@ -29,17 +32,13 @@ type Tx = Prisma.TransactionClient;
 export async function carregarContextoDespesas(
   empresaId: string, existentes: Map<string, string>, refs: Record<string, OpcaoRef[]>, mapas: Record<string, Map<string, string>>,
   permitido?: (m: string, a: Acao) => boolean,
-) {
+): Promise<ContasNoFrivo> {
   const [fornecedores, categorias, centros, contas, cps] = await Promise.all([
     prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, documento: true, ativo: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, tipo: true, grupo: true, ativo: true } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true } }),
-    prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true, padrao: true } }),
-    // As despesas que já existem (de qualquer origem; a cancelada não conta: desfeita a importação, dá para importar de novo)
-    prisma.contaPagar.findMany({
-      where: { empresaId, status: { not: "CANCELADO" }, dataVencimento: { not: null } },
-      select: { id: true, numero: true, fornecedorId: true, codigoReferencia: true, descricao: true, valorTotal: true, dataVencimento: true },
-    }),
+    prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true, padrao: true, saldoInicialEm: true } }),
+    lerDespesas(prisma, empresaId),
   ]);
   // Fornecedor: o ATIVO, pelo CNPJ/CPF (só os dígitos) ou pelo nome (o seletor da Nova despesa só mostra os ativos)
   const ativos = fornecedores.filter((f) => f.ativo);
@@ -96,12 +95,41 @@ export async function carregarContextoDespesas(
   const padrao = contas.find((c) => c.ativo && c.padrao);
   mapas.padroes = new Map(padrao ? [["conta", padrao.id]] : []);
 
-  mapas.numerosCP = new Map();
-  for (const c of cps) {
-    const ks = chavesDaDespesa(c);
-    for (const k of ks) if (!existentes.has(k)) existentes.set(k, c.id);
-    if (ks.length) mapas.numerosCP.set(c.id, c.numero);
-  }
+  for (const [k, c] of indicePorChave(cps.vivas, CHAVE_DESPESA)) existentes.set(k, c.id);
+  return {
+    ...contasParaComparar(cps.vivas, chaveNome), tiradas: new Map([...indicePorChave(cps.tiradas, CHAVE_DESPESA)].map(([k, c]) => [k, c.numero])),
+    semSaldoInicial: new Map(contas.filter((c) => !c.saldoInicialEm).map((c) => [c.id, c.nome])),
+  };
+}
+
+/**
+ * As despesas que já existem, de qualquer origem. `tiradas`: as que a pessoa cancelou (a que saiu pelo desfazer da
+ * importação não conta: desfeita, dá para importar de novo sem aviso)
+ */
+async function lerDespesas(db: Tx | typeof prisma, empresaId: string): Promise<{ vivas: ContaLida[]; tiradas: ContaLida[] }> {
+  const [contas, saldos] = await Promise.all([
+    db.contaPagar.findMany({
+      where: { empresaId, dataVencimento: { not: null } },
+      select: {
+        id: true, numero: true, fornecedorId: true, codigoReferencia: true, descricao: true, valorTotal: true, saldoRestante: true, status: true, motivoCancelamento: true,
+        dataVencimento: true, vencimentoOriginal: true,
+      },
+    }),
+    db.contaPagarEvento.findMany({ where: { empresaId, tipo: "IMPORTADA", detalhe: { contains: PAGA_EM_PARTE } }, select: { contaPagarId: true, detalhe: true } }),
+  ]);
+  const parcela = new Map(saldos.map((e) => [e.contaPagarId, parcelaDoDetalhe(e.detalhe)]));
+  const lida = (c: (typeof contas)[number]): ContaLida => {
+    const cancelada = c.status === "CANCELADO", aberto = cancelada || c.status === "PAGO_TOTAL" ? 0 : Number(c.saldoRestante);
+    return {
+      id: c.id, numero: c.numero, pessoa: c.fornecedorId, descricao: c.descricao, codigoReferencia: c.codigoReferencia, valor: Number(c.valorTotal), aberto, parcela: parcela.get(c.id),
+      vencimento: c.dataVencimento!.toISOString().slice(0, 10), vencimentoOriginal: c.vencimentoOriginal?.toISOString().slice(0, 10) ?? null,
+      situacao: cancelada ? "cancelada" : aberto > 0 ? "aberta" : "baixada",
+    };
+  };
+  return {
+    vivas: contas.filter((c) => c.status !== "CANCELADO").map(lida),
+    tiradas: contas.filter((c) => c.status === "CANCELADO" && c.motivoCancelamento !== MOTIVO_DESFAZER_DESPESA).map(lida),
+  };
 }
 
 /** O que vale para a planilha inteira: lido uma vez, e não a cada linha */
@@ -115,14 +143,11 @@ export interface PreparoDespesas {
 }
 export async function prepararDespesas(tx: Tx, p: { empresaId: string; usuarioId: string | null; numeros: string[]; marcar?: MarcarSemCampo | null }): Promise<PreparoDespesas> {
   // Relidas com a trava da importação: a despesa lançada depois da prévia também conta
-  const contas = await tx.contaPagar.findMany({
-    where: { empresaId: p.empresaId, status: { not: "CANCELADO" }, dataVencimento: { not: null } },
-    select: { numero: true, fornecedorId: true, codigoReferencia: true, descricao: true, valorTotal: true, dataVencimento: true },
-  });
+  const { vivas } = await lerDespesas(tx, p.empresaId);
   return {
     empresaId: p.empresaId, numeros: [...p.numeros], marcar: p.marcar, ref: lerUmaVez(),
     autor: p.usuarioId && (await tx.usuario.count({ where: { id: p.usuarioId, empresaId: p.empresaId } })) ? p.usuarioId : null,
-    chaves: new Map(contas.flatMap((c) => chavesDaDespesa(c).map((k) => [k, c.numero] as [string, string]))),
+    chaves: new Map([...indicePorChave(vivas, CHAVE_DESPESA)].map(([k, c]) => [k, c.numero])),
   };
 }
 
@@ -130,6 +155,8 @@ interface DadosLinhaDespesa {
   fornecedorId?: string; descricao: string; valor: number; vencimento: string; competencia?: string; categoriaId?: string;
   centroCustoId?: string; contaBancariaId?: string; formaPagamento?: FormaPagamento; codigoReferencia?: string;
   observacao?: string; dataPagamento?: string;
+  /** Paga em parte no sistema anterior: o valor inteiro da parcela (`valor` é o saldo) */
+  parcela?: number;
 }
 
 /**
@@ -137,12 +164,12 @@ interface DadosLinhaDespesa {
  * Nova despesa) e que a despesa não existe, e cria pelo caminho da Nova despesa (criarDespesa). Com data do pagamento,
  * registra o pagamento TOTAL pela função do "Informar pagamento" da linha.
  */
-export function gravarDespesa(tx: Tx, _l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoDespesas) {
+export function gravarDespesa(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoDespesas) {
   // Mês fechado: a linha recusa com o motivo, e a planilha inteira volta
-  return recusaComo((m) => new ErroLinha(m), () => gravarDespesaSemTrava(tx, _l, dados, p));
+  return recusaComo((m) => new ErroLinha(m), () => gravarDespesaSemTrava(tx, l, dados, p));
 }
 
-async function gravarDespesaSemTrava(tx: Tx, _l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoDespesas) {
+async function gravarDespesaSemTrava(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoDespesas) {
   const d = dados as unknown as DadosLinhaDespesa;
   const { empresaId, autor, marcar } = p;
   // Cadastro único, fase 2: quem é só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico) antes da despesa
@@ -161,9 +188,8 @@ async function gravarDespesaSemTrava(tx: Tx, _l: LinhaAnalisada, dados: Record<s
   if (d.dataPagamento && motivoSemConta("pagar", conta.contaBancariaId))
     throw new ErroLinha("conta_de_pagamento: a despesa já paga precisa da conta de pagamento.");
   const fornecedorId = fornecedor.fornecedorId ?? null;
-  const chave = chaveDespesa({ fornecedorId, codigoReferencia: d.codigoReferencia, descricao: d.descricao, vencimento: d.vencimento, valor: d.valor });
-  const ja = p.chaves.get(chave);
-  if (ja) throw new ErroLinha(`Já lançada: ${ja} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas. Gere a prévia de novo.`);
+  const chave = chavesDaLinha({ ...d, pessoa: fornecedorId, codigoReferencia: d.codigoReferencia ?? null }, CHAVE_DESPESA).find((k) => p.chaves.has(k));
+  if (chave) throw new ErroLinha(`Já lançada: ${p.chaves.get(chave)} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas. Gere a prévia de novo.`);
   const c = await criarDespesa(tx, {
     empresaId, numero: p.numeros.shift(),
     entrada: {
@@ -174,6 +200,8 @@ async function gravarDespesaSemTrava(tx: Tx, _l: LinhaAnalisada, dados: Record<s
       codigoReferencia: d.codigoReferencia ?? null, observacao: d.observacao ?? null, criadoPorId: autor,
     },
   });
+  if (d.parcela)
+    await registrarEventoCP({ empresaId, contaPagarId: c.id, tipo: "IMPORTADA", detalhe: `Linha ${l.linha} da planilha: ${detalheDoSaldo(d.valor, d.parcela)}`, usuarioId: autor }, tx);
   if (d.dataPagamento)
     await registrarPagamentoPagar(tx, {
       empresaId, contaId: c.id,

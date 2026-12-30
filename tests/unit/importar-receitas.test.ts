@@ -12,8 +12,9 @@ import { describe, expect, it } from "vitest";
 import { analisar, linhasModelo, type ContextoImportacao } from "@/lib/importacao/motor";
 import { ENTIDADES_DA_IMPLANTACAO, ENTIDADES_IMPORTACAO, IMPORTACOES, MODULO_DA_IMPORTACAO, PERMISSOES_IMPORTACAO } from "@/lib/importacao/entidades";
 import {
-  chaveReceita, chavesDaConta, lerValorReceita, motivosDaReceitaImportada, MSG_VALOR_NEGATIVO_RECEITA, URL_IMPORTAR_RECEITAS,
+  CHAVE_RECEITA, chaveReceita, lerValorReceita, motivosDaReceitaImportada, MSG_VALOR_NEGATIVO_RECEITA, URL_IMPORTAR_RECEITAS,
 } from "@/lib/importacao/receitas";
+import { chavesDaContaLida } from "@/lib/importacao/ja-lancada";
 
 const R = IMPORTACOES.receitas;
 const CNPJ = "11222333000181";
@@ -33,9 +34,9 @@ const ctx = (o: Partial<ContextoImportacao> = {}, mapas: Record<string, Map<stri
     categoriasAmbiguas: new Map([["manutencao", "Use o código: 3.2 ou 3.3."]]),
     categoriasRecusadas: new Map([["aluguel", "é uma categoria de despesa."], ["receitas", "é um grupo: escolha uma categoria dentro dele."]]),
     contasRecusadas: new Map([["banco antigo", "está inativa."]]),
-    numerosCR: new Map([["cr-9", "CR-0009"]]),
     ...mapas,
   },
+  contas: { porId: new Map([["cr-9", { id: "cr-9", numero: "CR-0009", pessoa: "c1", descricao: "x", vencimento: "2027-01-10", valor: 1, aberto: 0, situacao: "baixada" }]]), parecidas: new Map(), tiradas: new Map(), semSaldoInicial: new Map() },
   ...o,
 });
 const COLS = R.colunas.map((c) => c.chave);
@@ -154,11 +155,11 @@ describe("receitas: a chave (não lança duas vezes)", () => {
     expect(chaveReceita({ ...b, codigoReferencia: "P1" })).not.toBe(chaveReceita({ ...b, codigoReferencia: "P1", vencimento: "2027-02-10" }));
   });
 
-  it("a conta que já existe tem a chave sem código sempre e a com código quando tem; sem vencimento, nenhuma", () => {
-    const c = { clienteId: "c1", descricao: "Visita", valor: "300.00", dataVencimento: new Date("2027-03-05T00:00:00.000Z") };
-    expect(chavesDaConta(c)).toEqual(["rec:c1|visita|2027-03-05|30000"]);
-    expect(chavesDaConta({ ...c, codigoReferencia: "os-77" })).toEqual(["rec:c1|visita|2027-03-05|30000", "ref:c1|OS-77|2027-03-05"]);
-    expect(chavesDaConta({ ...c, dataVencimento: null })).toEqual([]);
+  it("a conta que já existe tem a chave sem código sempre e a com código quando tem; vale também o vencimento original", () => {
+    const c = { id: "1", numero: "CR-1", pessoa: "c1", descricao: "Visita", valor: 300, aberto: 300, codigoReferencia: null, vencimento: "2027-03-05", vencimentoOriginal: null, situacao: "aberta" as const };
+    expect(chavesDaContaLida(c, CHAVE_RECEITA)).toEqual(["rec:c1|visita|2027-03-05|30000"]);
+    expect(chavesDaContaLida({ ...c, codigoReferencia: "os-77" }, CHAVE_RECEITA)).toEqual(["ref:c1|OS-77|2027-03-05", "rec:c1|visita|2027-03-05|30000"]);
+    expect(chavesDaContaLida({ ...c, vencimento: "2027-04-01", vencimentoOriginal: "2027-03-05" }, CHAVE_RECEITA)).toContain("rec:c1|visita|2027-03-05|30000");
   });
 
   it("a que já existe fica de fora na prévia (não atualiza) com o número da conta; a de outro cliente não", () => {
@@ -178,7 +179,7 @@ describe("receitas: a chave (não lança duas vezes)", () => {
       [CNPJ, "Visita técnica", "300", "05/04/2027", "Receitas de Serviços"],
     ], R, ctx());
     expect(a.resumo).toMatchObject({ total: 3, criar: 2, atualizar: 0, erros: 1 });
-    expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo cliente, descrição, vencimento e valor). Apague uma das duas ou corrija a chave."]);
+    expect(a.linhas[1].erros).toEqual(["Igual à linha 2. Se são duas contas, escreva um código de referência diferente em cada uma. Se é repetição, apague uma."]);
   });
 });
 

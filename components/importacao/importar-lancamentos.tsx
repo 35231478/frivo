@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { DesfazerImportacao } from "@/components/implantacao/importacoes-lotes";
+import { avisoSemSaldo } from "@/lib/importacao/ja-lancada";
 import { LigarColunas, textoErros } from "@/components/importacao/importar-planilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { LigacaoColunas, Ligacoes } from "@/lib/importacao/motor";
@@ -350,6 +351,7 @@ function Conferencia({ p, conta, ocupado, onConta, onErros, baixando }: { p: Pre
           {p.resumo.erros > 0 && <button type="button" onClick={onErros} disabled={baixando} className="text-xs font-medium text-primary-700 hover:underline inline-flex items-center gap-1" data-acao="baixar-erros"><Download className="w-3.5 h-3.5" /> Planilha com os erros</button>}
         </div>
       </div>
+      {p.semSaldo.map((b) => <p key={b.conta} className="text-sm text-atencao-texto" data-sem-saldo>{avisoSemSaldo(b)}</p>)}
       {p.resumo.erros > 0 && <p className="text-sm text-atrasado-texto" data-bloqueada>{textoErros(p.resumo.erros)}</p>}
       <section className="rounded-card border border-surface-border" data-previa>
         <div className="flex flex-wrap gap-2 px-4 py-3 border-b border-surface-border">

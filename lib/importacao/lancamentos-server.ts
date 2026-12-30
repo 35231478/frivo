@@ -16,6 +16,7 @@ import { clienteComMesmoDocumento } from "@/lib/clientes/documento-server";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { criarCategoria } from "@/lib/financeiro/plano-categorias-server";
 import { analisar, mapearCabecalho, type Analise, type ContextoImportacao, type Ligacoes, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
+import { baixasSemSaldo } from "@/lib/importacao/ja-lancada";
 import { MSG_NADA_GRAVADO, textoComErros } from "@/lib/importacao/erro-linha";
 import { ErroGravacao, motivoDaFalha, TEMPO_GRAVACAO_MS, transacaoEncerrada } from "@/lib/importacao/servidor";
 import { reservarNumeros } from "@/lib/numeracao-server";
@@ -36,8 +37,8 @@ export const podeLancar = (q: QuemImporta, t: TipoLancamento) => tem(q, [["finan
 async function contextos(q: QuemImporta): Promise<ContextosLancamentos> {
   const lado = async (carregar: typeof carregarContextoReceitas): Promise<ContextoImportacao> => {
     const existentes = new Map<string, string>(), refs: Record<string, OpcaoRef[]> = {}, mapas: Record<string, Map<string, string>> = {};
-    await carregar(q.empresaId, existentes, refs, mapas, permiteA(q));
-    return { existentes, refs, mapas, podeAtualizar: false };
+    const contas = await carregar(q.empresaId, existentes, refs, mapas, permiteA(q));
+    return { existentes, refs, mapas, contas, podeAtualizar: false };
   };
   const [receitas, despesas] = await Promise.all([
     podeLancar(q, "RECEITA") ? lado(carregarContextoReceitas) : undefined, podeLancar(q, "DESPESA") ? lado(carregarContextoDespesas) : undefined,
@@ -90,6 +91,7 @@ export async function conferirLancamentos(q: QuemImporta, p: PedidoImportacao): 
       leitura, faltam, semCriar, contas,
       linhas: analise.linhas.map((l) => ({ linha: l.linha, status: l.status, rotulo: l.rotulo, erros: l.erros, ...(l.avisos?.length && { avisos: l.avisos }), valores: l.valores, tipo: tipoDaLinhaLida(l, leitura) })),
       resumo: analise.resumo, totais: totaisDaPlanilha(analise.linhas), colunasIgnoradas: analise.colunasIgnoradas, colunas: analise.colunas,
+      semSaldo: baixasSemSaldo(analise.linhas, (ctx.receitas ?? ctx.despesas)?.contas?.semSaldoInicial),
       precisaDeConta: analise.linhas.some((l) => l.status !== "fora" && !l.valores.conta_financeira?.trim()),
     },
   };

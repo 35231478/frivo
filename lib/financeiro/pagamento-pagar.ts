@@ -103,6 +103,8 @@ export const ROTULO_EVENTO_CP: Record<string, string> = {
   DUPLICIDADE_CONFERIDA: "Conferida: não é duplicada",
   // Lançar a folha no financeiro (docs/folha-no-financeiro.md)
   FOLHA: "Lançada pela folha",
+  // O saldo de uma parcela paga em parte no sistema anterior (lib/importacao/ja-lancada)
+  IMPORTADA: "Importada por planilha",
   APROVADA: "Pagamento aprovado", RECUSADA: "Pagamento recusado", VOLTOU_APROVACAO: "Voltou para aprovação",
 };
 

@@ -29,15 +29,16 @@ import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import { gravarFuncao, MSG_RT_SEM_CREA, type TipoEquipe } from "@/lib/colaborador/funcao";
 import { especialidadesSchema } from "@/lib/validations";
 import {
-  AJUDA_CONTRATO_RECEITA, baixaFutura, chaveCobrancaDoMes, chaveReceita, contratoDaLinha, dataBR, lerValorReceita, refDaReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
+  AJUDA_CONTRATO_RECEITA, baixaFutura, chaveCobrancaDoMes, CHAVE_RECEITA, chaveReceita, contratoDaLinha, dataBR, lerValorReceita, refDaReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
   lerForma, OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
 import { APELIDOS_VALOR_ORIGINAL, avisoDeMensalidade, COLUNAS_PARCELA_ANTERIOR, lerParcela, PARCELA_CANCELADA } from "@/lib/importacao/parcela-anterior";
 import { anoBR, chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
+import { avisoDaJaLancada, avisosDeParecidas, avisosDeRepetidas, chavesDaLinha, msgLinhaIgual, type LinhaLida } from "@/lib/importacao/ja-lancada";
 import { comNomesDeFora } from "@/lib/importacao/nomes-de-fora";
 import { telefonesDaCelula } from "@/lib/importacao/telefones";
 import { diferencasDoContrato, msgContratoIgual, msgContratoMudou, msgMudouNaPlanilha, type ContratoNoFrivo } from "@/lib/importacao/comparar";
-import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
+import { CHAVE_DESPESA, chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
 const pNome = (s: string | undefined) => (s ? padronizarNome(s) : s);
@@ -1706,11 +1707,29 @@ function lerRefPorNome(v: Celula, campo: string, opcoes: OpcaoRef[], ctx: Contex
   return undefined;
 }
 
+/** A linha que já está no Frivo: fica de fora com o número da conta e, se ela foi paga depois no sistema anterior, o que fazer */
+function jaLancada(ctx: ContextoImportacao, id: string, chave: string, rotulo: string, linha: LinhaLida, lado: "receber" | "pagar"): ResultadoLinha {
+  const c = ctx.contas?.porId.get(id), aviso = avisoDaJaLancada(c, linha, lado);
+  const nome = lado === "receber" ? "receitas" : "despesas";
+  return {
+    ok: false, rotulo, fora: true, existenteId: id, ...(aviso && { avisos: [aviso] }),
+    erros: [`Já lançada: ${c?.numero ?? `uma conta a ${lado}`}${c?.situacao === "cancelada" ? ", cancelada no Frivo" : ""} (mesmo ${tipoChave(chave)}). A planilha só lança ${nome} novas: para mudar essa, use Editar na lista.`],
+  };
+}
+/** A planilha contra as contas do Frivo: a linha nova parecida com uma conta que ficou sem linha, e a repetida que só tem uma conta */
+const avisarDoFrivo = (pessoa: "clienteId" | "fornecedorId"): NonNullable<DefImportacao["avisarPlanilha"]> => (linhas, todas, ctx) => {
+  const novas = linhas.filter((l) => l.dados?.vencimento && (pessoa === "clienteId") === ("clienteId" in l.dados))
+    .map((l) => ({ linha: l.linha, pessoa: (l.dados![pessoa] as string | undefined) ?? null, descricao: String(l.dados!.descricao), vencimento: String(l.dados!.vencimento), valor: Number(l.dados!.valor) }));
+  const achadas = todas.flatMap((l) => (l.status === "fora" && l.existenteId ? [{ linha: l.linha, id: l.existenteId }] : []));
+  return new Map([...avisosDeParecidas(novas, new Set(achadas.map((a) => a.id)), ctx.contas, chaveNome), ...avisosDeRepetidas(achadas, ctx.contas, chaveNome)]);
+};
+
 const receitas: DefImportacao = {
   entidade: "receitas", singular: "receita", plural: "receitas", feminino: true,
   chaveDescricao: "cliente e código de referência e vencimento; sem código, cliente, descrição, vencimento e valor",
   soCadastra: "A planilha só lança receitas novas. A que já existe (mesmo cliente, código de referência e vencimento; sem código, mesmo cliente, descrição, vencimento e valor) fica de fora na prévia (não é erro): importar a mesma planilha de novo não duplica nada. Para mudar uma receita, use Editar na lista.",
   avisoPrevia: "Cada linha é uma receita à vista, como na Nova receita: sem rateio, parcelamento ou repetição (faça esses pela Nova receita). Com data do recebimento, a receita entra recebida pelo valor inteiro, na conta de recebimento. A importação não emite boleto nem envia e-mail ao cliente.",
+  msgRepetida: msgLinhaIgual, avisarPlanilha: avisarDoFrivo("clienteId"),
   colunas: [
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente, já cadastrado nesta empresa (cadastre o cliente antes)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente", "cnpj_cpf_cliente_fornecedor", ...APELIDOS_DOC_CLIENTE, ...APELIDOS_NOME_CLIENTE] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da receita (até ${MAX_DESCRICAO_RECEITA} caracteres)`, exemplo: "Manutenção preventiva de janeiro", apelidos: ["historico", "descricao_da_receita"] },
@@ -1774,8 +1793,9 @@ const receitas: DefImportacao = {
       erros.push(`contrato: o ${ctx.mapas?.numeroDoContrato?.get(contratoId) ?? contratoTxt} é de outro cliente. Confira o CNPJ/CPF da linha ou o número do contrato.`);
     const ref = contratoId && competencia ? refDaReceita(competencia) : undefined;
     // A própria receita já lançada (a 2ª ida da mesma planilha) fica de fora logo abaixo: não é "mês já cobrado"
-    const propria = clienteId && descricao && vencimento && valor !== undefined
-      ? ctx.existentes.get(chaveReceita({ clienteId, codigoReferencia, descricao, vencimento, valor })) : undefined;
+    const achada = clienteId && descricao && vencimento && valor !== undefined
+      ? chavesDaLinha({ pessoa: clienteId, codigoReferencia: codigoReferencia ?? null, descricao, vencimento, valor, parcela: parcela.parcela }, CHAVE_RECEITA).find((k) => ctx.existentes.has(k)) : undefined;
+    const propria = achada && ctx.existentes.get(achada);
     const jaCobrada = ref && contratoId && !propria ? ctx.mapas?.cobrancaDoMes?.get(chaveCobrancaDoMes(contratoId, ref.refAno, ref.refMes)) : undefined;
     if (jaCobrada && ref)
       erros.push(`contrato: o ${ctx.mapas?.numeroDoContrato?.get(contratoId!) ?? contratoTxt} já tem a conta de ${String(ref.refMes).padStart(2, "0")}/${ref.refAno} (${jaCobrada}). Confira antes de importar: essa linha cobraria o mês duas vezes.`);
@@ -1789,24 +1809,24 @@ const receitas: DefImportacao = {
     if (erros.length) return { ok: false, erros, rotulo };
 
     const chave = chaveReceita({ clienteId: clienteId!, codigoReferencia, descricao: descricao!, vencimento: vencimento!, valor: valor! });
-    const existente = ctx.existentes.get(chave);
-    if (existente)
+    if (achada && propria)
       // Importar a mesma planilha de novo (ou o resto dela) não é erro: a que já entrou fica de fora, com o número dela
-      return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCR?.get(existente) ?? "uma conta a receber"} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas: para mudar essa, use Editar na lista.`], fora: true };
+      return jaLancada(ctx, propria, achada, rotulo, { valor: valor!, vencimento: vencimento!, baixa: dataRecebimento }, "receber");
+    const tirada = ctx.contas?.tiradas.get(chave);
     const contratosDoCliente = [...(ctx.mapas?.clienteDoContrato ?? [])].filter(([, c]) => c === clienteId).map(([id]) => ctx.mapas?.numeroDoContrato?.get(id) ?? "").filter(Boolean);
     const mensalidade = dataRecebimento ? null : avisoDeMensalidade(v, descricao!, contratosDoCliente);
     const avisos = [
       ...avisosForma,
       // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Fornecedor (o mesmo aviso dos campos de escolher)
       ...(clienteId!.startsWith(PREFIXO_SO_FORNECEDOR) ? [avisoMarcarTipo(cliente ?? "O cadastro", "cliente").mensagem] : []),
-      ...parcela.avisos, ...(mensalidade ? [mensalidade] : []),
+      ...parcela.avisos, ...(mensalidade ? [mensalidade] : []), ...(tirada ? [`A ${tirada}, igual, foi cancelada ou excluída no Frivo: importar lança de novo.`] : []),
     ];
     return {
       ok: true, rotulo, chaves: [chave],
       ...(avisos.length && { avisos }),
       dados: {
         clienteId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
-        formaPagamento, codigoReferencia, nsu, observacao, dataRecebimento,
+        formaPagamento, codigoReferencia, nsu, observacao, dataRecebimento, ...(parcela.parcela && { parcela: parcela.parcela }),
         ...(contratoId && ref ? { contratoId, ...ref } : {}),
       },
     };
@@ -1857,6 +1877,7 @@ const despesas: DefImportacao = {
   chaveDescricao: "fornecedor, código de referência e vencimento; sem código, fornecedor, descrição, vencimento e valor",
   soCadastra: "A planilha só lança despesas novas. A que já existe (mesmo fornecedor, código de referência e vencimento; sem código, mesmo fornecedor, descrição, vencimento e valor) fica de fora na prévia (não é erro): importar a mesma planilha de novo não duplica nada. Para mudar uma despesa, use Editar na lista.",
   avisoPrevia: "Cada linha é uma despesa à vista, como na Nova despesa: sem rateio, parcelamento ou repetição (faça esses pela Nova despesa). Com data do pagamento, a despesa entra paga pelo valor inteiro, na conta de pagamento.",
+  msgRepetida: msgLinhaIgual, avisarPlanilha: avisarDoFrivo("fornecedorId"),
   colunas: [
     { chave: "fornecedor", titulo: "fornecedor", ajuda: "CNPJ, CPF ou nome de um fornecedor ativo já cadastrado nesta empresa. Opcional, como na Nova despesa (tarifa de banco, imposto)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj_cpf", "cnpj", "cpf", "cpf_cnpj", "fornecedor_cnpj", "cnpj_fornecedor", "nome_do_fornecedor", "favorecido", "cnpj_cpf_cliente_fornecedor"] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da despesa (até ${MAX_DESCRICAO_DESPESA} caracteres)`, exemplo: "Compra de fluido refrigerante", apelidos: ["historico", "descricao_da_despesa"] },
@@ -1911,17 +1932,19 @@ const despesas: DefImportacao = {
     if (erros.length) return { ok: false, erros, rotulo };
 
     const chave = chaveDespesa({ fornecedorId, codigoReferencia, descricao: descricao!, vencimento: vencimento!, valor: valor! });
-    const existente = ctx.existentes.get(chave);
-    if (existente)
-      return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCP?.get(existente) ?? "uma conta a pagar"} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas: para mudar essa, use Editar na lista.`], fora: true };
+    const achada = chavesDaLinha({ pessoa: fornecedorId ?? null, codigoReferencia: codigoReferencia ?? null, descricao: descricao!, vencimento: vencimento!, valor: valor!, parcela: parcela.parcela }, CHAVE_DESPESA)
+      .find((k) => ctx.existentes.has(k));
+    if (achada) return jaLancada(ctx, ctx.existentes.get(achada)!, achada, rotulo, { valor: valor!, vencimento: vencimento!, baixa: dataPagamento }, "pagar");
+    const tirada = ctx.contas?.tiradas.get(chave);
     // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Cliente (o mesmo aviso dos campos de escolher)
-    const avisos = [...(fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE) ? [avisoMarcarTipo(fornecedor ?? "O cadastro", "fornecedor").mensagem] : []), ...parcela.avisos, ...avisosForma];
+    const avisos = [...(fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE) ? [avisoMarcarTipo(fornecedor ?? "O cadastro", "fornecedor").mensagem] : []), ...parcela.avisos, ...avisosForma,
+      ...(tirada ? [`A ${tirada}, igual, foi cancelada no Frivo: importar lança de novo.`] : [])];
     return {
       ok: true, rotulo, chaves: [chave],
       ...(avisos.length && { avisos }),
       dados: {
         fornecedorId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
-        formaPagamento, codigoReferencia, observacao, dataPagamento,
+        formaPagamento, codigoReferencia, observacao, dataPagamento, ...(parcela.parcela && { parcela: parcela.parcela }),
       },
     };
   },
