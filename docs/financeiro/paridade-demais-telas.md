@@ -305,7 +305,7 @@ A Competência tem só Editar e Excluir no menu da linha, como no Conta Azul. As
 "Cancelar" continua em Contas a receber e a pagar: é do Frivo, deixa a conta na lista com a situação Cancelado e pode
 ser reaberta. O Excluir de Contas a pagar substitui a resposta 8 de `docs/contas-pagar/perguntas.md`.
 
-**D-60. Excluir uma ocorrência de lançamento recorrente.** Hoje sai só a ocorrência aberta, na receita e na despesa, e a
+**D-70. Excluir uma ocorrência de lançamento recorrente.** Hoje sai só a ocorrência aberta, na receita e na despesa, e a
 repetição continua. Falta o print do Conta Azul (item 13 de `cliques-conta-azul.md`) para saber se ele pergunta o
 alcance. Recomendação: perguntar como no Cancelar: esta, as próximas ou todas. Nada mudou até a decisão.
 
