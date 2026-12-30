@@ -185,4 +185,14 @@ describe.skipIf(!URL_PG)("importação de etiquetas QR dos equipamentos (Postgre
     const { GET } = await import("@/app/api/importacao/etiquetas-equipamentos/modelo/route");
     expect((await GET(new NextRequest("http://localhost/x"))).status).toBe(403);
   });
+
+  it("app do colaborador: não importa nem baixa o modelo, mesmo com Editar equipamentos; o escritório segue", async () => {
+    const permissoes = montarPermissoes({ ordens: ["visualizar"], equipamentos: ["visualizar", "editar"] });
+    const { GET } = await import("@/app/api/importacao/etiquetas-equipamentos/modelo/route");
+    const modelo = async () => (await GET(new NextRequest("http://localhost/x"))).status;
+    logar(permissoes);
+    expect([(await importar(PLANILHA(), "previa")).status, await modelo()]).toEqual([200, 200]);
+    sessao.atual.user.role = "TECNICO";
+    expect([(await importar(PLANILHA(), "previa")).status, await modelo()]).toEqual([403, 403]);
+  });
 });
