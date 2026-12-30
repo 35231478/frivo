@@ -159,4 +159,13 @@ describe("Posição de estoque, o relatório", () => {
     expect(enviados).toEqual([{ url: "/api/financeiro/relatorios/personalizados/p1", metodo: "PATCH", corpo: { url: "/estoque?voltar=relatorios&situacao=abaixo", periodoAtual: false } }]);
     expect($("[data-barra-edicao]")).toBeNull();
   });
+
+  it("empresa sem produto: cadastrar o primeiro ou importar a planilha, só para quem cadastra", async () => {
+    const vazia = { itens: [], total: 0, contagemAbas: { disponivel: 0, reservado: 0, esgotado: 0, todos: 0 } };
+    await abrir(vazia);
+    expect($("[data-cadastrar-produto]")?.textContent).toContain("Novo produto");
+    expect($("[data-importar-vazio=produtos]")?.textContent).toContain("Importar produtos");
+    await abrir({ ...vazia, podeCadastrar: false });
+    expect($("[data-importar-vazio]")).toBeNull();
+  });
 });

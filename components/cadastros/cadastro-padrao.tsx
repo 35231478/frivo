@@ -40,6 +40,7 @@ import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { comoAbriu, salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/salvar-cadastro";
 import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
+import { ImportarNoVazio } from "@/components/importacao/importar-no-vazio";
 import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
 import { ehEntidadeImportacao, PERMISSOES_EXPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
@@ -859,17 +860,6 @@ function CartoesEmGrupos({ itens, def, editar, acoes }: { itens: Item[]; def: No
         </section>
       ))}
     </div>
-  );
-}
-
-/** A lista ainda sem nenhum registro: importar a planilha, ao lado do criar */
-function ImportarNoVazio({ entidade, plural, onConcluido }: { entidade: EntidadeImportacao; plural: string; onConcluido: () => void }) {
-  const [aberto, setAberto] = useState(false);
-  return (
-    <>
-      <Button type="button" variant="secondary" className="mt-1" onClick={() => setAberto(true)} data-importar-vazio><FileUp className="w-4 h-4" aria-hidden /> Importar {plural}</Button>
-      <GavetaImportacao entidade={entidade} aberto={aberto} onFechar={() => setAberto(false)} onConcluido={onConcluido} />
-    </>
   );
 }
 
