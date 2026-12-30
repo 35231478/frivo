@@ -12,6 +12,8 @@ rodapé do Field.
 
 Regra: o Frivo não pode pedir mais cliques que o Field.
 
+**Depois da auditoria (#1664):** a lista de PMOC passou a ter o menu de ações na linha, pelo print da lista do Field. Vale o menu, e não mais só o Editar.
+
 ## Contagem de cliques
 
 | Tarefa | Field | Frivo | Resultado |
