@@ -786,6 +786,9 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
      cobria a de cima, e o toque em DRE abria o Período. As linhas se afastam e cada uma fica só com a altura dela */
   :root:has([data-escritorio]) [data-engrenagem-nivel] { margin-block: 5px; }
   :root:has([data-escritorio]) [data-engrenagem-nivel]::before { height: 2rem !important; }
+  /* A setinha das opções fica colada em Selecionar todos: os 44 px dela cobriam a caixa, e o toque abria o menu em vez de
+     marcar. A área cresce só para a direita */
+  :root:has([data-escritorio]) .alvo-direita::before { left: 0 !important; transform: translate(0, -50%) !important; }
   :root:has([data-escritorio]) [data-tabela-pro] th:not(.sticky):has(> [data-ordenar]) { position: relative; }
   :root:has([data-escritorio]) [data-ordenar]::before { content: ""; position: absolute; inset: 0; }
   :root:has([data-escritorio]) [data-abrir-calendario] { top: 0; right: 0; bottom: 0; width: 2.75rem; display: flex; align-items: center; justify-content: center; transform: none; }

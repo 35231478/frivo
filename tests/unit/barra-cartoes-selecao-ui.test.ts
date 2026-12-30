@@ -38,3 +38,13 @@ describe.each([["Ordens de serviço", true], ["Atividades", false]])("Selecionar
     expect(marcadas()).toBe(3);
   });
 });
+
+it("a área de toque da setinha não cobre a caixa Selecionar todos: cresce só para a direita", async () => {
+  await montar(false);
+  expect($("[data-abrir-menu-selecao]")!.classList.contains("alvo-direita")).toBe(true);
+  const css = (await import("node:fs")).readFileSync("app/globals.css", "utf8");
+  // Depois da regra geral dos 44 px, que centraliza a área no botão
+  const regra = css.indexOf(".alvo-direita::before { left: 0 !important; transform: translate(0, -50%) !important; }");
+  expect(regra).toBeGreaterThan(css.lastIndexOf("translate(-50%, -50%);\n  }\n  /* As engrenagens"));
+  expect(regra).toBeGreaterThan(0);
+});
