@@ -162,18 +162,25 @@ describe("Compras: a tabela", () => {
     expect(document.querySelector('[href="/compras/pedidos/nf9"]')).toBeNull();
   });
 
-  it("a nota sem pedido tem Ações: abrir, devolver (quando pode), PDF e XML; nada de Editar, Clonar ou Excluir", async () => {
-    const nota = (k: string, podeDevolver: boolean) => linha(9, { id: k, numero: "", avulsa: true, podeDevolver, movimento: "COMPRA", status: "CONCLUIDO", notas: [{ id: k, numero: "8821", serie: "1" }], podeAlterar: false, podeReceber: false, podeEnviar: false, podeDuplicar: false, podeExcluir: false });
-    await montar({ linhas: [nota("nf9", true), nota("nf8", false)] });
+  it("a nota sem pedido é compra: Editar, Clonar e Excluir nas Ações, com as da nota; Excluir desfaz o lançamento (633)", async () => {
+    const nota = (k: string, d: Record<string, unknown> = {}) => linha(9, { id: k, numero: "", avulsa: true, podeDevolver: true, movimento: "COMPRA", status: "CONCLUIDO", notas: [{ id: k, numero: "8821", serie: "1" }], podeReceber: false, podeEnviar: false, ...d });
+    await montar({ linhas: [nota("nf9"), nota("nf8", { podeDevolver: false, podeAlterar: false, podeDuplicar: false, podeExcluir: false })] });
     for (const onde of ["[data-linha=nf9]", "[data-cartao=nf9]"]) {
       await clicar($(`${onde} [aria-label="Ações da NF-e 8821-1"]`));
       expect([...document.querySelectorAll("[role=menuitem]")].map((i) => [txt(i), i.getAttribute("href")])).toEqual([
+        ["Editar", "/compras/pedidos/novo?nota=nf9"], ["Clonar", "/compras/pedidos/novo?clonarNota=nf9"],
         ["Abrir a nota", "/estoque/notas/nf9"], ["Devolver ao fornecedor", "/estoque/notas/nf9?devolver=1"],
-        ["Baixar PDF", "/api/compras/notas/nf9/danfe"], ["Baixar XML", "/api/compras/notas/nf9/xml"],
+        ["Baixar PDF", "/api/compras/notas/nf9/danfe"], ["Baixar XML", "/api/compras/notas/nf9/xml"], ["Excluir", null],
       ]);
       await clicar($(`${onde} [aria-label="Ações da NF-e 8821-1"]`));
     }
-    await clicar($('[data-linha=nf8] [aria-label="Ações da NF-e 8821-1"]'));
-    expect(document.body.textContent).not.toContain("Devolver ao fornecedor");
+    await clicar($("[data-linha=nf9] [aria-label='Ações da NF-e 8821-1']"));
+    await clicar($("[data-item='excluir']"));
+    expect(document.body.textContent).toContain("Excluir NF-e 8821-1?");
+    expect(document.body.textContent).toContain("A nota volta a ficar por lançar em Notas de compras.");
+    await clicar($$("button").find((b) => txt(b) === "Excluir" && !b.hasAttribute("data-excluir-marcadas")));
+    expect(chamadas).toContainEqual({ url: "/api/compras/notas/nf9/lancar", metodo: "DELETE" });
+    // Quem não gerencia compras continua só com as ações da nota
+    expect(await abrirMenu($('[data-linha=nf8] [aria-label="Ações da NF-e 8821-1"]'))).toEqual(["Abrir a nota", "Baixar PDF", "Baixar XML"]);
   });
 });
