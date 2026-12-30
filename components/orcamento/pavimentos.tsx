@@ -65,6 +65,8 @@ export interface DescontosDosPavimentos {
   lista: DescontoDoPavimento[]; partes: ParteDoDesconto[]; onChange: (l: DescontoDoPavimento[]) => void;
   /** Onde entra o item que o formulário põe por fora da tabela (Medir ambiente e as sugestões): o "Adicionar em" de agora */
   destinoAtual?: { current: Destino | null };
+  /** Os pavimentos da tela, na ordem dela, com os que ainda não têm item: o Medir ambiente oferece a escolha */
+  pavimentosAtuais?: { current: string[] };
 }
 const DescontosCtx = createContext<DescontosDosPavimentos | null>(null);
 export const DescontosDosPavimentosProvider = DescontosCtx.Provider;
@@ -185,6 +187,7 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
   }, [agrupado, ativo, linhas, todas, criados, escolhido, novo, valor, descontos, descontando]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (descontos?.destinoAtual) descontos.destinoAtual.current = ativo ? ctx.destino : null;
+  if (descontos?.pavimentosAtuais) descontos.pavimentosAtuais.current = ativo ? ctx.destinos.filter((d) => !d.ambiente).map((d) => d.pavimento!) : [];
 
   /** A lista que a tabela devolve: a linha que ela acabou de criar entra no grupo escolhido, se não veio com o dela */
   const aoMudar = (lista: T[]) => {
@@ -196,7 +199,7 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
 
 export const PavimentosProvider = Ctx.Provider;
 
-const alvo = "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded text-xs font-medium sm:h-7 sm:min-w-7";
+const alvo = "inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded text-xs font-medium max-sm:gap-1 sm:h-7 sm:min-w-7";
 
 /** Os títulos que vêm antes da linha */
 export function FaixasAntes({ id }: { id: string }) {
@@ -233,15 +236,15 @@ function TituloDoGrupo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
         className={cn("h-11 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 text-sm text-ink hover:border-surface-border focus:border-acento focus:bg-white focus:outline-none focus:ring-2 focus:ring-acento/15 sm:h-7",
           pavimento ? "font-semibold" : "font-medium")} />
       {/* No celular os botões do pavimento ficam embaixo do nome; o ambiente só tem o de remover, na mesma linha */}
-      <span className={cn("flex items-center justify-end", pavimento && "max-sm:order-last max-sm:w-full")}>
+      <span className={cn("flex items-center justify-end", pavimento && "max-sm:order-last max-sm:-mx-2 max-sm:w-[calc(100%+1rem)] max-sm:justify-between")}>
         {desconto && !desconto.valor && !aberto && (
-          <button type="button" onClick={() => p.abrirDesconto(f.pavimento!)} className={cn(alvo, "px-2 text-primary-600 hover:bg-primary-50")} data-dar-desconto>
+          <button type="button" onClick={() => p.abrirDesconto(f.pavimento!)} className={cn(alvo, "px-2 max-sm:px-1.5 text-primary-600 hover:bg-primary-50")} data-dar-desconto>
             <Percent className="h-3.5 w-3.5" aria-hidden /> Desconto
           </button>
         )}
         {pavimento && (
-          <button type="button" onClick={() => p.adicionarAmbiente(f.pavimento!)} className={cn(alvo, "px-2 text-primary-600 hover:bg-primary-50")} data-adicionar-ambiente>
-            <Plus className="h-3.5 w-3.5" aria-hidden /> Adicionar ambiente
+          <button type="button" onClick={() => p.adicionarAmbiente(f.pavimento!)} aria-label="Adicionar ambiente" className={cn(alvo, "px-2 max-sm:px-1.5 text-primary-600 hover:bg-primary-50")} data-adicionar-ambiente>
+            <Plus className="h-3.5 w-3.5" aria-hidden /> <span className="max-sm:hidden">Adicionar ambiente</span><span className="sm:hidden">Ambiente</span>
           </button>
         )}
         {pavimento && p.temItens(f.pavimento) && <CopiarPavimento p={p} de={f.pavimento} />}
@@ -259,7 +262,7 @@ function TituloDoGrupo({ faixa: f, p }: { faixa: Faixa; p: Pavimentos }) {
 function CopiarPavimento({ p, de }: { p: Pavimentos; de: string }) {
   const outros = p.destinos.filter((d) => !d.ambiente && !mesmoNome(d.pavimento, de));
   return (
-    <MenuAcoes rotulo={`Copiar ${de}`} semIcones dadosGatilho={{ "data-copiar-pavimento": de }} classeGatilho={cn(alvo, "px-2 text-primary-600 hover:bg-primary-50")}
+    <MenuAcoes rotulo={`Copiar ${de}`} semIcones dadosGatilho={{ "data-copiar-pavimento": de }} classeGatilho={cn(alvo, "px-2 max-sm:px-1.5 text-primary-600 hover:bg-primary-50")}
       gatilho={<><Copy className="h-3.5 w-3.5" aria-hidden /> Copiar</>}>
       {(fechar) => (
         <>

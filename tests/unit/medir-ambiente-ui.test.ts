@@ -127,6 +127,26 @@ describe("no formulário do orçamento", () => {
     expect(onde(orc.produtos).map(([, p]) => p)).toEqual(["Térreo", "1º pavimento", "1º pavimento"]);
   });
 
+  it("com pavimento, a janela mostra em qual entra e o ambiente medido vira o ambiente dele, com o nome uma vez só", async () => {
+    await montar();
+    await clicar("[data-medir-ambiente]");
+    expect($("[data-pavimento-medida]")).toBeNull(); // sem pavimento no orçamento, nada muda
+    await clicar("[role=dialog] button[aria-label='Fechar']");
+    await clicar("[data-adicionar-pavimento]"); await clicar("[data-adicionar-pavimento]");
+    await clicar("[data-medir-ambiente]");
+    const sel = $<HTMLSelectElement>("[data-pavimento-medida]")!;
+    expect([...sel.options].map((o) => o.textContent)).toEqual(["Térreo", "1º pavimento", "Sem pavimento"]);
+    expect(sel.value).toBe("1º pavimento");
+    await act(async () => { sel.value = "Térreo"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    await digitar("ambiente", "Salão"); await digitar("area", "30"); await digitar("metros", "4");
+    await clicar("[data-adicionar-ambiente]");
+    expect([...document.querySelectorAll("[data-titulo-grupo=ambiente]")].map((e) => e.getAttribute("data-nome-grupo"))).toEqual(["Salão"]);
+    await salvar();
+    const orc = posts.find((p) => p.url === "/api/orcamentos")!.corpo;
+    expect([...orc.servicos, ...orc.produtos].map((l: any) => [l.pavimento, l.ambiente])).toEqual(Array(3).fill(["Térreo", "Salão"]));
+    expect(orc.produtos.map((l: any) => l.observacao ?? null)).toEqual([null, null]);
+  });
+
   it("medir outro limpa a janela e conta; o aparelho que o cliente já tem fica de fora", async () => {
     await montar();
     await clicar("[data-medir-ambiente]");
