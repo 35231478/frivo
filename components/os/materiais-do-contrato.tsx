@@ -49,7 +49,7 @@ export function MateriaisDoContrato({ osId, modo, aConferir, aFaturar, podeFatur
           <Receipt className="w-4 h-4" aria-hidden /> {enviando ? "Faturando…" : "Faturar materiais"}
         </Button>
       )}
-      {fatura && <LinkSePode semAcesso={null} href={`/financeiro/faturas/${fatura.id}`} className="text-acento-texto font-medium underline min-h-[44px] inline-flex items-center" data-fatura-materiais>Abrir a fatura {fatura.numero}</LinkSePode>}
+      {fatura && <LinkSePode semAcesso={null} href={`/financeiro/faturas/${fatura.id}`} className="text-acento-texto font-medium underline min-h-[44px] inline-flex items-center" data-fatura-materiais>Abrir a fatura {numeroFatura(fatura.numero)}</LinkSePode>}
     </div>
   );
 }
