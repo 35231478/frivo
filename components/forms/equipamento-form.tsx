@@ -33,7 +33,7 @@ import { Thermometer, ImageIcon, MapPin, Cog, CheckCircle2, ChevronLeft, Camera,
 import { chaveDiaCivil } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { AvisoMudancaLocal } from "@/components/equipamentos/aviso-mudanca-local";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { condensadorasParaLigar, ehUnidadeExterna } from "@/lib/equipamento-externa";
@@ -135,11 +135,19 @@ interface EquipamentoFormProps {
   abaInicial?: string;
   /** De onde a pessoa veio (?de= da página, como nas equipes: o PMOC, a ficha, a lista). Só caminho interno vale. */
   voltar?: string | null;
+  /** Cadastro aberto de dentro de um plano (PMOC): o equipamento criado já entra nele */
+  pmocId?: string | null;
 }
 
 const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos"];
 
-export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, abaInicial, voltar }: EquipamentoFormProps) {
+/** O equipamento recém-cadastrado entra no plano de onde o cadastro foi aberto (e nas OS dele). null = entrou; senão, o motivo */
+async function incluirNoPlano(pmocId: string, equipamentoId: string): Promise<string | null> {
+  const r = await fetch(`/api/pmocs/${pmocId}/equipamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: [equipamentoId] }) }).catch(() => null);
+  return r?.ok ? null : (await r?.json().catch(() => null))?.erro ?? "Sem conexão. Adicione na aba Equipamentos do plano.";
+}
+
+export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, abaInicial, voltar, pmocId }: EquipamentoFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const telaCheia = useTelaCheia();
@@ -388,6 +396,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
       const salvo = await res.json().catch(() => ({}));
       toast(isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.");
       if (salvo?.pmoc) toast(salvo.pmoc, "info");
+      const foraDoPlano = !isEditing && pmocId && salvo?.id ? await incluirNoPlano(pmocId, salvo.id) : null;
+      if (foraDoPlano) await confirmar({ titulo: "Equipamento fora do plano", mensagem: foraDoPlano, confirmarTexto: "Entendi", soAviso: true });
       // Cadastro novo: abre a ficha do equipamento criado (ou volta à origem do ?de=: o PMOC, a ficha da evaporadora),
       // carregando a página de novo. Pelo router (push e logo depois refresh), a ida para a ficha (rota interceptada
       // pela camada da lista) era cancelada, como no cliente e no orçamento (abrirFichaCriada)
