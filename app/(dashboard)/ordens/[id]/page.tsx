@@ -232,7 +232,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     (async () => {
       const etapa = await configConferencia(empresaId);
       if (!etapa.ligada) return null;
-      const naFila = await conferenciaDaOs(empresaId, u, os.id);
+      const naFila = await conferenciaDaOs(empresaId, u, os.id, etapa);
       const situacao = situacaoConferir(naFila?.situacao ?? null);
       return {
         // "Faturar espera" vale para esta OS só se ela foi concluída a partir de quando a etapa passou a valer
@@ -262,7 +262,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     avisosChegadaDaOs(empresaId, os.id).catch(() => []),
     pode(u.permissoes, "financeiro", "medicoes", u.role) ? temModulo(empresaId, "financeiro") : false,
     // Lote 8: a garantia no topo da OS (OS de garantia, serviço anterior em garantia, equipamento e peças). Tolerante
-    osJaFaturada(os.id).then((f) => f ?? materialJaFaturado(os.id)).then((f) => garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: !!f, podeCortesia: pode(u.permissoes, "ordens", "garantiaCortesia", u.role), quem: u })).catch(() => null),
+    garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: osJaFaturada(os.id).then((f) => f ?? materialJaFaturado(os.id)).then((f) => !!f), podeCortesia: pode(u.permissoes, "ordens", "garantiaCortesia", u.role), quem: u }).catch(() => null),
     // As fotos de quem executa e de quem fez cada registro do Histórico, por endereço (nunca o base64 dentro da página)
     fotosDosColaboradores(os.atividades.flatMap((a) => [a.tecnico?.id, ...a.tecnicosEquipe.map((t) => t.tecnico.id)]).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
     fotosDosUsuarios(empresaId, os.historico.map((h) => h.usuarioId)).catch(() => new Map<string, string>()),

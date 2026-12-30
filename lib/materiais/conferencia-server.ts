@@ -178,8 +178,8 @@ export type SituacaoConferenciaOs = "pendente" | "conferida";
  * A conferência de UMA OS (o aviso "A conferir" na seção Materiais da OS): a mesma regra da fila. `null` =
  * a fila está desligada, a OS não entra na fila (sem material e nada esperado) ou está fora do escopo de quem vê.
  */
-export async function conferenciaDaOs(empresaId: string, quem: QuemVe, osId: string): Promise<{ situacao: SituacaoConferenciaOs; item: ItemFila } | null> {
-  const cfg = await configConferencia(empresaId);
+export async function conferenciaDaOs(empresaId: string, quem: QuemVe, osId: string, configLida?: ConfigConferencia): Promise<{ situacao: SituacaoConferenciaOs; item: ItemFila } | null> {
+  const cfg = configLida ?? await configConferencia(empresaId);
   if (!cfg.ligada) return null;
   for (const situacao of ["pendentes", "conferidas"] as const) {
     const [id] = await idsNaFila(empresaId, quem, situacao, cfg, undefined, osId);
