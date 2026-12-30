@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (u: string) => nav.push.push(u), replace: () => {}, refresh: () => {} }),
 }));
 const auth = vi.hoisted(() => ({ resultado: {} as any, chamadas: [] as any[] }));
-vi.mock("next-auth/react", () => ({ signIn: vi.fn(async (...a: any[]) => { auth.chamadas.push(a); return auth.resultado; }) }));
+vi.mock("@/lib/acesso/entrar", () => ({ SemConexao: class extends Error {}, entrarComSenha: vi.fn(async (...a: any[]) => { auth.chamadas.push(a); return auth.resultado; }) }));
 
 let rotas: Record<string, { status?: number; json: unknown }> = {};
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
@@ -60,7 +60,7 @@ beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   nav.sp = new URLSearchParams();
   nav.push = [];
-  auth.resultado = { ok: true }; auth.chamadas = [];
+  auth.resultado = {}; auth.chamadas = [];
   chamadas.length = 0;
   rotas = {};
   localStorage.clear();
@@ -103,7 +103,7 @@ describe("login", () => {
     await digitar($('input[type="email"]'), "ana@x.com");
     await digitar($('input[autocomplete="current-password"]'), "Senha-antiga1");
     await enviar();
-    expect(auth.chamadas).toEqual([["credentials", { email: "ana@x.com", senha: "Senha-antiga1", lembrar: "true", redirect: false }]]);
+    expect(auth.chamadas).toEqual([[{ email: "ana@x.com", senha: "Senha-antiga1", lembrar: "true" }]]);
     // Sem callbackUrl: a tela inicial da pessoa (/inicio decide — anotações 02/12)
     expect(nav.push).toEqual(["/inicio"]);
     expect(localStorage.getItem("frivo:manter-conectado")).toBe("1");
@@ -117,7 +117,7 @@ describe("login", () => {
     await digitar($('input[type="email"]'), "ana@x.com");
     await digitar($('input[autocomplete="current-password"]'), "Senha-antiga1");
     await enviar();
-    expect(auth.chamadas[0][1].lembrar).toBe("false");
+    expect(auth.chamadas[0][0].lembrar).toBe("false");
     expect(localStorage.getItem("frivo:manter-conectado")).toBe("0");
   });
 
@@ -194,7 +194,7 @@ describe("definir senha pelo link de recuperação", () => {
     await enviar();
     expect(chamadas.at(-1)).toEqual({ url: "/api/publico/definir-senha", metodo: "POST", corpo: { token: "abc.def", senha: "Nova-senha9", confirmar: "Nova-senha9" } });
     // Já entra com a senha que acabou de criar e vai para a tela inicial (o técnico, ao “Meu dia”)
-    expect(auth.chamadas.at(-1)).toEqual(["credentials", { email: "ana@x.com", senha: "Nova-senha9", lembrar: "false", redirect: false }]);
+    expect(auth.chamadas.at(-1)).toEqual([{ email: "ana@x.com", senha: "Nova-senha9", lembrar: "false" }]);
     expect(nav.push).toEqual(["/inicio"]);
   });
 
