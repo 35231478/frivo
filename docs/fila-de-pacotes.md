@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (30/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. Na fila: BC.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. Na fila: BC (#2403) e, por cima dele, BD.
 
 ## Situação
 
@@ -21,9 +21,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | `584fa21a2` | #2377, já na master |
 | BA | 8 (#2378, #2379, #2380, #2382, #2383, #2385, #2386 e #2387) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | `59420c4cd` | #2388, já na master |
 | BB | 1 (#2390) e três consertos | `claude/pacote-fila-25-12-bb`, sobre a master | `0cd2bb64c` | #2392, já na master |
-| BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | a ponta do ramo | PR próprio |
+| BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | `52004204f` | #2403 |
+| BD | 11, de #2395 a #2402 e de #2404 a #2406 | `claude/pacote-fila-30-12-bd`, sobre o BC | a ponta do ramo | PR próprio, depois do BC |
 
-- **O que chegar agora:** vai para o BD, o pacote seguinte ao BC.
+- **O que chegar agora:** vai para o BE, o pacote seguinte ao BD.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -226,7 +227,20 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Robô com internet lenta:** passava dos 200 minutos toda madrugada. Agora são duas máquinas, 1440 e 390, com as mesmas telas e os mesmos cliques.
 - **Superados, fora do pacote:** #2015 e #2004. O código dos dois está na master desde o Pacote AI.
 - **Esperam decisão, fora do pacote:** #1959, #1870, #1767, #1759, #1646, #1431 e #1118.
-- **Falta testar na tela:** a lista de PMOC em 1440 e 390, com a caixa de seleção, o menu da linha e a coluna Renovação.
+- **Telas:** a lista de PMOC foi conferida em 1440 e 390, com a seleção, o menu da linha e a coluna Renovação.
+
+### BD
+
+- **PRs, na ordem:** #2397, #2395, #2396, #2398, #2399, #2400, #2401, #2402, #2404, #2405 e #2406.
+- **Mais urgente:** #2397, o boleto com Pix do Itaú no endereço novo e o certificado sem gastar o token. A emissão do Inter não muda.
+- **Conflitos:** nenhum. O glossário e o documento da folha receberam trechos de dois PRs, e os dois ficaram.
+- **SQL:** `2027-07-22_contracheques.sql` (#2406), já aplicado em produção.
+- **#2406:** entra com o conserto do nome inteiro no contracheque (`38ff963c2`).
+- **Olhar primeiro:**
+  - Integrações bancárias: a gaveta do Itaú, com a linha Próximo passo;
+  - Folha do mês: importar o PDF do contador e conferir antes de confirmar;
+  - Extrato e Competência: Excluir lançamento com parcela paga;
+  - Compras: Editar, Clonar e Excluir na nota sem pedido.
 
 ## Arquivos de SQL
 
@@ -252,6 +266,7 @@ Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já 
 | BA | `2027-07-19_art_itens_cliente.sql` |
 | BA | `2027-07-20_troca_email_login.sql` |
 | BA | `2027-07-19_formulario_tipo_os.sql` |
+| BD | `2027-07-22_contracheques.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
