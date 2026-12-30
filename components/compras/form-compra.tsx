@@ -173,7 +173,10 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
   const escolha: Escolha = movimento === "PEDIDO" && repetir ? "RECORRENTE" : movimento;
   const cotacao = movimento === "COTACAO", compra = movimento === "COMPRA", cancelada = movimento === "CANCELADA";
   /** A compra que já existe só pede o motivo para virar Cancelada; a nova é registrada inteira */
-  const soMotivo = cancelada && editando;
+  /** Nada valendo no estoque nem nas contas (cancelada, concluída sem NF): enquanto o tipo não muda, o resto não se edita */
+  const mesmoTipo = editando && !!c?.soTipo && movimento === c.movimento;
+  const soMotivo = (cancelada && editando) || mesmoTipo;
+  const trava = editando ? c?.travaMovimento ?? null : null;
   const ligaNota = podeLancar && !editando && !cotacao && !cancelada;
   const daNota = ligaNota && !!nota, compraDaNota = daNota && compra;
   const comFinanceiro = temFinanceiro && !cotacao && !cancelada && !compraDaNota;
@@ -260,7 +263,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
 
   async function salvar() {
     const d = dados();
-    const falta = faltaNaCompra({ ...d, nova: !editando, custos, gerarFinanceiro: pagamento.gerar && !compraDaNota }, chaveHojeBR(), temFinanceiro);
+    const falta = mesmoTipo ? { movimento: "Escolha outro tipo de movimento." } : faltaNaCompra({ ...d, nova: !editando, custos, gerarFinanceiro: pagamento.gerar && !compraDaNota }, chaveHojeBR(), temFinanceiro);
     if (!erros.validar((descontoPct ?? 0) > 100 ? { ...falta, desconto: "O desconto em % vai de 0 a 100." } : falta)) return;
     if (!comecar()) return;
     // Compra nova com comprador: o aviso dele abre no WhatsApp (a aba nasce no clique, senão o navegador bloqueia)
@@ -274,7 +277,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
       if (!res.ok) { aba?.fechar(); erros.erroDaApi(r, "Não foi possível salvar a compra. Tente de novo."); return; }
       if (r.whatsappUrl) aba?.ir(r.whatsappUrl); else aba?.fechar();
       const { falhas } = arquivos.length ? await enviarAnexos(r.id, arquivos, "/api/pedidos-compra") : { falhas: [] };
-      toast(soMotivo ? "Compra cancelada." : "Compra salva.");
+      toast(cancelada && editando ? "Compra cancelada." : "Compra salva.");
       for (const a of (r.avisos ?? []) as string[]) toast(a, "info");
       for (const f of falhas) toast(`O arquivo “${f.nome}” não foi anexado: ${f.erro}`, "erro");
       vaiSair();
@@ -314,8 +317,8 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
                 ))}
               </div>
             </FormField>
-            <FormField label="Tipo de movimento" name="movimento" valor={escolha} required dica={DICA_MOVIMENTO}>
-              <Select value={escolha} onChange={(e) => escolherMovimento(e.target.value as Escolha)} data-tipo-movimento>
+            <FormField label="Tipo de movimento" name="movimento" valor={escolha} required dica={DICA_MOVIMENTO} hint={trava}>
+              <Select value={escolha} onChange={(e) => escolherMovimento(e.target.value as Escolha)} disabled={!!trava} data-tipo-movimento>
                 {!parcial && <option value="COTACAO">{LABEL_MOVIMENTO.COTACAO}</option>}
                 {!jaRepete && !recebida && <option value="RECORRENTE">Pedido recorrente</option>}
                 <option value="PEDIDO">{LABEL_MOVIMENTO.PEDIDO}</option>
@@ -324,13 +327,13 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, movimentoIn
               </Select>
             </FormField>
             <FormField label="Número do pedido"><Input value={pedido?.numero ?? "Gerado ao salvar"} disabled data-numero-pedido /></FormField>
-            {soMotivo ? (
+            {soMotivo && !mesmoTipo ? (
               <FormField label="Motivo do cancelamento" name="motivoCancelamento" required>
                 <Input value={motivoCancelamento} onChange={(e) => setMotivoCancelamento(e.target.value)} maxLength={500} data-motivo-cancelamento />
               </FormField>
             ) : (
               <FormField label="Fornecedor" name="fornecedorId" valor={fornecedorId} required={!cotacao}>
-                <CampoCadastro papel="fornecedor" value={fornecedorId} placeholder={cotacao ? "A definir" : "Selecione…"} editavel onChange={escolherFornecedor} nome="fornecedorId" />
+                <CampoCadastro papel="fornecedor" value={fornecedorId} placeholder={cotacao ? "A definir" : "Selecione…"} editavel={!mesmoTipo} disabled={mesmoTipo} initialLabel={de?.fornecedor?.nome} onChange={escolherFornecedor} nome="fornecedorId" />
               </FormField>
             )}
           </div>

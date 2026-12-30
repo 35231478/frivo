@@ -120,8 +120,8 @@ function valorDaLinha(p: PedidoTela): number | null {
 }
 
 const SELECT_NFSE = {
-  where: { status: { not: "CANCELADO" }, notasRecebidas: { some: { tipo: "NFSE" } } },
-  select: { notasRecebidas: { where: { tipo: "NFSE" }, select: { id: true, numero: true, serie: true } } },
+  where: { status: { not: "CANCELADO" } }, orderBy: { numero: "asc" },
+  select: { numero: true, notasRecebidas: { where: { tipo: "NFSE" }, select: { id: true, numero: true, serie: true } } },
 } satisfies Prisma.PedidoCompraInterno$contasPagarArgs;
 
 const SELECT_AVULSA = {

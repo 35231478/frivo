@@ -326,7 +326,11 @@ export interface CompraDoPedidoTela {
   recorrencia: { id: string; nome: string } | null;
   /** Recebida sem NF de uma vez só: quando chegou ("AAAA-MM-DD" e "HH:MM") */
   recebidaEm: { data: string; hora: string } | null;
-  /** Editar em tela cheia: em aberto ou recebida sem NF de uma vez só; `naoAlterar` diz por que não */
+  /** O tipo de movimento não troca mais (null = troca a qualquer hora): já recebeu mercadoria ou gerou conta a pagar */
+  travaMovimento?: string | null;
+  /** Nada entrou no estoque nem nas contas, mas a compra não está em aberto: a edição troca só o tipo de movimento */
+  soTipo?: boolean;
+  /** Editar em tela cheia: em aberto, recebida sem NF de uma vez só ou só para trocar o tipo; `naoAlterar` diz por que não */
   podeAlterar: boolean; naoAlterar: string | null;
   anexos: { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string }[];
 }
