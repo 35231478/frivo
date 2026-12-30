@@ -1,5 +1,6 @@
 "use client";
 
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileText, ImageOff } from "lucide-react";
@@ -66,10 +67,10 @@ export function AnexosEquipamento({ equipamentoId, ativo }: { equipamentoId: str
               <li key={f.id} className="min-w-0">
                 <a href={f.grande} target="_blank" rel="noreferrer" className="block aspect-square rounded-lg overflow-hidden border border-surface-border bg-surface-alt" title={f.legenda ?? undefined}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={f.mini} alt={f.legenda ?? `Foto da OS ${f.os.numero}`} className="w-full h-full object-cover" loading="lazy" />
+                  <img src={f.mini} alt={f.legenda ?? `Foto da ${rotuloDaOs(f.os.numero)}`} className="w-full h-full object-cover" loading="lazy" />
                 </a>
                 <p className="mt-1 text-xs text-ink-muted truncate">
-                  <Link href={`/ordens/${f.os.id}`} className="text-primary-600 hover:underline">OS {f.os.numero}</Link>
+                  <Link href={`/ordens/${f.os.id}`} className="text-primary-600 hover:underline">{rotuloDaOs(f.os.numero)}</Link>
                   {" · "}{formatarData(f.em)}{f.momento && MOMENTO[f.momento] ? ` · ${MOMENTO[f.momento]}` : ""}
                 </p>
               </li>
@@ -86,7 +87,7 @@ export function AnexosEquipamento({ equipamentoId, ativo }: { equipamentoId: str
                 <FileText className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
                 <a href={a.href} target="_blank" rel="noreferrer" className="text-sm text-ink hover:text-primary-600 truncate min-w-0 flex-1">{a.legenda || a.nome}</a>
                 <span className="text-xs text-ink-muted shrink-0">{tamanho(a.tamanho)}</span>
-                <Link href={`/ordens/${a.os.id}`} className="text-xs text-primary-600 hover:underline shrink-0">OS {a.os.numero}</Link>
+                <Link href={`/ordens/${a.os.id}`} className="text-xs text-primary-600 hover:underline shrink-0">{rotuloDaOs(a.os.numero)}</Link>
                 <span className="text-xs text-ink-muted tabular-nums shrink-0">{formatarData(a.em)}</span>
               </li>
             ))}

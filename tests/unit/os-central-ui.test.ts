@@ -199,7 +199,7 @@ describe("cabeçalho-resumo da OS", () => {
   it("PRAZO × DATA PREVISTA (2): prevista para 05/11 (ainda vem), mas o prazo era 28/10 — ATRASADA 2 dias em 30/10", async () => {
     await montar(fixture({ previsaoConclusao: "2026-11-05T00:00:00.000Z", prazoExecucao: "2026-10-28T00:00:00.000Z", prazos: [], atividades: [atividade("a1", { dataAgendada: "2026-11-02T13:00:00Z" })] }));
     expect(texto("[data-prazo-os] [data-dia]")).toBe("28/10/2026");
-    expect(texto("[data-atraso-os]")).toBe("· atrasada 2 dias");
+    expect(texto("[data-atraso-os]")).toBe("atrasada 2 dias");
     expect(resumoDaSecao("prazos")).toBe("Prazo da OS: atrasada 2 dias");
     expect(alertaDaSecao("prazos")).toBe(true);
     expect(datasDoResumo()).toMatchObject({ "Data prevista": "05/11/2026", Prazo: "28/10/2026" });
@@ -210,7 +210,7 @@ describe("cabeçalho-resumo da OS", () => {
     expect(texto("[data-selo-justificado]")).toBe("Atraso justificado: cliente ausente");
     expect($("[data-selo-justificado]")?.getAttribute("data-selo-justificado")).toBe("CLIENTE_AUSENTE");
     expect($("[data-selo-justificado]")?.closest("[data-prazo-os]")).toBeTruthy();
-    expect(texto("[data-atraso-os]")).toBe("· atrasada 2 dias"); // justificar não esconde o atraso
+    expect(texto("[data-atraso-os]")).toBe("atrasada 2 dias"); // justificar não esconde o atraso
     expect(alertaDaSecao("prazos")).toBe(true);
     // o cartão Prazos (seção Prazos e etapas) mostra quem justificou
     await abrirSecao("prazos");
