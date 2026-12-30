@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (30/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. Na fila: BC (#2403) e, por cima dele, BD.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403) também já entrou. Na fila: BD.
 
 ## Situação
 
@@ -21,8 +21,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | `584fa21a2` | #2377, já na master |
 | BA | 8 (#2378, #2379, #2380, #2382, #2383, #2385, #2386 e #2387) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | `59420c4cd` | #2388, já na master |
 | BB | 1 (#2390) e três consertos | `claude/pacote-fila-25-12-bb`, sobre a master | `0cd2bb64c` | #2392, já na master |
-| BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | `52004204f` | #2403 |
-| BD | 11, de #2395 a #2402 e de #2404 a #2406 | `claude/pacote-fila-30-12-bd`, sobre o BC | a ponta do ramo | PR próprio, depois do BC |
+| BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | `52004204f` | #2403, já na master |
+| BD | 12, de #2395 a #2402, de #2404 a #2406 e #2410 | `claude/pacote-fila-30-12-bd`, sobre a master | a ponta do ramo | PR próprio |
 
 - **O que chegar agora:** vai para o BE, o pacote seguinte ao BD.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -231,7 +231,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### BD
 
-- **PRs, na ordem:** #2397, #2395, #2396, #2398, #2399, #2400, #2401, #2402, #2404, #2405 e #2406.
+- **PRs, na ordem:** #2397, #2395, #2396, #2398, #2399, #2400, #2401, #2402, #2404, #2405, #2406 e #2410.
+- **Teste com data:** sem o #2410, `rotinas-situacoes-pg` cairia em todo PR a partir de 31/12.
+- **Ficam para o BE:** #2407, #2408, #2409 e os de #2411 em diante.
 - **Mais urgente:** #2397, o boleto com Pix do Itaú no endereço novo e o certificado sem gastar o token. A emissão do Inter não muda.
 - **Conflitos:** nenhum. O glossário e o documento da folha receberam trechos de dois PRs, e os dois ficaram.
 - **SQL:** `2027-07-22_contracheques.sql` (#2406), já aplicado em produção.
@@ -277,7 +279,7 @@ Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já 
 
 ## Como retomar
 
-1. **BC:** com a CI do PR verde e a conferência de tela, merge.
+1. **BD:** com a CI do PR verde e a conferência de tela, merge.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
