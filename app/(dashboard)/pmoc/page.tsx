@@ -2,7 +2,9 @@ import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { pode } from "@/lib/permissoes";
 import { cn } from "@/lib/utils";
 import { contarCobertos, dataBR, dataISO, hojeISO, lerFiltrosPmoc, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
@@ -64,10 +66,8 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_PMOC), ORDEM_PMOC, ORDEM_PADRAO_PMOC) as never;
 
-  const total = await prisma.pmoc.count({ where });
-  const pagina = paginaValida(paginaPedida, porPagina, total);
-  const { skip, take } = janela(pagina, porPagina);
-  const pmocs = await prisma.pmoc.findMany({
+  // A página pedida sai junto com o total; só o endereço com página além da última lê de novo
+  const lerPagina = (n: number) => lerPorPartes({
     where,
     select: {
       id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true, ativo: true, clienteId: true, unidadeId: true,
@@ -78,8 +78,11 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
       unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
       equipamentos: { select: { equipamento: { select: { ativo: true, unidadeId: true, unidade: { select: { clienteId: true } } } } } },
     },
-    orderBy, skip, take,
-  });
+    orderBy, ...janela(n, porPagina),
+  } satisfies Prisma.PmocFindManyArgs, (a) => prisma.pmoc.findMany(a), 3);
+  const [total, pedida] = await Promise.all([prisma.pmoc.count({ where }), lerPagina(paginaPedida)]);
+  const pagina = paginaValida(paginaPedida, porPagina, total);
+  const pmocs = pagina === paginaPedida ? pedida : await lerPagina(pagina);
   const agora = new Date();
   // B5: planejado × executado de cada plano da página (a regra do documento: lib/pmoc-cumprimento)
   const [numeros, renovacoes, laudos, destinos, cfgArt, avisoLaudo, comLogo] = await Promise.all([
