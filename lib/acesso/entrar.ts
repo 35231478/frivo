@@ -9,7 +9,7 @@
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 
 export class SemConexao extends Error {
-  constructor() { super("Sem conexão"); this.name = "SemConexao"; }
+  constructor() { super("Sem conexão. Tente de novo."); this.name = "SemConexao"; }
 }
 
 /** `error` vazio = entrou; `code` diz o motivo que o servidor informou (bloqueio, verificação em duas etapas) */
