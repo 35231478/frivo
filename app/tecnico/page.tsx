@@ -12,6 +12,7 @@ import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import { scriptDoDia } from "@/lib/tecnico/dia-adiantado";
+import { GuardarInstalacao } from "@/components/pwa/guardar-instalacao";
 import { AppTecnico } from "@/components/tecnico/app-tecnico";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
 import { AppDesligado } from "@/components/tecnico/app-desligado";
@@ -98,6 +99,7 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
     <AuthSessionProvider session={session}>
       {/* O Meu dia pedido já com a página, sem esperar o JavaScript. Só o pedido: nenhuma OS vai no HTML guardado no aparelho */}
       <script dangerouslySetInnerHTML={{ __html: scriptDoDia(u.id) }} />
+      <GuardarInstalacao />
       {/* Fora do layout do painel: as permissões da tela (ex.: "concluir sem equipamento") vêm daqui */}
       <PermissoesProvider role={u.role} permissoes={u.permissoes}>
         {/* Como no painel: o cookie (que o portão do middleware lê) acompanha o acesso do cadastro, e o app recarrega os

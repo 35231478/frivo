@@ -7,6 +7,7 @@ import { CARTAO } from "@/components/tecnico/grade";
 import { appInstalado, estadoDoAparelho, type EstadoPush } from "@/lib/push";
 import { Dica } from "@/components/ui/dica";
 import { passoPrimeirosDias, PORQUE_PASSO, TEXTO_PASSO, type PassoPrimeirosDias } from "@/lib/tecnico/primeiros-dias";
+import { comoLiberar, ondeAbriu } from "@/lib/tecnico/liberar-permissao";
 import { temObrigatorio } from "@/lib/push/regras-app";
 
 /*
@@ -39,7 +40,7 @@ export function PorqueDosAvisos() {
       {exigido && <p className="text-sm font-semibold text-ink" data-avisos-exigido>Exigido pela empresa</p>}
       {passo && (
         <p className="text-sm text-ink-muted" data-avisos-passo>
-          {TEXTO_PASSO[passo]}
+          {passo === "bloqueado" ? comoLiberar("notificacoes", ondeAbriu()) : TEXTO_PASSO[passo]}
           {PORQUE_PASSO[passo] && <>{" "}<Dica rotulo="Por quê" texto={PORQUE_PASSO[passo]!} /></>}
         </p>
       )}
