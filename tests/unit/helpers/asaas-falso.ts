@@ -70,6 +70,9 @@ export class AsaasFalso {
 
   /** A próxima resposta que começa com `chave` ("POST /subscriptions") falha com 500; `depois`: o Asaas aplica e a resposta se perde. */
   falhar(chave: string, vezes = 1, depois = false) { this.falhas.push({ chave, vezes, depois }); }
+  /** Quando o pedido `gatilho` chegar, a próxima resposta que começa com `chave` falha. */
+  falharDepoisDe(gatilho: string, chave: string) { this.aoReceber = { gatilho, chave }; }
+  private aoReceber: { gatilho: string; chave: string } | null = null;
   contar(metodo: string, prefixo: string) { return this.pedidos.filter((p) => p.metodo === metodo && p.caminho.startsWith(prefixo)).length; }
   /** Assinaturas que estão ativas no Asaas (não removidas): mais de uma por empresa = cobrança em dobro. */
   ativasDa(externalReference: string) { return [...this.assinaturas.values()].filter((s) => s.externalReference === externalReference && !s.deleted && s.status === "ACTIVE"); }
@@ -158,6 +161,7 @@ export class AsaasFalso {
     const responder = (status: number, dados: unknown) => { res.statusCode = status; res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(dados)); };
     if (req.headers["access_token"] !== "chave-ficticia-de-teste") return responder(401, { errors: [{ description: "Chave inválida." }] });
 
+    if (this.aoReceber && `${metodo} ${caminho}`.startsWith(this.aoReceber.gatilho)) { const { chave } = this.aoReceber; this.aoReceber = null; res.on("finish", () => this.falhar(chave)); }
     const falha = this.falhas.find((f) => f.vezes > 0 && `${metodo} ${caminho}`.startsWith(f.chave));
     if (falha && !falha.depois) { falha.vezes--; return responder(500, { errors: [{ description: "Erro interno do Asaas (simulado)." }] }); }
     const [, recurso, id, sub] = caminho.split("/");
