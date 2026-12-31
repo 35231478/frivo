@@ -78,10 +78,9 @@ describe("O11 e um nome só para a origem", () => {
   const RAIZ = path.resolve(__dirname, "../..");
   const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
-  it("o PMOC manda o endereço do plano no Cadastrar equipamento", () => {
+  it("o PMOC manda o plano e a volta para a aba Equipamentos no Cadastrar equipamento", () => {
     const editor = fonte("components/pmoc/pmoc-editor.tsx");
-    expect(editor).toContain("const caminho = usePathname();");
-    expect(editor).toContain("/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}");
+    expect(editor).toContain("/equipamentos/novo?unidadeId=${pmoc.unidadeId}&pmocId=${pmoc.id}&de=${encodeURIComponent(`/pmoc/${pmoc.id}?aba=equipamentos`)}");
   });
 
   it("as páginas de equipamento e de equipe leem ?de=, não outro nome", () => {
