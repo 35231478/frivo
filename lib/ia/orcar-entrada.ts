@@ -15,7 +15,7 @@ export const entradaOrcar = z.object({
 export type EntradaOrcar = z.infer<typeof entradaOrcar>;
 
 export const DESCRICAO_ORCAR =
-  "Prepara um orçamento ou proposta num cartão editável, em rascunho. Serve também para o pedido sem a palavra orçamento: serviço, quantidade e cliente. O preço que não foi dito vem do cadastro. Só PREPARA.";
+  "Prepara um orçamento ou proposta num cartão editável, em rascunho. Serve também para o pedido sem a palavra orçamento: serviço, quantidade e cliente (\"instalação de 3 splits na clínica\"). Preço, prazo e garantia que não foram ditos ficam fora, sem perguntar. Com dia de visita ou técnico, é preparar_os. Só PREPARA.";
 
 export const SCHEMA_ORCAR = {
   type: "object",
