@@ -87,7 +87,7 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Admissão | Documentos pedidos e Obrigatório | `documentos` | lista padrão | lista | O que a pessoa envia pelo link | não (link público) | admissao-pg, admissao-regras |
 | Admissão | Modelo do contrato | `contratoModelo` | padrão do sistema | texto | Contrato gerado na admissão | não | admissao-entrega-pg |
 | Admissão | Validade do convite | `validadeDias` | 7 | 1 a 60 na tela e no servidor | Convites novos | não | admissao-pg |
-| Admissão | Experiência e Prorrogação | `experienciaDias`, `experienciaProrrogacaoDias` | 45 / 45 | 0 a 90 na tela e no servidor | Contrato de experiência da admissão | não | admissao-regras |
+| Admissão | Experiência e Prorrogação | `experienciaDias`, `experienciaProrrogacaoDias` | 45 / 45 | 0 a 90 na tela e no servidor | Contrato de experiência da admissão; painel e aviso do fim da experiência | não | admissao-regras, admissao-experiencia-pg |
 | Admissão | Orientações | `orientacoes` | texto | texto | Página que a pessoa abre pelo link | não | admissao-pg |
 | Modelos | Nome, tipo, texto | nome, tipo, texto | — | texto até 20.000 | Documento novo; o emitido não muda | não | documentos-modelos-pg |
 | Modelos | Tem lista de itens | `temItens` | desligado | sim/não | Documento novo; o emitido não muda | não | documentos-modelos-ui |

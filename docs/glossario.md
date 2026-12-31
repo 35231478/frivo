@@ -59,6 +59,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | Aceite do cliente, aprovação do orçamento, relatório ao cliente |
 | Revisar e enviar | Ler o relatório da visita (e corrigir o texto do colaborador) antes de mandar ao cliente | A conferência da OS para cobrar |
 | Desativar o link | Tirar do ar um link enviado (admissão, documentação da equipe, modo TV); o selo fica "Link desativado". Varredura 16/12/2026. "Desativar" também desliga um recurso da própria pessoa (verificação em duas etapas, notificações do aparelho) | Inativar um cadastro |
+| Fim da experiência | O último dia da experiência ou da prorrogação do colaborador, pelos prazos da empresa | Vencimento do contrato, Término do período probatório |
 | Arquivar | Só atividade da OS (some da lista e volta com "Com as arquivadas") | Cadastro |
 
 ## Conceitos que ficam distintos
