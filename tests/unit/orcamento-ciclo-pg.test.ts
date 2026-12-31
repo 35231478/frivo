@@ -230,6 +230,17 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect(resend.enviados[0].html).toContain(`https://app.frivo.com.br/orcamentos/${o.id}`);
     });
 
+    it("a visita da OS leva o nome do serviço quando é um só; com mais de um, Atendimento", async () => {
+      const titulo = async (...servicos: string[]) => {
+        const o = await criar({ servicos: { create: servicos.map((descricao, ordem) => ({ descricao, ordem, quantidade: 1, valorUnitario: 250, valorTotal: 250 })) } });
+        deslogar();
+        expect((await aprovar(o.tokenPublico)).status).toBe(200);
+        return (await prisma.ordemServico.findFirst({ where: { orcamentoOrigemId: o.id }, select: { atividades: { select: { titulo: true } } } })).atividades.map((a: { titulo: string }) => a.titulo);
+      };
+      expect(await titulo("Limpeza de split")).toEqual(["Limpeza de split"]);
+      expect(await titulo("Limpeza de split", "Carga de gás")).toEqual(["Atendimento"]);
+    });
+
     it("não aprova de novo, nem rascunho/recusado; validade vencida = 410 (vence hoje ainda aprova)", async () => {
       const o = await criar();
       expect((await aprovar(o.tokenPublico)).status).toBe(200);
