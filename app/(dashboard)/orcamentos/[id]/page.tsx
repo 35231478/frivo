@@ -486,7 +486,7 @@ export default async function OrcamentoDetalhePage({
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}
         compartilhar={
-          <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
+          <AcoesEnvio orcamentoId={orcamento.id} clienteId={orcamento.clienteId} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
             etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} venda={!!orcamento.dataVenda} travaDesconto={travaDesconto} />
         }
         ia={comIa ? <ElaborarComIA orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={podeEditarMarcas && orcamento.status !== "CANCELADO"}

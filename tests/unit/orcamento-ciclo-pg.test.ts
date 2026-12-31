@@ -371,6 +371,24 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect(resend.enviados).toHaveLength(0);
     });
 
+    it("cliente sem e-mail nem celular: nada sai, o orçamento continua rascunho e a resposta diz o que falta; preenchido, envia", async () => {
+      const cli = await prisma.cliente.create({ data: { empresaId: "e1", nome: "Marta Alves", tipoPessoa: "FISICA" } });
+      const o = await criar({ status: "RASCUNHO", enviadoEm: null, clienteId: cli.id });
+      const situacao = async () => prisma.orcamento.findUnique({ where: { id: o.id }, select: { status: true, enviadoEm: true } });
+      for (const ativo of [true, false]) {
+        await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo } });
+        expect(await enviar(o.id, "EMAIL")).toMatchObject({ status: 400, json: { falta: "EMAIL" } });
+      }
+      await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: true } });
+      expect(await enviar(o.id, "WHATSAPP")).toMatchObject({ status: 400, json: { falta: "WHATSAPP" } });
+      expect(await situacao()).toEqual({ status: "RASCUNHO", enviadoEm: null });
+      expect(await eventos(o.id)).toEqual([]);
+      await prisma.cliente.update({ where: { id: cli.id }, data: { email: "marta@cliente.exemplo", celular: "41999990000" } });
+      expect((await enviar(o.id, "EMAIL")).json).toMatchObject({ emailEnviado: true, para: "marta@cliente.exemplo" });
+      expect((await situacao())!.status).toBe("ENVIADO");
+      expect((await enviar(o.id, "WHATSAPP")).json.whatsappUrl).toContain("wa.me/5541999990000");
+    });
+
     it("bloqueia aprovado/cancelado/convertido e validade vencida; canal inválido = 400", async () => {
       for (const status of ["APROVADO", "CANCELADO", "CONVERTIDA"]) expect((await enviar((await criar({ status })).id, "LINK")).status).toBe(400);
       const vencido = await criar({ status: "RASCUNHO", validadeEm: ONTEM });
