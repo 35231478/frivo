@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesProdutoEstoque } from "@/components/estoque/acoes-produto";
 import { BarraEdicao, useEditarNaLista } from "@/components/estoque/editar-na-lista";
 import { AJUDA_ESTOQUE, AbasEstoque, ContadoresEstoque, TopoListaEstoque, type TopoEstoqueProps } from "@/components/estoque/estoque-barra";
+import { ImportarNoVazio } from "@/components/importacao/importar-no-vazio";
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
@@ -146,7 +147,12 @@ function Corpo(props: ListaEstoqueProps) {
                   // Sem a permissão do cadastro, a tela de Produtos responde Sem permissão: diz quem cadastra
                   : "O cadastro de produtos é de quem tem acesso a Configurações."}
                 // A empresa sem produto ganha o caminho direto para o primeiro cadastro
-                acao={props.podeCadastrar && <AcaoVazio rotulo="Novo produto" href="/estoque/produtos?novo=1" data-cadastrar-produto />}
+                acao={props.podeCadastrar && (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <AcaoVazio rotulo="Novo produto" href="/estoque/produtos?novo=1" data-cadastrar-produto />
+                    <ImportarNoVazio entidade="produtos" plural="produtos" />
+                  </div>
+                )}
               />
             ) : (
               <SemResultado
