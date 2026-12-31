@@ -20,6 +20,7 @@ import { chegadaVale } from "@/lib/tecnico/aviso-cliente";
 import { pessoasDaEmpresa } from "@/lib/chat/pessoas-servidor";
 import { fimDaVisitaNaoConcluida } from "@/lib/os/em-curso-server";
 import { prisma } from "@/lib/prisma";
+import { PAUSAS_DO_ANDAMENTO, retomadaDaReabertura } from "@/lib/pausas/regras";
 import { chaveDiaBR, diaCivilDeChave, inicioHojeBR } from "@/lib/fuso";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -104,7 +105,7 @@ async function osDosTecnicos(empresaId: string, agora: Date): Promise<Map<string
   const select = {
     id: true, titulo: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } },
     // A19 (escritório): o início e a pausa aberta, para o "Em andamento há 1h12" do mapa
-    status: true, iniciadaEm: true, dataAgendada: true, pausas: { where: { fim: null }, select: { id: true }, take: 1 },
+    status: true, iniciadaEm: true, dataAgendada: true, pausas: PAUSAS_DO_ANDAMENTO,
     ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
   } as const;
   // MAP-01: os mesmos técnicos do mapa pela relação, para esta leitura não esperar a lista de técnicos
@@ -127,7 +128,7 @@ async function osDosTecnicos(empresaId: string, agora: Date): Promise<Map<string
     for (const a of lista) {
       const os = a.ordemServico;
       const info: OsNoMapa = { osId: os.id, numero: os.numero, atividadeId: a.id, titulo: a.titulo, cliente: (os.cliente.nomeFantasia ?? "").trim() || os.cliente.nome, situacao,
-        aoVivoDesde: inicioAoVivo([{ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, pausada: a.pausas.length > 0 }]) };
+        aoVivoDesde: inicioAoVivo([{ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, pausada: a.pausas.some((p) => !p.fim), retomadaEm: retomadaDaReabertura(a.iniciadaEm, a.pausas) }]) };
       for (const id of [a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)]) if (id && !porTecnico.has(id)) porTecnico.set(id, info);
     }
   };
