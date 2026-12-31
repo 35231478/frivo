@@ -16,6 +16,8 @@ import {
 } from "@/lib/admissao/admissao";
 import { baixarArquivo } from "@/lib/baixar-cliente";
 import { AssinaturaPorPartes, type EnvioDaAssinatura } from "@/components/assinatura/assinatura-por-partes";
+import { DocumentosDaAdmissao } from "@/components/admissao/documentos-da-admissao";
+import { pendentesDaFila } from "@/lib/admissao/fila";
 import type { AdmissaoPublica } from "@/lib/admissao/admissao-server";
 import {
   CamposBanco, CamposDados, CamposDependentes, CamposDocumentos, CamposEndereco, VerificarEmail,
@@ -206,9 +208,10 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
 
   // 2. Assinado: a tela final, com as orientações da empresa
   if (assinado) {
+    const faltaDocumento = pendentesDaFila(dados.fila).length > 0;
     return (
-      <div className="space-y-5" data-admissao-etapa="PRONTO" ref={topo}>
-        <section className="bg-white rounded-card shadow-card p-5 space-y-3 text-center">
+      <div className="space-y-5" data-admissao-etapa={faltaDocumento ? "ASSINATURAS" : "PRONTO"} ref={topo}>
+        {!faltaDocumento && <section className="bg-white rounded-card shadow-card p-5 space-y-3 text-center">
           <div className="mx-auto w-12 h-12 rounded-full bg-ok-claro flex items-center justify-center">
             <Check className="w-6 h-6 text-ok-texto" aria-hidden />
           </div>
@@ -216,13 +219,14 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
           <p className="text-sm text-ink-muted">
             Contrato assinado por {dados.assinaturaNome}. A {dados.empresa} já recebeu os seus dados.
           </p>
-          {dados.viaAssinada && (
+          {dados.viaAssinada && !dados.fila.length && (
             <Button type="button" variant="secondary" onClick={baixarVia} loading={assinando} className="w-full justify-center min-h-[44px]" data-baixar-via>
               <Download className="w-4 h-4" aria-hidden /> Baixar o contrato assinado
             </Button>
           )}
           {aviso}
-        </section>
+        </section>}
+        {dados.fila.length > 0 && <DocumentosDaAdmissao token={token} dados={dados} aoMudar={setDados} />}
 
         {dados.orientacoes && (
           <section className="bg-white rounded-card shadow-card p-5 space-y-2" data-orientacoes>
@@ -290,6 +294,9 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
             {dados.leitura ? (
               <>
                 <h3 className="font-semibold text-ink">Contrato de trabalho</h3>
+                {dados.fila.length > 0 && (
+                  <p className="text-sm text-ink-muted" data-depois-do-contrato>Depois do contrato: {dados.fila.slice(1).map((i) => `${i.titulo} (${i.obrigatorio ? "obrigatório" : "voluntário"})`).join(", ")}.</p>
+                )}
                 <AssinaturaPorPartes leitura={dados.leitura} aoDarVisto={darVisto} aoAssinar={assinarReforcada} erro={erro}
                   rotuloAssinar="Assinar o contrato" rotuloFoto="Foto sua, segurando o documento" />
               </>

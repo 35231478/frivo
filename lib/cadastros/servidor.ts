@@ -237,6 +237,8 @@ export async function editarCadastro(def: DefCadastro, ator: Ator, id: string, c
   if (bloqueio) return bloqueio;
   const repetido = await erroNomeRepetido(def, ator.empresaId, data, existente);
   if (repetido) return recusaNome(repetido);
+  const impede = await REGRAS[def.entidade]?.bloqueioEditar?.(existente as Registro, data);
+  if (impede) return { ok: false, status: 409, erro: impede };
   const especifico = REGRAS[def.entidade]?.editar;
   const r = await semRepetir(def, async () => (especifico
     ? especifico(existente as Registro, data, ator)

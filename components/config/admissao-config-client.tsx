@@ -19,6 +19,8 @@ import {
 } from "@/lib/admissao/admissao";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { REPRESENTANTE_MAX, errosDoRepresentante } from "@/lib/assinatura-reforcada/regras";
+import { DocumentosDoContrato } from "@/components/config/documentos-do-contrato";
+import { errosDaFila, type DocumentoDaFila, type OpcaoDeModelo } from "@/lib/admissao/fila";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Config {
@@ -31,6 +33,10 @@ interface Config {
   assinaturaReforcada: boolean;
   representanteNome: string;
   representanteCargo: string;
+  documentosAssinar: DocumentoDaFila[];
+  /** O que a empresa pode escolher */
+  modelos: OpcaoDeModelo[];
+  cargos: { id: string; nome: string }[];
   camposDesconhecidos: string[];
 }
 
@@ -38,6 +44,7 @@ const paraGravar = (c: Config) => ({
   contratoModelo: c.contratoModelo, orientacoes: c.orientacoes, documentos: c.documentos,
   validadeDias: c.validadeDias, experienciaDias: c.experienciaDias, experienciaProrrogacaoDias: c.experienciaProrrogacaoDias,
   assinaturaReforcada: c.assinaturaReforcada, representanteNome: c.representanteNome, representanteCargo: c.representanteCargo,
+  documentosAssinar: c.documentosAssinar,
 });
 const idDoRotulo = (rotulo: string) =>
   rotulo.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
@@ -100,6 +107,7 @@ export function AdmissaoConfigClient() {
       ...(foraDaExperiencia(c.experienciaDias) && { experienciaDias: MSG_EXPERIENCIA }),
       ...(foraDaExperiencia(c.experienciaProrrogacaoDias) && { experienciaProrrogacaoDias: MSG_EXPERIENCIA }),
       ...errosDoRepresentante(c),
+      ...(c.assinaturaReforcada && Object.fromEntries(Object.entries(errosDaFila(c.documentosAssinar, c.modelos)).map(([id, e]) => [`fila-${id}`, e]))),
     })) return;
     setSalvando(true);
     try {
@@ -222,6 +230,7 @@ export function AdmissaoConfigClient() {
             </FormField>
           </FormGrid>
         )}
+        {c.assinaturaReforcada && <DocumentosDoContrato fila={c.documentosAssinar} modelos={c.modelos} cargos={c.cargos} onMudar={(v) => set("documentosAssinar", v)} />}
       </section>
 
       {/* Orientações finais */}
@@ -239,7 +248,7 @@ export function AdmissaoConfigClient() {
       <ResumoDeErros />
 
       <div className="flex flex-wrap justify-end gap-2">
-        <VoltarAoPadrao fica="O contrato, as orientações e o representante ficam como estão." aplicar={() => setCfg((atual) => (atual ? { ...atual, ...PADRAO_ADMISSAO, documentos: DOCUMENTOS_PADRAO } : atual))} />
+        <VoltarAoPadrao fica="O contrato, os documentos junto dele, as orientações e o representante ficam como estão." aplicar={() => setCfg((atual) => (atual ? { ...atual, ...PADRAO_ADMISSAO, documentos: DOCUMENTOS_PADRAO } : atual))} />
         <Button type="button" onClick={salvar} loading={salvando} data-salvar-config>
           Salvar
         </Button>

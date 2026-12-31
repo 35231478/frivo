@@ -43,7 +43,8 @@ export const msgPerfilPassaDoLimite = (usam: number) =>
   `${usam === 1 ? "1 usuário ativo usa" : `${usam} usuários ativos usam`} este perfil. Como Contador, a empresa passaria do limite de ${LIMITE_CONTADORES} contadores com acesso. Troque o perfil desses usuários antes.`;
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { criarUmPorVez, erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
-import { AVISO_CENTRO_DO_REEMBOLSO, centroSemChave, comissoesComCargo } from "@/lib/cadastros/uso-sem-chave";
+import { AVISO_CENTRO_DO_REEMBOLSO, admissoesComCargo, centroSemChave, comissoesComCargo, modeloNaAdmissao } from "@/lib/cadastros/uso-sem-chave";
+import { MSG_MODELO_NA_FILA, motivoForaDaFila, type ModeloParaFila } from "@/lib/admissao/fila";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { colisaoDeCodigo, criarProdutoComCodigo, criarServicoComCodigo, servicoComCodigo } from "@/lib/cadastros/codigos-server";
@@ -90,6 +91,8 @@ export interface RegrasCadastro {
   enriquecer?: (itens: Registro[], empresaId: string) => Promise<Registro[]>;
   criar?: (dados: Record<string, unknown>, ator: Ator) => Promise<Gravacao>;
   editar?: (existente: Registro, dados: Record<string, unknown>, ator: Ator) => Promise<Gravacao>;
+  /** Motivo que impede ESTA alteração no cadastro sem gravação própria; null = pode */
+  bloqueioEditar?: (existente: Registro, dados: Record<string, unknown>) => Promise<string | null>;
   /** Motivo que impede inativar (ativo=false) ou reativar (ativo=true); null = pode. */
   bloqueioAtivo?: (registro: Registro, ativo: boolean, ator: Pick<Ator, "id" | "empresaId" | "role" | "permissoes">) => Promise<string | null>;
   /** Motivo que impede EXCLUIR de vez, além do que impede inativar e de estar em uso; null = pode */
@@ -1561,5 +1564,18 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "locais-estoque": locaisEstoque,
   "kits-material": kitsMaterial,
   // A divisão da comissão por cargo guarda o cargo sem chave no banco: excluído, a parte dele sumia da divisão
-  cargos: { usosDoPar: async (c) => { const n = await comissoesComCargo(String(c.empresaId), c.id); return n ? [{ rotulo: pl(n, "regra de comissão", "regras de comissão"), total: n }] : []; } },
+  cargos: {
+    usosDoPar: async (c) => {
+      const [comissoes, admissao] = await Promise.all([comissoesComCargo(String(c.empresaId), c.id), admissoesComCargo(String(c.empresaId), c.id)]);
+      return [...(comissoes ? [{ rotulo: pl(comissoes, "regra de comissão", "regras de comissão"), total: comissoes }] : []), ...(admissao ? [{ rotulo: pl(admissao, "documento da admissão", "documentos da admissão"), total: admissao }] : [])];
+    },
+  },
+  // O modelo que vai junto com o contrato da admissão: inativo, ou com campo que só o RH preenche, a pessoa ficaria sem ele
+  "modelos-documento": {
+    bloqueioAtivo: async (m, ativo, ator) => (!ativo && (await modeloNaAdmissao(ator.empresaId, m.id)) ? MSG_MODELO_NA_FILA : null),
+    bloqueioEditar: async (m, dados) => {
+      const motivo = motivoForaDaFila({ ...m, ...dados } as unknown as ModeloParaFila);
+      return motivo && (await modeloNaAdmissao(String(m.empresaId), m.id)) ? `${motivo}. ${MSG_MODELO_NA_FILA}` : null;
+    },
+  },
 };

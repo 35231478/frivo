@@ -62,8 +62,11 @@ export async function darVisto(alvo: AlvoDaProva, partes: readonly ParteTexto[],
 /** O que a tela manda a mais na assinatura reforçada (dado de fora: nada aqui é confiável) */
 export interface ReforcoDaAssinatura { hash?: unknown; desenho?: unknown; localizacao?: unknown }
 
+/** A foto, o desenho e a localização que vieram de outra assinatura da mesma admissão: as horas em que foram colhidos */
+export interface OrigemDaSequencia { em: Date; localizacaoEm: Date | null }
+
 /** Confere a leitura e o desenho. Devolve o que gravar com a assinatura, na mesma transação. */
-export async function conferirReforco(alvo: AlvoDaProva, partes: readonly ParteTexto[], dados: ReforcoDaAssinatura, canal: CanalDaAssinatura, agora: Date) {
+export async function conferirReforco(alvo: AlvoDaProva, partes: readonly ParteTexto[], dados: ReforcoDaAssinatura, canal: CanalDaAssinatura, agora: Date, sequencia: OrigemDaSequencia | null = null) {
   const leitura = await leituraDe(alvo, partes);
   if (dados.hash !== leitura.hash) throw new RecusaDaAssinatura(MSG_TEXTO_MUDOU, 409);
   if (leitura.partes.some((p) => !p.vistoEm)) throw new RecusaDaAssinatura(MSG_FALTA_VISTO, 409);
@@ -73,7 +76,8 @@ export async function conferirReforco(alvo: AlvoDaProva, partes: readonly ParteT
   const local = lerLocalizacao(dados.localizacao), cfg = await configDaAssinatura(alvo.empresaId);
   const valores = {
     canal, assinadaEm: agora, texto: textoInteiro(partes), hash: leitura.hash, desenho: dados.desenho,
-    latitude: local?.latitude ?? null, longitude: local?.longitude ?? null, precisao: local?.precisao ?? null, localizacaoEm: local ? agora : null,
+    latitude: local?.latitude ?? null, longitude: local?.longitude ?? null, precisao: local?.precisao ?? null, localizacaoEm: local ? (sequencia ? sequencia.localizacaoEm : agora) : null,
+    sequenciaEm: sequencia?.em ?? null,
     representanteNome: cfg.nome, representanteCargo: cfg.cargo, representanteEm: cfg.nome ? agora : null,
   };
   return {
@@ -89,7 +93,7 @@ export async function conferirReforco(alvo: AlvoDaProva, partes: readonly ParteT
 
 /** O que o PDF precisa da prova */
 export const SELECT_PROVA = {
-  canal: true, assinadaEm: true, hash: true, desenho: true, latitude: true, longitude: true, precisao: true, localizacaoEm: true,
+  canal: true, assinadaEm: true, hash: true, desenho: true, latitude: true, longitude: true, precisao: true, localizacaoEm: true, sequenciaEm: true,
   representanteNome: true, representanteCargo: true, representanteEm: true,
   vistos: { select: { titulo: true, em: true }, orderBy: { ordem: "asc" } },
 } satisfies Prisma.AssinaturaProvaSelect;

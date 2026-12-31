@@ -98,7 +98,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
   // EQ-08: inativar é só o botão do cabeçalho (e o Demitir). Já inativo, o Status mostra "Inativo", travado
   // (reativar também é no cabeçalho)
   const jaInativo = initialData?.statusColaborador === "INATIVO" || initialData?.ativo === false;
-  const [aba, setAba] = useState<Aba>(abaInicial === "acesso" && podeAcesso ? "acesso" : abaInicial === "pagamento" && pagamento ? "pagamento" : abaInicial === "assinatura" && assinatura ? "assinatura" : "pessoais");
+  const [aba, setAba] = useState<Aba>(abaInicial === "acesso" && podeAcesso ? "acesso" : abaInicial === "pagamento" && pagamento ? "pagamento" : abaInicial === "assinatura" && assinatura ? "assinatura" : abaInicial === "documentos" && verDadosPessoais && initialData ? "documentos" : "pessoais");
   // "Cadastrar e liberar o acesso" (aba Acesso ao app do cadastro novo): salva e já abre a ficha nessa aba
   const irAoAcesso = useRef(false);
 

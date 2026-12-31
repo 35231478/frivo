@@ -99,7 +99,7 @@ describe("Leitura por partes no link do documento", () => {
 
 describe("Configurações › Admissão digital", () => {
   it("desligada por padrão; ligada, pede nome e cargo antes de salvar", async () => {
-    const cfg = { contratoModelo: "", orientacoes: "", documentos: [], validadeDias: 7, experienciaDias: 45, experienciaProrrogacaoDias: 45, assinaturaReforcada: false, representanteNome: "", representanteCargo: "", camposDesconhecidos: [] };
+    const cfg = { contratoModelo: "", orientacoes: "", documentos: [], validadeDias: 7, experienciaDias: 45, experienciaProrrogacaoDias: 45, assinaturaReforcada: false, representanteNome: "", representanteCargo: "", documentosAssinar: [], modelos: [], cargos: [], camposDesconhecidos: [] };
     responder = (_u, corpo) => ({ status: 200, dados: { ...cfg, ...corpo } });
     await act(async () => { root.render(createElement(AdmissaoConfigClient)); }); await esperar();
     expect($("[data-representante-nome]")).toBeNull();

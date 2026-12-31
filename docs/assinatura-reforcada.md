@@ -25,8 +25,31 @@ mostra o documento depois do CPF, pedido em toda chamada; CPF errado conta no li
 Reenviar devolve o link que ainda vale. Cancelar o documento ou desativar o link tira os dois do ar.
 A advertência exige a permissão própria, como nas outras ações.
 
+## Vários documentos na mesma admissão
+
+Configurações › Admissão digital › "Documentos junto com o contrato" diz quais modelos vão junto, para
+todos os cargos ou só alguns, obrigatórios ou voluntários. Exige a assinatura reforçada ligada; com a
+lista vazia, a admissão segue só com o contrato.
+
+| Regra | Como funciona |
+| --- | --- |
+| Quando nascem | Na mesma transação da assinatura do contrato. Admissão já assinada não ganha documento |
+| Modelos aceitos | Ativo, que pede assinatura, não disciplinar, sem lista de itens e sem campo que só o RH preenche |
+| Sequência | Nome, foto, desenho e localização do contrato valem por 2 horas no mesmo link. Depois, a tela pede de novo. Os vistos são de cada documento |
+| Recusa | Só o voluntário. Guarda data, motivo, IP e navegador; não pode ser desfeita |
+| Admitir | Só com o contrato e os obrigatórios assinados. Cancelar um obrigatório na ficha tira a exigência dele |
+| Em uso | Modelo da lista não pode ser inativado; cargo da lista não pode ser excluído |
+| Aviso | Sino e push a quem cuida de admissões quando alguém assina ou recusa à distância |
+
+As regras puras ficam em `lib/admissao/fila.ts`. O zip do contador não leva esses documentos: eles ficam
+na ficha do colaborador.
+
 ## Banco
 
 `prisma/sql/2027-07-22_assinatura_reforcada.sql`, aditivo e idempotente: `assinatura_provas`,
 `assinatura_vistos`, três colunas em `admissao_config` e quatro em `documento_emitidos`.
 Roda **antes** da publicação.
+
+`prisma/sql/2027-07-23_admissao_varios_documentos.sql`, depois do anterior e também **antes** da
+publicação: `admissao_config.documentos_assinar`, sete colunas em `documento_emitidos` e
+`assinatura_provas.sequencia_em`.

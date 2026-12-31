@@ -19,6 +19,8 @@ import {
 } from "@/lib/admissao/admissao";
 import type { AdmissaoDoRh, ProgressoAdmissao } from "@/lib/admissao/admissao-server";
 import { temEntrega } from "@/lib/admissao/admissao-entrega-regras";
+import { AssinaturasDaAdmissao } from "@/components/admissao/assinaturas-da-admissao";
+import { obrigatoriosPendentes, temLinkDaFila } from "@/lib/admissao/fila";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** A pílula da situação, com o ⓘ do que ela significa no texto do title. */
@@ -161,14 +163,15 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
-  const temLink = podeReenviar(s);
+  const temLink = podeReenviar(s) || temLinkDaFila(admissao);
+  const podeDesativar = podeIr(s, "EXPIRADA") || (temLinkDaFila(admissao) && !admissao.expirado);
   const podeCancelarAgora = podeIr(s, "CANCELADA");
   // A ficha e o pacote existem de ASSINADO em diante — a MESMA regra do servidor, para o botão
   // nunca oferecer o que a rota recusaria.
   const temEntregaAgora = temEntrega(s);
   const baseEntrega = `/api/admissoes/${admissao.id}`;
   const podeContador = podeIr(s, "ENVIADO_CONTADOR");
-  const podeAdmitir = podeIr(s, "ADMITIDO");
+  const podeAdmitir = podeIr(s, "ADMITIDO") && !obrigatoriosPendentes(admissao.assinaturas).length;
   const fichaHref = `/colaboradores/${admissao.colaborador.id}/editar`;
 
   const dialogos = (
@@ -265,7 +268,8 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
                 </p>
               )}
             </div>
-            {progresso.admissao.assinaturaEm && (
+            <AssinaturasDaAdmissao itens={progresso.admissao.assinaturas} />
+            {progresso.admissao.assinaturaEm && !progresso.admissao.assinaturas.length && (
               <div className="bg-ok-claro border border-ok/20 rounded-lg px-4 py-3" data-progresso-assinatura>
                 <p className="font-semibold text-ok-texto">Contrato assinado</p>
                 <p className="text-ink">
@@ -329,7 +333,7 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
             <UserCheck className="w-4 h-4" /> Admitir
           </Button>
         )}
-        {podeIr(s, "EXPIRADA") && (
+        {podeDesativar && (
           <Button type="button" variant="secondary" onClick={invalidar} loading={ocupado === "invalidar"} data-acao-invalidar>
             <Link2Off className="w-4 h-4" /> Desativar o link
           </Button>
@@ -374,8 +378,8 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
             {(podeContador || podeAdmitir) && <SeparadorMenu />}
             {podeContador && <ItemMenu id="contador" icone={FileSignature} onClick={() => { fechar(); contador(); }}>Enviado ao contador</ItemMenu>}
             {podeAdmitir && <ItemMenu id="admitir" icone={UserCheck} onClick={() => { fechar(); admitir(); }}>Admitir</ItemMenu>}
-            {(podeIr(s, "EXPIRADA") || podeCancelarAgora) && <SeparadorMenu />}
-            {podeIr(s, "EXPIRADA") && <ItemMenu id="invalidar" icone={Link2Off} onClick={() => { fechar(); invalidar(); }}>Desativar o link</ItemMenu>}
+            {(podeDesativar || podeCancelarAgora) && <SeparadorMenu />}
+            {podeDesativar && <ItemMenu id="invalidar" icone={Link2Off} onClick={() => { fechar(); invalidar(); }}>Desativar o link</ItemMenu>}
             {podeCancelarAgora && <ItemMenu id="cancelar" icone={Ban} perigo onClick={() => { fechar(); setCancelando(true); }}>Cancelar a admissão</ItemMenu>}
           </>
         )}
