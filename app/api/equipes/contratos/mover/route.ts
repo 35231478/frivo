@@ -3,13 +3,13 @@ import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { erroEquipePreventiva } from "@/lib/contratos/equipe-preventiva-server";
-import { moverContratosSchema } from "@/lib/equipes/contratos-da-equipe";
+import { donoDoContrato, moverContratosSchema } from "@/lib/equipes/contratos-da-equipe";
 import { contarFuturasDosContratos, moverContratos } from "@/lib/equipes/contratos-da-equipe-server";
 
 export const maxDuration = 60;
 
 /**
- * Passa contratos para uma equipe (ou deixa sem). { contratoIds, para, levarFuturas, simular }. Pede Equipes › Gerenciar e
+ * Passa contratos para uma equipe ou um colaborador (ou deixa sem). { contratoIds, para, levarFuturas, simular }. Pede Equipes › Gerenciar e
  * Contratos › Editar; levar as OS futuras pede também Ordens de serviço › Editar. `simular`: só conta as OS futuras.
  */
 export async function POST(req: NextRequest) {
@@ -22,8 +22,9 @@ export async function POST(req: NextRequest) {
   const parsed = moverContratosSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const { contratoIds, para, levarFuturas, simular } = parsed.data;
-  // A equipe de destino: da empresa, ativa e com alguém ativo (a mesma regra do formulário do contrato)
-  const invalida = para ? await erroEquipePreventiva(empresaId, { equipePreventivaId: para }) : null;
+  // Quem assume: da empresa e ativo; a equipe, com alguém ativo (a mesma regra do formulário do contrato)
+  const dono = para ? donoDoContrato(para) : null;
+  const invalida = dono ? await erroEquipePreventiva(empresaId, { equipePreventivaId: dono.equipeId, tecnicoPreventivaId: dono.tecnicoId }) : null;
   if (invalida) return NextResponse.json({ erro: invalida }, { status: 400 });
   const editaOs = pode(u.permissoes, "ordens", "editar", u.role);
   if (simular) return NextResponse.json({ n: para && editaOs ? await contarFuturasDosContratos(empresaId, contratoIds, para) : 0 });

@@ -13,7 +13,7 @@ import type { Acao } from "@/lib/permissoes";
 import { entidadeENome, textoInativar as textoPadraoInativar, textoReativar as textoPadraoReativar } from "@/lib/cadastros/regras-arquivar";
 import { AVISO_SEM_USO, soAvisoSemUso } from "@/lib/cadastros/impacto-textos";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
-import { PassarContratos } from "@/components/equipes/passar-contratos";
+import { ContratosAntesDeInativar } from "@/components/equipes/passar-contratos";
 
 /**
  * Botão "Inativar / Reativar" com confirmação, para cadastros com soft-delete
@@ -172,10 +172,8 @@ export function InativarRegistro({
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> <span>{impacto.bloqueio}</span>
             </div>
           )}
-          {/* Equipe com contratos: escolhe para qual equipe eles vão, e o Inativar libera */}
-          {!!impacto?.contratosDaEquipe?.length && pode("equipes", "gerenciar") && pode("contratos", "editar") && (
-            <PassarContratos ids={impacto.contratosDaEquipe} deEquipeId={url.split("/").pop() ?? null} aoPassar={() => { void abrir(); router.refresh(); }} />
-          )}
+          {/* Equipe ou colaborador com contratos: escolhe quem assume, e o Inativar libera */}
+          <ContratosAntesDeInativar ids={impacto?.contratosDaEquipe} de={`${url.includes("/tecnicos/") ? "t:" : ""}${url.split("/").pop()}`} aoPassar={() => { void abrir(); router.refresh(); }} />
           {!bloqueado && <AvisosImpacto avisos={impacto?.avisos} />}
 
           {ativo && !bloqueado && impacto?.usuarioVinculado && (

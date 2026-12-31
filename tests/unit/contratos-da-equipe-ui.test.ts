@@ -39,11 +39,13 @@ beforeEach(() => {
       if (corpo.simular) return falharContagem ? Response.json({}, { status: 500 }) : Response.json({ n: 4 });
       return Response.json({ contratos: corpo.contratoIds.length, os: corpo.levarFuturas ? 4 : 0, ficaram: [] });
     }
+    if (url.includes("/equipe-sugerida")) return Response.json({ sugestao: { equipeId: "s", nome: "Equipe Sul", visitas: 1 } });
     if (url.includes("/impacto")) return Response.json(impactos.length > 1 ? impactos.shift() : impactos[0]);
     if (url.includes("adicionar=1")) return Response.json({ itens: [c("ct8", { equipe: null }), c("ct9", { equipe: "Equipe Sul" })], total: 2 });
-    if (url.includes("/sem-equipe/contratos")) return Response.json({ contratos: [c("ct7", { equipe: null })] });
+    if (url.includes("/sem-equipe/contratos")) return Response.json({ contratos: [c("ct7", { equipe: null, sugestao: { equipeId: "s", nome: "Equipe Sul", visitas: 12 } }), c("ct6", { equipe: null, sugestao: null })] });
     if (url.includes("/contratos")) return Response.json({ contratos: [c("ct1"), c("ct2", { locais: ["Loja"], equipamentos: 1, visitasNoMes: 1, proximaVisita: null })] });
     if (url.includes("/api/equipes?resumo=1")) return Response.json([{ id: "n", nome: "Norte" }, { id: "s", nome: "Sul" }]);
+    if (url === "/api/tecnicos") return Response.json([{ id: "bia", nome: "Bia Alves (fictícia)" }, { id: "caio", nome: "Caio Reis (fictício)" }]);
     return Response.json([]);
   }));
 });
@@ -125,6 +127,28 @@ describe("Passar e adicionar", () => {
   });
 });
 
+describe("Sugestão para o contrato sem equipe", () => {
+  it("na gaveta: o número de visitas, e Usar grava com um clique e leva as visitas futuras", async () => {
+    await lista();
+    await clicar($("[data-contratos-sem-equipe]")); await esperar();
+    expect($$("[data-sugestao-equipe]")).toHaveLength(1);
+    expect(txt($("[data-sugestao-equipe]"))).toContain("Sugestão: Equipe Sul, 12 visitas em 12 meses");
+    await clicar($("[data-usar-sugestao]"));
+    expect(pedidos.at(-1)).toEqual({ contratoIds: ["ct7"], para: "s", levarFuturas: true });
+  });
+  it("no formulário só preenche; na ficha, quem não gerencia equipes vê sem o botão", async () => {
+    const { SugestaoDoCliente } = await import("@/components/equipes/sugestao-de-equipe");
+    const escolhida = vi.fn();
+    await montar(createElement(SugestaoDoCliente, { clienteId: "c1", onEscolher: escolhida })); await esperar();
+    expect(txt($("[data-sugestao-equipe]"))).toContain("1 visita em 12 meses");
+    await clicar($("[data-usar-sugestao]"));
+    expect([escolhida.mock.calls, pedidos]).toEqual([[["s"]], []]);
+    await act(async () => root!.unmount()); document.body.innerHTML = "";
+    await montar(createElement(SugestaoDoCliente, { clienteId: "c1", contratoId: "ct1" }), montarPermissoes({ contratos: ["visualizar", "editar"] })); await esperar();
+    expect($("[data-sugestao-equipe]")).toBeTruthy(); expect($("[data-usar-sugestao]")).toBeNull();
+  });
+});
+
 describe("Inativar equipe com contratos", () => {
   const inativar = async (permissoes?: Permissoes) => {
     const { InativarRegistro } = await import("@/components/ui/inativar-registro");
@@ -139,6 +163,29 @@ describe("Inativar equipe com contratos", () => {
     expect(pedidos.at(-1)).toEqual({ contratoIds: ["ct1"], para: "s", levarFuturas: true });
     expect($("[data-passar-contratos]")).toBeNull();
     expect(txt(document.body)).not.toContain("antes de inativar");
+  });
+  it("o colaborador: pede quem assume, equipe ou outro colaborador, no Inativar e no Demitir", async () => {
+    const doColaborador = [{ bloqueio: "Este colaborador atende as preventivas de 1 contrato. Escolha quem assume antes de inativar.", avisos: ["Aviso"], contratosDaEquipe: ["ct1"] }, { bloqueio: null, avisos: [] }];
+    impactos = [...doColaborador];
+    const { InativarRegistro } = await import("@/components/ui/inativar-registro");
+    await montar(createElement(InativarRegistro, { url: "/api/tecnicos/bia", modulo: "equipes", entidade: "colaborador", nome: "Bia", ativo: true } as any));
+    await clicar($("[data-inativar-registro]")); await esperar();
+    expect($$("[data-equipe-destino] option").map(txt)).toEqual(["Selecione a equipe ou o colaborador", "Norte", "Sul", "Caio Reis (fictício)", "Sem equipe"]);
+    await escolher($("[data-equipe-destino]"), "t:caio");
+    await clicar($("[data-confirmar-passar]")); await esperar();
+    expect(pedidos.at(-1)).toEqual({ contratoIds: ["ct1"], para: "t:caio", levarFuturas: true });
+    expect($("[data-passar-contratos]")).toBeNull();
+    await act(async () => root!.unmount()); document.body.innerHTML = "";
+
+    impactos = [...doColaborador];
+    const { CabecalhoColaborador } = await import("@/components/colaborador/cabecalho-colaborador");
+    await montar(createElement(CabecalhoColaborador, { id: "bia", nome: "Bia", ativo: true, dataDemissao: null, motivoDemissao: null } as any));
+    await clicar($("[data-demitir-colaborador]")); await esperar();
+    expect(txt($("[data-modal-demitir] [data-bloqueio]"))).toContain("Escolha quem assume");
+    expect(($("[data-confirmar-demitir]") as HTMLButtonElement).disabled).toBe(true);
+    await escolher($("[data-equipe-destino]"), "s");
+    await clicar($("[data-confirmar-passar]")); await esperar();
+    expect($("[data-modal-demitir] [data-bloqueio]")).toBeNull();
   });
   it("quem não edita contratos vê o motivo, sem o seletor", async () => {
     await inativar(montarPermissoes({ equipes: ["visualizar", "gerenciar", "excluir"] }));

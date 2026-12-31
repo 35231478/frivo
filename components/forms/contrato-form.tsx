@@ -59,6 +59,7 @@ import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contrat
 import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
 import { SERVICO } from "@/components/cadastro-rapido/definicoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
+import { SugestaoDoCliente } from "@/components/equipes/sugestao-de-equipe";
 import { DICA_EQUIPE_PREVENTIVA, DICA_EQUIPE_RESERVA, ROTULO_EQUIPE_PREVENTIVA, ROTULO_EQUIPE_RESERVA, nomeDaEquipePreventiva, nomeDaEquipeReserva } from "@/lib/contratos/equipe-preventiva";
 import { itensDaCobranca, problemaDoContratoSemValor, problemaDosItens, servicoPrincipal, totaisDoContrato, type DescontoContrato } from "@/lib/contratos/itens";
 import { mesesDaVigencia } from "@/lib/contratos/renovacao";
@@ -1256,6 +1257,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
 
         <FormSection title="Equipe" icon={<Users className="w-3.5 h-3.5" />}>
           <FormGrid>
+            <div>
             <FormField label={ROTULO_EQUIPE_PREVENTIVA} name="equipePreventivaId" valor={valorEquipe} dica={DICA_EQUIPE_PREVENTIVA}>
               <CampoExecutor rotulo={ROTULO_EQUIPE_PREVENTIVA} valor={valorEquipe} opcoes={opcoesEquipe} vazio="Sem equipe"
                 atual={equipeGravada ? { valor: valorEquipeBase, nome: equipeGravada } : null}
@@ -1267,6 +1269,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                   if (!v || v === valorReserva) mudarReserva("");
                 }} />
             </FormField>
+            {!valorEquipe && <SugestaoDoCliente clienteId={watch("clienteId")} onEscolher={(id) => setValue("equipePreventivaId", id, { shouldDirty: true })} />}
+            </div>
             <FormField label={ROTULO_EQUIPE_RESERVA} name="equipeReservaId" valor={valorReserva} dica={DICA_EQUIPE_RESERVA}>
               <CampoExecutor rotulo={ROTULO_EQUIPE_RESERVA} valor={valorReserva} opcoes={opcoesReserva} vazio="Sem reserva" disabled={!valorEquipe && !valorReserva}
                 atual={reservaGravada ? { valor: valorReservaBase, nome: reservaGravada } : null} onChange={mudarReserva} />
