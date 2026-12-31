@@ -45,6 +45,7 @@ import { naUnidadeDoCadastro } from "@/lib/ia/fechar-os-unidade";
 import { acharCliente, nivelBloqueia, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { prepararBoleto, prepararNota } from "@/lib/ia/ferramentas-cobranca";
 import { normalizarFala } from "@/lib/ia/entender";
+import { lancadosNoApp } from "@/lib/os/material-lancado-app";
 
 /** Decisão do roteiro: pelo cartão, a NFS-e só sai no ambiente de testes do emissor */
 export const NOTA_SO_EM_TESTE = true;
@@ -158,6 +159,16 @@ interface Materiais { linhas: FormularioFechar["materiais"]; selados: MaterialSe
 async function acharMateriais(i: EntradaFechar, os: { id: string; clienteId: string; contratoId: string | null }, ctx: ContextoIA, verValor: boolean): Promise<Materiais | Pendencia> {
   const m: Materiais = { linhas: [], selados: [], falta: [], feitos: [], novos: false };
   const daOs: MaterialDaOs[] = await prisma.osMaterial.findMany({ where: { ordemServicoId: os.id }, select: SELECT_MATERIAL, orderBy: [{ ordem: "asc" }, { id: "asc" }] });
+  const noApp = await lancadosNoApp(os.id);
+  /** O material que o técnico já lançou no app: a mesma quantidade já está informada; outra se corrige na tela */
+  const jaNoApp = (nome: string, produtoId: string | null, unidade: string, quantidade: number | null) => {
+    const usada = produtoId ? noApp.get(produtoId) : undefined;
+    if (usada === undefined) return false;
+    const texto = `${formatarQtd(usada)} ${siglaNaTela(unidade)}`;
+    if (quantidade === null || quantidade === usada) m.feitos.push(`${nome}: ${texto}, pelo app`);
+    else m.falta.push(`${nome}: já lançado pelo app (${texto}). Corrija na tela da OS.`);
+    return true;
+  };
   let catalogo: { id: string; nome: string; unidade: string; controlaEstoque: boolean; saldo: Prisma.Decimal }[] | null = null;
   for (const dito of i.materiais ?? []) {
     const chave = `m${m.linhas.length + 1}`;
@@ -174,6 +185,7 @@ async function acharMateriais(i: EntradaFechar, os: { id: string; clienteId: str
         else m.falta.push(`${x.descricao}: o consumo já foi informado (${formatarQtd(consumida)} ${un}).`);
         continue;
       }
+      if (jaNoApp(x.descricao, x.produtoId, x.unidade, quantidade)) continue;
       m.linhas.push({ chave, nome: x.descricao, unidade: un, quantidade, detalhe: `${emOutra(x.unidade)}Já está na OS: ${formatarQtd(Number(x.quantidade))} ${un} ${Number(x.quantidade) === 1 ? "previsto" : "previstos"}` });
       m.selados.push({ chave, produtoId: x.produtoId, osMaterialId: x.id, nome: x.descricao, unidade: un, consumido: consumida, preco: 0 });
       continue;
@@ -184,6 +196,7 @@ async function acharMateriais(i: EntradaFechar, os: { id: string; clienteId: str
     if (achados.length > 1) return { escolher: `material para "${nome}"`, opcoes: achados.slice(0, MAX_OPCOES).map((p) => p.nome) };
     const p = achados[0], un = siglaNaTela(p.unidade);
     if (m.selados.some((s) => s.produtoId === p.id)) { m.falta.push(`${p.nome}: dito mais de uma vez.`); continue; }
+    if (jaNoApp(p.nome, p.id, p.unidade, quantidadeEm(p.unidade))) continue;
     if (!podeCtx(ctx, "ordens", "editar")) { m.falta.push(`${p.nome} não está na OS, e o perfil não permite incluir.`); continue; }
     const fechada = await travaDasLinhasDaOs(os.id);
     if (fechada) { m.falta.push(`${p.nome} não está na OS. ${fechada}`); continue; }

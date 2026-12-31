@@ -337,6 +337,58 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     expect(Number((await faturaDa("os-1"))[0].valorTotal)).toBe(f.valorBase);
   });
 
+  describe("material que o técnico já lançou no app", () => {
+    const noApp = async (id: string, quantidade: number, dados: Record<string, unknown> = {}) => {
+      const { gravarMaterial } = await import("@/lib/execucao/materiais-campo");
+      const r = await gravarMaterial({ empresaId: "e1", usuarioId: "u-e1", escopo: { tecnicoId: "t-rafael" }, atividade: { id: `${id}-v1`, ordemServico: { id } } } as any, { clientId: `app-${id}`, quantidade, produtoId: "p-tubo", ...dados } as any);
+      expect(r.ok, JSON.stringify(r)).toBe(true);
+    };
+    const TUBO = (quantidade?: number) => ({ os: "OS-1", materiais: [{ nome: "tubo", ...(quantidade && { quantidade, unidade: "m" }) }], passos: ["faturar"] });
+    beforeEach(() => prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: true } }));
+
+    it("não baixa nem cobra de novo: 50 m menos os 2 do app = 48", async () => {
+      await os({ id: "os-1" });
+      await noApp("os-1", 2);
+      expect(await saldo("p-tubo")).toBe(48);
+      const { token, f } = await cartao(TUBO(2));
+      expect([situacoes(f), passo(f, "materiais")!.linhas, f.materiais, f.valorBase]).toEqual([["materiais feito", "concluir pronto x", "faturar pronto x"], ["Tubo de cobre 1/4: 2 m, pelo app"], [], 350]);
+      expect((await confirmar(token, escolhas(f))).json.feito?.passos?.map((p: any) => `${p.passo} ${p.situacao}`)).toEqual(["concluir feito", "faturar feito"]);
+      expect([await saldo("p-tubo"), Number((await faturaDa("os-1"))[0].valorTotal), (await lida("os-1")).itensOrcamento.length]).toEqual([48, 350, 1]);
+    });
+
+    it("outra quantidade, material previsto e material do cliente: o passo diz o que já foi lançado", async () => {
+      await os({ id: "os-1", materiais: { "p-tubo": 5 } });
+      await noApp("os-1", 2);
+      expect(passo((await cartao(TUBO(3))).f, "materiais")).toMatchObject({ situacao: "falta", falta: ["Tubo de cobre 1/4: já lançado pelo app (2 m). Corrija na tela da OS."] });
+      expect(passo((await cartao(TUBO())).f, "materiais")).toMatchObject({ situacao: "feito" });
+      await os({ id: "os-2" });
+      await noApp("os-2", 4, { doCliente: true });
+      expect(passo((await cartao({ ...TUBO(4), os: "OS-2" })).f, "materiais")).toMatchObject({ situacao: "feito" });
+      expect(await saldo("p-tubo")).toBe(48);
+    });
+
+    it("lançado no app depois do cartão: o Confirmar não baixa de novo", async () => {
+      await os({ id: "os-1" });
+      const { token, f } = await cartao(TUBO(2));
+      await noApp("os-1", 2);
+      const r = await confirmar(token, escolhas(f));
+      // A fatura do cartão contava com o tubo: sem ele, espera a pessoa
+      expect(r.json.feito.passos.map((p: any) => `${p.passo} ${p.situacao}`)).toEqual(["materiais faltou", "concluir feito", "faturar faltou"]);
+      expect(r.json.feito.passos[0].texto).toBe("O material da OS mudou depois do cartão. Confira na tela da OS.");
+      expect([await saldo("p-tubo"), (await faturaDa("os-1")).length]).toEqual([48, 0]);
+    });
+
+    it("sem o controle de estoque do veículo, o app só registra, e a baixa é a do cartão", async () => {
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: false } });
+      await os({ id: "os-1" });
+      await noApp("os-1", 2);
+      expect(await saldo("p-tubo")).toBe(50);
+      const { token, f } = await cartao(TUBO(2));
+      await confirmar(token, escolhas(f));
+      expect(await saldo("p-tubo")).toBe(48);
+    });
+  });
+
   it("o valor da OS mudou depois do cartão: não fatura outro valor", async () => {
     await os({ id: "os-1" });
     const { token, f } = await cartao({ os: "OS-1", passos: ["faturar", "nota"] });

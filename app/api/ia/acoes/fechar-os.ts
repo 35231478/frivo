@@ -31,6 +31,7 @@ import { respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { formatarMoeda } from "@/lib/utils";
 import { quemVe } from "@/lib/ia/achar-orcamento-server";
+import { lancadosNoApp } from "@/lib/os/material-lancado-app";
 import type { AjudaGrupo4 } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
@@ -62,6 +63,7 @@ interface Ajuda {
 class NaoSaiu extends Error { constructor(message: string, public gravou = false) { super(message); } }
 const SEM_RESPOSTA = "Sem confirmação deste passo. Confira na tela antes de repetir.";
 const MUDOU = "A OS mudou depois que o cartão foi preparado. Peça de novo no chat.";
+const MATERIAL_MUDOU = "O material da OS mudou depois do cartão. Confira na tela da OS.";
 const cent = (n: number) => Math.round(n * 100);
 const TIPO_DO_PASSO: Partial<Record<PassoFechar, TipoAcao>> = { faturar: "faturar_os", boleto: "gerar_boleto", nota: "emitir_nota" };
 
@@ -131,7 +133,9 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
     // Outro cartão ou a tela já lançou: repetir somaria de novo
     const atuais = await prisma.osMaterial.findMany({ where: { ordemServicoId: osId, id: { in: jaNaOs.map((m) => m.osMaterialId!) } }, select: { id: true, estadoSeparacao: true, quantidadeConsumida: true } });
     const igual = (m: DadosFechamento["materiais"][number]) => atuais.some((x) => x.id === m.osMaterialId && x.estadoSeparacao !== "CONSUMIDO" && x.estadoSeparacao !== "DEVOLVIDO" && Number(x.quantidadeConsumida) === m.consumido);
-    if (!jaNaOs.every(igual) || (novos.length && await prisma.osItemOrcamento.count({ where: { ordemServicoId: osId, produtoId: { in: novos.map((m) => m.produtoId!) } } }))) throw new NaoSaiu("O material da OS mudou depois do cartão. Confira na tela da OS.");
+    if (!jaNaOs.every(igual) || (novos.length && await prisma.osItemOrcamento.count({ where: { ordemServicoId: osId, produtoId: { in: novos.map((m) => m.produtoId!) } } }))) throw new NaoSaiu(MATERIAL_MUDOU);
+    // O técnico lançou no app depois do cartão: já baixou do estoque
+    if ((await lancadosNoApp(osId, d.materiais.flatMap((m) => m.produtoId ?? []))).size) throw new NaoSaiu(MATERIAL_MUDOU);
     const consumo = jaNaOs.map((m) => ({ id: m.osMaterialId!, quantidade: quantidadeDe.get(m.chave)! }));
     const incluidos: string[] = [];
     const parou = (erro: string) => new NaoSaiu(incluidos.length ? `Entrou na OS: ${incluidos.join(", ")}. ${erro}` : erro, incluidos.length > 0);
