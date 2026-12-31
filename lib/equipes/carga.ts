@@ -63,7 +63,7 @@ export function textoHorasDoMes(m: MesDaCarga): string | null {
 }
 export const textoSemDuracao = (n: number) => `${plural(n, "visita", "visitas")} sem duração`;
 
-export const DICA_CARGA = "Visitas de contrato feitas pela equipe e as a fazer nos contratos dela. Horas previstas: a duração da visita ou a média do local nos últimos 12 meses. Jornada: a média dos colaboradores da equipe, sem feriados, férias e afastamentos.";
+export const DICA_CARGA = "Visitas a fazer nos contratos da equipe e as feitas por ela, também em contratos de outras equipes. Horas previstas: a duração da visita ou a média do local nos últimos 12 meses. Jornada: a média dos colaboradores da equipe, sem feriados, férias e afastamentos.";
 export const DICA_COMO_FICA = "Horas previstas nas visitas sobre a jornada da equipe. As visitas já feitas ficam com a equipe que as fez. O travessão indica mês sem duração ou sem jornada conhecida.";
 export const DICA_OCUPACAO = "Horas das visitas de contrato feitas pela equipe neste mês e das a fazer nos contratos dela, sobre a jornada. Corretivas, outros serviços e visitas sem duração não entram.";
 
