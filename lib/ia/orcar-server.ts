@@ -2,7 +2,7 @@
  * Frivo IA, "Orçamento pela conversa": monta o cartão do orçamento novo. Nada é gravado aqui: quem grava é o Confirmar,
  * pela rota da tela (app/api/ia/acoes/orcar).
  *
- * O preço de cada item, nesta ordem: o dito na conversa, o da tabela do cliente e o do cadastro. Sem nenhum, fica em
+ * O preço de cada item, nesta ordem: o dito na conversa, o da tabela do cliente, o de orçamento anterior e o do cadastro. Sem nenhum, fica em
  * branco, com o aviso no item. Item parecido com dois do cadastro não é escolhido: os parecidos vão no cartão.
  */
 import { prisma } from "@/lib/prisma";
@@ -14,7 +14,9 @@ import { nomeCli, type ContextoIA } from "@/lib/ia/base";
 import { acharCliente, avisoDoCliente, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { cadastroParaCliente } from "@/lib/ia/orcamento/cadastro-server";
 import { NOTA_CANDIDATO, NOTA_ESCOLHIDO, notaDoCadastro, palavras, type ItemDoCadastro } from "@/lib/ia/orcamento/itens";
-import { issDoCartao, linhaDoItem, materiaisDoCartao, MAX_OPCOES_ITEM, metrosDoCartao, montarEdicaoOrcar, totaisDoCartao, type FormularioOrcar, type ItemOrcar, type OpcaoItem, type TipoItemOrcar } from "@/lib/ia/orcar";
+import { basePrincipal, basesDosItens, type ItemProcurado } from "@/lib/ia/orcar-base-server";
+import { chaveDoItem } from "@/lib/orcamentos/sugestoes-itens";
+import { comDescricao, issDoCartao, linhaDoItem, materiaisDoCartao, MAX_OPCOES_ITEM, metrosDoCartao, montarEdicaoOrcar, totaisDoCartao, type FormularioOrcar, type ItemOrcar, type BaseDoPreco, type OpcaoItem, type TipoItemOrcar } from "@/lib/ia/orcar";
 import type { EntradaOrcar } from "@/lib/ia/orcar-entrada";
 import { comoNoCadastro } from "@/lib/ia/orcar-fala";
 import { doMesmoServico, noTermoDaTela } from "@/lib/ia/termos-da-tela";
@@ -68,13 +70,21 @@ export async function prepararOrcar(i: EntradaOrcar, ctx: ContextoIA): Promise<R
   ]);
   const todos: DoCadastro[] = [...cadastro.servicos.map((c) => ({ ...c, tipo: "SERVICO" as const })), ...cadastro.produtos.map((c) => ({ ...c, tipo: "PRODUTO" as const }))];
   const achados = i.itens.map((x) => ({ dito: x, ...acharItens(x, todos) }));
+  // Sem item do cadastro, vale o orçamento anterior com as mesmas palavras
+  const porTexto = (x: ItemDito): ItemProcurado => ({ tipo: x.produto ? "PRODUTO" : "SERVICO", catalogoId: null, descricao: maiuscula(noTermoDaTela(x.descricao)) });
+  const bases = await basesDosItens(ctx, clienteId, achados.flatMap((a): ItemProcurado[] => (a.parecidos.length ? a.parecidos.map((c) => ({ tipo: c.tipo, catalogoId: c.id, descricao: c.nome })) : [porTexto(a.dito)])), padroes.cobrancaMateriais);
   const tabela = await precosDosItens(empresaId, { clienteId }, achados.flatMap((a) => a.parecidos.map((c) => ({ tipo: c.tipo, id: c.id }))));
   const podeAlterarTabela = podeAlterarPrecoTabela(ctx);
 
+  const baseDe = (i: ItemProcurado): BaseDoPreco | null => { const b = bases.get(chaveDoItem(i)); return b ? { id: b.id, codigo: b.codigo, data: b.data, cliente: b.cliente, preco: b.preco } : null; };
   const comoOpcao = (c: DoCadastro): OpcaoItem => {
     const daTabela = tabela.get(c.id)?.valorFinal ?? null;
-    const preco = daTabela ?? (c.valorPadrao && c.valorPadrao > 0 ? c.valorPadrao : null);
-    return { id: c.id, tipo: c.tipo, nome: c.nome, preco, origem: daTabela !== null ? "TABELA" : preco !== null ? "CADASTRO" : "SEM", tabela: daTabela };
+    const doCadastro = c.valorPadrao && c.valorPadrao > 0 ? c.valorPadrao : null;
+    const base = daTabela === null ? baseDe({ tipo: c.tipo, catalogoId: c.id, descricao: c.nome }) : null;
+    return {
+      id: c.id, tipo: c.tipo, nome: c.nome, preco: daTabela ?? base?.preco ?? doCadastro, origem: daTabela !== null ? "TABELA" : base ? "ORCAMENTO" : doCadastro !== null ? "CADASTRO" : "SEM",
+      tabela: daTabela, base, cadastro: doCadastro,
+    };
   };
   const avisos: string[] = [];
   const itens = await Promise.all(achados.map(async ({ dito, escolhido, parecidos }, k): Promise<ItemOrcar> => {
@@ -87,20 +97,36 @@ export async function prepararOrcar(i: EntradaOrcar, ctx: ContextoIA): Promise<R
     const palavras = maiuscula(noTermoDaTela(dito.descricao));
     const nota = dito.metros && !metros ? `Linha de ${dito.metros.toLocaleString("pt-BR")} m por unidade.` : "";
     if (nota) avisos.push(`${o?.nome ?? palavras}: metro a mais sem preço no cadastro. Confira o valor para ${dito.metros!.toLocaleString("pt-BR")} m.`);
+    const base = o ? o.base : parecidos.length ? null : baseDe(porTexto(dito));
     return {
       chave: `i${k + 1}`, dito: palavras, tipo: o?.tipo ?? (dito.produto ? "PRODUTO" : "SERVICO"), catalogoId: o?.id ?? null, nome: o?.nome ?? palavras, quantidade: dito.quantidade ?? 1,
-      preco: daPessoa ? dito.valor! : o?.preco ?? null, origem: daPessoa ? "DITO" : o?.origem ?? "SEM", tabela: o?.tabela ?? null,
+      preco: daPessoa ? dito.valor! : o?.preco ?? base?.preco ?? null, origem: daPessoa ? "DITO" : o?.origem ?? (base ? "ORCAMENTO" : "SEM"), tabela: o?.tabela ?? null, base, cadastro: o?.cadastro ?? null,
       metros, materiais: materiaisDoCartao(noServico?.[0]), opcoes: parecidos.map(comoOpcao), nota,
     };
   }));
 
+  // Prazo e garantias: o dito; o do orçamento anterior do cliente; o padrão da empresa; o do orçamento de outro cliente
+  const anterior = basePrincipal(achados.flatMap((a, k) => (itens[k].base ? bases.get(chaveDoItem(a.escolhido ? { tipo: a.escolhido.tipo, catalogoId: a.escolhido.id, descricao: a.escolhido.nome } : porTexto(a.dito))) ?? [] : [])));
+  const quais: string[] = [];
+  const condicao = (rotulo: string, dita: string | undefined, dele: string | undefined, padrao: string | null) => {
+    if (dita) return dita;
+    if (padrao && !anterior?.doCliente) return padrao;
+    if (dele) { if (dele !== padrao) quais.push(rotulo); return dele; }
+    return padrao ?? "";
+  };
+  const condicoes = {
+    prazo: condicao("prazo", i.prazo, anterior?.condicoes.prazo, null), garantiaServico: condicao("garantia dos serviços", i.garantia, anterior?.condicoes.garantiaServico, padroes.garantiaServico),
+    garantiaPecas: condicao("garantia das peças", undefined, anterior?.condicoes.garantiaPecas, padroes.garantiaPecas),
+  };
   const enderecoDe = new Map(enderecos.map((e) => [e.id, e]));
   const iss = (local?: string) => issDoOrcamento(regraIss, [local ? enderecoDe.get(local) : null, doCliente]).aliquota;
-  const orcar: FormularioOrcar = {
+  const orcar: FormularioOrcar = comDescricao({
     cliente: { id: clienteId ?? "", nome }, escolha: cliente.id, unidadeId: l.local?.id ?? "", locais: l.locais.map((x) => ({ id: x.id, nome: x.nome, iss: iss(x.id) })), iss: iss(),
     regra: padroes.cobrancaMateriais, podeAlterarTabela, motivoTabela: "", itens,
-    prazo: i.prazo ?? "", garantiaServico: i.garantia ?? padroes.garantiaServico ?? "", garantiaPecas: padroes.garantiaPecas ?? "", validade: chaveDiaCivil(validadeDoPadrao(padroes.validadeDias)), descricao: "",
-  };
+    ...condicoes, validade: chaveDiaCivil(validadeDoPadrao(padroes.validadeDias)), descricao: "", descricaoDigitada: false,
+    condicoes: anterior && quais.length ? { id: anterior.id, codigo: anterior.codigo, quais } : null,
+  });
+  const codigos = [...new Set([...itens.flatMap((x) => (x.origem === "ORCAMENTO" && x.base ? x.base.codigo : [])), ...(orcar.condicoes ? [orcar.condicoes.codigo] : [])])];
   const total = totaisDoCartao(itens, orcar.regra, issDoCartao(orcar)).totalGeral;
   const semPreco = itens.filter((x) => x.preco === null).length;
   const dados = { nome, escolha: cliente.id };
@@ -109,6 +135,7 @@ export async function prepararOrcar(i: EntradaOrcar, ctx: ContextoIA): Promise<R
     ...(l.local ? [`Local: ${l.local.nome}`] : []),
     ...(itens.length > 7 ? [...itens.slice(0, 6).map(linhaDoItem), `E mais ${itens.length - 6} itens`] : itens.map(linhaDoItem)),
     `Total: ${formatarMoeda(total)}${semPreco ? `, sem ${semPreco === 1 ? "o item sem preço" : `os ${semPreco} itens sem preço`}` : ""}`,
+    ...(codigos.length ? [`Baseado em: ${codigos.join(", ")}`] : []),
   ];
   const todosAvisos = [
     ...avisoDoCliente(cliente), ...avisos,

@@ -11,7 +11,7 @@ import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputNumero } from "@/components/ui/input-numero";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  comOpcao, foraDaTabela, issDoCartao, LIMITE_CONDICAO, LIMITE_TEXTO_ORCAR, materiaisDoCartao, metrosDoCartao, textoDaOrigem, totaisDoCartao, valoresDoItem,
+  comDescricao, comOpcao, foraDaTabela, issDoCartao, LIMITE_CONDICAO, LIMITE_TEXTO_ORCAR, materiaisDoCartao, metrosDoCartao, textoDaOrigem, totaisDoCartao, valoresDoItem,
   type FaltasOrcar, type FormularioOrcar, type ItemOrcar,
 } from "@/lib/ia/orcar";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -24,6 +24,8 @@ import { cn, formatarMoeda } from "@/lib/utils";
 const FORA = "fora-do-cadastro";
 /** O nome inteiro, em mais de uma linha: a capacidade do aparelho fica no fim dele */
 const NOME_INTEIRO = "[&_.truncate]:whitespace-normal [&_.truncate]:text-left [&_[role=combobox]]:h-auto [&_[role=combobox]]:min-h-10";
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const listar = (l: string[]) => (l.length < 2 ? l[0] ?? "" : `${l.slice(0, -1).join(", ")} e ${l.at(-1)}`);
 const numeroBr = (n: number) => n.toLocaleString("pt-BR");
 
 export function FormularioOrcarIA({ valor, onChange, faltas, travado }: {
@@ -36,7 +38,7 @@ export function FormularioOrcarIA({ valor, onChange, faltas, travado }: {
   // Os materiais do item trocado chegam depois: a mudança parte sempre do valor de agora
   const atual = useRef(valor);
   atual.current = valor;
-  const mudar = (v: Partial<FormularioOrcar>) => onChange({ ...atual.current, ...v });
+  const mudar = (v: Partial<FormularioOrcar>) => onChange(comDescricao({ ...atual.current, ...v }));
   const mudarItem = (chave: string, com: (i: ItemOrcar) => ItemOrcar) => mudar({ itens: atual.current.itens.map((i) => (i.chave === chave ? com(i) : i)) });
   const iss = issDoCartao(valor);
   const totais = totaisDoCartao(valor.itens, valor.regra, iss);
@@ -89,8 +91,13 @@ export function FormularioOrcarIA({ valor, onChange, faltas, travado }: {
           <Input value={valor.garantiaPecas} maxLength={LIMITE_CONDICAO} onChange={(e) => mudar({ garantiaPecas: e.target.value })} data-garantia-pecas-orcar />
         </FormField>
       </div>
+      {valor.condicoes && (
+        <p className="text-xs text-ink-muted" data-condicoes-orcar>
+          {maiuscula(listar(valor.condicoes.quais))} do orçamento {valor.condicoes.codigo}. <AbrirOrcamento id={valor.condicoes.id} codigo={valor.condicoes.codigo} />
+        </p>
+      )}
       <FormField label="Descrição" dica="Resumo da proposta, exibido ao cliente.">
-        <Textarea rows={2} value={valor.descricao} maxLength={LIMITE_TEXTO_ORCAR} onChange={(e) => mudar({ descricao: e.target.value })} data-descricao-orcar />
+        <Textarea rows={2} value={valor.descricao} maxLength={LIMITE_TEXTO_ORCAR} onChange={(e) => mudar({ descricao: e.target.value, descricaoDigitada: true })} data-descricao-orcar />
       </FormField>
     </fieldset>
   );
@@ -150,7 +157,7 @@ function Item({ item: i, f, faltas, travado, mudar, aoTirar }: {
         <div className="ml-auto flex items-baseline gap-2 text-right sm:block"><p className="text-xs text-ink-muted sm:flex sm:h-5 sm:items-center sm:justify-end">Valor total</p><p className="flex items-center justify-end tabular-nums text-ink sm:h-10" data-total-item>{i.preco === null ? "Em branco" : formatarMoeda(v.total)}</p></div>
       </div>
       <p className={cn("flex items-start gap-1.5 text-xs", i.origem === "SEM" ? "text-atencao-texto" : "text-ink-muted")} data-origem-preco={i.origem}>
-        {i.origem === "SEM" && <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />}<span className="min-w-0 break-words">{textoDaOrigem(i)}{precoTravado && ", sem alteração neste perfil"}</span>
+        {i.origem === "SEM" && <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />}<span className="min-w-0 break-words">{textoDaOrigem(i)}{precoTravado && ", sem alteração neste perfil"}{i.origem === "ORCAMENTO" && i.base && <>. <AbrirOrcamento id={i.base.id} codigo={i.base.codigo} /></>}</span>
       </p>
       {(v.metros > 0 || v.aParte > 0) && (
         <p className="text-xs text-ink-muted" data-inclusos-item>
@@ -160,6 +167,11 @@ function Item({ item: i, f, faltas, travado, mudar, aoTirar }: {
     </li>
   );
 }
+
+/** O orçamento anterior abre em outra guia: o cartão fica como está */
+const AbrirOrcamento = ({ id, codigo }: { id: string; codigo: string }) => (
+  <a href={`/orcamentos/${id}`} target="_blank" rel="noopener" className="whitespace-nowrap text-acento hover:underline" data-abrir-base={id}>Abrir {codigo}</a>
+);
 
 function Numero({ rotulo, erro, dica, className, children }: { rotulo: string; erro?: string; dica?: string; className?: string; children: React.ReactNode }) {
   return (

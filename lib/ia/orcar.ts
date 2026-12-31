@@ -11,16 +11,24 @@ import { prepararServicosComMateriais, regraDeCobranca, type CobrancaMateriais, 
 import { formatarMoeda } from "@/lib/utils";
 
 /** De onde veio o preço do item */
-export const ORIGENS_PRECO = ["DITO", "TABELA", "CADASTRO", "DIGITADO", "SEM"] as const;
+export const ORIGENS_PRECO = ["DITO", "TABELA", "ORCAMENTO", "CADASTRO", "DIGITADO", "SEM"] as const;
 export type OrigemPreco = (typeof ORIGENS_PRECO)[number];
 const TEXTO_ORIGEM: Record<Exclude<OrigemPreco, "SEM">, string> = {
   DITO: "Preço dito na conversa",
   TABELA: "Preço da tabela do cliente",
+  ORCAMENTO: "Preço de orçamento anterior",
   CADASTRO: "Preço do cadastro",
   DIGITADO: "Preço digitado no cartão",
 };
-/** De onde veio o preço, ou por que está em branco */
-export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opcoes">): string {
+/** O orçamento anterior de onde veio o preço. `cliente` vazio: é do mesmo cliente */
+export interface BaseDoPreco { id: string; codigo: string; /** AAAA-MM-DD */ data: string; cliente: string; preco: number }
+const dataCurta = (d: string) => d.split("-").reverse().join("/");
+/** De onde veio o preço, ou por que está em branco. O preço do cadastro aparece quando não é o do orçamento anterior */
+export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opcoes"> & Partial<Pick<ItemOrcar, "base" | "cadastro">>): string {
+  if (i.origem === "ORCAMENTO" && i.base) {
+    const { codigo, data, cliente, preco } = i.base;
+    return `Preço do orçamento ${codigo}, ${dataCurta(data)}, ${cliente || "mesmo cliente"}${i.cadastro != null && round2(i.cadastro) !== round2(preco) ? `. No cadastro: ${formatarMoeda(i.cadastro)}` : ""}`;
+  }
   if (i.origem !== "SEM") return `${TEXTO_ORIGEM[i.origem]}${i.catalogoId ? "" : ", item fora do cadastro"}`;
   if (i.catalogoId) return "Sem preço no cadastro. Informe o preço.";
   return i.opcoes.length ? "Item não identificado. Escolha no cadastro ou informe o preço." : "Item fora do cadastro. Informe o preço.";
@@ -28,7 +36,7 @@ export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opco
 
 export type TipoItemOrcar = "SERVICO" | "PRODUTO";
 /** Um item do cadastro parecido com o que a pessoa disse */
-export interface OpcaoItem { id: string; tipo: TipoItemOrcar; nome: string; preco: number | null; origem: OrigemPreco; /** O preço da tabela do cliente, quando o item está nela */ tabela: number | null }
+export interface OpcaoItem { id: string; tipo: TipoItemOrcar; nome: string; preco: number | null; origem: OrigemPreco; /** O preço da tabela do cliente, quando o item está nela */ tabela: number | null; base: BaseDoPreco | null; /** O preço do cadastro, para comparar com o do orçamento anterior */ cadastro: number | null }
 /** Os metros de linha do kit do serviço: os do cartão, o que o kit cobre e o valor do metro a mais */
 export interface MetrosDoItem { linha: number; padrao: number; valor: number }
 
@@ -43,6 +51,9 @@ export interface ItemOrcar {
   preco: number | null;
   origem: OrigemPreco;
   tabela: number | null;
+  /** O orçamento anterior com este item (o preço só vem dele quando `origem` é ORCAMENTO) */
+  base: BaseDoPreco | null;
+  cadastro: number | null;
   metros: MetrosDoItem | null;
   materiais: MaterialOrcamento[];
   opcoes: OpcaoItem[];
@@ -70,6 +81,10 @@ export interface FormularioOrcar {
   /** AAAA-MM-DD */
   validade: string;
   descricao: string;
+  /** A pessoa mexeu na descrição: ela para de acompanhar os itens */
+  descricaoDigitada: boolean;
+  /** De qual orçamento anterior vieram prazo e garantias (null: nenhum) */
+  condicoes: { id: string; codigo: string; quais: string[] } | null;
 }
 
 /** O que o Confirmar manda junto do selo (app/api/ia/acoes/orcar confere) */
@@ -120,6 +135,14 @@ export function valoresDoItem(i: ItemOrcar, regra: CobrancaMateriais): { total: 
 
 export const issDoCartao = (f: Pick<FormularioOrcar, "unidadeId" | "locais" | "iss">) => f.locais.find((l) => l.id === f.unidadeId)?.iss ?? f.iss;
 
+/** A descrição da proposta: só o que está nos itens e no local. Acompanha o cartão até a pessoa escrever outra */
+export function descricaoDoCartao(f: Pick<FormularioOrcar, "itens" | "locais" | "unidadeId">): string {
+  const local = f.locais.find((l) => l.id === f.unidadeId)?.nome;
+  const itens = f.itens.map((i) => `${i.quantidade !== null && i.quantidade !== 1 ? `${i.quantidade.toLocaleString("pt-BR")} x ` : ""}${i.nome}${i.metros && i.metros.linha !== i.metros.padrao ? `, ${i.metros.linha.toLocaleString("pt-BR")} m de linha por unidade` : ""}`);
+  return `${itens.join("; ")}.${local ? ` Local: ${local}.` : ""}`.slice(0, LIMITE_TEXTO_ORCAR);
+}
+export const comDescricao = (f: FormularioOrcar): FormularioOrcar => (f.descricaoDigitada ? f : { ...f, descricao: descricaoDoCartao(f) });
+
 /* ───────── o que falta ───────── */
 
 export const foraDaTabela = (i: Pick<ItemOrcar, "tabela" | "preco">) => i.tabela !== null && i.preco !== null && round2(i.preco) !== round2(i.tabela);
@@ -155,7 +178,7 @@ export function comOpcao(i: ItemOrcar, o: OpcaoItem | null, podeAlterarTabela: b
   const dito = i.origem === "DITO" || i.origem === "DIGITADO";
   const daPessoa = dito && !(o?.tabela != null && !podeAlterarTabela);
   return {
-    ...i, catalogoId: o?.id ?? null, nome: o?.nome ?? i.dito, tipo: o?.tipo ?? i.tipo, tabela: o?.tabela ?? null, metros: null, materiais: [],
+    ...i, catalogoId: o?.id ?? null, nome: o?.nome ?? i.dito, tipo: o?.tipo ?? i.tipo, tabela: o?.tabela ?? null, base: o?.base ?? null, cadastro: o?.cadastro ?? null, metros: null, materiais: [],
     ...(daPessoa ? {} : { preco: o?.preco ?? null, origem: o?.origem ?? "SEM" as const }),
   };
 }
@@ -175,6 +198,11 @@ const numero = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v
 const lista = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((x): x is Obj => !!x && typeof x === "object").slice(0, max) : []);
 const tipoDe = (v: unknown): TipoItemOrcar => (v === "PRODUTO" ? "PRODUTO" : "SERVICO");
 const origemDe = (v: unknown): OrigemPreco => (ORIGENS_PRECO.includes(v as OrigemPreco) ? v as OrigemPreco : "SEM");
+
+function baseValida(v: unknown): BaseDoPreco | null {
+  const b = v as Obj | null | undefined, preco = numero(b?.preco);
+  return b && id(b.id) && texto(b.codigo, 40) && /^\d{4}-\d{2}-\d{2}$/.test(String(b.data)) && preco !== null ? { id: id(b.id)!, codigo: texto(b.codigo, 40), data: String(b.data), cliente: texto(b.cliente, 200), preco } : null;
+}
 
 /** O material sem o custo: o cartão só precisa do que entra na conta do cliente */
 export function materiaisDoCartao(v: unknown): MaterialOrcamento[] {
@@ -203,17 +231,19 @@ export function orcarValido(v: unknown): FormularioOrcar | null {
     const nome = texto(i.nome, 200), chave = id(i.chave);
     if (!nome || !chave) return [];
     return [{
-      chave, nome, dito: texto(i.dito, 200) || nome, tipo: tipoDe(i.tipo), catalogoId: id(i.catalogoId), quantidade: numero(i.quantidade), preco: numero(i.preco), origem: origemDe(i.origem), tabela: numero(i.tabela),
+      chave, nome, dito: texto(i.dito, 200) || nome, tipo: tipoDe(i.tipo), catalogoId: id(i.catalogoId), quantidade: numero(i.quantidade), preco: numero(i.preco), origem: origemDe(i.origem), tabela: numero(i.tabela), base: baseValida(i.base), cadastro: numero(i.cadastro),
       nota: texto(i.nota, 200), metros: metrosDoCartao(i.metros), materiais: materiaisDoCartao(i.materiais),
-      opcoes: lista(i.opcoes, MAX_OPCOES_ITEM).flatMap((o) => (id(o.id) && texto(o.nome, 200) ? [{ id: id(o.id)!, tipo: tipoDe(o.tipo), nome: texto(o.nome, 200), preco: numero(o.preco), origem: origemDe(o.origem), tabela: numero(o.tabela) }] : [])),
+      opcoes: lista(i.opcoes, MAX_OPCOES_ITEM).flatMap((o) => (id(o.id) && texto(o.nome, 200) ? [{ id: id(o.id)!, tipo: tipoDe(o.tipo), nome: texto(o.nome, 200), preco: numero(o.preco), origem: origemDe(o.origem), tabela: numero(o.tabela), base: baseValida(o.base), cadastro: numero(o.cadastro) }] : [])),
     }];
   });
   if (!itens.length) return null;
+  const cond = f.condicoes as Obj | null | undefined;
   return {
     cliente: { id: texto(c.id, 100), nome: texto(c.nome, 200) }, escolha, unidadeId: texto(f.unidadeId, 100),
     locais: lista(f.locais, 200).flatMap((l) => (id(l.id) ? [{ id: id(l.id)!, nome: texto(l.nome, 200), iss: numero(l.iss) ?? 0 }] : [])), iss: numero(f.iss) ?? 0,
     regra: regraDeCobranca(f.regra), podeAlterarTabela: f.podeAlterarTabela === true, motivoTabela: texto(f.motivoTabela, 300), itens,
     prazo: texto(f.prazo, LIMITE_CONDICAO), garantiaServico: texto(f.garantiaServico, LIMITE_CONDICAO), garantiaPecas: texto(f.garantiaPecas, LIMITE_CONDICAO),
-    validade: /^\d{4}-\d{2}-\d{2}$/.test(String(f.validade)) ? String(f.validade) : "", descricao: texto(f.descricao, LIMITE_TEXTO_ORCAR),
+    validade: /^\d{4}-\d{2}-\d{2}$/.test(String(f.validade)) ? String(f.validade) : "", descricao: texto(f.descricao, LIMITE_TEXTO_ORCAR), descricaoDigitada: f.descricaoDigitada !== false,
+    condicoes: cond && id(cond.id) && texto(cond.codigo, 40) && Array.isArray(cond.quais) ? { id: id(cond.id)!, codigo: texto(cond.codigo, 40), quais: cond.quais.filter((x): x is string => typeof x === "string").slice(0, 3).map((x) => x.slice(0, 40)) } : null,
   };
 }
