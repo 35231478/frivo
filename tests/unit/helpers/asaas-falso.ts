@@ -31,7 +31,17 @@ const mesSeguinte = (d: string) => {
   return `${alvo.getUTCFullYear()}-${String(alvo.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(dia, ultimo)).padStart(2, "0")}`;
 };
 
+/** Toda lista do Asaas vem em páginas: 10 itens sem `limit`, no máximo 100. */
+const pagina = <T,>(itens: T[], u: URL) => {
+  const limit = Math.min(100, Number(u.searchParams.get("limit") ?? 10)); const offset = Number(u.searchParams.get("offset") ?? 0);
+  return { object: "list", hasMore: offset + limit < itens.length, totalCount: itens.length, limit, offset, data: itens.slice(offset, offset + limit) };
+};
+
 export class AsaasFalso {
+  /** Com quantos dias de antecedência o Asaas gera cada fatura da assinatura (40 no Asaas de verdade; 0 = só a 1ª). */
+  antecedencia = 0;
+  /** O dia de hoje no Asaas ("AAAA-MM-DD"), que passarODia muda. */
+  hoje = "";
   clientes = new Map<string, { id: string; name: string; cpfCnpj: string; externalReference: string | null; [campo: string]: unknown }>();
   /** As notas fiscais: { payment, status, pdfUrl, number }. */
   notas: NotaFalsa[] = [];
@@ -81,6 +91,20 @@ export class AsaasFalso {
     const c = this.criarCobranca(s, s.nextDueDate);
     s.nextDueDate = mesSeguinte(s.nextDueDate);
     return c;
+  }
+  private gerarAdiantadas(s: AssinaturaFalsa): CobrancaFalsa[] {
+    const ate = new Date(new Date(`${this.hoje}T00:00:00Z`).getTime() + this.antecedencia * 86_400_000).toISOString().slice(0, 10);
+    const novas: CobrancaFalsa[] = [];
+    while (!s.deleted && s.status === "ACTIVE" && s.nextDueDate <= ate) novas.push(this.gerarProxima(s.id));
+    return novas;
+  }
+  /** O dia vira no Asaas: gera as faturas do prazo e vence as que passaram. Devolve os avisos do dia. */
+  passarODia(hoje: string) {
+    this.hoje = hoje;
+    const avisos: ReturnType<AsaasFalso["aviso"]>[] = [];
+    for (const s of this.assinaturas.values()) for (const c of this.gerarAdiantadas(s)) avisos.push(this.aviso("PAYMENT_CREATED", c.id));
+    for (const c of this.cobrancas.values()) if (!c.deleted && c.status === "PENDING" && c.dueDate < hoje) { c.status = "OVERDUE"; avisos.push(this.aviso("PAYMENT_OVERDUE", c.id)); }
+    return avisos;
   }
   pagar(id: string, dia: string, status: "RECEIVED" | "CONFIRMED" = "RECEIVED") {
     const c = this.cobrancas.get(id)!; c.status = status; c.paymentDate = dia; c.confirmedDate = dia;
@@ -189,17 +213,18 @@ export class AsaasFalso {
       };
       this.assinaturas.set(s.id, s);
       this.gerarProxima(s.id); // o Asaas já gera a 1ª cobrança
+      if (this.antecedencia) this.gerarAdiantadas(s);
       r = [200, s];
     } else if (recurso === "subscriptions" && metodo === "GET" && !id) {
       const ref = u.searchParams.get("externalReference"); const cus = u.searchParams.get("customer"); const st = u.searchParams.get("status");
       r = [200, { data: [...this.assinaturas.values()].filter((s) => !s.deleted && (!ref || s.externalReference === ref) && (!cus || s.customer === cus) && (!st || s.status === st)) }];
     } else if (recurso === "subscriptions" && id && sub === "payments" && metodo === "GET") {
       const s = this.assinaturas.get(id);
-      r = s ? [200, { data: this.cobrancasDa(id).filter((c) => !c.deleted) }] : [404, { errors: [{ description: "Assinatura não encontrada." }] }];
+      r = s ? [200, pagina(this.cobrancasDa(id).filter((c) => !c.deleted), u)] : [404, { errors: [{ description: "Assinatura não encontrada." }] }];
     } else if (recurso === "subscriptions" && id && !sub && metodo === "GET") {
       const s = this.assinaturas.get(id);
       r = s ? [200, s] : [404, { errors: [{ description: "Assinatura não encontrada." }] }];
-    } else if (recurso === "subscriptions" && id && !sub && metodo === "POST") {
+    } else if (recurso === "subscriptions" && id && !sub && metodo === "PUT") {
       const s = this.assinaturas.get(id);
       if (!s || s.deleted) r = [404, { errors: [{ description: "Assinatura não encontrada." }] }];
       else {
@@ -223,7 +248,7 @@ export class AsaasFalso {
     } else if (recurso === "payments" && id && metodo === "GET") {
       const c = this.cobrancas.get(id);
       r = c ? [200, c] : [404, { errors: [{ description: "Cobrança não encontrada." }] }];
-    } else if (recurso === "payments" && id && metodo === "POST") {
+    } else if (recurso === "payments" && id && metodo === "PUT") {
       const c = this.cobrancas.get(id);
       if (!c) r = [404, { errors: [{ description: "Cobrança não encontrada." }] }];
       else { if (corpo.value !== undefined) c.value = corpo.value; if (corpo.dueDate) c.dueDate = corpo.dueDate; if (corpo.billingType) c.billingType = corpo.billingType; r = [200, c]; }

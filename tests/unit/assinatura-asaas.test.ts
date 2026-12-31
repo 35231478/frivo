@@ -55,7 +55,7 @@ describe("Asaas de verdade (fetch falso)", () => {
     const pedidos = falso({
       "POST /customers": { corpo: { id: "cus_1" } },
       "POST /subscriptions": { corpo: { id: "sub_1" } },
-      "GET /subscriptions/sub_1/payments": { corpo: { data: [{ id: "pay_1", value: 149.9, dueDate: "2027-01-20", status: "PENDING", invoiceUrl: "https://sandbox.asaas.com/i/1" }] } },
+      "GET /subscriptions/sub_1/payments?limit=100": { corpo: { data: [{ id: "pay_1", value: 149.9, dueDate: "2027-01-20", status: "PENDING", invoiceUrl: "https://sandbox.asaas.com/i/1" }] } },
     });
     const gw = gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!;
     expect((await gw.criarCliente({ nome: "Clima Total", cpfCnpj: "12345678000190", email: "c@x.exemplo", empresaId: "e1" })).id).toBe("cus_1");
@@ -72,24 +72,47 @@ describe("Asaas de verdade (fetch falso)", () => {
   });
 
   it("troca de plano ou forma atualiza as faturas em aberto (updatePendingPayments)", async () => {
-    const pedidos = falso({ "POST /subscriptions/sub_1": { corpo: { id: "sub_1" } }, "GET /subscriptions/sub_1/payments": { corpo: { data: [] } } });
+    const pedidos = falso({ "PUT /subscriptions/sub_1": { corpo: { id: "sub_1" } }, "GET /subscriptions/sub_1/payments?limit=100": { corpo: { data: [] } } });
     await gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!.atualizarAssinatura("sub_1", { valorCentavos: 29900, billingType: "BOLETO", descricao: "Frivo - plano Y" });
     expect(pedidos[0].corpo).toEqual({ billingType: "BOLETO", value: 299, description: "Frivo - plano Y", updatePendingPayments: true });
   });
 
+  it("a fatura vencida passa à forma nova com o valor dela; se o Asaas recusar, a troca da assinatura vale", async () => {
+    const vencida = { id: "pay_v", status: "OVERDUE", billingType: "CREDIT_CARD", value: 397, dueDate: "2027-02-02" };
+    const aVencer = { id: "pay_a", status: "PENDING", billingType: "PIX", value: 697, dueDate: "2027-03-02" };
+    const rotas = { "PUT /subscriptions/sub_1": { corpo: { id: "sub_1" } }, "GET /subscriptions/sub_1/payments?limit=100": { corpo: { data: [vencida, aVencer] } } };
+    const troca = { valorCentavos: 69700, billingType: "PIX" as const, descricao: "Frivo - plano Completo" };
+    const pedidos = falso({ ...rotas, "PUT /payments/pay_v": { corpo: { id: "pay_v" } } });
+    const r = await gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!.atualizarAssinatura("sub_1", troca);
+    expect(pedidos.map((p) => p.metodo)).toEqual(["PUT", "GET", "PUT"]);
+    expect(pedidos[2].corpo).toEqual({ billingType: "PIX", value: 397, dueDate: "2027-02-02" });
+    expect(r.cobrancas.map((c) => [c.id, c.billingType, c.value])).toEqual([["pay_v", "PIX", 397], ["pay_a", "PIX", 697]]);
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    falso({ ...rotas, "PUT /payments/pay_v": { status: 400, corpo: { errors: [{ description: "Recusada." }] } } });
+    const r2 = await gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!.atualizarAssinatura("sub_1", troca);
+    expect(r2.cobrancas[0]).toMatchObject({ id: "pay_v", billingType: "CREDIT_CARD" });
+  });
+
+  it("a lista de faturas pede 100 por página (sem limite, o Asaas devolve 10 e a fatura do 11º mês sumiria)", async () => {
+    const pedidos = falso({ "GET /subscriptions/sub_1/payments?limit=100": { corpo: { data: [] } } });
+    await gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!.cobrancasDaAssinatura("sub_1");
+    expect(pedidos[0].url).toMatch(/\/subscriptions\/sub_1\/payments\?limit=100$/);
+  });
+
   it("fim do desconto do cupom: a assinatura volta ao preço cheio sem mexer nas faturas em aberto; só as que vencem depois mudam", async () => {
-    const pedidos = falso({ "POST /subscriptions/sub_1": { corpo: { id: "sub_1" } }, "POST /payments/pay_mar": { corpo: { id: "pay_mar" } } });
+    const pedidos = falso({ "PUT /subscriptions/sub_1": { corpo: { id: "sub_1" } }, "PUT /payments/pay_mar": { corpo: { id: "pay_mar" } } });
     await gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!.encerrarDesconto("sub_1", { valorCentavos: 69700, billingType: "PIX", descricao: "Frivo - plano Completo" },
       [{ id: "pay_mar", vencimento: "2027-03-10", billingType: "PIX" }]);
-    expect(pedidos.map((p) => [p.metodo, p.url.replace(/^.*\/v3/, "")])).toEqual([["POST", "/subscriptions/sub_1"], ["POST", "/payments/pay_mar"]]);
+    expect(pedidos.map((p) => [p.metodo, p.url.replace(/^.*\/v3/, "")])).toEqual([["PUT", "/subscriptions/sub_1"], ["PUT", "/payments/pay_mar"]]);
     expect(pedidos[0].corpo).toEqual({ billingType: "PIX", value: 697, description: "Frivo - plano Completo", updatePendingPayments: false });
     expect(pedidos[1].corpo).toEqual({ billingType: "PIX", value: 697, dueDate: "2027-03-10" });
   });
 
   it("o desconto do cupom nunca vai no campo discount da assinatura (impede o Pix Automático): o valor já vai com desconto", async () => {
     const pedidos = falso({
-      "POST /subscriptions": { corpo: { id: "sub_2" } }, "GET /subscriptions/sub_2/payments": { corpo: { data: [] } },
-      "POST /subscriptions/sub_2": { corpo: { id: "sub_2" } }, "POST /payments/pay_1": { corpo: { id: "pay_1" } },
+      "POST /subscriptions": { corpo: { id: "sub_2" } }, "GET /subscriptions/sub_2/payments?limit=100": { corpo: { data: [] } },
+      "PUT /subscriptions/sub_2": { corpo: { id: "sub_2" } }, "PUT /payments/pay_1": { corpo: { id: "pay_1" } },
     });
     const gw = gatewayAsaas(env({ ASAAS_API_KEY: CHAVE }))!;
     await gw.criarAssinatura({ clienteId: "cus_1", valorCentavos: 55760, billingType: "PIX", primeiroVencimento: "2027-01-20", descricao: "Frivo - plano Completo", empresaId: "e1" });
