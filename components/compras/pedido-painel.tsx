@@ -131,7 +131,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
   async function desvincular(nota: PedidoTela["notas"][number]) {
     if (!(await confirmar({
       titulo: `Desvincular a NF ${nota.numero}?`,
-      mensagem: `${pedido.numero} volta a esperar estes itens; o valor desta NF sai deles (histórico). A nota não muda.`,
+      mensagem: nota.soDocumenta ? "A nota volta a ficar por lançar. O estoque e as contas a pagar da compra não mudam." : `${pedido.numero} volta a esperar estes itens; o valor desta NF sai deles (histórico). A nota não muda.`,
       confirmarTexto: "Desvincular", cancelarTexto: "Voltar", perigo: true,
     }))) return;
     setOcupado(`NF-${nota.notaId}`);
@@ -484,7 +484,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
                     <span className="text-ink-muted"> · {n.emitente} · {formatarData(n.dataEmissao)}</span>
                     {n.automatico && <span className="ml-1.5 badge-base bg-primary-50 text-primary-700" data-nota-automatica>vinculada sozinha</span>}
                   </p>
-                  <p className="text-xs text-ink-muted">{n.itens.map((it) => `${it.descricao}: ${qtd(it.quantidade)} ${it.unidade}`).join(" · ")}</p>
+                  <p className="text-xs text-ink-muted">{n.soDocumenta ? "Vinculada à compra já lançada" : n.itens.map((it) => `${it.descricao}: ${qtd(it.quantidade)} ${it.unidade}`).join(" · ")}</p>
                 </div>
                 {pedido.podeDesvincular && (
                   <Button variant="ghost" size="sm" onClick={() => desvincular(n)} disabled={!!ocupado} loading={ocupado === `NF-${n.notaId}`} className="shrink-0 self-start" data-desvincular-nota={n.notaId}>
@@ -497,10 +497,10 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
         </Parte>
       )}
 
-      {pedido.notas.length === 0 && pedido.podeDesvincular && !encerrado && !editando && !compacto && pedido.fornecedor && c && (
+      {pedido.notas.length === 0 && pedido.podeDesvincular && (!encerrado || pedido.podeVincularNaLancada) && !editando && !compacto && pedido.fornecedor && c && (
         naPagina
-          ? <Bloco titulo="Notas de compra" dados={{ "data-notas-pedido": "" }}><VincularNota pedidoId={pedido.id} onFeito={() => void recarregar()} disabled={!!ocupado} /></Bloco>
-          : <VincularNota pedidoId={pedido.id} onFeito={() => void recarregar()} disabled={!!ocupado} />
+          ? <Bloco titulo="Notas de compra" dados={{ "data-notas-pedido": "" }}><VincularNota pedidoId={pedido.id} valorCompra={pedido.podeVincularNaLancada ? c.resumo?.total ?? c.total : undefined} onFeito={() => void recarregar()} disabled={!!ocupado} /></Bloco>
+          : <VincularNota pedidoId={pedido.id} valorCompra={pedido.podeVincularNaLancada ? c.resumo?.total ?? c.total : undefined} onFeito={() => void recarregar()} disabled={!!ocupado} />
       )}
 
       {c && !compacto && !editando && (

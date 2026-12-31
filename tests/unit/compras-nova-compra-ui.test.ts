@@ -16,8 +16,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (u: string) => rota.push.push(u), refresh: () => {}, replace: () => {}, back: () => {} }),
   usePathname: () => "/compras/pedidos/novo", useSearchParams: () => new URLSearchParams(),
 }));
-const avisos = vi.hoisted(() => ({ toasts: [] as string[] }));
-vi.mock("@/components/ui/avisos", () => ({ toast: (m: string) => { avisos.toasts.push(m); }, confirmar: async () => true }));
+const avisos = vi.hoisted(() => ({ toasts: [] as string[], perguntas: [] as any[] }));
+vi.mock("@/components/ui/avisos", () => ({ toast: (m: string) => { avisos.toasts.push(m); }, confirmar: async (p: unknown) => { avisos.perguntas.push(p); return true; } }));
 
 let root: Root, caixa: HTMLDivElement;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
@@ -287,6 +287,20 @@ describe("Detalhe e Receber", () => {
     expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toContain("itens");
     await clicar($("[data-salvar-pedido]"));
     expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ movimento: "COTACAO", versao: "v1" });
+  });
+
+  it("compra já lançada: Vincular nota traz também a por lançar, e a pergunta diz o que sai e a diferença (641)", async () => {
+    const { VincularNota } = await import("@/components/compras/vincular-nota");
+    respostas["GET /api/pedidos-compra/pc1/notas-disponiveis"] = { status: 200, corpo: [{ id: "nA", numero: "40", serie: "1", dataEmissao: "2026-12-01", valorTotal: 120, sozinha: false }, { id: "nB", numero: "41", serie: "1", dataEmissao: "2026-12-01", valorTotal: 90, sozinha: true }] };
+    respostas["POST /api/compras/notas/nB/vinculos"] = { status: 201, corpo: { criados: 1 } };
+    await renderizar(createElement(VincularNota, { pedidoId: "pc1", valorCompra: 120 } as any));
+    await clicar($("[data-vincular-nota]"));
+    expect(texto($("[data-nota-disponivel='nA']"))).toContain("Por lançar");
+    expect(texto($("[data-nota-disponivel='nB']"))).toContain("Lançada");
+    await clicar($("[data-nota-disponivel='nB'] button"));
+    const pergunta = avisos.perguntas.at(-1);
+    expect([pergunta.titulo, pergunta.mensagem.replace(/\s+/g, " ")]).toEqual(["Vincular a NF 41?", "Esta nota já foi lançada sozinha: a entrada no estoque e as contas em aberto dela saem. Ficam as da compra. A nota é de R$ 90,00 e a compra, de R$ 120,00."]);
+    expect(chamadas).toContainEqual(expect.objectContaining({ metodo: "POST", url: "/api/compras/notas/nB/vinculos", corpo: { pedidoId: "pc1" } }));
   });
 
   it("Receber já traz o combinado e manda data, categoria, forma e as parcelas; em parte, as parcelas se ajustam", async () => {
