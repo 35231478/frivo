@@ -10,7 +10,7 @@ import { rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { avisosInativarCliente, avisosInativarContato, avisosInativarEndereco, bloqueioInativarEndereco } from "@/lib/cadastros/regras-arquivar";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { temModulo } from "@/lib/modulos/servidor";
-import { msgEquipeComContratos } from "@/lib/equipes/contratos-da-equipe";
+import { msgColaboradorComContratos, msgEquipeComContratos } from "@/lib/equipes/contratos-da-equipe";
 import { whereContratosDaEquipe } from "@/lib/equipes/contratos-da-equipe-server";
 
 /**
@@ -29,7 +29,7 @@ export interface Impacto {
   usuarioVinculado?: { id: string; nome: string; email: string } | null;
   /** Orçamento: a previsão antiga (conta PREVISTO da aprovação, antes da Opção A) que é cancelada junto */
   previstasACancelar?: string[];
-  /** Equipe: os contratos ativos dela. Seguram a inativação, e o modal pede para qual equipe eles vão */
+  /** Equipe ou colaborador: os contratos ativos que atende. Seguram a inativação, e o modal pede quem assume */
   contratosDaEquipe?: string[];
 }
 
@@ -172,6 +172,8 @@ async function cancelarPrevistasDoOrcamentoSemTrava(
 /** Obra em que ainda se trabalha (nem cancelada, nem entregue, nem encerrada) */
 const OBRA_ABERTA = { ativo: true, situacao: { notIn: ["ENTREGUE", "ENCERRADO", "CANCELADO"] } };
 
+const contratosDeQuem = async (empresaId: string, quem: string): Promise<string[]> =>
+  ((await temModulo(empresaId, "contratos")) ? (await prisma.contrato.findMany({ where: whereContratosDaEquipe(empresaId, quem), select: { id: true }, orderBy: { id: "asc" } })).map((c) => c.id) : []);
 const avisoDaReserva = (numeros: string[]) => `É a reserva ${forma(numeros.length, "do contrato", "dos contratos")} ${lista(numeros)}: escolha outra no contrato.`;
 
 /* ───────── Colaborador / técnico (inativar = ativo=false + status INATIVO) ───────── */
@@ -185,7 +187,6 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
       veiculosResponsavel: { where: { status: { not: "INATIVO" } }, select: { placa: true } },
       contratosRecorrencia: { where: { status: "ATIVO" }, select: { numero: true } },
       contratosResponsavel: { where: { status: "ATIVO" }, select: { numero: true } },
-      contratosPreventiva: { where: { status: "ATIVO" }, select: { numero: true } },
       contratosReserva: { where: { status: "ATIVO" }, select: { numero: true } },
       clientesResponsavel: { where: { ativo: true }, select: { id: true } },
       atividadesOs: {
@@ -203,7 +204,6 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
   });
   if (comoMembro) avisos.push(`Também está na equipe de ${plural(comoMembro, "atividade em aberto", "atividades em aberto")} (não como responsável). Ele continua listado nelas até a troca.`);
   if (t.contratosRecorrencia.length) avisos.push(`É o técnico das OS recorrentes ${forma(t.contratosRecorrencia.length, "do contrato", "dos contratos")} ${lista(t.contratosRecorrencia.map((c) => c.numero))}: as próximas OS geradas sairão sem técnico até a troca no contrato.`);
-  if (t.contratosPreventiva.length) avisos.push(`Atende as preventivas ${forma(t.contratosPreventiva.length, "do contrato", "dos contratos")} ${lista(t.contratosPreventiva.map((c) => c.numero))}: as próximas OS geradas usam a reserva ou saem sem técnico até a troca no contrato.`);
   if (t.contratosReserva.length) avisos.push(avisoDaReserva(t.contratosReserva.map((c) => c.numero)));
   if (t.contratosResponsavel.length) avisos.push(`É responsável ${forma(t.contratosResponsavel.length, "pelo contrato", "pelos contratos")} ${lista(t.contratosResponsavel.map((c) => c.numero))}.`);
   if (t.equipesLideradas.length) avisos.push(`Lidera ${forma(t.equipesLideradas.length, "a equipe", "as equipes")} ${lista(t.equipesLideradas.map((e) => e.nome))} — defina outro líder.`);
@@ -226,7 +226,9 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
     : null;
   // O mesmo aviso no Inativar, no Demitir e na troca de status: não fala na ação, só no que acontece com o login
   if (usuario) avisos.push(`Também é usuário do sistema (${usuario.email}). O login continua ativo até ser inativado.`);
-  return { bloqueio: null, avisos, usuarioVinculado: usuario };
+  // Quem atende as preventivas de contrato ativo: os contratos vão para outro antes (sem o módulo Contratos, não seguram)
+  const contratos = await contratosDeQuem(empresaId, `t:${id}`);
+  return { bloqueio: contratos.length ? msgColaboradorComContratos(contratos.length) : null, avisos, usuarioVinculado: usuario, ...(contratos.length && { contratosDaEquipe: contratos }) };
 }
 
 /* ───────── Equipe (inativar = status INATIVA) ───────── */
@@ -242,8 +244,7 @@ export async function impactoEquipe(id: string, empresaId: string): Promise<Impa
   });
   if (!e) return null;
   // Os contratos ativos vão para outra equipe antes (sem o módulo Contratos, ninguém os vê: não seguram)
-  const contratos = (await temModulo(empresaId, "contratos")) ? await prisma.contrato.findMany({ where: whereContratosDaEquipe(empresaId, id), select: { id: true }, orderBy: { id: "asc" } }) : [];
-  if (contratos.length) return { bloqueio: msgEquipeComContratos(contratos.length), avisos: [], contratosDaEquipe: contratos.map((c) => c.id) };
+  const contratos = await contratosDeQuem(empresaId, id);
   const avisos: string[] = [];
   // O responsável pela OS é sempre o técnico; a atividade guarda também a equipe escolhida, que segue nela
   const abertas = e.membros.length
@@ -264,7 +265,7 @@ export async function impactoEquipe(id: string, empresaId: string): Promise<Impa
   if (e.pmocsPadrao.length) avisos.push(`É a equipe padrão ${forma(e.pmocsPadrao.length, "do plano", "dos planos")} ${lista(e.pmocsPadrao.map((p) => p.nome))}.`);
   if (e.membros.length) avisos.push(`${plural(e.membros.length, "membro continua ativo como colaborador", "membros continuam ativos como colaboradores")}; só o agrupamento é inativado.`);
   if (e.veiculos.length) avisos.push(`${forma(e.veiculos.length, "O veículo", "Os veículos")} ${lista(e.veiculos.map((v) => v.placa))} ${forma(e.veiculos.length, "continua vinculado", "continuam vinculados")} a esta equipe. Se preciso, troque a equipe no cadastro do veículo.`);
-  return { bloqueio: null, avisos };
+  return { bloqueio: contratos.length ? msgEquipeComContratos(contratos.length) : null, avisos, ...(contratos.length && { contratosDaEquipe: contratos }) };
 }
 
 /* ───────── Veículo (inativar = status INATIVO) ───────── */

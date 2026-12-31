@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -8,6 +8,7 @@ import { FormField } from "@/components/ui/form-field";
 import { CaixaOsFuturas } from "@/components/ui/caixa-os-futuras";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { toast } from "@/components/ui/avisos";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { plural } from "@/lib/texto/plural";
 import { DETALHE_FUTURAS, LOTE_CONTRATOS, textoLevarFuturas, textoMovidos, type ResultadoMover } from "@/lib/equipes/contratos-da-equipe";
@@ -61,31 +62,36 @@ export function useFuturasDosContratos(ids: string[], para: string): { n: number
   return { n: atual && pergunta ? r.n : null, contando: !!pergunta && !atual, erro: atual && pergunta ? r.erro : "", recontar: () => { setR({ pergunta: "", n: null, erro: "" }); setTentativa((x) => x + 1); } };
 }
 
-/** As equipes ativas, para o destino */
-function useEquipesAtivas() {
-  const [l, setL] = useState<{ id: string; nome: string }[]>([]);
+interface Destino { id: string; nome: string }
+/** As equipes ativas, para o destino; ao inativar um colaborador, também os colaboradores ativos ("t:<id>") */
+function useDestinos(comColaboradores: boolean) {
+  const [l, setL] = useState<{ equipes: Destino[]; colaboradores: Destino[] }>({ equipes: [], colaboradores: [] });
   const [falhou, setFalhou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
     setFalhou(false);
-    fetch("/api/equipes?resumo=1").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (vivo) setL(d.map((e: { id: string; nome: string }) => ({ id: e.id, nome: e.nome }))); }).catch(() => { if (vivo) setFalhou(true); });
+    const lista = (url: string, prefixo = ""): Promise<Destino[]> =>
+      fetch(url).then((r) => (r.ok ? r.json() : Promise.reject())).then((d: Destino[]) => d.map((x) => ({ id: prefixo + x.id, nome: x.nome })));
+    Promise.all([lista("/api/equipes?resumo=1"), comColaboradores ? lista("/api/tecnicos", "t:") : []])
+      .then(([equipes, colaboradores]) => { if (vivo) setL({ equipes, colaboradores }); }).catch(() => { if (vivo) setFalhou(true); });
     return () => { vivo = false; };
-  }, [tentativa]);
-  return { ativas: l, falhou, tentar: () => setTentativa((x) => x + 1) };
+  }, [tentativa, comColaboradores]);
+  return { ...l, falhou, tentar: () => setTentativa((x) => x + 1) };
 }
 
 const SEM = "SEM";
 
 /**
  * Para qual equipe os contratos vão, com a caixa das OS futuras já marcada. Na gaveta da equipe (os marcados) e ao inativar
- * a equipe (todos os dela). `aoPassar` recebe o resultado depois do aviso.
+ * a equipe ou o colaborador (todos os dele). `de`: quem atende hoje, o id da equipe ou "t:<id>" do colaborador.
  */
-export function PassarContratos({ ids, deEquipeId, comSemEquipe = true, onCancelar, aoPassar, rotuloCampo = "Passar para" }: {
-  ids: string[]; deEquipeId: string | null; comSemEquipe?: boolean; onCancelar?: () => void; aoPassar: () => void; rotuloCampo?: string;
+export function PassarContratos({ ids, de, comSemEquipe = true, onCancelar, aoPassar, rotuloCampo = "Passar para" }: {
+  ids: string[]; de: string | null; comSemEquipe?: boolean; onCancelar?: () => void; aoPassar: () => void; rotuloCampo?: string;
 }) {
-  const { ativas, falhou, tentar } = useEquipesAtivas();
-  const equipes = useMemo(() => ativas.filter((e) => e.id !== deEquipeId), [ativas, deEquipeId]);
+  const doColaborador = !!de?.startsWith("t:");
+  const { falhou, tentar, ...todos } = useDestinos(doColaborador);
+  const equipes = todos.equipes.filter((e) => e.id !== de), colaboradores = todos.colaboradores.filter((t) => t.id !== de);
   const [para, setPara] = useState("");
   const [levar, setLevar] = useState(true);
   const [feitos, setFeitos] = useState<number | null>(null);
@@ -94,13 +100,13 @@ export function PassarContratos({ ids, deEquipeId, comSemEquipe = true, onCancel
   const enviando = feitos !== null;
 
   async function passar() {
-    if (!para) { setErro("Escolha a equipe."); return; }
+    if (!para) { setErro(doColaborador ? "Escolha quem assume." : "Escolha a equipe."); return; }
     setErro(""); setFeitos(0);
     try {
       const destino = para === SEM ? null : para;
       const r = await passarContratos(ids, destino, levar && !!futuras.n, setFeitos);
       const nome = equipes.find((e) => e.id === destino)?.nome;
-      toast(textoMovidos(r, nome ? rotuloEquipe(nome) : null));
+      toast(textoMovidos(r, nome ? rotuloEquipe(nome) : colaboradores.find((t) => t.id === destino)?.nome ?? null));
       aoPassar();
     } catch (e) { setErro(semRede(e)); } finally { setFeitos(null); }
   }
@@ -109,12 +115,17 @@ export function PassarContratos({ ids, deEquipeId, comSemEquipe = true, onCancel
     <div className="space-y-3" data-passar-contratos>
       <FormField label={rotuloCampo} name="para">
         <Select aria-label={rotuloCampo} value={para} onChange={(e) => { setPara(e.target.value); setErro(""); }} disabled={enviando} data-equipe-destino>
-          <option value="">Selecione a equipe</option>
-          {equipes.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+          <option value="">{doColaborador ? "Selecione a equipe ou o colaborador" : "Selecione a equipe"}</option>
+          {doColaborador ? (
+            <>
+              <optgroup label="Equipe">{equipes.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</optgroup>
+              <optgroup label="Colaborador">{colaboradores.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</optgroup>
+            </>
+          ) : equipes.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
           {comSemEquipe && <option value={SEM}>Sem equipe</option>}
         </Select>
       </FormField>
-      {falhou && <ErroAoCarregar compacto oque="as equipes" onTentar={tentar} />}
+      {falhou && <ErroAoCarregar compacto oque={doColaborador ? "as equipes e os colaboradores" : "as equipes"} onTentar={tentar} />}
       {futuras.erro && <ErroAoCarregar compacto oque="as OS futuras" motivo={futuras.erro} onTentar={futuras.recontar} />}
       <CaixaOsFuturas id="contratos-equipe" n={futuras.n} marcado={levar} onChange={setLevar} texto={textoLevarFuturas} detalhe={DETALHE_FUTURAS} />
       {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
@@ -127,4 +138,14 @@ export function PassarContratos({ ids, deEquipeId, comSemEquipe = true, onCancel
       </div>
     </div>
   );
+}
+
+/**
+ * Inativar ou demitir quem atende contratos: escolhe aqui quem assume, e o Inativar libera. A série inteira das visitas
+ * futuras vai junto. Sem Equipes › Gerenciar e Contratos › Editar, fica só o motivo do bloqueio.
+ */
+export function ContratosAntesDeInativar({ ids, de, aoPassar }: { ids?: string[]; de: string; aoPassar: () => void }) {
+  const { pode } = usePermissoes();
+  if (!ids?.length || !pode("equipes", "gerenciar") || !pode("contratos", "editar")) return null;
+  return <PassarContratos ids={ids} de={de} aoPassar={aoPassar} />;
 }

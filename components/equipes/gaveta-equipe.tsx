@@ -17,6 +17,7 @@ import { ErroAoCarregar, PrimeiraVez, SemResultado } from "@/components/ui/sem-d
 import { toast } from "@/components/ui/avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { DETALHE_FUTURAS, SEM_EQUIPE, somaDosContratos, textoLevarFuturas, textoMovidos, type ContratoDaEquipe } from "@/lib/equipes/contratos-da-equipe";
+import { UsarSugestao } from "@/components/equipes/sugestao-de-equipe";
 import { PassarContratos, passarContratos, useFuturasDosContratos } from "@/components/equipes/passar-contratos";
 
 export type AbaEquipe = "dados" | "contratos";
@@ -127,7 +128,7 @@ function Contratos({ equipeId, nome, ativa, podeMover, aoMudar }: { equipeId: st
       </div>
       {modo === "passar" && marcados.size > 0 && (
         <div className="rounded-card border border-primary-300 p-4">
-          <PassarContratos ids={[...marcados]} deEquipeId={equipeId} comSemEquipe={!!equipeId} onCancelar={() => setModo("lista")} aoPassar={mudou} />
+          <PassarContratos ids={[...marcados]} de={equipeId} comSemEquipe={!!equipeId} onCancelar={() => setModo("lista")} aoPassar={mudou} />
         </div>
       )}
       <div className="card overflow-hidden">
@@ -146,6 +147,7 @@ function Contratos({ equipeId, nome, ativa, podeMover, aoMudar }: { equipeId: st
                 <td className="px-3 py-2 max-md:p-0 max-md:col-start-2 max-md:col-span-2 min-w-0">
                   <span className="block font-medium text-ink break-words">{c.cliente}</span>
                   <Link prefetch={false} href={`/contratos/${c.id}`} className="text-xs text-primary-600 hover:underline">{c.numero}{c.nome ? ` · ${c.nome}` : ""}</Link>
+                  {c.sugestao && <UsarSugestao sugestao={c.sugestao} contratoId={podeMover ? c.id : undefined} aoUsar={mudou} />}
                 </td>
                 <Celula rotulo="Locais" classe="max-md:col-start-2"><span title={c.locais.join(", ")}>{c.locais.length === 1 ? c.locais[0] : plural(c.locais.length, "local", "locais")}</span></Celula>
                 <Celula rotulo="Equipamentos" direita>{c.equipamentos}</Celula>

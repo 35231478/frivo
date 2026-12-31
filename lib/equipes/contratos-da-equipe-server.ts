@@ -5,21 +5,23 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
+import { chaveDiaBR, inicioDiaBR, inicioHojeBR, inicioMesBR, partesBR } from "@/lib/fuso";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condContratoAtivo } from "@/lib/contratos/vigencia";
 import { nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 import { TIPO_USA_EQUIPE_DO_CONTRATO, trocaDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva-server";
 import { avisarTrocas, entraNaTroca, trocarExecutorDaAtividade, type TrocaFeita } from "@/lib/executor-futuras-server";
-import type { Executor } from "@/lib/pmoc-executor";
-import { SEM_EQUIPE, type ContratoDaEquipe, type ResultadoMover } from "@/lib/equipes/contratos-da-equipe";
+import { reservaDoContrato, type EquipeDoContrato, type Executor, type ExecutorComReserva } from "@/lib/pmoc-executor";
+import { fraseDaReserva } from "@/lib/pmoc-executor-server";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { SEM_EQUIPE, donoDoContrato, type ContratoDaEquipe, type SugestaoDeEquipe, type ResultadoMover } from "@/lib/equipes/contratos-da-equipe";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** Os contratos ativos da equipe, ou os que não têm equipe nem colaborador */
-export const whereContratosDaEquipe = (empresaId: string, equipeId: string) => ({
+/** Os contratos ativos da equipe (ou do colaborador, "t:<id>"), ou os que não têm nem um nem outro */
+export const whereContratosDaEquipe = (empresaId: string, quem: string) => ({
   empresaId, ...condContratoAtivo(),
-  ...(equipeId === SEM_EQUIPE ? { equipePreventivaId: null, tecnicoPreventivaId: null } : { equipePreventivaId: equipeId }),
+  ...(quem === SEM_EQUIPE ? { equipePreventivaId: null, tecnicoPreventivaId: null } : quem.startsWith("t:") ? { tecnicoPreventivaId: donoDoContrato(quem).tecnicoId } : { equipePreventivaId: quem }),
 }) satisfies Prisma.ContratoWhereInput;
 
 const tiposQueUsam = async (db: Db, empresaId: string) => (await db.tipoOs.findMany({ where: { empresaId, ...TIPO_USA_EQUIPE_DO_CONTRATO }, select: { id: true } })).map((t) => t.id);
@@ -77,8 +79,34 @@ async function paraATela(empresaId: string, l: Prisma.ContratoGetPayload<{ selec
 
 /** A aba Contratos: os da equipe (ou os sem equipe), pelo nome do cliente */
 export async function contratosDaEquipe(empresaId: string, equipeId: string, comVisitas: boolean, agora = new Date()): Promise<ContratoDaEquipe[]> {
-  const l = await prisma.contrato.findMany({ where: whereContratosDaEquipe(empresaId, equipeId), select: SELECT_CONTRATO });
-  return (await paraATela(empresaId, l, comVisitas, agora)).sort((a, b) => a.cliente.localeCompare(b.cliente, "pt-BR") || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true }));
+  const l = await prisma.contrato.findMany({ where: whereContratosDaEquipe(empresaId, equipeId), select: { ...SELECT_CONTRATO, clienteId: true } });
+  const [itens, sugestoes] = await Promise.all([
+    paraATela(empresaId, l, comVisitas, agora),
+    equipeId === SEM_EQUIPE && comVisitas ? sugestoesDeEquipe(empresaId, l.map((c) => c.clienteId), agora) : null,
+  ]);
+  if (sugestoes) itens.forEach((c, i) => { c.sugestao = sugestoes.get(l[i].clienteId) ?? null; });
+  return itens.sort((a, b) => a.cliente.localeCompare(b.cliente, "pt-BR") || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true }));
+}
+
+/**
+ * A equipe que mais atendeu cada cliente nos últimos 12 meses, com o número de visitas concluídas (de qualquer tipo). Só a
+ * equipe que ainda pode receber o contrato: ativa e com alguém ativo. Empate: a que atendeu por último.
+ */
+export async function sugestoesDeEquipe(empresaId: string, clienteIds: string[], agora = new Date()): Promise<Map<string, SugestaoDeEquipe>> {
+  const clientes = [...new Set(clienteIds)];
+  const equipes = clientes.length ? await prisma.equipe.findMany({ where: { empresaId, status: "ATIVA", membros: { some: { ativo: true } } }, select: { id: true, nome: true } }) : [];
+  if (!equipes.length) return new Map();
+  const { ano, mes, dia } = partesBR(agora), desde = inicioDiaBR(ano - 1, mes, dia);
+  const linhas = await prisma.$queryRaw<{ cliente: string; equipe: string; n: number }[]>`
+    SELECT DISTINCT ON (o.cliente_id) o.cliente_id AS cliente, x.equipe_id AS equipe, COUNT(DISTINCT a.id)::int AS n
+      FROM ordens_servico o JOIN atividades_os a ON a.ordem_servico_id = o.id AND a.empresa_id = o.empresa_id
+      CROSS JOIN LATERAL (SELECT a.equipe_id UNION SELECT ae.equipe_id FROM atividade_equipes ae WHERE ae.atividade_id = a.id) x
+     WHERE o.empresa_id = ${empresaId} AND o.cliente_id IN (${Prisma.join(clientes)}) AND o.status <> 'CANCELADA'::"StatusOS"
+       AND a.status = 'CONCLUIDA'::"StatusAtividade" AND COALESCE(a.concluida_em, a.data_agendada) >= ${desde} AND x.equipe_id IN (${Prisma.join(equipes.map((e) => e.id))})
+     GROUP BY o.cliente_id, x.equipe_id
+     ORDER BY o.cliente_id, COUNT(DISTINCT a.id) DESC, MAX(COALESCE(a.concluida_em, a.data_agendada)) DESC, x.equipe_id`;
+  const nome = new Map(equipes.map((e) => [e.id, rotuloEquipe(e.nome)]));
+  return new Map(linhas.map((l) => [l.cliente, { equipeId: l.equipe, nome: nome.get(l.equipe)!, visitas: l.n }]));
 }
 
 /** Adicionar contratos: os ativos que não são desta equipe, com a equipe atual. Os sem equipe vêm primeiro */
@@ -101,8 +129,16 @@ export async function contratosParaAdicionar(empresaId: string, equipeId: string
   return { itens: await paraATela(empresaId, l, false, new Date()), total };
 }
 
-const daEquipe = (c: { equipePreventivaId: string | null; tecnicoPreventivaId: string | null }): Executor | null =>
-  c.tecnicoPreventivaId ? { tecnicoId: c.tecnicoPreventivaId, equipeId: null } : c.equipePreventivaId ? { tecnicoId: null, equipeId: c.equipePreventivaId } : null;
+const SELECT_EQUIPE = { equipePreventivaId: true, tecnicoPreventivaId: true, equipeReservaId: true, tecnicoReservaId: true } as const;
+const igual = (a: Executor, b: Executor) => a.tecnicoId === b.tecnicoId && a.equipeId === b.equipeId;
+/** Quem atende hoje, com a reserva: a visita que ficou com a reserva também é da série */
+const daEquipe = (c: EquipeDoContrato): ExecutorComReserva | null => (c.tecnicoPreventivaId || c.equipePreventivaId
+  ? { tecnicoId: c.tecnicoPreventivaId ?? null, equipeId: c.tecnicoPreventivaId ? null : c.equipePreventivaId ?? null, reserva: reservaDoContrato(c) } : null);
+/** A reserva do contrato depois da troca: sem titular, ou quando a reserva é quem assume, ela sai */
+function reservaDepois(c: EquipeDoContrato, novo: Executor | null): Executor | null {
+  const r = reservaDoContrato(c);
+  return novo && r && !igual(novo, r) ? r : null;
+}
 
 const OS_NAO_INICIADA = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA"] as const;
 /**
@@ -110,7 +146,7 @@ const OS_NAO_INICIADA = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA"] as cons
  * contrato, e com a equipe anterior ou sem ninguém (lib/executor-futuras-server › entraNaTroca). Na OS do cronograma, só
  * quando a equipe vem do contrato: o item e o plano com executor próprio continuam com o deles.
  */
-async function futurasDosContratos(db: Db, empresaId: string, contratos: { id: string; de: Executor | null }[], para: Executor, tipos: string[], agora: Date) {
+async function futurasDosContratos(db: Db, empresaId: string, contratos: { id: string; de: ExecutorComReserva | null }[], para: Executor, tipos: string[], agora: Date) {
   if (!contratos.length || !tipos.length) return [];
   const de = new Map(contratos.map((c) => [c.id, c.de]));
   const hoje = inicioHojeBR(agora);
@@ -135,20 +171,22 @@ async function futurasDosContratos(db: Db, empresaId: string, contratos: { id: s
   });
 }
 
-const jaEsta = (c: { equipePreventivaId: string | null; tecnicoPreventivaId: string | null }, para: string | null) => !c.tecnicoPreventivaId && c.equipePreventivaId === para;
+const jaEsta = (c: EquipeDoContrato, novo: Executor | null) => igual(daEquipe(c) ?? { tecnicoId: null, equipeId: null }, novo ?? { tecnicoId: null, equipeId: null });
 
-/** Quantas OS futuras iriam para a equipe nova */
+/** Quantas OS futuras iriam para quem assume */
 export async function contarFuturasDosContratos(empresaId: string, contratoIds: string[], para: string, agora = new Date()): Promise<number> {
   const [cs, tipos] = await Promise.all([
-    prisma.contrato.findMany({ where: { empresaId, id: { in: contratoIds } }, select: { id: true, equipePreventivaId: true, tecnicoPreventivaId: true } }),
+    prisma.contrato.findMany({ where: { empresaId, id: { in: contratoIds } }, select: { id: true, ...SELECT_EQUIPE } }),
     tiposQueUsam(prisma, empresaId),
   ]);
-  const l = await futurasDosContratos(prisma, empresaId, cs.filter((c) => !jaEsta(c, para)).map((c) => ({ id: c.id, de: daEquipe(c) })), { tecnicoId: null, equipeId: para }, tipos, agora);
+  const novo = donoDoContrato(para);
+  const l = await futurasDosContratos(prisma, empresaId, cs.filter((c) => !jaEsta(c, novo)).map((c) => ({ id: c.id, de: daEquipe(c) })), novo, tipos, agora);
   return new Set(l.map((a) => a.ordemServico.id)).size;
 }
 
 /**
- * Passa os contratos para a equipe (null = sem equipe) e, com `levarFuturas`, as OS futuras não iniciadas deles. Cada
+ * Passa os contratos para a equipe ou o colaborador (null = sem equipe) e, com `levarFuturas`, a série inteira das visitas
+ * futuras não iniciadas deles. A reserva do contrato fica, a não ser que ela mesma assuma ou não haja mais titular. Cada
  * contrato é uma gravação inteira, com as OS dele, sob a trava dos planos ligados: não corre junto com um "Reagendar". Sem
  * equipe não mexe em OS. Contrato de outra empresa não é achado e fica de fora.
  */
@@ -158,7 +196,7 @@ export async function moverContratos(
   const { empresaId, usuarioId } = ator;
   const r: ResultadoMover = { contratos: 0, os: 0, ficaram: [] };
   const avisos: TrocaFeita[] = [];
-  const novo: Executor | null = para ? { tecnicoId: null, equipeId: para } : null;
+  const novo: Executor | null = para ? donoDoContrato(para) : null;
   const tipos = novo && levarFuturas ? await tiposQueUsam(prisma, empresaId) : [];
   try {
     for (const id of [...new Set(contratoIds)].sort()) {
@@ -167,18 +205,19 @@ export async function moverContratos(
         const planos = await tx.pmoc.findMany({ where: { empresaId, contratoId: id }, select: { id: true }, orderBy: { id: "asc" } });
         for (const p of planos) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pmoc-cronograma:${p.id}`}))`;
         await tx.$executeRaw`SELECT 1 FROM contratos WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
-        const c = await tx.contrato.findFirst({ where: { id, empresaId, ...condContratoAtivo() }, select: { id: true, numero: true, status: true, equipePreventivaId: true, tecnicoPreventivaId: true } });
-        if (!c || jaEsta(c, para)) return null;
-        const depois = { equipePreventivaId: para, tecnicoPreventivaId: null };
+        const c = await tx.contrato.findFirst({ where: { id, empresaId, ...condContratoAtivo() }, select: { id: true, numero: true, status: true, ...SELECT_EQUIPE } });
+        if (!c || jaEsta(c, novo)) return null;
+        const reserva = reservaDepois(c, novo);
+        const depois = { equipePreventivaId: novo?.equipeId ?? null, tecnicoPreventivaId: novo?.tecnicoId ?? null, equipeReservaId: reserva?.equipeId ?? null, tecnicoReservaId: reserva?.tecnicoId ?? null };
         const troca = await trocaDaEquipePreventiva(tx, empresaId, c, depois);
         await tx.contrato.update({ where: { id, empresaId }, data: depois });
         await tx.contratoHistoricoStatus.create({ data: { empresaId, contratoId: id, statusAnterior: c.status, statusNovo: c.status, motivo: troca, usuarioId } });
         const os = new Set<string>(), ficaram = new Map<string, string>();
         const alcancadas = novo && levarFuturas ? await futurasDosContratos(tx, empresaId, [{ id, de: daEquipe(c) }], novo, tipos, agora) : [];
         for (const a of alcancadas) {
-          const comp = await trocarExecutorDaAtividade(tx, empresaId, a, novo!, a.tipoOsId!, daVez);
+          const comp = await trocarExecutorDaAtividade(tx, empresaId, a, { ...novo!, reserva }, a.tipoOsId!, daVez);
           if (!("responsavel" in comp)) { ficaram.set(a.ordemServico.numero, comp.motivo); continue; }
-          await tx.osHistorico.create({ data: { ordemServicoId: a.ordemServico.id, usuarioId, acao: "Equipe trocada pelo contrato", detalhes: `Contrato ${c.numero}: ${troca}.${comp.veiculo}` } });
+          await tx.osHistorico.create({ data: { ordemServicoId: a.ordemServico.id, usuarioId, acao: "Equipe trocada pelo contrato", detalhes: `Contrato ${c.numero}: ${troca}.${fraseDaReserva(comp)}${comp.veiculo}` } });
           os.add(a.ordemServico.id);
         }
         return { os: os.size, ficaram: [...ficaram].map(([numero, motivo]) => ({ numero, motivo })) };

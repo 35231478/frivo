@@ -9,6 +9,7 @@ import { Landmark,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
 import { numeroENome } from "@/lib/contratos/contrato-do-chamado";
+import { SugestaoDoCliente } from "@/components/equipes/sugestao-de-equipe";
 import { DICA_EQUIPE_PREVENTIVA, ROTULO_EQUIPE_PREVENTIVA, nomeDaEquipePreventiva, nomeDaEquipeReserva } from "@/lib/contratos/equipe-preventiva";
 import { DICA_PRAZO_DAQUI_EM_DIANTE } from "@/components/contratos/prazos-atendimento";
 import { AbrirArt } from "@/components/arts/abrir-art";
@@ -424,6 +425,7 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
       </FormSection>
       <FormSection title={ROTULO_EQUIPE_PREVENTIVA} icon={<Users className="w-3.5 h-3.5" />} dica={DICA_EQUIPE_PREVENTIVA}>
         <p className={cn("text-sm", equipe ? "text-ink" : "text-ink-muted")} data-equipe-preventiva>{equipe ?? "Sem equipe"}</p>
+        {!equipe && c.status === "ATIVO" && <SugestaoDoCliente clienteId={c.cliente.id} contratoId={c.id} />}
         {reserva && <p className="mt-0.5 text-xs text-ink-muted" data-equipe-reserva>Reserva: {reserva}</p>}
       </FormSection>
       <FormSection title="Prazo de atendimento" icon={<Timer className="w-3.5 h-3.5" />} dica={DICA_PRAZO_DAQUI_EM_DIANTE}>

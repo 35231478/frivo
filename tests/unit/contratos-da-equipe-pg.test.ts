@@ -28,7 +28,7 @@ const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => 
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Gabriela", email: "g@x.exemplo", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
 };
 
-const ROTAS = { daEquipe: "equipes/[id]/contratos", mover: "equipes/contratos/mover", equipe: "equipes/[id]", impacto: "equipes/[id]/impacto" } as const;
+const ROTAS = { daEquipe: "equipes/[id]/contratos", mover: "equipes/contratos/mover", equipe: "equipes/[id]", impacto: "equipes/[id]/impacto", colaborador: "tecnicos/[id]", impactoColaborador: "tecnicos/[id]/impacto", demitir: "tecnicos/[id]/demitir", sugerida: "contratos/equipe-sugerida" } as const;
 async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; corpo?: unknown; query?: string } = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/api/${ROTAS[rota]}/route`);
   const req = new NextRequest(`http://localhost/api/x${op.query ? `?${op.query}` : ""}`, { method: metodo, headers: { "Content-Type": "application/json" }, body: op.corpo === undefined ? undefined : JSON.stringify(op.corpo) });
@@ -220,6 +220,57 @@ describe.skipIf(!URL_PG)("Contratos da equipe (PostgreSQL real)", () => {
     await mover(["ct1"], "eqSul");
     expect((await chamar("equipe", "DELETE", { id: "eqNorte", corpo: {} })).status).toBe(200);
     expect((await prisma.equipe.findUnique({ where: { id: "eqNorte" } })).status).toBe("INATIVA");
+  });
+
+  it("a série inteira vai, inclusive a visita que estava com a reserva; a reserva fica, e sai quando ela mesma assume", async () => {
+    await contrato("ct1", { equipePreventivaId: "eqVazia", equipeReservaId: "eqNorte" });
+    const daReserva = await os("ct1", "2026-12-10", NORTE), longe = await os("ct1", "2028-03-10"), escolhida = await os("ct1", "2027-01-10", { tecnicoId: "tBeto" });
+    expect((await mover(["ct1"], "eqSul", { levarFuturas: true })).json).toEqual({ contratos: 1, os: 2, ficaram: [] });
+    expect([await visita(daReserva), await visita(longe), await visita(escolhida)]).toEqual([["tRita", "eqSul", "v2"], ["tRita", "eqSul", "v2"], ["tBeto", null, null]]);
+    const campos = { equipePreventivaId: true, tecnicoPreventivaId: true, equipeReservaId: true, tecnicoReservaId: true };
+    expect(await prisma.contrato.findUnique({ where: { id: "ct1" }, select: campos })).toEqual({ equipePreventivaId: "eqSul", tecnicoPreventivaId: null, equipeReservaId: "eqNorte", tecnicoReservaId: null });
+    // o destino sem ninguém apto: a OS vai para a reserva, com o motivo no Histórico dela
+    await mover(["ct1"], "eqVazia", { levarFuturas: true });
+    expect((await visita(longe))[1]).toBe("eqNorte");
+    expect(JSON.stringify(await prisma.osHistorico.findMany({ where: { ordemServicoId: longe } }))).toContain("Reserva do contrato: a equipe Sem aptos não tem colaboradores aptos");
+    await mover(["ct1"], "eqNorte");
+    expect(await prisma.contrato.findUnique({ where: { id: "ct1" }, select: campos })).toEqual({ equipePreventivaId: "eqNorte", tecnicoPreventivaId: null, equipeReservaId: null, tecnicoReservaId: null });
+    expect((await prisma.contratoHistoricoStatus.findMany({ where: { contratoId: "ct1" } })).map((h: any) => h.motivo)).toContain("Equipe da preventiva: Equipe Sem aptos → Equipe Norte; Equipe reserva: Equipe Norte → —");
+  });
+
+  it("inativar ou demitir o colaborador com contratos pede quem assume; vai para outro colaborador ou equipe com as visitas", async () => {
+    await prisma.tecnico.create({ data: { id: "tSai", empresaId: "e1", nome: "Caio Reis (fictício)", cpf: "tSai", telefone: "62900000000", competencias: { connect: [{ id: "toPrev" }] } } });
+    await contrato("ct1", { tecnicoPreventivaId: "tSai" }); await contrato("ct2", { tecnicoPreventivaId: "tSai" }); await contrato("ct3", { tecnicoPreventivaId: "tSai", status: "ENCERRADO" });
+    const a = await os("ct1", "2026-12-10", { tecnicoId: "tSai" }), b = await os("ct2", "2027-05-10", { tecnicoId: "tSai" });
+    const i = (await chamar("impactoColaborador", "GET", { id: "tSai" })).json;
+    expect([i.bloqueio, i.contratosDaEquipe]).toEqual(["Este colaborador atende as preventivas de 2 contratos. Escolha quem assume antes de inativar.", ["ct1", "ct2"]]);
+    expect((await chamar("colaborador", "DELETE", { id: "tSai", corpo: {} })).status).toBe(409);
+    expect((await chamar("demitir", "POST", { id: "tSai", corpo: { data: "2026-11-12", motivo: "" } })).status).toBe(409);
+    expect((await prisma.tecnico.findUnique({ where: { id: "tSai" } })).dataDemissao).toBeNull();
+    const { inativarColaborador } = await import("@/lib/acoes-massa/regras");
+    expect(await inativarColaborador("tSai", { empresaId: "e1", usuarioId: "uA", usuarioNome: "Gabriela", motivo: "", massa: true } as any)).toMatchObject({ ok: false, codigo: "bloqueado" });
+    expect((await mover(["ct1"], "t:tOutra")).status).toBe(400);
+    expect((await mover(["ct1"], "t:tBeto", { levarFuturas: true })).json).toMatchObject({ contratos: 1, os: 1 });
+    expect((await mover(["ct2"], "eqSul", { levarFuturas: true })).json).toMatchObject({ contratos: 1, os: 1 });
+    expect([(await visita(a)).slice(0, 2), (await visita(b)).slice(0, 2)]).toEqual([["tBeto", null], ["tRita", "eqSul"]]);
+    expect((await chamar("colaborador", "DELETE", { id: "tSai", corpo: {} })).status).toBe(200);
+  });
+
+  it("contrato sem equipe: sugere a que mais atendeu o cliente nos últimos 12 meses, com o número de visitas", async () => {
+    await contrato("ct1"); await contrato("ct2", { equipePreventivaId: "eqNorte" });
+    const feita = { status: "CONCLUIDA" };
+    for (const dia of ["2026-02-10", "2026-05-10", "2026-08-10"]) await os("ct2", dia, { ...NORTE, ...feita, tipoOsId: "toCorr" }, feita);
+    for (const dia of ["2026-09-10", "2026-10-10"]) await os("ct2", dia, { tecnicoId: "tRita", equipeId: "eqSul", ...feita }, feita);
+    for (const dia of ["2024-01-10", "2024-02-10", "2024-03-10"]) await os("ct2", dia, { tecnicoId: "tRita", equipeId: "eqSul", ...feita }, feita); // antes dos 12 meses
+    await os("ct2", "2026-11-20", { tecnicoId: "tRita", equipeId: "eqSul" }); await os("ct2", "2026-11-25", { tecnicoId: "tRita", equipeId: "eqSul" }); // ainda não feitas
+    const pedir = async (query = "clienteId=c1") => (await chamar("sugerida", "GET", { query })).json.sugestao;
+    expect(await pedir()).toEqual({ equipeId: "eqNorte", nome: "Equipe Norte", visitas: 3 });
+    expect((await chamar("daEquipe", "GET", { id: "sem-equipe" })).json.contratos.map((c: any) => [c.id, c.sugestao])).toEqual([["ct1", { equipeId: "eqNorte", nome: "Equipe Norte", visitas: 3 }]]);
+    // a equipe inativa não é sugerida
+    await prisma.equipe.update({ where: { id: "eqNorte" }, data: { status: "INATIVA" } });
+    expect(await pedir()).toMatchObject({ equipeId: "eqSul", visitas: 2 });
+    como(montarPermissoes({ contratos: ["visualizar"] })); expect(await pedir()).toBeNull();
+    como(permissoesTotais(), "e2"); expect(await pedir()).toBeNull();
   });
 
   it("a lista de Contratos filtra por equipe, colaborador e sem equipe; a consulta de diagnóstico só lê", async () => {

@@ -22,13 +22,22 @@ Tela Equipes, sem menu novo. As colunas Contratos e Visitas no mês aparecem par
 
 - **Gaveta da equipe:** abas Dados e Contratos, com o total no fim. A linha "Sem equipe: N contratos" abre a mesma gaveta.
 - **Adicionar contratos:** a busca mostra a equipe atual, e vários vão de uma vez.
-- **Passar para outra equipe:** a caixa "Levar também as N OS futuras" vem marcada. Só muda a OS não iniciada que ainda está com a equipe anterior; a escolha feita na OS fica, e o veículo acompanha. Sem a contagem, a tela não deixa passar.
+- **Passar para outra equipe:** a caixa "Levar também as N OS futuras" vem marcada. Vai a série inteira das visitas não iniciadas, até o fim do contrato: as que estão com a equipe anterior, com a reserva dela ou sem ninguém. A escolha feita na OS fica, e o veículo acompanha. A reserva do contrato continua, a não ser que ela mesma assuma. Sem a contagem, a tela não deixa passar.
 - **Inativar equipe com contratos** pede antes para qual equipe eles vão, no botão, no formulário e em massa.
+- **Inativar ou demitir colaborador com contratos** pede antes quem assume, equipe ou outro colaborador, com as visitas futuras.
+- **Contrato sem equipe:** sugere a que mais atendeu o cliente nos últimos 12 meses, com o número de visitas concluídas. "Usar" aceita com um clique, na gaveta e na ficha, e leva as visitas futuras; no formulário, só preenche. Nada é preenchido sozinho.
 - **Só contrato ativo conta** (Ativo e Em renovação). Suspenso e encerrado ficam de fora.
 - **Lista de Contratos:** coluna e filtro Equipe.
 - **Permissões:** Equipes › Gerenciar e Contratos › Editar para passar; OS › Editar para levar as OS futuras.
 
 Contratos que já existem: `prisma/sql/diagnostico/contratos-e-equipe-dos-planos.sql` lista cada um com a equipe dos planos dele. Só leitura, para aprovação; nada é preenchido.
+
+## Para depois
+
+Anotado, sem construir:
+
+- Cliente que não aceita certo colaborador.
+- Divisão dos clientes por região.
 
 ## Telas
 
@@ -50,4 +59,5 @@ Dados de demonstração, em 1440 e 390: `prints/`.
 | Adicionar contratos | [abrir](prints/equipe-adicionar-1440.webp) | [abrir](prints/equipe-adicionar-390.webp) |
 | Contratos sem equipe | [abrir](prints/sem-equipe-1440.webp) | [abrir](prints/sem-equipe-390.webp) |
 | Inativar equipe | [abrir](prints/inativar-equipe-1440.webp) | [abrir](prints/inativar-equipe-390.webp) |
+| Inativar colaborador | [abrir](prints/inativar-colaborador-1440.webp) | [abrir](prints/inativar-colaborador-390.webp) |
 | Lista de Contratos | [abrir](prints/contratos-lista-1440.webp) | [abrir](prints/contratos-lista-390.webp) |
