@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { chaveHojeBR } from "@/lib/fuso";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -168,7 +169,7 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     const { GET } = await import("@/app/api/despacho/proximo-dia/route");
     const dia = async (depois: string) => (await (await GET(new NextRequest(`http://localhost/api/despacho/proximo-dia?depois=${depois}`))).json()).dia;
     expect(await dia("2027-03-12")).toBe("2027-03-15"); // sexta → segunda
-    expect(await dia("x") > new Date().toISOString().slice(0, 10)).toBe(true);
+    expect(await dia("x") > chaveHojeBR()).toBe(true); // o dia de Brasília: em UTC, falhava das 21h à meia-noite
     const v = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00"), duracaoMin: 60 });
     expect((await lote({ acao: "remarcar", ids: [v], dia: AMANHA, motivo: " Chuva ", avisarClientes: true })).json.itens[0].ok).toBe(true);
     const textos = (await historico(v)).map((x: any) => x.detalhes).join(" | ");
@@ -310,6 +311,29 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     expect(ok.json.itens[0].ok).toBe(true);
     expect((await prisma.atividadeOs.findUnique({ where: { id: a } })).dataAgendada.toISOString()).toBe(br("10:30", AMANHA).toISOString());
     expect((await historico(a))[0].detalhes).toMatch(/com conflito confirmado/);
+  });
+
+  it("chuva em dia cheio: Usar horários livres põe cada uma na primeira hora livre, sem empilhar; sem hora livre no dia, volta com o motivo", async () => {
+    await visita({ tecnicoId: "tBia", dataAgendada: br("08:00", AMANHA), duracaoMin: 240 });
+    const a = await visita({ tecnicoId: "tBia", dataAgendada: br("08:00"), duracaoMin: 60 });
+    const b = await visita({ tecnicoId: "tBia", dataAgendada: br("09:00"), duracaoMin: 60 });
+    const longa = await visita({ tecnicoId: "tBia", dataAgendada: br("10:00"), duracaoMin: 600 });
+    const fora = await visita({ tecnicoId: "tFora", dataAgendada: br("10:00") }, { empresaId: "e2", clienteId: "cX", unidadeId: "unX" });
+    const r = await lote({ acao: "remarcar", ids: [a, b, longa, fora], dia: AMANHA, horarioLivre: true, motivo: "Chuva" });
+    const [ra, rb, rl, rf] = r.json.itens;
+    expect([ra.ok, rb.ok, rl.ok, rf.ok]).toEqual([true, true, false, false]);
+    expect(rl).toMatchObject({ conflito: true, motivo: "Sem hora livre no dia para a duração da visita." });
+    expect(ra.hora >= "12:00" && rb.hora > ra.hora, `${ra.hora} e ${rb.hora}`).toBe(true);
+    for (const [v, item] of [[a, ra], [b, rb]] as const) {
+      expect((await prisma.atividadeOs.findUnique({ where: { id: v } })).dataAgendada.toISOString()).toBe(br(item.hora, AMANHA).toISOString());
+      expect((await historico(v))[0].detalhes).not.toMatch(/conflito confirmado/);
+    }
+    expect((await prisma.atividadeOs.findUnique({ where: { id: longa } })).dataAgendada.toISOString()).toBe(br("10:00").toISOString());
+    // Editar a OS: a própria visita não choca com ela mesma
+    const { GET } = await import("@/app/api/calendario/conflitos/route");
+    const choques = async (exceto: string) => (await (await GET(new NextRequest(`http://localhost/x?${new URLSearchParams({ quando: br(ra.hora, AMANHA).toISOString(), tecnicos: "tBia", duracao: "60", exceto })}`))).json()).conflitos;
+    expect(await choques("")).toHaveLength(1);
+    expect(await choques(a)).toEqual([]);
   });
 
   it("duas pessoas (24/12): remarcar em lote não passa por cima da visita que outra pessoa já mudou; as outras vão", async () => {

@@ -201,6 +201,42 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toEqual({ data: "2026-11-17", hora: "10:00", atividadeId: "at-1", antes: { agenda: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/) } });
   });
 
+  it("o dia escolhido já tem visita do técnico: o choque aparece antes de salvar e a hora livre entra em um toque", async () => {
+    servidor.atividades = [{ id: "at-1", status: "AGENDADA", tecnicoId: "t1", tecnico: { id: "t1", nome: "Felipe Araújo" }, tecnicosEquipe: [], duracaoMin: 90, equipamentos: [] }];
+    const deAntes = globalThis.fetch;
+    const consultas: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).startsWith("/api/calendario/conflitos")) { consultas.push(String(url)); return json({ conflitos: String(url).includes("T17%3A00") ? [] : ["OS-0200 às 09:00 (Felipe Araújo)"] }); }
+      if (String(url).includes("/sugestao?")) return json({ hora: { hora: "14:00", motivo: "primeiro horário livre" }, prazo: null });
+      return deAntes(url as any, init);
+    }));
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    expect(consultas, "nada mudou, nada a conferir").toEqual([]);
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    expect(txt($("[data-aviso-conflito] p"))).toBe("Conflito de horário: OS-0200 às 09:00 (Felipe Araújo).");
+    expect(consultas[0]).toMatch(/tecnicos=t1&duracao=90&exceto=at-1/);
+    await clicar($("[data-usar-hora-livre]"));
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    expect($("[data-aviso-conflito]")).toBeNull();
+    await clicar($("[data-salvar-os]"));
+    expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toMatchObject({ data: "2026-11-19", hora: "14:00" });
+  });
+
+  it("com o choque já na tela, o primeiro Salvar basta; antes de aparecer, a recusa continua pedindo confirmação", async () => {
+    servidor.atividades = [{ id: "at-1", status: "AGENDADA", tecnicoId: "t1", tecnico: { id: "t1", nome: "Felipe Araújo" }, tecnicosEquipe: [], duracaoMin: 90, equipamentos: [] }];
+    const deAntes = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => String(url).startsWith("/api/calendario/conflitos") ? json({ conflitos: ["OS-0200 às 09:00 (Felipe Araújo)"] }) : deAntes(url as any, init)));
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    expect($("[data-aviso-conflito]")).not.toBeNull();
+    await clicar($("[data-salvar-os]"));
+    expect(chamadas.filter((c) => c.metodo === "PATCH").map((c) => c.corpo)).toEqual([expect.objectContaining({ data: "2026-11-19", confirmarConflito: true })]);
+  });
+
   it("a visita mudou mas a hora ficou vazia: não salva e explica", async () => {
     await abrirCalendario();
     await clicar(cartao("2026-11-17"));

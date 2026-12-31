@@ -4,13 +4,14 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
 import { prisma } from "@/lib/prisma";
+import { sugestaoDeHorario } from "@/lib/calendario/sugestao-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { moverAtividade } from "@/lib/despacho/mover-server";
 import { agendarPush } from "@/lib/push/eventos";
 import { notificarSaidaDaVisita } from "@/lib/push/saida-visita";
 import { avisarClienteRemarcacao } from "@/lib/despacho/aviso-cliente-server";
 import {
-  ACAO_HISTORICO_TROCA, ACOES_LOTE_ATIVIDADES, MAX_LOTE_ATIVIDADES, MSG_MESMO_TECNICO, TEMPLATE_OUTRO_TECNICO,
+  ACAO_HISTORICO_TROCA, ACOES_LOTE_ATIVIDADES, MAX_LOTE_ATIVIDADES, MSG_MESMO_TECNICO, MSG_SEM_HORA_LIVRE, TEMPLATE_OUTRO_TECNICO,
 } from "@/lib/despacho/regras";
 
 export const maxDuration = 60;
@@ -31,6 +32,8 @@ const corpoSchema = z.object({
   /** Trocar técnico, um para cada visita (quem está livre e perto): { visita: técnico } no lugar de `para` */
   destinos: z.record(id, id).optional(),
   confirmarConflito: z.boolean().optional(),
+  /** Remarcar as que chocaram: cada uma na primeira hora livre do técnico no novo dia, no lugar de empilhar */
+  horarioLivre: z.boolean().optional(),
   /** Remarcar: o dia e a hora que a lista mostrava de cada visita (hora null = sem horário) */
   naTela: z.record(id, z.object({ dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), hora: z.string().regex(/^\d{2}:\d{2}$/).nullable() })).optional(),
   avisarClientes: z.boolean().optional(),
@@ -56,7 +59,7 @@ export async function POST(req: NextRequest) {
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!lido.success) return NextResponse.json({ erro: "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
-  const { acao, dia: diaTexto, hora, de, para, destinos, motivo, confirmarConflito, avisarClientes } = lido.data;
+  const { acao, dia: diaTexto, hora, de, para, destinos, motivo, confirmarConflito, avisarClientes, horarioLivre } = lido.data;
   const ids = [...new Set(lido.data.ids)];
 
   let dia: string | null = null;
@@ -78,18 +81,25 @@ export async function POST(req: NextRequest) {
 
   // O rótulo de cada linha do resultado (a OS da visita, só desta empresa)
   const lidas = await prisma.atividadeOs.findMany({
-    where: { id: { in: ids }, empresaId }, select: { id: true, ordemServico: { select: { numero: true } } },
+    where: { id: { in: ids }, empresaId }, select: { id: true, ordemServicoId: true, ordemServico: { select: { numero: true } } },
   });
+  const osDa = new Map(lidas.map((a) => [a.id, a.ordemServicoId]));
   const rotulos = new Map(lidas.map((a) => [a.id, rotuloDaOs(a.ordemServico.numero)]));
 
-  const itens: { id: string; rotulo: string; ok: boolean; motivo?: string; conflito?: boolean; aviso?: string; avisado?: boolean }[] = [];
+  const itens: { id: string; rotulo: string; ok: boolean; motivo?: string; conflito?: boolean; aviso?: string; avisado?: boolean; hora?: string }[] = [];
   const avisos: { item: (typeof itens)[number]; osId: string; quando: Date; semHora: boolean }[] = [];
   for (const atividadeId of ids) {
     const rotulo = rotulos.get(atividadeId) ?? "Atividade";
+    // Uma por vez, depois das anteriores gravadas: duas visitas do mesmo técnico não caem na mesma hora
+    let horaLivre: string | null = null;
+    if (acao === "remarcar" && horarioLivre && osDa.has(atividadeId)) {
+      horaLivre = (await sugestaoDeHorario(prisma, empresaId, osDa.get(atividadeId)!, atividadeId, dia!))?.hora ?? null;
+      if (!horaLivre) { itens.push({ id: atividadeId, rotulo, ok: false, motivo: MSG_SEM_HORA_LIVRE, conflito: true }); continue; }
+    }
     const r = await moverAtividade({ empresaId, usuarioId }, {
       atividadeId,
       dia: acao === "remarcar" ? dia : null,
-      hora: acao === "remarcar" ? hora ?? null : null,
+      hora: acao === "remarcar" ? horaLivre ?? hora ?? null : null,
       ...(acao === "trocar-tecnico" && { troca: { de: de!, para: para! }, exigirDe: true, acaoSoTroca: ACAO_HISTORICO_TROCA, avisarSaida: false }),
       ...(acao === "remarcar" && lido.data.naTela?.[atividadeId] && { naTela: lido.data.naTela[atividadeId] }),
       confirmarConflito,
@@ -100,7 +110,7 @@ export async function POST(req: NextRequest) {
       origem: `pela lista de Atividades${acao === "remarcar" && motivo ? ` (motivo: ${motivo})` : ""}`,
     });
     if (!r.ok) { itens.push({ id: atividadeId, rotulo, ok: false, motivo: r.erro, ...(r.conflitos && { conflito: true }) }); continue; }
-    const item: (typeof itens)[number] = { id: atividadeId, rotulo, ok: true };
+    const item: (typeof itens)[number] = { id: atividadeId, rotulo, ok: true, ...(horaLivre && { hora: horaLivre }) };
     const mudouHorario = r.visita.dataAnterior?.getTime() !== r.visita.quando.getTime();
     if (avisarClientes && (mudouHorario || acao === "trocar-tecnico")) avisos.push({ item, osId: r.visita.osId, quando: r.visita.quando, semHora: r.visita.semHora });
     itens.push(item);
