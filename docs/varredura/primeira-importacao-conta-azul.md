@@ -44,8 +44,7 @@ vencidos, em aberto e cancelados. O ensaio é o teste `primeira-importacao-pg`, 
 
 ### P-5. Duas contas iguais no mesmo dia: a mensagem levava a perder uma
 - **Reproduzir:** duas tarifas de mesmo valor no mesmo dia. O erro pedia para apagar uma das duas.
-- **Correção:** o erro explica como lançar as duas, com um código de referência em cada uma. No reenvio, a linha igual a
-  mais também avisa.
+- **Correção:** as duas entram, com aviso (D-71, no fim deste documento).
 
 ### P-6. Parcela paga sem data entrava em aberto
 - **Reproduzir:** planilha com a situação "Quitado", sem a data e sem o valor em aberto.

@@ -119,7 +119,8 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
       const certa = lerPlanilha(Buffer.from(await xls.arrayBuffer()), "erros.xlsx", MAX_BYTES_IMPORTACAO).map((l) => l.map((c) => (c ?? "") as string | number));
       const motivo = certa[0].length - 1;
       expect(certa).toHaveLength(p.length);
-      expect(certa.flatMap((l, i) => (i && l[motivo] ? [i] : []))).toEqual([errada]);
+      // O motivo também vem na cancelada, que fica de fora
+      expect(certa.flatMap((l, i) => (i && /^valor:/.test(String(l[motivo])) ? [i] : []))).toEqual([errada]);
       certa[errada][certa[0].indexOf("valor")] = p[errada][VALOR];
       corrigidas.push(certa);
       previas.push(await lancar(certa));
