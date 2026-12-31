@@ -23,7 +23,7 @@ import { horaDeMinutos } from "@/lib/atendimento/prazo";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { STATUS_FINAIS_OS } from "@/lib/os/prazo-execucao";
 import { contratoNoTipo, executorDoItem, type EquipeDoContrato } from "@/lib/pmoc-executor";
-import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
+import { composicaoParaGerar, dadosDaComposicao, fraseDaReserva } from "@/lib/pmoc-executor-server";
 import { cobertoPeloPlano, dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { ACAO_JUSTIFICOU, ACAO_RETIROU_JUSTIFICATIVA, justificativasDoHistorico } from "@/lib/pmoc-mes";
@@ -72,7 +72,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     where: { id: pmocId, empresaId },
     select: {
       id: true, nome: true, empresaId: true, clienteId: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
-      tecnicoPadraoId: true, equipePadraoId: true, contratoId: true, contrato: { select: { status: true, descricaoServicos: true, replicarDescricaoOs: true, equipePreventivaId: true, tecnicoPreventivaId: true } },
+      tecnicoPadraoId: true, equipePadraoId: true, contratoId: true, contrato: { select: { status: true, descricaoServicos: true, replicarDescricaoOs: true, equipePreventivaId: true, tecnicoPreventivaId: true, equipeReservaId: true, tecnicoReservaId: true } },
       equipamentos: { select: { equipamento: { select: { id: true, ativo: true, unidadeId: true, tipoEquipamentoId: true, tipo: true, unidade: { select: { clienteId: true } } } } } },
       cronograma: { select: { ...SELECT_ITEM_CRONOGRAMA }, orderBy: { criadoEm: "asc" } },
       execucoes: { select: { id: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true } },
@@ -220,7 +220,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       const titulo = c.tipoOsNome.get(tipoOsId) ?? "Manutenção preventiva";
       const comp = await composicaoDoItem(nova.itemId);
       const executor = comp && "responsavel" in comp ? dadosDaComposicao(comp) : {};
-      const semExecutor = comp && "motivo" in comp ? ` Sem técnico: ${comp.motivo}.` : "";
+      const semExecutor = !comp ? "" : "motivo" in comp ? ` Sem técnico: ${comp.motivo}.` : fraseDaReserva(comp);
       const lugar = lugares.get(String(i));
       const diaVisita = lugar?.dia ?? chaveDiaBR(nova.data);
       const horaVisita = lugar ? horaDeMinutos(lugar.inicioMin) : horaPadrao;
@@ -329,7 +329,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       if (!comp || !("responsavel" in comp)) continue;
       await tx.atividadeOs.update({ where: { id: a.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId, veiculoId: a.veiculoId ?? comp.veiculoId } });
       if (comp.outros.length) await tx.atividadeTecnico.createMany({ data: comp.outros.map((tecnicoId) => ({ atividadeId: a.id, tecnicoId })), skipDuplicates: true });
-      await historico(a.ordemServicoId, "Executor atribuído pelo cronograma do PMOC", `Plano ${c.nome}: a OS estava sem técnico e recebeu o executor ${comp.equipeId ? "(equipe) " : ""}${executorDaLinha(c, linhaPorId.get(itemId)!)?.origem === "CONTRATO" ? "do contrato" : "do plano"}.`);
+      await historico(a.ordemServicoId, "Executor atribuído pelo cronograma do PMOC", `Plano ${c.nome}: a OS estava sem técnico e recebeu o executor ${comp.equipeId ? "(equipe) " : ""}${executorDaLinha(c, linhaPorId.get(itemId)!)?.origem === "CONTRATO" ? "do contrato" : "do plano"}.${fraseDaReserva(comp)}`);
       avisos.push(() => notificarAtribuicao(a.id, [comp.responsavel, ...comp.outros].filter((t): t is string => !!t)));
       r.atribuidas++;
     }

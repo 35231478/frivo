@@ -601,8 +601,8 @@ export default function NovaOrdemPage() {
               do campo (QA-36) */}
           <FormField label="Equipe ou colaboradores" required name="execucao"
             valor={`${tipoDoFiltro}|${execucao.tecnicoIds.join(",")}|${semCompetenciaNoTipo(execucao, opcoesExecucao.tecnicos, tipoDoFiltro).length}`}>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} enxuto />
-            <LinhaDoContrato texto={doContrato} />
+            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} enxuto doContrato={doContrato.doContrato} />
+            <LinhaDoContrato texto={doContrato.texto} />
             {sugestoes.executor && execSugerido && (
               <Sugestao oQue="executor" atributo="executor" nome={sugestoes.executor.nome} vezes={sugestoes.executor.vezes}
                 escondida={temExecutor(execucao)} onUsar={() => { setExecucao(execSugerido); setFaltaExecutor(false); }} />
@@ -615,7 +615,7 @@ export default function NovaOrdemPage() {
             <DetalhesDaVisita valor={detalhes} onChange={(d) => setDetalhes((x) => ({ ...x, ...d }))} classificacoes={classificacoes} />
           </div>
           {outras.map((v, i) => (
-            <CartaoVisita key={v.chave} numero={i + 2} visita={v} tipoOsId={tipoOsId} opcoes={opcoesExecucao} horaPadrao={horaPadrao} classificacoes={classificacoes}
+            <CartaoVisita doContrato={doContrato.doContrato} key={v.chave} numero={i + 2} visita={v} tipoOsId={tipoOsId} opcoes={opcoesExecucao} horaPadrao={horaPadrao} classificacoes={classificacoes}
               onChange={(m) => mudarOutra(v.chave, m)} onExcluir={() => setOutras((l) => l.filter((x) => x.chave !== v.chave))} />
           ))}
         </div>

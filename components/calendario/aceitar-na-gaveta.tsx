@@ -197,9 +197,9 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
         />
 
         <FormField label="Quem executa" name="execucao" required>
-          <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor}
+          <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor} doContrato={doContrato.doContrato}
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} />
-          <LinhaDoContrato texto={doContrato} />
+          <LinhaDoContrato texto={doContrato.texto} />
         </FormField>
         <QuemEstaLivre quando={quandoISO} tipoOsId={tipoOsId} unidadeId={dados.unidadeId ?? ""} duracaoMin={duracaoMin} escolhido={temExecutor(execucao)}
           urgente={prioridade === "URGENTE" || !!dados.urgenciaCliente?.startsWith("Urgente")} onAgora={(iso) => { setAgendaMexida(true); setDia(chaveDiaBR(new Date(iso))); setHora(horaBR(iso)); }}
