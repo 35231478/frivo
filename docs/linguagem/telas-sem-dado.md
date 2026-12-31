@@ -237,6 +237,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Editar contrato e Novo contrato · Prévia da cobrança | `components/contratos/previa-cobranca.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Editar orçamento e Novo orçamento · Materiais da linha | `components/orcamento/materiais-linha.tsx` | sim: “Nenhum material.” | sem pesquisa | página | página |
 | Editar orçamento e Novo orçamento · OS | `components/orcamento/os-vinculadas.tsx` | sim: “Nenhuma OS deste cliente.” | sem pesquisa | página | sim |
+| Equipes · passar contratos | `components/equipes/passar-contratos.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Licitação · Disputa | `components/licitacoes/ficha/aba-disputa.tsx` | sim: “Nenhum lance registrado.” | sem pesquisa | página | página |
 | Licitação · Execução | `components/licitacoes/ficha/aba-execucao.tsx` | sim: “Nenhum pedido contra a ata.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Licitação · Habilitação | `components/licitacoes/ficha/aba-habilitacao.tsx` | sim: “Nenhuma exigência cadastrada.” | sem pesquisa | página | página |
@@ -273,7 +274,6 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Várias telas · Documento da medição | `components/medicao/medicao-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Documento da proposta | `components/orcamento/proposta-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Documentos do contrato | `components/forms/contrato-documentos.tsx` | sim: “Nenhum documento anexado.” | sem pesquisa | página | página |
-| Equipes · passar contratos | `components/equipes/passar-contratos.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Várias telas · Histórico do contrato | `components/contratos/historico-contrato.tsx` | sim: “Nenhuma mudança de situação registrada.” | sem pesquisa | página | página |
 | Várias telas · Itens | `components/orcamento/itens-tabela.tsx` | sim: “Nenhum item adicionado.” | sem pesquisa | página | página |
 | Várias telas · Pedido | `components/pedido-cliente/gaveta-conferir.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
@@ -487,6 +487,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Editar colaborador e Novo colaborador · Gerar documento | `components/colaborador/gerar-documento.tsx` | sim: “Nenhum modelo de documento cadastrado.” | sem pesquisa | sim | sim |
 | Editar equipe · Formulário | `components/forms/equipe-form.tsx` | sim: “Nenhum veículo cadastrado.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Editar veículo e Novo veículo · histórico | `components/veiculos/historico-veiculo.tsx` | sim: “Nenhum uso registrado em … dias.” | sem pesquisa | página | sim |
+| Equipes · carga da equipe | `components/equipes/carga-equipe.tsx` | não se aplica: três meses fixos, com “Sem visitas” | sem pesquisa | página | página |
 | Equipes · contratos | `components/equipes/gaveta-equipe.tsx` | sim: “Nenhum contrato nesta equipe.” | sim | sim | sim |
 | Equipes · equipes lista | `app/(dashboard)/equipes/equipes-lista-client.tsx` | sim: “equipe” | sim | página | página |
 | Folha do mês · Colaborador | `components/folha/pessoa-do-mes.tsx` | não se aplica: abre com a folha da pessoa, e sem adiantamento diz "Nenhum adiantamento" | sem pesquisa | página | sim |
