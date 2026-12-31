@@ -6,6 +6,7 @@ import { orcamentosACobrarDaOs, type OrcamentoDaGarantia } from "@/lib/garantia/
 import type { QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { situacaoGarantia, type SituacaoGarantia } from "@/lib/equipamento-garantia";
@@ -36,30 +37,31 @@ export async function servicoAnterior(
   const ids = [...new Set(alvo.equipamentoIds.filter(Boolean))];
   if (!opts.osId && !ids.length && !alvo.unidadeId) return null;
   // Sem o cliente dito: o do local ou o de hoje do equipamento
-  const clienteId = opts.osId ? null : alvo.clienteId ?? (alvo.unidadeId
+  const doCliente = async () => (opts.osId ? null : alvo.clienteId ?? (alvo.unidadeId
     ? await prisma.unidade.findFirst({ where: { id: alvo.unidadeId, empresaId }, select: { clienteId: true } })
-    : (await prisma.equipamento.findFirst({ where: { id: ids[0], empresaId }, select: { unidade: { select: { clienteId: true } } } }))?.unidade)?.clienteId;
+    : (await prisma.equipamento.findFirst({ where: { id: ids[0], empresaId }, select: { unidade: { select: { clienteId: true } } } }))?.unidade)?.clienteId);
+  // As OS que atenderam o equipamento numa atividade concluída vêm antes, pelo índice do equipamento: num OU só, o banco
+  // conferia as atividades de cada uma das OS concluídas da empresa (40 mil OS = meio segundo na OS aberta)
+  const [clienteId, pelaAtividade] = await Promise.all([doCliente(), !opts.osId && ids.length
+    ? prisma.atividadeOs.findMany({ where: { status: "CONCLUIDA", ordemServico: { empresaId }, equipamentos: { some: { equipamentoId: { in: ids } } } }, select: { ordemServicoId: true }, distinct: ["ordemServicoId"] })
+    : []]);
   const base: Prisma.OrdemServicoWhereInput = {
     empresaId, status: "CONCLUIDA", dataConclusao: { not: null, lte: referencia },
     ...(opts.excetoOsId && { id: { not: opts.excetoOsId } }),
     ...(clienteId && { clienteId }),
   };
   // `osId`: a OS original já gravada na OS de garantia (não procura outra)
-  // As OS que atenderam o equipamento numa atividade concluída vêm antes, pelo índice do equipamento: num OU só, o banco
-  // conferia as atividades de cada uma das OS concluídas da empresa (40 mil OS = meio segundo na OS aberta)
-  const pelaAtividade = !opts.osId && ids.length
-    ? await prisma.atividadeOs.findMany({ where: { status: "CONCLUIDA", ordemServico: { empresaId }, equipamentos: { some: { equipamentoId: { in: ids } } } }, select: { ordemServicoId: true }, distinct: ["ordemServicoId"] })
-    : [];
   const where: Prisma.OrdemServicoWhereInput = opts.osId ? { empresaId, id: opts.osId } : ids.length
     ? { ...base, OR: [{ equipamentoId: { in: ids } }, { id: { in: pelaAtividade.map((a) => a.ordemServicoId) } }] }
     : { ...base, unidadeId: alvo.unidadeId! };
-  const os = await prisma.ordemServico.findFirst({
+  // A OS, as visitas dela e as peças saem juntas (lib/ler-por-partes), com o prazo da empresa: em fila eram nove idas ao banco
+  const [os, dias] = await Promise.all([lerPorPartes({
     where, orderBy: [{ dataConclusao: "desc" }, { id: "desc" }],
     select: {
       id: true, numero: true, chamadoNumero: true, dataConclusao: true, equipamentoId: true,
       equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },
       atividades: {
-        where: { status: "CONCLUIDA" },
+        where: { status: "CONCLUIDA" }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
         select: { ...SELECT_QUEM_CONTA, equipamentos: { select: { equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } } } } },
       },
       materiaisCampo: {
@@ -67,10 +69,9 @@ export async function servicoAnterior(
         select: { descricao: true, produto: { select: { nome: true, garantiaFabricanteMeses: true } } },
       },
     },
-  });
+  } satisfies Prisma.OrdemServicoFindFirstArgs, (a) => prisma.ordemServico.findFirst(a), 2), opts.dias ?? garantiaServicoDias(empresaId)]);
   if (!os?.dataConclusao) return null;
 
-  const dias = opts.dias ?? (await garantiaServicoDias(empresaId));
   const fim = fimGarantiaServico(os.dataConclusao, dias);
   const tecnicoIds = [...new Set(os.atividades.flatMap((a) => quemConta(a)))];
   const nomes = tecnicoIds.length
@@ -158,24 +159,31 @@ export interface GarantiaNaOs {
 export async function garantiaNaOs(
   empresaId: string,
   os: { id: string; status: string; criadoEm: Date; clienteId?: string; unidadeId: string | null; emGarantia: boolean; garantiaDeOsId: string | null; garantiaCortesiaMotivo?: string | null },
-  opts: { verCusto: boolean; temFatura: boolean; podeCortesia?: boolean; quem?: QuemVe },
+  /** `temFatura`: a resposta ou a leitura dela, que sai junto com as outras */
+  opts: { verCusto: boolean; temFatura: boolean | Promise<boolean>; podeCortesia?: boolean; quem?: QuemVe },
 ): Promise<GarantiaNaOs> {
-  const equipamentoIds = await equipamentosDaOs(empresaId, os.id);
   const semCortesia = os.emGarantia && !!os.garantiaDeOsId && !os.garantiaCortesiaMotivo;
-  const [servico, equipamentos, custo, regrasDoTecnico, orcamentosACobrar] = await Promise.all([
-    os.emGarantia && os.garantiaDeOsId
-      ? servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, osId: os.garantiaDeOsId })
-      : servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId, clienteId: os.clienteId }, { referencia: os.criadoEm, excetoOsId: os.id }),
-    garantiaDosEquipamentos(empresaId, equipamentoIds),
+  const lerServico = async () => {
+    const equipamentoIds = await equipamentosDaOs(empresaId, os.id);
+    return Promise.all([
+      os.emGarantia && os.garantiaDeOsId
+        ? servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, osId: os.garantiaDeOsId })
+        : servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId, clienteId: os.clienteId }, { referencia: os.criadoEm, excetoOsId: os.id }),
+      garantiaDosEquipamentos(empresaId, equipamentoIds),
+    ]);
+  };
+  const [temFatura, [servico, equipamentos], custo, regrasDoTecnico, orcamentosACobrar] = await Promise.all([
+    opts.temFatura,
+    lerServico(),
     os.emGarantia && opts.verCusto ? custoDaGarantia(empresaId, os.id) : null,
     semCortesia ? prisma.comissaoRegra.count({ where: { empresaId, papel: "EXECUTOR", ativo: true } }) : 0,
     os.emGarantia && opts.quem ? orcamentosACobrarDaOs(empresaId, os.id, opts.quem) : [],
   ]);
   return {
     emGarantia: os.emGarantia, servico, equipamentos, custo, orcamentosACobrar,
-    motivoNaoMarcar: os.emGarantia ? null : motivoNaoMarcarGarantia({ servico, temFatura: opts.temFatura, cancelada: os.status === "CANCELADA" }),
+    motivoNaoMarcar: os.emGarantia ? null : motivoNaoMarcarGarantia({ servico, temFatura, cancelada: os.status === "CANCELADA" }),
     // A cortesia só vale para o serviço vencido, sem fatura e com a OS não cancelada (o motivo a tela pede)
-    podeCortesia: !os.emGarantia && !!opts.podeCortesia && servico?.situacao === "vencida" && !opts.temFatura && os.status !== "CANCELADA",
+    podeCortesia: !os.emGarantia && !!opts.podeCortesia && servico?.situacao === "vencida" && !temFatura && os.status !== "CANCELADA",
     cortesiaMotivo: os.emGarantia ? os.garantiaCortesiaMotivo ?? null : null,
     comissaoSoDeOutro: regrasDoTecnico > 0,
   };
