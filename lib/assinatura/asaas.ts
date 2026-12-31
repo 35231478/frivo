@@ -23,7 +23,19 @@ export function modoAsaas(env: NodeJS.ProcessEnv = process.env): ModoAsaas {
 /** URL da API: o sandbox, a menos que ASAAS_AMBIENTE=producao. ASAAS_API_URL troca as duas (raro). */
 export function urlDaApi(env: NodeJS.ProcessEnv = process.env): string {
   if (env.ASAAS_API_URL?.trim()) return env.ASAAS_API_URL.trim().replace(/\/+$/, "");
-  return env.ASAAS_AMBIENTE === "producao" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
+  return ambienteDaApi(env) === "producao" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
+}
+
+export type AmbienteAsaas = "producao" | "teste";
+
+/** O ambiente que ASAAS_AMBIENTE pede: "producao" (com ou sem cedilha, em qualquer caixa); qualquer outro valor, teste. */
+export const ambienteDaApi = (env: NodeJS.ProcessEnv = process.env): AmbienteAsaas =>
+  /^produ[cç][aã]o$/i.test((env.ASAAS_AMBIENTE ?? "").trim().normalize("NFC")) ? "producao" : "teste";
+
+/** O ambiente da chave, pelo começo dela ($aact_prod_ ou $aact_hmlg_); null = não dá para saber. */
+export function ambienteDaChave(env: NodeJS.ProcessEnv = process.env): AmbienteAsaas | null {
+  const chave = env.ASAAS_API_KEY?.trim() ?? "";
+  return chave.startsWith("$aact_prod_") ? "producao" : chave.startsWith("$aact_hmlg_") ? "teste" : null;
 }
 
 /** O cabeçalho em que o Asaas manda o token definido no cadastro do webhook. */
@@ -41,8 +53,10 @@ export function tokenDoAvisoConfere(recebido: string | null | undefined, esperad
 }
 
 export class ErroAsaas extends Error {
-  constructor(message: string, public status = 502) { super(message); }
+  /** `chaveRecusada`: a chave está errada ou é de outro ambiente. Quem resolve é o dono do Frivo, não a empresa. */
+  constructor(message: string, public status = 502, public chaveRecusada = false) { super(message); }
 }
+const MSG_INDISPONIVEL = "A cobrança está indisponível agora. Tente de novo mais tarde.";
 
 export interface DadosCliente {
   nome: string; cpfCnpj: string; email: string; empresaId: string;
@@ -62,6 +76,8 @@ export interface DadosAssinatura {
 
 export interface GatewayAsaas {
   modo: Exclude<ModoAsaas, "desligado">;
+  /** O Asaas aceita a chave? Só lê; falha com ErroAsaas. */
+  conferirChave(): Promise<void>;
   criarCliente(d: DadosCliente): Promise<{ id: string }>;
   /** Os dados de faturamento mudaram: razão social, CNPJ, endereço e o e-mail que recebe a cobrança. */
   atualizarCliente(id: string, d: DadosCliente): Promise<void>;
@@ -139,6 +155,10 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
       // Só a descrição do Asaas (nunca a chave nem o pedido) vai para a mensagem
       const erros = (dados as { errors?: { description?: string }[] } | null)?.errors;
       const descricao = erros?.map((e) => e.description).filter(Boolean).join(" ") || `Resposta ${r.status} do Asaas.`;
+      if (r.status === 401) {
+        console.error("[assinatura] o Asaas não aceitou a chave", descricao);
+        throw new ErroAsaas(MSG_INDISPONIVEL, 502, true);
+      }
       throw new ErroAsaas(descricao, r.status >= 500 ? 502 : r.status === 404 ? 404 : 422);
     }
     return dados as T;
@@ -176,6 +196,7 @@ function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
 
   return {
     modo: "real",
+    async conferirChave() { await pedir("GET", "/customers?limit=1"); },
     async criarCliente(d) {
       const r = await pedir<{ id: string }>("POST", "/customers", corpoDoCliente(d));
       return { id: r.id };
@@ -328,6 +349,7 @@ function cobrancaSimulada(assinatura: string, cliente: string, d: Pick<DadosAssi
 function gatewaySimulado(): GatewayAsaas {
   return {
     modo: "simulado",
+    async conferirChave() { /* nada sai para a rede */ },
     async criarCliente() { return { id: idSimulado("cus") }; },
     async atualizarCliente() { /* nada sai para a rede */ },
     async notasDoCliente() { return []; },
