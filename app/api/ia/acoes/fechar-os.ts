@@ -108,7 +108,7 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
   if (!e) return recusa("Escolha os passos no cartão.", 400);
   const hoje = chaveDiaBR(ctx.agora ?? new Date());
   let invalida: string | null;
-  try { invalida = erroDaEscolha(d, e, hoje); } catch { invalida = "Data inválida."; }
+  try { invalida = erroDaEscolha(d, e, hoje); } catch { invalida = "Data inválida. Confira o dia, o mês e o ano."; }
   if (invalida) return recusa(invalida, 400);
   // A permissão e o nível de cada passo, conferidos antes de o primeiro gravar
   const bloqueado = await passoBloqueado(d, e.passos, ctx);
