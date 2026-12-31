@@ -24,7 +24,8 @@ export function TipoDaVenda({ valor, onChange, podeAprovar, travado = false, soC
   ];
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 flex items-center gap-1 text-sm font-medium text-ink">Tipo da venda <Dica rotulo="Tipo da venda" texto={DICA} /></p>
+      {/* Na mesma altura dos rótulos de campo ao lado (Situação da negociação) */}
+      <p className="mb-1.5 md:mb-1 flex items-center gap-1 text-sm md:text-[13px] md:h-4 md:leading-4 font-medium text-ink">Tipo da venda <Dica rotulo="Tipo da venda" texto={DICA} /></p>
       <div role="radiogroup" aria-label="Tipo da venda" data-tipo-venda={valor}
         className="grid h-10 grid-cols-3 overflow-hidden rounded-lg border border-surface-border bg-white">
         {opcoes.map((o, i) => {
