@@ -302,8 +302,8 @@ export async function faturamentoDoOrcamento(orcamentoId: string, empresaId: str
 }
 
 /** O faturamento da origem para a tela (OS avulsa): total = itens executados + adicionais "Cobrar" de hoje */
-export async function faturamentoDaOs(osId: string) {
-  const { itens, adicionais } = await itensFaturaveisDaOs(osId);
+export async function faturamentoDaOs(osId: string, op: { aoConcluir?: boolean } = {}) {
+  const { itens, adicionais } = await itensFaturaveisDaOs(osId, op);
   const total = faturaDaOs(osId, itens.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais.map((a) => ({ descricao: a.descricao, valor: a.valor }))).valorLiquido;
   return faturamentoDaOrigem(prisma, { osId }, total);
 }
