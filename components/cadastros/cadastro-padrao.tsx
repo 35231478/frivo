@@ -684,7 +684,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
               : filtrosDaUrl.length ? <SemResultado onLimpar={() => mudarUrl(Object.fromEntries(filtrosDaUrl.map((q) => [q, null])))} />
               : <PrimeiraVez frase={vazio} acao={podeCad("criar") && contaAzul && !filtroFixo && (def.faixas ? contagem?.[abaPadrao] : contagem?.todos) === 0 ? (
                 <div className="flex flex-wrap justify-center gap-2">
-                  <AcaoVazio rotulo={`Criar primeir${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} />
+                  <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} />
                   {ehEntidadeImportacao(entidade) && <ImportarNoVazio entidade={entidade} plural={def.plural} onConcluido={() => void carregar()} />}
                   {acaoNoVazio}
                 </div>
