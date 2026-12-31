@@ -118,7 +118,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
               <InputDinheiro semPrefixo className="text-left" valor={proposta.valorMensal === "" ? null : Number(proposta.valorMensal)}
                 onChange={(v) => onChange({ valorMensal: v == null ? "" : String(v) })} />
               {totalItens > 0 && Number(proposta.valorMensal || 0) !== totalItens && (
-                <button type="button" className="mt-1 text-xs font-medium text-primary-600 hover:underline" onClick={() => onChange({ valorMensal: totalItens.toFixed(2) })} data-usar-total-itens>
+                <button type="button" className="mt-1 block text-left text-xs font-medium text-primary-600 hover:underline" onClick={() => onChange({ valorMensal: totalItens.toFixed(2) })} data-usar-total-itens>
                   Usar o total dos itens: {formatarMoeda(totalItens)}
                 </button>
               )}

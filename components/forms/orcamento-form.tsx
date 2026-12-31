@@ -690,6 +690,12 @@ function Formulario({
     totalAnterior.current = totalDosItens;
     if (tipo === "PROPOSTA_CONTRATO" && era > 0) setProposta((p) => (Number(p.valorMensal) === era ? { ...p, valorMensal: totalDosItens.toFixed(2) } : p));
   }, [totalDosItens, tipo]);
+  // Proposta nova: o valor mensal já vem com o total dos itens, sem digitar o mesmo número duas vezes
+  const mexeuNoValorMensal = useRef(false);
+  useEffect(() => {
+    if (mode !== "novo" || tipo !== "PROPOSTA_CONTRATO" || totalDosItens <= 0 || mexeuNoValorMensal.current) return;
+    setProposta((p) => (p.valorMensal === "" ? { ...p, valorMensal: totalDosItens.toFixed(2) } : p));
+  }, [mode, totalDosItens, tipo]);
 
   // Limite de desconto do perfil: a mesma conta do servidor, só para avisar antes de salvar
   const contaLimite = useMemo(() => (limiteDesconto == null ? null : contaDaTela({
@@ -1483,7 +1489,7 @@ function Formulario({
       {tipo === "PROPOSTA_CONTRATO" && (
         <PropostaCampos
           proposta={proposta}
-          onChange={patchProposta}
+          onChange={(p) => { if ("valorMensal" in p) mexeuNoValorMensal.current = true; patchProposta(p); }}
           tecnicos={tecnicos}
           termoTemplates={termoTemplates}
           equipamentos={equipamentos}
