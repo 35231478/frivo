@@ -327,6 +327,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **#2432:** o PR entrou no BE, e um commit de teste chegou depois. Sem ele, dois testes cairiam a partir de 02/01/2027.
 - **Já na master, sem nada a juntar:** #2015 e #2004. O último commit de cada um repete um conserto que já entrou.
 - **"1 Issue" na ficha do contrato, consertado no pacote:** o React do Next apagava a posição de um elemento refeito, e o identificador do título saía diferente. Podia aparecer em qualquer tela com `useId`. Causa e correção em `docs/varredura/erro-418.md`.
+- **OS reaberta (#2468), consertado no pacote:** ao retomar, o início antigo acusava "atividade esquecida" na hora, no app, no sino e na janela de concluir. O aviso agora conta da retomada; as horas não mudam.
 - **Ajuste da soma:** a ajuda do Fechar mês dizia que receber e pagar valiam em qualquer data. Agora diz "com data de mês aberto".
 - **Olhar primeiro:**
   - Estoque: inventário de veículo contado e ainda não aprovado. Pedir recontagem antes de aprovar;

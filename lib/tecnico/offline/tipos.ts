@@ -65,6 +65,8 @@ export interface CartaoTela {
   prazo?: string | null;
   /** Quando começou (ISO), para o aviso de atividade esquecida em andamento. Ausente em listas antigas */
   iniciadaEm?: string | null;
+  /** OS reaberta: quando foi retomada (a base do aviso de esquecida). Ausente nas demais */
+  retomadaEm?: string;
   /** Dado de escritório (vai para "Detalhes"): quem abriu a OS e como ela chegou. Ausentes em listas antigas */
   criadoPor?: string | null;
   origem?: string;

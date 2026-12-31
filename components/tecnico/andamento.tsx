@@ -8,6 +8,7 @@ import { situacaoAndamento, textoAlerta, textoAvisoDoDia, type SituacaoAndamento
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import type { Jornada } from "@/lib/atendimento/prazo";
 import { horaDoToque } from "@/lib/tecnico/relogio";
+import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 
 /** O que o aparelho sabe para avisar (vem da lista do dia ou do retrato) */
 export interface DadosAndamento { limiteHoras: number; jornada: Jornada }
@@ -25,6 +26,16 @@ export function inicioLocal(iniciadaEm: string | null | undefined, fila: Operaca
     .filter((t): t is string => !!t && Number.isFinite(Date.parse(t)))
     .sort((a, b) => Date.parse(a) - Date.parse(b));
   return toques[0] ?? null;
+}
+
+/**
+ * De onde conta o aviso de esquecida: o início ou, na OS reaberta, a retomada (a do servidor ou o toque ainda na fila).
+ * O início antigo continua a base das horas trabalhadas; contar o aviso dele acusava esquecida logo ao retomar.
+ */
+export function inicioDoAviso(c: Pick<CartaoTela, "iniciadaEm" | "retomadaEm" | "pausa">, fila: OperacaoFila[], atividadeId: string): string | null {
+  const espera = c.pausa?.motivo === MOTIVO_REABERTA ? c.pausa.clientId : null;
+  const toque = espera && fila.find((o) => o.atividadeId === atividadeId && o.tipo === "retomar" && o.dados.pausaClientId === espera);
+  return (toque ? horaDoToque(toque) : c.retomadaEm) ?? inicioLocal(c.iniciadaEm, fila, atividadeId);
 }
 
 /**
@@ -52,7 +63,7 @@ export function FaixaAndamento({ s, titulo, onAbrir, className }: { s: SituacaoA
 export function andamentoDoCartao(c: CartaoTela, fila: OperacaoFila[], andamento: DadosAndamento | null | undefined, agora: number): SituacaoAndamento | null {
   if (!andamento) return null;
   const { status } = situacaoDoCartao(c, fila);
-  return situacaoAndamento({ status, inicio: inicioLocal(c.iniciadaEm, fila, c.atividadeId), agora, limiteHoras: andamento.limiteHoras, jornada: andamento.jornada });
+  return situacaoAndamento({ status, inicio: inicioDoAviso(c, fila, c.atividadeId), agora, limiteHoras: andamento.limiteHoras, jornada: andamento.jornada });
 }
 
 /**

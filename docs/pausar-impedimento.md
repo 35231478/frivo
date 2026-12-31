@@ -57,6 +57,7 @@ Decisão de 31/12/2026, aprovada pelo Edione (#2468): a OS reaberta volta **paus
 - O início da atividade não muda: as horas já trabalhadas continuam contando.
 - O tempo parado não vira hora de trabalho no custo, na margem, no relatório nem na comissão.
 - Não é impedimento: não entra nas Pendências nem gera aviso.
+- O aviso de atividade esquecida conta a partir da retomada, e não do início antigo, no app e no escritório.
 - Vale para as próximas reaberturas. As OS reabertas antes não mudam.
 
 ## O que o escritório vê
