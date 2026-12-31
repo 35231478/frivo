@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (31/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403) e o BD (#2418) também já entraram. Na fila: BE.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403) e o BD (#2418) também já entraram. Na fila: BE e BF.
 
 ## Situação
 
@@ -23,9 +23,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BB | 1 (#2390) e três consertos | `claude/pacote-fila-25-12-bb`, sobre a master | `0cd2bb64c` | #2392, já na master |
 | BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | `52004204f` | #2403, já na master |
 | BD | 12, de #2395 a #2402, de #2404 a #2406 e #2410 | `claude/pacote-fila-30-12-bd`, sobre a master | `4ac465f95` | #2418, já na master |
-| BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | a ponta do ramo | PR próprio |
+| BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | `089fea5d8` | #2479 |
+| BF | 32, de #2433 a #2466, sem o #2457 e o #2463 | `claude/pacote-fila-31-12-bf`, sobre o BE | a ponta do ramo | PR próprio, depois do BE na master |
 
-- **O que chegar agora:** de #2433 a #2466 vai para o BF. O que vier depois do #2466, para o BG.
+- **O que chegar agora:** o que vier depois do #2466 vai para o BG.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -263,6 +264,27 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Fatura no lugar de medição: OS, contrato, NFS-e e permissão do Financeiro;
   - Frivo IA: abrir OS falando.
 
+### BF
+
+- **PRs, na ordem:** de #2433 a #2456, #2458 a #2462 e #2464 a #2466.
+- **De fora, à espera do Edione:** muda regra e não há decisão registrada.
+  - #2457: na primeira contagem do veículo, o que passa do registrado soma ao saldo da empresa. Hoje a contagem vira a base e nada soma. O veículo só entra no inventário com o controle dele ligado.
+  - #2463: a planilha de saldo grava custo médio sem entrada de quantidade, no produto que não tem custo. Hoje o custo só entra com uma entrada. A planilha de produtos também passa a criar categoria.
+- **Entraram, com escolha de quem fez, para conferir:**
+  - #2446: Medir ambiente cria o ambiente dentro do pavimento;
+  - #2447: a única conta ativa já vem escolhida, também no adiantamento de salário;
+  - #2435: Faturar o mês abre no mês atual quando o anterior já está todo faturado;
+  - #2443: cliente com um só local ativo, a OS do orçamento vai para ele.
+- **Conflitos, com os dois lados mantidos:** motivo do boleto (#2417 com #2439), Excluir lançamento e sigilo da folha (#2407 com #2441), Posição de estoque (#2423 com #2456) e glossário (#2417 com #2460).
+- **Inter:** os arquivos dele não mudam.
+- **Sem PR:** a revisão do preço dos itens não atualiza o valor mensal da proposta de contrato. O conserto está em `claude/compassionate-goodall-t00cpw-proposta-digitado`.
+- **Olhar primeiro:**
+  - Estoque: transferência entre veículos, separar material e contar pelo celular;
+  - Admissão: contrato e documentos assinados na sequência, pelo link;
+  - Agenda e Linha do tempo: avisar o cliente e usar horário livre;
+  - Informar recebimento e pagamento no celular;
+  - Portal: a visita marcada no Início, na Agenda e no chamado.
+
 ## Arquivos de SQL
 
 Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já está na master. Os demais já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB e o BC não têm SQL.
@@ -291,6 +313,9 @@ Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já 
 | BE | `2027-07-22_nota_na_compra_lancada.sql`, já aplicado em produção |
 | BE | `2027-07-22_assinatura_reforcada.sql`, já aplicado em produção |
 | BE | `2027-07-22_boleto_txid.sql`, já aplicado em produção |
+| BF | `2027-07-22_art_sem_uso.sql`, já aplicado em produção |
+| BF | `2027-07-22_nbs_por_servico.sql`, já aplicado em produção |
+| BF | `2027-07-23_admissao_varios_documentos.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -300,7 +325,7 @@ Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já 
 
 ## Como retomar
 
-1. **BE:** com a CI do PR verde e a conferência de tela, merge.
+1. **BE:** com a CI do PR verde e a conferência de tela, merge. Depois, abrir o PR do BF.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
