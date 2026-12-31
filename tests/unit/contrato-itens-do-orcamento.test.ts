@@ -34,7 +34,18 @@ describe("os itens do orçamento no contrato que nasce dele", () => {
     expect(liquido(tres)).toBe(100);
   });
 
-  it("total maior que as linhas (imposto somado) ou sem linhas: uma linha só, com o total", () => {
+  it("ISS somado no total: a linha leva o preço que o cliente aprovou, com o serviço, e o líquido é o total", () => {
+    // 4 × 310,00 com 3% de desconto e 5% de ISS = 1.262,94: no documento, 4 × 325,50 com 39,06 de desconto
+    const o = { ...base, totalGeral: 1262.94, issAliquota: 5, descontoServicos: 3, tipoDescontoServicos: "PERCENTUAL" as const, servicos: [{ servicoId: "s1", ...linha("Preventiva", 4, 310) }] };
+    expect(itensDoOrcamentoNoContrato(o)).toEqual({ itens: [{ servicoId: "s1", descricao: "Preventiva", quantidade: 4, valorUnitario: 325.5 }], desconto: 39.06 });
+    expect(liquido(o)).toBe(1262.94);
+    // Com produto junto, só o serviço leva o imposto
+    const comPeca = { ...base, totalGeral: 220, issAliquota: 5, servicos: [{ servicoId: "s1", ...linha("Troca", 2, 50) }], produtos: [linha("Filtro", 1, 115)] };
+    expect(itensDoOrcamentoNoContrato(comPeca).itens.map((i) => i.valorUnitario)).toEqual([52.5, 115]);
+    expect(liquido(comPeca)).toBe(220);
+  });
+
+  it("total maior que as linhas, sem o ISS que explique, ou sem linhas: uma linha só, com o total", () => {
     for (const servicos of [[], [{ servicoId: "s1", ...linha("Preventiva", 1, 100) }]]) {
       expect(itensDoOrcamentoNoContrato({ ...base, totalGeral: 105, servicos })).toEqual({ itens: [{ servicoId: null, descricao: "Orçamento ORC-1", quantidade: 1, valorUnitario: 105 }], desconto: null });
     }

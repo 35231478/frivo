@@ -1,6 +1,6 @@
 import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
-import { itensDaCobranca, servicoPrincipal } from "@/lib/contratos/itens";
-import { itensDaPropostaNoContrato } from "@/lib/contratos/itens-do-orcamento";
+import { descontoGravavel, itensDaCobranca, servicoPrincipal } from "@/lib/contratos/itens";
+import { itensDaPropostaNoContrato, textosDaPropostaNoContrato } from "@/lib/contratos/itens-do-orcamento";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
@@ -94,7 +94,8 @@ export async function POST(_req: NextRequest, { params }: Params) {
         periodicidade: repeticao.periodicidade,
         intervaloMeses: repeticao.intervaloMeses,
         valorMensal: orcamento.valorMensal,
-        servicoId: itensDaProposta ? servicoPrincipal(itensDaProposta) : null,
+        servicoId: itensDaProposta ? servicoPrincipal(itensDaProposta.itens) : null,
+        ...descontoGravavel({ tipo: "VALOR", valor: itensDaProposta?.desconto }),
         // O total da vigência é o mesmo do cadastro de contrato: valor da cobrança × cobranças na vigência (indeterminado =
         // sem total). Antes ia o total dos itens da proposta, que não é o valor do contrato.
         valorTotal: valorTotalDaVigencia(
@@ -111,7 +112,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
         ...vencimentoDoContrato({ diaFaturamento: orcamento.diaFaturamento, diaVencimentoContrato: orcamento.diaVencimentoContrato }),
         artNumero: orcamento.artNumero,
         responsavelTecnicoId: orcamento.responsavelTecnicoId,
-        observacoes: orcamento.descricao,
+        ...textosDaPropostaNoContrato(orcamento),
         // Nova venda recorrente (23/12): a classificação e o pagamento escolhidos no formulário valem nas cobranças do contrato
         ...faturamentoDoContrato(orcamento),
         origemOrcamentoId: orcamento.id,
@@ -122,9 +123,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
       },
     });
 
-    // Os itens aprovados vão para o contrato quando somam o valor da cobrança (o serviço da nota vem deles). Sem itens, ou
-    // com outro valor mensal combinado, o valor vira o item único (15/12: o valor da cobrança é a soma dos itens)
-    await gravarItensDoContrato(tx, novo.id, itensDaProposta ?? itensDaCobranca(novo));
+    // Os itens aprovados, com o desconto, vão para o contrato quando dão o valor da cobrança (o serviço da nota vem deles).
+    // Sem itens, ou com outro valor mensal combinado, o valor vira o item único (15/12: o valor da cobrança é a soma dos itens)
+    await gravarItensDoContrato(tx, novo.id, itensDaProposta?.itens ?? itensDaCobranca(novo));
 
     // Anotações 01/12 (D): a ART do cadastro escolhida na proposta passa a cobrir o contrato (o item; o número vira espelho)
     if (orcamento.artId && (await tx.art.findFirst({ where: { id: orcamento.artId, empresaId, ...ondeArtDoCliente(orcamento.clienteId) }, select: { id: true } }))) {
