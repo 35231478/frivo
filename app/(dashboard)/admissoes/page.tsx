@@ -13,6 +13,8 @@ import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { SITUACOES, ROTULO_SITUACAO, filtroDaFila } from "@/lib/admissao/admissao";
 import { admissoesDaEmpresa, configDaEmpresa, contarAdmissoes, type AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
+import { PainelExperiencia } from "@/components/admissao/painel-experiencia";
+import { experienciasTerminando } from "@/lib/admissao/experiencia-server";
 import { NovaAdmissao } from "@/components/admissao/nova-admissao";
 import { TopoListaAdmissoes } from "@/components/admissao/topo-lista-admissoes";
 import { AvisosDaAdmissao } from "@/components/admissao/aviso-jornada";
@@ -70,11 +72,12 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
   // e o contador contava só essas). Decisão D18: admitidas e canceladas ficam fora da fila por padrão;
   // o filtro as mostra. O contador e as páginas usam o mesmo filtro da lista.
   const filtro = { busca, situacao, semEncerradas };
-  const [total, itens, cfg, cargos] = await Promise.all([
+  const [total, itens, cfg, cargos, experiencias] = await Promise.all([
     contarAdmissoes(empresaId, filtro),
     admissoesDaEmpresa(empresaId, { ...filtro, skip: (pagina - 1) * POR_PAGINA, take: POR_PAGINA }),
     configDaEmpresa(empresaId),
     prisma.cargo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    experienciasTerminando(empresaId),
   ]);
 
   const opcoesSituacao = SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }));
@@ -170,6 +173,8 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
           campoConcluidas={<FiltroCheckUrl param="concluidas" rotulo="Mostrar admitidas e canceladas" />}
           novo={<NovaAdmissao naLista cargos={cargos.map((c) => ({ value: c.id, label: c.nome }))} validadePadrao={cfg.validadeDias} />}
         />
+
+        <PainelExperiencia itens={experiencias} abreFicha={abreFicha} />
 
         <ConteudoUrl>
           {itens.length === 0 ? (

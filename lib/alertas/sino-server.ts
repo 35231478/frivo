@@ -52,6 +52,7 @@ import { contarAvisosDatas, contarDocumentosAntesDaSessao, SEM_DATAS } from "@/l
 import { contarOcorrenciasNovas, SEM_OCORRENCIAS_NOVAS } from "@/lib/pmoc-ocorrencias-auto-server";
 import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
+import { contarExperiencias } from "@/lib/admissao/experiencia-server";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { contarObrasAtrasadas } from "@/lib/projetos/os-server";
@@ -294,7 +295,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // A nota baixa (até 2 estrelas) vira aviso próprio do escritório, com o link para a OS (lib/alertas/sino)
     e.aceites ? avisosDeAceite(empresaId, filtroTecnico, { separarNotaBaixa: e.notaBaixa, escopo: eo }) : Promise.resolve(SEM_AVISOS_DE_ACEITE),
     // Admissão assinada esperando ir para o contador (Equipe › Admissões)
-    e.admissoes && empresaTemModulo(desligados, "admissao") ? contarAdmissoesAssinadas(empresaId) : Promise.resolve({ admissoesAssinadas: 0, admissaoAssinadaId: null }),
+    e.admissoes && empresaTemModulo(desligados, "admissao") ? Promise.all([contarAdmissoesAssinadas(empresaId), contarExperiencias(empresaId, agora)]).then(([a, f]) => ({ ...a, ...f }))
+      : Promise.resolve({ admissoesAssinadas: 0, admissaoAssinadaId: null, fimExperiencia: 0, fimExperienciaId: null }),
     // App do técnico: material usado em campo deixou o produto com saldo negativo (o técnico não trava; o escritório confere)
     e.estoqueNegativoCampo && temEstoque
       ? prisma.produto.count({ where: { empresaId, ativo: true, controlaEstoque: true, saldo: { lt: 0 }, materiaisCampo: { some: { removidoEm: null, criadoEm: { gte: new Date(agora.getTime() - DIAS_USO_CAMPO_SINO * 86_400_000) } } } } })

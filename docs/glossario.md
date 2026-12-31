@@ -70,6 +70,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Recusar o documento | Registrar que a pessoa não quis assinar um documento voluntário da admissão; o selo fica "Recusado" | Rejeitar, Negar, Pular |
 | Documentos junto com o contrato | Os modelos que a pessoa assina na mesma admissão, depois do contrato. Cada um é Obrigatório ou Voluntário | Fila de documentos, Kit admissional, Opcional |
 | Desativar o link | Tirar do ar um link enviado (admissão, documento para assinar, documentação da equipe, modo TV); o selo fica "Link desativado". Varredura 16/12/2026. "Desativar" também desliga um recurso da própria pessoa (verificação em duas etapas, notificações do aparelho) | Inativar um cadastro |
+| Fim da experiência | O último dia da experiência ou da prorrogação do colaborador, pelos prazos da empresa | Vencimento do contrato, Término do período probatório |
 | Arquivar | Só atividade da OS (some da lista e volta com "Com as arquivadas") | Cadastro |
 
 ## Conceitos que ficam distintos

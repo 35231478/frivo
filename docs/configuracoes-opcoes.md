@@ -87,7 +87,7 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Admissão | Documentos pedidos e Obrigatório | `documentos` | lista padrão | lista | O que a pessoa envia pelo link | não (link público) | admissao-pg, admissao-regras |
 | Admissão | Modelo do contrato | `contratoModelo` | padrão do sistema | texto | Contrato gerado na admissão | não | admissao-entrega-pg |
 | Admissão | Validade do convite | `validadeDias` | 7 | 1 a 60 na tela e no servidor | Convites novos | não | admissao-pg |
-| Admissão | Experiência e Prorrogação | `experienciaDias`, `experienciaProrrogacaoDias` | 45 / 45 | 0 a 90 na tela e no servidor | Contrato de experiência da admissão | não | admissao-regras |
+| Admissão | Experiência e Prorrogação | `experienciaDias`, `experienciaProrrogacaoDias` | 45 / 45 | 0 a 90 na tela e no servidor | Contrato de experiência da admissão; painel e aviso do fim da experiência | não | admissao-regras, admissao-experiencia-pg |
 | Admissão | Orientações | `orientacoes` | texto | texto | Página que a pessoa abre pelo link | não | admissao-pg |
 | Admissão | Assinatura reforçada: Usar | `assinaturaReforcada` | desligado | sim/não | Contrato da admissão e documentos gerados na ficha: visto por parte, desenho e localização | não (link público) | assinatura-reforcada-pg, assinatura-reforcada-ui |
 | Admissão | Nome e Cargo do representante | `representanteNome`, `representanteCargo` | vazio | texto; obrigatórios com a assinatura reforçada | Quem assina pela empresa no documento | não | assinatura-reforcada, assinatura-reforcada-pg |
