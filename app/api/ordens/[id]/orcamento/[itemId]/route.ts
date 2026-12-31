@@ -121,8 +121,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
 /**
  * PATCH: edição da linha como USO ("Editando este item da OS") — descrição, quantidade e o preço aplicado
- * NESTA OS, e só o que mudou. Nunca toca no catálogo: o serviço/produto de origem não é lido nem gravado, e
- * o retrato dos materiais copiado para a linha fica como está. Registro fechado (OS assinada pelo cliente,
+ * NESTA OS, e só o que mudou. Nunca toca no catálogo: o serviço/produto de origem não é lido nem gravado. Do retrato
+ * dos materiais copiado para a linha, só muda a quantidade dos que acompanham a do serviço. Registro fechado (OS assinada pelo cliente,
  * faturada ou com nota), item do orçamento aprovado, peça derivada e item executado não se editam.
  */
 export async function PATCH(req: NextRequest, { params }: Params) {
@@ -147,7 +147,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (item.valorManual && m.valorUnitario !== undefined)
     return NextResponse.json({ erro: "Linha com valor manual: ajuste o valor em Materiais e peças." }, { status: 400 });
 
-  // O retrato copiado volta como está: nada é relido do catálogo
+  // O retrato copiado volta para a conta: nada é relido do catálogo
   // (o produto avulso não tem retrato: o material dele é o físico, refeito com a quantidade)
   const materiais = (item.tipo === "PRODUTO" ? [] : item.materiais).map((x) => ({
     produtoId: x.produtoId, descricao: x.descricao, unidade: x.unidade, comportamento: x.comportamento, quantidade: Number(x.quantidade),
@@ -165,8 +165,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     p.quantidade !== Number(item.quantidade) && `quantidade: ${Number(item.quantidade)} → ${p.quantidade}`,
     p.valorTotal !== Number(item.valorTotal) && `total: ${formatarMoeda(Number(item.valorTotal))} → ${formatarMoeda(p.valorTotal)}`,
   ].filter(Boolean);
-  // QA-38: o material do produto avulso acompanha a quantidade; já separado, a reserva ficaria com a quantidade antiga
-  if (item.tipo === "PRODUTO" && p.quantidade !== Number(item.quantidade) && (await itemTemMaterialSeparado(itemId)))
+  // O material que acompanha a quantidade (o do produto avulso, QA-38, e o da composição do serviço), já separado, ficaria
+  // com a reserva da quantidade antiga
+  const mudaMaterial = item.tipo === "PRODUTO" ? p.quantidade !== Number(item.quantidade) : p.materiais.some((x, i) => x.quantidade !== materiais[i].quantidade);
+  if (mudaMaterial && (await itemTemMaterialSeparado(itemId)))
     return NextResponse.json({ erro: ERRO_ITEM_SEPARADO }, { status: 400 });
   const trava = await verificarItemDaOs({
     user: session.user!, empresaId: session.user!.empresaId, osId: id,
@@ -181,8 +183,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (mudou.length) await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Item da OS editado", detalhes: `${item.descricao} — ${mudou.join("; ")}`.slice(0, 500) } });
   });
   const atualizado = await prisma.osItemOrcamento.findUnique({ where: { id: itemId }, include: INCLUIR_ITEM_OS });
-  if (atualizado && !usuarioVeCustoDeCompra(session.user)) return NextResponse.json(semCustoNosItensOs([atualizado])[0]);
-  return NextResponse.json(atualizado);
+  const pecas = await prisma.osItemOrcamento.findMany({ where: { ordemServicoId: id, material: { osItemId: itemId } }, orderBy: { ordem: "asc" }, include: INCLUIR_ITEM_OS });
+  const ver = usuarioVeCustoDeCompra(session.user);
+  const [saida] = atualizado && !ver ? semCustoNosItensOs([atualizado]) : [atualizado];
+  return NextResponse.json({ ...saida, pecas: ver ? pecas : semCustoNosItensOs(pecas) });
 }
 
 export async function DELETE(_: NextRequest, { params }: Params) {

@@ -47,8 +47,8 @@ export function horariosDaEquipe(pessoas: readonly PessoaDaEquipe[], atividades:
     const dele = atividades.filter((a) => a.situacao !== "CANCELADA" && a.tecnicoIds.includes(p.id));
     const inicios = dele.flatMap((a) => [a.deslocamento?.de, a.iniciadaEm]).filter(noDia).sort();
     const fins = dele.map((a) => a.concluidaEm).filter(noDia).sort();
-    const curso = dele.filter((a) => EM_CURSO.has(a.situacao)).sort((a, b) => (b.iniciadaEm ?? "").localeCompare(a.iniciadaEm ?? ""))[0] ?? null;
-    const emAberto = !!curso || dele.some((a) => a.situacao !== "CONCLUIDA");
+    const curso = dele.filter((a) => EM_CURSO.has(a.situacao) && !a.concluidaEm).sort((a, b) => (b.iniciadaEm ?? "").localeCompare(a.iniciadaEm ?? ""))[0] ?? null;
+    const emAberto = !!curso || dele.some((a) => a.situacao !== "CONCLUIDA" && !a.concluidaEm);
     return {
       id: p.id, nome: p.nome, jornada: textoDaJornada(p, dia),
       comecou: inicios.length ? horaBR(inicios[0]) : null,

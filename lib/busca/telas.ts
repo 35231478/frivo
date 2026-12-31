@@ -20,6 +20,8 @@ export interface TelaBusca {
   termos?: string[];
   /** Permissão própria (a do menu); sem ela, a da rota */
   modulo?: string;
+  /** Outro módulo sem o qual a tela não abre */
+  exige?: string;
   acao?: Acao;
   /** Só aparece para quem não vê esta outra tela, que mostra a mesma coisa */
   senao?: string;
@@ -53,6 +55,7 @@ export const TELAS_BUSCA: TelaBusca[] = [
   { rotulo: "Fechamento do mês", href: "/financeiro/fechamento", detalhe: FIN, termos: ["contador", "fechamento"], modulo: "financeiro", acao: "fiscal" },
   { rotulo: "Ordens de serviço", href: "/ordens", detalhe: "Operações", termos: ["OS", "serviços"] },
   { rotulo: "Nova OS", href: "/ordens/nova", detalhe: "Operações", termos: ["nova ordem de serviço", "abrir OS"], modulo: "ordens", acao: "criar" },
+  { rotulo: "Serviço já feito", href: "/ordens/ja-feita", detalhe: "Operações", termos: ["registrar serviço feito", "OS atrasada", "OS depois do serviço"], modulo: "ordens", acao: "criar", exige: "frivoIa" },
   { rotulo: "Agenda", href: "/calendario", detalhe: "Operações", termos: ["calendário", "visitas"] },
   { rotulo: "Orçamentos", href: "/orcamentos", detalhe: "Comercial", termos: ["vendas", "propostas"] },
   { rotulo: "Novo orçamento", href: "/orcamentos/novo", detalhe: "Comercial", termos: ["nova venda", "venda avulsa", "proposta"], modulo: "orcamentos", acao: "criar" },
@@ -90,7 +93,7 @@ function podeVerTela(t: TelaBusca, quem: QuemBuscaTela, desligados: ModulosDesli
   const role = quem.role ?? undefined;
   const modulo = t.modulo ?? moduloDaRota(t.href);
   if (!modulo) return true;
-  if (permissaoDeModuloDesligado(desligados, modulo, t.acao ?? "visualizar")) return false;
+  if (permissaoDeModuloDesligado(desligados, modulo, t.acao ?? "visualizar") || (t.exige && desligados?.has(t.exige))) return false;
   return t.acao ? pode(quem.permissoes, modulo, t.acao, role) : podeEntrarNoModulo(quem.permissoes, modulo, role);
 }
 

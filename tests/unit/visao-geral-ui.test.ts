@@ -104,6 +104,18 @@ describe("Precisa da sua atenção (Painel operacional)", () => {
     expect($('[data-cartao="solicitacoes"]')).toBeNull();
   });
 
+  it("tudo zerado: cartões baixos, que ainda abrem a lista; com um pendente, voltam os altos", () => {
+    const ZERO = { atrasadas: 0, maiorAtraso: 0, solicitacoes: 0, origem: { portal: 0, whatsapp: 0 } };
+    render(createElement(SecaoAtencao, { d: ZERO, verSolicitacoes: true }));
+    expect(caixa.querySelectorAll("[data-cartao-baixo]")).toHaveLength(2);
+    expect(href('[data-numero-painel="solicitacoes"]')).toBe(URL_SOLICITACOES);
+    expect(txt($('[data-cartao="solicitacoes"]'))).toBe("0 Solicitações aguardando triagem Nenhuma solicitação nova");
+    render(createElement(SecaoAtencao, { d: { ...ZERO, solicitacoes: 1, origem: { portal: 1, whatsapp: 0 } }, verSolicitacoes: true }));
+    expect(caixa.querySelector("[data-cartao-baixo]")).toBeNull();
+    render(createElement(SecaoAtencao, { d: { ...ZERO, prazoHoje: 1 }, verSolicitacoes: true }));
+    expect(caixa.querySelector("[data-cartao-baixo]")).toBeNull();
+  });
+
   it("o urgente do dia só aparece quando existe, e cada número abre a lista da mesma regra", () => {
     const urgente = { naoIniciadas: 3, prazoHoje: 2, paradas: { total: 4, motivos: [{ motivo: "Sem acesso", quantidade: 1 }, { motivo: "Falta de peça/material", quantidade: 3 }] }, esperando: { total: 1, conversaId: "c1" } };
     render(createElement(SecaoAtencao, { d: { ...D, ...urgente }, verSolicitacoes: true }));
@@ -454,6 +466,27 @@ describe("Topo", () => {
     expect($('[data-acao="novo-painel"]')).toBeNull();
   });
 
+  it("Alt+T abre a transferência; sem a permissão, com o foco num campo ou com o Nova da própria tela, não", async () => {
+    const fetchDeAntes = globalThis.fetch;
+    const pedir = vi.fn(async () => Response.json({ erro: "x" }, { status: 500 }));
+    globalThis.fetch = pedir as any;
+    const altT = (alvo: EventTarget = document.body) => act(async () => { alvo.dispatchEvent(new KeyboardEvent("keydown", { key: "t", code: "KeyT", altKey: true, bubbles: true, cancelable: true })); });
+    try {
+      render(createElement(NovoRegistro, { itens: ["pagar"] }));
+      await altT();
+      expect(pedir).not.toHaveBeenCalled();
+      render(createElement(NovoRegistro, { itens: ["transferencia"] }));
+      const campo = document.body.appendChild(document.createElement("input"));
+      campo.focus(); await altT(campo); campo.remove();
+      const nova = document.body.appendChild(document.createElement("button"));
+      nova.setAttribute("data-nova", "menu"); await altT(); nova.remove();
+      expect(pedir).not.toHaveBeenCalled();
+      await altT();
+      expect(pedir).toHaveBeenCalledTimes(1);
+      expect(pedir).toHaveBeenCalledWith("/api/financeiro/transferencias");
+    } finally { globalThis.fetch = fetchDeAntes; }
+  });
+
   it("Novo › Transferência abre a gaveta no próprio painel e escreve a descrição pelas contas", async () => {
     const fetchDeAntes = globalThis.fetch;
     globalThis.fetch = vi.fn(async () => Response.json({ contas: [
@@ -505,6 +538,12 @@ describe("Topo", () => {
     render(createElement(DestaqueImplantacao, { progresso: { feitas: 6, total: 7, pct: 86, proxima: { titulo: "Empresa e configurações" } } as any }));
     expect(txt($("[data-implantacao-destaque]"))).toBe("Implantação: 6 de 7 etapas concluídas · Próxima: Empresa e configurações Continuar implantação");
     expect(caixa.querySelector('[role="progressbar"]')).toBeNull();
+  });
+
+  it("o título Início abre a tela; as faixas e os Primeiros passos vêm depois", () => {
+    const op = ler("app/(dashboard)/dashboard/page.tsx");
+    const titulo = op.indexOf("data-painel-titulo");
+    for (const depois of ["<ConviteNotificacoes", "<DestaqueImplantacao", "<PrimeirosPassos"]) expect(op.lastIndexOf(depois), depois).toBeGreaterThan(titulo);
   });
 
   it("o Novo fica na barra de cima, em todas as telas: os painéis não repetem o botão", () => {

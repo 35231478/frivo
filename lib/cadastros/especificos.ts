@@ -56,6 +56,7 @@ import { montarMaterialEquipamento } from "@/lib/execucao/material-padrao";
 import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { feriadosNacionais } from "@/lib/dias-uteis";
 import { custosMedios } from "@/lib/estoque/custo";
+import { custosDeReferencia } from "@/lib/estoque/custo-referencia";
 import { bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { ERRO_FORA_DA_TABELA } from "@/lib/nfse/nbs";
 import { nbsNaTabela } from "@/lib/nfse/nbs-server";
@@ -724,6 +725,7 @@ const produtos: RegrasCadastro = {
   },
   criar: (dados, ator) => comErrosDoProduto(async () => {
     const { x, d } = separarExtras(dados);
+    if (!veCustoDoAtor(ator)) delete d.custoInformado;
     const semUnidade = await erroDaUnidade(d, ator.empresaId);
     if (semUnidade) return semUnidade;
     const doFormato = erroDoFormato(x, d, ator);
@@ -770,6 +772,8 @@ const produtos: RegrasCadastro = {
   }),
   editar: (existente, dados, ator) => comErrosDoProduto(async () => {
     const { x, d } = separarExtras(dados);
+    // Quem não vê o custo também não grava: o campo não vem na tela dele
+    if (!veCustoDoAtor(ator)) delete d.custoInformado;
     const semUnidade = await erroDaUnidade(d, ator.empresaId, existente);
     if (semUnidade) return semUnidade;
     const kit = existente.kit as { id: string; comprimentoPadrao: unknown; valorMetroAdicional: unknown; itens: ItemKitEntrada[] } | null;
@@ -942,7 +946,7 @@ const kitsMaterial: RegrasCadastro = {
   }),
   async enriquecer(itens, empresaId) {
     const produtoIds = itens.flatMap((k) => ((k.itens ?? []) as { produtoId: string }[]).map((i) => i.produtoId));
-    const custos = await custosMedios(empresaId, produtoIds);
+    const custos = await custosDeReferencia(empresaId, produtoIds);
     return itens.map((k) => ({ ...k, custoReferencia: custoDoKit({ itens: (k.itens ?? []) as ItemKitEntrada[], comprimentoPadrao: k.comprimentoPadrao }, custos) }));
   },
   async impacto(k, empresaId) {

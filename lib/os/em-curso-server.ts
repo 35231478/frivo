@@ -3,7 +3,7 @@
  *
  * O dia de uma visita é o AGENDADO. Quem chegou às 23:58 e abre o app às 00:02 continua no mesmo atendimento: a visita
  * segue no dia de hoje até concluir ou pausar. Está em curso:
- *   • a atividade EM ANDAMENTO, sem pausa aberta (a pausada fica no app, para retomar, e não ocupa o dia do escritório);
+ *   • a atividade EM ANDAMENTO, sem término informado (o que já foi feito) nem pausa aberta (a pausada fica no app, para retomar, e não ocupa o dia do escritório);
  *   • a AGENDADA com o "Cheguei" registrado e ainda sem início, se a chegada é do dia agendado ou depois dele. Reagendada
  *     depois da chegada, ou encerrada como "não concluída" (fica sem data), a chegada antiga não vale mais.
  * Só o dia de HOJE recebe a visita de outro dia; no dia dela, ela continua como sempre.
@@ -47,7 +47,7 @@ export async function idsEmCursoDeOutroDia(empresaId: string, agora: Date = new 
   const [andamento, chegadas] = await Promise.all([
     prisma.atividadeOs.findMany({
       where: {
-        ...base, status: "EM_ANDAMENTO", pausas: { none: { fim: null } },
+        ...base, status: "EM_ANDAMENTO", concluidaEm: null, pausas: { none: { fim: null } },
         OR: [{ dataAgendada: null }, { dataAgendada: { lt: inicioHojeBR(agora) } }, { dataAgendada: { gte: inicioHojeBR(agora, 1) } }],
       },
       select: { id: true },
