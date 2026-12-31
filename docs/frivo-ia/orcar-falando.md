@@ -11,12 +11,27 @@ Cliente, Local, Itens, Total, Prazo de execução, Validade, Garantia dos servi�
 | Cliente | O nome dito. Dois parecidos: pergunta qual, sem cartão |
 | Local | O dito, ou o único do cliente. Com vários, a escolha fica no cartão |
 | Item | O serviço ou produto do cadastro. Sem certeza, os parecidos ficam para escolher |
-| Preço | Nesta ordem: dito na conversa, tabela do cliente, cadastro. Sem nenhum, em branco, com aviso |
+| Preço | Nesta ordem: dito na conversa, tabela do cliente, orçamento anterior, cadastro. Sem nenhum, em branco, com aviso |
 | Metros de linha | Os ditos, por unidade, quando o serviço tem kit com metros. O metro a mais soma pelo valor do kit |
-| Prazo | Só o dito |
-| Garantia e validade | A garantia dita, ou o padrão de Configurações |
+| Prazo | O dito, ou o do orçamento anterior |
+| Garantia | A dita; a do orçamento anterior do mesmo cliente; o padrão de Configurações; a do orçamento de outro cliente |
+| Validade | O padrão de Configurações |
+| Descrição | Os itens, os metros e o local do cartão. Acompanha as mudanças até a pessoa escrever outra |
 
 Cada item mostra a origem do preço. "12 mil" ao lado de um aparelho é a capacidade; "por 12 mil", "R$ 12 mil" e "12 mil reais" são preço.
+
+## Em quais orçamentos se baseia
+
+O mais recente com o mesmo item, primeiro os do mesmo cliente. O cartão mostra código, data, cliente e o link, e o preço do cadastro quando é outro.
+
+Servem de base os orçamentos enviados, aprovados ou convertidos dos últimos 12 meses. Ficam fora:
+
+- rascunho, recusado, cancelado e proposta de contrato;
+- o que a pessoa não vê (Ver só os próprios, ou sem Visualizar em Orçamentos);
+- o de outro cliente com tabela de preço própria: é preço de contrato;
+- a linha com total digitado à mão e a de outra regra de cobrança de materiais.
+
+O preço usado é o de antes dos metros e materiais a mais daquele orçamento, para não somar duas vezes.
 
 ## O que segura o Confirmar
 
@@ -31,6 +46,7 @@ Cada item mostra a origem do preço. "12 mil" ao lado de um aparelho é a capaci
 | Regra e conta do cartão | `lib/ia/orcar.ts` |
 | A fala no termo do cadastro | `lib/ia/orcar-fala.ts` |
 | O que o modelo manda | `lib/ia/orcar-entrada.ts` |
+| Orçamentos anteriores | `lib/ia/orcar-base-server.ts` |
 | Montagem do cartão | `lib/ia/orcar-server.ts` |
 | Tela | `components/ia/formulario-orcar.tsx` |
 | Confirmar | `app/api/ia/acoes/orcar.ts`, que chama `POST /api/orcamentos` |
