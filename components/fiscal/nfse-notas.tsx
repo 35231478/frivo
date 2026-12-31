@@ -378,6 +378,10 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   // Os e-mails que vão receber a nota (guardados nela para o "Enviar por e-mail"; não vão ao PlugNotas)
   const [emails, setEmails] = useState<string[]>([]);
   const [rps, setRps] = useState(rpsInicial);
+  // Envio recusado: o que falta aparece no topo, e a janela volta para lá (o navegador seguraria a rolagem onde estava)
+  const topo = useRef<HTMLDivElement>(null);
+  const [recusas, setRecusas] = useState(0);
+  useEffect(() => { if (recusas) topo.current?.scrollIntoView?.({ block: "start" }); }, [recusas]);
 
   const carregar = useCallback(async () => {
     try {
@@ -446,7 +450,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       if (r.ok) { onEmitido(); return; }
       setErro(d?.erro ?? "Não foi possível emitir. Tente de novo.");
       if (d?.pendencias) setPrevia((p) => (p ? { ...p, pendencias: d.pendencias } : p));
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
+      setRecusas((r) => r + 1);
+    } catch { setErro("Sem conexão. Tente de novo."); setRecusas((r) => r + 1); } finally { setEnviando(false); }
   }
 
   const n = previa?.grupos.length ?? 0;
@@ -467,7 +472,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
         erro ? <ErroAoCarregar oque="os dados da emissão" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} />
           : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
       ) : (
-        <div className="space-y-4" data-emitir-nfse={somenteVer ? undefined : ""} data-ver-nfse={somenteVer ? "" : undefined}>
+        <div ref={topo} className="space-y-4" data-emitir-nfse={somenteVer ? undefined : ""} data-ver-nfse={somenteVer ? "" : undefined}>
           {/* Frente F, item 3a: o erro do envio no topo da janela, com o atalho para onde se corrige */}
           {erro && <MotivoFalha motivo={erro} clienteId={previa.medicao.clienteId} dados={{ "data-erro-emissao": "" }} />}
           <p className={cn("text-sm rounded-lg px-3 py-2 flex gap-2", previa.ambiente === "HOMOLOGACAO" ? "bg-acento-claro text-acento" : "bg-atencao-claro text-atencao-texto")} data-ambiente={previa.ambiente}>

@@ -333,7 +333,11 @@ describe("o modal Emitir NFS-e", () => {
   it("409 com o que falta (mudou entre a prévia e o envio): mostra a mensagem e a lista; o modal fica", async () => {
     postEmitir = { status: 409, corpo: { erro: "Falta corrigir alguns dados antes de emitir.", pendencias: [{ area: "medicao", texto: "A medição MED-2026-0012 está cancelada.", link: "/financeiro/faturas/m1", rotuloLink: "Abrir a medição" }] } };
     await abrirModal();
+    const levados: Element[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) { levados.push(this); });
     await clicar(confirmar());
+    // A janela volta ao topo, onde está o que falta (com a janela rolada, o aviso ficava fora da vista)
+    expect(levados.some((e) => e.matches("[data-emitir-nfse]"))).toBe(true);
     // Frente F, item 3a: o erro do envio fica no topo da janela, com o título
     expect(texto(modal()!.querySelector("[data-erro-emissao]"))).toContain("Falta corrigir alguns dados antes de emitir.");
     expect(texto(modal()!.querySelector("[data-erro-emissao] p"))).toBe("Não foi possível emitir a NFS-e");
