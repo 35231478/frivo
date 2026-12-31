@@ -871,6 +871,12 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
       <div className="card-padded" data-informacoes-contrato>
         <FormSection title={isEditing ? "Informações do contrato" : "Informações"}>
           {naVenda?.tipo}
+          {/* À vista, ao lado do tipo: dentro das Opções avançadas, quem ia mandar a proposta antes ativava o contrato direto */}
+          {!isEditing && naVenda?.onProposta && (
+            <div className="rounded-lg border border-surface-border px-3 sm:max-w-md" data-mandar-proposta>
+              <ToggleSwitch label="Mandar antes como proposta" dica="Vai ao cliente como orçamento e vira contrato quando for aprovado." checked={false} onChange={() => naVenda.onProposta?.(digitado())} />
+            </div>
+          )}
           <FormGrid>
             {/* Número antes do cliente: a ordem do Conta Azul */}
             <FormField label="Número do contrato" required name="numero" dica="Já vem com o próximo da sequência. Pode ser trocado; se outra pessoa usar o mesmo número antes, o contrato fica com o seguinte.">
@@ -1434,9 +1440,6 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
               checked={statusVal === "AGUARDANDO_ASSINATURA"}
               onChange={(v) => setValue("status", v ? "AGUARDANDO_ASSINATURA" : "ATIVO", { shouldDirty: true })}
             />
-            {naVenda?.onProposta && (
-              <ToggleSwitch label="Mandar antes como proposta" dica="Vai ao cliente como orçamento e vira contrato quando for aprovado." checked={false} onChange={() => naVenda.onProposta?.(digitado())} />
-            )}
           </div>
         )}
         <div className="space-y-2" data-faturamento-adicionais>
