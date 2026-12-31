@@ -19,7 +19,7 @@ import { pedirTextoIA } from "@/lib/ia/texto";
 import type { ContextoIA } from "@/lib/ia/base";
 import type { ClienteIA, RespostaIA } from "@/lib/ia/assistente";
 import { INSTRUCOES_JA_FEITA, lerSaidaJaFeita, noOriginal, validarLeitura, type CampoLido, type LeituraFala } from "@/lib/os/ja-feita/leitura";
-import { CARTAO_VAZIO, type CartaoJaFeita, type Lido } from "@/lib/os/ja-feita/cartao";
+import { CARTAO_VAZIO, comDiaDaConclusao, type CartaoJaFeita, type Lido } from "@/lib/os/ja-feita/cartao";
 
 /* ───────── o equipamento, pelo QR ou pela etiqueta ───────── */
 
@@ -133,7 +133,7 @@ export async function montarCartao(p: { fala: string; leitura: LeituraFala; esco
   }
   const f = r && "proposta" in r ? r.proposta.formulario : undefined;
   const eDoLido = !dono || !f || clienteDaEscolha(f.clienteId) === dono.id;
-  const cartao: CartaoJaFeita = { ...CARTAO_VAZIO, nomes: {}, dia: l.dia?.valor ?? "", inicio: l.inicio?.valor ?? "", fim: l.fim?.valor ?? "", descricao: l.servico?.valor ?? "" };
+  const cartao: CartaoJaFeita = comDiaDaConclusao({ ...CARTAO_VAZIO, nomes: {}, dia: l.dia?.valor ?? "", inicio: l.inicio?.valor ?? "", fim: l.fim?.valor ?? "", descricao: l.servico?.valor ?? "" });
   if (f && eDoLido) {
     const tipoDito = !!completa.tipo && !opcoes.tipo && !avisos.tipo;
     Object.assign(cartao, {
@@ -160,6 +160,7 @@ export async function montarCartao(p: { fala: string; leitura: LeituraFala; esco
   if (cartao.tipoOsId && l.tipo && !p.escolhas.tipo) trechos.tipo = l.tipo.trecho;
   if (cartao.tecnicos.length && !p.escolhas.executor) trechos.executor = [l.equipe, l.tecnico, ...(l.outros ?? [])].flatMap((x) => (x ? [x.trecho] : [])).join("; ");
   for (const k of ["servico", "dia", "inicio", "fim"] as const) if (l[k]) trechos[k] = l[k]!.trecho;
+  if (cartao.diaFim) trechos.diaFim = trechos.dia;
   const eu = ctx.tecnicoId ? await prisma.tecnico.findFirst({ where: { id: ctx.tecnicoId, empresaId: ctx.empresaId, ativo: true }, select: { id: true, nome: true } }) : null;
   // Com equipamento, o material é proposto no checklist dele
   if (!cartao.equipamentos.length) cartao.materiais = materiaisDaFala(p.fala);
