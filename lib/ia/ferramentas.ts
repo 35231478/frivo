@@ -10,6 +10,7 @@
  *    (lib/ia/ferramentas-acoes) só PREPARAM uma proposta; gravar é o Confirmar da tela (app/api/ia/acoes).
  * 4. O que volta do banco é dado, não instrução: textos são cortados e enviados como JSON.
  */
+import { artsDoContrato } from "@/lib/arts/do-contrato";
 import { empresaTemModulo, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { z } from "zod";
 import { comEscopo } from "@/lib/escopo/proprios";
@@ -449,11 +450,12 @@ export const FERRAMENTAS: Ferramenta[] = [
       const lista = await prisma.contrato.findMany({
         where, take: 5, orderBy: { dataInicio: "desc" },
         select: {
-          id: true, numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
+          id: true, numero: true, clienteId: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
           cliente: { select: { nome: true, nomeFantasia: true } },
           unidades: { take: 5, select: { unidade: { select: { nome: true } } } },
         },
       });
+      const arts = await artsDoContrato(ctx.empresaId, lista), artAtual = (id: string) => arts.get(id)?.atual?.numero ?? arts.get(id)?.digitada ?? null;
       return {
         encontrados: lista.length,
         // O status, as datas (dia civil) e os valores da lista de Contratos: o valor gravado é o de cada cobrança
@@ -462,7 +464,8 @@ export const FERRAMENTAS: Ferramenta[] = [
           status: contratoVencido(x, ctx.agora) ? "Vencido" : LABELS_STATUS_CONTRATO[x.status] ?? x.status,
           inicio: diaBR(x.dataInicio), fim: diaBR(x.dataFim), cobranca: textoFrequencia(passoCobranca(x)), valorDaCobranca: num(x.valorMensal),
           ...(x.valorMensal != null ? { valorPorMes: equivalente(x, 1), valorPorAno: equivalente(x, 12) } : {}), visitas: x.qtdVisitas,
-          art: x.artNumero, artVencimento: diaBR(x.artVencimento), locais: x.unidades.map((u) => u.unidade.nome),
+          // A ART atual; a encerrada não conta
+          art: artAtual(x.id), artVencimento: artAtual(x.id) ? diaBR(x.artVencimento) : null, locais: x.unidades.map((u) => u.unidade.nome),
         })),
         ...(lista.length ? { listas: [listaIA("Contratos", lista.length === 1 ? `/contratos/${lista[0].id}` : "/contratos", lista.length, lista.map((x) => ({
           rotulo: `${x.numero} · ${nomeCli(x.cliente)}`, detalhe: x.dataFim ? `até ${diaBR(x.dataFim)}` : "sem fim", href: `/contratos/${x.id}`,

@@ -12,6 +12,7 @@ import { numeroENome } from "@/lib/contratos/contrato-do-chamado";
 import { DICA_EQUIPE_PREVENTIVA, ROTULO_EQUIPE_PREVENTIVA, nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 import { DICA_PRAZO_DAQUI_EM_DIANTE } from "@/components/contratos/prazos-atendimento";
 import { AbrirArt } from "@/components/arts/abrir-art";
+import { numeroArt } from "@/lib/arts/rotulo";
 import { StatusPill } from "@/components/ui/status-pill";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { OutrasAcoesContrato } from "@/components/contratos/outras-acoes-contrato";
@@ -119,7 +120,10 @@ export interface ContratoVisualizacaoProps {
   podeCancelar: boolean;
   /** Clientes › visualizar: o cliente e a ART viram links */
   veClientes: boolean;
+  /** A ART atual do cadastro (lib/arts/do-contrato); a encerrada vem em `artAnterior`, e o número sem cadastro, em `artDigitada` */
   art: ArtDoContrato | null;
+  artDigitada?: string | null;
+  artAnterior?: { id: string; numero: string; em: Data; encerrada: boolean } | null;
   locais: LocalDoContrato[];
   /** Os equipamentos dos locais passam de `limiteEquipamentos`: o "Ver todos" leva à lista filtrada */
   limiteEquipamentos: number;
@@ -200,7 +204,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
   const nOs = os ? os.previstas.total + os.ocorrencias.total : 0;
   const resumo = [
     nLocais ? `${nLocais} ${nLocais === 1 ? "local" : "locais"}` : null, nOs ? `${nOs} OS` : null,
-    c.responsavelTecnico ? `RT ${c.responsavelTecnico.nome}` : null, p.art ? `ART ${p.art.numero}` : c.artNumero ? `ART ${c.artNumero}` : null,
+    c.responsavelTecnico ? `RT ${c.responsavelTecnico.nome}` : null, p.art ? `ART ${p.art.numero}` : p.artDigitada ? `ART ${p.artDigitada}` : null,
   ].filter(Boolean).join(" · ");
 
   return (
@@ -581,7 +585,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
   );
 }
 
-function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualizacaoProps) {
+function PainelRt({ contrato: c, art, artDigitada, artAnterior, veClientes, podeEditar }: ContratoVisualizacaoProps) {
   // Anotação do Edione (varredura operacional, PR 4): a ART se escolhe ou se cadastra na edição do contrato (aba RT)
   const escolher = podeEditar && (
     <Link href={`/contratos/${c.id}/editar?aba=rt`} className="text-sm font-medium text-acento hover:underline" data-escolher-art>
@@ -606,16 +610,23 @@ function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualiz
             <span className="text-ink-muted">{art.detalhe}</span>
             {escolher}
           </div>
-        ) : c.artNumero ? (
+        ) : artDigitada ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <p className="text-sm text-ink" data-art-legado>
-              ART {c.artNumero} <span className="text-ink-muted">(digitado, sem cadastro{c.artVencimento ? ` · vence ${formatarData(c.artVencimento)}` : ""})</span>
+              ART {artDigitada} <span className="text-ink-muted">(digitado, sem cadastro{c.artVencimento ? ` · vence ${formatarData(c.artVencimento)}` : ""})</span>
             </p>
             {escolher}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <PrimeiraVez compacto frase="Nenhuma ART ligada a este contrato." data-sem-art />
+            <PrimeiraVez compacto frase={artAnterior ? "Nenhuma ART atual neste contrato." : "Nenhuma ART ligada a este contrato."} data-sem-art />
+            {artAnterior && (
+              <span className="text-sm text-ink-muted" data-art-anterior={artAnterior.id}>
+                Anterior: {veClientes
+                  ? <AbrirArt artId={artAnterior.id} className="font-medium text-acento hover:underline tabular-nums">ART {numeroArt(artAnterior.numero)}</AbrirArt>
+                  : <span className="tabular-nums">ART {numeroArt(artAnterior.numero)}</span>}, {artAnterior.encerrada ? "encerrada" : "retirada"} em {formatarData(artAnterior.em)}
+              </span>
+            )}
             {escolher}
           </div>
         )}

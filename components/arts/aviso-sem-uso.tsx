@@ -9,7 +9,7 @@ import { numeroArt } from "@/lib/arts/rotulo";
 import { chaveDoAlvo, fraseSemUso, NOTA_CREA, type AvisoSemUso } from "@/lib/arts/sem-uso";
 
 /** O que a confirmação de "Encerrar" diz, na ART aberta e no aviso */
-export const MSG_ENCERRAR = `${NOTA_CREA} A ART sai dos avisos de vencimento e pode ser reaberta. Contratos, PMOCs e orçamentos continuam mostrando o número.`;
+export const MSG_ENCERRAR = `${NOTA_CREA} A ART sai dos avisos de vencimento e pode ser reaberta. O contrato deixa de mostrá-la como atual. PMOCs e orçamentos continuam com o número.`;
 const MSG_ENCERRAR_ITEM = `${NOTA_CREA} O item sai dos avisos de vencimento e pode ser reaberto. Os outros itens da ART continuam.`;
 
 export type AlvoDaAcao = Pick<AvisoSemUso, "artId" | "itemId" | "numero" | "item">;
