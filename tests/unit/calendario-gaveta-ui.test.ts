@@ -151,6 +151,33 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     expect(txt($('[data-dia="2026-11-19"] [data-hora-card]'))).toBe("14:30");
   });
 
+  it("o cliente pediu outra data: a caixa só aparece quando o dia ou a hora muda, vem desmarcada e, marcada, manda o e-mail depois de gravar", async () => {
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    expect($("[data-avisar-cliente]"), "nada mudou, nada a avisar").toBeNull();
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    const caixaDeAviso = $<HTMLInputElement>("[data-avisar-cliente] input")!;
+    expect(caixaDeAviso.checked).toBe(false);
+    await clicar(caixaDeAviso);
+    await clicar($("[data-salvar-os]"));
+    const urls = chamadas.map((c) => c.url);
+    expect(chamadas.find((c) => c.url === "/api/despacho/avisar-remarcada")?.corpo).toEqual({ atividadeId: "at-1" });
+    expect(urls.indexOf("/api/despacho/avisar-remarcada")).toBeGreaterThan(chamadas.findIndex((c) => c.metodo === "PATCH"));
+  });
+
+  it("sem marcar, ou com a visita recusada, nenhum e-mail sai", async () => {
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    servidor.patchOk = false;
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    await clicar($("[data-avisar-cliente] input"));
+    await clicar($("[data-salvar-os]"));
+    servidor.patchOk = true;
+    await clicar($("[data-avisar-cliente] input"));
+    await clicar($("[data-salvar-os]"));
+    expect(chamadas.some((c) => c.url === "/api/despacho/avisar-remarcada")).toBe(false);
+  });
+
   it("mudar só um campo da OS manda o PUT (o mesmo da central) e nenhum PATCH", async () => {
     await abrirCalendario();
     await clicar(cartao("2026-11-17"));

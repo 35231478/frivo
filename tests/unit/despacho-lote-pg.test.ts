@@ -341,6 +341,30 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     expect(await ler(semHora)).toMatchObject({ dataAgendada: br("15:00", AMANHA), semHorario: false });
   });
 
+  it("Agenda e Linha do tempo: o cliente é avisado do dia que ficou gravado; a que começou, a de outra empresa e o perfil sem acesso não avisam", async () => {
+    const avisar = async (corpo: Record<string, unknown>) => {
+      const mod = await import("@/app/api/despacho/avisar-remarcada/route");
+      const res: Response = await mod.POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }));
+      return { status: res.status, json: await res.json().catch(() => null) };
+    };
+    const v = await visita({ tecnicoId: "tAna", dataAgendada: br("10:30", AMANHA) });
+    expect(await avisar({ atividadeId: v, motivo: "O cliente pediu outra data" })).toEqual({ status: 200, json: { avisado: true } });
+    expect(emails.enviados).toHaveLength(1);
+    expect(JSON.stringify(emails.enviados[0])).toMatch(/16\/03[\s\S]*10:30/);
+    expect((await historico(v)).map((h: any) => h.acao)).toContain("Cliente avisado da remarcação");
+    // O envio que falha volta com o motivo, e a visita fica onde está
+    emails.resposta = { ok: false, erro: "caixa cheia" };
+    expect((await avisar({ atividadeId: v })).json).toMatchObject({ avisado: false, motivo: expect.any(String) });
+    emails.enviados = [];
+    const comecou = await visita({ tecnicoId: "tAna", dataAgendada: br("08:00"), status: "EM_ANDAMENTO" });
+    expect((await avisar({ atividadeId: comecou })).status).toBe(422);
+    como(permissoesTotais(), "e2", "uB");
+    expect((await avisar({ atividadeId: v })).status).toBe(404);
+    como(montarPermissoes({ ordens: ["visualizar"] }));
+    expect((await avisar({ atividadeId: v })).status).toBe(403);
+    expect(emails.enviados).toHaveLength(0);
+  });
+
   it("sem dia, recusa; sem ordens › editar, 403", async () => {
     const semHora = await visita({ tecnicoId: "tAna", dataAgendada: br("12:00"), semHorario: true });
     expect((await lote({ acao: "remarcar", ids: [semHora], dia: AMANHA, hora: "09:00" })).json.itens[0].ok).toBe(true);

@@ -25,6 +25,8 @@ export const MSG_VISITA_MUDOU = "Visita alterada por outra pessoa. Atualize a li
 /** Agenda: dois despachantes. O cartão arrastado já estava noutro dia, hora ou equipe */
 export const MSG_AGENDA_MUDOU = "Visita alterada por outra pessoa. A Agenda foi atualizada; mova de novo.";
 export const MSG_NAO_E_DO_TECNICO = "A visita não é deste técnico.";
+/** Agenda e Linha do tempo: só a visita marcada e ainda sem início tem novo dia para avisar */
+export const MSG_SEM_VISITA_A_AVISAR = "A visita não está mais marcada. Atualize a página.";
 export const MSG_MESMO_TECNICO = "Escolha outro técnico para cobrir.";
 
 export const ROTULO_ACAO_LOTE: Record<AcaoLoteAtividades, string> = {
