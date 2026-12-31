@@ -107,7 +107,7 @@ export async function prepararExecucao(empresaId: string, exec: unknown): Promis
 export const proximoNumeroOs = (tx: Prisma.TransactionClient, empresaId: string) => proximoNumero(tx, empresaId, "os");
 
 /** Cria a 1ª atividade (agendada) com quem executa; devolve o id dela. `osComTipo`: a OS já nasceu com o tipo (não há o que preencher nela). */
-export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empresaId: string, ordemServicoId: string, e: ExecucaoPreparada, op: { osComTipo?: boolean } = {}) {
+export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empresaId: string, ordemServicoId: string, e: ExecucaoPreparada, op: { osComTipo?: boolean; /** o que já foi feito: as horas reais */ feito?: { inicio: Date; fim: Date } } = {}) {
   const atividade = await tx.atividadeOs.create({
     data: {
       empresaId, ordemServicoId, tipoOsId: e.tipoOsId, titulo: e.titulo,
@@ -116,6 +116,7 @@ export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empre
       // só o dia, sem hora escolhida: a tela mostra "sem horário" (nunca uma hora inventada)
       semHorario: !!e.semHorario && !!e.dataAgendada,
       status: "AGENDADA",
+      ...(op.feito && { iniciadaEm: op.feito.inicio, concluidaEm: op.feito.fim }),
     },
     select: { id: true },
   });

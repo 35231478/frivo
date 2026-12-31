@@ -39,7 +39,7 @@ const DECIDIR: Record<string, string[]> = {
   ],
   "Responsabilidade técnica e qualidade do ar: prazo a confirmar (PMOC e ART)": [
     "Pmoc", "PmocEquipamento", "PmocAmbiente", "PmocCronograma", "PmocExecucao", "PmocHistorico", "PmocOcorrencia", "Art", "ArtItem", "LaudoQualidadeAr", "LaudoQualidadeArHistorico",
-    "OrdemServico", "AtividadeOs", "OsHistorico", "RelatorioOs", "Equipamento", "Unidade",
+    "OrdemServico", "OsRegistroDepois", "AtividadeOs", "OsHistorico", "RelatorioOs", "Equipamento", "Unidade",
   ],
   "Prova do pedido e trilha de acesso: prazo a confirmar (LGPD, art. 16)": [
     "EmpresaEvento", "EmpresaEncerramento", "ExportacaoDados", "ExportacaoDadosDownload", "Usuario",

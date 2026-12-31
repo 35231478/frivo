@@ -145,6 +145,8 @@ export function EditarAtividadePagina({ osId, atividade: a, sugerirData = false,
 
   const iniciada = f.status === "EM_ANDAMENTO" || f.status === "CONCLUIDA";
   const concluida = f.status === "CONCLUIDA";
+  // O que já foi feito e falta concluir: o término informado pode ser corrigido
+  const comTermino = concluida || (f.status === "EM_ANDAMENTO" && a.status === "EM_ANDAMENTO" && !!a.concluidaEm);
   const situacao = SITUACOES.find((s) => s.valor === f.status) ?? SITUACOES[0];
   const fora = horariosForaDoPrevisto(f);
   const [conhecidos] = useState(() => conhecidosDaAtividade(a));
@@ -173,7 +175,7 @@ export function EditarAtividadePagina({ osId, atividade: a, sugerirData = false,
       if (f.status !== a.status && podeStatus) corpo.status = f.status;
       // os horários e a conclusão só vão quando a situação tem (a API confere de novo)
       if (iniciada && f.iniciadaEm !== iso(a.iniciadaEm)) corpo.iniciadaEm = f.iniciadaEm || null;
-      if (concluida && f.concluidaEm !== iso(a.concluidaEm)) corpo.concluidaEm = f.concluidaEm || null;
+      if (comTermino && f.concluidaEm !== iso(a.concluidaEm)) corpo.concluidaEm = f.concluidaEm || null;
       if (concluida && f.relatorioConclusao !== (a.relatorioConclusao ?? "")) corpo.relatorioConclusao = f.relatorioConclusao || null;
       if (!Object.keys(corpo).length) { onSalvo(); return; }
       const res = await gravarConferindoMudanca(`/api/ordens/${osId}/atividades/${a.id}`, { ...corpo, antes: { ...inicialF, ...JSON.parse(inicialExecucao) } });
@@ -232,7 +234,7 @@ export function EditarAtividadePagina({ osId, atividade: a, sugerirData = false,
             <FormField label="Data e hora de início" hint={fora.inicio ? "Ajuste se necessário" : undefined} className={fora.inicio ? FORA_DO_PREVISTO : undefined}>
               <InputDataHora value={f.iniciadaEm} onChange={(v) => mudar({ iniciadaEm: v })} aria-label="Data e hora de início" horaPadrao={horaPadrao} onProblema={problemaDe("inicio")} />
             </FormField>
-            {concluida && (
+            {comTermino && (
               <FormField label="Data e hora de conclusão" hint={fora.conclusao ? "Ajuste se necessário" : undefined} className={fora.conclusao ? FORA_DO_PREVISTO : undefined}>
                 <InputDataHora value={f.concluidaEm} onChange={(v) => mudar({ concluidaEm: v })} aria-label="Data e hora de conclusão" horaPadrao={horaPadrao} onProblema={problemaDe("conclusao")} />
               </FormField>

@@ -43,7 +43,8 @@ export function conferirHorarios(p: PedidoHorarios, agora: Date): ResultadoHorar
   if (fim === "invalida") return { ok: false, erro: "Data de conclusão inválida. Confira o campo." };
   const iniciada = p.status === "EM_ANDAMENTO" || p.status === "CONCLUIDA";
   if (ini && !iniciada) return { ok: false, erro: "Só a atividade em andamento ou concluída tem data de início." };
-  if (fim && p.status !== "CONCLUIDA") return { ok: false, erro: "Só a atividade concluída tem data de conclusão." };
+  // Em andamento, só com o término já informado (o que já foi feito e falta concluir): a hora pode ser corrigida
+  if (fim && p.status !== "CONCLUIDA" && !(p.status === "EM_ANDAMENTO" && p.concluidaAntes)) return { ok: false, erro: "Só a atividade concluída tem data de conclusão." };
   const limite = agora.getTime() + FOLGA_FUTURO_MS;
   if ((ini && ini.getTime() > limite) || (fim && fim.getTime() > limite)) return { ok: false, erro: "O início e a conclusão não podem ficar no futuro. Confira a data e a hora." };
   const iniFinal = ini !== undefined ? ini : p.iniciadaAntes;

@@ -247,6 +247,7 @@ export async function dadosEquipe(empresaId: string, agora = new Date(), eo: Esc
   const pendentes = dia.total ? await prisma.atividadeOs.findMany({
     where: {
       empresaId, AND: [await ondeDiaDeHoje(empresaId, agora)], status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+      concluidaEm: null, // o que já foi feito e falta concluir não é a visita de agora
       ordemServico: comEscopo({ status: { not: "CANCELADA" } } as EscopoOs, eo),
     },
     orderBy: [{ dataAgendada: "asc" }, { id: "asc" }],

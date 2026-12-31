@@ -38,7 +38,7 @@ export async function conferirSimultanea(ctx: ContextoExecucao): Promise<string 
     prisma.atividadeOs.findMany({
       where: {
         AND: [
-          { empresaId: ctx.empresaId, id: { not: ctx.atividade.id }, status: "EM_ANDAMENTO", ordemServico: { status: { not: "CANCELADA" } }, pausas: { none: { fim: null } } },
+          { empresaId: ctx.empresaId, id: { not: ctx.atividade.id }, status: "EM_ANDAMENTO", concluidaEm: null, ordemServico: { status: { not: "CANCELADA" } }, pausas: { none: { fim: null } } },
           atividadesDoTecnico(tecnicoId),
         ],
       },
