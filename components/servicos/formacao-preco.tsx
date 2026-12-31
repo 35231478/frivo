@@ -6,6 +6,7 @@ import { CampoCadastroForm, dinheiroParaForm, type GrupoFormProps } from "@/comp
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -41,6 +42,8 @@ export function usePublicarMateriais(materiais: readonly MaterialEfetivo[], cust
 
 const ROTA_CUSTOS = "/configuracoes/orcamento#formacao-de-preco";
 const DICA = "Preço = custo ÷ (1 − margem − impostos). O Valor de venda só muda ao usar o preço sugerido e salvar.";
+/** O título das colunas como nas listas do comercial: letra normal */
+const TH = cn(PLANILHA.th, "text-xs normal-case tracking-normal py-1.5");
 const TITULO_FALTA: Record<Exclude<OndeFalta, "PRODUTO">, string> = { SERVICO: "Neste serviço", EMPRESA: "Custos da empresa" };
 const pct = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 const ler = (t: string | undefined) => numeroDigitado(t ?? "") ?? null;
@@ -97,9 +100,16 @@ function ContaDoPreco({ valores, mudar }: Pick<GrupoFormProps, "valores" | "muda
   const igual = r.preco != null && atual === r.preco;
   return (
     <div className="rounded-lg border border-surface-border bg-white" data-conta-preco data-preco-sugerido={r.preco ?? ""}>
-      <table className="w-full text-sm">
+      <table className={cn(PLANILHA.tabela, "max-sm:text-sm")}>
         <caption className="sr-only">Conta do preço de uma unidade do serviço</caption>
-        <tbody className="divide-y divide-surface-linha">
+        <thead>
+          <tr className="border-b border-ink/15 bg-surface-alt">
+            <th scope="col" className={cn(TH, "px-3 text-left rounded-tl-lg sm:w-56")}>Composição</th>
+            <th scope="col" className={cn(TH, "max-sm:hidden text-left")}>Conta</th>
+            <th scope="col" className={cn(TH, "px-3 text-right rounded-tr-lg w-32")}>Valor (R$)</th>
+          </tr>
+        </thead>
+        <tbody>
           {r.linhas.map((l) => <Linha key={l.chave} chave={l.chave} rotulo={l.rotulo} conta={l.conta} valor={l.valor} />)}
           <Linha chave="CUSTO" rotulo="Custo" conta="" valor={r.custo} forte />
           <Linha chave="IMPOSTOS" rotulo="Impostos" conta={empresa.config.impostosPct > 0 ? `${pct(empresa.config.impostosPct)} do preço` : "Não informados: fora do preço"} valor={r.impostos} />
@@ -130,14 +140,16 @@ function ContaDoPreco({ valores, mudar }: Pick<GrupoFormProps, "valores" | "muda
   );
 }
 
+/** No computador, três colunas como nas listas (o "R$" fica no título); no celular a conta desce para baixo do nome */
 function Linha({ chave, rotulo, conta, valor, forte }: { chave: string; rotulo: string; conta: string; valor: number | null; forte?: boolean }) {
   return (
-    <tr data-linha-preco={chave}>
-      <th scope="row" className={cn("px-3 py-2 text-left align-top font-normal text-ink", forte && "font-semibold")}>
+    <tr className={PLANILHA.linha} data-linha-preco={chave}>
+      <th scope="row" className={cn(PLANILHA.td, "px-3 py-2 text-left font-normal text-ink", forte && "font-semibold")}>
         {rotulo}
-        {conta && <span className="block text-xs text-ink-muted">{conta}</span>}
+        {conta && <span className="sm:hidden block text-xs text-ink-muted">{conta}</span>}
       </th>
-      <td className={cn("px-3 py-2 text-right align-top tabular-nums whitespace-nowrap", forte && "font-semibold", valor == null && "text-ink-subtle")}>{valor != null ? formatarMoeda(valor) : "—"}</td>
+      <td className={cn(PLANILHA.td, "max-sm:hidden text-ink-muted")}>{conta}</td>
+      <td className={cn(PLANILHA.td, PLANILHA.numero, "px-3 py-2 max-sm:align-top", forte && "font-semibold", valor == null && "text-ink-subtle")}>{valor != null ? valorSemMoeda(valor) : "—"}</td>
     </tr>
   );
 }
@@ -201,18 +213,34 @@ function CustoDosProdutos({ produtos, aoGravar }: { produtos: { id: string; nome
     if (ok) { toast(ok === 1 ? "Custo de 1 produto salvo." : `Custo de ${ok} produtos salvo.`); aoGravar(); }
   }
   return (
-    <div className="space-y-3 border-t border-surface-border px-3 py-3" data-custos-produtos>
-      <ul className="space-y-2">
-        {produtos.map((p) => (
-          <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_120px] items-center gap-x-3 gap-y-1" data-custo-produto={p.id}>
-            <label htmlFor={`custo-${p.id}`} className="text-sm text-ink">{p.nome} <span className="text-ink-muted">(R$ por {p.unidade})</span></label>
-            <Input id={`custo-${p.id}`} inputMode="decimal" placeholder="0,00" className="text-right" value={valores[p.id] ?? ""} disabled={gravando}
-              aria-invalid={!!erros[p.id]} onChange={(e) => setValores((v) => ({ ...v, [p.id]: e.target.value }))} />
-            {erros[p.id] && <span role="alert" className="col-span-2 text-right text-xs text-atrasado-texto">{erros[p.id]}</span>}
-          </li>
-        ))}
-      </ul>
-      <div className="flex justify-end">
+    <div className="border-t border-surface-border" data-custos-produtos>
+      <table className={cn(PLANILHA.tabela, "max-sm:text-sm")}>
+        <caption className="sr-only">Custo dos produtos</caption>
+        <thead>
+          <tr className="border-b border-ink/15 bg-surface-alt">
+            <th scope="col" className={cn(TH, "px-3 text-left")}>Produto</th>
+            <th scope="col" className={cn(TH, "max-sm:hidden w-28 text-left")}>Unidade</th>
+            <th scope="col" className={cn(TH, "px-3 w-36 text-right")}>Custo (R$)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {produtos.map((p) => (
+            <tr key={p.id} className={PLANILHA.linha} data-custo-produto={p.id}>
+              <th scope="row" className={cn(PLANILHA.td, "px-3 text-left font-normal text-ink")}>
+                <label htmlFor={`custo-${p.id}`}>{p.nome}</label>
+                <span className="sm:hidden block text-xs text-ink-muted">por {p.unidade}</span>
+                {erros[p.id] && <span role="alert" className="block text-xs text-atrasado-texto">{erros[p.id]}</span>}
+              </th>
+              <td className={cn(PLANILHA.td, "max-sm:hidden text-ink-muted")}>{p.unidade}</td>
+              <td className={cn(PLANILHA.td, "px-3")}>
+                <Input id={`custo-${p.id}`} inputMode="decimal" placeholder="0,00" className="sm:h-8 text-right tabular-nums" value={valores[p.id] ?? ""} disabled={gravando}
+                  aria-invalid={!!erros[p.id]} onChange={(e) => setValores((v) => ({ ...v, [p.id]: e.target.value }))} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="flex justify-end px-3 py-3">
         <Button type="button" size="sm" loading={gravando} disabled={!preenchidos.length} onClick={() => void gravar()} data-salvar-custos>Salvar custos</Button>
       </div>
     </div>
