@@ -175,7 +175,7 @@ export interface PainelColaboradores {
   melhorAvaliado: LinhaColaborador | null; maisAtividades: LinhaColaborador | null; maisTempo: LinhaColaborador | null;
 }
 
-const SELECT_HORAS = { id: true, ordemServicoId: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true, motivo: true } } } as const;
+const SELECT_HORAS = { id: true, ordemServicoId: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } } } as const;
 
 /** As concluídas da tela, com quem estava e as horas de cada pessoa (`atividadeId|tecnicoId`) */
 async function concluidasComHoras(ctx: ContextoRelatorio, colab: string | null) {

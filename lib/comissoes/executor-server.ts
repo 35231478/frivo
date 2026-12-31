@@ -195,7 +195,7 @@ const SELECT_OS = {
     where: { status: { not: "CANCELADA" } },
     select: {
       id: true, tipoOsId: true, status: true, concluidaEm: true, iniciadaEm: true, ...SELECT_QUEM_CONTA,
-      pausas: { select: { inicio: true, fim: true, motivo: true } },
+      pausas: { select: { inicio: true, fim: true } },
       equipamentos: { select: { equipamentoId: true, feito: true, feitoEm: true, feitoPorId: true, refazer: true } },
     },
   },

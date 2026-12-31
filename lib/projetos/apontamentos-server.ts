@@ -23,7 +23,7 @@ const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 const SELECT_ATIVIDADE = {
   id: true, ordemServicoId: true, status: true, iniciadaEm: true, concluidaEm: true,
-  ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true, motivo: true } },
+  ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } },
 } satisfies Prisma.AtividadeOsSelect;
 type AtividadeLida = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_ATIVIDADE }>;
 

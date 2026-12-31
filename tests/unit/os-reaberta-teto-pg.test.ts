@@ -1,9 +1,11 @@
 /**
- * OS REABERTA, TETO POR DIA: a jornada máxima (10 h por dia) vale em cada ida da OS reaberta, como em duas OS comuns.
+ * TETO POR DIA: a jornada máxima (10 h por dia) vale em cada dia de trabalho. Os dias parados, da OS reaberta ou da pausa
+ * comum de vários dias, não aumentam o teto.
  * Rota real de reabrir, Prisma real, PostgreSQL real. Custo por hora de 20,00 (4.400 em 220 h). A conta à mão:
  *  - 10/12 das 07:00 às 22:00 = 15 h, no teto 10 h (200,00); reaberta e feita em 11/12 das 09:00 às 09:30 = 10,5 h (210,00);
  *  - reaberta no mesmo dia: 07:00 às 15:00 e 17:00 às 21:00 = 12 h num dia só, no teto 10 h;
  *  - a OS comum continua igual: 15 h num dia dão 10 h, e 08:00 às 18:00 do dia seguinte dão 20 h;
+ *  - pausa comum: 10/12 das 07:00 às 22:00, parada por falta de peça até 14/12 às 09:00, fim às 11:00 = 10 + 2 = 12 h (240,00);
  *  - ao mesmo tempo que outra OS: o pedaço junto continua dividido.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +18,7 @@ vi.setConfig({ testTimeout: 90_000 });
 
 const br = (dia: string, hora: string) => new Date(`2026-${dia}T${hora}:00-03:00`);
 
-describe.skipIf(!process.env.PG_TESTE_URL)("OS reaberta: teto de horas por dia (PostgreSQL real)", () => {
+describe.skipIf(!process.env.PG_TESTE_URL)("OS reaberta e pausa longa: teto de horas por dia (PostgreSQL real)", () => {
   const banco = bancoDeTeste("os_reaberta_teto");
   let prisma: any;
   const os = async (n: number, ini: Date, fim: Date) => {
@@ -89,6 +91,26 @@ describe.skipIf(!process.env.PG_TESTE_URL)("OS reaberta: teto de horas por dia (
     await os(1, br("12-10", "07:00"), br("12-10", "15:00"));
     await voltar(1, br("12-10", "16:00"), br("12-10", "17:00"), br("12-10", "21:00"));
     expect(await horas()).toMatchObject({ obra: [10, 200], colaboradores: [10], desempenho: { a1: 10 } });
+  });
+
+  const pausar = (n: number, inicio: Date, fim: Date, motivo: string) =>
+    prisma.atividadePausa.create({ data: { empresaId: "e1", atividadeId: `a${n}`, motivo, inicio, fim, clientId: `p${n}-${inicio.getTime()}` } });
+
+  it("a pausa comum de vários dias segue o mesmo teto: 15 h num dia e 2 h depois da peça = 12 h, e não 17", async () => {
+    await os(1, br("12-10", "07:00"), br("12-14", "11:00"));
+    await pausar(1, br("12-10", "22:00"), br("12-14", "09:00"), "Aguardando peça");
+    expect(await horas()).toMatchObject({ obra: [12, 240], margem: 240, colaboradores: [12], desempenho: { a1: 12 } });
+  });
+
+  it("a pausa do mesmo dia não abre outro teto, e a de vários dias junto da reaberta conta cada dia uma vez", async () => {
+    // 07:00 às 12:00 e 13:00 às 21:00 = 13 h num dia só: 10 h
+    await os(1, br("12-10", "07:00"), br("12-10", "21:00"));
+    await pausar(1, br("12-10", "12:00"), br("12-10", "13:00"), "Almoço");
+    // 07:00 às 19:00 (12 h: 10), parada até 16/12 às 08:00, 2 h; reaberta e feita em 18/12 em 1 h = 13 h
+    await os(2, br("12-14", "07:00"), br("12-16", "10:00"));
+    await pausar(2, br("12-14", "19:00"), br("12-16", "08:00"), "Aguardando peça");
+    await voltar(2, br("12-17", "08:00"), br("12-18", "09:00"), br("12-18", "10:00"));
+    expect(await horas()).toMatchObject({ obra: [23, 460], colaboradores: [23], desempenho: { a1: 10, a2: 13 } });
   });
 
   it("a OS comum não muda: 15 h num dia dão 10 h, e a que atravessa a noite, o teto de cada dia", async () => {

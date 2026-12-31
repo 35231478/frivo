@@ -21,7 +21,7 @@ const SELECT_ATIVIDADE = {
   tecnicosEquipe: { select: { tecnicoId: true } },
   presentesEm: true, presentesPorId: true,
   presentes: { select: { tecnicoId: true } },
-  iniciadaEm: true, concluidaEm: true, pausas: { select: { inicio: true, fim: true, motivo: true } },
+  iniciadaEm: true, concluidaEm: true, pausas: { select: { inicio: true, fim: true } },
 } as const;
 
 type AtividadeLida = NonNullable<Awaited<ReturnType<typeof lerAtividade>>>;
