@@ -14,6 +14,7 @@ import { ROTA_LISTA_OS } from "@/lib/os/painel";
 import Link from "next/link";
 import { CheckboxLinha, CheckboxPaginaComMenu, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { useRouter, usePathname } from "next/navigation";
 import { DICA_FILTRO_MATERIAL, FILTRO_MATERIAL_CONFERIR, ROTULO_FILTRO_MATERIAL } from "@/lib/contratos/materiais-campo";
 import { DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, ROTULO_FILTRO_ORCAMENTO } from "@/lib/orcamentos/pendencia";
@@ -33,7 +34,7 @@ import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { formatarDiaCivil } from "@/lib/os/prazos";
 import { FILTROS_PRAZO, ROTULO_FILTRO_PRAZO } from "@/lib/os/prazo-execucao";
-import { Headset, MessageCircle, Pencil, Eye, Sheet } from "lucide-react";
+import { Headset, History, MessageCircle, Pencil, Eye, Sheet } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 import { FiltroEscolhas } from "@/components/listagem/filtro-escolhas";
@@ -209,7 +210,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   semAgendamento?: number;
 }) {
   const router = useRouter();
-  const { pode } = usePermissoes();
+  const { pode } = usePermissoes(), modulos = useModulos();
   const pathname = usePathname();
   const { sp, pendente, mudar } = useEnderecoNaHora(pathname);
   // Lote 7 (auditoria Field): da lista "OS a conferir", a OS já abre com o painel Conferir (um clique a menos por OS)
@@ -478,7 +479,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]}
           paramsPeriodo={Object.keys(PARAMS_PERIODO)} abreCom />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
-        novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os": "" }} /> : null}
+        novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os": "" }}
+          opcoes={modulos.tem("frivoIa") ? [{ id: "ja-feita", rotulo: "Serviço já feito", icone: History, href: "/ordens/ja-feita" }] : []} /> : null}
       />
 
       <FiltrosAplicados filtros={filtrosOs} navegar={(m) => setParams(m)} extras={etiquetasRapidas} onLimpar={() => limparFiltros(true)} />
