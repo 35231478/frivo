@@ -5,9 +5,9 @@
  *  - Reabre: "Reabrir mês", depois do fechamento ou do envio. Vale o ato mais recente.
  *  - Só fecha mês que já terminou.
  *  - Fechado, o que conta naquela competência não muda: lançar, mudar data de competência, valor, categoria, centro de
- *    custo ou rateio, cancelar e excluir são recusados. Pagar e receber a conta do mês continua: o dinheiro entra na data
- *    da baixa; só juros, multa, desconto, tarifa e perda com data dentro do mês fechado são recusados.
- *  - O boleto pago avisado pelo banco sempre entra (é dinheiro que já caiu na conta).
+ *    custo ou rateio, cancelar e excluir são recusados. Pagar e receber a conta do mês continua, com data de mês aberto:
+ *    a baixa, os juros, a multa, o desconto, a tarifa e a perda com data dentro do mês fechado são recusados.
+ *  - O que o banco comprova sempre entra: o boleto pago e a baixa pela linha do extrato (o dinheiro já passou pela conta).
  */
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
 
@@ -52,6 +52,9 @@ export function msgMesFechado(meses: readonly string[]): string {
   const lista = `${unicos.slice(0, 3).map(rotuloMes).join(", ")}${unicos.length > 3 ? ` e mais ${unicos.length - 3}` : ""}`;
   return `Meses fechados: ${lista}. Nada muda nessas competências. Para alterar, reabra em Fechamento do mês.`;
 }
+
+/** A recusa da baixa com data dentro do mês fechado */
+export const msgBaixaEmMesFechado = (mes: string) => `${rotuloMes(mes)} está fechado: pagamento e recebimento não entram com data desse mês. Para usar a data, reabra em Fechamento do mês.`;
 
 /** Na linha do tempo da conta: o vencimento mudou e a competência ficou */
 export const msgCompetenciaMantida = (dia: string) => `Competência mantida em ${dia.split("-").reverse().join("/")}: o mês está fechado.`;
