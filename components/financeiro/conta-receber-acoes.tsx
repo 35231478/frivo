@@ -26,6 +26,7 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
+import { EditarConciliadaDaConta } from "@/components/financeiro/editar-conciliada-da-conta";
 import { ExcluirParcelado } from "@/components/financeiro/excluir-parcelado";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
@@ -94,6 +95,8 @@ export interface ContaAcoes {
   valorBruto?: number | null;
   /** "AAAA-MM": o mês fechado em que a conta conta na competência (o Editar avisa antes) */
   mesFechado?: string | null;
+  /** O recebimento conciliado com o extrato do banco: o Editar abre só com a descrição e os anexos (vem do detalhe) */
+  baixaConciliadaId?: string | null;
   dataVencimento: string | null; status: string; banco: string | null;
   /** O boleto que venceu em dia sem banco e ainda não tem juros: o e-mail ainda é o lembrete do vencimento */
   semJuros?: string | null;
@@ -184,7 +187,7 @@ export type AcaoContaReceber = Exclude<Modais, null>;
  */
 export function useAcoesContaReceber({ conta, categorias = [], onAlterada, onExcluida, painel, onPainel, blocosInformar }: {
   /** O lançamento e o rateio no "Informar recebimento" (detalhe/blocos-informar): quem monta é o detalhe */
-  blocosInformar?: { antes: ReactNode; depois: ReactNode };
+  blocosInformar?: { resumo?: string; antes: ReactNode; depois: ReactNode };
   conta: ContaAcoes; categorias?: Categoria[];
   /** Uma ação mudou a conta (o painel relê) */
   onAlterada?: () => void;
@@ -426,7 +429,11 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, onExc
       </Modal>
       {/* PR B2: o "Editar lançamento" do Conta Azul, empilhado por cima do detalhe (Voltar volta um nível). Monta só
           aberto: cada vez que abre, começa da conta como está */}
-      {!onPainel && conta.id && ctlPainel.atual === "editar" && (
+      {!onPainel && conta.id && ctlPainel.atual === "editar" && conta.baixaConciliadaId && (
+        <EditarConciliadaDaConta lado="receber" conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao }} baixaId={conta.baixaConciliadaId}
+          onFechar={ctlPainel.fechar} onAlterada={() => { depoisDoVoltar(() => router.refresh()); onAlterada?.(); }} onExcluida={excluida} />
+      )}
+      {!onPainel && conta.id && ctlPainel.atual === "editar" && !conta.baixaConciliadaId && (
         <EditarCobranca conta={conta} categorias={categorias} onPronto={pronto} onCancelar={ctlPainel.fechar}
           naoReceber={quitada ? "fechada" : regras.naoReceber}
           onSalvoInformar={() => { ctlPainel.abrir("receber"); router.refresh(); onAlterada?.(); }}
@@ -435,8 +442,10 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, onExc
       <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar ${conta.numero}`} tamanho="sm">
         <CancelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
-      <Modal aberto={modal === "excluir"} onFechar={fechar} titulo={`Excluir ${conta.numero}`} tamanho="sm">
-        <ExcluirConta conta={conta} onPronto={excluida} onCancelar={fechar} />
+      <Modal aberto={modal === "excluir"} onFechar={fechar} titulo={`Excluir ${conta.numero}`} tamanho={conta.recorrenciaId ? "md" : "sm"} folha={!!conta.recorrenciaId}>
+        {/* A que se repete pergunta o alcance, na mesma janela do Extrato, da Competência e do pagar */}
+        {conta.recorrenciaId ? <ExcluirParcelado lado="receber" contaId={conta.id} inteiro onPronto={excluida} onCancelar={fechar} />
+          : <ExcluirConta conta={conta} onPronto={excluida} onCancelar={fechar} />}
       </Modal>
       <Modal aberto={modal === "excluirLancamento"} onFechar={fechar} titulo={`Excluir lançamento${conta.lancamentoNumero || !ehParcela ? ` ${conta.lancamentoNumero ?? conta.numero}` : " parcelado"}`} folha>
         <ExcluirParcelado lado="receber" contaId={conta.lancamentoId ?? conta.id} inteiro onPronto={excluida} onCancelar={fechar} />

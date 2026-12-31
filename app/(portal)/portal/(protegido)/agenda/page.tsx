@@ -4,10 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, locaisDoPortal } from "@/lib/portal-server";
 import { escopoDoLocal } from "@/lib/portal/escopo-local";
 import { SemAcesso } from "@/components/portal/sem-acesso";
-import { formatarData, formatarDataHora } from "@/lib/utils";
-import { filtrosDaAgenda } from "@/lib/portal/agenda-filtros";
+import { formatarDataHora } from "@/lib/utils";
+import { osComVisita, SELECT_ATIVIDADE_DA_VISITA, separarVisitas } from "@/lib/portal/agenda-server";
 import { textoTecnicosDaOs, type TecnicosAtividadeInfo } from "@/lib/atividade-equipe";
-import { PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
+import { diaBR, PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { servicoParaOCliente } from "@/lib/portal/inicio";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -19,7 +19,7 @@ const LIMITE_HISTORICO = 30;
 const ATIVIDADES_TECNICOS = {
   where: { status: { not: "CANCELADA" as const } }, orderBy: { criadoEm: "asc" as const },
   select: {
-    tipoOs: { select: { nome: true } },
+    ...SELECT_ATIVIDADE_DA_VISITA, tipoOs: { select: { nome: true } },
     tecnico: { select: { nome: true, especialidades: true } },
     tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" as const } },
   },
@@ -37,29 +37,21 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
   const locais = await locaisDoPortal(user, { soAtivos: true });
   const pedido = (await props?.searchParams)?.local;
   const local = typeof pedido === "string" && locais.some((l) => l.id === pedido) ? pedido : undefined;
-  // A previsão é um dia civil: a visita de hoje é de hoje até o fim do dia (comparar com o instante atual a jogava
-  // para "a reagendar" logo de manhã; lib/fuso)
-  // Caçada do portal P-7: dia civil OU instante, no dia de Brasília (lib/portal/agenda-filtros)
-  const filtros = filtrosDaAgenda();
-
-  const [proximas, atrasadas, historico] = await Promise.all([
-    prisma.ordemServico.findMany({
-      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, ...filtros.proximas },
-      select: { id: true, numero: true, chamadoNumero: true, tipoProblema: { select: { nome: true } }, descricao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
-      orderBy: { previsaoConclusao: "asc" }, take: LIMITE_PROXIMAS,
-    }),
-    // UX-8 (Y16): visita agendada que ficou no passado não some do radar — vira "a reagendar"
-    prisma.ordemServico.findMany({
-      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, ...filtros.atrasadas },
-      select: { id: true, numero: true, chamadoNumero: true, tipoProblema: { select: { nome: true } }, descricao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
-      orderBy: { previsaoConclusao: "asc" }, take: LIMITE_PROXIMAS,
-    }),
+  const doCliente = { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user) };
+  const [marcadas, historico] = await Promise.all([
+    // O dia é o da agenda da OS (lib/portal/agenda-server), o mesmo do Início e do chamado
+    osComVisita(doCliente, LIMITE_PROXIMAS).then((ids) => prisma.ordemServico.findMany({
+      where: { ...doCliente, id: { in: ids } },
+      select: { id: true, numero: true, chamadoNumero: true, status: true, tipoProblema: { select: { nome: true } }, descricao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
+    })),
     prisma.ordemServico.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: "CONCLUIDA" },
       select: { id: true, numero: true, chamadoNumero: true, tipoProblema: { select: { nome: true } }, descricao: true, dataConclusao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
       orderBy: { dataConclusao: "desc" }, take: LIMITE_HISTORICO,
     }),
   ]);
+  const visitas = separarVisitas(marcadas);
+  const proximas = visitas.proximas.slice(0, LIMITE_PROXIMAS), atrasadas = visitas.atrasadas.slice(0, LIMITE_PROXIMAS);
   // PC-17: a linha leva os nomes separados por vírgula, sem travessão e sem o número colado ao local.
   // Decisão 10 (jornada 20/12): na agenda, só o nome de cada técnico; a especialidade fica no detalhe da visita
   // (com dois técnicos, "— especialista em …" deixava a linha longa demais no celular).
@@ -91,14 +83,16 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
       {atrasadas.length > 0 && (
         <PortalSecao titulo="Visitas a reagendar" apoio={atrasadas.length} corpo="lista" data-reagendar>
           {/* PC-17: o título da seção já diz "a reagendar"; à direita, só o dia que estava previsto */}
-          {atrasadas.map((o) => linha(o, <span className="text-xs font-semibold text-atencao-texto tabular-nums">Prevista {formatarData(o.previsaoConclusao)}</span>))}
+          {atrasadas.map(({ os, visita }) => linha(os, <span className="text-xs font-semibold text-atencao-texto tabular-nums">Prevista {diaBR(visita.dia)}</span>))}
           {atrasadas.length >= LIMITE_PROXIMAS && <p className="px-5 py-2.5 border-t border-surface-linha text-xs text-ink-muted" data-agenda-limite>Mostrando as {LIMITE_PROXIMAS} mais antigas.</p>}
         </PortalSecao>
       )}
 
       <PortalSecao titulo="Próximas visitas" apoio={proximas.length || undefined} corpo="lista" data-agenda-proximas>
         {proximas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma visita agendada." texto="A visita aparece aqui quando a data for marcada."
-          acao={exigePermissao(sessao, "abrirChamados") ? <Link href={`/portal/chamados/novo${local ? `?local=${local}` : ""}`} className="btn-secondary">Abrir chamado</Link> : undefined} /> : proximas.map((o) => linha(o, <span className="font-medium text-ink tabular-nums">{formatarData(o.previsaoConclusao)}</span>))}
+          acao={exigePermissao(sessao, "abrirChamados") ? <Link href={`/portal/chamados/novo${local ? `?local=${local}` : ""}`} className="btn-secondary">Abrir chamado</Link> : undefined} /> : proximas.map(({ os, visita }) => linha(os, 
+          // No celular, a hora vai embaixo do dia: na mesma linha, cortava o nome do local
+          <span className="text-right font-medium text-ink tabular-nums" data-dia-da-visita>{diaBR(visita.dia)}{visita.hora && <span className="block sm:inline">{` às ${visita.hora}`}</span>}</span>))}
         {proximas.length >= LIMITE_PROXIMAS && <p className="px-5 py-2.5 border-t border-surface-linha text-xs text-ink-muted" data-agenda-limite>Mostrando as {LIMITE_PROXIMAS} próximas.</p>}
       </PortalSecao>
 

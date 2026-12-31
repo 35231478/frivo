@@ -66,8 +66,8 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
   const semNadaACobrar = temFinanceiro && temContrato && !!nadaACobrar;
   // O material de campo que o contrato cobra por fora: diz onde ele é cobrado, em vez de "nada a cobrar"
   const materialPorFora = !(materiaisCampo === "A_PARTE" || materiaisCampo === "JUNTO_FATURA") || !itensOrcamento.some((i: any) => i.materialCampoId) ? null
-    : materiaisCampo === "A_PARTE" ? "Nada a medir nesta OS: o material de campo é faturado à parte, na aba Produtos."
-      : "Nada a medir nesta OS: o material de campo entra na medição do mês do contrato.";
+    : materiaisCampo === "A_PARTE" ? "Nada a faturar nesta OS: o material de campo é cobrado à parte, na aba Produtos."
+      : "Nada a faturar nesta OS: o material de campo entra na fatura do mês do contrato.";
   const [medicoes] = useState(iniciais);
   const { salvando: gerando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const [erro, setErro] = useState("");
@@ -103,7 +103,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
     try {
       const res = await fetch(`/api/ordens/${osId}/gerar-medicao`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(data.erro ?? "Não foi possível gerar a medição. Tente de novo."); return; }
+      if (!res.ok) { setErro(data.erro ?? "Não foi possível faturar. Tente de novo."); return; }
       vaiSair();
       router.push(`/financeiro/faturas/${data.id}`);
       router.refresh();
@@ -126,7 +126,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
           <p className="text-base sm:text-lg font-bold text-ok-texto tabular-nums break-words" data-total-executado-os>{formatarMoeda(totalExecutado)}</p>
         </div>
         <div className="bg-acento-claro rounded-lg px-3 py-2 sm:p-3 flex items-baseline justify-between gap-3 sm:block sm:text-center">
-          <p className="text-xs text-acento">{temContrato ? "Medido" : "Faturado"}</p>
+          <p className="text-xs text-acento">{"Faturado"}</p>
           <p className="text-base sm:text-lg font-bold text-acento tabular-nums break-words" data-total-faturado-os>{formatarMoeda(totalFaturado)}</p>
         </div>
       </div>
@@ -153,7 +153,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
           )}
         </p>
       ) : medicoesNaLista.length === 0 && jaTemFatura ? null : medicoesNaLista.length === 0 ? (
-        <p className="text-sm text-ink-muted text-center py-6">{temContrato ? "Esta OS ainda não entrou em nenhuma medição." : "Esta OS ainda não foi faturada."}</p>
+        <p className="text-sm text-ink-muted text-center py-6">{temContrato ? "Esta OS ainda não entrou em nenhuma fatura." : "Esta OS ainda não foi faturada."}</p>
       ) : (
         <div className="space-y-3">
           {medicoesNaLista.map((m) => (
@@ -190,13 +190,13 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
 
       {/* Ação única: itens executados + adicionais "Cobrar" viram UMA fatura/medição (trava no servidor) */}
       {!temFinanceiro ? (
-        <p className="text-xs text-ink-muted" data-financeiro-desligado>O módulo Financeiro está desligado: a OS não gera medição nem fatura.</p>
+        <p className="text-xs text-ink-muted" data-financeiro-desligado>O módulo Financeiro está desligado: a OS não gera fatura.</p>
       ) : semNadaACobrar ? null : temContrato && emGarantia && !fatura && !faturamento?.faturas.length ? (
         // Lote 8: a OS de garantia de contrato não entra na medição por serviço; a mensalidade não muda
         <p className="text-sm text-ink-muted" data-garantia-sem-cobranca>{MSG_OS_GARANTIA_NAO_COBRA} A mensalidade do contrato não muda.</p>
       ) : temContrato ? (
         <Button type="button" onClick={gerarMedicao} loading={gerando}>
-          <Receipt className="w-4 h-4" /> Gerar medição (itens executados + adicionais)
+          <Receipt className="w-4 h-4" /> Faturar (itens executados + adicionais)
         </Button>
       ) : fatura || faturamento?.faturas.length || (concluida && pode("financeiro", "medicoes")) ? (
         <div className="border-t border-surface-linha pt-5">

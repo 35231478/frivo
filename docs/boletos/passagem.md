@@ -114,9 +114,8 @@ Estado da sessão BOLETOS (virada da Termofrio). O retrato do código e o plano 
 - **O formato das respostas.** A coleção não traz exemplos da resposta da emissão nem da consulta. O leitor aceita
   os nomes da v2 e da listagem (ver `itau/README.md`). O primeiro boleto em Teste (Validação) e o primeiro em
   Produção confirmam os nomes. Se divergirem, ajustar `codigosDaRespostaItau` e `situacaoDaRespostaItau`.
-- **O caminho e o corpo do Bolecode.** Foram seguidos pelo padrão do Itaú, mas a documentação do Bolecode não veio
-  (o portal do Itaú não abre daqui). Ao ativar, conferir `HOSTS_ITAU.pix` e `CAMINHO_BOLECODE`: o modo Teste
-  (Validação) aponta a diferença sem registrar nada.
+- **O Bolecode.** Endereço, corpo e credencial confirmados pelo banco em 30/12 (documentação v1.0.0, ver
+  `itau/README.md`). Falta ver a primeira resposta de verdade: o modo Teste (Validação) mostra sem registrar nada.
 - **A resposta do certificado.** O guia diz "Client Secret na primeira linha e o certificado depois", e o leitor
   aceita "Secret: x" ou só o segredo (`lerRespostaDoCertificado`).
 - **Os domínios novos de 2026** (`levantamento.md`): `HOSTS_ITAU` ainda usa os da coleção. Se o Itaú mandar os

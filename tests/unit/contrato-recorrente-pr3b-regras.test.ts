@@ -46,7 +46,7 @@ describe("quem pode receber boleto (as mesmas regras da rota)", () => {
     expect(motivoSemBoleto({ status: "ATRASADO", boletoId: "x", boletoStatus: "CANCELADO" })).toBeNull(); // cancelado: pode emitir outro
     expect(motivoSemBoleto({ status: "A_RECEBER", boletoId: "x", boletoStatus: "EMITIDO" })).toBe("Já existe um boleto emitido para esta conta.");
     expect(motivoSemBoleto({ status: "A_RECEBER", boletoId: "x", boletoStatus: "PAGO" })).toBe("Já existe um boleto emitido para esta conta.");
-    expect(motivoSemBoleto({ status: "PREVISTO" })).toMatch(/^Esta conta ainda é uma PREVISÃO/);
+    expect(motivoSemBoleto({ status: "PREVISTO" })).toMatch(/^Cobrança ainda prevista: gere a fatura do mês/);
     for (const s of ["RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO", "PARCELADO"]) expect(motivoSemBoleto({ status: s })).not.toBeNull();
   });
 });

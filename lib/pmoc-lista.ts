@@ -4,6 +4,7 @@
  * cadastro de ARTs (lib/arts/art); a do laudo, do laudo atual do local (lib/pmoc-laudos).
  */
 import { numeroArt } from "@/lib/arts/rotulo";
+import { chaveDoAlvo, ROTULO_SEM_USO } from "@/lib/arts/sem-uso";
 import { ROTULO_SITUACAO_ART, itemQueCobre, situacaoDoTermino, textoDias } from "@/lib/arts/art";
 import { dataBR } from "@/lib/pmoc";
 import { ROTULO_SITUACAO, type ContagemCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
@@ -36,15 +37,15 @@ export function situacaoDoMesDoPlano(mes: string, c: ContagemCumprimento | null 
 
 export interface ArtDoPlano {
   tipo: string; clienteId: string; termino: Date | string | null; encerradaEm: Date | string | null;
-  itens: { clienteId: string | null; unidadeId: string | null; contratoId: string | null; termino: Date | string | null; encerradoEm: Date | string | null }[];
+  itens: { id?: string; clienteId: string | null; unidadeId: string | null; contratoId: string | null; termino: Date | string | null; encerradoEm: Date | string | null }[];
 }
 
 /**
  * A ART do plano: o número e, quando ela está no cadastro, o término. Na múltipla vale o item que cobre o
- * plano (lib/arts/art › itemQueCobre), o aberto antes do encerrado. `aviso` diz em texto o que a cor diz (vencendo, vencida, encerrada). null: o plano está sem ART.
+ * plano (lib/arts/art › itemQueCobre), o aberto antes do encerrado. A ART em `semUso` (lib/arts/sem-uso) não avisa vencimento. `aviso` diz em texto o que a cor diz (vencendo, vencida, encerrada). null: o plano está sem ART.
  */
 export function artDoPlano(
-  p: { artNumero: string | null; clienteId: string; unidadeId: string; contratoId: string | null; art: ArtDoPlano | null }, diasAviso: number, agora = new Date(),
+  p: { artId?: string | null; artNumero: string | null; clienteId: string; unidadeId: string; contratoId: string | null; art: ArtDoPlano | null }, diasAviso: number, agora = new Date(), semUso?: { has(chave: string): boolean },
 ): (ColunaComTom & { aviso: string | null }) | null {
   const numero = numeroArt(p.artNumero ?? "");
   if (!numero) return null;
@@ -53,6 +54,7 @@ export function artDoPlano(
   const item = art.tipo === "MULTIPLA" ? cobre(true) ?? cobre(false) : null;
   const termino = item?.termino ?? p.art.termino;
   const { situacao, dias } = situacaoDoTermino(termino, !!p.art.encerradaEm || !!item?.encerradoEm, diasAviso, agora);
+  if (situacao !== "ENCERRADA" && p.artId && semUso?.has(chaveDoAlvo({ artId: p.artId, itemId: item?.id ?? null }))) return { texto: numero, aviso: null, tom: "previsto", titulo: `ART ${numero}: ${ROTULO_SEM_USO.toLowerCase()}` };
   const tom: TomDaColuna = situacao === "VENCIDA" ? "atrasado" : situacao === "VENCENDO" || situacao === "ENCERRADA" ? "atencao" : "previsto";
   const quando = situacao === "ENCERRADA" ? "encerrada" : termino ? `término em ${dataBR(termino)}, ${textoDias(dias)}` : "sem término";
   return { texto: numero, aviso: tom === "previsto" ? null : ROTULO_SITUACAO_ART[situacao].toLowerCase(), tom, titulo: `ART ${numero}: ${quando}` };

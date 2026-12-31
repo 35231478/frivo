@@ -9,6 +9,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import "@/lib/ia/assistente";
 import { executarFerramenta, FERRAMENTAS } from "@/lib/ia/ferramentas";
+import { kitDeCampo } from "@/lib/ia/campo-server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { exigirBancoLocal } from "@/scripts/vendas/banco-local";
 import { exigirBancoDeTeste } from "./seguranca.mjs";
@@ -54,7 +55,12 @@ async function main() {
   const antes = await retrato();
   const achados = new Set<string>(), comDado = new Set<string>(), falhas = new Map<string, string>();
   let vezes = 0;
-  for (const f of FERRAMENTAS) {
+  // A Frivo IA do app do colaborador: as consultas do técnico da B, com a visita dele aberta
+  const tecnicoId = idCanario("B", "Tecnico"), idB = { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, tecnicoId };
+  const kit = await kitDeCampo({ ...idB, escopo: {}, equipamentos: true, agora: new Date(), atividadeId: idCanario("B", "AtividadeOs") }, "o que tenho hoje?");
+  const painel = FERRAMENTAS.map((f) => ({ f, nome: f.nome, chamar: (e: unknown) => executarFerramenta(f.nome, e, ctx as never) }));
+  const doApp = kit.ferramentas.map((f) => ({ f, nome: `app: ${f.nome}`, chamar: (e: unknown) => kit.executar(f.nome, e) }));
+  for (const { f, nome, chamar } of [...painel, ...doApp]) {
     const schema = f.schema as Prop;
     const opcoes = Object.entries(schema.properties ?? {}).filter(([, p]) => p.enum).flatMap(([k, p]) => p.enum!.map((v) => ({ [k]: v })));
     const entradas: Record<string, unknown>[] = [{}, ...opcoes, ...TEXTOS.flatMap((t) => [objeto(schema, t), objeto(schema, t, true),
@@ -63,22 +69,22 @@ async function main() {
     const unicas = [...new Map(entradas.map((e) => [JSON.stringify(e), e])).values()];
     for (const e of unicas) {
       vezes++;
-      const r = await executarFerramenta(f.nome, e, ctx as never);
+      const r = await chamar(e);
       const texto = JSON.stringify(r);
       // o texto da própria pergunta pode voltar (no "não encontrei", no link da lista): perguntou pela A, só vale o id dela
       const semPergunta = Object.values(e).reduce<string>((s, v) => (typeof v === "string" && v.startsWith("cana0") ? s.replaceAll(v, "") : s), texto);
       const perguntouPelaA = JSON.stringify(e).includes(marcaCanario("A"));
-      if (semPergunta.includes(idCanario("A", "")) || (!perguntouPelaA && semPergunta.includes(marcaCanario("A")))) achados.add(`${f.nome} ${JSON.stringify(e).slice(0, 200)}`);
-      if (texto.includes(idCanario("B", "")) || texto.includes(marcaCanario("B"))) comDado.add(f.nome);
-      if (!r.ok && r.erro.startsWith("Não foi possível consultar")) falhas.set(f.nome, JSON.stringify(e).slice(0, 160));
+      if (semPergunta.includes(idCanario("A", "")) || (!perguntouPelaA && semPergunta.includes(marcaCanario("A")))) achados.add(`${nome} ${JSON.stringify(e).slice(0, 200)}`);
+      if (texto.includes(idCanario("B", "")) || texto.includes(marcaCanario("B"))) comDado.add(nome);
+      if (!r.ok && /^(Não foi possível consultar|Consulta fora do ar)/.test(r.erro)) falhas.set(nome, JSON.stringify(e).slice(0, 160));
     }
   }
   const mudou = [...(await retrato())].filter(([m, h]) => antes.get(m) !== h).map(([m]) => m);
   if (mudou.length) achados.add(`uma ferramenta gravou no banco, e deviam só consultar ou propor: ${mudou.join(", ")}`);
-  console.log(`Frivo IA: ${FERRAMENTAS.length} ferramentas, ${vezes} perguntas; ${comDado.size} responderam com dado da própria empresa.`);
+  console.log(`Frivo IA: ${painel.length} ferramentas do painel e ${doApp.length} do app, ${vezes} perguntas; ${comDado.size} responderam com dado da própria empresa.`);
   for (const [f, e] of falhas) console.log(`  erro: ${f} ${e}`);
   for (const a of achados) console.log(`FALHA [ia] ${a}`);
-  console.log(`  sem dado da própria empresa: ${FERRAMENTAS.map((f) => f.nome).filter((n) => !comDado.has(n)).join(", ")}`);
+  console.log(`  sem dado da própria empresa: ${[...painel, ...doApp].map((x) => x.nome).filter((n) => !comDado.has(n)).join(", ")}`);
   process.exitCode = achados.size ? 1 : 0;
 }
 

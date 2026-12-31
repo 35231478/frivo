@@ -47,10 +47,12 @@ async function despesa(d: Record<string, any>, a: Ajuda): Promise<Execucao> {
   const id = j.id!, href = hrefDetalhePagar(id);
   if (!d.pagamento) return { ok: true, feito: { texto: `Despesa ${j.numero} de ${moeda(d.conta.valorTotal)} lançada, vencimento ${dia(d.conta.dataVencimento)}.`, href }, registro: id };
   // Já paga: a despesa e depois o pagamento, como na tela. Se o pagamento não entrar, a despesa fica e a frase diz isso
-  const p = await informarPagamento(a.pedido(`/api/contas-pagar/${id}/pagamentos`, { ...d.pagamento, observacao: a.nota }), comId(id));
-  const texto = p.ok
+  const p = await informarPagamento(a.pedido(`/api/contas-pagar/${id}/pagamentos`, { ...d.pagamento, observacao: a.nota }), comId(id))
+    .catch((e) => { console.error("[frivo-ia] a despesa foi lançada, mas o pagamento falhou:", e); return null; });
+  const texto = p?.ok
     ? `Despesa ${j.numero} de ${moeda(d.conta.valorTotal)} lançada e paga em ${dia(d.pagamento.dataPagamento)}.`
-    : `Despesa ${j.numero} lançada, ainda em aberto. O pagamento não entrou: ${await a.erroDa(p)}`;
+    : p ? `Despesa ${j.numero} lançada, ainda em aberto. O pagamento não entrou: ${await a.erroDa(p)}`
+      : `Despesa ${j.numero} lançada. O pagamento não foi confirmado: confira na conta.`;
   return { ok: true, feito: { texto, href }, registro: id };
 }
 

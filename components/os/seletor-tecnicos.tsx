@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/avisos";
 import { CampoCtx, useCampo } from "@/components/ui/campo-contexto";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
+import { ETIQUETA_RESERVA, ETIQUETA_TITULAR, type EquipesDoContrato } from "@/lib/contratos/equipe-preventiva";
 
 /** `avatar`: o endereço da foto (lib/colaborador/foto-server), quando a lista traz */
 export interface TecnicoOpcao { id: string; nome: string; telefone?: string | null; competencias?: { id: string }[]; avatar?: string | null }
@@ -117,7 +118,7 @@ export function corpoTecnicos(v: ValorTecnicos) {
  * colaborador o adiciona. O cadastro rápido (#9/#10) fica no rodapé da lista.
  * Respeita a competência: com tipo de OS, só entra quem tem competência nele.
  */
-export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, carregando, onTecnicoCriado, onCompetencia, conhecidos, cartoes = false, jaTrocando = false, enxuto = false }: {
+export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, carregando, onTecnicoCriado, onCompetencia, conhecidos, cartoes = false, jaTrocando = false, enxuto = false, doContrato }: {
   tecnicos: TecnicoOpcao[];
   equipes: EquipeOpcao[];
   tipoOsId: string;
@@ -135,6 +136,8 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
   jaTrocando?: boolean;
   /** Nova OS, como no Field: uma linha curta e o atalho de habilitar só ao pedir */
   enxuto?: boolean;
+  /** A equipe e a reserva do contrato da OS: no topo da lista, com a etiqueta */
+  doContrato?: EquipesDoContrato | null;
 }) {
   const podeGerenciar = usePodeCriar(TECNICO.permissao);
   const [habilitando, setHabilitando] = useState(false);
@@ -214,6 +217,13 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
     : (ocultos.length ? "Nenhum colaborador habilitado neste tipo de OS" : "Nenhum técnico cadastrado");
   const contexto = tipoOsId ? "habilitado neste tipo de OS" : undefined;
   const nomeDe = (id: string) => porId.get(id)?.nome;
+  // As do contrato no alto, mesmo sem ninguém apto no tipo de OS: o aviso vem na opção, antes de escolher e de salvar
+  const noTopo: NoTopo[] = ([[doContrato?.equipe, ETIQUETA_TITULAR], [doContrato?.reserva, ETIQUETA_RESERVA]] as const).flatMap(([e, etiqueta]): NoTopo[] => {
+    if (!e) return [];
+    if (e.tipo === "tecnico") return porId.has(e.id) && !valor.tecnicoIds.includes(e.id) ? [{ tipo: "colaborador", id: e.id, etiqueta, semApto: !temCompetencia(e.id) }] : [];
+    const eq = equipes.find((x) => x.id === e.id);
+    return eq ? [{ tipo: "equipe", id: e.id, etiqueta, semApto: !!tipoOsId && !carregando && !valorDaEquipe(eq, tecnicos, tipoOsId).tecnicoIds.length }] : [];
+  });
 
   /** "Trocar": o escolhido entra no lugar do responsável, que sai da atividade */
   function trocarResponsavel(id: string) {
@@ -286,7 +296,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
           <div className="space-y-1">
             <p className="text-xs font-semibold text-ink-muted">Equipe</p>
             <BuscaQuemExecuta so="equipe" equipes={equipes} colaboradores={[]} nomeDe={nomeDe} valor={valor} inativada={equipeInativada} carregando={carregando}
-              textoVazio="Nenhuma equipe cadastrada" onEquipe={usarEquipe} onColaborador={adicionar} contexto={contexto} criar={criar} />
+              textoVazio="Nenhuma equipe cadastrada" noTopo={noTopo} onEquipe={usarEquipe} onColaborador={adicionar} contexto={contexto} criar={criar} />
           </div>
         )}
 
@@ -305,7 +315,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
           {(!resp || trocando) && (
             <BuscaQuemExecuta key={resp ?? "sem"} so="colaborador" abrirJa={trocando} onFechado={() => setTrocando(false)}
               rotulo="Responsável: pesquisar colaborador" placeholder="Escolher o responsável…" equipes={[]} colaboradores={aptos.filter((t) => t.id !== resp)}
-              nomeDe={nomeDe} valor={valor} carregando={carregando} textoVazio={textoVazio} onEquipe={usarEquipe} onColaborador={trocarResponsavel} contexto={contexto} criar={criar} />
+              nomeDe={nomeDe} valor={valor} carregando={carregando} textoVazio={textoVazio} noTopo={noTopo} onEquipe={usarEquipe} onColaborador={trocarResponsavel} contexto={contexto} criar={criar} />
           )}
         </div>
 
@@ -335,7 +345,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
             {adicionando ? (
               <BuscaQuemExecuta so="colaborador" abrirJa onFechado={() => setAdicionando(false)} rotulo="Outros colaboradores: pesquisar colaborador" placeholder="Pesquisar colaborador…"
                 equipes={[]} colaboradores={aptos.filter((t) => !valor.tecnicoIds.includes(t.id))} nomeDe={nomeDe} valor={valor} carregando={carregando} textoVazio={textoVazio}
-                onEquipe={usarEquipe} onColaborador={adicionar} contexto={contexto} criar={criar} />
+                noTopo={noTopo} onEquipe={usarEquipe} onColaborador={adicionar} contexto={contexto} criar={criar} />
             ) : (
               <button type="button" onClick={() => setAdicionando(true)} data-adicionar-colaboradores
                 className="inline-flex items-center gap-1 text-sm font-semibold text-acento hover:underline max-lg:min-h-11">
@@ -362,7 +372,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
         equipes={equipes} nomeDe={nomeDe} valor={valor} inativada={equipeInativada} carregando={carregando}
         colaboradores={tecnicos.filter((t) => !valor.tecnicoIds.includes(t.id) && temCompetencia(t.id))}
         textoVazio={textoVazio}
-        onEquipe={usarEquipe} onColaborador={adicionar} contexto={contexto} criar={criar}
+        noTopo={noTopo} onEquipe={usarEquipe} onColaborador={adicionar} contexto={contexto} criar={criar}
       />
 
       {valor.tecnicoIds.length > 0 && (
@@ -442,10 +452,13 @@ export function integrantesDaEquipe(e: EquipeOpcao, nomeDe: (id: string) => stri
 
 const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+/** Uma opção que sobe para o topo da lista: a equipe (ou o colaborador) do contrato e a reserva */
+interface NoTopo { tipo: "equipe" | "colaborador"; id: string; etiqueta: string; semApto: boolean }
+type DoContrato = { doContrato?: Pick<NoTopo, "etiqueta" | "semApto"> };
 type OpcaoQuem =
-  | { tipo: "sem-equipe"; id: ""; nome: string }
-  | { tipo: "equipe"; id: string; nome: string; integrantes: string[]; cor: string | null }
-  | { tipo: "colaborador"; id: string; nome: string };
+  | { tipo: "sem-equipe"; id: ""; nome: string; doContrato?: undefined }
+  | ({ tipo: "equipe"; id: string; nome: string; integrantes: string[]; cor: string | null } & DoContrato)
+  | ({ tipo: "colaborador"; id: string; nome: string } & DoContrato);
 
 /**
  * QUEM EXECUTA num campo só: o botão abre a lista com a BUSCA já focada; digitar filtra as equipes (pelo nome
@@ -453,10 +466,12 @@ type OpcaoQuem =
  * setas andam, Enter escolhe, Esc fecha e devolve o foco ao botão. "Novo colaborador" no rodapé (cadastro
  * rápido, com o texto digitado como nome). Sem equipe nem colaborador para oferecer: o aviso com "Cadastrar agora".
  */
-function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, carregando, textoVazio, onEquipe, onColaborador, contexto, criar, so, abrirJa = false, onFechado, rotulo, placeholder: textoDoCampo }: {
+function BuscaQuemExecuta({ equipes, colaboradores, noTopo, nomeDe, valor, inativada, carregando, textoVazio, onEquipe, onColaborador, contexto, criar, so, abrirJa = false, onFechado, rotulo, placeholder: textoDoCampo }: {
   equipes: EquipeOpcao[];
   /** Os colaboradores que ainda podem entrar (aptos no tipo de OS e fora da atividade) */
   colaboradores: TecnicoOpcao[];
+  /** As do contrato, na ordem: a equipe e a reserva */
+  noTopo?: NoTopo[];
   nomeDe: (id: string) => string | undefined;
   valor: ValorTecnicos;
   /** A equipe escolhida foi inativada: o botão avisa (ela não está entre as opções) */
@@ -491,11 +506,23 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
   const escolhidas = so === "colaborador" ? [] : equipesDoValor(valor);
   const equipesSel = escolhidas.map((id) => equipes.find((e) => e.id === id)).filter((e): e is EquipeOpcao => !!e);
   const temEquipe = escolhidas.length > 0;
-  const todas = useMemo<OpcaoQuem[]>(() => [
+  const chaveTopo = (noTopo ?? []).map((t) => `${t.tipo}:${t.id}:${t.semApto}`).join("|");
+  const todas = useMemo<OpcaoQuem[]>(() => {
+    const topo = (noTopo ?? []).filter((t) => !so || t.tipo === so), subiu = (tipo: NoTopo["tipo"], id: string) => topo.some((t) => t.tipo === tipo && t.id === id);
+    const daEquipe = (e: EquipeOpcao) => ({ tipo: "equipe" as const, id: e.id, nome: e.nome, integrantes: integrantesDaEquipe(e, nomeDe), cor: e.cor });
+    return [
     ...(temEquipe ? [{ tipo: "sem-equipe" as const, id: "" as const, nome: valor.tecnicoIds.length ? "Sem equipe (colaboradores avulsos)" : "Nenhuma equipe" }] : []),
-    ...equipes.map((e) => ({ tipo: "equipe" as const, id: e.id, nome: e.nome, integrantes: integrantesDaEquipe(e, nomeDe), cor: e.cor })),
-    ...colaboradores.map((t) => ({ tipo: "colaborador" as const, id: t.id, nome: t.nome })),
-  ], [equipes, colaboradores, nomeDe, temEquipe, valor.tecnicoIds.length]);
+    ...topo.flatMap((t): OpcaoQuem[] => {
+      const doContrato = { etiqueta: t.etiqueta, semApto: t.semApto };
+      if (t.tipo === "colaborador") return [{ tipo: "colaborador", id: t.id, nome: nomeDe(t.id) ?? "Colaborador", doContrato }];
+      const e = equipes.find((x) => x.id === t.id);
+      return e ? [{ ...daEquipe(e), doContrato }] : [];
+    }),
+    ...equipes.filter((e) => !subiu("equipe", e.id)).map(daEquipe),
+    ...colaboradores.filter((t) => !subiu("colaborador", t.id)).map((t) => ({ tipo: "colaborador" as const, id: t.id, nome: t.nome })),
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [equipes, colaboradores, nomeDe, temEquipe, valor.tecnicoIds.length, chaveTopo, so]);
   const opcoes = useMemo(() => {
     const q = semAcento(busca.trim());
     if (!q) return todas;
@@ -609,7 +636,7 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
             {opcoes.length === 0 && <li role="presentation" className="px-3 py-3 text-xs text-ink-subtle italic">{carregando ? "Carregando…" : `Nenhuma equipe ou colaborador para “${busca.trim()}”.`}</li>}
             {opcoes.map((o, i) => {
               const escolhida = o.tipo === "equipe" ? escolhidas.includes(o.id) : false;
-              const grupo = o.tipo === "colaborador" ? "Colaboradores" : o.tipo === "equipe" ? "Equipes" : "";
+              const grupo = o.doContrato ? "Do contrato" : o.tipo === "colaborador" ? "Colaboradores" : o.tipo === "equipe" ? "Equipes" : "";
               const cabecalho = grupo && grupo !== grupoAnterior ? grupo : "";
               grupoAnterior = grupo || grupoAnterior;
               return (
@@ -627,6 +654,8 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
                       : <span className="w-2 shrink-0" aria-hidden="true" />}
                     <span className="flex-1 min-w-0">
                       <span className="block truncate">{o.nome}</span>
+                      {o.doContrato && <span className="my-0.5 inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border border-primary-300 bg-white text-primary-700" data-etiqueta-contrato>{o.doContrato.etiqueta}</span>}
+                      {o.doContrato?.semApto && <span className="block text-xs font-normal text-atencao-texto" data-sem-apto>Sem habilitação neste tipo de OS</span>}
                       {o.tipo === "equipe" && o.integrantes.length > 0 && (
                         <span className="block truncate text-xs font-normal text-ink-muted" data-integrantes title={o.integrantes.join(", ")}>
                           {o.integrantes.join(", ")}

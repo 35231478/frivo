@@ -60,6 +60,6 @@ O que muda uma contagem desta tabela. A lista completa das telas está em `audit
 10. **Editar parcela**: a tela inteira, com o vencimento e o anexo. (24, 26)
 11. **Extrato › Exportar** aberto: pergunta Excel ou PDF? (30)
 12. **Estornar pagamento**: a opção no menu e a janela que abre.
-13. **Excluir despesa**: a pergunta na avulsa, em uma parcela de 3 e na que se repete.
+13. **Excluir despesa**: a pergunta na avulsa, em uma parcela de 3 e na que se repete. (Na que se repete, a D-70 já decidiu; o print confirma.)
 14. **Detalhes da despesa** com pagamento parcial: como aparece o que falta pagar.
 15. **Mexer em pagamento conciliado**: o aviso ao estornar ou editar.

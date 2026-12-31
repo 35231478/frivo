@@ -63,6 +63,8 @@ export interface LinhaDaVisita {
   /** "Split 9.000 · Consul · TAG 7" */
   linha: string;
   estado: EstadoEquipamento;
+  /** O técnico marcou como atendido (também em Atenção ou Parado) */
+  atendido?: boolean;
   rotuloEstado: string;
   /** O que o técnico escreveu, com quem e quando marcou como atendido; null = nada escrito */
   relato: { texto: string; quem: string | null; quando: Data | null } | null;
@@ -114,6 +116,7 @@ export function linhaDaVisita(e: EquipamentoDaVisita, feito: { em: Data | null; 
     sala: l.sala,
     linha: textoCurto(l),
     estado,
+    atendido: !!e.feito && e.completo,
     rotuloEstado: ROTULO_ESTADO_EQUIPAMENTO[estado],
     relato: texto ? { texto, quem: feito?.por ?? null, quando: feito?.em ?? null } : null,
     necessidade: limpo(e.necessidade) || null,

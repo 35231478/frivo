@@ -19,8 +19,10 @@ import { prisma } from "@/lib/prisma";
 import { arred } from "@/lib/estoque/regras";
 import { basesDoVeiculo, controlaEstoqueVeiculo, entradasManuaisDoVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
 import { manuaisComLocal } from "@/lib/estoque/locais-movimentos";
+import { nomesDosLocais } from "@/lib/estoque/locais-server";
+import { ORIGEM_MANUAL, outrasPontas, SELECT_PONTA } from "@/lib/estoque/transferencia-par";
 
-export const ORIGEM_MANUAL = "MANUAL";
+export { ORIGEM_MANUAL };
 export type SentidoTransferencia = "PARA_VEICULO" | "PARA_ALMOXARIFADO";
 
 export class ErroTransferencia extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
@@ -92,7 +94,7 @@ export interface ItemDoVeiculo {
 
 export interface TransferenciaDoVeiculo {
   id: string; criadoEm: Date; produto: string; unidade: string; quantidade: number;
-  sentido: SentidoTransferencia; origem: "MANUAL" | "APP"; observacao: string | null; por: string | null;
+  sentido: SentidoTransferencia; /** "Depósito → ABC1D23 · Strada" */ trajeto: string; origem: "MANUAL" | "APP"; observacao: string | null; por: string | null;
 }
 
 /** O estoque de um veículo: cada produto com saldo (ou sem contagem) e as últimas transferências */
@@ -113,12 +115,12 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
     }),
     prisma.estoqueTransferencia.findMany({
       where: { empresaId, veiculoId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 30,
-      select: { id: true, criadoEm: true, quantidade: true, origem: true, observacao: true, criadoPorId: true, produto: { select: { nome: true, unidade: true } } },
+      select: { ...SELECT_PONTA, observacao: true, produto: { select: { nome: true, unidade: true } } },
     }),
   ]);
   const transf = [...transferidos, ...manuais];
   const ids = new Set<string>([...bases.keys(), ...transf.map((t) => t.produtoId), ...usos.map((u) => u.produtoId!)]);
-  const [produtos, pessoas] = await Promise.all([
+  const [produtos, pessoas, pares, nomes] = await Promise.all([
     prisma.produto.findMany({
       where: { empresaId, id: { in: [...ids] } }, orderBy: { nome: "asc" },
       select: { id: true, codigo: true, sku: true, nome: true, unidade: true, ativo: true, saldo: true },
@@ -127,6 +129,8 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
       where: { empresaId, id: { in: [...new Set(recentes.map((r) => r.criadoPorId).filter((x): x is string => !!x))] } },
       select: { id: true, nome: true },
     }),
+    outrasPontas(empresaId, recentes),
+    nomesDosLocais(empresaId),
   ]);
   const nomeDe = new Map(pessoas.map((p) => [p.id, p.nome]));
   const itens: ItemDoVeiculo[] = produtos.map((p) => {
@@ -142,11 +146,14 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
       entrou, saiu, saldoEmpresa: Number(p.saldo),
     };
   });
-  const transferencias: TransferenciaDoVeiculo[] = recentes.map((r) => ({
-    id: r.id, criadoEm: r.criadoEm, produto: r.produto.nome, unidade: r.produto.unidade, quantidade: Math.abs(Number(r.quantidade)),
-    sentido: Number(r.quantidade) < 0 ? "PARA_ALMOXARIFADO" : "PARA_VEICULO",
-    origem: r.origem === ORIGEM_MANUAL ? "MANUAL" : "APP", observacao: r.observacao, por: r.criadoPorId ? nomeDe.get(r.criadoPorId) ?? null : null,
-  }));
+  const transferencias: TransferenciaDoVeiculo[] = recentes.map((r) => {
+    const volta = Number(r.quantidade) < 0, outro = nomes.de(pares.get(r.id)?.veiculoId ?? r.localId), este = rotuloVeiculo(veiculo);
+    return {
+      id: r.id, criadoEm: r.criadoEm, produto: r.produto.nome, unidade: r.produto.unidade, quantidade: Math.abs(Number(r.quantidade)),
+      sentido: volta ? "PARA_ALMOXARIFADO" : "PARA_VEICULO", trajeto: volta ? `${este} → ${outro}` : `${outro} → ${este}`,
+      origem: r.origem === ORIGEM_MANUAL ? "MANUAL" : "APP", observacao: r.observacao, por: r.criadoPorId ? nomeDe.get(r.criadoPorId) ?? null : null,
+    };
+  });
   return {
     veiculo: { id: veiculo.id, placa: veiculo.placa, modelo: veiculo.modelo, rotulo: rotuloVeiculo(veiculo), equipe: veiculo.equipe?.nome ?? null, status: veiculo.status },
     itens, transferencias,

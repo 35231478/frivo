@@ -32,7 +32,9 @@ describe("POR-01, 02 e 07: datas e rótulos da OS", () => {
   });
 
   it("Início, equipamentos e Agenda leem a previsão como dia civil", () => {
-    expect(ler("lib/portal/inicio-server.ts")).toContain("chaveDiaCivil(o.previsaoConclusao)");
+    // A regra única da visita (portal-visita-da-agenda) lê a previsão como dia civil
+    expect(ler("lib/portal/inicio-server.ts")).toContain("visitaParaOCliente(o.atividades, o.previsaoConclusao");
+    expect(ler("lib/portal/inicio.ts")).toContain("previsao ? chaveDiaCivil(previsao) : null");
     const eq = ler("lib/portal/equipamentos-server.ts");
     expect(eq).not.toContain("chaveDiaBR");
     // POR-07: o histórico do equipamento com os rótulos do cliente, não os internos da OS
@@ -41,7 +43,8 @@ describe("POR-01, 02 e 07: datas e rótulos da OS", () => {
     const agenda = ler(P + "agenda/page.tsx");
     // Caçada do portal P-7: a separação Próximas x Atrasadas é a regra de lib/portal/agenda-filtros (dia civil e
     // instante pelo dia de Brasília; testada em portal-agenda-filtros)
-    expect(agenda).toContain("filtrosDaAgenda(");
+    expect(agenda).toContain("osComVisita(");
+    expect(ler("lib/portal/agenda-server.ts")).toContain("filtrosDaAgenda(");
     const filtros = ler("lib/portal/agenda-filtros.ts");
     expect(filtros).toContain("hojeDiaCivil(agora)");
     expect(filtros).toContain("previsaoConclusao: hoje");

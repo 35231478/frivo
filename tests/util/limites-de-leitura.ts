@@ -9,7 +9,7 @@
 export type Tratamento = "pagina" | "avisa" | "recentes" | "busca" | "rotina" | "amostra" | "sem tela";
 export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> = {
   "app/(dashboard)/admissoes/page.tsx": [1, "pagina"],
-  "app/(portal)/portal/(protegido)/agenda/page.tsx": [3, "avisa"],
+  "app/(portal)/portal/(protegido)/agenda/page.tsx": [1, "avisa"],
   "app/(portal)/portal/(protegido)/documentos/page.tsx": [1, "avisa"],
   "app/(portal)/portal/(protegido)/financeiro/page.tsx": [2, "avisa"],
   "app/(dashboard)/orcamentos/[id]/editar/page.tsx": [1, "recentes"],
@@ -41,6 +41,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/chat/conversa-os-servidor.ts": [1, "avisa"],
   "lib/clientes/historico-emails-server.ts": [1, "recentes"],
   "lib/comissoes/servidor.ts": [1, "avisa"],
+  "lib/orcamentos/pendencia-server.ts": [1, "amostra"],
   "lib/conferencia-mudanca/servidor.ts": [1, "recentes"],
   "lib/contratos/acompanhamento-server.ts": [1, "avisa"],
   "lib/contratos/reajuste-server.ts": [1, "recentes"],
@@ -67,7 +68,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/ia/ferramentas-comercial.ts": [1, "avisa"],
   "lib/ia/ferramentas-contas.ts": [1, "amostra"],
   "lib/ia/descricao-orcamento.ts": [2, "amostra"],
-  "lib/ia/ferramentas-acoes.ts": [1, "amostra"],
+  "lib/ia/abrir-os-server.ts": [1, "amostra"],
   "lib/ia/ferramentas-fase1.ts": [3, "amostra"],
   "lib/ia/ferramentas-operacao.ts": [1, "avisa"],
   "lib/ia/ferramentas.ts": [1, "amostra"],

@@ -210,9 +210,9 @@ describe.skipIf(!URL_PG)("ajuste pela conversa, versões e margem que fecha (Pos
     // o custo foi para ia_uso, com a origem desta frente
     expect(await prisma.iaUso.findFirst({ where: { orcamentoId: "o1", origem: "orcamento-ajuste" } })).toMatchObject({ sucesso: true, tokensEntrada: 3000 });
 
-    // aplicar: as linhas mudam, a versão de antes fica guardada, a linha do tempo registra; segue em rascunho
-    const ap = await rotaAjuste.POST(json(`/api/orcamentos/o1/ia/ajustes/${a.id}`, "POST", { acao: "aplicar" }), pA("o1", a.id));
-    expect(ap.status).toBe(200);
+    // aplicar com clique duplo: um grava e o outro é recusado; as linhas mudam, a versão de antes fica guardada, a linha do tempo registra; segue em rascunho
+    const aps = await Promise.all([1, 2].map(() => rotaAjuste.POST(json(`/api/orcamentos/o1/ia/ajustes/${a.id}`, "POST", { acao: "aplicar" }), pA("o1", a.id))));
+    expect(aps.map((x) => x.status).sort()).toEqual([200, 409]);
     const depois = await linhasDoO1();
     expect(depois.status).toBe("RASCUNHO");
     expect(depois.materiais).toEqual(["pCondB:3300"]);

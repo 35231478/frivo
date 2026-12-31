@@ -1,5 +1,5 @@
 /**
- * Excluir o lançamento parcelado inteiro (receita e despesa) e a conta a pagar cancelada: PostgreSQL real, rotas de verdade.
+ * Excluir o lançamento (parcelado inteiro ou avulso, receita e despesa) e a conta a pagar cancelada: PostgreSQL real, rotas de verdade.
  *  - O lançamento e todas as parcelas saem juntos, com o motivo e um evento em cada conta; o clique duplo não repete.
  *  - Recusa inteira, dizendo a parcela: baixa, boleto ativo ou em dúvida, nota, conciliação, perda; mês fechado e origem.
  *  - A parcela cancelada não impede. A despesa excluída some da lista, do detalhe e da busca, e não reabre.
@@ -133,6 +133,16 @@ describe.skipIf(!URL_PG)("Excluir o lançamento parcelado (PostgreSQL real)", ()
       const r = await Promise.all([receber(l.id), receber(l.id)]);
       expect(r.map((x) => x.status).sort()).toEqual([200, 409]);
       expect(await eventosR(ids)).toHaveLength(4);
+    });
+
+    it("a janela aberta pela parcela mostra o lançamento dela; a da avulsa segue a regra da lista", async () => {
+      const { l, ps } = await receita();
+      expect((await chamar("contas-receber/[id]/exclusao", "GET", ps[1].id)).json).toMatchObject({ id: l.id, numero: l.numero, impede: null, parcelas: [{}, {}, {}] });
+      const avulsa = (extra: Record<string, unknown> = {}) => prisma.contaReceber.create({ data: { empresaId: "e1", clienteId: "c1", numero: `CR-${++n}`, descricao: "Visita", valor: 80, status: "A_RECEBER", dataVencimento: D(DIAS[0]), ...extra } });
+      const a = await avulsa(), paga = await avulsa({ status: "RECEBIDO", valorRecebido: 80 });
+      expect((await chamar("contas-receber/[id]/exclusao", "GET", a.id)).json).toMatchObject({ id: a.id, impede: null, parcelas: [] });
+      expect((await chamar("contas-receber/[id]/exclusao", "GET", paga.id)).json.impede).toBe("Já tem recebimento: estorne antes de excluir.");
+      expect((await receber(a.id)).status).toBe(200);
     });
 
     it("sem motivo, recusa; a parcela sozinha continua sem excluir", async () => {
@@ -272,7 +282,63 @@ describe.skipIf(!URL_PG)("Excluir o lançamento parcelado (PostgreSQL real)", ()
       expect((await pagarUma(estornada.id)).status).toBe(200);
       const campo = await nova({ status: "CANCELADO", reembolsoTipo: "TECNICO" });
       expect((await pagarUma(campo.id)).json.erro).toBe("A conta vem de despesa de campo da OS. Desaprove a despesa na OS.");
-      expect((await pagar(aberta.id)).json.erro).toBe("A conta não é parcelada.");
+    });
+
+    it("a avulsa em aberto sai de vez pelo Excluir lançamento (Extrato e Competência), com as mesmas travas", async () => {
+      const nova = (extra: Record<string, unknown> = {}) => prisma.contaPagar.create({ data: { empresaId: "e1", numero: `CP-${++n}`, fornecedor: "Internet", descricao: "Internet", valorTotal: 90, saldoRestante: 90, dataVencimento: D(DIAS[0]), ...extra } });
+      const aberta = await nova();
+      expect((await chamar("contas-pagar/[id]/exclusao", "GET", aberta.id, undefined, "?lancamento=1")).json).toMatchObject({ numero: aberta.numero, valor: 90, parcelas: [], impede: null });
+      const r = await Promise.all([pagar(aberta.id), pagar(aberta.id)]);
+      expect(r.map((x) => x.status).sort()).toEqual([200, 409]);
+      expect(await prisma.contaPagar.findUnique({ where: { id: aberta.id } })).toMatchObject({ status: "CANCELADO", motivoCancelamento: MOTIVO.motivo });
+      expect(await eventosP([aberta.id])).toHaveLength(1);
+      expect((await chamar("contas-pagar/[id]/detalhe", "GET", aberta.id)).status).toBe(404);
+
+      const paga = await nova({ status: "PAGO_TOTAL", valorPago: 90, saldoRestante: 0 });
+      expect((await pagar(paga.id)).json.erro).toBe("A conta já tem pagamento. Estorne antes de excluir.");
+      const pg = await prisma.pagamentoContaPagar.create({ data: { contaPagarId: paga.id, valor: 90, dataPagamento: D("2026-05-10") } });
+      await conciliar({ pagamentoId: pg.id });
+      expect((await pagar(paga.id)).json.erro).toMatch(/pagamento conciliado com o extrato do banco/);
+      const campo = await nova({ reembolsoTipo: "TECNICO" });
+      expect((await pagar(campo.id)).json.erro).toMatch(/^A conta vem de despesa de campo/);
+      // O adiantamento que a folha já descontou, como no Cancelar
+      const vale = await nova();
+      const pessoa = await prisma.tecnico.create({ data: { empresaId: "e1", nome: "Caio Lima", cpf: "111.222.333-44", telefone: "11999990000" } });
+      await prisma.folhaVale.create({ data: {
+        empresaId: "e1", colaboradorId: pessoa.id, contaPagarId: vale.id, data: D("2026-05-10"), competencia: "2026-05", criadoPorNome: "Ana Souza",
+        descontos: { create: { empresaId: "e1", colaboradorId: pessoa.id, competencia: "2026-05", valor: 90 } },
+      } });
+      expect((await pagar(vale.id)).json.erro).toMatch(/já descontado na folha/);
+      expect(await eventosP([paga.id, campo.id, vale.id])).toHaveLength(0);
+    });
+
+    it("Excluir em lote: a avulsa sai de vez; paga, parcela e despesa de campo ficam, com o motivo", async () => {
+      const nova = (extra: Record<string, unknown> = {}) => prisma.contaPagar.create({ data: { empresaId: "e1", numero: `CP-${++n}`, fornecedor: "Internet", descricao: "Internet", valorTotal: 90, saldoRestante: 90, dataVencimento: D(DIAS[0]), ...extra } });
+      const [aberta, cancelada, paga, campo] = [await nova(), await nova({ status: "CANCELADO", motivoCancelamento: "Repetida" }), await nova({ status: "PAGO_TOTAL", valorPago: 90, saldoRestante: 0 }), await nova({ reembolsoTipo: "TECNICO" })];
+      const { ids } = await despesa();
+      const r = await chamar("contas-pagar/lote", "POST", "", { acao: "excluir", ids: [aberta.id, cancelada.id, paga.id, campo.id, ids[1]] });
+      expect(r.status).toBe(200);
+      expect(r.json.feitas.map((f: any) => [f.id, f.detalhe])).toEqual([[aberta.id, "Excluída"], [cancelada.id, "Excluída"]]);
+      const motivos = Object.fromEntries(r.json.ignoradas.map((i: any) => [i.id, i.motivo]));
+      expect(motivos[paga.id]).toBe("Despesa paga: estorne o pagamento antes.");
+      expect(motivos[ids[1]]).toBe("Parcela: exclua o lançamento parcelado inteiro ou use Cancelar.");
+      expect(motivos[campo.id]).toMatch(/^A conta vem de despesa de campo/);
+      expect((await eventosP([aberta.id, cancelada.id])).every((e: any) => e.detalhe.includes("Ação em lote"))).toBe(true);
+      expect(await eventosP([aberta.id, cancelada.id])).toHaveLength(2);
+      expect(await eventosP([paga.id, campo.id, ...ids])).toHaveLength(0);
+    });
+
+    it("o detalhe diz a baixa conciliada (receita e despesa): o Editar abre só com a descrição e os anexos", async () => {
+      const cp = await prisma.contaPagar.create({ data: { empresaId: "e1", numero: `CP-${++n}`, fornecedor: "Internet", descricao: "Internet", valorTotal: 90, valorPago: 90, saldoRestante: 0, status: "PAGO_TOTAL", dataVencimento: D(DIAS[0]) } });
+      const pg = await prisma.pagamentoContaPagar.create({ data: { contaPagarId: cp.id, valor: 90, dataPagamento: D("2026-05-10") } });
+      const cr = await prisma.contaReceber.create({ data: { empresaId: "e1", clienteId: "c1", numero: `CR-${++n}`, descricao: "Limpeza", valor: 100, valorRecebido: 100, status: "RECEBIDO", dataVencimento: D(DIAS[0]) } });
+      const rc = await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: cr.id, valor: 100, data: D("2026-05-10"), origem: "MANUAL" } });
+      const daPagar = async () => (await chamar("contas-pagar/[id]/detalhe", "GET", cp.id)).json.baixaConciliadaId;
+      const daReceber = async () => (await chamar("contas-receber/[id]", "GET", cr.id)).json.baixaConciliadaId;
+      expect([await daPagar(), await daReceber()]).toEqual([null, null]);
+      await conciliar({ pagamentoId: pg.id });
+      await conciliar({ recebimentoId: rc.id });
+      expect([await daPagar(), await daReceber()]).toEqual([pg.id, rc.id]);
     });
 
     it("Reabrir e Excluir ao mesmo tempo: a excluída não volta a valer", async () => {
@@ -294,6 +360,38 @@ describe.skipIf(!URL_PG)("Excluir o lançamento parcelado (PostgreSQL real)", ()
       expect((await pagarUma(c.id)).status).toBe(200);
       await retomarRecorrencia("e1", regra.id, "uA");
       expect((await prisma.contaPagar.findMany({ where: { recorrenciaId: regra.id } })).map((x: any) => [x.id, x.status])).toEqual([[c.id, "CANCELADO"]]);
+    });
+
+    it("parcela de folha no lançamento: sem Custo de pessoal, não mostra o valor dela nem exclui; com a permissão, segue", async () => {
+      const cat = await prisma.categoriaFinanceira.create({ data: { empresaId: "e1", nome: "Salários", tipo: "DESPESA", codigo: "4.03.01" } });
+      const { ps, ids } = await despesa({ categoriaId: cat.id, valorTotal: 777, saldoRestante: 777 });
+      await prisma.contaPagarAnexo.create({ data: { empresaId: "e1", contaPagarId: ps[0].id, nome: "contrato.pdf", tipo: "application/pdf", tamanho: 1 } });
+      const parcelas = async (id: string) => { const r = await chamar("contas-pagar/[id]/detalhe", "GET", id); expect(r.status).toBe(200); return r.json; };
+      como("e1", ["financeiro", "folha"]);
+      const previa = await chamar("contas-pagar/[id]/exclusao", "GET", ps[0].id, undefined, "?lancamento=1");
+      expect(previa.status).toBe(403);
+      expect(JSON.stringify(previa.json)).not.toContain("777");
+      expect((await pagar(ps[0].id)).status).toBe(403);
+      expect(await eventosP(ids)).toHaveLength(0);
+      expect((await parcelas(ps[0].id)).parcelas.map((p: any) => p.id)).toEqual([ps[0].id, ps[2].id]);
+      expect((await parcelas(ps[2].id)).anexos).toHaveLength(1);
+      // O lançamento é a parcela de folha: o anexo dele também não aparece nas irmãs
+      await prisma.contaPagar.update({ where: { id: ps[0].id }, data: { categoriaId: cat.id } });
+      expect((await parcelas(ps[2].id)).anexos).toHaveLength(0);
+      // Clonar leva o lançamento inteiro (valor e parcelas): a parcela de folha barra a cópia
+      const { recusaFolhaDoLancamento } = await import("@/lib/financeiro/sigilo-folha-server");
+      expect((await recusaFolhaDoLancamento(sessao.atual.user, ps[2].id))?.status).toBe(403);
+      // O "a pagar" da ficha é a soma de um favorecido só: a folha fica de fora
+      const { aPagarDoCadastro } = await import("@/lib/clientes/a-pagar-server");
+      await prisma.fornecedor.create({ data: { id: "fSocio", empresaId: "e1", nome: "Sócio" } });
+      await prisma.contaPagar.updateMany({ where: { id: { in: ids } }, data: { fornecedorId: "fSocio", dataVencimento: D("2026-01-10") } });
+      expect((await aPagarDoCadastro(sessao.atual.user, "fSocio"))?.vencido).toBe(100);
+      como();
+      expect((await parcelas(ps[2].id)).parcelas).toHaveLength(3);
+      expect((await aPagarDoCadastro(sessao.atual.user, "fSocio"))?.vencido).toBe(977);
+      expect(await recusaFolhaDoLancamento(sessao.atual.user, ps[2].id)).toBeNull();
+      expect((await pagar(ps[2].id)).status).toBe(200);
+      expect(await eventosP(ids)).toHaveLength(3);
     });
 
     it("outra empresa não acha; sem a permissão, 403", async () => {

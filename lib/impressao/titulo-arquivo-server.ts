@@ -37,7 +37,7 @@ export async function metadataImpressaoRelatorioDaOs(id: string, empresaId: stri
   return tituloDeArquivo(os ? [`Relatório ${os.numero}`, os.cliente?.nome] : [], "Relatório");
 }
 
-/** "Medição MED-0001 - Cliente" ou "Fatura 0001 - Cliente" */
+/** "Fatura 0001 - Cliente" */
 export async function metadataImpressaoMedicao(token: string, comoFatura = false): Promise<Metadata> {
   const m = await prisma.medicao.findUnique({
     where: { tokenPublico: token },
@@ -45,7 +45,7 @@ export async function metadataImpressaoMedicao(token: string, comoFatura = false
   });
   if (m && medicaoCancelada(m.status)) return tituloDeArquivo([], TITULO_CANCELADO);
   // PC2-12: impressa pelo portal, a medição é a "Fatura 9001"
-  return tituloDeArquivo(m ? [rotuloDocumentoMedicao({ numero: m.numero, avulsa: m.avulsa || comoFatura }), m.cliente.nome] : [], comoFatura ? "Fatura" : "Medição");
+  return tituloDeArquivo(m ? [rotuloDocumentoMedicao(m), m.cliente.nome] : [], "Fatura");
 }
 
 /** "Recibo CR-900 - Pagador", só da empresa de quem está logado */

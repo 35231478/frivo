@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { ConteudoProposta } from "@/lib/ia/acoes-token";
 import type { ContextoIA } from "@/lib/ia/base";
 import type { FeitoIA } from "@/lib/ia/proposta";
+import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 import { quandoVisita, rotuloStatusOs } from "@/lib/ia/achar-visita-server";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { PUT as salvarOs } from "@/app/api/ordens/[id]/route";
@@ -32,7 +33,7 @@ export async function executarOs(c: ConteudoProposta, ctx: ContextoIA, a: Ajuda)
   const base = `/api/ordens/${os.id}`, href = `/ordens/${os.id}`;
   const daOs = { params: Promise.resolve({ id: os.id }) };
   const feito = async (texto: string, registro: string, detalhe = ""): Promise<Execucao> => {
-    await prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: "Frivo IA", detalhes: `${texto}${detalhe} ${a.nota}` } });
+    await notaNoHistorico(os.id, ctx, `${texto}${detalhe} ${a.nota}`);
     return { ok: true, feito: { texto, href }, registro };
   };
   const falhou = async (r: Response): Promise<Execucao> => ({ ok: false, erro: await a.erroDa(r), status: r.status });
@@ -50,7 +51,7 @@ export async function executarOs(c: ConteudoProposta, ctx: ContextoIA, a: Ajuda)
     });
     if (!r.ok) return falhou(r);
     if (troca) return feito(`Visita da ${os.numero} de ${quandoVisita(visita)} com ${d.nome}.`, visita.id);
-    const depois = await prisma.ordemServico.findUnique({ where: { id: os.id }, select: { status: true } });
+    const depois = await prisma.ordemServico.findUnique({ where: { id: os.id }, select: { status: true } }).catch(() => null);
     const mudou = depois && depois.status !== os.status ? ` A OS passou para ${rotuloStatusOs(depois.status)}.` : "";
     return feito(`Visita da ${os.numero} de ${quandoVisita(visita)} cancelada.${mudou}`, visita.id, d.motivo ? ` Motivo: ${d.motivo}.` : "");
   }

@@ -126,16 +126,20 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
   });
 
   it("02: conta a pagar em 3 parcelas, com a divisão do financeiro", async () => {
+    await prisma.centroCusto.create({ data: { id: "cc-oficina", empresaId: "e1", nome: "Oficina" } });
+    await prisma.fornecedor.update({ where: { id: "f1" }, data: { centroCustoPadraoId: "cc-oficina" } });
     const p = await preparar("02", "preparar_despesa", (f) => ({
       valor: numero(f, /(\d+)/), fornecedor: trecho(f, /da (.+?) em /), parcelas: numero(f, /em (\d+) ?(?:x|vezes)/), vencimento: data(f),
     }), "Nova despesa");
     expect(p.linhas).toContain("Fornecedor: Refrigeração Polar Peças");
     expect(p.linhas).toContain("Parcelas: 3, R$ 300,00 em 10/01/2027; R$ 300,00 em 10/02/2027; R$ 300,00 em 10/03/2027");
     expect(p.linhas).toContain("Categoria: Peças e materiais (a padrão do fornecedor)");
+    expect(p.linhas).toContain("Centro de custo: Oficina (o padrão do fornecedor)");
     const r = await confirmar(p.token);
     expect(r.status, r.texto).toBe(200);
     const novas = await prisma.contaPagar.findMany({ where: { empresaId: "e1", fornecedorId: "f1", id: { not: "p1" } }, orderBy: { dataVencimento: "asc" } });
     expect(novas.map((c: any) => [Number(c.valorTotal), dia(c.dataVencimento), c.status])).toEqual([[300, "2027-01-10", "PENDENTE"], [300, "2027-02-10", "PENDENTE"], [300, "2027-03-10", "PENDENTE"]]);
+    expect(novas.map((c: any) => c.centroCustoId)).toEqual(["cc-oficina", "cc-oficina", "cc-oficina"]);
     expect(r.texto).toBe(`3 parcelas lançadas, R$ 900,00 no total, de ${novas[0].numero} a ${novas[2].numero}.`);
   });
 
@@ -332,7 +336,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
       expect(nomes(ctx)).not.toContain("preparar_despesa");
       const r = await perguntar("paguei a enel", "preparar_baixa", { lado: "pagar", quem: "Enel" }, "financeiro", ctx);
       expect(r.propostas ?? []).toEqual([]);
-      expect(r.texto).toContain("não dá acesso a mexer nas contas a pagar");
+      expect(r.texto).toContain("não dá acesso a alterar as contas a pagar");
     });
     it("o cartão não vale para outra empresa, nem para quem perdeu a permissão", async () => {
       const token = (await perguntar("paguei a enel", "preparar_baixa", { lado: "pagar", quem: "Enel" })).propostas![0].token;

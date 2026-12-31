@@ -373,6 +373,23 @@ describe("unidade SEM posição: a primeira chegada leva a posição do aparelho
     expect(lidas).not.toHaveBeenCalled();
   });
 
+  it("GPS que demora (dentro do prédio): o botão diz 'Registrando...' na hora, o segundo toque não conta e a chegada sobe uma vez", async () => {
+    cartoes = { aA: { rota: ROTA_ESCRITA, localSemPosicao: true } };
+    let responder: (() => void) | null = null;
+    vi.spyOn(window.navigator.geolocation, "getCurrentPosition").mockImplementation(((_ok: unknown, erro: () => void) => { responder = erro; }) as never);
+    await abrir();
+    const botao = $<HTMLButtonElement>("[data-cartao='aA'] button[data-cheguei]")!;
+    await act(async () => { botao.click(); botao.click(); });
+    await esperarAte(() => !!responder, "a leitura do GPS");
+    expect(texto(botao)).toBe("Registrando...");
+    expect(botao.disabled).toBe(true);
+    expect(chegadas()).toHaveLength(0);
+    await act(async () => { responder!(); });
+    await esperarAte(() => chegadas().length === 1, "o Cheguei subiu");
+    await esperar();
+    expect(chegadas()).toHaveLength(1);
+  });
+
   it("unidade com posição (localSemPosicao falso): o 'Cheguei' não manda posição", async () => {
     cartoes = { aA: { localSemPosicao: false } };
     await abrir();

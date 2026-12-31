@@ -1,6 +1,6 @@
-# Fila de pacotes: onde parou (30/12/2026)
+# Fila de pacotes: onde parou (31/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. Na fila: BC.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479) e o BF (#2493) também já entraram. Na fila: BG.
 
 ## Situação
 
@@ -21,9 +21,14 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | AZ | 27, de #2350 a #2376 | `claude/pacote-fila-24-12-az`, igual a `claude/soma-az`, sobre a master | `584fa21a2` | #2377, já na master |
 | BA | 8 (#2378, #2379, #2380, #2382, #2383, #2385, #2386 e #2387) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | `59420c4cd` | #2388, já na master |
 | BB | 1 (#2390) e três consertos | `claude/pacote-fila-25-12-bb`, sobre a master | `0cd2bb64c` | #2392, já na master |
-| BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | a ponta do ramo | PR próprio |
+| BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | `52004204f` | #2403, já na master |
+| BD | 12, de #2395 a #2402, de #2404 a #2406 e #2410 | `claude/pacote-fila-30-12-bd`, sobre a master | `4ac465f95` | #2418, já na master |
+| BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | `f55ff0d70` | #2479, já na master |
+| BF | 32, de #2433 a #2466, sem o #2457 e o #2463 | `claude/pacote-fila-31-12-bf`, sobre a master | `ad0c13159` | #2493, já na master |
+| BG | 28, de #2467 a #2497, sem o #2468 | `claude/pacote-fila-31-12-bg`, sobre a master | `4778ca7ee` | #2498, já na master |
+| BH | 9 (#2420, #2429, #2432, #2457, #2463, #2468, #2499, #2500 e #2501) | `claude/pacote-fila-31-12-bh`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** vai para o BD, o pacote seguinte ao BC.
+- **O que chegar agora:** o que vier depois do BH vai para o BI.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -226,11 +231,118 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Robô com internet lenta:** passava dos 200 minutos toda madrugada. Agora são duas máquinas, 1440 e 390, com as mesmas telas e os mesmos cliques.
 - **Superados, fora do pacote:** #2015 e #2004. O código dos dois está na master desde o Pacote AI.
 - **Esperam decisão, fora do pacote:** #1959, #1870, #1767, #1759, #1646, #1431 e #1118.
-- **Falta testar na tela:** a lista de PMOC em 1440 e 390, com a caixa de seleção, o menu da linha e a coluna Renovação.
+- **Telas:** a lista de PMOC foi conferida em 1440 e 390, com a seleção, o menu da linha e a coluna Renovação.
+
+### BD
+
+- **PRs, na ordem:** #2397, #2395, #2396, #2398, #2399, #2400, #2401, #2402, #2404, #2405, #2406 e #2410.
+- **Teste com data:** sem o #2410, `rotinas-situacoes-pg` cairia em todo PR a partir de 31/12.
+- **Ficam para o BE:** #2407, #2408, #2409 e os de #2411 em diante.
+- **Mais urgente:** #2397, o boleto com Pix do Itaú no endereço novo e o certificado sem gastar o token. A emissão do Inter não muda.
+- **Conflitos:** nenhum. O glossário e o documento da folha receberam trechos de dois PRs, e os dois ficaram.
+- **SQL:** `2027-07-22_contracheques.sql` (#2406), já aplicado em produção.
+- **Trava de largura:** saiu uma anotação sem uso em `importar-contracheques.tsx` (#2406). A tela não muda.
+- **Consertos da soma:** as tabelas do contracheque ganharam nome no motivo de não desfazer a importação (#2406). O teste com banco da compra segue a regra nova do Excluir na nota sem pedido (#2405): estorna e não apaga nada.
+- **#2406:** entra com o conserto do nome inteiro no contracheque (`38ff963c2`).
+- **Olhar primeiro:**
+  - Integrações bancárias: a gaveta do Itaú, com a linha Próximo passo;
+  - Folha do mês: importar o PDF do contador e conferir antes de confirmar;
+  - Extrato e Competência: Excluir lançamento com parcela paga;
+  - Compras: Editar, Clonar e Excluir na nota sem pedido.
+
+### BE
+
+- **PRs, na ordem:** #2432, #2407, #2426, #2408, #2412, #2409, #2411, #2413, #2414, #2415, #2416, #2417, #2419, #2421, #2422, #2423, #2424, #2425, #2427, #2428, #2430 e #2431.
+- **Teste com data:** sem o #2432, quatro arquivos de teste cairiam em todo PR a partir de 01/01/2027.
+- **De fora, à espera do Edione:** muda regra e não há decisão registrada.
+  - #2420: a câmera ou a localização obrigatória, quando negada, passa a ter "Fazer depois". Hoje o app não segue.
+  - #2429: pagamento e recebimento com data de mês fechado passam a ser recusados. Hoje o principal é aceito.
+- **Conflitos, com os dois lados mantidos:** Compras (#2408 e #2412 com o #2405), Excluir em lote (#2407 com #2417), encerramento da empresa (#2406 com #2422) e NFS-e (#2417 com #2425).
+- **Compra com nota:** o tipo fica travado, com a mensagem única do #2408.
+- **Inter:** os arquivos dele não mudam. O #2427 altera dois arquivos comuns aos bancos, e a gravação da emissão do Inter é a mesma.
+- **Olhar primeiro:**
+  - Compras: trocar o tipo de movimento, Vincular nota na compra já lançada e Editar a compra com nota;
+  - Contas a pagar e Extrato: Excluir o lançamento que se repete, com os três alcances;
+  - Fatura no lugar de medição: OS, contrato, NFS-e e permissão do Financeiro;
+  - Frivo IA: abrir OS falando.
+
+### BF
+
+- **PRs, na ordem:** de #2433 a #2456, #2458 a #2462 e #2464 a #2466.
+- **De fora, à espera do Edione:** muda regra e não há decisão registrada.
+  - #2457: na primeira contagem do veículo, o que passa do registrado soma ao saldo da empresa. Hoje a contagem vira a base e nada soma. O veículo só entra no inventário com o controle dele ligado.
+  - #2463: a planilha de saldo grava custo médio sem entrada de quantidade, no produto que não tem custo. Hoje o custo só entra com uma entrada. A planilha de produtos também passa a criar categoria.
+- **Entraram, com escolha de quem fez, para conferir:**
+  - #2446: Medir ambiente cria o ambiente dentro do pavimento;
+  - #2447: a única conta ativa já vem escolhida, também no adiantamento de salário;
+  - #2435: Faturar o mês abre no mês atual quando o anterior já está todo faturado;
+  - #2443: cliente com um só local ativo, a OS do orçamento vai para ele.
+- **Conflitos, com os dois lados mantidos:** motivo do boleto (#2417 com #2439), Excluir lançamento e sigilo da folha (#2407 com #2441), Posição de estoque (#2423 com #2456) e glossário (#2417 com #2460).
+- **Inter:** os arquivos dele não mudam.
+- **Sem PR:** a revisão do preço dos itens não atualiza o valor mensal da proposta de contrato. O conserto está em `claude/compassionate-goodall-t00cpw-proposta-digitado`.
+- **Olhar primeiro:**
+  - Estoque: transferência entre veículos, separar material e contar pelo celular;
+  - Admissão: contrato e documentos assinados na sequência, pelo link;
+  - Agenda e Linha do tempo: avisar o cliente e usar horário livre;
+  - Informar recebimento e pagamento no celular;
+  - Portal: a visita marcada no Início, na Agenda e no chamado.
+
+### BG
+
+- **PRs, na ordem:** #2481 e #2482 na frente; depois #2478, #2467, #2469 a #2477, #2480, #2483 a #2492, #2497, #2494, #2496 e #2495.
+- **SQL:** os dois já estão em produção: o do #2481, com as colunas da reserva, e o do #2480 (documentos em lote). Nada a aplicar.
+- **De fora, à espera do Edione:** muda regra e não há decisão registrada.
+  - #2468: a OS reaberta volta pausada desde a conclusão, até o colaborador tocar em Retomar. Muda horas, custo, margem e comissão. Hoje o início da atividade passa a ser a hora da reabertura.
+- **Entraram, com escolha de quem fez, para conferir:**
+  - #2474: o Almoxarife salva o preço e vê o histórico de preço do produto, com a permissão do cadastro de produtos. Nenhum perfil mudou;
+  - #2471: painel e aviso do fim da experiência, 15 dias antes;
+  - #2477: na importação, "Quitado" sem data passa a ser erro, e a parcela já lançada é reconhecida pelo valor inteiro e pelo vencimento original;
+  - #2481: a equipe reserva entra na OS gerada quando a da preventiva está inativa ou sem ninguém apto. Contrato sem equipe segue igual;
+  - #2482: a equipe ou o colaborador com contrato ativo só é inativado depois de passar os contratos.
+  - #2494: o contrato sem ART atual sugere a do plano vigente, e só muda depois da confirmação;
+  - #2496: contas iguais na mesma planilha entram com aviso (D-71). Antes, a segunda era erro.
+- **Velocidade (#2483 a #2491):** lidos um a um. Mudam a forma de ler, com a mesma regra e os mesmos números. No Calendário, a OS do mesmo horário ganha ordem fixa. Em Contas a receber sai um logo que a tela não mostrava.
+- **Conflitos, com os dois lados mantidos:** aceite da solicitação (#2481 com #2470), lista de Contratos (#2482 com #2487), reabrir OS (#2417 com #2469), ficha do equipamento (#2428 com #2474), histórico da despesa (#2477), estilo do toque e do teclado (#2444 e #2472 com #2484) e glossário.
+- **Confirmar da Frivo IA (conserto feito no pacote):** confirmar o mesmo cartão duas vezes grava uma vez só, em todos os tipos. A reserva passou a ter trava no banco. Se o histórico falha depois de gravar, o cartão diz o que foi feito, sem liberar outro Confirmar. O Aplicar do ajuste de orçamento já gravava uma vez só, e o segundo passa a receber a recusa certa.
+- **Documentos em lote (#2480), conserto da soma:** dois cliques quase juntos podiam mostrar erro no segundo, com o envio já criado. Agora o segundo devolve o mesmo envio.
+- **"1 Issue" na ficha do contrato:** aviso do modo de desenvolvimento, já na master. O React do Next perde a posição de um elemento quando um pedaço da tela chega na hora de montar, e o identificador do título sai diferente. Em produção não há aviso. Falta decidir o conserto em `scripts/react-hidratacao.cjs`.
+- **Inter:** os arquivos dele não mudam.
+- **Olhar primeiro:**
+  - Contrato e Equipes: Equipe da preventiva e reserva, passar contratos, levar as OS futuras e a ocupação;
+  - Nova OS e aceite: a equipe do contrato já escolhida e quem está livre;
+  - celular: teclado aberto com janela na tela, Selecionar todos e a conversa do Atendimento;
+  - Documentos em lote: envio e quem falta assinar;
+  - listas de OS, Orçamentos, Contratos e Faturas: o logo do cliente.
+
+### BH
+
+- **PRs, na ordem:** #2420, #2429, #2457, #2463 e #2468, os cinco aprovados pelo Edione em 31/12/2026; o último commit do #2432; e #2499, #2500 e #2501, abertos depois do BG.
+- **SQL:** nenhum.
+- **Decisões de 31/12/2026, cada uma no documento do assunto:**
+  - #2420, primeiro acesso do técnico: `docs/app-tecnico/primeiro-dia-do-convite.md`;
+  - #2429, baixa com data de mês fechado: `docs/financeiro/fechamento-do-mes.md`;
+  - #2457, primeira contagem do veículo: `docs/estoque-contagem.md`;
+  - #2463, custo médio e categoria pela planilha: `docs/implantacao-leva-3-4.md`;
+  - #2468, OS reaberta volta pausada: `docs/pausar-impedimento.md`;
+  - #2499, a visita feita fica com a equipe que a fez: `docs/contrato-equipe/README.md`;
+  - #2500, lançamento novo entra no mês fechado, com aviso: `docs/financeiro/fechamento-do-mes.md`;
+  - #2501, o custo da planilha aparece como Saldo inicial: `docs/implantacao-leva-3-4.md`.
+- **Conflitos:** a ajuda do Fechar mês (fica o texto do #2500) e o documento da implantação (fica a regra do #2501).
+- **#2432:** o PR entrou no BE, e um commit de teste chegou depois. Sem ele, dois testes cairiam a partir de 02/01/2027.
+- **Já na master, sem nada a juntar:** #2015 e #2004. O último commit de cada um repete um conserto que já entrou.
+- **"1 Issue" na ficha do contrato, consertado no pacote:** o React do Next apagava a posição de um elemento refeito, e o identificador do título saía diferente. Podia aparecer em qualquer tela com `useId`. Causa e correção em `docs/varredura/erro-418.md`.
+- **OS reaberta (#2468), consertado no pacote:** ao retomar, o início antigo acusava "atividade esquecida" na hora, no app, no sino e na janela de concluir. O aviso agora conta da retomada; as horas não mudam.
+- **Olhar primeiro:**
+  - Estoque: inventário de veículo contado e ainda não aprovado. Pedir recontagem antes de aprovar;
+  - Informar pagamento e recebimento com data de dezembro, com dezembro fechado;
+  - Nova despesa com competência em mês fechado: o aviso antes de salvar e a lista em Fechamento do mês;
+  - planilha de saldo com custo: Saldo inicial na prévia e no histórico do produto;
+  - OS reaberta no app: aparece pausada, com Retomar;
+  - primeiro acesso com a localização negada, em Android e iPhone de verdade.
 
 ## Arquivos de SQL
 
-Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já está na master. Os demais já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB e o BC não têm SQL.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -252,6 +364,15 @@ Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já 
 | BA | `2027-07-19_art_itens_cliente.sql` |
 | BA | `2027-07-20_troca_email_login.sql` |
 | BA | `2027-07-19_formulario_tipo_os.sql` |
+| BD | `2027-07-22_contracheques.sql`, já aplicado em produção |
+| BE | `2027-07-22_nota_na_compra_lancada.sql`, já aplicado em produção |
+| BE | `2027-07-22_assinatura_reforcada.sql`, já aplicado em produção |
+| BE | `2027-07-22_boleto_txid.sql`, já aplicado em produção |
+| BF | `2027-07-22_art_sem_uso.sql`, já aplicado em produção |
+| BF | `2027-07-22_nbs_por_servico.sql`, já aplicado em produção |
+| BF | `2027-07-23_admissao_varios_documentos.sql`, já aplicado em produção |
+| BG | `2027-07-22_contrato_equipe_preventiva.sql`, já aplicado em produção, com as colunas da reserva |
+| BG | `2027-07-24_documentos_em_lote.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -261,7 +382,7 @@ Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já 
 
 ## Como retomar
 
-1. **BC:** com a CI do PR verde e a conferência de tela, merge.
+1. **BH:** com a CI verde, merge. O que chegar depois vai para o BI.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

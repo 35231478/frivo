@@ -29,7 +29,7 @@ const erro = (e: Record<string, unknown>) => {
 describe("camposParaAplicar (o que vai para os serviços)", () => {
   it("os campos aceitos são exatamente os da seção fiscal do cadastro, menos a classificação do IBS/CBS (essa tem o padrão da empresa)", () => {
     expect(CAMPOS_FISCAIS).toEqual(["codigoLc116", "codigoMunicipal", "cnae", "nfseTributacao", "aliquotaISS", "issRetido", "issDevidoNoLocal", "discriminacaoPadrao"]);
-    expect(CAMPOS_NFSE_SERVICO.map((c) => c.key).filter((k) => !CAMPOS_FISCAIS.includes(k))).toEqual(["ibscbsClassTrib", "ibscbsIndOp"]);
+    expect(CAMPOS_NFSE_SERVICO.map((c) => c.key).filter((k) => !CAMPOS_FISCAIS.includes(k))).toEqual(["ibscbsClassTrib", "ibscbsIndOp", "codigoNbs"]);
     expect(erro({ ibscbsClassTrib: "000001" })).toMatch(/Campo não permitido: ibscbsClassTrib/);
   });
 

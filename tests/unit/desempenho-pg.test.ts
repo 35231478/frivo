@@ -213,7 +213,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     const [a, b] = await Promise.all([chamar(R.config, "GET"), chamar(R.config, "GET")]); // duas pessoas ao mesmo tempo
     expect([a.status, b.status]).toEqual([200, 200]);
     const cfg = (await chamar(R.config, "GET")).json;
-    expect(cfg.perfis.map((p: any) => `${p.nome}:${p.tipo}:${p.vigente}:${p.agendada}:${p.participantes.length}`)).toEqual(["Preventiva:TECNICO:null:null:0", "Corretiva:TECNICO:null:null:0", "Instalação:TECNICO:null:null:0", "Encarregado:GESTAO:null:null:0"]);
+    expect(cfg.perfis.map((p: any) => `${p.nome}:${p.tipo}:${p.vigente}:${p.agendada}:${p.participantes.length}`)).toEqual(["Preventiva:TECNICO:null:null:0", "Corretiva:TECNICO:null:null:0", "Instalação:TECNICO:null:null:0", "Líder da equipe:GESTAO:null:null:0"]);
     expect(cfg).toMatchObject({ competencia: "2026-11", competenciaSeguinte: "2026-12", ajustes: { retornoDias: 30, tiposRetorno: [] }, tvToken: null });
     expect(await prisma.desempenhoConfig.count()).toBe(1);
     expect(await prisma.desempenhoPerfil.count()).toBe(4);
@@ -331,8 +331,8 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
   it("o painel do mês: escore, composição com os números, faixa, posição por perfil e o resumo por equipe", async () => {
     await zerarOperacao();
     await chamar(R.regra, "PUT", { id: await perfilId("Corretiva") }, REGRA());
-    await chamar(R.regra, "PUT", { id: await perfilId("Encarregado") }, REGRA({ pesoPrazo: 50, pesoRelatorio: 0, pesoAvaliacao: 50, faixas: [{ nome: "Ouro", minimo: 90, valor: 500 }] }));
-    await participar("t1", "Preventiva"); await participar("t2", "Preventiva"); await participar("t3", "Corretiva"); await participar("t4", "Encarregado");
+    await chamar(R.regra, "PUT", { id: await perfilId("Líder da equipe") }, REGRA({ pesoPrazo: 50, pesoRelatorio: 0, pesoAvaliacao: 50, faixas: [{ nome: "Ouro", minimo: 90, valor: 500 }] }));
+    await participar("t1", "Preventiva"); await participar("t2", "Preventiva"); await participar("t3", "Corretiva"); await participar("t4", "Líder da equipe");
     // Ana: 3 de 4 no prazo, 4 relatórios completos, notas 5, 5 e 4
     await servico({ tecnicos: ["t1"], agendada: br("2026-11-02"), concluida: br("2026-11-02", "16:00"), nota: 5 });
     await servico({ tecnicos: ["t1"], agendada: null, prazo: "2026-11-04", concluida: br("2026-11-04", "23:30"), nota: 5 });
@@ -348,7 +348,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
 
     const p = await painel();
     expect(p.ativo).toBe(true);
-    expect(p.grupos.map((g: any) => g.perfil.nome)).toEqual(["Preventiva", "Corretiva", "Instalação", "Encarregado"]);
+    expect(p.grupos.map((g: any) => g.perfil.nome)).toEqual(["Preventiva", "Corretiva", "Instalação", "Líder da equipe"]);
     const ver = (g: any) => g.linhas.map((l: any) => `${l.posicao}:${l.nome}:${l.escore}:${l.faixa}:${l.bonus}`);
     expect(ver(p.grupos[0])).toEqual(["1:Ana Dias:88:Prata:200", "2:Bia Reis:84:Prata:200"]);
     expect(ver(p.grupos[1])).toEqual(["1:Edu Prado:71:Bronze:100"]);
@@ -808,7 +808,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     const tv = await chamar(R.tvPublica, "GET", { token: tvToken });
     expect(tv.status).toBe(200);
     expect(tv.json).toMatchObject({ empresa: "Clima Total", competencia: MES, atualizadoEm: AGORA.toISOString() });
-    expect(tv.json.grupos.map((g: any) => g.perfil)).toEqual(["Preventiva", "Corretiva", "Encarregado"]); // "Instalação" não tem ninguém
+    expect(tv.json.grupos.map((g: any) => g.perfil)).toEqual(["Preventiva", "Corretiva", "Líder da equipe"]); // "Instalação" não tem ninguém
     expect(Object.keys(tv.json.grupos[0].linhas[0]).sort()).toEqual(["escore", "faixa", "nome", "posicao"]);
     expect(tv.json.premiacoes.map((p: any) => `${p.titulo}:${p.temImagem}`)).toEqual(["Kit de ferramentas:true", "Vale-jantar:false"]);
     const texto = JSON.stringify(tv.json);
@@ -949,7 +949,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
   it("MULTIEMPRESA: a outra empresa configura o Desempenho dela sem ver nem mexer no meu", async () => {
     gestao({ empresaId: "e2" });
     const cfg = (await chamar(R.config, "GET")).json;
-    expect(cfg.perfis.map((p: any) => p.nome)).toEqual(["Preventiva", "Corretiva", "Instalação", "Encarregado"]); // os perfis DELA (mesmos nomes, outros ids)
+    expect(cfg.perfis.map((p: any) => p.nome)).toEqual(["Preventiva", "Corretiva", "Instalação", "Líder da equipe"]); // os perfis DELA (mesmos nomes, outros ids)
     expect(cfg.perfis.every((p: any) => p.vigente === null && p.participantes.length === 0)).toBe(true);
     expect(cfg.disponiveis.map((t: any) => t.nome)).toEqual(["Técnico da outra"]);
     expect(cfg.tiposOs.map((t: any) => t.nome)).toEqual(["Corretiva da outra"]);
@@ -998,7 +998,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
 
     const p = await previa();
     expect(p).toMatchObject({ competencia: MES, situacao: "ABERTO", bloqueio: null, fechamento: null });
-    expect(folhaTxt(p.folha)).toEqual(["1|Ana Dias|Preventiva|100|Ouro|350", "1|Bia Reis|Preventiva|100|Ouro|350", "1|Edu Prado|Corretiva|94|Ouro|350", "1|Carlos Lider|Encarregado|100|Ouro|500"]);
+    expect(folhaTxt(p.folha)).toEqual(["1|Ana Dias|Preventiva|100|Ouro|350", "1|Bia Reis|Preventiva|100|Ouro|350", "1|Edu Prado|Corretiva|94|Ouro|350", "1|Carlos Lider|Líder da equipe|100|Ouro|500"]);
     expect(p.folha.total).toBe(1550);
     // Hoje é 13/11: o mês está em andamento e há 2 itens sem revisão — os dois avisos
     expect(p.avisos).toEqual(["O mês ainda não terminou. O que acontecer depois do fechamento não entra no escore nem no bônus.", "Há 2 itens a revisar neste mês. Sem revisão, eles não pesam no escore fechado."]);
@@ -1028,12 +1028,12 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     const r = await fechar(MES, true);
     expect(r.status).toBe(201);
     expect(r.json).toMatchObject({ competencia: MES, versao: 1, situacao: "FECHADO", total: 1550, fechadoPor: "Gestora", fechadoEm: DEZEMBRO.toISOString(), reabertoEm: null, reabertoPor: null, reaberturaMotivo: null });
-    expect(folhaTxt(r.json.folha)).toEqual(["1|Ana Dias|Preventiva|100|Ouro|350", "1|Bia Reis|Preventiva|100|Ouro|350", "1|Edu Prado|Corretiva|94|Ouro|350", "1|Carlos Lider|Encarregado|100|Ouro|500"]);
+    expect(folhaTxt(r.json.folha)).toEqual(["1|Ana Dias|Preventiva|100|Ouro|350", "1|Bia Reis|Preventiva|100|Ouro|350", "1|Edu Prado|Corretiva|94|Ouro|350", "1|Carlos Lider|Líder da equipe|100|Ouro|500"]);
     const gravado = await prisma.desempenhoFechamento.findFirstOrThrow({ include: { linhas: { orderBy: { nome: "asc" } } } });
     expect(gravado).toMatchObject({ empresaId: "e1", competencia: MES, versao: 1, situacao: "FECHADO", fechadoPorId: "uG", fechadoPorNome: "Gestora" });
     expect(gravado.totalBonus.toNumber()).toBe(1550);
     expect(gravado.linhas.map((l: any) => `${l.tecnicoId}|${l.nome}|${l.perfil}|${l.posicao}|${l.escore}|${l.faixa}|${l.valor}|${l.empresaId}`)).toEqual([
-      "t1|Ana Dias|Preventiva|1|100|Ouro|350|e1", "t2|Bia Reis|Preventiva|1|100|Ouro|350|e1", "t4|Carlos Lider|Encarregado|1|100|Ouro|500|e1", "t3|Edu Prado|Corretiva|1|94|Ouro|350|e1",
+      "t1|Ana Dias|Preventiva|1|100|Ouro|350|e1", "t2|Bia Reis|Preventiva|1|100|Ouro|350|e1", "t4|Carlos Lider|Líder da equipe|1|100|Ouro|500|e1", "t3|Edu Prado|Corretiva|1|94|Ouro|350|e1",
     ]);
     expect(gravado.premios.map((x: any) => `${x.titulo}|${x.criterio}|${x.ganhadores.map((g: any) => g.tecnicoId)}`)).toEqual(["Kit de ferramentas|PRAZO|t1", "Vale-jantar|PRAZO|t1"]);
     // A prévia do mês passa a ser a folha gravada
@@ -1075,7 +1075,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     await participar("t1", "Preventiva");
     await prisma.equipe.update({ where: { id: "eqA" }, data: { liderId: "t4" } });
     await prisma.desempenhoRegra.updateMany({ where: { vigenteDesde: MES, perfil: { nome: { in: ["Preventiva", "Corretiva"] } } }, data: { metaMinima: 70, faixas: REGRA().faixas } });
-    await prisma.desempenhoRegra.updateMany({ where: { vigenteDesde: MES, perfil: { nome: "Encarregado" } }, data: { metaMinima: 70, faixas: [{ nome: "Ouro", minimo: 90, valor: 500 }] } });
+    await prisma.desempenhoRegra.updateMany({ where: { vigenteDesde: MES, perfil: { nome: "Líder da equipe" } }, data: { metaMinima: 70, faixas: [{ nome: "Ouro", minimo: 90, valor: 500 }] } });
     await prisma.tecnico.update({ where: { id: "t2" }, data: { nome: "Bia Reis" } });
     await chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Vale-jantar" });
   });
@@ -1120,7 +1120,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
       "11/2026;Ana Dias;Preventiva;1;100,0;Ouro;350,00;Kit de ferramentas / Vale-jantar",
       "11/2026;Bia Reis;Preventiva;1;100,0;Ouro;350,00;",
       "11/2026;Edu Prado;Corretiva;1;94,0;Ouro;350,00;",
-      "11/2026;Carlos Lider;Encarregado;1;100,0;Ouro;500,00;",
+      "11/2026;Carlos Lider;Líder da equipe;1;100,0;Ouro;500,00;",
       ";Total;;;;;1550,00;",
     ]);
     expect(arquivo.texto).not.toMatch(/imposto|encargo|inss|irrf|l[ií]quido|fgts/i);
@@ -1171,8 +1171,8 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect(h[0].premios.map((x: any) => `${x.titulo}:${x.ganhadores.map((g: any) => g.nome)}`)).toEqual(["Kit de ferramentas:Bia Reis", "Vale-jantar:Carlos Lider"]);
     // A folha de cada versão é a DELA: a v1 continua com os valores de quando foi fechada
     const [v2, v1] = await Promise.all(h.map((f: any) => chamar(R.fechamento, "GET", { id: f.id })));
-    expect(folhaTxt(v1.json.folha)).toEqual(["1|Ana Dias|Preventiva|100|Ouro|350", "1|Bia Reis|Preventiva|100|Ouro|350", "1|Edu Prado|Corretiva|94|Ouro|350", "1|Carlos Lider|Encarregado|100|Ouro|500"]);
-    expect(folhaTxt(v2.json.folha)).toEqual(["1|Bia Reis|Preventiva|95|Ouro|350", "2|Ana Dias|Preventiva|82|Prata|200", "1|Edu Prado|Corretiva|94|Ouro|350", "1|Carlos Lider|Encarregado|100|Ouro|500"]);
+    expect(folhaTxt(v1.json.folha)).toEqual(["1|Ana Dias|Preventiva|100|Ouro|350", "1|Bia Reis|Preventiva|100|Ouro|350", "1|Edu Prado|Corretiva|94|Ouro|350", "1|Carlos Lider|Líder da equipe|100|Ouro|500"]);
+    expect(folhaTxt(v2.json.folha)).toEqual(["1|Bia Reis|Preventiva|95|Ouro|350", "2|Ana Dias|Preventiva|82|Prata|200", "1|Edu Prado|Corretiva|94|Ouro|350", "1|Carlos Lider|Líder da equipe|100|Ouro|500"]);
     expect((await csv(h[1].id)).texto).toContain("11/2026;Ana Dias;Preventiva;1;100,0;Ouro;350,00;Kit de ferramentas / Vale-jantar"); // exporta a versão antiga também
     expect((await csv(h[0].id)).arquivo).toBe('attachment; filename="bonus-desempenho-2026-11-v2.csv"');
     // O painel do mês lê a versão que está valendo

@@ -194,6 +194,9 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     expect(await status("produtos", "p1")).toBe(404);
     como("e1", { ordens: { visualizar: true } }, "OPERADOR");
     expect(await status("produtos", "p1")).toBe(403);
+    // Quem cadastra produtos pelo Estoque abre a ficha do produto, e o preço dele; o serviço segue nas Configurações
+    como("e1", { estoque: { visualizar: true, cadastrarProdutos: true } }, "OPERADOR");
+    expect([await status("produtos", "p1"), await status("produtos", "p2"), await status("servicos", "s1")]).toEqual([200, 404, 403]);
   });
 
   it("Configurações › Histórico: filtro por pessoa, tipo e período, pesquisa sem acento e páginas", async () => {

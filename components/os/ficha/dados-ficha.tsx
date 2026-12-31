@@ -17,6 +17,7 @@ import { responsavelDoCabecalho } from "@/lib/os/responsavel-cabecalho";
 import { rotuloOrigemChamado } from "@/lib/os/quem-abriu";
 import type { CentralOs } from "@/lib/os/central";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { Dica } from "@/components/ui/dica";
 
 function Linha({ rotulo, children, ...dados }: { rotulo: string; children: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
   return (
@@ -93,5 +94,32 @@ export function LinhaOrigem({ os }: { os: any }) {
         <EtiquetaPedido situacao={os.pedidoClienteSituacao} alvo={{ osIds: [os.id] }} />
       </span>
     </Linha>
+  );
+}
+
+/**
+ * O que o orçamento combinou e a OS não guarda: com quem falar, o prazo escrito e as observações internas. Lidos do
+ * orçamento, sem cópia: as observações da OS e da atividade saem no relatório do cliente, e estas não podem sair.
+ */
+export function LinhasDoOrcamento({ os }: { os: any }) {
+  const o = os.orcamentoOrigem;
+  if (!o) return null;
+  const contato = o.contatoCliente, observacao = o.observacao?.trim(), prazo = o.prazoExecucao?.trim();
+  return (
+    <>
+      {contato && (
+        <Linha rotulo="A/C" data-contato-do-orcamento="">
+          {contato.nome}{contato.cargo ? ` (${contato.cargo})` : ""}
+          {contato.telefone && <> · <a href={`tel:${contato.telefone.replace(/[^\d+]/g, "")}`} className="text-acento hover:underline">{contato.telefone}</a></>}
+        </Linha>
+      )}
+      {prazo && <Linha rotulo="Execução" data-prazo-do-orcamento="">{prazo}</Linha>}
+      {observacao && (
+        <div className="flex gap-2 items-start" data-observacao-do-orcamento>
+          <dt className="text-ink-muted w-24 shrink-0">Observações internas <Dica texto="Escritas no orçamento. Não saem no relatório do cliente." /></dt>
+          <dd className="text-ink min-w-0 flex-1 break-words whitespace-pre-wrap">{observacao}</dd>
+        </div>
+      )}
+    </>
   );
 }

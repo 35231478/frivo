@@ -111,7 +111,8 @@ describe.skipIf(!URL_PG)("Notas recebidas PR2: Gerar e Vincular (PostgreSQL real
     ] });
     await prisma.categoriaPadrao.create({ data: { empresaId: "e1", operacao: "NOTA_COMPRA", categoriaId: "cat-nota" } });
     await prisma.contaBancaria.create({ data: { id: "banco-1", empresaId: "e1", nome: "Banco principal", padrao: true } });
-    await prisma.fornecedor.create({ data: { id: "forn-b", empresaId: "e1", nome: "Fornecedor B Ltda", documento: FORN_B, categoriaPadraoId: "cat-manut" } });
+    await prisma.centroCusto.create({ data: { id: "cc-oficina", empresaId: "e1", nome: "Oficina" } });
+    await prisma.fornecedor.create({ data: { centroCustoPadraoId: "cc-oficina", id: "forn-b", empresaId: "e1", nome: "Fornecedor B Ltda", documento: FORN_B, categoriaPadraoId: "cat-manut" } });
     // Já lançada à mão (e paga) antes da busca: a nota 102 parece com ela
     await prisma.contaPagar.create({ data: {
       id: "cp-mao", empresaId: "e1", numero: "CP-900", fornecedorId: "forn-b", fornecedor: "Fornecedor B Ltda", fornecedorCnpj: FORN_B,
@@ -200,7 +201,7 @@ describe.skipIf(!URL_PG)("Notas recebidas PR2: Gerar e Vincular (PostgreSQL real
     expect(r.status).toBe(201);
     expect(r.json).toMatchObject({ numero: expect.stringMatching(/^CP-/), fornecedorCriado: false });
     const conta = await prisma.contaPagar.findUnique({ where: { id: r.json.contaId } });
-    expect(conta).toMatchObject({ fornecedorId: "forn-b", categoriaId: "cat-manut", criadoPorId: "u-e1" });
+    expect(conta).toMatchObject({ fornecedorId: "forn-b", categoriaId: "cat-manut", centroCustoId: "cc-oficina", criadoPorId: "u-e1" });
     expect((await prisma.notaRecebida.findUnique({ where: { id: ids["102"] } })).situacao).toBe("IMPORTADA");
 
     const de_novo = await chamar("fiscal/recebidas/[id]/gerar", "POST", { params: { id: ids["102"] } });

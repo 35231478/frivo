@@ -73,7 +73,7 @@ describe("estorno de recebimento", () => {
   });
   it("rótulos da origem do recebimento", () => {
     expect(ORIGEM_RECEBIMENTO).toEqual({
-      MANUAL: "Informado à mão", BOLETO: "Boleto pago no banco", MEDICAO: "Pagamento da fatura/medição",
+      MANUAL: "Informado à mão", BOLETO: "Boleto pago no banco", MEDICAO: "Pagamento da fatura",
       RECUPERACAO: "Recuperação de perda", RECUPERACAO_POSTERIOR: "Recuperação de perda", LEGADO: "Baixa antiga (antes do histórico)",
     });
   });
@@ -121,5 +121,16 @@ describe("permissão Financeiro › Perdas", () => {
     expect(ACOES_LABEL.perdas).toBe("Perdas (marcar/reverter)");
     expect(PRESETS.FINANCEIRO.financeiro.contasReceber).toBe(true);
     expect(PRESETS.FINANCEIRO.financeiro.perdas ?? false).toBe(false);
+  });
+});
+
+describe("conta paga pelo boleto: a orientação não manda para um estorno que é recusado", () => {
+  const conta = { status: "RECEBIDO", valor: 1300, valorRecebido: 1300 } as never as Parameters<typeof motivoNaoCancelar>[0];
+  it("pago pelo boleto: quem resolve é o banco; recebida à mão: estornar antes", () => {
+    const doBanco = "Pago pelo boleto no banco: o estorno é com o banco, não aqui.";
+    expect(motivoNaoCancelar({ ...conta, boletoStatus: "PAGO" })).toBe(doBanco);
+    expect(motivoNaoExcluir({ ...conta, boletoStatus: "PAGO" })).toBe(doBanco);
+    expect(motivoNaoCancelar(conta)).toContain("estorne o recebimento");
+    expect(motivoNaoExcluir(conta)).toContain("estorne antes");
   });
 });

@@ -153,6 +153,18 @@ describe("aceitar na gaveta de Solicitações", () => {
     expect(erro("execucao")).toContain("Escolha quem executa");
   });
 
+  it("mostra quem está livre e perto na hora escolhida; um toque põe em Quem executa e a lista some", async () => {
+    respostas["/api/despacho/livres"] = { status: 200, corpo: { livres: 1, opcoes: [{ id: "t1", nome: "Caio", texto: "Livre, a 2,3 km", livre: true, km: 2.3, noDia: 1 }] } };
+    await montarGaveta();
+    await aceitarDe("s1");
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    expect(chamadas.find((c) => c.url.startsWith("/api/despacho/livres"))?.url).toMatch(/tipo=to1&unidade=un1/);
+    await clicar($("[data-escolher-livre='t1']"));
+    expect($("[data-quem-esta-livre]")).toBeNull();
+    await clicar($("[data-aceitar-e-agendar]"));
+    expect(post()?.corpo).toMatchObject({ tecnicoIds: ["t1"], tipoOsId: "to1" });
+  });
+
   it("24/12: abre com o dia de hoje e a hora sugerida, como na Nova OS; falta só quem executa", async () => {
     await montarGaveta();
     await aceitarDe("s1");

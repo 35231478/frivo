@@ -1,3 +1,4 @@
+import { artsDoContrato } from "@/lib/arts/do-contrato";
 import { numeroArt } from "@/lib/arts/rotulo";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
@@ -82,7 +83,9 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
   const relatorios = relatoriosLidos.map((r) => ({ ...r, dia: (r.tipo !== "MEDICAO" && r.ordemServico?.dataConclusao) || r.criadoEm }))
     .sort((a, b) => b.dia.getTime() - a.dia.getTime());
 
-  const arts = contratos.filter((c) => c.artNumero);
+  // Só a ART atual de cada contrato: a encerrada não aparece (lib/arts/do-contrato)
+  const artsPorContrato = await artsDoContrato(user.empresaId, contratos.map((c) => ({ id: c.id, clienteId: user.clienteId, artNumero: c.artNumero })));
+  const arts = contratos.flatMap((c) => { const a = artsPorContrato.get(c.id), numero = a?.atual?.numero ?? a?.digitada; return numero ? [{ ...c, artNumero: numero }] : []; });
   // Decisão 4 do PR C: os laudos dos locais sem plano no portal
   const locaisSemPlanoTodos = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planosTodos.flatMap((p) => p.locais.map((l) => l.unidadeId)), meusLocais, agora) : [];
   // Com o filtro, só os planos que cobrem o local escolhido (o plano de vários locais é gravado num só)
@@ -142,7 +145,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         {arts.length > 0 && (
           <PortalSecao titulo="ARTs" corpo="lista" data-documentos-arts>
             {arts.map((c) => (
-              <PortalLinha key={c.id} principal={`ART ${numeroArt(c.artNumero!)}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${registroCompletoRt(c.responsavelTecnico) ? ` (${registroCompletoRt(c.responsavelTecnico)})` : ""}` : ""}`} />
+              <PortalLinha key={c.id} principal={`ART ${numeroArt(c.artNumero)}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${registroCompletoRt(c.responsavelTecnico) ? ` (${registroCompletoRt(c.responsavelTecnico)})` : ""}` : ""}`} />
             ))}
           </PortalSecao>
         )}

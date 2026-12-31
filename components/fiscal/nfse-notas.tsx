@@ -30,6 +30,7 @@ import { BlocoNota, CampoNota, OPCAO_ESTRANGEIRA, OPCOES_PESSOA, OPCOES_RECOLHIM
 import { CamposRps, erroDoRps, rpsInicial, rpsParaEnviar } from "@/components/fiscal/campos-rps";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela): as notas emitidas, com status, nº,
@@ -59,6 +60,8 @@ interface Grupo {
   incidencia?: { tipo: "PRESTADOR" | "LOCAL"; cidade: string; uf: string; motivo?: "servico" | "cidade" | null } | null;
   /** CNAE do serviço (o da empresa quando o serviço não tem) */
   cnae?: string | null;
+  /** NBS dos serviços da nota (lib/nfse/nbs): o que está definido, se vai na nota e se falta */
+  nbs?: { codigos: { codigo: string; descricao: string | null }[]; envio: "DESLIGADO" | "SEM_IBSCBS" | "LIGADO"; falta: boolean; href: string };
   itens: { id: string; descricao: string; quantidade: number; valorTotal: number; desconto: number }[];
 }
 interface Previa {
@@ -76,14 +79,32 @@ interface Previa {
 const TOM: Record<string, TomStatus> = {
   ENVIANDO: "atencao", PROCESSANDO: "atencao", CONCLUIDO: "ok", REJEITADO: "atrasado", CANCELADO: "previsto", INTERROMPIDO: "atrasado",
 };
-/** NBS e deduções: preparados e desligados até a validação com o contador (lib/nfse/campos-desligados) */
+/** Deduções: preparadas e desligadas até a validação com o contador (lib/nfse/campos-desligados) */
 const TEXTO_DESLIGADO = "Desligado: falta validar com o contador.";
+/** A NBS na nota (lib/nfse/nbs): com o envio desligado, ou em nota sem IBS/CBS, o código não vai */
+const TEXTO_NBS = { DESLIGADO: "Envio desligado: a nota sai sem a NBS.", SEM_IBSCBS: "Nota sem IBS e CBS: a NBS não é enviada.", LIGADO: "Vai na nota do Padrão Nacional." } as const;
+const TEXTO_NBS_FALTA = "Falta a NBS. No Padrão Nacional, a nota não é enviada sem ela.";
 const TEXTO_CSRF = "No Padrão Nacional, PIS, COFINS e CSLL saem somados como CSRF.";
 const TEXTO_SEM_SERVICO = "Itens sem o serviço do catálogo (de onde vêm o código e o ISS): escolha o serviço de cada um.";
 const TEXTO_SEM_SERVICO_VER = "Itens sem o serviço do catálogo (de onde vêm o código e o ISS):";
 /** A tela consulta a cada 6 s, por até ~3 min; depois, só no botão */
 const INTERVALO_MS = 6_000;
 const MAX_RODADAS = 30;
+
+/** A NBS da nota: o código, se ele vai no envio e, faltando, o aviso antes de enviar com o atalho para definir */
+function CampoNbsDaNota({ nbs }: { nbs: Grupo["nbs"] }) {
+  const envio = nbs?.envio ?? "DESLIGADO";
+  const falta = envio === "LIGADO" && !!nbs?.falta;
+  return (
+    <div data-campo-nbs-nota={falta ? "FALTA" : envio}>
+      <CampoNota rotulo="NBS" obrigatorio={envio === "LIGADO"}>{nbs?.codigos.length ? nbs.codigos.map((c) => <span key={c.codigo} className="block" title={c.descricao ?? undefined}>{c.codigo}{c.descricao ? ` | ${c.descricao}` : ""}</span>) : null}</CampoNota>
+      <p className={cn("text-xs mt-1", falta ? "text-atencao-texto" : "text-ink-muted")}>
+        {falta ? TEXTO_NBS_FALTA : TEXTO_NBS[envio]}
+        {falta && nbs && <> <LinkSePode semAcesso={null} href={nbs.href} target="_blank" rel="noreferrer" className="text-acento hover:underline">Definir NBS do item</LinkSePode></>}
+      </p>
+    </div>
+  );
+}
 
 const codigoNota = (n: Pick<Nota, "codigoTributacao" | "codigoLc116">) =>
   `Código ${n.codigoTributacao ?? n.codigoLc116 ?? "—"}${n.codigoTributacao && n.codigoLc116 && n.codigoTributacao !== n.codigoLc116 ? ` (LC 116 ${n.codigoLc116})` : ""}`;
@@ -200,7 +221,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
         <p className="text-sm text-ink-muted bg-surface-page rounded-lg px-3 py-2.5" data-sem-medicao>
           {avulsa
             ? "A NFS-e sai da fatura, depois de faturar a OS."
-            : "A NFS-e sai da medição (o documento de cobrança). Gere a medição desta OS e aprove-a para emitir a nota."}
+            : "A NFS-e sai da fatura. Fature esta OS e aprove a fatura para emitir a nota."}
         </p>
       )}
       {dados.medicaoId && dados.notas.length === 0 && (configurarEm && dados.podeEmitir
@@ -224,7 +245,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
                   {n.ambiente === "HOMOLOGACAO" && <StatusPill tom="acento" tamanho="sm" data-homologacao="">Homologação</StatusPill>}
                 </p>
                 <p className="text-xs text-ink-muted mt-0.5">
-                  {n.medicao && origem === "OS" ? <>{n.medicao.rotulo ?? `Medição ${n.medicao.numero}`} · </> : null}
+                  {n.medicao && origem === "OS" ? <>{n.medicao.rotulo ?? `Fatura ${numeroFatura(n.medicao.numero)}`} · </> : null}
                   Enviada em {formatarDataHora(n.criadoEm)}{n.emitidaPor ? ` por ${n.emitidaPor.nome}` : ""}
                 </p>
               </div>
@@ -377,6 +398,10 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   // Os e-mails que vão receber a nota (guardados nela para o "Enviar por e-mail"; não vão ao PlugNotas)
   const [emails, setEmails] = useState<string[]>([]);
   const [rps, setRps] = useState(rpsInicial);
+  // Envio recusado: o que falta aparece no topo, e a janela volta para lá (o navegador seguraria a rolagem onde estava)
+  const topo = useRef<HTMLDivElement>(null);
+  const [recusas, setRecusas] = useState(0);
+  useEffect(() => { if (recusas) topo.current?.scrollIntoView?.({ block: "start" }); }, [recusas]);
 
   const carregar = useCallback(async () => {
     try {
@@ -445,7 +470,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       if (r.ok) { onEmitido(); return; }
       setErro(d?.erro ?? "Não foi possível emitir. Tente de novo.");
       if (d?.pendencias) setPrevia((p) => (p ? { ...p, pendencias: d.pendencias } : p));
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
+      setRecusas((r) => r + 1);
+    } catch { setErro("Sem conexão. Tente de novo."); setRecusas((r) => r + 1); } finally { setEnviando(false); }
   }
 
   const n = previa?.grupos.length ?? 0;
@@ -454,7 +480,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const bloqueado = !previa || previa.pendencias.length > 0 || n === 0 || discInvalida || !!erroDoRps(rps);
   const rascunhoInvalido = previa?.grupos.some((g) => textoDe(g).length > MAX_TEXTO_RASCUNHO) ?? false;
 
-  const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
+  const ref = previa ? (previa.medicao.rotulo ?? `Fatura ${numeroFatura(previa.medicao.numero)}`) : "";
   const t = previa?.tomador;
   // Cliente do exterior: o documento de lá aparece como foi cadastrado, sem máscara de CPF
   const exterior = !!t && tomadorDoExterior(t);
@@ -466,7 +492,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
         erro ? <ErroAoCarregar oque="os dados da emissão" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} />
           : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
       ) : (
-        <div className="space-y-4" data-emitir-nfse={somenteVer ? undefined : ""} data-ver-nfse={somenteVer ? "" : undefined}>
+        <div ref={topo} className="space-y-4" data-emitir-nfse={somenteVer ? undefined : ""} data-ver-nfse={somenteVer ? "" : undefined}>
           {/* Frente F, item 3a: o erro do envio no topo da janela, com o atalho para onde se corrige */}
           {erro && <MotivoFalha motivo={erro} clienteId={previa.medicao.clienteId} dados={{ "data-erro-emissao": "" }} />}
           <p className={cn("text-sm rounded-lg px-3 py-2 flex gap-2", previa.ambiente === "HOMOLOGACAO" ? "bg-acento-claro text-acento" : "bg-atencao-claro text-atencao-texto")} data-ambiente={previa.ambiente}>
@@ -508,7 +534,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               Vão sair <strong>{n} notas</strong>, uma por código de serviço e regra de ISS, como a prefeitura exige.
             </p>
           )}
-          {n === 0 && previa.pendencias.length === 0 && <p className="text-sm text-ink-muted">Os serviços desta medição já estão em notas.</p>}
+          {n === 0 && previa.pendencias.length === 0 && <p className="text-sm text-ink-muted">Os serviços desta fatura já estão em notas.</p>}
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">
             <div className="space-y-4 min-w-0">
@@ -576,11 +602,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                           </ul>
                         </div>
                         <CampoNota rotulo="CNAE" data-cnae>{g.cnae}</CampoNota>
-                        {/* Frente F, item 3b: NBS preparado e desligado (lib/nfse/campos-desligados) */}
-                        <div data-campo-desligado="nbs">
-                          <CampoNota rotulo="NBS">{null}</CampoNota>
-                          <p className="text-xs text-ink-muted mt-1">{TEXTO_DESLIGADO}</p>
-                        </div>
+                        <CampoNbsDaNota nbs={g.nbs} />
                         <div data-local-prestacao>
                           <CampoNota rotulo="Município de prestação do serviço" obrigatorio>{g.locais?.length ? g.locais.join(", ") : null}</CampoNota>
                           {!!g.locais?.length && (g.incidencia || !g.municipio) && (

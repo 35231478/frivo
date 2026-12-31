@@ -9,6 +9,7 @@ import { exigirAnexosPedido } from "@/lib/compras/anexos-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { contaPagarParaAnexos } from "@/lib/financeiro/anexos-pagar-server";
 import { contaParaAnexos } from "@/lib/financeiro/anexos-receber-server";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { MAX_ANEXOS_ORCAMENTO, MSG_LIMITE_ANEXOS, MSG_SO_RASCUNHO, orcamentoParaAnexos } from "@/lib/orcamentos/anexos-server";
@@ -71,7 +72,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(await anexosExcluidos(p.data.origem, a.empresaId, p.data.dono), { headers: { "Cache-Control": "private, no-store" } });
 }
 
-/** Recupera um deles: volta ao lugar com o mesmo id. A OS e a conta a receber registram no histórico */
+/** Recupera um deles: volta ao lugar com o mesmo id. A OS e as contas a receber e a pagar registram no histórico */
 export async function POST(req: NextRequest) {
   const p = alvo.safeParse(Object.fromEntries(req.nextUrl.searchParams));
   const corpo = z.object({ id: z.string().min(1).max(60) }).safeParse(await req.json().catch(() => null));
@@ -82,6 +83,7 @@ export async function POST(req: NextRequest) {
   const r = await recuperarAnexo({ origem, empresaId: a.empresaId, donoId: dono, id: corpo.data.id });
   if (!r) return NextResponse.json({ erro: "Anexo já recuperado ou com mais de 30 dias. Atualize a página." }, { status: 404 });
   if (origem === "CONTA_RECEBER") await registrarEventoCR({ empresaId: a.empresaId, contaReceberId: dono, tipo: "ANEXO_ADICIONADO", detalhe: `${r.nome} (recuperado)`, usuarioId: a.usuarioId });
+  if (origem === "CONTA_PAGAR") await registrarEventoCP({ empresaId: a.empresaId, contaPagarId: dono, tipo: "ANEXO_ADICIONADO", detalhe: `${r.nome} (recuperado)`, usuarioId: a.usuarioId });
   if (origem === "OS") {
     const foto = ehImagem(r.tipo);
     const x = await prisma.osAnexo.findUniqueOrThrow({ where: { id: r.id }, select: SELECT_ANEXO_GALERIA });

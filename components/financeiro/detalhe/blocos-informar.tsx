@@ -42,6 +42,9 @@ const LADO = {
 } as const;
 const data = (d: string | null) => (d ? formatarData(d) : "—");
 
+/** "Padaria Trigo Novo · Limpeza de três splits": no celular, em cima do dinheiro */
+export const resumoDoLancamento = (d: Pick<DadosDoLancamento, "pessoa" | "descricao">) => [d.pessoa, d.descricao].filter((x) => x && x !== "—").join(" · ");
+
 export function InformacoesDoLancamento({ d, categorias, onGravado }: { d: DadosDoLancamento; categorias?: ItemCadastro[]; onGravado: () => void }) {
   const L = LADO[d.tipo];
   const cad = useCadastro("categorias-financeiras", categorias);

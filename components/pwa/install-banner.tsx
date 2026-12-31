@@ -5,16 +5,12 @@ import Link from "next/link";
 import { Download, Smartphone, X } from "lucide-react";
 import { solicitarPermissaoEPush } from "@/lib/push";
 import { precisaInstalarNoIphone } from "@/lib/push/tipos";
+import { pedidoDeInstalacao, type EventoInstalar } from "@/lib/pwa/instalacao";
 
 const CHAVE_DISMISS = "frivo-install-dismiss";
 const DIAS_7 = 7 * 24 * 60 * 60 * 1000;
 
 const BOTAO = "inline-flex items-center gap-1.5 bg-acento hover:bg-acento-hover text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
 
 /**
  * Banner discreto no topo (mobile, app ainda não instalado) que aciona o prompt
@@ -22,7 +18,7 @@ interface BeforeInstallPromptEvent extends Event {
  * O iPhone não tem esse prompt: a faixa leva ao passo a passo (/instalar).
  */
 export function InstallBanner() {
-  const [evento, setEvento] = useState<BeforeInstallPromptEvent | null>(null);
+  const [evento, setEvento] = useState<EventoInstalar | null>(null);
   const [visivel, setVisivel] = useState(false);
   const [iphone, setIphone] = useState(false);
 
@@ -41,9 +37,12 @@ export function InstallBanner() {
 
     function onPrompt(e: Event) {
       e.preventDefault();
-      setEvento(e as BeforeInstallPromptEvent);
+      setEvento(e as EventoInstalar);
       setVisivel(true);
     }
+    // O pedido que chegou ainda no login (lib/pwa/instalacao): a troca de tela para o painel não recarrega a página
+    const guardado = pedidoDeInstalacao();
+    if (guardado) { setEvento(guardado); setVisivel(true); }
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", () => setVisivel(false));
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);

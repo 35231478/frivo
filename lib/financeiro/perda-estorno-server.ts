@@ -16,7 +16,7 @@ import {
   RECUPERACAO_POSTERIOR, inicioJanelaPerdas, motivoNaoEstornar, motivoNaoMarcarPerda, motivoNaoReverterPerda, motivoTextoInvalido,
 } from "@/lib/financeiro/perda-estorno";
 import { nomeDoCliente, SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
-import { comMesAberto, mesesFechados } from "@/lib/financeiro/mes-fechado-server";
+import { comMesAberto, exigirBaixaEmMesAberto, mesesFechados } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -93,6 +93,7 @@ async function reverterPerdaSemTrava(tx: Tx, p: ReversaoPerda) {
   if (posterior && p.recebimento!.data.toISOString().slice(0, 10) < chaveDiaBR(c.perdaEm!)) {
     throw new ErroConta(400, `A perda foi marcada em ${formatarData(chaveDiaBR(c.perdaEm!))}: a data do recebimento não pode ser anterior.`);
   }
+  if (p.modo === "RECUPERAR") await exigirBaixaEmMesAberto(tx, p.empresaId, p.recebimento!.data);
   if (pago != null && pago < reais(valorPerda)) return recuperarParte(tx, c, p, valorPerda, pago, posterior);
   const r = await tx.contaReceber.updateMany({
     where: { id: c.id, status: "PERDA" },
@@ -234,7 +235,7 @@ async function estornarRecebimentoSemTrava(tx: Tx, p: { empresaId: string; conta
       detalhe: [
         `Estorno de ${formatarMoeda(valor)} (recebido em ${formatarData(dataRecebida)})`,
         voltaPerda ? `${formatarMoeda(valor)} voltam a constar como perda` : `volta a faltar ${formatarMoeda(saldo)}`,
-        medicaoReaberta ? "a fatura/medição deixou de estar paga" : null,
+        medicaoReaberta ? "a fatura deixou de estar paga" : null,
         motivo,
       ].filter(Boolean).join(" · ") + (p.lote ? " (ação em lote)" : ""),
     },

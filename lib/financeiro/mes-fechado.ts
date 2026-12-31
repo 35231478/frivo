@@ -4,10 +4,13 @@
  *  - Fecha: "Fechar mês" em Fechamento do mês, ou o pacote enviado ao contador depois de o mês terminar.
  *  - Reabre: "Reabrir mês", depois do fechamento ou do envio. Vale o ato mais recente.
  *  - Só fecha mês que já terminou.
- *  - Fechado, o que conta naquela competência não muda: lançar, mudar data de competência, valor, categoria, centro de
- *    custo ou rateio, cancelar e excluir são recusados. Pagar e receber a conta do mês continua: o dinheiro entra na data
- *    da baixa; só juros, multa, desconto, tarifa e perda com data dentro do mês fechado são recusados.
- *  - O boleto pago avisado pelo banco sempre entra (é dinheiro que já caiu na conta).
+ *  - Fechado, o que já conta naquela competência não muda: mudar data de competência, valor, categoria, centro de custo
+ *    ou rateio, cancelar e excluir são recusados. Pagar e receber a conta do mês continua, com data de mês aberto: a
+ *    baixa, os juros, a multa, o desconto, a tarifa e a perda com data dentro do mês fechado são recusados.
+ *  - Lançamento novo pela tela (Nova receita, Nova despesa) e pela planilha entra no mês fechado, como no Conta Azul: em
+ *    aberto ou com a baixa em mês aberto. Antes de gravar, a tela avisa que o resultado muda e que o pacote do contador
+ *    precisa ser reenviado. As contas que nascem de outros módulos (folha, compra, faturamento) continuam recusadas.
+ *  - O que o banco comprova sempre entra: o boleto pago e a baixa pela linha do extrato (o dinheiro já passou pela conta).
  */
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
 
@@ -49,9 +52,38 @@ export const MSG_SEM_FECHAR_MES = "Fechar e reabrir o mês pede a permissão Fec
 export function msgMesFechado(meses: readonly string[]): string {
   const unicos = [...new Set(meses)].sort();
   if (unicos.length === 1) return `${rotuloMes(unicos[0])} está fechado: nada muda nessa competência. Para alterar, reabra em Fechamento do mês.`;
-  const lista = `${unicos.slice(0, 3).map(rotuloMes).join(", ")}${unicos.length > 3 ? ` e mais ${unicos.length - 3}` : ""}`;
-  return `Meses fechados: ${lista}. Nada muda nessas competências. Para alterar, reabra em Fechamento do mês.`;
+  return `Meses fechados: ${listaDeMeses(unicos)}. Nada muda nessas competências. Para alterar, reabra em Fechamento do mês.`;
 }
+
+const listaDeMeses = (meses: readonly string[]) => `${meses.slice(0, 3).map(rotuloMes).join(", ")}${meses.length > 3 ? ` e mais ${meses.length - 3}` : ""}`;
+
+/** O aviso antes de lançar num mês fechado: entra, o resultado muda e o contador precisa do pacote de novo */
+export function msgLancarEmMesFechado(meses: readonly string[]): string {
+  const unicos = [...new Set(meses)].sort();
+  return unicos.length === 1
+    ? `${rotuloMes(unicos[0])} está fechado: o resultado do mês muda. Reenvie o pacote do contador.`
+    : `Meses fechados: ${listaDeMeses(unicos)}. O resultado deles muda. Reenvie os pacotes do contador.`;
+}
+/** Na linha da planilha: curto, o aviso inteiro fica no alto da conferência */
+export const msgLinhaEmMesFechado = (mes: string) => `${rotuloMes(mes)} está fechado: a linha muda o resultado do mês.`;
+/** O mês fechou com a tela aberta: o aviso acabou de aparecer */
+export const MSG_CONFIRA_MES_FECHADO = "O mês foi fechado. Confira o aviso e salve de novo.";
+
+/** Os meses fechados das competências de um lançamento ("AAAA-MM-DD"), sem repetir */
+export function fechadosDoLancamento(dias: readonly (string | null | undefined)[], fechados: readonly string[]): string[] {
+  const meses = new Set(dias.map((d) => (d ?? "").slice(0, 7)));
+  return fechados.filter((m) => meses.has(m)).sort();
+}
+
+/** O lançamento que entrou no mês depois de ele fechar (Fechamento do mês) */
+export interface LancamentoDepois {
+  id: string; tipo: "RECEITA" | "DESPESA"; numero: string; descricao: string; pessoa: string; valor: number;
+  /** Quando entrou (ISO) e quem lançou */
+  em: string; quem: string | null; href: string;
+}
+
+/** A recusa da baixa com data dentro do mês fechado */
+export const msgBaixaEmMesFechado = (mes: string) => `${rotuloMes(mes)} está fechado: pagamento e recebimento não entram com data desse mês. Para usar a data, reabra em Fechamento do mês.`;
 
 /** Na linha do tempo da conta: o vencimento mudou e a competência ficou */
 export const msgCompetenciaMantida = (dia: string) => `Competência mantida em ${dia.split("-").reverse().join("/")}: o mês está fechado.`;

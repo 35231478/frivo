@@ -8,6 +8,7 @@
  */
 import type { Celula } from "@/lib/folha/planilha";
 import { chaveNome, numero, opcao, texto, type OpcaoRef } from "@/lib/importacao/motor";
+import type { Chave } from "@/lib/importacao/ja-lancada";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 
 export const ENTIDADE_RECEITAS = "receitas";
@@ -97,19 +98,8 @@ export function chaveReceita(p: { clienteId: string; codigoReferencia?: string |
     : `rec:${p.clienteId}|${chaveNome(p.descricao)}|${p.vencimento}|${centavos(p.valor)}`;
 }
 
-/**
- * As chaves de uma conta que JÁ existe (de qualquer origem: Nova receita, contrato, medição, importação anterior): a
- * de "sem código" sempre (a linha sem código que repete uma conta com código também é a mesma receita) e a de
- * código quando ela tem. Sem vencimento, nenhuma.
- */
-export function chavesDaConta(c: { clienteId: string | null; codigoReferencia?: string | null; descricao: string; dataVencimento: Date | string | null; valor: unknown }): string[] {
-  // Sem cliente (entrada criada pela conciliação), não há com quem comparar a planilha
-  if (!c.dataVencimento || !c.clienteId) return [];
-  const vencimento = (c.dataVencimento instanceof Date ? c.dataVencimento.toISOString() : String(c.dataVencimento)).slice(0, 10);
-  const base = { clienteId: c.clienteId, descricao: c.descricao, vencimento, valor: Number(c.valor) };
-  const cod = c.codigoReferencia?.trim();
-  return [chaveReceita(base), ...(cod ? [chaveReceita({ ...base, codigoReferencia: cod })] : [])];
-}
+/** A mesma chave, para as contas do banco e para as linhas (lib/importacao/ja-lancada) */
+export const CHAVE_RECEITA: Chave = (c) => chaveReceita({ ...c, clienteId: c.pessoa! });
 
 /** "2027-01-10" → "10/01/2027" (sem fuso: a data da planilha é dia civil) */
 export const dataBR = (iso: string) => iso.split("-").reverse().join("/");

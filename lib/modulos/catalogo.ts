@@ -200,7 +200,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   },
   {
     id: "financeiro", nome: "Financeiro", icone: "Wallet", categoria: "financeiro", gateAtivo: true,
-    descricao: "Contas a receber e a pagar, medições, fluxo de caixa e tesouraria.",
+    descricao: "Contas a receber e a pagar, faturas, fluxo de caixa e tesouraria.",
     aoDesligar: "Concluir a OS, aprovar o relatório e lançar a NF de compra continuam; só não geram conta a pagar nem a receber.",
     // Desligado: OS, relatório, nota de compra, fechamento do Desempenho, contrato e obra seguem —
     // a parte do dinheiro deles simplesmente não acontece (if no servidor, nunca 403). Ver docs.
@@ -258,7 +258,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     descricao: "Ficha de EPI, termos, advertências e os modelos da empresa.",
     aoDesligar: "O que já foi assinado continua nos anexos da ficha do colaborador; gerar documento novo para.",
     // "/api/termo-templates" NÃO é daqui: são os termos de referência da proposta (Orçamentos).
-    rotas: ["/api/documentos-gerados", "/configuracoes/modelos-documento", "/api/cadastros/modelos-documento"],
+    rotas: ["/documentos-em-lote", "/api/documentos-em-lote", "/api/documentos-gerados", "/configuracoes/modelos-documento", "/api/cadastros/modelos-documento"],
     permissoes: [["documentos", "criar"], ["documentos", "gerenciar"], ["documentos", "disciplinar"]],
   },
   {

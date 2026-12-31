@@ -43,7 +43,7 @@ const limpo = (v: string | null | undefined) => (v ?? "").trim();
 export interface RelogioAparelho { em?: string | null; agoraAparelho?: string | null }
 
 const SELECT_OS = {
-  id: true, numero: true, status: true, clienteId: true, unidadeId: true,
+  id: true, numero: true, chamadoNumero: true, status: true, clienteId: true, unidadeId: true,
   unidade: { select: { nome: true, contatoResponsavel: { select: { nome: true, whatsapp: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } } } },
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { email: true, whatsapp: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } },
@@ -259,7 +259,7 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
       try {
         envio = await enviarEmail(empresaId, {
           tipo: TEMPLATE_AVISO[d.evento], para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
-          variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
+          variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.chamadoNumero || os.numero, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
           dados: [{ rotulo: "Local", valor: os.unidade?.nome }, { rotulo: "Técnico", valor: tecnico?.nome }],
         });
       } catch (e) {

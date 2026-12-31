@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Check, ClipboardCheck, Loader2, Paperclip, Undo2, X } from "lucide-react";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { LIMITE_ENVIO_JSON, prepararDataUrl } from "@/lib/anexos-enviar";
 import { horaBR } from "@/lib/fuso";
 import { mudancaDaLinha, SEM_DESFAZER } from "@/lib/ia/desfazer";
+import type { EdicaoOs, FormularioOs } from "@/lib/ia/abrir-os";
 import { abrirValido, feitoValido, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
 
 /**
@@ -18,10 +20,15 @@ import { abrirValido, feitoValido, type FeitoIA, type PropostaIA } from "@/lib/i
  * há volta exata, por 30 minutos, e também pede confirmação; sem volta, o cartão avisa ANTES do Confirmar.
  */
 
+/** Os campos da OS nova só carregam quando há um cartão dela: o painel do chat está em todas as telas */
+const FormularioAbrirOs = dynamic(() => import("@/components/ia/formulario-abrir-os").then((m) => m.FormularioAbrirOs), {
+  ssr: false, loading: () => <Loader2 className="my-4 h-5 w-5 animate-spin text-ink-subtle" aria-label="Carregando" />,
+});
+
 export type DesfechoProposta =
   | { situacao: "feita"; feito: FeitoIA }
   | { situacao: "cancelada" }
-  | { situacao: "encerrada"; motivo: string };
+  | { situacao: "encerrada"; motivo: string; /** O registro que a primeira confirmação gravou */ href?: string };
 
 export type PropostaNaConversa = PropostaIA & { desfecho?: DesfechoProposta };
 
@@ -71,7 +78,7 @@ export function textoDoDesfecho(p: PropostaNaConversa): string {
 }
 
 /** Manda o selo. A resposta tem o "feito" ou o motivo; `fecha` = não adianta tentar de novo com este selo */
-async function mandarSelo(corpo: Record<string, unknown>, espera: number): Promise<{ feito: FeitoIA } | { erro: string; fecha: boolean }> {
+async function mandarSelo(corpo: Record<string, unknown>, espera: number): Promise<{ feito: FeitoIA } | { erro: string; fecha: boolean; href?: string }> {
   const ctrl = new AbortController();
   const prazo = setTimeout(() => ctrl.abort(), espera);
   try {
@@ -80,7 +87,7 @@ async function mandarSelo(corpo: Record<string, unknown>, espera: number): Promi
     const feito = res.ok ? feitoValido(j?.feito) : null;
     if (feito) return { feito };
     // Vencida, já confirmada ou sem permissão: o cartão fecha com o motivo (preparar de novo é pelo chat)
-    return { erro: typeof j?.erro === "string" ? j.erro : "Não foi possível salvar. Tente de novo.", fecha: [403, 409, 410].includes(res.status) };
+    return { erro: typeof j?.erro === "string" ? j.erro : "Não foi possível salvar. Tente de novo.", fecha: [403, 409, 410].includes(res.status), ...(typeof j?.href === "string" && j.href.startsWith("/") && { href: j.href }) };
   } catch {
     return { erro: ctrl.signal.aborted ? MSG_SEM_RESPOSTA : MSG_SEM_CONEXAO, fecha: false };
   } finally {
@@ -159,9 +166,11 @@ function DesfazerDoCartao({ feito, aoDesfazer }: { feito: FeitoIA; aoDesfazer: (
   );
 }
 
-export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
+export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
   proposta: PropostaNaConversa;
   aoMudar: (d: DesfechoProposta) => void;
+  /** Nova OS: o que a pessoa editou no cartão, para a conversa guardar */
+  aoEditar?: (f: FormularioOs) => void;
   aoAbrir?: () => void;
 }) {
   const conectado = useConectado();
@@ -172,6 +181,14 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
   const faltaFoto = proposta.comprovante === "obrigatorio" && !foto;
   const pede = ARQUIVO[proposta.arquivo ?? "cupom"];
   const d = proposta.desfecho;
+  // Nova OS: os campos do cartão, editáveis até o Confirmar
+  const [formulario, setFormulario] = useState(proposta.formulario);
+  const [pronto, setPronto] = useState(false);
+  const montar = useRef<(() => EdicaoOs | null) | null>(null);
+  const editavel = !d && !!formulario;
+  const espera = editavel && !pronto;
+  const linhas = (d?.situacao === "feita" && d.feito.linhas) || proposta.linhas;
+  const avisos = editavel ? formulario.avisos.map((a) => a.texto) : d?.situacao === "feita" && d.feito.linhas ? [] : proposta.avisos;
 
   async function anexar(e: ChangeEvent<HTMLInputElement>) {
     const arq = e.target.files?.[0];
@@ -183,12 +200,14 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
   }
 
   async function confirmar() {
-    if (gravando || !conectado || faltaFoto) return;
+    if (gravando || !conectado || faltaFoto || espera) return;
+    const edicao = editavel ? montar.current?.() : undefined;
+    if (edicao === null) { setErro("Confira os campos marcados."); return; }
     setGravando(true); setErro(null);
-    const r = await mandarSelo({ token: proposta.token, ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
+    const r = await mandarSelo({ token: proposta.token, ...(edicao && { edicao }), ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
     setGravando(false);
     if ("feito" in r) aoMudar({ situacao: "feita", feito: r.feito });
-    else if (r.fecha) aoMudar({ situacao: "encerrada", motivo: r.erro });
+    else if (r.fecha) aoMudar({ situacao: "encerrada", motivo: r.erro, ...(r.href && { href: r.href }) });
     else setErro(r.erro);
   }
 
@@ -197,9 +216,14 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
       <p className="flex items-center gap-1.5 font-semibold text-ink">
         <ClipboardCheck className="w-4 h-4 shrink-0 text-acento" aria-hidden />{proposta.titulo}
       </p>
-      <ul className="mt-1.5 space-y-0.5 pl-[1.375rem] text-ink">
-        {proposta.linhas.map((l) => <LinhaDoCartao key={l} linha={l} />)}
-      </ul>
+      {editavel ? (
+        <FormularioAbrirOs valor={formulario} montar={montar} aoFicarPronto={() => setPronto(true)} travado={gravando}
+          onChange={(f) => { setFormulario(f); setErro(null); aoEditar?.(f); }} />
+      ) : (
+        <ul className="mt-1.5 space-y-0.5 pl-[1.375rem] text-ink">
+          {linhas.map((l) => <LinhaDoCartao key={l} linha={l} />)}
+        </ul>
+      )}
       {!!proposta.registros?.length && (
         <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-[1.375rem]" data-registros-proposta>
           {proposta.registros.map((r) => (
@@ -207,7 +231,7 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
           ))}
         </p>
       )}
-      {proposta.avisos.map((a) => (
+      {avisos.map((a) => (
         <p key={a} className="mt-1.5 flex items-start gap-1.5 text-atencao-texto" data-aviso-proposta>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{a}
         </p>
@@ -230,7 +254,7 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
       ) : d?.situacao === "cancelada" ? (
         <p className="mt-3 text-ink-muted" data-proposta-cancelada>Cancelado. Nada foi gravado.</p>
       ) : d?.situacao === "encerrada" ? (
-        <p className="mt-3 text-ink-muted" data-proposta-encerrada>{d.motivo}</p>
+        <p className="mt-3 text-ink-muted" data-proposta-encerrada>{d.motivo}{d.href && <> <Link href={d.href} onClick={aoAbrir} className="text-acento hover:underline" data-abrir-feito>Abrir</Link></>}</p>
       ) : (
         <>
           {erro && <p className="mt-2 text-atrasado-texto" role="alert" data-erro-proposta>{erro}</p>}
@@ -248,7 +272,7 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
           ))}
           {SEM_DESFAZER[proposta.tipo] && <p className="mt-2 text-ink-muted" data-sem-desfazer>{SEM_DESFAZER[proposta.tipo]}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => void confirmar()} disabled={gravando || !conectado || faltaFoto} data-confirmar-proposta
+            <button type="button" onClick={() => void confirmar()} disabled={gravando || !conectado || faltaFoto || espera} data-confirmar-proposta
               className="inline-flex items-center gap-1.5 rounded-card bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
               {gravando && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}Confirmar
             </button>

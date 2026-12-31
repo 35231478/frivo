@@ -27,6 +27,7 @@ import { proximaParcelaPrevista, valorSoNaParcela } from "@/lib/contratos/valor-
 import { diferencas } from "@/lib/auditoria/trilha";
 import { textoDaTroca } from "@/lib/contratos/troca-repeticao";
 import { passoCobranca, repeticaoParaGravar, rotuloPeriodicidade, type Repeticao } from "@/lib/financeiro/contrato-previsao";
+import { erroDasEquipesDoContrato, trocaDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva-server";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 
 type Params = { params: Promise<{ id: string }> };
@@ -164,6 +165,9 @@ async function editar(req: NextRequest, { params }: Params) {
     ? motivoDoValor({ antes: valorAntes, depois: valorNovo, aplicar: aplicarValor, proxima, repeticao: existente, referencia: existente.nfseReferencia })
     : null;
 
+  // Equipe da preventiva e reserva: em cada uma, uma equipe OU um colaborador, da empresa e ativo (o que o contrato já tinha vale)
+  const equipeInvalida = await erroDasEquipesDoContrato(empresaId, resto, existente);
+  if (equipeInvalida) return erroNoCampo(equipeInvalida.campo, equipeInvalida.erro, 400);
   // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
   try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
@@ -229,6 +233,8 @@ async function editar(req: NextRequest, { params }: Params) {
       const nomes = new Map((await tx.contatoCliente.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
       alteracoes.push(...pessoas.map(([rotulo, a, d]) => `${rotulo}: ${a ? nomes.get(a) ?? "—" : "—"} → ${d ? nomes.get(d) ?? "—" : "—"}`));
     }
+    const daEquipe = await trocaDaEquipePreventiva(tx, empresaId, existente, c);
+    if (daEquipe) alteracoes.push(daEquipe);
     // O local que saiu e o que entrou, pelo nome: é a pergunta de quem abre o contrato meses depois
     const antesLocais = existente.unidades.map((x) => x.unidadeId);
     const saiu = antesLocais.filter((x) => !unidadeIds.includes(x)), entrou = unidadeIds.filter((x) => !antesLocais.includes(x));

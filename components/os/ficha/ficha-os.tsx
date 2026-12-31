@@ -18,7 +18,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { formatarDataHora, LABELS_PRIORIDADE } from "@/lib/utils";
 import { formatarDiaCivil } from "@/lib/os/prazos";
-import { LinhaOrigem, LinhaPrazoDaOs, LinhaResponsavel } from "@/components/os/ficha/dados-ficha";
+import { LinhaOrigem, LinhaPrazoDaOs, LinhaResponsavel, LinhasDoOrcamento } from "@/components/os/ficha/dados-ficha";
 import { quemAbriu, telefoneDoContato } from "@/lib/os/quem-abriu";
 import type { CentralOs } from "@/lib/os/central";
 
@@ -67,6 +67,7 @@ export function FichaOs({ os, central, onAtualizado, mais = false }: {
           {/* parte 2: quem responde (o da OS ou o das atividades) e de onde a OS veio, que estavam soltos embaixo do cabeçalho */}
           <LinhaResponsavel os={os} />
           <LinhaOrigem os={os} />
+          <LinhasDoOrcamento os={os} />
         </dl>
         <dl className="space-y-2 text-sm mt-4 pt-4 border-t border-surface-linha" data-cartao="datas">
           <Info rotulo="Aberta">

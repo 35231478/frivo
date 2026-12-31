@@ -223,10 +223,10 @@ describe.skipIf(!URL_PG)("Compras por categoria e relatórios do estoque (Postgr
     const tc = await csv.text();
     expect(tc).toContain("Materiais");
     expect(tc).not.toContain("4444");
-    // As visões: a página e o Exportar de cada uma
+    // As visões: a página e o Exportar de cada uma. O período vai na URL: sem ele a tela abre no ano de hoje, e as notas são de 2026
     for (const [visao, texto] of [["produtos", "Gás R-410A"], ["notas", "Ferragens Fictícias"], ["itens", "Alicate amperímetro"]] as const) {
-      expect(renderToStaticMarkup(await Compras({ searchParams: Promise.resolve({ visao }) }))).toContain(texto);
-      const r = await rotas.compras(req("financeiro/relatorios/compras-categorias", `formato=csv&visao=${visao}`));
+      expect(renderToStaticMarkup(await Compras({ searchParams: Promise.resolve({ visao, periodo: "ano", ref: "2026-03-10" }) }))).toContain(texto);
+      const r = await rotas.compras(req("financeiro/relatorios/compras-categorias", `formato=csv&visao=${visao}&de=2026-01-01&ate=2026-12-31`));
       expect(r.headers.get("content-disposition")).toContain({ produtos: "compras-por-produto-2026", notas: "relacao-das-compras-2026", itens: "produtos-comprados-2026" }[visao]);
       expect(await r.text()).toContain(texto);
       expect((await rotas.compras(req("x", `formato=pdf&visao=${visao}`))).status).toBe(200);

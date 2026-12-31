@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import L from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { FocoSemRolar } from "@/components/mapa/foco-sem-rolar";
 import type { PontoCliente } from "@/lib/clientes/mapa";
 
 const BRASIL: L.LatLngTuple = [-14.2, -51.9];
@@ -29,6 +30,7 @@ function Enquadrar({ pontos }: { pontos: PontoCliente[] }) {
 export function MapaClientesLeaflet({ pontos }: { pontos: PontoCliente[] }) {
   return (
     <MapContainer center={BRASIL} zoom={4} className="w-full h-full" scrollWheelZoom>
+      <FocoSemRolar />
       <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Enquadrar pontos={pontos} />
       {pontos.map((p) => (

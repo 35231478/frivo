@@ -205,9 +205,9 @@ describe("PMOC › Renovar: o diálogo", () => {
     await abrirDialogo();
     await digitar(INICIO, "10/01/2028");
     await digitar(EXPIRA, "09/01/2029");
-    expect($$("[data-item-renovado]").map((l) => texto(l).split("a partir de ")[1])).toEqual(["10/01/2028", "01/06/2028"]);
-    // vigência curta: a química (junho) não cabe
-    await digitar(EXPIRA, "09/04/2028");
+    expect($$("[data-item-renovado]").map((l) => texto(l).split("a partir de ")[1])).toEqual(["10/01/2028", "01/04/2028"]);
+    // vigência curta: a química (abril) não cabe
+    await digitar(EXPIRA, "31/03/2028");
     expect($$("[data-item-renovado]")).toHaveLength(1);
     expect($$("[data-item-fora]").map((l) => texto(l))).toContain("Item Limpeza Química · Split: começaria depois da nova expiração.");
   });

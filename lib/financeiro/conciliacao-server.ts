@@ -82,10 +82,15 @@ export const LIGACAO_VALENDO: Prisma.ConciliacaoWhereInput = {
   ],
 };
 
-/** A linha conta como pendente: PENDENTE, ou CONCILIADO sem nenhuma ligação que ainda valha */
-export const ITEM_PENDENTE: Prisma.ExtratoItemWhereInput = {
-  OR: [{ situacao: "PENDENTE" }, { situacao: "CONCILIADO", conciliacoes: { none: LIGACAO_VALENDO } }],
-};
+/**
+ * A linha conta como pendente: PENDENTE (com ou sem ligação), ou CONCILIADO sem nenhuma ligação que ainda valha.
+ * Escrita sem OR: a ligação que tira a linha da lista é só a da linha CONCILIADO. Com "PENDENTE ou CONCILIADO sem
+ * ligação", o banco conferia a ligação linha por linha: 600 ms com 28 mil linhas de extrato, contra 50 ms assim.
+ */
+export const ITEM_PENDENTE = {
+  situacao: { in: ["PENDENTE", "CONCILIADO"] },
+  conciliacoes: { none: { ...LIGACAO_VALENDO, extratoItem: { situacao: "CONCILIADO" } } },
+} satisfies Prisma.ExtratoItemWhereInput;
 
 export async function preferenciasDaEmpresa(empresaId: string, db: Db = prisma): Promise<PreferenciasComAutomatica> {
   const p = await db.conciliacaoPreferencia.findUnique({ where: { empresaId }, select: { exata: true, aproximada: true, conciliarExata: true, conciliarAproximada: true } });
@@ -623,7 +628,7 @@ async function ligarChave(
     const b = await registrarRecebimento(tx, {
       empresaId: p.empresaId, contaId: alvo.id, valor: reais(partes.valor), data: item.data, contaBancariaId: conta,
       jurosMulta: reais(partes.jurosMulta), multa: reais(partes.multa), desconto: reais(partes.desconto), tarifa: reais(partes.tarifa),
-      origem: "MANUAL", observacao: obsDe(p), usuarioId: p.usuarioId,
+      origem: "MANUAL", observacao: obsDe(p), usuarioId: p.usuarioId, peloExtrato: true,
     });
     if (b.quitou) p.quitadas?.push(alvo.id);
     await ligar(tx, p, item, { recebimentoId: b.recebimentoId }, "BAIXA");
@@ -640,7 +645,7 @@ async function ligarChave(
     empresaId: p.empresaId, contaId: alvo.id,
     pagamento: {
       valor: reais(partes.valor), dataPagamento: item.data, contaBancariaId: conta, banco: item.contaBancaria.nome, observacao: obsDe(p),
-      jurosMulta: reais(partes.jurosMulta), multa: reais(partes.multa), desconto: reais(partes.desconto), usuarioId: p.usuarioId,
+      jurosMulta: reais(partes.jurosMulta), multa: reais(partes.multa), desconto: reais(partes.desconto), usuarioId: p.usuarioId, peloExtrato: true,
     },
   });
   await ligar(tx, p, item, { pagamentoId: b.pagamento.id }, "BAIXA");
@@ -823,7 +828,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
       });
       await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: obsDe(p), usuarioId: p.usuarioId }, tx);
       const b = await registrarRecebimento(tx, {
-        empresaId: p.empresaId, contaId: conta.id, valor, data: item.data, contaBancariaId: item.contaBancariaId, origem: "MANUAL", observacao: obsDe(p), usuarioId: p.usuarioId,
+        empresaId: p.empresaId, contaId: conta.id, valor, data: item.data, contaBancariaId: item.contaBancariaId, origem: "MANUAL", observacao: obsDe(p), usuarioId: p.usuarioId, peloExtrato: true,
       });
       if (b.quitou) quitadas.push(conta.id);
       await ligar(tx, p, item, { recebimentoId: b.recebimentoId }, "LANCAMENTO");
@@ -844,7 +849,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
     });
     const b = await registrarPagamentoPagar(tx, {
       empresaId: p.empresaId, contaId: conta.id,
-      pagamento: { valor, dataPagamento: item.data, contaBancariaId: item.contaBancariaId, banco: item.contaBancaria.nome, observacao: obsDe(p), jurosMulta: 0, usuarioId: p.usuarioId },
+      pagamento: { valor, dataPagamento: item.data, contaBancariaId: item.contaBancariaId, banco: item.contaBancaria.nome, observacao: obsDe(p), jurosMulta: 0, usuarioId: p.usuarioId, peloExtrato: true },
     });
     await ligar(tx, p, item, { pagamentoId: b.pagamento.id }, "LANCAMENTO");
     return { itemId: item.id, contaId: conta.id };

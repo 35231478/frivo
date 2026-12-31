@@ -18,14 +18,19 @@ import { dataISO, efeitoDoContrato } from "@/lib/pmoc";
 export const INCLUIR_CONTRATO = {
   responsavelTecnico: { select: { id: true, nome: true, crea: true, formacao: true, registroUf: true, rnp: true } },
   unidades: { include: { unidade: true } },
-  // Anotações 01/12 (D): a ART do contrato é o item de ART aberto que aponta para ele
-  artItens: { where: { encerradoEm: null }, select: { artId: true }, take: 1 },
+  // Anotações 01/12 (D): a ART do contrato é o item aberto que aponta para ele, numa ART aberta (lib/arts/do-contrato)
+  artItens: { where: { encerradoEm: null, art: { encerradaEm: null } }, orderBy: { criadoEm: "desc" }, select: { artId: true }, take: 1 },
   anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
   reajustes: { orderBy: [{ data: "desc" }, { id: "desc" }], include: { usuario: { select: { nome: true } } } },
   historicoStatus: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
   recorrenciasLocais: true,
   prazosAtendimento: { select: CAMPOS_REGRA_ATENDIMENTO },
   vendedor: { select: { id: true, nome: true } },
+  // Equipe da preventiva: uma equipe OU um colaborador
+  equipePreventiva: { select: { id: true, nome: true, status: true } },
+  tecnicoPreventiva: { select: { id: true, nome: true, ativo: true } },
+  equipeReserva: { select: { id: true, nome: true, status: true } },
+  tecnicoReserva: { select: { id: true, nome: true, ativo: true } },
   // Contrato público: quem fiscaliza e quem cuida do contrato no órgão
   fiscal: { select: SELECT_CONTATO_ORGAO },
   gestor: { select: SELECT_CONTATO_ORGAO },

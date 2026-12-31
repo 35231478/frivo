@@ -395,6 +395,68 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
       expect(await contas(id)).toEqual([]);                                            // 40 − (14 − 2) = 28
     });
 
+    /**
+     * Empresa que começa: o almoxarifado é contado primeiro, sem nada registrado no veículo. O saldo da empresa fica só com
+     * o que estava no almoxarifado, e o que se acha depois no veículo tem de entrar nela, senão o almoxarifado fica devendo.
+     */
+    it("almoxarifado aprovado antes da primeira contagem do veículo: o que está no veículo entra na empresa", async () => {
+      const { saldosPorLocal } = await import("@/lib/estoque/locais-server");
+      const onde = async (p: string, v = "VAN1") => { const l = (await saldosPorLocal("e1", [p])).get(p)!; return [l[0].quantidade, l.find((x) => x.localId === v)?.quantidade ?? 0]; };
+      const van = (p: string, q: number, v = "VAN1") => contagem(p, q, { localTipo: "VEICULO", veiculoId: v });
+      await produto("gasb", { unidade: "kg" });
+      await cont.decidirContagem(ator, await contagem("gasb", 10.5), { aprovar: "todos" });
+      const id = await van("gasb", 2.75);
+      expect(await diferencas(id)).toEqual([[0, 2.75, 2.75, null]]);
+      await cont.decidirContagem(ator, id, { aprovar: "todos" });
+      expect([await saldo("gasb"), await razao("gasb"), ...(await onde("gasb"))]).toEqual([13.25, 13.25, 10.5, 2.75]);
+      // A segunda contagem do veículo compara com o saldo dele; contar o almoxarifado de novo não acha diferença
+      expect(await diferencas(await van("gasb", 2.75))).toEqual([]);
+      expect(await contas(await contagem("gasb", 10.5))).toEqual([]);
+
+      // Carregado e usado entre as duas contagens: 10 no almoxarifado, 3 vão para o carro, 1 é usado; achados 6 (4 já estavam)
+      await produto("luvab");
+      await cont.decidirContagem(ator, await contagem("luvab", 10), { aprovar: "todos" });
+      await carregar("VAN1", "luvab", 3); await usar("VAN1", "luvab", 1);
+      await pausa();
+      const b = await van("luvab", 6);
+      expect(await diferencas(b)).toEqual([[2, 6, 4, null]]);
+      await cont.decidirContagem(ator, b, { aprovar: "todos" });
+      expect([await saldo("luvab"), ...(await onde("luvab"))]).toEqual([13, 7, 6]);
+
+      // Carregado antes da contagem do almoxarifado: ela já descontou os 3 registrados; achados 2, falta 1
+      await produto("buchab"); await mover("buchab", "ENTRADA", 20, { custoUnitario: 1 });
+      await carregar("VAN1", "buchab", 3); await pausa();
+      await cont.decidirContagem(ator, await contagem("buchab", 17), { aprovar: "todos" });
+      const f = await van("buchab", 2);
+      expect(await diferencas(f)).toEqual([[3, 2, -1, -1]]);
+      await cont.decidirContagem(ator, f, { aprovar: "todos" });
+      expect([await saldo("buchab"), ...(await onde("buchab"))]).toEqual([19, 17, 2]);
+    });
+
+    it("primeira contagem do veículo: a ordem de aprovar não muda o resultado, com um ou dois veículos", async () => {
+      const { saldosPorLocal } = await import("@/lib/estoque/locais-server");
+      for (const [n, ordem] of [[0, 1, 2], [2, 0, 1], [1, 2, 0], [2, 1, 0]].entries()) {
+        const p = `porca${n}`;
+        await produto(p);
+        const ids = [await contagem(p, 30), await contagem(p, 4, { localTipo: "VEICULO", veiculoId: "VAN1" }), await contagem(p, 5, { localTipo: "VEICULO", veiculoId: "VAN2" })];
+        for (const i of ordem) { await cont.decidirContagem(ator, ids[i], { aprovar: "todos" }); await pausa(); }
+        const l = (await saldosPorLocal("e1", [p])).get(p)!;
+        expect([p, await saldo(p), l[0].quantidade, ...["VAN1", "VAN2"].map((v) => l.find((x) => x.localId === v)!.quantidade)]).toEqual([p, 39, 30, 4, 5]);
+      }
+    });
+
+    it("almoxarifado contado com o estoque do veículo desligado: aquela contagem não descontou o veículo", async () => {
+      await produto("anel"); await mover("anel", "ENTRADA", 12, { custoUnitario: 2 });
+      await carregar("VAN1", "anel", 3); await pausa();
+      await ligar(false);
+      await cont.decidirContagem(ator, await contagem("anel", 9), { aprovar: "todos" });     // a empresa fica com 9
+      await ligar(true); await pausa();
+      const id = await contagem("anel", 3, { localTipo: "VEICULO", veiculoId: "VAN1" });
+      expect(await diferencas(id)).toEqual([[0, 3, 3, 6]]);
+      await cont.decidirContagem(ator, id, { aprovar: "todos" });
+      expect(await saldo("anel")).toBe(12);
+    });
+
     it("a falta achada no veículo não vira falta no almoxarifado, em qualquer ordem de aprovação", async () => {
       await produto("mola"); await mover("mola", "ENTRADA", 30, { custoUnitario: 2 });
       await cont.decidirContagem(ator, await contagem("mola", 10, { localTipo: "VEICULO", veiculoId: "VAN1" }), { aprovar: "todos" });

@@ -12,6 +12,7 @@ import { formatarCpfCnpj, formatarData, formatarTelefone, cn, LABELS_SEGMENTO } 
 import { calcularStatusFinanceiroEmLote, COR_STATUS_FINANCEIRO_CALC } from "@/lib/status-financeiro";
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
 import { CircleAlert, FileCheck, Phone, MessageCircle } from "lucide-react";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -253,7 +254,7 @@ export default async function ClientesPage({
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                     {inadimplente(c.id) && <SeloInadimplente />}
                     <span className="text-ink-subtle">
-                      {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link prefetch={false} href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
+                      {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <LinkSePode prefetch={false} href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</LinkSePode>
                     </span>
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                   </div>
@@ -327,7 +328,7 @@ export default async function ClientesPage({
                 satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
                 // O número abre as OS do cliente (a lista de OS já filtrada)
-                os: <Link prefetch={false} href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
+                os: <LinkSePode prefetch={false} href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</LinkSePode>,
                 acoes: <AcoesComBotao><ClienteAcoes id={c.id} nome={nome} ativo={c.ativo} /></AcoesComBotao>,
               },
             };

@@ -256,3 +256,16 @@ A mesma correção valeu para as outras telas em que "a permissão existe mas o 
 (*Dados fiscais*, *Admissão digital*, *Modelos de documento*). A regra e a varredura inteira estão
 em `tests/unit/portao-rbac.test.ts`: todo item de menu marcado "a ação basta sozinha" tem de estar
 fora do portão, e toda tela fora do portão tem de se guardar sozinha.
+
+## Assinatura reforçada
+
+Localização, visto por parte, assinatura desenhada, código de integridade, representante da empresa e via
+assinada no link: `docs/assinatura-reforcada.md`. Desligada, a admissão segue como descrita aqui.
+
+## Fim da experiência
+
+A tela Admissões mostra quem termina a experiência ou a prorrogação nos próximos 15 dias, e o sino conta
+os mesmos nomes. A conta (`lib/admissao/experiencia.ts`) parte da data de admissão e dos prazos em
+Configurações › Admissão digital: com 45 e 45, o último dia é o 45º e o 90º, contando o da admissão.
+Zero em Experiência tira o painel; zero em Prorrogação deixa só o primeiro prazo. Entram colaboradores
+ativos, admitidos pelo link ou pelo cadastro. O prazo que passou sai da lista.

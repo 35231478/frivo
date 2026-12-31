@@ -21,6 +21,7 @@ import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
 import { whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { prazoDefinido } from "@/lib/os/prazo-execucao";
 import { diaDeSemanaAntes } from "@/lib/tecnico/agenda";
+import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 
 const SELECT_CARTAO = {
   id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, observacao: true, planoVisitasId: true, prazo: true, iniciadaEm: true,
@@ -38,8 +39,8 @@ const SELECT_CARTAO = {
   },
   _count: { select: { equipamentos: true, servicosAdicionais: true } },
   equipamentos: { where: { feito: true }, select: { id: true } },
-  // D1: a pausa aberta ("Pausada — motivo" no cartão)
-  pausas: { where: { fim: null }, orderBy: { inicio: "desc" }, take: 1, select: { clientId: true, motivo: true, inicio: true, impedimento: true, observacao: true } },
+  // D1: a pausa aberta ("Pausada — motivo" no cartão) e a espera da OS reaberta (a retomada dela é a base do aviso)
+  pausas: { where: { OR: [{ fim: null }, { motivo: MOTIVO_REABERTA }] }, orderBy: { inicio: "desc" }, select: { clientId: true, motivo: true, inicio: true, fim: true, impedimento: true, observacao: true } },
 } satisfies Prisma.AtividadeOsSelect;
 
 type AtividadeCartao = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_CARTAO }>;
@@ -91,6 +92,8 @@ export interface CartaoAtividade {
   materiais?: MaterialPrevisto[];
   /** Quando começou (ISO); a atividade em andamento antiga, sem a coluna, usa a hora agendada. null = não começou */
   iniciadaEm: string | null;
+  /** OS reaberta: quando foi retomada. O aviso de esquecida conta daqui; o início continua a base das horas */
+  retomadaEm?: string;
   /** Quem abriu a OS e como ela chegou (dado de escritório: fica em "Detalhes") */
   criadoPor: string | null;
   origem: string;
@@ -127,6 +130,8 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
   const c = os.cliente;
   // Endereço da unidade (onde o serviço acontece); sem ele, o do cliente — e a chave do local (OS simultâneas)
   const { endereco: local, local: localOs } = localDoAtendimento(os);
+  const aberta = a.pausas.find((p) => !p.fim);
+  const retomada = a.pausas.find((p) => p.fim && p.motivo === MOTIVO_REABERTA)?.fim;
   return {
     local: localOs,
     responsavelLocal: (u?.contatoResponsavel?.ativo && u.contatoResponsavel.nome.trim()) || null,
@@ -143,7 +148,8 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     // Dado de escritório (vai para "Detalhes" no topo da OS)
     criadoPor: os.criadoPor?.nome ?? null, origem: os.origem,
     equipamentosPrevistos: os.quantidadePrevista ?? null,
-    pausa: a.pausas[0] ? { clientId: a.pausas[0].clientId, motivo: a.pausas[0].motivo, inicio: a.pausas[0].inicio.toISOString(), impedimento: a.pausas[0].impedimento, ...(a.pausas[0].observacao?.trim() && { observacao: a.pausas[0].observacao }) } : null,
+    pausa: aberta ? { clientId: aberta.clientId, motivo: aberta.motivo, inicio: aberta.inicio.toISOString(), impedimento: aberta.impedimento, ...(aberta.observacao?.trim() && { observacao: aberta.observacao }) } : null,
+    ...(retomada && { retomadaEm: retomada.toISOString() }),
     obra: os.projetoVinculo ? {
       numero: os.projetoVinculo.projeto.numero, titulo: os.projetoVinculo.projeto.titulo, etapa: os.projetoVinculo.etapa?.nome ?? null,
       quantidadePrevista: os.projetoVinculo.etapa?.quantidadePrevista != null ? Number(os.projetoVinculo.etapa.quantidadePrevista) : null,

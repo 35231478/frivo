@@ -10,7 +10,7 @@
 import { randomBytes } from "node:crypto";
 import forge from "node-forge";
 import {
-  CAMINHO_BOLECODE, HOSTS_ITAU, carteiraItau, dacNossoNumeroItau, linhaDoCodigoBarras, modulo10, nossoNumeroItau, valorItau,
+  CAMINHO_BOLECODE, HOSTS_ITAU, carteiraItau, codigosDaRespostaItau, dacNossoNumeroItau, linhaDoCodigoBarras, modulo10, nossoNumeroItau, valorItau,
 } from "@/lib/bancos/itau-regras";
 
 export function itauSimulado(): boolean {
@@ -26,19 +26,36 @@ interface BoletoSim {
   valor: number; vencimento: string; situacao: "Em Aberto" | "Paga" | "Baixada";
   linha: string; barras: string; pix: string | null;
   pagamento: { valor: number; data: string } | null;
+  /** Aceito com 202: em quantas consultas ainda não aparece (Infinity = até concluirRegistrosSimulados) */
+  emRegistro: number;
 }
-interface AvisoSim { urlAviso: string; urlOauth: string; clientId: string; segredo: string }
-interface Estado { boletos: Map<string, BoletoSim>; avisos: Map<string, AvisoSim>; ca: { cert: forge.pki.Certificate; key: forge.pki.rsa.PrivateKey } | null; falha: FalhaSim | null }
-/** O próximo pedido de boleto: "registra e cala" (o banco fez e a resposta se perdeu), "cala" ou "erro 500" (não fez) */
-export type FalhaSim = "registra e cala" | "cala" | "erro 500";
+interface AvisoSim { id: string; tipo: string; urlAviso: string; urlOauth: string; clientId: string; segredo: string }
+interface Estado { boletos: Map<string, BoletoSim>; avisos: Map<string, AvisoSim[]>; avisoEmObjeto: boolean; ca: { cert: forge.pki.Certificate; key: forge.pki.rsa.PrivateKey } | null; falha: FalhaSim | null }
+/**
+ * O próximo pedido de boleto: "registra e cala" (o banco fez e a resposta se perdeu), "cala" ou "erro 500" (não fez),
+ * "em andamento" (202, aparece na segunda consulta) ou "em andamento demorado" (202, só aparece depois)
+ */
+export type FalhaSim = "registra e cala" | "cala" | "erro 500" | "em andamento" | "em andamento demorado";
 
 const g = globalThis as unknown as { __itauSimulado?: Estado };
-const estado = (): Estado => (g.__itauSimulado ??= { boletos: new Map(), avisos: new Map(), ca: null, falha: null });
+const estado = (): Estado => (g.__itauSimulado ??= { boletos: new Map(), avisos: new Map(), avisoEmObjeto: false, ca: null, falha: null });
 
 /** Só para os testes: começa do zero */
 export const zerarItauSimulado = () => { g.__itauSimulado = undefined; };
 /** Só para os testes: o próximo pedido de boleto falha deste jeito (uma vez) */
 export const falharProximaEmissaoSimulada = (falha: FalhaSim) => { estado().falha = falha; };
+
+/** Só para os testes: o cadastro do aviso passa a aceitar só `data` como objeto (como na coleção), e não como lista */
+export const avisoSoEmObjetoSimulado = (sim: boolean) => { estado().avisoEmObjeto = sim; };
+/** Só para os testes: os avisos cadastrados para o beneficiário */
+export const avisosSimulados = (idBeneficiario: string) => estado().avisos.get(idBeneficiario) ?? [];
+
+/** Só para os testes: os boletos aceitos com 202 passam a aparecer */
+export const concluirRegistrosSimulados = () => { for (const b of estado().boletos.values()) b.emRegistro = 0; };
+
+/** O que o Itaú recusa nos textos, e o tamanho de cada campo */
+const RECUSADOS = /[[\]:<>&;"'“”‘’()#*/\\\u0308ÄËÏÖÜäëïöü]/;
+const TAMANHOS: Record<string, number> = { nome_pessoa: 50, nome_logradouro: 45, nome_bairro: 15, nome_cidade: 20 };
 
 const so = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 const hojeISO = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
@@ -154,6 +171,12 @@ function emitir(body: any, comPix: boolean) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento) || vencimento < hojeISO()) campos.push({ campo: "data_vencimento", mensagem: "Data de vencimento não pode ser anterior à data atual." });
   if (!String(pessoa.nome_pessoa ?? "").trim()) campos.push({ campo: "nome_pessoa", mensagem: "Nome do pagador obrigatório." });
   if (so(end.numero_CEP).length !== 8) campos.push({ campo: "numero_CEP", mensagem: "CEP do pagador inválido." });
+  for (const [nome, max] of Object.entries(TAMANHOS)) {
+    const v = String((nome === "nome_pessoa" ? pessoa : end)[nome] ?? "");
+    if (RECUSADOS.test(v)) campos.push({ campo: nome, mensagem: "Caractere especial não permitido." });
+    if (v.length > max) campos.push({ campo: nome, mensagem: `Tamanho máximo de ${max} caracteres.` });
+  }
+  if (dado.descricao_instrumento_cobranca !== (comPix ? "boleto_pix" : "boleto")) campos.push({ campo: "descricao_instrumento_cobranca", mensagem: "Instrumento de cobrança inválido." });
   if (comPix && !String(d.dados_qrcode?.chave ?? "").trim()) campos.push({ campo: "chave", mensagem: "Chave Pix obrigatória para o boleto com Pix." });
   if (campos.length) return erro(400, "Requisição inválida", campos);
   const id = `${idBeneficiario}${carteira}${nossoNumero}`;
@@ -162,7 +185,7 @@ function emitir(body: any, comPix: boolean) {
   const barras = codigoBarrasSimulado(idBeneficiario, carteira, nossoNumero, valor, vencimento);
   const b: BoletoSim = {
     id, idBeneficiario, carteira, nossoNumero, valor, vencimento, situacao: "Em Aberto",
-    barras, linha: linhaDoCodigoBarras(barras)!, pix: comPix ? pixSimulado(id.slice(-26).padStart(26, "0"), valor) : null, pagamento: null,
+    barras, linha: linhaDoCodigoBarras(barras)!, pix: comPix ? pixSimulado(id.slice(-26).padStart(26, "0"), valor) : null, pagamento: null, emRegistro: 0,
   };
   // Validação: confere e não registra (como o banco)
   if (d.etapa_processo_boleto === "efetivacao") e.boletos.set(id, b);
@@ -172,13 +195,13 @@ function emitir(body: any, comPix: boolean) {
 function consultar(q: URLSearchParams) {
   const id = `${so(q.get("id_beneficiario"))}${carteiraItau(q.get("codigo_carteira"))}${nossoNumeroItau(q.get("nosso_numero") ?? "")}`;
   const b = estado().boletos.get(id);
-  if (!b) return erro(404, "Boleto não encontrado.");
+  if (!b || b.emRegistro-- > 0) return erro(404, "Boleto não encontrado.");
   return { status: 200, json: { data: [corpoDoBoleto(b, true).data] } };
 }
 
 function instrucao(id: string, acao: string, body: any) {
   const b = estado().boletos.get(id);
-  if (!b) return erro(404, "Boleto não encontrado.");
+  if (!b || b.emRegistro > 0) return erro(404, "Boleto não encontrado.");
   if (b.situacao === "Paga") return erro(422, "Boleto já liquidado: a instrução não pode ser aplicada.");
   if (b.situacao === "Baixada") return erro(422, "Boleto já baixado.");
   if (acao === "baixa") { b.situacao = "Baixada"; return { status: 204, json: null }; }
@@ -194,6 +217,24 @@ function instrucao(id: string, acao: string, body: any) {
 }
 
 /** Responde à chamada no lugar do Itaú (mesmo formato de resposta do cliente da API) */
+function cadastrarAviso(body: unknown) {
+  const data = (body as any)?.data;
+  const d = Array.isArray(data) ? data[0] : data;
+  if (Array.isArray(data) === estado().avisoEmObjeto || !d) return erro(400, "Requisição inválida", [{ campo: "data", mensagem: "Formato inválido." }]);
+  const tipos: string[] = d.tipos_notificacoes ?? [];
+  if (!d.webhook_url || !d.webhook_oauth_url || !d.webhook_client_id || !d.webhook_client_secret || !tipos.length) return erro(422, "Dados do aviso incompletos.");
+  const chave = so(d.id_beneficiario);
+  estado().avisos.set(chave, [...(estado().avisos.get(chave) ?? []), ...tipos.map((tipo) => (
+    { id: randomBytes(8).toString("hex"), tipo, urlAviso: d.webhook_url, urlOauth: d.webhook_oauth_url, clientId: d.webhook_client_id, segredo: d.webhook_client_secret }))]);
+  return { status: 201, json: { data: [{ id_beneficiario: d.id_beneficiario }] } };
+}
+
+function listarAvisos(q: URLSearchParams) {
+  const tipo = q.get("tipo_notificacao");
+  const lista = (estado().avisos.get(so(q.get("id_beneficiario"))) ?? []).filter((a) => !tipo || a.tipo === tipo);
+  return { status: 200, json: { data: lista.map((a) => ({ id_notificacao_boletos: a.id, webhook_url: a.urlAviso, tipo_notificacao: a.tipo })) } };
+}
+
 export async function respostaItauSimulada(
   host: string, caminho: string,
   o: { method?: string; token?: string; body?: unknown; form?: Record<string, string>; texto?: string },
@@ -211,44 +252,55 @@ export async function respostaItauSimulada(
     const falha = estado().falha;
     estado().falha = null;
     if (falha === "erro 500") return erro(500, "Erro interno.");
-    if (falha !== "cala") { const r = emitir(o.body, comPix); if (!falha) return r; }
+    if (falha !== "cala") {
+      const r = emitir(o.body, comPix);
+      if (!falha || r.status !== 200) return r;
+      if (falha !== "registra e cala") {
+        const { nossoNumero } = codigosDaRespostaItau(r.json);
+        for (const b of estado().boletos.values()) if (b.nossoNumero === nossoNumero) b.emRegistro = falha === "em andamento" ? 1 : Infinity;
+        return { status: 202, json: { codigo: "202", mensagem: "Operação em andamento." } };
+      }
+    }
     throw new Error("O Itaú não respondeu em 20 s.");
   }
   if (host === HOSTS_ITAU.consulta && rota === "/boletoscash/v2/boletos") return consultar(new URLSearchParams(busca));
   const m = /^\/cash_management\/v2\/boletos\/(\d{23})\/(baixa|data_vencimento)$/.exec(rota);
   if (host === HOSTS_ITAU.emissao && m && metodo === "PATCH") return instrucao(m[1], m[2], o.body);
-  if (host === HOSTS_ITAU.aviso && rota === "/boletos/v3/notificacoes_boletos" && metodo === "POST") {
-    const d = (o.body as any)?.data ?? {};
-    estado().avisos.set(so(d.id_beneficiario), { urlAviso: d.webhook_url, urlOauth: d.webhook_oauth_url, clientId: d.webhook_client_id, segredo: d.webhook_client_secret });
-    return { status: 201, json: { data: { id_beneficiario: d.id_beneficiario } } };
-  }
+  if (host === HOSTS_ITAU.aviso && rota === "/boletos/v3/notificacoes_boletos") return metodo === "POST" ? cadastrarAviso(o.body) : listarAvisos(new URLSearchParams(busca));
   return erro(404, `Caminho não simulado: ${metodo} ${host}${rota}`);
 }
 
 
 /**
  * O pagamento do boleto no banco simulado e o aviso ao Frivo, como o Itaú faz: pega o token no OAuth2 do aviso com a
- * credencial registrada e manda o aviso. Sem aviso registrado, só marca pago (a conferência diária acha).
+ * credencial registrada e manda um aviso por tipo cadastrado (a baixa operacional antes da efetiva). Sem aviso
+ * registrado, ou pago pelo QR Pix (o aviso do Pix é outro serviço), só marca pago: a conferência diária acha.
  */
-export async function pagarBoletoSimulado(id: string, o: { valor?: number; data?: string } = {}): Promise<{ ok: boolean; avisado: boolean; erro?: string }> {
+export async function pagarBoletoSimulado(id: string, o: { valor?: number; data?: string; pix?: boolean } = {}): Promise<{ ok: boolean; avisado: boolean; erro?: string }> {
   const e = estado();
   const b = e.boletos.get(id);
   if (!b) return { ok: false, avisado: false, erro: "Boleto não encontrado no banco simulado (o servidor reiniciou?)." };
   if (b.situacao !== "Em Aberto") return { ok: false, avisado: false, erro: `O boleto está ${b.situacao.toLowerCase()} no banco simulado.` };
   b.situacao = "Paga";
   b.pagamento = { valor: o.valor ?? b.valor, data: o.data ?? hojeISO() };
-  const aviso = e.avisos.get(b.idBeneficiario);
-  if (!aviso) return { ok: true, avisado: false };
+  const avisos = o.pix ? [] : [...(e.avisos.get(b.idBeneficiario) ?? [])].sort((x, y) => y.tipo.localeCompare(x.tipo));
+  if (!avisos.length) return { ok: true, avisado: false };
   try {
-    const basic = Buffer.from(`${aviso.clientId}:${aviso.segredo}`).toString("base64");
-    const t = await fetch(aviso.urlOauth, { method: "POST", headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=client_credentials" });
-    const tok = (await t.json().catch(() => null))?.access_token;
-    if (!t.ok || !tok) return { ok: true, avisado: false, erro: `O OAuth2 do aviso respondeu ${t.status}.` };
-    const r = await fetch(aviso.urlAviso, {
-      method: "POST", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ boletos: [{ idBeneficiario: b.idBeneficiario, numeroNossoNumero: b.nossoNumero, dataInclusaoPagamento: b.pagamento.data, valorPagoTotalCobranca: b.pagamento.valor.toFixed(2) }] }),
-    });
-    return r.ok ? { ok: true, avisado: true } : { ok: true, avisado: false, erro: `O aviso respondeu ${r.status}.` };
+    for (const aviso of avisos) {
+      const basic = Buffer.from(`${aviso.clientId}:${aviso.segredo}`).toString("base64");
+      const t = await fetch(aviso.urlOauth, { method: "POST", headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=client_credentials" });
+      const tok = (await t.json().catch(() => null))?.access_token;
+      if (!t.ok || !tok) return { ok: true, avisado: false, erro: `O OAuth2 do aviso respondeu ${t.status}.` };
+      const r = await fetch(aviso.urlAviso, {
+        method: "POST", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ boletos: [{
+          idBeneficiario: b.idBeneficiario, codigoCarteira: b.carteira, numeroNossoNumero: b.nossoNumero, valorPagoTotalCobranca: b.pagamento.valor.toFixed(2), valorCreditado: null,
+          dataInclusaoPagamento: b.pagamento.data, dataCredito: b.pagamento.data, chavePix: null, txid: null, endToEndId: null,
+        }] }),
+      });
+      if (!r.ok) return { ok: true, avisado: false, erro: `O aviso respondeu ${r.status}.` };
+    }
+    return { ok: true, avisado: true };
   } catch (err) {
     return { ok: true, avisado: false, erro: (err as Error)?.message ?? "falha no aviso" };
   }

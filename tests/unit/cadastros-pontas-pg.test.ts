@@ -99,9 +99,9 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
     como();
     const del = (id: string) => rota("api/medicoes/[id]", "DELETE", undefined, { id });
 
-    expect(await del("mEnviada")).toEqual({ status: 409, json: { erro: "Só o rascunho pode ser excluído. Depois de enviada, a medição é cancelada, não apagada." } });
+    expect(await del("mEnviada")).toEqual({ status: 409, json: { erro: "Só o rascunho pode ser excluído. Depois de enviada, a fatura é cancelada, não apagada." } });
     // antes estourava a chave estrangeira (500); agora é recusa clara
-    expect(await del("mComConta")).toEqual({ status: 409, json: { erro: "Esta medição já gerou conta a receber. Cancele em vez de excluir." } });
+    expect(await del("mComConta")).toEqual({ status: 409, json: { erro: "Esta fatura já gerou conta a receber. Cancele em vez de excluir." } });
     expect((await del("mComNf")).status).toBe(409);
     expect((await del("mE2")).status).toBe(404);
     expect(await prisma.medicao.count({ where: { id: { in: ["mEnviada", "mComConta", "mComNf", "mE2"] } } })).toBe(4);

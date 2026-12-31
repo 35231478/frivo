@@ -14,6 +14,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const resposta = await responderPublico(req, () => assinar(token, {
     nome: typeof b.nome === "string" ? b.nome : "",
     selfie: typeof b.selfie === "string" ? b.selfie : "",
+    // A assinatura reforçada: o código do texto lido, o desenho e a localização (conferidos no servidor)
+    hash: b.hash, desenho: b.desenho, localizacao: b.localizacao,
   }, { ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent") }));
   if (resposta.status === 200) {
     after(async () => {

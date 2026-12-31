@@ -213,10 +213,10 @@ describe("OS de contrato — MateriaisDoContrato", () => {
     expect(botao()!.disabled).toBe(false);
     await clicar(botao());
     expect(chamadas.filter((c) => c.metodo === "POST").map((c) => c.url)).toEqual(["/api/ordens/os1/materiais-campo/faturar"]);
-    expect(avisos.toasts).toEqual([["Fatura MED-9 criada com 1 material.", undefined]]);
+    expect(avisos.toasts).toEqual([["Fatura 9 criada com 1 material.", undefined]]);
     expect(nav.refresh).toBe(1);
     const link = $<HTMLAnchorElement>("[data-fatura-materiais]")!;
-    expect([link.getAttribute("href"), link.textContent, link.className.includes("min-h-[44px]")]).toEqual(["/financeiro/faturas/m9", "Abrir a fatura MED-9", true]);
+    expect([link.getAttribute("href"), link.textContent, link.className.includes("min-h-[44px]")]).toEqual(["/financeiro/faturas/m9", "Abrir a fatura 9", true]);
     expect(botao()).toBeNull();
   });
 
@@ -259,14 +259,14 @@ describe("medição — MateriaisCampoMedicao", () => {
   it("avisa o que espera a conferência (e ficou de fora), com o atalho para a lista de OS filtrada", async () => {
     await montarPrevia([mat("o1", "OS-0001", "i1", "Capacitor", 1, 60)], 2);
     const aviso = $("[data-materiais-a-conferir]")!;
-    expect(sp(aviso.textContent)).toContain("2 materiais de campo ainda esperam a conferência e não entraram nesta medição.");
+    expect(sp(aviso.textContent)).toContain("2 materiais de campo ainda esperam a conferência e não entraram nesta fatura.");
     expect(aviso.querySelector("a")!.getAttribute("href")).toBe("/ordens?material=conferir&periodo=todos");
     expect($("[data-total-materiais]")).toBeNull(); // uma OS só: o total dela basta
   });
 
   it("só a conferir (nada conferido): mostra o aviso no singular; sem nada, não aparece", async () => {
     await montarPrevia([], 1);
-    expect(sp($("[data-materiais-a-conferir]")!.textContent)).toContain("1 material de campo ainda espera a conferência e não entrou nesta medição.");
+    expect(sp($("[data-materiais-a-conferir]")!.textContent)).toContain("1 material de campo ainda espera a conferência e não entrou nesta fatura.");
     expect($$("[data-materiais-da-os]")).toHaveLength(0);
     await act(async () => root.unmount()); caixa.remove();
     await montarPrevia([], 0);

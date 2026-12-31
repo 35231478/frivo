@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import {
-  AlertCircle, ArrowLeft, ArrowRight, Camera, Check, ChevronDown, FileSignature, Loader2, RotateCcw, ShieldCheck, X,
+  AlertCircle, ArrowLeft, ArrowRight, Camera, Check, ChevronDown, Download, FileSignature, Loader2, RotateCcw, ShieldCheck, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,10 @@ import {
   ETAPAS, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH, ROTULO_ETAPA_CURTO, cpfBateComConvite, faltaNaEtapa, MSG_CPF_CONVITE, rotulosDosDocs, formVazio, obrigatoriosDa,
   type Etapa, type FormAdmissao,
 } from "@/lib/admissao/admissao";
+import { baixarArquivo } from "@/lib/baixar-cliente";
+import { AssinaturaPorPartes, type EnvioDaAssinatura } from "@/components/assinatura/assinatura-por-partes";
+import { DocumentosDaAdmissao } from "@/components/admissao/documentos-da-admissao";
+import { pendentesDaFila } from "@/lib/admissao/fila";
 import type { AdmissaoPublica } from "@/lib/admissao/admissao-server";
 import {
   CamposBanco, CamposDados, CamposDependentes, CamposDocumentos, CamposEndereco, VerificarEmail,
@@ -142,6 +146,27 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
     } catch (e) { setErro((e as Error).message); } finally { setAssinando(false); }
   }
 
+  /** Assinatura reforçada: o visto de uma cláusula ou anexo. Recusado (o texto mudou), a leitura vem de novo. */
+  async function darVisto(parte: { ordem: number; hash: string }) {
+    setErro("");
+    try {
+      const r = (await chamar("/visto", parte)) as { vistoEm: string };
+      setDados((d) => ({ ...d, leitura: d.leitura && { ...d.leitura, partes: d.leitura.partes.map((p) => (p.ordem === parte.ordem ? { ...p, vistoEm: r.vistoEm } : p)) } }));
+      return true;
+    } catch (e) { setErro((e as Error).message); await recarregar(); return false; }
+  }
+  async function assinarReforcada(envio: EnvioDaAssinatura) {
+    setErro("");
+    try { setDados((await chamar("/assinar", envio)) as AdmissaoPublica); subir(); }
+    catch (e) { setErro((e as Error).message); await recarregar(); }
+  }
+  async function baixarVia() {
+    setErro(""); setAssinando(true);
+    const r = await baixarArquivo(`/api/publico/admissao/${token}/contrato`, "Contrato assinado.pdf");
+    if (!r.ok) setErro(r.erro);
+    setAssinando(false);
+  }
+
   /* ───────── telas ───────── */
 
   const aviso = erro && (
@@ -163,6 +188,7 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
             <li>Os dados são usados para registrar a sua admissão e a folha de pagamento.</li>
             <li>Os documentos ficam guardados no cadastro da empresa, com acesso restrito ao RH.</li>
             <li>A data, a hora, o seu IP e o navegador ficam registrados como prova do aceite.</li>
+            {dados.assinaturaReforcada && <li data-lgpd-localizacao>A assinatura registra a foto, o desenho e, com permissão, a localização do aparelho.</li>}
             <li>O preenchimento é salvo a cada passo: dá para fechar e voltar depois.</li>
           </ul>
           <label className="flex items-start gap-2.5 text-sm text-ink cursor-pointer select-none">
@@ -182,9 +208,10 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
 
   // 2. Assinado: a tela final, com as orientações da empresa
   if (assinado) {
+    const faltaDocumento = pendentesDaFila(dados.fila).length > 0;
     return (
-      <div className="space-y-5" data-admissao-etapa="PRONTO" ref={topo}>
-        <section className="bg-white rounded-card shadow-card p-5 space-y-3 text-center">
+      <div className="space-y-5" data-admissao-etapa={faltaDocumento ? "ASSINATURAS" : "PRONTO"} ref={topo}>
+        {!faltaDocumento && <section className="bg-white rounded-card shadow-card p-5 space-y-3 text-center">
           <div className="mx-auto w-12 h-12 rounded-full bg-ok-claro flex items-center justify-center">
             <Check className="w-6 h-6 text-ok-texto" aria-hidden />
           </div>
@@ -192,7 +219,14 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
           <p className="text-sm text-ink-muted">
             Contrato assinado por {dados.assinaturaNome}. A {dados.empresa} já recebeu os seus dados.
           </p>
-        </section>
+          {dados.viaAssinada && !dados.fila.length && (
+            <Button type="button" variant="secondary" onClick={baixarVia} loading={assinando} className="w-full justify-center min-h-[44px]" data-baixar-via>
+              <Download className="w-4 h-4" aria-hidden /> Baixar o contrato assinado
+            </Button>
+          )}
+          {aviso}
+        </section>}
+        {dados.fila.length > 0 && <DocumentosDaAdmissao token={token} dados={dados} aoMudar={setDados} />}
 
         {dados.orientacoes && (
           <section className="bg-white rounded-card shadow-card p-5 space-y-2" data-orientacoes>
@@ -236,7 +270,7 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
           <span>Falta preencher: {falta.join(", ")}.</span>
         </div>
       )}
-      {aviso}
+      {!(naAssinatura && dados.leitura) && aviso}
 
       <section className="bg-white rounded-card shadow-card p-4 sm:p-5">
         {etapa === "DADOS" && (
@@ -257,7 +291,16 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
 
         {naAssinatura && (
           <div className="space-y-4" data-etapa-campos="CONTRATO">
-            {dados.contrato ? (
+            {dados.leitura ? (
+              <>
+                <h3 className="font-semibold text-ink">Contrato de trabalho</h3>
+                {dados.fila.length > 0 && (
+                  <p className="text-sm text-ink-muted" data-depois-do-contrato>Depois do contrato: {dados.fila.slice(1).map((i) => `${i.titulo} (${i.obrigatorio ? "obrigatório" : "voluntário"})`).join(", ")}.</p>
+                )}
+                <AssinaturaPorPartes leitura={dados.leitura} aoDarVisto={darVisto} aoAssinar={assinarReforcada} erro={erro}
+                  rotuloAssinar="Assinar o contrato" rotuloFoto="Foto sua, segurando o documento" />
+              </>
+            ) : dados.contrato ? (
               <>
                 <h3 className="font-semibold text-ink">Contrato de trabalho</h3>
                 <div className="max-h-72 overflow-y-auto rounded-lg border border-surface-border bg-surface-alt/40 p-3" data-contrato-texto>
@@ -295,7 +338,7 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
           </Button>
         )}
         {naAssinatura ? (
-          dados.contrato ? (
+          dados.contrato && !dados.leitura ? (
             <Button type="button" onClick={assinar} loading={assinando} disabled={!podeAssinar}
               className="flex-1 justify-center py-3" data-assinar>
               <FileSignature className="w-4 h-4" /> Assinar o contrato

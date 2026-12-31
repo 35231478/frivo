@@ -231,7 +231,7 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
     nome: "historico_cliente",
     descricao:
       "Histórico completo de UM cliente (por nome, nome fantasia ou CPF/CNPJ): últimas OS, equipamentos, avaliações do serviço, "
-      + "contratos e, conforme a permissão, as faturas (medições) e o que está em aberto e vencido. Com mais de um cliente "
+      + "contratos e, conforme a permissão, as faturas e o que está em aberto e vencido. Com mais de um cliente "
       + "parecido, devolve os candidatos para o usuário escolher.",
     entrada: entradaCliente,
     schema: { type: "object", properties: { cliente: { type: "string" } }, required: ["cliente"], additionalProperties: false },

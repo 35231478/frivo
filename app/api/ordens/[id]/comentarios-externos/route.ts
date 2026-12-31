@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id);
   if (foraDoEscopo) return foraDoEscopo;
   const { empresaId, id: usuarioId } = guard.session.user;
-  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, numero: true, chamadoNumero: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!os) return NextResponse.json({ erro: "OS não encontrada. Atualize a página." }, { status: 404 });
 
   const form = await req.formData().catch(() => null);
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   }));
 
   const email = await enviarComentarioAoCliente(empresaId, {
-    osId: id, numeroOs: os.numero, clienteNome: os.cliente?.nomeFantasia || os.cliente?.nome || "", autor, texto, para,
+    osId: id, numeroOs: os.chamadoNumero || os.numero, clienteNome: os.cliente?.nomeFantasia || os.cliente?.nome || "", autor, texto, para,
     anexos: guardados.map(({ a, bytes }) => ({ nome: a.nome, conteudo: bytes })),
   }).catch((e) => {
     // O detalhe do provedor fica no registro do servidor; a tela recebe a frase pronta

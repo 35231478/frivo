@@ -11,9 +11,9 @@ export const metadata: Metadata = { title: "Novo equipamento" };
 export default async function NovoEquipamentoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ unidadeId?: string; clienteId?: string; de?: string }>;
+  searchParams: Promise<{ unidadeId?: string; clienteId?: string; de?: string; pmocId?: string }>;
 }) {
-  const { unidadeId, clienteId, de } = await searchParams;
+  const { unidadeId, clienteId, de, pmocId } = await searchParams;
   const session = await exigirModuloNaPagina("equipamentos");
   // Sem permissão de criar: volta para a listagem (o botão "Novo" já fica oculto).
   if (!pode(session.user.permissoes, "equipamentos", "criar", session.user.role)) redirect("/equipamentos");
@@ -21,7 +21,7 @@ export default async function NovoEquipamentoPage({
   // (sem origem, para a tela de onde o cadastro foi pedido ou para a lista)
   return (
     <TelaCheia titulo="Novo equipamento" lista={rotaInternaSegura(de) ?? "/equipamentos"}>
-      <ProtegerSaida><EquipamentoForm unidadeIdFixo={unidadeId} clienteIdInicial={clienteId} voltar={de} /></ProtegerSaida>
+      <ProtegerSaida><EquipamentoForm unidadeIdFixo={unidadeId} clienteIdInicial={clienteId} voltar={de} pmocId={pmocId} /></ProtegerSaida>
     </TelaCheia>
   );
 }

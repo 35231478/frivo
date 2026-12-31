@@ -48,6 +48,11 @@ async function colunasDoMais(t) {
   return t.textos("[data-item-coluna]");
 }
 /** Liga a coluna no ⊕, vê se ela vira coluna da tabela e volta ao padrão */
+/** Volta as colunas ao padrão e espera a tela gravar, para a próxima conferência não achar a coluna que esta ligou */
+const restaurarColunas = async (t) => {
+  await colunasDoMais(t); const gravou = t.pg.waitForResponse((r) => r.url().includes("/api/preferencias/tabela") && r.request().method() === "PUT", { timeout: 5000 }).catch(() => {});
+  await t.clicar("[data-menu-colunas] button", "Restaurar padrão"); await t.esc(); await gravou;
+};
 const viraColuna = (nome) => ({ confere: `O ⊕ oferece ${nome}, e marcar faz dela uma coluna`, rota: null, faz: async (t) => {
   await abrir(t, RECEBER, "Câmara");
   const opcoes = await colunasDoMais(t);
@@ -55,9 +60,9 @@ const viraColuna = (nome) => ({ confere: `O ⊕ oferece ${nome}, e marcar faz de
   try {
     await t.clicar("[data-item-coluna] [role=menuitemcheckbox]", nome); await t.esc(); await t.pronta(400);
     await ate(t, async () => (await t.colunas()).includes(nome), 10000); const l = await t.colunas(); t.certo(l.includes(nome), `marcar ${nome} no ⊕ não põe a coluna na tabela: ${l.join(", ")}`);
-  } finally { await colunasDoMais(t); await t.clicar("[data-menu-colunas] button", "Restaurar padrão"); await t.esc(); }
+  } finally { await restaurarColunas(t); }
 } });
-const DO_CA = { receber: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento"], pagar: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento"] };
+const DO_CA = { receber: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento"], pagar: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento"] };
 
 const duas685 = nasDuas(async (t, lista, lado) => {
       const com = await t.achar("main thead th").evaluateAll((l) => l.filter((e) => e.querySelector("[aria-label^=Ajuda]")).map((e) => e.innerText.replace(/\s+/g, " ").trim()));
@@ -66,7 +71,7 @@ const duas685 = nasDuas(async (t, lista, lado) => {
         await colunasDoMais(t); await t.clicar("[data-item-coluna] [role=menuitemcheckbox]", "Origem do lançamento"); await t.esc(); await t.pronta(300);
         const o = t.achar("main thead th", "Origem").first(); t.certo(await o.count(), `${lista}: a coluna Origem do lançamento não aparece`);
         t.certo(await o.locator("[aria-label^=Ajuda]").count(), `${lista}: Origem do lançamento não tem ⓘ`);
-      } finally { await colunasDoMais(t); await t.clicar("[data-menu-colunas] button", "Restaurar padrão"); await t.esc(); }
+      } finally { await restaurarColunas(t); }
     }, { receber: "Câmara", pagar: "furgão" });
 
 export default [{
@@ -223,7 +228,7 @@ export default [{
     } },
     23: { confere: "O menu tem só as ações da parcela, na ordem do Conta Azul", faz: async (t) => {
       t.igual(await acoes(t, RECEBER, "Troca de compressor"), ["Acessar cobrança", "Download do boleto", "Enviar cobrança", "Cancelar cobrança", "Informar recebimento", "Editar lançamento", "Marcar como perda", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento", "Renegociar"], "Ações da vencida");
-      t.igual(await acoes(t, RECEBER, "Câmara de resfriamento"), ["Acessar cobrança", "Download do boleto", "Enviar cobrança", "Cancelar cobrança", "Informar recebimento", "Editar parcela", "Marcar como perda", "Ver detalhes da parcela", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir parcela", "Renegociar"], "Ações da parcela");
+      t.igual(await acoes(t, RECEBER, "Câmara de resfriamento"), ["Acessar cobrança", "Download do boleto", "Enviar cobrança", "Cancelar cobrança", "Informar recebimento", "Editar parcela", "Marcar como perda", "Ver detalhes da parcela", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento parcelado", "Renegociar"], "Ações da parcela");
     } },
     24: viraColuna("Nota fiscal"), 25: viraColuna("Cliente"), 26: viraColuna("Descrição"), 27: viraColuna("Origem do lançamento"), 28: viraColuna("Recorrência"), 29: viraColuna("Código de referência"),
     30: { confere: "A faixa de seleção tem só Renegociar e Ações em lote", faz: async (t) => {
@@ -292,7 +297,7 @@ export default [{
     }) },
     714: { confere: "Editar, Ver detalhes, Clonar e Excluir lançamento com os mesmos nomes nas duas listas", faz: async (t) => {
       t.ordem(await acoes(t, RECEBER, "Troca de compressor"), DO_CA.receber, "Contas a receber");
-      t.ordem(await acoes(t, PAGAR, "Locação da plataforma"), DO_CA.pagar, "Contas a pagar"); // o Excluir de lá é Cancelar, por decisão (linha 33)
+      t.ordem(await acoes(t, PAGAR, "Locação da plataforma"), DO_CA.pagar, "Contas a pagar");
     } },
   },
 }, {
@@ -316,8 +321,8 @@ export default [{
       t.certo(itens.includes("Editar parcela") && !itens.includes("Editar lançamento"), `o menu da parcela tem ${itens.join(", ")}`);
       await escolher(t, "Editar parcela"); t.certo(await ate(t, async () => /^Editar parcela/.test(await t.janela()), 10000), `abre "${await t.janela()}"`);
     } },
-    33: { confere: "No pagar, a ação é Cancelar lançamento", decisao: "decisão do Edione, docs/contas-pagar/proposta.md, pergunta 8", faz: async (t) => {
-      const i = await acoes(t, PAGAR, "Locação da plataforma"); t.certo(i.includes("Cancelar lançamento") && !i.some((x) => /^Excluir/.test(x)), `o menu tem ${i.join(", ")}`);
+    33: { confere: "No pagar, o menu tem Excluir lançamento e, a mais, Cancelar lançamento", faz: async (t) => {
+      const i = await acoes(t, PAGAR, "Locação da plataforma"); t.certo(i.includes("Cancelar lançamento") && i.includes("Excluir lançamento"), `o menu tem ${i.join(", ")}`);
     } },
     34: { confere: "O ⊕ oferece Nota fiscal, Fornecedor, Descrição, Origem do lançamento, Recorrência e Código de referência", faz: async (t) => {
       const l = await colunasDoMais(t), falta = ["Nota fiscal", "Fornecedor", "Descrição", "Origem do lançamento", "Recorrência", "Código de referência"].filter((x) => !l.includes(x));

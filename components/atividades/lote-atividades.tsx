@@ -19,7 +19,7 @@ import { DistribuirVisitas, type Destinos } from "@/components/atividades/distri
 import { chaveDiaBR as diaDaVisita } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import type { LinhaAtividade } from "@/lib/atividades/lista";
-import { MSG_NAO_E_DO_TECNICO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
+import { MSG_NAO_E_DO_TECNICO, MSG_SEM_HORA_LIVRE, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
 
 /**
  * O DIA DO DESPACHANTE (auditoria Field, lote 9): com visitas marcadas na lista de Atividades, a barra de baixo
@@ -28,7 +28,7 @@ import { MSG_NAO_E_DO_TECNICO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type 
  * o cliente, o e-mail "Visita remarcada", se marcado. Regra: lib/despacho/regras e app/api/atividades/lote.
  */
 
-interface Item { id: string; rotulo: string; ok: boolean; motivo?: string; conflito?: boolean; aviso?: string; avisado?: boolean }
+interface Item { id: string; rotulo: string; ok: boolean; motivo?: string; conflito?: boolean; aviso?: string; avisado?: boolean; /** A hora livre em que entrou */ hora?: string }
 
 const DICA_AVISO = "Vai o e-mail \"Visita remarcada\" com o novo dia e a hora para os contatos de OS do cliente. O resultado fica no Histórico da OS.";
 const DICA_AVISO_TROCA = "Vai o e-mail \"Outro técnico na visita\", com o mesmo dia e hora, para os contatos de OS do cliente. O resultado fica no Histórico da OS.";
@@ -66,7 +66,11 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   // O dia e a hora de cada visita quando a janela abriu: a lista se relê sozinha por trás, e quem decide viu os de antes
   const [naTela, setNaTela] = useState<Record<string, { dia: string; hora: string | null }>>({});
 
-  const escolhidas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
+  // Dia cheio: as que sobraram voltam para a escolha do dia, sem marcar tudo de novo
+  const [sobraram, setSobraram] = useState<string[] | null>(null);
+  const [mudouAntes, setMudouAntes] = useState(false);
+
+  const escolhidas = useMemo(() => linhas.filter((l) => (sobraram ? sobraram.includes(l.id) : selecionados.has(l.id))), [linhas, selecionados, sobraram]);
   const n = escolhidas.length;
   // Quem sai: o filtrado; senão, o responsável mais comum entre as marcadas
   const sugestaoDe = useMemo(() => {
@@ -77,32 +81,40 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   }, [tecnicoDoFiltro, escolhidas]);
 
   function abrir(a: AcaoLoteAtividades) {
-    setAcao(a); setErro(""); setItens(null); setAvisar(true);
+    setAcao(a); setErro(""); setItens(null); setAvisar(true); setMudouAntes(false);
     setNaTela(Object.fromEntries(escolhidas.filter((l) => l.agendada).map((l) => [l.id, { dia: chaveDiaBR(l.agendada!), hora: l.semHorario ? null : horaBR(l.agendada!) }])));
     if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); }
     // Chuva: o próximo dia útil e o motivo; técnico que faltou: cada visita com quem está livre e perto, sem avisar o cliente de fábrica
     if (a === "remarcar") { setMotivo(""); verProximoDia(); } else { setUmSo(false); setDestinos({}); setAvisar(false); }
   }
-  async function verProximoDia() {
+  async function verProximoDia(depois?: string) {
     setProximoDia("");
-    const ultimo = escolhidas.map((l) => (l.agendada ? diaDaVisita(l.agendada) : "")).sort().at(-1) ?? "";
+    const ultimo = depois ?? escolhidas.map((l) => (l.agendada ? diaDaVisita(l.agendada) : "")).sort().at(-1) ?? "";
     const d = await fetch(`/api/despacho/proximo-dia?depois=${ultimo}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (typeof d?.dia === "string") setProximoDia(d.dia);
   }
   function fechar() {
     if (enviando) return;
-    const mudou = itens?.some((i) => i.ok);
-    setAcao(null); setItens(null);
+    const mudou = mudouAntes || itens?.some((i) => i.ok);
+    setAcao(null); setItens(null); setSobraram(null);
     if (mudou) { limpar(); router.refresh(); }
+  }
+
+  /** Só as que não couberam, com o motivo e o aviso já escolhidos: falta o dia */
+  function escolherOutroDia() {
+    setMudouAntes((antes) => antes || feitas.length > 0);
+    setSobraram(comConflito.map((i) => i.id)); verProximoDia(dia);
+    setItens(null); setErro(""); setDia("");
   }
 
   const faltando = acao === "remarcar" ? (!dia ? "Informe o novo dia." : horaTexto && !hora ? MSG_HORA_INVALIDA : "") : !umSo ? (!de ? "Escolha quem sai." : !Object.values(destinos).some(Boolean) ? "Escolha quem entra em pelo menos uma visita." : "") : !de || !para ? "Escolha quem sai e quem entra." : de === para ? "Escolha outro técnico para cobrir." : "";
 
-  async function enviar(ids: string[], confirmarConflito = false) {
+  async function enviar(ids: string[], conflito?: "mesmo-assim" | "horario-livre") {
     if (!acao || faltando) return;
+    const confirmarConflito = conflito === "mesmo-assim";
     setEnviando(true); setErro("");
     try {
-      const extras = acao === "remarcar" ? { motivo: motivo.trim() || undefined }
+      const extras = acao === "remarcar" ? { motivo: motivo.trim() || undefined, horarioLivre: conflito === "horario-livre" || undefined }
         : { avisarClientes: avisar, para: umSo ? para : undefined, destinos: umSo ? undefined : Object.fromEntries(ids.map((i) => [i, destinos[i]])) };
       const r = await pedirLote(extras, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -127,6 +139,8 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
   }
 
   const comConflito = itens?.filter((i) => !i.ok && i.conflito) ?? [];
+  // Chuva em dia cheio: cada visita que chocou vai para a primeira hora livre do técnico, em vez de duas na mesma hora
+  const podeHoraLivre = acao === "remarcar" && comConflito.some((i) => i.motivo !== MSG_SEM_HORA_LIVRE);
   const feitas = itens?.filter((i) => i.ok) ?? [];
   // Trocar técnico com a página toda marcada: as visitas dos outros técnicos ficam como estavam (contadas, sem lista)
   const deOutros = itens?.filter((i) => !i.ok && i.motivo === MSG_NAO_E_DO_TECNICO) ?? [];
@@ -214,6 +228,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                   {listadas.map((i) => (
                     <li key={i.id} className="px-3 py-1.5 text-xs flex flex-col" data-item-lote={i.ok ? "ok" : "falha"}>
                       <span className="font-medium text-ink">{i.rotulo}</span>
+                      {i.ok && i.hora && <span className="text-ink-muted" data-hora-livre>Remarcada para {i.hora}</span>}
                       {!i.ok && <span className="text-atrasado-texto">{i.motivo}</span>}
                       {i.ok && i.avisado === false && <span className="text-atencao-texto">Cliente sem aviso: {i.aviso}</span>}
                     </li>
@@ -222,24 +237,32 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                 {comConflito.length > 0 && (
                   <p className="flex items-start gap-2 rounded-lg bg-atencao-claro text-atencao-texto px-3 py-2" data-conflito-lote>
                     <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-                    <span>{comConflito.length === 1 ? "1 visita bate com outra no horário." : `${comConflito.length} visitas batem com outras no horário.`}</span>
+                    <span>{comConflito.length === 1 ? "1 visita coincide com outra no horário." : `${comConflito.length} visitas coincidem com outras no horário.`}</span>
                   </p>
                 )}
               </div>
             )}
             {erro && <p className="rounded-lg bg-atrasado-claro text-atrasado-texto px-3 py-2" role="alert" data-erro-lote>{erro}</p>}
 
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
               <Button variant="outline" size="sm" onClick={fechar} disabled={enviando}>{itens ? "Fechar" : "Cancelar"}</Button>
               {!itens && (
                 <Button size="sm" onClick={() => enviar(escolhidas.filter((l) => acao === "remarcar" || umSo || destinos[l.id]).map((l) => l.id))} disabled={enviando || !!faltando} title={faltando || undefined} data-confirmar-lote>
                   {enviando ? "Salvando…" : "Confirmar"}
                 </Button>
               )}
+              {podeHoraLivre && (
+                <Button size="sm" className="order-last" onClick={() => enviar(comConflito.map((i) => i.id), "horario-livre")} disabled={enviando} data-horario-livre-lote>
+                  {enviando ? "Salvando…" : "Usar horários livres"}
+                </Button>
+              )}
               {comConflito.length > 0 && (
-                <Button size="sm" onClick={() => enviar(comConflito.map((i) => i.id), true)} disabled={enviando} data-confirmar-conflito-lote>
+                <Button size="sm" variant={acao === "remarcar" ? "outline" : "primary"} onClick={() => enviar(comConflito.map((i) => i.id), "mesmo-assim")} disabled={enviando} data-confirmar-conflito-lote>
                   {enviando ? "Salvando…" : "Mover mesmo assim"}
                 </Button>
+              )}
+              {acao === "remarcar" && comConflito.length > 0 && !podeHoraLivre && (
+                <Button size="sm" onClick={escolherOutroDia} disabled={enviando} data-outro-dia-lote>Escolher outro dia</Button>
               )}
             </div>
           </div>

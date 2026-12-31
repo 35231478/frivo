@@ -14,7 +14,7 @@ import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { temModulo } from "@/lib/modulos/servidor";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, um, type MapaOrdem, type ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
-import { arred, avisoSaldo, calcularMovimento, formatarQtd, origemNoExtrato, PREFIXO_VENDA, situacaoEstoque, type Operacao, type OrigemExtrato, type OrigemMov, type Situacao, type TipoExtrato, type TipoMov } from "@/lib/estoque/regras";
+import { arred, avisoSaldo, calcularMovimento, formatarQtd, origemNoExtrato, PREFIXO_SALDO_INICIAL, PREFIXO_VENDA, situacaoEstoque, valorEmEstoque, type Operacao, type OrigemExtrato, type OrigemMov, type Situacao, type TipoExtrato, type TipoMov } from "@/lib/estoque/regras";
 import { abaDoProduto, ABAS_ESTOQUE, ehAbaEstoque, type AbaEstoque } from "@/lib/estoque/abas";
 import { ehUso, USO_PADRAO, type Uso } from "@/lib/estoque/categoria";
 import { custosMedios } from "@/lib/estoque/custo";
@@ -287,10 +287,6 @@ const SELECT_LINHA = {
   codigo: true, sku: true, codigoOrigem: true, localEstoque: true, categoriaProduto: { select: { nome: true } }, valorPadrao: true,
 } as const;
 
-/** Disponível + reservado (o que a empresa tem), sem negativo, vezes o custo médio */
-const valorEmEstoque = (disponivel: number, reservado: number, medio: number | null | undefined) =>
-  medio == null ? null : Math.round(Math.max(0, disponivel + reservado) * medio * 100) / 100;
-
 /**
  * Situação de estoque: os produtos com saldo, a contagem de cada aba, os totais dos filtrados e a página pedida. O filtro
  * Local troca o Disponível pelo que há naquele local (com saldo diferente de zero); o reservado conta no local padrão, de
@@ -381,11 +377,17 @@ export interface LinhaExtrato {
 }
 
 const TIPOS: readonly TipoExtrato[] = ["ENTRADA", "SAIDA", "TRANSFERENCIA", "AJUSTE", "DEVOLUCAO", "RESERVA"];
-const ORIGENS: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO"];
-/** QA-38: a venda sem OS é uma saída com o ref_id "venda:…"; no filtro "Ordem de serviço" ela não entra */
-export const condOrigem = (o: OrigemExtrato): Prisma.MovimentacaoEstoqueWhereInput =>
-  o === "VENDA" ? { refId: { startsWith: PREFIXO_VENDA } }
-    : o === "OS" ? { origem: o, OR: [{ refId: null }, { NOT: { refId: { startsWith: PREFIXO_VENDA } } }] } : { origem: o };
+const ORIGENS: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO", "SALDO_INICIAL"];
+/**
+ * QA-38: a venda sem OS é uma saída com o ref_id "venda:…"; no filtro "Ordem de serviço" ela não entra. O mesmo com o
+ * custo da planilha de saldo ("saldo-inicial:…"), que não entra em "Ajuste manual" nem em "Inventário".
+ */
+export const condOrigem = (o: OrigemExtrato): Prisma.MovimentacaoEstoqueWhereInput => {
+  if (o === "VENDA") return { refId: { startsWith: PREFIXO_VENDA } };
+  if (o === "SALDO_INICIAL") return { refId: { startsWith: PREFIXO_SALDO_INICIAL } };
+  const outro = o === "OS" ? PREFIXO_VENDA : o === "AJUSTE" || o === "INVENTARIO" ? PREFIXO_SALDO_INICIAL : null;
+  return { origem: o, ...(outro && { OR: [{ refId: null }, { NOT: { refId: { startsWith: outro } } }] }) };
+};
 
 /** O período do extrato (padrão da casa) sobre a DATA da movimentação; padrão: todo o período. */
 export function periodoExtrato(sp: ParamsUrl, agora = new Date()): Periodo {

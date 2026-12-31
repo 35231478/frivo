@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Ban, CalendarClock, Download, FileSignature, FileText, Paperclip, PenLine, ScrollText, Trash2, Upload } from "lucide-react";
+import { Ban, CalendarClock, Download, FileSignature, FileText, Link2Off, Paperclip, PenLine, ScrollText, Send, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -16,11 +16,12 @@ import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/
 import { cn, formatarData } from "@/lib/utils";
 import {
   CATEGORIA_PADRAO, NOME_MAX, ROTULO_ORIGEM, TOM_VALIDADE,
-  categoriaVenceNormalmente, categoriasPorGrupo, ehDisciplinar, formatoEmPalavras, resumoValidade, rotuloCategoria,
-  rotuloValidade, situacaoValidade, tamanhoEmPalavras,
+  categoriaVenceNormalmente, categoriasPorGrupo, ehContracheque, ehDisciplinar, formatoEmPalavras, resumoValidade, rotuloCategoria,
+  rotuloValidade, situacaoValidade, tamanhoEmPalavras, type OrigemDoc,
 } from "@/lib/colaborador/documentos";
 import { TIPO_CONTRATO_ASSINADO } from "@/lib/admissao/admissao-entrega-regras";
 import { GerarDocumento, type EmitidoDaTela, type ModeloDaLista } from "@/components/colaborador/gerar-documento";
+import { EnviarParaAssinar } from "@/components/colaborador/enviar-para-assinar";
 import { CancelarDocumento } from "@/components/colaborador/cancelar-documento";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { prepararDataUrl } from "@/lib/anexos-enviar";
@@ -106,6 +107,7 @@ export function DocumentosColaborador({
   const [gerando, setGerando] = useState(false);
   const [assinando, setAssinando] = useState<EmitidoDaTela | null>(null);
   const [cancelando, setCancelando] = useState<EmitidoDaTela | null>(null);
+  const [enviando, setEnviando] = useState<EmitidoDaTela | null>(null);
 
   function aplicar(novos: DocumentoLinha[]) {
     setDocs(novos);
@@ -153,7 +155,8 @@ export function DocumentosColaborador({
   const pendentes = emitidos.filter((e) => !e.canceladoEm && !e.documentoId && e.exigeAssinatura);
   // O contador da aba vive na ficha, e o papel aguardando assinatura é dele: é a pendência que o
   // RH precisa ver sem abrir a aba.
-  useEffect(() => { onPendentes?.(pendentes.length); }, [pendentes.length, onPendentes]);
+  const aAssinar = pendentes.filter((e) => !e.recusadoEm).length;
+  useEffect(() => { onPendentes?.(aAssinar); }, [aAssinar, onPendentes]);
   const emitidoPorDocumento = new Map(emitidos.filter((e) => e.documentoId && !e.canceladoEm).map((e) => [e.documentoId as string, e]));
 
   function guardarEmitido(e: EmitidoDaTela) {
@@ -165,6 +168,17 @@ export function DocumentosColaborador({
     // e aqui a tela já reflete o que aconteceu, sem recarregar a página inteira
     if (e.canceladoEm && e.documentoId) aplicar(docs.filter((d) => d.id !== e.documentoId));
   }
+
+  async function desativarLink(e: EmitidoDaTela) {
+    if (!(await confirmar({ titulo: "Desativar o link?", mensagem: "O link para de abrir na hora, e o documento sai do app do colaborador.", confirmarTexto: "Desativar o link", perigo: true }))) return;
+    try {
+      const r = await fetch(`/api/documentos-gerados/${e.id}/link`, { method: "DELETE" }), d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível desativar o link. Tente de novo.", "erro"); return; }
+      guardarEmitido(d);
+      toast("Link desativado.");
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); }
+  }
+  const aDistancia = (e: EmitidoDaTela) => ({ onEnviar: () => setEnviando(e), onDesativar: () => desativarLink(e) });
 
   const temContratoPdf = docs.some((d) => d.tipo === TIPO_CONTRATO_ASSINADO);
   const mostrarTextoDoContrato = !!contratoAssinado && !temContratoPdf;
@@ -226,14 +240,16 @@ export function DocumentosColaborador({
                   </div>
                 )}
                 {pendentes.map((e) => (
-                  <div key={e.id} className="border border-atencao/30 bg-atencao-claro/40 rounded-lg p-3 space-y-1.5" data-cartao-pendente={e.id}>
+                  <div key={e.id} className={cn("border rounded-lg p-3 space-y-1.5", e.recusadoEm ? "border-surface-border" : "border-atencao/30 bg-atencao-claro/40")} data-cartao-pendente={e.id}>
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-medium text-ink">{e.titulo}</span>
                       <AcoesPendente emitido={e} somenteLeitura={somenteLeitura}
-                        onAssinar={() => setAssinando(e)} onCancelar={() => setCancelando(e)} />
+                        onAssinar={() => setAssinando(e)} onCancelar={() => setCancelando(e)} {...aDistancia(e)} />
                     </div>
                     <p className="text-xs text-ink-muted">{e.tipoRotulo} · {formatarData(e.criadoEm)}</p>
-                    <StatusPill tom="atencao">Aguardando assinatura</StatusPill>
+                    <SituacaoPendente emitido={e} />
+                    {e.recusaMotivo && <p className="text-xs text-ink-muted break-words">{e.recusaMotivo}</p>}
+                    {e.linkExpiraEm && <p className="text-xs text-ink-muted" data-link-documento>{situacaoDoLink(e.linkExpiraEm)}</p>}
                   </div>
                 ))}
                 {docs.map((d) => (
@@ -242,7 +258,7 @@ export function DocumentosColaborador({
                       <span className="font-medium text-ink">{d.nome}</span>
                       <AcoesDocumento
                         doc={d} colaboradorId={colaboradorId} podeExcluir={podeExcluir}
-                        somenteLeitura={somenteLeitura} ocupado={ocupado === d.id}
+                        somenteLeitura={somenteLeitura || ehContracheque(d)} ocupado={ocupado === d.id}
                         onEditar={() => setEditando(d)} onExcluir={() => excluir(d)}
                         emitido={emitidoPorDocumento.get(d.id) ?? null}
                         onCancelarEmitido={() => setCancelando(emitidoPorDocumento.get(d.id) ?? null)}
@@ -262,7 +278,7 @@ export function DocumentosColaborador({
             )}
             linhas={[
               ...(mostrarTextoDoContrato && contratoAssinado ? [linhaContrato(contratoAssinado, () => setVerContrato(true))] : []),
-              ...pendentes.map((e) => linhaPendente(e, somenteLeitura, () => setAssinando(e), () => setCancelando(e))),
+              ...pendentes.map((e) => linhaPendente(e, somenteLeitura, () => setAssinando(e), () => setCancelando(e), aDistancia(e))),
               ...docs.map((d): LinhaPro => ({
                 id: d.id, atributos: { "data-documento": d.id }, titulos: { documento: d.nome },
                 celulas: {
@@ -283,7 +299,7 @@ export function DocumentosColaborador({
                   acoes: (
                     <AcoesDocumento
                       doc={d} colaboradorId={colaboradorId} podeExcluir={podeExcluir}
-                      somenteLeitura={somenteLeitura} ocupado={ocupado === d.id}
+                      somenteLeitura={somenteLeitura || ehContracheque(d)} ocupado={ocupado === d.id}
                       onEditar={() => setEditando(d)} onExcluir={() => excluir(d)}
                       emitido={emitidoPorDocumento.get(d.id) ?? null}
                       onCancelarEmitido={() => setCancelando(emitidoPorDocumento.get(d.id) ?? null)}
@@ -320,6 +336,8 @@ export function DocumentosColaborador({
         onGerado={guardarEmitido}
       />
 
+      {enviando && <EnviarParaAssinar emitido={enviando} onFechar={() => setEnviando(null)} onEnviado={guardarEmitido} />}
+
       <CancelarDocumento
         emitido={cancelando} onFechar={() => setCancelando(null)} onCancelado={guardarEmitido}
       />
@@ -347,7 +365,7 @@ export function DocumentosColaborador({
  */
 function quemEnviou(d: DocumentoLinha): string {
   if (d.origem === "ADMISSAO") return ROTULO_ORIGEM.ADMISSAO;
-  const rotulo = d.origem === "GERADO" ? ROTULO_ORIGEM.GERADO : ROTULO_ORIGEM.MANUAL;
+  const rotulo = ROTULO_ORIGEM[d.origem as OrigemDoc] ?? ROTULO_ORIGEM.MANUAL;
   return d.criadoPorNome ? `${rotulo}: ${d.criadoPorNome}` : rotulo;
 }
 
@@ -381,7 +399,14 @@ function linhaContrato(contrato: ContratoAssinado, onVer: () => void): LinhaPro 
  * O papel gerado que AINDA NÃO FOI ASSINADO: existe no histórico, não é anexo. Fica na mesma
  * tabela, marcado, porque é exatamente isso que o RH precisa ver — falta a assinatura de alguém.
  */
-function linhaPendente(emitido: EmitidoDaTela, somenteLeitura: boolean, onAssinar: () => void, onCancelar: () => void): LinhaPro {
+/** "Link válido até 06/01/2027" ou, passado o prazo, "Link vencido" */
+const situacaoDoLink = (expiraEm: string) => (new Date(expiraEm).getTime() > Date.now() ? `Link válido até ${formatarData(expiraEm)}` : "Link vencido");
+interface ADistancia { onEnviar: () => void; onDesativar: () => void }
+
+const SituacaoPendente = ({ emitido }: { emitido: EmitidoDaTela }) => emitido.recusadoEm
+  ? <StatusPill tom="previsto">Recusado</StatusPill> : <StatusPill tom="atencao">Aguardando assinatura</StatusPill>;
+
+function linhaPendente(emitido: EmitidoDaTela, somenteLeitura: boolean, onAssinar: () => void, onCancelar: () => void, aDistancia: ADistancia): LinhaPro {
   return {
     id: `pendente-${emitido.id}`, atributos: { "data-linha-pendente": emitido.id }, titulos: { documento: emitido.titulo },
     celulas: {
@@ -391,31 +416,41 @@ function linhaPendente(emitido: EmitidoDaTela, somenteLeitura: boolean, onAssina
         </span>
       ),
       categoria: <span className={PLANILHA.apagado}>{emitido.tipoRotulo}</span>,
-      validade: <StatusPill tom="atencao">Aguardando assinatura</StatusPill>,
+      validade: <SituacaoPendente emitido={emitido} />,
       enviado: (
         <span className={cn("block", PLANILHA.apagado)}>
           <span className={PLANILHA.data}>{formatarData(emitido.criadoEm)}</span>
-          <span className="block text-[11px]">{emitido.criadoPor ? `Gerado por ${emitido.criadoPor}` : "Gerado por modelo"}</span>
+          <span className="block text-[11px]">{emitido.recusadoEm ? emitido.recusaMotivo || `Recusado em ${formatarData(emitido.recusadoEm)}` : emitido.linkExpiraEm ? situacaoDoLink(emitido.linkExpiraEm) : emitido.criadoPor ? `Gerado por ${emitido.criadoPor}` : "Gerado por modelo"}</span>
         </span>
       ),
-      acoes: <AcoesPendente emitido={emitido} somenteLeitura={somenteLeitura} onAssinar={onAssinar} onCancelar={onCancelar} />,
+      acoes: <AcoesPendente emitido={emitido} somenteLeitura={somenteLeitura} onAssinar={onAssinar} onCancelar={onCancelar} {...aDistancia} />,
     },
   };
 }
 
-function AcoesPendente({ emitido, somenteLeitura, onAssinar, onCancelar }: {
+function AcoesPendente({ emitido, somenteLeitura, onAssinar, onCancelar, onEnviar, onDesativar }: {
   emitido: EmitidoDaTela; somenteLeitura: boolean; onAssinar: () => void; onCancelar: () => void;
-}) {
+} & ADistancia) {
   return (
     <MenuAcoes rotulo={`Ações de ${emitido.titulo}`}>
       {(fechar) => (
         <>
           <ItemMenu id="baixar" icone={Download} href={`/api/documentos-gerados/${emitido.id}/pdf`} novaAba>
-            Baixar a prévia
+            {emitido.recusadoEm ? "Baixar o documento" : "Baixar a prévia"}
           </ItemMenu>
-          {!somenteLeitura && (
+          {!somenteLeitura && !emitido.recusadoEm && (
             <ItemMenu id="assinar" icone={PenLine} onClick={() => { fechar(); onAssinar(); }}>
               Assinar
+            </ItemMenu>
+          )}
+          {!somenteLeitura && emitido.aDistancia && (
+            <ItemMenu id="enviar-para-assinar" icone={Send} onClick={() => { fechar(); onEnviar(); }}>
+              Enviar para assinar
+            </ItemMenu>
+          )}
+          {!somenteLeitura && emitido.linkExpiraEm && (
+            <ItemMenu id="desativar-link" icone={Link2Off} onClick={() => { fechar(); onDesativar(); }}>
+              Desativar o link
             </ItemMenu>
           )}
           {!somenteLeitura && (

@@ -8,8 +8,8 @@
  *    https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc
  *  - LC 214/2025, art. 41, §§ 1º a 4º: o optante do Simples pode apurar IBS e CBS pelo regime regular.
  *
- * A NFS-e só passa a levar estes campos quando o ambiente nacional os aceitar (Release 4 da Sefin);
- * até lá eles ficam guardados aqui e a emissão de hoje não muda.
+ * O envio está pronto e DESLIGADO (`envioSimplesLigado`): em 30/12/2026 o PlugNotas ainda recusa os dois campos, porque
+ * o ambiente nacional só os aceita na Release 4 da NT 009. Fontes e datas: docs/ibscbs/README.md.
  */
 import type { Regime } from "@/lib/nfse/regras";
 
@@ -80,4 +80,35 @@ export function mostraAvisoIbsCbs(f: { emitenteCnpj?: string | null; regimeTribu
 export function regimeApuracaoIbsCbsSn(regime: Regime | null | undefined, regular: boolean | null | undefined): 1 | 3 | null {
   if (!pedeDadosIbsCbs(regime) || regular == null) return null;
   return regular ? 3 : 1;
+}
+
+/* ───────── Os dois dados na NFS-e (NT 009, item 2.4) ───────── */
+
+/** Chave geral do envio. Só "1" liga; sem ela, a nota do Simples Nacional sai como sempre saiu */
+export const envioSimplesLigado = () => process.env.NFSE_IBSCBS_SIMPLES === "1";
+
+/** O que a nota do Simples Nacional leva: `regApIBSCBSSN` (prestador) e `cAtvSN` (serviço) */
+export interface SimplesNaNota { regimeApuracao: 1 | 3; atividade: AtividadeSn }
+
+/** Os dois dados prontos para a nota (null = outro regime, ou falta algum) */
+export function simplesNaNota(regime: Regime | null | undefined, d: Partial<DadosIbsCbs> | null | undefined): SimplesNaNota | null {
+  const regimeApuracao = regimeApuracaoIbsCbsSn(regime, d?.ibscbsRegimeRegular);
+  const atividade = d?.codigoAtividadeSn;
+  return regimeApuracao && ehAtividadeSn(atividade) ? { regimeApuracao, atividade } : null;
+}
+
+/** Atividades que só valem para certos itens da lista, e vice-versa (Anexo VI v1.04.02, regras 457 a 459 do `cAtvSN`) */
+const ATIVIDADES_DO_ITEM: readonly { atividades: readonly AtividadeSn[]; itens: readonly string[] }[] = [
+  { atividades: ["10"], itens: ["16.01"] },
+  { atividades: ["11"], itens: ["99.04"] },
+  { atividades: ["12", "13"], itens: ["7.02", "7.05"] },
+];
+
+/** A atividade não combina com o item da lista de serviços: o que falta acertar (null = combina) */
+export function atividadeForaDoItem(atividade: AtividadeSn, codigoLc116: string): string | null {
+  const item = /^0?(\d{1,2}\.\d{2})/.exec(codigoLc116.trim())?.[1] ?? "";
+  const doItem = ATIVIDADES_DO_ITEM.find((r) => r.itens.includes(item));
+  if (doItem) return doItem.atividades.includes(atividade) ? null : `o item ${item} pede o código da atividade ${doItem.atividades.join(" ou ")}`;
+  const daAtividade = ATIVIDADES_DO_ITEM.find((r) => r.atividades.includes(atividade));
+  return daAtividade ? `o código da atividade ${atividade} só vale para o item ${daAtividade.itens.join(" ou ")}` : null;
 }

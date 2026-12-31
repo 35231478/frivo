@@ -10,6 +10,7 @@
  * e a pessoa cancela só a nota. Nada muda no pedido: a escolha fica gravada na nota e só é aplicada depois de a prefeitura
  * confirmar, uma vez. Se algo mudou nesse meio tempo (o cliente pagou), a venda fica inteira e o motivo aparece na nota.
  */
+import { MSG_PAGO_PELO_BOLETO } from "@/lib/financeiro/perda-estorno";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarMoeda } from "@/lib/utils";
@@ -80,6 +81,7 @@ async function bloqueioDaVenda(db: Db, empresaId: string, nota: NotaDaVenda, v: 
   if (!v.fatura && !v.contas.length) return "A venda desta nota já está cancelada.";
   const conciliadas = await contasConciliadas(db, empresaId, "receber", v.contas.map((c) => c.id));
   for (const c of v.contas) {
+    if (c.boletoStatus === "PAGO") return `Conta ${c.numero}: ${MSG_PAGO_PELO_BOLETO.replace(/^P/, "p")}`;
     if (conciliadas.has(c.id)) return `A conta ${c.numero} está paga e conciliada com o extrato. Desfaça a conciliação e estorne antes.`;
     if (c.status === "RECEBIDO" || Number(c.valorRecebido) > 0) return `A conta ${c.numero} já tem recebimento. Estorne no Contas a Receber antes.`;
     if (c.status === "PARCELADO") continue; // o dinheiro está nas parcelas, que também estão aqui

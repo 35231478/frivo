@@ -32,12 +32,12 @@ describe("medição: excluir só o rascunho limpo", () => {
   it("rascunho sem conta e sem nota: pode", () => expect(motivoNaoExcluirMedicao(m())).toBeNull());
   it("qualquer etapa depois do rascunho: não (cancela)", () => {
     for (const status of ["AGUARDANDO_APROVACAO", "APROVADA", "NF_EMITIDA", "PAGO", "CANCELADA"])
-      expect(motivoNaoExcluirMedicao(m({ status }))).toBe("Só o rascunho pode ser excluído. Depois de enviada, a medição é cancelada, não apagada.");
+      expect(motivoNaoExcluirMedicao(m({ status }))).toBe("Só o rascunho pode ser excluído. Depois de enviada, a fatura é cancelada, não apagada.");
   });
   it("rascunho com conta, nota (NFS-e ou número manual): não", () => {
-    expect(motivoNaoExcluirMedicao(m({ contasReceber: 1 }))).toBe("Esta medição já gerou conta a receber. Cancele em vez de excluir.");
-    expect(motivoNaoExcluirMedicao(m({ notasFiscais: 1 }))).toBe("Esta medição já tem nota fiscal. Cancele em vez de excluir.");
-    expect(motivoNaoExcluirMedicao(m({ nfNumero: "123" }))).toBe("Esta medição já tem nota fiscal. Cancele em vez de excluir.");
+    expect(motivoNaoExcluirMedicao(m({ contasReceber: 1 }))).toBe("Esta fatura já gerou conta a receber. Cancele em vez de excluir.");
+    expect(motivoNaoExcluirMedicao(m({ notasFiscais: 1 }))).toBe("Esta fatura já tem nota fiscal. Cancele em vez de excluir.");
+    expect(motivoNaoExcluirMedicao(m({ nfNumero: "123" }))).toBe("Esta fatura já tem nota fiscal. Cancele em vez de excluir.");
     expect(motivoNaoExcluirMedicao(m({ nfNumero: "  " }))).toBeNull(); // número em branco não é nota
   });
 });

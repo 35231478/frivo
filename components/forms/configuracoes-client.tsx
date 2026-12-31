@@ -514,7 +514,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </div>
           <ToggleSwitch label="Pedir avaliação do cliente" dica="No aceite da OS, o cliente dá de 1 a 5 estrelas e um comentário, se quiser. Nunca trava a confirmação."
             checked={cfg.aceitePedirAvaliacao} onChange={() => toggleCfg("aceitePedirAvaliacao")} />
-          <ToggleSwitch label="Exigir prestação de contas de material para concluir a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Faturar e Gerar medição também esperam a devolução da sobra. Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
+          <ToggleSwitch label="Exigir prestação de contas de material para concluir a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). O Faturar também espera a devolução da sobra. Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
           <div data-cfg-previsto-orcamento>
             <ToggleSwitch label="Preencher os equipamentos previstos pelo orçamento" dica={DICA_PREVISTO_ORCAMENTO}
               checked={cfg.osPrevistoDoOrcamento} onChange={() => toggleCfg("osPrevistoDoOrcamento")} />
@@ -550,7 +550,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           )}
           {cfg.conferirMateriais && (
             <div data-cfg-faturar-espera-conferencia>
-              <ToggleSwitch label="Faturar espera a conferência" dica="Ligado: Faturar e Gerar medição esperam a conferência da OS. Desligado: a conferência pode vir depois."
+              <ToggleSwitch label="Faturar espera a conferência" dica="Ligado: o Faturar espera a conferência da OS. Desligado: a conferência pode vir depois."
                 checked={cfg.faturarEsperaConferencia ?? true} onChange={() => toggleCfg("faturarEsperaConferencia")} />
             </div>
           )}
@@ -562,7 +562,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           )}
           <div data-cfg-estoque-veiculo>
-            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois do primeiro inventário de cada veículo (Estoque › Inventários). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e cada contagem compara com o saldo do próprio local (almoxarifado: empresa menos veículos). Desligado: o app não mostra saldo nem aviso de estoque."
+            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue antes do primeiro inventário dos veículos: só com ele ligado o veículo aparece em Novo inventário. Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e cada contagem compara com o saldo do próprio local (almoxarifado: empresa menos veículos). Desligado: o app não mostra saldo nem aviso de estoque."
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
           </div>
           <div data-cfg-bloquear-negativo>

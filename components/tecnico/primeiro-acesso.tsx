@@ -29,10 +29,10 @@ import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { exigeNoAparelho, modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { baixarMeuDia } from "@/lib/tecnico/saiu-do-dia";
 import { chaveDiaBR } from "@/lib/fuso";
-import { CHAVE_PRIMEIRO_ACESSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, contadorDoGuia, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd, type EntradaLgpd, type GuardadoPrimeiroAcesso, type ItemNaLista, type ItemPrimeiroAcesso, type PrimeiroAcessoServidor, type RegrasPrimeiroAcesso, type SituacaoItem } from "@/lib/tecnico/primeiro-acesso";
+import { MSG_INSTALADO, CHAVE_PRIMEIRO_ACESSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, contadorDoGuia, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd, type EntradaLgpd, type GuardadoPrimeiroAcesso, type ItemNaLista, type ItemPrimeiroAcesso, type PrimeiroAcessoServidor, type RegrasPrimeiroAcesso, type SituacaoItem } from "@/lib/tecnico/primeiro-acesso";
+import { acabouDeInstalar, aoMudarInstalacao, pedidoDeInstalacao, pedirInstalacao } from "@/lib/pwa/instalacao";
+import { toast } from "@/components/ui/avisos";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
-
-interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
 
 type EstadoPermissao = PermissionState | "indisponivel" | "sem-suporte";
 interface Aparelho { localizacao: EstadoPermissao; camera: EstadoPermissao; push: EstadoPush; instalado: boolean }
@@ -75,7 +75,7 @@ interface Contexto {
   marcar: (m: Partial<GuardadoPrimeiroAcesso>) => Promise<void>;
   /** "Agora não" num recomendado (guardado no aparelho) */
   dispensar: (item: ItemPrimeiroAcesso) => Promise<void>;
-  /** "Fazer depois" num obrigatório que precisava de sinal (só nesta abertura do app) */
+  /** "Fazer depois" num obrigatório que não deu para fazer agora: sem sinal ou permissão negada (só nesta abertura) */
   adiar: (item: ItemPrimeiroAcesso) => void;
   /** Lê de novo o aparelho (depois de permitir, ou ao voltar das configurações do celular) */
   reler: () => void;
@@ -104,7 +104,7 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
   const [aparelho, setAparelho] = useState<Aparelho | null>(null);
   const [adiados, setAdiados] = useState<string[]>([]);
   const [emAndamento, setEmAndamento] = useState<boolean | null>(null);
-  const [evento, setEvento] = useState<EventoInstalar | null>(null);
+  const [podeInstalar, setPodeInstalar] = useState(false);
   const [leitura, setLeitura] = useState(0);
   const reler = useCallback(() => setLeitura((n) => n + 1), []);
   const [passoAberto, abrirPasso] = useState<ItemPrimeiroAcesso | null>(null);
@@ -127,15 +127,17 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
     return () => { vivo = false; document.removeEventListener("visibilitychange", aoMostrar); };
   }, [ativo, leitura, reler]);
 
-  // O pedido de instalação do navegador chega uma vez, cedo: guardado aqui para o passo "Instale o app"
+  // O pedido de instalação do navegador chega uma vez, cedo (até no login): fica guardado em lib/pwa/instalacao.
+  // Instalado com a aba aberta, ela continua sendo a aba: a marca no aparelho diz que o passo está feito
   useEffect(() => {
-    if (!ativo) return;
-    const aoPrompt = (e: Event) => { e.preventDefault(); setEvento(e as EventoInstalar); };
-    const aoInstalar = () => reler();
-    window.addEventListener("beforeinstallprompt", aoPrompt);
-    window.addEventListener("appinstalled", aoInstalar);
-    return () => { window.removeEventListener("beforeinstallprompt", aoPrompt); window.removeEventListener("appinstalled", aoInstalar); };
-  }, [ativo, reler]);
+    if (!ativo || !guardado) return;
+    const ler = () => {
+      setPodeInstalar(!!pedidoDeInstalacao());
+      if (acabouDeInstalar() && !ultimo.current?.instalado) { void marcar({ instalado: Date.now() }); toast(MSG_INSTALADO); }
+    };
+    ler();
+    return aoMudarInstalacao(ler);
+  }, [ativo, guardado === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Atividade em andamento no aparelho (a mesma leitura das OS simultâneas). Sem a lista do dia ainda e com sinal, ela
   // é baixada antes de decidir: o guia nunca abre por cima de quem tem serviço começado no servidor. Uma descida só (as
@@ -204,12 +206,7 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
     return null;
   }, [motor, marcar]);
 
-  const instalar = useMemo(() => (evento ? async () => {
-    await evento.prompt();
-    await evento.userChoice.catch(() => null);
-    setEvento(null);
-    reler();
-  } : null), [evento, reler]);
+  const instalar = useMemo(() => (podeInstalar ? async () => { await pedirInstalacao().catch(() => false); } : null), [podeInstalar]);
 
   const lista = useMemo(() => {
     if (!ativo) return [];
@@ -224,14 +221,14 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
       lgpd: srv.lgpdVersao === versao || g.lgpdVersao === versao ? "feito" : "falta",
       pix: srv.pix || g.pix ? "feito" : "falta",
       notificacoes: situacaoDasNotificacoes(aparelho.push.situacao),
-      instalar: aparelho.instalado ? "feito" : "falta",
+      instalar: aparelho.instalado || g.instalado ? "feito" : "falta",
       foto: avatar ? "feito" : "falta",
     };
     // P-01: a localização só entra quando a empresa usa (e obrigatória só no "Acompanhar no mapa")
     return listaPrimeiroAcesso(regras, s, { pix: srv.pixAplica, localizacao: modoLoc });
   }, [ativo, guardado, aparelho, srv, versao, avatar, regras, modoLoc]);
 
-  const passos = useMemo(() => (lista ? passosDoGuia(lista, { dispensados: guardado?.dispensados, adiados }) : []), [lista, guardado?.dispensados, adiados]);
+  const passos = useMemo(() => (lista ? passosDoGuia(lista, { dispensados: guardado?.dispensados, adiados, semPush: aparelho?.push.situacao === "instalar-iphone" }) : []), [lista, guardado?.dispensados, adiados, aparelho?.push.situacao]);
 
   // QA-14: o total do "N de M" fica no aparelho, fixado na primeira abertura do guia (antes vivia na tela do guia e
   // recomeçava a cada montagem: "1 de 7", "1 de 6", "1 de 5"). Terminado o guia, sai (um item novo depois começa do 1)

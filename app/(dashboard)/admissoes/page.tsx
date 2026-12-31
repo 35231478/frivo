@@ -1,3 +1,4 @@
+import { temLinkDaFila, textoDoQueFalta } from "@/lib/admissao/fila";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -12,6 +13,8 @@ import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { SITUACOES, ROTULO_SITUACAO, filtroDaFila } from "@/lib/admissao/admissao";
 import { admissoesDaEmpresa, configDaEmpresa, contarAdmissoes, type AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
+import { PainelExperiencia } from "@/components/admissao/painel-experiencia";
+import { experienciasTerminando } from "@/lib/admissao/experiencia-server";
 import { NovaAdmissao } from "@/components/admissao/nova-admissao";
 import { TopoListaAdmissoes } from "@/components/admissao/topo-lista-admissoes";
 import { AvisosDaAdmissao } from "@/components/admissao/aviso-jornada";
@@ -29,10 +32,13 @@ const avisos = (a: AdmissaoDoRh, compacto = false) => (
   <AvisosDaAdmissao semJornada={a.semJornadaNoContrato} semSalario={a.semSalarioNoContrato} semEmailAguardando={a.semEmail && !a.semEmailConfirmadoEm} compacto={compacto} />
 );
 
+/** O link ainda serve: falta o contrato ou um documento que vai junto */
+const comPrazo = (a: AdmissaoDoRh) => !a.assinaturaEm || temLinkDaFila(a);
+
 /** O progresso em palavras: onde parou e quantos documentos obrigatórios chegaram. */
 function progressoCurto(a: AdmissaoDoRh): string {
   if (a.situacao === "CANCELADA") return "Cancelada";
-  if (a.assinaturaEm) return "Assinado";
+  if (a.assinaturaEm) return textoDoQueFalta(a.assinaturas) || "Assinado";
   const docs = a.documentosObrigatorios > 0 ? `${a.documentosEnviados}/${a.documentosObrigatorios} documentos` : "";
   if (!a.abertoEm) return ["Não abriu o link", docs].filter(Boolean).join(" · ");
   return [a.etapa ? `Parou em ${a.etapa.toLowerCase()}` : "Preenchendo", docs].filter(Boolean).join(" · ");
@@ -66,11 +72,12 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
   // e o contador contava só essas). Decisão D18: admitidas e canceladas ficam fora da fila por padrão;
   // o filtro as mostra. O contador e as páginas usam o mesmo filtro da lista.
   const filtro = { busca, situacao, semEncerradas };
-  const [total, itens, cfg, cargos] = await Promise.all([
+  const [total, itens, cfg, cargos, experiencias] = await Promise.all([
     contarAdmissoes(empresaId, filtro),
     admissoesDaEmpresa(empresaId, { ...filtro, skip: (pagina - 1) * POR_PAGINA, take: POR_PAGINA }),
     configDaEmpresa(empresaId),
     prisma.cargo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    experienciasTerminando(empresaId),
   ]);
 
   const opcoesSituacao = SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }));
@@ -110,8 +117,8 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
       situacao: <SeloSituacao situacao={a.situacao} />,
       progresso: <span className={PLANILHA.apagado} data-linha-progresso>{progressoCurto(a)}</span>,
       prazo: (
-        <span className={cn(PLANILHA.data, a.expirado && !a.assinaturaEm ? "text-atrasado font-medium" : PLANILHA.apagado)} data-linha-prazo>
-          {a.assinaturaEm ? "—" : formatarData(a.expiraEm)}
+        <span className={cn(PLANILHA.data, a.expirado && comPrazo(a) ? "text-atrasado font-medium" : PLANILHA.apagado)} data-linha-prazo>
+          {comPrazo(a) ? formatarData(a.expiraEm) : "—"}
         </span>
       ),
       envio: (
@@ -145,7 +152,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
               <span className="text-xs text-ink-muted">{progressoCurto(a)}</span>
             </div>
             {avisos(a)}
-            {!a.assinaturaEm && (
+            {comPrazo(a) && (
               <p className={`text-xs flex items-center gap-1 ${a.expirado ? "text-atrasado" : "text-ink-muted"}`}>
                 <CalendarClock className="w-3 h-3" aria-hidden /> Link até {formatarData(a.expiraEm)}
               </p>
@@ -166,6 +173,8 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
           campoConcluidas={<FiltroCheckUrl param="concluidas" rotulo="Mostrar admitidas e canceladas" />}
           novo={<NovaAdmissao naLista cargos={cargos.map((c) => ({ value: c.id, label: c.nome }))} validadePadrao={cfg.validadeDias} />}
         />
+
+        <PainelExperiencia itens={experiencias} abreFicha={abreFicha} />
 
         <ConteudoUrl>
           {itens.length === 0 ? (

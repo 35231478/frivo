@@ -16,6 +16,7 @@ import { itensEncargoSchema } from "@/lib/folha/validacao";
 import { variantesDocumento, type Direcao, type MapaOrdem } from "@/lib/listagem";
 import { descricaoLc116, LISTA_LC116 } from "@/lib/nfse/lc116";
 import type { OpcaoCodigo } from "@/lib/nfse/busca-codigo";
+import { ERRO_FORMATO_NBS, formatarNbs, normalizarNbs } from "@/lib/nfse/nbs";
 import { erroAliquota, formatarCnae, normalizarCnae, normalizarLc116, TRIBUTACOES_ISS } from "@/lib/nfse/servico";
 import { ehClassTribNfse, ehIndOpNfse, rotuloClassTrib, rotuloIndOp } from "@/lib/nfse/classificacao-ibscbs";
 import { CCLASSTRIB_NFSE, INDICADORES_OPERACAO } from "@/lib/nfse/tabelas-ibscbs";
@@ -376,6 +377,8 @@ const cbo = normalizado((v) => {
   return { valor: `${d.slice(0, 4)}-${d.slice(4)}` };
 });
 const lc116 = normalizado((v) => { const r = normalizarLc116(v); return { valor: r.codigo, erro: r.erro }; });
+/** NBS com 9 dígitos; se o código existe na tabela oficial, o servidor confere ao gravar (cadastros/especificos) */
+const codigoNbs = normalizado((v) => { const n = normalizarNbs(v); return vazio(v) ? { valor: null } : n ? { valor: n } : { valor: null, erro: ERRO_FORMATO_NBS }; });
 const cnae = normalizado((v) => { const r = normalizarCnae(v); return { valor: r.cnae, erro: r.erro }; });
 /** Reforma tributária: só códigos da tabela oficial vigente para a NFS-e (lib/nfse/tabelas-ibscbs); vazio = o padrão da empresa */
 const classTribIbsCbs = z.preprocess((v) => (vazio(v) ? null : String(v).trim()),
@@ -456,6 +459,9 @@ export const CAMPOS_NFSE_SERVICO: CampoCadastro[] = [
     opcoes: [{ value: "", label: "Padrão da empresa" }, ...CCLASSTRIB_NFSE.map((c) => ({ value: c.codigo, label: rotuloClassTrib(c.codigo) }))] },
   { key: "ibscbsIndOp", label: "Indicador da operação (IBS/CBS)", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
     opcoes: [{ value: "", label: "Padrão da empresa" }, ...INDICADORES_OPERACAO.map((i) => ({ value: i.codigo, label: rotuloIndOp(i.codigo) }))] },
+  // NBS (regra E0322 da NFS-e Nacional): vazio = o padrão do item da LC 116, em Dados fiscais
+  { key: "codigoNbs", label: "NBS", placeholder: "Busque pelo código ou pela descrição", grupo: GRUPO_NFSE, permissao: FISCAL, formatar: formatarNbs,
+    ajuda: "Em branco, vale a NBS definida para o item da LC 116 em Dados fiscais." },
   // Discriminação
   { key: "discriminacaoPadrao", label: "Discriminação padrão", tipo: "textarea", grupo: GRUPO_NFSE, permissao: FISCAL,
     placeholder: "Ex: Manutenção preventiva de equipamentos de ar-condicionado conforme contrato.",
@@ -689,7 +695,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
       {
         key: "tabelaExclusivaId", secao: SECAO_PRODUTO, label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
-        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
+        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e faturas ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
       },
       { key: "codigoOrigem", secao: SECAO_PRODUTO, label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca." },
       // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
@@ -815,7 +821,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
       {
         key: "tabelaExclusivaId", secao: SECAO_SERVICO, label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
-        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
+        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e faturas ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
       },
       { key: "descricao", secao: SECAO_SERVICO, label: "Descrição", tipo: "textarea" },
       // E3.2: composição (produto solto ou kit + quantidade; override opcional). Viaja como JSON; serviço sem composição = como sempre
@@ -856,11 +862,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       retIr: booleano, retPis: booleano, retCofins: booleano, retCsll: booleano, retInss: booleano,
       observacaoFiscal: textoOpcional(),
       nfseTributacao, issRetido: booleano, issDevidoNoLocal: booleano, cnae, discriminacaoPadrao: textoOpcional(),
-      ibscbsClassTrib: classTribIbsCbs, ibscbsIndOp: indOpIbsCbs,
+      ibscbsClassTrib: classTribIbsCbs, ibscbsIndOp: indOpIbsCbs, codigoNbs,
     }, {
       codigo: null, descricao: null, unidade: "un", valorPadrao: null, tipo: "PRESTADO", valorCusto: null, centroCustoId: null, categoria: null, materiais: [], materiaisEquipamento: [], tabelaExclusivaId: null, codigoMunicipal: null, codigoLc116: null,
       aliquotaISS: null, aliquotaPIS: null, aliquotaCOFINS: null, aliquotaCSLL: null, aliquotaIR: null, aliquotaINSS: null, observacaoFiscal: null,
-      nfseTributacao: null, cnae: null, discriminacaoPadrao: null, ibscbsClassTrib: null, ibscbsIndOp: null,
+      nfseTributacao: null, cnae: null, discriminacaoPadrao: null, ibscbsClassTrib: null, ibscbsIndOp: null, codigoNbs: null,
     }),
   },
   cargos: {
@@ -1271,6 +1277,12 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "pedirOrcamento", label: "Ao concluir, pedir orçamento", tipo: "booleano",
         ajuda: "Sim: concluir a OS avisa quem faz orçamento, no sino, nas Pendências e por e-mail. Não: conclui sem aviso, e o técnico ainda pode marcar “Precisa de orçamento” no app.",
       },
+      {
+        // Equipe da preventiva do contrato (30/12). Vazio = ligado nos tipos usados em cronograma, desligado nos outros
+        key: "usarEquipeContrato", label: "Usar a equipe do contrato", tipo: "select",
+        opcoes: [{ value: "", label: "Padrão" }, { value: "true", label: "Usar" }, { value: "false", label: "Não usar" }],
+        ajuda: "Usar: a OS com contrato já vem com a Equipe da preventiva dele e o veículo dela, e pode ser trocada. Não usar: a equipe fica livre (corretiva). Padrão: usa nos tipos que estão em cronograma de PMOC.",
+      },
       // Leva de campo 05/12 (T2, item 13): o que o app do técnico mostra neste tipo (lib/os/perfil-tipo-os.ts). O grupo
       // tem seção própria (components/cadastros/telas/tipos-os.tsx): no tipo novo, sugere pelo nome
       {
@@ -1341,11 +1353,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       orcamentoPelaSituacao: booleanoPadraoVerdadeiro,
       // Menos toques (22/12): vazio = null (o padrão: exige equipamento e usa o checklist geral); "true"/"false" = a escolha da empresa
       avisarNaoAtendidos: z.preprocess((v) => (vazio(v) ? null : v === "true" ? true : v === "false" ? false : v), z.boolean({ invalid_type_error: "Avisar equipamentos não atendidos: opção inválida." }).nullable()),
+      // Equipe da preventiva (30/12): vazio = null (o padrão, pelo uso em cronograma); "true"/"false" = a escolha da empresa
+      usarEquipeContrato: z.preprocess((v) => (vazio(v) ? null : v === "true" ? true : v === "false" ? false : v), z.boolean({ invalid_type_error: "Usar a equipe do contrato: opção inválida." }).nullable()),
       // Item 16 (2ª rodada do app): fotos mínimas de antes e de depois por equipamento (0 a 10; vazio = o padrão de
       // fábrica, 1)
       fotosAntesMinimo: fotosMinimoSchema, fotosDepoisMinimo: fotosMinimoSchema,
     }, {
-      descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null, avisarNaoAtendidos: null,
+      descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null, avisarNaoAtendidos: null, usarEquipeContrato: null,
       fotosAntesMinimo: FOTOS_MINIMAS_PADRAO.antes, fotosDepoisMinimo: FOTOS_MINIMAS_PADRAO.depois,
     }),
   },

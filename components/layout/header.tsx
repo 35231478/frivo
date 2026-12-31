@@ -73,6 +73,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   colaboradores: "Colaboradores",
   admissoes: "Admissões",
   "documentacao-equipe": "Documentação da equipe",
+  "documentos-em-lote": "Documentos em lote",
   equipes: "Equipes",
   "app-colaborador": "App do colaborador",
   metricas: "Métricas do app",
@@ -125,7 +126,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   nova: "Nova",
   editar: "Editar",
   // UX-8 (G5): fim do segmento cru ("Medicoes", "Contas-pagar", "Fluxo-caixa") no breadcrumb
-  medicoes: "Medições",
+  medicoes: "Faturas",
   "contas-pagar": "Contas a pagar",
   "folha-do-mes": "Folha do mês",
   "despesas-campo": "Despesas de campo",
@@ -376,6 +377,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.aceitesRessalva, alertas?.aceiteRessalvaOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("ressalva"))} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}
       {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.aceitesConfirmados, alertas?.aceiteConfirmadoOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("confirmado"))} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
       {podeVer("admissao", "gerenciar") && (alertas?.admissoesAssinadas ?? 0) > 0 && <AlertaItem href="/admissoes?situacao=ASSINADO" icone={UserPlus} cor="text-ok" label="Admissões assinadas" valor={alertas?.admissoesAssinadas ?? 0} {...toque("admissoesAssinadas")} />}
+      {podeVer("admissao", "gerenciar") && (alertas?.fimExperiencia ?? 0) > 0 && <AlertaItem href="/admissoes#experiencia" icone={Clock} cor="text-atencao" label="Experiência terminando" valor={alertas?.fimExperiencia ?? 0} {...toque("fimExperiencia")} />}
       {/* NFS-e: só aparece quando há o que ver (resultado não visto ou nota parada) */}
       {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e com falha" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
       {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e em transmissão" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
@@ -426,7 +428,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {doPainel("osSemTecnico")}
       {doPainel("osAtrasadas")}
       {/* Prazo de ATENDIMENTO do contrato (comparecer / resolver) — não é o prazo de execução da OS. Só aparece quando há o que ver */}
-      {podeVer("ordens") && (alertas?.atendimentoEstourado ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=estourado&periodo=todos" icone={Headset} cor="text-atrasado" label="Prazo de atendimento estourado" valor={alertas?.atendimentoEstourado ?? 0} {...toque("atendimentoEstourado")} />}
+      {podeVer("ordens") && (alertas?.atendimentoEstourado ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=estourado&periodo=todos" icone={Headset} cor="text-atrasado" label="Prazo de atendimento vencido" valor={alertas?.atendimentoEstourado ?? 0} {...toque("atendimentoEstourado")} />}
       {podeVer("ordens") && (alertas?.atendimentoVencendo ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=vencendo&periodo=todos" icone={Headset} cor="text-atencao" label="Prazo de atendimento vencendo" valor={alertas?.atendimentoVencendo ?? 0} {...toque("atendimentoVencendo")} />}
       {podeVer("veiculos") && <AlertaItem href="/veiculos?aviso=sem_checklist" icone={ClipboardCheck} cor="text-acento" label="Checklists pendentes" valor={alertas?.checklistPendente ?? 0} {...toque("checklistPendente")} />}
       {podeVer("veiculos") && <AlertaItem href={hrefChecklistsComAlertas(alertas?.checklistsComAlertas, alertas?.checklistAlertaVeiculoId)} icone={AlertTriangle} cor="text-atencao" label="Veículos com avaria" valor={alertas?.checklistsComAlertas ?? 0} {...toque("checklistsComAlertas")} />}

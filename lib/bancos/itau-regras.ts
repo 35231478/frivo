@@ -13,15 +13,14 @@ export const HOSTS_ITAU = {
   consulta: "secure.api.cloud.itau.com.br",
   aviso: "boletos.cloud.itau.com.br",
   /** API Pix Bolecode (o boleto com QR Pix): serviço à parte, ativado pelo gerente */
-  pix: "secure.api.itau",
+  pix: "pix-pj.api.itau.com",
 } as const;
 
 /**
- * A emissão do boleto com Pix (Bolecode): mesmo corpo da emissão + dados_qrcode.chave; a resposta traz
- * dados_qrcode.emv (o copia e cola). O caminho segue o padrão do Itaú para o Bolecode; conferir com a documentação
- * que o gerente manda ao ativar (docs/boletos/itau/passo-a-passo.md).
+ * A emissão do boleto com Pix (Bolecode, documentação v1.0.0): mesmo corpo da emissão, dentro de `data` e com as mesmas
+ * etapas, mais dados_qrcode.chave; a resposta traz dados_qrcode.emv (o copia e cola).
  */
-export const CAMINHO_BOLECODE = "/pix_recebimentos_conciliacoes/v2/boletos_pix";
+export const CAMINHO_BOLECODE = "/recebimentos-pix/v1/boletos-pix";
 
 export type EtapaItau = "validacao" | "efetivacao";
 
@@ -64,16 +63,31 @@ export const valorItau = (v: number) => String(Math.round(v * 100)).padStart(17,
 /** Percentual com 5 casas e 12 números ("000000100000" = 1%) */
 export const percentualItau = (p: number) => String(Math.round(p * 100_000)).padStart(12, "0");
 
-/** "Rua X, 71" (o Itaú pede o logradouro com o número num campo só) */
+/**
+ * Um texto como o Itaú aceita: ele recusa colchetes, dois-pontos, < > & ; aspas, parênteses, # * barra e trema. Ficam
+ * letras (os outros acentos valem), números, espaço, ponto, vírgula, hífen, º e ª; o resto vira espaço. Cortado em `max`.
+ */
+export function textoItau(v: string | null | undefined, max: number): string {
+  return (v ?? "").normalize("NFD").replace(/\u0308/g, "").normalize("NFC")
+    .replace(/&/g, " e ").replace(/°/g, "º").replace(/[–—]/g, "-")
+    // "S/N" e "S/A" continuam uma palavra; "12/13" vira "12-13"
+    .replace(/\b(S)\/([NA])\b/gi, "$1$2").replace(/(\d)\s*\/\s*(?=\d)/g, "$1-")
+    .replace(/[^\p{Script=Latin}0-9 .,-]/gu, " ")
+    .replace(/\s+/g, " ").replace(/ ([.,])/g, "$1").replace(/^[ .,-]+/, "").slice(0, max).replace(/[ ,-]+$/, "");
+}
+
+const TAMANHO_LOGRADOURO = 45;
+/** "Rua X, 71" (o Itaú pede o logradouro com o número num campo só). Rua comprida: corta a rua, nunca o número */
 function logradouro(endereco?: string, numero?: string) {
-  const e = (endereco ?? "").trim();
-  const n = (numero ?? "").trim();
-  return (n && !e.includes(n) ? `${e}, ${n}` : e).slice(0, 45);
+  const n = textoItau(numero, 10);
+  const palavras = (t: string) => t.toUpperCase().split(/[ ,]+/);
+  if (!n || palavras(textoItau(endereco, 500)).includes(n.toUpperCase())) return textoItau(endereco, TAMANHO_LOGRADOURO);
+  return `${textoItau(endereco, TAMANHO_LOGRADOURO - n.length - 2)}, ${n}`;
 }
 
 /**
  * O corpo da emissão (POST /cash_management/v2/boletos) no formato da coleção oficial. Etapa "validacao": o banco
- * confere e não registra (modo teste); "efetivacao": registra.
+ * confere e não registra (modo teste); "efetivacao": registra. Os textos vão limpos (textoItau), cada um no seu tamanho.
  */
 export function corpoEmissaoItau(d: DadosEmissao, o: { idBeneficiario: string; carteira: string; nossoNumero: string; etapa: EtapaItau; hoje: string; chavePix?: string | null }) {
   const p = d.pagador;
@@ -86,7 +100,7 @@ export function corpoEmissaoItau(d: DadosEmissao, o: { idBeneficiario: string; c
       codigo_canal_operacao: "API",
       beneficiario: { id_beneficiario: o.idBeneficiario },
       dado_boleto: {
-        descricao_instrumento_cobranca: "boleto",
+        descricao_instrumento_cobranca: o.chavePix ? "boleto_pix" : "boleto",
         tipo_boleto: "a vista",
         codigo_carteira: carteiraItau(o.carteira),
         codigo_especie: "01",
@@ -94,15 +108,15 @@ export function corpoEmissaoItau(d: DadosEmissao, o: { idBeneficiario: string; c
         data_emissao: o.hoje,
         pagador: {
           pessoa: {
-            nome_pessoa: p.nome.trim().slice(0, 50),
+            nome_pessoa: textoItau(p.nome, 50),
             tipo_pessoa: fisica
               ? { codigo_tipo_pessoa: "F", numero_cadastro_pessoa_fisica: doc }
               : { codigo_tipo_pessoa: "J", numero_cadastro_nacional_pessoa_juridica: doc },
           },
           endereco: {
             nome_logradouro: logradouro(p.endereco, p.numero),
-            nome_bairro: (p.bairro ?? "").trim().slice(0, 15),
-            nome_cidade: (p.cidade ?? "").trim().slice(0, 20),
+            nome_bairro: textoItau(p.bairro, 15),
+            nome_cidade: textoItau(p.cidade, 20),
             sigla_UF: (p.uf ?? "").trim().toUpperCase().slice(0, 2),
             numero_CEP: so(p.cep).slice(0, 8),
           },
@@ -161,8 +175,9 @@ export function codigosDaRespostaItau(json: any): CodigosBoleto {
   if (!linha && barras?.length === 44) linha = linhaDoCodigoBarras(barras);
   const nn = so(primeiro(individual, "numero_nosso_numero", "nossoNumero", "numeroNossoNumero") ?? primeiro(raiz, "nossoNumero")) || null;
   const qr = raiz?.dados_qrcode ?? raiz?.dadosQrcode ?? individual?.dados_qrcode ?? null;
+  const txid = primeiro(qr, "txid") ?? primeiro(raiz, "txid") ?? primeiro(individual, "txid");
   const pix = primeiro(qr, "emv", "pix_copia_e_cola") ?? primeiro(raiz, "pixCopiaECola", "pix_copia_e_cola") ?? primeiro(individual, "pixCopiaECola", "pix_copia_e_cola");
-  return { nossoNumero: nn ? nossoNumeroItau(nn) : null, linhaDigitavel: linha, codigoBarras: barras, pixCopiaECola: pix ? String(pix) : null };
+  return { nossoNumero: nn ? nossoNumeroItau(nn) : null, linhaDigitavel: linha, codigoBarras: barras, pixCopiaECola: pix ? String(pix) : null, txid: txid ? String(txid).slice(0, 35) : null };
 }
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -184,18 +199,33 @@ export function conferenciaItau(situacao: string): Conferencia {
   const s = situacao.toUpperCase();
   if (!s) return "DESCONHECIDA";
   if (/AGUARD|PENDENTE|EM_?\s?PAGAMENTO|A PAGAR|NAO (FOI )?(PAG|LIQUID)/.test(s)) return "EM_ABERTO";
-  if (/\bPAG[OA]\b|LIQUIDAD|PAGAMENTO (EFETUADO|CONFIRMADO|REALIZADO)|BAIXAD[OA] POR (PAGAMENTO|LIQUIDACAO)/.test(s)) return "PAGO";
+  if (/\bPAG[OA]\b|LIQUIDAD|PAGAMENTO (EFETUADO|CONFIRMADO|REALIZADO)|BAIXAD[OA] (POR|VIA) (PAGAMENTO|LIQUIDACAO|PIX)/.test(s)) return "PAGO";
   if (/BAIX|CANCEL|EXCLU/.test(s)) return "CANCELADO";
   if (/ABERT|VENCID|A VENCER|REGISTR|EMITID/.test(s)) return "EM_ABERTO";
   return "DESCONHECIDA";
 }
 
-/** O pagamento informado na consulta: o último lançamento de pagamento */
-function pagamentoDaResposta(json: any): any {
+/**
+ * A conferência da consulta inteira. "Baixada" com um pagamento registrado é boleto pago (o QR Pix, por exemplo, encerra
+ * o boleto), não cancelado: senão o dinheiro entrou e a conta seguiria em aberto.
+ */
+export function conferenciaDaRespostaItau(json: any): Conferencia {
+  const c = conferenciaItau(situacaoDaRespostaItau(json));
+  return c === "CANCELADO" && listaDePagamentos(json)?.length && (valorRecebidoItau(json) ?? 0) > 0 ? "PAGO" : c;
+}
+
+function listaDePagamentos(json: any): any[] | null {
   const { raiz, individual } = boletoDaResposta(json);
   const dado = raiz?.dado_boleto ?? raiz?.dadoBoleto ?? {};
   const lista = dado?.pagamentos_cobranca ?? individual?.pagamentos_cobranca ?? raiz?.pagamentos_cobranca ?? dado?.pagamentosCobranca;
-  if (Array.isArray(lista) && lista.length) return lista[lista.length - 1];
+  return Array.isArray(lista) ? lista : null;
+}
+
+/** O pagamento informado na consulta: o último lançamento de pagamento */
+function pagamentoDaResposta(json: any): any {
+  const { raiz, individual } = boletoDaResposta(json);
+  const lista = listaDePagamentos(json);
+  if (lista?.length) return lista[lista.length - 1];
   return { ...raiz, ...individual };
 }
 
@@ -204,8 +234,8 @@ export function valorRecebidoItau(json: any): number | null {
   const v = primeiro(p, "valor_pago_total_cobranca", "valorPagoTotalCobranca", "valor_pago_total", "valorPagoTotal");
   if (v === null) return null;
   const s = String(v);
-  // "000000000000300" (centavos) ou "300.00"
-  const n = /^\d+$/.test(s) && s.length >= 15 ? Number(s) / 100 : Number(s.replace(",", "."));
+  // "000000000000300" (centavos), "300.00" ou "1.300,00"
+  const n = /^\d+$/.test(s) && s.length >= 15 ? Number(s) / 100 : Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 

@@ -273,4 +273,18 @@ describe.skipIf(!URL_PG)("Separação + reserva de material (PostgreSQL real)", 
     expect(await prisma.osMaterial.count({ where: { id: { in: oss.map((o) => o.mId) }, estadoSeparacao: "SEPARADO", quantidadeSeparada: 1 } })).toBe(12);
     expect((await fila()).json.some((o: any) => oss.some((x) => x.osId === o.id))).toBe(false);
   }, 120_000);
+
+  it("o disponível é o do local de onde a separação sai: o que está no veículo não cobre, e a tela diz que está em outro lugar", async () => {
+    await prisma.configuracao.updateMany({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: true } });
+    await prisma.produto.create({ data: { id: "gas", empresaId: "e1", nome: "Nitrogênio", unidade: "kg" } });
+    await prisma.veiculo.create({ data: { id: "v1", empresaId: "e1", placa: "TST1A01", modelo: "Fiorino" } });
+    const { movimentar } = await import("@/lib/estoque/servidor");
+    await movimentar({ empresaId: "e1", produtoId: "gas", operacao: "ENTRADA", valor: 55.103, custoUnitario: 18.9 });
+    await prisma.estoqueTransferencia.create({ data: { empresaId: "e1", veiculoId: "v1", produtoId: "gas", quantidade: 22.2, origem: "MANUAL" } });
+    const os = await novaOs({ descricao: "Pressurização" });
+    await itemComMateriais(os.id, [["gas", "Nitrogênio", "kg", 40]]);
+    const r = (await verOs(os.id)).json;
+    expect(r.local).toBe("Almoxarifado");
+    expect(r.materiais[0]).toMatchObject({ saldo: 55.103, saldoLocal: 32.903, emOutrosLocais: 22.2 });
+  });
 });

@@ -255,6 +255,14 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     expect(g.status).toBe(200);
     expect(g.json.pendencia).toMatchObject({ estado: "ABERTA", origem: "TECNICO", origemTexto: "Pedido no app por João Silva.", pedidoTecnico: "Compressor com ruído, trocar." });
     expect(g.json.podeAgir).toBe(true);
+
+    // visita de equipe: quem marcou no app não é o responsável; vale o nome de quem marcou (o último, naquela atividade)
+    const { titulo } = await prisma.atividadeOs.findUnique({ where: { id: manut.at } });
+    const { acaoHistoricoOrcamento, detalheHistoricoOrcamento } = await import("@/lib/tecnico/precisa-orcamento");
+    await prisma.osHistorico.create({ data: { ordemServicoId: manut.os, usuarioId: "uVe", acao: acaoHistoricoOrcamento(true), detalhes: detalheHistoricoOrcamento(titulo, { marcado: true, observacao: null }) } });
+    const { nome } = await prisma.usuario.findUnique({ where: { id: "uVe" } });
+    expect((await chamar(PEND, "GET", { id: manut.os })).json.pendencia.origemTexto).toBe(`Pedido no app por ${nome}.`);
+    expect(await srv.quemPediuOrcamento("e2", manut.os, null)).toBeNull(); // outra empresa não lê
   });
 
   it("a OS mostra a pendência: quem só vê OS lê (sem agir, sem o painel); outra empresa e inexistente = 404", async () => {
@@ -388,7 +396,9 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
 
   it("a rotina diária: o aviso de vencida sai uma vez só (quem faz orçamento); a rota exige o segredo", async () => {
     h.emails = [];
-    const depois = new Date(Date.now() + 10 * 86_400_000); // 2 dias úteis com fim de semana e feriado no meio passam de 5 dias corridos
+    // Um dia depois do prazo mais distante em aberto: "hoje + 10 dias" saía da janela do aviso quando hoje é segunda ou terça
+    const { prazoEm } = await prisma.osPendenciaOrcamento.findFirstOrThrow({ where: { empresaId: "e1", situacao: "ABERTA" }, orderBy: { prazoEm: "desc" } });
+    const depois = new Date(prazoEm.getTime() + 86_400_000);
     const r1 = await srv.processarAvisosPendencias(depois);
     expect(r1.vencidas).toBe(1); // só a do técnico continua aberta
     expect(h.emails.map((e) => e.para).sort()).toEqual(["ana@x.test", "bia@x.test"]);

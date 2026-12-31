@@ -9,6 +9,7 @@ import { excluirContaReceber, registrarEventoCR } from "@/lib/financeiro/conta-r
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { descreverAlteracoes } from "@/lib/financeiro/conta-receber-gestao";
 import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
+import { excluirContaPagarNaTx } from "@/lib/financeiro/excluir-lancamento-server";
 import { ACOES_LOTE_TRAVADAS, MSG_LOTE_CONCILIADA, contasConciliadas } from "@/lib/financeiro/conciliacao-guarda";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { lerRateio, redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
@@ -21,7 +22,7 @@ import {
   chaveDoVencimento, datasNovas, ehAprovacao, motivoEmAberto, motivoLotePagar, motivoLoteReceber, resumoLote, type AcaoLote, type ItemLote, type ParamsVencimento,
 } from "@/lib/financeiro/acoes-lote";
 import { motivosDoVale } from "@/lib/folha/vales-server";
-import { ErroMesFechado, comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { ErroMesFechado, comMesAberto, exigirBaixaEmMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { baseDaAprovacao, exigeAprovacao, situacaoAprovacao, voltarParaAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 
 /**
@@ -88,7 +89,7 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
     const linhas = await tx.contaReceber.findMany({
       where: { id: { in: ids }, empresaId: p.empresaId, excluidaEm: null },
       include: {
-        notasFiscais: { select: { status: true } },
+        notasFiscais: { select: { status: true } }, notasProduto: { select: { status: true } },
         // Definir como em aberto: os recebimentos que ainda valem (cada um passa pelo estorno da linha)
         recebimentos: { where: { estornadoEm: null }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }], select: { id: true, origem: true, estornadoEm: true } },
         contaBancaria: { select: { nome: true } },
@@ -102,7 +103,9 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
       if (!linha) { itens.push({ id, numero: id, motivo: NAO_ENCONTRADA, saldo: 0 }); continue; }
       // Alterar valor: o rateio da conta vai para o valor novo (a mesma conta do Editar da linha)
       const rateio = p.acao === "valor" ? await lerRateio(tx, linha.id) : null;
-      const regra = { ...linha, notas: linha.notasFiscais, renegociacao: await ehRenegociacao(tx, linha), rateio };
+      // Excluir: a nota de produto prende tanto quanto a de serviço (a mesma trava do Excluir da linha)
+      const notas = p.acao === "excluir" ? [...linha.notasFiscais, ...linha.notasProduto] : linha.notasFiscais;
+      const regra = { ...linha, notas, renegociacao: await ehRenegociacao(tx, linha), rateio };
       contas.set(id, regra);
       itens.push({ id, numero: linha.numero, motivo: motivoLoteReceber(p.acao, regra, p.vencimento ?? undefined, p.contaBancariaId, extra), saldo: saldoDaConta(linha) });
     }
@@ -275,6 +278,7 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         const data = diaCivilDeChave(p.data!)!;
         const saida = p.contaBancariaId ?? c.contaBancariaId ?? null;
         const juros = Math.round(Number(p.encargos?.[c.id] ?? 0) * 100) / 100, pago = Math.round((item.saldo + juros) * 100) / 100;
+        await exigirBaixaEmMesAberto(tx, p.empresaId, data);
         await tx.pagamentoContaPagar.create({
           data: {
             contaPagarId: c.id, valor: pago, jurosMulta: juros > 0 ? juros : null, dataPagamento: data, formaPagamento: p.formaPagamento ?? null,
@@ -341,6 +345,15 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         // D12: o motivo pedido na tela fica na conta (o mesmo campo do cancelamento na própria conta)
         await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO", motivoCancelamento: p.motivo!.trim() } });
         feitas.push({ id: c.id, numero: c.numero, detalhe: "Cancelada" });
+      } else if (p.acao === "excluir") {
+        // O MESMO Excluir da linha, com as travas dela (compra, folha, despesa de campo, conciliação, vale): a que não pode fica de fora
+        try {
+          await excluirContaPagarNaTx(tx, { empresaId: p.empresaId, id: c.id, inteiro: true, motivo: "Ação em lote", usuarioId: p.usuarioId });
+        } catch (e) {
+          if (!(e instanceof ErroConta) || e instanceof ErroMesFechado) throw e;
+          resumo.ignoradas.push({ ...item, motivo: e.message }); return;
+        }
+        feitas.push({ id: c.id, numero: c.numero, detalhe: "Excluída" });
       }
       // Financeiro › Histórico: a edição em lote (o que mudou) e o cancelamento (o motivo) na linha do tempo da despesa
       if (p.acao === "vencimento" || p.acao === "valor" || p.acao === "conta") {

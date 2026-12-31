@@ -7,8 +7,9 @@ import { iaLigada, MODULO_IA, podeUsar, type ContextoIA } from "@/lib/ia/ferrame
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
+import type { EdicaoOs } from "@/lib/ia/abrir-os";
 import type { FeitoIA } from "@/lib/ia/proposta";
-import { POST as criarOs } from "@/app/api/ordens/route";
+import { edicaoOsSchema, executarAbrirOs } from "@/app/api/ia/acoes/abrir-os";
 import { PUT as salvarAtividade } from "@/app/api/ordens/[id]/atividades/[atividadeId]/route";
 import { POST as criarContaReceber } from "@/app/api/contas-receber/route";
 import { POST as renovarContratoRota } from "@/app/api/contratos/[id]/renovacao/route";
@@ -25,6 +26,7 @@ import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { abrirValido } from "@/lib/ia/proposta";
+import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 
 /**
  * Frivo IA, Fase 5: o CONFIRMAR do cartão do chat (nível 2). É o único ponto em que o chat grava, e só depois do
@@ -32,7 +34,8 @@ import { abrirValido } from "@/lib/ia/proposta";
  * 1. Empresa, pessoa e permissões vêm da sessão; o corpo traz só o selo da proposta (lib/ia/acoes-token).
  * 2. O selo tem de ser desta empresa e desta pessoa, dentro do prazo. O módulo Frivo IA e a permissão da ferramenta
  *    que preparou são conferidos de novo (módulo desligado ou permissão tirada depois da proposta: nada grava).
- * 3. Cada proposta grava uma vez só: a reserva em ia_uso, pela referência do selo, segura o clique duplo.
+ * 3. Cada proposta grava uma vez só: a reserva em ia_uso, pela referência do selo e com trava no banco, segura o clique
+ *    duplo. Depois de gravado, o que falhar (o histórico, a frase) não volta como erro: o Confirmar de novo gravaria outra vez.
  * 4. A gravação passa pela MESMA rota da tela (Nova OS, agenda da atividade, Nova conta a receber), com as regras
  *    e o histórico dela; o que der errado lá volta como erro no cartão, que continua com o Confirmar.
  * 5. O registro do que foi feito fica em ia_uso (origem "chat_acao") e, na OS, uma linha no histórico.
@@ -50,6 +53,8 @@ const corpoSchema = z.object({
   token: z.string().min(10).max(8000),
   comprovante: z.string().regex(/^data:(image\/|application\/pdf|application\/x-ofx)/).max(6_000_000).optional(),
   arquivoNome: z.string().trim().max(200).optional(),
+  /** Nova OS: os campos como a pessoa deixou no cartão. A rota da tela confere cada um, como se viessem dela */
+  edicao: edicaoOsSchema.optional(),
 }).strict();
 const TIPO_ARQUIVO: Partial<Record<TipoAcao, RegExp>> = {
   despesa_os: /^data:image\//, anexar_pagar: /^data:(image\/|application\/pdf)/, anexar_receber: /^data:(image\/|application\/pdf)/, importar_extrato: /^data:application\/x-ofx/,
@@ -160,7 +165,7 @@ async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string
   return null;
 }
 
-async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comprovante?: string, nomeArquivo?: string): Promise<Execucao> {
+async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comprovante?: string, nomeArquivo?: string, edicao?: EdicaoOs): Promise<Execucao> {
   const semana = await executarSemana(c, ctx, base);
   if (semana) return semana;
   const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: OBSERVACAO });
@@ -174,13 +179,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comp
   const grupo4 = (await executarBanco(c, ctx, ajuda)) ?? (await executarCobranca(c, ctx, ajuda));
   if (grupo4) return grupo4;
   const d = c.dados as Record<string, any>;
-  if (c.tipo === "criar_os") {
-    const r = await criarOs(pedido(base, "/api/ordens", "POST", d));
-    if (!r.ok) return { ok: false, erro: await erroDa(r), status: r.status };
-    const os = await r.json() as { id: string; numero: string };
-    await prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: "Frivo IA", detalhes: `OS aberta. ${NOTA_HISTORICO}` } });
-    return { ok: true, feito: { texto: `${os.numero} aberta.`, href: `/ordens/${os.id}` }, registro: os.id };
-  }
+  if (c.tipo === "criar_os") return executarAbrirOs(d, edicao, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO });
   if (c.tipo === "agendar_visita") {
     const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId: ctx.empresaId }, select: { id: true, numero: true } });
     if (!os) return { ok: false, erro: "OS não encontrada. Atualize a página.", status: 404 };
@@ -192,7 +191,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comp
     const quando = new Date(String(d.dataAgendada));
     const [, m, x] = chaveDiaBR(quando).split("-");
     const texto = `Visita da ${os.numero} agendada para ${x}/${m} às ${horaBR(quando)}.`;
-    await prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: "Frivo IA", detalhes: `${texto} ${NOTA_HISTORICO}` } });
+    await notaNoHistorico(os.id, ctx, `${texto} ${NOTA_HISTORICO}`);
     return { ok: true, feito: { texto, href: `/ordens/${os.id}` }, registro: String(d.atividadeId) };
   }
   const r = await criarContaReceber(pedido(base, "/api/contas-receber", "POST", { ...d, observacao: OBSERVACAO }));
@@ -234,6 +233,7 @@ export async function POST(req: NextRequest) {
   if (!lida.ok) return NextResponse.json({ erro: lida.erro, ...(lida.vencida && { vencida: true }) }, { status: lida.vencida ? 410 : 400 });
   const c = lida.conteudo;
   if (corpo.data.comprovante && !TIPO_ARQUIVO[c.tipo]?.test(corpo.data.comprovante)) return NextResponse.json({ erro: "Este cartão não aceita esse arquivo." }, { status: 400 });
+  if (corpo.data.edicao && (c.tipo !== "criar_os" || c.volta)) return NextResponse.json({ erro: "Este cartão não aceita edição." }, { status: 400 });
   // De outra empresa ou de outra pessoa: o mesmo "não vale" de um selo torto (não diz de quem é)
   if (c.empresaId !== ctx.empresaId || c.usuarioId !== ctx.usuarioId) return NextResponse.json({ erro: "Esta proposta não vale mais. Peça de novo no chat." }, { status: 400 });
   if (!podeUsar(REQUISITOS_ACAO[c.tipo], ctx)) return NextResponse.json({ erro: "O seu perfil não permite esta ação." }, { status: 403 });
@@ -247,22 +247,25 @@ export async function POST(req: NextRequest) {
   const acao = `${volta ? "desfazer" : "acao"}:${c.tipo}`;
   let reservaId: string;
   try {
-    const reserva = await prisma.iaUso.create({
-      data: {
-        empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, modelo: "confirmacao", pergunta: `${volta ? "Desfazer" : "Confirmar"}: ${ROTULO[c.tipo]}`,
-        ferramentas: [acao, ref], sucesso: false, erro: "em andamento", origem: "chat_acao",
-      },
-      select: { id: true },
-    });
-    reservaId = reserva.id;
-    const primeira = await prisma.iaUso.findFirst({
-      where: { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, ferramentas: { has: ref } },
-      orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true },
-    });
-    if (primeira?.id !== reservaId) {
-      await prisma.iaUso.update({ where: { id: reservaId }, data: { ferramentas: [acao, "repetida"], erro: "Confirmação repetida" } });
-      return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : "Esta proposta já foi confirmada." }, { status: 409 });
+    // A trava é do selo: o segundo Confirmar espera a reserva do primeiro ficar gravada, e só então procura por ela
+    const reserva = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`frivo-ia-confirmar:${ctx.empresaId}:${c.ref}`}))`;
+      const primeira = await tx.iaUso.findFirst({ where: { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, ferramentas: { has: ref } }, select: { ferramentas: true } });
+      const { id } = await tx.iaUso.create({
+        data: {
+          empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, modelo: "confirmacao", pergunta: `${volta ? "Desfazer" : "Confirmar"}: ${ROTULO[c.tipo]}`,
+          ferramentas: [acao, primeira ? "repetida" : ref], sucesso: false, erro: primeira ? "Confirmação repetida" : "em andamento", origem: "chat_acao",
+        },
+        select: { id: true },
+      });
+      return { id, primeira };
+    }, { maxWait: 10_000, timeout: 15_000 });
+    if (reserva.primeira) {
+      // A resposta que se perdeu no caminho: o cartão mostra a OS que a primeira confirmação abriu
+      const aberta = c.tipo === "criar_os" && !volta ? reserva.primeira.ferramentas.find((f) => f.startsWith("registro:"))?.slice("registro:".length) : undefined;
+      return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : "Esta proposta já foi confirmada.", ...(aberta && { href: `/ordens/${aberta}` }) }, { status: 409 });
     }
+    reservaId = reserva.id;
   } catch (e) {
     console.error("[frivo-ia] reserva da ação falhou:", e);
     return NextResponse.json({ erro: "Não foi possível registrar a confirmação agora. Tente de novo." }, { status: 503 });
@@ -276,7 +279,7 @@ export async function POST(req: NextRequest) {
     if (!volta) antes = await fotoDeAntes(c, ctx);
     r = volta
       ? await executarVolta(c.tipo, volta, ctx, { pedido: (caminho, metodo, dados) => pedido(req.url, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO })
-      : await executar(c, ctx, req.url, corpo.data.comprovante, corpo.data.arquivoNome);
+      : await executar(c, ctx, req.url, corpo.data.comprovante, corpo.data.arquivoNome, corpo.data.edicao);
   } catch (e) {
     console.error(`[frivo-ia] ação ${c.tipo} falhou:`, e);
     r = { ok: false, erro: "Não foi possível gravar agora. Tente de novo.", status: 500 };

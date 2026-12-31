@@ -47,6 +47,15 @@ export async function recusaFolha(u: QuemPede, contaIds: string | readonly strin
   return (await contasDeFolha(u.empresaId, typeof contaIds === "string" ? [contaIds] : contaIds)).size ? recusa() : null;
 }
 
+/** A mesma recusa quando a ação alcança o lançamento parcelado inteiro: uma parcela de folha basta */
+export async function recusaFolhaDoLancamento(u: QuemPede, contaId: string): Promise<NextResponse | null> {
+  if (!semFolhaPara(u)) return null;
+  const c = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId: u.empresaId }, select: { lancamentoId: true } });
+  if (!c?.lancamentoId) return recusaFolha(u, contaId);
+  const todas = await prisma.contaPagar.findMany({ where: { empresaId: u.empresaId, lancamentoId: c.lancamentoId }, select: { id: true } });
+  return recusaFolha(u, [contaId, ...todas.map((x) => x.id)]);
+}
+
 /** A mesma recusa a partir dos pagamentos */
 export async function recusaFolhaDoPagamento(u: QuemPede, pagamentoIds: readonly string[]): Promise<NextResponse | null> {
   if (!pagamentoIds.length || !semFolhaPara(u)) return null;
@@ -80,6 +89,14 @@ export async function ehRepeticaoDeFolha(empresaId: string) {
   return (r: { tecnicoId: string | null; categoriaId: string | null; rateio?: unknown }) =>
     !!r.tecnicoId || (!!r.categoriaId && categorias.has(r.categoriaId))
     || (Array.isArray(r.rateio) && r.rateio.some((l) => categorias.has((l as { categoriaId?: string })?.categoriaId ?? "")));
+}
+
+/** 403 quando uma das ocorrências da repetição da conta (ou da despesa ligada à linha do banco) é de folha: o alcance não as mostra nem exclui */
+export async function recusaFolhaDaRepeticao(u: QuemPede, de: { contaId: string } | { extratoItemId: string }): Promise<NextResponse | null> {
+  if (!semFolhaPara(u)) return null;
+  const alvo = "contaId" in de ? { id: de.contaId } : { pagamentos: { some: { conciliacoes: { some: { extratoItemId: de.extratoItemId, desfeitaEm: null } } } } };
+  const contas = await prisma.contaPagar.findMany({ where: { empresaId: u.empresaId, recorrencia: { contas: { some: alvo } } }, select: { id: true } });
+  return recusaFolha(u, contas.map((c) => c.id));
 }
 
 export async function recusaRepeticaoDeFolha(u: QuemPede, id: string): Promise<NextResponse | null> {

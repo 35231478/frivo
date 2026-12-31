@@ -68,7 +68,7 @@ describe("Previsto x executado", () => {
     expect(secao.indexOf('{itensDaOs("SERVICO")}')).toBeLessThan(secao.indexOf("<PrevistoExecutado os={os} />"));
     expect(secao).toContain('dados="previsto-executado"');
     const pagina = fs.readFileSync(path.join(raiz, "app/(dashboard)/ordens/[id]/page.tsx"), "utf8");
-    expect(pagina).toContain("orcamentoOrigem: { select: { id: true, codigo: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true } }");
+    expect(pagina).toContain("orcamentoOrigem: { select: { id: true, codigo: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true");
     expect(pagina).toContain("equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },");
   });
 });

@@ -9,12 +9,12 @@
  */
 import { prisma } from "@/lib/prisma";
 import { custosMedios } from "@/lib/estoque/custo";
-import { controlaEstoqueVeiculo, primeiroSaldoDoVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
+import { controlaEstoqueVeiculo } from "@/lib/estoque/veiculo";
 import { arred } from "@/lib/estoque/regras";
 import { textoComErros } from "@/lib/importacao/erro-linha";
 import type { Tabela } from "@/lib/folha/planilha";
-import { contasDoAlmoxarifado, registradoNoVeiculo } from "@/lib/estoque/contagem-almoxarifado";
-import { ErroContagem, podeAprovarContagem, saldoDoLocalEm, saldoEm, temOutroLocal, type AtorContagem } from "@/lib/estoque/contagem-server";
+import { contasDoAlmoxarifado, saldosNoVeiculoContado } from "@/lib/estoque/contagem-almoxarifado";
+import { ErroContagem, MSG_VEICULO_SEM_CONTROLE, podeAprovarContagem, saldoDoLocalEm, saldoEm, temOutroLocal, type AtorContagem } from "@/lib/estoque/contagem-server";
 import { lerInventario, type LeituraInventario, type ProdutoDoInventario } from "@/lib/estoque/inventario-planilha";
 import { lerDataInventario, momentoDoInventario, numeroContagem, type LocalContagem } from "@/lib/estoque/contagem";
 
@@ -31,6 +31,7 @@ async function conferirEscopo(empresaId: string, e: EscopoInventario) {
   if (e.localTipo === "VEICULO" && !veiculoId) throw new ErroContagem("Escolha o veículo.", 400, "veiculoId");
   const veiculo = veiculoId ? await prisma.veiculo.findFirst({ where: { id: veiculoId, empresaId }, select: { id: true, placa: true } }) : null;
   if (veiculoId && !veiculo) throw new ErroContagem("Veículo inválido. Escolha outro.", 400, "veiculoId");
+  if (veiculoId && !(await controlaEstoqueVeiculo(empresaId))) throw new ErroContagem(MSG_VEICULO_SEM_CONTROLE, 409, "veiculoId");
   return { localTipo: e.localTipo, veiculoId, categoriaProdutoId: await conferirCategoria(empresaId, e.categoriaProdutoId), placa: veiculo?.placa ?? null, nome: null as string | null };
 }
 
@@ -93,16 +94,15 @@ export async function criarInventarioPorPlanilha(ator: AtorContagem, e: EscopoIn
     const custos = await custosMedios(empresaId, ids, tx);
     // A17: no veículo com o estoque do veículo ligado, compara com o saldo DO VEÍCULO (a primeira contagem vira a base)
     const doVeiculo = esc.localTipo === "VEICULO" && !!esc.veiculoId && await controlaEstoqueVeiculo(empresaId, tx);
-    const saldosVeiculo = doVeiculo ? await saldosDoVeiculo(empresaId, esc.veiculoId!, ids, tx, quando) : null;
-    const registrados = doVeiculo ? await registradoNoVeiculo(tx, empresaId, esc.veiculoId!, ids, quando) : null;
+    const saldosVeiculo = doVeiculo ? await saldosNoVeiculoContado(tx, empresaId, esc.veiculoId!, [...contadas].map(([id, contado]) => ({ id, produtoId: id, contado, contadoEm: quando }))) : null;
     // Os veículos (com o estoque deles ligado) e os outros locais saem da conta de quem conta o almoxarifado
     const comVeiculos = await controlaEstoqueVeiculo(empresaId, tx);
     const contas = esc.localTipo === "ALMOXARIFADO" && (comVeiculos || await temOutroLocal(tx, empresaId))
       ? await contasDoAlmoxarifado(tx, empresaId, c.id, ids.map((id) => ({ id, produtoId: id, contadoEm: quando })), { comVeiculos }) : null;
-    const saldo = async (produtoId: string, contado: number) => {
+    const saldo = async (produtoId: string) => {
       if (esc.localTipo === "LOCAL") return saldoDoLocalEm(tx, empresaId, esc.veiculoId!, produtoId, quando);
       if (contas) return contas.get(produtoId)!.esperado;
-      if (saldosVeiculo) return saldosVeiculo.get(produtoId) ?? primeiroSaldoDoVeiculo(contado, registrados?.get(produtoId));
+      if (saldosVeiculo) return saldosVeiculo.get(produtoId)!;
       return saldoEm(tx, empresaId, produtoId, quando);
     };
     const itens = [];
@@ -110,7 +110,7 @@ export async function criarInventarioPorPlanilha(ator: AtorContagem, e: EscopoIn
       const q = contadas.get(p.id);
       if (q === undefined) { itens.push({ empresaId, contagemId: c.id, produtoId: p.id }); continue; }
       itens.push({
-        empresaId, contagemId: c.id, produtoId: p.id, quantidade: q, saldoSistema: await saldo(p.id, q),
+        empresaId, contagemId: c.id, produtoId: p.id, quantidade: q, saldoSistema: await saldo(p.id),
         custoUnitario: custos.get(p.id) ?? null, contadoEm: quando, contadoPorId: ator.usuarioId,
       });
     }

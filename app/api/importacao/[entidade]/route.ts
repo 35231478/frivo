@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { ErroPlanilha, lerPlanilhaAbas } from "@/lib/folha/planilha";
-import { defPara } from "@/lib/importacao/entidades";
+import { defPara, notaSaldoInicial } from "@/lib/importacao/entidades";
 import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, escolherAba, lerLigacoes, MAX_BYTES_IMPORTACAO, type Analise } from "@/lib/importacao/motor";
 import { ocuparPrincipal } from "@/lib/importacao/local-principal";
+import { avisarMesFechado } from "@/lib/importacao/mes-fechado-server";
 import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, ErroGravacao, gravarImportacao, textoComErros } from "@/lib/importacao/servidor";
 import { compararComOFrivo } from "@/lib/importacao/comparar-server";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
@@ -26,7 +27,7 @@ import { prisma } from "@/lib/prisma";
 export const maxDuration = 300;
 
 /** Sem os dados convertidos: só o que a tela mostra */
-const paraTela = (a: Analise) => ({ ...a, linhas: a.linhas.map(({ dados: _d, existenteId: _e, chave: _c, ...l }) => l) });
+const paraTela = (a: Analise) => ({ ...a, contasVistas: undefined, linhas: a.linhas.map(({ dados: _d, existenteId: _e, chave: _c, ...l }) => l) });
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   const inicio = Date.now();
@@ -74,6 +75,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     analise = await ocuparPrincipal(g.entidade, analise, g.empresaId);
     // Por cima do que já está (mudança de sistema em duas vezes): igual fica de fora; diferente diz o que muda
     analise = await compararComOFrivo(g.entidade, analise, g.empresaId);
+    // Mês fechado: a receita e a despesa entram com o aviso; a já baixada com data dentro dele é erro
+    if (g.entidade === "receitas" || g.entidade === "despesas") analise = (await avisarMesFechado(g.empresaId, analise)).analise;
   } catch (e) {
     if (e instanceof ErroColunas) return NextResponse.json({ erro: e.message, ligar: e.ligar }, { status: 400 });
     if (e instanceof ErroPlanilha || e instanceof ErroImportacao) return NextResponse.json({ erro: e.message }, { status: 400 });
@@ -85,7 +88,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({
       podeAtualizar: g.podeAtualizar,
       ...(xml && { xmlRecusados }),
-      analise: paraTela(analise),
+      analise: { ...paraTela(analise), ...(g.entidade === "estoque" && { nota: notaSaldoInicial(analise.linhas, g.usuarioNome) }) },
     });
   }
   // Tudo ou nada: com uma linha em erro, nenhuma entra (a prévia mostra quais e o que corrigir)
@@ -103,7 +106,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   // comErro e erros: sempre vazios quando grava (o formato da resposta não muda)
   try {
     const r = await gravarImportacao(g.entidade, analise, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio, marcar, podeCancelarOs: g.permitido("ordens", "excluir") });
-    return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: 0, erros: [], fora: r.fora, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
+    return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: 0, erros: [], fora: r.fora, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId, custosIniciais: r.custosIniciais });
   } catch (e) {
     if (e instanceof ErroGravacao) return NextResponse.json({ erro: e.message, linha: e.linha?.linha }, { status: 409 });
     throw e;

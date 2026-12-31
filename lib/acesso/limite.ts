@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 const MIN = 60_000;
 
 export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_LOGIN" | "PORTAL_TROCA_SENHA" | "CHAMADO_PUBLICO"
-  | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
+  | "ADMISSAO_PUBLICA" | "DOCUMENTO_PUBLICO" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
   | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "CHAMADO_QR_ETIQUETA" | "LEAD_CALCULADORA" | "PORTAL_COMENTARIO" | "DOIS_FATORES"
   | "PACOTE_CONTADOR_PUBLICO" | "PORTAL_VIDEO" | "CONFIRMAR_IDENTIDADE"
   | "AVISOS_LINK" | "AVISOS_MUDANCA";
@@ -29,6 +29,8 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   // Link da admissão: conta TOKEN RECUSADO (não existe, venceu, já encerrou). Quem tem um link
   // bom preenche à vontade — o que o limite impede é varrer tokens no escuro.
   ADMISSAO_PUBLICA: { janelaMs: 60 * MIN, max: { ip: 20 } },
+  // Link para assinar um documento do colaborador: conta o link recusado e o CPF que não confere.
+  DOCUMENTO_PUBLICO: { janelaMs: 60 * MIN, max: { ip: 20 } },
   // Código de verificação do e-mail: um limite por IP e outro por admissão, para o link da
   // admissão não virar máquina de mandar e-mail para o endereço de outra pessoa.
   ADMISSAO_CODIGO: { janelaMs: 60 * MIN, max: { ip: 15, usuario: 5 } },

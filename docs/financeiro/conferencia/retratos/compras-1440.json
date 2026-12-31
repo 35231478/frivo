@@ -59,14 +59,18 @@
    "Excluir"
   ],
   "Ações, compra com nota": [
+   "Editar",
    "Clonar",
    "Excluir"
   ],
   "Ações, nota sem pedido": [
+   "Editar",
+   "Clonar",
    "Abrir a nota",
    "Devolver ao fornecedor",
    "Baixar PDF",
-   "Baixar XML"
+   "Baixar XML",
+   "Excluir"
   ],
   "Ações, recorrente": [
    "Editar",

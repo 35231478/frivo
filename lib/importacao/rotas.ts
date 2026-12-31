@@ -83,6 +83,9 @@ export const anexo = (corpo: Uint8Array | string, tipo: string, nome: string) =>
 export async function exigirImportarFotos() {
   const guard = await exigirPermissao("equipamentos", "editar");
   if (guard.erro) return { ok: false as const, resposta: guard.resposta };
+  // Importar planilha é do painel: o app do colaborador não chega aqui, mesmo com "Editar equipamentos" no perfil
+  const doApp = bloqueioPainelTecnico(guard.session);
+  if (doApp) return { ok: false as const, resposta: doApp };
   const u = guard.session.user!;
   if (!(await temModulo(u.empresaId, "equipamentos")))
     return { ok: false as const, resposta: NextResponse.json({ erro: MSG_MODULO_DESLIGADO("equipamentos"), modulo: "equipamentos" }, { status: 403 }) };

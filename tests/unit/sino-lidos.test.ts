@@ -77,7 +77,7 @@ describe("os avisos do número", () => {
   it("só campos conhecidos; as contas do dia e a revisão chegando ficam fora", () => {
     expect(ehAvisoDoNumero("osSemTecnico")).toBe(true);
     for (const c of ["contasPagarHoje", "contasReceberHoje", "total", "toString", "__proto__"]) expect(ehAvisoDoNumero(c)).toBe(false);
-    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(54); // Mês da frota: revisoesVeiculo; Boleto do Inter: boletosAConferir; LGPD: exportacoesCompletas; faturasAprovadas (caçada do cliente); Licitações PR C: licitacaoDatasAtrasadas e licitacaoDatasProximas; A34: ocorrenciasComigo; R5: orcamentosAFazer e orcamentosAFazerVencidos; WhatsApp PR 5: whatsappSemResposta e whatsappSemOs; PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas; PJ4.2: materiaisConferir; PMOC PR C: laudosVencendo e laudosVencidos; PMOC: ocorrenciasNovas
+    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(55); // Mês da frota: revisoesVeiculo; Boleto do Inter: boletosAConferir; LGPD: exportacoesCompletas; faturasAprovadas (caçada do cliente); Licitações PR C: licitacaoDatasAtrasadas e licitacaoDatasProximas; A34: ocorrenciasComigo; R5: orcamentosAFazer e orcamentosAFazerVencidos; WhatsApp PR 5: whatsappSemResposta e whatsappSemOs; PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas; PJ4.2: materiaisConferir; PMOC PR C: laudosVencendo e laudosVencidos; PMOC: ocorrenciasNovas; Admissão: fimExperiencia
   });
   it("cada item do painel que está no número tem o seu aviso (OS atrasadas = atendimentosAtraso); as contas do dia não", () => {
     const m = Object.fromEntries((Object.keys(PENDENCIAS) as IdPendencia[]).map((id) => [id, avisoDoItem(id)]));
@@ -112,7 +112,7 @@ describe("os avisos do número", () => {
       // colaborador sem notificações no celular: só no painel, fora do número (é um estado, não a tarefa do dia)
       semNotificacoes: null, pmocOsAtrasadas: null, pmocDevolvidos: null, pmocParaAprovar: null,
       // Anotações 01/12 (D): as ARTs ficam no painel, fora do número
-      artsVencidas: null, artsVencendo: null,
+      artsVencidas: null, artsVencendo: null, artsSemUso: null,
       // Proposta 5.4: os contratos vencendo ficam no painel, fora do número
       contratosVencendo: null, contratosVencidos: null,
       // Licitações, fase 1: os documentos da empresa ficam no painel, fora do número

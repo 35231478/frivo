@@ -60,11 +60,7 @@
   "título: RESPONSÁVEIS TÉCNICOS",
   "botão: Ajuda: Responsáveis técnicos",
   "botão: Editar",
-  "botão: Adicionar responsável técnico",
-  "link: +",
-  "link: −",
-  "link: Leaflet",
-  "link: OSM"
+  "botão: Adicionar responsável técnico"
  ],
  "menus": {},
  "cliques": {

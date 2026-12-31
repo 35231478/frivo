@@ -39,7 +39,7 @@ import { descreverAlteracoes } from "@/lib/financeiro/conta-receber-gestao";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { diferencas, mudou } from "@/lib/auditoria/trilha";
 import { ehRepeticaoDeFolha } from "@/lib/financeiro/sigilo-folha-server";
-import { ErroMesFechado, comMesAberto, exigirMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
+import { ErroMesFechado, comMesAberto, exigirMesAberto, mesFechadoDasContas, type MesesAceitos } from "@/lib/financeiro/mes-fechado-server";
 import { diaDaDespesa } from "@/lib/financeiro/competencia";
 
 /** Meses à frente que uma regra sem término mantém gerados */
@@ -368,14 +368,14 @@ export const detalheDaOcorrenciaPagar = (n: number, total: number) => `Repetiç�
  * O rateio vai na regra e em cada conta.
  */
 export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
-  empresaId: string; usuarioId: string | null; regra: RegraComFim; dados: DadosDaRepeticaoPagar; rateio: readonly LinhaRateio[] | null;
+  empresaId: string; usuarioId: string | null; regra: RegraComFim; dados: DadosDaRepeticaoPagar; rateio: readonly LinhaRateio[] | null; mesesAceitos?: MesesAceitos;
 }) {
   const { empresaId, regra, dados } = p;
   const rateio = p.rateio && temRateio(p.rateio) ? p.rateio : null;
   const [ia, im] = regra.competenciaInicial.slice(0, 7).split("-").map(Number);
   const mensal = porMes(regra.unidade);
   const ocorrencias = ocorrenciasDaRegra(regra);
-  await exigirMesAberto(tx, empresaId, ocorrencias.map((o) => o.competencia));
+  await exigirMesAberto(tx, empresaId, ocorrencias.map((o) => o.competencia), p.mesesAceitos);
   const recorrencia = await tx.contaPagarRecorrencia.create({
     data: {
       empresaId, descricao: dados.descricao.trim(), favorecidoNome: dados.fornecedorNome, fornecedorId: dados.fornecedorId,
@@ -500,13 +500,24 @@ export async function encerrarRecorrencia(
   return { canceladas, jaEncerrada: false };
 }
 
+/** A exclusão de "esta e as próximas" ou de todas: a regra para de vez e a rotina não gera de novo. Na transação de quem exclui */
+export async function encerrarNaExclusao(tx: Prisma.TransactionClient, p: { empresaId: string; id: string; motivo: string; usuarioId?: string | null; excluidas: number }) {
+  const { count } = await tx.contaPagarRecorrencia.updateMany({
+    where: { id: p.id, empresaId: p.empresaId, situacao: { not: "ENCERRADA" } },
+    data: { situacao: "ENCERRADA", encerradaEm: new Date(), encerramentoMotivo: p.motivo },
+  });
+  if (!count) return;
+  const regra = await tx.contaPagarRecorrencia.findUniqueOrThrow({ where: { id: p.id, empresaId: p.empresaId } });
+  await naTrilha(regra, p.usuarioId, "Encerrou a despesa recorrente", [`Contas excluídas: ${p.excluidas}`, `Motivo: ${p.motivo}`], regra, tx);
+}
+
 /** Quem mexeu na repetição: a de folha vai para o grupo da folha, que pede a permissão Folha para ler */
 async function naTrilha(
-  regra: Awaited<ReturnType<typeof buscarRegra>>, usuarioId: string | null | undefined, acao: string, mudancas: string[] = [], antes = regra,
+  regra: Awaited<ReturnType<typeof buscarRegra>>, usuarioId: string | null | undefined, acao: string, mudancas: string[] = [], antes = regra, tx?: Prisma.TransactionClient,
 ) {
   const ehFolha = await ehRepeticaoDeFolha(regra.empresaId);
   const folha = ehFolha(regra) || ehFolha(antes);
-  await registrarTrilha({ empresaId: regra.empresaId, usuarioId, grupo: folha ? "FOLHA" : "DESPESA", acao, nome: regra.descricao, mudancas });
+  await registrarTrilha({ empresaId: regra.empresaId, usuarioId, grupo: folha ? "FOLHA" : "DESPESA", acao, nome: regra.descricao, mudancas }, tx);
 }
 
 const termino = (r: { fimAno: number | null; fimMes: number | null; ocorrencias: number | null }) =>

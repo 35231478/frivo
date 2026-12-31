@@ -26,7 +26,7 @@ import {
 import { RECUPERACAO_POSTERIOR } from "@/lib/financeiro/perda-estorno";
 import { motivoRateioInvalido, principalDoRateio, rateioPorParcela, temRateio } from "@/lib/financeiro/rateio";
 import { gravarRateio, lerRateio, redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
-import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { comMesAberto, exigirBaixaEmMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -82,13 +82,16 @@ export interface NovoRecebimento {
   tarifa?: number;
   /** A pessoa informou na tela: o mesmo valor, na mesma data e na mesma conta, já registrado hoje, é recusado com quem e a hora */
   conferirRepetida?: boolean;
+  /** Veio de uma linha do extrato do banco: entra mesmo com a data dentro de um mês fechado */
+  peloExtrato?: boolean;
 }
 
 /**
  * Baixa (total ou parcial) numa transação, com a conta TRANCADA: dois cliques/webhooks ao mesmo tempo
  * não recebem duas vezes. Recusa (ErroConta) o que a regra não deixa.
  */
-export function registrarRecebimento(tx: Prisma.TransactionClient, p: NovoRecebimento) {
+export async function registrarRecebimento(tx: Prisma.TransactionClient, p: NovoRecebimento) {
+  if (p.origem !== "BOLETO" && !p.peloExtrato) await exigirBaixaEmMesAberto(tx, p.empresaId, p.data);
   return comMesAberto(tx, p.empresaId, { receber: { id: p.contaId } }, () => registrarRecebimentoSemTrava(tx, p));
 }
 
@@ -102,6 +105,10 @@ export async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient,
   if (!conta) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const m = motivoNaoReceber(conta);
   if (m) throw new ErroConta(409, m);
+  // Itaú: a baixa operacional e a efetiva avisam o mesmo pagamento. Juntas, só a primeira a pegar a trava baixa (pago a
+  // menor, a conta segue em aberto e a segunda entraria de novo)
+  if (p.boletoPago && conta.boletoBanco === "ITAU" && conta.boletoStatus === "PAGO"
+    && await tx.contaReceberRecebimento.count({ where: { contaReceberId: conta.id, origem: "BOLETO" } })) throw new ErroConta(409, "Este boleto já foi recebido.");
 
   const saldoAntes = saldoDaConta(conta);
   const valor = p.valor ?? saldoAntes;
@@ -144,7 +151,7 @@ export async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient,
     },
   });
 
-  const origemTexto = p.origem === "BOLETO" ? `Boleto pago no ${rotuloBancoDoBoleto(conta.boletoBanco)}` : p.origem === "MEDICAO" ? "Pagamento registrado na fatura/medição"
+  const origemTexto = p.origem === "BOLETO" ? `Boleto pago no ${rotuloBancoDoBoleto(conta.boletoBanco)}` : p.origem === "MEDICAO" ? "Pagamento registrado na fatura"
     : recuperacao ? "Recuperação de perda" : null;
   await tx.contaReceberEvento.create({
     data: {

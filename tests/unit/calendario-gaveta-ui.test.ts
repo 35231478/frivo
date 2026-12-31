@@ -151,6 +151,33 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     expect(txt($('[data-dia="2026-11-19"] [data-hora-card]'))).toBe("14:30");
   });
 
+  it("o cliente pediu outra data: a caixa só aparece quando o dia ou a hora muda, vem desmarcada e, marcada, manda o e-mail depois de gravar", async () => {
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    expect($("[data-avisar-cliente]"), "nada mudou, nada a avisar").toBeNull();
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    const caixaDeAviso = $<HTMLInputElement>("[data-avisar-cliente] input")!;
+    expect(caixaDeAviso.checked).toBe(false);
+    await clicar(caixaDeAviso);
+    await clicar($("[data-salvar-os]"));
+    const urls = chamadas.map((c) => c.url);
+    expect(chamadas.find((c) => c.url === "/api/despacho/avisar-remarcada")?.corpo).toEqual({ atividadeId: "at-1" });
+    expect(urls.indexOf("/api/despacho/avisar-remarcada")).toBeGreaterThan(chamadas.findIndex((c) => c.metodo === "PATCH"));
+  });
+
+  it("sem marcar, ou com a visita recusada, nenhum e-mail sai", async () => {
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    servidor.patchOk = false;
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    await clicar($("[data-avisar-cliente] input"));
+    await clicar($("[data-salvar-os]"));
+    servidor.patchOk = true;
+    await clicar($("[data-avisar-cliente] input"));
+    await clicar($("[data-salvar-os]"));
+    expect(chamadas.some((c) => c.url === "/api/despacho/avisar-remarcada")).toBe(false);
+  });
+
   it("mudar só um campo da OS manda o PUT (o mesmo da central) e nenhum PATCH", async () => {
     await abrirCalendario();
     await clicar(cartao("2026-11-17"));
@@ -172,6 +199,42 @@ describe("Calendário — clicar na OS abre a gaveta 'Editar OS'", () => {
     const metodos = chamadas.filter((c) => c.metodo === "PUT" || c.metodo === "PATCH").map((c) => c.metodo);
     expect(metodos).toEqual(["PUT", "PATCH"]);
     expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toEqual({ data: "2026-11-17", hora: "10:00", atividadeId: "at-1", antes: { agenda: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/) } });
+  });
+
+  it("o dia escolhido já tem visita do técnico: o choque aparece antes de salvar e a hora livre entra em um toque", async () => {
+    servidor.atividades = [{ id: "at-1", status: "AGENDADA", tecnicoId: "t1", tecnico: { id: "t1", nome: "Felipe Araújo" }, tecnicosEquipe: [], duracaoMin: 90, equipamentos: [] }];
+    const deAntes = globalThis.fetch;
+    const consultas: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).startsWith("/api/calendario/conflitos")) { consultas.push(String(url)); return json({ conflitos: String(url).includes("T17%3A00") ? [] : ["OS-0200 às 09:00 (Felipe Araújo)"] }); }
+      if (String(url).includes("/sugestao?")) return json({ hora: { hora: "14:00", motivo: "primeiro horário livre" }, prazo: null });
+      return deAntes(url as any, init);
+    }));
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    expect(consultas, "nada mudou, nada a conferir").toEqual([]);
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    expect(txt($("[data-aviso-conflito] p"))).toBe("Conflito de horário: OS-0200 às 09:00 (Felipe Araújo).");
+    expect(consultas[0]).toMatch(/tecnicos=t1&duracao=90&exceto=at-1/);
+    await clicar($("[data-usar-hora-livre]"));
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    expect($("[data-aviso-conflito]")).toBeNull();
+    await clicar($("[data-salvar-os]"));
+    expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toMatchObject({ data: "2026-11-19", hora: "14:00" });
+  });
+
+  it("com o choque já na tela, o primeiro Salvar basta; antes de aparecer, a recusa continua pedindo confirmação", async () => {
+    servidor.atividades = [{ id: "at-1", status: "AGENDADA", tecnicoId: "t1", tecnico: { id: "t1", nome: "Felipe Araújo" }, tecnicosEquipe: [], duracaoMin: 90, equipamentos: [] }];
+    const deAntes = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => String(url).startsWith("/api/calendario/conflitos") ? json({ conflitos: ["OS-0200 às 09:00 (Felipe Araújo)"] }) : deAntes(url as any, init)));
+    await abrirCalendario();
+    await clicar(cartao("2026-11-17"));
+    await digitar($('input[aria-label="Dia da visita"]'), "19/11/2026");
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    expect($("[data-aviso-conflito]")).not.toBeNull();
+    await clicar($("[data-salvar-os]"));
+    expect(chamadas.filter((c) => c.metodo === "PATCH").map((c) => c.corpo)).toEqual([expect.objectContaining({ data: "2026-11-19", confirmarConflito: true })]);
   });
 
   it("a visita mudou mas a hora ficou vazia: não salva e explica", async () => {

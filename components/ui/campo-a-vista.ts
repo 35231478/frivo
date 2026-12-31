@@ -28,7 +28,10 @@ export function deixarCampoAVista(campo: Element | null) {
   const topo = Math.max(area.top, vv?.offsetTop ?? 0);
   const pe = Math.min(area.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
   let r = campo.getBoundingClientRect();
-  if (r.bottom + RESPIRO > pe) rola.scrollTop += Math.min(r.bottom + RESPIRO - pe, r.top - topo - RESPIRO);
+  // A pesquisa com a lista aberta vai para o topo: entre ela e o teclado é que cabem os nomes para escolher
+  const comLista = campo.getAttribute("role") === "combobox" && campo.getAttribute("aria-expanded") === "true";
+  if (comLista && "teclado" in document.documentElement.dataset) rola.scrollTop += r.top - topo - RESPIRO;
+  else if (r.bottom + RESPIRO > pe) rola.scrollTop += Math.min(r.bottom + RESPIRO - pe, r.top - topo - RESPIRO);
   else if (r.top < topo) rola.scrollTop -= topo - r.top + RESPIRO;
   // O rodapé preso fica dentro da área que rola: o que está por cima do campo diz quanto falta
   r = campo.getBoundingClientRect();

@@ -592,7 +592,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect(sw("Faturamento automático").disabled).toBe(true);
     expect(sw("Faturamento automático").getAttribute("aria-checked")).toBe("true");
     expect(sw("Aprovar sem esperar o cliente").disabled).toBe(true);
-    expect($("[data-automacao-sem-permissao]")!.textContent).toBe("Só quem tem a permissão Financeiro › Medições liga o faturamento automático.");
+    expect($("[data-automacao-sem-permissao]")!.textContent).toBe("Só quem tem a permissão Financeiro › Faturamento de contratos liga o faturamento automático.");
     await clicar(sw("Faturamento automático"));
     expect(sw("Faturamento automático").getAttribute("aria-checked")).toBe("true");
     const corpo = await salvar();
@@ -607,7 +607,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect(sw("Aprovar sem esperar o cliente").disabled).toBe(true); // só com o automático ligado
     await clicar(sw("Faturamento automático"));
     expect(sw("Faturamento automático").getAttribute("aria-checked")).toBe("true");
-    expect($("[data-automacao]")!.textContent).toContain("A medição sai sozinha no dia de faturamento, por mês.");
+    expect($("[data-automacao]")!.textContent).toContain("A fatura sai sozinha no dia de faturamento, por mês.");
     expect(sw("Aprovar sem esperar o cliente").disabled).toBe(false);
     await clicar(sw("Aprovar sem esperar o cliente"));
     for (const rotulo of ["Faturamento automático", "Aprovar sem esperar o cliente"]) {
@@ -894,6 +894,40 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
     await clicar(opcoesMenu().find((b) => b.textContent?.startsWith("Ativo"))!);
     expect(modal()!.querySelector("[data-avisos]")).toBeNull();
     expect(confirmarBtn().disabled).toBe(false);
+  });
+
+  it("com a ART encerrada, o campo abre sem ART e salvar não mexe nela; com a atual, ela vai no salvar", async () => {
+    const dados = { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL", artNumero: "SP-1",
+      dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [], artItens: [] };
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    await montar(permissoesTotais(), dados, undefined, [], { artAnterior: { numero: "SP-1", encerrada: true } });
+    expect($("[data-campo-art]")!.textContent).not.toContain("SP-1");
+    expect(document.body.textContent).toContain("Anterior: ART SP-1 (encerrada)");
+    const salvo = async () => { chamadas.length = 0; await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!); return chamadas.find((c) => c.metodo === "PUT")!.corpo; };
+    const corpo = await salvo();
+    expect("artId" in corpo).toBe(false);
+    expect(corpo.artNumero).toBe("SP-1");
+    await act(async () => root!.unmount()); caixa!.remove();
+    await montar(permissoesTotais(), { ...dados, artItens: [{ artId: "a1" }] });
+    expect(await salvo()).toMatchObject({ artId: "a1", artNumero: "SP-1" });
+  });
+
+  it("a ART do plano vigente é só sugestão: sem tocar em Usar, salvar não a leva; com Usar, ela entra no campo e vai no salvar", async () => {
+    const dados = { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL", artNumero: "SP-1",
+      dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [], artItens: [] };
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    const abrir = () => montar(permissoesTotais(), dados, undefined, [], { artAnterior: { numero: "SP-1", encerrada: true }, artsSugeridas: [{ id: "a2", numero: "SP-2", termino: "2027-12-31", planos: ["PMOC 2027"] }] });
+    await abrir();
+    const salvo = async () => { chamadas.length = 0; await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!); return chamadas.find((c) => c.metodo === "PUT")!.corpo; };
+    expect($("[data-art-sugerida='SP-2']")!.textContent).toBe("Usar a ART SP-2 PMOC 2027, término 31/12/2027");
+    expect("artId" in (await salvo())).toBe(false);
+    await act(async () => root!.unmount()); caixa!.remove();
+    await abrir();
+    chamadas.length = 0;
+    await clicar($("[data-usar-art]")!);
+    expect(chamadas.filter((c) => c.metodo !== "GET")).toEqual([]);
+    expect($("[data-art-sugerida]")).toBeNull();
+    expect(await salvo()).toMatchObject({ artId: "a2", artNumero: "SP-2" });
   });
 
   it("a edição não tem o menu: o status é informação (muda na visualização)", async () => {

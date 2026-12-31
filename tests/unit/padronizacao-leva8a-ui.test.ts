@@ -83,7 +83,7 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
     const onPainel = vi.fn();
     await montar(permissoesTotais(), { onPainel });
     // "tornar-recorrente" é da despesa recorrente e também mexe em dinheiro: entra na mesma guarda
-    expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "clonar-lancamento", "historico", "tornar-recorrente", "cancelar"]);
+    expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "clonar-lancamento", "historico", "tornar-recorrente", "cancelar", "excluir"]);
     // PR E: Editar não navega mais; abre o detalhe com o "Editar lançamento" empilhado
     expect(itemDoMenu("editar")!.getAttribute("href")).toBeNull();
     await clicar(itemDoMenu("editar"));
@@ -93,7 +93,7 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
   it("sem boleto: 'Adicionar boleto' no ⋮ abre o Editar empilhado, no campo do boleto (FIN-35, PR E)", async () => {
     const onPainel = vi.fn();
     await montar(permissoesTotais(), { conta: { ...CONTA, semBoleto: true }, onPainel });
-    expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "clonar-lancamento", "historico", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
+    expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "clonar-lancamento", "historico", "adicionar-boleto", "tornar-recorrente", "cancelar", "excluir"]);
     expect(itemDoMenu("adicionar-boleto")!.getAttribute("href")).toBeNull();
     await clicar(itemDoMenu("adicionar-boleto"));
     expect(onPainel).toHaveBeenCalledWith("editar");
@@ -103,7 +103,7 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
     const onPainel = vi.fn();
     await montar(permissoesTotais(), { conta: { ...CONTA, status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 }, onPainel });
     // paga: o estorno é de quem pode mexer (D10), e repetir o lançamento continua valendo
-    expect(await maisAcoes()).toEqual(["editar", "detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "cancelar"]);
+    expect(await maisAcoes()).toEqual(["editar", "detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "cancelar", "excluir"]);
     // CE-06: antes sumia, sem dizer por quê
     expect(itemDoMenu("cancelar")!.getAttribute("aria-disabled")).toBe("true");
     expect(itemDoMenu("cancelar")!.getAttribute("title")).toMatch(/[Ee]storn/);

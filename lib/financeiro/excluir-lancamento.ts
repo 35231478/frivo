@@ -1,10 +1,11 @@
 /**
- * Excluir o lançamento parcelado inteiro (receita e despesa) e a conta a pagar cancelada, como no Conta Azul: regras
+ * Excluir o lançamento (receita e despesa), com todas as parcelas quando é parcelado, como no Conta Azul: regras
  * puras, sem Prisma. A janela mostra o que impede antes de pedir o motivo e o servidor recusa com as MESMAS frases
  * (lib/financeiro/excluir-lancamento-server). A parcela já cancelada não impede.
  */
 import { emDuvida } from "@/lib/financeiro/boleto-pedido";
-import { temDocumentoFiscal } from "@/lib/financeiro/conta-receber-gestao";
+import { ROTULO_ALCANCE, temDocumentoFiscal } from "@/lib/financeiro/conta-receber-gestao";
+import { ROTULO_ESCOPO } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
 import { MAX_MOTIVO_CANCELAMENTO } from "@/lib/financeiro/motivo-cancelamento";
 
@@ -12,6 +13,8 @@ export const MSG_JA_EXCLUIDA = "Esta conta já foi excluída. Atualize a página
 export const MSG_EXCLUIR_SO_CANCELADA = "Cancele a conta antes de excluir.";
 export const MSG_NAO_PARCELADA = "A conta não é parcelada.";
 export const MSG_MOTIVO_EXCLUIR = "Informe o motivo da exclusão.";
+export const MSG_ALCANCE_INVALIDO = "Escolha até onde vai a exclusão.";
+export const MSG_NAO_REPETE = "O lançamento não se repete. Atualize a página.";
 
 /** O motivo que veio no corpo, ou o erro para a tela (a regra do motivo do cancelamento: pelo menos 3 letras) */
 export function lerMotivoExclusao(corpo: unknown): { motivo: string; erro?: undefined } | { erro: string; motivo?: undefined } {
@@ -40,6 +43,8 @@ export interface PreviaExcluir {
   parcelas: ParcelaExcluir[];
   /** O que impede o lançamento inteiro (a origem, a nota fiscal, o mês fechado); null = nada */
   impede: string | null;
+  /** O lançamento que se repete: as ocorrências, para a pergunta do alcance. Ausente = não pergunta */
+  repeticao?: RepeticaoExcluir | null;
 }
 
 /** A frase única da recusa: o que impede o lançamento ou cada parcela que impede, com o número dela; null = pode */
@@ -47,6 +52,37 @@ export function recusaDaExclusao(p: Pick<PreviaExcluir, "impede" | "parcelas">):
   if (p.impede) return p.impede;
   const presas = p.parcelas.filter((x) => x.impede);
   return presas.length ? presas.map((x) => `Parcela ${x.rotulo}: ${x.impede}`).join(" ") : null;
+}
+
+/* ───────── O lançamento que se repete: até onde vai a exclusão ───────── */
+
+/** O alcance do Excluir: os dois do Cancelar e do Editar, mais "todas" (inclui as anteriores à escolhida) */
+export const ALCANCES_EXCLUIR = ["esta", "proximas", "todas"] as const;
+export type AlcanceExcluir = (typeof ALCANCES_EXCLUIR)[number];
+/** Os dois primeiros têm o mesmo texto do Cancelar e do Editar de cada lista */
+export const rotuloAlcanceExcluir = (lado: "receber" | "pagar", a: AlcanceExcluir): string =>
+  a === "todas" ? "Todas as ocorrências" : lado === "receber" ? ROTULO_ALCANCE[a] : ROTULO_ESCOPO[a === "esta" ? "ESTA" : "ESTA_E_PROXIMAS"];
+
+export interface OcorrenciaExcluir extends ParcelaExcluir {
+  /** Em relação à escolhida */
+  posicao: "antes" | "esta" | "depois";
+}
+export interface RepeticaoExcluir {
+  /** Todas as que ainda existem, da primeira à última */
+  ocorrencias: OcorrenciaExcluir[];
+  /** Despesa: a regra ainda vale, e excluir as próximas ou todas a encerra */
+  encerra: boolean;
+}
+
+/** As ocorrências que o alcance pega, saindo ou não */
+export const ocorrenciasDoAlcance = <T extends Pick<OcorrenciaExcluir, "posicao">>(ocorrencias: readonly T[], a: AlcanceExcluir): T[] =>
+  ocorrencias.filter((o) => o.posicao === "esta" || a === "todas" || (a === "proximas" && o.posicao === "depois"));
+
+/** O alcance que veio no corpo (sem ele, só esta), ou o erro para a tela */
+export function lerAlcanceExclusao(corpo: unknown): { alcance: AlcanceExcluir; erro?: undefined } | { erro: string; alcance?: undefined } {
+  const a = corpo && typeof corpo === "object" ? (corpo as { alcance?: unknown }).alcance : undefined;
+  if (a === undefined || a === null) return { alcance: "esta" };
+  return (ALCANCES_EXCLUIR as readonly unknown[]).includes(a) ? { alcance: a as AlcanceExcluir } : { erro: MSG_ALCANCE_INVALIDO };
 }
 
 /* ───────── Receita ───────── */

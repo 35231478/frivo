@@ -25,6 +25,8 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
 import { codigoCidadeTomador, type EnderecoTomador, type FiscalEmitente } from "@/lib/nfse/cidade-tomador";
 import { codigoIbgeDaCidade } from "@/lib/municipios/municipios-server";
+import { formatarNbs, hrefNbsPorItem, nbsDoServico, type NbsPorItem } from "@/lib/nfse/nbs";
+import { descricaoDaNbs, envioNbs, envioNbsLigado, nbsPorItem } from "@/lib/nfse/nbs-server";
 import { rotuloMunicipio, SELECT_REGRA_SERVICO, servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss } from "@/lib/fiscal/iss-municipio-server";
 import { detalharRetencoes } from "@/lib/financeiro/retencao-por-servico";
@@ -33,13 +35,14 @@ import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteN
 import { clienteRetem } from "@/lib/financeiro/regra-retencao";
 import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { erroRpsDaNota, lerNumeracaoRps, rpsNoEnvio, serieDaEmissao, type NumeracaoRps, type RpsDaNota } from "@/lib/nfse/numeracao-rps";
-import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
+import { LABEL_AMBIENTE, type Ambiente, type Regime } from "@/lib/nfse/regras";
+import { envioSimplesLigado, simplesNaNota } from "@/lib/nfse/ibscbs";
 import { servicoUnico } from "@/lib/nfse/motivo";
 import { motivoSemArquivo, ORIGEM_IMPORTADA } from "@/lib/nfse/central";
 import { xmlGuardado } from "@/lib/nfse/importar-xml";
 import { concluirSubstituicao, notaASubstituir } from "@/lib/nfse/cancelamento-server";
 import {
-  agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
+  agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, pendenciasSimplesIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
   pendenciasMedicao, pendenciasNotas, pendenciasTomador, statusVivo,
   type GrupoNota, type ItemEmissao, type Pendencia, type ResultadoConsulta, type StatusNota, type TomadorEmissao,
 } from "@/lib/nfse/nota";
@@ -79,7 +82,7 @@ const SELECT_SERVICO = {
   id: true, nome: true, codigoLc116: true, codigoMunicipal: true, aliquotaISS: true, nfseTributacao: true,
   issRetido: true, retInss: true, issDevidoNoLocal: true, cnae: true, discriminacaoPadrao: true,
   // Reforma tributária: a classificação do IBS/CBS própria do serviço (vazio = o padrão da empresa)
-  ibscbsClassTrib: true, ibscbsIndOp: true,
+  ibscbsClassTrib: true, ibscbsIndOp: true, codigoNbs: true,
   // Frente F, item 7: a regra do serviço por cidade de prestação (alíquota, ISS retido, código municipal)
   municipios: { select: SELECT_REGRA_SERVICO },
 } as const;
@@ -122,18 +125,19 @@ async function carregar(empresaId: string, medicaoId: string) {
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnaePrincipal: true, fiscal: true } }),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
   ]);
-  if (!medicao) throw new ErroEmissao("Medição não encontrada. Atualize a página.", 404);
+  if (!medicao) throw new ErroEmissao("Fatura não encontrada. Atualize a página.", 404);
   // ISS por município (anotações 01/12, B): a regra da cidade de cada item (null = o serviço).
   // Teste de campo 05/12 (R3): o local de cada item também vai para a tela, com ou sem a cidade na tabela.
   // 17/12, item 2: o ISS segue o município de INCIDÊNCIA (padrão o do prestador, dos Dados fiscais; exceção marcada na
   // cidade ou no serviço, o local), e ele vai explícito na nota. Sempre calculado, com ou sem a tabela.
-  const [tabela, locais, prestador] = await Promise.all([
+  const [tabela, locais, prestador, nbsDosItens] = await Promise.all([
     regrasIss(empresaId),
     locaisDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
     municipioDoPrestador(empresaId, empresa?.fiscal ?? null),
+    nbsPorItem(empresaId),
   ]);
   const municipios = await municipiosDosLocais(tabela, locais, prestador);
-  return { medicao, municipios, locais, fiscal: empresa?.fiscal ?? null, cnaeEmpresa: empresa?.cnaePrincipal ?? null, aliquotaPadrao: config?.issAliquota != null ? Number(config.issAliquota) : null };
+  return { medicao, municipios, locais, nbsPorItem: nbsDosItens, fiscal: empresa?.fiscal ?? null, cnaeEmpresa: empresa?.cnaePrincipal ?? null, aliquotaPadrao: config?.issAliquota != null ? Number(config.issAliquota) : null };
 }
 type Carga = Awaited<ReturnType<typeof carregar>>;
 
@@ -231,7 +235,7 @@ async function preparar(empresaId: string, medicaoId: string) {
     ...c.medicao, itens: c.medicao.itens.map((it, k) => ({ ...it, servico: it.servico ? servicoNaIncidencia({ ...it.servico, aliquotaISS: null }, c.municipios[k]) : null })),
   });
   const itens = itensDe(c, retencoes);
-  const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes, ibscbsPadrao: c.fiscal };
+  const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes, ibscbsPadrao: c.fiscal, nbs: envioNbs(c.nbsPorItem) };
   const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaDaNota(c), observacao: observacaoDaNota(c) });
   const tomador = await tomadorDe(c, await codigoDoTomador(c.medicao.cliente, c.fiscal));
   const pendencias = [
@@ -251,11 +255,20 @@ function pendenciasIncidencia(grupos: readonly GrupoNota[]): Pendencia[] {
     : []);
 }
 
-const grupoParaTela = (g: GrupoNota) => ({
+/** A NBS dos serviços da nota, para a tela: o que está definido, se vai na nota (envio ligado e com IBS/CBS) e se falta */
+const nbsParaTela = (g: GrupoNota, porItem: NbsPorItem) => {
+  const doGrupo = g.itens.map(({ item }) => nbsDoServico(item.servico, porItem)?.codigo ?? null);
+  return {
+    codigos: [...new Set(doGrupo.filter((x): x is string => !!x))].map((codigo) => ({ codigo: formatarNbs(codigo), descricao: descricaoDaNbs(codigo) })),
+    envio: !envioNbsLigado() ? "DESLIGADO" as const : g.ibscbs ? "LIGADO" as const : "SEM_IBSCBS" as const, falta: doGrupo.some((x) => !x), href: hrefNbsPorItem(),
+  };
+};
+
+const grupoParaTela = (g: GrupoNota, porItem: NbsPorItem) => ({
   chave: g.chave, rotulo: g.rotulo, municipio: g.municipio ?? null,
   incidencia: g.incidencia ? { tipo: g.incidencia.tipo, cidade: g.incidencia.cidade, uf: g.incidencia.uf, motivo: g.incidencia.motivo ?? null } : null, locais: locaisDoGrupo(g), codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao,
   aliquota: g.aliquota, retido: g.retido, valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
-  retencoes: g.retencoes, cnae: g.servico.cnae ?? null,
+  retencoes: g.retencoes, cnae: g.servico.cnae ?? null, nbs: nbsParaTela(g, porItem),
   itens: g.itens.map(({ item, desconto }) => ({ id: item.id, descricao: item.descricao, quantidade: item.quantidade, valorTotal: item.valorTotal, desconto })),
 });
 
@@ -276,7 +289,7 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
       emails: await emailsSugeridos(p.c.medicao.cliente),
     },
     pendencias: p.pendencias,
-    grupos: p.grupos.map(grupoParaTela),
+    grupos: p.grupos.map((g) => grupoParaTela(g, p.c.nbsPorItem)),
     itensSemServico: p.itens.filter((i) => i.tipo === "SERVICO" && !i.emNota && !i.servico && i.valorTotal > 0).map((i) => ({ id: i.id, descricao: i.descricao, valorTotal: i.valorTotal })),
     jaEmNota: p.itens.filter((i) => i.emNota).length,
     produtos: { quantidade: produtos.length, valor: produtos.reduce((s, i) => s + i.valorTotal, 0) },
@@ -347,14 +360,14 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   const { empresaId } = ator;
   if (o.ordemServicoId) {
     const daMedicao = await prisma.medicaoItem.count({ where: { medicaoId, ordemServicoId: o.ordemServicoId, medicao: { empresaId } } });
-    if (!daMedicao) throw new ErroEmissao("A OS não faz parte desta medição.", 400);
+    if (!daMedicao) throw new ErroEmissao("A OS não faz parte desta fatura.", 400);
   }
 
   const p = await preparar(empresaId, medicaoId);
   const grupos = p.grupos.map((g) => ({ ...g, discriminacao: (o.discriminacoes?.[g.chave] ?? g.discriminacao).trim() }));
   const pendencias = [...p.pendencias, ...pendenciasNotas(grupos)];
   if (pendencias.length) throw new ErroEmissao("Falta corrigir alguns dados antes de emitir.", 409, pendencias);
-  if (!grupos.length) throw new ErroEmissao("Nada a emitir: os serviços desta medição já estão em notas (ou não há serviço com valor).", 409);
+  if (!grupos.length) throw new ErroEmissao("Nada a emitir: os serviços desta fatura já estão em notas (ou não há serviço com valor).", 409);
 
   const prestadorCnpj = p.c.fiscal!.emitenteCnpj!;
   const contaReceberId = p.c.medicao.contasReceber[0]?.id ?? null;
@@ -363,10 +376,13 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   // Consultado ANTES de gravar as notas: no Padrão Nacional, a classificação incompleta é pendência (nada é enviado)
   const noEmissor = await consultarEmpresa(p.ambiente, prestadorCnpj).catch(() => null);
   const padraoNacional = emiteNoPadraoNacional(noEmissor);
+  // Reforma tributária: os dois dados do Simples Nacional só vão com a chave ligada (desligada, a nota é a de sempre)
+  const comSimples = padraoNacional && envioSimplesLigado();
   if (padraoNacional) {
-    const faltaIbsCbs = pendenciasIbsCbs(grupos);
+    const faltaIbsCbs = [...pendenciasIbsCbs(grupos), ...(comSimples ? pendenciasSimplesIbsCbs(grupos, p.c.fiscal) : [])];
     if (faltaIbsCbs.length) throw new ErroEmissao("Falta corrigir alguns dados antes de emitir.", 409, faltaIbsCbs);
   }
+  const simples = comSimples ? simplesNaNota(p.c.fiscal!.regimeTributario as Regime | null, p.c.fiscal) : null;
   const numeracao = await prepararRps(p.ambiente, prestadorCnpj, noEmissor, o.rps);
   // Trava a medição: duas emissões ao mesmo tempo (clique duplo, duas abas) não geram nota em dobro
   const notas = await prisma.$transaction(async (tx) => {
@@ -378,7 +394,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       },
       select: { id: true },
     });
-    if (ocupados.length) throw new ErroEmissao("Outra emissão desta medição acabou de começar. Atualize a tela.", 409);
+    if (ocupados.length) throw new ErroEmissao("Outra emissão desta fatura acabou de começar. Atualize a tela.", 409);
     // Emitir desfaz o "Excluir nota" da linha pronta: se a nota falhar, a fatura volta a contar como "em aberto"
     await tx.nfseRascunho.updateMany({ where: { medicaoId, empresaId, excluidaEm: { not: null } }, data: { excluidaEm: null, excluidaPorId: null } });
     const criadas = [];
@@ -391,7 +407,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
           origem: o.origem, ambiente: p.ambiente, status: "ENVIANDO", grupo: g.chave,
           codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao, aliquotaIss: g.aliquota, issRetido: g.retido,
           // a classificação do IBS/CBS que vai na nota (só no Padrão Nacional)
-          ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? { ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp } : {}),
+          ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? { ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp, codigoNbs: g.ibscbs!.nbs?.codigo ?? null } : {}),
           valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
           tomadorCpfCnpj: digitos(p.tomador.cpfCnpj ?? ""), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
           emailsEnvio: normalizarEmails(o.emails),
@@ -418,7 +434,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
     const corpo = {
       ...corpoNotaPlugNotas({
         id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
-        valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs,
+        valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs, simples,
       }),
       ...(await camposDaSubstituicao(nota.substituiNotaId, padraoNacional)),
       ...rpsNoEnvio(o.rps, numeracao, i),

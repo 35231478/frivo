@@ -5,7 +5,7 @@ import type { QuemPode } from "@/lib/despacho/quem-pode";
 
 const PASSO_MS = 15 * 60_000;
 
-/** NOVA OS: quem está livre e perto na hora escolhida, um toque para escolher. Some depois de escolhido; falhar não atrapalha a abertura */
+/** NOVA OS e ACEITE: quem está livre e perto na hora escolhida, um toque para escolher. Some depois de escolhido; falhar não atrapalha a abertura */
 export function QuemEstaLivre({ quando, tipoOsId, unidadeId, duracaoMin, escolhido, urgente, onAgora, onEscolher }: {
   quando: string; tipoOsId: string; unidadeId: string; duracaoMin: string; escolhido: boolean; urgente: boolean;
   /** Prioridade urgente: põe a visita no próximo quarto de hora */

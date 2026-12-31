@@ -31,7 +31,7 @@ import {
 } from "@/lib/financeiro/lancamento";
 import { ChaveRepetir, ConfiguracaoRepeticao, PreviaRepeticao } from "@/components/financeiro/lancamento/bloco-repeticao";
 import {
-  REPETICAO_PADRAO, avisoRepeticao, chaveUltimasRepeticoes, guardarUltima, lerUltimas, motivoRegraComFim, temDiaDeCobranca, vencimentoNoDia,
+  REPETICAO_PADRAO, avisoRepeticao, ocorrenciasDaRegra, chaveUltimasRepeticoes, guardarUltima, lerUltimas, motivoRegraComFim, temDiaDeCobranca, vencimentoNoDia,
   type ConfigRepeticao, type RegraComFim,
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
@@ -43,6 +43,8 @@ import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linha
 import { motivoRetencaoInvalida } from "@/lib/financeiro/retencoes";
 import { avisoRegraDesligada, sugestaoAvulsaComRegra } from "@/lib/financeiro/retencao-avulsa";
 import type { RegimeCliente, RegraRetencao } from "@/lib/financeiro/regra-retencao";
+import { AvisoLancarMesFechado } from "@/components/financeiro/lancamento/aviso-lancar-mes-fechado";
+import { MSG_CONFIRA_MES_FECHADO, fechadosDoLancamento, msgBaixaEmMesFechado } from "@/lib/financeiro/mes-fechado";
 import { CampoLapis } from "@/components/financeiro/lancamento/campo-lapis";
 import { BlocoRateio, ChaveRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
@@ -485,6 +487,18 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
   const regra: RegraComFim | null = repetir && vencimento ? {
     ...f.repeticao, diaVencimento: diaCobranca ?? Number(vencimento.slice(8, 10)), primeiroVencimento: vencimento, competenciaInicial: f.competencia || vencimento,
   } : null;
+  // Mês fechado: o lançamento novo entra, com o aviso antes de salvar; o servidor só aceita os meses que o aviso mostrou
+  const [mesesFechados, setMesesFechados] = useState<string[]>([]);
+  const nova = !edicao;
+  useEffect(() => {
+    if (!nova) return;
+    let vivo = true;
+    fetch("/api/financeiro/meses-fechados").then((r) => (r.ok ? r.json() : null))
+      .then((d: { meses?: string[] } | null) => { if (vivo && Array.isArray(d?.meses)) setMesesFechados(d.meses); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [nova]);
+  const mesesDoAviso = nova && mesesFechados.length
+    ? fechadosDoLancamento(regra ? ocorrenciasDaRegra(regra).map((o) => o.competencia) : [f.competencia], mesesFechados) : [];
   /** O dia leva o 1º vencimento junto; a data nova traz o dia dela */
   const escolherDia = (d: string) => setF((x) => ({ ...x, diaCobranca: d, ...(vencimento && { vencimento: vencimentoNoDia(vencimento, Number(d)) }) }));
 
@@ -501,6 +515,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
     if (!vencimento && !legado.vencimento) c.dataVencimento = parcelado ? "Informe o 1º vencimento." : "Informe o vencimento.";
     if (motivoIntervalo) c.intervalo = motivoIntervalo;
     if (motivoPlano) c.parcelas = motivoPlano;
+    if (comBaixa && baixaEm && mesesFechados.includes(baixaEm.slice(0, 7))) c.baixaEm = msgBaixaEmMesFechado(baixaEm.slice(0, 7));
     if (comRetencao && !c.valor) {
       const alvo = alvoDasLinhas(linhasRet);
       const motivo = !linhasCompletas(linhasRet) ? "Informe a alíquota de cada retenção marcada."
@@ -585,11 +600,18 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
           ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
         }, typeof extras === "function" ? extras(estado) : extras),
         ...(comBaixa && { baixaEm }),
+        ...(mesesDoAviso.length && { mesesFechadosVistos: mesesDoAviso }),
         ...(comRetencao && { retencao: { valorBruto: f.valor, aliquotas: alvoDasLinhas(linhasRet) } }),
         ...(umaConta && tipo === "receita" && !f.contraparteId && { clienteId: null, semCliente: true }),
       };
       const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        // O mês fechou com a tela aberta: o aviso aparece e a pessoa salva de novo
+        if (d?.codigo === "MES_FECHADO" && d.lancamento) { setMesesFechados((ms) => [...new Set([...ms, ...d.meses])]); erros.definirGeral(MSG_CONFIRA_MES_FECHADO); return; }
+        erros.erroDaApi(d, cfg.avisoErro);
+        return;
+      }
       const avisoUma = comBaixa ? ROTULO_BAIXA[lado].aviso : cfg.avisoUma;
       // Os anexos vão para a conta que o POST devolveu (no parcelado, o lançamento; na repetição, a 1ª ocorrência).
       // Arquivo que falhar não desfaz a conta: o aviso diz qual não foi
@@ -772,6 +794,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
               {campoValor()}
             </div>
           )}
+          <AvisoLancarMesFechado meses={mesesDoAviso} />
           {mostrar(encaixes.aoLadoDaContraparte, estado) && (
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,25%)] gap-4">
               <div data-encaixe="contraparte">{mostrar(encaixes.aoLadoDaContraparte, estado)}</div>

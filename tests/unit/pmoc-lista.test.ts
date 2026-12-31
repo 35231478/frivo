@@ -36,6 +36,14 @@ describe("PMOC: a ART na lista", () => {
     expect(plano(art({ termino: "2026-12-23" }))).toMatchObject({ aviso: "vencida", tom: "atrasado" });
     expect(plano(art({ encerradaEm: "2026-11-01" }))).toMatchObject({ aviso: "encerrada", tom: "atencao" });
   });
+  it("a que não cobre mais nenhum plano vigente não avisa vencimento; na múltipla, olha o item", () => {
+    const de = (a: ReturnType<typeof art>, sem: string[]) => artDoPlano({ artId: "a1", artNumero: "1020", clienteId: "k1", unidadeId: "u1", contratoId: "c1", art: a }, 30, AGORA, new Set(sem));
+    expect(de(art({ termino: "2026-12-23" }), ["art:a1"])).toEqual({ texto: "1020", aviso: null, tom: "previsto", titulo: "ART 1020: sem plano vigente" });
+    expect(de(art({ termino: "2026-12-23" }), ["art:a2"])).toMatchObject({ aviso: "vencida" });
+    expect(de(art({ encerradaEm: "2026-11-01" }), ["art:a1"])).toMatchObject({ aviso: "encerrada" });
+    const multipla = art({ tipo: "MULTIPLA", itens: [{ id: "i1", clienteId: null, unidadeId: "u1", contratoId: null, termino: "2026-12-01", encerradoEm: null }] });
+    expect([de(multipla, ["item:i1"])?.aviso, de(multipla, ["item:i2"])?.aviso]).toEqual([null, "vencida"]);
+  });
   it("na múltipla vale o item que cobre o plano: o do contrato, senão o do local, e só do cliente dele; o aberto antes do encerrado", () => {
     const item = (unidadeId: string | null, contratoId: string | null, termino: string, extra = {}) => ({ clienteId: null, unidadeId, contratoId, termino, encerradoEm: null, ...extra });
     expect(plano(art({ tipo: "MULTIPLA", itens: [item("u2", null, "2026-01-01"), item(null, "c1", "2027-01-10"), item("u1", null, "2026-12-01")] }))).toMatchObject({ aviso: "vencendo" });

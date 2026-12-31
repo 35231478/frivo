@@ -12,7 +12,7 @@ import { extratoProduto, reservadosDe, type LinhaExtrato } from "@/lib/estoque/s
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { custosMedios } from "@/lib/estoque/custo";
 import { formatarNcm, rotuloOrigem } from "@/lib/compras/rotulos";
-import { formatarDelta, formatarQtd, LABEL_ORIGEM_EXTRATO, LABEL_TIPO_EXTRATO } from "@/lib/estoque/regras";
+import { formatarDelta, formatarQtd, LABEL_ORIGEM_EXTRATO, LABEL_TIPO_EXTRATO, textoSaldoInicial } from "@/lib/estoque/regras";
 import { SaldoPorLocal } from "@/components/estoque/saldo-por-local";
 import { NovaMovimentacao } from "@/components/estoque/nova-movimentacao";
 import { locaisDaEmpresa, saldosPorLocal } from "@/lib/estoque/locais-server";
@@ -36,6 +36,8 @@ const AJUDA = "Do mais novo para o mais antigo, com o saldo depois de cada movim
 const dataHora = (d: Date) => formatarData(d, "dd/MM/yyyy, HH:mm"); // Brasília
 /** Na transferência, de onde saiu e para onde foi */
 const origemDe = (m: LinhaExtrato) => m.locais ?? (m.origem ? LABEL_ORIGEM_EXTRATO[m.origem] : "—");
+/** O custo que veio da planilha de saldo diz de quem e de quando é; o resto mostra a observação */
+const observacaoDe = (m: LinhaExtrato, veCusto: boolean) => (m.origem === "SALDO_INICIAL" ? textoSaldoInicial({ ...m, quando: dataHora(m.data) }, veCusto) : m.observacao);
 const moeda = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
@@ -82,7 +84,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
         {somaRazao !== p.saldo && (
           // Não deve acontecer (saldo e lançamento são gravados juntos); se acontecer, fica visível — e quem gerencia corrige pelo histórico
           <div role="alert" data-divergencia className="flex flex-wrap items-center gap-3 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
-            <span>O saldo gravado ({formatarQtd(p.saldo)}) não bate com a soma das movimentações ({formatarQtd(somaRazao)}).{!podeLancar && " Avise quem gerencia o estoque."}</span>
+            <span>O saldo gravado ({formatarQtd(p.saldo)}) não confere com a soma das movimentações ({formatarQtd(somaRazao)}).{!podeLancar && " Avise quem gerencia o estoque."}</span>
             {podeLancar && <RecalcularSaldo produtoId={p.id} unidade={p.unidade} />}
           </div>
         )}
@@ -147,7 +149,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
                       <span className={cn("font-semibold tabular-nums", m.locais ? "text-ink" : m.quantidade < 0 ? "text-atrasado" : "text-success-700")}>{m.locais ? formatarQtd(m.quantidade) : formatarDelta(m.quantidade)}</span>
                     </div>
                     <p className="text-xs text-ink-muted mt-0.5">{dataHora(m.data)} · {m.usuario ?? "—"} · saldo <strong className={cn(m.saldoApos < 0 && "text-atrasado")}>{formatarQtd(m.saldoApos)}</strong></p>
-                    {m.observacao && <p className="text-xs text-ink-subtle mt-0.5">{m.observacao}</p>}
+                    {observacaoDe(m, veCusto) && <p className="text-xs text-ink-subtle mt-0.5" data-observacao>{observacaoDe(m, veCusto)}</p>}
                   </li>
                 ))}
               </ul>
@@ -167,7 +169,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
                   linhas={movimentacoes.map((m) => ({
                     id: m.id,
                     atributos: { "data-mov": m.id, "data-tipo-mov": m.tipo },
-                    titulos: { origem: m.locais ?? undefined, observacao: m.observacao ?? undefined, usuario: m.usuario ?? undefined },
+                    titulos: { origem: m.locais ?? undefined, observacao: observacaoDe(m, veCusto) ?? undefined, usuario: m.usuario ?? undefined },
                     celulas: {
                       data: <span className={cn(PLANILHA.data, "text-ink-muted")}>{dataHora(m.data)}</span>,
                       tipo: <span className="font-medium text-ink">{LABEL_TIPO_EXTRATO[m.tipo]}</span>,
@@ -176,7 +178,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
                       saldo: <span className={cn(PLANILHA.numero, m.saldoApos < 0 ? "text-atrasado font-semibold" : "text-ink")} data-saldo-apos>{formatarQtd(m.saldoApos)}</span>,
                       custo: <span className={cn(PLANILHA.numero, "text-ink-muted")}>{m.custoUnitario != null ? moeda(m.custoUnitario) : "—"}</span>,
                       usuario: <span className="text-ink-muted">{m.usuario ?? "—"}</span>,
-                      observacao: <span className="text-ink-muted">{m.observacao ?? "—"}</span>,
+                      observacao: <span className="text-ink-muted" data-observacao>{observacaoDe(m, veCusto) ?? "—"}</span>,
                     },
                   }))}
                 />

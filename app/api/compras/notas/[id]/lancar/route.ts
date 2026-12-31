@@ -8,6 +8,8 @@ import { ErroEstoque } from "@/lib/estoque/servidor";
 import { ErroNota, lancarNota } from "@/lib/compras/notas";
 import { avisarSolicitanteNf, ErroConciliacao } from "@/lib/compras/conciliacao-server";
 import { lancarSchema, mensagemZod } from "@/lib/compras/validacao";
+import { excluirCompraDaNota } from "@/lib/compras/compra-com-nota-server";
+import { ErroRecebimento } from "@/lib/compras/recebimento-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -42,6 +44,23 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (e instanceof ErroNota) return NextResponse.json({ erro: e.message, ...e.extra }, { status: e.status });
     if (e instanceof ErroConciliacao) return NextResponse.json({ erro: e.message }, { status: e.status });
     if (e instanceof ErroEstoque || e instanceof ErroRefEmpresa) return NextResponse.json({ erro: e.message }, { status: 400 });
+    throw e;
+  }
+}
+
+/**
+ * DELETE /api/compras/notas/:id/lancar — o Excluir da lista de Compras na nota sem pedido: desfaz a entrada no estoque e
+ * as contas em aberto, e a nota volta a ficar por lançar. Compras › gerenciar, o mesmo do Excluir da compra com nota.
+ */
+export async function DELETE(_: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("compras", "gerenciar");
+  if (guard.erro) return guard.resposta;
+  const user = guard.session.user!;
+  try {
+    await excluirCompraDaNota({ empresaId: user.empresaId, usuarioId: user.id, notaId: (await params).id });
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    if (e instanceof ErroRecebimento) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }
 }

@@ -6,6 +6,21 @@
 
 export interface Coordenadas { lat: number; lng: number; precisao: number | null }
 
+/** A última leitura de quem está acompanhando a posição agora (some quando ninguém mais acompanha) */
+let acompanhada: { c: Coordenadas; em: number } | null = null;
+let acompanhando = 0;
+/** Quanto a leitura acompanhada vale para a chegada: parado no local, o aparelho não manda outra */
+export const LEITURA_ACOMPANHADA_MS = 2 * 60_000;
+
+/**
+ * A posição para o "Cheguei": a que o app já está acompanhando no Meu dia, na hora; sem ela, uma leitura curta. Dentro
+ * do prédio o GPS não responde, e o toque ficava os 4 s inteiros esperando uma leitura que o app já tinha.
+ */
+export function posicaoDaChegada(timeoutMs: number, agora = Date.now()): Promise<Coordenadas | null> {
+  if (acompanhando && acompanhada && agora - acompanhada.em < LEITURA_ACOMPANHADA_MS) return Promise.resolve(acompanhada.c);
+  return posicaoAtual(timeoutMs);
+}
+
 /** Posição atual, uma vez. `timeoutMs` curto para não travar a foto; null quando não dá. */
 export function posicaoAtual(timeoutMs = 8000): Promise<Coordenadas | null> {
   if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve(null);
@@ -26,17 +41,29 @@ export function posicaoAtual(timeoutMs = 8000): Promise<Coordenadas | null> {
 
 /**
  * Acompanha a posição enquanto alguém precisa (a chegada pelo GPS: só enquanto há OS de hoje esperando o "Cheguei").
- * Nada é guardado aqui: cada leitura vai para `aoLer` e some. Devolve a função que para. Sem suporte: não faz nada.
+ * Cada leitura vai para `aoLer`; só a última fica na memória, enquanto alguém acompanha (posicaoDaChegada). Devolve a
+ * função que para. Sem suporte: não faz nada.
  */
 export function observarPosicao(aoLer: (c: Coordenadas) => void): () => void {
   if (typeof navigator === "undefined" || !navigator.geolocation?.watchPosition) return () => {};
   try {
     const id = navigator.geolocation.watchPosition(
-      (p) => aoLer({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy ?? null }),
+      (p) => {
+        const c = { lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy ?? null };
+        acompanhada = { c, em: Date.now() };
+        aoLer(c);
+      },
       () => { /* sem posição agora: a próxima leitura tenta de novo */ },
       { enableHighAccuracy: true, maximumAge: 30_000, timeout: 30_000 },
     );
-    return () => { try { navigator.geolocation.clearWatch(id); } catch { /* já parou */ } };
+    acompanhando++;
+    let parou = false;
+    return () => {
+      if (parou) return;
+      parou = true;
+      if (--acompanhando === 0) acompanhada = null;
+      try { navigator.geolocation.clearWatch(id); } catch { /* já parou */ }
+    };
   } catch {
     return () => {};
   }

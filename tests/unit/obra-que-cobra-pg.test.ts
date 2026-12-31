@@ -134,7 +134,7 @@ describe.skipIf(!URL_PG)("O orçamento que virou obra (PostgreSQL real)", () => 
     const fatura = await prisma.medicao.findFirst({ where: { status: { not: "CANCELADA" } } });
     for (const r of [await plano("ENTRADA_PARCELAS", [["2027-01-10", 10000]]), await plano("MEDICAO", [])]) {
       expect(r.status).toBe(409);
-      expect(semNbsp(r.json.erro)).toBe(`O orçamento ORC-${n} já foi faturado em R$ 10.000,00 (${fatura.numero}). Cancele a fatura para cobrar pela obra.`);
+      expect(semNbsp(r.json.erro)).toBe(`O orçamento ORC-${n} já foi faturado em R$ 10.000,00 (fatura ${fatura.numero.replace("MED-", "")}). Cancele a fatura para cobrar pela obra.`);
     }
     expect(await contasVivas()).toBe(10000);
     // Cancelada a fatura, a obra cobra

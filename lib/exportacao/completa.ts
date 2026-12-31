@@ -58,8 +58,8 @@ export const TABELAS_FORA: Record<string, string> = {
 const NOME_SECRETO = /senha|token|segredo|secret|hash|cripto|cifrad|chavePrivada|chaveWebhook|chaveImpressao|apiKey|totp|p256dh|^certificado$|^auth$|^endpoint$/i;
 /** O código do link público do relatório abre o relatório sem login; o motivo da recusa da nota do Frivo é só do dono */
 const SECRETAS_SEM_PISTA = new Set(["RelatorioLink.codigo", "NotaFrivo.motivo"]);
-/** Nome suspeito, conteúdo inofensivo (só sim/não ou data) */
-const LIBERADAS = new Set(["Usuario.trocarSenha"]);
+/** Nome suspeito, conteúdo inofensivo (só sim/não ou data; o código de integridade já sai impresso no documento assinado) */
+const LIBERADAS = new Set(["Usuario.trocarSenha", "AssinaturaProva.hash"]);
 
 export function colunaSecreta(tabela: string, coluna: string): boolean {
   const c = `${tabela}.${coluna}`;
@@ -157,7 +157,8 @@ export function leiaMeCompleta(i: { empresa: string; cnpj?: string | null; gerad
     ...ARQUIVOS.map((a) => `    ${a.nome}: ${a.descricao}`),
     "- dados/: todas as tabelas da empresa, uma planilha por tabela, com todas as colunas e o que foi excluído e ficou",
     "  guardado. Colaboradores: tecnicos.csv (com salário, documentos e conta bancária), colaborador_folha.csv,",
-    "  folha_snapshots.csv, folha_lancamentos.csv, folha_vales.csv, folha_itens_fixos.csv e colaborador_dependentes.csv. Tabela sem registro não aparece.",
+    "  folha_snapshots.csv, folha_lancamentos.csv, folha_vales.csv, folha_itens_fixos.csv, folha_contracheques.csv",
+    "  e colaborador_dependentes.csv. Tabela sem registro não aparece.",
     "- colaboradores/<nome>/: os documentos, a admissão e a assinatura de cada colaborador.",
     "- anexos/<tabela>/: os outros arquivos. O nome começa com o id do registro, e a coluna da planilha traz o caminho.",
     "- notas/: XML e PDF das notas de serviço emitidas. O XML das notas recebidas está em anexos/.",

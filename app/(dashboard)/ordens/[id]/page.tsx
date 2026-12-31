@@ -37,7 +37,7 @@ import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { configConferencia, conferenciaDaOs, conferentesDaEmpresa } from "@/lib/materiais/conferencia-server";
 import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia";
 import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
-import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
+import { faturaSemValor, orcamentosVisiveis, origemVisivel, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { osPronta } from "@/lib/os/os-antes-da-lista";
 import { versaoDaOs } from "@/lib/os/versao-server";
@@ -81,7 +81,9 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
       contrato: { select: { id: true, numero: true, materiaisCampo: true } },
       // Orçamento aprovado que gerou a OS ("Gerar OS"): vira um atalho no cabeçalho
       // Previsto x executado (Resumo): o que o orçamento previa (quantidade dos serviços e equipamentos cobertos)
-      orcamentoOrigem: { select: { id: true, codigo: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true } },
+      orcamentoOrigem: { select: { id: true, codigo: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true,
+        // As linhas do orçamento na ficha (components/os/ficha/dados-ficha): com quem falar, o prazo e as observações internas
+        prazoExecucao: true, observacao: true, vendedorId: true, contatoCliente: { select: { nome: true, cargo: true, telefone: true } } } },
       // O equipamento principal da OS: entra no previsto mesmo sem vínculo em visita
       equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },
       responsavel: { select: { id: true, nome: true } },
@@ -232,7 +234,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     (async () => {
       const etapa = await configConferencia(empresaId);
       if (!etapa.ligada) return null;
-      const naFila = await conferenciaDaOs(empresaId, u, os.id);
+      const naFila = await conferenciaDaOs(empresaId, u, os.id, etapa);
       const situacao = situacaoConferir(naFila?.situacao ?? null);
       return {
         // "Faturar espera" vale para esta OS só se ela foi concluída a partir de quando a etapa passou a valer
@@ -262,7 +264,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     avisosChegadaDaOs(empresaId, os.id).catch(() => []),
     pode(u.permissoes, "financeiro", "medicoes", u.role) ? temModulo(empresaId, "financeiro") : false,
     // Lote 8: a garantia no topo da OS (OS de garantia, serviço anterior em garantia, equipamento e peças). Tolerante
-    osJaFaturada(os.id).then((f) => f ?? materialJaFaturado(os.id)).then((f) => garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: !!f, podeCortesia: pode(u.permissoes, "ordens", "garantiaCortesia", u.role), quem: u })).catch(() => null),
+    garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: osJaFaturada(os.id).then((f) => f ?? materialJaFaturado(os.id)).then((f) => !!f), podeCortesia: pode(u.permissoes, "ordens", "garantiaCortesia", u.role), quem: u }).catch(() => null),
     // As fotos de quem executa e de quem fez cada registro do Histórico, por endereço (nunca o base64 dentro da página)
     fotosDosColaboradores(os.atividades.flatMap((a) => [a.tecnico?.id, ...a.tecnicosEquipe.map((t) => t.tecnico.id)]).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
     fotosDosUsuarios(empresaId, os.historico.map((h) => h.usuarioId)).catch(() => new Map<string, string>()),
@@ -293,5 +295,5 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
     modoMateriaisCampo: os.emGarantia ? null : os.contrato?.materiaisCampo ?? null, podeFaturarMateriais, materiaisAFaturar,
     // Previsto x executado: a quantidade dos serviços do orçamento vai como número (Decimal não atravessa para a tela)
-    orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} />;
+    orcamentoOrigem: os.orcamentoOrigem ? { ...origemVisivel(os.orcamentoOrigem, u), servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} />;
 }

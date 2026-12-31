@@ -130,11 +130,11 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 3: o atraso justificado e o desemp
     await prisma.equipe.create({ data: { id: "eqA", empresaId: "e1", nome: "Equipe Alfa", liderId: "t4", membros: { connect: [{ id: "t2" }, { id: "t3" }] } } });
 
     // O Desempenho das duas empresas: perfis com regra (prazo 50, avaliação 50) e os participantes
-    for (const [empresaId, id, gente] of [["e1", "uG", [["t1", "Preventiva"], ["t2", "Preventiva"], ["t3", "Preventiva"], ["t4", "Encarregado"]]], ["e2", "uB", [["tE2", "Preventiva"]]]] as const) {
+    for (const [empresaId, id, gente] of [["e1", "uG", [["t1", "Preventiva"], ["t2", "Preventiva"], ["t3", "Preventiva"], ["t4", "Líder da equipe"]]], ["e2", "uB", [["tE2", "Preventiva"]]]] as const) {
       entrar(GESTAO, { empresaId, id });
       await chamar("desempenho/configuracao", "GET");
       const perfis = await prisma.desempenhoPerfil.findMany({ where: { empresaId } });
-      for (const p of perfis.filter((x: any) => ["Preventiva", "Encarregado"].includes(x.nome))) expect((await chamar("desempenho/perfis/[id]/regra", "PUT", { id: p.id }, REGRA())).status).toBe(200);
+      for (const p of perfis.filter((x: any) => ["Preventiva", "Líder da equipe"].includes(x.nome))) expect((await chamar("desempenho/perfis/[id]/regra", "PUT", { id: p.id }, REGRA())).status).toBe(200);
       for (const [tecnicoId, perfil] of gente) expect((await chamar("desempenho/participantes", "POST", {}, { tecnicoId, perfilId: perfis.find((x: any) => x.nome === perfil).id })).status).toBe(200);
     }
     entrar();

@@ -476,6 +476,23 @@ describe.skipIf(!URL_PG)("avisos: uma vez, para a pessoa certa (PostgreSQL real,
       expect(para("uDono").map((m) => [m.titulo.replace(/\u00a0/g, " "), m.corpo])).toEqual([["Recebimento parcial: R$ 100,00", "Mercado Exemplo · REC-m1 · registrado por uAna"]]);
     });
 
+    it("sem aparelho ativado, o recebimento e o boleto pago de conta já recebida ficam no sino", async () => {
+      const { notificarBoletoSemBaixa, notificarRecebimento } = await import("@/lib/push/eventos-financeiro");
+      await prisma.usuario.create({ data: { id: "uSino", empresaId: "e1", nome: "Só o sino", email: "sino@clima.exemplo", senha: "x", role: "ADMIN" } });
+      await conta("s1", { status: "RECEBIDO", valorRecebido: 480 });
+      const r = await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: "s1", valor: 480, data: dia(20, 0), origem: "BOLETO" } });
+      await notificarRecebimento("e1", r.id, agora);
+      await notificarBoletoSemBaixa("e1", "s1", 480);
+      const doSino = async (usuarioId: string) => (await prisma.pushEnvio.findMany({ where: { usuarioId }, orderBy: { chave: "asc" } })).map((e: any) => [e.titulo.replace(/\u00a0/g, " "), e.corpo]);
+      expect(await doSino("uSino")).toEqual([
+        ["Boleto pago de conta já recebida: R$ 480,00", "Mercado Exemplo · REC-s1 · veja se o cliente pagou duas vezes"],
+        ["Pagamento recebido: R$ 480,00", "Mercado Exemplo · REC-s1 · boleto pago"],
+      ]);
+      expect(await doSino("uPagar")).toEqual([]);
+      expect(para("uSino")).toEqual([]);
+      await prisma.usuario.delete({ where: { id: "uSino" } });
+    });
+
     it("30 boletos pagos na mesma conferência: um resumo por pessoa, que abre o Contas a receber", async () => {
       const { notificarRecebimento } = await import("@/lib/push/eventos-financeiro");
       const { agendarPush, comLoteDePush } = await import("@/lib/push/eventos");

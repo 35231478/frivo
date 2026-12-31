@@ -290,7 +290,7 @@ function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vincul
   return (
     <div className="space-y-4" data-resultado>
       <p className="flex items-center gap-2 text-sm font-semibold text-success-700 bg-success-50 border border-success-200 rounded-lg px-3 py-2">
-        <CheckCircle2 className="w-4 h-4" /> Nota lançada: {entradas === 1 ? "1 entrada" : `${entradas} entradas`} no estoque{financeiroLigado && (nota.contasPagar.length ? <> e {nota.contasPagar.length === 1 ? "1 conta" : `${nota.contasPagar.length} contas`} a pagar</> : ", sem conta a pagar")}.
+        <CheckCircle2 className="w-4 h-4" /> {nota.lancadaPelaCompra ? "Vinculada à compra já lançada: o estoque e as contas a pagar são os da compra." : <>Nota lançada: {entradas === 1 ? "1 entrada" : `${entradas} entradas`} no estoque{financeiroLigado && (nota.contasPagar.length ? <> e {nota.contasPagar.length === 1 ? "1 conta" : `${nota.contasPagar.length} contas`} a pagar</> : ", sem conta a pagar")}.</>}
       </p>
       {convertidos.length > 0 && (
         <div className="text-xs text-primary-800 bg-primary-50 border border-primary-200 rounded-lg px-3 py-2 space-y-0.5" data-conversoes>

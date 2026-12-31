@@ -60,6 +60,9 @@ describe("as perguntas", () => {
     expect(situacaoDoFormulario([escolha, simNao])).toBe("RESPONDIDO");
     expect(situacaoDoFormulario([texto])).toBe("NAO_RESPONDIDO");
     expect(situacaoDoFormulario([])).toBe("NAO_RESPONDIDO");
+    // equipamento sem checklist nem formulário: atendido, está concluído; com pergunta, o que vale é a resposta
+    expect(situacaoDoFormulario([], true)).toBe("RESPONDIDO");
+    expect(situacaoDoFormulario([texto], true)).toBe("NAO_RESPONDIDO");
     expect(perguntaDoFormulario({ id: "c4", label: "Foto", tipo: "FOTO", opcoes: null }, { resposta: null, arquivoUrl: "data:image/png;base64,AA" })).toMatchObject({ resposta: "Enviado", arquivo: "data:image/png;base64,AA" });
   });
 });

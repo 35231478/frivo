@@ -15,6 +15,8 @@ export interface ItemParaContar {
   codigo: CodigoVisto;
   gtin: string | null;
   unidade: string;
+  /** Onde fica guardado (o Local no estoque do produto); no inventário de veículo, vazio */
+  onde?: string | null;
   /** O que o servidor já tem (null = não contado) */
   quantidade: number | null;
   recontar?: boolean;
@@ -62,6 +64,11 @@ export const itemDoCodigo = (itens: ItemParaContar[], lido: string) => {
   const t = lido.trim();
   return itens.find((i) => i.gtin && i.gtin === t) ?? itens.find((i) => i.codigo != null && sem(String(i.codigo)) === sem(t)) ?? null;
 };
+
+const natural = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+/** A ordem de quem anda contando: pelo lugar (A2 antes de A10), depois pelo nome (2,5 antes de 10); sem lugar, no fim */
+export const ordemDeContar = (a: Pick<ItemParaContar, "nome" | "onde">, b: Pick<ItemParaContar, "nome" | "onde">) =>
+  Number(!a.onde) - Number(!b.onde) || natural.compare(a.onde ?? "", b.onde ?? "") || natural.compare(a.nome, b.nome);
 
 /** O próximo a contar depois de `atual`, na ordem da lista (dá a volta); null = todos contados */
 export function proximoAContar(itens: ItemParaContar[], fila: Fila, atual: string | null): ItemParaContar | null {

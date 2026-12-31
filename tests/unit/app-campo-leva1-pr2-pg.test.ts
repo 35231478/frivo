@@ -1,6 +1,6 @@
 /**
  * App de campo, leva 1 (PR 2) — rotas reais, Prisma real, PostgreSQL real:
- *  - o início da atividade fica gravado (hora do toque no aparelho); reabrir pelo escritório recomeça;
+ *  - o início da atividade fica gravado (hora do toque no aparelho); reabrir mantém o início e o aviso conta da retomada;
  *  - concluir com término informado: vale se ficou entre o início e o toque; fica no histórico; fora disso, 422;
  *  - o retrato e o Meu dia levam o limite da empresa, a jornada e a última gravação; o WhatsApp do topo só com
  *    "Exibir contatos do cliente"; o cartão leva o início e o dado de escritório;
@@ -192,16 +192,32 @@ describe.skipIf(!URL_PG)("app de campo, leva 1 (PR 2): atividade esquecida e top
     expect(await prisma.osHistorico.count({ where: { ordemServicoId: "osB", acao: "Horário de término informado" } })).toBe(0);
   });
 
-  it("reabrir pelo escritório recomeça o início (não acusa esquecida pela execução anterior)", async () => {
+  // #2468 (31/12): o início fica, porque é a base das horas; o aviso de esquecida passa a contar da retomada
+  it("reabrir pelo escritório: o início fica, e o aviso conta da retomada (não acusa esquecida pela execução anterior)", async () => {
     comoEscritorio();
     // REABRIR OS (19/12): pelo "Reabrir" (com motivo); a edição não tira mais de Concluída
     expect((await chamar("ordens/[id]/atividades/[atividadeId]", "PUT", { id: "osA", atividadeId: "aA" }, { status: "EM_ANDAMENTO" })).status).toBe(409);
+    const antes = (await atividade("aA")).iniciadaEm;
     const r = await chamar("ordens/[id]/reabrir", "POST", { id: "osA" }, { motivo: "Concluída por engano no app", atividadeId: "aA" });
     expect(r.status).toBe(200);
     const a = await atividade("aA");
-    expect(Math.abs(a.iniciadaEm.getTime() - Date.now())).toBeLessThan(60_000);
+    expect(a.iniciadaEm).toEqual(antes);
     expect(a.concluidaEm).toBeNull();
-    expect((await sino()).atividadesEsquecidas).toBe(1); // continua só a de ontem
+    expect((await sino()).atividadesEsquecidas).toBe(1); // pausada: continua só a de ontem
+
+    // Retomada agora, com o início de 5 h atrás e o limite de 4 h: ainda não é esquecida
+    const pausa = await prisma.atividadePausa.findFirst({ where: { atividadeId: "aA", fim: null } });
+    comoTecnico();
+    expect((await sync([op("retomar", "aA", { dados: { pausaClientId: pausa.clientId } })]))[0]).toMatchObject({ ok: true });
+    const { cartao } = (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aA" })).json;
+    expect(cartao).toMatchObject({ pausa: null, iniciadaEm: antes.toISOString() });
+    expect(Math.abs(Date.parse(cartao.retomadaEm) - Date.now())).toBeLessThan(60_000);
+    comoEscritorio();
+    expect((await sino()).atividadesEsquecidas).toBe(1);
+    // Passou do limite desde a retomada: aí é
+    const { contarAtividadesEsquecidas } = await import("@/lib/execucao/andamento-server");
+    const contar = async (h: number) => (await contarAtividadesEsquecidas("e1", new Date(Date.now() + h * H), { id: "osA" })).atividadesEsquecidas;
+    expect([await contar(3.9), await contar(4.1)]).toEqual([0, 1]);
   });
 
   it("limite por empresa: 1 a 24 h pelo PUT de configurações", async () => {

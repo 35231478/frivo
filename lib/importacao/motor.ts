@@ -18,6 +18,8 @@
  */
 import type { Celula, Tabela } from "@/lib/folha/planilha";
 import type { Acao } from "@/lib/permissoes";
+import type { ContasNoFrivo } from "@/lib/importacao/ja-lancada";
+import type { ContaDaLinha, Ligacao, LinhaComConta } from "@/lib/importacao/contas-iguais";
 import { avisosDeTelefone } from "@/lib/importacao/aviso-telefone";
 import { desprotegerFormula } from "@/lib/exportacao/formula";
 import { avisoDeAcento, consertarTabela } from "@/lib/importacao/acento";
@@ -111,6 +113,8 @@ export interface ContextoImportacao {
    * mesmo com um valor que hoje não se escolhe mais (tabela de preços inativa, documento antigo, capacidade em HP).
    */
   atuais?: Map<string, Record<string, string>>;
+  /** Receitas e despesas: as contas da empresa, para a planilha enviada de novo (lib/importacao/ja-lancada) */
+  contas?: ContasNoFrivo;
   /**
    * A planilha que só cadastra (contratos, PMOC) não tem id_sistema: as linhas como a exportação as escreve, pela chave
    * de `chaveExportada`. A linha igual à do cadastro fica de fora; a diferente diz quais colunas mudaram.
@@ -120,13 +124,13 @@ export interface ContextoImportacao {
 
 export type ResultadoLinha =
   /** avisos: a linha ENTRA, mas a pessoa precisa saber (ex.: sem chave, possível duplicado) */
-  | { ok: true; dados: Record<string, unknown>; chaves: string[]; rotulo: string; avisos?: string[] }
+  | { ok: true; dados: Record<string, unknown>; chaves: string[]; rotulo: string; avisos?: string[]; /** O que a linha muda (LinhaAnalisada.muda) */ muda?: string; /** Receitas e despesas: com o que a linha é comparada (DefImportacao.conferirIguais) */ conta?: ContaDaLinha }
   /**
    * fora: a linha FICA DE FORA de propósito, com o motivo em `erros` (ex.: na planilha de pessoas do sistema anterior,
    * quem é só fornecedor não entra como cliente; a conta já lançada): não é erro para corrigir, não é gravada e não vai
    * para a planilha de erros.
    */
-  | { ok: false; erros: string[]; rotulo: string; fora?: true };
+  | { ok: false; erros: string[]; rotulo: string; fora?: true; /** Só na que fica de fora: o que falta fazer à mão */ avisos?: string[]; /** O registro que a linha reconheceu */ existenteId?: string; conta?: ContaDaLinha };
 
 export interface DefImportacao {
   entidade: string;
@@ -155,7 +159,12 @@ export interface DefImportacao {
    * `undefined` (ao atualizar, vazio NUNCA apaga o que já existe). `atual`: as colunas do registro do id_sistema; as
    * opcionais iguais a ele já chegam vazias, e as obrigatórias a própria linha confere com `mesmoValor`.
    */
-  validar: (v: Record<string, Celula>, ctx: ContextoImportacao, atual?: Record<string, string>, mudou?: string[]) => ResultadoLinha;
+  validar: (v: Record<string, Celula>, ctx: ContextoImportacao, atual?: Record<string, string>, mudou?: string[], /** A conta do Frivo que é esta linha (null: nenhuma). Ausente = a própria linha procura */ propria?: string | null) => ResultadoLinha;
+  /**
+   * Receitas e despesas (D-71): duas linhas iguais são duas contas. As linhas da planilha inteira são ligadas às contas
+   * do Frivo, uma a uma, e a que sobra entra com aviso. Com isso, a chave repetida na planilha não é erro.
+   */
+  conferirIguais?: (linhas: LinhaComConta[], ctx: ContextoImportacao) => Ligacao & { vistas: ReadonlySet<string> };
   /** Só na planilha que apenas cadastra: a chave da linha exportada (número do contrato; cliente, local e nome do plano) */
   chaveExportada?: (v: Record<string, Celula>) => string | undefined;
   /**
@@ -163,12 +172,12 @@ export interface DefImportacao {
    * para o mesmo cliente). Devolve, por número de linha, o erro a aplicar.
    */
   conferirPlanilha?: (linhas: LinhaAnalisada[], ctx?: ContextoImportacao) => Map<number, string>;
-  /** O que dizer na linha que repete a chave de outra (vazio = a frase padrão) */
+  /** O que dizer na linha que repete a chave de outra (vazio = a frase padrão). Em receitas e despesas a repetida entra (conferirIguais) */
   msgRepetida?: (linhaAnterior: number, tipo: string) => string;
   /** Cadastro: a linha idêntica a outra da planilha fica de fora, sem erro (num lançamento, podem ser dois iguais) */
   linhaIgualFora?: true;
-  /** Avisos ENTRE linhas que não impedem a gravação (ex.: duas linhas iguais sem nº de série). */
-  avisarPlanilha?: (linhas: LinhaAnalisada[]) => Map<number, string>;
+  /** Avisos ENTRE linhas que não impedem a gravação (ex.: duas linhas iguais sem nº de série). `todas`: inclui as de fora */
+  avisarPlanilha?: (linhas: LinhaAnalisada[], todas: LinhaAnalisada[], ctx: ContextoImportacao) => Map<number, string>;
   /** Aviso fixo da prévia (ex.: "cada cliente novo ganha a unidade Principal"). */
   avisoPrevia?: string;
   /** Texto do link "baixar os já cadastrados" dentro do assistente (sem ele, o link não aparece lá) */
@@ -205,9 +214,13 @@ export interface Analise {
   linhas: LinhaAnalisada[];
   /** fora: só aparece quando alguma linha ficou de fora de propósito (ResultadoLinha.fora) */
   resumo: { total: number; criar: number; atualizar: number; erros: number; avisos: number; fora?: number };
+  /** Uma frase sobre a planilha inteira, no alto da prévia */
+  nota?: string;
   colunasIgnoradas: string[];
   /** Como as colunas ficaram ligadas (a tela mostra e deixa trocar) */
   colunas: LigacaoColunas;
+  /** Receitas e despesas: as contas do Frivo que a conferência viu. A gravação barra só as que apareceram depois */
+  contasVistas?: ReadonlySet<string>;
 }
 
 /* ───────────────────────── Cabeçalho ───────────────────────── */
@@ -404,7 +417,8 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
   }
   const vistas = new Map<string, number>(); // chave de dedup → primeira linha da planilha
   const inteiras = new Map<number, string>(); // linha da planilha → tudo que ela traz
-  const linhas: LinhaAnalisada[] = corpo.map(({ l, linha }) => {
+  const contas = new Map<number, ContaDaLinha>();
+  const ler = ({ l, linha }: (typeof corpo)[number], propria?: string | null): LinhaAnalisada => {
     const v: Record<string, Celula> = {};
     const valores: Record<string, string> = {};
     for (const c of lidas) {
@@ -419,14 +433,15 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
     let r: ResultadoLinha;
     const mudou = colunasMudadas(def, ctx, v);
     if (mudou && !mudou.length) return { linha, status: "fora", rotulo: String(v[def.colunas[0].chave] ?? ""), erros: [MSG_LINHA_IGUAL], valores };
-    try { r = def.validar(v, ctx, atual, mudou); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha. Tente de novo."], rotulo: "" }; }
-    if (!r.ok && r.fora) return { linha, status: "fora", rotulo: r.rotulo, erros: r.erros, valores };
+    try { r = def.validar(v, ctx, atual, mudou, propria); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha. Tente de novo."], rotulo: "" }; }
+    if (r.conta && !deFormato.has(linha)) contas.set(linha, r.conta); else contas.delete(linha);
+    if (!r.ok && r.fora) return { linha, status: "fora", rotulo: r.rotulo, erros: r.erros, valores, ...(r.avisos?.length && { avisos: r.avisos }), ...(r.existenteId && { existenteId: r.existenteId }) };
     if (!r.ok && ehTotal(l)) return { linha, status: "fora", rotulo: r.rotulo || "Total", erros: ["É a linha de total do relatório."], valores };
     const formato = deFormato.get(linha) ?? [];
     if (!r.ok || formato.length) return { linha, status: "erro", rotulo: r.rotulo, erros: [...(r.ok ? [] : r.erros), ...formato], valores };
 
     // Repetida na própria planilha (a 1ª ocorrência vale)
-    const kRep = r.chaves.find((k) => vistas.has(k));
+    const kRep = def.conferirIguais ? undefined : r.chaves.find((k) => vistas.has(k));
     if (kRep !== undefined && def.linhaIgualFora && inteiras.get(vistas.get(kRep)!) === linhaInteira(l))
       return { linha, status: "fora", rotulo: r.rotulo, erros: [`Igual à linha ${vistas.get(kRep)}: entra uma vez só.`], valores };
     if (kRep !== undefined)
@@ -440,7 +455,7 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
     }).find(Boolean);
     if (naoExiste) return { linha, status: "erro", rotulo: r.rotulo, erros: [naoExiste], valores };
     // Chaves que casaram com registros DIFERENTES (ex.: id_sistema de um, código de outro): não adivinha
-    const achadas = r.chaves.filter((k) => ctx.existentes.has(k));
+    const achadas = def.conferirIguais ? [] : r.chaves.filter((k) => ctx.existentes.has(k));
     if (new Set(achadas.map((k) => ctx.existentes.get(k))).size > 1)
       return { linha, status: "erro", rotulo: r.rotulo, erros: [`Esta linha aponta para ${def.plural} diferentes: ${achadas.map(descreverChave).join(" e ")} são de cadastros distintos. Confira a planilha.`], valores };
     const chave = achadas[0];
@@ -449,10 +464,22 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
       return { linha, status: "erro", rotulo: r.rotulo, erros: [`Já existe ${def.singular} com este ${tipoChave(chave!)} e falta a permissão de editar. Retire a linha da planilha.`], valores };
     const fones = avisosDeTelefone(r.dados);
     return {
-      linha, status: existenteId ? "atualizar" : "criar", rotulo: r.rotulo, erros: [], existenteId, chave: existenteId ? chave : undefined, dados: r.dados, valores,
+      linha, status: existenteId ? "atualizar" : "criar", rotulo: r.rotulo, erros: [], existenteId, chave: existenteId ? chave : undefined, dados: r.dados, valores, ...(r.muda && { muda: r.muda }),
       ...((r.avisos?.length || acento || fones.length > 0) && { avisos: [...(r.avisos ?? []), ...fones, ...(acento ? [acento] : [])] }),
     };
-  });
+  };
+  const linhas = corpo.map((c) => ler(c));
+
+  // Contas iguais: cada conta do Frivo é uma linha só. A linha que mudou de conta é lida de novo com a certa
+  const iguais = def.conferirIguais?.([...contas].map(([linha, conta]) => ({ linha, conta })), ctx);
+  if (iguais)
+    for (const [i, c] of corpo.entries()) {
+      const id = iguais.destino.get(c.linha);
+      if (id !== undefined && id !== (linhas[i].existenteId ?? null)) linhas[i] = ler(c, id);
+      const l = linhas[i], aviso = iguais.avisos.get(c.linha), erro = iguais.erros.get(c.linha);
+      if (l.status === "criar" && erro) linhas[i] = { linha: l.linha, status: "erro", rotulo: l.rotulo, erros: [erro], valores: l.valores };
+      else if (l.status === "criar" && aviso) l.avisos = [aviso, ...(l.avisos ?? [])];
+    }
 
   // Conferência entre linhas (ex.: dois "principal" para o mesmo cliente): a linha vira erro
   const extras = def.conferirPlanilha?.(linhas.filter((l) => l.status !== "erro" && l.status !== "fora"), ctx);
@@ -462,7 +489,7 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
       if (e) Object.assign(l, { status: "erro" as const, erros: [e], dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });
     }
   // Avisos entre linhas (não barram): somam aos da própria linha
-  const avisosExtras = def.avisarPlanilha?.(linhas.filter((l) => l.status !== "erro" && l.status !== "fora"));
+  const avisosExtras = def.avisarPlanilha?.(linhas.filter((l) => l.status !== "erro" && l.status !== "fora"), linhas, ctx);
   if (avisosExtras?.size)
     for (const l of linhas) {
       const a = avisosExtras.get(l.linha);
@@ -474,6 +501,7 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
     linhas,
     resumo: resumoDasLinhas(linhas),
     colunasIgnoradas: ignoradas,
+    ...(iguais && { contasVistas: iguais.vistas }),
   };
 }
 
@@ -483,7 +511,7 @@ export function resumoDasLinhas(linhas: LinhaAnalisada[]): Analise["resumo"] {
   const fora = n("fora");
   return {
     total: linhas.length, criar: n("criar"), atualizar: n("atualizar"), erros: n("erro"),
-    avisos: linhas.filter((l) => (l.status === "criar" || l.status === "atualizar") && l.avisos?.length).length,
+    avisos: linhas.filter((l) => l.status !== "erro" && l.avisos?.length).length,
     ...(fora > 0 && { fora }),
   };
 }

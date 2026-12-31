@@ -120,12 +120,12 @@ describe("Emitir NFS-e: rascunho", () => {
   });
 });
 
-describe("Emitir NFS-e: NBS e deduções preparados e desligados", () => {
-  it("os dois campos aparecem vazios, com o aviso de que estão desligados", async () => {
+describe("Emitir NFS-e: NBS e deduções", () => {
+  it("com o envio desligado, a NBS aparece vazia e diz que a nota sai sem ela; as deduções seguem desligadas", async () => {
     await abrir();
-    const nbs = [...document.querySelectorAll('[data-campo-desligado="nbs"]')].map(txt);
+    const nbs = [...document.querySelectorAll('[data-campo-nbs-nota="DESLIGADO"]')].map(txt);
     const ded = [...document.querySelectorAll('[data-campo-desligado="deducoes"]')].map(txt);
-    expect(nbs).toEqual(["NBS— Desligado: falta validar com o contador.", "NBS— Desligado: falta validar com o contador."].map((t) => t.replace("— ", "—")));
+    expect(nbs).toEqual(["NBS—Envio desligado: a nota sai sem a NBS.", "NBS—Envio desligado: a nota sai sem a NBS."]);
     expect(ded).toEqual(["DeduçõesR$ 0,00Desligado: falta validar com o contador.", "DeduçõesR$ 0,00Desligado: falta validar com o contador."].map((t) => t.replace(/\u00a0/g, " ")));
   });
 });

@@ -36,7 +36,7 @@ const COLUNAS_SEPARACAO: ColunaPro[] = [
   { id: "separado", titulo: "Separado", largura: 100, alinhar: "direita" },
   {
     id: "disponivel", titulo: "Disponível", largura: 130, alinhar: "direita",
-    cabecalho: <span className="inline-flex items-center gap-1 justify-end"><span aria-hidden="true">Disponível</span><Dica rotulo="Disponível" texto="Saldo atual do produto no estoque (já descontadas as reservas de outras OS). Se não cobrir, fica vermelho: a separação é registrada mesmo assim e o saldo fica negativo até a entrada." /></span>,
+    cabecalho: <span className="inline-flex items-center gap-1 justify-end"><span aria-hidden="true">Disponível</span><Dica rotulo="Disponível" texto="O que há no local principal, de onde a separação sai, sem o reservado para outras OS. Se não cobrir, fica vermelho: a separação é registrada mesmo assim e o saldo fica negativo até a entrada." /></span>,
   },
   { id: "agora", titulo: "Separar agora", largura: 130, alinhar: "direita", obrigatoria: true },
   { id: "situacao", titulo: "Situação", largura: 190 },
@@ -84,8 +84,8 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
       if (q > 0) alvos.push({ id: m.id, quantidade: arred(m.quantidadeSeparada + q) });
     }
     if (!alvos.length) { setErro("Informe a quantidade separada de ao menos um material."); return; }
-    const semSaldo = produtosSemSaldo(pendentes.map((m) => ({ ...m, agora: valorAgora(m) })));
-    if (semSaldo.length && !(await confirmar({ titulo: "Saldo não cobre", mensagem: `${semSaldo.length === 1 ? "1 material fica" : `${semSaldo.length} materiais ficam`} com saldo negativo no estoque (${semSaldo.join(", ")}). Registrar a separação mesmo assim?`, confirmarTexto: "Separar mesmo assim" }))) return;
+    const semSaldo = produtosSemSaldo(pendentes.map((m) => ({ ...m, saldo: m.saldoLocal, agora: valorAgora(m) })));
+    if (semSaldo.length && !(await confirmar({ titulo: "Saldo não cobre", mensagem: `${semSaldo.length === 1 ? "1 material fica" : `${semSaldo.length} materiais ficam`} com saldo negativo em ${dados.local} (${semSaldo.join(", ")}). Registrar a separação mesmo assim?`, confirmarTexto: "Separar mesmo assim" }))) return;
     await enviar(alvos, alvos.length === 1 ? "1 material separado" : `${alvos.length} materiais separados`);
   }
 
@@ -97,8 +97,8 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
 
   const linhaMaterial = (m: MaterialSeparacaoTela) => {
     const q = m.falta > 0 ? valorAgora(m) : 0;
-    const aviso = m.saldo == null ? null : avisoSaldoSeparacao(m.saldo, Number.isFinite(q) ? q : 0, m.unidade);
-    const saldoVermelho = m.saldo != null && m.falta > 0 && Number.isFinite(q) && q > 0 && m.saldo < q;
+    const aviso = m.saldoLocal == null ? null : avisoSaldoSeparacao(m.saldoLocal, Number.isFinite(q) ? q : 0, m.unidade, m.emOutrosLocais);
+    const saldoVermelho = m.saldoLocal != null && m.falta > 0 && Number.isFinite(q) && q > 0 && m.saldoLocal < q;
     return { q, aviso, saldoVermelho };
   };
 
@@ -157,7 +157,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
                       <div className="grid grid-cols-3 gap-2 text-xs">
                         <div><p className="text-ink-subtle uppercase text-[10px]">Necessário</p><p className="font-semibold tabular-nums" data-necessario>{m.necessarioEmUso ?? `${texto(m.quantidade)} ${m.unidade}`}</p></div>
                         <div><p className="text-ink-subtle uppercase text-[10px]">Separado</p><p className="font-semibold tabular-nums" data-separado>{texto(m.quantidadeSeparada)}</p></div>
-                        <div><p className="text-ink-subtle uppercase text-[10px]">Disponível</p><p className={cn("font-semibold tabular-nums", saldoVermelho && "text-atrasado")} data-saldo>{m.saldo == null ? "—" : texto(m.saldo)}</p></div>
+                        <div><p className="text-ink-subtle uppercase text-[10px]">Disponível</p><p className={cn("font-semibold tabular-nums", saldoVermelho && "text-atrasado")} data-saldo>{m.saldoLocal == null ? "—" : texto(m.saldoLocal)}</p></div>
                       </div>
                       {m.falta > 0 && m.produtoId && (
                         <label className="flex items-center gap-2 text-sm">
@@ -195,7 +195,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
                   ),
                   necessario: <span data-necessario>{texto(m.quantidade)} <span className="text-xs text-ink-muted">{m.unidade}</span></span>,
                   separado: <span className="text-ink-muted" data-separado>{texto(m.quantidadeSeparada)}</span>,
-                  disponivel: <span className={cn("font-semibold", saldoVermelho ? "text-atrasado" : "text-ink")} data-saldo>{m.saldo == null ? "—" : texto(m.saldo)}</span>,
+                  disponivel: <span className={cn("font-semibold", saldoVermelho ? "text-atrasado" : "text-ink")} data-saldo>{m.saldoLocal == null ? "—" : texto(m.saldoLocal)}</span>,
                   agora: m.falta > 0 && m.produtoId ? (
                     <input type="text" inputMode="decimal" value={agora[m.id] ?? ""} onChange={(e) => setAgora((a) => ({ ...a, [m.id]: e.target.value }))}
                       className={cn("input-base w-24 py-1 text-right tabular-nums", saldoVermelho && "border-atrasado text-atrasado")} aria-label={`Separar agora: ${m.descricao}`} data-alvo />

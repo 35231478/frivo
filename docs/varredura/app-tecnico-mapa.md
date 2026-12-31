@@ -70,6 +70,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Equipamento | "Tudo normal: marca OK os 1 itens…" (nome para leitor de tela) | corrigido | "marca OK o item ainda sem resposta" |
 | Extras | Adicionar serviço extra (texto de 224 caracteres, equipamento, foto) | ok | servicos_adicionais com o texto inteiro e o equipamento |
 | Materiais | Adicionar material (busca no catálogo, 1,5 cil, equipamento) | ok | atividade_materiais 1,5 e SAIDA de -1,5 no veículo |
+| Materiais | Pedir material (na OS e no equipamento) | ok | atalho da pausa: abre "Pausar atividade" com "Falta de peça/material" marcado; o mesmo registro e o mesmo aviso ao escritório |
 | Concluir | materiais, acompanhante, Precisa de orçamento, resumo | ok | |
 | Concluir | resumo ao cliente com texto longo | corrigido | cortava no meio da palavra ("próxim…") |
 | Concluir | "Concluir com menos equipamentos? 44 sem registro" numa corretiva de 1 equipamento | decisão | ver abaixo |
@@ -366,6 +367,16 @@ Etiqueta por foto (OCR); o relatório do cliente aberto pelo link depois de conc
 pendente, sem e-mail nem WhatsApp configurados); "Resumo do relatório desatualizado" e "Lista cortada depois de concluir"
 (reabrir e concluir de novo: no dia simulado a OS não reabriu porque já tinha comissão liberada, como manda a regra).
 
+## Pedir material (30/12)
+
+O atalho fica na área de Materiais, na OS e no equipamento. É a pausa de sempre, com o motivo já marcado: não há regra nova.
+Aparece só quando a pausa é possível (em andamento, sem outra pausa, com permissão de gravar).
+
+**Para o Edione decidir:** pedir material sem pausar a visita. Hoje não existe: todo pedido para a atividade e o relógio
+dela. Seria regra nova, com registro próprio do pedido e aviso próprio ao escritório.
+
+Prints: `docs/varredura/prints/app-tecnico/pedir-material/`.
+
 ## Assumir a visita de um colega (24/12, desligado por padrão)
 
 | Tela | O que faz | Resultado |
@@ -379,3 +390,17 @@ pendente, sem e-mail nem WhatsApp configurados); "Resumo do relatório desatuali
 | Visitas da equipe › título em 390 | "Orçamento/Vistoria" quebrava no meio; o título tem a largura toda e o botão fica embaixo | corrigido |
 
 Prints: `docs/varredura/prints/app-tecnico/assumir-visita/`.
+
+## O primeiro dia do técnico (30/12, do convite à primeira OS)
+
+| Tela | O que faz | Resultado |
+|---|---|---|
+| Convite › Definir senha e entrar, com a internet caindo | Grava a senha uma vez; o segundo toque entra | corrigido |
+| Login › Entrar, sem internet | Diz "Sem conexão. Tente de novo." e fica na tela | corrigido |
+| Primeiro acesso › Instale o app | Primeiro passo; o botão do Android não se perde mais no login | corrigido |
+| Primeiro acesso › Permita a localização / a câmera, negadas | Mostra onde liberar e deixa seguir com "Fazer depois" | corrigido |
+| Hoje › Cheguei | "Registrando..." na hora; o segundo toque não conta | corrigido |
+| OS › Ler etiqueta e fotos, com a câmera negada | Foto do QR, código digitado ou câmera do celular | ok |
+| OS › Material, despesa, conclusão e assinatura sem sinal | Sobem na volta do sinal, uma vez cada | ok |
+
+Relatório: `docs/app-tecnico/primeiro-dia-do-convite.md`. Prints: `docs/varredura/prints/app-tecnico/primeiro-dia/`.

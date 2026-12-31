@@ -68,6 +68,7 @@ describe("REABRIR OS: regras puras", () => {
     expect(imp[4]).toMatchObject({ href: "/financeiro/notas-fiscais" });
     for (const i of imp) expect(i.onde.length).toBeGreaterThan(10);
     // Medição (não avulsa): leva à lista de medições
+    expect(impedimentosDaReabertura({ fatura: { id: "m1", numero: "MED-21", avulsa: true } })[0].mensagem).toContain("na fatura 21");
     expect(impedimentosDaReabertura({ fatura: { id: "m2", numero: "MED-1", avulsa: false } })[0]).toMatchObject({ href: "/financeiro/medicoes" });
     // Aceite pendente já enviado bloqueia; o nunca enviado não
     expect(impedimentosDaReabertura({ aceite: { situacao: "PENDENTE", envios: 1, enviadoEm: "2026-12-18T16:00:00Z", enviadoCanal: "WHATSAPP" } })[0].codigo).toBe("ACEITE_ENVIADO");
@@ -149,6 +150,31 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
   afterAll(async () => {
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma?.$disconnect();
+  });
+
+  it("reabrir no dia seguinte: o início fica, a espera vira pausa e as horas são só as trabalhadas", async () => {
+    const { tempoDeExecucaoMs } = await import("@/lib/pausas/regras");
+    const c = await concluida();
+    entrar(permissoesTotais());
+    expect((await reabrir(c.os, { atividadeId: c.at })).status).toBe(200);
+    const ler = () => prisma.atividadeOs.findUnique({ where: { id: c.at }, include: { pausas: true } });
+    const a = await ler();
+    expect(a.iniciadaEm).toEqual(new Date("2026-12-18T12:00:00Z"));
+    expect(a.pausas).toMatchObject([{ motivo: "Reabertura da OS", impedimento: false, inicio: new Date("2026-12-18T15:00:00Z"), fim: null }]);
+    // Sem ninguém retomar, as horas são as 3 h da visita; retomada às 9 h do dia seguinte por 30 min, 3 h 30
+    const horas = (fim: string, pausas: any[]) => tempoDeExecucaoMs(a.iniciadaEm, new Date(fim), pausas) / 3_600_000;
+    expect(horas("2026-12-19T12:30:00Z", a.pausas)).toBe(3);
+    expect(horas("2026-12-19T12:30:00Z", [{ ...a.pausas[0], fim: new Date("2026-12-19T12:00:00Z") }])).toBe(3.5);
+  });
+
+  it("atividade concluída sem início: reabre parada, e a contagem só começa ao retomar", async () => {
+    const c = await concluida();
+    await prisma.atividadeOs.update({ where: { id: c.at }, data: { iniciadaEm: null } });
+    entrar(permissoesTotais());
+    expect((await reabrir(c.os, { atividadeId: c.at })).status).toBe(200);
+    const a = await prisma.atividadeOs.findUnique({ where: { id: c.at }, include: { pausas: true } });
+    expect(a.pausas).toHaveLength(1);
+    expect(a.pausas[0]).toMatchObject({ inicio: a.iniciadaEm, fim: null });
   });
 
   it("reabrir permitido: atividade Em andamento, OS fora de Concluída, rascunhos e aceite descartados, motivo no histórico", async () => {
@@ -244,7 +270,7 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
     await prisma.medicaoItem.create({ data: { medicaoId: m2.id, ordemServicoId: med.os, descricao: "Preventiva", valorUnitario: 300, valorTotal: 300 } });
     const i = await bloqueada(med, "FATURADA");
     expect(i).toMatchObject({ href: "/financeiro/medicoes" });
-    expect(i.mensagem).toContain("medição MED-0001");
+    expect(i.mensagem).toContain("fatura 0001");
 
     await prisma.medicao.update({ where: { id: m2.id }, data: { status: "CANCELADA" } });
     entrar(permissoesTotais());

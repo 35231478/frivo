@@ -21,7 +21,7 @@ import { UNIDADES, motivoRegraComFim, ocorrenciasDaRegra, type RegraComFim } fro
 import { distribuirRateio, rateioEmPercentual, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ocorrenciaEmAberto } from "@/lib/financeiro/conta-receber-gestao";
 import { camposDoPrincipal, gravarRateio, lerRateio } from "@/lib/financeiro/rateio-receber-server";
-import { comMesAberto, exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { comMesAberto, exigirMesAberto, type MesesAceitos } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -78,12 +78,12 @@ export interface DadosDaRepeticao {
  * numeração, as contas, as linhas do rateio de cada uma e o evento "Repetição n/N". Devolve a regra e as contas.
  */
 export async function criarRepeticao(tx: Prisma.TransactionClient, p: {
-  empresaId: string; usuarioId: string | null; regra: RegraComFim; dados: DadosDaRepeticao; rateio: LinhaRateio[] | null;
+  empresaId: string; usuarioId: string | null; regra: RegraComFim; dados: DadosDaRepeticao; rateio: LinhaRateio[] | null; mesesAceitos?: MesesAceitos;
 }) {
   const { empresaId, regra, dados } = p;
   const rateio = p.rateio && temRateio(p.rateio) ? p.rateio : null;
   const ocorrencias = ocorrenciasDaRegra(regra);
-  await exigirMesAberto(tx, empresaId, ocorrencias.map((o) => o.competencia));
+  await exigirMesAberto(tx, empresaId, ocorrencias.map((o) => o.competencia), p.mesesAceitos);
   const recorrencia = await tx.contaReceberRecorrencia.create({
     data: {
       empresaId, clienteId: dados.clienteId, descricao: dados.descricao, valor: dados.valor,

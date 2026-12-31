@@ -68,7 +68,7 @@ import { FotosGeraisOs, useFotosGerais, type FotosGerais } from "@/components/te
 import type { AdicionalTela, CartaoTela, EquipamentoTela, ExecucaoTela, FotoServicoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { Dica } from "@/components/ui/dica";
 import { InputHora } from "@/components/ui/input-hora";
-import { inicioLocal } from "@/components/tecnico/andamento";
+import { inicioDoAviso, inicioLocal } from "@/components/tecnico/andamento";
 import { podePausar, useRetomar } from "@/components/tecnico/pausa";
 import { CartaoFormulario, FormulariosDaOs, TelaFormularioAtividade } from "@/components/tecnico/formulario-atividade";
 import { MSG_FORMULARIO_PARA_INICIAR, faltamParaIniciar } from "@/lib/tecnico/formularios-atividade";
@@ -335,7 +335,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
   const andamentoEq = contarAndamento(x.equipamentos);
   // Atividade esquecida em andamento (no aparelho, sem sinal também)
   const inicio = inicioLocal(c.iniciadaEm, fila, atividadeId);
-  const andamento = situacaoAndamento({ status: x.atividade.status, inicio, agora, limiteHoras: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras, jornada: r.andamento?.jornada });
+  const desde = inicioDoAviso(c, fila, atividadeId);
+  const andamento = situacaoAndamento({ status: x.atividade.status, inicio: desde, agora, limiteHoras: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras, jornada: r.andamento?.jornada });
 
   // UM botão principal e UMA faixa, conforme o momento
   const proximo = so ? null : proximoEquipamento(x, null);
@@ -568,7 +569,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
             <PainelOs id="materiais" ativa={aba}>
               {/* "Usei o previsto": os materiais da OS que ainda não foram lançados, num toque */}
               {!so && <UseiOPrevisto x={x} previstos={c.materiais} registrar={registrar} />}
-              <MateriaisUsados x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
+              <MateriaisUsados r={r} x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
             </PainelOs>
           )}
 
@@ -623,7 +624,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
 
       {/* O botão principal, na largura toda. A câmera rápida (à mão em qualquer ponto da OS: fotos com a etiqueta QR vão
           para o equipamento certo) e o "Mais opções" ficam na barra fina do topo (A18) */}
-      <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} proximo={destinoProximo} onAcao={aoAcao} />
+      <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} chegando={chegada.tocando === "CHEGOU"} proximo={destinoProximo} onAcao={aoAcao} />
       {!so && gerais.telas}
 
       {incluir && !so && <IncluirPeloQr r={r} x={x} equipamentoId={incluir} registrar={registrar} feito={feitos.get(incluir) ?? null} />}
@@ -660,7 +661,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
       {adicional && (adicional === "novo" || adicionalAberto) && (
         <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />
       )}
-      {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
+      {concluir && <ModalConcluir x={x} tempo={{ inicio, desde, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos}
         // Item 4 (Reabrir OS): o previsto da OS, os textos e os equipamentos da unidade (a segunda confirmação)
         // App de campo, item 1: os equipamentos do local (só com a OS num local: sem ele, a lista é a do cliente inteiro)
@@ -1097,7 +1098,7 @@ export function ultimaGravacaoLocal(r: RetratoAtividade, fila: OperacaoFila[]): 
   return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => horaDoToque(o))]);
 }
 
-type TempoConclusao = { inicio: string | null; ultima: Date | null; limite: number };
+type TempoConclusao = { /** De onde conta o tempo suspeito, quando não é o início (OS reaberta: a retomada) */ desde?: string | null; inicio: string | null; ultima: Date | null; limite: number };
 
 /** Projetos (O-2): a quantidade executada digitada pelo técnico ("12", "12,5"). Vazio = não informou; NaN = inválida */
 export function lerQuantidadeObra(texto: string): number | null {
@@ -1209,14 +1210,15 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // Tempo suspeito (esqueceu de concluir): sugere a última gravação como término; o técnico confirma ou corrige
   // O relógio acertado pelo servidor (lib/tecnico/relogio): com o do aparelho adiantado, "13:38–17:04 · 3h26"
   const [abertoEm] = useState(() => agoraAcertado().getTime());
-  const suspeito = !!tempo && tempoSuspeito(tempo.inicio, abertoEm, tempo.limite);
-  const sugerido = suspeito ? sugerirTermino(tempo!.inicio, tempo!.ultima, abertoEm) : null;
+  const baseTempo = tempo?.desde ?? tempo?.inicio ?? null;
+  const suspeito = !!tempo && tempoSuspeito(baseTempo, abertoEm, tempo.limite);
+  const sugerido = suspeito ? sugerirTermino(baseTempo, tempo!.ultima, abertoEm) : null;
   // G2 (teste de campo de 19/12): a última gravação no mesmo minuto de agora seriam duas opções iguais; fica uma só
   const sugeridoAgora = !!sugerido && horaBR(sugerido) === horaBR(abertoEm) && chaveDiaBR(sugerido) === chaveDiaBR(abertoEm);
   const [escolha, setEscolha] = useState<"sugerido" | "agora" | "outro">(sugerido ? "sugerido" : "outro");
   const [outro, setOutro] = useState(sugerido ? horaBR(sugerido) : "");
-  const outroEm = escolha === "outro" ? horarioNoDia(outro, tempo?.inicio && chaveDiaBR(tempo.inicio) !== chaveDiaBR(abertoEm) ? new Date(tempo.inicio) : abertoEm) : null;
-  const outroOk = !!outroEm && terminoValido(outroEm, tempo?.inicio ?? null, abertoEm);
+  const outroEm = escolha === "outro" ? horarioNoDia(outro, baseTempo && chaveDiaBR(baseTempo) !== chaveDiaBR(abertoEm) ? new Date(baseTempo) : abertoEm) : null;
+  const outroOk = !!outroEm && terminoValido(outroEm, baseTempo, abertoEm);
   const terminoEm = !suspeito || escolha === "agora" ? undefined : escolha === "sugerido" ? sugerido?.toISOString() : outroOk ? outroEm!.toISOString() : undefined;
   const faltaTermino = suspeito && escolha === "outro" && !outroOk;
   // "Campo de conclusão obrigatório": sem o resumo, não conclui (o servidor confere de novo); P-03: sem a revisão, também não
@@ -1409,7 +1411,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {suspeito && (
             <fieldset className="space-y-2" data-termino>
               <legend className="text-sm font-semibold text-ink inline-flex items-center gap-1">Horário de término
-                <Dica rotulo="Horário de término" texto={`A atividade está em andamento desde ${tempo!.inicio ? `${horaBR(tempo!.inicio)}${chaveDiaBR(tempo!.inicio) !== chaveDiaBR(abertoEm) ? ` de ${chaveDiaBR(tempo!.inicio).split("-").reverse().slice(0, 2).join("/")}` : ""}` : "antes"}. Confirme quando o serviço terminou de verdade: vale para o relatório e o desempenho.`} />
+                <Dica rotulo="Horário de término" texto={`A atividade está em andamento desde ${baseTempo ? `${horaBR(baseTempo)}${chaveDiaBR(baseTempo) !== chaveDiaBR(abertoEm) ? ` de ${chaveDiaBR(baseTempo).split("-").reverse().slice(0, 2).join("/")}` : ""}` : "antes"}. Confirme quando o serviço terminou de verdade: vale para o relatório e o desempenho.`} />
               </legend>
               {/* Direção A: as opções lado a lado, numa fileira só (a hora em cima e, menor, de onde ela vem) */}
               <div className={cn("grid gap-2", sugerido && !sugeridoAgora ? "grid-cols-3" : "grid-cols-2")} role="radiogroup" aria-label="Horário de término" data-opcoes-termino>

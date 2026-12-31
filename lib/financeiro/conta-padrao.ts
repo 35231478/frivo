@@ -12,3 +12,13 @@ export async function contaPadraoDaEmpresa(empresaId: string, db: Db = prisma): 
   const c = await db.contaBancaria.findFirst({ where: { empresaId, ativo: true, padrao: true }, select: { id: true } });
   return c?.id ?? null;
 }
+
+/**
+ * A conta que já vem no Informar recebimento, no Informar pagamento e no adiantamento de salário: a padrão ou, sem padrão
+ * escolhida, a única ativa da empresa. Só a tela sugere: o que o Frivo cria sozinho segue contaPadraoDaEmpresa.
+ */
+export async function contaSugeridaNaBaixa(empresaId: string, db: Db = prisma): Promise<string | null> {
+  const ativas = await db.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, padrao: true, tipo: true } });
+  const contas = ativas.filter((c) => c.tipo !== "CARTAO_CREDITO");
+  return ativas.find((c) => c.padrao)?.id ?? (contas.length === 1 ? contas[0].id : null);
+}

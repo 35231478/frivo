@@ -57,7 +57,7 @@ async function recusaDosTecnicos(ctx: ContextoIA, def: DefinicaoTecnicos, tipoOs
 const entradaTroca = z.object({ os: textoCurto(30), tecnico: textoCurto(120), sai: textoCurto(120).optional(), dia: dia.optional() }).strict();
 
 async function prepararTroca(i: z.infer<typeof entradaTroca>, ctx: ContextoIA): Promise<Resultado> {
-  const r = await osAberta(i.os, ctx, "Reabra pela tela da OS para mexer na visita.");
+  const r = await osAberta(i.os, ctx, "Reabra pela tela da OS para alterar a visita.");
   if ("erro" in r) return r;
   const { os } = r;
   const v = escolherVisita(os, { dia: i.dia, tecnico: i.sai });
@@ -157,7 +157,7 @@ async function consequencias(os: OsAchada, visitaId: string, empresaId: string):
 }
 
 async function prepararCancelamento(i: z.infer<typeof entradaCancelar>, ctx: ContextoIA): Promise<Resultado> {
-  const r = await osAberta(i.os, ctx, "Reabra pela tela da OS para mexer na visita.");
+  const r = await osAberta(i.os, ctx, "Reabra pela tela da OS para alterar a visita.");
   if ("erro" in r) return r;
   const { os } = r;
   const v = escolherVisita(os, { dia: i.dia, tecnico: i.tecnico });

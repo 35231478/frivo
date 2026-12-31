@@ -183,6 +183,23 @@ describe.skipIf(!URL_PG)("Nova venda (PostgreSQL real)", () => {
     expect(ct).toMatchObject({ ...CLASSIFICACAO, formaPagamento: "BOLETO", observacaoNota: "Contrato mensal", observacoesPagamento: "Boleto por e-mail" });
   });
 
+  it("venda recorrente: o nome, a descrição dos serviços e as observações internas chegam ao contrato, cada um no seu campo", async () => {
+    const gerar = async (d: object) => {
+      const r = await criar({ tipo: "PROPOSTA_CONTRATO", valorMensal: 500, vigenciaMeses: 12, frequenciaContrato: "MENSAL", dataInicioContrato: "2027-01-01", diaFaturamento: 5, ...d });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      await aprovar(r.json.id);
+      expect((await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: r.json.id }, {})).status).toBeLessThan(300);
+      return prisma.contrato.findFirstOrThrow({ where: { origemOrcamentoId: r.json.id } });
+    };
+    expect(await gerar({ nome: "Manutenção com PMOC", descricao: "Visita mensal em 3 splits.", observacao: "Acesso só com o síndico." }))
+      .toMatchObject({ nome: "Manutenção com PMOC", descricaoServicos: "Visita mensal em 3 splits.", observacoes: "Acesso só com o síndico." });
+    // Maior que o campo do contrato: fica inteira nas observações, e o contrato continua podendo ser editado
+    const longa = "Visita mensal. ".repeat(80).trim();
+    const c = await gerar({ nome: "Manutenção preventiva e corretiva do edifício Mirante do Vale", descricao: longa, observacao: null });
+    expect([c.descricaoServicos, c.observacoes]).toEqual([null, longa]);
+    expect(c.nome.length).toBeLessThanOrEqual(50);
+  });
+
   it("venda recorrente: os itens que somam o valor da cobrança vão para o contrato; o pedido de compra do cliente não é desligado", async () => {
     await prisma.cliente.update({ where: { id: "c1" }, data: { exigePcAntesNf: true } });
     await prisma.servico.create({ data: { id: "sPrev", empresaId: "e1", nome: "Preventiva", codigo: "PREV01", categoria: "Manutenção" } });
@@ -197,6 +214,10 @@ describe.skipIf(!URL_PG)("Nova venda (PostgreSQL real)", () => {
     const igual = await gerar({ valorMensal: 1000 });
     expect([igual.servicoId, Number(igual.valorMensal)]).toEqual(["sPrev", 1000]);
     expect(igual.itens.map((i: any) => [i.servicoId, i.descricao, Number(i.quantidade), Number(i.valorUnitario)])).toEqual([["sPrev", "Preventiva mensal", 1, 1000]]);
+    // Com desconto: os itens inteiros, com o serviço da nota, e o desconto no contrato
+    const comDesconto = await gerar({ valorMensal: 900, descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL" });
+    expect([comDesconto.servicoId, Number(comDesconto.valorMensal), comDesconto.descontoTipo, Number(comDesconto.desconto)]).toEqual(["sPrev", 900, "VALOR", 100]);
+    expect(comDesconto.itens.map((i: any) => [i.servicoId, Number(i.valorUnitario)])).toEqual([["sPrev", 1000]]);
     const outro = await gerar({ valorMensal: 500 });
     expect(outro.itens.map((i: any) => [i.servicoId, Number(i.valorUnitario)])).toEqual([[null, 500]]);
     expect((await prisma.cliente.findUniqueOrThrow({ where: { id: "c1" } })).exigePcAntesNf).toBe(true);

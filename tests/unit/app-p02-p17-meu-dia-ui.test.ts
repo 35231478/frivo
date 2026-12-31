@@ -117,16 +117,16 @@ describe("P-02: instalar e notificações só no primeiro acesso", () => {
   it("o guia do primeiro acesso continua pedindo as notificações e a instalação (Recomendados, com 'Agora não'); depois, o Meu dia sem cartão", async () => {
     await abrirApp({ servidor: SERVIDOR, esperarPor: () => !!$("[data-guia-primeiro-acesso]") });
     const passo = () => $("[data-guia-primeiro-acesso]")?.getAttribute("data-passo") ?? null;
-    expect(passo()).toBe("notificacoes");
+    expect(passo()).toBe("instalar"); // instalar vem antes: no iPhone, só o app instalado recebe notificações
     expect(texto($("[data-contador-guia]"))).toBe("1 de 3");
+    expect($("[data-agora-nao]")).toBeTruthy();
+    await clicar($("[data-agora-nao]"));
+    await ate(() => passo() === "notificacoes", "o passo das notificações");
     await ate(() => !!$("[data-ativar-notificacoes]"), "o Ativar");
     push.estado = { situacao: "ativo", chave: "k", endpoint: "e" }; // o que o aparelho diz depois de ativar
     await clicar($("[data-ativar-notificacoes]"));
     expect(push.ativar).toHaveBeenCalledWith("k");
-    await ate(() => passo() === "instalar", "o passo de instalar"); // ativou: o guia segue (relê o aparelho)
-    expect($("[data-agora-nao]")).toBeTruthy();
-    await clicar($("[data-agora-nao]"));
-    await ate(() => passo() === "foto", "o passo da foto");
+    await ate(() => passo() === "foto", "o passo da foto"); // ativou: o guia segue (relê o aparelho)
     await clicar($("[data-agora-nao]"));
     await ate(() => !$("[data-guia-primeiro-acesso]") && !!$("[data-nav='dia']"), "o Meu dia de volta");
     await esperar(6);

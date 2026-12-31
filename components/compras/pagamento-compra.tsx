@@ -12,9 +12,11 @@ import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { cn, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { diasDoCartao, faturaQueVence, parcelasNasFaturas, rotuloMesFatura, vencimentoNoCartao } from "@/lib/financeiro/fatura-cartao";
+import { CADASTROS } from "@/lib/cadastros/registro";
 import { motivoParcelas, parcelasParaTotal } from "@/lib/compras/movimento";
 import {
   OPCOES_PARCELAMENTO, diaValido, dividirEmParcelas, rotuloParcelamento, somaParcelas, vencimentoPadrao, type IntervaloParcelas, type Parcelamento, type ParcelaPlano,
@@ -68,6 +70,9 @@ export const DICA_GERAR_FINANCEIRO = "Ligado, a compra gera as contas a pagar, e
 
 export function BlocoPagamento({ p, obrigatorio = true, compacto }: { p: PagamentoCompra; obrigatorio?: boolean; compacto?: boolean }) {
   const parcelado = p.condicao !== "AVISTA" && p.condicao > 1;
+  // Quem compra sem acesso às contas financeiras (o Almoxarife) não escolhe a conta: fica a do pedido ou a padrão
+  const { pode } = usePermissoes();
+  const veContas = CADASTROS["contas-bancarias"].permissoes.listar!.some(([m, a]) => pode(m, a));
   return (
     <div className="space-y-4" data-pagamento-compra>
       <div className="w-fit" data-gerar-financeiro={p.gerar ? "sim" : "nao"}>
@@ -82,9 +87,9 @@ export function BlocoPagamento({ p, obrigatorio = true, compacto }: { p: Pagamen
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label="Conta de pagamento">
+            {veContas && <FormField label="Conta de pagamento">
               <SeletorCadastro entidade="contas-bancarias" valor={p.conta} vazio="Conta padrão" onChange={(v) => p.setConta(v)} aoConhecer={(c) => p.setCartao(diasDoCartao(c))} nome="contaBancariaId" />
-            </FormField>
+            </FormField>}
             <FormField label="Condição de pagamento" required={obrigatorio}>
               <Select value={String(p.condicao)} data-condicao-pagamento onChange={(e) => p.setCondicao(e.target.value === "AVISTA" ? "AVISTA" : Number(e.target.value))}>
                 {OPCOES_PARCELAMENTO.map((o) => <option key={o} value={o}>{rotuloParcelamento(o)}</option>)}

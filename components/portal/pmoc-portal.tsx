@@ -201,7 +201,7 @@ function CartaoPlano({ p, podePedir, local }: { p: PlanoPortal; podePedir: boole
                 {p.feitas.map((o) => (
                   <li key={o.id} className="text-sm text-ink flex flex-wrap items-center gap-x-2" data-os-feita={o.numero}>
                     <span>{o.numero}{o.data && <> · {dataBR(o.data)}</>}{o.local && <span className="text-ink-muted"> · {o.local}</span>}</span>
-                    {o.relatorio && <a href={linkDoRelatorioNoPortal(o.relatorio)} target="_blank" rel="noopener noreferrer" className="text-acento font-medium hover:underline inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" aria-hidden /> Relatório</a>}
+                    {o.relatorio && <a href={linkDoRelatorioNoPortal(o.relatorio)} target="_blank" rel="noopener noreferrer" className="text-acento font-medium hover:underline inline-flex items-center gap-1 max-md:min-h-[44px] max-md:px-2"><FileText className="w-3.5 h-3.5" aria-hidden /> Relatório</a>}
                   </li>
                 ))}
               </ul>

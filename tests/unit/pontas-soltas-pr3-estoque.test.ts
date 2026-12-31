@@ -67,7 +67,7 @@ vi.mock("@/lib/compras/cotacao-server", () => ({ cotacoesDoPedido: async () => (
 vi.mock("@/components/compras/cotacoes-pedido", () => ({ CotacoesPedido: () => null }));
 vi.mock("@/lib/compras/conciliacao-server", () => ({ marcarNfVista: async () => {}, sugestoesDaNota: async () => null, vinculosDaNota: async () => est.vinculos }));
 vi.mock("@/lib/compras/notas", () => ({ carregarNota: async () => est.nota, ErroNota: class extends Error {}, parcelasDoRascunho: () => null }));
-vi.mock("@/lib/estoque/custo", () => ({ custosMedios: async () => new Map() }));
+vi.mock("@/lib/estoque/custo", async (original) => ({ ...(await original<object>()), custosMedios: async () => new Map() }));
 vi.mock("@/lib/projetos/materiais-server", () => ({ obraDosItensDaNota: async () => [], obrasParaLigar: async () => [] }));
 vi.mock("@/lib/estoque/servidor", () => ({
   listarEstoque: async () => ({ itens: [], total: 0, pagina: 1, porPagina: 25, busca: "", contagemSituacao: { semEstoque: 0, abaixo: 0, negativo: 0 }, contagemAbas: { disponivel: 0, reservado: 0, esgotado: 0, todos: 0 }, abaPadrao: "disponivel", totais: { disponivel: 0, custo: null }, locais: [], local: null }),

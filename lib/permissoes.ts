@@ -294,9 +294,13 @@ export function montarPermissoes(parcial: Record<string, Acao[]>): Permissoes {
   return p;
 }
 
+/** A mesma ação com outro nome em um módulo: em Obras é Medições; no Financeiro, Faturamento de contratos (30/12/2026) */
+const ACAO_NO_MODULO: Record<string, string> = { "financeiro.medicoes": "Faturamento de contratos" };
+export const rotuloDaAcao = (modulo: string, acao: Acao): string => ACAO_NO_MODULO[`${modulo}.${acao}`] ?? ACOES_LABEL[acao];
+
 /** "Financeiro › Fiscal (NFS-e)": nome da permissão como aparece no cadastro de perfis. */
 export const rotuloPermissao = ([modulo, acao]: [string, Acao]) =>
-  `${MODULOS.find((m) => m.id === modulo)?.label ?? modulo} › ${ACOES_LABEL[acao]}`;
+  `${MODULOS.find((m) => m.id === modulo)?.label ?? modulo} › ${rotuloDaAcao(modulo, acao)}`;
 
 /**
  * Verifica permissão. Usuário com role ADMIN tem acesso total (administrador
@@ -451,6 +455,7 @@ const ROTA_MODULO: Record<string, string> = {
   colaboradores: "equipes",
   admissoes: "admissao",            // sem "visualizar": entra quem tem alguma ação (podeEntrarNoModulo)
   "documentacao-equipe": "documentos", // idem; a página exige "Documentos › Enviar ao cliente"
+  "documentos-em-lote": "documentos", // idem; a página exige "Documentos › Gerar"
   desempenho: "desempenho",
   veiculos: "veiculos",
   estoque: "estoque",
@@ -582,6 +587,12 @@ export function portaoBarra(pathname: string, permissoes: Permissoes | null | un
   const modulo = moduloDaRota(pathname);
   return !!modulo && pathname !== "/sem-permissao" && !podeEntrarNoModulo(permissoes, modulo, role);
 }
+
+/**
+ * O portão decide este endereço? Onde a própria página confere a permissão, ela já leu o acesso de agora: a recusa dela
+ * vale, e /sem-permissao não devolve a pessoa (devolver faria a tela ir e voltar sem parar).
+ */
+export const portaoDecide = (pathname: string): boolean => !configuracoesSeGuarda(pathname) && !!moduloDaRota(pathname);
 
 /**
  * Para onde o middleware manda quem o portão barrou: /sem-permissao com o endereço pedido em `de`.

@@ -664,8 +664,9 @@ function Formulario({
   const comPavimento = useMemo(() => repartirPorPavimento({ pavimentos: descontosPavimento, geral: desconto ?? { valor: 0, tipo: "VALOR" } }, itensDoCalculo.servicos, itensDoCalculo.produtos), [descontosPavimento, desconto, itensDoCalculo]);
   const descontos = comPavimento.gravar ? comPavimento.colunas : desconto ? repartirDesconto(desconto, subtotalServicos, subtotalProdutos) : descontoGravado;
   const destinoAtual = useRef<{ pavimento: string | null; ambiente: string | null } | null>(null);
+  const pavimentosAtuais = useRef<string[]>([]);
   const noDestino = (l: ItemTabela): ItemTabela => ({ ...l, ...destinoAtual.current });
-  const descontosDosPavimentos = useMemo(() => ({ destinoAtual, lista: descontosPavimento, partes: comPavimento.partes, onChange: (l: DescontoDoPavimento[]) => {
+  const descontosDosPavimentos = useMemo(() => ({ destinoAtual, pavimentosAtuais, lista: descontosPavimento, partes: comPavimento.partes, onChange: (l: DescontoDoPavimento[]) => {
     setDescontosPavimento(l);
     // Registro antigo com um desconto em cada lista: ao usar o do pavimento, os dois viram um só, com a mesma soma
     if (!desconto) setDesconto({ valor: round2(calcularOrcamento({ ...itensDoCalculo, ...descontoGravado }).descontoTotal), tipo: "VALOR" });
@@ -790,12 +791,15 @@ function Formulario({
 
   // Medir ambiente (24/12): o aparelho, a instalação com os metros medidos e a tubulação entram como linhas comuns
   const [fotosMedidas, setFotosMedidas] = useState<FotoDoAmbiente[]>([]);
-  function adicionarAmbiente({ aparelho, instalacao, tubulacao, medida }: AmbienteMedido) {
+  function adicionarAmbiente({ aparelho, instalacao, tubulacao, medida }: AmbienteMedido, pavimento: string | null) {
+    // Com pavimento, o ambiente medido é o grupo das linhas dele, com subtotal: o nome não se repete em cada uma
+    const grupo = pavimento ? { pavimento, ambiente: medida.ambiente } : pavimentosAtuais.current.length ? { pavimento: null, ambiente: null } : null;
+    const nome = pavimento ? null : medida.ambiente;
     const linha = (c: CatalogoItem, quantidade: number, observacao: string | null): ItemTabela => {
       const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
       const l: ItemTabela = { id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, observacao };
       const t = tabelaPreco?.itens[c.id];
-      return noDestino(t ? aplicarTabelaAoItem(l, t, podeAlterarPrecoTabela) : l);
+      return { ...(t ? aplicarTabelaAoItem(l, t, podeAlterarPrecoTabela) : l), ...grupo };
     };
     const texto = textoDaMedida(medida);
     const semVazias = (l: ItemTabela[]) => l.filter((x) => x.descricao.trim() || x.valorUnitario || x.catalogoId);
@@ -805,8 +809,8 @@ function Formulario({
       void materializarServico(l, instalacao);
     }
     const novos = [
-      ...(aparelho ? [linha(aparelho, medida.aparelhos, instalacao ? medida.ambiente : texto)] : []),
-      ...(tubulacao ? [linha(tubulacao.item, tubulacao.metros, medida.ambiente)] : []),
+      ...(aparelho ? [linha(aparelho, medida.aparelhos, instalacao ? nome : texto)] : []),
+      ...(tubulacao ? [linha(tubulacao.item, tubulacao.metros, nome)] : []),
     ];
     if (novos.length) setProdutos((prev) => [...semVazias(prev), ...novos]);
   }
@@ -1438,7 +1442,8 @@ function Formulario({
         />
         {modoVenda === "ORCAMENTO" && (
           <div className="mb-3 flex justify-end" data-faixa-medir>
-            <MedirAmbiente servicos={doCliente(catalogoServicos)} produtos={doCliente(catalogoProdutos)} fotos={fotosMedidas} onFotos={setFotosMedidas} onAdicionar={adicionarAmbiente} />
+            <MedirAmbiente servicos={doCliente(catalogoServicos)} produtos={doCliente(catalogoProdutos)} fotos={fotosMedidas} onFotos={setFotosMedidas} onAdicionar={adicionarAmbiente}
+              pavimentos={() => ({ lista: pavimentosAtuais.current, atual: destinoAtual.current?.pavimento ?? null, ambiente: destinoAtual.current?.ambiente ?? null })} />
           </div>
         )}
         <DescontosDosPavimentosProvider value={descontosDosPavimentos}>

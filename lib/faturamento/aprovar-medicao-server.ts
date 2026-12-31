@@ -55,7 +55,7 @@ export async function aprovarMedicao(medicaoId: string, assinatura?: Assinatura)
   } catch (e) {
     // O índice único da competência (P2002) numa corrida: o mesmo motivo, com a mensagem de sempre
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      throw new ErroCobrancaMedicao("A conta a receber desta medição não foi criada: a competência do contrato já tem conta. Nada foi aprovado.");
+      throw new ErroCobrancaMedicao("A conta a receber desta fatura não foi criada: a competência do contrato já tem conta. Nada foi aprovado.");
     }
     throw e;
   }

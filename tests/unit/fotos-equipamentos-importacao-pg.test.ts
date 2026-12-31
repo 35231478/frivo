@@ -225,4 +225,14 @@ describe.skipIf(!URL_PG)("importação de fotos dos equipamentos (PostgreSQL rea
     logar();
     expect((await importar(PLANILHA(), "previa")).status).toBe(403);
   });
+
+  it("app do colaborador: não importa nem baixa o modelo, mesmo com Editar equipamentos; o escritório segue", async () => {
+    const permissoes = montarPermissoes({ ordens: ["visualizar"], equipamentos: ["visualizar", "editar"] });
+    const { GET } = await import("@/app/api/importacao/fotos-equipamentos/modelo/route");
+    const modelo = async () => (await GET(new NextRequest("http://localhost/x"))).status;
+    logar(permissoes);
+    expect([(await importar(PLANILHA(), "previa")).status, await modelo()]).toEqual([200, 200]);
+    sessao.atual.user.role = "TECNICO";
+    expect([(await importar(PLANILHA(), "previa")).status, await modelo()]).toEqual([403, 403]);
+  });
 });

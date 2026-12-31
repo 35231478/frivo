@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Barcode, Ban, CheckCircle2, ChevronDown, Download, ExternalLink, Eye, FileText, Handshake, Loader2, Mail, MessageSquare,
+  Barcode, Ban, CheckCircle2, ChevronDown, Copy, Download, ExternalLink, Eye, FileText, Handshake, Loader2, Mail, MessageSquare,
   Paperclip, Pencil, Receipt, RefreshCw, RotateCcw, Split, StickyNote, Trash2, TrendingDown, Undo2, Unlink,
 } from "lucide-react";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
@@ -30,7 +30,7 @@ import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fecha
 import { AvisoBoletoProblema } from "@/components/financeiro/detalhe/aviso-boleto-problema";
 import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
 import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
-import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
+import { InformacoesDoLancamento, RateioDoLancamento, resumoDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { cn, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { contaDeFatura, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
@@ -67,6 +67,8 @@ export interface DetalheConta {
   centroCusto: { id?: string; nome: string; ativo: boolean } | null; contaBancaria: { nome: string; ativo: boolean } | null;
   rateio?: LinhaRateioView[];
   anexos?: AnexoReceberView[];
+  /** O recebimento conciliado com o extrato do banco: só a descrição e os anexos mudam */
+  baixaConciliadaId?: string | null;
   cliente: { id: string; nome: string; cpfCnpj: string | null };
   origem: OrigemConta;
   medicaoId?: string | null; orcamentoId?: string | null; contratoId?: string | null;
@@ -141,7 +143,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     valorPerda: d.valorPerda ?? d.perda?.valor ?? null,
     renegociacao: !!d.renegociacao, renegociadaEmNumero: d.renegociadaEm?.numero ?? null,
     rateio: temRateio(d.rateio) ? d.rateio! : null,
-    valorBruto: d.valorBruto ?? null, mesFechado: d.mesFechado ?? null,
+    valorBruto: d.valorBruto ?? null, mesFechado: d.mesFechado ?? null, baixaConciliadaId: d.baixaConciliadaId ?? null,
   };
 }
 
@@ -154,7 +156,7 @@ export function dadosDoLancamento(d: DetalheConta, podeEditar: boolean): DadosDo
     categoriaId: d.categoriaId ?? null, categoria: nomeDaCategoria(d),
     centroCustoId: d.centroCustoId ?? d.centroCusto?.id ?? null, centroCusto: d.centroCusto ? `${d.centroCusto.nome}${d.centroCusto.ativo ? "" : " (inativo)"}` : null,
     recorrente: !!(d.recorrente || d.recorrenciaNumero), vencimento: d.dataVencimento, parcela: numeroNoConjunto(d),
-    descricao: d.descricao, valor: d.valor, rateio: d.rateio ?? null, podeLapis: podeEditar && d.status !== "PARCELADO",
+    descricao: d.descricao, valor: d.valor, rateio: d.rateio ?? null, podeLapis: podeEditar && d.status !== "PARCELADO" && !d.baixaConciliadaId, soDescricao: podeEditar && !!d.baixaConciliadaId,
   };
 }
 
@@ -239,13 +241,14 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
   const listaCategorias = (categorias ?? (cad.itens as unknown as Categoria[]));
 
   // A linha da lista não traz a retenção na fonte (trava o valor no Editar) nem o mês fechado: vêm do detalhe
-  const conta: ContaAcoes | null = d ? (contaDaLista && contaDaLista.id === d.id ? { ...contaDaLista, valorBruto: d.valorBruto ?? null, centroCustoNome: d.centroCusto?.nome ?? null, mesFechado: d.mesFechado ?? null } : acoesDoDetalhe(d)) : null;
+  const conta: ContaAcoes | null = d ? (contaDaLista && contaDaLista.id === d.id ? { ...contaDaLista, valorBruto: d.valorBruto ?? null, centroCustoNome: d.centroCusto?.nome ?? null, mesFechado: d.mesFechado ?? null, baixaConciliadaId: d.baixaConciliadaId ?? null } : acoesDoDetalhe(d)) : null;
   const alterada = useCallback(() => { recarregar(); onAlterada?.(); }, [recarregar, onAlterada]);
   const controle = painel !== undefined && onAbrirPainel && onFecharPainel ? { atual: painel, abrir: onAbrirPainel, fechar: onFecharPainel } : undefined;
   const lancamento = d ? dadosDoLancamento(d, podeEditar) : null;
   const acoes = useAcoesContaReceber({
     conta: conta ?? CONTA_VAZIA, categorias: listaCategorias, onAlterada: alterada, onExcluida: () => { onFechar(); onAlterada?.(); }, painel: controle,
     blocosInformar: lancamento ? {
+      resumo: resumoDoLancamento(lancamento),
       antes: <InformacoesDoLancamento d={lancamento} categorias={listaCategorias as unknown as ItemCadastro[]} onGravado={() => { alterada(); router.refresh(); }} />,
       depois: <RateioDoLancamento d={lancamento} />,
     } : undefined,
@@ -340,13 +343,14 @@ function Rodape({ d, acoes, onFechar, onAbrirConta, abrirSecao }: {
                   <>
                     <p role="presentation" className="px-3 pt-2 pb-1 text-xs font-semibold text-acento" data-grupo-menu="parcela">Ações da parcela</p>
                     <ItemMenu icone={Paperclip} onClick={() => { f(); abrirSecao("anexos", true); }} id="adicionar-anexos">Adicionar anexos</ItemMenu>
-                    <ItemMenu icone={StickyNote} onClick={() => { f(); abrirSecao("observacoes", true); }} id="adicionar-observacao">Adicionar observação</ItemMenu>
+                    {!d.baixaConciliadaId && <ItemMenu icone={StickyNote} onClick={() => { f(); abrirSecao("observacoes", true); }} id="adicionar-observacao">Adicionar observação</ItemMenu>}
                   </>
                 )}
                 <p role="presentation" className="px-3 pt-3 pb-1 text-xs font-semibold text-acento" data-grupo-menu="outras">Outras ações</p>
                 <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(d.lancamentoId!); }} id="visualizar-lancamento">Visualizar lançamento</ItemMenu>
                 {/* O lançamento parcelado não se edita no Frivo (o servidor recusa: "edite as parcelas"); o que se edita é a parcela */}
                 {grava && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar-parcela">Editar parcela</ItemMenu>}
+                {grava && <ItemMenu icone={Copy} href={`/financeiro/contas-receber/nova?clonar=${d.id}`} onClick={f} id="clonar-lancamento">Clonar lançamento</ItemMenu>}
                 {grava && <ItemExcluir f={f} regras={regras} abrir={abrir} rotulo="Excluir" />}
               </>
             )}
@@ -388,7 +392,9 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
   useEffect(() => { setAbertas(new Set()); setEditandoObs(false); setGerindoAnexos(false); }, [d.id]);
 
   // O lápis: com as mesmas regras do Editar (o lançamento parcelado não se edita; o servidor confere as travas)
-  const podeLapis = podeEditar && d.status !== "PARCELADO";
+  const podeAnexar = podeEditar && d.status !== "PARCELADO";
+  // Conciliada com o extrato do banco: só a descrição e os anexos mudam (como no Extrato)
+  const podeLapis = podeAnexar && !d.baixaConciliadaId;
   async function gravar(campos: Record<string, unknown>, aviso: string): Promise<string | null> {
     try {
       const antes = { descricao: d.descricao, observacao: d.observacao ?? "", categoriaId: d.categoriaId, centroCustoId: d.centroCustoId };
@@ -433,7 +439,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
   const descricao = (
     <EditorInline rotulo="Descrição" dados={{ "data-campo-descricao": "" }} valor={d.descricao}
       aoAbrir={() => setDescRascunho(d.descricao)} podeSalvar={!!descRascunho.trim()}
-      onSalvar={podeLapis ? () => gravar({ descricao: descRascunho.trim() }, "Descrição alterada.") : undefined}
+      onSalvar={podeAnexar ? () => gravar({ descricao: descRascunho.trim() }, "Descrição alterada.") : undefined}
       campo={<Input value={descRascunho} onChange={(e) => setDescRascunho(e.target.value)} maxLength={500} aria-label="Descrição" autoFocus data-input-descricao />} />
   );
   const cliente = d.cliente.id ? <LinkSePode href={`/clientes/${d.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{d.cliente.nome}</LinkSePode> : d.cliente.nome;
@@ -524,7 +530,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
 
       <div ref={(el) => { refs.current.anexos = el; }}>
         <Recolhivel titulo="Anexos" aberto={abertas.has("anexos")} onAlternar={() => alternar("anexos")} dados={{ "data-secao": "anexos" }}
-          acao={podeLapis && !gerindoAnexos ? <button type="button" onClick={() => abrirSecao("anexos", true)} className={BOTAO_SECAO} data-inserir-anexos>Inserir anexos</button> : undefined}>
+          acao={podeAnexar && !gerindoAnexos ? <button type="button" onClick={() => abrirSecao("anexos", true)} className={BOTAO_SECAO} data-inserir-anexos>Inserir anexos</button> : undefined}>
           {gerindoAnexos ? (
             <div className="space-y-3" data-gerir-anexos>
               <AnexosDaConta contaId={d.id} />
@@ -683,6 +689,10 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
       {itens}
     </MenuAcoes>
   );
+  // A parcela tem o Clonar nas Outras ações do rodapé; a conta avulsa, aqui (como no detalhe da despesa)
+  const clonar = (f: () => void) => !(d.lancamentoId && (d.parcelaTotal ?? 0) > 1) && (
+    <ItemMenu icone={Copy} href={`/financeiro/contas-receber/nova?clonar=${d.id}`} onClick={f} id="clonar-lancamento">Clonar lançamento</ItemMenu>
+  );
   const linhas: LinhaMovimento[] = [];
 
   // O lançamento parcelado: uma linha por parcela (o dinheiro e as ações estão nelas)
@@ -718,6 +728,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
           {temBoleto && <ItemMenu icone={FileText} onClick={() => { f(); abrir("boletoEmitido"); }} id="acessar-cobranca">Acessar cobrança</ItemMenu>}
           <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar", { recebimentoId: r.id }); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>
           <ItemMenu icone={Receipt} href={hrefRecibo(d.id)} novaAba desabilitado={!!regras.naoRecibo} motivo={regras.naoRecibo} id="recibo">Emitir recibo</ItemMenu>
+          {d.status === "RECEBIDO" && clonar(f)}
         </>
       )),
     });
@@ -763,6 +774,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
             <ItemMenu icone={Unlink} onClick={() => { f(); abrir("desfazerReneg"); }} desabilitado={!regras.podePerdas} motivo={regras.podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao">Desfazer renegociação</ItemMenu>
           )}
           <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!regras.naoCancelar} motivo={regras.naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
+          {clonar(f)}
           <ItemExcluir f={f} regras={regras} abrir={abrir} rotulo="Excluir" />
         </>
       )),

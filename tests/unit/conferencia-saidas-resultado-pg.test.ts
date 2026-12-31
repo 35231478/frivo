@@ -373,6 +373,23 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
       }
       expect((await dadosFaturamento(e, HOJE[e])).meses.slice(9).map((m) => m.valor), "gráfico").toEqual(x.vendasBruto);
       expect((await ia(e, "resumo_financeiro")).faturadoMes, "IA").toBe(x.vendas[2]);
+      expect((await ia(e, "resumo_financeiro")).vendasMes, "IA, vendas").toBe(x.vendasBruto[2]);
+    });
+
+    it("a mensalidade prevista do mês está nas vendas do gráfico e da IA, e fica fora do faturado", async () => {
+      const { dadosFaturamento } = await import("@/lib/dashboard/visao-geral-server");
+      const dia = new Date("2026-12-10T00:00:00.000Z");
+      const { clienteId } = await prisma.contaReceber.findFirstOrThrow({ where: { empresaId: e, clienteId: { not: null } }, select: { clienteId: true } });
+      const contrato = await prisma.contrato.create({ data: { empresaId: e, clienteId, numero: `CT-PREV-${e}`, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 111.11, dataInicio: new Date("2026-12-01T00:00:00.000Z"), dataFim: new Date("2027-11-30T00:00:00.000Z") } });
+      const conta = await prisma.contaReceber.create({ data: { empresaId: e, clienteId, contratoId: contrato.id, refAno: 2026, refMes: 12, numero: `CR-PREV-${e}`, descricao: "Mensalidade prevista", valor: 111.11, status: "PREVISTO", dataCompetencia: dia, dataVencimento: dia } });
+      try {
+        const r = await ia(e, "resumo_financeiro");
+        expect([r.vendasMes, r.faturadoMes]).toEqual([r2(x.vendasBruto[2] + 111.11), x.vendas[2]]);
+        expect((await dadosFaturamento(e, HOJE[e])).meses[11].valor).toBe(r.vendasMes);
+      } finally {
+        await prisma.contaReceber.delete({ where: { id: conta.id } });
+        await prisma.contrato.delete({ where: { id: contrato.id } });
+      }
     });
 
     it("Visão geral: o fluxo dos dias em volta de hoje fecha com o fluxo diário", async () => {

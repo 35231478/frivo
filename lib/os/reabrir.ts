@@ -12,6 +12,7 @@
  * Regras puras (tela, rota e testes usam as mesmas). O servidor está em lib/os/reabrir-server.ts.
  */
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 export const MOTIVO_REABRIR_MIN = 10;
 export const MOTIVO_REABRIR_MAX = 500;
@@ -100,11 +101,11 @@ export function impedimentosDaReabertura(f: FatosReabrir): ImpedimentoReabrir[] 
     });
   }
   if (f.fatura) {
-    const nome = f.fatura.avulsa ? `na fatura ${f.fatura.numero}` : `na medição ${f.fatura.numero}`;
+    const nome = `na fatura ${numeroFatura(f.fatura.numero)}`;
     r.push({
       codigo: "FATURADA",
       mensagem: `A OS já está ${nome}.`,
-      onde: f.fatura.avulsa ? "Cancele a fatura ou tire a OS dela antes de reabrir." : "Cancele a medição ou tire a OS dela (Financeiro › Medições) antes de reabrir.",
+      onde: "Cancele a fatura ou tire a OS dela antes de reabrir.",
       href: f.fatura.avulsa ? `/financeiro/faturas/${f.fatura.id}` : "/financeiro/medicoes",
     });
   }
@@ -113,7 +114,7 @@ export function impedimentosDaReabertura(f: FatosReabrir): ImpedimentoReabrir[] 
     r.push({
       codigo: "COMISSAO",
       mensagem: `Já há comissão liberada por esta OS (${reais(f.comissaoLiberada.valor)}${quem}).`,
-      onde: "Reabrir mexeria em comissão já liberada. Fale com quem faz o fechamento (Desempenho › Fechamento).",
+      onde: "Reabrir alteraria comissão já liberada. Fale com quem faz o fechamento (Desempenho › Fechamento).",
       href: "/desempenho/fechamento",
     });
   }

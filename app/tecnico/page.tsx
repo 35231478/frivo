@@ -12,10 +12,12 @@ import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import { scriptDoDia } from "@/lib/tecnico/dia-adiantado";
+import { GuardarInstalacao } from "@/components/pwa/guardar-instalacao";
 import { AppTecnico } from "@/components/tecnico/app-tecnico";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
 import { AppDesligado } from "@/components/tecnico/app-desligado";
 import { resumoPorteiro } from "@/lib/checklist-diario/servidor";
+import { contarDocumentosNoApp } from "@/lib/documentos/documentos-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { situacaoPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso-server";
@@ -62,7 +64,7 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
   // O dono que atende em campo: o app tem a volta para o escritório, a cobrança da OS e a ficha dele para corrigir
   const noEscritorio = !ehTecnicoPuro(u.role, u.permissoes);
   const editaFicha = noEscritorio && !!tecnico && pode(u.permissoes, "equipes", "gerenciar", u.role);
-  const [porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro, comIa] = await Promise.all([
+  const [porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro, comIa, documentos] = await Promise.all([
     pode(u.permissoes, "veiculos", "checklist", u.role) ? resumoPorteiro(u.empresaId, tecnico?.id).catch(() => null) : null,
     temModulo(u.empresaId, "qrcodes"),
     // Perfil do app: o que a empresa não usa (Loja de Módulos) não aparece
@@ -84,6 +86,8 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
       : null,
     noEscritorio ? temModulo(u.empresaId, "financeiro") : false,
     temModulo(u.empresaId, "frivoIa"),
+    // Documentos enviados para a própria pessoa assinar: sem nenhum, a linha do Perfil não existe
+    tecnico ? contarDocumentosNoApp(u.empresaId, tecnico.id).catch(() => null) : null,
   ]);
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
   const avatar = db?.avatar || colaborador?.avatar || null;
@@ -95,6 +99,7 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
     <AuthSessionProvider session={session}>
       {/* O Meu dia pedido já com a página, sem esperar o JavaScript. Só o pedido: nenhuma OS vai no HTML guardado no aparelho */}
       <script dangerouslySetInnerHTML={{ __html: scriptDoDia(u.id) }} />
+      <GuardarInstalacao />
       {/* Fora do layout do painel: as permissões da tela (ex.: "concluir sem equipamento") vêm daqui */}
       <PermissoesProvider role={u.role} permissoes={u.permissoes}>
         {/* Como no painel: o cookie (que o portão do middleware lê) acompanha o acesso do cadastro, e o app recarrega os
@@ -111,7 +116,7 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
             id: u.id, nome: u.name ?? "", email: u.email ?? "", empresaNome: u.empresaNome ?? "",
             podeGravar: pode(u.permissoes, "ordens", "editar", u.role) || pode(u.permissoes, "ordens", "concluir", u.role),
             assinaturaPendente: u.assinaturaBloqueada === true,
-            avatar, desempenho: noDesempenho, qrcodes, conversa, estoque, perguntar: comIa && !!tecnico,
+            avatar, documentos, desempenho: noDesempenho, qrcodes, conversa, estoque, perguntar: comIa && !!tecnico,
             // P-05: o cadastro em campo é de quem tem Equipamentos › Criar (sem ela, some do app)
             podeCadastrarEquipamento: permEquip.criar,
             escritorio: noEscritorio

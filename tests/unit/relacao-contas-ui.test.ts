@@ -220,6 +220,7 @@ describe("a engrenagem de cada nível", () => {
     await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect($("[data-painel-chip=nivel-0]")).toBeNull();
     await clicar($("[data-engrenagem-nivel='0']"));
+    $("[data-engrenagem-nivel='0']")!.getBoundingClientRect = () => ({ top: -80, bottom: -60, left: 0, right: 20 }) as DOMRect;
     await act(async () => { $("[data-tabela-relacao]")!.dispatchEvent(new Event("scroll")); });
     expect($("[data-painel-chip=nivel-0]")).toBeNull();
     expect(nav.push).not.toHaveBeenCalled();

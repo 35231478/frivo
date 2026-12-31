@@ -8,6 +8,7 @@
  */
 import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { prisma } from "@/lib/prisma";
+import { baixaConciliadaDaConta } from "@/lib/financeiro/conciliacao-guarda";
 import type { SituacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento";
 import { exigeAprovacao, situacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
@@ -15,13 +16,14 @@ import { anexosDoDetalhePagar } from "@/lib/financeiro/anexos-pagar-server";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { textoFrequencia, rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
-import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { contaSugeridaNaBaixa } from "@/lib/financeiro/conta-padrao";
 import { podeVerDadosPagamento, resumoDestino, type DestinoPagamento } from "@/lib/reembolso/pagamento";
 import { origemPagarDaConta, type OrigemPagar } from "@/lib/financeiro/lista-pagar";
 import type { AnexoReceberView } from "@/lib/financeiro/anexos-receber";
 import { rateioNoValor, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import type { Permissoes } from "@/lib/permissoes";
 import { idsDasContasDeVeiculo } from "@/lib/veiculos/despesas-server";
+import { contasDeFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -61,6 +63,8 @@ export interface DetalhePagar {
     id: string; valor: number; jurosMulta: number; multa: number; desconto: number; data: string; formaPagamento: string | null; conta: string | null; observacao: string | null;
     temComprovante: boolean; usuario: string | null; estornadoEm: string | null; motivoEstorno: string | null; estornadoPor: string | null;
   }[];
+  /** O pagamento conciliado com o extrato do banco: o Editar só muda a descrição e os anexos */
+  baixaConciliadaId?: string | null;
   eventos: { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuario: string | null }[];
   /** Por que não se edita (paga, cancelada); null = edita */
   naoEditar: string | null;
@@ -115,7 +119,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
     : (c.parcelaTotal ?? 0) > 1 && c.notaCompraId ? { notaCompraId: c.notaCompraId }
     : (c.parcelaTotal ?? 0) > 1 && c.recebimentoCompraId ? { recebimentoCompraId: c.recebimentoCompraId } : null;
 
-  const [anexos, irmas, repeticao, contaPadraoId, comComprovante, contasVeiculo] = await Promise.all([
+  const [anexos, irmas, repeticao, contaPadraoId, comComprovante, contasVeiculo, baixaConciliadaId] = await Promise.all([
     anexosDoDetalhePagar(empresaId, c.id, c.lancamentoId),
     ondeIrmas
       ? prisma.contaPagar.findMany({
@@ -124,11 +128,14 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
         })
       : Promise.resolve([]),
     c.parcelaNumero ? Promise.resolve(new Map<string, { numero: number; total: number | null }>()) : numerosDaRepeticao(empresaId, [c]),
-    contaPadraoDaEmpresa(empresaId),
+    contaSugeridaNaBaixa(empresaId),
     prisma.pagamentoContaPagar.findMany({ where: { contaPagarId: c.id, comprovante: { not: null } }, select: { id: true } }),
     // O documento ou a manutenção do veículo guarda o id da conta (sem FK): a origem "Despesa de veículo"
     idsDasContasDeVeiculo(empresaId, { in: [c.id] }),
+    baixaConciliadaDaConta(prisma, empresaId, "pagar", c.id),
   ]);
+  // Parcela de folha no mesmo lançamento: sem a permissão, nem o valor dela nem o anexo do lançamento
+  const deFolha = semFolhaPara(quem) ? await contasDeFolha(empresaId, [...irmas.map((p) => p.id), ...(c.lancamentoId ? [c.lancamentoId] : [])]) : new Set<string>();
   // "Tipo de despesa": a origem da conta, pelas mesmas regras da coluna Origem e do filtro (lib/financeiro/lista-pagar)
   const origem = origemPagarDaConta({
     ...c, deVeiculo: contasVeiculo.length > 0, deComissao: c._count.fechamentoLinhas > 0,
@@ -176,7 +183,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
       categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome,
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
     })), Number(c.valorTotal)),
-    anexos,
+    anexos: c.lancamentoId && deFolha.has(c.lancamentoId) ? anexos.filter((a) => !a.doLancamento) : anexos,
     projeto: c.projeto, notaCompra: c.notaCompra, pedidoCompra: c.pedidoCompra,
     recorrencia: c.recorrencia ? {
       id: c.recorrencia.id, situacao: c.recorrencia.situacao,
@@ -186,7 +193,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
     parcelaNumero: c.parcelaNumero ?? rep?.numero ?? null,
     parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : rep?.total ?? null,
     lancamentoId: c.lancamentoId,
-    parcelas: irmas.map((p) => ({
+    parcelas: irmas.filter((p) => !deFolha.has(p.id)).map((p) => ({
       id: p.id, numero: p.numero, valorTotal: Number(p.valorTotal), saldo: Number(p.saldoRestante), status: p.status,
       dataVencimento: iso(p.dataVencimento), parcelaNumero: p.parcelaNumero, parcelaTotal: p.parcelaTotal, agendadoEm: iso(p.agendadoEm),
     })),
@@ -199,6 +206,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
     })),
     eventos,
     naoEditar: motivoNaoEditarContaPagar(c),
+    baixaConciliadaId,
     contaPadraoId,
   };
 }

@@ -28,6 +28,8 @@ import { posicaoDaRolagem, rolarAte } from "@/components/tecnico/rolagem";
 
 export interface UsuarioApp {
   id: string; nome: string; email: string; empresaNome: string; podeGravar: boolean;
+  /** Documentos enviados para a própria pessoa assinar. null = nenhum */
+  documentos?: { paraAssinar: number } | null;
   /** Assinatura do Frivo em atraso: a OS já iniciada segue até o fim; OS nova não começa (lib/tecnico/assinatura-pendente) */
   assinaturaPendente?: boolean;
   /** Foto de perfil (Meus dados › Foto de perfil; sem ela, a do cadastro do colaborador). Sem foto: iniciais */
@@ -214,7 +216,7 @@ export type Vista =
 /** As telas que abrem de uma linha do Perfil (cada uma com o voltar no alto) */
 /** localizacao (T1, item 3): o detalhe da localização compartilhada, que antes era o modal da faixa do topo */
 /** A13: "acesso" = Perfil › Primeiro acesso (a situação de cada item do guia) */
-export const SECOES_PERFIL = ["comissoes", "pagamento", "dados", "assinatura", "avisos", "rota", "sincronizacao", "localizacao", "acesso"] as const;
+export const SECOES_PERFIL = ["comissoes", "pagamento", "dados", "assinatura", "documentos", "avisos", "rota", "sincronizacao", "localizacao", "acesso"] as const;
 export type SecaoPerfil = (typeof SECOES_PERFIL)[number];
 
 export function lerVista(search: string): Vista {

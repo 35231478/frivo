@@ -4,6 +4,8 @@ import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { LinkPeriodo as Link } from "@/components/calendario/link-periodo";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { Dica } from "@/components/ui/dica";
 import { cn, formatarData } from "@/lib/utils";
 import { AtualizarCalendario } from "@/components/calendario/atualizar-calendario";
@@ -76,7 +78,12 @@ export default async function CalendarioPage({
 
   // A visita em curso que atravessou a meia-noite também aparece em hoje, até concluir ou pausar (lib/os/em-curso-server)
   const chaveHoje = chaveDiaBR(hoje);
-  const emCurso = new Set(chavesGrid.has(chaveHoje) ? await idsEmCursoDeOutroDia(empresaId, hoje) : []);
+  // A versão é lida ANTES das OS: o que mudar no meio da leitura aparece na próxima pergunta (lib/calendario/versao-server)
+  const [idsEmCurso, versao] = await Promise.all([
+    chavesGrid.has(chaveHoje) ? idsEmCursoDeOutroDia(empresaId, hoje) : [],
+    versaoDaAgenda(empresaId, { gte: periodo.gte, lt: new Date(periodo.lte.getTime() + 1) }),
+  ]);
+  const emCurso = new Set(idsEmCurso);
   const visitasDoPeriodo = emCurso.size ? { OR: [{ dataAgendada: periodo }, { id: { in: [...emCurso] } }] } : { dataAgendada: periodo };
 
   // Carrega TODAS as OS do período. Os filtros do painel são aplicados no cliente
@@ -109,10 +116,9 @@ export default async function CalendarioPage({
   // O cliente e o local já escolhidos no filtro, quando não têm OS no período (o seletor continua mostrando o nome)
   const clienteFiltro = sp.clienteId ?? "", unidadeFiltro = sp.unidadeId ?? "";
   // CAL-02: tudo numa rodada só (a caixa do WhatsApp também); clientes e locais dos filtros saem das OS do período
-  // A versão é lida ANTES das OS: o que mudar no meio da leitura aparece na próxima pergunta (lib/calendario/versao-server)
-  const versao = await versaoDaAgenda(empresaId, { gte: periodo.gte, lt: new Date(periodo.lte.getTime() + 1) });
   const [ordens, tecnicos, tiposOs, filtradosFora, solicitacoesPendentes, whatsappAbertas] = await Promise.all([
-    prisma.ordemServico.findMany({
+    // As OS e o que o cartão mostra saem juntos (lib/ler-por-partes): em fila eram doze idas ao banco
+    lerPorPartes({
       where: comEscopo(where, filtroOrdens(session.user)), // COM-1: "Ver só os próprios"
       select: {
         id: true, numero: true, chamadoNumero: true, status: true, prioridade: true, origem: true, previsaoConclusao: true, prazoExecucao: true,
@@ -137,12 +143,12 @@ export default async function CalendarioPage({
             // Os toques "A caminho"/"Cheguei" de HOJE (e o "Cheguei" de ontem, da visita que atravessou a meia-noite): o cartão de hoje fica "Em deslocamento" (lib/os/estado-atividade)
             avisosCliente: { where: whereToquesDaVisita(hoje), select: { evento: true, registradoEm: true } },
           },
-          orderBy: { dataAgendada: "asc" },
+          orderBy: [{ dataAgendada: "asc" }, { id: "asc" }],
         },
       },
-      orderBy: { previsaoConclusao: "asc" },
+      orderBy: [{ previsaoConclusao: "asc" }, { id: "asc" }],
       // Sem limite: um corte aqui fazia OS sumirem do calendário em meses cheios
-    }),
+    } satisfies Prisma.OrdemServicoFindManyArgs, (a) => prisma.ordemServico.findMany(a), 4),
     prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     // CAL-03: o cadastro dos tipos vai junto (Nova OS e Aceitar não buscam de novo)
     prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, descricao: true, cor: true }, orderBy: { nome: "asc" } }),

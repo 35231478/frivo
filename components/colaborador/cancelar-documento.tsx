@@ -19,7 +19,7 @@ import type { EmitidoDaTela } from "@/components/colaborador/gerar-documento";
 export function CancelarDocumento({
   emitido, onFechar, onCancelado,
 }: {
-  emitido: EmitidoDaTela | null;
+  emitido: Pick<EmitidoDaTela, "id" | "titulo"> | null;
   onFechar: () => void;
   onCancelado: (emitido: EmitidoDaTela) => void;
 }) {

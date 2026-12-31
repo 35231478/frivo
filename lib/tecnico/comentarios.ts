@@ -47,7 +47,7 @@ export const comentarioSchema = z.object({
   .refine((d) => !!d.texto || !!d.foto, { message: MSG_MENSAGEM_VAZIA, path: ["texto"] })
   .refine((d) => !d.foto === !d.miniatura, { message: "A foto vai com a miniatura.", path: ["miniatura"] })
   .refine((d) => !!d.foto || (d.equipamentoId === undefined && d.qr === undefined), { message: "Equipamento só vale para foto.", path: ["equipamentoId"] })
-  .refine((d) => !d.paraUsuarioId || d.canal === "ENCARREGADO", { message: "Destinatário só na conversa do encarregado.", path: ["paraUsuarioId"] })
+  .refine((d) => !d.paraUsuarioId || d.canal === "ENCARREGADO", { message: "Destinatário só na conversa com o líder da equipe.", path: ["paraUsuarioId"] })
   .refine((d) => !d.setorId === (d.canal !== "SETOR"), { message: "A conversa de setor vai com o setor.", path: ["setorId"] });
 export type DadosComentario = z.infer<typeof comentarioSchema>;
 
@@ -62,7 +62,7 @@ export interface CitacaoTela {
 
 /** Como o comentário aparece no app e no escritório (sem nada além de quem, quando e o texto). */
 /** CHAT-2: depois do nome no balão, na conversa do encarregado: o líder escreveu ou o técnico escreveu para ele */
-export const NOME_PAPEL = { encarregado: "encarregado", tecnico: "para o encarregado" } as const;
+export const NOME_PAPEL = { encarregado: "líder da equipe", tecnico: "para o líder da equipe" } as const;
 /** O mesmo papel na lista de comentários da OS, que ainda separa as partes com "·" */
 export const ROTULO_PAPEL = { encarregado: ` · ${NOME_PAPEL.encarregado}`, tecnico: ` · ${NOME_PAPEL.tecnico}` } as const;
 

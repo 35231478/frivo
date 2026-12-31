@@ -21,12 +21,15 @@
 import { cnpjValido, cpfValido, digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
 import { codigosPadraoNacional, pendenciasServicoNfse, servicoPlugNotas, type ServicoFiscal } from "@/lib/nfse/servico";
-import { ehCodigoIbge, LABEL_AMBIENTE, separarLogradouro, type Ambiente } from "@/lib/nfse/regras";
+import { ehCodigoIbge, LABEL_AMBIENTE, separarLogradouro, type Ambiente, type Regime } from "@/lib/nfse/regras";
 import { rotuloDaOs } from "@/lib/os/aceite";
 import { retencaoPlugNotas, retencoesPorItem, somarRetencoes, type RetencaoNota } from "@/lib/nfse/retencoes-nota";
+import { hrefNbsPorItem, nbsNaNota, pendenciaNbs, type EnvioNbs } from "@/lib/nfse/nbs";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { classificacaoDoServico, pendenciasClassificacao, type ClassificacaoIbsCbs } from "@/lib/nfse/classificacao-ibscbs";
-import { hrefIbsCbsPadrao, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { atividadeForaDoItem, ehAtividadeSn, pedeDadosIbsCbs, pendenciasIbsCbs as faltaNaEmpresa, type DadosIbsCbs, type SimplesNaNota } from "@/lib/nfse/ibscbs";
+import { hrefDadosIbsCbs, hrefIbsCbsPadrao, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 /* ───────── Status ───────── */
 export const STATUS_NOTA = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", "CANCELADO", "INTERROMPIDO"] as const;
@@ -143,10 +146,10 @@ export interface MedicaoEmissao {
 
 export function pendenciasMedicao(m: MedicaoEmissao, rotuloStatus: string): Pendencia[] {
   const link = `/financeiro/faturas/${m.id}`;
-  if (m.status === "CANCELADA") return [{ area: "medicao", texto: `A medição ${m.numero} está cancelada.`, link, rotuloLink: "Abrir a medição" }];
-  if (m.nfManual) return [{ area: "medicao", texto: `A medição ${m.numero} já tem NF registrada à mão (nº ${m.nfManual}): não emitimos outra.`, link, rotuloLink: "Abrir a medição" }];
+  if (m.status === "CANCELADA") return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} está cancelada.`, link, rotuloLink: "Abrir a fatura" }];
+  if (m.nfManual) return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} já tem NF registrada à mão (nº ${m.nfManual}): não emitimos outra.`, link, rotuloLink: "Abrir a fatura" }];
   if (!(STATUS_MEDICAO_EMITE as readonly string[]).includes(m.status)) {
-    return [{ area: "medicao", texto: `A medição ${m.numero} precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “${rotuloStatus}”.`, link, rotuloLink: "Abrir a medição" }];
+    return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “${rotuloStatus}”.`, link, rotuloLink: "Abrir a fatura" }];
   }
   return [];
 }
@@ -219,6 +222,8 @@ export interface OpcoesNota {
   retencoes?: Pick<Detalhamento, "linhas"> | null;
   /** Reforma tributária: a classificação do IBS/CBS padrão da empresa (Dados fiscais), para o serviço sem a sua */
   ibscbsPadrao?: { ibscbsClassTribPadrao?: string | null; ibscbsIndOpPadrao?: string | null } | null;
+  /** O envio da NBS ligado (lib/nfse/nbs-server › envioNbs); null/ausente = desligado, e a nota não muda */
+  nbs?: EnvioNbs | null;
 }
 
 /** Pendências dos itens de serviço que ainda vão para nota: serviço do catálogo e os dados fiscais dele */
@@ -311,7 +316,7 @@ export function discriminacaoPadrao(g: Pick<GrupoNota, "itens">, ctx: ContextoDi
       ? `${item.descricao.trim()} — ${String(q).replace(".", ",")} x ${reais(unit)} = ${reais(item.valorTotal)}`
       : `${item.descricao.trim()} — ${reais(item.valorTotal)}`;
   });
-  const ref = [ctx.referencia ?? `Medição ${ctx.medicaoNumero}`, ...(ctx.osNumeros?.length ? [listaDeOs(ctx.osNumeros)] : [])].join(" · ");
+  const ref = [ctx.referencia ?? `Fatura nº ${numeroFatura(ctx.medicaoNumero)}`, ...(ctx.osNumeros?.length ? [listaDeOs(ctx.osNumeros)] : [])].join(" · ");
   const obs = ctx.observacao?.replace(/\s+/g, " ").trim();
   // 17/12, item 2: o local da prestação vai na nota como informação (não muda onde o ISS é devido)
   const locais = locaisDoGrupo(g);
@@ -347,8 +352,10 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
     const noLocal = incidencia?.tipo === "LOCAL" ? [`incidencia:${incidencia.chave}`] : [];
     // Reforma tributária: uma classificação do IBS/CBS por nota (a DPS do Padrão Nacional tem um serviço só). Sem
     // classificação a chave é a de sempre (as notas já gravadas guardam a chave do grupo)
-    const ibscbs = classificacaoDoServico(item.servico, o.ibscbsPadrao);
-    const classificacao = ibscbs ? [`ibscbs:${ibscbs.classTrib}:${ibscbs.indOp ?? ""}`] : [];
+    const doServico = classificacaoDoServico(item.servico, o.ibscbsPadrao);
+    // A NBS vai com o grupo do IBS/CBS (E0322) e a DPS tem um serviço só: uma NBS por nota. Envio desligado: nada muda
+    const ibscbs = doServico && o.nbs ? { ...doServico, nbs: nbsNaNota(item.servico, o.nbs) } : doServico;
+    const classificacao = ibscbs ? [`ibscbs:${ibscbs.classTrib}:${ibscbs.indOp ?? ""}`, ...(ibscbs.nbs ? [`nbs:${ibscbs.nbs.codigo ?? ""}`] : [])] : [];
     const retem = mistas.map((l) => ({ rotulo: l.rotulo, aliquota: l.porItem![idx]?.aliquota ?? null }));
     const retencao = mistas.length ? [`retencao:${retem.map((r) => r.aliquota ?? "").join(":")}`] : [];
     const chave = JSON.stringify([base.codigoTributacao, base.codigo, base.cnae ?? null, base.iss.tipoTributacao, base.iss.exigibilidade, Number(base.iss.aliquota), base.iss.retido, ...(municipio ? [municipio] : []), ...noLocal, ...classificacao, ...retencao]);
@@ -394,12 +401,42 @@ export function pendenciasNotas(grupos: readonly Pick<GrupoNota, "chave" | "rotu
 /**
  * Reforma tributária: o que falta na classificação do IBS/CBS de cada nota que vai pelo Padrão Nacional (só lá ela é
  * enviada). Hoje: CST com tributação a declarar sem o indicador da operação (cIndOp, regra E0860 da NT 009). O link
- * leva aonde a classificação foi definida: o serviço ou o padrão da empresa.
+ * leva aonde a classificação foi definida: o serviço ou o padrão da empresa. Com o envio da NBS ligado, também a NBS que
+ * falta (E0322) ou que não está na tabela oficial (E0316).
  */
 export function pendenciasIbsCbs(grupos: readonly Pick<GrupoNota, "chave" | "rotulo" | "ibscbs">[]): Pendencia[] {
-  return grupos.flatMap((g) => pendenciasClassificacao(g.ibscbs).map((falta) => g.ibscbs!.origem === "servico"
+  const daNbs = grupos.flatMap((g): Pendencia[] => {
+    const falta = pendenciaNbs(g.ibscbs?.nbs);
+    if (!falta) return [];
+    const onde = falta.noServico ? { link: LINK_SERVICOS, rotuloLink: "Abrir Serviços" } : { link: hrefNbsPorItem(), rotuloLink: "Definir NBS do item" };
+    return [{ area: "servico", chave: g.chave, texto: `${g.rotulo}: ${falta.texto}.`, ...onde }];
+  });
+  const daClassificacao = grupos.flatMap((g) => pendenciasClassificacao(g.ibscbs).map((falta): Pendencia => g.ibscbs!.origem === "servico"
     ? { area: "servico" as const, chave: g.chave, texto: `${g.rotulo}: falta ${falta} no cadastro do serviço.`, link: LINK_SERVICOS, rotuloLink: "Abrir Serviços" }
     : { area: "emitente" as const, chave: g.chave, texto: `${g.rotulo}: falta ${falta} na classificação padrão da empresa.`, link: hrefIbsCbsPadrao(), rotuloLink: "Abrir Dados fiscais" }));
+  return [...daClassificacao, ...daNbs];
+}
+
+/**
+ * Reforma tributária: o que falta em Dados fiscais para a nota do Simples Nacional que leva o grupo IBS/CBS (NT 009,
+ * item 2.4: regime de apuração e código da atividade). Só com o envio ligado (lib/nfse/ibscbs › envioSimplesLigado).
+ * A nota sem classificação não leva o grupo nem os dois dados: não é pendência.
+ */
+export function pendenciasSimplesIbsCbs(
+  grupos: readonly Pick<GrupoNota, "chave" | "rotulo" | "ibscbs" | "codigoLc116">[], fiscal: ({ regimeTributario?: string | null } & Partial<DadosIbsCbs>) | null | undefined,
+): Pendencia[] {
+  const regime = (fiscal?.regimeTributario ?? null) as Regime | null;
+  const comGrupo = grupos.filter((g) => g.ibscbs);
+  if (!pedeDadosIbsCbs(regime) || !comGrupo.length) return [];
+  const onde = { area: "emitente" as const, link: hrefDadosIbsCbs(), rotuloLink: "Abrir Dados fiscais" };
+  const falta = faltaNaEmpresa(regime, fiscal);
+  if (falta.length) return [{ ...onde, texto: `Falta em Dados fiscais, para a NFS-e com IBS e CBS: ${falta.join("; ")}.` }];
+  const atividade = fiscal?.codigoAtividadeSn;
+  if (!ehAtividadeSn(atividade)) return [];
+  return comGrupo.flatMap((g) => {
+    const fora = atividadeForaDoItem(atividade, g.codigoLc116);
+    return fora ? [{ ...onde, chave: g.chave, texto: `${g.rotulo}: ${fora}. Em Dados fiscais está o ${atividade}.` }] : [];
+  });
 }
 
 /* ───────── Corpo da nota no PlugNotas ───────── */
@@ -418,6 +455,8 @@ export interface DadosNota {
   padraoNacional?: boolean;
   /** Reforma tributária: a classificação do IBS/CBS (vai só no Padrão Nacional; null/ausente = a nota vai como hoje) */
   ibscbs?: ClassificacaoIbsCbs | null;
+  /** Reforma tributária: regime de apuração e atividade do Simples Nacional (só com o envio ligado, e só com o grupo) */
+  simples?: SimplesNaNota | null;
 }
 
 /** Leiaute da NT 009 da NFS-e Nacional no PlugNotas (inclui as regras da RTC007 para PIS/COFINS/CSLL retidos) */
@@ -453,9 +492,10 @@ export function corpoNotaPlugNotas(n: DadosNota) {
   const { codigoTributacao: municipal, ...servico } = n.servico;
   const codigos = n.padraoNacional ? codigosPadraoNacional(n.servico.codigo, municipal !== n.servico.codigo ? municipal : null) : null;
   const ibscbs = levaIbsCbs(n) ? grupoIbsCbsPlugNotas(n.ibscbs) : null;
+  const simples = ibscbs ? n.simples ?? null : null;
   return {
     idIntegracao: n.id,
-    prestador: { cpfCnpj: digitos(n.prestadorCnpj) },
+    prestador: { cpfCnpj: digitos(n.prestadorCnpj), ...(simples ? { regimeApuracaoIBSCBSSN: simples.regimeApuracao } : {}) },
     tomador: {
       cpfCnpj: digitos(t.cpfCnpj ?? ""),
       razaoSocial: t.nome.trim(),
@@ -478,9 +518,12 @@ export function corpoNotaPlugNotas(n: DadosNota) {
     servico: [{
       ...(codigos ? { ...servico, ...codigos } : n.servico),
       discriminacao: n.discriminacao.trim(),
+      // A NBS só acompanha o grupo do IBS/CBS (E0322), com o envio ligado (lib/nfse/nbs)
+      ...(ibscbs && n.ibscbs?.nbs?.codigo ? { codigoNbs: n.ibscbs.nbs.codigo } : {}),
       ...(retencao ? { retencao } : {}),
       valor: { servico: n.valorServicos, ...(n.valorDesconto > 0 ? { descontoIncondicionado: n.valorDesconto } : {}) },
       ...(ibscbs ? { ibscbs } : {}),
+      ...(simples ? { codigoAtividadeSN: simples.atividade } : {}),
     }],
     // Reforma tributária: o leiaute da NT 009 só quando a nota leva o grupo IBS/CBS (sem ele, nada muda)
     ...(ibscbs ? { versaoEsquema: VERSAO_ESQUEMA_IBSCBS } : {}),

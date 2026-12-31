@@ -101,6 +101,27 @@ describe("PublicarEAssinar", () => {
     expect(h.refresh).toHaveBeenCalled();
   });
 
+  it("a ART que ficou sem plano vigente aparece depois de publicar, uma vez só, e continua à vista quando o bloco some", async () => {
+    const parada = { artId: "a26", itemId: null, numero: "SP-1", clienteNome: "Hotel (fictício)", item: null };
+    const f = vi.fn(async (_url: string, _o?: any) => ({ ok: true, json: async () => ({ osGeradas: 1, artsSemUso: [parada] }) }));
+    vi.stubGlobal("fetch", f);
+    await tela([rascunho("a", []), rascunho("b", [])]);
+    expect(el("[data-aviso-art-sem-uso]")).toBeNull();
+    await clicar("[data-publicar-todos]");
+    expect(document.querySelectorAll("[data-art-sem-uso]")).toHaveLength(1);
+    expect(el("[data-aviso-art-sem-uso]")!.textContent).toContain("A ART SP-1 não cobre mais nenhum plano vigente.");
+    // Nada foi encerrado sozinho
+    expect(f.mock.calls.some(([u]) => String(u).startsWith("/api/arts"))).toBe(false);
+    // A tela recarregou com tudo publicado e assinado: o aviso não some antes da resposta
+    await tela([{ unidadeId: "u", nome: "U", plano: { id: "a", nome: "P", status: "PUBLICADO", falta: [], assinatura: { situacao: "ASSINADO", nome: "Ana", em: "2026-12-22T15:00:00Z" } } }]);
+    expect(el("[data-publicar-e-assinar]")).toBeNull();
+    h.confirmar.mockResolvedValueOnce(false);
+    await clicar("[data-encerrar-sem-uso]");
+    expect(f.mock.calls.some(([u]) => String(u).startsWith("/api/arts"))).toBe(false);
+    await clicar("[data-encerrar-sem-uso]");
+    expect([f.mock.calls.at(-1)![0], f.mock.calls.at(-1)![1].method]).toEqual(["/api/arts/a26", "PUT"]);
+  });
+
   it("publicados sem assinatura: copia o link do contrato; tudo assinado: o bloco some", async () => {
     const escrever = vi.fn(async () => {});
     vi.stubGlobal("navigator", { clipboard: { writeText: escrever } });

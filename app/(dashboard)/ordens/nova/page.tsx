@@ -17,6 +17,7 @@ import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE, EQUIPAMENTO, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { CalendarClock, Link2, Lock, Plus, Wrench, X } from "lucide-react";
+import { LinhaDoContrato, useEquipeDoContrato } from "@/components/os/equipe-do-contrato";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, msgSemExecutor, temExecutor, useExecutorUnico, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
 import { QuemEstaLivre } from "@/components/os/nova/quem-esta-livre";
@@ -140,6 +141,8 @@ export default function NovaOrdemPage() {
   const avisoFormulario = avisoFormularioObrigatorio(tiposOs.find((t) => t.id === tipoOsId), atendidos);
   // o mesmo tipo que o seletor usa para filtrar por competência
   const tipoDoFiltro = tipoOsId;
+  // A Equipe da preventiva do contrato já vem escolhida nos tipos de OS que a usam; a pessoa pode trocar
+  const doContrato = useEquipeDoContrato({ contratoId: form.contratoId, tipoOsId, opcoes: opcoesExecucao, valor: execucao, aplicar: (v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); } });
   const execSugerido = sugestoes.executor ? aplicarExecutor(sugestoes.executor, opcoesExecucao, tipoDoFiltro) : null;
   // Lote 8: o último serviço no mesmo equipamento (ou local) em garantia; "Abrir como garantia" e o técnico do serviço
   const garantia = useGarantiaDaNovaOs(clienteId, form.unidadeId, atendidos.map((e) => e.id));
@@ -598,7 +601,8 @@ export default function NovaOrdemPage() {
               do campo (QA-36) */}
           <FormField label="Equipe ou colaboradores" required name="execucao"
             valor={`${tipoDoFiltro}|${execucao.tecnicoIds.join(",")}|${semCompetenciaNoTipo(execucao, opcoesExecucao.tecnicos, tipoDoFiltro).length}`}>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} enxuto />
+            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} enxuto doContrato={doContrato.doContrato} />
+            <LinhaDoContrato texto={doContrato.texto} />
             {sugestoes.executor && execSugerido && (
               <Sugestao oQue="executor" atributo="executor" nome={sugestoes.executor.nome} vezes={sugestoes.executor.vezes}
                 escondida={temExecutor(execucao)} onUsar={() => { setExecucao(execSugerido); setFaltaExecutor(false); }} />
@@ -611,7 +615,7 @@ export default function NovaOrdemPage() {
             <DetalhesDaVisita valor={detalhes} onChange={(d) => setDetalhes((x) => ({ ...x, ...d }))} classificacoes={classificacoes} />
           </div>
           {outras.map((v, i) => (
-            <CartaoVisita key={v.chave} numero={i + 2} visita={v} tipoOsId={tipoOsId} opcoes={opcoesExecucao} horaPadrao={horaPadrao} classificacoes={classificacoes}
+            <CartaoVisita doContrato={doContrato.doContrato} key={v.chave} numero={i + 2} visita={v} tipoOsId={tipoOsId} opcoes={opcoesExecucao} horaPadrao={horaPadrao} classificacoes={classificacoes}
               onChange={(m) => mudarOutra(v.chave, m)} onExcluir={() => setOutras((l) => l.filter((x) => x.chave !== v.chave))} />
           ))}
         </div>

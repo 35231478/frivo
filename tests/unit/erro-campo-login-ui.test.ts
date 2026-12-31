@@ -20,8 +20,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (u: string) => nav.push.push(u), replace: () => {}, refresh: () => {} }),
 }));
 const auth = vi.hoisted(() => ({ resultado: {} as any, chamadas: [] as any[] }));
+vi.mock("@/lib/acesso/entrar", () => ({ entrarComSenha: vi.fn(async (...a: any[]) => { auth.chamadas.push(a); return auth.resultado; }) }));
 vi.mock("next-auth/react", () => ({
-  signIn: vi.fn(async (...a: any[]) => { auth.chamadas.push(a); return auth.resultado; }),
   signOut: vi.fn(), useSession: () => ({ update: async () => {} }),
 }));
 vi.mock("@/components/ui/avisos", async (orig) => ({ ...(await orig<typeof import("@/components/ui/avisos")>()), toast: () => {} }));
@@ -60,7 +60,7 @@ const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await ac
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   nav.sp = new URLSearchParams(); nav.push = [];
-  auth.resultado = { ok: true }; auth.chamadas = [];
+  auth.resultado = {}; auth.chamadas = [];
   chamadas.length = 0; rotas = {};
   globalThis.fetch = vi.fn(async (u: any, init?: RequestInit) => {
     const metodo = (init?.method ?? "GET").toUpperCase();

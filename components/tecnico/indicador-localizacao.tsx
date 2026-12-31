@@ -4,6 +4,7 @@ import { MapPin, MapPinOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { horaBR } from "@/lib/fuso";
+import { comoLiberar, ondeAbriu } from "@/lib/tecnico/liberar-permissao";
 import { raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import {
   localizacaoNoTopo, ROTULO_FAIXA_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO_BLOQUEADA, ROTULO_ICONE_LOCALIZACAO_FORA,
@@ -80,7 +81,7 @@ export function DetalhesLocalizacao() {
         <div className="flex justify-between gap-3 px-3 py-2"><dt className="text-ink-muted">Último envio</dt><dd className="font-semibold" data-ultimo-envio>{hora(rastreio.ultimoEnvioEm) ?? "—"}</dd></div>
         {rastreio.aEnviar > 0 && <div className="flex justify-between gap-3 px-3 py-2"><dt className="text-ink-muted">No celular, a enviar</dt><dd className="font-semibold" data-posicoes-a-enviar>{rastreio.aEnviar}</dd></div>}
       </dl>
-      {bloqueada && <p className="rounded-card bg-atrasado-claro border border-atrasado/20 px-3 py-2 text-atrasado-texto" data-localizacao-bloqueada>Localização bloqueada: nada é enviado. Libere a permissão no navegador.</p>}
+      {bloqueada && <p className="rounded-card bg-atrasado-claro border border-atrasado/20 px-3 py-2 text-atrasado-texto" data-localizacao-bloqueada>Localização bloqueada: nada é enviado. {comoLiberar("localizacao", ondeAbriu())}</p>}
       {semGps && <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-ink-muted" data-localizacao-sem-gps>O celular não informou a posição. O app tenta de novo sozinho.</p>}
       <p className="text-xs text-ink-muted">A empresa liga e desliga em Configurações › Equipe de campo › App do colaborador.</p>
     </div>
