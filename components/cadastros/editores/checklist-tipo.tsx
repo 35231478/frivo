@@ -277,8 +277,14 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
           <Button type="button" variant="secondary" onClick={() => mudar((l) => [...l, { chave: novaChave(), texto: "", pedirFoto: false, pedirObservacao: false, tipoResposta: "OK_ATENCAO_NA", unidade: null, grandeza: null, minTxt: "", maxTxt: "" }])} data-adicionar-item>
             <Plus className="w-4 h-4" /> Adicionar item
           </Button>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {sujo && <span className="text-xs text-atencao-texto">Alterações não salvas</span>}
+            {/* Tira todos os itens da tela; só vale ao salvar, como a lixeira de cada item */}
+            {itens.length > 1 && (
+              <Button type="button" variant="ghost" onClick={() => mudar(() => [])} data-excluir-itens>
+                <Trash2 className="w-4 h-4" /> Excluir todos os itens
+              </Button>
+            )}
             <Button type="button" onClick={salvar} loading={salvando} disabled={!sujo} data-salvar-checklist>
               <Check className="w-4 h-4" /> Salvar checklist
             </Button>
