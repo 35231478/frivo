@@ -20,6 +20,7 @@ import {
   COLUNAS_LIDAS_LANCAMENTOS, erroDaPessoa, LEITURAS, ROTULO_LEITURA, type Criar, type Leitura, type LinhaPreviaLancamento, type NovaPessoa, type PreviaLancamentos, type TipoLancamento,
 } from "@/lib/importacao/lancamentos";
 import { LOTE_LANCAMENTOS } from "@/lib/importacao/lotes-regras";
+import { AvisoLancarMesFechado } from "@/components/financeiro/lancamento/aviso-lancar-mes-fechado";
 import type { ResultadoLancamentos } from "@/lib/importacao/lancamentos-server";
 
 type Etapa = "arquivo" | "cadastros" | "pessoas" | "conferencia" | "feito";
@@ -357,6 +358,7 @@ function Conferencia({ p, conta, ocupado, onConta, onErros, baixando }: { p: Pre
           {p.resumo.erros > 0 && <button type="button" onClick={onErros} disabled={baixando} className="text-xs font-medium text-primary-700 hover:underline inline-flex items-center gap-1" data-acao="baixar-erros"><Download className="w-3.5 h-3.5" /> Planilha com os erros</button>}
         </div>
       </div>
+      <AvisoLancarMesFechado meses={p.mesesFechados} />
       {p.semSaldo.map((b) => <p key={b.conta} className="text-sm text-atencao-texto" data-sem-saldo>{avisoSemSaldo(b)}</p>)}
       {p.resumo.erros > 0 && <p className="text-sm text-atrasado-texto" data-bloqueada>{textoErros(p.resumo.erros)}</p>}
       <section className="rounded-card border border-surface-border" data-previa>

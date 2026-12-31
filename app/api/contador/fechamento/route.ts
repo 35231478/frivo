@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { conferenciaDoMes } from "@/lib/contador/fechamento-server";
+import { conferenciaDoMes, lancadosDepoisDeFechar } from "@/lib/contador/fechamento-server";
 import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import { conferirMes } from "@/lib/contador/pacote";
 import { guardaDoFechamento, responderPacote, SEM_CACHE } from "@/lib/contador/pacote-rotas";
@@ -12,7 +12,7 @@ import { chaveHojeBR } from "@/lib/fuso";
 
 /**
  * O FECHAMENTO DO MÊS: GET ?mes=AAAA-MM — o que falta conferir antes de fechar (lib/contador/fechamento) e a situação do
- * mês. Para quem vê o que o contador vê, o próprio contador também. Só a empresa da sessão; só leitura.
+ * mês, com o que entrou depois de ele fechar. Para quem vê o que o contador vê, o próprio contador também. Só a empresa da sessão; só leitura.
  */
 export async function GET(req: NextRequest) {
   const g = await guardaDoFechamento();
@@ -23,7 +23,8 @@ export async function GET(req: NextRequest) {
   return responderPacote(async () => {
     await exigirFinanceiroDoPacote(g.ator.empresaId);
     const [conferencia, situacao] = await Promise.all([conferenciaDoMes(g.ator.empresaId, mes), situacaoDoMesDaEmpresa(g.ator.empresaId, mes)]);
-    return NextResponse.json({ mes, avisos: avisosDoFechamento(conferencia, mes), situacao }, { headers: SEM_CACHE });
+    const depois = await lancadosDepoisDeFechar(g.ator.empresaId, situacao, { semFolha: g.ator.semFolha });
+    return NextResponse.json({ mes, avisos: avisosDoFechamento(conferencia, mes), situacao, depois }, { headers: SEM_CACHE });
   });
 }
 

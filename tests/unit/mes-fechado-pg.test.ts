@@ -1,8 +1,9 @@
 /**
  * MÊS FECHADO — PostgreSQL real e rotas reais. "Agora" é 15/03/2026; fevereiro é fechado à mão.
  *  - fechar e reabrir: permissão própria, só mês terminado, motivo ao reabrir, quem fez, dois cliques;
- *  - fechado: lançar, mudar valor/categoria/competência, cancelar, excluir, parcelar, perda e lote são recusados (409, com
+ *  - fechado: lançar sem o aviso visto, mudar valor/categoria/competência, cancelar, excluir, perda e lote são recusados (409, com
  *    o motivo) e NADA fica gravado; o lote segue com as contas de outros meses;
+ *  - lançar com o aviso visto está em mes-fechado-lancar-pg;
  *  - continua valendo: receber e pagar o principal, mudar a descrição, mudar o vencimento (a competência fica);
  *  - juros com data dentro do mês fechado são recusados; com data de março, entram;
  *  - reaberto, tudo volta; outra empresa não é afetada; o pacote enviado ao contador também fecha.
@@ -101,7 +102,7 @@ describe.skipIf(!URL_PG)("mês fechado (PostgreSQL real)", () => {
     expect(g.json.situacao).toMatchObject({ fechado: true, historico: [{ acao: "FECHAR", quem: "Ana" }] });
   });
 
-  it("lançar na competência fechada é recusado: pelo vencimento, pela competência, parcelada e repetida", async () => {
+  it("lançar na competência fechada sem o aviso visto é recusado: pelo vencimento, pela competência, parcelada e repetida", async () => {
     await recusa(() => receita());
     await recusa(() => receita({ dataVencimento: "2026-04-10", dataCompetencia: "2026-02-28" }));
     await recusa(() => receita({ parcelas: [{ vencimento: "2026-02-20", valor: 500 }, { vencimento: "2026-03-20", valor: 500 }] }));
@@ -118,7 +119,7 @@ describe.skipIf(!URL_PG)("mês fechado (PostgreSQL real)", () => {
     await recusa(() => chamar("contas-pagar/[id]", "PUT", { categoriaId: "catD2" }, ids.d2));
   });
 
-  it("cancelar, excluir, parcelar e a perda com data dentro do mês são recusados", async () => {
+  it("cancelar e excluir são recusados", async () => {
     await recusa(() => chamar("contas-receber/[id]", "PUT", { status: "CANCELADO", motivoCancelamento: "Desistiu" }, ids.r1));
     await recusa(() => chamar("contas-receber/[id]", "DELETE", { motivo: "Engano" }, ids.r1));
     await recusa(() => chamar("contas-pagar/[id]", "DELETE", { motivo: "Engano" }, ids.d1));

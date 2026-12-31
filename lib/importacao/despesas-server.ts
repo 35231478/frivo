@@ -167,7 +167,7 @@ interface DadosLinhaDespesa {
  * registra o pagamento TOTAL pela função do "Informar pagamento" da linha.
  */
 export function gravarDespesa(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoDespesas) {
-  // Mês fechado: a linha recusa com o motivo, e a planilha inteira volta
+  // Competência em mês fechado entra (a conferência avisa); o pagamento com data nele recusa, e a planilha inteira volta
   return recusaComo((m) => new ErroLinha(m), () => gravarDespesaSemTrava(tx, l, dados, p));
 }
 
@@ -193,7 +193,7 @@ async function gravarDespesaSemTrava(tx: Tx, l: LinhaAnalisada, dados: Record<st
   const chave = chavesDaLinha({ ...d, pessoa: fornecedorId, codigoReferencia: d.codigoReferencia ?? null }, CHAVE_DESPESA).find((k) => p.chaves.has(k));
   if (chave) throw new ErroLinha(`Já lançada: ${p.chaves.get(chave)} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas. Gere a prévia de novo.`);
   const c = await criarDespesa(tx, {
-    empresaId, numero: p.numeros.shift(),
+    empresaId, numero: p.numeros.shift(), mesesAceitos: "TODOS",
     entrada: {
       fornecedorId, favorecido: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
       descricao: d.descricao, valor: d.valor, dataVencimento: d.vencimento, dataCompetencia: d.competencia ?? d.vencimento,

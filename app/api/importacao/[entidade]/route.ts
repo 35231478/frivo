@@ -4,6 +4,7 @@ import { ErroPlanilha, lerPlanilhaAbas } from "@/lib/folha/planilha";
 import { defPara } from "@/lib/importacao/entidades";
 import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, escolherAba, lerLigacoes, MAX_BYTES_IMPORTACAO, type Analise } from "@/lib/importacao/motor";
 import { ocuparPrincipal } from "@/lib/importacao/local-principal";
+import { avisarMesFechado } from "@/lib/importacao/mes-fechado-server";
 import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, ErroGravacao, gravarImportacao, textoComErros } from "@/lib/importacao/servidor";
 import { compararComOFrivo } from "@/lib/importacao/comparar-server";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
@@ -74,6 +75,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     analise = await ocuparPrincipal(g.entidade, analise, g.empresaId);
     // Por cima do que já está (mudança de sistema em duas vezes): igual fica de fora; diferente diz o que muda
     analise = await compararComOFrivo(g.entidade, analise, g.empresaId);
+    // Mês fechado: a receita e a despesa entram com o aviso; a já baixada com data dentro dele é erro
+    if (g.entidade === "receitas" || g.entidade === "despesas") analise = (await avisarMesFechado(g.empresaId, analise)).analise;
   } catch (e) {
     if (e instanceof ErroColunas) return NextResponse.json({ erro: e.message, ligar: e.ligar }, { status: 400 });
     if (e instanceof ErroPlanilha || e instanceof ErroImportacao) return NextResponse.json({ erro: e.message }, { status: 400 });

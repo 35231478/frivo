@@ -16,6 +16,7 @@ import { clienteComMesmoDocumento } from "@/lib/clientes/documento-server";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { criarCategoria } from "@/lib/financeiro/plano-categorias-server";
 import { analisar, mapearCabecalho, type Analise, type ContextoImportacao, type Ligacoes, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
+import { avisarMesFechado } from "@/lib/importacao/mes-fechado-server";
 import { baixasSemSaldo } from "@/lib/importacao/ja-lancada";
 import { MSG_NADA_GRAVADO, textoComErros } from "@/lib/importacao/erro-linha";
 import { ErroGravacao, motivoDaFalha, TEMPO_GRAVACAO_MS, transacaoEncerrada } from "@/lib/importacao/servidor";
@@ -84,11 +85,12 @@ export async function conferirLancamentos(q: QuemImporta, p: PedidoImportacao): 
     pessoas: marcados.pessoas.filter((x) => !(x.tipo === "RECEITA" ? semCriar.clientes : semCriar.fornecedores)),
   };
   const algum = novos.categorias.length || novos.centros.length || novos.pessoas.length;
-  const analise = algum ? analisar(p.tabela, defLancamentos(leitura, comNovos(ctx, novos), contaId), { existentes: new Map(), refs: {}, podeAtualizar: false }, p.ligacoes) : crua;
+  const lida = algum ? analisar(p.tabela, defLancamentos(leitura, comNovos(ctx, novos), contaId), { existentes: new Map(), refs: {}, podeAtualizar: false }, p.ligacoes) : crua;
+  const { analise, mesesFechados } = await avisarMesFechado(q.empresaId, lida);
   return {
     contaId, analise, leitura, novos,
     previa: {
-      leitura, faltam, semCriar, contas,
+      leitura, faltam, semCriar, contas, mesesFechados,
       linhas: analise.linhas.map((l) => ({ linha: l.linha, status: l.status, rotulo: l.rotulo, erros: l.erros, ...(l.avisos?.length && { avisos: l.avisos }), valores: l.valores, tipo: tipoDaLinhaLida(l, leitura) })),
       resumo: analise.resumo, totais: totaisDaPlanilha(analise.linhas), colunasIgnoradas: analise.colunasIgnoradas, colunas: analise.colunas,
       semSaldo: baixasSemSaldo(analise.linhas, (ctx.receitas ?? ctx.despesas)?.contas?.semSaldoInicial),

@@ -5,7 +5,8 @@
  *  - `arquivosDoFechamento`: as contas pagas e recebidas no mês (pela data da baixa), o extrato do mês de cada conta
  *    financeira (com o saldo inicial e o final) e os comprovantes: o anexado no pagamento da despesa e os anexos das
  *    contas pagas e recebidas no mês. O arquivo que não vem (armazenamento fora do ar) entra nas pendências;
- *  - `conferenciaDoMes`: as contagens do que falta (lib/contador/fechamento, avisosDoFechamento).
+ *  - `conferenciaDoMes`: as contagens do que falta (lib/contador/fechamento, avisosDoFechamento);
+ *  - `lancadosDepoisDeFechar`: o que entrou no mês depois de ele fechar (o resultado que o contador recebeu mudou).
  *
  * Multiempresa: toda consulta filtra pelo `empresaId` de quem pede; os pagamentos e recebimentos pela empresa da conta.
  */
@@ -28,7 +29,11 @@ import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { gerarXlsx } from "@/lib/folha/planilha";
 import { WHERE_COM_ARQUIVO, wherePeriodo } from "@/lib/nfse/central";
 import { STATUS_VIVOS, whereMedicaoSemNota } from "@/lib/nfse/nota";
-import { diaDaReceita } from "@/lib/financeiro/competencia";
+import { diaDaDespesa, diaDaReceita } from "@/lib/financeiro/competencia";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import type { LancamentoDepois, SituacaoDoMes } from "@/lib/financeiro/mes-fechado";
+import { hrefContaPagar } from "@/lib/financeiro/movimentos";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { faixaDaColuna, ondeCompetenciaDaReceita } from "@/lib/financeiro/movimentos-server";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
@@ -309,4 +314,53 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     naoConciliados,
     contasSemSaldoInicial: contas.filter((c) => !c.saldoInicialEm).length,
   };
+}
+
+const reaisDe = (centavos: number) => centavos / 100;
+const centavosDe = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+
+/**
+ * O que entrou no mês depois do último fechamento (à mão ou pelo envio ao contador), do mais recente para o mais antigo.
+ * O pacote enviado de novo leva tudo, e a lista recomeça. Um item por lançamento: o parcelado, com a soma das parcelas.
+ * A conta que nasce da renegociação não é resultado novo. `semFolha`: sem as contas de folha.
+ */
+export async function lancadosDepoisDeFechar(empresaId: string, situacao: SituacaoDoMes, op: { semFolha?: boolean } = {}): Promise<LancamentoDepois[]> {
+  if (!situacao.fechado) return [];
+  const { mes } = situacao;
+  const novos = { empresaId, criadoEm: { gt: new Date(situacao.historico[0].em) }, status: { not: "CANCELADO" as const }, AND: [ondeCompetenciaDaReceita(lerPeriodo(diasDoMes(mes)))] };
+  const BASE = { id: true, numero: true, descricao: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, refAno: true, refMes: true } as const;
+  const [receitas, despesas, folha] = await Promise.all([
+    prisma.contaReceber.findMany({
+      where: { ...novos, lancamentoId: null, excluidaEm: null, renegociadas: { none: {} } },
+      select: {
+        ...BASE, valor: true, cliente: { select: { nome: true, nomeFantasia: true } },
+        parcelas: { where: { excluidaEm: null, status: { not: "CANCELADO" } }, select: { valor: true } },
+        eventos: { where: { tipo: "CRIADA" }, select: { usuario: { select: { nome: true } } }, take: 1 },
+      },
+    }),
+    prisma.contaPagar.findMany({
+      where: novos, orderBy: [{ criadoEm: "asc" }, { numero: "asc" }],
+      select: { ...BASE, valorTotal: true, lancamentoId: true, fornecedor: true, fornecedorCadastro: { select: { nome: true } }, criadoPor: { select: { nome: true } } },
+    }),
+    folhaOculta(empresaId, op.semFolha),
+  ]);
+  const saida = new Map<string, LancamentoDepois>();
+  for (const c of receitas) {
+    if (diaDaReceita(c).slice(0, 7) !== mes) continue;
+    const valor = c.status === "PARCELADO" ? c.parcelas.reduce((s, p) => s + centavosDe(p.valor), 0) : centavosDe(c.valor);
+    saida.set(c.id, {
+      id: c.id, tipo: "RECEITA", numero: c.numero, descricao: c.descricao, pessoa: nomeDoCliente(c.cliente), valor: reaisDe(valor),
+      em: c.criadoEm.toISOString(), quem: c.eventos[0]?.usuario?.nome ?? null, href: hrefContaReceber(c.id),
+    });
+  }
+  for (const c of despesas) {
+    if (diaDaDespesa(c).slice(0, 7) !== mes || folha.has(c.id)) continue;
+    const raiz = c.lancamentoId ?? c.id, ja = saida.get(raiz);
+    if (ja) { ja.valor = reaisDe(centavosDe(ja.valor) + centavosDe(c.valorTotal)); continue; }
+    saida.set(raiz, {
+      id: raiz, tipo: "DESPESA", numero: c.lancamentoId ? c.numero.replace(/\/\d+$/, "") : c.numero, descricao: c.descricao,
+      pessoa: c.fornecedorCadastro?.nome ?? c.fornecedor, valor: reaisDe(centavosDe(c.valorTotal)), em: c.criadoEm.toISOString(), quem: c.criadoPor?.nome ?? null, href: hrefContaPagar(raiz),
+    });
+  }
+  return [...saida.values()].sort((a, b) => b.em.localeCompare(a.em));
 }
