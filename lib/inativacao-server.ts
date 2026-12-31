@@ -178,6 +178,7 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
       veiculosResponsavel: { where: { status: { not: "INATIVO" } }, select: { placa: true } },
       contratosRecorrencia: { where: { status: "ATIVO" }, select: { numero: true } },
       contratosResponsavel: { where: { status: "ATIVO" }, select: { numero: true } },
+      contratosPreventiva: { where: { status: "ATIVO" }, select: { numero: true } },
       clientesResponsavel: { where: { ativo: true }, select: { id: true } },
       atividadesOs: {
         where: { status: { notIn: ["CONCLUIDA", "CANCELADA"] as any }, ordemServico: { status: { notIn: ["CONCLUIDA", "CANCELADA"] } } },
@@ -194,6 +195,7 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
   });
   if (comoMembro) avisos.push(`Também está na equipe de ${plural(comoMembro, "atividade em aberto", "atividades em aberto")} (não como responsável). Ele continua listado nelas até a troca.`);
   if (t.contratosRecorrencia.length) avisos.push(`É o técnico das OS recorrentes ${forma(t.contratosRecorrencia.length, "do contrato", "dos contratos")} ${lista(t.contratosRecorrencia.map((c) => c.numero))}: as próximas OS geradas sairão sem técnico até a troca no contrato.`);
+  if (t.contratosPreventiva.length) avisos.push(`Atende as preventivas ${forma(t.contratosPreventiva.length, "do contrato", "dos contratos")} ${lista(t.contratosPreventiva.map((c) => c.numero))}: as próximas OS geradas sairão sem técnico até a troca no contrato.`);
   if (t.contratosResponsavel.length) avisos.push(`É responsável ${forma(t.contratosResponsavel.length, "pelo contrato", "pelos contratos")} ${lista(t.contratosResponsavel.map((c) => c.numero))}.`);
   if (t.equipesLideradas.length) avisos.push(`Lidera ${forma(t.equipesLideradas.length, "a equipe", "as equipes")} ${lista(t.equipesLideradas.map((e) => e.nome))} — defina outro líder.`);
   if (t.equipesMembro.length) avisos.push(`Continua listado como membro de ${lista(t.equipesMembro.map((e) => e.nome))}.`);

@@ -31,7 +31,7 @@ vi.mock("@/lib/prisma", async () => {
       colaboradorFolha: (r, T) => ({ colaborador: T("tecnico").find((t) => t.id === r.colaboradorId) }),
       tecnico: (r, T) => ({
         equipesLideradas: vazio(), equipesMembro: vazio(), veiculosResponsavel: vazio(), contratosRecorrencia: vazio(),
-        contratosResponsavel: vazio(), clientesResponsavel: vazio(), atividadesOs: vazio(), competencias: vazio(),
+        contratosResponsavel: vazio(), contratosPreventiva: vazio(), clientesResponsavel: vazio(), atividadesOs: vazio(), competencias: vazio(),
         folha: T("colaboradorFolha").find((f) => f.colaboradorId === r.id) ?? null,
         folhaItensFixos: [],
       }),

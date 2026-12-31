@@ -18,9 +18,8 @@ import { prazoPadrao } from "@/lib/os/prazo-execucao";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { dataBR, hojeISO } from "@/lib/pmoc";
 import { descricaoDaOs, periodoDaOs } from "@/lib/pmoc-cronograma";
-import { carregarCronograma, type PlanoCarregado } from "@/lib/pmoc-cronograma-server";
+import { carregarCronograma, executorDaLinha, type PlanoCarregado } from "@/lib/pmoc-cronograma-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
-import { executorDoItem } from "@/lib/pmoc-executor";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
 import {
   ACAO_JUSTIFICOU, ACAO_NOVA_VISITA, ACAO_REMARCOU_MES, ACAO_RETIROU_JUSTIFICATIVA, detalheDaJustificativa, porMesEDia, visitasSemFazer,
@@ -190,7 +189,7 @@ export async function marcarNovaVisita(pmocId: string, ator: AtorDoMes, d: Pedid
     const a = antiga.atividades[0], linha = c.linhas.find((l) => l.id === v.cronogramaId)!;
     // Quem fez a primeira; se saiu da empresa, quem o plano manda
     const outros = (a?.tecnicosEquipe ?? []).filter((t) => t.tecnico.ativo).map((t) => t.tecnico.id);
-    const doPlano = executorDoItem(linha, c.executorPlano);
+    const doPlano = executorDaLinha(c, linha);
     const mesmos = a?.tecnico?.ativo ? { responsavel: a.tecnico.id, equipeId: a.equipeId } : null;
     const comp = mesmos ? { ...mesmos, outros, veiculoId: await veiculoSugerido(tx, c.empresaId, mesmos) } : doPlano ? await composicaoParaGerar(tx, c.empresaId, doPlano, linha.tipoOsId) : null;
     const executor = comp && "responsavel" in comp ? comp : null;

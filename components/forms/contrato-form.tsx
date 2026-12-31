@@ -43,7 +43,7 @@ import {
 } from "@/lib/utils";
 import type { Contrato, Tecnico, Unidade } from "@prisma/client";
 import type { SemDecimal } from "@/lib/decimal";
-import { Building2, CalendarClock, FileText, HardHat, History, MapPin, Paperclip, Plus, StickyNote, Timer, Trash2, Zap } from "lucide-react";
+import { Building2, CalendarClock, FileText, HardHat, History, MapPin, Paperclip, Plus, StickyNote, Timer, Trash2, Users, Zap } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
 import { InputData } from "@/components/ui/input-data";
@@ -58,6 +58,8 @@ import { AvisoAcrescimo } from "@/components/contratos/aviso-acrescimo";
 import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contratos/itens-contrato";
 import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
 import { SERVICO } from "@/components/cadastro-rapido/definicoes";
+import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
+import { DICA_EQUIPE_PREVENTIVA, ROTULO_EQUIPE_PREVENTIVA, nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 import { itensDaCobranca, problemaDoContratoSemValor, problemaDosItens, servicoPrincipal, totaisDoContrato, type DescontoContrato } from "@/lib/contratos/itens";
 import { mesesDaVigencia } from "@/lib/contratos/renovacao";
 import { totalDasCobrancas, type ParcelaDoTotal } from "@/lib/contratos/total-vigencia";
@@ -105,6 +107,9 @@ type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; cate
 export interface ContratoComRelacoes extends SemDecimal<Contrato> {
   unidades?: Array<{ unidade: Unidade }>;
   responsavelTecnico?: ResponsavelItem | null;
+  /** Equipe da preventiva gravada (aparece mesmo inativada) */
+  equipePreventiva?: { nome: string } | null;
+  tecnicoPreventiva?: { nome: string } | null;
   anexos?: AnexoItem[];
   reajustes?: ReajusteItem[];
   historicoStatus?: HistoricoStatusItem[];
@@ -367,6 +372,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           descricaoServicos: base.descricaoServicos ?? "",
           nome: base.nome ?? "",
           replicarDescricaoOs: base.replicarDescricaoOs ?? false,
+          equipePreventivaId: base.equipePreventivaId ?? null,
+          tecnicoPreventivaId: base.tecnicoPreventivaId ?? null,
           // RT
           artVencimento: toDateInput(base.artVencimento),
           exibirRTPDF: base.exibirRTPDF ?? false,
@@ -696,6 +703,11 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const localPrestacao = dosLocais ?? localDePrestacao([enderecoCliente?.end]);
   const rtEscolhido = responsaveis.find((r) => r.id === watch("responsavelTecnicoId"));
   const nLocais = locaisDoContrato.length;
+  // Equipe da preventiva: uma equipe OU um colaborador, no mesmo campo do plano de manutenção
+  const opcoesEquipe = useOpcoesExecutor();
+  const equipeGravada = nomeDaEquipePreventiva(base);
+  const valorEquipeBase = codificarExecutor({ tecnicoId: base?.tecnicoPreventivaId, equipeId: base?.equipePreventivaId });
+  const valorEquipe = codificarExecutor({ tecnicoId: watch("tecnicoPreventivaId"), equipeId: watch("equipePreventivaId") });
   const resumoAtendimento = [nLocais ? `${nLocais} ${nLocais === 1 ? "local" : "locais"}` : null, rtEscolhido ? `RT ${rtEscolhido.nome}` : null, artSel.numero ? `ART ${artSel.numero}` : null].filter(Boolean).join(" · ");
 
   // PR4 (D8): o próximo reajuste (ou o que está esperando decisão) — o mesmo da visualização
@@ -1224,6 +1236,20 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               <ToggleSwitch label="Exibir responsável técnico e ART no PDF/relatório da OS" description="" checked={!!watch("exibirRTPDF")} onChange={(v) => setValue("exibirRTPDF", v)} />
             </div>
           )}
+        </FormSection>
+
+        <FormSection title="Equipe" icon={<Users className="w-3.5 h-3.5" />}>
+          <FormGrid>
+            <FormField label={ROTULO_EQUIPE_PREVENTIVA} name="equipePreventivaId" valor={valorEquipe} dica={DICA_EQUIPE_PREVENTIVA}>
+              <CampoExecutor rotulo={ROTULO_EQUIPE_PREVENTIVA} valor={valorEquipe} opcoes={opcoesEquipe} vazio="Sem equipe"
+                atual={equipeGravada ? { valor: valorEquipeBase, nome: equipeGravada } : null}
+                onChange={(v) => {
+                  const e = decodificarExecutor(v);
+                  setValue("equipePreventivaId", e.equipeId, { shouldDirty: true });
+                  setValue("tecnicoPreventivaId", e.tecnicoId, { shouldDirty: true });
+                }} />
+            </FormField>
+          </FormGrid>
         </FormSection>
 
         {temPmoc && (

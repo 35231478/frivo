@@ -22,7 +22,7 @@ import { lugaresDasVisitas } from "@/lib/calendario/fila-de-visitas-server";
 import { horaDeMinutos } from "@/lib/atendimento/prazo";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { STATUS_FINAIS_OS } from "@/lib/os/prazo-execucao";
-import { executorDoItem } from "@/lib/pmoc-executor";
+import { contratoNoTipo, executorDoItem, type EquipeDoContrato } from "@/lib/pmoc-executor";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
 import { cobertoPeloPlano, dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
@@ -40,7 +40,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export const SELECT_ITEM_CRONOGRAMA = {
   id: true, ativo: true, tipoEquipamentoId: true, equipamentoId: true, tipoOsId: true, dataInicio: true, intervaloMeses: true, diaExecucao: true,
   fimSemana: true, criadoEm: true, tecnicoId: true, equipeId: true,
-  tipoOs: { select: { id: true, nome: true, ativo: true, prazoExecucaoDias: true } },
+  tipoOs: { select: { id: true, nome: true, ativo: true, prazoExecucaoDias: true, usarEquipeContrato: true } },
   tecnico: { select: { id: true, nome: true } }, equipe: { select: { id: true, nome: true } },
   tipoEquipamento: { select: { id: true, nome: true } },
   equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, ativo: true } },
@@ -50,7 +50,7 @@ export interface PlanoCarregado {
   id: string; nome: string; empresaId: string; clienteId: string;
   /** O contrato ligado ao plano: a OS gerada leva o contrato (relatório de manutenções, material de campo, saída de Ativo) */
   contratoId: string | null;
-  contrato: { descricaoServicos: string | null; replicarDescricaoOs: boolean } | null;
+  contrato: ({ descricaoServicos: string | null; replicarDescricaoOs: boolean } & EquipeDoContrato) | null;
   /** PMOC B-1: o técnico OU a equipe padrão do plano */
   executorPlano: { tecnicoPadraoId: string | null; equipePadraoId: string | null };
   estado: EstadoCronograma;
@@ -62,13 +62,17 @@ export interface PlanoCarregado {
 }
 type LinhaCronograma = Prisma.PmocCronogramaGetPayload<{ select: typeof SELECT_ITEM_CRONOGRAMA }>;
 
+/** Quem executa as OS do item: o do item, o do plano ou a equipe do contrato, nesta ordem */
+export const executorDaLinha = (c: Pick<PlanoCarregado, "executorPlano" | "contrato">, linha: Pick<LinhaCronograma, "tecnicoId" | "equipeId" | "tipoOs">) =>
+  executorDoItem(linha, c.executorPlano, contratoNoTipo(c.contrato, linha.tipoOs));
+
 /** Tudo o que o planejamento precisa saber do plano (null = plano não existe nesta empresa) */
 export async function carregarCronograma(db: Db, pmocId: string, empresaId: string): Promise<PlanoCarregado | null> {
   const pmoc = await db.pmoc.findFirst({
     where: { id: pmocId, empresaId },
     select: {
       id: true, nome: true, empresaId: true, clienteId: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
-      tecnicoPadraoId: true, equipePadraoId: true, contratoId: true, contrato: { select: { status: true, descricaoServicos: true, replicarDescricaoOs: true } },
+      tecnicoPadraoId: true, equipePadraoId: true, contratoId: true, contrato: { select: { status: true, descricaoServicos: true, replicarDescricaoOs: true, equipePreventivaId: true, tecnicoPreventivaId: true } },
       equipamentos: { select: { equipamento: { select: { id: true, ativo: true, unidadeId: true, tipoEquipamentoId: true, tipo: true, unidade: { select: { clienteId: true } } } } } },
       cronograma: { select: { ...SELECT_ITEM_CRONOGRAMA }, orderBy: { criadoEm: "asc" } },
       execucoes: { select: { id: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true } },
@@ -185,13 +189,13 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
     const r: ResultadoCronograma = { motivo: plano.motivo, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: plano.mantidas.length, aCancelar: 0, atribuidas: 0 };
     const itemPorId = new Map(c.estado.itens.map((i) => [i.id, i]));
     const historico = (ordemServicoId: string, acao: string, detalhes: string) => tx.osHistorico.create({ data: { ordemServicoId, usuarioId: ator.usuarioId, acao, detalhes } });
-    // PMOC B-1: quem executa as OS de cada item (o do item; senão, o padrão do plano), resolvido uma vez por item
+    // PMOC B-1: quem executa as OS de cada item (o do item, o do plano ou a equipe do contrato), resolvido uma vez por item
     const linhaPorId = new Map(c.linhas.map((l) => [l.id, l]));
     const composicoes = new Map<string, Awaited<ReturnType<typeof composicaoParaGerar>> | null>();
     const composicaoDoItem = async (itemId: string) => {
       if (!composicoes.has(itemId)) {
         const linha = linhaPorId.get(itemId);
-        const ex = linha ? executorDoItem(linha, c.executorPlano) : null;
+        const ex = linha ? executorDaLinha(c, linha) : null;
         composicoes.set(itemId, ex && linha ? await composicaoParaGerar(tx, c.empresaId, ex, linha.tipoOsId) : null);
       }
       return composicoes.get(itemId)!;
@@ -321,11 +325,11 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       select: { id: true, ordemServicoId: true, veiculoId: true },
     }) : [];
     for (const a of semNinguem) {
-      const comp = await composicaoDoItem(execPorAtividade.get(a.id)!);
+      const itemId = execPorAtividade.get(a.id)!, comp = await composicaoDoItem(itemId);
       if (!comp || !("responsavel" in comp)) continue;
       await tx.atividadeOs.update({ where: { id: a.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId, veiculoId: a.veiculoId ?? comp.veiculoId } });
       if (comp.outros.length) await tx.atividadeTecnico.createMany({ data: comp.outros.map((tecnicoId) => ({ atividadeId: a.id, tecnicoId })), skipDuplicates: true });
-      await historico(a.ordemServicoId, "Executor atribuído pelo cronograma do PMOC", `Plano ${c.nome}: a OS estava sem técnico e recebeu o executor ${comp.equipeId ? "(equipe) " : ""}do plano.`);
+      await historico(a.ordemServicoId, "Executor atribuído pelo cronograma do PMOC", `Plano ${c.nome}: a OS estava sem técnico e recebeu o executor ${comp.equipeId ? "(equipe) " : ""}${executorDaLinha(c, linhaPorId.get(itemId)!)?.origem === "CONTRATO" ? "do contrato" : "do plano"}.`);
       avisos.push(() => notificarAtribuicao(a.id, [comp.responsavel, ...comp.outros].filter((t): t is string => !!t)));
       r.atribuidas++;
     }
@@ -375,9 +379,12 @@ export interface CronogramaTela {
   opcoes: OpcoesCronograma;
   /** PMOC B-1: o executor padrão do plano ("Técnico Fulano" / "Equipe X"), para o item mostrar o que herda */
   executorPlano: string | null;
+  /** Com o plano em branco, a Equipe da preventiva do contrato ligado (null = o contrato não tem) */
+  executorContrato?: string | null;
 }
 export interface OpcoesCronograma {
-  tiposOs: { id: string; nome: string }[];
+  /** `usarEquipeContrato` false: o item deste tipo não herda a equipe do contrato */
+  tiposOs: { id: string; nome: string; usarEquipeContrato?: boolean | null }[];
   /** Tipos que têm pelo menos um equipamento ativo no plano */
   tiposEquipamento: { id: string; nome: string; equipamentos: number }[];
   /** Equipamentos ativos do plano */
@@ -430,7 +437,7 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
   const passadas = todas.filter((o) => dia(o) < hoje).sort((a, b) => dia(b).localeCompare(dia(a)) || a.numero.localeCompare(b.numero));
   const plano = planejarCronograma(c.estado, agora);
   const [tiposOs, tiposEquip, doPlano] = await Promise.all([
-    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, usarEquipeContrato: true }, orderBy: { nome: "asc" } }),
     prisma.tipoEquipamentoCustom.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, chaveEnum: true }, orderBy: { nome: "asc" } }),
     prisma.pmocEquipamento.findMany({
       where: { pmocId, equipamento: { ativo: true, unidade: { clienteId: c.clienteId } } }, orderBy: { criadoEm: "asc" },
@@ -438,6 +445,7 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
     }),
   ]);
   const ativos = c.estado.equipamentos.filter((e) => e.ativo);
+  const executorPlano = await nomeDoExecutorPlano(c.executorPlano);
   const opcoes: OpcoesCronograma = {
     tiposOs,
     tiposEquipamento: tiposEquip
@@ -452,7 +460,8 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
     ordens: [...futuras, ...passadas].slice(0, MAX_OS_NA_TELA), totais: { futuras: futuras.length, passadas: passadas.length },
     feriados: { datas: [...(c.estado.feriados?.datas ?? [])], todoAno: [...(c.estado.feriados?.todoAno ?? [])] },
     motivo: plano.motivo, previa: resumirPlano(plano),
-    executorPlano: await nomeDoExecutorPlano(c.executorPlano),
+    executorPlano,
+    executorContrato: executorPlano ? null : await nomeDoExecutorPlano({ tecnicoPadraoId: c.contrato?.tecnicoPreventivaId ?? null, equipePadraoId: c.contrato?.equipePreventivaId ?? null }),
   };
 }
 

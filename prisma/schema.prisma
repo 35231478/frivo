@@ -1887,6 +1887,7 @@ model Tecnico {
 
   pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
   pmocsTecnicoPadrao Pmoc[]                 @relation("PmocTecnicoPadrao")
+  contratosPreventiva Contrato[]            @relation("ContratoTecnicoPreventiva")
   pmocItensTecnico  PmocCronograma[]        @relation("PmocItemTecnico")
   projetoEtapas     ProjetoEtapa[]          @relation("ProjetoEtapaTecnico")
   contasPagar       ContaPagar[]
@@ -2704,6 +2705,14 @@ model Contrato {
   tipoOsRecorrenciaId   String?              @map("tipo_os_recorrencia_id")
   tecnicoRecorrenciaId  String?              @map("tecnico_recorrencia_id")
 
+  /// Equipe da preventiva (30/12): a equipe OU o colaborador que atende as preventivas do contrato. Opcional, um dos dois.
+  /// Vale quando o item do cronograma e o plano estão em branco (lib/pmoc-executor) e na OS de tipo com "Usar a equipe do
+  /// contrato". SQL: prisma/sql/2027-07-22_contrato_equipe_preventiva.sql
+  equipePreventivaId  String?  @map("equipe_preventiva_id")
+  tecnicoPreventivaId String?  @map("tecnico_preventiva_id")
+  equipePreventiva    Equipe?  @relation("ContratoEquipePreventiva", fields: [equipePreventivaId], references: [id], onDelete: SetNull)
+  tecnicoPreventiva   Tecnico? @relation("ContratoTecnicoPreventiva", fields: [tecnicoPreventivaId], references: [id], onDelete: SetNull)
+
   // Origem: proposta de contrato (orçamento) que gerou este contrato
   origemOrcamentoId String? @unique @map("origem_orcamento_id")
   /// COM-1.2 — o vendedor do contrato: o da proposta que o originou (ou quem o criou), TRAVADO; só "Trocar vendedor"
@@ -2824,6 +2833,8 @@ model Contrato {
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
+  @@index([equipePreventivaId])
+  @@index([tecnicoPreventivaId])
   @@index([tabelaPrecoId])
   @@map("contratos")
 }
@@ -3574,6 +3585,9 @@ model TipoOs {
   /// Vazio = o padrão: avisa quando o tipo exige equipamento e usa o checklist geral; os tipos antigos são marcados uma
   /// vez pelo arquivo _preencher.sql. A regra é lib/tecnico/conferir-conclusao › avisaNaoAtendidosDoTipo (nunca pelo nome do tipo)
   avisarNaoAtendidos     Boolean? @map("avisar_nao_atendidos")
+  /// "Usar a equipe do contrato" (30/12): a OS deste tipo já vem com a Equipe da preventiva do contrato e o veículo dela.
+  /// Vazio = o padrão: ligado nos tipos usados em cronograma, desligado nos outros (lib/contratos/equipe-preventiva-server)
+  usarEquipeContrato     Boolean? @map("usar_equipe_contrato")
   /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
   /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
@@ -8841,6 +8855,7 @@ model Equipe {
   /// A9: as atividades em que a equipe foi escolhida (junto de outras)
   atividadesEquipes AtividadeEquipe[]
   pmocsPadrao  Pmoc[]           @relation("PmocEquipePadrao")
+  contratosPreventiva Contrato[] @relation("ContratoEquipePreventiva")
   pmocItens    PmocCronograma[] @relation("PmocItemEquipe")
   projetoEtapas ProjetoEtapa[]   @relation("ProjetoEtapaEquipe")
 
