@@ -18,14 +18,14 @@ const FALHOU = "Não foi possível excluir. Tente de novo.";
 const FAIXA = "bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2";
 
 /**
- * Excluir o lançamento parcelado com todas as parcelas (receita e despesa) e a conta a pagar cancelada. Mostra o que vai
+ * Excluir o lançamento (receita e despesa), com todas as parcelas quando é parcelado, e a conta a pagar cancelada. Mostra o que vai
  * sair e, na parcela que impede, o porquê, antes de pedir o motivo. A regra é a do servidor (lib/financeiro/excluir-lancamento).
  */
 export function ExcluirParcelado({ lado, contaId, inteiro, onPronto, onCancelar }: {
   lado: "receber" | "pagar";
-  /** O lançamento (receita) ou qualquer parcela dele (despesa) */
+  /** O lançamento ou qualquer parcela dele */
   contaId: string;
-  /** Com todas as parcelas; senão, só a conta a pagar cancelada */
+  /** O lançamento, com as parcelas que houver; senão, só a conta a pagar cancelada */
   inteiro: boolean;
   onPronto: () => void; onCancelar: () => void;
 }) {
@@ -54,10 +54,10 @@ export function ExcluirParcelado({ lado, contaId, inteiro, onPronto, onCancelar 
     if (lido.erro !== undefined) { setErro(lido.erro); return; }
     setErro(""); setSalvando(true);
     try {
-      const r = await enviarConferindoRepetida(`${base}${lado === "pagar" ? `/exclusao${alcance}` : ""}`, { motivo: lido.motivo }, "DELETE");
+      const r = await enviarConferindoRepetida(lado === "pagar" ? `${base}/exclusao${alcance}` : `/api/contas-receber/${previa!.id}`, { motivo: lido.motivo }, "DELETE");
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? FALHOU); return; }
-      toast(inteiro ? `Lançamento ${previa!.numero} excluído com as parcelas.` : `Conta ${previa!.numero} excluída.`);
+      toast(inteiro ? `Lançamento ${previa!.numero} excluído${n ? " com as parcelas" : ""}.` : `Conta ${previa!.numero} excluída.`);
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -92,10 +92,10 @@ export function ExcluirParcelado({ lado, contaId, inteiro, onPronto, onCancelar 
           {!presa && (
             <>
               <p className="text-sm text-ink-muted">
-                {inteiro ? `O lançamento e ${n === 1 ? "a parcela" : `as ${n} parcelas`} saem das listas e dos totais.` : "A conta sai das listas."} O registro e o histórico ficam guardados.
+                {n > 0 ? `O lançamento e ${n === 1 ? "a parcela" : `as ${n} parcelas`} saem das listas e dos totais.` : inteiro ? "O lançamento sai das listas e dos totais." : "A conta sai das listas."} O registro e o histórico ficam guardados.
               </p>
               <FormField label="Motivo" required>
-                <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={MAX_MOTIVO_CANCELAMENTO} placeholder="Ex.: parcelamento lançado errado" aria-label="Motivo" data-motivo-exclusao />
+                <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={MAX_MOTIVO_CANCELAMENTO} placeholder={n > 0 ? "Ex.: parcelamento lançado errado" : "Ex.: lançado em duplicidade"} aria-label="Motivo" data-motivo-exclusao />
               </FormField>
             </>
           )}

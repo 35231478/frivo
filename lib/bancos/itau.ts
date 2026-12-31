@@ -1,8 +1,9 @@
 /**
  * O adaptador do Itaú na interface única de banco (lib/bancos/tipos.ts), pela documentação oficial do Itaú
  * (docs/boletos/itau/README.md):
- *  - emitir: POST api.itau.com.br/cash_management/v2/boletos, nosso número sequencial da empresa (sob trava). Modo
- *    teste (ambiente SANDBOX): etapa "validacao", o banco confere e não registra nada; Produção: "efetivacao";
+ *  - emitir: POST api.itau.com.br/cash_management/v2/boletos (com Pix: pix-pj.api.itau.com/recebimentos-pix), nosso
+ *    número sequencial da empresa (sob trava). Modo teste (ambiente SANDBOX): etapa "validacao", o banco confere e não
+ *    registra nada; Produção: "efetivacao". Resposta 202 = o banco aceitou e ainda registra: o boleto é este número;
  *  - consultar: GET secure.api.cloud.itau.com.br/boletoscash/v2/boletos (view=specific);
  *  - cancelar: PATCH .../boletos/{id}/baixa; vencimento: PATCH .../boletos/{id}/data_vencimento;
  *  - PDF: montado aqui com os códigos registrados (a API não devolve PDF).
@@ -19,7 +20,7 @@ import type { AdaptadorBanco, BoletoEmitido } from "@/lib/bancos/tipos";
 import { carregarConfigItau, erroItau, proximoNossoNumeroItau, requisicaoItau, tokenItau } from "@/lib/bancos/itau-api";
 import {
   CAMINHO_BOLECODE, HOSTS_ITAU, TEXTO_VALIDACAO_ITAU, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, dataPagamentoItau, idBoletoItau,
-  nossoNumeroItau, partesDoIdBoletoItau, situacaoDaRespostaItau, valorRecebidoItau,
+  nossoNumeroItau, partesDoIdBoletoItau, situacaoDaRespostaItau, textoItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
 import { descontoDoCombinado, instrucoesDoCombinado } from "@/lib/bancos/itau-combinado";
 import { gerarPdfBoletoItau } from "@/lib/bancos/itau-pdf";
@@ -30,6 +31,8 @@ export const textoPodeTerSaido = (nossoNumero: string) => `${PODE_TER_SAIDO} ${n
 /** O erro pede essa conferência: nenhuma rotina emite de novo sozinha */
 export const boletoItauPodeTerSaido = (erro: string | null | undefined) => !!erro?.includes(PODE_TER_SAIDO);
 export const TEXTO_SEM_CODIGOS_ITAU = "O Itaú ainda não informou o código de barras deste boleto: tente de novo em alguns minutos.";
+/** O banco não acha o boleto: aceito há pouco (202), ainda está em registro */
+export const TEXTO_EM_REGISTRO_ITAU = "O Itaú ainda não mostra este boleto: ele pode estar em registro. Tente de novo em alguns minutos.";
 export const TEXTO_ITAU_DESLIGADO = "Integração com o Itaú não está configurada/ativa.";
 
 async function configLigada(empresaId: string) {
@@ -54,20 +57,21 @@ async function consultaCrua(empresaId: string, boletoId: string) {
 
 async function consultarItau(empresaId: string, boletoId: string): Promise<unknown> {
   const r = await consultaCrua(empresaId, boletoId);
+  if (r.status === 404) throw new Error(TEXTO_EM_REGISTRO_ITAU);
   if (r.status !== 200) throw erroItau("a consulta do boleto", r);
   return r.json;
 }
 
-/** Entre as duas consultas depois de um pedido sem resposta; a segunda só sai se ainda couber no tempo da emissão (45 s) */
+/** Entre as consultas depois do pedido; da segunda em diante, só se ainda couber no tempo da emissão (45 s) */
 const PAUSA_CONSULTA_MS = 1_500, ULTIMA_CONSULTA_MS = 23_000;
 
 /**
  * O pedido ficou sem resposta (ou com erro 5xx do banco): o boleto pode ter saído. O nosso número é do Frivo, então a
  * consulta por ele é exata: achou, a emissão segue como se a resposta tivesse chegado; não achou, null. Sem isto, a
- * pessoa tentaria de novo com outro nosso número e o cliente teria dois boletos.
+ * pessoa tentaria de novo com outro nosso número e o cliente teria dois boletos. O mesmo depois de um 202 (em andamento).
  */
-async function acharSemResposta(empresaId: string, boletoId: string, inicio: number): Promise<unknown | null> {
-  for (let vez = 0; vez < 2; vez++) {
+async function acharNoBanco(empresaId: string, boletoId: string, inicio: number, vezes: number): Promise<unknown | null> {
+  for (let vez = 0; vez < vezes; vez++) {
     await new Promise((ok) => setTimeout(ok, PAUSA_CONSULTA_MS));
     if (vez && Date.now() - inicio > ULTIMA_CONSULTA_MS) break;
     const r = await consultaCrua(empresaId, boletoId).catch(() => null);
@@ -79,12 +83,28 @@ async function acharSemResposta(empresaId: string, boletoId: string, inicio: num
 /** Falha em que o pedido nem chegou a ser lido pelo banco (o certificado barrou a conexão) */
 const naoChegou = (e: unknown) => /certificado/i.test((e as Error)?.message ?? "");
 
-async function instrucao(empresaId: string, boletoId: string, caminho: string, body: unknown, acao: string) {
+/** Aplica a instrução; false = o banco não acha o boleto */
+async function instrucao(empresaId: string, boletoId: string, caminho: string, body: unknown, acao: string): Promise<boolean> {
   const { config } = await configLigada(empresaId);
   partes(boletoId);
   const token = await tokenItau(config);
   const r = await requisicaoItau(config, HOSTS_ITAU.emissao, `/cash_management/v2/boletos/${boletoId}/${caminho}`, { method: "PATCH", token, body });
+  if (r.status === 404) return false;
   if (r.status !== 200 && r.status !== 204) throw erroItau(acao, r);
+  return true;
+}
+
+const PRAZO_REGISTRO_MS = 24 * 3600_000;
+/**
+ * O boleto aceito (202) que o banco nunca registrou: sem códigos, emitido há mais de um dia e a consulta também não acha.
+ * Só aí o cancelar libera a conta sem baixa no banco; antes disso o registro ainda pode sair, e a conta teria dois boletos.
+ */
+async function nuncaRegistrado(empresaId: string, boletoId: string): Promise<boolean> {
+  const c = await prisma.contaReceber.findFirst({
+    where: { empresaId, boletoId, boletoBanco: "ITAU" }, select: { boletoEmitidoEm: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true },
+  });
+  if (!c?.boletoEmitidoEm || c.boletoLinhaDigitavel || c.boletoCodigoBarras || Date.now() - c.boletoEmitidoEm.getTime() < PRAZO_REGISTRO_MS) return false;
+  return (await consultaCrua(empresaId, boletoId)).status === 404;
 }
 
 /** O detalhe do último "Boleto emitido" da conta, onde fica o combinado (lib/bancos/itau-combinado) */
@@ -111,7 +131,8 @@ export const adaptadorItau: AdaptadorBanco = {
     return null;
   },
   async emitir(empresaId, d): Promise<BoletoEmitido> {
-    const faltas = faltasDoPagador({ ...d.pagador });
+    // Conferido já como vai ao banco: um nome só com sinais, por exemplo, chegaria vazio
+    const faltas = faltasDoPagador({ ...d.pagador, nome: textoItau(d.pagador.nome, 50), endereco: textoItau(d.pagador.endereco, 45), cidade: textoItau(d.pagador.cidade, 20) });
     if (faltas.length) throw new Error(textoFaltasDoPagador(faltas));
     const { ativo, config } = await configLigada(empresaId);
     if (!ativo) throw new Error(TEXTO_ITAU_DESLIGADO);
@@ -128,16 +149,22 @@ export const adaptadorItau: AdaptadorBanco = {
       : requisicaoItau(config, HOSTS_ITAU.emissao, "/cash_management/v2/boletos", { method: "POST", token, body })
     ).then((r) => ({ r, falha: null }), (falha: unknown) => ({ r: null, falha }));
     let resposta: any = envio.r?.json;
-    if (!envio.r || (envio.r.status !== 200 && envio.r.status !== 201)) {
+    if (!envio.r || ![200, 201, 202].includes(envio.r.status)) {
       // Sem dados do pagador no log: só a situação e os campos recusados
       console.error("[itau] emitir boleto", envio.r?.status ?? "sem resposta", JSON.stringify(envio.r?.json?.campos ?? envio.r?.json?.mensagem ?? null)?.slice(0, 1000));
       const causa = envio.r ? erroItau("o boleto", envio.r) : envio.falha as Error;
       // Modo teste não registra nada; recusa (4xx) não cria boleto
       if (teste || (envio.r ? envio.r.status < 500 : naoChegou(causa))) throw causa;
-      resposta = await acharSemResposta(empresaId, id, inicio);
+      resposta = await acharNoBanco(empresaId, id, inicio, 2);
       if (!resposta) throw new Error(`${causa.message} ${textoPodeTerSaido(nossoNumero)}`);
     }
     if (teste) throw new Error(TEXTO_VALIDACAO_ITAU);
+    if (envio.r?.status === 202) {
+      // Em andamento: só a consulta diz que saiu. Ainda não apareceu: a conta fica com este número, sem os códigos (a
+      // conferência preenche), e por isso nenhum outro boleto é emitido para ela
+      resposta = await acharNoBanco(empresaId, id, inicio, 4);
+      if (!resposta) return { codigoSolicitacao: id, nossoNumero, linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null };
+    }
     let codigos = codigosDaRespostaItau(resposta);
     // A linha digitável não veio na emissão: uma consulta (o que ainda faltar, a conferência preenche depois)
     if (!codigos.linhaDigitavel) {
@@ -160,8 +187,13 @@ export const adaptadorItau: AdaptadorBanco = {
     };
   },
   // Baixa imediata: o boleto deixa de valer no banco
-  cancelar: (empresaId, boletoId) => instrucao(empresaId, boletoId, "baixa", {}, "a baixa do boleto"),
-  alterarVencimento: (empresaId, boletoId, vencimento) => instrucao(empresaId, boletoId, "data_vencimento", { data_vencimento: vencimento }, "a mudança de vencimento"),
+  async cancelar(empresaId, boletoId) {
+    if (await instrucao(empresaId, boletoId, "baixa", {}, "a baixa do boleto") || await nuncaRegistrado(empresaId, boletoId)) return;
+    throw new Error(TEXTO_EM_REGISTRO_ITAU);
+  },
+  async alterarVencimento(empresaId, boletoId, vencimento) {
+    if (!(await instrucao(empresaId, boletoId, "data_vencimento", { data_vencimento: vencimento }, "a mudança de vencimento"))) throw new Error(TEXTO_EM_REGISTRO_ITAU);
+  },
   async pdf(empresaId, boletoId) {
     const p = partes(boletoId);
     const [conta, empresa, reg] = await Promise.all([

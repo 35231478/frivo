@@ -16,8 +16,8 @@ import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/
 import { cn, formatarData } from "@/lib/utils";
 import {
   CATEGORIA_PADRAO, NOME_MAX, ROTULO_ORIGEM, TOM_VALIDADE,
-  categoriaVenceNormalmente, categoriasPorGrupo, ehDisciplinar, formatoEmPalavras, resumoValidade, rotuloCategoria,
-  rotuloValidade, situacaoValidade, tamanhoEmPalavras,
+  categoriaVenceNormalmente, categoriasPorGrupo, ehContracheque, ehDisciplinar, formatoEmPalavras, resumoValidade, rotuloCategoria,
+  rotuloValidade, situacaoValidade, tamanhoEmPalavras, type OrigemDoc,
 } from "@/lib/colaborador/documentos";
 import { TIPO_CONTRATO_ASSINADO } from "@/lib/admissao/admissao-entrega-regras";
 import { GerarDocumento, type EmitidoDaTela, type ModeloDaLista } from "@/components/colaborador/gerar-documento";
@@ -242,7 +242,7 @@ export function DocumentosColaborador({
                       <span className="font-medium text-ink">{d.nome}</span>
                       <AcoesDocumento
                         doc={d} colaboradorId={colaboradorId} podeExcluir={podeExcluir}
-                        somenteLeitura={somenteLeitura} ocupado={ocupado === d.id}
+                        somenteLeitura={somenteLeitura || ehContracheque(d)} ocupado={ocupado === d.id}
                         onEditar={() => setEditando(d)} onExcluir={() => excluir(d)}
                         emitido={emitidoPorDocumento.get(d.id) ?? null}
                         onCancelarEmitido={() => setCancelando(emitidoPorDocumento.get(d.id) ?? null)}
@@ -283,7 +283,7 @@ export function DocumentosColaborador({
                   acoes: (
                     <AcoesDocumento
                       doc={d} colaboradorId={colaboradorId} podeExcluir={podeExcluir}
-                      somenteLeitura={somenteLeitura} ocupado={ocupado === d.id}
+                      somenteLeitura={somenteLeitura || ehContracheque(d)} ocupado={ocupado === d.id}
                       onEditar={() => setEditando(d)} onExcluir={() => excluir(d)}
                       emitido={emitidoPorDocumento.get(d.id) ?? null}
                       onCancelarEmitido={() => setCancelando(emitidoPorDocumento.get(d.id) ?? null)}
@@ -347,7 +347,7 @@ export function DocumentosColaborador({
  */
 function quemEnviou(d: DocumentoLinha): string {
   if (d.origem === "ADMISSAO") return ROTULO_ORIGEM.ADMISSAO;
-  const rotulo = d.origem === "GERADO" ? ROTULO_ORIGEM.GERADO : ROTULO_ORIGEM.MANUAL;
+  const rotulo = ROTULO_ORIGEM[d.origem as OrigemDoc] ?? ROTULO_ORIGEM.MANUAL;
   return d.criadoPorNome ? `${rotulo}: ${d.criadoPorNome}` : rotulo;
 }
 

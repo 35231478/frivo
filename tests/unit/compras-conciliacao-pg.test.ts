@@ -532,5 +532,71 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
       await prisma.contaPagar.create({ data: { empresaId: "e1", numero: "CP-MAO", fornecedor: "X", descricao: "x", valorTotal: 1, saldoRestante: 1, pedidoCompraId: p.id } });
       expect((await excluir(p.id)).json.erro).toMatch(/^Em uso: 1 conta a pagar/);
     });
+
+    it("editar a compra com nota: só o que não veio dela muda, a categoria vai para a conta, e nada é lançado de novo (633)", async () => {
+      await prisma.categoriaFinanceira.createMany({ data: [{ id: "catA", empresaId: "e1", nome: "Peças", tipo: "DESPESA" }, { id: "catB", empresaId: "e1", nome: "Insumos", tipo: "DESPESA" }] });
+      await prisma.centroCusto.create({ data: { id: "ccA", empresaId: "e1", nome: "Oficina" } });
+      const { id, n, conta } = await comprada();
+      await prisma.contaPagar.update({ where: { id: conta.id }, data: { categoriaId: "catA" } });
+      const antes = [await saldo(), await prisma.movimentacaoEstoque.count()];
+      const ver = async () => (await chamar("pedidos-compra/[id]", "GET", undefined, { id })).json;
+      const p = await ver();
+      expect(p.compra).toMatchObject({ movimento: "COMPRA", podeAlterar: true, pelaNota: true, naoAlterar: null });
+      const { dadosDaCompraComNota } = await import("@/lib/compras/compra-com-nota-server");
+      expect(await dadosDaCompraComNota("e1", id)).toMatchObject({ categoria: { id: "catA" }, centroCusto: null, contas: [{ id: conta.id, valor: 60 }] });
+      const salvar = (x: Record<string, unknown> = {}, versao = p.versao) => chamar("pedidos-compra/[id]", "PUT", {
+        versao, movimento: "COMPRA", categoriaId: "catB", centroCustoId: "ccA", codigoReferencia: "INT-9", observacao: "Conferida", compradorId: "uAdm",
+        // O que veio da nota é ignorado, mesmo que venha outra coisa no corpo
+        fornecedorId: "fOutro", dataCompra: "2026-01-01", frete: 999, itens: [{ produtoId: "pGas", descricao: "Outro", quantidade: 50, unidade: "kg", valorEstimado: 1 }], ...x }, { id });
+      expect((await salvar({ movimento: "PEDIDO" })).json.campos.movimento).toContain("Desvincule a nota antes");
+      expect((await salvar({ categoriaId: null })).json.campos.categoriaId).toBe("Escolha a categoria.");
+      logar(COMPRAS_VER, "uSol");
+      expect((await salvar()).status).toBe(403);
+      logar();
+      const r = await salvar();
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      expect(r.json.mudancas).toEqual(["Comprador: — → Ana Admin", "Observação alterada", "Código de referência: — → INT-9", "Categoria: Peças → Insumos", "Centro de custo: — → Oficina"]);
+      expect(r.json).toMatchObject({ status: "CONCLUIDO", observacao: "Conferida", fornecedor: { id: "fFrig" }, compra: { codigoReferencia: "INT-9", categoria: { id: "catB" }, custos: { frete: 0 }, dataCompra: null } });
+      expect(r.json.itens.map((i: any) => [i.produtoId, i.quantidade, i.recebido])).toEqual([["pCap", 2, 2]]);
+      const [depois, ...mais] = await contasDa(n);
+      expect([mais.length, depois.id, depois.status, Number(depois.valorTotal), depois.categoriaId, depois.centroCustoId]).toEqual([0, conta.id, "PENDENTE", 60, "catB", "ccA"]);
+      expect([await saldo(), await prisma.movimentacaoEstoque.count()]).toEqual(antes);
+      // A tela aberta antes desta gravação não passa por cima
+      expect((await salvar({}, p.versao)).json.mudou).toBe(true);
+    });
+
+    it("a nota sem pedido: Editar cria a compra ligada a ela, e Excluir desfaz a entrada e a conta (633)", async () => {
+      const { notaSemPedido } = await import("@/lib/compras/compra-com-nota-server");
+      const { carregarCompras } = await import("@/lib/compras/lista-server");
+      const daLista = async (notaId: string) => (await carregarCompras({ id: "uAdm", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() } as any, { periodo: "todos", por: "100" })).linhas.find((l) => l.id === notaId);
+      const antes = await saldo();
+      const avulsa = async () => { const x = await nota([{ produtoId: "pCap", descricao: "CAPACITOR", quantidade: 3, valorUnitario: 30 }]); expect((await lancar(x)).status).toBe(201); return x; };
+      const n = await avulsa();
+      expect(await daLista(n)).toMatchObject({ avulsa: true, podeAlterar: true, podeDuplicar: true, podeExcluir: true });
+      const d = (await notaSemPedido("e1", n))!;
+      expect(d).toMatchObject({ fornecedorId: "fFrig", valorTotal: 90, itens: [{ produtoId: "pCap", quantidade: 3, valorUnitario: 30 }], contas: [{ valor: 90 }] });
+      expect(await notaSemPedido("e2", n)).toBeNull();
+      const r = await chamar("pedidos-compra", "POST", { tipoCompra: "PRODUTO", movimento: "COMPRA", fornecedorId: d.fornecedorId, dataCompra: d.dataEmissao, dataRecebimento: d.dataEmissao, categoriaId: "catB", codigoReferencia: "AV-1",
+        notaCompraId: n, classificarContas: true, itens: d.itens.map((i) => ({ ...i, valorEstimado: i.valorUnitario })) });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      expect([await saldo(), (await contasDa(n)).map((c: any) => [c.status, c.categoriaId])]).toEqual([antes + 3, [["PENDENTE", "catB"]]]);
+      expect([await daLista(n), await notaSemPedido("e1", n)]).toEqual([undefined, null]);
+
+      const tirar = (id: string) => chamar("compras/notas/[id]/lancar", "DELETE", undefined, { id });
+      expect((await tirar(n)).json.erro).toContain("também atende a compra");
+      const x = await avulsa();
+      logar(COMPRAS_VER, "uSol");
+      expect((await tirar(x)).status).toBe(403);
+      logar();
+      const [conta] = await contasDa(x);
+      await prisma.contaPagar.update({ where: { id: conta.id }, data: { valorPago: 10, saldoRestante: 80, status: "PAGO_PARCIAL" } });
+      expect((await tirar(x)).json.erro).toMatch(/tem pagamento/);
+      expect(await saldo()).toBe(antes + 6);
+      await prisma.contaPagar.update({ where: { id: conta.id }, data: { valorPago: 0, saldoRestante: 90, status: "PENDENTE" } });
+      expect(await tirar(x)).toEqual({ status: 200, json: { ok: true } });
+      expect([await saldo(), (await contasDa(x))[0].status]).toEqual([antes + 3, "CANCELADO"]);
+      expect(await prisma.notaCompra.findUniqueOrThrow({ where: { id: x } })).toMatchObject({ status: "CONCILIADA", lancadaEm: null });
+      expect((await tirar(x)).status).toBe(409);
+    });
   });
 });

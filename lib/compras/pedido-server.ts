@@ -210,11 +210,17 @@ export function recebimentoUnico(p: Pick<PedidoCompleto, "recebimentos">) {
   return valendo.length === 1 && valendo[0].itens.every((i) => Number(i.quantidadeDevolvida) === 0) ? valendo[0] : null;
 }
 
-/** Por que a compra não abre na edição (null = abre). A recebida sem NF de uma vez só abre: ao salvar, sai e entra de novo */
+/** A compra que entrou pela nota (concluída, com NF): o que veio da nota não muda na edição, o resto muda */
+export const entrouPelaNota = (p: Pick<PedidoCompleto, "status" | "vinculos" | "_count">) => !pedidoEditavel(p.status) && p.status !== "CANCELADO" && pedidoTemNf(p);
+
+/**
+ * Por que a compra não abre na edição (null = abre). A recebida sem NF de uma vez só abre: ao salvar, sai e entra de novo.
+ * A que entrou pela nota também abre, com o que veio da nota travado.
+ */
 export function impedimentoAlterar(p: PedidoCompleto): string | null {
   if (pedidoEditavel(p.status)) return null;
   if (p.status === "CANCELADO") return "Pedido cancelado. Reabra para editar.";
-  if (pedidoTemNf(p)) return "Concluído pela NF. Para editar, desvincule a NF.";
+  if (entrouPelaNota(p)) return null;
   if (!p.recebimentos.length) return "Pedido concluído sem NF. Reabra para editar.";
   if (!recebimentoUnico(p)) return "Compra recebida em partes ou com devolução. Para corrigir, use Devolver.";
   return null;
@@ -242,7 +248,7 @@ export function compraDoPedido(p: PedidoCompleto, u: UsuarioPedido, acesso: Pedi
     faltaCustos: custosQueFaltam(combinado, levados),
     previstas: pedidoEditavel(p.status) && p.gerarFinanceiro ? parcelasQueFaltam({ itens: recebidos, custos: combinado, levados, parcelas: p.parcelas, prazo: null }) : [],
     recebidaEm: rec ? { data: chaveDiaBR(rec.data), hora: horaBR(rec.data) } : null,
-    podeAlterar: podeEditarPedido(u, acesso) && !naoAlterar && (pedidoEditavel(p.status) || podeVincularNf(u)), naoAlterar,
+    podeAlterar: podeEditarPedido(u, acesso) && !naoAlterar && (pedidoEditavel(p.status) || podeVincularNf(u)), naoAlterar, pelaNota: entrouPelaNota(p),
     anexos: p.anexos.map((a) => ({ ...a, criadoEm: a.criadoEm.toISOString() })),
   };
 }

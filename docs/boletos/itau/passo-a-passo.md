@@ -31,7 +31,10 @@ confirmado em produção.
 2. **Client ID:** colar o que veio no e-mail.
 3. **Certificado:** colar o **token temporário** e clicar em **Gerar certificado**. O Frivo gera a chave, pede o
    certificado ao Itaú e salva o certificado (vale 1 ano), a chave e o Client Secret, tudo cifrado.
-   - Se o token já foi usado ou venceu, a mensagem diz isso: peça um novo ao gerente.
+   - A cidade e o estado precisam estar em Configurações › Dados da empresa: vão no pedido.
+   - Client ID e token trocados, token incompleto ou vencido: o Frivo avisa antes de enviar, e o token não é gasto.
+   - Se o token já foi usado ou venceu, a mensagem diz isso, logo abaixo do botão: peça um novo ao gerente.
+   - Depois de gerar, a linha **Próximo passo** da gaveta diz o que falta preencher.
    - Quem preferir pode gerar no computador e enviar o .crt e o .key em "Ou gere no computador e envie os arquivos".
 4. **Beneficiário:** agência (4 números), conta com dígito e carteira **109**.
 5. **Próximo nosso número:** 1, ou acima do último usado se a empresa já emitiu boletos do Itaú por outro sistema.
@@ -81,6 +84,10 @@ recebido outra vez.
   Quando a consulta acha o boleto, ele é gravado e a mensagem não aparece. Na cobrança automática de contratos, a
   mensagem vira pendência, e só o "Tentar de novo" emite outro.
 
+- "Ainda em emissão no banco": o Itaú aceitou o boleto e ainda o registra (resposta 202). A conta fica com esse número
+  e não emite outro. "Conferir boleto no banco" traz a linha digitável e o Pix quando saírem.
+- "O Itaú ainda não mostra este boleto": o mesmo caso, ao conferir, cancelar ou mudar o vencimento. Tentar em alguns
+  minutos. Depois de um dia sem o banco achar o boleto, Cancelar boleto libera a conta.
 - "O Itaú recusou o Client ID ou o Client Secret": conferir o Client ID; gerar o certificado de novo.
 - "O Itaú recusou o token temporário": o token vale 7 dias e uma vez só; pedir outro.
 - "O certificado do Itaú venceu em dd/mm/aaaa": token novo e Gerar certificado.

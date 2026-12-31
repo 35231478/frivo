@@ -78,6 +78,14 @@ export const categoriaVenceNormalmente = (id: string | null | undefined): boolea
 export const CATEGORIA_DISCIPLINAR = "disciplinar";
 export const ehDisciplinar = (doc: { categoria?: string | null }) => (doc.categoria ?? "").trim() === CATEGORIA_DISCIPLINAR;
 
+/**
+ * O contracheque importado na Folha do mês. Fica fora das CATEGORIAS de propósito: ninguém anexa, corrige nem exclui pela
+ * ficha (importar o mês de novo substitui), não sai em modelo nem no pacote do cliente. Ver pede Financeiro › Custo de pessoal.
+ */
+export const CATEGORIA_CONTRACHEQUE = "contracheque";
+export const ROTULO_CONTRACHEQUE = "Contracheque";
+export const ehContracheque = (doc: { categoria?: string | null }) => doc.categoria === CATEGORIA_CONTRACHEQUE;
+
 /** As categorias agrupadas, na ordem da tela — o `<optgroup>` sai daqui. */
 export function categoriasPorGrupo(): { grupo: GrupoCategoria; rotulo: string; itens: CategoriaDoc[] }[] {
   const ordem: GrupoCategoria[] = ["CONTRATO", "PESSOAL", "SMT", "OUTROS"];
@@ -98,6 +106,7 @@ export function categoriasPorGrupo(): { grupo: GrupoCategoria; rotulo: string; i
  */
 export function rotuloCategoria(doc: { categoria?: string | null; tipo?: string | null }): string {
   const c = (doc.categoria ?? "").trim();
+  if (c === CATEGORIA_CONTRACHEQUE) return ROTULO_CONTRACHEQUE;
   if (c) return POR_ID.get(c)?.rotulo ?? c;
   const t = (doc.tipo ?? "").trim();
   return t || ROTULO_GRUPO.OUTROS;
@@ -126,16 +135,17 @@ export const categoriaDoPedido = (docId: string): string =>
 
 /* ───────────────────────── origem ───────────────────────── */
 
-/** MANUAL: o RH anexou. ADMISSAO: o colaborador mandou pelo link. GERADO: saiu de um modelo. */
-export type OrigemDoc = "MANUAL" | "ADMISSAO" | "GERADO";
+/** MANUAL: o RH anexou. ADMISSAO: o colaborador mandou pelo link. GERADO: saiu de um modelo. FOLHA: contracheque importado. */
+export type OrigemDoc = "MANUAL" | "ADMISSAO" | "GERADO" | "FOLHA";
 
 export const ROTULO_ORIGEM: Record<OrigemDoc, string> = {
   MANUAL: "Anexado pelo RH",
   ADMISSAO: "Enviado na admissão",
   GERADO: "Gerado por modelo",
+  FOLHA: "Importado na folha",
 };
 
-export const origemValida = (v: unknown): v is OrigemDoc => v === "MANUAL" || v === "ADMISSAO" || v === "GERADO";
+export const origemValida = (v: unknown): v is OrigemDoc => v === "MANUAL" || v === "ADMISSAO" || v === "GERADO" || v === "FOLHA";
 
 /* ───────────────────────── validade ───────────────────────── */
 

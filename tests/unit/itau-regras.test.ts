@@ -8,9 +8,11 @@ import { describe, expect, it } from "vitest";
 import {
   assinarTokenAviso, avisosDoCorpoItau, codigoBarrasDaLinha, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, credencialBasic,
   dacNossoNumeroItau, dataPagamentoItau, idBeneficiarioItau, idBoletoItau, integracaoDoTokenAviso, linhaDoCodigoBarras, linhaFormatada,
-  partesDoIdBoletoItau, percentualItau, semRotulo, situacaoDaRespostaItau, tokenAvisoValido, valorItau, valorRecebidoItau,
+  partesDoIdBoletoItau, percentualItau, semRotulo, situacaoDaRespostaItau, textoItau, tokenAvisoValido, valorItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
 import { faltasDoItau } from "@/lib/bancos/registro";
+import { CAMINHO_BOLECODE, HOSTS_ITAU } from "@/lib/bancos/itau-regras";
+import { motivoNaoPedirCertificado, proximoPassoItau } from "@/lib/bancos/itau-passos";
 import { textoRedeItau } from "@/lib/bancos/itau-regras";
 import { barrasIntercalado25 } from "@/lib/bancos/itau-pdf";
 import { descontoDoCombinado, instrucoesDoCombinado, textoDoCombinado } from "@/lib/bancos/itau-combinado";
@@ -89,6 +91,65 @@ describe("valores e corpo da emissão no formato da coleção", () => {
     expect(corpo.data.dado_boleto).not.toHaveProperty("multa");
     expect(corpo.data.dado_boleto).not.toHaveProperty("juros");
     expect(corpo.data.dado_boleto.pagador.pessoa.tipo_pessoa).toEqual({ codigo_tipo_pessoa: "F", numero_cadastro_pessoa_fisica: "12345678909" });
+  });
+});
+
+describe("Bolecode (boleto com Pix) e os textos que o Itaú aceita", () => {
+  const o = { idBeneficiario: "150000572639", carteira: "109", nossoNumero: "7", etapa: "validacao" as const, hoje: "2026-12-30" };
+  const d = (pagador: object = {}) => ({ seuNumero: "7", valorNominal: 700, dataVencimento: "2027-01-20", pagador: { nome: "Hospital", cpfCnpj: "11222333000181", tipoPessoa: "JURIDICA" as const, cep: "74000000", endereco: "Rua 1", numero: "10", bairro: "Centro", cidade: "Goiânia", uf: "GO", ...pagador } });
+  it("endereço novo; com Pix, boleto_pix e a chave, tudo dentro de data; sem Pix, boleto e nenhum QR", () => {
+    expect(`https://${HOSTS_ITAU.pix}${CAMINHO_BOLECODE}`).toBe("https://pix-pj.api.itau.com/recebimentos-pix/v1/boletos-pix");
+    const pix = corpoEmissaoItau(d(), { ...o, chavePix: "11222333000181" });
+    expect(Object.keys(pix)).toEqual(["data"]);
+    expect([pix.data.etapa_processo_boleto, pix.data.dado_boleto.descricao_instrumento_cobranca, pix.data.dados_qrcode]).toEqual(["validacao", "boleto_pix", { chave: "11222333000181" }]);
+    const sem = corpoEmissaoItau(d(), { ...o, etapa: "efetivacao" });
+    expect([sem.data.etapa_processo_boleto, sem.data.dado_boleto.descricao_instrumento_cobranca, "dados_qrcode" in sem.data]).toEqual(["efetivacao", "boleto", false]);
+  });
+  it("saem os sinais que o banco recusa e o trema; os outros acentos ficam", () => {
+    expect(textoItau("[a]:b<c>d&e;f\"g'h(i)j#k*l/m\\n¨", 80)).toBe("a b c d e e f g h i j k l m n");
+    expect(["Müller & Cia. (Matriz)", "Padaria São João - Unidade 2", "Sant’Ana “Bar”", "Loja\n24h!", "***", null].map((t) => textoItau(t, 50)))
+      .toEqual(["Muller e Cia. Matriz", "Padaria São João - Unidade 2", "Sant Ana Bar", "Loja 24h", "", ""]);
+    expect(["Quadra 12/13, Lote 4 / 5", "Comércio S/A", "N° 5 – fundos"].map((t) => textoItau(t, 50))).toEqual(["Quadra 12-13, Lote 4-5", "Comércio SA", "Nº 5 - fundos"]);
+  });
+  it("cada campo no seu tamanho; a rua comprida é cortada, o número não; número que já está na rua não repete", () => {
+    const end = (p: object) => corpoEmissaoItau(d(p), o).data.dado_boleto.pagador;
+    const longo = end({ nome: "Condomínio ".repeat(9), endereco: "Avenida Presidente Juscelino Kubitschek de Oliveira", numero: "12345", bairro: "Setor Central Expandido", cidade: "Vila Bela da Santíssima Trindade" });
+    expect(longo.pessoa.nome_pessoa).toHaveLength(50);
+    expect(longo.endereco).toEqual({ nome_logradouro: "Avenida Presidente Juscelino Kubitsche, 12345", nome_bairro: "Setor Central E", nome_cidade: "Vila Bela da Santíss", sigla_UF: "GO", numero_CEP: "74000000" });
+    expect(longo.endereco.nome_logradouro).toHaveLength(45);
+    const rua = (endereco: string, numero: string) => end({ endereco, numero }).endereco.nome_logradouro;
+    expect([rua("Rua 10", "1"), rua("Av. Goiás, 71", "71"), rua("Rua A", "S/N"), rua("Rua A", "")]).toEqual(["Rua 10, 1", "Av. Goiás, 71", "Rua A, SN", "Rua A"]);
+  });
+});
+
+describe("ligar o Itaú: o que é conferido antes do token e o próximo passo", () => {
+  const jwt = (exp: number) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ exp })).toString("base64url")}.ass`;
+  const agora = new Date("2026-12-30T12:00:00Z");
+  const motivo = (o: object = {}) => motivoNaoPedirCertificado({ clientId: "abc-123", token: "TOKEN-TEMPORARIO", cidade: "Goiânia", uf: "GO", ...o }, agora);
+  it("trocado, igual, incompleto, vencido ou sem a cidade da empresa: diz o que fazer; certo ou desconhecido, segue", () => {
+    expect([motivo(), motivo({ token: jwt(agora.getTime() / 1000 + 3600) }), motivo({ token: "eyJa.b.c" })]).toEqual([null, null, null]);
+    expect(motivo({ clientId: jwt(1) })).toMatch(/^No Client ID está um token/);
+    expect(motivo({ token: "abc-123" })).toMatch(/igual ao Client ID/);
+    expect(motivo({ clientId: "ana@x.com" })).toMatch(/caractere que não faz parte/);
+    expect(motivo({ token: "eyJhbGciOiJIUzI1NiJ9.eyJl" })).toMatch(/incompleto/);
+    expect(motivo({ token: jwt(Date.parse("2026-12-20T15:00:00Z") / 1000) })).toBe("Este token temporário venceu em 20/12/2026. Peça outro ao gerente do Itaú.");
+    expect(motivo({ cidade: " ", uf: "Goiás" })).toBe("Falta a cidade e o estado (UF) da empresa. Preencha em Configurações › Dados da empresa antes de gerar o certificado.");
+  });
+  it("o próximo passo acompanha o que já foi salvo", () => {
+    const base = { clientId: "abc", temCertificado: false, temChavePrivada: false, temClientSecret: false, certificadoTom: null, agencia: "", conta: "", carteira: "", contaBancariaId: null, ativo: false, ambiente: "SANDBOX" as const };
+    const cert = { ...base, temCertificado: true, temChavePrivada: true, certificadoTom: "ok" as const };
+    const cheio = { ...cert, temClientSecret: true, agencia: "1500", conta: "572639", carteira: "109", contaBancariaId: "k" };
+    expect([base, cert, { ...cert, temClientSecret: true }, { ...cheio, agencia: "15000" }, { ...cheio, contaBancariaId: null }, cheio, { ...cheio, ativo: true }, { ...cheio, ativo: true, ambiente: "PRODUCAO" as const }, { ...cheio, certificadoTom: "atrasado" as const }].map(proximoPassoItau)).toEqual([
+      "Preencha o Client ID e o token temporário do mesmo e-mail do Itaú e gere o certificado.",
+      "Certificado salvo. Falta o Client Secret: peça ao gerente do Itaú e preencha em Conexão.",
+      "Certificado salvo. Falta preencher agência, conta com dígito, carteira e conta de recebimento.",
+      "Certificado salvo. Falta preencher agência com até 4 números.",
+      "Certificado salvo. Falta preencher conta de recebimento.",
+      "Dados completos. Teste a conexão e ligue o Itaú.",
+      "Itaú ligado em Teste. Emita um boleto pela conta do Itaú; aprovado, mude o modo para Produção.",
+      null,
+      "O certificado venceu. Peça um token novo ao gerente do Itaú, use Trocar no certificado e gere outro.",
+    ]);
   });
 });
 

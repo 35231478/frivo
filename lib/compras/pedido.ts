@@ -326,8 +326,10 @@ export interface CompraDoPedidoTela {
   recorrencia: { id: string; nome: string } | null;
   /** Recebida sem NF de uma vez só: quando chegou ("AAAA-MM-DD" e "HH:MM") */
   recebidaEm: { data: string; hora: string } | null;
-  /** Editar em tela cheia: em aberto ou recebida sem NF de uma vez só; `naoAlterar` diz por que não */
+  /** Editar em tela cheia: em aberto, com nota ou recebida sem NF de uma vez só; `naoAlterar` diz por que não */
   podeAlterar: boolean; naoAlterar: string | null;
+  /** Compra que entrou pela nota: fornecedor, data, itens, valores e pagamento ficam travados na edição; o resto muda */
+  pelaNota?: boolean;
   anexos: { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string }[];
 }
 /** A marca do recebimento desfeito ao alterar a compra: ele sai da lista da tela (o histórico conta o que houve) */

@@ -23,12 +23,14 @@ export async function aposReagendarVisita(p: {
   novos?: string[];
   /** "OS reagendada" (padrão) */
   acao?: string;
+  /** O antes e o depois do que mais mudou na visita (o veículo, na troca de técnico) */
+  mudancas?: { campo: string; antes: string; depois: string }[];
 }): Promise<void> {
   const visitas = await prisma.atividadeOs.findMany({ where: { ordemServicoId: p.osId }, select: { status: true, dataAgendada: true } });
   const prevista = ultimaVisita(visitas);
   if (prevista && prevista.getTime() !== p.previsaoAtual?.getTime())
     await prisma.ordemServico.update({ where: { id: p.osId }, data: { previsaoConclusao: prevista } });
   agendarPush(() => notificarReagendamento(p.empresaId, p.atividadeId, p.dataAnterior, p.novos));
-  await prisma.osHistorico.create({ data: { ordemServicoId: p.osId, usuarioId: p.usuarioId, acao: p.acao ?? "OS reagendada", detalhes: p.detalhes } });
+  await prisma.osHistorico.create({ data: { ordemServicoId: p.osId, usuarioId: p.usuarioId, acao: p.acao ?? "OS reagendada", detalhes: p.detalhes, ...(p.mudancas?.length && { alteracoes: { atividadeId: p.atividadeId, mudancas: p.mudancas } }) } });
   await sincronizarStatusOs(p.osId, p.empresaId, p.usuarioId);
 }

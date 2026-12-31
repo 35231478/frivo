@@ -1,4 +1,5 @@
 import { pode } from "@/lib/permissoes";
+import { podeVerFolha } from "@/lib/financeiro/sigilo-folha";
 import type { Session } from "next-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { respostaAnexo } from "@/lib/anexos-server";
@@ -8,6 +9,7 @@ import { ErroDocumento, alterarDocumento, arquivoDoDocumento, excluirDocumento }
 type Params = { params: Promise<{ id: string; docId: string }> };
 
 const podeDisciplinar = ({ user: u }: Session) => pode(u.permissoes, "documentos", "disciplinar", u.role);
+const ve = (s: Session) => ({ disciplinar: podeDisciplinar(s), folha: podeVerFolha(s.user) });
 
 function responder(e: unknown): NextResponse {
   if (e instanceof ErroDocumento) return NextResponse.json({ erro: e.message }, { status: e.status });
@@ -25,7 +27,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { id, docId } = await params;
   try {
-    const a = await arquivoDoDocumento(docId, id, guard.session.user!.empresaId, podeDisciplinar(guard.session));
+    const a = await arquivoDoDocumento(docId, id, guard.session.user!.empresaId, ve(guard.session));
     return respostaAnexo(a, req.nextUrl.searchParams.get("ver") === "1");
   } catch (e) { return responder(e); }
 }

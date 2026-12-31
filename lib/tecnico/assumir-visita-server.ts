@@ -4,7 +4,8 @@
  *  - a empresa ligou; a visita é de hoje, está agendada e ninguém registrou "A caminho" nem "Cheguei" hoje;
  *  - quem responde por ela é da mesma equipe ativa (membro ou líder) de quem assume;
  *  - o tipo de OS está nas habilidades de quem assume (a mesma regra do escritório);
- *  - só o responsável troca: quem mais estava na visita continua.
+ *  - só o responsável troca: quem mais estava na visita continua. O veículo acompanha, se estava vazio ou era o do colega
+ *    (lib/veiculos/sugerido-server); o escolhido à mão fica. O Desfazer devolve o veículo junto.
  * O colega e o escritório são avisados, e o histórico da OS guarda de quem para quem (é dele que sai o Desfazer).
  */
 import type { Prisma } from "@prisma/client";
@@ -18,6 +19,7 @@ import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { agendarPush, notificarVisitaAssumida } from "@/lib/push/eventos";
 import { aplicarPrivacidade, horaMarcada, localDoAtendimento, type Privacidade } from "@/lib/tecnico/cartao";
+import { trocaDeVeiculo, veiculoAcompanha, veiculoSugerido, type TrocaDeVeiculo } from "@/lib/veiculos/sugerido-server";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import {
   ACAO_ASSUMIDA, ACAO_DEVOLVIDA, MSG_ASSUMIR_DESLIGADO, MSG_ASSUMIR_DIA, MSG_ASSUMIR_EQUIPE, MSG_ASSUMIR_FECHADA, MSG_ASSUMIR_INICIADA,
@@ -49,18 +51,19 @@ export async function colegasDeEquipe(empresaId: string, tecnicoId: string, db: 
   return [...ids];
 }
 
+interface Assumida { id: string; nome: string; /** O veículo que mudou ao assumir */ veiculo?: { de: string | null; para: string | null } }
 /** De quem a visita veio, se este técnico a assumiu e não devolveu (o último registro dele no histórico da OS) */
-async function assumidasPor(db: Db, usuarioId: string, osIds: string[]): Promise<Map<string, { id: string; nome: string }>> {
+async function assumidasPor(db: Db, usuarioId: string, osIds: string[]): Promise<Map<string, Assumida>> {
   if (!osIds.length) return new Map();
   // sem-empresa: quem chama passa só OS já lidas pela empresa
   const linhas = await db.osHistorico.findMany({
     where: { usuarioId, ordemServicoId: { in: osIds }, acao: { in: [ACAO_ASSUMIDA, ACAO_DEVOLVIDA] } }, orderBy: { criadoEm: "asc" }, select: { acao: true, alteracoes: true },
   });
-  const m = new Map<string, { id: string; nome: string }>();
+  const m = new Map<string, Assumida>();
   for (const l of linhas) {
-    const a = l.alteracoes as { atividadeId?: unknown; de?: { id?: unknown; nome?: unknown } } | null;
+    const a = l.alteracoes as { atividadeId?: unknown; de?: { id?: unknown; nome?: unknown }; veiculo?: Assumida["veiculo"] } | null;
     if (typeof a?.atividadeId !== "string") continue;
-    if (l.acao === ACAO_ASSUMIDA && typeof a.de?.id === "string") m.set(a.atividadeId, { id: a.de.id, nome: String(a.de.nome ?? "") });
+    if (l.acao === ACAO_ASSUMIDA && typeof a.de?.id === "string") m.set(a.atividadeId, { id: a.de.id, nome: String(a.de.nome ?? ""), ...(a.veiculo && { veiculo: a.veiculo }) });
     else m.delete(a.atividadeId);
   }
   return m;
@@ -91,8 +94,9 @@ export async function visitasDaEquipe(empresaId: string, tecnicoId: string, usua
   const vieram = await assumidasPor(prisma, usuarioId, linhas.filter((a) => a.tecnicoId === tecnicoId).map((a) => a.ordemServico.id));
   return linhas.flatMap((a) => {
     const minha = a.tecnicoId === tecnicoId;
-    const colega = minha ? vieram.get(a.id) : a.tecnico;
-    if (!colega) return [];
+    const com = minha ? vieram.get(a.id) : a.tecnico;
+    if (!com) return [];
+    const colega = { id: com.id, nome: com.nome };
     const { cliente: c, unidade: u, numero } = a.ordemServico;
     const v = aplicarPrivacidade({
       cliente: (c.nomeFantasia ?? "").trim() || c.nome, unidade: u?.nome ?? null, cidade: (localDoAtendimento(a.ordemServico).endereco.cidade ?? "").trim() || null,
@@ -103,7 +107,8 @@ export async function visitasDaEquipe(empresaId: string, tecnicoId: string, usua
 }
 
 /** Troca o responsável `de` → `para` na visita travada, com o histórico; o resto da composição e as equipes ficam */
-async function trocarResponsavel(q: { empresaId: string; usuarioId: string }, atividadeId: string, de: string, para: string, acao: string, conferir: (tx: Prisma.TransactionClient, a: Visita) => Promise<string | null>) {
+async function trocarResponsavel(q: { empresaId: string; usuarioId: string }, atividadeId: string, de: string, para: string, acao: string,
+  conferir: (tx: Prisma.TransactionClient, a: Visita) => Promise<string | null>, veiculoDe: (tx: Prisma.TransactionClient, a: Visita) => Promise<TrocaDeVeiculo | null>) {
   const agora = new Date();
   return prisma.$transaction(async (tx) => {
     await travarVisitaNoDia(tx, atividadeId, [de, para], chaveDiaBR(agora));
@@ -117,17 +122,19 @@ async function trocarResponsavel(q: { empresaId: string; usuarioId: string }, at
     await gravarTecnicos(tx, a.id, {
       responsavel: nova.responsavelId, outros: nova.tecnicoIds.filter((t) => t !== nova.responsavelId), equipeId: a.equipeId, equipeIds: a.equipes.map((e) => e.equipeId),
     }, { avisarSaida: false, avisarEntrada: false });
+    const veiculo = await veiculoDe(tx, a);
+    if (veiculo) await tx.atividadeOs.update({ where: { id: a.id }, data: { veiculoId: veiculo.para } });
     const nomes = new Map((await tx.tecnico.findMany({ where: { empresaId: q.empresaId, id: { in: [de, para] } }, select: { id: true, nome: true } })).map((t) => [t.id, t.nome]));
     const nome = (id: string) => nomes.get(id) ?? "sem técnico";
     await tx.osHistorico.create({ data: {
-      ordemServicoId: a.ordemServico.id, usuarioId: q.usuarioId, acao, detalhes: `“${a.titulo}”: de ${nome(de)} para ${nome(para)}`,
-      alteracoes: { atividadeId: a.id, de: { id: de, nome: nome(de) }, para: { id: para, nome: nome(para) }, mudancas: [{ campo: "Técnico responsável", antes: nome(de), depois: nome(para) }] },
+      ordemServicoId: a.ordemServico.id, usuarioId: q.usuarioId, acao, detalhes: `“${a.titulo}”: de ${nome(de)} para ${nome(para)}${veiculo ? `.${veiculo.frase}` : ""}`,
+      alteracoes: { atividadeId: a.id, de: { id: de, nome: nome(de) }, para: { id: para, nome: nome(para) }, mudancas: [{ campo: "Técnico responsável", antes: nome(de), depois: nome(para) }, ...(veiculo ? [veiculo.mudanca] : [])], ...(veiculo && { veiculo: { de: veiculo.de, para: veiculo.para } }) },
     } });
     return { a };
   });
 }
 const SELECT_TROCA = {
-  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, tipoOsId: true, tecnicoId: true, equipeId: true,
+  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, tipoOsId: true, tecnicoId: true, equipeId: true, veiculoId: true,
   tecnicosEquipe: { select: { tecnicoId: true }, orderBy: { criadoEm: "asc" } }, equipes: { select: { equipeId: true } },
   avisosCliente: { orderBy: { registradoEm: "desc" }, take: 1, select: { registradoEm: true } },
   ordemServico: { select: { id: true, status: true } },
@@ -151,7 +158,7 @@ export async function assumirVisita(q: Quem, atividadeId: string, d: { deTecnico
     if (!(await colegasDeEquipe(empresaId, tecnicoId, tx)).includes(d.deTecnicoId)) return MSG_ASSUMIR_EQUIPE;
     if (a.tipoOsId && !(await tx.tecnico.count({ where: { id: tecnicoId, empresaId, competencias: { some: { id: a.tipoOsId } } } }))) return MSG_ASSUMIR_TIPO;
     return null;
-  });
+  }, async (tx, a) => veiculoAcompanha(tx, empresaId, a.veiculoId, { responsavel: d.deTecnicoId, equipeId: a.equipeId }, await veiculoSugerido(tx, empresaId, { responsavel: tecnicoId, equipeId: a.equipeId })));
   if (!r.a) return recusa(r.erro, r.status);
   await sincronizarStatusOs(r.a.ordemServico.id, empresaId, q.usuarioId);
   agendarPush(() => notificarVisitaAssumida({ empresaId, atividadeId, sai: d.deTecnicoId, entra: tecnicoId, devolvida: false }));
@@ -170,13 +177,21 @@ export async function devolverVisita(q: Quem, atividadeId: string): Promise<Resu
   const os = tecnicoId ? await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { ordemServicoId: true } }) : null;
   const colega = os && (await assumidasPor(prisma, q.usuarioId, [os.ordemServicoId])).get(atividadeId);
   if (!tecnicoId || !colega) return recusa(MSG_DESFAZER_MUDOU);
+  let assumida: Assumida | undefined;
   const r = await trocarResponsavel(q, atividadeId, tecnicoId, colega.id, ACAO_DEVOLVIDA, async (tx, a) => {
     if (osFechada(a)) return MSG_ASSUMIR_FECHADA;
     if (a.tecnicoId !== tecnicoId) return MSG_DESFAZER_MUDOU;
     if (jaComecou(a)) return MSG_DESFAZER_INICIADA;
     if (!(await tx.tecnico.count({ where: { id: colega.id, empresaId, ativo: true } }))) return MSG_DESFAZER_MUDOU;
     // Conferido de novo com a visita travada: dois pedidos de desfazer não gravam duas vezes
-    return (await assumidasPor(tx, q.usuarioId, [a.ordemServico.id])).has(atividadeId) ? null : MSG_DESFAZER_MUDOU;
+    assumida = (await assumidasPor(tx, q.usuarioId, [a.ordemServico.id])).get(atividadeId);
+    return assumida ? null : MSG_DESFAZER_MUDOU;
+  }, async (tx, a) => {
+    // Volta o veículo que estava, se ninguém o trocou depois de assumida. Saiu de uso nesse meio tempo: o do colega
+    const v = assumida?.veiculo;
+    if (!v || a.veiculoId !== v.para) return null;
+    const emUso = !v.de || (await tx.veiculo.count({ where: { id: v.de, empresaId, status: "ATIVO" } })) > 0;
+    return trocaDeVeiculo(tx, empresaId, a.veiculoId, emUso ? v.de : await veiculoSugerido(tx, empresaId, { responsavel: colega.id, equipeId: a.equipeId }));
   });
   if (!r.a) return recusa(r.erro, r.status);
   await sincronizarStatusOs(r.a.ordemServico.id, empresaId, q.usuarioId);

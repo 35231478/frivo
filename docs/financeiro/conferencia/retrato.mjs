@@ -90,9 +90,9 @@ const MES = /(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|ou
 /** O mês da vez e o sinal do valor não são mudança de tela: "Dezembro de #" vale o mesmo em janeiro, e o total muda de sinal com o dia */
 export const semMes = (f) => JSON.parse(JSON.stringify(f).replace(MES, "mês$2#").replace(/ -#/g, " #"));
 
-/** O título e o botão dele ficam na mesma altura: um pixel troca quem é lido primeiro, e isso não é mudança de ordem */
+/** O título e o botão dele ficam na mesma altura: um pixel troca quem é lido primeiro, e isso não é mudança de ordem. Os números das páginas no pé variam com o dia */
 const naFaixa = (l) => {
-  const r = [...l];
+  const r = l.filter((x, i) => x !== "botão: #" || l[i - 1] !== x);
   for (let i = 0; i + 1 < r.length; i++) {
     const [x, y] = [r[i], r[i + 1]].map(String);
     if (x.startsWith("título: ") && y.startsWith("botão: ") && y.endsWith(`: ${x.slice(8)}`)) { [r[i], r[i + 1]] = [y, x]; i++; }
