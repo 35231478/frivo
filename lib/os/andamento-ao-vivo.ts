@@ -20,6 +20,8 @@ export interface AtividadeAoVivo {
   dataAgendada?: Date | string | null;
   /** Tem pausa aberta (motivo informado pelo técnico): parada, não ao vivo */
   pausada?: boolean;
+  /** OS reaberta: a retomada (lib/pausas/regras › retomadaDaReabertura). O tempo conta daqui */
+  retomadaEm?: Date | null;
 }
 
 /** Atualização do tempo na tela: a cada 30 s (o texto muda de minuto em minuto) */
@@ -32,7 +34,7 @@ export function inicioAoVivo(atividades: readonly AtividadeAoVivo[]): string | n
   let menor: number | null = null;
   for (const a of atividades) {
     if (a.status !== "EM_ANDAMENTO" || a.pausada) continue;
-    const t = inicioDaAtividade(a)?.getTime();
+    const t = (a.retomadaEm ?? inicioDaAtividade(a))?.getTime();
     if (t === undefined || !Number.isFinite(t)) continue;
     if (menor === null || t < menor) menor = t;
   }
