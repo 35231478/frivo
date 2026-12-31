@@ -111,7 +111,7 @@ async function acharOsDoFechamento(i: EntradaFechar, ctx: ContextoIA): Promise<{
     const os = await acharOs(numeroDito(i.os), ctx);
     if (!os) return semOs(i.os);
     // O número de uma OS com o nome de outro cliente: um dos dois está errado, e quem sabe é a pessoa
-    if (i.cliente && !citados(i.cliente, [os.cliente], (c) => [c.nome, nomeExibido(c)]).length) return { erro: `A ${linhaDaOs(os).slice(4)}, e não de "${t(i.cliente, 60)}".` };
+    if (i.cliente && !citados(i.cliente, [os.cliente], (c) => [c.nome, nomeExibido(c)]).length) return { erro: `A ${os.numero} é de ${nomeExibido(os.cliente)}, e não de "${t(i.cliente, 60)}".` };
     return { os };
   }
   if (!i.cliente) return { faltando: "o número da OS ou o cliente" };
