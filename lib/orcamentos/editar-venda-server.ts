@@ -25,7 +25,6 @@ import { classificacaoDaConta } from "@/lib/orcamentos/venda-server";
 import { lerPlano } from "@/lib/orcamentos/venda";
 import { formatarMoeda } from "@/lib/utils";
 import { motivoNaoEditarVenda, motivoNaoMudar, retratoDosItens, type FatosDaVenda } from "@/lib/orcamentos/editar-venda";
-import { numeroFatura } from "@/lib/faturamento/fatura";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
