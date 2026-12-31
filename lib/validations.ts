@@ -464,6 +464,8 @@ export const contratoSchema = z.object({
   // Equipe da preventiva: uma equipe OU um colaborador. Ausente = não mexe; vazio = limpa
   equipePreventivaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
   tecnicoPreventivaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  equipeReservaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  tecnicoReservaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
   descricaoServicos: z.string().max(MAX_DESCRICAO_SERVICOS, `Descrição dos serviços: no máximo ${MAX_DESCRICAO_SERVICOS} caracteres.`).optional().nullable(),
 
   // Responsabilidade técnica

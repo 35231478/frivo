@@ -20,7 +20,7 @@ import { dataBR, hojeISO } from "@/lib/pmoc";
 import { descricaoDaOs, periodoDaOs } from "@/lib/pmoc-cronograma";
 import { carregarCronograma, executorDaLinha, type PlanoCarregado } from "@/lib/pmoc-cronograma-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
-import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
+import { composicaoParaGerar, dadosDaComposicao, fraseDaReserva, type Composicao } from "@/lib/pmoc-executor-server";
 import {
   ACAO_JUSTIFICOU, ACAO_NOVA_VISITA, ACAO_REMARCOU_MES, ACAO_RETIROU_JUSTIFICATIVA, detalheDaJustificativa, porMesEDia, visitasSemFazer,
   type PedidoDoMes, type ResultadoDaVisita, type VisitaDoMes, type VisitaNaTela,
@@ -192,7 +192,7 @@ export async function marcarNovaVisita(pmocId: string, ator: AtorDoMes, d: Pedid
     const doPlano = executorDaLinha(c, linha);
     const mesmos = a?.tecnico?.ativo ? { responsavel: a.tecnico.id, equipeId: a.equipeId } : null;
     const comp = mesmos ? { ...mesmos, outros, veiculoId: await veiculoSugerido(tx, c.empresaId, mesmos) } : doPlano ? await composicaoParaGerar(tx, c.empresaId, doPlano, linha.tipoOsId) : null;
-    const executor = comp && "responsavel" in comp ? comp : null;
+    const executor: Composicao | null = comp && "responsavel" in comp ? comp : null;
     const horaPadrao = await horaPadraoDaEmpresa(c.empresaId, tx);
     const lugar = (await lugaresDasVisitas(tx, c.empresaId, [{ chave: "0", dia: d.dia, tecnicos: executor ? [executor.responsavel, ...executor.outros] : [], local: { id: antiga.unidadeId! } }], horaPadrao)).get("0");
     const dia = lugar?.dia ?? d.dia, quando = naHora(dia, lugar ? horaDeMinutos(lugar.inicioMin) : horaPadrao);
@@ -207,7 +207,7 @@ export async function marcarNovaVisita(pmocId: string, ator: AtorDoMes, d: Pedid
           empresaId: c.empresaId, tipoOsId: antiga.tipoOsId, titulo, status: "AGENDADA", dataAgendada: quando, semHorario: false, duracaoMin: a?.duracaoMin ?? null,
           ...(executor ? dadosDaComposicao(executor) : {}), equipamentos: { create: ids.map((equipamentoId) => ({ equipamentoId })) },
         } },
-        historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada como nova visita do PMOC", detalhes: `${tituloCompetencia(v.mes)}, plano ${c.nome}: ${quantos} da ${v.numero}.` } },
+        historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada como nova visita do PMOC", detalhes: `${tituloCompetencia(v.mes)}, plano ${c.nome}: ${quantos} da ${v.numero}.${executor ? fraseDaReserva(executor) : ""}` } },
       },
       select: { id: true, numero: true, atividades: { select: { id: true } } },
     });

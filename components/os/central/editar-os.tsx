@@ -1,5 +1,6 @@
 "use client";
 
+import { useEquipesDoContrato } from "@/components/os/equipe-do-contrato";
 import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { ALVO_TOQUE_LG } from "@/lib/listas/alvo-toque";
 import { MOTIVOS_REAGENDAR } from "@/lib/os/motivo-reagendar";
@@ -181,6 +182,7 @@ export function EditarOs({
   const [execGravada, setExecGravada] = useState<ValorExecucao | null>(null);
   const execInicial = execGravada ?? valorExecucaoDaAtividade(daVisita);
   const opcoesExecucao = useOpcoesExecucao(aberto && execucao !== null);
+  const doContrato = useEquipesDoContrato(aberto && execucao !== null ? os.contratoId ?? os.contrato?.id : null);
   const podeTrocarTecnico = !!daVisita && !somenteLeitura && !["CONCLUIDA", "CANCELADA"].includes(daVisita.status);
   useEffect(() => { if (aberto) { setExecucao(null); setExecGravada(null); } }, [aberto, os.id, atividadeDaVisita]);
 
@@ -376,7 +378,7 @@ export function EditarOs({
           <div className="lg:hidden text-sm" data-tecnico-celular>
             {execucao ? (
               <FormField label="Quem executa" name="executor" valor={execucao.tecnicoIds.join()}>
-                <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={daVisita.tipoOs?.id ?? daVisita.tipoOsId ?? ""} valor={execucao} onChange={setExecucao}
+                <SeletorExecucao opcoes={opcoesExecucao} doContrato={doContrato} tipoOsId={daVisita.tipoOs?.id ?? daVisita.tipoOsId ?? ""} valor={execucao} onChange={setExecucao}
                   cartoes jaTrocando conhecidos={conhecidosDaAtividade(daVisita)} />
               </FormField>
             ) : (

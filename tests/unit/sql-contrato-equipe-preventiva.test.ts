@@ -18,13 +18,15 @@ describe("SQL da equipe da preventiva", () => {
     expect(comandos).not.toMatch(/\b(DROP|TRUNCATE|INSERT|RENAME|ALTER COLUMN)\b/i);
     expect(comandos).not.toMatch(/\bUPDATE\s+"/i);
     expect(comandos).not.toMatch(/\bDELETE\s+FROM\b/i);
-    expect(comandos.match(/ADD COLUMN IF NOT EXISTS/g)).toHaveLength(3);
+    expect(comandos.match(/ADD COLUMN IF NOT EXISTS/g)).toHaveLength(5);
     expect(comandos).not.toMatch(/ADD COLUMN (?!IF NOT EXISTS)/);
     expect(comandos).not.toMatch(/CREATE INDEX (?!IF NOT EXISTS)/);
   });
   it("o schema tem as mesmas colunas, todas opcionais", () => {
     expect(modelo("Contrato")).toMatch(/equipePreventivaId\s+String\?\s+@map\("equipe_preventiva_id"\)/);
     expect(modelo("Contrato")).toMatch(/tecnicoPreventivaId\s+String\?\s+@map\("tecnico_preventiva_id"\)/);
+    expect(modelo("Contrato")).toMatch(/equipeReservaId\s+String\?\s+@map\("equipe_reserva_id"\)/);
+    expect(modelo("Contrato")).toMatch(/tecnicoReservaId\s+String\?\s+@map\("tecnico_reserva_id"\)/);
     expect(modelo("TipoOs")).toMatch(/usarEquipeContrato\s+Boolean\?\s+@map\("usar_equipe_contrato"\)/);
   });
 });
@@ -45,10 +47,10 @@ describe.skipIf(!URL)("SQL da equipe da preventiva (PostgreSQL real)", () => {
       INSERT INTO "equipes" VALUES ('e1'); INSERT INTO "tecnicos" VALUES ('t1'); INSERT INTO "tipos_os" VALUES ('to1', 'Preventiva');
       INSERT INTO "contratos" VALUES ('c1', 'CT-0001'), ('c2', 'CT-0002');`]);
     for (let i = 0; i < 3; i++) psql(["-f", ARQUIVO]);
-    expect(psql(["-c", `SELECT string_agg(id || numero, '|' ORDER BY id) FROM contratos WHERE equipe_preventiva_id IS NULL AND tecnico_preventiva_id IS NULL`])).toBe("c1CT-0001|c2CT-0002");
+    expect(psql(["-c", `SELECT string_agg(id || numero, '|' ORDER BY id) FROM contratos WHERE equipe_preventiva_id IS NULL AND tecnico_preventiva_id IS NULL AND equipe_reserva_id IS NULL AND tecnico_reserva_id IS NULL`])).toBe("c1CT-0001|c2CT-0002");
     expect(psql(["-c", `SELECT count(*) FROM tipos_os WHERE usar_equipe_contrato IS NULL`])).toBe("1");
     expect(psql(["-c", `SELECT string_agg(conname, ',' ORDER BY conname) FROM pg_constraint WHERE conrelid = '"contratos"'::regclass AND contype = 'f'`]))
-      .toBe("contratos_equipe_preventiva_id_fkey,contratos_tecnico_preventiva_id_fkey");
+      .toBe("contratos_equipe_preventiva_id_fkey,contratos_equipe_reserva_id_fkey,contratos_tecnico_preventiva_id_fkey,contratos_tecnico_reserva_id_fkey");
     psql(["-c", `UPDATE contratos SET equipe_preventiva_id = 'e1' WHERE id = 'c1'; DELETE FROM equipes WHERE id = 'e1';`]);
     expect(psql(["-c", `SELECT count(*) FROM contratos WHERE id = 'c1' AND equipe_preventiva_id IS NULL`])).toBe("1");
   });

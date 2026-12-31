@@ -6,6 +6,9 @@
  *  - salvar: uma equipe OU um colaborador, da empresa e ativo; a troca fica no Histórico; a que foi inativada depois não
  *    barra a edição; o campo ausente não mexe;
  *  - a OS aberta à mão e a solicitação aceita: só o tipo que usa (o padrão vem do cronograma); outra empresa não lê;
+ *  - a reserva entra na OS gerada quando a titular está inativa ou sem ninguém apto, e o Histórico da OS diz por quê; sem
+ *    reserva, sem técnico; mudar a equipe no contrato vale em todos os planos sem executor próprio; trocar a visita não
+ *    muda o contrato;
  *  - duplicar leva a equipe ativa; renovar o plano segue o contrato.
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/contrato-equipe-preventiva-pg
@@ -29,12 +32,12 @@ const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => 
 
 const ROTAS = {
   contratos: "contratos", contrato: "contratos/[id]", equipeDaOs: "contratos/equipe-da-os", plano: "pmocs/[id]", executor: "pmocs/[id]/executor",
-  cronograma: "pmocs/[id]/cronograma", item: "pmocs/[id]/cronograma/[itemId]", renovacao: "pmocs/[id]/renovacao", equipes: "equipes",
+  cronograma: "pmocs/[id]/cronograma", item: "pmocs/[id]/cronograma/[itemId]", renovacao: "pmocs/[id]/renovacao", equipes: "equipes", atividade: "ordens/[id]/atividades/[atividadeId]",
 } as const;
-async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; itemId?: string; corpo?: unknown; query?: string } = {}) {
+async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; itemId?: string; atividadeId?: string; corpo?: unknown; query?: string } = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/api/${ROTAS[rota]}/route`);
   const req = new NextRequest(`http://localhost/api/x${op.query ? `?${op.query}` : ""}`, { method: metodo, headers: { "Content-Type": "application/json" }, body: op.corpo === undefined ? undefined : JSON.stringify(op.corpo) });
-  const res: Response = await mod[metodo](req, { params: Promise.resolve({ id: op.id ?? "", itemId: op.itemId ?? "" }) });
+  const res: Response = await mod[metodo](req, { params: Promise.resolve({ id: op.id ?? "", itemId: op.itemId ?? "", atividadeId: op.atividadeId ?? "" }) });
   return { status: res.status, json: (res.headers.get("content-type") ?? "").includes("json") ? await res.json() : null };
 }
 
@@ -165,7 +168,7 @@ describe.skipIf(!URL_PG)("Equipe da preventiva do contrato (PostgreSQL real)", (
     const id = await plano(k);
     await novoItem(id); await publicar(id, k);
     expect((await executores(id)).every((e: any) => !e.tecnicoId && !e.equipeId)).toBe(true);
-    expect((await chamar("equipeDaOs", "GET", { query: `contratoId=${k}&tipoOsId=toPrev` })).json).toEqual({ equipe: null });
+    expect((await chamar("equipeDaOs", "GET", { query: `contratoId=${k}` })).json.equipe).toMatchObject({ id: "eqNorte", ativa: false });
     const r = await editar(k, `CT-${n}`, { equipePreventivaId: "eqNorte", tecnicoPreventivaId: null, observacoes: "Portaria 24 h" });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect((await equipeDe(k)).equipePreventivaId).toBe("eqNorte");
@@ -192,21 +195,24 @@ describe.skipIf(!URL_PG)("Equipe da preventiva do contrato (PostgreSQL real)", (
 
   it("a OS aberta à mão: o padrão liga o tipo usado em cronograma, a corretiva fica livre, a escolha da empresa vale", async () => {
     const k = await novoContrato({ equipePreventivaId: "eqNorte" });
-    const de = async (tipoOsId: string) => (await chamar("equipeDaOs", "GET", { query: `contratoId=${k}&tipoOsId=${tipoOsId}` })).json.equipe;
-    expect(await de("toPrev")).toBeNull(); // ainda em nenhum cronograma
-    await novoItem(await plano(k));
-    expect(await de("toPrev")).toEqual({ tipo: "equipe", id: "eqNorte", nome: "Equipe Norte" });
-    expect(await de("toCorr")).toBeNull();
-    expect(await de("toVist")).toMatchObject({ id: "eqNorte" });
-    expect(await de("toLivre")).toBeNull();
+    const ler = async (query: string) => (await chamar("equipeDaOs", "GET", { query })).json;
+    expect((await ler(`contratoId=${k}`)).tipos).toEqual(["toVist"]); // toPrev ainda em nenhum cronograma
+    const id = await plano(k);
+    await novoItem(id); await publicar(id, k);
+    const daOs = await ler(`contratoId=${k}`);
+    expect(daOs.equipe).toEqual({ tipo: "equipe", id: "eqNorte", nome: "Equipe Norte", ativa: true });
+    expect(daOs.tipos.sort()).toEqual(["toPrev", "toVist"]);
+    // a OS aberta e o plano acham o contrato
+    expect((await ler(`osId=${(await executores(id))[0].osId}`)).equipe).toEqual(daOs.equipe);
+    expect((await ler(`pmocId=${id}`)).equipe).toEqual(daOs.equipe);
   });
 
   it("outra empresa não lê a equipe do contrato, e sem permissão de OS também não", async () => {
     const k = await novoContrato({ equipePreventivaId: "eqNorte" });
     como(permissoesTotais(), "e2");
-    expect((await chamar("equipeDaOs", "GET", { query: `contratoId=${k}&tipoOsId=toVist` })).json).toEqual({ equipe: null });
+    expect((await chamar("equipeDaOs", "GET", { query: `contratoId=${k}` })).json).toEqual({ equipe: null, reserva: null, tipos: [] });
     como(montarPermissoes({ clientes: ["visualizar"] }));
-    expect((await chamar("equipeDaOs", "GET", { query: `contratoId=${k}&tipoOsId=toVist` })).status).toBe(403);
+    expect((await chamar("equipeDaOs", "GET", { query: `contratoId=${k}` })).status).toBe(403);
     // quem edita contrato lista as equipes para escolher
     como(montarPermissoes({ contratos: ["visualizar", "editar"] }));
     expect((await chamar("equipes", "GET", { query: "resumo=1" })).json.map((e: any) => e.id).sort()).toEqual(["eqNorte", "eqSul"]);
@@ -222,10 +228,85 @@ describe.skipIf(!URL_PG)("Equipe da preventiva do contrato (PostgreSQL real)", (
     expect((await executores(id)).every((e: any) => e.equipeId === "eqNorte" && e.veiculoId === "v1")).toBe(true);
   });
 
+  const historicoDaOs = async (id: string) => JSON.stringify(await prisma.osHistorico.findMany({ where: { ordemServico: { pmocExecucoes: { some: { pmocId: id } } } }, select: { detalhes: true } }));
+  it("a reserva entra quando a titular está inativa ou sem ninguém apto, e o Histórico diz por quê", async () => {
+    const k = await novoContrato({ equipePreventivaId: "eqNorte", equipeReservaId: "eqSul" });
+    const normal = await plano(k);
+    await novoItem(normal); await publicar(normal, k);
+    expect((await executores(normal)).every((e: any) => e.equipeId === "eqNorte")).toBe(true);
+    expect(await historicoDaOs(normal)).not.toContain("Reserva");
+    await prisma.pmoc.deleteMany({}); await prisma.ordemServico.deleteMany({});
+
+    await prisma.equipe.update({ where: { id: "eqNorte" }, data: { status: "INATIVA" } });
+    const inativa = await plano(k);
+    await novoItem(inativa); await publicar(inativa, k);
+    expect((await executores(inativa)).every((e: any) => e.equipeId === "eqSul" && e.tecnicoId === "tRita")).toBe(true);
+    expect(await historicoDaOs(inativa)).toContain("Reserva do contrato: a equipe Norte está inativa.");
+    await prisma.pmoc.deleteMany({}); await prisma.ordemServico.deleteMany({});
+    await prisma.equipe.update({ where: { id: "eqNorte" }, data: { status: "ATIVA" } });
+
+    // só a Rita (reserva) atende a corretiva
+    await prisma.tecnico.update({ where: { id: "tRita" }, data: { competencias: { connect: [{ id: "toCorr" }] } } });
+    const semApto = await plano(k);
+    await novoItem(semApto, { tipoOsId: "toCorr" }); await publicar(semApto, k);
+    expect((await executores(semApto)).every((e: any) => e.equipeId === "eqSul")).toBe(true);
+    expect(await historicoDaOs(semApto)).toContain("Reserva do contrato: a equipe Norte não tem colaboradores aptos neste tipo de OS.");
+    await prisma.tecnico.update({ where: { id: "tRita" }, data: { competencias: { disconnect: [{ id: "toCorr" }] } } });
+    await prisma.pmoc.deleteMany({}); await prisma.ordemServico.deleteMany({});
+
+    // nem a reserva pode: sem técnico, com os dois motivos
+    const ninguem = await plano(k);
+    await novoItem(ninguem, { tipoOsId: "toCorr" }); await publicar(ninguem, k);
+    expect((await executores(ninguem)).every((e: any) => !e.equipeId && !e.tecnicoId)).toBe(true);
+    expect(await historicoDaOs(ninguem)).toMatch(/Sem técnico: a equipe Norte .*; na reserva, a equipe Sul /);
+  });
+
+  it("salvar a reserva: pede a titular, é outra, da empresa e ativa; vai ao Histórico", async () => {
+    for (const ruim of [{ equipeReservaId: "eqSul" }, { equipePreventivaId: "eqNorte", equipeReservaId: "eqNorte" }, { equipePreventivaId: "eqNorte", equipeReservaId: "eqOutra" }, { equipePreventivaId: "eqNorte", tecnicoReservaId: "tInativo" }, { equipePreventivaId: "eqNorte", equipeReservaId: "eqSul", tecnicoReservaId: "tRita" }]) {
+      const r = await chamar("contratos", "POST", { corpo: corpoContrato({ numero: "CT-RUIM", ...ruim }) });
+      expect(r.status, JSON.stringify([ruim, r.json])).toBe(400);
+      expect(r.json.campos).toHaveProperty("equipeReservaId");
+    }
+    const k = await novoContrato({ equipePreventivaId: "eqNorte" }), numero = `CT-${n}`;
+    expect((await editar(k, numero, { equipeReservaId: "eqSul" })).status).toBe(200);
+    expect(JSON.stringify(await prisma.contratoHistoricoStatus.findMany({ where: { contratoId: k } }))).toContain("Equipe reserva: — → Equipe Sul");
+    // a reserva não fica sem titular, nem igual a ela
+    expect((await editar(k, numero, { equipePreventivaId: null, tecnicoPreventivaId: null })).status).toBe(400);
+    expect((await editar(k, numero, { equipePreventivaId: "eqSul", tecnicoPreventivaId: null })).status).toBe(400);
+    expect((await editar(k, numero, { equipePreventivaId: "eqSul", tecnicoPreventivaId: null, equipeReservaId: "eqNorte" })).status).toBe(200);
+    const { impactoEquipe } = await import("@/lib/inativacao-server");
+    expect((await impactoEquipe("eqNorte", "e1"))!.avisos.join(" ")).toContain("É a reserva do contrato");
+  });
+
+  it("herança viva: mudou no contrato, muda em todos os planos sem executor próprio, sem cópia", async () => {
+    const k = await novoContrato({ equipePreventivaId: "eqNorte" }), numero = `CT-${n}`;
+    const a = await plano(k), b = await plano(k, { nome: "PMOC 2027: Anexo" }), proprio = await plano(k, { nome: "PMOC 2027: Com técnico", tecnicoPadraoId: "tBeto" });
+    for (const id of [a, b, proprio]) await novoItem(id);
+    const mostra = async (id: string) => { const c = (await chamar("cronograma", "GET", { id })).json; return c.executorPlano ?? c.executorContrato; };
+    expect([await mostra(a), await mostra(b), await mostra(proprio)]).toEqual(["Equipe Norte", "Equipe Norte", "Beto Lima (fictício)"]);
+    expect((await editar(k, numero, { equipePreventivaId: "eqSul", tecnicoPreventivaId: null })).status).toBe(200);
+    expect([await mostra(a), await mostra(b), await mostra(proprio)]).toEqual(["Equipe Sul", "Equipe Sul", "Beto Lima (fictício)"]);
+    expect(await prisma.pmoc.count({ where: { id: { in: [a, b] }, OR: [{ equipePadraoId: { not: null } }, { tecnicoPadraoId: { not: null } }] } })).toBe(0);
+  });
+
+  it("é preferência: trocar quem executa uma visita não muda o contrato, o plano nem as outras visitas", async () => {
+    const k = await novoContrato({ equipePreventivaId: "eqNorte", equipeReservaId: "eqSul" });
+    const id = await plano(k);
+    await novoItem(id); await publicar(id, k);
+    const v = await prisma.atividadeOs.findFirst({ where: { ordemServico: { pmocExecucoes: { some: { pmocId: id } } } }, orderBy: { dataAgendada: "asc" }, select: { id: true, ordemServicoId: true } });
+    const r = await chamar("atividade", "PUT", { id: v.ordemServicoId, atividadeId: v.id, corpo: { tecnicoIds: ["tRita"], responsavelId: "tRita", equipeId: null } });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    const ex = await executores(id);
+    expect(ex[0]).toMatchObject({ tecnicoId: "tRita", equipeId: null });
+    expect(ex.slice(1).every((e: any) => e.equipeId === "eqNorte")).toBe(true);
+    expect(await equipeDe(k)).toEqual({ equipePreventivaId: "eqNorte", tecnicoPreventivaId: null });
+    expect(await prisma.pmocCronograma.count({ where: { pmocId: id, OR: [{ tecnicoId: { not: null } }, { equipeId: { not: null } }] } })).toBe(0);
+  });
+
   it("duplicar leva a equipe ativa; renovar o plano segue o contrato", async () => {
     const { modeloParaDuplicar } = await import("@/lib/contratos/duplicar-server");
-    const k = await novoContrato({ equipePreventivaId: "eqNorte" });
-    expect(((await modeloParaDuplicar("e1", k)) as any).equipePreventivaId).toBe("eqNorte");
+    const k = await novoContrato({ equipePreventivaId: "eqNorte", tecnicoReservaId: "tRita" });
+    expect(await modeloParaDuplicar("e1", k)).toMatchObject({ equipePreventivaId: "eqNorte", tecnicoReservaId: "tRita" });
     const id = await plano(k);
     await novoItem(id); await publicar(id, k);
     const ren = await chamar("renovacao", "POST", { id, corpo: { nome: "PMOC 2028: Clínica", dataInicio: "2027-11-12", dataExpiracao: "2028-11-11" } });
@@ -233,6 +314,6 @@ describe.skipIf(!URL_PG)("Equipe da preventiva do contrato (PostgreSQL real)", (
     const novo = await prisma.pmoc.findFirst({ where: { nome: "PMOC 2028: Clínica" }, select: { contratoId: true, equipePadraoId: true } });
     expect(novo).toEqual({ contratoId: k, equipePadraoId: null });
     await prisma.equipe.update({ where: { id: "eqNorte" }, data: { status: "INATIVA" } });
-    expect(((await modeloParaDuplicar("e1", k)) as any).equipePreventivaId).toBeNull();
+    expect(await modeloParaDuplicar("e1", k)).toMatchObject({ equipePreventivaId: null, tecnicoReservaId: null });
   });
 });

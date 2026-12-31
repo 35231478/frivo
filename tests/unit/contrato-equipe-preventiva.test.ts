@@ -8,9 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { contratoNoTipo, executorDoItem } from "@/lib/pmoc-executor";
-import { nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
+import { entraNaTroca } from "@/lib/executor-futuras-server";
+import { nomeDaEquipePreventiva, type EquipesDoContrato } from "@/lib/contratos/equipe-preventiva";
 import { LinhaDoContrato, useEquipeDoContrato } from "@/components/os/equipe-do-contrato";
-import { VALOR_EXECUCAO_VAZIO, type OpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, type OpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,6 +24,18 @@ describe("quem executa: o item, depois o plano, depois o contrato", () => {
     expect(executorDoItem({}, {}, { tecnicoPreventivaId: "tRita" })).toEqual({ tecnicoId: "tRita", equipeId: null, origem: "CONTRATO" });
     expect(executorDoItem({}, {}, null)).toBeNull();
     expect(executorDoItem({}, {}, { equipePreventivaId: null, tecnicoPreventivaId: null })).toBeNull();
+  });
+  it("a reserva só acompanha a equipe do contrato", () => {
+    const comReserva = { ...contrato, equipeReservaId: "eqReserva" }, reserva = { tecnicoId: null, equipeId: "eqReserva" };
+    expect(executorDoItem({}, {}, comReserva)).toEqual({ tecnicoId: null, equipeId: "eqContrato", reserva, origem: "CONTRATO" });
+    expect(executorDoItem({}, plano, comReserva)).not.toHaveProperty("reserva");
+    expect(executorDoItem({ tecnicoId: "tItem" }, {}, comReserva)).not.toHaveProperty("reserva");
+    expect(executorDoItem({}, {}, { equipeReservaId: "eqReserva" })).toBeNull();
+  });
+  it("a OS que estava com a reserva acompanha a troca; a escolhida à mão fica", () => {
+    const de = { tecnicoId: null, equipeId: "eqContrato", reserva: { tecnicoId: null, equipeId: "eqReserva" } }, para = { tecnicoId: null, equipeId: "eqNova" };
+    expect(entraNaTroca({ tecnicoId: "t1", equipeId: "eqReserva" }, de, para)).toBe(true);
+    expect(entraNaTroca({ tecnicoId: "t1", equipeId: "eqOutra" }, de, para)).toBe(false);
   });
   it("o tipo de OS desligado não herda; vazio herda, porque está num cronograma", () => {
     expect(contratoNoTipo(contrato, { usarEquipeContrato: false })).toBeNull();
@@ -39,7 +52,7 @@ describe("quem executa: o item, depois o plano, depois o contrato", () => {
 describe("a OS já vem com a equipe do contrato", () => {
   let root: Root; let caixa: HTMLDivElement;
   let atual: ValorExecucao; let mudar: (p: { contratoId?: string; tipoOsId?: string; valor?: ValorExecucao }) => void;
-  let respostas: Record<string, unknown>;
+  let respostas: Record<string, Partial<EquipesDoContrato>>;
   const comp = [{ id: "toPrev" }];
   const opcoes = {
     carregando: false,
@@ -51,18 +64,20 @@ describe("a OS já vem com a equipe do contrato", () => {
     const [contratoId, setContrato] = useState("k1"), [tipoOsId, setTipo] = useState("toPrev"), [v, setV] = useState(valor);
     atual = v;
     mudar = (p) => { if (p.contratoId !== undefined) setContrato(p.contratoId); if (p.tipoOsId !== undefined) setTipo(p.tipoOsId); if (p.valor) setV(p.valor); };
-    return createElement(LinhaDoContrato, { texto: useEquipeDoContrato({ contratoId, tipoOsId, opcoes, valor: v, aplicar: setV }) });
+    const { texto, doContrato } = useEquipeDoContrato({ contratoId, tipoOsId, opcoes, valor: v, aplicar: setV });
+    return createElement("div", null, createElement(SeletorExecucao, { opcoes, tipoOsId, valor: v, onChange: setV, doContrato }), createElement(LinhaDoContrato, { texto }));
   }
   const esperar = async () => { for (let i = 0; i < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
   const montar = async (valor?: ValorExecucao) => { await act(async () => { root.render(createElement(Tela, { valor })); }); await esperar(); };
   const linha = () => caixa.querySelector("[data-equipe-do-contrato]")?.textContent ?? null;
-  const NORTE = { tipo: "equipe", id: "eqNorte", nome: "Equipe Norte" };
+  const NORTE = { tipo: "equipe", id: "eqNorte", nome: "Equipe Norte", ativa: true } as const, SUL = { tipo: "equipe", id: "eqSul", nome: "Equipe Sul", ativa: true } as const;
+  const abrirLista = async () => { await act(async () => (caixa.querySelector("[data-busca-executor] button") as HTMLButtonElement).click()); return [...document.querySelectorAll("[role=option]")]; };
 
   beforeEach(() => {
-    respostas = { "k1|toPrev": NORTE, "k2|toPrev": { tipo: "equipe", id: "eqSul", nome: "Equipe Sul" } };
+    respostas = { k1: { equipe: NORTE, tipos: ["toPrev"] }, k2: { equipe: SUL, tipos: ["toPrev"] } };
     vi.stubGlobal("fetch", vi.fn(async (u: string) => {
       const q = new URL(u, "http://x").searchParams;
-      return new Response(JSON.stringify({ equipe: respostas[`${q.get("contratoId")}|${q.get("tipoOsId")}`] ?? null }), { headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify({ equipe: null, reserva: null, tipos: [], ...respostas[q.get("contratoId") ?? ""] }), { headers: { "content-type": "application/json" } });
     }));
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   });
@@ -96,10 +111,41 @@ describe("a OS já vem com a equipe do contrato", () => {
     expect(atual).toEqual(VALOR_EXECUCAO_VAZIO);
   });
   it("equipe sem ninguém apto no tipo: a OS fica livre e a linha diz o motivo", async () => {
-    respostas["k1|toCorr"] = NORTE;
+    respostas.k1 = { equipe: NORTE, tipos: ["toPrev", "toCorr"] };
     await montar();
     await act(async () => mudar({ tipoOsId: "toCorr" })); await esperar();
     expect(atual).toEqual(VALOR_EXECUCAO_VAZIO);
     expect(linha()).toBe("Do contrato: Equipe Norte, sem colaborador apto neste tipo de OS.");
+  });
+  it("a titular não pode: vem a reserva, e a linha diz por quê", async () => {
+    respostas.k1 = { equipe: NORTE, reserva: SUL, tipos: ["toCorr", "toPrev"] };
+    await montar();
+    expect(atual.equipeId).toBe("eqNorte");
+    await act(async () => mudar({ tipoOsId: "toCorr" })); await esperar();
+    expect(atual).toMatchObject({ equipeId: "eqSul", responsavelId: "tRita" });
+    expect(linha()).toBe("Reserva do contrato: Equipe Sul. Equipe Norte: sem colaborador apto neste tipo de OS.");
+  });
+  it("na corretiva as duas ficam no topo com a etiqueta, sem marcar nada, e avisam quem não tem a habilidade", async () => {
+    respostas.k1 = { equipe: NORTE, reserva: SUL, tipos: ["toPrev"] };
+    await montar();
+    await act(async () => mudar({ tipoOsId: "toCorr" })); await esperar();
+    expect(atual).toEqual(VALOR_EXECUCAO_VAZIO);
+    expect(linha()).toBeNull();
+    const l = await abrirLista();
+    expect(l.slice(0, 2).map((o) => [o.getAttribute("data-opcao-equipe"), o.querySelector("[data-etiqueta-contrato]")?.textContent, !!o.querySelector("[data-sem-apto]"), o.getAttribute("aria-selected")]))
+      .toEqual([["eqNorte", "Equipe do contrato", true, "false"], ["eqSul", "Reserva do contrato", false, "false"]]);
+    expect(l.filter((o) => o.getAttribute("data-opcao-equipe") === "eqNorte")).toHaveLength(1);
+    await act(async () => (l[0] as HTMLElement).click());
+    expect(caixa.querySelector("[data-fora-equipe]")?.textContent).toContain("Lia, Beto");
+  });
+  it("o colaborador do contrato sem a habilidade aparece no topo com o aviso, mesmo fora da lista", async () => {
+    respostas.k1 = { equipe: { tipo: "tecnico", id: "tBeto", nome: "Beto", ativa: true }, tipos: [] };
+    await montar();
+    await act(async () => mudar({ tipoOsId: "toCorr" })); await esperar();
+    const [primeiro] = await abrirLista();
+    expect(primeiro.getAttribute("data-opcao-colaborador")).toBe("tBeto");
+    expect(primeiro.textContent).toContain("Sem habilitação neste tipo de OS");
+    await act(async () => (primeiro as HTMLElement).click());
+    expect(caixa.querySelector("[data-sem-competencia]")?.textContent).toContain("Beto");
   });
 });

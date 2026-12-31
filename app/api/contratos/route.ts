@@ -25,7 +25,7 @@ import { pode } from "@/lib/permissoes";
 import { vendedorAtivo } from "@/lib/orcamentos/venda-server";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { repeticaoParaGravar } from "@/lib/financeiro/contrato-previsao";
-import { erroEquipePreventiva } from "@/lib/contratos/equipe-preventiva-server";
+import { erroDasEquipesDoContrato } from "@/lib/contratos/equipe-preventiva-server";
 import { nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 
 export async function GET(req: NextRequest) {
@@ -145,9 +145,9 @@ export async function POST(req: NextRequest) {
     if (e instanceof ErroItensContrato) return erroNoCampo(e.campo, e.message, 400);
     const r = respostaRefEmpresa(e); if (r) return r; throw e;
   }
-  // Equipe da preventiva: uma equipe OU um colaborador, da empresa e ativo
-  const equipeInvalida = await erroEquipePreventiva(empresaId, resto);
-  if (equipeInvalida) return erroNoCampo("equipePreventivaId", equipeInvalida, 400);
+  // Equipe da preventiva e reserva: em cada uma, uma equipe OU um colaborador, da empresa e ativo
+  const equipeInvalida = await erroDasEquipesDoContrato(empresaId, resto);
+  if (equipeInvalida) return erroNoCampo(equipeInvalida.campo, equipeInvalida.erro, 400);
   // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
   try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }

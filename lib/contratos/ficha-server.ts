@@ -29,6 +29,8 @@ export const INCLUIR_CONTRATO = {
   // Equipe da preventiva: uma equipe OU um colaborador
   equipePreventiva: { select: { id: true, nome: true, status: true } },
   tecnicoPreventiva: { select: { id: true, nome: true, ativo: true } },
+  equipeReserva: { select: { id: true, nome: true, status: true } },
+  tecnicoReserva: { select: { id: true, nome: true, ativo: true } },
   // Contrato público: quem fiscaliza e quem cuida do contrato no órgão
   fiscal: { select: SELECT_CONTATO_ORGAO },
   gestor: { select: SELECT_CONTATO_ORGAO },

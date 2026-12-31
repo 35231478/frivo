@@ -9,7 +9,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroPmoc } from "@/lib/pmoc-server";
-import { composicaoDaEquipe, executorValido, type Executor } from "@/lib/pmoc-executor";
+import { composicaoDaEquipe, executorValido, type Executor, type ExecutorComReserva } from "@/lib/pmoc-executor";
 import { veiculoSugerido } from "@/lib/veiculos/sugerido-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -67,10 +67,24 @@ export async function executorMantidoInativo(empresaId: string, novo: Executor, 
 }
 
 /** `veiculoId`: o da equipe ou o padrão do técnico (lib/veiculos/sugerido-server); null = sem vínculo */
-export type Composicao = { responsavel: string; outros: string[]; equipeId: string | null; veiculoId: string | null };
+export type Composicao = {
+  responsavel: string; outros: string[]; equipeId: string | null; veiculoId: string | null;
+  /** Entrou a reserva do contrato: por que a equipe da preventiva não pôde */
+  reservaPorque?: string;
+};
+
+/** Para o Histórico da OS: " Reserva do contrato: a equipe Norte está inativa." ("" = quem entrou foi a titular) */
+export const fraseDaReserva = (c: { reservaPorque?: string }) => (c.reservaPorque ? ` Reserva do contrato: ${c.reservaPorque}.` : "");
 
 /** Quem entra na OS que o cronograma vai gerar; `{ motivo }` quando ninguém pode (a OS nasce sem técnico) */
-export async function composicaoParaGerar(db: Db, empresaId: string, e: Executor, tipoOsId: string): Promise<Composicao | { motivo: string }> {
+export async function composicaoParaGerar(db: Db, empresaId: string, e: ExecutorComReserva, tipoOsId: string): Promise<Composicao | { motivo: string }> {
+  const titular = await composicaoDe(db, empresaId, e, tipoOsId);
+  if ("responsavel" in titular || !e.reserva) return titular;
+  const reserva = await composicaoDe(db, empresaId, e.reserva, tipoOsId);
+  return "responsavel" in reserva ? { ...reserva, reservaPorque: titular.motivo } : { motivo: `${titular.motivo}; na reserva, ${reserva.motivo}` };
+}
+
+async function composicaoDe(db: Db, empresaId: string, e: Executor, tipoOsId: string): Promise<Composicao | { motivo: string }> {
   if (e.tecnicoId) {
     const t = await db.tecnico.findFirst({
       where: { id: e.tecnicoId, empresaId },
