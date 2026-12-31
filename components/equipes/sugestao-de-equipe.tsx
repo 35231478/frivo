@@ -25,17 +25,18 @@ export function UsarSugestao({ sugestao: s, contratoId, onEscolher, aoUsar }: { 
   }
   return (
     <div className="mt-1 text-xs text-ink-muted" data-sugestao-equipe={s.equipeId}>
-      <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-        <Sparkles className="w-3.5 h-3.5 shrink-0 text-acento" aria-hidden />
-        <span>{textoSugestao(s)}</span>
-        <Dica texto={DICA_SUGESTAO} rotulo="Sugestão de equipe" />
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span>
+          <Sparkles className="mr-1 inline w-3.5 h-3.5 align-text-bottom text-acento" aria-hidden />
+          {textoSugestao(s)} <Dica texto={DICA_SUGESTAO} rotulo="Sugestão de equipe" />
+        </span>
         {(contratoId || onEscolher) && (
           <button type="button" onClick={() => void usar()} disabled={gravando} aria-label={`Usar a ${s.nome}`} data-usar-sugestao
             className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-primary-300 px-2 font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-60">
             {gravando && <Loader2 className="w-3 h-3 animate-spin" aria-hidden />} Usar
           </button>
         )}
-      </span>
+      </div>
       {erro && <span role="alert" className="block text-atrasado-texto">{erro}</span>}
     </div>
   );
