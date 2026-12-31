@@ -75,6 +75,7 @@ import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/re
 import { contarAvisosChegada, SEM_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada-server";
 import { contarBoletosAConferir, SEM_BOLETOS_A_CONFERIR } from "@/lib/financeiro/boleto-pedido-aviso";
 import { contarContratosVencendo, SEM_CONTRATOS_VENCENDO } from "@/lib/contratos/renovacao-server";
+import { contarLocaisFora, type ContagemLocaisFora } from "@/lib/contratos/locais-fora-server";
 
 /** A fatura aprovada pelo cliente fica no sino até a nota sair, por no máximo estes dias */
 const DIAS_FATURA_APROVADA = 7;
@@ -247,6 +248,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     painel && e.folha && empresaTemModulo(desligados, "folha")
       ? avisoDaFolha(empresaId, agora).catch((err) => { console.error("[sino] folha do mês", err); return null; })
       : null,
+    // Local com plano ativo fora do contrato: quem decide o contrato (Contratos › Editar) e vê PMOC; nunca derruba o painel
+    painel && e.reajustes && temContratos && e.pmoc && temPmoc
+      ? contarLocaisFora(empresaId, agora).catch((err): ContagemLocaisFora => { console.error("[sino] local fora do contrato", err); return {}; })
+      : ({} as ContagemLocaisFora),
   ] as const);
 
   // Estas esperavam todas as outras terminarem; saem junto com elas
@@ -359,7 +364,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.licitacoes && temLicitacoes ? contarAvisosDatas(empresaId, agora) : Promise.resolve(SEM_DATAS),
   ]), contarWhatsapp(), contarSoNoPainel(), contarForaDoNumero()]);
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas, faturasDoCliente, datasLicitacao] = contagensDoSino;
-  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, certificadoDigitalDias, documentosEmpresa, contratosVencendo, cadastrosAConferir, retornosAConfirmar, documentosAntesDaSessao, folhaAGerar] = soNoPainel;
+  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, certificadoDigitalDias, documentosEmpresa, contratosVencendo, cadastrosAConferir, retornosAConfirmar, documentosAntesDaSessao, folhaAGerar, locaisForaDoContrato] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
   const verOrdens = e.prazos, verCompras = e.comprasPendentes;
@@ -453,6 +458,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       certificadoDigitalDias,
       ...documentosEmpresa,
       ...contratosVencendo,
+      ...locaisForaDoContrato,
       ...cadastrosAConferir,
       ...retornosAConfirmar,
       ...documentosAntesDaSessao,

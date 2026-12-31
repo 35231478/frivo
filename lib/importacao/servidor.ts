@@ -2,6 +2,7 @@
  * Importação por planilha — lado do servidor: permissões, contexto (o que já existe NA EMPRESA DA
  * SESSÃO) e gravação em lotes. Só cria e atualiza: nunca apaga, nunca inativa, nunca reativa.
  */
+import { mapasDosLocaisFora } from "@/lib/importacao/locais-fora-server";
 import { randomUUID } from "node:crypto";
 import { colisaoDeSku } from "@/lib/produtos/codigo-server";
 import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
@@ -277,6 +278,7 @@ export async function carregarContexto(
         if (u.principal) mapas.unidades.set(`${u.clienteId}|*principal`, u.id);
       }
       principalPeloNome(mapas.unidades, us);
+      Object.assign(mapas, await mapasDosLocaisFora(empresaId, entidade, new Map(us.map((x) => [x.id, x.nome]))));
       if (entidade === "contratos") {
         const servicos = await prisma.servico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, codigo: true }, orderBy: { nome: "asc" } });
         refs.servico = servicos.map((s) => ({ valor: s.id, rotulo: s.nome, aceitos: s.codigo ? [s.codigo] : [] }));

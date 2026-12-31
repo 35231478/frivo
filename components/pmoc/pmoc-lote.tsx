@@ -10,6 +10,8 @@ import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { AvisoLocaisFora } from "@/components/contratos/locais-fora";
+import { juntarLocaisFora, type ContratoComLocaisFora } from "@/lib/contratos/locais";
 import { AvisoArtSemUso } from "@/components/arts/aviso-sem-uso";
 import { chaveDoAlvo, type AvisoSemUso } from "@/lib/arts/sem-uso";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -65,6 +67,7 @@ export function JanelaLotePmoc({ acao, ids, onFechar }: { acao: Acao; ids: strin
   const [falhas, setFalhas] = useState<{ id: string; nome: string; motivo: string }[] | null>(null);
   const [mudou, setMudou] = useState(false);
   const [arts, setArts] = useState<AvisoSemUso[]>([]);
+  const [locais, setLocais] = useState<ContratoComLocaisFora[]>([]);
   const lista = ids.join(",");
   useEffect(() => {
     let vivo = true;
@@ -82,22 +85,22 @@ export function JanelaLotePmoc({ acao, ids, onFechar }: { acao: Acao; ids: strin
   const aplicando = andamento !== null;
 
   async function aplicar() {
-    const ruins: { id: string; nome: string; motivo: string }[] = [], paradas = new Map<string, AvisoSemUso>();
+    const ruins: { id: string; nome: string; motivo: string }[] = [], paradas = new Map<string, AvisoSemUso>(), fora: ContratoComLocaisFora[] = [];
     for (const [i, p] of vao.entries()) {
       setAndamento(i + 1);
       const r = await fetch(acao === "renovar" ? `/api/pmocs/${p.id}/renovacao` : "/api/pmocs/publicar", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(acao === "renovar" ? p.proposta : { pmocId: p.id }),
       }).catch(() => null);
       const d = await r?.json().catch(() => null);
-      if (r?.ok) { for (const a of (d?.artsSemUso ?? []) as AvisoSemUso[]) paradas.set(chaveDoAlvo(a), a); continue; }
+      if (r?.ok) { for (const a of (d?.artsSemUso ?? []) as AvisoSemUso[]) paradas.set(chaveDoAlvo(a), a); fora.push(...((d?.locaisFora ?? []) as ContratoComLocaisFora[])); continue; }
       ruins.push({ id: p.id, nome: p.nome, motivo: d?.erro ?? "Sem conexão. Confira o plano antes de repetir." });
     }
     setAndamento(null);
     const feitos = vao.length - ruins.length;
     if (feitos) { setMudou(true); router.refresh(); toast(t.feito(feitos)); }
-    // A ART que ficou sem plano nenhum: a janela continua aberta com o aviso
-    setArts([...paradas.values()]);
-    if (ruins.length || paradas.size) setFalhas(ruins); else onFechar(true);
+    // A ART que ficou sem plano nenhum, ou o local fora do contrato: a janela continua aberta com o aviso
+    setArts([...paradas.values()]); setLocais(juntarLocaisFora(fora));
+    if (ruins.length || paradas.size || fora.length) setFalhas(ruins); else onFechar(true);
   }
 
   const fechar = () => { if (!aplicando) onFechar(mudou); };
@@ -107,6 +110,7 @@ export function JanelaLotePmoc({ acao, ids, onFechar }: { acao: Acao; ids: strin
         {!planos && !erro && <p className="flex items-center gap-2 text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>}
         {erro && <ErroAoCarregar compacto oque="os planos" motivo={erro} onTentar={() => setTentativa((x) => x + 1)} />}
         {falhas && <AvisoArtSemUso avisos={arts} podeEditar={pode("clientes", "editar")} comCliente />}
+        {falhas && <AvisoLocaisFora contratos={locais} comCliente aoIncluir={(id) => setLocais((l) => l.filter((x) => x.contratoId !== id))} />}
         {falhas && falhas.length > 0 && (
           <ul className="space-y-1.5" data-falhas-lote>
             {falhas.map((f) => <li key={f.id}><Link href={`/pmoc/${f.id}`} className="font-semibold text-ink underline">{f.nome}</Link> <span className="text-atrasado-texto">{f.motivo}</span></li>)}
