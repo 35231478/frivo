@@ -11,6 +11,9 @@ import { decodificarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { alvosDaArt, arquivoNoPlano, clientesDaArt, itemQueCobre, resumoDosClientes, type AlvoDoPlano, DIAS_AVISO_PADRAO, DIAS_LEMBRETE_PADRAO, situacaoDoTermino, type ArtInput, type ItemArtInput, type SituacaoArt } from "@/lib/arts/art";
+import { chaveDoAlvo, nomeDoItem, type AlvoSemUso, type AvisoSemUso } from "@/lib/arts/sem-uso";
+import { artsSemUso } from "@/lib/arts/sem-uso-server";
+import { numeroArt } from "@/lib/arts/rotulo";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 export class ErroArt extends Error {
@@ -79,6 +82,8 @@ export interface ItemArtTela {
   id: string; clienteId: string; clienteNome: string; contratoId: string | null; contratoNumero: string | null; unidadeId: string | null; unidadeNome: string | null;
   contratante: string | null; inicio: string | null; termino: string | null; arquivoNome: string | null;
   encerrado: boolean; substituidoPorArtId: string | null; situacao: SituacaoArt; dias: number | null;
+  /** Na múltipla: o item não cobre mais nenhum plano vigente (lib/arts/sem-uso) */
+  semUso: boolean;
 }
 export interface ArtTela {
   id: string; clienteId: string; clienteNome: string;
@@ -91,12 +96,14 @@ export interface ArtTela {
   arquivoNome: string | null; encerrada: boolean; substituidaPor: { id: string; numero: string } | null;
   /** A situação mais urgente entre os alvos (a ART individual, ou os itens da múltipla) */
   situacao: SituacaoArt; dias: number | null;
+  /** Nada nela cobre plano vigente, e os avisos ainda por decidir (o mantido não volta) */
+  semUso: boolean; avisosSemUso: AvisoSemUso[];
   itens: ItemArtTela[];
 }
 
 const ORDEM_URGENCIA: SituacaoArt[] = ["VENCIDA", "VENCENDO", "VIGENTE", "SEM_TERMINO", "ENCERRADA"];
 
-export function artParaTela(a: LinhaArt, diasAviso: number, agora = new Date()): ArtTela {
+export function artParaTela(a: LinhaArt, diasAviso: number, agora = new Date(), parados: ReadonlyMap<string, AlvoSemUso> = new Map()): ArtTela {
   const encerrada = !!a.encerradaEm;
   const itens: ItemArtTela[] = a.itens.map((i) => {
     const s = situacaoDoTermino(a.tipo === "MULTIPLA" ? (i.termino ?? a.termino) : a.termino, encerrada || !!i.encerradoEm, diasAviso, agora);
@@ -104,9 +111,13 @@ export function artParaTela(a: LinhaArt, diasAviso: number, agora = new Date()):
       id: i.id, clienteId: i.clienteId ?? a.clienteId, clienteNome: i.cliente?.nome ?? a.cliente.nome, contratoId: i.contratoId, contratoNumero: i.contrato?.numero ?? null, unidadeId: i.unidadeId, unidadeNome: i.unidade?.nome ?? null,
       contratante: i.contratante, inicio: iso(i.inicio), termino: iso(i.termino), arquivoNome: i.arquivoNome, encerrado: !!i.encerradoEm,
       substituidoPorArtId: i.substituidoPorArtId, situacao: s.situacao, dias: s.dias,
+      semUso: parados.has(`item:${i.id}`),
     };
   });
-  const alvos = alvosDaArt({ ...a, itens: a.itens }).map((x) => situacaoDoTermino(x.termino, false, diasAviso, agora));
+  const todos = alvosDaArt({ ...a, itens: a.itens });
+  const emUso = todos.filter((x) => !parados.has(chaveDoAlvo(x)));
+  // O item sem uso não puxa a situação da ART: vale a dos que ainda cobrem alguma coisa
+  const alvos = (emUso.length ? emUso : todos).map((x) => situacaoDoTermino(x.termino, false, diasAviso, agora));
   const pior = alvos.length
     ? alvos.sort((x, y) => ORDEM_URGENCIA.indexOf(x.situacao) - ORDEM_URGENCIA.indexOf(y.situacao) || (x.dias ?? 1e9) - (y.dias ?? 1e9))[0]
     // A múltipla recém-cadastrada, ainda sem item, mostra a própria vigência; com todos os itens encerrados, está encerrada
@@ -118,6 +129,11 @@ export function artParaTela(a: LinhaArt, diasAviso: number, agora = new Date()):
     rtRegistroUf: a.responsavelTecnico?.registroUf ?? null, rtRnp: a.responsavelTecnico?.rnp ?? null,
     valor: a.valor != null ? Number(a.valor) : null, observacao: a.observacao, arquivoNome: a.arquivoNome, encerrada,
     substituidaPor: a.substituidaPor, situacao: pior.situacao, dias: pior.dias, itens,
+    semUso: todos.length > 0 && !emUso.length,
+    avisosSemUso: todos.filter((x) => parados.get(chaveDoAlvo(x))?.mantida === false).map((x) => {
+      const i = itens.find((y) => y.id === x.itemId);
+      return { artId: a.id, itemId: x.itemId, numero: a.numero, clienteNome: i?.clienteNome ?? a.cliente.nome, item: i ? nomeDoItem(i) : null };
+    }),
   };
 }
 
@@ -132,13 +148,15 @@ const menorTermino = (ts: (Date | null)[]) => ts.reduce<Date | null>((m, t) => (
 
 /** As ARTs da empresa (de um cliente, se pedir: as dele e as múltiplas com item dele), as abertas primeiro e as mais urgentes antes */
 export async function listarArts(empresaId: string, filtro: { clienteId?: string | null; encerradas?: boolean } = {}, agora = new Date()): Promise<ArtTela[]> {
-  const cfg = await configArt(empresaId);
+  const [cfg, parados] = await Promise.all([configArt(empresaId), artsSemUso(empresaId, agora)]);
   const linhas = await prisma.art.findMany({
     where: { empresaId, ...(filtro.clienteId ? ondeArtDoCliente(filtro.clienteId) : {}), ...(filtro.encerradas ? {} : { encerradaEm: null }) },
     select: SELECT_ART, orderBy: [{ termino: { sort: "asc", nulls: "last" } }, { numero: "asc" }],
   });
-  return linhas.map((a) => artParaTela(filtro.clienteId ? soDoCliente(a, filtro.clienteId) : a, cfg.avisoDias, agora))
-    .sort((x, y) => ORDEM_URGENCIA.indexOf(x.situacao) - ORDEM_URGENCIA.indexOf(y.situacao) || (x.dias ?? 1e9) - (y.dias ?? 1e9));
+  // A sem uso não disputa o topo com as vencidas: fica depois das vigentes
+  const ordem = (a: ArtTela) => ORDEM_URGENCIA.indexOf(a.semUso ? "SEM_TERMINO" : a.situacao);
+  return linhas.map((a) => artParaTela(filtro.clienteId ? soDoCliente(a, filtro.clienteId) : a, cfg.avisoDias, agora, parados))
+    .sort((x, y) => ordem(x) - ordem(y) || (x.dias ?? 1e9) - (y.dias ?? 1e9));
 }
 
 export interface EnvioTela { id: string; etapa: string; canal: string; para: string | null; cc: string | null; ok: boolean; erro: string | null; itemId: string | null; criadoEm: string }
@@ -173,13 +191,14 @@ export async function obterArt(empresaId: string, id: string, agora = new Date()
     },
   });
   if (!a) return null;
-  const [cfg, opcoes, clientes] = await Promise.all([
+  const [cfg, parados, opcoes, clientes] = await Promise.all([
     configArt(empresaId),
+    artsSemUso(empresaId, agora),
     opcoesDoItem(empresaId, a.clienteId),
     a.tipo === "MULTIPLA" ? prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }) : [],
   ]);
   return {
-    ...artParaTela(a, cfg.avisoDias, agora),
+    ...artParaTela(a, cfg.avisoDias, agora, parados),
     opcoes: { ...opcoes, clientes },
     envios: a.envios.map((e) => ({ id: e.id, etapa: e.etapa, canal: e.canal, para: e.para, cc: e.cc, ok: e.ok, erro: e.erro, itemId: e.artItemId, criadoEm: e.criadoEm.toISOString() })),
     pmocs: a.pmocs, orcamentos: a.orcamentos.map((o) => ({ id: o.id, numero: o.codigo })),
@@ -273,6 +292,13 @@ export async function reabrirArt(empresaId: string, id: string): Promise<void> {
   if (a.substituidaPorId) throw new ErroArt(MSG_ART_RENOVADA_NAO_REABRE, 409);
 }
 
+/** "Manter" no aviso da ART (ou do item da múltipla) que não cobre mais nenhum plano vigente: o aviso não volta. */
+export async function manterSemUso(empresaId: string, id: string, itemId?: string | null): Promise<void> {
+  const marca = { data: { manterSemUsoEm: new Date() } };
+  const r = itemId ? await prisma.artItem.updateMany({ where: { id: itemId, artId: id, empresaId }, ...marca }) : await prisma.art.updateMany({ where: { id, empresaId }, ...marca });
+  if (!r.count) throw new ErroArt(itemId ? "Item não encontrado. Atualize a página." : "ART não encontrada. Atualize a página.", 404);
+}
+
 /** Exclui só a ART que ninguém usa (sem contrato, local, PMOC, orçamento ou renovação). A usada, encerra-se. */
 export async function excluirArt(empresaId: string, id: string, usuarioId?: string | null): Promise<void> {
   const a = await prisma.art.findFirst({ where: { id, empresaId }, select: { numero: true, cliente: { select: { nome: true } }, substituidaPorId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true, anteriores: true, envios: true } } } });
@@ -358,6 +384,21 @@ export async function tirarItem(empresaId: string, artId: string, itemId: string
   if (item.contratoId) await espelharContrato(prisma, empresaId, item.contratoId);
 }
 
+/** Desfaz o "Encerrar" do item. O renovado não volta, nem o de contrato que já está em outra ART. */
+export async function reabrirItem(empresaId: string, artId: string, itemId: string): Promise<void> {
+  const item = await prisma.artItem.findFirst({ where: { id: itemId, artId, empresaId }, select: { contratoId: true, encerradoEm: true, substituidoPorArtId: true, art: { select: { encerradaEm: true } } } });
+  if (!item) throw new ErroArt("Item não encontrado. Atualize a página.", 404);
+  if (!item.encerradoEm) return;
+  if (item.substituidoPorArtId) throw new ErroArt(MSG_ART_RENOVADA_NAO_REABRE, 409);
+  if (item.art.encerradaEm) throw new ErroArt("Reabra a ART antes de reabrir o item.", 409);
+  await prisma.$transaction(async (tx) => {
+    const outra = item.contratoId ? await tx.artItem.findFirst({ where: { empresaId, contratoId: item.contratoId, encerradoEm: null }, select: { art: { select: { numero: true } } } }) : null;
+    if (outra) throw new ErroArt(`O contrato deste item já está na ART ${numeroArt(outra.art.numero)}. O item continua encerrado.`, 409);
+    await tx.artItem.update({ where: { id: itemId }, data: { encerradoEm: null } });
+  });
+  if (item.contratoId) await espelharContrato(prisma, empresaId, item.contratoId);
+}
+
 /** O arquivo da ART (ou do item da múltipla) */
 export async function arquivoDaArt(empresaId: string, artId: string, itemId?: string | null): Promise<(LinhaArquivo & { nome: string; tamanho: number }) | null> {
   const sel = { conteudo: true, chaveArquivo: true, arquivoTipo: true, arquivoNome: true, arquivoTamanho: true } as const;
@@ -379,13 +420,16 @@ export async function arquivoDaArtDoPlano(empresaId: string, artId: string, plan
 export async function avisoDaArtDoPlano(empresaId: string, artId: string | null, plano: AlvoDoPlano, agora = new Date()): Promise<{ artId: string; numero: string; situacao: "VENCIDA" | "VENCENDO"; dias: number; termino: string } | null> {
   if (!artId) return null;
   const [a, cfg] = await Promise.all([
-    prisma.art.findFirst({ where: { id: artId, empresaId }, select: { id: true, clienteId: true, numero: true, tipo: true, termino: true, encerradaEm: true, itens: { where: { encerradoEm: null }, select: { clienteId: true, contratoId: true, unidadeId: true, termino: true } } } }),
+    prisma.art.findFirst({ where: { id: artId, empresaId }, select: { id: true, clienteId: true, numero: true, tipo: true, termino: true, encerradaEm: true, itens: { where: { encerradoEm: null }, select: { id: true, clienteId: true, contratoId: true, unidadeId: true, termino: true } } } }),
     configArt(empresaId),
   ]);
   if (!a) return null;
   // Na múltipla, vale o término do item que cobre o plano
-  const termino = (a.tipo === "MULTIPLA" && itemQueCobre(a, plano)?.termino) || a.termino;
+  const item = a.tipo === "MULTIPLA" ? itemQueCobre(a, plano) : null;
+  const termino = item?.termino || a.termino;
   const s = situacaoDoTermino(termino, !!a.encerradaEm, cfg.avisoDias, agora);
+  // A ART sem uso não avisa vencimento (o plano dela já terminou ou tem outra)
+  if ((s.situacao === "VENCIDA" || s.situacao === "VENCENDO") && (await artsSemUso(empresaId, agora)).has(chaveDoAlvo({ artId: a.id, itemId: item?.id ?? null }))) return null;
   return termino && s.dias !== null && (s.situacao === "VENCIDA" || s.situacao === "VENCENDO") ? { artId: a.id, numero: a.numero, situacao: s.situacao, dias: s.dias, termino: termino.toISOString().slice(0, 10) } : null;
 }
 
@@ -448,12 +492,16 @@ export async function espelhar(tx: Tx, empresaId: string, artId: string): Promis
 // Pendências
 
 export interface AvisoArt { artId: string; itemId: string | null; clienteNome: string; numero: string; dias: number }
-export interface ContagemArts { artsVencendo: number; artsVencidas: number; artVencendo: AvisoArt | null; artVencida: AvisoArt | null }
-export const SEM_ARTS: ContagemArts = { artsVencendo: 0, artsVencidas: 0, artVencendo: null, artVencida: null };
+export interface ContagemArts {
+  artsVencendo: number; artsVencidas: number; artVencendo: AvisoArt | null; artVencida: AvisoArt | null;
+  /** As que não cobrem mais nenhum plano vigente e ainda esperam Encerrar ou Manter */
+  artsSemUso: number; artSemUso: Omit<AvisoArt, "dias"> | null;
+}
+export const SEM_ARTS: ContagemArts = { artsVencendo: 0, artsVencidas: 0, artVencendo: null, artVencida: null, artsSemUso: 0, artSemUso: null };
 
-/** Cada alvo (a ART individual, cada item da múltipla) vencendo nos dias de aviso da empresa, e vencido; o mais urgente de cada */
+/** Cada alvo (a ART individual, cada item da múltipla) vencendo nos dias de aviso da empresa, e vencido; o mais urgente de cada. O sem uso não vence: tem o próprio aviso */
 export async function contarAvisosArt(empresaId: string, agora = new Date()): Promise<ContagemArts> {
-  const cfg = await configArt(empresaId);
+  const [cfg, parados] = await Promise.all([configArt(empresaId), artsSemUso(empresaId, agora)]);
   const arts = await prisma.art.findMany({
     where: { empresaId, encerradaEm: null },
     select: { id: true, tipo: true, numero: true, termino: true, encerradaEm: true, cliente: { select: { nome: true } }, itens: { where: { encerradoEm: null }, select: { id: true, termino: true, encerradoEm: true, cliente: { select: { nome: true } } } } },
@@ -461,9 +509,12 @@ export async function contarAvisosArt(empresaId: string, agora = new Date()): Pr
   const r: ContagemArts = { ...SEM_ARTS };
   for (const a of arts) {
     for (const alvo of alvosDaArt(a)) {
+      const parado = parados.get(chaveDoAlvo(alvo));
+      if (parado?.mantida) continue;
       const s = situacaoDoTermino(alvo.termino, false, cfg.avisoDias, agora);
       const doItem = a.itens.find((i) => i.id === alvo.itemId)?.cliente?.nome;
       const aviso = { artId: a.id, itemId: alvo.itemId, clienteNome: doItem ?? a.cliente.nome, numero: a.numero, dias: s.dias ?? 0 };
+      if (parado) { r.artsSemUso++; const { dias: _, ...semDias } = aviso; r.artSemUso ??= semDias; continue; }
       if (s.situacao === "VENCENDO") { r.artsVencendo++; if (!r.artVencendo || aviso.dias < r.artVencendo.dias) r.artVencendo = aviso; }
       if (s.situacao === "VENCIDA") { r.artsVencidas++; if (!r.artVencida || aviso.dias > r.artVencida.dias) r.artVencida = aviso; }
     }
