@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, CheckCircle2, Layers, Loader2, PencilLine, ScanLine, Smartphone, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, Layers, Loader2, PencilLine, QrCode, ScanLine, Smartphone, Undo2, X } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
@@ -15,6 +15,7 @@ import {
   ROTULO_ACAO, ROTULO_SITUACAO, type AcaoAlteracao, type GrupoMesmoModelo, type ModoCorrecao, type SituacaoAlteracao,
 } from "@/lib/equipamento/alteracoes-campo";
 import { ehAvisoDeEtiqueta, ROTULO_ETIQUETA_ILEGIVEL } from "@/lib/equipamento/etiqueta-ilegivel";
+import { ehAvisoDeQrInativo, ROTULO_QR_INATIVO, textoQrInativo } from "@/lib/equipamento/etiqueta-inativo";
 import type { AlteracaoNaLista } from "@/lib/equipamento/alteracoes-campo-server";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -74,7 +75,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
       const r = await fetch(`/api/equipamentos/alteracoes-campo/${a.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
-      toast(ehAvisoDeEtiqueta(a) ? `Aviso conferido: ${a.equipamento.titulo}.` : `${ROTULO_SITUACAO[d.situacao as SituacaoAlteracao] ?? "Feito"}: ${a.rotulo} de ${a.equipamento.titulo}.`);
+      toast(ehAviso(a) ? `Aviso conferido: ${a.equipamento.titulo}.` : `${ROTULO_SITUACAO[d.situacao as SituacaoAlteracao] ?? "Feito"}: ${a.rotulo} de ${a.equipamento.titulo}.`);
       router.refresh();
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");
@@ -168,13 +169,14 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                         <Link href={`/equipamentos/${a.equipamento.id}`} className="text-sm font-semibold text-ink hover:text-primary-600">{a.equipamento.titulo}</Link>
                         <span className="text-xs text-ink-muted">{[a.equipamento.cliente, a.equipamento.unidade, a.equipamento.local].filter(Boolean).join(" · ")}</span>
                       </div>
-                      {ehAvisoDeEtiqueta(a) ? <p className="text-sm text-ink" data-aviso-etiqueta>Sem marca e modelo legíveis no equipamento.</p> : <div className="flex items-center gap-2 flex-wrap text-sm">
+                      {ehAvisoDeQrInativo(a) ? <p className="text-sm text-ink" data-aviso-qr-inativo>{textoQrInativo(a.depois)}</p>
+                        : ehAvisoDeEtiqueta(a) ? <p className="text-sm text-ink" data-aviso-etiqueta>Sem marca e modelo legíveis no equipamento.</p> : <div className="flex items-center gap-2 flex-wrap text-sm">
                         <span className="text-ink-muted">{a.rotulo}:</span>
                         <span className={cn("break-words", a.antes ? "text-ink-muted line-through" : "text-ink-subtle italic")} data-antes>{a.antes ?? "vazio"}</span>
                         <ArrowRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
                         <span className="font-semibold text-ink break-words" data-depois>{a.depois ?? "vazio"}</span>
                       </div>}
-                      {a.situacao === "PENDENTE" && !ehAvisoDeEtiqueta(a) && a.atual !== (a.aplicada ? a.depois : a.antes) && (
+                      {a.situacao === "PENDENTE" && !ehAviso(a) && a.atual !== (a.aplicada ? a.depois : a.antes) && (
                         <p className="text-xs text-atencao-texto">No cadastro agora: {a.atual ?? "vazio"}</p>
                       )}
                       <div className="flex items-center gap-2 flex-wrap text-xs text-ink-muted">
@@ -183,7 +185,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                         {a.os && <LinkSePode href={`/ordens/${a.os.id}`} className="text-primary-600 hover:text-primary-700">{a.os.numero}</LinkSePode>}
                         {a.situacao !== "PENDENTE" && (
                           <span className="font-medium text-ink">
-                            {ehAvisoDeEtiqueta(a) ? "Conferido" : ROTULO_SITUACAO[a.situacao as SituacaoAlteracao] ?? a.situacao}
+                            {ehAviso(a) ? "Conferido" : ROTULO_SITUACAO[a.situacao as SituacaoAlteracao] ?? a.situacao}
                             {a.decididoPor && ` por ${a.decididoPor}`}{a.decididoEm && ` em ${formatarDataHora(a.decididoEm)}`}
                           </span>
                         )}
@@ -197,6 +199,12 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                             <PencilLine className="w-4 h-4" /> Editar cadastro
                           </Link>
                         )}
+                        {ehAvisoDeQrInativo(a) && a.depois && (
+                          <LinkSePode href={`/qrcodes?q=${encodeURIComponent(a.depois)}`} semAcesso={null} data-abrir-etiqueta
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-2 border border-surface-border text-ink hover:border-primary-300 hover:text-primary-600">
+                            <QrCode className="w-4 h-4" /> Abrir etiqueta
+                          </LinkSePode>
+                        )}
                         {a.acoes.map((acao) => {
                           const Icone = ICONE_ACAO[acao];
                           const principal = acao === "manter" || acao === "aplicar";
@@ -204,7 +212,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                             <button key={acao} type="button" disabled={ocupado === a.id} onClick={() => decidir(a, acao)} data-acao-alteracao={acao}
                               className={cn("inline-flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-2 disabled:opacity-50",
                                 principal ? "bg-primary-500 hover:bg-primary-600 text-white" : "border border-surface-border text-ink hover:border-primary-300 hover:text-primary-600")}>
-                              {ocupado === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icone className="w-4 h-4" />} {ehAvisoDeEtiqueta(a) ? "Conferido" : ROTULO_ACAO[acao]}
+                              {ocupado === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icone className="w-4 h-4" />} {ehAviso(a) ? "Conferido" : ROTULO_ACAO[acao]}
                             </button>
                           );
                         })}
@@ -256,7 +264,11 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
   );
 }
 
+/** Aviso do técnico: não há valor a manter ou voltar, só conferir */
+const ehAviso = (a: AlteracaoNaLista) => ehAvisoDeEtiqueta(a) || ehAvisoDeQrInativo(a);
+
 function SeloOrigem({ a }: { a: AlteracaoNaLista }) {
+  if (ehAvisoDeQrInativo(a)) return <span className="rounded-full bg-atencao-claro text-atencao-texto px-2 py-0.5 font-medium">{ROTULO_QR_INATIVO}</span>;
   if (ehAvisoDeEtiqueta(a)) return <span className="rounded-full bg-atencao-claro text-atencao-texto px-2 py-0.5 font-medium">{ROTULO_ETIQUETA_ILEGIVEL}</span>;
   if (a.origem === "SERIE" || a.origem === "ETIQUETA") return <span className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5 font-medium text-ink"><ScanLine className="w-3 h-3" /> Lido da etiqueta</span>;
   return a.aplicada
