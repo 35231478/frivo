@@ -4,9 +4,10 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { PRESETS, permissoesExcedentes, pode, type Permissoes } from "@/lib/permissoes";
 import { PageHeader } from "@/components/ui/page-header";
 import { FechamentoMes } from "@/components/contador/fechamento-mes";
-import { conferenciaDoMes } from "@/lib/contador/fechamento-server";
+import { conferenciaDoMes, lancadosDepoisDeFechar } from "@/lib/contador/fechamento-server";
 import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import { conferirMes, mesAnterior, mesesDoPacote } from "@/lib/contador/pacote";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { situacaoDoMesDaEmpresa } from "@/lib/financeiro/mes-fechado-server";
 import { chaveHojeBR } from "@/lib/fuso";
 
@@ -25,12 +26,13 @@ export default async function FechamentoPage({ searchParams }: { searchParams: P
   const hoje = chaveHojeBR();
   const mes = sp.mes && !conferirMes(sp.mes, hoje) ? sp.mes : mesAnterior(hoje);
   const [conferencia, situacao] = await Promise.all([conferenciaDoMes(u.empresaId, mes), situacaoDoMesDaEmpresa(u.empresaId, mes)]);
+  const depois = await lancadosDepoisDeFechar(u.empresaId, situacao, { semFolha: semFolhaPara(u) });
   const avisos = avisosDoFechamento(conferencia, mes);
   const podeFechar = pode(u.permissoes as Permissoes, "financeiro", "fecharMes", u.role);
   return (
     <div>
       <PageHeader title="Fechamento do mês" description="Um arquivo com o mês inteiro para o contador" backHref="/financeiro" />
-      <FechamentoMes meses={mesesDoPacote(hoje)} padrao={mes} inicial={{ mes, avisos, situacao }} podeFechar={podeFechar} mesDeHoje={hoje.slice(0, 7)} />
+      <FechamentoMes meses={mesesDoPacote(hoje)} padrao={mes} inicial={{ mes, avisos, situacao, depois }} podeFechar={podeFechar} mesDeHoje={hoje.slice(0, 7)} />
     </div>
   );
 }

@@ -49,7 +49,7 @@ describe("Fechamento do mês com a tela aberta", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { baixados.push(this.download); });
     const { FechamentoMes } = await import("@/components/contador/fechamento-mes");
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-    await act(async () => { root.render(h(FechamentoMes, { meses: [{ valor: "2026-11", rotulo: "Novembro de 2026" }], padrao: "2026-11", inicial: { mes: "2026-11", avisos: [], situacao: FECHADO }, podeFechar: false, mesDeHoje: "2026-12" })); });
+    await act(async () => { root.render(h(FechamentoMes, { meses: [{ valor: "2026-11", rotulo: "Novembro de 2026" }], padrao: "2026-11", inicial: { mes: "2026-11", avisos: [], situacao: FECHADO, depois: [] }, podeFechar: false, mesDeHoje: "2026-12" })); });
     await esperar();
   });
   afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });

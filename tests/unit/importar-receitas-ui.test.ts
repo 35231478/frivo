@@ -197,10 +197,11 @@ describe("tela: Importar receitas e despesas", () => {
 
   it("a baixa antiga em conta sem saldo inicial e a linha já lançada que mudou avisam na conferência", async () => {
     const jaPaga = { ...linha(3, "RECEITA", "Visita", ["Já lançada: CR-0009."]), status: "fora", avisos: ["Baixada na planilha em 04/03/2027 e em aberto no Frivo (R$ 400,00). Registre o recebimento na CR-0009."] };
-    const p = previa({ linhas: [linha(2, "RECEITA", "Manutenção preventiva"), jaPaga], resumo: { total: 2, criar: 1, atualizar: 0, erros: 0, avisos: 1, fora: 1 }, semSaldo: [{ conta: "Caixa", quantidade: 2 }] });
+    const p = previa({ linhas: [linha(2, "RECEITA", "Manutenção preventiva"), jaPaga], resumo: { total: 2, criar: 1, atualizar: 0, erros: 0, avisos: 1, fora: 1 }, semSaldo: [{ conta: "Caixa", quantidade: 2 }], mesesFechados: ["2027-02"] });
     rede([{ status: 200, json: p }, { status: 200, json: p }]);
     await pagina(); await escolherArquivo(); await clicar($("[data-acao=continuar]"));
     expect(txt($("[data-sem-saldo]"))).toBe("Caixa está sem saldo inicial: 2 baixas da planilha mudam o saldo dela. Informe o saldo e a data em Contas financeiras.");
+    expect(txt($("[data-aviso-lancar-mes-fechado]"))).toBe("Fevereiro de 2027 está fechado: o resultado do mês muda. Reenvie o pacote do contador.");
     expect(txt($("[data-linha-aviso]"))).toMatch(/^Baixada na planilha em 04\/03\/2027/);
     // Aviso não trava
     expect(($("[data-acao=confirmar-importacao]") as HTMLButtonElement).disabled).toBe(false);

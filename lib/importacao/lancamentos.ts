@@ -352,4 +352,6 @@ export interface PreviaLancamentos {
   semSaldo: BaixaSemSaldo[];
   /** Alguma linha usa a conta escolhida na tela */
   precisaDeConta: boolean;
+  /** Os meses fechados em que alguma linha entra ("AAAA-MM") */
+  mesesFechados: string[];
 }
