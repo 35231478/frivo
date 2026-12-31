@@ -65,7 +65,7 @@ describe("o portão do middleware: a regra estrutural", () => {
       expect(portaoBarra(`/${p}`, NADA, "OPERADOR"), `/${p} sem nada do módulo`).toBe(true);
     }
     // A34: /ocorrencias (entra quem trata algum tipo; a página mostra só as abas dos tipos que a pessoa trata)
-    expect(semVisualizarNoMapa, "/admissoes, /atendimento, /documentacao-equipe e /ocorrencias").toBe(4);
+    expect(semVisualizarNoMapa, "/admissoes, /atendimento, /documentacao-equipe, /documentos-em-lote e /ocorrencias").toBe(5);
     // os módulos sem "visualizar" são exatamente os das telas que se guardam sozinhas — e o Atendimento WhatsApp
     // (atender / ver todas / gerenciar), com a tela /atendimento (a página ainda exige Atender ou Ver todas)
     expect(MODULOS.filter((m) => !m.acoes.includes("visualizar")).map((m) => m.id).sort()).toEqual(["admissao", "atendimento", "documentos", "ocorrencias"]);
@@ -78,7 +78,7 @@ describe("o portão do middleware: a regra estrutural", () => {
   it("todo item do menu em que \"a ação basta sozinha\" deixa passar quem só tem a ação", () => {
     const soAcao = itensDoMenu.filter((i) => i.somenteAcao);
     expect(soAcao.map((i) => i.href).sort()).toEqual([
-      "/admissoes", "/documentacao-equipe", "/estoque/devolucao", "/estoque/separacao",
+      "/admissoes", "/documentacao-equipe", "/documentos-em-lote", "/estoque/devolucao", "/estoque/separacao",
       "/ordens/cumprimento", "/relatorios",
     ]);
     for (const i of soAcao) {
@@ -107,6 +107,9 @@ describe("o portão do middleware: a regra estrutural", () => {
   it("toda tela fora do portão se guarda sozinha: a página confere a permissão e manda para /sem-permissao", () => {
     const paginas: [string, string][] = [
       ["app/(dashboard)/admissoes/page.tsx", 'if (!pode(user.permissoes, "admissao", "gerenciar", user.role)) redirect("/sem-permissao");'],
+      ["app/(dashboard)/documentos-em-lote/page.tsx", 'if (!pode(user.permissoes, "documentos", "criar", user.role)) redirect("/sem-permissao");'],
+      ["app/(dashboard)/documentos-em-lote/novo/page.tsx", 'if (!pode(user.permissoes, "documentos", "criar", user.role)) redirect("/sem-permissao");'],
+      ["app/(dashboard)/documentos-em-lote/[id]/page.tsx", 'if (!pode(user.permissoes, "documentos", "criar", user.role)) redirect("/sem-permissao");'],
       ["app/(dashboard)/documentacao-equipe/page.tsx", 'if (!pode(user.permissoes, "documentos", "enviar", user.role)) redirect("/sem-permissao");'],
       ["app/(dashboard)/documentacao-equipe/novo/page.tsx", 'if (!pode(user.permissoes, "documentos", "enviar", user.role)) redirect("/sem-permissao");'],
       // D12: o App do colaborador abre na gaveta de Configurações, que confere "Configurações › Gerenciar" (o item pede)

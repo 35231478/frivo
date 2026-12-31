@@ -217,6 +217,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "ADMISSAO_CONVITE", nome: "Convite de admissão", assunto: "Admissão em {{empresa_nome}}: dados para preencher",
     corpo: `${SAUDACAO("colaborador_nome")}<p>Para concluir a sua admissão em <strong>{{empresa_nome}}</strong>, no cargo de <strong>{{cargo_nome}}</strong>, preencha os seus dados, envie os documentos e assine o contrato pelo botão abaixo. Tudo pode ser feito pelo celular, e o preenchimento fica salvo para continuar depois.</p><p style="${APOIO}">O link é pessoal e vale por {{validade_link}}. Se o prazo passar, peça um link novo a quem enviou este e-mail.</p>`,
     botaoLabel: "Preencher a admissão", botaoVar: "link_admissao" },
+  // Documentos do colaborador: o link para ler e assinar. O nome do documento não vai no e-mail, como no WhatsApp
+  { tipo: "DOCUMENTO_ASSINAR", nome: "Documento para assinar", assunto: "Documento para assinar · {{empresa_nome}}",
+    corpo: `${SAUDACAO("colaborador_nome")}<p>Há um documento de <strong>{{empresa_nome}}</strong> para leitura e assinatura. A assinatura é feita pelo celular, no botão abaixo; o CPF é pedido na abertura.</p><p style="${APOIO}">O link é pessoal e vale até {{validade_link}}. Depois do prazo, a empresa pode enviar outro.</p>`,
+    botaoLabel: "Ler e assinar", botaoVar: "link_documento" },
   // Pedido do cliente (PC-2): o lembrete ao contato de compras, com a lista do que espera o pedido e o link do portal
   { tipo: "PEDIDO_CLIENTE_LEMBRETE", nome: "Lembrete de pedido de compra pendente", assunto: "Pedido de compra pendente · {{cliente_nome}} · {{empresa_nome}}",
     corpo: `${FORMAL("contato_nome")}<p>Os serviços abaixo, do cliente <strong>{{cliente_nome}}</strong>, aguardam o pedido de compra para faturamento (itens pendentes: {{quantidade_pendente}}; total de <strong>{{total_pendente}}</strong>):</p>{{lista_pendencias}}<p>O pedido pode ser anexado pelo portal do cliente, no botão abaixo. Um pedido pode cobrir mais de um serviço.</p><p style="${APOIO}">Caso o pedido já tenha sido enviado, desconsidere esta mensagem.</p>`,

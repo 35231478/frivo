@@ -35,12 +35,18 @@ const AUTOMATICOS = new Set([...CAMPOS_AUTOMATICOS.map((c) => c.id)]);
 
 export interface ModeloParaFila { nome: string; tipo: string; texto: string; temItens: boolean; exigeAssinatura: boolean; ativo: boolean }
 
-/** Por que o modelo não pode ir junto com o contrato. null = pode. */
-export function motivoForaDaFila(m: ModeloParaFila): string | null {
+/** O que impede um modelo de ir para várias pessoas ou junto com o contrato, sem olhar os campos. null = pode. */
+export function motivoDoModelo(m: Omit<ModeloParaFila, "nome" | "texto">): string | null {
   if (!m.ativo) return "Modelo inativo";
   if (ehSensivel(m.tipo)) return "Documento disciplinar";
   if (!m.exigeAssinatura) return "Não pede assinatura";
-  if (m.temItens) return "Pede lista de itens";
+  return m.temItens ? "Pede lista de itens" : null;
+}
+
+/** Por que o modelo não pode ir junto com o contrato. null = pode. */
+export function motivoForaDaFila(m: ModeloParaFila): string | null {
+  const motivo = motivoDoModelo(m);
+  if (motivo) return motivo;
   const def = tipoDe(m.tipo), falta = camposUsados(m.texto).filter((c) => !AUTOMATICOS.has(c) && c !== (def.id === "TERMO" ? CAMPO_DO_DIA : ""));
   return falta.length ? `Pede ${falta.map((c) => def.campos.find((x) => x.id === c)?.rotulo ?? `{{${c}}}`).map((r) => `“${r}”`).join(", ")}` : null;
 }

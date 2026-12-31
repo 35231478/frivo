@@ -479,6 +479,9 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Desempenho · Revisão | `components/desempenho/revisao-client.tsx` | sim: “Desempenho não configurado nesta empresa.” | sim | sim | sim |
 | Documentação da equipe · Envio | `components/documentacao/detalhe-envio.tsx` | não se aplica: o envio sempre tem documento e evento | sem pesquisa | sim | sim |
 | Documentação da equipe | `app/(dashboard)/documentacao-equipe/page.tsx` | sim: “Nenhum envio feito.” | sim | página | página |
+| Documentos em lote | `app/(dashboard)/documentos-em-lote/page.tsx` | sim: “Nenhum envio feito.” | sim | página | página |
+| Documentos em lote · Envio | `app/(dashboard)/documentos-em-lote/[id]/page.tsx` | não se aplica: o envio sempre tem documento | sim | página | página |
+| Documentos em lote · Novo envio | `components/documentos-em-lote/novo-lote.tsx` | sim: “Nenhum modelo de documento cadastrado.” | sim | página | página |
 | Editar colaborador · Dados de pagamento | `components/colaborador/dados-pagamento.tsx` | não se aplica: a trilha só aparece depois da primeira mudança | sem pesquisa | página | sim |
 | Editar colaborador · Demitir | `components/colaborador/cabecalho-colaborador.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Editar colaborador e Novo colaborador · Documentos | `components/colaborador/documentos-colaborador.tsx` | sim: “Nenhum documento nesta ficha.” | sem pesquisa | página | página |

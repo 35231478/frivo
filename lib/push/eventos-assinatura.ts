@@ -40,7 +40,7 @@ export async function notificarContrato(empresaId: string, admissaoId: string) {
 export async function notificarDocumento(empresaId: string, documentoId: string) {
   const d = await prisma.documentoEmitido.findFirst({
     where: { id: documentoId, empresaId, canceladoEm: null },
-    select: { id: true, tipo: true, titulo: true, obrigatorio: true, assinaturaEm: true, recusadoEm: true, admissaoId: true, colaborador: { select: { id: true, nome: true } } },
+    select: { id: true, tipo: true, titulo: true, obrigatorio: true, assinaturaEm: true, recusadoEm: true, admissaoId: true, loteId: true, colaborador: { select: { id: true, nome: true } } },
   });
   if (!d || (!d.assinaturaEm && !d.recusadoEm)) return null;
   const nome = d.colaborador.nome, doc = (q: QuemRecebe) => tem(q, "documentos", "criar") && (!ehSensivel(d.tipo) || tem(q, "documentos", "disciplinar"));
@@ -56,7 +56,7 @@ export async function notificarDocumento(empresaId: string, documentoId: string)
     empresaId, tipo: "ASSINATURA", alcance: "escritorio", usuarios: await comAcesso(empresaId, d.admissaoId ? naAdmissao : doc), chave: `documento-${d.recusadoEm ? "recusado" : "assinado"}:${d.id}`,
     mensagem: msgAssinatura({
       titulo: `Documento ${d.recusadoEm ? "recusado" : "assinado"}: ${d.titulo}`, nome, detalhe: null, tag: `documento-${d.id}`,
-      url: d.admissaoId ? urlDaAdmissao(nome) : `/colaboradores/${encodeURIComponent(d.colaborador.id)}/editar?aba=documentos`,
+      url: d.admissaoId ? urlDaAdmissao(nome) : d.loteId ? `/documentos-em-lote/${encodeURIComponent(d.loteId)}` : `/colaboradores/${encodeURIComponent(d.colaborador.id)}/editar?aba=documentos`,
     }),
   });
 }
