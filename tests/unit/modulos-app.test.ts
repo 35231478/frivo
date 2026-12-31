@@ -54,9 +54,10 @@ describe("as portas de /api/tecnico (um jeito só)", () => {
     const semPorta = rotas.filter((arq) => {
       if (livres.has(rotaDoArquivo(arq))) return false;
       const s = ler(arq);
-      return !/exigirModuloNaApi\([^)]*"app-tecnico"\)/.test(s) && !s.includes("guardaTecnico()");
+      return !/exigirModuloNaApi\([^)]*"app-tecnico"\)/.test(s) && !s.includes("guardaTecnico()") && !s.includes("await guardaDosMeusDocumentos()");
     });
     expect(semPorta).toEqual([]);
+    expect(ler("lib/tecnico/documentos-app.ts")).toMatch(/guardaDosMeusDocumentos[\s\S]*exigirModuloNaApi\([^)]*"app-tecnico"\)/);
     expect(ler("lib/chat/rotas-server.ts")).toMatch(/guardaTecnico[\s\S]*exigirModuloNaApi\([^)]*"app-tecnico"\)/);
   });
 

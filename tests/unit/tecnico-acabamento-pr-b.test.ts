@@ -143,7 +143,7 @@ describe("Perfil: cada linha tem o seu endereço", () => {
     const { lerVista, urlDaVista, SECOES_PERFIL } = await import("@/components/tecnico/contexto");
     // T1 (3): "localizacao" entrou (o detalhe da localização compartilhada, que antes era o modal da faixa do topo);
     // T2 (22): "assinatura" (Minha assinatura); A13: "acesso" (o status de cada item do primeiro acesso)
-    expect([...SECOES_PERFIL]).toEqual(["comissoes", "pagamento", "dados", "assinatura", "avisos", "rota", "sincronizacao", "localizacao", "acesso"]);
+    expect([...SECOES_PERFIL]).toEqual(["comissoes", "pagamento", "dados", "assinatura", "documentos", "avisos", "rota", "sincronizacao", "localizacao", "acesso"]);
     for (const sec of SECOES_PERFIL) {
       expect(lerVista(`?ver=perfil&sec=${sec}`)).toEqual({ ver: "perfil", sec });
       expect(urlDaVista({ ver: "perfil", sec })).toBe(`/tecnico?ver=perfil&sec=${sec}`);
@@ -232,7 +232,7 @@ describe("Perfil: o que a empresa não usa não aparece", () => {
   it("a página do app manda o que a Loja de Módulos libera (Estoque); nada de checklist para o Perfil", () => {
     const p = ler("app/tecnico/page.tsx");
     // (g1-08: lida junto com as outras, num Promise.all só)
-    expect(p).toMatch(/\[porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro, comIa\] = await Promise\.all\(\[[\s\S]*?temModulo\(u\.empresaId, "estoque"\)/);
+    expect(p).toMatch(/\[porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso, comFinanceiro, comIa, documentos\] = await Promise\.all\(\[[\s\S]*?temModulo\(u\.empresaId, "estoque"\)/);
     expect(p).not.toContain("checklistVeiculo");
   });
 });

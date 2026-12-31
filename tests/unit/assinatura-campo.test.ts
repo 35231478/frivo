@@ -46,8 +46,9 @@ describe("o portão do middleware", () => {
     const andar = (d: string) => { for (const n of readdirSync(d)) { const p = path.join(d, n); if (statSync(p).isDirectory()) andar(p); else if (n === "route.ts" && /export (async function|const) (POST|PUT|PATCH|DELETE)/.test(readFileSync(p, "utf8"))) rotas.push("/" + path.relative(RAIZ, d).replace(/^app\//, "")); } };
     andar(path.join(RAIZ, "app/api/tecnico"));
     expect(rotas.length).toBeGreaterThan(10);
+    // O documento do colaborador é da empresa, não do serviço em campo: espera a assinatura do Frivo em dia
     // A pergunta à Frivo IA (#2228) tem custo e não registra serviço: para com a assinatura, como a do escritório
-    expect(rotas.filter((r) => decisaoAssinatura(r, "POST", bloqueada)).sort()).toEqual(["/api/tecnico/ordens", "/api/tecnico/perguntar"]);
+    expect(rotas.filter((r) => decisaoAssinatura(r, "POST", bloqueada)).sort()).toEqual(["/api/tecnico/documentos/[id]/assinar", "/api/tecnico/documentos/[id]/visto", "/api/tecnico/ordens", "/api/tecnico/perguntar"]);
     for (const r of ROTAS_DO_CAMPO) expect(rotas.some((x) => x.startsWith(r)), r).toBe(true);
   });
 });
