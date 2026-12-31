@@ -89,7 +89,7 @@ describe("O que chega na tela", () => {
   it("o cartão só abre com os passos, sempre na mesma ordem, e nada marcado sem poder sair", () => {
     const torto = { ...base({ concluir: { situacao: "pronto", falta: ["Falta a assinatura."] } }), passos: [...base({ concluir: { falta: ["Falta a assinatura."] } }).passos].reverse() };
     const p = propostaValida({ ...proposta, fechamento: torto })!;
-    expect(p.fechamento!.passos.map((x) => x.passo)).toEqual(["materiais", "concluir", "faturar", "boleto", "nota", "relatorio"]);
+    expect(p.fechamento!.passos.map((x) => x.passo)).toEqual(["materiais", "concluir", "faturar", "nota", "boleto", "relatorio"]);
     expect(marcados(p.fechamento!)).toEqual(["materiais"]);
     expect(propostaValida({ ...proposta, fechamento: undefined })).toBeNull();
     expect(fechamentoValido({ os: { numero: "OS-1" }, passos: [{ passo: "apagar" }] })).toBeNull();

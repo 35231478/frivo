@@ -63,7 +63,7 @@ const caixaDe = (x: string) => $<HTMLInputElement>(`[data-passo-fechar=${x}] inp
 describe("Chat da Frivo IA: o cartão de fechar a OS", () => {
   it("um cartão com todos os passos, um Confirmar só, e o que falta no próprio passo", async () => {
     await abrir();
-    expect([...document.querySelectorAll("[data-passo-fechar]")].map((x) => x.getAttribute("data-passo-fechar"))).toEqual(["materiais", "concluir", "faturar", "boleto", "nota", "relatorio"]);
+    expect([...document.querySelectorAll("[data-passo-fechar]")].map((x) => x.getAttribute("data-passo-fechar"))).toEqual(["materiais", "concluir", "faturar", "nota", "boleto", "relatorio"]);
     expect(document.querySelectorAll("[data-confirmar-proposta]")).toHaveLength(1);
     expect(txt(passo("faturar"))).toContain("R$ 640,00");
     expect(txt(passo("nota"))).toContain("Falta o e-mail do tomador.");

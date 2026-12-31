@@ -8,6 +8,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
 import type { EdicaoOs } from "@/lib/ia/abrir-os";
+import { ehPassoFechar, passoNaFrase, type EdicaoFechar } from "@/lib/ia/fechar-os";
 import type { FeitoIA } from "@/lib/ia/proposta";
 import { edicaoOsSchema, executarAbrirOs } from "@/app/api/ia/acoes/abrir-os";
 import { PUT as salvarAtividade } from "@/app/api/ordens/[id]/atividades/[atividadeId]/route";
@@ -21,6 +22,7 @@ import { executarOs } from "@/app/api/ia/acoes/executar-os";
 import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
 import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
+import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
 import { executarVolta, fotoDeAntes, montarVolta, type Volta } from "@/app/api/ia/acoes/desfazer";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
@@ -55,6 +57,8 @@ const corpoSchema = z.object({
   arquivoNome: z.string().trim().max(200).optional(),
   /** Nova OS: os campos como a pessoa deixou no cartão. A rota da tela confere cada um, como se viessem dela */
   edicao: edicaoOsSchema.optional(),
+  /** Fechar a OS: os passos, as quantidades, o vencimento e quem recebe o relatório, como a pessoa deixou no cartão */
+  fechamento: fechamentoSchema.optional(),
 }).strict();
 const TIPO_ARQUIVO: Partial<Record<TipoAcao, RegExp>> = {
   despesa_os: /^data:image\//, anexar_pagar: /^data:(image\/|application\/pdf)/, anexar_receber: /^data:(image\/|application\/pdf)/, importar_extrato: /^data:application\/x-ofx/,
@@ -84,6 +88,7 @@ const ROTULO: Record<TipoAcao, string> = {
   anexar_pagar: "Anexar comprovante (a pagar)",
   anexar_receber: "Anexar comprovante (a receber)",
   enviar_contador: "Enviar o mês ao contador",
+  fechar_os: "Fechamento da OS",
 };
 const NOTA_HISTORICO = "Pelo chat do Frivo IA, com confirmação na tela.";
 const OBSERVACAO = `Lançada ${NOTA_HISTORICO.charAt(0).toLowerCase()}${NOTA_HISTORICO.slice(1)}`;
@@ -107,6 +112,13 @@ async function erroDa(r: Response) {
   const campo = j?.campos ? Object.values(j.campos).find((x) => typeof x === "string") : undefined;
   const geral = typeof j?.erro === "string" ? j.erro : undefined;
   return (geral && !geral.startsWith("Dados inválidos") ? geral : (campo as string | undefined) ?? geral) ?? "Não foi possível salvar. Tente de novo.";
+}
+
+const EM_ANDAMENTO = "em andamento";
+/** " Feito: concluir a OS, faturar.", a partir do andamento guardado na reserva */
+function passosJaFeitos(ferramentas: string[]): string {
+  const feitos = ferramentas.flatMap((f) => { const [, passo, como] = /^passo:(\w+):(.+)$/.exec(f) ?? []; return como === "feito" && ehPassoFechar(passo) ? [passoNaFrase(passo)] : []; });
+  return feitos.length ? ` Feito: ${feitos.join(", ")}.` : "";
 }
 
 type Execucao = { ok: true; feito: FeitoIA; registro: string; ids?: string[] } | { ok: false; erro: string; status: number };
@@ -165,7 +177,9 @@ async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string
   return null;
 }
 
-async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comprovante?: string, nomeArquivo?: string, edicao?: EdicaoOs): Promise<Execucao> {
+interface DoCartao { comprovante?: string; arquivoNome?: string; edicao?: EdicaoOs; fechamento?: EdicaoFechar; anotar: (marcas: string[]) => Promise<void> }
+
+async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { comprovante, arquivoNome, edicao, fechamento, anotar }: DoCartao): Promise<Execucao> {
   const semana = await executarSemana(c, ctx, base);
   if (semana) return semana;
   const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: OBSERVACAO });
@@ -175,10 +189,11 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comp
   const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO, comprovante });
   if (comercial) return comercial;
   // Grupo 4: banco, boleto, nota e contador. O arquivo do cartão (extrato, comprovante) vai como o formulário da tela
-  const ajuda = { pedido: (caminho: string, dados: unknown) => pedido(base, caminho, "POST", dados), comArquivo: (caminho: string, campos: Record<string, string>) => pedidoComArquivo(base, caminho, campos, comprovante, nomeArquivo), erroDa };
+  const ajuda = { pedido: (caminho: string, dados: unknown) => pedido(base, caminho, "POST", dados), comArquivo: (caminho: string, campos: Record<string, string>) => pedidoComArquivo(base, caminho, campos, comprovante, arquivoNome), erroDa };
   const grupo4 = (await executarBanco(c, ctx, ajuda)) ?? (await executarCobranca(c, ctx, ajuda));
   if (grupo4) return grupo4;
   const d = c.dados as Record<string, any>;
+  if (c.tipo === "fechar_os") return executarFecharOs(d, fechamento, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), grupo4: ajuda, erroDa, nota: NOTA_HISTORICO, anotar });
   if (c.tipo === "criar_os") return executarAbrirOs(d, edicao, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO });
   if (c.tipo === "agendar_visita") {
     const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId: ctx.empresaId }, select: { id: true, numero: true } });
@@ -234,6 +249,7 @@ export async function POST(req: NextRequest) {
   const c = lida.conteudo;
   if (corpo.data.comprovante && !TIPO_ARQUIVO[c.tipo]?.test(corpo.data.comprovante)) return NextResponse.json({ erro: "Este cartão não aceita esse arquivo." }, { status: 400 });
   if (corpo.data.edicao && (c.tipo !== "criar_os" || c.volta)) return NextResponse.json({ erro: "Este cartão não aceita edição." }, { status: 400 });
+  if (corpo.data.fechamento && (c.tipo !== "fechar_os" || c.volta)) return NextResponse.json({ erro: "Este cartão não tem passos a escolher." }, { status: 400 });
   // De outra empresa ou de outra pessoa: o mesmo "não vale" de um selo torto (não diz de quem é)
   if (c.empresaId !== ctx.empresaId || c.usuarioId !== ctx.usuarioId) return NextResponse.json({ erro: "Esta proposta não vale mais. Peça de novo no chat." }, { status: 400 });
   if (!podeUsar(REQUISITOS_ACAO[c.tipo], ctx)) return NextResponse.json({ erro: "O seu perfil não permite esta ação." }, { status: 403 });
@@ -245,25 +261,35 @@ export async function POST(req: NextRequest) {
   const ref = `ref:${c.ref}`;
   const volta = c.volta as Volta | undefined;
   const acao = `${volta ? "desfazer" : "acao"}:${c.tipo}`;
+  // Fechar a OS: um cartão por vez em cada OS (dois cartões da mesma OS lançariam o material e a fatura duas vezes)
+  const osDoFechamento = c.tipo === "fechar_os" ? String(c.dados.ordemServicoId) : null;
+  const daOs = osDoFechamento ? [`os:${osDoFechamento}`] : [];
   let reservaId: string;
   try {
     // A trava é do selo: o segundo Confirmar espera a reserva do primeiro ficar gravada, e só então procura por ela
     const reserva = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`frivo-ia-confirmar:${ctx.empresaId}:${c.ref}`}))`;
+      if (osDoFechamento) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`frivo-ia-fechar-os:${ctx.empresaId}:${osDoFechamento}`}))`;
       const primeira = await tx.iaUso.findFirst({ where: { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, ferramentas: { has: ref } }, select: { ferramentas: true } });
+      const outro = !primeira && osDoFechamento ? await tx.iaUso.findFirst({
+        where: { empresaId: ctx.empresaId, ferramentas: { hasEvery: [acao, ...daOs] }, sucesso: false, erro: EM_ANDAMENTO, criadoEm: { gte: new Date(Date.now() - maxDuration * 1000) } }, select: { id: true },
+      }) : null;
+      if (outro) return { id: null, primeira: null };
       const { id } = await tx.iaUso.create({
         data: {
           empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, modelo: "confirmacao", pergunta: `${volta ? "Desfazer" : "Confirmar"}: ${ROTULO[c.tipo]}`,
-          ferramentas: [acao, primeira ? "repetida" : ref], sucesso: false, erro: primeira ? "Confirmação repetida" : "em andamento", origem: "chat_acao",
+          ferramentas: primeira ? [acao, "repetida"] : [acao, ref, ...daOs], sucesso: false, erro: primeira ? "Confirmação repetida" : EM_ANDAMENTO, origem: "chat_acao",
         },
         select: { id: true },
       });
       return { id, primeira };
     }, { maxWait: 10_000, timeout: 15_000 });
+    if (!reserva.id) return NextResponse.json({ erro: "Outro fechamento desta OS está em andamento. Aguarde e confira a OS." }, { status: 423 });
     if (reserva.primeira) {
       // A resposta que se perdeu no caminho: o cartão mostra a OS que a primeira confirmação abriu
-      const aberta = c.tipo === "criar_os" && !volta ? reserva.primeira.ferramentas.find((f) => f.startsWith("registro:"))?.slice("registro:".length) : undefined;
-      return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : "Esta proposta já foi confirmada.", ...(aberta && { href: `/ordens/${aberta}` }) }, { status: 409 });
+      const aberta = osDoFechamento ?? (c.tipo === "criar_os" && !volta ? reserva.primeira.ferramentas.find((f) => f.startsWith("registro:"))?.slice("registro:".length) : undefined);
+      const passos = osDoFechamento ? passosJaFeitos(reserva.primeira.ferramentas) : "";
+      return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : `Esta proposta já foi confirmada.${passos}`, ...(aberta && { href: `/ordens/${aberta}` }) }, { status: 409 });
     }
     reservaId = reserva.id;
   } catch (e) {
@@ -272,6 +298,7 @@ export async function POST(req: NextRequest) {
   }
 
   const inicio = Date.now();
+  let marcas: string[] = [];
   let r: Execucao;
   let desfazer: FeitoIA["desfazer"];
   let antes: Awaited<ReturnType<typeof fotoDeAntes>> = {};
@@ -279,7 +306,10 @@ export async function POST(req: NextRequest) {
     if (!volta) antes = await fotoDeAntes(c, ctx);
     r = volta
       ? await executarVolta(c.tipo, volta, ctx, { pedido: (caminho, metodo, dados) => pedido(req.url, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO })
-      : await executar(c, ctx, req.url, corpo.data.comprovante, corpo.data.arquivoNome, corpo.data.edicao);
+      : await executar(c, ctx, req.url, {
+        ...corpo.data,
+        anotar: async (novas) => { marcas = novas; await prisma.iaUso.update({ where: { id: reservaId }, data: { ferramentas: [acao, ref, ...daOs, ...novas] } }).catch((e) => console.error("[frivo-ia] andamento da ação não foi guardado:", e)); },
+      });
   } catch (e) {
     console.error(`[frivo-ia] ação ${c.tipo} falhou:`, e);
     r = { ok: false, erro: "Não foi possível gravar agora. Tente de novo.", status: 500 };
@@ -290,7 +320,7 @@ export async function POST(req: NextRequest) {
   await prisma.iaUso.update({
     where: { id: reservaId },
     data: r.ok
-      ? { pergunta: `${volta ? "Desfeito" : "Feito"} pelo chat: ${r.feito.texto}`.slice(0, 300), ferramentas: [acao, ref, `registro:${r.registro}`], sucesso: true, erro: null, duracaoMs: Date.now() - inicio }
+      ? { pergunta: `${volta ? "Desfeito" : "Feito"} pelo chat: ${r.feito.texto}`.slice(0, 300), ferramentas: [acao, ref, `registro:${r.registro}`, ...daOs, ...marcas], sucesso: true, erro: null, duracaoMs: Date.now() - inicio }
       : { ferramentas: [acao], erro: r.erro.slice(0, 300), duracaoMs: Date.now() - inicio },
   }).catch((e) => console.error("[frivo-ia] registro da ação falhou:", e));
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status >= 400 && r.status < 600 ? r.status : 400 });

@@ -9,7 +9,7 @@ import { round2 } from "@/lib/arredondar";
  * Só entra o passo pedido ou que a empresa já usa. Cada um se desmarca; o que falta aparece no próprio passo, que não se
  * marca enquanto faltar. Desmarcar um passo desmarca os que dependem dele; marcar um traz os que ele precisa.
  */
-export const PASSOS_FECHAR = ["materiais", "concluir", "faturar", "boleto", "nota", "relatorio"] as const;
+export const PASSOS_FECHAR = ["materiais", "concluir", "faturar", "nota", "boleto", "relatorio"] as const;
 export type PassoFechar = (typeof PASSOS_FECHAR)[number];
 
 export const TITULO_PASSO: Record<PassoFechar, string> = {
@@ -22,6 +22,9 @@ export const TITULO_PASSO: Record<PassoFechar, string> = {
 };
 
 /** pronto: pode marcar; falta: o motivo aparece no passo; feito: a OS já passou por ele, e nada se repete */
+/** "emitir NFS-e": o título no meio da frase, sem mexer nas siglas */
+export const passoNaFrase = (p: PassoFechar) => TITULO_PASSO[p].charAt(0).toLowerCase() + TITULO_PASSO[p].slice(1);
+
 export type SituacaoPasso = "pronto" | "falta" | "feito";
 
 export interface PassoDoFechamento {
