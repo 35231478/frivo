@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (31/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479) e o BF (#2493) também já entraram. Na fila: BG.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498) e o BH (#2502) também já entraram. Na fila: BI.
 
 ## Situação
 
@@ -26,9 +26,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | `f55ff0d70` | #2479, já na master |
 | BF | 32, de #2433 a #2466, sem o #2457 e o #2463 | `claude/pacote-fila-31-12-bf`, sobre a master | `ad0c13159` | #2493, já na master |
 | BG | 28, de #2467 a #2497, sem o #2468 | `claude/pacote-fila-31-12-bg`, sobre a master | `4778ca7ee` | #2498, já na master |
-| BH | 9 (#2420, #2429, #2432, #2457, #2463, #2468, #2499, #2500 e #2501) | `claude/pacote-fila-31-12-bh`, sobre a master | a ponta do ramo | PR próprio |
+| BH | 9 (#2420, #2429, #2432, #2457, #2463, #2468, #2499, #2500 e #2501) | `claude/pacote-fila-31-12-bh`, sobre a master | `60f44e49d` | #2502, já na master |
+| BI | 14, de #2503 a #2516 | `claude/pacote-fila-31-12-bi`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** o que vier depois do BH vai para o BI.
+- **O que chegar agora:** o que vier depois do #2516 vai para o BJ.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -340,9 +341,29 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - OS reaberta no app: aparece pausada, com Retomar;
   - primeiro acesso com a localização negada, em Android e iPhone de verdade.
 
+### BI
+
+- **PRs, na ordem:** de #2503 a #2516, o #2516 depois do #2509. São da visão aprovada em 26/12/2026 e de casos reais de 31/12/2026.
+- **SQL:** só o do #2507, `2027-07-25_biblioteca_climatizacao.sql`, já aplicado em produção.
+- **Decisão de 31/12/2026:** a página pública de um cadastro inativo continua aceitando chamado (#2504). Está em `docs/varredura/app-tecnico-mapa.md`.
+- **Conflitos de texto:** nenhum.
+- **Consertado no pacote:**
+  - Juntar locais (#2503) e Incluir os locais (#2505) no mesmo instante se travavam no banco, e um deles falhava. Agora um espera o outro;
+  - o Desfazer do local (#2503) reativava o equipamento e deixava aberto o aviso da etiqueta de cadastro inativo (#2504). Agora fecha;
+  - a sugestão do chamado (#2515) calculava o prazo por conta própria. Agora lê do motor único, o mesmo que o aceite grava;
+  - três testes que esperavam a versão de antes: o texto do limite de acessos (#2506), a palavra "medição" e a tabela de telas sem dado (#2507).
+- **Cruzamentos conferidos com PostgreSQL:** o Início do portal (#2513) na prova de isolamento (#2506); dois chamados com a mesma sugestão aceitos ao mesmo tempo (#2514 e #2515); e os locais do contrato (#2503 e #2505).
+- **Decisões que continuam em aberto:** D-74 e D-75, em `docs/varredura/chamado-que-se-resolve.md`.
+- **Olhar primeiro:**
+  - Pendências: "Locais com plano fora do contrato", com o Incluir os locais;
+  - Solicitações: a sugestão com o motivo, e o Aceitar e agendar;
+  - portal: o Início com os quatro blocos, para Administrador e Usuário de local;
+  - etiqueta QR de cadastro inativo no app, com e sem sinal;
+  - Frivo IA: "fecha a OS", com a frase lida pela IA de verdade. Nos testes, o modelo é simulado.
+
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. O do BI (#2507) já está em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -373,6 +394,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 | BF | `2027-07-23_admissao_varios_documentos.sql`, já aplicado em produção |
 | BG | `2027-07-22_contrato_equipe_preventiva.sql`, já aplicado em produção, com as colunas da reserva |
 | BG | `2027-07-24_documentos_em_lote.sql`, já aplicado em produção |
+| BI | `2027-07-25_biblioteca_climatizacao.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -382,7 +404,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BH:** com a CI verde, merge. O que chegar depois vai para o BI.
+1. **BI:** com a CI verde, merge. O que chegar depois vai para o BJ.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

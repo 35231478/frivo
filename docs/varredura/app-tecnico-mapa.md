@@ -396,7 +396,7 @@ Caso real: o cadastro estava em dobro, o escritório inativou um, e a etiqueta c
 - **Histórico:** nos dois equipamentos e na OS.
 - **Recusas do servidor:** outra etiqueta no destino, cadastro reativado, destino inativo, outro local, outra empresa.
 
-**Para o Edione decidir:** a página pública de um cadastro inativo continua aceitando chamado. Bloquear seria regra nova.
+**Decisão do Edione, 31/12/2026:** a página pública de um cadastro inativo continua aceitando chamado.
 
 Prints: `docs/varredura/prints/app-tecnico/etiqueta-inativo/`.
 

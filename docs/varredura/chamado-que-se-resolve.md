@@ -17,7 +17,7 @@ A solicitação do cliente (portal, QR Code ou Atendimento) já abre com quem va
 | Habilidade no tipo de OS, férias, afastamento | `lib/despacho/quem-pode` |
 | Primeira hora livre: agenda, jornada, almoço, feriado, folga entre visitas e deslocamento | `lib/calendario/fila-de-visitas` |
 | Distância até o local | `lib/despacho/quem-pode`, da última visita ou da posição, para quem pode ver o Mapa |
-| Prazo do contrato | `lib/atendimento/prazo`, o mesmo que o aceite grava na OS |
+| Prazo do contrato | `limitesPrometidos`, em `lib/atendimento/prazo-server`: o mesmo que o aceite grava na OS |
 | Equipe do contrato | Só nos tipos de OS que a usam. Corretiva não usa: vale quem está livre e perto |
 
 Nenhuma conta nova de horário nem de distância foi criada.
@@ -37,7 +37,7 @@ Quando ninguém cumpre o prazo, a sugestão continua e a tela mostra "Depois do 
 
 O aceite confere o horário e grava com o dia de quem executa travado, como a Agenda e a Linha do tempo. O segundo aceite não
 grava: a sugestão é refeita com a próxima hora livre. No agendamento completo, a tela diz qual OS ocupa a hora, e o encaixe
-precisa ser confirmado. A trava está em um PR próprio.
+precisa ser confirmado. A trava veio no #2514.
 
 ## Casos conferidos
 
