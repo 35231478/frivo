@@ -884,7 +884,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       )}
       {materiais && (
         <Modal aberto folha titulo={`Materiais: ${linha.sala}`} onFechar={() => setMateriais(false)}>
-          <MateriaisUsados x={x} registrar={registrar} equipamentoId={equipamentoId} />
+          <MateriaisUsados r={r} x={x} registrar={registrar} equipamentoId={equipamentoId} aoPedir={() => setMateriais(false)} />
         </Modal>
       )}
       {/* Item 7: a ficha completa em tela cheia (foto, selos, histórico, unidade externa, dados técnicos), sem sinal também */}

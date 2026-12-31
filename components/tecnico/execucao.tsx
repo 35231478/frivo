@@ -568,7 +568,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
             <PainelOs id="materiais" ativa={aba}>
               {/* "Usei o previsto": os materiais da OS que ainda não foram lançados, num toque */}
               {!so && <UseiOPrevisto x={x} previstos={c.materiais} registrar={registrar} />}
-              <MateriaisUsados x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
+              <MateriaisUsados r={r} x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
             </PainelOs>
           )}
 
