@@ -1225,7 +1225,7 @@ export async function assinar(
     await reforco?.gravar(tx);
     if (docs.length) await tx.documentoEmitido.createMany({ data: docs });
   });
-  if (reforco) agendarPush(() => notificarContrato(a.id));
+  if (reforco) agendarPush(() => notificarContrato(a.empresaId, a.id));
 
   // O contrato assinado vira anexo do colaborador: fica na seção Documentos da ficha, junto com o
   // resto dos papéis da pessoa. Se o PDF não puder ser gerado, a assinatura NÃO cai — ela já está

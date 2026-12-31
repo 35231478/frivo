@@ -89,6 +89,8 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Admissão | Validade do convite | `validadeDias` | 7 | 1 a 60 na tela e no servidor | Convites novos | não | admissao-pg |
 | Admissão | Experiência e Prorrogação | `experienciaDias`, `experienciaProrrogacaoDias` | 45 / 45 | 0 a 90 na tela e no servidor | Contrato de experiência da admissão | não | admissao-regras |
 | Admissão | Orientações | `orientacoes` | texto | texto | Página que a pessoa abre pelo link | não | admissao-pg |
+| Admissão | Assinatura reforçada: Usar | `assinaturaReforcada` | desligado | sim/não | Contrato da admissão e documentos gerados na ficha: visto por parte, desenho e localização | não (link público) | assinatura-reforcada-pg, assinatura-reforcada-ui |
+| Admissão | Nome e Cargo do representante | `representanteNome`, `representanteCargo` | vazio | texto; obrigatórios com a assinatura reforçada | Quem assina pela empresa no documento | não | assinatura-reforcada, assinatura-reforcada-pg |
 | Admissão | Documentos junto com o contrato: modelo, cargos, Obrigatório | `documentosAssinar` | vazio | lista; só com a assinatura reforçada ligada | Admissão assinada a partir daí; a já assinada não muda | não | admissao-varios-documentos-pg, admissao-varios-documentos-ui |
 | Modelos | Nome, tipo, texto | nome, tipo, texto | — | texto até 20.000 | Documento novo; o emitido não muda | não | documentos-modelos-pg |
 | Modelos | Tem lista de itens | `temItens` | desligado | sim/não | Documento novo; o emitido não muda | não | documentos-modelos-ui |

@@ -6,6 +6,7 @@ import { AssinaturaPorPartes, type EnvioDaAssinatura, type EnvioNaSequencia } fr
 import { lerResposta } from "@/components/assinatura/documento-para-assinar";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { MSG_PRAZO_DA_FILA, RECUSA_MOTIVO_MAX, ROTULO_DOCUMENTO, type ItemDaFila } from "@/lib/admissao/fila";
@@ -112,7 +113,7 @@ export function DocumentosDaAdmissao({ token, dados, aoMudar }: { token: string;
           </div>
           {doc?.leitura
             ? <AssinaturaPorPartes key={proximo.id} leitura={doc.leitura} aoDarVisto={visto} aoAssinar={assinar} erro={erro} rotuloAssinar="Assinar o documento" rotuloFoto="Foto de quem assina" sequencia={doc.sequencia && { nome: doc.sequencia.nome, aoAssinar: assinar }} />
-            : aviso || <p className="text-sm text-ink-muted">Carregando…</p>}
+            : erro ? <ErroAoCarregar compacto oque="o documento" motivo={erro} onTentar={() => { setErro(""); void ler(proximo.id); }} /> : <p className="text-sm text-ink-muted">Carregando…</p>}
           {!proximo.obrigatorio && doc?.leitura && (
             <Button type="button" variant="secondary" onClick={() => setRecusando(true)} className="w-full justify-center min-h-[44px]" data-recusar>
               <X className="w-4 h-4" aria-hidden /> Recusar o documento

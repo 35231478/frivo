@@ -25,7 +25,7 @@ const LIVRE = { lancadaPelaCompra: false, pedidoCompraId: null, vinculosPedido: 
 export async function notasParaCompraLancada(empresaId: string, fornecedorId: string): Promise<NotaParaCompraLancada[]> {
   const notas = await prisma.notaCompra.findMany({
     where: { empresaId, fornecedorId, ...LIVRE, notasRecebidas: { none: { situacaoFiscal: "CANCELADA" } } },
-    orderBy: { dataEmissao: "desc" }, take: 100, select: { id: true, numero: true, serie: true, dataEmissao: true, valorTotal: true, status: true },
+    orderBy: { dataEmissao: "desc" }, select: { id: true, numero: true, serie: true, dataEmissao: true, valorTotal: true, status: true },
   });
   return notas.map(({ status, ...n }) => ({ ...n, dataEmissao: chaveDiaCivil(n.dataEmissao), valorTotal: Number(n.valorTotal), sozinha: status === "LANCADA" }));
 }

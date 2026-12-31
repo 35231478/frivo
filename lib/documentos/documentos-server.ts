@@ -571,11 +571,11 @@ async function emitidoDaAdmissao(id: string, admissaoId: string): Promise<LinhaE
 }
 
 /** A última foto, desenho e localização colhidos no link desta admissão, dentro do prazo da sequência */
-async function provaDaSequencia(admissaoId: string, agora: Date) {
+async function provaDaSequencia(empresaId: string, admissaoId: string, agora: Date) {
   const assinatura = { select: { assinaturaNome: true, selfie: true } };
   const p = await prisma.assinaturaProva.findFirst({
     where: {
-      canal: "LINK", sequenciaEm: null, assinadaEm: { gte: new Date(agora.getTime() - SEQUENCIA_MINUTOS * 60_000) },
+      empresaId, canal: "LINK", sequenciaEm: null, assinadaEm: { gte: new Date(agora.getTime() - SEQUENCIA_MINUTOS * 60_000) },
       OR: [{ admissaoId }, { documentoEmitido: { admissaoId } }],
     },
     orderBy: { assinadaEm: "desc" },
@@ -593,7 +593,7 @@ export interface DocumentoDaAdmissao extends DocumentoParaAssinar {
 }
 export async function leituraNaAdmissao(id: string, admissaoId: string, agora: Date = new Date()): Promise<DocumentoDaAdmissao> {
   const e = await emitidoDaAdmissao(id, admissaoId);
-  const s = porAssinar(e) ? await provaDaSequencia(admissaoId, agora) : null;
+  const s = porAssinar(e) ? await provaDaSequencia(e.empresaId, admissaoId, agora) : null;
   return { ...(await paraAssinar(e)), obrigatorio: e.obrigatorio, sequencia: s && { nome: s.dados.nome } };
 }
 export const vistoNaAdmissao = async (id: string, admissaoId: string, pedido: PedidoDeVisto, agora: Date = new Date()) => vistoNoEmitido(await emitidoDaAdmissao(id, admissaoId), pedido, agora);
@@ -601,7 +601,7 @@ export const vistoNaAdmissao = async (id: string, admissaoId: string, pedido: Pe
 /** Assina um documento da admissão. `sequencia`: com a foto, o desenho e a localização já colhidos, copiados aqui no servidor. */
 export async function assinarNaAdmissao(id: string, admissaoId: string, dados: DadosAssinatura & { sequencia?: unknown }, origem: Origem = {}, agora: Date = new Date()): Promise<void> {
   const e = await emitidoDaAdmissao(id, admissaoId);
-  const s = dados.sequencia === true ? await provaDaSequencia(admissaoId, agora) : null;
+  const s = dados.sequencia === true ? await provaDaSequencia(e.empresaId, admissaoId, agora) : null;
   if (dados.sequencia === true && !s) throw new ErroDocumento(MSG_SEQUENCIA_VENCEU, 409);
   await assinarEmitido(e, s ? { ...s.dados, hash: dados.hash } : dados, origem, "LINK", true, agora, s);
 }

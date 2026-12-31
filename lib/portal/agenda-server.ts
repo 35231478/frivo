@@ -23,7 +23,7 @@ export const SELECT_ATIVIDADE_DA_VISITA = { status: true, dataAgendada: true, se
 export async function osComVisita(doCliente: Prisma.OrdemServicoWhereInput & { empresaId: string; clienteId: string }, limite: number, agora: Date = new Date()): Promise<string[]> {
   const f = filtrosDaAgenda(agora);
   const pelaOs = (quando: Prisma.OrdemServicoWhereInput) => prisma.ordemServico.findMany({
-    where: { ...doCliente, status: { in: [...A_VIR] }, AND: [quando] }, select: { id: true }, orderBy: { previsaoConclusao: "asc" }, take: limite,
+    where: { ...doCliente, empresaId: doCliente.empresaId, status: { in: [...A_VIR] }, AND: [quando] }, select: { id: true }, orderBy: { previsaoConclusao: "asc" }, take: limite,
   }).then((l) => l.map((o) => o.id));
   const pelaAtividade = (dataAgendada: Prisma.DateTimeNullableFilter) => prisma.atividadeOs.findMany({
     where: { empresaId: doCliente.empresaId, status: { notIn: ["CANCELADA", "CONCLUIDA"] }, iniciadaEm: null, dataAgendada, ordemServico: { ...doCliente, status: { in: [...COM_RETORNO] } } },
