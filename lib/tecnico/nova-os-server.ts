@@ -12,7 +12,7 @@ import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib
 import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { erroDoLocalDaOs } from "@/lib/os/vinculos-os";
-import { MSG_DE_OUTRA_PESSOA, MSG_SEM_QUANDO, erroDoQuando, registroDepoisSchema, type RegistroDepois } from "@/lib/os/ja-feita/registro";
+import { MSG_DE_OUTRA_PESSOA, MSG_SEM_QUANDO, erroDoQuando, erroDoTermino, registroDepoisSchema, type RegistroDepois } from "@/lib/os/ja-feita/registro";
 import { JaRegistrada, gravarRegistroDepois, osDoRegistro } from "@/lib/os/ja-feita/registro-server";
 
 export const BUSCA_MIN = 2;
@@ -74,6 +74,8 @@ export async function criarOsPeloApp(d: NovaOsApp, quem: { empresaId: string; us
     if (ja) return doRegistro(ja);
     const erroQuando = erroDoQuando(agora);
     if (erroQuando) return { ok: false, campo: "feitoEm", erro: erroQuando };
+    const erroTermino = erroDoTermino(agora, registro.terminoEm);
+    if (erroTermino) return { ok: false, campo: "terminoEm", erro: erroTermino };
   }
   if (!(await prisma.cliente.count({ where: { id: d.clienteId, empresaId, ativo: true } }))) return { ok: false, campo: "clienteId", erro: "Cliente inválido. Escolha outro." };
   const erroLocal = await erroDoLocalDaOs(empresaId, d.clienteId, d.unidadeId);
@@ -99,7 +101,7 @@ export async function criarOsPeloApp(d: NovaOsApp, quem: { empresaId: string; us
       },
       select: { id: true, numero: true },
     });
-    const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, { ...prep.execucao, tecnicos: { ...prep.execucao.tecnicos, autor: tecnicoId } });
+    const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, { ...prep.execucao, tecnicos: { ...prep.execucao.tecnicos, autor: tecnicoId } }, registro && { feito: { inicio: agora, fim: new Date(registro.terminoEm) } });
     await tx.osHistorico.create({ data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `${numero} criada pelo app do colaborador.` } });
     if (registro) await gravarRegistroDepois(tx, { empresaId, usuarioId }, { id: criada.id, feitoEm: agora }, registro);
     return { ...criada, atividadeId };

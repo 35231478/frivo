@@ -24,7 +24,7 @@ import { diaDeSemanaAntes } from "@/lib/tecnico/agenda";
 import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 
 const SELECT_CARTAO = {
-  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, observacao: true, planoVisitasId: true, prazo: true, iniciadaEm: true,
+  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, observacao: true, planoVisitasId: true, prazo: true, iniciadaEm: true, concluidaEm: true,
   tipoOs: { select: { nome: true, cor: true } },
   ordemServico: {
     select: {
@@ -144,7 +144,8 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     prazo: prazoDefinido({ prazoAtividade: a.prazo, prazoOs: os.prazoExecucao }),
     equipamentos: a._count.equipamentos, atendidos: a.equipamentos.length, adicionais: a._count.servicosAdicionais,
     // Atividade esquecida em andamento: o início (as antigas, sem a coluna, usam a hora agendada)
-    iniciadaEm: (a.iniciadaEm ?? (a.status === "EM_ANDAMENTO" ? a.dataAgendada : null))?.toISOString() ?? null,
+    // O que já foi feito e falta concluir: o relógio não corre, nem pede o término, que já foi informado
+    iniciadaEm: (a.status === "EM_ANDAMENTO" && a.concluidaEm ? null : a.iniciadaEm ?? (a.status === "EM_ANDAMENTO" ? a.dataAgendada : null))?.toISOString() ?? null,
     // Dado de escritório (vai para "Detalhes" no topo da OS)
     criadoPor: os.criadoPor?.nome ?? null, origem: os.origem,
     equipamentosPrevistos: os.quantidadePrevista ?? null,

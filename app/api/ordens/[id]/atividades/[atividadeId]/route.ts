@@ -188,7 +188,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const data: any = {};
   // Concluir grava a data da conclusão; reabrir limpa (Desempenho: "no prazo")
-  if (status !== undefined) Object.assign(data, { status }, marcaDeConclusao(existente.status, status), marcaDeInicio(existente.status, status));
+  // O que já foi feito e falta concluir tem as horas reais desde a abertura (lib/os/ja-feita): elas ficam
+  const informada = existente.status === "CONCLUIDA" ? null : existente.concluidaEm;
+  if (status !== undefined) Object.assign(data, { status }, marcaDeConclusao(existente.status, status, new Date(), informada), informada ? {} : marcaDeInicio(existente.status, status));
   if (titulo !== undefined) data.titulo = titulo;
   if (tipoOsId !== undefined) data.tipoOsId = tipoOsId || null;
   if (classificacaoId !== undefined) data.classificacaoId = classificacaoId;
