@@ -823,6 +823,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "tabelaExclusivaId", secao: SECAO_SERVICO, label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
         ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e faturas ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
       },
+      { key: "horasPrevistas", secao: SECAO_SERVICO, label: "Tempo previsto (horas)", tipo: "numero", placeholder: "Ex.: 1,5", ajuda: "Tempo no local para uma unidade do serviço. Ex.: 1,5 = 1 h 30 min." },
+      { key: "equipePessoas", secao: SECAO_SERVICO, label: "Pessoas na equipe", tipo: "inteiro", placeholder: "Ex.: 2" },
       { key: "descricao", secao: SECAO_SERVICO, label: "Descrição", tipo: "textarea" },
       // E3.2: composição (produto solto ou kit + quantidade; override opcional). Viaja como JSON; serviço sem composição = como sempre
       { key: "materiais", label: "Materiais padrão", tipo: "estruturado", grupo: GRUPO_MATERIAIS,
@@ -840,6 +842,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "valorPadrao", label: "Valor de venda (R$)", formato: "moeda", ordenar: "valorPadrao" },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "materiais", label: "Materiais", ordenar: (dir) => ({ materiais: { _count: dir } }), oculta: true },
+      { key: "horasPrevistas", label: "Tempo previsto (h)", ordenar: "horasPrevistas", oculta: true, aDireita: true },
       { key: "codigoLc116", label: "LC 116", ordenar: "codigoLc116", oculta: true },
     ],
     // A lista só conta as linhas da composição; a composição inteira (com o kit "aberto") vem no registro único
@@ -854,6 +857,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nome, codigo: textoOpcional(40), descricao: textoOpcional(), unidade, valorPadrao: numero(), categoria: textoOpcional(60), materiais: materiaisSchema,
       tipo: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(TIPOS_SERVICO, { errorMap: () => ({ message: "Tipo inválido: Prestado, Tomado ou Prestado e tomado." }) }).optional()),
       valorCusto: numero(), centroCustoId: textoOpcional(40),
+      horasPrevistas: medida(10_000, 2), equipePessoas: numero({ inteiro: true, min: 1, max: 100 }),
       materiaisEquipamento: materiaisEquipamentoSchema,
       tabelaExclusivaId: textoOpcional(40),
       codigoMunicipal: textoOpcional(50), codigoLc116: lc116,

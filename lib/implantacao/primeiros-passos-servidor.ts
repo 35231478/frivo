@@ -15,7 +15,7 @@ export async function empresaComecouAgora(empresaId: string): Promise<boolean> {
 }
 
 async function contar(empresaId: string, email: string | null | undefined): Promise<ContagemPrimeirosPassos> {
-  const [empresa, colaboradores, logins, orcamento, aguardandoAprovacao, os, visita, osSemVisita, concluida, osACobrar, recebida] = await Promise.all([
+  const [empresa, colaboradores, logins, orcamento, aguardandoAprovacao, os, visita, osSemVisita, concluida, osACobrar, recebida, servico] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, cnpj: true, endereco: true, cidade: true, logo: true } }),
     prisma.tecnico.findMany({ where: { empresaId, ativo: true }, orderBy: { criadoEm: "asc" }, select: { id: true, email: true, tipoEquipe: true }, take: 200 }),
     prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { email: true }, take: 200 }),
@@ -27,6 +27,7 @@ async function contar(empresaId: string, email: string | null | undefined): Prom
     prisma.ordemServico.findFirst({ where: { empresaId, status: "CONCLUIDA" }, select: { id: true } }),
     prisma.ordemServico.findFirst({ where: { empresaId, status: "CONCLUIDA", contratoId: null, emGarantia: false, medicaoItens: { none: { medicao: { status: { not: "CANCELADA" } } } } }, orderBy: { criadoEm: "asc" }, select: { id: true } }),
     prisma.contaReceberRecebimento.findFirst({ where: { empresaId }, select: { id: true } }),
+    prisma.servico.findFirst({ where: { empresaId }, select: { id: true } }),
   ]);
   const minusculo = (s: string | null) => (s ?? "").trim().toLowerCase();
   const comLogin = new Set(logins.map((u) => minusculo(u.email)));
@@ -39,7 +40,7 @@ async function contar(empresaId: string, email: string | null | undefined): Prom
     comApp: colaboradores.some((t) => comLogin.has(minusculo(t.email))),
     semConvite: semLogin ? { id: semLogin.id } : null,
     euAtendo: !!eu && colaboradores.some((t) => minusculo(t.email) === eu),
-    orcamento, aguardandoAprovacao, osSemVisita, temOs: !!os, temVisita: !!visita, osConcluida: !!concluida, osACobrar, recebeu: !!recebida,
+    orcamento, temServicos: !!servico, aguardandoAprovacao, osSemVisita, temOs: !!os, temVisita: !!visita, osConcluida: !!concluida, osACobrar, recebeu: !!recebida,
   };
 }
 
