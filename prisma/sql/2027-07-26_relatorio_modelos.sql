@@ -39,7 +39,8 @@ ALTER TABLE "relatorios_os"
     ADD COLUMN IF NOT EXISTS "rt_revisado_por_id" TEXT,
     ADD COLUMN IF NOT EXISTS "rt_nome" TEXT,
     ADD COLUMN IF NOT EXISTS "rt_registro" TEXT,
-    ADD COLUMN IF NOT EXISTS "rt_assinatura" TEXT;
+    ADD COLUMN IF NOT EXISTS "rt_assinatura" TEXT,
+    ADD COLUMN IF NOT EXISTS "rt_conteudo" TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS "relatorio_modelos_empresa_id_nome_key" ON "relatorio_modelos"("empresa_id", "nome");
 CREATE INDEX IF NOT EXISTS "clientes_relatorio_modelo_id_idx" ON "clientes"("relatorio_modelo_id");
