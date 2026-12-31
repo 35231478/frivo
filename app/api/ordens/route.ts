@@ -25,7 +25,7 @@ import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs, type Execuca
 import { MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS } from "@/lib/os/nova-os";
 import { lerPrazoDigitado, prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
-import { MSG_DE_OUTRA_PESSOA, erroDoQuando, registroDepoisSchema } from "@/lib/os/ja-feita/registro";
+import { MSG_DE_OUTRA_PESSOA, erroDoQuando, erroDoTermino, registroDepoisSchema } from "@/lib/os/ja-feita/registro";
 import { JaRegistrada, gravarRegistroDepois, osDoRegistro } from "@/lib/os/ja-feita/registro-server";
 
 const osCreateSchema = z.object({
@@ -142,6 +142,8 @@ export async function POST(req: NextRequest) {
     if (ja) return jaRegistrada(ja);
     const erroQuando = erroDoQuando(body.execucao.dataAgendada);
     if (erroQuando) return erroNoCampo("dataAgendada", erroQuando);
+    const erroTermino = erroDoTermino(body.execucao.dataAgendada, registro.terminoEm);
+    if (erroTermino) return erroNoCampo("terminoEm", erroTermino);
     body.execucao.avisarTecnicos = false; // o serviço já foi feito: não há OS nova a avisar
   }
 
@@ -255,7 +257,7 @@ export async function POST(req: NextRequest) {
    // Chamado de cliente em contrato: fixa os limites do prazo de atendimento (comparecer e resolver)
    if (chamadoAbertoEm) await fixarLimitesDaOs(tx, criada.id);
    const osComTipo = !!prep.execucao.tipoOsId;
-   const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao, { osComTipo });
+   const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao, { osComTipo, ...(registro && { feito: { inicio: prep.execucao.dataAgendada!, fim: new Date(registro.terminoEm) } }) });
    primeiraAtividadeId = atividadeId;
    for (const o of outras) await criarPrimeiraAtividade(tx, empresaId, criada.id, o, { osComTipo });
    if (marcadorIds.length) await tx.osMarcadorVinculo.createMany({ data: marcadorIds.map((marcadorId) => ({ ordemServicoId: criada.id, marcadorId, empresaId })) });

@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
     agendada: a.dataAgendada!.toISOString(),
     lat: a.ordemServico.unidade?.latitude ?? null, lng: a.ordemServico.unidade?.longitude ?? null,
     colaboradorId: e.id, colaborador: e.nome, semHorario: a.semHorario,
-    fase: a.status === "CONCLUIDA" ? "FEITA" as const : a.status === "EM_ANDAMENTO" ? "AGORA" as const : null, feitaEm: a.concluidaEm?.toISOString() ?? null,
+    fase: a.status === "CONCLUIDA" || a.concluidaEm ? "FEITA" as const : a.status === "EM_ANDAMENTO" ? "AGORA" as const : null, feitaEm: a.concluidaEm?.toISOString() ?? null,
   }))));
   return NextResponse.json({ dia, rotas });
 }
