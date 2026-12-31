@@ -77,7 +77,7 @@ export default [{
       await t.temTexto(/é a categoria padrão de .+desvincule/, "[data-aviso-padrao]"); await t.clicar("[data-abrir-padrao]"); await t.pronta(400); t.igual(await t.janela(), "Configurar categorias financeiras padrão", "gaveta");
     } },
     273: { confere: "Campos Descrição e Aparecer dentro da categoria, com ⓘ", faz: async (t) => {
-      await abrirGrupo(t, "Receitas da conferência"); await categoria(t, "Serviços da conferência").locator("[data-editar]").click(); t.igual(await t.janela(), "Editar categoria de receita", "gaveta");
+      await abrirGrupo(t, "Receitas da conferência"); await categoria(t, "Serviços da conferência").locator("[data-editar]").click(); await gaveta(t).first().waitFor({ timeout: 5000 }); await t.pronta(300); t.igual(await t.janela(), "Editar categoria de receita", "gaveta");
       t.igual(await rotulos(t), ["Descrição", "Aparecer dentro da categoria"], "campos"); t.certo(await t.ha(gaveta(t).locator("button[aria-label='Ajuda: Aparecer dentro da categoria']")), "falta o ⓘ");
     } },
     274: { confere: "A escolha do grupo é uma lista com campo de busca dentro", faz: async (t) => {
@@ -94,7 +94,7 @@ export default [{
       t.certo(b.x + b.width > g.x + g.width - 40, "o botão principal não fica na direita"); t.certo(a.x < g.x + 40, `Cancelar fica a ${Math.round(a.x - g.x)} px da ponta esquerda, junto do Salvar`);
     } },
     277: { confere: "Gaveta Configurar categorias financeiras padrão", faz: async (t) => { await abrirPadrao(t); t.igual(await t.janela(), "Configurar categorias financeiras padrão", "título"); } },
-    278: { confere: "Só aparecem as operações que o Frivo usa: descontos, multas, juros e tarifas", decisao: "Desde 24/12 (#2240) fretes, impostos retidos, descontos incondicionais e perdas saíram da tela, porque nada no financeiro usa a categoria delas. A confirmar com o Edione", faz: async (t) => {
+    278: { confere: "Só aparecem as operações que o Frivo usa: descontos, multas, juros e tarifas", decisao: "Desde 24/12 (#2240) fretes, impostos retidos, descontos incondicionais e perdas saíram da tela, porque nada no financeiro usa a categoria delas (decisão do Edione, 30/12)", faz: async (t) => {
       await abrirPadrao(t); const ops = await t.textos("[data-operacao] > span"); const i = (re) => ops.findIndex((x) => re.test(x));
       t.certo(i(/desconto/i) === 0 && i(/multa/i) > 0 && i(/tarifa/i) > i(/juros/i) && i(/frete|retid|perda/i) < 0, `ordem: ${ops.slice(0, 12).join(", ")}`);
     } },

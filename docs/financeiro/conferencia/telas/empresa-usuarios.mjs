@@ -34,7 +34,8 @@ export default [{
   },
 }, {
   id: "dados-da-empresa", nome: "Dados da empresa", rota: EMP,
-  retrato: { cliques: [["Índice: Endereço", "[data-indice-empresa] button", "Endereço"]], celular: { cliques: [["Índice: Endereço", "[data-indice-empresa] button", "Endereço"]] } },
+  // a atividade e a cidade chegam depois da página
+  retrato: { antes: (t) => t.achar("[data-form-empresa] button", "Goiânia").first().waitFor({ timeout: 20000 }).then(() => t.pronta(300)), cliques: [["Índice: Endereço", "[data-indice-empresa] button", "Endereço"]], celular: { cliques: [["Índice: Endereço", "[data-indice-empresa] button", "Endereço"]] } },
   linhas: {
     301: { confere: "Consultar ao lado do CNPJ traz os dados da empresa", faz: async (t) => {
       const [c, b] = [await campo(t, "CNPJ").boundingBox(), await t.caixa("[data-buscar-cnpj]")]; t.certo(b.x >= c.x + c.width && Math.abs(b.y + b.height / 2 - c.y - c.height / 2) < 6, "o botão não fica ao lado do CNPJ"); t.igual(await t.texto("[data-buscar-cnpj]"), "Consultar", "botão");
