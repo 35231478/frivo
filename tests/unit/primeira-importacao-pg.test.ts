@@ -14,6 +14,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { gerarXlsx, lerPlanilha } from "@/lib/folha/planilha";
+import { MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
 import { criptografar } from "@/lib/crypto";
 import { baseContaAzul, DIA_DA_MUDANCA, planilhaCategorias, planilhaCentros, planilhaContas, planilhaPessoas, relatorioContaAzul, somaDaPlanilha, type Celulas, type Lancamento } from "./apoio/base-conta-azul";
 
@@ -105,8 +106,10 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
       if (erradas.length) { expect((await lancar(p, "confirmar")).status).toBeGreaterThanOrEqual(400); expect(await contagem()).toEqual([0, 0]); }
       // Corrigida na "Planilha com os erros" que o Frivo devolve: traz todas as linhas e todas as colunas que ele lê
       const { POST } = await import("@/app/api/importacao/lancamentos/erros/route");
-      const xls = await POST(new NextRequest("http://localhost/api/importacao/lancamentos/erros", { method: "POST", body: JSON.stringify({ erros: r.json.linhas }) }));
-      const certa = lerPlanilha(Buffer.from(await xls.arrayBuffer()), "erros.xlsx").map((l) => l.map((c) => (c ?? "") as string | number));
+      const corpo = JSON.stringify({ erros: r.json.linhas.map(({ linha, erros, valores }: any) => ({ linha, erros, valores })) });
+      if (process.env.TAMANHO) console.info(`pedido da planilha de erros: ${p.length} linhas, ${Buffer.byteLength(corpo)} bytes; prévia: ${JSON.stringify(r.json).length}`);
+      const xls = await POST(new NextRequest("http://localhost/api/importacao/lancamentos/erros", { method: "POST", body: corpo }));
+      const certa = lerPlanilha(Buffer.from(await xls.arrayBuffer()), "erros.xlsx", MAX_BYTES_IMPORTACAO).map((l) => l.map((c) => (c ?? "") as string | number));
       const codigo = certa[0].indexOf("codigo_de_referencia"), motivo = certa[0].length - 1;
       expect(certa).toHaveLength(p.length);
       for (const [i, l] of certa.entries()) if (i && l[motivo]) l[codigo] = `T${i}`;
@@ -147,11 +150,13 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
     const lembretes = await prisma.cobrancaLembrete.findMany({ where: { status: "ENVIADO" }, include: { contaReceber: true } });
     expect(lembretes.map((l: any) => l.contaReceberId)).toContain(hoje.id);
     expect(lembretes.filter((l: any) => l.contaReceber.status === "RECEBIDO")).toEqual([]);
-    expect(email.mandados.length).toBe(lembretes.length);
+    expect(email.mandados.length, JSON.stringify(lembretes.map((l: any) => [l.contaReceber.numero, l.para, l.erro]))).toBe(lembretes.length);
     // A conta que já teve lembrete não sai no desfazer (o cliente recebeu o e-mail): aqui, apaga o envio para seguir o ensaio
     const comLembrete = lembretes.map((l: any) => l.contaReceberId).filter((id: string) => id !== hoje.id);
     const { previaDesfazer } = await import("@/lib/importacao/lotes");
-    expect((await previaDesfazer(lotes[0], { empresaId: EMPRESA, pode: () => true, temModulo: () => true }))?.ficam.length).toBe(new Set(comLembrete).size);
+    const presas = [];
+    for (const id of lotes) presas.push(...(await previaDesfazer(id, { empresaId: EMPRESA, pode: () => true, temModulo: () => true }))!.ficam);
+    expect(presas).toHaveLength(new Set(comLembrete).size);
     await prisma.cobrancaLembrete.deleteMany({}); await prisma.contaReceberEvento.deleteMany({ where: { tipo: "COBRANCA_ENVIADA" } }); await prisma.emailLog.deleteMany({});
     await prisma.contaReceber.delete({ where: { id: hoje.id } });
   });

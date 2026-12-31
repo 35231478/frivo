@@ -55,6 +55,11 @@ vencidos, em aberto e cancelados. O ensaio é o teste `primeira-importacao-pg`, 
 - **Reproduzir:** contas pagas ligadas a uma conta cadastrada sem a data do saldo.
 - **Correção:** a conferência avisa antes de importar. Informar o saldo e a data, antes ou depois, acerta o saldo.
 
+### P-8. A planilha de erros grande não voltava
+- **Reproduzir:** 4.500 linhas com um erro; baixar a "Planilha com os erros" e enviar de volta sem passar pelo Excel. O
+  arquivo saía com mais de 5 MB, e o Frivo recusava pelo tamanho.
+- **Correção:** a planilha grande sai comprimida, com menos de um décimo do tamanho.
+
 ## Tempo
 
 | O quê | Tempo |

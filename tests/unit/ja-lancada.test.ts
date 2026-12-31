@@ -10,7 +10,8 @@ import {
 } from "@/lib/importacao/ja-lancada";
 import { CHAVE_RECEITA } from "@/lib/importacao/receitas";
 import { lerParcela } from "@/lib/importacao/parcela-anterior";
-import { chaveNome } from "@/lib/importacao/motor";
+import { chaveNome, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
+import { gerarXlsx, lerPlanilha } from "@/lib/folha/planilha";
 import { ROTULO_EVENTO_CP } from "@/lib/financeiro/pagamento-pagar";
 
 const conta = (o: Partial<ContaLida> = {}): ContaLida => ({
@@ -99,4 +100,14 @@ describe("a parcela sem a coluna do valor em aberto", () => {
     expect(ler({ situacao: "Em aberto" })).toMatchObject({ erros: [], avisos: [] });
   });
   it("com a coluna, a paga em parte guarda o valor inteiro", () => expect(ler({ valor_em_aberto: "400,00", ultimo_pagamento: "10/01/2027" })).toMatchObject({ valor: 400, parcela: 1000, baixa: null }));
+});
+
+describe("a planilha grande que o Frivo gera", () => {
+  it("vai comprimida e volta inteira; a pequena continua como era", () => {
+    const linhas = [["nome", "valor"], ...Array.from({ length: 20_000 }, (_, i) => [`Manutenção mensal ${i} da clínica fictícia`, "1.250,00"])];
+    const grande = gerarXlsx([{ nome: "Erros", linhas }]);
+    expect(grande.length).toBeLessThan(MAX_BYTES_IMPORTACAO / 10);
+    expect(lerPlanilha(grande, "erros.xlsx")).toEqual(linhas);
+    expect(gerarXlsx([{ nome: "P", linhas: linhas.slice(0, 3) }]).toString("utf8")).toContain("Manutenção mensal 1 da clínica");
+  });
 });
