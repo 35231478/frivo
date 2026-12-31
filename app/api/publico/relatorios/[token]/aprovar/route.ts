@@ -7,6 +7,8 @@ import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 import { MSG_DOCUMENTO_CANCELADO, osCancelada } from "@/lib/publico/cancelado";
 import { corpoJaRespondido } from "@/lib/publico/ja-respondido";
 import { agendarPush, notificarRelatorioAprovado } from "@/lib/push/eventos";
+import { MSG_AGUARDA_RT } from "@/lib/relatorio-os/revisao-rt";
+import { linkAguardaRt } from "@/lib/relatorio-os/revisao-rt-server";
 import { relatorioVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 
 /** A linha do Histórico pede um usuário: o gestor da empresa é só o dono técnico do registro (o texto diz quem aprovou) */
@@ -30,6 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   // SEG-12: OS cancelada, o relatório não é aprovado pelo link (nem gera medição)
   if (osCancelada(relatorio.ordemServico.status)) return NextResponse.json({ erro: MSG_DOCUMENTO_CANCELADO }, { status: 410 });
   if (await relatorioVencidoNoLink(token)) return respostaLinkVencido();
+  if (await linkAguardaRt(token)) return NextResponse.json({ erro: MSG_AGUARDA_RT }, { status: 409 });
   if (relatorio.status === "APROVADO") {
     return NextResponse.json(corpoJaRespondido("Relatório já aprovado"), { status: 409 });
   }

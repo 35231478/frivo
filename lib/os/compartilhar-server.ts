@@ -4,6 +4,8 @@
  */
 import { SELECT_ACESSO_DO_AVISO, acessoEncerrado } from "@/lib/portal/avisos-local";
 import { prisma } from "@/lib/prisma";
+import { MSG_AGUARDA_RT } from "@/lib/relatorio-os/revisao-rt";
+import { aguardaRt } from "@/lib/relatorio-os/revisao-rt-server";
 import { whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { destinatariosDaOs, whatsappParaAviso } from "@/lib/execucao/aviso-cliente";
@@ -38,7 +40,9 @@ export async function linkDaOsNoServidor(empresaId: string, osId: string): Promi
     prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: { tokenPublico: true } }),
     clienteDaOsEntraNoPortal(empresaId, osId).catch(() => false),
   ]);
-  return linkDaOs({ tokenRelatorio: geral?.tokenPublico ?? null, portal, osId });
+  const emRevisao = !!geral && (await aguardaRt(osId, empresaId));
+  const link = linkDaOs({ tokenRelatorio: emRevisao ? null : geral?.tokenPublico ?? null, portal, osId });
+  return emRevisao && link.tipo === "nenhum" ? { ...link, motivo: MSG_AGUARDA_RT } : link;
 }
 
 /** O endereço completo: o relatório abre direto; o chamado do Portal passa pelo login do cliente */

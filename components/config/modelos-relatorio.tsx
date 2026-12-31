@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { ITENS_MODELO, MODELO_NOVO, NOME_MODELO_MAX, textoDosItens, textoDoUso, type ModeloEmpresaInput, type ModeloNaLista } from "@/lib/relatorio-os/modelo-empresa";
+import { EXIGE_RT, ITENS_MODELO, MODELO_NOVO, NOME_MODELO_MAX, textoDosItens, textoDoUso, type ModeloEmpresaInput, type ModeloNaLista } from "@/lib/relatorio-os/modelo-empresa";
 
 type Rascunho = ModeloEmpresaInput & { id: string | null };
 
@@ -24,7 +24,7 @@ export function ModelosRelatorio({ modelos, podeEditar }: { modelos: ModeloNaLis
   const abrir = (m: ModeloNaLista | null) => {
     const { id = null, nome = "", ...itens } = m ?? {};
     setErro(null);
-    setForm({ ...MODELO_NOVO, id, nome, ...Object.fromEntries(ITENS_MODELO.filter((i) => m).map((i) => [i.id, (itens as ModeloNaLista)[i.id]])) });
+    setForm({ ...MODELO_NOVO, id, nome, exigeRt: !!m?.exigeRt, ...Object.fromEntries(ITENS_MODELO.filter((i) => m).map((i) => [i.id, (itens as ModeloNaLista)[i.id]])) });
   };
 
   async function salvar() {
@@ -70,7 +70,7 @@ export function ModelosRelatorio({ modelos, podeEditar }: { modelos: ModeloNaLis
             <li key={m.id} className="px-4 py-3 flex items-center gap-3" data-modelo-relatorio={m.nome}>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-ink break-words">{m.nome}</p>
-                <p className="text-xs text-ink-muted" data-itens>{textoDosItens(m)}</p>
+                <p className="text-xs text-ink-muted" data-itens>{textoDosItens(m)}{m.exigeRt && ` · ${EXIGE_RT}`}</p>
                 <p className="text-xs text-ink-muted" data-uso>{textoDoUso(m.uso) ?? "Sem uso"}</p>
               </div>
               {podeEditar && (
@@ -97,6 +97,10 @@ export function ModelosRelatorio({ modelos, podeEditar }: { modelos: ModeloNaLis
                   <ToggleSwitch label={i.rotulo} checked={form[i.id]} onChange={(v) => setForm({ ...form, [i.id]: v })} />
                 </div>
               ))}
+              <div data-exige-rt>
+                <ToggleSwitch label={EXIGE_RT} checked={form.exigeRt} onChange={(v) => setForm({ ...form, exigeRt: v })}
+                  description="O relatório só sai para o cliente revisado e assinado por ele." />
+              </div>
             </div>
             {erro && erro.campo !== "nome" && <p className="mt-2 text-sm font-medium text-atrasado" role="alert">{erro.texto}</p>}
             <RodapeJanela className="mt-5">

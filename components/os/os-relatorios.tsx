@@ -31,6 +31,8 @@ interface Atividade {
   linkRelatorio: string;
 }
 interface Relatorio { id: string; numero: string; escopo: string; tokenPublico: string; status: string }
+/** O modelo do relatório exige responsável técnico (lib/relatorio-os/revisao-rt) */
+interface RevisaoRt { situacao: "ASSINADO" | "PENDENTE"; texto: string; assinar: boolean }
 interface Resumo {
   statusOs: string; totalAtividades: number; totalTecnicos: number; totalFotos: number; totalEquipamentos: number;
   /** DOC-41: do primeiro ao último dia de execução ("07/12/2026" ou "04/12/2026 a 07/12/2026") */
@@ -54,6 +56,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
   const podeEditarOs = pode("ordens", "editar");
   const [relatorios, setRelatorios] = useState<Relatorio[]>([]);
   const [resumo, setResumo] = useState<Resumo | null>(null);
+  const [revisaoRt, setRevisaoRt] = useState<RevisaoRt | null>(null);
   const [loading, setLoading] = useState(true);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState("");
@@ -63,6 +66,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
     fetch(`/api/ordens/${osId}/relatorios`).then((r) => r.json()).then((d) => {
       setRelatorios(Array.isArray(d.relatorios) ? d.relatorios : []);
       setResumo(d.resumo ?? null);
+      setRevisaoRt(d.revisaoRt ?? null);
     }).catch(() => {}).finally(() => setLoading(false));
   }
   useEffect(() => { carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
@@ -127,7 +131,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
             <a href={`/ordens/${osId}/relatorio`} target="_blank" rel="noopener" className="btn-secondary" data-abrir-relatorio title="O relatório da OS, exatamente como o cliente vê">
               <FileBarChart className="w-4 h-4" /> Abrir relatório
             </a>
-            {geral && (
+            {geral && revisaoRt?.situacao !== "PENDENTE" && (
               <a href={`/relatorio/os/${geral.tokenPublico}`} target="_blank" rel="noopener" className="btn-secondary" data-relatorio-cliente title="O link público que o cliente recebe">
                 <ExternalLink className="w-4 h-4" /> Link do cliente
               </a>
@@ -139,6 +143,12 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
             )}
           </div>
         </div>
+        {revisaoRt && (
+          <div className={cn("mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2 text-sm font-medium", revisaoRt.situacao === "ASSINADO" ? "bg-ok-claro text-ok-texto" : "bg-atencao-claro text-atencao-texto")} data-revisao-rt={revisaoRt.situacao}>
+            <span className="min-w-0 flex-1">{revisaoRt.texto}</span>
+            {revisaoRt.assinar && <a href={`/ordens/${osId}/relatorio`} className="btn-primary shrink-0" data-revisar-rt>Revisar e assinar</a>}
+          </div>
+        )}
         {/* Relatório único (b): o da OS nasce na primeira atividade concluída e cresce com as próximas */}
         {!geral && <p className="text-xs text-ink-subtle mt-2" data-relatorio-nasce>O link do cliente sai na primeira atividade concluída. O relatório já pode ser aberto.</p>}
       </div>

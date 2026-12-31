@@ -68,6 +68,14 @@ export async function modeloAtualDaOs(osId: string, empresaId: string, db: Db = 
   return modeloDaOs(os?.cliente?.relatorioModelo, (os?.tipoOs ?? os?.atividades[0]?.tipoOs)?.relatorioModelo);
 }
 
+/** O modelo do relatório da OS: o guardado na emissão; ainda não emitido, o de agora. É o que o app segue ao concluir */
+export async function modeloDoRelatorio(osId: string, empresaId: string): Promise<ModeloDaEmpresa | null> {
+  const rel = await prisma.relatorioOs.findFirst({
+    where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: { modeloAplicado: true },
+  });
+  return rel ? guardado(rel.modeloAplicado)?.modelo ?? null : modeloAtualDaOs(osId, empresaId);
+}
+
 /** O que o relatório da OS guarda ao nascer */
 export async function aplicadoDaOs(osId: string, empresaId: string, db: Db = prisma): Promise<RelatorioAplicado> {
   const [base, modelo] = await Promise.all([daEmpresa(empresaId, db), modeloAtualDaOs(osId, empresaId, db)]);

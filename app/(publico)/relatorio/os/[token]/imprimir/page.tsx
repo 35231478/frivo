@@ -11,6 +11,7 @@ import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-serve
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { RelatorioEmRevisao } from "@/components/public/relatorio-em-revisao";
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
@@ -28,6 +29,8 @@ export default async function ImprimirRelatorioOsPage({ params, searchParams }: 
   const r = await relatorioPorToken(token, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
   if (osCancelada(r.dados.status)) return <DocumentoCancelado empresa={await empresaDoToken("relatorio", token)} />; // SEG-12
+  // O modelo exige responsável técnico: sem a assinatura dele, o relatório não sai
+  if (r.rt?.situacao === "PENDENTE") return <RelatorioEmRevisao empresa={await empresaDoToken("relatorio", token)} />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` }, true);
   const executadoPor = await executadoPorDoToken(token);
 

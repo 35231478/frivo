@@ -24,7 +24,21 @@ sem o checklist.
 - **Configurações › Impressão da OS:** cartão "Modelos de relatório" e, por tipo de OS, modelo, formato e fotos.
 - **Ficha do cliente › Informações adicionais:** campo "Modelo de relatório".
 
+## Responsável técnico
+
+O modelo com "Exige responsável técnico" só sai para o cliente revisado e assinado por ele.
+
+| Assunto | Regra | Onde |
+|---|---|---|
+| Quem assina | O responsável técnico do plano PMOC da OS; sem ele, o do contrato; sem ele, o principal da empresa | `lib/relatorio-os/revisao-rt-server.ts › responsavelDaOs` |
+| Onde assina | Relatório da OS, botão "Assinar relatório", com o usuário dele e a OS concluída | `components/relatorio/revisao-rt.tsx` |
+| Assinatura usada | A do cadastro do colaborador, guardada no relatório com o nome, o registro e a hora | colunas `rt_*` |
+| Antes da assinatura | Link, PDF, impressão, aceite, portal e envio mostram "Relatório em revisão" ou recusam | `aguardaRt` |
+| Envio automático | Espera a assinatura e sai depois dela, no horário de mensagens | `api/ordens/[id]/relatorio-rt` |
+| Aviso | O responsável técnico recebe um aviso quando a OS é concluída | `notificarRelatorioParaAssinar` |
+| O serviço mudou depois | A OS reaberta ou o conteúdo alterado pedem nova assinatura | `marcaDoConteudo` |
+| O cadastro mudou depois | Nome do cliente, do equipamento ou do responsável não derruba o assinado | `marcaDoConteudo` |
+
 ## Banco
 
-`prisma/sql/2027-07-26_relatorio_modelos.sql`, só de acréscimo. As colunas `exige_rt` e `rt_*` entram no mesmo arquivo e
-servem à revisão do responsável técnico, em PR próprio.
+`prisma/sql/2027-07-26_relatorio_modelos.sql`, só de acréscimo.

@@ -2,6 +2,7 @@ import { gerarRelatoriosDaOs } from "@/lib/relatorio-server";
 import { garantirAceite } from "@/lib/os/aceite-server";
 import { pendenciaAoConcluir } from "@/lib/orcamentos/pendencia-server";
 import { relatoriosAoConcluir } from "@/lib/relatorio-envio/espera-server";
+import { notificarRelatorioParaAssinar } from "@/lib/push/eventos";
 import { after } from "next/server";
 
 /**
@@ -32,6 +33,8 @@ export async function aoConcluirOs(osId: string, empresaId: string, usuarioId: s
   // O e-mail ao cliente e o resumo pela IA não seguram quem concluiu: o relatório já está gravado
   const enviarRelatorios = () => relatoriosAoConcluir(osId, empresaId, usuarioId)
     .then(() => undefined, (e) => console.error("Falha no envio automático do relatório da atividade", e));
-  const depois = async () => { await enviarRelatorios(); await refazerResumo(); };
+  // O modelo exige responsável técnico: o aviso para ele revisar e assinar
+  const avisarRt = () => notificarRelatorioParaAssinar(empresaId, osId).catch((e) => console.error("Falha ao avisar o responsável técnico", e));
+  const depois = async () => { await enviarRelatorios(); await avisarRt(); await refazerResumo(); };
   try { after(depois); } catch { await depois(); }
 }
