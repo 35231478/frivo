@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 import { numeroFatura, rotuloParcial, type PedidoParcial } from "@/lib/faturamento/fatura";
 import { z } from "zod";
+import { classificacaoSchema, type ClassificacaoDaFatura } from "@/lib/faturamento/classificacao-server";
 import type { ParcelamentoFaturar, ResultadoFaturar } from "@/lib/faturamento/faturar-server";
 
 const esquema = z.object({
   parcelamento: z.object({ quantidade: z.number().int().min(1).max(48), primeiroVencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable() }).nullable().optional(),
   // P5: "Faturar parcial" — por valor OU por percentual do total da origem
   parcial: z.object({ valor: z.number().positive().optional().nullable(), percentual: z.number().positive().max(100).optional().nullable() }).nullable().optional(),
+  /** Os dados da conta a receber (só o Faturar da OS): competência, categoria, forma e conta */
+  classificacao: classificacaoSchema.optional(),
   /** Outra parte igual de propósito (lib/ao-mesmo-tempo/repetida) */
   confirmarRepetida: z.boolean().optional(),
 });
 
-export type CorpoFaturar = { ok: true; parcelamento: ParcelamentoFaturar | null; parcial: PedidoParcial | null } | { ok: false; resposta: NextResponse };
+export type CorpoFaturar = { ok: true; parcelamento: ParcelamentoFaturar | null; parcial: PedidoParcial | null; classificacao?: ClassificacaoDaFatura } | { ok: false; resposta: NextResponse };
 
 /**
  * Corpo opcional do "Faturar": { parcelamento?, parcial? } (vazio = fatura o saldo, à vista). Corpo inválido
@@ -22,7 +25,7 @@ export async function lerCorpoFaturar(req: Request): Promise<CorpoFaturar> {
   const r = esquema.safeParse(corpo ?? {});
   if (!r.success) return { ok: false, resposta: NextResponse.json({ erro: "Pedido inválido: confira o valor ou o percentual da parte e as parcelas." }, { status: 400 }) };
   const parcial = r.data.parcial && (r.data.parcial.valor != null || r.data.parcial.percentual != null) ? { ...r.data.parcial, ...(r.data.confirmarRepetida && { confirmarRepetida: true }) } : null;
-  return { ok: true, parcelamento: r.data.parcelamento ?? null, parcial };
+  return { ok: true, parcelamento: r.data.parcelamento ?? null, parcial, ...(r.data.classificacao && { classificacao: r.data.classificacao }) };
 }
 
 /** Só o parcelamento (compatibilidade): corpo inválido conta como "à vista" */

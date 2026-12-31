@@ -11,8 +11,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { round2 } from "@/lib/arredondar";
 import { chaveDiaBR, chaveDiaCivil, partesBR } from "@/lib/fuso";
-import { formatarMoeda } from "@/lib/utils";
-import { bancoDeEmissao } from "@/lib/bancos";
+import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { bancoDeEmissao, bancosLigados } from "@/lib/bancos";
 import { emailConfigAtiva, getEmailsCobranca, montarDestinatarios } from "@/lib/email";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
@@ -25,7 +25,10 @@ import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
 import { itensFaturaveisDaOs } from "@/lib/faturamento-os";
 import { motivoNaoFaturarOs, numeroFatura, vencimentoAvulso } from "@/lib/faturamento/fatura";
 import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
-import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { classificacaoSugerida } from "@/lib/faturamento/classificacao-server";
+import { rotuloParcelamento, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
+import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { ErroRefEmpresa } from "@/lib/ref-empresa";
 import { configConferencia, respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { pendenciasAntesDaFatura } from "@/lib/nfse/emissao-server";
@@ -39,12 +42,16 @@ import { citados } from "@/lib/ia/achar-conta-server";
 import { quemVe } from "@/lib/ia/achar-orcamento-server";
 import { acharOs, executores, linhaDaOs, nomesDe, quandoVisita, registroDaOs, semOs, type OsAchada } from "@/lib/ia/achar-visita-server";
 import { diaBR, escopoOs, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
-import { acertarMarcas, PASSOS_FECHAR, TITULO_PASSO, type FormularioFechar, type PassoDoFechamento, type PassoFechar } from "@/lib/ia/fechar-os";
+import { acertarMarcas, PASSOS_FECHAR, TITULO_PASSO, type DadosDaCobranca, type FormularioFechar, type PassoDoFechamento, type PassoFechar } from "@/lib/ia/fechar-os";
 import type { EntradaFechar } from "@/lib/ia/fechar-os-entrada";
 import { naUnidadeDoCadastro } from "@/lib/ia/fechar-os-unidade";
+import { comAbreviacao } from "@/lib/ia/abrir-os-server";
+import { noTermoDaTela } from "@/lib/ia/termos-da-tela";
 import { acharCliente, nivelBloqueia, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { prepararBoleto, prepararNota } from "@/lib/ia/ferramentas-cobranca";
 import { normalizarFala } from "@/lib/ia/entender";
+import { condicaoDaFala } from "@/lib/ia/condicao-da-fala";
+import { falaPede } from "@/lib/ia/falhas";
 
 /** Decisão do roteiro: pelo cartão, a NFS-e só sai no ambiente de testes do emissor */
 export const NOTA_SO_EM_TESTE = true;
@@ -101,16 +108,19 @@ const rotuloOpcao = (o: Opcao) => {
   return [o.numero, t(v?.tipoOs?.nome || v?.titulo || o.descricao, 50), v ? quandoVisita(v) : null, quem].filter(Boolean).join(", ");
 };
 
+/** "os205", "OS nº 205" → "205", que a busca acha nos dois formatos de número */
+const numeroDito = (s: string) => /^o\.?\s?s\.?\s*(?:n(?:[º°o.]|[uú]mero)?\s*)?(\d{1,9})$/i.exec(s.trim())?.[1] ?? s;
+
 async function acharOsDoFechamento(i: EntradaFechar, ctx: ContextoIA): Promise<{ os: OsAchada } | Pendencia> {
   if (i.os) {
-    const os = await acharOs(i.os, ctx);
+    const os = await acharOs(numeroDito(i.os), ctx);
     if (!os) return semOs(i.os);
     // O número de uma OS com o nome de outro cliente: um dos dois está errado, e quem sabe é a pessoa
-    if (i.cliente && !citados(i.cliente, [os.cliente], (c) => [c.nome, nomeExibido(c)]).length) return { erro: `A ${linhaDaOs(os).slice(4)}, e não de "${t(i.cliente, 60)}".` };
+    if (i.cliente && !citados(i.cliente, [os.cliente], (c) => [c.nome, nomeExibido(c)]).length) return { erro: `A ${os.numero} é de ${nomeExibido(os.cliente)}, e não de "${t(i.cliente, 60)}".` };
     return { os };
   }
   if (!i.cliente) return { faltando: "o número da OS ou o cliente" };
-  const c = await acharCliente(i.cliente, ctx);
+  const c = await comAbreviacao(i.cliente, (dito) => acharCliente(dito, ctx));
   if (!("cliente" in c) || !c.cliente) return c as Pendencia;
   if (c.cliente.falta) return { erro: `${c.cliente.rotulo} não é cliente no cadastro.` };
   const nome = nomeExibido(c.cliente);
@@ -144,13 +154,28 @@ const SELECT_MATERIAL = {
   id: true, produtoId: true, descricao: true, unidade: true, quantidade: true, quantidadeConsumida: true, quantidadeSeparada: true, estadoSeparacao: true,
 } satisfies Prisma.OsMaterialSelect;
 type MaterialDaOs = Prisma.OsMaterialGetPayload<{ select: typeof SELECT_MATERIAL }>;
-/** "tubos de cobre" → "tubo cobre": o plural e as ligações da fala não estão no nome do produto */
-const termoDoMaterial = (s: string) => normalizarFala(s).split(" ").filter((p) => p && !["de", "da", "do", "para", "com"].includes(p))
+/** "tubos de cobre" → "tubo cobre", "A-42" → "a42": o plural, as ligações e o hífen da fala não são os do cadastro */
+const termoDoMaterial = (s: string) => normalizarFala(s).replace(/(?<=[a-z0-9])-(?=[a-z0-9])/g, "").split(" ").filter((p) => p && !["de", "da", "do", "para", "com"].includes(p))
   .map((p) => (p.length > 6 && /[rlz]es$/.test(p) ? p.slice(0, -2) : p.length > 3 && p.endsWith("s") ? p.slice(0, -1) : p)).join(" ");
-/** Primeiro o nome igual, depois o que contém o que foi dito, depois o que se parece */
+/** A medida ou o modelo dito (35, 1/4, R-22) tem de estar no nome: "gás R-22" nunca vira o R-410A por se parecer */
+const medidasDe = (s: string) => termoDoMaterial(s).match(/[a-z]*\d[\d/]*/g) ?? [];
+const temAsMedidas = (dito: string, nome: string) => {
+  const plano = termoDoMaterial(nome);
+  return medidasDe(dito).every((x) => new RegExp(`(?<![${/^\d/.test(x) ? "\\d/" : "a-z"}])${x}(?![\\d/])`).test(plano));
+};
+/** "cap 35", "tubo cob": cada palavra dita começa uma palavra do nome (a medida já foi conferida) */
+const peloComeco = (dito: string, nome: string) => {
+  const ditas = termoDoMaterial(dito).split(" ").filter((p) => p && !/\d/.test(p)), doNome = termoDoMaterial(nome).split(" ");
+  return ditas.length > 0 && ditas.every((p) => p.length >= 3 && doNome.some((n) => n.startsWith(p)));
+};
+/** Primeiro o nome igual, depois o que contém o que foi dito, depois o que se parece, depois o termo da tela ("gás" é fluido refrigerante) */
 const porNome = <T>(dito: string, l: T[], nome: (x: T) => string) => {
-  const achados = citados(dito, l, (x) => [nome(x)]);
-  return achados.length ? achados : citados(termoDoMaterial(dito), l, (x) => [termoDoMaterial(nome(x)), nome(x)]);
+  const certos = l.filter((x) => temAsMedidas(dito, nome(x)));
+  const achar = (como: string) => { const achados = citados(como, certos, (x) => [nome(x)]); return achados.length ? achados : citados(termoDoMaterial(como), certos, (x) => [termoDoMaterial(nome(x)), nome(x)]); };
+  const achados = achar(dito), noTermo = noTermoDaTela(dito);
+  if (achados.length) return achados;
+  const doTermo = noTermo === dito ? [] : achar(noTermo);
+  return doTermo.length ? doTermo : certos.filter((x) => peloComeco(dito, nome(x)));
 };
 
 interface Materiais { linhas: FormularioFechar["materiais"]; selados: MaterialSelado[]; falta: string[]; feitos: string[]; novos: boolean }
@@ -236,10 +261,15 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
   const abrirOs = { rotulo: "Abrir a OS", href: `/ordens/${os.id}` };
   const d = await prisma.ordemServico.findFirstOrThrow({
     where: { id: os.id, empresaId },
-    select: { clienteId: true, contratoId: true, unidadeId: true, emGarantia: true, dataConclusao: true, orcamentoOrigemId: true, cliente: true },
+    select: { clienteId: true, contratoId: true, unidadeId: true, emGarantia: true, dataConclusao: true, orcamentoOrigemId: true, cliente: true, descricao: true, prazoExecucao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, tipoOs: { select: { nome: true } } },
   });
   const abrirCliente = { rotulo: "Abrir o cliente", href: `/clientes/${d.clienteId}` };
   const pedidos = new Set<PassoFechar>(["concluir", ...(i.materiais?.length ? ["materiais" as const] : []), ...(i.passos ?? [])]);
+  // Dito nas palavras da pessoa: "em 3x no Pix", "boleto para 30 dias", "entrada e mais duas". O resto fica no padrão
+  const dito = condicaoDaFala(ctx.falas ?? [], hoje, (x) => falaPede("preparar_fechamento_os", x));
+  const vencimentoDito = dito.vencimento ?? i.vencimento;
+  // Quem diz o parcelamento ou o prazo pede a fatura
+  if (dito.parcelas || dito.vencimento) pedidos.add("faturar");
   const concluida = os.status === "CONCLUIDA";
   const nivel = async (tipo: "faturar_os" | "gerar_boleto" | "emitir_nota") => { const n = await nivelBloqueia(ctx, tipo); return n && "erro" in n ? n.erro : null; };
 
@@ -298,10 +328,11 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
   const existente = fat.outra ?? (fat.saldo <= 0 && !m.novos ? fat.ultima : null);
   const entraNaFatura = m.selados.reduce((s, x) => s + x.preco, 0) > 0;
   let valorBase = 0, vencimento = "", aprovaConferencia = false;
+  let cobranca: DadosDaCobranca | null = null;
   if (existente) {
-    passos.faturar = verFatura || pedidos.has("faturar") || dependeDaFatura ? feito([`Fatura ${numeroFatura(existente.numero)}`]) : undefined;
+    passos.faturar = verFatura || pedidos.has("faturar") || dependeDaFatura ? feito([`Fatura ${numeroFatura(existente.numero)}`, ...(dito.parcelas || dito.forma ? ["Parcelamento e forma de pagamento mudam na tela da fatura"] : [])]) : undefined;
   } else if (pedidos.has("faturar") || dependeDaFatura || uso.has("faturar")) {
-    const faltas: string[] = [], linhas: string[] = [];
+    const faltas: string[] = [], linhas: string[] = [], avisos: string[] = [];
     let resolver: PassoDoFechamento["resolver"] = abrirOs;
     const bloqueio = verFatura ? await nivel("faturar_os") : SEM_PERMISSAO;
     if (bloqueio) { faltas.push(bloqueio); resolver = undefined; }
@@ -324,15 +355,24 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
       if (nomes.length) linhas.unshift(`${nomes.slice(0, 3).map((x) => t(x, 60)).join("; ")}${nomes.length > 3 ? ` e mais ${nomes.length - 3}` : ""}`);
       if (fat.faturado > 0) linhas.push(`Já faturado: ${formatarMoeda(fat.faturado)}`);
       valorBase = Math.max(0, fat.saldo);
+      if (podeCtx(ctx, "financeiro", "contasReceber")) {
+        const soProdutos = !adicionais.length && [...itens, ...m.selados.filter((x) => !x.osMaterialId).map(() => ({ tipo: "PRODUTO" }))].every((x) => x.tipo === "PRODUTO");
+        cobranca = await classificacaoSugerida(empresaId, os.id, { soProdutos, hoje });
+        // "Manda o boleto": a forma foi dita
+        if (pedidos.has("boleto")) cobranca.formaPagamento = "BOLETO";
+        if (dito.forma !== undefined) cobranca.formaPagamento = dito.forma;
+      } else if (dito.forma) avisos.push("A forma de pagamento dita depende da permissão de Contas a receber.");
+      avisos.push(...dito.avisos);
       const p = partesBR(agora);
-      vencimento = i.vencimento ?? chaveDiaCivil(vencimentoAvulso(d.cliente.diaFaturamento, { ano: p.ano, mes0: p.mes, dia: p.dia }));
+      vencimento = vencimentoDito ?? (dito.comecaHoje ? hoje : undefined) ?? chaveDiaCivil(vencimentoAvulso(d.cliente.diaFaturamento, { ano: p.ano, mes0: p.mes, dia: p.dia }));
     }
     passos.faturar = faltas.length ? falta(faltas, resolver, linhas, ["concluir"]) : pronto(linhas, ["concluir"]);
+    if (avisos.length) passos.faturar.avisos = avisos;
   }
 
   /* boleto e nota: a cobrança da fatura só libera com a nota (a regra da tela da fatura), então o boleto espera por ela */
   const ESPERA_A_NOTA = "A cobrança só libera com a nota autorizada. Peça o boleto depois dela.";
-  const contas = existente && (verFatura || podeCtx(ctx, "financeiro", "contasReceber") || podeCtx(ctx, "financeiro", "fiscal")) ? await prisma.contaReceber.findMany({ where: { empresaId, medicaoId: existente.id, excluidaEm: null, status: { not: "CANCELADO" } }, select: { numero: true, boletoId: true, valor: true, valorRecebido: true, status: true }, orderBy: { dataVencimento: "asc" } }) : [];
+  const contas = existente && (verFatura || podeCtx(ctx, "financeiro", "contasReceber") || podeCtx(ctx, "financeiro", "fiscal")) ? await prisma.contaReceber.findMany({ where: { empresaId, ...cobrancasDaMedicao(existente.id), excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] } }, select: { numero: true, boletoId: true, valor: true, valorRecebido: true, status: true }, orderBy: { dataVencimento: "asc" } }) : [];
   const semBoleto = contas.filter((c) => !c.boletoId && !FORA_DO_BOLETO.includes(c.status));
   const enviarBoleto = i.enviarBoleto === true;
   if (pedidos.has("boleto") || uso.has("boleto")) {
@@ -344,7 +384,7 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
       const linhas: string[] = [], faltas: string[] = [];
       for (const c of semBoleto) {
         if (c.status === "PREVISTO") { faltas.push(ESPERA_A_NOTA); continue; }
-        const r = await prepararBoleto({ conta: c.numero, enviar: enviarBoleto, ...(i.vencimento && semBoleto.length === 1 && { vencimento: i.vencimento }) }, ctx);
+        const r = await prepararBoleto({ conta: c.numero, enviar: enviarBoleto, ...(vencimentoDito && semBoleto.length === 1 && { vencimento: vencimentoDito }) }, ctx);
         if ("proposta" in r) linhas.push(r.proposta.linhas.filter((x) => !x.startsWith("Banco")).join(". "), ...r.proposta.avisos);
         else faltas.push("erro" in r ? r.erro : "faltando" in r ? `Falta ${r.faltando}.` : `Confira a ${c.numero} na tela.`);
       }
@@ -353,12 +393,14 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
     else {
       const c = d.cliente;
       const faltas = faltasDoPagador({ nome: nomeExibido(c), cpfCnpj: c.cpfCnpj ?? "", cep: c.cep, endereco: c.endereco, cidade: c.cidade, uf: c.estado });
-      const banco = await bancoDeEmissao(empresaId);
+      // Com mais de um banco ligado, quem emite é o da conta de recebimento, que se escolhe no cartão
+      const banco = await bancoDeEmissao(empresaId, cobranca?.contaBancariaId);
+      const variosBancos = !!cobranca && (await bancosLigados(empresaId)).length > 1;
       const doBanco = await banco.bloqueioDeEmissao(empresaId);
       const [ligado, cfg] = await Promise.all([emailConfigAtiva(empresaId), prisma.emailConfig.findUnique({ where: { empresaId }, select: { notifBoletoEmitido: true } })]);
       const dest = ligado && c.emailReceberBoletos ? montarDestinatarios(await getEmailsCobranca(c), c) : null;
       const vai = dest && (enviarBoleto || cfg?.notifBoletoEmitido);
-      const linhas = [`Banco: ${banco.nome}`, vai ? `E-mail do boleto: ${[dest.para, ...dest.cc].join(", ")}` : enviarBoleto
+      const linhas = [`Banco: ${variosBancos ? "o da conta de recebimento" : banco.nome}`, vai ? `E-mail do boleto: ${[dest.para, ...dest.cc].join(", ")}` : enviarBoleto
         ? `O e-mail não sai: ${!ligado ? "o e-mail da empresa não está configurado" : !c.emailReceberBoletos ? "o cliente não recebe boletos por e-mail" : "o cliente está sem e-mail de cobrança"}` : "Sem e-mail ao cliente"];
       passos.boleto = falta([ESPERA_A_NOTA, ...(doBanco ? [doBanco] : []), ...(faltas.length ? [textoFaltasDoPagador(faltas)] : [])], faltas.length ? abrirCliente : undefined, linhas);
     }
@@ -413,19 +455,27 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
 
   const contatos = passos.relatorio?.situacao === "pronto" ? porEmail.slice(0, 10).map((x) => ({ id: x.contatoId, nome: x.nome, destino: x.email!, marcado: true })) : [];
   const temFatura = lista.some((p) => p.passo === "faturar" && p.situacao !== "feito") && !!vencimento;
+  const prazo = prazoEfetivo(d);
+  const tipo = d.tipoOs?.nome ?? [...new Set(os.atividades.flatMap((a) => a.tipoOs?.nome ?? []))].join(", ");
   const fechamento: FormularioFechar = acertarMarcas({
-    os: { numero: os.numero, cliente: nomeExibido(os.cliente) }, passos: lista, materiais: m.linhas,
-    valorBase: temFatura ? valorBase : null, vencimento: temFatura ? vencimento : "", contatos,
+    os: {
+      numero: os.numero, cliente: nomeExibido(os.cliente), id: os.id, ...(d.unidade && { local: d.unidade.nome }), ...(prazo && { prazo: chaveDiaCivil(prazo) }),
+      ...(tipo && { tipo }), ...(d.descricao.trim() && { descricao: t(d.descricao, 300) ?? "" }),
+    },
+    passos: lista, materiais: m.linhas,
+    valorBase: temFatura ? valorBase : null, vencimento: temFatura ? vencimento : "", parcelas: temFatura ? dito.parcelas ?? 1 : 1, cobranca: temFatura ? cobranca : null, contatos,
   });
   const dados: DadosFechamento = {
     ordemServicoId: os.id, numero: os.numero, passos: Object.fromEntries(lista.filter((p) => p.situacao === "pronto").map((p) => [p.passo, p.precisa.filter((x) => passos[x]?.situacao !== "feito")])),
     visitas: abertas.map((a) => a.id), materiais: m.selados, valorBase, medicaoId: existente?.id ?? null, aprovaConferencia,
-    contas: semBoleto.map((c) => ({ numero: c.numero, saldo: saldoDaConta(c) })), vencimentoBoleto: semBoleto.length === 1 ? i.vencimento ?? null : null, enviarBoleto,
+    contas: semBoleto.map((c) => ({ numero: c.numero, saldo: saldoDaConta(c) })), vencimentoBoleto: semBoleto.length === 1 ? vencimentoDito ?? null : null, enviarBoleto,
     relatorioAutomatico: automatico && !concluida && porEmail.length > 0, contatos: contatos.map((c) => c.id),
   };
+  // O modelo conta o que ficou no cartão, e não o que ele supôs da frase
+  const condicao = temFatura ? `, ${rotuloParcelamento(fechamento.parcelas > 1 ? fechamento.parcelas : "AVISTA").toLowerCase()}${fechamento.cobranca?.formaPagamento ? `, ${LABELS_FORMA_PAGAMENTO[fechamento.cobranca.formaPagamento]}` : ""}, vence ${diaBR(vencimento)}` : "";
   const r = selar(ctx, "fechar_os", dados as unknown as Record<string, unknown>, concluida ? `Passos da ${os.numero}` : `Concluir a ${os.numero}`, [
     linhaDaOs(os),
-    ...fechamento.passos.map((p) => `${TITULO_PASSO[p.passo]}: ${p.situacao === "feito" ? "já feito" : p.falta.length ? `falta ${p.falta.length === 1 ? "1 item" : `${p.falta.length} itens`}` : p.marcado ? "marcado" : "desmarcado"}`),
+    ...fechamento.passos.map((p) => `${TITULO_PASSO[p.passo]}: ${p.situacao === "feito" ? "já feito" : p.falta.length ? `falta ${p.falta.length === 1 ? "1 item" : `${p.falta.length} itens`}` : p.marcado ? "marcado" : "desmarcado"}${p.passo === "faturar" ? condicao : ""}`),
   ], [], registroDaOs(os));
   return "proposta" in r ? { proposta: { ...r.proposta, fechamento } } : r;
 }
