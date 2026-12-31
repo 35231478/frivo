@@ -47,11 +47,15 @@ As planilhas usam só o que já existe (`produtos`, `movimentacoes_estoque`, `te
 - **Colunas:** `codigo`, `produto` (nome), `quantidade` (obrigatória), `custo_unitario`, `id_sistema`.
 - **Produto:** pelo código → id_sistema → nome (sem acento e maiúsculas). O produto **precisa existir** (a planilha de produtos vem antes) e **controlar estoque**; inativo = erro. Nome em 2 produtos = erro ("use o código").
 - **Quantidade = o saldo contado** (o saldo final), não o que entra:
-  - subiu → uma **ENTRADA de origem Inventário** pela diferença, **com o custo**: vira o último custo de compra do produto e alimenta custo e margem do orçamento;
-  - desceu → **ajuste de inventário**, sem custo;
-  - igual → **nada é lançado** (reimportar a mesma planilha não mexe no estoque);
-  - igual ou desceu, no produto que **ainda não tem custo** → o custo da planilha entra como **custo médio** (31/12/2026).
+  - subiu → uma **ENTRADA de origem Inventário** pela diferença;
+  - desceu → **ajuste de inventário**;
+  - igual → **nada é lançado** (reimportar a mesma planilha não mexe no estoque).
   - Produto que já tem movimentação: aviso "entra só a diferença".
+- **O custo só entra no produto que ainda não tem custo médio** (aprovado em 31/12). Quem já tem não muda, com o saldo igual, menor ou maior.
+  - O lançamento que traz o custo aparece no histórico do produto com a origem **Saldo inicial**, quem importou e quando. A prévia diz o mesmo antes de gravar, e o filtro Origem separa.
+  - No banco, é o `ref_id` do lançamento: `saldo-inicial:<id do lote>`. Não há coluna nova.
+  - Custo zero não entra: gravado, impediria o verdadeiro de entrar depois.
+  - Desfazer a importação tira o custo e a marca. A quantidade fica. Uma compra lançada depois continua valendo, e o custo médio passa a ser o dela.
 - **Custo:** a coluna **só existe** para quem vê custo (Estoque › visualizar ou Orçamentos › ver custo; nunca o papel Técnico). Para os outros, ela some do modelo, da planilha baixada, do ligar colunas e da leitura.
 - Cada lançamento leva a observação "Saldo inicial (planilha de implantação)" e quem importou.
 - **Permissão:** importar = Estoque › gerenciar; baixar = Estoque › visualizar. Módulo Estoque desligado = 403.
@@ -139,6 +143,8 @@ Aprovada pelo Edione (#2463):
 
 - **Saldo com custo:** no produto contado que ainda não tem custo, o custo da planilha entra como custo médio, mesmo com a
   quantidade igual ou menor. Quem já tem custo não muda por essa planilha.
+- **Saldo inicial (#2501):** esse custo aparece com a origem Saldo inicial, quem importou e quando, na prévia e no
+  histórico do produto. Desfazer a importação tira o custo e a marca.
 - **Planilha de produtos:** a categoria liga na existente pelo nome. A que não existe é criada, com um aviso na prévia e a
   lista no resultado. A inativa fica de fora, com aviso.
 - **Desfazer a importação** apaga também a categoria criada, se nada mais a usa.

@@ -124,7 +124,7 @@ export interface ContextoImportacao {
 
 export type ResultadoLinha =
   /** avisos: a linha ENTRA, mas a pessoa precisa saber (ex.: sem chave, possível duplicado) */
-  | { ok: true; dados: Record<string, unknown>; chaves: string[]; rotulo: string; avisos?: string[]; /** Receitas e despesas: com o que a linha é comparada (DefImportacao.conferirIguais) */ conta?: ContaDaLinha }
+  | { ok: true; dados: Record<string, unknown>; chaves: string[]; rotulo: string; avisos?: string[]; /** O que a linha muda (LinhaAnalisada.muda) */ muda?: string; /** Receitas e despesas: com o que a linha é comparada (DefImportacao.conferirIguais) */ conta?: ContaDaLinha }
   /**
    * fora: a linha FICA DE FORA de propósito, com o motivo em `erros` (ex.: na planilha de pessoas do sistema anterior,
    * quem é só fornecedor não entra como cliente; a conta já lançada): não é erro para corrigir, não é gravada e não vai
@@ -214,6 +214,8 @@ export interface Analise {
   linhas: LinhaAnalisada[];
   /** fora: só aparece quando alguma linha ficou de fora de propósito (ResultadoLinha.fora) */
   resumo: { total: number; criar: number; atualizar: number; erros: number; avisos: number; fora?: number };
+  /** Uma frase sobre a planilha inteira, no alto da prévia */
+  nota?: string;
   colunasIgnoradas: string[];
   /** Como as colunas ficaram ligadas (a tela mostra e deixa trocar) */
   colunas: LigacaoColunas;
@@ -462,7 +464,7 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
       return { linha, status: "erro", rotulo: r.rotulo, erros: [`Já existe ${def.singular} com este ${tipoChave(chave!)} e falta a permissão de editar. Retire a linha da planilha.`], valores };
     const fones = avisosDeTelefone(r.dados);
     return {
-      linha, status: existenteId ? "atualizar" : "criar", rotulo: r.rotulo, erros: [], existenteId, chave: existenteId ? chave : undefined, dados: r.dados, valores,
+      linha, status: existenteId ? "atualizar" : "criar", rotulo: r.rotulo, erros: [], existenteId, chave: existenteId ? chave : undefined, dados: r.dados, valores, ...(r.muda && { muda: r.muda }),
       ...((r.avisos?.length || acento || fones.length > 0) && { avisos: [...(r.avisos ?? []), ...fones, ...(acento ? [acento] : [])] }),
     };
   };

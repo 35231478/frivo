@@ -43,7 +43,7 @@ const textoAvisos = (n: number) => (n === 1 ? "1 linha entra com aviso para revi
 type LinhaPrevia = Omit<LinhaAnalisada, "dados" | "existenteId" | "chave">;
 type LinhaErro = Pick<LinhaAnalisada, "linha" | "rotulo" | "erros" | "valores">;
 type LinhaAviso = Pick<LinhaAnalisada, "linha" | "rotulo" | "valores"> & { avisos: string[] };
-interface Resultado { criados: number; atualizados: number; fora?: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[]; observacoes?: string[]; avisos?: LinhaAviso[]; loteId?: string }
+interface Resultado { criados: number; atualizados: number; fora?: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[]; observacoes?: string[]; avisos?: LinhaAviso[]; loteId?: string; /** Saldo de estoque: os custos que o desfazer tira */ custosIniciais?: number }
 
 const STATUS: Record<StatusLinha, { rotulo: string; cls: string }> = {
   criar: { rotulo: "Criar", cls: "bg-success-50 text-success-700 border-success-200" },
@@ -376,6 +376,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
             {!podeAtualizar && (
               <p className="text-xs text-atencao-texto">Sem permissão para editar {def.plural}: tire da planilha as linhas de quem já existe.</p>
             )}
+            {analise.nota && <p className="text-sm text-ink" data-nota-previa>{analise.nota}</p>}
             {def.avisoPrevia && <p className="text-xs text-ink-muted" data-aviso-previa>{def.avisoPrevia}</p>}
             {analise.colunasIgnoradas.length > 0 && (
               <p className="text-xs text-ink-muted">Colunas que não entram: {analise.colunasIgnoradas.join(", ")}. Ligue abaixo a que faltar.</p>
@@ -459,7 +460,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               </Button>
             )}
             <Button type="button" variant="secondary" onClick={recomecar} data-acao="recomecar">Importar outra planilha</Button>
-            {resultado.loteId && resultado.criados > 0 && podeDesfazer && (
+            {resultado.loteId && (resultado.criados > 0 || !!resultado.custosIniciais) && podeDesfazer && (
               <DesfazerImportacao lote={{ id: resultado.loteId, entidade, arquivo: arquivos.map((a) => a.name).join(", "), criadoEm: new Date().toISOString() }}
                 onDesfeito={(terminou) => { if (terminou) recomecar(); onConcluido?.(); }} />
             )}

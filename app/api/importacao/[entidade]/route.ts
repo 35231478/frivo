@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { ErroPlanilha, lerPlanilhaAbas } from "@/lib/folha/planilha";
-import { defPara } from "@/lib/importacao/entidades";
+import { defPara, notaSaldoInicial } from "@/lib/importacao/entidades";
 import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, escolherAba, lerLigacoes, MAX_BYTES_IMPORTACAO, type Analise } from "@/lib/importacao/motor";
 import { ocuparPrincipal } from "@/lib/importacao/local-principal";
 import { avisarMesFechado } from "@/lib/importacao/mes-fechado-server";
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({
       podeAtualizar: g.podeAtualizar,
       ...(xml && { xmlRecusados }),
-      analise: paraTela(analise),
+      analise: { ...paraTela(analise), ...(g.entidade === "estoque" && { nota: notaSaldoInicial(analise.linhas, g.usuarioNome) }) },
     });
   }
   // Tudo ou nada: com uma linha em erro, nenhuma entra (a prévia mostra quais e o que corrigir)
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   // comErro e erros: sempre vazios quando grava (o formato da resposta não muda)
   try {
     const r = await gravarImportacao(g.entidade, analise, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio, marcar, podeCancelarOs: g.permitido("ordens", "excluir") });
-    return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: 0, erros: [], fora: r.fora, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
+    return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: 0, erros: [], fora: r.fora, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId, custosIniciais: r.custosIniciais });
   } catch (e) {
     if (e instanceof ErroGravacao) return NextResponse.json({ erro: e.message, linha: e.linha?.linha }, { status: 409 });
     throw e;

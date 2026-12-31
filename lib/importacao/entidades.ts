@@ -1016,6 +1016,13 @@ const produtos: DefImportacao = {
 
 /* ───────── Estoque inicial (o saldo de um produto JÁ cadastrado: código → id_sistema → nome) ───────── */
 const fmtQtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+/** O custo da planilha só entra no produto com saldo que ainda não tem custo médio. Zero não é custo: travaria o verdadeiro depois */
+export const custoEntra = (custo: number | null | undefined, quantidade: number, temCusto: boolean) => custo != null && custo > 0 && quantidade > 0 && !temCusto;
+/** No alto da prévia: quantos custos entram, e que ficam com o nome de quem importa */
+export function notaSaldoInicial(linhas: readonly { status: string; muda?: string }[], quem: string): string | undefined {
+  const n = linhas.filter((l) => l.status === "atualizar" && l.muda).length;
+  return n ? `${n === 1 ? "1 custo entra" : `${n} custos entram`} como Saldo inicial, com o nome de ${quem} e a data e a hora da importação.` : undefined;
+}
 /** Ver custo (último custo de compra): a coluna de custo só existe para quem tem a permissão — e nunca para o papel TECNICO (usuarioVeCustoDeCompra). */
 
 const estoque: DefImportacao = {
@@ -1027,7 +1034,7 @@ const estoque: DefImportacao = {
     // Nem código nem nome são obrigatórios sozinhos: a planilha de outro sistema pode trazer só um dos dois (a linha exige um)
     { chave: "produto", titulo: "produto", ajuda: "Nome do produto, como está cadastrado (obrigatório quando não há código)", exemplo: "Fluido R410A cilindro 11 kg", apelidos: ["nome", "nome_produto", "descricao", "item", "nome_do_produto", "descricao_do_produto"] },
     { chave: "quantidade", titulo: "quantidade", obrig: true, ajuda: "Saldo contado, na unidade do produto (ex.: 3 ou 2,5). É o saldo FINAL, não o que entra.", exemplo: "3", apelidos: ["saldo", "qtd", "qtde", "estoque", "quantidade_em_estoque", "saldo_atual", "estoque_disponivel", "estoque_atual", "saldo_em_estoque"] },
-    { chave: "custo_unitario", tipo: "valor", titulo: "custo_unitario", ajuda: "Opcional: custo de compra por unidade, em R$. Entra com a quantidade que sobe. No produto ainda sem custo, entra mesmo com o saldo igual.", exemplo: "389,90", apelidos: ["custo", "custo_unit", "preco_custo", "valor_custo", "custo_medio", "custo_medio_r", "custo_r", "valor_de_custo"], restrita: veCusto },
+    { chave: "custo_unitario", tipo: "valor", titulo: "custo_unitario", ajuda: "Opcional: custo de compra por unidade, em R$. Só entra no produto que ainda não tem custo médio, como Saldo inicial. Quem já tem não muda.", exemplo: "389,90", apelidos: ["custo", "custo_unit", "preco_custo", "valor_custo", "custo_medio", "custo_medio_r", "custo_r", "valor_de_custo"], restrita: veCusto },
     COLUNA_ID,
   ],
   // As planilhas de produtos e de estoque do sistema anterior trazem o saldo e o "Código (SKU)" ou "Código do produto", que
@@ -1082,15 +1089,17 @@ const estoque: DefImportacao = {
       erros.push("produto: este produto está inativo. Reative-o no cadastro antes de lançar o saldo.");
     if (erros.length) return { ok: false, erros, rotulo };
     const quantidade = arred(qtd!);
+    let muda: string | undefined;
     if (produtoId) {
       const atual = Number(ctx.mapas?.saldos?.get(produtoId) ?? 0);
-      const soCusto = custo !== undefined && quantidade > 0 && !ctx.mapas?.comCusto?.has(produtoId) ? `R$ ${custo.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}` : "";
-      if (quantidade === atual && soCusto) avisos.push(`O saldo já é ${fmtQtd(atual)}: entra só o custo médio, ${soCusto}.`);
-      else if (quantidade === atual) avisos.push(`O saldo já é ${fmtQtd(atual)}: nada a lançar${custo !== undefined ? " (o custo só entra junto com uma entrada de quantidade)" : ""}.`);
-      else if (quantidade < atual) avisos.push(`O saldo cai de ${fmtQtd(atual)} para ${fmtQtd(quantidade)} (ajuste de inventário)${soCusto ? `. O custo médio passa a ${soCusto}` : custo !== undefined ? "; numa baixa o custo não entra" : ""}.`);
-      else if (ctx.mapas?.comMovimento?.has(produtoId)) avisos.push(`Este produto já tem movimentações: entra só a diferença (+${fmtQtd(arred(quantidade - atual))}).`);
+      const entra = custoEntra(custo, quantidade, !!ctx.mapas?.comCusto?.has(produtoId));
+      if (entra) muda = `Saldo inicial: custo médio de R$ ${custo!.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}.${quantidade === atual ? " A quantidade não muda." : ""}`;
+      if (quantidade === atual && !entra) avisos.push(`O saldo já é ${fmtQtd(atual)}: nada a lançar.`);
+      else if (quantidade < atual) avisos.push(`O saldo cai de ${fmtQtd(atual)} para ${fmtQtd(quantidade)} (ajuste de inventário).`);
+      else if (quantidade > atual && ctx.mapas?.comMovimento?.has(produtoId)) avisos.push(`Este produto já tem movimentações: entra só a diferença (+${fmtQtd(arred(quantidade - atual))}).`);
+      if (custo !== undefined && !entra) avisos.push(ctx.mapas?.comCusto?.get(produtoId) || (quantidade > 0 ? "Custo zero não entra." : "Sem saldo, o custo não entra."));
     }
-    return { ok: true, rotulo, chaves, avisos, dados: { quantidade, custoUnitario: custo } };
+    return { ok: true, rotulo, chaves, avisos, muda, dados: { quantidade, custoUnitario: custo } };
   },
 };
 

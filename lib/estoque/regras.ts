@@ -45,9 +45,18 @@ export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", ENTRA
  * valor novo no enum do banco. No extrato ela aparece e se filtra como "Venda".
  */
 export const PREFIXO_VENDA = "venda:";
-export type OrigemExtrato = OrigemMov | "VENDA";
-export const LABEL_ORIGEM_EXTRATO: Record<OrigemExtrato, string> = { ...LABEL_ORIGEM, VENDA: "Venda" };
-export const origemNoExtrato = (m: { origem: OrigemMov; refId?: string | null }): OrigemExtrato => (m.refId?.startsWith(PREFIXO_VENDA) ? "VENDA" : m.origem);
+/**
+ * O custo que a planilha de saldo deu ao produto que não tinha nenhum: o lançamento que o trouxe leva este prefixo e o id
+ * do lote da importação. Desfazer a importação tira o custo e a marca (lib/importacao/lotes); a quantidade fica.
+ */
+export const PREFIXO_SALDO_INICIAL = "saldo-inicial:";
+export type OrigemExtrato = OrigemMov | "VENDA" | "SALDO_INICIAL";
+export const LABEL_ORIGEM_EXTRATO: Record<OrigemExtrato, string> = { ...LABEL_ORIGEM, VENDA: "Venda", SALDO_INICIAL: "Saldo inicial" };
+export const origemNoExtrato = (m: { origem: OrigemMov; refId?: string | null }): OrigemExtrato =>
+  m.refId?.startsWith(PREFIXO_VENDA) ? "VENDA" : m.refId?.startsWith(PREFIXO_SALDO_INICIAL) ? "SALDO_INICIAL" : m.origem;
+/** Quem importou e quando, na linha do histórico que trouxe o custo. O valor, só para quem vê custo */
+export const textoSaldoInicial = (m: { custoUnitario: number | null; usuario: string | null; quando: string }, veCusto: boolean) =>
+  `Custo médio${veCusto && m.custoUnitario !== null ? ` de ${m.custoUnitario.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 4 })}` : ""}, importado${m.usuario ? ` por ${m.usuario}` : ""} em ${m.quando}.`;
 
 /**
  * As entradas que servem de referência de preço ("Última compra" do pedido e o histórico da sugestão de compra): a
