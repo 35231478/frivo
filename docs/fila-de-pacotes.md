@@ -26,7 +26,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | `f55ff0d70` | #2479, já na master |
 | BF | 32, de #2433 a #2466, sem o #2457 e o #2463 | `claude/pacote-fila-31-12-bf`, sobre a master | `ad0c13159` | #2493, já na master |
 | BG | 28, de #2467 a #2497, sem o #2468 | `claude/pacote-fila-31-12-bg`, sobre a master | `4778ca7ee` | #2498, já na master |
-| BH | 6 (#2420, #2429, #2432, #2457, #2463 e #2468) | `claude/pacote-fila-31-12-bh`, sobre a master | a ponta do ramo | PR próprio |
+| BH | 9 (#2420, #2429, #2432, #2457, #2463, #2468, #2499, #2500 e #2501) | `claude/pacote-fila-31-12-bh`, sobre a master | a ponta do ramo | PR próprio |
 
 - **O que chegar agora:** o que vier depois do BH vai para o BI.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -316,22 +316,27 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### BH
 
-- **PRs, na ordem:** #2420, #2429, #2457, #2463 e #2468, os cinco aprovados pelo Edione em 31/12/2026; depois o último commit do #2432.
+- **PRs, na ordem:** #2420, #2429, #2457, #2463 e #2468, os cinco aprovados pelo Edione em 31/12/2026; o último commit do #2432; e #2499, #2500 e #2501, abertos depois do BG.
 - **SQL:** nenhum.
 - **Decisões de 31/12/2026, cada uma no documento do assunto:**
   - #2420, primeiro acesso do técnico: `docs/app-tecnico/primeiro-dia-do-convite.md`;
   - #2429, baixa com data de mês fechado: `docs/financeiro/fechamento-do-mes.md`;
   - #2457, primeira contagem do veículo: `docs/estoque-contagem.md`;
   - #2463, custo médio e categoria pela planilha: `docs/implantacao-leva-3-4.md`;
-  - #2468, OS reaberta volta pausada: `docs/pausar-impedimento.md`.
+  - #2468, OS reaberta volta pausada: `docs/pausar-impedimento.md`;
+  - #2499, a visita feita fica com a equipe que a fez: `docs/contrato-equipe/README.md`;
+  - #2500, lançamento novo entra no mês fechado, com aviso: `docs/financeiro/fechamento-do-mes.md`;
+  - #2501, o custo da planilha aparece como Saldo inicial: `docs/implantacao-leva-3-4.md`.
+- **Conflitos:** a ajuda do Fechar mês (fica o texto do #2500) e o documento da implantação (fica a regra do #2501).
 - **#2432:** o PR entrou no BE, e um commit de teste chegou depois. Sem ele, dois testes cairiam a partir de 02/01/2027.
 - **Já na master, sem nada a juntar:** #2015 e #2004. O último commit de cada um repete um conserto que já entrou.
 - **"1 Issue" na ficha do contrato, consertado no pacote:** o React do Next apagava a posição de um elemento refeito, e o identificador do título saía diferente. Podia aparecer em qualquer tela com `useId`. Causa e correção em `docs/varredura/erro-418.md`.
 - **OS reaberta (#2468), consertado no pacote:** ao retomar, o início antigo acusava "atividade esquecida" na hora, no app, no sino e na janela de concluir. O aviso agora conta da retomada; as horas não mudam.
-- **Ajuste da soma:** a ajuda do Fechar mês dizia que receber e pagar valiam em qualquer data. Agora diz "com data de mês aberto".
 - **Olhar primeiro:**
   - Estoque: inventário de veículo contado e ainda não aprovado. Pedir recontagem antes de aprovar;
   - Informar pagamento e recebimento com data de dezembro, com dezembro fechado;
+  - Nova despesa com competência em mês fechado: o aviso antes de salvar e a lista em Fechamento do mês;
+  - planilha de saldo com custo: Saldo inicial na prévia e no histórico do produto;
   - OS reaberta no app: aparece pausada, com Retomar;
   - primeiro acesso com a localização negada, em Android e iPhone de verdade.
 
