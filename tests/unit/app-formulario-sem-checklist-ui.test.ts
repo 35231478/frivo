@@ -129,10 +129,10 @@ describe("equipamento sem checklist, com formulário ligado (sem sinal)", () => 
     expect(JSON.stringify(ops)).toContain('"resposta":"Não"');
   });
 
-  it("sem checklist e sem formulário: o aviso continua", async () => {
+  it("sem checklist e sem formulário: a aba diz Situação e o aviso continua", async () => {
     itens = [];
     await abrir();
-    expect(texto($("[data-etapa=checklist]"))).toBe("Checklist e medições");
+    expect(texto($("[data-etapa=checklist]"))).toBe("Situação");
     expect($("[data-sem-checklist]")).not.toBeNull();
   });
 });

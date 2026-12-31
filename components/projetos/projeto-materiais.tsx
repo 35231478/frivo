@@ -1,5 +1,6 @@
 "use client";
 
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PackageCheck, ShoppingCart, Undo2 } from "lucide-react";
@@ -248,7 +249,7 @@ function DevolverSobras({ projetoId, sobras, etapas, onFechar, onDevolvido }: {
                     <input type="checkbox" className="mt-1" checked={marcados.has(s.materialId)} onChange={() => alternar(s.materialId)} data-sobra={s.materialId} />
                     <span className="min-w-0 text-sm">
                       <span className="text-ink break-words">{s.descricao}</span>
-                      <span className="block text-xs text-ink-muted">OS {s.osNumero} · {nomeEtapa(s.etapaId)}</span>
+                      <span className="block text-xs text-ink-muted">{rotuloDaOs(s.osNumero)} · {nomeEtapa(s.etapaId)}</span>
                     </span>
                     <span className="ml-auto text-sm font-semibold tabular-nums shrink-0">{q(s.quantidade)} {s.unidade}</span>
                   </label>
@@ -311,7 +312,7 @@ function Reservar({ projetoId, linha, etapa, osAbertas, etapas, onFechar, onRese
       const r = await fetch(`/api/projetos/${projetoId}/materiais/reserva`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ produtoId: linha.produtoId, ordemServicoId: osId, quantidade }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reservar. Tente de novo."); return; }
-      toast(`Reservado para a OS ${d.os.numero}.`);
+      toast(`Reservado para a ${rotuloDaOs(d.os.numero)}.`);
       for (const a of d.avisos ?? []) toast(a, "info");
       onReservado();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }

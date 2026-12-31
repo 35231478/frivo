@@ -301,7 +301,7 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
           <>
             <div className="rounded-card bg-surface-alt border border-surface-border px-3 py-2.5 flex items-center justify-between gap-2" data-material-escolhido>
               <span className="font-semibold text-ink">{linha?.descricao ?? produto?.nome ?? descricao}</span>
-              {!linha && <button type="button" onClick={() => { setProduto(null); setAvulso(false); }} className="text-sm font-semibold text-primary-700 px-2 touch-target">Trocar</button>}
+              {!linha && <button type="button" onClick={() => { setProduto(null); setAvulso(false); }} className="shrink-0 whitespace-nowrap text-sm font-semibold text-primary-700 px-2 touch-target">Trocar</button>}
             </div>
             <div className="space-y-1">
               <span className="text-sm font-semibold text-ink">Quantidade ({uso?.unidadeUso ?? unid})</span>

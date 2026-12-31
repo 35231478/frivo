@@ -181,9 +181,13 @@ export function perguntaDoFormulario(campo: { id: string; label: string; tipo: s
 /** As perguntas que aparecem (sem as condicionais que não se aplicam) */
 export const perguntasVisiveis = (perguntas: readonly PerguntaDoFormulario[]) => perguntas.filter((p) => !p.oculta);
 
-/** Concluído: todas as perguntas que aparecem; em andamento: alguma; não respondido: nenhuma */
-export function situacaoDoFormulario(todas: readonly PerguntaDoFormulario[]): SituacaoFormulario {
+/**
+ * Concluído: todas as perguntas que aparecem; em andamento: alguma; não respondido: nenhuma. O equipamento sem checklist
+ * nem formulário não tem o que responder: vale o que o técnico marcou (`semPerguntasFeito` = atendido).
+ */
+export function situacaoDoFormulario(todas: readonly PerguntaDoFormulario[], semPerguntasFeito = false): SituacaoFormulario {
   const perguntas = perguntasVisiveis(todas);
+  if (!perguntas.length && semPerguntasFeito) return "RESPONDIDO";
   const feitas = perguntas.filter((p) => p.resposta !== null).length;
   return perguntas.length && feitas === perguntas.length ? "RESPONDIDO" : feitas ? "EM_ANDAMENTO" : "NAO_RESPONDIDO";
 }
