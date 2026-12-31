@@ -100,6 +100,8 @@ describe("Carga", () => {
     await lista({ itens: [e("n", { ocupacao: 23 }), e("s", { ocupacao: null })] });
     expect(txt($("thead"))).toContain("Ocupação do mês");
     expect($$("tr [data-ocupacao]").map(txt)).toEqual(["23%"]);
+    // No celular, só quem tem visita no mês
+    expect($$("[data-contratos-cartao]").map(txt).filter((t) => t.includes("ocupação"))).toHaveLength(1);
     await clicar($('tr[data-equipe-id="n"] [data-abrir-contratos]')); await esperar();
     expect($$("[data-mes-carga]").map(txt)).toEqual(["Janeiro23%3 visitas, 8 equipamentos36h de 160h", "Fevereiro2 visitas, 5 equipamentos2 visitas sem duração", "MarçoSem visitas"]);
   });

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { MESES_PT, cn } from "@/lib/utils";
 import { plural } from "@/lib/texto/plural";
 import { Dica } from "@/components/ui/dica";
-import { DICA_CARGA, ocupacao, textoHorasDoMes, textoOcupacao, textoSemDuracao, type MesDaCarga, type OcupacaoAntesDepois } from "@/lib/equipes/carga";
+import { DICA_CARGA, DICA_COMO_FICA, ocupacao, textoHorasDoMes, textoOcupacao, textoSemDuracao, type MesDaCarga, type OcupacaoAntesDepois } from "@/lib/equipes/carga";
 
 const nomeDoMes = (mes: string) => MESES_PT[Number(mes.slice(5, 7)) - 1];
 const nomeEAno = (mes: string) => `${nomeDoMes(mes)} de ${mes.slice(0, 4)}`;
@@ -62,7 +62,7 @@ export function ComoFica({ ids, de, para, ligado }: { ids: string[]; de: string 
   if (!linhas.length) return null;
   return (
     <table className="w-full text-sm" data-como-fica>
-      <caption className="mb-1 text-left text-xs font-semibold text-ink-muted">Ocupação, antes e depois <Dica texto={DICA_CARGA} rotulo="Ocupação" /></caption>
+      <caption className="mb-1 text-left text-xs font-semibold text-ink-muted">Ocupação, antes e depois <Dica texto={DICA_COMO_FICA} rotulo="Ocupação" /></caption>
       <thead>
         <tr className="text-xs text-ink-muted">
           <th className="py-1 pr-2 text-left font-medium"><span className="sr-only">Equipe</span></th>

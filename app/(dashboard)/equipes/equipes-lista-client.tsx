@@ -146,7 +146,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
                         </span>
                         <span className="block text-xs text-ink-muted truncate mt-0.5">{e.lider ? `Líder: ${e.lider}` : "Sem líder"}</span>
                         <span className="block text-xs text-ink-subtle truncate">{[quantos(e.membros.length), ...e.veiculos].join(" · ")}</span>
-                        {veContratos && <span className="block text-xs text-ink-subtle" data-contratos-cartao>{[plural(e.contratos ?? 0, "contrato", "contratos"), ...(veVisitas ? [`${plural(e.visitas ?? 0, "visita", "visitas")} no mês`, ...(e.ocupacao != null ? [`${textoOcupacao(e.ocupacao)} de ocupação`] : [])] : [])].join(" · ")}</span>}
+                        {veContratos && <span className="block text-xs text-ink-subtle" data-contratos-cartao>{[plural(e.contratos ?? 0, "contrato", "contratos"), ...(veVisitas ? [`${plural(e.visitas ?? 0, "visita", "visitas")} no mês`, ...(e.ocupacao != null && e.visitas ? [`${textoOcupacao(e.ocupacao)} de ocupação`] : [])] : [])].join(" · ")}</span>}
                         {!e.ativa && <span className="inline-block mt-1.5"><Status ativa={false} /></span>}
                       </span>
                     </>
