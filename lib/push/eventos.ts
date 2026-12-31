@@ -11,7 +11,7 @@
  * ressalva/comentário/nota baixa, chamado do portal e do QR Code, resposta de orçamento, fatura e relatório aprovados, saldo negativo em campo, comentário
  * na OS e despesa de campo (enviada, aprovada, recusada).
  */
-import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
+import { MOTIVO_REABERTA, retomadaDaReabertura } from "@/lib/pausas/regras";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { urlConversaApp, urlConversaEscritorio, urlConversaPessoa, urlConversaSetor } from "@/lib/chat/regras";
 import { atendentesDoSetor, identidadeDoSetor, setorDaEmpresa } from "@/lib/chat/setores-dados";
@@ -242,7 +242,7 @@ export async function verificarEsquecidas(empresaId: string, agora: Date = new D
   const where = await whereAtividadesEsquecidas(empresaId, agora);
   const atividades = await prisma.atividadeOs.findMany({
     where, orderBy: [{ iniciadaEm: { sort: "asc", nulls: "first" } }, { dataAgendada: "asc" }],
-    select: { ...SELECT_ATIVIDADE, tecnico: { select: { nome: true } }, pausas: { where: { motivo: MOTIVO_REABERTA, fim: { not: null } }, orderBy: { fim: "desc" }, take: 1, select: { fim: true } } },
+    select: { ...SELECT_ATIVIDADE, tecnico: { select: { nome: true } }, pausas: { where: { motivo: MOTIVO_REABERTA, fim: { not: null } }, select: { motivo: true, fim: true } } },
   });
   await baixarAvisosResolvidos(empresaId, new Set(atividades.map((a) => a.id)), agora);
   if (!atividades.length) return 0;
@@ -250,7 +250,7 @@ export async function verificarEsquecidas(empresaId: string, agora: Date = new D
   const hoje = chaveDiaBR(agora);
   const todas = atividades.map((a) => {
     // OS reaberta: conta da retomada (a mesma base de whereAtividadesEsquecidas)
-    const desde = a.pausas[0]?.fim ?? a.iniciadaEm ?? a.dataAgendada ?? agora;
+    const desde = retomadaDaReabertura(a.iniciadaEm, a.pausas) ?? a.iniciadaEm ?? a.dataAgendada ?? agora;
     // Leva campo (item 18): a que passou a noite em andamento avisa de novo, uma vez por dia (técnico e escritório); no
     // dia em que começou, um aviso só
     return { a, desde, chave: `esquecida:${a.id}:${desde.toISOString()}${chaveDiaBR(desde) !== hoje ? `:dia:${hoje}` : ""}` };

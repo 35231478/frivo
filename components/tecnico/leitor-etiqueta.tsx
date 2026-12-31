@@ -12,6 +12,8 @@ import { imagemParaLeitura, type InicialCadastro } from "@/components/tecnico/ca
 import { lerImagemDaEtiqueta } from "@/lib/tecnico/offline/etiqueta-guardada";
 import { MSG_SEM_SINAL_ETIQUETA, ROTULO_LER_DE_NOVO } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
+import { FolhaEtiquetaInativa } from "@/components/tecnico/etiqueta-inativo";
+import { etiquetaInativaDoQr } from "@/lib/tecnico/etiqueta-inativo";
 import { respostaDoScan, textoDoScan, MSG_SCAN_ENVIAR } from "@/lib/tecnico/resposta-scan";
 import {
   MSG_NAO_ENCONTRADO, MSG_OUTRO_CLIENTE, MSG_OUTRO_LOCAL, TITULO_LEITOR, avisoDoServidor, ehQrFrivo, podeGravarSerie, porEtiqueta, porSerie, textoCandidatos,
@@ -19,7 +21,7 @@ import {
 } from "@/lib/tecnico/leitor-etiqueta";
 import { detalheNaLista, subtituloCandidato, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria } from "@/lib/tecnico/camera";
-import type { EquipamentoInfo, EquipamentoUnidade, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import type { EquipamentoInfo, EquipamentoUnidade, EtiquetaInativa, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
 const SECUNDARIO = "w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target";
@@ -61,6 +63,8 @@ type Fase =
   | { tipo: "achado"; equipamento: EquipamentoInfo; naOs: boolean; via: "qr" | "serie"; valor: string; serie: string | null }
   | { tipo: "candidatos"; daOs: EquipamentoInfo[]; daLocalizacao: EquipamentoUnidade[]; serie: string | null; inicial: InicialCadastro }
   // A23: `semLeitura` = a foto não foi lida (sem sinal, ou não deu): "Ler de novo" lê a mesma foto
+  // 31/12: a etiqueta é de um cadastro inativo deste local
+  | { tipo: "inativa"; etiqueta: EtiquetaInativa; valor: string }
   | { tipo: "naoAchou"; aviso: AvisoServidor; inicial: InicialCadastro; motivo?: string; semLeitura?: "semSinal" | "naoLeu" };
 
 /** A23: a última foto da etiqueta, guardada para "Ler de novo" (a imagem reduzida, os códigos de barras dela e a foto) */
@@ -136,7 +140,9 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
     const valor = valorLido.trim();
     if (!valor) return;
     // 1) O QR da Frivo, no que o aparelho tem
-    const u = equipamentoDoQr(r, valor);
+    const inativa = etiquetaInativaDoQr(r, x.etiquetasPassadas, valor);
+    if (inativa) { setFase({ tipo: "inativa", etiqueta: inativa, valor }); return; }
+    const u = equipamentoDoQr(r, valor, x);
     if (u) {
       const daOs = x.equipamentos.find((e) => e.equipamento.id === u.id);
       if (daOs) { abrirNaOs(daOs.equipamento); return; }
@@ -165,7 +171,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
     setFase({ tipo: "lendo" });
     const foto = processarFoto(arquivo, config, { osNumero: x.os.numero, endereco }).catch(() => null);
     const codigos = await import("@/lib/qr/leitor").then(({ lerCodigosDaFoto }) => lerCodigosDaFoto(arquivo)).catch(() => ({ qr: null, barras: [] as string[] }));
-    if (codigos.qr && (equipamentoDoQr(r, codigos.qr) || ehQrFrivo(codigos.qr))) { await aoLer(codigos.qr); return; }
+    if (codigos.qr && (equipamentoDoQr(r, codigos.qr, x) || etiquetaInativaDoQr(r, x.etiquetasPassadas, codigos.qr) || ehQrFrivo(codigos.qr))) { await aoLer(codigos.qr); return; }
     const barras = [...(codigos.qr ? [codigos.qr] : []), ...codigos.barras];
     // A23: a foto reduzida para a leitura fica guardada ("Ler de novo", e o cadastro a lê quando o sinal voltar)
     const imagem = await imagemParaLeitura(arquivo);
@@ -246,6 +252,11 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
         <p className="flex items-center gap-2 text-base text-ink-muted py-4" data-leitor-lendo><Loader2 className="w-5 h-5 animate-spin" /> Procurando o equipamento…</p>
       </Modal>
     );
+  }
+
+  if (fase.tipo === "inativa") {
+    return <FolhaEtiquetaInativa r={r} x={x} i={fase.etiqueta} valor={fase.valor} registrar={registrar} onFechar={onFechar}
+      onAbrir={(id) => { onFechar(); irPara({ ver: "os", a: atividadeId, e: id }); }} onPassada={(e) => irAoEquipamento(e, x.equipamentos.some((q) => q.equipamento.id === e.id), "qr", fase.valor, null, false)} />;
   }
 
   if (fase.tipo === "achado") {

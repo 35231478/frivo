@@ -33,6 +33,7 @@ import { diaDaDespesa, diaDaReceita } from "@/lib/financeiro/competencia";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import type { LancamentoDepois, SituacaoDoMes } from "@/lib/financeiro/mes-fechado";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
+import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/pagamento-pagar";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { faixaDaColuna, ondeCompetenciaDaReceita } from "@/lib/financeiro/movimentos-server";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
@@ -322,6 +323,7 @@ const centavosDe = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 /**
  * O que entrou no mês depois do último fechamento (à mão ou pelo envio ao contador), do mais recente para o mais antigo.
  * O pacote enviado de novo leva tudo, e a lista recomeça. Um item por lançamento: o parcelado, com a soma das parcelas.
+ * O valor é o do lançamento, como na DRE: os juros, a multa e o desconto do pagamento ficam no mês do pagamento.
  * A conta que nasce da renegociação não é resultado novo. `semFolha`: sem as contas de folha.
  */
 export async function lancadosDepoisDeFechar(empresaId: string, situacao: SituacaoDoMes, op: { semFolha?: boolean } = {}): Promise<LancamentoDepois[]> {
@@ -340,7 +342,7 @@ export async function lancadosDepoisDeFechar(empresaId: string, situacao: Situac
     }),
     prisma.contaPagar.findMany({
       where: novos, orderBy: [{ criadoEm: "asc" }, { numero: "asc" }],
-      select: { ...BASE, valorTotal: true, lancamentoId: true, fornecedor: true, fornecedorCadastro: { select: { nome: true } }, criadoPor: { select: { nome: true } } },
+      select: { ...BASE, valorTotal: true, pagamentos: PAGAMENTOS_COM_ENCARGO, lancamentoId: true, fornecedor: true, fornecedorCadastro: { select: { nome: true } }, criadoPor: { select: { nome: true } } },
     }),
     folhaOculta(empresaId, op.semFolha),
   ]);
@@ -355,11 +357,11 @@ export async function lancadosDepoisDeFechar(empresaId: string, situacao: Situac
   }
   for (const c of despesas) {
     if (diaDaDespesa(c).slice(0, 7) !== mes || folha.has(c.id)) continue;
-    const raiz = c.lancamentoId ?? c.id, ja = saida.get(raiz);
-    if (ja) { ja.valor = reaisDe(centavosDe(ja.valor) + centavosDe(c.valorTotal)); continue; }
+    const raiz = c.lancamentoId ?? c.id, ja = saida.get(raiz), valor = valorLancadoPagar(c);
+    if (ja) { ja.valor = reaisDe(centavosDe(ja.valor) + centavosDe(valor)); continue; }
     saida.set(raiz, {
       id: raiz, tipo: "DESPESA", numero: c.lancamentoId ? c.numero.replace(/\/\d+$/, "") : c.numero, descricao: c.descricao,
-      pessoa: c.fornecedorCadastro?.nome ?? c.fornecedor, valor: reaisDe(centavosDe(c.valorTotal)), em: c.criadoEm.toISOString(), quem: c.criadoPor?.nome ?? null, href: hrefContaPagar(raiz),
+      pessoa: c.fornecedorCadastro?.nome ?? c.fornecedor, valor, em: c.criadoEm.toISOString(), quem: c.criadoPor?.nome ?? null, href: hrefContaPagar(raiz),
     });
   }
   return [...saida.values()].sort((a, b) => b.em.localeCompare(a.em));

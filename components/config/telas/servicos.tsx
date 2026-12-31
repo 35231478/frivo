@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ReceiptText } from "lucide-react";
 import { ItemMenu } from "@/components/ui/menu-acoes";
 import { ReplicarImpostos } from "@/components/servicos/replicar-impostos";
+import { useBibliotecaClimatizacao } from "@/components/climatizacao/biblioteca";
 import { CadastroPadrao, GrupoDuasColunas } from "@/components/cadastros/cadastro-padrao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SecaoFiscalServico } from "@/components/servicos/secao-fiscal-servico";
@@ -29,10 +30,12 @@ export function TelaServicos() {
   const replica = pode("configuracoes", "gerenciar") && pode("financeiro", "fiscal");
   const [replicando, setReplicando] = useState<{ id: string; nome: string } | null>(null);
   const [versao, setVersao] = useState(0);
+  const biblioteca = useBibliotecaClimatizacao("servicos", () => setVersao((v) => v + 1));
   return (
     <div data-tela-cadastro-lista>
       <CadastroPadrao
         entidade="servicos" titulo="Serviços" grupos={GRUPOS} recarregarQuando={versao}
+        opcoesDoNovo={() => [biblioteca.noNovo]} acaoNoVazio={biblioteca.noVazio}
         // O custo só aparece para quem pode ver custo (o servidor também não manda)
         esconder={(parte) => parte.campo === "valorCusto" && !veCusto}
         secaoRegistro={(s) => <HistoricoPreco entidade="servicos" id={s.id} />}
@@ -42,6 +45,7 @@ export function TelaServicos() {
           depois: replica && <ItemMenu id="replicar-impostos" icone={ReceiptText} onClick={() => { fechar(); setReplicando({ id: s.id, nome: s.nome }); }}>Replicar impostos</ItemMenu>,
         })}
       />
+      {biblioteca.gaveta}
       {replicando && <ReplicarImpostos servico={replicando} onFechar={() => setReplicando(null)} aoReplicar={() => setVersao((v) => v + 1)} />}
     </div>
   );

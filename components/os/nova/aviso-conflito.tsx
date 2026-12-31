@@ -12,8 +12,8 @@ export function AvisoConflito({ quando, tecnicoIds, duracaoMin, exceto = "", hor
   /** A primeira hora livre do técnico no dia, para usar em um toque */
   horaLivre?: string;
   onUsarHoraLivre?: (hora: string) => void;
-  /** O choque apareceu na tela para este horário e estes técnicos ("quando|técnicos") */
-  onVisto?: (chave: string) => void;
+  /** O choque apareceu na tela para este horário e estes técnicos ("quando|técnicos"), com as visitas que chocam */
+  onVisto?: (chave: string, ids: string[]) => void;
 }) {
   const [conflitos, setConflitos] = useState<string[]>([]);
   const tecnicos = tecnicoIds.join(",");
@@ -23,7 +23,7 @@ export function AvisoConflito({ quando, tecnicoIds, duracaoMin, exceto = "", hor
     const c = new AbortController();
     const t = setTimeout(() => {
       fetch(`/api/calendario/conflitos?${new URLSearchParams({ quando, tecnicos, duracao: duracaoMin, ...(exceto && { exceto }) })}`, { signal: c.signal })
-        .then((r) => (r.ok ? r.json() : null)).then((d) => { if (!Array.isArray(d?.conflitos)) return; setConflitos(d.conflitos); if (d.conflitos.length) onVisto?.(`${quando}|${tecnicos}`); }).catch(() => {});
+        .then((r) => (r.ok ? r.json() : null)).then((d) => { if (!Array.isArray(d?.conflitos)) return; setConflitos(d.conflitos); if (d.conflitos.length) onVisto?.(`${quando}|${tecnicos}`, Array.isArray(d.ids) ? d.ids : []); }).catch(() => {});
     }, 300);
     return () => { clearTimeout(t); c.abort(); };
   }, [quando, tecnicos, duracaoMin, exceto, onVisto]);

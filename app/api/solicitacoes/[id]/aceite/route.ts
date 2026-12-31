@@ -10,6 +10,8 @@ import { textoUrgenciaCliente } from "@/lib/portal/chamado-urgencia";
 import { contratoDoChamado } from "@/lib/contratos/contrato-do-chamado-server";
 import { rotuloContrato } from "@/lib/contratos/contrato-do-chamado";
 import { temModulo } from "@/lib/modulos/servidor";
+import { sugestaoDoChamado } from "@/lib/despacho/sugestao-do-chamado-server";
+import { pode } from "@/lib/permissoes";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -19,9 +21,10 @@ type Params = { params: Promise<{ id: string }> };
  *  - o tipo que a OS já tem e, sem ele, o sugerido pelo tipo do problema (só o tipo de OS ativo);
  *  - o equipamento que o cliente vinculou e os equipamentos do local (ou do cliente, sem local) para trocar;
  *  - o CONTRATO pela regra única (lib/contratos/contrato-do-chamado): travado / escolher com sugestão / sem contrato.
+ *  - com `?sugestao=1`, quem pode ir e quando (lib/despacho/sugestao-do-chamado), para a solicitação aberta na tela.
  * Só leitura; quem aceita é a rota de sempre (POST ./aceitar). Exige Ordens › editar (o mesmo do aceite).
  */
-export async function GET(_req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
   if (guard.erro) return guard.resposta;
   const barrado = bloqueioPainelTecnico(guard.session); // a caixa é do escritório: o app do técnico não a usa
@@ -32,12 +35,12 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const os = await prisma.ordemServico.findFirst({
     where: comEscopo({ id, empresaId }, filtroOrdens(guard.session.user)),
     select: {
-      id: true, numero: true, chamadoNumero: true, status: true, origem: true, prioridade: true, descricao: true, observacoes: true,
+      id: true, numero: true, chamadoNumero: true, status: true, origem: true, prioridade: true, descricao: true, observacoes: true, chamadoAbertoEm: true,
       clienteId: true, unidadeId: true, equipamentoId: true, urgenciaCliente: true, motivoUrgenciaCliente: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
-      tipoOs: { select: { id: true, ativo: true } },
+      tipoOs: { select: { id: true, nome: true, ativo: true } },
       unidade: { select: { nome: true } },
-      tipoProblema: { select: { nome: true, tipoOs: { select: { id: true, ativo: true } } } },
+      tipoProblema: { select: { nome: true, tipoOs: { select: { id: true, nome: true, ativo: true } } } },
     },
   });
   if (!os || !ehOrigemSolicitacao(os.origem)) return NextResponse.json({ erro: "Solicitação não encontrada. Atualize a página." }, { status: 404 });
@@ -60,8 +63,12 @@ export async function GET(_req: NextRequest, { params }: Params) {
     : null;
   const rotulo = (e: (typeof equipamentos)[number]) => { const onde = [e.setor, e.localizacao].filter(Boolean).join(" · "); return `${nomeDoEquipamento(e)}${onde ? ` (${onde})` : ""}`; };
   const { texto } = separarDescricao(os.descricao);
-  const doProblema = os.tipoProblema?.tipoOs?.ativo ? os.tipoProblema.tipoOs.id : null;
-  const daOs = os.tipoOs?.ativo ? os.tipoOs.id : null;
+  const doProblema = os.tipoProblema?.tipoOs?.ativo ? os.tipoProblema.tipoOs : null;
+  const daOs = os.tipoOs?.ativo ? os.tipoOs : null;
+  const tipoOs = daOs ?? doProblema;
+  const u = guard.session.user!;
+  const sugestao = req.nextUrl.searchParams.get("sugestao") === "1"
+    ? await sugestaoDoChamado({ empresaId, os, tipoOs, contratoId: contrato?.contratoId ?? null, verPosicao: pode(u.permissoes, "equipes", "gerenciar", u.role) }) : null;
 
   return NextResponse.json({
     id: os.id,
@@ -77,11 +84,12 @@ export async function GET(_req: NextRequest, { params }: Params) {
     prioridade: os.prioridade,
     urgenciaCliente: textoUrgenciaCliente(os.urgenciaCliente, os.motivoUrgenciaCliente),
     tipoProblema: os.tipoProblema?.nome ?? null,
-    tipoOsSugeridoId: daOs ?? doProblema,
+    tipoOsSugeridoId: tipoOs?.id ?? null,
     // "Sugerido por" só quando foi o problema que sugeriu, e não o tipo que alguém pôs na OS
-    tipoOsDoProblema: !!doProblema && (daOs ?? doProblema) === doProblema,
+    tipoOsDoProblema: !!doProblema && tipoOs?.id === doProblema.id,
     equipamentoId: os.equipamentoId,
     equipamentos: [...(vinculado ? [vinculado] : []), ...equipamentos].map((e) => ({ id: e.id, nome: rotulo(e) })),
     contrato: contrato && { modo: contrato.modo, contratoId: contrato.contratoId, opcoes: contrato.opcoes.map((c) => ({ id: c.id, numero: rotuloContrato(c) })) },
+    ...(sugestao && { sugestao }),
   });
 }

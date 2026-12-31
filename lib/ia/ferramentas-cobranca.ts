@@ -81,7 +81,7 @@ async function destinoDoBoleto(contaId: string, ctx: ContextoIA) {
   return { conta, cliente, motivo, para: motivo ? null : [dest!.para, ...dest!.cc].join(", "), automatico: !motivo && !!cfg?.notifBoletoEmitido };
 }
 
-async function prepararBoleto(i: z.infer<typeof entradaBoleto>, ctx: ContextoIA): Promise<ResultadoAcao> {
+export async function prepararBoleto(i: z.infer<typeof entradaBoleto>, ctx: ContextoIA): Promise<ResultadoAcao> {
   const a = await acharUma(i, ctx);
   if (!("c" in a)) return a;
   const { c } = a;
@@ -126,7 +126,7 @@ async function prepararBoleto(i: z.infer<typeof entradaBoleto>, ctx: ContextoIA)
 
 const entradaNota = z.object(umaConta).strict();
 
-async function prepararNota(i: z.infer<typeof entradaNota>, ctx: ContextoIA): Promise<ResultadoAcao> {
+export async function prepararNota(i: z.infer<typeof entradaNota>, ctx: ContextoIA): Promise<ResultadoAcao> {
   const a = await acharUma(i, ctx);
   if (!("c" in a)) return a;
   const { c } = a;

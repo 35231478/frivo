@@ -25,6 +25,7 @@ import { ABERTA } from "@/lib/ocorrencias/servidor";
 import { chaveHojeBR } from "@/lib/fuso";
 import { idDaFotoArquivo } from "@/lib/arquivos/foto-equipamento-ref";
 import { LIMITE_ATENDIMENTOS_FICHA, LIMITE_PECAS_FICHA, type FichaRetrato, type MedicaoAnterior, type PecaFicha, type PendenciaFicha } from "@/lib/tecnico/ficha-equipamento";
+import { ORIGEM_QR_INATIVO } from "@/lib/equipamento/etiqueta-inativo";
 import type { AtendimentoFicha } from "@/lib/tecnico/qr-campo";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 
@@ -88,7 +89,7 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
     `,
     // A24 (item 11): as sugestões do técnico ainda à espera do escritório (Equipamentos › Conferir cadastro): as linhas
     // de equipamento_alteracoes_campo (#461) que NÃO foram gravadas no cadastro (aplicada = false) e estão a conferir
-    prisma.equipamentoAlteracaoCampo.groupBy({ by: ["equipamentoId"], where: { empresaId, equipamentoId: { in: ids }, aplicada: false, situacao: "PENDENTE" }, _count: { _all: true } }),
+    prisma.equipamentoAlteracaoCampo.groupBy({ by: ["equipamentoId"], where: { empresaId, equipamentoId: { in: ids }, aplicada: false, situacao: "PENDENTE", origem: { not: ORIGEM_QR_INATIVO } }, _count: { _all: true } }),
     comEtiquetaIlegivel(empresaId, ids),
   ]);
   const capaDe = new Map(capas.map((c) => [c.id, enderecoDaCapa(c.id, { arquivo: c.arquivo, dataUrl: c.data_url, versao: c.versao }, opcoes.rotaFoto)]));

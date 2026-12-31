@@ -20,6 +20,8 @@ export const TIPOS_ACAO = [
   // Tarefas pelo chat, grupo 4: banco, boleto, nota e contador
   "transferir", "importar_extrato", "conciliar", "lancar_extrato", "desfazer_conciliacao", "gerar_boleto", "enviar_boleto", "emitir_nota", "renegociar",
   "trocar_conta_pagar", "trocar_conta_receber", "excluir_pagar", "excluir_receber", "anexar_pagar", "anexar_receber", "enviar_contador",
+  // Fechar a OS falando: um cartão com todos os passos
+  "fechar_os",
 ] as const;
 export type TipoAcao = (typeof TIPOS_ACAO)[number];
 

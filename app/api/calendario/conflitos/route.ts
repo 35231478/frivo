@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   const quando = new Date(sp.get("quando") ?? "");
   const pedidos = [...new Set((sp.get("tecnicos") ?? "").split(",").filter(Boolean))].slice(0, 30);
   if (Number.isNaN(quando.getTime())) return NextResponse.json({ erro: "Data inválida. Confira o dia, o mês e o ano." }, { status: 400 });
-  if (!pedidos.length) return NextResponse.json({ conflitos: [] });
+  if (!pedidos.length) return NextResponse.json({ conflitos: [], ids: [] });
   const duracao = Number(sp.get("duracao")) || null;
   const [visitas, tecnicos] = await Promise.all([
     visitasDosTecnicosNoDia(prisma, empresaId, pedidos, limitesDoDia(chaveDiaBR(quando)), sp.get("exceto") || undefined),
@@ -38,5 +38,6 @@ export async function GET(req: NextRequest) {
     const nomes = tecnicos.filter((t) => t.id === v.tecnicoId || v.tecnicosEquipe.some((x) => x.tecnicoId === t.id)).map((t) => t.nome);
     return `${textos[i]} (${nomes.join(", ")})`;
   }));
-  return NextResponse.json({ conflitos });
+  // `ids`: o que a pessoa viu; o aceite recusa só o choque que apareceu depois
+  return NextResponse.json({ conflitos, ids: cruzam.map((c) => c.id) });
 }

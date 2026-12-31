@@ -170,7 +170,7 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
     expect(html).toContain("Preventiva"); // o serviço para o cliente é o tipo de OS (obrigatório desde 23/12)
     expect(html).toContain("a reagendar");
 
-    // Painel (direção A, #607): no Início, "Em andamento" responde quando o técnico vem: "A reagendar" (a data fica na Agenda)
+    // No Início, o chamado responde quando o técnico vem: "A reagendar" (a data fica na Agenda)
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     html = renderToStaticMarkup(await Inicio({}));
     expect(html).toContain("Preventiva");

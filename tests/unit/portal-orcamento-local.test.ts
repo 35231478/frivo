@@ -11,7 +11,7 @@ import { itensAguardando, type DadosAguardando } from "@/lib/portal/inicio";
 import { marcosCiclo } from "@/lib/orcamentos/ciclo";
 
 const ler = (rel: string) => readFileSync(join(__dirname, "../..", rel), "utf8");
-const vazio: DadosAguardando = { verValores: false, orcamentos: [], faturasAprovar: [], podeAprovarFaturas: false, faturasAbertas: [], confirmar: [], pedidosSemCompra: 0, contratosVencendo: [] };
+const vazio: DadosAguardando = { verValores: false, orcamentos: [], faturasAprovar: [], podeAprovarFaturas: false, confirmar: [], pedidosSemCompra: 0, contratosVencendo: [] };
 const orcamento = { id: "o1", codigo: "ORC-1", nome: "Split da sala 12", proposta: false, total: 952.4, validade: null, href: "/orcamento/t1" };
 
 describe("Início: o valor do orçamento para quem o aprova", () => {
