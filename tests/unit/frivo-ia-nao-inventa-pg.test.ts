@@ -121,7 +121,7 @@ describe.skipIf(!URL_PG)("Frivo IA não inventa (PostgreSQL real)", () => {
       const { r, texto } = await perguntar("quais as OS da farmácia vida", [{ ferramenta: "listar_os", entrada: { cliente: "farmácia vida" } }]);
       expect(texto).toContain("Farmácia Vida · Campinas; Farmácia Vida · Santos");
       expect(r.listas).toEqual([]);
-      expect(r.opcoes).toEqual([{ rotulo: "Farmácia Vida · Campinas", pergunta: "Farmácia Vida · Campinas" }, { rotulo: "Farmácia Vida · Santos", pergunta: "Farmácia Vida · Santos" }]);
+      expect(r.opcoes).toEqual([{ rotulo: "Farmácia Vida · Campinas", pergunta: "Farmácia Vida · Campinas", campo: "cliente" }, { rotulo: "Farmácia Vida · Santos", pergunta: "Farmácia Vida · Santos", campo: "cliente" }]);
       const b = await perguntar(r.opcoes![1].pergunta, [{ ferramenta: "listar_os", entrada: { cliente: r.opcoes![1].pergunta } }]);
       expect(b.texto).toContain("OS-302");
       expect(b.texto).not.toContain("OS-301");

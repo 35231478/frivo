@@ -29,14 +29,16 @@ const FEITO = { texto: "OS-1260 aberta.", href: "/ordens/os1", linhas: ["Cliente
 
 let formulario: Record<string, unknown>;
 let acao: { status: number; corpo: unknown };
+let cadastros: () => Promise<unknown[]>;
 let caixa: HTMLDivElement; let root: Root;
 const acoes: any[] = [];
 beforeEach(() => {
-  window.sessionStorage.clear(); acoes.length = 0; formulario = FORMULARIO; acao = { status: 200, corpo: { feito: FEITO } };
+  window.sessionStorage.clear(); acoes.length = 0; formulario = FORMULARIO; cadastros = async () => []; acao = { status: 200, corpo: { feito: FEITO } };
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "Content-Type": "application/json" } });
     if (url === "/api/ia/acoes") { acoes.push(JSON.parse(String(init.body))); return json(acao.corpo, acao.status); }
+    if (url.startsWith("/api/escolha-cadastro")) return json(await cadastros());
     if (url.startsWith("/api/tipos-os")) return json([{ id: "to1", nome: "Corretiva" }, { id: "to2", nome: "Preventiva" }]);
     if (url.startsWith("/api/unidades")) return json([{ id: "u1", nome: "Bloco A" }, { id: "u2", nome: "Bloco B" }]);
     if (url.startsWith("/api/clientes")) return json([{ id: "c1", nome: "Santa Clara", nomeFantasia: null }]);
@@ -58,12 +60,15 @@ const escrever = async (campo: HTMLElement, v: string, evento = "input") => {
   await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo), "value")!.set!.call(campo, v); campo.dispatchEvent(new Event(evento, { bubbles: true })); });
   await esperar();
 };
-async function abrir() {
+async function mostrar() {
   await act(async () => {
     root.render(createElement(ModulosProvider, { desligados: [], children: createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children:
       createElement(ConversaFrivoIA, { pagina: true, guardarEm: "frivo-ia:u1", estado: { disponivel: true, ferramentas: ["preparar_os"] }, sugestoes: [] }) }) }));
   });
   await esperar();
+}
+async function abrir() {
+  await mostrar();
   await escrever($("textarea")!, "abre uma os para o santa clara no split da uti amanhã às 8h e avisa o cliente");
   await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
   await vi.waitFor(async () => { await esperar(); expect($("[data-formulario-os]")).not.toBeNull(); expect($<HTMLButtonElement>("[data-confirmar-proposta]")!.disabled).toBe(false); }, { timeout: 5000 });
@@ -79,6 +84,24 @@ describe("Chat da Frivo IA: o cartão da OS nova", () => {
     expect(document.querySelectorAll("[data-confirmar-proposta]")).toHaveLength(1);
     expect([$<HTMLInputElement>("[data-avisar-tecnico]")!.checked, $<HTMLInputElement>("[data-avisar-cliente]")!.checked]).toEqual([true, false]);
     expect(acoes).toEqual([]);
+  });
+
+  it("o cliente achado aparece como valor do campo, mesmo com a lista de cadastros ainda carregando", async () => {
+    cadastros = () => new Promise(() => {});
+    await abrir();
+    expect($("[data-campo-cadastro=cliente] input")).toBeNull();
+    expect($("[data-campo-cadastro=cliente] button")!.getAttribute("aria-label")).toBe("Cliente: Santa Clara. Trocar");
+  });
+
+  it("trocou o cliente no cartão: a conversa reaberta mostra o novo como valor, antes de a lista chegar", async () => {
+    cadastros = async () => [{ valor: "c1", nome: "Santa Clara", tipo: "Cliente", falta: false }, { valor: "c2", nome: "Padaria Pão Quente Ltda", nomeFantasia: "Padaria Pão Quente", tipo: "Cliente", falta: false }];
+    await abrir();
+    await clicar("[data-campo-cadastro=cliente] button");
+    await clicar("[data-cliente-opcao=c2]");
+    act(() => root.unmount()); root = createRoot(caixa);
+    cadastros = () => new Promise(() => {});
+    await mostrar();
+    expect($("[data-campo-cadastro=cliente] button")!.getAttribute("aria-label")).toBe("Cliente: Padaria Pão Quente. Trocar");
   });
 
   it("Confirmar manda o que está no cartão, com o que a pessoa mudou, e mostra o que foi feito", async () => {
