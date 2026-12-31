@@ -45,6 +45,8 @@ import { diaBR, escopoOs, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
 import { acertarMarcas, PASSOS_FECHAR, TITULO_PASSO, type DadosDaCobranca, type FormularioFechar, type PassoDoFechamento, type PassoFechar } from "@/lib/ia/fechar-os";
 import type { EntradaFechar } from "@/lib/ia/fechar-os-entrada";
 import { naUnidadeDoCadastro } from "@/lib/ia/fechar-os-unidade";
+import { comAbreviacao } from "@/lib/ia/abrir-os-server";
+import { noTermoDaTela } from "@/lib/ia/termos-da-tela";
 import { acharCliente, nivelBloqueia, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { prepararBoleto, prepararNota } from "@/lib/ia/ferramentas-cobranca";
 import { normalizarFala } from "@/lib/ia/entender";
@@ -104,16 +106,19 @@ const rotuloOpcao = (o: Opcao) => {
   return [o.numero, t(v?.tipoOs?.nome || v?.titulo || o.descricao, 50), v ? quandoVisita(v) : null, quem].filter(Boolean).join(", ");
 };
 
+/** "os205", "OS nº 205" → "205", que a busca acha nos dois formatos de número */
+const numeroDito = (s: string) => /^o\.?\s?s\.?\s*(?:n(?:[º°o.]|[uú]mero)?\s*)?(\d{1,9})$/i.exec(s.trim())?.[1] ?? s;
+
 async function acharOsDoFechamento(i: EntradaFechar, ctx: ContextoIA): Promise<{ os: OsAchada } | Pendencia> {
   if (i.os) {
-    const os = await acharOs(i.os, ctx);
+    const os = await acharOs(numeroDito(i.os), ctx);
     if (!os) return semOs(i.os);
     // O número de uma OS com o nome de outro cliente: um dos dois está errado, e quem sabe é a pessoa
-    if (i.cliente && !citados(i.cliente, [os.cliente], (c) => [c.nome, nomeExibido(c)]).length) return { erro: `A ${linhaDaOs(os).slice(4)}, e não de "${t(i.cliente, 60)}".` };
+    if (i.cliente && !citados(i.cliente, [os.cliente], (c) => [c.nome, nomeExibido(c)]).length) return { erro: `A ${os.numero} é de ${nomeExibido(os.cliente)}, e não de "${t(i.cliente, 60)}".` };
     return { os };
   }
   if (!i.cliente) return { faltando: "o número da OS ou o cliente" };
-  const c = await acharCliente(i.cliente, ctx);
+  const c = await comAbreviacao(i.cliente, (dito) => acharCliente(dito, ctx));
   if (!("cliente" in c) || !c.cliente) return c as Pendencia;
   if (c.cliente.falta) return { erro: `${c.cliente.rotulo} não é cliente no cadastro.` };
   const nome = nomeExibido(c.cliente);
@@ -147,13 +152,28 @@ const SELECT_MATERIAL = {
   id: true, produtoId: true, descricao: true, unidade: true, quantidade: true, quantidadeConsumida: true, quantidadeSeparada: true, estadoSeparacao: true,
 } satisfies Prisma.OsMaterialSelect;
 type MaterialDaOs = Prisma.OsMaterialGetPayload<{ select: typeof SELECT_MATERIAL }>;
-/** "tubos de cobre" → "tubo cobre": o plural e as ligações da fala não estão no nome do produto */
-const termoDoMaterial = (s: string) => normalizarFala(s).split(" ").filter((p) => p && !["de", "da", "do", "para", "com"].includes(p))
+/** "tubos de cobre" → "tubo cobre", "A-42" → "a42": o plural, as ligações e o hífen da fala não são os do cadastro */
+const termoDoMaterial = (s: string) => normalizarFala(s).replace(/(?<=[a-z0-9])-(?=[a-z0-9])/g, "").split(" ").filter((p) => p && !["de", "da", "do", "para", "com"].includes(p))
   .map((p) => (p.length > 6 && /[rlz]es$/.test(p) ? p.slice(0, -2) : p.length > 3 && p.endsWith("s") ? p.slice(0, -1) : p)).join(" ");
-/** Primeiro o nome igual, depois o que contém o que foi dito, depois o que se parece */
+/** A medida ou o modelo dito (35, 1/4, R-22) tem de estar no nome: "gás R-22" nunca vira o R-410A por se parecer */
+const medidasDe = (s: string) => termoDoMaterial(s).match(/[a-z]*\d[\d/]*/g) ?? [];
+const temAsMedidas = (dito: string, nome: string) => {
+  const plano = termoDoMaterial(nome);
+  return medidasDe(dito).every((x) => new RegExp(`(?<![${/^\d/.test(x) ? "\\d/" : "a-z"}])${x}(?![\\d/])`).test(plano));
+};
+/** "cap 35", "tubo cob": cada palavra dita começa uma palavra do nome (a medida já foi conferida) */
+const peloComeco = (dito: string, nome: string) => {
+  const ditas = termoDoMaterial(dito).split(" ").filter((p) => p && !/\d/.test(p)), doNome = termoDoMaterial(nome).split(" ");
+  return ditas.length > 0 && ditas.every((p) => p.length >= 3 && doNome.some((n) => n.startsWith(p)));
+};
+/** Primeiro o nome igual, depois o que contém o que foi dito, depois o que se parece, depois o termo da tela ("gás" é fluido refrigerante) */
 const porNome = <T>(dito: string, l: T[], nome: (x: T) => string) => {
-  const achados = citados(dito, l, (x) => [nome(x)]);
-  return achados.length ? achados : citados(termoDoMaterial(dito), l, (x) => [termoDoMaterial(nome(x)), nome(x)]);
+  const certos = l.filter((x) => temAsMedidas(dito, nome(x)));
+  const achar = (como: string) => { const achados = citados(como, certos, (x) => [nome(x)]); return achados.length ? achados : citados(termoDoMaterial(como), certos, (x) => [termoDoMaterial(nome(x)), nome(x)]); };
+  const achados = achar(dito), noTermo = noTermoDaTela(dito);
+  if (achados.length) return achados;
+  const doTermo = noTermo === dito ? [] : achar(noTermo);
+  return doTermo.length ? doTermo : certos.filter((x) => peloComeco(dito, nome(x)));
 };
 
 interface Materiais { linhas: FormularioFechar["materiais"]; selados: MaterialSelado[]; falta: string[]; feitos: string[]; novos: boolean }

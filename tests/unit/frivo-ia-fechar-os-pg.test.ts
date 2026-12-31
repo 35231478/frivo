@@ -328,6 +328,14 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     expect(montarEdicao(f, HOJE)).toBeNull();
   });
 
+  it("a medida ou o modelo dito tem de bater: R-22 não vira R-410A, e o capacitor de 50 não vira o de 35", async () => {
+    await os({ id: "os-1" });
+    const material = async (nome: string) => { const d = await preparar({ os: "OS-1", materiais: [{ nome, quantidade: 1 }] }); return d.escolher ? d.opcoes : d.proposta.fechamento.materiais.map((m: any) => m.nome); };
+    for (const nome of ["gás r22", "fluido refrigerante R-22", "capacitor 50", "tubo de cobre 3/8", "tubo 4", "capacitor 350", "capacitor 5"]) expect(await material(nome), nome).toEqual([]);
+    for (const [nome, certo] of [["gás r410", "Fluido refrigerante R-410A"], ["gás", "Fluido refrigerante R-410A"], ["410a", "Fluido refrigerante R-410A"], ["capacitor 45uf", "Capacitor 45 µF 440 V"], ["tubo 1/4", "Tubo de cobre 1/4"], ["cap 35", "Capacitor 35 µF 440 V"]]) expect(await material(nome), nome).toEqual([certo]);
+    for (const nome of ["capacitor", "cap"]) expect(await material(nome), nome).toHaveLength(2);
+  });
+
   it("material que já está na OS: informa o consumo, sem item novo e sem cobrar duas vezes", async () => {
     await os({ id: "os-1", materiais: { "p-tubo": 5 } });
     const { token, f } = await cartao({ os: "OS-1", materiais: [{ nome: "tubo", quantidade: 3, unidade: "metros" }], passos: ["faturar"] });
