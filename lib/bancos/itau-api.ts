@@ -63,6 +63,8 @@ export interface RespostaItau { status: number; json: any }
 
 /** Quanto esperar o banco responder (por chamada) */
 export const LIMITE_RESPOSTA_ITAU_MS = 20_000;
+/** O pedido do certificado espera mais: a resposta perdida leva junto o token, que vale uma vez só */
+const LIMITE_CERTIFICADO_MS = 45_000;
 
 /**
  * Requisição HTTPS com mTLS para um dos endereços do Itaú. Sem certificado (o pedido do certificado, com o token
@@ -71,7 +73,7 @@ export const LIMITE_RESPOSTA_ITAU_MS = 20_000;
 export function requisicaoItau(
   cfg: Partial<Pick<ConfigItau, "certificado" | "chavePrivada">> & Pick<ConfigItau, "clientId">,
   host: string, caminho: string,
-  o: { method?: string; token?: string; body?: unknown; form?: Record<string, string>; texto?: string } = {},
+  o: { method?: string; token?: string; body?: unknown; form?: Record<string, string>; texto?: string; limiteMs?: number } = {},
 ): Promise<RespostaItau> {
   if (itauSimulado()) return respostaItauSimulada(host, caminho, o);
   const payload = o.texto !== undefined ? o.texto : o.form ? new URLSearchParams(o.form).toString() : o.body !== undefined ? JSON.stringify(o.body) : undefined;
@@ -99,7 +101,8 @@ export function requisicaoItau(
       if (claro) console.error("[itau] conexão", host, err?.message);
       reject(claro ? new Error(claro.replace("(Sandbox ou Produção)", "").replace(/\s+/g, " ")) : err);
     });
-    req.setTimeout(LIMITE_RESPOSTA_ITAU_MS, () => req.destroy(new Error(`O Itaú não respondeu em ${LIMITE_RESPOSTA_ITAU_MS / 1000} s.`)));
+    const limite = o.limiteMs ?? LIMITE_RESPOSTA_ITAU_MS;
+    req.setTimeout(limite, () => req.destroy(new Error(`O Itaú não respondeu em ${limite / 1000} s.`)));
     if (payload) req.write(payload);
     req.end();
   });
@@ -167,26 +170,51 @@ export async function testarConexaoItau(empresaId: string): Promise<{ ok: boolea
 
 function esquecerTokenDe(cfg: ConfigItau) { tokens.delete(`${cfg.integracaoId}:${cfg.clientId}`); }
 
+/** Os dois avisos do mesmo pagamento: a baixa operacional chega antes, a efetiva na liquidação */
+export const TIPOS_AVISO_ITAU = ["BAIXA_EFETIVA", "BAIXA_OPERACIONAL"] as const;
+export type TipoAvisoItau = (typeof TIPOS_AVISO_ITAU)[number];
+const CAMINHO_AVISO = "/boletos/v3/notificacoes_boletos";
+
 /**
- * Registra no Itaú o aviso de pagamento (webhook v3) do beneficiário: a URL do aviso, a do nosso OAuth2 e a
- * credencial que o Itaú usa para pegar o token com a gente. Baixa efetiva e operacional.
+ * Os tipos de aviso que o Itaú já tem cadastrados para este endereço e beneficiário (vazio = nenhum). Consultado antes
+ * de cadastrar, para o mesmo pagamento não avisar em dobro. Sem resposta clara, dá erro: nada é cadastrado às cegas.
  */
-export async function registrarAvisoItau(cfg: ConfigItau, o: { urlAviso: string; urlOauth: string; clientIdAviso: string; segredoAviso: string }) {
+export async function tiposDoAvisoNoItau(cfg: ConfigItau, urlAviso: string): Promise<Set<TipoAvisoItau>> {
   const token = await tokenItau(cfg);
-  const r = await requisicaoItau(cfg, HOSTS_ITAU.aviso, "/boletos/v3/notificacoes_boletos", {
-    method: "POST", token,
-    body: {
-      data: {
-        id_beneficiario: cfg.idBeneficiario,
-        webhook_url: o.urlAviso,
-        webhook_client_id: o.clientIdAviso,
-        webhook_client_secret: o.segredoAviso,
-        webhook_oauth_url: o.urlOauth,
-        valor_minimo: 0.01,
-        tipos_notificacoes: ["BAIXA_EFETIVA", "BAIXA_OPERACIONAL"],
-      },
-    },
-  });
+  const mesma = (u: unknown) => String(u ?? "").trim().replace(/\/+$/, "").toLowerCase();
+  const tem = new Set<TipoAvisoItau>();
+  for (const tipo of TIPOS_AVISO_ITAU) {
+    const q = new URLSearchParams({ id_beneficiario: cfg.idBeneficiario, tipo_notificacao: tipo });
+    const r = await requisicaoItau(cfg, HOSTS_ITAU.aviso, `${CAMINHO_AVISO}?${q}`, { token });
+    if (r.status === 404 || r.status === 204) continue;
+    if (r.status !== 200) throw new Error(`O Itaú não mostrou os avisos já cadastrados (${r.status}).`);
+    for (const n of [r.json?.data ?? r.json].flat()) {
+      if (mesma(n?.webhook_url) !== mesma(urlAviso)) continue;
+      const tipos = [n.tipo_notificacao, n.tipos_notificacoes].flat().filter(Boolean);
+      for (const t of TIPOS_AVISO_ITAU) if (tipos.length ? tipos.includes(t) : t === tipo) tem.add(t);
+    }
+  }
+  return tem;
+}
+
+/**
+ * Cadastra no Itaú o aviso de pagamento (POST notificacoes_boletos). `data` vai como LISTA (PDF Webhook de Cobrança);
+ * a coleção Postman mostra objeto: só se o banco recusar o formato (400 ou 422), uma tentativa como objeto.
+ */
+export async function registrarAvisoItau(cfg: ConfigItau, o: { urlAviso: string; urlOauth: string; clientIdAviso: string; segredoAviso: string; tipos: TipoAvisoItau[] }) {
+  const token = await tokenItau(cfg);
+  const dados = {
+    id_beneficiario: cfg.idBeneficiario,
+    webhook_url: o.urlAviso,
+    webhook_client_id: o.clientIdAviso,
+    webhook_client_secret: o.segredoAviso,
+    webhook_oauth_url: o.urlOauth,
+    valor_minimo: 0.01,
+    tipos_notificacoes: o.tipos,
+  };
+  const enviar = (data: unknown) => requisicaoItau(cfg, HOSTS_ITAU.aviso, CAMINHO_AVISO, { method: "POST", token, body: { data } });
+  let r = await enviar([dados]);
+  if (r.status === 400 || r.status === 422) r = await enviar(dados);
   // A resposta repete o segredo: nunca vai para o log
   if (r.status !== 200 && r.status !== 201 && r.status !== 204) throw new Error(`O Itaú não registrou o aviso de pagamento (${r.status}).`);
 }
@@ -194,6 +222,7 @@ export async function registrarAvisoItau(cfg: ConfigItau, o: { urlAviso: string;
 /**
  * O pedido do certificado da aplicação (1ª vez, guia do Itaú): o .csr vai em texto com o token temporário (vale 7
  * dias) e a resposta traz o Client Secret na primeira linha e o certificado (1 ano) depois. Nada disso vai para o log.
+ * Certificado sem o Client Secret não se perde: volta com clientSecret null, e a gaveta diz o que falta.
  */
 export async function solicitarCertificadoItau(
   tokenTemporario: string, clientId: string, csrPem: string, atual?: { certificado: string; chavePrivada: string } | null,
@@ -201,20 +230,20 @@ export async function solicitarCertificadoItau(
   // Certificado em dia do mesmo Client ID: é renovação, com endereço próprio na coleção do Itaú e o certificado atual na
   // conexão. Se o banco não aceitar por ali, o mesmo token segue pelo pedido novo (recusado, ele não foi gasto)
   const pedir = (caminho: string, cfg: Parameters<typeof requisicaoItau>[0]) =>
-    requisicaoItau(cfg, HOSTS_ITAU.token, `/seguranca/v1/certificado/${caminho}`, { method: "POST", token: tokenTemporario, texto: csrPem });
+    requisicaoItau(cfg, HOSTS_ITAU.token, `/seguranca/v1/certificado/${caminho}`, { method: "POST", token: tokenTemporario, texto: csrPem, limiteMs: LIMITE_CERTIFICADO_MS })
+      .catch((e: unknown) => { throw new Error(`${(e as Error)?.message || "O Itaú não respondeu."} ${MESMO_TOKEN}`); });
   let r = atual ? await pedir("renovacao", { clientId, ...atual }) : null;
-  const renovou = r?.status === 200 || r?.status === 201;
   // Sem resposta clara (5xx) o certificado pode ter saído: não pede outro por cima
   if (!r || (r.status >= 400 && r.status < 500)) r = await pedir("solicitacao", { clientId });
-  if (r.status === 401 || r.status === 403) throw new Error("O Itaú recusou o token temporário: ele vale 7 dias e só uma vez. Peça um novo ao gerente.");
+  if (r.status === 401 || r.status === 403) throw new Error("O Itaú recusou o token temporário: ele vale 7 dias, uma vez só, e com o Client ID do mesmo e-mail. Confira os dois; se estiverem certos, peça outro token ao gerente.");
+  if (r.status >= 500) throw new Error(`O Itaú não emitiu o certificado (${r.status}): ${textoErroItau(r.json)}. ${MESMO_TOKEN}`);
   if (r.status !== 200 && r.status !== 201) throw new Error(`O Itaú não emitiu o certificado (${r.status}): ${textoErroItau(r.json)}`);
-  const lida = lerRespostaDoCertificado(r.json);
-  // A renovação pode trazer só o certificado: o Client Secret de antes continua valendo
-  if (!lida.clientSecret && !renovou) throw new Error(SEM_CERTIFICADO);
-  return lida;
+  return lerRespostaDoCertificado(r.json);
 }
 
-const SEM_CERTIFICADO = "A resposta do Itaú não trouxe o certificado e o Client Secret: tente de novo com um token novo.";
+/** Sem resposta clara, ninguém sabe se o token foi usado: uma nova tentativa com ele não custa nada */
+const MESMO_TOKEN = "Repita com o mesmo token. Se for recusado, ele já foi usado: peça outro ao gerente.";
+const SEM_CERTIFICADO = "A resposta do Itaú não trouxe o certificado. Peça outro token ao gerente e tente de novo.";
 /** Todos os textos da resposta, com o nome do campo (a resposta pode vir em texto ou em JSON) */
 function textosDaResposta(v: unknown, campo = ""): { campo: string; texto: string }[] {
   if (typeof v === "string") return [{ campo, texto: v }];

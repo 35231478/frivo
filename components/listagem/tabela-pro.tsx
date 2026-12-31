@@ -243,13 +243,14 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServi
   const antigaRef = useRef(antiga);
   antigaRef.current = antiga;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendente = useRef<PreferenciaTabela | null>(null);
 
   const gravarLocal = useCallback((p: PreferenciaTabela) => {
     try { localStorage.setItem(local, JSON.stringify(p)); } catch { /* navegador sem storage: segue sem reserva */ }
   }, [local]);
   const enviar = useCallback((p: PreferenciaTabela) => {
     if (!noServidor) return;
-    fetch(`/api/preferencias/${chave}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) }).catch(() => {});
+    fetch(`/api/preferencias/${chave}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p), keepalive: true }).catch(() => {});
   }, [chave, noServidor]);
 
   useEffect(() => {
@@ -299,9 +300,21 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServi
   const gravar = useCallback((p: PreferenciaTabela) => {
     setPref(p); gravarLocal(p);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { timer.current = null; enviar(p); }, 600);
+    pendente.current = p;
+    timer.current = setTimeout(() => { timer.current = null; pendente.current = null; enviar(p); }, 600);
   }, [gravarLocal, enviar]);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // Saiu da tela (ou fechou a aba) antes da espera: grava na hora, senão a escolha se perde e a lista volta como era
+  useEffect(() => {
+    const descarregar = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      const p = pendente.current;
+      pendente.current = null;
+      if (p) enviar(p);
+    };
+    window.addEventListener("pagehide", descarregar);
+    return () => { window.removeEventListener("pagehide", descarregar); descarregar(); };
+  }, [enviar]);
 
   return { pref, gravar };
 }
@@ -927,10 +940,12 @@ function useRolagemHorizontal(minWidth: number) {
 
     const posicionar = () => {
       quadro = 0;
-      const transborda = rolagem.scrollWidth > rolagem.clientWidth + 1;
-      setMedida((m) => (m.transborda === transborda && m.larguraVisivel === rolagem.clientWidth ? m : { larguraVisivel: rolagem.clientWidth, transborda }));
-      conteudo.style.width = `${rolagem.scrollWidth}px`;
-      if (!transborda) { barra.style.transform = ""; return; }
+      // Lê tudo antes de escrever: medir de novo depois de mudar um estilo faz o navegador arrumar a lista inteira outra vez
+      const larguraVisivel = rolagem.clientWidth, larguraTotal = `${rolagem.scrollWidth}px`;
+      const transborda = rolagem.scrollWidth > larguraVisivel + 1;
+      setMedida((m) => (m.transborda === transborda && m.larguraVisivel === larguraVisivel ? m : { larguraVisivel, transborda }));
+      if (conteudo.style.width !== larguraTotal) conteudo.style.width = larguraTotal;
+      if (!transborda) { if (barra.style.transform) barra.style.transform = ""; return; }
       // Sem o deslocamento atual: o lugar dela de verdade, logo abaixo da tabela
       barra.style.transform = "";
       const r = barra.getBoundingClientRect();

@@ -8,6 +8,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PedidoTela } from "@/lib/compras/pedido";
 import { chaveHojeBR } from "@/lib/fuso";
+import { PermissoesProvider } from "@/components/providers/permissoes-provider";
+import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
 import { escolherNaBusca } from "../util/busca-select";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -16,8 +18,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (u: string) => rota.push.push(u), refresh: () => {}, replace: () => {}, back: () => {} }),
   usePathname: () => "/compras/pedidos/novo", useSearchParams: () => new URLSearchParams(),
 }));
-const avisos = vi.hoisted(() => ({ toasts: [] as string[] }));
-vi.mock("@/components/ui/avisos", () => ({ toast: (m: string) => { avisos.toasts.push(m); }, confirmar: async () => true }));
+const avisos = vi.hoisted(() => ({ toasts: [] as string[], perguntas: [] as any[] }));
+vi.mock("@/components/ui/avisos", () => ({ toast: (m: string) => { avisos.toasts.push(m); }, confirmar: async (p: unknown) => { avisos.perguntas.push(p); return true; } }));
 
 let root: Root, caixa: HTMLDivElement;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
@@ -40,12 +42,13 @@ beforeEach(() => {
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { quem = { role: "ADMIN" }; act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+let quem: { role: string; permissoes?: Permissoes } = { role: "ADMIN" };
 async function renderizar(el: React.ReactElement) {
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root.render(el); }); await esperar();
+  await act(async () => { root.render(createElement(PermissoesProvider, { ...quem, children: el })); }); await esperar();
 }
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T | null;
 const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
@@ -75,6 +78,14 @@ async function preencher() {
 }
 
 describe("Nova compra", () => {
+  it("sem acesso às contas financeiras (Almoxarife), a Conta de pagamento some, nada é pedido e a compra segue na padrão", async () => {
+    quem = { role: "OPERADOR", permissoes: montarPermissoes({ compras: ["visualizar", "gerenciar", "lancarNotas"], estoque: ["visualizar", "gerenciar"] }) };
+    await abrir();
+    expect(texto($("[data-pagamento-compra]"))).toContain("Forma de pagamento");
+    expect(texto($("[data-pagamento-compra]"))).not.toMatch(/Conta de pagamento|Sem permissão/);
+    expect(chamadas.some((c) => c.url.includes("contas-bancarias"))).toBe(false);
+  });
+
   it("a ordem do Conta Azul e as opções do Tipo de movimento", async () => {
     await abrir();
     expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes", "itens", "total", "pagamento", "documento-fiscal", "outras"]);
@@ -239,6 +250,68 @@ describe("Detalhe e Receber", () => {
     await clicar($("[data-salvar-pedido]"));
     const put = chamadas.find((c) => c.metodo === "PUT")!;
     expect(put.corpo).toMatchObject({ versao: "v1", movimento: "PEDIDO", codigoReferencia: "REF-1", formaPagamento: "PIX", parcelas: PEDIDO.compra!.parcelas, itens: [{ id: "i1" }] });
+  });
+
+  it("compra com nota: o que veio dela fica à vista e travado; categoria, código e observação se editam (633)", async () => {
+    const contas = [{ id: "cp1", numero: "CP-0010", vencimento: "2026-11-10", valor: 118, situacao: "A pagar" }];
+    const daNotaLancada = { categoria: { id: "catD", nome: "Materiais" }, centroCusto: null, contas };
+    const comNota = { ...PEDIDO, status: "CONCLUIDO", podeEditar: false, itens: [{ ...PEDIDO.itens[0], recebido: 4, valorPago: 27 }], notas: [{ notaId: "n1", numero: "20/1", emitente: "Frigelar", dataEmissao: "2026-10-28T12:00:00Z", automatico: false, itens: [] }],
+      compra: { ...PEDIDO.compra!, movimento: "COMPRA", categoria: null, pelaNota: true, resumo: { totalItens: 108, custos: PEDIDO.compra!.custos, daNota: 10, total: 118 } } };
+    await abrir({ pedido: comNota, daNotaLancada });
+    expect($("[data-aviso-compra-com-nota]")).toBeTruthy();
+    for (const s of ["[data-tipo-movimento]", "[data-campo='quantidade']", "[data-campo='valorEstimado']", "[data-campo='descricao']", "input[aria-label='Data da compra']"]) expect($(s)!.matches(":disabled, fieldset:disabled *"), s).toBe(true);
+    expect($("[data-itens-travados]")).toBeTruthy();
+    for (const s of ["[data-adicionar-item]", "[data-excluir-item]", "[data-custo]", "[data-bloco='pagamento']", "[data-vincular-nota]"]) expect($(s), s).toBeNull();
+    expect($("[data-total-compra]")!.dataset.totalCompra).toBe("118");
+    expect(texto($("[data-outros-da-nota]"))).toBe("Impostos, frete e desconto da nota+ R$ 10,00");
+    expect(texto($("[data-conta-da-nota='cp1']"))).toBe("CP-0010 · vence 10/11/2026 · A pagarR$ 118,00");
+    await digitar($("[data-codigo-referencia]"), "INT-9");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ versao: "v1", movimento: "COMPRA", codigoReferencia: "INT-9", categoriaId: "catD", itens: [{ id: "i1", quantidade: 4, valorEstimado: 25 }] });
+  });
+
+  it("Editar na nota sem pedido: a compra nasce ligada à nota, com o que veio dela travado (633)", async () => {
+    const notaFixa = { id: "n9", numero: "88", serie: "1", dataEmissao: "2026-10-20", valorTotal: 60, fornecedorId: "f1", itens: [{ produtoId: "p1", descricao: "Filtro secador", quantidade: 2, unidade: "un", valorUnitario: 30 }] };
+    await abrir({ notaFixa, daNotaLancada: { categoria: { id: "catD", nome: "Materiais" }, centroCusto: null, contas: [] } });
+    expect($("[data-soltar-nota]")).toBeNull();
+    expect($("[data-outros-da-nota]")).toBeNull();
+    await digitar($("[data-codigo-referencia]"), "AV-1");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ movimento: "COMPRA", notaCompraId: "n9", classificarContas: true, fornecedorId: "f1", dataCompra: "2026-10-20", categoriaId: "catD", codigoReferencia: "AV-1", itens: [{ produtoId: "p1", quantidade: 2, valorEstimado: 30 }] });
+  });
+
+  it("o tipo travado mostra o motivo ao lado do campo (636)", async () => {
+    const motivo = "Mercadoria já recebida: o tipo não muda. Para voltar atrás, use Devolver ou Excluir.";
+    await abrir({ pedido: { ...PEDIDO, compra: { ...PEDIDO.compra!, travaMovimento: motivo } } });
+    expect($<HTMLSelectElement>("[data-tipo-movimento]")!.disabled).toBe(true);
+    expect(texto(document.body)).toContain(motivo);
+  });
+
+  it("compra cancelada: trocar o tipo reabre a compra inteira; sem trocar, não salva (636)", async () => {
+    await abrir({ pedido: { ...PEDIDO, status: "CANCELADO", podeEditar: false, compra: { ...PEDIDO.compra!, movimento: "CANCELADA", soTipo: true, travaMovimento: null } } });
+    expect($("[data-motivo-cancelamento]")).toBeNull();
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes"]);
+    await clicar($("[data-salvar-pedido]"));
+    expect(texto(document.body)).toContain("Escolha outro tipo de movimento.");
+    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    await selecionar($("[data-tipo-movimento]"), "COTACAO");
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toContain("itens");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ movimento: "COTACAO", versao: "v1" });
+  });
+
+  it("compra já lançada: Vincular nota traz também a por lançar, e a pergunta diz o que sai e a diferença (641)", async () => {
+    const { VincularNota } = await import("@/components/compras/vincular-nota");
+    respostas["GET /api/pedidos-compra/pc1/notas-disponiveis"] = { status: 200, corpo: [{ id: "nA", numero: "40", serie: "1", dataEmissao: "2026-12-01", valorTotal: 120, sozinha: false }, { id: "nB", numero: "41", serie: "1", dataEmissao: "2026-12-01", valorTotal: 90, sozinha: true }] };
+    respostas["POST /api/compras/notas/nB/vinculos"] = { status: 201, corpo: { criados: 1 } };
+    await renderizar(createElement(VincularNota, { pedidoId: "pc1", valorCompra: 120 } as any));
+    await clicar($("[data-vincular-nota]"));
+    expect(texto($("[data-nota-disponivel='nA']"))).toContain("Por lançar");
+    expect(texto($("[data-nota-disponivel='nB']"))).toContain("Lançada");
+    await clicar($("[data-nota-disponivel='nB'] button"));
+    const pergunta = avisos.perguntas.at(-1);
+    expect([pergunta.titulo, pergunta.mensagem.replace(/\s+/g, " ")]).toEqual(["Vincular a NF 41?", "Esta nota já foi lançada sozinha: a entrada no estoque e as contas em aberto dela saem. Ficam as da compra. A nota é de R$ 90,00 e a compra, de R$ 120,00."]);
+    expect(chamadas).toContainEqual(expect.objectContaining({ metodo: "POST", url: "/api/compras/notas/nB/vinculos", corpo: { pedidoId: "pc1" } }));
   });
 
   it("Receber já traz o combinado e manda data, categoria, forma e as parcelas; em parte, as parcelas se ajustam", async () => {

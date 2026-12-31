@@ -13,8 +13,10 @@ import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { isoParaBr } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
 import { CamposAgendamento } from "@/components/os/campos-agendamento";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, msgSemExecutor, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { LinhaDoContrato, useEquipeDoContrato } from "@/components/os/equipe-do-contrato";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, msgSemExecutor, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { AvisoConflito } from "@/components/os/nova/aviso-conflito";
+import { QuemEstaLivre } from "@/components/os/nova/quem-esta-livre";
 import { lerDuracao } from "@/lib/os/nova-os";
 import { deLocalBR } from "@/lib/fuso";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
@@ -30,6 +32,8 @@ export interface DadosDoAceite {
   id: string; numero: string; cliente: string; unidadeId: string | null; unidade: string | null;
   descricao: string; descricaoOriginal: string; observacoes: string | null; prioridade: string;
   urgenciaCliente: string | null; tipoProblema: string | null; tipoOsSugeridoId: string | null;
+  /** false: o tipo já estava na OS, e não veio do tipo do problema */
+  tipoOsDoProblema?: boolean;
   equipamentoId: string | null; equipamentos: { id: string; nome: string }[];
   /** null: módulo Contratos desligado (Loja de Módulos) — o campo nem aparece */
   contrato: RegraContratoTela | null;
@@ -92,6 +96,9 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
       .catch(() => { if (vivo) setFalhaCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [id, tentativa]);
+
+  // Como na Nova OS (30/12): a Equipe da preventiva do contrato já vem nos tipos de OS que a usam
+  const doContrato = useEquipeDoContrato({ contratoId, tipoOsId, opcoes, valor: execucao, aplicar: (v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); } });
 
   // Como na Nova OS (24/12): o dia já vem hoje, na hora padrão da empresa; se ela passou, a próxima meia hora
   useEffect(() => {
@@ -177,7 +184,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
                 {tiposOs.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </Select>
             </FormField>
-            {sugerido && dados.tipoProblema && (
+            {sugerido && dados.tipoProblema && dados.tipoOsDoProblema !== false && (
               <p className="mt-1 text-xs text-ink-muted" data-tipo-os-sugerido>Sugerido por “{dados.tipoProblema}”: {sugerido.nome}</p>
             )}
           </div>
@@ -190,9 +197,13 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
         />
 
         <FormField label="Quem executa" name="execucao" required>
-          <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor}
+          <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor} doContrato={doContrato.doContrato}
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} />
+          <LinhaDoContrato texto={doContrato.texto} />
         </FormField>
+        <QuemEstaLivre quando={quandoISO} tipoOsId={tipoOsId} unidadeId={dados.unidadeId ?? ""} duracaoMin={duracaoMin} escolhido={temExecutor(execucao)}
+          urgente={prioridade === "URGENTE" || !!dados.urgenciaCliente?.startsWith("Urgente")} onAgora={(iso) => { setAgendaMexida(true); setDia(chaveDiaBR(new Date(iso))); setHora(horaBR(iso)); }}
+          onEscolher={(tecnicoId) => { const v = aplicarExecutor({ tipo: "tecnico", id: tecnicoId }, opcoes, tipoOsId); if (v) { setExecucao(v); setFaltaExecutor(false); } }} />
         <AvisoConflito quando={quandoISO} tecnicoIds={execucao.tecnicoIds} duracaoMin={duracaoMin} />
 
         <FormField label="Duração estimada (minutos)" name="duracaoMin" valor={duracaoMin}>

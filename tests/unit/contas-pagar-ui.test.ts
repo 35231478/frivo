@@ -252,14 +252,14 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // primeira ocorrência de uma regra (a que já é de uma regra mostra "ver-recorrencia" no lugar)
     // P6: a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento), depois os do Frivo
     // P7: "Marcar como agendado" logo depois do Editar, como no Conta Azul
-    expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "clonar-lancamento", "historico", "tornar-recorrente", "cancelar"]);
+    expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "clonar-lancamento", "historico", "tornar-recorrente", "cancelar", "excluir"]);
     // Quitada: não paga, mas edita (categoria, competência e centro de custo mudam sem estorno). "Tornar recorrente" continua, e de propósito — "esta despesa
     // que acabei de pagar se repete todo mês" é o caso comum, e virar regra não mexe em um centavo
     // da conta paga (ela mantém número, pagamentos e histórico e vira a primeira ocorrência).
     // (leva 4 de cadastros) Quitada também não CANCELA: o dinheiro já saiu, e cancelar sumiria com a
     // saída do caixa. Antes o menu oferecia "Cancelar" e a rota aceitava; agora os dois recusam.
     // D10 (decisões 05/12): a quitada tem pagamento, então oferece "Estornar pagamento" (mesma permissão de pagar)
-    expect(await itens("cp3")).toEqual(["editar", "detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "cancelar"]);
+    expect(await itens("cp3")).toEqual(["editar", "detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "cancelar", "excluir"]);
     // CE-06: na quitada, o Cancelar fica desligado, com o motivo; o Editar abre
     await clicar($("[data-linha-conta=cp3] [data-acao=menu]"));
     expect($("[data-menu-acoes] [data-item=cancelar]")!.getAttribute("title")).toMatch(/[Ee]storn/);

@@ -92,7 +92,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
     acoes: {
       inativar: {
         rotulo: "Cancelar", feito: "canceladas", permissao: [["ordens", "excluir"]], perigo: true, comMotivo: true,
-        impacto: "As OS viram CANCELADAS e saem da lista padrão (histórico, atividades e anexos ficam guardados). OS que já entraram no financeiro (medição) não são canceladas e aparecem no resultado com o motivo.",
+        impacto: "As OS viram CANCELADAS e saem da lista padrão (histórico, atividades e anexos ficam guardados). OS que já entraram no financeiro (fatura) não são canceladas e aparecem no resultado com o motivo.",
       },
     },
   },

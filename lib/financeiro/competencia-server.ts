@@ -142,7 +142,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
     folhaOculta(empresaId, opts.semFolha, db),
   ]);
 
-  // As parcelas que valem de cada lançamento parcelado: o Excluir da linha "3x" cancela todas, não só a primeira
+  // As parcelas que valem de cada lançamento parcelado: o Editar em lote da linha "3x" vale para todas, não só a primeira
   const lancamentos = pagar.filter((d) => d.lancamentoId === d.id && (d.parcelaTotal ?? 0) > 1).map((d) => d.id);
   const parcelasDe = new Map<string, ParcelaDaLinha[]>();
   if (lancamentos.length) {

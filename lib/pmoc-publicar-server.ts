@@ -2,6 +2,8 @@
  * PMOC do zero (servidor): publicar os planos do contrato sem abrir um por um. As travas são as de sempre (RT, registro,
  * ART, equipamento e um plano vigente por equipamento): o plano que não passa fica em rascunho, com o motivo.
  */
+import type { AvisoSemUso } from "@/lib/arts/sem-uso";
+import { avisosAoPublicar } from "@/lib/arts/sem-uso-server";
 import type { Session } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { cobertoPeloPlano, contarCobertos, dataISO, pendenciasPublicacao } from "@/lib/pmoc";
@@ -56,7 +58,7 @@ export async function completarArtPeloContrato(empresaId: string, id: string): P
 }
 
 /** Publica um rascunho como está gravado e gera as OS do cronograma. Já publicado: responde igual, sem repetir nada */
-export async function publicarPlano(session: Session, id: string): Promise<{ osGeradas: number; jaPublicado: boolean; avisos: string[] }> {
+export async function publicarPlano(session: Session, id: string): Promise<{ osGeradas: number; jaPublicado: boolean; avisos: string[]; artsSemUso: AvisoSemUso[] }> {
   const empresaId = session.user!.empresaId, usuarioId = session.user!.id;
   const p = await prisma.pmoc.findFirst({
     where: { id, empresaId },
@@ -65,7 +67,7 @@ export async function publicarPlano(session: Session, id: string): Promise<{ osG
   });
   if (!p) throw new ErroPublicar("PMOC não encontrado. Atualize a página.", 404);
   if (!p.ativo) throw new ErroPublicar("PMOC inativo: reative antes de publicar.", 409);
-  if (p.status === "PUBLICADO") return { osGeradas: 0, jaPublicado: true, avisos: [] };
+  if (p.status === "PUBLICADO") return { osGeradas: 0, jaPublicado: true, avisos: [], artsSemUso: [] };
   const faltam = pendenciasPublicacao(p, contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId));
   if (faltam.length) throw new ErroPublicar(`Falta: ${faltam.join(", ")}.`, 422);
   const vigencia = { dataInicio: p.dataInicio, dataExpiracao: p.dataExpiracao };
@@ -77,5 +79,5 @@ export async function publicarPlano(session: Session, id: string): Promise<{ osG
   const gerado = await gerarAoSalvar(id, atorDoCronograma(session));
   const avisos = await outrosPlanosNoLocal(empresaId, id, p.unidadeId, vigencia);
   if (avisos.length && mudou) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Publicado com outro plano vigente no mesmo local", detalhes: avisos.join(" ") });
-  return { osGeradas: gerado?.criadas.length ?? 0, jaPublicado: !mudou, avisos };
+  return { osGeradas: gerado?.criadas.length ?? 0, jaPublicado: !mudou, avisos, artsSemUso: await avisosAoPublicar(empresaId, id) };
 }

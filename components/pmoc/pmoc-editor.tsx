@@ -4,11 +4,13 @@ import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { comManter } from "@/lib/cadastros/manter";
 import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
 import { AbrirArt } from "@/components/arts/abrir-art";
+import { AvisoArtSemUso } from "@/components/arts/aviso-sem-uso";
+import type { AvisoSemUso } from "@/lib/arts/sem-uso";
 import { CampoArt } from "@/components/arts/campo-art";
 import { arquivoNoPlano, textoDias } from "@/lib/arts/art";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Activity, FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
@@ -34,6 +36,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { SelectCadastroRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE, type OpcaoRt } from "@/components/cadastro-rapido/definicoes";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { nomeDaEquipePreventiva, textoDoContrato, type ComEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 import { CaixaOsFuturas, textoLevarExecutor, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -82,7 +85,7 @@ export interface PmocDados {
   /** PMOC B-1: quem executa as OS do cronograma (técnico OU equipe) e o contrato ligado (todos opcionais) */
   tecnicoPadraoId?: string | null; equipePadraoId?: string | null; contratoId?: string | null;
   tecnicoPadrao?: { id: string; nome: string } | null; equipePadrao?: { id: string; nome: string } | null;
-  contrato?: { id: string; numero: string; status?: string } | null;
+  contrato?: ({ id: string; numero: string; status?: string } & ComEquipePreventiva) | null;
 }
 
 type Aba = "acompanhamento" | "identificacao" | "equipamentos" | "ambientes" | "cronograma" | "ocorrencias" | "historico";
@@ -143,6 +146,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const router = useRouter();
   const telaCheia = useTelaCheia();
   const { pode } = usePermissoes();
+  const [artsSemUso, setArtsSemUso] = useState<AvisoSemUso[]>([]);
   const temContratos = useModulos().tem("contratos");
   const novo = !inicial;
   const textoProprio = !!config?.textoPadrao?.trim();
@@ -237,11 +241,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     }).catch(() => {});
   }, []);
   // PMOC B-1: os contratos do cliente (o vínculo é opcional) e quem pode executar as OS
-  const [contratos, setContratos] = useState<{ id: string; numero: string; status: string }[]>(inicial?.contrato ? [{ ...inicial.contrato, status: "" }] : []);
+  const [contratos, setContratos] = useState<{ id: string; numero: string; status: string; equipe?: string | null }[]>(inicial?.contrato ? [{ id: inicial.contrato.id, numero: inicial.contrato.numero, status: "", equipe: nomeDaEquipePreventiva(inicial.contrato) }] : []);
   useEffect(() => {
     if (!form.clienteId || !temContratos) { setContratos([]); return; }
     fetch(`/api/contratos?clienteId=${form.clienteId}`).then((r) => (r.ok ? r.json() : [])).then((l) => {
-      if (Array.isArray(l)) setContratos(l.map((c: { id: string; numero: string; status: string }) => ({ id: c.id, numero: c.numero, status: c.status })));
+      if (Array.isArray(l)) setContratos(l.map((c: { id: string; numero: string; status: string; equipe?: string | null }) => ({ id: c.id, numero: c.numero, status: c.status, equipe: c.equipe ?? null })));
     }).catch(() => {});
   }, [form.clienteId, temContratos]);
   // Item 2 (PMOC 12/2026): o plano ligado a um contrato herda o RT e a ART dele (editáveis) — no plano novo que vem do
@@ -271,6 +275,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     if (novo && daObra?.contratoId) void herdarDoContrato(daObra.contratoId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Em branco, o plano mostra a Equipe da preventiva do contrato, sem copiar o valor (lib/pmoc-executor)
+  const equipeDoContrato = contratos.find((c) => c.id === form.contratoId)?.equipe;
   const opcoesExecutor = useOpcoesExecutor(null, !somenteLeitura);
   const executorAtual = inicial?.tecnicoPadrao ? { valor: `t:${inicial.tecnicoPadrao.id}`, nome: inicial.tecnicoPadrao.nome }
     : inicial?.equipePadrao ? { valor: `e:${inicial.equipePadrao.id}`, nome: rotuloEquipe(inicial.equipePadrao.nome) } : null;
@@ -383,6 +389,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       toast((statusDesejado === "PUBLICADO" ? "PMOC publicado." : statusDesejado === "RASCUNHO" ? "PMOC voltou para Rascunho." : "Alterações salvas.") + sufixo);
       // B3: outro plano vigente no mesmo local é permitido, mas avisa
       for (const a of (d.avisos ?? []) as string[]) toast(a, "info");
+      // 30/12: a ART anterior que ficou sem plano nenhum: a faixa pergunta, nada é encerrado sozinho
+      if (Array.isArray(d.artsSemUso) && d.artsSemUso.length) setArtsSemUso(d.artsSemUso);
       // B2: o que deixou OS futuras sobrando: voltou para rascunho, ou a vigência ficou mais curta
       if (antes.status === "PUBLICADO" && status === "RASCUNHO") setFuturas({ contexto: "rascunho" });
       else if (status === "PUBLICADO" && form.dataExpiracao < antes.dataExpiracao) setFuturas({ contexto: "encurtado", apos: form.dataExpiracao });
@@ -535,6 +543,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           )}
         </div>
       )}
+      <AvisoArtSemUso avisos={artsSemUso} podeEditar={pode("clientes", "editar")} aoMudar={() => router.refresh()} />
       {/* A ART vencida (ou perto de vencer) do plano em vigor: o documento e o relatório do mês saem com o número dela */}
       {pmoc?.status === "PUBLICADO" && pmoc.ativo && avisoArt && pmoc.artId === avisoArt.artId && (
         <div data-aviso-art={avisoArt.situacao} role="status"
@@ -702,7 +711,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
                 dica="As OS do cronograma são criadas com este técnico ou equipe. Cada item pode ter outro. Ao trocar, a tela pergunta se as OS futuras mudam.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
-                  opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
+                  opcoes={opcoesExecutor} vazio={equipeDoContrato ? textoDoContrato(equipeDoContrato) : "Ninguém (atribuir na OS)"} disabled={somenteLeitura} atual={executorAtual} />
                 <CaixaOsFuturas id="executor-plano" n={nFuturasExecutor} marcado={levarExecutor} onChange={setLevarExecutor} texto={textoLevarExecutor}
                   detalhe="Só as que estão com o executor anterior ou sem ninguém." />
               </FormField>
@@ -786,7 +795,6 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   // Cadastrar equipamento pede Equipamentos › Criar (sem ela a página nova volta para a lista)
   const podeCriarEquipamento = usePermissoes().pode("equipamentos", "criar");
   // O cadastro de equipamento aberto daqui volta para este plano (?de=)
-  const caminho = usePathname();
   const [disponiveis, setDisponiveis] = useState<EquipamentoPmoc[] | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -931,7 +939,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           ) : semBusca.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">
               <Info className="w-4 h-4" /> {daUnidade.length === 0 && (disponiveis.length === 0 || !outrasUnidades)
-                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link prefetch={false} href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
+                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link prefetch={false} href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&pmocId=${pmoc.id}&de=${encodeURIComponent(`/pmoc/${pmoc.id}?aba=equipamentos`)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
                 : "Nenhum outro equipamento disponível."}
             </p>
           ) : (

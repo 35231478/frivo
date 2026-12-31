@@ -21,11 +21,12 @@ import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/fatur
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { detalheDaRenegociacao } from "@/lib/financeiro/renegociacao-server";
+import { baixaConciliadaDaConta } from "@/lib/financeiro/conciliacao-guarda";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
 import { formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
-import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { contaSugeridaNaBaixa } from "@/lib/financeiro/conta-padrao";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { contaDeFatura } from "@/lib/financeiro-status";
@@ -241,6 +242,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       contaBancaria: r.contaBancaria?.nome ?? null, usuario: r.usuario?.nome ?? null,
       estornadoEm: r.estornadoEm, motivoEstorno: r.motivoEstorno, estornadoPor: r.estornadoPor?.nome ?? null,
     })),
+    /** O recebimento conciliado com o extrato do banco: o Editar só muda a descrição e os anexos */
+    baixaConciliadaId: await baixaConciliadaDaConta(prisma, empresaId, "receber", c.id),
     // Baixa total antiga (de antes do histórico): estornável como um recebimento só
     baixaAntiga: temBaixaAntiga(conta) && !conta.recebimentos.some((r) => !r.estornadoEm),
     // Perda: quanto, quando, por quê e quem marcou
@@ -310,7 +313,7 @@ export async function contextoDasAcoes(empresaId: string) {
   const [integracao, empresa, contaPadraoId, emailAtivo] = await Promise.all([
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
-    contaPadraoDaEmpresa(empresaId),
+    contaSugeridaNaBaixa(empresaId),
     // O "Enviar" da cobrança por e-mail (prova 22/12): só com o e-mail da empresa configurado
     emailDaEmpresaPronto(empresaId),
   ]);

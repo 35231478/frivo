@@ -38,7 +38,7 @@ vi.mock("@/lib/prisma", () => {
     switch (m) {
       case "orcamento": return { ...r, contratoGerado: r.contratoGerado ?? null, ordensServico: [], medicaoItens: [], contasReceber: [], pedidosCompra: [] };
       case "veiculo": return { ...r, responsavel: null, equipe: null, colaboradoresPadrao: [], _count: { checklists: 0, manutencoes: 0 } };
-      case "tecnico": return { ...r, equipesLideradas: [], equipesMembro: [], veiculosResponsavel: [], contratosRecorrencia: [], contratosResponsavel: [], clientesResponsavel: [], atividadesOs: [], cargo: null };
+      case "tecnico": return { ...r, equipesLideradas: [], equipesMembro: [], veiculosResponsavel: [], contratosRecorrencia: [], contratosResponsavel: [], contratosPreventiva: [], contratosReserva: [], clientesResponsavel: [], atividadesOs: [], cargo: null };
       case "equipamento": return { ...r, qrcode: T("qrcode").find((q) => q.equipamentoId === r.id) ?? null, unidade: { nome: "Matriz", cliente: { nome: "Cliente" } }, tipoEquipamento: null };
       case "ordemServico": return { ...r, cliente: { nome: "Cliente" }, unidade: null, responsavel: null, contrato: null, orcamentos: [] };
       case "contratoHistoricoStatus": return { ...r, usuario: { id: r.usuarioId, nome: "Teste" } };
@@ -224,7 +224,7 @@ describe("regras por item e resultado parcial", () => {
     const r = porId(j);
     expect(r.os1.ok).toBe(true);
     expect(r.os2).toMatchObject({ ok: false, codigo: "bloqueado" });
-    expect(r.os2.motivo).toContain("MED-2026-0007");
+    expect(r.os2.motivo).toContain("Esta OS já está na fatura 2026-0007");
     expect(r.os3).toMatchObject({ ok: true, detalhe: "Já estava cancelada" });
     expect(j.resumo).toEqual({ total: 3, feitas: 2, naoPuderam: 1 });
     expect(db.t.ordemServico.find((o) => o.id === "os2")!.status).toBe("ABERTA");
@@ -337,8 +337,8 @@ describe("a ação individual usa a mesma regra", () => {
     const { DELETE } = await import("@/app/api/ordens/[id]/route");
     const res = await DELETE(new NextRequest("http://localhost/api/ordens/os2", { method: "DELETE" }), { params: Promise.resolve({ id: "os2" }) });
     expect(res.status).toBe(409);
-    expect((await res.json()).erro).toContain("MED-2026-0007");
+    expect((await res.json()).erro).toContain("Esta OS já está na fatura 2026-0007");
     const lote = await (await chamar({ entidade: "ordens", acao: "inativar", ids: ["os2"] })).json();
-    expect(lote.resultados[0].motivo).toContain("MED-2026-0007");
+    expect(lote.resultados[0].motivo).toContain("Esta OS já está na fatura 2026-0007");
   });
 });

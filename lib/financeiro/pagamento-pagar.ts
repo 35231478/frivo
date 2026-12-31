@@ -103,7 +103,10 @@ export const ROTULO_EVENTO_CP: Record<string, string> = {
   DUPLICIDADE_CONFERIDA: "Conferida: não é duplicada",
   // Lançar a folha no financeiro (docs/folha-no-financeiro.md)
   FOLHA: "Lançada pela folha",
+  // O saldo de uma parcela paga em parte no sistema anterior (lib/importacao/ja-lancada)
+  IMPORTADA: "Importada por planilha",
   APROVADA: "Pagamento aprovado", RECUSADA: "Pagamento recusado", VOLTOU_APROVACAO: "Voltou para aprovação",
+  ANEXO_ADICIONADO: "Anexo adicionado", ANEXO_REMOVIDO: "Anexo removido",
 };
 
 /** D10: a linha do estorno no histórico (quem, quando e o motivo; o valor é o do próprio pagamento, riscado) */

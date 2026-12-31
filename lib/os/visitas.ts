@@ -222,7 +222,7 @@ export function tirarDia(visitas: VisitaAtual[], visitaId: string): Resultado {
   return equilibrar(visitas, outras.map((v) => ({ id: v.id, dia: v.dia! })), [visitaId]);
 }
 
-export const MSG_NAO_PENDENTE = "Esta visita já começou, foi concluída ou cancelada: o planejamento não mexe nela.";
+export const MSG_NAO_PENDENTE = "Esta visita já começou, foi concluída ou cancelada: o planejamento não altera a visita.";
 
 /** MOVER UMA VISITA de dia: só ela muda; as outras ficam como estão */
 export function moverVisita(visitas: VisitaAtual[], visitaId: string, dia: string, hoje: string): Resultado {

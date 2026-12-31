@@ -68,6 +68,7 @@ describe("REABRIR OS: regras puras", () => {
     expect(imp[4]).toMatchObject({ href: "/financeiro/notas-fiscais" });
     for (const i of imp) expect(i.onde.length).toBeGreaterThan(10);
     // Medição (não avulsa): leva à lista de medições
+    expect(impedimentosDaReabertura({ fatura: { id: "m1", numero: "MED-21", avulsa: true } })[0].mensagem).toContain("na fatura 21");
     expect(impedimentosDaReabertura({ fatura: { id: "m2", numero: "MED-1", avulsa: false } })[0]).toMatchObject({ href: "/financeiro/medicoes" });
     // Aceite pendente já enviado bloqueia; o nunca enviado não
     expect(impedimentosDaReabertura({ aceite: { situacao: "PENDENTE", envios: 1, enviadoEm: "2026-12-18T16:00:00Z", enviadoCanal: "WHATSAPP" } })[0].codigo).toBe("ACEITE_ENVIADO");
@@ -244,7 +245,7 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
     await prisma.medicaoItem.create({ data: { medicaoId: m2.id, ordemServicoId: med.os, descricao: "Preventiva", valorUnitario: 300, valorTotal: 300 } });
     const i = await bloqueada(med, "FATURADA");
     expect(i).toMatchObject({ href: "/financeiro/medicoes" });
-    expect(i.mensagem).toContain("medição MED-0001");
+    expect(i.mensagem).toContain("fatura 0001");
 
     await prisma.medicao.update({ where: { id: m2.id }, data: { status: "CANCELADA" } });
     entrar(permissoesTotais());

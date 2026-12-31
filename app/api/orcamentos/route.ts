@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
   }
   // Frente F, item 1: o orçamento clonado é da empresa e do escopo de quem clona ("Ver só os próprios"); o cliente pode ser outro
   const copiaDe = data.copiaDeId
-    ? await prisma.orcamento.findFirst({ where: comEscopo({ id: data.copiaDeId, empresaId }, filtroOrcamentos(session.user)), select: { id: true, codigo: true } })
+    ? await prisma.orcamento.findFirst({ where: comEscopo({ id: data.copiaDeId, empresaId }, filtroOrcamentos(session.user)), select: { id: true, codigo: true, clienteId: true, osOrigemId: true } })
     : null;
   if (data.copiaDeId && !copiaDe) {
     return NextResponse.json({ erro: "O orçamento de origem da cópia não foi encontrado" }, { status: 400 });
@@ -247,7 +247,8 @@ export async function POST(req: NextRequest) {
           ...camposDaVenda(data, valores.totais.totalGeral),
           tokenPublico,
           ...proposta,
-          osOrigemId: data.osOrigemId || null,
+          // A cópia para o mesmo cliente continua da mesma vistoria (é dela que a OS tira os aparelhos)
+          osOrigemId: data.osOrigemId || (copiaDe?.clienteId === data.clienteId ? copiaDe.osOrigemId : null),
           ordensServico: {
             create: data.ordensServicoIds.map((osId) => ({ ordemServicoId: osId })),
           },

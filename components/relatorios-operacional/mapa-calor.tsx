@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import L from "leaflet";
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { FocoSemRolar } from "@/components/mapa/foco-sem-rolar";
 import { agrupar, MESMO_LUGAR_PX, RAIO_GRUPO_PX, ZOOM_SEM_GRUPOS } from "@/lib/mapa/agrupar";
 import { escalaCalor } from "@/lib/ui/tokens";
 import { pintarCalor } from "@/lib/mapa/escala-calor";
@@ -126,6 +127,7 @@ export function MapaCalor({ locais, hrefDe, tamanho }: { locais: LocalNoMapa[]; 
       <span className="flex justify-between"><span>Menos</span><span>Mais</span></span>
     </div>
     <MapContainer center={BRASIL} zoom={4} scrollWheelZoom className="h-full w-full [&_.leaflet-tile-pane]:[filter:saturate(0.4)_brightness(1.05)]" data-mapa-leaflet>
+      <FocoSemRolar />
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Manchas locais={locais} />
       <Numeros locais={locais} hrefDe={hrefDe} />

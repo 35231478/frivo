@@ -7,7 +7,8 @@ import {
 } from "@/lib/folha/calculo";
 import { itensDoModelo } from "@/lib/folha/validacao";
 import { admissaoNoMeio, demitidoNoMes, quemEntraNaFolha } from "@/lib/folha/quem-entra";
-import { beneficiosDiretos, lerPagoEm, pagoEmDaEmpresa, type Beneficio, type PagoEmPorBeneficio } from "@/lib/folha/financeiro";
+import { beneficiosDiretos, lerPagoEm, pagoEmDaEmpresa, type Beneficio, type ContrachequeDaFoto, type PagoEmPorBeneficio } from "@/lib/folha/financeiro";
+import { contrachequesDoMes } from "@/lib/folha/contracheque/mes-server";
 import { AJUSTE_ITEM_FORA, AJUSTE_PAGO_EM } from "@/lib/folha/itens-fixos";
 import { comLancamentos, SOMA_VAZIA, somarLancamentos, type SomaLancamentos } from "@/lib/folha/lancamentos";
 
@@ -124,7 +125,11 @@ export interface LinhaFolha {
   diretos: Beneficio[];
   /** Os itens fixos da ficha; `fora` = tirado só neste mês (não está no `custo`) */
   itensFixos: (ItemFixo & { fora: boolean })[];
+  /** O contracheque do contador no mês */
+  contracheque?: ContrachequeDaFoto;
 }
+/** Os contracheques do mês, por colaborador */
+export type ContrachequesDoMes = ReadonlyMap<string, ContrachequeDaFoto>;
 
 /** O que vale só no mês: os itens fixos tirados e o benefício no cartão ou direto */
 export interface AjustesDoMes { itensFora: ReadonlySet<string>; pagoEm: PagoEmPorBeneficio }
@@ -162,13 +167,14 @@ export function montarLinha(
  * A folha com o custo calculado agora. Com a competência: quem entra nela (lib/folha/quem-entra) e os lançamentos dela;
  * sem a competência, os colaboradores ativos.
  */
-export async function folhaAtual(empresaId: string, competencia?: string) {
+export async function folhaAtual(empresaId: string, competencia?: string, contracheques?: ContrachequesDoMes) {
   await garantirModelosPadrao(empresaId);
-  return lerFolha(prisma, empresaId, competencia);
+  return lerFolha(prisma, empresaId, competencia, contracheques);
 }
 
-async function lerFolha(db: DbFolha, empresaId: string, competencia?: string) {
-  const [colaboradores, modelos, lancamentos, ajustes, cfg] = await Promise.all([
+/** `simulados`: os contracheques da prévia da importação, no lugar dos gravados */
+async function lerFolha(db: DbFolha, empresaId: string, competencia?: string, simulados?: ContrachequesDoMes) {
+  const [colaboradores, modelos, lancamentos, ajustes, cfg, contracheques] = await Promise.all([
     db.tecnico.findMany({ where: { empresaId, ...(competencia ? quemEntraNaFolha(competencia) : { ativo: true }) }, select: selectColaborador, orderBy: { nome: "asc" } }),
     listarModelos(empresaId, db),
     competencia
@@ -178,6 +184,7 @@ async function lerFolha(db: DbFolha, empresaId: string, competencia?: string) {
       ? db.folhaAjusteMes.findMany({ where: { empresaId, competencia }, select: { colaboradorId: true, tipo: true, referencia: true, valor: true } })
       : Promise.resolve([]),
     db.configuracao.findUnique({ where: { empresaId }, select: { folhaFinanceiro: true } }),
+    simulados ?? (competencia ? contrachequesDoMes(empresaId, competencia, db) : new Map<string, ContrachequeDaFoto>()),
   ]);
   const pagoEmEmpresa = pagoEmDaEmpresa(cfg?.folhaFinanceiro);
   const ajustesDe = (id: string): AjustesDoMes => {
@@ -193,7 +200,11 @@ async function lerFolha(db: DbFolha, empresaId: string, competencia?: string) {
     lista.push({ tipo: l.tipo, valor: Number(l.valor) });
     porColaborador.set(l.colaboradorId, lista);
   }
-  return { linhas: colaboradores.map((c) => montarLinha(c, modelos, competencia, somarLancamentos(porColaborador.get(c.id) ?? []), ajustesDe(c.id), pagoEmEmpresa)), modelos };
+  const linhas = colaboradores.map((c): LinhaFolha => {
+    const contracheque = contracheques.get(c.id);
+    return { ...montarLinha(c, modelos, competencia, somarLancamentos(porColaborador.get(c.id) ?? []), ajustesDe(c.id), pagoEmEmpresa), ...(contracheque && { contracheque }) };
+  });
+  return { linhas, modelos };
 }
 
 /** O mês fechado, pela foto dele (vazio: o mês não foi fechado) */
@@ -236,14 +247,14 @@ const fotografar = (linhas: LinhaFolha[], empresaId: string, competencia: string
     base: l.custo.base, adicionais: centavos(l.custo.adicional + l.custo.horasExtras + l.custo.fixos), encargos: l.custo.encargos,
     beneficios: l.custo.beneficios, descontos: l.custo.descontos, custoTotal: l.custo.total,
     horasMes: l.custo.horasMes, custoHora: l.custo.custoHora,
-    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos, adicional: l.custo.adicional, horasExtras: l.custo.horasExtras, beneficios: l.beneficios, ...(l.demitidoNoMes && { demitidoNoMes: true }), ...(l.admitidoEm && { admitidoEm: l.admitidoEm }), ...(fixos.length && { fixos }), ...(l.diretos.length && { diretos: l.diretos }) } as any,
+    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos, adicional: l.custo.adicional, horasExtras: l.custo.horasExtras, beneficios: l.beneficios, ...(l.demitidoNoMes && { demitidoNoMes: true }), ...(l.admitidoEm && { admitidoEm: l.admitidoEm }), ...(fixos.length && { fixos }), ...(l.diretos.length && { diretos: l.diretos }), ...(l.contracheque && { contracheque: l.contracheque }) } as any,
     criadoPor,
   };
 });
 
 /** A foto do mês ainda aberto, sem gravar nada */
-export async function fotoDoMesAberto(empresaId: string, competencia: string) {
-  const { linhas } = await folhaAtual(empresaId, competencia);
+export async function fotoDoMesAberto(empresaId: string, competencia: string, contracheques?: ContrachequesDoMes) {
+  const { linhas } = await folhaAtual(empresaId, competencia, contracheques);
   return { linhas, fotos: fotografar(linhas, empresaId, competencia, "") };
 }
 

@@ -89,7 +89,7 @@ export async function comprasDaEmpresa(empresaId: string, sp: Sp, agora: Date = 
   const semPeriodo = !sp.mes && !sp.de && !sp.ate && !sp.periodo;
   const periodo = lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora, { permitirTodos: true });
   const notas = await db.notaCompra.findMany({
-    where: { empresaId, status: "LANCADA", ...(periodo.dias ? faixaDaColuna(periodo)("dataEmissao") : {}) },
+    where: { empresaId, status: "LANCADA", lancadaPelaCompra: false, ...(periodo.dias ? faixaDaColuna(periodo)("dataEmissao") : {}) },
     select: { id: true, dataEmissao: true, valorTotal: true, categoriaId: true, fornecedorId: true, categoria: { select: { nome: true } } },
   });
   const devolucoes = await devolucoesDasNotas(empresaId, notas, db);
@@ -107,10 +107,11 @@ export async function comprasDaEmpresa(empresaId: string, sp: Sp, agora: Date = 
   return { periodo: periodoTela(periodo), ...comprasPorCategoria(compras.filter((c) => c.dia >= de && c.dia <= ate), mesesDoPeriodo(de, ate)) };
 }
 
-/** As notas de compra lançadas e as compras sem nota do período, com os itens (Compras por produto, as duas relações e o montador) */
+/** As notas de compra lançadas e as compras sem nota do período (a nota que só documenta a compra já lançada conta uma
+ * vez, pela compra), com os itens (Compras por produto, as duas relações e o montador) */
 export async function notasDeCompra(empresaId: string, periodo: Periodo, db: Db = prisma): Promise<NotaCompraDetalhe[]> {
   const registros = await db.notaCompra.findMany({
-    where: { empresaId, status: "LANCADA", ...(periodo.dias ? faixaDaColuna(periodo)("dataEmissao") : {}) },
+    where: { empresaId, status: "LANCADA", lancadaPelaCompra: false, ...(periodo.dias ? faixaDaColuna(periodo)("dataEmissao") : {}) },
     select: {
       id: true, numero: true, dataEmissao: true, valorTotal: true, fornecedorId: true, emitenteNome: true,
       fornecedor: { select: { nome: true } }, categoria: { select: { nome: true } },

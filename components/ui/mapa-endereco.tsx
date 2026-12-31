@@ -9,6 +9,10 @@ const MapContainer = dynamic(
   () => import("react-leaflet").then((m) => m.MapContainer),
   { ssr: false }
 );
+const FocoSemRolar = dynamic(
+  () => import("@/components/mapa/foco-sem-rolar").then((m) => m.FocoSemRolar),
+  { ssr: false }
+);
 const TileLayer = dynamic(
   () => import("react-leaflet").then((m) => m.TileLayer),
   { ssr: false }
@@ -117,6 +121,7 @@ export function MapaEndereco(props: MapaEnderecoProps) {
           scrollWheelZoom={false}
           key={`${coords.lat}-${coords.lng}`}
         >
+          <FocoSemRolar />
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

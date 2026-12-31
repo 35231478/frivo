@@ -9,7 +9,7 @@ import { linksPainel } from "@/lib/financeiro/painel-links";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import { falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { resumoDoDia } from "@/lib/notificacoes-email/avisos-financeiros-server";
-import { enviarPush, quemSao, usuariosComAparelho } from "@/lib/push/servidor";
+import { enviarPush, quemSao, usuariosComAparelho, usuariosDaEmpresa } from "@/lib/push/servidor";
 import { msgBoletoSemBaixa, msgContasDoDia, msgPagamentoRecebido, vePagar, veReceber } from "@/lib/push/tipos";
 
 /** O recebimento antigo, registrado agora para acertar o histórico, não é novidade para ninguém */
@@ -17,7 +17,8 @@ const DIAS_DE_NOVIDADE = 7;
 
 /**
  * Um recebimento gravado. Boleto pago no banco avisa todos que veem o Contas a receber; o registrado à mão avisa os
- * outros, nunca quem registrou. Lê o recebimento de novo: o estornado antes do envio não avisa.
+ * outros, nunca quem registrou. O aviso fica no sino de cada um, com ou sem aparelho ativado. Lê o recebimento de novo:
+ * o estornado antes do envio não avisa.
  */
 export async function notificarRecebimento(empresaId: string, recebimentoId: string, agora: Date = new Date()) {
   const r = await prisma.contaReceberRecebimento.findFirst({
@@ -28,7 +29,7 @@ export async function notificarRecebimento(empresaId: string, recebimentoId: str
     },
   });
   if (!r || agora.getTime() - r.data.getTime() > DIAS_DE_NOVIDADE * 86_400_000) return null;
-  const usuarios = (await usuariosComAparelho(empresaId)).filter((u) => u !== r.usuarioId);
+  const usuarios = (await usuariosDaEmpresa(empresaId)).filter((u) => u !== r.usuarioId);
   if (!usuarios.length) return null;
   const boleto = r.origem === "BOLETO";
   const pessoa = !boleto && r.usuarioId ? await prisma.usuario.findFirst({ where: { id: r.usuarioId, empresaId }, select: { nome: true } }) : null;
@@ -48,7 +49,7 @@ export async function notificarBoletoSemBaixa(empresaId: string, contaId: string
     where: { id: contaId, empresaId, excluidaEm: null },
     select: { id: true, numero: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } } },
   });
-  const usuarios = c ? await usuariosComAparelho(empresaId) : [];
+  const usuarios = c ? await usuariosDaEmpresa(empresaId) : [];
   if (!c || !usuarios.length) return null;
   return enviarPush({
     empresaId, tipo: "PAGAMENTO_RECEBIDO", alcance: "escritorio", usuarios, chave: `boleto-encerrada:${c.id}`,

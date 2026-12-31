@@ -18,15 +18,14 @@ function mascararCpf(v: string): string {
 }
 
 /**
- * `documento`: como a tela chama o que se aprova. A página pública da medição diz "medição"; o portal do cliente
- * chama de Fatura (PC-20, docs/vocabulario.md).
+ * `documento`: de onde se aprova (o portal do cliente ou o link público). As duas telas dizem "fatura" (docs/glossario.md).
  */
 export function AprovacaoMedicao({ token, documento = "medicao", nomeSugerido }: {
   token: string; documento?: "medicao" | "fatura";
   /** Contrato público: o fiscal do contrato já vem no nome (quem assina pode trocar) */
   nomeSugerido?: string | null;
 }) {
-  const nomeDoc = documento === "fatura" ? "fatura" : "medição";
+  const nomeDoc = "fatura";
   const { atualizando, mostrarResultado } = useAtualizarPagina();
   const campoId = useId();
   const sigRef = useRef<SignatureCanvas | null>(null);

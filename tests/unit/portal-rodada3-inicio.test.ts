@@ -253,7 +253,7 @@ describe("PMOC numa linha (painel, direção A, #607)", () => {
   it("com o laudo do ar vencido, a linha não diz 'Em dia' e leva aos Documentos", () => {
     const p = { planos: [plano("VIGENTE", "2027-12-31")], equipamentos: [eq("EM_DIA", "2027-01-10")] };
     expect(pmocNumaLinha(p)).toMatchObject({ principal: "Em dia" });
-    expect(pmocNumaLinha({ ...p, laudosVencidos: 1 })).toMatchObject({ tom: "a-fazer", principal: "Laudo do ar vencido", destino: "documentos" });
+    expect(pmocNumaLinha({ ...p, laudosVencidos: 1 })).toMatchObject({ tom: "atrasada", principal: "Laudo do ar vencido", destino: "documentos" });
     expect(pmocNumaLinha({ ...p, laudosVencidos: 3 })).toMatchObject({ principal: "3 laudos do ar vencidos" });
     // A preventiva pendente continua na frente: o laudo já está em "Precisa de você"
     expect(pmocNumaLinha({ ...p, equipamentos: [eq("A_AGENDAR")], laudosVencidos: 1 })?.principal).not.toContain("Laudo");

@@ -33,7 +33,7 @@ describe("menu lateral de 16/12: Operacional", () => {
       ["Equipamentos", ["Equipamentos", "PMOC", "ARTs", "QR Codes"]],
       ["Estoque", ["Situação de estoque", "Produtos", "Tabelas de preços", "Categorias de produto", "Marcas", "Unidades de medida", "Locais de estoque", "Notas de compras", "Separar e devolver", "Movimentações manuais", "Inventários", "Pedidos de compra", "Fornecedores", "Configurar estoque"]],
       ["Comercial", ["Orçamentos", "Serviços", "Contratos", "Reajustes", "Leads do site", "Licitações"]],
-      ["Equipes", ["Colaboradores", "Equipes", "Admissões", "Documentação da equipe", "Desempenho"]],
+      ["Equipes", ["Colaboradores", "Equipes", "Admissões", "Documentos em lote", "Documentação da equipe", "Desempenho"]],
       ["Frota", ["Veículos", "Histórico de viagens"]],
       // OP M2 (18/12): Conferir materiais saiu; a conferência é feita dentro da OS
       // Relatórios da operação, como no Field (23/12): o Cumprimento de prazos é a aba Prazos

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import { MapContainer, Marker, Polyline, Popup, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import { CartaoAtividade, CartaoPosicao } from "@/components/mapa/cartao-posicao";
+import { FocoSemRolar } from "@/components/mapa/foco-sem-rolar";
 import { iniciais } from "@/lib/utils";
 import { frescor, vistoAs, type Frescor, type PosicaoNoMapa, type TecnicoNoMapa } from "@/lib/tecnico/posicao";
 import { acento, status } from "@/lib/ui/tokens";
@@ -100,6 +101,14 @@ const iconeEmpresa = () => icone({
   iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -18],
 });
 
+/** A folga do cartão até a borda do mapa e as margens de dentro dele (leaflet.css) */
+const FOLGA_CARTAO = 12, MARGENS_CARTAO = 47;
+/** O cartão do pino cabe na largura do mapa: no celular, os 300 px do Leaflet mais as margens passavam da borda e cortavam */
+export function cartaoNaLargura(larguraMapa: number) {
+  const maxWidth = Math.min(300, larguraMapa - 2 * FOLGA_CARTAO - MARGENS_CARTAO);
+  return { maxWidth, autoPanPaddingTopLeft: [maxWidth < 300 ? FOLGA_CARTAO : 56, 12] as L.PointTuple, autoPanPaddingBottomRight: [FOLGA_CARTAO, 12] as L.PointTuple };
+}
+
 type Item = { tipo: "tecnico"; id: string; lat: number; lng: number; t: TecnicoComPosicao } | { tipo: "atividade"; id: string; lat: number; lng: number; a: AtividadeNoMapa };
 
 /** Enquadra todos os marcadores (na chegada dos dados e a cada pedido) e leva ao técnico escolhido */
@@ -147,6 +156,7 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
 }) {
   const mapa = useMap();
   const [zoom, setZoom] = useState(() => mapa.getZoom());
+  const cartao = cartaoNaLargura(mapa.getSize().x);
   useMapEvents({ zoomend: () => setZoom(mapa.getZoom()) });
   const grupos = useMemo(() => {
     const soltos = itens.filter((i) => i.tipo === "tecnico" && i.id === selecionado);
@@ -172,7 +182,7 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
             return (
               <Marker key={chave} position={limites.getCenter()} icon={iconeGrupo(atrasadas, g.itens.length, tecnico, tecnico ? fotos[tecnico.id] : null, agora)}
                 title={`${g.itens.length} no mesmo lugar${atrasadas ? `, ${atrasadas} em atraso` : ""}: clique para ver`} alt={`${g.itens.length} itens`} zIndexOffset={300}>
-                <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}>
+                <Popup {...cartao}>
                   <div data-lista-do-lugar className="max-h-72 overflow-y-auto space-y-3 pr-1">
                     {g.itens.map((i) => (
                       <div key={i.id} className="border-b border-surface-border last:border-0 pb-2 last:pb-0">
@@ -201,14 +211,14 @@ function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcado
               zIndexOffset={idade === "antiga" ? -500 : selecionado === t.id ? 500 : 200}
               ref={(m) => { if (m) marcadores.current.set(t.id, m); else marcadores.current.delete(t.id); }}
               eventHandlers={{ click: () => onSelecionar(t.id) }}>
-              <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}><CartaoPosicao nome={t.nome} os={t.os} posicao={t.posicao} agora={agora} /></Popup>
+              <Popup {...cartao}><CartaoPosicao nome={t.nome} os={t.os} posicao={t.posicao} agora={agora} /></Popup>
             </Marker>
           );
         }
         const a = i.a;
         return (
           <Marker key={`a:${a.id}`} position={[i.lat, i.lng]} icon={iconeAtividade(a)} title={`${a.numero} · ${a.cliente}${a.atraso ? ` · ${ROTULO_ATRASO[a.atraso]}` : ""}`} alt={`${a.numero} · ${a.cliente}`}>
-            <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}><CartaoAtividade atividade={a} nomes={nomes} /></Popup>
+            <Popup {...cartao}><CartaoAtividade atividade={a} nomes={nomes} /></Popup>
           </Marker>
         );
       })}
@@ -239,6 +249,7 @@ export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {},
   const centro = useMemo<L.LatLngTuple>(() => (itens[0] ? [itens[0].lat, itens[0].lng] : empresa ? [empresa.lat, empresa.lng] : BRASIL), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <MapContainer center={centro} zoom={itens.length ? 13 : 4} scrollWheelZoom zoomControl={false} className="h-full w-full" data-mapa-leaflet>
+      <FocoSemRolar />
       {/* O zoom embaixo à direita, como no Field */}
       <ZoomControl position="bottomright" zoomInTitle="Aproximar" zoomOutTitle="Afastar" />
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />

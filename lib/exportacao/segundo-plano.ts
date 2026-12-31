@@ -144,7 +144,7 @@ async function fotosDaEmpresa(empresaId: string): Promise<FotosDaEmpresa> {
         "Fotos da empresa, como estão no Frivo:",
         "  fotos/os/<número da OS>/            as fotos do atendimento (pelo equipamento) e os anexos de imagem da OS",
         "  fotos/equipamentos/                 as fotos do cadastro de cada equipamento",
-        "O número da OS e o código do equipamento batem com os CSVs de OS e de equipamentos (o id está no nome do arquivo).",
+        "O número da OS e o código do equipamento são os dos CSVs de OS e de equipamentos (o id está no nome do arquivo).",
         "Foto que estava indisponível na hora da exportação sai com 0 bytes (a lista está na tela da exportação).",
       ].join("\r\n") + "\r\n")),
     });

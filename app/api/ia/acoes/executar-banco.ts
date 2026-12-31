@@ -70,7 +70,7 @@ export async function executarBanco(c: ConteudoProposta, ctx: ContextoIA, a: Aju
     const r = await novoLancamentoRota(a.pedido(`/api/financeiro/conciliacao/${itemId}/novo-lancamento`, d.corpo), daLinha(itemId));
     if (!r.ok) return falhou(r);
     const { contaId } = await r.json() as { contaId: string };
-    const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId: ctx.empresaId }, select: { numero: true } });
+    const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId: ctx.empresaId }, select: { numero: true } }).catch(() => null);
     return { ok: true, feito: { texto: `Despesa ${conta?.numero ?? ""} de ${formatarMoeda(Number(d.valor))} lançada, paga e conciliada.`.replace("  ", " "), href: hrefDetalhePagar(contaId) }, registro: contaId };
   }
   if (c.tipo === "desfazer_conciliacao") {

@@ -17,8 +17,9 @@
  */
 import { prisma } from "@/lib/prisma";
 import { formatoDaFoto, ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
-import { chaveDiaCivil, diaCivilPassou } from "@/lib/fuso";
-import { estadoParaOCliente } from "@/lib/portal/inicio";
+import { chaveDiaCivil } from "@/lib/fuso";
+import { estadoParaOCliente, visitaParaOCliente } from "@/lib/portal/inicio";
+import { SELECT_ATIVIDADE_DA_VISITA } from "@/lib/portal/agenda-server";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { ultimosAtendimentos } from "@/lib/equipamento-indicadores";
 import { aparelhoNoPortal, formatarCapacidade, modeloDistinto, nomeNoPortal, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
@@ -217,7 +218,7 @@ export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { ve
       },
       select: {
         id: true, numero: true, chamadoNumero: true, status: true, descricao: true, criadoEm: true, previsaoConclusao: true, dataConclusao: true,
-        atividades: { where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" }, take: 1, select: { tipoOs: { select: { nome: true } } } },
+        atividades: { where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" }, select: { ...SELECT_ATIVIDADE_DA_VISITA, tipoOs: { select: { nome: true } } } },
         relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
       },
       orderBy: { criadoEm: "desc" },
@@ -228,8 +229,6 @@ export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { ve
       orderBy: [{ data: "desc" }, { criadoEm: "desc" }],
     }) : Promise.resolve(null),
   ]);
-  const quando = (o: { status: string; dataConclusao: Date | null; previsaoConclusao: Date | null; criadoEm: Date }) =>
-    o.status === "CONCLUIDA" && o.dataConclusao ? o.dataConclusao : o.previsaoConclusao ?? o.criadoEm;
   return {
     equipamento: {
       ...base,
@@ -237,11 +236,12 @@ export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { ve
       instalacao: dataISO(e.dataInstalacao), garantiaAte: dataISO(e.garantiaAte),
     },
     atendimentos: oss ? oss
-      .map((o) => ({
-        id: o.id, numero: o.chamadoNumero ?? o.numero, data: chaveDiaCivil(quando(o)),
+      .map((o) => ({ o, visita: visitaParaOCliente(o.atividades, o.previsaoConclusao, agora) }))
+      .map(({ o, visita }) => ({
+        id: o.id, numero: o.chamadoNumero ?? o.numero, data: o.status === "CONCLUIDA" && o.dataConclusao ? chaveDiaCivil(o.dataConclusao) : visita.dia ?? chaveDiaCivil(o.criadoEm),
         servico: o.atividades[0]?.tipoOs?.nome ?? o.descricao.split("\n")[0].slice(0, 120),
         // O mesmo rótulo do resto do portal ("Em execução", "A reagendar"), não o do escritório
-        status: estadoParaOCliente(o.status, !!o.previsaoConclusao && diaCivilPassou(o.previsaoConclusao, agora)).rotulo, statusCodigo: o.status,
+        status: estadoParaOCliente(o.status, visita.passou).rotulo, statusCodigo: o.status,
         relatorio: o.relatorios[0]?.tokenPublico ?? null,
       }))
       .sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "")) : null,

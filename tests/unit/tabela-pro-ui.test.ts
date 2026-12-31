@@ -221,6 +221,24 @@ describe("redimensionar", () => {
 });
 
 describe("preferência por usuário", () => {
+  it("sair da tela ou fechar a aba antes da pausa grava na hora, uma vez só: a coluna escolhida não se perde", async () => {
+    const puts = () => chamadas.filter((c) => c.metodo === "PUT");
+    const esconderCliente = async () => { await clicar($("[data-colunas-menu]")); await clicar($('[data-coluna-opcao="cliente"]')); };
+    await montar(); await esconderCliente();
+    expect(puts()).toEqual([]);
+    act(() => root.unmount());
+    expect(puts()).toMatchObject([{ url: "/api/preferencias/tabela:teste", corpo: { ocultas: expect.arrayContaining(["cliente"]) } }]);
+    await flush(1000);
+    expect(puts()).toHaveLength(1);
+    // Fechar a aba; depois disso, sair não grava de novo
+    servidor = {}; localStorage.clear(); chamadas.length = 0;
+    await montar(); await esconderCliente();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(puts()).toHaveLength(1);
+    act(() => root.unmount()); await flush(1000);
+    expect(puts()).toHaveLength(1);
+  });
+
   it("ao abrir lê a rota; a do servidor VENCE a do navegador e atualiza a reserva", async () => {
     localStorage.setItem("frivo:tabela:teste", JSON.stringify({ larguras: { cliente: 150 }, ocultas: ["valor"] }));
     servidor["tabela:teste"] = { larguras: { cliente: 300 }, ocultas: [] };

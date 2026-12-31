@@ -237,6 +237,8 @@ export async function editarCadastro(def: DefCadastro, ator: Ator, id: string, c
   if (bloqueio) return bloqueio;
   const repetido = await erroNomeRepetido(def, ator.empresaId, data, existente);
   if (repetido) return recusaNome(repetido);
+  const impede = await REGRAS[def.entidade]?.bloqueioEditar?.(existente as Registro, data);
+  if (impede) return { ok: false, status: 409, erro: impede };
   const especifico = REGRAS[def.entidade]?.editar;
   const r = await semRepetir(def, async () => (especifico
     ? especifico(existente as Registro, data, ator)
@@ -274,7 +276,7 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         prisma.servico.count({ where: { empresaId, materiais: { some: { OR: [{ produtoId: id }, { kit: { produtoId: id } }] } } } }),
       ]);
       return [
-        { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(med, "medição", "medições"), total: med },
+        { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(med, "fatura", "faturas"), total: med },
         { rotulo: pl(ped, "pedido de compra", "pedidos de compra"), total: ped }, { rotulo: pl(tab, "tabela de preço", "tabelas de preço"), total: tab },
         { rotulo: pl(kits, "kit de produtos", "kits de produtos"), total: kits }, { rotulo: pl(serv, "serviço (materiais padrão)", "serviços (materiais padrão)"), total: serv },
       ];
@@ -290,7 +292,7 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
       ]);
       return [
         { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(contr, "contrato", "contratos"), total: contr },
-        { rotulo: pl(med, "medição", "medições"), total: med },
+        { rotulo: pl(med, "fatura", "faturas"), total: med },
         { rotulo: pl(tab, "tabela de preço", "tabelas de preço"), total: tab },
       ];
     }

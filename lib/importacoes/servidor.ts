@@ -28,6 +28,7 @@ import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { automacoesDaEmpresa } from "@/lib/financeiro/conciliacao-server";
 import type { Automacao } from "@/lib/financeiro/conciliacao";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { ErroDocumento, tipoDoArquivo, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
 import { TAMANHO_MAX_FOTO } from "@/lib/financeiro/documento-despesa-ia";
 import { lerDocumentosComIa } from "@/lib/financeiro/documentos-varios-ia";
@@ -535,7 +536,10 @@ export async function anexarArquivo(tx: Prisma.TransactionClient, p: { empresaId
   if (p.conta.tipo === "RECEITA") {
     await tx.contaReceberAnexo.create({ data: { ...dados, contaReceberId: p.conta.id } });
     await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: p.conta.id, tipo: "ANEXO_ADICIONADO", detalhe: a.nome, usuarioId: p.usuarioId }, tx);
-  } else await tx.contaPagarAnexo.create({ data: { ...dados, contaPagarId: p.conta.id } });
+  } else {
+    await tx.contaPagarAnexo.create({ data: { ...dados, contaPagarId: p.conta.id } });
+    await registrarEventoCP({ empresaId: p.empresaId, contaPagarId: p.conta.id, tipo: "ANEXO_ADICIONADO", detalhe: a.nome, usuarioId: p.usuarioId }, tx);
+  }
 }
 
 /**

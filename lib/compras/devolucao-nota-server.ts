@@ -65,10 +65,11 @@ async function devolverNotaSemTrava({ empresaId, usuarioId, notaId, corpo }: { e
     await tx.$executeRaw`SELECT id FROM notas_compra WHERE id = ${notaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const nota = await tx.notaCompra.findFirst({
       where: { id: notaId, empresaId },
-      select: { id: true, numero: true, serie: true, status: true, valorTotal: true, fornecedor: { select: { nome: true } }, vinculosPedido: { select: { pedidoId: true }, distinct: ["pedidoId"] } },
+      select: { id: true, numero: true, serie: true, status: true, lancadaPelaCompra: true, valorTotal: true, fornecedor: { select: { nome: true } }, vinculosPedido: { select: { pedidoId: true }, distinct: ["pedidoId"] } },
     });
     if (!nota) throw new ErroRecebimento(404, "Nota não encontrada. Atualize a página.");
     if (nota.status !== "LANCADA") throw new ErroRecebimento(409, "Nota ainda não lançada: não há o que devolver.");
+    if (nota.lancadaPelaCompra) throw new ErroRecebimento(409, "A mercadoria desta nota entrou pela compra. Use Devolver na compra.");
     const dev = (await devolucoesDasNotas(empresaId, [nota], tx)).get(nota.id);
     if (!dev) throw new ErroRecebimento(409, "Esta nota não deu entrada no estoque: não há o que devolver.");
     const pedidos = corpo.itens.filter((i) => i.quantidade > 0);

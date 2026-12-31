@@ -89,18 +89,27 @@ export function linhasDaPlanilha(s: SecaoTabela): (string | number)[][] {
   ];
 }
 
+const CSV_VALOR = new Intl.NumberFormat("pt-BR", { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "negative" });
+const CSV_PERCENTUAL = new Intl.NumberFormat("pt-BR", { useGrouping: false, minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "negative" });
+
+/**
+ * O número no CSV, com o MESMO arredondamento da tela, da planilha e do PDF: o meio centavo sobe (43,595 = "43,60"; o
+ * `toFixed` daria "43,59", porque o binário guarda um pouco menos). O zero sai sem sinal.
+ */
+const numeroDoCsv = (v: number, tipo?: TipoColunaTabela) =>
+  (tipo === "valor" ? CSV_VALOR.format(v) : tipo === "percentual" ? CSV_PERCENTUAL.format(v) : String(v).replace(".", ","));
+
 /**
  * O CSV brasileiro: "-1500,00" (o Excel lê como número); cada seção com o título e uma linha em branco entre elas.
  * Com `geradoEm`, o período e os filtros vão no fim: a 1ª linha continua sendo a dos títulos das colunas.
  */
 export function linhasDoCsv(r: RelatorioTabela, geradoEm?: string): string[][] {
-  const num = (v: number, tipo?: TipoColunaTabela) => (tipo === "valor" ? v.toFixed(2) : tipo === "percentual" ? v.toFixed(1) : String(v)).replace(".", ",");
   const out: string[][] = [];
   r.secoes.forEach((s, k) => {
     if (k > 0) out.push([]);
     if (r.secoes.length > 1) out.push([s.titulo]);
     for (const [j, l] of linhasDaPlanilha(s).entries()) {
-      out.push(l.map((v, i) => (typeof v === "number" ? num(v, j === 0 ? undefined : s.colunas[i]?.tipo) : v)));
+      out.push(l.map((v, i) => (typeof v === "number" ? numeroDoCsv(v, j === 0 ? undefined : s.colunas[i]?.tipo) : v)));
     }
   });
   if (geradoEm) out.push([], ...linhasDosFiltros(r, geradoEm));

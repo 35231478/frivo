@@ -400,7 +400,8 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               </li>
             ))}
           </ul>
-          <div className="px-4 py-4 border-t border-surface-border space-y-3">
+          {/* Preso embaixo: com 300 linhas, o Confirmar fica à vista sem rolar a lista até o fim */}
+          <div className="sticky -bottom-5 z-10 px-4 py-3 border-t border-surface-border bg-white rounded-b-card space-y-3" data-rodape-previa>
             <p className="text-sm text-ink">
               {analise.resumo.erros > 0 ? <span className="text-atrasado-texto" data-bloqueada>{textoErros(analise.resumo.erros)}</span> : gravaveis > 0
                 ? <>Serão {def.feminino ? "gravadas" : "gravados"} <strong>{analise.resumo.criar}</strong> {textoNovos(analise.resumo.criar, !!def.feminino)}{!def.soCadastra && <> e <strong>{analise.resumo.atualizar}</strong> {analise.resumo.atualizar === 1 ? "atualização" : "atualizações"}</>}.{!!analise.resumo.fora && <> {textoFora(analise.resumo.fora)}</>}{nAvisos > 0 && <> {textoAvisos(nAvisos)}</>}</>

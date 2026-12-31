@@ -9,29 +9,30 @@ import { FormField } from "@/components/ui/form-field";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { Textarea } from "@/components/ui/textarea";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
-import { lerMotivoExclusao, type PreviaExcluir } from "@/lib/financeiro/excluir-lancamento";
+import { AlcanceDaExclusao, ListaDoQueSai, avisoDoAlcance } from "@/components/financeiro/alcance-exclusao";
+import { lerMotivoExclusao, type AlcanceExcluir, type PreviaExcluir } from "@/lib/financeiro/excluir-lancamento";
 import { MAX_MOTIVO_CANCELAMENTO } from "@/lib/financeiro/motivo-cancelamento";
-import { cn, formatarData, formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
-import { LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
+import { formatarMoeda } from "@/lib/utils";
 
 const FALHOU = "Não foi possível excluir. Tente de novo.";
 const FAIXA = "bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2";
 
 /**
- * Excluir o lançamento parcelado com todas as parcelas (receita e despesa) e a conta a pagar cancelada. Mostra o que vai
- * sair e, na parcela que impede, o porquê, antes de pedir o motivo. A regra é a do servidor (lib/financeiro/excluir-lancamento).
+ * Excluir o lançamento (receita e despesa), com todas as parcelas quando é parcelado, e a conta a pagar cancelada. Mostra o que vai
+ * sair e, na parcela que impede, o porquê, antes de pedir o motivo. O lançamento que se repete pergunta o alcance. A regra é a do servidor (lib/financeiro/excluir-lancamento).
  */
 export function ExcluirParcelado({ lado, contaId, inteiro, onPronto, onCancelar }: {
   lado: "receber" | "pagar";
-  /** O lançamento (receita) ou qualquer parcela dele (despesa) */
+  /** O lançamento ou qualquer parcela dele */
   contaId: string;
-  /** Com todas as parcelas; senão, só a conta a pagar cancelada */
+  /** O lançamento, com as parcelas que houver; senão, só a conta a pagar cancelada */
   inteiro: boolean;
   onPronto: () => void; onCancelar: () => void;
 }) {
-  const base = `/api/contas-${lado}/${contaId}`, alcance = lado === "pagar" && inteiro ? "?lancamento=1" : "";
+  const base = `/api/contas-${lado}/${contaId}`, busca = lado === "pagar" && inteiro ? "?lancamento=1" : "";
   const [previa, setPrevia] = useState<PreviaExcluir | null>(null);
   const [motivo, setMotivo] = useState("");
+  const [alcance, setAlcance] = useState<AlcanceExcluir>("esta");
   const [erro, setErro] = useState("");
   /** A prévia não veio: o motivo e o Tentar de novo */
   const [semPrevia, setSemPrevia] = useState("");
@@ -40,31 +41,30 @@ export function ExcluirParcelado({ lado, contaId, inteiro, onPronto, onCancelar 
 
   useEffect(() => {
     let vivo = true;
-    fetch(`${base}/exclusao${alcance}`)
+    fetch(`${base}/exclusao${busca}`)
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (vivo) { if (r.ok) setPrevia(j); else setSemPrevia(j.erro ?? "Não foi possível carregar. Tente de novo."); }
       })
       .catch(() => vivo && setSemPrevia("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
-  }, [base, alcance, tentativa]);
+  }, [base, busca, tentativa]);
 
   async function excluir() {
     const lido = lerMotivoExclusao({ motivo });
     if (lido.erro !== undefined) { setErro(lido.erro); return; }
     setErro(""); setSalvando(true);
     try {
-      const r = await enviarConferindoRepetida(`${base}${lado === "pagar" ? `/exclusao${alcance}` : ""}`, { motivo: lido.motivo }, "DELETE");
+      const r = await enviarConferindoRepetida(lado === "pagar" ? `${base}/exclusao${busca}` : `/api/contas-receber/${previa!.id}`, { motivo: lido.motivo, ...(repeticao && { alcance }) }, "DELETE");
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? FALHOU); return; }
-      toast(inteiro ? `Lançamento ${previa!.numero} excluído com as parcelas.` : `Conta ${previa!.numero} excluída.`);
+      toast(varias ? avisoDoAlcance(j.excluidas ?? 0, j.ficaram?.length ?? 0) : inteiro ? `Lançamento ${previa!.numero} excluído${n ? " com as parcelas" : ""}.` : `Conta ${previa!.numero} excluída.`);
       onPronto();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
-  const n = previa?.parcelas.length ?? 0;
+  const n = previa?.parcelas.length ?? 0, repeticao = previa?.repeticao ?? null, varias = !!repeticao && alcance !== "esta";
   const presa = !!previa && (!!previa.impede || previa.parcelas.some((p) => p.impede));
-  const situacoes = lado === "receber" ? LABELS_STATUS_CONTA_RECEBER : LABELS_STATUS_CONTA_PAGAR;
   return (
     <div className="space-y-4" data-excluir-parcelado={inteiro ? "inteiro" : "conta"}>
       {erro && <div ref={aVista} role="alert" className={FAIXA} data-erro-excluir>{erro}</div>}
@@ -74,28 +74,15 @@ export function ExcluirParcelado({ lado, contaId, inteiro, onPronto, onCancelar 
         <>
           <p className="text-sm text-ink break-words"><strong>{previa.descricao}</strong> · {previa.pessoa} · {formatarMoeda(previa.valor)}</p>
           {previa.impede && <div role="alert" className={FAIXA} data-impede>{previa.impede}</div>}
-          {n > 0 && (
-            <ul className="max-h-72 overflow-y-auto divide-y divide-surface-border text-sm border border-surface-border rounded-lg" data-parcelas-excluir>
-              {previa.parcelas.map((p) => (
-                <li key={p.id} className="px-3 py-2" data-parcela-excluir={p.rotulo}>
-                  <div className="flex items-center gap-3">
-                    <span className="w-10 shrink-0 tabular-nums text-ink-muted">{p.rotulo}</span>
-                    <span className="shrink-0 tabular-nums text-ink-muted">{p.vencimento ? formatarData(p.vencimento) : "—"}</span>
-                    <span className="min-w-0 truncate text-ink-muted">{situacoes[p.status] ?? p.status}</span>
-                    <span className={cn("ml-auto tabular-nums font-medium", p.status === "CANCELADO" ? "text-ink-muted line-through" : "text-ink")}>{formatarMoeda(p.valor)}</span>
-                  </div>
-                  {p.impede && <p className="mt-1 text-atrasado-texto" data-parcela-impede>Impede a exclusão: {p.impede}</p>}
-                </li>
-              ))}
-            </ul>
-          )}
+          {n > 0 && <ListaDoQueSai lado={lado} linhas={previa.parcelas} />}
+          {!presa && repeticao && <AlcanceDaExclusao lado={lado} repeticao={repeticao} valor={alcance} onChange={setAlcance} />}
           {!presa && (
             <>
               <p className="text-sm text-ink-muted">
-                {inteiro ? `O lançamento e ${n === 1 ? "a parcela" : `as ${n} parcelas`} saem das listas e dos totais.` : "A conta sai das listas."} O registro e o histórico ficam guardados.
+                {varias ? "As ocorrências saem das listas e dos totais." : n > 0 ? `O lançamento e ${n === 1 ? "a parcela" : `as ${n} parcelas`} saem das listas e dos totais.` : inteiro ? "O lançamento sai das listas e dos totais." : "A conta sai das listas."} O registro e o histórico ficam guardados.
               </p>
               <FormField label="Motivo" required>
-                <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={MAX_MOTIVO_CANCELAMENTO} placeholder="Ex.: parcelamento lançado errado" aria-label="Motivo" data-motivo-exclusao />
+                <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={MAX_MOTIVO_CANCELAMENTO} placeholder={n > 0 ? "Ex.: parcelamento lançado errado" : "Ex.: lançado em duplicidade"} aria-label="Motivo" data-motivo-exclusao />
               </FormField>
             </>
           )}

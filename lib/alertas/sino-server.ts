@@ -52,6 +52,7 @@ import { contarAvisosDatas, contarDocumentosAntesDaSessao, SEM_DATAS } from "@/l
 import { contarOcorrenciasNovas, SEM_OCORRENCIAS_NOVAS } from "@/lib/pmoc-ocorrencias-auto-server";
 import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
+import { contarExperiencias } from "@/lib/admissao/experiencia-server";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { contarObrasAtrasadas } from "@/lib/projetos/os-server";
@@ -248,7 +249,25 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       : null,
   ] as const);
 
-  const [contagensDoSino, whatsapp, soNoPainel] = await Promise.all([Promise.all([
+  // Estas esperavam todas as outras terminarem; saem junto com elas
+  const periodoTodos = lerPeriodo(SP_CONTAS_VENCIDAS, agora, { permitirTodos: true });
+  const contarForaDoNumero = () => Promise.all([
+    // Mesa do RT: os meses devolvidos ao escritório e os que esperam o RT (só o painel; nunca derruba o painel)
+    painel && e.pmoc && temPmoc
+      ? pendenciasDaMesa(empresaId, quem?.tecnicoId ?? null, e.pmocEditar, agora).catch((err) => { console.error("[sino] mesa do RT", err); return {}; })
+      : {},
+    // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
+    painel && e.avisosChegada
+      ? contarAvisosChegada(empresaId, eo).catch((err) => { console.error("[sino] aviso de chegada", err); return SEM_AVISOS_CHEGADA; })
+      : SEM_AVISOS_CHEGADA,
+    // Lacunas do Conta Azul (o "Painel da IA" avisa recebimentos e pagamentos em atraso): as contas vencidas, com a mesma
+    // conta da lista no cartão "Vencidos" e o período "Todos" (o toque abre a lista assim). Quem vê as contas do dia vê
+    // estas; ficam fora do número, como as do dia
+    e.contasPagarHoje && temFinanceiro ? prisma.contaPagar.count({ where: whereListaPagar(empresaId, SP_CONTAS_VENCIDAS, periodoTodos, agora) }) : 0,
+    e.contasReceberHoje && temFinanceiro ? prisma.contaReceber.count({ where: whereListaReceber(empresaId, SP_CONTAS_VENCIDAS, periodoTodos, agora) }) : 0,
+  ] as const);
+
+  const [contagensDoSino, whatsapp, soNoPainel, [mesaRt, avisosChegada, contasPagarVencidas, contasReceberVencidas]] = await Promise.all([Promise.all([
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
     e.veiculos && temFrota ? contarAlertasVeiculos(empresaId) : Promise.resolve(null),
     e.boletos && temFinanceiro
@@ -294,7 +313,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // A nota baixa (até 2 estrelas) vira aviso próprio do escritório, com o link para a OS (lib/alertas/sino)
     e.aceites ? avisosDeAceite(empresaId, filtroTecnico, { separarNotaBaixa: e.notaBaixa, escopo: eo }) : Promise.resolve(SEM_AVISOS_DE_ACEITE),
     // Admissão assinada esperando ir para o contador (Equipe › Admissões)
-    e.admissoes && empresaTemModulo(desligados, "admissao") ? contarAdmissoesAssinadas(empresaId) : Promise.resolve({ admissoesAssinadas: 0, admissaoAssinadaId: null }),
+    e.admissoes && empresaTemModulo(desligados, "admissao") ? Promise.all([contarAdmissoesAssinadas(empresaId), contarExperiencias(empresaId, agora)]).then(([a, f]) => ({ ...a, ...f }))
+      : Promise.resolve({ admissoesAssinadas: 0, admissaoAssinadaId: null, fimExperiencia: 0, fimExperienciaId: null }),
     // App do técnico: material usado em campo deixou o produto com saldo negativo (o técnico não trava; o escritório confere)
     e.estoqueNegativoCampo && temEstoque
       ? prisma.produto.count({ where: { empresaId, ativo: true, controlaEstoque: true, saldo: { lt: 0 }, materiaisCampo: { some: { removidoEm: null, criadoEm: { gte: new Date(agora.getTime() - DIAS_USO_CAMPO_SINO * 86_400_000) } } } } })
@@ -337,7 +357,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       : Promise.resolve([0, null] as const),
     // Licitações (fase 1, PR C): data crítica que passou sem concluir e a que chega em até 3 dias (a sessão também)
     e.licitacoes && temLicitacoes ? contarAvisosDatas(empresaId, agora) : Promise.resolve(SEM_DATAS),
-  ]), contarWhatsapp(), contarSoNoPainel()]);
+  ]), contarWhatsapp(), contarSoNoPainel(), contarForaDoNumero()]);
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas, faturasDoCliente, datasLicitacao] = contagensDoSino;
   const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, certificadoDigitalDias, documentosEmpresa, contratosVencendo, cadastrosAConferir, retornosAConfirmar, documentosAntesDaSessao, folhaAGerar] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
@@ -412,22 +432,6 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...(await boletosAConferir),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
-  // Mesa do RT: os meses devolvidos ao escritório e os que esperam o RT (só o painel; nunca derruba o painel)
-  const mesaRt = painel && e.pmoc && temPmoc
-    ? await pendenciasDaMesa(empresaId, quem?.tecnicoId ?? null, e.pmocEditar, agora).catch((err) => { console.error("[sino] mesa do RT", err); return {}; })
-    : {};
-  // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
-  const avisosChegada = painel && e.avisosChegada
-    ? await contarAvisosChegada(empresaId, eo).catch((err) => { console.error("[sino] aviso de chegada", err); return SEM_AVISOS_CHEGADA; })
-    : SEM_AVISOS_CHEGADA;
-  // Lacunas do Conta Azul (o "Painel da IA" avisa recebimentos e pagamentos em atraso): as contas vencidas, com a mesma
-  // conta da lista no cartão "Vencidos" e o período "Todos" (o toque abre a lista assim). Quem vê as contas do dia vê
-  // estas; ficam fora do número, como as do dia
-  const periodoTodos = lerPeriodo(SP_CONTAS_VENCIDAS, agora, { permitirTodos: true });
-  const [contasPagarVencidas, contasReceberVencidas] = await Promise.all([
-    e.contasPagarHoje && temFinanceiro ? prisma.contaPagar.count({ where: whereListaPagar(empresaId, SP_CONTAS_VENCIDAS, periodoTodos, agora) }) : Promise.resolve(0),
-    e.contasReceberHoje && temFinanceiro ? prisma.contaReceber.count({ where: whereListaReceber(empresaId, SP_CONTAS_VENCIDAS, periodoTodos, agora) }) : Promise.resolve(0),
-  ]);
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {

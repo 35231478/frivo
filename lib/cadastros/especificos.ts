@@ -43,7 +43,8 @@ export const msgPerfilPassaDoLimite = (usam: number) =>
   `${usam === 1 ? "1 usuário ativo usa" : `${usam} usuários ativos usam`} este perfil. Como Contador, a empresa passaria do limite de ${LIMITE_CONTADORES} contadores com acesso. Troque o perfil desses usuários antes.`;
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { criarUmPorVez, erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
-import { AVISO_CENTRO_DO_REEMBOLSO, centroSemChave, comissoesComCargo } from "@/lib/cadastros/uso-sem-chave";
+import { AVISO_CENTRO_DO_REEMBOLSO, admissoesComCargo, centroSemChave, comissoesComCargo, modeloNaAdmissao } from "@/lib/cadastros/uso-sem-chave";
+import { MSG_MODELO_NA_FILA, motivoForaDaFila, type ModeloParaFila } from "@/lib/admissao/fila";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { colisaoDeCodigo, criarProdutoComCodigo, criarServicoComCodigo, servicoComCodigo } from "@/lib/cadastros/codigos-server";
@@ -56,7 +57,12 @@ import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { feriadosNacionais } from "@/lib/dias-uteis";
 import { custosMedios } from "@/lib/estoque/custo";
 import { bancoDoCodigo } from "@/lib/financeiro/bancos";
+import { ERRO_FORA_DA_TABELA } from "@/lib/nfse/nbs";
+import { nbsNaTabela } from "@/lib/nfse/nbs-server";
 import { dadosDasContas } from "@/lib/financeiro/contas-bancarias-server";
+
+/** NBS que não está na tabela oficial (o registro já conferiu o formato; a tabela é grande e fica só no servidor) */
+const nbsInvalida = (v: unknown) => typeof v === "string" && !nbsNaTabela(v);
 
 /**
  * Regras ESPECÍFICAS de alguns cadastros padronizados (perfis de acesso, modelos de encargos,
@@ -90,6 +96,8 @@ export interface RegrasCadastro {
   enriquecer?: (itens: Registro[], empresaId: string) => Promise<Registro[]>;
   criar?: (dados: Record<string, unknown>, ator: Ator) => Promise<Gravacao>;
   editar?: (existente: Registro, dados: Record<string, unknown>, ator: Ator) => Promise<Gravacao>;
+  /** Motivo que impede ESTA alteração no cadastro sem gravação própria; null = pode */
+  bloqueioEditar?: (existente: Registro, dados: Record<string, unknown>) => Promise<string | null>;
   /** Motivo que impede inativar (ativo=false) ou reativar (ativo=true); null = pode. */
   bloqueioAtivo?: (registro: Registro, ativo: boolean, ator: Pick<Ator, "id" | "empresaId" | "role" | "permissoes">) => Promise<string | null>;
   /** Motivo que impede EXCLUIR de vez, além do que impede inativar e de estar em uso; null = pode */
@@ -520,7 +528,7 @@ const tabelasPreco: RegrasCadastro = {
     const cl = pl(clientes, "cliente ativo usa", "clientes ativos usam");
     if (clientes) avisos.push(`${cl} esta tabela: segue${clientes === 1 ? "" : "m"} ligado${clientes === 1 ? "" : "s"} a ela (como “inativa”), com os preços padrão do catálogo até a troca ou reativação.`);
     const ct = pl(contratos, "contrato ativo usa", "contratos ativos usam");
-    if (contratos) avisos.push(`${ct} esta tabela: as OS e medições voltam ao catálogo até a troca ou reativação.`);
+    if (contratos) avisos.push(`${ct} esta tabela: as OS e faturas voltam ao catálogo até a troca ou reativação.`);
     return { usos: [{ rotulo: pl(clientes, "cliente ativo", "clientes ativos"), total: clientes }, { rotulo: pl(contratos, "contrato ativo", "contratos ativos"), total: contratos }], avisos };
   },
 };
@@ -827,6 +835,7 @@ const servicos: RegrasCadastro = {
     if (erroTabela) return falha(400, erroTabela, "tabelaExclusivaId");
     const erroCentro = await validarCentroCusto(d.centroCustoId, ator.empresaId);
     if (erroCentro) return falha(400, erroCentro, "centroCustoId");
+    if (nbsInvalida(d.codigoNbs)) return falha(400, ERRO_FORA_DA_TABELA, "codigoNbs");
     const n = normalizarCodigoServico(d.codigo);
     if (n.erro) return falha(400, n.erro, "codigo");
     if (n.codigo) { const dup = await servicoComCodigo(ator.empresaId, n.codigo); if (dup) return falha(409, msgCodigoServico(n.codigo, dup), "codigo"); }
@@ -856,6 +865,7 @@ const servicos: RegrasCadastro = {
     if (erroTabela) return falha(400, erroTabela, "tabelaExclusivaId");
     const erroCentro = await validarCentroCusto(data.centroCustoId, ator.empresaId, existente.centroCustoId as string | null);
     if (erroCentro) return falha(400, erroCentro, "centroCustoId");
+    if (nbsInvalida(data.codigoNbs)) return falha(400, ERRO_FORA_DA_TABELA, "codigoNbs");
     if ("codigo" in data) {
       const n = normalizarCodigoServico(data.codigo);
       if (n.erro) return falha(400, n.erro, "codigo");
@@ -1561,5 +1571,18 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "locais-estoque": locaisEstoque,
   "kits-material": kitsMaterial,
   // A divisão da comissão por cargo guarda o cargo sem chave no banco: excluído, a parte dele sumia da divisão
-  cargos: { usosDoPar: async (c) => { const n = await comissoesComCargo(String(c.empresaId), c.id); return n ? [{ rotulo: pl(n, "regra de comissão", "regras de comissão"), total: n }] : []; } },
+  cargos: {
+    usosDoPar: async (c) => {
+      const [comissoes, admissao] = await Promise.all([comissoesComCargo(String(c.empresaId), c.id), admissoesComCargo(String(c.empresaId), c.id)]);
+      return [...(comissoes ? [{ rotulo: pl(comissoes, "regra de comissão", "regras de comissão"), total: comissoes }] : []), ...(admissao ? [{ rotulo: pl(admissao, "documento da admissão", "documentos da admissão"), total: admissao }] : [])];
+    },
+  },
+  // O modelo que vai junto com o contrato da admissão: inativo, ou com campo que só o RH preenche, a pessoa ficaria sem ele
+  "modelos-documento": {
+    bloqueioAtivo: async (m, ativo, ator) => (!ativo && (await modeloNaAdmissao(ator.empresaId, m.id)) ? MSG_MODELO_NA_FILA : null),
+    bloqueioEditar: async (m, dados) => {
+      const motivo = motivoForaDaFila({ ...m, ...dados } as unknown as ModeloParaFila);
+      return motivo && (await modeloNaAdmissao(String(m.empresaId), m.id)) ? `${motivo}. ${MSG_MODELO_NA_FILA}` : null;
+    },
+  },
 };

@@ -65,6 +65,7 @@ export async function carregarContexto(
   const existentes = new Map<string, string>();
   const refs: Record<string, OpcaoRef[]> = {};
   const mapas: Record<string, Map<string, string>> = {};
+  let noFrivo: ContextoImportacao["contas"];
   /** Clientes da empresa: documento (só dígitos), ou o nome de quem não tem documento → id; e o nome → documento */
   const clientesPorDoc = async () => {
     const [cs, fs] = await Promise.all([
@@ -306,7 +307,7 @@ export async function carregarContexto(
       break;
     }
     case "receitas": {
-      await carregarContextoReceitas(empresaId, existentes, refs, mapas, permitido);
+      noFrivo = await carregarContextoReceitas(empresaId, existentes, refs, mapas, permitido);
       break;
     }
     // Mudança de sistema: o plano de categorias, os centros de custo e as contas financeiras com o saldo inicial
@@ -340,7 +341,7 @@ export async function carregarContexto(
       break;
     }
     case "despesas": {
-      await carregarContextoDespesas(empresaId, existentes, refs, mapas, permitido);
+      noFrivo = await carregarContextoDespesas(empresaId, existentes, refs, mapas, permitido);
       break;
     }
     case "veiculos": {
@@ -359,7 +360,7 @@ export async function carregarContexto(
     }
   }
   const exportadas = entidade === "contratos" || entidade === "pmocs" ? await linhasExportadas(entidade, empresaId, refs) : undefined;
-  return { existentes, refs, podeAtualizar, permitido, mapas, exportadas, atuais: podeAtualizar ? await valoresAtuais(entidade, empresaId, refs) : undefined };
+  return { existentes, refs, podeAtualizar, permitido, mapas, exportadas, contas: noFrivo, atuais: podeAtualizar ? await valoresAtuais(entidade, empresaId, refs) : undefined };
 }
 
 /**
@@ -1174,8 +1175,8 @@ async function gravarTudo(
   for (const id of cargosCriadosIds) itens.push({ entidade: "cargos", registroId: id, acao: "CRIADO", linha: null });
   const preparo: PreparoGravacao = {
     ef, tipos, usuarioId: o.usuarioId ?? null,
-    ...(entidade === "receitas" && { receitas: await prepararReceitas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, arquivo: o.arquivo, marcar: o.marcar }) }),
-    ...(entidade === "despesas" && { despesas: await prepararDespesas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, marcar: o.marcar }) }),
+    ...(entidade === "receitas" && { receitas: await prepararReceitas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, arquivo: o.arquivo, marcar: o.marcar, vistas: analise.contasVistas }) }),
+    ...(entidade === "despesas" && { despesas: await prepararDespesas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, marcar: o.marcar, vistas: analise.contasVistas }) }),
   };
 
   // Uma linha por vez: é uma transação só, e a 1ª que falha encerra tudo

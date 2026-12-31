@@ -11,6 +11,7 @@
  *   • ver, baixar, anexar e alterar a validade → "Equipes / Colaboradores › gerenciar" (é a
  *     permissão que a ficha completa — CPF, RG, documentos — já exigia para abrir);
  *   • o disciplinar (advertência, suspensão) → também "Documentos do colaborador › disciplinar", como o gerado;
+ *   • o contracheque → também "Financeiro › Custo de pessoal"; pela ficha só se vê e baixa: importar o mês de novo substitui;
  *   • excluir → "Equipes / Colaboradores › excluir", a mesma de inativar e apagar o colaborador.
  */
 
@@ -18,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { validarDataUrl } from "@/lib/anexos-server";
 import { diaCivilDeChave } from "@/lib/fuso";
 import {
-  CATEGORIA_DISCIPLINAR, CATEGORIA_PADRAO, NOME_MAX, categoriaValida, ehDisciplinar, nomePadrao,
+  CATEGORIA_CONTRACHEQUE, CATEGORIA_DISCIPLINAR, CATEGORIA_PADRAO, NOME_MAX, categoriaValida, ehDisciplinar, nomePadrao,
 } from "@/lib/colaborador/documentos";
 
 export class ErroDocumento extends Error {
@@ -33,9 +34,13 @@ export const DOCUMENTOS_POR_COLABORADOR_MAX = 120;
 
 const MSG_NAO_ENCONTRADO = "Documento não encontrado. Atualize a página.";
 const MSG_SEM_DISCIPLINAR = "Sem permissão para esta ação. Fale com o administrador.";
-/** Sem "Documentos do colaborador › disciplinar", o documento disciplinar não existe para a pessoa (404) */
-const semDisciplinar = (podeDisciplinar: boolean) =>
-  podeDisciplinar ? {} : { OR: [{ categoria: null }, { categoria: { not: CATEGORIA_DISCIPLINAR } }] };
+/** O que a pessoa pode ver além dos papéis comuns */
+export interface VeDocumentos { disciplinar: boolean; folha: boolean }
+/** Sem a permissão dele, o documento disciplinar ou o contracheque não existe para a pessoa (404) */
+const semSigilosos = (ve: VeDocumentos) => {
+  const fora = [...(ve.disciplinar ? [] : [CATEGORIA_DISCIPLINAR]), ...(ve.folha ? [] : [CATEGORIA_CONTRACHEQUE])];
+  return fora.length ? { OR: [{ categoria: null }, { categoria: { notIn: fora } }] } : {};
+};
 
 export interface DocumentoLinha {
   id: string;
@@ -95,10 +100,10 @@ async function exigirColaborador(colaboradorId: string, empresaId: string): Prom
 }
 
 /** Os documentos vivos de um colaborador, do mais novo para o mais antigo. */
-export async function documentosDoColaborador(colaboradorId: string, empresaId: string, podeDisciplinar: boolean): Promise<DocumentoLinha[]> {
+export async function documentosDoColaborador(colaboradorId: string, empresaId: string, ve: VeDocumentos): Promise<DocumentoLinha[]> {
   await exigirColaborador(colaboradorId, empresaId);
   const linhas = await prisma.colaboradorDocumento.findMany({
-    where: { colaboradorId, excluidoEm: null, ...semDisciplinar(podeDisciplinar) },
+    where: { colaboradorId, excluidoEm: null, ...semSigilosos(ve) },
     select: SELECT_LINHA,
     orderBy: [{ criadoEm: "desc" }],
   });
@@ -141,7 +146,7 @@ export async function anexarDocumento(
   if (ehDisciplinar({ categoria }) && !autor.podeDisciplinar) throw new ErroDocumento(MSG_SEM_DISCIPLINAR, 403);
   const vencimento = lerVencimento(dados.dataVencimento);
 
-  const quantos = await prisma.colaboradorDocumento.count({ where: { colaboradorId, excluidoEm: null } });
+  const quantos = await prisma.colaboradorDocumento.count({ where: { colaboradorId, excluidoEm: null, origem: { not: "FOLHA" } } });
   if (quantos >= DOCUMENTOS_POR_COLABORADOR_MAX) {
     throw new ErroDocumento("Muitos documentos neste colaborador. Exclua algum antes de anexar outro.", 409);
   }
@@ -186,7 +191,7 @@ export async function alterarDocumento(
   documentoId: string, colaboradorId: string, empresaId: string, dados: DadosAlterar, podeDisciplinar: boolean,
 ): Promise<DocumentoLinha> {
   const atual = await prisma.colaboradorDocumento.findFirst({
-    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId }, ...semDisciplinar(podeDisciplinar) },
+    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId }, ...semSigilosos({ disciplinar: podeDisciplinar, folha: false }) },
     select: { id: true, categoria: true, tipo: true, origem: true },
   });
   if (!atual) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
@@ -231,7 +236,7 @@ export async function excluirDocumento(
 ): Promise<void> {
   const { podeDisciplinar } = autor;
   const { count } = await prisma.colaboradorDocumento.updateMany({
-    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId }, ...semDisciplinar(podeDisciplinar) },
+    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId }, ...semSigilosos({ disciplinar: podeDisciplinar, folha: false }) },
     data: { excluidoEm: agora, excluidoPorId: autor.usuarioId },
   });
   if (!count) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
@@ -239,10 +244,10 @@ export async function excluirDocumento(
 
 /** O arquivo em si, para a resposta de download. 404 quando não há arquivo guardado. */
 export async function arquivoDoDocumento(
-  documentoId: string, colaboradorId: string, empresaId: string, podeDisciplinar: boolean,
+  documentoId: string, colaboradorId: string, empresaId: string, ve: VeDocumentos,
 ): Promise<{ nome: string; conteudo: string }> {
   const d = await prisma.colaboradorDocumento.findFirst({
-    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId }, ...semDisciplinar(podeDisciplinar) },
+    where: { id: documentoId, colaboradorId, excluidoEm: null, colaborador: { empresaId }, ...semSigilosos(ve) },
     select: { nome: true, arquivoUrl: true },
   });
   if (!d) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);

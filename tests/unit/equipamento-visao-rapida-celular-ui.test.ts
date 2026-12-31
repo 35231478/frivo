@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { permissoesTotais } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: () => {}, useSession: () => ({ data: null, update: vi.fn() }) }));
@@ -47,5 +47,27 @@ describe("visão rápida da ficha do equipamento", () => {
       expect((c.lastElementChild as HTMLElement).className.split(/\s+/).filter((x) => /^(line-clamp|truncate)/.test(x))).toEqual([]);
       expect(c.className).toMatch(/\bflex-col\b/); // o botão centraliza o conteúdo na vertical; em coluna, não
     }
+  });
+
+  it("quem não abre OS (o vendedor) vê a próxima manutenção sem link; quem abre continua com ele", async () => {
+    const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { ModulosProvider } = await import("@/components/providers/modulos-provider");
+    const caixa = document.body.appendChild(document.createElement("div")); raiz = createRoot(caixa);
+    const abrir = async (permissoes: Permissoes) => {
+      const ficha = createElement(EquipamentoPerfil as any, {
+        equipamento, tipoNome: "Cassete", historico: [], linhaDoTempo: [],
+        indicadores: { ultimoAtendimento: null, totalAtendimentos: 4, proxima: { data: "2026-12-30T12:00:00.000Z", origem: "Manutenção corretiva", osId: "os1" } },
+      });
+      await act(async () => {
+        raiz.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ModulosProvider as any, { desligados: [] }, ficha) }));
+      });
+      const visao = document.querySelector("[data-visao-rapida]")!;
+      expect(visao.children).toHaveLength(3);
+      expect(visao.textContent).toContain("Manutenção corretiva");
+      return visao.querySelectorAll('a[href="/ordens/os1"]').length;
+    };
+    expect(await abrir(montarPermissoes({ clientes: ["visualizar"], equipamentos: ["visualizar"], orcamentos: ["visualizar", "criar"] }))).toBe(0);
+    expect(await abrir(permissoesTotais())).toBe(1);
   });
 });

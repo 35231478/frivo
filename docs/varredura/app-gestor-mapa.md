@@ -486,3 +486,18 @@ Toques e segundos de cada tarefa: `docs/app-gestor/um-dia-do-encarregado.md`.
 | Itens de menu e botões da OS com menos de 44 px | OS | 44 px abaixo de 1024 px | corrigido |
 
 Prints em 390: `docs/prints/app-gestor-celular/69-` a `72-`.
+
+## O dia do dono da empresa pequena (30/12)
+
+Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
+
+| Problema | Tela | O que mudou | Resultado |
+|---|---|---|---|
+| Salvar e Confirmar atrás do teclado | toda janela e tela cheia | ocupam só o espaço acima do teclado | corrigido |
+| Campo da resposta e Enviar atrás do teclado | Atendimento, Conversas | a conversa encolhe com o teclado | corrigido |
+| Lista de nomes atrás do teclado | Trocar técnico, abrir OS | a pesquisa sobe para o topo | corrigido |
+| Primeiro toque no pino se perdia | Mapa | abre o cartão no primeiro toque | corrigido, em PR próprio |
+| Medir ambiente sem pavimento | Novo orçamento | mostra o pavimento e cria o ambiente | corrigido, em PR próprio |
+| Baixa com os campos no fim e a conta vazia | Informar recebimento, Informar pagamento | dinheiro primeiro, conta única escolhida | corrigido, em PR próprio |
+| Caixa de marcar de 17 px, rodapé quebrado | Folha do mês | 44 px, total em cima dos botões | corrigido, em PR próprio |
+| Vencem hoje, aprovar despesa, DRE e Painel | Financeiro | nada | ok |

@@ -2,7 +2,8 @@
  * "Visita remarcada": o e-mail ao cliente depois de remarcar pela lista de Atividades (lib/despacho/regras). Vai para
  * os mesmos contatos dos outros avisos da OS (lib/execucao/aviso-cliente › destinatariosDaOs), pelo envio da empresa
  * (`enviarEmail`: modelo editável, registro em email_logs). O resultado fica no Histórico da OS: avisado, ou o motivo
- * de não avisar (cliente sem e-mail, e-mail da empresa desligado, falha no envio).
+ * de não avisar (cliente sem e-mail, e-mail da empresa desligado, falha no envio). O mesmo caminho avisa a troca de
+ * técnico e a visita da OS aberta pelo chat, cada uma com o seu modelo.
  */
 import { SELECT_ACESSO_DO_AVISO } from "@/lib/portal/avisos-local";
 import { prisma } from "@/lib/prisma";
@@ -17,12 +18,12 @@ const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
 
 export async function avisarClienteRemarcacao(
-  empresaId: string, usuarioId: string, visita: { osId: string; quando: Date; /** O modelo do e-mail; sem ele, "Visita remarcada" */ modelo?: string; /** "Chuva", na linha Motivo do e-mail e no histórico */ motivo?: string; /** Visita sem hora marcada: o e-mail diz só o dia */ semHora?: boolean },
+  empresaId: string, usuarioId: string, visita: { osId: string; quando: Date; /** O modelo do e-mail; sem ele, "Visita remarcada" */ modelo?: string; /** "Chuva", na linha Motivo do e-mail e no histórico */ motivo?: string; /** Visita sem hora marcada: o e-mail diz só o dia */ semHora?: boolean; /** As ações no Histórico da OS (avisado, não avisado); sem isto, as da remarcação */ historico?: readonly [string, string] },
 ): Promise<{ ok: true; para: string } | { ok: false; motivo: string }> {
   const os = await prisma.ordemServico.findFirst({
     where: { id: visita.osId, empresaId },
     select: {
-      id: true, numero: true, unidadeId: true, unidade: { select: { nome: true } },
+      id: true, numero: true, chamadoNumero: true, unidadeId: true, unidade: { select: { nome: true } },
       cliente: { select: { id: true, nome: true, nomeFantasia: true, emailReceberOs: true, emailsCopia: true } },
       contatoOrigem: { select: { email: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } },
     },
@@ -39,7 +40,7 @@ export async function avisarClienteRemarcacao(
     try {
       envio = await enviarEmail(empresaId, {
         tipo: visita.modelo ?? TEMPLATE_VISITA_REMARCADA, para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
-        variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, data_visita: data, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
+        variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.chamadoNumero || os.numero, data_visita: data, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
         dados: [{ rotulo: "Local", valor: os.unidade?.nome }, { rotulo: "Motivo", valor: visita.motivo }],
       });
     } catch (e) {
@@ -52,7 +53,7 @@ export async function avisarClienteRemarcacao(
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: os.id, usuarioId,
-      acao: resultado.ok ? ACAO_HISTORICO_AVISO : ACAO_HISTORICO_SEM_AVISO,
+      acao: (visita.historico ?? [ACAO_HISTORICO_AVISO, ACAO_HISTORICO_SEM_AVISO])[resultado.ok ? 0 : 1],
       detalhes: resultado.ok ? `E-mail para ${resultado.para}: visita em ${data}.${visita.motivo ? ` Motivo: ${visita.motivo}.` : ""}` : `${maiuscula(resultado.motivo)}.`,
     },
   });

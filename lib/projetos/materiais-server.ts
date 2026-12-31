@@ -89,7 +89,7 @@ export async function movimentosDasObras(db: Db, empresaId: string, projetoIds: 
       select: { id: true, numero: true, status: true, projetoId: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
     }) : Promise.resolve([]),
     projetoIds.length ? db.notaCompraItem.findMany({
-      where: { projetoId: { in: projetoIds }, produtoId: { not: null }, nota: { empresaId, status: "LANCADA" } },
+      where: { projetoId: { in: projetoIds }, produtoId: { not: null }, nota: { empresaId, status: "LANCADA", lancadaPelaCompra: false } },
       select: { projetoId: true, produtoId: true, quantidade: true, fatorConversao: true },
     }) : Promise.resolve([]),
   ]);

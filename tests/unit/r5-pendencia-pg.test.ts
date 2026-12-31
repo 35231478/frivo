@@ -255,6 +255,14 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     expect(g.status).toBe(200);
     expect(g.json.pendencia).toMatchObject({ estado: "ABERTA", origem: "TECNICO", origemTexto: "Pedido no app por João Silva.", pedidoTecnico: "Compressor com ruído, trocar." });
     expect(g.json.podeAgir).toBe(true);
+
+    // visita de equipe: quem marcou no app não é o responsável; vale o nome de quem marcou (o último, naquela atividade)
+    const { titulo } = await prisma.atividadeOs.findUnique({ where: { id: manut.at } });
+    const { acaoHistoricoOrcamento, detalheHistoricoOrcamento } = await import("@/lib/tecnico/precisa-orcamento");
+    await prisma.osHistorico.create({ data: { ordemServicoId: manut.os, usuarioId: "uVe", acao: acaoHistoricoOrcamento(true), detalhes: detalheHistoricoOrcamento(titulo, { marcado: true, observacao: null }) } });
+    const { nome } = await prisma.usuario.findUnique({ where: { id: "uVe" } });
+    expect((await chamar(PEND, "GET", { id: manut.os })).json.pendencia.origemTexto).toBe(`Pedido no app por ${nome}.`);
+    expect(await srv.quemPediuOrcamento("e2", manut.os, null)).toBeNull(); // outra empresa não lê
   });
 
   it("a OS mostra a pendência: quem só vê OS lê (sem agir, sem o painel); outra empresa e inexistente = 404", async () => {

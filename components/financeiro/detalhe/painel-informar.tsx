@@ -91,6 +91,8 @@ interface PropsInformar {
   onConfirmar: (dados: DadosInformar, opcoes: { emitirRecibo: boolean }) => Promise<string | null>;
   /** O lançamento e a parcela, antes do recebimento; o rateio, no fim */
   antes?: ReactNode; depois?: ReactNode;
+  /** De quem é a conta e o que é: no celular, onde `antes` vai para baixo do dinheiro */
+  resumo?: string;
   /** Algo fora destes campos mudou (o comprovante escolhido) */
   alterado?: boolean;
 }
@@ -100,7 +102,7 @@ export function PainelInformar(p: PropsInformar) {
   return p.aberto ? <Informar key={`${p.numero}|${p.saldo}`} {...p} /> : null;
 }
 
-function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, descontoAteVencer = null, boletoValendo = false, onCancelar, onConfirmar, antes, depois, alterado = false }: PropsInformar) {
+function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, descontoAteVencer = null, boletoValendo = false, onCancelar, onConfirmar, antes, depois, resumo, alterado = false }: PropsInformar) {
   const R = ROTULOS[tipo];
   const [valor, setValor] = useState<number | null>(saldo);
   // Como no Conta Azul, a data já vem com o vencimento; a baixa não tem data futura, então a conta a vencer vem com hoje
@@ -185,24 +187,26 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
           </div>
         </>
       )}>
-      <div ref={corpoRef} className="space-y-4">
-      {antes}
+      {/* No celular o dinheiro vem primeiro, e o lançamento, a parcela e o rateio ficam embaixo */}
+      <div ref={corpoRef} className="flex flex-col gap-4">
+      {resumo && <p className="px-1 text-sm font-medium text-ink md:hidden" data-resumo-informar>{resumo}</p>}
+      {antes && <div className="max-md:order-1">{antes}</div>}
       <Bloco titulo={R.secao} dados={{ "data-bloco": "informar" }}>
         <p className="text-sm text-ink-muted -mt-1">O {R.movimento} pode ser total ou parcial. O restante fica em aberto.</p>
         {erro && <p ref={aVista} role="alert" className="text-sm text-atrasado-texto" data-erro-informar>{erro}</p>}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3 max-sm:items-end">
           <FormField label="Valor da parcela">
             <InputDinheiro valor={valorParcela} onChange={() => {}} disabled aria-label="Valor da parcela" data-valor-parcela />
           </FormField>
           <FormField label={R.data} required error={dataFutura ?? undefined}><InputData value={data} onChange={mudarData} aria-label={R.data} /></FormField>
-          <FormField label={R.forma}>
+          <FormField label={R.forma} className="max-sm:col-span-2">
             <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label={R.forma} data-forma-informar>
               <option value="">Não informada</option>
               {Object.entries(LABELS_FORMA_PAGAMENTO).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </Select>
           </FormField>
-          <CampoContaBancaria lado={tipo === "receita" ? "receber" : "pagar"} valor={contaId} onChange={setContaId} rotulo="Conta" destacarVazia />
-          <FormField label={R.valor} required dica={`Menos que o saldo (${formatarMoeda(saldo)}) é ${R.movimento} parcial: o restante continua em aberto, no mesmo vencimento.`}>
+          <div className="max-sm:col-span-2"><CampoContaBancaria lado={tipo === "receita" ? "receber" : "pagar"} valor={contaId} onChange={setContaId} rotulo="Conta" destacarVazia /></div>
+          <FormField label={R.valor} required className="max-sm:col-span-2" dica={`Menos que o saldo (${formatarMoeda(saldo)}) é ${R.movimento} parcial: o restante continua em aberto, no mesmo vencimento.`}>
             <InputDinheiro valor={valor} onChange={setValor} aria-label={R.valor} data-valor-informar />
           </FormField>
           {campos.map((k) => <Fragment key={k}>{encargo(k, ROTULO_ENCARGO[k])}</Fragment>)}
@@ -251,7 +255,7 @@ function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, mot
           <div data-sem-aviso>{anexos}</div>
         </Recolhivel>
       )}
-      {depois}
+      {depois && <div className="max-md:order-2">{depois}</div>}
       </div>
     </PainelDetalhe>
   );

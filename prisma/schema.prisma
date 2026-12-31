@@ -594,7 +594,10 @@ model Empresa {
   folhaAjustesMes         FolhaAjusteMes[]
   folhaVales              FolhaVale[]
   folhaValeDescontos      FolhaValeDesconto[]
+  folhaContracheques      FolhaContracheque[]
+  folhaCodigosContador    FolhaCodigoContador[]
   issMunicipios           IssMunicipio[]
+  nbsItens                NbsItem[]
   servicoMunicipios       ServicoMunicipio[]
   veiculos                Veiculo[]
   equipes                 Equipe[]
@@ -688,6 +691,8 @@ model Empresa {
   admissaoConfig         AdmissaoConfig?
   documentoModelos       DocumentoModelo[]
   documentosEmitidos     DocumentoEmitido[]
+  documentoLotes         DocumentoLote[]
+  assinaturaProvas          AssinaturaProva[]
   documentacaoEnvios     DocumentacaoEnvio[]
   modulos                EmpresaModulo[]
   anotacoesInternas      AnotacaoInterna[]
@@ -1594,6 +1599,8 @@ model Usuario {
   documentoModelosCriados      DocumentoModelo[]         @relation("DocumentoModeloCriadoPor")
   documentosEmitidosCriados    DocumentoEmitido[]        @relation("DocumentoEmitidoCriadoPor")
   documentosEmitidosCancelados DocumentoEmitido[]        @relation("DocumentoEmitidoCanceladoPor")
+  documentosEmitidosLinks      DocumentoEmitido[]        @relation("DocumentoEmitidoLinkCriadoPor")
+  documentoLotes               DocumentoLote[]
   documentacaoEnviosCriados    DocumentacaoEnvio[]       @relation("DocumentacaoEnvioCriadoPor")
   documentacaoEnviosRevogados  DocumentacaoEnvio[]       @relation("DocumentacaoEnvioRevogadoPor")
   documentacaoEventos          DocumentacaoEnvioEvento[]
@@ -1879,10 +1886,14 @@ model Tecnico {
   folhaItensFixos       FolhaItemFixo[]
   folhaAjustesMes       FolhaAjusteMes[]
   folhaVales            FolhaVale[]
+  folhaContracheques    FolhaContracheque[]
+  folhaCodigosContador  FolhaCodigoContador[]
   posicao               TecnicoPosicao?
 
   pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
   pmocsTecnicoPadrao Pmoc[]                 @relation("PmocTecnicoPadrao")
+  contratosPreventiva Contrato[]            @relation("ContratoTecnicoPreventiva")
+  contratosReserva    Contrato[]            @relation("ContratoTecnicoReserva")
   pmocItensTecnico  PmocCronograma[]        @relation("PmocItemTecnico")
   projetoEtapas     ProjetoEtapa[]          @relation("ProjetoEtapaTecnico")
   contasPagar       ContaPagar[]
@@ -2700,6 +2711,19 @@ model Contrato {
   tipoOsRecorrenciaId   String?              @map("tipo_os_recorrencia_id")
   tecnicoRecorrenciaId  String?              @map("tecnico_recorrencia_id")
 
+  /// Equipe da preventiva (30/12): a equipe OU o colaborador que atende as preventivas do contrato. Opcional, um dos dois.
+  /// Vale quando o item do cronograma e o plano estão em branco (lib/pmoc-executor) e na OS de tipo com "Usar a equipe do
+  /// contrato". SQL: prisma/sql/2027-07-22_contrato_equipe_preventiva.sql
+  equipePreventivaId  String?  @map("equipe_preventiva_id")
+  tecnicoPreventivaId String?  @map("tecnico_preventiva_id")
+  equipePreventiva    Equipe?  @relation("ContratoEquipePreventiva", fields: [equipePreventivaId], references: [id], onDelete: SetNull)
+  tecnicoPreventiva   Tecnico? @relation("ContratoTecnicoPreventiva", fields: [tecnicoPreventivaId], references: [id], onDelete: SetNull)
+  /// Reserva (31/12): entra na OS gerada quando a equipe da preventiva está inativa ou sem ninguém apto no tipo de OS
+  equipeReservaId     String?  @map("equipe_reserva_id")
+  tecnicoReservaId    String?  @map("tecnico_reserva_id")
+  equipeReserva       Equipe?  @relation("ContratoEquipeReserva", fields: [equipeReservaId], references: [id], onDelete: SetNull)
+  tecnicoReserva      Tecnico? @relation("ContratoTecnicoReserva", fields: [tecnicoReservaId], references: [id], onDelete: SetNull)
+
   // Origem: proposta de contrato (orçamento) que gerou este contrato
   origemOrcamentoId String? @unique @map("origem_orcamento_id")
   /// COM-1.2 — o vendedor do contrato: o da proposta que o originou (ou quem o criou), TRAVADO; só "Trocar vendedor"
@@ -2820,6 +2844,10 @@ model Contrato {
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
+  @@index([equipePreventivaId])
+  @@index([tecnicoPreventivaId])
+  @@index([equipeReservaId])
+  @@index([tecnicoReservaId])
   @@index([tabelaPrecoId])
   @@map("contratos")
 }
@@ -3161,6 +3189,9 @@ model Servico {
   ibscbsClassTrib     String?  @map("ibscbs_class_trib") @db.VarChar(6)
   /// Indicador da operação (cIndOp, Anexo VII da NFS-e Nacional). Vazio = o padrão da empresa
   ibscbsIndOp         String?  @map("ibscbs_ind_op") @db.VarChar(6)
+  /// NBS deste serviço (9 dígitos, tabela oficial do Anexo B da NFS-e Nacional). Vazio = o padrão do item da LC 116
+  /// (NbsItem). SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
+  codigoNbs           String?  @map("codigo_nbs") @db.VarChar(9)
 
   ativo    Boolean  @default(true)
   criadoEm DateTime @default(now()) @map("criado_em")
@@ -3570,6 +3601,9 @@ model TipoOs {
   /// Vazio = o padrão: avisa quando o tipo exige equipamento e usa o checklist geral; os tipos antigos são marcados uma
   /// vez pelo arquivo _preencher.sql. A regra é lib/tecnico/conferir-conclusao › avisaNaoAtendidosDoTipo (nunca pelo nome do tipo)
   avisarNaoAtendidos     Boolean? @map("avisar_nao_atendidos")
+  /// "Usar a equipe do contrato" (30/12): a OS deste tipo já vem com a Equipe da preventiva do contrato e o veículo dela.
+  /// Vazio = o padrão: ligado nos tipos usados em cronograma, desligado nos outros (lib/contratos/equipe-preventiva-server)
+  usarEquipeContrato     Boolean? @map("usar_equipe_contrato")
   /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
   /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
@@ -6311,6 +6345,8 @@ model ContaReceber {
   boletoLinhaDigitavel String?       @map("boleto_linha_digitavel")
   /// Pix do boleto (o "copia e cola" que o banco devolve junto com o boleto)
   boletoPixCopiaECola  String?       @map("boleto_pix_copia_e_cola") @db.Text
+  /// O txid do Pix do boleto (Itaú): liga o aviso do Pix, quando existir, a esta conta
+  boletoTxid           String?       @map("boleto_txid") @db.VarChar(35)
   boletoEmitidoEm      DateTime?     @map("boleto_emitido_em")
   boletoVencimento     DateTime?     @map("boleto_vencimento")
   boletoStatus         BoletoStatus? @map("boleto_status")
@@ -8790,7 +8826,7 @@ model ColaboradorDocumento {
   /// O que o arquivo é e quanto pesa, lidos dos BYTES no envio
   arquivoTipo   String? @map("arquivo_tipo")
   tamanho       Int?
-  /// MANUAL (o RH anexou) | ADMISSAO (o colaborador mandou pelo link)
+  /// MANUAL (o RH anexou) | ADMISSAO (o colaborador mandou pelo link) | GERADO (de um modelo) | FOLHA (contracheque)
   origem        String  @default("MANUAL")
 
   dataVencimento DateTime? @map("data_vencimento")
@@ -8808,6 +8844,8 @@ model ColaboradorDocumento {
   emitido         DocumentoEmitido?
   /// Os pacotes ao cliente em que este arquivo entrou (o rastro de para quem ele foi)
   enviosAoCliente DocumentacaoEnvioItem[]
+  /// O PDF do contracheque do contador (Folha do mês)
+  contracheque    FolhaContracheque?
 
   @@index([colaboradorId, excluidoEm])
   @@map("colaborador_documentos")
@@ -8835,6 +8873,8 @@ model Equipe {
   /// A9: as atividades em que a equipe foi escolhida (junto de outras)
   atividadesEquipes AtividadeEquipe[]
   pmocsPadrao  Pmoc[]           @relation("PmocEquipePadrao")
+  contratosPreventiva Contrato[] @relation("ContratoEquipePreventiva")
+  contratosReserva    Contrato[] @relation("ContratoEquipeReserva")
   pmocItens    PmocCronograma[] @relation("PmocItemEquipe")
   projetoEtapas ProjetoEtapa[]   @relation("ProjetoEtapaEquipe")
 
@@ -9473,6 +9513,63 @@ model FolhaValeDesconto {
   @@map("folha_vale_descontos")
 }
 
+/// Contracheque do contador, lido do PDF (prisma/sql/2027-07-22_contracheques.sql): um por colaborador no mês. Importar de
+/// novo substitui
+model FolhaContracheque {
+  id               String   @id @default(cuid())
+  empresaId        String   @map("empresa_id")
+  colaboradorId    String   @map("colaborador_id")
+  /// "AAAA-MM"
+  competencia      String   @db.VarChar(7)
+  /// O modelo da leitura (lib/folha/contracheque/leitura.ts)
+  modelo           String   @db.VarChar(20)
+  /// O código e o nome da pessoa na folha do contador
+  codigo           String   @db.VarChar(20)
+  nome             String   @db.VarChar(120)
+  vencimentos      Decimal  @db.Decimal(12, 2)
+  descontos        Decimal  @db.Decimal(12, 2)
+  liquido          Decimal  @db.Decimal(12, 2)
+  salarioBase      Decimal? @map("salario_base") @db.Decimal(12, 2)
+  baseInss         Decimal? @map("base_inss") @db.Decimal(12, 2)
+  baseFgts         Decimal? @map("base_fgts") @db.Decimal(12, 2)
+  /// O FGTS do mês, pago pela empresa
+  fgts             Decimal? @db.Decimal(12, 2)
+  baseIrrf         Decimal? @map("base_irrf") @db.Decimal(12, 2)
+  /// [{ codigo, descricao, referencia, vencimento, desconto }]
+  rubricas         Json
+  /// O PDF só dela, em colaborador_documentos
+  documentoId      String?  @unique @map("documento_id")
+  importadoPorNome String   @map("importado_por_nome")
+  importadoEm      DateTime @default(now()) @map("importado_em")
+
+  empresa     Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  colaborador Tecnico               @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  documento   ColaboradorDocumento? @relation(fields: [documentoId], references: [id], onDelete: SetNull)
+
+  @@unique([colaboradorId, competencia])
+  @@index([empresaId, competencia])
+  @@map("folha_contracheques")
+}
+
+/// O código que o contador usa para cada colaborador, aprendido na primeira importação dos contracheques
+model FolhaCodigoContador {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  colaboradorId String   @map("colaborador_id")
+  modelo        String   @db.VarChar(20)
+  codigo        String   @db.VarChar(20)
+  /// O nome que veio com o código: se um dia vier outro, a tela pergunta
+  nome          String   @db.VarChar(120)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  empresa     Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  colaborador Tecnico @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, modelo, codigo])
+  @@index([colaboradorId])
+  @@map("folha_codigos_contador")
+}
+
 /// Lançamentos do mês (anotação do dono, 30/11): hora extra, bônus e desconto de UM colaborador numa competência.
 /// Entram no custo do mês (lib/folha/server › folhaAtual) e na foto do "Fechar mês". Editáveis enquanto a competência
 /// não foi fechada; "excluir" só marca (excluido_em/por): a folha é razão, a linha fica.
@@ -9554,6 +9651,8 @@ model NotaCompra {
   gerarFinanceiro Boolean         @default(true) @map("gerar_financeiro")
   usuarioId      String?          @map("usuario_id")
   lancadaEm      DateTime?        @map("lancada_em")
+  /// Vinculada numa compra que já tinha entrado no estoque e nas contas: a nota só documenta, nada foi lançado por ela
+  lancadaPelaCompra Boolean       @default(false) @map("lancada_pela_compra")
   criadoEm       DateTime         @default(now()) @map("criado_em")
   atualizadoEm   DateTime         @updatedAt @map("atualizado_em")
 
@@ -9977,6 +10076,8 @@ model NotaFiscal {
   /// cIndOp. Vazio = a nota foi sem o grupo IBS/CBS (emitente fora do Padrão Nacional ou sem classificação)
   ibscbsClassTrib   String?   @map("ibscbs_class_trib") @db.VarChar(6)
   ibscbsIndOp       String?   @map("ibscbs_ind_op") @db.VarChar(6)
+  /// A NBS que foi na nota. Vazio = a nota foi sem ela. SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
+  codigoNbs         String?   @map("codigo_nbs") @db.VarChar(9)
   valorServicos     Decimal   @map("valor_servicos") @db.Decimal(12, 2)
   valorDesconto     Decimal   @default(0) @map("valor_desconto") @db.Decimal(12, 2)
   discriminacao     String
@@ -10273,6 +10374,8 @@ model Art {
   /// Encerrada: substituída pela renovação (substituidaPorId) ou encerrada à mão
   encerradaEm          DateTime? @map("encerrada_em")
   substituidaPorId     String?   @map("substituida_por_id")
+  /// 30/12: a ART que não cobre mais nenhum plano vigente e a pessoa escolheu manter: o aviso não volta
+  manterSemUsoEm       DateTime? @map("manter_sem_uso_em")
   criadoPorId          String?   @map("criado_por_id")
   criadoEm             DateTime  @default(now()) @map("criado_em")
   atualizadoEm         DateTime  @updatedAt @map("atualizado_em")
@@ -10317,6 +10420,8 @@ model ArtItem {
   /// Encerrado: renovado (substituidoPorArtId) ou tirado da ART
   encerradoEm         DateTime? @map("encerrado_em")
   substituidoPorArtId String?   @map("substituido_por_art_id")
+  /// O mesmo da ART, por item (na múltipla, o aviso vale por item)
+  manterSemUsoEm      DateTime? @map("manter_sem_uso_em")
   criadoEm            DateTime  @default(now()) @map("criado_em")
   atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
 
@@ -11373,6 +11478,9 @@ model Admissao {
   enviadoContadorPor Usuario? @relation("AdmissaoContadorPor", fields: [enviadoContadorPorId], references: [id], onDelete: SetNull)
   semEmailConfirmadoPor Usuario? @relation("AdmissaoSemEmailPor", fields: [semEmailConfirmadoPorId], references: [id], onDelete: SetNull)
 
+  prova             AssinaturaProva?
+  documentosAssinar DocumentoEmitido[]
+
   @@index([empresaId, situacao])
   @@index([colaboradorId])
   @@map("admissoes")
@@ -11393,6 +11501,15 @@ model AdmissaoConfig {
   /// Período de experiência do modelo de contrato (45 + 45 é o padrão da CLT)
   experienciaDias            Int     @default(45) @map("experiencia_dias")
   experienciaProrrogacaoDias Int     @default(45) @map("experiencia_prorrogacao_dias")
+  /// Assinatura reforçada: localização, visto por parte, assinatura desenhada, código de integridade e representante da
+  /// empresa, na admissão e nos documentos gerados. Desligada, tudo segue como antes.
+  assinaturaReforcada        Boolean @default(false) @map("assinatura_reforcada")
+  /// Quem assina pela empresa (exigidos para ligar a assinatura reforçada)
+  representanteNome          String? @map("representante_nome")
+  representanteCargo         String? @map("representante_cargo")
+  /// Os modelos que vão junto com o contrato, na ordem: [{ "modeloId": "…", "cargoIds": null | ["…"], "obrigatorio": true }]
+  /// cargoIds null = todos os cargos. Vazio ou NULL = só o contrato, como antes.
+  documentosAssinar          Json?   @map("documentos_assinar")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -11428,7 +11545,7 @@ model DocumentoModelo {
   id              String  @id @default(cuid())
   empresaId       String  @map("empresa_id")
   nome            String
-  /// EPI | TERMO | ADVERTENCIA | ADITIVO | OUTRO (TIPOS em lib/documentos/modelos.ts)
+  /// EPI | TERMO | ADVERTENCIA | ADITIVO | OUTRO (TIPOS em lib/documentos/leitura.ts)
   tipo            String
   /// O texto da empresa, com os campos entre chaves ({{nome}}, {{cargo}}…). O sistema preenche o
   /// que conhece; campo desconhecido fica visível, porque esconder só atrasaria a descoberta.
@@ -11452,6 +11569,7 @@ model DocumentoModelo {
   empresa   Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   criadoPor Usuario?           @relation("DocumentoModeloCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   emitidos  DocumentoEmitido[]
+  lotes     DocumentoLote[]
 
   @@unique([empresaId, nome])
   @@index([empresaId, ativo])
@@ -11492,6 +11610,27 @@ model DocumentoEmitido {
   canceladoPorId     String?   @map("cancelado_por_id")
   cancelamentoMotivo String?   @map("cancelamento_motivo")
 
+  /// A assinatura à distância: o link (randomBytes(32).base64url), que também mostra o documento no app do colaborador
+  linkToken       String?   @unique @map("link_token")
+  linkExpiraEm    DateTime? @map("link_expira_em")
+  linkCriadoEm    DateTime? @map("link_criado_em")
+  linkCriadoPorId String?   @map("link_criado_por_id")
+
+  /// A admissão digital de que este papel faz parte (a fila que a pessoa assina depois do contrato). NULL = gerado na ficha.
+  admissaoId  String? @map("admissao_id")
+  /// Exigido para admitir. Só o voluntário pode ser recusado.
+  obrigatorio Boolean @default(false)
+  ordem       Int     @default(0)
+
+  /// A recusa do voluntário: a hora, o motivo (opcional), o IP e o navegador
+  recusadoEm       DateTime? @map("recusado_em")
+  recusaMotivo     String?   @map("recusa_motivo")
+  recusaIp         String?   @map("recusa_ip")
+  recusaUserAgent  String?   @map("recusa_user_agent")
+
+  /// O envio em lote de que este papel faz parte. NULL = gerado na ficha ou na admissão.
+  loteId String? @map("lote_id")
+
   criadoPorId  String?  @map("criado_por_id")
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -11503,9 +11642,96 @@ model DocumentoEmitido {
   criadoPor    Usuario?              @relation("DocumentoEmitidoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   canceladoPor Usuario?              @relation("DocumentoEmitidoCanceladoPor", fields: [canceladoPorId], references: [id], onDelete: SetNull)
 
+  linkCriadoPor Usuario?         @relation("DocumentoEmitidoLinkCriadoPor", fields: [linkCriadoPorId], references: [id], onDelete: SetNull)
+  admissao      Admissao?        @relation(fields: [admissaoId], references: [id], onDelete: SetNull)
+  lote          DocumentoLote?   @relation(fields: [loteId], references: [id], onDelete: SetNull)
+  prova         AssinaturaProva?
+
   @@index([empresaId, tipo])
   @@index([colaboradorId, canceladoEm])
+  @@index([admissaoId])
+  @@index([loteId])
   @@map("documento_emitidos")
+}
+
+/// DOCUMENTOS EM LOTE: um modelo enviado para vários colaboradores já contratados. Quem assinou e quem falta sai dos
+/// documentos do envio, nunca daqui.
+model DocumentoLote {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  modeloId    String?  @map("modelo_id")
+  /// O nome do modelo no dia do envio
+  titulo      String
+  /// Gerada pela tela: o mesmo clique, repetido, devolve o mesmo envio
+  chave       String
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  modelo     DocumentoModelo?   @relation(fields: [modeloId], references: [id], onDelete: SetNull)
+  criadoPor  Usuario?           @relation(fields: [criadoPorId], references: [id], onDelete: SetNull)
+  documentos DocumentoEmitido[]
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, criadoEm])
+  @@map("documento_lotes")
+}
+
+/// A PROVA DA ASSINATURA REFORÇADA, de uma admissão ou de um documento gerado. Nasce no primeiro visto e fecha na
+/// assinatura. Papel assinado sem esta linha segue com a prova e o PDF de sempre.
+model AssinaturaProva {
+  id                 String  @id @default(cuid())
+  empresaId          String  @map("empresa_id")
+  admissaoId         String? @unique @map("admissao_id")
+  documentoEmitidoId String? @unique @map("documento_emitido_id")
+
+  /// LINK | APP | PRESENCIAL
+  canal      String?
+  assinadaEm DateTime? @map("assinada_em")
+  /// O texto inteiro que a pessoa leu, congelado na assinatura, e o SHA-256 dele em hexadecimal
+  texto      String?   @db.Text
+  hash       String?
+  /// A assinatura desenhada no quadro (PNG em data URL)
+  desenho    String?   @db.Text
+
+  /// A posição do aparelho na hora de assinar. NULL = não informada.
+  latitude      Float?
+  longitude     Float?
+  /// Raio da leitura, em metros
+  precisao      Float?
+  localizacaoEm DateTime? @map("localizacao_em")
+  /// A foto, o desenho e a localização vieram de outra assinatura da mesma admissão, colhidos nesta hora. NULL = desta aqui.
+  sequenciaEm   DateTime? @map("sequencia_em")
+
+  /// Quem assina pela empresa, copiado da configuração na assinatura
+  representanteNome  String?   @map("representante_nome")
+  representanteCargo String?   @map("representante_cargo")
+  representanteEm    DateTime? @map("representante_em")
+
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  empresa          Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  admissao         Admissao?         @relation(fields: [admissaoId], references: [id], onDelete: Cascade)
+  documentoEmitido DocumentoEmitido? @relation(fields: [documentoEmitidoId], references: [id], onDelete: Cascade)
+  vistos           AssinaturaVisto[]
+
+  @@index([empresaId])
+  @@map("assinatura_provas")
+}
+
+/// O visto de uma parte do texto (cláusula ou anexo). O hash é o da parte lida: se o texto muda, o visto não vale.
+model AssinaturaVisto {
+  id      String   @id @default(cuid())
+  provaId String   @map("prova_id")
+  ordem   Int
+  titulo  String
+  hash    String
+  em      DateTime @default(now())
+
+  prova AssinaturaProva @relation(fields: [provaId], references: [id], onDelete: Cascade)
+
+  @@unique([provaId, ordem, hash])
+  @@map("assinatura_vistos")
 }
 
 /// DOCUMENTAÇÃO DA EQUIPE PARA O CLIENTE: o pacote que foi montado e enviado — para qual cliente,
@@ -13205,6 +13431,26 @@ model IssMunicipio {
 
   @@unique([empresaId, chave])
   @@map("iss_municipios")
+}
+
+/// NBS padrão por item da lista de serviços (LC 116), por empresa: vale para todo serviço do item sem NBS própria. Só entra
+/// aqui o que uma pessoa confirmou (a correlação oficial é sugestão). Regras puras em lib/nfse/nbs.ts.
+/// SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
+model NbsItem {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  /// "14.01"
+  codigoLc116     String   @map("codigo_lc116") @db.VarChar(5)
+  /// 9 dígitos, sem pontos
+  codigoNbs       String   @map("codigo_nbs") @db.VarChar(9)
+  /// Quem confirmou e quando (o histórico completo fica na trilha)
+  confirmadoPorId String?  @map("confirmado_por_id")
+  confirmadoEm    DateTime @default(now()) @map("confirmado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, codigoLc116])
+  @@map("nbs_itens")
 }
 
 /// Impostos por cidade de prestação NO SERVIÇO (Frente F, item 7; prisma/sql/2027-06-30_servico_municipios.sql): a regra

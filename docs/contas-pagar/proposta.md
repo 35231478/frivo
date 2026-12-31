@@ -234,7 +234,7 @@ coluna Pagamento.
 | Alterar valor | Não existe | Novo valor para as marcadas. Só as em aberto e sem pagamento. Numa conta que se repete, muda só ela: a regra não muda pelo lote |
 | Alterar conta | Não existe | A conta de pagamento, pelo cadastro |
 | Editar | Não existe em lote | Fica para depois do financeiro 100% (pergunta 8) |
-| Excluir | — | No Frivo conta lançada não se apaga: é o **Cancelar** de hoje, com motivo, no lugar do Excluir (pergunta 8) |
+| Excluir | — | No Frivo conta lançada não se apaga: é o **Cancelar** de hoje, com motivo, no lugar do Excluir (pergunta 8; em 30/12 o Excluir entrou e o Cancelar ficou) |
 
 | 1366 | 390 |
 |---|---|
@@ -251,7 +251,7 @@ parâmetro; "agendado" só existe no tipo pagar.
 
 **Linha e detalhe** (prints de 10/12). O menu da linha da despesa em aberto, na ordem do Conta Azul (sem o
 pagamento pela conta digital, que é do banco deles): **Informar pagamento, Editar lançamento, Marcar como
-agendado, Ver detalhes do lançamento, Excluir lançamento** (no Frivo, Cancelar). "Ver detalhes" abre os dados do
+agendado, Ver detalhes do lançamento, Excluir lançamento** (no Frivo, também o Cancelar). "Ver detalhes" abre os dados do
 lançamento em cima (fornecedor, competência, categoria, centro de custo, código, vencimento, descrição e valor
 total) e embaixo a tabela das parcelas e pagamentos (vencimento, forma, conta, valor, juros e multa, desconto,
 situação), com os totais em aberto e pagos; no rodapé, Editar e Informar pagamento. **Informar pagamento**:

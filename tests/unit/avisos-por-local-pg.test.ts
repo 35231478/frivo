@@ -59,7 +59,7 @@ describe("a regra (pura)", () => {
     expect(ler("lib/execucao/aviso-cliente.ts")).toContain("getContatosComunicacao(os.clienteId, TipoComunicacao.ORDENS, { unidadeId: os.unidadeId })");
     expect(ler("lib/relatorio-envio/server.ts")).toContain("getContatosComunicacao(cliente.id, TipoComunicacao.ORDENS, { unidadeId })");
     // As OS lidas pelos envios trazem o local
-    expect(ler("lib/os/aceite-server.ts")).toMatch(/SELECT_OS_PEDIDO = \{\n\s+id: true, numero: true, status: true, clienteId: true, unidadeId: true,/);
+    expect(ler("lib/os/aceite-server.ts")).toMatch(/SELECT_OS_PEDIDO = \{\n\s+id: true, numero: true, chamadoNumero: true, status: true, clienteId: true, unidadeId: true,/);
     expect(ler("lib/os/compartilhar-server.ts")).toMatch(/clienteId: true, unidadeId: true,/);
   });
 });

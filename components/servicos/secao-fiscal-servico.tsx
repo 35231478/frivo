@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input";
 import { RETENCOES_FEDERAIS_SERVICO, type CampoCadastro } from "@/lib/cadastros/registro";
 import { LISTA_LC116 } from "@/lib/nfse/lc116";
 import { opcoesCodigoMunicipal } from "@/lib/nfse/busca-codigo";
-import { formatarCnae } from "@/lib/nfse/servico";
+import { formatarCnae, normalizarLc116 } from "@/lib/nfse/servico";
+import { formatarNbs, hrefNbsPorItem, type NbsPorItem } from "@/lib/nfse/nbs";
+import { CampoNbs, DICA_NBS } from "@/components/fiscal/campo-nbs";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ServicoMunicipios } from "@/components/servicos/servico-municipios";
 import { hrefIbsCbsPadrao, hrefIssPorMunicipio } from "@/lib/navegacao/configuracoes";
@@ -27,6 +29,8 @@ export interface ApoioFiscal {
   servicos: { codigoMunicipal: string | null; nome: string }[];
   /** Reforma tributária: a classificação do IBS/CBS padrão da empresa (Dados fiscais) */
   ibscbsPadrao?: { classTrib: string | null; indOp: string | null };
+  /** A NBS padrão de cada item da LC 116 (Dados fiscais) */
+  nbsPorItem?: NbsPorItem;
 }
 
 export function useApoioFiscal() {
@@ -120,6 +124,41 @@ function BlocoIbsCbs({ valores, mudar, travado, apoio, podeFiscal }: {
           </div>}
           {cst && <p className="sm:col-span-2 text-xs text-ink-muted" data-ibscbs-cst-nome>CST {cst}: {nomeCst(cst)}.{!cstComTributacao(cst) && " Sem tributação a declarar: a nota vai sem o indicador da operação."}</p>}
         </div>
+      )}
+    </Bloco>
+  );
+}
+
+/**
+ * A NBS do serviço. Marcado (o padrão): usa a do item da LC 116, mostrada aqui como vai na nota. Desmarcado: a busca na
+ * tabela oficial, com as sugestões da correlação primeiro. Nada vem preenchido: vale o que a pessoa escolher e salvar.
+ */
+function BlocoNbs({ valores, mudar, travado, apoio, podeFiscal }: {
+  valores: Record<string, string>; mudar: (k: string, v: string) => void; travado: boolean; apoio: ApoioFiscal | null; podeFiscal: boolean;
+}) {
+  const [propria, setPropria] = useState(!!valores.codigoNbs);
+  const item = normalizarLc116(valores.codigoLc116).codigo;
+  const doItem = item ? apoio?.nbsPorItem?.[item] : null;
+  return (
+    <Bloco titulo="NBS (Nomenclatura Brasileira de Serviços)">
+      <div className="flex items-center gap-1">
+        <label className="flex items-start gap-2 text-sm text-ink cursor-pointer" data-campo="nbsDoItem">
+          <input type="checkbox" className="mt-0.5 w-4 h-4 accent-acento" checked={!propria} disabled={travado}
+            onChange={(e) => { setPropria(!e.target.checked); if (e.target.checked) mudar("codigoNbs", ""); }} />
+          <span>Usar a NBS definida para o item da LC 116</span>
+        </label>
+        <Dica texto={DICA_NBS} rotulo="NBS" lado="direita" />
+      </div>
+      {propria ? <CampoNbs item={valores.codigoLc116} valor={valores.codigoNbs ?? ""} onChange={(v) => mudar("codigoNbs", v)} disabled={travado} /> : (
+        <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1" data-nbs-herdada>
+          {doItem ? <span>NBS do item {item}: <span className="font-mono font-semibold text-ink">{formatarNbs(doItem)}</span></span>
+            : !item ? <span>Informe o código da LC 116.</span>
+            // Só afirma que falta depois de ler os Dados fiscais
+            : apoio?.nbsPorItem && <span>O item {item} ainda não tem NBS definida.</span>}
+          {podeFiscal && (
+            <a href={hrefNbsPorItem()} target="_blank" rel="noopener" className="font-medium text-primary-700 hover:underline" data-atalho-nbs-itens>NBS por item</a>
+          )}
+        </p>
       )}
     </Bloco>
   );
@@ -266,6 +305,8 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado, item, ap
       )}
 
       <BlocoIbsCbs valores={valores} mudar={mudar} travado={travado("ibscbsClassTrib")} apoio={apoio} podeFiscal={podeFiscal} />
+
+      <BlocoNbs valores={valores} mudar={mudar} travado={travado("codigoNbs")} apoio={apoio} podeFiscal={podeFiscal} />
 
       <Bloco titulo="Discriminação">
         <CampoCadastroForm {...props("discriminacaoPadrao")} />

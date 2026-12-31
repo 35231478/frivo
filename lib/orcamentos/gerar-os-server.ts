@@ -87,6 +87,22 @@ export type ResultadoGerarOs =
 const violouUnico = (e: unknown, campo: string) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && JSON.stringify(e.meta?.target ?? "").includes(campo);
 
+/**
+ * O local e os aparelhos da OS, sem ninguém escolher de novo. Orçamento sem local: o único local ativo do cliente (com
+ * mais de um, a OS nasce sem, como antes). Orçamento feito da vistoria: os aparelhos dela que ainda estão no local.
+ */
+async function ondeNaOs(empresaId: string, o: { clienteId: string; unidadeId: string | null; osOrigemId: string | null }): Promise<{ unidadeId: string | null; equipamentoIds: string[] }> {
+  const [locais, daVistoria] = await Promise.all([
+    o.unidadeId ? [] : prisma.unidade.findMany({ where: { empresaId, clienteId: o.clienteId, ativo: true }, take: 2, select: { id: true } }),
+    o.osOrigemId ? prisma.equipamento.findMany({
+      where: { empresaId, ativo: true, unidade: { clienteId: o.clienteId }, atividades: { some: { atividade: { empresaId, ordemServicoId: o.osOrigemId, status: { not: "CANCELADA" } } } } },
+      select: { id: true, unidadeId: true },
+    }) : [],
+  ]);
+  const unidadeId = o.unidadeId ?? (locais.length === 1 ? locais[0].id : null);
+  return { unidadeId, equipamentoIds: daVistoria.filter((e) => !unidadeId || e.unidadeId === unidadeId).map((e) => e.id) };
+}
+
 export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: string; orcamentoId: string; execucao: ExecucaoPreparada }): Promise<ResultadoGerarOs> {
   const { empresaId, usuarioId, orcamentoId } = p;
   const [orc, existente, cfg] = await Promise.all([
@@ -95,6 +111,8 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
       select: {
         id: true, codigo: true, nome: true, descricao: true, status: true, tipo: true, clienteId: true, unidadeId: true, cobrancaMateriais: true, vendedorId: true,
         equipamentosCobertos: true,
+        // Corretiva: a vistoria de onde o orçamento nasceu diz em que aparelho é o serviço
+        osOrigemId: true,
         pedidoClienteId: true, pedidoLiberadoEm: true, pedidoLiberadoPorId: true, pedidoLiberadoMotivo: true,
         // E3.3b: o snapshot dos materiais e a peça derivada (materialId) vão para a OS, com os mesmos valores
         servicos: { select: { id: true, descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
@@ -114,6 +132,7 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
   if (motivo) return { tipo: "bloqueado", erro: motivo };
 
   const itens = itensParaOs(orc.servicos, orc.produtos);
+  const { unidadeId, equipamentoIds } = await ondeNaOs(empresaId, orc);
   const quantidadePrevista = (cfg?.osPrevistoDoOrcamento ?? true) ? previstoDoOrcamento(orc) : null;
   try {
       const os = await prisma.$transaction(async (tx) => {
@@ -122,7 +141,7 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
         await soltarOsCancelada(tx, { empresaId, usuarioId, orcamentoId: orc.id, codigo: orc.codigo, nova: numero });
         const criada = await tx.ordemServico.create({
           data: {
-            empresaId, numero, clienteId: orc.clienteId, unidadeId: orc.unidadeId, orcamentoOrigemId: orc.id,
+            empresaId, numero, clienteId: orc.clienteId, unidadeId, orcamentoOrigemId: orc.id,
             // O pedido do cliente (ou a liberação sem ele) do orçamento vale para a OS gerada dele (lib/pedido-cliente)
             pedidoClienteId: orc.pedidoClienteId, pedidoLiberadoEm: orc.pedidoLiberadoEm, pedidoLiberadoPorId: orc.pedidoLiberadoPorId, pedidoLiberadoMotivo: orc.pedidoLiberadoMotivo,
             responsavelId: usuarioId, criadoPorId: usuarioId, status: "ABERTA", descricao: descricaoDaOs(orc),
@@ -136,7 +155,8 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
           },
           select: { id: true, numero: true },
         });
-        await criarPrimeiraAtividade(tx, empresaId, criada.id, p.execucao);
+        const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, p.execucao);
+        if (equipamentoIds.length) await tx.atividadeEquipamento.createMany({ data: equipamentoIds.map((equipamentoId) => ({ atividadeId, equipamentoId })) });
         await copiarItensParaOs(tx, empresaId, criada.id, itens);
         await tx.orcamentoOs.create({ data: { orcamentoId: orc.id, ordemServicoId: criada.id } });
         await tx.osHistorico.create({

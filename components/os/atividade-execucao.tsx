@@ -21,6 +21,7 @@ import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
 import type { ProximaManutencao } from "@/lib/retornos/regras";
 import { MSG_SEM_EQUIPAMENTO, completo, faltasEquipamento, paraPendencia, textoFaltaFormulario, textoFaltas, verificarConclusao, type DispensaEquipamento, type ResultadoConclusao, type StatusItem } from "@/lib/execucao/pendencias";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 interface Props {
   osId: string;
@@ -262,7 +263,7 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
       <div className="flex items-center gap-3 mb-4">
         <Link href={`/ordens/${osId}`} className="p-2 -ml-2 text-ink-muted hover:text-ink" aria-label="Voltar para a OS"><ArrowLeft className="w-5 h-5" /></Link>
         <div className="min-w-0">
-          <p className="text-xs text-ink-muted font-mono">OS {osNumero}</p>
+          <p className="text-xs text-ink-muted font-mono" data-numero-os>{rotuloDaOs(osNumero)}</p>
           <h1 className="text-lg font-bold text-ink [overflow-wrap:anywhere]">{titulo}</h1>
         </div>
         {tipoOs && <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-muted bg-surface-page border border-surface-border px-2 py-0.5 rounded-full whitespace-nowrap"><span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: tipoOs.cor }} aria-hidden />{tipoOs.nome}</span>}

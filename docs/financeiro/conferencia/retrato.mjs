@@ -14,7 +14,7 @@ export function lerPecas() {
     if (e.matches("a")) return "link";
     return "botão";
   };
-  const fora = "tbody, [data-linha], [data-cartao-conta], [data-cartao-linha], main ul > li, main ol > li, [role=menu], [role=tooltip], nav, aside, [aria-hidden=true]";
+  const fora = "tbody, [data-linha], [data-cartao-conta], [data-cartao-linha], main ul > li, main ol > li, [role=menu], [role=tooltip], .leaflet-container, nav, aside, [aria-hidden=true]";
   return [...raiz.querySelectorAll("h1,h2,h3,legend,label,th,[role=tab],button,a[href]")]
     .filter((e) => vis(e) && !e.closest(fora) && !(e.matches("label,button,a") && e.closest("th")))
     .map((e) => { const r = e.getBoundingClientRect(); return { y: Math.round(r.top / 14), x: r.left, t: tipo(e), s: seco(e.innerText || e.getAttribute("aria-label") || e.title) }; })
@@ -87,15 +87,25 @@ export async function tirarRetrato(t, r) {
 }
 
 const MES = /(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\.?( de |\/| )#/gi;
-/** O mês da vez não é mudança de tela: "Dezembro de #" vale o mesmo em janeiro */
-export const semMes = (f) => JSON.parse(JSON.stringify(f).replace(MES, "mês$2#"));
+/** O mês da vez e o sinal do valor não são mudança de tela: "Dezembro de #" vale o mesmo em janeiro, e o total muda de sinal com o dia */
+export const semMes = (f) => JSON.parse(JSON.stringify(f).replace(MES, "mês$2#").replace(/ -#/g, " #"));
+
+/** O título e o botão dele ficam na mesma altura: um pixel troca quem é lido primeiro, e isso não é mudança de ordem. Os números das páginas no pé variam com o dia */
+const naFaixa = (l) => {
+  const r = l.filter((x, i) => x !== "botão: #" || l[i - 1] !== x);
+  for (let i = 0; i + 1 < r.length; i++) {
+    const [x, y] = [r[i], r[i + 1]].map(String);
+    if (x.startsWith("título: ") && y.startsWith("botão: ") && y.endsWith(`: ${x.slice(8)}`)) { [r[i], r[i + 1]] = [y, x]; i++; }
+  }
+  return r;
+};
 
 /** As diferenças entre o retrato guardado e o de agora, em frases. */
 export function comparar(a, b, onde = "") {
   if (Array.isArray(a) && Array.isArray(b)) {
     const saiu = a.filter((x) => !b.includes(x)), entrou = b.filter((x) => !a.includes(x));
     const l = [...saiu.map((x) => `${onde}: saiu "${x}"`), ...entrou.map((x) => `${onde}: entrou "${x}"`)];
-    if (!l.length && JSON.stringify(a) !== JSON.stringify(b)) { const i = a.findIndex((x, k) => x !== b[k]); l.push(`${onde}: a ordem mudou a partir de "${a[i]}" (agora "${b[i]}")`); }
+    if (!l.length && JSON.stringify(naFaixa(a)) !== JSON.stringify(naFaixa(b))) { const i = a.findIndex((x, k) => x !== b[k]); l.push(`${onde}: a ordem mudou a partir de "${a[i]}" (agora "${b[i]}")`); }
     return l;
   }
   if (a && b && typeof a === "object" && typeof b === "object") return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => comparar(a[k], b[k], onde ? `${onde}, ${k}` : k));

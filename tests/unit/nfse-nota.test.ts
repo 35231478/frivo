@@ -61,10 +61,10 @@ describe("pré-validação", () => {
     expect(STATUS_MEDICAO_EMITE).toEqual(["PC_RECEBIDO", "NF_EMITIDA", "BOLETO_GERADO", "PAGO"]);
     for (const status of STATUS_MEDICAO_EMITE) expect(pendenciasMedicao({ ...m, status }, "x")).toEqual([]);
     for (const status of ["RASCUNHO", "AGUARDANDO_APROVACAO", "APROVADA", "AGUARDANDO_PC"]) {
-      expect(pendenciasMedicao({ ...m, status }, "Aguardando PC")).toEqual([{ area: "medicao", texto: "A medição MED-1 precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “Aguardando PC”.", link: "/financeiro/faturas/m1", rotuloLink: "Abrir a medição" }]);
+      expect(pendenciasMedicao({ ...m, status }, "Aguardando PC")).toEqual([{ area: "medicao", texto: "A fatura 1 precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “Aguardando PC”.", link: "/financeiro/faturas/m1", rotuloLink: "Abrir a fatura" }]);
     }
-    expect(textos(pendenciasMedicao({ ...m, status: "CANCELADA" }, "x"))).toEqual(["A medição MED-1 está cancelada."]);
-    expect(textos(pendenciasMedicao({ ...m, nfManual: "555" }, "x"))).toEqual(["A medição MED-1 já tem NF registrada à mão (nº 555): não emitimos outra."]);
+    expect(textos(pendenciasMedicao({ ...m, status: "CANCELADA" }, "x"))).toEqual(["A fatura 1 está cancelada."]);
+    expect(textos(pendenciasMedicao({ ...m, nfManual: "555" }, "x"))).toEqual(["A fatura 1 já tem NF registrada à mão (nº 555): não emitimos outra."]);
   });
 
   const tomador: TomadorEmissao = {
@@ -195,12 +195,12 @@ describe("agrupamento: uma nota por código", () => {
       { item: item("c", 75, srv("y", { discriminacaoPadrao: "Manutenção" }), { descricao: "Filtro", quantidade: 1.5 }), desconto: 0 },
       { item: item("d", 30, srv("w"), { descricao: "Visita", quantidade: 0 }), desconto: 0 },
     ] }, { medicaoNumero: "MED-7", osNumeros: ["2026-1", "2026-2"] });
-    expect(d).toBe("Higienização completa | Manutenção | Split 12k — 2 x R$ 150,00 = R$ 300,00 | Split 9k — R$ 100,00 | Filtro — 1,5 x R$ 50,00 = R$ 75,00 | Visita — R$ 30,00 | Ref.: Medição MED-7 · OS 2026-1, 2026-2");
+    expect(d).toBe("Higienização completa | Manutenção | Split 12k — 2 x R$ 150,00 = R$ 300,00 | Split 9k — R$ 100,00 | Filtro — 1,5 x R$ 50,00 = R$ 75,00 | Visita — R$ 30,00 | Ref.: Fatura nº 7 · OS 2026-1, 2026-2");
     expect(d).not.toMatch(/ /);
-    expect(discriminacaoPadrao({ itens: [{ item: item("a", 10, srv("x")), desconto: 0 }] }, { medicaoNumero: "MED-7" })).toBe("Item a — R$ 10,00 | Ref.: Medição MED-7");
-    expect(discriminacaoPadrao({ itens: [{ item: item("a", 10, srv("x")), desconto: 0 }] }, { medicaoNumero: "MED-7", osNumeros: [] })).toBe("Item a — R$ 10,00 | Ref.: Medição MED-7");
+    expect(discriminacaoPadrao({ itens: [{ item: item("a", 10, srv("x")), desconto: 0 }] }, { medicaoNumero: "MED-7" })).toBe("Item a — R$ 10,00 | Ref.: Fatura nº 7");
+    expect(discriminacaoPadrao({ itens: [{ item: item("a", 10, srv("x")), desconto: 0 }] }, { medicaoNumero: "MED-7", osNumeros: [] })).toBe("Item a — R$ 10,00 | Ref.: Fatura nº 7");
     // QA-17: o número que já tem "OS-" não ganha outro "OS"
-    expect(agruparNotas([item("a", 10, srv("x"))], 0, o, ctx)[0].discriminacao).toBe("Item a — R$ 10,00 | Ref.: Medição MED-1 · OS-9");
+    expect(agruparNotas([item("a", 10, srv("x"))], 0, o, ctx)[0].discriminacao).toBe("Item a — R$ 10,00 | Ref.: Fatura nº 1 · OS-9");
   });
 });
 

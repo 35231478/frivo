@@ -146,7 +146,7 @@ describe("Não previsto e sobras", () => {
   it("Devolver sobras: todas marcadas; desmarcar tira; o que vai ao servidor; a recusa cai no campo", async () => {
     await abrirMateriais(permissoesTotais(), MAT_COM() as never);
     await clicar($("[data-devolver-sobras]"));
-    expect(texto($("[data-devolver-sobras-modal]"))).toContain("OS OS-1301 · Infraestrutura");
+    expect(texto($("[data-devolver-sobras-modal]"))).toContain("OS-1301 · Infraestrutura");
     expect(($$("[data-sobra]") as HTMLInputElement[]).map((c) => c.checked)).toEqual([true, true]);
     await clicar($("[data-sobra='m2']"));
     respostas["POST /api/projetos/p1/materiais/sobras"] = { status: 409, corpo: { erro: "Há material que não é sobra desta obra. Recarregue a página.", campos: { materiais: "Há material que não é sobra desta obra. Recarregue a página." } } };

@@ -13,8 +13,13 @@ import { mapaDeClientes } from "@/lib/clientes/sem-documento";
 import { clientesPeloNome } from "@/lib/clientes/por-nome";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
 import {
-  chaveNumeroContrato, chaveReceita, chavesDaConta, chaveCobrancaDoMes, MOTIVO_DESFAZER_IMPORTACAO, OBS_RECEBIMENTO_IMPORTADO,
+  chaveNumeroContrato, CHAVE_RECEITA, chaveCobrancaDoMes, MOTIVO_DESFAZER_IMPORTACAO, OBS_RECEBIMENTO_IMPORTADO,
 } from "@/lib/importacao/receitas";
+import {
+  chavesDaLinha, contasParaComparar, detalheDoSaldo, indicePorChave, PAGA_EM_PARTE, parcelaDoDetalhe, type ContaLida, type ContasNoFrivo,
+} from "@/lib/importacao/ja-lancada";
+import { lancadasDepois } from "@/lib/importacao/contas-iguais";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar } from "@/lib/ref-empresa";
 import { criarReceita } from "@/lib/financeiro/nova-receita-server";
 import { registrarRecebimento } from "@/lib/financeiro/parcelas-server";
@@ -51,17 +56,13 @@ export function porNome<T extends { id: string; nome: string; codigo?: string | 
 export async function carregarContextoReceitas(
   empresaId: string, existentes: Map<string, string>, refs: Record<string, OpcaoRef[]>, mapas: Record<string, Map<string, string>>,
   permitido?: (m: string, a: Acao) => boolean,
-) {
+): Promise<ContasNoFrivo> {
   const [clientes, categorias, centros, contas, crs, fornecedores, contratos, cobrancas] = await Promise.all([
     prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, tipo: true, grupo: true, ativo: true } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true } }),
-    prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true, padrao: true } }),
-    // As receitas que já existem (de qualquer origem; a excluída não conta: desfeita a importação, dá para importar de novo)
-    prisma.contaReceber.findMany({
-      where: { empresaId, excluidaEm: null, dataVencimento: { not: null } },
-      select: { id: true, numero: true, clienteId: true, codigoReferencia: true, descricao: true, valor: true, dataVencimento: true },
-    }),
+    prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true, padrao: true, saldoInicialEm: true } }),
+    lerReceitas(prisma, empresaId),
     // Para dizer "é fornecedor, não cliente" quando a planilha traz o documento de quem é só fornecedor
     prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
     // Coluna "contrato" (virada): os contratos da empresa e as cobranças que já estão ligadas a um contrato e mês
@@ -115,18 +116,44 @@ export async function carregarContextoReceitas(
   const padrao = contas.find((c) => c.ativo && c.padrao);
   mapas.padroes = new Map(padrao ? [["conta", padrao.id]] : []);
 
-  mapas.numerosCR = new Map();
-  for (const c of crs) {
-    const ks = chavesDaConta(c);
-    for (const k of ks) if (!existentes.has(k)) existentes.set(k, c.id);
-    if (ks.length) mapas.numerosCR.set(c.id, c.numero);
-  }
+  for (const [k, c] of indicePorChave(crs.vivas, CHAVE_RECEITA)) existentes.set(k, c.id);
+  return {
+    ...contasParaComparar(crs.vivas, chaveNome, CHAVE_RECEITA), tiradas: new Map([...indicePorChave(crs.tiradas, CHAVE_RECEITA)].map(([k, c]) => [k, c.numero])),
+    semSaldoInicial: new Map(contas.filter((c) => !c.saldoInicialEm).map((c) => [c.id, c.nome])),
+  };
+}
+
+/**
+ * As receitas que já existem, de qualquer origem. `tiradas`: as que a pessoa excluiu (a que saiu pelo desfazer da
+ * importação não conta: desfeita, dá para importar de novo sem aviso). Sem cliente ou sem vencimento, não há o que comparar.
+ */
+async function lerReceitas(db: Tx | typeof prisma, empresaId: string): Promise<{ vivas: ContaLida[]; tiradas: ContaLida[] }> {
+  const select = {
+    id: true, numero: true, clienteId: true, codigoReferencia: true, descricao: true, valor: true, valorRecebido: true, status: true,
+    dataVencimento: true, vencimentoOriginal: true,
+  } as const;
+  const onde = { empresaId, dataVencimento: { not: null }, clienteId: { not: null } };
+  const [vivas, tiradas, saldos] = await Promise.all([
+    db.contaReceber.findMany({ where: { ...onde, excluidaEm: null }, select }),
+    db.contaReceber.findMany({ where: { ...onde, excluidaEm: { not: null }, eventos: { none: { tipo: "EXCLUIDA", detalhe: { contains: MOTIVO_DESFAZER_IMPORTACAO } } } }, select }),
+    db.contaReceberEvento.findMany({ where: { empresaId, tipo: "CRIADA", detalhe: { contains: PAGA_EM_PARTE } }, select: { contaReceberId: true, detalhe: true } }),
+  ]);
+  const parcela = new Map(saldos.map((e) => [e.contaReceberId, parcelaDoDetalhe(e.detalhe)]));
+  const lida = (c: (typeof vivas)[number]): ContaLida => {
+    const aberto = saldoDaConta(c);
+    return {
+      id: c.id, numero: c.numero, pessoa: c.clienteId, descricao: c.descricao, codigoReferencia: c.codigoReferencia, valor: Number(c.valor), aberto, parcela: parcela.get(c.id),
+      vencimento: c.dataVencimento!.toISOString().slice(0, 10), vencimentoOriginal: c.vencimentoOriginal?.toISOString().slice(0, 10) ?? null,
+      situacao: c.status === "CANCELADO" ? "cancelada" : aberto > 0 ? "aberta" : "baixada",
+    };
+  };
+  return { vivas: vivas.map(lida), tiradas: tiradas.map(lida) };
 }
 
 /** O que vale para a planilha inteira: lido uma vez, e não a cada linha */
 export interface PreparoReceitas {
   empresaId: string; autor: string | null; numeros: string[]; arquivo?: string;
-  /** Chave → número das receitas que já existem (e das que esta importação vai criando) */
+  /** Chave → número das receitas lançadas depois da conferência da planilha */
   chaves: Map<string, string>;
   clientes: Map<string, string | null>;
   /** Quem importa pode marcar a etiqueta que falta no cadastro único */
@@ -141,18 +168,16 @@ export function lerUmaVez() {
     return lidos.get(chave) as Promise<T>;
   };
 }
-export async function prepararReceitas(tx: Tx, p: { empresaId: string; usuarioId: string | null; numeros: string[]; arquivo?: string; marcar?: MarcarSemCampo | null }): Promise<PreparoReceitas> {
+export async function prepararReceitas(tx: Tx, p: { empresaId: string; usuarioId: string | null; numeros: string[]; arquivo?: string; marcar?: MarcarSemCampo | null; vistas?: ReadonlySet<string> }): Promise<PreparoReceitas> {
   const clientes = await tx.cliente.findMany({ where: { empresaId: p.empresaId }, select: { id: true, cpfCnpj: true } });
-  // Relidas com a trava da importação: a receita lançada depois da prévia também conta
-  const contas = await tx.contaReceber.findMany({
-    where: { empresaId: p.empresaId, excluidaEm: null, dataVencimento: { not: null } },
-    select: { numero: true, clienteId: true, codigoReferencia: true, descricao: true, valor: true, dataVencimento: true },
-  });
+  // Relidas com a trava da importação: a receita lançada depois da conferência barra a linha. As que ela viu (`vistas`) já foram
+  // ligadas às linhas delas: a linha igual que sobrou entra
+  const { vivas } = await lerReceitas(tx, p.empresaId);
   return {
     empresaId: p.empresaId, numeros: [...p.numeros], arquivo: p.arquivo, marcar: p.marcar, ref: lerUmaVez(),
     autor: p.usuarioId && (await tx.usuario.count({ where: { id: p.usuarioId, empresaId: p.empresaId } })) ? p.usuarioId : null,
     clientes: new Map(clientes.map((c) => [c.id, c.cpfCnpj])),
-    chaves: new Map(contas.flatMap((c) => chavesDaConta(c).map((k) => [k, c.numero] as [string, string]))),
+    chaves: new Map([...indicePorChave(lancadasDepois(vivas, p.vistas), CHAVE_RECEITA)].map(([k, c]) => [k, c.numero])),
   };
 }
 
@@ -160,6 +185,8 @@ interface DadosLinhaReceita {
   clienteId: string; descricao: string; valor: number; vencimento: string; competencia?: string; categoriaId?: string;
   centroCustoId?: string; contaBancariaId?: string; formaPagamento?: FormaPagamento; codigoReferencia?: string; nsu?: string;
   observacao?: string; dataRecebimento?: string; contratoId?: string; refAno?: number; refMes?: number;
+  /** Paga em parte no sistema anterior: o valor inteiro da parcela (`valor` é o saldo) */
+  parcela?: number;
 }
 
 /**
@@ -195,7 +222,6 @@ async function gravarReceitaSemTrava(tx: Tx, l: LinhaAnalisada, dados: Record<st
   const conta = await p.ref(`con:${d.contaBancariaId}`, () => contaBancariaParaGravar(d.contaBancariaId ?? null, empresaId, null, tx));
   if (d.dataRecebimento && motivoSemConta("receber", conta.contaBancariaId))
     throw new ErroLinha("conta_de_recebimento: a receita já recebida precisa da conta de recebimento.");
-  const chave = chaveReceita({ clienteId: d.clienteId, codigoReferencia: d.codigoReferencia, descricao: d.descricao, vencimento: d.vencimento, valor: d.valor });
   const ref = d.contratoId && d.refAno && d.refMes ? { contratoId: d.contratoId, refAno: d.refAno, refMes: d.refMes } : null;
   if (ref) {
     const ct = await p.ref(`ct:${ref.contratoId}`, () => tx.contrato.findFirst({ where: { id: ref.contratoId, empresaId }, select: { clienteId: true } }));
@@ -206,11 +232,11 @@ async function gravarReceitaSemTrava(tx: Tx, l: LinhaAnalisada, dados: Record<st
     const cobrada = await tx.contaReceber.findFirst({ where: { contratoId: ref.contratoId, refAno: ref.refAno, refMes: ref.refMes }, select: { numero: true } });
     if (cobrada) throw new ErroLinha(`contrato: o mês ${String(ref.refMes).padStart(2, "0")}/${ref.refAno} desse contrato já tem a conta ${cobrada.numero}.`);
   }
-  const ja = p.chaves.get(chave);
-  if (ja) throw new ErroLinha(`Já lançada: ${ja} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas. Gere a prévia de novo.`);
+  const chave = chavesDaLinha({ ...d, pessoa: d.clienteId, codigoReferencia: d.codigoReferencia ?? null }, CHAVE_RECEITA).find((k) => p.chaves.has(k));
+  if (chave) throw new ErroLinha(`Já lançada: ${p.chaves.get(chave)} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas. Gere a prévia de novo.`);
   const c = await criarReceita(tx, {
     empresaId, usuarioId: autor, numero: p.numeros.shift(),
-    detalhe: `Importada por planilha${arquivo ? ` (${arquivo.slice(0, 120)}, linha ${l.linha})` : ` (linha ${l.linha})`}`,
+    detalhe: `Importada por planilha${arquivo ? ` (${arquivo.slice(0, 120)}, linha ${l.linha})` : ` (linha ${l.linha})`}${d.parcela ? `: ${detalheDoSaldo(d.valor, d.parcela)}` : ""}`,
     entrada: {
       clienteId: d.clienteId, clienteCnpj: cpfCnpj, descricao: d.descricao, valor: d.valor,
       dataVencimento: new Date(d.vencimento), dataCompetencia: new Date(d.competencia ?? d.vencimento),

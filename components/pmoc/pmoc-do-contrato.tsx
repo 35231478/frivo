@@ -3,6 +3,7 @@ import { ChevronRight, FileBadge, Plus } from "lucide-react";
 import { dataBR, dataISO, efeitoDoContrato, hojeISO, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
 import { planosQueTerminamAntes, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
 import { planosForaDoContrato } from "@/lib/contratos/locais";
+import { PararPlanos, RenovarPlanos } from "@/components/pmoc/acoes-dos-planos";
 import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
 import { Dica } from "@/components/ui/dica";
 import { CriarPlanosDosLocais } from "@/components/pmoc/criar-planos-dos-locais";
@@ -59,6 +60,8 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
   const fora = new Set(efeito ? [] : planosForaDoContrato(comDatas, locaisIds, hojeISO()).map((p) => p.id));
   // Do local que saiu não se pede a renovação
   const antes = new Set(planosQueTerminamAntes(comDatas.filter((p) => !locaisIds.length || !p.unidadeId || locaisIds.includes(p.unidadeId)), contratoFim).map((p) => p.id));
+  // Só o publicado se renova; o rascunho curto se corrige nele mesmo. Contrato suspenso ou encerrado: nada a renovar
+  const renovaveis = efeito ? [] : planos.filter((p) => antes.has(p.id) && p.status === "PUBLICADO").map((p) => p.id);
   return (
     <div className="space-y-3" data-planos-do-contrato>
       {recorrenciaAntiga && (
@@ -73,16 +76,22 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
         </p>
       )}
       {fora.size > 0 && (
-        <p className="flex items-center gap-1.5 text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-planos-fora-do-contrato={fora.size}>
-          {fora.size === 1 ? "1 plano é de um local que saiu" : `${fora.size} planos são de locais que saíram`} do contrato e continua{fora.size === 1 ? "" : "m"} gerando OS.
-          <Dica rotulo="Local fora do contrato" texto="Tirar o local do contrato não para o plano dele. Para parar, abra o plano, Mais, Inativar: o Frivo oferece cancelar as OS que ainda não começaram." />
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-planos-fora-do-contrato={fora.size}>
+          <p className="flex items-center gap-1.5 min-w-0">
+            <span className="min-w-0">{fora.size === 1 ? "1 plano é de um local que saiu" : `${fora.size} planos são de locais que saíram`} do contrato e continua{fora.size === 1 ? "" : "m"} gerando OS.</span>
+            <Dica rotulo="Local fora do contrato" texto="Tirar o local do contrato não para o plano dele. Inativar o plano tira da agenda as OS que ainda não começaram." />
+          </p>
+          <PararPlanos planos={planos.filter((p) => fora.has(p.id)).map((p) => ({ id: p.id, nome: p.nome }))} />
+        </div>
       )}
       {antes.size > 0 && contratoFim && (
-        <p className="flex items-center gap-1.5 text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-planos-terminam-antes={antes.size}>
-          {antes.size === 1 ? "1 plano termina" : `${antes.size} planos terminam`} antes do fim do contrato ({dataBR(contratoFim)}).
-          <Dica rotulo="Plano termina antes do contrato" texto="As OS do plano param no fim da vigência dele. Para a manutenção seguir até o fim do contrato, renove o plano (no plano: Mais, Renovar) ou ajuste a data de expiração." />
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-planos-terminam-antes={antes.size}>
+          <p className="flex items-center gap-1.5 min-w-0">
+            <span className="min-w-0">{antes.size === 1 ? "1 plano termina" : `${antes.size} planos terminam`} antes do fim do contrato ({dataBR(contratoFim)}).</span>
+            <Dica rotulo="Plano termina antes do contrato" texto="As OS do plano param no fim da vigência dele. Renovar cria o plano da próxima vigência em rascunho: confira e publique." />
+          </p>
+          {renovaveis.length > 0 && <RenovarPlanos ids={renovaveis} />}
+        </div>
       )}
       {planos.length === 0 ? (
         <PrimeiraVez compacto frase="Nenhum plano de manutenção ligado a este contrato." data-sem-planos />

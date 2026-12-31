@@ -29,7 +29,8 @@ describe("mesa do RT: regras", () => {
     expect(mesesDaMesa(["2025-11", "2025-12", "2026-11", "2026-12"], "2026-12-24")).toEqual(["2025-12", "2026-11"]);
     const l = (eq: string, situacao: string, observacao: string | null = null) => ({ k: eq, eq, osId: "o", os: "OS-1", dia: "2026-10-10", situacao, tecnicoId: null, tecnico: null, observacao });
     expect(resumoDoMes({ v: 1, respostas: {}, ocorrencias: [], linhas: [l("A", "Realizada", "tudo certo"), l("B", "Não realizada: equipamento não atendido", "Sala trancada"), l("C", "Não realizada: equipamento não atendido", "Sala trancada"), l("D", "Atrasada")] }))
-      .toEqual({ total: 4, realizadas: 1, ocorrencias: 0, motivos: ["2 não realizada: Sala trancada", "1 atrasada"], faltas: ["OS-1, 2 equipamentos: Não realizada: Sala trancada", "OS-1, D: Atrasada"] });
+      .toEqual({ total: 4, realizadas: 1, ocorrencias: 0, motivos: ["2 não realizadas: Sala trancada", "1 atrasada"], faltas: ["OS-1, 2 equipamentos: Não realizada: Sala trancada", "OS-1, D: Atrasada"] });
+    expect(resumoDoMes({ v: 1, respostas: {}, ocorrencias: [], linhas: [l("A", "Atrasada"), l("B", "Atrasada"), l("C", "Não realizada: OS cancelada", "Sem acesso.")] }).motivos).toEqual(["2 atrasadas", "1 não realizada: Sem acesso"]);
     expect(resumoDoMes(undefined)).toMatchObject({ total: 0, faltas: [] });
   });
 });

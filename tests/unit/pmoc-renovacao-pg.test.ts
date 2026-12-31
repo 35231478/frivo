@@ -239,7 +239,7 @@ describe.skipIf(!URL_PG)("PMOC — renovação anual (PostgreSQL real)", () => {
     expect((await historicoDaTela(id))[0].plano).toEqual({ id: novoId, nome: "PMOC 2028 — Hospital (revisado)" });
   });
 
-  it("vigência e nome MUDADOS no diálogo: os itens andam os mesmos meses que o início; o que passaria da expiração fica de fora", async () => {
+  it("vigência e nome MUDADOS no diálogo: os itens seguem a periodicidade que tinham; o que passaria da expiração fica de fora", async () => {
     const id = await plano();
     // começa em janeiro/2028 (14 meses depois) e vale só 6 meses
     const r = await chamar("renovacao", "POST", id, { nome: "  Plano do Hospital — 1º semestre  ", dataInicio: "2028-01-10", dataExpiracao: "2028-07-09" });
@@ -249,14 +249,14 @@ describe.skipIf(!URL_PG)("PMOC — renovação anual (PostgreSQL real)", () => {
     expect(n.nome).toBe("Plano do Hospital — 1º semestre");
     expect(itens(n).map((i: any) => [i[0], i[2], i[3]])).toEqual([
       ["toLeve", null, "2028-01-10"],   // começava com o plano → começa com o plano novo
-      ["toQuimica", null, "2028-06-01"], // abril/2027 + 14 meses
-      ["toAnual", "q2", "2028-04-15"],  // fevereiro/2027 + 14 meses
-      ["toLeve", "q3", "2028-02-01"],   // dezembro/2026 + 14 meses
+      ["toQuimica", null, "2028-04-01"], // abril e outubro/2027 → abril/2028
+      ["toAnual", "q2", "2028-02-15"],  // anual, de fevereiro/2027 → fevereiro/2028
+      ["toLeve", "q3", "2028-01-10"],   // a de dezembro/2027 ficou sem plano → começa com o plano novo
     ]);
-    // vigência de 3 meses: a química (junho) e a anual (abril) passariam da expiração
-    const curto = await chamar("renovacao", "POST", id, { nome: "Plano curto", dataInicio: "2028-01-10", dataExpiracao: "2028-04-09" });
-    expect(curto.json).toMatchObject({ itens: 2, itensFora: 2 });
-    expect(itens(await ler(curto.json.id)).map((i: any) => i[0] + i[3])).toEqual(["toLeve2028-01-10", "toLeve2028-02-01"]);
+    // vigência curta: a química (abril) passaria da expiração
+    const curto = await chamar("renovacao", "POST", id, { nome: "Plano curto", dataInicio: "2028-01-10", dataExpiracao: "2028-03-31" });
+    expect(curto.json).toMatchObject({ itens: 3, itensFora: 1 });
+    expect(itens(await ler(curto.json.id)).map((i: any) => i[0] + i[3])).toEqual(["toLeve2028-01-10", "toAnual2028-02-15", "toLeve2028-01-10"]);
   });
 
   it("o plano renovado gera, pelas regras das OS, o mesmo desenho do ano anterior um ano à frente (substituição e ordem preservadas)", async () => {

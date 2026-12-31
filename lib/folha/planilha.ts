@@ -1,4 +1,4 @@
-import { inflateRawSync } from "node:zlib";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { ErroXls, lerXlsAbas } from "@/lib/folha/xls";
 
@@ -95,20 +95,23 @@ const CRC = (() => {
 })();
 function crc32(b: Buffer) { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 
-/** ZIP sem compactação (suficiente para o modelo, que é pequeno). */
+/** Deste tamanho em diante a parte vai comprimida: a "Planilha com os erros" de 4.500 linhas passava do limite na volta */
+const COMPRIMIR_DE = 1024 * 1024;
+/** ZIP sem compactação no que é pequeno (o modelo, a maioria dos relatórios) */
 function gerarZip(arquivos: [string, string][]): Buffer {
   const locais: Buffer[] = [];
   const centrais: Buffer[] = [];
   let offset = 0;
   for (const [nome, conteudo] of arquivos) {
-    const n = Buffer.from(nome, "utf8"), d = Buffer.from(conteudo, "utf8"), crc = crc32(d);
+    const n = Buffer.from(nome, "utf8"), original = Buffer.from(conteudo, "utf8"), crc = crc32(original);
+    const metodo = original.length >= COMPRIMIR_DE ? 8 : 0, d = metodo ? deflateRawSync(original) : original;
     const h = Buffer.alloc(30);
-    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(0, 8);
-    h.writeUInt32LE(0, 10); h.writeUInt32LE(crc, 14); h.writeUInt32LE(d.length, 18); h.writeUInt32LE(d.length, 22);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(metodo, 8);
+    h.writeUInt32LE(0, 10); h.writeUInt32LE(crc, 14); h.writeUInt32LE(d.length, 18); h.writeUInt32LE(original.length, 22);
     h.writeUInt16LE(n.length, 26); h.writeUInt16LE(0, 28);
     const c = Buffer.alloc(46);
-    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(0, 10);
-    c.writeUInt32LE(0, 12); c.writeUInt32LE(crc, 16); c.writeUInt32LE(d.length, 20); c.writeUInt32LE(d.length, 24);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(metodo, 10);
+    c.writeUInt32LE(0, 12); c.writeUInt32LE(crc, 16); c.writeUInt32LE(d.length, 20); c.writeUInt32LE(original.length, 24);
     c.writeUInt16LE(n.length, 28); c.writeUInt32LE(offset, 42);
     locais.push(h, n, d);
     centrais.push(c, n);

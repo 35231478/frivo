@@ -4,13 +4,14 @@
  * contrato no plano. Sempre preso à empresa de quem pede.
  */
 import { prisma } from "@/lib/prisma";
+import { artsDoContrato } from "@/lib/arts/do-contrato";
 
 /** O RT e a ART do contrato, no formato dos campos do plano (null = o contrato não tem) */
 export interface RtEArtDoContrato {
   responsavelTecnicoId: string | null;
   rtNome: string | null;
   rtCrea: string | null;
-  /** A ART do cadastro que cobre o contrato (o item aberto); sem ela, só o número antigo do contrato (`artNumero`) */
+  /** A ART do cadastro que cobre o contrato (aberta); sem ela, só o número antigo do contrato (`artNumero`) */
   artId: string | null;
   artNumero: string | null;
 }
@@ -27,19 +28,19 @@ export async function rtEArtDoContrato(empresaId: string, contratoId: string): P
     select: {
       clienteId: true, artNumero: true,
       responsavelTecnico: { select: { id: true, nome: true, crea: true } },
-      artItens: { where: { encerradoEm: null }, orderBy: { criadoEm: "desc" }, take: 1, select: { clienteId: true, art: { select: { id: true, numero: true, clienteId: true } } } },
     },
   });
   if (!c) return null;
-  const item = c.artItens[0];
-  const artDoCliente = item && (item.clienteId ?? item.art.clienteId) === c.clienteId ? item.art : null;
+  // A ART encerrada não é mais a do contrato: o plano novo não a herda (lib/arts/do-contrato)
+  const { atual, digitada } = (await artsDoContrato(empresaId, [{ id: contratoId, clienteId: c.clienteId, artNumero: c.artNumero }])).get(contratoId)!;
+  const artDoCliente = atual?.clienteId === c.clienteId ? atual : null;
   return {
     clienteId: c.clienteId,
     responsavelTecnicoId: c.responsavelTecnico?.id ?? null,
     rtNome: c.responsavelTecnico?.nome ?? null,
     rtCrea: c.responsavelTecnico?.crea ?? null,
     artId: artDoCliente?.id ?? null,
-    artNumero: artDoCliente?.numero ?? (c.artNumero?.trim() || null),
+    artNumero: artDoCliente?.numero ?? (atual ? c.artNumero?.trim() || null : digitada),
   };
 }
 

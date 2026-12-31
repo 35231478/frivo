@@ -148,14 +148,15 @@ describe("F5: marcar e o lote do extrato", () => {
     expect($("[data-resultado-lote]")).toBeTruthy();
   });
 
-  it("Definir como em aberto pede o motivo antes de mandar", async () => {
+  it("Definir como em aberto só confirma, como em Contas a receber e a pagar: vai sem motivo", async () => {
     await montar();
     await clicar($('[data-selecao-linha="p-pg1"]'));
     await clicar($("[data-acoes-lote]"));
     await clicar($('[data-acao-lote="abrir"]'));
     await clicar($("[data-confirmar-lote]"));
-    expect(txt($("[data-erro-lote]"))).toBe("Informe o motivo.");
-    expect(fetchMock.mock.calls.some(([u]) => u === "/api/financeiro/extrato/lote")).toBe(false);
+    expect($("[data-motivo-lote]")).toBeNull();
+    const corpo = JSON.parse(fetchMock.mock.calls.find(([u]) => u === "/api/financeiro/extrato/lote")![1].body);
+    expect([corpo.acao, corpo.linhas, corpo.motivo]).toEqual(["abrir", ["p-pg1"], undefined]);
   });
 });
 
@@ -226,22 +227,24 @@ describe("F5: as ações da linha", () => {
     expect($("[data-excluir-lancamento]")).toBeNull();
   });
 
-  it("Excluir lançamento pede o motivo e manda para a regra da lista (a despesa, no pagar)", async () => {
+  it("Excluir lançamento abre a janela das listas, pede o motivo e exclui a despesa de vez", async () => {
+    const previa = { id: "c2", numero: "CP-1", descricao: "Aluguel", pessoa: "Imobiliária", valor: 90, parcelas: [], impede: null };
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(previa), { status: 200, headers: { "Content-Type": "application/json" } }));
     await montar({ linhas: [linha("ar-c1"), linha("ap-c2", { origem: "PAGAR", tipo: "SAIDA", contaId: "c2", href: "/financeiro/contas-pagar/c2", numero: "CP-1" })] });
     const menus = $$('button[aria-label="Ações do lançamento"]');
     await clicar(menus[1]);
     await clicar($('[data-item="excluir-lancamento"]'));
-    expect($('[data-excluir-lancamento="pagar"]')).toBeTruthy();
+    expect(txt($('[data-excluir-parcelado="inteiro"]'))).toContain("O lançamento sai das listas e dos totais.");
     await clicar($("[data-confirmar-excluir]"));
-    expect(txt($("[data-erro-excluir]"))).toBe("Informe o motivo.");
-    const campo = $<HTMLTextAreaElement>("[data-motivo-excluir]")!;
+    expect(txt($("[data-erro-excluir]"))).toBe("Informe o motivo da exclusão.");
+    const campo = $<HTMLTextAreaElement>("[data-motivo-exclusao]")!;
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
       set.call(campo, "Lançada em duplicidade");
       campo.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await clicar($("[data-confirmar-excluir]"));
-    const chamada = fetchMock.mock.calls.find(([u]) => u === "/api/contas-pagar/c2")!;
+    const chamada = fetchMock.mock.calls.find(([u, o]) => u === "/api/contas-pagar/c2/exclusao?lancamento=1" && o?.method === "DELETE")!;
     expect([chamada[1].method, JSON.parse(chamada[1].body).motivo]).toEqual(["DELETE", "Lançada em duplicidade"]);
     expect(nav.refresh).toHaveBeenCalled();
   });

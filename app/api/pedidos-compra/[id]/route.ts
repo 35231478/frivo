@@ -7,14 +7,16 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { pedidoCompraEdicaoSchema } from "@/lib/validations";
-import { colunasDaCompra, criarRepeticao, daTelaDaCompra, historicoDaCompra, lancarCompra, mexeNoLancamento, recusaDaCompra, respostaDaCompra } from "@/lib/compras/compra-server";
+import { colunasDaCompra, conferirClassificacao, criarRepeticao, daTelaDaCompra, historicoDaCompra, lancarCompra, mexeNoLancamento, recusaDaCompra, respostaDaCompra } from "@/lib/compras/compra-server";
 import { ErroRecebimento, desfazerRecebimentos, modulosDaCompra } from "@/lib/compras/recebimento-server";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
-import { statusDoMovimento } from "@/lib/compras/movimento";
+import { movimentoDoPedido, statusDoMovimento } from "@/lib/compras/movimento";
 import { erroNoCampo } from "@/lib/forms/erros-server";
-import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, type PedidoComparavel } from "@/lib/compras/pedido";
-import { carregarPedido, compraDoPedido, compradorValido, impedimentoAlterar, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, podeVincularNf, type PedidoComparavel } from "@/lib/compras/pedido";
+import { classificarContasDaNota, dadosDaCompraComNota } from "@/lib/compras/compra-com-nota-server";
+import { carregarPedido, compradorValido, entrouPelaNota, impedimentoAlterar, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido, soTrocaOTipo, travaDoMovimento } from "@/lib/compras/pedido-server";
 import { recalcularPedido } from "@/lib/compras/conciliacao-server";
+import { soltarNotasDaCompraLancada } from "@/lib/compras/nota-na-compra-lancada-server";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
@@ -38,9 +40,11 @@ export async function GET(_: NextRequest, { params }: Params) {
 }
 
 /**
- * Com `movimento` (a tela da compra): troca Cotação, Pedido, Compra e Cancelada a qualquer hora. Compra = entra no estoque
- * e no financeiro. A já recebida sem NF de uma vez só também abre: o que mexe no estoque ou nas contas desfaz o
- * recebimento e lança de novo, na mesma transação.
+ * Com `movimento` (a tela da compra): troca Cotação, Pedido, Compra e Cancelada a qualquer hora, até a compra receber
+ * mercadoria ou gerar conta a pagar (`travaDoMovimento`). Compra = entra no estoque e no financeiro. A já recebida sem NF
+ * de uma vez só também abre: o que mexe no estoque ou nas contas desfaz o recebimento e lança de novo, na mesma transação.
+ * A que entrou pela nota grava só o que não veio dela (categoria, centro, código, data prevista, comprador, motivo e
+ * observação): o resto do corpo é ignorado, e o estoque não muda.
  *
  * Edição inline do pedido (itens, prazo, comprador, fornecedor, observação, motivo do avulso) até concluir
  * ou cancelar. Cada mudança vai para o histórico. Itens com `id` deste pedido são atualizados (o custo
@@ -72,6 +76,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const d = parsed.data;
   const compra = daTelaDaCompra(d) ? d : null;
   const recebida = !pedidoEditavel(pedido.status);
+  // Cancelada ou concluída sem NF, sem nada no estoque nem nas contas: ao trocar o tipo, a compra volta a valer
+  const soTipo = soTrocaOTipo(pedido);
   // Outra pessoa salvou depois que a tela abriu: diz quem e pergunta. Gravar por cima vale sobre o que esta gravação leu
   const aberta = d.gravarPorCima ? pedido.atualizadoEm.toISOString() : d.versao || null;
   const mudou = (atualizadoEm: Date) => !!aberta && aberta !== atualizadoEm.toISOString();
@@ -81,6 +87,50 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json(corpoMudou(quem, [], oque), { status: 409 });
   };
   const modulos = compra ? await modulosDaCompra(empresaId) : { financeiro: false, estoque: false };
+  // A compra que entrou pela nota: só o que não veio dela. Itens, valores, pagamento e estoque ficam como estão
+  if (compra && entrouPelaNota(pedido)) {
+    if (!podeVincularNf(u)) return semPermissao();
+    if (compra.movimento !== "COMPRA") return erroNoCampo("movimento", travaDoMovimento(pedido)!, 409);
+    const daNota = await dadosDaCompraComNota(empresaId, id);
+    const categoriaAntes = pedido.categoria ?? daNota.categoria, centroAntes = pedido.centroCusto ?? daNota.centroCusto;
+    const categoriaId = compra.categoriaId || null, centroCustoId = compra.centroCustoId || null, compradorId = d.compradorId || null;
+    if (!categoriaId && categoriaAntes && modulos.financeiro && daNota.contas.length) return erroNoCampo("categoriaId", "Escolha a categoria.");
+    if (compradorId !== pedido.compradorId && !(await compradorValido(empresaId, compradorId))) return erroNoCampo("compradorId", "O comprador precisa ser um usuário ativo com acesso a Compras.");
+    try { await conferirClassificacao({ ...compra, contaBancariaId: null }, empresaId, { categoriaId: categoriaAntes?.id ?? null, centroCustoId: centroAntes?.id ?? null, contaBancariaId: null }); }
+    catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+    const [comprador, categoria, centro] = await Promise.all([
+      compradorId ? prisma.usuario.findFirst({ where: { id: compradorId, empresaId }, select: { nome: true } }) : null,
+      categoriaId ? prisma.categoriaFinanceira.findFirst({ where: { id: categoriaId, empresaId }, select: { nome: true } }) : null,
+      centroCustoId ? prisma.centroCusto.findFirst({ where: { id: centroCustoId, empresaId }, select: { nome: true } }) : null,
+    ]);
+    const avulso = !pedido.ordemServicoId && !pedido.orcamentoId && !pedido.projetoId;
+    const motivo = avulso ? d.motivo?.trim() || pedido.motivo : pedido.motivo;
+    const prazo = diaCivilDeChave(d.prazoNecessario), observacao = d.observacao?.trim() || null, codigoReferencia = compra.codigoReferencia?.trim() || null;
+    const fornecedorNome = pedido.fornecedor?.nome ?? null;
+    const mudancas = mudancasPedido({
+      prazoNecessario: pedido.prazoNecessario ? chaveDiaCivil(pedido.prazoNecessario) : null, compradorNome: pedido.comprador?.nome ?? null, fornecedorNome, observacao: pedido.observacao, motivo: pedido.motivo, itens: [],
+      campos: { "Código de referência": pedido.codigoReferencia, Categoria: categoriaAntes?.nome ?? null, "Centro de custo": centroAntes?.nome ?? null },
+    }, {
+      prazoNecessario: prazo ? chaveDiaCivil(prazo) : null, compradorNome: comprador?.nome ?? null, fornecedorNome, observacao, motivo, itens: [],
+      campos: { "Código de referência": codigoReferencia, Categoria: categoria?.nome ?? null, "Centro de custo": centro?.nome ?? null },
+    });
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM pedidos_compra_interno WHERE id = ${id} FOR UPDATE`;
+        const agora = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
+        if (agora.status !== pedido.status) throw new ErroRecebimento(409, MSG_PEDIDO_MUDOU);
+        if (mudou(agora.atualizadoEm)) throw new ErroMudouAgora();
+        await tx.pedidoCompraInterno.update({ where: { id }, data: { compradorId, prazoNecessario: prazo, observacao, motivo, codigoReferencia, categoriaId, centroCustoId } });
+        await classificarContasDaNota(tx, {
+          empresaId, usuarioId: u.id, pedidoId: id, numero: pedido.numero,
+          ...(categoriaId !== (categoriaAntes?.id ?? null) && { categoriaId }), ...(centroCustoId !== (centroAntes?.id ?? null) && { centroCustoId }),
+        });
+        if (mudancas.length) await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "EDITADO", detalhe: mudancas.join("\n"), usuarioId: u.id }, tx);
+        if (!pedido.recorrenciaId) await criarRepeticao(tx, { empresaId, usuarioId: u.id, pedidoId: id, numero: pedido.numero, dados: compra, fornecedorId: pedido.fornecedorId });
+      }, { timeout: 30_000 });
+    } catch (e) { return recusar(e); }
+    return NextResponse.json({ ...pedidoParaTela((await carregarPedido(id, empresaId))!, u), mudancas, avisos: [] });
+  }
   const compradorId = d.compradorId || null;
   // Cadastro único, fase 2: quem é só Cliente vem com prefixo; confere sem gravar e marca a etiqueta Fornecedor
   // depois das conferências abaixo
@@ -92,7 +142,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (parcial && compra.movimento === "COTACAO") return erroNoCampo("movimento", "Parte já chegou: o pedido não volta para Cotação.", 409);
     if (parcial && compra.movimento === "COMPRA") return erroNoCampo("movimento", "Parte já chegou: para o restante, use Receber.", 409);
     if (parcial && compra.movimento === "CANCELADA") return erroNoCampo("movimento", "Parte já chegou: para cancelar, devolva os itens antes.", 409);
-    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : fornecedorId }, { modulos, recebida, atual: pedido });
+    const de = movimentoDoPedido(pedido), trava = compra.movimento === de ? null : travaDoMovimento(pedido);
+    if (trava) return erroNoCampo("movimento", trava, 409);
+    if (soTipo && compra.movimento === de) return erroNoCampo("movimento", "Escolha outro tipo de movimento.", 409);
+    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : fornecedorId }, { modulos, recebida: recebida && !soTipo, atual: pedido });
     if (recusa) return recusa;
   }
   if (compra?.movimento === "CANCELADA") {
@@ -103,7 +156,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
         const agora = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
         if (agora.status !== pedido.status) throw new ErroRecebimento(409, MSG_PEDIDO_MUDOU);
         if (mudou(agora.atualizadoEm)) throw new ErroMudouAgora();
-        if (recebida) await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: motivoCancelamento, refaz: false });
+        if (recebida) {
+          await soltarNotasDaCompraLancada(tx, { empresaId, usuarioId: u.id, pedidoId: id });
+          await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: motivoCancelamento, refaz: false });
+        }
         await tx.pedidoCompraInterno.update({ where: { id }, data: { status: "CANCELADO", statusEm: new Date() } });
         await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "CANCELADO", detalhe: motivoCancelamento, usuarioId: u.id }, tx);
       }, { timeout: 30_000 });
@@ -155,7 +211,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   const mudancas = mudancasPedido(antes, depois);
   // A compra já lançada só sai e entra de novo quando muda o que mexe no estoque ou nas contas
-  const relancar = !!compra && recebida && mexeNoLancamento({ compra: telaAntes!.compra!, fornecedorId: pedido.fornecedorId, itens: telaAntes!.itens }, compra, fornecedorId);
+  const relancar = !!compra && recebida && (soTipo || mexeNoLancamento({ compra: telaAntes!.compra!, fornecedorId: pedido.fornecedorId, itens: telaAntes!.itens }, compra, fornecedorId));
   let avisos: string[] = [];
 
   const gravar = () => prisma.$transaction(async (tx) => {
@@ -178,6 +234,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       return null;
     }
     if (recebida) {
+      // A nota que documenta esta compra fica com ela, menos quando a compra deixa de ser do mesmo fornecedor ou de estar lançada
+      if (compra!.movimento !== "COMPRA" || fornecedorId !== pedido.fornecedorId) await soltarNotasDaCompraLancada(tx, { empresaId, usuarioId: u.id, pedidoId: id });
       await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: `Compra ${pedido.numero} alterada`, refaz: compra!.movimento === "COMPRA" });
     }
     // Recebido pela NF e também sem NF: o item que já chegou não sai do pedido nem fica com menos do que veio

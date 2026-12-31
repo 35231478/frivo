@@ -10,6 +10,8 @@ export interface OpcaoIA {
   rotulo: string;
   /** O que o botão envia como a próxima pergunta */
   pergunta: string;
+  /** A escolha é entre clientes parecidos: o grupo de botões ganha o rótulo do campo */
+  campo?: "cliente";
 }
 
 const MAX_OPCOES = 6;
@@ -43,13 +45,15 @@ export function duvidaDoPeriodo(pergunta: string, p: PeriodoFala): { resposta: s
 
 /** As opções dos resultados da última consulta que pediram para escolher ("cliente", "técnico", "conta") */
 export function opcoesDosResultados(dados: unknown[]): OpcaoIA[] {
-  const nomes: string[] = [];
+  const nomes: string[] = [], campos = new Set<string>();
   for (const d of dados) {
     const x = d as { escolher?: unknown; opcoes?: unknown } | null;
     if (!x || typeof x !== "object" || typeof x.escolher !== "string" || !Array.isArray(x.opcoes)) continue;
+    campos.add(x.escolher);
     for (const o of x.opcoes) if (typeof o === "string" && o.trim()) nomes.push(o.trim().slice(0, 160));
   }
-  return opcoesDeNomes(nomes);
+  const opcoes = opcoesDeNomes(nomes);
+  return campos.size === 1 && campos.has("cliente") ? opcoes.map((o) => ({ ...o, campo: "cliente" as const })) : opcoes;
 }
 
 /** Um botão por nome (o toque responde à pergunta que a conversa acabou de fazer) */

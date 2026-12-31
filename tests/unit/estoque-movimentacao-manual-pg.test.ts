@@ -171,6 +171,37 @@ describe.skipIf(!URL_PG)("movimentação manual (PostgreSQL real)", () => {
     expect(await noLocal("gas")).toEqual({ principal: 10, filial: 0 });
   });
 
+  it("de um veículo para outro é uma transferência só: uma linha na lista e no histórico; editar e excluir levam as duas pontas", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", controlarEstoqueVeiculo: true }, update: { controlarEstoqueVeiculo: true } });
+    await prisma.veiculo.createMany({ data: [{ id: "va", empresaId: "e1", placa: "TST1A01", modelo: "Fiorino" }, { id: "vb", empresaId: "e1", placa: "TST2B02", modelo: "Strada" }] });
+    const p = await prisma.produto.create({ data: { empresaId: "e1", codigo: 91, nome: "Gás de teste", unidade: "kg", valorPadrao: 1, controlaEstoque: true } });
+    const { saldosPorLocal } = await import("@/lib/estoque/locais-server");
+    const { transferenciasDoEstoque } = await import("@/lib/estoque/transferencias-server");
+    const { listarManuais } = await import("@/lib/estoque/movimentacoes-lista-server");
+    const { estoqueDoVeiculo } = await import("@/lib/estoque/veiculos-server");
+    const locais = async () => Object.fromEntries((await saldosPorLocal("e1", [p.id])).get(p.id)!.map((l: any) => [l.localId === principal ? "dep" : l.localId, l.quantidade ?? l.registrado]).filter(([, q]: any) => q));
+    const lista = async (local?: string) => (await listarManuais("e1", { produto: p.id, aba: "transferencias", periodo: "tudo", ...(local && { local }) })).linhas.map((l) => `${l.local} > ${l.paraLocal}: ${l.quantidade}`);
+    await lancar({ tipo: "ENTRADA", localId: principal, itens: [{ produtoId: p.id, quantidade: 10 }] });
+    await lancar({ tipo: "TRANSFERENCIA", localId: principal, paraLocalId: "va", itens: [{ produtoId: p.id, quantidade: 5 }] });
+    expect((await lancar({ tipo: "TRANSFERENCIA", localId: "va", paraLocalId: "vb", itens: [{ produtoId: p.id, quantidade: 2.125 }] })).status).toBe(201);
+    expect(await locais()).toEqual({ dep: 5, va: 2.875, vb: 2.125 });
+    const entre = "TST1A01 · Fiorino > TST2B02 · Strada: 2.125", doDeposito = "Almoxarifado > TST1A01 · Fiorino: 5";
+    expect(await lista()).toEqual([entre, doDeposito]);
+    // Pelo local: os dois veículos veem a transferência; o Almoxarifado, que não participou dela, não
+    expect([await lista("va"), await lista("vb"), await lista(principal)]).toEqual([[entre, doDeposito], [entre], [doDeposito]]);
+    expect((await transferenciasDoEstoque("e1", { produtoId: p.id })).map((t) => t.locais)).toEqual(["TST1A01 · Fiorino → TST2B02 · Strada", "Almoxarifado → TST1A01 · Fiorino"]);
+    expect((await estoqueDoVeiculo("e1", "va"))!.transferencias.map((t) => t.trajeto)).toEqual(["TST1A01 · Fiorino → TST2B02 · Strada", "Almoxarifado → TST1A01 · Fiorino"]);
+
+    const ponta = await prisma.estoqueTransferencia.findFirst({ where: { produtoId: p.id, veiculoId: "va", quantidade: { lt: 0 } } });
+    const r = await chamar("estoque/movimentacoes/[id]", "PUT", { id: `vei_${ponta.id}` }, { tipo: "TRANSFERENCIA", localId: "va", paraLocalId: "vb", quantidade: 3 });
+    expect(r.json?.erro ?? r.status).toBe(200);
+    expect(await locais()).toEqual({ dep: 5, va: 2, vb: 3 });
+    const outra = await prisma.estoqueTransferencia.findFirst({ where: { produtoId: p.id, veiculoId: "vb" } });
+    expect((await chamar("estoque/movimentacoes/[id]", "DELETE", { id: `vei_${outra.id}` })).status).toBe(200);
+    expect(await locais()).toEqual({ dep: 5, va: 5 });
+    expect(await prisma.estoqueTransferencia.count({ where: { produtoId: p.id } })).toBe(1);
+  });
+
   it("o que veio de compra, venda ou OS não se edita nem se exclui por aqui", async () => {
     await prisma.movimentacaoEstoque.create({ data: { id: "daCompra", empresaId: "e1", produtoId: "gas", tipo: "ENTRADA", origem: "COMPRA", refId: "pc1", quantidade: 1, saldoApos: 11 } });
     expect((await chamar("estoque/movimentacoes/[id]", "DELETE", { id: "mov_daCompra" })).status).toBe(404);

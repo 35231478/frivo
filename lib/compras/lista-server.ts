@@ -18,7 +18,7 @@ import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
 import { INCLUDE_PEDIDO, pedidoParaTela } from "@/lib/compras/pedido-server";
 import { listarRecorrencias, type RecorrenciaTela } from "@/lib/compras/recorrencia-server";
 import { FAIXAS_COMPRA, faixaDaUrl, movimentoDoPedido, totaisDaCompra, valorDigitado, SEM_CUSTOS, type FaixaCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
-import type { PedidoTela, StatusPedido, UsuarioPedido } from "@/lib/compras/pedido";
+import { podeVincularNf, type PedidoTela, type StatusPedido, type UsuarioPedido } from "@/lib/compras/pedido";
 
 type SP = Record<string, string | undefined>;
 
@@ -120,8 +120,8 @@ function valorDaLinha(p: PedidoTela): number | null {
 }
 
 const SELECT_NFSE = {
-  where: { status: { not: "CANCELADO" }, notasRecebidas: { some: { tipo: "NFSE" } } },
-  select: { notasRecebidas: { where: { tipo: "NFSE" }, select: { id: true, numero: true, serie: true } } },
+  where: { status: { not: "CANCELADO" } }, orderBy: { numero: "asc" },
+  select: { numero: true, notasRecebidas: { where: { tipo: "NFSE" }, select: { id: true, numero: true, serie: true } } },
 } satisfies Prisma.PedidoCompraInterno$contasPagarArgs;
 
 const SELECT_AVULSA = {
@@ -130,14 +130,14 @@ const SELECT_AVULSA = {
 } satisfies Prisma.NotaCompraSelect;
 
 /** A nota lançada sem pedido, como linha da lista: compra concluída, que se abre em Notas de compras */
-function linhaDaNota(n: Prisma.NotaCompraGetPayload<{ select: typeof SELECT_AVULSA }>, podeDevolver: boolean): LinhaCompra {
+function linhaDaNota(n: Prisma.NotaCompraGetPayload<{ select: typeof SELECT_AVULSA }>, podeDevolver: boolean, gerencia: boolean): LinhaCompra {
   return {
     id: n.id, avulsa: true, numero: "", status: "CONCLUIDO", statusEm: (n.lancadaEm ?? n.criadoEm).toISOString(), movimento: "COMPRA", tipoCompra: "PRODUTO",
     data: chaveDiaBR(n.dataEmissao), previsao: null, notas: [{ id: n.id, numero: n.numero, serie: n.serie }],
     fornecedor: { nome: n.fornecedor?.nome ?? n.emitenteNome, email: null, telefone: null }, valor: Number(n.valorTotal),
     itens: n.itens.map((i) => `${i.descricaoFornecedor} (${Number(i.quantidade).toLocaleString("pt-BR")} ${i.unidade})`).join(", "),
     origem: { tipo: "AVULSO", os: null, orcamento: null }, motivo: null, comprador: null, tokenPublico: "",
-    podeAlterar: false, podeReceber: false, podeEnviar: false, podeDuplicar: false, podeExcluir: false, podeDevolver,
+    podeAlterar: gerencia, podeReceber: false, podeEnviar: false, podeDuplicar: gerencia, podeExcluir: gerencia, podeDevolver,
   };
 }
 
@@ -201,7 +201,7 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string; so
   const [pedidos, notas] = await Promise.all([
     faixa === "RECORRENTE" || corte.take === 0 ? [] : lerPorPartes({
       where: chaves ? { empresaId, id: { in: chaves } } : onde, orderBy: ORDEM, ...(chaves ? {} : corte),
-      include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true, serie: true } }, contasPagar: SELECT_NFSE },
+      include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true, serie: true, emitenteNome: true, dataEmissao: true, lancadaPelaCompra: true } }, contasPagar: SELECT_NFSE },
     } satisfies Prisma.PedidoCompraInternoFindManyArgs, (a) => prisma.pedidoCompraInterno.findMany(a), 4),
     !chaves ? [] : prisma.notaCompra.findMany({ where: { empresaId, id: { in: chaves } }, select: SELECT_AVULSA }),
   ]);
@@ -212,7 +212,7 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string; so
       data: t.compra!.dataCompra ?? chaveDiaBR(p.criadoEm), previsao: t.prazoNecessario, 
       // A NF-e pode estar ligada por item ou ao pedido inteiro; a NFS-e chega pela conta a pagar da compra de serviço
       notas: [...new Map([
-        ...p.vinculos.map(({ nota: { id, numero, serie } }) => ({ id, numero, serie })), ...p.notasCompra,
+        ...p.vinculos.map(({ nota: { id, numero, serie } }) => ({ id, numero, serie })), ...p.notasCompra.map(({ id, numero, serie }) => ({ id, numero, serie })),
         ...p.contasPagar.flatMap((c) => c.notasRecebidas.map((n) => ({ ...n, servico: true }))),
       ].map((n) => [n.id, n])).values()],
       fornecedor: t.fornecedor ? { nome: t.fornecedor.nome, email: t.fornecedor.email ?? null, telefone: t.fornecedor.telefone ?? null } : null,
@@ -223,6 +223,6 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string; so
   });
   const devolvem = await notasQueDevolvem(u, notas);
   const lugar = new Map(chaves?.map((id, k) => [id, k]));
-  const linhas = chaves ? [...dosPedidos, ...notas.map((n) => linhaDaNota(n, devolvem.has(n.id)))].sort((a, b) => lugar.get(a.id)! - lugar.get(b.id)!) : dosPedidos;
+  const linhas = chaves ? [...dosPedidos, ...notas.map((n) => linhaDaNota(n, devolvem.has(n.id), podeVincularNf(u)))].sort((a, b) => lugar.get(a.id)! - lugar.get(b.id)!) : dosPedidos;
   return { linhas, regras: daPagina, faixas, faixa, total, pagina, porPagina, periodo };
 }

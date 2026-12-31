@@ -22,7 +22,7 @@ import { Bloco, Campo, PainelDetalhe, QuadroValores, Recolhivel, Subtitulo, Tabe
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
 import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
-import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
+import { InformacoesDoLancamento, RateioDoLancamento, resumoDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -61,7 +61,7 @@ export function acoesDoDetalhePagar(d: DetalhePagar): ContaPagarAcao {
     id: d.id, numero: d.numero, fornecedor: d.fornecedor.nome, valorTotal: d.valorTotal, valorPago: d.valorPago, saldoRestante: d.saldo,
     status: d.status, recorrenciaId: d.recorrenciaId, descricao: d.descricao, dataVencimento: d.dataVencimento,
     semBoleto: !d.linhaDigitavel && !d.naoEditar, contaBancariaId: d.contaBancariaId, agendadoEm: d.agendadoEm, formaPagamento: d.formaPagamento,
-    ehParcela: !!d.lancamentoId && (d.parcelaTotal ?? 0) > 1,
+    ehParcela: !!d.lancamentoId && (d.parcelaTotal ?? 0) > 1, baixaConciliadaId: d.baixaConciliadaId ?? null,
     situacaoAprovacao: d.aprovacao?.situacao ?? null, lancadaPorMim: d.aprovacao?.lancadaPorMim,
   };
 }
@@ -73,7 +73,7 @@ export function dadosDoLancamento(d: DetalhePagar, podeEditar: boolean): DadosDo
     categoriaId: d.categoriaId, categoria: d.categoria ? `${d.categoria.nome}${d.categoria.ativo ? "" : " (inativa)"}` : "—",
     centroCustoId: d.centroCustoId, centroCusto: d.centroCusto ? `${d.centroCusto.nome}${d.centroCusto.ativo ? "" : " (inativo)"}` : null,
     recorrente: !!d.recorrenciaId, vencimento: d.dataVencimento, parcela: numeroNoConjunto(d),
-    descricao: d.descricao, valor: d.valorTotal, rateio: d.rateio, podeLapis: podeEditar && !d.naoEditar,
+    descricao: d.descricao, valor: d.valorTotal, rateio: d.rateio, podeLapis: podeEditar && !d.naoEditar && !d.baixaConciliadaId, soDescricao: podeEditar && !!d.baixaConciliadaId,
   };
 }
 
@@ -129,6 +129,7 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
   const acoes = useAcoesContaPagar({
     conta: conta ?? CONTA_VAZIA, contaPadraoId: d?.contaPadraoId, painel: controle, onAlterada: alterada, onExcluida: () => { onFechar(); onAlterada?.(); },
     blocosInformar: lancamento ? {
+      resumo: resumoDoLancamento(lancamento),
       antes: <InformacoesDoLancamento d={lancamento} onGravado={() => { alterada(); router.refresh(); }} />,
       depois: <RateioDoLancamento d={lancamento} />,
     } : undefined,
@@ -192,7 +193,7 @@ function Rodape({ d, acoes, onFechar, abrirSecao }: { d: DetalhePagar; acoes: Ac
             <>
               <p role="presentation" className="px-3 pt-2 pb-1 text-xs font-semibold text-acento" data-grupo-menu="lancamento">{d.lancamentoId ? "Ações da parcela" : "Ações do lançamento"}</p>
               {acoes.podeMexer && <ItemMenu icone={Paperclip} onClick={() => { f(); abrirSecao("anexos", true); }} id="adicionar-anexos">Adicionar anexos</ItemMenu>}
-              {acoes.podeMexer && !d.naoEditar && <ItemMenu icone={StickyNote} onClick={() => { f(); abrirSecao("observacoes", true); }} id="adicionar-observacao">Adicionar observação</ItemMenu>}
+              {acoes.podeMexer && !d.naoEditar && !d.baixaConciliadaId && <ItemMenu icone={StickyNote} onClick={() => { f(); abrirSecao("observacoes", true); }} id="adicionar-observacao">Adicionar observação</ItemMenu>}
               <p role="presentation" className="px-3 pt-3 pb-1 text-xs font-semibold text-acento" data-grupo-menu="outras">Outras ações</p>
               {acoes.itens(f)}
             </>
@@ -258,9 +259,11 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   useEffect(() => { setAbertas(new Set()); setEditandoObs(false); setGerindoAnexos(false); }, [d.id]);
 
   // O lápis: as mesmas travas do Editar (o servidor confere)
-  const podeLapis = podeEditar && !d.naoEditar;
+  const podeLapis = podeEditar && !d.naoEditar && !d.baixaConciliadaId;
   // A paga ainda corrige a categoria e o centro de custo
-  const podeClassificar = podeEditar && !motivoNaoAbrirEditarPagar(d);
+  const podeClassificar = podeEditar && !motivoNaoAbrirEditarPagar(d) && !d.baixaConciliadaId;
+  // Conciliada com o extrato do banco: só a descrição e os anexos mudam (como no Extrato)
+  const podeDescrever = podeLapis || (podeEditar && !!d.baixaConciliadaId);
   async function gravar(campos: Record<string, unknown>, aviso: string): Promise<string | null> {
     try {
       const antes = { descricao: d.descricao, observacao: d.observacao ?? "", categoriaId: d.categoriaId, centroCustoId: d.centroCustoId };
@@ -307,7 +310,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   const descricao = (
     <EditorInline rotulo="Descrição" dados={{ "data-campo-descricao": "" }} valor={d.descricao}
       aoAbrir={() => setDescRascunho(d.descricao)} podeSalvar={!!descRascunho.trim()}
-      onSalvar={podeLapis ? () => gravar({ descricao: descRascunho.trim() }, "Descrição alterada.") : undefined}
+      onSalvar={podeDescrever ? () => gravar({ descricao: descRascunho.trim() }, "Descrição alterada.") : undefined}
       campo={<Input value={descRascunho} onChange={(e) => setDescRascunho(e.target.value)} maxLength={500} aria-label="Descrição" autoFocus data-input-descricao />} />
   );
   const fornecedor = d.reembolso

@@ -139,7 +139,7 @@ describe.skipIf(!URL_PG)("CHAT-2B: setores e transferência (PostgreSQL real)", 
   it("o app: a lista curta com os setores ativos na ordem (o inativo sem conversa não aparece); sem setores, só a principal", async () => {
     comoDiego();
     expect((await lista()).map((c) => [c.chave, c.nome])).toEqual([
-      ["principal", "Escritório"], [`setor:${S.Financeiro}`, "Financeiro"], [`setor:${S.RH}`, "RH"], ["encarregado", "Meu encarregado"],
+      ["principal", "Escritório"], [`setor:${S.Financeiro}`, "Financeiro"], [`setor:${S.RH}`, "RH"], ["encarregado", "Líder da equipe"],
     ]);
     comoTec("uXavier", "tXavier", "e2");
     expect((await lista()).map((c) => c.chave)).toEqual(["principal"]);

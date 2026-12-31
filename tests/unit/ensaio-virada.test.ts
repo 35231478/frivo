@@ -48,7 +48,7 @@ describe("saldo inicial na virada", () => {
     expect(avisoSaldoAntigo("2027-02-01", "2027-02-01")).toBeNull();
     expect(avisoSaldoAntigo("2027-01-01", "2027-02-01")).toBeNull();
     const a = avisoSaldoAntigo("2023-03-01", "2027-02-01")!;
-    expect(a).toMatch(/^Saldo de 01\/03\/2023: o saldo de hoje só bate com o banco se todos os recebimentos e pagamentos/);
+    expect(a).toMatch(/^Saldo de 01\/03\/2023: o saldo de hoje só confere com o banco se todos os recebimentos e pagamentos/);
     expect(a).toMatch(/último dia no sistema antigo, com a data do primeiro dia no Frivo/);
   });
 });

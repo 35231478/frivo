@@ -330,6 +330,8 @@ async function gravarRetrato(o: OrcamentoLido, r: RetratoOrcamento, quem: QuemAj
   const atual = retratoDe(o);
 
   return prisma.$transaction(async (tx) => {
+    // Dois Aplicar ao mesmo tempo: o segundo espera o primeiro e encontra o orçamento já mudado
+    await tx.$queryRaw`SELECT id FROM orcamentos WHERE id = ${o.id} FOR UPDATE`;
     // Ninguém gravou no meio: o orçamento ainda é o que foi lido (senão a versão guardada não seria a de antes)
     const agora = await tx.orcamento.findFirst({ where: { id: o.id, empresaId }, select: { atualizadoEm: true, status: true } });
     if (!agora || agora.status !== "RASCUNHO") throw new ErroAjuste(MSG_SO_RASCUNHO, 409);

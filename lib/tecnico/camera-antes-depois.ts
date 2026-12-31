@@ -53,30 +53,38 @@ export const contarAoAbrir = (fotos: readonly Pick<FotoTela, "itemId" | "momento
 
 /**
  * O passo da câmera. `antesAgora` e `antesMinimo` (QA-01): as fotos de antes que o equipamento tem e o mínimo do tipo de
- * OS (lib/tecnico/fotos-minimas; 0 ou ausente = sem mínimo, como antes).
+ * OS (lib/tecnico/fotos-minimas; 0 ou ausente = sem mínimo, como antes). `situacaoEscolhida`: o técnico já disse como o
+ * equipamento ficou (Normal, Atenção ou Parado).
  */
-export interface PassoCamera { limpezaIniciada: boolean; aoAbrir: AoAbrir; antesAgora?: number; antesMinimo?: number }
+export interface PassoCamera { limpezaIniciada: boolean; aoAbrir: AoAbrir; antesAgora?: number; antesMinimo?: number; situacaoEscolhida?: boolean }
 
 /** QA-01: o equipamento ainda não tem as fotos de antes que o tipo de OS pede */
 export const faltaFotoAntes = (p: PassoCamera) => (p.antesMinimo ?? 0) > (p.antesAgora ?? 0);
+
+/**
+ * Com a foto de antes e a situação escolhida, o serviço está feito, mesmo sem o toque em "Iniciar": no aparelho sem a
+ * câmera do app, a do celular não inicia sozinha, e a foto do serviço pronto ia para "Antes".
+ */
+const servicoFeito = (p: PassoCamera) => !!p.situacaoEscolhida && (p.antesAgora ?? 0) > 0;
 
 /**
  * Para qual grupo vai a PRÓXIMA foto da câmera do equipamento:
  *  - QA-01: faltando as fotos de antes que o tipo de OS pede: ANTES, em qualquer passo (antes, "Iniciar limpeza" sem
  *    foto de antes deixava a câmera só em Depois, e o Concluir travava sem saída visível);
  *  - "Iniciar limpeza" já tocado (neste aparelho ou em outro): DEPOIS;
+ *  - com a foto de antes e a situação já escolhida: DEPOIS;
  *  - a tela abriu com fotos de antes ou de depois (voltou ao equipamento): DEPOIS;
  *  - senão (a primeira passagem, ainda antes da limpeza): ANTES — também a segunda sequência da mesma visita.
  */
 export function momentoDaCamera(p: PassoCamera): MomentoFoto {
   if (faltaFotoAntes(p)) return "ANTES";
-  if (p.limpezaIniciada) return "DEPOIS";
+  if (p.limpezaIniciada || servicoFeito(p)) return "DEPOIS";
   if (p.aoAbrir.antes > 0 || p.aoAbrir.depois > 0) return "DEPOIS";
   return "ANTES";
 }
 
 /** "Iniciar limpeza" aparece na primeira passagem, antes do toque (depois do toque, ou de volta ao equipamento, some) */
-export const mostrarIniciarLimpeza = (p: PassoCamera) => !p.limpezaIniciada && p.aoAbrir.antes === 0 && p.aoAbrir.depois === 0;
+export const mostrarIniciarLimpeza = (p: PassoCamera) => !p.limpezaIniciada && !servicoFeito(p) && p.aoAbrir.antes === 0 && p.aoAbrir.depois === 0;
 
 /**
  * QA-01: o botão do passo na aba Antes e depois. Faltando a foto de antes, "Tirar foto de antes" (abre a câmera em Antes)

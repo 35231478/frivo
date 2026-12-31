@@ -18,19 +18,19 @@ export function rotuloMedicao(m: { numero: string; avulsa?: boolean | null }) {
   return `Fatura ${numeroFatura(m.numero)}`;
 }
 
-/** O documento impresso: "Fatura 21" (avulsa) ou "Medição MED-21" (o boletim que o cliente aprova) */
+/** O documento impresso: "Fatura 21". "Medição" fica só nas Obras (docs/glossario.md, 30/12/2026) */
 export function rotuloDocumentoMedicao(m: { numero: string; avulsa?: boolean | null }) {
-  return m.avulsa ? `Fatura ${numeroFatura(m.numero)}` : `Medição ${m.numero}`;
+  return `Fatura ${numeroFatura(m.numero)}`;
 }
 
 /**
- * Referência na discriminação da NFS-e: "Fatura nº 21" ou "Medição MED-21" — e, quando a fatura tem o pedido do
+ * Referência na discriminação da NFS-e: "Fatura nº 21" — e, quando a fatura tem o pedido do
  * cliente (lib/pedido-cliente: o "PC" dela), "· Pedido do cliente nº 4500012345": o número entra sozinho na nota.
  */
 export function referenciaNota(m: { numero: string; avulsa?: boolean | null; faturaParcial?: boolean | null; percentualFaturado?: unknown; pcNumero?: string | null }) {
   const pedido = textoPedidoNaNota((m.pcNumero ?? "").split(","));
   const comPedido = (ref: string) => (pedido ? `${ref} · ${pedido}` : ref);
-  if (!m.avulsa) return comPedido(`Medição ${m.numero}`);
+  if (!m.avulsa) return comPedido(`Fatura nº ${numeroFatura(m.numero)}`);
   // P5: a nota de uma parte diz que é parte ("Fatura nº 2026-0012 (parcial 40%)")
   const parte = m.faturaParcial && m.percentualFaturado != null ? ` (${rotuloParcial(Number(m.percentualFaturado))})` : "";
   return comPedido(`Fatura nº ${numeroFatura(m.numero)}${parte}`);
@@ -48,7 +48,7 @@ export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | n
   // Lote 8: a OS de garantia não gera cobrança (lib/garantia/regras), nem a de contrato: a mensalidade não muda e os
   // itens dela não entram na medição por serviço
   if (os.emGarantia) return MSG_OS_GARANTIA_NAO_COBRA;
-  if (os.contratoId) return "OS de contrato: fature pela medição do contrato.";
+  if (os.contratoId) return "OS de contrato: fature pelo contrato.";
   if (os.status !== "CONCLUIDA") return "Conclua a OS antes de faturar.";
   return null;
 }
@@ -79,7 +79,7 @@ export function motivoNaoRegistrarPagamento(m: { status: string }): string | nul
  * Por que o rascunho não pode ir para aprovação (null = pode): sem itens ou sem valor, o cliente
  * receberia um documento de R$ 0,00. Vale para os três botões de envio.
  */
-export function motivoNaoEnviar(m: { itens: number; valorLiquido: number }, doc = "medição"): string | null {
+export function motivoNaoEnviar(m: { itens: number; valorLiquido: number }, doc = "fatura"): string | null {
   if (m.itens === 0) return `Inclua ao menos um item na ${doc} antes de enviar.`;
   if (!(m.valorLiquido > 0)) return `A ${doc} está com valor zero. Confira os itens e o desconto antes de enviar.`;
   return null;

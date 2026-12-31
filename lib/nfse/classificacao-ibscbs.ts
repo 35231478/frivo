@@ -11,6 +11,7 @@
  * Serviço sem classificação própria usa a da empresa (Dados fiscais › Classificação do IBS/CBS): ajustar
  * serviço por serviço só quando o serviço for diferente.
  */
+import type { NbsNaNota } from "@/lib/nfse/nbs";
 import { CCLASSTRIB_NFSE, CSTS_IBSCBS, INDICADORES_OPERACAO } from "@/lib/nfse/tabelas-ibscbs";
 
 const POR_CODIGO = new Map(CCLASSTRIB_NFSE.map((c) => [c.codigo, c]));
@@ -53,6 +54,8 @@ export interface ClassificacaoIbsCbs {
   comTributacao: boolean;
   /** de onde veio: o cadastro do serviço ou o padrão da empresa */
   origem: "servico" | "empresa";
+  /** A NBS que acompanha o grupo na nota (regra E0322). Ausente = envio da NBS desligado: a nota sai como antes */
+  nbs?: NbsNaNota;
 }
 
 /**

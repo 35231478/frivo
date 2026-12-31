@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, UserX, X } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { ContratosAntesDeInativar } from "@/components/equipes/passar-contratos";
 import { AvisosImpacto, InativarRegistro, OpcaoInativarLogin } from "@/components/ui/inativar-registro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Modal } from "@/components/ui/modal";
@@ -82,7 +83,7 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
   const [erro, setErro] = useState("");
   const [gravando, setGravando] = useState(false);
   // O mesmo impacto do Inativar: o que está com a pessoa e o login do escritório, que a demissão sozinha não bloqueia
-  const [impacto, setImpacto] = useState<{ avisos: string[]; usuarioVinculado?: { email: string } | null } | null>(null);
+  const [impacto, setImpacto] = useState<{ bloqueio?: string | null; avisos: string[]; usuarioVinculado?: { email: string } | null; contratosDaEquipe?: string[] } | null>(null);
   const [falhaVinculos, setFalhaVinculos] = useState("");
   const [inativarUsuario, setInativarUsuario] = useState(false);
   const [terminouEmParte, setTerminouEmParte] = useState(false);
@@ -130,13 +131,15 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
             className="mt-1 block w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
         </label>
         {conferindo && <p className="text-sm text-ink-muted" data-conferindo-vinculos>Verificando vínculos…</p>}
-        <AvisosImpacto avisos={impacto?.avisos} />
-        {impacto?.usuarioVinculado && <OpcaoInativarLogin email={impacto.usuarioVinculado.email} marcado={inativarUsuario} onMarcar={setInativarUsuario} />}
+        {impacto?.bloqueio && <p className="rounded-lg border border-atrasado/20 bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto" data-bloqueio>{impacto.bloqueio}</p>}
+        <ContratosAntesDeInativar ids={impacto?.contratosDaEquipe} de={`t:${id}`} aoPassar={() => { setImpacto(null); void lerImpacto(); router.refresh(); }} />
+        {!impacto?.bloqueio && <AvisosImpacto avisos={impacto?.avisos} />}
+        {!impacto?.bloqueio && impacto?.usuarioVinculado && <OpcaoInativarLogin email={impacto.usuarioVinculado.email} marcado={inativarUsuario} onMarcar={setInativarUsuario} />}
         {falhaVinculos && <ErroAoCarregar compacto oque="os vínculos" motivo={falhaVinculos} onTentar={() => void lerImpacto()} />}
         {erro && <p className="text-sm text-atrasado" role="alert" data-erro-demitir>{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar}>Voltar</Button>
-          <Button type="button" variant="danger" onClick={demitir} loading={gravando} disabled={!data || conferindo || terminouEmParte} data-confirmar-demitir>Sim, demitir</Button>
+          <Button type="button" variant="danger" onClick={demitir} loading={gravando} disabled={!data || conferindo || terminouEmParte || !!impacto?.bloqueio} data-confirmar-demitir>Sim, demitir</Button>
         </div>
       </div>
     </Modal>

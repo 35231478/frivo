@@ -20,7 +20,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "VISITA_ASSUMIDA" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "VISITA_ASSUMIDA" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "ASSINATURA" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -77,6 +77,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "IA_LIMITE", rotulo: "Limite da Frivo IA", dica: "O uso da Frivo IA no mês passou de 80% ou chegou ao limite da empresa.", podeReceber: (q) => escritorio(q) && p(q, "configuracoes", "gerenciar") },
   // A34: a ocorrência que esta pessoa trata (aberta, escalonada para ela ou parada na etapa além do lembrete)
   { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
+  { id: "ASSINATURA", rotulo: "Assinatura do colaborador", dica: "O colaborador assinou ou recusou um documento pelo link ou pelo app.", podeReceber: (q) => escritorio(q) && (p(q, "admissao", "gerenciar") || p(q, "documentos", "criar")) },
   { id: "ESTOQUE_NEGATIVO", rotulo: "Saldo negativo por uso em campo", dica: "O material lançado em campo deixou um produto com saldo negativo.", podeReceber: (q) => escritorio(q) && p(q, "estoque", "visualizar") },
 ];
 
@@ -287,6 +288,11 @@ export function msgSolicitacaoPortal(a: { osId: string; osNumero: string; client
 export function msgFaturaAprovada(a: { id: string; rotulo: string; cliente?: string | null; quem?: string | null; valor: number }): MensagemPush {
   const valor = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(a.valor);
   return { titulo: `${a.rotulo} aprovada`, corpo: juntar(a.cliente, valor, a.quem ? `por ${curto(a.quem, 60)}` : null), url: `/financeiro/faturas/${encodeURIComponent(a.id)}`, tag: `fatura-${a.id}`, acao: "Abrir fatura" };
+}
+
+/** O colaborador assinou ou recusou à distância */
+export function msgAssinatura(a: { titulo: string; nome: string; detalhe: string | null; url: string; tag: string }): MensagemPush {
+  return { titulo: curto(a.titulo, 100), corpo: juntar(curto(a.nome, 60), a.detalhe), url: a.url, tag: a.tag, acao: "Abrir" };
 }
 
 /** O cliente aprovou o relatório pelo link */

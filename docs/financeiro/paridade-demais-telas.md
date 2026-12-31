@@ -53,7 +53,7 @@ Comprovante. Rodapé: Voltar e "Outras ações" (Emitir recibo).
 | Ações › Ver comprovante | Abre o comprovante da baixa | Aparece quando o pagamento tem comprovante; abre o arquivo numa aba nova (só da empresa de quem pede). A receita não guarda comprovante na baixa, então o item não aparece nela | ✅ PR 4 |
 | Ações › Ver detalhes do lançamento | Abre o painel de detalhe | Abre o painel comum da despesa (`?despesa=ID`) ou o da receita (`?conta=ID`) | ✅ PR 4; o painel comum: PR 5 (receita) e PR 6 (despesa) |
 | Ações › Clonar lançamento | Abre a Nova com os dados copiados | Abre a Nova despesa/receita já preenchida (contato, descrição, valor, categoria, centro, rateio, conta, vencimento); só grava ao Salvar | ✅ PR 4 |
-| Ações › Excluir lançamento | Exclui com confirmação | Exclui/cancela com motivo (o fluxo de sempre; a paga pede o estorno antes) | ✅ |
+| Ações › Excluir lançamento | Exclui com confirmação | Exclui de vez, com motivo e com as parcelas, na receita e na despesa. A janela mostra o que impede: baixa, conciliação, boleto, nota, mês fechado ou origem (compra, folha, OS) | ✅ |
 | Nova ▾, Relatórios ▾, Exportar, Imprimir, Importar ▾ | Cada um faz o seu | Nova ▾, Relatórios ▾, Exportar e Imprimir funcionam; Importar fica na conta (Contas financeiras › Importar) | ✅ |
 | Período, Pesquisar, Conta, Mais filtros, Limpar filtros, cards | Filtram | Filtram | ✅ |
 | Seleção e Ações em lote | Lote | Lote (Excluir) | ✅ |
@@ -84,7 +84,7 @@ despesa já paga, que antes não se editava, também troca a descrição quando 
 |---|---|---|---|
 | Linha de lançamento financeiro | Painel "Detalhes da despesa/receita" | Receita: o painel comum por cima da Competência (`?conta=ID`). Despesa: o painel comum da despesa (`?despesa=ID`) | ✅ receita (PR 5); ✅ despesa (PR 6) |
 | Linha de venda | Abre a venda | A linha que veio de OS, orçamento, medição ou contrato tem o link da origem no resumo | ✅ (o lugar natural do Frivo) |
-| Ações › Editar lançamento / Excluir lançamento | Formulário / exclusão | Igual | ✅ |
+| Ações › Editar lançamento / Excluir lançamento | Formulário / exclusão | Igual; a linha "3x" sai inteira, com as parcelas | ✅ |
 | Nova ▾, Relatórios ▾, Exportar, Imprimir | Cada um faz o seu | Igual | ✅ |
 | Seleção: Editar lançamento(s), Excluir lançamento(s) | Lote | Excluir em lote | ✅; editar em lote fica para depois do financeiro 100% (decisão 3) |
 
@@ -284,6 +284,43 @@ Prints: `prints/antes-despesa-descartar-1366.png` e `prints/depois-despesa-desca
 `tests/unit/lancamento-descartar-ui.test.ts`.
 
 ---
+
+## Parte 7. A mesma ação nas cinco telas (30/12)
+
+Conferido no código e no navegador, nas telas Contas a receber, Contas a pagar, Extrato, Competência e Conciliação. A
+regra é uma só: a ação faz a mesma coisa, com as mesmas travas e o mesmo registro no histórico, de onde quer que se abra.
+
+| Ação | Como é em todas | O que divergia |
+|---|---|---|
+| Editar | O detalhe com o Editar por cima. **Conciliada:** só a descrição e os anexos, com o aviso e o "Desfazer a conciliação" | Só o Extrato abria assim. As outras abriam o formulário inteiro e a recusa vinha ao salvar |
+| Excluir | Sai das listas e dos totais, com motivo. O parcelado sai inteiro. A janela mostra o que impede | Contas a pagar só cancelava, na linha e no lote. "Desfazer e excluir" da Conciliação só cancelava a despesa |
+| Excluir com nota de produto | A NF-e emitida impede, como a NFS-e | O lote do receber e a Conciliação só olhavam a NFS-e |
+| Estornar | Na linha e no detalhe, com motivo. No lote, só confirma | O lote do Extrato exigia motivo |
+| Duplicar | "Clonar lançamento" na linha e no detalhe, na receita e na despesa | O detalhe da receita não tinha |
+| Anexar | O histórico guarda quem anexou e quem removeu | A despesa não guardava |
+| Recorrência | Editar e Cancelar perguntam o alcance: só esta, ou esta e as próximas. Excluir pergunta também: esses dois ou todas (D-70) | O Excluir tirava só a ocorrência aberta, sem perguntar |
+
+A Competência tem só Editar e Excluir no menu da linha, como no Conta Azul. As outras ações ficam no detalhe.
+
+"Cancelar" continua em Contas a receber e a pagar: é do Frivo, deixa a conta na lista com a situação Cancelado e pode
+ser reaberta. O Excluir de Contas a pagar substitui a resposta 8 de `docs/contas-pagar/perguntas.md`.
+
+**D-70. Excluir uma ocorrência de lançamento recorrente (decidida em 30/12).** O Excluir pergunta o alcance, na receita e
+na despesa, nas cinco telas:
+
+| Alcance | O que sai | A repetição |
+|---|---|---|
+| Só esta | A ocorrência aberta | Continua. O mês excluído não nasce de novo |
+| Esta e as próximas em aberto | Ela e as seguintes, inclusive as canceladas | Na despesa, é encerrada |
+| Todas as ocorrências | As anteriores também | Na despesa, é encerrada |
+
+- Os dois primeiros têm o texto do Cancelar e do Editar de cada lista. "Todas" existe só no Excluir.
+- A que tem baixa, conciliação, nota, boleto em aberto ou mês fechado fica. A janela mostra o motivo antes de confirmar.
+- A escolhida precisa poder sair, como no Cancelar. Com baixa, o Excluir recusa e pede o estorno.
+- A receita que se repete nasce inteira: nenhuma rotina cria as próximas. Na despesa antiga, sem término, a rotina diária cria.
+- Na Conciliação, "Desfazer e excluir" faz a mesma pergunta depois do clique.
+- Em lote, na lista e na Competência, saem só as marcadas.
+- Repetição com ocorrência de folha: sem a permissão Folha, a janela não pergunta e exclui só a aberta.
 
 ## Perguntas para o Edione (respondidas em 11/12)
 

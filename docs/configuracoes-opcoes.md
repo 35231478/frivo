@@ -87,8 +87,11 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Admissão | Documentos pedidos e Obrigatório | `documentos` | lista padrão | lista | O que a pessoa envia pelo link | não (link público) | admissao-pg, admissao-regras |
 | Admissão | Modelo do contrato | `contratoModelo` | padrão do sistema | texto | Contrato gerado na admissão | não | admissao-entrega-pg |
 | Admissão | Validade do convite | `validadeDias` | 7 | 1 a 60 na tela e no servidor | Convites novos | não | admissao-pg |
-| Admissão | Experiência e Prorrogação | `experienciaDias`, `experienciaProrrogacaoDias` | 45 / 45 | 0 a 90 na tela e no servidor | Contrato de experiência da admissão | não | admissao-regras |
+| Admissão | Experiência e Prorrogação | `experienciaDias`, `experienciaProrrogacaoDias` | 45 / 45 | 0 a 90 na tela e no servidor | Contrato de experiência da admissão; painel e aviso do fim da experiência | não | admissao-regras, admissao-experiencia-pg |
 | Admissão | Orientações | `orientacoes` | texto | texto | Página que a pessoa abre pelo link | não | admissao-pg |
+| Admissão | Assinatura reforçada: Usar | `assinaturaReforcada` | desligado | sim/não | Contrato da admissão e documentos gerados na ficha: visto por parte, desenho e localização | não (link público) | assinatura-reforcada-pg, assinatura-reforcada-ui |
+| Admissão | Nome e Cargo do representante | `representanteNome`, `representanteCargo` | vazio | texto; obrigatórios com a assinatura reforçada | Quem assina pela empresa no documento | não | assinatura-reforcada, assinatura-reforcada-pg |
+| Admissão | Documentos junto com o contrato: modelo, cargos, Obrigatório | `documentosAssinar` | vazio | lista; só com a assinatura reforçada ligada | Admissão assinada a partir daí; a já assinada não muda | não | admissao-varios-documentos-pg, admissao-varios-documentos-ui |
 | Modelos | Nome, tipo, texto | nome, tipo, texto | — | texto até 20.000 | Documento novo; o emitido não muda | não | documentos-modelos-pg |
 | Modelos | Tem lista de itens | `temItens` | desligado | sim/não | Documento novo; o emitido não muda | não | documentos-modelos-ui |
 | Modelos | Gaveta | categoria | por tipo | lista | Documento novo; o emitido guarda a dele | não | documentos-modelos-pg |
@@ -155,6 +158,7 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Tipos de OS | Exige equipamento para concluir | `exigeEquipamento` | ligado | — | Recusa concluir a OS sem equipamento, no computador e no app | sim | app-acompanhante-orcamento-pg |
 | Tipos de OS | Prazo padrão (dias) | `prazoExecucaoDias` | vazio | 0 a 365 | Prazo da OS nova, venha da tela, do PMOC, do orçamento, da pendência, da obra ou da agenda | sim (nova OS) | nova-os-ajustes, pmoc-cronograma-pg, config-regras-os-age-pg |
 | Tipos de OS | Ao concluir, pedir orçamento | `pedirOrcamento` | desligado | — | lib/orcamentos/pendencia.ts; pendencia-server.ts | não | r5-pendencia-pg, leva-campo-t4-orcamento-pg |
+| Tipos de OS | Usar a equipe do contrato | `usarEquipeContrato` | pelo uso em cronograma | — | lib/contratos/equipe-preventiva-server.ts; lib/pmoc-executor.ts | sim | contrato-equipe-preventiva |
 | Tipos de OS (App) | Abas do equipamento no app | `etapasEquipamento` | — | — | components/tecnico/equipamento.tsx; lib/os/perfil-tipo-os.ts | sim | app-a1-camera-antes-depois, app-a1-camera-antes-depois-ui |
 | Tipos de OS (App) | Aba Materiais no app | `abaMateriais` | — | — | lib/tecnico/abas-os.ts; equipamento.tsx | sim | app-a17-materiais-concluir |
 | Tipos de OS (App) | Usar o checklist geral | `checklistGeral` | — | — | lib/checklist/modelos-server.ts | sim | app-a1-camera-antes-depois-ui |

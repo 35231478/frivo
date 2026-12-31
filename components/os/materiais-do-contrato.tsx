@@ -1,5 +1,6 @@
 "use client";
 
+import { numeroFatura } from "@/lib/faturamento/fatura";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Receipt } from "lucide-react";
@@ -25,7 +26,7 @@ export function MateriaisDoContrato({ osId, modo, aConferir, aFaturar, podeFatur
   async function faturar() {
     const ok = await confirmar({
       titulo: "Faturar os materiais de campo conferidos?",
-      mensagem: "Sai uma fatura só dos materiais desta OS, separada da medição do contrato.",
+      mensagem: "Sai uma fatura só dos materiais desta OS, separada da fatura do contrato.",
       confirmarTexto: "Faturar materiais",
     });
     if (!ok) return;
@@ -35,7 +36,7 @@ export function MateriaisDoContrato({ osId, modo, aConferir, aFaturar, podeFatur
       const d = await r.json().catch(() => null);
       if (!r.ok) { toast(d?.erro ?? "Não foi possível faturar os materiais. Tente de novo.", "erro"); return; }
       setFatura(d.fatura);
-      toast(`Fatura ${d.fatura.numero} criada com ${d.itens} ${d.itens === 1 ? "material" : "materiais"}.`);
+      toast(`Fatura ${numeroFatura(d.fatura.numero)} criada com ${d.itens} ${d.itens === 1 ? "material" : "materiais"}.`);
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
@@ -48,7 +49,7 @@ export function MateriaisDoContrato({ osId, modo, aConferir, aFaturar, podeFatur
           <Receipt className="w-4 h-4" aria-hidden /> {enviando ? "Faturando…" : "Faturar materiais"}
         </Button>
       )}
-      {fatura && <LinkSePode semAcesso={null} href={`/financeiro/faturas/${fatura.id}`} className="text-acento-texto font-medium underline min-h-[44px] inline-flex items-center" data-fatura-materiais>Abrir a fatura {fatura.numero}</LinkSePode>}
+      {fatura && <LinkSePode semAcesso={null} href={`/financeiro/faturas/${fatura.id}`} className="text-acento-texto font-medium underline min-h-[44px] inline-flex items-center" data-fatura-materiais>Abrir a fatura {numeroFatura(fatura.numero)}</LinkSePode>}
     </div>
   );
 }

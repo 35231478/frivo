@@ -121,7 +121,7 @@ describe.skipIf(!URL_PG)("Excluir a nota pronta para envio (PostgreSQL real)", (
     expect((await excluir("m1")).status).toBe(200);
     await rotina.processarExecucao(ex.id, AGORA);
     const depois = await prisma.faturamentoContratoExecucao.findUnique({ where: { id: ex.id } });
-    expect([depois.situacao, depois.erro]).toEqual(["PENDENCIA", "A nota da medição MED-m1 foi excluída da lista. Emita a nota pela fatura ou o boleto pela conta a receber."]);
+    expect([depois.situacao, depois.erro]).toEqual(["PENDENCIA", "A nota da fatura m1 foi excluída da lista. Emita a nota pela fatura ou o boleto pela conta a receber."]);
     expect(await prisma.notaFiscal.count()).toBe(0);
   });
 

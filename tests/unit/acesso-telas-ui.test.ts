@@ -82,6 +82,15 @@ describe("/sem-permissao confere no cadastro de onde a pessoa veio", () => {
     expect(html).not.toContain("data-liberando-acesso");
   });
 
+  it("a tela que confere a própria permissão recusou: a recusa vale, sem ir e voltar (Checklist de veículo)", async () => {
+    como(montarPermissoes({ ordens: ["visualizar"], clientes: ["visualizar"] }));
+    for (const de of ["/veiculos/checklist", "/estoque/separacao", "/configuracoes"]) {
+      const html = renderToStaticMarkup(await paginaSemPermissao({ de }));
+      expect(html, de).toContain("Sem permissão para esta área");
+      expect(html, de).not.toContain("data-liberando-acesso");
+    }
+  });
+
   it("`de` de fora do sistema é ignorado: nada de redirecionar para outro site", async () => {
     como(RH);
     for (const de of ["//outro.com/admissoes", "https://outro.com", "/sem-permissao"]) {

@@ -55,7 +55,7 @@ export function ContratosDaTabela({ tabelaId, contratos, onMudar, podeEditar, ca
     <section data-contratos-tabela>
       <div className="flex items-center gap-2 mb-2">
         <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider">Contratos desta tabela ({contratos.length})</h5>
-        <Dica rotulo="Contratos" texto="Nas OS e medições destes contratos vale esta tabela no lugar da tabela do cliente. Cada contrato fica em uma tabela só; quem sai da lista volta à tabela do cliente." />
+        <Dica rotulo="Contratos" texto="Nas OS e faturas destes contratos vale esta tabela no lugar da tabela do cliente. Cada contrato fica em uma tabela só; quem sai da lista volta à tabela do cliente." />
       </div>
 
       {podeEditar && (

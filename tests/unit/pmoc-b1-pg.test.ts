@@ -278,7 +278,7 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     await prisma.medicaoItem.create({ data: { medicaoId: med.id, ordemServicoId: a2.osId, descricao: "OS da medição", quantidade: 1, valorUnitario: 1, valorTotal: 1 } });
     const r = await chamar("futuras", "POST", { id, corpo: { motivo: "Cliente encerrou o contrato" } });
     expect(r.json.canceladas).toHaveLength(1);
-    expect(r.json.travadas).toEqual([{ numero: expect.any(String), motivo: expect.stringMatching(/medi/i) }]);
+    expect(r.json.travadas).toEqual([{ numero: expect.any(String), motivo: expect.stringMatching(/já está na fatura/) }]);
     const status = async (osId: string) => (await prisma.ordemServico.findUnique({ where: { id: osId }, select: { status: true } })).status;
     expect([await status(a1.osId), await status(a2.osId)]).toEqual(["CANCELADA", "AGENDADA"]);
     expect((await prisma.pmocHistorico.findFirst({ where: { pmocId: id, acao: "1 OS futura cancelada" } })).detalhes).toMatch(/Ficaram: OS-/);
@@ -374,7 +374,7 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
   it("contrato ligado: opcional e do MESMO cliente (o erro cai no campo); ausente mantém, vazio desliga", async () => {
     const id = await rascunho(["q1"]);
     expect(await chamar("plano", "PUT", { id, corpo: corpo({ contratoId: "k2" }) })).toMatchObject({ status: 400, json: { campos: { contratoId: "O contrato não é deste cliente." } } });
-    expect((await chamar("plano", "PUT", { id, corpo: corpo({ contratoId: "k1" }) })).json.contrato).toEqual({ id: "k1", numero: "CT-2027-001", status: "ATIVO" });
+    expect((await chamar("plano", "PUT", { id, corpo: corpo({ contratoId: "k1" }) })).json.contrato).toMatchObject({ id: "k1", numero: "CT-2027-001", status: "ATIVO" });
     expect((await chamar("plano", "PUT", { id, corpo: corpo() })).json.contratoId).toBe("k1");     // ausente: fica
     expect((await chamar("plano", "PUT", { id, corpo: corpo({ contratoId: "" }) })).json.contratoId).toBeNull(); // vazio: sai
   });

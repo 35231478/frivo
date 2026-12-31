@@ -124,6 +124,16 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — aceitar na gaveta (PostgreSQL real
     expect(r.json.equipamentos.map((e: any) => e.id)).toEqual(["eqC"]);
   });
 
+  it("o tipo que o escritório pôs na OS antes do aceite vale mais que o do problema; inativo, volta o do problema", async () => {
+    const id = await chamadoId({ unidadeId: "un1", tipoProblemaId: "tp-vaz" });
+    await prisma.tipoOs.create({ data: { id: "to-escolhido", empresaId: "e1", nome: "Limpeza avulsa" } });
+    await prisma.ordemServico.update({ where: { id }, data: { tipoOsId: "to-escolhido" } });
+    logar("e1");
+    expect((await aceite(id)).json).toMatchObject({ tipoOsSugeridoId: "to-escolhido", tipoOsDoProblema: false });
+    await prisma.tipoOs.update({ where: { id: "to-escolhido" }, data: { ativo: false } });
+    expect((await aceite(id)).json).toMatchObject({ tipoOsSugeridoId: "to-corr", tipoOsDoProblema: true });
+  });
+
   it("de outra empresa: 404; sem Ordens › editar: 403; depois de aceita: 409", async () => {
     const id = await chamadoId({ unidadeId: "un2" });
     logar("e2", "u2");

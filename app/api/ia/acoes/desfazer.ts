@@ -1,10 +1,12 @@
 import type { NextRequest } from "next/server";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { ACAO_HISTORICO_AVISO_VISITA } from "@/lib/despacho/regras";
 import { pode, type Acao } from "@/lib/permissoes";
 import type { ConteudoProposta, TipoAcao } from "@/lib/ia/acoes-token";
 import { ehTecnico, type ContextoIA } from "@/lib/ia/base";
 import { quandoVisita } from "@/lib/ia/achar-visita-server";
+import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { lerChave } from "@/lib/financeiro/conciliacao";
@@ -168,7 +170,9 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
   switch (c.tipo) {
     case "criar_os": case "os_do_orcamento": {
       const os = await osDe(registro, empresaId);
-      return os && { passos: [{ op: "cancelar_os", id: registro }], texto: `A ${os.numero} fica cancelada.`, feito: `${os.numero} cancelada.`, precisa: ["ordens", "excluir"] };
+      // O e-mail que já saiu não volta: a pessoa sabe antes de desfazer
+      const avisado = os && c.tipo === "criar_os" && await prisma.osHistorico.count({ where: { ordemServicoId: registro, ordemServico: { empresaId }, acao: ACAO_HISTORICO_AVISO_VISITA } });
+      return os && { passos: [{ op: "cancelar_os", id: registro }], texto: `A ${os.numero} fica cancelada.${avisado ? " O e-mail enviado ao cliente não volta." : ""}`, feito: `${os.numero} cancelada.`, precisa: ["ordens", "excluir"] };
     }
     case "agendar_visita": case "trocar_tecnico": {
       const v = antes.visita, agora = await visitaDe(String(d.atividadeId), empresaId);
@@ -324,7 +328,7 @@ export async function executarVolta(tipo: TipoAcao, v: Volta, ctx: ContextoIA, a
   }
   const daOs = v.passos.find((p) => p.op === "visita" || p.op === "os");
   if (daOs) {
-    await prisma.osHistorico.create({ data: { ordemServicoId: "osId" in daOs ? daOs.osId : (daOs as { id: string }).id, usuarioId: ctx.usuarioId, acao: "Frivo IA", detalhes: `Desfeito: ${v.feito} ${a.nota}` } });
+    await notaNoHistorico("osId" in daOs ? daOs.osId : (daOs as { id: string }).id, ctx, `Desfeito: ${v.feito} ${a.nota}`);
   }
   return { ok: true as const, feito: { texto: v.feito, ...(v.href && { href: v.href }) }, registro: tipo };
 }

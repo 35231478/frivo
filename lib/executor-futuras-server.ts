@@ -9,8 +9,8 @@ import type { Prisma } from "@prisma/client";
 import { agendarLote, notificarAtribuicao } from "@/lib/push/eventos";
 import { notificarSaidaDaVisita } from "@/lib/push/saida-visita";
 import { composicaoParaGerar, type Composicao } from "@/lib/pmoc-executor-server";
-import type { Executor } from "@/lib/pmoc-executor";
-import { placasDe, veioDoExecutor } from "@/lib/veiculos/sugerido-server";
+import type { Executor, ExecutorComReserva } from "@/lib/pmoc-executor";
+import { veiculoAcompanha } from "@/lib/veiculos/sugerido-server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -23,11 +23,11 @@ export function comOExecutor(a: AtividadeComExecutor, ex: Executor | null): bool
   return a.tecnicoId === ex.tecnicoId && !a.equipeId;
 }
 
-/** A atividade entra na troca: está com o executor anterior ou sem ninguém, e o novo é outro */
-export function entraNaTroca(a: AtividadeComExecutor, de: Executor | null, para: Executor | null): boolean {
+/** A atividade entra na troca: está com o executor anterior, com a reserva dele ou sem ninguém, e o novo é outro */
+export function entraNaTroca(a: AtividadeComExecutor, de: ExecutorComReserva | null, para: Executor | null): boolean {
   if (!para || (!para.tecnicoId && !para.equipeId)) return false;
   if (comOExecutor(a, para)) return false;
-  return comOExecutor(a, de) || comOExecutor(a, null);
+  return comOExecutor(a, de) || comOExecutor(a, null) || (!!de?.reserva && comOExecutor(a, de.reserva));
 }
 
 
@@ -39,7 +39,7 @@ export function entraNaTroca(a: AtividadeComExecutor, de: Executor | null, para:
  * `avisos` junta quem entrou e quem saiu: quem chama solta depois da gravação (avisarTrocas).
  */
 export async function trocarExecutorDaAtividade(
-  tx: Tx, empresaId: string, atividade: { id: string; tecnicoId: string | null; equipeId: string | null }, para: Executor, tipoOsId: string, avisos?: TrocaFeita[],
+  tx: Tx, empresaId: string, atividade: { id: string; tecnicoId: string | null; equipeId: string | null }, para: ExecutorComReserva, tipoOsId: string, avisos?: TrocaFeita[],
 ): Promise<(Composicao & { veiculo: string }) | { motivo: string }> {
   const comp = await composicaoParaGerar(tx, empresaId, para, tipoOsId);
   if (!("responsavel" in comp)) return comp;
@@ -51,9 +51,8 @@ export async function trocarExecutorDaAtividade(
   // O novo responsável não fica repetido entre os acompanhantes
   await tx.atividadeTecnico.deleteMany({ where: { atividadeId: atividade.id, tecnicoId: comp.responsavel } });
   const { veiculoId: atual } = await tx.atividadeOs.findFirstOrThrow({ where: { id: atividade.id, empresaId }, select: { veiculoId: true } });
-  const acompanha = atual !== comp.veiculoId && (!atual || await veioDoExecutor(tx, empresaId, atual, { responsavel: atividade.tecnicoId, equipeId: atividade.equipeId }));
-  const placa = acompanha ? await placasDe(tx, empresaId, [atual, comp.veiculoId]) : null;
-  await tx.atividadeOs.update({ where: { id: atividade.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId, ...(acompanha && { veiculoId: comp.veiculoId }) } });
+  const veiculo = await veiculoAcompanha(tx, empresaId, atual, { responsavel: atividade.tecnicoId, equipeId: atividade.equipeId }, comp.veiculoId);
+  await tx.atividadeOs.update({ where: { id: atividade.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId, ...(veiculo && { veiculoId: veiculo.para }) } });
   // A lista de equipes da visita acompanha (antes, a lista de OS seguia mostrando a equipe anterior)
   if (atividade.equipeId && atividade.equipeId !== comp.equipeId) await tx.atividadeEquipe.deleteMany({ where: { atividadeId: atividade.id, equipeId: atividade.equipeId } });
   if (comp.equipeId) await tx.atividadeEquipe.createMany({ data: [{ atividadeId: atividade.id, equipeId: comp.equipeId }], skipDuplicates: true });
@@ -62,7 +61,7 @@ export async function trocarExecutorDaAtividade(
     const depois = await quemEstaNa(tx, atividade.id);
     avisos.push({ atividadeId: atividade.id, entraram: depois.filter((t) => !antes.includes(t)), sairam: antes.filter((t) => !depois.includes(t)) });
   }
-  return { ...comp, veiculo: placa ? ` Veículo: ${placa(atual)} → ${placa(comp.veiculoId)}.` : "" };
+  return { ...comp, veiculo: veiculo?.frase ?? "" };
 }
 
 export interface TrocaFeita { atividadeId: string; entraram: string[]; sairam: string[] }

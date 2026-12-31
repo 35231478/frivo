@@ -132,7 +132,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   contratosFiscal: "contratos em que é o fiscal", contratosGestor: "contratos em que é o gestor",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
-  orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
+  orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "faturas", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
   equipamentos: "equipamentos", ordensAbertas: "OS abertas pelo contato", orcamentosAc: "orçamentos", aceitesConfirmados: "aceites de OS",
   // Parte 16: as respostas do contato pelo portal (Comentários › Comunicação externa da OS)
   comentariosExternos: "respostas pelo portal",
@@ -147,7 +147,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   whatsappConversas: "conversas do WhatsApp",
   desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes", recorrenciasReceber: "receitas recorrentes",
   notasCompra: "notas de compra", notasRecebidas: "notas recebidas", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
-  orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
+  orcamentoItens: "itens de orçamento", medicaoItens: "itens de fatura", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
   movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de produtos", kit: "itens do kit",
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",
@@ -173,6 +173,9 @@ export const NOMES_VINCULO: Record<string, string> = {
   posicao: "localização no mapa", pmocsResponsavel: "PMOC", desempenhoParticipante: "desempenho",
   // PMOC B-1: o técnico padrão de um plano e o técnico de um item do cronograma
   pmocsTecnicoPadrao: "PMOC (técnico padrão)", pmocItensTecnico: "cronograma do PMOC (técnico do item)",
+  // Equipe da preventiva do contrato (30/12), quando é um colaborador
+  contratosPreventiva: "contratos (equipe da preventiva)",
+  contratosReserva: "contratos (equipe reserva)",
   // Projetos (O-1): a obra do cliente e do local; a etapa de obra com o técnico
   projetos: "obras",projetoEtapas: "etapas de obra", projetoItens: "itens de planilha de obra", projetoComposicaoItens: "modelos de composição de obra",
   desempenhoFechamentoLinhas: "fechamentos de desempenho", admissoes: "admissão digital", documentosEmitidos: "documentos emitidos",
@@ -222,6 +225,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
   fechamentoLinhas: "fechamentos de desempenho",
   folhaItem: "folha no financeiro", folhaVale: "adiantamento de salário", folhaVales: "adiantamentos de salário", folhaItensFixos: "itens fixos da folha", folhaAjustesMes: "ajustes do mês na folha",
+  folhaContracheques: "contracheques", folhaCodigosContador: "códigos na folha do contador",
   // Mudança de sistema: categorias, centros de custo e contas financeiras importados (o desfazer só apaga o que não tem uso)
   categoriasDoGrupo: "categorias do grupo",
   padroes: "padrões de lançamento",

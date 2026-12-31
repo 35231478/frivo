@@ -34,6 +34,17 @@ const sugerir = (trechos: TrechoDaOs[], equipamentos: readonly EquipamentoDaOs[]
 const ids = (r: ReturnType<typeof sugerir>) => r.itens.map((i) => i.catalogoId);
 
 describe("itens que o que foi visto na OS pede", () => {
+  it("o ponto do número não corta a frase, e \"mão de obra\" não puxa outro serviço", () => {
+    const r = sugerirItensDaOs({
+      trechos: [{ fonte: "PEDIDO", texto: "Trocar o compressor scroll de 48.000 BTU/h e mão de obra. Limpar o dreno" }], equipamentos: EQUIPS.slice(0, 1),
+      servicos: [item("s-compressor", "Troca de compressor"), item("s-eletrica", "Mão de obra de elétrica"), item("s-dreno", "Limpeza de dreno")], produtos: [],
+    });
+    expect(r.itens.map((i) => [i.catalogoId, i.motivo])).toEqual([
+      ["s-compressor", "Pedido do técnico: “Trocar o compressor scroll de 48.000 BTU/h e mão de obra”"],
+      ["s-dreno", "Pedido do técnico: “Limpar o dreno”"],
+    ]);
+  });
+
   it("o pedido do técnico: a troca da bandeja e do dreno, a peça da capacidade do equipamento citado", () => {
     const r = sugerir([{ fonte: "PEDIDO", texto: "Bandeja do split da sala de reunião trincada; trocar bandeja e dreno." }]);
     expect(ids(r)).toEqual(["s-bandeja", "s-mangueira", "p-bandeja-18", "p-mangueira"]);

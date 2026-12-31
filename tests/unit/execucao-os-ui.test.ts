@@ -111,6 +111,8 @@ const BASE = "/api/ordens/os1/atividades/a1";
 async function montarExecucao() {
   const { AtividadeExecucao } = await import("@/components/os/atividade-execucao");
   await montar(createElement(AtividadeExecucao, { osId: "os1", atividadeId: "a1", titulo: "Preventiva", osNumero: "OS-2026-0001", tipoOs: null }));
+  // O número já traz "OS-": não ganha outro "OS" na frente
+  expect($("[data-numero-os]")?.textContent).toBe("OS-2026-0001");
 }
 
 describe("OS de 200 equipamentos em 12 lojas", () => {

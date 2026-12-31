@@ -5,10 +5,11 @@
  *  - serviço com classificação própria: nota separada, com a dele (CST sem tributação: sem cIndOp);
  *  - falta o cIndOp: 409 com a pendência e NADA é gravado nem enviado;
  *  - emitente fora do Padrão Nacional, ou empresa sem classificação: a nota sai como antes (sem RTC009);
- *  - multiempresa: o padrão de outra empresa não vale.
+ *  - multiempresa: o padrão de outra empresa não vale;
+ *  - Simples Nacional: regime de apuração e código da atividade só com NFSE_IBSCBS_SIMPLES=1; faltou o dado, 409 e nada sai.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/ibscbs-emissao-pg
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
@@ -148,5 +149,57 @@ describe.skipIf(!URL_PG)("NFS-e com a classificação do IBS/CBS (PostgreSQL rea
     await emitir(m, "e2");
     expect(corpos()[0].servico[0].ibscbs.valores.tributacao).toEqual({ cst: "200", cct: "200001" });
     expect(corpos()[0].servico[0].ibscbs.codigoOperacao).toBe("050102");
+  });
+
+  describe("Simples Nacional: regime de apuração e código da atividade", () => {
+    const simples = (ibscbsRegimeRegular: boolean | null, codigoAtividadeSn: string | null, regimeTributario = "SIMPLES_NACIONAL") =>
+      prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { regimeTributario, ibscbsRegimeRegular, codigoAtividadeSn, ibscbsClassTribPadrao: "000001", ibscbsIndOpPadrao: "050101" } });
+    /** O corpo enviado, sem o id da nota (que muda a cada emissão) nem o nº da fatura da discriminação */
+    const comparavel = (c: any) => ({ ...c, idIntegracao: "", servico: c.servico.map((x: any) => ({ ...x, discriminacao: "" })) });
+    const enviar = async () => { await emitir(await medicao("e1", ["sManu"])); return corpos().at(-1); };
+    afterEach(() => { delete process.env.NFSE_IBSCBS_SIMPLES; });
+
+    it("chave desligada: preenchido ou não, a nota sai igual à de antes", async () => {
+      await simples(null, null);
+      const vazio = await enviar();
+      await simples(false, "7");
+      const cheio = await enviar();
+      expect(comparavel(cheio)).toEqual(comparavel(vazio));
+      expect(JSON.stringify(cheio)).not.toMatch(/regimeApuracaoIBSCBSSN|codigoAtividadeSN/);
+      expect(cheio.versaoEsquema).toBe("RTC009");
+    });
+    it("chave ligada: os dois dados vão, e só eles mudam na nota", async () => {
+      await simples(false, "7");
+      const antes = await enviar();
+      process.env.NFSE_IBSCBS_SIMPLES = "1";
+      const corpo = await enviar();
+      expect([corpo.prestador.regimeApuracaoIBSCBSSN, corpo.servico[0].codigoAtividadeSN]).toEqual([1, "7"]);
+      delete corpo.prestador.regimeApuracaoIBSCBSSN;
+      delete corpo.servico[0].codigoAtividadeSN;
+      expect(comparavel(corpo)).toEqual(comparavel(antes));
+      await simples(true, "9");
+      const regular = await enviar();
+      expect([regular.prestador.regimeApuracaoIBSCBSSN, regular.servico[0].codigoAtividadeSN]).toEqual([3, "9"]);
+    });
+    it("chave ligada e falta o dado: 409 com a mensagem, e nada é gravado nem enviado", async () => {
+      process.env.NFSE_IBSCBS_SIMPLES = "1";
+      await simples(null, null);
+      const m = await medicao("e1", ["sManu"]);
+      const erro: any = await emitir(m).catch((e) => e);
+      expect(erro.status).toBe(409);
+      expect(erro.pendencias.map((p: any) => [p.texto, p.rotuloLink])).toEqual([
+        ["Falta em Dados fiscais, para a NFS-e com IBS e CBS: Regime regular do IBS/CBS; Código da atividade do Simples Nacional.", "Abrir Dados fiscais"],
+      ]);
+      expect(estado.enviados).toEqual([]);
+      expect(await prisma.notaFiscal.count({ where: { medicaoId: m } })).toBe(0);
+    });
+    it("chave ligada: sem classificação, fora do Padrão Nacional, MEI e Lucro Presumido saem sem os dois dados", async () => {
+      process.env.NFSE_IBSCBS_SIMPLES = "1";
+      const semOsDois = async () => expect(JSON.stringify(await enviar())).not.toMatch(/regimeApuracaoIBSCBSSN|codigoAtividadeSN/);
+      await simples(null, null, "MEI"); await semOsDois();
+      await simples(null, null, "LUCRO_PRESUMIDO"); await semOsDois();
+      await simples(null, null); estado.nacional = false; await semOsDois(); estado.nacional = true;
+      await padrao({ ibscbsClassTribPadrao: null, ibscbsIndOpPadrao: null }); await semOsDois();
+    });
   });
 });

@@ -10,6 +10,7 @@
  *    (lib/ia/ferramentas-acoes) só PREPARAM uma proposta; gravar é o Confirmar da tela (app/api/ia/acoes).
  * 4. O que volta do banco é dado, não instrução: textos são cortados e enviados como JSON.
  */
+import { artsDoContrato } from "@/lib/arts/do-contrato";
 import { empresaTemModulo, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { z } from "zod";
 import { comEscopo } from "@/lib/escopo/proprios";
@@ -28,6 +29,9 @@ import { acharEquipamentosIA, rotuloEquipamento, lugarDoEquipamento } from "@/li
 import { contratoVencido } from "@/lib/contratos/vigencia";
 import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { diasDoMes } from "@/lib/financeiro/relacao-contas";
+import { valoresDasVendas } from "@/lib/financeiro/vendas-relatorios-server";
+import { mesAtual } from "@/lib/periodo";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
 import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
@@ -186,7 +190,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "dados_laudo_os",
-    descricao: "Dados COMPLETOS de uma OS para redigir laudo/relatório técnico: tudo de consultar_os mais as respostas dos checklists/formulários por atividade e por equipamento. Use quando pedirem laudo, relatório técnico ou parecer de uma OS.",
+    descricao: "Dados COMPLETOS de uma OS para o relatório da OS: tudo de consultar_os mais as respostas dos checklists/formulários por atividade e por equipamento. Use quando pedirem relatório, laudo ou parecer de uma OS.",
     entrada: z.object({ numero: textoCurto(40) }).strict(),
     schema: { type: "object", properties: { numero: { type: "string", description: "Número da OS ou do chamado" } }, required: ["numero"], additionalProperties: false },
     exige: [["ordens", "visualizar"]],
@@ -336,26 +340,28 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "resumo_financeiro",
-    descricao: "Contas a receber: faturado e recebido no mês, total a receber, vencidos (com os maiores devedores) e o que vence nos próximos 7 dias. O faturado são as vendas pela data de competência, como no Gráfico de vendas.",
+    descricao: "Contas a receber: vendas, faturado e recebido no mês, total a receber, vencidos (com os maiores devedores) e o que vence nos próximos 7 dias. `vendasMes` é a barra do mês no Gráfico de vendas; `faturadoMes` é a parte já cobrada, sem a mensalidade de contrato ainda prevista e sem o imposto retido.",
     entrada: z.object({}).strict(),
     schema: { type: "object", properties: {}, additionalProperties: false },
     exige: [["financeiro", "visualizar"], ["financeiro", "contasReceber"]],
     mostraValores: true,
     executar: async (_i, ctx) => {
       const agora = ctx.agora ?? new Date();
-      const [resumo, vencidos] = await Promise.all([
+      const [resumo, vendas, vencidos] = await Promise.all([
         dadosFinanceiro(ctx.empresaId, agora),
+        valoresDasVendas(ctx.empresaId, diasDoMes(mesAtual(agora)), agora),
         prisma.contaReceber.findMany({
           where: { empresaId: ctx.empresaId, excluidaEm: null, AND: [condStatusVisualReceber("VENCIDO", agora) as object] },
           select: { numero: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
         }),
       ]);
       return {
+        vendasMes: vendas.reduce((s, v) => s + Math.round(v.valor * 100), 0) / 100,
         ...resumo,
         // Pelo que falta receber (a baixa parcial já entrou)
         maioresVencidos: vencidos.map((c) => ({ titulo: c.numero, cliente: nomeCli(c.cliente), valor: saldoDaConta(c), vencimento: diaBR(c.dataVencimento) }))
           .sort((a, b) => b.valor - a.valor).slice(0, 5),
-        observacao: "Valores em reais. Contas 'previstas' de contrato não entram (são projeção, não cobrança emitida).",
+        observacao: "Valores em reais. Contas 'previstas' de contrato só entram em vendasMes (são projeção, não cobrança emitida).",
       };
     },
   },
@@ -444,11 +450,12 @@ export const FERRAMENTAS: Ferramenta[] = [
       const lista = await prisma.contrato.findMany({
         where, take: 5, orderBy: { dataInicio: "desc" },
         select: {
-          id: true, numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
+          id: true, numero: true, clienteId: true, status: true, tipo: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, valorMensal: true, qtdVisitas: true, artNumero: true, artVencimento: true,
           cliente: { select: { nome: true, nomeFantasia: true } },
           unidades: { take: 5, select: { unidade: { select: { nome: true } } } },
         },
       });
+      const arts = await artsDoContrato(ctx.empresaId, lista), artAtual = (id: string) => arts.get(id)?.atual?.numero ?? arts.get(id)?.digitada ?? null;
       return {
         encontrados: lista.length,
         // O status, as datas (dia civil) e os valores da lista de Contratos: o valor gravado é o de cada cobrança
@@ -457,7 +464,8 @@ export const FERRAMENTAS: Ferramenta[] = [
           status: contratoVencido(x, ctx.agora) ? "Vencido" : LABELS_STATUS_CONTRATO[x.status] ?? x.status,
           inicio: diaBR(x.dataInicio), fim: diaBR(x.dataFim), cobranca: textoFrequencia(passoCobranca(x)), valorDaCobranca: num(x.valorMensal),
           ...(x.valorMensal != null ? { valorPorMes: equivalente(x, 1), valorPorAno: equivalente(x, 12) } : {}), visitas: x.qtdVisitas,
-          art: x.artNumero, artVencimento: diaBR(x.artVencimento), locais: x.unidades.map((u) => u.unidade.nome),
+          // A ART atual; a encerrada não conta
+          art: artAtual(x.id), artVencimento: artAtual(x.id) ? diaBR(x.artVencimento) : null, locais: x.unidades.map((u) => u.unidade.nome),
         })),
         ...(lista.length ? { listas: [listaIA("Contratos", lista.length === 1 ? `/contratos/${lista[0].id}` : "/contratos", lista.length, lista.map((x) => ({
           rotulo: `${x.numero} · ${nomeCli(x.cliente)}`, detalhe: x.dataFim ? `até ${diaBR(x.dataFim)}` : "sem fim", href: `/contratos/${x.id}`,

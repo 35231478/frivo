@@ -25,7 +25,7 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { rotuloCompetencia } from "@/lib/folha/calculo";
 import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
-import { DEFINICAO, linhaDePessoa, MSG_LANCAR_SEM_PERMISSAO, podeLancar, temSalarioClt, vemMarcada, type GrupoFolha, type LinhaDaFolha } from "@/lib/folha/financeiro";
+import { cltSemContracheque, DEFINICAO, linhaDePessoa, MSG_LANCAR_SEM_PERMISSAO, podeLancar, vemMarcada, type GrupoFolha, type LinhaDaFolha } from "@/lib/folha/financeiro";
 import type { TelaDaFolha } from "@/lib/folha/financeiro-server";
 import { HREF_CONFIGURAR_FOLHA } from "@/lib/folha/mes";
 import { sobraDosVales } from "@/lib/folha/vales";
@@ -54,7 +54,7 @@ function JanelaEditar({ linha, onSalvar, onFechar }: { linha: LinhaDaFolha; onSa
                 onChange={(v, item) => upd({ fornecedorId: v, favorecido: v ? item?.nome ?? "" : DEFINICAO[linha.item].favorecido })} />
             </FormField>
           )}
-        <div className="grid grid-cols-2 lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4">
+        <div className="grid grid-cols-2 items-end lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4">
           <FormField label="Data de competência" name="competencia" required><InputData value={f.competencia} onChange={(v) => upd({ competencia: v })} aria-label="Data de competência" /></FormField>
           <FormField label="Descrição" name="descricao" required className="col-span-2 lg:col-span-1 max-lg:row-start-2">
             <Input value={f.descricao} maxLength={200} onChange={(e) => upd({ descricao: e.target.value })} />
@@ -100,16 +100,20 @@ export function AvisosDaLinha({ l }: { l: LinhaDaFolha }) {
       {l.colaboradorId && l.demitidos > 0 && <p className={classe} data-demitido-no-mes><span className="first-letter:uppercase inline-block">{DEMITIDO_NO_MES}</span>. O acerto é pago na rescisão.</p>}
       {l.admissao && podeLancar(l) && <p className={classe} data-admitido-no-mes>Admissão em {formatarData(l.admissao.em)}: o salário proporcional é {formatarMoeda(l.admissao.valor)} ({l.admissao.dias} de 30 dias). Ajuste o valor antes de gerar.</p>}
       {l.valorAntes !== null && <p className={classe} data-folha-mudou>A folha mudou de {formatarMoeda(l.valorAntes)} para {formatarMoeda(l.valorFolha)}. Confira a conta.</p>}
-      {!!l.ferias?.length && <p className={classe} data-ferias-no-mes>Férias lançadas neste mês: <Contas contas={l.ferias} />. A folha traz o mês inteiro: ajuste o valor antes de gerar.</p>}
+      {!!l.ferias?.length && <p className={classe} data-ferias-no-mes>Férias lançadas neste mês: <Contas contas={l.ferias} />. {l.contracheque ? "Confira se o contracheque já desconta os dias." : "A folha traz o mês inteiro: ajuste o valor antes de gerar."}</p>}
       {l.manuais.length > 0 && (
         <p className={classe} data-lancada-a-mao>
           Lançado à mão neste mês: <Contas contas={l.manuais} />. {l.valor > 0 ? "O valor é a diferença: marque para gerar." : `Na folha: ${formatarMoeda(l.valorFolha)}. Nada a completar.`}
         </p>
       )}
-      {sobra > 0 && <p className={classe} data-vale-nao-coube>O adiantamento passa do valor a pagar: {formatarMoeda(sobra)} fica para o mês seguinte.</p>}
+      {sobra > 0 && <p className={classe} data-vale-nao-coube>{l.contracheque?.adiantamento ? "O adiantamento passa do que o contracheque descontou" : "O adiantamento passa do valor a pagar"}: {formatarMoeda(sobra)} fica para o mês seguinte.</p>}
     </>
   );
 }
+
+/** No celular, a caixa de marcar responde em 44 px (app/globals.css), sem aumentar a linha */
+const ALVO_CAIXA = "inline-flex max-md:p-3 max-md:-m-3";
+const CAIXA = "w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500 disabled:opacity-40";
 
 function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
   l: LinhaDaFolha; marcada: boolean; travada: boolean; categoria: string; alternar: () => void; editar: () => void;
@@ -118,14 +122,18 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
   const nome = l.favorecido || DEFINICAO[l.item].rotulo;
   const partes = [
     l.pessoas > 1 && `${l.pessoas} colaboradores`, !l.colaboradorId && l.demitidos > 0 && `${plural(l.demitidos, "demitido", "demitidos")} neste mês`,
-    l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`,
-    ...l.fixos.filter((x) => !l.descricao.startsWith(x.nome)).map((x) => `${x.nome.toLocaleLowerCase("pt-BR")} ${formatarMoeda(x.valor)}`), l.vale > 0 && `já com o adiantamento de ${formatarMoeda(l.vale)}`,
+    l.contracheque && `líquido do contracheque ${formatarMoeda(l.contracheque.liquido)}`, l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`,
+    ...l.fixos.filter((x) => !l.descricao.startsWith(x.nome)).map((x) => `${x.nome.toLocaleLowerCase("pt-BR")} ${formatarMoeda(x.valor)}`), l.vale > 0 && `${l.contracheque?.adiantamento ? "adiantamento já descontado no contracheque:" : "já com o adiantamento de"} ${formatarMoeda(l.vale)}`,
   ].filter(Boolean);
   return (
     <tr className={cn("border-t border-surface-border align-top", !marcada && "text-ink-muted")} data-conta-folha={l.chave} data-marcada={marcada ? "1" : "0"}>
       <td className="py-2.5 pl-4 pr-3 w-10">
-        {podeLancar(l) && <input type="checkbox" aria-label={`${nome}: gerar`} checked={marcada} disabled={!livre || !(l.valor > 0)} onChange={alternar}
-          className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500 disabled:opacity-40" />}
+        {podeLancar(l) && (
+          <label className={ALVO_CAIXA}>
+            <input type="checkbox" aria-label={`${nome}: gerar`} checked={marcada} disabled={!livre || !(l.valor > 0)} onChange={alternar}
+              className={cn(CAIXA, "mt-0.5")} />
+          </label>
+        )}
       </td>
       <td className="py-2.5 pr-3 min-w-0">
         <p className="font-medium text-ink">{nome}</p>
@@ -170,6 +178,8 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
   const soVale = previa.linhas.filter((l) => linhaDePessoa(l) && podeLancar(l) && !(l.valor > 0) && l.vale > 0).length;
   const total = soma(escolhidas.map((l) => l.valor));
   const travada = !podeCriar || dados.mesFechado;
+  const semContracheque = cltSemContracheque(previa.linhas);
+  const quemFalta = semContracheque.length > 3 ? plural(semContracheque.length, "colaborador", "colaboradores") : semContracheque.map((l) => l.favorecido).join(", ");
   const semCategoria = escolhidas.filter((l) => !l.categoriaId).length;
 
   const alternar = (chaves: string[], ligar: boolean) => setMarcadas((s) => { const n = new Set(s); for (const c of chaves) (ligar ? n.add(c) : n.delete(c)); return n; });
@@ -194,10 +204,11 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
   return (
     <Drawer aberto onFechar={aoFechar} tamanho="grande" titulo={`Gerar contas a pagar: ${rotulo}`} alteracoesNaoSalvas={Object.keys(edicoes).length > 0 && !gerando}
       rodape={
-        <div className="flex w-full items-center justify-between gap-4 max-md:flex-wrap" data-rodape-folha>
+        <div className="flex w-full items-center justify-between gap-4 max-md:flex-wrap max-md:gap-y-2" data-rodape-folha>
           <Button type="button" variant="secondary" onClick={aoFechar}>Cancelar</Button>
-          <div className="flex items-center gap-6 max-md:gap-4">
-            <div className="text-right">
+          {/* No celular, o total ocupa a linha de cima e os dois botões ficam lado a lado */}
+          <div className="flex items-center gap-6 max-md:contents">
+            <div className="text-right max-md:order-first max-md:flex max-md:w-full max-md:items-baseline max-md:justify-between">
               <p className="text-xs text-ink-muted" data-contagem>{escolhidas.length ? plural(escolhidas.length, "conta marcada", "contas marcadas") : "Nada marcado"}</p>
               <p className="tabular-nums text-base font-bold text-ink" data-total="lancar">{formatarMoeda(total)}</p>
             </div>
@@ -209,11 +220,17 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
         {dados.mesFechado && <AvisoMesFechado mes={competencia} />}
         {!podeCriar && <Aviso data-sem-permissao>{MSG_LANCAR_SEM_PERMISSAO}</Aviso>}
         {semCategoria > 0 && <Aviso data-sem-categoria>{plural(semCategoria, "conta está", "contas estão")} sem categoria.</Aviso>}
-        {temSalarioClt(previa.linhas) && <Aviso data-sem-inss-irrf>INSS e IRRF do colaborador não entram no cálculo. Confira o líquido no contracheque.</Aviso>}
+        {semContracheque.length > 0 && (
+          <Aviso data-sem-inss-irrf>
+            {previa.linhas.some((l) => l.contracheque)
+              ? `Sem contracheque: ${quemFalta}. INSS e IRRF não entram no cálculo.`
+              : "INSS e IRRF do colaborador não entram no cálculo. Confira o líquido no contracheque."}
+          </Aviso>
+        )}
         {!dados.configGravada && !previa.linhas.some((l) => l.lancada) && (
           <Aviso tom="neutro" data-config-padrao>
             Categorias, guias e vencimentos no padrão do Frivo. Confira com o contador antes do primeiro mês.{" "}
-            <Link href={HREF_CONFIGURAR_FOLHA} className="text-primary-600 font-medium hover:underline">Configurar</Link>
+            <Link href={HREF_CONFIGURAR_FOLHA} className="text-primary-600 font-medium hover:underline alvo-44">Configurar</Link>
           </Aviso>
         )}
         {GRUPOS.map((g) => {
@@ -227,9 +244,9 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
                 <thead>
                   <tr className="bg-surface-alt text-xs text-ink-muted">
                     <th className="py-3 pl-4 pr-3 w-10 text-left">
-                      {livres.length > 0 && <input type="checkbox" aria-label={`${TITULO[g]}: marcar tudo`} checked={quantas === livres.length} disabled={travada}
+                      {livres.length > 0 && <label className={ALVO_CAIXA}><input type="checkbox" aria-label={`${TITULO[g]}: marcar tudo`} checked={quantas === livres.length} disabled={travada}
                         ref={(el) => { if (el) el.indeterminate = quantas > 0 && quantas < livres.length; }} onChange={() => alternar(livres, quantas < livres.length)}
-                        className="w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500 disabled:opacity-40" />}
+                        className={CAIXA} /></label>}
                     </th>
                     <th className="py-3 pr-3 text-left text-sm font-semibold text-ink">{TITULO[g]}</th>
                     <th className="py-3 pr-3 md:w-60 text-left font-medium max-md:hidden">Categoria</th>

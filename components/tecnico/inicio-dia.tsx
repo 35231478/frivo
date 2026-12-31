@@ -26,7 +26,7 @@ import { useCamadaModal } from "@/components/ui/modal";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
-import { RegistroAviso, useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
+import { RegistroAviso, RotuloCheguei, useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { andamentoDoCartao, type DadosAndamento } from "@/components/tecnico/andamento";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { LeitorQrDoDia, ROTULO_ESCANEAR } from "@/components/tecnico/qr-equipamento";
@@ -339,7 +339,7 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
           {entra ? (
             <button type="button" onClick={() => { toqueLeve(); abrir(); }} className={BOTAO} data-continuar>Continuar</button>
           ) : podeChegar ? (
-            <button type="button" onClick={chegar} disabled={!!tocando} className={BOTAO} data-aviso="CHEGOU" data-cheguei>Cheguei</button>
+            <button type="button" onClick={chegar} disabled={!!tocando} className={BOTAO} data-aviso="CHEGOU" data-cheguei><RotuloCheguei registrando={tocando === "CHEGOU"} /></button>
           ) : (
             <button type="button" onClick={abrir} className={BOTAO} data-abrir-os>Abrir OS</button>
           )}

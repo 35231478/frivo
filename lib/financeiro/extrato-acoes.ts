@@ -12,6 +12,7 @@
  */
 import { MAX_LOTE, resumoLote, type ResumoLote } from "@/lib/financeiro/acoes-lote";
 import { SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
+import { MSG_EXCLUIR_PAGA } from "@/lib/cadastros/regras-arquivar";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 
 export { MAX_LOTE };
@@ -137,7 +138,7 @@ export function separarPorLista(linhaIds: string[]) {
 }
 
 /** Validação do pedido (tela e rota), antes de tocar em qualquer registro */
-export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: string | null; contaBancariaId?: string | null; motivo?: string | null }): string | null {
+export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: string | null; contaBancariaId?: string | null }): string | null {
   const dia = /^\d{4}-\d{2}-\d{2}$/;
   const valida = (x?: string | null) => !!x && dia.test(x) && !Number.isNaN(new Date(`${x}T00:00:00Z`).getTime());
   if (acao === "quitar" && !valida(d.data)) return "Informe a data.";
@@ -145,7 +146,6 @@ export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: s
   if (acao === "quitar" && baixaFutura(d.data)) return msgBaixaFutura("Data da baixa");
   if (acao === "data" && !valida(d.data)) return "Informe a nova data prevista.";
   if (acao === "conta" && !d.contaBancariaId) return "Escolha a conta.";
-  if (acao === "abrir" && (d.motivo ?? "").trim().length < 3) return "Informe o motivo.";
   return null;
 }
 
@@ -157,8 +157,8 @@ export const ACOES_DE_LEITURA: readonly AcaoLinha[] = ["comprovante", "detalhes"
 /**
  * As ações da linha de receita ou despesa, na ordem do Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 1):
  * Editar lançamento, Desfazer conciliação (só a conciliada), Ver comprovante (só o pagamento com comprovante), Ver
- * detalhes do lançamento, Clonar lançamento e Excluir lançamento (a regra de cada lista: a receita é excluída, a
- * despesa é cancelada com o motivo). Cada uma leva ao fluxo que já existe. Sem a permissão da lista dela, nada.
+ * detalhes do lançamento, Clonar lançamento e Excluir lançamento (o lançamento sai de vez, com as
+ * parcelas e o motivo). Cada uma leva ao fluxo que já existe. Sem a permissão da lista dela, nada.
  */
 export function acoesDaLinha(linhaId: string, pode: { receber: boolean; pagar: boolean }, l: { conciliada?: boolean; comprovante?: boolean } = {}): AcaoLinha[] {
   const a = alvoDaLinha(linhaId);
@@ -179,7 +179,7 @@ export function motivoNaoExclui(linhaId: string, conciliada?: boolean): string |
   const a = alvoDaLinha(linhaId);
   if (a?.tipo !== "pagamento" && a?.tipo !== "recebimento") return null;
   if (conciliada) return "Conciliado com o extrato do banco: use Desfazer conciliação.";
-  return a.tipo === "pagamento" ? "Despesa paga: estorne o pagamento antes." : "Receita recebida: estorne o recebimento antes.";
+  return a.tipo === "pagamento" ? MSG_EXCLUIR_PAGA : "Receita recebida: estorne o recebimento antes.";
 }
 
 /** Os endereços de cada ação, pela conta por trás da linha (a receita abre na lista dela; a despesa, na ficha) */
@@ -202,7 +202,8 @@ export function contaDaLinha(l: { id: string; contaId: string }): { lista: "rece
   return { lista: ehDoReceber(a) ? "receber" : "pagar", id: l.contaId };
 }
 
+/** O que sai e o que fica, na exclusão de vários lançamentos */
 export const MENSAGEM_EXCLUIR: Record<"receber" | "pagar", string> = {
-  receber: "A receita sai das listas e do extrato. Conta com recebimento, boleto ou nota não se exclui: estorne ou cancele antes.",
-  pagar: "A despesa fica cancelada, com o motivo, e sai do extrato. Despesa paga não se cancela: estorne o pagamento antes.",
+  receber: "As receitas saem das listas e dos totais, com todas as parcelas. Com recebimento, boleto ou nota, a receita fica.",
+  pagar: "As despesas saem das listas e dos totais, com todas as parcelas. Com pagamento ou nota, a despesa fica.",
 };

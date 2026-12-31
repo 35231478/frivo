@@ -16,7 +16,7 @@ type Params = { params: Promise<{ id: string }> };
 /**
  * Portal rodada 2 (PR D): o que o aceite NA GAVETA de Solicitações precisa para abrir já preenchido.
  *  - a prioridade que veio da urgência do cliente (Urgente → Alta, gravada no chamado) e o texto "Urgente — motivo";
- *  - o tipo de OS sugerido pelo tipo do problema (se o tipo de OS ainda está ativo);
+ *  - o tipo que a OS já tem e, sem ele, o sugerido pelo tipo do problema (só o tipo de OS ativo);
  *  - o equipamento que o cliente vinculou e os equipamentos do local (ou do cliente, sem local) para trocar;
  *  - o CONTRATO pela regra única (lib/contratos/contrato-do-chamado): travado / escolher com sugestão / sem contrato.
  * Só leitura; quem aceita é a rota de sempre (POST ./aceitar). Exige Ordens › editar (o mesmo do aceite).
@@ -35,6 +35,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       id: true, numero: true, chamadoNumero: true, status: true, origem: true, prioridade: true, descricao: true, observacoes: true,
       clienteId: true, unidadeId: true, equipamentoId: true, urgenciaCliente: true, motivoUrgenciaCliente: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
+      tipoOs: { select: { id: true, ativo: true } },
       unidade: { select: { nome: true } },
       tipoProblema: { select: { nome: true, tipoOs: { select: { id: true, ativo: true } } } },
     },
@@ -59,7 +60,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
     : null;
   const rotulo = (e: (typeof equipamentos)[number]) => { const onde = [e.setor, e.localizacao].filter(Boolean).join(" · "); return `${nomeDoEquipamento(e)}${onde ? ` (${onde})` : ""}`; };
   const { texto } = separarDescricao(os.descricao);
-  const tipoOs = os.tipoProblema?.tipoOs;
+  const doProblema = os.tipoProblema?.tipoOs?.ativo ? os.tipoProblema.tipoOs.id : null;
+  const daOs = os.tipoOs?.ativo ? os.tipoOs.id : null;
 
   return NextResponse.json({
     id: os.id,
@@ -75,7 +77,9 @@ export async function GET(_req: NextRequest, { params }: Params) {
     prioridade: os.prioridade,
     urgenciaCliente: textoUrgenciaCliente(os.urgenciaCliente, os.motivoUrgenciaCliente),
     tipoProblema: os.tipoProblema?.nome ?? null,
-    tipoOsSugeridoId: tipoOs?.ativo ? tipoOs.id : null,
+    tipoOsSugeridoId: daOs ?? doProblema,
+    // "Sugerido por" só quando foi o problema que sugeriu, e não o tipo que alguém pôs na OS
+    tipoOsDoProblema: !!doProblema && (daOs ?? doProblema) === doProblema,
     equipamentoId: os.equipamentoId,
     equipamentos: [...(vinculado ? [vinculado] : []), ...equipamentos].map((e) => ({ id: e.id, nome: rotulo(e) })),
     contrato: contrato && { modo: contrato.modo, contratoId: contrato.contratoId, opcoes: contrato.opcoes.map((c) => ({ id: c.id, numero: rotuloContrato(c) })) },

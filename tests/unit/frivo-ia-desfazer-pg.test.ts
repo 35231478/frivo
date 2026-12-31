@@ -4,7 +4,8 @@
  *     cadastros, extrato);
  *  2. o cartão do que já existia mostra o valor de antes e o novo;
  *  3. mexeu no meio-tempo, venceu, já foi desfeito, é de outra pessoa ou de outra empresa: nada muda;
- *  4. quem não pode desfazer na tela não ganha o botão; quem não tem volta exata também não.
+ *  4. confirmar ou desfazer duas vezes ao mesmo tempo grava uma vez só, até quando o histórico falha depois de gravar;
+ *  5. quem não pode desfazer na tela não ganha o botão; quem não tem volta exata também não.
  *   PG_TESTE_URL="postgresql://…" npx vitest run tests/unit/frivo-ia-desfazer-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +22,7 @@ import { semearFinanceiro } from "./helpers/prova-ia/semente-financeiro";
 import { semearBanco } from "./helpers/prova-ia/semente-banco";
 import { semearOperacao } from "./helpers/prova-ia/semente-operacao";
 import { semearComercial } from "./helpers/prova-ia/semente-comercial";
+import { atrasarPrimeiraReserva } from "./helpers/prova-ia/reserva-lenta";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_ia_desfazer_${process.pid}`;
@@ -134,6 +136,13 @@ describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreS
     const j = await res.json().catch(() => null);
     return { status: res.status, feito: j?.feito as FeitoIA | undefined, erro: limpa(j?.erro ?? "") };
   }
+  /** O clique duplo, com a primeira reserva atrasada no banco: um grava, o outro é recusado. Devolve o que gravou */
+  async function mandarEmDobro(token: string, arquivo?: string) {
+    await atrasarPrimeiraReserva(prisma, SCHEMA);
+    const rs = await Promise.all([mandar(token, arquivo), mandar(token, arquivo)]);
+    expect(rs.map((r) => r.status).sort(), JSON.stringify(rs)).toEqual([200, 409]);
+    return rs.find((r) => r.status === 200)!;
+  }
 
   beforeAll(async () => {
     process.env.AUTH_SECRET = "segredo-de-teste";
@@ -165,7 +174,7 @@ describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreS
       const mudancas = p.linhas.map((l) => mudancaDaLinha(limpa(l))).filter(Boolean).map((m) => [m!.campo, m!.de, m!.para]);
       if (c.muda) expect(mudancas).toEqual(expect.arrayContaining(c.muda));
 
-      const feito = await mandar(p.token, c.arquivo);
+      const feito = await mandarEmDobro(p.token, c.arquivo);
       expect(feito.status, feito.erro).toBe(200);
       const depois = await vale();
       expect(depois).not.toEqual(antes);
@@ -176,12 +185,11 @@ describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreS
       // Oferecer não grava: só o toque no Desfazer
       expect(await vale()).toEqual(depois);
 
-      const v = await mandar(d!.token);
-      expect(v.status, v.erro).toBe(200);
+      const v = await mandarEmDobro(d!.token);
       expect(limpa(v.feito!.texto)).toMatch(c.feito);
       expect(v.feito!.desfazer).toBeUndefined();
       expect(await vale()).toEqual(antes);
-      const uso = await prisma.iaUso.findFirst({ where: { ferramentas: { has: `desfazer:${c.tipo}` } } });
+      const uso = await prisma.iaUso.findFirst({ where: { ferramentas: { has: `desfazer:${c.tipo}` }, NOT: { ferramentas: { has: "repetida" } } } });
       expect([uso.sucesso, limpa(uso.pergunta).startsWith("Desfeito pelo chat: "), uso.origem]).toEqual([true, true, "chat_acao"]);
       // Uma vez só
       expect(await mandar(d!.token)).toMatchObject({ status: 409, erro: "Esta ação já foi desfeita." });
@@ -195,6 +203,29 @@ describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreS
     // O gêmeo do outro lado usa o mesmo caminho (lado: receber)
     expect(semProva).toEqual(["trocar_conta_receber", "anexar_receber"]);
     expect(TIPOS_ACAO.filter((t) => provados.has(t) && SEM_DESFAZER[t])).toEqual([]);
+  });
+
+  it.each([
+    ["comentar_os", "osComentario", "preparar_comentario", { os: "OS-106", texto: "Levar a escada" }],
+    ["nova_visita", "atividadeOs", "preparar_visita", { os: "OS-106", tecnico: "Bruno", data: "2026-12-18", hora: "10:00" }],
+    ["despesa_os", "despesaCampo", "preparar_despesa_os", { os: "OS-103", valor: 45, categoria: "ESTACIONAMENTO", quemPagou: "COLABORADOR" }],
+  ] as const)("%s: o histórico falhou depois de gravar; o cartão diz o que foi feito e o Confirmar de novo não repete", async (tipo, tabela, ferramenta, entrada) => {
+    await montar("operacao");
+    const p = await propor({ ferramenta, entrada });
+    const antes = await prisma[tabela].count();
+    await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION "${SCHEMA}".historico_falha() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'historico fora'; END $$`);
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER historico_falha BEFORE INSERT ON "${SCHEMA}".os_historico FOR EACH ROW WHEN (NEW.acao = 'Frivo IA') EXECUTE FUNCTION "${SCHEMA}".historico_falha()`);
+    const aviso = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const r = await mandar(p.token, tipo === "despesa_os" ? PNG : undefined);
+      expect(r.status, r.erro).toBe(200);
+      expect(await mandar(p.token, tipo === "despesa_os" ? PNG : undefined)).toMatchObject({ status: 409, erro: "Esta proposta já foi confirmada." });
+      expect(await prisma[tabela].count()).toBe(antes + 1);
+      expect(aviso.mock.calls.some(([m]) => String(m).includes("a ação foi gravada, mas o histórico"))).toBe(true);
+    } finally {
+      aviso.mockRestore();
+      await prisma.$executeRawUnsafe(`DROP TRIGGER historico_falha ON "${SCHEMA}".os_historico`);
+    }
   });
 
   describe("quando não desfaz", () => {

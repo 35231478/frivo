@@ -22,6 +22,9 @@ export const ehTipoManual = (v: unknown): v is TipoManual => TIPOS_MANUAIS.inclu
 /** Sem o motivo não grava: a saída, os ajustes */
 export const exigeMotivo = (t: TipoManual) => t === "SAIDA" || t === "AJUSTE" || t === "CUSTO_MEDIO";
 
+/** Nova movimentação já como transferência do local padrão para o veículo (o sentido se inverte na tela) */
+export const hrefTransferirParaVeiculo = (veiculoId: string) => `/estoque/movimentacoes/nova?tipo=TRANSFERENCIA&para=${encodeURIComponent(veiculoId)}`;
+
 /** As abas de Movimentações manuais, na ordem do Conta Azul. O ajuste de saldo entra em Entradas ou Saídas, pelo sinal */
 export const ABAS_MANUAIS = [
   { id: "entradas", label: "Entradas" }, { id: "saidas", label: "Saídas" }, { id: "transferencias", label: "Transferências" },

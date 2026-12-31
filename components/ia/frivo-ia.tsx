@@ -177,8 +177,8 @@ export function FrivoIA() {
             <ConversaFrivoIA estado={estado} sugestoes={sugestoes} focar={aba === "perguntar"} aoNavegar={() => setAberto(false)}
               introducao={(
                 <p className="text-sm text-ink-muted">
-                  Pergunte sobre OS, agenda, clientes, equipamentos e contratos. Para um laudo, peça por exemplo:
-                  <span className="block mt-1 font-medium text-ink">“Gere o laudo da OS 0107”</span>
+                  Pergunte sobre OS, agenda, clientes, equipamentos e contratos. Para um relatório, peça por exemplo:
+                  <span className="block mt-1 font-medium text-ink">“Gere o relatório da OS 0107”</span>
                 </p>
               )} />
             </div>}

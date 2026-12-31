@@ -25,6 +25,8 @@ export const MSG_VISITA_MUDOU = "Visita alterada por outra pessoa. Atualize a li
 /** Agenda: dois despachantes. O cartão arrastado já estava noutro dia, hora ou equipe */
 export const MSG_AGENDA_MUDOU = "Visita alterada por outra pessoa. A Agenda foi atualizada; mova de novo.";
 export const MSG_NAO_E_DO_TECNICO = "A visita não é deste técnico.";
+/** Agenda e Linha do tempo: só a visita marcada e ainda sem início tem novo dia para avisar */
+export const MSG_SEM_VISITA_A_AVISAR = "A visita não está mais marcada. Atualize a página.";
 export const MSG_MESMO_TECNICO = "Escolha outro técnico para cobrir.";
 
 export const ROTULO_ACAO_LOTE: Record<AcaoLoteAtividades, string> = {
@@ -36,6 +38,10 @@ export const ROTULO_ACAO_LOTE: Record<AcaoLoteAtividades, string> = {
 export const TEMPLATE_VISITA_REMARCADA = "VISITA_REMARCADA";
 /** A troca de técnico, no mesmo dia e hora: só quando a pessoa marca "Avisar os clientes" */
 export const TEMPLATE_OUTRO_TECNICO = "VISITA_OUTRO_TECNICO";
+/** A visita da OS nova: só com a caixa "Avisar o cliente por e-mail" marcada no cartão do chat */
+export const TEMPLATE_VISITA_AGENDADA = "VISITA_AGENDADA";
+export const ACAO_HISTORICO_AVISO_VISITA = "Cliente avisado da visita";
+export const ACAO_HISTORICO_SEM_AVISO_VISITA = "Cliente não avisado da visita";
 export const ACAO_HISTORICO_AVISO = "Cliente avisado da remarcação";
 export const ACAO_HISTORICO_SEM_AVISO = "Cliente não avisado da remarcação";
 export const ACAO_HISTORICO_TROCA = "Técnico trocado";
@@ -74,3 +80,6 @@ export function condPassouDoHorario(agora: Date): Prisma.AtividadeOsWhereInput {
     dataAgendada: { gte: inicioHojeBR(agora), lt: agora },
   };
 }
+
+/** Remarcar no horário livre: o dia do técnico já está cheio */
+export const MSG_SEM_HORA_LIVRE = "Sem hora livre no dia para a duração da visita.";

@@ -214,7 +214,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {/* 24/12: no celular, "Movimentações" fica no fim da faixa de abas */}
                     {solicitarCompra && !cancelada && <ItemMenu soCelular icone={ShoppingCart} onClick={() => { fechar(); solicitarCompra(); }} dados={{ "data-mais-solicitar-compra": "" }}>Solicitar compra</ItemMenu>}
                     {frivo && <SeparadorMenu />}
-                    {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
+                    {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Faturar</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
                     {itensMais.reabrir && (
                       <ItemMenu icone={RotateCcw} onClick={() => { fechar(); setReabrindo(true); }} dados={{ "data-mais-reabrir": "" }} dica="pede o motivo">Reabrir</ItemMenu>
@@ -283,11 +283,12 @@ export function FaixaSituacao({ os, central, onIr, gerarMedicao, pedidoAceite }:
           <p className="flex items-center gap-2 flex-wrap text-sm text-ink" data-frase-situacao data-status-os={status.exibido} data-tom={situacao.tom}
             {...(vivo ? { "data-andamento-ao-vivo": "" } : {})}>
             <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO[situacao.tom], vivo && "ponto-pulsando")} aria-hidden data-ponto-estado data-pulsa={vivo || undefined} />
-            <strong className="font-semibold" data-frase-principal>{situacao.principal}</strong>
+            {/* O "·" fica no fim de cada parte: no celular, a frase que quebra não começa a linha com ele */}
+            <span><strong className="font-semibold" data-frase-principal>{situacao.principal}</strong>{(situacao.detalhes.length > 0 || situacao.atraso) && " · "}</span>
             {situacao.detalhes.map((d, i) => (
-              <span key={i} className="text-ink-muted" {...(status.manual && i === situacao.detalhes.length - 1 ? { "data-status-manual": "" } : {})}>{` · ${d}`}</span>
+              <span key={i} className="text-ink-muted" {...(status.manual && i === situacao.detalhes.length - 1 ? { "data-status-manual": "" } : {})}>{d}{(i < situacao.detalhes.length - 1 || situacao.atraso) && " · "}</span>
             ))}
-            {situacao.atraso && <span className="font-semibold text-atrasado-texto" data-atraso-os>{` · ${situacao.atraso}`}</span>}
+            {situacao.atraso && <span className="font-semibold text-atrasado-texto" data-atraso-os>{situacao.atraso}</span>}
           </p>
           {trilha && (
             <span className="inline-flex items-center gap-2" data-trilha-os title={tituloTrilha}>
@@ -380,7 +381,7 @@ function BotaoDaAcao({ acao, os, onIr, gerarMedicao, pedidoAceite }: {
   if (acao.tipo === "gerar-medicao") {
     return (
       <Button type="button" onClick={gerarMedicao.executar} loading={gerarMedicao.carregando} data-acao-principal="gerar-medicao">
-        <FileBarChart className="w-4 h-4" aria-hidden /> Gerar medição
+        <FileBarChart className="w-4 h-4" aria-hidden /> Faturar
       </Button>
     );
   }

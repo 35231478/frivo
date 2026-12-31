@@ -223,9 +223,9 @@ export type TipoResponsavel = (typeof RESPONSAVEIS)[number];
 export const PAPEIS = ["ENCARREGADO", "GESTOR", "ADMINISTRADOR"] as const;
 export type Papel = (typeof PAPEIS)[number];
 
-export const ROTULO_PAPEL: Record<Papel, string> = { ENCARREGADO: "Encarregado", GESTOR: "Gestor", ADMINISTRADOR: "Administrador" };
+export const ROTULO_PAPEL: Record<Papel, string> = { ENCARREGADO: "Líder da equipe", GESTOR: "Gestor", ADMINISTRADOR: "Administrador" };
 export const DICA_PAPEL: Record<Papel, string> = {
-  ENCARREGADO: "O líder da equipe do técnico que atendeu",
+  ENCARREGADO: "O da equipe do técnico que atendeu",
   GESTOR: "Quem tem a permissão de tratar este tipo no escritório",
   ADMINISTRADOR: "Os administradores da empresa",
 };

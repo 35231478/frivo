@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { nomesDosLocais } from "@/lib/estoque/locais-server";
 import { arred } from "@/lib/estoque/regras";
+import { paresDeVeiculos } from "@/lib/estoque/transferencia-par";
 
 export interface Transferencia {
   id: string; produtoId: string; data: Date; criadoEm: Date;
@@ -29,17 +30,20 @@ export async function transferenciasDoEstoque(empresaId: string, o: { produtoId?
     }),
     prisma.estoqueTransferencia.findMany({
       where: await ignorarAcento<Prisma.EstoqueTransferenciaWhereInput>("EstoqueTransferencia", empresaId, { ...comum, ...(data && { criadoEm: data }) }),
-      select: { id: true, produtoId: true, criadoEm: true, quantidade: true, localId: true, veiculoId: true, observacao: true, criadoPorId: true },
+      select: { id: true, produtoId: true, criadoEm: true, quantidade: true, localId: true, veiculoId: true, origem: true, observacao: true, criadoPorId: true },
     }),
   ]);
   if (!entreLocais.length && !comVeiculo.length) return [];
   const nomes = await nomesDosLocais(empresaId);
+  const pares = paresDeVeiculos(comVeiculo);
   const trajeto = (de: string | null, para: string | null) => `${nomes.de(de)} → ${nomes.de(para)}`;
   return [
     ...entreLocais.map(({ deLocalId, paraLocalId, ...t }) => ({ ...t, quantidade: arred(Number(t.quantidade)), locais: trajeto(deLocalId, paraLocalId) })),
     // Positiva = do local para o veículo; negativa = a volta
-    ...comVeiculo.map(({ localId, veiculoId, ...t }) => {
-      const q = Number(t.quantidade);
+    ...comVeiculo.flatMap(({ localId, veiculoId, origem: _, ...t }) => {
+      const q = Number(t.quantidade), par = pares.get(t.id);
+      // De um veículo para outro: uma linha só, a da entrada
+      if (par) return q > 0 ? [{ ...t, data: t.criadoEm, quantidade: arred(q), locais: trajeto(par.veiculoId, veiculoId) }] : [];
       return { ...t, data: t.criadoEm, quantidade: arred(Math.abs(q)), locais: q > 0 ? trajeto(localId, veiculoId) : trajeto(veiculoId, localId) };
     }),
   ].sort((a, b) => b.data.getTime() - a.data.getTime() || b.criadoEm.getTime() - a.criadoEm.getTime() || (a.id < b.id ? 1 : -1));

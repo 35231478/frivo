@@ -26,6 +26,7 @@ import {
 import { ROTULO_VISITA, situacaoDaVisita, type SituacaoVisita } from "@/lib/pmoc-cumprimento";
 import type { CronogramaTela, ItemCronogramaTela, OsDoCronograma } from "@/lib/pmoc-cronograma-server";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
+import { textoDoContrato } from "@/lib/contratos/equipe-preventiva";
 import { CaixaOsFuturas, textoLevarExecutor, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez, ErroAoCarregar, SemResultado } from "@/components/ui/sem-dado";
@@ -432,6 +433,8 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
   const executorAtual = item?.tecnico ? { valor: `t:${item.tecnico.id}`, nome: item.tecnico.nome }
     : item?.equipe ? { valor: `e:${item.equipe.id}`, nome: rotuloEquipe(item.equipe.nome) } : null;
   const set = <K extends keyof FormItem>(k: K, v: FormItem[K]) => setF((x) => ({ ...x, [k]: v }));
+  // Item e plano em branco: a equipe do contrato, se o tipo de OS a usa
+  const doContrato = dados.opcoes.tiposOs.find((t) => t.id === f.tipoOsId)?.usarEquipeContrato === false ? null : dados.executorContrato;
   // D-19: trocou quem executa o item? A caixa marcada leva o novo às OS futuras não iniciadas dele
   const executorNovo = decodificarExecutor(f.executor);
   const nFuturasExecutor = useContagemFuturas(item && f.executor !== codificarExecutor({ tecnicoId: item.tecnicoId, equipeId: item.equipeId })
@@ -536,7 +539,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
           <FormField label="Quem executa" name="executor" hint="As OS deste item são criadas com ele."
             dica="Só aparecem os técnicos com competência neste tipo de OS e as equipes com alguém que a tenha.">
             <CampoExecutor rotulo="Quem executa" valor={f.executor} onChange={(v) => set("executor", v)} opcoes={opcoesExecutor} atual={executorAtual}
-              vazio={dados.executorPlano ? `O do plano (${dados.executorPlano})` : "O do plano (ninguém: atribuir na OS)"} />
+              vazio={dados.executorPlano ? `O do plano (${dados.executorPlano})` : doContrato ? textoDoContrato(doContrato) : "O do plano (ninguém: atribuir na OS)"} />
             <CaixaOsFuturas id="executor-item" n={nFuturasExecutor} marcado={levarExecutor} onChange={setLevarExecutor} texto={textoLevarExecutor}
               detalhe="Só as que estão com o executor anterior ou sem ninguém." />
           </FormField>

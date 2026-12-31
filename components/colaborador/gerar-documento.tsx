@@ -19,7 +19,10 @@ import {
   ITENS_MAX, camposAPreencher, ehSensivel, erroDosItens, limparItens, rotuloTipo, tipoDe,
   type CampoDoTipo, type ItemDocumento,
 } from "@/lib/documentos/modelos";
-import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { AssinaturaPorPartes, type EnvioDaAssinatura } from "@/components/assinatura/assinatura-por-partes";
+import { lerResposta } from "@/components/assinatura/documento-para-assinar";
+import type { LeituraDaAssinatura } from "@/lib/assinatura-reforcada/regras";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** O modelo como a tela precisa dele (o que a lista do cadastro devolve). */
 export interface ModeloDaLista {
@@ -47,6 +50,15 @@ export interface EmitidoDaTela {
   cancelamentoMotivo: string | null;
   documentoId: string | null;
   itens: number;
+  /** Assinatura à distância disponível (link e app) */
+  aDistancia?: boolean;
+  /** Até quando o link vale; sem link, null */
+  linkExpiraEm?: string | null;
+  /** A assinatura neste aparelho pede a prova reforçada */
+  reforcada?: boolean;
+  /** O voluntário da admissão que a pessoa recusou */
+  recusadoEm?: string | null;
+  recusaMotivo?: string | null;
 }
 
 const ITEM_VAZIO: ItemDocumento = { descricao: "", ca: "", quantidade: 1, entregaEm: "" };
@@ -80,6 +92,7 @@ export function GerarDocumento({
   const [selfie, setSelfie] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [leitura, setLeitura] = useState<LeituraDaAssinatura | null>(null);
 
   /** Modelo que a pessoa pode usar: o disciplinar some de quem não tem a permissão. */
   const disponiveis = useMemo(
@@ -93,8 +106,27 @@ export function GerarDocumento({
     if (aberto) { setEmitido(emitidoInicial); return; }
     // fechar limpa tudo: o próximo documento começa do zero, não do rascunho do anterior
     setModeloId(""); setValores({}); setItens([{ ...ITEM_VAZIO, entregaEm: chaveHojeBR() }]);
-    setPrevia(null); setEmitido(null); setNome(""); setSelfie(null); setErro(""); setOcupado(false);
+    setPrevia(null); setEmitido(null); setNome(""); setSelfie(null); setErro(""); setOcupado(false); setLeitura(null);
   }, [aberto]);
+
+  /** Assinatura reforçada: o papel gerado vem por partes, com os vistos já dados */
+  const lendo = aberto && emitido?.reforcada ? emitido.id : null;
+  async function lerPartes(id: string) {
+    const r = await lerResposta<{ leitura: LeituraDaAssinatura }>(fetch(`/api/documentos-gerados/${id}/visto`));
+    if (r.ok) setLeitura(r.dados.leitura); else setErro(r.erro);
+  }
+  useEffect(() => { if (lendo) lerPartes(lendo); }, [lendo]);
+  async function darVisto(parte: { ordem: number; hash: string }) {
+    const r = await chamar(`/api/documentos-gerados/${emitido!.id}/visto`, parte);
+    if (!r) { await lerPartesDepoisDaRecusa(); return false; }
+    setLeitura((l) => l && { ...l, partes: l.partes.map((p) => (p.ordem === parte.ordem ? { ...p, vistoEm: r.vistoEm } : p)) });
+    return true;
+  }
+  /** O motivo da recusa continua na tela com o texto atual */
+  async function lerPartesDepoisDaRecusa() {
+    const r = await lerResposta<{ leitura: LeituraDaAssinatura }>(fetch(`/api/documentos-gerados/${emitido!.id}/visto`));
+    if (r.ok) setLeitura(r.dados.leitura);
+  }
 
   function trocarModelo(id: string) {
     setModeloId(id);
@@ -162,10 +194,10 @@ export function GerarDocumento({
     }
   }
 
-  async function assinar() {
+  async function assinar(envio?: EnvioDaAssinatura) {
     if (!emitido) return;
-    const r = await chamar(`/api/documentos-gerados/${emitido.id}/assinar`, { nome, selfie });
-    if (!r) return;
+    const r = await chamar(`/api/documentos-gerados/${emitido.id}/assinar`, envio ?? { nome, selfie });
+    if (!r) { if (envio) await lerPartesDepoisDaRecusa(); return; }
     onGerado(r);
     toast("Documento assinado e guardado na ficha.");
     onFechar();
@@ -180,7 +212,7 @@ export function GerarDocumento({
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo={titulo} tamanho="lg">
       <div className="space-y-4" data-gerar-documento>
-        {erro && (
+        {erro && !emitido?.reforcada && (
           <div ref={aVista} role="alert" data-erro-gerar className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">
             {erro}
           </div>
@@ -193,6 +225,16 @@ export function GerarDocumento({
               <strong className="text-ink">{emitido.titulo}</strong> está gerado. Sem assinatura,
               ele não entra nos documentos da ficha.
             </p>
+            {emitido.reforcada ? (
+              <>
+                {leitura ? (
+                  <AssinaturaPorPartes leitura={leitura} aoDarVisto={darVisto} aoAssinar={assinar} erro={erro} rotuloAssinar="Assinar o documento" rotuloFoto="Foto de quem assina" />
+                ) : erro ? <ErroAoCarregar compacto oque="o documento" motivo={erro} onTentar={() => { setErro(""); lerPartes(emitido.id); }} />
+                  : <p className="text-sm text-ink-muted">Carregando…</p>}
+                <div className="flex justify-end"><Button type="button" variant="secondary" onClick={onFechar}>Assinar depois</Button></div>
+              </>
+            ) : (
+            <>
             <FormField label="Nome completo de quem assina" required
               hint="É a assinatura. Fica registrada com data, hora, endereço de IP e navegador.">
               <Input value={nome} onChange={(e) => setNome(e.target.value)} caixa="nome" data-assinatura-nome autoComplete="name" />
@@ -204,10 +246,12 @@ export function GerarDocumento({
                 <Eye className="w-4 h-4" /> Ver o PDF
               </a>
               <Button type="button" variant="secondary" onClick={onFechar}>Assinar depois</Button>
-              <Button type="button" loading={ocupado} onClick={assinar} disabled={nome.trim().length < 3 || !selfie} data-assinar-documento>
+              <Button type="button" loading={ocupado} onClick={() => assinar()} disabled={nome.trim().length < 3 || !selfie} data-assinar-documento>
                 <Check className="w-4 h-4" /> Assinar
               </Button>
             </div>
+            </>
+            )}
           </>
         ) : (
           <>

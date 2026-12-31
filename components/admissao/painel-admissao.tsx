@@ -8,6 +8,8 @@ import { formatarData } from "@/lib/utils";
 import { AJUDA_SITUACAO, FLUXO, ROTULO_SITUACAO, passoDoFluxo, type SituacaoAdmissao } from "@/lib/admissao/admissao";
 import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
+import { AssinaturasDaAdmissao } from "@/components/admissao/assinaturas-da-admissao";
+import { temLinkDaFila } from "@/lib/admissao/fila";
 import { NovaAdmissao, type OpcaoCargo } from "@/components/admissao/nova-admissao";
 import { AvisoJornadaContrato, AvisoSalarioContrato } from "@/components/admissao/aviso-jornada";
 
@@ -68,7 +70,7 @@ export function PainelAdmissao({ colaborador, admissao, cargos, validadePadrao }
 
       <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 rounded-lg border border-surface-border bg-surface-alt/40 px-4 py-3">
         {linha("Convite criado em", <>{formatarData(admissao.criadoEm)}{admissao.criadoPor && <span className="text-ink-muted font-normal"> · {admissao.criadoPor}</span>}</>)}
-        {linha("Prazo do link", admissao.assinaturaEm ? "—" : (
+        {linha("Prazo do link", admissao.assinaturaEm && !temLinkDaFila(admissao) ? "—" : (
           <span className={admissao.expirado ? "text-atrasado" : undefined}>
             {formatarData(admissao.expiraEm)}{admissao.expirado && " (vencido)"}
           </span>
@@ -103,6 +105,8 @@ export function PainelAdmissao({ colaborador, admissao, cargos, validadePadrao }
           </p>
         </div>
       )}
+
+      <AssinaturasDaAdmissao itens={admissao.assinaturas} />
 
       {admissao.enviadoContadorEm && (
         <p className="flex items-center gap-1.5 text-xs text-ink-muted" data-painel-contador>
@@ -145,7 +149,7 @@ export function PainelAdmissao({ colaborador, admissao, cargos, validadePadrao }
         </div>
       )}
 
-      {!admissao.assinaturaEm && admissao.expirado && s !== "CANCELADA" && (
+      {(!admissao.assinaturaEm || temLinkDaFila(admissao)) && admissao.expirado && s !== "CANCELADA" && (
         <p className="flex items-start gap-1.5 text-xs text-atencao-texto">
           <CalendarClock className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden />
           O prazo do link venceu. “Reenviar o link” dá um prazo novo sem trocar o endereço que o colaborador já tem.

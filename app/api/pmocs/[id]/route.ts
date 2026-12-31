@@ -1,3 +1,5 @@
+import { ACAO_TROCA_ART, detalheDaTrocaDeArt } from "@/lib/arts/sem-uso";
+import { avisosAoPublicar } from "@/lib/arts/sem-uso-server";
 import { NextRequest, NextResponse } from "next/server";
 import { levarContratoParaAsOsDoPlano } from "@/lib/pmoc-contrato-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -74,7 +76,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
     });
     // Mudou o RT do plano publicado: os meses de antes continuam com o anterior
-    if (antesDaTroca) await registrarTrocaNoEditar(prisma, antesDaTroca, guard.session.user!.id);
+    const trocouRt = antesDaTroca ? await registrarTrocaNoEditar(prisma, antesDaTroca, guard.session.user!.id) : false;
+    // Só a ART mudou no plano publicado: o histórico guarda a que saiu
+    const saiu = antesDaTroca?.status === "PUBLICADO" ? antesDaTroca.artNumero?.trim() : null, trocouArt = !!saiu && saiu !== (d.artNumero?.trim() ?? "");
+    if (trocouArt && !trocouRt) await registrarHistorico(prisma, { pmocId: id, usuarioId: guard.session.user!.id, acao: ACAO_TROCA_ART, detalhes: detalheDaTrocaDeArt(saiu, d.artNumero?.trim() || null) });
     // Etapa 3: o histórico do plano guarda a publicação e as mudanças no arquivo da ART
     const usuarioId = guard.session.user!.id;
     // Decisão C.2 (30/11): ligou, trocou ou desligou o contrato — as OS do plano ainda abertas acompanham
@@ -98,7 +103,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // PMOC B-1 (B3): outro plano vigente no mesmo local é permitido (um por sistema), mas a tela avisa
     const avisos = d.status === "PUBLICADO" ? await outrosPlanosNoLocal(empresaId, id, d.unidadeId, { dataInicio: paraData(d.dataInicio), dataExpiracao: paraData(d.dataExpiracao) }) : [];
     if (avisos.length && mudouStatus) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Publicado com outro plano vigente no mesmo local", detalhes: avisos.join(" ") });
-    return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0, osAtribuidas: gerado?.atribuidas ?? 0, osExecutor: textoTroca(troca), avisos });
+    // 30/12: publicar (ou trocar a ART) pode deixar a ART anterior sem plano nenhum: a tela avisa, nada é encerrado aqui
+    const artsSemUso = d.status === "PUBLICADO" && (mudouStatus || trocouArt) ? await avisosAoPublicar(empresaId, id) : [];
+    return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0, osAtribuidas: gerado?.atribuidas ?? 0, osExecutor: textoTroca(troca), avisos, artsSemUso });
   } catch (e) {
     if (e instanceof ErroPmoc) return respostaErroPmoc(e);
     throw e;

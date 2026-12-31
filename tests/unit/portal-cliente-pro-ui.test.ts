@@ -112,6 +112,21 @@ describe("Equipamentos do portal", () => {
     expect($$("[data-grupo-local]").map((g) => [g.getAttribute("data-grupo-local"), txt(g.querySelector("h2"))])).toEqual([["u2", "Filial Norte 1"], ["u1", "Sede 2"]]);
   });
 
+  it("no celular, com mais de um local, o cartão diz o local; filtrado ou agrupado, não repete", async () => {
+    sessionStorage.clear(); // o filtro do teste anterior fica guardado
+    const { EquipamentosPortal } = await import("@/components/portal/equipamentos-portal");
+    await montar(createElement(EquipamentosPortal, { equipamentos: LISTA, empresaNome: "Clima Fictício" }));
+    const lojas = () => $$("[data-cartoes-equipamentos] [data-loja-cartao]").map(txt);
+    expect(lojas()).toEqual(["Filial Norte", "Sede", "Sede"]);
+    // sem setor, a linha do tipo não repete o local
+    for (const l of $$("[data-cartoes-equipamentos] [data-local-tipo-cartao]").map(txt)) expect(l).not.toMatch(/Filial Norte|Sede/);
+    await clicar($("[data-agrupar-local] input"));
+    expect(lojas()).toEqual([]);
+    await clicar($("[data-agrupar-local] input"));
+    await escolher($<HTMLSelectElement>("select[aria-label='Local']"), "u1");
+    expect(lojas()).toEqual([]);
+  });
+
   it("sem equipamento: o estado vazio com o nome da empresa", async () => {
     const { EquipamentosPortal } = await import("@/components/portal/equipamentos-portal");
     await montar(createElement(EquipamentosPortal, { equipamentos: [], empresaNome: "Clima Fictício" }));

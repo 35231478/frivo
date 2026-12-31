@@ -30,6 +30,7 @@ import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { avisosAtivos } from "@/lib/pmoc-avisos-server";
+import { nomeComPmoc } from "@/lib/pmoc-cronograma";
 import { configDocumentos } from "@/lib/documentos-empresa/servidor";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
@@ -306,7 +307,7 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
   const fontes = await Promise.all([
     ver.has("pmoc") ? avisosAtivos(empresaId, agora).then((xs) => xs
       .filter((a) => a.tipo === "VENCENDO" && a.dataExpiracao >= hojeChave)
-      .map((a): ItemVencimento => ({ fonte: "pmoc", data: a.dataExpiracao, titulo: `PMOC ${a.nome}`, detalhe: a.cliente, href: `/pmoc/${a.pmocId}` }))) : [],
+      .map((a): ItemVencimento => ({ fonte: "pmoc", data: a.dataExpiracao, titulo: nomeComPmoc(a.nome), detalhe: a.cliente, href: `/pmoc/${a.pmocId}` }))) : [],
     ver.has("documentosEmpresa") ? configDocumentos(empresaId).then(({ avisoDias }) => prisma.documentoEmpresa.findMany({
       where: { empresaId, substituidoPorId: null, validoAte: { gte: hoje, lte: ate(avisoDias) } },
       orderBy: { validoAte: "asc" }, select: { id: true, nome: true, validoAte: true },
