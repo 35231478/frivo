@@ -54,3 +54,18 @@ As rotas incluem a ficha da OS, do contrato, do cliente e do plano, e os links c
 
 "há N dias" só poderia sair diferente se a virada do dia caísse entre o servidor e o navegador. Não foi observado.
 A versão 16 do Next já traz o React corrigido; quando o Frivo mudar para ela, a regra pode sair.
+
+## O identificador diferente (31/12, o "1 Issue" da ficha do contrato)
+
+No modo de desenvolvimento, a ficha do contrato mostrava às vezes "1 Issue": o identificador do título saía diferente no
+servidor e no navegador.
+
+- **Causa:** o mesmo instante do erro 418, em outro ponto do React. Ao refazer o elemento, ele apagava a marca de posição
+  entre os irmãos, e todo identificador (`useId`) dali para dentro perdia um nível.
+- **Onde podia aparecer:** em qualquer tela com `useId`, e não só na ficha do contrato. São 24 componentes, entre eles a
+  tela cheia, a gaveta, o campo de formulário e a ajuda ⓘ.
+- **Em produção:** não há aviso, e o HTML do servidor fica como veio. O identificador calculado no navegador também saía
+  diferente.
+- **Correção:** a mesma do React 19.3, que passou a manter a marca. Fica em `scripts/react-hidratacao.cjs`, com a do 418.
+- **Teste:** `tests/unit/react-hidratacao-418.test.ts`. Sem a correção, quatro casos falham, em desenvolvimento e em
+  produção.

@@ -4,6 +4,9 @@
  * React é que se perdia quando o filho de um elemento chegava bem na hora de montar (scripts/react-hidratacao.cjs).
  * Aqui o React que vai para o navegador, com a correção da compilação, monta por cima do HTML do servidor com o filho
  * chegando nesse instante. Sem a correção, os casos em que o filho chega na hora falham com "Hydration failed".
+ *
+ * O "1 Issue" da ficha do contrato (31/12) vem do mesmo instante: o useId perdia um nível, e o título saía com um
+ * identificador no servidor e outro no navegador. Sem a correção, os casos de useId falham nos dois modos.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
@@ -12,7 +15,8 @@ import path from "node:path";
 import { nextConfig } from "../../next.config";
 
 const requerer = createRequire(path.resolve(__dirname, "../../package.json"));
-const { corrigirHidratacao } = requerer("./scripts/react-hidratacao.cjs");
+const aoCompilar = requerer("./scripts/react-hidratacao.cjs") as (fonte: string) => string;
+const { corrigirHidratacao, corrigirIdentificador } = requerer("./scripts/react-hidratacao.cjs");
 const PASTA = path.dirname(requerer.resolve("next/dist/compiled/react-dom/package.json"));
 
 function carregar(arquivo: string, pedir: (nome: string) => unknown, passar = (fonte: string) => fonte) {
@@ -30,7 +34,7 @@ function reactDoNavegador(modo: "production" | "development") {
   // Os arquivos do Next pedem "next/dist/compiled/react", "…/react-dom" e "…/scheduler"
   const pedir = (n: string): unknown => (/(^|\/)react$/.test(n) ? react : /(^|\/)react-dom$/.test(n) ? dom : requerer(n));
   const dom = carregar(path.join(PASTA, `cjs/react-dom.${modo}.js`), pedir);
-  return { React: react, hydrateRoot: carregar(arquivo, pedir, corrigirHidratacao).hydrateRoot as (c: Element, e: unknown, o: object) => { unmount(): void } };
+  return { React: react, hydrateRoot: carregar(arquivo, pedir, aoCompilar).hydrateRoot as (c: Element, e: unknown, o: object) => { unmount(): void } };
 }
 
 /** Um pedaço da tela que ainda está chegando: igual ao que o Next entrega ("$L12"), pronto logo depois do 1º pedido */
@@ -58,7 +62,7 @@ async function montar(modo: "production" | "development", html: string, tela: (h
   const antes = [...caixa.querySelectorAll("*")];
   const erros: string[] = [];
   let raiz!: { unmount(): void };
-  React.startTransition(() => { raiz = hydrateRoot(caixa, tela(React.createElement), { onRecoverableError: (e: Error) => erros.push(e.message) }); });
+  React.startTransition(() => { raiz = hydrateRoot(caixa, tela(Object.assign((...a: unknown[]) => React.createElement(...a), { React })), { onRecoverableError: (e: Error) => erros.push(e.message) }); });
   await new Promise((r) => setTimeout(r, 60));
   const depois = [...caixa.querySelectorAll("*")];
   const r = { erros, html: caixa.innerHTML, mesmosElementos: antes.length === depois.length && antes.every((el, i) => el === depois[i]) };
@@ -89,6 +93,38 @@ describe.each(["production", "development"] as const)("o React do navegador (%s)
   });
 });
 
+describe.each(["production", "development"] as const)("o useId do navegador (%s)", (modo) => {
+  /** O identificador de cada título, no HTML do servidor e no que o navegador calculou; e os avisos do console */
+  async function medir(tela: (h: any, titulo: (n: string) => unknown, chega: (v: unknown) => unknown) => unknown) {
+    const doServidor: Record<string, string> = {}, doNavegador: Record<string, string> = {};
+    const RS = requerer("next/dist/compiled/react"), { renderToString } = requerer("next/dist/compiled/react-dom/server.edge");
+    const titulo = (React: any, ids: Record<string, string>) => {
+      const Titulo = ({ n }: { n: string }) => { const id = React.useId(); ids[n] = id; return React.createElement("h1", { id }, n); };
+      return (n: string) => React.createElement(Titulo, { key: n, n });
+    };
+    const html = renderToString(tela(RS.createElement, titulo(RS, doServidor), (v) => v));
+    const avisos: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...a) => { avisos.push(a.map(String).join(" ")); });
+    let React: any;
+    const r = await montar(modo, html, (h) => {
+      React = h.React; return tela(h, titulo(React, doNavegador), chegando);
+    });
+    vi.restoreAllMocks();
+    return { ...r, igual: r.html === html, doServidor, doNavegador, avisos };
+  }
+  it.each([
+    ["sem espera", (h: any, t: any) => h("main", null, h("b", null, "0"), h("div", null, t("a")), h("i", null, "fim"))],
+    ["o título chega na hora", (h: any, t: any, chega: any) => h("main", null, h("b", null, "0"), h("div", null, chega(t("a"))), h("i", null, "fim"))],
+    ["o irmão do título chega na hora, em dois níveis", (h: any, t: any, chega: any) => h("main", null, h("b", null, "0"),
+      h("div", null, chega(h("p", { key: "p" }, "um")), h("section", { key: "s" }, h("i", null, "x"), h("div", null, chega(t("a")), t("b")))), t("c"))],
+  ])("%s: o identificador do servidor, sem aviso", async (_caso, tela) => {
+    const r = await medir(tela);
+    expect(Object.keys(r.doServidor).length).toBeGreaterThan(0);
+    expect(r.doNavegador).toEqual(r.doServidor);
+    expect(r).toMatchObject({ erros: [], avisos: [], igual: true, mesmosElementos: true });
+  });
+});
+
 describe("a correção entra na compilação", () => {
   it("o next.config passa o React do navegador pelo loader", () => {
     const saida = (nextConfig.webpack as any)({ module: { rules: [] } }, { dev: false });
@@ -103,5 +139,9 @@ describe("a correção entra na compilação", () => {
     const do193 = "case 5: resetHooksOnUnwind(next); var fiber = next; fiber === hydrationParentFiber && 1; default: unwindInterruptedWork(a, next)";
     expect(corrigirHidratacao(do193)).toBe(do193);
     expect(() => corrigirHidratacao("outro arquivo")).toThrow(/erro 418/);
+    const mascara = (n: number) => `function resetWorkInProgress(workInProgress, renderLanes) { workInProgress.flags &= ${n};`;
+    expect(corrigirIdentificador(mascara(65011714))).toBe(mascara(65011714 + 1048576));
+    expect(corrigirIdentificador(mascara(1206910978))).toBe(mascara(1206910978)); // React 19.3.1
+    expect(() => corrigirIdentificador("outro arquivo")).toThrow(/useId/);
   });
 });
