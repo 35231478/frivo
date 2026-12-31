@@ -23,7 +23,7 @@ export async function avisarClienteRemarcacao(
   const os = await prisma.ordemServico.findFirst({
     where: { id: visita.osId, empresaId },
     select: {
-      id: true, numero: true, unidadeId: true, unidade: { select: { nome: true } },
+      id: true, numero: true, chamadoNumero: true, unidadeId: true, unidade: { select: { nome: true } },
       cliente: { select: { id: true, nome: true, nomeFantasia: true, emailReceberOs: true, emailsCopia: true } },
       contatoOrigem: { select: { email: true, ativo: true, ...SELECT_ACESSO_DO_AVISO } },
     },
@@ -40,7 +40,7 @@ export async function avisarClienteRemarcacao(
     try {
       envio = await enviarEmail(empresaId, {
         tipo: visita.modelo ?? TEMPLATE_VISITA_REMARCADA, para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
-        variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, data_visita: data, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
+        variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.chamadoNumero || os.numero, data_visita: data, link_portal: portal ? linkDoPortal(baseUrl(), `/portal/chamados/${os.id}`) : "" },
         dados: [{ rotulo: "Local", valor: os.unidade?.nome }, { rotulo: "Motivo", valor: visita.motivo }],
       });
     } catch (e) {

@@ -11,6 +11,7 @@ import { ehPreventivaDoCronograma } from "@/lib/pmoc-ocorrencias-auto";
 import type { APagarDaFatura } from "@/lib/financeiro/retencoes";
 import type { TomLinha } from "@/lib/tecnico/linha-os";
 import type { EstadoConformidade } from "@/lib/portal/conformidade";
+import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 
 /* ───────── natureza: chamado ou visita programada ───────── */
@@ -172,6 +173,34 @@ export function visitaDaOs<T extends AtividadeAgendada>(atividades: readonly T[]
  */
 export function temHoraMarcada(visita: AtividadeAgendada | null): visita is AtividadeAgendada & { dataAgendada: Date } {
   return !!visita?.dataAgendada && !visita.semHorario;
+}
+
+/** A visita como o cliente vê: o dia, a hora (só quando marcada de verdade) e se ela ficou para trás */
+export interface VisitaDoCliente<T> { dia: string | null; hora: string | null; passou: boolean; atividade: T | null }
+
+/**
+ * O dia da visita, um só em todo o portal (Início, Chamados, Agenda, Locais e o detalhe): o da AGENDA.
+ *  1. a próxima atividade marcada, de hoje em diante, que não começou;
+ *  2. sem ela, a previsão da OS, se ainda não passou (a OS sem atividade, ou remarcada só pela data);
+ *  3. sem as duas, a última marcada (a que aconteceu, ou a que ficou para trás: `passou`).
+ * Antes só a previsão valia, e ela não muda quando a visita é marcada ou remarcada dentro da OS: o chamado dizia o dia e
+ * a hora, o Início dizia "Aguardando agendamento" e a visita não entrava na Agenda.
+ */
+export function visitaParaOCliente<T extends AtividadeAgendada & { status?: string }>(atividades: readonly T[], previsao: Date | null, agora: Date = new Date()): VisitaDoCliente<T> {
+  const hoje = chaveDiaBR(agora);
+  const marcadas = atividades.filter((a) => a.dataAgendada).sort((a, b) => a.dataAgendada!.getTime() - b.dataAgendada!.getTime());
+  const espera = marcadas.filter((a) => !a.iniciadaEm && a.status !== "CONCLUIDA");
+  const diaDe = (a: T) => chaveDiaBR(a.dataAgendada!);
+  const prevista = previsao ? chaveDiaCivil(previsao) : null;
+  const proxima = espera.find((a) => diaDe(a) >= hoje);
+  const ultima = espera[espera.length - 1] ?? marcadas[marcadas.length - 1];
+  const dia = proxima ? diaDe(proxima) : prevista && prevista >= hoje ? prevista : ultima ? diaDe(ultima) : prevista;
+  const atividade = proxima ?? marcadas.find((a) => diaDe(a) === dia) ?? null;
+  return {
+    dia, atividade, hora: temHoraMarcada(atividade) ? horaBR(atividade.dataAgendada) : null,
+    // A que já começou não ficou para trás; a que só tinha a previsão, sim
+    passou: !!dia && dia < hoje && (espera.length > 0 || !!prevista),
+  };
 }
 
 /**
