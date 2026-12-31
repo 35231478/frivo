@@ -584,6 +584,12 @@ export function portaoBarra(pathname: string, permissoes: Permissoes | null | un
 }
 
 /**
+ * O portão decide este endereço? Onde a própria página confere a permissão, ela já leu o acesso de agora: a recusa dela
+ * vale, e /sem-permissao não devolve a pessoa (devolver faria a tela ir e voltar sem parar).
+ */
+export const portaoDecide = (pathname: string): boolean => !configuracoesSeGuarda(pathname) && !!moduloDaRota(pathname);
+
+/**
  * Para onde o middleware manda quem o portão barrou: /sem-permissao com o endereço pedido em `de`.
  * Com ele, /sem-permissao consegue perceber que o acesso foi concedido DEPOIS do login (o token do
  * middleware ainda é o antigo) e devolver a pessoa ao endereço, sem pedir que ela saia e entre.
