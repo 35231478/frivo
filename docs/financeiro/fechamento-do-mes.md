@@ -31,3 +31,12 @@ Em lote, as contas de meses abertos seguem e as do mês fechado voltam com o mot
 
 A trava compara a competência antes e depois de cada gravação, dentro da mesma transação. O teste
 `mes-fechado-cobertura` reprova arquivo novo que grave conta sem passar por ela.
+
+## Decisão de 31/12/2026
+
+Aprovada pelo Edione (#2429): pagamento e recebimento com data dentro de um mês fechado são recusados, com o motivo.
+
+- **Por quê:** o caixa do mês mudava depois do pacote enviado ao contador. Antes, só os encargos eram recusados.
+- **Continuam entrando:** o boleto pago avisado pelo banco e a baixa pela linha do extrato, na Conciliação.
+- **Para usar a data:** "Reabrir mês", com o motivo.
+- **Não mudou:** estornar baixa sem encargos e mexer em transferência entre contas com data do mês fechado seguem aceitos.

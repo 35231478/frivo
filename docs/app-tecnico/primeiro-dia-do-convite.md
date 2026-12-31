@@ -36,6 +36,7 @@ Pedido do Edione em 30/12/2026: a primeira vez de quem nunca viu o Frivo, do con
 
 ## Decisões registradas
 
+- **31/12/2026, aprovada pelo Edione (#2420):** a câmera ou a localização negada não prende mais o técnico no primeiro acesso. A tela mostra onde liberar, e "Fazer depois" leva ao dia. Instalar o app é o primeiro passo.
 - Permissão negada continua obrigatória na empresa: o passo volta na próxima abertura e fica em Perfil › Primeiro acesso.
 - A trava "Exigir localização para usar o app" não mudou: ligada na empresa, o app só abre com a localização.
 

@@ -116,7 +116,7 @@ interface Props {
   mesDeHoje: string;
 }
 
-const DICA_FECHAR = "Mês fechado não aceita lançar, mudar nem excluir naquela competência. Receber e pagar continuam: o dinheiro entra na data da baixa.";
+const DICA_FECHAR = "Mês fechado não aceita lançar, mudar nem excluir naquela competência. Receber e pagar continuam, com data de mês aberto.";
 
 /** Os atos do mês: quem fechou, quem reabriu, quando e por quê */
 function HistoricoDoFechamento({ situacao }: { situacao: SituacaoDoMes }) {

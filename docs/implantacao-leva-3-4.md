@@ -49,7 +49,8 @@ As planilhas usam só o que já existe (`produtos`, `movimentacoes_estoque`, `te
 - **Quantidade = o saldo contado** (o saldo final), não o que entra:
   - subiu → uma **ENTRADA de origem Inventário** pela diferença, **com o custo**: vira o último custo de compra do produto e alimenta custo e margem do orçamento;
   - desceu → **ajuste de inventário**, sem custo;
-  - igual → **nada é lançado** (reimportar a mesma planilha não mexe no estoque).
+  - igual → **nada é lançado** (reimportar a mesma planilha não mexe no estoque);
+  - igual ou desceu, no produto que **ainda não tem custo** → o custo da planilha entra como **custo médio** (31/12/2026).
   - Produto que já tem movimentação: aviso "entra só a diferença".
 - **Custo:** a coluna **só existe** para quem vê custo (Estoque › visualizar ou Orçamentos › ver custo; nunca o papel Técnico). Para os outros, ela some do modelo, da planilha baixada, do ligar colunas e da leitura.
 - Cada lançamento leva a observação "Saldo inicial (planilha de implantação)" e quem importou.
@@ -89,7 +90,7 @@ As três usam o mesmo motor das outras: prévia, erros linha a linha, **ligar co
    pelo Zé). A etapa de contratos fica sem planilha até a leva 6.
 3. **Estoque: o produto precisa existir.** A planilha de estoque não cria produto; a de produtos já existe e vem antes (as duas estão na mesma etapa).
 4. **Estoque que sobe entra como ENTRADA de origem Inventário** (e não como ajuste), para o custo virar o último custo de compra. As telas de compra (pedido, sugestão) continuam olhando só as compras de verdade.
-5. **Custo só numa entrada:** no "igual" e na baixa, o custo não entra, com aviso na prévia.
+5. **Custo só numa entrada:** no "igual" e na baixa, o custo não entra, com aviso na prévia. Desde 31/12/2026, a exceção é o produto que ainda não tem custo (abaixo).
 6. **Colaborador sem telefone entra com aviso; cargo inexistente é criado** e listado para revisar (definido pelo Zé).
 7. **CPF e placa não mudam pela planilha.** São a identidade do registro: mudar pela planilha seria fácil de errar.
 
@@ -131,3 +132,13 @@ As três usam o mesmo motor das outras: prévia, erros linha a linha, **ligar co
   - "não se aplica" leva a 100% e tira o destaque do painel; reabrir devolve;
   - celular sem rolagem horizontal.
 - **Suíte inteira:** **523 arquivos, 7864 testes, 0 falhas** · **typecheck:** 0 erros · **build:** ok (o aviso `MissingSecret` do Auth.js é o de sempre: o build roda sem segredo)
+
+## Decisão de 31/12/2026
+
+Aprovada pelo Edione (#2463):
+
+- **Saldo com custo:** no produto contado que ainda não tem custo, o custo da planilha entra como custo médio, mesmo com a
+  quantidade igual ou menor. Quem já tem custo não muda por essa planilha.
+- **Planilha de produtos:** a categoria liga na existente pelo nome. A que não existe é criada, com um aviso na prévia e a
+  lista no resultado. A inativa fica de fora, com aviso.
+- **Desfazer a importação** apaga também a categoria criada, se nada mais a usa.

@@ -25,9 +25,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BD | 12, de #2395 a #2402, de #2404 a #2406 e #2410 | `claude/pacote-fila-30-12-bd`, sobre a master | `4ac465f95` | #2418, já na master |
 | BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | `f55ff0d70` | #2479, já na master |
 | BF | 32, de #2433 a #2466, sem o #2457 e o #2463 | `claude/pacote-fila-31-12-bf`, sobre a master | `ad0c13159` | #2493, já na master |
-| BG | 28, de #2467 a #2497, sem o #2468 | `claude/pacote-fila-31-12-bg`, sobre a master | a ponta do ramo | PR próprio |
+| BG | 28, de #2467 a #2497, sem o #2468 | `claude/pacote-fila-31-12-bg`, sobre a master | `4778ca7ee` | #2498, já na master |
+| BH | 6 (#2420, #2429, #2432, #2457, #2463 e #2468) | `claude/pacote-fila-31-12-bh`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** o que vier depois do #2497 vai para o BH.
+- **O que chegar agora:** o que vier depois do BH vai para o BI.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -313,9 +314,28 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Documentos em lote: envio e quem falta assinar;
   - listas de OS, Orçamentos, Contratos e Faturas: o logo do cliente.
 
+### BH
+
+- **PRs, na ordem:** #2420, #2429, #2457, #2463 e #2468, os cinco aprovados pelo Edione em 31/12/2026; depois o último commit do #2432.
+- **SQL:** nenhum.
+- **Decisões de 31/12/2026, cada uma no documento do assunto:**
+  - #2420, primeiro acesso do técnico: `docs/app-tecnico/primeiro-dia-do-convite.md`;
+  - #2429, baixa com data de mês fechado: `docs/financeiro/fechamento-do-mes.md`;
+  - #2457, primeira contagem do veículo: `docs/estoque-contagem.md`;
+  - #2463, custo médio e categoria pela planilha: `docs/implantacao-leva-3-4.md`;
+  - #2468, OS reaberta volta pausada: `docs/pausar-impedimento.md`.
+- **#2432:** o PR entrou no BE, e um commit de teste chegou depois. Sem ele, dois testes cairiam a partir de 02/01/2027.
+- **Já na master, sem nada a juntar:** #2015 e #2004. O último commit de cada um repete um conserto que já entrou.
+- **Ajuste da soma:** a ajuda do Fechar mês dizia que receber e pagar valiam em qualquer data. Agora diz "com data de mês aberto".
+- **Olhar primeiro:**
+  - Estoque: inventário de veículo contado e ainda não aprovado. Pedir recontagem antes de aprovar;
+  - Informar pagamento e recebimento com data de dezembro, com dezembro fechado;
+  - OS reaberta no app: aparece pausada, com Retomar;
+  - primeiro acesso com a localização negada, em Android e iPhone de verdade.
+
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB e o BC não têm SQL.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -355,7 +375,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BG:** com a CI verde, merge. O que chegou depois do #2497 vai para o BH.
+1. **BH:** com a CI verde, merge. O que chegar depois vai para o BI.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
