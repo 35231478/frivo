@@ -289,7 +289,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 ### BG
 
 - **PRs, na ordem:** #2481 e #2482 na frente; depois #2478, #2467, #2469 a #2477, #2480, #2483 a #2492, #2497, #2494, #2496 e #2495.
-- **SQL:** o do #2481, com as colunas da reserva, já está em produção. O do #2480, `2027-07-24_documentos_em_lote.sql`, precisa estar aplicado antes do merge: sem ele, as telas de documentos do colaborador param.
+- **SQL:** os dois já estão em produção: o do #2481, com as colunas da reserva, e o do #2480 (documentos em lote). Nada a aplicar.
 - **De fora, à espera do Edione:** muda regra e não há decisão registrada.
   - #2468: a OS reaberta volta pausada desde a conclusão, até o colaborador tocar em Retomar. Muda horas, custo, margem e comissão. Hoje o início da atividade passa a ser a hora da reabertura.
 - **Entraram, com escolha de quem fez, para conferir:**
@@ -302,6 +302,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - #2496: contas iguais na mesma planilha entram com aviso (D-71). Antes, a segunda era erro.
 - **Velocidade (#2483 a #2491):** lidos um a um. Mudam a forma de ler, com a mesma regra e os mesmos números. No Calendário, a OS do mesmo horário ganha ordem fixa. Em Contas a receber sai um logo que a tela não mostrava.
 - **Conflitos, com os dois lados mantidos:** aceite da solicitação (#2481 com #2470), lista de Contratos (#2482 com #2487), reabrir OS (#2417 com #2469), ficha do equipamento (#2428 com #2474), histórico da despesa (#2477), estilo do toque e do teclado (#2444 e #2472 com #2484) e glossário.
+- **Confirmar da Frivo IA (conserto feito no pacote):** confirmar o mesmo cartão duas vezes grava uma vez só, em todos os tipos. A reserva passou a ter trava no banco. Se o histórico falha depois de gravar, o cartão diz o que foi feito, sem liberar outro Confirmar. O Aplicar do ajuste de orçamento já gravava uma vez só, e o segundo passa a receber a recusa certa.
 - **Inter:** os arquivos dele não mudam.
 - **Olhar primeiro:**
   - Contrato e Equipes: Equipe da preventiva e reserva, passar contratos, levar as OS futuras e a ocupação;
@@ -312,7 +313,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ## Arquivos de SQL
 
-Todos só criam. O do #2480, no BG, precisa ser conferido antes do merge. Os demais já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB e o BC não têm SQL.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB e o BC não têm SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -342,7 +343,7 @@ Todos só criam. O do #2480, no BG, precisa ser conferido antes do merge. Os dem
 | BF | `2027-07-22_nbs_por_servico.sql`, já aplicado em produção |
 | BF | `2027-07-23_admissao_varios_documentos.sql`, já aplicado em produção |
 | BG | `2027-07-22_contrato_equipe_preventiva.sql`, já aplicado em produção, com as colunas da reserva |
-| BG | `2027-07-24_documentos_em_lote.sql`, **conferir antes do merge** |
+| BG | `2027-07-24_documentos_em_lote.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -352,7 +353,7 @@ Todos só criam. O do #2480, no BG, precisa ser conferido antes do merge. Os dem
 
 ## Como retomar
 
-1. **BG:** com a CI verde e o SQL do #2480 conferido, merge. O que chegou depois do #2497 vai para o BH.
+1. **BG:** com a CI verde, merge. O que chegou depois do #2497 vai para o BH.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

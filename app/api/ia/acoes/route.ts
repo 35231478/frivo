@@ -26,6 +26,7 @@ import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { abrirValido } from "@/lib/ia/proposta";
+import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 
 /**
  * Frivo IA, Fase 5: o CONFIRMAR do cartão do chat (nível 2). É o único ponto em que o chat grava, e só depois do
@@ -33,7 +34,8 @@ import { abrirValido } from "@/lib/ia/proposta";
  * 1. Empresa, pessoa e permissões vêm da sessão; o corpo traz só o selo da proposta (lib/ia/acoes-token).
  * 2. O selo tem de ser desta empresa e desta pessoa, dentro do prazo. O módulo Frivo IA e a permissão da ferramenta
  *    que preparou são conferidos de novo (módulo desligado ou permissão tirada depois da proposta: nada grava).
- * 3. Cada proposta grava uma vez só: a reserva em ia_uso, pela referência do selo, segura o clique duplo.
+ * 3. Cada proposta grava uma vez só: a reserva em ia_uso, pela referência do selo e com trava no banco, segura o clique
+ *    duplo. Depois de gravado, o que falhar (o histórico, a frase) não volta como erro: o Confirmar de novo gravaria outra vez.
  * 4. A gravação passa pela MESMA rota da tela (Nova OS, agenda da atividade, Nova conta a receber), com as regras
  *    e o histórico dela; o que der errado lá volta como erro no cartão, que continua com o Confirmar.
  * 5. O registro do que foi feito fica em ia_uso (origem "chat_acao") e, na OS, uma linha no histórico.
@@ -189,7 +191,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, comp
     const quando = new Date(String(d.dataAgendada));
     const [, m, x] = chaveDiaBR(quando).split("-");
     const texto = `Visita da ${os.numero} agendada para ${x}/${m} às ${horaBR(quando)}.`;
-    await prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: "Frivo IA", detalhes: `${texto} ${NOTA_HISTORICO}` } });
+    await notaNoHistorico(os.id, ctx, `${texto} ${NOTA_HISTORICO}`);
     return { ok: true, feito: { texto, href: `/ordens/${os.id}` }, registro: String(d.atividadeId) };
   }
   const r = await criarContaReceber(pedido(base, "/api/contas-receber", "POST", { ...d, observacao: OBSERVACAO }));
@@ -245,24 +247,25 @@ export async function POST(req: NextRequest) {
   const acao = `${volta ? "desfazer" : "acao"}:${c.tipo}`;
   let reservaId: string;
   try {
-    const reserva = await prisma.iaUso.create({
-      data: {
-        empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, modelo: "confirmacao", pergunta: `${volta ? "Desfazer" : "Confirmar"}: ${ROTULO[c.tipo]}`,
-        ferramentas: [acao, ref], sucesso: false, erro: "em andamento", origem: "chat_acao",
-      },
-      select: { id: true },
-    });
-    reservaId = reserva.id;
-    const primeira = await prisma.iaUso.findFirst({
-      where: { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, ferramentas: { has: ref } },
-      orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true, ferramentas: true },
-    });
-    if (primeira?.id !== reservaId) {
-      await prisma.iaUso.update({ where: { id: reservaId }, data: { ferramentas: [acao, "repetida"], erro: "Confirmação repetida" } });
+    // A trava é do selo: o segundo Confirmar espera a reserva do primeiro ficar gravada, e só então procura por ela
+    const reserva = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`frivo-ia-confirmar:${ctx.empresaId}:${c.ref}`}))`;
+      const primeira = await tx.iaUso.findFirst({ where: { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, ferramentas: { has: ref } }, select: { ferramentas: true } });
+      const { id } = await tx.iaUso.create({
+        data: {
+          empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, modelo: "confirmacao", pergunta: `${volta ? "Desfazer" : "Confirmar"}: ${ROTULO[c.tipo]}`,
+          ferramentas: [acao, primeira ? "repetida" : ref], sucesso: false, erro: primeira ? "Confirmação repetida" : "em andamento", origem: "chat_acao",
+        },
+        select: { id: true },
+      });
+      return { id, primeira };
+    }, { maxWait: 10_000, timeout: 15_000 });
+    if (reserva.primeira) {
       // A resposta que se perdeu no caminho: o cartão mostra a OS que a primeira confirmação abriu
-      const aberta = c.tipo === "criar_os" && !volta ? primeira?.ferramentas.find((f) => f.startsWith("registro:"))?.slice("registro:".length) : undefined;
+      const aberta = c.tipo === "criar_os" && !volta ? reserva.primeira.ferramentas.find((f) => f.startsWith("registro:"))?.slice("registro:".length) : undefined;
       return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : "Esta proposta já foi confirmada.", ...(aberta && { href: `/ordens/${aberta}` }) }, { status: 409 });
     }
+    reservaId = reserva.id;
   } catch (e) {
     console.error("[frivo-ia] reserva da ação falhou:", e);
     return NextResponse.json({ erro: "Não foi possível registrar a confirmação agora. Tente de novo." }, { status: 503 });

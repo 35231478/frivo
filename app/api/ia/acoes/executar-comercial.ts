@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { ConteudoProposta } from "@/lib/ia/acoes-token";
 import type { ContextoIA } from "@/lib/ia/base";
 import type { FeitoIA } from "@/lib/ia/proposta";
+import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -41,7 +42,7 @@ export async function executarComercial(c: ConteudoProposta, ctx: ContextoIA, a:
   const falhou = async (r: Response): Promise<Execucao> => recusa(await a.erroDa(r), r.status);
   const daUrl = (id: string) => ({ params: Promise.resolve({ id }) });
   const naOs = (ordemServicoId: string, texto: string) =>
-    prisma.osHistorico.create({ data: { ordemServicoId, usuarioId: ctx.usuarioId, acao: "Frivo IA", detalhes: `${texto} ${a.nota}` } });
+    notaNoHistorico(ordemServicoId, ctx, `${texto} ${a.nota}`);
 
   if (c.tipo === "despesa_os" || c.tipo === "faturar_os") {
     const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId }, select: { id: true, numero: true } });
@@ -61,7 +62,7 @@ export async function executarComercial(c: ConteudoProposta, ctx: ContextoIA, a:
     const fatura = `Fatura ${numeroFatura(j.numero)}`, href = `/financeiro/faturas/${j.id}`;
     if (j.jaExistia) return recusa(`A ${os.numero} já foi faturada: ${fatura}.`, 409);
     // O vencimento e o valor como ficaram gravados
-    const gravada = await prisma.medicao.findFirst({ where: { id: j.id, empresaId }, select: { dataVencimento: true } });
+    const gravada = await prisma.medicao.findFirst({ where: { id: j.id, empresaId }, select: { dataVencimento: true } }).catch(() => null);
     const vence = gravada?.dataVencimento ? chaveDiaCivil(gravada.dataVencimento).split("-").reverse().join("/") : null;
     const texto = `${fatura} de ${formatarMoeda(d.saldo)} gerada${vence ? `, vencimento ${vence}` : ""}. A nota e o boleto não saíram.`;
     await naOs(os.id, texto);

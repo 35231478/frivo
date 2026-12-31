@@ -6,6 +6,7 @@ import { pode, type Acao } from "@/lib/permissoes";
 import type { ConteudoProposta, TipoAcao } from "@/lib/ia/acoes-token";
 import { ehTecnico, type ContextoIA } from "@/lib/ia/base";
 import { quandoVisita } from "@/lib/ia/achar-visita-server";
+import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { lerChave } from "@/lib/financeiro/conciliacao";
@@ -327,7 +328,7 @@ export async function executarVolta(tipo: TipoAcao, v: Volta, ctx: ContextoIA, a
   }
   const daOs = v.passos.find((p) => p.op === "visita" || p.op === "os");
   if (daOs) {
-    await prisma.osHistorico.create({ data: { ordemServicoId: "osId" in daOs ? daOs.osId : (daOs as { id: string }).id, usuarioId: ctx.usuarioId, acao: "Frivo IA", detalhes: `Desfeito: ${v.feito} ${a.nota}` } });
+    await notaNoHistorico("osId" in daOs ? daOs.osId : (daOs as { id: string }).id, ctx, `Desfeito: ${v.feito} ${a.nota}`);
   }
   return { ok: true as const, feito: { texto: v.feito, ...(v.href && { href: v.href }) }, registro: tipo };
 }
