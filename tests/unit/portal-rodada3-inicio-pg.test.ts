@@ -1,7 +1,7 @@
 /**
  * PORTAL, RODADA 3 (PR 1): Início e Chamados num PostgreSQL real (schema descartável):
  *  - cada OS é chamado OU visita programada, nunca as duas: a recorrente do contrato e a de um tipo usado na recorrência
- *    do contrato só aparecem em "Próximas visitas"; o chamado do portal e a corretiva, só em "Em andamento";
+ *    do contrato só aparecem em "Próxima visita"; o chamado do portal e a corretiva, só em "Chamados abertos";
  *  - o título é o serviço (tipo das atividades ou do problema) e o número fica de apoio;
  *  - "Aguardando você": orçamento para aprovar (com valor só para quem vê valores; sem, só o endereçado ao contato),
  *    serviço concluído para confirmar; sem nada pendente, o bloco não aparece;
@@ -129,28 +129,27 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     vi.useRealTimers();
   });
 
-  it("Início (direção A, #607): chamados e visitas dos próximos 7 dias numa lista só, na ordem de quando o técnico vem", async () => {
+  it("Início: os chamados abertos num bloco, a próxima visita (de chamado ou de preventiva) no outro", async () => {
     entrar();
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const html = renderToStaticMarkup(await Inicio({}));
 
-    const andamento = bloco(html, "data-inicio-andamento");
-    // a corretiva (daqui a 2 dias), a visita da recorrência (daqui a 5) e o chamado do portal ainda sem dia
-    expect(andamento).toContain("OS-103");
-    expect(andamento).toContain("OS-101");
-    expect(andamento).toContain("OS-104");
-    // a visita daqui a 9 dias fica na Agenda (PC-18: uma lista de próximas visitas só)
-    expect(andamento).not.toContain("OS-102");
-    expect(html).not.toContain("data-inicio-visitas");
-    expect(html).not.toContain("Próximas visitas");
-    expect(andamento.indexOf("OS-103")).toBeLessThan(andamento.indexOf("OS-101"));
-    expect(andamento.indexOf("OS-101")).toBeLessThan(andamento.indexOf("OS-104"));
+    const chamados = bloco(html, "data-inicio-chamados");
+    // a corretiva (daqui a 2 dias) e o chamado do portal ainda sem dia; a preventiva não é chamado
+    expect(chamados).toContain("OS-103");
+    expect(chamados).toContain("OS-104");
+    expect(chamados).not.toContain("OS-101");
+    expect(chamados.indexOf("OS-103")).toBeLessThan(chamados.indexOf("OS-104"));
     // a resposta em palavras, no lugar do estado e da data
-    expect(andamento).toMatch(/data-quando-os[^>]*>[\s\S]*?Técnico vem \d{2}\/\d{2}</);
-    expect(andamento).toContain("Aguardando agendamento");
-    expect(andamento).not.toMatch(/Visita \d{2}\/\d{2}\/\d{4}/);
-    // Nenhuma OS aparece duas vezes
-    for (const n of ["OS-101", "OS-103", "OS-104"]) expect(html.split(`>${n}<`).length - 1).toBe(1);
+    expect(chamados).toMatch(/data-quando-os[^>]*>[\s\S]*?Técnico vem \d{2}\/\d{2}</);
+    expect(chamados).toContain("Aguardando agendamento");
+    expect(chamados).not.toMatch(/Visita \d{2}\/\d{2}\/\d{4}/);
+    // uma só, a primeira marcada (a de chamado, em 2 dias); as preventivas de 5 e 9 dias ficam na Agenda
+    const visita = bloco(html, "data-inicio-visita");
+    expect(visita).toContain("Próxima visita");
+    expect(visita.match(/data-linha-os/g)).toHaveLength(1);
+    expect(visita).toContain('href="/portal/chamados/osCorr"');
+    expect(visita).toContain('href="/portal/agenda"');
     // Nada da outra empresa
     expect(html).not.toContain("OS-900");
     expect(html).not.toContain("Da outra empresa");
@@ -175,15 +174,15 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(html).toMatch(/data-onde-os[^>]*><span[^>]*>Recepção</);
   });
 
-  it("Precisa de você abre o Início: orçamento válido e serviço para confirmar, na ordem", async () => {
+  it("Para aprovar ou assinar: orçamento válido e serviço para confirmar, na ordem; os quatro blocos na mesma ordem sempre", async () => {
     entrar();
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const html = renderToStaticMarkup(await Inicio({}));
-    const ag = html.indexOf("data-aguardando-voce");
-    expect(ag).toBeGreaterThan(-1);
-    expect(ag).toBeLessThan(html.indexOf("data-inicio-andamento"));
-    const bl = bloco(html, "data-aguardando-voce");
-    expect(bl).toContain("Precisa de você");
+    const ordem = ["data-inicio-chamados", "data-inicio-visita", "data-inicio-aprovar", "data-inicio-boletos"].map((b) => html.indexOf(b));
+    expect(ordem.every((p) => p > -1)).toBe(true);
+    expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
+    const bl = bloco(html, "data-inicio-aprovar");
+    expect(bl).toContain("Para aprovar ou assinar");
     // quem vê valores vê os dois orçamentos válidos (o vencido não pede mais ação)
     expect(bl).toContain("Orçamento Nº 1");
     expect(bl).toContain("Orçamento Nº 2");
@@ -200,35 +199,64 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
   it("sem 'ver valores': só o orçamento endereçado ao contato, sem valor", async () => {
     entrar({ verOS: true, abrirChamados: true });
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
-    const bl = bloco(renderToStaticMarkup(await Inicio({})), "data-aguardando-voce");
+    const bl = bloco(renderToStaticMarkup(await Inicio({})), "data-inicio-aprovar");
     expect(bl).toContain("Orçamento Nº 1");
     expect(bl).not.toContain("Orçamento Nº 2");
     expect(bl).not.toMatch(/R\$/);
   });
 
-  it("caçada do portal P-4: 'Fatura em aberto' só para quem abre as Faturas (Ver financeiro + Ver boletos)", async () => {
-    await prisma.contaReceber.create({ data: {
-      id: "crP4", empresaId: "e1", clienteId: "c1", numero: "CR-P4", descricao: "Mensalidade (fictícia)", valor: 300,
-      status: "A_RECEBER", dataVencimento: daqui(5), dataCompetencia: daqui(5),
-    } });
+  it("Boletos em aberto: uma linha por cobrança, da que vence antes, com Pagar; só para quem abre as Faturas (P-4)", async () => {
+    const conta = (id: string, dias: number, extra: Record<string, unknown> = {}) => ({
+      id, empresaId: "e1", clienteId: "c1", numero: `CR-${id}`, descricao: `Mensalidade ${id} — Clínica`, valor: 300, status: "A_RECEBER" as const,
+      dataVencimento: daqui(dias), dataCompetencia: daqui(dias), ...extra,
+    });
+    await prisma.contaReceber.createMany({ data: [
+      conta("b20", 20), conta("b5", 5, { boletoId: "bol-5", boletoStatus: "EMITIDO", formaPagamento: "BOLETO" }), conta("b30", 30), conta("b40", 40),
+      conta("bVelha", -40, { status: "ATRASADO", valorRecebido: 100 }), conta("bPaga", 1, { status: "RECEBIDO" }),
+      conta("bOutra", 1, { empresaId: "e2", clienteId: "c2" }),
+    ] });
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    vi.stubEnv("AUTH_SECRET", "segredo-de-teste");
     entrar();
-    expect(bloco(renderToStaticMarkup(await Inicio({})), "data-aguardando-voce")).toContain("Fatura em aberto");
-    // só "Ver boletos": o cartão levava a /portal/financeiro, que responde "Sem acesso"
-    entrar({ ...TUDO, verFinanceiro: false });
-    expect(renderToStaticMarkup(await Inicio({}))).not.toContain("Fatura em aberto");
-    await prisma.contaReceber.delete({ where: { id: "crP4" } });
+    const bl = bloco(renderToStaticMarkup(await Inicio({})), "data-inicio-boletos");
+    vi.unstubAllEnvs();
+    // três linhas, a vencida primeiro; o total conta as cinco e "Ver todos" leva às Faturas
+    expect(bl).toContain('data-inicio-boletos="5"');
+    expect(bl.match(/data-item-aguardando="boleto"/g)).toHaveLength(3);
+    expect(bl.indexOf("Mensalidade bVelha")).toBeLessThan(bl.indexOf("Mensalidade b5"));
+    expect(bl.indexOf("Mensalidade b5")).toBeLessThan(bl.indexOf("Mensalidade b20"));
+    expect(bl).not.toContain("— Clínica");
+    // o saldo da que já foi paga em parte, e o Vencido só nela
+    expect(bl).toMatch(/200,00/);
+    expect(bl.match(/>Vencido</g)).toHaveLength(1);
+    // com boleto no banco, o clique abre a página dele; sem boleto, as Faturas
+    expect(bl).toMatch(/<a href="\/boleto\/b5\.[^"]+" target="_blank"[^>]*>[\s\S]*?Pagar</);
+    expect(bl.match(/data-acao-aguardando[^>]*>Pagar</g)).toHaveLength(1);
+    expect(bl).toContain('href="/portal/financeiro"');
+    for (const fora of ["bPaga", "bOutra", "b30", "b40"]) expect(bl).not.toContain(`Mensalidade ${fora}`);
+    // sem ver valores: o boleto, sem o valor
+    entrar({ ...TUDO, verValores: false });
+    expect(bloco(renderToStaticMarkup(await Inicio({})), "data-inicio-boletos")).not.toMatch(/R\$/);
+    // só "Ver boletos" (sem Ver financeiro) ou só "Ver financeiro": as Faturas responderiam "Sem acesso" ou viriam sem boleto
+    for (const falta of ["verFinanceiro", "verBoletos"]) {
+      entrar({ ...TUDO, [falta]: false });
+      const html = renderToStaticMarkup(await Inicio({}));
+      expect(html).not.toContain("data-inicio-boletos");
+      expect(html).not.toContain("Mensalidade");
+    }
+    await prisma.contaReceber.deleteMany({ where: { id: { startsWith: "b" } } });
   });
 
-  it("sem nada pendente, o bloco não aparece", async () => {
+  it("sem nada pendente, cada bloco diz isso numa linha", async () => {
     await prisma.orcamento.updateMany({ where: { empresaId: "e1" }, data: { status: "APROVADO" } });
     await prisma.osAceite.update({ where: { ordemServicoId: "osConc" }, data: { situacao: "CONFIRMADO" } });
     entrar();
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const html = renderToStaticMarkup(await Inicio({}));
-    expect(html).not.toContain("data-aguardando-voce");
+    expect(bloco(html, "data-inicio-aprovar")).toContain("Nada para aprovar ou assinar.");
+    expect(bloco(html, "data-inicio-boletos")).toContain("Nenhum boleto em aberto.");
     expect(html).not.toContain("Precisa de você");
-    expect(html).toContain("data-inicio-andamento");
+    expect(html).not.toContain("data-inicio-avisos");
   });
 
   it("só 'abrir chamados' (sem ver OS): os chamados, sem as visitas programadas", async () => {
@@ -395,33 +423,14 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(html).not.toContain("OS-900");
   });
 
-  // ── Painel, PR 2 (direção A, #607): Última visita, PMOC numa linha e o filtro de local ──
-  it("painel PR 2: Última visita com o relatório; o bloco 'Documentos e PMOC' saiu; com um local só, sem filtro", async () => {
-    await prisma.relatorioOs.create({ data: { empresaId: "e1", ordemServicoId: "osConc", numero: "REL-105", mesReferencia: 12, anoReferencia: 2026, tokenPublico: "rel-105" } });
+  it("o que saiu do Início: última visita, PMOC em dia e a lista de equipamentos; com um local só, sem filtro", async () => {
     entrar();
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const html = renderToStaticMarkup(await Inicio({}));
-    const ultima = bloco(html, "data-inicio-ultima-visita");
-    expect(ultima).toContain("Última visita");
-    expect(ultima).toContain("Manutenção corretiva");
-    expect(ultima).toContain('href="/portal/chamados/osConc"');
-    expect(ultima).toMatch(/data-ultima-visita-relatorio[^>]*>Relatório</);
-    expect(ultima).toContain('href="/relatorio/os/rel-105?origem=portal"');
-    // um local só: o local não se repete na linha e o filtro não aparece
-    expect(html).not.toContain("data-filtro-local-portal");
-    expect(html).not.toContain("data-inicio-documentos");
-    expect(html).not.toContain("Documentos e PMOC");
-    expect(html).not.toContain("data-resumo-pmoc");
+    for (const t of ["Última visita", "data-inicio-pmoc", "data-inicio-equipamentos", "Documentos e PMOC", "data-filtro-local-portal"]) expect(html).not.toContain(t);
   });
 
-  it("painel PR 2: quem só abre chamados vê a última visita só do que abriu", async () => {
-    entrar({ abrirChamados: true }, "ct1");
-    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
-    // a OS-105 foi lançada pelo escritório: não é dele, e o chamado dele (OS-104) ainda não foi concluído
-    expect(renderToStaticMarkup(await Inicio({}))).not.toContain("data-inicio-ultima-visita");
-  });
-
-  it("painel PR 2: com dois locais, o filtro vale para Em andamento e Última visita; Precisa de você mostra tudo; Abrir chamado leva o local", async () => {
+  it("painel PR 2: com dois locais, o filtro vale para os chamados e as visitas; o que falta aprovar mostra tudo; Abrir chamado leva o local", async () => {
     await prisma.unidade.create({ data: { id: "un2", empresaId: "e1", clienteId: "c1", nome: "Sala B" } });
     await prisma.unidade.create({ data: { id: "unE2", empresaId: "e2", clienteId: "c2", nome: "Da outra" } });
     const os = (id: string, numero: string, extra: Record<string, unknown>) => prisma.ordemServico.create({ data: {
@@ -442,28 +451,28 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(todos).toContain("Todos os locais");
     expect(todos).toContain("Sala B");
     expect(todos).not.toContain("Da outra");
-    expect(bloco(todos, "data-inicio-andamento")).toContain("OS-110");
-    expect(bloco(todos, "data-inicio-andamento")).toContain("OS-103");
-    expect(bloco(todos, "data-inicio-ultima-visita")).toContain("osConc");
+    expect(bloco(todos, "data-inicio-chamados")).toContain("OS-110");
+    expect(bloco(todos, "data-inicio-chamados")).toContain("OS-103");
+    expect(bloco(todos, "data-inicio-visita")).toContain("OS-110");
 
     // Sala B: só o que é dela
     const salaB = renderToStaticMarkup(await comLocal("un2"));
-    const andamento = bloco(salaB, "data-inicio-andamento");
+    const andamento = bloco(salaB, "data-inicio-chamados");
     expect(andamento).toContain("OS-110");
     expect(andamento).not.toContain("OS-103");
     expect(andamento).not.toContain("OS-104");
-    const ultima = bloco(salaB, "data-inicio-ultima-visita");
-    expect(ultima).toContain("osB2");
-    expect(ultima).not.toContain("osConc");
+    const visitas = bloco(salaB, "data-inicio-visita");
+    expect(visitas).toContain("OS-110");
+    expect(visitas).not.toContain("OS-103");
     // o que pede a pessoa não fica atrás do filtro
-    expect(bloco(salaB, "data-aguardando-voce")).toContain("Orçamento Nº 4");
+    expect(bloco(salaB, "data-inicio-aprovar")).toContain("Orçamento Nº 4");
     // Abrir chamado já com o local
     expect(salaB).toContain('href="/portal/chamados/novo?local=un2"');
 
     // Local de outra empresa ou inventado: ignorado (mostra todos)
     for (const outro of ["unE2", "nao-existe"]) {
       const h = renderToStaticMarkup(await comLocal(outro));
-      expect(bloco(h, "data-inicio-andamento")).toContain("OS-103");
+      expect(bloco(h, "data-inicio-chamados")).toContain("OS-103");
       expect(h).toContain('href="/portal/chamados/novo"');
       expect(h).not.toContain("novo?local=");
     }
@@ -515,7 +524,7 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(html).toMatch(/OS-302[\s\S]*?13\/12\/2026<span[^>]*> às 09:00</);
     expect(html).toContain("OS-305");
     for (const n of ["OS-303", "OS-304", "OS-900"]) expect(html, n).not.toContain(n);
-    const andamento = bloco(renderToStaticMarkup(await Inicio({})), "data-inicio-andamento");
+    const andamento = bloco(renderToStaticMarkup(await Inicio({})), "data-inicio-chamados");
     expect(andamento).toContain("Técnico vem amanhã, 22:30");
     expect(await detalhe("osAg")).toMatch(/data-visita-prevista[^>]*>11\/12\/2026 22:30</);
     // O Usuário de local só vê a do local dele
