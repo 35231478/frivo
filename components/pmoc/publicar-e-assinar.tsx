@@ -17,6 +17,7 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { chaveDoAlvo, type AvisoSemUso } from "@/lib/arts/sem-uso";
 import { andamentoDosPlanos, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
+import { rotuloRt } from "@/lib/rt/registro";
 
 /**
  * PMOC do zero: publicar todos os rascunhos do contrato (a ART e o RT, se faltarem, informados uma vez só) e pedir a
@@ -104,7 +105,7 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
               {faltaRt && (
                 <FormField label="Responsável técnico" required dica="Uma vez só: vai para o contrato e para todos os planos que ainda estão sem.">
                   <div data-rt-dos-planos>
-                    <SelectCadastroRapido value={rt} onChange={setRt} placeholder={rts ? "Selecione..." : "Carregando..."} opcoes={(rts ?? []).map((t) => ({ value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) }))}
+                    <SelectCadastroRapido value={rt} onChange={setRt} placeholder={rts ? "Selecione..." : "Carregando..."} opcoes={(rts ?? []).map((t) => ({ value: t.id, label: rotuloRt(t) }))}
                       entidade={RESPONSAVEL_TECNICO.entidade} campos={RESPONSAVEL_TECNICO.campos} campoBusca="nome" permissao={RESPONSAVEL_TECNICO.permissao} linkCadastroCompleto={RESPONSAVEL_TECNICO.link}
                       criar={async (v) => {
                         const t = await RESPONSAVEL_TECNICO.criar(v);
