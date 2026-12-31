@@ -11,7 +11,7 @@ export async function localAprovaOrcamento(empresaId: string, clienteId: string)
 }
 
 /**
- * Os orçamentos ENVIADOS que o portal oferece para o contato aprovar (o "Precisa de você"), como filtro do Prisma.
+ * Os orçamentos ENVIADOS que o portal oferece para o contato aprovar ("Para aprovar ou assinar"), como filtro do Prisma.
  * null = nenhum. Quem não tem papel e o Administrador: como sempre foi (todos, se vê valores; senão, os enviados a
  * ele). O Usuário de local: os dos locais dele, só com "Aprovar orçamento do local" ligado.
  */

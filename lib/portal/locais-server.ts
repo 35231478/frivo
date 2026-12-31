@@ -1,6 +1,6 @@
 /**
  * PORTAL › LOCAIS: a leitura do resumo por local (regras em lib/portal/locais). Cada número sai do mesmo leitor da tela
- * dele (Equipamentos, Documentos, Chamados, "Precisa de você"), com o mesmo escopo: o resumo não mostra nada que a
+ * dele (Equipamentos, Documentos, Chamados, "Para aprovar ou assinar"), com o mesmo escopo: o resumo não mostra nada que a
  * pessoa não veja lá, e os números batem.
  */
 import { prisma } from "@/lib/prisma";

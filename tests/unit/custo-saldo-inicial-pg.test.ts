@@ -69,7 +69,7 @@ describe.skipIf(!URL_PG)("custo de saldo inicial (PostgreSQL real)", () => {
   });
   /** Gás e Tubo contados pelo celular, sem custo; Fita comprada a R$ 4,00 */
   beforeEach(async () => {
-    for (const m of ["importacaoLoteItem", "importacaoLote", "movimentacaoEstoque", "produto", "usuario", "empresa"]) await prisma[m].deleteMany({});
+    for (const m of ["comissaoLancamento", "comissao", "comissaoRegra", "orcamento", "pedidoCompraInterno", "projeto", "cliente", "importacaoLoteItem", "importacaoLote", "movimentacaoEstoque", "produto", "usuario", "empresa"]) await prisma[m].deleteMany({});
     for (const [e, u, nome] of [["e1", "u1", "Zé"], ["e2", "u9", "Outra"]]) {
       await prisma.empresa.create({ data: { id: e, nome: e, cnpj: `1234567800019${e[1]}`, email: `${e}@x.com` } });
       await prisma.usuario.create({ data: { id: u, empresaId: e, nome, email: `${u}@x.com`, senha: "x" } });
@@ -202,5 +202,40 @@ describe.skipIf(!URL_PG)("custo de saldo inicial (PostgreSQL real)", () => {
     logar("u9", "Outra", "e2");
     expect((await desfazer(loteId)).status).toBe(404);
     expect(await custos()).toEqual({ gas: 87.5, fita: 4, tubo: 6 });
+  });
+
+  it("o custo da planilha vale na comissão por lucro da peça e no comprometido da obra; com compra, segue o da última compra", async () => {
+    const { gerarComissoesDoOrcamento } = await import("@/lib/comissoes/servidor");
+    const { orcadoRealizadoDasObras } = await import("@/lib/projetos/orcado-realizado-server");
+    await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Clínica Boa Saúde (fictícia)", cpfCnpj: "11222333000181" } });
+    await prisma.comissaoRegra.create({ data: { empresaId: "e1", quemTipo: "TODOS", papel: "VENDEDOR", sobreTipo: "PECAS", base: "PERC_LUCRO", valor: 10 } });
+    const obra = await prisma.projeto.create({ data: { empresaId: "e1", numero: "OBR-1", titulo: "Obra (fictícia)", clienteId: "c1" } });
+    const pecas = [["p-gas", "Gás R-410A", 2, 150], ["p-tubo", "Tubo", 1, 26], ["p-fita", "Fita", 1, 14]] as const;
+    let n = 0;
+    /** Vende 2 de gás a 150,00, 1 de tubo a 26,00 e 1 de fita a 14,00, e devolve a comissão de cada peça */
+    const vender = async () => {
+      const o = await prisma.orcamento.create({ data: {
+        empresaId: "e1", codigo: `ORC-${++n}`, nome: "Peças", clienteId: "c1", criadoPorId: "u1", vendedorId: "u1", status: "APROVADO", tipo: "COMUM", tokenPublico: `tok-${n}`, totalProdutos: 340, totalGeral: 340,
+        produtos: { create: pecas.map(([produtoId, descricao, quantidade, valorUnitario], ordem) => ({ produtoId, descricao, quantidade, valorUnitario, valorTotal: quantidade * valorUnitario, ordem })) },
+      } });
+      await gerarComissoesDoOrcamento("e1", o.id);
+      return Object.fromEntries((await prisma.comissao.findMany({ where: { orcamentoId: o.id } })).map((c: any) => [c.descricao, Number(c.valor)]));
+    };
+    // Sem custo nenhum, o gás e o tubo não têm lucro conhecido (sem comissão); a fita, (14 - 4) x 10% = 1,00
+    expect(await vender()).toEqual({ Fita: 1 });
+    // Gás com o saldo igual (só o custo entra) e Tubo de 8 para 10 (a quantidade também sobe): (300 - 175) x 10% = 12,50 e (26 - 6) x 10% = 2,00
+    const { loteId } = (await importar("confirmar", PLANILHA)).json;
+    expect(await vender()).toEqual({ "Gás R-410A": 12.5, Tubo: 2, Fita: 1 });
+    // O pedido da obra sem valor: 3 de gás x 87,50 = 262,50
+    await prisma.pedidoCompraInterno.create({ data: { empresaId: "e1", numero: "PCI-1", projetoId: obra.id, solicitanteId: "u1", status: "COTANDO", itens: { create: [{ produtoId: "p-gas", descricao: "Gás", quantidade: 3, unidade: "un" }] } } });
+    const comprometido = async () => (await orcadoRealizadoDasObras("e1", [obra.id], true)).get(obra.id)!.comparacao.total.comprometido;
+    expect(await comprometido()).toBe(262.5);
+    // Comprou gás a 100,00: a última compra manda, como antes: (300 - 200) x 10% = 10,00 e 3 x 100 = 300,00
+    await mover({ empresaId: "e1", produtoId: ids.gas, operacao: "ENTRADA", valor: 1, custoUnitario: 100, usuarioId: "u1", origem: "COMPRA" });
+    expect([(await vender())["Gás R-410A"], await comprometido()]).toEqual([10, 300]);
+    // Desfeita a importação, o tubo volta a não ter custo; as comissões já geradas não mudam
+    await desfazer(loteId);
+    expect(await vender()).toEqual({ "Gás R-410A": 10, Fita: 1 });
+    expect((await prisma.comissao.findMany({ where: { orcamento: { codigo: "ORC-2" } } })).reduce((t: number, c: any) => t + Number(c.valor), 0)).toBe(15.5);
   });
 });

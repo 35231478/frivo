@@ -64,7 +64,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
   const emCurso = useRef(new Set<string>());
 
   // A mesma regra do leitor de QR da OS: a etiqueta tem de ser de um equipamento desta unidade
-  const resolverQr = useCallback((qr: string) => equipamentoDoQr(r, qr)?.id ?? null, [r]);
+  const resolverQr = useCallback((qr: string) => equipamentoDoQr(r, qr, x)?.id ?? null, [r, x]);
   const naOs = useCallback((id: string) => x.equipamentos.some((e) => e.equipamento.id === id), [x.equipamentos]);
   const titulo = useCallback((id: string) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? r.equipamentosUnidade.find((e) => e.id === id)?.titulo ?? "Equipamento", [x.equipamentos, r.equipamentosUnidade]);
 

@@ -361,7 +361,7 @@ export async function pendenciasDoLote(empresaId: string, ids: readonly string[]
 }
 
 /* ───────── Endereço do cliente (unidade): bloqueia principal e equipamentos; avisa o resto ───────── */
-export async function impactoEndereco(id: string, empresaId: string): Promise<Impacto | null> {
+export async function impactoEndereco(id: string, empresaId: string): Promise<(Impacto & { principal: boolean }) | null> {
   const u = await prisma.unidade.findFirst({
     where: { id, empresaId },
     select: {
@@ -374,10 +374,12 @@ export async function impactoEndereco(id: string, empresaId: string): Promise<Im
   });
   if (!u) return null;
   return {
+    principal: u.principal,
     bloqueio: bloqueioInativarEndereco({ principal: u.principal, equipamentosAtivos: u._count.equipamentos }),
     avisos: avisosInativarEndereco({
       contratosAtivos: u.contratos.map((c) => c.contrato.numero),
-      pmocsAtivos: u.pmocs.map((p) => p.nome),
+      // Com equipamento ativo, o plano em rascunho sai junto (…/conjunto) e o publicado impede: o aviso não se aplica
+      pmocsAtivos: u._count.equipamentos && !u.principal ? [] : u.pmocs.map((p) => p.nome),
       osAbertas: u.ordensServico.map((o) => o.chamadoNumero ?? o.numero),
     }),
   };

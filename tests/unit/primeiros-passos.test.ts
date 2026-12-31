@@ -1,6 +1,6 @@
 /** PRIMEIROS PASSOS (empresa nova): as regras puras — o corte pela data, os itens (no máximo 6), o próximo, o que some. */
 import { describe, expect, it } from "vitest";
-import { empresaNova, HREF_EU_ATENDO, montarPrimeirosPassos, PRIMEIROS_PASSOS_DESDE, resumirPrimeirosPassos, type ContagemPrimeirosPassos } from "@/lib/implantacao/primeiros-passos";
+import { empresaNova, HREF_BIBLIOTECA, HREF_EU_ATENDO, montarPrimeirosPassos, PRIMEIROS_PASSOS_DESDE, resumirPrimeirosPassos, type ContagemPrimeirosPassos } from "@/lib/implantacao/primeiros-passos";
 import { completarVazios, sugestaoComEndereco } from "@/lib/cadastros/autofill-cnpj";
 import { conferirEFaturar } from "@/lib/os/painel-conferir";
 import { tudoFaturado } from "@/lib/faturamento/fatura";
@@ -21,6 +21,13 @@ describe("Primeiros passos", () => {
     expect(passos().map((p) => p.id)).toEqual(["empresa", "campo", "orcamento", "agendar", "concluir", "receber"]);
     expect(passos().every((p) => p.titulo.length <= 40)).toBe(true);
     expect(resumirPrimeirosPassos(passos({ dadosEmpresa: true }))).toMatchObject({ feitos: 1, total: 6, proximo: { id: "campo" } });
+  });
+  it("sem nenhum serviço, o passo do orçamento oferece a biblioteca; com serviço, sem permissão ou já com orçamento, não", () => {
+    const orc = (c: Partial<ContagemPrimeirosPassos>, pode = TUDO) => passos(c, pode).find((p) => p.id === "orcamento")!;
+    expect(orc({ temServicos: false }).outro).toEqual({ href: HREF_BIBLIOTECA, rotulo: "Importar serviços" });
+    expect(orc({ temServicos: true }).outro).toBeUndefined();
+    expect(orc({ temServicos: false }, { ...TUDO, acesso: false } as typeof TUDO).outro).toBeUndefined();
+    expect(orc({ temServicos: false, aguardandoAprovacao: { id: "o1" } }).outro).toBeUndefined();
   });
   it("quem trabalha sozinho tem o segundo caminho; com a própria ficha, a OS conclui no app", () => {
     const campo = (c: Partial<ContagemPrimeirosPassos>) => passos(c).find((p) => p.id === "campo")!;

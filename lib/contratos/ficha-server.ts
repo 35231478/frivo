@@ -13,6 +13,7 @@ import { hrefNovoPlanoDoContrato, type PlanoDoContrato } from "@/components/pmoc
 import { locaisDoContrato } from "@/lib/pmoc-do-contrato-server";
 import { locaisSemPlano, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
 import { dataISO, efeitoDoContrato } from "@/lib/pmoc";
+import { locaisFora } from "@/lib/contratos/locais-fora-server";
 
 /** Os relacionamentos que a edição usa (a visualização soma os dela por cima) */
 export const INCLUIR_CONTRATO = {
@@ -50,7 +51,7 @@ interface Quem { permissoes: Permissoes | null | undefined; role?: string; empre
  * (só leitura) não gera mais OS: o aviso pede o plano.
  */
 export async function planosDoContrato(u: Quem, c: { id: string; clienteId: string; status?: string; dataFim?: Date | null; recorrencia: boolean; unidades: { unidadeId: string }[]; recorrenciasLocais: { ativa: boolean }[] }):
-  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null; contratoFim: string | null; contratoStatus: string | null; locaisIds: string[]; publicar: { contratoId: string; clienteId: string; locais: LocalDoContrato[] } | null } | null> {
+  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null; contratoFim: string | null; contratoStatus: string | null; locaisIds: string[]; locaisFora: { id: string; nome: string }[]; publicar: { contratoId: string; clienteId: string; locais: LocalDoContrato[] } | null } | null> {
   const vePmoc = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(u.empresaId, "pmoc"));
   if (!vePmoc) return null;
   const planos = await prisma.pmoc.findMany({
@@ -76,5 +77,7 @@ export async function planosDoContrato(u: Quem, c: { id: string; clienteId: stri
     contratoStatus: c.status ?? null,
     // O plano do local que saiu do contrato continua gerando OS até alguém inativar: ganha o aviso
     locaisIds: c.unidades.map((x) => x.unidadeId),
+    // Os locais com plano ativo que o contrato não cobre: a mesma conferência de Pendências
+    locaisFora: c.unidades.length ? (await locaisFora(u.empresaId, { clienteId: c.clienteId })).find((x) => x.contratoId === c.id)?.locais ?? [] : [],
   };
 }

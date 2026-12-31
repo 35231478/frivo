@@ -53,6 +53,7 @@ import type { ProximaParcela } from "@/lib/contratos/valor-contrato";
 import { EditarContrato } from "@/components/contratos/editar-contrato";
 import type { Acrescimos } from "@/lib/contratos/acrescimos";
 import { AvisoAcrescimo } from "@/components/contratos/aviso-acrescimo";
+import { FaixaLocaisFora } from "@/components/contratos/locais-fora";
 import { FaixaRenovacao, RenovarContrato, type DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
@@ -164,6 +165,8 @@ export interface ContratoVisualizacaoProps {
   cronogramas: PlanoDoCronograma[] | null;
   /** O contrato segue em vigor e os planos já venceram (lib/contratos/locais) */
   visitasParadas?: { locais: number; desde: string } | null;
+  /** Os locais com plano ativo que o contrato não cobre */
+  locaisFora?: { id: string; nome: string }[];
   /** Item 5: o Duplicar (o Novo contrato preenchido com este). null = a pessoa não cria contratos */
   duplicarHref: string | null;
   /** Contrato com órgão público ou Sistema S: quanto o valor subiu por aditivo. null/ausente = particular */
@@ -219,6 +222,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
       <div className="space-y-4">
         {p.renovacao?.situacao && <FaixaRenovacao dados={p.renovacao} />}
         {p.visitasParadas && <FaixaVisitasParadas contratoId={c.id} {...p.visitasParadas} />}
+        {!!p.locaisFora?.length && <FaixaLocaisFora contratoId={c.id} locais={p.locaisFora} />}
 
         <div className="card-padded space-y-8" data-secao="contrato">
           <InformacoesDaVenda {...p} />

@@ -50,6 +50,16 @@ export function ordemDoMotivoOficina(lista: readonly { nome: string; pedeTexto: 
 export const ROTULO_TIPO_MOTIVO: Record<TipoMotivo, string> = { IMPEDIMENTO: "Impedimento", INTERVALO: "Intervalo" };
 /** A espera entre a conclusão e a retomada da OS reaberta (lib/os/reabrir-server): não é hora de serviço */
 export const MOTIVO_REABERTA = "Reabertura da OS";
+/** O que o "Em andamento há" lê das pausas: a aberta (parada agora) e a espera da OS reaberta (a retomada) */
+export const PAUSAS_DO_ANDAMENTO = { where: { OR: [{ fim: null }, { motivo: MOTIVO_REABERTA }] }, select: { motivo: true, fim: true } };
+/**
+ * Quando a OS reaberta foi retomada; null = não foi. O início de verdade fica (é a base das horas), e o "há quanto tempo"
+ * conta daqui. A visita que começou de novo depois da retomada conta do próprio início.
+ */
+export function retomadaDaReabertura(iniciadaEm: Date | null | undefined, pausas: readonly { motivo: string; fim: Date | null }[]): Date | null {
+  const ultima = Math.max(0, ...pausas.map((p) => (p.motivo === MOTIVO_REABERTA && p.fim ? p.fim.getTime() : 0)));
+  return ultima > (iniciadaEm?.getTime() ?? 0) ? new Date(ultima) : null;
+}
 export const OBSERVACAO_MAX = 500;
 export const MOTIVO_MAX = 80;
 

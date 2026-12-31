@@ -34,12 +34,13 @@ export const temCoordenada = (p: Ponto | null | undefined): p is { lat: number; 
 
 const paraCima = (min: number, passo = PASSO_MIN) => Math.ceil(min / passo) * passo;
 
+/** Minutos para uma distância em linha reta, de 15 em 15; até 200 m é o mesmo endereço (ou o vizinho): não há o que deslocar */
+export const minutosPorDistancia = (km: number, kmh = VELOCIDADE_MEDIA_KMH): number => (km < 0.2 ? 0 : paraCima((km / kmh) * 60));
+
 /** Minutos de deslocamento entre dois locais (0 quando falta coordenada de um deles), de 15 em 15 */
 export function minutosDeDeslocamento(de: Ponto | null | undefined, para: Ponto | null | undefined, kmh = VELOCIDADE_MEDIA_KMH): number {
   if (!temCoordenada(de) || !temCoordenada(para)) return 0;
-  const km = haversine(de.lat, de.lng, para.lat, para.lng);
-  if (km < 0.2) return 0; // o mesmo endereço (ou o vizinho): não há o que deslocar
-  return paraCima((km / kmh) * 60);
+  return minutosPorDistancia(haversine(de.lat, de.lng, para.lat, para.lng), kmh);
 }
 
 export interface PedidoDeSugestao {

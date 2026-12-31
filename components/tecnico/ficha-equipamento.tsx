@@ -23,6 +23,8 @@ import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import {
   MSG_QR_GUARDADO, MSG_QR_SEM_SINAL, ROTULO_COLAR_QR, ROTULO_QR_GUARDADO, ROTULO_SEM_QR, msgQrColado, podeColarQr, recusaSemSinal, semQrNoAparelho, urlColarQr,
 } from "@/lib/tecnico/qr-na-ficha";
+import { usePassarEtiqueta } from "@/components/tecnico/etiqueta-inativo";
+import { ativosParaEtiqueta, etiquetaAtual, etiquetaInativaDoQr, perguntaPassar } from "@/lib/tecnico/etiqueta-inativo";
 import { perguntaVincular } from "@/lib/qrcodes/etiqueta-lida";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { linhaDoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
@@ -79,7 +81,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   const ficha = fichas?.[atual.id] ?? null;
   // P-11: o QR colado agora (até o retrato novo chegar, a ficha já mostra o código)
   const [colados, setColados] = useState<Record<string, { codigo: string; tokenPublico: string }>>({});
-  const qrAtual: QrDoEquipamento = colados[atual.id] ?? r?.equipamentosUnidade.find((u) => u.id === atual.id)?.qr ?? (atual.id === e.id && qr ? { codigo: qr } : null);
+  const qrAtual: QrDoEquipamento = colados[atual.id] ?? (r && etiquetaAtual(r, x?.etiquetasPassadas, atual.id)) ?? (atual.id === e.id && qr ? { codigo: qr } : null);
   const linha = linhaDoEquipamento(atual);
   const tecnicos = linhasDadosTecnicos(atual, ficha, qrAtual?.codigo ?? null);
   const externa = blocoUnidadeExterna(atual, conhecidos);
@@ -138,6 +140,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   // O motivo da recusa nasce atrás do rodapé: a tela rola até ele
   const avisoQr = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (erroQr) avisoQr.current?.scrollIntoView?.({ block: "center" }); }, [erroQr]);
+  const passar = usePassarEtiqueta(x?.atividade.id ?? "", registrar);
   const abrirColarQr = () => { setErroQr(null); setLeitorQr(true); };
   // Com sinal, o servidor responde na hora (outro equipamento, cancelada); a etiqueta que não existe pergunta e cria.
   // Sem sinal (ou com sinal fraco, passado o prazo), o aparelho confere o que sabe, pergunta e guarda na fila: se a
@@ -146,6 +149,14 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
     setLeitorQr(false);
     if (!x || !registrar) return;
     const id = atual.id, atividadeId = x.atividade.id;
+    // 31/12: a etiqueta está num cadastro inativo deste local (o cadastro em dobro): passa para este, confirmado
+    const inativa = r && etiquetaInativaDoQr(r, x.etiquetasPassadas, valor);
+    if (inativa && ativosParaEtiqueta(r, inativa).some((q) => q.id === id)) {
+      if (!(await confirmar(perguntaPassar(inativa, atual.titulo, null)))) return;
+      setColandoQr(true); setErroQr(null);
+      try { setErroQr(await passar(inativa, atual, valor, null)); } catch { /* sem espaço no aparelho: o app já avisou */ } finally { setColandoQr(false); }
+      return;
+    }
     const perguntar = () => confirmar(perguntaVincular(atual.titulo));
     const enviar = async (criar: boolean) => {
       const resp = await buscarComPrazo(urlColarQr(id), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ atividadeId, valor, ...(criar && { criar }) }) }, PRAZO_COLAR_MS);

@@ -191,6 +191,8 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
     logo: branding.logo,
     boasVindas: cfg.mensagemBoasVindas || branding.boasVindas || "",
     cor: branding.cor,
+    // 31/12: o cadastro inativado (ex.: estava em dobro) não aparece como se fosse o atual
+    inativo: !equip.ativo,
     equipamento: cfg.mostrarDadosEquipamento
       ? {
           // O NOME do equipamento (sem nome: tipo + marca + capacidade); o modelo só quando não repete o nome

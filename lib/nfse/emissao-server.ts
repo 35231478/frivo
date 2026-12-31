@@ -209,7 +209,7 @@ function nfManual(c: Carga): string | null {
   return c.medicao.nfs.find((nf) => !nossas.has(nf.numero))?.numero ?? null;
 }
 
-async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<TomadorEmissao> {
+async function tomadorDe(c: { medicao: { cliente: Carga["medicao"]["cliente"] }; fiscal: Carga["fiscal"] }, codigoCidade: string | null): Promise<TomadorEmissao> {
   const cl = c.medicao.cliente;
   return {
     id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj ?? "", email: await emailCobranca(cl),
@@ -222,14 +222,19 @@ async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<Tomador
 /** Os números das OS que entraram na medição (para a referência da discriminação) */
 const numerosOs = (c: Carga) => [...new Set(c.medicao.itens.map((i) => i.ordemServico?.chamadoNumero ?? i.ordemServico?.numero).filter(Boolean))] as string[];
 
+const emitenteDe = (fiscal: Carga["fiscal"]) => {
+  const ambiente = ambienteDe(fiscal);
+  return {
+    status: fiscal?.status ?? "NAO_CONFIGURADO", cnpj: fiscal?.emitenteCnpj ?? null, ambiente,
+    emitenteAmbiente: fiscal?.emitenteAmbiente ?? null, certificadoValidoAte: fiscal?.certificadoValidoAte ?? null,
+    tokenDisponivel: ambienteDisponivel(ambiente), producaoLiberada: producaoLiberada(),
+  };
+};
+
 async function preparar(empresaId: string, medicaoId: string) {
   const c = await carregar(empresaId, medicaoId);
   const ambiente = ambienteDe(c.fiscal);
-  const emitente = {
-    status: c.fiscal?.status ?? "NAO_CONFIGURADO", cnpj: c.fiscal?.emitenteCnpj ?? null, ambiente,
-    emitenteAmbiente: c.fiscal?.emitenteAmbiente ?? null, certificadoValidoAte: c.fiscal?.certificadoValidoAte ?? null,
-    tokenDisponivel: ambienteDisponivel(ambiente), producaoLiberada: producaoLiberada(),
-  };
+  const emitente = emitenteDe(c.fiscal);
   // As retenções da fatura (as mesmas da conta a receber): as federais vão para as notas, repartidas pelos itens
   const retencoes = detalharRetencoes({
     ...c.medicao, itens: c.medicao.itens.map((it, k) => ({ ...it, servico: it.servico ? servicoNaIncidencia({ ...it.servico, aliquotaISS: null }, c.municipios[k]) : null })),
@@ -273,6 +278,17 @@ const grupoParaTela = (g: GrupoNota, porItem: NbsPorItem) => ({
 });
 
 /** O que a tela "Emitir NFS-e" mostra: o que falta, as notas que vão sair e o que fica de fora */
+/** O que já se sabe que impede a nota antes de a fatura existir: o emitente e o cadastro do cliente (só leitura) */
+export async function pendenciasAntesDaFatura(empresaId: string, clienteId: string): Promise<{ ambiente: Ambiente; pendencias: Pendencia[] }> {
+  const [cliente, empresa] = await Promise.all([
+    prisma.cliente.findFirstOrThrow({ where: { id: clienteId, empresaId } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { fiscal: true } }),
+  ]);
+  const fiscal = empresa?.fiscal ?? null;
+  const tomador = await tomadorDe({ medicao: { cliente }, fiscal }, await codigoDoTomador(cliente, fiscal));
+  return { ambiente: ambienteDe(fiscal), pendencias: [...pendenciasEmitente(emitenteDe(fiscal)), ...pendenciasTomador(tomador)] };
+}
+
 export async function previaEmissao(empresaId: string, medicaoId: string) {
   const p = await preparar(empresaId, medicaoId);
   const produtos = p.itens.filter((i) => i.tipo === "PRODUTO");

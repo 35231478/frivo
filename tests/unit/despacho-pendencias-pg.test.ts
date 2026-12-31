@@ -77,9 +77,12 @@ describe.skipIf(!URL_PG)("Despacho nas Pendências (PostgreSQL real)", () => {
     return contarSino({ empresaId: "e1", usuarioId: "uA", escopo: escopoDoSino({ permissoes: permissoesTotais(), role: "OPERADOR", restrito: false }), filtroTecnico: {}, agora, painel: true } as never) as Promise<any>;
   };
   const solicitacao = (id: string) => prisma.ordemServico.create({ data: { id, empresaId: "e1", numero: `CH-${id}`, clienteId: "c1", criadoPorId: "uA", origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", descricao: "Aparelho pingando" } });
+  // Cada chamado na sua hora: o Caio não fica com duas visitas no mesmo horário
+  const marcadas = new Map<string, string>();
+  const horaDe = (id: string) => marcadas.get(id) ?? marcadas.set(id, `${String(8 + marcadas.size).padStart(2, "0")}:00`).get(id)!;
   const aceitar = async (id: string, x: Record<string, unknown> = {}) => {
     const { POST } = await import("@/app/api/solicitacoes/[id]/aceitar/route");
-    return POST(pedido(`/api/solicitacoes/${id}/aceitar`, "POST", { dataHora: "2027-01-12T08:00", descricao: "Aparelho pingando", tecnicoId: "t1", ...x }), { params: Promise.resolve({ id }) });
+    return POST(pedido(`/api/solicitacoes/${id}/aceitar`, "POST", { dataHora: `2027-01-12T${horaDe(id)}`, descricao: "Aparelho pingando", tecnicoId: "t1", ...x }), { params: Promise.resolve({ id }) });
   };
   const recusar = async (id: string) => {
     const { DELETE } = await import("@/app/api/ordens/[id]/route");
@@ -163,7 +166,7 @@ describe.skipIf(!URL_PG)("Despacho nas Pendências (PostgreSQL real)", () => {
     expect((await prisma.atividadeOs.findFirst({ where: { ordemServicoId: "dur" } })).duracaoMin).toBe(90);
     const { GET } = await import("@/app/api/calendario/conflitos/route");
     const choque = async () => { const r = await GET(pedido("/api/calendario/conflitos?" + new URLSearchParams({ quando: "2027-02-02T12:15:00.000Z", tecnicos: "t1", duracao: "" }))); return { status: r.status, json: await r.json() }; };
-    expect(await choque()).toEqual({ status: 200, json: { conflitos: ["OS CH-dur às 08:00 (Caio)"] } });
+    expect(await choque()).toEqual({ status: 200, json: { conflitos: ["OS CH-dur às 08:00 (Caio)"], ids: [expect.any(String)] } });
     como(montarPermissoes({ ordens: ["visualizar"] } as never));
     expect((await choque()).status).toBe(403);
   });

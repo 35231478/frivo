@@ -44,6 +44,8 @@ export interface OpcoesDaFila {
   almocoPadrao?: Expediente | null;
   /** Minutos entre dois locais diferentes quando falta coordenada */
   folgaMin?: number;
+  /** Cada visita é uma pergunta à parte ("e se fosse esta pessoa?"): o lugar de uma não ocupa a agenda da outra */
+  cadaUmaSozinha?: boolean;
 }
 
 const duracao = (m: number | null | undefined) => (m && m > 0 ? m : DURACAO_PADRAO_MIN);
@@ -141,7 +143,7 @@ export function enfileirarVisitas(
       else dia = outroDia();
     }
     if (!lugar) lugar = { dia: v.dia, inicioMin: horaPadraoMin, passou: false };
-    for (const t of v.tecnicos) marcar(t, lugar.dia, { ini: lugar.inicioMin, fim: lugar.inicioMin + dur, local, pausa: false });
+    if (!op.cadaUmaSozinha) for (const t of v.tecnicos) marcar(t, lugar.dia, { ini: lugar.inicioMin, fim: lugar.inicioMin + dur, local, pausa: false });
     r.set(v.chave, lugar);
   }
   return r;

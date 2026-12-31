@@ -12,6 +12,8 @@ import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
 import { artQueCobre, artsDosContratos, rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
 import { definirArtDoContrato, ondeArtDoCliente } from "@/lib/arts/art-server";
+import type { ContratoComLocaisFora } from "@/lib/contratos/locais";
+import { localForaDoPlano } from "@/lib/contratos/locais-fora-server";
 
 export class ErroPublicar extends Error {
   constructor(message: string, public status = 400, public campo?: string) { super(message); }
@@ -58,16 +60,16 @@ export async function completarArtPeloContrato(empresaId: string, id: string): P
 }
 
 /** Publica um rascunho como está gravado e gera as OS do cronograma. Já publicado: responde igual, sem repetir nada */
-export async function publicarPlano(session: Session, id: string): Promise<{ osGeradas: number; jaPublicado: boolean; avisos: string[]; artsSemUso: AvisoSemUso[] }> {
+export async function publicarPlano(session: Session, id: string): Promise<{ osGeradas: number; jaPublicado: boolean; avisos: string[]; artsSemUso: AvisoSemUso[]; locaisFora: ContratoComLocaisFora[] }> {
   const empresaId = session.user!.empresaId, usuarioId = session.user!.id;
   const p = await prisma.pmoc.findFirst({
     where: { id, empresaId },
-    select: { ativo: true, status: true, clienteId: true, unidadeId: true, rtNome: true, rtCrea: true, artNumero: true, dataInicio: true, dataExpiracao: true,
+    select: { ativo: true, status: true, clienteId: true, unidadeId: true, contratoId: true, rtNome: true, rtCrea: true, artNumero: true, dataInicio: true, dataExpiracao: true,
       equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } },
   });
   if (!p) throw new ErroPublicar("PMOC não encontrado. Atualize a página.", 404);
   if (!p.ativo) throw new ErroPublicar("PMOC inativo: reative antes de publicar.", 409);
-  if (p.status === "PUBLICADO") return { osGeradas: 0, jaPublicado: true, avisos: [], artsSemUso: [] };
+  if (p.status === "PUBLICADO") return { osGeradas: 0, jaPublicado: true, avisos: [], artsSemUso: [], locaisFora: [] };
   const faltam = pendenciasPublicacao(p, contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId));
   if (faltam.length) throw new ErroPublicar(`Falta: ${faltam.join(", ")}.`, 422);
   const vigencia = { dataInicio: p.dataInicio, dataExpiracao: p.dataExpiracao };
@@ -79,5 +81,7 @@ export async function publicarPlano(session: Session, id: string): Promise<{ osG
   const gerado = await gerarAoSalvar(id, atorDoCronograma(session));
   const avisos = await outrosPlanosNoLocal(empresaId, id, p.unidadeId, vigencia);
   if (avisos.length && mudou) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Publicado com outro plano vigente no mesmo local", detalhes: avisos.join(" ") });
-  return { osGeradas: gerado?.criadas.length ?? 0, jaPublicado: !mudou, avisos, artsSemUso: await avisosAoPublicar(empresaId, id) };
+  // Local fora do contrato: publica do mesmo jeito, avisa e oferece incluir
+  const [artsSemUso, locaisFora] = await Promise.all([avisosAoPublicar(empresaId, id), localForaDoPlano(empresaId, p)]);
+  return { osGeradas: gerado?.criadas.length ?? 0, jaPublicado: !mudou, avisos, artsSemUso, locaisFora };
 }
