@@ -180,7 +180,12 @@ describe("tela: Importar receitas e despesas", () => {
     expect(JSON.parse(String(enviados[2].body)).erros.map((e: any) => e.linha)).toEqual([2, 3, 4]);
     await digitar($("[data-campo=conta]") as HTMLSelectElement, "cb2");
     expect(enviados[3].body.get("conta")).toBe("cb2");
+    // O "Importar" surge no lugar do "Continuar": o clique repetido não grava antes de a pessoa ver a conferência
+    await clicar($("[data-acao=confirmar-importacao]")); await clicar($("[data-acao=confirmar-importacao]"));
+    expect([enviados.length, etapa()]).toEqual([4, "conferencia"]);
+    const depois = Date.now() + 1500, relogio = vi.spyOn(Date, "now").mockImplementation(() => depois);
     await clicar($("[data-acao=confirmar-importacao]"));
+    relogio.mockRestore();
     expect(enviados.filter((e) => e.body instanceof FormData).map((e) => [e.url, e.body.get("etapa")])).toEqual([["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "confirmar"]]);
     expect(enviados[4].body.get("conta")).toBe("cb2");
     expect(txt($("[data-resumo-final]"))).toBe("1 receita e 1 despesa lançadas, 1 já baixada.");

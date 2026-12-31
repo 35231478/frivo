@@ -96,5 +96,9 @@ Decidida como recomendado: as iguais entram com aviso, e no reenvio entra só a 
 - **Limite:** a conferência é por arquivo. Se as duas iguais vierem em arquivos separados, a segunda fica de fora como já
   lançada. Para lançar, basta um código de referência na linha.
 
+**Achado na conferência: o clique repetido pulava a conferência.** "Importar" aparece no lugar do "Continuar". Clicar
+mais de uma vez em "Continuar" gravava a planilha sem mostrar os avisos. Agora o clique que sobra não importa: é preciso
+ficar 1 segundo sem clicar.
+
 Prova: `tests/unit/contas-iguais-pg.test.ts` (PostgreSQL), `tests/unit/contas-iguais.test.ts` e o ensaio completo em
 `tests/unit/primeira-importacao-pg.test.ts`. Prints em `docs/varredura/prints/contas-iguais/`.
