@@ -73,6 +73,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   colaboradores: "Colaboradores",
   admissoes: "Admissões",
   "documentacao-equipe": "Documentação da equipe",
+  "documentos-em-lote": "Documentos em lote",
   equipes: "Equipes",
   "app-colaborador": "App do colaborador",
   metricas: "Métricas do app",

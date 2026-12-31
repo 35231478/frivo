@@ -20,7 +20,7 @@ import type { Session } from "next-auth";
 import { HandCoins, AlertTriangle, Stamp, ArrowLeftRight,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
-  Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
+  Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FileSignature, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Boxes, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, Trophy, UserPlus, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck, FileInput, FolderArchive, Inbox,
@@ -188,6 +188,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/equipes", icone: Users, label: "Equipes" },
           // Admissão digital: dado sensível de pessoa, permissão própria (não é "ver equipes")
           { href: "/admissoes", icone: UserPlus, label: "Admissões", modulo: "admissao", acao: "gerenciar", somenteAcao: true },
+          // Um modelo para vários colaboradores assinarem, com a lista de quem falta
+          { href: "/documentos-em-lote", icone: FileSignature, label: "Documentos em lote", modulo: "documentos", acao: "criar", somenteAcao: true },
           // Documentos dos colaboradores saindo para o cliente: permissão própria ("Documentos › Enviar ao cliente")
           { href: "/documentacao-equipe", icone: FolderOutput, label: "Documentação da equipe", modulo: "documentos", acao: "enviar", somenteAcao: true },
           // Quem aprova as despesas de campo sem ver o financeiro; os demais as abrem em Contas a pagar

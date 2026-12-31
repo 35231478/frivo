@@ -20,6 +20,7 @@ const TIPOS: [string, RegExp][] = [
   ["Contador", /^(PACOTE|NFE)_CONTADOR/],
   ["Relatório", /^RELATORIO_AGENDADO/],
   ["Documentação", /^DOCUMENTACAO_/],
+  ["Documento do colaborador", /^DOCUMENTO_/],
 ];
 
 /** Do que o modelo trata: a coluna Tipo da lista */

@@ -258,7 +258,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     descricao: "Ficha de EPI, termos, advertências e os modelos da empresa.",
     aoDesligar: "O que já foi assinado continua nos anexos da ficha do colaborador; gerar documento novo para.",
     // "/api/termo-templates" NÃO é daqui: são os termos de referência da proposta (Orçamentos).
-    rotas: ["/api/documentos-gerados", "/configuracoes/modelos-documento", "/api/cadastros/modelos-documento"],
+    rotas: ["/documentos-em-lote", "/api/documentos-em-lote", "/api/documentos-gerados", "/configuracoes/modelos-documento", "/api/cadastros/modelos-documento"],
     permissoes: [["documentos", "criar"], ["documentos", "gerenciar"], ["documentos", "disciplinar"]],
   },
   {

@@ -451,6 +451,7 @@ const ROTA_MODULO: Record<string, string> = {
   colaboradores: "equipes",
   admissoes: "admissao",            // sem "visualizar": entra quem tem alguma ação (podeEntrarNoModulo)
   "documentacao-equipe": "documentos", // idem; a página exige "Documentos › Enviar ao cliente"
+  "documentos-em-lote": "documentos", // idem; a página exige "Documentos › Gerar"
   desempenho: "desempenho",
   veiculos: "veiculos",
   estoque: "estoque",
