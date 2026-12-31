@@ -11,7 +11,7 @@ import { paraLocalBR } from "@/lib/fuso";
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = ""; });
 
 it("novo serviço vindo da busca: o nome já está pronto e o foco vai para o valor; sem nome, ou editando, o nome", () => {
-  expect(campoDoFoco(SERVICO.campos, { nome: "Limpeza de split", unidade: "un" })).toBe("valorPadrao");
+  expect(campoDoFoco(SERVICO.campos, { nome: "Limpeza de split" })).toBe("valorPadrao");
   expect(campoDoFoco(SERVICO.campos, {})).toBe("nome");
   expect(campoDoFoco(SERVICO.campos, { nome: "Limpeza de split" }, "editar")).toBe("nome");
 });

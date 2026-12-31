@@ -67,6 +67,8 @@ export interface CampoRapido {
   /** Colunas no grid de 6 (celular sempre ocupa a linha toda). */
   colunas?: 2 | 3 | 4 | 6;
   maxLength?: number;
+  /** Vazio, vale o padrão que o placeholder mostra (Unidade: un): o foco passa direto para o próximo */
+  temPadrao?: boolean;
   inputMode?: "text" | "numeric" | "decimal" | "tel" | "email";
   /** Nº de série de equipamento: avisa (sem bloquear) se já existe outro com a mesma etiqueta. */
   avisoSerie?: boolean;
@@ -579,7 +581,7 @@ export function CadastroRapidoModal(props: {
 export function campoDoFoco(campos: CampoRapido[], iniciais: Record<string, string>, modo: "criar" | "editar" = "criar"): string | undefined {
   const visiveis = campos.filter((c) => c.visivel?.(iniciais) !== false);
   const vazio = (c: CampoRapido) => !(iniciais[c.nome] ?? "").trim();
-  const digitavel = (c: CampoRapido) => !c.tipo || c.tipo === "texto" || c.tipo === "cep";
+  const digitavel = (c: CampoRapido) => !c.temPadrao && (!c.tipo || c.tipo === "texto" || c.tipo === "cep");
   const primeiro = visiveis[0]?.nome;
   if (modo === "editar" || !visiveis[0] || vazio(visiveis[0])) return primeiro;
   return (visiveis.find((c) => c.obrigatorio && vazio(c) && digitavel(c)) ?? visiveis.find((c) => vazio(c) && digitavel(c)))?.nome ?? primeiro;
