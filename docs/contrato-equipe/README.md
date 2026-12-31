@@ -13,6 +13,20 @@ A ordem é: o item do cronograma, depois o plano, depois o contrato. O campo em 
 
 Banco: `prisma/sql/2027-07-22_contrato_equipe_preventiva.sql` (só colunas e índices novos), antes do deploy.
 
+## Os contratos de cada equipe
+
+Tela Equipes, sem menu novo. As colunas Contratos e Visitas no mês aparecem para quem vê contratos e todas as OS.
+
+- **Gaveta da equipe:** abas Dados e Contratos, com o total no fim. A linha "Sem equipe: N contratos" abre a mesma gaveta.
+- **Adicionar contratos:** a busca mostra a equipe atual, e vários vão de uma vez.
+- **Passar para outra equipe:** a caixa "Levar também as N OS futuras" vem marcada. Só muda a OS não iniciada que ainda está com a equipe anterior; a escolha feita na OS fica, e o veículo acompanha. Sem a contagem, a tela não deixa passar.
+- **Inativar equipe com contratos** pede antes para qual equipe eles vão, no botão, no formulário e em massa.
+- **Só contrato ativo conta** (Ativo e Em renovação). Suspenso e encerrado ficam de fora.
+- **Lista de Contratos:** coluna e filtro Equipe.
+- **Permissões:** Equipes › Gerenciar e Contratos › Editar para passar; OS › Editar para levar as OS futuras.
+
+Contratos que já existem: `prisma/sql/diagnostico/contratos-e-equipe-dos-planos.sql` lista cada um com a equipe dos planos dele. Só leitura, para aprovação; nada é preenchido.
+
 ## Telas
 
 Dados de demonstração, em 1440 e 390: `prints/`.
@@ -25,3 +39,11 @@ Dados de demonstração, em 1440 e 390: `prints/`.
 | Nova OS | [abrir](prints/nova-os-1440.webp) | [abrir](prints/nova-os-390.webp) |
 | Aceite da solicitação | [abrir](prints/aceite-1440.webp) | [abrir](prints/aceite-390.webp) |
 | Tipo de OS | [abrir](prints/tipo-de-os-1440.webp) | [abrir](prints/tipo-de-os-390.webp) |
+| Lista de Equipes | [abrir](prints/equipes-lista-1440.webp) | [abrir](prints/equipes-lista-390.webp) |
+| Equipe, aba Dados | [abrir](prints/equipe-dados-1440.webp) | [abrir](prints/equipe-dados-390.webp) |
+| Equipe, aba Contratos | [abrir](prints/equipe-contratos-1440.webp) | [abrir](prints/equipe-contratos-390.webp) |
+| Passar para outra equipe | [abrir](prints/equipe-passar-1440.webp) | [abrir](prints/equipe-passar-390.webp) |
+| Adicionar contratos | [abrir](prints/equipe-adicionar-1440.webp) | [abrir](prints/equipe-adicionar-390.webp) |
+| Contratos sem equipe | [abrir](prints/sem-equipe-1440.webp) | [abrir](prints/sem-equipe-390.webp) |
+| Inativar equipe | [abrir](prints/inativar-equipe-1440.webp) | [abrir](prints/inativar-equipe-390.webp) |
+| Lista de Contratos | [abrir](prints/contratos-lista-1440.webp) | [abrir](prints/contratos-lista-390.webp) |
