@@ -32,6 +32,9 @@ describe("Primeiros passos", () => {
   it("quem trabalha sozinho tem o segundo caminho; com a própria ficha, a OS conclui no app", () => {
     const campo = (c: Partial<ContagemPrimeirosPassos>) => passos(c).find((p) => p.id === "campo")!;
     expect(campo({}).outro?.href).toBe(HREF_EU_ATENDO);
+    expect(campo({}).outro?.destaque).toBe(true);
+    // Técnico já cadastrado: o destaque passa para o convite
+    expect(campo({ semConvite: { id: "t1" } }).outro?.destaque).toBe(false);
     expect(campo({ euAtendo: true }).outro).toBeUndefined();
     expect(passos({ euAtendo: true }).find((p) => p.id === "concluir")!.href).toBe("/tecnico");
   });
@@ -60,6 +63,10 @@ describe("Primeiros passos", () => {
     const receber = (c: Partial<ContagemPrimeirosPassos>) => passos(c).find((p) => p.id === "receber")!;
     expect(receber({ osConcluida: true, osACobrar: { id: "s1" } })).toMatchObject({ href: "/ordens/s1?aba=cobranca", botao: "Cobrar a OS" });
     expect(receber({ osConcluida: true }).botao).toBe("Contas a receber");
+    // A aprovação do orçamento já criou a fatura: vai direto nela, para quem abre faturas
+    const comFatura = { osConcluida: true, osACobrar: { id: "s1" }, faturaAReceber: { id: "f1" } };
+    expect(receber(comFatura)).toMatchObject({ href: "/financeiro/faturas/f1", botao: "Abrir a fatura" });
+    expect(passos(comFatura, { ...TUDO, faturas: false } as typeof TUDO).find((p) => p.id === "receber")!.botao).toBe("Cobrar a OS");
   });
   it("sem a permissão, o item não aparece; tudo feito, o cartão some", () => {
     expect(passos({}, { ...TUDO, financeiro: false }).map((p) => p.id)).not.toContain("receber");
