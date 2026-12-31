@@ -77,7 +77,7 @@ export default [{
       await t.temTexto(/é a categoria padrão de .+desvincule/, "[data-aviso-padrao]"); await t.clicar("[data-abrir-padrao]"); await t.pronta(400); t.igual(await t.janela(), "Configurar categorias financeiras padrão", "gaveta");
     } },
     273: { confere: "Campos Descrição e Aparecer dentro da categoria, com ⓘ", faz: async (t) => {
-      await abrirGrupo(t, "Receitas da conferência"); await categoria(t, "Serviços da conferência").locator("[data-editar]").click(); t.igual(await t.janela(), "Editar categoria de receita", "gaveta");
+      await abrirGrupo(t, "Receitas da conferência"); await categoria(t, "Serviços da conferência").locator("[data-editar]").click(); await gaveta(t).first().waitFor({ timeout: 5000 }); await t.pronta(300); t.igual(await t.janela(), "Editar categoria de receita", "gaveta");
       t.igual(await rotulos(t), ["Descrição", "Aparecer dentro da categoria"], "campos"); t.certo(await t.ha(gaveta(t).locator("button[aria-label='Ajuda: Aparecer dentro da categoria']")), "falta o ⓘ");
     } },
     274: { confere: "A escolha do grupo é uma lista com campo de busca dentro", faz: async (t) => {

@@ -165,7 +165,7 @@ export default [{
       const amais = [...new Set(sem)].filter((x) => x !== "pedido recorrente" && x !== "nota sem pedido");
       t.certo(!amais.length, `sem o ícone: ${amais.join(", ")}`);
     } },
-    633: { confere: "Menu Ações com Editar, Clonar e Excluir em toda compra", faz: async (t) => {
+    633: { confere: "Menu Ações com Editar, Clonar e Excluir em toda compra", aberta: "pronta para a compra com nota (#2405); a cancelada ganha Editar no PR #2408, falta entrar na master", faz: async (t) => {
       const falta = [];
       for (const [qual, texto] of [["pedido", "423,00"], ["compra", "123,50"], ["recorrente", "Válvulas do mês"], ["compra com nota", "9102"], ["cancelada", "Cancelada"]]) {
         const m = await t.menu(acoes(t, texto)); await t.esc();

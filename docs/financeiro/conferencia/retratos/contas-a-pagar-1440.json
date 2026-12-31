@@ -128,7 +128,8 @@
    "Emitir recibo",
    "Estornar pagamento",
    "Repetir lançamento",
-   "Cancelar lançamento"
+   "Cancelar lançamento",
+   "Excluir lançamento parcelado"
   ]
  },
  "cliques": {
