@@ -135,3 +135,18 @@ describe("o campo: digitar, setas e Enter", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe("campo que já está com o foco (primeira hora)", () => {
+  it("o foco da tela recém-aberta não abre a lista; o clique nele abre", async () => {
+    const div = document.body.appendChild(document.createElement("div"));
+    const r = createRoot(div);
+    await act(async () => { r.render(createElement(ClienteCombobox, { value: "", onChange: vi.fn() })); });
+    const campo = div.querySelector<HTMLInputElement>("input[role=combobox]")!;
+    campo.setAttribute("data-foco-inicial", "");
+    await act(async () => { campo.focus(); });
+    expect(campo.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => { campo.click(); });
+    expect(campo.getAttribute("aria-expanded")).toBe("true");
+    await act(async () => { r.unmount(); }); div.remove();
+  });
+});
