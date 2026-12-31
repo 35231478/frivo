@@ -12,6 +12,7 @@ import { chaveNome, normalizar, numero, opcao, texto, type Analise, type Context
 import { AJUDA_CONTRATO_RECEITA, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, OPCOES_FORMA_RECEITA } from "@/lib/importacao/receitas";
 import { tipoDoFornecedor } from "@/lib/importacao/despesas";
 import { APELIDOS_VALOR_ORIGINAL, COLUNAS_PARCELA_ANTERIOR, lerParcela, PARCELA_CANCELADA } from "@/lib/importacao/parcela-anterior";
+import { msgLinhaIgual, type BaixaSemSaldo } from "@/lib/importacao/ja-lancada";
 import { LOTE_LANCAMENTOS } from "@/lib/importacao/lotes-regras";
 
 /** O lote e as rotas da planilha única */
@@ -51,7 +52,7 @@ export const COLUNAS_LANCAMENTOS: DefImportacao["colunas"] = [
   { chave: "valor", titulo: "valor", tipo: "valor", obrig: true, ajuda: "Em reais, com até duas casas. Entrada: 1.250,00. Saída, com o sinal de menos: -154,00", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_bruto", "valor_da_receita", "valor_da_despesa", ...APELIDOS_VALOR_ORIGINAL] },
   { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome da categoria. A que não existir pode ser criada antes de importar", exemplo: "Receitas de Serviços", apelidos: ["categoria_financeira", "plano_de_contas", "categoria_1"] },
   { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição do lançamento (até ${MAX_DESCRICAO_RECEITA} caracteres)`, exemplo: "Manutenção preventiva de janeiro", apelidos: ["historico", "descricao_da_receita", "descricao_da_despesa"] },
-  { chave: "cliente_ou_fornecedor", titulo: "cliente_ou_fornecedor", ajuda: "Nome do cliente (receita) ou do fornecedor (despesa). Na despesa é opcional", exemplo: "Clínica Modelo", apelidos: ["cliente_fornecedor", "cliente", "nome_do_cliente", "fornecedor", "nome_do_fornecedor", "favorecido"] },
+  { chave: "cliente_ou_fornecedor", titulo: "cliente_ou_fornecedor", ajuda: "Nome do cliente (receita) ou do fornecedor (despesa). Na despesa é opcional", exemplo: "Clínica Modelo", apelidos: ["cliente_fornecedor", "nome_do_cliente_ou_fornecedor", "nome_do_cliente_fornecedor", "cliente", "nome_do_cliente", "fornecedor", "nome_do_fornecedor", "favorecido"] },
   { chave: "cnpj_cpf", titulo: "cnpj_cpf", ajuda: "CNPJ ou CPF do cliente ou do fornecedor. Com ele, o nome não precisa ser igual ao do cadastro", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cnpj_fornecedor", "fornecedor_cnpj", "cpf_cnpj_cliente", "documento_cliente", "cnpj_cpf_cliente_fornecedor"] },
   { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome do centro de custo (opcional). O que não existir pode ser criado antes de importar", exemplo: "", apelidos: ["centro_custo", "centro", "centro_de_custo_1"] },
   { chave: "conta_financeira", titulo: "conta_financeira", ajuda: "Opcional: vazia, vale a conta escolhida na tela para a planilha inteira", exemplo: "", apelidos: ["conta", "conta_bancaria", "banco", "conta_de_recebimento", "conta_recebimento", "conta_de_pagamento", "conta_pagamento"] },
@@ -270,7 +271,11 @@ export function defLancamentos(leitura: Leitura, ctx: ContextosLancamentos, cont
     colunas: COLUNAS_LANCAMENTOS, colunasLidas: COLUNAS_PARCELA_ANTERIOR,
     exportar: () => ({}),
     // Uma conta por contrato e mês: a mesma conferência da planilha de receitas
-    conferirPlanilha: IMPORTACOES.receitas.conferirPlanilha,
+    conferirPlanilha: IMPORTACOES.receitas.conferirPlanilha, msgRepetida: msgLinhaIgual,
+    // Cada lado compara com as contas dele
+    avisarPlanilha: (linhas, todas) => new Map([
+      ...(receitas ? IMPORTACOES.receitas.avisarPlanilha!(linhas, todas, receitas) : []), ...(despesas ? IMPORTACOES.despesas.avisarPlanilha!(linhas, todas, despesas) : []),
+    ]),
     validar(v) {
       const tipo = tipoDaLinha(v.valor, leitura);
       const c = tipo === "RECEITA" ? receitas : despesas;
@@ -279,7 +284,7 @@ export function defLancamentos(leitura: Leitura, ctx: ContextosLancamentos, cont
       const parcela = lerParcela(v, v.data_da_baixa, "data_da_baixa");
       if (parcela.cancelada) return { ok: false, rotulo: [texto(v.descricao), pessoa.nome].filter(Boolean).join(" — "), erros: [PARCELA_CANCELADA], fora: true };
       const comum = { descricao: v.descricao, valor: v.valor, vencimento: v.vencimento, data_de_competencia: v.data_de_competencia, categoria: v.categoria,
-        valor_em_aberto: v.valor_em_aberto, ultimo_pagamento: v.ultimo_pagamento, centro_de_custo: v.centro_de_custo, forma_de_pagamento: v.forma_de_pagamento, codigo_de_referencia: v.codigo_de_referencia, observacao: v.observacao };
+        valor_em_aberto: v.valor_em_aberto, ultimo_pagamento: v.ultimo_pagamento, situacao: v.situacao, centro_de_custo: v.centro_de_custo, forma_de_pagamento: v.forma_de_pagamento, codigo_de_referencia: v.codigo_de_referencia, observacao: v.observacao };
       const erros: string[] = [];
       let r;
       if (tipo === "RECEITA") {
@@ -338,6 +343,8 @@ export interface PreviaLancamentos {
   /** Por que não dá para criar daqui (vazio = dá) */
   semCriar: SemCriar;
   contas: { id: string; nome: string; padrao: boolean }[];
+  /** As contas sem saldo inicial em que a planilha dá baixa: nelas, a conta antiga muda o saldo */
+  semSaldo: BaixaSemSaldo[];
   /** Alguma linha usa a conta escolhida na tela */
   precisaDeConta: boolean;
 }
