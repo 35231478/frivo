@@ -38,7 +38,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   // Lote 8: a OS de garantia não gera cobrança, nem a de contrato (lib/garantia/regras)
   if (os.emGarantia) return NextResponse.json({ erro: MSG_OS_GARANTIA_NAO_COBRA }, { status: 409 });
   if (os.status !== "CONCLUIDA") {
-    return NextResponse.json({ erro: "Só uma OS CONCLUÍDA pode ser faturada. Conclua a OS antes de gerar a medição." }, { status: 400 });
+    return NextResponse.json({ erro: "Só a OS concluída pode ser faturada. Conclua a OS antes." }, { status: 400 });
   }
 
   const existente = await osJaFaturada(id);
@@ -46,7 +46,7 @@ export async function POST(_: NextRequest, { params }: Params) {
     return NextResponse.json({ id: existente.id, jaExistia: true });
   }
   // E4.3 — Portões 2/3: material 100% prestado contas (consumo informado e sobra devolvida) quando a empresa exige
-  const portao = await respostaPortaoPrestacao(empresaId, id, "gerar a medição");
+  const portao = await respostaPortaoPrestacao(empresaId, id, "faturar");
   if (portao) return portao;
   // Ficha da OS, parte 5: com "Faturar espera a conferência", a OS a conferir não fatura (lib/os/conferencia)
   const aConferir = await respostaPortaoConferencia(empresaId, session.user!, id);

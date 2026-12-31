@@ -109,6 +109,8 @@ describe.skipIf(!URL_PG)("Anexos da conta a pagar (PostgreSQL real)", () => {
     expect(linha.chaveArquivo).toMatch(/^e1\/conta-pagar-anexo\/\d{4}\/\d{2}\/[0-9a-f]{32}\.pdf$/);
     expect(linha.sha256).toBe(sha256Hex(PDF));
     expect(m.arquivos.size).toBe(1);
+    // A linha do tempo da despesa conta o anexo, como a da receita
+    expect(await prisma.contaPagarEvento.findMany({ where: { contaPagarId: cp1, tipo: "ANEXO_ADICIONADO" }, select: { detalhe: true } })).toEqual([{ detalhe: "nota-8871.pdf" }]);
 
     const lista = await rotaLista("GET", cp1);
     expect(lista.json.map((a: any) => a.nome)).toEqual(["nota-8871.pdf"]);
@@ -156,6 +158,7 @@ describe.skipIf(!URL_PG)("Anexos da conta a pagar (PostgreSQL real)", () => {
     expect((await rotaItem("DELETE", cp1, aPdf)).status).toBe(200);
     expect(await prisma.contaPagarAnexo.count({ where: { id: aPdf } })).toBe(0);
     expect((await rotaItem("DELETE", cp1, aPdf)).status).toBe(404);
+    expect(await prisma.contaPagarEvento.findMany({ where: { contaPagarId: cp1, tipo: "ANEXO_REMOVIDO" }, select: { detalhe: true } })).toEqual([{ detalhe: "nota-8871.pdf" }]);
   });
 
   it("parcelado: o anexo do lançamento aparece no detalhe da parcela, marcado como do lançamento", async () => {

@@ -268,12 +268,68 @@ describe.skipIf(!URL_PG)("Itaú de ponta a ponta com o banco simulado (PostgreSQ
     const emissao = c.find((x) => x.url === "pix-pj.api.itau.com/recebimentos-pix/v1/boletos-pix")!;
     expect(emissao.o.body.data).toMatchObject({ etapa_processo_boleto: "efetivacao", dados_qrcode: { chave: "11222333000181" }, dado_boleto: { descricao_instrumento_cobranca: "boleto_pix", pagador: {
       pessoa: { nome_pessoa: "Muller e Filhos Matriz Loja" }, endereco: { nome_logradouro: "Quadra 12-13 Lote 4 fundos, SN", nome_bairro: "Setor Sul", nome_cidade: "Goiânia" } } } });
-    const aviso = c.find((x) => x.url === "boletos.cloud.itau.com.br/boletos/v3/notificacoes_boletos")!;
-    expect([Object.keys(aviso.o.body), Array.isArray(aviso.o.body.data), aviso.o.body.data.id_beneficiario]).toEqual([["data"], false, "150000572639"]);
+    // O aviso já está cadastrado desde a ligação: consultado, e nada é cadastrado em dobro
+    expect(c.filter((x) => x.url === "boletos.cloud.itau.com.br/boletos/v3/notificacoes_boletos").map((x) => x.o.method ?? "GET")).toEqual(["GET", "GET"]);
+    expect(simulado.avisosSimulados("150000572639").map((a) => a.tipo)).toEqual(["BAIXA_EFETIVA", "BAIXA_OPERACIONAL"]);
     // Um client_id só em todos os pedidos de acesso
     expect([...new Set(c.filter((x) => x.url.endsWith("/oauth/token")).map((x) => x.o.form.client_id))]).toEqual(["cid-sim"]);
     expect(c.some((x) => /secure\.api\.itau$|boletos_pix/.test(x.url))).toBe(false);
     espia.mockRestore();
+  });
+
+  it("aviso de pagamento: vai como lista; como objeto só se o banco recusar o formato; só o que falta; sem o segredo do que está lá, avisa", async () => {
+    const simulado = await import("@/lib/bancos/itau-simulado");
+    const { descriptografar } = await import("@/lib/crypto");
+    const espia = vi.spyOn(simulado, "respostaItauSimulada");
+    const la = () => simulado.avisosSimulados("150000572639");
+    const chave = { empresaId_banco: { empresaId: "e1", banco: "ITAU" } };
+    const segredo = descriptografar((await integ()).webhookSecret);
+    const salvar = async () => {
+      await prisma.integracaoBancaria.update({ where: chave, data: { webhookRegistradoEm: null } });
+      espia.mockClear();
+      const r = (await chamar("integracoes/bancos/[banco]", "PUT", { banco: "itau" }, { carteira: "109" })).json;
+      return { r, envios: espia.mock.calls.filter(([, rota, o]) => rota === "/boletos/v3/notificacoes_boletos" && o.method === "POST").map(([, , o]) => (o.body as any).data) };
+    };
+    la().length = 0;
+    let s = await salvar();
+    expect([s.r.avisoRegistrado, s.envios.map(Array.isArray), Object.keys(s.envios[0][0])]).toEqual([true, [true],
+      ["id_beneficiario", "webhook_url", "webhook_client_id", "webhook_client_secret", "webhook_oauth_url", "valor_minimo", "tipos_notificacoes"]]);
+    // Já está lá: fica como registrado, sem outro cadastro
+    s = await salvar();
+    expect([s.r.avisoRegistrado, s.envios, la().length, !!(await integ()).webhookRegistradoEm]).toEqual([true, [], 2, true]);
+    // Só a efetiva está lá: cadastra a que falta, com o mesmo segredo
+    la().pop();
+    s = await salvar();
+    expect([s.envios[0][0].tipos_notificacoes, new Set(la().map((a) => a.segredo))]).toEqual([["BAIXA_OPERACIONAL"], new Set([segredo])]);
+    // O banco recusa a lista: uma vez como objeto
+    la().length = 0;
+    simulado.avisoSoEmObjetoSimulado(true);
+    s = await salvar();
+    expect([s.r.avisoRegistrado, s.envios.map(Array.isArray), la().length]).toEqual([true, [true, false], 2]);
+    simulado.avisoSoEmObjetoSimulado(false);
+    // Está lá, mas de um cadastro que o Frivo não conhece
+    const cifrado = (await integ()).webhookSecret;
+    await prisma.integracaoBancaria.update({ where: chave, data: { webhookSecret: null } });
+    s = await salvar();
+    expect([s.r.avisoRegistrado, s.r.avisoPendente, s.envios]).toEqual([false, "já existe lá um aviso de um cadastro anterior. Peça ao gerente para excluir e salve de novo", []]);
+    await prisma.integracaoBancaria.update({ where: chave, data: { webhookSecret: cifrado } });
+    expect((await salvar()).r.avisoRegistrado).toBe(true);
+    espia.mockRestore();
+  });
+
+  it("Pix do boleto: o txid da emissão fica guardado; pago pelo QR, sem aviso nenhum, a conferência diária dá uma baixa só", async () => {
+    const { pagarBoletoSimulado } = await import("@/lib/bancos/itau-simulado");
+    const { conferirBoletosEmAberto } = await import("@/lib/financeiro/boleto-conferir-server");
+    const id = await novaConta({ contaBancariaId: "kItau" });
+    expect((await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: em(10) })).status).toBe(201);
+    const c = await conta(id);
+    expect([c.boletoPixCopiaECola.includes(c.boletoTxid), c.boletoTxid.length <= 35]).toEqual([true, true]);
+    expect(await pagarBoletoSimulado(c.boletoId, { pix: true })).toEqual({ ok: true, avisado: false });
+    expect((await conta(id)).status).toBe("A_RECEBER");
+    await conferirBoletosEmAberto("e1");
+    await conferirBoletosEmAberto("e1");
+    const p = await conta(id);
+    expect([p.status, p.boletoStatus, p.recebimentos.length, p.recebimentos[0].contaBancariaId]).toEqual(["RECEBIDO", "PAGO", 1, "kItau"]);
   });
 
   it("202 (em andamento): a consulta acha e o boleto sai completo, com um número só", async () => {

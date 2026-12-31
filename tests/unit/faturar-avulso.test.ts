@@ -14,17 +14,17 @@ import { discriminacaoPadrao } from "@/lib/nfse/nota";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 
 describe("rótulos (D1: o número interno MED não muda; na tela vira \"Fatura\")", () => {
-  it("avulsa → \"Fatura 2026-0012\" / \"Fatura nº 2026-0012\"; comum também \"Fatura\" na tela; a nota segue \"Medição MED-…\"", () => {
+  it("avulsa → \"Fatura 2026-0012\" / \"Fatura nº 2026-0012\"; a do contrato também, na tela e na nota", () => {
     expect(numeroFatura("MED-2026-0012")).toBe("2026-0012");
     expect(numeroFatura("2026-0012")).toBe("2026-0012");
     expect(rotuloMedicao({ numero: "MED-2026-0012", avulsa: true })).toBe("Fatura 2026-0012");
     expect(rotuloMedicao({ numero: "MED-2026-0012", avulsa: false })).toBe("Fatura 2026-0012");
     expect(rotuloMedicao({ numero: "MED-2026-0012" })).toBe("Fatura 2026-0012");
-    // o documento impresso do boletim continua "Medição"
-    expect(rotuloDocumentoMedicao({ numero: "MED-2026-0012", avulsa: false })).toBe("Medição MED-2026-0012");
+    // o documento impresso também é "Fatura" (30/12/2026)
+    expect(rotuloDocumentoMedicao({ numero: "MED-2026-0012", avulsa: false })).toBe("Fatura 2026-0012");
     expect(rotuloDocumentoMedicao({ numero: "MED-2026-0012", avulsa: true })).toBe("Fatura 2026-0012");
     expect(referenciaNota({ numero: "MED-2026-0012", avulsa: true })).toBe("Fatura nº 2026-0012");
-    expect(referenciaNota({ numero: "MED-2026-0012", avulsa: null })).toBe("Medição MED-2026-0012");
+    expect(referenciaNota({ numero: "MED-2026-0012", avulsa: null })).toBe("Fatura nº 2026-0012");
   });
   it("status: a avulsa liberada (PC_RECEBIDO) aparece \"A emitir\"; o resto como sempre", () => {
     expect(rotuloStatusMedicao({ status: "PC_RECEBIDO", avulsa: true }, LABELS_STATUS_MEDICAO)).toBe("A emitir");
@@ -36,7 +36,7 @@ describe("rótulos (D1: o número interno MED não muda; na tela vira \"Fatura\"
     const g = { itens: [{ item: { descricao: "Manutenção", quantidade: 1, valorTotal: 900, servico: null } }] } as any;
     expect(discriminacaoPadrao(g, { medicaoNumero: "MED-2026-0012", referencia: referenciaNota({ numero: "MED-2026-0012", avulsa: true }) }))
       .toBe("Manutenção — R$ 900,00 | Ref.: Fatura nº 2026-0012");
-    expect(discriminacaoPadrao(g, { medicaoNumero: "MED-2026-0012" })).toBe("Manutenção — R$ 900,00 | Ref.: Medição MED-2026-0012");
+    expect(discriminacaoPadrao(g, { medicaoNumero: "MED-2026-0012" })).toBe("Manutenção — R$ 900,00 | Ref.: Fatura nº 2026-0012");
   });
 });
 
@@ -51,7 +51,7 @@ describe("quem pode faturar", () => {
   it("OS: concluída e sem contrato (a de contrato segue pela medição)", () => {
     expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: null })).toBeNull();
     expect(motivoNaoFaturarOs({ status: "EM_ANDAMENTO" })).toBe("Conclua a OS antes de faturar.");
-    expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ct1" })).toBe("OS de contrato: fature pela medição do contrato.");
+    expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ct1" })).toBe("OS de contrato: fature pelo contrato.");
   });
 });
 

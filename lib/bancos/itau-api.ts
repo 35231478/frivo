@@ -170,26 +170,51 @@ export async function testarConexaoItau(empresaId: string): Promise<{ ok: boolea
 
 function esquecerTokenDe(cfg: ConfigItau) { tokens.delete(`${cfg.integracaoId}:${cfg.clientId}`); }
 
+/** Os dois avisos do mesmo pagamento: a baixa operacional chega antes, a efetiva na liquidação */
+export const TIPOS_AVISO_ITAU = ["BAIXA_EFETIVA", "BAIXA_OPERACIONAL"] as const;
+export type TipoAvisoItau = (typeof TIPOS_AVISO_ITAU)[number];
+const CAMINHO_AVISO = "/boletos/v3/notificacoes_boletos";
+
 /**
- * Registra no Itaú o aviso de pagamento (webhook v3) do beneficiário: a URL do aviso, a do nosso OAuth2 e a
- * credencial que o Itaú usa para pegar o token com a gente. Baixa efetiva e operacional.
+ * Os tipos de aviso que o Itaú já tem cadastrados para este endereço e beneficiário (vazio = nenhum). Consultado antes
+ * de cadastrar, para o mesmo pagamento não avisar em dobro. Sem resposta clara, dá erro: nada é cadastrado às cegas.
  */
-export async function registrarAvisoItau(cfg: ConfigItau, o: { urlAviso: string; urlOauth: string; clientIdAviso: string; segredoAviso: string }) {
+export async function tiposDoAvisoNoItau(cfg: ConfigItau, urlAviso: string): Promise<Set<TipoAvisoItau>> {
   const token = await tokenItau(cfg);
-  const r = await requisicaoItau(cfg, HOSTS_ITAU.aviso, "/boletos/v3/notificacoes_boletos", {
-    method: "POST", token,
-    body: {
-      data: {
-        id_beneficiario: cfg.idBeneficiario,
-        webhook_url: o.urlAviso,
-        webhook_client_id: o.clientIdAviso,
-        webhook_client_secret: o.segredoAviso,
-        webhook_oauth_url: o.urlOauth,
-        valor_minimo: 0.01,
-        tipos_notificacoes: ["BAIXA_EFETIVA", "BAIXA_OPERACIONAL"],
-      },
-    },
-  });
+  const mesma = (u: unknown) => String(u ?? "").trim().replace(/\/+$/, "").toLowerCase();
+  const tem = new Set<TipoAvisoItau>();
+  for (const tipo of TIPOS_AVISO_ITAU) {
+    const q = new URLSearchParams({ id_beneficiario: cfg.idBeneficiario, tipo_notificacao: tipo });
+    const r = await requisicaoItau(cfg, HOSTS_ITAU.aviso, `${CAMINHO_AVISO}?${q}`, { token });
+    if (r.status === 404 || r.status === 204) continue;
+    if (r.status !== 200) throw new Error(`O Itaú não mostrou os avisos já cadastrados (${r.status}).`);
+    for (const n of [r.json?.data ?? r.json].flat()) {
+      if (mesma(n?.webhook_url) !== mesma(urlAviso)) continue;
+      const tipos = [n.tipo_notificacao, n.tipos_notificacoes].flat().filter(Boolean);
+      for (const t of TIPOS_AVISO_ITAU) if (tipos.length ? tipos.includes(t) : t === tipo) tem.add(t);
+    }
+  }
+  return tem;
+}
+
+/**
+ * Cadastra no Itaú o aviso de pagamento (POST notificacoes_boletos). `data` vai como LISTA (PDF Webhook de Cobrança);
+ * a coleção Postman mostra objeto: só se o banco recusar o formato (400 ou 422), uma tentativa como objeto.
+ */
+export async function registrarAvisoItau(cfg: ConfigItau, o: { urlAviso: string; urlOauth: string; clientIdAviso: string; segredoAviso: string; tipos: TipoAvisoItau[] }) {
+  const token = await tokenItau(cfg);
+  const dados = {
+    id_beneficiario: cfg.idBeneficiario,
+    webhook_url: o.urlAviso,
+    webhook_client_id: o.clientIdAviso,
+    webhook_client_secret: o.segredoAviso,
+    webhook_oauth_url: o.urlOauth,
+    valor_minimo: 0.01,
+    tipos_notificacoes: o.tipos,
+  };
+  const enviar = (data: unknown) => requisicaoItau(cfg, HOSTS_ITAU.aviso, CAMINHO_AVISO, { method: "POST", token, body: { data } });
+  let r = await enviar([dados]);
+  if (r.status === 400 || r.status === 422) r = await enviar(dados);
   // A resposta repete o segredo: nunca vai para o log
   if (r.status !== 200 && r.status !== 201 && r.status !== 204) throw new Error(`O Itaú não registrou o aviso de pagamento (${r.status}).`);
 }

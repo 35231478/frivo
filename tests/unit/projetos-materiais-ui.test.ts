@@ -236,7 +236,7 @@ describe("a aba Materiais", () => {
     await clicar($("[data-reservar='tubo']"));
     respostas["POST /api/projetos/p1/materiais/reserva"] = { status: 200, corpo: { avisos: ["Tubo de cobre 1/4 (fictício): saldo ficou negativo."], os: { id: "os2", numero: "OS-1302" } } };
     await clicar($("[data-confirmar-reserva]"));
-    expect(texto(document.body)).toContain("Reservado para a OS OS-1302.");
+    expect(texto(document.body)).toContain("Reservado para a OS-1302.");
     expect(texto(document.body)).toContain("saldo ficou negativo");
     expect($("[data-reservar-material]")).toBeNull();
     expect(pedidos.filter((p) => p.url === URL_M(0)).length).toBe(2);

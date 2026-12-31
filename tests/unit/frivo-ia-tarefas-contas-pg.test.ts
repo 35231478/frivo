@@ -336,7 +336,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
       expect(nomes(ctx)).not.toContain("preparar_despesa");
       const r = await perguntar("paguei a enel", "preparar_baixa", { lado: "pagar", quem: "Enel" }, "financeiro", ctx);
       expect(r.propostas ?? []).toEqual([]);
-      expect(r.texto).toContain("não dá acesso a mexer nas contas a pagar");
+      expect(r.texto).toContain("não dá acesso a alterar as contas a pagar");
     });
     it("o cartão não vale para outra empresa, nem para quem perdeu a permissão", async () => {
       const token = (await perguntar("paguei a enel", "preparar_baixa", { lado: "pagar", quem: "Enel" })).propostas![0].token;

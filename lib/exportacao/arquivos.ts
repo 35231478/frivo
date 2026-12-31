@@ -114,8 +114,8 @@ export const ARQUIVOS: readonly DefArquivo[] = [
   { id: "orcamentos_itens", nome: "17-orcamentos-itens.csv", parte: "operacao", descricao: "Itens de cada orçamento (serviços, produtos e despesas, quantidade, valores)." },
   { id: "contas_receber", nome: "18-contas-receber.csv", parte: "financeiro", descricao: "Contas a receber (cliente, vencimento, valor, recebido, situação, categoria). A parcelada sai uma linha por parcela." },
   { id: "contas_pagar", nome: "19-contas-pagar.csv", parte: "financeiro", descricao: "Contas a pagar (fornecedor, vencimento, valor, pago, situação, categoria)." },
-  { id: "medicoes", nome: "20-medicoes.csv", parte: "financeiro", descricao: "Medições e faturas (cliente, contrato, referência, situação, valores, retenções, datas)." },
-  { id: "nfse", nome: "21-nfse.csv", parte: "financeiro", descricao: "Notas fiscais de serviço (número, situação, tomador, valores, ISS, medição ou OS de origem)." },
+  { id: "medicoes", nome: "20-medicoes.csv", parte: "financeiro", descricao: "Faturas (cliente, contrato, referência, situação, valores, retenções, datas)." },
+  { id: "nfse", nome: "21-nfse.csv", parte: "financeiro", descricao: "Notas fiscais de serviço (número, situação, tomador, valores, ISS, fatura ou OS de origem)." },
   // Mudança de sistema (#1356): as planilhas do financeiro da Implantação, na ordem de importar (cada uma usa as anteriores)
   { id: "contas-bancarias", nome: "22-contas-financeiras.csv", parte: "cadastros", importacao: "contas-bancarias", descricao: "Contas financeiras da empresa (banco, agência, conta, saldo inicial). Cartão de crédito fica de fora." },
   { id: "categorias-financeiras", nome: "23-categorias-financeiras.csv", parte: "cadastros", importacao: "categorias-financeiras", descricao: "Plano de categorias (tipo, nome e grupo)." },

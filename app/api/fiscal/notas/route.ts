@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const osId = sp.get("osId");
   let medicaoId = sp.get("medicaoId");
-  if (!medicaoId && !osId) return NextResponse.json({ erro: "Informe a medição ou a OS." }, { status: 400 });
+  if (!medicaoId && !osId) return NextResponse.json({ erro: "Informe a fatura ou a OS." }, { status: 400 });
 
   if (osId) {
     const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, status: true } });
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     medicaoId = (await osJaFaturada(os.id))?.id ?? null;
   } else {
     const existe = await prisma.medicao.count({ where: { id: medicaoId!, empresaId } });
-    if (!existe) return NextResponse.json({ erro: "Medição não encontrada. Atualize a página." }, { status: 404 });
+    if (!existe) return NextResponse.json({ erro: "Fatura não encontrada. Atualize a página." }, { status: 404 });
   }
   // Medição cancelada: a emissão recusa ("A medição … está cancelada."); a tela nem oferece o "Emitir NFS-e"
   const medicaoCancelada = !!medicaoId && (await prisma.medicao.count({ where: { id: medicaoId, empresaId, status: "CANCELADA" } })) > 0;

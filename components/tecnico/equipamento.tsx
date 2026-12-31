@@ -29,7 +29,7 @@ import {
 import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, ServicoNoEquipamento, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { ROTULO_PROXIMO_EQUIPAMENTO, ROTULO_VOLTAR_PARA_ATIVIDADE } from "@/lib/tecnico/conferir-conclusao";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, temVariosLocais, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
-import { etapaDasFotos, etapaInicial, comFormularioNoLugar, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
+import { etapaDasFotos, etapaInicial, comRotuloDoConteudo, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { GruposAntesDepois } from "@/components/tecnico/fotos-antes-depois";
 import {
@@ -226,7 +226,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // As etapas: Antes › Checklist e medições › Depois (guiam, não travam: o técnico vai e volta pelo passo a passo).
   // T2 (13): o tipo de OS define as abas — vistoria: Fotos › Checklist e medições; e se a OS mostra Materiais
   const perfil = perfilDoTipoOs(x.atividade.tipoOs);
-  const etapas = comFormularioNoLugar(etapasDoTipo(perfil.etapasEquipamento), !e.itens.length && !!e.formulario);
+  const etapas = comRotuloDoConteudo(etapasDoTipo(perfil.etapasEquipamento), { checklist: !!e.itens.length, formulario: !!e.formulario });
   const temEtapa = (id: EtapaEquipamento) => etapas.some((et) => et.id === id);
   // A1: antes e depois automático — UMA câmera (no rodapé); o grupo vem do passo: a primeira passagem é ANTES; depois
   // de "Iniciar limpeza", ou de volta ao equipamento que já tinha fotos (o que havia quando a tela abriu), é DEPOIS
@@ -239,7 +239,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // QA-01: o mínimo de antes do tipo de OS entra no passo — faltando, a câmera fica em Antes e o botão do passo é
   // "Tirar foto de antes" (a atividade concluída não é reavaliada: lib/tecnico/fotos-minimas › semReavaliar)
   const regraAgora = semReavaliar(x.atividade.status) ? null : regraFotos;
-  const passoCamera = { limpezaIniciada: !!e.limpezaIniciadaEm, aoAbrir, antesAgora: fotosDoGrupo(e.fotos, "ANTES").length, antesMinimo: regraAgora?.antes ?? 0 };
+  const passoCamera = { limpezaIniciada: !!e.limpezaIniciadaEm, aoAbrir, antesAgora: fotosDoGrupo(e.fotos, "ANTES").length, antesMinimo: regraAgora?.antes ?? 0, situacaoEscolhida: !!e.situacao };
   const momentoCamera = momentoDaCamera(passoCamera);
   const botaoPasso = botaoDoPasso(passoCamera);
   const avisoFotos = regraFotos ? (faltaAqui ? textoFaltaFotos(faltaAqui) : null) : avisoFotosAntesDepois(perfil, e.fotos);
@@ -884,7 +884,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       )}
       {materiais && (
         <Modal aberto folha titulo={`Materiais: ${linha.sala}`} onFechar={() => setMateriais(false)}>
-          <MateriaisUsados x={x} registrar={registrar} equipamentoId={equipamentoId} />
+          <MateriaisUsados r={r} x={x} registrar={registrar} equipamentoId={equipamentoId} aoPedir={() => setMateriais(false)} />
         </Modal>
       )}
       {/* Item 7: a ficha completa em tela cheia (foto, selos, histórico, unidade externa, dados técnicos), sem sinal também */}

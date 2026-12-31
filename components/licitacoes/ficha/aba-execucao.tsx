@@ -210,7 +210,7 @@ export function AbaExecucao({ f, podeEditar, acao, recarregar, podeCriarContrato
         )}
         {temItens && valorFinalPorRepartir({ etapa: l.etapa, valorProposta: l.valorProposta, totalProposta: f.totais.proposta, itens: f.itens }) && (
           <p className="text-xs font-medium text-atencao-texto" role="alert" data-valor-por-repartir>
-            Ganha por {formatarMoeda(l.valorProposta ?? 0)}, e a planilha soma {formatarMoeda(f.totais.proposta)}. Reparta nas linhas para o saldo bater.
+            Ganha por {formatarMoeda(l.valorProposta ?? 0)}, e a planilha soma {formatarMoeda(f.totais.proposta)}. Reparta nas linhas para o saldo conferir.
           </p>
         )}
         {temItens && (

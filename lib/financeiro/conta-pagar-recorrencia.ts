@@ -250,20 +250,20 @@ export interface OcorrenciaGerada {
 export const ocorrenciaEditavel = (c: OcorrenciaGerada) =>
   c.status !== "PAGO_TOTAL" && c.status !== "PAGO_PARCIAL" && c.status !== "CANCELADO" && !(Number(c.valorPago ?? 0) > 0);
 
+/** A ocorrência vem depois do alvo na repetição: pelo número das duas ou, nas regras antigas, pela competência */
+export function vemDepois(c: OcorrenciaGerada, alvo: OcorrenciaGerada): boolean {
+  if (alvo.recorrenciaNumero != null && c.recorrenciaNumero != null) return c.recorrenciaNumero > alvo.recorrenciaNumero;
+  if (!alvo.refAno || !alvo.refMes || !c.refAno || !c.refMes) return false;
+  return competenciaAntes({ ano: alvo.refAno, mes: alvo.refMes }, { ano: c.refAno, mes: c.refMes });
+}
+
 /**
  * Quais ocorrências a edição alcança. "ESTA": só a que a pessoa abriu. "ESTA_E_PROXIMAS": ela e as
  * de competência posterior — sempre apenas as que ainda dá para mexer (nunca as pagas).
  */
 export function ocorrenciasDoEscopo(contas: OcorrenciaGerada[], alvo: OcorrenciaGerada, escopo: EscopoEdicao): OcorrenciaGerada[] {
   if (escopo === "ESTA") return ocorrenciaEditavel(alvo) ? [alvo] : [];
-  const refAlvo = alvo.refAno && alvo.refMes ? { ano: alvo.refAno, mes: alvo.refMes } : null;
-  return contas.filter((c) => {
-    if (!ocorrenciaEditavel(c)) return false;
-    if (c.id === alvo.id) return true;
-    if (alvo.recorrenciaNumero != null && c.recorrenciaNumero != null) return c.recorrenciaNumero > alvo.recorrenciaNumero;
-    if (!refAlvo || !c.refAno || !c.refMes) return false;
-    return competenciaAntes(refAlvo, { ano: c.refAno, mes: c.refMes });
-  });
+  return contas.filter((c) => ocorrenciaEditavel(c) && (c.id === alvo.id || vemDepois(c, alvo)));
 }
 
 /**

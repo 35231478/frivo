@@ -86,6 +86,8 @@ export const ACAO_EVENTO_DESPESA: Record<string, string> = {
   APROVADA: "Aprovou o pagamento da despesa",
   RECUSADA: "Recusou o pagamento da despesa",
   VOLTOU_APROVACAO: "Voltou para aprovação a despesa",
+  ANEXO_ADICIONADO: "Anexou um arquivo à despesa",
+  ANEXO_REMOVIDO: "Removeu um anexo da despesa",
 };
 
 export const TIPOS_EVENTO_RECEITA = Object.keys(ACAO_EVENTO_RECEITA);

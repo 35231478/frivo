@@ -22,7 +22,7 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
 import { MOTIVO_MINIMO, RECUPERACAO_POSTERIOR, motivoNaoEstornar, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
-import { MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
+import { MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, motivoNaoExcluirContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { MSG_APROVACAO, motivoNaoDecidir, motivoSemAprovacao, type SituacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento";
@@ -35,7 +35,7 @@ export type TipoLista = "receber" | "pagar";
 /** As ações de cada lista, na ordem do menu do Conta Azul (a peça é comum; o tipo diz quais entram) */
 export const ACOES_DA_LISTA: Record<TipoLista, readonly AcaoLote[]> = {
   receber: ["cobranca", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar", "excluir", "boletos"],
-  pagar: ["baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar"],
+  pagar: ["baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar", "excluir"],
 };
 
 /** Aprovar pagamento: só no pagar, com a exigência da empresa ligada e a permissão própria (lib/financeiro/aprovacao-pagamento) */
@@ -92,7 +92,7 @@ export const ROTULOS: { receber: Partial<Record<AcaoLote, RotuloLote>>; pagar: P
     cancelar: { rotulo: "Cancelar", feito: ["cancelada", "canceladas"] },
     excluir: { rotulo: "Excluir", feito: ["excluída", "excluídas"] },
   },
-  // P7: os nomes do Conta Azul (proposta, Parte 3); "Excluir" é o Cancelar, com motivo
+  // P7: os nomes do Conta Azul (proposta, Parte 3); o Cancelar, com motivo, é só do Frivo
   pagar: {
     baixar: { rotulo: "Definir como pago", feito: ["baixada", "baixadas"] },
     emAberto: { rotulo: "Definir como em aberto", feito: ["reaberta", "reabertas"] },
@@ -102,6 +102,7 @@ export const ROTULOS: { receber: Partial<Record<AcaoLote, RotuloLote>>; pagar: P
     valor: { rotulo: "Alterar valor", feito: ["alterada", "alteradas"] },
     conta: { rotulo: "Alterar conta", feito: ["alterada", "alteradas"] },
     cancelar: { rotulo: "Cancelar", feito: ["cancelada", "canceladas"] },
+    excluir: { rotulo: "Excluir", feito: ["excluída", "excluídas"] },
     aprovar: { rotulo: "Aprovar pagamento", feito: ["aprovada", "aprovadas"] },
     recusar: { rotulo: "Recusar pagamento", feito: ["recusada", "recusadas"] },
   },
@@ -256,6 +257,8 @@ export interface ContaPagarLote {
   /** A despesa de campo que gerou a conta (só no servidor; a tela não tem) */
   despesaCampo?: { id: string } | null;
   _count?: { despesasReembolso?: number };
+  /** Parcela de um lançamento (a tela manda `ehParcela`; o servidor tem as colunas) */
+  ehParcela?: boolean; lancamentoId?: string | null; parcelaNumero?: number | null;
   /** Aprovar pagamento: null = a empresa não exige (ou não há mais o que aprovar) */
   situacaoAprovacao?: SituacaoAprovacao | null;
   /** Quem está com a tela aberta lançou esta conta: não decide a própria */
@@ -283,6 +286,10 @@ export function motivoNaoMudarVencimentoPagar(c: ContaPagarLote, params?: Params
 /** A mesma regra da linha: paga, no todo ou em parte, não cancela (estorna antes); a despesa de campo também não */
 export const motivoNaoCancelarPagar = (c: ContaPagarLote): string | null =>
   motivoNaoCancelarContaPagar(c) ?? (temDespesaDeCampo(c) ? MSG_CANCELAR_DESPESA_CAMPO : null);
+export const MSG_EXCLUIR_PARCELA_PAGAR = "Parcela: exclua o lançamento parcelado inteiro ou use Cancelar.";
+/** Excluir: a mesma regra da linha e do lote do receber (a parcela sai pelo lançamento). A origem é conferida no servidor */
+export const motivoNaoExcluirPagar = (c: ContaPagarLote): string | null =>
+  (c.ehParcela || (c.lancamentoId && c.parcelaNumero) ? MSG_EXCLUIR_PARCELA_PAGAR : null) ?? motivoNaoExcluirContaPagar(c);
 /** Definir como em aberto: o "Estornar pagamento" da linha, para cada pagamento que vale */
 export function motivoNaoDefinirEmAbertoPagar(c: ContaPagarLote): string | null {
   if (c.status === "CANCELADO") return "Conta cancelada.";
@@ -331,6 +338,7 @@ export function motivoLotePagar(acao: AcaoLote, c: ContaPagarLote, params?: Para
   }
   if (ehAprovacao(acao)) return motivoNaoDecidir(acao, c);
   if (acao === "cancelar") return motivoNaoCancelarPagar(c);
+  if (acao === "excluir") return motivoNaoExcluirPagar(c);
   if (acao === "emAberto") return motivoNaoDefinirEmAbertoPagar(c);
   if (acao === "agendar") return motivoNaoAgendar(c);
   if (acao === "desagendar") return motivoNaoDesagendar(c);

@@ -82,7 +82,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
         {somaRazao !== p.saldo && (
           // Não deve acontecer (saldo e lançamento são gravados juntos); se acontecer, fica visível — e quem gerencia corrige pelo histórico
           <div role="alert" data-divergencia className="flex flex-wrap items-center gap-3 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
-            <span>O saldo gravado ({formatarQtd(p.saldo)}) não bate com a soma das movimentações ({formatarQtd(somaRazao)}).{!podeLancar && " Avise quem gerencia o estoque."}</span>
+            <span>O saldo gravado ({formatarQtd(p.saldo)}) não confere com a soma das movimentações ({formatarQtd(somaRazao)}).{!podeLancar && " Avise quem gerencia o estoque."}</span>
             {podeLancar && <RecalcularSaldo produtoId={p.id} unidade={p.unidade} />}
           </div>
         )}

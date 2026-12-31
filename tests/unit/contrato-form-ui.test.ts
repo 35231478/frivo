@@ -592,7 +592,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect(sw("Faturamento automático").disabled).toBe(true);
     expect(sw("Faturamento automático").getAttribute("aria-checked")).toBe("true");
     expect(sw("Aprovar sem esperar o cliente").disabled).toBe(true);
-    expect($("[data-automacao-sem-permissao]")!.textContent).toBe("Só quem tem a permissão Financeiro › Medições liga o faturamento automático.");
+    expect($("[data-automacao-sem-permissao]")!.textContent).toBe("Só quem tem a permissão Financeiro › Faturamento de contratos liga o faturamento automático.");
     await clicar(sw("Faturamento automático"));
     expect(sw("Faturamento automático").getAttribute("aria-checked")).toBe("true");
     const corpo = await salvar();
@@ -607,7 +607,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect(sw("Aprovar sem esperar o cliente").disabled).toBe(true); // só com o automático ligado
     await clicar(sw("Faturamento automático"));
     expect(sw("Faturamento automático").getAttribute("aria-checked")).toBe("true");
-    expect($("[data-automacao]")!.textContent).toContain("A medição sai sozinha no dia de faturamento, por mês.");
+    expect($("[data-automacao]")!.textContent).toContain("A fatura sai sozinha no dia de faturamento, por mês.");
     expect(sw("Aprovar sem esperar o cliente").disabled).toBe(false);
     await clicar(sw("Aprovar sem esperar o cliente"));
     for (const rotulo of ["Faturamento automático", "Aprovar sem esperar o cliente"]) {

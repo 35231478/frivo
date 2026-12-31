@@ -127,7 +127,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
               <Input type="number" min="1" max="31" value={proposta.diaExecucao}
                 onChange={(e) => onChange({ diaExecucao: e.target.value })} placeholder="Ex.: 5" />
             </FormField>
-            <FormField label="Condição de pagamento" dica="Exemplos: 30 dias após a medição; todo dia 05.">
+            <FormField label="Condição de pagamento" dica="Exemplos: 30 dias após a nota fiscal; todo dia 05.">
               <Input value={proposta.condicaoPagamento}
                 onChange={(e) => onChange({ condicaoPagamento: e.target.value })} placeholder="Ex.: todo dia 05" />
             </FormField>

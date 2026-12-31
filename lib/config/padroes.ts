@@ -48,4 +48,4 @@ export const PADRAO_COMISSOES = {
 } as const;
 
 /** Os prazos da admissão digital (AdmissaoConfig). A lista de documentos volta à do sistema; o contrato e as orientações ficam */
-export const PADRAO_ADMISSAO = { validadeDias: 7, experienciaDias: 45, experienciaProrrogacaoDias: 45 } as const;
+export const PADRAO_ADMISSAO = { validadeDias: 7, experienciaDias: 45, experienciaProrrogacaoDias: 45, assinaturaReforcada: false } as const;

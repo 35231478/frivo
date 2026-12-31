@@ -161,7 +161,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
   async function puxarEquipe(clienteId: string, equipeId: string) {
     const res = await fetch(`/api/documentacao/sugestoes?equipeId=${encodeURIComponent(equipeId)}`).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
-    if (!res?.ok) { toast(data?.erro ?? "Não foi possível puxar a equipe. Tente de novo.", "erro"); return; }
+    if (!res?.ok) { toast(data?.erro ?? "Não foi possível adicionar a equipe. Tente de novo.", "erro"); return; }
     const membros = (data.colaboradores ?? []) as ColaboradorSugerido[];
     if (!membros.length) { toast("Esta equipe não tem colaboradores ativos.", "erro"); return; }
     mudar(clienteId, (d) => {

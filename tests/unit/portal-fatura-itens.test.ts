@@ -128,7 +128,7 @@ describe("a página pública aberta pelo portal diz Fatura", () => {
     montar(createElement(MedicaoDocumento, { medicao: med, empresa, cliente, fatura: true }));
     expect([ident("[data-rotulo-documento]"), ident("[data-numero-documento]")]).toEqual(["Fatura Nº", "9001"]);
     act(() => root!.render(createElement(MedicaoDocumento, { medicao: med, empresa, cliente })));
-    expect([ident("[data-rotulo-documento]"), ident("[data-numero-documento]")]).toEqual(["Medição Nº", "MED-9001"]);
+    expect([ident("[data-rotulo-documento]"), ident("[data-numero-documento]")]).toEqual(["Fatura Nº", "9001"]);
   });
 
   it("pelo portal, só o Imprimir / PDF (com a origem); o escritório segue com e-mail e WhatsApp", async () => {
@@ -145,7 +145,7 @@ describe("a página pública aberta pelo portal diz Fatura", () => {
   it("o título, o aviso de aprovada e a aprovação seguem a origem; a impressão também", () => {
     const pagina = ler("app/(publico)/medicao/[token]/page.tsx");
     expect(pagina).toContain("abertaPeloPortal(sp) ? tituloDaFaturaNoPortal(m.numero) : referenciaNota(m)");
-    expect(pagina).toContain('const doc = medicao.avulsa || peloPortal ? "Fatura" : "Medição";');
+    expect(pagina).toContain('const doc = "Fatura";');
     expect(pagina).toContain("{doc} aprovada.");
     expect(pagina).not.toContain("Medição aprovada.");
     expect(pagina).toContain("soImprimir={peloPortal}");

@@ -67,7 +67,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const u = await carregar(id, eu);
   if (!u) return NextResponse.json({ erro: "Usuário não encontrado. Atualize a página." }, { status: 404 });
   if (permissoesExcedentes(eu.permissoes as Permissoes, permissoesDoUsuario(u), eu.role).length > 0)
-    return NextResponse.json({ erro: "Este usuário tem acessos além dos do usuário atual; só um administrador pode mexer no acesso dele (convite e verificação em duas etapas)." }, { status: 403 });
+    return NextResponse.json({ erro: "Este usuário tem acessos além dos do usuário atual. Só um administrador altera o acesso dele (convite e verificação em duas etapas)." }, { status: 403 });
 
   const body = await req.json().catch(() => ({}));
   const ator = { id: eu.id, empresaId: eu.empresaId, role: eu.role, permissoes: eu.permissoes as Permissoes };

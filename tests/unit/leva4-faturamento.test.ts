@@ -90,9 +90,9 @@ describe.skipIf(!URL_PG)("Leva 4 — faturamento da OS (PostgreSQL real)", () =>
     const os = await novaOs({ status: "EM_ANDAMENTO", dataConclusao: null });
     await prisma.osItemOrcamento.create({ data: { ordemServicoId: os.id, descricao: "Já executado", quantidade: 1, valorUnitario: 400, valorTotal: 400, executado: true } });
     const r1 = await chamar("ordens/[id]/gerar-medicao", "POST", { id: os.id });
-    expect([r1.status, r1.json.erro]).toEqual([400, expect.stringContaining("CONCLUÍDA")]);
+    expect([r1.status, r1.json.erro]).toEqual([400, expect.stringContaining("Só a OS concluída pode ser faturada")]);
     const r2 = await chamar("ordens/[id]/gerar-medicao-completa", "POST", { id: os.id });
-    expect([r2.status, r2.json.erro]).toEqual([400, expect.stringContaining("CONCLUÍDA")]);
+    expect([r2.status, r2.json.erro]).toEqual([400, expect.stringContaining("Só a OS concluída pode ser faturada")]);
     expect(await prisma.medicao.count({ where: { itens: { some: { ordemServicoId: os.id } } } })).toBe(0);
     expect(await prisma.relatorioOs.count({ where: { ordemServicoId: os.id } })).toBe(0);
   });
@@ -224,7 +224,7 @@ describe.skipIf(!URL_PG)("Leva 4 — faturamento da OS (PostgreSQL real)", () =>
     const os = await novaOs();
     await prisma.osItemOrcamento.create({ data: { ordemServicoId: os.id, descricao: "Item", quantidade: 1, valorUnitario: 100, valorTotal: 100, executado: true } });
     const r = await chamar("ordens/[id]/gerar-medicao", "POST", { id: os.id });
-    expect(await motivoBloqueioInativacao(os.id)).toContain("medição");
+    expect(await motivoBloqueioInativacao(os.id)).toContain("fatura");
     await prisma.medicao.update({ where: { id: r.json.id }, data: { status: "CANCELADA" } });
     expect(await motivoBloqueioInativacao(os.id)).toBeNull();
   });

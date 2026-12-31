@@ -136,9 +136,9 @@ export interface OperacaoPadrao {
  */
 export const OPERACOES_PADRAO: readonly OperacaoPadrao[] = [
   { id: "CONTRATO", rotulo: "Mensalidade de contrato", tipo: "RECEITA", secao: "FRIVO", ajuda: "A cobrança que o contrato gera a cada período, quando o contrato não tem categoria própria." },
-  { id: "MEDICAO", rotulo: "Medição aprovada", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber criada quando a medição é aprovada." },
+  { id: "MEDICAO", rotulo: "Fatura aprovada", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber criada quando a fatura é aprovada." },
   { id: "ORCAMENTO", rotulo: "Orçamento aprovado", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber criada quando o orçamento é aprovado." },
-  { id: "VENDA_PRODUTO", rotulo: "Venda só de produtos", tipo: "RECEITA", secao: "FRIVO", ajuda: "A cobrança do orçamento, da venda ou da medição sem nenhum serviço. O frete acompanha.", sugestao: "Receita de Produtos" },
+  { id: "VENDA_PRODUTO", rotulo: "Venda só de produtos", tipo: "RECEITA", secao: "FRIVO", ajuda: "A cobrança do orçamento, da venda ou da fatura sem nenhum serviço. O frete acompanha.", sugestao: "Receita de Produtos" },
   { id: "OBRA", rotulo: "Recebimento de obra", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber das etapas de uma obra." },
   { id: "NOTA_COMPRA", rotulo: "Nota de compra", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "A conta a pagar da nota lançada em Compras, quando o fornecedor não tem categoria." },
   { id: "DESPESA_CAMPO", rotulo: "Despesa de campo", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "O gasto do técnico aprovado para reembolso, sem categoria escolhida." },

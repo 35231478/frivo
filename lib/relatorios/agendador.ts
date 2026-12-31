@@ -119,7 +119,7 @@ export const ROTULO_SITUACAO_ENVIO: Record<SituacaoEnvioAgendado, string> = {
 };
 
 export const MSG_SEM_EMAIL = "O e-mail da empresa não está configurado (Configurações › E-mail): o relatório não tem como sair.";
-export const MSG_SEM_PERMISSAO = "Só quem vê todos os relatórios do agendamento pode mexer nele.";
+export const MSG_SEM_PERMISSAO = "Só quem vê todos os relatórios do agendamento pode alterar o agendamento.";
 export const MSG_LIMITE = `No máximo ${MAX_AGENDAMENTOS} agendamentos por empresa.`;
 
 export interface DadosAgendamento {

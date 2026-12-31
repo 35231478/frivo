@@ -86,7 +86,7 @@ describe("o app: a conversa aberta", () => {
   });
 
   it("placeholder e iniciais (sem 'você')", () => {
-    expect(placeholderEncarregado("encarregado", "Meu encarregado")).toBe("Escreva para o encarregado");
+    expect(placeholderEncarregado("encarregado", "Líder da equipe")).toBe("Escreva para o líder da equipe");
     expect(placeholderEncarregado("equipe:uD", "Diego Membro")).toBe("Escreva para Diego Membro");
     expect(iniciais("Diego Membro")).toBe("DM");
     expect(iniciais("  ana   maria souza ")).toBe("AS");
@@ -117,7 +117,7 @@ describe("o formato da mensagem", () => {
     expect(comentarioSchema.safeParse(base).success).toBe(true);
     const r = comentarioSchema.safeParse({ ...base, paraUsuarioId: "uD" });
     expect(r.success).toBe(false);
-    expect(r.error!.issues[0].message).toBe("Destinatário só na conversa do encarregado.");
+    expect(r.error!.issues[0].message).toBe("Destinatário só na conversa com o líder da equipe.");
     expect(comentarioSchema.safeParse({ ...base, canal: "SETOR" }).success).toBe(false);
     expect(comentarioSchema.safeParse({ ...base, canal: "PRINCIPAL" }).success).toBe(false);
   });

@@ -16,7 +16,7 @@ import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { BlocoAntesDeComecar } from "@/components/tecnico/antes-de-comecar";
-import { ChegadaNaOs } from "@/components/tecnico/aviso-cliente";
+import { ChegadaNaOs, RotuloCheguei } from "@/components/tecnico/aviso-cliente";
 import { BotaoComentarios } from "@/components/tecnico/comentarios";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { BotaoPausar, FaixaPausa, podePausar } from "@/components/tecnico/pausa";
@@ -437,8 +437,8 @@ export function AcoesDaBarraOs({ menu, camera, cameraGerais }: {
  * O rodapé fixo: UM botão principal, na largura toda. Antes de chegar, com o "A caminho" ainda por tocar, ele fica ao
  * lado do "Cheguei", discreto — C1 (auditoria 05/12): a mesma ordem da linha do Meu dia.
  */
-export function RodapeOs({ acao, tocando, proximo, onAcao }: {
-  acao: AcaoOs; tocando: boolean; /** A18: o próximo equipamento (sala, bloco, tipo, marca e a posição "2 de 7") */ proximo?: DestinoProximo | null;
+export function RodapeOs({ acao, tocando, chegando = false, proximo, onAcao }: {
+  acao: AcaoOs; tocando: boolean; /** O "Cheguei" em curso: o botão diz "Registrando..." */ chegando?: boolean; /** A18: o próximo equipamento (sala, bloco, tipo, marca e a posição "2 de 7") */ proximo?: DestinoProximo | null;
   onAcao: (tipo: AcaoOs["tipo"] | "a-caminho") => void;
 }) {
   const medir = useMedirRodape();
@@ -447,7 +447,7 @@ export function RodapeOs({ acao, tocando, proximo, onAcao }: {
     <div ref={medir} className="fixed inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-os>
       <div className="max-w-2xl mx-auto px-4 py-2 flex items-center gap-2">
         <div className="flex-1 min-w-0">
-          <BotaoPrincipal acao={acao} tocando={tocando} proximo={proximo} onAcao={onAcao} />
+          <BotaoPrincipal acao={acao} tocando={tocando} chegando={chegando} proximo={proximo} onAcao={onAcao} />
         </div>
         {acao.tipo === "cheguei" && acao.aCaminho && (
           <button type="button" onClick={() => onAcao("a-caminho")} disabled={tocando} data-aviso="A_CAMINHO"
@@ -460,10 +460,10 @@ export function RodapeOs({ acao, tocando, proximo, onAcao }: {
   );
 }
 
-function BotaoPrincipal({ acao, tocando, proximo, onAcao }: { acao: AcaoOs; tocando: boolean; proximo?: DestinoProximo | null; onAcao: (tipo: AcaoOs["tipo"]) => void }) {
+function BotaoPrincipal({ acao, tocando, chegando, proximo, onAcao }: { acao: AcaoOs; tocando: boolean; chegando: boolean; proximo?: DestinoProximo | null; onAcao: (tipo: AcaoOs["tipo"]) => void }) {
   switch (acao.tipo) {
     case "cheguei":
-      return <button type="button" onClick={() => onAcao("cheguei")} disabled={tocando} data-aviso="CHEGOU" data-cheguei data-acao-principal="cheguei" className={cn(BOTAO, "bg-acento text-white active:bg-acento-hover")}><MapPin className="w-6 h-6" aria-hidden /> Cheguei</button>;
+      return <button type="button" onClick={() => onAcao("cheguei")} disabled={tocando} data-aviso="CHEGOU" data-cheguei data-acao-principal="cheguei" className={cn(BOTAO, "bg-acento text-white active:bg-acento-hover")}>{chegando ? <RotuloCheguei registrando /> : <><MapPin className="w-6 h-6" aria-hidden /> Cheguei</>}</button>;
     case "agendada":
       // N4 (decisão do Edione): dia futuro — sem botão, só a data, discreta
       return <p className="min-h-[60px] px-2 inline-flex w-full items-center justify-center text-base text-ink-muted" data-acao-principal="agendada" data-os-agendada={acao.dia}>{textoAgendadaPara(acao.dia)}</p>;

@@ -30,6 +30,7 @@ import { BlocoNota, CampoNota, OPCAO_ESTRANGEIRA, OPCOES_PESSOA, OPCOES_RECOLHIM
 import { CamposRps, erroDoRps, rpsInicial, rpsParaEnviar } from "@/components/fiscal/campos-rps";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela): as notas emitidas, com status, nº,
@@ -200,7 +201,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
         <p className="text-sm text-ink-muted bg-surface-page rounded-lg px-3 py-2.5" data-sem-medicao>
           {avulsa
             ? "A NFS-e sai da fatura, depois de faturar a OS."
-            : "A NFS-e sai da medição (o documento de cobrança). Gere a medição desta OS e aprove-a para emitir a nota."}
+            : "A NFS-e sai da fatura. Fature esta OS e aprove a fatura para emitir a nota."}
         </p>
       )}
       {dados.medicaoId && dados.notas.length === 0 && (configurarEm && dados.podeEmitir
@@ -224,7 +225,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
                   {n.ambiente === "HOMOLOGACAO" && <StatusPill tom="acento" tamanho="sm" data-homologacao="">Homologação</StatusPill>}
                 </p>
                 <p className="text-xs text-ink-muted mt-0.5">
-                  {n.medicao && origem === "OS" ? <>{n.medicao.rotulo ?? `Medição ${n.medicao.numero}`} · </> : null}
+                  {n.medicao && origem === "OS" ? <>{n.medicao.rotulo ?? `Fatura ${numeroFatura(n.medicao.numero)}`} · </> : null}
                   Enviada em {formatarDataHora(n.criadoEm)}{n.emitidaPor ? ` por ${n.emitidaPor.nome}` : ""}
                 </p>
               </div>
@@ -377,6 +378,10 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   // Os e-mails que vão receber a nota (guardados nela para o "Enviar por e-mail"; não vão ao PlugNotas)
   const [emails, setEmails] = useState<string[]>([]);
   const [rps, setRps] = useState(rpsInicial);
+  // Envio recusado: o que falta aparece no topo, e a janela volta para lá (o navegador seguraria a rolagem onde estava)
+  const topo = useRef<HTMLDivElement>(null);
+  const [recusas, setRecusas] = useState(0);
+  useEffect(() => { if (recusas) topo.current?.scrollIntoView?.({ block: "start" }); }, [recusas]);
 
   const carregar = useCallback(async () => {
     try {
@@ -445,7 +450,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
       if (r.ok) { onEmitido(); return; }
       setErro(d?.erro ?? "Não foi possível emitir. Tente de novo.");
       if (d?.pendencias) setPrevia((p) => (p ? { ...p, pendencias: d.pendencias } : p));
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
+      setRecusas((r) => r + 1);
+    } catch { setErro("Sem conexão. Tente de novo."); setRecusas((r) => r + 1); } finally { setEnviando(false); }
   }
 
   const n = previa?.grupos.length ?? 0;
@@ -454,7 +460,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const bloqueado = !previa || previa.pendencias.length > 0 || n === 0 || discInvalida || !!erroDoRps(rps);
   const rascunhoInvalido = previa?.grupos.some((g) => textoDe(g).length > MAX_TEXTO_RASCUNHO) ?? false;
 
-  const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
+  const ref = previa ? (previa.medicao.rotulo ?? `Fatura ${numeroFatura(previa.medicao.numero)}`) : "";
   const t = previa?.tomador;
   // Cliente do exterior: o documento de lá aparece como foi cadastrado, sem máscara de CPF
   const exterior = !!t && tomadorDoExterior(t);
@@ -466,7 +472,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
         erro ? <ErroAoCarregar oque="os dados da emissão" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} />
           : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
       ) : (
-        <div className="space-y-4" data-emitir-nfse={somenteVer ? undefined : ""} data-ver-nfse={somenteVer ? "" : undefined}>
+        <div ref={topo} className="space-y-4" data-emitir-nfse={somenteVer ? undefined : ""} data-ver-nfse={somenteVer ? "" : undefined}>
           {/* Frente F, item 3a: o erro do envio no topo da janela, com o atalho para onde se corrige */}
           {erro && <MotivoFalha motivo={erro} clienteId={previa.medicao.clienteId} dados={{ "data-erro-emissao": "" }} />}
           <p className={cn("text-sm rounded-lg px-3 py-2 flex gap-2", previa.ambiente === "HOMOLOGACAO" ? "bg-acento-claro text-acento" : "bg-atencao-claro text-atencao-texto")} data-ambiente={previa.ambiente}>
@@ -508,7 +514,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               Vão sair <strong>{n} notas</strong>, uma por código de serviço e regra de ISS, como a prefeitura exige.
             </p>
           )}
-          {n === 0 && previa.pendencias.length === 0 && <p className="text-sm text-ink-muted">Os serviços desta medição já estão em notas.</p>}
+          {n === 0 && previa.pendencias.length === 0 && <p className="text-sm text-ink-muted">Os serviços desta fatura já estão em notas.</p>}
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">
             <div className="space-y-4 min-w-0">

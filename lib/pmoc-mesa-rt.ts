@@ -11,6 +11,7 @@
  * mês ("Outubro de 2026: motivo"). Vale a última ação de cada mês; aprovar encerra a devolução.
  */
 import { z } from "zod";
+import { plural } from "@/lib/texto/plural";
 import { tituloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 import type { AlteracaoDoMes, ConteudoDoMes } from "@/lib/pmoc-aprovacao-conteudo";
 
@@ -79,6 +80,11 @@ export interface ResumoDoMes {
   motivos: string[];
   ocorrencias: number;
 }
+/** "33 atrasadas", "2 não realizadas: Sala trancada": a situação concorda com a quantidade */
+const comQuantidade = (n: number, porque: string) => {
+  const [situacao, ...motivo] = porque.split(": "), nome = situacao.charAt(0).toLowerCase() + situacao.slice(1);
+  return [plural(n, nome, `${nome}s`), ...motivo].join(": ").replace(/\.$/, "");
+};
 export function resumoDoMes(c: ConteudoDoMes | undefined): ResumoDoMes {
   const linhas = c?.linhas ?? [], grupos = new Map<string, { os: string; porque: string; eqs: string[] }>(), motivos = new Map<string, number>();
   for (const l of linhas) {
@@ -93,7 +99,7 @@ export function resumoDoMes(c: ConteudoDoMes | undefined): ResumoDoMes {
   return {
     total: linhas.length, realizadas: linhas.filter((l) => l.situacao === "Realizada").length, ocorrencias: c?.ocorrencias.length ?? 0,
     faltas: [...grupos.values()].map((g) => `${g.os}, ${g.eqs.length === 1 ? g.eqs[0] : `${g.eqs.length} equipamentos`}: ${g.porque}`),
-    motivos: [...motivos].map(([p, n]) => `${n} ${p.charAt(0).toLowerCase()}${p.slice(1)}`),
+    motivos: [...motivos].map(([p, n]) => comQuantidade(n, p)),
   };
 }
 

@@ -6,6 +6,7 @@
  * tela mostra é o que o servidor montou e conferiu. O selo (`token`) não vai para o modelo.
  */
 
+import { formularioValido, type FormularioOs } from "@/lib/ia/abrir-os";
 import { hrefInterno } from "@/lib/ia/lista";
 
 const TIPOS = [
@@ -32,6 +33,8 @@ export interface PropostaIA {
   comprovante?: "opcional" | "obrigatorio";
   /** O que é o arquivo: sem isto, a foto do cupom; `documento` = PDF ou imagem; `ofx` = o extrato do banco */
   arquivo?: "documento" | "ofx";
+  /** Nova OS: os campos editáveis do cartão. Com ele, a tela desenha o formulário no lugar das linhas */
+  formulario?: FormularioOs;
   /** O selo do servidor: só com ele o Confirmar grava */
   token: string;
 }
@@ -43,6 +46,8 @@ export interface FeitoIA {
   abrir?: { rotulo: string; url: string };
   /** O Desfazer: o selo da volta, a frase do que volta e até quando (ms desde 1970). Pede outro toque de confirmação */
   desfazer?: { token: string; texto: string; ate: number };
+  /** O que ficou gravado, linha a linha: entra no lugar das linhas do cartão, que a pessoa pode ter editado */
+  linhas?: string[];
   /** Já foi desfeito: a frase do que voltou */
   desfeito?: string;
 }
@@ -55,11 +60,13 @@ export function feitoValido(v: unknown): FeitoIA | null {
   const f = v as Record<string, any> | null;
   if (!f || typeof f !== "object" || typeof f.texto !== "string") return null;
   const d = f.desfazer;
+  const linhas = textos(f.linhas, 12);
   return {
     texto: f.texto,
     ...(typeof f.href === "string" && f.href.startsWith("/") && { href: f.href }),
     ...(f.abrir && typeof f.abrir.rotulo === "string" && abrirValido(f.abrir.url) && { abrir: { rotulo: f.abrir.rotulo, url: f.abrir.url } }),
     ...(d && typeof d.token === "string" && typeof d.texto === "string" && typeof d.ate === "number" && { desfazer: { token: d.token, texto: d.texto, ate: d.ate } }),
+    ...(linhas?.length && { linhas }),
     ...(typeof f.desfeito === "string" && { desfeito: f.desfeito }),
   };
 }
@@ -77,8 +84,9 @@ export function propostaValida(v: unknown): PropostaIA | null {
     .filter((r) => typeof r?.rotulo === "string" && !!r.rotulo && hrefInterno(r.href)).slice(0, 6).map((r) => ({ rotulo: String(r.rotulo).slice(0, 60), href: String(r.href) }));
   if (typeof p.tipo !== "string" || !(TIPOS as readonly string[]).includes(p.tipo) || typeof p.titulo !== "string" || !p.titulo.trim()
     || typeof p.token !== "string" || !p.token || !linhas?.length || !avisos) return null;
+  const formulario = p.tipo === "criar_os" ? formularioValido(p.formulario) : null;
   const comprovante = p.comprovante === "opcional" || p.comprovante === "obrigatorio" ? p.comprovante : null;
-  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
+  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(formulario && { formulario }), ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
 }
 
 /** As propostas dos resultados das ferramentas (a última de cada tipo; no máximo 2 por resposta). Aceita a proposta no
@@ -100,11 +108,11 @@ export function propostasDosResultados(resultados: unknown[]): PropostaIA[] {
 
 const tirarSelo = (proposta: unknown) => {
   if (!proposta || typeof proposta !== "object") return proposta;
-  const { token: _token, ...semToken } = proposta as Record<string, unknown>;
+  const { token: _token, formulario: _formulario, ...semToken } = proposta as Record<string, unknown>;
   return { ...semToken, situacao: "aguardando confirmação na tela" };
 };
 
-/** O resultado como o modelo recebe: as propostas sem o selo (o modelo não precisa dele, e não o repete) */
+/** O resultado como o modelo recebe: as propostas sem o selo e sem os ids do formulário (o modelo não precisa deles, e não os repete) */
 export function semSelo(dados: unknown): unknown {
   if (!dados || typeof dados !== "object" || !("proposta" in dados || "propostas" in dados)) return dados;
   const d = dados as Record<string, unknown>;

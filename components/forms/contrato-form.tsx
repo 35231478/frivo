@@ -762,7 +762,7 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
           <FormField
             label={passo > 1 ? "Valor da cobrança (R$)" : "Valor mensal (R$)"}
             hint={passo > 1 ? (valorMensalNum ? `${formatarMoeda(valorMensalNum)} · ${textoFrequencia(passo)}` : `Cobrado ${textoFrequencia(passo)}`) : valorMensalNum == null && itens.length && statusVal === "ATIVO" ? "Sem valor: o contrato não gera cobrança" : "Calculado: total líquido dos itens"}
-            dica="A soma dos itens menos o desconto. Gera a previsão no Contas a Receber e a medição de cada período."
+            dica="A soma dos itens menos o desconto. Gera a previsão no Contas a Receber e a fatura de cada período."
           >
             <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-medium text-ink" data-valor-cobranca>
               {valorMensalNum != null ? formatarMoeda(valorMensalNum) : "—"}
@@ -961,8 +961,8 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
         <div className="rounded-lg border border-surface-border px-3 divide-y divide-surface-linha" data-automacao>
           <ToggleSwitch
             label="Faturamento automático"
-            description={faturamentoAutomaticoVal ? `A medição sai sozinha no dia de faturamento, ${textoFrequencia(passo)}.` : undefined}
-            dica="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta por 2 dias e avisa no sino. Acompanhe em Financeiro › Faturamento de contratos."
+            description={faturamentoAutomaticoVal ? `A fatura sai sozinha no dia de faturamento, ${textoFrequencia(passo)}.` : undefined}
+            dica="No dia de faturamento, a rotina da manhã cria a fatura e segue para a aprovação; se falhar, tenta por 2 dias e avisa no sino. Acompanhe em Financeiro › Faturamento de contratos."
             checked={faturamentoAutomaticoVal}
             onChange={(v) => {
               setValue("faturamentoAutomatico", v, { shouldDirty: true });
@@ -977,7 +977,7 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
           />
           <ToggleSwitch
             label="Aprovar sem esperar o cliente"
-            dica="Ligada: a medição do contrato é criada aprovada e a conta a receber sai na hora. Desligada: a medição vai por e-mail para o cliente aprovar pelo link, e a rotina espera."
+            dica="Ligada: a fatura do contrato é criada aprovada e a conta a receber sai na hora. Desligada: a fatura vai por e-mail para o cliente aprovar pelo link, e a rotina espera."
             checked={aprovacaoAutomaticaVal}
             onChange={(v) => setValue("aprovacaoAutomatica", v, { shouldDirty: true })}
             disabled={!podeAutomatizar || !faturamentoAutomaticoVal}
@@ -985,7 +985,7 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
           <ToggleSwitch
             label="Emitir a NFS-e sozinha"
             description={emitirNfseAutoVal && !servicoIdVal ? "Escolha o serviço do catálogo nos itens: sem ele, a NFS-e fica pendente." : undefined}
-            dica="Após a aprovação, a NFS-e da medição é emitida no ambiente de Dados fiscais. Faltando dado, não emite e avisa no sino o que falta; pede a permissão Financeiro › Fiscal."
+            dica="Após a aprovação, a NFS-e da fatura é emitida no ambiente de Dados fiscais. Faltando dado, não emite e avisa no sino o que falta; pede a permissão Financeiro › Fiscal."
             checked={emitirNfseAutoVal}
             onChange={(v) => setValue("emitirNfseAuto", v, { shouldDirty: true })}
             disabled={!podeNfseAuto || !faturamentoAutomaticoVal}
@@ -1012,7 +1012,7 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
           )}
           <ToggleSwitch
             label="Emitir e enviar o boleto sozinho"
-            dica="Com a NF autorizada, o boleto de cada cobrança da medição é emitido no banco ligado e enviado por e-mail ao cliente. Pede a permissão Financeiro › Contas a receber."
+            dica="Com a NF autorizada, o boleto de cada cobrança da fatura é emitido no banco ligado e enviado por e-mail ao cliente. Pede a permissão Financeiro › Contas a receber."
             checked={emitirBoletoAutoVal}
             onChange={(v) => setValue("emitirBoletoAuto", v, { shouldDirty: true })}
             disabled={!podeBoletoAuto || !faturamentoAutomaticoVal}
@@ -1026,7 +1026,7 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
           </div>
           {podeAutomatizar && !temNfse && (
             <p className="py-2 text-xs text-ink-muted" data-nfse-desligada>
-              Módulo NFS-e desligado: registre a NF à mão na medição.
+              Módulo NFS-e desligado: registre a NF à mão na fatura.
             </p>
           )}
           {podeAutomatizar && temNfse && (!podeNfseAuto || !podeBoletoAuto) && (
@@ -1035,7 +1035,7 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
             </p>
           )}
           {!podeAutomatizar && (
-            <p className="py-2 text-xs text-ink-muted" data-automacao-sem-permissao>Só quem tem a permissão Financeiro › Medições liga o faturamento automático.</p>
+            <p className="py-2 text-xs text-ink-muted" data-automacao-sem-permissao>Só quem tem a permissão Financeiro › Faturamento de contratos liga o faturamento automático.</p>
           )}
         </div>
       </BlocoRecolhido>
@@ -1188,7 +1188,7 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
         <FormSection title="Responsável técnico" icon={<HardHat className="w-3.5 h-3.5" />}>
           <FormGrid>
             <FormField label="Responsável técnico" hint="Colaborador responsável por este contrato" name="responsavelTecnicoId" valor={watch("responsavelTecnicoId") ?? ""}
-              dica="Contrato novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Cadastrar ou editar aqui mexe no cadastro do colaborador, valendo em todo o sistema.">
+              dica="Contrato novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Cadastrar ou editar aqui altera o cadastro do colaborador, valendo em todo o sistema.">
               <Controller
                 name="responsavelTecnicoId"
                 control={control}
@@ -1352,7 +1352,7 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
                 <input type="radio" checked={faturamentoAdicionaisVal !== "CONSOLIDADO"} onChange={() => setValue("faturamentoAdicionais", "SEPARADO")} className="accent-primary-600" />
                 Faturas separadas
               </span>
-              <span className="text-xs text-ink-muted">Cada OS gera a própria medição de adicional (padrão).</span>
+              <span className="text-xs text-ink-muted">Cada OS gera a própria fatura de adicional (padrão).</span>
             </label>
             <label className={cn("flex flex-col gap-1 p-3 border rounded-lg cursor-pointer transition-colors", faturamentoAdicionaisVal === "CONSOLIDADO" ? "border-acento bg-acento-claro/40" : "border-surface-border hover:border-acento/40")}>
               <span className="flex items-center gap-2 text-sm font-medium text-ink">

@@ -150,7 +150,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     const t = texto(h);
     expect(t).toContain("Esta NF parece ser do Pedido PCI-2026-0001 — vincular?");
     expect(t).toContain("Mesmo fornecedor da NF");
-    expect(t).toContain("2 de 2 itens batem: Filtro secador (produto); Gás R410A (produto)");
+    expect(t).toContain("2 de 2 itens conferem: Filtro secador (produto); Gás R410A (produto)");
     expect(t).toContain("Quantidades: a NF cobre tudo o que falta");
     expect(h).toContain("data-vai-sozinho");
     // o campo com busca nasce fechado: o que a página mostra é o estado vazio dele
@@ -548,7 +548,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
         versao, movimento: "COMPRA", categoriaId: "catB", centroCustoId: "ccA", codigoReferencia: "INT-9", observacao: "Conferida", compradorId: "uAdm",
         // O que veio da nota é ignorado, mesmo que venha outra coisa no corpo
         fornecedorId: "fOutro", dataCompra: "2026-01-01", frete: 999, itens: [{ produtoId: "pGas", descricao: "Outro", quantidade: 50, unidade: "kg", valorEstimado: 1 }], ...x }, { id });
-      expect((await salvar({ movimento: "PEDIDO" })).json.campos.movimento).toContain("Desvincule a nota antes");
+      expect((await salvar({ movimento: "PEDIDO" })).json.campos.movimento).toContain("Desvincule a nota ou use Excluir");
       expect((await salvar({ categoriaId: null })).json.campos.categoriaId).toBe("Escolha a categoria.");
       logar(COMPRAS_VER, "uSol");
       expect((await salvar()).status).toBe(403);

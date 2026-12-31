@@ -6,7 +6,7 @@
 import { lerRespostaDoCertificado } from "@/lib/bancos/itau-api";
 import { describe, expect, it } from "vitest";
 import {
-  assinarTokenAviso, avisosDoCorpoItau, codigoBarrasDaLinha, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, credencialBasic,
+  assinarTokenAviso, avisosDoCorpoItau, codigoBarrasDaLinha, codigosDaRespostaItau, conferenciaDaRespostaItau, conferenciaItau, corpoEmissaoItau, credencialBasic,
   dacNossoNumeroItau, dataPagamentoItau, idBeneficiarioItau, idBoletoItau, integracaoDoTokenAviso, linhaDoCodigoBarras, linhaFormatada,
   partesDoIdBoletoItau, percentualItau, semRotulo, situacaoDaRespostaItau, textoItau, tokenAvisoValido, valorItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
@@ -161,9 +161,10 @@ describe("linha digitável e código de barras", () => {
   });
   it("a resposta só com um dos dois completa o outro; nosso número com 8; Pix do bolecode quando vem", () => {
     expect(codigosDaRespostaItau({ data: { dado_boleto: { dados_individuais_boleto: [{ numero_nosso_numero: "7965", codigo_barras: BARRAS }] }, dados_qrcode: { emv: "000201pix" } } }))
-      .toEqual({ nossoNumero: "00007965", linhaDigitavel: LINHA, codigoBarras: BARRAS, pixCopiaECola: "000201pix" });
+      .toEqual({ nossoNumero: "00007965", linhaDigitavel: LINHA, codigoBarras: BARRAS, pixCopiaECola: "000201pix", txid: null });
+    expect(codigosDaRespostaItau({ data: { dados_qrcode: { emv: "000201pix", txid: "TX-FICTICIO-1" } } })).toMatchObject({ pixCopiaECola: "000201pix", txid: "TX-FICTICIO-1" });
     expect(codigosDaRespostaItau({ data: [{ dado_boleto: { dados_individuais_boleto: [{ numero_linha_digitavel: LINHA }] } }] }).codigoBarras).toBe(BARRAS);
-    expect(codigosDaRespostaItau({})).toEqual({ nossoNumero: null, linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null });
+    expect(codigosDaRespostaItau({})).toEqual({ nossoNumero: null, linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null, txid: null });
   });
   it("intercalado 2 de 5: 44 números = 405 módulos (início 4, 22 pares de 18, fim 5)", () => {
     expect(barrasIntercalado25(BARRAS).reduce((s, [, w]) => s + w, 0)).toBe(405);
@@ -216,6 +217,19 @@ describe("aviso de pagamento e o nosso OAuth2", () => {
     expect(avisosDoCorpoItau({ boletos: [{ numeroNossoNumero: "00007965", idBeneficiario: "150000572639", dataInclusaoPagamento: "2022-06-21" }, { semNumero: true }] }))
       .toEqual([{ nossoNumero: "00007965", idBeneficiario: "150000572639", data: "2022-06-21" }]);
     expect(avisosDoCorpoItau(null)).toEqual([]);
+  });
+  it("o corpo do PDF Webhook de Cobrança: valor em texto e valorCreditado nulo não atrapalham", () => {
+    const boleto = { idBeneficiario: "150000572639", codigoCarteira: "109", numeroNossoNumero: "00000042", valorPagoTotalCobranca: "707.00", valorCreditado: null,
+      dataInclusaoPagamento: "2026-12-30", dataCredito: "2026-12-31", chavePix: null, txid: null, endToEndId: null };
+    expect(avisosDoCorpoItau({ boletos: [boleto, { ...boleto, numeroNossoNumero: "43", dataInclusaoPagamento: null }] })).toEqual([
+      { nossoNumero: "00000042", idBeneficiario: "150000572639", data: "2026-12-30" }, { nossoNumero: "00000043", idBeneficiario: "150000572639", data: null }]);
+  });
+  it("valor pago em texto, com ponto, vírgula ou centavos; baixada com pagamento é paga, baixada sem pagamento é cancelada", () => {
+    const consulta = (situacao: string, valor?: string) => ({ data: [{ dado_boleto: { dados_individuais_boleto: [{ situacao_geral_boleto: situacao }],
+      pagamentos_cobranca: valor === undefined ? [] : [{ valor_pago_total_cobranca: valor, valor_creditado: null }] } }] });
+    expect(["707.00", "707,00", "1.707,50", "000000000000070700", ""].map((v) => valorRecebidoItau(consulta("Paga", v)))).toEqual([707, 707, 1707.5, 707, null]);
+    expect([consulta("Baixada", "707.00"), consulta("Baixada via Pix"), consulta("Baixada"), consulta("Baixada", "0.00"), consulta("Aguardando Pagamento", "707.00")].map(conferenciaDaRespostaItau))
+      .toEqual(["PAGO", "PAGO", "CANCELADO", "CANCELADO", "EM_ABERTO"]);
   });
   it("token assinado: vale com o segredo certo e no prazo; outro segredo, adulterado ou vencido, não", () => {
     const t = assinarTokenAviso("integ-1", "segredo", 2_000);

@@ -6,6 +6,7 @@ import { apagarCopiasIaDoOrcamento } from "@/lib/ia/orcamento/documentos-server"
 import { podeEditarPedido, type UsuarioPedido } from "@/lib/compras/pedido";
 import { desfazerRecebimentos, ErroRecebimento, recebimentosValendo } from "@/lib/compras/recebimento-server";
 import { desfazerNotasDaCompra, motivoNaoExcluirComNota, notasLancadasDaCompra } from "@/lib/compras/excluir-compra-nota-server";
+import { soltarNotasDaCompraLancada } from "@/lib/compras/nota-na-compra-lancada-server";
 import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { excluirContaReceber } from "@/lib/financeiro/conta-receber-server";
 import { ErroConta } from "@/lib/financeiro/erro-conta";
@@ -157,6 +158,7 @@ const DEFS: Record<TipoExcluivel, Def> = {
     },
     antes: async (id, tx, ator) => {
       const numero = (await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { numero: true } })).numero;
+      await soltarNotasDaCompraLancada(tx, { empresaId: ator.empresaId, usuarioId: ator.id, pedidoId: id });
       await desfazerNotasDaCompra(tx, { empresaId: ator.empresaId, usuarioId: ator.id, pedidoId: id, motivo: `Compra ${numero} excluída` });
       await desfazerRecebimentos(tx, { empresaId: ator.empresaId, usuarioId: ator.id, pedidoId: id, motivo: `Compra ${numero} excluída`, refaz: false });
     },

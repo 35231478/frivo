@@ -367,7 +367,7 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
     const vs = await visitas(osId);
     expect([lote(vs.find((v: any) => v.id === v1.id)), lote(vs.find((v: any) => v.id === v2.id))]).toEqual([faixa(1, 25), faixa(26, 50)]);
     for (const acao of [{ acao: "TIRAR_DIA", visitaId: v1.id }, { acao: "MOVER_VISITA", visitaId: v2.id, dia: "2026-11-20" }, { acao: "MOVER_EQUIPAMENTOS", equipamentoIds: ["q051"], paraVisitaId: v1.id }])
-      expect((await chamar("POST", osId, acao)).json.erro).toBe("Esta visita já começou, foi concluída ou cancelada: o planejamento não mexe nela.");
+      expect((await chamar("POST", osId, acao)).json.erro).toBe("Esta visita já começou, foi concluída ou cancelada: o planejamento não altera a visita.");
     expect(v3.id).toBe(vs.find((v: any) => lote(v).includes("q051")).id);
   });
 

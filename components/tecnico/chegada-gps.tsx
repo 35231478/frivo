@@ -19,7 +19,7 @@ import { inicioBloqueado, osJaComecou } from "@/lib/tecnico/assinatura-pendente"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTecnico, useVista } from "@/components/tecnico/contexto";
 import { emAndamentoAgora } from "@/components/tecnico/meu-dia";
-import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
+import { RotuloCheguei, useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { chaveDiaBR } from "@/lib/fuso";
 import { situacaoDoCartao, guardadoDoRetrato, visitaEncerradaAqui, type Guardado } from "@/lib/tecnico/chegada";
 import { observarPosicao, permissaoLocalizacao, type Coordenadas } from "@/lib/tecnico/geo";
@@ -179,7 +179,7 @@ function FolhaChegada({ c, nome, onAgoraNao }: { c: CartaoTela; nome: string; on
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => void chegar()} disabled={!!tocando} data-chegada-registrar
             className="flex-1 min-h-[44px] rounded-card bg-acento text-white text-sm font-bold active:bg-acento-hover disabled:opacity-60 touch-target">
-            {ACAO_REGISTRAR_CHEGADA}
+            {tocando === "CHEGOU" ? <RotuloCheguei registrando /> : ACAO_REGISTRAR_CHEGADA}
           </button>
           <button type="button" onClick={onAgoraNao} disabled={!!tocando} data-chegada-agora-nao
             className="shrink-0 min-h-[44px] px-3 text-sm font-semibold text-ink-muted active:text-ink disabled:opacity-60 touch-target">

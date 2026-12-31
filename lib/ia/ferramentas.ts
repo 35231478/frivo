@@ -190,7 +190,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "dados_laudo_os",
-    descricao: "Dados COMPLETOS de uma OS para redigir laudo/relatório técnico: tudo de consultar_os mais as respostas dos checklists/formulários por atividade e por equipamento. Use quando pedirem laudo, relatório técnico ou parecer de uma OS.",
+    descricao: "Dados COMPLETOS de uma OS para o relatório da OS: tudo de consultar_os mais as respostas dos checklists/formulários por atividade e por equipamento. Use quando pedirem relatório, laudo ou parecer de uma OS.",
     entrada: z.object({ numero: textoCurto(40) }).strict(),
     schema: { type: "object", properties: { numero: { type: "string", description: "Número da OS ou do chamado" } }, required: ["numero"], additionalProperties: false },
     exige: [["ordens", "visualizar"]],

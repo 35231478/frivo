@@ -9,6 +9,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
+import { chaveHojeBR } from "@/lib/fuso";
 import { permissoesTotais } from "@/lib/permissoes";
 import { lerCsv } from "@/lib/folha/planilha";
 
@@ -78,8 +79,8 @@ describe.skipIf(!URL_PG)("Números que saem do sistema: orçamentos e contratos 
     await prisma.orcamento.update({ where: { id: r.json.id }, data: { validadeEm: civil(validade) } });
     return r.json.id as string;
   };
-  // O banco grava criadoEm pela hora real; aqui segue o relógio do teste, senão a lista do mês sai vazia a partir de janeiro
-  const enviar = (id: string) => prisma.orcamento.update({ where: { id }, data: { status: "ENVIADO", enviadoEm: new Date(), criadoEm: new Date() } });
+  // O banco grava criadoEm e a data do orçamento pela hora real; aqui seguem o relógio do teste, senão a lista do mês sai vazia a partir de janeiro
+  const enviar = (id: string) => prisma.orcamento.update({ where: { id }, data: { status: "ENVIADO", enviadoEm: new Date(), criadoEm: new Date(), dataOrcamento: civil(chaveHojeBR()) } });
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=12`;

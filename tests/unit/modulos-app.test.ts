@@ -50,14 +50,15 @@ describe("as portas de /api/tecnico (um jeito só)", () => {
     for (const l of livres) expect(rotas.map(rotaDoArquivo)).toContain(l);
   });
 
-  it("toda rota do app pergunta pelo App do colaborador (direto ou pelo guarda das conversas)", () => {
+  it("toda rota do app pergunta pelo App do colaborador (direto ou pelo guarda das conversas ou dos documentos)", () => {
     const semPorta = rotas.filter((arq) => {
       if (livres.has(rotaDoArquivo(arq))) return false;
       const s = ler(arq);
-      return !/exigirModuloNaApi\([^)]*"app-tecnico"\)/.test(s) && !s.includes("guardaTecnico()");
+      return !/exigirModuloNaApi\([^)]*"app-tecnico"\)/.test(s) && !s.includes("guardaTecnico()") && !s.includes("guardaDosMeusDocumentos()");
     });
     expect(semPorta).toEqual([]);
     expect(ler("lib/chat/rotas-server.ts")).toMatch(/guardaTecnico[\s\S]*exigirModuloNaApi\([^)]*"app-tecnico"\)/);
+    expect(ler("lib/tecnico/documentos-app.ts")).toMatch(/guardaDosMeusDocumentos[\s\S]*exigirModuloNaApi\([^)]*"app-tecnico"\)/);
   });
 
   it("a fila do aparelho, o checklist do veículo e a posição NUNCA perguntam pelo App", () => {
