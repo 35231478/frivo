@@ -538,13 +538,13 @@ export const LABELS_MES: Record<number, string> = {
 export const LABELS_TIPO_RELATORIO: Record<string, string> = {
   PMOC: "PMOC",
   MANUTENCAO: "Relatório de Manutenção",
-  MEDICAO: "Medição",
+  MEDICAO: "Fatura",
 };
 
 export const TITULO_RELATORIO: Record<string, string> = {
   PMOC: "RELATÓRIO DE MANUTENÇÃO DO PMOC",
   MANUTENCAO: "RELATÓRIO DE MANUTENÇÃO",
-  MEDICAO: "RELATÓRIO DE MEDIÇÃO",
+  MEDICAO: "RELATÓRIO DE FATURAMENTO",
 };
 
 export const LABELS_STATUS_RELATORIO: Record<string, string> = {

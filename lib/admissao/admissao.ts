@@ -352,7 +352,7 @@ export const obrigatoriosDa = (docs: DocumentoPedido[]) => docs.filter((d) => d.
 
 /** Os campos que o sistema preenche. O resto do texto é da empresa — nenhuma cláusula é inventada. */
 export interface DadosContrato {
-  empresa: string; empresaCnpj: string;
+  empresa: string; razaoSocial: string; empresaCnpj: string;
   nome: string; cpf: string; rg: string; endereco: string;
   cargo: string; salario: string; jornada: string; admissao: string;
   experienciaDias: number; experienciaProrrogacaoDias: number;
@@ -360,7 +360,7 @@ export interface DadosContrato {
 }
 
 export const CAMPOS_CONTRATO = [
-  "empresa", "empresaCnpj", "nome", "cpf", "rg", "endereco", "cargo", "salario", "jornada",
+  "empresa", "razaoSocial", "empresaCnpj", "nome", "cpf", "rg", "endereco", "cargo", "salario", "jornada",
   "admissao", "experienciaDias", "experienciaProrrogacaoDias", "cidade", "data",
 ] as const;
 

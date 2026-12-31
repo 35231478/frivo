@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { execucoesDesejadas, type EstadoCronograma, type ItemCronograma } from "@/lib/pmoc-cronograma";
 import {
-  acaoRenovacaoGerada, acaoRenovadoDe, avisosDaVigencia, comReferencia, deslocarInicioDoItem, lerReferencia, mesesDeDeslocamento, nomeDaRenovacao, planejarRenovacao,
+  acaoRenovacaoGerada, acaoRenovadoDe, avisosDaVigencia, comReferencia, deslocarInicioDoItem, inicioDoItemRenovado, lerReferencia, mesesDeDeslocamento, nomeDaRenovacao, planejarRenovacao,
   renovacaoSchema, executoresFora, resumoDoQueFoi, somarDias, somarMeses, umAnoDepois, vigenciaProposta, PREFIXO_RENOVACAO_GERADA, TEXTO_MOTIVO_FORA,
   type ItemDeOrigem, type OrigemRenovacao,
 } from "@/lib/pmoc-renovacao";
@@ -75,6 +75,23 @@ describe("renovação do PMOC: datas", () => {
     expect(deslocarInicioDoItem("2026-11-15", "2026-11-12", "2027-11-30")).toBe("2027-11-30");
     // renovação adiantada (10 meses depois)
     expect(deslocarInicioDoItem("2027-04-01", "2026-11-12", "2027-09-01")).toBe("2028-02-01");
+  });
+
+  it("a periodicidade não se perde quando os meses andados não cabem no intervalo: o item continua de onde parou", () => {
+    const sem = { dataInicio: "2026-06-01", intervaloMeses: 6, diaExecucao: 23 }, tri = { ...sem, dataInicio: "2026-03-01", intervaloMeses: 3 }, comOPlano = { ...sem, dataInicio: "2026-01-01" };
+    const ANO = { dataInicio: "2026-01-01", dataExpiracao: "2026-12-31" }, PRORROGADO = { ...ANO, dataExpiracao: "2027-02-28" }, MARCO = { dataInicio: "2027-03-01", dataExpiracao: "2028-02-29" };
+    // junho e dezembro continuam junho e dezembro (andar 14 meses daria agosto: oito meses sem a semestral)
+    expect(inicioDoItemRenovado(sem, PRORROGADO, MARCO)).toBe("2027-06-01");
+    expect(inicioDoItemRenovado(tri, PRORROGADO, MARCO)).toBe("2027-03-01");
+    // a que começou com o plano: janeiro e julho
+    expect(inicioDoItemRenovado(comOPlano, PRORROGADO, MARCO)).toBe("2027-07-01");
+    expect(inicioDoItemRenovado({ ...comOPlano, intervaloMeses: 12 }, PRORROGADO, MARCO)).toBe("2028-01-01");
+    // sem prorrogar, dois meses sem plano: a de janeiro não foi feita, então começa com o plano novo
+    expect(inicioDoItemRenovado(comOPlano, ANO, MARCO)).toBe("2027-03-01");
+    // renovado adiantado, em novembro: só conta o que o plano antigo previu até a véspera
+    expect(inicioDoItemRenovado(sem, ANO, { dataInicio: "2026-11-01", dataExpiracao: "2027-10-31" })).toBe("2026-12-01");
+    // renovação de um ano: nada muda
+    expect(inicioDoItemRenovado(sem, ANO, { dataInicio: "2027-01-01", dataExpiracao: "2027-12-31" })).toBe("2027-06-01");
   });
 
   it("observações da vigência: começa antes do fim da atual; início que já passou", () => {

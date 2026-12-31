@@ -127,13 +127,13 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
     for (const c of f.campos) pontosDoCampo.set(c.id, f.avaliado ? c.pontos : null);
   }
   const statusDe = new Map(atividades.map((a) => [a.id, a]));
-  const cartao = (c: Omit<FormularioDaOs, "situacao" | "pontos" | "privado" | "interno" | "arquivado" | "editavel" | "motivoTravado">): FormularioDaOs => {
+  const cartao = (c: Omit<FormularioDaOs, "situacao" | "pontos" | "privado" | "interno" | "arquivado" | "editavel" | "motivoTravado">, atendido = false): FormularioDaOs => {
     const e = estado.get(c.chave);
     // a chave termina no id do formulário (menos a do checklist, que não tem formulário)
     const interno = c.origem !== "checklist" && internos.has(c.chave.slice(c.chave.lastIndexOf(":") + 1));
     const a = statusDe.get(c.atividade.id)!;
     const motivoTravado = travaDaEdicao(c, a.status, a.ordemServico.status);
-    return { ...c, editavel: !motivoTravado, motivoTravado, situacao: situacaoDoFormulario(c.perguntas), pontos: somaDosPontos(perguntasVisiveis(c.perguntas)), privado: interno || !!e?.privado, ...(interno && { interno }), arquivado: !!e?.arquivadoEm };
+    return { ...c, editavel: !motivoTravado, motivoTravado, situacao: situacaoDoFormulario(c.perguntas, atendido), pontos: somaDosPontos(perguntasVisiveis(c.perguntas)), privado: interno || !!e?.privado, ...(interno && { interno }), arquivado: !!e?.arquivadoEm };
   };
 
   for (const a of atividades) {
@@ -172,7 +172,7 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
       if (!oFormularioEhOCartao) lista.push(cartao({
         chave: chaveChecklist(a.id, eqId), origem: "checklist", tipo: TIPO_CHECKLIST, nome: v.sala, detalhe: [v.linha, a.titulo].filter(Boolean).join(" · "),
         atividade: { id: a.id, titulo: a.titulo }, equipamentoId: eqId, ...quem, perguntas, ...fotosDoEquipamento,
-      }));
+      }, e.feito && e.completo));
       const cartaoDoFormulario = (fid: string, nome: string, campos: CampoFormularioTela[], respostas: Record<string, { resposta: string | null; arquivoUrl: string | null }>) => {
         // A condicional que não se aplica não aparece nem conta, e as outras guardam o número do formulário
         const aparecem = new Set(camposVisiveis(campos, respostas).map((c) => c.id));

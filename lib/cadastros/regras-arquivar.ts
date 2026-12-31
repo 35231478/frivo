@@ -23,9 +23,9 @@ export interface MedicaoExclusao {
  * Antes, a rota apagava em qualquer etapa (e com conta ligada estourava na chave estrangeira).
  */
 export function motivoNaoExcluirMedicao(m: MedicaoExclusao): string | null {
-  if (m.status !== "RASCUNHO") return "Só o rascunho pode ser excluído. Depois de enviada, a medição é cancelada, não apagada.";
-  if (m.contasReceber > 0) return "Esta medição já gerou conta a receber. Cancele em vez de excluir.";
-  if (m.notasFiscais > 0 || (m.nfNumero ?? "").trim()) return "Esta medição já tem nota fiscal. Cancele em vez de excluir.";
+  if (m.status !== "RASCUNHO") return "Só o rascunho pode ser excluído. Depois de enviada, a fatura é cancelada, não apagada.";
+  if (m.contasReceber > 0) return "Esta fatura já gerou conta a receber. Cancele em vez de excluir.";
+  if (m.notasFiscais > 0 || (m.nfNumero ?? "").trim()) return "Esta fatura já tem nota fiscal. Cancele em vez de excluir.";
   return null;
 }
 
@@ -66,6 +66,16 @@ export function motivoNaoCancelarContaPagar(c: ContaPagarSituacao): string | nul
   if (c.status === "PAGO_TOTAL") return "Conta paga: estorne o pagamento antes de cancelar.";
   if (c.status === "PAGO_PARCIAL" || Number(c.valorPago ?? 0) > 0) return MSG_CANCELAR_COM_PAGAMENTO;
   return null;
+}
+
+/**
+ * O "Excluir lançamento" da despesa (linha, lote e Extrato): a paga estorna antes. A origem (compra, folha, OS), o mês
+ * fechado e a conciliação quem confere é o servidor (lib/financeiro/excluir-lancamento-server), e a janela mostra.
+ */
+export const MSG_EXCLUIR_PAGA = "Despesa paga: estorne o pagamento antes.";
+export function motivoNaoExcluirContaPagar(c: ContaPagarSituacao): string | null {
+  if (c.status === "PAGO_TOTAL") return MSG_EXCLUIR_PAGA;
+  return c.status === "PAGO_PARCIAL" || Number(c.valorPago ?? 0) > 0 ? "Já tem pagamento: estorne antes de excluir." : null;
 }
 
 /** Editar: conta paga ou cancelada está encerrada; a tela já esconde o botão e a rota passa a recusar. */

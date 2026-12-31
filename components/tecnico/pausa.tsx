@@ -10,7 +10,7 @@
  */
 import { useState } from "react";
 import { AvisoRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
-import { Bell, PauseCircle, PlayCircle, XCircle } from "lucide-react";
+import { Bell, PackageSearch, PauseCircle, PlayCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -24,7 +24,7 @@ import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { CartaoFormulario } from "@/components/tecnico/formulario-atividade";
 import { faltamParaImpedir } from "@/lib/tecnico/formularios-atividade";
-import { MOTIVO_OFICINA, MOTIVOS_PADRAO, OBSERVACAO_MAX, duracaoCurta, problemaDaPausa, type MotivoPausaTela } from "@/lib/pausas/regras";
+import { MOTIVO_OFICINA, MOTIVOS_PADRAO, motivoDeMaterial, OBSERVACAO_MAX, duracaoCurta, problemaDaPausa, type MotivoPausaTela } from "@/lib/pausas/regras";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { useAgora } from "@/lib/tecnico/use-agora-certa";
 
@@ -185,18 +185,40 @@ export function BotaoPausar({ r, x, registrar, className, aoFechar }: { r: Retra
 }
 
 /**
+ * "Pedir material", na área de Materiais: um atalho para a mesma pausa, com "Falta de peça/material" já marcado. O registro
+ * e o aviso ao escritório são os da pausa. Pedir sem pausar a visita não existe (decisão do Edione em aberto).
+ */
+export function BotaoPedirMaterial({ r, x, registrar, aoPedir }: { r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; aoPedir?: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const podeGravar = usePodeGravar();
+  if (!podeGravar || !podePausar(x)) return null;
+  return (
+    <>
+      <button type="button" onClick={() => setAberto(true)} data-pedir-material
+        className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target active:bg-surface-alt">
+        <PackageSearch className="w-5 h-5 text-primary-700" aria-hidden /> Pedir material
+      </button>
+      {aberto && <ModalPausar r={r} x={x} registrar={registrar} pedido onFechar={() => setAberto(false)} aoPausar={aoPedir} />}
+    </>
+  );
+}
+
+/**
  * O modal do motivo da pausa. Também serve à pergunta das OS simultâneas ("Pausar e iniciar esta?"): aí pausa a OUTRA
  * OS (só o id dela e os motivos da empresa) e `aoPausar` segue com o toque que esperava.
  */
-export function ModalPausar({ r, x, os, registrar, onFechar: fechar, aoPausar, textoSugerido }: {
+export function ModalPausar({ r, x, os, registrar, onFechar: fechar, aoPausar, textoSugerido, pedido = false }: {
   /** OS simultâneas: a OS que para, quando não é a da tela (o número vai no título) */ os?: string;
   r: Pick<RetratoAtividade, "motivosPausa" | "presentes">; x: { atividade: Pick<ExecucaoTela["atividade"], "id"> }; registrar: Registrar; onFechar: () => void;
   aoPausar?: () => void;
   /** OS simultâneas: o texto pronto do motivo que pede texto ("Atender a OS-0012"), para não digitar na pressa */
   textoSugerido?: string;
+  /** "Pedir material": o motivo da falta de material já vem marcado */
+  pedido?: boolean;
 }) {
   const motivos = motivosDoRetrato(r);
-  const [escolhido, setEscolhido] = useState<MotivoPausaTela | null>(null);
+  const inicial = pedido ? motivoDeMaterial(motivos) : null;
+  const [escolhido, setEscolhido] = useState<MotivoPausaTela | null>(inicial);
   const [observacao, setObservacao] = useState("");
   const [foto, setFoto] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
@@ -231,7 +253,7 @@ export function ModalPausar({ r, x, os, registrar, onFechar: fechar, aoPausar, t
     // g2-29: a folha de baixo, como o Concluir, o extra e o "Faltam N"
     <Modal aberto folha titulo={os ? `Pausar ${rotuloDaOs(os)}` : "Pausar atividade"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-pausar>
-        <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { setEscolhido(null); setObservacao(""); setFoto(null); guardado.dispensar(); }} />
+        <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { setEscolhido(inicial); setObservacao(""); setFoto(null); guardado.dispensar(); }} />
         <fieldset className="space-y-2">
           {/* 23/12: a atividade é uma só para a dupla; quem pausa precisa saber que o colega também para */}
           {juntos.length > 0 && <p className="text-base text-ink" data-pausa-da-equipe>A pausa vale também para {new Intl.ListFormat("pt-BR").format(juntos)}.</p>}
@@ -257,7 +279,7 @@ export function ModalPausar({ r, x, os, registrar, onFechar: fechar, aoPausar, t
         <label className="block space-y-1">
           <span className="text-sm font-medium text-ink">{escolhido?.pedeTexto ? "Qual o motivo?" : "Observação (opcional)"}</span>
           <textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={OBSERVACAO_MAX} data-observacao-pausar
-            placeholder={escolhido?.pedeTexto ? "Escreva o motivo" : "Ex.: peça chega amanhã às 10h"} className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
+            placeholder={escolhido?.pedeTexto ? "Escreva o motivo" : pedido ? "Ex.: 1 capacitor 35 µF" : "Ex.: peça chega amanhã às 10h"} className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
         </label>
         <BotaoDitar valor={observacao} onChange={(t) => setObservacao(t.slice(0, OBSERVACAO_MAX))} rotulo={escolhido?.pedeTexto ? "motivo da pausa" : "observação da pausa"} />
         <div className="space-y-2">

@@ -146,7 +146,7 @@ describe("D15: a folha e a admissão", () => {
     await clicar($("[data-voltar-ao-padrao]"));
     await clicar($("[data-salvar-config]"));
     const { DOCUMENTOS_PADRAO } = await import("@/lib/admissao/admissao");
-    expect(semAntes(chamadas.find((c) => c.metodo === "PUT")!.corpo)).toEqual({ contratoModelo: "Texto da empresa", orientacoes: "Exame", documentos: DOCUMENTOS_PADRAO, validadeDias: 7, experienciaDias: 45, experienciaProrrogacaoDias: 45 });
+    expect(semAntes(chamadas.find((c) => c.metodo === "PUT")!.corpo)).toEqual({ contratoModelo: "Texto da empresa", orientacoes: "Exame", documentos: DOCUMENTOS_PADRAO, validadeDias: 7, assinaturaReforcada: false, experienciaDias: 45, experienciaProrrogacaoDias: 45 });
   });
 });
 

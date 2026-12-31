@@ -27,6 +27,8 @@ export const execucaoSchema = z.object({
   /** Nova OS (como no Field): a observação e a classificação da atividade, já na abertura */
   observacao: z.string().trim().max(OBSERVACAO_MAX).optional().nullable(),
   classificacaoId: z.string().optional().nullable(),
+  /** false = não manda "Nova OS para você" (a caixa do cartão do chat). Ausente, como na tela: manda */
+  avisarTecnicos: z.boolean().optional(),
 });
 
 /**
@@ -52,6 +54,8 @@ export interface ExecucaoPreparada {
   /** `autor`: o colaborador que abre a OS para ele mesmo, no app (não recebe "Nova OS para você") */
   tecnicos: Awaited<ReturnType<typeof resolverTecnicos>> & { autor?: string };
   veiculoId: string | null;
+  /** false = quem executa não recebe "Nova OS para você" */
+  avisarTecnicos?: boolean;
 }
 
 /** Valida o bloco `execucao` do corpo (tipo de OS, data, equipe/colaboradores, veículo) contra a empresa. */
@@ -86,7 +90,7 @@ export async function prepararExecucao(empresaId: string, exec: unknown): Promis
       execucao: {
         titulo: parsed.data.titulo?.trim() || tipoOs?.nome || "Atendimento",
         tipoOsId, prazoExecucaoDias: tipoOs?.prazoExecucaoDias ?? null, dataAgendada, semHorario, duracaoMin: parsed.data.duracaoMin ?? null, tecnicos, veiculoId,
-        observacao: parsed.data.observacao || null, classificacaoId,
+        observacao: parsed.data.observacao || null, classificacaoId, ...(parsed.data.avisarTecnicos === false && { avisarTecnicos: false }),
       },
     };
   } catch (e) {
@@ -115,7 +119,7 @@ export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empre
     },
     select: { id: true },
   });
-  avisarTecnicosDaNova(atividade.id, e.tecnicos);
+  if (e.avisarTecnicos !== false) avisarTecnicosDaNova(atividade.id, e.tecnicos);
   // A OS leva o tipo da 1ª atividade (orçamento, obra, ocorrência); quem já nasceu com tipo fica como está
   if (e.tipoOsId && !op.osComTipo) await tx.ordemServico.updateMany({ where: { id: ordemServicoId, empresaId, tipoOsId: null }, data: { tipoOsId: e.tipoOsId } });
   return atividade.id;

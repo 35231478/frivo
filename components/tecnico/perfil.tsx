@@ -4,7 +4,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { sair } from "@/lib/sair";
 import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
-import { AlertTriangle, Bell, Building2, ChevronDown, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, Building2, ChevronDown, ClipboardCheck, FileSignature, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { DetalhesLocalizacao } from "@/components/tecnico/indicador-localizacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -15,6 +15,7 @@ import { rotuloSync } from "@/components/tecnico/indicador-sync";
 import { irPara, useTecnico, useVista, voltarPara, type SecaoPerfil } from "@/components/tecnico/contexto";
 import { PreferenciaRota, useNomeAppRota } from "@/components/tecnico/rota";
 import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
+import { DocumentosApp } from "@/components/tecnico/documentos-app";
 import { MinhaAssinatura } from "@/components/tecnico/minha-assinatura";
 import { useEnviosConfirmados, useTotaisComissao } from "@/components/tecnico/comissoes-do-dia";
 import { totalPendente, useDespesasConhecidas } from "@/components/tecnico/despesas";
@@ -120,7 +121,7 @@ export const ROTULO_OPERACAO: Record<string, string> = {
 };
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {
-  comissoes: "Minhas comissões", pagamento: "Dados de pagamento", dados: "Meus dados", assinatura: "Minha assinatura", avisos: "Avisos", rota: "App de rota", sincronizacao: "Sincronização",
+  comissoes: "Minhas comissões", pagamento: "Dados de pagamento", dados: "Meus dados", assinatura: "Minha assinatura", documentos: "Documentos", avisos: "Avisos", rota: "App de rota", sincronizacao: "Sincronização",
   localizacao: "Localização", acesso: "Primeiro acesso",
 };
 const abrir = (sec: SecaoPerfil) => irPara({ ver: "perfil", sec });
@@ -180,6 +181,7 @@ function TelaDaSecao({ sec, perfilInicial, checklist }: { sec: SecaoPerfil; perf
     case "comissoes": return <ComissoesDoApp />;
     case "pagamento": return <DadosPagamentoApp />;
     case "assinatura": return <MinhaAssinatura />;
+    case "documentos": return <DocumentosApp />;
     case "avisos": return <TelaAvisos />;
     case "rota": return <PreferenciaRota />;
     case "sincronizacao": return <TelaSincronizacao checklist={checklist} />;
@@ -306,6 +308,14 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
       {/* Quem também trabalha no escritório volta por aqui, sem sair da conta */}
       {usuario.escritorio && (
         <div className={CARTAO}><LinhaApp Icone={Building2} rotulo="Ir para o escritório" href="/dashboard" data-linha-perfil="escritorio" /></div>
+      )}
+
+      {/* O que a empresa enviou para assinar: fora do recolhido, porque alguém espera. Sem nada enviado, não aparece */}
+      {usuario.documentos && (
+        <div className={CARTAO}>
+          <LinhaApp Icone={FileSignature} rotulo="Documentos" valor={usuario.documentos.paraAssinar ? `${usuario.documentos.paraAssinar} para assinar` : undefined}
+            tom={usuario.documentos.paraAssinar ? "alerta" : "normal"} onClick={() => abrir("documentos")} data-linha-perfil="documentos" />
+        </div>
       )}
 
       {/* O resto, recolhido: as mesmas linhas, com as mesmas regras de quando cada uma aparece. Abre sozinho quando uma

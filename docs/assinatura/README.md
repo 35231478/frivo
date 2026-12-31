@@ -255,6 +255,8 @@ Corrigido com a prova:
 
 ## O que o Edione precisa fazer
 
+O dia de ligar, passo a passo, com o teste de R$ 5,00 e a volta atrás: [dia-de-ligar.md](dia-de-ligar.md).
+
 0. Nota fiscal da mensalidade: aplicar `prisma/sql/2027-07-13_nota_da_mensalidade.sql` (aditivo, idempotente: 3 tabelas novas).
 1. Aplicar `prisma/sql/2027-07-04_assinatura_cancelamento_pela_empresa.sql` (aditivo, idempotente: 2 colunas
    novas em `assinaturas_frivo`, `cancelada_por` e `cancelamento_motivo`), antes do deploy.

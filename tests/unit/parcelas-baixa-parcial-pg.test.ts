@@ -18,6 +18,7 @@ import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { comContaDaBaixa } from "../util/conta-da-baixa";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_parcelas_${process.pid}`;
@@ -348,8 +349,8 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     const lanc = await prisma.contaReceber.findFirst({ where: { medicaoId: f.json.id } });
     expect((await chamar("medicoes/[id]/acao", "POST", { id: f.json.id }, { acao: "CANCELAR" })).status).toBe(200);
     const ps = await parcelasDe(lanc.id);
-    expect(ps.map((p: any) => [p.status, p.motivoCancelamento])).toEqual([["CANCELADO", `Medição ${f.json.numero} cancelada`], ["CANCELADO", `Medição ${f.json.numero} cancelada`]]);
-    for (const p of ps) expect((await eventos(p.id)).at(-1)).toEqual(["CANCELADA", `Medição ${f.json.numero} cancelada`]);
+    expect(ps.map((p: any) => [p.status, p.motivoCancelamento])).toEqual([["CANCELADO", `Fatura ${numeroFatura(f.json.numero)} cancelada`], ["CANCELADO", `Fatura ${numeroFatura(f.json.numero)} cancelada`]]);
+    for (const p of ps) expect((await eventos(p.id)).at(-1)).toEqual(["CANCELADA", `Fatura ${numeroFatura(f.json.numero)} cancelada`]);
     const l = await conta(lanc.id);
     expect([l.status, l.parcelaTotal]).toEqual(["CANCELADO", null]);
     const de_novo = await chamar("orcamentos/[id]/faturar", "POST", { id: o.id }, {});

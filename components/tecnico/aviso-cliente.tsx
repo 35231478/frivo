@@ -4,14 +4,14 @@ import { agoraMs } from "@/lib/tecnico/relogio";
 import { useAgora } from "@/lib/tecnico/use-agora-certa";
 import { inicioBloqueado } from "@/lib/tecnico/assinatura-pendente";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Clock } from "lucide-react";
+import { CheckCircle2, Clock, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { toqueLeve } from "@/lib/haptico";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { TITULO_LONGE, coordDaRota, distanciaLonge, textoLonge, type Longe } from "@/lib/tecnico/chegada-longe";
-import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
+import { permissaoLocalizacao, posicaoDaChegada } from "@/lib/tecnico/geo";
 import { leituraServeParaLocal, type PosicaoLocal } from "@/lib/tecnico/chegada-gps";
 import { modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
@@ -73,7 +73,7 @@ const diaMes = (dia: string) => dia.split("-").reverse().slice(0, 2).join("/");
 async function chegadaLonge(rota: string | null | undefined): Promise<Longe | null> {
   const os = coordDaRota(rota);
   if (!os || (await permissaoLocalizacao()) !== "granted") return null;
-  const pos = await posicaoAtual(4000);
+  const pos = await posicaoDaChegada(4000);
   const distanciaM = distanciaLonge(pos, os);
   return pos && distanciaM !== null ? { distanciaM, lat: pos.lat, lng: pos.lng, precisao: pos.precisao } : null;
 }
@@ -85,7 +85,7 @@ async function chegadaLonge(rota: string | null | undefined): Promise<Longe | nu
  */
 async function posicaoParaOLocal(rastrear: boolean, semPosicao: boolean | undefined): Promise<PosicaoLocal | null> {
   if (!rastrear || !semPosicao || (await permissaoLocalizacao()) !== "granted") return null;
-  const pos = await posicaoAtual(4000);
+  const pos = await posicaoDaChegada(4000);
   return leituraServeParaLocal(pos) ? { lat: pos.lat, lng: pos.lng, precisao: pos.precisao } : null;
 }
 
@@ -103,14 +103,23 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
   // OS simultâneas (leva campo, item 18): "A caminho" já conta — a regra da empresa confere antes do toque
   const liberar = useLiberarParaIniciar();
   const futuro = ehDiaFuturo(c.dia, agora);
+  // Do toque até a OS abrir há a leitura do GPS (até 4 s): o botão responde na hora e o segundo toque não conta
+  const [chegando, setChegando] = useState(false);
+  const emCurso = useRef(false);
   async function confirmarOutroDia(pergunta: string) {
     if (futuro) return false;
     if (!c.dia || c.dia === chaveDiaBR(agora)) return true;
     return confirmar({ titulo: `OS agendada para ${diaMes(c.dia)}`, mensagem: pergunta, confirmarTexto: "Sim" });
   }
   async function chegar() {
+    if (emCurso.current) return;
+    emCurso.current = true;
+    try { await registrarChegada(); } finally { emCurso.current = false; setChegando(false); }
+  }
+  async function registrarChegada() {
     if (!(await confirmarOutroDia("Registrar a chegada agora?"))) return;
     if (!(await liberar(c.atividadeId))) return;
+    setChegando(true);
     // Longe do endereço da OS: avisa com a distância e pergunta (não bloqueia); confirmado, vai para o histórico da OS
     const longe = await chegadaLonge(c.rota);
     if (longe && !(await confirmar({ titulo: TITULO_LONGE, mensagem: textoLonge(longe.distanciaM), confirmarTexto: "Registrar chegada", cancelarTexto: "Voltar" }))) return;
@@ -128,7 +137,13 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
   }
   // Só OS › Visualizar: sem "Cheguei" nem "A caminho" (a fila não conseguiria enviar; varredura do app, 22/12)
   const bloqueado = inicioBloqueado(usuario.assinaturaPendente, comecou);
-  return { chegar, aCaminho, tocando, futuro, podeRegistrar: usuario.podeGravar && !bloqueado, inicioBloqueado: bloqueado };
+  return { chegar, aCaminho, tocando: tocando ?? (chegando ? "CHEGOU" as const : null), futuro, podeRegistrar: usuario.podeGravar && !bloqueado, inicioBloqueado: bloqueado };
+}
+
+/** O nome do botão "Cheguei", ou "Registrando..." do toque até a OS abrir */
+export function RotuloCheguei({ registrando }: { registrando: boolean }) {
+  if (!registrando) return <>Cheguei</>;
+  return <span role="status" className="inline-flex items-center justify-center gap-2" data-registrando><Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none" aria-hidden /> Registrando...</span>;
 }
 
 /*

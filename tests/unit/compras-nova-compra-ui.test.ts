@@ -16,8 +16,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (u: string) => rota.push.push(u), refresh: () => {}, replace: () => {}, back: () => {} }),
   usePathname: () => "/compras/pedidos/novo", useSearchParams: () => new URLSearchParams(),
 }));
-const avisos = vi.hoisted(() => ({ toasts: [] as string[] }));
-vi.mock("@/components/ui/avisos", () => ({ toast: (m: string) => { avisos.toasts.push(m); }, confirmar: async () => true }));
+const avisos = vi.hoisted(() => ({ toasts: [] as string[], perguntas: [] as any[] }));
+vi.mock("@/components/ui/avisos", () => ({ toast: (m: string) => { avisos.toasts.push(m); }, confirmar: async (p: unknown) => { avisos.perguntas.push(p); return true; } }));
 
 let root: Root, caixa: HTMLDivElement;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
@@ -267,6 +267,40 @@ describe("Detalhe e Receber", () => {
     await digitar($("[data-codigo-referencia]"), "AV-1");
     await clicar($("[data-salvar-pedido]"));
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ movimento: "COMPRA", notaCompraId: "n9", classificarContas: true, fornecedorId: "f1", dataCompra: "2026-10-20", categoriaId: "catD", codigoReferencia: "AV-1", itens: [{ produtoId: "p1", quantidade: 2, valorEstimado: 30 }] });
+  });
+
+  it("o tipo travado mostra o motivo ao lado do campo (636)", async () => {
+    const motivo = "Mercadoria já recebida: o tipo não muda. Para voltar atrás, use Devolver ou Excluir.";
+    await abrir({ pedido: { ...PEDIDO, compra: { ...PEDIDO.compra!, travaMovimento: motivo } } });
+    expect($<HTMLSelectElement>("[data-tipo-movimento]")!.disabled).toBe(true);
+    expect(texto(document.body)).toContain(motivo);
+  });
+
+  it("compra cancelada: trocar o tipo reabre a compra inteira; sem trocar, não salva (636)", async () => {
+    await abrir({ pedido: { ...PEDIDO, status: "CANCELADO", podeEditar: false, compra: { ...PEDIDO.compra!, movimento: "CANCELADA", soTipo: true, travaMovimento: null } } });
+    expect($("[data-motivo-cancelamento]")).toBeNull();
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes"]);
+    await clicar($("[data-salvar-pedido]"));
+    expect(texto(document.body)).toContain("Escolha outro tipo de movimento.");
+    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    await selecionar($("[data-tipo-movimento]"), "COTACAO");
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toContain("itens");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ movimento: "COTACAO", versao: "v1" });
+  });
+
+  it("compra já lançada: Vincular nota traz também a por lançar, e a pergunta diz o que sai e a diferença (641)", async () => {
+    const { VincularNota } = await import("@/components/compras/vincular-nota");
+    respostas["GET /api/pedidos-compra/pc1/notas-disponiveis"] = { status: 200, corpo: [{ id: "nA", numero: "40", serie: "1", dataEmissao: "2026-12-01", valorTotal: 120, sozinha: false }, { id: "nB", numero: "41", serie: "1", dataEmissao: "2026-12-01", valorTotal: 90, sozinha: true }] };
+    respostas["POST /api/compras/notas/nB/vinculos"] = { status: 201, corpo: { criados: 1 } };
+    await renderizar(createElement(VincularNota, { pedidoId: "pc1", valorCompra: 120 } as any));
+    await clicar($("[data-vincular-nota]"));
+    expect(texto($("[data-nota-disponivel='nA']"))).toContain("Por lançar");
+    expect(texto($("[data-nota-disponivel='nB']"))).toContain("Lançada");
+    await clicar($("[data-nota-disponivel='nB'] button"));
+    const pergunta = avisos.perguntas.at(-1);
+    expect([pergunta.titulo, pergunta.mensagem.replace(/\s+/g, " ")]).toEqual(["Vincular a NF 41?", "Esta nota já foi lançada sozinha: a entrada no estoque e as contas em aberto dela saem. Ficam as da compra. A nota é de R$ 90,00 e a compra, de R$ 120,00."]);
+    expect(chamadas).toContainEqual(expect.objectContaining({ metodo: "POST", url: "/api/compras/notas/nB/vinculos", corpo: { pedidoId: "pc1" } }));
   });
 
   it("Receber já traz o combinado e manda data, categoria, forma e as parcelas; em parte, as parcelas se ajustam", async () => {

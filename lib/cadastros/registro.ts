@@ -689,7 +689,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
       {
         key: "tabelaExclusivaId", secao: SECAO_PRODUTO, label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
-        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
+        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e faturas ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
       },
       { key: "codigoOrigem", secao: SECAO_PRODUTO, label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca." },
       // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
@@ -815,7 +815,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
       {
         key: "tabelaExclusivaId", secao: SECAO_SERVICO, label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
-        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
+        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e faturas ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
       },
       { key: "descricao", secao: SECAO_SERVICO, label: "Descrição", tipo: "textarea" },
       // E3.2: composição (produto solto ou kit + quantidade; override opcional). Viaja como JSON; serviço sem composição = como sempre

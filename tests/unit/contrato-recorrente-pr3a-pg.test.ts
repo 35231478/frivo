@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_pr3a_${process.pid}`;
@@ -142,7 +143,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     const [medM] = await medicoesDo(m.id);
     expect([medM.descricao, Number(medM.valorTotal), medM.itens.map((i: any) => [i.descricao, Number(i.valorTotal)]), ymd(medM.dataVencimento)])
       // QA-34: gerada em 15/11, depois do dia 10: vence no dia em que é gerada, nunca antes
-      .toEqual(["Medição mensal 11/2026", 1000, [[`Contrato ${m.numero} — mensalidade`, 1000]], "2026-11-15"]);
+      .toEqual(["Fatura mensal 11/2026", 1000, [[`Contrato ${m.numero} — mensalidade`, 1000]], "2026-11-15"]);
     expect(medM.numero).toBe("MED-1");
     // Dezembro: os dois cobram; a do trimestral descreve o período
     const dez = await chamar("medicoes/gerar-mes", "POST", {}, { mes: 12, ano: 2026 });
@@ -354,7 +355,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     const exb = await execucao(b.id, 2026, 11);
     const exc = await execucao(c.id, 2026, 11);
     expect([exb.etapa, exb.situacao, exb.erro]).toEqual(["APROVACAO", "AGUARDANDO", null]);
-    expect([exc.etapa, exc.situacao, exc.erro]).toEqual(["APROVACAO", "PENDENCIA", "Enviada para o cliente aprovar, mas o e-mail não saiu: Destinatário sem e-mail. Mande o link pela medição."]);
+    expect([exc.etapa, exc.situacao, exc.erro]).toEqual(["APROVACAO", "PENDENCIA", "Enviada para o cliente aprovar, mas o e-mail não saiu: Destinatário sem e-mail. Mande o link pela fatura."]);
     // Sino de quem tem Financeiro › Medições; quem não tem não vê
     expect((await chamar("alertas", "GET")).json.faturamentoContratos).toBe(1);
     logar(usuario({ contratos: ["visualizar"] }));
@@ -392,7 +393,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect((await chamar("medicoes/[id]/acao", "POST", { id: mc.id }, { acao: "CANCELAR", motivo: "Cliente pediu para refazer" })).status).toBe(200);
     await rodar();
     const exc2 = await execucao(c.id, 2026, 11);
-    expect([exc2.situacao, exc2.erro]).toEqual(["CANCELADA", `A medição ${mc.numero} foi cancelada.`]);
+    expect([exc2.situacao, exc2.erro]).toEqual(["CANCELADA", `A fatura ${numeroFatura(mc.numero)} foi cancelada.`]);
     expect((await chamar("alertas", "GET")).json.faturamentoContratos).toBe(0);
     (enviarMedicao as any).mockImplementation(async (id: string) => { email.enviados.push(id); return email.resposta; });
   });
@@ -503,7 +504,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect((await prisma.medicao.findUnique({ where: { id: mf.id } })).status).toBe("PC_RECEBIDO");
     expect(await prisma.medicao.count({ where: { contratoId: f.id } })).toBe(1);
     const exg = await execucao(g.id, 2027, 2);
-    expect([exg.situacao, exg.erro]).toEqual(["CANCELADA", `Cobrado à mão na medição ${consolidada.numero}, junto com outros contratos do cliente.`]);
+    expect([exg.situacao, exg.erro]).toEqual(["CANCELADA", `Cobrado à mão na fatura ${numeroFatura(consolidada.numero)}, junto com outros contratos do cliente.`]);
     expect(await prisma.medicao.count({ where: { clienteId: "c12", mes: 2, ano: 2027 } })).toBe(1);
     void h;
     // Contrato novo num cliente já cobrado só por outro contrato: o novo entra (a medição do outro segura só o outro)
@@ -520,7 +521,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     const u = await criar({ clienteId: "c13", diaFaturamento: 10, faturamentoAutomatico: true, aprovacaoAutomatica: true, servicoId: "sRet" });
     await rodar();
     const [mu] = await medicoesDo(u.id);
-    expect([mu.tipo, mu.contratoId, mu.descricao, Number(mu.valorTotal), Number(mu.valorRetencoes)]).toEqual(["MENSAL_FIXO", u.id, "Medição mensal 03/2027", 1000, 50]);
+    expect([mu.tipo, mu.contratoId, mu.descricao, Number(mu.valorTotal), Number(mu.valorRetencoes)]).toEqual(["MENSAL_FIXO", u.id, "Fatura mensal 03/2027", 1000, 50]);
     expect((await execucao(u.id, 2027, 3)).situacao).toBe("CONCLUIDA");
     // A aprovação automática gera a cobrança: a conta da competência passa a ser o líquido (R$ 1.000 − ISS retido R$ 50)
     const conta = await prisma.contaReceber.findFirst({ where: { contratoId: u.id, refAno: 2027, refMes: 3 } });
@@ -547,7 +548,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     em("2026-11-15T15:00:00.000Z");
     logar(usuario({ contratos: ["visualizar", "criar", "editar"] }));
     const negado = await chamar("contratos", "POST", {}, corpo({ clienteId: "c1", faturamentoAutomatico: true }));
-    expect([negado.status, negado.json.erro]).toEqual([403, "Ligar ou desligar o faturamento automático pede a permissão Financeiro › Medições."]);
+    expect([negado.status, negado.json.erro]).toEqual([403, "Ligar ou desligar o faturamento automático pede a permissão Financeiro › Faturamento de contratos."]);
     const ok = await criar({ clienteId: "c1" });
     expect((await editar(ok, { faturamentoAutomatico: true })).status).toBe(403);
     expect((await editar(ok, { faturamentoAutomatico: false, observacoes: "ok" })).status).toBe(200); // não mudou

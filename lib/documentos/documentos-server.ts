@@ -19,17 +19,22 @@ import { formatarCep } from "@/lib/cep";
 import { prisma } from "@/lib/prisma";
 import { textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
 import { formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
-import { formatarDocumento } from "@/lib/documento";
+import { digitos, formatarDocumento } from "@/lib/documento";
 import { formatarPis } from "@/lib/admissao/admissao";
 import { validarFoto } from "@/lib/anexos-server";
 import { CATEGORIA_PADRAO } from "@/lib/colaborador/documentos";
 import { gerarDocumentoPdf } from "@/lib/documentos/documento-pdf";
 import {
-  CHAVE_OPCOES, ID_CAMPOS_AUTOMATICOS, acaoDoTipo, camposAPreencher, ehSensivel, erroDosItens,
-  limparItens, opcoesDoModelo, opcoesDoPapel, preencherModelo, tipoDe, tituloDoDocumento, valorNoTexto, valoresDoTipo, vencimentoDe,
+  CHAVE_OPCOES, ID_CAMPOS_AUTOMATICOS, acaoDoTipo, camposAPreencher, camposPreenchidos, ehSensivel, erroDosItens,
+  limparItens, opcoesDoModelo, opcoesDoPapel, preencherModelo, tipoDe, tituloDoDocumento, tituloDosItens, valorNoTexto, valoresDoTipo, vencimentoDe,
   type ItemDocumento,
 } from "@/lib/documentos/modelos";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
+import { randomBytes } from "node:crypto";
+import { partesDoTexto, type ParteTexto } from "@/lib/assinatura-reforcada/partes";
+import { MSG_CPF_NAO_CONFERE, linkVale, vencimentoDoLink, type CanalDaAssinatura, type LeituraDaAssinatura } from "@/lib/assinatura-reforcada/regras";
+import { SELECT_PROVA, conferirReforco, configDaAssinatura, darVisto, leituraDe, type ReforcoDaAssinatura } from "@/lib/assinatura-reforcada/prova-server";
+import { provaParaPdf } from "@/lib/assinatura-reforcada/pdf";
 
 export class ErroDocumento extends Error {
   constructor(message: string, readonly status = 400) {
@@ -111,6 +116,7 @@ export async function dadosAutomaticos(
     admissao: c.dataAdmissao ? formatarData(c.dataAdmissao) : null,
     contratoEm: contrato?.assinaturaEm ? formatarData(contrato.assinaturaEm) : null,
     empresa,
+    razaoSocial: c.empresa.nome,
     empresaCnpj: c.empresa.cnpj,
     cidade: [c.empresa.cidade, c.empresa.estado].filter(Boolean).join("/") || null,
     data: formatarData(agora),
@@ -209,6 +215,12 @@ export interface EmitidoResumo {
   cancelamentoMotivo: string | null;
   documentoId: string | null;
   itens: number;
+  /** A assinatura à distância está à disposição (assinatura reforçada ligada e documento por assinar) */
+  aDistancia: boolean;
+  /** Até quando o link vale. null = sem link */
+  linkExpiraEm: string | null;
+  /** A assinatura neste aparelho pede a prova reforçada */
+  reforcada: boolean;
 }
 
 const SELECT_EMITIDO = {
@@ -216,9 +228,10 @@ const SELECT_EMITIDO = {
   empresaId: true, colaboradorId: true, documentoId: true,
   assinaturaNome: true, assinaturaEm: true, assinaturaIp: true, assinaturaUserAgent: true, selfie: true,
   canceladoEm: true, cancelamentoMotivo: true, criadoEm: true,
+  linkToken: true, linkExpiraEm: true, prova: { select: SELECT_PROVA },
   criadoPor: { select: { nome: true } },
   modelo: { select: { exigeAssinatura: true, validadeDias: true, categoria: true, nome: true } },
-  colaborador: { select: { id: true, nome: true, cpf: true, empresa: { select: SELECT_EMPRESA_TIMBRE } } },
+  colaborador: { select: { id: true, nome: true, cpf: true, telefone: true, empresa: { select: SELECT_EMPRESA_TIMBRE } } },
 } as const;
 
 type LinhaEmitido = NonNullable<Awaited<ReturnType<typeof carregarEmitido>>>;
@@ -227,7 +240,9 @@ async function carregarEmitido(id: string, empresaId: string) {
   return prisma.documentoEmitido.findFirst({ where: { id, empresaId }, select: SELECT_EMITIDO });
 }
 
-const resumo = (e: LinhaEmitido): EmitidoResumo => ({
+const porAssinar = (e: LinhaEmitido) => opcoesDoPapel(e).exigeAssinatura && !e.assinaturaEm && !e.canceladoEm;
+
+const resumo = (e: LinhaEmitido, reforcada: boolean): EmitidoResumo => ({
   id: e.id,
   tipo: e.tipo,
   tipoRotulo: tipoDe(e.tipo).rotulo,
@@ -241,7 +256,11 @@ const resumo = (e: LinhaEmitido): EmitidoResumo => ({
   cancelamentoMotivo: e.cancelamentoMotivo,
   documentoId: e.documentoId,
   itens: Array.isArray(e.itens) ? e.itens.length : 0,
+  aDistancia: reforcada && porAssinar(e),
+  linkExpiraEm: e.linkToken && e.linkExpiraEm && porAssinar(e) ? e.linkExpiraEm.toISOString() : null,
+  reforcada,
 });
+const comResumo = async (e: LinhaEmitido) => resumo(e, (await configDaAssinatura(e.empresaId)).reforcada);
 
 /**
  * Gera o papel e grava. O arquivo só entra nos Documentos da ficha quando o documento está pronto:
@@ -286,12 +305,12 @@ export async function gerarDocumento(
   // Sem assinatura a pedir, o papel já está pronto: vira anexo na hora.
   if (!pronto.modelo.exigeAssinatura) await guardarNosAnexos(criado, agora);
   const depois = (await carregarEmitido(criado.id, empresaId))!;
-  return resumo(depois);
+  return comResumo(depois);
 }
 
 /* ───────────────────────── assinar ───────────────────────── */
 
-export interface DadosAssinatura { nome: string; selfie: string }
+export interface DadosAssinatura extends ReforcoDaAssinatura { nome: string; selfie: string }
 
 /**
  * A assinatura presencial, no aparelho de quem entrega: nome digitado, foto, e o sistema grava IP,
@@ -304,13 +323,27 @@ export async function assinarDocumento(
   // documento que não existe: quem não pode nem fica sabendo que ele existe)
   autor: { podeDisciplinar: boolean } = { podeDisciplinar: false },
 ): Promise<EmitidoResumo> {
+  const e = await emitidoDoRh(id, empresaId, autor.podeDisciplinar);
+  return assinarEmitido(e, dados, origem, "PRESENCIAL", (await configDaAssinatura(empresaId)).reforcada, agora);
+}
+
+/** O documento que quem está no escritório pode ver. O disciplinar, sem a permissão, é o mesmo 404 do que não existe. */
+async function emitidoDoRh(id: string, empresaId: string, podeDisciplinar: boolean): Promise<LinhaEmitido> {
   const e = await carregarEmitido(id, empresaId);
-  if (!e) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
-  if (ehSensivel(e.tipo) && !autor.podeDisciplinar) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
+  if (!e || (ehSensivel(e.tipo) && !podeDisciplinar)) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
+  return e;
+}
+
+function exigirPorAssinar(e: LinhaEmitido) {
   if (e.canceladoEm) throw new ErroDocumento(MSG_CANCELADO, 409);
   if (!opcoesDoPapel(e).exigeAssinatura) throw new ErroDocumento(MSG_SEM_ASSINATURA, 409);
   if (e.assinaturaEm) throw new ErroDocumento(MSG_JA_ASSINADO, 409);
+}
 
+/** A gravação da assinatura, igual no aparelho do RH, no link e no app. Quem chama já conferiu quem é. */
+async function assinarEmitido(e: LinhaEmitido, dados: DadosAssinatura, origem: Origem, canal: CanalDaAssinatura, reforcada: boolean, agora: Date): Promise<EmitidoResumo> {
+  exigirPorAssinar(e);
+  const { id, empresaId } = e;
   const nome = limpo(dados.nome);
   if (nome.length < 3) throw new ErroDocumento("Digite o nome completo de quem assina.", 400);
   const selfie = limpo(dados.selfie);
@@ -320,21 +353,168 @@ export async function assinarDocumento(
 
   // Uma instrução só: quem decide se ainda dava para assinar é a contagem do próprio UPDATE —
   // dois toques ao mesmo tempo não escrevem a assinatura duas vezes.
-  const { count } = await prisma.documentoEmitido.updateMany({
-    where: { id: e.id, empresaId, assinaturaEm: null, canceladoEm: null },
-    data: {
-      assinaturaNome: nome.slice(0, 120),
-      assinaturaEm: agora,
-      assinaturaIp: origem.ip ?? null,
-      assinaturaUserAgent: navegador(origem.userAgent),
-      selfie: foto.arquivo.conteudo,
-    },
+  const reforco = reforcada ? await conferirReforco(alvoDaProva(e), partesDoEmitido(e), dados, canal, agora) : null;
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.documentoEmitido.updateMany({
+      where: { id: e.id, empresaId, assinaturaEm: null, canceladoEm: null },
+      data: {
+        assinaturaNome: nome.slice(0, 120),
+        assinaturaEm: agora,
+        assinaturaIp: origem.ip ?? null,
+        assinaturaUserAgent: navegador(origem.userAgent),
+        selfie: foto.arquivo.conteudo,
+      },
+    });
+    if (count !== 1) throw new ErroDocumento(MSG_JA_ASSINADO, 409);
+    await reforco?.gravar(tx);
   });
-  if (count !== 1) throw new ErroDocumento(MSG_JA_ASSINADO, 409);
 
   const assinado = (await carregarEmitido(id, empresaId))!;
   await guardarNosAnexos(assinado, agora);
-  return resumo((await carregarEmitido(id, empresaId))!);
+  return comResumo((await carregarEmitido(id, empresaId))!);
+}
+
+/* ───────────────────────── a assinatura reforçada e à distância ───────────────────────── */
+
+const alvoDaProva = (e: LinhaEmitido) => ({ empresaId: e.empresaId, documentoEmitidoId: e.id });
+const itensDe = (e: LinhaEmitido) => (Array.isArray(e.itens) ? e.itens : []) as unknown as ItemDocumento[];
+
+/** O que a pessoa lê: o texto por cláusula e anexo e, como partes próprias, os dados e os itens que o papel mostra em quadro */
+function partesDoEmitido(e: LinhaEmitido): ParteTexto[] {
+  const partes = partesDoTexto(e.texto);
+  const acrescentar = (titulo: string, linhas: string[]) => linhas.length && partes.push({ ordem: partes.length + 1, titulo, texto: `\n\n${titulo}\n${linhas.join("\n")}` });
+  acrescentar("Dados do documento", camposPreenchidos(e.tipo, e.valores as Record<string, unknown> | null).map((c) => `${c.rotulo}: ${c.valor}`));
+  acrescentar(tituloDosItens(e.tipo), itensDe(e).map((i) => [i.descricao, i.ca && `CA ${i.ca}`, `Quantidade: ${i.quantidade}`, i.entregaEm && `Entrega: ${i.entregaEm.split("-").reverse().join("/")}`].filter(Boolean).join(" · ")));
+  return partes;
+}
+
+/** O documento para ler e assinar, no link, no app e no aparelho do RH */
+export interface DocumentoParaAssinar {
+  titulo: string; empresa: string; colaborador: string;
+  assinadoEm: string | null; assinadoPor: string | null;
+  /** null = já assinado */
+  leitura: LeituraDaAssinatura | null;
+}
+async function paraAssinar(e: LinhaEmitido): Promise<DocumentoParaAssinar> {
+  const emp = e.colaborador.empresa;
+  return {
+    titulo: e.titulo, empresa: limpo(emp.nomeFantasia) || emp.nome, colaborador: e.colaborador.nome,
+    assinadoEm: e.assinaturaEm?.toISOString() ?? null, assinadoPor: e.assinaturaNome,
+    leitura: porAssinar(e) ? await leituraDe(alvoDaProva(e), partesDoEmitido(e)) : null,
+  };
+}
+type PedidoDeVisto = { ordem: number; hash: string };
+const vistoNoEmitido = (e: LinhaEmitido, pedido: PedidoDeVisto, agora: Date) => { exigirPorAssinar(e); return darVisto(alvoDaProva(e), partesDoEmitido(e), pedido, agora); };
+
+/* No aparelho do RH */
+export const leituraNoRh = async (id: string, empresaId: string, podeDisciplinar: boolean) => {
+  const e = await emitidoDoRh(id, empresaId, podeDisciplinar);
+  exigirPorAssinar(e);
+  return paraAssinar(e);
+};
+export const vistoNoRh = async (id: string, empresaId: string, podeDisciplinar: boolean, pedido: PedidoDeVisto, agora: Date = new Date()) =>
+  vistoNoEmitido(await emitidoDoRh(id, empresaId, podeDisciplinar), pedido, agora);
+
+export const MSG_SEM_REFORCADA = "Assinatura reforçada desligada. Ligue em Configurações › Admissão digital.";
+export const MSG_SEM_CPF = "Colaborador sem CPF. Preencha o CPF na ficha para enviar o documento.";
+
+/**
+ * Libera a assinatura à distância: o link próprio e o documento no app do colaborador. O link que ainda vale é devolvido como
+ * está (copiar de novo não derruba o que já foi enviado); vencido ou desativado, nasce outro.
+ */
+export async function enviarParaAssinar(id: string, empresaId: string, autor: { usuarioId: string; podeDisciplinar: boolean }, agora: Date = new Date()): Promise<{ token: string; telefone: string | null; empresa: string; documento: EmitidoResumo }> {
+  const e = await emitidoDoRh(id, empresaId, autor.podeDisciplinar);
+  exigirPorAssinar(e);
+  if (!(await configDaAssinatura(empresaId)).reforcada) throw new ErroDocumento(MSG_SEM_REFORCADA, 409);
+  if (!digitos(e.colaborador.cpf ?? "")) throw new ErroDocumento(MSG_SEM_CPF, 409);
+  let atual = e;
+  if (!e.linkToken || !linkVale(e.linkExpiraEm, agora)) {
+    // Dois envios ao mesmo tempo: só troca o link que foi lido, e os dois devolvem o mesmo
+    await prisma.documentoEmitido.updateMany({
+      where: { id: e.id, empresaId, assinaturaEm: null, canceladoEm: null, linkToken: e.linkToken },
+      data: { linkToken: randomBytes(32).toString("base64url"), linkExpiraEm: vencimentoDoLink(agora), linkCriadoEm: agora, linkCriadoPorId: autor.usuarioId },
+    });
+    atual = (await carregarEmitido(id, empresaId))!;
+    exigirPorAssinar(atual);
+  }
+  const emp = atual.colaborador.empresa;
+  return { token: atual.linkToken!, telefone: atual.colaborador.telefone, empresa: limpo(emp.nomeFantasia) || emp.nome, documento: await comResumo(atual) };
+}
+
+/** Desativa o link: ele para de abrir e o documento sai do app do colaborador */
+export async function desativarLink(id: string, empresaId: string, podeDisciplinar: boolean): Promise<EmitidoResumo> {
+  const e = await emitidoDoRh(id, empresaId, podeDisciplinar);
+  await prisma.documentoEmitido.updateMany({ where: { id: e.id, empresaId, assinaturaEm: null }, data: { linkToken: null, linkExpiraEm: null } });
+  return comResumo((await carregarEmitido(id, empresaId))!);
+}
+
+/* Pelo link próprio, sem login: o CPF é conferido em TODA chamada, antes de qualquer dado do documento */
+export const MSG_LINK_DOCUMENTO = "Este link não vale mais. Peça outro à empresa.";
+
+/** A empresa do link, para o topo da página pública. Nada do documento sai daqui: nem o título. */
+export async function empresaDoLink(token: string, agora: Date = new Date()): Promise<{ nome: string; logo: string | null }> {
+  const emp = (await emitidoDoLink(token, agora)).colaborador.empresa;
+  return { nome: limpo(emp.nomeFantasia) || emp.nome, logo: emp.logo ?? null };
+}
+async function emitidoDoLink(token: string, agora: Date): Promise<LinhaEmitido> {
+  const t = limpo(token);
+  const e = t && t.length <= 200 ? await prisma.documentoEmitido.findUnique({ where: { linkToken: t }, select: SELECT_EMITIDO }) : null;
+  if (!e || e.canceladoEm || !linkVale(e.linkExpiraEm, agora)) throw new ErroDocumento(MSG_LINK_DOCUMENTO, 404);
+  return e;
+}
+async function emitidoComCpf(token: string, cpf: string, agora: Date): Promise<LinhaEmitido> {
+  const e = await emitidoDoLink(token, agora), d = digitos(cpf);
+  if (d.length !== 11 || d !== digitos(e.colaborador.cpf ?? "")) throw new ErroDocumento(MSG_CPF_NAO_CONFERE, 403);
+  return e;
+}
+export const leituraNoLink = async (token: string, cpf: string, agora: Date = new Date()) => paraAssinar(await emitidoComCpf(token, cpf, agora));
+export const vistoNoLink = async (token: string, cpf: string, pedido: PedidoDeVisto, agora: Date = new Date()) => vistoNoEmitido(await emitidoComCpf(token, cpf, agora), pedido, agora);
+export async function assinarNoLink(token: string, cpf: string, dados: DadosAssinatura, origem: Origem = {}, agora: Date = new Date()): Promise<DocumentoParaAssinar> {
+  const e = await emitidoComCpf(token, cpf, agora);
+  await assinarEmitido(e, dados, origem, "LINK", true, agora);
+  return paraAssinar((await carregarEmitido(e.id, e.empresaId))!);
+}
+export async function viaNoLink(token: string, cpf: string, agora: Date = new Date()): Promise<ArquivoGerado> {
+  const e = await emitidoComCpf(token, cpf, agora);
+  if (!e.assinaturaEm) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 409);
+  return pdfDoEmitido(e, agora);
+}
+
+/* Pelo app: só o que a empresa enviou para a PRÓPRIA pessoa. Documento em preparo não aparece. */
+export interface DocumentoNoApp { id: string; titulo: string; criadoEm: string; assinadoEm: string | null }
+const doApp = (empresaId: string, colaboradorId: string) => ({ empresaId, colaboradorId, canceladoEm: null, linkToken: { not: null } });
+
+export async function documentosNoApp(empresaId: string, colaboradorId: string): Promise<DocumentoNoApp[]> {
+  const linhas = await prisma.documentoEmitido.findMany({
+    where: doApp(empresaId, colaboradorId), orderBy: { criadoEm: "desc" }, // sem corte: gerar já para em DOCUMENTOS_POR_COLABORADOR_MAX
+    select: { id: true, titulo: true, criadoEm: true, assinaturaEm: true },
+  });
+  return linhas.map((l) => ({ id: l.id, titulo: l.titulo, criadoEm: l.criadoEm.toISOString(), assinadoEm: l.assinaturaEm?.toISOString() ?? null }))
+    .sort((a, b) => Number(!!a.assinadoEm) - Number(!!b.assinadoEm));
+}
+/** Para a linha do Perfil: null = nada enviado para esta pessoa */
+export async function contarDocumentosNoApp(empresaId: string, colaboradorId: string): Promise<{ paraAssinar: number } | null> {
+  const where = doApp(empresaId, colaboradorId);
+  const [total, paraAssinar] = await Promise.all([prisma.documentoEmitido.count({ where }), prisma.documentoEmitido.count({ where: { ...where, assinaturaEm: null } })]);
+  return total ? { paraAssinar } : null;
+}
+async function emitidoDoApp(id: string, empresaId: string, colaboradorId: string): Promise<LinhaEmitido> {
+  const e = await prisma.documentoEmitido.findFirst({ where: { id, ...doApp(empresaId, colaboradorId) }, select: SELECT_EMITIDO });
+  if (!e) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
+  return e;
+}
+export const leituraNoApp = async (id: string, empresaId: string, colaboradorId: string) => paraAssinar(await emitidoDoApp(id, empresaId, colaboradorId));
+export const vistoNoApp = async (id: string, empresaId: string, colaboradorId: string, pedido: PedidoDeVisto, agora: Date = new Date()) =>
+  vistoNoEmitido(await emitidoDoApp(id, empresaId, colaboradorId), pedido, agora);
+export async function assinarNoApp(id: string, empresaId: string, colaboradorId: string, dados: DadosAssinatura, origem: Origem = {}, agora: Date = new Date()): Promise<DocumentoParaAssinar> {
+  const e = await emitidoDoApp(id, empresaId, colaboradorId);
+  await assinarEmitido(e, dados, origem, "APP", true, agora);
+  return paraAssinar((await carregarEmitido(e.id, e.empresaId))!);
+}
+export async function viaNoApp(id: string, empresaId: string, colaboradorId: string, agora: Date = new Date()): Promise<ArquivoGerado> {
+  const e = await emitidoDoApp(id, empresaId, colaboradorId);
+  if (!e.assinaturaEm) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 409);
+  return pdfDoEmitido(e, agora);
 }
 
 /* ───────────────────────── o anexo na ficha ───────────────────────── */
@@ -400,6 +580,8 @@ async function pdfDoEmitido(e: LinhaEmitido, agora: Date): Promise<ArquivoGerado
       : null,
     selfie: e.selfie,
     exigeAssinatura: opcoesDoPapel(e).exigeAssinatura,
+    reforcada: provaParaPdf(e.prova),
+    previaReforcada: !e.assinaturaEm && (await configDaAssinatura(e.empresaId)).reforcada,
   });
 }
 
@@ -429,7 +611,8 @@ export async function documentosDoColaborador(
     orderBy: { criadoEm: "desc" },
     select: SELECT_EMITIDO,
   });
-  return linhas.map(resumo);
+  const { reforcada } = await configDaAssinatura(empresaId);
+  return linhas.map((e) => resumo(e, reforcada));
 }
 
 /**
@@ -460,5 +643,5 @@ export async function cancelarDocumento(
       data: { excluidoEm: agora, excluidoPorId: autor.usuarioId },
     });
   }
-  return resumo((await carregarEmitido(id, empresaId))!);
+  return comResumo((await carregarEmitido(id, empresaId))!);
 }

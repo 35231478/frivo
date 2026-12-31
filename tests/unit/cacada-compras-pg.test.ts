@@ -209,9 +209,9 @@ describe.skipIf(!URL_PG)("Caçada de Compras (PostgreSQL real)", () => {
     let s = (await sugestoesDoEstoque("e1")).find((x) => x.produtoId === "pGas")!;
     expect([s.fornecedor, s.vezes]).toEqual(["Fornecedor fC (fictício)", 3]);
     const ultima = await prisma.pedidoCompraInterno.findFirst({ where: { empresaId: "e1", codigoReferencia: "R2" } });
-    const aberta = (await chamar("pedidos-compra/[id]", "GET", undefined, { id: ultima.id })).json;
-    const c = await chamar("pedidos-compra/[id]", "PUT", { ...nova(2), movimento: "CANCELADA", motivoCancelamento: "Lançada errada", itens: aberta.itens.map((i: any) => ({ id: i.id, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade })) }, { id: ultima.id });
-    expect(c.status).toBe(200);
+    // Já recebida, a compra não vira Cancelada: desfazer é Excluir
+    const c = await chamar("exclusao/[tipo]/[id]", "DELETE", undefined, { tipo: "pedido-compra", id: ultima.id });
+    expect(c.status, JSON.stringify(c.json)).toBe(200);
     s = (await sugestoesDoEstoque("e1")).find((x) => x.produtoId === "pGas")!;
     expect(s.vezes).toBe(2);
   });

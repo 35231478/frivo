@@ -2,7 +2,7 @@
  * Conciliação bancária, PR2 (Desfazer com as 3 opções do Conta Azul), PostgreSQL real, pelas rotas:
  *  - MANTER: a linha do banco volta para as pendentes; o lançamento continua pago/recebido;
  *  - ESTORNAR: a baixa ligada é estornada (o valor volta a faltar), numa transação com o desfazer;
- *  - EXCLUIR: estorna e exclui (receita: exclusão lógica; despesa: cancelada), com o motivo no histórico;
+ *  - EXCLUIR: estorna e exclui (receita e despesa, como o Excluir lançamento), com o motivo no histórico;
  *  - lançamento de fatura ou de NF de compra não se exclui pela conciliação; a transferência não volta para em aberto
  *    e, excluída, leva a linha da outra conta de volta às pendentes;
  *  - nunca cancela boleto: a baixa do boleto pago no banco não se estorna; a conta com boleto emitido não se exclui;
@@ -221,13 +221,26 @@ describe.skipIf(!URL_PG)("Conciliação: desfazer com as 3 opções (PostgreSQL 
     expect(await situacao("B3")).toBe("CONCILIADO");
   });
 
-  it("desfazer e excluir a despesa manual: o pagamento é estornado e a despesa é cancelada, com o motivo", async () => {
+  it("desfazer e excluir a despesa manual: o pagamento é estornado e a despesa sai de vez, com o motivo", async () => {
     const r = await desfazer(`p-${pag.P1}`, "EXCLUIR", "Despesa lançada em duplicidade");
     expect(r).toMatchObject({ status: 200, json: { modo: "EXCLUIR", estornados: 1, excluidos: 1 } });
     expect((await prisma.pagamentoContaPagar.findUnique({ where: { id: pag.P1 } })).estornadoEm).not.toBeNull();
     expect(await despesa("cp1")).toMatchObject({ status: "CANCELADO", motivoCancelamento: "Despesa lançada em duplicidade" });
-    expect(await prisma.contaPagarEvento.findFirst({ where: { contaPagarId: "cp1", tipo: "CANCELADA" } })).toMatchObject({ detalhe: "Despesa lançada em duplicidade", usuarioId: "u1" });
+    expect(await prisma.contaPagarEvento.findFirst({ where: { contaPagarId: "cp1", tipo: "EXCLUIDA" } })).toMatchObject({ detalhe: expect.stringContaining("Despesa lançada em duplicidade"), usuarioId: "u1" });
+    expect((await chamar("contas-pagar/[id]/detalhe", "GET", { id: "cp1" })).status, "não abre mais").toBe(404);
     expect(await situacao("B3")).toBe("PENDENTE");
+  });
+
+  it("parcela de despesa: não sai sozinha pela conciliação, e a prévia já diz por quê", async () => {
+    await prisma.contaPagar.update({ where: { id: "cp4" }, data: { lancamentoId: "cp4", parcelaNumero: 1, parcelaTotal: 2 } });
+    try {
+      const erro = "Parcela: exclua o lançamento parcelado inteiro ou use Cancelar.";
+      expect((await previa(`p-${pag.P4}`)).json.bloqueio).toEqual({ ESTORNAR: null, EXCLUIR: erro });
+      expect((await desfazer(`p-${pag.P4}`, "EXCLUIR")).status).toBe(409);
+      expect(await despesa("cp4")).toMatchObject({ status: "PAGO_TOTAL" });
+    } finally {
+      await prisma.contaPagar.update({ where: { id: "cp4" }, data: { lancamentoId: null, parcelaNumero: null, parcelaTotal: null } });
+    }
   });
 
   it("desfazer e excluir a receita manual: estorno e exclusão lógica, com o motivo no histórico", async () => {

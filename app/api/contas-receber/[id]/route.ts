@@ -1,5 +1,5 @@
-import { lerMotivoExclusao } from "@/lib/financeiro/excluir-lancamento";
-import { excluirLancamentoReceber } from "@/lib/financeiro/excluir-lancamento-server";
+import { lerAlcanceExclusao, lerMotivoExclusao } from "@/lib/financeiro/excluir-lancamento";
+import { excluirComAlcance, excluirLancamentoReceber } from "@/lib/financeiro/excluir-lancamento-server";
 import { agendarPush } from "@/lib/push/eventos";
 import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import type { Prisma } from "@prisma/client";
@@ -396,15 +396,18 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   const conta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, include: { notasFiscais: { select: { status: true } }, notasProduto: { select: { status: true } } } });
   if (!conta) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
-  // O lançamento parcelado sai inteiro, com todas as parcelas, e pede o motivo
-  if (conta.status === "PARCELADO") {
-    const lido = lerMotivoExclusao(await req.json().catch(() => null));
+  const corpo = await req.json().catch(() => null), { alcance, erro } = lerAlcanceExclusao(corpo);
+  if (erro !== undefined) return NextResponse.json({ erro, campo: "alcance" }, { status: 400 });
+  // O lançamento parcelado sai inteiro, com todas as parcelas, e pede o motivo. O que se repete, com "esta e as próximas"
+  // ou "todas", também: a ocorrência com baixa, conciliação ou nota fica (`ficaram`)
+  if (conta.status === "PARCELADO" || alcance !== "esta") {
+    const lido = lerMotivoExclusao(corpo);
     if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });
-    return comRecusaDaConta(async () => NextResponse.json({ ok: true, ...(await excluirLancamentoReceber({ empresaId, id, motivo: lido.motivo, usuarioId: guard.session.user!.id ?? null })) }));
+    const p = { empresaId, id, motivo: lido.motivo, usuarioId: guard.session.user!.id ?? null };
+    return comRecusaDaConta(async () => NextResponse.json({ ok: true, ...(alcance === "esta" ? await excluirLancamentoReceber(p) : await excluirComAlcance({ ...p, lado: "receber", alcance })) }));
   }
   const motivo = motivoNaoExcluir({ ...conta, notas: [...conta.notasFiscais, ...conta.notasProduto], renegociacao: await ehRenegociacao(prisma, conta) });
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
-  const corpo = await req.json().catch(() => ({}));
   const justificativa = typeof corpo?.motivo === "string" ? corpo.motivo.trim().slice(0, 500) : "";
 
   // Só exclui se ainda não foi excluída (dois cliques: o segundo não grava outro evento)

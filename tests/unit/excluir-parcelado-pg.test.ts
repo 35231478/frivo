@@ -312,6 +312,35 @@ describe.skipIf(!URL_PG)("Excluir o lançamento parcelado (PostgreSQL real)", ()
       expect(await eventosP([paga.id, campo.id, vale.id])).toHaveLength(0);
     });
 
+    it("Excluir em lote: a avulsa sai de vez; paga, parcela e despesa de campo ficam, com o motivo", async () => {
+      const nova = (extra: Record<string, unknown> = {}) => prisma.contaPagar.create({ data: { empresaId: "e1", numero: `CP-${++n}`, fornecedor: "Internet", descricao: "Internet", valorTotal: 90, saldoRestante: 90, dataVencimento: D(DIAS[0]), ...extra } });
+      const [aberta, cancelada, paga, campo] = [await nova(), await nova({ status: "CANCELADO", motivoCancelamento: "Repetida" }), await nova({ status: "PAGO_TOTAL", valorPago: 90, saldoRestante: 0 }), await nova({ reembolsoTipo: "TECNICO" })];
+      const { ids } = await despesa();
+      const r = await chamar("contas-pagar/lote", "POST", "", { acao: "excluir", ids: [aberta.id, cancelada.id, paga.id, campo.id, ids[1]] });
+      expect(r.status).toBe(200);
+      expect(r.json.feitas.map((f: any) => [f.id, f.detalhe])).toEqual([[aberta.id, "Excluída"], [cancelada.id, "Excluída"]]);
+      const motivos = Object.fromEntries(r.json.ignoradas.map((i: any) => [i.id, i.motivo]));
+      expect(motivos[paga.id]).toBe("Despesa paga: estorne o pagamento antes.");
+      expect(motivos[ids[1]]).toBe("Parcela: exclua o lançamento parcelado inteiro ou use Cancelar.");
+      expect(motivos[campo.id]).toMatch(/^A conta vem de despesa de campo/);
+      expect((await eventosP([aberta.id, cancelada.id])).every((e: any) => e.detalhe.includes("Ação em lote"))).toBe(true);
+      expect(await eventosP([aberta.id, cancelada.id])).toHaveLength(2);
+      expect(await eventosP([paga.id, campo.id, ...ids])).toHaveLength(0);
+    });
+
+    it("o detalhe diz a baixa conciliada (receita e despesa): o Editar abre só com a descrição e os anexos", async () => {
+      const cp = await prisma.contaPagar.create({ data: { empresaId: "e1", numero: `CP-${++n}`, fornecedor: "Internet", descricao: "Internet", valorTotal: 90, valorPago: 90, saldoRestante: 0, status: "PAGO_TOTAL", dataVencimento: D(DIAS[0]) } });
+      const pg = await prisma.pagamentoContaPagar.create({ data: { contaPagarId: cp.id, valor: 90, dataPagamento: D("2026-05-10") } });
+      const cr = await prisma.contaReceber.create({ data: { empresaId: "e1", clienteId: "c1", numero: `CR-${++n}`, descricao: "Limpeza", valor: 100, valorRecebido: 100, status: "RECEBIDO", dataVencimento: D(DIAS[0]) } });
+      const rc = await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: cr.id, valor: 100, data: D("2026-05-10"), origem: "MANUAL" } });
+      const daPagar = async () => (await chamar("contas-pagar/[id]/detalhe", "GET", cp.id)).json.baixaConciliadaId;
+      const daReceber = async () => (await chamar("contas-receber/[id]", "GET", cr.id)).json.baixaConciliadaId;
+      expect([await daPagar(), await daReceber()]).toEqual([null, null]);
+      await conciliar({ pagamentoId: pg.id });
+      await conciliar({ recebimentoId: rc.id });
+      expect([await daPagar(), await daReceber()]).toEqual([pg.id, rc.id]);
+    });
+
     it("Reabrir e Excluir ao mesmo tempo: a excluída não volta a valer", async () => {
       const c = await prisma.contaPagar.create({ data: { empresaId: "e1", numero: `CP-${++n}`, fornecedor: "Luz", descricao: "Luz", valorTotal: 90, saldoRestante: 90, status: "CANCELADO", dataVencimento: D(DIAS[0]) } });
       const [r, e] = await Promise.all([chamar("contas-pagar/[id]/reabrir", "POST", c.id), pagarUma(c.id)]);

@@ -1,5 +1,6 @@
 "use client";
 
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Pencil, Plus, Replace, Wrench } from "lucide-react";
@@ -48,7 +49,7 @@ export function HistoricoCadastroEquipamento({ equipamentoId, ativo }: { equipam
                     {r.acao === "CRIADO" ? <Plus className="w-3.5 h-3.5" aria-hidden /> : r.acao === "CAMPO" ? <Wrench className="w-3.5 h-3.5" aria-hidden /> : r.acao === "TROCADO" ? <Replace className="w-3.5 h-3.5" aria-hidden /> : <Pencil className="w-3.5 h-3.5" aria-hidden />}
                   </span>
                   <span className="text-sm font-medium text-ink">{fraseDaAlteracaoEquipamento(r.acao, r.quem)}</span>
-                  {r.os && <Link href={`/ordens/${r.os.id}`} className="text-sm text-primary-600 hover:underline" data-os-do-registro>OS {r.os.numero}</Link>}
+                  {r.os && <Link href={`/ordens/${r.os.id}`} className="text-sm text-primary-600 hover:underline" data-os-do-registro>{rotuloDaOs(r.os.numero)}</Link>}
                   <span className="ml-auto text-sm text-ink-muted tabular-nums">{formatarData(r.em, "dd/MM/yyyy HH:mm")}</span>
                 </div>
                 {r.alteracoes.length > 0 && (

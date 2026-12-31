@@ -32,6 +32,7 @@ import { BoletoEmEspera, BoletoRecusado, emitirBoletoDaConta, ErroBoleto, motivo
 import { MSG_VOLTOU_RASCUNHO } from "@/lib/faturamento/desfazer-passo";
 import { cobrancasDaMedicao, liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 const ABERTAS = ["PENDENTE", "AGUARDANDO", "PENDENCIA"] as const;
 const execucaoCompleta = { contrato: { include: { cliente: true } }, medicao: { select: { id: true, numero: true, status: true, nfNumero: true, nfseRascunho: { select: { excluidaEm: true } } } } } as const;
@@ -43,7 +44,7 @@ async function gravar(id: string, data: Parameters<typeof prisma.faturamentoCont
   await prisma.faturamentoContratoExecucao.update({ where: { id }, data });
 }
 const MSG_NOTA_EXCLUIDA = (numero: string) =>
-  `A nota da medição ${numero} foi excluída da lista. Emita a nota pela fatura ou o boleto pela conta a receber.`;
+  `A nota da fatura ${numeroFatura(numero)} foi excluída da lista. Emita a nota pela fatura ou o boleto pela conta a receber.`;
 /** Fim da linha: CONCLUIDA (etapa também) ou CANCELADA (com o motivo) */
 const encerrar = (id: string, situacao: "CONCLUIDA" | "CANCELADA", erro: string | null = null) =>
   gravar(id, { situacao, erro, proximaTentativa: null, concluidaEm: new Date(), ...(situacao === "CONCLUIDA" ? { etapa: "CONCLUIDA" } : {}) });
@@ -59,7 +60,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
     if (ja) {
       // Alguém já cobrou à mão: a medição só deste contrato a rotina adota; a consolidada com outros contratos, não
       if (ja.contratoId !== ct.id) {
-        await encerrar(ex.id, "CANCELADA", `Cobrado à mão na medição ${ja.numero}, junto com outros contratos do cliente.`);
+        await encerrar(ex.id, "CANCELADA", `Cobrado à mão na fatura ${numeroFatura(ja.numero)}, junto com outros contratos do cliente.`);
         return false;
       }
       medicaoId = ja.id;
@@ -77,9 +78,9 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       if (r.status === "sem-itens") { await encerrar(ex.id, "CANCELADA", "O contrato está sem valor de cobrança."); return false; }
       if (r.status === "conta-lancada") { await encerrar(ex.id, "CANCELADA", `Já cobrado na conta ${r.conta.numero}.`); return false; }
       if (r.status === "mes-fechado") { await pendencia(ex, r.erro); return false; }
-      if (r.status === "item-faturado") throw new Error("Uma OS do contrato entrou em outra medição enquanto esta era montada.");
+      if (r.status === "item-faturado") throw new Error("Uma OS do contrato entrou em outra fatura enquanto esta era montada.");
       if (r.status === "ja-cobrado" && r.medicao.contratoId !== ct.id) {
-        await encerrar(ex.id, "CANCELADA", `Cobrado à mão na medição ${r.medicao.numero}, junto com outros contratos do cliente.`);
+        await encerrar(ex.id, "CANCELADA", `Cobrado à mão na fatura ${numeroFatura(r.medicao.numero)}, junto com outros contratos do cliente.`);
         return false;
       }
       medicaoId = r.medicao.id;
@@ -91,7 +92,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
   if (ex.etapa === "APROVACAO") {
     const m = ex.medicao;
     if (!m || m.status === "CANCELADA") {
-      await encerrar(ex.id, "CANCELADA", m ? `A medição ${m.numero} foi cancelada.` : "A medição foi apagada.");
+      await encerrar(ex.id, "CANCELADA", m ? `A fatura ${numeroFatura(m.numero)} foi cancelada.` : "A fatura foi apagada.");
       return false;
     }
     if (medicaoJaAprovada(m.status)) {
@@ -125,7 +126,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       if (r === "pendencia") return false;
       if (!r) {
         const agora = await prisma.medicao.findUnique({ where: { id: m.id }, select: { status: true } });
-        if (!agora || !medicaoJaAprovada(agora.status)) throw new Error(`A medição ${m.numero} não pôde ser aprovada. Abra a fatura e confira a situação.`);
+        if (!agora || !medicaoJaAprovada(agora.status)) throw new Error(`A fatura ${numeroFatura(m.numero)} não pôde ser aprovada. Abra a fatura e confira a situação.`);
       }
       return true;
     }
@@ -138,7 +139,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
       const email = await enviarMedicao(m.id).catch((e) => ({ ok: false, erro: (e as Error)?.message ?? "erro no envio" }));
       await gravar(ex.id, email.ok
         ? { situacao: "AGUARDANDO", erro: null, tentativas: 0, proximaTentativa: null }
-        : { situacao: "PENDENCIA", erro: `Enviada para o cliente aprovar, mas o e-mail não saiu: ${email.erro ?? "motivo desconhecido"} Mande o link pela medição.`, tentativas: 0, proximaTentativa: null });
+        : { situacao: "PENDENCIA", erro: `Enviada para o cliente aprovar, mas o e-mail não saiu: ${email.erro ?? "motivo desconhecido"} Mande o link pela fatura.`, tentativas: 0, proximaTentativa: null });
       return false;
     }
     if (ex.situacao === "PENDENTE") await gravar(ex.id, { situacao: "AGUARDANDO", erro: null, tentativas: 0, proximaTentativa: null });
@@ -159,7 +160,7 @@ const pendencia = (ex: Execucao, erro: string) => gravar(ex.id, { situacao: "PEN
 async function medicaoCancelada(ex: Execucao) {
   const m = ex.medicao;
   if (m && m.status !== "CANCELADA") return false;
-  await encerrar(ex.id, "CANCELADA", m ? `A medição ${m.numero} foi cancelada.` : "A medição foi apagada.");
+  await encerrar(ex.id, "CANCELADA", m ? `A fatura ${numeroFatura(m.numero)} foi cancelada.` : "A fatura foi apagada.");
   return true;
 }
 
@@ -198,7 +199,7 @@ async function etapaNfse(ex: Execucao): Promise<boolean> {
   // Loja de Módulos: NFS-e desligada não emite nota nova (a que já está na prefeitura, acima, a rotina espera).
   // A cobrança segue quando alguém registra a NF à mão na medição — ou religa o módulo e usa "Tentar de novo".
   if (!(await temModulo(ct.empresaId, "fiscal"))) {
-    await pendencia(ex, `O módulo NFS-e está desligado: a nota da medição ${m.numero} não sai pelo Frivo. Registre a NF à mão na medição (ou religue o módulo e use "Tentar de novo").`);
+    await pendencia(ex, `O módulo NFS-e está desligado: a nota da fatura ${numeroFatura(m.numero)} não sai pelo Frivo. Registre a NF à mão na fatura (ou religue o módulo e use "Tentar de novo").`);
     return false;
   }
   const recusada = notas.find((n) => n.status === "REJEITADO" || n.status === "INTERROMPIDO");
@@ -213,7 +214,7 @@ async function etapaNfse(ex: Execucao): Promise<boolean> {
     // Outra emissão entrou entre a leitura das notas (acima) e a prévia: os itens já estão na nota dela. Espera
     const emAndamento = await prisma.notaFiscal.count({ where: { medicaoId: m.id, status: { in: ["ENVIANDO", "PROCESSANDO"] } } });
     if (emAndamento) { await aguardar(ex); return false; }
-    await pendencia(ex, `Nada a emitir na NFS-e da medição ${m.numero}: confira os serviços (e o valor) dos itens.`);
+    await pendencia(ex, `Nada a emitir na NFS-e da fatura ${numeroFatura(m.numero)}: confira os serviços (e o valor) dos itens.`);
     return false;
   }
   try {

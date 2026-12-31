@@ -6,7 +6,7 @@ import { estornarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server"
 import { MSG_LOTE_CONCILIADA, baixasConciliadas, contasConciliadas } from "@/lib/financeiro/conciliacao-guarda";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
-import { BOLETO_PRENDE_CONTA } from "@/lib/financeiro/acoes-lote";
+import { BOLETO_PRENDE_CONTA, motivoEmAberto } from "@/lib/financeiro/acoes-lote";
 import { executarLotePagar, executarLoteReceber, type ResultadoLote } from "@/lib/financeiro/lote-server";
 import { motivoForaDoLote, separarPorLista, type AcaoLoteExtrato } from "@/lib/financeiro/extrato-acoes";
 
@@ -16,7 +16,7 @@ import { motivoForaDoLote, separarPorLista, type AcaoLoteExtrato } from "@/lib/f
  *    (lib/financeiro/lote-server: "baixar" e "vencimento"), uma transação por lista;
  *  - Marcar e Desmarcar como agendado: o MESMO lote de Contas a pagar ("agendar" e "desagendar");
  *  - Definir como em aberto: o MESMO estorno da tela da conta (estornarRecebimento, estornarPagamentoPagar), com o
- *    motivo, numa transação;
+ *    motivo padrão do lote, numa transação;
  *  - Alterar conta: a conta bancária da conta em aberto ou do recebimento/pagamento, numa transação.
  * Tudo com o `empresaId` da sessão: id de outra empresa sai como "não encontrado". As linhas que não cabem na ação
  * (transferência, saldo inicial, sem acesso a Contas a receber) saem como ignoradas, com o motivo.
@@ -32,7 +32,7 @@ export interface PedidoLoteExtrato {
   data?: string | null;
   /** quitar: a conta de onde sai ou onde entra (vazia = a de cada lançamento); conta: a nova (obrigatória). Já conferida na rota */
   contaBancariaId?: string | null;
-  /** abrir: o motivo do estorno */
+  /** abrir: o motivo do estorno (vazio = o padrão do lote) */
   motivo?: string | null;
 }
 
@@ -84,6 +84,8 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
   }
 
   if (p.acao === "abrir") {
+    // Só confirma, como no Conta Azul e no lote de Contas a receber e a pagar: sem texto, o estorno guarda o motivo padrão
+    const motivo = motivoEmAberto(p.motivo);
     await prisma.$transaction(async (tx) => {
       const recebimentos = g.recebimentos.length
         ? await tx.contaReceberRecebimento.findMany({ where: { id: { in: g.recebimentos }, empresaId: p.empresaId }, select: { id: true, contaReceberId: true, contaReceber: { select: { numero: true } } } })
@@ -93,7 +95,7 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
         const x = porRecebimento.get(id);
         if (!x) { r.ignoradas.push({ id: `r-${id}`, numero: "", motivo: NAO_ENCONTRADO }); continue; }
         try {
-          await estornarRecebimento(tx, { empresaId: p.empresaId, contaId: x.contaReceberId, recebimentoId: id, motivo: p.motivo!, usuarioId: p.usuarioId });
+          await estornarRecebimento(tx, { empresaId: p.empresaId, contaId: x.contaReceberId, recebimentoId: id, motivo, usuarioId: p.usuarioId });
           r.feitas.push({ id: `r-${id}`, numero: x.contaReceber.numero, detalhe: "Recebimento estornado" });
         } catch (e) {
           if (e instanceof ErroConta) { r.ignoradas.push({ id: `r-${id}`, numero: x.contaReceber.numero, motivo: e.message }); continue; }
@@ -108,7 +110,7 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
         const x = porAntiga.get(id);
         if (!x) { r.ignoradas.push({ id: `a-${id}`, numero: "", motivo: NAO_ENCONTRADO }); continue; }
         try {
-          await estornarRecebimento(tx, { empresaId: p.empresaId, contaId: id, recebimentoId: null, motivo: p.motivo!, usuarioId: p.usuarioId });
+          await estornarRecebimento(tx, { empresaId: p.empresaId, contaId: id, recebimentoId: null, motivo, usuarioId: p.usuarioId });
           r.feitas.push({ id: `a-${id}`, numero: x.numero, detalhe: "Baixa estornada" });
         } catch (e) {
           if (e instanceof ErroConta) { r.ignoradas.push({ id: `a-${id}`, numero: x.numero, motivo: e.message }); continue; }
@@ -123,7 +125,7 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
         const x = porPagamento.get(id);
         if (!x) { r.ignoradas.push({ id: `p-${id}`, numero: "", motivo: NAO_ENCONTRADO }); continue; }
         try {
-          await estornarPagamentoPagar(tx, { empresaId: p.empresaId, contaId: x.contaPagarId, pagamentoId: id, motivo: p.motivo!, usuarioId: p.usuarioId });
+          await estornarPagamentoPagar(tx, { empresaId: p.empresaId, contaId: x.contaPagarId, pagamentoId: id, motivo, usuarioId: p.usuarioId });
           r.feitas.push({ id: `p-${id}`, numero: x.contaPagar.numero, detalhe: "Pagamento estornado" });
         } catch (e) {
           if (e instanceof ErroConta) { r.ignoradas.push({ id: `p-${id}`, numero: x.contaPagar.numero, motivo: e.message }); continue; }

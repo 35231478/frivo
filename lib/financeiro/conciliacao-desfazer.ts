@@ -4,8 +4,8 @@
  *
  *  - MANTER: só desfaz. A linha do banco volta para as pendentes; o lançamento continua pago ou recebido.
  *  - ESTORNAR: desfaz e volta o lançamento para em aberto (estorna a baixa ligada; o valor volta a faltar).
- *  - EXCLUIR: desfaz, estorna a baixa e exclui o lançamento (a receita sai com exclusão lógica; a despesa é
- *    cancelada, como o Excluir lançamento de sempre).
+ *  - EXCLUIR: desfaz, estorna a baixa e exclui o lançamento (a receita e a despesa, como o
+ *    Excluir lançamento de sempre: saem das listas e dos totais; o registro e o histórico ficam).
  *
  * Lançamento que veio de outro lugar (fatura, orçamento ou OS, contrato, NF de compra, despesa de campo) não se exclui
  * pela conciliação: ele se cancela onde nasceu. A transferência não tem baixa: só desfazer ou excluir a transferência.
@@ -13,6 +13,7 @@
  * que veio do boleto pago no banco não se estorna no Frivo.
  */
 import { pode } from "@/lib/permissoes";
+import type { RepeticaoExcluir } from "@/lib/financeiro/excluir-lancamento";
 
 export const MODOS_DESFAZER = ["MANTER", "ESTORNAR", "EXCLUIR"] as const;
 export type ModoDesfazer = (typeof MODOS_DESFAZER)[number];
@@ -31,6 +32,8 @@ export interface LancamentoDesfazer {
   valor: number;
   estornar: string | null;
   excluir: string | null;
+  /** O lançamento que se repete e pode ser excluído: as ocorrências, para a pergunta do alcance */
+  repeticao?: RepeticaoExcluir | null;
 }
 
 export interface LinhaBancoDesfazer { itemId: string; dia: string; valor: number; descricao: string; conta: string }

@@ -136,6 +136,11 @@ describe("mouse e toque", () => {
     await tocar(b);
     await disparar(balao(), "pointerdown", { pointerType: "touch" });
     expect(aberta()).toBe(true);
+    // O aviso atrasado de uma rolagem que já acabou: o botão está no lugar
+    await disparar(window, "scroll");
+    expect(aberta()).toBe(true);
+    const em = b.getBoundingClientRect();
+    b.getBoundingClientRect = () => ({ ...em, top: em.top - 40, bottom: em.bottom - 40, left: em.left, right: em.right }) as DOMRect;
     await disparar(window, "scroll");
     expect(aberta()).toBe(false);
   });

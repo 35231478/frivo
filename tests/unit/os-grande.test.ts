@@ -77,6 +77,10 @@ describe("parte 6: OS grande e visitas recolhidas", () => {
 
   it("o cabeçalho da visita diz quantos estão feitos", () => {
     expect(feitosDaVisita([L("1", "feito"), L("2", "parado"), L("3", "feito")])?.texto).toBe("2 de 3 feitos");
+    // o atendido em Atenção ou Parado conta como feito, como no app; o não atendido e o que está em andamento, não
+    const atendido = (id: string, estado: Parameters<typeof L>[1]) => ({ ...L(id, estado), atendido: true });
+    expect(feitosDaVisita([atendido("1", "feito"), atendido("2", "atencao"), atendido("3", "parado")])?.texto).toBe("3 de 3 feitos");
+    expect(feitosDaVisita([atendido("1", "feito"), atendido("2", "nao-atendido"), atendido("3", "andamento")])?.texto).toBe("1 de 3 feitos");
     expect(feitosDaVisita([L("1", "feito")])?.texto).toBe("1 de 1 feito");
     expect(feitosDaVisita([])).toBeNull();
   });

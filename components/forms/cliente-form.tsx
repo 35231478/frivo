@@ -1104,7 +1104,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             />
             <ToggleSwitch
               label="Fatura com aprovação do cliente" checked={faturaComAprovacao} onChange={setFaturaComAprovacao}
-              dica="No Faturar o mês, a fatura vai antes como boletim de medição, pelo link, para o cliente aprovar (órgão público, indústria). Aprovada, a nota sai."
+              dica="No Faturar o mês, a fatura vai antes, pelo link, para o cliente aprovar (órgão público, indústria). Aprovada, a nota sai."
             />
             <ToggleSwitch
               label="Uma fatura por contrato" checked={faturaPorContrato} onChange={setFaturaPorContrato}

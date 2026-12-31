@@ -106,6 +106,7 @@ export const ROTULO_EVENTO_CP: Record<string, string> = {
   // O saldo de uma parcela paga em parte no sistema anterior (lib/importacao/ja-lancada)
   IMPORTADA: "Importada por planilha",
   APROVADA: "Pagamento aprovado", RECUSADA: "Pagamento recusado", VOLTOU_APROVACAO: "Voltou para aprovação",
+  ANEXO_ADICIONADO: "Anexo adicionado", ANEXO_REMOVIDO: "Anexo removido",
 };
 
 /** D10: a linha do estorno no histórico (quem, quando e o motivo; o valor é o do próprio pagamento, riscado) */

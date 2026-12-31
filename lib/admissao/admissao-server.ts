@@ -51,6 +51,9 @@ import {
   motivoValido, normalizarForm, obrigatoriosDa, podeIr, podeReenviar, validadeValida,
   type DadosContrato, type DocumentoPedido, type Etapa, type FormAdmissao, type SituacaoAdmissao,
 } from "@/lib/admissao/admissao";
+import { errosDoRepresentante, type LeituraDaAssinatura } from "@/lib/assinatura-reforcada/regras";
+import { conferirReforco, darVisto, leituraDe, type ReforcoDaAssinatura } from "@/lib/assinatura-reforcada/prova-server";
+import { partesDoTexto } from "@/lib/assinatura-reforcada/partes";
 import { ENVIADO_PELO_LINK } from "@/lib/admissao/admissao-entrega-regras";
 
 export class ErroAdmissao extends Error {
@@ -89,11 +92,16 @@ export interface ConfigAdmissao {
   validadeDias: number;
   experienciaDias: number;
   experienciaProrrogacaoDias: number;
+  /** Localização, visto por parte, assinatura desenhada e representante, na admissão e nos documentos gerados */
+  assinaturaReforcada: boolean;
+  representanteNome: string;
+  representanteCargo: string;
 }
 
 export const CONFIG_PADRAO: ConfigAdmissao = {
   contratoModelo: "", orientacoes: "", documentos: DOCUMENTOS_PADRAO,
   validadeDias: VALIDADE_PADRAO, experienciaDias: 45, experienciaProrrogacaoDias: 45,
+  assinaturaReforcada: false, representanteNome: "", representanteCargo: "",
 };
 
 /** A configuração da empresa, com o padrão onde ela ainda não mexeu. */
@@ -107,6 +115,9 @@ export async function configDaEmpresa(empresaId: string): Promise<ConfigAdmissao
     validadeDias: c.validadeDias,
     experienciaDias: c.experienciaDias,
     experienciaProrrogacaoDias: c.experienciaProrrogacaoDias,
+    assinaturaReforcada: c.assinaturaReforcada,
+    representanteNome: c.representanteNome ?? "",
+    representanteCargo: c.representanteCargo ?? "",
   };
 }
 
@@ -117,6 +128,9 @@ export interface ConfigEntrada {
   validadeDias?: number;
   experienciaDias?: number;
   experienciaProrrogacaoDias?: number;
+  assinaturaReforcada?: boolean;
+  representanteNome?: string;
+  representanteCargo?: string;
 }
 
 /** Fora de 0 a 90 (ou quebrado): recusa, como a tela. Antes o prazo era ajustado sem avisar. */
@@ -138,7 +152,12 @@ export async function salvarConfig(empresaId: string, dados: ConfigEntrada): Pro
     validadeDias: dados.validadeDias ?? atual.validadeDias,
     experienciaDias: diasExperiencia(dados.experienciaDias, atual.experienciaDias),
     experienciaProrrogacaoDias: diasExperiencia(dados.experienciaProrrogacaoDias, atual.experienciaProrrogacaoDias),
+    assinaturaReforcada: dados.assinaturaReforcada ?? atual.assinaturaReforcada,
+    representanteNome: limpo(dados.representanteNome ?? atual.representanteNome) || null,
+    representanteCargo: limpo(dados.representanteCargo ?? atual.representanteCargo) || null,
   };
+  const falta = errosDoRepresentante({ ...valores, representanteNome: valores.representanteNome ?? "", representanteCargo: valores.representanteCargo ?? "" });
+  if (falta.representanteNome || falta.representanteCargo) throw new ErroAdmissao((falta.representanteNome ?? falta.representanteCargo)!, 400);
   await prisma.admissaoConfig.upsert({
     where: { empresaId }, create: { empresaId, ...valores }, update: valores,
   });
@@ -637,7 +656,7 @@ const SELECT_PUBLICO = {
   id: true, token: true, empresaId: true, situacao: true, expiraEm: true, etapa: true, rascunho: true,
   abertoEm: true, consentimentoEm: true, concluidoEm: true, assinaturaEm: true, assinaturaNome: true,
   emailVerificado: true, emailCodigoHash: true, emailCodigoExpiraEm: true, emailCodigoTentativas: true,
-  contratoTexto: true, semEmailConfirmadoEm: true,
+  contratoTexto: true, semEmailConfirmadoEm: true, prova: { select: { assinadaEm: true } },
   colaborador: {
     select: {
       id: true, nome: true, cpf: true, salario: true, dataAdmissao: true,
@@ -686,6 +705,12 @@ export interface AdmissaoPublica {
   assinaturaNome: string | null;
   /** Orientações finais: só depois de assinar */
   orientacoes: string | null;
+  /** A assinatura vai pedir localização, visto por parte e desenho (o consentimento avisa) */
+  assinaturaReforcada: boolean;
+  /** Na etapa da assinatura reforçada: o contrato por partes, com o visto de cada uma */
+  leitura: LeituraDaAssinatura | null;
+  /** O contrato assinado com a prova reforçada: a via fica para baixar no link */
+  viaAssinada: boolean;
 }
 
 /** Monta os dados que o contrato preenche. Nada aqui inventa texto: só valores do cadastro. */
@@ -694,6 +719,7 @@ function dadosDoContrato(a: LinhaPublica, form: FormAdmissao, cfg: ConfigAdmissa
   const col = a.colaborador;
   return {
     empresa: limpo(emp.nomeFantasia) || emp.nome,
+    razaoSocial: emp.nome,
     empresaCnpj: emp.cnpj ?? "",
     nome: form.nome || col.nome,
     cpf: formatarDocumento(form.cpf || col.cpf),
@@ -710,6 +736,11 @@ function dadosDoContrato(a: LinhaPublica, form: FormAdmissao, cfg: ConfigAdmissa
   };
 }
 
+const alvoDaProva = (a: LinhaPublica) => ({ empresaId: a.empresaId, admissaoId: a.id });
+/** O contrato de agora, por cláusula e anexo */
+const partesDoContrato = (a: LinhaPublica, form: FormAdmissao, cfg: ConfigAdmissao, agora: Date) =>
+  partesDoTexto(montarContrato(cfg.contratoModelo, dadosDoContrato(a, form, cfg, agora)));
+
 async function serializarPublica(a: LinhaPublica, agora: Date): Promise<AdmissaoPublica> {
   const cfg = await configDaEmpresa(a.empresaId);
   const situacao = a.situacao as SituacaoAdmissao;
@@ -721,6 +752,7 @@ async function serializarPublica(a: LinhaPublica, agora: Date): Promise<Admissao
     colaborador: { nome: a.colaborador.nome, cpfMascarado: cpfMascarado(a.colaborador.cpf), cargo: a.colaborador.cargo?.nome ?? null },
     consentidoEm: iso(a.consentimentoEm),
     assinaturaEm: iso(a.assinaturaEm), assinaturaNome: a.assinaturaNome,
+    assinaturaReforcada: cfg.assinaturaReforcada, leitura: null, viaAssinada: consentido && !!a.prova?.assinadaEm,
   };
   if (!consentido) {
     return {
@@ -734,8 +766,10 @@ async function serializarPublica(a: LinhaPublica, agora: Date): Promise<Admissao
   const obrigatorios = obrigatoriosDa(cfg.documentos);
   const pendente = etapaPendente(form, { enviados, obrigatorios });
   const assinado = !!a.assinaturaEm;
+  const porPartes = !assinado && cfg.assinaturaReforcada && situacao === "AGUARDANDO_ASSINATURA" && !!cfg.contratoModelo.trim();
   return {
     ...base,
+    leitura: porPartes ? await leituraDe(alvoDaProva(a), partesDoContrato(a, form, cfg, agora)) : null,
     form,
     documentos: cfg.documentos,
     enviados: linhas.map((l) => ({ id: l.id, docId: l.tipo, nome: l.nome })),
@@ -1029,7 +1063,24 @@ export async function concluirPreenchimento(token: string, agora: Date = new Dat
 
 /* ───────── assinatura ───────── */
 
-export interface AssinaturaAdmissao {
+/** O visto numa parte do contrato (assinatura reforçada). A hora é a do servidor. */
+export async function darVistoNoContrato(token: string, pedido: { ordem: number; hash: string }, agora: Date = new Date()): Promise<{ ordem: number; vistoEm: string }> {
+  const a = await linhaViva(token, agora);
+  exigirConsentimento(a);
+  if (a.situacao !== "AGUARDANDO_ASSINATURA") throw new ErroAdmissao("Conclua o preenchimento antes de assinar.", 409);
+  const cfg = await configDaEmpresa(a.empresaId);
+  if (!cfg.contratoModelo.trim()) throw new ErroAdmissao(MSG_SEM_MODELO, 409);
+  return darVisto(alvoDaProva(a), partesDoContrato(a, formDaAdmissao(a.rascunho, a.colaborador.nome), cfg, agora), pedido, agora);
+}
+
+/** A via assinada para o colaborador baixar no próprio link. Só o contrato assinado com a prova reforçada. */
+export async function admissaoDaVia(token: string): Promise<{ id: string; empresaId: string }> {
+  const a = await admissaoPorToken(token);
+  if (!a || a.situacao === "CANCELADA" || !a.prova?.assinadaEm) throw new ErroAdmissao(MSG_LINK_INVALIDO, 404);
+  return { id: a.id, empresaId: a.empresaId };
+}
+
+export interface AssinaturaAdmissao extends ReforcoDaAssinatura {
   /** O nome digitado por quem assina (a mesma prova do aceite da OS) */
   nome: string;
   /** Selfie do momento da assinatura (data URL de imagem) */
@@ -1063,16 +1114,20 @@ export async function assinar(
   if (!cfg.contratoModelo.trim()) throw new ErroAdmissao(MSG_SEM_MODELO, 409);
   const form = formDaAdmissao(a.rascunho, a.colaborador.nome);
   const contrato = montarContrato(cfg.contratoModelo, dadosDoContrato(a, form, cfg, agora));
+  const reforco = cfg.assinaturaReforcada ? await conferirReforco(alvoDaProva(a), partesDoContrato(a, form, cfg, agora), dados, "LINK", agora) : null;
 
-  const { count } = await prisma.admissao.updateMany({
-    where: { id: a.id, situacao: "AGUARDANDO_ASSINATURA", assinaturaEm: null },
-    data: {
-      situacao: "ASSINADO", assinaturaNome: nome, assinaturaEm: agora,
-      assinaturaIp: origem.ip ?? null, assinaturaUserAgent: navegador(origem.userAgent),
-      selfie: foto.arquivo.conteudo, contratoTexto: contrato,
-    },
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.admissao.updateMany({
+      where: { id: a.id, situacao: "AGUARDANDO_ASSINATURA", assinaturaEm: null },
+      data: {
+        situacao: "ASSINADO", assinaturaNome: nome, assinaturaEm: agora,
+        assinaturaIp: origem.ip ?? null, assinaturaUserAgent: navegador(origem.userAgent),
+        selfie: foto.arquivo.conteudo, contratoTexto: contrato,
+      },
+    });
+    if (count !== 1) throw new ErroAdmissao(MSG_JA_ASSINADO, 409);
+    await reforco?.gravar(tx);
   });
-  if (count !== 1) throw new ErroAdmissao(MSG_JA_ASSINADO, 409);
 
   // O contrato assinado vira anexo do colaborador: fica na seção Documentos da ficha, junto com o
   // resto dos papéis da pessoa. Se o PDF não puder ser gerado, a assinatura NÃO cai — ela já está

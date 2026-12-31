@@ -104,7 +104,7 @@ export function PedidoDaNota({ notaId, vinculos, sugestoes, podeGerenciar }: {
   async function desvincular(v: VinculoNotaTela) {
     if (!(await confirmar({
       titulo: `Desvincular do pedido ${v.numero}?`,
-      mensagem: `O pedido volta a esperar estes itens; o valor real desta NF sai deles (fica no histórico). A nota não muda.`,
+      mensagem: v.itens.length ? `O pedido volta a esperar estes itens; o valor real desta NF sai deles (fica no histórico). A nota não muda.` : "A nota volta a ficar por lançar. O estoque e as contas a pagar da compra não mudam.",
       confirmarTexto: "Desvincular", cancelarTexto: "Voltar", perigo: true,
     }))) return;
     setOcupado(v.pedidoId);

@@ -93,7 +93,7 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
       {cliente.comAprovacao && (
         <span className="inline-flex items-center" data-com-aprovacao>
           <StatusPill tom="acento" tamanho="sm">Com aprovação</StatusPill>
-          <Dica rotulo="Com aprovação" texto="A fatura vai antes para o cliente aprovar como boletim de medição, pelo link. Aprovada, a nota sai." />
+          <Dica rotulo="Com aprovação" texto="A fatura vai antes para o cliente aprovar, pelo link. Aprovada, a nota sai." />
         </span>
       )}
       {cliente.porContrato && <StatusPill tom="previsto" tamanho="sm" data-por-contrato>Uma fatura por contrato</StatusPill>}

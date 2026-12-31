@@ -44,6 +44,15 @@ describe("qual grupo recebe a foto da câmera do equipamento", () => {
     expect(momentoDaCamera({ limpezaIniciada: false, aoAbrir: { antes: 0, depois: 1 } })).toBe("DEPOIS");
     expect(mostrarIniciarLimpeza({ limpezaIniciada: false, aoAbrir: { antes: 2, depois: 0 } })).toBe(false);
   });
+  it("foto de antes feita e situação escolhida, sem o toque em 'Iniciar' (a câmera do celular não inicia sozinha): DEPOIS", () => {
+    const feito = { limpezaIniciada: false, aoAbrir: NADA, antesAgora: 1, situacaoEscolhida: true };
+    expect(momentoDaCamera(feito)).toBe("DEPOIS");
+    expect(mostrarIniciarLimpeza(feito)).toBe(false);
+    // sem foto de antes, ou sem o mínimo que o tipo de OS pede, a próxima ainda é de antes
+    expect(momentoDaCamera({ ...feito, antesAgora: 0 })).toBe("ANTES");
+    expect(momentoDaCamera({ ...feito, antesMinimo: 2 })).toBe("ANTES");
+    expect(momentoDaCamera({ ...feito, situacaoEscolhida: false })).toBe("ANTES");
+  });
   it("as fotos de ITEM do checklist e as gerais (sem antes/depois) não contam como 'já tinha fotos'", () => {
     const fotos = [foto({ id: "f1", itemId: "i1" }), foto({ id: "f2" }), foto({ id: "f3", momento: "ANTES" }), foto({ id: "f4", momento: "DEPOIS" }), foto({ id: "f5", momento: "DEPOIS" })];
     expect(contarAoAbrir(fotos)).toEqual({ antes: 1, depois: 2 });

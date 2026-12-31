@@ -25,7 +25,7 @@ const GUARDAS: Record<string, string> = {
   guardaDeDocumentos: "lib/documentos/documentos-rotas", guardaDeEnvio: "lib/documentacao/pacote-rotas", guardaDoAceite: "lib/os/aceite-rotas",
   guardaDoAgendador: "lib/relatorios/agendador-rotas", guardaDoDono: "lib/anotacoes/guarda", guardaDoEnvio: "lib/relatorio-envio/rotas",
   guardaDoFechamento: "lib/contador/pacote-rotas", guardaDoLote: "lib/nfse/lote-rota", guardaDoPacote: "lib/contador/pacote-rotas",
-  guardaDoRh: "lib/admissao/admissao-rotas", guardaEscritorio: "lib/chat/rotas-server", guardaTecnico: "lib/chat/rotas-server",
+  guardaDosMeusDocumentos: "lib/tecnico/documentos-app", guardaDoRh: "lib/admissao/admissao-rotas", guardaEscritorio: "lib/chat/rotas-server", guardaTecnico: "lib/chat/rotas-server",
   ladosDaPosicao: "lib/financeiro/posicao-contas-server", ladosDasBaixas: "lib/financeiro/baixas-server", podeAbrirRelatorio: "lib/financeiro/relatorios",
   podeCotarPedido: "lib/compras/cotacao", podeEditarPedido: "lib/compras/pedido", podeEnviarPedido: "lib/compras/pedido",
   podeSolicitarCompraDoOrcamento: "lib/orcamentos/compra-faltantes-server", podeVerPedido: "lib/compras/pedido", podeVincularNf: "lib/compras/pedido",

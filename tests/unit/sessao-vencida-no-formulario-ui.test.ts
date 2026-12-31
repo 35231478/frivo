@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (u: string) => nav.push.push(u), replace: () => {}, refresh: () => { nav.refresh++; } }),
 }));
 const auth = vi.hoisted(() => ({ resultado: { ok: true } as any, chamadas: [] as any[] }));
-vi.mock("next-auth/react", () => ({ signIn: vi.fn(async (...a: any[]) => { auth.chamadas.push(a); return auth.resultado; }) }));
+vi.mock("@/lib/acesso/entrar", () => ({ SemConexao: class extends Error {}, entrarComSenha: vi.fn(async (...a: any[]) => { auth.chamadas.push(a); return auth.resultado; }) }));
 const avisos = vi.hoisted(() => [] as string[]);
 vi.mock("@/components/ui/avisos", async (orig) => ({ ...(await orig<typeof import("@/components/ui/avisos")>()), toast: (t: string) => { avisos.push(t); } }));
 
@@ -42,7 +42,7 @@ const montar = async (p = {}) => { await act(async () => { root.render(h(Tela, p
 
 beforeEach(async () => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-  usuario = null; statusApi = 401; nav.caminho = "/clientes/novo"; nav.push = []; nav.refresh = 0; auth.chamadas = []; auth.resultado = { ok: true };
+  usuario = null; statusApi = 401; nav.caminho = "/clientes/novo"; nav.push = []; nav.refresh = 0; auth.chamadas = []; auth.resultado = {};
   avisos.length = 0; recarregar.mockReset(); localStorage.setItem("frivo:sessao-renovada", String(Date.now()));
   vi.spyOn(window.location, "reload").mockImplementation(recarregar);
   window.fetch = vi.fn(async (u: any) => String(u).startsWith("/api/auth/session")
@@ -67,7 +67,7 @@ describe("salvar com a sessão vencida", () => {
     usuario = "u1";
     await act(async () => { janela()!.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
     await flush();
-    expect(auth.chamadas[0][1]).toMatchObject({ email: "ana@canario.exemplo", senha: "Senha@123", redirect: false });
+    expect(auth.chamadas[0][0]).toMatchObject({ email: "ana@canario.exemplo", senha: "Senha@123" });
     expect(janela()).toBeNull();
     expect(avisos).toEqual([MSG_SESSAO_RETOMADA]);
     expect(campo("nome").value).toBe("Padaria do Bairro");

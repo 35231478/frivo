@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loginSchema, type LoginInput } from "@/lib/validations";
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { MSG_SESSAO_EXPIRADA } from "@/lib/acesso/sem-sessao";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
+import { entrarComSenha } from "@/lib/acesso/entrar";
+import { PRAZO_BUSCA_MS } from "@/lib/tecnico/buscar-com-prazo";
 import { CHAVE_EMAIL_DO_LOGIN } from "@/lib/acesso/senha";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -67,12 +68,18 @@ export function LoginForm({ emailFixo, aoEntrar }: { emailFixo?: string; aoEntra
   const [lembrar, setLembrar] = useState(false);
   useEffect(() => { try { setLembrar(localStorage.getItem(CHAVE_LEMBRAR) === "1"); } catch { /* sem storage */ } }, []);
 
+  // Entrou e a próxima tela ainda está baixando: o botão segue em "Entrando..." (no 3G são segundos)
+  const [abrindo, setAbrindo] = useState(false);
+  // (a rede pode cair bem ali: depois do prazo o botão volta)
+  useEffect(() => { if (!abrindo) return; const t = setTimeout(() => setAbrindo(false), PRAZO_BUSCA_MS); return () => clearTimeout(t); }, [abrindo]);
+
   const {
     register,
     handleSubmit,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting: enviando },
   } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), defaultValues: { email: emailFixo ?? "" }, shouldFocusError: false });
+  const isSubmitting = enviando || abrindo;
   useEffect(() => {
     if (!senhaDefinida) return;
     try {
@@ -95,12 +102,9 @@ export function LoginForm({ emailFixo, aoEntrar }: { emailFixo?: string; aoEntra
   const onSubmit = async (data: LoginInput) => {
     erros.limparTudo();
     try { localStorage.setItem(CHAVE_LEMBRAR, lembrar ? "1" : "0"); } catch { /* sem storage */ }
-    const resultado = await signIn("credentials", {
-      email: data.email,
-      senha: data.senha,
-      lembrar: lembrar ? "true" : "false",
-      redirect: false,
-    });
+    // Sem conexão: fica nesta tela, com o que foi digitado (antes, a página ia para a tela de erro do navegador)
+    const resultado = await entrarComSenha({ email: data.email, senha: data.senha, lembrar: lembrar ? "true" : "false" }).catch(() => null);
+    if (!resultado) { erros.definirGeral("Sem conexão. Tente de novo."); return; }
 
     if (resultado?.error && resultado.code === CODIGO_2FA_NECESSARIO) {
       setSegundaEtapa({ email: data.email, senha: data.senha });
@@ -114,6 +118,7 @@ export function LoginForm({ emailFixo, aoEntrar }: { emailFixo?: string; aoEntra
     }
 
     if (aoEntrar) { await aoEntrar(); return; }
+    setAbrindo(true);
     router.push(callbackUrl);
     router.refresh();
   };
@@ -123,12 +128,11 @@ export function LoginForm({ emailFixo, aoEntrar }: { emailFixo?: string; aoEntra
     if (!errosCodigo.validar(!codigo.trim() ? { codigo: comRecuperacao ? "Digite um código de recuperação." : "Digite o código de 6 números do aplicativo." } : {})) return;
     setConferindoCodigo(true);
     try {
-      const resultado = await signIn("credentials", {
+      const resultado = await entrarComSenha({
         email: segundaEtapa.email,
         senha: segundaEtapa.senha,
         codigo: codigo.trim(),
         lembrar: lembrar ? "true" : "false",
-        redirect: false,
       });
       if (resultado?.error) {
         errosCodigo.definirGeral(mensagemErroLogin(resultado.code));

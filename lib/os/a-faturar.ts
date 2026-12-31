@@ -26,7 +26,7 @@ export function modoFilaFaturar(etapa: EtapaConferir): ModoFilaFaturar {
 export const FILTRO_A_FATURAR = "os";
 export const ROTULO_OS_A_FATURAR = "OS a faturar";
 export const DICA_OS_A_FATURAR =
-  "OS concluídas com algo a cobrar, ainda sem fatura nem medição. Com a conferência ligada, entram depois de conferidas.";
+  "OS concluídas com algo a cobrar, ainda sem fatura. Com a conferência ligada, entram depois de conferidas.";
 /** A lista já filtrada, sem o recorte do período (a fila não depende da data agendada) */
 export const URL_OS_A_FATURAR = `/ordens?faturar=${FILTRO_A_FATURAR}&periodo=todos`;
 /** Uma OS só: a seção Valores dela, onde fica o Faturar */

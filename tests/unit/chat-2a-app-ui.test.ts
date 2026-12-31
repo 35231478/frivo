@@ -149,8 +149,8 @@ describe("Meu encarregado no app", () => {
     await abrir("/tecnico?ver=chat&c=encarregado");
     expect(pedidos).toEqual(["GET /api/tecnico/conversas?c=encarregado"]);
     expect(texto($("[data-chat-titulo]"))).toBe("Meu encarregado");
-    expect(($("[data-texto-mensagem]") as HTMLTextAreaElement).placeholder).toBe("Escreva para o encarregado");
-    expect(texto($$("[data-mensagem]")[0].querySelector("[data-autor]"))).toBe("Bruna Líder encarregado");
+    expect(($("[data-texto-mensagem]") as HTMLTextAreaElement).placeholder).toBe("Escreva para o líder da equipe");
+    expect(texto($$("[data-mensagem]")[0].querySelector("[data-autor]"))).toBe("Bruna Líder líder da equipe");
     expect($("[data-voltar-conversas]")).not.toBeNull();
     expect(texto(document.body)).not.toContain("Reunião às 17h");
     await escrever("Chego às 7h.");
@@ -188,7 +188,7 @@ describe("Meu encarregado no app", () => {
     await esperarAte(() => texto($("[data-chat-titulo]")) === "Diego Membro", "conversa do membro");
     expect(window.location.search).toBe("?ver=chat&c=equipe%3AuDiego");
     expect(($("[data-texto-mensagem]") as HTMLTextAreaElement).placeholder).toBe("Escreva para Diego Membro");
-    expect(texto($$("[data-mensagem]")[0].querySelector("[data-autor]"))).toBe("Diego Membro para o encarregado");
+    expect(texto($$("[data-mensagem]")[0].querySelector("[data-autor]"))).toBe("Diego Membro para o líder da equipe");
     await escrever("Pode, combinado.");
     expect(await naFila()).toMatchObject([{ texto: "Pode, combinado.", canal: "ENCARREGADO", paraUsuarioId: "uDiego" }]);
     // voltar (o do topo) volta para a lista

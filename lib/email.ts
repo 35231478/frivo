@@ -563,7 +563,7 @@ export async function enviarConfirmacaoPagamento(ids: string[]): Promise<Resulta
 
 export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> {
   const m = await prisma.medicao.findUnique({ where: { id: medicaoId }, include: { cliente: true } });
-  if (!m) return { ok: false, erro: "Medição não encontrada. Atualize a página." };
+  if (!m) return { ok: false, erro: "Fatura não encontrada. Atualize a página." };
   if (!m.cliente.emailReceberRelatorios) return { ok: false, erro: "Cliente não recebe relatórios." };
   const dest = montarDestinatarios(await getEmailsComunicacao(m.cliente.id, TipoComunicacao.ORDENS), m.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };

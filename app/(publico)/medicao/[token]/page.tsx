@@ -33,8 +33,8 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   // G5: a prévia do link com a empresa da medição (nome e logo), nunca o Frivo
   const caminho = `/medicao/${encodeURIComponent(token)}`;
   if (m && medicaoCancelada(m.status)) return metadataDaEmpresa(m.empresaId, { titulo: TITULO_CANCELADO, caminho });
-  // PC2-11: aberta pelo portal, "Fatura 9001" no título (o link do escritório continua "Medição MED-9001")
-  const titulo = !m ? "Medição" : abertaPeloPortal(sp) ? tituloDaFaturaNoPortal(m.numero) : referenciaNota(m);
+  // PC2-11: aberta pelo portal, "Fatura 9001" no título
+  const titulo = !m ? "Fatura" : abertaPeloPortal(sp) ? tituloDaFaturaNoPortal(m.numero) : referenciaNota(m);
   return metadataDaEmpresa(m?.empresaId, { titulo, caminho });
 }
 
@@ -59,7 +59,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await medicaoVencidaNoLink(medicao)) return <LinkVencido empresa={await empresaDoLink(medicao.empresaId)} />;
 
-  const doc = medicao.avulsa || peloPortal ? "Fatura" : "Medição";
+  const doc = "Fatura";
   const aguardando = medicao.status === "AGUARDANDO_APROVACAO";
   const jaAprovada = !!medicao.assinaturaUrl;
 

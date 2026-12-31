@@ -8,6 +8,7 @@ import { MSG_TIPO_ANEXO_RECEBER, TAMANHO_MAX_ANEXO_RECEBER, TIPOS_ANEXO_RECEBER,
 import { SELECT_ANEXO_PAGAR, anexoPagarParaView, anexosDaContaPagar, contaPagarParaAnexos } from "@/lib/financeiro/anexos-pagar-server";
 import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
 import { anexoXmlNfe } from "@/lib/financeiro/documento-despesa-server";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { anexoRepetido } from "@/lib/anexos-excluidos-server";
 
@@ -75,6 +76,8 @@ export async function POST(req: NextRequest, { params }: Params) {
         select: SELECT_ANEXO_PAGAR,
       }));
     }
+    // A linha do tempo da conta diz o que entrou e quem enviou, como na receita
+    await registrarEventoCP({ empresaId, contaPagarId: id, tipo: "ANEXO_ADICIONADO", detalhe: validos.map((a) => a.nome).join(", "), usuarioId: session.user!.id }, tx);
     return linhas;
   }));
 

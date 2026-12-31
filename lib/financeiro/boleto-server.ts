@@ -184,6 +184,8 @@ export const dadosDoBoletoEmitido = (banco: AdaptadorBanco, b: BoletoEmitido, ve
   boletoBanco: banco.id,
   boletoId: b.codigoSolicitacao, boletoNossoNumero: b.nossoNumero, boletoCodigoBarras: b.codigoBarras, boletoLinhaDigitavel: b.linhaDigitavel,
   boletoPixCopiaECola: b.pixCopiaECola,
+  // Só o banco que informa o txid (Itaú): na emissão do Inter, a gravação é a mesma de sempre
+  ...(b.txid !== undefined ? { boletoTxid: b.txid } : {}),
   boletoStatus: "EMITIDO" as const, boletoEmitidoEm: new Date(), boletoVencimento: new Date(vencimento),
 });
 
