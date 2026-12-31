@@ -112,6 +112,26 @@ describe.skipIf(!URL_PG)("Documentos em lote (PostgreSQL real)", () => {
     expect((await docs()).map((x: any) => [x.texto, x.titulo])).toEqual(d.map((x: any) => [x.texto, x.titulo]));
   });
 
+  it("o primeiro clique termina enquanto o segundo confere: o segundo devolve o mesmo envio, sem erro", async () => {
+    const lotes = prisma.documentoLote, procurar = lotes.findUnique;
+    let primeiro: any;
+    // O segundo clique procura o envio e não acha; antes de ele seguir, o primeiro grava tudo
+    lotes.findUnique = (async (args: any) => {
+      lotes.findUnique = procurar;
+      const nada = await procurar(args);
+      primeiro = await criar();
+      return nada;
+    }) as any;
+    try {
+      const segundo = await criar();
+      expect([primeiro.status, segundo.status]).toEqual([201, 201]);
+      expect(segundo.json.id).toBe(primeiro.json.id);
+    } finally { lotes.findUnique = procurar; }
+    expect(await docs()).toHaveLength(2);
+    // Outro clique, com outra chave: ninguém mais pode receber, e a recusa continua
+    expect(erro(await criar({ chave: "clique-0002" }))).toBe(`409 ${MSG_LOTE_NINGUEM}`);
+  });
+
   it("quem já tem o mesmo documento por assinar fica de fora; com outros valores, recebe", async () => {
     await criar({ colaboradorIds: ["t1"] });
     expect((await previa()).json.fora).toContainEqual({ id: "t1", nome: "Bruno Exemplo", motivo: "Já tem este documento por assinar" });

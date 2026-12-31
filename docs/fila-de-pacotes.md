@@ -303,6 +303,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Velocidade (#2483 a #2491):** lidos um a um. Mudam a forma de ler, com a mesma regra e os mesmos números. No Calendário, a OS do mesmo horário ganha ordem fixa. Em Contas a receber sai um logo que a tela não mostrava.
 - **Conflitos, com os dois lados mantidos:** aceite da solicitação (#2481 com #2470), lista de Contratos (#2482 com #2487), reabrir OS (#2417 com #2469), ficha do equipamento (#2428 com #2474), histórico da despesa (#2477), estilo do toque e do teclado (#2444 e #2472 com #2484) e glossário.
 - **Confirmar da Frivo IA (conserto feito no pacote):** confirmar o mesmo cartão duas vezes grava uma vez só, em todos os tipos. A reserva passou a ter trava no banco. Se o histórico falha depois de gravar, o cartão diz o que foi feito, sem liberar outro Confirmar. O Aplicar do ajuste de orçamento já gravava uma vez só, e o segundo passa a receber a recusa certa.
+- **Documentos em lote (#2480), conserto da soma:** dois cliques quase juntos podiam mostrar erro no segundo, com o envio já criado. Agora o segundo devolve o mesmo envio.
 - **"1 Issue" na ficha do contrato:** aviso do modo de desenvolvimento, já na master. O React do Next perde a posição de um elemento quando um pedaço da tela chega na hora de montar, e o identificador do título sai diferente. Em produção não há aviso. Falta decidir o conserto em `scripts/react-hidratacao.cjs`.
 - **Inter:** os arquivos dele não mudam.
 - **Olhar primeiro:**

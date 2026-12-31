@@ -687,7 +687,12 @@ export async function criarLote(ator: { empresaId: string; usuarioId: string }, 
   const ja = await existente();
   if (ja) return ja;
   const { modelo, valores, prontos } = await montarLote(empresaId, dados, agora);
-  if (!prontos.length) throw new ErroDocumento(MSG_LOTE_NINGUEM, 409);
+  if (!prontos.length) {
+    // O primeiro clique terminou durante a conferência: todos já têm o documento, e é este envio
+    const outro = await existente();
+    if (outro) return outro;
+    throw new ErroDocumento(MSG_LOTE_NINGUEM, 409);
+  }
   try {
     return await prisma.$transaction(async (tx) => {
       const lote = await tx.documentoLote.create({ data: { empresaId, modeloId: modelo.id, titulo: modelo.nome, chave, criadoPorId: usuarioId, criadoEm: agora }, select: { id: true } });
