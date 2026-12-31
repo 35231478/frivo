@@ -654,7 +654,7 @@ function BuscaQuemExecuta({ equipes, colaboradores, noTopo, nomeDe, valor, inati
                       : <span className="w-2 shrink-0" aria-hidden="true" />}
                     <span className="flex-1 min-w-0">
                       <span className="block truncate">{o.nome}</span>
-                      {o.doContrato && <span className="inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary-50 text-primary-700" data-etiqueta-contrato>{o.doContrato.etiqueta}</span>}
+                      {o.doContrato && <span className="my-0.5 inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border border-primary-300 bg-white text-primary-700" data-etiqueta-contrato>{o.doContrato.etiqueta}</span>}
                       {o.doContrato?.semApto && <span className="block text-xs font-normal text-atencao-texto" data-sem-apto>Sem habilitação neste tipo de OS</span>}
                       {o.tipo === "equipe" && o.integrantes.length > 0 && (
                         <span className="block truncate text-xs font-normal text-ink-muted" data-integrantes title={o.integrantes.join(", ")}>
