@@ -12,12 +12,13 @@ vi.mock("@/lib/permissoes-server", () => ({
 vi.mock("@/lib/estoque/custo-acesso", () => ({ usuarioVeCustoDeCompra: () => estado.veCusto }));
 vi.mock("@/lib/ia/orcamento/preco-server", () => ({
   lerConfigPreco: vi.fn(async () => ({ margemPct: 30 })),
+  custoHoraDaEquipe: vi.fn(async () => ({ custoHora: 38, pessoas: 2 })),
   salvarConfigPreco: vi.fn(async () => ({ margemPct: 30 })),
 }));
 
 const put = () => new Request("http://x/api/configuracoes/preco-custo", {
   method: "PUT", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ margemPct: 30, impostosPct: 10, custoKm: null, custoVisita: null }),
+  body: JSON.stringify({ margemPct: 30, impostosPct: 10, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null }),
 }) as any;
 
 describe("preço pelo custo: negativa sem custo de compra", () => {
@@ -38,6 +39,6 @@ describe("preço pelo custo: negativa sem custo de compra", () => {
     const { GET } = await import("@/app/api/configuracoes/preco-custo/route");
     const r = await GET();
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ config: { margemPct: 30 } });
+    expect(await r.json()).toEqual({ config: { margemPct: 30 }, equipe: { custoHora: 38, pessoas: 2 } });
   });
 });

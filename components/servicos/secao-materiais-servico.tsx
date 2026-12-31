@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Boxes, Package, Plus, Trash2 } from "lucide-react";
 import type { GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
+import { usePublicarMateriais } from "@/components/servicos/formacao-preco";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { semKits } from "@/lib/produtos/formato";
 import { PilulaComportamento } from "@/components/estoque/categoria-produto";
@@ -85,8 +86,10 @@ export function SecaoMateriaisServico({ campos, mudar, item, copiaDe }: GrupoFor
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linhas, produtos.itens, kits.itens]);
   const ids = useMemo(() => efetivos.map((m) => m.produtoId), [efetivos]);
-  const { custos, carregando: custosCarregando } = useCustosProdutos(ids);
+  const { custos, carregando: custosCarregando, erro: custosComErro, recarregar } = useCustosProdutos(ids);
   const travado = carregando || !!erro;
+  // A formação de preço usa estas linhas, com o custo de cada uma
+  usePublicarMateriais(efetivos, custos, !travado && !custosCarregando && !produtos.carregando && !kits.carregando, custosComErro, recarregar);
 
   return (
     <div className="space-y-3" data-secao-materiais data-linhas={linhas.length}>
