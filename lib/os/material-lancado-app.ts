@@ -4,9 +4,9 @@ import { prisma } from "@/lib/prisma";
  * O que o técnico já lançou no app e não se lança de novo: o que baixou do estoque e o material do cliente, somado por
  * produto. Sem o controle de estoque do veículo, o app só registra, e a baixa continua sendo a do cartão.
  */
-export async function lancadosNoApp(ordemServicoId: string, produtoIds?: string[]): Promise<Map<string, number>> {
+export async function lancadosNoApp(empresaId: string, ordemServicoId: string, produtoIds?: string[]): Promise<Map<string, number>> {
   const g = await prisma.atividadeMaterial.groupBy({
-    by: ["produtoId"], where: { ordemServicoId, removidoEm: null, produtoId: produtoIds ? { in: produtoIds } : { not: null }, OR: [{ baixado: { gt: 0 } }, { doCliente: true }] }, _sum: { quantidade: true },
+    by: ["produtoId"], where: { empresaId, ordemServicoId, removidoEm: null, produtoId: produtoIds ? { in: produtoIds } : { not: null }, OR: [{ baixado: { gt: 0 } }, { doCliente: true }] }, _sum: { quantidade: true },
   });
   return new Map(g.map((x) => [x.produtoId!, Number(x._sum.quantidade ?? 0)]));
 }

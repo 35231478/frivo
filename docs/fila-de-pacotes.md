@@ -370,6 +370,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Conflitos de texto, com os dois lados mantidos:** #2524 com os Primeiros passos do BI, e #2537 e #2538 com o #2541 (Fechar a OS).
 - **Consertado no pacote:**
   - o envio do orçamento (#2521) procurava o e-mail do cliente sem conferir a empresa. Agora confere;
+  - a leitura do material lançado no app (#2538) também passa a conferir a empresa;
   - a tabela de telas sem dado ganhou as telas novas (#2528, #2529, #2534 e #2536) e a biblioteca no padrão (#2535).
 - **Cruzamentos com teste novo:**
   - serviço de 5 m com composição no Fechar a OS: o previsto já vem com 5 m, e a peça à parte é cobrada por essa quantidade (#2533, #2537 e #2538);

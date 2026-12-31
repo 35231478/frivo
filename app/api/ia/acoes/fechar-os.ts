@@ -154,7 +154,7 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
     const igual = (m: DadosFechamento["materiais"][number]) => atuais.some((x) => x.id === m.osMaterialId && x.estadoSeparacao !== "CONSUMIDO" && x.estadoSeparacao !== "DEVOLVIDO" && Number(x.quantidadeConsumida) === m.consumido);
     if (!jaNaOs.every(igual) || (novos.length && await prisma.osItemOrcamento.count({ where: { ordemServicoId: osId, produtoId: { in: novos.map((m) => m.produtoId!) } } }))) throw new NaoSaiu(MATERIAL_MUDOU);
     // O técnico lançou no app depois do cartão: já baixou do estoque
-    if ((await lancadosNoApp(osId, d.materiais.flatMap((m) => m.produtoId ?? []))).size) throw new NaoSaiu(MATERIAL_MUDOU);
+    if ((await lancadosNoApp(empresaId, osId, d.materiais.flatMap((m) => m.produtoId ?? []))).size) throw new NaoSaiu(MATERIAL_MUDOU);
     const consumo = jaNaOs.map((m) => ({ id: m.osMaterialId!, quantidade: quantidadeDe.get(m.chave)! }));
     const incluidos: string[] = [];
     const parou = (erro: string) => new NaoSaiu(incluidos.length ? `Entrou na OS: ${incluidos.join(", ")}. ${erro}` : erro, incluidos.length > 0);

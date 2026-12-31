@@ -184,7 +184,7 @@ interface Materiais { linhas: FormularioFechar["materiais"]; selados: MaterialSe
 async function acharMateriais(i: EntradaFechar, os: { id: string; clienteId: string; contratoId: string | null }, ctx: ContextoIA, verValor: boolean): Promise<Materiais | Pendencia> {
   const m: Materiais = { linhas: [], selados: [], falta: [], feitos: [], novos: false };
   const daOs: MaterialDaOs[] = await prisma.osMaterial.findMany({ where: { ordemServicoId: os.id }, select: SELECT_MATERIAL, orderBy: [{ ordem: "asc" }, { id: "asc" }] });
-  const noApp = await lancadosNoApp(os.id);
+  const noApp = await lancadosNoApp(ctx.empresaId, os.id);
   /** O material que o técnico já lançou no app: a mesma quantidade já está informada; outra se corrige na tela */
   const jaNoApp = (nome: string, produtoId: string | null, unidade: string, quantidade: number | null) => {
     const usada = produtoId ? noApp.get(produtoId) : undefined;
