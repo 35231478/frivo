@@ -105,6 +105,15 @@ describe("Carga", () => {
     await clicar($('tr[data-equipe-id="n"] [data-abrir-contratos]')); await esperar();
     expect($$("[data-mes-carga]").map(txt)).toEqual(["Janeiro23%3 visitas, 8 equipamentos36h de 160h", "Fevereiro2 visitas, 5 equipamentos2 visitas sem duração", "MarçoSem visitas"]);
   });
+  it("a equipe que passou todos os contratos ainda vê a carga das visitas que fez; sem visita, só o aviso", async () => {
+    for (const [carga, meses] of [[CARGA, 3], [CARGA.map((m) => ({ ...m, visitas: 0 })), 0]] as const) {
+      const antes = globalThis.fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (String(url).endsWith("/n/contratos") ? Response.json({ contratos: [], carga }) : antes(url, init))));
+      await lista(); await clicar($('tr[data-equipe-id="n"] [data-abrir-contratos]')); await esperar();
+      expect([$$("[data-mes-carga]").length, txt($("[data-sem-contratos]")).includes("Nenhum contrato nesta equipe.")]).toEqual([meses, true]);
+      await act(async () => root!.unmount()); document.body.innerHTML = "";
+    }
+  });
   it("antes de passar, como fica a ocupação das duas; sem levar as visitas, o quadro some", async () => {
     await lista(); await clicar($('tr[data-equipe-id="n"] [data-abrir-contratos]')); await esperar();
     await clicar($("[data-marcar-todos]")); await clicar($("[data-passar-marcados]"));

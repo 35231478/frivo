@@ -1,7 +1,7 @@
 /**
  * OS CONTRATOS DE CADA EQUIPE no servidor (30/12): a contagem da lista de Equipes, a aba Contratos da gaveta e a troca em
  * lote. Conta só o contrato ativo (lib/contratos/vigencia): o encerrado e o suspenso ficam fora. A visita é a atividade de
- * OS do contrato, não cancelada, de tipo que usa a equipe do contrato (a corretiva não conta).
+ * OS do contrato, não cancelada, de tipo que usa a equipe do contrato (a corretiva não conta). De quem ela é: visitas-server.
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -9,11 +9,12 @@ import { chaveDiaBR, inicioDiaBR, inicioHojeBR, inicioMesBR, partesBR } from "@/
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condContratoAtivo } from "@/lib/contratos/vigencia";
 import { nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
-import { TIPO_USA_EQUIPE_DO_CONTRATO, trocaDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva-server";
+import { trocaDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva-server";
 import { avisarTrocas, entraNaTroca, trocarExecutorDaAtividade, type TrocaFeita } from "@/lib/executor-futuras-server";
 import { reservaDoContrato, type EquipeDoContrato, type Executor, type ExecutorComReserva } from "@/lib/pmoc-executor";
 import { fraseDaReserva } from "@/lib/pmoc-executor-server";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { tiposQueUsamAEquipe, visitasPorQuem } from "@/lib/equipes/visitas-server";
 import { SEM_EQUIPE, donoDoContrato, type ContratoDaEquipe, type SugestaoDeEquipe, type ResultadoMover } from "@/lib/equipes/contratos-da-equipe";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -24,11 +25,8 @@ export const whereContratosDaEquipe = (empresaId: string, quem: string) => ({
   ...(quem === SEM_EQUIPE ? { equipePreventivaId: null, tecnicoPreventivaId: null } : quem.startsWith("t:") ? { tecnicoPreventivaId: donoDoContrato(quem).tecnicoId } : { equipePreventivaId: quem }),
 }) satisfies Prisma.ContratoWhereInput;
 
-/** Os tipos de OS que contam como visita da equipe do contrato */
-export const tiposQueUsamAEquipe = async (db: Db, empresaId: string) => (await db.tipoOs.findMany({ where: { empresaId, ...TIPO_USA_EQUIPE_DO_CONTRATO }, select: { id: true } })).map((t) => t.id);
-
 interface Visitas { noMes: number; proxima: Date | null }
-/** As visitas de cada contrato: as deste mês (feitas e a fazer) e a próxima, de hoje em diante e ainda não concluída */
+/** As visitas de cada contrato, de quem quer que sejam: as deste mês (feitas e a fazer) e a próxima, de hoje em diante e ainda não concluída */
 async function visitasDosContratos(empresaId: string, contratoIds: string[], agora: Date): Promise<Map<string, Visitas>> {
   const tipos = contratoIds.length ? await tiposQueUsamAEquipe(prisma, empresaId) : [];
   if (!tipos.length) return new Map();
@@ -44,18 +42,17 @@ async function visitasDosContratos(empresaId: string, contratoIds: string[], ago
 }
 
 export interface NumerosDaEquipe { contratos: number; visitas: number }
-/** Contratos e visitas no mês das equipes da página, e quantos contratos ativos estão sem equipe */
+/** Contratos e visitas no mês (lib/equipes/visitas-server) das equipes da página, e quantos contratos ativos estão sem equipe */
 export async function numerosDasEquipes(empresaId: string, equipeIds: string[], comVisitas: boolean, agora = new Date()) {
-  const [doBanco, semEquipe] = await Promise.all([
-    equipeIds.length ? prisma.contrato.findMany({ where: { empresaId, ...condContratoAtivo(), equipePreventivaId: { in: equipeIds } }, select: { id: true, equipePreventivaId: true } }) : [],
+  const [doBanco, semEquipe, visitas] = await Promise.all([
+    equipeIds.length ? prisma.contrato.findMany({ where: { empresaId, ...condContratoAtivo(), equipePreventivaId: { in: equipeIds } }, select: { equipePreventivaId: true } }) : [],
     prisma.contrato.count({ where: whereContratosDaEquipe(empresaId, SEM_EQUIPE) }),
+    comVisitas && equipeIds.length ? visitasPorQuem(empresaId, inicioMesBR(agora), inicioMesBR(agora, 1)) : null,
   ]);
-  const visitas = comVisitas ? await visitasDosContratos(empresaId, doBanco.map((c) => c.id), agora) : new Map<string, Visitas>();
   const porEquipe = new Map<string, NumerosDaEquipe>();
-  for (const c of doBanco) {
-    const n = porEquipe.get(c.equipePreventivaId!) ?? { contratos: 0, visitas: 0 };
-    porEquipe.set(c.equipePreventivaId!, { contratos: n.contratos + 1, visitas: n.visitas + (visitas.get(c.id)?.noMes ?? 0) });
-  }
+  const somar = (id: string, contratos: number, visitas: number) => { const n = porEquipe.get(id) ?? { contratos: 0, visitas: 0 }; porEquipe.set(id, { contratos: n.contratos + contratos, visitas: n.visitas + visitas }); };
+  for (const c of doBanco) somar(c.equipePreventivaId!, 1, 0);
+  for (const l of visitas?.linhas ?? []) if (l.quem && equipeIds.includes(l.quem)) somar(l.quem, 0, l.visitas);
   return { porEquipe, semEquipe };
 }
 
@@ -81,10 +78,13 @@ async function paraATela(empresaId: string, l: Prisma.ContratoGetPayload<{ selec
 /** A aba Contratos: os da equipe (ou os sem equipe), pelo nome do cliente */
 export async function contratosDaEquipe(empresaId: string, equipeId: string, comVisitas: boolean, agora = new Date()): Promise<ContratoDaEquipe[]> {
   const l = await prisma.contrato.findMany({ where: whereContratosDaEquipe(empresaId, equipeId), select: { ...SELECT_CONTRATO, clienteId: true } });
-  const [itens, sugestoes] = await Promise.all([
+  const [itens, doMes, sugestoes] = await Promise.all([
     paraATela(empresaId, l, comVisitas, agora),
+    equipeId !== SEM_EQUIPE && comVisitas ? visitasPorQuem(empresaId, inicioMesBR(agora), inicioMesBR(agora, 1), l.map((c) => c.id)) : null,
     equipeId === SEM_EQUIPE && comVisitas ? sugestoesDeEquipe(empresaId, l.map((c) => c.clienteId), agora) : null,
   ]);
+  // As visitas no mês são as desta equipe: a que outra fez no mesmo contrato fica com a outra
+  if (doMes) for (const c of itens) c.visitasNoMes = doMes.linhas.filter((v) => v.contrato === c.id && v.quem === equipeId).reduce((n, v) => n + v.visitas, 0);
   if (sugestoes) itens.forEach((c, i) => { c.sugestao = sugestoes.get(l[i].clienteId) ?? null; });
   return itens.sort((a, b) => a.cliente.localeCompare(b.cliente, "pt-BR") || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true }));
 }
