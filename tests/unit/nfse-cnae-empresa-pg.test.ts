@@ -134,10 +134,10 @@ describe.skipIf(!URL_PG)("NFS-e: CNAE principal da empresa + apoio da seção fi
       cnaeEmpresa: "4322302", issEmpresa: 3.5,
       servicos: [{ codigoMunicipal: "140101", nome: "Higienização" }, { codigoMunicipal: "140101", nome: "Limpeza" }],
       // reforma tributária: a classificação do IBS/CBS padrão da empresa (vazia em quem já usa)
-      ibscbsPadrao: { classTrib: null, indOp: null },
+      ibscbsPadrao: { classTrib: null, indOp: null }, nbsPorItem: {},
     });
     logar(GESTOR, { empresaId: "e2" });
-    expect((await apoio()).json).toEqual({ cnaeEmpresa: "6201501", issEmpresa: 2, servicos: [{ codigoMunicipal: "999", nome: "Da outra" }], ibscbsPadrao: { classTrib: null, indOp: null } });
+    expect((await apoio()).json).toEqual({ cnaeEmpresa: "6201501", issEmpresa: 2, servicos: [{ codigoMunicipal: "999", nome: "Da outra" }], ibscbsPadrao: { classTrib: null, indOp: null }, nbsPorItem: {} });
     await prisma.configuracao.delete({ where: { empresaId: "e2" } });
     expect((await apoio()).json.issEmpresa).toBeNull();
     sessao.atual = null;
