@@ -623,7 +623,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
 
       {/* O botão principal, na largura toda. A câmera rápida (à mão em qualquer ponto da OS: fotos com a etiqueta QR vão
           para o equipamento certo) e o "Mais opções" ficam na barra fina do topo (A18) */}
-      <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} proximo={destinoProximo} onAcao={aoAcao} />
+      <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} chegando={chegada.tocando === "CHEGOU"} proximo={destinoProximo} onAcao={aoAcao} />
       {!so && gerais.telas}
 
       {incluir && !so && <IncluirPeloQr r={r} x={x} equipamentoId={incluir} registrar={registrar} feito={feitos.get(incluir) ?? null} />}

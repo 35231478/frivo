@@ -20,7 +20,7 @@ import { VisitasDaEquipe } from "@/components/tecnico/visitas-da-equipe";
 import { devolvidaAqui, pedidoDaVisita, type VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { PerguntarDoDia } from "@/components/tecnico/perguntar";
-import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
+import { RotuloCheguei, useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
 import { guardadoDoRetrato, situacaoDoCartao, visitaEncerradaAqui, type Guardado } from "@/lib/tecnico/chegada";
@@ -149,7 +149,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
           <div className="flex items-center gap-2">
             <button type="button" onClick={chegar} disabled={!!tocando} data-aviso="CHEGOU" data-cheguei
               className="flex-1 min-h-[44px] rounded-card bg-acento text-white text-sm font-bold active:bg-acento-hover disabled:opacity-60 touch-target">
-              Cheguei
+              <RotuloCheguei registrando={tocando === "CHEGOU"} />
             </button>
             {estado === "antes" && config.avisarCliente && (
               <button type="button" onClick={aCaminhoAgora} disabled={!!tocando} data-aviso="A_CAMINHO"
