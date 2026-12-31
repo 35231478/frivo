@@ -36,6 +36,8 @@ export interface ContagemPrimeirosPassos {
   osConcluida: boolean;
   /** A OS concluída que ainda não virou cobrança: é dela que sai o primeiro recebimento */
   osACobrar?: { id: string } | null;
+  /** A fatura já criada (a da aprovação do orçamento) e ainda não paga */
+  faturaAReceber?: { id: string } | null;
   recebeu: boolean;
 }
 
@@ -50,11 +52,11 @@ export interface Passo {
   href: string;
   botao: string;
   /** Um segundo caminho, ao lado do botão */
-  outro?: { href: string; rotulo: string };
+  outro?: { href: string; rotulo: string; /** O destaque fica no segundo caminho (ninguém cadastrado ainda) */ destaque?: boolean };
 }
 
 /** Os itens que a pessoa pode fazer (cada um exige a permissão da tela a que leva). */
-export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe: boolean; /** Convidar pede Configurações › Gerenciar */ acesso?: boolean; orcamentos: boolean; ordens: boolean; financeiro: boolean }): Passo[] {
+export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe: boolean; /** Convidar pede Configurações › Gerenciar */ acesso?: boolean; orcamentos: boolean; ordens: boolean; financeiro: boolean; /** Abrir a fatura pede Financeiro › Faturas */ faturas?: boolean }): Passo[] {
   const p: (Passo & { ver: boolean })[] = [
     { id: "empresa", ver: true, titulo: "Conferir os dados da empresa", feito: c.dadosEmpresa, href: hrefSecaoConfig("empresa"), botao: "Conferir",
       ...(!c.dadosEmpresa && c.faltaNaEmpresa?.length && { falta: `Falta: ${c.faltaNaEmpresa.join(", ")}` }),
@@ -64,7 +66,7 @@ export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe
       ...(c.semConvite && !c.comApp && pode.acesso !== false
         ? { titulo: "Convidar quem atende em campo", href: `/colaboradores/${c.semConvite.id}/editar?aba=acesso`, botao: "Enviar convite" }
         : { titulo: "Cadastrar quem atende em campo", href: "/colaboradores/novo", botao: "Novo colaborador" }),
-      ...(c.euAtendo ? {} : { outro: { href: HREF_EU_ATENDO, rotulo: "Eu atendo em campo" } }),
+      ...(c.euAtendo ? {} : { outro: { href: HREF_EU_ATENDO, rotulo: "Eu atendo em campo", destaque: !c.semConvite || pode.acesso === false } }),
     },
     c.aguardandoAprovacao && !c.temOs
       ? { id: "orcamento", ver: pode.orcamentos, titulo: "Registrar a aprovação do orçamento", feito: false, href: `/orcamentos/${c.aguardandoAprovacao.id}`, botao: "Abrir o orçamento" }
@@ -72,7 +74,9 @@ export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe
     { id: "agendar", ver: pode.ordens, titulo: "Agendar a primeira visita", feito: c.temVisita, href: c.osSemVisita ? `/ordens/${c.osSemVisita.id}` : "/ordens/nova", botao: c.osSemVisita ? "Agendar" : "Nova OS" },
     { id: "concluir", ver: pode.ordens, titulo: "Concluir a primeira OS pelo app", feito: c.osConcluida, href: c.euAtendo ? "/tecnico" : "/ordens", botao: c.euAtendo ? "Abrir o app" : "Ver as OS" },
     { id: "receber", ver: pode.financeiro, titulo: "Registrar o primeiro recebimento", feito: c.recebeu,
-      ...(c.osACobrar
+      ...(c.faturaAReceber && pode.faturas !== false
+        ? { href: `/financeiro/faturas/${c.faturaAReceber.id}`, botao: "Abrir a fatura" }
+        : c.osACobrar
         ? { href: `/ordens/${c.osACobrar.id}?aba=cobranca`, botao: "Cobrar a OS" }
         : { href: "/financeiro/contas-receber?periodo=todos", botao: "Contas a receber" }) },
   ];
