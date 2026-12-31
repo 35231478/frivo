@@ -48,6 +48,21 @@ describe("o que mudou no orçamento", () => {
     expect(mudancasDoOrcamento(R([], a), R([], [...a].reverse()))).toEqual([]);
   });
 
+  it("o mesmo item em vários pavimentos: mudar o preço de um não troca os outros de andar, e o nome diz qual mudou", () => {
+    const cassete = (pavimento: string, valor = "1 × R$ 6.980,00") => item("Produto", "Cassete 24.000 BTU/h", valor, { pavimento, observacao: "Painel branco" });
+    const a = [cassete("Térreo · Recepção"), cassete("1º pavimento · Sala 101"), cassete("2º pavimento · Sala 201")];
+    const nova = cassete("Térreo · Recepção", "1 × R$ 5.190,00");
+    const so = [{ campo: "Produto: Cassete 24.000 BTU/h (Térreo · Recepção)", antes: "1 × R$ 6.980,00", depois: "1 × R$ 5.190,00" }];
+    expect(mudancasDoOrcamento(R([], a), R([], [nova, a[1], a[2]]))).toEqual(so);
+    // O preço novo é o que o vizinho já tinha: continua sendo só um
+    const b = [a[0], cassete("1º pavimento · Sala 101", "1 × R$ 5.190,00"), a[2]];
+    expect(mudancasDoOrcamento(R([], b), R([], [nova, b[1], b[2]]))).toEqual(so);
+    // A linha que troca mesmo de pavimento continua no histórico
+    expect(mudancasDoOrcamento(R([], a), R([], [a[0], a[1], cassete("Cobertura")]))).toEqual([
+      { campo: "Pavimento: Cassete 24.000 BTU/h (2º pavimento · Sala 201)", antes: "2º pavimento · Sala 201", depois: "Cobertura" },
+    ]);
+  });
+
   it("texto longo: aparece o pedaço que mudou, não o começo igual", () => {
     const comum = "Instalação dos equipamentos do prédio administrativo. ".repeat(8);
     const [antes, depois] = trechoQueMudou(`${comum}Prazo de 5 dias.`, `${comum}Prazo de 9 dias.`);
