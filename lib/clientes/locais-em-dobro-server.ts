@@ -84,12 +84,15 @@ export async function locaisQueParecemDeOutro(empresaId: string): Promise<LocalD
  * O contrato do Principal passa a atender o local que fica, com a troca no Histórico do contrato. O contrato que já
  * atende os dois só deixa de citar o que sai.
  */
-async function passarContratos(tx: Prisma.TransactionClient, empresaId: string, usuarioId: string, de: { id: string; nome: string }, para: { id: string; nome: string }) {
+export async function passarContratos(tx: Prisma.TransactionClient, empresaId: string, usuarioId: string, de: { id: string; nome: string }, para: { id: string; nome: string }) {
   const ligacoes = await tx.contratoUnidade.findMany({ where: { unidadeId: de.id, contrato: { empresaId } }, select: { id: true, contratoId: true, contrato: { select: { status: true, unidades: { where: { unidadeId: para.id }, select: { id: true } } } } } });
   for (const l of ligacoes) {
     const jaAtende = l.contrato.unidades.length > 0;
-    if (jaAtende) await tx.contratoUnidade.deleteMany({ where: { id: l.id } });
-    else await tx.contratoUnidade.updateMany({ where: { id: l.id }, data: { unidadeId: para.id } });
+    // A ligação não tem a empresa gravada: vale a do contrato dela, também na hora de gravar
+    const passou = jaAtende
+      ? await tx.contratoUnidade.deleteMany({ where: { id: l.id, contrato: { empresaId } } })
+      : await tx.contratoUnidade.updateMany({ where: { id: l.id, contrato: { empresaId } }, data: { unidadeId: para.id } });
+    if (!passou.count) continue;
     await tx.contratoHistoricoStatus.create({ data: {
       empresaId, contratoId: l.contratoId, statusAnterior: l.contrato.status, statusNovo: l.contrato.status, usuarioId,
       motivo: `${textoDosLocais([de.nome], jaAtende ? [] : [para.nome])} (locais em dobro juntados)`.slice(0, 500),

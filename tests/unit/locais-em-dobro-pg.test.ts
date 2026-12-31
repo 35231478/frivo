@@ -3,7 +3,7 @@
  * dobro se juntam pela prévia, sem apagar nada e sem mexer em quem tem registro. Dados fictícios.
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/locais-em-dobro-pg --maxWorkers=1
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { gerarXlsx } from "@/lib/folha/planilha";
 import { URL_PG } from "../util/modulos-pg";
 import { bancoComDuasEmpresas, daEmpresa, entrar, pedir } from "../util/varredura-pg";
@@ -110,10 +110,56 @@ describe.skipIf(!URL_PG)("local em dobro (PostgreSQL real)", () => {
     expect(await p().contratoUnidade.count({ where: { unidadeId: principalId } })).toBe(0);
     for (const c of [so, dois]) expect((await p().contratoUnidade.findMany({ where: { contratoId: c.id } })).map((x: any) => x.unidadeId)).toEqual([m.id]);
     expect(await p().contratoRecorrenciaLocal.count({ where: { contratoId: so.id, unidadeId: m.id } })).toBe(1);
-    expect((await p().contratoHistoricoStatus.findMany({ where: { contratoId: { in: [so.id, dois.id] } }, orderBy: { motivo: "asc" } })).map((h: any) => h.motivo))
-      .toEqual(["Locais: saiu Principal (locais em dobro juntados)", "Locais: saiu Principal; entrou Matriz (locais em dobro juntados)"]);
+    // Contrato por contrato: a ordem do texto muda com o idioma do banco
+    const motivos = async (contratoId: string) => (await p().contratoHistoricoStatus.findMany({ where: { contratoId } })).map((h: any) => h.motivo);
+    expect(await motivos(so.id)).toEqual(["Locais: saiu Principal; entrou Matriz (locais em dobro juntados)"]);
+    expect(await motivos(dois.id)).toEqual(["Locais: saiu Principal (locais em dobro juntados)"]);
     expect((await locais()).find((u: any) => u.id === principalId)).toMatchObject({ ativo: false, principal: false });
     expect((await locais()).find((u: any) => u.id === m.id)).toMatchObject({ ativo: true, principal: true });
+  });
+
+  describe("duas empresas com contrato no mesmo local: só o da empresa da sessão passa", () => {
+    const daB = daEmpresa("b", "Empresa");
+    let matriz = "", clienteB = "", nossos: string[] = [], deles: string[] = [];
+    const ligacoes = async (ids: string[]) => (await p().contratoUnidade.findMany({ where: { contratoId: { in: ids } }, orderBy: { id: "asc" }, select: { id: true, contratoId: true, unidadeId: true } }));
+    const historicos = (ids: string[]) => p().contratoHistoricoStatus.count({ where: { contratoId: { in: ids } } });
+    beforeEach(async () => {
+      matriz = (await outro("Matriz")).id;
+      await p().equipamento.create({ data: { empresaId, unidadeId: matriz, tipo: "OUTRO", marca: "Marca Fictícia", modelo: "MF-1" } });
+      clienteB = (await p().cliente.create({ data: { empresaId: daB, nome: "Cliente Fictício da B" } })).id;
+      const criar = (empresa: string, cliente: string, numero: string, unidadeIds: string[]) => p().contrato.create({ data: { empresaId: empresa, clienteId: cliente, numero, tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-01-01"), unidades: { create: unidadeIds.map((unidadeId) => ({ unidadeId })) }, recorrenciasLocais: { create: { empresaId: empresa, unidadeId: principalId } } } });
+      const par = async (empresa: string, cliente: string, prefixo: string) => [(await criar(empresa, cliente, `${prefixo}-1`, [principalId])).id, (await criar(empresa, cliente, `${prefixo}-2`, [principalId, matriz])).id];
+      nossos = await par(empresaId, clienteId, "CT-NOSSO"); deles = await par(daB, clienteB, "CT-DELES");
+    });
+    afterEach(async () => { await p().contrato.deleteMany({ where: { clienteId: clienteB } }); await p().cliente.deleteMany({ where: { id: clienteB } }); });
+    const confere = async (antes: unknown) => {
+      expect(await ligacoes(deles)).toEqual(antes);
+      expect(await historicos(deles)).toBe(0);
+      expect(await p().contratoRecorrenciaLocal.count({ where: { contratoId: { in: deles }, unidadeId: principalId } })).toBe(2);
+      expect((await ligacoes(nossos)).map((l: any) => l.unidadeId)).toEqual([matriz, matriz]);
+      expect(await historicos(nossos)).toBe(2);
+    };
+
+    it("pela tela: a prévia não cita o contrato da B, e juntar não mexe nele", async () => {
+      const antes = await ligacoes(deles);
+      expect((await parDo()).contratos).toEqual(["CT-NOSSO-1", "CT-NOSSO-2"]);
+      expect((await pedir("unidades/em-dobro", "POST", { corpo: { ids: [matriz] } })).json).toEqual({ juntados: 1, naoJuntados: 0 });
+      await confere(antes);
+    });
+
+    it("a gravação confere a empresa por conta própria, mesmo se a leitura trouxer a ligação da B", async () => {
+      const { passarContratos } = await import("@/lib/clientes/locais-em-dobro-server");
+      const antes = await ligacoes(deles);
+      const usuario = daEmpresa("a", "Usuario");
+      await p().$transaction(async (tx: any) => {
+        // Leitura furada de propósito: devolve as ligações das duas empresas
+        const contratoUnidade = new Proxy(tx.contratoUnidade, { get: (alvo, k) => k === "findMany" ? (a: any) => alvo.findMany({ ...a, where: { unidadeId: a.where.unidadeId } }) : alvo[k] });
+        const furada = new Proxy(tx, { get: (alvo, k) => k === "contratoUnidade" ? contratoUnidade : alvo[k] });
+        expect(await furada.contratoUnidade.findMany({ where: { unidadeId: principalId } })).toHaveLength(4);
+        await passarContratos(furada, empresaId, usuario, { id: principalId, nome: "Principal" }, { id: matriz, nome: "Matriz" });
+      });
+      await confere(antes);
+    });
   });
 
   it("o Principal com contrato e mais alguma coisa continua como está", async () => {
