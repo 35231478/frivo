@@ -165,7 +165,7 @@ export default [{
       const amais = [...new Set(sem)].filter((x) => x !== "pedido recorrente" && x !== "nota sem pedido");
       t.certo(!amais.length, `sem o ícone: ${amais.join(", ")}`);
     } },
-    633: { confere: "Menu Ações com Editar, Clonar e Excluir em toda compra", aberta: "pronta para a compra com nota (#2405); a cancelada ganha Editar no PR #2408, falta entrar na master", faz: async (t) => {
+    633: { confere: "Menu Ações com Editar, Clonar e Excluir em toda compra", faz: async (t) => {
       const falta = [];
       for (const [qual, texto] of [["pedido", "423,00"], ["compra", "123,50"], ["recorrente", "Válvulas do mês"], ["compra com nota", "9102"], ["cancelada", "Cancelada"]]) {
         const m = await t.menu(acoes(t, texto)); await t.esc();
@@ -195,7 +195,7 @@ export default [{
       await salvar(t); const l = await (await achada(t, cod)).innerText(); await apagar(t, cod);
       t.certo(/Serviço/.test(l), `na lista a compra sai ${l.replace(/\s+/g, " ")}`);
     } },
-    636: { confere: "Os cinco tipos de movimento, trocados a qualquer hora no formulário", aberta: "corrigida no PR #2408, falta entrar na master", faz: async (t) => {
+    636: { confere: "Os cinco tipos de movimento, trocados a qualquer hora no formulário", faz: async (t) => {
       t.igual(await opcoes(t, "[data-tipo-movimento]"), MOVIMENTOS, "tipos na compra nova");
       const cod = codigo(636); await copiar(t, "COT-CONF", cod, "Cotação de compra");
       try {
@@ -225,7 +225,7 @@ export default [{
       t.certo((await t.textos("[data-bloco=informacoes] label")).includes("Código de referência"), "não há Código de referência opcional");
       await abrirCompra(t, "CMP-CONF"); await t.temTexto(/Código de referência:? CMP-CONF/);
     } },
-    641: { confere: "Documento fiscal vinculado: mostra a nota e deixa ligar pela compra, nova ou já lançada", aberta: "corrigida no PR #2412, falta entrar na master", faz: async (t) => {
+    641: { confere: "Documento fiscal vinculado: mostra a nota e deixa ligar pela compra, nova ou já lançada", faz: async (t) => {
       await fornecedor(t); await t.clicar("[data-vincular-nota]");
       await t.clicar(t.pg.locator("[data-nota-disponivel]").filter({ hasText: "9103" }).locator("button")); await t.temTexto(/NF 9103/, "[data-bloco=documento-fiscal]");
       await abrirCompra(t, "PED-CONF", "/editar"); t.certo(await t.ha("[data-bloco=documento-fiscal] [data-vincular-nota]"), "o pedido em edição não tem Vincular nota");
