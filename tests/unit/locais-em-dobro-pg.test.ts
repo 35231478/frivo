@@ -3,7 +3,7 @@
  * dobro se juntam pela prévia, sem apagar nada e sem mexer em quem tem registro. Dados fictícios.
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/locais-em-dobro-pg --maxWorkers=1
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { gerarXlsx } from "@/lib/folha/planilha";
 import { URL_PG } from "../util/modulos-pg";
 import { bancoComDuasEmpresas, daEmpresa, entrar, pedir } from "../util/varredura-pg";
@@ -36,6 +36,7 @@ describe.skipIf(!URL_PG)("local em dobro (PostgreSQL real)", () => {
     entrar(sessao, "a", "administrador");
     const antes = (await p().cliente.findMany({ where: { empresaId, cpfCnpj: DOC }, select: { id: true } })).map((c: any) => c.id);
     await p().equipamento.deleteMany({ where: { unidade: { clienteId: { in: antes } } } });
+    await p().contrato.deleteMany({ where: { clienteId: { in: antes } } });
     await p().unidade.deleteMany({ where: { clienteId: { in: antes } } });
     await p().cliente.deleteMany({ where: { id: { in: antes } } });
     clienteId = (await p().cliente.create({ data: { empresaId, nome: "Clínica Fictícia Ltda", cpfCnpj: DOC } })).id;
@@ -93,6 +94,93 @@ describe.skipIf(!URL_PG)("local em dobro (PostgreSQL real)", () => {
     expect((await pedir("unidades/em-dobro", "POST", { corpo: { ids: [m.id] } })).json).toEqual({ juntados: 1, naoJuntados: 0 });
     expect((await locais()).find((u: any) => u.id === principalId)).toMatchObject({ ativo: true, principal: true, nome: "Matriz", observacoes: "Portão 2" });
     expect((await locais()).find((u: any) => u.id === m.id)).toMatchObject({ ativo: false });
+  });
+
+  const contrato = (numero: string, unidadeIds: string[]) => p().contrato.create({ data: { empresaId, clienteId, numero, tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-01-01"), unidades: { create: unidadeIds.map((unidadeId) => ({ unidadeId })) } } });
+  const parDo = async () => (await pedir("unidades/em-dobro", "GET")).json.pares.find((x: any) => x.clienteId === clienteId);
+
+  it("o Principal que só tem contrato: a prévia diz que o contrato passa, e ele passa para o local que fica, com histórico", async () => {
+    const m = await outro("Matriz");
+    await p().equipamento.create({ data: { empresaId, unidadeId: m.id, tipo: "OUTRO", marca: "Marca Fictícia", modelo: "MF-1" } });
+    const so = await contrato("CT-FIC-1", [principalId]), dois = await contrato("CT-FIC-2", [principalId, m.id]);
+    await p().contratoRecorrenciaLocal.create({ data: { empresaId, contratoId: so.id, unidadeId: principalId } });
+    expect(await parDo()).toMatchObject({ fica: "Matriz", ficaId: m.id, contratos: ["CT-FIC-1", "CT-FIC-2"] });
+    expect(await p().contratoUnidade.count({ where: { unidadeId: principalId } })).toBe(2);
+    expect((await pedir("unidades/em-dobro", "POST", { corpo: { ids: [m.id] } })).json).toEqual({ juntados: 1, naoJuntados: 0 });
+    expect(await p().contratoUnidade.count({ where: { unidadeId: principalId } })).toBe(0);
+    for (const c of [so, dois]) expect((await p().contratoUnidade.findMany({ where: { contratoId: c.id } })).map((x: any) => x.unidadeId)).toEqual([m.id]);
+    expect(await p().contratoRecorrenciaLocal.count({ where: { contratoId: so.id, unidadeId: m.id } })).toBe(1);
+    // Contrato por contrato: a ordem do texto muda com o idioma do banco
+    const motivos = async (contratoId: string) => (await p().contratoHistoricoStatus.findMany({ where: { contratoId } })).map((h: any) => h.motivo);
+    expect(await motivos(so.id)).toEqual(["Locais: saiu Principal; entrou Matriz (locais em dobro juntados)"]);
+    expect(await motivos(dois.id)).toEqual(["Locais: saiu Principal (locais em dobro juntados)"]);
+    expect((await locais()).find((u: any) => u.id === principalId)).toMatchObject({ ativo: false, principal: false });
+    expect((await locais()).find((u: any) => u.id === m.id)).toMatchObject({ ativo: true, principal: true });
+  });
+
+  describe("duas empresas com contrato no mesmo local: só o da empresa da sessão passa", () => {
+    const daB = daEmpresa("b", "Empresa");
+    let matriz = "", clienteB = "", nossos: string[] = [], deles: string[] = [];
+    const ligacoes = async (ids: string[]) => (await p().contratoUnidade.findMany({ where: { contratoId: { in: ids } }, orderBy: { id: "asc" }, select: { id: true, contratoId: true, unidadeId: true } }));
+    const historicos = (ids: string[]) => p().contratoHistoricoStatus.count({ where: { contratoId: { in: ids } } });
+    beforeEach(async () => {
+      matriz = (await outro("Matriz")).id;
+      await p().equipamento.create({ data: { empresaId, unidadeId: matriz, tipo: "OUTRO", marca: "Marca Fictícia", modelo: "MF-1" } });
+      clienteB = (await p().cliente.create({ data: { empresaId: daB, nome: "Cliente Fictício da B" } })).id;
+      const criar = (empresa: string, cliente: string, numero: string, unidadeIds: string[]) => p().contrato.create({ data: { empresaId: empresa, clienteId: cliente, numero, tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-01-01"), unidades: { create: unidadeIds.map((unidadeId) => ({ unidadeId })) }, recorrenciasLocais: { create: { empresaId: empresa, unidadeId: principalId } } } });
+      const par = async (empresa: string, cliente: string, prefixo: string) => [(await criar(empresa, cliente, `${prefixo}-1`, [principalId])).id, (await criar(empresa, cliente, `${prefixo}-2`, [principalId, matriz])).id];
+      nossos = await par(empresaId, clienteId, "CT-NOSSO"); deles = await par(daB, clienteB, "CT-DELES");
+    });
+    afterEach(async () => { await p().contrato.deleteMany({ where: { clienteId: clienteB } }); await p().cliente.deleteMany({ where: { id: clienteB } }); });
+    const confere = async (antes: unknown) => {
+      expect(await ligacoes(deles)).toEqual(antes);
+      expect(await historicos(deles)).toBe(0);
+      expect(await p().contratoRecorrenciaLocal.count({ where: { contratoId: { in: deles }, unidadeId: principalId } })).toBe(2);
+      expect((await ligacoes(nossos)).map((l: any) => l.unidadeId)).toEqual([matriz, matriz]);
+      expect(await historicos(nossos)).toBe(2);
+    };
+
+    it("pela tela: a prévia não cita o contrato da B, e juntar não mexe nele", async () => {
+      const antes = await ligacoes(deles);
+      expect((await parDo()).contratos).toEqual(["CT-NOSSO-1", "CT-NOSSO-2"]);
+      expect((await pedir("unidades/em-dobro", "POST", { corpo: { ids: [matriz] } })).json).toEqual({ juntados: 1, naoJuntados: 0 });
+      await confere(antes);
+    });
+
+    it("a gravação confere a empresa por conta própria, mesmo se a leitura trouxer a ligação da B", async () => {
+      const { passarContratos } = await import("@/lib/clientes/locais-em-dobro-server");
+      const antes = await ligacoes(deles);
+      const usuario = daEmpresa("a", "Usuario");
+      await p().$transaction(async (tx: any) => {
+        // Leitura furada de propósito: devolve as ligações das duas empresas
+        const contratoUnidade = new Proxy(tx.contratoUnidade, { get: (alvo, k) => k === "findMany" ? (a: any) => alvo.findMany({ ...a, where: { unidadeId: a.where.unidadeId } }) : alvo[k] });
+        const furada = new Proxy(tx, { get: (alvo, k) => k === "contratoUnidade" ? contratoUnidade : alvo[k] });
+        expect(await furada.contratoUnidade.findMany({ where: { unidadeId: principalId } })).toHaveLength(4);
+        await passarContratos(furada, empresaId, usuario, { id: principalId, nome: "Principal" }, { id: matriz, nome: "Matriz" });
+      });
+      await confere(antes);
+    });
+  });
+
+  it("o Principal com contrato e mais alguma coisa continua como está", async () => {
+    const m = await outro("Matriz");
+    for (const unidadeId of [principalId, m.id]) await p().equipamento.create({ data: { empresaId, unidadeId, tipo: "OUTRO", marca: "Marca Fictícia", modelo: "MF-1" } });
+    await contrato("CT-FIC-1", [principalId]);
+    expect(await parDo()).toMatchObject({ fica: null, contratos: [] });
+    expect((await pedir("unidades/em-dobro", "POST", { corpo: { ids: [m.id] } })).json).toEqual({ juntados: 0, naoJuntados: 1 });
+    expect(await p().contratoUnidade.count({ where: { unidadeId: principalId } })).toBe(1);
+  });
+
+  it("o local com nome de outro cliente ativo da empresa entra só para conferir", async () => {
+    const criar = (empresa: string, nome: string, extra = {}) => p().cliente.create({ data: { empresaId: empresa, nome, ...extra } });
+    const outros = await Promise.all([criar(empresaId, "Padaria Trigo Fictício Ltda"), criar(empresaId, "Mercado Inativo Fictício", { ativo: false }), criar(daEmpresa("b", "Empresa"), "Hotel da Outra Empresa")]);
+    try {
+      const igual = await outro("PADARIA TRIGO FICTICIO"), quase = await outro("Padaria Trigo Fictícia");
+      await outro("Mercado Inativo Fictício"); await outro("Hotel da Outra Empresa"); await outro("Clínica Fictícia"); await outro("Matriz");
+      const { deOutro } = (await pedir("unidades/em-dobro", "GET")).json;
+      expect(deOutro.filter((x: any) => x.clienteId === clienteId).map((x: any) => [x.id, x.parece.id, x.igual]).sort()).toEqual([[igual.id, outros[0].id, true], [quase.id, outros[0].id, false]].sort());
+      expect((await locais()).every((u: any) => u.ativo)).toBe(true);
+    } finally { await p().cliente.deleteMany({ where: { id: { in: outros.map((c: any) => c.id) } } }); }
   });
 
   it("outra empresa e quem não edita cliente não veem nem juntam", async () => {
