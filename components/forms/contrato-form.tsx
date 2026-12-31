@@ -46,6 +46,7 @@ import type { SemDecimal } from "@/lib/decimal";
 import { Building2, CalendarClock, FileText, HardHat, History, MapPin, Paperclip, Plus, StickyNote, Timer, Trash2, Users, Zap } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
+import { detalheDaSugestao, type Sugestao } from "@/components/arts/art-sugerida";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
@@ -146,6 +147,8 @@ interface ContratoFormProps {
   initialData?: ContratoComRelacoes;
   /** Editar: a ART que deixou de ser a atual (encerrada ou retirada). O campo abre sem ART, e salvar sem escolher outra não mexe nela */
   artAnterior?: { numero: string; encerrada: boolean } | null;
+  /** Editar, sem ART atual: a do plano vigente. "Usar" só preenche o campo; grava ao salvar */
+  artsSugeridas?: Sugestao[];
   /** A versão que a tela abriu: o servidor recusa gravar por cima do que outra pessoa mudou (lib/contratos/versao-server) */
   versao?: string;
   /** Contratos (itens, 15/12): o catálogo de serviços ativos da empresa (lib/contratos/itens-server) */
@@ -199,7 +202,7 @@ interface ContratoFormProps {
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, artAnterior = null, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, cobrancasDoTotal, publicoPeloCadastro = false, ligarPublico = false, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = [], versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, cobrancasDoTotal, publicoPeloCadastro = false, ligarPublico = false, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const idForm = useIdDoForm();
@@ -1252,6 +1255,12 @@ export function ContratoForm({ initialData, artAnterior = null, versao, catalogo
             <FormField label="ART" hint={artAnterior && !artSel.id ? `Anterior: ART ${numeroArt(artAnterior.numero)} (${artAnterior.encerrada ? "encerrada" : "retirada"})` : "Do cadastro de ARTs do cliente (o vencimento vem dela)"} name="artId">
               <CampoArt clienteId={clienteIdSelecionado || null} artId={artSel.id} numeroLegado={artAnterior ? null : initialData?.artNumero ?? null}
                 onChange={(id, numero) => setArtSel({ id, numero })} />
+              {!artSel.id && clienteIdSelecionado === initialData?.clienteId && artsSugeridas.map((a) => (
+                <p key={a.id} className="mt-1 text-xs text-ink-muted" data-art-sugerida={a.numero}>
+                  <button type="button" onClick={() => setArtSel({ id: a.id, numero: a.numero })} className="font-medium text-acento hover:underline" data-usar-art>Usar a ART {numeroArt(a.numero)}</button>{" "}
+                  {detalheDaSugestao(a)}
+                </p>
+              ))}
             </FormField>
           </FormGrid>
           {/* D15: sem efeito no PDF ainda; fora da tela até existir (lib/contratos/opcoes-sem-rotina) */}

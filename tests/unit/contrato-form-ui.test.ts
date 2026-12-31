@@ -912,6 +912,24 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
     expect(await salvo()).toMatchObject({ artId: "a1", artNumero: "SP-1" });
   });
 
+  it("a ART do plano vigente é só sugestão: sem tocar em Usar, salvar não a leva; com Usar, ela entra no campo e vai no salvar", async () => {
+    const dados = { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL", artNumero: "SP-1",
+      dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [], artItens: [] };
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    const abrir = () => montar(permissoesTotais(), dados, undefined, [], { artAnterior: { numero: "SP-1", encerrada: true }, artsSugeridas: [{ id: "a2", numero: "SP-2", termino: "2027-12-31", planos: ["PMOC 2027"] }] });
+    await abrir();
+    const salvo = async () => { chamadas.length = 0; await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!); return chamadas.find((c) => c.metodo === "PUT")!.corpo; };
+    expect($("[data-art-sugerida='SP-2']")!.textContent).toBe("Usar a ART SP-2 PMOC 2027, término 31/12/2027");
+    expect("artId" in (await salvo())).toBe(false);
+    await act(async () => root!.unmount()); caixa!.remove();
+    await abrir();
+    chamadas.length = 0;
+    await clicar($("[data-usar-art]")!);
+    expect(chamadas.filter((c) => c.metodo !== "GET")).toEqual([]);
+    expect($("[data-art-sugerida]")).toBeNull();
+    expect(await salvo()).toMatchObject({ artId: "a2", artNumero: "SP-2" });
+  });
+
   it("a edição não tem o menu: o status é informação (muda na visualização)", async () => {
     await montar(permissoesTotais(), { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "SUSPENSO", periodicidade: "MENSAL",
       dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [] });

@@ -13,6 +13,7 @@ import { SugestaoDoCliente } from "@/components/equipes/sugestao-de-equipe";
 import { DICA_EQUIPE_PREVENTIVA, ROTULO_EQUIPE_PREVENTIVA, nomeDaEquipePreventiva, nomeDaEquipeReserva } from "@/lib/contratos/equipe-preventiva";
 import { DICA_PRAZO_DAQUI_EM_DIANTE } from "@/components/contratos/prazos-atendimento";
 import { AbrirArt } from "@/components/arts/abrir-art";
+import { ArtSugeridaDoContrato, type Sugestao } from "@/components/arts/art-sugerida";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { StatusPill } from "@/components/ui/status-pill";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
@@ -126,6 +127,8 @@ export interface ContratoVisualizacaoProps {
   art: ArtDoContrato | null;
   artDigitada?: string | null;
   artAnterior?: { id: string; numero: string; em: Data; encerrada: boolean } | null;
+  /** Sem ART atual: a do plano vigente, para a pessoa confirmar */
+  artsSugeridas?: Sugestao[];
   locais: LocalDoContrato[];
   /** Os equipamentos dos locais passam de `limiteEquipamentos`: o "Ver todos" leva à lista filtrada */
   limiteEquipamentos: number;
@@ -589,7 +592,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
   );
 }
 
-function PainelRt({ contrato: c, art, artDigitada, artAnterior, veClientes, podeEditar }: ContratoVisualizacaoProps) {
+function PainelRt({ contrato: c, art, artDigitada, artAnterior, artsSugeridas, veClientes, podeEditar }: ContratoVisualizacaoProps) {
   // Anotação do Edione (varredura operacional, PR 4): a ART se escolhe ou se cadastra na edição do contrato (aba RT)
   const escolher = podeEditar && (
     <Link href={`/contratos/${c.id}/editar?aba=rt`} className="text-sm font-medium text-acento hover:underline" data-escolher-art>
@@ -634,6 +637,7 @@ function PainelRt({ contrato: c, art, artDigitada, artAnterior, veClientes, pode
             {escolher}
           </div>
         )}
+        <ArtSugeridaDoContrato contratoId={c.id} sugestoes={artsSugeridas ?? []} podeEditar={podeEditar} veClientes={veClientes} />
       </FormSection>
     </>
   );

@@ -17,7 +17,7 @@ import { PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server";
 import { semDecimal } from "@/lib/decimal";
 import { versaoDoContrato } from "@/lib/contratos/versao-server";
-import { artsDoContrato } from "@/lib/arts/do-contrato";
+import { artsDoContrato, artsSugeridas } from "@/lib/arts/do-contrato";
 import { APLICAR_VALOR } from "@/lib/contratos/valor-contrato";
 import { parcelasDoTotal } from "@/lib/contratos/total-vigencia-server";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
@@ -67,6 +67,8 @@ export default async function EditarContratoPage({ params, searchParams }: { par
   const planos = await planosDoContrato(u, contrato);
   const planosManutencao = planos ? <PlanosManutencaoDoContrato {...planos} /> : null;
 
+  const daArt = arts.get(contrato.id)!, sugeridas = await artsSugeridas(empresaId, contrato, daArt);
+
   // Decimal não atravessa para o formulário (lib/decimal): valor mensal/total, % de reajuste e o histórico vão como número
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} artAnterior={arts.get(contrato.id)?.anterior ?? null} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorTravado} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} acrescimos={acrescimos} cobrancasDoTotal={cobrancasDoTotal} publicoPeloCadastro={peloCadastro} ligarPublico={ligarPublico === "1"} aplicar={aplicar} /></ProtegerSaida>;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} artAnterior={daArt.anterior} artsSugeridas={sugeridas} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorTravado} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} acrescimos={acrescimos} cobrancasDoTotal={cobrancasDoTotal} publicoPeloCadastro={peloCadastro} ligarPublico={ligarPublico === "1"} aplicar={aplicar} /></ProtegerSaida>;
 }
