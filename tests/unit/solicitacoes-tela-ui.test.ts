@@ -56,9 +56,9 @@ describe("Solicitações no padrão do Field", () => {
     expect(nav.refresh).toHaveBeenCalled();
     expect($("[data-solicitacao-aberta]")).toBeNull();
   });
-  it("vindo da conversa do WhatsApp (?aceitar=1): o aceite já está aberto; sem permissão ou já tratada, a solicitação", async () => {
+  it("a conversa do WhatsApp abre a solicitação, com a sugestão; no endereço antigo (?aceitar=1) o aceite já está aberto; sem permissão ou já tratada, a solicitação", async () => {
     const { hrefAceitarSolicitacao } = await import("@/lib/solicitacoes");
-    expect(hrefAceitarSolicitacao("s1")).toBe("/solicitacoes?id=s1&aceitar=1");
+    expect(hrefAceitarSolicitacao("s1")).toBe("/solicitacoes?id=s1");
     await montar("id=s1&aceitar=1");
     await clicar('[data-aceite="s1"]');
     expect(url()).toBe("/solicitacoes");

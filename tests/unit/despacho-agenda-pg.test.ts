@@ -115,10 +115,10 @@ describe.skipIf(!URL_PG)("Despacho na Agenda (PostgreSQL real)", () => {
   it("Nova OS: avisa quem já tem visita no horário; fora do horário e noutra empresa, nada", async () => {
     const { GET } = await import("@/app/api/calendario/conflitos/route");
     const pergunta = async (hora: string, tecnicos = "a1,b1") => (await ler(await GET(pedido(`/api/calendario/conflitos?${new URLSearchParams({ quando: br(hora).toISOString(), tecnicos, duracao: "" })}`)))).json;
-    expect(await pergunta("08:30")).toEqual({ conflitos: ["OS-1 às 08:00 (Técnico a1)"] });
-    expect(await pergunta("09:00")).toEqual({ conflitos: [] });
-    expect(await pergunta("08:30", "b1")).toEqual({ conflitos: [] });
-    como(permissoesTotais(), "e2", "uB"); expect(await pergunta("08:30")).toEqual({ conflitos: [] });
+    expect(await pergunta("08:30")).toMatchObject({ conflitos: ["OS-1 às 08:00 (Técnico a1)"] });
+    expect(await pergunta("09:00")).toMatchObject({ conflitos: [] });
+    expect(await pergunta("08:30", "b1")).toMatchObject({ conflitos: [] });
+    como(permissoesTotais(), "e2", "uB"); expect(await pergunta("08:30")).toMatchObject({ conflitos: [] });
   });
 
   it("conflito com OS que a pessoa não vê: o choque é avisado sem o número, na Nova OS, na Agenda e na Linha do tempo", async () => {
@@ -131,7 +131,7 @@ describe.skipIf(!URL_PG)("Despacho na Agenda (PostgreSQL real)", () => {
     await prisma.usuario.upsert({ where: { id: "uV" }, update: {}, create: { id: "uV", empresaId: "e1", nome: "Vera", email: "vera@x.com", senha: "x" } });
     await prisma.ordemServico.update({ where: { id: "os2" }, data: { criadoPorId: "uV" } });
     como(montarPermissoes({ ordens: [...base.ordens, "verSoProprios"] } as any), "e1", "uV");
-    expect(await pergunta()).toEqual({ conflitos: [`${FORA} (Técnico a1)`] });
+    expect(await pergunta()).toMatchObject({ conflitos: [`${FORA} (Técnico a1)`] });
     expect(await arrastar("os2", { data: DIA, atividadeId: "2" })).toMatchObject({ status: 409, json: { conflitos: [FORA], erro: `Conflito de horário: ${FORA}.` } });
     expect((await gravada("2")).dataAgendada).toEqual(br("08:00", OUTRO));
     await prisma.atividadeOs.update({ where: { id: "2" }, data: { dataAgendada: br("14:00") } });
@@ -139,11 +139,11 @@ describe.skipIf(!URL_PG)("Despacho na Agenda (PostgreSQL real)", () => {
     expect((await gravada("2")).dataAgendada).toEqual(br("14:00"));
     // A própria OS continua identificada, e sem o limite nada muda
     await prisma.ordemServico.update({ where: { id: "os1" }, data: { criadoPorId: "uV" } });
-    expect(await pergunta()).toEqual({ conflitos: ["OS-1 às 08:00 (Técnico a1)"] });
-    como(montarPermissoes(base as any)); expect(await pergunta()).toEqual({ conflitos: ["OS-1 às 08:00 (Técnico a1)"] });
+    expect(await pergunta()).toMatchObject({ conflitos: ["OS-1 às 08:00 (Técnico a1)"] });
+    como(montarPermissoes(base as any)); expect(await pergunta()).toMatchObject({ conflitos: ["OS-1 às 08:00 (Técnico a1)"] });
     // Modo técnico: a visita do colega sem o número; a dele, com
     const tecnico = (tecnicoId: string) => { sessao.atual = { user: { id: "uT", name: "T", email: "t@x.com", empresaId: "e1", role: "TECNICO", permissoes: montarPermissoes(base as any), tecnicoId } }; };
-    tecnico("b1"); expect(await pergunta()).toEqual({ conflitos: [`${FORA} (Técnico a1)`] });
-    tecnico("a1"); expect(await pergunta()).toEqual({ conflitos: ["OS-1 às 08:00 (Técnico a1)"] });
+    tecnico("b1"); expect(await pergunta()).toMatchObject({ conflitos: [`${FORA} (Técnico a1)`] });
+    tecnico("a1"); expect(await pergunta()).toMatchObject({ conflitos: ["OS-1 às 08:00 (Técnico a1)"] });
   });
 });

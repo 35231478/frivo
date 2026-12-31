@@ -137,12 +137,13 @@ export async function travarParaFaturar(tx: Prisma.TransactionClient, o: {
 /**
  * O que a OS tem PARA faturar (itens executados + adicionais marcados "Cobrar" com preço).
  * A mensalidade do contrato NUNCA entra aqui: ela é cobrada pelo faturamento mensal do contrato.
+ * `aoConcluir`: só para mostrar o valor antes de concluir; a conclusão marca todos os itens como executados.
  */
-export async function itensFaturaveisDaOs(osId: string) {
+export async function itensFaturaveisDaOs(osId: string, op: { aoConcluir?: boolean } = {}) {
   const [executados, adicionais, os] = await Promise.all([
     prisma.osItemOrcamento.findMany({
       // O material de campo que já está numa fatura viva (ligada ao item) não é cobrado de novo pela OS
-      where: { ordemServicoId: osId, executado: true, faturadoEm: { none: { medicao: viva() } } }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
+      where: { ordemServicoId: osId, ...(!op.aoConcluir && { executado: true }), faturadoEm: { none: { medicao: viva() } } }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
       // O serviço do orçamento de origem (copiado pelo "Gerar OS") leva os dados fiscais até a nota
       include: { orcamentoServico: { select: { servicoId: true } } },
     }),

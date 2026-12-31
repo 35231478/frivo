@@ -108,6 +108,19 @@ const post = () => chamadas.find((c) => c.metodo === "POST");
 const escolherEquipe = async () => { await clicar($("[data-seletor-equipe] button")); await clicar($('[data-opcao-equipe="eq1"]')); };
 
 describe("aceitar na gaveta de Solicitações", () => {
+  it("outra visita entrou no horário com a tela aberta: diz qual e só agenda assim mesmo no segundo toque", async () => {
+    await montarGaveta(); await aceitarDe("s1"); await escolherEquipe();
+    respostas["POST /api/solicitacoes/s1/aceitar"] = { status: 409, corpo: { erro: "Conflito de horário: OS-9 às 10:00.", codigo: "CONFLITO", conflitos: ["OS-9 às 10:00"], ids: ["v9"] } };
+    expect(txt($("[data-aceitar-e-agendar]"))).toBe("Aceitar e agendar");
+    await clicar($("[data-aceitar-e-agendar]"));
+    expect(txt($("[data-aceite-gaveta]"))).toContain("Conflito de horário: OS-9 às 10:00.");
+    expect(txt($("[data-aceitar-e-agendar]"))).toBe("Agendar assim mesmo");
+    respostas["POST /api/solicitacoes/s1/aceitar"] = { status: 200, corpo: { ok: true } };
+    await clicar($("[data-aceitar-e-agendar]"));
+    expect(chamadas.filter((c) => c.metodo === "POST").map((c) => c.corpo.conflitosVistos)).toEqual([[], ["v9"]]);
+    expect($("[data-aceite-gaveta]")).toBeNull();
+  });
+
   it("Aceitar não sai da tela: a gaveta se alarga (tela cheia no celular) e mostra o agendamento já preenchido", async () => {
     await montarGaveta();
     expect($$("[data-solicitacao]")).toHaveLength(2);

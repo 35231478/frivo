@@ -29,6 +29,8 @@ import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
 import { correcaoEquipamentoSchema } from "@/lib/equipamento/alteracoes-campo";
 import { avisarEtiquetaIlegivel } from "@/lib/equipamento/etiqueta-ilegivel-server";
 import { colarEtiquetaQr } from "@/lib/tecnico/qr-na-ficha-server";
+import { passarEtiqueta } from "@/lib/qrcodes/passar-etiqueta-server";
+import { avisarEtiquetaInativa } from "@/lib/equipamento/etiqueta-inativo-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { corrigirEquipamentoEmCampo } from "@/lib/equipamento/alteracoes-campo-server";
@@ -139,6 +141,10 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("etiquetaIlegivel"), equipamentoId: id }).strict(),
   // 24/12: "Colar etiqueta QR" sem sinal (a pessoa já confirmou no aparelho; a que não existe é criada)
   z.object({ ...base, tipo: z.literal("colarEtiquetaQr"), equipamentoId: id, dados: z.object({ valor: z.string().trim().min(1).max(500) }).strict() }).strict(),
+  // 31/12: a etiqueta lida é de um cadastro inativo: passa para um ativo do mesmo local (os dois vão em `dados`: nem
+  // sempre são desta OS), ou avisa o escritório (quem não pode trocar; também fora de OS)
+  z.object({ ...base, tipo: z.literal("passarEtiquetaQr"), dados: z.object({ valor: z.string().trim().min(1).max(500), deEquipamentoId: id, paraEquipamentoId: id, etiquetaAtual: z.string().max(100).nullable() }).strict() }).strict(),
+  z.object({ ...base, tipo: z.literal("avisarEtiquetaInativa"), dados: z.object({ valor: z.string().trim().min(1).max(500) }).strict() }).strict(),
   z.object({ ...base, tipo: z.literal("fotoCadastroEquipamento"), equipamentoId: id, dados: z.object({ dataUrl: z.string().min(30) }).strict() }).strict(),
   // Item 12 (A30+A31): a unidade externa depois do cadastro — ligar/desligar evaporadoras de uma condensadora da unidade
   // (os equipamentos vão em `dados`: são da unidade, nem sempre desta OS) e as fotos da unidade externa (no equipamento
@@ -263,7 +269,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", audioSituacao: "o áudio da situação", formulario: "o formulário", formularioAtividade: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
-  fotoCadastroEquipamento: "a foto do cadastro", etiquetaIlegivel: "o aviso da etiqueta ilegível", colarEtiquetaQr: "a etiqueta QR", corrigirEquipamento: "a correção do cadastro do equipamento",
+  fotoCadastroEquipamento: "a foto do cadastro", etiquetaIlegivel: "o aviso da etiqueta ilegível", colarEtiquetaQr: "a etiqueta QR", passarEtiquetaQr: "a troca da etiqueta QR", corrigirEquipamento: "a correção do cadastro do equipamento",
   ligarExterna: "a ligação da unidade externa", fotoExterna: "a foto da unidade externa",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto da atividade", fotoOsRemover: "a exclusão da foto da atividade",
@@ -279,7 +285,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
  * depois do cadastro também (o técnico pode ter concluído sem sinal antes de a leitura sair; só a cancelada recusa)
  */
 // Item 15: o recado também (a rota dele aceita a atividade concluída; a cancelada, gravarRecado recusa)
-const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["visualizada", "concluir", "aceite", "aceiteRecusado", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida", "recado"]);
+const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["visualizada", "concluir", "aceite", "aceiteRecusado", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida", "recado", "avisarEtiquetaInativa"]);
 
 export interface ResultadoOperacao {
   id: string;
@@ -356,6 +362,8 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
   if (op.tipo === "minhaAssinatura") {
     return op.atividadeId === SEM_OS ? gravarMinhaAssinaturaDaFila(ator, op.dados) : { ok: false, status: 400, erro: MSG_ASSINATURA_NAO_E_DE_OS };
   }
+  // 31/12: a etiqueta de cadastro inativo lida fora das OS do dia (só avisa o escritório)
+  if (op.tipo === "avisarEtiquetaInativa" && op.atividadeId === SEM_OS) return avisarEtiquetaInativa({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, valor: op.dados.valor, ordemServicoId: null });
   // Despesa fora de OS: não há atividade a conferir (o servidor só aceita a do próprio colaborador)
   if (op.tipo === "despesa" && op.atividadeId === SEM_OS) return lancarDespesa(ator, op.dados, null, undefined, { em: op.em, agoraAparelho: lote.agoraAparelho });
   // D7: a despesa já existe (com ou sem OS): a regra é só "a sua, ainda não decidida" — não depende da atividade
@@ -433,11 +441,13 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
       ?? corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
     case "etiquetaIlegivel": return avisarEtiquetaIlegivel(ctx, op.equipamentoId);
     // A mesma permissão e o mesmo módulo da gravação com sinal (POST /api/tecnico/equipamentos/[id]/qr)
-    case "colarEtiquetaQr": {
+    case "colarEtiquetaQr":
+    case "passarEtiquetaQr": {
       if (lote.podeEditarEquipamento === false && lote.podeCriarEquipamento === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_QR };
       if (!(await temModulo(ctx.empresaId, "qrcodes"))) return { ok: false, status: 403, erro: MSG_MODULO_DESLIGADO("qrcodes") };
-      return colarEtiquetaQr(ctx, op.equipamentoId, op.dados.valor, "", true);
+      return op.tipo === "passarEtiquetaQr" ? passarEtiqueta(ctx, op.dados) : colarEtiquetaQr(ctx, op.equipamentoId, op.dados.valor, "", true);
     }
+    case "avisarEtiquetaInativa": return avisarEtiquetaInativa({ empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, valor: op.dados.valor, ordemServicoId: ctx.atividade.ordemServico.id });
     case "etiquetaLida": return preencherPelaEtiqueta(ctx, op.equipamentoId, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);

@@ -10,6 +10,7 @@
  * O escritório acrescenta a ANOTAÇÃO DO DIA (clima, visita do cliente, observação), com trilha.
  */
 import { z } from "zod";
+import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 
 /** Os dias civis em Brasília (UTC−3): "AAAA-MM-DD" */
 export const diaBR = (d: Date) => new Date(d.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
@@ -119,11 +120,13 @@ export function montarDiario(atividades: readonly AtividadeDiario[], notas: Read
     return i;
   };
   for (const a of atividades) {
-    // Os dias trabalhados: do início à conclusão (a em andamento, até hoje)
+    // Os dias trabalhados: do início à conclusão (a em andamento, até hoje), menos os dias inteiros à espera da OS reaberta
+    const parado = (d: string) => a.pausas.some((p) => p.motivo === MOTIVO_REABERTA && d > diaBR(p.inicio) && (!p.fim || d < diaBR(p.fim)));
     if (a.iniciadaEm && a.status !== "CANCELADA") {
       const ini = diaBR(a.iniciadaEm);
       const fim = a.concluidaEm ? diaBR(a.concluidaEm) : a.status === "EM_ANDAMENTO" ? hoje : ini;
       for (let d = ini < de ? de : ini; d <= fim && d <= ate; d = somarDias(d, 1)) {
+        if (parado(d)) continue;
         const i = item(a, d);
         if (a.concluidaEm && d === fim) {
           i.concluidaNoDia = true;

@@ -67,6 +67,11 @@ export type ResultadoMover =
  */
 export async function travarVisitaNoDia(tx: Prisma.TransactionClient, atividadeId: string, executores: readonly string[], dia: string) {
   await tx.$queryRaw`SELECT id FROM atividades_os WHERE id = ${atividadeId} FOR UPDATE`;
+  await travarDiaDosExecutores(tx, executores, dia);
+}
+
+/** Só o dia de cada executor: a visita que ainda vai nascer (o aceite da solicitação) */
+export async function travarDiaDosExecutores(tx: Prisma.TransactionClient, executores: readonly string[], dia: string) {
   for (const t of [...new Set(executores)].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agenda-dia:${t}:${dia}`}))`;
 }
 

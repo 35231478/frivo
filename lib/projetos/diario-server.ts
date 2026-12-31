@@ -4,6 +4,7 @@
  * estão em lib/projetos/diario.ts. Tudo filtrado pela empresa.
  */
 import { prisma } from "@/lib/prisma";
+import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, conteudoComoDataUrl, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { conteudoFotoAtendimento, respostaFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
@@ -52,7 +53,8 @@ export async function carregarDiario(empresaId: string, projetoId: string, de: s
       select: {
         id: true, ordemServicoId: true, titulo: true, status: true, iniciadaEm: true, concluidaEm: true, resumo: true,
         tecnico: { select: { nome: true } }, tecnicosEquipe: { select: { tecnico: { select: { nome: true } } } },
-        pausas: { where: { inicio: { gte: desde, lte: ateInstante } }, select: { inicio: true, fim: true, motivo: true, impedimento: true, observacao: true, naoConcluida: true } },
+        // A espera da OS reaberta que atravessa o período também: nela ninguém trabalhou
+        pausas: { where: { inicio: { lte: ateInstante }, OR: [{ inicio: { gte: desde } }, { motivo: MOTIVO_REABERTA, OR: [{ fim: null }, { fim: { gte: desde } }] }] }, select: { inicio: true, fim: true, motivo: true, impedimento: true, observacao: true, naoConcluida: true } },
         fotosAtendimento: { where: { criadoEm: { gte: desde, lte: ateInstante } }, orderBy: { criadoEm: "asc" }, select: { id: true, criadoEm: true } },
         anexosOs: { where: { criadoEm: { gte: desde, lte: ateInstante }, tipo: { startsWith: "image/" } }, orderBy: { criadoEm: "asc" }, select: { id: true, criadoEm: true } },
         comentarios: { where: { origem: "APP", canal: "PRINCIPAL", criadoEm: { gte: desde, lte: ateInstante } }, select: { criadoEm: true, autorNome: true, texto: true } },

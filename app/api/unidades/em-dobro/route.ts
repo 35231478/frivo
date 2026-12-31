@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { juntarLocais, locaisEmDobro } from "@/lib/clientes/locais-em-dobro-server";
+import { juntarLocais, locaisEmDobro, locaisQueParecemDeOutro } from "@/lib/clientes/locais-em-dobro-server";
 
 /**
- * Locais em dobro: o "Principal" e o mesmo endereço cadastrado de novo. GET = a prévia; POST { ids } = junta os
+ * Locais em dobro: o "Principal" e o mesmo endereço cadastrado de novo. GET = a prévia e os
+ * locais que parecem de outro cliente (só para conferir); POST { ids } = junta os
  * escolhidos. A permissão é a de editar o local (Clientes › Editar). Empresa sempre da sessão.
  */
 export async function GET() {
   const guard = await exigirPermissao("clientes", "editar");
   if (guard.erro) return guard.resposta;
-  return NextResponse.json({ pares: await locaisEmDobro(guard.session.user!.empresaId) });
+  const { empresaId } = guard.session.user!;
+  const [pares, deOutro] = await Promise.all([locaisEmDobro(empresaId), locaisQueParecemDeOutro(empresaId)]);
+  return NextResponse.json({ pares, deOutro });
 }
 
 const MAX = 200;

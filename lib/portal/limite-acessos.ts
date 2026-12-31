@@ -40,6 +40,8 @@ export function cabeMaisUm(s: SituacaoDoLimite): boolean {
 
 export const msgLimiteAtingido = (limite: number) =>
   `Limite de ${limite} ${limite === 1 ? "acesso" : "acessos"} atingido. Revogue um acesso ou aumente o limite nesta aba.`;
+/** O mesmo aviso no portal: quem lê é o Administrador do cliente, que não aumenta o limite (é da empresa) */
+export const MSG_LIMITE_NO_PORTAL = "Todos os acessos estão em uso. Inative alguém ou peça à empresa para aumentar o limite.";
 
 /** A linha do contato na aba Portal: "Administrador · todos os locais", "Usuário de local · Unidade Sul" */
 export function textoDoPapel(papel: PapelPortal | null | undefined, locais: { nome: string; padrao?: boolean }[]): string {

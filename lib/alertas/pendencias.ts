@@ -141,6 +141,8 @@ export interface DadosPendencias {
     contratosVencendo?: number; contratoVencendoId?: string | null;
     /** O contrato ativo que passou do fim da vigência (um só: ele) */
     contratosVencidos?: number; contratoVencidoId?: string | null;
+    /** Locais com plano ativo que o contrato não cobre (de um contrato só: ele) */
+    locaisForaDoContrato?: number; localForaContratoId?: string | null;
     /** Anotação do Edione: equipamentos com dado alterado em campo, a conferir (um só: ele) */
     cadastrosAConferir?: number; cadastroAConferirEquipamentoId?: string | null;
     /** Retorno programado: a manutenção combinada chegando, a confirmar com o cliente (um só: ele) */
@@ -417,6 +419,13 @@ export const PENDENCIAS = {
     area: "comercial", rotulo: "Contratos vencendo", tom: "atencao", icone: "contrato", escopo: "reajustes",
     valor: (d) => d.foraDoNumero?.contratosVencendo ?? 0,
     href: (d) => umOuLista(d.foraDoNumero?.contratosVencendo ?? 0, d.foraDoNumero?.contratoVencendoId ?? null, (id) => `/contratos/${id}`, "/contratos?status=VENCENDO"),
+  },
+  locaisForaDoContrato: {
+    // O plano está ativo e o contrato não cobre o local (veio assim da planilha, ou o local saiu). A tela Pendências mostra a
+    // lista e o Incluir os locais; do sino, um contrato só abre a ficha dele, vários abrem a lista
+    area: "comercial", rotulo: "Locais com plano fora do contrato", tom: "atencao", icone: "contrato", escopo: "reajustes",
+    valor: (d) => d.foraDoNumero?.locaisForaDoContrato ?? 0,
+    href: (d) => (d.foraDoNumero?.localForaContratoId ? `/contratos/${d.foraDoNumero.localForaContratoId}` : "/pendencias#locais-fora"),
   },
   documentosEmpresaVencidos: {
     area: "comercial", rotulo: "Documento da empresa vencido", tom: "atrasado", icone: "documento", escopo: "documentosEmpresa",

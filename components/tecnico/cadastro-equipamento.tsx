@@ -14,6 +14,7 @@ import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { AvisoRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
 import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar-com-rascunho";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
+import { etiquetaInativaDoQr, msgInativoNoCadastro } from "@/lib/tecnico/etiqueta-inativo";
 import { etiquetaGeradaAqui, etiquetaNova, MSG_ETIQUETA_RECUSADA, perguntaVincular } from "@/lib/qrcodes/etiqueta-lida";
 import { novoId } from "@/lib/tecnico/offline/motor";
 import {
@@ -512,7 +513,9 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
 
   async function aoLerQr(valor: string) {
     setScan(false); setErroQr(null);
-    const existente = equipamentoDoQr(r, valor);
+    const inativa = etiquetaInativaDoQr(r, x.etiquetasPassadas, valor);
+    if (inativa) { setQrDeOutro(null); setQrLido(null); setErroQr(msgInativoNoCadastro(inativa.titulo)); return; }
+    const existente = equipamentoDoQr(r, valor, x);
     if (existente) { setQrDeOutro(existente); setQrLido(null); return; }
     setQrDeOutro(null);
     // 24/12: qualquer etiqueta serve. A gerada aqui entra direto; a de fora pergunta antes (o servidor a cria ao salvar)

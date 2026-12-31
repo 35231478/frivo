@@ -12,6 +12,7 @@ import { vendasNoPeriodo } from "@/lib/financeiro/vendas-periodo-server";
 import { lerPeriodo, mesAtual } from "@/lib/periodo";
 import { ondeDiaDeHoje } from "@/lib/os/em-curso-server";
 import { prisma } from "@/lib/prisma";
+import { PAUSAS_DO_ANDAMENTO, retomadaDaReabertura } from "@/lib/pausas/regras";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { contarPrazosDoPainel } from "@/lib/prazo-server";
 import { contarAlertasVeiculos } from "@/lib/veiculo-server";
@@ -78,7 +79,7 @@ export async function dadosOsDoDia(empresaId: string, agora = new Date(), eo: Es
     // A19: as atividades de hoje em andamento (com a pausa aberta, se houver), só com a chave da empresa ligada
     temAndamento ? aoVivoLigado(empresaId).then((ligado) => (ligado ? prisma.atividadeOs.findMany({
       where: { ...where, status: "EM_ANDAMENTO" },
-      select: { tecnicoId: true, status: true, iniciadaEm: true, dataAgendada: true, pausas: { where: { fim: null }, select: { id: true }, take: 1 } },
+      select: { tecnicoId: true, status: true, iniciadaEm: true, dataAgendada: true, pausas: PAUSAS_DO_ANDAMENTO },
     }) : [])) : [],
   ]);
   const nomeTec = new Map(tecnicos.map((t) => [t.id, t.nome]));
@@ -86,7 +87,7 @@ export async function dadosOsDoDia(empresaId: string, agora = new Date(), eo: Es
   const correndoDe = new Map<string, AtividadeAoVivo[]>();
   for (const a of correndo) {
     const chave = a.tecnicoId ?? "sem-tecnico";
-    correndoDe.set(chave, [...(correndoDe.get(chave) ?? []), { ...a, pausada: a.pausas.length > 0 }]);
+    correndoDe.set(chave, [...(correndoDe.get(chave) ?? []), { ...a, pausada: a.pausas.some((p) => !p.fim), retomadaEm: retomadaDaReabertura(a.iniciadaEm, a.pausas) }]);
   }
 
   const linhas = new Map<string, { chave: string; nome: string; equipe: string | null; total: number; concluidas: number; emAndamento: number; aoVivoDesde: string | null }>();

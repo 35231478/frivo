@@ -4,6 +4,8 @@ import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { comManter } from "@/lib/cadastros/manter";
 import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
 import { AbrirArt } from "@/components/arts/abrir-art";
+import { AvisoLocaisFora } from "@/components/contratos/locais-fora";
+import { type ContratoComLocaisFora } from "@/lib/contratos/locais";
 import { AvisoArtSemUso } from "@/components/arts/aviso-sem-uso";
 import type { AvisoSemUso } from "@/lib/arts/sem-uso";
 import { CampoArt } from "@/components/arts/campo-art";
@@ -147,6 +149,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const telaCheia = useTelaCheia();
   const { pode } = usePermissoes();
   const [artsSemUso, setArtsSemUso] = useState<AvisoSemUso[]>([]);
+  const [locaisFora, setLocaisFora] = useState<ContratoComLocaisFora[]>([]);
   const temContratos = useModulos().tem("contratos");
   const novo = !inicial;
   const textoProprio = !!config?.textoPadrao?.trim();
@@ -391,6 +394,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       for (const a of (d.avisos ?? []) as string[]) toast(a, "info");
       // 30/12: a ART anterior que ficou sem plano nenhum: a faixa pergunta, nada é encerrado sozinho
       if (Array.isArray(d.artsSemUso) && d.artsSemUso.length) setArtsSemUso(d.artsSemUso);
+      // O local fora do contrato: já publicou; a faixa oferece incluir
+      if (status !== "PUBLICADO") setLocaisFora([]); else if (Array.isArray(d.locaisFora) && d.locaisFora.length) setLocaisFora(d.locaisFora);
       // B2: o que deixou OS futuras sobrando: voltou para rascunho, ou a vigência ficou mais curta
       if (antes.status === "PUBLICADO" && status === "RASCUNHO") setFuturas({ contexto: "rascunho" });
       else if (status === "PUBLICADO" && form.dataExpiracao < antes.dataExpiracao) setFuturas({ contexto: "encurtado", apos: form.dataExpiracao });
@@ -544,6 +549,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
         </div>
       )}
       <AvisoArtSemUso avisos={artsSemUso} podeEditar={pode("clientes", "editar")} aoMudar={() => router.refresh()} />
+      <AvisoLocaisFora contratos={locaisFora} aoIncluir={() => setLocaisFora([])} />
       {/* A ART vencida (ou perto de vencer) do plano em vigor: o documento e o relatório do mês saem com o número dela */}
       {pmoc?.status === "PUBLICADO" && pmoc.ativo && avisoArt && pmoc.artId === avisoArt.artId && (
         <div data-aviso-art={avisoArt.situacao} role="status"

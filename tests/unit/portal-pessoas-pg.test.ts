@@ -143,7 +143,7 @@ describe.skipIf(!URL_PG)("Pessoas no portal: o Administrador do cliente gerencia
   it("convidar: o limite vale (3 de 3); com vaga, o convite sai com o link de criar a senha", async () => {
     const cheio = await convidar({ nome: "Ana", email: "ana@x.test", locais: ["uN"] });
     expect(cheio.status).toBe(409);
-    expect(cheio.json.erro).toBe("Limite de 3 acessos atingido. Revogue um acesso ou aumente o limite nesta aba.");
+    expect(cheio.json.erro).toBe("Todos os acessos estão em uso. Inative alguém ou peça à empresa para aumentar o limite.");
     await prisma.cliente.update({ where: { id: "c1" }, data: { portalLimiteAcessos: 5 } });
 
     envio.fn.mockClear();
