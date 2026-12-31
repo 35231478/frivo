@@ -508,6 +508,9 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 |---|---|---|---|
 | Serviço feito e ninguém abriu a OS | Ordens de serviço, seta do Novo | Serviço já feito: fala, QR, etiqueta e fotos montam o cartão | pronto |
 | O que não foi dito | Cartão de conferência | fica em branco, com "Não informado" | pronto |
+| Nomes e ordem diferentes da OS | Cartão de conferência | Dados do cliente, Dados da OS, Atividade e Atribuição de equipe, na ordem da OS | pronto |
+| Uma data só para início e fim | Cartão de conferência | Data e Hora de início, Data e Hora de conclusão, Descrição da conclusão | pronto |
+| Foto sem legenda | Cartão de conferência | legenda ao lado de cada foto, e Adicionar fotos sem voltar ao relato | pronto |
 | Checklist preenchido pela fala | Cartão de conferência | só entra depois de conferido | pronto |
 | Medição que não foi dita | Resultado | a OS fica em andamento, com o que falta | pronto |
 | Dois toques, rede caindo | Registrar OS | uma OS só | pronto |
