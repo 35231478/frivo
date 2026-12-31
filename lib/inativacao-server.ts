@@ -9,6 +9,9 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { avisosInativarCliente, avisosInativarContato, avisosInativarEndereco, bloqueioInativarEndereco } from "@/lib/cadastros/regras-arquivar";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { temModulo } from "@/lib/modulos/servidor";
+import { msgEquipeComContratos } from "@/lib/equipes/contratos-da-equipe";
+import { whereContratosDaEquipe } from "@/lib/equipes/contratos-da-equipe-server";
 
 /**
  * Regras de inativação (soft-delete) de Orçamentos, Colaboradores, Equipes e Veículos.
@@ -26,6 +29,8 @@ export interface Impacto {
   usuarioVinculado?: { id: string; nome: string; email: string } | null;
   /** Orçamento: a previsão antiga (conta PREVISTO da aprovação, antes da Opção A) que é cancelada junto */
   previstasACancelar?: string[];
+  /** Equipe: os contratos ativos dela. Seguram a inativação, e o modal pede para qual equipe eles vão */
+  contratosDaEquipe?: string[];
 }
 
 const plural = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
@@ -231,6 +236,9 @@ export async function impactoEquipe(id: string, empresaId: string): Promise<Impa
     },
   });
   if (!e) return null;
+  // Os contratos ativos vão para outra equipe antes (sem o módulo Contratos, ninguém os vê: não seguram)
+  const contratos = (await temModulo(empresaId, "contratos")) ? await prisma.contrato.findMany({ where: whereContratosDaEquipe(empresaId, id), select: { id: true }, orderBy: { id: "asc" } }) : [];
+  if (contratos.length) return { bloqueio: msgEquipeComContratos(contratos.length), avisos: [], contratosDaEquipe: contratos.map((c) => c.id) };
   const avisos: string[] = [];
   // O responsável pela OS é sempre o técnico; a atividade guarda também a equipe escolhida, que segue nela
   const abertas = e.membros.length

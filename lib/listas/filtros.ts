@@ -414,6 +414,10 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   const forma = doEnum(sp.formaPagamento, ENUMS_DA_URL.formaPagamento);
   if (forma) where.formaPagamento = forma;
   if (sp.contaBancariaId) where.contaBancariaId = sp.contaBancariaId;
+  // Equipe da preventiva: a equipe, o colaborador ("t:<id>") ou os contratos sem nenhum dos dois ("SEM")
+  if (sp.equipeId === "SEM") Object.assign(where, { equipePreventivaId: null, tecnicoPreventivaId: null });
+  else if (sp.equipeId?.startsWith("t:")) where.tecnicoPreventivaId = sp.equipeId.slice(2);
+  else if (sp.equipeId) where.equipePreventivaId = sp.equipeId;
   // Mês do ÚLTIMO reajuste: houve um reajuste aplicado (e não desfeito) no mês, e nenhum depois dele
   const doReajuste = diasDoMes(sp.ultimoReajuste);
   if (doReajuste) {

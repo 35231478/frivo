@@ -21,6 +21,7 @@ import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
 import { ConfigurarCobrancaSelecionados } from "@/components/contratos/configurar-cobranca";
 import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
+import { nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 import { vencimentosDosContratos } from "@/lib/contratos/proximo-vencimento-server";
 
 export const metadata: Metadata = { title: "Contratos" };
@@ -28,7 +29,7 @@ export const metadata: Metadata = { title: "Contratos" };
 type SP = {
   busca?: string; status?: string; frequencia?: string;
   vigenciaInicio?: string; vigenciaFim?: string; terminoDe?: string; terminoAte?: string; valorMin?: string; valorMax?: string;
-  clienteId?: string; servicoId?: string; formaPagamento?: string; contaBancariaId?: string; ultimoReajuste?: string; aniversario?: string;
+  clienteId?: string; servicoId?: string; formaPagamento?: string; contaBancariaId?: string; equipeId?: string; ultimoReajuste?: string; aniversario?: string;
   sort?: string; dir?: string; pagina?: string; por?: string;
 };
 
@@ -72,11 +73,12 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   const somaDe = (cond: object) =>
     prisma.contrato.groupBy({ by: ["periodicidade", "intervaloMeses"], where: { empresaId, ...cond }, _sum: { valorMensal: true }, _count: { _all: true } });
 
-  const [contratos, agregadoFiltrado, gAtivos, gCobrando, gPorComecar, gVencendo, gVencidos, gEncerrados, gTodos, clientes, servicos, contas] = await Promise.all([
+  const [contratos, agregadoFiltrado, gAtivos, gCobrando, gPorComecar, gVencendo, gVencidos, gEncerrados, gTodos, clientes, servicos, contas, equipes, colaboradores] = await Promise.all([
     prisma.contrato.findMany({
       where,
       include: {
         cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
+        equipePreventiva: { select: { nome: true } }, tecnicoPreventiva: { select: { nome: true } },
         ordensServico: { where: comEscopo({ previsaoConclusao: { gte: hoje } }, filtroOrdens(u)), orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
         // O cifrão da linha: o reajuste aplicado há pouco (os mesmos dias da tela de Reajustes)
         reajustes: {
@@ -102,6 +104,8 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     // As opções dos filtros são as que algum contrato usa (as outras não achariam nada)
     prisma.servico.findMany({ where: { empresaId, OR: [{ contratosPadrao: { some: { empresaId } } }, { contratoItens: { some: { contrato: { empresaId } } } }] }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     veCobrancas ? prisma.contaBancaria.findMany({ where: { empresaId, contratos: { some: { empresaId } } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }) : [],
+    prisma.equipe.findMany({ where: { empresaId, contratosPreventiva: { some: { empresaId } } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.tecnico.findMany({ where: { empresaId, contratosPreventiva: { some: { empresaId } } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
 
   const porMes = (grupos: Parameters<typeof equivalenteEmMeses>[0]) => equivalenteEmMeses(grupos, 1);
@@ -134,6 +138,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       dataFim: fim ? fim.toISOString() : null,
       status: c.status,
       vencido, vencendo,
+      equipe: nomeDaEquipePreventiva(c),
       reajusteRecente: c.reajustes[0]
         ? { em: c.reajustes[0].data.toISOString(), percentual: Number(c.reajustes[0].percentual), de: Number(c.reajustes[0].valorAnterior), para: Number(c.reajustes[0].valorNovo) }
         : null,
@@ -162,6 +167,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       opcoesClientes={clientes}
       opcoesServicos={servicos.map((s) => ({ value: s.id, label: s.nome }))}
       opcoesContas={contas.map((c) => ({ value: c.id, label: c.nome }))}
+      opcoesEquipes={[{ value: "SEM", label: "Sem equipe" }, ...equipes.map((e) => ({ value: e.id, label: e.nome })), ...colaboradores.map((t) => ({ value: `t:${t.id}`, label: t.nome }))]}
     />
     <BarraAcoesMassa lugar="celular" extra={<><AtualizarSelecionados contratos={view.map((c) => ({ id: c.id, numero: c.numero, cliente: c.cliente }))} /><ConfigurarCobrancaSelecionados /></>} />
     </SelecaoMassaProvider>
