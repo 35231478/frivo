@@ -35,6 +35,7 @@ async function chamar(rota: string, metodo: string, corpo?: unknown, id?: string
 }
 const fechar = (acao: "FECHAR" | "REABRIR", mes = "2026-02", motivo?: string) => chamar("contador/fechamento", "POST", { mes, acao, motivo });
 const FEV = "Fevereiro de 2026 está fechado: nada muda nessa competência. Para alterar, reabra em Fechamento do mês.";
+const FEV_BAIXA = "Fevereiro de 2026 está fechado: pagamento e recebimento não entram com data desse mês. Para usar a data, reabra em Fechamento do mês.";
 const chave = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 vi.setConfig({ testTimeout: 90_000 });
 
@@ -48,10 +49,10 @@ describe.skipIf(!URL_PG)("mês fechado (PostgreSQL real)", () => {
     await prisma.contaReceberEvento.count(), await prisma.contaPagarEvento.count(),
   ]);
   /** Recusada com o motivo, e nada gravado */
-  const recusa = async (fn: () => Promise<{ status: number; json: any }>) => {
+  const recusa = async (fn: () => Promise<{ status: number; json: any }>, erro = FEV) => {
     const antes = await retrato();
     const r = await fn();
-    expect([r.status, r.json]).toEqual([409, expect.objectContaining({ erro: FEV })]);
+    expect([r.status, r.json]).toEqual([409, expect.objectContaining({ erro })]);
     expect(await retrato()).toBe(antes);
   };
   const ids: Record<string, string> = {};
@@ -152,12 +153,52 @@ describe.skipIf(!URL_PG)("mês fechado (PostgreSQL real)", () => {
     }
   });
 
-  it("receber e pagar o principal continuam; juros com data de fevereiro são recusados, com data de março entram", async () => {
-    await recusa(() => chamar("contas-receber/[id]/recebimentos", "POST", { valor: 1000, data: "2026-02-25", juros: 12.34, contaBancariaId: "cb1" }, ids.r2));
-    expect((await chamar("contas-receber/[id]/recebimentos", "POST", { valor: 400, data: "2026-02-25", contaBancariaId: "cb1" }, ids.r2)).status).toBe(201);
-    expect((await chamar("contas-receber/[id]/recebimentos", "POST", { valor: 600, data: "2026-03-10", juros: 12.34, contaBancariaId: "cb1" }, ids.r2)).status).toBe(201);
+  it("receber e pagar: com data de fevereiro (fechado) é recusado, com ou sem juros; com data de março entra", async () => {
+    const receber = (c: object, id = ids.r2) => () => chamar("contas-receber/[id]/recebimentos", "POST", { contaBancariaId: "cb1", ...c }, id);
+    const pagar = (c: object, id = ids.d2) => () => chamar("contas-pagar/[id]/pagamentos", "POST", { contaBancariaId: "cb1", ...c }, id);
+    // A conta é de fevereiro ou de março: o que vale é a data em que o dinheiro entrou ou saiu
+    for (const fn of [
+      receber({ valor: 1000, data: "2026-02-25", juros: 12.34 }), receber({ valor: 400, data: "2026-02-28" }), receber({ valor: 100, data: "2026-02-28" }, ids.r3),
+      pagar({ valor: 100, dataPagamento: "2026-02-28" }), pagar({ valor: 100, dataPagamento: "2026-02-28" }, ids.d3),
+    ]) await recusa(fn, FEV_BAIXA);
+    await recusa(() => despesa({ dataVencimento: "2026-03-10", dataCompetencia: "2026-03-10", baixaEm: "2026-02-27", contaBancariaId: "cb1" }), FEV_BAIXA);
+    expect((await receber({ valor: 400, data: "2026-03-01" })()).status).toBe(201);
+    expect((await receber({ valor: 600, data: "2026-03-10", juros: 12.34 })()).status).toBe(201);
+    const outra = (await despesa({ dataVencimento: "2026-03-10", dataCompetencia: "2026-03-10" })).json.id;
+    expect((await pagar({ valor: 500, dataPagamento: "2026-03-01" }, outra)()).status).toBe(201);
     const c = await prisma.contaReceber.findUnique({ where: { id: ids.r2 } });
     expect([c.status, Number(c.valorRecebido)]).toEqual(["RECEBIDO", 1000]);
+  });
+
+  it("baixa em lote com data do mês fechado: as contas ficam de fora com o motivo, e nada é gravado", async () => {
+    const antes = await retrato();
+    for (const [rota, id] of [["contas-pagar/lote", ids.d3], ["contas-receber/lote", ids.r3]] as const) {
+      const r = await chamar(rota, "POST", { ids: [id], acao: "baixar", data: "2026-02-28", contaBancariaId: "cb1" });
+      expect([r.status, r.json.feitas, r.json.ignoradas?.map((x: any) => x.motivo)], rota).toEqual([200, [], [FEV_BAIXA]]);
+    }
+    expect(await retrato()).toBe(antes);
+  });
+
+  it("recuperar uma perda com data do mês fechado é recusado; com data de mês aberto entra", async () => {
+    const c = (await receita({ descricao: "Perdida", dataVencimento: "2026-03-05" })).json.id;
+    await prisma.contaReceber.update({ where: { id: c }, data: { status: "PERDA", valorPerda: 1000, perdaEm: new Date("2026-03-06T12:00:00Z"), motivoPerda: "Cliente fechou" } });
+    const recuperar = (data: string, valor: number) => () => chamar("contas-receber/[id]/perda/reverter", "POST", { modo: "RECUPERAR", valor, data, contaBancariaId: "cb1" }, c);
+    await recusa(recuperar("2026-02-28", 1000), FEV_BAIXA);
+    await recusa(recuperar("2026-02-28", 300), FEV_BAIXA);
+    expect((await recuperar("2026-03-10", 1000)()).status).toBe(200);
+  });
+
+  it("o que o banco comprova entra: o boleto pago e a linha do extrato com data do mês fechado", async () => {
+    const { registrarRecebimento } = await import("@/lib/financeiro/parcelas-server");
+    const { registrarPagamentoPagar } = await import("@/lib/financeiro/pagamento-pagar-server");
+    const desfazer = new Error("desfaz");
+    const data = new Date("2026-02-28T00:00:00Z");
+    await expect(prisma.$transaction(async (tx: any) => {
+      expect((await registrarRecebimento(tx, { empresaId: "e1", contaId: ids.r3, valor: 10, data, origem: "BOLETO" })).valor).toBe(10);
+      expect((await registrarRecebimento(tx, { empresaId: "e1", contaId: ids.r3, valor: 20, data, origem: "MANUAL", peloExtrato: true })).valor).toBe(20);
+      expect(Number((await registrarPagamentoPagar(tx, { empresaId: "e1", contaId: ids.d3, pagamento: { valor: 30, dataPagamento: data, peloExtrato: true } })).pagamento.valor)).toBe(30);
+      throw desfazer;
+    })).rejects.toBe(desfazer);
   });
 
   it("no lote, a conta do mês fechado fica de fora com o motivo e as outras seguem", async () => {
