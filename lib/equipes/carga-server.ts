@@ -3,22 +3,19 @@
  * (contratos-da-equipe-server): atividade de OS do contrato, não cancelada, de tipo que usa a equipe do contrato. O PMOC já
  * gera as OS até o fim da vigência, então a visita futura é a visita real, sem projeção.
  */
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, inicioDiaBR, inicioMesBR, partesBR } from "@/lib/fuso";
-import { condContratoAtivo } from "@/lib/contratos/vigencia";
 import { nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { SELECT_AUSENCIA } from "@/lib/operacao/ausencia";
 import { horasDaAtividade } from "@/lib/projetos/custo-real";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
 import { donoDoContrato } from "@/lib/equipes/contratos-da-equipe";
-import { tiposQueUsamAEquipe } from "@/lib/equipes/contratos-da-equipe-server";
+import { visitasPorQuem, type VisitasDeQuem } from "@/lib/equipes/visitas-server";
 import { MESES_DA_CARGA, PEDIDO_VAZIO, jornadaDaEquipe, ocupacao, somar, type MesDaCarga, type OcupacaoAntesDepois, type PedidoDoMes } from "@/lib/equipes/carga";
 
 /** Os meses "AAAA-MM", a partir do corrente */
 const mesesDesde = (agora: Date, n: number) => Array.from({ length: n }, (_, i) => chaveDiaBR(inicioMesBR(agora, i)).slice(0, 7));
-type PorContrato = Map<string, PedidoDoMes[]>;
 
 /** A média, em minutos, das visitas já feitas em cada local nos últimos 12 meses: do início à conclusão, sem as pausas */
 async function mediaDosLocais(empresaId: string, unidadeIds: string[], tipos: string[], agora: Date): Promise<Map<string, number>> {
@@ -38,30 +35,20 @@ async function mediaDosLocais(empresaId: string, unidadeIds: string[], tipos: st
   return new Map([...soma].map(([id, s]) => [id, Math.round(s.min / s.n)]));
 }
 
-/** O que cada contrato pede em cada mês */
-async function pedidoDosContratos(empresaId: string, contratoIds: string[], meses: string[], agora: Date): Promise<PorContrato> {
-  const r: PorContrato = new Map();
-  const tipos = contratoIds.length ? await tiposQueUsamAEquipe(prisma, empresaId) : [];
-  if (!tipos.length) return r;
-  const linhas = await prisma.$queryRaw<{ contrato: string; mes: string; unidade: string | null; visitas: number; equipamentos: number; minutos: number; sem: number }[]>`
-    SELECT o.contrato_id AS contrato, to_char(a.data_agendada AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM') AS mes, o.unidade_id AS unidade,
-           COUNT(*)::int AS visitas, COALESCE(SUM(e.n), 0)::int AS equipamentos,
-           COALESCE(SUM(a.duracao_min) FILTER (WHERE a.duracao_min > 0), 0)::int AS minutos, (COUNT(*) FILTER (WHERE COALESCE(a.duracao_min, 0) <= 0))::int AS sem
-      FROM ordens_servico o JOIN atividades_os a ON a.ordem_servico_id = o.id AND a.empresa_id = o.empresa_id
-      LEFT JOIN LATERAL (SELECT COUNT(*) AS n FROM atividade_equipamentos ae WHERE ae.atividade_id = a.id) e ON TRUE
-     WHERE o.empresa_id = ${empresaId} AND o.contrato_id IN (${Prisma.join(contratoIds)}) AND o.status <> 'CANCELADA'::"StatusOS"
-       AND a.status <> 'CANCELADA'::"StatusAtividade" AND a.tipo_os_id IN (${Prisma.join(tipos)})
-       AND a.data_agendada >= ${inicioMesBR(agora)} AND a.data_agendada < ${inicioMesBR(agora, meses.length)}
-     GROUP BY 1, 2, 3`;
+/** O pedido de cada mês, somado pela chave que `chave` dá a cada grupo de visitas (null = fora da conta) */
+async function pedidos(empresaId: string, meses: string[], agora: Date, chave: (v: VisitasDeQuem) => string | null, contratoIds?: string[]): Promise<Map<string, PedidoDoMes[]>> {
+  const { linhas: todas, tipos } = await visitasPorQuem(empresaId, inicioMesBR(agora), inicioMesBR(agora, meses.length), contratoIds);
+  const linhas = todas.flatMap((v) => { const k = chave(v); return k !== null ? [{ ...v, k }] : []; });
   const media = await mediaDosLocais(empresaId, [...new Set(linhas.filter((l) => l.sem && l.unidade).map((l) => l.unidade!))], tipos, agora);
+  const r = new Map<string, PedidoDoMes[]>();
   for (const l of linhas) {
     const i = meses.indexOf(l.mes);
     if (i < 0) continue;
     const doLocal = l.unidade ? media.get(l.unidade) : undefined;
     const daVez: PedidoDoMes = { visitas: l.visitas, equipamentos: l.equipamentos, minutos: l.minutos + (doLocal ? doLocal * l.sem : 0), semDuracao: doLocal ? 0 : l.sem };
-    const doContrato = r.get(l.contrato) ?? meses.map(() => PEDIDO_VAZIO);
-    doContrato[i] = somar(doContrato[i], daVez);
-    r.set(l.contrato, doContrato);
+    const soma = r.get(l.k) ?? meses.map(() => PEDIDO_VAZIO);
+    soma[i] = somar(soma[i], daVez);
+    r.set(l.k, soma);
   }
   return r;
 }
@@ -83,51 +70,32 @@ async function jornadas(empresaId: string, quem: string[], meses: string[], agor
   }));
 }
 
-const quemAtende = (c: { equipePreventivaId: string | null; tecnicoPreventivaId: string | null }) => (c.tecnicoPreventivaId ? `t:${c.tecnicoPreventivaId}` : c.equipePreventivaId);
-
-async function contratosDe(empresaId: string, quem: string[]) {
-  const donos = quem.map(donoDoContrato), ids = (l: (string | null)[]) => l.filter((x): x is string => !!x);
-  return prisma.contrato.findMany({
-    where: { empresaId, ...condContratoAtivo(), OR: [{ equipePreventivaId: { in: ids(donos.map((d) => d.equipeId)) } }, { tecnicoPreventivaId: { in: ids(donos.map((d) => d.tecnicoId)) } }] },
-    select: { id: true, equipePreventivaId: true, tecnicoPreventivaId: true },
-  });
-}
-
 /** A carga de cada equipe (ou colaborador), mês a mês. A lista de Equipes pede só o mês corrente */
 export async function cargaDasEquipes(empresaId: string, quem: string[], n = MESES_DA_CARGA, agora = new Date()): Promise<Map<string, MesDaCarga[]>> {
   if (!quem.length) return new Map();
   const meses = mesesDesde(agora, n);
-  const contratos = await contratosDe(empresaId, quem);
-  const [pedido, horas] = await Promise.all([pedidoDosContratos(empresaId, contratos.map((c) => c.id), meses, agora), jornadas(empresaId, quem, meses, agora)]);
-  return new Map(quem.map((q) => {
-    const daEquipe = contratos.filter((c) => quemAtende(c) === q);
-    return [q, meses.map((mes, i) => ({ mes, jornada: horas.get(q)?.[i] ?? null, ...daEquipe.reduce((s, c) => somar(s, pedido.get(c.id)?.[i] ?? PEDIDO_VAZIO), PEDIDO_VAZIO) }))];
-  }));
+  const [pedido, horas] = await Promise.all([pedidos(empresaId, meses, agora, (v) => (v.quem && quem.includes(v.quem) ? v.quem : null)), jornadas(empresaId, quem, meses, agora)]);
+  return new Map(quem.map((q) => [q, meses.map((mes, i) => ({ mes, jornada: horas.get(q)?.[i] ?? null, ...(pedido.get(q)?.[i] ?? PEDIDO_VAZIO) }))]));
 }
 
 /**
- * Como fica a ocupação antes de passar: a de quem perde e a de quem recebe, com as visitas dos contratos escolhidos. `para`
- * null = sem equipe. Os contratos que já são de quem recebe não mudam nada.
+ * Como fica a ocupação antes de passar: a de quem perde e a de quem recebe, com as visitas a fazer dos contratos escolhidos: as
+ * feitas ficam com quem as fez. `para` null = sem equipe. Os contratos que já são de quem recebe não mudam nada.
  */
 export async function ocupacaoAoPassar(empresaId: string, contratoIds: string[], de: string | null, para: string | null, agora = new Date()): Promise<OcupacaoAntesDepois[]> {
   const quem = [...new Set([de, para].filter((x): x is string => !!x))];
   if (!quem.length) return [];
   const meses = mesesDesde(agora, MESES_DA_CARGA);
-  const escolhidos = await prisma.contrato.findMany({ where: { empresaId, id: { in: contratoIds }, ...condContratoAtivo() }, select: { id: true, equipePreventivaId: true, tecnicoPreventivaId: true } });
-  const mudam = escolhidos.filter((c) => quemAtende(c) !== para);
-  const [carga, pedido, nomes] = await Promise.all([
-    cargaDasEquipes(empresaId, quem, MESES_DA_CARGA, agora), pedidoDosContratos(empresaId, mudam.map((c) => c.id), meses, agora), nomesDe(empresaId, quem),
+  // As visitas a fazer dos contratos escolhidos, por quem atende hoje ("" = sem equipe)
+  const [carga, aFazer, nomes] = await Promise.all([
+    cargaDasEquipes(empresaId, quem, MESES_DA_CARGA, agora),
+    pedidos(empresaId, meses, agora, (v) => (v.feita || v.quem === para ? null : v.quem ?? ""), contratoIds), nomesDe(empresaId, quem),
   ]);
-  return quem.filter((q) => nomes.has(q)).map((q) => {
-    const saemOuEntram = q === para ? mudam : mudam.filter((c) => quemAtende(c) === q);
-    return {
-      nome: nomes.get(q)!,
-      meses: carga.get(q)!.map((m, i) => {
-        const troca = saemOuEntram.reduce((s, c) => somar(s, pedido.get(c.id)?.[i] ?? PEDIDO_VAZIO), PEDIDO_VAZIO);
-        return { mes: m.mes, antes: ocupacao(m), depois: ocupacao({ jornada: m.jornada, ...somar(m, troca, q === para ? 1 : -1) }) };
-      }),
-    };
-  });
+  const doMes = (q: string, i: number) => (q === para ? [...aFazer.values()] : [aFazer.get(q) ?? []]).reduce((s, l) => somar(s, l[i] ?? PEDIDO_VAZIO), PEDIDO_VAZIO);
+  return quem.filter((q) => nomes.has(q)).map((q) => ({
+    nome: nomes.get(q)!,
+    meses: carga.get(q)!.map((m, i) => ({ mes: m.mes, antes: ocupacao(m), depois: ocupacao({ jornada: m.jornada, ...somar(m, doMes(q, i), q === para ? 1 : -1) }) })),
+  }));
 }
 
 async function nomesDe(empresaId: string, quem: string[]): Promise<Map<string, string>> {
