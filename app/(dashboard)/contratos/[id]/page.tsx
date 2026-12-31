@@ -19,7 +19,7 @@ import { cobrancasDoContrato } from "@/lib/financeiro/conta-receber-server";
 import { osDoContrato } from "@/lib/contratos/acompanhamento-server";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { configArt } from "@/lib/arts/art-server";
-import { artsDoContrato } from "@/lib/arts/do-contrato";
+import { artsDoContrato, artsSugeridas } from "@/lib/arts/do-contrato";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, situacaoDoTermino, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { descricaoEquipamento } from "@/lib/equipamento-descricao";
@@ -140,6 +140,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
 
   // A ART atual do cadastro (a encerrada fica como a anterior): na múltipla, quem vence é o item
   const { atual, digitada, anterior } = arts.get(contrato.id)!;
+  const sugeridas = await artsSugeridas(empresaId, contrato, arts.get(contrato.id)!);
   let art: ArtDoContrato | null = null;
   if (atual) {
     const { termino } = atual, s = situacaoDoTermino(termino, false, cfgArt?.avisoDias ?? 30);
@@ -181,7 +182,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       }}
       categoriaPadrao={categoriaPadrao} licitacao={licitacao}
       podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
-      art={art} artDigitada={digitada} artAnterior={anterior} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
+      art={art} artDigitada={digitada} artAnterior={anterior} artsSugeridas={sugeridas} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} execucao={execucao} empenhos={empenhos} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
