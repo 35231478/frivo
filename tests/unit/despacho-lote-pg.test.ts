@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { chaveHojeBR } from "@/lib/fuso";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -168,7 +169,7 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     const { GET } = await import("@/app/api/despacho/proximo-dia/route");
     const dia = async (depois: string) => (await (await GET(new NextRequest(`http://localhost/api/despacho/proximo-dia?depois=${depois}`))).json()).dia;
     expect(await dia("2027-03-12")).toBe("2027-03-15"); // sexta → segunda
-    expect(await dia("x") > new Date().toISOString().slice(0, 10)).toBe(true);
+    expect(await dia("x") > chaveHojeBR()).toBe(true); // o dia de Brasília: em UTC, falhava das 21h à meia-noite
     const v = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00"), duracaoMin: 60 });
     expect((await lote({ acao: "remarcar", ids: [v], dia: AMANHA, motivo: " Chuva ", avisarClientes: true })).json.itens[0].ok).toBe(true);
     const textos = (await historico(v)).map((x: any) => x.detalhes).join(" | ");

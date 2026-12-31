@@ -12,7 +12,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(), usePathname: () => "/login",
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
 }));
-vi.mock("next-auth/react", () => ({ signIn: vi.fn() }));
 vi.mock("@/app/(portal)/portal/actions", () => ({ portalLogin: vi.fn(), portalLogout: vi.fn() }));
 
 const RAIZ = path.resolve(__dirname, "../..");

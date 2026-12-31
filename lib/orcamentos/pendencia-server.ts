@@ -31,6 +31,7 @@ import {
 } from "@/lib/orcamentos/pendencia";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { textoDoPedido } from "@/lib/tecnico/medidas";
+import { acaoHistoricoOrcamento } from "@/lib/tecnico/precisa-orcamento";
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
 import { falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { URL_ORCAMENTOS_A_FAZER } from "@/lib/alertas/pendencias";
@@ -107,6 +108,19 @@ export async function pendenciaPedidaPeloTecnico(osId: string, empresaId: string
   });
   if (!marcada) return null;
   return abrirPendencia({ empresaId, osId, origem: "TECNICO", atividadeId: marcada.id, agora });
+}
+
+/**
+ * Quem marcou "Precisa de orçamento" no app: o histórico da OS guarda (na visita de equipe, pode não ser o responsável
+ * dela). Sem o registro, o responsável pela atividade.
+ */
+export async function quemPediuOrcamento(empresaId: string, osId: string, atividade: { titulo: string; tecnico: { nome: string } | null } | null): Promise<string | null> {
+  const marcas = await prisma.osHistorico.findMany({
+    where: { ordemServicoId: osId, ordemServico: { empresaId }, acao: acaoHistoricoOrcamento(true) },
+    orderBy: { criadoEm: "desc" }, take: 20, select: { detalhes: true, usuario: { select: { nome: true } } },
+  });
+  const desta = atividade ? marcas.find((m) => m.detalhes?.startsWith(`"${atividade.titulo}"`)) : null;
+  return (desta ?? marcas[0])?.usuario.nome ?? atividade?.tecnico?.nome ?? null;
 }
 
 /* ───────── fechar ───────── */
@@ -197,6 +211,7 @@ export async function pendenciaDaOs(empresaId: string, osId: string, agora = new
       select: { tipoOs: { select: { nome: true, pedirOrcamento: true } } },
     }),
   ]);
+  const tecnico = p?.origem === "TECNICO" ? await quemPediuOrcamento(empresaId, osId, p.atividade) : null;
   const tiposQuePedem = [...new Set(tipos.map((t) => t.tipoOs).filter((t) => t && pedeOrcamento(t)).map((t) => t!.nome))];
   return {
     pendencia: p ? {
@@ -204,7 +219,7 @@ export async function pendenciaDaOs(empresaId: string, osId: string, agora = new
       prazoEm: p.prazoEm.toISOString(), prazo: textoDoPrazo(p.prazoEm), criadoEm: p.criadoEm.toISOString(),
       resolvidaEm: p.resolvidaEm?.toISOString() ?? null, dispensaMotivo: p.dispensaMotivo, dispensadaPor: p.dispensadaPor?.nome ?? null,
       orcamento: p.orcamento,
-      origemTexto: textoDaOrigem({ origem: p.origem, tecnico: p.atividade?.tecnico?.nome ?? null, tipos: tiposQuePedem }),
+      origemTexto: textoDaOrigem({ origem: p.origem, tecnico, tipos: tiposQuePedem }),
       pedidoTecnico: textoDoPedido(p.atividade?.precisaOrcamentoObs, p.atividade?.medidasOrcamento),
     } : null,
     orcamentos: nascidos.map((o) => ({ ...o, totalGeral: Number(o.totalGeral), enviadoEm: o.enviadoEm?.toISOString() ?? null, criadoEm: o.criadoEm.toISOString() })),
@@ -303,7 +318,7 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
     where: { id: pendenciaId },
     select: {
       empresaId: true, origem: true, prazoEm: true,
-      atividade: { select: { precisaOrcamentoObs: true, medidasOrcamento: true, tecnico: { select: { nome: true } } } },
+      atividade: { select: { titulo: true, precisaOrcamentoObs: true, medidasOrcamento: true, tecnico: { select: { nome: true } } } },
       ordemServico: {
         select: {
           id: true, numero: true, chamadoNumero: true,
@@ -326,7 +341,7 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
   const cliente = nomeExibido(os.cliente);
   const local = os.unidade?.nome ? ` · ${os.unidade.nome}` : "";
   const tipos = [...new Set(os.atividades.map((a) => a.tipoOs).filter((t) => t && pedeOrcamento(t)).map((t) => t!.nome))];
-  const origem = textoDaOrigem({ origem: p.origem, tecnico: p.atividade?.tecnico?.nome ?? null, tipos });
+  const origem = textoDaOrigem({ origem: p.origem, tecnico: p.origem === "TECNICO" ? await quemPediuOrcamento(p.empresaId, os.id, p.atividade) : null, tipos });
   const pedido = textoDoPedido(p.atividade?.precisaOrcamentoObs, p.atividade?.medidasOrcamento);
   const corpo = etapa === "NOVA"
     ? `<p>Orçamento a fazer na <strong>${esc(rotuloDaOs(numero))}</strong>: <strong>${esc(cliente)}</strong>${esc(local)}.</p><p>${esc(origem)}</p>${pedido ? `<p>O técnico escreveu: “${esc(pedido)}”</p>` : ""}<p>Prazo: ${esc(textoDoPrazo(p.prazoEm))}.</p>`

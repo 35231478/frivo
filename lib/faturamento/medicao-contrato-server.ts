@@ -29,7 +29,7 @@ import { rotuloDaOs } from "@/lib/os/aceite";
 import { diasDoAteste } from "@/lib/contratos/publico";
 import { hojeDiaCivil, inicioDiaBR, partesBR } from "@/lib/fuso";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
-import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso } from "@/lib/faturamento/fatura";
+import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso, numeroFatura } from "@/lib/faturamento/fatura";
 import { ErroMesFechado, exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -117,7 +117,7 @@ export async function competenciaJaCobrada(
   if (!medicao && !conta) return null;
   const ct = await db.contrato.findUnique({ where: { id: m.contratoId }, select: { numero: true } });
   const competencia = `${String(m.mes).padStart(2, "0")}/${m.ano}`;
-  const onde = medicao ? `já está na medição ${medicao.numero}` : `já foi cobrada na conta ${conta!.numero}`;
+  const onde = medicao ? `já está na fatura ${numeroFatura(medicao.numero)}` : `já foi cobrada na conta ${conta!.numero}`;
   return {
     tipo: medicao ? "medicao" : "conta", id: (medicao ?? conta)!.id, numero: (medicao ?? conta)!.numero,
     erro: `A competência ${competencia} do contrato ${ct?.numero ?? ""} ${onde}. Para cobrar um serviço a mais neste mês, use o tipo Adicional.`.replace("  ", " "),
@@ -488,7 +488,7 @@ async function gerarMedicaoDeContratosSemTrava(o: EntradaFatura): Promise<Result
     ? `Fatura ${String(mes).padStart(2, "0")}/${ano}`
     : faturaUnica
     ? `Fatura única ${String(mes).padStart(2, "0")}/${ano}`
-    : passoUnico > 1 ? `Cobrança ${rotuloReferencia(ano, mes, passoUnico)}` : `Medição mensal ${String(mes).padStart(2, "0")}/${ano}`;
+    : passoUnico > 1 ? `Cobrança ${rotuloReferencia(ano, mes, passoUnico)}` : `Fatura mensal ${String(mes).padStart(2, "0")}/${ano}`;
 
   return prisma.$transaction(async (tx): Promise<ResultadoMedicaoContrato> => {
     // Contratos trancados (ordem fixa) e a competência conferida de novo: quem chegou depois vê a medição do primeiro

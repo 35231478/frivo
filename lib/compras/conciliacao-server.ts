@@ -153,6 +153,9 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
   }
   for (const g of porPedido.values()) g.divergencias = divergenciasDaNota(conferidas.get(g.pedidoId) ?? []);
   for (const g of porPedido.values()) g.itens.sort((a, b) => a.notaItem - b.notaItem);
+  // Vinculada numa compra já lançada: a nota só documenta, sem vínculo por item
+  const dela = vs.length ? null : await db.notaCompra.findFirst({ where: { id: notaId, empresaId, lancadaPelaCompra: true }, select: { pedidoCompra: { select: { id: true, numero: true, status: true } } } });
+  if (dela?.pedidoCompra) porPedido.set(dela.pedidoCompra.id, { pedidoId: dela.pedidoCompra.id, numero: dela.pedidoCompra.numero, status: dela.pedidoCompra.status, automatico: false, itens: [], divergencias: [] });
   return [...porPedido.values()];
 }
 
@@ -204,6 +207,9 @@ export async function vincularNota(tx: Tx, p: {
 }): Promise<ResultadoVinculo | null> {
   await travar(tx, p.empresaId, p.notaId, p.pedidoId);
   const nota = (await notaParaConciliar(tx, p.empresaId, p.notaId))!;
+  // A nota que só documenta outra compra não atende mais nenhuma: a mercadoria é a daquela compra
+  const dela = await tx.notaCompra.findFirst({ where: { id: p.notaId, empresaId: p.empresaId, lancadaPelaCompra: true }, select: { pedidoCompra: { select: { numero: true } } } });
+  if (dela) throw new ErroConciliacao(`A nota já está na compra ${dela.pedidoCompra?.numero ?? "lançada"}. Desvincule a nota antes.`, 409);
   const sel = await tx.pedidoCompraInterno.findFirstOrThrow({ where: { id: p.pedidoId, empresaId: p.empresaId }, select: SELECT_PEDIDO_CONC });
   const pedido = paraConc(sel);
   if (!(PEDIDO_ABERTO_PARA_NF as readonly string[]).includes(pedido.status)) {

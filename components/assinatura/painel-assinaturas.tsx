@@ -20,6 +20,7 @@ import type { LinhaPainel, painelDoDono } from "@/lib/assinatura/servidor";
 import type { EventoTela } from "@/lib/assinatura/cupons-servidor";
 import { CuponsDono } from "@/components/assinatura/cupons-dono";
 import { CustosDono } from "@/components/assinatura/custos-dono";
+import { ConexaoComAsaas } from "@/components/assinatura/conexao-asaas";
 import { NotaDono } from "@/components/assinatura/nota-dono";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 import { chaveHojeBR, FUSO_OPERACAO } from "@/lib/fuso";
@@ -250,6 +251,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
     <div className="space-y-6" data-painel-assinaturas>
       <PageHeader title="Assinaturas" description="Planos, cupons e a assinatura de cada empresa. Área só do dono do Frivo." backHref="/admin/empresas"
         actions={<StatusPill tom={modo === "real" ? "ok" : "acento"} data-modo-asaas={modo}>{ROTULO_MODO[modo]}</StatusPill>} />
+      {modo === "real" && <ConexaoComAsaas />}
 
       <section className="space-y-3" data-resumo>
         <dl className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -398,7 +400,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                           <ItemMenu id="ligar-cobranca" icone={Power} onClick={() => { fechar(); acao(l, "ligar-cobranca"); }}>Ligar cobrança</ItemMenu>
                         )}
                         {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome) || (l.cancelada && l.fase === "LEITURA")) && planoDeTeste && (
-                          <ItemMenu id="dar-teste" icone={Gift} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
+                          <ItemMenu id="dar-teste" icone={Gift} desabilitado={modo === "desligado"} motivo={modo === "desligado" ? "Falta a chave do Asaas." : null} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
                         )}
                         {l.fase !== "ISENTA" && l.fase !== "SEM_ASSINATURA" && !l.cancelada && (
                           <ItemMenu id="cancelar-assinatura" icone={CircleX} desabilitado={l.fase === "EM_DIA" && !l.assinou}

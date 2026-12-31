@@ -17,7 +17,7 @@ export async function motivoBloqueioInativacao(osId: string): Promise<string | n
   // A mesma fonte da trava de faturamento: item da OS, medição completa e o orçamento de origem já faturado
   const m = await osJaFaturada(osId);
   if (m?.avulsa) return `Esta OS já está na ${rotuloMedicao(m).replace(/^F/, "f")}. Cancele a fatura no Financeiro antes de inativar a OS.`;
-  if (m) return `Esta OS já está na medição ${m.numero} (financeiro). Cancele ou remova a OS da medição antes de inativá-la.`;
+  if (m) return `Esta OS já está na ${rotuloMedicao(m).replace(/^F/, "f")}. Cancele a fatura ou remova a OS dela antes de inativar a OS.`;
   // O material de campo do contrato, cobrado à parte ou junto na fatura do mês
   const material = await materialJaFaturado(osId);
   if (material) return `O material desta OS já está na ${rotuloMedicao(material).replace(/^F/, "f")}. Cancele a cobrança no Financeiro antes de inativar a OS.`;

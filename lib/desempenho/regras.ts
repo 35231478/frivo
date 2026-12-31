@@ -17,7 +17,7 @@ import { chaveDiaBR, chaveDiaCivil, inicioDiaBR } from "@/lib/fuso";
 
 export const TIPOS_PERFIL = ["TECNICO", "GESTAO"] as const;
 export type TipoPerfil = (typeof TIPOS_PERFIL)[number];
-export const ROTULO_TIPO_PERFIL: Record<TipoPerfil, string> = { TECNICO: "Colaborador de campo", GESTAO: "Encarregado (gestão)" };
+export const ROTULO_TIPO_PERFIL: Record<TipoPerfil, string> = { TECNICO: "Colaborador de campo", GESTAO: "Líder da equipe" };
 export const AJUDA_TIPO_PERFIL: Record<TipoPerfil, string> = {
   TECNICO: "Mede as atividades que o próprio colaborador executou.",
   GESTAO: "Mede as atividades e as avaliações das equipes que ele lidera.",
@@ -44,7 +44,7 @@ export const ROTULO_SITUACAO: Record<SituacaoPenalidade, string> = { A_REVISAR: 
 /** Perfis que a empresa recebe ao abrir o Desempenho (editáveis; as regras de cada um ficam por definir). */
 export const PERFIS_INICIAIS: { nome: string; tipo: TipoPerfil }[] = [
   { nome: "Preventiva", tipo: "TECNICO" }, { nome: "Corretiva", tipo: "TECNICO" },
-  { nome: "Instalação", tipo: "TECNICO" }, { nome: "Encarregado", tipo: "GESTAO" },
+  { nome: "Instalação", tipo: "TECNICO" }, { nome: "Líder da equipe", tipo: "GESTAO" },
 ];
 
 /* ───────── competência ("AAAA-MM", mês de Brasília) ───────── */

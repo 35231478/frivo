@@ -100,7 +100,7 @@ function acaoDaPendencia(p: Pendencia, e: EntradaProximaAcao, c: Capacidades): P
       if (p.aba === "comercial") return operar ? { tipo: "marcar-executados", rotulo: "Marcar os itens executados", destino: { tipo: "aba", aba: "comercial" }, pendencia: p.chave } : null;
       if (!c.faturar) return null;
       return e.contrato
-        ? { tipo: "gerar-medicao", rotulo: "Gerar medição", destino: { tipo: "botao" }, pendencia: p.chave }
+        ? { tipo: "gerar-medicao", rotulo: "Faturar", destino: { tipo: "botao" }, pendencia: p.chave }
         : { tipo: "faturar", rotulo: "Faturar", destino: { tipo: "botao" }, pendencia: p.chave };
     }
     case "aceite":

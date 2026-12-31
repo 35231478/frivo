@@ -140,11 +140,13 @@ describe.skipIf(!URL)("SQL dos modelos de documento (PostgreSQL real)", () => {
   });
 
   it("dá exatamente o que o Prisma espera", () => {
+    // (o link da assinatura à distância veio depois, com o seu SQL e o seu teste: sql-assinatura-reforcada)
+    const semOLink = (s: string) => s.split("\n").filter((l) => !/link_(token|expira_em|criado_em|criado_por_id)/.test(l)).join("\n");
     for (const t of NOVAS) {
-      expect(colunas(SCHEMA, t), `colunas de ${t}`).toBe(colunas(PRISMA, t));
+      expect(colunas(SCHEMA, t), `colunas de ${t}`).toBe(semOLink(colunas(PRISMA, t)));
       expect(indices(SCHEMA, t).replaceAll(SCHEMA, "S").replaceAll(PRISMA, "S"), `índices de ${t}`)
-        .toBe(indices(PRISMA, t).replaceAll(PRISMA, "S").replaceAll(SCHEMA, "S"));
-      expect(chaves(SCHEMA, t), `chaves de ${t}`).toBe(chaves(PRISMA, t));
+        .toBe(semOLink(indices(PRISMA, t).replaceAll(PRISMA, "S").replaceAll(SCHEMA, "S")));
+      expect(chaves(SCHEMA, t), `chaves de ${t}`).toBe(semOLink(chaves(PRISMA, t)));
     }
   });
 

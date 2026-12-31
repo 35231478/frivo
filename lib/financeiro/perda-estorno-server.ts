@@ -234,7 +234,7 @@ async function estornarRecebimentoSemTrava(tx: Tx, p: { empresaId: string; conta
       detalhe: [
         `Estorno de ${formatarMoeda(valor)} (recebido em ${formatarData(dataRecebida)})`,
         voltaPerda ? `${formatarMoeda(valor)} voltam a constar como perda` : `volta a faltar ${formatarMoeda(saldo)}`,
-        medicaoReaberta ? "a fatura/medição deixou de estar paga" : null,
+        medicaoReaberta ? "a fatura deixou de estar paga" : null,
         motivo,
       ].filter(Boolean).join(" · ") + (p.lote ? " (ação em lote)" : ""),
     },

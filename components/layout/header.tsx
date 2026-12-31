@@ -125,7 +125,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   nova: "Nova",
   editar: "Editar",
   // UX-8 (G5): fim do segmento cru ("Medicoes", "Contas-pagar", "Fluxo-caixa") no breadcrumb
-  medicoes: "Medições",
+  medicoes: "Faturas",
   "contas-pagar": "Contas a pagar",
   "folha-do-mes": "Folha do mês",
   "despesas-campo": "Despesas de campo",
@@ -426,7 +426,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {doPainel("osSemTecnico")}
       {doPainel("osAtrasadas")}
       {/* Prazo de ATENDIMENTO do contrato (comparecer / resolver) — não é o prazo de execução da OS. Só aparece quando há o que ver */}
-      {podeVer("ordens") && (alertas?.atendimentoEstourado ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=estourado&periodo=todos" icone={Headset} cor="text-atrasado" label="Prazo de atendimento estourado" valor={alertas?.atendimentoEstourado ?? 0} {...toque("atendimentoEstourado")} />}
+      {podeVer("ordens") && (alertas?.atendimentoEstourado ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=estourado&periodo=todos" icone={Headset} cor="text-atrasado" label="Prazo de atendimento vencido" valor={alertas?.atendimentoEstourado ?? 0} {...toque("atendimentoEstourado")} />}
       {podeVer("ordens") && (alertas?.atendimentoVencendo ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=vencendo&periodo=todos" icone={Headset} cor="text-atencao" label="Prazo de atendimento vencendo" valor={alertas?.atendimentoVencendo ?? 0} {...toque("atendimentoVencendo")} />}
       {podeVer("veiculos") && <AlertaItem href="/veiculos?aviso=sem_checklist" icone={ClipboardCheck} cor="text-acento" label="Checklists pendentes" valor={alertas?.checklistPendente ?? 0} {...toque("checklistPendente")} />}
       {podeVer("veiculos") && <AlertaItem href={hrefChecklistsComAlertas(alertas?.checklistsComAlertas, alertas?.checklistAlertaVeiculoId)} icone={AlertTriangle} cor="text-atencao" label="Veículos com avaria" valor={alertas?.checklistsComAlertas ?? 0} {...toque("checklistsComAlertas")} />}

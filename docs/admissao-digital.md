@@ -256,3 +256,8 @@ A mesma correção valeu para as outras telas em que "a permissão existe mas o 
 (*Dados fiscais*, *Admissão digital*, *Modelos de documento*). A regra e a varredura inteira estão
 em `tests/unit/portao-rbac.test.ts`: todo item de menu marcado "a ação basta sozinha" tem de estar
 fora do portão, e toda tela fora do portão tem de se guardar sozinha.
+
+## Assinatura reforçada
+
+Localização, visto por parte, assinatura desenhada, código de integridade, representante da empresa e via
+assinada no link: `docs/assinatura-reforcada.md`. Desligada, a admissão segue como descrita aqui.

@@ -101,7 +101,7 @@ mostra quantas vão. Depois, o resultado: as feitas e as de fora, com o motivo. 
 | Clique | O que acontece | Quem entra | Fluxo que já existia |
 |---|---|---|---|
 | Definir como quitado | Pede a data (hoje) e a conta. Sem conta escolhida vale a de cada lançamento, e o que não tem conta fica de fora com "Sem conta de pagamento/recebimento: escolha a conta no lote" (regra do Edione, pergunta 7: quitar pede a conta). O resumo já mostra isso antes de confirmar | Receita e despesa em aberto | O lote "Informar pagamento/recebimento" de Contas a pagar e a receber |
-| Definir como em aberto | Pede o motivo (3 letras ou mais) e estorna o recebimento ou o pagamento | O realizado (recebimento, pagamento, baixa antiga) | O estorno da conta, com o motivo no histórico |
+| Definir como em aberto | Só confirma, como nas listas, e estorna o recebimento ou o pagamento | O realizado (recebimento, pagamento, baixa antiga) | O estorno da conta, com o motivo no histórico |
 | Marcar como agendado | Marca quando e quem. No Contas a pagar, a situação mostra "Agendado" até a despesa ser paga; no Extrato a linha continua "Em aberto" (o Extrato não tem a situação do agendamento, ver Diferenças). Não mexe em saldo nem nos cards. A que já está agendada fica de fora. Conferido ao vivo na demonstração: CP-631 agendada e desmarcada pelo lote do Extrato | Só a despesa em aberto. A receita fica de fora com "Agendado só existe na despesa." | O "Marcar como agendado" do lote de Contas a pagar (P7) |
 | Desmarcar como agendado | Tira a marca. A que não está agendada fica de fora | Só a despesa em aberto | O "Desmarcar como agendado" do lote de Contas a pagar |
 | Alterar data prevista | Pede a nova data | Receita e despesa em aberto | O "Alterar vencimento" do lote das listas |

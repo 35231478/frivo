@@ -18,9 +18,11 @@ type Valor = { resposta: string | null; arquivoUrl: string | null };
  * abre o quadro do aceite (com tela cheia) e o desenho fica na resposta. A resposta antiga, só com o nome, aparece como
  * texto e pode ser assinada.
  */
-export function CampoAssinatura({ rotulo, valor, somenteLeitura, onSalvar }: {
+export function CampoAssinatura({ rotulo, valor, somenteLeitura, onSalvar, semNome = false }: {
   rotulo: string; valor?: Valor; somenteLeitura: boolean;
   onSalvar: (v: { resposta?: string | null; arquivoUrl?: string | null }) => void;
+  /** Só o desenho: o nome já é pedido na tela de quem chama (assinatura reforçada) */
+  semNome?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const desenho = desenhoDaAssinatura(valor), nome = nomeDaAssinatura(valor);
@@ -49,14 +51,14 @@ export function CampoAssinatura({ rotulo, valor, somenteLeitura, onSalvar }: {
         </div>
       )}
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo={rotulo}>
-        {aberto && <Quadro nomeInicial={nome ?? ""} onCancelar={() => setAberto(false)}
+        {aberto && <Quadro semNome={semNome} nomeInicial={nome ?? ""} onCancelar={() => setAberto(false)}
           onUsar={(v) => { setAberto(false); onSalvar(v); }} />}
       </Modal>
     </div>
   );
 }
 
-function Quadro({ nomeInicial, onUsar, onCancelar }: { nomeInicial: string; onUsar: (v: { resposta: string; arquivoUrl: string }) => void; onCancelar: () => void }) {
+function Quadro({ semNome, nomeInicial, onUsar, onCancelar }: { semNome: boolean; nomeInicial: string; onUsar: (v: { resposta: string; arquivoUrl: string }) => void; onCancelar: () => void }) {
   const quadro = useRef<SignatureCanvas | null>(null);
   // Girar o celular ou abrir o teclado não apaga nem distorce o traço (o mesmo do aceite)
   useAssinaturaPreservada(quadro);
@@ -101,10 +103,12 @@ function Quadro({ nomeInicial, onUsar, onCancelar }: { nomeInicial: string; onUs
         </div>
         {erro && <p role="alert" className="mt-1 text-sm text-atrasado" data-erro-quadro>{erro}</p>}
       </div>
-      <label className="block space-y-1">
-        <span className="text-sm font-medium text-ink">Nome de quem assina (opcional)</span>
-        <Input value={nome} maxLength={NOME_ASSINATURA_MAX} onChange={(e) => setNome(e.target.value)} autoComplete="off" data-nome-quadro />
-      </label>
+      {!semNome && (
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-ink">Nome de quem assina (opcional)</span>
+          <Input value={nome} maxLength={NOME_ASSINATURA_MAX} onChange={(e) => setNome(e.target.value)} autoComplete="off" data-nome-quadro />
+        </label>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant="secondary" onClick={onCancelar} className="py-3">Cancelar</Button>
         <Button type="button" onClick={salvar} className="py-3" data-usar-assinatura>Salvar assinatura</Button>

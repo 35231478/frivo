@@ -23,7 +23,7 @@ const GUARDA = [
 const DECIDIR: Record<string, string[]> = {
   "Folha e registro trabalhista: prazo a confirmar (CLT, FGTS e previdência)": [
     "Tecnico", "ColaboradorFolha", "FolhaSnapshot", "FolhaLancamento", "FolhaContracheque", "FolhaCodigoContador", "ColaboradorPagamentoEvento", "ColaboradorDocumento", "ColaboradorDependente", "Admissao",
-    "DocumentoEmitido", "TecnicoAssinatura", "ModeloEncargos", "Cargo", "Comissao", "ComissaoLancamento", "DesempenhoFechamento", "DesempenhoFechamentoLinha",
+    "DocumentoEmitido", "AssinaturaProva", "AssinaturaVisto", "TecnicoAssinatura", "ModeloEncargos", "Cargo", "Comissao", "ComissaoLancamento", "DesempenhoFechamento", "DesempenhoFechamentoLinha",
   ],
   "Escrituração contábil e financeira: prazo a confirmar (Código Civil, art. 1.194)": [
     "ContaReceber", "ContaReceberRecebimento", "ContaReceberEvento", "ContaReceberAnexo", "ContaReceberRateio", "ContaReceberRateioCentro", "ContaPagar", "PagamentoContaPagar",

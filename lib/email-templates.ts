@@ -175,6 +175,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "VISITA_REMARCADA", nome: "Visita remarcada", assunto: "Visita remarcada · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> foi remarcada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>`,
     botaoLabel: "Ver no portal", botaoVar: "link_portal" },
+  // A visita da OS nova aberta pelo chat, só com a caixa "Avisar o cliente por e-mail" marcada no cartão
+  { tipo: "VISITA_AGENDADA", nome: "Visita agendada", assunto: "Visita agendada · {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> está agendada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>`,
+    botaoLabel: "Ver no portal", botaoVar: "link_portal" },
   // O dia que deu errado: a visita segue no mesmo dia e hora, com outro técnico (só com "Avisar os clientes" marcado)
   { tipo: "VISITA_OUTRO_TECNICO", nome: "Outro técnico na visita", assunto: "Outro técnico na visita · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> será feita por outro técnico. O dia e a hora não mudam: <strong>{{data_visita}}</strong>.</p>`,

@@ -48,7 +48,7 @@ describe("excluir: só conta manual sem nota fiscal", () => {
     expect(motivoNaoExcluir({ ...aberta, excluidaEm: new Date() })).toBe("Esta conta já foi excluída.");
     expect(motivoNaoExcluir({ ...aberta, medicaoId: "m", notas: [{ status: "CONCLUIDO" }] })).toBe(MSG_EXCLUIR_NOTA);
     expect(MSG_EXCLUIR_NOTA).toBe("Conta com nota fiscal: use Cancelar.");
-    expect(motivoNaoExcluir({ ...aberta, medicaoId: "m" })).toBe("Conta de medição: use Cancelar.");
+    expect(motivoNaoExcluir({ ...aberta, medicaoId: "m" })).toBe("Conta de fatura: use Cancelar.");
     expect(motivoNaoExcluir({ ...aberta, orcamentoId: "o" })).toBe("Conta de orçamento aprovado: use Cancelar.");
     expect(motivoNaoExcluir({ ...aberta, contratoId: "c" })).toBe("Conta de contrato: use Cancelar.");
     expect(motivoNaoExcluir({ ...aberta, boletoStatus: "EMITIDO" })).toBe("Cancele o boleto antes de excluir.");

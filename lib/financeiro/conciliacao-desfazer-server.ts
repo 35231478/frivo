@@ -2,7 +2,7 @@
  * Desfazer a conciliação com as 3 opções do Conta Azul — lado do banco (regras e textos em lib/financeiro/conciliacao-desfazer).
  * Sempre só da empresa de quem chama. A prévia diz o que cada opção faz e o que impede cada uma; o desfazer confere de
  * novo, dentro da transação, e faz tudo junto: a linha do banco volta para as pendentes, e a baixa é estornada e o
- * lançamento excluído (ou cancelado, na despesa) pelos caminhos de sempre. Se uma parte falha, nada fica.
+ * lançamento excluído (receita e despesa) pelos caminhos de sempre. Se uma parte falha, nada fica.
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -19,15 +19,15 @@ import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { motivoNaoEstornar, motivoTextoInvalido } from "@/lib/financeiro/perda-estorno";
 import { motivoNaoEstornarPagamento } from "@/lib/financeiro/pagamento-pagar";
 import { motivoNaoExcluir } from "@/lib/financeiro/conta-receber-gestao";
-import { motivoNaoCancelarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { movimentoDoExtrato, MSG_CONCILIACAO as MSG, MSG_CONCILIACAO_F11 as MSG_F11 } from "@/lib/financeiro/conciliacao";
 import { LIGACAO_VALENDO, type Resultado } from "@/lib/financeiro/conciliacao-server";
 import {
   bloqueiosDoDesfazer, MSG_DESFAZER, msgOrigemProtegida, origemProtegidaDespesa, origemProtegidaReceita,
   type LancamentoDesfazer, type ModoDesfazer, type PreviaDesfazer,
 } from "@/lib/financeiro/conciliacao-desfazer";
-import { exigirValeLivre } from "@/lib/folha/vales-server";
-import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { excluirComAlcanceNaTx, excluirContaPagarNaTx, impedeExcluirPagarSemBaixas, repeticaoDaConta } from "@/lib/financeiro/excluir-lancamento-server";
+import type { AlcanceExcluir } from "@/lib/financeiro/excluir-lancamento";
+import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -44,7 +44,7 @@ const SELECT_LIGACAO = {
         select: {
           id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, boletoStatus: true, excluidaEm: true,
           canceladaEm: true, motivoCancelamento: true, medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, lancamentoId: true,
-          notasFiscais: { select: { status: true } },
+          notasFiscais: { select: { status: true } }, notasProduto: { select: { status: true } },
         },
       },
     },
@@ -67,7 +67,7 @@ const SELECT_LIGACAO = {
 type Ligacao = Prisma.ConciliacaoGetPayload<{ select: typeof SELECT_LIGACAO }>;
 
 /** O lançamento da ligação, com o que impede voltar para em aberto e excluir */
-async function lancamentoDaLigacao(db: Db, l: Ligacao, podeReceber: boolean): Promise<LancamentoDesfazer | null> {
+async function lancamentoDaLigacao(db: Db, empresaId: string, l: Ligacao, podeReceber: boolean): Promise<LancamentoDesfazer | null> {
   if (l.recebimento) {
     const r = l.recebimento, c = r.contaReceber;
     const estornar = !podeReceber ? MSG_DESFAZER.semAcessoReceber : motivoNaoEstornar(c, r);
@@ -79,7 +79,7 @@ async function lancamentoDaLigacao(db: Db, l: Ligacao, podeReceber: boolean): Pr
       ?? (resta > 0 ? MSG_DESFAZER.outroRecebimento : null)
       ?? motivoNaoExcluir({
         ...c, status: c.status === "RECEBIDO" ? "A_RECEBER" : c.status, valorRecebido: 0,
-        notas: c.notasFiscais, renegociacao: await ehRenegociacao(db, c),
+        notas: [...c.notasFiscais, ...c.notasProduto], renegociacao: await ehRenegociacao(db, c),
       });
     return { tipo: "RECEITA", id: c.id, baixaId: r.id, numero: c.numero, descricao: c.descricao, valor: Number(r.valor), estornar, excluir };
   }
@@ -89,7 +89,8 @@ async function lancamentoDaLigacao(db: Db, l: Ligacao, podeReceber: boolean): Pr
     const origem = origemProtegidaDespesa({ notaCompraId: c.notaCompraId, despesaCampo: !!c.despesaCampo, reembolsoDeCampo: c._count.despesasReembolso > 0 });
     const excluir = estornar
       ?? (origem ? msgOrigemProtegida(origem) : null)
-      ?? (c.pagamentos.some((p) => p.id !== pg.id) ? MSG_DESFAZER.outroPagamento : null);
+      ?? (c.pagamentos.some((p) => p.id !== pg.id) ? MSG_DESFAZER.outroPagamento : null)
+      ?? await impedeExcluirPagarSemBaixas(db, empresaId, c.id);
     return { tipo: "DESPESA", id: c.id, baixaId: pg.id, numero: c.numero, descricao: c.descricao, valor: Number(pg.valor), estornar, excluir };
   }
   if (l.transferencia) {
@@ -109,7 +110,7 @@ async function montarPrevia(db: Db, empresaId: string, itemId: string, podeReceb
     },
   });
   if (!item) return null;
-  const lancamentos = (await Promise.all(item.conciliacoes.map((l) => lancamentoDaLigacao(db, l, podeReceber)))).filter((l): l is LancamentoDesfazer => !!l);
+  const lancamentos = (await Promise.all(item.conciliacoes.map((l) => lancamentoDaLigacao(db, empresaId, l, podeReceber)))).filter((l): l is LancamentoDesfazer => !!l);
   const transferencias = lancamentos.filter((l) => l.tipo === "TRANSFERENCIA").map((l) => l.id);
   const outrasLinhas = transferencias.length
     ? await db.conciliacao.count({ where: { empresaId, desfeitaEm: null, transferenciaId: { in: transferencias }, extratoItemId: { not: item.id } } })
@@ -148,19 +149,23 @@ export async function previaDesfazer(p: { empresaId: string; itemId: string; pod
   const r = await montarPrevia(db, p.empresaId, p.itemId, p.podeReceber);
   if (!r) return falha(404, MSG.itemNaoEncontrado);
   if (r.situacao !== "CONCILIADO") return falha(409, MSG_F11.naoConciliado);
+  // O lançamento que se repete: o Desfazer e excluir pergunta o alcance, como o Excluir das listas
+  const unico = r.lancamentos.length === 1 && !r.bloqueio.EXCLUIR ? r.lancamentos[0] : null;
+  const repeticao = unico && unico.tipo !== "TRANSFERENCIA" ? await repeticaoDaConta(db, p.empresaId, unico.tipo === "RECEITA" ? "receber" : "pagar", unico.id, { livre: true }) : null;
+  if (unico && repeticao) unico.repeticao = repeticao;
   return { ok: true, previa: { linha: r.linha, lancamentos: r.lancamentos, bloqueio: r.bloqueio, outrasLinhas: r.outrasLinhas, tarifa: r.tarifa } };
 }
 
-export interface ResultadoDesfazer { itemId: string; modo: ModoDesfazer; estornados: number; excluidos: number; outrasLinhas: number }
+export interface ResultadoDesfazer { itemId: string; modo: ModoDesfazer; estornados: number; excluidos: number; outrasLinhas: number; ficaram?: { numero: string; motivo: string }[] }
 
 /**
  * Desfaz a conciliação da linha do banco no modo escolhido (MANTER, ESTORNAR ou EXCLUIR), numa transação só. ESTORNAR e
  * EXCLUIR gravam o motivo no estorno e na exclusão (sem um, "Conciliação desfeita") e conferem de novo o que a prévia mostrou: um lançamento que não
  * pode trava a opção inteira. A exclusão da transferência desfaz também a linha da outra conta (as duas voltam para as
- * pendentes).
+ * pendentes). `alcance`, no EXCLUIR do lançamento que se repete: as outras ocorrências saem junto.
  */
 export async function desfazerComModo(
-  p: { empresaId: string; usuarioId: string | null; itemId: string; modo: ModoDesfazer; motivo?: string | null; podeReceber: boolean },
+  p: { empresaId: string; usuarioId: string | null; itemId: string; modo: ModoDesfazer; motivo?: string | null; alcance?: AlcanceExcluir; podeReceber: boolean },
   agora = new Date(), db: typeof prisma = prisma,
 ): Promise<Resultado<ResultadoDesfazer>> {
   if (p.modo !== "MANTER" && p.motivo?.trim()) {
@@ -195,17 +200,22 @@ export async function desfazerComModo(
       }
       if (p.modo === "ESTORNAR") return res;
 
+      const [unico, ...outros] = previa.lancamentos;
+      if (p.alcance && p.alcance !== "esta" && unico && !outros.length && unico.tipo !== "TRANSFERENCIA") {
+        const r = await excluirComAlcanceNaTx(tx, { empresaId: p.empresaId, id: unico.id, lado: unico.tipo === "RECEITA" ? "receber" : "pagar", alcance: p.alcance, motivo, usuarioId: p.usuarioId });
+        return { ...res, excluidos: r.excluidas, ficaram: r.ficaram };
+      }
       const feitas = new Set<string>();
       for (const l of previa.lancamentos) {
         if (feitas.has(`${l.tipo}:${l.id}`)) continue;
         feitas.add(`${l.tipo}:${l.id}`);
         if (l.tipo === "RECEITA") await excluirReceita(tx, p.empresaId, l.id, p.usuarioId, motivo);
-        else if (l.tipo === "DESPESA") await cancelarDespesa(tx, p.empresaId, l.id, p.usuarioId, motivo);
+        else if (l.tipo === "DESPESA") await excluirDespesa(tx, p.empresaId, l.id, p.usuarioId, motivo);
         else res.outrasLinhas += await excluirTransferenciaConciliada(tx, p.empresaId, l.id, p.usuarioId, agora);
         res.excluidos++;
       }
       return res;
-    }, { timeout: 20_000 });
+    }, { timeout: 60_000 });
     return { ok: true, ...r };
   } catch (e) {
     if (e instanceof ErroConta) return falha(e.status, e.message);
@@ -216,26 +226,25 @@ export async function desfazerComModo(
 
 /** A receita, já sem a baixa: as regras do Excluir de sempre e a exclusão lógica (o evento leva o motivo) */
 async function excluirReceita(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
-  const conta = await tx.contaReceber.findFirst({ where: { id, empresaId }, include: { notasFiscais: { select: { status: true } } } });
+  const conta = await tx.contaReceber.findFirst({ where: { id, empresaId }, include: { notasFiscais: { select: { status: true } }, notasProduto: { select: { status: true } } } });
   if (!conta) throw new ErroConta(404, MSG.parNaoEncontrado);
-  const m = motivoNaoExcluir({ ...conta, notas: conta.notasFiscais, renegociacao: await ehRenegociacao(tx, conta) });
+  const m = motivoNaoExcluir({ ...conta, notas: [...conta.notasFiscais, ...conta.notasProduto], renegociacao: await ehRenegociacao(tx, conta) });
   if (m) throw new ErroConta(409, `${conta.numero}: ${m}`);
   await excluirContaReceber(tx, { empresaId, usuarioId, justificativa: motivo, conta });
 }
 
-/** A despesa, já sem o pagamento: cancelada como no Excluir lançamento de sempre (o motivo fica na conta e no evento) */
-function cancelarDespesa(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
-  return comMesAberto(tx, empresaId, { pagar: { id } }, () => cancelarDespesaSemTrava(tx, empresaId, id, usuarioId, motivo));
-}
-
-async function cancelarDespesaSemTrava(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
-  const conta = await tx.contaPagar.findFirst({ where: { id, empresaId }, select: { id: true, numero: true, status: true } });
+/** A despesa, já sem o pagamento: o Excluir lançamento de sempre, com as travas dele (a parcela, como na receita, só pela lista) */
+async function excluirDespesa(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
+  const conta = await tx.contaPagar.findFirst({ where: { id, empresaId }, select: { numero: true } });
   if (!conta) throw new ErroConta(404, MSG.parNaoEncontrado);
-  const m = motivoNaoCancelarContaPagar(conta);
+  const m = await impedeExcluirPagarSemBaixas(tx, empresaId, id);
   if (m) throw new ErroConta(409, `${conta.numero}: ${m}`);
-  await exigirValeLivre(tx, empresaId, id, { cancelar: true });
-  await tx.contaPagar.update({ where: { id }, data: { status: "CANCELADO", motivoCancelamento: motivo } });
-  await tx.contaPagarEvento.create({ data: { empresaId, contaPagarId: id, tipo: "CANCELADA", detalhe: motivo || null, usuarioId } });
+  try {
+    await excluirContaPagarNaTx(tx, { empresaId, id, inteiro: true, motivo, usuarioId });
+  } catch (e) {
+    if (e instanceof ErroMesFechado || !(e instanceof ErroConta)) throw e;
+    throw new ErroConta(e.status, `${conta.numero}: ${e.message}`);
+  }
 }
 
 /** A transferência: desfaz a conciliação da linha da outra conta (se houver) e exclui. Devolve quantas linhas voltaram. */

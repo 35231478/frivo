@@ -13,6 +13,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { LABELS_STATUS_CONTA_RECEBER, LABELS_STATUS_MEDICAO } from "@/lib/utils";
+import { textoDaPendencia } from "@/lib/contratos/materiais-campo";
 
 /** O que a tela lê da fatura para dar a situação como no detalhe ("Liberada" no cliente sem aprovação) */
 const SELECT_SITUACAO_FATURA = {
@@ -113,7 +114,7 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
       frequencia: textoFrequencia(passoCobranca(c)), aprovacaoAutomatica: c.aprovacaoAutomatica,
       previsto: e ? null : previsto,
       execucao: e ? {
-        id: e.id, etapa: e.etapa, situacao: e.situacao, erro: e.erro, tentativas: e.tentativas, atualizadoEm: e.atualizadoEm.toISOString(),
+        id: e.id, etapa: e.etapa, situacao: e.situacao, erro: textoDaPendencia(e.erro), tentativas: e.tentativas, atualizadoEm: e.atualizadoEm.toISOString(),
         medicao: e.medicao ? { id: e.medicao.id, numero: e.medicao.numero, status: e.medicao.status, nfNumero: e.medicao.nfNumero, situacao: situacaoDaFatura(e.medicao) } : null,
         nf: e.medicao ? nfDaMedicao(e.medicao.notasFiscais, e.medicao.nfNumero) : null,
         cobrancas: cobrancasDe(e.medicaoId),

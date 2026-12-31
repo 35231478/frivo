@@ -67,6 +67,6 @@ describe("garantia do serviço e da peça", () => {
     expect(motivoNaoFaturarOs({ status: "CONCLUIDA", emGarantia: false })).toBeNull();
     // Decisão do Edione: a OS de garantia de contrato também não cobra (fica fora da medição por serviço)
     expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ct1", emGarantia: true })).toBe("OS de garantia não gera cobrança.");
-    expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ct1", emGarantia: false })).toMatch(/medição do contrato/);
+    expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ct1", emGarantia: false })).toMatch(/fature pelo contrato/);
   });
 });

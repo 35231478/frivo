@@ -38,7 +38,7 @@ describe("Contratos PR2 — regras do faturamento como no CA (puro)", () => {
   it("observação da nota: no fim da discriminação, numa linha só; sem ela, o texto de sempre", () => {
     const g = { itens: [{ item: { id: "i", tipo: "SERVICO" as const, descricao: "Contrato CT-1 — mensalidade", quantidade: 1, valorTotal: 1000, servico: null }, desconto: 0 }] };
     const sem = discriminacaoPadrao(g as any, { medicaoNumero: "MED-1" });
-    expect(sem).toBe("Contrato CT-1 — mensalidade — R$ 1.000,00 | Ref.: Medição MED-1");
+    expect(sem).toBe("Contrato CT-1 — mensalidade — R$ 1.000,00 | Ref.: Fatura nº 1");
     expect(discriminacaoPadrao(g as any, { medicaoNumero: "MED-1", observacao: "Contrato de\nmanutenção " })).toBe(`${sem} | Contrato de manutenção`);
     expect(discriminacaoPadrao(g as any, { medicaoNumero: "MED-1", observacao: "  " })).toBe(sem);
   });

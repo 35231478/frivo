@@ -140,7 +140,7 @@ describe("Fatura avulsa: documento e envio dizem \"Fatura\" (D1)", () => {
     // FIN-46: a tabela de itens rola dentro do bloco
     expect(caixa.querySelector("[data-itens-rolagem] table")).not.toBeNull();
     act(() => root.render(createElement(MedicaoDocumento, { medicao: med, empresa, cliente })));
-    expect([ident("[data-rotulo-documento]"), ident("[data-numero-documento]")]).toEqual(["Medição Nº", "MED-2026-0012"]);
+    expect([ident("[data-rotulo-documento]"), ident("[data-numero-documento]")]).toEqual(["Fatura Nº", "2026-0012"]);
     expect(txt(caixa.querySelector("[data-identificacao-documento]"))).toMatch(/Pedido recebido$/);
   });
 
@@ -153,6 +153,6 @@ describe("Fatura avulsa: documento e envio dizem \"Fatura\" (D1)", () => {
     expect(mailto).toContain("Segue a fatura nº 2026-0012:");
     expect(mailto).not.toContain("MED-");
     act(() => root.render(createElement(MedicaoEnvio, { token: "tk", numero: "MED-2026-0012", empresaNome: "Clima Total" })));
-    expect(decodeURIComponent(caixa.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')!.getAttribute("href")!)).toContain("subject=Medição MED-2026-0012 · Clima Total");
+    expect(decodeURIComponent(caixa.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')!.getAttribute("href")!)).toContain("subject=Fatura nº 2026-0012 · Clima Total");
   });
 });

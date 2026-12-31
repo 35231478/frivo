@@ -1,5 +1,6 @@
 "use client";
 
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, CircleDashed, Clock, ExternalLink, XCircle } from "lucide-react";
@@ -83,7 +84,7 @@ function Proximas({ itens }: { itens: AtividadeDoCliente[] }) {
           const atrasada = a.status === "AGENDADA" && !a.semData && formatarData(a.quando, "yyyy-MM-dd") < hoje;
           return (
             <li key={a.id} data-atividade-cliente={a.id}>
-              <Link href={`/ordens/${a.os.id}`} title={`Abrir a OS ${a.os.numero}`} data-abrir-os={a.os.numero}
+              <Link href={`/ordens/${a.os.id}`} title={`Abrir a ${rotuloDaOs(a.os.numero)}`} data-abrir-os={a.os.numero}
                 className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2 text-sm hover:bg-surface-alt">
                 <span className="font-medium text-ink tabular-nums sm:w-40">{a.semData ? "Sem data" : `${formatarData(a.quando)}${a.semHorario ? "" : ` às ${formatarData(a.quando, "HH:mm")}`}`}</span>
                 {a.status === "EM_ANDAMENTO" ? <span className={cn("font-medium", COR.EM_ANDAMENTO)}>Em andamento</span> : atrasada && <span className={cn("font-medium", COR.CANCELADA)}>Atrasada</span>}
@@ -121,7 +122,7 @@ function PorDia({ itens }: { itens: AtividadeDoCliente[] }) {
                     <span className="text-sm text-ink-muted">Atividade <span className={cn("font-medium", COR[a.status])}>{ROTULO_SITUACAO[a.status]}</span></span>
                     <span className="ml-auto text-sm text-ink-muted tabular-nums">{a.semHorario ? "sem horário" : formatarData(a.quando, "HH:mm")}</span>
                     <Link href={`/ordens/${a.os.id}`} className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50"
-                      title={`Abrir a OS ${a.os.numero}`} aria-label={`Abrir a OS ${a.os.numero}`} data-abrir-os={a.os.numero}>
+                      title={`Abrir a ${rotuloDaOs(a.os.numero)}`} aria-label={`Abrir a ${rotuloDaOs(a.os.numero)}`} data-abrir-os={a.os.numero}>
                       <ExternalLink className="w-4 h-4" aria-hidden />
                     </Link>
                   </div>

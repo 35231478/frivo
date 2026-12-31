@@ -138,7 +138,7 @@ describe("avaliarPedido: pontuação, motivos e idêntico", () => {
     expect(a).toMatchObject({ pontos: 100, identico: true, itensAbertos: 2, itensCasados: 2, itensCobertos: 2 });
     expect(a.motivos).toEqual([
       "Mesmo fornecedor da NF",
-      "2 de 2 itens batem: Gás R410A (produto); Filtro secador (produto)",
+      "2 de 2 itens conferem: Gás R410A (produto); Filtro secador (produto)",
       "Quantidades: a NF cobre tudo o que falta",
       "NF emitida 9 dias depois do pedido",
       "Valor da NF igual ao estimado",
@@ -158,7 +158,7 @@ describe("avaliarPedido: pontuação, motivos e idêntico", () => {
   it("parcial: metade dos itens = 45·½ + 20·½ + 20 + 5 + 10 = 67,5 → 68; motivos dizem o que bateu", () => {
     const a = avaliarPedido(ped({ itens: [GAS, FIL] }), nf([NGAS]))!;
     expect(a).toMatchObject({ pontos: 68, identico: false, itensCasados: 1, itensCobertos: 1 });
-    expect(a.motivos[1]).toBe("1 de 2 itens batem: Gás R410A (produto)");
+    expect(a.motivos[1]).toBe("1 de 2 itens conferem: Gás R410A (produto)");
     expect(a.motivos[2]).toBe("Quantidades: 1 de 2 itens cobertos inteiros (entrega parcial)");
   });
 
@@ -166,7 +166,7 @@ describe("avaliarPedido: pontuação, motivos e idêntico", () => {
     const a = avaliarPedido(ped({ itens: [ip("pi", { descricao: "filtro secador", quantidade: 4, valorEstimado: 10 })] }),
       nf([ni("a", { descricao: "filtro capilar", quantidade: 1, valorUnitario: 10 })]))!;
     expect(a.pontos).toBe(80);
-    expect(a.motivos[1]).toBe("1 de 1 item bate: filtro secador (descrição parecida, 50%)");
+    expect(a.motivos[1]).toBe("1 de 1 item confere: filtro secador (descrição parecida, 50%)");
     expect(a.motivos[2]).toBe("Quantidades: 0 de 1 item coberto inteiros (entrega parcial)");
   });
 
@@ -218,7 +218,7 @@ describe("avaliarPedido: pontuação, motivos e idêntico", () => {
   it("pedido parcial: conta só o que falta (recebido de outra NF)", () => {
     const a = avaliarPedido(ped({ status: "PARCIAL", itens: [{ ...GAS, recebido: 2 }, FIL] }), nf([NFIL]))!;
     expect(a).toMatchObject({ itensAbertos: 1, itensCasados: 1, itensCobertos: 1, pontos: 100, identico: false });
-    expect(a.motivos[1]).toBe("1 de 1 item bate: Filtro secador (produto)");
+    expect(a.motivos[1]).toBe("1 de 1 item confere: Filtro secador (produto)");
   });
 });
 

@@ -211,7 +211,7 @@ describe("menu ⋮ por situação", () => {
   it("conta de medição: excluir apagado com ⓘ 'use Cancelar'; com nota fiscal, o motivo é a nota", async () => {
     await menu({ medicaoId: "m1", medicaoNumero: "MED-1" });
     expect(desabilitado("excluir")).toBe(true);
-    expect(motivo("excluir")).toBe("Conta de medição: use Cancelar.");
+    expect(motivo("excluir")).toBe("Conta de fatura: use Cancelar.");
     expect(desabilitado("cancelar")).toBe(false);
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await menu({ notas: [{ status: "CONCLUIDO" }] });

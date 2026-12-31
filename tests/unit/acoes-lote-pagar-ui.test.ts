@@ -114,17 +114,17 @@ const erroNoCampo = () => txt($("[data-form-lote] [data-erro-campo]"));
 const ok = (feitas: string[]) => ({ status: 200, corpo: { ok: true, total: 0, resumo: {}, feitas: feitas.map((id) => ({ id, numero: id.toUpperCase(), detalhe: "ok" })), ignoradas: [] } });
 
 describe("Contas a Pagar, lote do Conta Azul (P7)", () => {
-  it("o menu: as 8 do Conta Azul, na ordem", async () => {
+  it("o menu: as do Conta Azul, na ordem, com o Cancelar do Frivo antes do Excluir", async () => {
     await tela();
     await marcar("[data-tabela-pagar]", ["cp1"]);
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map(txt)).toEqual([
       "Definir como pago", "Definir como em aberto", "Marcar como agendado", "Desmarcar como agendado", "Alterar vencimento e/ou previsão",
-      "Alterar valor", "Alterar conta", "Editar", "Cancelar",
+      "Alterar valor", "Alterar conta", "Editar", "Cancelar", "Excluir",
     ]);
   });
 
-  it("Editar (o penúltimo, como no Conta Azul): com 2 marcadas abre a edição em lote; com 1, o Editar dela por cima do detalhe", async () => {
+  it("Editar (antes do Cancelar e do Excluir): com 2 marcadas abre a edição em lote; com 1, o Editar dela por cima do detalhe", async () => {
     await tela();
     await marcar("[data-tabela-pagar]", ["cp1", "cp2"]);
     await clicar($("[data-acoes-lote]"));

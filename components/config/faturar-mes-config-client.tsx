@@ -57,7 +57,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
 
   return (
     <div className="space-y-5" data-config-faturar-mes>
-      {!podeEditar && <SomenteLeitura permissao="Financeiro › Medições" />}
+      {!podeEditar && <SomenteLeitura permissao="Financeiro › Faturamento de contratos" />}
 
       <section className="card p-4 space-y-3" data-secao="corte">
         <h3 className="font-semibold text-ink">Dia de corte</h3>
@@ -88,7 +88,7 @@ export function FaturarMesConfigClient({ inicial, ligadoPor, responsavelSemAcess
         {cfg.auto && inicial.auto && ligadoPor && <p className="text-sm text-ink-muted" data-ligado-por>As faturas saem em nome de {ligadoPor}.</p>}
         {cfg.auto && inicial.auto && responsavelSemAcesso && !assumiu && (
           <p className="text-sm text-atrasado" data-responsavel-sem-acesso>
-            {responsavelSemAcesso} não pode mais responder pela geração (inativo ou sem Financeiro › Medições) e as faturas não saem.
+            {responsavelSemAcesso} não pode mais responder pela geração (inativo ou sem Financeiro › Faturamento de contratos) e as faturas não saem.
             {podeEditar ? " Salve para elas saírem em seu nome." : ""}
           </p>
         )}

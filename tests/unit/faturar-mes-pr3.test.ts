@@ -42,9 +42,9 @@ describe("endereços antigos de medições", () => {
 });
 
 describe("rótulos", () => {
-  it("na gestão é Fatura; o boletim impresso continua Medição", () => {
+  it("na gestão é Fatura; no documento impresso também", () => {
     expect(rotuloMedicao({ numero: "MED-31" })).toBe("Fatura 31");
-    expect(rotuloDocumentoMedicao({ numero: "MED-31" })).toBe("Medição MED-31");
+    expect(rotuloDocumentoMedicao({ numero: "MED-31" })).toBe("Fatura 31");
     expect(ROTULO_ORIGEM_FILTRO.MEDICAO).toBe("Fatura");
     const lista = ler("app/(dashboard)/financeiro/faturas/page.tsx");
     expect(lista).toContain('{ title: "Faturas" }');

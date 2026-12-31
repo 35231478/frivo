@@ -253,7 +253,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
           {faltaIbsCbs.length > 0 && (
             <p className="text-xs text-atencao-texto flex items-start gap-1.5" data-pendencias-ibscbs>
               <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />
-              <span>Falta para a NFS-e de 2027: {faltaIbsCbs.join("; ")}. A emissão de hoje não muda.</span>
+              <span>Falta para a NFS-e de 2027: {faltaIbsCbs.join("; ")}.</span>
             </p>
           )}
         </FormSection>

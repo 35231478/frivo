@@ -151,8 +151,12 @@ export const INCLUDE_PEDIDO = {
       pedidoItem: { select: { descricao: true, unidade: true } },
     },
   },
+  // Trava do tipo de movimento: a conta lançada para esta compra
+  contasPagar: { where: { status: { not: "CANCELADO" } }, orderBy: { numero: "asc" }, select: { numero: true } },
   // Decisão D20: NF ligada ao pedido pelo cabeçalho (além dos vínculos por item) também impede "Concluir sem NF"
-  _count: { select: { notasCompra: true } },
+  // (a que só documenta a compra já lançada não conta: a mercadoria e as contas são do recebimento sem NF)
+  _count: { select: { notasCompra: { where: { lancadaPelaCompra: false } } } },
+  notasCompra: { where: { lancadaPelaCompra: true }, orderBy: { dataEmissao: "asc" }, select: { id: true, numero: true, serie: true, emitenteNome: true, dataEmissao: true, lancadaPelaCompra: true } },
 } satisfies Prisma.PedidoCompraInternoInclude;
 
 export type PedidoCompleto = Prisma.PedidoCompraInternoGetPayload<{ include: typeof INCLUDE_PEDIDO }>;
@@ -214,11 +218,27 @@ export function recebimentoUnico(p: Pick<PedidoCompleto, "recebimentos">) {
 export const entrouPelaNota = (p: Pick<PedidoCompleto, "status" | "vinculos" | "_count">) => !pedidoEditavel(p.status) && p.status !== "CANCELADO" && pedidoTemNf(p);
 
 /**
+ * O TIPO DE MOVIMENTO troca a qualquer hora, até o que a compra fez valer no estoque ou no financeiro (linha 636): depois
+ * disso, volta-se atrás desfazendo o que entrou, e não trocando o nome. Null = troca. Uma regra só para a tela e a rota.
+ */
+export function travaDoMovimento(p: PedidoCompleto): string | null {
+  // A nota só se liga depois de lançada: com ela, a mercadoria e a conta já entraram
+  if (pedidoTemNf(p)) return "A nota desta compra já foi lançada: o tipo não muda. Desvincule a nota ou use Excluir.";
+  const produto = new Set(p.itens.filter((i) => i.produtoId).map((i) => i.id));
+  if (p.recebimentos.some((r) => r.itens.some((i) => produto.has(i.pedidoItemId) && Number(i.quantidade) - Number(i.quantidadeDevolvida) > 1e-6))) return "Mercadoria já recebida: o tipo não muda. Para voltar atrás, use Devolver ou Excluir.";
+  const conta = p.recebimentos.flatMap((r) => r.contasPagar).find((c) => c.status !== "CANCELADO") ?? p.contasPagar[0];
+  return conta ? `Conta a pagar ${conta.numero} já lançada: o tipo não muda. Cancele a conta antes ou use Excluir.` : null;
+}
+
+/** Cancelada ou concluída sem NF, e nada valendo: a edição abre só para trocar o tipo */
+export const soTrocaOTipo = (p: PedidoCompleto) => !pedidoEditavel(p.status) && !temRecebimentoValendo(p) && !travaDoMovimento(p);
+
+/**
  * Por que a compra não abre na edição (null = abre). A recebida sem NF de uma vez só abre: ao salvar, sai e entra de novo.
  * A que entrou pela nota também abre, com o que veio da nota travado.
  */
 export function impedimentoAlterar(p: PedidoCompleto): string | null {
-  if (pedidoEditavel(p.status)) return null;
+  if (pedidoEditavel(p.status) || soTrocaOTipo(p)) return null;
   if (p.status === "CANCELADO") return "Pedido cancelado. Reabra para editar.";
   if (entrouPelaNota(p)) return null;
   if (!p.recebimentos.length) return "Pedido concluído sem NF. Reabra para editar.";
@@ -236,7 +256,7 @@ export function compraDoPedido(p: PedidoCompleto, u: UsuarioPedido, acesso: Pedi
   const itens = p.itens.map((i) => ({ quantidade: Number(i.quantidade), valorEstimado: precoDaCompra(p, i) }));
   const { itens: totalItens, total } = totaisDaCompra(itens, custos);
   const contas = rec?.contasPagar.filter((c) => c.status !== "CANCELADO") ?? [];
-  const naoAlterar = impedimentoAlterar(p);
+  const naoAlterar = impedimentoAlterar(p), soTipo = soTrocaOTipo(p);
   const recebidos = itensRecebidos(p), levados = custosLevados(recebimentosParaCustos(p.recebimentos)), combinado = custosDe(p);
   return {
     tipoCompra: p.tipoCompra as TipoCompra, movimento: movimentoDoPedido(p),
@@ -248,7 +268,8 @@ export function compraDoPedido(p: PedidoCompleto, u: UsuarioPedido, acesso: Pedi
     faltaCustos: custosQueFaltam(combinado, levados),
     previstas: pedidoEditavel(p.status) && p.gerarFinanceiro ? parcelasQueFaltam({ itens: recebidos, custos: combinado, levados, parcelas: p.parcelas, prazo: null }) : [],
     recebidaEm: rec ? { data: chaveDiaBR(rec.data), hora: horaBR(rec.data) } : null,
-    podeAlterar: podeEditarPedido(u, acesso) && !naoAlterar && (pedidoEditavel(p.status) || podeVincularNf(u)), naoAlterar, pelaNota: entrouPelaNota(p),
+    podeAlterar: podeEditarPedido(u, acesso) && !naoAlterar && (pedidoEditavel(p.status) || soTipo || podeVincularNf(u)), naoAlterar, pelaNota: entrouPelaNota(p),
+    travaMovimento: travaDoMovimento(p), soTipo,
     anexos: p.anexos.map((a) => ({ ...a, criadoEm: a.criadoEm.toISOString() })),
   };
 }
@@ -274,6 +295,10 @@ function telaCompleta(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso)
     n.automatico = n.automatico && v.automatico;
     n.itens.push({ descricao: v.pedidoItem.descricao, quantidade: Number(v.quantidade), unidade: v.pedidoItem.unidade });
     notas.set(v.nota.id, n);
+  }
+  // A nota vinculada depois de lançar: só documenta, sem itens ligados
+  for (const n of p.notasCompra) {
+    if (n.lancadaPelaCompra) notas.set(n.id, { notaId: n.id, numero: `${n.numero}/${n.serie}`, emitente: n.emitenteNome, dataEmissao: n.dataEmissao.toISOString(), automatico: false, itens: [], soDocumenta: true });
   }
   return {
     id: p.id, versao: p.atualizadoEm.toISOString(), numero: p.numero, status: p.status as StatusPedido, statusEm: p.statusEm.toISOString(), criadoEm: p.criadoEm.toISOString(),
@@ -310,6 +335,7 @@ function telaCompleta(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso)
     podeEditar: podeEditarPedido(u, acesso) && pedidoEditavel(p.status),
     podeEnviar: podeEnviarPedido(u, p),
     podeDesvincular: podeVincularNf(u),
+    podeVincularNaLancada: podeVincularNf(u) && !notas.size && !!p.fornecedorId && !pedidoTemNf(p) && ["CONCLUIDO", "ENTREGUE"].includes(p.status) && temRecebimentoValendo(p),
     podeReabrir: podeEditarPedido(u, acesso) && !pedidoEditavel(p.status),
     naoReabrir: impedimentoReabrir({ status: p.status, temNf: pedidoTemNf(p), recebida: temRecebimentoValendo(p) }),
     podeExcluir: podeEditarPedido(u, acesso) && (podeVincularNf(u) || !temRecebimentoValendo(p)),

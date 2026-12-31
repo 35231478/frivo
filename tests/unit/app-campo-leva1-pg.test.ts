@@ -522,7 +522,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
       await prisma.medicaoItem.create({ data: { medicaoId: med.id, ordemServicoId: "osA", descricao: "OS-0001", quantidade: 1, valorUnitario: 1, valorTotal: 1 } });
       const antes = await saldo("pCap");
       const r = await chamar("ordens/[id]/materiais-campo/[linhaId]", "PATCH", { id: "osA", linhaId: l.id }, { quantidade: 9 });
-      expect(r).toMatchObject({ status: 409, json: { erro: "OS já está numa medição: o material usado não pode mais ser alterado." } });
+      expect(r).toMatchObject({ status: 409, json: { erro: "OS já faturada: o material usado não pode mais ser alterado." } });
       expect((await chamar("ordens/[id]/materiais-campo/[linhaId]", "DELETE", { id: "osA", linhaId: l.id })).status).toBe(409);
       expect(await saldo("pCap")).toBe(antes);
       await prisma.medicao.update({ where: { id: med.id }, data: { status: "CANCELADA" } });

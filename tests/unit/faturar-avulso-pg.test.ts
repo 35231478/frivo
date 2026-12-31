@@ -325,7 +325,7 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
 
     const contrato = await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c1", numero: `CT-${seq()}`, tipo: "MANUTENCAO_PREVENTIVA", valorMensal: 1000, dataInicio: new Date() } });
     const osC = await novaOs({ contratoId: contrato.id });
-    expect(await faturarOs(osC.id)).toMatchObject({ status: 409, json: { erro: "OS de contrato: fature pela medição do contrato." } });
+    expect(await faturarOs(osC.id)).toMatchObject({ status: 409, json: { erro: "OS de contrato: fature pelo contrato." } });
     const osX = await prisma.ordemServico.create({ data: { empresaId: "e2", numero: `OS-2026-${seq()}`, clienteId: "cX", criadoPorId: "uB", status: "CONCLUIDA", origem: "MANUAL", descricao: "x" } });
     expect((await faturarOs(osX.id)).status).toBe(404);
   });

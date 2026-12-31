@@ -76,7 +76,7 @@ function novoId() {
 
 /** O que a tela explica no ⓘ, nos dois modos. */
 const AJUDA_NOVA = "O executado no mês vira um documento para o cliente aprovar. O desconto entra aqui; as retenções, depois, na ficha. OS e orçamento são faturados na própria venda.";
-const AJUDA_EDITAR = "Só a medição em rascunho pode ser editada. Para corrigir uma enviada, cancele e faça outra. O histórico fica.";
+const AJUDA_EDITAR = "Só a fatura em rascunho pode ser editada. Para corrigir uma enviada, cancele e faça outra. O histórico fica.";
 
 export function MedicaoForm({
   mode,
@@ -286,8 +286,8 @@ export function MedicaoForm({
                 options={contratos.map((c) => ({ value: c.id, label: c.numero }))} />
               {jaCobrada && (
                 <p className="mt-1 text-xs text-atencao-texto" data-competencia-ja-cobrada>
-                  {jaCobrada.tipo === "conta" ? "Este mês do contrato já foi cobrado na conta" : "Este mês do contrato já está na medição"}{" "}
-                  <a href={jaCobrada.tipo === "conta" ? hrefContaReceber(jaCobrada.id) : `/financeiro/faturas/${jaCobrada.id}`} className="font-semibold hover:underline">{jaCobrada.numero}</a>.
+                  {jaCobrada.tipo === "conta" ? "Este mês do contrato já foi cobrado na conta" : "Este mês do contrato já está na fatura"}{" "}
+                  <a href={jaCobrada.tipo === "conta" ? hrefContaReceber(jaCobrada.id) : `/financeiro/faturas/${jaCobrada.id}`} className="font-semibold hover:underline">{jaCobrada.tipo === "conta" ? jaCobrada.numero : numeroFatura(jaCobrada.numero)}</a>.
                   {" "}Para cobrar um serviço a mais neste mês, use o tipo Adicional.
                 </p>
               )}
@@ -304,7 +304,7 @@ export function MedicaoForm({
             </FormField>
           </FormGrid>
           <FormField label="Descrição">
-            <Textarea value={descricao ?? ""} onChange={(e) => setDescricao(e.target.value)} rows={2} placeholder="Ex.: Medição mensal do contrato de manutenção" />
+            <Textarea value={descricao ?? ""} onChange={(e) => setDescricao(e.target.value)} rows={2} placeholder="Ex.: Fatura mensal do contrato de manutenção" />
           </FormField>
           <FormField label="Observações internas">
             <Textarea value={observacao ?? ""} onChange={(e) => setObservacao(e.target.value)} rows={2} />

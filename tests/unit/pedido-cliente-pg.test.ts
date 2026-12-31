@@ -272,7 +272,7 @@ describe.skipIf(!URL_PG)("pedido do cliente (PostgreSQL real)", () => {
     expect(await prisma.medicao.findUnique({ where: { id: "mUni" } })).toMatchObject({ status: "PC_RECEBIDO", pcNumero: "OC-2026-889" });
     expect((await prisma.ordemServico.findUnique({ where: { id: "oUni" }, include: { pedidoCliente: true } })).pedidoCliente.numero).toBe("OC-2026-889");
     const { referenciaNota } = await import("@/lib/faturamento/fatura");
-    expect(referenciaNota((await prisma.medicao.findUnique({ where: { id: "mUni" } })))).toBe("Medição MED-UNI · Pedido do cliente nº OC-2026-889");
+    expect(referenciaNota((await prisma.medicao.findUnique({ where: { id: "mUni" } })))).toBe("Fatura nº UNI · Pedido do cliente nº OC-2026-889");
     expect(await aguardando()).toEqual([]);
     // a fatura de OS que já tem pedido: aprovada segue direto, com o número
     const m2 = await prisma.medicao.create({ data: { id: "mFat2", empresaId: "e1", clienteId: "cFat", numero: "MED-F2", tokenPublico: "tk-f2", status: "AGUARDANDO_APROVACAO", valorTotal: 500 } });

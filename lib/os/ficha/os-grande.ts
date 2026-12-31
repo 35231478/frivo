@@ -66,11 +66,14 @@ const quantos = (a: VisitaDaOs) => (a.status === "CANCELADA" ? 0 : a.equipamento
 /** A OS é grande: mais que LIMITE_LISTA equipamentos nas visitas (sem as canceladas) */
 export const ehOsGrande = (visitas: readonly VisitaDaOs[]) => visitas.reduce((s, a) => s + quantos(a), 0) > LIMITE_LISTA;
 
-/** "14 de 14 feitos" no cabeçalho da visita, pelo mesmo estado do chip de cada equipamento; null = sem equipamento */
-export function feitosDaVisita(linhas: readonly Pick<LinhaEquip, "estado">[]): { feitos: number; total: number; texto: string } | null {
+/**
+ * "14 de 14 feitos" no cabeçalho da visita; null = sem equipamento. O atendido que ficou em Atenção ou Parado conta como
+ * feito, como no app do colaborador ("Equipamentos registrados"): quem precisa de alguém está no "Precisa de você".
+ */
+export function feitosDaVisita(linhas: readonly (Pick<LinhaEquip, "estado"> & { atendido?: boolean })[]): { feitos: number; total: number; texto: string } | null {
   const total = linhas.length;
   if (!total) return null;
-  const feitos = linhas.filter((l) => l.estado === "feito").length;
+  const feitos = linhas.filter((l) => l.estado === "feito" || (l.atendido && (l.estado === "atencao" || l.estado === "parado"))).length;
   return { feitos, total, texto: `${feitos} de ${total} ${total === 1 ? "feito" : "feitos"}` };
 }
 

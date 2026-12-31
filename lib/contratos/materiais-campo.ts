@@ -116,6 +116,12 @@ export const totalDosMateriais = (materiais: { valorTotal: number }[]) =>
  * a prévia e envia (ou aprova). A pendência fica no painel do faturamento automático.
  */
 export const MSG_ROTINA_MATERIAIS = "A medição leva material de campo: confira os materiais na medição e envie (ou aprove) para a rotina seguir.";
+/**
+ * O texto acima fica gravado na execução e a rotina compara por ele (as pendências abertas dependem disso): não muda.
+ * Na tela, a pendência sai com o termo do glossário.
+ */
+export const textoDaPendencia = <T extends string | null | undefined>(erro: T): T | string =>
+  erro === MSG_ROTINA_MATERIAIS ? "A fatura leva material de campo: confira os materiais nela e envie (ou aprove) para a rotina seguir." : erro;
 
 export const MSG_FATURAR_MATERIAIS_SEM_MODO = "O contrato desta OS não cobra o material de campo à parte.";
 export const MSG_NADA_A_FATURAR_MATERIAIS = "Nada a faturar: não há material de campo conferido ainda não cobrado nesta OS.";
@@ -123,7 +129,7 @@ export const MSG_MATERIAIS_A_CONFERIR = "Há material de campo a conferir nesta 
 
 /** O aviso da OS de contrato, junto do material de campo: onde o material conferido vai ser cobrado */
 export function avisoDoModoNaOs(modo: ModoMateriaisCampo | null | undefined): string | null {
-  if (modo === "JUNTO_FATURA") return "Contrato com materiais junto na fatura do mês: o material conferido entra na próxima medição do contrato.";
+  if (modo === "JUNTO_FATURA") return "Contrato com materiais junto na fatura do mês: o material conferido entra na próxima fatura do contrato.";
   if (modo === "A_PARTE") return "Contrato com cobrança à parte: o material conferido é faturado aqui, numa fatura só dos materiais.";
   if (modo === "INCLUSO") return "Contrato com material incluso: o uso em campo não é cobrado.";
   return null;

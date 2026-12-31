@@ -29,3 +29,10 @@ export function rolagemMoveAncora(evento: Event, ancora: Node | null | undefined
   const alvo = evento.target;
   return !(alvo instanceof Node) || !ancora || alvo.contains(ancora);
 }
+
+/** Quanto o botão pode mexer sem o flutuante fechar: o arredondamento do navegador, não uma rolagem */
+const TOLERANCIA = 4;
+/** O botão está noutro lugar da tela, comparado com quando o flutuante abriu? */
+export function ancoraSaiuDoLugar(ao: Pick<Retangulo, "top" | "left">, agora: Pick<Retangulo, "top" | "left">): boolean {
+  return Math.abs(agora.top - ao.top) > TOLERANCIA || Math.abs(agora.left - ao.left) > TOLERANCIA;
+}

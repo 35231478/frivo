@@ -75,6 +75,7 @@ Pago e baixado, o Itaú está pronto. Só então emitir em lote ou escolher a co
 | "Não foi possível falar com o Itaú agora" | O banco está fora ou lento | Esperar alguns minutos e repetir o **Testar conexão** |
 | "O Itaú recusou o boleto (400): … campo: motivo" | Um dado do boleto está errado | Corrigir o campo que a mensagem diz e gerar de novo |
 | "Antes de emitir de novo, confira no Itaú se saiu o boleto de nosso número…" | O banco não respondeu: o boleto pode existir | Procurar o número no Itaú. Existe: cancelar lá. Não existe: gerar de novo |
+| "Já existe lá um aviso de um cadastro anterior" | O Itaú tem este endereço cadastrado, com um segredo que o Frivo não conhece | Pedir ao gerente para excluir o aviso e salvar de novo. Até lá, a conferência diária baixa |
 | "Os nossos números do Itaú acabaram" | A faixa da carteira terminou | Falar com o gerente |
 
 **Para voltar atrás a qualquer hora:** Itaú › **Desligar**. O que foi digitado fica salvo, e as cobranças seguem pelo

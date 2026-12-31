@@ -368,7 +368,7 @@ describe("Ações ▾ da linha, por situação", () => {
     expect(txt($("[data-linha-quadro=descontos] [data-recebido]"))).toBe("5,00");
     expect(txt($("[data-linha-quadro=multas] [data-recebido]"))).toBe("0,00");
     await clicar($("[data-acoes-linha=rc1]"));
-    expect(itensDoMenu().map(([id, t]) => [id, t])).toEqual([["acessar-cobranca", "Acessar cobrança"], ["estornar", "Estornar recebimento"], ["recibo", "Emitir recibo"]]);
+    expect(itensDoMenu().map(([id, t]) => [id, t])).toEqual([["acessar-cobranca", "Acessar cobrança"], ["estornar", "Estornar recebimento"], ["recibo", "Emitir recibo"], ["clonar-lancamento", "Clonar lançamento"]]);
     // O recebimento do boleto não se estorna à mão: apagado com o motivo
     expect($('[data-menu-acoes] [data-item="estornar"]')!.hasAttribute("data-desabilitado")).toBe(true);
     expect($('[data-menu-acoes] [data-item="estornar"]')!.getAttribute("title")).toBeTruthy();
@@ -430,7 +430,7 @@ describe("rodapé: Voltar | Editar ou Outras ações | a ação principal", () =
     expect(itensDoMenu().map(([id, t]) => [id, t])).toEqual([
       ["adicionar-anexos", "Adicionar anexos"], ["adicionar-observacao", "Adicionar observação"],
       ["visualizar-lancamento", "Visualizar lançamento"], ["editar-parcela", "Editar parcela"],
-      ["excluir-lancamento", "Excluir lançamento parcelado"],
+      ["clonar-lancamento", "Clonar lançamento"], ["excluir-lancamento", "Excluir lançamento parcelado"],
     ]);
     await clicar($('[data-menu-acoes] [data-item="adicionar-observacao"]'));
     expect($("[data-secao=observacoes] [data-alternar-secao]")!.getAttribute("aria-expanded")).toBe("true");

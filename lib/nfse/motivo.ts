@@ -19,9 +19,10 @@
  * cuida das notas (Financeiro › Fiscal) sempre abre; o somente leitura (contador) não recebe atalho nenhum.
  */
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
+import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import { ANCORA_IBSCBS_PADRAO, hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
-export type AreaMotivo = "emitente" | "iss" | "ibscbs" | "servico" | "tomador";
+export type AreaMotivo = "simples" | "emitente" | "iss" | "ibscbs" | "servico" | "tomador";
 export interface AtalhoMotivo { area: AreaMotivo; rotulo: string; href: string }
 /** O que está errado, em português, e o campo do cadastro onde se corrige */
 export interface ExplicacaoMotivo { area: AreaMotivo; campo: string | null; texto: string; rotulo: string }
@@ -30,7 +31,11 @@ export const HREF_DADOS_FISCAIS = "/financeiro/fiscal";
 /** Direto na gaveta de Serviços ("/configuracoes/servicos" só redireciona, e no meio do caminho a tela ficava em branco) */
 export const HREF_SERVICOS = hrefSecaoConfig("servicos");
 
+/** Os dois dados do Simples Nacional da NT 009 (nome no PlugNotas, no leiaute e nas mensagens das regras 319 e 455) */
+const DADOS_DO_SIMPLES = /regimeApuracaoIBSCBSSN|regApIBSCBSSN|codigoAtividadeSN|cAtvSN|c[oó]digo da atividade do simples|regime de apura[cç][aã]o tribut[aá]ria pelo simples nacional para ibs/i;
+
 const PALAVRAS: Record<AreaMotivo, RegExp> = {
+  simples: DADOS_DO_SIMPLES,
   emitente: /certificad|senha|token|prestador|emitente|inscri[cç][aã]o municipal|inscricaomunicipal|regime|configura[cç]|credenci|habilitad|login|autoriza[cç][aã]o da prefeitura/i,
   iss: /munic[ií]pio de incid|codigocidadeincidencia|cidade de incid|local da presta|iss devido no local/i,
   ibscbs: /\bibs|cbs\b|classtrib|indop|reforma tribut/i,
@@ -39,6 +44,7 @@ const PALAVRAS: Record<AreaMotivo, RegExp> = {
 };
 
 const ROTULO: Record<AreaMotivo, string> = {
+  simples: "Abrir dados do Simples Nacional",
   emitente: "Abrir dados fiscais",
   iss: "Abrir ISS por município",
   ibscbs: "Abrir IBS/CBS padrão",
@@ -121,6 +127,7 @@ const areasPorPalavra = (t: string) => (Object.keys(PALAVRAS) as AreaMotivo[]).f
 export function areasDoMotivo(motivo: string | null | undefined): AreaMotivo[] {
   const t = (motivo ?? "").trim();
   if (!t || falhaPassageira(t)) return [];
+  if (DADOS_DO_SIMPLES.test(t)) return ["simples"];
   const areas = areasPorPalavra(t);
   return areas.length ? areas : ["emitente"];
 }
@@ -137,6 +144,7 @@ export function atalhosDoMotivo(motivo: string | null | undefined, ctx: { client
   const daArea = (area: Exclude<AreaMotivo, "tomador">): AtalhoMotivo => ({
     area, rotulo: ROTULO[area],
     href: area === "iss" ? `${HREF_DADOS_FISCAIS}#${ANCORA_ISS_MUNICIPIOS}`
+      : area === "simples" ? `${HREF_DADOS_FISCAIS}#${ANCORA_IBSCBS}`
       : area === "ibscbs" ? `${HREF_DADOS_FISCAIS}#${ANCORA_IBSCBS_PADRAO}`
       : area === "servico" ? HREF_SERVICOS : HREF_DADOS_FISCAIS,
   });

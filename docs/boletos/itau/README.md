@@ -115,10 +115,11 @@ Instruções (`PATCH`, corpo como na coleção):
 
 ## Aviso de pagamento (webhook v3)
 
-O registro é um `POST .../notificacoes_boletos` com o corpo abaixo. `data` é um objeto, não uma lista:
+O registro é um `POST .../notificacoes_boletos` com o corpo abaixo. `data` é uma **lista** (PDF Webhook de Cobrança,
+30/12):
 
 ```json
-{"data":{
+{"data":[{
   "id_beneficiario": "...",
   "webhook_url": "...",
   "webhook_client_id": "...",
@@ -126,26 +127,42 @@ O registro é um `POST .../notificacoes_boletos` com o corpo abaixo. `data` é u
   "webhook_oauth_url": "...",
   "valor_minimo": 0.01,
   "tipos_notificacoes": ["BAIXA_EFETIVA", "BAIXA_OPERACIONAL"]
-}}
+}]}
 ```
+
+A coleção Postman mostra `data` como objeto. O PDF é mais novo e vale. Só se o banco recusar o formato (400 ou 422), o
+Frivo tenta uma vez como objeto.
+
+**Antes de cadastrar**, o Frivo consulta `GET .../notificacoes_boletos?id_beneficiario=&tipo_notificacao=`, uma vez por
+tipo. A resposta traz uma lista com `id_notificacao_boletos`, `webhook_url` e `tipo_notificacao`:
+- o endereço do Frivo já está lá: nada é cadastrado em dobro (falta um dos tipos, só ele é cadastrado);
+- a consulta falhou: nada é cadastrado, o motivo aparece no cartão, e a próxima gravação tenta de novo;
+- está lá, mas de um cadastro que o Frivo não conhece: a mensagem manda pedir a exclusão ao gerente.
 
 Os tipos de baixa:
 - a baixa operacional chega no processamento noturno;
 - a baixa efetiva chega na liquidação.
 
+A operacional pode vir antes da efetiva, ou as duas juntas: o mesmo boleto tem uma baixa só.
+
 Como o Itaú avisa:
 1. Chama `webhook_oauth_url` com `Authorization: Basic base64(client_id:client_secret)` e
    `grant_type=client_credentials`.
 2. Usa o token que recebeu e faz `POST` em `webhook_url` com
-   `{"boletos":[{ numeroNossoNumero, idBeneficiario, codigoCarteira, idBoleto, numeroLinhaDigitavel, valorPagoTotalCobranca, dataInclusaoPagamento, txid, pixCopiaECola, ... }]}`.
+   `{"boletos":[{ idBeneficiario, codigoCarteira, numeroNossoNumero, valorPagoTotalCobranca, dataInclusaoPagamento, dataCredito, chavePix, txid, endToEndId, ... }]}`.
+   Os valores vêm em texto (`"300.00"`) e `valorCreditado` pode vir nulo. O Frivo não usa o valor do aviso: usa o da
+   consulta.
 
 No Frivo:
-- **OAuth**: `POST /api/webhooks/itau/token`. O client_id é o id da integração; o segredo é gerado ao registrar e
-  gravado cifrado em `webhook_secret`. O token devolvido é assinado com esse segredo e vale 5 min.
+- **OAuth**: `POST /api/webhooks/itau/token`. O client_id é o id da integração; o segredo é um por integração,
+  gravado cifrado em `webhook_secret` antes do cadastro. O token devolvido é assinado com esse segredo e vale 5 min.
 - **Aviso**: `POST /api/webhooks/itau`. O aviso só dispara a conferência: o Frivo consulta o boleto no Itaú e só
   baixa o que o banco confirma. Um corpo forjado não baixa nada.
 - **Registro**: acontece ao ligar em Produção, e de novo ao trocar a credencial ou o beneficiário. Sem o aviso
   registrado, a conferência diária baixa os pagos.
+- **Pago pelo QR Pix**: o aviso do Pix é outro serviço do Itaú e pede um certificado do banco na nossa ponta. Ainda não
+  foi construído. O `txid` da emissão fica guardado em `contas_receber.boleto_txid`, e a conferência diária baixa o
+  boleto pago pelo QR. Boleto "Baixada" com pagamento registrado na consulta conta como pago, não como cancelado.
 
 ## O que a documentação recebida não traz (conferir no primeiro teste)
 

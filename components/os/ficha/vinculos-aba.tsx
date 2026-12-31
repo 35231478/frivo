@@ -1,5 +1,6 @@
 "use client";
 
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { semAcento } from "@/lib/listagem";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -72,7 +73,7 @@ export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onCo
     if (!r.ok) { toast(d?.erro ?? "Não foi possível vincular. Tente de novo.", "erro"); return; }
     setLigadas((l) => [...l, d.ligada]);
     setAdicionando(false);
-    toast(`OS ${outra.numero} vinculada.`);
+    toast(`${rotuloDaOs(outra.numero)} vinculada.`);
   }
 
   async function ligarOrcamento(o: OrcamentoLivre) {

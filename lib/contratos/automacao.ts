@@ -25,7 +25,7 @@ export function mudaAutomacao(novo: Chaves, atual: Chaves = {}) {
 export const podeAutomatizarFaturamento = (u: { permissoes?: unknown; role?: string | null }) =>
   pode(u.permissoes as Permissoes, "financeiro", "medicoes", (u.role ?? undefined) as never);
 
-export const ERRO_SEM_PERMISSAO_AUTOMACAO = "Ligar ou desligar o faturamento automático pede a permissão Financeiro › Medições.";
+export const ERRO_SEM_PERMISSAO_AUTOMACAO = "Ligar ou desligar o faturamento automático pede a permissão Financeiro › Faturamento de contratos.";
 export const ERRO_SEM_PERMISSAO_NFSE_AUTO = "Ligar ou desligar a emissão automática da NFS-e pede a permissão Financeiro › Fiscal.";
 export const ERRO_SEM_PERMISSAO_BOLETO_AUTO = "Ligar ou desligar o boleto automático pede a permissão Financeiro › Contas a receber.";
 
