@@ -6,6 +6,7 @@ import type { Permissoes } from "@/lib/permissoes";
 import {
   ErroIA, LIMITE_POR_HORA, MODELO_REGRA, perguntasNaUltimaHora, registrarUso, responderPergunta,
 } from "@/lib/ia/assistente";
+import { guardarAnotacoes, novasAnotacoes } from "@/lib/ia/memoria-uso";
 import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
 import { situacaoDoLimite } from "@/lib/ia/limite-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
@@ -75,7 +76,9 @@ export async function POST(req: NextRequest) {
 
   const inicio = Date.now();
   try {
+    ctx.anotacoes = novasAnotacoes();
     const resultado = await responderPergunta({ pergunta, historico, ctx });
+    await guardarAnotacoes(ctx);
     // sem inventar (Fase 7): o número que a resposta cita e as ferramentas não trouxeram fica no log do servidor
     if (resultado.semFonte?.length) console.warn("[frivo-ia] frase com número sem registro, retirada:", resultado.semFonte.join(", "));
     else if (resultado.corrigidos?.length) console.warn("[frivo-ia] número sem registro, corrigido:", resultado.corrigidos.join(", "));

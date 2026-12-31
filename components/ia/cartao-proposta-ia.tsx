@@ -10,6 +10,7 @@ import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import { mudancaDaLinha, SEM_DESFAZER } from "@/lib/ia/desfazer";
 import type { EdicaoOs, FormularioOs } from "@/lib/ia/abrir-os";
 import { montarEdicao, type FormularioFechar } from "@/lib/ia/fechar-os";
+import { AprendidosDoCartao, PerguntaDaMemoria } from "@/components/ia/memoria-no-cartao";
 import { abrirValido, feitoValido, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
 
 /**
@@ -239,6 +240,7 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
           {linhas.map((l) => <LinhaDoCartao key={l} linha={l} />)}
         </ul>
       )}
+      {!d && !!proposta.aprendidos?.length && <AprendidosDoCartao textos={proposta.aprendidos} />}
       {!!proposta.registros?.length && (
         <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-[1.375rem]" data-registros-proposta>
           {proposta.registros.map((r) => (
@@ -264,7 +266,8 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
             )}
           </p>
         </div>
-        <DesfazerDoCartao feito={d.feito} aoDesfazer={(desfeito) => aoMudar({ situacao: "feita", feito: { ...d.feito, desfazer: undefined, desfeito } })} />
+        <DesfazerDoCartao feito={d.feito} aoDesfazer={(desfeito) => aoMudar({ situacao: "feita", feito: { ...d.feito, desfazer: undefined, pergunta: undefined, desfeito } })} />
+        {d.feito.pergunta && <PerguntaDaMemoria pergunta={d.feito.pergunta} aoResponder={(resposta) => aoMudar({ situacao: "feita", feito: { ...d.feito, pergunta: { ...d.feito.pergunta!, resposta } } })} />}
         </>
       ) : d?.situacao === "cancelada" ? (
         <p className="mt-3 text-ink-muted" data-proposta-cancelada>Cancelado. Nada foi gravado.</p>

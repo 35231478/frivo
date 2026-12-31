@@ -23,6 +23,7 @@ import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import {
   clientesVisiveis, dataBR, diaBR, diaOuDataBR, ehTecnico, escopoAtividades, escopoOs, filtroNumero, foraDoApp, lista as listaIA, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
+import { novaMemoria } from "@/lib/ia/memoria-uso";
 import { acharClientesIA, acharTecnicosIA, nomeRepetido } from "@/lib/ia/nomes-server";
 import { comTecnico, paraQuemPergunta } from "@/lib/ia/privacidade-app-server";
 import { acharEquipamentosIA, rotuloEquipamento, lugarDoEquipamento } from "@/lib/ia/achar-equipamento-server";
@@ -258,7 +259,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         }
       }
       if (i.cliente) {
-        const achados = await acharClientesIA(i.cliente, ctx.empresaId, { visiveis: clientesVisiveis(ctx) });
+        const achados = await acharClientesIA(i.cliente, ctx.empresaId, { visiveis: clientesVisiveis(ctx), memoria: ctx.memoria });
         if (!achados.length) return { total: 0, mostrando: 0, os: [], mensagem: `Nenhum cliente com "${t(i.cliente, 80)}" nesta empresa.` };
         if (achados.length === 1) sp.clienteId = achados[0].id;
         else mais.push({ clienteId: { in: achados.map((c) => c.id) } });
@@ -373,7 +374,7 @@ export const FERRAMENTAS: Ferramenta[] = [
     exige: [["clientes", "visualizar"]],
     executar: async (i, ctx) => {
       // Fase 7: sem acento, com erro de digitação, CNPJ com ou sem pontos (lib/ia/nomes-server)
-      const achados = await acharClientesIA(i.termo, ctx.empresaId, { take: 5, visiveis: clientesVisiveis(ctx) });
+      const achados = await acharClientesIA(i.termo, ctx.empresaId, { take: 5, visiveis: clientesVisiveis(ctx), memoria: ctx.memoria });
       if (!achados.length) return { encontrados: 0, clientes: [], mensagem: `Nenhum cliente com "${t(i.termo, 80)}" nesta empresa.` };
       const lista = await prisma.cliente.findMany({
         where: { empresaId: ctx.empresaId, id: { in: achados.map((c) => c.id) } },
@@ -443,7 +444,7 @@ export const FERRAMENTAS: Ferramenta[] = [
       const where: any = { empresaId: ctx.empresaId };
       if (i.numero) where.numero = { contains: i.numero.trim().toUpperCase() };
       if (i.cliente) {
-        const achados = await acharClientesIA(i.cliente, ctx.empresaId, { visiveis: clientesVisiveis(ctx) });
+        const achados = await acharClientesIA(i.cliente, ctx.empresaId, { visiveis: clientesVisiveis(ctx), memoria: ctx.memoria });
         if (!achados.length) return { encontrados: 0, contratos: [], mensagem: `Nenhum cliente com "${t(i.cliente, 80)}" nesta empresa.` };
         where.clienteId = { in: achados.map((c) => c.id) };
       }
@@ -543,7 +544,7 @@ const semNulos = (entrada: unknown) =>
  * a IA pode "inventar" uma ferramenta que não recebeu) e valida a entrada antes de consultar.
  */
 export async function executarFerramenta(nome: string, entrada: unknown, sessao: ContextoIA): Promise<ResultadoFerramenta> {
-  const ctx = await comTecnico(sessao);
+  const ctx: ContextoIA = { ...(await comTecnico(sessao)), memoria: novaMemoria(nome) };
   const f = POR_NOME.get(nome);
   if (!f) return { ok: false, erro: `Ferramenta "${nome}" não existe.` };
   if (!podeUsar(f, ctx)) return { ok: false, erro: "O perfil deste usuário não tem permissão para esta informação." };
@@ -555,7 +556,12 @@ export async function executarFerramenta(nome: string, entrada: unknown, sessao:
       const repetido = await nomeRepetido(parsed.data as Record<string, unknown>, ctx.empresaId, clientesVisiveis(ctx));
       if (repetido) return { ok: true, dados: await paraQuemPergunta(repetido, ctx) };
     }
-    return { ok: true, dados: await paraQuemPergunta(await f.executar(parsed.data, ctx), ctx) };
+    const dados = await paraQuemPergunta(await f.executar(parsed.data, ctx), ctx);
+    // A consulta que usou um nome aprendido diz qual foi, e o chat conta o uso depois. O cartão conta ao confirmar
+    const usadas = nome.startsWith("preparar_") ? [] : ctx.memoria?.usadas ?? [];
+    if (!usadas.length) return { ok: true, dados };
+    ctx.anotacoes?.usos.push(...usadas.map((u) => u.id));
+    return { ok: true, dados: dados && typeof dados === "object" && !Array.isArray(dados) ? { ...dados, memoriaDaEmpresa: usadas.map((u) => u.texto) } : dados };
   } catch (e) {
     console.error(`[frivo-ia] ferramenta ${nome} falhou:`, e);
     return { ok: false, erro: "Não foi possível consultar esta informação agora. Tente de novo em instantes." };
