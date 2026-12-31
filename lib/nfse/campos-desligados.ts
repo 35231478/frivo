@@ -1,14 +1,12 @@
 /**
- * EDITOR DA NOTA (Frente F, item 3b): NBS e deduções da base do ISS, PREPARADOS E DESLIGADOS.
+ * EDITOR DA NOTA (Frente F, item 3b): deduções da base do ISS, PREPARADAS E DESLIGADAS.
  *
- * Nada disto vai ao PlugNotas nem à prefeitura: as duas chaves abaixo ficam em `false` até o contador da empresa validar
- * o que está no PR (código NBS de cada serviço, se a prefeitura de Goiânia/Padrão Nacional exige, e se há dedução de
- * fato — na versão nova do leiaute nacional, RTC009, o grupo de dedução saiu e o PlugNotas recusa a nota que o tem).
- * A emissão (emissao-server › emitirNotas) NÃO chama `aplicarCamposPreparados`: ligar é decisão e PR à parte.
+ * Nada disto vai ao PlugNotas nem à prefeitura: a chave abaixo fica em `false` até o contador da empresa validar se há
+ * dedução de fato (na versão nova do leiaute nacional, RTC009, o grupo de dedução saiu e o PlugNotas recusa a nota que o
+ * tem). A emissão (emissao-server › emitirNotas) NÃO chama `aplicarCamposPreparados`: ligar é decisão e PR à parte.
+ * A NBS, que também ficava aqui, tem regra e chave próprias: lib/nfse/nbs e lib/nfse/nbs-server.
  */
 
-/** NBS (Nomenclatura Brasileira de Serviços): desligado */
-export const NBS_LIGADO = false as const;
 /** Deduções da base de cálculo do ISS: desligadas */
 export const DEDUCOES_LIGADAS = false as const;
 
@@ -26,37 +24,23 @@ export const TIPOS_DEDUCAO = [
   { tipo: 99, rotulo: "Outras deduções" },
 ] as const;
 
-/** NBS: 9 dígitos (a tela aceita com pontos, ex.: 1.0101.11.00 → 101011100) */
-export function normalizarNbs(v: string | null | undefined): string | null {
-  const d = (v ?? "").replace(/\D/g, "");
-  return d.length === 9 ? d : null;
-}
-
-export interface CamposPreparados {
-  codigoNbs?: string | null;
-  deducao?: { tipo: number; valor: number } | null;
-}
-export interface ChavesCampos { nbs: boolean; deducoes: boolean }
+export interface CamposPreparados { deducao?: { tipo: number; valor: number } | null }
+export interface ChavesCampos { deducoes: boolean }
 
 type ServicoCorpo = { valor?: Record<string, unknown> } & Record<string, unknown>;
 
 /**
- * O que iria na nota com as chaves ligadas (para conferir com o contador). Com as chaves como estão (desligadas), devolve
- * o corpo igual, sem tocar em nada.
+ * O que iria na nota com a chave ligada (para conferir com o contador). Com a chave como está (desligada), devolve o corpo
+ * igual, sem tocar em nada.
  */
 export function aplicarCamposPreparados<T extends { servico: ServicoCorpo[] }>(
-  corpo: T, campos: CamposPreparados, chaves: ChavesCampos = { nbs: NBS_LIGADO, deducoes: DEDUCOES_LIGADAS },
+  corpo: T, campos: CamposPreparados, chaves: ChavesCampos = { deducoes: DEDUCOES_LIGADAS },
 ): T {
-  const nbs = chaves.nbs ? normalizarNbs(campos.codigoNbs) : null;
   const ded = chaves.deducoes && campos.deducao && campos.deducao.tipo !== 0 && campos.deducao.valor > 0 ? campos.deducao : null;
-  if (!nbs && !ded) return corpo;
-  const rotulo = ded ? TIPOS_DEDUCAO.find((t) => t.tipo === ded.tipo)?.rotulo ?? "Outras deduções" : "";
+  if (!ded) return corpo;
+  const rotulo = TIPOS_DEDUCAO.find((t) => t.tipo === ded.tipo)?.rotulo ?? "Outras deduções";
   return {
     ...corpo,
-    servico: corpo.servico.map((s) => ({
-      ...s,
-      ...(nbs ? { codigoNbs: nbs } : {}),
-      ...(ded ? { deducao: { tipo: ded.tipo, descricao: rotulo }, valor: { ...(s.valor ?? {}), deducoes: ded.valor } } : {}),
-    })),
+    servico: corpo.servico.map((s) => ({ ...s, deducao: { tipo: ded.tipo, descricao: rotulo }, valor: { ...(s.valor ?? {}), deducoes: ded.valor } })),
   };
 }

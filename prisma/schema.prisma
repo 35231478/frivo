@@ -597,6 +597,7 @@ model Empresa {
   folhaContracheques      FolhaContracheque[]
   folhaCodigosContador    FolhaCodigoContador[]
   issMunicipios           IssMunicipio[]
+  nbsItens                NbsItem[]
   servicoMunicipios       ServicoMunicipio[]
   veiculos                Veiculo[]
   equipes                 Equipe[]
@@ -3167,6 +3168,9 @@ model Servico {
   ibscbsClassTrib     String?  @map("ibscbs_class_trib") @db.VarChar(6)
   /// Indicador da operação (cIndOp, Anexo VII da NFS-e Nacional). Vazio = o padrão da empresa
   ibscbsIndOp         String?  @map("ibscbs_ind_op") @db.VarChar(6)
+  /// NBS deste serviço (9 dígitos, tabela oficial do Anexo B da NFS-e Nacional). Vazio = o padrão do item da LC 116
+  /// (NbsItem). SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
+  codigoNbs           String?  @map("codigo_nbs") @db.VarChar(9)
 
   ativo    Boolean  @default(true)
   criadoEm DateTime @default(now()) @map("criado_em")
@@ -10046,6 +10050,8 @@ model NotaFiscal {
   /// cIndOp. Vazio = a nota foi sem o grupo IBS/CBS (emitente fora do Padrão Nacional ou sem classificação)
   ibscbsClassTrib   String?   @map("ibscbs_class_trib") @db.VarChar(6)
   ibscbsIndOp       String?   @map("ibscbs_ind_op") @db.VarChar(6)
+  /// A NBS que foi na nota. Vazio = a nota foi sem ela. SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
+  codigoNbs         String?   @map("codigo_nbs") @db.VarChar(9)
   valorServicos     Decimal   @map("valor_servicos") @db.Decimal(12, 2)
   valorDesconto     Decimal   @default(0) @map("valor_desconto") @db.Decimal(12, 2)
   discriminacao     String
@@ -13370,6 +13376,26 @@ model IssMunicipio {
 
   @@unique([empresaId, chave])
   @@map("iss_municipios")
+}
+
+/// NBS padrão por item da lista de serviços (LC 116), por empresa: vale para todo serviço do item sem NBS própria. Só entra
+/// aqui o que uma pessoa confirmou (a correlação oficial é sugestão). Regras puras em lib/nfse/nbs.ts.
+/// SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
+model NbsItem {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  /// "14.01"
+  codigoLc116     String   @map("codigo_lc116") @db.VarChar(5)
+  /// 9 dígitos, sem pontos
+  codigoNbs       String   @map("codigo_nbs") @db.VarChar(9)
+  /// Quem confirmou e quando (o histórico completo fica na trilha)
+  confirmadoPorId String?  @map("confirmado_por_id")
+  confirmadoEm    DateTime @default(now()) @map("confirmado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, codigoLc116])
+  @@map("nbs_itens")
 }
 
 /// Impostos por cidade de prestação NO SERVIÇO (Frente F, item 7; prisma/sql/2027-06-30_servico_municipios.sql): a regra

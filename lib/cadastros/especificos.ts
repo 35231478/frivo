@@ -57,7 +57,12 @@ import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { feriadosNacionais } from "@/lib/dias-uteis";
 import { custosMedios } from "@/lib/estoque/custo";
 import { bancoDoCodigo } from "@/lib/financeiro/bancos";
+import { ERRO_FORA_DA_TABELA } from "@/lib/nfse/nbs";
+import { nbsNaTabela } from "@/lib/nfse/nbs-server";
 import { dadosDasContas } from "@/lib/financeiro/contas-bancarias-server";
+
+/** NBS que não está na tabela oficial (o registro já conferiu o formato; a tabela é grande e fica só no servidor) */
+const nbsInvalida = (v: unknown) => typeof v === "string" && !nbsNaTabela(v);
 
 /**
  * Regras ESPECÍFICAS de alguns cadastros padronizados (perfis de acesso, modelos de encargos,
@@ -830,6 +835,7 @@ const servicos: RegrasCadastro = {
     if (erroTabela) return falha(400, erroTabela, "tabelaExclusivaId");
     const erroCentro = await validarCentroCusto(d.centroCustoId, ator.empresaId);
     if (erroCentro) return falha(400, erroCentro, "centroCustoId");
+    if (nbsInvalida(d.codigoNbs)) return falha(400, ERRO_FORA_DA_TABELA, "codigoNbs");
     const n = normalizarCodigoServico(d.codigo);
     if (n.erro) return falha(400, n.erro, "codigo");
     if (n.codigo) { const dup = await servicoComCodigo(ator.empresaId, n.codigo); if (dup) return falha(409, msgCodigoServico(n.codigo, dup), "codigo"); }
@@ -859,6 +865,7 @@ const servicos: RegrasCadastro = {
     if (erroTabela) return falha(400, erroTabela, "tabelaExclusivaId");
     const erroCentro = await validarCentroCusto(data.centroCustoId, ator.empresaId, existente.centroCustoId as string | null);
     if (erroCentro) return falha(400, erroCentro, "centroCustoId");
+    if (nbsInvalida(data.codigoNbs)) return falha(400, ERRO_FORA_DA_TABELA, "codigoNbs");
     if ("codigo" in data) {
       const n = normalizarCodigoServico(data.codigo);
       if (n.erro) return falha(400, n.erro, "codigo");

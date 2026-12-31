@@ -152,7 +152,7 @@ describe("Cadastro de serviço: validação dos campos fiscais (tela, rota e pla
   const erro = (r: ReturnType<typeof criar>) => (r.success ? null : mensagemValidacao(r.error, def));
 
   it("seção própria, na ordem pedida, todos travados por Financeiro › Fiscal", () => {
-    expect(CAMPOS_NFSE_SERVICO.map((c) => c.key)).toEqual(["codigoLc116", "codigoMunicipal", "cnae", "nfseTributacao", "aliquotaISS", "issRetido", "issDevidoNoLocal", "ibscbsClassTrib", "ibscbsIndOp", "discriminacaoPadrao"]);
+    expect(CAMPOS_NFSE_SERVICO.map((c) => c.key)).toEqual(["codigoLc116", "codigoMunicipal", "cnae", "nfseTributacao", "aliquotaISS", "issRetido", "issDevidoNoLocal", "ibscbsClassTrib", "ibscbsIndOp", "codigoNbs", "discriminacaoPadrao"]);
     for (const c of CAMPOS_NFSE_SERVICO) {
       expect(c.grupo).toBe("Dados fiscais (NFS-e)");
       expect(c.permissao).toEqual(["financeiro", "fiscal"]);
@@ -176,7 +176,7 @@ describe("Cadastro de serviço: validação dos campos fiscais (tela, rota e pla
     expect(lc.descrever!("")).toBeNull();
     const cnae = CAMPOS_NFSE_SERVICO.find((c) => c.key === "cnae")!;
     expect(cnae.formatar!("4322302")).toBe("4322-3/02");
-    expect(CAMPOS_NFSE_SERVICO.filter((c) => c.formatar || c.descrever).map((c) => c.key)).toEqual(["codigoLc116", "cnae"]);
+    expect(CAMPOS_NFSE_SERVICO.filter((c) => c.formatar || c.descrever).map((c) => c.key)).toEqual(["codigoLc116", "cnae", "codigoNbs"]);
   });
   it("tributação: vazio = padrão (tributável), as demais opções na ordem da tabela; retido: Não primeiro", () => {
     const trib = def.campos.find((c) => c.key === "nfseTributacao")!;
