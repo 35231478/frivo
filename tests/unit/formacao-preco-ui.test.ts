@@ -114,6 +114,12 @@ describe("Formação de preço no serviço", () => {
     expect($("[data-custo-produto=p1]")).toBeNull();
     expect(txt($("[data-custo-produto=p2]"))).toContain("Produto alterado por outra pessoa.");
   });
+  it("impostos em zero: o preço sai e a conta avisa que ficaram fora", async () => {
+    empresa = { ...COMPLETA, config: { ...COMPLETA.config, impostosPct: 0 } };
+    await abrir();
+    expect(txt($("[data-conta-preco]"))).toContain("Não informados: fora do preço");
+    expect($("[data-conta-preco]")!.getAttribute("data-preco-sugerido")).toBe("434.29");
+  });
   it("custos carregando ou com erro nunca aparecem como sem custo", async () => {
     let soltar = () => {};
     segurar = new Promise((r) => { soltar = r; });

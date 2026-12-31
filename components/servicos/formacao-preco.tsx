@@ -102,7 +102,7 @@ function ContaDoPreco({ valores, mudar }: Pick<GrupoFormProps, "valores" | "muda
         <tbody className="divide-y divide-surface-linha">
           {r.linhas.map((l) => <Linha key={l.chave} chave={l.chave} rotulo={l.rotulo} conta={l.conta} valor={l.valor} />)}
           <Linha chave="CUSTO" rotulo="Custo" conta="" valor={r.custo} forte />
-          <Linha chave="IMPOSTOS" rotulo="Impostos" conta={`${pct(empresa.config.impostosPct)} do preço`} valor={r.impostos} />
+          <Linha chave="IMPOSTOS" rotulo="Impostos" conta={empresa.config.impostosPct > 0 ? `${pct(empresa.config.impostosPct)} do preço` : "Não informados: fora do preço"} valor={r.impostos} />
           <Linha chave="MARGEM" rotulo="Margem" conta={empresa.config.margemPct > 0 ? `${pct(empresa.config.margemPct)} do preço` : "Falta a margem padrão"} valor={r.margem} />
         </tbody>
       </table>

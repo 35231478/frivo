@@ -18,6 +18,7 @@ preço sugerido = custo ÷ (1 − margem − impostos)
 
 - Falta um custo: o preço fica em branco, com a lista do que falta. Nenhum valor de mercado entra.
 - Margem zero conta como não informada. Zero em custo por visita é resposta: a empresa não tem esse custo.
+- Impostos em zero não travam o preço (há empresa sem imposto sobre a venda): a conta avisa que ficaram fora.
 - O Valor de venda só muda com Usar preço sugerido e Salvar.
 - Peça cobrada à parte fica fora da conta.
 - Visitas em branco = 1. Quatro unidades por visita = 0,25. Zero tira o deslocamento.
