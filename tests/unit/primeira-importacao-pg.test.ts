@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
-import { gerarXlsx } from "@/lib/folha/planilha";
+import { gerarXlsx, lerPlanilha } from "@/lib/folha/planilha";
 import { criptografar } from "@/lib/crypto";
 import { baseContaAzul, DIA_DA_MUDANCA, planilhaCategorias, planilhaCentros, planilhaContas, planilhaPessoas, relatorioContaAzul, somaDaPlanilha, type Celulas, type Lancamento } from "./apoio/base-conta-azul";
 
@@ -103,8 +103,13 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
       expect(erradas.length).toBe(p.filter((l) => l[2] === "Tarifa de transferência").length / 2);
       for (const l of erradas) expect(l.erros[0]).toMatch(/^Igual à linha \d+\. Se são duas contas, escreva um código de referência diferente em cada uma/);
       if (erradas.length) { expect((await lancar(p, "confirmar")).status).toBeGreaterThanOrEqual(400); expect(await contagem()).toEqual([0, 0]); }
-      const certa = p.map((l) => [...l]);
-      for (const l of erradas) certa[l.linha - 1][9] = `T${l.linha}`;
+      // Corrigida na "Planilha com os erros" que o Frivo devolve: traz todas as linhas e todas as colunas que ele lê
+      const { POST } = await import("@/app/api/importacao/lancamentos/erros/route");
+      const xls = await POST(new NextRequest("http://localhost/api/importacao/lancamentos/erros", { method: "POST", body: JSON.stringify({ erros: r.json.linhas }) }));
+      const certa = lerPlanilha(Buffer.from(await xls.arrayBuffer()), "erros.xlsx").map((l) => l.map((c) => (c ?? "") as string | number));
+      const codigo = certa[0].indexOf("codigo_de_referencia"), motivo = certa[0].length - 1;
+      expect(certa).toHaveLength(p.length);
+      for (const [i, l] of certa.entries()) if (i && l[motivo]) l[codigo] = `T${i}`;
       corrigidas.push(certa);
       previas.push(await lancar(certa));
     }

@@ -16,7 +16,7 @@ vencidos, em aberto e cancelados. O ensaio é o teste `primeira-importacao-pg`, 
 | Totais da prévia contra a planilha | iguais, em quantidade e em centavos, nos dois lados |
 | Conferência da mudança | a receber, a pagar e vencidos iguais à planilha |
 | Linha com erro | a planilha inteira espera; nada entra pela metade |
-| Corrigida | entra inteira |
+| Corrigida na "Planilha com os erros" | entra inteira, com os mesmos totais |
 | Enviar de novo, a original e a corrigida | nenhuma conta criada |
 | Saldo das contas bancárias | igual antes e depois de importar as contas pagas |
 | E-mail ao cliente | nenhum na importação; a régua não cobra conta paga |
@@ -52,7 +52,7 @@ vencidos, em aberto e cancelados. O ensaio é o teste `primeira-importacao-pg`, 
 - **Correção:** é erro na linha. A paga em parte, sem a coluna do que falta, entra com aviso.
 
 ### P-7. Conta paga antiga mudava o saldo da conta sem saldo inicial
-- **Reproduzir:** contas pagas ligadas à conta "Caixa", que nasce sem data de saldo.
+- **Reproduzir:** contas pagas ligadas a uma conta cadastrada sem a data do saldo.
 - **Correção:** a conferência avisa antes de importar. Informar o saldo e a data, antes ou depois, acerta o saldo.
 
 ## Tempo
