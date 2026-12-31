@@ -11,7 +11,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { round2 } from "@/lib/arredondar";
 import { chaveDiaBR, chaveDiaCivil, partesBR } from "@/lib/fuso";
-import { formatarMoeda } from "@/lib/utils";
+import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { bancoDeEmissao, bancosLigados } from "@/lib/bancos";
 import { emailConfigAtiva, getEmailsCobranca, montarDestinatarios } from "@/lib/email";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -26,7 +26,7 @@ import { itensFaturaveisDaOs } from "@/lib/faturamento-os";
 import { motivoNaoFaturarOs, numeroFatura, vencimentoAvulso } from "@/lib/faturamento/fatura";
 import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 import { classificacaoSugerida } from "@/lib/faturamento/classificacao-server";
-import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { rotuloParcelamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { ErroRefEmpresa } from "@/lib/ref-empresa";
@@ -50,6 +50,8 @@ import { noTermoDaTela } from "@/lib/ia/termos-da-tela";
 import { acharCliente, nivelBloqueia, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { prepararBoleto, prepararNota } from "@/lib/ia/ferramentas-cobranca";
 import { normalizarFala } from "@/lib/ia/entender";
+import { condicaoDaFala } from "@/lib/ia/condicao-da-fala";
+import { falaPede } from "@/lib/ia/falhas";
 
 /** Decisão do roteiro: pelo cartão, a NFS-e só sai no ambiente de testes do emissor */
 export const NOTA_SO_EM_TESTE = true;
@@ -263,6 +265,11 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
   });
   const abrirCliente = { rotulo: "Abrir o cliente", href: `/clientes/${d.clienteId}` };
   const pedidos = new Set<PassoFechar>(["concluir", ...(i.materiais?.length ? ["materiais" as const] : []), ...(i.passos ?? [])]);
+  // Dito nas palavras da pessoa: "em 3x no Pix", "boleto para 30 dias", "entrada e mais duas". O resto fica no padrão
+  const dito = condicaoDaFala(ctx.falas ?? [], hoje, (x) => falaPede("preparar_fechamento_os", x));
+  const vencimentoDito = dito.vencimento ?? i.vencimento;
+  // Quem diz o parcelamento ou o prazo pede a fatura
+  if (dito.parcelas || dito.vencimento) pedidos.add("faturar");
   const concluida = os.status === "CONCLUIDA";
   const nivel = async (tipo: "faturar_os" | "gerar_boleto" | "emitir_nota") => { const n = await nivelBloqueia(ctx, tipo); return n && "erro" in n ? n.erro : null; };
 
@@ -323,9 +330,9 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
   let valorBase = 0, vencimento = "", aprovaConferencia = false;
   let cobranca: DadosDaCobranca | null = null;
   if (existente) {
-    passos.faturar = verFatura || pedidos.has("faturar") || dependeDaFatura ? feito([`Fatura ${numeroFatura(existente.numero)}`]) : undefined;
+    passos.faturar = verFatura || pedidos.has("faturar") || dependeDaFatura ? feito([`Fatura ${numeroFatura(existente.numero)}`, ...(dito.parcelas || dito.forma ? ["Parcelamento e forma de pagamento mudam na tela da fatura"] : [])]) : undefined;
   } else if (pedidos.has("faturar") || dependeDaFatura || uso.has("faturar")) {
-    const faltas: string[] = [], linhas: string[] = [];
+    const faltas: string[] = [], linhas: string[] = [], avisos: string[] = [];
     let resolver: PassoDoFechamento["resolver"] = abrirOs;
     const bloqueio = verFatura ? await nivel("faturar_os") : SEM_PERMISSAO;
     if (bloqueio) { faltas.push(bloqueio); resolver = undefined; }
@@ -353,11 +360,14 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
         cobranca = await classificacaoSugerida(empresaId, os.id, { soProdutos, hoje });
         // "Manda o boleto": a forma foi dita
         if (pedidos.has("boleto")) cobranca.formaPagamento = "BOLETO";
-      }
+        if (dito.forma !== undefined) cobranca.formaPagamento = dito.forma;
+      } else if (dito.forma) avisos.push("A forma de pagamento dita depende da permissão de Contas a receber.");
+      avisos.push(...dito.avisos);
       const p = partesBR(agora);
-      vencimento = i.vencimento ?? chaveDiaCivil(vencimentoAvulso(d.cliente.diaFaturamento, { ano: p.ano, mes0: p.mes, dia: p.dia }));
+      vencimento = vencimentoDito ?? (dito.comecaHoje ? hoje : undefined) ?? chaveDiaCivil(vencimentoAvulso(d.cliente.diaFaturamento, { ano: p.ano, mes0: p.mes, dia: p.dia }));
     }
     passos.faturar = faltas.length ? falta(faltas, resolver, linhas, ["concluir"]) : pronto(linhas, ["concluir"]);
+    if (avisos.length) passos.faturar.avisos = avisos;
   }
 
   /* boleto e nota: a cobrança da fatura só libera com a nota (a regra da tela da fatura), então o boleto espera por ela */
@@ -374,7 +384,7 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
       const linhas: string[] = [], faltas: string[] = [];
       for (const c of semBoleto) {
         if (c.status === "PREVISTO") { faltas.push(ESPERA_A_NOTA); continue; }
-        const r = await prepararBoleto({ conta: c.numero, enviar: enviarBoleto, ...(i.vencimento && semBoleto.length === 1 && { vencimento: i.vencimento }) }, ctx);
+        const r = await prepararBoleto({ conta: c.numero, enviar: enviarBoleto, ...(vencimentoDito && semBoleto.length === 1 && { vencimento: vencimentoDito }) }, ctx);
         if ("proposta" in r) linhas.push(r.proposta.linhas.filter((x) => !x.startsWith("Banco")).join(". "), ...r.proposta.avisos);
         else faltas.push("erro" in r ? r.erro : "faltando" in r ? `Falta ${r.faltando}.` : `Confira a ${c.numero} na tela.`);
       }
@@ -453,17 +463,19 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
       ...(tipo && { tipo }), ...(d.descricao.trim() && { descricao: t(d.descricao, 300) ?? "" }),
     },
     passos: lista, materiais: m.linhas,
-    valorBase: temFatura ? valorBase : null, vencimento: temFatura ? vencimento : "", parcelas: 1, cobranca: temFatura ? cobranca : null, contatos,
+    valorBase: temFatura ? valorBase : null, vencimento: temFatura ? vencimento : "", parcelas: temFatura ? dito.parcelas ?? 1 : 1, cobranca: temFatura ? cobranca : null, contatos,
   });
   const dados: DadosFechamento = {
     ordemServicoId: os.id, numero: os.numero, passos: Object.fromEntries(lista.filter((p) => p.situacao === "pronto").map((p) => [p.passo, p.precisa.filter((x) => passos[x]?.situacao !== "feito")])),
     visitas: abertas.map((a) => a.id), materiais: m.selados, valorBase, medicaoId: existente?.id ?? null, aprovaConferencia,
-    contas: semBoleto.map((c) => ({ numero: c.numero, saldo: saldoDaConta(c) })), vencimentoBoleto: semBoleto.length === 1 ? i.vencimento ?? null : null, enviarBoleto,
+    contas: semBoleto.map((c) => ({ numero: c.numero, saldo: saldoDaConta(c) })), vencimentoBoleto: semBoleto.length === 1 ? vencimentoDito ?? null : null, enviarBoleto,
     relatorioAutomatico: automatico && !concluida && porEmail.length > 0, contatos: contatos.map((c) => c.id),
   };
+  // O modelo conta o que ficou no cartão, e não o que ele supôs da frase
+  const condicao = temFatura ? `, ${rotuloParcelamento(fechamento.parcelas > 1 ? fechamento.parcelas : "AVISTA").toLowerCase()}${fechamento.cobranca?.formaPagamento ? `, ${LABELS_FORMA_PAGAMENTO[fechamento.cobranca.formaPagamento]}` : ""}, vence ${diaBR(vencimento)}` : "";
   const r = selar(ctx, "fechar_os", dados as unknown as Record<string, unknown>, concluida ? `Passos da ${os.numero}` : `Concluir a ${os.numero}`, [
     linhaDaOs(os),
-    ...fechamento.passos.map((p) => `${TITULO_PASSO[p.passo]}: ${p.situacao === "feito" ? "já feito" : p.falta.length ? `falta ${p.falta.length === 1 ? "1 item" : `${p.falta.length} itens`}` : p.marcado ? "marcado" : "desmarcado"}`),
+    ...fechamento.passos.map((p) => `${TITULO_PASSO[p.passo]}: ${p.situacao === "feito" ? "já feito" : p.falta.length ? `falta ${p.falta.length === 1 ? "1 item" : `${p.falta.length} itens`}` : p.marcado ? "marcado" : "desmarcado"}${p.passo === "faturar" ? condicao : ""}`),
   ], [], registroDaOs(os));
   return "proposta" in r ? { proposta: { ...r.proposta, fechamento } } : r;
 }

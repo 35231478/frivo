@@ -77,6 +77,12 @@ function Passo({ p, f, hoje, onChange, travado, aoAbrir }: {
       </div>
       <div className="-mt-1 space-y-1 pb-1.5 pl-[1.625rem] empty:hidden">
         {p.linhas.map((l) => <p key={l} className="break-words text-ink-muted">{l}</p>)}
+        {p.avisos?.map((x) => (
+          <p key={x} className="flex items-start gap-1.5 text-atencao-texto" data-aviso-passo>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{x}</span>
+          </p>
+        ))}
         {p.passo === "materiais" && !feito && f.materiais.length > 0 && <Materiais f={f} onChange={onChange} travado={travado || !p.marcado} />}
         {cobra && <CobrancaFecharOs f={f} onChange={onChange} travado={travado} />}
         {p.passo === "relatorio" && !feito && f.contatos.map((c) => (

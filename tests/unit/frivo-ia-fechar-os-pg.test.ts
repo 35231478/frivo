@@ -467,6 +467,58 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     expect(passo(depois.f, "boleto")).toMatchObject({ situacao: "falta", falta: [ESPERA] });
   });
 
+  /** Pelo chat: a condição sai das palavras da pessoa; o modelo só manda a OS e os passos */
+  async function falar(pergunta: string, entrada: Record<string, unknown>, antes: string[] = []) {
+    const { responderPergunta } = await import("@/lib/ia/assistente");
+    const { cliente, pedidos } = modeloSimulado([{ ferramenta: "preparar_fechamento_os", entrada }]);
+    const r = await responderPergunta({ pergunta, ctx: await contexto(), cliente, historico: antes.flatMap((texto) => [{ papel: "usuario" as const, texto }, { papel: "assistente" as const, texto: "Qual delas? Parcelo em 9x no cheque." }]) });
+    const [p] = r.propostas!;
+    return { token: p.token, f: p.fechamento!, linhas: p.linhas, paraOModelo: JSON.stringify(pedidos) };
+  }
+
+  it("dito na frase: entrada e mais duas no Pix preenche o cartão e, confirmado, grava as 3 parcelas", async () => {
+    await os({ id: "os-1" });
+    const antes = await foto();
+    const { token, f, linhas, paraOModelo } = await falar("fecha a os 1 e fatura com entrada e mais duas no pix", { os: "1", passos: ["faturar"] });
+    expect(await foto()).toBe(antes);
+    expect([f.parcelas, f.vencimento, f.cobranca]).toEqual([3, HOJE, { dataCompetencia: HOJE, categoriaId: "k-serv", formaPagamento: "PIX", contaBancariaId: "b1" }]);
+    // O modelo conta o que ficou no cartão
+    expect(linhas).toContain("Faturar: marcado, 3x, PIX, vence 15/12/2026");
+    expect(paraOModelo).toContain("Faturar: marcado, 3x, PIX, vence 15/12/2026");
+    const r = await confirmar(token, escolhas(f));
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect((await contasDe("os-1")).filter((c: any) => c.status !== "PARCELADO").map((c: any) => [Number(c.valor), dia(c.dataVencimento), c.formaPagamento])).toEqual([[116.68, HOJE, "PIX"], [116.66, "2027-01-15", "PIX"], [116.66, "2027-02-15", "PIX"]]);
+  });
+
+  it("dito na frase: o prazo em dias vale sobre a data do modelo; o que não foi dito fica no padrão", async () => {
+    await os({ id: "os-1" });
+    const { f } = await falar("fecha a os 1 e manda o boleto para 20 dias", { os: "1", passos: ["boleto"], vencimento: "2027-03-03" });
+    expect([f.parcelas, f.vencimento, f.cobranca?.formaPagamento, f.cobranca?.categoriaId]).toEqual([1, "2027-01-04", "BOLETO", "k-serv"]);
+    const padrao = await falar("fecha a os 1 e fatura", { os: "1", passos: ["faturar"] });
+    expect([padrao.f.parcelas, padrao.f.vencimento, padrao.f.cobranca?.formaPagamento]).toEqual([1, "2027-01-14", null]);
+  });
+
+  it("a condição dita antes da pergunta \"qual OS\" continua valendo; a de outro pedido e a do texto da IA, não", async () => {
+    await os({ id: "os-1" });
+    const { f } = await falar("OS-1", { os: "OS-1", passos: ["faturar"] }, ["fecha a os do santa clara em 3x no pix"]);
+    expect([f.parcelas, f.cobranca?.formaPagamento]).toEqual([3, "PIX"]);
+    const outra = await falar("fecha a os 1 e fatura", { os: "OS-1", passos: ["faturar"] }, ["fecha a os 7 em 3x no pix"]);
+    expect([outra.f.parcelas, outra.f.cobranca?.formaPagamento]).toEqual([1, null]);
+  });
+
+  it("dito de dois jeitos, ou sem Contas a receber: o cartão fica no padrão e diz por quê", async () => {
+    await os({ id: "os-1" });
+    const duas = await falar("fecha a os 1 e fatura em 2x ou 3x no pix ou boleto", { os: "1", passos: ["faturar"] });
+    expect([duas.f.parcelas, duas.f.cobranca?.formaPagamento]).toEqual([1, null]);
+    expect(passo(duas.f, "faturar")).toMatchObject({ marcado: true, avisos: ["A frase traz mais de um parcelamento. Escolha um.", "A frase traz mais de uma forma de pagamento. Escolha uma."] });
+    const p = permissoesTotais();
+    p.financeiro!.contasReceber = false;
+    sessao.atual = { user: { ...sessao.atual.user, role: "GESTOR", permissoes: p } };
+    const sem = await falar("fecha a os 1 em 3x no pix", { os: "1", passos: ["faturar"] });
+    expect([sem.f.parcelas, sem.f.cobranca]).toEqual([3, null]);
+    expect(passo(sem.f, "faturar")!.avisos).toEqual(["A forma de pagamento dita depende da permissão de Contas a receber."]);
+  });
+
   it("OS de orçamento: a cobrança abre com o que foi vendido, e o centro de custo dele continua", async () => {
     await prisma.centroCusto.create({ data: { id: "cc1", empresaId: "e1", nome: "Obras" } });
     await prisma.orcamento.create({ data: {
