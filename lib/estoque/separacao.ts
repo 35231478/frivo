@@ -272,12 +272,13 @@ export function textoPortaoConsumo(materiais: MaterialSeparavel[]): string | nul
 }
 
 /** Aviso (não trava) quando o saldo disponível não cobre o que vai ser separado agora. */
-export function avisoSaldoSeparacao(saldo: number, separarAgora: number, unidade: string): string | null {
+export function avisoSaldoSeparacao(saldo: number, separarAgora: number, unidade: string, emOutrosLocais = 0): string | null {
   if (!(separarAgora > 0) || saldo >= separarAgora) return null;
   const un = unidade ? ` ${unidade}` : "";
-  return saldo <= 0
+  const outros = emOutrosLocais > 0 ? ` Em outros locais: ${formatarQtd(emOutrosLocais)}${un}.` : "";
+  return (saldo <= 0
     ? `Sem saldo disponível (${formatarQtd(saldo)}${un}): faltam ${formatarQtd(arred(separarAgora - saldo))}${un}.`
-    : `Saldo disponível (${formatarQtd(saldo)}${un}) não cobre: faltam ${formatarQtd(arred(separarAgora - saldo))}${un}.`;
+    : `Saldo disponível (${formatarQtd(saldo)}${un}) não cobre: faltam ${formatarQtd(arred(separarAgora - saldo))}${un}.`) + outros;
 }
 
 /* ───────── Corpos dos POSTs ───────── */

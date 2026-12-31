@@ -28,11 +28,11 @@ const M = (id: string, produtoId: string, descricao: string, unidade: string, qu
   const estadoSeparacao = quantidadeSeparada > 0 ? "SEPARADO" : null;
   const falta = produtoId ? Math.max(0, quantidade - quantidadeSeparada) : 0;
   const situacao = !produtoId ? "sem-produto" : quantidadeSeparada <= 0 ? "pendente" : quantidadeSeparada < quantidade ? "parcial" : "separado";
-  return { id, produtoId: produtoId || null, descricao, unidade, quantidade, quantidadeSeparada, estadoSeparacao, osItemId: "i1", item: "Instalação split", kitNome: null, comportamento: "INCLUSO_NO_SERVICO", falta, situacao, separadoEm: quantidadeSeparada > 0 ? "2026-11-07T12:00:00.000Z" : null, separadoPor: quantidadeSeparada > 0 ? "Zé do Almoxarifado" : null, saldo, situacaoSaldo: saldo == null ? null : saldo < 0 ? "negativo" : "ok", ...extra };
+  return { id, produtoId: produtoId || null, descricao, unidade, quantidade, quantidadeSeparada, estadoSeparacao, osItemId: "i1", item: "Instalação split", kitNome: null, comportamento: "INCLUSO_NO_SERVICO", falta, situacao, separadoEm: quantidadeSeparada > 0 ? "2026-11-07T12:00:00.000Z" : null, separadoPor: quantidadeSeparada > 0 ? "Zé do Almoxarifado" : null, saldo, saldoLocal: saldo, emOutrosLocais: 0, situacaoSaldo: saldo == null ? null : saldo < 0 ? "negativo" : "ok", ...extra };
 };
 const OS = { id: "os1", numero: "OS-2026-9264", chamadoNumero: null, status: "ABERTA", descricao: "Instalação de split", previsaoConclusao: "2026-12-01T12:00:00.000Z", cliente: "Hospital", unidade: null };
 const resumoDe = (ms: any[]) => resumoSeparacao(ms);
-const INICIAL: any = { os: OS, materiais: [M("mTubo", "tubo", "Tubo de cobre 1/4", "m", 5, 0, 10), M("mCap", "cap", "Capacitor 35uF", "un", 1, 0, 0), M("mFiltro", "filtro", "Filtro secador", "un", 2, 1, 3)], resumo: null as any };
+const INICIAL: any = { os: OS, local: "Depósito", materiais: [M("mTubo", "tubo", "Tubo de cobre 1/4", "m", 5, 0, 10), M("mCap", "cap", "Capacitor 35uF", "un", 1, 0, 0), M("mFiltro", "filtro", "Filtro secador", "un", 2, 1, 3)], resumo: null as any };
 INICIAL.resumo = resumoDe(INICIAL.materiais);
 
 beforeEach(() => {
@@ -47,7 +47,7 @@ beforeEach(() => {
       const alvo = new Map<string, number>(corpo.materiais.map((m: any) => [m.id, m.quantidade]));
       const materiais = (INICIAL.materiais as any[]).map((m) => alvo.has(m.id) ? M(m.id, m.produtoId!, m.descricao, m.unidade, m.quantidade, alvo.get(m.id)!, m.saldo! - (alvo.get(m.id)! - m.quantidadeSeparada)) : m);
       const avisosServidor = materiais.filter((m: any) => m.saldo < 0 && alvo.has(m.id)).map((m: any) => `${m.descricao}: Atenção: o saldo ficou negativo (${m.saldo} ${m.unidade}).`);
-      return json({ separacao: { os: OS, materiais, resumo: resumoDe(materiais) }, avisos: avisosServidor, movimentos: alvo.size });
+      return json({ separacao: { os: OS, local: "Depósito", materiais: materiais.map((m: any) => ({ ...m, saldoLocal: m.saldo })), resumo: resumoDe(materiais) }, avisos: avisosServidor, movimentos: alvo.size });
     }
     return json({ erro: `não mapeado: ${url}` }, 404);
   }));
@@ -107,7 +107,7 @@ describe("E4.1 — tela de separação da OS", () => {
     await clicar($('[data-acao="confirmar-separacao"]'));
     // Saldo do capacitor não cobre → confirmação (não trava), e o POST leva o ALVO: tubo 2,5; cap 1; filtro 1+1 = 2
     expect(avisos.confirmar).toHaveBeenCalledTimes(1);
-    expect(avisos.confirmar.mock.calls[0][0]).toMatchObject({ titulo: "Saldo não cobre", confirmarTexto: "Separar mesmo assim" });
+    expect(avisos.confirmar.mock.calls[0][0]).toMatchObject({ titulo: "Saldo não cobre", mensagem: expect.stringContaining("com saldo negativo em Depósito (Capacitor 35uF)"), confirmarTexto: "Separar mesmo assim" });
     expect(posts()).toEqual([{ materiais: [{ id: "mTubo", quantidade: 2.5 }, { id: "mCap", quantidade: 1 }, { id: "mFiltro", quantidade: 2 }] }]);
     // A tela acompanha a resposta: separados, parcial no tubo, aviso do servidor no toast
     expect($$("[data-tabela-separacao] [data-material-sep]").map((l) => [l.getAttribute("data-situacao-material"), txt(l.querySelector("[data-separado]"))])).toEqual([["parcial", "2,5"], ["separado", "1"], ["separado", "2"]]);

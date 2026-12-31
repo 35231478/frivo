@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
 import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
+import { nomesDosLocais, saldosPorLocal } from "@/lib/estoque/locais-server";
 import { bloqueiaSaidaSemEstoque } from "@/lib/estoque/bloqueio";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { arred, situacaoEstoque, type Situacao } from "@/lib/estoque/regras";
@@ -51,8 +52,11 @@ export interface MaterialSeparacaoTela extends MaterialSeparavel {
   aDevolver: number;
   devolvidoEm: string | null;
   devolvidoPor: string | null;
-  /** Saldo disponível do produto (null = produto saiu do cadastro) */
+  /** Saldo disponível do produto na empresa toda (null = produto saiu do cadastro) */
   saldo: number | null;
+  /** O que há no local principal, de onde a separação sai, e o que está nos outros locais e nos veículos */
+  saldoLocal: number | null;
+  emOutrosLocais: number;
   situacaoSaldo: Situacao | null;
 }
 
@@ -62,7 +66,7 @@ export const paraSeparavel = (m: { id: string; produtoId: string | null; descric
   quantidadeDevolvida: arred(Number(m.quantidadeDevolvida ?? 0)), consumoInformado: m.consumidoEm != null, estadoSeparacao: m.estadoSeparacao,
 });
 
-export function materialParaTela(m: MaterialBanco, osCancelada = false): MaterialSeparacaoTela {
+export function materialParaTela(m: MaterialBanco, osCancelada = false, noPrincipal?: number): MaterialSeparacaoTela {
   const s = paraSeparavel(m);
   const saldo = m.produto ? arred(Number(m.produto.saldo)) : null;
   return {
@@ -70,7 +74,8 @@ export function materialParaTela(m: MaterialBanco, osCancelada = false): Materia
     falta: faltaSeparar(s), situacao: situacaoDoMaterial(s), separadoEm: m.separadoEm?.toISOString() ?? null, separadoPor: m.separadoPor?.nome ?? null,
     consumidoEm: m.consumidoEm?.toISOString() ?? null, consumidoPor: m.consumidoPor?.nome ?? null, pendenteDevolucao: pendenteDevolucao(s),
     aDevolver: aDevolver(s, osCancelada), devolvidoEm: m.devolvidoEm?.toISOString() ?? null, devolvidoPor: m.devolvidoPor?.nome ?? null,
-    saldo, situacaoSaldo: m.produto ? situacaoEstoque(saldo!, m.produto.estoqueMinimo) : null,
+    saldo, saldoLocal: saldo == null ? null : noPrincipal ?? saldo, emOutrosLocais: saldo == null || noPrincipal == null ? 0 : Math.max(0, arred(saldo - noPrincipal)),
+    situacaoSaldo: m.produto ? situacaoEstoque(saldo!, m.produto.estoqueMinimo) : null,
     necessarioEmUso: m.produto && usoDoProduto({ ...m.produto, unidade: m.unidade }) ? textoQuantidade(s.quantidade, { ...m.produto, unidade: m.unidade }) : null,
   };
 }
@@ -149,6 +154,8 @@ export async function contarFilaSeparacao(empresaId: string, escopo: Prisma.Orde
 /* ───────── Materiais de uma OS ───────── */
 export interface SeparacaoDaOs {
   os: { id: string; numero: string; chamadoNumero: string | null; status: string; descricao: string; previsaoConclusao: string | null; cliente: string; unidade: string | null };
+  /** O nome do local principal ("Almoxarifado", "Depósito"…) */
+  local: string;
   materiais: MaterialSeparacaoTela[];
   resumo: ReturnType<typeof resumoSeparacao>;
   /** QA-38: produtos do catálogo nos itens da OS, ainda sem material (lançados antes de entrarem na separação) */
@@ -171,10 +178,13 @@ export async function separacaoDaOs(empresaId: string, osId: string): Promise<Se
       select: { id: true, tipo: true, produtoId: true, materialId: true, materialCampoId: true, descricao: true, quantidade: true, produto: { select: { controlaEstoque: true, unidade: true } } },
     }),
   ]);
-  const materiais = linhas.sort(ordemMaterial).map((m) => materialParaTela(m, cancelada));
+  // A separação sai do local principal: o que está num veículo ou em outro local não está à mão de quem separa
+  const [locais, nomes] = await Promise.all([saldosPorLocal(empresaId, [...new Set(linhas.flatMap((l) => (l.produtoId ? [l.produtoId] : [])))]), nomesDosLocais(empresaId)]);
+  const noPrincipal = (id: string | null) => (id ? locais.get(id)?.[0]?.quantidade ?? undefined : undefined);
+  const materiais = linhas.sort(ordemMaterial).map((m) => materialParaTela(m, cancelada, noPrincipal(m.produtoId)));
   return {
     os: { id: os.id, numero: os.numero, chamadoNumero: os.chamadoNumero, status: os.status, descricao: os.descricao, previsaoConclusao: os.previsaoConclusao?.toISOString() ?? null, cliente: os.cliente.nomeFantasia || os.cliente.nome, unidade: os.unidade?.nome ?? null },
-    materiais, resumo: resumoSeparacao(materiais, cancelada), produtosFora: produtosForaDaSeparacao(produtos),
+    local: nomes.de(null), materiais, resumo: resumoSeparacao(materiais, cancelada), produtosFora: produtosForaDaSeparacao(produtos),
   };
 }
 
