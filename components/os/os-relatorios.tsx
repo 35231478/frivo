@@ -145,7 +145,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
         </div>
         {revisaoRt && (
           <div className={cn("mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2 text-sm font-medium", revisaoRt.situacao === "ASSINADO" ? "bg-ok-claro text-ok-texto" : "bg-atencao-claro text-atencao-texto")} data-revisao-rt={revisaoRt.situacao}>
-            <span className="min-w-0 flex-1">{revisaoRt.texto}</span>
+            <span className="min-w-0 grow basis-60">{revisaoRt.texto}</span>
             {revisaoRt.assinar && <a href={`/ordens/${osId}/relatorio`} className="btn-primary shrink-0" data-revisar-rt>Revisar e assinar</a>}
           </div>
         )}
