@@ -3192,6 +3192,12 @@ model Servico {
   /// NBS deste serviço (9 dígitos, tabela oficial do Anexo B da NFS-e Nacional). Vazio = o padrão do item da LC 116
   /// (NbsItem). SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
   codigoNbs           String?  @map("codigo_nbs") @db.VarChar(9)
+  /// Tempo previsto no local, em horas, por unidade do serviço, e quantas pessoas da equipe. Vazios = não informado.
+  /// SQL: prisma/sql/2027-07-25_biblioteca_climatizacao.sql
+  horasPrevistas      Decimal? @map("horas_previstas") @db.Decimal(6, 2)
+  equipePessoas       Int?     @map("equipe_pessoas")
+  /// Importado da biblioteca de climatização ("corretiva-dreno@1", item e versão). Só informa: mudar a biblioteca não muda o serviço
+  origemBiblioteca    String?  @map("origem_biblioteca")
 
   ativo    Boolean  @default(true)
   criadoEm DateTime @default(now()) @map("criado_em")
@@ -3305,6 +3311,8 @@ model Produto {
   variacaoAtributos  Json?      @map("variacao_atributos")
   /// Na variação: o valor de cada atributo, ex. {"Capacidade":"9.000"}
   variacaoValores    Json?      @map("variacao_valores")
+  /// Importado da biblioteca de climatização ("fluido-r32@1", item e versão). Só informa
+  origemBiblioteca   String?    @map("origem_biblioteca")
   ativo              Boolean    @default(true)
   criadoEm           DateTime   @default(now()) @map("criado_em")
 
