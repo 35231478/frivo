@@ -12,6 +12,8 @@ import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib
 import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { erroDoLocalDaOs } from "@/lib/os/vinculos-os";
+import { MSG_DE_OUTRA_PESSOA, MSG_SEM_QUANDO, erroDoQuando, registroDepoisSchema, type RegistroDepois } from "@/lib/os/ja-feita/registro";
+import { JaRegistrada, gravarRegistroDepois, osDoRegistro } from "@/lib/os/ja-feita/registro-server";
 
 export const BUSCA_MIN = 2;
 const MAX_CLIENTES = 20;
@@ -23,7 +25,10 @@ export const novaOsAppSchema = z.object({
   unidadeId: z.string().min(1).nullish(),
   tipoOsId: z.string().min(1).nullish(),
   descricao: z.string().trim().min(5, "Descreva o serviço (mínimo 5 caracteres).").max(2000, "Descrição com no máximo 2000 caracteres."),
-});
+  /** OS do que já foi feito: a hora do serviço e o registro (a chave do envio). Sem eles, a OS é para agora */
+  feitoEm: z.string().datetime({ offset: true }).optional(),
+  registroDepois: registroDepoisSchema.optional(),
+}).refine((d) => !d.registroDepois === !d.feitoEm, { path: ["feitoEm"], message: MSG_SEM_QUANDO });
 export type NovaOsApp = z.infer<typeof novaOsAppSchema>;
 
 export interface ClienteNovaOs { id: string; nome: string; locais: LocalParaBuscar[] }
@@ -58,18 +63,30 @@ export async function tiposDoTecnico(empresaId: string, tecnicoId: string) {
 
 type Resultado = { ok: true; os: { id: string; numero: string; atividadeId: string | null }; repetida: boolean } | { ok: false; campo: string; erro: string };
 
-export async function criarOsPeloApp(d: NovaOsApp, quem: { empresaId: string; usuarioId: string; tecnicoId: string }, agora = new Date()): Promise<Resultado> {
+/**
+ * `registro` (OS do que já foi feito): o serviço foi antes, e `agora` é a hora dele. O que identifica o envio repetido é a
+ * chave do registro, não a descrição: dois serviços iguais no mesmo cliente são duas OS.
+ */
+export async function criarOsPeloApp(d: NovaOsApp, quem: { empresaId: string; usuarioId: string; tecnicoId: string }, agora = new Date(), registro?: RegistroDepois): Promise<Resultado> {
   const { empresaId, usuarioId, tecnicoId } = quem;
+  if (registro) {
+    const ja = await osDoRegistro(prisma, quem, registro);
+    if (ja) return doRegistro(ja);
+    const erroQuando = erroDoQuando(agora);
+    if (erroQuando) return { ok: false, campo: "feitoEm", erro: erroQuando };
+  }
   if (!(await prisma.cliente.count({ where: { id: d.clienteId, empresaId, ativo: true } }))) return { ok: false, campo: "clienteId", erro: "Cliente inválido. Escolha outro." };
   const erroLocal = await erroDoLocalDaOs(empresaId, d.clienteId, d.unidadeId);
   if (erroLocal) return { ok: false, campo: "unidadeId", erro: erroLocal };
-  const prep = await prepararExecucao(empresaId, { tipoOsId: d.tipoOsId || null, dataAgendada: agora.toISOString(), tecnicoIds: [tecnicoId], responsavelId: tecnicoId });
+  const prep = await prepararExecucao(empresaId, { tipoOsId: d.tipoOsId || null, dataAgendada: agora.toISOString(), tecnicoIds: [tecnicoId], responsavelId: tecnicoId, ...(registro && { avisarTecnicos: false }) });
   if ("erro" in prep) return { ok: false, campo: "tipoOsId", erro: prep.erro };
 
   const r = await prisma.$transaction(async (tx) => {
     // A numeração trava a empresa: dois toques juntos passam por aqui um de cada vez, e o segundo já vê a OS do primeiro
     const numero = await proximoNumeroOs(tx, empresaId);
-    const igual = await tx.ordemServico.findFirst({
+    const ja = registro && await osDoRegistro(tx, quem, registro);
+    if (ja) throw ja;
+    const igual = !registro && await tx.ordemServico.findFirst({
       where: { empresaId, criadoPorId: usuarioId, clienteId: d.clienteId, unidadeId: d.unidadeId || null, descricao: d.descricao, criadoEm: { gte: new Date(Date.now() - REPETIDA_MS) } },
       select: { id: true, numero: true, atividades: { select: { id: true }, take: 1 } },
     });
@@ -84,16 +101,20 @@ export async function criarOsPeloApp(d: NovaOsApp, quem: { empresaId: string; us
     });
     const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, { ...prep.execucao, tecnicos: { ...prep.execucao.tecnicos, autor: tecnicoId } });
     await tx.osHistorico.create({ data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `${numero} criada pelo app do colaborador.` } });
+    if (registro) await gravarRegistroDepois(tx, { empresaId, usuarioId }, { id: criada.id, feitoEm: agora }, registro);
     return { ...criada, atividadeId };
   }).catch((e) => {
     // A transação volta atrás: o número reservado não fica com buraco
-    if (e instanceof OsRepetida) return e;
+    if (e instanceof OsRepetida || e instanceof JaRegistrada) return e;
     throw e;
   });
+  if (r instanceof JaRegistrada) return doRegistro(r);
   if (r instanceof OsRepetida) return { ok: true, os: r.os, repetida: true };
   await sincronizarStatusOs(r.id, empresaId, usuarioId);
   return { ok: true, os: r, repetida: false };
 }
+
+const doRegistro = (j: JaRegistrada): Resultado => (j.deOutraPessoa ? { ok: false, campo: "", erro: MSG_DE_OUTRA_PESSOA } : { ok: true, os: j.os, repetida: true });
 
 class OsRepetida extends Error {
   constructor(readonly os: { id: string; numero: string; atividadeId: string | null }) { super("OS repetida"); }

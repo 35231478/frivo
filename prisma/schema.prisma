@@ -533,6 +533,7 @@ model Empresa {
   servicosAdicionais      ServicoAdicional[]
   fotosAdicionais         ServicoAdicionalFoto[]
   syncOperacoes           SyncOperacao[]
+  osRegistrosDepois       OsRegistroDepois[]
   servicos                Servico[]
   servicoMateriaisEquipamento ServicoMaterialEquipamento[]
   estoqueTransferencias   EstoqueTransferencia[]
@@ -1565,6 +1566,7 @@ model Usuario {
   servicosAdicionais     ServicoAdicional[]
   fotosAdicionais        ServicoAdicionalFoto[]
   syncOperacoes          SyncOperacao[]
+  osRegistrosDepois       OsRegistroDepois[]
   /// A13: o que esta pessoa registrou no primeiro acesso guiado do app
   primeiroAcessoRegistros AppPrimeiroAcessoRegistro[]
   anexosOs               OsAnexo[]
@@ -4025,6 +4027,7 @@ model OrdemServico {
   /// Parte 7: os Marcadores da OS (Dados da OS)
   marcadores           OsMarcadorVinculo[]
   historico            OsHistorico[]
+  registroDepois       OsRegistroDepois?
   orcamentos           OrcamentoOs[]
   medicaoItens         MedicaoItem[]
   pedidoCliente        PedidoCliente?        @relation(fields: [pedidoClienteId], references: [id], onDelete: SetNull)
@@ -4893,6 +4896,26 @@ model ServicoAdicionalFoto {
   @@index([empresaId])
   @@index([chaveArquivo])
   @@map("servicos_adicionais_fotos")
+}
+
+/// OS DO QUE JÁ FOI FEITO: a OS aberta depois do serviço, com quem registrou e quando (lib/os/ja-feita/registro).
+/// `chave` é do aparelho: o mesmo registro confirmado duas vezes devolve a mesma OS.
+model OsRegistroDepois {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  ordemServicoId String   @unique @map("ordem_servico_id")
+  chave          String
+  usuarioId      String?  @map("usuario_id")
+  /// Quando a pessoa confirmou (sem internet, o envio chega depois: `criadoEm`)
+  registradoEm   DateTime @map("registrado_em")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  usuario      Usuario?     @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, chave])
+  @@map("os_registros_depois")
 }
 
 /// Operações do app do técnico já aplicadas (id gerado no aparelho): o reenvio da mesma operação
