@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   // SEG-12: OS cancelada, o relatório não é aprovado pelo link (nem gera medição)
   if (osCancelada(relatorio.ordemServico.status)) return NextResponse.json({ erro: MSG_DOCUMENTO_CANCELADO }, { status: 410 });
   if (await relatorioVencidoNoLink(token)) return respostaLinkVencido();
-  if (await linkAguardaRt(token)) return NextResponse.json({ erro: MSG_AGUARDA_RT }, { status: 409 });
+  if (await linkAguardaRt(relatorio)) return NextResponse.json({ erro: MSG_AGUARDA_RT }, { status: 409 });
   if (relatorio.status === "APROVADO") {
     return NextResponse.json(corpoJaRespondido("Relatório já aprovado"), { status: 409 });
   }

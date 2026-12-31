@@ -80,11 +80,9 @@ export async function revisaoRtDaOs(osId: string, empresaId: string): Promise<Re
 /** O relatório ainda não pode sair para o cliente */
 export const aguardaRt = async (osId: string, empresaId: string): Promise<boolean> => (await revisaoRtDaOs(osId, empresaId))?.situacao === "PENDENTE";
 
-/** O mesmo, pelo token do link */
-export async function linkAguardaRt(token: string): Promise<boolean> {
-  const r = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, select: { ordemServicoId: true, empresaId: true, escopo: true } });
-  return r?.escopo === "GERAL" && (await aguardaRt(r.ordemServicoId, r.empresaId));
-}
+/** O mesmo, para o relatório já lido pelo link do cliente: só o da OS inteira espera a revisão */
+export const linkAguardaRt = async (r: { ordemServicoId: string; empresaId: string; escopo: string }): Promise<boolean> =>
+  r.escopo === "GERAL" && (await aguardaRt(r.ordemServicoId, r.empresaId));
 
 type Recusa = { erro: string; status: number };
 /** O responsável técnico assina. `marca`: a do relatório que a pessoa leu; mudou no meio, nada é gravado */
