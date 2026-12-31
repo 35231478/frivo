@@ -82,6 +82,7 @@ import { localDePrestacao, localUnico, rotuloMunicipio } from "@/lib/fiscal/iss-
 import { Calculado, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { BlocoRecolhido, CampoVendedor, type DadosDaVenda, type VendaNaTela } from "@/components/orcamento/venda-campos";
 import type { PropostaState } from "@/components/orcamento/proposta-campos";
+import type { Desconto } from "@/lib/orcamentos/desconto-unico";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { LOCAIS_SEM_BUSCA, localCombina } from "@/lib/locais/busca";
@@ -147,6 +148,8 @@ export interface ContratoNaVenda {
 /** O que a pessoa já digitou no contrato e a proposta também tem. Início e dia da geração só quando mudaram: os de hoje são só o padrão */
 export interface ContratoDigitado {
   nome: string; descricao: string; observacao: string; unidadeId: string | null;
+  /** Sem ele, a proposta mostrava o total dos itens cheio, e o contrato aprovado perdia os itens e o desconto */
+  desconto: Desconto | null;
   proposta: Partial<Pick<PropostaState, "valorMensal" | "frequenciaContrato" | "intervaloContrato" | "dataInicioContrato" | "vigenciaMeses" | "diaFaturamento" | "diaVencimentoContrato" | "responsavelTecnicoId" | "artId" | "artNumero">>;
   venda: { categoriaId: string; centroCustoId: string; contaBancariaId: string; observacaoPagamento: string; observacaoNota: string; vendedorId: string };
 }
@@ -602,6 +605,7 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
     const locais = (v.unidadeIds ?? []) as string[];
     return {
       nome: texto(v.nome), descricao: texto(v.descricaoServicos), observacao: texto(v.observacoes), unidadeId: locais.length === 1 ? locais[0] : null,
+      desconto: desconto.valor ? { valor: desconto.valor, tipo: desconto.tipo ?? "VALOR" } : null,
       proposta: {
         ...(valorMensalVal && { valorMensal: String(valorMensalVal) }),
         frequenciaContrato: repeticao.periodicidade ?? "MENSAL", intervaloContrato: repeticao.intervaloMeses ?? null,

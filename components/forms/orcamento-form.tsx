@@ -1548,6 +1548,7 @@ function Formulario({
         if (d.descricao.trim()) setDescricao(d.descricao);
         if (d.observacao.trim()) setObservacao(d.observacao);
         if (d.unidadeId) setUnidadeId(d.unidadeId);
+        if (d.desconto) setDesconto(d.desconto);
         patchProposta(d.proposta);
         venda.receber(d.venda);
         venda.setSituacao("EM_ANDAMENTO");
