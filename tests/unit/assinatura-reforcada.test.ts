@@ -98,7 +98,7 @@ const EMPRESA = { nome: "Clima Modelo Refrigeração Ltda", nomeFantasia: "Clima
 const HASH = "a1".repeat(32);
 const PROVA: ProvaNoPdf = {
   canal: "Link próprio", localizacao: "-16,680000; -49,260000 (precisão de 12 m), às 09:00:00 de 30/12/2026", hash: HASH, desenho: PNG,
-  representante: { nome: "Paulo Modelo", cargo: "Diretor", em: "30/12/2026 às 09:00" }, vistos: partesDoTexto(contratoComprido()).map((p) => ({ titulo: p.titulo, em: "30/12/2026 08:50:00" })),
+  representante: { nome: "Paulo Modelo", cargo: "Diretor", em: "30/12/2026 às 09:00" }, vistos: partesDoTexto(contratoComprido()).map((p) => ({ titulo: p.titulo, em: "30/12/2026 08:50:00" })), sequencia: null,
 };
 const ASSINATURA = { nome: "Marina Exemplo", em: "30/12/2026 às 09:00", ip: "200.1.2.3", navegador: "Mozilla/5.0" };
 const contrato = (reforcada: ProvaNoPdf | null) => gerarContratoPdf({ empresa: EMPRESA, colaborador: { nome: "Marina Exemplo", cpf: "529.982.247-25" }, geradoEm: "30/12/2026 às 09:01", texto: contratoComprido(), assinatura: ASSINATURA, selfie: PNG, reforcada } as any);
