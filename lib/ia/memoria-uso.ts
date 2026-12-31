@@ -61,7 +61,7 @@ export const padraoAprendido = (ctx: ContextoIA, tipo: TipoPadrao, clienteId: st
     const v = r && await conferirValor(ctx.empresaId, tipo, r.valor);
     if (!r || !v?.ok) continue;
     const quem = g === TODOS ? "todos os clientes" : (await nomesDosCadastros(ctx.empresaId, [{ tipo: "cliente", valor: clienteId!, clienteId: null }])).cliente.get(clienteId!)?.nome;
-    const valor = textoDoValor(tipo, r.valor, v.nome), rotulo = tipo === "equipe" ? "" : `${ROTULO_MEMORIA[tipo]}: `;
+    const valor = textoDoValor(tipo, r.valor, v.nome), rotulo = tipo === "equipe" ? "" : `${ROTULO_MEMORIA[tipo]} `;
     anotar(ctx.memoria, tipo, r, `${rotulo}${tipo === "vencimento" ? valor.charAt(0).toLowerCase() + valor.slice(1) : valor} (${quem})`);
     return r.valor;
   }

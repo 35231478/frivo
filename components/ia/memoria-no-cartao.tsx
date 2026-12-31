@@ -7,7 +7,7 @@ import type { PerguntaMemoria } from "@/lib/ia/memoria";
 /** Memória da empresa no cartão da Frivo IA: o que ele usou do que já foi aprendido, e a pergunta da terceira correção igual */
 export function AprendidosDoCartao({ textos }: { textos: string[] }) {
   return (
-    <p className="mt-1.5 flex items-start gap-1.5 text-ink-muted" data-aprendidos>
+    <p className="mt-3 flex items-start gap-1.5 text-ink-muted" data-aprendidos>
       <Brain className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0 break-words">Memória da empresa: {textos.join("; ")}</span>
     </p>
   );

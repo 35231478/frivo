@@ -136,7 +136,7 @@ describe.skipIf(!URL_PG)("memória da empresa nos cartões (PostgreSQL real)", (
     // A outra correção pergunta na próxima vez
     const p4 = proposta(await prepararFechar());
     expect(p4.fechamento!.vencimento).toBe(EM_20);
-    expect(p4.aprendidos).toEqual(["Vencimento: 20 dias depois da fatura (Santa Clara)"]);
+    expect(p4.aprendidos).toEqual(["Vencimento 20 dias depois da fatura (Santa Clara)"]);
     const f4 = await confirmarFechar(p4, { forma: "PIX" });
     expect(f4.pergunta).toMatchObject({ tipo: "forma_pagamento", texto: "Usar PIX nas próximas faturas de Santa Clara?", opcoes: [{ valor: "PIX", rotulo: "Sim" }] });
     await sim(f4.pergunta);
@@ -162,11 +162,11 @@ describe.skipIf(!URL_PG)("memória da empresa nos cartões (PostgreSQL real)", (
     expect(dito.aprendidos).toBeUndefined();
     await confirmarFechar(dito);
     expect(await correcoes()).toEqual([]);
-    expect(proposta(await prepararFechar()).aprendidos).toEqual(["Forma de pagamento: PIX (Santa Clara)", "Vencimento: 20 dias depois da fatura (todos os clientes)"]);
+    expect(proposta(await prepararFechar()).aprendidos).toEqual(["Forma de pagamento PIX (Santa Clara)", "Vencimento 20 dias depois da fatura (todos os clientes)"]);
     await prisma.cliente.update({ where: { id: "c-hsc" }, data: { diaFaturamento: 20 } });
     const p = proposta(await prepararFechar());
     expect(p.fechamento!.vencimento.slice(8)).toBe("20");
-    expect(p.aprendidos).toEqual(["Forma de pagamento: PIX (Santa Clara)"]);
+    expect(p.aprendidos).toEqual(["Forma de pagamento PIX (Santa Clara)"]);
   });
 
   it("equipe: aceitar o cartão ou escolher outra recomeça a conta, e a regra trocada três vezes pergunta de novo", async () => {
