@@ -103,7 +103,14 @@ export const avisoParaOModelo = (onde: string[]) =>
 
 /** O pedido, nas palavras da pessoa, que libera cada preparar_* */
 const PEDIDO: Record<string, RegExp> = {
-  preparar_os: /\b(abr[aei]\w*|cri[aeo]\w*|nov[ao]|ger[ae]\w*|registr\w*|lanc\w*)\b.{0,40}\b(os|ordem|ordens|chamado|atendimento|servico)\b|\bnova os\b/,
+  // "habre uma o.s.", "abre um chamado"; e o serviço sem dizer OS: "marca uma preventiva", "manda a equipe Alfa", "preciso de um laudo"
+  preparar_os: new RegExp([
+    String.raw`\b(h?abr[aei]\w*|cri[aeo]\w*|nov[ao]|[gj]er[ae]\w*|registr\w*|lan[cs]\w*)\b.{0,40}\b(os|o\.? ?s\b|o esse|ord[ei]\w*|(ch|x)amado|atendimento|servi[cs]o)`,
+    String.raw`\b(marc[ao]r?|agend\w*|program\w*|encaix\w*|mand[ae]r?|envi[ae]r?|poe|bot[ae]r?|coloc\w*|precis\w*|fa[czs]\w*|solt[ae]r?)\b.{0,60}\b(laudos?|vistorias?|(re)?carga|gas|fluido|medic\w+|medis\w+|aferi\w+|lavage[mn]\w*|preventiv\w*|corretiv\w*|instala\w*|limpe[sz]a\w*|higieni[sz]a\w*|manuten\w*|visita|conserto)\b`,
+    String.raw`\b(mand[ae]r?|envi[ae]r?|poe|bot[ae]r?|coloc\w*|marc[ao]r?|agend\w*)\b.{0,40}\b(equipe|ekipe|turma|time|tecnico|pessoal)\b`,
+    // "OS escola horizonte preventiva 18/12 8h": sem verbo, mas com a hora da visita ("os clientes que devem" não abre nada)
+    String.raw`^(os|o\.? ?s)\b(?! ?-?\d).{3,80}\b\d{1,2} ?(h\b|h\d|:\d|horas?\b)`,
+  ].join("|")),
   // "passa a visita da OS-105 pra sexta": o verbo do dia a dia vale quando vem com a visita ou a OS
   preparar_agendamento: /\b(agend|marc[ao]r?\b|marqu|remarc|reagend|encaix)\w*|\b(pass?[ae]r?|jog[aeu]\w*|mud[ae]r?|troc[ae]r?|tro[kq]\w*|adi[ae]r?|adiant\w*|transfer\w*|transfir\w*|empurr\w*|deix[ae]r?|coloc\w*|poe|bot[ae]r?)\b.{0,40}\b(vi[sz]ita|os|atendimento|servico|preventiva|corretiva|instalacao|tecnico)\b/,
   preparar_cobranca: /\b(cobr|lanc|fatur|receber de|conta a receber|boleto para|boleto pro)\w*/,

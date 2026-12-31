@@ -108,18 +108,25 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 5: ações pelo chat (PostgreSQL real)"
       expect(paraModelo).toContain("aguardando confirmação na tela");
     });
 
-    it("nome com mais de um cliente volta como opções; sem técnico, pede quem executa; data sem hora, pede a hora", async () => {
+    it("nome com mais de um cliente volta como opções; sem técnico, o cartão abre com o campo em branco; data sem hora, pede a hora", async () => {
       const r = await preparar("preparar_os", { cliente: "Mercado", descricao: "Câmara fria parada", tecnico: "Rafael" });
       expect(r.dados).toEqual({ escolher: "cliente", opcoes: ["Mercado Bom Preço (Cliente)", "Mercado Bom Preço Filial (Cliente)"] });
-      expect((await preparar("preparar_os", { cliente: "Padaria", descricao: "Câmara fria parada" })).dados.faltando).toMatch(/quem executa/);
+      const semQuem = (await preparar("preparar_os", { cliente: "Padaria", descricao: "Câmara fria parada" })).dados.proposta;
+      expect(semQuem.linhas).toContain("Quem executa: não informado");
+      // Sem preencher no cartão, a rota da tela recusa e nada é gravado
+      const n = await prisma.ordemServico.count();
+      expect((await confirmar(semQuem.token)).status).toBe(400);
+      expect(await prisma.ordemServico.count()).toBe(n);
       expect((await preparar("preparar_os", { cliente: "Padaria", descricao: "Câmara fria", tecnico: "Rafael", data: AMANHA })).dados.faltando).toMatch(/horário/);
     });
 
-    it("com mais de um tipo de OS: vale o que a pessoa disse; sem dizer e sem histórico no cliente, a pessoa escolhe", async () => {
+    it("com mais de um tipo de OS: vale o que a pessoa disse; sem dizer e sem histórico no cliente, o campo fica em branco no cartão", async () => {
       await prisma.tipoOs.create({ data: { id: "to-prev", empresaId: "e1", nome: "Preventiva", colaboradoresCompetentes: { connect: { id: "t-e1" } } } });
       try {
         const base = { cliente: "Padaria", descricao: "Ar da loja pingando", tecnico: "Rafael" };
-        expect((await preparar("preparar_os", base)).dados).toEqual({ escolher: "tipo de OS", opcoes: ["Corretiva", "Preventiva"] });
+        const { proposta } = (await preparar("preparar_os", base)).dados;
+        expect(proposta.linhas).toContain("Tipo de OS: não informado");
+        expect(proposta.formulario.tipoOsId).toBe("");
         expect((await preparar("preparar_os", { ...base, tipo: "preventiva" })).dados.proposta.linhas).toContain("Tipo de OS: Preventiva");
       } finally { await prisma.tipoOs.delete({ where: { id: "to-prev" } }); }
     });

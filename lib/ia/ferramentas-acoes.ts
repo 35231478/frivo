@@ -11,7 +11,7 @@
  * - Valor e vencimento da cobrança são só os que a pessoa disse: a ferramenta não calcula nem sugere valor.
  * - Boleto não sai daqui: a cobrança nasce sem forma "boleto"; emitir continua na tela do contas a receber.
  */
-import { avisoMarcarTipo, clienteDaEscolha, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
+import { avisoMarcarTipo, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
 import { textoDoTipo } from "@/lib/clientes/perfis";
 import { pode } from "@/lib/permissoes";
 import { z } from "zod";
@@ -19,20 +19,17 @@ import { prisma } from "@/lib/prisma";
 import { acharClientesIA, acharTecnicosIA, rotulosDosClientes } from "@/lib/ia/nomes-server";
 import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
-import { prepararExecucao } from "@/lib/os/abertura";
-import { inicioDaJanela, sugestoesDoCliente } from "@/lib/os/sugestoes";
 import { chaveDiaBR, horaBR, instanteBR, inicioDiaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
 import { assinarProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import type { PropostaIA } from "@/lib/ia/proposta";
 import { escopoOs, filtroNumero, nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
+import { DESCRICAO_PREPARAR_OS, entradaOs, SCHEMA_PREPARAR_OS } from "@/lib/ia/abrir-os-entrada";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { dividirEmParcelas, MAX_PARCELAS, motivoPlanoInvalido } from "@/lib/financeiro/parcelas";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
-const PRIORIDADES = ["BAIXA", "NORMAL", "ALTA", "URGENTE"] as const;
-const ROTULO_PRIORIDADE: Record<string, string> = { BAIXA: "Baixa", NORMAL: "Normal", ALTA: "Alta", URGENTE: "Urgente" };
 const FORMAS = ["PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO"] as const;
 const ROTULO_FORMA: Record<string, string> = { PIX: "Pix", TRANSFERENCIA: "Transferência", DINHEIRO: "Dinheiro", CARTAO: "Cartão" };
 
@@ -112,30 +109,6 @@ export async function acharTecnico(termo: string, ctx: ContextoIA) {
   return { escolher: "técnico", opcoes: lista.slice(0, 5).map((x) => x.nome) };
 }
 
-/**
- * O tipo da OS nova (obrigatório no escritório, 23/12): o que a pessoa disse; sem dizer, o único da empresa ou o mais
- * usado no cliente (a regra da sugestão da tela). Sem nada disso, a pessoa escolhe.
- */
-async function acharTipoOs(termo: string | undefined, clienteId: string, ctx: ContextoIA) {
-  const tipos = await prisma.tipoOs.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
-  if (!tipos.length) return { erro: "Nenhum tipo de OS cadastrado. Cadastre em Configurações." };
-  const opcoes = (l: typeof tipos) => ({ escolher: "tipo de OS", opcoes: l.slice(0, 12).map((x) => x.nome) });
-  if (termo) {
-    const alvo = semAcento(termo.trim().toLowerCase());
-    const achados = tipos.filter((x) => semAcento(x.nome.toLowerCase()).includes(alvo));
-    const igual = achados.find((x) => semAcento(x.nome.trim().toLowerCase()) === alvo);
-    if (igual || achados.length === 1) return { tipo: igual ?? achados[0] };
-    return opcoes(achados.length ? achados : tipos);
-  }
-  if (tipos.length === 1) return { tipo: tipos[0] };
-  const historico = clienteId ? await prisma.atividadeOs.findMany({
-    where: { empresaId: ctx.empresaId, ordemServico: { clienteId, status: { not: "CANCELADA" } }, criadoEm: { gte: inicioDaJanela(ctx.agora) } },
-    select: { ordemServicoId: true, tipoOsId: true, tecnicoId: true, equipeId: true }, orderBy: { criadoEm: "desc" }, take: 300,
-  }) : [];
-  const usado = tipos.find((x) => x.id === sugestoesDoCliente(historico).tipoOs?.valor);
-  return usado ? { tipo: usado } : opcoes(tipos);
-}
-
 /** A agenda do técnico no dia (consulta, antes do modelo): as visitas que já tem, para o aviso do cartão */
 export async function agendaDoDia(tecnico: { id: string; nome: string }, quandoEm: Date, ctx: ContextoIA, ignorar?: string) {
   const [a, m, d] = chaveDiaBR(quandoEm).split("-").map(Number);
@@ -157,72 +130,6 @@ export async function agendaDoDia(tecnico: { id: string; nome: string }, quandoE
 }
 
 export const passou = (d: Date, ctx: ContextoIA) => d.getTime() < (ctx.agora ?? new Date()).getTime();
-
-// ---------------------------------------------------------------------------------------------------------------
-// Nova OS
-// ---------------------------------------------------------------------------------------------------------------
-
-const entradaOs = z.object({
-  cliente: textoCurto(120),
-  descricao: z.string().trim().min(5, "Descreva o serviço com pelo menos 5 letras").max(2000),
-  local: textoCurto(120).optional(),
-  tipo: textoCurto(120).optional(),
-  tecnico: textoCurto(120).optional(),
-  data: dia.optional(),
-  hora: hora.optional(),
-  prioridade: z.enum(PRIORIDADES).optional(),
-}).strict(); // campo a mais (empresaId, usuarioId) é recusado, não ignorado
-
-async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA): Promise<Resultado> {
-  if (!i.tecnico) return { faltando: "quem executa (o nome do técnico): a OS não abre sem ele" };
-  if (i.data && !i.hora) return { faltando: "o horário da visita (agendar exige hora)" };
-  const c = await acharCliente(i.cliente, ctx);
-  if (!("cliente" in c)) return c as Pendencia;
-  const cliente = c.cliente!;
-  const tc = await acharTecnico(i.tecnico, ctx);
-  if (!("tecnico" in tc)) return tc as Pendencia;
-  const tecnico = tc.tecnico!;
-  const tp = await acharTipoOs(i.tipo, clienteDaEscolha(cliente.id), ctx);
-  if (!("tipo" in tp)) return tp as Pendencia;
-  const tipo = tp.tipo!;
-
-  const locais = await prisma.unidade.findMany({
-    where: { empresaId: ctx.empresaId, clienteId: clienteDaEscolha(cliente.id) || "-", ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true },
-  });
-  let local: { id: string; nome: string } | null = null;
-  if (i.local) {
-    const achados = locais.filter((l) => semAcento(l.nome.toLowerCase()).includes(semAcento(i.local!.trim().toLowerCase())));
-    if (!achados.length) return { erro: `O cliente não tem local ativo com "${t(i.local, 60)}". Locais: ${locais.slice(0, 30).map((l) => l.nome).join(", ") || "nenhum"}${locais.length > 30 ? ` e mais ${locais.length - 30}` : ""}.` };
-    if (achados.length > 1) return { escolher: "local", opcoes: achados.slice(0, 5).map((l) => l.nome) };
-    local = achados[0];
-  } else if (locais.length === 1) local = locais[0];
-
-  let dataAgendada: Date | null = null;
-  if (i.data && i.hora) {
-    dataAgendada = instanteDe(i.data, i.hora);
-    if (!dataAgendada) return { erro: "Data inválida." };
-    if (passou(dataAgendada, ctx)) return { erro: "A data e a hora já passaram." };
-  }
-  const execucao = { tipoOsId: tipo.id, tecnicoId: tecnico.id, ...(dataAgendada && { dataAgendada: dataAgendada.toISOString() }) };
-  // A regra da tela (quem executa, data) antes de propor: o que a rota recusaria não vira cartão
-  const prep = await prepararExecucao(ctx.empresaId, execucao);
-  if ("erro" in prep) return { erro: prep.erro };
-
-  const prioridade = i.prioridade ?? "NORMAL";
-  const avisos = [...avisoDoCliente(cliente), ...(dataAgendada ? await agendaDoDia(tecnico, dataAgendada, ctx) : [])];
-  if (!local && locais.length > 1) avisos.push(`O cliente tem ${locais.length} locais: o local fica em branco.`);
-  return selar(ctx, "criar_os", {
-    clienteId: cliente.id, ...(local && { unidadeId: local.id }), descricao: i.descricao, prioridade, execucao,
-  }, "Nova OS", [
-    `Cliente: ${nomeCli(cliente)}`,
-    `Local: ${local?.nome ?? "não informado"}`,
-    `Tipo de OS: ${tipo.nome}`,
-    `Serviço: ${t(i.descricao, 160)}`,
-    `Quem executa: ${tecnico.nome}`,
-    `Quando: ${dataAgendada ? quando(dataAgendada) : "sem data (agendar depois)"}`,
-    `Prioridade: ${ROTULO_PRIORIDADE[prioridade]}`,
-  ], avisos);
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Agendar a visita de uma OS
@@ -345,24 +252,11 @@ const proposta = "Só PREPARA: a pessoa confirma no cartão.";
 export const FERRAMENTAS_ACOES: Ferramenta[] = [
   {
     nome: "preparar_os",
-    descricao: `Prepara uma nova OS para a pessoa confirmar na tela. ${proposta} Peça ao usuário o que faltar (cliente, serviço, técnico). Data e hora são opcionais; com data, a hora é obrigatória.`,
+    descricao: DESCRICAO_PREPARAR_OS,
     entrada: entradaOs,
-    schema: {
-      type: "object",
-      properties: {
-        cliente: { type: "string", description: "Nome, nome fantasia ou CNPJ/CPF do cliente" },
-        descricao: { type: "string", description: "O serviço a fazer, com as palavras do usuário" },
-        local: { type: "string", description: "Nome do local do cliente (opcional)" },
-        tecnico: { type: "string", description: "Nome do técnico que executa" },
-        data: { type: "string", description: "Dia da visita, AAAA-MM-DD (opcional)" },
-        tipo: { type: "string", description: "Tipo de OS, se o usuário disse (ex.: Preventiva, Corretiva)" },
-        hora: { type: "string", description: "Hora da visita, HH:MM (obrigatória com data)" },
-        prioridade: { type: "string", enum: [...PRIORIDADES] },
-      },
-      required: ["cliente", "descricao", "tecnico"],
-    },
+    schema: SCHEMA_PREPARAR_OS,
     exige: [["ordens", "criar"]],
-    executar: async (i, ctx) => (await nivelBloqueia(ctx, "criar_os")) ?? prepararOs(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "criar_os")) ?? (await import("@/lib/ia/abrir-os-server")).prepararOs(i, ctx), // import tardio: os dois arquivos se usam
   },
   {
     nome: "preparar_agendamento",

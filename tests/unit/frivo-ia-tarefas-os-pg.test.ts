@@ -123,15 +123,15 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
 
   /* ───────── o que grava, pelo cartão ───────── */
 
-  it("31: abrir uma OS com técnico, dia e hora; o tipo de OS é perguntado quando a empresa tem mais de um", async () => {
+  it("31: abrir uma OS com técnico, dia e hora; o tipo que não foi dito fica em branco no cartão", async () => {
     const entrada = (f: string) => ({
       cliente: trecho(f, /para a (padaria sao joao)|(?:pra) (padaria sao joao)/.test(f) ? /(padaria sao joao)/ : /(padaria sao joao)/), descricao: "Câmara fria sem gelar",
       tecnico: trecho(f, /o (rafael lima) vai/), data: quando(f), hora: horas(f),
     });
-    const qual = await consultar("31", "preparar_os", entrada);
-    expect(qual.texto).toBe("Há mais de um tipo de OS parecido: Corretiva; Preventiva PMOC. Qual deles?");
+    const semTipo = await preparar("31", "preparar_os", entrada, "Nova OS");
+    expect(semTipo.linhas).toContain("Tipo de OS: não informado");
     const fala = falas("31")[0].texto;
-    const c = await perguntar("corretiva", "preparar_os", { ...entrada(fala), tipo: "corretiva" }, "gestor", undefined, [{ papel: "usuario", texto: fala }, { papel: "assistente", texto: qual.texto }]);
+    const c = await perguntar("corretiva", "preparar_os", { ...entrada(fala), tipo: "corretiva" }, "gestor", undefined, [{ papel: "usuario", texto: fala }, { papel: "assistente", texto: "Preparei: Nova OS. O cartão está abaixo para conferir e confirmar." }]);
     expect(c.texto).toBe("Preparei: Nova OS. O cartão está abaixo para conferir e confirmar.");
     const p = c.propostas![0];
     expect(p.linhas).toEqual(["Cliente: Padaria São João", "Local: Loja Centro", "Tipo de OS: Corretiva", "Serviço: Câmara fria sem gelar", "Quem executa: Rafael Lima", "Quando: 16/12 às 09:00", "Prioridade: Normal"]);

@@ -36,6 +36,10 @@ export const ROTULO_ACAO_LOTE: Record<AcaoLoteAtividades, string> = {
 export const TEMPLATE_VISITA_REMARCADA = "VISITA_REMARCADA";
 /** A troca de técnico, no mesmo dia e hora: só quando a pessoa marca "Avisar os clientes" */
 export const TEMPLATE_OUTRO_TECNICO = "VISITA_OUTRO_TECNICO";
+/** A visita da OS nova: só com a caixa "Avisar o cliente por e-mail" marcada no cartão do chat */
+export const TEMPLATE_VISITA_AGENDADA = "VISITA_AGENDADA";
+export const ACAO_HISTORICO_AVISO_VISITA = "Cliente avisado da visita";
+export const ACAO_HISTORICO_SEM_AVISO_VISITA = "Cliente não avisado da visita";
 export const ACAO_HISTORICO_AVISO = "Cliente avisado da remarcação";
 export const ACAO_HISTORICO_SEM_AVISO = "Cliente não avisado da remarcação";
 export const ACAO_HISTORICO_TROCA = "Técnico trocado";
