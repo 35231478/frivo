@@ -33,6 +33,6 @@ export async function conferirConexao(env: NodeJS.ProcessEnv = process.env): Pro
   if (daChave && daChave !== ambiente) problemas.push(`A chave é de ${NOME[daChave]} e o ambiente é de ${NOME[ambiente]}. Confira ASAAS_AMBIENTE na Vercel.`);
   else if (falha instanceof ErroAsaas && falha.chaveRecusada) problemas.push("O Asaas não aceitou a chave. Confira ASAAS_API_KEY na Vercel.");
   else if (falha) problemas.push("O Asaas não respondeu. Atualize a página em alguns minutos.");
-  if (!env.ASAAS_WEBHOOK_TOKEN?.trim()) problemas.push("Falta o token do aviso: o pagamento não libera na hora. Cadastre ASAAS_WEBHOOK_TOKEN na Vercel.");
+  if (!env.ASAAS_WEBHOOK_TOKEN?.trim()) problemas.push("Falta o código do aviso: o pagamento não libera na hora. Cadastre ASAAS_WEBHOOK_TOKEN na Vercel.");
   return { modo, ambiente, problemas, ultimoAviso: ultimo?.recebidoEm.toISOString() ?? null };
 }

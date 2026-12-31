@@ -199,7 +199,7 @@ async function registrarAvisoDoItau(empresaId: string, integracaoId: string, bas
       const gravar = (data: { webhookSecret?: string; webhookRegistradoEm?: Date }) => prisma.integracaoBancaria.update({ where: { id: integracaoId }, data });
       const urlAviso = `${base}/api/webhooks/itau`;
       try {
-        const reg = await prisma.integracaoBancaria.findUnique({ where: { id: integracaoId }, select: { webhookSecret: true, webhookRegistradoEm: true } });
+        const reg = await prisma.integracaoBancaria.findUnique({ where: { id: integracaoId, empresaId }, select: { webhookSecret: true, webhookRegistradoEm: true } });
         let segredo = descriptografar(reg?.webhookSecret);
         const tem = await tiposDoAvisoNoItau(config, urlAviso);
         // Sem o segredo dele, o aviso que está lá seria sempre recusado aqui

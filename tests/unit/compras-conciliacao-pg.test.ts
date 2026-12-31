@@ -548,7 +548,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
         versao, movimento: "COMPRA", categoriaId: "catB", centroCustoId: "ccA", codigoReferencia: "INT-9", observacao: "Conferida", compradorId: "uAdm",
         // O que veio da nota é ignorado, mesmo que venha outra coisa no corpo
         fornecedorId: "fOutro", dataCompra: "2026-01-01", frete: 999, itens: [{ produtoId: "pGas", descricao: "Outro", quantidade: 50, unidade: "kg", valorEstimado: 1 }], ...x }, { id });
-      expect((await salvar({ movimento: "PEDIDO" })).json.campos.movimento).toContain("Desvincule a nota antes");
+      expect((await salvar({ movimento: "PEDIDO" })).json.campos.movimento).toContain("Desvincule a nota ou use Excluir");
       expect((await salvar({ categoriaId: null })).json.campos.categoriaId).toBe("Escolha a categoria.");
       logar(COMPRAS_VER, "uSol");
       expect((await salvar()).status).toBe(403);

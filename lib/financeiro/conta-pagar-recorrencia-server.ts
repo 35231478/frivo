@@ -507,7 +507,7 @@ export async function encerrarNaExclusao(tx: Prisma.TransactionClient, p: { empr
     data: { situacao: "ENCERRADA", encerradaEm: new Date(), encerramentoMotivo: p.motivo },
   });
   if (!count) return;
-  const regra = await tx.contaPagarRecorrencia.findUniqueOrThrow({ where: { id: p.id } });
+  const regra = await tx.contaPagarRecorrencia.findUniqueOrThrow({ where: { id: p.id, empresaId: p.empresaId } });
   await naTrilha(regra, p.usuarioId, "Encerrou a despesa recorrente", [`Contas excluídas: ${p.excluidas}`, `Motivo: ${p.motivo}`], regra, tx);
 }
 

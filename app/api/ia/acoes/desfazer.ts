@@ -170,7 +170,7 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
     case "criar_os": case "os_do_orcamento": {
       const os = await osDe(registro, empresaId);
       // O e-mail que já saiu não volta: a pessoa sabe antes de desfazer
-      const avisado = os && c.tipo === "criar_os" && await prisma.osHistorico.count({ where: { ordemServicoId: registro, acao: ACAO_HISTORICO_AVISO_VISITA } });
+      const avisado = os && c.tipo === "criar_os" && await prisma.osHistorico.count({ where: { ordemServicoId: registro, ordemServico: { empresaId }, acao: ACAO_HISTORICO_AVISO_VISITA } });
       return os && { passos: [{ op: "cancelar_os", id: registro }], texto: `A ${os.numero} fica cancelada.${avisado ? " O e-mail enviado ao cliente não volta." : ""}`, feito: `${os.numero} cancelada.`, precisa: ["ordens", "excluir"] };
     }
     case "agendar_visita": case "trocar_tecnico": {
