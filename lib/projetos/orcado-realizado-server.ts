@@ -7,7 +7,7 @@
 import { round2 as r2 } from "@/lib/arredondar";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { ultimosCustosOuMedios } from "@/lib/estoque/custo";
 import { temModulo } from "@/lib/modulos/servidor";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
@@ -22,7 +22,7 @@ import { orcadoRealizado, receitaAteAgora, type Comprometido, type MaterialSemBa
 import type { CustoReal } from "@/lib/projetos/custo-real";
 
 
-/** O comprometido de cada obra: o que falta chegar dos pedidos abertos (pelo valor estimado; sem ele, o último custo) */
+/** O comprometido de cada obra: o que falta chegar dos pedidos abertos (pelo valor estimado; sem ele, o último custo ou, sem compra, o custo médio) */
 async function comprometidoDasObras(empresaId: string, ids: readonly string[]): Promise<Map<string, Comprometido[]>> {
   const pedidos = await prisma.pedidoCompraInterno.findMany({
     where: { empresaId, projetoId: { in: [...ids] } },
@@ -30,7 +30,7 @@ async function comprometidoDasObras(empresaId: string, ids: readonly string[]): 
   });
   const abertos = pedidos.filter((p) => !pedidoEncerrado(p.status));
   const semValor = [...new Set(abertos.flatMap((p) => p.itens.filter((i) => i.valorEstimado === null && i.produtoId).map((i) => i.produtoId!)))];
-  const custos = semValor.length ? await ultimosCustos(empresaId, semValor) : new Map<string, number>();
+  const custos = semValor.length ? await ultimosCustosOuMedios(empresaId, semValor) : new Map<string, number>();
   const out = new Map<string, Comprometido[]>(ids.map((id) => [id, []]));
   for (const p of abertos) for (const i of p.itens) {
     const q = pendenteDoItem(i.quantidade, recebidoDoItem(i));
