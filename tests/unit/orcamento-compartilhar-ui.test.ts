@@ -57,7 +57,7 @@ const $ = (sel: string) => document.querySelector(sel) as HTMLElement | null;
 const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
 const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 
-async function montar(etapa: string, permissoes: unknown = permissoesTotais(), podeEditar = etapa === "RASCUNHO", venda = false) {
+async function montar(etapa: string, permissoes: unknown = permissoesTotais(), podeEditar = etapa === "RASCUNHO", venda = false, extra: object = {}) {
   const [{ PainelOrcamento }, { AcoesEnvio }, { PermissoesProvider }] = await Promise.all([
     import("@/components/orcamento/painel-orcamento"), import("@/components/orcamento/acoes-envio"), import("@/components/providers/permissoes-provider"),
   ]);
@@ -67,7 +67,7 @@ async function montar(etapa: string, permissoes: unknown = permissoesTotais(), p
   root = createRoot(caixa);
   await act(async () => {
     root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoes as any, children: createElement(PainelOrcamento as any, {
-      topo: { id: "o1", codigo: "ORC-9", nome: "Teste", atualizadoEm: "16/12/2026 22:07", etapa, tokenPublico: "tk", podeEditar, venda },
+      topo: { id: "o1", codigo: "ORC-9", nome: "Teste", atualizadoEm: "16/12/2026 22:07", etapa, tokenPublico: "tk", podeEditar, venda, ...extra },
       aba: "geral", paineis: { geral: createElement("div", null, "geral") }, abas: [{ id: "geral" }],
       compartilhar: createElement(AcoesEnvio as any, { orcamentoId: "o1", codigo: "ORC-9", tokenPublico: "tk", status, etapa }),
     }) }));
@@ -179,5 +179,40 @@ describe("CO-07: um Editar, um PDF e o Compartilhar só compartilha", () => {
   it("celular: os botões do topo têm 44 px de alvo", async () => {
     await montar("RASCUNHO");
     for (const sel of ["[data-lapis-orcamento]", "[data-mais-acoes]", "[data-compartilhar]", "[data-fechar-orcamento]"]) expect($(sel)!.className, sel).toContain("max-md:h-11");
+  });
+});
+
+describe("primeira hora: o próximo passo à vista, no computador e no rodapé do celular", () => {
+  it("rascunho: Enviar ao cliente abre a janela; enviado, volta a Compartilhar", async () => {
+    await montar("RASCUNHO");
+    expect($("[data-compartilhar]")!.textContent!.trim()).toBe("Enviar ao cliente");
+    await clicar($("[data-enviar-celular]"));
+    expect($("[data-janela-compartilhar]")).toBeTruthy();
+    desmontar();
+    await montar("ENVIADO");
+    expect($("[data-compartilhar]")!.textContent!.trim()).toBe("Compartilhar");
+    expect($("[data-rodape-enviar]")).toBeNull();
+    expect($("[data-rodape-aprovou]")).toBeTruthy();
+  });
+
+  it("quem não envia não ganha o botão de enviar", async () => {
+    await montar("RASCUNHO", montarPermissoes({ orcamentos: ["visualizar"] }));
+    expect($("[data-rodape-enviar]")).toBeNull();
+    expect($("[data-compartilhar]")!.textContent!.trim()).toBe("Compartilhar");
+  });
+
+  it("aprovado com a OS sem visita: Agendar visita abre a OS já na data; com visita, some", async () => {
+    await montar("APROVADO", undefined, false, false, { agendarOs: { id: "s1" } });
+    expect(["[data-agendar-visita]", "[data-agendar-celular]"].map((s) => $(s)!.getAttribute("href"))).toEqual(["/ordens/s1?agendar=1", "/ordens/s1?agendar=1"]);
+    desmontar();
+    await montar("APROVADO");
+    expect($("[data-agendar-visita]")).toBeNull();
+    expect($("[data-rodape-agendar]")).toBeNull();
+  });
+
+  it("Cliente aprovou: o nome de quem aprova já vem escrito", async () => {
+    await montar("ENVIADO", undefined, false, false, { contatos: [{ nome: "Marta Alves", principal: true }] });
+    await clicar($("[data-registrar-aprovacao=topo]"));
+    expect(($("[data-modal-aprovacao-equipe] [data-campo=nome]") as HTMLInputElement).value).toBe("Marta Alves");
   });
 });
