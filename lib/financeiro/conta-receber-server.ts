@@ -21,6 +21,7 @@ import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/fatur
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
 import { detalheDaRenegociacao } from "@/lib/financeiro/renegociacao-server";
+import { baixaConciliadaDaConta } from "@/lib/financeiro/conciliacao-guarda";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
 import { formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
@@ -241,6 +242,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       contaBancaria: r.contaBancaria?.nome ?? null, usuario: r.usuario?.nome ?? null,
       estornadoEm: r.estornadoEm, motivoEstorno: r.motivoEstorno, estornadoPor: r.estornadoPor?.nome ?? null,
     })),
+    /** O recebimento conciliado com o extrato do banco: o Editar só muda a descrição e os anexos */
+    baixaConciliadaId: await baixaConciliadaDaConta(prisma, empresaId, "receber", c.id),
     // Baixa total antiga (de antes do histórico): estornável como um recebimento só
     baixaAntiga: temBaixaAntiga(conta) && !conta.recebimentos.some((r) => !r.estornadoEm),
     // Perda: quanto, quando, por quê e quem marcou

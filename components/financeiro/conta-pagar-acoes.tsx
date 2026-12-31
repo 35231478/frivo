@@ -24,9 +24,10 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
+import { EditarConciliadaDaConta } from "@/components/financeiro/editar-conciliada-da-conta";
 import { ExcluirParcelado } from "@/components/financeiro/excluir-parcelado";
 import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
-import { motivoNaoAbrirEditarPagar, motivoNaoCancelarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { motivoNaoAbrirEditarPagar, motivoNaoCancelarContaPagar, motivoNaoExcluirContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
 import { PainelDetalhe } from "@/components/financeiro/detalhe/painel-detalhe";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
@@ -57,6 +58,8 @@ export interface ContaPagarAcao {
   formaPagamento?: string | null;
   /** Parcela de um parcelado: o menu diz "Editar parcela", como no receber */
   ehParcela?: boolean;
+  /** O pagamento conciliado com o extrato do banco: o Editar abre só com a descrição e os anexos (vem do detalhe) */
+  baixaConciliadaId?: string | null;
   /** Aprovar pagamento: null = a empresa não exige (ou não há mais o que aprovar) */
   situacaoAprovacao?: SituacaoAprovacao | null;
   lancadaPorMim?: boolean;
@@ -101,6 +104,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const fechar = () => { setModal(null); setEstornarId(null); };
   const finalizada = conta.status === "PAGO_TOTAL" || conta.status === "CANCELADO";
   const naoCancelar = motivoNaoCancelarContaPagar(conta) ?? undefined;
+  const naoExcluir = motivoNaoExcluirContaPagar(conta) ?? undefined;
   // D10: estorno de pagamento, com a mesma permissão de pagar; também na conta quitada (é o caso mais comum)
   const podeEstornar = podeMexer && conta.valorPago > 0 && !motivoNaoEstornarPagamento(conta, {});
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
@@ -156,8 +160,8 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   }
 
   // O mesmo menu na lista e no painel. P6/P7: os nomes e a ordem do Conta Azul (Informar pagamento, Editar
-  // lançamento, Marcar como agendado, Ver detalhes do lançamento, o Excluir do Conta Azul, que no Frivo é Cancelar);
-  // os do Frivo (histórico, estorno, boleto, repetir) ficam antes do Cancelar
+  // lançamento, Marcar como agendado, Ver detalhes do lançamento e, por último, Excluir lançamento); os do Frivo
+  // (histórico, estorno, boleto, repetir, cancelar) ficam antes do Excluir
   const itens = (f: () => void, o: { comPagar?: boolean; onDetalhes?: () => void } = {}) => (
     <>
       {podeDecidir && !finalizada && (
@@ -194,8 +198,12 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
           <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar lançamento</ItemMenu>
         </>
       )}
-      {/* Como no Conta Azul: a cancelada sai da lista e o parcelado sai inteiro (a janela mostra as parcelas e o que impede) */}
-      {podeMexer && conta.status === "CANCELADO" && <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} perigo id="excluir">{conta.ehParcela ? "Excluir parcela" : "Excluir lançamento"}</ItemMenu>}
+      {/* O Excluir do Conta Azul, o mesmo do Extrato, da Competência e do receber: a janela mostra o que impede. A conta
+          sai da lista; o parcelado sai inteiro, com as parcelas (a parcela cancelada também sai sozinha) */}
+      {podeMexer && conta.ehParcela && conta.status === "CANCELADO" && <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} perigo id="excluir">Excluir parcela</ItemMenu>}
+      {podeMexer && !conta.ehParcela && (
+        <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluirLancamento"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">Excluir lançamento</ItemMenu>
+      )}
       {podeMexer && conta.ehParcela && <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluirLancamento"); }} perigo id="excluir-lancamento">Excluir lançamento parcelado</ItemMenu>}
     </>
   );
@@ -207,10 +215,15 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
           onPronto={() => { ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); }} />
       )}
       {/* PR E: o "Editar lançamento" empilhado (Voltar volta um nível). Monta só aberto: cada vez, a conta como está */}
-      {!onPainel && conta.id && ctlPainel.atual === "editar" && !motivoFechada && (
+      {!onPainel && conta.id && ctlPainel.atual === "editar" && !motivoFechada && !conta.baixaConciliadaId && (
         <EditarLancamentoPagar id={conta.id} numero={conta.numero} onCancelar={ctlPainel.fechar}
           onPronto={() => { ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); }}
           onSalvoInformar={() => { ctlPainel.abrir("pagar"); router.refresh(); onAlterada?.(); }} />
+      )}
+
+      {!onPainel && conta.id && ctlPainel.atual === "editar" && conta.baixaConciliadaId && (
+        <EditarConciliadaDaConta lado="pagar" conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao ?? "" }} baixaId={conta.baixaConciliadaId}
+          onFechar={ctlPainel.fechar} onAlterada={() => { depoisDoVoltar(() => router.refresh()); onAlterada?.(); }} onExcluida={excluida} />
       )}
 
       <Modal aberto={modal === "historico"} onFechar={fechar} titulo={`Histórico — ${conta.numero}`} folha>
@@ -242,7 +255,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
       <Modal aberto={modal === "excluir"} onFechar={fechar} titulo={`Excluir ${conta.numero}`} folha>
         <ExcluirParcelado lado="pagar" contaId={conta.id} inteiro={false} onPronto={excluida} onCancelar={fechar} />
       </Modal>
-      <Modal aberto={modal === "excluirLancamento"} onFechar={fechar} titulo="Excluir lançamento parcelado" folha>
+      <Modal aberto={modal === "excluirLancamento"} onFechar={fechar} titulo={conta.ehParcela ? "Excluir lançamento parcelado" : `Excluir ${conta.numero}`} folha>
         <ExcluirParcelado lado="pagar" contaId={conta.id} inteiro onPronto={excluida} onCancelar={fechar} />
       </Modal>
     </>

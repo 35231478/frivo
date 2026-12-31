@@ -8,6 +8,7 @@
  */
 import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { prisma } from "@/lib/prisma";
+import { baixaConciliadaDaConta } from "@/lib/financeiro/conciliacao-guarda";
 import type { SituacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento";
 import { exigeAprovacao, situacaoAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
@@ -61,6 +62,8 @@ export interface DetalhePagar {
     id: string; valor: number; jurosMulta: number; multa: number; desconto: number; data: string; formaPagamento: string | null; conta: string | null; observacao: string | null;
     temComprovante: boolean; usuario: string | null; estornadoEm: string | null; motivoEstorno: string | null; estornadoPor: string | null;
   }[];
+  /** O pagamento conciliado com o extrato do banco: o Editar só muda a descrição e os anexos */
+  baixaConciliadaId?: string | null;
   eventos: { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuario: string | null }[];
   /** Por que não se edita (paga, cancelada); null = edita */
   naoEditar: string | null;
@@ -115,7 +118,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
     : (c.parcelaTotal ?? 0) > 1 && c.notaCompraId ? { notaCompraId: c.notaCompraId }
     : (c.parcelaTotal ?? 0) > 1 && c.recebimentoCompraId ? { recebimentoCompraId: c.recebimentoCompraId } : null;
 
-  const [anexos, irmas, repeticao, contaPadraoId, comComprovante, contasVeiculo] = await Promise.all([
+  const [anexos, irmas, repeticao, contaPadraoId, comComprovante, contasVeiculo, baixaConciliadaId] = await Promise.all([
     anexosDoDetalhePagar(empresaId, c.id, c.lancamentoId),
     ondeIrmas
       ? prisma.contaPagar.findMany({
@@ -128,6 +131,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
     prisma.pagamentoContaPagar.findMany({ where: { contaPagarId: c.id, comprovante: { not: null } }, select: { id: true } }),
     // O documento ou a manutenção do veículo guarda o id da conta (sem FK): a origem "Despesa de veículo"
     idsDasContasDeVeiculo(empresaId, { in: [c.id] }),
+    baixaConciliadaDaConta(prisma, empresaId, "pagar", c.id),
   ]);
   // "Tipo de despesa": a origem da conta, pelas mesmas regras da coluna Origem e do filtro (lib/financeiro/lista-pagar)
   const origem = origemPagarDaConta({
@@ -199,6 +203,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
     })),
     eventos,
     naoEditar: motivoNaoEditarContaPagar(c),
+    baixaConciliadaId,
     contaPadraoId,
   };
 }

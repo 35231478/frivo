@@ -68,6 +68,16 @@ export function motivoNaoCancelarContaPagar(c: ContaPagarSituacao): string | nul
   return null;
 }
 
+/**
+ * O "Excluir lançamento" da despesa (linha, lote e Extrato): a paga estorna antes. A origem (compra, folha, OS), o mês
+ * fechado e a conciliação quem confere é o servidor (lib/financeiro/excluir-lancamento-server), e a janela mostra.
+ */
+export const MSG_EXCLUIR_PAGA = "Despesa paga: estorne o pagamento antes.";
+export function motivoNaoExcluirContaPagar(c: ContaPagarSituacao): string | null {
+  if (c.status === "PAGO_TOTAL") return MSG_EXCLUIR_PAGA;
+  return c.status === "PAGO_PARCIAL" || Number(c.valorPago ?? 0) > 0 ? "Já tem pagamento: estorne antes de excluir." : null;
+}
+
 /** Editar: conta paga ou cancelada está encerrada; a tela já esconde o botão e a rota passa a recusar. */
 export function motivoNaoEditarContaPagar(c: ContaPagarSituacao): string | null {
   if (c.status === "CANCELADO") return "Conta cancelada não muda.";

@@ -101,7 +101,7 @@ describe("janela Desfazer conciliação", () => {
     expect(chamadas.at(-1)).toMatchObject({ metodo: "POST", corpo: { movimento: "r-rc3", modo: "MANTER" } });
     expect(chamadas.at(-1)!.corpo.motivo).toBeUndefined();
     expect(avisos.toast).toHaveBeenCalledWith("Conciliação desfeita.");
-    expect(onFechar).toHaveBeenCalledWith(true);
+    expect(onFechar).toHaveBeenCalledWith(true, "MANTER");
   });
 
   it("voltar para em aberto num clique, sem motivo; com motivo, ele vai junto", async () => {
@@ -112,7 +112,7 @@ describe("janela Desfazer conciliação", () => {
     await clicar(botao("ESTORNAR"));
     expect(chamadas.at(-1)).toMatchObject({ metodo: "POST", corpo: { movimento: "r-rc3", modo: "ESTORNAR", motivo: "Conciliei no lançamento errado" } });
     expect(avisos.toast).toHaveBeenCalledWith("Conciliação desfeita e lançamento de volta em aberto.");
-    expect(onFechar).toHaveBeenCalledWith(true);
+    expect(onFechar).toHaveBeenCalledWith(true, "ESTORNAR");
   });
 
   it("a recusa do servidor aparece na janela, que fica aberta", async () => {
