@@ -19,15 +19,15 @@ export const entradaOs = z.object({
 }).strict(); // campo a mais (empresaId, usuarioId) é recusado, não ignorado
 
 export const DESCRICAO_PREPARAR_OS =
-  "Prepara uma nova OS num cartão editável, para a pessoa confirmar na tela. Só PREPARA. Mande o que ela disse, com as palavras dela.";
+  "Prepara uma nova OS num cartão editável, para a pessoa confirmar. Só PREPARA. Mande o que ela disse, como disse.";
 
 export const SCHEMA_PREPARAR_OS = {
   type: "object",
   properties: {
-    cliente: { type: "string", description: "Nome, nome fantasia ou CNPJ/CPF do cliente" },
+    cliente: { type: "string", description: "Nome, fantasia ou CNPJ/CPF" },
     descricao: { type: "string", description: "O serviço ou o problema" },
     local: { type: "string", description: "Local do cliente" },
-    equipamentos: { type: "array", items: { type: "string" }, description: "Os citados (ex.: split da recepção)" },
+    equipamentos: { type: "array", items: { type: "string" }, description: "Ex.: split da recepção" },
     tipo: { type: "string", description: "Tipo de OS" },
     tecnico: { type: "string", description: "Responsável" },
     outrosTecnicos: { type: "array", items: { type: "string" } },
@@ -35,7 +35,7 @@ export const SCHEMA_PREPARAR_OS = {
     data: { type: "string", description: "Dia da visita, AAAA-MM-DD" },
     hora: { type: "string", description: "HH:MM (obrigatória com data)" },
     prioridade: { type: "string", enum: [...PRIORIDADES_OS] },
-    avisarCliente: { type: "boolean", description: "Pediu para avisar o cliente" },
+    avisarCliente: { type: "boolean", description: "Só se pediu" },
   },
   required: ["cliente"],
 };
