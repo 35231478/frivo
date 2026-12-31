@@ -1,17 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, MessageCircle, Send } from "lucide-react";
 import { AvisoArtSemUso } from "@/components/arts/aviso-sem-uso";
 import { CampoArt } from "@/components/arts/campo-art";
 import type { RtOpcao } from "@/components/arts/form-art";
+import { RESPONSAVEL_TECNICO } from "@/components/cadastro-rapido/definicoes";
+import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
+import { CampoExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { Select } from "@/components/ui/select";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { chaveDoAlvo, type AvisoSemUso } from "@/lib/arts/sem-uso";
 import { andamentoDosPlanos, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
@@ -23,10 +25,12 @@ import { andamentoDosPlanos, type LocalDoContrato } from "@/lib/pmoc-do-contrato
 export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId: string; clienteId: string; locais: LocalDoContrato[] }) {
   const router = useRouter();
   const { pode } = usePermissoes();
-  const { rascunhos, publicados, faltaArt, faltaRt, semAssinatura } = andamentoDosPlanos(locais);
+  const { rascunhos, publicados, faltaArt, faltaRt, semExecutor, semAssinatura } = andamentoDosPlanos(locais);
   const [art, setArt] = useState<{ id: string | null; numero: string | null }>({ id: null, numero: null });
   const [rt, setRt] = useState("");
   const [rts, setRts] = useState<RtOpcao[] | null>(null);
+  const [executor, setExecutor] = useState("");
+  const opcoesExecutor = useOpcoesExecutor(null, semExecutor);
   const [feitos, setFeitos] = useState<number | null>(null);
   const [falhas, setFalhas] = useState<{ nome: string; erro: string }[]>([]);
   const [erro, setErro] = useState("");
@@ -34,11 +38,12 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
   const [arts, setArts] = useState<AvisoSemUso[]>([]);
   const ocupado = useRef(false);
 
-  async function carregarRts() {
-    if (rts) return;
-    const r = await fetch("/api/arts?rts=1").catch(() => null);
-    setRts(r?.ok ? await r.json() : []);
-  }
+  useEffect(() => {
+    if (!faltaRt) return;
+    let vivo = true;
+    fetch("/api/arts?rts=1").then((r) => (r.ok ? r.json() : [])).catch(() => []).then((l) => { if (vivo) setRts(Array.isArray(l) ? l : []); });
+    return () => { vivo = false; };
+  }, [faltaRt]);
 
   async function publicar() {
     if (ocupado.current) return;
@@ -50,7 +55,8 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
       const n = rascunhos.length;
       if (!(await confirmar({ mensagem: `${n === 1 ? "Publicar o plano" : `Publicar os ${n} planos`}? As OS do cronograma são geradas na agenda.`, confirmarTexto: "Publicar" }))) return;
       setFeitos(0);
-      const c = await fetch("/api/pmocs/do-contrato/completar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId, artId: art.id, responsavelTecnicoId: rt || null }) });
+      const c = await fetch("/api/pmocs/do-contrato/completar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId, artId: art.id, responsavelTecnicoId: rt || null,
+        ...(executor && { tecnicoPadraoId: decodificarExecutor(executor).tecnicoId, equipePadraoId: decodificarExecutor(executor).equipeId }) }) });
       if (!c.ok) { setErro((await c.json().catch(() => ({}))).erro ?? "Não foi possível publicar os planos. Tente de novo."); return; }
       // Um de cada vez: 50 locais não estouram o tempo do pedido, e o que falhar não segura os outros
       let ok = 0, os = 0; const ruins: { nome: string; erro: string }[] = [], paradas = new Map<string, AvisoSemUso>();
@@ -88,7 +94,7 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
     <div className="space-y-3 rounded-lg border border-surface-border bg-surface-alt p-3" data-publicar-e-assinar>
       {n > 0 && (
         <div className="space-y-3" data-publicar-planos={n}>
-          {(faltaArt || faltaRt) && (
+          {(faltaArt || faltaRt || semExecutor) && (
             <FormGrid cols={2}>
               {faltaArt && (
                 <FormField label="ART" required dica="Uma vez só: vai para o contrato e para todos os planos que ainda estão sem ART.">
@@ -97,9 +103,23 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
               )}
               {faltaRt && (
                 <FormField label="Responsável técnico" required dica="Uma vez só: vai para o contrato e para todos os planos que ainda estão sem.">
-                  <Select value={rt} onChange={(e) => setRt(e.target.value)} onFocus={() => void carregarRts()} onPointerDown={() => void carregarRts()} placeholder="Selecione..." data-rt-dos-planos>
-                    {(rts ?? []).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-                  </Select>
+                  <div data-rt-dos-planos>
+                    <SelectCadastroRapido value={rt} onChange={setRt} placeholder={rts ? "Selecione..." : "Carregando..."} opcoes={(rts ?? []).map((t) => ({ value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) }))}
+                      entidade={RESPONSAVEL_TECNICO.entidade} campos={RESPONSAVEL_TECNICO.campos} campoBusca="nome" permissao={RESPONSAVEL_TECNICO.permissao} linkCadastroCompleto={RESPONSAVEL_TECNICO.link}
+                      criar={async (v) => {
+                        const t = await RESPONSAVEL_TECNICO.criar(v);
+                        setRts((l) => [...(l ?? []), t].sort((a, b) => a.nome.localeCompare(b.nome)));
+                        setRt(t.id);
+                        return { value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) };
+                      }} />
+                  </div>
+                </FormField>
+              )}
+              {semExecutor && (
+                <FormField label="Quem executa as OS do cronograma" dica="Vai para os planos que ainda estão sem técnico nem equipe. Em branco, as OS nascem sem responsável e a escolha fica para cada uma.">
+                  <div data-executor-dos-planos>
+                    <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={executor} onChange={setExecutor} opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" />
+                  </div>
                 </FormField>
               )}
             </FormGrid>

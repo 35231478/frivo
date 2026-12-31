@@ -9,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { cobertoPeloPlano, contarCobertos, dataISO, pendenciasPublicacao } from "@/lib/pmoc";
 import { conflitosVigentes, mensagemConflito, outrosPlanosNoLocal } from "@/lib/pmoc-vigente-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
+import { validarExecutorDoPlano } from "@/lib/pmoc-executor-server";
+import { ErroPmoc } from "@/lib/pmoc-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
 import { artQueCobre, artsDosContratos, rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
 import { definirArtDoContrato, ondeArtDoCliente } from "@/lib/arts/art-server";
@@ -22,9 +24,9 @@ export class ErroPublicar extends Error {
 /**
  * A ART e o RT informados UMA vez para o contrato: vão para o contrato (quando a pessoa pode editá-lo) e para os planos
  * em rascunho que ainda estão sem. Sem nada informado, os rascunhos herdam o que o contrato passou a ter depois que eles
- * foram criados. O que o plano já tem não é trocado.
+ * foram criados. O que o plano já tem não é trocado. "Quem executa" (opcional) vai só para o plano sem técnico nem equipe.
  */
-export async function completarRascunhos(empresaId: string, contratoId: string, d: { artId?: string | null; responsavelTecnicoId?: string | null }, op: { podeEditarContrato: boolean }): Promise<{ atualizados: number }> {
+export async function completarRascunhos(empresaId: string, contratoId: string, d: { artId?: string | null; responsavelTecnicoId?: string | null; tecnicoPadraoId?: string | null; equipePadraoId?: string | null }, op: { podeEditarContrato: boolean }): Promise<{ atualizados: number }> {
   const contrato = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { clienteId: true, responsavelTecnicoId: true } });
   if (!contrato) throw new ErroPublicar("Contrato não encontrado. Atualize a página.", 404);
   const [art, rt] = await Promise.all([
@@ -33,6 +35,14 @@ export async function completarRascunhos(empresaId: string, contratoId: string, 
   ]);
   if (d.artId && !art) throw new ErroPublicar("ART não encontrada neste cliente. Atualize a página.", 404, "artId");
   if (d.responsavelTecnicoId && !rt) throw new ErroPublicar("Responsável técnico não encontrado. Atualize a página.", 404, "responsavelTecnicoId");
+  const quem = { tecnicoPadraoId: d.tecnicoPadraoId || null, equipePadraoId: d.equipePadraoId || null };
+  const semQuem = quem.tecnicoPadraoId || quem.equipePadraoId ? (await prisma.pmoc.findMany({
+    where: { empresaId, contratoId, clienteId: contrato.clienteId, ativo: true, status: "RASCUNHO", tecnicoPadraoId: null, equipePadraoId: null }, select: { id: true },
+  })).map((p) => p.id) : [];
+  try { for (const id of semQuem) await validarExecutorDoPlano(empresaId, id, quem); } catch (e) {
+    if (e instanceof ErroPmoc) throw new ErroPublicar(e.message, e.status, e.campo);
+    throw e;
+  }
 
   return prisma.$transaction(async (tx) => {
     const doContrato = await rtEArtDoContrato(empresaId, contratoId);
@@ -47,6 +57,7 @@ export async function completarRascunhos(empresaId: string, contratoId: string, 
     let atualizados = 0;
     if (dadosArt) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, OR: [{ artNumero: null }, { artNumero: "" }] }, data: dadosArt })).count;
     if (dadosRt) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, OR: [{ rtNome: null }, { rtNome: "" }] }, data: dadosRt })).count;
+    if (semQuem.length) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, id: { in: semQuem }, tecnicoPadraoId: null, equipePadraoId: null }, data: quem })).count;
     return { atualizados };
   });
 }
