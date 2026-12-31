@@ -23,7 +23,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BB | 1 (#2390) e três consertos | `claude/pacote-fila-25-12-bb`, sobre a master | `0cd2bb64c` | #2392, já na master |
 | BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | `52004204f` | #2403, já na master |
 | BD | 12, de #2395 a #2402, de #2404 a #2406 e #2410 | `claude/pacote-fila-30-12-bd`, sobre a master | `4ac465f95` | #2418, já na master |
-| BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | `089fea5d8` | #2479 |
+| BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | a ponta do ramo | #2479 |
 | BF | 32, de #2433 a #2466, sem o #2457 e o #2463 | `claude/pacote-fila-31-12-bf`, sobre o BE | a ponta do ramo | PR próprio, depois do BE na master |
 
 - **O que chegar agora:** o que vier depois do #2466 vai para o BG.
