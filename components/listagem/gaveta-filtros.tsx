@@ -17,6 +17,16 @@ const MSG_NAO_GUARDOU = "Filtro guardado só neste navegador. Tente de novo com 
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/** As leituras a caminho: o menu existe duas vezes na página (o lateral e o do celular) e pedia a mesma preferência duas vezes */
+const lendo = new Map<string, Promise<{ valor?: unknown } | null>>();
+function lerPreferencia(chave: string, dono: string): Promise<{ valor?: unknown } | null> {
+  const ja = lendo.get(dono);
+  if (ja) return ja;
+  const p = fetch(`/api/preferencias/${chave}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).finally(() => { if (lendo.get(dono) === p) lendo.delete(dono); });
+  lendo.set(dono, p);
+  return p;
+}
+
 /**
  * O que a pessoa guardou dos filtros desta lista (a estrela e os Salvos): o navegador responde na hora e o servidor vem
  * por trás (a mesma rota das preferências das tabelas, chave "filtros:<tela>"); cada mudança grava nos dois.
@@ -38,7 +48,7 @@ export function useFiltrosFavoritos(tela: string) {
     try { const raw = localStorage.getItem(local); if (raw) lido = lerFiltrosFavoritos(JSON.parse(raw)); } catch { /* sem storage */ }
     agora.current = lido;
     setGuardado(lido);
-    fetch(`/api/preferencias/${chave}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j: { valor?: unknown } | null) => {
+    lerPreferencia(chave, local).then((j) => {
       // A pessoa já mexeu antes de o servidor responder: vale o que ela fez
       if (vivo && j?.valor && agora.current === lido) por(lerFiltrosFavoritos(j.valor));
     }).catch(() => {});
@@ -46,9 +56,11 @@ export function useFiltrosFavoritos(tela: string) {
   }, [chave, local, por]);
   const gravar = useCallback((v: FiltrosFavoritos) => {
     por(v);
+    // Quem abrir depois desta gravação lê de novo
+    lendo.delete(local);
     fetch(`/api/preferencias/${chave}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) })
       .then((r) => { if (!r.ok) toast(MSG_NAO_GUARDOU, "erro"); }).catch(() => toast(MSG_NAO_GUARDOU, "erro"));
-  }, [chave, por]);
+  }, [chave, local, por]);
   const alternar = useCallback((id: string) => {
     const { favoritos } = agora.current;
     gravar({ ...agora.current, favoritos: favoritos.includes(id) ? favoritos.filter((x) => x !== id) : [...favoritos, id] });
