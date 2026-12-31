@@ -49,7 +49,7 @@ export async function medirMes(empresaId: string, competencia: string): Promise<
       select: {
         id: true, ordemServicoId: true, equipeId: true, tipoOsId: true, prazo: true, dataAgendada: true, concluidaEm: true, iniciadaEm: true,
         // A9: quem estava (os presentes informados pelo app) e as pausas, para as horas de cada um
-        ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } },
+        ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true, motivo: true } },
         // O número da OS e a justificativa do atraso (motivo, explicação, quem e quando)
         ordemServico: { select: {
           numero: true, chamadoNumero: true, atrasoJustificadoMotivo: true, atrasoJustificadoObs: true, atrasoJustificadoEm: true,

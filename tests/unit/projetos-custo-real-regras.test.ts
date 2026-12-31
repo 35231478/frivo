@@ -73,7 +73,7 @@ describe("horasDaAtividade", () => {
   const exec = (i: Date, f: Date, p: readonly { inicio: Date; fim: Date | null }[]) => tempoDeExecucaoMs(i, f, p);
   it("do início à conclusão, sem as pausas", () => {
     // 08:00 às 17:00 de Brasília (11:00 a 20:00 UTC) com almoço de 1 h → 8 h
-    expect(horasDaAtividade(t("2027-01-04T11:00:00Z"), t("2027-01-04T20:00:00Z"), [{ inicio: t("2027-01-04T15:00:00Z"), fim: t("2027-01-04T16:00:00Z") }], exec)).toBe(8);
+    expect(horasDaAtividade(t("2027-01-04T11:00:00Z"), t("2027-01-04T20:00:00Z"), [{ inicio: t("2027-01-04T15:00:00Z"), fim: t("2027-01-04T16:00:00Z"), motivo: "Almoço" }], exec)).toBe(8);
   });
   it("a que atravessa dias conta no máximo a jornada de cada dia", () => {
     // 08:00 de um dia às 18:00 do outro (Brasília) = 34 h; dois dias × 10 h = 20 h

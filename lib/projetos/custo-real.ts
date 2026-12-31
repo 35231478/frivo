@@ -18,6 +18,7 @@
  */
 import { round2 as r2 } from "@/lib/arredondar";
 import { centavos } from "@/lib/folha/calculo";
+import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 import { GRUPOS_CUSTO, LABEL_GRUPO, type GrupoCusto } from "@/lib/projetos/planilha";
 
 /** O custo das horas de uma pessoa numa atividade, em centavos: a mesma conta na obra, no apontamento e na Margem */
@@ -127,8 +128,8 @@ export function custoReal(f: FontesCustoReal, porPessoa: boolean): CustoReal {
   };
 }
 
-/** Um intervalo de tempo (pausa) */
-export interface Intervalo { inicio: Date; fim: Date | null }
+/** Uma pausa; o motivo separa a espera da OS reaberta das outras */
+export interface Intervalo { inicio: Date; fim: Date | null; motivo: string }
 
 /**
  * As horas de uma atividade: da largada à conclusão, sem as pausas (as que se cruzam contam uma vez); no máximo a
@@ -136,7 +137,28 @@ export interface Intervalo { inicio: Date; fim: Date | null }
  */
 export function horasDaAtividade(inicio: Date | null, fim: Date | null, pausas: readonly Intervalo[], tempoExecucaoMs: (i: Date, f: Date, p: readonly Intervalo[]) => number): number {
   if (!inicio || !fim || fim <= inicio) return 0;
-  return limitarJornada(inicio, fim, tempoExecucaoMs(inicio, fim, pausas));
+  return r4(trechosDaReabertura(inicio, fim, pausas).reduce((s, t) => s + limitarJornada(t.inicio, t.fim, tempoExecucaoMs(t.inicio, t.fim, pausas)), 0));
+}
+
+/** O dia de Brasília (UTC−3) */
+const diaBR = (d: Date) => Math.floor((d.getTime() - 3 * 3_600_000) / 86_400_000);
+
+/**
+ * As idas da OS reaberta: a jornada máxima vale para cada uma, como em duas OS. Sem isso, os dias de espera aumentavam o
+ * teto, e as horas do primeiro dia cortadas por ele voltavam. A retomada no mesmo dia continua a mesma ida: um dia, um
+ * teto. A atividade nunca reaberta é uma ida só.
+ */
+export function trechosDaReabertura(inicio: Date, fim: Date, pausas: readonly Intervalo[]): { inicio: Date; fim: Date }[] {
+  const out: { inicio: Date; fim: Date }[] = [];
+  let desde = inicio;
+  for (const p of pausas.filter((p) => p.motivo === MOTIVO_REABERTA).sort((a, b) => a.inicio.getTime() - b.inicio.getTime())) {
+    const volta = p.fim ?? fim;
+    if (volta <= desde || p.inicio >= fim || diaBR(volta) === diaBR(p.inicio)) continue;
+    if (p.inicio > desde) out.push({ inicio: desde, fim: p.inicio });
+    desde = volta;
+  }
+  if (fim > desde) out.push({ inicio: desde, fim });
+  return out;
 }
 
 /**
@@ -145,8 +167,7 @@ export function horasDaAtividade(inicio: Date | null, fim: Date | null, pausas: 
  */
 export function limitarJornada(inicio: Date, fim: Date, ms: number): number {
   if (fim <= inicio) return 0;
-  // Os dias de Brasília (UTC−3) que a atividade atravessa
-  const diaBR = (d: Date) => Math.floor((d.getTime() - 3 * 3_600_000) / 86_400_000);
+  // Os dias de Brasília que a atividade atravessa
   const dias = Math.max(1, diaBR(fim) - diaBR(inicio) + 1);
   return r4(Math.min(Math.max(0, ms) / 3_600_000, dias * JORNADA_MAXIMA_DIA));
 }

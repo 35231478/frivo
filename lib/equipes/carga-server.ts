@@ -23,7 +23,7 @@ async function mediaDosLocais(empresaId: string, unidadeIds: string[], tipos: st
   const { ano, mes, dia } = partesBR(agora);
   const feitas = await prisma.atividadeOs.findMany({
     where: { empresaId, status: "CONCLUIDA", tipoOsId: { in: tipos }, concluidaEm: { gte: inicioDiaBR(ano - 1, mes, dia) }, iniciadaEm: { not: null }, ordemServico: { empresaId, unidadeId: { in: unidadeIds }, status: { not: "CANCELADA" } } },
-    select: { iniciadaEm: true, concluidaEm: true, pausas: { select: { inicio: true, fim: true } }, ordemServico: { select: { unidadeId: true } } },
+    select: { iniciadaEm: true, concluidaEm: true, pausas: { select: { inicio: true, fim: true, motivo: true } }, ordemServico: { select: { unidadeId: true } } },
   });
   const soma = new Map<string, { min: number; n: number }>();
   for (const a of feitas) {

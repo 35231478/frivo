@@ -47,7 +47,7 @@ export async function custosPorHora(db: Db, empresaId: string, ids: string[]): P
 
 /** A atividade concluída como o custo real lê: as pessoas, as pausas e o custo por hora congelado na conclusão */
 export const SELECT_ATIVIDADE_CUSTO = {
-  id: true, ordemServicoId: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } },
+  id: true, ordemServicoId: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true, motivo: true } },
   // O custo por hora congelado na conclusão (o apontamento); sem ele, o custo de hoje
   apontamentosObra: { select: { tecnicoId: true, custoHora: true } },
 } as const;
