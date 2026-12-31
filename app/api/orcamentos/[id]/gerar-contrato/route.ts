@@ -12,6 +12,7 @@ import { definirArtDoContrato, ondeArtDoCliente } from "@/lib/arts/art-server";
 import { vencimentoDoContrato } from "@/lib/orcamentos/recorrencia";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { calcularDataFimContrato } from "@/lib/utils";
 import { faturamentoDoContrato } from "@/lib/orcamentos/venda-server";
 import { gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 
@@ -62,6 +63,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
   // Proposta sem início: o contrato começa hoje, o DIA de Brasília. Com o instante, depois das 21h as cobranças começavam
   // no dia seguinte: em 31/12 a tela dizia dezembro e a primeira conta a receber nascia em janeiro
   const dataInicio = orcamento.dataInicioContrato ?? hojeDiaCivil();
+  // O término combinado em meses conta do início de verdade. Sem início na proposta, a data de término nunca foi gravada,
+  // e o contrato de 12 meses nascia por tempo indeterminado
+  const dataFim = orcamento.dataFimContrato ?? calcularDataFimContrato(dataInicio, orcamento.vigenciaMeses);
 
   // Unidades cobertas: derivadas dos equipamentos selecionados na proposta; sem equipamento escolhido, o local da proposta
   let unidadeIds = orcamento.equipamentosCobertos.length
@@ -101,11 +105,11 @@ export async function POST(_req: NextRequest, { params }: Params) {
         valorTotal: valorTotalDaVigencia(
           orcamento.valorMensal != null ? Number(orcamento.valorMensal) : null,
           chaveDiaCivil(dataInicio),
-          orcamento.dataFimContrato ? chaveDiaCivil(orcamento.dataFimContrato) : null,
+          dataFim ? chaveDiaCivil(dataFim) : null,
           repeticao,
         ),
         dataInicio,
-        dataFim: orcamento.dataFimContrato,
+        dataFim,
         // Venda recorrente (como no CA): o dia da geração vira o do contrato; "vencer sempre no dia" vira dia fixo do mês
         // (sem ele, vence no dia da geração, como antes)
         diaFaturamento: orcamento.diaFaturamento,
