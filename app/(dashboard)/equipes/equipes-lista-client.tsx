@@ -17,6 +17,7 @@ import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
+import { DICA_OCUPACAO, textoOcupacao } from "@/lib/equipes/carga";
 import { DICA_VISITAS, GavetaEquipe, type AbaEquipe } from "@/components/equipes/gaveta-equipe";
 import { plural } from "@/lib/texto/plural";
 import { PLANILHA } from "@/lib/planilha";
@@ -32,6 +33,8 @@ export interface EquipeLinha {
   membros: string[]; veiculos: string[]; criadoEm: string; observacoes?: string | null;
   /** Contratos ativos da equipe e as visitas deles no mês (lib/equipes/contratos-da-equipe-server) */
   contratos?: number; visitas?: number;
+  /** Horas previstas no mês sobre a jornada da equipe, em %. null = sem conta (lib/equipes/carga) */
+  ocupacao?: number | null;
 }
 
 const COLUNAS = (veContratos: boolean, veVisitas: boolean): ColunaPro[] => [
@@ -40,7 +43,7 @@ const COLUNAS = (veContratos: boolean, veVisitas: boolean): ColunaPro[] => [
   { id: "membros", titulo: "Colaboradores", ordenar: "membros", largura: 280, classe: "truncate" },
   { id: "veiculos", titulo: "Veículos", ordenar: "veiculos", largura: 180, classe: "truncate" },
   ...(veContratos ? [{ id: "contratos", titulo: "Contratos", largura: 104, alinhar: "direita" as const, dica: "Contratos ativos com esta Equipe da preventiva." }] : []),
-  ...(veVisitas ? [{ id: "visitas", titulo: "Visitas no mês", largura: 132, alinhar: "direita" as const, dica: DICA_VISITAS }] : []),
+  ...(veVisitas ? [{ id: "visitas", titulo: "Visitas no mês", largura: 132, alinhar: "direita" as const, dica: DICA_VISITAS }, { id: "ocupacao", titulo: "Ocupação do mês", largura: 148, alinhar: "direita" as const, dica: DICA_OCUPACAO }] : []),
   { id: "status", titulo: "Situação", ordenar: "status", largura: 96 },
   { id: "criadoEm", titulo: "Cadastrada em", ordenar: "criadoEm", largura: 124, oculta: true },
   { id: "acoes", titulo: "Editar", fixa: true, largura: 60, alinhar: "direita", classe: "py-0.5" },
@@ -143,7 +146,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
                         </span>
                         <span className="block text-xs text-ink-muted truncate mt-0.5">{e.lider ? `Líder: ${e.lider}` : "Sem líder"}</span>
                         <span className="block text-xs text-ink-subtle truncate">{[quantos(e.membros.length), ...e.veiculos].join(" · ")}</span>
-                        {veContratos && <span className="block text-xs text-ink-subtle" data-contratos-cartao>{[plural(e.contratos ?? 0, "contrato", "contratos"), ...(veVisitas ? [`${plural(e.visitas ?? 0, "visita", "visitas")} no mês`] : [])].join(" · ")}</span>}
+                        {veContratos && <span className="block text-xs text-ink-subtle" data-contratos-cartao>{[plural(e.contratos ?? 0, "contrato", "contratos"), ...(veVisitas ? [`${plural(e.visitas ?? 0, "visita", "visitas")} no mês`, ...(e.ocupacao != null ? [`${textoOcupacao(e.ocupacao)} de ocupação`] : [])] : [])].join(" · ")}</span>}
                         {!e.ativa && <span className="inline-block mt-1.5"><Status ativa={false} /></span>}
                       </span>
                     </>
@@ -181,6 +184,7 @@ export function EquipesListaClient({ itens, total, filtros: f, resumo, podeGeren
                         ? <button type="button" onClick={() => abrir(e.id, "contratos")} className={cn(PLANILHA.numero, "text-primary-600 hover:underline")} aria-label={`${plural(e.contratos, "contrato", "contratos")} da ${e.nome}`} data-abrir-contratos={e.id}>{e.contratos}</button>
                         : vazio,
                       visitas: e.visitas ? <span className={PLANILHA.numero}>{e.visitas}</span> : vazio,
+                      ocupacao: e.ocupacao != null && e.visitas ? <span className={cn(PLANILHA.numero, e.ocupacao > 100 && "font-semibold text-atrasado-texto")} data-ocupacao>{textoOcupacao(e.ocupacao)}</span> : vazio,
                       status: <Status ativa={e.ativa} />,
                       criadoEm: <span className={PLANILHA.data}>{formatarData(e.criadoEm)}</span>,
                       acoes: href ? (

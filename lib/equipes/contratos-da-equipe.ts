@@ -45,6 +45,11 @@ export const moverContratosSchema = z.object({
   simular: z.boolean().optional(),
 }).strict().refine((d) => d.simular || d.contratoIds.length <= LOTE_CONTRATOS, { message: `Envie até ${LOTE_CONTRATOS} contratos por vez.`, path: ["contratoIds"] });
 
+/** Como fica a ocupação: quem atende hoje e quem recebe, a equipe ou "t:<id>" do colaborador */
+export const ocupacaoSchema = z.object({
+  contratoIds: z.array(z.string().min(1)).min(1).max(5000), de: z.string().min(1).nullable(), para: z.string().min(1).nullable(),
+}).strict();
+
 export interface ResultadoMover { contratos: number; os: number; ficaram: { numero: string; motivo: string }[] }
 
 export const textoLevarFuturas = (n: number) => (n === 1 ? "Levar também a 1 OS futura" : `Levar também as ${n} OS futuras`);

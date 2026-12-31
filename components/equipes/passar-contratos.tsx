@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { plural } from "@/lib/texto/plural";
+import { ComoFica } from "@/components/equipes/carga-equipe";
 import { DETALHE_FUTURAS, LOTE_CONTRATOS, textoLevarFuturas, textoMovidos, type ResultadoMover } from "@/lib/equipes/contratos-da-equipe";
 
 const ROTA = "/api/equipes/contratos/mover";
@@ -128,6 +129,7 @@ export function PassarContratos({ ids, de, comSemEquipe = true, onCancelar, aoPa
       {falhou && <ErroAoCarregar compacto oque={doColaborador ? "as equipes e os colaboradores" : "as equipes"} onTentar={tentar} />}
       {futuras.erro && <ErroAoCarregar compacto oque="as OS futuras" motivo={futuras.erro} onTentar={futuras.recontar} />}
       <CaixaOsFuturas id="contratos-equipe" n={futuras.n} marcado={levar} onChange={setLevar} texto={textoLevarFuturas} detalhe={DETALHE_FUTURAS} />
+      <ComoFica ids={ids} de={de} para={para === SEM ? null : para || undefined} ligado={levar} />
       {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {onCancelar && <Button type="button" variant="secondary" onClick={onCancelar} disabled={enviando}>Cancelar</Button>}
