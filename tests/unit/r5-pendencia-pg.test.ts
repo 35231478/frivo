@@ -388,7 +388,9 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
 
   it("a rotina diária: o aviso de vencida sai uma vez só (quem faz orçamento); a rota exige o segredo", async () => {
     h.emails = [];
-    const depois = new Date(Date.now() + 10 * 86_400_000); // 2 dias úteis com fim de semana e feriado no meio passam de 5 dias corridos
+    // Um dia depois do prazo mais distante em aberto: "hoje + 10 dias" saía da janela do aviso quando hoje é segunda ou terça
+    const { prazoEm } = await prisma.osPendenciaOrcamento.findFirstOrThrow({ where: { empresaId: "e1", situacao: "ABERTA" }, orderBy: { prazoEm: "desc" } });
+    const depois = new Date(prazoEm.getTime() + 86_400_000);
     const r1 = await srv.processarAvisosPendencias(depois);
     expect(r1.vencidas).toBe(1); // só a do técnico continua aberta
     expect(h.emails.map((e) => e.para).sort()).toEqual(["ana@x.test", "bia@x.test"]);
