@@ -125,6 +125,26 @@ describe("Itens da OS sem orçamento", () => {
     expect(linhas().map((l) => [txt(l.querySelector("[data-nome-item-os]")), txt(l.querySelector("[data-detalhe-item-os]"))])).toEqual([["Fita", "Subsolo · Garagem"], ["Fita", ""]]);
   });
 
+  it("mudar a quantidade do serviço multiplica os materiais, e a quantidade ajustada à mão fica", async () => {
+    for (const m of MATERIAIS) Object.assign(m, { quantidadePorUnidade: m.quantidade });
+    try {
+      await montar();
+      await clicar($('[data-acao="novo-servico"]'));
+      await escolher($("[name='servicoId']"), "sInst");
+      const qtds = () => $$<HTMLInputElement>("[data-qtd-material]").map((i) => i.value);
+      await digitar($("[data-quantidade-item]"), "5");
+      expect(qtds()).toEqual(["15", "5", "5"]);
+      expect($<HTMLInputElement>("[data-total-item-edicao]")!.value).toBe("4.000,00");
+      await digitar($("[data-material='tubo'] [data-qtd-material]"), "14");
+      await digitar($("[data-quantidade-item]"), "4");
+      expect(qtds()).toEqual(["14", "4", "4"]);
+      await salvarItem();
+      // 4 × 800,00 + (14 − 12) × 20,00
+      expect(posts()[0]).toMatchObject({ quantidade: 4, valorTotal: 3240 });
+      expect(posts()[0].materiais.map((m: any) => [m.quantidade, m.quantidadePadrao, m.quantidadePorUnidade])).toEqual([[14, 12, 3], [4, 4, 1], [4, 4, 1]]);
+    } finally { for (const m of MATERIAIS) delete (m as any).quantidadePorUnidade; }
+  });
+
   it("serviço do catálogo com composição: painel (kit explodido), tubo 3→5 = 840, peça derivada só leitura; POST com snapshot e total; totais separados", async () => {
     await montar();
     expect(txt(document.body)).toContain("Nenhum item na OS.");

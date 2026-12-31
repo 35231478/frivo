@@ -1,4 +1,4 @@
-import { ajusteDosMetros, aplicarMetros, metrosDaLinha, temMetros } from "@/lib/orcamentos/metros-linha";
+import { ajusteDosMetros, materiaisDaLinha } from "@/lib/orcamentos/metros-linha";
 import { type Comportamento, ehComportamento } from "@/lib/estoque/categoria";
 import type { MaterialEfetivo } from "@/lib/estoque/composicao";
 import { quantidadeDaLinha, round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
@@ -38,7 +38,7 @@ export interface MaterialOrcamento {
   /** Comportamento efetivo CONGELADO na materialização (E3.1 + override da composição) */
   comportamento: Comportamento;
   quantidade: number;
-  /** Quantidade da composição do serviço (0 = avulso) */
+  /** Quantidade da composição × a quantidade do serviço (0 = avulso) */
   quantidadePadrao: number;
   /** Valor de venda unitário (tabela do cliente ou valor padrão do produto) */
   valorVendaUnit: number;
@@ -51,6 +51,8 @@ export interface MaterialOrcamento {
   arredondaCima?: boolean;
   quantidadePorMetro?: number | null;
   alteradoMao?: boolean;
+  /** Quanto uma unidade do serviço usa: o padrão é ele × a quantidade da linha. Vazio (avulso, gravado antigo) = não multiplica */
+  quantidadePorUnidade?: number | null;
 }
 
 const num = (v: unknown) => { const n = typeof v === "number" ? v : Number(v ?? 0); return Number.isFinite(n) ? n : 0; };
@@ -85,7 +87,8 @@ export const LABEL_ORIGEM: Record<OrigemMaterial, string> = { SOLTO: "Composiç�
 
 /**
  * Da composição expandida (lib/estoque/composicao › expandirComposicao) para o snapshot do orçamento: o kit já
- * chega explodido em itens; cada item vira uma linha própria (quantidade editável independente). `precoVenda`
+ * chega explodido em itens; cada item vira uma linha própria (quantidade editável independente), aqui para UMA unidade
+ * do serviço (a linha multiplica pela quantidade dela: metros-linha › materiaisDaLinha). `precoVenda`
  * = tabela do cliente (se houver o produto nela) ou o valor padrão do produto; `custos` = custo médio.
  */
 export function materializarComposicao(
@@ -93,7 +96,7 @@ export function materializarComposicao(
 ): MaterialOrcamento[] {
   return efetivos.map((m) => ({
     produtoId: m.produtoId, descricao: m.nome, unidade: m.unidade || "un", comportamento: m.comportamento,
-    quantidade: arred3(m.quantidade), quantidadePadrao: arred3(m.quantidade),
+    quantidade: arred3(m.quantidade), quantidadePadrao: arred3(m.quantidade), quantidadePorUnidade: arred3(m.quantidade),
     valorVendaUnit: round2(num(precoVenda(m.produtoId))), custoUnit: custos.get(m.produtoId) ?? null,
     origem: m.origem.tipo === "kit" ? "KIT" : "SOLTO", kitNome: m.origem.tipo === "kit" ? m.origem.kitNome : null,
     ...(m.escalaComprimento && m.quantidadePorMetro != null && { escalaComprimento: true, arredondaCima: !!m.arredondaCima, quantidadePorMetro: m.quantidadePorMetro, alteradoMao: false }),
@@ -230,9 +233,9 @@ export function erroDosMateriais(ms: readonly Partial<MaterialOrcamento>[] | nul
  * serviços. Serviço sem materiais sai como entrou.
  */
 export function prepararServicosComMateriais<T extends LinhaServicoComMateriais & { descricao: string }>(servicosEntrada: readonly T[], regra?: CobrancaMateriais | null) {
-  // Parte 3: os itens que acompanham os metros são refeitos aqui (padrão e quantidade, menos o alterado à mão), para o
-  // padrão nunca ser o que veio do navegador
-  const servicos = servicosEntrada.map((s) => (temMetros(s) && s.materiais?.length ? { ...s, materiais: aplicarMetros(s.materiais.map((m) => ({ ...m, quantidade: num(m.quantidade), quantidadePadrao: num(m.quantidadePadrao) })), metrosDaLinha(s)) } : s));
+  // Os itens que acompanham a quantidade do serviço e os metros são refeitos aqui (padrão e quantidade, menos o alterado à
+  // mão), para o padrão nunca ser o que veio do navegador
+  const servicos = servicosEntrada.map((s) => (s.materiais?.length ? { ...s, materiais: materiaisDaLinha(s.materiais.map((m) => ({ ...m, quantidade: num(m.quantidade), quantidadePadrao: num(m.quantidadePadrao) })), s) } : s));
   const linhas = servicos.map((s) => {
     const v = valorDaLinha(s, regra);
     const materiais = (s.materiais ?? []).map((m, ordem) => ({ ...m, quantidade: arred3(num(m.quantidade)), quantidadePadrao: arred3(num(m.quantidadePadrao)), valorVendaUnit: round2(num(m.valorVendaUnit)), ordem }));

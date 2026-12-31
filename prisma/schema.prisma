@@ -5411,6 +5411,8 @@ model OsMaterial {
   arredondaCima       Boolean                  @default(false) @map("arredonda_cima")
   quantidadePorMetro  Decimal?                 @map("quantidade_por_metro") @db.Decimal(14, 6)
   alteradoMao         Boolean                  @default(false) @map("alterado_mao")
+  /// Quanto UMA unidade do serviço usa (o padrão = ela × a quantidade da linha); vazio = avulso ou gravado antes da regra
+  quantidadePorUnidade Decimal?                @map("quantidade_por_unidade") @db.Decimal(14, 6)
   /// E4.1 — separação: quanto já foi separado (reservado) deste material, o estado e quem/quando separou
   quantidadeSeparada  Decimal                  @default(0) @map("quantidade_separada") @db.Decimal(12, 3)
   estadoSeparacao     EstadoSeparacaoMaterial? @map("estado_separacao")
@@ -6135,6 +6137,8 @@ model OrcamentoMaterial {
   arredondaCima      Boolean                  @default(false) @map("arredonda_cima")
   quantidadePorMetro Decimal?                 @map("quantidade_por_metro") @db.Decimal(14, 6)
   alteradoMao        Boolean                  @default(false) @map("alterado_mao")
+  /// Quanto UMA unidade do serviço usa (o padrão = ela × a quantidade da linha); vazio = avulso ou gravado antes da regra
+  quantidadePorUnidade Decimal?               @map("quantidade_por_unidade") @db.Decimal(14, 6)
 
   orcamento        Orcamento         @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   orcamentoServico OrcamentoServico  @relation(fields: [orcamentoServicoId], references: [id], onDelete: Cascade)
