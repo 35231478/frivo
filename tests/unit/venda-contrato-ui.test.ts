@@ -207,6 +207,22 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect(postOrcamento().dataInicioContrato).toBeNull();
   });
 
+  // À mão: 500,00 menos 50,00 = 450,00 por mês. A proposta sai com o mesmo total, e o contrato aprovado leva os itens e o desconto
+  it("Mandar antes como proposta leva o desconto: total e valor mensal iguais", async () => {
+    await montar();
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    await digitar($("[aria-label='Desconto em reais']"), "50,00");
+    expect($("[data-valor-do-contrato]")!.textContent).toContain("450,00");
+    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    expect($("[data-usar-total-itens]")).toBeNull();
+    await salvar();
+    const o = postOrcamento();
+    expect([Number(o.valorMensal), o.descontoServicos, o.tipoDescontoServicos]).toEqual([450, 50, "VALOR"]);
+    const { itensDaPropostaNoContrato } = await import("@/lib/contratos/itens-do-orcamento");
+    expect(itensDaPropostaNoContrato({ ...o, codigo: "ORC-1", totalGeral: 450 })).toMatchObject({ itens: [{ quantidade: 1, valorUnitario: 500 }], desconto: 50 });
+  });
+
   it("proposta: o valor mensal igual ao total acompanha a revisão do preço; o combinado à mão não muda", async () => {
     await montar({ contrato: null });
     await adicionarServico();
