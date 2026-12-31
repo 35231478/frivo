@@ -58,8 +58,8 @@ export const TABELAS_FORA: Record<string, string> = {
 const NOME_SECRETO = /senha|token|segredo|secret|hash|cripto|cifrad|chavePrivada|chaveWebhook|chaveImpressao|apiKey|totp|p256dh|^certificado$|^auth$|^endpoint$/i;
 /** O código do link público do relatório abre o relatório sem login; o motivo da recusa da nota do Frivo é só do dono */
 const SECRETAS_SEM_PISTA = new Set(["RelatorioLink.codigo", "NotaFrivo.motivo"]);
-/** Nome suspeito, conteúdo inofensivo (só sim/não ou data) */
-const LIBERADAS = new Set(["Usuario.trocarSenha"]);
+/** Nome suspeito, conteúdo inofensivo (só sim/não ou data; o código de integridade já sai impresso no documento assinado) */
+const LIBERADAS = new Set(["Usuario.trocarSenha", "AssinaturaProva.hash"]);
 
 export function colunaSecreta(tabela: string, coluna: string): boolean {
   const c = `${tabela}.${coluna}`;

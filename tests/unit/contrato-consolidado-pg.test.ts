@@ -23,9 +23,11 @@ describe.skipIf(!URL_PG)("contrato com adicionais consolidados (PostgreSQL)", ()
     id, empresaId: E, clienteId, numero: id.toUpperCase(), tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 500, diaVencimento: 10,
     dataInicio: new Date("2025-01-01T12:00:00Z"), faturamentoAdicionais: "CONSOLIDADO", ...extra,
   } as never });
+  // No primeiro instante do mês: uma hora depois, entre 0h e 1h do dia 1º, a OS seria concluída no futuro, já com a
+  // etapa Conferir valendo na empresa recém-criada, e esperaria a conferência
   const os = (contratoId: string, clienteId: string, comp: { ano: number; mes: number }, itens: object[]) => db.ordemServico.create({ data: {
     empresaId: E, clienteId, contratoId, criadoPorId: "cs-u", numero: `OS-${++n}`, descricao: "Visita", status: "CONCLUIDA",
-    dataConclusao: new Date(inicioDiaBR(comp.ano, comp.mes - 1, 1).getTime() + 3_600_000),
+    dataConclusao: inicioDiaBR(comp.ano, comp.mes - 1, 1),
     itensOrcamento: { create: itens.map((i, ordem) => ({ ordem, quantidade: 1, executado: true, ...i })) },
   } as never });
   const servico = (v: number, extra = {}) => ({ tipo: "SERVICO", descricao: "Limpeza", valorUnitario: v, valorTotal: v, ...extra });

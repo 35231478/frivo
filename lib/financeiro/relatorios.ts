@@ -202,7 +202,7 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         doModelo("cmv", { ...RECEBER, custo: true }),
         { id: "faturamento-contratos", nome: "Faturamento de contratos", href: "/financeiro/faturamento-contratos", modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "medicoes"] },
-          descricao: "Cada contrato com faturamento no mês: a medição, a nota fiscal, o boleto e o que falhou." },
+          descricao: "Cada contrato com faturamento no mês: a fatura, a nota fiscal, o boleto e o que falhou." },
         // Frente E, item 9: as cobranças de cada contrato (em aberto, pago, vencido) e as etapas dos orçamentos
         { id: "situacao-contratos", nome: TITULO_SITUACAO_CONTRATOS, href: URL_SITUACAO_CONTRATOS, modo: "pagina", exige: RECEBER,
           descricao: "Cada contrato com o vendedor, a vigência, as parcelas, o último pagamento, o em aberto, o vencido e o recebido do período." },

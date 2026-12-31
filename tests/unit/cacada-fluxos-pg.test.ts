@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_fluxos_pg_${process.pid}`;
@@ -213,7 +214,7 @@ describe.skipIf(!URL_PG)("Caçada de fluxos (PostgreSQL real)", () => {
     expect(await previstas(x.ct.id)).toBe(0);
     expect((await cancelar(x.m.id)).status).toBe(200);
     expect(await previstas(x.ct.id)).toBe(0);
-    expect((await prisma.contaReceber.findUnique({ where: { id: x.c.id } })).motivoCancelamento).toContain(x.m.numero);
+    expect((await prisma.contaReceber.findUnique({ where: { id: x.c.id } })).motivoCancelamento).toContain(numeroFatura(x.m.numero));
     expect((await mudarStatusContrato(x.ct.id, "ATIVO", ctx)).ok).toBe(true);
     expect((await prisma.contaReceber.findUnique({ where: { id: x.c.id } })).status).toBe("PREVISTO");
 

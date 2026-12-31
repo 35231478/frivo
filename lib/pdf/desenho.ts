@@ -72,7 +72,11 @@ export interface Cabecalho {
   pe?: string;
   /** O ajuste para a última folha não ficar quase vazia (lib/pdf/folhas) */
   ajustes?: AjustesFolhas;
+  /** A rubrica no pé de TODAS as folhas (assinatura reforçada): o desenho e quem rubricou. Só no padrão dos documentos */
+  rubrica?: { imagem: PDFImage | null; texto: string };
 }
+/** O que a rubrica ocupa acima do pé */
+const ALTURA_RUBRICA = 24;
 
 /** Os totais no fim da tabela, na folha da última linha: as parcelas e o total em destaque */
 export interface TotaisDoDocumento { linhas?: readonly (readonly [rotulo: string, valor: string])[]; total: readonly [rotulo: string, valor: string] }
@@ -151,7 +155,7 @@ export class Desenho {
     const inicios = this.partes.length ? this.partes.map((p) => p.inicio) : [0];
     return inicios.map((inicio, i) => {
       const ultima = (inicios[i + 1] ?? this.corpo ?? this.paginas.length) - 1, cheio = (folha: number, y: number) => {
-        const altura = this.paginas[folha].getHeight() - MARGEM - 4 - this.topo;
+        const altura = this.paginas[folha].getHeight() - MARGEM - 4 - this.reservaRubrica - this.topo;
         return Math.max(0, Math.min(1, (y - this.topo) / altura));
       };
       return {
@@ -178,7 +182,8 @@ export class Desenho {
   }
 
   get util() { return this.largura - 2 * MARGEM; }
-  get fim() { return this.padrao ? this.altura - MARGEM - 4 : this.altura - MARGEM - RODAPE; }
+  private get reservaRubrica() { return this.padrao && this.m.rubrica ? ALTURA_RUBRICA : 0; }
+  get fim() { return this.padrao ? this.altura - MARGEM - 4 - this.reservaRubrica : this.altura - MARGEM - RODAPE; }
   /** O documento segue o padrão da impressão do navegador */
   get padrao() { return !!this.m.pe; }
   /** Onde o conteúdo começa numa folha nova */
@@ -586,6 +591,19 @@ export class Desenho {
     this.espaco(8);
   }
 
+  /** A rubrica desta folha: a linha, quem rubricou à esquerda e o desenho à direita */
+  private rubricar({ imagem, texto }: { imagem: PDFImage | null; texto: string }) {
+    const topo = this.altura - MARGEM - ALTURA_RUBRICA, fim = this.largura - MARGEM;
+    this.reta(MARGEM, topo, fim, topo, C.linha);
+    let livre = this.util;
+    if (imagem) {
+      const escala = Math.min(90 / imagem.width, (ALTURA_RUBRICA - 4) / imagem.height, 1), w = imagem.width * escala, h = imagem.height * escala;
+      this.pagina.drawImage(imagem, { x: fim - w, y: this.altura - topo - 2 - h, width: w, height: h });
+      livre -= w + 12;
+    }
+    this.escrever(this.caber(texto, livre, 8), MARGEM, topo + 8, { tamanho: 8, cor: C.apoio });
+  }
+
   /**
    * O rodapé de todas as folhas: empresa à esquerda, "Emitido em" no meio, paginação à direita.
    *
@@ -606,6 +624,7 @@ export class Desenho {
         this.escrever(pag, this.largura - MARGEM - larg, y, { tamanho: 8, cor: C.apoio });
         const pe = this.linhasDePartes(parte?.pe ?? this.m.pe, this.util - larg - 24, 8).slice(0, 2);
         pe.forEach((l, k) => this.escrever(l, MARGEM, y - (pe.length - 1) * 5 + k * 10, { tamanho: 8, cor: C.apoio }));
+        if (this.m.rubrica) this.rubricar(this.m.rubrica);
         return;
       }
       const y = this.altura - MARGEM - 8;

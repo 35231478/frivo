@@ -25,6 +25,8 @@ import {
   normalizarForm, type FormAdmissao,
 } from "@/lib/admissao/admissao";
 import { SELECT_EMPRESA_TIMBRE, nomeECnpj } from "@/lib/pdf/timbre";
+import { SELECT_PROVA } from "@/lib/assinatura-reforcada/prova-server";
+import { provaParaPdf } from "@/lib/assinatura-reforcada/pdf";
 import {
   VAZIO, gerarContratoPdf, gerarFichaPdf, ou, type DadosFicha, type DependenteFicha, type LinhaFicha,
 } from "@/lib/admissao/admissao-pdf";
@@ -55,7 +57,7 @@ const SELECT_ENTREGA = {
   id: true, situacao: true, rascunho: true,
   assinaturaNome: true, assinaturaEm: true, assinaturaIp: true, assinaturaUserAgent: true,
   selfie: true, contratoTexto: true, concluidoEm: true, consentimentoEm: true,
-  enviadoContadorEm: true, admitidoEm: true,
+  enviadoContadorEm: true, admitidoEm: true, prova: { select: SELECT_PROVA },
   empresa: { select: SELECT_EMPRESA_TIMBRE },
   colaborador: {
     select: {
@@ -227,6 +229,7 @@ export async function contratoDaAdmissao(
       navegador: a.assinaturaUserAgent,
     },
     selfie: a.selfie,
+    reforcada: provaParaPdf(a.prova),
   });
 }
 

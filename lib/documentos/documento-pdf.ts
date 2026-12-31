@@ -20,7 +20,8 @@ import { comUltimaFolhaCheia, type AjustesFolhas } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
-import { camposPreenchidos, type CampoPreenchido, type ItemDocumento } from "@/lib/documentos/modelos";
+import { comRubrica, partesDoPapel, provaReforcada, textoComTitulos, type ProvaNoPdf } from "@/lib/assinatura-reforcada/pdf";
+import { camposPreenchidos, tituloDosItens, type CampoPreenchido, type ItemDocumento } from "@/lib/documentos/modelos";
 
 const VAZIO = "—";
 const ou = (v: string | null | undefined) => (v ?? "").trim() || VAZIO;
@@ -49,6 +50,10 @@ export interface DadosDocumentoPdf {
   selfie: string | null;
   /** O documento pede assinatura? (um aditivo arquivado pode não pedir) */
   exigeAssinatura: boolean;
+  /** A prova da assinatura reforçada. Sem ela, o papel sai igual ao de sempre */
+  reforcada?: ProvaNoPdf | null;
+  /** Ainda sem assinatura, com a assinatura reforçada ligada: a prévia já sai com os títulos em negrito */
+  previaReforcada?: boolean;
 }
 
 /**
@@ -119,9 +124,11 @@ async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolha
   const padrao = await documentoPadrao(doc, { ...dados.empresa, cnpj: dados.empresa.cnpj ?? "" }, dados.titulo, dados.geradoEm, ajustes);
   const { d } = padrao;
 
+  const novo = !!dados.reforcada || (!assinado && !!dados.previaReforcada);
+  if (dados.reforcada) await comRubrica(doc, d, dados.reforcada, dados.assinatura!);
   d.novaPagina();
   timbre(padrao, dados.titulo);
-  d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
+  d.campos(novo ? partesDoPapel(dados.empresa, dados.colaborador) : [{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
   d.espaco(4);
 
   // Enquanto não está assinado, o papel diz isso em cima — não embaixo, onde ninguém lê.
@@ -131,7 +138,8 @@ async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolha
   }
 
   // O texto da empresa, parágrafo a parágrafo, preservando as linhas em branco
-  for (const paragrafo of String(dados.texto ?? "").split(/\n{2,}/)) {
+  if (novo) textoComTitulos(d, dados.texto, { entrelinha: 14, depois: 8 });
+  else for (const paragrafo of String(dados.texto ?? "").split(/\n{2,}/)) {
     // Uma linha curta sem ponto no fim é um título ("CLÁUSULA 3"): vai com o começo do texto dela
     if (paragrafo.length < 90 && !/[\n.;,!?]\s*$/.test(paragrafo)) d.garantir(56);
     d.paragrafo(paragrafo, { tamanho: 9.5, entrelinha: 14, depois: 8 });
@@ -145,11 +153,11 @@ async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolha
   }
   if (dados.itens.length) {
     d.espaco(6);
-    // O termo de responsabilidade também lista o que está sob guarda — mas lá não é "entrega de EPI"
-    tabelaDeItens(d, ++secao, dados.tipo === "TERMO" ? "Material sob guarda" : "Itens entregues", dados.itens);
+    tabelaDeItens(d, ++secao, tituloDosItens(dados.tipo), dados.itens);
   }
 
-  if (comAssinatura) {
+  if (dados.reforcada) await provaReforcada(doc, d, dados.reforcada, { ...dados, assinatura: dados.assinatura! });
+  else if (comAssinatura) {
     const prova = assinado ? [
       { rotulo: "Assinado por", valor: ou(dados.assinatura?.nome) },
       { rotulo: "Data e hora", valor: ou(dados.assinatura?.em) },

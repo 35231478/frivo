@@ -5,9 +5,10 @@ import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { movimentoDoExtrato, MSG_CONCILIACAO_F11 } from "@/lib/financeiro/conciliacao";
 import { MODOS_DESFAZER, podeReceberDe } from "@/lib/financeiro/conciliacao-desfazer";
 import { desfazerComModo, itemDoMovimento, previaDesfazer } from "@/lib/financeiro/conciliacao-desfazer-server";
-import { recusaFolhaDoExtrato } from "@/lib/financeiro/sigilo-folha-server";
+import { ALCANCES_EXCLUIR } from "@/lib/financeiro/excluir-lancamento";
+import { recusaFolhaDaRepeticao, recusaFolhaDoExtrato } from "@/lib/financeiro/sigilo-folha-server";
 
-const schema = z.object({ movimento: z.string().min(3).max(80), modo: z.enum(MODOS_DESFAZER).optional(), motivo: z.string().max(500).nullish() });
+const schema = z.object({ movimento: z.string().min(3).max(80), modo: z.enum(MODOS_DESFAZER).optional(), motivo: z.string().max(500).nullish(), alcance: z.enum(ALCANCES_EXCLUIR).optional() });
 
 
 /**
@@ -27,6 +28,8 @@ export async function GET(req: NextRequest) {
   if (folha) return folha;
   const r = await previaDesfazer({ empresaId: u.empresaId, itemId, podeReceber: podeReceberDe(u) });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+  const comRepeticao = r.previa.lancamentos.find((l) => l.repeticao);
+  if (comRepeticao?.tipo === "DESPESA" && (await recusaFolhaDaRepeticao(u, { extratoItemId: itemId }))) comRepeticao.repeticao = null;
   return NextResponse.json(r.previa);
 }
 
@@ -46,8 +49,10 @@ export async function POST(req: NextRequest) {
   if (!itemId) return NextResponse.json({ erro: MSG_CONCILIACAO_F11.naoConciliado }, { status: 409 });
   const folha = await recusaFolhaDoExtrato(u, itemId);
   if (folha) return folha;
+  const daRepeticao = parsed.data.alcance && parsed.data.alcance !== "esta" ? await recusaFolhaDaRepeticao(u, { extratoItemId: itemId }) : null;
+  if (daRepeticao) return daRepeticao;
   const r = await desfazerComModo({
-    empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, modo: parsed.data.modo ?? "MANTER", motivo: parsed.data.motivo, podeReceber: podeReceberDe(u),
+    empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, modo: parsed.data.modo ?? "MANTER", motivo: parsed.data.motivo, alcance: parsed.data.alcance, podeReceber: podeReceberDe(u),
   });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json(r);

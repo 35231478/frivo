@@ -69,7 +69,7 @@ describe("3. encerrar como ganha: o valor é o do nosso menor lance", () => {
     expect(valorFinalPorRepartir({ ...base, itens: [] })).toBe(false);
     const e = ler("components/licitacoes/ficha/aba-execucao.tsx");
     expect(e).toContain("data-valor-por-repartir");
-    expect(e).toContain("Reparta nas linhas para o saldo bater.");
+    expect(e).toContain("Reparta nas linhas para o saldo conferir.");
   });
 });
 

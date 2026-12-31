@@ -10,7 +10,7 @@ Depende do P6 (a lista nova, a previsão de pagamento): a branch sai dele.
 
 | Peça | Antes | Agora |
 |---|---|---|
-| Ações em lote ▾ | Dar como pago, Editar vencimento, Cancelar contas | Na ordem do Conta Azul: **Definir como pago, Definir como em aberto, Marcar como agendado, Desmarcar como agendado, Alterar vencimento e/ou previsão, Alterar valor, Alterar conta, Cancelar** (o Excluir do Conta Azul é o Cancelar, com motivo: pergunta 8) |
+| Ações em lote ▾ | Dar como pago, Editar vencimento, Cancelar contas | Na ordem do Conta Azul: **Definir como pago, Definir como em aberto, Marcar como agendado, Desmarcar como agendado, Alterar vencimento e/ou previsão, Alterar valor, Alterar conta, Cancelar** e, desde 30/12, **Excluir** por último (`docs/financeiro/paridade-demais-telas.md`, Parte 7) |
 | Alterar vencimento e/ou previsão | Só o vencimento | Vencimento, Previsão de pagamento ou Os dois; por data única ou ±dias |
 | Situação | — | **Agendado** na conta em aberto marcada como agendada, até ser paga |
 | Mais filtros | — | **Situação do agendamento** (Agendadas / Não agendadas), depois da Situação |

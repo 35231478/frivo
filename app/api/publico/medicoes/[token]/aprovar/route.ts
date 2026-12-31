@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     where: { tokenPublico: token },
     include: { cliente: true },
   });
-  if (!medicao) return NextResponse.json({ erro: "Medição não encontrada. Confira o link com a empresa." }, { status: 404 });
+  if (!medicao) return NextResponse.json({ erro: "Fatura não encontrada. Confira o link com a empresa." }, { status: 404 });
   // Caçada do portal P4-1: aberto pelo portal, vale a permissão "Aprovar faturas" do contato
   const semPermissao = await recusaPeloPortal(medicao.empresaId, medicao.clienteId);
   if (semPermissao) return semPermissao;
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     aprovada = await aprovarMedicao(medicao.id, { assinadoPor: parsed.data.nome.trim(), assinadoCpf: cpfLimpo, assinaturaUrl: parsed.data.assinaturaUrl });
   } catch (e) {
     if (e instanceof ErroCobrancaMedicao) {
-      return NextResponse.json({ erro: "Esta medição precisa de um ajuste da empresa antes da aprovação. Fale com quem a enviou." }, { status: 409 });
+      return NextResponse.json({ erro: "Esta fatura precisa de um ajuste da empresa antes da aprovação. Fale com quem a enviou." }, { status: 409 });
     }
     throw e;
   }

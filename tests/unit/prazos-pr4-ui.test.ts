@@ -197,7 +197,7 @@ describe("OS › cartão e selo do prazo de atendimento", () => {
     await montarCartao(os({ atendimentoComparecerAte: br("2026-11-18", "14:00").toISOString() }));
     expect(linha("comparecer")).toEqual(["ESTOURADO", "18/11/2026 às 14:00", "estourou há 1 h", "atrasado", ""]);
     expect(linha("resolver")?.[0]).toBe("NO_PRAZO");
-    expect(selo()).toEqual(["ESTOURADO", "Prazo de atendimento estourado", "atrasado"]);
+    expect(selo()).toEqual(["ESTOURADO", "Prazo de atendimento vencido", "atrasado"]);
   });
 
   it("o relógio da tela anda sozinho: sem recarregar, \"faltam 40 min\" vira \"estourou\"", async () => {
@@ -371,11 +371,11 @@ describe("Sino: prazo de atendimento vencendo e estourado", () => {
   const links = () => [...caixa.querySelectorAll("[data-sino-menu] a")] as HTMLAnchorElement[];
   const link = (rotulo: string) => links().find((a) => a.textContent?.includes(rotulo)) ?? null;
   const OS = montarPermissoes({ ordens: ["visualizar"] });
-  const ESTOURADO = "Prazo de atendimento estourado", VENCENDO = "Prazo de atendimento vencendo";
+  const ESTOURADO = "Prazo de atendimento vencido", VENCENDO = "Prazo de atendimento vencendo";
 
   it("cada aviso com a sua contagem e o link para a lista de OS já filtrada; o estourado vem antes; não se confunde com \"OS atrasadas\"", async () => {
     await sino({ atendimentoEstourado: 2, atendimentoVencendo: 3, atendimentosAtraso: 4, total: 9 }, OS);
-    expect([link(ESTOURADO)?.getAttribute("href"), txt(link(ESTOURADO))]).toEqual(["/ordens?atendimento=estourado&periodo=todos", "Prazo de atendimento estourado2"]);
+    expect([link(ESTOURADO)?.getAttribute("href"), txt(link(ESTOURADO))]).toEqual(["/ordens?atendimento=estourado&periodo=todos", "Prazo de atendimento vencido2"]);
     expect([link(VENCENDO)?.getAttribute("href"), txt(link(VENCENDO))]).toEqual(["/ordens?atendimento=vencendo&periodo=todos", "Prazo de atendimento vencendo3"]);
     expect(links().indexOf(link(ESTOURADO)!)).toBeLessThan(links().indexOf(link(VENCENDO)!));
     // o prazo de EXECUÇÃO continua com o aviso dele, com o filtro dele

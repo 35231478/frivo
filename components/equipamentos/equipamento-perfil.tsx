@@ -1,5 +1,6 @@
 "use client";
 
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { ItemExcluirRegistro, usePodeExcluir } from "@/components/exclusao/excluir-registro";
 import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { useEffect, useRef, useState } from "react";
@@ -432,7 +433,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                     </p>
                   </div>
                   <Link href={`/ordens/${h.osId}`} className="text-[11px] text-primary-600 hover:text-primary-700 flex items-center gap-1 whitespace-nowrap shrink-0">
-                    OS {h.osNumero} <ExternalLink className="w-3 h-3" />
+                    {rotuloDaOs(h.osNumero)} <ExternalLink className="w-3 h-3" />
                   </Link>
                 </div>
                 <div className="divide-y divide-surface-border/60">

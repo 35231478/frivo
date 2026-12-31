@@ -148,14 +148,15 @@ describe("F5: marcar e o lote do extrato", () => {
     expect($("[data-resultado-lote]")).toBeTruthy();
   });
 
-  it("Definir como em aberto pede o motivo antes de mandar", async () => {
+  it("Definir como em aberto só confirma, como em Contas a receber e a pagar: vai sem motivo", async () => {
     await montar();
     await clicar($('[data-selecao-linha="p-pg1"]'));
     await clicar($("[data-acoes-lote]"));
     await clicar($('[data-acao-lote="abrir"]'));
     await clicar($("[data-confirmar-lote]"));
-    expect(txt($("[data-erro-lote]"))).toBe("Informe o motivo.");
-    expect(fetchMock.mock.calls.some(([u]) => u === "/api/financeiro/extrato/lote")).toBe(false);
+    expect($("[data-motivo-lote]")).toBeNull();
+    const corpo = JSON.parse(fetchMock.mock.calls.find(([u]) => u === "/api/financeiro/extrato/lote")![1].body);
+    expect([corpo.acao, corpo.linhas, corpo.motivo]).toEqual(["abrir", ["p-pg1"], undefined]);
   });
 });
 

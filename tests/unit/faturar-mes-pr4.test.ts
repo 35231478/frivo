@@ -109,7 +109,7 @@ describe("rotina, SQL e Configurações", () => {
       inicial: { corte: 10, auto: true, dia: 5 }, ligadoPor: null, responsavelSemAcesso: "Ana", ultima: null, podeEditar: true,
     })));
     expect(el.querySelector("[data-responsavel-sem-acesso]")?.textContent).toBe(
-      "Ana não pode mais responder pela geração (inativo ou sem Financeiro › Medições) e as faturas não saem. Salve para elas saírem em seu nome.");
+      "Ana não pode mais responder pela geração (inativo ou sem Financeiro › Faturamento de contratos) e as faturas não saem. Salve para elas saírem em seu nome.");
     expect(el.querySelector("[data-ligado-por]")).toBeNull();
     await act(async () => (el.querySelector("[data-salvar-faturar-mes]") as HTMLElement).click());
     expect(el.querySelector("[data-responsavel-sem-acesso]")).toBeNull();

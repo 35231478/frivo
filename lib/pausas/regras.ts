@@ -29,6 +29,15 @@ export const MOTIVOS_PADRAO: readonly { nome: string; tipo: TipoMotivo; pedeText
 export const MOTIVO_OFICINA = MOTIVOS_PADRAO.find((m) => m.nome === "Retirado para a oficina")!;
 
 /**
+ * "Pedir material" (atalho da área de Materiais): o motivo que já vem marcado na pausa. O padrão pelo nome; na empresa que
+ * renomeou, o impedimento que fala de peça ou de material. null = a empresa não tem: a folha abre sem motivo marcado.
+ */
+export function motivoDeMaterial<T extends { nome: string; tipo: TipoMotivo }>(lista: readonly T[]): T | null {
+  const impedimentos = lista.filter((m) => m.tipo === "IMPEDIMENTO");
+  return impedimentos.find((m) => m.nome === MOTIVOS_PADRAO[0].nome) ?? impedimentos.find((m) => /\b(pe[çc]as?|materia(l|is))\b/i.test(m.nome)) ?? null;
+}
+
+/**
  * O lugar do motivo novo na lista que a empresa já tem: antes do "Outro" (o que pede texto, no fim); sem ele, no fim.
  * null = a empresa já tem um motivo de oficina, com o nome dela.
  */

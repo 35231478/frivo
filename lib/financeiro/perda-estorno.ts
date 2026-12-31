@@ -81,7 +81,7 @@ export const motivoTextoInvalido = (motivo: string | null | undefined, rotulo = 
 
 /** Rótulo de onde veio o recebimento (gaveta, linha do tempo) */
 export const ORIGEM_RECEBIMENTO: Record<string, string> = {
-  MANUAL: "Informado à mão", BOLETO: "Boleto pago no banco", MEDICAO: "Pagamento da fatura/medição",
+  MANUAL: "Informado à mão", BOLETO: "Boleto pago no banco", MEDICAO: "Pagamento da fatura",
   RECUPERACAO: "Recuperação de perda", RECUPERACAO_POSTERIOR: "Recuperação de perda", LEGADO: "Baixa antiga (antes do histórico)",
 };
 

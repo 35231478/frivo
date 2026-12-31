@@ -5,6 +5,8 @@ import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
+import { AlcanceDaExclusao, avisoDoAlcance } from "@/components/financeiro/alcance-exclusao";
+import type { AlcanceExcluir } from "@/lib/financeiro/excluir-lancamento";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { MODOS_DESFAZER, MSG_DESFAZER, opcoesDoDesfazer, type ModoDesfazer, type PreviaDesfazer } from "@/lib/financeiro/conciliacao-desfazer";
 
@@ -24,14 +26,16 @@ const FEITO: Record<ModoDesfazer, string> = {
 /**
  * Desfazer conciliação com as 3 opções do Conta Azul (lib/financeiro/conciliacao-desfazer), em três cartões lado a lado,
  * cada um com o próprio botão: só desfazer, voltar o lançamento para em aberto ou excluí-lo. Um clique conclui. A opção que não serve fica desabilitada com o motivo (fatura, contrato,
- * boleto pago no banco...). `movimento` é a linha do extrato ("r-", "p-", "ts-", "te-" e o id).
+ * boleto pago no banco...). O lançamento que se repete, ao excluir, pergunta antes o alcance. `movimento` é a linha do extrato ("r-", "p-", "ts-", "te-" e o id).
  */
-export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string; onFechar: (feito: boolean) => void }) {
+export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string; onFechar: (feito: boolean, modo?: ModoDesfazer) => void }) {
   const [previa, setPrevia] = useState<PreviaDesfazer | null>(null);
   const [erroPrevia, setErroPrevia] = useState("");
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState<ModoDesfazer | null>(null);
+  /** O lançamento se repete e a pessoa escolheu excluir: a pergunta do alcance no lugar dos cartões */
+  const [alcance, setAlcance] = useState<AlcanceExcluir | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -50,13 +54,13 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
     setErro(""); setEnviando(modo);
     const r = await fetch("/api/financeiro/conciliacao/desfazer", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ movimento, modo, ...(modo !== "MANTER" && motivo.trim() && { motivo: motivo.trim() }) }),
+      body: JSON.stringify({ movimento, modo, ...(modo !== "MANTER" && motivo.trim() && { motivo: motivo.trim() }), ...(modo === "EXCLUIR" && alcance && { alcance }) }),
     }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setEnviando(null);
     if (!r?.ok) { setErro(d?.erro ?? "Não foi possível desfazer a conciliação. Tente de novo."); return; }
-    toast(FEITO[modo]);
-    onFechar(true);
+    toast(modo === "EXCLUIR" && alcance && alcance !== "esta" ? `Conciliação desfeita. ${avisoDoAlcance(d?.excluidos ?? 0, d?.ficaram?.length ?? 0)}` : FEITO[modo]);
+    onFechar(true, modo);
   }
 
   if (erroPrevia) {
@@ -71,7 +75,7 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
 
   const opcoes = opcoesDoDesfazer(previa.lancamentos);
   const bloqueio = (m: ModoDesfazer) => (m === "MANTER" ? null : previa.bloqueio[m]);
-  const l = previa.linha;
+  const l = previa.linha, repetido = previa.lancamentos.find((x) => x.repeticao);
 
   return (
     <div className="space-y-4" data-desfazer-conciliacao>
@@ -91,7 +95,9 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
         ))}
       </div>
 
-      <div className="grid gap-3 md:grid-cols-3" data-cartoes-desfazer>
+      {alcance && repetido?.repeticao ? (
+        <AlcanceDaExclusao lado={repetido.tipo === "RECEITA" ? "receber" : "pagar"} repeticao={repetido.repeticao} valor={alcance} onChange={setAlcance} />
+      ) : <div className="grid gap-3 md:grid-cols-3" data-cartoes-desfazer>
         {MODOS_DESFAZER.map((m) => {
           const motivoBloqueio = bloqueio(m);
           return (
@@ -103,11 +109,11 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
                 {motivoBloqueio && <p className="text-xs text-atrasado-texto" data-motivo-bloqueio>{motivoBloqueio}</p>}
               </div>
               <Button variant={m === "MANTER" ? "primary" : m === "ESTORNAR" ? "secondary" : "danger"} className="w-full" disabled={!!motivoBloqueio || (!!enviando && enviando !== m)}
-                loading={enviando === m} onClick={() => void desfazer(m)} data-confirmar-desfazer={m}>{opcoes[m].botao}</Button>
+                loading={enviando === m} onClick={() => (m === "EXCLUIR" && repetido ? setAlcance("esta") : void desfazer(m))} data-confirmar-desfazer={m}>{opcoes[m].botao}</Button>
             </section>
           );
         })}
-      </div>
+      </div>}
 
       <p className="text-xs text-ink-muted">{MSG_LINHA_PENDENTE} {previa.tarifa > 0 && <span data-tarifa-sai>{MSG_DESFAZER.tarifaSai(formatarMoeda(previa.tarifa))} </span>}{NADA_CANCELA}</p>
 
@@ -115,8 +121,9 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
         <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} aria-label="Motivo" placeholder="Fica no histórico do lançamento" data-motivo-desfazer />
       </FormField>
 
-      <div className="flex justify-end">
-        <Button variant="secondary" onClick={() => onFechar(false)} disabled={!!enviando}>Voltar</Button>
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <Button variant="secondary" onClick={() => (alcance ? setAlcance(null) : onFechar(false))} disabled={!!enviando}>Voltar</Button>
+        {alcance && <Button variant="danger" loading={enviando === "EXCLUIR"} onClick={() => void desfazer("EXCLUIR")} data-confirmar-alcance>{opcoes.EXCLUIR.botao}</Button>}
       </div>
     </div>
   );

@@ -17,6 +17,8 @@ import {
   CAMPOS_CONTRATO, DOCUMENTOS_PADRAO, EXPERIENCIA_MAX, MSG_EXPERIENCIA, MSG_VALIDADE, VALIDADE_MAX, VALIDADE_MIN,
   camposDesconhecidos, validadeValida, type DocumentoPedido,
 } from "@/lib/admissao/admissao";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { REPRESENTANTE_MAX, errosDoRepresentante } from "@/lib/assinatura-reforcada/regras";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Config {
@@ -26,12 +28,16 @@ interface Config {
   validadeDias: number;
   experienciaDias: number;
   experienciaProrrogacaoDias: number;
+  assinaturaReforcada: boolean;
+  representanteNome: string;
+  representanteCargo: string;
   camposDesconhecidos: string[];
 }
 
 const paraGravar = (c: Config) => ({
   contratoModelo: c.contratoModelo, orientacoes: c.orientacoes, documentos: c.documentos,
   validadeDias: c.validadeDias, experienciaDias: c.experienciaDias, experienciaProrrogacaoDias: c.experienciaProrrogacaoDias,
+  assinaturaReforcada: c.assinaturaReforcada, representanteNome: c.representanteNome, representanteCargo: c.representanteCargo,
 });
 const idDoRotulo = (rotulo: string) =>
   rotulo.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
@@ -93,6 +99,7 @@ export function AdmissaoConfigClient() {
       ...(!validadeOk && { validadeDias: MSG_VALIDADE }),
       ...(foraDaExperiencia(c.experienciaDias) && { experienciaDias: MSG_EXPERIENCIA }),
       ...(foraDaExperiencia(c.experienciaProrrogacaoDias) && { experienciaProrrogacaoDias: MSG_EXPERIENCIA }),
+      ...errosDoRepresentante(c),
     })) return;
     setSalvando(true);
     try {
@@ -196,6 +203,27 @@ export function AdmissaoConfigClient() {
         </FormGrid>
       </section>
 
+      {/* Assinatura reforçada: vale também para os documentos gerados na ficha */}
+      <section className="space-y-3" data-assinatura-reforcada>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-base font-semibold text-ink flex items-center gap-1.5">
+            Assinatura reforçada
+            <Dica rotulo="Assinatura reforçada" texto="Vale para o contrato da admissão e para os documentos gerados na ficha. Cada cláusula e anexo recebe um visto, e a assinatura leva desenho, localização e código de integridade. Libera a assinatura à distância, por link ou pelo app. O que já foi assinado não muda." />
+          </h3>
+          <ToggleSwitch label="Usar" checked={c.assinaturaReforcada} onChange={(v) => set("assinaturaReforcada", v)} />
+        </div>
+        {c.assinaturaReforcada && (
+          <FormGrid>
+            <FormField label="Nome do representante" name="representanteNome" required dica="Quem assina pela empresa. Vai ao documento com a data e a hora da assinatura do colaborador.">
+              <Input value={c.representanteNome} maxLength={REPRESENTANTE_MAX} onChange={(e) => set("representanteNome", e.target.value)} caixa="nome" data-representante-nome />
+            </FormField>
+            <FormField label="Cargo do representante" name="representanteCargo" required>
+              <Input value={c.representanteCargo} maxLength={REPRESENTANTE_MAX} onChange={(e) => set("representanteCargo", e.target.value)} data-representante-cargo />
+            </FormField>
+          </FormGrid>
+        )}
+      </section>
+
       {/* Orientações finais */}
       <section className="space-y-3">
         <h3 className="text-base font-semibold text-ink flex items-center gap-1.5">
@@ -211,7 +239,7 @@ export function AdmissaoConfigClient() {
       <ResumoDeErros />
 
       <div className="flex flex-wrap justify-end gap-2">
-        <VoltarAoPadrao fica="O contrato e as orientações ficam como estão." aplicar={() => setCfg((atual) => (atual ? { ...atual, ...PADRAO_ADMISSAO, documentos: DOCUMENTOS_PADRAO } : atual))} />
+        <VoltarAoPadrao fica="O contrato, as orientações e o representante ficam como estão." aplicar={() => setCfg((atual) => (atual ? { ...atual, ...PADRAO_ADMISSAO, documentos: DOCUMENTOS_PADRAO } : atual))} />
         <Button type="button" onClick={salvar} loading={salvando} data-salvar-config>
           Salvar
         </Button>

@@ -23,6 +23,7 @@ import { numeroFatura } from "@/lib/faturamento/fatura";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
+import { textoDaPendencia } from "@/lib/contratos/materiais-campo";
 
 const TOM_SITUACAO: Record<string, TomStatus> = {
   PENDENTE: "previsto", AGUARDANDO: "atencao", PENDENCIA: "atrasado", FALHA: "atrasado-solido", CONCLUIDA: "ok", CANCELADA: "previsto",
@@ -156,7 +157,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
       if (!r.ok) { toast(d.erro ?? "Não foi possível repetir a cobrança. Tente de novo em instantes.", "erro"); return; }
       // Falhou de novo: volta para a fila (ou para FALHA/pendência) com o erro — mostra o erro
       const s = d.execucao?.situacao as string | undefined;
-      if (d.execucao?.erro || (s && retentavel(s))) toast(d.execucao?.erro ?? "Ainda não deu certo.", "erro");
+      if (d.execucao?.erro || (s && retentavel(s))) toast(textoDaPendencia(d.execucao?.erro) ?? "Ainda não deu certo.", "erro");
       else toast("Cobrança enviada.");
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
@@ -166,7 +167,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
     <div className="space-y-5" data-tela-faturamento-contratos>
       {/* É item do menu, como Inadimplentes: sem a volta para Relatórios */}
       <CabecalhoRelatorio id="faturamento-contratos" cartaoUnico={false} semVolta titulo="Faturamento de contratos"
-        ajuda="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta de novo por 2 dias e avisa no sino. Os contratos sem faturamento automático ficam no fim, para o “Faturar o mês”."
+        ajuda="No dia de faturamento, a rotina da manhã cria a fatura e segue para a aprovação; se falhar, tenta de novo por 2 dias e avisa no sino. Os contratos sem faturamento automático ficam no fim, para o “Faturar o mês”."
         acoes={<>
           <ExportarDaTela id="faturamento-contratos" />
           <Link href="/financeiro/contas-receber?fatura=1" className="btn-secondary" data-ver-medicoes>Ver faturas</Link>

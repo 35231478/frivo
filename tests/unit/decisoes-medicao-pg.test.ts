@@ -208,7 +208,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       await criar("m1");
       // c1 tem e-mail e não tem WhatsApp
       const r = await acao("m1", { acao: "ENVIAR", canal: "whatsapp" });
-      expect([r.status, r.json.erro]).toEqual([400, "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a medição."]);
+      expect([r.status, r.json.erro]).toEqual([400, "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a fatura."]);
       expect((await retrato("m1")).status).toBe("RASCUNHO");
       const e = await acao("m1", { acao: "ENVIAR", canal: "email" });
       expect(e.status).toBe(200);
@@ -223,7 +223,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       const avulsa = await texto("av1");
       expect(avulsa).toContain("Segue a fatura nº av1:");
       expect(avulsa).not.toMatch(/medição|aprovação/i);
-      expect(await texto("md1")).toContain("Segue a medição MED-md1 para avaliação e aprovação:");
+      expect(await texto("md1")).toContain("Segue a fatura nº md1 para avaliação e aprovação:");
     });
 
     it("sem e-mail: 400 com a mesma regra", async () => {
@@ -231,7 +231,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       await prisma.cliente.update({ where: { id: "c1" }, data: { email: null } });
       try {
         const r = await acao("m2", { acao: "ENVIAR", canal: "email" });
-        expect([r.status, r.json.erro]).toEqual([400, "Cliente sem e-mail de faturamento. Preencha no cadastro do cliente para enviar a medição."]);
+        expect([r.status, r.json.erro]).toEqual([400, "Cliente sem e-mail de faturamento. Preencha no cadastro do cliente para enviar a fatura."]);
         expect((await retrato("m2")).status).toBe("RASCUNHO");
       } finally {
         await prisma.cliente.update({ where: { id: "c1" }, data: { email: "contas@hsc.com" } });
@@ -241,11 +241,11 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
     it("sem itens ou com valor zero: 400 e o rascunho fica", async () => {
       await prisma.medicao.create({ data: { id: "vazia", empresaId: "e1", clienteId: "c1", numero: "MED-vazia", tipo: "MENSAL_FIXO", tokenPublico: "tok-vazia" } });
       const r = await acao("vazia", { acao: "ENVIAR", canal: "email" });
-      expect([r.status, r.json.erro]).toEqual([400, "Inclua ao menos um item na medição antes de enviar."]);
+      expect([r.status, r.json.erro]).toEqual([400, "Inclua ao menos um item na fatura antes de enviar."]);
       expect((await retrato("vazia")).status).toBe("RASCUNHO");
       await criar("zero", { valorTotal: 0, valorLiquido: 0 });
       const z = await acao("zero", { acao: "ENVIAR", canal: "email" });
-      expect([z.status, z.json.erro]).toEqual([400, "A medição está com valor zero. Confira os itens e o desconto antes de enviar."]);
+      expect([z.status, z.json.erro]).toEqual([400, "A fatura está com valor zero. Confira os itens e o desconto antes de enviar."]);
       expect((await retrato("zero")).status).toBe("RASCUNHO");
     });
   });
@@ -284,7 +284,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       await criar("m1");
       await contaDe("cr1", "m1", "CANCELADO");
       const r = await excluir("m1");
-      expect(r).toEqual({ status: 409, json: { erro: "Esta medição já gerou conta a receber. Cancele em vez de excluir." } });
+      expect(r).toEqual({ status: 409, json: { erro: "Esta fatura já gerou conta a receber. Cancele em vez de excluir." } });
       expect(await prisma.medicao.count({ where: { id: "m1" } })).toBe(1);
       expect(await prisma.medicaoItem.count({ where: { medicaoId: "m1" } })).toBe(1);
       expect(await prisma.contaReceber.count({ where: { id: "cr1", medicaoId: "m1" } })).toBe(1);
@@ -299,7 +299,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       await criar("mNfMao", { nfs: { create: [{ numero: "123" }] } });
       for (const id of ["mNfse", "mNfMao"]) {
         const r = await excluir(id);
-        expect([id, r.status, r.json.erro]).toEqual([id, 409, "Esta medição já tem nota fiscal. Cancele em vez de excluir."]);
+        expect([id, r.status, r.json.erro]).toEqual([id, 409, "Esta fatura já tem nota fiscal. Cancele em vez de excluir."]);
         expect(await prisma.medicao.count({ where: { id } }), id).toBe(1);
       }
       expect(await prisma.notaFiscal.count({ where: { medicaoId: "mNfse" } })).toBe(1);
@@ -309,7 +309,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
     it("fora do rascunho: 409 (enviada se cancela, não se apaga)", async () => {
       await criar("m1", { status: "AGUARDANDO_APROVACAO" });
       const r = await excluir("m1");
-      expect(r).toEqual({ status: 409, json: { erro: "Só o rascunho pode ser excluído. Depois de enviada, a medição é cancelada, não apagada." } });
+      expect(r).toEqual({ status: 409, json: { erro: "Só o rascunho pode ser excluído. Depois de enviada, a fatura é cancelada, não apagada." } });
       expect(await prisma.medicao.count({ where: { id: "m1" } })).toBe(1);
     });
 

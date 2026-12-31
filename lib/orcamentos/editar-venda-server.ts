@@ -24,6 +24,7 @@ import { classificacaoDaConta } from "@/lib/orcamentos/venda-server";
 import { lerPlano } from "@/lib/orcamentos/venda";
 import { formatarMoeda } from "@/lib/utils";
 import { motivoNaoEditarVenda, motivoNaoMudar, retratoDosItens, type FatosDaVenda } from "@/lib/orcamentos/editar-venda";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -74,7 +75,7 @@ async function lerFatos(db: Db, empresaId: string, id: string) {
   ];
   const fatos: FatosDaVenda = {
     status: orc.status, tipo: orc.tipo, notas, cobrancas: cobrancas.flat().map((c) => c.numero),
-    faturaTravada: fat.outra ? `Já está na medição ${fat.outra.numero}: a venda não muda mais.`
+    faturaTravada: fat.outra ? `Já está na fatura ${numeroFatura(fat.outra.numero)}: a venda não muda mais.`
       : fat.faturas.some((f) => f.status === "PAGO") ? "Fatura paga: estorne o recebimento antes de editar."
       : fat.faturas.length > 1 || fat.faturas.some((f) => f.parcial) ? "Faturada em partes: cancele as faturas antes de editar."
       : deOutros ? "A fatura desta venda tem itens de outra origem: cancele a fatura antes de editar." : null,

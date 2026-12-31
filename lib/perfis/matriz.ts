@@ -10,7 +10,7 @@
  *  - toda mudança copia o objeto e mexe só nas chaves pedidas: chaves que o editor não mostra passam intactas
  *    (quem filtra módulo que não existe mais é o servidor, ao gravar — `soModulosConhecidos`).
  */
-import { ACOES_LABEL, SECOES, ehRestritiva, type Acao, type ModuloDef, type Permissoes, type SecaoDef } from "@/lib/permissoes";
+import { SECOES, ehRestritiva, rotuloDaAcao, type Acao, type ModuloDef, type Permissoes, type SecaoDef } from "@/lib/permissoes";
 
 /** As colunas da matriz, na ordem. "visualizar" aparece como "Ver". */
 export const COLUNAS_MATRIZ: { acao: Acao; rotulo: string }[] = [
@@ -22,7 +22,7 @@ export const COLUNAS_MATRIZ: { acao: Acao; rotulo: string }[] = [
 const BASE = new Set<Acao>(COLUNAS_MATRIZ.map((c) => c.acao));
 
 /** Rótulo curto de uma ação na matriz (Ver em vez de Visualizar; o resto, o do cadastro de perfis). */
-export const rotuloAcao = (a: Acao) => COLUNAS_MATRIZ.find((c) => c.acao === a)?.rotulo ?? ACOES_LABEL[a];
+export const rotuloAcao = (a: Acao, modulo = "") => COLUNAS_MATRIZ.find((c) => c.acao === a)?.rotulo ?? rotuloDaAcao(modulo, a);
 
 /** As ações do módulo fora das quatro colunas (ficam recolhidas na linha). */
 export const especiais = (m: ModuloDef): Acao[] => m.acoes.filter((a) => !BASE.has(a));
@@ -75,8 +75,8 @@ export function filtrarMatriz(busca: string, secoes: readonly SecaoDef[] = SECOE
   return secoes.map((s) => {
     const modulos = s.modulos.flatMap((m) => {
       if (!q || semAcento(m.label).includes(q) || semAcento(s.label).includes(q)) return [{ modulo: m, abrir: false }];
-      const casaEspecial = especiais(m).some((a) => semAcento(ACOES_LABEL[a]).includes(q));
-      const casaBase = m.acoes.some((a) => BASE.has(a) && (semAcento(rotuloAcao(a)).includes(q) || semAcento(ACOES_LABEL[a]).includes(q)));
+      const casaEspecial = especiais(m).some((a) => semAcento(rotuloDaAcao(m.id, a)).includes(q));
+      const casaBase = m.acoes.some((a) => BASE.has(a) && (semAcento(rotuloAcao(a)).includes(q) || semAcento(rotuloDaAcao(m.id, a)).includes(q)));
       return casaEspecial || casaBase ? [{ modulo: m, abrir: casaEspecial }] : [];
     });
     return { secao: s, modulos };
@@ -95,7 +95,7 @@ export function resumoDoPerfil(p: Permissoes, secoes: readonly SecaoDef[] = SECO
   const modulos = secoes.flatMap((s) => s.modulos).flatMap((m) => {
     const acoes = m.acoes.filter((a) => !ehRestritiva(a) && ligada(p, m.id, a));
     if (acoes.length === 0) return [];
-    return [{ id: m.id, label: m.label, acoes: acoes.map(rotuloAcao), limitado: m.acoes.some((a) => ehRestritiva(a) && ligada(p, m.id, a)) }];
+    return [{ id: m.id, label: m.label, acoes: acoes.map((a) => rotuloAcao(a, m.id)), limitado: m.acoes.some((a) => ehRestritiva(a) && ligada(p, m.id, a)) }];
   });
   return { permissoes: modulos.reduce((t, m) => t + m.acoes.length, 0), modulos };
 }

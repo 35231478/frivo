@@ -116,7 +116,8 @@ describe.skipIf(!URL_PG)("Caçada do Estoque (PostgreSQL real)", () => {
     await comprar(compra("pTubo", 10, 20));
     const errada = await comprar(compra("pTubo", 10, 200, { codigoReferencia: "X" }));
     expect((await ultimasCompras("e1", ["pTubo"])).pTubo.valorUnitario).toBe(200);
-    await alterar(errada, { ...compra("pTubo", 10, 200), movimento: "CANCELADA", motivoCancelamento: "Lançada errada" });
+    // Já recebida, a compra não vira Cancelada: desfazer é Excluir
+    expect((await chamar("exclusao/[tipo]/[id]", "DELETE", undefined, { tipo: "pedido-compra", id: errada })).status).toBe(200);
     expect((await ultimasCompras("e1", ["pTubo"])).pTubo).toMatchObject({ valorUnitario: 20, fornecedor: "Fornecedor fC (fictício)" });
     expect((await ultimosCustos("e1", ["pTubo"])).get("pTubo")).toBe(20);
     // A entrada à mão de antes (gravada como Compra, sem referência) vale na comparação com o custo da nota

@@ -123,7 +123,7 @@ describe("a regra do perfil: pesos, meta e faixas", () => {
     expect(regraSchema.safeParse(REGRA_SUGERIDA).success).toBe(true);
     expect(REGRA_SUGERIDA.faixas.map((f) => `${f.nome}:${f.minimo}:${f.valor}`)).toEqual(["Bronze:70:0", "Prata:80:0", "Ouro:90:0"]);
     expect(PERFIS_INICIAIS).toEqual([
-      { nome: "Preventiva", tipo: "TECNICO" }, { nome: "Corretiva", tipo: "TECNICO" }, { nome: "Instalação", tipo: "TECNICO" }, { nome: "Encarregado", tipo: "GESTAO" },
+      { nome: "Preventiva", tipo: "TECNICO" }, { nome: "Corretiva", tipo: "TECNICO" }, { nome: "Instalação", tipo: "TECNICO" }, { nome: "Líder da equipe", tipo: "GESTAO" },
     ]);
   });
 

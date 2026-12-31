@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { precosDoDocumento } from "@/lib/precos/tabela-vigente-server";
 import { alteracoesDePrecoDeTabela, chaveCatalogo, conferirPrecoDeTabela, PERMISSAO_PRECO_TABELA, textoDaTrilha, type AlteracaoPrecoTabela, type ItemComPreco, type Veredito } from "@/lib/precos/trava-tabela";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -131,7 +132,7 @@ export const TIPO_EVENTO_PRECO_TABELA_FATURA = "PRECO_TABELA_FATURA";
 export async function registrarPrecoDeTabelaNaFatura(db: Db, o: {
   empresaId: string; usuarioId: string | null | undefined; numero: string; avulsa?: boolean; alteracoes: readonly AlteracaoPrecoTabela[]; motivo: string;
 }) {
-  const doc = `${o.avulsa ? "Fatura" : "Medição"} ${o.numero}`;
+  const doc = `Fatura ${numeroFatura(o.numero)}`;
   await db.empresaEvento.create({ data: {
     empresaId: o.empresaId, usuarioId: o.usuarioId ?? null, tipo: TIPO_EVENTO_PRECO_TABELA_FATURA,
     detalhe: `${doc}: ${textoDaTrilha(o.alteracoes, o.motivo)}`,

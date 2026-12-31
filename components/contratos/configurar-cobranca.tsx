@@ -134,7 +134,7 @@ export function JanelaConfigurarCobranca({ ids, onFechar }: { ids: string[]; onF
             </FormGrid>
             <div className="rounded-lg border border-surface-border px-3 divide-y divide-surface-linha" data-cobranca-automacao>
               <ToggleSwitch label="Ligar o faturamento automático" checked={automatico} disabled={!podeAutomatizar}
-                description={podeAutomatizar ? undefined : "Pede a permissão Financeiro › Medições."}
+                description={podeAutomatizar ? undefined : "Pede a permissão Financeiro › Faturamento de contratos."}
                 onChange={(v) => muda(v ? { faturamentoAutomatico: true } : { faturamentoAutomatico: false, aprovacaoAutomatica: false, emitirNfseAuto: false, emitirBoletoAuto: false })} />
               {automatico && (
                 <>

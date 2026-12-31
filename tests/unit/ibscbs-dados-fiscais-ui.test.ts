@@ -159,7 +159,7 @@ describe("Dados fiscais: seção Reforma tributária (IBS/CBS)", () => {
     expect([...atividade.options].slice(1).map((o) => o.value)).toEqual(["7", "8", "9", "10", "11", "12", "13", "14", "90"]);
     expect(atividade.options[1].textContent).toBe("7 – Serviços com ISS, tributados só pelo Anexo III");
     expect(atividade.options[1].title).toContain("tributados exclusivamente pelo Anexo III");
-    expect(txt($("[data-pendencias-ibscbs]"))).toBe("Falta para a NFS-e de 2027: Regime regular do IBS/CBS; Código da atividade do Simples Nacional. A emissão de hoje não muda.");
+    expect(txt($("[data-pendencias-ibscbs]"))).toBe("Falta para a NFS-e de 2027: Regime regular do IBS/CBS; Código da atividade do Simples Nacional.");
     // escolher os dois: o aviso da seção some e salvar manda os dois campos
     await escolher(regular, "false");
     await escolher(atividade, "7");

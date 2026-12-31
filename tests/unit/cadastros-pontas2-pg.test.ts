@@ -278,7 +278,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
     // OS já em medição: bloqueia
     await prisma.medicao.create({ data: { id: "m1", empresaId: "e1", clienteId: "c1", numero: "MED-1", tokenPublico: "tk-m1" } });
     await prisma.medicaoItem.create({ data: { medicaoId: "m1", ordemServicoId: "os-med", descricao: "OS", quantidade: 1, valorUnitario: 10, valorTotal: 10 } });
-    expect((await rota("api/ordens/[id]/impacto", "GET", undefined, { id: "os-med" })).json.bloqueio).toBe("Esta OS já está na medição MED-1 (financeiro). Cancele ou remova a OS da medição antes de inativá-la.");
+    expect((await rota("api/ordens/[id]/impacto", "GET", undefined, { id: "os-med" })).json.bloqueio).toBe("Esta OS já está na fatura 1. Cancele a fatura ou remova a OS dela antes de inativar a OS.");
     expect(await rota("api/ordens/[id]/impacto", "GET", undefined, { id: "os-loja" })).toEqual({ status: 200, json: { bloqueio: null, avisos: [] } });
     como(montarPermissoes({ ordens: ["visualizar", "editar"] }));
     expect((await rota("api/ordens/[id]/impacto", "GET", undefined, { id: "os-loja" })).status).toBe(403);
