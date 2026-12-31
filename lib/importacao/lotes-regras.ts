@@ -60,6 +60,7 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   tiposEquipamento: { delegate: "tipoEquipamentoCustom", model: "TipoEquipamentoCustom", singular: "tipo de equipamento", plural: "tipos de equipamento", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
   clientes: { delegate: "cliente", model: "Cliente", singular: "cliente", plural: "clientes", ordem: 3, permissao: [["clientes", "excluir"]] },
   cargos: { delegate: "cargo", model: "Cargo", singular: "cargo", plural: "cargos", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
+  categoriasProduto: { delegate: "categoriaProduto", model: "CategoriaProduto", singular: "categoria de produto", plural: "categorias de produto", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
   // Leva 6. Contrato: pela tela, "excluir" encerra (Contratos › Editar); aqui só sai o que o lote criou e ninguém usou
   contratos: { delegate: "contrato", model: "Contrato", singular: "contrato", plural: "contratos", ordem: 1, permissao: [["contratos", "editar"]], modulo: "contratos", falta: "editar contratos", ignorar: ["unidades", "historicoStatus", "itens"] },
   pmocs: { delegate: "pmoc", model: "Pmoc", singular: "plano PMOC", plural: "planos PMOC", ordem: 1, permissao: [["pmoc", "excluir"]], modulo: "pmoc", falta: "excluir planos PMOC", ignorar: ["equipamentos", "historico"] },

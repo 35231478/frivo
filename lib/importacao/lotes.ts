@@ -138,6 +138,7 @@ const ROTULOS: Record<string, { select: Record<string, unknown>; texto: (r: Reco
   colaboradores: { select: { nome: true }, texto: (r) => r.nome },
   veiculos: { select: { placa: true, modelo: true }, texto: (r) => `${r.placa} — ${r.modelo}` },
   cargos: { select: { nome: true }, texto: (r) => r.nome },
+  categoriasProduto: { select: { nome: true }, texto: (r) => r.nome },
   tiposEquipamento: { select: { nome: true }, texto: (r) => r.nome },
   contratos: { select: { numero: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.numero} — ${r.cliente?.nome ?? ""}` },
   pmocs: { select: { nome: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.nome} — ${r.cliente?.nome ?? ""}` },
