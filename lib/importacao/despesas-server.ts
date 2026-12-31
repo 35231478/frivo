@@ -17,6 +17,7 @@ import { CHAVE_DESPESA, MOTIVO_DESFAZER_DESPESA, OBS_PAGAMENTO_IMPORTADO } from 
 import {
   chavesDaLinha, contasParaComparar, detalheDoSaldo, indicePorChave, PAGA_EM_PARTE, parcelaDoDetalhe, type ContaLida, type ContasNoFrivo,
 } from "@/lib/importacao/ja-lancada";
+import { lancadasDepois } from "@/lib/importacao/contas-iguais";
 import { lerUmaVez, porNome } from "@/lib/importacao/receitas-server";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar } from "@/lib/ref-empresa";
 import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
@@ -97,7 +98,7 @@ export async function carregarContextoDespesas(
 
   for (const [k, c] of indicePorChave(cps.vivas, CHAVE_DESPESA)) existentes.set(k, c.id);
   return {
-    ...contasParaComparar(cps.vivas, chaveNome), tiradas: new Map([...indicePorChave(cps.tiradas, CHAVE_DESPESA)].map(([k, c]) => [k, c.numero])),
+    ...contasParaComparar(cps.vivas, chaveNome, CHAVE_DESPESA), tiradas: new Map([...indicePorChave(cps.tiradas, CHAVE_DESPESA)].map(([k, c]) => [k, c.numero])),
     semSaldoInicial: new Map(contas.filter((c) => !c.saldoInicialEm).map((c) => [c.id, c.nome])),
   };
 }
@@ -135,19 +136,20 @@ async function lerDespesas(db: Tx | typeof prisma, empresaId: string): Promise<{
 /** O que vale para a planilha inteira: lido uma vez, e não a cada linha */
 export interface PreparoDespesas {
   empresaId: string; autor: string | null; numeros: string[];
-  /** Chave → número das despesas que já existem */
+  /** Chave → número das despesas lançadas depois da conferência da planilha */
   chaves: Map<string, string>;
   /** Quem importa pode marcar a etiqueta que falta no cadastro único */
   marcar?: MarcarSemCampo | null;
   ref: ReturnType<typeof lerUmaVez>;
 }
-export async function prepararDespesas(tx: Tx, p: { empresaId: string; usuarioId: string | null; numeros: string[]; marcar?: MarcarSemCampo | null }): Promise<PreparoDespesas> {
-  // Relidas com a trava da importação: a despesa lançada depois da prévia também conta
+export async function prepararDespesas(tx: Tx, p: { empresaId: string; usuarioId: string | null; numeros: string[]; marcar?: MarcarSemCampo | null; vistas?: ReadonlySet<string> }): Promise<PreparoDespesas> {
+  // Relidas com a trava da importação: a despesa lançada depois da conferência barra a linha. As que ela viu (`vistas`) já foram
+  // ligadas às linhas delas: a linha igual que sobrou entra
   const { vivas } = await lerDespesas(tx, p.empresaId);
   return {
     empresaId: p.empresaId, numeros: [...p.numeros], marcar: p.marcar, ref: lerUmaVez(),
     autor: p.usuarioId && (await tx.usuario.count({ where: { id: p.usuarioId, empresaId: p.empresaId } })) ? p.usuarioId : null,
-    chaves: new Map([...indicePorChave(vivas, CHAVE_DESPESA)].map(([k, c]) => [k, c.numero])),
+    chaves: new Map([...indicePorChave(lancadasDepois(vivas, p.vistas), CHAVE_DESPESA)].map(([k, c]) => [k, c.numero])),
   };
 }
 

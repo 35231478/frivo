@@ -12,7 +12,7 @@ import { chaveNome, normalizar, numero, opcao, texto, type Analise, type Context
 import { AJUDA_CONTRATO_RECEITA, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, OPCOES_FORMA_RECEITA } from "@/lib/importacao/receitas";
 import { tipoDoFornecedor } from "@/lib/importacao/despesas";
 import { APELIDOS_VALOR_ORIGINAL, COLUNAS_PARCELA_ANTERIOR, lerParcela, PARCELA_CANCELADA } from "@/lib/importacao/parcela-anterior";
-import { msgLinhaIgual, type BaixaSemSaldo } from "@/lib/importacao/ja-lancada";
+import type { BaixaSemSaldo } from "@/lib/importacao/ja-lancada";
 import { LOTE_LANCAMENTOS } from "@/lib/importacao/lotes-regras";
 
 /** O lote e as rotas da planilha única */
@@ -271,12 +271,17 @@ export function defLancamentos(leitura: Leitura, ctx: ContextosLancamentos, cont
     colunas: COLUNAS_LANCAMENTOS, colunasLidas: COLUNAS_PARCELA_ANTERIOR,
     exportar: () => ({}),
     // Uma conta por contrato e mês: a mesma conferência da planilha de receitas
-    conferirPlanilha: IMPORTACOES.receitas.conferirPlanilha, msgRepetida: msgLinhaIgual,
+    conferirPlanilha: IMPORTACOES.receitas.conferirPlanilha,
+    conferirIguais(linhas) {
+      const lados = [receitas && IMPORTACOES.receitas.conferirIguais!(linhas, receitas), despesas && IMPORTACOES.despesas.conferirIguais!(linhas, despesas)].filter((x) => !!x);
+      const juntar = <V,>(ms: Map<number, V>[]) => new Map(ms.flatMap((m) => [...m]));
+      return { destino: juntar(lados.map((x) => x.destino)), avisos: juntar(lados.map((x) => x.avisos)), erros: juntar(lados.map((x) => x.erros)), vistas: new Set(lados.flatMap((x) => [...x.vistas])) };
+    },
     // Cada lado compara com as contas dele
     avisarPlanilha: (linhas, todas) => new Map([
       ...(receitas ? IMPORTACOES.receitas.avisarPlanilha!(linhas, todas, receitas) : []), ...(despesas ? IMPORTACOES.despesas.avisarPlanilha!(linhas, todas, despesas) : []),
     ]),
-    validar(v) {
+    validar(v, _ctx, _atual, _mudou, propria) {
       const tipo = tipoDaLinha(v.valor, leitura);
       const c = tipo === "RECEITA" ? receitas : despesas;
       const pessoa = pessoaDaLinha(v.cliente_ou_fornecedor, v.cnpj_cpf);
@@ -296,14 +301,14 @@ export function defLancamentos(leitura: Leitura, ctx: ContextosLancamentos, cont
           else if (!achado && !pessoa.doc) erros.push(`cliente_ou_fornecedor: “${pessoa.nome}” não está cadastrado.`);
           doc = achado && "doc" in achado ? achado.doc : pessoa.doc ?? null;
         }
-        r = IMPORTACOES.receitas.validar({ ...comum, cnpj_cpf: doc, nsu: v.nsu, conta_de_recebimento: v.conta_financeira, data_do_recebimento: v.data_da_baixa, contrato: v.contrato, origem_da_conta: v.origem_da_conta }, c);
+        r = IMPORTACOES.receitas.validar({ ...comum, cnpj_cpf: doc, nsu: v.nsu, conta_de_recebimento: v.conta_financeira, data_do_recebimento: v.data_da_baixa, contrato: v.contrato, origem_da_conta: v.origem_da_conta }, c, undefined, undefined, propria);
         // O cliente já tem a mensagem desta planilha: sai a da outra
         if (!r.ok) r = { ...r, erros: r.erros.filter((e) => !(erros.length && e === "cnpj_cpf: obrigatório.")) };
         if (r.rotulo && pessoa.nome && !r.rotulo.includes(" — ")) r = { ...r, rotulo: r.rotulo.replace(texto(v.descricao) ?? "", (d) => `${d} — ${pessoa.nome}`) };
       } else {
         if (pessoa.docInvalido) erros.push(`cnpj_cpf: “${pessoa.docInvalido}” não é um CNPJ nem um CPF válido.`);
         const achado = !pessoa.docInvalido && (pessoa.nome || pessoa.doc) ? acharFornecedor(pessoa, c.mapas!) : null;
-        r = IMPORTACOES.despesas.validar({ ...comum, fornecedor: achado?.busca ?? pessoa.doc ?? pessoa.nome ?? null, conta_de_pagamento: v.conta_financeira, data_do_pagamento: v.data_da_baixa }, c);
+        r = IMPORTACOES.despesas.validar({ ...comum, fornecedor: achado?.busca ?? pessoa.doc ?? pessoa.nome ?? null, conta_de_pagamento: v.conta_financeira, data_do_pagamento: v.data_da_baixa }, c, undefined, undefined, propria);
       }
       const todos = [...erros, ...(r.ok ? [] : r.erros.map(comNomeDaColuna))];
       // A que já está no Frivo fica de fora, como nas planilhas de um lado só: não é erro para corrigir

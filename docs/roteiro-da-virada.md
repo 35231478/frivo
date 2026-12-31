@@ -71,7 +71,7 @@ Em **Configurações › Importar dados**. Em cada planilha: escolher o arquivo,
 |---|---|---|
 | Letras trocadas (`JoÃ£o`) | Conserta e avisa | conferir o nome |
 | Linha em branco; cadastro repetido igual | Ignora | nada |
-| Duas contas iguais (a mesma tarifa duas vezes no dia) | Erro: pode ser repetição ou são duas contas | se são duas, escrever um **código de referência** diferente em cada uma; se é repetição, apagar uma |
+| Duas contas iguais (a mesma tarifa duas vezes no dia) | As duas entram, com aviso que diz qual linha é igual a qual. No reenvio, entra só a que faltar | conferir em "Com aviso"; se é repetição, apagar uma. Não separar o mesmo dia em dois arquivos: no segundo, a igual fica de fora |
 | Parcela paga em parte | Entra pelo que falta, com aviso | nada |
 | Parcela paga sem a data do pagamento | Erro | preencher a data |
 | Valor `1.234,56`, `1,234.56` ou `R$ 1.234,56` | Entende | conferir o total |

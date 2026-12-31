@@ -5,7 +5,8 @@
  *    fica escrito no histórico da conta, e é por ele que a parcela é reconhecida depois;
  *  - a conta que mudou de vencimento no Frivo continua reconhecida pelo vencimento original;
  *  - a que já está lançada e foi paga no sistema anterior depois da primeira importação avisa: o Frivo não dá baixa sozinho;
- *  - a que só se parece com outra (descrição, valor ou situação diferente) entra, com aviso.
+ *  - a que só se parece com outra (descrição, valor ou situação diferente) entra, com aviso;
+ *  - cada conta responde por uma linha só: a linha igual a mais entra, com aviso (lib/importacao/contas-iguais).
  */
 import { formatarMoeda } from "@/lib/utils";
 
@@ -19,9 +20,12 @@ export interface ContaNoFrivo {
   /** Em centavos */
   valor: number; aberto: number;
   situacao: "aberta" | "baixada" | "cancelada";
+  comCodigo: boolean;
 }
 export interface ContasNoFrivo {
   porId: Map<string, ContaNoFrivo>;
+  /** Chave → todas as contas reconhecidas por ela. `deOrigem`: pelo vencimento com que a conta nasceu */
+  porChave: Map<string, { id: string; deOrigem: boolean }[]>;
   /** Pessoa, vencimento e valor; e pessoa, descrição e vencimento → as contas que combinam */
   parecidas: Map<string, string[]>;
   /** Chave da conta cancelada ou excluída pela pessoa (não pelo desfazer da importação) → o número dela */
@@ -61,12 +65,23 @@ export type Chave = (c: ParaChave) => string;
 
 /** Tudo por que uma conta do Frivo é reconhecida: o vencimento de hoje e o original, o valor e o da parcela inteira */
 export function chavesDaContaLida(c: ContaLida, chave: Chave): string[] {
-  const ks: string[] = [];
-  for (const vencimento of c.vencimentoOriginal && c.vencimentoOriginal !== c.vencimento ? [c.vencimento, c.vencimentoOriginal] : [c.vencimento]) {
-    if (c.codigoReferencia?.trim()) ks.push(chave({ ...c, vencimento }));
-    for (const valor of c.parcela ? [c.valor, c.parcela] : [c.valor]) ks.push(chave({ ...c, vencimento, valor, codigoReferencia: null }));
-  }
-  return ks;
+  return vencimentosDaConta(c).flatMap((v) => chavesNoVencimento(c, v, chave));
+}
+const vencimentosDaConta = (c: ContaLida) => (c.vencimentoOriginal && c.vencimentoOriginal !== c.vencimento ? [c.vencimento, c.vencimentoOriginal] : [c.vencimento]);
+const chavesNoVencimento = (c: ContaLida, vencimento: string, chave: Chave) => [
+  ...(c.codigoReferencia?.trim() ? [chave({ ...c, vencimento })] : []),
+  ...(c.parcela ? [c.valor, c.parcela] : [c.valor]).map((valor) => chave({ ...c, vencimento, valor, codigoReferencia: null })),
+];
+/** Chave → todas as contas que ela reconhece, cada conta uma vez */
+export function contasPorChave(contas: ContaLida[], chave: Chave): ContasNoFrivo["porChave"] {
+  const m: ContasNoFrivo["porChave"] = new Map();
+  for (const c of contas)
+    for (const vencimento of vencimentosDaConta(c))
+      for (const k of new Set(chavesNoVencimento(c, vencimento, chave))) {
+        const lista = m.get(k) ?? m.set(k, []).get(k)!;
+        lista.push({ id: c.id, deOrigem: vencimento === (c.vencimentoOriginal ?? c.vencimento) });
+      }
+  return m;
 }
 /** Chave → conta. Duas contas com a mesma chave: vale a que tem hoje aquele vencimento e aquele valor */
 export function indicePorChave(contas: ContaLida[], chave: Chave): Map<string, ContaLida> {
@@ -100,15 +115,15 @@ export const chaveParecida = {
   valor: (pessoa: string | null | undefined, vencimento: string, cent: number) => `v|${pessoa || "-"}|${vencimento}|${cent}`,
   descricao: (pessoa: string | null | undefined, vencimento: string, descricao: string) => `d|${pessoa || "-"}|${vencimento}|${descricao}`,
 };
-export function contasParaComparar(lidas: ContaLida[], nomeComparavel: (s: string) => string): Pick<ContasNoFrivo, "porId" | "parecidas"> {
-  const contas = lidas.map((c): ContaNoFrivo => ({ id: c.id, numero: c.numero, pessoa: c.pessoa, descricao: c.descricao, vencimento: c.vencimento, valor: centavos(c.valor), aberto: centavos(c.aberto), situacao: c.situacao }));
+export function contasParaComparar(lidas: ContaLida[], nomeComparavel: (s: string) => string, chave: Chave): Pick<ContasNoFrivo, "porId" | "porChave" | "parecidas"> {
+  const contas = lidas.map((c): ContaNoFrivo => ({ id: c.id, numero: c.numero, pessoa: c.pessoa, descricao: c.descricao, vencimento: c.vencimento, valor: centavos(c.valor), aberto: centavos(c.aberto), situacao: c.situacao, comCodigo: !!c.codigoReferencia?.trim() }));
   const parecidas = new Map<string, string[]>();
   for (const c of contas) {
     if (c.situacao === "cancelada") continue;
     for (const k of [chaveParecida.valor(c.pessoa, c.vencimento, c.valor), chaveParecida.descricao(c.pessoa, c.vencimento, nomeComparavel(c.descricao))])
       parecidas.set(k, [...(parecidas.get(k) ?? []), c.id]);
   }
-  return { porId: new Map(contas.map((c) => [c.id, c])), parecidas };
+  return { porId: new Map(contas.map((c) => [c.id, c])), porChave: contasPorChave(lidas, chave), parecidas };
 }
 
 /** Uma linha que vai entrar, com o que é preciso para comparar */
@@ -130,27 +145,6 @@ export function avisosDeParecidas(linhas: LinhaNova[], reconhecidas: Set<string>
   }
   return avisos;
 }
-
-/**
- * Duas linhas iguais e uma conta só no Frivo: a segunda pode ser outra conta (a tarifa lançada mais tarde no mesmo dia),
- * que ficaria de fora calada. `reconhecidas`: a linha e a conta que ela achou.
- */
-export function avisosDeRepetidas(reconhecidas: { linha: number; id: string }[], f: ContasNoFrivo | undefined, nomeComparavel: (s: string) => string): Map<number, string> {
-  const avisos = new Map<number, string>(), linhas = new Map<string, number>();
-  for (const { linha, id } of reconhecidas) {
-    const c = f?.porId.get(id);
-    if (!c) continue;
-    const n = (linhas.get(id) ?? 0) + 1;
-    linhas.set(id, n);
-    const iguais = (f!.parecidas.get(chaveParecida.valor(c.pessoa, c.vencimento, c.valor)) ?? []).filter((x) => nomeComparavel(f!.porId.get(x)!.descricao) === nomeComparavel(c.descricao)).length;
-    if (n > Math.max(1, iguais)) avisos.set(linha, `Linha igual a outra, e no Frivo só há a ${c.numero}. Se são duas contas, escreva um código de referência nesta linha.`);
-  }
-  return avisos;
-}
-
-/* ───────── A linha igual a outra da mesma planilha ───────── */
-export const msgLinhaIgual = (n: number) =>
-  `Igual à linha ${n}. Se são duas contas, escreva um código de referência diferente em cada uma. Se é repetição, apague uma.`;
 
 /* ───────── A baixa em conta sem saldo inicial ───────── */
 export interface BaixaSemSaldo { conta: string; quantidade: number }

@@ -171,7 +171,7 @@ export async function gravarLancamentos(q: QuemImporta, c: Conferencia, arquivo:
     return await prisma.$transaction(async (tx) => {
       // Duas importações da mesma empresa ao mesmo tempo: a segunda espera e enxerga o que a primeira gravou
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`importacao:${q.empresaId}`}))`;
-      const base = { empresaId: q.empresaId, usuarioId: q.id, marcar };
+      const base = { empresaId: q.empresaId, usuarioId: q.id, marcar, vistas: c.analise.contasVistas };
       const receitas = nReceitas ? await prepararReceitas(tx, { ...base, numeros: numeros.receitas, arquivo }) : null;
       const despesas = nReceitas < linhas.length ? await prepararDespesas(tx, { ...base, numeros: numeros.despesas }) : null;
       const res = { receitas: 0, despesas: 0, baixados: 0, criados: feitos };

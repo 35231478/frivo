@@ -1151,8 +1151,8 @@ async function gravarTudo(
   for (const id of cargosCriadosIds) itens.push({ entidade: "cargos", registroId: id, acao: "CRIADO", linha: null });
   const preparo: PreparoGravacao = {
     ef, tipos, usuarioId: o.usuarioId ?? null,
-    ...(entidade === "receitas" && { receitas: await prepararReceitas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, arquivo: o.arquivo, marcar: o.marcar }) }),
-    ...(entidade === "despesas" && { despesas: await prepararDespesas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, marcar: o.marcar }) }),
+    ...(entidade === "receitas" && { receitas: await prepararReceitas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, arquivo: o.arquivo, marcar: o.marcar, vistas: analise.contasVistas }) }),
+    ...(entidade === "despesas" && { despesas: await prepararDespesas(tx, { empresaId, usuarioId: o.usuarioId ?? null, numeros, marcar: o.marcar, vistas: analise.contasVistas }) }),
   };
 
   // Uma linha por vez: é uma transação só, e a 1ª que falha encerra tudo
