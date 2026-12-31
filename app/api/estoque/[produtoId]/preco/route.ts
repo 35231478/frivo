@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { PERMISSOES_GRAVAR_PRODUTOS } from "@/lib/estoque/produtos-acesso";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { custosMedios } from "@/lib/estoque/custo";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -15,11 +16,12 @@ type Params = { params: Promise<{ produtoId: string }> };
  *   { modo: "margem", margem, custoBase } → preço = custoBase ÷ (1 − margem%), guarda a margem alvo;
  *   { modo: "preco", preco }              → preço fixo (a margem alvo fica vazia).
  * `custoBase` é o custo que a pessoa está vendo (o último, ou o da nota que está conciliando).
- * Mesma permissão do cadastro de produtos (onde o preço já era editado): Configurações › gerenciar.
+ * Mesma permissão do cadastro de produtos (onde o preço já era editado): Configurações › Gerenciar ou
+ * Estoque › Cadastrar produtos.
  * Produto de outra empresa = 404. Só muda quando alguém pede: nada aqui roda sozinho.
  */
 export async function PUT(req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("configuracoes", "gerenciar");
+  const guard = await exigirAlgumaPermissao(PERMISSOES_GRAVAR_PRODUTOS);
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
   const { produtoId } = await params;

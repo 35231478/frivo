@@ -8,6 +8,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PedidoTela } from "@/lib/compras/pedido";
 import { chaveHojeBR } from "@/lib/fuso";
+import { PermissoesProvider } from "@/components/providers/permissoes-provider";
+import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
 import { escolherNaBusca } from "../util/busca-select";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -40,12 +42,13 @@ beforeEach(() => {
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { quem = { role: "ADMIN" }; act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+let quem: { role: string; permissoes?: Permissoes } = { role: "ADMIN" };
 async function renderizar(el: React.ReactElement) {
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root.render(el); }); await esperar();
+  await act(async () => { root.render(createElement(PermissoesProvider, { ...quem, children: el })); }); await esperar();
 }
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T | null;
 const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
@@ -75,6 +78,14 @@ async function preencher() {
 }
 
 describe("Nova compra", () => {
+  it("sem acesso às contas financeiras (Almoxarife), a Conta de pagamento some, nada é pedido e a compra segue na padrão", async () => {
+    quem = { role: "OPERADOR", permissoes: montarPermissoes({ compras: ["visualizar", "gerenciar", "lancarNotas"], estoque: ["visualizar", "gerenciar"] }) };
+    await abrir();
+    expect(texto($("[data-pagamento-compra]"))).toContain("Forma de pagamento");
+    expect(texto($("[data-pagamento-compra]"))).not.toMatch(/Conta de pagamento|Sem permissão/);
+    expect(chamadas.some((c) => c.url.includes("contas-bancarias"))).toBe(false);
+  });
+
   it("a ordem do Conta Azul e as opções do Tipo de movimento", async () => {
     await abrir();
     expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes", "itens", "total", "pagamento", "documento-fiscal", "outras"]);
