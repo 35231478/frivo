@@ -172,20 +172,31 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
     expect(corpo.naoIncluso.split("\n")).toHaveLength(2);
   });
 
-  it("garantia apagada vai nula; trocar de cliente solta unidade/contato e carrega as opções do novo cliente", async () => {
+  it("garantia apagada vai nula; trocar de cliente solta unidade/contato, carrega as opções do novo e já traz o local único dele", async () => {
     await montarForm();
     await digitar($("[data-garantia-servico]"), "  ");
     // Seletor de cliente (campo único, fase 2): abre e escolhe o outro cliente
     await clicar($$("button").find((b) => b.textContent?.includes("Hospital Santa Clara")));
     await clicar($('[data-cliente-opcao="c2"]'));
     expect(chamadas.some((c) => c.url === "/api/orcamentos/destinatario?clienteId=c2")).toBe(true);
-    expect($<HTMLSelectElement>("[data-unidade-orcamento]")!.value).toBe("");
+    expect($<HTMLSelectElement>("[data-unidade-orcamento]")!.value).toBe("un2");
     expect($<HTMLSelectElement>("[data-contato-orcamento]")!.value).toBe("");
     expect([...$<HTMLSelectElement>("[data-unidade-orcamento]")!.options].map((o) => o.textContent)).toEqual(["Endereço do cliente", "Loja"]);
     await adicionarServico();
     const corpo = await salvar();
     expect(corpo.garantiaServico).toBeNull();
-    expect([corpo.clienteId, corpo.unidadeId, corpo.contatoClienteId]).toEqual(["c2", null, null]);
+    expect([corpo.clienteId, corpo.unidadeId, corpo.contatoClienteId]).toEqual(["c2", "un2", null]);
+  });
+
+  it("o local único que já veio pode ser tirado: vale o endereço do cliente", async () => {
+    await montarForm();
+    const trocar = async (de: string, para: string) => { await clicar($$("button").find((b) => b.textContent?.includes(de))); await clicar($(`[data-cliente-opcao="${para}"]`)); };
+    const local = () => $<HTMLSelectElement>("[data-unidade-orcamento]")!;
+    await trocar("Hospital Santa Clara", "c2");
+    expect(local().value).toBe("un2");
+    await escolher(local(), "");
+    await adicionarServico();
+    expect((await salvar()).unidadeId).toBeNull();
   });
 
   // A tela não escolhe mais tipo (a proposta será redefinida): o jeito de ver a tela de proposta é
