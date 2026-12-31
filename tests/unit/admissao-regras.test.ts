@@ -188,7 +188,7 @@ describe("a lista de documentos é da empresa, não do sistema", () => {
 /* ───────── o contrato ───────── */
 
 const DADOS: DadosContrato = {
-  empresa: "Clima Total", empresaCnpj: "11.222.333/0001-44",
+  empresa: "Clima Total", razaoSocial: "Clima Total Refrigeração Ltda", empresaCnpj: "11.222.333/0001-44",
   nome: "Maria Souza", cpf: "529.982.247-25", rg: "12.345.678-9", endereco: "Av. Paulista, 1000",
   cargo: "Técnica de refrigeração", salario: "R$ 3.200,00", jornada: "44 horas semanais",
   admissao: "01/12/2026", experienciaDias: 45, experienciaProrrogacaoDias: 45,
