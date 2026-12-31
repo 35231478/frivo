@@ -94,6 +94,9 @@ describe("a condição de pagamento dita na frase", () => {
     ["fecha a 201, 3 vezes no cartão", { parcelas: 3, forma: "CARTAO" }],
     ["fecha a os 201 3x no pix", { parcelas: 3, forma: "PIX" }],
     ["fecha a os 1, 30/60 no boleto", { parcelas: 2, vencimento: D30, forma: "BOLETO" }],
+    ["fecha a os 1, 30/60/90", { parcelas: 3, vencimento: D30 }],
+    ["fecha a os 201, 30/60 trocado", {}],
+    ["fecha a os 201, filtro 20, 30/60", {}],
     ["fecha a os 201, usei 1,5 m de tubo e fatura no pix", { forma: "PIX" }],
     ["fecha a os 201, filtro 20, 20x5 e fatura", {}],
   ])("depois do número da OS: %s", (fala, certo) => expect(ler(fala)).toEqual({ ...certo, avisos: [] }));

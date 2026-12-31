@@ -91,7 +91,10 @@ function daFala(texto: string, hoje: string): CondicaoDita & { avisoForma?: stri
     // "10/12" é data, "201 e 202" são OS e "capacitor 35 45" é medida
     const escrito = /\/|dias?$|ddl?$/.test(trecho) || dias.every((d) => d % 30 === 0);
     if (!crescente || dias[1] < 13 || (dias[0] > 0 && dias[0] < 7) || dias[0] > 60 || !escrito) return trecho;
-    if (!ehPrazo(tudo.slice(0, onde), tudo.slice(onde + trecho.length))) return trecho;
+    const antes = tudo.slice(0, onde), depois = tudo.slice(onde + trecho.length);
+    // "Fecha a OS 1, 30/60/90", sem mais nada: só pode ser o prazo
+    const soltoNaOs = /\b(?:os|a|ordem) (?:n\S* ?)?\d+ ; $/.test(antes) && /^\s*(?:$|[,.;])/.test(depois);
+    if (!soltoNaOs && !ehPrazo(antes, depois)) return trecho;
     const daqui = dias[0] === 0 ? dias.slice(1) : dias;
     if (!daqui.every((d, i) => d === 30 * (i + 1))) { naoCabe(`Prazo de ${dias.join("/")} dias não cabe no cartão, que divide por mês. Divida na tela da conta.`); return " ; "; }
     if (dias[0] === 0 || temEntrada) { comecaHoje = true; contagens.add(daqui.length + 1); }
