@@ -351,7 +351,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Juntar locais (#2503) e Incluir os locais (#2505) no mesmo instante se travavam no banco, e um deles falhava. Agora um espera o outro;
   - o Desfazer do local (#2503) reativava o equipamento e deixava aberto o aviso da etiqueta de cadastro inativo (#2504). Agora fecha;
   - a sugestão do chamado (#2515) calculava o prazo por conta própria. Agora lê do motor único, o mesmo que o aceite grava;
-  - três testes que esperavam a versão de antes: o texto do limite de acessos (#2506), a palavra "medição" e a tabela de telas sem dado (#2507).
+  - na Frivo IA (#2516), o aviso de data inválida agora diz o que conferir, e o nome do cliente vem da função única;
+  - quatro travas que esperavam a versão de antes: o texto do limite de acessos (#2506), a palavra "medição" e a tabela de telas sem dado (#2507), e quem usa o último custo de compra (#2512).
 - **Cruzamentos conferidos com PostgreSQL:** o Início do portal (#2513) na prova de isolamento (#2506); dois chamados com a mesma sugestão aceitos ao mesmo tempo (#2514 e #2515); e os locais do contrato (#2503 e #2505).
 - **Decisões que continuam em aberto:** D-74 e D-75, em `docs/varredura/chamado-que-se-resolve.md`.
 - **Olhar primeiro:**
