@@ -7,6 +7,7 @@
  */
 
 import { formularioValido, type FormularioOs } from "@/lib/ia/abrir-os";
+import { fechamentoValido, passosFeitosValidos, type FormularioFechar, type ResultadoPasso } from "@/lib/ia/fechar-os";
 import { hrefInterno } from "@/lib/ia/lista";
 
 const TIPOS = [
@@ -16,6 +17,7 @@ const TIPOS = [
   "despesa_os", "novo_orcamento", "aprovar_orcamento", "os_do_orcamento", "faturar_os", "novo_cliente", "novo_local", "novo_equipamento",
   "transferir", "importar_extrato", "conciliar", "lancar_extrato", "desfazer_conciliacao", "gerar_boleto", "enviar_boleto", "emitir_nota", "renegociar",
   "trocar_conta_pagar", "trocar_conta_receber", "excluir_pagar", "excluir_receber", "anexar_pagar", "anexar_receber", "enviar_contador",
+  "fechar_os",
 ] as const;
 export type TipoAcaoTela = (typeof TIPOS)[number];
 
@@ -35,6 +37,8 @@ export interface PropostaIA {
   arquivo?: "documento" | "ofx";
   /** Nova OS: os campos editáveis do cartão. Com ele, a tela desenha o formulário no lugar das linhas */
   formulario?: FormularioOs;
+  /** Fechar a OS: os passos do cartão, cada um com o que falta e com a caixa de marcar */
+  fechamento?: FormularioFechar;
   /** O selo do servidor: só com ele o Confirmar grava */
   token: string;
 }
@@ -48,6 +52,8 @@ export interface FeitoIA {
   desfazer?: { token: string; texto: string; ate: number };
   /** O que ficou gravado, linha a linha: entra no lugar das linhas do cartão, que a pessoa pode ter editado */
   linhas?: string[];
+  /** Fechar a OS: o que aconteceu com cada passo confirmado */
+  passos?: ResultadoPasso[];
   /** Já foi desfeito: a frase do que voltou */
   desfeito?: string;
 }
@@ -60,13 +66,14 @@ export function feitoValido(v: unknown): FeitoIA | null {
   const f = v as Record<string, any> | null;
   if (!f || typeof f !== "object" || typeof f.texto !== "string") return null;
   const d = f.desfazer;
-  const linhas = textos(f.linhas, 12);
+  const linhas = textos(f.linhas, 12), passos = passosFeitosValidos(f.passos);
   return {
     texto: f.texto,
     ...(typeof f.href === "string" && f.href.startsWith("/") && { href: f.href }),
     ...(f.abrir && typeof f.abrir.rotulo === "string" && abrirValido(f.abrir.url) && { abrir: { rotulo: f.abrir.rotulo, url: f.abrir.url } }),
     ...(d && typeof d.token === "string" && typeof d.texto === "string" && typeof d.ate === "number" && { desfazer: { token: d.token, texto: d.texto, ate: d.ate } }),
     ...(linhas?.length && { linhas }),
+    ...(passos && { passos }),
     ...(typeof f.desfeito === "string" && { desfeito: f.desfeito }),
   };
 }
@@ -85,8 +92,10 @@ export function propostaValida(v: unknown): PropostaIA | null {
   if (typeof p.tipo !== "string" || !(TIPOS as readonly string[]).includes(p.tipo) || typeof p.titulo !== "string" || !p.titulo.trim()
     || typeof p.token !== "string" || !p.token || !linhas?.length || !avisos) return null;
   const formulario = p.tipo === "criar_os" ? formularioValido(p.formulario) : null;
+  const fechamento = p.tipo === "fechar_os" ? fechamentoValido(p.fechamento) : null;
+  if (p.tipo === "fechar_os" && !fechamento) return null; // sem os passos não há o que conferir
   const comprovante = p.comprovante === "opcional" || p.comprovante === "obrigatorio" ? p.comprovante : null;
-  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(formulario && { formulario }), ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
+  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(formulario && { formulario }), ...(fechamento && { fechamento }), ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
 }
 
 /** As propostas dos resultados das ferramentas (a última de cada tipo; no máximo 2 por resposta). Aceita a proposta no
@@ -108,7 +117,7 @@ export function propostasDosResultados(resultados: unknown[]): PropostaIA[] {
 
 const tirarSelo = (proposta: unknown) => {
   if (!proposta || typeof proposta !== "object") return proposta;
-  const { token: _token, formulario: _formulario, ...semToken } = proposta as Record<string, unknown>;
+  const { token: _token, formulario: _formulario, fechamento: _fechamento, ...semToken } = proposta as Record<string, unknown>;
   return { ...semToken, situacao: "aguardando confirmação na tela" };
 };
 
