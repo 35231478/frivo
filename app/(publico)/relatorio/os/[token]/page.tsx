@@ -4,7 +4,6 @@ import { relatorioPorToken } from "@/lib/relatorio-os/dados";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { osCancelada } from "@/lib/publico/cancelado";
 import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
-import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDoToken } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { RelatorioEnvio } from "@/components/relatorio/relatorio-envio";
@@ -52,8 +51,8 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   // SEG-12: OS cancelada, a versão do cliente mostra só "cancelado"
   if (osCancelada(r.dados.status)) return <DocumentoCancelado empresa={await empresaDoToken("relatorio", token)} />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` });
-  const [config, executadoPor, marca, confirmacao, portal, comEnvio] = await Promise.all([
-    getConfigRelatorio(r.empresaId), executadoPorDoToken(token), getPortalBranding(r.empresaId),
+  const [executadoPor, marca, confirmacao, portal, comEnvio] = await Promise.all([
+    executadoPorDoToken(token), getPortalBranding(r.empresaId),
     // Relatório único (c): o link da atividade leva para cá, então o que ele tinha embaixo do relatório vem junto:
     // R14 "Confirmar recebimento" (o mesmo aceite da OS) e R4 a entrada para o portal (aberto pelo portal, já está nele)
     confirmacaoNoRelatorio(r.osId, r.empresaId),
@@ -91,7 +90,7 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
 
       <main className="flex-1 py-6 px-3 sm:px-4 print:p-0">
         <div className="max-w-4xl mx-auto bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10 print:p-0 print:shadow-none" lang={idioma === "pt" ? "pt-BR" : idioma}>
-          <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} idioma={idioma} recolher />
+          <RelatorioOsDocumento dados={dados} config={r.config} executadoPor={executadoPor} idioma={idioma} recolher />
           {/* O link antigo da atividade chega com #atividade-<id>: a seção fica no topo enquanto as fotos acomodam a página */}
           <ManterAncora />
         </div>

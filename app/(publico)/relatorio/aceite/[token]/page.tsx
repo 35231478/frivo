@@ -5,7 +5,6 @@ import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { CheckCircle2, ChevronDown, ClipboardCheck } from "lucide-react";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
 import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
-import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { AceitePublico } from "@/components/os/aceite-publico";
@@ -50,7 +49,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
   const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
-  const [config, executadoPor, marca] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId), getPortalBranding(aceite.empresaId)]);
+  const [executadoPor, marca] = await Promise.all([executadoPorDaOs(os.id, aceite.empresaId), getPortalBranding(aceite.empresaId)]);
   const empresaNome = nomeExibido(dados.empresa);
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta
   const sessao = await getPortalSession().catch(() => null);
@@ -110,7 +109,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
           </section>
 
           <div className="bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" data-aceite-relatorio>
-            <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} recolher />
+            <RelatorioOsDocumento dados={dados} config={r.config} executadoPor={executadoPor} recolher />
           </div>
 
           {disponivel && (

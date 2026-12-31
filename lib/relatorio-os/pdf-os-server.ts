@@ -20,7 +20,6 @@ import { codigoVerificacao } from "@/lib/relatorio-atividade-link";
 import { osCancelada } from "@/lib/publico/cancelado";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { relatorioPorToken } from "@/lib/relatorio-os/dados";
-import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { mostraSecao, type SecaoRelatorioId } from "@/lib/relatorio-os/config";
 
 /** A versão do PDF da OS: muda com o gerador; e "os-2", quando a montagem das seções muda */
@@ -68,8 +67,8 @@ export async function pedidoDoPdfDaOs(token: string, urlBase: string | null, ago
 
   // O que a montagem da atividade não traz: os previstos, os valores, o resumo, a descrição, os não atendidos e as observações da OS e o
   // formulário de cada atividade. Os mesmos da página do link, com a mesma configuração
-  const [daOs, config] = await Promise.all([relatorioPorToken(token, { fotos: "referencia" }), getConfigRelatorio(rel.empresaId)]);
-  const os = daOs?.dados, ve = (s: SecaoRelatorioId) => mostraSecao(config, s);
+  const daOs = await relatorioPorToken(token, { fotos: "referencia" });
+  const os = daOs?.dados, ve = (s: SecaoRelatorioId) => !!daOs && mostraSecao(daOs.config, s);
   const comFormulario = (x: DadosRelatorioAtividadePdf, atividadeId: string, secoes = os?.secoes): DadosRelatorioAtividadePdf => {
     const geral = ve("checklistGeral") ? secoes?.find((s) => s.atividadeId === atividadeId)?.geral : null;
     return geral ? { ...x, geral: null, formulario: geral.checklist, fotosServico: ve("fotos") ? [...x.fotosServico, ...geral.fotos] : x.fotosServico } : x;

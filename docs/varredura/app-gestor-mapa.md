@@ -501,3 +501,14 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 | Baixa com os campos no fim e a conta vazia | Informar recebimento, Informar pagamento | dinheiro primeiro, conta única escolhida | corrigido, em PR próprio |
 | Caixa de marcar de 17 px, rodapé quebrado | Folha do mês | 44 px, total em cima dos botões | corrigido, em PR próprio |
 | Vencem hoje, aprovar despesa, DRE e Painel | Financeiro | nada | ok |
+
+## Modelos de relatório (31/12)
+
+Regras: `docs/relatorio-modelos-empresa.md`. Prints em 1440, 390 e PDF: `docs/prints/relatorio-modelos/`.
+
+| Tela | Botão ou campo | Resultado |
+|---|---|---|
+| Configurações › Impressão da OS | Novo modelo, editar, excluir | ok |
+| Configurações › Impressão da OS | Modelo de relatório por tipo de OS | ok |
+| Ficha do cliente | Modelo de relatório | ok |
+| Relatório da OS (página, link e PDF) | Materiais usados, itens conforme o modelo | ok |

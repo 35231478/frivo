@@ -3,6 +3,7 @@
  * PDF guardado no armazenamento (falso, na memória). Prova:
  *  - o que o PDF não trazia (valores, não atendidos, previstos, observações, formulário da atividade e veículo) sai ligado
  *    e some desligado; "Horários e duração" idem;
+ *  - o relatório já emitido não muda ao salvar (31/12): aqui cada caso volta a ler a configuração, como o que ainda não saiu;
  *  - mudar uma opção invalida o PDF guardado e gera outro; salvar o mesmo reaproveita o guardado;
  *  - a configuração de uma empresa não muda o PDF da outra.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/frivo_teste npx vitest run tests/unit/config-impressao-os-pdf-pg
@@ -11,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { permissoesTotais } from "@/lib/permissoes";
 import { definirArmazenamento } from "@/lib/arquivos/armazenamento";
 import { armazenamentoEmMemoria } from "@/lib/arquivos/memoria";
@@ -36,14 +38,17 @@ describe.skipIf(!URL_PG)("Impressão da OS no PDF (PostgreSQL real)", () => {
   const texto = async (os = "os1") => (await textoDoPdf(new Uint8Array(await (await pdf(os)).arrayBuffer()))).replace(/\u00a0/g, " ").replace(/Emitido em [^\n]*/g, ""); // sem a hora da emissão, que muda a cada rodada
   const guardado = async (os = "os1") => (await (await pdf(os, "?etapa=estado")).json()).guardado as boolean;
   /** Salva pela rota da tela: o padrão com as seções pedidas ligadas ou desligadas */
-  async function salvar(ligar: Partial<Record<SecaoRelatorioId, boolean>>, e = "e1") {
+  async function salvar(ligar: Partial<Record<SecaoRelatorioId, boolean>>, e = "e1", emitido = false) {
     sessao.atual = { user: { id: `u${e}`, empresaId: e, name: "Ana", permissoes: permissoesTotais(), perfilNome: "Teste" } };
     const { PUT } = await import("@/app/api/configuracoes/impressao-os/route");
     const corpo = { ...CONFIG_RELATORIO_PADRAO } as ConfigRelatorioOs;
     for (const [id, v] of Object.entries(ligar)) corpo[id as SecaoRelatorioId] = { ativo: v!, cliente: v! };
     const r = await PUT(new NextRequest("http://localhost/api/configuracoes/impressao-os", { method: "PUT", body: JSON.stringify(corpo) }));
     expect(r.status).toBe(200);
+    if (!emitido) await semFoto(e);
   }
+  /** O relatório sem a configuração guardada (o de antes dos modelos): segue a da empresa */
+  const semFoto = (e: string) => prisma.relatorioOs.updateMany({ where: { empresaId: e }, data: { modeloAplicado: Prisma.DbNull } });
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
@@ -72,6 +77,7 @@ describe.skipIf(!URL_PG)("Impressão da OS no PDF (PostgreSQL real)", () => {
       await prisma.atividadeResposta.createMany({ data: [{ atividadeId: `a${n}`, campoId: `k${n}b`, formularioId: `f${n}`, resposta: "Área isolada" }, { atividadeId: `a${n}`, campoId: `k${n}a`, formularioId: `f${n}`, resposta: "Portaria avisada" }] });
       const { gerarRelatoriosDaOs } = await import("@/lib/relatorio-server");
       await gerarRelatoriosDaOs(`os${n}`, e);
+      await semFoto(e);
     }
   }, 300_000);
   afterEach(() => definirArmazenamento(undefined));
@@ -138,6 +144,14 @@ describe.skipIf(!URL_PG)("Impressão da OS no PDF (PostgreSQL real)", () => {
     for (const s of ["Primeira pergunta", "Segunda pergunta", "Área isolada"]) expect(interno, s).not.toContain(s);
     await prisma.formularioTemplate.update({ where: { id: "f1" }, data: { visibilidade: "PUBLICO" } });
     expect(await texto()).toContain("Área isolada");
+  });
+
+  it("o relatório já emitido não muda: salvar outra configuração vale só para os próximos", async () => {
+    await salvar({ totais: true });
+    await salvar({ totais: false }, "e1", true);
+    expect(await texto("os1")).toContain("Valores da OS");
+    await semFoto("e1");
+    expect(await texto("os1")).not.toContain("Valores da OS");
   });
 
   it("mudar a opção refaz o PDF guardado; salvar o mesmo reaproveita; a outra empresa não muda", async () => {

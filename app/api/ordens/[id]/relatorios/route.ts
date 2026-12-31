@@ -9,6 +9,7 @@ import { comNumero } from "@/lib/numeracao-server";
 import { contarEquipamentosAtendidos } from "@/lib/relatorio-os/dados";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { horasReais, textoPeriodoExecucao, textoQuandoFeita } from "@/lib/relatorio-os/horas";
+import { aplicadoParaNovo } from "@/lib/relatorio-os/modelo-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const data = parsed.data;
 
   // Número pelo contador da empresa (rótulo = ano de referência), sob trava, na transação do INSERT
-  const relatorio = await comNumero(empresaId, "relatorio_os", (numero, tx) => tx.relatorioOs.create({
+  const relatorio = await comNumero(empresaId, "relatorio_os", async (numero, tx) => tx.relatorioOs.create({
     data: {
       empresaId,
       ordemServicoId: id,
@@ -142,6 +143,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       observacao: data.observacao ?? null,
       status: "RASCUNHO",
       tokenPublico: crypto.randomUUID(),
+      modeloAplicado: await aplicadoParaNovo(id, empresaId, tx),
     },
   }));
 

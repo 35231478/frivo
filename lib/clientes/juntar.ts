@@ -31,11 +31,11 @@ export const CAMPOS_A_COMPLETAR: Record<string, string> = {
   inscricaoEstadual: "Inscrição estadual", indicadorInscricaoEstadual: "Contribuinte de ICMS", inscricaoMunicipal: "Inscrição municipal", inscricaoSuframa: "Inscrição Suframa",
   email: "E-mail", telefone: "Telefone", celular: "Celular", contato: "Contato", logo: "Foto", segmento: "Segmento", origem: "Origem", pais: "País",
   condicaoPagamento: "Condição de pagamento", whatsappFaturamento: "WhatsApp de cobrança", comprasNome: "Compras: nome", comprasEmail: "Compras: e-mail", comprasTelefone: "Compras: telefone",
-  tabelaPrecoId: "Tabela de preço", responsavelTecnicoId: "Responsável técnico",
+  tabelaPrecoId: "Tabela de preço", responsavelTecnicoId: "Responsável técnico", relatorioModeloId: "Modelo de relatório",
 };
 export const CAMPOS_DO_ENDERECO = ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado", "codigoIbge"] as const;
 /** Campos que guardam um id: a tela diz só que mudou, sem o código */
-const SEM_VALOR_NA_TELA: Record<string, string> = { logo: "Imagem", tabelaPrecoId: "A do outro cadastro", responsavelTecnicoId: "O do outro cadastro" };
+const SEM_VALOR_NA_TELA: Record<string, string> = { logo: "Imagem", tabelaPrecoId: "A do outro cadastro", responsavelTecnicoId: "O do outro cadastro", relatorioModeloId: "O do outro cadastro" };
 
 type Registro = Record<string, unknown>;
 const vazio = (v: unknown) => v === null || v === undefined || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length);
