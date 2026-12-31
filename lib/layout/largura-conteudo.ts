@@ -43,7 +43,7 @@ export const SUBROTAS_LISTA = new Set([
 ]);
 
 /** Sub-rotas fixas que são formulário ou configuração (1606px), além das que acabam em novo, nova ou editar */
-export const SUBROTAS_LIMITADAS = new Set(["desempenho/configuracao", "equipamentos/novo/foto"]);
+export const SUBROTAS_LIMITADAS = new Set(["desempenho/configuracao", "equipamentos/novo/foto", "ordens/ja-feita"]);
 export const FORMULARIO = new Set(["novo", "nova", "editar"]);
 
 /** `segmentos`: os da rota aberta no conteúdo, sem o grupo `(dashboard)` (ex.: ["orcamentos", "novo"]) */
