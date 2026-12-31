@@ -10,7 +10,7 @@ import { RESPONSAVEL_TECNICO } from "@/components/cadastro-rapido/definicoes";
 import { CadastroRapidoModal, campoDoFoco } from "@/components/ui/select-cadastro-rapido";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-let root: Root, caixa: HTMLDivElement, equipe: unknown[] | null;
+let root: Root | undefined, caixa: HTMLDivElement | undefined, equipe: unknown[] | null;
 const gravou: { url: string; metodo: string; corpo: any }[] = [];
 const criados: { value: string; label: string }[] = [];
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
@@ -38,10 +38,10 @@ beforeEach(async () => {
     return new Response(JSON.stringify({ id: url.split("/")[3] ?? "novo", nome: metodo === "PATCH" ? "Tomas Reis" : corpo.nome, crea: corpo.crea, formacao: null }), { status: 200 });
   }));
 });
-afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 async function abrir() {
   caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
-  await act(async () => root.render(createElement(CadastroRapidoModal, {
+  await act(async () => root!.render(createElement(CadastroRapidoModal, {
     aberto: true, onFechar: () => {}, titulo: "Novo responsável técnico", campos: RESPONSAVEL_TECNICO.campos, onCriado: (o) => { criados.push(o); },
     criar: async (v) => { const t = await RESPONSAVEL_TECNICO.criar(v); return { value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) }; },
   })));
