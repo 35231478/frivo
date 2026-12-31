@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { CONFIG_RELATORIO_PADRAO, mostraSecao } from "@/lib/relatorio-os/config";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
-import { blocoConformeModelo, configComModelo, MODELO_NOVO, modeloDaOs, modeloEmpresaSchema, textoDosItens, textoDoUso } from "@/lib/relatorio-os/modelo-empresa";
+import { blocoConformeModelo, configComModelo, MODELO_NOVO, modeloDaOs, modeloEmpresaSchema, textoDosItens, textoDoUso, tipoConformeModelo } from "@/lib/relatorio-os/modelo-empresa";
 import { situacaoDoBloco } from "@/lib/relatorio-os/resumo-equipamentos";
 
 const item = (texto: string, status: string | null, medicao: unknown = null) => ({ texto, status, observacao: null, medicao, audio: null });
@@ -16,6 +16,15 @@ const bloco = (o: Record<string, unknown> = {}) => ({
 }) as unknown as BlocoEquipamento;
 
 describe("a ordem e os itens do modelo", () => {
+  it("o app: o modelo só acrescenta ao tipo de OS", () => {
+    const tipo = { materiaisAoConcluir: "OPCIONAL", abaMateriais: true, fotosAntesMinimo: 0, fotosDepoisMinimo: 0 };
+    expect(tipoConformeModelo(tipo, null)).toBe(tipo);
+    expect(tipoConformeModelo(tipo, MODELO_NOVO)).toEqual({ ...tipo, materiaisAoConcluir: "OBRIGATORIO", fotosDepoisMinimo: 1 });
+    const nada = { fotos: false, checklist: false, leituras: false, materiais: false, assinatura: false };
+    expect(tipoConformeModelo({ ...tipo, materiaisAoConcluir: "OBRIGATORIO", fotosAntesMinimo: 1 }, nada)).toMatchObject({ materiaisAoConcluir: "OBRIGATORIO", fotosAntesMinimo: 1 });
+    expect(tipoConformeModelo({ ...tipo, materiaisAoConcluir: "NAO_USA" }, MODELO_NOVO).materiaisAoConcluir).toBe("NAO_USA");
+    expect(tipoConformeModelo({ ...tipo, abaMateriais: false }, MODELO_NOVO).materiaisAoConcluir).toBe("OPCIONAL");
+  });
   it("cliente, tipo de OS, padrão da empresa", () => {
     expect(modeloDaOs("cliente", "tipo")).toBe("cliente");
     expect(modeloDaOs(null, "tipo")).toBe("tipo");

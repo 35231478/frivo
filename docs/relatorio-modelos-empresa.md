@@ -19,6 +19,19 @@ igual para o cliente e para a empresa.
 O modelo só retira do relatório. O dado continua na OS, e a situação do equipamento e as recomendações aparecem mesmo
 sem o checklist.
 
+## O que o app pede
+
+O modelo só acrescenta ao tipo de OS, nunca dispensa (`tipoConformeModelo`). O retrato e a fila seguem a mesma regra.
+
+| Item do modelo | No app |
+|---|---|
+| Checklist e leituras | Já obrigatórios para concluir |
+| Materiais | O passo passa a obrigatório; "Não usei material" continua valendo |
+| Fotos | Com os dois mínimos do tipo de OS em 0, uma foto de depois por equipamento |
+| Assinatura | Depois de concluir, o cartão do cliente avisa que ela aparece no relatório; sem ela, o motivo |
+
+Ficam como estão: o tipo de OS que não usa material, a vistoria (sem antes e depois) e a atividade sem tipo de OS.
+
 ## Telas
 
 - **Configurações › Impressão da OS:** cartão "Modelos de relatório" e, por tipo de OS, modelo, formato e fotos.
