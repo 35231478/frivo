@@ -45,7 +45,7 @@ import type { PerfilNfe } from "@/lib/nfe/natureza-sugerida";
 import { LIMITES_CAMPOS, contador, tituloDoFormulario, type ModoVenda } from "@/lib/orcamentos/venda";
 import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
-import { cn } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
 import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera, RotateCcw } from "lucide-react";
 import { AVISO_EDITA_REABRINDO } from "@/lib/orcamentos/reabrir";
@@ -1551,6 +1551,7 @@ function Formulario({
         patchProposta(d.proposta);
         venda.receber(d.venda);
         venda.setSituacao("EM_ANDAMENTO");
+        if (d.terminoFora) toast(`O término em ${formatarData(d.terminoFora)} não fecha em meses inteiros. Escolha o término da proposta.`, "erro");
       },
       cliente: escolhaCliente, produtos: produtos.filter((p) => p.descricao.trim()).length, itens: servicos, onItens: setServicos, venda,
       onCliente: (v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); },
