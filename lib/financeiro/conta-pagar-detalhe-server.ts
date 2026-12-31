@@ -16,7 +16,7 @@ import { anexosDoDetalhePagar } from "@/lib/financeiro/anexos-pagar-server";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { textoFrequencia, rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
-import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { contaSugeridaNaBaixa } from "@/lib/financeiro/conta-padrao";
 import { podeVerDadosPagamento, resumoDestino, type DestinoPagamento } from "@/lib/reembolso/pagamento";
 import { origemPagarDaConta, type OrigemPagar } from "@/lib/financeiro/lista-pagar";
 import type { AnexoReceberView } from "@/lib/financeiro/anexos-receber";
@@ -128,7 +128,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
         })
       : Promise.resolve([]),
     c.parcelaNumero ? Promise.resolve(new Map<string, { numero: number; total: number | null }>()) : numerosDaRepeticao(empresaId, [c]),
-    contaPadraoDaEmpresa(empresaId),
+    contaSugeridaNaBaixa(empresaId),
     prisma.pagamentoContaPagar.findMany({ where: { contaPagarId: c.id, comprovante: { not: null } }, select: { id: true } }),
     // O documento ou a manutenção do veículo guarda o id da conta (sem FK): a origem "Despesa de veículo"
     idsDasContasDeVeiculo(empresaId, { in: [c.id] }),

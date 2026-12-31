@@ -84,7 +84,7 @@ const consumirBoleto = (id: string) => { const sim = boletoPendente === id; if (
  */
 export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onAlterada, onExcluida, blocosInformar }: {
   /** O lançamento e o rateio no "Informar pagamento" (detalhe/blocos-informar): quem monta é o detalhe */
-  blocosInformar?: { antes: ReactNode; depois: ReactNode };
+  blocosInformar?: { resumo?: string; antes: ReactNode; depois: ReactNode };
   conta: ContaPagarAcao; contaPadraoId?: string | null;
   painel?: ControlePainel; onPainel?: (p: PainelEmpilhado) => void; onAlterada?: () => void;
   /** A conta foi excluída (o painel fecha) */
@@ -407,7 +407,7 @@ function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInform
  * Conta Azul; o desconto também só na quitação, e sai do total. O comprovante vai no pagamento, como antes.
  */
 function InformarPagamento({ conta, contaPadraoId, aberto, blocos, onCancelar, onPronto }: {
-  blocos?: { antes: ReactNode; depois: ReactNode }; conta: ContaPagarAcao; contaPadraoId?: string | null; aberto: boolean; onCancelar: () => void; onPronto: () => void;
+  blocos?: { resumo?: string; antes: ReactNode; depois: ReactNode }; conta: ContaPagarAcao; contaPadraoId?: string | null; aberto: boolean; onCancelar: () => void; onPronto: () => void;
 }) {
   const [comprovante, setComprovante] = useState<{ nome: string; dados: string } | null>(null);
   useEffect(() => { if (aberto) setComprovante(null); }, [aberto, conta.id]);

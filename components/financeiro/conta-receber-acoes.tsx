@@ -187,7 +187,7 @@ export type AcaoContaReceber = Exclude<Modais, null>;
  */
 export function useAcoesContaReceber({ conta, categorias = [], onAlterada, onExcluida, painel, onPainel, blocosInformar }: {
   /** O lançamento e o rateio no "Informar recebimento" (detalhe/blocos-informar): quem monta é o detalhe */
-  blocosInformar?: { antes: ReactNode; depois: ReactNode };
+  blocosInformar?: { resumo?: string; antes: ReactNode; depois: ReactNode };
   conta: ContaAcoes; categorias?: Categoria[];
   /** Uma ação mudou a conta (o painel relê) */
   onAlterada?: () => void;

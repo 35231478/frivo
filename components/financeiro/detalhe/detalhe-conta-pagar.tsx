@@ -22,7 +22,7 @@ import { Bloco, Campo, PainelDetalhe, QuadroValores, Recolhivel, Subtitulo, Tabe
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
 import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
-import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
+import { InformacoesDoLancamento, RateioDoLancamento, resumoDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -129,6 +129,7 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
   const acoes = useAcoesContaPagar({
     conta: conta ?? CONTA_VAZIA, contaPadraoId: d?.contaPadraoId, painel: controle, onAlterada: alterada, onExcluida: () => { onFechar(); onAlterada?.(); },
     blocosInformar: lancamento ? {
+      resumo: resumoDoLancamento(lancamento),
       antes: <InformacoesDoLancamento d={lancamento} onGravado={() => { alterada(); router.refresh(); }} />,
       depois: <RateioDoLancamento d={lancamento} />,
     } : undefined,
