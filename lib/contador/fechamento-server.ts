@@ -258,11 +258,12 @@ async function receitasSemNota(empresaId: string, mes: string) {
 /** As contagens do que falta no mês (a tela mostra antes de baixar; o LEIA-ME repete) */
 export async function conferenciaDoMes(empresaId: string, mes: string, agora: Date = new Date()): Promise<ContagensFechamento> {
   const dias = diasDoMes(mes);
+  const [ano, m] = mes.split("-").map(Number);
   const instante = periodoInstanteBR(dias.de, dias.ate)!;
   const noMes = baixasDoMes(mes);
   const periodo = wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null });
   const emTeste = { empresaId, ambiente: "HOMOLOGACAO", status: "CONCLUIDO", ...periodo };
-  const [pagamentos, recebimentos, nfseComProblema, recebidasSemXml, contas, importadas, nfeComProblema, nfseTeste, nfeTeste, depois, notaForaDoFrivo, semNota, reabriu, enviou] = await Promise.all([
+  const [pagamentos, recebimentos, nfseComProblema, recebidasSemXml, contas, importadas, nfeComProblema, nfseTeste, nfeTeste, depois, notaForaDoFrivo, semNota, aFaturar, reabriu, enviou] = await Promise.all([
     prisma.pagamentoContaPagar.findMany({
       where: { contaPagar: { empresaId }, estornadoEm: null, ...noMes("dataPagamento") },
       select: { comprovante: true, contaPagarId: true, contaPagar: { select: { categoriaId: true, _count: { select: { anexos: true } } } } },
@@ -282,6 +283,11 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     // A nota emitida pelo Frivo grava o endereço dela no próprio sistema; a registrada à mão, não
     prisma.medicaoNf.count({ where: { emitidaEm: instante, medicao: { empresaId, status: { not: "CANCELADA" } }, OR: [{ url: null }, { NOT: { url: { startsWith: "/api/fiscal/notas/" } } }] } }),
     receitasSemNota(empresaId, mes),
+    // A mensalidade que ninguém faturou (a do contrato automático é da rotina diária)
+    prisma.contaReceber.findMany({
+      where: { empresaId, excluidaEm: null, status: "PREVISTO", medicaoId: null, refAno: ano, refMes: m, valor: { gt: 0 }, contrato: { status: "ATIVO", faturamentoAutomatico: false } },
+      select: { contratoId: true }, distinct: ["contratoId"],
+    }),
     prisma.financeiroFechamento.findFirst({ where: { empresaId, competencia: mes, acao: "REABRIR" }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
     prisma.pacoteContadorEnvio.findFirst({ where: { empresaId, competencia: mes, situacao: { in: ["ENVIADO", "PARCIAL"] } }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
   ]);
@@ -310,6 +316,7 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     notaForaDoFrivo,
     faturasSemNota: semNota.faturas,
     mensalidadesSemNota: semNota.mensalidades,
+    mensalidadesAFaturar: aFaturar.length,
     enviadoAntesDeReabrir: !!reabriu && !!enviou && enviou.criadoEm < reabriu.criadoEm,
     recebidasSemXml,
     naoConciliados,
