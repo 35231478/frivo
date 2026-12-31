@@ -46,7 +46,7 @@ const ctxEstoque = (o: Partial<ContextoImportacao> = {}): ContextoImportacao => 
     ambiguas: new Map([["nome:capacitor", "2"]]),
     saldos: new Map([["p-gas", "0"], ["p-filtro", "10"]]),
     semControle: new Map([["p-sem", "1"]]), inativos: new Map([["p-off", "1"]]),
-    comMovimento: new Map([["p-filtro", "3"]]), comCusto: new Map([["p-filtro", "1"]]),
+    comMovimento: new Map([["p-filtro", "3"]]), comCusto: new Map([["p-filtro", "O produto já tem custo médio, e ele não muda."]]),
   },
   ...o,
 });
@@ -74,18 +74,21 @@ describe("estoque inicial (motor)", () => {
     expect(validar("estoque", { codigo: "1", produto: "Capacitor", quantidade: 1 }, ctxEstoque()).ok).toBe(true);
   });
 
-  it("avisos: saldo igual (e o custo que não entraria), baixa (sem custo) e produto que já tem movimentação", () => {
+  it("avisos: saldo igual, baixa, o custo de quem já tem (não muda) e de quem não tem (Saldo inicial), e produto que já tem movimentação", () => {
     const av = (o: Record<string, string | number | null>) => { const r = validar("estoque", o, ctxEstoque()); return r.ok ? (r.avisos ?? []).join(" ") : "ERRO"; };
     expect(av({ codigo: "2", quantidade: 10 })).toBe("O saldo já é 10: nada a lançar.");
-    expect(av({ codigo: "2", quantidade: 10, custo_unitario: 5 })).toMatch(/o custo só entra junto com uma entrada de quantidade/);
+    expect(av({ codigo: "2", quantidade: 10, custo_unitario: 5 })).toBe("O saldo já é 10: nada a lançar. O produto já tem custo médio, e ele não muda.");
     expect(av({ codigo: "2", quantidade: "2,5" })).toBe("O saldo cai de 10 para 2,5 (ajuste de inventário).");
-    expect(av({ codigo: "2", quantidade: 1, custo_unitario: 5 })).toMatch(/numa baixa o custo não entra/);
+    expect(av({ codigo: "2", quantidade: 1, custo_unitario: 5 })).toBe("O saldo cai de 10 para 1 (ajuste de inventário). O produto já tem custo médio, e ele não muda.");
     expect(av({ codigo: "2", quantidade: 13 })).toBe("Este produto já tem movimentações: entra só a diferença (+3).");
+    expect(av({ codigo: "2", quantidade: 13, custo_unitario: 5 })).toBe("Este produto já tem movimentações: entra só a diferença (+3). O produto já tem custo médio, e ele não muda.");
     // Contado, mas nunca teve custo: o da planilha entra como custo médio
-    const semCusto = (q: number, c: number) => { const x = ctxEstoque(); x.mapas!.comCusto = new Map(); const r = validar("estoque", { codigo: "2", quantidade: q, custo_unitario: c }, x); return r.ok ? r.avisos : r.erros; };
-    expect(semCusto(10, 5)).toEqual(["O saldo já é 10: entra só o custo médio, R$ 5,00."]);
-    expect(semCusto(8, 5.125)).toEqual(["O saldo cai de 10 para 8 (ajuste de inventário). O custo médio passa a R$ 5,125."]);
-    expect(semCusto(0, 5)).toEqual(["O saldo cai de 10 para 0 (ajuste de inventário); numa baixa o custo não entra."]);
+    const semCusto = (q: number, c: number) => { const x = ctxEstoque(); x.mapas!.comCusto = new Map(); const r = validar("estoque", { codigo: "2", quantidade: q, custo_unitario: c }, x); return r.ok ? [r.muda, ...(r.avisos ?? [])] : r.erros; };
+    expect(semCusto(10, 5)).toEqual(["Saldo inicial: custo médio de R$ 5,00. A quantidade não muda."]);
+    expect(semCusto(8, 5.125)).toEqual(["Saldo inicial: custo médio de R$ 5,125.", "O saldo cai de 10 para 8 (ajuste de inventário)."]);
+    expect(semCusto(0, 5)).toEqual([undefined, "O saldo cai de 10 para 0 (ajuste de inventário).", "Sem saldo, o custo não entra."]);
+    // Zero não é custo: gravado, impediria o verdadeiro de entrar depois
+    expect(semCusto(10, 0)).toEqual([undefined, "O saldo já é 10: nada a lançar.", "Custo zero não entra."]);
     expect(av({ codigo: "1", quantidade: 4 })).toBe(""); // saldo 0, sem movimentação: nada a avisar
   });
 

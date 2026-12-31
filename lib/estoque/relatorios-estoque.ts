@@ -48,7 +48,7 @@ export const API_MOVIMENTACOES = "/api/estoque/relatorios/movimentacoes";
 export const TIPOS_CONSUMO: readonly TipoMov[] = ["SAIDA", "RESERVA", "DEVOLUCAO"];
 export const TIPOS_MOV: readonly TipoExtrato[] = ["ENTRADA", "SAIDA", "TRANSFERENCIA", "RESERVA", "DEVOLUCAO", "AJUSTE"];
 /** As mesmas do extrato do produto: a venda sem OS aparece como Venda */
-export const ORIGENS_MOV: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO"];
+export const ORIGENS_MOV: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO", "SALDO_INICIAL"];
 export const tipoMovDaUrl = (v: string | null | undefined): TipoExtrato | null => (TIPOS_MOV as readonly string[]).includes(v ?? "") ? (v as TipoExtrato) : null;
 export const origemMovDaUrl = (v: string | null | undefined): OrigemExtrato | null => (ORIGENS_MOV as readonly string[]).includes(v ?? "") ? (v as OrigemExtrato) : null;
 

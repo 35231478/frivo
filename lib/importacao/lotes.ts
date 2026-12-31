@@ -11,7 +11,7 @@ import { desfazerLoteEtiquetas, previaDesfazerEtiquetas } from "@/lib/importacao
 import { prisma } from "@/lib/prisma";
 import type { Acao } from "@/lib/permissoes";
 import {
-  CADASTROS_DO_LOTE, LOTE_LANCAMENTOS, motivoVinculo, ordemDeApagar, podeDesfazerCadastro, pontoFixo, semPermissao, TOLERANCIA_ALTERADO_MS,
+  CADASTROS_DO_LOTE, CUSTOS_INICIAIS, LOTE_LANCAMENTOS, motivoVinculo, OBS_CUSTO_DESFEITO, ordemDeApagar, podeDesfazerCadastro, pontoFixo, semPermissao, TOLERANCIA_ALTERADO_MS,
 } from "@/lib/importacao/lotes-regras";
 import { ENTIDADE_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 import { desfazerLoteFotos, previaDesfazerFotos } from "@/lib/importacao/fotos-equipamentos-server";
@@ -20,6 +20,7 @@ import { NOTA_DESFAZER_LANCAMENTOS } from "@/lib/importacao/lancamentos";
 import { excluirReceitaImportada, recebimentoDaImportacao } from "@/lib/importacao/receitas-server";
 import { motivosDaDespesaImportada, NOTA_DESFAZER_DESPESAS } from "@/lib/importacao/despesas";
 import { excluirDespesaImportada, pagamentoDaImportacao } from "@/lib/importacao/despesas-server";
+import { PREFIXO_SALDO_INICIAL } from "@/lib/estoque/regras";
 import { contasConciliadas } from "@/lib/financeiro/conciliacao-guarda";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -139,6 +140,7 @@ const ROTULOS: Record<string, { select: Record<string, unknown>; texto: (r: Reco
   veiculos: { select: { placa: true, modelo: true }, texto: (r) => `${r.placa} — ${r.modelo}` },
   cargos: { select: { nome: true }, texto: (r) => r.nome },
   categoriasProduto: { select: { nome: true }, texto: (r) => r.nome },
+  [CUSTOS_INICIAIS]: { select: { produto: { select: { nome: true } } }, texto: (r) => r.produto.nome, onde: { refId: { startsWith: PREFIXO_SALDO_INICIAL } } },
   tiposEquipamento: { select: { nome: true }, texto: (r) => r.nome },
   contratos: { select: { numero: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.numero} — ${r.cliente?.nome ?? ""}` },
   pmocs: { select: { nome: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.nome} — ${r.cliente?.nome ?? ""}` },
@@ -188,7 +190,7 @@ async function contasConciliadasDoLote(db: Db, empresaId: string, entidade: "rec
   return contas.map((c) => c.numero);
 }
 
-const NOTA_ESTOQUE = "Os lançamentos de estoque nunca são apagados (o extrato do estoque não se reescreve). Para corrigir um saldo, importe a planilha de novo com o saldo certo: ela lança só a diferença.";
+const NOTA_ESTOQUE = "Desfazer tira o custo que entrou como Saldo inicial. A quantidade fica: para corrigir um saldo, importe a planilha de novo com o saldo certo.";
 
 type Ctx = { empresaId: string; pode: (m: string, a: Acao) => boolean; temModulo: (m: string) => boolean };
 
@@ -311,6 +313,13 @@ export async function desfazerLote(loteId: string, ctx: Ctx & { usuarioId: strin
         const excluir = it.entidade === "despesas" ? excluirDespesaImportada : excluirReceitaImportada;
         await excluir(tx, { empresaId: ctx.empresaId, contaId: it.id, loteEm: new Date(p.lote.criadoEm), usuarioId });
         continue;
+      }
+      // A entrada tem quantidade: perde o custo e a marca, e fica. O ajuste de custo médio só tem o custo: sai inteiro
+      if (it.entidade === CUSTOS_INICIAIS) {
+        const onde = { id: it.id, empresaId: ctx.empresaId, refId: { startsWith: PREFIXO_SALDO_INICIAL } };
+        if ((await tx.movimentacaoEstoque.updateMany({ where: { ...onde, quantidade: { not: 0 } }, data: { custoUnitario: null, refId: null, observacao: OBS_CUSTO_DESFEITO } })).count) continue;
+        if ((await tx.movimentacaoEstoque.deleteMany({ where: { ...onde, quantidade: 0 } })).count) continue;
+        throw new Error(`O registro ${it.rotulo} mudou durante o desfazer. Tente de novo.`);
       }
       const n = await delegate(tx, it.entidade).deleteMany({ where: { id: it.id, empresaId: ctx.empresaId } });
       if (n.count !== 1) throw new Error(`O registro ${it.rotulo} mudou durante o desfazer. Tente de novo.`);

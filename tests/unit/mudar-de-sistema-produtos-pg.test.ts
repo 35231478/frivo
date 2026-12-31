@@ -112,9 +112,12 @@ describe.skipIf(!URL_PG)("produtos e saldo do Conta Azul (PostgreSQL real)", () 
     await movimentar({ empresaId: "e1", produtoId: gas.id, operacao: "DIFERENCA_CONTAGEM", valor: 32.903, usuarioId: "u1" });
     await movimentar({ empresaId: "e1", produtoId: fita.id, operacao: "ENTRADA", valor: 10, custoUnitario: 4, usuarioId: "u1" });
     const t = [["produto", "quantidade", "custo_unitario"], ["R-410A", "32,903", "87,50"], ["Fita", "10", "9,00"]];
-    expect((await importar("estoque", "previa", t)).json.analise.linhas.map((l: any) => l.avisos)).toEqual([["O saldo já é 32,903: entra só o custo médio, R$ 87,50."], ["O saldo já é 10: nada a lançar (o custo só entra junto com uma entrada de quantidade)."]]);
+    expect((await importar("estoque", "previa", t)).json.analise.linhas.map((l: any) => [l.muda, l.avisos])).toEqual([
+      ["Saldo inicial: custo médio de R$ 87,50. A quantidade não muda.", undefined],
+      [undefined, ["O saldo já é 10: nada a lançar.", "O produto já tem custo médio, e ele não muda."]],
+    ]);
     const r = (await importar("estoque", "confirmar", t)).json;
-    expect([r.atualizados, r.observacoes]).toEqual([1, ["1 produto já estava com esse saldo: nada foi lançado."]]);
+    expect([r.atualizados, r.observacoes]).toEqual([1, ["1 custo entrou como Saldo inicial.", "1 produto já estava com esse saldo: nada foi lançado."]]);
     expect(await custosMedios("e1", [gas.id, fita.id])).toEqual(new Map([[gas.id, 87.5], [fita.id, 4]]));
     expect(Number((await prisma.produto.findUnique({ where: { id: gas.id } })).saldo)).toBe(32.903);
     expect((await importar("estoque", "confirmar", [t[0], ["R-410A", "32,903", "99,00"]])).json).toMatchObject({ atualizados: 0 });

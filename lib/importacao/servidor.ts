@@ -2,6 +2,7 @@
  * Importação por planilha — lado do servidor: permissões, contexto (o que já existe NA EMPRESA DA
  * SESSÃO) e gravação em lotes. Só cria e atualiza: nunca apaga, nunca inativa, nunca reativa.
  */
+import { randomUUID } from "node:crypto";
 import { colisaoDeSku } from "@/lib/produtos/codigo-server";
 import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
@@ -17,16 +18,17 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { CADASTROS, type Requisito } from "@/lib/cadastros/registro";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { chaveNome, resumoDasLinhas, type Analise, type ContextoImportacao, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
-import { APELIDOS_TIPO_EQUIPAMENTO, CAMPOS_FISCAIS_FORNECEDOR, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, refsDeUnidades, statusImportado, umAvisoPorCategoria, type EntidadeImportacao } from "@/lib/importacao/entidades";
+import { APELIDOS_TIPO_EQUIPAMENTO, CAMPOS_FISCAIS_FORNECEDOR, chaveCodigo, chaveParecido, chavePlaca, custoEntra, IMPORTACOES, PERMISSOES_IMPORTACAO, refsDeUnidades, statusImportado, umAvisoPorCategoria, type EntidadeImportacao } from "@/lib/importacao/entidades";
+import { CUSTOS_INICIAIS } from "@/lib/importacao/lotes-regras";
 import { proximoNumero, reservarNumeros } from "@/lib/numeracao-server";
-import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { formatarDataHora, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { proximoCodigoServico } from "@/lib/cadastros/codigos";
 import { proximoCodigoProduto } from "@/lib/cadastros/codigos-server";
-import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
+import { ErroEstoque, movimentar, type Movimentado } from "@/lib/estoque/servidor";
 import { MUDA_O_CUSTO_MEDIO, ultimosCustos } from "@/lib/estoque/custo";
 import { PREFIXO_CUSTO } from "@/lib/estoque/movimentacao-manual";
-import { arred } from "@/lib/estoque/regras";
+import { arred, PREFIXO_SALDO_INICIAL } from "@/lib/estoque/regras";
 import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
 import { mapaDeClientes } from "@/lib/clientes/sem-documento";
@@ -57,6 +59,9 @@ function principalPeloNome(mapa: Map<string, string>, us: readonly { id: string;
   const nome = chaveNome("Principal");
   for (const u of us) if (u.principal && !mapa.has(`${u.clienteId}|${nome}`)) mapa.set(`${u.clienteId}|${nome}`, u.id);
 }
+
+/** O lançamento que dá custo ao produto (lib/estoque/custo) */
+const comCustoMedio = () => ({ custoUnitario: { not: null }, OR: [...MUDA_O_CUSTO_MEDIO] }) satisfies Prisma.MovimentacaoEstoqueWhereInput;
 
 /** O que já existe na empresa (chaves de dedup → id) e as opções dos campos referenciados. */
 export async function carregarContexto(
@@ -216,11 +221,13 @@ export async function carregarContexto(
       break;
     }
     case "estoque": {
-      const [ps, movs, comCusto] = await Promise.all([
+      const [ps, movs, comCusto, iniciais] = await Promise.all([
         prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, sku: true, codigoOrigem: true, saldo: true, controlaEstoque: true, ativo: true } }),
         prisma.movimentacaoEstoque.groupBy({ by: ["produtoId"], where: { empresaId }, _count: { _all: true } }),
-        prisma.movimentacaoEstoque.groupBy({ by: ["produtoId"], where: { empresaId, ...COM_CUSTO } }),
+        prisma.movimentacaoEstoque.groupBy({ by: ["produtoId"], where: { empresaId, ...comCustoMedio() }, _count: { _all: true } }),
+        prisma.movimentacaoEstoque.findMany({ where: { empresaId, refId: { startsWith: PREFIXO_SALDO_INICIAL } }, select: { produtoId: true, data: true, usuario: { select: { nome: true } } } }),
       ]);
+      const inicial = new Map(iniciais.map((m) => [m.produtoId, m]));
       porId(ps); porCodigo(ps);
       // Virada: o código do sistema anterior (guardado pela planilha de produtos) também acha o produto; repetido = não casa
       unicas([
@@ -231,7 +238,11 @@ export async function carregarContexto(
       mapas.saldos = new Map(ps.map((p) => [p.id, String(arred(Number(p.saldo)))]));
       mapas.semControle = new Map(ps.filter((p) => !p.controlaEstoque).map((p) => [p.id, "1"]));
       mapas.inativos = new Map(ps.filter((p) => !p.ativo).map((p) => [p.id, "1"]));
-      mapas.comCusto = new Map(comCusto.map((m) => [m.produtoId, "1"]));
+      // Quem já tem custo médio não muda: o aviso da linha. Enquanto o custo é só o da planilha, diz também de quem e de quando é
+      mapas.comCusto = new Map(comCusto.map((m) => {
+        const i = m._count._all === 1 ? inicial.get(m.produtoId) : undefined;
+        return [m.produtoId, i ? `O custo médio não muda: é o Saldo inicial importado${i.usuario ? ` por ${i.usuario.nome}` : ""} em ${formatarDataHora(i.data)}.` : "O produto já tem custo médio, e ele não muda."];
+      }));
       mapas.comMovimento = new Map(movs.map((m) => [m.produtoId, String(m._count._all)]));
       break;
     }
@@ -608,10 +619,10 @@ export { ErroLinha, textoComErros };
  * O que a gravação de UMA linha fez: o registro dela (criado ou atualizado) e o que criou por conta própria
  * (ex.: a unidade "Principal" do cliente novo). Vira os itens do lote de importação (leva 5).
  */
-type Feito = { r: "criado" | "atualizado" | "igual"; id?: string; extras?: { entidade: string; id: string }[] };
+type Feito = { r: "criado" | "atualizado" | "igual"; id?: string; extras?: { entidade: string; id: string; linha?: number }[] };
 
 /** O que a gravação fez além de criar/atualizar a linha (vira uma frase no resultado). */
-interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number; despesasPagas: number; ligadasAContrato?: { refAno: number; refMes: number }[]; mudaram?: MudouDeLocal[] }
+interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number; despesasPagas: number; /** O lote que está sendo gravado (a marca do custo de saldo inicial leva o id dele) */ loteId: string; ligadasAContrato?: { refAno: number; refMes: number }[]; mudaram?: MudouDeLocal[] }
 
 /** Endereço do cliente → a unidade "Principal" (mesmos campos da unidade). */
 function unidadePrincipalDe(c: Record<string, unknown>, empresaId: string, clienteId: string) {
@@ -744,11 +755,11 @@ export const OBS_SALDO_INICIAL = "Saldo inicial (planilha de implantação)";
 
 /**
  * Estoque: leva o saldo do produto à quantidade da linha, lançando SÓ a diferença, com a linha do produto
- * travada (o saldo é relido aqui, nunca o da prévia). Subindo = ENTRADA de origem Inventário, com o custo
- * (vira o último custo de compra do produto); descendo = ajuste de inventário (sem custo); igual = nada.
+ * travada (o saldo é relido aqui, nunca o da prévia). Subindo = ENTRADA de origem Inventário; descendo = ajuste de
+ * inventário; igual = nada. O custo só entra no produto que ainda não tem nenhum (ex.: contado pelo celular): com a
+ * entrada, quando o saldo sobe; num ajuste de custo médio, quando não. O lançamento que o traz fica marcado como Saldo
+ * inicial, com o lote, e é um item dele: é o que o desfazer tira. Quem já tem custo médio não muda.
  */
-/** O lançamento que dá custo ao produto (lib/estoque/custo) */
-const COM_CUSTO = { custoUnitario: { not: null }, OR: [...MUDA_O_CUSTO_MEDIO] } satisfies Prisma.MovimentacaoEstoqueWhereInput;
 async function gravarEstoque(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, ef: Efeitos): Promise<Feito> {
   const produtoId = l.existenteId!;
   const quantidade = Number(dados.quantidade);
@@ -757,14 +768,16 @@ async function gravarEstoque(tx: Tx, l: LinhaAnalisada, dados: Record<string, un
     .catch((e: { code?: string }) => { throw e?.code === "P2025" ? new ErroLinha("O produto desta linha não foi encontrado na sua empresa.") : e; });
   if (!p.controlaEstoque || !p.ativo) throw new ErroLinha("Este produto não controla estoque ou está inativo.");
   const atual = arred(Number(p.saldo));
-  // O produto que nunca teve custo (ex.: contado pelo celular) recebe o da planilha como custo médio; depois disso, só a entrada muda
-  const soCusto = custo !== null && quantidade > 0 && quantidade <= atual && !(await tx.movimentacaoEstoque.count({ where: { empresaId, produtoId, ...COM_CUSTO } }));
-  if (quantidade === atual && !soCusto) { ef.saldosIguais++; return { r: "igual" } as Feito; }
+  const entra = custoEntra(custo, quantidade, false) && !(await tx.movimentacaoEstoque.count({ where: { empresaId, produtoId, ...comCustoMedio() } }));
+  if (quantidade === atual && !entra) { ef.saldosIguais++; return { r: "igual" } as Feito; }
+  const marca = { custoUnitario: custo, refId: `${PREFIXO_SALDO_INICIAL}${ef.loteId}` };
+  let comOCusto: Movimentado | undefined;
   const base = { empresaId, produtoId, usuarioId, observacao: OBS_SALDO_INICIAL, origem: "INVENTARIO" as const };
-  if (quantidade > atual) await movimentar({ ...base, operacao: "ENTRADA", valor: arred(quantidade - atual), custoUnitario: custo }, tx);
+  if (quantidade > atual) comOCusto = await movimentar({ ...base, operacao: "ENTRADA", valor: arred(quantidade - atual), ...(entra && marca) }, tx);
   else if (quantidade < atual) await movimentar({ ...base, operacao: "INVENTARIO", valor: quantidade }, tx);
-  if (soCusto) await movimentar({ empresaId, produtoId, usuarioId, localId: null, operacao: "CUSTO_MEDIO", valor: 0, custoUnitario: custo, observacao: `${PREFIXO_CUSTO}${OBS_SALDO_INICIAL}` }, tx);
-  return { r: "atualizado", id: produtoId } as Feito;
+  if (entra && quantidade <= atual) comOCusto = await movimentar({ empresaId, produtoId, usuarioId, localId: null, operacao: "CUSTO_MEDIO", valor: 0, ...marca, observacao: `${PREFIXO_CUSTO}${OBS_SALDO_INICIAL}` }, tx);
+  const mov = entra ? comOCusto?.movimentacao : null;
+  return { r: "atualizado", id: produtoId, ...(mov && { extras: [{ entidade: CUSTOS_INICIAIS, id: mov.id, linha: l.linha }] }) } as Feito;
 }
 
 /** Colaborador: cria (com o CPF formatado e o cargo conferido) ou atualiza só o que veio — nunca o CPF. */
@@ -1052,6 +1065,8 @@ export interface ResultadoImportacao {
   avisos: (Pick<LinhaAnalisada, "linha" | "rotulo" | "valores"> & { avisos: string[] })[];
   /** Linhas que ficaram de fora de propósito (o motivo em `erros`): não são erro e não vão para a planilha de erros */
   fora: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[];
+  /** Saldo de estoque: quantos produtos ganharam custo (o que o desfazer tira) */
+  custosIniciais?: number;
   /** O lote desta importação (Implantação › Importações), quando registrado */
   loteId?: string;
 }
@@ -1159,7 +1174,7 @@ async function gravarTudo(
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`importacao:${empresaId}`}))`;
   const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [],
     fora: analise.linhas.filter((l) => l.status === "fora").map(({ linha, rotulo, erros }) => ({ linha, rotulo, erros })) };
-  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0, mudaram };
+  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0, mudaram, loteId: randomUUID() };
   const usuarioId = o.usuarioId && (await tx.usuario.count({ where: { id: o.usuarioId } })) ? o.usuarioId : null;
   await reservarCodigos(tx, entidade, gravar, empresaId);
   const itens: ItemLote[] = [];
@@ -1190,7 +1205,7 @@ async function gravarTudo(
     }
     if (f.r === "criado") res.criados++; else if (f.r === "atualizado") res.atualizados++;
     if (f.id && f.r !== "igual") itens.push({ entidade: ENTIDADE_DO_ITEM[entidade], registroId: f.id, acao: f.r === "criado" ? "CRIADO" : "ATUALIZADO", linha: l.linha });
-    for (const x of f.extras ?? []) itens.push({ entidade: x.entidade, registroId: x.id, acao: "CRIADO", linha: null });
+    for (const x of f.extras ?? []) itens.push({ entidade: x.entidade, registroId: x.id, acao: "CRIADO", linha: x.linha ?? null });
     if (l.avisos?.length) res.avisos.push({ linha: l.linha, rotulo: l.rotulo, valores: l.valores, avisos: l.avisos });
   }
   res.avisos.sort((a, b) => a.linha - b.linha);
@@ -1208,6 +1223,11 @@ async function gravarTudo(
     res.observacoes.push(`${cargosCriados.length === 1 ? "Cargo criado" : "Cargos criados"} (revise em Configurações › Cargos): ${cargosCriados.join(", ")}.`);
   if (categoriasCriadas.length)
     res.observacoes.push(`${categoriasCriadas.length === 1 ? "Categoria criada" : "Categorias criadas"} (revise em Estoque › Categorias de produto): ${categoriasCriadas.join(", ")}.`);
+  const custos = itens.filter((x) => x.entidade === CUSTOS_INICIAIS).length;
+  if (custos) {
+    res.custosIniciais = custos;
+    res.observacoes.push(`${custos === 1 ? "1 custo entrou" : `${custos} custos entraram`} como Saldo inicial.`);
+  }
   if (ef.saldosIguais)
     res.observacoes.push(`${ef.saldosIguais} ${ef.saldosIguais === 1 ? "produto já estava" : "produtos já estavam"} com esse saldo: nada foi lançado.`);
   if (ef.principaisTrocados)
@@ -1216,7 +1236,7 @@ async function gravarTudo(
   // importação fez do movimento que veio depois
   if (o.arquivo !== undefined) {
     const lote = await tx.importacaoLote.create({
-      data: { empresaId, usuarioId, entidade, arquivo: o.arquivo.slice(0, 200) || "planilha", criados: res.criados, atualizados: res.atualizados, comErro: 0, avisos: res.avisos.length, criadoEm: new Date() },
+      data: { id: ef.loteId, empresaId, usuarioId, entidade, arquivo: o.arquivo.slice(0, 200) || "planilha", criados: res.criados, atualizados: res.atualizados, comErro: 0, avisos: res.avisos.length, criadoEm: new Date() },
       select: { id: true },
     });
     if (itens.length) await tx.importacaoLoteItem.createMany({ data: itens.map((x) => ({ ...x, empresaId, loteId: lote.id })) });

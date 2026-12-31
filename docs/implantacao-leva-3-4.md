@@ -47,10 +47,15 @@ As planilhas usam só o que já existe (`produtos`, `movimentacoes_estoque`, `te
 - **Colunas:** `codigo`, `produto` (nome), `quantidade` (obrigatória), `custo_unitario`, `id_sistema`.
 - **Produto:** pelo código → id_sistema → nome (sem acento e maiúsculas). O produto **precisa existir** (a planilha de produtos vem antes) e **controlar estoque**; inativo = erro. Nome em 2 produtos = erro ("use o código").
 - **Quantidade = o saldo contado** (o saldo final), não o que entra:
-  - subiu → uma **ENTRADA de origem Inventário** pela diferença, **com o custo**: vira o último custo de compra do produto e alimenta custo e margem do orçamento;
-  - desceu → **ajuste de inventário**, sem custo;
+  - subiu → uma **ENTRADA de origem Inventário** pela diferença;
+  - desceu → **ajuste de inventário**;
   - igual → **nada é lançado** (reimportar a mesma planilha não mexe no estoque).
   - Produto que já tem movimentação: aviso "entra só a diferença".
+- **O custo só entra no produto que ainda não tem custo médio** (aprovado em 31/12). Quem já tem não muda, com o saldo igual, menor ou maior.
+  - O lançamento que traz o custo aparece no histórico do produto com a origem **Saldo inicial**, quem importou e quando. A prévia diz o mesmo antes de gravar, e o filtro Origem separa.
+  - No banco, é o `ref_id` do lançamento: `saldo-inicial:<id do lote>`. Não há coluna nova.
+  - Custo zero não entra: gravado, impediria o verdadeiro de entrar depois.
+  - Desfazer a importação tira o custo e a marca. A quantidade fica. Uma compra lançada depois continua valendo, e o custo médio passa a ser o dela.
 - **Custo:** a coluna **só existe** para quem vê custo (Estoque › visualizar ou Orçamentos › ver custo; nunca o papel Técnico). Para os outros, ela some do modelo, da planilha baixada, do ligar colunas e da leitura.
 - Cada lançamento leva a observação "Saldo inicial (planilha de implantação)" e quem importou.
 - **Permissão:** importar = Estoque › gerenciar; baixar = Estoque › visualizar. Módulo Estoque desligado = 403.
