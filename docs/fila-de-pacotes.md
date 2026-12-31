@@ -1,6 +1,6 @@
-# Fila de pacotes: onde parou (30/12/2026)
+# Fila de pacotes: onde parou (31/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403) também já entrou. Na fila: BD.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403) e o BD (#2418) também já entraram. Na fila: BE.
 
 ## Situação
 
@@ -22,9 +22,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BA | 8 (#2378, #2379, #2380, #2382, #2383, #2385, #2386 e #2387) | `claude/pacote-fila-24-12-ba`, igual a `claude/soma-ba`, sobre a master | `59420c4cd` | #2388, já na master |
 | BB | 1 (#2390) e três consertos | `claude/pacote-fila-25-12-bb`, sobre a master | `0cd2bb64c` | #2392, já na master |
 | BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | `52004204f` | #2403, já na master |
-| BD | 12, de #2395 a #2402, de #2404 a #2406 e #2410 | `claude/pacote-fila-30-12-bd`, sobre a master | a ponta do ramo | PR próprio |
+| BD | 12, de #2395 a #2402, de #2404 a #2406 e #2410 | `claude/pacote-fila-30-12-bd`, sobre a master | `4ac465f95` | #2418, já na master |
+| BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** vai para o BE, o pacote seguinte ao BD.
+- **O que chegar agora:** de #2433 a #2466 vai para o BF. O que vier depois do #2466, para o BG.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -246,6 +247,22 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Extrato e Competência: Excluir lançamento com parcela paga;
   - Compras: Editar, Clonar e Excluir na nota sem pedido.
 
+### BE
+
+- **PRs, na ordem:** #2432, #2407, #2426, #2408, #2412, #2409, #2411, #2413, #2414, #2415, #2416, #2417, #2419, #2421, #2422, #2423, #2424, #2425, #2427, #2428, #2430 e #2431.
+- **Teste com data:** sem o #2432, quatro arquivos de teste cairiam em todo PR a partir de 01/01/2027.
+- **De fora, à espera do Edione:** muda regra e não há decisão registrada.
+  - #2420: a câmera ou a localização obrigatória, quando negada, passa a ter "Fazer depois". Hoje o app não segue.
+  - #2429: pagamento e recebimento com data de mês fechado passam a ser recusados. Hoje o principal é aceito.
+- **Conflitos, com os dois lados mantidos:** Compras (#2408 e #2412 com o #2405), Excluir em lote (#2407 com #2417), encerramento da empresa (#2406 com #2422) e NFS-e (#2417 com #2425).
+- **Compra com nota:** o tipo fica travado, com a mensagem única do #2408.
+- **Inter:** os arquivos dele não mudam. O #2427 altera dois arquivos comuns aos bancos, e a gravação da emissão do Inter é a mesma.
+- **Olhar primeiro:**
+  - Compras: trocar o tipo de movimento, Vincular nota na compra já lançada e Editar a compra com nota;
+  - Contas a pagar e Extrato: Excluir o lançamento que se repete, com os três alcances;
+  - Fatura no lugar de medição: OS, contrato, NFS-e e permissão do Financeiro;
+  - Frivo IA: abrir OS falando.
+
 ## Arquivos de SQL
 
 Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já está na master. Os demais já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB e o BC não têm SQL.
@@ -271,6 +288,9 @@ Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já 
 | BA | `2027-07-20_troca_email_login.sql` |
 | BA | `2027-07-19_formulario_tipo_os.sql` |
 | BD | `2027-07-22_contracheques.sql`, já aplicado em produção |
+| BE | `2027-07-22_nota_na_compra_lancada.sql`, já aplicado em produção |
+| BE | `2027-07-22_assinatura_reforcada.sql`, já aplicado em produção |
+| BE | `2027-07-22_boleto_txid.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -280,7 +300,7 @@ Todos só criam. Os do BA rodam em produção pelo dono do produto; o #2388 já 
 
 ## Como retomar
 
-1. **BD:** com a CI do PR verde e a conferência de tela, merge.
+1. **BE:** com a CI do PR verde e a conferência de tela, merge.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
