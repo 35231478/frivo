@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (31/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418) e o BE (#2479) também já entraram. Na fila: BF e BG.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479) e o BF (#2493) também já entraram. Na fila: BG.
 
 ## Situação
 
@@ -24,8 +24,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BC | 2 (#1664 e #2394) | `claude/pacote-fila-30-12-bc`, sobre a master | `52004204f` | #2403, já na master |
 | BD | 12, de #2395 a #2402, de #2404 a #2406 e #2410 | `claude/pacote-fila-30-12-bd`, sobre a master | `4ac465f95` | #2418, já na master |
 | BE | 22, de #2407 a #2432, sem o #2420 e o #2429 | `claude/pacote-fila-31-12-be`, sobre a master | `f55ff0d70` | #2479, já na master |
-| BF | 32, de #2433 a #2466, sem o #2457 e o #2463 | `claude/pacote-fila-31-12-bf`, sobre a master | a ponta do ramo | #2493 |
-| BG | 24, de #2467 a #2492, sem o #2468 | `claude/pacote-fila-31-12-bg`, sobre o BF | a ponta do ramo | PR próprio, depois do BF |
+| BF | 32, de #2433 a #2466, sem o #2457 e o #2463 | `claude/pacote-fila-31-12-bf`, sobre a master | `ad0c13159` | #2493, já na master |
+| BG | 24, de #2467 a #2492, sem o #2468 | `claude/pacote-fila-31-12-bg`, sobre a master | a ponta do ramo | PR próprio |
 
 - **O que chegar agora:** o que vier depois do #2492 vai para o BH.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -289,14 +289,15 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 ### BG
 
 - **PRs, na ordem:** #2481 e #2482 na frente; depois #2478, #2467, #2469 a #2477, #2480 e #2483 a #2492.
-- **SQL a aplicar antes do merge:** `2027-07-24_documentos_em_lote.sql` (#2480). Sem a coluna nova, as telas de documentos do colaborador param.
+- **SQL a aplicar antes do merge:** `2027-07-24_documentos_em_lote.sql` (#2480) e, de novo, `2027-07-22_contrato_equipe_preventiva.sql` (#2481), que ganhou as colunas da equipe reserva. Sem elas, as telas de documentos do colaborador e de contratos param.
 - **De fora, à espera do Edione:** muda regra e não há decisão registrada.
   - #2468: a OS reaberta volta pausada desde a conclusão, até o colaborador tocar em Retomar. Muda horas, custo, margem e comissão. Hoje o início da atividade passa a ser a hora da reabertura.
 - **Entraram, com escolha de quem fez, para conferir:**
   - #2474: o Almoxarife salva o preço e vê o histórico de preço do produto, com a permissão do cadastro de produtos. Nenhum perfil mudou;
   - #2471: painel e aviso do fim da experiência, 15 dias antes;
   - #2477: na importação, "Quitado" sem data passa a ser erro, e a parcela já lançada é reconhecida pelo valor inteiro e pelo vencimento original;
-  - #2482: a equipe com contrato ativo só é inativada depois de passar os contratos.
+  - #2481: a equipe reserva entra na OS gerada quando a da preventiva está inativa ou sem ninguém apto. Contrato sem equipe segue igual;
+  - #2482: a equipe ou o colaborador com contrato ativo só é inativado depois de passar os contratos.
 - **Velocidade (#2483 a #2491):** lidos um a um. Mudam a forma de ler, com a mesma regra e os mesmos números. No Calendário, a OS do mesmo horário ganha ordem fixa. Em Contas a receber sai um logo que a tela não mostrava.
 - **Conflitos, com os dois lados mantidos:** aceite da solicitação (#2481 com #2470), lista de Contratos (#2482 com #2487), reabrir OS (#2417 com #2469), ficha do equipamento (#2428 com #2474), histórico da despesa (#2477), estilo do toque e do teclado (#2444 e #2472 com #2484) e glossário.
 - **Inter:** os arquivos dele não mudam.
@@ -309,7 +310,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ## Arquivos de SQL
 
-Todos só criam. O do BG `2027-07-24_documentos_em_lote.sql` falta aplicar. Os demais já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB e o BC não têm SQL.
+Todos só criam. Os dois do BG faltam: um é novo, e o outro mudou depois de aplicado. Os demais já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB e o BC não têm SQL.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -338,7 +339,7 @@ Todos só criam. O do BG `2027-07-24_documentos_em_lote.sql` falta aplicar. Os d
 | BF | `2027-07-22_art_sem_uso.sql`, já aplicado em produção |
 | BF | `2027-07-22_nbs_por_servico.sql`, já aplicado em produção |
 | BF | `2027-07-23_admissao_varios_documentos.sql`, já aplicado em produção |
-| BG | `2027-07-22_contrato_equipe_preventiva.sql`, já aplicado em produção |
+| BG | `2027-07-22_contrato_equipe_preventiva.sql`, **a rodar de novo**: ganhou as colunas da equipe reserva |
 | BG | `2027-07-24_documentos_em_lote.sql`, **a aplicar** |
 
 ## Decisões de 24/12
@@ -349,8 +350,7 @@ Todos só criam. O do BG `2027-07-24_documentos_em_lote.sql` falta aplicar. Os d
 
 ## Como retomar
 
-1. **BF (#2493):** com a CI verde, merge.
-2. **BG:** com o BF na master, juntar a master no ramo e abrir o PR. Antes do merge, aplicar o SQL do #2480. O que chegou depois do #2492 vai para o BH.
-3. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
-4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
-5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
+1. **BG:** com a CI verde e os dois SQL aplicados, merge. O que chegou depois do #2492 vai para o BH, com o #2497 (carga das equipes, terceiro PR da equipe do contrato).
+2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
+3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
+4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
