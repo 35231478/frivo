@@ -44,3 +44,5 @@ O boleto espera a nota porque a cobrança da fatura só libera com ela, a mesma 
 - **Uma vez só.** A referência do cartão é reservada antes de gravar e só volta a valer se nada foi gravado. Dois cartões da mesma OS não correm juntos.
 - **Sem resposta de um passo**, o cartão manda conferir na tela e não repete.
 - **Nota só em homologação.** Com a empresa em produção, o passo manda emitir pela tela da fatura.
+
+O banco de frases, com o acerto medido, está em `docs/frivo-ia/fechar-os-frases.md`.
