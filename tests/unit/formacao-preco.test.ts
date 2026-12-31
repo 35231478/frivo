@@ -28,6 +28,19 @@ describe("formação de preço", () => {
     expect(limpo(linha(r, "DESLOCAMENTO").conta)).toBe("1 visita × (R$ 20,00 + 20 km × R$ 1,50)");
     expect(r.faltas).toEqual([]);
   });
+  it("a conta é de UMA unidade: a quantidade vendida multiplica na linha do orçamento, nunca aqui", () => {
+    // Metro adicional: em cada metro, 1 m de tubo (12,00), 0,2 de fita (10,00) e 0,5 de presilha cobrada à parte
+    const metro = formarPreco(entrada({
+      horas: 0.5, pessoas: 1, visitas: 0, custos: new Map([["tubo", 12], ["fita", 10], ["presilha", 4]]),
+      materiais: [material("tubo", 1), material("fita", 0.2), material("presilha", 0.5, { comportamento: "VENDA_A_PARTE" })],
+    }));
+    expect(metro.linhas.map((l) => l.valor)).toEqual([19, 14, 0]);
+    expect([metro.custo, metro.preco, metro.aParte]).toEqual([33, 55, 1]);
+    // Cinco metros vendidos: 5 × 55,00 na linha cobre o material de cinco metros (5 × 14,00), uma vez só
+    const vendidos = 5, materialDaLinha = vendidos * (1 * 12 + 0.2 * 10);
+    expect(linha(metro, "MATERIAIS").valor! * vendidos).toBe(materialDaLinha);
+    expect(margemDoPreco(vendidos * metro.preco!, vendidos * metro.custo!, CONFIG.impostosPct)).toBe(CONFIG.margemPct);
+  });
   it("empresa sem nenhum custo: preço em branco e a lista do que falta, sem inventar valor", () => {
     const r = formarPreco(entrada({ custos: new Map(), custoHora: null, config: { margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null } }));
     expect([r.custo, r.preco, r.impostos, r.margem]).toEqual([null, null, null, null]);
