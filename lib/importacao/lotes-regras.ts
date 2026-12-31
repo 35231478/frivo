@@ -221,6 +221,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
   fechamentoLinhas: "fechamentos de desempenho",
   folhaItem: "folha no financeiro", folhaVale: "adiantamento de salário", folhaVales: "adiantamentos de salário", folhaItensFixos: "itens fixos da folha", folhaAjustesMes: "ajustes do mês na folha",
+  folhaContracheques: "contracheques", folhaCodigosContador: "códigos na folha do contador",
   // Mudança de sistema: categorias, centros de custo e contas financeiras importados (o desfazer só apaga o que não tem uso)
   categoriasDoGrupo: "categorias do grupo",
   padroes: "padrões de lançamento",

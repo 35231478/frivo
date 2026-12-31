@@ -49,6 +49,7 @@ const ROTAS = {
   art: "api/arts/[id]",
   arquivo: "api/arts/[id]/arquivo",
   itens: "api/arts/[id]/itens",
+  item: "api/arts/[id]/itens/[itemId]",
   config: "api/arts/config",
   publico: "api/publico/arts/[token]",
   gerarContrato: "api/orcamentos/[id]/gerar-contrato",
@@ -63,14 +64,14 @@ const formulario = (campos: Record<string, string | File | null | undefined>) =>
 };
 
 let ip = 1;
-async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; token?: string; form?: FormData; json?: unknown; query?: string } = {}) {
+async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; token?: string; itemId?: string; form?: FormData; json?: unknown; query?: string } = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/${ROTAS[rota]}/route`);
   const req = new NextRequest(`https://app.exemplo.com/x${op.query ? `?${op.query}` : ""}`, {
     method: metodo,
     headers: { "x-forwarded-for": `200.1.2.${ip++ % 250}`, ...(op.json !== undefined ? { "Content-Type": "application/json" } : {}) },
     body: op.form ?? (op.json !== undefined ? JSON.stringify(op.json) : undefined),
   });
-  const res: Response = await mod[metodo](req, { params: Promise.resolve({ id: op.id ?? "", token: op.token ?? "" }) });
+  const res: Response = await mod[metodo](req, { params: Promise.resolve({ id: op.id ?? "", token: op.token ?? "", itemId: op.itemId ?? "" }) });
   const tipo = res.headers.get("Content-Type") ?? "";
   return { status: res.status, json: tipo.includes("json") ? await res.json().catch(() => null) : null, bytes: tipo.includes("json") ? null : new Uint8Array(await res.arrayBuffer()) };
 }
@@ -248,8 +249,21 @@ describe.skipIf(!URL_PG)("ARTs (PostgreSQL real)", () => {
     const b = await novaArt({ numero: "SP-31", tipo: "MULTIPLA", termino: emDias(200) });
     await prisma.$transaction((tx: any) => srv.definirArtDoContrato(tx, "e1", "k1", "c1", a));
     expect(await prisma.contrato.findUnique({ where: { id: "k1" }, select: { artNumero: true, artVencimento: true } })).toMatchObject({ artNumero: "SP-30", artVencimento: new Date(`${emDias(100)}T00:00:00Z`) });
-    // Incluir o contrato na outra ART (múltipla, com o término do item) tira da primeira
-    const item = await chamar("itens", "POST", { id: b, form: formulario({ contratoId: "k1", contratante: "Síndico (fictício)", termino: emDias(40) }, ) });
+    // Incluir o contrato na outra ART (múltipla, com o término do item): diz em qual ele está e não muda nada
+    const dados = { contratoId: "k1", contratante: "Síndico (fictício)", termino: emDias(40) };
+    const recusa = await chamar("itens", "POST", { id: b, form: formulario(dados) });
+    expect(recusa.status).toBe(409);
+    expect(recusa.json).toEqual({ erro: "O contrato CT-1 já está na ART SP-30.", artAtual: { id: a, numero: "SP-30", contratoNumero: "CT-1" } });
+    // A ART que a tela mostrou já não é a dele: a pergunta volta
+    expect((await chamar("itens", "POST", { id: b, form: formulario({ ...dados, moverDe: b }) })).status).toBe(409);
+    expect((await prisma.artItem.findMany({ where: { contratoId: "k1", encerradoEm: null }, select: { artId: true } }))).toEqual([{ artId: a }]);
+    expect(await prisma.artItem.count({ where: { artId: b } })).toBe(0);
+    // Editar um item para o contrato que está em outra segue a mesma regra
+    const livre = await chamar("itens", "POST", { id: b, form: formulario({ unidadeId: "u1" }) });
+    expect(livre.status).toBe(201);
+    expect((await chamar("item", "PUT", { id: b, itemId: livre.json.id, form: formulario(dados) })).status).toBe(409);
+    // Mover: sai da primeira e entra nesta
+    const item = await chamar("itens", "POST", { id: b, form: formulario({ ...dados, moverDe: a }) });
     expect(item.status, JSON.stringify(item.json)).toBe(201);
     expect(await prisma.artItem.count({ where: { contratoId: "k1", encerradoEm: null } })).toBe(1);
     expect(await prisma.contrato.findUnique({ where: { id: "k1" }, select: { artNumero: true, artVencimento: true } })).toMatchObject({ artNumero: "SP-31", artVencimento: new Date(`${emDias(40)}T00:00:00Z`) });

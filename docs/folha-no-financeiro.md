@@ -4,7 +4,7 @@
 Telas: `/financeiro/folha-do-mes` e `/financeiro/folha-do-mes/configurar`. Os endereços antigos redirecionam. Custo de pessoal fica
 em Relatórios, só para análise.
 Regras: `lib/folha/financeiro.ts`, `vales.ts`, `itens-fixos.ts` e `mes.ts` (puras); `financeiro-server.ts`, `vales-server.ts` e `mes-server.ts`.
-SQL: `prisma/sql/2027-07-07_folha_no_financeiro.sql` e `2027-07-21_folha_do_mes.sql`, aplicados antes de publicar o código.
+SQL: `prisma/sql/2027-07-07_folha_no_financeiro.sql`, `2027-07-21_folha_do_mes.sql` e `2027-07-22_contracheques.sql`, aplicados antes de publicar o código.
 
 ## A tela
 
@@ -16,11 +16,31 @@ SQL: `prisma/sql/2027-07-07_folha_no_financeiro.sql` e `2027-07-21_folha_do_mes.
 
 ## Adiantamento de salário
 
-- Vira uma conta a pagar na categoria Adiantamento Salarial, com o colaborador como favorecido.
+- Vira uma conta a pagar na categoria Adiantamento Salarial, com o colaborador como favorecido e o centro de custo que a configuração da folha dá ao salário dele.
 - Desconta sozinho na folha do mês escolhido, ou dividido em até N meses. Salário mais adiantamento dão o salário.
 - O que não cabe no valor a pagar passa para o mês seguinte, com aviso. Mês já gerado: o desconto vai para o seguinte.
 - Cancelar a conta desfaz o desconto. Se a folha já descontou, é preciso reabrir o mês antes.
 - No código, as tabelas e os arquivos usam "vale". Na tela, vale é só o transporte e a alimentação.
+
+## Contracheques do contador
+
+"Importar contracheques" lê o PDF da Folha Mensal, por texto e posição, sem IA. Enviar, conferir e confirmar.
+Código: `lib/folha/contracheque/` (leitura, casamento e rubricas) e `lib/folha/contracheques-server.ts`.
+
+- Uma página por pessoa. As duas vias iguais contam uma vez. Página com duas pessoas não entra.
+- Outro CNPJ, outro mês, outra folha ou PDF que é imagem: recusado, com o motivo.
+- A pessoa é achada pelo código já aprendido; na primeira vez, pelo nome, sem acento e com as grafias trocadas (Sousa e Souza). Na dúvida a tela pergunta. O código fica guardado.
+- Vencimentos menos descontos têm de dar o líquido. A página que não fecha só entra se a pessoa marcar.
+- A pagar: o líquido, mais os itens fixos e o bônus que o contracheque não traz, menos o adiantamento de salário do Frivo.
+- Se o contracheque já descontou adiantamento, ele não sai de novo. O do Frivo fica descontado até esse valor, e o resto passa para o mês seguinte.
+- Hora extra e desconto lançados no Frivo não somam: conta o contracheque. A conferência mostra a diferença.
+- A guia do FGTS usa o FGTS do mês do arquivo. O INSS descontado soma na guia do INSS, também no Simples, onde o patronal não vira conta.
+- IRRF, pensão e consignado descontados aparecem em "Só informação": são pagos à parte.
+- Importar de novo substitui. Quem não está no arquivo novo mantém o contracheque anterior, a não ser que a pessoa desmarque.
+- Com o mês fechado, é preciso reabrir antes.
+- O PDF de cada um, só com a página dele, fica nos documentos do colaborador e só aparece com a permissão Custo de pessoal. Pela ficha não se altera nem exclui, e não vai no pacote do cliente.
+
+Outro contador: um novo modelo em `MODELOS` (`leitura.ts`), com o PDF fictício no teste.
 
 ## Benefício em cartão ou direto
 
@@ -81,10 +101,12 @@ no Anexo IV, a empresa liga o item. No Presumido e no Real, tudo nasce ligado. A
 Ver e configurar pedem Custo de pessoal. Lançar e cancelar pedem também Fluxo de caixa. Sem Custo de pessoal, salário,
 FGTS e INSS seguem o sigilo da folha: o total entra, sem nome nem valor individual. Os benefícios da empresa aparecem normalmente.
 
-## Limite conhecido
+## Limites conhecidos
 
-O Frivo não calcula o INSS e o IRRF descontados do colaborador. O salário sai sem esses descontos, e a guia sai só com a
+O Frivo não calcula o INSS e o IRRF descontados do colaborador: importe os contracheques. Sem eles, o salário sai sem esses descontos, e a guia sai só com a
 parte da empresa. Com CLT na lista, a prévia avisa. Ajuste pelo contracheque na prévia: o que sai do salário soma na guia.
+
+Custo de pessoal continua com o custo estimado pelo cadastro, também no mês com contracheque.
 
 ## A prova de fevereiro
 

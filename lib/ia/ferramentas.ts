@@ -28,6 +28,9 @@ import { acharEquipamentosIA, rotuloEquipamento, lugarDoEquipamento } from "@/li
 import { contratoVencido } from "@/lib/contratos/vigencia";
 import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { diasDoMes } from "@/lib/financeiro/relacao-contas";
+import { valoresDasVendas } from "@/lib/financeiro/vendas-relatorios-server";
+import { mesAtual } from "@/lib/periodo";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
 import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
@@ -336,26 +339,28 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "resumo_financeiro",
-    descricao: "Contas a receber: faturado e recebido no mês, total a receber, vencidos (com os maiores devedores) e o que vence nos próximos 7 dias. O faturado são as vendas pela data de competência, como no Gráfico de vendas.",
+    descricao: "Contas a receber: vendas, faturado e recebido no mês, total a receber, vencidos (com os maiores devedores) e o que vence nos próximos 7 dias. `vendasMes` é a barra do mês no Gráfico de vendas; `faturadoMes` é a parte já cobrada, sem a mensalidade de contrato ainda prevista e sem o imposto retido.",
     entrada: z.object({}).strict(),
     schema: { type: "object", properties: {}, additionalProperties: false },
     exige: [["financeiro", "visualizar"], ["financeiro", "contasReceber"]],
     mostraValores: true,
     executar: async (_i, ctx) => {
       const agora = ctx.agora ?? new Date();
-      const [resumo, vencidos] = await Promise.all([
+      const [resumo, vendas, vencidos] = await Promise.all([
         dadosFinanceiro(ctx.empresaId, agora),
+        valoresDasVendas(ctx.empresaId, diasDoMes(mesAtual(agora)), agora),
         prisma.contaReceber.findMany({
           where: { empresaId: ctx.empresaId, excluidaEm: null, AND: [condStatusVisualReceber("VENCIDO", agora) as object] },
           select: { numero: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, cliente: { select: { nome: true, nomeFantasia: true } } },
         }),
       ]);
       return {
+        vendasMes: vendas.reduce((s, v) => s + Math.round(v.valor * 100), 0) / 100,
         ...resumo,
         // Pelo que falta receber (a baixa parcial já entrou)
         maioresVencidos: vencidos.map((c) => ({ titulo: c.numero, cliente: nomeCli(c.cliente), valor: saldoDaConta(c), vencimento: diaBR(c.dataVencimento) }))
           .sort((a, b) => b.valor - a.valor).slice(0, 5),
-        observacao: "Valores em reais. Contas 'previstas' de contrato não entram (são projeção, não cobrança emitida).",
+        observacao: "Valores em reais. Contas 'previstas' de contrato só entram em vendasMes (são projeção, não cobrança emitida).",
       };
     },
   },

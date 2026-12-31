@@ -18,7 +18,7 @@ import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
 import { INCLUDE_PEDIDO, pedidoParaTela } from "@/lib/compras/pedido-server";
 import { listarRecorrencias, type RecorrenciaTela } from "@/lib/compras/recorrencia-server";
 import { FAIXAS_COMPRA, faixaDaUrl, movimentoDoPedido, totaisDaCompra, valorDigitado, SEM_CUSTOS, type FaixaCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
-import type { PedidoTela, StatusPedido, UsuarioPedido } from "@/lib/compras/pedido";
+import { podeVincularNf, type PedidoTela, type StatusPedido, type UsuarioPedido } from "@/lib/compras/pedido";
 
 type SP = Record<string, string | undefined>;
 
@@ -130,14 +130,14 @@ const SELECT_AVULSA = {
 } satisfies Prisma.NotaCompraSelect;
 
 /** A nota lançada sem pedido, como linha da lista: compra concluída, que se abre em Notas de compras */
-function linhaDaNota(n: Prisma.NotaCompraGetPayload<{ select: typeof SELECT_AVULSA }>, podeDevolver: boolean): LinhaCompra {
+function linhaDaNota(n: Prisma.NotaCompraGetPayload<{ select: typeof SELECT_AVULSA }>, podeDevolver: boolean, gerencia: boolean): LinhaCompra {
   return {
     id: n.id, avulsa: true, numero: "", status: "CONCLUIDO", statusEm: (n.lancadaEm ?? n.criadoEm).toISOString(), movimento: "COMPRA", tipoCompra: "PRODUTO",
     data: chaveDiaBR(n.dataEmissao), previsao: null, notas: [{ id: n.id, numero: n.numero, serie: n.serie }],
     fornecedor: { nome: n.fornecedor?.nome ?? n.emitenteNome, email: null, telefone: null }, valor: Number(n.valorTotal),
     itens: n.itens.map((i) => `${i.descricaoFornecedor} (${Number(i.quantidade).toLocaleString("pt-BR")} ${i.unidade})`).join(", "),
     origem: { tipo: "AVULSO", os: null, orcamento: null }, motivo: null, comprador: null, tokenPublico: "",
-    podeAlterar: false, podeReceber: false, podeEnviar: false, podeDuplicar: false, podeExcluir: false, podeDevolver,
+    podeAlterar: gerencia, podeReceber: false, podeEnviar: false, podeDuplicar: gerencia, podeExcluir: gerencia, podeDevolver,
   };
 }
 
@@ -223,6 +223,6 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string; so
   });
   const devolvem = await notasQueDevolvem(u, notas);
   const lugar = new Map(chaves?.map((id, k) => [id, k]));
-  const linhas = chaves ? [...dosPedidos, ...notas.map((n) => linhaDaNota(n, devolvem.has(n.id)))].sort((a, b) => lugar.get(a.id)! - lugar.get(b.id)!) : dosPedidos;
+  const linhas = chaves ? [...dosPedidos, ...notas.map((n) => linhaDaNota(n, devolvem.has(n.id), podeVincularNf(u)))].sort((a, b) => lugar.get(a.id)! - lugar.get(b.id)!) : dosPedidos;
   return { linhas, regras: daPagina, faixas, faixa, total, pagina, porPagina, periodo };
 }

@@ -1253,6 +1253,8 @@ export const pedidoCompraSchema = z.object({
   motivo: z.string().trim().max(200).optional().nullable(),
   /** Nova compra: a nota já lançada do fornecedor que esta compra atende */
   notaCompraId: z.string().trim().max(64).optional().nullable(),
+  /** Editar na nota sem pedido: a categoria e o centro valem também nas contas a pagar da nota */
+  classificarContas: z.boolean().optional(),
   ...pedidoCompraCampos,
 });
 

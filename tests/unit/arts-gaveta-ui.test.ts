@@ -81,6 +81,31 @@ describe("ART múltipla: itens de clientes diferentes", () => {
     await clicar($("[data-salvar-item-art]"));
     expect([enviados[0].get("clienteId"), enviados[0].get("contratoId")]).toEqual(["c2", "k2"]);
   });
+
+  it("contrato que já está em outra ART: diz qual é; Manter não muda nada e guarda o preenchido, Mover inclui", async () => {
+    const { confirmar, toast } = await import("@/components/ui/avisos");
+    const enviados: FormData[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      const f = init?.body as FormData | undefined;
+      if (init?.method === "POST") enviados.push(f!);
+      const recusa = init?.method === "POST" && f!.get("moverDe") !== "a9";
+      return new Response(JSON.stringify(recusa ? { erro: "O contrato CT-1 já está na ART SP-9.", artAtual: { id: "a9", numero: "SP-9", contratoNumero: "CT-1" } } : init?.method ? { id: "i9" } : atual), { status: recusa ? 409 : 200, headers: { "Content-Type": "application/json" } });
+    }));
+    await abrir({ ...MULTIPLA(), itens: [] });
+    await clicar($("[data-incluir-item-art]"));
+    await escolher("[data-campo-cliente-item]", "c1");
+    await escolher("[data-campo-contrato-item]", "k1");
+    vi.mocked(confirmar).mockResolvedValueOnce(false);
+    await clicar($("[data-salvar-item-art]"));
+    expect(vi.mocked(confirmar).mock.lastCall![0]).toMatchObject({ confirmarTexto: "Mover", cancelarTexto: "Manter", mensagem: expect.stringContaining("O contrato CT-1 está na ART SP-9.") });
+    expect(enviados).toHaveLength(1);
+    expect(($("[data-campo-contrato-item]") as HTMLSelectElement).value).toBe("k1");
+    expect($("[data-erro-item-art]")).toBeNull();
+    await clicar($("[data-salvar-item-art]"));
+    expect(enviados.map((f) => f.get("moverDe"))).toEqual([null, null, "a9"]);
+    expect($("[data-form-item-art]")).toBeNull();
+    expect(toast).toHaveBeenCalledWith("Contrato movido para a ART SP-1.");
+  });
 });
 
 describe("ART: encerrar e reabrir pela gaveta", () => {

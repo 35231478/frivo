@@ -157,8 +157,8 @@ export const ACOES_DE_LEITURA: readonly AcaoLinha[] = ["comprovante", "detalhes"
 /**
  * As ações da linha de receita ou despesa, na ordem do Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 1):
  * Editar lançamento, Desfazer conciliação (só a conciliada), Ver comprovante (só o pagamento com comprovante), Ver
- * detalhes do lançamento, Clonar lançamento e Excluir lançamento (a regra de cada lista: a receita é excluída, a
- * despesa é cancelada com o motivo). Cada uma leva ao fluxo que já existe. Sem a permissão da lista dela, nada.
+ * detalhes do lançamento, Clonar lançamento e Excluir lançamento (o lançamento sai de vez, com as
+ * parcelas e o motivo). Cada uma leva ao fluxo que já existe. Sem a permissão da lista dela, nada.
  */
 export function acoesDaLinha(linhaId: string, pode: { receber: boolean; pagar: boolean }, l: { conciliada?: boolean; comprovante?: boolean } = {}): AcaoLinha[] {
   const a = alvoDaLinha(linhaId);
@@ -202,7 +202,8 @@ export function contaDaLinha(l: { id: string; contaId: string }): { lista: "rece
   return { lista: ehDoReceber(a) ? "receber" : "pagar", id: l.contaId };
 }
 
+/** O que sai e o que fica, na exclusão de vários lançamentos */
 export const MENSAGEM_EXCLUIR: Record<"receber" | "pagar", string> = {
-  receber: "A receita sai das listas e do extrato. Conta com recebimento, boleto ou nota não se exclui: estorne ou cancele antes.",
-  pagar: "A despesa fica cancelada, com o motivo, e sai do extrato. Despesa paga não se cancela: estorne o pagamento antes.",
+  receber: "As receitas saem das listas e dos totais, com todas as parcelas. Com recebimento, boleto ou nota, a receita fica.",
+  pagar: "As despesas saem das listas e dos totais, com todas as parcelas. Com pagamento ou nota, a despesa fica.",
 };

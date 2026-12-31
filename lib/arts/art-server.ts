@@ -17,8 +17,10 @@ import { numeroArt } from "@/lib/arts/rotulo";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 export class ErroArt extends Error {
-  constructor(message: string, public status = 400, public campos?: Record<string, string>) { super(message); }
+  constructor(message: string, public status = 400, public campos?: Record<string, string>, public artAtual?: ArtAtualDoContrato) { super(message); }
 }
+/** O contrato que se inclui já está em outra ART aberta: a tela diz qual é e pergunta se move ou mantém */
+export interface ArtAtualDoContrato { id: string; numero: string; contratoNumero: string }
 
 type Tx = Prisma.TransactionClient | typeof prisma;
 const data = (v: string | null | undefined) => (v ? diaCivilDeChave(v) : null);
@@ -331,11 +333,27 @@ const dadosItem = (art: { tipo: string; clienteId: string }, d: ItemArtInput) =>
   inicio: art.tipo === "MULTIPLA" ? data(d.inicio) : null, termino: art.tipo === "MULTIPLA" ? data(d.termino) : null,
 });
 
-/** Inclui o item (local/contrato). Um contrato tem UMA ART aberta: incluir aqui encerra o item dele em outra ART. */
-export async function incluirItem(empresaId: string, artId: string, d: ItemArtInput, arquivo?: ArquivoValidado | null): Promise<{ id: string }> {
+/**
+ * Um contrato tem UMA ART aberta. Estando em outra, só sai dela com a escolha de quem edita: `moverDe` é a ART que a
+ * tela mostrou. Se nesse meio-tempo ele foi para uma terceira, a pergunta volta com o número certo.
+ */
+async function conferirArtAtual(tx: Tx, empresaId: string, artId: string, contratoId: string | null, moverDe?: string | null) {
+  if (!contratoId) return;
+  const l = await tx.artItem.findFirst({
+    where: { empresaId, contratoId, encerradoEm: null, artId: { not: artId }, art: { encerradaEm: null } }, orderBy: { criadoEm: "desc" },
+    select: { art: { select: { id: true, numero: true } }, contrato: { select: { numero: true } } },
+  });
+  if (!l || l.art.id === moverDe) return;
+  const contratoNumero = l.contrato?.numero ?? "";
+  throw new ErroArt(`O contrato ${contratoNumero} já está na ART ${l.art.numero}.`, 409, undefined, { ...l.art, contratoNumero });
+}
+
+/** Inclui o item (local/contrato). Um contrato tem UMA ART aberta: o que está em outra só vem com `moverDe`. */
+export async function incluirItem(empresaId: string, artId: string, d: ItemArtInput, arquivo?: ArquivoValidado | null, moverDe?: string | null): Promise<{ id: string }> {
   const art = await prisma.art.findFirst({ where: { id: artId, empresaId, encerradaEm: null }, select: { clienteId: true, tipo: true } });
   if (!art) throw new ErroArt("ART não encontrada (ou encerrada).", 404);
   await conferirItem(prisma, empresaId, art, d);
+  await conferirArtAtual(prisma, empresaId, artId, d.contratoId, moverDe);
   const { g, campos } = await camposArquivo(empresaId, art.tipo === "MULTIPLA" ? arquivo : null);
   const item = await criarComArquivo([g], () => prisma.$transaction(async (tx) => {
     if (d.contratoId) await tx.artItem.updateMany({ where: { empresaId, contratoId: d.contratoId, encerradoEm: null }, data: { encerradoEm: new Date() } });
@@ -345,10 +363,11 @@ export async function incluirItem(empresaId: string, artId: string, d: ItemArtIn
   return item;
 }
 
-export async function editarItem(empresaId: string, artId: string, itemId: string, d: ItemArtInput, arquivo?: ArquivoValidado | null): Promise<void> {
+export async function editarItem(empresaId: string, artId: string, itemId: string, d: ItemArtInput, arquivo?: ArquivoValidado | null, moverDe?: string | null): Promise<void> {
   const item = await prisma.artItem.findFirst({ where: { id: itemId, artId, empresaId, encerradoEm: null }, select: { art: { select: { clienteId: true, tipo: true } } } });
   if (!item) throw new ErroArt("Item não encontrado. Atualize a página.", 404);
   await conferirItem(prisma, empresaId, item.art, d);
+  await conferirArtAtual(prisma, empresaId, artId, d.contratoId, moverDe);
   const { g, campos } = await camposArquivo(empresaId, item.art.tipo === "MULTIPLA" ? arquivo : null);
   await criarComArquivo([g], () => prisma.$transaction(async (tx) => {
     if (d.contratoId) await tx.artItem.updateMany({ where: { empresaId, contratoId: d.contratoId, encerradoEm: null, NOT: { id: itemId } }, data: { encerradoEm: new Date() } });

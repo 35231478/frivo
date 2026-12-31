@@ -124,9 +124,19 @@ describe("F8: a tela da competência", () => {
     const exclusoes = fetchMock.mock.calls.filter(([, o]) => o?.method === "DELETE");
     expect(exclusoes.map(([u, o]) => [u, o.method, JSON.parse(o.body).motivo])).toEqual([
       ["/api/contas-receber/r1", "DELETE", "Lançados em duplicidade"],
-      ["/api/contas-pagar/p1", "DELETE", "Lançados em duplicidade"],
+      ["/api/contas-pagar/p1/exclusao?lancamento=1", "DELETE", "Lançados em duplicidade"],
     ]);
     expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("a despesa \"3x\" é um lançamento só na exclusão: sai inteira, com as parcelas", async () => {
+    const tresVezes = linha("cp-p1", { lista: "pagar", tipo: "SAIDA", valor: 300, condicao: "3x", numero: "CP-1", parcelas: [{ id: "p1", numero: "CP-1" }, { id: "p2", numero: "CP-2" }, { id: "p3", numero: "CP-3" }] });
+    await montar({ linhas: [props.linhas[0], tresVezes] });
+    await clicar($("[data-selecao-pagina]"));
+    await clicar($("[data-excluir-selecionados]"));
+    await escrever($<HTMLTextAreaElement>("[data-motivo-excluir]")!, "Lançados em duplicidade");
+    await clicar($("[data-confirmar-excluir]"));
+    expect(fetchMock.mock.calls.filter(([, o]) => o?.method === "DELETE").map(([u]) => u)).toEqual(["/api/contas-receber/r1", "/api/contas-pagar/p1/exclusao?lancamento=1"]);
   });
 
   it("Editar lançamento(s): apagado sem seleção; com receita e despesa, a edição em lote das listas, cada conta uma vez", async () => {
