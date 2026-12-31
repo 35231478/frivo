@@ -1212,7 +1212,7 @@ function Formulario({
   const campoCliente = (
     <FormField label="Cliente" required name="clienteId" valor={escolhaCliente}>
       {/* Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome */}
-      <div className="flex gap-2">
+      <div className="flex gap-2" data-foco-primeiro={mode === "novo" && !clienteId ? "" : undefined}>
         <div className="flex-1 min-w-0">
           <ClienteCombobox
             value={escolhaCliente}

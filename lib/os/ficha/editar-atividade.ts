@@ -8,6 +8,7 @@
  *  - nenhuma das duas no futuro (5 minutos de folga para o relógio do aparelho);
  *  - a descrição da conclusão tem no máximo 10.000 caracteres (o contador do Field).
  */
+import { instanteBR, partesBR } from "@/lib/fuso";
 
 export const CONCLUSAO_MAX = 10_000;
 export const OBSERVACAO_MAX = 10_000;
@@ -76,4 +77,11 @@ export function horariosForaDoPrevisto(p: {
     inicio: agenda !== null && ini !== null && Math.abs(ini - agenda) > FOLGA_PREVISTO_MS,
     conclusao: ini !== null && fim !== null && (duracao !== null ? Math.abs(fim - ini - duracao) > FOLGA_PREVISTO_MS : fim - ini > 24 * FOLGA_PREVISTO_MS),
   };
+}
+
+/** A data que "Agendar visita" já traz: a próxima hora cheia de hoje; depois das 17h, amanhã às 8h */
+export function proximoHorario(agora: Date): string {
+  const { ano, mes, dia, hora } = partesBR(agora);
+  const data = hora >= 17 ? instanteBR(ano, mes, dia + 1, 8) : instanteBR(ano, mes, dia, Math.max(hora + 1, 8));
+  return data.toISOString();
 }

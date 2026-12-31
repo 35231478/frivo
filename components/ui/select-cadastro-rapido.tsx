@@ -575,6 +575,16 @@ export function CadastroRapidoModal(props: {
   return <MiniCadastro {...props} valoresIniciais={props.valoresIniciais ?? {}} />;
 }
 
+/** O campo que abre com o foco: o 1º, ou o que falta preencher quando o 1º já vem pronto (na edição, sempre o 1º) */
+export function campoDoFoco(campos: CampoRapido[], iniciais: Record<string, string>, modo: "criar" | "editar" = "criar"): string | undefined {
+  const visiveis = campos.filter((c) => c.visivel?.(iniciais) !== false);
+  const vazio = (c: CampoRapido) => !(iniciais[c.nome] ?? "").trim();
+  const digitavel = (c: CampoRapido) => !c.tipo || c.tipo === "texto" || c.tipo === "cep";
+  const primeiro = visiveis[0]?.nome;
+  if (modo === "editar" || !visiveis[0] || vazio(visiveis[0])) return primeiro;
+  return (visiveis.find((c) => c.obrigatorio && vazio(c) && digitavel(c)) ?? visiveis.find((c) => vazio(c) && digitavel(c)))?.nome ?? primeiro;
+}
+
 function MiniCadastro({
   aberto, onFechar, titulo, contexto, campos, criar, linkCadastroCompleto, valoresIniciais, onCriado, rotuloSalvar, modo = "criar", faixa, extra, acaoSecundaria, existente,
 }: {
@@ -609,6 +619,9 @@ function MiniCadastro({
     if (aberto) { setValores(valoresIniciais); setErro(""); setFaltando(new Set()); setNotaConsulta(null); setConsultando(null); setDicaCep(null); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
+
+  // O foco começa no 1º campo que falta escrever: no item que veio da busca, o nome já está pronto
+  const focoInicial = campoDoFoco(campos, valoresIniciais, modo);
 
   const set = (k: string, v: string) => setValores((s) => ({ ...s, [k]: v, ...campos.find((c) => c.nome === k)?.aoMudar?.(v) }));
 
@@ -679,10 +692,10 @@ function MiniCadastro({
         }}
       >
         {faixa}
-        {contexto && <p className="text-xs text-ink-muted -mt-1">Cadastro rápido {contexto}. Os dados já preenchidos no formulário são mantidos.</p>}
+        {contexto && <p className="text-xs text-ink-muted -mt-1">Cadastro rápido {contexto}.</p>}
 
         <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
-          {campos.filter((c) => c.visivel?.(valores) !== false).map((c, i) => {
+          {campos.filter((c) => c.visivel?.(valores) !== false).map((c) => {
             // Campo com consulta: o botão e a frase não podem ficar dentro do <label> (entrariam no nome do
             // campo para o leitor de tela). A caixa vira <div> e o rótulo aponta para o campo pelo id.
             // A forma não muda quando o botão some (CPF no lugar do CNPJ): trocar a caixa tiraria o foco de quem digita.
@@ -749,7 +762,7 @@ function MiniCadastro({
                 const entrada = (
                   <input
                     id={comConsulta ? id : undefined}
-                    autoFocus={i === 0}
+                    autoFocus={c.nome === focoInicial}
                     value={valores[c.nome] ?? ""}
                     onChange={(e) => { const v = c.tipo === "cep" ? formatarCep(e.target.value) : e.target.value; set(c.nome, v); if (c.tipo === "cep") preencherPeloCep(v); }}
                     placeholder={c.placeholder} maxLength={c.maxLength ?? (c.tipo === "cep" ? 9 : undefined)}
