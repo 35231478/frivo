@@ -46,7 +46,7 @@ import { whereToquesDaVisita } from "@/lib/os/comecou";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
-type PropsOs = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string }> };
+type PropsOs = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string; agendar?: string }> };
 
 export default async function OsDetalhePage(props: PropsOs) {
   try { return await paginaDaOs(props); } finally { osPronta(); }
@@ -60,7 +60,7 @@ async function mudouDesde(lida: { id: string; empresaId: string; atualizadoEm: D
 
 async function paginaDaOs({ params, searchParams }: PropsOs) {
   const { id } = await params;
-  const { aba, conferir } = await searchParams;
+  const { aba, conferir, agendar } = await searchParams;
   const session = await exigirSessao();
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
   if (!(await noEscopo(session.user, "ordem", id))) notFound();
@@ -296,5 +296,5 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
     modoMateriaisCampo: os.emGarantia ? null : os.contrato?.materiaisCampo ?? null, podeFaturarMateriais, materiaisAFaturar,
     // Previsto x executado: a quantidade dos serviços do orçamento vai como número (Decimal não atravessa para a tela)
-    orcamentoOrigem: os.orcamentoOrigem ? { ...origemVisivel(os.orcamentoOrigem, u), servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} />;
+    orcamentoOrigem: os.orcamentoOrigem ? { ...origemVisivel(os.orcamentoOrigem, u), servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} agendarInicial={agendar === "1"} />;
 }

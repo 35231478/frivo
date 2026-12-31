@@ -80,13 +80,15 @@ const osConcluida = (os: { status?: string }) => os.status === "CONCLUIDA";
 /** Quanto tempo o painel fica destacado depois de a tela rolar até ele */
 const DESTAQUE_MS = 1600;
 
-export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInicial = false, verCusto = false }: {
+export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInicial = false, agendarInicial = false, verCusto = false }: {
   /** abaInicial: o ?aba= do link (as abas antigas abrem a seção que as absorveu: lib/os/abas) */
   os: any; abaInicial?: string;
   /** A versão da OS lida pela página (lib/os/versao-server): a tela pergunta se mudou e se atualiza sozinha */
   versao?: string;
   /** Parte 5c: o link ?conferir=1 ("Aprovar e abrir a próxima", Pendências) abre o painel Conferir */
   conferirInicial?: boolean;
+  /** ?agendar=1 (o orçamento aprovado): a OS sem visita abre já na data */
+  agendarInicial?: boolean;
   /** Custo na OS: a pessoa pode ver custo de compra (decidido no servidor; sem ela o custo nem vem nos itens) */
   verCusto?: boolean;
 }) {
@@ -269,6 +271,12 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
       (alvo as HTMLElement | null)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
     }, 0);
   }
+  useEffect(() => {
+    if (!agendarInicial || !pode("ordens", "editar") || !["ABERTA", "AGUARDANDO_ATENDIMENTO"].includes(initialOs.status)) return;
+    // Fora do endereço: recarregar a página depois de agendar não volta à edição
+    try { window.history.replaceState(window.history.state, "", window.location.pathname); } catch { /* sem history */ }
+    if (!(initialOs.atividades ?? []).some((a: any) => a.dataAgendada || a.iniciadaEm)) irAoDestino({ tipo: "painel", ...(initialOs.atividades?.length ? { agendar: true } : { nova: true }) });
+  }, [agendarInicial]); // eslint-disable-line react-hooks/exhaustive-deps
   // Gerar medição (OS de contrato) e Emitir NFS-e: as mesmas regras do cabeçalho de antes
   const podeGerarMedicao = temFinanceiro && !!os.contrato && os.status === "CONCLUIDA" && !os.nadaACobrar && pode("financeiro", "medicoes");
   // QA-04: sem nada a cobrar, não há nota a emitir
