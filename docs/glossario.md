@@ -43,6 +43,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Dia não útil | Fim de semana (na regra do cronograma do PMOC) | Sábado, domingo, feriado nacional e feriado de Configurações › Feriados. A visita do PMOC adianta, posterga ou mantém a data. |
 | Veículo da equipe | Carro da equipe | O veículo vinculado no cadastro da equipe. Entra nas OS dela; com mais de um, o primeiro em uso pela ordem da placa. Na troca de técnico, acompanha; o escolhido à mão fica. |
 | Veículo padrão | Carro do colaborador | O veículo do dia no cadastro do colaborador. Entra nas OS em que ele responde sem equipe. Não é o responsável do cadastro do veículo. |
+| Memória da empresa | Aprendizado da IA, Treinamento, Preferências da IA | As regras que a empresa confirmou para a Frivo IA usar nos cartões. Cada linha é uma "regra": "Confirmada por", "Recusada". O nome dito na frase é "Outro nome" do cliente ou do produto, e não "apelido" no rótulo. |
 | OS | Ordem de serviço | OS em rótulos, colunas e etiquetas; "Ordem de serviço" em título de página e na primeira menção em texto corrido. |
 
 ## Ações

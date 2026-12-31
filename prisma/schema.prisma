@@ -656,6 +656,9 @@ model Empresa {
   eventosAssinaturaFrivo AssinaturaFrivoEvento[]
   /// Frivo IA, Fase 6: os níveis de autonomia por tipo de ação (lib/ia/autonomia)
   iaAutonomias    IaAutonomia[]
+  /// Frivo IA: a memória da empresa (lib/ia/memoria)
+  iaMemorias      IaMemoria[]
+  iaMemoriaCorrecoes IaMemoriaCorrecao[]
   integracaoInter IntegracaoInter?
   interTestesEmissao InterTesteEmissao[]
   integracoesBancarias IntegracaoBancaria[]
@@ -9242,6 +9245,60 @@ model IaAutonomia {
 
   @@unique([empresaId, tipo])
   @@map("ia_autonomia")
+}
+
+/// Memória da empresa (Frivo IA): a regra que alguém confirmou com Sim, ou recusou (lib/ia/memoria). Nunca preço, senha
+/// nem dado bancário: o tipo é uma lista fechada no código e no CHECK. Uma ATIVA por gatilho (índice parcial no SQL).
+/// SQL: prisma/sql/2027-07-26_ia_memoria.sql (aditivo; sem ele aplicado, a Frivo IA não aprende e segue como antes).
+model IaMemoria {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  /// cliente, produto, equipe, vencimento, forma_pagamento
+  tipo            String
+  /// O nome dito, normalizado; "cliente:<id>"; ou "todos"
+  gatilho         String
+  /// O nome como a pessoa disse (cliente e produto)
+  dito            String?
+  clienteId       String?   @map("cliente_id")
+  /// O id do cadastro, "dias:30", "dia:10" ou a forma de pagamento
+  valor           String
+  /// ATIVA ou RECUSADA
+  situacao        String
+  confirmadoPor   String    @map("confirmado_por")
+  confirmadoEm    DateTime  @map("confirmado_em")
+  usos            Int       @default(0)
+  ultimoUsoEm     DateTime? @map("ultimo_uso_em")
+  ultimoUsoRotulo String?   @map("ultimo_uso_rotulo")
+  ultimoUsoHref   String?   @map("ultimo_uso_href")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, tipo, gatilho])
+  @@map("ia_memoria")
+}
+
+/// Memória da empresa: cada correção feita no cartão, para contar as três seguidas da mesma pessoa
+model IaMemoriaCorrecao {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  usuarioId String   @map("usuario_id")
+  tipo      String
+  gatilho   String
+  dito      String?
+  clienteId String?  @map("cliente_id")
+  /// O valor escolhido; "=" quando a pessoa deixou o do cartão; "?" com as opções, no nome que ainda não foi resolvido
+  valor     String
+  /// A referência do cartão confirmado
+  ref       String?
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, ref, tipo, gatilho])
+  @@index([empresaId, usuarioId, tipo, criadoEm])
+  @@map("ia_memoria_correcoes")
 }
 
 /// Item 9 (métricas do app): o que o app do técnico mediu do próprio uso, uma linha por envio (lib/metricas-app/uso.ts).

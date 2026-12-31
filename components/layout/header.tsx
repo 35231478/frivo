@@ -145,6 +145,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   calendario: "Agenda",
   "linha-do-tempo": "Linha do tempo",
   "frivo-ia": "Frivo IA",
+  "memoria-da-empresa": "Memória da empresa",
   atividades: "Atividades",
   prazos: "Prazos",
   etapas: "Etapas com prazo",
