@@ -245,6 +245,59 @@ describe.skipIf(!URL_PG)("ART que não cobre mais nenhum plano vigente (PostgreS
     expect((await prisma.contrato.findUnique({ where: { id: "k1" } })).artNumero).toBe("M1");
   });
 
+  it("encerrada, deixa de ser a ART atual do contrato: vira a anterior, o plano novo não a herda, e reabrir devolve", async () => {
+    const { artsDoContrato } = await import("@/lib/arts/do-contrato");
+    const { rtEArtDoContrato, artsDosContratos } = await import("@/lib/pmoc-rt-art-do-contrato-server");
+    const doContrato = async (id = "k1") => {
+      const c = await prisma.contrato.findUnique({ where: { id }, select: { id: true, clienteId: true, artNumero: true } });
+      const r = (await artsDoContrato("e1", [c])).get(id)!;
+      return { atual: r.atual?.numero ?? null, digitada: r.digitada, anterior: r.anterior && `${r.anterior.numero} ${r.anterior.encerrada ? "encerrada" : "retirada"}` };
+    };
+    await contrato("k1"); await art("a26");
+    await prisma.$transaction((tx: any) => srv.definirArtDoContrato(tx, "e1", "k1", "c1", "a26"));
+    expect(await doContrato()).toEqual({ atual: "A26", digitada: null, anterior: null });
+
+    expect((await naArt("a26", "encerrar")).status).toBe(200);
+    expect(await doContrato()).toEqual({ atual: null, digitada: null, anterior: "A26 encerrada" });
+    expect(await rtEArtDoContrato("e1", "k1")).toMatchObject({ artId: null, artNumero: null });
+    expect((await artsDosContratos("e1", ["k1"])).size).toBe(0);
+    // O número gravado no contrato não é apagado: reaberta, tudo volta
+    expect((await prisma.contrato.findUnique({ where: { id: "k1" } })).artNumero).toBe("A26");
+    expect((await naArt("a26", "reabrir")).status).toBe(200);
+    expect(await doContrato()).toEqual({ atual: "A26", digitada: null, anterior: null });
+    expect(await rtEArtDoContrato("e1", "k1")).toMatchObject({ artId: "a26", artNumero: "A26" });
+
+    // Escolhida a nova, ela é a atual, e a encerrada some
+    await naArt("a26", "encerrar"); await art("a27", { termino: dia("2027-12-31") });
+    await prisma.$transaction((tx: any) => srv.definirArtDoContrato(tx, "e1", "k1", "c1", "a27"));
+    expect(await doContrato()).toEqual({ atual: "A27", digitada: null, anterior: null });
+
+    // Item da múltipla encerrado; número digitado de uma ART encerrada sem item; número digitado sem cadastro; retirado de uma ART aberta
+    await art("m1", { tipo: "MULTIPLA" }); await contrato("k2"); await item("i2", "m1", { contratoId: "k2" }); await srv.espelhar(prisma, "e1", "m1");
+    await noItem("m1", "i2", "encerrar");
+    expect(await doContrato("k2")).toEqual({ atual: null, digitada: null, anterior: "M1 encerrada" });
+    await contrato("k3", { artNumero: "ART a26" });
+    expect(await doContrato("k3")).toEqual({ atual: null, digitada: null, anterior: "A26 encerrada" });
+    await contrato("k4", { artNumero: "SP-777" });
+    expect(await doContrato("k4")).toEqual({ atual: null, digitada: "SP-777", anterior: null });
+    await prisma.$transaction((tx: any) => srv.definirArtDoContrato(tx, "e1", "k1", "c1", null));
+    expect(await doContrato()).toEqual({ atual: null, digitada: null, anterior: "A27 retirada" });
+    await contrato("k5");
+    expect(await doContrato("k5")).toEqual({ atual: null, digitada: null, anterior: null });
+    // Outra empresa não lê os itens desta
+    expect((await artsDoContrato("e2", [{ id: "k1", clienteId: "c1", artNumero: null }])).get("k1")).toEqual({ atual: null, digitada: null, anterior: null });
+  });
+
+  it("publicar pela proposta ou pelo contrato devolve o mesmo aviso, sem encerrar a ART", async () => {
+    await art("a26"); await art("a27", { termino: dia("2027-12-31") }); await contrato("k1");
+    await plano("p26", "a26", { contratoId: "k1" });
+    await plano("p27", null, { status: "RASCUNHO", contratoId: "k1", ...VIGENTE, equipamentos: { create: [{ equipamentoId: "eq1" }] } });
+    expect((await chamar("pmocs/do-contrato/completar", "POST", {}, { json: { contratoId: "k1", artId: "a27" } })).status).toBe(200);
+    const r = await chamar("pmocs/do-contrato/publicar", "POST", {}, { json: { pmocId: "p27" } });
+    expect(r.json.artsSemUso, JSON.stringify(r.json)).toEqual([expect.objectContaining({ artId: "a26", itemId: null, numero: "A26" })]);
+    expect((await prisma.art.findUnique({ where: { id: "a26" } })).encerradaEm).toBeNull();
+  });
+
   it("Manter: o aviso não volta, nem depois de usar e parar de usar; Encerrar e reabrir devolvem a ART como estava", async () => {
     await art("a1"); await art("b1"); await plano("p1", "a1"); await plano("p2", "b1", { unidadeId: "u2" });
     expect(await avisos()).toEqual(["A1", "B1"]);

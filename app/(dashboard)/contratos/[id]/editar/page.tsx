@@ -17,6 +17,7 @@ import { PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server";
 import { semDecimal } from "@/lib/decimal";
 import { versaoDoContrato } from "@/lib/contratos/versao-server";
+import { artsDoContrato } from "@/lib/arts/do-contrato";
 import { APLICAR_VALOR } from "@/lib/contratos/valor-contrato";
 import { parcelasDoTotal } from "@/lib/contratos/total-vigencia-server";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
@@ -42,7 +43,7 @@ export default async function EditarContratoPage({ params, searchParams }: { par
 
   const contrato = await prisma.contrato.findFirst({ where: { id, empresaId }, include: { ...INCLUIR_CONTRATO, cliente: { select: { nome: true, nomeFantasia: true, orgaoPublico: true } } } });
   if (!contrato) notFound();
-  const [horarioComercial, catalogoServicos, categoriaPadrao, proximaParcela, versao, acrescimos, cobrancasDoTotal, peloCadastro] = await Promise.all([
+  const [horarioComercial, catalogoServicos, categoriaPadrao, proximaParcela, versao, acrescimos, cobrancasDoTotal, peloCadastro, arts] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId).then(rotuloDaJornada),
     catalogoServicosDoContrato(empresaId),
     categoriaPadraoDoContrato(empresaId),
@@ -52,6 +53,7 @@ export default async function EditarContratoPage({ params, searchParams }: { par
     acrescimosParaVer(empresaId, contrato),
     parcelasDoTotal(prisma, contrato),
     publicoPeloCadastro(empresaId, contrato.id, contrato.cliente),
+    artsDoContrato(empresaId, [contrato]),
   ]);
   // COM-1.2: o vendedor do contrato, travado; "Trocar" só com Orçamentos › "Trocar vendedor" (a mesma permissão da venda)
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
@@ -66,5 +68,5 @@ export default async function EditarContratoPage({ params, searchParams }: { par
   const planosManutencao = planos ? <PlanosManutencaoDoContrato {...planos} /> : null;
 
   // Decimal não atravessa para o formulário (lib/decimal): valor mensal/total, % de reajuste e o histórico vão como número
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorTravado} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} acrescimos={acrescimos} cobrancasDoTotal={cobrancasDoTotal} publicoPeloCadastro={peloCadastro} ligarPublico={ligarPublico === "1"} aplicar={aplicar} /></ProtegerSaida>;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><ContratoForm initialData={semDecimal(dados)} artAnterior={arts.get(contrato.id)?.anterior ?? null} versao={versao} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorTravado} planosManutencao={planosManutencao} categoriaPadrao={categoriaPadrao} proximaParcela={proximaParcela} acrescimos={acrescimos} cobrancasDoTotal={cobrancasDoTotal} publicoPeloCadastro={peloCadastro} ligarPublico={ligarPublico === "1"} aplicar={aplicar} /></ProtegerSaida>;
 }

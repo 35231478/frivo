@@ -30,7 +30,7 @@ export interface AlvoSemUso { artId: string; itemId: string | null; mantida: boo
 
 export const chaveDoAlvo = (a: { artId: string; itemId: string | null }) => (a.itemId ? `item:${a.itemId}` : `art:${a.artId}`);
 
-const mesmoNumero = (a: string | null, b: string) => !!a?.trim() && numeroArt(a).toLowerCase() === numeroArt(b).toLowerCase();
+export const mesmoNumero = (a: string | null, b: string) => !!a?.trim() && numeroArt(a).toLowerCase() === numeroArt(b).toLowerCase();
 /** O plano sai com esta ART: pelo cadastro ou, sem cadastro, pelo número digitado */
 const comEstaArt = (p: PlanoNaConta, a: { id: string; numero: string }) => p.artId === a.id || (!p.artId && mesmoNumero(p.artNumero, a.numero));
 

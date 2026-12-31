@@ -333,6 +333,24 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(atendimento(await abrir())).not.toContain("open");
   });
 
+  it("a ART encerrada deixa de ser a atual: fica como a anterior, fora do resumo; reaberta, volta", async () => {
+    logar(permissoesTotais());
+    await prisma.art.update({ where: { id: "art1" }, data: { encerradaEm: new Date("2026-12-01T15:00:00Z") } });
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { artNumero: "ART-2026-1" } }); // a cópia que o contrato guarda
+    try {
+      const h = await abrir();
+      expect(h).not.toContain('data-art-contrato=');
+      expect(h).not.toContain("data-art-legado");
+      expect(h).toContain("Nenhuma ART atual neste contrato.");
+      expect(h).toMatch(/data-art-anterior="art1"/);
+      expect(h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ")).toMatch(/Anterior: ART ?2026-1, encerrada em 01\/12\/2026/);
+    } finally {
+      await prisma.art.update({ where: { id: "art1" }, data: { encerradaEm: null } });
+      await prisma.contrato.update({ where: { id: "ct1" }, data: { artNumero: "ART-999" } });
+    }
+    expect(await abrir()).toMatch(/data-art-contrato="art1"/);
+  });
+
   it("multiempresa: o contrato de outra empresa é 404 (mesmo número); sem permissão de ver: /sem-permissao", async () => {
     logar(permissoesTotais());
     expect(await erroDe(() => abrir("ct2"))).toBe("404");

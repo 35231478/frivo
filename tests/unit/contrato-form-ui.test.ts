@@ -896,6 +896,22 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
     expect(confirmarBtn().disabled).toBe(false);
   });
 
+  it("com a ART encerrada, o campo abre sem ART e salvar não mexe nela; com a atual, ela vai no salvar", async () => {
+    const dados = { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL", artNumero: "SP-1",
+      dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [], artItens: [] };
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    await montar(permissoesTotais(), dados, undefined, [], { artAnterior: { numero: "SP-1", encerrada: true } });
+    expect($("[data-campo-art]")!.textContent).not.toContain("SP-1");
+    expect(document.body.textContent).toContain("Anterior: ART SP-1 (encerrada)");
+    const salvo = async () => { chamadas.length = 0; await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!); return chamadas.find((c) => c.metodo === "PUT")!.corpo; };
+    const corpo = await salvo();
+    expect("artId" in corpo).toBe(false);
+    expect(corpo.artNumero).toBe("SP-1");
+    await act(async () => root!.unmount()); caixa!.remove();
+    await montar(permissoesTotais(), { ...dados, artItens: [{ artId: "a1" }] });
+    expect(await salvo()).toMatchObject({ artId: "a1", artNumero: "SP-1" });
+  });
+
   it("a edição não tem o menu: o status é informação (muda na visualização)", async () => {
     await montar(permissoesTotais(), { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "SUSPENSO", periodicidade: "MENSAL",
       dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [] });

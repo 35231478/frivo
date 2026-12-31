@@ -46,6 +46,7 @@ import type { SemDecimal } from "@/lib/decimal";
 import { Building2, CalendarClock, FileText, HardHat, History, MapPin, Paperclip, Plus, StickyNote, Timer, Trash2, Zap } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
+import { numeroArt } from "@/lib/arts/rotulo";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
@@ -134,6 +135,8 @@ export interface ContratoNaVenda {
 
 interface ContratoFormProps {
   initialData?: ContratoComRelacoes;
+  /** Editar: a ART que deixou de ser a atual (encerrada ou retirada). O campo abre sem ART, e salvar sem escolher outra não mexe nela */
+  artAnterior?: { numero: string; encerrada: boolean } | null;
   /** A versão que a tela abriu: o servidor recusa gravar por cima do que outra pessoa mudou (lib/contratos/versao-server) */
   versao?: string;
   /** Contratos (itens, 15/12): o catálogo de serviços ativos da empresa (lib/contratos/itens-server) */
@@ -187,7 +190,7 @@ interface ContratoFormProps {
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, cobrancasDoTotal, publicoPeloCadastro = false, ligarPublico = false, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, artAnterior = null, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, acrescimos, cobrancasDoTotal, publicoPeloCadastro = false, ligarPublico = false, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const idForm = useIdDoForm();
@@ -220,7 +223,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // tabela do próprio contrato (se tiver) vale no lugar da do cliente
   const { tabela: tabelaDoCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteIdSelecionado || null, initialData?.id ?? null);
   // Anotações 01/12 (D): a ART vem do cadastro único (o número digitado antes fica como "sem cadastro" até escolher)
-  const [artSel, setArtSel] = useState<{ id: string | null; numero: string | null }>({ id: initialData?.artItens?.[0]?.artId ?? null, numero: initialData?.artNumero ?? null });
+  const [artSel, setArtSel] = useState<{ id: string | null; numero: string | null }>({ id: initialData?.artItens?.[0]?.artId ?? null, numero: artAnterior ? null : initialData?.artNumero ?? null });
   // Trocou o cliente: a ART escolhida era do outro cliente
   const clienteDaArt = useRef(clienteIdSelecionado);
   useEffect(() => {
@@ -636,7 +639,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
       // Fallback: vencimento da ART = fim da vigência, se não informado
       artVencimento: data.artVencimento || data.dataFim || undefined,
       // A ART do cadastro: o servidor liga o contrato a ela e copia o número/vencimento (espelho)
-      artId: artSel.id,
+      artId: artAnterior && !artSel.id && clienteIdSelecionado === initialData?.clienteId ? undefined : artSel.id,
       artNumero: artSel.id ? artSel.numero ?? undefined : data.artNumero,
       // OR-07: o contrato guarda o orçamento de origem (o servidor confere de novo)
       origemOrcamentoId: doOrcamento?.orcamentoId ?? null,
@@ -1213,8 +1216,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 )}
               />
             </FormField>
-            <FormField label="ART" hint="Do cadastro de ARTs do cliente (o vencimento vem dela)" name="artId">
-              <CampoArt clienteId={clienteIdSelecionado || null} artId={artSel.id} numeroLegado={initialData?.artNumero ?? null}
+            <FormField label="ART" hint={artAnterior && !artSel.id ? `Anterior: ART ${numeroArt(artAnterior.numero)} (${artAnterior.encerrada ? "encerrada" : "retirada"})` : "Do cadastro de ARTs do cliente (o vencimento vem dela)"} name="artId">
+              <CampoArt clienteId={clienteIdSelecionado || null} artId={artSel.id} numeroLegado={artAnterior ? null : initialData?.artNumero ?? null}
                 onChange={(id, numero) => setArtSel({ id, numero })} />
             </FormField>
           </FormGrid>

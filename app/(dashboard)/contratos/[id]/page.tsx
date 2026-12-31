@@ -19,6 +19,7 @@ import { cobrancasDoContrato } from "@/lib/financeiro/conta-receber-server";
 import { osDoContrato } from "@/lib/contratos/acompanhamento-server";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { configArt } from "@/lib/arts/art-server";
+import { artsDoContrato } from "@/lib/arts/do-contrato";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, situacaoDoTermino, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { descricaoEquipamento } from "@/lib/equipamento-descricao";
@@ -77,7 +78,6 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, orgaoPublico: true } },
       servico: { select: { id: true, nome: true, codigo: true } },
       origemOrcamento: { select: { id: true, codigo: true, tipo: true } },
-      artItens: { where: { encerradoEm: null }, select: { artId: true, termino: true, art: { select: { id: true, numero: true, tipo: true, termino: true, encerradaEm: true } } }, take: 1 },
     },
   } satisfies Prisma.ContratoFindFirstArgs, (a) => prisma.contrato.findFirst(a));
   if (!contrato) notFound();
@@ -91,7 +91,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const podeTrocarVendedor = p("orcamentos", "trocarVendedor");
   const lerCobrancas = veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null);
   const [
-    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos, valorTotal, empenhos, publico, aditivos,
+    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos, valorTotal, empenhos, publico, aditivos, arts,
   ] = await Promise.all([
     licitacaoDoContrato(u, contrato.id),
     jornadaDaEmpresa(prisma, empresaId),
@@ -124,6 +124,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     empenhosParaVer(empresaId, contrato),
     contratoPublico(empresaId, contrato.id, contrato.cliente),
     aditivosParaVer(empresaId, contrato),
+    artsDoContrato(empresaId, [contrato]),
   ]);
 
   const total = new Map(contagens.map((g) => [g.unidadeId, g._count._all]));
@@ -137,15 +138,14 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       : null,
   }));
 
-  // A ART do cadastro: na múltipla, quem vence é o item (sem término no item, vale o da ART)
-  const item = contrato.artItens[0];
+  // A ART atual do cadastro (a encerrada fica como a anterior): na múltipla, quem vence é o item
+  const { atual, digitada, anterior } = arts.get(contrato.id)!;
   let art: ArtDoContrato | null = null;
-  if (item?.art) {
-    const termino = item.art.tipo === "MULTIPLA" ? (item.termino ?? item.art.termino) : item.art.termino;
-    const s = situacaoDoTermino(termino, !!item.art.encerradaEm, cfgArt?.avisoDias ?? 30);
+  if (atual) {
+    const { termino } = atual, s = situacaoDoTermino(termino, false, cfgArt?.avisoDias ?? 30);
     art = {
-      id: item.art.id, numero: item.art.numero, tipo: item.art.tipo, situacao: ROTULO_SITUACAO_ART[s.situacao], tom: TOM_ART[s.situacao],
-      detalhe: [ROTULO_TIPO_ART[item.art.tipo as TipoArt] ?? item.art.tipo, termino ? `término ${formatarData(termino)} (${textoDias(s.dias)})` : "sem término"].join(" · "),
+      id: atual.id, numero: atual.numero, tipo: atual.tipo, situacao: ROTULO_SITUACAO_ART[s.situacao], tom: TOM_ART[s.situacao],
+      detalhe: [ROTULO_TIPO_ART[atual.tipo as TipoArt] ?? atual.tipo, termino ? `término ${formatarData(termino)} (${textoDias(s.dias)})` : "sem término"].join(" · "),
     };
   }
 
@@ -181,7 +181,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       }}
       categoriaPadrao={categoriaPadrao} licitacao={licitacao}
       podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
-      art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
+      art={art} artDigitada={digitada} artAnterior={anterior} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} execucao={execucao} empenhos={empenhos} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
