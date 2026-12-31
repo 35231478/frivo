@@ -152,6 +152,9 @@ describe("Portal › Pessoas", () => {
     await digitar($("[data-convite-email]"), "ana@x.test");
     await digitar($("[data-convite-whatsapp]"), "11977776666");
     await clicar($('[data-escolha-locais] [data-local="uN"]'));
+    // marcado o local, o aviso sai do campo e do resumo, sem esperar outro envio
+    expect(texto(caixa)).not.toContain("Escolha ao menos um local.");
+    expect($("[data-resumo-erros]")).toBeNull();
     await clicar($('[data-escolha-locais] [data-local="uS"]'));
     expect($("[data-local-padrao]")).toBeTruthy();
     await clicar($("[data-enviar-convite]"));

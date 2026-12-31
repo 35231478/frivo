@@ -300,7 +300,8 @@ function FormConvite({ locais, onCancelar, onConvidado }: { locais: Local[]; onC
           </FormField>
         </div>
         <FormField label="Locais" name="locais" rotuloOculto>
-          <EscolhaDeLocais locais={locais} marcados={marcados} padrao={padrao} onMarcados={setMarcados} onPadrao={setPadrao} />
+          {/* Marcado o local, o aviso "Escolha ao menos um local." sai do campo e do resumo */}
+          <EscolhaDeLocais locais={locais} marcados={marcados} padrao={padrao} onMarcados={(v) => { setMarcados(v); if (v.length) erros.limpar("locais"); }} onPadrao={setPadrao} />
         </FormField>
         <div className={ACOES_DO_CONVITE} data-acoes-convite>
           <button type="button" className="btn-secondary" onClick={onCancelar}>Cancelar</button>
@@ -339,7 +340,7 @@ function EditarLocais({ pessoa, locais, onCancelar, onSalvo }: { pessoa: PessoaT
 
   return (
     <div ref={bloco} className={`rounded-lg border border-surface-border bg-surface-page p-3 space-y-3 ${ACIMA_DA_BARRA}`} data-editar-locais>
-      <EscolhaDeLocais locais={locais} marcados={marcados} padrao={padrao} onMarcados={setMarcados} onPadrao={setPadrao} />
+      <EscolhaDeLocais locais={locais} marcados={marcados} padrao={padrao} onMarcados={(v) => { setMarcados(v); if (v.length) setErro(null); }} onPadrao={setPadrao} />
       {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}
       <div className="flex gap-2" data-acoes-locais>
         <button type="button" className="btn-primary" disabled={salvando} onClick={salvar} data-salvar-locais>{salvando ? "Salvando…" : "Salvar locais"}</button>
@@ -371,7 +372,7 @@ function AvisoDoConvite({ convite, quemConvida, clienteNome, onFechar }: { convi
             <Copy className="w-4 h-4" aria-hidden /> {copiado ? "Link copiado" : "Copiar link"}
           </button>
         )}
-        <button type="button" className="text-sm text-ink-muted hover:text-ink" onClick={onFechar}>Fechar</button>
+        <button type="button" className="inline-flex min-h-[44px] items-center px-2 text-sm text-ink-muted hover:text-ink sm:min-h-0" onClick={onFechar}>Fechar</button>
       </div>
     </div>
   );
