@@ -25,7 +25,7 @@ import { PassarContratos, passarContratos, useFuturasDosContratos } from "@/comp
 export type AbaEquipe = "dados" | "contratos";
 export interface EquipeDaGaveta { id: string; nome: string; cor: string; ativa: boolean; lider: string | null; membros: string[]; veiculos: string[]; observacoes: string | null }
 
-export const DICA_VISITAS = "Visitas dos contratos da equipe neste mês, feitas e a fazer, nos tipos de OS com “Usar a equipe do contrato”.";
+export const DICA_VISITAS = "Visitas de contrato neste mês, nos tipos de OS com “Usar a equipe do contrato”: as feitas pela equipe e as a fazer nos contratos dela.";
 
 /**
  * A ficha rápida da equipe, no jeito da ficha do Field: Dados e Contratos. `equipe` null = os contratos sem equipe, só com a
