@@ -11,6 +11,7 @@ import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import { ModulosProvider } from "@/components/providers/modulos-provider";
 import { JaFeitaClient } from "@/components/os/ja-feita/ja-feita-client";
 import { CARTAO_VAZIO } from "@/lib/os/ja-feita/cartao";
+import { guardar } from "@/lib/os/ja-feita/guardadas";
 
 vi.mock("next/navigation", () => {
   const r = { push: () => {}, replace: () => {}, refresh: () => {}, back: () => {} }, q = new URLSearchParams();
@@ -20,7 +21,7 @@ vi.mock("next/navigation", () => {
 
 const CHEIO = {
   ...CARTAO_VAZIO, clienteId: "c1", unidadeId: "u1", tipoOsId: "to1", descricao: "limpeza do split", equipamentos: [{ id: "q1", nome: "Split UTI", detalhe: "" }],
-  tecnicos: [{ id: "t1", nome: "Rafael Lima" }], responsavelId: "t1", dia: "2026-01-05", inicio: "14:00", fim: "15:30", nomes: { c1: "Santa Clara", u1: "Bloco A", to1: "Preventiva" },
+  tecnicos: [{ id: "t1", nome: "Rafael Lima" }], responsavelId: "t1", dia: "2026-01-05", inicio: "14:00", diaFim: "2026-01-05", fim: "15:30", nomes: { c1: "Santa Clara", u1: "Bloco A", to1: "Preventiva" },
 };
 const CONTADO = {
   equipamentoId: "q1", nome: "Split UTI", campos: [], pecas: [], observacao: null, parado: null, tudoNormal: null, perguntas: [],
@@ -81,10 +82,10 @@ describe("OS do que já foi feito, na tela", () => {
   it("o que não foi dito fica marcado; sem preencher, nada é enviado e cada campo diz o que falta", async () => {
     lido = { cartao: CARTAO_VAZIO, trechos: {}, opcoes: {}, avisos: {}, eu: null };
     await ateOCartao("limpei o ar da sala");
-    expect($$("[data-nao-informado]").map((e) => e.dataset.naoInformado).sort()).toEqual(["cliente", "dia", "equipamentos", "executor", "fim", "inicio", "local", "servico", "tipo"]);
+    expect($$("[data-nao-informado]").map((e) => e.dataset.naoInformado).sort()).toEqual(["cliente", "dia", "diaFim", "equipamentos", "executor", "fim", "inicio", "local", "servico", "tipo"]);
     await clicar($("[data-registrar-os]"));
     const cartao = $("[data-cartao-ja-feito]")!.textContent!;
-    for (const m of ["Selecione o cliente.", "Informe a data.", "Informe a hora de início.", "Informe a hora de término.", "Informe quem fez o serviço."]) expect(cartao).toContain(m);
+    for (const m of ["Selecione o cliente.", "Informe a data de início.", "Informe a hora de início.", "Informe a data de conclusão.", "Informe a hora de conclusão.", "Escreva a descrição da conclusão.", "Informe quem fez o serviço."]) expect(cartao).toContain(m);
     expect(de("/api/ordens")).toHaveLength(0);
   });
 
@@ -118,5 +119,29 @@ describe("OS do que já foi feito, na tela", () => {
     expect(ops.filter((o) => o.tipo === "resposta").map((o) => o.itemId)).toEqual(["i1"]);
     expect($("[data-ja-feita-registrada]")!.textContent).toContain("OS-900 registrada.");
     expect($("[data-ja-feita-registrada]")!.textContent).not.toContain("OS OS-900");
+  });
+
+  it("Data e Hora de início e de conclusão; a hora das fotos pede ajuste, e a legenda curta não deixa registrar", async () => {
+    lido = { cartao: { ...CHEIO, equipamentos: [], dia: "", inicio: "", diaFim: "", fim: "" }, trechos: {}, opcoes: {}, avisos: {}, eu: null };
+    const foto = (clientId: string, tiradaEm: string) => ({ clientId, dataUrl: "data:image/jpeg;base64,AA", tiradaEm });
+    await guardar({ chave: "k-fotos", usuarioId: "u-1", criadaEm: new Date().toISOString(), fala: "", audios: [], leituras: [], fotos: [foto("f1", "2026-01-05T17:00:00Z"), foto("f2", "2026-01-05T18:30:00Z")] });
+    window.sessionStorage.setItem("frivo:ja-feita-aberta", "k-fotos");
+    await ateOCartao("limpei o split");
+    const rotulos = $("[data-inicio-e-conclusao]")!.textContent!;
+    expect(["Data de início", "Hora de início", "Data de conclusão", "Hora de conclusão"].map((r) => rotulos.indexOf(r))).toEqual([...["Data de início", "Hora de início", "Data de conclusão", "Hora de conclusão"].map((r) => rotulos.indexOf(r))].sort((a, b) => a - b));
+    expect($$("[data-ajuste-se-necessario]")).toHaveLength(0);
+    await clicar($("[data-hora-das-fotos]"));
+    expect($$("[data-inicio-e-conclusao] input:not([type=date])").map((e) => (e as HTMLInputElement).value).filter(Boolean)).toEqual(["05/01/2026", "14:00", "05/01/2026", "15:30"]);
+    expect($$("[data-ajuste-se-necessario]")).toHaveLength(2);
+    const legenda = $$("[data-legenda-foto]")[0] as HTMLTextAreaElement;
+    const escrever = (v: string) => act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(legenda, v); legenda.dispatchEvent(new Event("input", { bubbles: true })); });
+    await escrever("a");
+    await clicar($("[data-registrar-os]"));
+    expect($("[data-fotos-ja-feitas] [role=alert]")!.textContent).toBe("Escreva a legenda com pelo menos 2 caracteres.");
+    expect(de("/api/ordens")).toHaveLength(0);
+    await escrever("Antes da limpeza");
+    await clicar($("[data-registrar-os]"));
+    await esperar(10);
+    expect(de("/api/tecnico/sync").flatMap((p) => p.corpo.operacoes).filter((o) => o.tipo === "fotoOs").map((o) => o.dados.legenda ?? null)).toEqual(["Antes da limpeza", null]);
   });
 });

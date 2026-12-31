@@ -10,7 +10,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CartaoDaOs, temParaConferir } from "@/components/os/ja-feita/cartao";
 import { Relato, serieDaEtiqueta } from "@/components/os/ja-feita/relato";
 import { dataHoraMarca } from "@/lib/fuso";
-import { CARTAO_VAZIO, errosDoCartao, manterEditados, operacoesDoCartao, type ErrosDoCartao, type Lido } from "@/lib/os/ja-feita/cartao";
+import { CARTAO_VAZIO, MSG_LEGENDA_CURTA, errosDoCartao, legendaCurta, manterEditados, operacoesDoCartao, type ErrosDoCartao, type Lido } from "@/lib/os/ja-feita/cartao";
 import { enviar } from "@/lib/os/ja-feita/envio";
 import { enderecoDaOs, enviarPendentes, resumoDoEnvio } from "@/lib/os/ja-feita/fila";
 import { aoMudar, apagar, guardadasDe, guardar, temConteudo, type Escolhivel, type JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
@@ -51,7 +51,7 @@ export function JaFeitaClient({ app = false }: { app?: boolean }) {
   const [lendo, setLendo] = useState(false);
   const [lendoChecklist, setLendoChecklist] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [erros, setErros] = useState<ErrosDoCartao & { checklist?: string }>({});
+  const [erros, setErros] = useState<ErrosDoCartao & { checklist?: string; fotos?: string }>({});
   const atual = useRef<JaFeitaGuardada | null>(null);
   atual.current = g;
 
@@ -176,7 +176,7 @@ export function JaFeitaClient({ app = false }: { app?: boolean }) {
   async function registrar() {
     if (!g?.lido || enviando) return;
     const c = g.lido.cartao, semConferir = (g.checklist?.equipamentos ?? []).filter((e) => temParaConferir(e) && !g.conferidas?.[e.equipamentoId]);
-    const faltam = { ...errosDoCartao(c, new Date(), g.app), ...(semConferir.length && { checklist: `Confira o checklist: ${semConferir.map((e) => e.nome).join(", ")}.` }) };
+    const faltam = { ...errosDoCartao(c, new Date(), g.app), ...(semConferir.length && { checklist: `Confira o checklist: ${semConferir.map((e) => e.nome).join(", ")}.` }), ...(g.fotos.some(legendaCurta) && { fotos: MSG_LEGENDA_CURTA }) };
     setErros(faltam);
     if (Object.keys(faltam).length) {
       requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-cartao-ja-feito] [role=alert], [data-cartao-ja-feito] [aria-invalid=true]")?.scrollIntoView({ block: "center", behavior: "smooth" }));

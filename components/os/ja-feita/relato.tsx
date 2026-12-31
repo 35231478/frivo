@@ -12,7 +12,8 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useDitado } from "@/components/voz/use-ditado";
 import { dataOriginalDaFoto, reduzirFotoApp } from "@/lib/tecnico/foto-app";
-import type { FotoDoCartao } from "@/lib/os/ja-feita/cartao";
+import { LEGENDA_MAX, legendaExecucao } from "@/lib/os/galeria";
+import { legendaCurta, type FotoDoCartao } from "@/lib/os/ja-feita/cartao";
 import { FALA_MAX } from "@/lib/os/ja-feita/leitura";
 import type { JaFeitaGuardada, LeituraDoEquipamento } from "@/lib/os/ja-feita/guardadas";
 import { cn } from "@/lib/utils";
@@ -42,9 +43,9 @@ export function Relato({ g, mudar, online }: { g: JaFeitaGuardada; mudar: (v: Pa
   const [gravando, setGravando] = useState(0);
   const [grava, setGrava] = useState(false);
   const [lendoQr, setLendoQr] = useState(false);
-  const [ocupado, setOcupado] = useState<"etiqueta" | "fotos" | null>(null);
+  const [ocupado, setOcupado] = useState(false);
   const parar = useRef<(() => void) | null>(null);
-  const etiquetaRef = useRef<HTMLInputElement>(null), fotosRef = useRef<HTMLInputElement>(null);
+  const etiquetaRef = useRef<HTMLInputElement>(null);
   const voz = useDitado({ texto: g.fala, aoMudar: (t) => mudar({ fala: t.slice(0, FALA_MAX) }), continuo: true, semSinal: "Sem sinal para ditar: grave um áudio ou digite." });
   useEffect(() => { setGrava(podeGravar()); return () => parar.current?.(); }, []);
 
@@ -73,27 +74,14 @@ export function Relato({ g, mudar, online }: { g: JaFeitaGuardada; mudar: (v: Pa
   const juntar = (l: Omit<LeituraDoEquipamento, "id">) => mudar((x) => (x.leituras.some((y) => y.tipo === l.tipo && y.valor === l.valor) ? {} : { leituras: [...x.leituras, { ...l, id: crypto.randomUUID() }] }));
 
   async function lerEtiqueta(arquivo: File) {
-    setOcupado("etiqueta");
+    setOcupado(true);
     try {
       const { dataUrl } = await reduzirFotoApp(arquivo);
       const serie = online ? await serieDaEtiqueta(dataUrl) : null;
       if (serie === null) juntar({ tipo: "etiqueta", valor: dataUrl });
       else if (serie) juntar({ tipo: "serie", valor: serie });
       else toast("Número de série não lido. Tire outra foto ou vincule o equipamento no cartão.", "erro");
-    } catch { toast("Não foi possível abrir a foto. Escolha outra.", "erro"); } finally { setOcupado(null); }
-  }
-  async function juntarFotos(arquivos: File[]) {
-    setOcupado("fotos");
-    let falhas = 0;
-    for (const a of arquivos) {
-      try {
-        const quando = await dataOriginalDaFoto(a), { dataUrl } = await reduzirFotoApp(a);
-        const foto = { clientId: crypto.randomUUID(), dataUrl, tiradaEm: quando?.toISOString() ?? null };
-        mudar((x) => ({ fotos: [...x.fotos, foto] }));
-      } catch { falhas++; }
-    }
-    if (falhas) toast(falhas === 1 ? "Uma foto não foi aberta. Escolha outra." : `${falhas} fotos não foram abertas. Escolha outras.`, "erro");
-    setOcupado(null);
+    } catch { toast("Não foi possível abrir a foto. Escolha outra.", "erro"); } finally { setOcupado(false); }
   }
 
   const ativo = voz.ouvindo || !!gravando;
@@ -137,8 +125,8 @@ export function Relato({ g, mudar, online }: { g: JaFeitaGuardada; mudar: (v: Pa
           <div className="grid grid-cols-2 gap-2 sm:flex">
             {modulos.tem("qrcodes") && <Button type="button" variant="secondary" onClick={() => setLendoQr(true)} data-ler-qr-ja-feito><QrCode className="h-4 w-4" aria-hidden />Ler QR</Button>}
             {pode("equipamentos", "criar") && (
-              <Button type="button" variant="secondary" disabled={!!ocupado} onClick={() => etiquetaRef.current?.click()} data-foto-etiqueta>
-                {ocupado === "etiqueta" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Camera className="h-4 w-4" aria-hidden />}{ocupado === "etiqueta" ? "Lendo…" : "Foto da etiqueta"}
+              <Button type="button" variant="secondary" disabled={ocupado} onClick={() => etiquetaRef.current?.click()} data-foto-etiqueta>
+                {ocupado ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Camera className="h-4 w-4" aria-hidden />}{ocupado ? "Lendo…" : "Foto da etiqueta"}
               </Button>
             )}
           </div>
@@ -161,12 +149,8 @@ export function Relato({ g, mudar, online }: { g: JaFeitaGuardada; mudar: (v: Pa
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-ink">Fotos do serviço</h2>
-        <Fotos fotos={g.fotos} onExcluir={(id) => mudar((x) => ({ fotos: x.fotos.filter((f) => f.clientId !== id) }))} />
-        <Button type="button" variant="secondary" disabled={!!ocupado} onClick={() => fotosRef.current?.click()} data-adicionar-fotos>
-          {ocupado === "fotos" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ImagePlus className="h-4 w-4" aria-hidden />}{ocupado === "fotos" ? "Preparando…" : "Adicionar fotos"}
-        </Button>
-        <input ref={fotosRef} type="file" accept="image/*" multiple className="hidden" data-arquivos-fotos
-          onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; if (l.length) void juntarFotos(l); }} />
+        <Fotos fotos={g.fotos} mudar={mudar} />
+        <AdicionarFotos mudar={mudar} />
       </section>
       {lendoQr && <ScannerQR titulo="Ler o QR do equipamento" onLer={(valor) => { setLendoQr(false); juntar({ tipo: "qr", valor }); }} onFechar={() => setLendoQr(false)} />}
     </div>
@@ -174,28 +158,85 @@ export function Relato({ g, mudar, online }: { g: JaFeitaGuardada; mudar: (v: Pa
 }
 
 /** `equipamentos`: no cartão, cada foto pode ser marcada como antes ou depois (a regra das fotos mínimas do tipo de OS) */
-export function Fotos({ fotos, onExcluir, equipamentos = [], onMarcar }: {
-  fotos: JaFeitaGuardada["fotos"]; onExcluir: (clientId: string) => void;
-  equipamentos?: { id: string; nome: string }[]; onMarcar?: (clientId: string, de: FotoDoCartao["de"]) => void;
-}) {
+type MudarFotos = (v: (g: JaFeitaGuardada) => Partial<JaFeitaGuardada>) => void;
+
+export function AdicionarFotos({ mudar, desligado }: { mudar: MudarFotos; desligado?: boolean }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [ocupado, setOcupado] = useState(false);
+  async function juntar(arquivos: File[]) {
+    setOcupado(true);
+    let falhas = 0;
+    for (const a of arquivos) {
+      try {
+        const quando = await dataOriginalDaFoto(a), { dataUrl } = await reduzirFotoApp(a);
+        const foto = { clientId: crypto.randomUUID(), dataUrl, tiradaEm: quando?.toISOString() ?? null };
+        mudar((x) => ({ fotos: [...x.fotos, foto] }));
+      } catch { falhas++; }
+    }
+    if (falhas) toast(falhas === 1 ? "Uma foto não foi aberta. Escolha outra." : `${falhas} fotos não foram abertas. Escolha outras.`, "erro");
+    setOcupado(false);
+  }
+  return (
+    <>
+      <Button type="button" variant="secondary" disabled={ocupado || desligado} onClick={() => ref.current?.click()} data-adicionar-fotos>
+        {ocupado ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ImagePlus className="h-4 w-4" aria-hidden />}{ocupado ? "Preparando…" : "Adicionar fotos"}
+      </Button>
+      <input ref={ref} type="file" accept="image/*" multiple className="hidden" data-arquivos-fotos
+        onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; if (l.length) void juntar(l); }} />
+    </>
+  );
+}
+
+function Foto({ f, i, className, onExcluir }: { f: FotoDoCartao; i: number; className: string; onExcluir: () => void }) {
+  return (
+    <span className={cn("relative block shrink-0", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- foto do aparelho, ainda não enviada */}
+      <img src={f.dataUrl} alt={`Foto ${i + 1}`} className="aspect-square w-full rounded-lg border border-surface-border object-cover" />
+      <button type="button" onClick={onExcluir} aria-label={`Excluir foto ${i + 1}`}
+        className="absolute right-0 top-0 inline-flex h-11 w-11 items-start justify-end p-1"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-white"><X className="h-3.5 w-3.5" aria-hidden /></span></button>
+    </span>
+  );
+}
+const semA = (id: string) => (x: JaFeitaGuardada) => ({ fotos: x.fotos.filter((f) => f.clientId !== id) });
+
+/** No relato, só as miniaturas */
+export function Fotos({ fotos, mudar }: { fotos: FotoDoCartao[]; mudar: MudarFotos }) {
   if (!fotos.length) return null;
   return (
-    <ul className={cn("grid gap-2", onMarcar ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-4 sm:grid-cols-8")} data-fotos-ja-feitas>
+    <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8" data-fotos-ja-feitas>
+      {fotos.map((f, i) => <li key={f.clientId}><Foto f={f} i={i} className="w-full" onExcluir={() => mudar(semA(f.clientId))} /></li>)}
+    </ul>
+  );
+}
+
+/** No cartão, como no formulário da OS: a miniatura e, ao lado, a legenda. Com equipamento, a foto também diz se é de antes ou de depois */
+export function FotosComLegenda({ fotos, equipamentos, erro, mudar, aoCorrigir }: {
+  fotos: FotoDoCartao[]; equipamentos: { id: string; nome: string }[]; erro?: string; mudar: MudarFotos; aoCorrigir: () => void;
+}) {
+  if (!fotos.length) return <p className="text-sm text-ink-muted">Nenhuma foto.</p>;
+  const trocar = (id: string, v: Partial<FotoDoCartao>) => mudar((x) => ({ fotos: x.fotos.map((f) => (f.clientId === id ? { ...f, ...v } : f)) }));
+  return (
+    <ul className="space-y-4" data-fotos-ja-feitas>
       {fotos.map((f, i) => (
-        <li key={f.clientId} className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element -- foto do aparelho, ainda não enviada */}
-          <img src={f.dataUrl} alt={`Foto ${i + 1}`} className="aspect-square w-full rounded-lg border border-surface-border object-cover" />
-          <button type="button" onClick={() => onExcluir(f.clientId)} aria-label={`Excluir foto ${i + 1}`}
-            className="absolute right-0 top-0 inline-flex h-11 w-11 items-start justify-end p-1"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-white"><X className="h-3.5 w-3.5" aria-hidden /></span></button>
-          {onMarcar && (
-            <Select aria-label={`Foto ${i + 1}`} className="mt-1" value={f.de ? `${f.de.momento}|${f.de.equipamentoId}` : ""} data-marcar-foto
-              onChange={(e) => { const [momento, equipamentoId] = e.target.value.split("|"); onMarcar(f.clientId, equipamentoId ? { equipamentoId, momento: momento as "ANTES" | "DEPOIS" } : undefined); }}>
-              <option value="">Foto geral</option>
-              {equipamentos.flatMap((q) => (["ANTES", "DEPOIS"] as const).map((momento) => (
-                <option key={momento + q.id} value={`${momento}|${q.id}`}>{momento === "ANTES" ? "Antes" : "Depois"}{equipamentos.length > 1 ? `: ${q.nome}` : ""}</option>
-              )))}
-            </Select>
-          )}
+        <li key={f.clientId} className="flex items-start gap-3">
+          <Foto f={f} i={i} className="w-28 sm:w-32" onExcluir={() => mudar(semA(f.clientId))} />
+          <div className="min-w-0 flex-1 space-y-2">
+            <label className="block">
+              <span className="mb-1 block text-xs text-ink-muted">Legenda</span>
+              <Textarea rows={2} value={f.legenda ?? ""} maxLength={LEGENDA_MAX} placeholder={f.de ? legendaExecucao({ momento: f.de.momento, item: null }) : "Opcional"} aria-label={`Legenda da foto ${i + 1}`} data-legenda-foto
+                onChange={(e) => { trocar(f.clientId, { legenda: e.target.value }); if (erro) aoCorrigir(); }} />
+              {erro && legendaCurta(f) && <span role="alert" className="mt-1 block text-xs text-atrasado-texto">{erro}</span>}
+            </label>
+            {equipamentos.length > 0 && (
+              <Select aria-label={`De onde é a foto ${i + 1}`} value={f.de ? `${f.de.momento}|${f.de.equipamentoId}` : ""} data-marcar-foto
+                onChange={(e) => { const [momento, equipamentoId] = e.target.value.split("|"); trocar(f.clientId, { de: equipamentoId ? { equipamentoId, momento: momento as "ANTES" | "DEPOIS" } : undefined }); }}>
+                <option value="">Foto geral</option>
+                {equipamentos.flatMap((q) => (["ANTES", "DEPOIS"] as const).map((momento) => (
+                  <option key={momento + q.id} value={`${momento}|${q.id}`}>{momento === "ANTES" ? "Antes" : "Depois"}{equipamentos.length > 1 ? `: ${q.nome}` : ""}</option>
+                )))}
+              </Select>
+            )}
+          </div>
         </li>
       ))}
     </ul>

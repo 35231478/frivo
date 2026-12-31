@@ -15,7 +15,7 @@ export interface LeituraFala {
   /** AAAA-MM-DD e HH:MM */
   dia?: Dito; inicio?: Dito; fim?: Dito;
 }
-export type CampoLido = "cliente" | "local" | "equipamentos" | "tipo" | "servico" | "executor" | "dia" | "inicio" | "fim";
+export type CampoLido = "cliente" | "local" | "equipamentos" | "tipo" | "servico" | "executor" | "dia" | "inicio" | "diaFim" | "fim";
 export const FALA_MAX = 4000;
 
 /* ───────── o dia ───────── */

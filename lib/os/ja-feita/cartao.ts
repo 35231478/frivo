@@ -6,6 +6,7 @@
  */
 import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { instanteBR } from "@/lib/fuso";
+import { LEGENDA_MIN, limparLegenda } from "@/lib/os/galeria";
 import { MSG_SEM_TIPO_OS } from "@/lib/os/nova-os";
 import { MSG_QUANDO_FUTURO, erroDoQuando } from "@/lib/os/ja-feita/registro";
 import type { CampoLido, LeituraFala } from "@/lib/os/ja-feita/leitura";
@@ -18,8 +19,8 @@ export interface CartaoJaFeita {
   clienteId: string; unidadeId: string; contratoId: string; tipoOsId: string; descricao: string;
   equipamentos: EquipamentoDoCartao[];
   tecnicos: { id: string; nome: string }[]; responsavelId: string | null; equipeId: string | null; equipeIds?: string[]; veiculoId: string | null;
-  /** AAAA-MM-DD e HH:MM, em Brasília ("" = não informado) */
-  dia: string; inicio: string; fim: string;
+  /** Início e conclusão: AAAA-MM-DD e HH:MM, em Brasília ("" = não informado) */
+  dia: string; inicio: string; diaFim: string; fim: string;
   /** O que foi usado e não é de um equipamento conferido */
   materiais: MaterialDoCartao[];
   /** Os nomes do que já foi achado, por id: o cartão mostra enquanto as listas não chegam (ou sem internet) */
@@ -27,13 +28,23 @@ export interface CartaoJaFeita {
 }
 export const CARTAO_VAZIO: CartaoJaFeita = {
   clienteId: "", unidadeId: "", contratoId: "", tipoOsId: "", descricao: "", equipamentos: [], tecnicos: [], responsavelId: null, equipeId: null, veiculoId: null,
-  dia: "", inicio: "", fim: "", materiais: [], nomes: {},
+  dia: "", inicio: "", diaFim: "", fim: "", materiais: [], nomes: {},
 };
 
 /** O que a leitura achou de cada campo: o trecho da fala, as opções (dois parecidos) ou por que ficou em branco */
 export interface Lido { cartao: CartaoJaFeita; trechos: Partial<Record<CampoLido, string>>; opcoes: Partial<Record<CampoLido, string[]>>; avisos: Partial<Record<CampoLido, string>>; eu: { id: string; nome: string } | null;
   /** O que a fala disse, já lido: a escolha de uma opção não lê de novo */
   leitura?: LeituraFala }
+
+/**
+ * O dia da conclusão acompanha o do início enquanto ninguém escolhe outro. Fim de madrugada só é do dia seguinte quando o
+ * início é da noite ("das 22h à 1h"). Sem o dia do início ou sem a hora da conclusão, fica em branco.
+ */
+export function comDiaDaConclusao(c: CartaoJaFeita, editados: readonly CampoLido[] = []): CartaoJaFeita {
+  if (editados.includes("diaFim")) return c;
+  const vira = !!c.inicio && c.fim < c.inicio && c.inicio >= "18:00" && c.fim <= "08:00";
+  return { ...c, diaFim: !c.dia || !c.fim ? "" : vira ? new Date(Date.parse(`${c.dia}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : c.dia };
+}
 
 /** Leu de novo: o que a pessoa já tinha escolhido ou digitado fica */
 export function manterEditados(novo: CartaoJaFeita, antes: CartaoJaFeita, editados: readonly CampoLido[]): CartaoJaFeita {
@@ -44,9 +55,9 @@ export function manterEditados(novo: CartaoJaFeita, antes: CartaoJaFeita, editad
   if (tem("tipo")) c.tipoOsId = antes.tipoOsId;
   if (tem("servico")) c.descricao = antes.descricao;
   if (tem("executor")) Object.assign(c, { tecnicos: antes.tecnicos, responsavelId: antes.responsavelId, equipeId: antes.equipeId, equipeIds: antes.equipeIds, veiculoId: antes.veiculoId });
-  for (const k of ["dia", "inicio", "fim"] as const) if (tem(k)) c[k] = antes[k];
+  for (const k of ["dia", "inicio", "diaFim", "fim"] as const) if (tem(k)) c[k] = antes[k];
   c.materiais = [...c.materiais, ...antes.materiais.filter((m) => !m.trecho)];
-  return c;
+  return comDiaDaConclusao(c, editados);
 }
 
 /** As fotos dizem o dia e a hora? Só quando todas são do mesmo dia */
@@ -58,7 +69,7 @@ export function horaDasFotos(fotos: readonly Pick<FotoDoCartao, "tiradaEm">[], c
 
 export const emBranco = (c: CartaoJaFeita): CampoLido[] => ([
   ["cliente", c.clienteId], ["local", c.unidadeId], ["equipamentos", c.equipamentos.length], ["tipo", c.tipoOsId], ["servico", c.descricao.trim()],
-  ["executor", c.tecnicos.length], ["dia", c.dia], ["inicio", c.inicio], ["fim", c.fim],
+  ["executor", c.tecnicos.length], ["dia", c.dia], ["inicio", c.inicio], ["diaFim", c.diaFim], ["fim", c.fim],
 ] as const).filter(([, v]) => !v).map(([k]) => k);
 
 /** Dia e hora em Brasília → o instante ("" = falta algum dos dois) */
@@ -66,10 +77,8 @@ export function instanteDe(dia: string, hora: string): string {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia), h = /^(\d{2}):(\d{2})$/.exec(hora);
   return d && h ? instanteBR(+d[1], +d[2] - 1, +d[3], +h[1], +h[2]).toISOString() : "";
 }
-/** O fim depois da meia-noite é do dia seguinte só quando o início é da noite ("das 22h à 1h") */
-export function momentos(c: Pick<CartaoJaFeita, "dia" | "inicio" | "fim">): { inicio: string; fim: string } {
-  const inicio = instanteDe(c.dia, c.inicio), fim = instanteDe(c.dia, c.fim);
-  return { inicio, fim: fim && inicio && c.fim < c.inicio && c.inicio >= "18:00" && c.fim <= "08:00" ? new Date(Date.parse(fim) + 86_400_000).toISOString() : fim };
+export function momentos(c: Pick<CartaoJaFeita, "dia" | "inicio" | "diaFim" | "fim">): { inicio: string; fim: string } {
+  return { inicio: instanteDe(c.dia, c.inicio), fim: instanteDe(c.diaFim, c.fim) };
 }
 
 export type ErrosDoCartao = Partial<Record<CampoLido, string>>;
@@ -79,16 +88,21 @@ export function errosDoCartao(c: CartaoJaFeita, agora = new Date(), app = false)
   return {
     ...(!c.clienteId && { cliente: "Selecione o cliente." }),
     ...(!c.tipoOsId && !app && { tipo: MSG_SEM_TIPO_OS }),
-    ...(c.descricao.trim().length < 5 && { servico: "Descreva o serviço feito." }),
+    ...(c.descricao.trim().length < 5 && { servico: "Escreva a descrição da conclusão." }),
     ...(!c.tecnicos.length && { executor: "Informe quem fez o serviço." }),
-    ...(!c.dia && { dia: "Informe a data." }),
+    ...(!c.dia && { dia: "Informe a data de início." }),
     ...(!c.inicio ? { inicio: "Informe a hora de início." } : erroInicio && { inicio: MSG_QUANDO_FUTURO }),
-    ...(!c.fim ? { fim: "Informe a hora de término." } : fim && inicio && fim < inicio ? { fim: "O término é antes do início." } : fim && erroDoQuando(fim, agora) && { fim: MSG_QUANDO_FUTURO }),
+    ...(!c.diaFim && { diaFim: "Informe a data de conclusão." }),
+    ...(!c.fim ? { fim: "Informe a hora de conclusão." } : fim && inicio && fim < inicio ? { fim: "A conclusão não pode ser antes do início." } : fim && erroDoQuando(fim, agora) && { fim: MSG_QUANDO_FUTURO }),
   };
 }
 
+/** A legenda é opcional; escrita, segue o tamanho das outras fotos da OS */
+export const legendaCurta = (f: Pick<FotoDoCartao, "legenda">) => !!f.legenda?.trim() && !limparLegenda(f.legenda);
+export const MSG_LEGENDA_CURTA = `Escreva a legenda com pelo menos ${LEGENDA_MIN} caracteres.`;
+
 /** `de`: a pessoa marcou de qual equipamento e se é de antes ou de depois; sem marcar, a foto é geral */
-export interface FotoDoCartao { clientId: string; dataUrl: string; tiradaEm: string | null; de?: { equipamentoId: string; momento: "ANTES" | "DEPOIS" } }
+export interface FotoDoCartao { clientId: string; dataUrl: string; tiradaEm: string | null; legenda?: string; de?: { equipamentoId: string; momento: "ANTES" | "DEPOIS" } }
 /** Uma gravação pronta para subir (sem a atividade, que só existe depois da OS) */
 export type OperacaoPronta = Record<string, unknown> & { id: string; tipo: string; em: string };
 
@@ -123,7 +137,15 @@ export function operacoesDoCartao(c: CartaoJaFeita, conferidas: Record<string, N
       ...(conferidas[e.id] ?? []).map((o) => { const { atividadeId: _a, tipo, ...resto } = o as unknown as Record<string, unknown> & { tipo: string }; return op(tipo, resto); }),
     ]),
     ...c.materiais.map((m) => op("material", { dados: { clientId: novoId(), produtoId: null, descricao: m.descricao, unidade: m.unidade, quantidade: m.quantidade, equipamentoId: umSo } })),
-    ...fotos.map((f) => f.de && c.equipamentos.some((e) => e.id === f.de!.equipamentoId) ? op("foto", { equipamentoId: f.de.equipamentoId, dados: { dataUrl: f.dataUrl, momento: f.de.momento, clientId: f.clientId } }) : op("fotoOs", { dados: { dataUrl: f.dataUrl, equipamentoId: umSo, clientId: f.clientId, origem: "GALERIA", tiradaEm: f.tiradaEm } })),
+    // A foto do equipamento recebe a legenda numa gravação própria, como no app; a geral já sobe com ela
+    ...fotos.flatMap((f) => {
+      const legenda = limparLegenda(f.legenda);
+      if (!f.de || !c.equipamentos.some((e) => e.id === f.de!.equipamentoId)) return [op("fotoOs", { dados: { dataUrl: f.dataUrl, equipamentoId: umSo, clientId: f.clientId, origem: "GALERIA", tiradaEm: f.tiradaEm, ...(legenda && { legenda }) } })];
+      return [
+        op("foto", { equipamentoId: f.de.equipamentoId, dados: { dataUrl: f.dataUrl, momento: f.de.momento, clientId: f.clientId } }),
+        ...(legenda ? [op("fotoLegenda", { dados: { clientId: f.clientId, legenda } })] : []),
+      ];
+    }),
     op("concluir", { dados: { resumo: c.descricao.trim(), terminoEm: fim } }),
   ];
 }

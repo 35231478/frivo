@@ -132,8 +132,8 @@ describe.skipIf(!URL_PG)("OS do que já foi feito, da fala à OS (PostgreSQL rea
     m.modelo = { cliente: DO_MODELO.cliente, tipo: { valor: "Corretiva", trecho: "corretiva" }, tecnico: { valor: "Bruno Teixeira", trecho: "Bruno" }, dia: { valor: "hoje", trecho: "hoje" } };
     const { json } = await ler("Fui na Padaria Pão Quente e limpei tudo");
     expect(json.cartao.clienteId).toBe("c-pao");
-    expect(emBranco(json.cartao)).toEqual(["equipamentos", "tipo", "servico", "executor", "dia", "inicio", "fim"]);
-    expect(Object.keys(errosDoCartao(json.cartao, AGORA)).sort()).toEqual(["dia", "executor", "fim", "inicio", "servico", "tipo"]);
+    expect(emBranco(json.cartao)).toEqual(["equipamentos", "tipo", "servico", "executor", "dia", "inicio", "diaFim", "fim"]);
+    expect(Object.keys(errosDoCartao(json.cartao, AGORA)).sort()).toEqual(["dia", "diaFim", "executor", "fim", "inicio", "servico", "tipo"]);
   });
 
   it("sem equipamento, o material dito entra na lista do cartão", async () => {
@@ -197,6 +197,9 @@ describe.skipIf(!URL_PG)("OS do que já foi feito, da fala à OS (PostgreSQL rea
     const { cartao } = (await ler(FALA)).json;
     const { equipamentos } = await checklist(cartao, FALA);
     const antes = await total(), g = confirmada(cartao, equipamentos, 2);
+    g.fotos[0] = { ...g.fotos[0], legenda: "Filtro antes da limpeza", de: { equipamentoId: "q-sal", momento: "ANTES" } };
+    g.fotos[1] = { ...g.fotos[1], legenda: "Quadro elétrico" };
+    g.operacoes = operacoesDoCartao(cartao, Object.fromEntries(Object.entries(g.conferidas!).map(([k, v]) => [k, v.operacoes])), g.fotos, randomUUID, g.confirmadaEm!);
     g.operacoes!.splice(-1, 0, medicao(g));
     const { a, meios } = aparelho((n, depois) => (n === 1 && !depois) || (n === 2 && depois) || (n === 4 && !depois) || (n === 5 && depois));
     let r = g;
@@ -207,14 +210,16 @@ describe.skipIf(!URL_PG)("OS do que já foi feito, da fala à OS (PostgreSQL rea
     expect(await prisma.atividadeOs.findUnique({ where: { id: atividadeId }, select: { status: true, iniciadaEm: true, concluidaEm: true, resumo: true } }))
       .toEqual({ status: "CONCLUIDA", iniciadaEm: new Date("2026-12-14T17:00:00Z"), concluidaEm: new Date("2026-12-14T18:30:00Z"), resumo: "fiz a preventiva" });
     expect((await prisma.checklistResposta.findMany({ where: { atividadeId }, orderBy: { itemId: "asc" } })).map((x: any) => [x.itemId, x.status, x.valor && Number(x.valor)])).toEqual([["i-filtro", "OK", null], ["i-succao", null, 118]]);
-    expect(await prisma.osAnexo.count({ where: { atividadeId } })).toBe(2);
+    // Cada foto com a legenda dela: a do equipamento, de antes, e a geral da OS
+    const legendas = async () => [await prisma.fotoAtendimento.findMany({ where: { atividadeId }, select: { momento: true, legenda: true } }), await prisma.osAnexo.findMany({ where: { atividadeId }, select: { legenda: true } })];
+    expect(await legendas()).toEqual([[{ momento: "ANTES", legenda: "Filtro antes da limpeza" }], [{ legenda: "Quadro elétrico" }]]);
     expect(await prisma.atividadeMaterial.count({ where: { atividadeId } })).toBe(1);
     expect(m.avisados).toEqual([]);
     // Confirmar de novo o mesmo registro, com tudo já enviado ou com o aparelho sem saber disso
     await enviar(r, meios);
     await enviar({ ...g }, meios);
     expect(await total()).toBe(antes + 1);
-    expect(await prisma.osAnexo.count({ where: { atividadeId } })).toBe(2);
+    expect(await legendas()).toEqual([[{ momento: "ANTES", legenda: "Filtro antes da limpeza" }], [{ legenda: "Quadro elétrico" }]]);
     expect(await prisma.atividadeMaterial.count({ where: { atividadeId } })).toBe(1);
   });
 
@@ -238,7 +243,7 @@ describe.skipIf(!URL_PG)("OS do que já foi feito, da fala à OS (PostgreSQL rea
     expect(falta.avisos).toEqual([expect.stringContaining("Pressão de sucção")]);
     expect((await prisma.atividadeOs.findUnique({ where: { id: falta.os!.atividadeId } })).status).toBe("EM_ANDAMENTO");
 
-    const velha = await enviar(confirmada({ ...cartao, dia: "2026-12-05", equipamentos: [{ id: "q-cam", nome: "Câmara fria", detalhe: "" }] }), aparelho().meios);
+    const velha = await enviar(confirmada({ ...cartao, dia: "2026-12-05", diaFim: "2026-12-05", equipamentos: [{ id: "q-cam", nome: "Câmara fria", detalhe: "" }] }), aparelho().meios);
     expect(velha).toMatchObject({ enviada: true, concluida: true, avisos: [] });
     expect(await prisma.atividadeOs.findUnique({ where: { id: velha.os!.atividadeId }, select: { iniciadaEm: true, concluidaEm: true } })).toEqual({ iniciadaEm: new Date("2026-12-05T17:00:00Z"), concluidaEm: new Date("2026-12-05T18:30:00Z") });
   });
