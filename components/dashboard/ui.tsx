@@ -26,11 +26,28 @@ export function TituloSecao({ id, titulo, acao }: { id: string; titulo: string; 
 }
 
 /** O cartão branco de um número: o valor grande e centrado, o rótulo embaixo e, opcional, uma linha a mais */
-export function CartaoNumero({ id, valor, rotulo, href, extra, tom = "neutro" }: {
+export function CartaoNumero({ id, valor, rotulo, href, extra, tom = "neutro", baixo = false }: {
   id: string; valor: React.ReactNode; rotulo: string; href?: string; extra?: React.ReactNode;
   tom?: "neutro" | "entrada" | "saida" | "atencao";
+  /** O cartão baixo, numa linha: o número à esquerda e o texto ao lado (nada pendente não pede um cartão alto) */
+  baixo?: boolean;
 }) {
   const cor = tom === "entrada" ? "text-ok" : tom === "saida" ? "text-atrasado" : tom === "atencao" ? "text-atencao" : "text-ink";
+  if (baixo) {
+    const classe = "flex min-h-14 min-w-0 items-center gap-4 rounded-card border border-surface-border bg-white px-5 py-3";
+    const dentro = (
+      <>
+        <span className={cn("shrink-0 font-display text-[22px] font-medium leading-none tabular-nums", cor)}>{valor}</span>
+        <span className="min-w-0">
+          <span className="block text-sm font-medium text-ink">{rotulo}</span>
+          {extra && <span className="block text-[13px] text-ink-muted">{extra}</span>}
+        </span>
+      </>
+    );
+    return href
+      ? <Link href={href} className={cn(classe, "hover:border-acento")} data-cartao={id} data-cartao-baixo data-numero-painel={id}>{dentro}</Link>
+      : <div className={classe} data-cartao={id} data-cartao-baixo>{dentro}</div>;
+  }
   const numero = (
     <>
       <span className={cn("block font-display font-medium tracking-tight leading-none text-[22px] sm:text-[28px]", cor)}>{valor}</span>
