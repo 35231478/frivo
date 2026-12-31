@@ -274,7 +274,7 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         prisma.servico.count({ where: { empresaId, materiais: { some: { OR: [{ produtoId: id }, { kit: { produtoId: id } }] } } } }),
       ]);
       return [
-        { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(med, "medição", "medições"), total: med },
+        { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(med, "fatura", "faturas"), total: med },
         { rotulo: pl(ped, "pedido de compra", "pedidos de compra"), total: ped }, { rotulo: pl(tab, "tabela de preço", "tabelas de preço"), total: tab },
         { rotulo: pl(kits, "kit de produtos", "kits de produtos"), total: kits }, { rotulo: pl(serv, "serviço (materiais padrão)", "serviços (materiais padrão)"), total: serv },
       ];
@@ -290,7 +290,7 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
       ]);
       return [
         { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(os, "OS", "OS"), total: os }, { rotulo: pl(contr, "contrato", "contratos"), total: contr },
-        { rotulo: pl(med, "medição", "medições"), total: med },
+        { rotulo: pl(med, "fatura", "faturas"), total: med },
         { rotulo: pl(tab, "tabela de preço", "tabelas de preço"), total: tab },
       ];
     }

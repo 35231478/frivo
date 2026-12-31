@@ -127,6 +127,8 @@ describe.skipIf(!URL_PG)("D-13: perda na DRE e recuperação parcial (PostgreSQL
     const E = "e1", rel = (iso: string) => vi.setSystemTime(new Date(iso));
     const M = { mar: 2, abr: 3, mai: 4, total: 12 };
     beforeAll(async () => {
+      // A CR-2 dos testes de cima é do ano de hoje: em 2027 ela somaria no total destes
+      await prisma.contaReceber.delete({ where: { id: "cr2" } });
       vi.useFakeTimers({ toFake: ["Date"] }); rel("2027-03-20T15:00:00Z");
       await prisma.contaReceber.create({ data: {
         id: "crF", empresaId: E, clienteId: "c1", numero: "CR-30", descricao: "Limpeza", valor: 1200, valorRecebido: 300, status: "ATRASADO", categoriaId: "serv", centroCustoId: "obras",

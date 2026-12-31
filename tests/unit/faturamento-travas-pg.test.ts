@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_fat_travas_pg_${process.pid}`;
@@ -152,7 +153,7 @@ describe.skipIf(!URL_PG)("Faturamento — travas C6/C7 e retenções (PostgreSQL
     });
     const r = await manual({ ordemServicoId: os.id });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toMatch(/já está faturado na medição MED-\d+/);
+    expect(r.json.erro).toMatch(/já está na fatura \d+/);
 
     const orc = await novoOrcamento(90);
     await manual({ orcamentoId: orc.id }).then((x) => expect(x.status).toBe(201));
@@ -282,7 +283,7 @@ describe.skipIf(!URL_PG)("Faturamento — travas C6/C7 e retenções (PostgreSQL
     const vivasM = await vivas({ medicaoId: r.json.id });
     expect(vivasM.map((c: any) => [c.id, Number(c.valor)])).toEqual([[pC.id, 150]]);
     expect((await prisma.contaReceber.findUnique({ where: { id: pD.id } })).status).toBe("CANCELADO");
-    expect((await eventos(pD.id)).at(-1)).toEqual(["CANCELADA", `Cobrada na conta ${pC.numero} (medição ${r.json.numero}).`]);
+    expect((await eventos(pD.id)).at(-1)).toEqual(["CANCELADA", `Cobrada na conta ${pC.numero} (fatura ${numeroFatura(r.json.numero)}).`]);
   });
 
   // ═══════════ Retenções ═══════════
@@ -337,7 +338,7 @@ describe.skipIf(!URL_PG)("Faturamento — travas C6/C7 e retenções (PostgreSQL
     const paga = await novaMedicao(100, { status: "PAGO" });
     expect((await put({ iss: 5 }, paga.id)).status).toBe(409);
 
-    expect((await put({ iss: 5 }, paga.id)).json.erro).toBe("Medição paga: as retenções não mudam mais.");
+    expect((await put({ iss: 5 }, paga.id)).json.erro).toBe("Fatura paga: as retenções não mudam mais.");
 
     // Fatura com dois contratos: duas contas ligadas — o desconto não teria em qual cair
     await prisma.contrato.create({ data: { id: "ctD", empresaId: "e1", clienteId: "c1", numero: "CT-D", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 50, dataInicio: new Date("2026-01-01") } });
@@ -345,7 +346,7 @@ describe.skipIf(!URL_PG)("Faturamento — travas C6/C7 e retenções (PostgreSQL
     await prisma.contaReceber.createMany({ data: [1, 2].map((k) => ({
       empresaId: "e1", clienteId: "c1", medicaoId: duas.id, contratoId: "ctD", refAno: 2026, refMes: k, numero: `CT-D/2026${k}`, descricao: "x", valor: 50, status: "PREVISTO",
     })) });
-    expect(await put({ iss: 5 }, duas.id)).toMatchObject({ status: 409, json: { erro: "Esta medição tem várias contas (contratos): retenção não disponível aqui." } });
+    expect(await put({ iss: 5 }, duas.id)).toMatchObject({ status: 409, json: { erro: "Esta fatura tem várias contas (contratos): retenção não disponível aqui." } });
 
     logar(permissoesTotais(), "e2");
     expect((await put({ iss: 5 })).status).toBe(404);

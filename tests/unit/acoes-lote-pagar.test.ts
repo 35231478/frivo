@@ -19,14 +19,26 @@ const cp = (o: Record<string, unknown> = {}) => ({
 const PAGA = { status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 };
 
 describe("o menu", () => {
-  it("as do Conta Azul, na ordem e com os nomes dele (Excluir é o Cancelar); o agendado só no pagar", () => {
+  it("as do Conta Azul, na ordem e com os nomes dele (o Cancelar é só do Frivo); o agendado só no pagar", () => {
     expect(ACOES_DA_LISTA.pagar.map((a) => rotuloLote("pagar", a).rotulo)).toEqual([
       "Definir como pago", "Definir como em aberto", "Marcar como agendado", "Desmarcar como agendado", "Alterar vencimento e/ou previsão",
-      "Alterar valor", "Alterar conta", "Cancelar",
+      "Alterar valor", "Alterar conta", "Cancelar", "Excluir",
     ]);
     expect(ACOES_DA_LISTA.receber).not.toContain("agendar");
     expect(CAMPOS_DA_LISTA.pagar.map((c) => rotuloCampoData("pagar", c))).toEqual(["Vencimento", "Previsão de pagamento", "Os dois"]);
     expect(CAMPOS_DA_LISTA.receber.map((c) => rotuloCampoData("receber", c))).toEqual(["Vencimento", "Previsão de recebimento"]);
+  });
+});
+
+describe("Excluir = o Excluir lançamento da linha", () => {
+  it("em aberto e cancelada entram; paga, paga em parte e parcela ficam, com o motivo", () => {
+    expect(motivoLotePagar("excluir", cp())).toBeNull();
+    expect(motivoLotePagar("excluir", cp({ status: "CANCELADO" }))).toBeNull();
+    expect(motivoLotePagar("excluir", cp(PAGA))).toBe("Despesa paga: estorne o pagamento antes.");
+    expect(motivoLotePagar("excluir", cp({ status: "PAGO_PARCIAL", valorPago: 10 }))).toBe("Já tem pagamento: estorne antes de excluir.");
+    const parcela = "Parcela: exclua o lançamento parcelado inteiro ou use Cancelar.";
+    expect(motivoLotePagar("excluir", cp({ ehParcela: true }))).toBe(parcela);
+    expect(motivoLotePagar("excluir", cp({ lancamentoId: "l1", parcelaNumero: 2 }))).toBe(parcela);
   });
 });
 

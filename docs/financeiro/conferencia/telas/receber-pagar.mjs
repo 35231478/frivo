@@ -57,7 +57,7 @@ const viraColuna = (nome) => ({ confere: `O ⊕ oferece ${nome}, e marcar faz de
     await ate(t, async () => (await t.colunas()).includes(nome), 10000); const l = await t.colunas(); t.certo(l.includes(nome), `marcar ${nome} no ⊕ não põe a coluna na tabela: ${l.join(", ")}`);
   } finally { await colunasDoMais(t); await t.clicar("[data-menu-colunas] button", "Restaurar padrão"); await t.esc(); }
 } });
-const DO_CA = { receber: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento"], pagar: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento"] };
+const DO_CA = { receber: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento"], pagar: ["Editar lançamento", "Ver detalhes do lançamento", "Clonar lançamento", "Excluir lançamento"] };
 
 const duas685 = nasDuas(async (t, lista, lado) => {
       const com = await t.achar("main thead th").evaluateAll((l) => l.filter((e) => e.querySelector("[aria-label^=Ajuda]")).map((e) => e.innerText.replace(/\s+/g, " ").trim()));
@@ -292,7 +292,7 @@ export default [{
     }) },
     714: { confere: "Editar, Ver detalhes, Clonar e Excluir lançamento com os mesmos nomes nas duas listas", faz: async (t) => {
       t.ordem(await acoes(t, RECEBER, "Troca de compressor"), DO_CA.receber, "Contas a receber");
-      t.ordem(await acoes(t, PAGAR, "Locação da plataforma"), DO_CA.pagar, "Contas a pagar"); // o Excluir de lá é Cancelar, por decisão (linha 33)
+      t.ordem(await acoes(t, PAGAR, "Locação da plataforma"), DO_CA.pagar, "Contas a pagar");
     } },
   },
 }, {
@@ -316,8 +316,8 @@ export default [{
       t.certo(itens.includes("Editar parcela") && !itens.includes("Editar lançamento"), `o menu da parcela tem ${itens.join(", ")}`);
       await escolher(t, "Editar parcela"); t.certo(await ate(t, async () => /^Editar parcela/.test(await t.janela()), 10000), `abre "${await t.janela()}"`);
     } },
-    33: { confere: "No pagar, a ação é Cancelar lançamento", decisao: "decisão do Edione, docs/contas-pagar/proposta.md, pergunta 8", faz: async (t) => {
-      const i = await acoes(t, PAGAR, "Locação da plataforma"); t.certo(i.includes("Cancelar lançamento") && !i.some((x) => /^Excluir/.test(x)), `o menu tem ${i.join(", ")}`);
+    33: { confere: "No pagar, o menu tem Excluir lançamento e, a mais, Cancelar lançamento", faz: async (t) => {
+      const i = await acoes(t, PAGAR, "Locação da plataforma"); t.certo(i.includes("Cancelar lançamento") && i.includes("Excluir lançamento"), `o menu tem ${i.join(", ")}`);
     } },
     34: { confere: "O ⊕ oferece Nota fiscal, Fornecedor, Descrição, Origem do lançamento, Recorrência e Código de referência", faz: async (t) => {
       const l = await colunasDoMais(t), falta = ["Nota fiscal", "Fornecedor", "Descrição", "Origem do lançamento", "Recorrência", "Código de referência"].filter((x) => !l.includes(x));

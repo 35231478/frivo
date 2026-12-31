@@ -47,7 +47,7 @@ export const SO_NO_SINO: Record<Exclude<AvisoDoNumero, IdPendencia | "atendiment
   prazosVencidos: { rotulo: "Etapas com prazo vencidas", area: "operacao", tom: "atrasado", icone: "atrasada", href: "/ordens/etapas?status=ATRASADO" },
   etapasVencendoHoje: { rotulo: "Etapas vencendo hoje", area: "operacao", tom: "atencao", icone: "atrasada", href: "/ordens/etapas?status=VENCE_HOJE" },
   pedidosPendentes: { rotulo: "Compras pendentes", area: "estoque", tom: "atencao", icone: "pagar", href: "/compras/pedidos?abertos=1" },
-  atendimentoEstourado: { rotulo: "Prazo de atendimento estourado", area: "operacao", tom: "atrasado", icone: "atrasada", href: "/ordens?atendimento=estourado&periodo=todos" },
+  atendimentoEstourado: { rotulo: "Prazo de atendimento vencido", area: "operacao", tom: "atrasado", icone: "atrasada", href: "/ordens?atendimento=estourado&periodo=todos" },
   atendimentoVencendo: { rotulo: "Prazo de atendimento vencendo", area: "operacao", tom: "atencao", icone: "atrasada", href: "/ordens?atendimento=vencendo&periodo=todos" },
   checklistPendente: { rotulo: "Checklists pendentes", area: "operacao", tom: "acento", icone: "veiculo", href: "/veiculos?aviso=sem_checklist" },
   checklistsComAlertas: { rotulo: "Veículos com avaria", area: "operacao", tom: "atencao", icone: "veiculo", href: hrefChecklistsComAlertas(undefined, null) },

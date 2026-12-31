@@ -451,7 +451,7 @@ describe("G3/G5: ordenação natural e breadcrumbs", () => {
   it("segmentos viram rótulos de verdade", async () => {
     const { gerarBreadcrumb } = await import("@/components/layout/header");
     expect(gerarBreadcrumb("/financeiro/contas-pagar").map((i) => i.label)).toEqual(["Financeiro", "Contas a pagar"]);
-    expect(gerarBreadcrumb("/financeiro/medicoes").map((i) => i.label)).toEqual(["Financeiro", "Medições"]);
+    expect(gerarBreadcrumb("/financeiro/medicoes").map((i) => i.label)).toEqual(["Financeiro", "Faturas"]);
     expect(gerarBreadcrumb("/financeiro/fluxo-caixa").map((i) => i.label)).toEqual(["Financeiro", "Fluxo de caixa"]);
   });
 });

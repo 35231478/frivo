@@ -186,7 +186,7 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
               className="w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10"
             />
           </label>
-          <p className="text-xs text-ink-muted">O serviço entra na medição da OS com este preço.</p>
+          <p className="text-xs text-ink-muted">O serviço entra na fatura da OS com este preço.</p>
           {erroPreco && <p className="text-sm text-atrasado bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-preco>{erroPreco}</p>}
           <div className="flex gap-2 justify-end">
             <Button type="button" variant="secondary" onClick={() => setCobrando(null)}>Cancelar</Button>

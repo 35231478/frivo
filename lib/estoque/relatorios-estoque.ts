@@ -224,7 +224,7 @@ export interface LinhaMovimentacao {
   quantidade: number;
   saldoApos: number;
   custoUnitario: number | null;
-  /** Quanto o lançamento vale (null = produto sem custo) */
+  /** Quanto o lançamento vale, com o sinal de `valorNoTipo` (null = produto sem custo) */
   valor: number | null;
   observacao: string | null;
   usuario: string | null;
@@ -233,11 +233,21 @@ export interface LinhaMovimentacao {
 /** A origem na coluna: na transferência, de onde saiu e para onde foi */
 export const origemDaLinha = (l: Pick<LinhaMovimentacao, "origem" | "locais">) => l.locais ?? (l.origem ? LABEL_ORIGEM_EXTRATO[l.origem] : "");
 
-/** O resumo por tipo: quantos movimentos e o valor (o estorno desconta da saída que ele desfez; no ajuste, negativo é perda) */
+/**
+ * O valor do lançamento dentro do tipo dele, com sinal: a entrada, a saída e a separação valem positivo, e o que desfaz
+ * uma delas (o estorno de saída, a devolução ao fornecedor) vale negativo; no ajuste, negativo é perda. Assim a coluna
+ * Valor, na tela e nos arquivos, soma o mesmo que o Resumo por tipo.
+ */
+export function valorNoTipo(m: { tipo: TipoExtrato; quantidade: number; valor: number | null }): number | null {
+  if (!m.valor) return m.valor;
+  return (m.tipo === "SAIDA" || m.tipo === "RESERVA" ? -1 : 1) * Math.sign(m.quantidade) * m.valor;
+}
+
+/** O resumo por tipo: quantos movimentos e o valor, a soma de `valorNoTipo` */
 export function resumoMovimentacoes(movs: readonly { tipo: TipoExtrato; quantidade: number; valor: number | null }[]) {
   return TIPOS_MOV.map((tipo) => {
-    const ls = movs.filter((m) => m.tipo === tipo), soma = ls.reduce((t, m) => t + Math.sign(m.quantidade) * cent(m.valor ?? 0), 0);
-    return { tipo, rotulo: LABEL_TIPO_EXTRATO[tipo], movimentos: ls.length, valor: (tipo === "AJUSTE" ? soma : Math.abs(soma)) / 100 };
+    const ls = movs.filter((m) => m.tipo === tipo), soma = ls.reduce((t, m) => t + cent(valorNoTipo(m) ?? 0), 0);
+    return { tipo, rotulo: LABEL_TIPO_EXTRATO[tipo], movimentos: ls.length, valor: soma / 100 };
   });
 }
 

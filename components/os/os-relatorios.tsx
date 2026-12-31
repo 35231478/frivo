@@ -77,7 +77,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
     setGerando(true); setErro("");
     try {
       const res = await fetch(`/api/ordens/${osId}/gerar-medicao-completa`, { method: "POST" });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível gerar a medição. Tente de novo."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível faturar. Tente de novo."); return; }
       const data = await res.json();
       if (data.medicaoToken) window.open(`/medicao/${data.medicaoToken}`, "_blank", "noopener");
       router.refresh();
@@ -134,7 +134,7 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
             )}
             {podeGerarMedicao && !nadaACobrar && (
               <Button variant="success" onClick={gerarMedicao} loading={gerando}>
-                <DollarSign className="w-4 h-4" /> Gerar Medição
+                <DollarSign className="w-4 h-4" /> Faturar
               </Button>
             )}
           </div>

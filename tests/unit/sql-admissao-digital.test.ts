@@ -220,7 +220,7 @@ describe.skipIf(!URL)("SQL de produção: admissão digital (PostgreSQL real)", 
     });
     // as três tabelas nascem inteiras neste SQL: têm de bater coluna por coluna
     // (as colunas que levas SEGUINTES acrescentam, cada uma com o seu SQL e o seu teste, ficam de fora)
-    const DE_LEVAS_SEGUINTES = /^(sem_email_confirmado_em|sem_email_confirmado_por_id) /; // PJ4.2 PR C (sql-pj42c)
+    const DE_LEVAS_SEGUINTES = /^(sem_email_confirmado_em|sem_email_confirmado_por_id|assinatura_reforcada|representante_nome|representante_cargo) /; // PJ4.2 PR C (sql-pj42c) e sql-assinatura-reforcada
     const semAsSeguintes = (c: string) => c.split("\n").filter((l) => !DE_LEVAS_SEGUINTES.test(l)).join("\n");
     for (const t of NOVAS) expect(colunas(SCHEMA, t), t).toBe(semAsSeguintes(colunas(PRISMA, t).replaceAll(`${PRISMA}.`, "")));
 

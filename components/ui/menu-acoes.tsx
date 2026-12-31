@@ -10,7 +10,8 @@ import { Dica } from "@/components/ui/dica";
 import { useMenuTeclado } from "@/components/ui/menu-teclado";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
-import { posicaoFlutuante, rolagemMoveAncora, type PosicaoFlutuante } from "@/lib/ui/flutuante";
+import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
+import { useFecharAoMover } from "@/lib/ui/use-fechar-ao-mover";
 import { alvoPortal } from "@/lib/ui/portal";
 
 const ALTURA_MENU = 300;
@@ -34,7 +35,7 @@ export const GATILHO_ACOES_LINHA = cn("inline-flex items-center gap-1 h-7 px-2.5
 
 /**
  * Menu de ações ⋮ de uma linha: fixo na tela, em portal (nem a tabela com rolagem nem a coluna fixa o
- * cobrem); perto do rodapé abre para cima; fecha ao rolar, redimensionar, clicar fora ou Esc.
+ * cobrem); perto do rodapé abre para cima; fecha quando o botão sai do lugar, ao clicar fora ou no Esc.
  * Os itens recebem `fechar` para fechar o menu antes de agir.
  *
  * Largura: o menu cresce até caber o item mais longo numa linha (o `ItemMenu` não quebra), sem passar da tela
@@ -66,25 +67,16 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
   const [pos, setPos] = useState<(Omit<PosicaoFlutuante, "right"> & { right?: number; left?: number }) | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!aberto || !botao.current) return;
-    // O mesmo cálculo do menu "Colunas" (lib/ui/flutuante): para baixo se couber, senão para cima; rola por dentro
-    setPos(posicaoFlutuante(botao.current.getBoundingClientRect(), { largura: window.innerWidth, altura: window.innerHeight }, ALTURA_MENU));
-  }, [aberto]);
+  // O mesmo cálculo do menu "Colunas" (lib/ui/flutuante): para baixo se couber, senão para cima; rola por dentro
+  const posicionar = () => { if (botao.current) setPos(posicaoFlutuante(botao.current.getBoundingClientRect(), { largura: window.innerWidth, altura: window.innerHeight }, ALTURA_MENU)); };
+  useLayoutEffect(() => { if (aberto) posicionar(); }, [aberto]);
   // Botão perto da borda esquerda (celular): o menu, alinhado pela direita, sairia da tela — encosta à esquerda
   useLayoutEffect(() => {
     if (!pos || pos.left != null || !menu.current) return;
     if (menu.current.getBoundingClientRect().left < 8) setPos({ ...pos, right: undefined, left: 8 });
   }, [pos]);
-  useEffect(() => {
-    if (!aberto) return;
-    const fechar = () => setAberto(false);
-    const rolar = (e: Event) => { if (rolagemMoveAncora(e, botao.current)) fechar(); };
-    window.addEventListener("scroll", rolar, true);
-    window.addEventListener("resize", fechar);
-    return () => { window.removeEventListener("scroll", rolar, true); window.removeEventListener("resize", fechar); };
-  }, [aberto]);
   const fechar = () => setAberto(false);
+  useFecharAoMover(aberto, botao, fechar, posicionar);
   useMenuTeclado(menu, botao, aberto && !!pos, fechar);
   // Esc fecha o menu com o foco em qualquer lugar (o clique no ⋮ deixa o foco no botão, fora do menu). Escuta na
   // captura da janela, antes de todos: fecha SÓ o menu (a gaveta, a janela e o painel da OS de trás ficam abertos,

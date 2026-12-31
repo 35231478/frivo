@@ -60,7 +60,7 @@ describe.skipIf(!URL_PG)("configurar cobrança em lote (PostgreSQL real)", () =>
     expect((await enviar({ ids: ["ct1"] })).corpo.erro).toBe("Preencha ao menos um campo.");
     const semMedicoes: any = permissoesTotais(); semMedicoes.financeiro.medicoes = false;
     logarComo(sessao, { id: "uAdmin", empresaId: "e1", role: "USUARIO", permissoes: semMedicoes } as any);
-    expect((await enviar({ ids: ["ct1"], ...tudo })).corpo.linhas[0].motivo).toMatch(/Financeiro › Medições/);
+    expect((await enviar({ ids: ["ct1"], ...tudo })).corpo.linhas[0].motivo).toMatch(/Financeiro › Faturamento de contratos/);
     const semContratos: any = permissoesTotais(); semContratos.contratos.editar = false;
     logarComo(sessao, { id: "uAdmin", empresaId: "e1", role: "USUARIO", permissoes: semContratos } as any);
     expect((await enviar({ ids: ["ct1"], ...tudo })).status).toBe(403);

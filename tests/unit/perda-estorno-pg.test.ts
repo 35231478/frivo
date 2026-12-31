@@ -316,7 +316,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     let m = await prisma.medicao.findUnique({ where: { id: med } });
     expect([m.status, m.dataPagamento]).toEqual(["NF_EMITIDA", null]);
     expect((await conta(cr.id)).status).toBe("A_RECEBER");
-    expect((await eventos(cr.id)).at(-1)[1]).toContain("a fatura/medição deixou de estar paga");
+    expect((await eventos(cr.id)).at(-1)[1]).toContain("a fatura deixou de estar paga");
 
     // Em perda: a fatura não fica paga (pagamento recusado), não se cancela, e as retenções não mudam
     expect((await marcar(cr.id, "Cliente fechou")).status).toBe(200);

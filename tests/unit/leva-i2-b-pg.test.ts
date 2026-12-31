@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_leva_i2b_${process.pid}`;
@@ -116,7 +117,7 @@ describe.skipIf(!URL_PG)("Leva I.2 — grupo B (PostgreSQL real)", () => {
       expect(r.status).toBe(201);
       const [ev] = await trilha();
       expect(ev.usuarioId).toBe("uPerm");
-      expect(ev.detalhe).toBe(`Medição ${r.json.numero}: Preço de tabela alterado: Limpeza (R$ 150,00 → R$ 120,00); Filtro (R$ 80,00 → R$ 70,00). Motivo: Desconto negociado em reunião`);
+      expect(ev.detalhe).toBe(`Fatura ${numeroFatura(r.json.numero)}: Preço de tabela alterado: Limpeza (R$ 150,00 → R$ 120,00); Filtro (R$ 80,00 → R$ 70,00). Motivo: Desconto negociado em reunião`);
     });
 
     it("editar (PUT): o preço já gravado não pede de novo; mudar de novo pede; a fatura avulsa aparece como Fatura", async () => {
@@ -135,7 +136,7 @@ describe.skipIf(!URL_PG)("Leva I.2 — grupo B (PostgreSQL real)", () => {
       await prisma.medicao.update({ where: { id }, data: { avulsa: true } });
       expect((await chamar("medicoes/[id]", "PUT", corpo("c1", 110, 80, { motivoPrecoTabela: "Ajuste combinado por e-mail" }), { id })).status).toBe(200);
       const ultima = (await trilha()).at(-1);
-      expect(ultima.detalhe).toMatch(new RegExp(`^Fatura ${r.json.numero}: Preço de tabela alterado: Limpeza \\(R\\$ 150,00 → R\\$ 110,00\\)\\. Motivo: Ajuste combinado por e-mail$`));
+      expect(ultima.detalhe).toMatch(new RegExp(`^Fatura ${numeroFatura(r.json.numero)}: Preço de tabela alterado: Limpeza \\(R\\$ 150,00 → R\\$ 110,00\\)\\. Motivo: Ajuste combinado por e-mail$`));
     });
 
     it("livre: cliente sem tabela, item fora da tabela e linha sem catálogo", async () => {

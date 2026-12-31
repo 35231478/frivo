@@ -338,7 +338,7 @@ async function seguirFatura(
   if (lev.cliente.tipoFaturamento === "COM_APROVACAO") {
     fatura.caminho = "aprovacao";
     const email = await enviarMedicao(medicao.id).catch((e) => ({ ok: false, erro: (e as Error)?.message ?? "erro no envio" }));
-    if (!email.ok) fatura.pendencias.push(`O e-mail com o boletim de medição não saiu (${(email.erro ?? "motivo desconhecido").replace(/[.\s]+$/, "")}). Mande o link pela fatura.`);
+    if (!email.ok) fatura.pendencias.push(`O e-mail com a fatura para aprovação não saiu (${(email.erro ?? "motivo desconhecido").replace(/[.\s]+$/, "")}). Mande o link pela fatura.`);
     return fatura;
   }
 

@@ -19,7 +19,7 @@ import { origemNoExtrato } from "@/lib/estoque/regras";
 import { condOrigem, reservadosDe } from "@/lib/estoque/servidor";
 import { dadosDasTransferencias, ehTransferencia, paginaComTransferencias, transferenciasDoEstoque } from "@/lib/estoque/transferencias-server";
 import {
-  classeDaUrl, giroEAbc, nomeProduto, origemMovDaUrl, resumoMovimentacoes, tipoMovDaUrl,
+  classeDaUrl, giroEAbc, nomeProduto, origemMovDaUrl, resumoMovimentacoes, valorNoTipo, tipoMovDaUrl,
   type LinhaMovimentacao, type MovGiro, type ProdutoGiro,
 } from "@/lib/estoque/relatorios-estoque";
 
@@ -104,7 +104,7 @@ export async function movimentacoesDaEmpresa(empresaId: string, sp: Sp, o: { com
     const q = Number(m.quantidade), custo = valores?.get(m.id);
     return {
       id: m.id, data: m.data.toISOString(), produtoId: m.produto.id, produto: rotulo(m.produto), unidade: m.produto.unidade,
-      tipo: m.tipo, origem: origemNoExtrato(m), locais: null, quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo?.unitario ?? null, valor: custo?.valor ?? null,
+      tipo: m.tipo, origem: origemNoExtrato(m), locais: null, quantidade: q, saldoApos: Number(m.saldoApos), custoUnitario: custo?.unitario ?? null, valor: valorNoTipo({ tipo: m.tipo, quantidade: q, valor: custo?.valor ?? null }),
       observacao: m.observacao, usuario: m.usuario?.nome ?? null,
     };
   });

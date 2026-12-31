@@ -40,7 +40,7 @@ const MAX_NO_CARTAO = 6;
 
 export const PERMISSAO: Record<Lado, Requisito> = { pagar: ["financeiro", "fluxoCaixa"], receber: ["financeiro", "contasReceber"] };
 export const semPermissao = (ctx: ContextoIA, lado: Lado): Pendencia | null =>
-  podeCtx(ctx, ...PERMISSAO[lado]) ? null : { erro: `O perfil não dá acesso a mexer nas contas a ${lado}.` };
+  podeCtx(ctx, ...PERMISSAO[lado]) ? null : { erro: `O perfil não dá acesso a alterar as contas a ${lado}.` };
 
 export const dia = z.string().refine(diaValido, "Data no formato AAAA-MM-DD");
 export const valorZ = z.number().positive("Valor maior que zero").max(9_999_999_999.99).refine((v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6, "Valor com mais de duas casas decimais");

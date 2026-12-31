@@ -41,13 +41,14 @@ describe("o portão do middleware", () => {
     expect(decisaoAssinatura("/api/tecnico/atividades/a1/recado", "PUT", bloqueada)).toBeNull();
     for (const r of ["/api/tecnico/ordens", "/api/ordens/1", "/api/clientes", "/api/tecnico/sync-falso"]) expect(decisaoAssinatura(r, "POST", bloqueada), r).toEqual({ tipo: "grava", api: true });
   });
-  it("toda rota do app que grava foi decidida: ou continua no campo, ou é a que cria OS ou a que pergunta à IA", () => {
+  it("toda rota do app que grava foi decidida: ou continua no campo, ou é a que cria OS, a que pergunta à IA ou a que assina documento", () => {
     const rotas: string[] = [];
     const andar = (d: string) => { for (const n of readdirSync(d)) { const p = path.join(d, n); if (statSync(p).isDirectory()) andar(p); else if (n === "route.ts" && /export (async function|const) (POST|PUT|PATCH|DELETE)/.test(readFileSync(p, "utf8"))) rotas.push("/" + path.relative(RAIZ, d).replace(/^app\//, "")); } };
     andar(path.join(RAIZ, "app/api/tecnico"));
     expect(rotas.length).toBeGreaterThan(10);
     // A pergunta à Frivo IA (#2228) tem custo e não registra serviço: para com a assinatura, como a do escritório
-    expect(rotas.filter((r) => decisaoAssinatura(r, "POST", bloqueada)).sort()).toEqual(["/api/tecnico/ordens", "/api/tecnico/perguntar"]);
+    // Assinar documento da empresa não é da OS em andamento: para com a assinatura, como no escritório
+    expect(rotas.filter((r) => decisaoAssinatura(r, "POST", bloqueada)).sort()).toEqual(["/api/tecnico/documentos/[id]/assinar", "/api/tecnico/documentos/[id]/visto", "/api/tecnico/ordens", "/api/tecnico/perguntar"]);
     for (const r of ROTAS_DO_CAMPO) expect(rotas.some((x) => x.startsWith(r)), r).toBe(true);
   });
 });

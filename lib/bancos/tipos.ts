@@ -32,6 +32,8 @@ export interface CodigosBoleto {
   codigoBarras: string | null;
   /** Pix do boleto (copia e cola); null quando o banco não deu */
   pixCopiaECola: string | null;
+  /** O identificador do Pix do boleto; o banco que não informa deixa sem */
+  txid?: string | null;
 }
 
 export interface BoletoEmitido extends CodigosBoleto {

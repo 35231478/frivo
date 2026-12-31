@@ -11,7 +11,7 @@ import { CabecalhoSecao } from "@/components/tecnico/abas-os";
 import { rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
-import { usePodeGravar } from "@/components/tecnico/pausa";
+import { BotaoPedirMaterial, usePodeGravar } from "@/components/tecnico/pausa";
 import { lerNumero } from "@/components/tecnico/equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { arred } from "@/lib/estoque/regras";
@@ -19,7 +19,7 @@ import {
   andarQuantidade, avisoDoEscritorio, avisoSemSaldo, buscarNoCatalogo, disponivelParaUso, estoqueDoVeiculo, QTD_MAX, quantidadeInicial, textoQuantidade, textoSaldo,
   type MaterialDoEscritorio, type MaterialTela, type ProdutoCatalogo,
 } from "@/lib/tecnico/materiais";
-import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
@@ -92,8 +92,10 @@ export const DICA_MATERIAIS = "Passou do saldo, lança assim mesmo e o escritór
  * MATERIAIS USADOS — um lugar só, na OS e em cada equipamento. Com `equipamentoId`, mostra e lança os
  * daquele equipamento; sem, todos da atividade. O técnico corrige ou tira o que ELE lançou, com a atividade aberta.
  */
-export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }: {
+export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento, r, aoPedir }: {
   x: ExecucaoTela; registrar: Registrar;
+  /** Com o retrato, o atalho "Pedir material" (a pausa por falta de material) */ r?: RetratoAtividade | null;
+  /** Depois de pedir: a folha de materiais do equipamento fecha */ aoPedir?: () => void;
   /** undefined = todos da atividade; string = só os deste equipamento */ equipamentoId?: string;
   nomeEquipamento?: (id: string) => string | null;
 }) {
@@ -140,6 +142,7 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
           <Plus className="w-5 h-5 text-primary-700" aria-hidden /> Adicionar material
         </button>
       )}
+      {r && <BotaoPedirMaterial r={r} x={x} registrar={registrar} aoPedir={aoPedir} />}
       {aberto && <ModalMaterial x={x} registrar={registrar} linha={aberto === "novo" ? null : aberto} equipamentoId={equipamentoId} onFechar={() => setAberto(null)} />}
     </section>
   );
@@ -301,7 +304,7 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
           <>
             <div className="rounded-card bg-surface-alt border border-surface-border px-3 py-2.5 flex items-center justify-between gap-2" data-material-escolhido>
               <span className="font-semibold text-ink">{linha?.descricao ?? produto?.nome ?? descricao}</span>
-              {!linha && <button type="button" onClick={() => { setProduto(null); setAvulso(false); }} className="text-sm font-semibold text-primary-700 px-2 touch-target">Trocar</button>}
+              {!linha && <button type="button" onClick={() => { setProduto(null); setAvulso(false); }} className="shrink-0 whitespace-nowrap text-sm font-semibold text-primary-700 px-2 touch-target">Trocar</button>}
             </div>
             <div className="space-y-1">
               <span className="text-sm font-semibold text-ink">Quantidade ({uso?.unidadeUso ?? unid})</span>

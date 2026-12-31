@@ -13,7 +13,7 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { Drawer } from "@/components/ui/drawer";
 import { confirmar } from "@/components/ui/avisos";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
-import { ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, perfilSomenteLeitura, permissoesVazias, podeEntrarNoModulo, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
+import { PRESETS, ehRestritiva, rotuloDaAcao, TIPOS_PERFIL_LABEL, perfilSomenteLeitura, permissoesVazias, podeEntrarNoModulo, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
 import { COLUNAS_MATRIZ, especiais, estadoColuna, estadoLinha, filtrarMatriz, guardadasEmModuloDesligado, marcarAcao, marcarColuna, marcarLinha, resumoDoPerfil, secoesVisiveis, type Estado } from "@/lib/perfis/matriz";
 import { avisoDaLinha, explicacaoDaAcao, EXPLICACAO_MODULO } from "@/lib/perfis/explicacoes";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
@@ -130,7 +130,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
   const visiveis = secoes.flatMap((s) => s.modulos).filter((m) => podeEntrarNoModulo(permissoes, m.id));
   const resumo = resumoDoPerfil(permissoes, secoes);
 
-  const caixaAcao = (m: ModuloDef, acao: Acao, rotulo = ACOES_LABEL[acao]) => (
+  const caixaAcao = (m: ModuloDef, acao: Acao, rotulo = rotuloDaAcao(m.id, acao)) => (
     <input type="checkbox" className={CAIXA} checked={permissoes[m.id]?.[acao] === true} aria-label={`${m.label}: ${rotulo}`}
       onChange={(e) => setPermissoes((p) => marcarAcao(p, m.id, acao, e.target.checked))} data-permissao={`${m.id}.${acao}`} />
   );
@@ -292,9 +292,9 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
                                     <span key={a} className="flex items-center gap-1.5 text-xs text-ink">
                                       <label className="inline-flex items-center gap-2 cursor-pointer" data-acao-restritiva={ehRestritiva(a) ? "" : undefined}>
                                         {caixaAcao(m, a)}
-                                        {ACOES_LABEL[a]}
+                                        {rotuloDaAcao(m.id, a)}
                                       </label>
-                                      <Dica rotulo={ACOES_LABEL[a]} texto={explicacaoDaAcao(m.id, a)} />
+                                      <Dica rotulo={rotuloDaAcao(m.id, a)} texto={explicacaoDaAcao(m.id, a)} />
                                     </span>
                                   ))}
                                 </div>

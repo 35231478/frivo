@@ -7,7 +7,6 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { Dica } from "@/components/ui/dica";
@@ -99,11 +98,10 @@ function ExecucaoLoteExtrato({ linhas, acao, podeReceber, onFechar }: { linhas: 
   const [etapa, setEtapa] = useState<"form" | "enviando" | "resultado">("form");
   const [data, setData] = useState(acao === "quitar" ? chaveHojeBR() : "");
   const [contaBancariaId, setContaBancariaId] = useState("");
-  const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
   const [resultado, setResultado] = useState<Resultado | null>(null);
 
-  const pedido = { data, contaBancariaId: contaBancariaId || null, motivo };
+  const pedido = { data, contaBancariaId: contaBancariaId || null };
   const invalido = motivoPedidoExtratoInvalido(acao, pedido);
   const resumo = useMemo(() => resumoLoteExtrato(acao, linhas, podeReceber, contaBancariaId || null), [acao, linhas, podeReceber, contaBancariaId]);
   const nE = resumo.elegiveis.length, nI = resumo.ignoradas.length;
@@ -118,7 +116,6 @@ function ExecucaoLoteExtrato({ linhas, acao, podeReceber, onFechar }: { linhas: 
           acao, linhas: resumo.elegiveis.map((l) => l.id),
           ...((acao === "quitar" || acao === "data") && { data }),
           ...((acao === "quitar" || acao === "conta") && { contaBancariaId: contaBancariaId || null }),
-          ...(acao === "abrir" && { motivo: motivo.trim() }),
         }),
       });
       const d = await r.json().catch(() => ({}));
@@ -169,15 +166,14 @@ function ExecucaoLoteExtrato({ linhas, acao, podeReceber, onFechar }: { linhas: 
         <>
           <p className="text-sm text-ink-muted">
             O recebimento ou o pagamento é estornado e o lançamento volta para em aberto.{" "}
-            <Dica rotulo="Definir como em aberto" texto="O estorno fica no histórico da conta, com o motivo e quem fez." />
+            <Dica rotulo="Definir como em aberto" texto="O estorno fica no histórico da conta, com a data e quem fez." />
           </p>
-          <FormField label="Motivo" required><Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} aria-label="Motivo" data-motivo-lote /></FormField>
         </>
       )}
       {(acao === "agendar" || acao === "desagendar") && (
         <p className="text-sm text-ink-muted" data-texto-agendado>
           {acao === "agendar" ? "Marca a despesa como agendada no banco: no Contas a pagar, a situação mostra Agendado até ela ser paga." : "Tira a marca de agendado da despesa."}{" "}
-          <Dica rotulo={ROTULO_LOTE_EXTRATO[acao].rotulo} texto="Só a despesa em aberto, como no lote de Contas a pagar. Não mexe em saldo, situação de pagamento nem nos cards." />
+          <Dica rotulo={ROTULO_LOTE_EXTRATO[acao].rotulo} texto="Só a despesa em aberto, como no lote de Contas a pagar. Não altera o saldo, a situação de pagamento nem os cartões." />
         </p>
       )}
       {acao === "data" && (

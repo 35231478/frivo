@@ -182,7 +182,7 @@ describe("a próxima ação: o momento E a permissão de quem olha", () => {
   });
 
   it("concluída de contrato: Gerar medição; nada a cobrar: sem faturar; itens não marcados: quem opera marca", () => {
-    expect(rotulo(entrada({ estagio: "CONCLUIDA", contrato: true, falta: [p("faturar", "financeiro")] }), AUXILIAR)).toBe("Gerar medição");
+    expect(rotulo(entrada({ estagio: "CONCLUIDA", contrato: true, falta: [p("faturar", "financeiro")] }), AUXILIAR)).toBe("Faturar");
     expect(rotulo(entrada({ estagio: "CONCLUIDA", nadaACobrar: true, falta: [p("faturar", "financeiro")] }), TODAS)).toBeNull();
     const marcar = entrada({ estagio: "CONCLUIDA", falta: [p("faturar", "comercial")] });
     expect([rotulo(marcar, ENCARREGADO), rotulo(marcar, AUXILIAR)]).toEqual(["Marcar os itens executados", null]);

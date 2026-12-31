@@ -41,7 +41,7 @@ describe("O que falta — o passo de faturar da OS concluída", () => {
   const item = (executado?: boolean) => ({ valorTotal: 280, ...(executado === undefined ? {} : { executado }) });
 
   it("OS de contrato: entra numa medição (aba Financeiro)", () => {
-    expect(pendenciaFaturar({ contratoId: "c1", itensOrcamento: [item(false)] })).toEqual({ chave: "faturar", texto: "Gerar a medição para faturar a OS", aba: "financeiro", nivel: "acao" });
+    expect(pendenciaFaturar({ contratoId: "c1", itensOrcamento: [item(false)] })).toEqual({ chave: "faturar", texto: "Faturar a OS", aba: "financeiro", nivel: "acao" });
   });
 
   it("OS avulsa com item executado: \"Faturar a OS\" (aba Financeiro)", () => {

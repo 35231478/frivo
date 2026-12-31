@@ -215,9 +215,9 @@ describe("impacto antes de inativar", () => {
   it("produto: conta orçamentos (não itens), medições e pedidos — só da empresa", async () => {
     const r = await ver("produtos");
     expect(r.usos).toEqual([
-      { rotulo: "2 orçamentos", total: 2 }, { rotulo: "1 medição", total: 1 }, { rotulo: "1 pedido de compra", total: 1 },
+      { rotulo: "2 orçamentos", total: 2 }, { rotulo: "1 fatura", total: 1 }, { rotulo: "1 pedido de compra", total: 1 },
     ]);
-    expect(r.avisos[0]).toBe("Em uso: 2 orçamentos, 1 medição e 1 pedido de compra.");
+    expect(r.avisos[0]).toBe("Em uso: 2 orçamentos, 1 fatura e 1 pedido de compra.");
     expect(r.bloqueio).toBeNull();
   });
   it("serviço: conta orçamentos; os serviços da NFS-e do contrato não contam mais (a NFS-e saiu do contrato)", async () => {

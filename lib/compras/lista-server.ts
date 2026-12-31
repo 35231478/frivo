@@ -120,8 +120,8 @@ function valorDaLinha(p: PedidoTela): number | null {
 }
 
 const SELECT_NFSE = {
-  where: { status: { not: "CANCELADO" }, notasRecebidas: { some: { tipo: "NFSE" } } },
-  select: { notasRecebidas: { where: { tipo: "NFSE" }, select: { id: true, numero: true, serie: true } } },
+  where: { status: { not: "CANCELADO" } }, orderBy: { numero: "asc" },
+  select: { numero: true, notasRecebidas: { where: { tipo: "NFSE" }, select: { id: true, numero: true, serie: true } } },
 } satisfies Prisma.PedidoCompraInterno$contasPagarArgs;
 
 const SELECT_AVULSA = {
@@ -201,7 +201,7 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string; so
   const [pedidos, notas] = await Promise.all([
     faixa === "RECORRENTE" || corte.take === 0 ? [] : lerPorPartes({
       where: chaves ? { empresaId, id: { in: chaves } } : onde, orderBy: ORDEM, ...(chaves ? {} : corte),
-      include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true, serie: true } }, contasPagar: SELECT_NFSE },
+      include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true, serie: true, emitenteNome: true, dataEmissao: true, lancadaPelaCompra: true } }, contasPagar: SELECT_NFSE },
     } satisfies Prisma.PedidoCompraInternoFindManyArgs, (a) => prisma.pedidoCompraInterno.findMany(a), 4),
     !chaves ? [] : prisma.notaCompra.findMany({ where: { empresaId, id: { in: chaves } }, select: SELECT_AVULSA }),
   ]);
@@ -212,7 +212,7 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string; so
       data: t.compra!.dataCompra ?? chaveDiaBR(p.criadoEm), previsao: t.prazoNecessario, 
       // A NF-e pode estar ligada por item ou ao pedido inteiro; a NFS-e chega pela conta a pagar da compra de serviço
       notas: [...new Map([
-        ...p.vinculos.map(({ nota: { id, numero, serie } }) => ({ id, numero, serie })), ...p.notasCompra,
+        ...p.vinculos.map(({ nota: { id, numero, serie } }) => ({ id, numero, serie })), ...p.notasCompra.map(({ id, numero, serie }) => ({ id, numero, serie })),
         ...p.contasPagar.flatMap((c) => c.notasRecebidas.map((n) => ({ ...n, servico: true }))),
       ].map((n) => [n.id, n])).values()],
       fornecedor: t.fornecedor ? { nome: t.fornecedor.nome, email: t.fornecedor.email ?? null, telefone: t.fornecedor.telefone ?? null } : null,

@@ -326,7 +326,11 @@ export interface CompraDoPedidoTela {
   recorrencia: { id: string; nome: string } | null;
   /** Recebida sem NF de uma vez só: quando chegou ("AAAA-MM-DD" e "HH:MM") */
   recebidaEm: { data: string; hora: string } | null;
-  /** Editar em tela cheia: em aberto, com nota ou recebida sem NF de uma vez só; `naoAlterar` diz por que não */
+  /** O tipo de movimento não troca mais (null = troca a qualquer hora): já recebeu mercadoria ou gerou conta a pagar */
+  travaMovimento?: string | null;
+  /** Nada entrou no estoque nem nas contas, mas a compra não está em aberto: a edição troca só o tipo de movimento */
+  soTipo?: boolean;
+  /** Editar em tela cheia: em aberto, com nota, recebida sem NF de uma vez só ou só para trocar o tipo; `naoAlterar` diz por que não */
   podeAlterar: boolean; naoAlterar: string | null;
   /** Compra que entrou pela nota: fornecedor, data, itens, valores e pagamento ficam travados na edição; o resto muda */
   pelaNota?: boolean;
@@ -345,6 +349,8 @@ export interface RecebimentoDoPedidoTela {
 export interface NotaDoPedidoTela {
   notaId: string; numero: string; emitente: string; dataEmissao: string; automatico: boolean;
   itens: { descricao: string; quantidade: number; unidade: string }[];
+  /** Vinculada depois de a compra ser lançada: a nota só documenta, sem estoque nem conta dela */
+  soDocumenta?: boolean;
 }
 export interface EventoPedidoTela { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuarioNome: string | null }
 export interface PedidoTela {
@@ -373,6 +379,8 @@ export interface PedidoTela {
   podeEnviar: boolean;
   /** Compras › gerenciar: desfazer o vínculo de uma NF */
   podeDesvincular: boolean;
+  /** Compra já lançada sem nota: aceita uma nota do fornecedor, que só documenta */
+  podeVincularNaLancada?: boolean;
   /** Decisão D20: quem edita o pedido, com ele em aberto e sem NF vinculada */
   podeConcluirSemNf?: boolean;
   /** CE-03: quem edita, com o pedido encerrado; `naoReabrir` diz por que não */

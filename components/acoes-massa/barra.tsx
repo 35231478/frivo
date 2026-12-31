@@ -237,14 +237,14 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
                 <p className="font-semibold tabular-nums whitespace-nowrap" data-contagem>{fmt(n)} {n === 1 ? "selecionado" : "selecionados"}</p>
                 {sel.todosDoFiltro ? (
                   <p className="text-[11px] text-ink-muted">
-                    {sel.total > MAX_SELECAO ? `Os primeiros ${fmt(MAX_SELECAO)} dos ${fmt(sel.total)} do filtro (máximo por vez)` : `Todos os ${fmt(sel.total)} que batem no filtro`}
+                    {sel.total > MAX_SELECAO ? `Os primeiros ${fmt(MAX_SELECAO)} dos ${fmt(sel.total)} do filtro (máximo por vez)` : `Todos os ${fmt(sel.total)} do filtro`}
                   </p>
                 ) : faltam > 0 ? (
                   <button type="button" onClick={sel.selecionarFiltro} disabled={sel.carregandoFiltro} data-acao="selecionar-filtro"
                     className="text-[11px] text-acento hover:text-acento-hover underline underline-offset-2 disabled:opacity-60 text-left">
                     {sel.carregandoFiltro ? "Selecionando…" : sel.total > MAX_SELECAO
                       ? `Selecionar os primeiros ${fmt(MAX_SELECAO)} dos ${fmt(sel.total)} do filtro`
-                      : `Selecionar todos os ${fmt(sel.total)} que batem no filtro`}
+                      : `Selecionar todos os ${fmt(sel.total)} do filtro`}
                   </button>
                 ) : null}
                 {(sel.erroFiltro || erro) && <p className="text-[11px] text-atrasado">{sel.erroFiltro || erro}</p>}
@@ -390,7 +390,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: 
               {quadroPrevia && <div className="rounded-lg border border-surface-border bg-surface-page px-3 py-2 text-sm text-ink" data-previa-massa>{quadroPrevia}</div>}
               {def.formulario === "fiscal-servico" && <FormAplicarFiscalMassa valor={form} onChange={setForm} />}
               {def.formulario === "categoria-produto" && <FormDefinirCategoriaMassa valor={formCategoria} onChange={setFormCategoria} />}
-              {sel.todosDoFiltro && !avulso && <p className="text-xs text-ink-muted">Inclui registros de outras páginas (todos os que batem no filtro atual).</p>}
+              {sel.todosDoFiltro && !avulso && <p className="text-xs text-ink-muted">Inclui registros de outras páginas (todos os do filtro atual).</p>}
               {def.comMotivo && (
                 <label className="block text-sm font-semibold text-ink space-y-1.5">
                   <span>Motivo <span className="font-normal text-ink-muted">{def.motivoObrigatorio ? "(obrigatório, fica registrado)" : "(opcional, vai para o histórico)"}</span></span>
