@@ -108,7 +108,7 @@ describe("toque de 44 px só no escritório", () => {
     expect(bloco).toContain("@media (max-width: 1023.98px)");
     const seletores = bloco.split("\n").map((l) => l.trim()).filter((l) => /^[:[.]/.test(l));
     expect(seletores.length).toBeGreaterThan(5);
-    for (const s of seletores) expect(s, s).toMatch(/^(:root:has\(\[data-escritorio\]\)|:is\(\[data-menu-celular\], \[data-menu-lateral\]\))/);
+    for (const s of seletores) expect(s, s).toMatch(/^(:where\(\[data-escritorio\], \[data-escritorio\] ~ \*\)|:is\(\[data-escritorio\]\[data-escritorio\], \[data-escritorio\]\[data-escritorio\] ~ \*\)|:is\(\[data-menu-celular\], \[data-menu-lateral\]\))/);
   });
   it("tablet deitado (toque sem mouse, de 1024 para cima): as mesmas regras, e nenhuma vale com mouse", () => {
     const medias = [...bloco.matchAll(/@media ([^{]+) \{/g)].map((m) => m[1]);
