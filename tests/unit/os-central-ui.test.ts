@@ -60,12 +60,12 @@ afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGloba
 const rolagens: string[] = [];
 beforeEach(() => { rolagens.length = 0; (HTMLElement.prototype as any).scrollIntoView = function () { rolagens.push(this.getAttribute("data-painel-atividades") !== null ? "painel" : "outro"); }; });
 
-async function montar(os: any, abaInicial?: string, permissoes: Permissoes = permissoesTotais()) {
+async function montar(os: any, abaInicial?: string, permissoes: Permissoes = permissoesTotais(), agendarInicial = false) {
   const [{ OsDetalhe }, { PermissoesProvider }] = await Promise.all([import("@/components/os/os-detalhe"), import("@/components/providers/permissoes-provider")]);
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(OsDetalhe, { os, abaInicial }) })); });
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(OsDetalhe, { os, abaInicial, agendarInicial }) })); });
   await esperar();
 }
 const esperarTique = () => act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); });
@@ -753,6 +753,21 @@ describe("Editar atividade em página e Arquivar (igual ao Field, parte 2)", () 
     expect(nav.refresh).toHaveBeenCalled();
     expect($("[data-editar-atividade-pagina]")).toBeNull();
     expect($("[data-abas-os]")).toBeTruthy();
+  });
+
+  it("Agendar visita do orçamento aprovado (?agendar=1): a visita sem data abre no próximo horário, e salvar grava só a data", async () => {
+    const os = () => fixture({ status: "ABERTA", atividades: [atividade("a1", { titulo: "Instalação de split" })] });
+    await montar(os(), undefined, permissoesTotais(), true);
+    expect($("[data-editar-atividade-pagina]"), caixa.innerHTML.slice(0, 300)).toBeTruthy();
+    // Sem a pessoa mudar nada, sair não pergunta; salvar leva a data sugerida (12h em Brasília: 13h)
+    await clicar($("[data-salvar-atividade]"));
+    const put = chamadas.find((c) => c.metodo === "PUT" && c.url.includes("/atividades/a1"))!;
+    expect(put.corpo).toMatchObject({ dataAgendada: "2026-10-30T16:00:00.000Z" });
+    expect(put.corpo).not.toHaveProperty("titulo");
+    // A visita que já tem data não abre a edição
+    act(() => root.unmount()); caixa.remove();
+    await montar(fixture({ status: "ABERTA", atividades: [atividade("a1", { dataAgendada: "2026-11-05T12:00:00.000Z" })] }), undefined, permissoesTotais(), true);
+    expect($("[data-editar-atividade-pagina]")).toBeNull();
   });
 
   it("‹ Geral volta sem salvar", async () => {

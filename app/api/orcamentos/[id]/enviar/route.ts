@@ -74,7 +74,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const whatsappUrl = telefone ? whatsappLink(telefone, msgWhats) : null;
   // Sem para onde mandar, nada sai: o orçamento não passa a Enviado e a tela pede o e-mail ou o celular ali mesmo
   const configAtiva = canal === "EMAIL" && await emailConfigAtiva(empresaId);
-  if (canal === "EMAIL" && !mailtoUrl && !(configAtiva && await orcamentoTemEmail(id)))
+  if (canal === "EMAIL" && !mailtoUrl && !(configAtiva && await orcamentoTemEmail(empresaId, id)))
     return NextResponse.json({ erro: "Cliente sem e-mail. Preencha o e-mail no cadastro para enviar o orçamento.", falta: "EMAIL" }, { status: 400 });
   if (canal === "WHATSAPP" && !whatsappUrl)
     return NextResponse.json({ erro: "Cliente sem celular. Preencha o celular no cadastro para enviar o orçamento.", falta: "WHATSAPP" }, { status: 400 });

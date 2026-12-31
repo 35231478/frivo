@@ -128,6 +128,19 @@ describe.skipIf(!process.env.PG_TESTE_URL)("Materiais pela quantidade do serviç
     expect((await prisma.osMaterial.findMany({ where: { ordemServicoId: os.id }, orderBy: { ordem: "asc" } })).map((m: any) => Number(m.quantidadePorUnidade))).toEqual([1, 0.2, 0.5]);
   });
 
+  it("serviço importado da biblioteca de climatização: a linha adicional por metro leva o material de cada metro", async () => {
+    const { importarDaBiblioteca } = await import("@/lib/climatizacao/importar-server");
+    const { SERVICOS } = await import("@/lib/climatizacao/biblioteca");
+    const porMetro = SERVICOS.find((s) => s.id.startsWith("linha-adicional-"))!;
+    await importarDaBiblioteca({ empresaId: "e1", usuarioId: "uAdmin" }, { servicos: [porMetro.id], produtos: [] });
+    const servico = await prisma.servico.findFirst({ where: { empresaId: "e1", nome: porMetro.nome }, include: { materiais: { orderBy: { ordem: "asc" } } } });
+    expect([servico.unidade, servico.materiais.length]).toEqual(["m", porMetro.materiais.length]);
+    const { materiais } = (await chamarRota("orcamentos/materiais-padrao", "GET", undefined, {}, `?servicoId=${servico.id}&clienteId=c1`)).json;
+    const o = await chamarRota("orcamentos", "POST", { clienteId: "c1", servicos: [{ catalogoId: servico.id, descricao: servico.nome, quantidade: 5, valorUnitario: 60, materiais }], produtos: [] });
+    expect(o.status, JSON.stringify(o.json)).toBe(201);
+    expect(await doOrcamento(o.json.id)).toEqual(servico.materiais.map((m: any) => [m.produtoId, Number(m.quantidade) * 5, Number(m.quantidade) * 5]));
+  });
+
   it("kit com metros: 2 instalações de 5 m usam 10 m; editar a descrição da linha não perde os metros a mais", async () => {
     const d = (await chamarRota("orcamentos/materiais-padrao", "GET", undefined, {}, "?servicoId=sInst&clienteId=c1")).json;
     const o = await chamarRota("orcamentos", "POST", { clienteId: "c1", servicos: [{ catalogoId: "sInst", descricao: "Instalação", quantidade: 2, valorUnitario: 800, metrosLinha: 5, ...d.metros, materiais: d.materiais }], produtos: [] });
