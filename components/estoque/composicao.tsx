@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dica } from "@/components/ui/dica";
 import { PilulaComportamento } from "@/components/estoque/categoria-produto";
 import { comportamentoDoProduto, LABEL_COMPORTAMENTO } from "@/lib/estoque/categoria";
@@ -27,19 +27,22 @@ export function useCustosProdutos(ids: readonly string[]) {
   const chave = useMemo(() => [...new Set(ids)].sort().join(","), [ids]);
   const [custos, setCustos] = useState<Map<string, number>>(new Map());
   const [negado, setNegado] = useState(false);
-  const [carregando, setCarregando] = useState(false);
+  // De quais produtos é o custo na tela: enquanto não for o da lista atual, está carregando (e não "sem custo")
+  const [carregada, setCarregada] = useState("");
+  const [erro, setErro] = useState(false);
+  const [versao, setVersao] = useState(0);
+  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
   useEffect(() => {
-    if (!permitido || !chave) { setCustos(new Map()); return; }
+    if (!permitido || !chave) { setCustos(new Map()); setCarregada(chave); return; }
     let vivo = true;
-    setCarregando(true);
     fetch(`/api/estoque/custos?ids=${encodeURIComponent(chave)}`, { cache: "no-store" })
-      .then((r) => { if (r.status === 403 && vivo) setNegado(true); return r.ok ? r.json() : null; })
-      .then((d) => { if (vivo && d?.custos) setCustos(new Map(Object.entries(d.custos as Record<string, number>).map(([k, v]) => [k, Number(v)]))); })
-      .catch(() => {})
-      .finally(() => { if (vivo) setCarregando(false); });
+      .then((r) => { if (r.status === 403 && vivo) setNegado(true); if (!r.ok && r.status !== 403) throw new Error(String(r.status)); return r.ok ? r.json() : null; })
+      .then((d) => { if (!vivo) return; setErro(false); if (d?.custos) setCustos(new Map(Object.entries(d.custos as Record<string, number>).map(([k, v]) => [k, Number(v)]))); })
+      .catch(() => { if (vivo) setErro(true); })
+      .finally(() => { if (vivo) setCarregada(chave); });
     return () => { vivo = false; };
-  }, [chave, permitido]);
-  return { custos: permitido && !negado ? custos : null, carregando };
+  }, [chave, permitido, versao]);
+  return { custos: permitido && !negado ? custos : null, carregando: permitido && carregada !== chave, erro, recarregar };
 }
 
 /** Pílula "Peça"/"Material" de um produto da composição (pelo Uso do cadastro; a exceção do serviço vence) */
@@ -69,7 +72,7 @@ export function ResumoCustoMateriais({ materiais, custos, carregando }: { materi
       <span className="flex items-center gap-1">
         <span className="text-ink-muted">Custo dos materiais inclusos:</span>{" "}
         <strong className="tabular-nums" data-custo-inclusos>{carregando && !custos.size ? "…" : formatarMoeda(r.inclusos)}</strong>
-        <Dica rotulo="Custo dos materiais inclusos" texto={`Soma do custo médio × quantidade dos materiais “${LABEL_COMPORTAMENTO.INCLUSO_NO_SERVICO}”: o que sai do bolso em cada serviço sem ser cobrado à parte. Serve para ter noção da margem; não altera o preço do serviço.`} />
+        <Dica rotulo="Custo dos materiais inclusos" texto={`Soma do custo × quantidade dos materiais “${LABEL_COMPORTAMENTO.INCLUSO_NO_SERVICO}”: o que sai do bolso em cada serviço sem ser cobrado à parte. Serve para ter noção da margem; não altera o preço do serviço.`} />
       </span>
       {aParte > 0 && (
         <span className="text-ink-muted">

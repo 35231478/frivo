@@ -12,27 +12,29 @@ import { CONFIG_PRECO_PADRAO, conferirConfigPreco, precoPeloCusto, type ConfigPr
 import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
- * FRIVO IA, FASE 3 (Entrega C): Configurações › Orçamentos e propostas › Preço pelo custo. A margem, os impostos e o
- * deslocamento que o "Elaborar com a IA" usa para sugerir o preço de cada linha pelo custo. Só aparece para quem
- * pode ver custo de compra; sem Configurações › gerenciar, só leitura.
+ * Configurações › Orçamentos e propostas › Formação de preço: a margem, os impostos, o custo da hora e o deslocamento que
+ * dão o preço sugerido no cadastro do serviço e nas linhas lidas dos documentos do orçamento. Só aparece para quem pode
+ * ver custo de compra; sem Configurações › gerenciar, só leitura.
  */
 
-const DICA = "Só sugere o preço das linhas lidas dos documentos, na aba Materiais e serviços do orçamento. O item digitado não muda. Preço = custo ÷ (1 − margem − impostos), com o custo médio do material e o custo-hora da equipe. Sem custo, o preço fica em branco; o preço entra como rascunho para conferir.";
+const DICA = "Base do preço sugerido no cadastro do serviço e nas linhas lidas dos documentos do orçamento. Preço = custo ÷ (1 − margem − impostos). Preço já cadastrado não muda.";
 
 const paraTexto = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
 const lerNumero = (s: string): number | null => (s.trim() ? numeroDigitado(s) ?? NaN : null);
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco; podeEditar: boolean }) {
+export function PrecoCustoConfig({ inicial, custoHoraDaEquipe = null, podeEditar }: { inicial: ConfigPreco; custoHoraDaEquipe?: number | null; podeEditar: boolean }) {
   const router = useRouter();
   const [margem, setMargem] = useState(paraTexto(inicial.margemPct));
   const [impostos, setImpostos] = useState(paraTexto(inicial.impostosPct));
   const [km, setKm] = useState(paraTexto(inicial.custoKm));
   const [visita, setVisita] = useState(paraTexto(inicial.custoVisita));
+  const [hora, setHora] = useState(paraTexto(inicial.custoHora));
+  const [kmVisita, setKmVisita] = useState(paraTexto(inicial.kmVisita));
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const cfg: ConfigPreco = { margemPct: lerNumero(margem) ?? 0, impostosPct: lerNumero(impostos) ?? 0, custoKm: lerNumero(km), custoVisita: lerNumero(visita) };
+  const cfg: ConfigPreco = { margemPct: lerNumero(margem) ?? 0, impostosPct: lerNumero(impostos) ?? 0, custoKm: lerNumero(km), custoVisita: lerNumero(visita), custoHora: lerNumero(hora), kmVisita: lerNumero(kmVisita) };
   const gravar = useGravarConfig("/api/configuracoes/preco-custo", cfg);
   const problema = conferirConfigPreco(cfg);
   const exemplo = problema ? null : precoPeloCusto(100, cfg);
@@ -44,7 +46,7 @@ export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco
       const r = await gravar(cfg);
       const d = await r.json().catch(() => null);
       if (!r.ok) { setMsg(typeof d?.erro === "string" ? d.erro : "Não foi possível salvar. Tente de novo."); return; }
-      toast("Preço pelo custo salvo.");
+      toast("Formação de preço salva.");
       router.refresh();
     } catch {
       setMsg("Sem conexão. Tente de novo.");
@@ -52,15 +54,21 @@ export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco
   }
 
   return (
-    <div className="bg-white rounded-card border border-surface-border p-6 space-y-6 mt-6" data-preco-custo-config>
+    <div className="bg-white rounded-card border border-surface-border p-6 space-y-6 mt-6" id="formacao-de-preco" data-preco-custo-config>
       <fieldset disabled={!podeEditar} className="space-y-6 disabled:opacity-90">
-        <FormSection title="Preço pelo custo" dica={DICA}>
+        <FormSection title="Formação de preço" dica={DICA}>
           <FormGrid cols={2}>
             <FormField label="Margem padrão (%)" dica="A parte do preço que fica como margem, depois do custo e dos impostos.">
               <Input inputMode="decimal" value={margem} onChange={(e) => setMargem(e.target.value)} placeholder="0" data-margem-padrao />
             </FormField>
             <FormField label="Impostos sobre a venda (%)" dica="Os impostos que saem do preço de venda (por exemplo Simples Nacional ou ISS).">
               <Input inputMode="decimal" value={impostos} onChange={(e) => setImpostos(e.target.value)} placeholder="0" data-impostos-venda />
+            </FormField>
+            <FormField label="Custo da hora por pessoa (R$)" dica="Salário, encargos e benefícios de uma pessoa, divididos pelas horas trabalhadas no mês. Em branco, vale a média do Custo de pessoal.">
+              <Input inputMode="decimal" value={hora} onChange={(e) => setHora(e.target.value)} placeholder={custoHoraDaEquipe != null ? `${brl(custoHoraDaEquipe)} (Custo de pessoal)` : "Sem custo da hora"} data-custo-hora />
+            </FormField>
+            <FormField label="Km por visita (ida e volta)" dica="A distância média de um atendimento. Com o custo por km, dá o deslocamento de cada visita.">
+              <Input inputMode="decimal" value={kmVisita} onChange={(e) => setKmVisita(e.target.value)} placeholder="Sem km por visita" data-km-visita />
             </FormField>
             <FormField label="Custo por km (R$)" dica="Combustível e desgaste do veículo por km rodado, ida e volta.">
               <Input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} placeholder="Sem custo por km" data-custo-km />
@@ -79,9 +87,9 @@ export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco
         <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-surface-linha">
           <VoltarAoPadrao aplicar={() => {
             const d = CONFIG_PRECO_PADRAO;
-            setMargem(paraTexto(d.margemPct)); setImpostos(paraTexto(d.impostosPct)); setKm(paraTexto(d.custoKm)); setVisita(paraTexto(d.custoVisita)); setMsg(null);
+            setMargem(paraTexto(d.margemPct)); setImpostos(paraTexto(d.impostosPct)); setKm(paraTexto(d.custoKm)); setVisita(paraTexto(d.custoVisita)); setHora(paraTexto(d.custoHora)); setKmVisita(paraTexto(d.kmVisita)); setMsg(null);
           }} />
-          <Button onClick={salvar} loading={salvando} disabled={!!problema} data-salvar-preco-custo>Salvar preço pelo custo</Button>
+          <Button onClick={salvar} loading={salvando} disabled={!!problema} data-salvar-preco-custo>Salvar formação de preço</Button>
         </div>
       )}
     </div>

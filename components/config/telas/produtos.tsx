@@ -11,6 +11,7 @@ import { SituacaoKit } from "@/components/produtos/situacao-kit";
 import { VariacoesDoProdutoSecao } from "@/components/produtos/variacoes-produto";
 import { EstoqueDoProdutoSecao, QuantidadesDoProduto } from "@/components/produtos/estoque-produto";
 import { FormatoDoProduto, formatoDoForm, InformacoesDoProdutoSecao } from "@/components/produtos/formato-produto";
+import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
@@ -34,7 +35,7 @@ const NOME_DO_KIT = { singular: "kit de produtos", plural: "kits de produtos" };
 /** O que cada formato não tem: o kit não tem estoque, uso nem variação próprios; só o kit tem itens */
 function esconder(parte: { secao?: string; campo?: string }, valores: Record<string, string>, item: Record<string, unknown> | null) {
   const formato = formatoDoForm(valores, item);
-  if (formato === "KIT") return parte.secao === SECAO_ESTOQUE || parte.secao === GRUPO_VARIACOES || parte.secao === GRUPO_CONVERSAO || parte.campo === "uso";
+  if (formato === "KIT") return parte.secao === SECAO_ESTOQUE || parte.secao === GRUPO_VARIACOES || parte.secao === GRUPO_CONVERSAO || parte.campo === "uso" || parte.campo === "custoInformado";
   if (parte.secao === GRUPO_ITENS_KIT) return true;
   return parte.secao === GRUPO_VARIACOES && !item && formato !== "COM_VARIACAO";
 }
@@ -53,6 +54,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao((v) => v + 1);
   const biblioteca = useBibliotecaClimatizacao("produtos", recarregar);
+  const veCusto = podeVerCustoDeCompra(pode);
   const veSaldo = temEstoque && pode("estoque", "visualizar");
   return (
     <div data-tela-cadastro-lista>
@@ -65,7 +67,9 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
           { id: "reajustes", rotulo: "Reajustes de preço", icone: History, onClick: () => setReajustesAbertos(true), dados: { "data-abrir-reajustes": "" } },
         ] : undefined}
         filtroFixo={soKits ? SO_KITS : undefined}
-        grupos={GRUPOS} outrosNovos={NOVO_KIT} opcoesDoNovo={soKits ? undefined : () => [biblioteca.noNovo]} acaoNoVazio={biblioteca.noVazio} esconder={esconder} recarregarQuando={versao}
+        grupos={GRUPOS} outrosNovos={NOVO_KIT} opcoesDoNovo={soKits ? undefined : () => [biblioteca.noNovo]} acaoNoVazio={biblioteca.noVazio}
+        // O custo informado só aparece para quem pode ver custo (o servidor também não manda)
+        esconder={(parte, valores, item) => (parte.campo === "custoInformado" && !veCusto) || esconder(parte, valores, item)} recarregarQuando={versao}
         valoresDoNovo={(p) => (p.kit ? valoresDoKit(p.kit as KitGravado) : { formato: "SIMPLES" })}
         celula={(col, p) => {
           if (col === "codigo") return <span className={cn(PLANILHA.codigo, "text-ink-muted")} data-codigo>{codigoDoProduto(p as { sku?: string | null; codigo?: number | null }) ?? "—"}</span>;

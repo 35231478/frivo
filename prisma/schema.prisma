@@ -3196,6 +3196,8 @@ model Servico {
   /// SQL: prisma/sql/2027-07-25_biblioteca_climatizacao.sql
   horasPrevistas      Decimal? @map("horas_previstas") @db.Decimal(6, 2)
   equipePessoas       Int?     @map("equipe_pessoas")
+  /// Visitas para uma unidade do serviço, na formação de preço. Vazio = 1; zero = deslocamento fora do preço
+  visitasPrevistas    Decimal? @map("visitas_previstas") @db.Decimal(6, 2)
   /// Importado da biblioteca de climatização ("corretiva-dreno@1", item e versão). Só informa: mudar a biblioteca não muda o serviço
   origemBiblioteca    String?  @map("origem_biblioteca")
 
@@ -3248,6 +3250,8 @@ model Produto {
   /// Margem alvo % SOBRE A VENDA quando o preço foi definido por margem (preço = custo ÷ (1 − margem)).
   /// Nula = preço fixo. O preço nunca muda sozinho quando o custo muda (só há aviso).
   margemVenda        Decimal?   @map("margem_venda") @db.Decimal(5, 2)
+  /// Custo por unidade digitado no cadastro. Só vale para formar preço, sem custo médio do estoque e sem nota de compra
+  custoInformado     Decimal?   @map("custo_informado") @db.Decimal(12, 4)
   estoqueMinimo      Int?       @map("estoque_minimo")
   /// Lote 8: garantia do FABRICANTE da peça, em meses contados da conclusão da OS em que foi usada. Vazio = sem garantia
   garantiaFabricanteMeses Int? @map("garantia_fabricante_meses")
@@ -5943,6 +5947,10 @@ model OrcamentoPrecoCusto {
   custoKm       Decimal? @map("custo_km") @db.Decimal(10, 2)
   /// Custo fixo por visita (R$)
   custoVisita   Decimal? @map("custo_visita") @db.Decimal(10, 2)
+  /// Custo de uma hora de uma pessoa da equipe (R$), digitado; vazio = o médio do Custo de pessoal
+  custoHora     Decimal? @map("custo_hora") @db.Decimal(10, 2)
+  /// Km médio de uma visita, ida e volta (formação de preço do serviço)
+  kmVisita      Decimal? @map("km_visita") @db.Decimal(8, 2)
   atualizadoEm  DateTime @default(now()) @updatedAt @map("atualizado_em")
   atualizadoPor String?  @map("atualizado_por")
 

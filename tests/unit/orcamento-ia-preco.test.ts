@@ -14,7 +14,7 @@ import {
 } from "@/lib/ia/orcamento/preco";
 import { SCHEMA_ITENS, conferirItens, linhasDosDocumentos, type LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
 
-const CFG = { margemPct: 30, impostosPct: 10, custoKm: 1.5, custoVisita: 40 };
+const CFG = { margemPct: 30, impostosPct: 10, custoKm: 1.5, custoVisita: 40, custoHora: null, kmVisita: null };
 const ins = (o: Partial<InsumosDeCusto> = {}): InsumosDeCusto => ({
   config: CFG, custosMedios: new Map([["pMedio", 100]]), custosDeNota: new Map([["pNota", 60], ["pMedio", 999]]), custoHora: 50, ...o,
 });
@@ -40,6 +40,8 @@ describe("a fórmula do preço pelo custo", () => {
     expect(conferirConfigPreco({ ...CFG, margemPct: 60, impostosPct: 40 })).toBe(MSG_SOMA_ALTA);
     expect(conferirConfigPreco({ ...CFG, custoKm: Number.NaN })).toMatch(/km/);
     expect(conferirConfigPreco({ ...CFG, custoVisita: -1 })).toMatch(/visita/);
+    expect(conferirConfigPreco({ ...CFG, custoHora: 0 })).toMatch(/hora/);
+    expect(conferirConfigPreco({ ...CFG, kmVisita: -1 })).toMatch(/Km/);
   });
   it("o custo-hora médio é a média de quem tem custo", () => {
     expect(custoHoraMedio([40, 60, 0])).toBe(50);
@@ -55,6 +57,12 @@ describe("de onde sai o custo de cada linha", () => {
   });
   it("material sem entrada no estoque: a última nota de compra", () => {
     expect(precoDaLinha({ tipo: "MATERIAL", cadastroId: "pNota", quantidade: 1, horas: null, km: null }, ins())).toMatchObject({ custoUnit: 60, fonte: "NOTA", preco: 100 });
+  });
+  it("material sem compra: o custo informado no cadastro, só depois do estoque e da nota", () => {
+    const informados = new Map([["pMedio", 1], ["pNota", 1], ["pNovo", 30]]);
+    const r = (id: string) => precoDaLinha({ tipo: "MATERIAL", cadastroId: id, quantidade: 1, horas: null, km: null }, ins({ custosInformados: informados }));
+    expect(r("pNovo")).toEqual({ custoUnit: 30, fonte: "INFORMADO", preco: 50, falta: null });
+    expect([r("pMedio").fonte, r("pNota").fonte]).toEqual(["ESTOQUE", "NOTA"]);
   });
   it("material sem estoque nem nota, ou fora do cadastro: sem custo e sem preço", () => {
     expect(precoDaLinha({ tipo: "MATERIAL", cadastroId: "pNada", quantidade: 1, horas: null, km: null }, ins())).toEqual({ custoUnit: null, fonte: null, preco: null, falta: "SEM_COMPRA" });
@@ -77,7 +85,7 @@ describe("de onde sai o custo de cada linha", () => {
     expect(precoDaLinha({ tipo: "DESLOCAMENTO", cadastroId: null, quantidade: 2, horas: null, km: null }, ins())).toMatchObject({ custoUnit: 40 });
   });
   it("deslocamento sem a configuração (ou só o km configurado e sem km): em branco", () => {
-    const semCfg = ins({ config: { ...CFG, custoKm: null, custoVisita: null } });
+    const semCfg = ins({ config: { ...CFG, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null } });
     expect(precoDaLinha({ tipo: "DESLOCAMENTO", cadastroId: null, quantidade: 1, horas: null, km: 50 }, semCfg).falta).toBe("SEM_CUSTO_DESLOCAMENTO");
     const soKm = ins({ config: { ...CFG, custoVisita: null } });
     expect(precoDaLinha({ tipo: "DESLOCAMENTO", cadastroId: null, quantidade: 1, horas: null, km: null }, soKm).falta).toBe("SEM_KM");
