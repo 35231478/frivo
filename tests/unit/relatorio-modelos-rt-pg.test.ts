@@ -74,7 +74,13 @@ describe.skipIf(!URL_PG)("Modelo que exige responsável técnico (PostgreSQL rea
   it("sem responsável técnico definido, a OS diz o que falta; definido, só ele assina", async () => {
     expect((await aba()).revisaoRt).toMatchObject({ situacao: "PENDENTE", assinar: false, texto: expect.stringContaining("Defina o da empresa") });
     await prisma.empresa.update({ where: { id: "e1" }, data: { responsavelTecnicoId: "trt" } });
-    expect((await aba()).revisaoRt).toMatchObject({ assinar: false, texto: expect.stringContaining("Beatriz Lemos") });
+    expect((await aba()).revisaoRt).toMatchObject({ assinar: false, texto: "Aguarda a revisão e a assinatura de Beatriz Lemos, responsável técnico." });
+    // Sem ter como assinar (colaborador inativo ou sem usuário ativo), a OS diz o que conferir
+    for (const [tabela, id] of [["tecnico", "trt"], ["usuario", "urt"]]) {
+      await prisma[tabela].update({ where: { id }, data: { ativo: false } });
+      expect((await aba()).revisaoRt.texto).toContain("sem usuário ativo para assinar");
+      await prisma[tabela].update({ where: { id }, data: { ativo: true } });
+    }
     expect(await assinar(await marca())).toEqual({ status: 403, json: { erro: MSG_SO_O_RT } });
     entrar("rt");
     expect((await aba()).revisaoRt.assinar).toBe(true);

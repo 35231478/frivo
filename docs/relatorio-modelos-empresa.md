@@ -32,6 +32,7 @@ O modelo com "Exige responsável técnico" só sai para o cliente revisado e ass
 |---|---|---|
 | Quem assina | O responsável técnico do plano PMOC da OS; sem ele, o do contrato; sem ele, o principal da empresa | `lib/relatorio-os/revisao-rt-server.ts › responsavelDaOs` |
 | Onde assina | Relatório da OS, botão "Assinar relatório", com o usuário dele e a OS concluída | `components/relatorio/revisao-rt.tsx` |
+| Responsável inativo ou sem usuário | A OS avisa e pede para conferir o cadastro do colaborador | `textoDaPendencia` |
 | Assinatura usada | A do cadastro do colaborador, guardada no relatório com o nome, o registro e a hora | colunas `rt_*` |
 | Antes da assinatura | Link, PDF, impressão, aceite, portal e envio mostram "Relatório em revisão" ou recusam | `aguardaRt` |
 | Envio automático | Espera a assinatura e sai depois dela, no horário de mensagens | `api/ordens/[id]/relatorio-rt` |

@@ -44,7 +44,7 @@ export async function marcaDoConteudo(osId: string, empresaId: string): Promise<
   return createHash("sha256").update(JSON.stringify([os, atividades])).digest("hex");
 }
 
-const RT = { select: { id: true, nome: true, crea: true } } as const;
+const RT = { select: { id: true, nome: true, crea: true, ativo: true, email: true } } as const;
 /** Quem responde pelo serviço da OS: o do plano PMOC, o do contrato ou o principal da empresa */
 async function responsavelDaOs(osId: string, empresaId: string) {
   const os = await prisma.ordemServico.findFirst({
@@ -58,6 +58,13 @@ async function responsavelDaOs(osId: string, empresaId: string) {
   if (!os) return null;
   const plano = os.pmocExecucoes[0]?.pmoc, vinculo = [plano, os.contrato].find((v) => v?.responsavelTecnico);
   return { concluida: os.status === "CONCLUIDA", rt: vinculo?.responsavelTecnico ?? os.empresa.responsavelTecnico, art: vinculo?.artNumero?.trim() || null };
+}
+
+/** O responsável técnico assina com o usuário dele, ligado pelo e-mail do cadastro (lib/tecnico/sessao) */
+async function semAcesso(rt: { ativo: boolean; email: string | null }, empresaId: string): Promise<boolean> {
+  const email = rt.email?.trim();
+  if (!rt.ativo || !email) return true;
+  return !(await prisma.usuario.findFirst({ where: { empresaId, ativo: true, email: { equals: email, mode: "insensitive" } }, select: { id: true } }));
 }
 
 const doRelatorio = (osId: string, empresaId: string) => prisma.relatorioOs.findFirst({
@@ -74,7 +81,7 @@ export async function revisaoRtDaOs(osId: string, empresaId: string): Promise<Re
   if (assinado && os.concluida && r.rtConteudo === (await marcaDoConteudo(osId, empresaId))) {
     return { situacao: "ASSINADO", assinatura: { nome: r.rtNome ?? "", registro: r.rtRegistro, art: os.art, em: r.rtRevisadoEm!, url: r.rtAssinatura! } };
   }
-  return { situacao: "PENDENTE", rt: os.rt && { id: os.rt.id, nome: os.rt.nome }, osConcluida: os.concluida, mudou: assinado };
+  return { situacao: "PENDENTE", rt: os.rt && { id: os.rt.id, nome: os.rt.nome, semAcesso: await semAcesso(os.rt, empresaId) }, osConcluida: os.concluida, mudou: assinado };
 }
 
 /** O relatório ainda não pode sair para o cliente */

@@ -8,8 +8,8 @@ export interface AssinaturaRt { nome: string; registro: string | null; art: stri
 
 export type RevisaoRt =
   | { situacao: "ASSINADO"; assinatura: AssinaturaRt }
-  /** `rt` null: a empresa não tem responsável técnico definido. `mudou`: já foi assinado, e o serviço mudou depois */
-  | { situacao: "PENDENTE"; rt: { id: string; nome: string } | null; osConcluida: boolean; mudou: boolean };
+  /** `rt` null: a empresa não tem responsável técnico definido. `semAcesso`: colaborador inativo ou sem usuário ativo. `mudou`: já foi assinado, e o serviço mudou depois */
+  | { situacao: "PENDENTE"; rt: { id: string; nome: string; semAcesso: boolean } | null; osConcluida: boolean; mudou: boolean };
 
 export const MSG_AGUARDA_RT = "O relatório aguarda a revisão e a assinatura do responsável técnico.";
 export const MSG_SO_O_RT = "Só o responsável técnico assina este relatório.";
@@ -25,6 +25,7 @@ export const textoDaRevisao = (r: RevisaoRt) => (r.situacao === "ASSINADO" ? tex
 /** O que falta, em uma frase, para a OS e para o relatório aberto pela empresa */
 export function textoDaPendencia(r: Extract<RevisaoRt, { situacao: "PENDENTE" }>): string {
   if (!r.rt) return "Este modelo exige responsável técnico. Defina o da empresa em Configurações.";
+  if (r.rt.semAcesso) return `${r.rt.nome}, responsável técnico, está sem usuário ativo para assinar. Confira o cadastro do colaborador.`;
   if (r.mudou) return `O serviço mudou depois da assinatura. Aguarda nova revisão de ${r.rt.nome}, responsável técnico.`;
   if (!r.osConcluida) return `Depois da conclusão da OS, ${r.rt.nome}, responsável técnico, revisa e assina o relatório.`;
   return `Aguarda a revisão e a assinatura de ${r.rt.nome}, responsável técnico.`;

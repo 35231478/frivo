@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Clock } from "lucide-react";
-import { confirmar, toast } from "@/components/ui/avisos";
+import { Avisos, confirmar, toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -32,7 +32,9 @@ export function FaixaRevisaoRt({ osId, texto, assinado, marca }: { osId: string;
     <div data-revisao-rt={assinado ? "ASSINADO" : "PENDENTE"}
       className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2 text-sm font-medium ${assinado ? "bg-ok-claro text-ok-texto" : "bg-atencao-claro text-atencao-texto"}`}>
       <span className="flex min-w-0 flex-1 items-start gap-2"><Icone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {texto}</span>
-      {marca && <Button type="button" size="sm" className="print-hide shrink-0" onClick={() => void assinar()} loading={enviando} data-assinar-rt>Assinar relatório</Button>}
+      {marca && <Button type="button" size="sm" className="print-hide min-h-[44px] shrink-0 sm:min-h-0" onClick={() => void assinar()} loading={enviando} data-assinar-rt>Assinar relatório</Button>}
+      {/* A página de impressão fica fora do painel, que é quem mostra a pergunta e os avisos: sem isto o botão não faz nada */}
+      <div className="print-hide"><Avisos /></div>
     </div>
   );
 }
