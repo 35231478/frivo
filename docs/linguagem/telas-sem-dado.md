@@ -273,6 +273,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Várias telas · Documento da medição | `components/medicao/medicao-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Documento da proposta | `components/orcamento/proposta-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Documentos do contrato | `components/forms/contrato-documentos.tsx` | sim: “Nenhum documento anexado.” | sem pesquisa | página | página |
+| Equipes · passar contratos | `components/equipes/passar-contratos.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Várias telas · Histórico do contrato | `components/contratos/historico-contrato.tsx` | sim: “Nenhuma mudança de situação registrada.” | sem pesquisa | página | página |
 | Várias telas · Itens | `components/orcamento/itens-tabela.tsx` | sim: “Nenhum item adicionado.” | sem pesquisa | página | página |
 | Várias telas · Pedido | `components/pedido-cliente/gaveta-conferir.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
@@ -479,9 +480,6 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Desempenho · Revisão | `components/desempenho/revisao-client.tsx` | sim: “Desempenho não configurado nesta empresa.” | sim | sim | sim |
 | Documentação da equipe · Envio | `components/documentacao/detalhe-envio.tsx` | não se aplica: o envio sempre tem documento e evento | sem pesquisa | sim | sim |
 | Documentação da equipe | `app/(dashboard)/documentacao-equipe/page.tsx` | sim: “Nenhum envio feito.” | sim | página | página |
-| Documentos em lote | `app/(dashboard)/documentos-em-lote/page.tsx` | sim: “Nenhum envio feito.” | sim | página | página |
-| Documentos em lote · Envio | `app/(dashboard)/documentos-em-lote/[id]/page.tsx` | não se aplica: o envio sempre tem documento | sim | página | página |
-| Documentos em lote · Novo envio | `components/documentos-em-lote/novo-lote.tsx` | sim: “Nenhum modelo de documento cadastrado.” | sim | página | página |
 | Editar colaborador · Dados de pagamento | `components/colaborador/dados-pagamento.tsx` | não se aplica: a trilha só aparece depois da primeira mudança | sem pesquisa | página | sim |
 | Editar colaborador · Demitir | `components/colaborador/cabecalho-colaborador.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Editar colaborador e Novo colaborador · Documentos | `components/colaborador/documentos-colaborador.tsx` | sim: “Nenhum documento nesta ficha.” | sem pesquisa | página | página |
@@ -489,6 +487,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Editar colaborador e Novo colaborador · Gerar documento | `components/colaborador/gerar-documento.tsx` | sim: “Nenhum modelo de documento cadastrado.” | sem pesquisa | sim | sim |
 | Editar equipe · Formulário | `components/forms/equipe-form.tsx` | sim: “Nenhum veículo cadastrado.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Editar veículo e Novo veículo · histórico | `components/veiculos/historico-veiculo.tsx` | sim: “Nenhum uso registrado em … dias.” | sem pesquisa | página | sim |
+| Equipes · contratos | `components/equipes/gaveta-equipe.tsx` | sim: “Nenhum contrato nesta equipe.” | sim | sim | sim |
 | Equipes · equipes lista | `app/(dashboard)/equipes/equipes-lista-client.tsx` | sim: “equipe” | sim | página | página |
 | Folha do mês · Colaborador | `components/folha/pessoa-do-mes.tsx` | não se aplica: abre com a folha da pessoa, e sem adiantamento diz "Nenhum adiantamento" | sem pesquisa | página | sim |
 | Folha do mês · Gerar contas a pagar | `components/folha/previa-folha.tsx` | não se aplica: abre só com colaborador na folha | sem pesquisa | página | página |
@@ -558,6 +557,9 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 |---|---|---|---|---|---|
 | Busca global | `components/layout/busca-global.tsx` | não se aplica: não é lista | sim | página | sim |
 | Cliente · Portal · Histórico do acesso | `components/forms/portal-historico.tsx` | sim: “Nenhum registro.” | sem pesquisa | página | sim |
+| Documentos em lote · Envio | `app/(dashboard)/documentos-em-lote/[id]/page.tsx` | não se aplica: o envio sempre tem documento | sim | página | página |
+| Documentos em lote · Novo envio | `components/documentos-em-lote/novo-lote.tsx` | sim: “Nenhum modelo de documento cadastrado.” | sim | página | página |
+| Documentos em lote | `app/(dashboard)/documentos-em-lote/page.tsx` | sim: “Nenhum envio feito.” | sim | página | página |
 | Editar veículo e Novo veículo · Aviso de inativação | `components/ui/aviso-inativacao-status.tsx` | não se aplica: o aviso só aparece com vínculo | sem pesquisa | página | não se aplica: o servidor confere de novo ao salvar |
 | Editar veículo e Novo veículo · Formulário | `components/forms/veiculo-form.tsx` | sim: “Nenhum documento adicionado.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Histórico | `components/historico/historico-view.tsx` | a mesma do período | sim | página | página |
