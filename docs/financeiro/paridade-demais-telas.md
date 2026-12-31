@@ -298,16 +298,29 @@ regra é uma só: a ação faz a mesma coisa, com as mesmas travas e o mesmo reg
 | Estornar | Na linha e no detalhe, com motivo. No lote, só confirma | O lote do Extrato exigia motivo |
 | Duplicar | "Clonar lançamento" na linha e no detalhe, na receita e na despesa | O detalhe da receita não tinha |
 | Anexar | O histórico guarda quem anexou e quem removeu | A despesa não guardava |
-| Recorrência | Editar e Cancelar perguntam o alcance: esta, as próximas ou todas | Nada |
+| Recorrência | Editar e Cancelar perguntam o alcance: só esta, ou esta e as próximas. Excluir pergunta também: esses dois ou todas (D-70) | O Excluir tirava só a ocorrência aberta, sem perguntar |
 
 A Competência tem só Editar e Excluir no menu da linha, como no Conta Azul. As outras ações ficam no detalhe.
 
 "Cancelar" continua em Contas a receber e a pagar: é do Frivo, deixa a conta na lista com a situação Cancelado e pode
 ser reaberta. O Excluir de Contas a pagar substitui a resposta 8 de `docs/contas-pagar/perguntas.md`.
 
-**D-70. Excluir uma ocorrência de lançamento recorrente.** Hoje sai só a ocorrência aberta, na receita e na despesa, e a
-repetição continua. Falta o print do Conta Azul (item 13 de `cliques-conta-azul.md`) para saber se ele pergunta o
-alcance. Recomendação: perguntar como no Cancelar: esta, as próximas ou todas. Nada mudou até a decisão.
+**D-70. Excluir uma ocorrência de lançamento recorrente (decidida em 30/12).** O Excluir pergunta o alcance, na receita e
+na despesa, nas cinco telas:
+
+| Alcance | O que sai | A repetição |
+|---|---|---|
+| Só esta | A ocorrência aberta | Continua. O mês excluído não nasce de novo |
+| Esta e as próximas em aberto | Ela e as seguintes, inclusive as canceladas | Na despesa, é encerrada |
+| Todas as ocorrências | As anteriores também | Na despesa, é encerrada |
+
+- Os dois primeiros têm o texto do Cancelar e do Editar de cada lista. "Todas" existe só no Excluir.
+- A que tem baixa, conciliação, nota, boleto em aberto ou mês fechado fica. A janela mostra o motivo antes de confirmar.
+- A escolhida precisa poder sair, como no Cancelar. Com baixa, o Excluir recusa e pede o estorno.
+- A receita que se repete nasce inteira: nenhuma rotina cria as próximas. Na despesa antiga, sem término, a rotina diária cria.
+- Na Conciliação, "Desfazer e excluir" faz a mesma pergunta depois do clique.
+- Em lote, na lista e na Competência, saem só as marcadas.
+- Repetição com ocorrência de folha: sem a permissão Folha, a janela não pergunta e exclui só a aberta.
 
 ## Perguntas para o Edione (respondidas em 11/12)
 

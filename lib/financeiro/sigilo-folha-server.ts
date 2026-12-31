@@ -82,6 +82,14 @@ export async function ehRepeticaoDeFolha(empresaId: string) {
     || (Array.isArray(r.rateio) && r.rateio.some((l) => categorias.has((l as { categoriaId?: string })?.categoriaId ?? "")));
 }
 
+/** 403 quando uma das ocorrências da repetição da conta (ou da despesa ligada à linha do banco) é de folha: o alcance não as mostra nem exclui */
+export async function recusaFolhaDaRepeticao(u: QuemPede, de: { contaId: string } | { extratoItemId: string }): Promise<NextResponse | null> {
+  if (!semFolhaPara(u)) return null;
+  const alvo = "contaId" in de ? { id: de.contaId } : { pagamentos: { some: { conciliacoes: { some: { extratoItemId: de.extratoItemId, desfeitaEm: null } } } } };
+  const contas = await prisma.contaPagar.findMany({ where: { empresaId: u.empresaId, recorrencia: { contas: { some: alvo } } }, select: { id: true } });
+  return recusaFolha(u, contas.map((c) => c.id));
+}
+
 export async function recusaRepeticaoDeFolha(u: QuemPede, id: string): Promise<NextResponse | null> {
   if (!semFolhaPara(u)) return null;
   const regra = await prisma.contaPagarRecorrencia.findFirst({ where: { id, empresaId: u.empresaId }, select: { tecnicoId: true, categoriaId: true, rateio: true } });

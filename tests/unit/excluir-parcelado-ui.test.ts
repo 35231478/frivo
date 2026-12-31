@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
-/** A janela de excluir o lançamento parcelado: a carga que falha, a parcela que impede e o motivo (a regra está em excluir-parcelado-pg) */
+/**
+ * A janela de excluir o lançamento: a carga que falha, a parcela que impede, o motivo e, no que se repete, o alcance
+ * (as regras estão em excluir-parcelado-pg e excluir-recorrente-pg)
+ */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -12,12 +15,12 @@ const previa = (impede: string | null) => ({ id: "l1", numero: "CR-1", descricao
 const resposta = (status: number, corpo: unknown) => ({ ok: status < 400, status, headers: new Headers(), json: async () => corpo });
 
 let root: Root; let caixa: HTMLDivElement;
-const $ = (s: string) => caixa.querySelector<HTMLElement>(s);
+const $ = <T extends Element = HTMLElement>(s: string) => caixa.querySelector<T>(s);
 const clicar = (el: Element | null | undefined) => { expect(el).toBeTruthy(); return act(async () => { (el as HTMLElement).click(); }); };
-async function abrir(fetchMock: ReturnType<typeof vi.fn>, onPronto = vi.fn()) {
+async function abrir(fetchMock: ReturnType<typeof vi.fn>, onPronto = vi.fn(), lado: "receber" | "pagar" = "receber") {
   (globalThis as any).fetch = fetchMock;
   caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
-  await act(async () => { root.render(createElement(ExcluirParcelado, { lado: "receber", contaId: "l1", inteiro: true, onPronto, onCancelar: vi.fn() })); });
+  await act(async () => { root.render(createElement(ExcluirParcelado, { lado, contaId: "l1", inteiro: true, onPronto, onCancelar: vi.fn() })); });
   return onPronto;
 }
 afterEach(() => { act(() => root.unmount()); caixa.remove(); });
@@ -46,5 +49,43 @@ describe("janela Excluir lançamento parcelado", () => {
     await clicar($("[data-confirmar-excluir]"));
     expect(deletes().map(([u, o]) => [u, JSON.parse(o.body).motivo])).toEqual([["/api/contas-receber/l1", "Lançado errado"]]);
     expect(pronto).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("janela Excluir do lançamento que se repete", () => {
+  const ocorrencia = (n: number, posicao: string, impede: string | null = null) => ({ ...parcela(n, impede), rotulo: `${n}/4`, posicao });
+  const repetida = (encerra: boolean) => ({ ...previa(null), parcelas: [], repeticao: { encerra, ocorrencias: [ocorrencia(1, "antes", "Já tem recebimento: estorne antes de excluir."), ocorrencia(2, "esta"), ocorrencia(3, "depois"), ocorrencia(4, "depois", "A conta tem nota.")] } });
+  const linhas = () => [...caixa.querySelectorAll("[data-ocorrencia-excluir]")].map((l) => [l.getAttribute("data-ocorrencia-excluir"), l.querySelector("[data-parcela-impede]")?.textContent ?? null]);
+  const opcoes = () => [...caixa.querySelectorAll("[data-alcance]")].map((i) => i.parentElement!.querySelector(".font-medium")!.textContent);
+  const escrever = () => act(async () => { const c = $("[data-motivo-exclusao]")!; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(c, "Contrato encerrado"); c.dispatchEvent(new Event("input", { bubbles: true })); });
+
+  it("pergunta com os textos do Cancelar e do Editar de cada lista, mais todas; começa em só esta", async () => {
+    await abrir(vi.fn().mockResolvedValue(resposta(200, repetida(false))));
+    expect(opcoes()).toEqual(["Só esta", "Esta e as próximas em aberto", "Todas as ocorrências"]);
+    expect([$<any>("[data-alcance=esta]")!.checked, linhas()]).toEqual([true, []]);
+    expect(caixa.textContent).not.toContain("Encerra a repetição");
+    act(() => root.unmount()); caixa.remove();
+    await abrir(vi.fn().mockResolvedValue(resposta(200, repetida(true))), vi.fn(), "pagar");
+    expect(opcoes()).toEqual(["Só esta ocorrência", "Esta e as próximas em aberto", "Todas as ocorrências"]);
+    expect(caixa.textContent).toContain("Encerra a repetição. 2 ocorrências saem, 1 fica.");
+  });
+  it("a lista mostra só as do alcance e, na que fica, o porquê; envia o alcance e diz quantas saíram", async () => {
+    const f = vi.fn().mockImplementation(async (_u: string, o?: RequestInit) => resposta(200, o?.method === "DELETE" ? { ok: true, excluidas: 2, ficaram: [{}, {}] } : repetida(false)));
+    const pronto = await abrir(f);
+    await clicar($("[data-alcance=proximas]"));
+    expect(linhas()).toEqual([["2/4", null], ["3/4", null], ["4/4", "Não sai: A conta tem nota."]]);
+    await clicar($("[data-alcance=todas]"));
+    expect(linhas().map((l) => l[0])).toEqual(["1/4", "2/4", "3/4", "4/4"]);
+    await escrever(); await clicar($("[data-confirmar-excluir]"));
+    const envio = f.mock.calls.find(([, o]) => o?.method === "DELETE")!;
+    expect(JSON.parse(envio[1].body)).toMatchObject({ motivo: "Contrato encerrado", alcance: "todas" });
+    expect(pronto).toHaveBeenCalledTimes(1);
+  });
+  it("o que não se repete não pergunta nem manda alcance", async () => {
+    const f = vi.fn().mockResolvedValue(resposta(200, { ...previa(null), parcelas: [], repeticao: null }));
+    await abrir(f);
+    expect($("[data-alcance-exclusao]")).toBeNull();
+    await escrever(); await clicar($("[data-confirmar-excluir]"));
+    expect(JSON.parse(f.mock.calls.find(([, o]) => o?.method === "DELETE")![1].body)).not.toHaveProperty("alcance");
   });
 });

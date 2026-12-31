@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { recusaFolha, recusaFolhaDaRepeticao } from "@/lib/financeiro/sigilo-folha-server";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
-import { lerMotivoExclusao } from "@/lib/financeiro/excluir-lancamento";
-import { excluirContaPagar, previaExcluirPagar } from "@/lib/financeiro/excluir-lancamento-server";
+import { lerAlcanceExclusao, lerMotivoExclusao } from "@/lib/financeiro/excluir-lancamento";
+import { excluirComAlcance, excluirContaPagar, previaExcluirPagar } from "@/lib/financeiro/excluir-lancamento-server";
 
 type Params = { params: Promise<{ id: string }> };
 /** `?lancamento=1`: o lançamento inteiro da conta (com as parcelas, se houver); sem ele, só a conta (que precisa estar cancelada) */
@@ -16,10 +16,17 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const folha = await recusaFolha(guard.session.user!, id);
   if (folha) return folha;
-  return comRecusaDaConta(async () => NextResponse.json(await previaExcluirPagar(guard.session.user!.empresaId, id, inteiro(req))));
+  return comRecusaDaConta(async () => {
+    const previa = await previaExcluirPagar(guard.session.user!.empresaId, id, inteiro(req));
+    if (previa.repeticao && (await recusaFolhaDaRepeticao(guard.session.user!, { contaId: id }))) previa.repeticao = null;
+    return NextResponse.json(previa);
+  });
 }
 
-/** Exclui (a mesma permissão de cancelar). O DELETE da conta é o Cancelar */
+/**
+ * Exclui (a mesma permissão de cancelar). O DELETE da conta é o Cancelar. `alcance` ("proximas" ou "todas"), na conta que
+ * se repete: as outras ocorrências saem junto e a regra é encerrada; a que tem baixa ou conciliação fica (`ficaram`)
+ */
 export async function DELETE(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
@@ -27,7 +34,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const folha = await recusaFolha(u, id);
   if (folha) return folha;
-  const lido = lerMotivoExclusao(await req.json().catch(() => null));
+  const corpo = await req.json().catch(() => null), lido = lerMotivoExclusao(corpo), { alcance, erro } = lerAlcanceExclusao(corpo);
   if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });
-  return comRecusaDaConta(async () => NextResponse.json({ ok: true, ...(await excluirContaPagar({ empresaId: u.empresaId, id, inteiro: inteiro(req), motivo: lido.motivo, usuarioId: u.id ?? null })) }));
+  if (erro !== undefined) return NextResponse.json({ erro, campo: "alcance" }, { status: 400 });
+  const daRepeticao = alcance === "esta" ? null : await recusaFolhaDaRepeticao(u, { contaId: id });
+  if (daRepeticao) return daRepeticao;
+  const p = { empresaId: u.empresaId, id, motivo: lido.motivo, usuarioId: u.id ?? null };
+  return comRecusaDaConta(async () => NextResponse.json({ ok: true, ...(alcance === "esta" ? await excluirContaPagar({ ...p, inteiro: inteiro(req) }) : await excluirComAlcance({ ...p, lado: "pagar", alcance })) }));
 }

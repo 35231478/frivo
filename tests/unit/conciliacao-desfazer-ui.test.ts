@@ -115,6 +115,27 @@ describe("janela Desfazer conciliação", () => {
     expect(onFechar).toHaveBeenCalledWith(true, "ESTORNAR");
   });
 
+  it("excluir o que se repete pergunta antes o alcance; Voltar retorna aos cartões; envia o alcance e diz quantas saíram", async () => {
+    const o = (n: number, posicao: "esta" | "depois", impede: string | null = null) => ({ id: `o${n}`, numero: `R-${n}`, rotulo: `${n}/3`, valor: 400, status: "A_RECEBER", vencimento: "2026-12-05", posicao, impede });
+    respostas["GET /api/financeiro/conciliacao/desfazer"].corpo = {
+      ...PREVIA, bloqueio: { ESTORNAR: null, EXCLUIR: null }, lancamentos: [lanc({ repeticao: { encerra: false, ocorrencias: [o(1, "esta"), o(2, "depois"), o(3, "depois", "Já tem recebimento: estorne antes de excluir.")] } })],
+    };
+    respostas["POST /api/financeiro/conciliacao/desfazer"].corpo = { ok: true, excluidos: 2, ficaram: [{ numero: "R-3", motivo: "x" }] };
+    const onFechar = await abrir();
+    await clicar(botao("EXCLUIR"));
+    expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
+    expect(caixa.querySelector("[data-cartoes-desfazer]")).toBeNull();
+    await clicar([...caixa.querySelectorAll("button")].find((b) => b.textContent === "Voltar")!);
+    expect(caixa.querySelector("[data-cartoes-desfazer]")).not.toBeNull();
+    await clicar(botao("EXCLUIR"));
+    await clicar(caixa.querySelector<HTMLElement>("[data-alcance=proximas]")!);
+    expect(caixa.querySelectorAll("[data-ocorrencia-excluir]")).toHaveLength(3);
+    await clicar(caixa.querySelector<HTMLElement>("[data-confirmar-alcance]")!);
+    expect(chamadas.at(-1)!.corpo).toEqual({ movimento: "r-rc3", modo: "EXCLUIR", alcance: "proximas" });
+    expect(avisos.toast).toHaveBeenCalledWith("Conciliação desfeita. 2 ocorrências excluídas. 1 ficou.");
+    expect(onFechar).toHaveBeenCalledWith(true, "EXCLUIR");
+  });
+
   it("a recusa do servidor aparece na janela, que fica aberta", async () => {
     respostas["POST /api/financeiro/conciliacao/desfazer"] = { status: 409, corpo: { erro: "Conta em perda: reverta a perda antes de estornar." } };
     const onFechar = await abrir();
