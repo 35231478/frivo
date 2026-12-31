@@ -22,10 +22,10 @@ const FECHAMENTO = {
   materiais: [{ chave: "p1", nome: "Tubo de cobre 1/4", unidade: "m", quantidade: 2, detalhe: "Entra na OS", valorUnitario: 45 }],
   valorBase: 550, vencimento: chaveHojeBR(10), contatos: [{ id: "k1", nome: "Marta Dias", destino: "marta@cliente.exemplo", marcado: true }],
 };
-let caixa: HTMLDivElement; let root: Root; let resposta: { status: number; corpo: unknown }; let fechamento: unknown;
+let caixa: HTMLDivElement; let root: Root; let resposta: { status: number; corpo: unknown }; let fechamento: unknown; let formularios: { status: number; corpo: unknown };
 const acoes: any[] = [];
 beforeEach(() => {
-  window.sessionStorage.clear(); acoes.length = 0; fechamento = FECHAMENTO;
+  window.sessionStorage.clear(); acoes.length = 0; fechamento = FECHAMENTO; formularios = { status: 200, corpo: { formularios: [] } };
   resposta = { status: 200, corpo: { feito: { texto: "OS-1284: 1 passo feito.", href: "/ordens/os1", passos: [{ passo: "concluir", situacao: "feito", texto: "OS concluída." }] } } };
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -34,6 +34,7 @@ beforeEach(() => {
     if (url.startsWith("/api/ia") && init.method === "POST") {
       return json({ resposta: "O cartão está abaixo para conferir.", ferramentas: [], listas: [], propostas: [{ tipo: "fechar_os", titulo: "Concluir a OS-1284", token: "selo.assinado", linhas: ["OS: OS-1284"], avisos: [], fechamento }] });
     }
+    if (url === "/api/ordens/os1/formularios") return json(formularios.corpo, formularios.status);
     return json([]);
   }));
 });
@@ -79,9 +80,52 @@ describe("Chat da Frivo IA: o cartão de fechar a OS", () => {
     expect(txt($("[data-valor-fatura]"))).toBe("R$ 662,50");
     await act(async () => { caixaDe("boleto").click(); });
     await clicar("[data-confirmar-proposta]");
-    expect(acoes).toEqual([{ token: "selo.assinado", fechamento: { passos: ["materiais", "concluir", "faturar", "relatorio"], materiais: [{ chave: "p1", quantidade: 2.5 }], vencimento: FECHAMENTO.vencimento, contatoIds: ["k1"] } }]);
+    expect(acoes).toEqual([{ token: "selo.assinado", fechamento: { passos: ["materiais", "concluir", "faturar", "relatorio"], materiais: [{ chave: "p1", quantidade: 2.5 }], vencimento: FECHAMENTO.vencimento, parcelas: 1, cobranca: null, contatoIds: ["k1"] } }]);
     expect($("[data-formulario-fechar]")).toBeNull();
     expect(txt($("[data-passo-feito=concluir]"))).toBe("Concluir a OSOS concluída.");
+  });
+
+  const COBRANCA = { dataCompetencia: chaveHojeBR(), categoriaId: "k1", formaPagamento: null, contaBancariaId: "b1" };
+  const escolher = (sel: string, v: string) => act(async () => { const s = $<HTMLSelectElement>(sel)!; s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); });
+
+  it("parcelamento e forma de pagamento escolhidos no cartão vão no Confirmar", async () => {
+    fechamento = { ...FECHAMENTO, cobranca: COBRANCA };
+    await abrir();
+    await escolher("[data-parcelamento]", "4");
+    await escolher("[data-forma-fechar]", "PIX");
+    expect(txt(passo("faturar"))).toContain("1º vencimento");
+    expect(txt($("[data-plano-fechar]"))).toContain("4 parcelas de R$ 160,00. Última em");
+    await clicar("[data-confirmar-proposta]");
+    expect(acoes[0].fechamento).toMatchObject({ parcelas: 4, cobranca: { ...COBRANCA, formaPagamento: "PIX" } });
+  });
+
+  it("sem categoria, o aviso fica no passo e nada é enviado", async () => {
+    fechamento = { ...FECHAMENTO, cobranca: { ...COBRANCA, categoriaId: "" } };
+    await abrir();
+    expect(txt(passo("faturar"))).toContain("Informe a categoria.");
+    await clicar("[data-confirmar-proposta]");
+    expect(acoes).toEqual([]);
+  });
+
+  it("as respostas do formulário abrem no cartão e não vão no Confirmar; sem carregar, o aviso leva à aba", async () => {
+    fechamento = { ...FECHAMENTO, os: { ...FECHAMENTO.os, id: "os1" } };
+    const pergunta = (id: string, texto: string, resposta: string | null, x = {}) => ({ id, texto, resposta, opcoes: null, observacao: null, fotos: [], alerta: false, arquivo: null, ...x });
+    const f = (chave: string, x = {}) => ({ chave, nome: "Atendimento", situacao: "EM_ANDAMENTO", arquivado: false, perguntas: [pergunta("a", "Dreno testado", "Sim"), pergunta("b", "Escondida", "x", { oculta: true }), pergunta("c", "Causa", null)], ...x });
+    formularios.corpo = { formularios: [f("fat:v1:f1"), f("fat:v1:f2", { arquivado: true })] };
+    await abrir(); await esperar();
+    expect(document.querySelectorAll("[data-formulario-da-os]")).toHaveLength(1);
+    expect(txt($("[data-formulario-da-os]"))).toBe("AtendimentoEm andamento · Respostas (2)");
+    await clicar("[data-formulario-da-os] button");
+    expect(txt($("[data-respostas-fechar]"))).toBe("1. Dreno testadoSim2. CausaSem resposta");
+    await clicar("[data-confirmar-proposta]");
+    expect(JSON.stringify(acoes)).not.toContain("Dreno");
+  });
+  it("formulário que não carrega não impede o cartão", async () => {
+    fechamento = { ...FECHAMENTO, os: { ...FECHAMENTO.os, id: "os1" } }; formularios = { status: 403, corpo: { erro: "x" } };
+    await abrir(); await esperar();
+    expect(txt($("[data-formularios-erro]"))).toBe("Os formulários não carregaram. Abrir formulários");
+    expect($("[data-abrir-formularios]")!.getAttribute("href")).toBe("/ordens/os1?aba=formularios");
+    expect($<HTMLButtonElement>("[data-confirmar-proposta]")!.disabled).toBe(false);
   });
 
   it("campo em branco num passo marcado: o aviso fica no passo e nada é enviado", async () => {

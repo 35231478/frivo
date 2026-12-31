@@ -50,7 +50,15 @@ export async function semearFecharOs(prisma: any, o: { chaveEmail: string }) {
     { id: "p-x", empresaId: "e2", codigo: 1, nome: "Tubo de cobre SIGILOSO", unidade: "m", saldo: 999, valorPadrao: 77777 },
   ] });
 
-  await prisma.contaBancaria.create({ data: { id: "b1", empresaId: "e1", nome: "Banco Inter", tipo: "CORRENTE", padrao: true } });
+  await prisma.contaBancaria.createMany({ data: [
+    { id: "b1", empresaId: "e1", nome: "Banco Inter", tipo: "CORRENTE", padrao: true }, { id: "b2", empresaId: "e1", nome: "Itaú", tipo: "CORRENTE" },
+    { id: "b-velha", empresaId: "e1", nome: "Conta encerrada", tipo: "CORRENTE", ativo: false }, { id: "b-x", empresaId: "e2", nome: "Conta SIGILOSO", tipo: "CORRENTE" },
+  ] });
+  await prisma.categoriaFinanceira.createMany({ data: [
+    { id: "k-serv", empresaId: "e1", nome: "Prestação de serviços", tipo: "RECEITA" }, { id: "k-pmoc", empresaId: "e1", nome: "Contratos de manutenção", tipo: "RECEITA" },
+    { id: "k-aluguel", empresaId: "e1", nome: "Aluguel", tipo: "DESPESA" }, { id: "k-x", empresaId: "e2", nome: "Receita SIGILOSO", tipo: "RECEITA" },
+  ] });
+  await prisma.categoriaPadrao.create({ data: { empresaId: "e1", operacao: "MEDICAO", categoriaId: "k-serv" } });
   await prisma.empresaFiscal.create({ data: {
     empresaId: "e1", regimeTributario: "SIMPLES_NACIONAL", ambiente: "HOMOLOGACAO", status: "ATIVO", emitenteCnpj: "12345678000190", emitenteAmbiente: "HOMOLOGACAO",
     codigoMunicipio: "5220454", municipioNome: "Senador Canedo", municipioUf: "GO", certificadoValidoAte: dia("2027-06-30"),

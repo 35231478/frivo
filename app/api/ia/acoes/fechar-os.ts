@@ -17,7 +17,11 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { marcarItensAoConcluirUltima } from "@/lib/execucao/itens-ao-concluir";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
-import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { classificacaoParaGravar, classificacaoSchema, type ClassificacaoDaFatura } from "@/lib/faturamento/classificacao-server";
+import { ErroMesFechado, exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { MAX_PARCELAS, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
+import { ErroRefEmpresa } from "@/lib/ref-empresa";
 import { lerProposta, type ConteudoProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import { podeCtx, type ContextoIA } from "@/lib/ia/base";
 import { MAX_CONTATOS_FECHAR, MAX_MATERIAIS_FECHAR, passoNaFrase, PASSOS_FECHAR, QUANTIDADE_MAX, resumoDosPassos, TITULO_PASSO, type EdicaoFechar, type PassoFechar, type ResultadoPasso } from "@/lib/ia/fechar-os";
@@ -41,10 +45,13 @@ import { POST as informarConsumo } from "@/app/api/ordens/[id]/consumo/route";
 import { POST as incluirItem } from "@/app/api/ordens/[id]/orcamento/route";
 
 const tresCasas = (v: number) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6;
-export const fechamentoSchema: z.ZodType<EdicaoFechar> = z.object({
+export const fechamentoSchema: z.ZodType<EdicaoFechar, z.ZodTypeDef, unknown> = z.object({
   passos: z.array(z.enum(PASSOS_FECHAR)).min(1).max(PASSOS_FECHAR.length),
   materiais: z.array(z.object({ chave: z.string().min(1).max(60), quantidade: z.number().positive().max(QUANTIDADE_MAX).refine(tresCasas) }).strict()).max(MAX_MATERIAIS_FECHAR),
   vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  // O cartão aberto antes destes campos não manda: à vista, com os padrões da empresa
+  parcelas: z.number().int().min(1).max(MAX_PARCELAS).default(1),
+  cobranca: classificacaoSchema.nullable().default(null),
   contatoIds: z.array(z.string().min(1).max(100)).max(MAX_CONTATOS_FECHAR),
 }).strict();
 
@@ -113,6 +120,18 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
   // A permissão e o nível de cada passo, conferidos antes de o primeiro gravar
   const bloqueado = await passoBloqueado(d, e.passos, ctx);
   if (bloqueado) return recusa(bloqueado, 403);
+  // Os dados da conta também: recusa daqui não deixa a OS concluída pela metade
+  if (e.cobranca) {
+    if (!e.passos.includes("faturar")) return recusa("Marque o passo Faturar para informar a cobrança.", 400);
+    if (!podeCtx(ctx, "financeiro", "contasReceber")) return recusa(`${TITULO_PASSO.faturar}: ${SEM_PERMISSAO}`, 403);
+    try {
+      await classificacaoParaGravar(empresaId, d.ordemServicoId, e.cobranca as ClassificacaoDaFatura);
+      await exigirMesAberto(prisma, empresaId, [e.cobranca.dataCompetencia]);
+    } catch (x) {
+      if (x instanceof ErroRefEmpresa || x instanceof ErroMesFechado) return recusa(x.message, 400);
+      throw x;
+    }
+  }
   const osId = d.ordemServicoId, hrefOs = `/ordens/${osId}`;
   const lerOs = () => prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { status: true, statusManual: true, atividades: { select: { id: true, status: true } } } });
   const antes = await lerOs();
@@ -178,7 +197,7 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
       const r = await aprovarConferencia(a.pedido("/api/materiais/conferencia", "POST", { osIds: [osId] }));
       if (!r.ok) throw new NaoSaiu(`A conferência dos materiais não foi aprovada: ${await a.erroDa(r)}`);
     }
-    const c = { tipo: "faturar_os", dados: { ordemServicoId: osId, saldo, corpo: { parcelamento: { quantidade: 1, primeiroVencimento: e.vencimento } } } } as unknown as ConteudoProposta;
+    const c = { tipo: "faturar_os", dados: { ordemServicoId: osId, saldo, corpo: { parcelamento: { quantidade: e.parcelas, primeiroVencimento: e.vencimento }, ...(e.cobranca && { classificacao: e.cobranca }) } } } as unknown as ConteudoProposta;
     const r = await executarComercial(c, ctx, { pedido: a.pedido, erroDa: a.erroDa, nota: a.nota });
     if (!r?.ok) throw new NaoSaiu(r?.erro ?? "A fatura não saiu.");
     medicaoId = r.registro;
@@ -195,7 +214,7 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
     return { texto: [x.feito.texto, ...r.proposta.avisos.filter((v) => v.startsWith("O e-mail não sai"))].join(" "), href: x.feito.href };
   };
   const contasDaFatura = () => prisma.contaReceber.findMany({
-    where: { empresaId, medicaoId: medicaoId!, excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] } }, orderBy: { dataVencimento: "asc" },
+    where: { empresaId, ...cobrancasDaMedicao(medicaoId!), excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] } }, orderBy: { dataVencimento: "asc" },
     select: { numero: true, boletoId: true, valor: true, valorRecebido: true, status: true },
   });
 

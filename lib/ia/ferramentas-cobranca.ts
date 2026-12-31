@@ -130,7 +130,8 @@ export async function prepararNota(i: z.infer<typeof entradaNota>, ctx: Contexto
   const a = await acharUma(i, ctx);
   if (!("c" in a)) return a;
   const { c } = a;
-  const { medicaoId } = await prisma.contaReceber.findFirstOrThrow({ where: { id: c.id, empresaId: ctx.empresaId }, select: { medicaoId: true } });
+  const da = await prisma.contaReceber.findFirstOrThrow({ where: { id: c.id, empresaId: ctx.empresaId }, select: { medicaoId: true, lancamento: { select: { medicaoId: true } } } });
+  const medicaoId = da.medicaoId ?? da.lancamento?.medicaoId;
   if (!medicaoId) return { erro: `A ${c.numero} não tem fatura. A nota é emitida pela fatura da OS ou do contrato.`, listas: [listaDeContas("Conta citada", [c])] };
   let p: Awaited<ReturnType<typeof previaEmissao>>;
   try { p = await previaEmissao(ctx.empresaId, medicaoId); } catch (e) { if (e instanceof ErroEmissao) return { erro: e.message }; throw e; }
