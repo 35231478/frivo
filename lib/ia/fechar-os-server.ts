@@ -111,14 +111,14 @@ async function acharOsDoFechamento(i: EntradaFechar, ctx: ContextoIA): Promise<{
     const os = await acharOs(numeroDito(i.os), ctx);
     if (!os) return semOs(i.os);
     // O número de uma OS com o nome de outro cliente: um dos dois está errado, e quem sabe é a pessoa
-    if (i.cliente && !citados(i.cliente, [os.cliente], (c) => [c.nome, c.nomeFantasia ?? c.nome]).length) return { erro: `A ${os.numero} é de ${os.cliente.nomeFantasia || os.cliente.nome}, e não de "${t(i.cliente, 60)}".` };
+    if (i.cliente && !citados(i.cliente, [os.cliente], (c) => [c.nome, nomeExibido(c)]).length) return { erro: `A ${linhaDaOs(os).slice(4)}, e não de "${t(i.cliente, 60)}".` };
     return { os };
   }
   if (!i.cliente) return { faltando: "o número da OS ou o cliente" };
   const c = await comAbreviacao(i.cliente, (dito) => acharCliente(dito, ctx));
   if (!("cliente" in c) || !c.cliente) return c as Pendencia;
   if (c.cliente.falta) return { erro: `${c.cliente.rotulo} não é cliente no cadastro.` };
-  const nome = c.cliente.nomeFantasia || c.cliente.nome;
+  const nome = nomeExibido(c.cliente);
   const doCliente = { empresaId: ctx.empresaId, clienteId: c.cliente.id, AND: [escopoOs(ctx)] } satisfies Prisma.OrdemServicoWhereInput;
   // Sem corte na leitura: a segunda OS parecida fora da lista faria o cartão escolher no lugar da pessoa
   let opcoes = await prisma.ordemServico.findMany({ where: { ...doCliente, status: { notIn: ["CONCLUIDA", "CANCELADA"] } }, select: SELECT_OPCAO, orderBy: { criadoEm: "desc" } });
@@ -434,7 +434,7 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
   const contatos = passos.relatorio?.situacao === "pronto" ? porEmail.slice(0, 10).map((x) => ({ id: x.contatoId, nome: x.nome, destino: x.email!, marcado: true })) : [];
   const temFatura = lista.some((p) => p.passo === "faturar" && p.situacao !== "feito") && !!vencimento;
   const fechamento: FormularioFechar = acertarMarcas({
-    os: { numero: os.numero, cliente: os.cliente.nomeFantasia || os.cliente.nome }, passos: lista, materiais: m.linhas,
+    os: { numero: os.numero, cliente: nomeExibido(os.cliente) }, passos: lista, materiais: m.linhas,
     valorBase: temFatura ? valorBase : null, vencimento: temFatura ? vencimento : "", contatos,
   });
   const dados: DadosFechamento = {

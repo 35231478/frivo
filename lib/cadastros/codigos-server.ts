@@ -65,3 +65,22 @@ export function criarServicoComCodigo<T>(
 export function servicoComCodigo(empresaId: string, codigo: string, db: Db = prisma) {
   return db.servico.findFirst({ where: { empresaId, codigo }, select: { id: true, nome: true } });
 }
+
+/**
+ * Os próximos códigos de VÁRIOS cadastros novos, de uma vez (importar da biblioteca): a mesma trava e a mesma regra de um
+ * por vez, sem uma consulta por item. A trava vale até o fim da transação de quem chama.
+ */
+export const codigosDeProdutos = (empresaId: string, quantos: number, tx: Prisma.TransactionClient): Promise<number[]> =>
+  comTrava(tx, empresaId, "produto", async () => {
+    const [r, skus] = await Promise.all([
+      tx.produto.aggregate({ where: { empresaId }, _max: { codigo: true } }), tx.produto.findMany({ where: { empresaId, sku: { not: null } }, select: { sku: true } }),
+    ]);
+    const digitados = new Set(skus.map((p) => p.sku)), codigos: number[] = [];
+    for (let n = (r._max.codigo ?? 0) + 1; codigos.length < quantos; n++) if (!digitados.has(String(n))) codigos.push(n);
+    return codigos;
+  });
+export const codigosDeServicos = (empresaId: string, nomes: readonly string[], tx: Prisma.TransactionClient): Promise<string[]> =>
+  comTrava(tx, empresaId, "servico", async () => {
+    const usados = (await tx.servico.findMany({ where: { empresaId, codigo: { not: null } }, select: { codigo: true } })).map((s) => s.codigo);
+    return nomes.map((nome) => { const c = proximoCodigoServico(nome, usados); usados.push(c); return c; });
+  });

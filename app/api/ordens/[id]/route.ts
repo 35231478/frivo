@@ -1,12 +1,10 @@
 import { ErroMudouAgora, compararEdicao, corpoMudou, type CampoAtual } from "@/lib/ao-mesmo-tempo/edicao";
 import { quemEditouOs } from "@/lib/ao-mesmo-tempo/quem-server";
-import { rotuloDaOs } from "@/lib/os/rotulo";
-import { MSG_JA_COMECOU, conflitosNoHorario, type VisitaMarcada } from "@/lib/linha-do-tempo/regras";
+import { MSG_JA_COMECOU } from "@/lib/linha-do-tempo/regras";
 import { semRepetir, textosDosConflitos } from "@/lib/calendario/conflito-visivel-server";
-import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
+import { conflitosDosExecutores } from "@/lib/despacho/conflito-server";
 import { mudouDaTela, travarVisitaNoDia } from "@/lib/despacho/mover-server";
 import { MSG_AGENDA_MUDOU } from "@/lib/despacho/regras";
-import { limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
@@ -41,7 +39,7 @@ import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
 import { confirmarRetornosDe, reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { travaIniciarOs } from "@/lib/pedido-cliente/server";
-import { chaveDiaBR, chaveDiaCivil, horaBR, diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
+import { chaveDiaCivil, horaBR, diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { aposReagendarVisita } from "@/lib/os/reagendar-server";
 import { lerMotivoReagendar, textoDoMotivo } from "@/lib/os/motivo-reagendar";
@@ -219,7 +217,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const executores = [ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x);
     const gravacao = await prisma.$transaction(async (tx) => {
       await travarVisitaNoDia(tx, ativ.id, executores, data!);
-      const conflitos = semHorario ? [] : await conflitosDaVisita(tx, empresaId, ativ, quando);
+      const conflitos = semHorario ? [] : await conflitosDosExecutores(tx, empresaId, { executores, quando, duracaoMin: ativ.duracaoMin, exceto: ativ.id });
       if (conflitos.length && body?.confirmarConflito !== true) return { conflitos, count: 0 };
       const { count } = await tx.atividadeOs.updateMany({
         where: { id: atividadeId, status: "AGENDADA", dataAgendada: ativ.dataAgendada },
@@ -556,24 +554,4 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     { recusa, ...(recusa && { enquanto: { where: { ...SOLICITACAO_PENDENTE }, motivo: MSG_SOLICITACAO_TRATADA } }) });
   if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true, status: "CANCELADA" });
-}
-
-/**
- * VO-39: as outras visitas marcadas, no mesmo dia, de quem executa esta (o responsável e a equipe) que se sobrepõem ao
- * novo horário. A mesma conta da Linha do tempo (app/api/linha-do-tempo/mover).
- */
-async function conflitosDaVisita(
-  db: Parameters<typeof visitasDosTecnicosNoDia>[0],
-  empresaId: string,
-  ativ: { id: string; tecnicoId: string | null; duracaoMin: number | null; tecnicosEquipe: { tecnicoId: string }[] },
-  quando: Date,
-): Promise<VisitaMarcada[]> {
-  const executores = [...new Set([ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
-  if (!executores.length) return [];
-  const outras = await visitasDosTecnicosNoDia(db, empresaId, executores, limitesDoDia(chaveDiaBR(quando)), ativ.id);
-  const p = partesBR(quando);
-  return conflitosNoHorario(
-    outras.filter((o) => o.dataAgendada).map((o) => { const q = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: q.hora * 60 + q.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),
-    p.hora * 60 + p.minuto, ativ.duracaoMin,
-  );
 }

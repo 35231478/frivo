@@ -12,6 +12,9 @@ export const PRIMEIROS_PASSOS_DESDE = new Date("2026-12-23T00:00:00-03:00");
 export const CHAVE_PRIMEIROS_PASSOS = "primeirosPassos";
 export const HREF_EU_ATENDO = "/colaboradores/novo?eu=1";
 
+/** Serviços já com a biblioteca de climatização aberta */
+export const HREF_BIBLIOTECA = "/servicos?biblioteca=1";
+
 export const empresaNova = (criadoEm: Date | null | undefined) => !!criadoEm && criadoEm.getTime() >= PRIMEIROS_PASSOS_DESDE.getTime();
 
 export interface ContagemPrimeirosPassos {
@@ -27,6 +30,8 @@ export interface ContagemPrimeirosPassos {
   /** Quem está na tela já é o colaborador (o e-mail dele está numa ficha) */
   euAtendo: boolean;
   orcamento: { id: string } | null;
+  /** Já tem serviço cadastrado; ausente = não oferece a biblioteca */
+  temServicos?: boolean;
   /** O orçamento que espera a resposta do cliente */
   aguardandoAprovacao: { id: string } | null;
   /** A OS aberta mais antiga, sem visita marcada */
@@ -68,7 +73,9 @@ export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe
     },
     c.aguardandoAprovacao && !c.temOs
       ? { id: "orcamento", ver: pode.orcamentos, titulo: "Registrar a aprovação do orçamento", feito: false, href: `/orcamentos/${c.aguardandoAprovacao.id}`, botao: "Abrir o orçamento" }
-      : { id: "orcamento", ver: pode.orcamentos, titulo: "Fazer o primeiro orçamento", feito: !!c.orcamento || c.temOs, href: "/orcamentos/novo", botao: "Novo orçamento" },
+      : { id: "orcamento", ver: pode.orcamentos, titulo: "Fazer o primeiro orçamento", feito: !!c.orcamento || c.temOs, href: "/orcamentos/novo", botao: "Novo orçamento",
+        // Sem nenhum serviço, o orçamento começa do zero: a biblioteca traz os de climatização prontos
+        ...(c.temServicos === false && pode.acesso !== false && { outro: { href: HREF_BIBLIOTECA, rotulo: "Importar serviços" } }) },
     { id: "agendar", ver: pode.ordens, titulo: "Agendar a primeira visita", feito: c.temVisita, href: c.osSemVisita ? `/ordens/${c.osSemVisita.id}` : "/ordens/nova", botao: c.osSemVisita ? "Agendar" : "Nova OS" },
     { id: "concluir", ver: pode.ordens, titulo: "Concluir a primeira OS pelo app", feito: c.osConcluida, href: c.euAtendo ? "/tecnico" : "/ordens", botao: c.euAtendo ? "Abrir o app" : "Ver as OS" },
     { id: "receber", ver: pode.financeiro, titulo: "Registrar o primeiro recebimento", feito: c.recebeu,

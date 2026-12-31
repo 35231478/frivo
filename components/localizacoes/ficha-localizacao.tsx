@@ -3,7 +3,7 @@
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { useState } from "react";
 import Link from "next/link";
-import { MoreHorizontal, Trash2 } from "lucide-react";
+import { MoreHorizontal, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, FileText, History, Info, Link2, Paperclip, Phone, Plus, QrCode, Wrench, X } from "lucide-react";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
@@ -12,6 +12,7 @@ import type { DadosDoLocal } from "@/lib/localizacoes/ficha-server";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { desfazerInativacao } from "@/components/clientes/inativar-conjunto";
 import { useExcluirLocal } from "@/components/clientes/excluir-local";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { AtividadesDoCliente } from "@/components/clientes/atividades-cliente";
@@ -27,7 +28,7 @@ type Aba = (typeof ABAS)[number][0];
 export const abaDoLocal = (aba?: string): Aba => ABAS.find(([id]) => id === aba)?.[0] ?? "geral";
 
 /** O local aberto: os dados, o que está ligado a ele, os atendimentos, os anexos e o histórico; os contatos à direita */
-export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, abaInicial, podeEditar, verEtiquetas, novaOs = false }: DadosDoLocal & {
+export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, inativadoCom, abaInicial, podeEditar, verEtiquetas, novaOs = false }: DadosDoLocal & {
   abaInicial?: string; podeEditar: boolean; verEtiquetas: boolean;
   /** Quem pode criar OS abre a Nova OS já com o cliente e o local */
   novaOs?: boolean;
@@ -111,7 +112,10 @@ export function FichaLocalizacao({ local, cliente, contatos, vinculos, anexos, a
               </p>
             )}
             {!local.ativo && (
-              <p className="rounded-card border border-surface-border bg-white px-4 py-3 text-sm text-ink" data-aviso-inativo>Local inativo: não aparece em novas OS, orçamentos e contratos.</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-surface-border bg-white px-4 py-3 text-sm text-ink" data-aviso-inativo>
+                <p>Local inativo: não aparece em novas OS, orçamentos e contratos.{inativadoCom && <span className="block text-ink-muted">Inativado com {inativadoCom}.</span>}</p>
+                {inativadoCom && podeEditar && <button type="button" className="btn-secondary min-h-[44px]" onClick={() => void desfazerInativacao(`/api/unidades/${local.id}`, () => router.refresh())} data-desfazer-conjunto><Undo2 className="w-4 h-4" aria-hidden /> Desfazer</button>}
+              </div>
             )}
             <ProtegerSaida>
               <UnidadesManager key={`${local.id}-${local.ativo}`} clienteId={cliente.id} unidadesIniciais={[local]} enderecoCliente={cliente} contatos={contatos}

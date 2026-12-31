@@ -202,6 +202,28 @@ describe.skipIf(!URL_PG)("lançar em mês fechado (PostgreSQL real)", () => {
     logar();
   });
 
+  it("os juros e o desconto do pagamento não mudam o valor do lançamento na lista; estornar também não", async () => {
+    logar();
+    // À mão: 500 paga com 40 de juros e multa (sai 540); 300 paga com 20 de desconto (sai 280); 250,50 + 249,50 com 10 de juros na 1ª
+    const juros = (await entrou(await despesa({ descricao: "Com juros", dataCompetencia: "2026-02-10", ...VISTO }))).id;
+    const desconto = (await entrou(await despesa({ descricao: "Com desconto", valorTotal: 300, dataCompetencia: "2026-02-10", ...VISTO }))).id;
+    await entrou(await despesa({ descricao: "Duas com juros", dataCompetencia: "2026-02-10", parcelas: [{ vencimento: "2026-02-10", valor: 250.5 }, { vencimento: "2026-03-10", valor: 249.5 }], ...VISTO }));
+    const parcela = (await prisma.contaPagar.findFirst({ where: { descricao: { startsWith: "Duas com juros" }, valorTotal: 250.5 } })).id;
+    const pagar = async (id: string, corpo: Record<string, unknown>) => {
+      const r = await chamar("contas-pagar/[id]/pagamentos", "POST", { dataPagamento: "2026-03-05", contaBancariaId: "cb1", ...corpo }, id);
+      expect([200, 201], JSON.stringify(r.json)).toContain(r.status);
+    };
+    await pagar(juros, { valor: 540, jurosMulta: 40 });
+    await pagar(desconto, { valor: 280, desconto: 20 });
+    await pagar(parcela, { valor: 260.5, jurosMulta: 10 });
+    expect(Number((await prisma.contaPagar.findUnique({ where: { id: juros } })).valorTotal)).toBe(540); // o total da conta, sim, muda
+    const valores = async () => Object.fromEntries((await doFechamento()).depois.filter((l: any) => /Com |com juros/.test(l.descricao)).map((l: any) => [l.descricao.replace(/ \(.*/, ""), l.valor]));
+    expect(await valores()).toEqual({ "Com juros": 500, "Com desconto": 300, "Duas com juros": 500 });
+    const e = await chamar("contas-pagar/[id]/pagamentos/estornar", "POST", { pagamentoId: (await prisma.pagamentoContaPagar.findFirst({ where: { contaPagarId: juros } })).id, motivo: "Pago em dobro" }, juros);
+    expect(e.status, JSON.stringify(e.json)).toBe(200);
+    expect(await valores()).toEqual({ "Com juros": 500, "Com desconto": 300, "Duas com juros": 500 });
+  });
+
   it("os meses fechados para o aviso: só os da empresa, só para quem lança", async () => {
     const pedir = () => chamar("financeiro/meses-fechados", "GET");
     expect((await pedir()).json).toEqual({ meses: ["2026-02"] });

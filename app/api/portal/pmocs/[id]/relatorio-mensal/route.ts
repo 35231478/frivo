@@ -17,9 +17,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params, local = localPedido(req.nextUrl.searchParams.get("local"));
   // O Usuário de local recebe o registro só dos locais dele, também no plano que cobre outros
   if (local && g.locais && !g.locais.includes(local)) return NextResponse.json({ erro: "Plano não encontrado. Atualize a página." }, { status: 404 });
-  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date(), g.locais) }, select: { id: true } });
+  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date(), g.locais) }, select: { id: true, _count: { select: { equipamentos: true } } } });
   if (!p) return NextResponse.json({ erro: "Plano não encontrado. Atualize a página." }, { status: 404 });
-  const r = await gerarRelatorioMensal({ id: p.id, empresaId: g.empresaId }, req.nextUrl.searchParams.get("mes"), new Date(), req.nextUrl.origin, local ?? g.locais);
+  const r = await gerarRelatorioMensal({ id: p.id, empresaId: g.empresaId }, req.nextUrl.searchParams.get("mes"), new Date(), req.nextUrl.origin,
+    local ?? (p._count.equipamentos ? g.locais : null)); // plano sem equipamento: não há o que recortar, e o local é o do contato (como no documento)
   if (!r.ok) return r.motivo === "PLANO"
     ? NextResponse.json({ erro: "Plano não encontrado. Atualize a página." }, { status: 404 })
     : NextResponse.json({ erro: "Escolha um mês da vigência do plano, até o mês atual." }, { status: 400 });

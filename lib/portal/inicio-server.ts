@@ -3,7 +3,6 @@
  * lib/portal/inicio.ts; aqui, o que vem do banco.
  */
 import type { Prisma } from "@prisma/client";
-import type { EscopoDasOs } from "@/lib/portal-server";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { nomeNoPortal } from "@/lib/equipamento-descricao";
@@ -70,53 +69,23 @@ export function osDoPortal(o: OsLidaPortal, tiposDeVisita: ReadonlySet<string>, 
   };
 }
 
-/** Painel (direção A, #607): a última visita, como o Início mostra */
-export interface UltimaVisitaPortal {
-  id: string;
-  numero: string;
-  servico: string | null;
-  local: string | null;
-  /** O dia da conclusão ("AAAA-MM-DD", dia civil de Brasília) */
-  dia: string;
-  /** Quem atendeu (as especialidades seguem a configuração da empresa: PJ4.2, decisão 8) */
-  tecnicos: string | null;
-  /** Token do relatório do cliente (null: ainda sem relatório) */
-  relatorio: string | null;
-}
-
 /**
- * A última OS concluída do cliente (no local escolhido, quando há filtro), com o técnico e o relatório: responde
- * "o que foi feito da última vez?". `escopo` é o de `escopoDasOs` (quem só abre chamados vê só os seus; o Usuário de local, só os dos locais dele).
+ * Quem vem na visita (só os nomes, como na Agenda: decisão 10). A OS já saiu da leitura com o escopo do contato; a
+ * empresa e o cliente são conferidos de novo.
  */
-export async function ultimaVisitaDoCliente(f: {
-  empresaId: string; clienteId: string; unidadeId?: string; escopo: EscopoDasOs;
-}): Promise<UltimaVisitaPortal | null> {
+export async function quemVemNaVisita(f: { empresaId: string; clienteId: string; osId: string }): Promise<string | null> {
   const o = await prisma.ordemServico.findFirst({
-    where: { empresaId: f.empresaId, clienteId: f.clienteId, unidadeId: f.unidadeId, status: "CONCLUIDA", dataConclusao: { not: null }, ...f.escopo },
-    orderBy: { dataConclusao: "desc" },
+    where: { id: f.osId, empresaId: f.empresaId, clienteId: f.clienteId },
     select: {
-      id: true, numero: true, chamadoNumero: true, descricao: true, dataConclusao: true,
-      unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, responsavel: { select: { nome: true } },
+      responsavel: { select: { nome: true } },
       atividades: {
-        where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" },
+        where: { status: { notIn: ["CANCELADA", "CONCLUIDA"] } }, orderBy: { criadoEm: "asc" },
         select: {
-          tipoOs: { select: { nome: true } },
           tecnico: { select: { nome: true, especialidades: true } },
           tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
         },
       },
-      relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
     },
   });
-  if (!o?.dataConclusao) return null;
-  return {
-    id: o.id,
-    numero: o.chamadoNumero ?? o.numero,
-    servico: servicoParaOCliente({ tipos: o.atividades.map((a) => a.tipoOs?.nome), tipoProblema: o.tipoProblema?.nome, descricao: o.descricao }),
-    local: o.unidade?.nome ?? null,
-    dia: chaveDiaBR(o.dataConclusao),
-    // Só os nomes, como na Agenda (decisão 10): as especialidades ficam nos Detalhes do chamado
-    tecnicos: textoTecnicosDaOs(o.atividades, false) ?? o.responsavel?.nome ?? null,
-    relatorio: o.relatorios[0]?.tokenPublico ?? null,
-  };
+  return o ? textoTecnicosDaOs(o.atividades, false) ?? o.responsavel?.nome ?? null : null;
 }

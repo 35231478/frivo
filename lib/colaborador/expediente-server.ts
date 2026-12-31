@@ -1,6 +1,7 @@
 /** O expediente dos colaboradores no banco (a regra: lib/colaborador/expediente). Tudo por empresa. */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { MOTIVO_REABERTA, PAUSAS_DO_ANDAMENTO, retomadaDaReabertura } from "@/lib/pausas/regras";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { ehFeriado } from "@/lib/atendimento/prazo";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -11,7 +12,7 @@ import {
 
 const SELECT_VISITA = {
   tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } }, iniciadaEm: true, concluidaEm: true,
-  pausas: { where: { fim: null }, select: { id: true }, take: 1 },
+  pausas: PAUSAS_DO_ANDAMENTO,
   avisosCliente: { orderBy: { registradoEm: "desc" }, take: 1, select: { registradoEm: true } },
 } satisfies Prisma.AtividadeOsSelect;
 
@@ -22,7 +23,7 @@ async function visitasEmCurso(empresaId: string, quando: Date, tecnicoId?: strin
     where: {
       empresaId, status: { not: "CANCELADA" },
       AND: [
-        { OR: [{ iniciadaEm: { gte: desde } }, { avisosCliente: { some: { registradoEm: { gte: desde } } } }] },
+        { OR: [{ iniciadaEm: { gte: desde } }, { pausas: { some: { motivo: MOTIVO_REABERTA, fim: { gte: desde } } } }, { avisosCliente: { some: { registradoEm: { gte: desde } } } }] },
         { OR: [{ concluidaEm: null }, { concluidaEm: { gt: desde } }] },
         ...(tecnicoId ? [{ OR: [{ tecnicoId }, { tecnicosEquipe: { some: { tecnicoId } } }] }] : []),
       ],
@@ -31,7 +32,7 @@ async function visitasEmCurso(empresaId: string, quando: Date, tecnicoId?: strin
   });
   const mapa = new Map<string, VisitaEmServico[]>();
   for (const a of linhas) {
-    const v = { iniciadaEm: a.iniciadaEm, concluidaEm: a.concluidaEm, pausada: a.pausas.length > 0, ultimoToqueEm: a.avisosCliente[0]?.registradoEm ?? null };
+    const v = { iniciadaEm: a.iniciadaEm, retomadaEm: retomadaDaReabertura(a.iniciadaEm, a.pausas), concluidaEm: a.concluidaEm, pausada: a.pausas.some((p) => !p.fim), ultimoToqueEm: a.avisosCliente[0]?.registradoEm ?? null };
     for (const id of new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)])) if (id) mapa.set(id, [...(mapa.get(id) ?? []), v]);
   }
   return mapa;

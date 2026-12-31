@@ -43,8 +43,13 @@ export function quaseIgual(a: string, b: string): boolean {
 }
 /** Nome curto com uma letra trocada é outro nome ("Lia" e "Bia") */
 const MINIMO_PARECIDO = 8;
+/** Os dois nomes são iguais, quase iguais ou de cadastros diferentes (null) */
+export function compararNomes(x: NomeComparavel, y: NomeComparavel): "nome" | "nome-parecido" | null {
+  if (x.inteiro === y.inteiro) return "nome";
+  return x.marca === y.marca && Math.min(x.inteiro.length, y.inteiro.length) >= MINIMO_PARECIDO && quaseIgual(x.inteiro, y.inteiro) ? "nome-parecido" : null;
+}
 
-const nomesDe = (c: DadosParaComparar) => {
+export const nomesDe = (c: Pick<DadosParaComparar, "nome" | "nomeFantasia">) => {
   const vistos = new Map<string, NomeComparavel>();
   for (const s of [c.nome, c.nomeFantasia]) { const n = nomeComparavel(s); if (n) vistos.set(n.inteiro, n); }
   return [...vistos.values()];
@@ -73,8 +78,8 @@ export function motivosDeRepeticao(a: DadosParaComparar, b: DadosParaComparar): 
   const ea = emailDe(a);
   if (ea && ea === emailDe(b)) m.add("email");
   for (const x of nomesDe(a)) for (const y of nomesDe(b)) {
-    if (x.inteiro === y.inteiro) m.add("nome");
-    else if (x.marca === y.marca && Math.min(x.inteiro.length, y.inteiro.length) >= MINIMO_PARECIDO && quaseIgual(x.inteiro, y.inteiro)) m.add("nome-parecido");
+    const motivo = compararNomes(x, y);
+    if (motivo) m.add(motivo);
   }
   if (m.has("nome")) m.delete("nome-parecido");
   return ORDEM.filter((x) => m.has(x));

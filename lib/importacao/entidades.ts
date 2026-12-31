@@ -35,6 +35,7 @@ import {
 import { APELIDOS_VALOR_ORIGINAL, avisoDeMensalidade, COLUNAS_PARCELA_ANTERIOR, lerParcela, PARCELA_CANCELADA } from "@/lib/importacao/parcela-anterior";
 import { anoBR, chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { avisoDaJaLancada, avisosDeParecidas, chavesDaLinha, type Chave, type LinhaLida } from "@/lib/importacao/ja-lancada";
+import { planosForaDoContratoDoCliente, planosForaDosContratos } from "@/lib/importacao/locais-fora";
 import { conferirIguais, type ContaDaLinha, type LinhaComConta } from "@/lib/importacao/contas-iguais";
 import { comNomesDeFora } from "@/lib/importacao/nomes-de-fora";
 import { telefonesDaCelula } from "@/lib/importacao/telefones";
@@ -1539,6 +1540,7 @@ const contratos: DefImportacao = {
     descricao_servicos: txt(c.descricaoServicos), art_numero: txt(c.artNumero), observacoes: txt(c.observacoes),
   }),
   chaveExportada: (v) => { const n = texto(v.numero); return n ? chaveNumeroContrato(n) : undefined; },
+  avisarPlanilha: (linhas, _todas, ctx) => planosForaDosContratos(linhas, ctx.mapas?.locaisComPlano),
   validar(v, ctx, _atual, mudou) {
     const erros: string[] = [];
     const numeroTxt = texto(v.numero);
@@ -1707,6 +1709,7 @@ const pmocs: DefImportacao = {
       },
     };
   },
+  avisarPlanilha: (linhas, _todas, ctx) => planosForaDoContratoDoCliente(linhas, ctx.mapas?.contratosDoCliente),
   conferirPlanilha(linhas) {
     const vistos = new Map<string, number>();
     const r = new Map<number, string>();

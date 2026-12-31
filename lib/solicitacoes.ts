@@ -37,8 +37,8 @@ export const MSG_SOLICITACAO_TRATADA = "Esta solicitação já foi tratada (acei
 
 /** A tela Operações › Solicitações, que abre nas pendentes */
 export const URL_SOLICITACOES = "/solicitacoes";
-/** A solicitação já com o aceite aberto (a conversa do WhatsApp: quem abriu a OS agenda em seguida) */
-export const hrefAceitarSolicitacao = (id: string) => `${URL_SOLICITACOES}?id=${encodeURIComponent(id)}&aceitar=1`;
+/** A solicitação aberta, com a sugestão de quem e quando (a conversa do WhatsApp: quem abriu a OS agenda em seguida) */
+export const hrefAceitarSolicitacao = (id: string) => `${URL_SOLICITACOES}?id=${encodeURIComponent(id)}`;
 
 /**
  * O chamado via QR Code guarda o contato do solicitante no fim da descrição

@@ -17,6 +17,7 @@ import { obraDaVisita } from "@/lib/projetos/obra-da-visita";
 import { numeroENome } from "@/lib/contratos/contrato-do-chamado";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
+import { retomadaDaReabertura } from "@/lib/pausas/regras";
 import { pausasAbertas } from "@/lib/pausas/servidor";
 import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
@@ -174,7 +175,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     // Projetos (O-1, PR B): a obra de cada OS da página (o selo "OBR-N" ao lado do número)
     prisma.projetoOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, projeto: { select: { id: true, numero: true, titulo: true } }, etapa: { select: { nome: true } } } }),
     // As colunas de tempo (todas as pausas) e as de total (as linhas das abas Serviços e Produtos)
-    prisma.atividadePausa.findMany({ where: { empresaId, atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, inicio: true, fim: true } }),
+    prisma.atividadePausa.findMany({ where: { empresaId, atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, motivo: true, inicio: true, fim: true } }),
     veValores ? prisma.osItemOrcamento.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, tipo: true, valorTotal: true } }) : Promise.resolve([]),
   ]) : [[], [], [], [], [], [], [], [], new Map(), [], null, [], [], [], [], [], [], [], []];
   // A19: as atividades com pausa aberta não estão correndo (ficam com o selo da pausa)
@@ -216,7 +217,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const marcadoresDa = new Map<string, { nome: string; cor: string }[]>();
   for (const v of vinculosMarcadores) marcadoresDa.set(v.ordemServicoId, [...(marcadoresDa.get(v.ordemServicoId) ?? []), v.marcador]);
   const obraDa = new Map(obras.map((x) => [x.ordemServicoId!, obraDaVisita(x)!]));
-  const pausasDa = new Map<string, { inicio: Date; fim: Date | null }[]>();
+  const pausasDa = new Map<string, { motivo: string; inicio: Date; fim: Date | null }[]>();
   for (const p of pausasDasOs) pausasDa.set(p.atividadeId, [...(pausasDa.get(p.atividadeId) ?? []), p]);
   const itensDa = new Map<string, typeof itensDasOs>();
   for (const i of itensDasOs) itensDa.set(i.ordemServicoId, [...(itensDa.get(i.ordemServicoId) ?? []), i]);
@@ -264,7 +265,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       pedidoCliente: pedidos.get(o.id) ?? null,
       pausa: pausaDa.get(o.id) ?? null,
       // A19: desde quando a OS tem atividade correndo (null = nada correndo agora, ou a chave da empresa desligada)
-      aoVivoDesde: aoVivoLigado ? inicioAoVivo(ats.map((a) => ({ ...a, pausada: pausadas.has(a.id) }))) : null,
+      aoVivoDesde: aoVivoLigado ? inicioAoVivo(ats.map((a) => ({ ...a, pausada: pausadas.has(a.id), retomadaEm: retomadaDaReabertura(a.iniciadaEm, pausasDa.get(a.id) ?? []) }))) : null,
       obra: obraDa.get(o.id) ?? null,
       // As colunas do fim do menu do Field: a situação da última visita, os tempos e os totais (só para quem vê valores)
       ultimaSituacao: ultimaVisita(ats)?.status ?? null,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Check, Lock, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,23 +52,25 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
  *    tipo do problema), equipamento (o que o cliente vinculou), contrato (regra única: travado / escolher / sem) e
  *    observação. "Aceitar e agendar" grava pela rota de sempre (POST /api/solicitacoes/[id]/aceitar).
  */
-export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
+export function AceitarNaGaveta({ id, tiposOs, inicial, onVoltar, onAceito }: {
   id: string;
   /** CAL-03: os tipos de OS ativos que a página do calendário já leu */
   tiposOs: { id: string; nome: string }[];
+  /** A sugestão marcada na solicitação: dia, hora e quem executa já preenchidos */
+  inicial?: { dia: string; hora: string; executor: { tipo: "tecnico" | "equipe"; id: string } } | null;
   onVoltar: () => void;
   /** Aceita: a gaveta tira a solicitação da lista e o calendário recarrega */
   onAceito: (id: string) => void;
 }) {
   const erros = useErrosDoFormulario();
   const horaPadrao = useHoraPadraoAgenda();
-  const [agendaMexida, setAgendaMexida] = useState(false);
+  const [agendaMexida, setAgendaMexida] = useState(!!inicial);
   const [dados, setDados] = useState<DadosDoAceite | null>(null);
   const [falhaCarga, setFalhaCarga] = useState("");
   const [tentativa, setTentativa] = useState(0);
   const opcoes = useOpcoesExecucao();
-  const [dia, setDia] = useState("");
-  const [hora, setHora] = useState("");
+  const [dia, setDia] = useState(inicial?.dia ?? "");
+  const [hora, setHora] = useState(inicial?.hora ?? "");
   const [duracaoMin, setDuracaoMin] = useState("");
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
@@ -78,6 +80,9 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
   const [contratoId, setContratoId] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [salvando, setSalvando] = useState(false);
+  // As visitas no mesmo horário que já apareceram na tela, para este dia, esta hora e estas pessoas: aceitar com elas à vista é o encaixe
+  const [visto, setVisto] = useState<{ chave: string; ids: string[]; recusado?: boolean } | null>(null);
+  const verConflito = useCallback((chave: string, ids: string[]) => setVisto({ chave, ids }), []);
 
   useEffect(() => {
     let vivo = true;
@@ -97,6 +102,14 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
     return () => { vivo = false; };
   }, [id, tentativa]);
 
+  const [posta, setPosta] = useState(!inicial);
+  useEffect(() => {
+    if (posta || opcoes.carregando || !dados || !inicial) return;
+    setPosta(true);
+    const v = aplicarExecutor(inicial.executor, opcoes, dados.tipoOsSugeridoId ?? "");
+    if (v) setExecucao(v);
+  }, [posta, opcoes, dados, inicial]);
+
   // Como na Nova OS (30/12): a Equipe da preventiva do contrato já vem nos tipos de OS que a usam
   const doContrato = useEquipeDoContrato({ contratoId, tipoOsId, opcoes, valor: execucao, aplicar: (v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); } });
 
@@ -107,6 +120,9 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
     setDia(chaveDiaBR(hoje)); setHora(horaBR(hoje));
   }, [horaPadrao, agendaMexida]);
 
+  // O choque de horário aparece antes de aceitar; só avisa, como na Nova OS
+  const quandoISO = DIA.test(dia) && HORA.test(hora) ? deLocalBR(`${dia}T${hora}`)?.toISOString() ?? "" : "";
+
   async function aceitar() {
     if (!dados) return;
     const faltando: ErrosDeCampo = {};
@@ -115,6 +131,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
     if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = msgSemExecutor(execucao); }
     if (!erros.validar(faltando)) return;
     setSalvando(true);
+    const escolha = `${quandoISO}|${execucao.tecnicoIds.join(",")}`;
     try {
       const res = await fetch(`/api/solicitacoes/${dados.id}/aceitar`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -123,9 +140,12 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
           dataHora: `${dia}T${hora}`, descricao: dados.descricaoOriginal, prioridade,
           unidadeId: dados.unidadeId, contratoId: contratoId || null, equipamentoId: equipamentoId || null,
           tipoOsId: tipoOsId || null, observacoes: observacoes.trim() || null, duracaoMin: lerDuracao(duracaoMin), ...corpoExecucao(execucao),
+          conflitosVistos: visto?.chave === escolha ? visto.ids : [],
         }),
       });
       const d = await res.json().catch(() => null);
+      // Outra visita entrou neste horário com a tela aberta: a pessoa vê qual e decide
+      if (d?.codigo === "CONFLITO" && Array.isArray(d.ids)) setVisto({ chave: escolha, ids: d.ids, recusado: true });
       if (!res.ok) { erros.erroDaApi(d, "Não foi possível aceitar a solicitação. Tente de novo."); return; }
       toast(`Solicitação ${dados.numero} aceita e agendada para ${isoParaBr(dia)} às ${hora}.`);
       onAceito(dados.id);
@@ -152,8 +172,6 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
   const prioridadeMudou = !!dados.urgenciaCliente && prioridade !== dados.prioridade;
   const sugerido = tiposOs.find((t) => t.id === dados.tipoOsSugeridoId);
   const c = dados.contrato;
-  // O choque de horário aparece antes de aceitar; só avisa, como na Nova OS
-  const quandoISO = DIA.test(dia) && HORA.test(hora) ? deLocalBR(`${dia}T${hora}`)?.toISOString() ?? "" : "";
 
   return (
     <ErrosDoFormulario valor={erros}>
@@ -204,7 +222,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
         <QuemEstaLivre quando={quandoISO} tipoOsId={tipoOsId} unidadeId={dados.unidadeId ?? ""} duracaoMin={duracaoMin} escolhido={temExecutor(execucao)}
           urgente={prioridade === "URGENTE" || !!dados.urgenciaCliente?.startsWith("Urgente")} onAgora={(iso) => { setAgendaMexida(true); setDia(chaveDiaBR(new Date(iso))); setHora(horaBR(iso)); }}
           onEscolher={(tecnicoId) => { const v = aplicarExecutor({ tipo: "tecnico", id: tecnicoId }, opcoes, tipoOsId); if (v) { setExecucao(v); setFaltaExecutor(false); } }} />
-        <AvisoConflito quando={quandoISO} tecnicoIds={execucao.tecnicoIds} duracaoMin={duracaoMin} />
+        <AvisoConflito quando={quandoISO} tecnicoIds={execucao.tecnicoIds} duracaoMin={duracaoMin} onVisto={verConflito} />
 
         <FormField label="Duração estimada (minutos)" name="duracaoMin" valor={duracaoMin}>
           <Input type="number" min={1} inputMode="numeric" value={duracaoMin} onChange={(e) => setDuracaoMin(e.target.value)} disabled={salvando} data-duracao-aceite />
@@ -248,7 +266,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
       </div>
       <footer className="p-3 border-t border-surface-border flex items-center justify-end gap-2 bg-white">
         <Button variant="secondary" onClick={onVoltar} disabled={salvando}>Cancelar</Button>
-        <Button onClick={aceitar} loading={salvando} data-aceitar-e-agendar><Check className="w-4 h-4" /> Aceitar e agendar</Button>
+        <Button onClick={aceitar} loading={salvando} data-aceitar-e-agendar><Check className="w-4 h-4" /> {visto?.recusado && visto.chave === `${quandoISO}|${execucao.tecnicoIds.join(",")}` ? "Agendar assim mesmo" : "Aceitar e agendar"}</Button>
       </footer>
     </ErrosDoFormulario>
   );
