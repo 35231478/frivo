@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, ClipboardCheck, Eye } from "lucide-react";
+import { hrefTransferirParaVeiculo } from "@/lib/estoque/movimentacao-manual";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 
 /** O menu Ações de um veículo em Estoque › Veículos: abrir o estoque dele, transferir e fazer o inventário */
@@ -14,7 +15,7 @@ export function AcoesVeiculoEstoque({ id, rotulo, podeTransferir, podeInventario
       {(fechar) => (
         <>
           <ItemMenu id="abrir" icone={Eye} href={`/estoque/veiculos?veiculo=${id}`} onClick={fechar}>Ver estoque do veículo</ItemMenu>
-          {podeTransferir && <ItemMenu id="transferir" icone={ArrowLeftRight} href={`/estoque/veiculos?veiculo=${id}&transferir=1`} onClick={fechar}>Transferir</ItemMenu>}
+          {podeTransferir && <ItemMenu id="transferir" icone={ArrowLeftRight} href={hrefTransferirParaVeiculo(id)} onClick={fechar}>Transferir</ItemMenu>}
           {podeInventario && <ItemMenu id="inventario" icone={ClipboardCheck} href={`/estoque/contagens/nova?veiculo=${id}`} onClick={fechar}>Novo inventário</ItemMenu>}
         </>
       )}
