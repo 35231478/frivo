@@ -461,7 +461,6 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 
 | Tela | Arquivo | Primeira vez | Sem resultado | Sem permissão | Erro ou sem internet |
 |---|---|---|---|---|---|
-| Link da admissão · Documentos para assinar | `components/admissao/documentos-da-admissao.tsx` | não se aplica: só aparece com documento na fila | sem pesquisa | sim | sim |
 | Admissões · Ações | `components/admissao/acoes-admissao.tsx` | sim: “Nenhum documento enviado.” | sem pesquisa | página | página |
 | Admissões | `app/(dashboard)/admissoes/page.tsx` | sim: “Nenhuma admissão em andamento.” | sim | página | página |
 | Checklist de veículo · Histórico | `components/veiculos/checklist-diario.tsx` | a mesma do período | sim | sim | sim |
@@ -493,6 +492,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Folha do mês | `components/folha/folha-do-mes-view.tsx` | sim: “Nenhuma guia nem benefício neste mês.” | sim | página | página |
 | Histórico de viagens · viagens lista | `components/veiculos/viagens-lista.tsx` | a mesma do período | sim | página | página |
 | Lançar a folha no financeiro e Custo de pessoal · Reabrir folha | `components/folha/reabrir-folha.tsx` | não se aplica: diz "Nenhuma conta lançada no financeiro" | sem pesquisa | página | sim |
+| Link da admissão · Documentos para assinar | `components/admissao/documentos-da-admissao.tsx` | não se aplica: só aparece com documento na fila | sem pesquisa | sim | sim |
 | Métricas do app | `components/equipes/metricas-app.tsx` | sim: “Nenhuma atividade concluída nos últimos … dias.” | sem pesquisa | página | página |
 | Novo envio de documentação · Colaboradores | `components/documentacao/novo-envio.tsx` | não se aplica: o envio começa pela escolha do cliente | sem pesquisa | sim | sim |
 | Novo envio de documentação · Prévia do pacote | `components/documentacao/previa-pacote.tsx` | sim: “Nenhum documento dos tipos marcados para estes colaboradores.” | sem pesquisa | página | página |
