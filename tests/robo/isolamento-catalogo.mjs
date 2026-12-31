@@ -9,13 +9,16 @@ export const PERMISSOES_VENDEDOR = {
   orcamentos: ["visualizar", "criar", "editar", "verSoProprios"], contratos: ["visualizar"],
 };
 
-/** Um usuário por perfil. `preset` = o perfil pronto de lib/permissoes.ts; NADA = nenhuma permissão; VENDEDOR = PERMISSOES_VENDEDOR. */
+/** Um usuário por perfil. `preset` = o perfil pronto de lib/permissoes.ts; NADA = nenhuma permissão; VENDEDOR = PERMISSOES_VENDEDOR; VENDAS, ATENDIMENTO e ALMOXARIFE = os prontos de lib/empresa/padroes.ts. */
 export const PERFIS_CANARIO = [
   { id: "administrador", nome: "Administrador", preset: "TUDO" },
   { id: "gestor", nome: "Gestor", preset: "SUPERVISOR" },
   { id: "financeiro", nome: "Financeiro", preset: "FINANCEIRO" },
   { id: "atendente", nome: "Atendente", preset: "ADMINISTRATIVO" },
   { id: "vendedor", nome: "Vendedor", preset: "VENDEDOR" },
+  { id: "vendas", nome: "Vendas", preset: "VENDAS" },
+  { id: "atendimento", nome: "Atendimento", preset: "ATENDIMENTO" },
+  { id: "almoxarife", nome: "Almoxarife", preset: "ALMOXARIFE" },
   { id: "auxiliar", nome: "Auxiliar", preset: "AUXILIAR" },
   { id: "tecnico", nome: "Técnico", preset: "TECNICO" },
   { id: "contador", nome: "Contador", preset: "CONTADOR" },

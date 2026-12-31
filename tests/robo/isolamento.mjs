@@ -39,6 +39,7 @@ const SEGREDO_CRON = "robo-cron-local-nao-e-de-producao";
 
 /** O registro de cada parâmetro: o segmento de antes (o mais específico primeiro, pelo começo do endereço). */
 const PARAMETROS = [
+  [/^\/contratos/, "empenhoId", "ContratoEmpenho"], [/^\/contratos/, "aditivoId", "ContratoAditivo"], [/^\/formularios/, "vinculoId", "FormularioVinculo"],
   // rotas de 23/12: o par (rota, parâmetro) mais específico vem antes da regra geral de baixo
   [/arts\/\[id\]\/itens/, "itemId", "ArtItem"], [/pmocs\/laudos\/\[laudoId\]\/historico/, "itemId", "LaudoQualidadeArHistorico"], [/atividades\/\[atividadeId\]\/equipamentos/, "vinculoId", "AtividadeEquipamento"],
   [/fornecedores\/\[id\]\/anexos/, "anexoId", "FornecedorAnexo"], [/./, "recebimentoId", "PedidoCompraRecebimento"], [/./, "cotacaoId", "CotacaoCompra"], [/./, "ajusteId", "OrcamentoIaAjuste"], [/./, "versaoId", "OrcamentoVersao"], [/./, "regraId", "ServicoMunicipio"],
