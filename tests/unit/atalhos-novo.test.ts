@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, letraComAlt, teclaDaTela, textoAtalho, textoAtalhoDoisToques } from "@/lib/atalhos/novo";
+import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, letraComAlt, podeTransferir, TECLA_TRANSFERENCIA, teclaDaTela, textoAtalho, textoAtalhoDoisToques } from "@/lib/atalhos/novo";
 import { HREF_NOVO } from "@/lib/dashboard/visao-geral";
 
 const TODOS = ATALHOS_NOVO.map((a) => a.item);
@@ -26,7 +26,7 @@ describe("atalhos do Novo", () => {
     expect(lerTecla({ key: "®", code: "KeyR", altKey: true }, null, 1000, TODOS).acao).toMatchObject({ item: "receber" });
     expect(Object.fromEntries(ATALHOS_NOVO.map((a) => [a.item, textoAtalho(a.item)]))).toEqual({
       os: "Alt+S", orcamento: "Alt+O", venda: "Alt+V", cliente: "Alt+L", contrato: "Alt+B", receber: "Alt+R", pagar: "Alt+D",
-      fornecedor: "Alt+F", produto: "Alt+X", servico: "Alt+Q", compra: "Alt+P",
+      fornecedor: "Alt+F", produto: "Alt+X", servico: "Alt+Q", compra: "Alt+P", equipamento: "Alt+E", colaborador: "Alt+C",
     });
     // Alt + letra sem atalho, ou sem permissão, não faz nada (e não segura a tecla do navegador)
     expect(lerTecla({ key: "z", code: "KeyZ", altKey: true }, null, 1000, TODOS).acao).toBeNull();
@@ -78,6 +78,11 @@ describe("atalhos do Novo", () => {
     expect(itensNovoPermitidos(pode(["configuracoes.gerenciar"]), () => true)).toEqual(["fornecedor", "produto", "servico"]);
     expect(itensNovoPermitidos(pode(["compras.gerenciar"]), () => true)).toEqual(["compra"]);
     expect(itensNovoPermitidos(pode(["compras.gerenciar"]), (m) => m !== "compras")).toEqual([]);
+    // Equipamento e Colaborador (os cadastros da primeira hora) seguem a exigência da tela de cada um
+    expect(itensNovoPermitidos(pode(["equipamentos.criar", "equipes.gerenciar"]), () => true)).toEqual(["equipamento", "colaborador"]);
+    expect(itensNovoPermitidos(pode(["equipamentos.criar"]), (m) => m !== "equipamentos")).toEqual([]);
+    expect(podeTransferir(pode(["financeiro.fluxoCaixa"]), () => true)).toBe(true);
+    expect(podeTransferir(pode(["financeiro.contasReceber"]), () => true)).toBe(false);
     expect(itensNovoPermitidos(pode([]), () => true)).toEqual([]);
   });
 
@@ -88,9 +93,16 @@ describe("atalhos do Novo", () => {
     });
   });
 
+  it("receita e despesa têm no menu o nome da tela que abrem (Nova receita, Nova despesa)", () => {
+    const rotulo = (item: string) => ATALHOS_NOVO.find((a) => a.item === item)!.rotulo;
+    expect([rotulo("receber"), rotulo("pagar")]).toEqual(["Receita", "Despesa"]);
+    expect(readFileSync("app/(dashboard)/financeiro/contas-receber/nova/page.tsx", "utf8")).toContain('titulo="Nova receita"');
+    expect(readFileSync("app/(dashboard)/financeiro/contas-pagar/nova/page.tsx", "utf8")).toContain('titulo="Nova despesa"');
+  });
+
   it("letras distintas, e o menu Novo e o layout do painel usam os atalhos", () => {
     expect(new Set(ATALHOS_NOVO.map((a) => a.tecla)).size).toBe(ATALHOS_NOVO.length);
-    expect(ATALHOS_NOVO.map((a) => a.tecla)).not.toContain("n");
+    for (const t of ["n", TECLA_TRANSFERENCIA]) expect(ATALHOS_NOVO.map((a) => a.tecla)).not.toContain(t);
     expect(textoAtalhoDoisToques("os")).toBe("N S");
     expect(readFileSync("components/dashboard/novo-registro.tsx", "utf8")).toMatch(/textoAtalho\(id\)/);
     expect(readFileSync("app/(dashboard)/layout.tsx", "utf8")).toMatch(/<AtalhosTeclado \/>/);

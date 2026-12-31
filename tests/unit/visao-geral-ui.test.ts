@@ -466,6 +466,27 @@ describe("Topo", () => {
     expect($('[data-acao="novo-painel"]')).toBeNull();
   });
 
+  it("Alt+T abre a transferência; sem a permissão, com o foco num campo ou com o Nova da própria tela, não", async () => {
+    const fetchDeAntes = globalThis.fetch;
+    const pedir = vi.fn(async () => Response.json({ erro: "x" }, { status: 500 }));
+    globalThis.fetch = pedir as any;
+    const altT = (alvo: EventTarget = document.body) => act(async () => { alvo.dispatchEvent(new KeyboardEvent("keydown", { key: "t", code: "KeyT", altKey: true, bubbles: true, cancelable: true })); });
+    try {
+      render(createElement(NovoRegistro, { itens: ["pagar"] }));
+      await altT();
+      expect(pedir).not.toHaveBeenCalled();
+      render(createElement(NovoRegistro, { itens: ["transferencia"] }));
+      const campo = document.body.appendChild(document.createElement("input"));
+      campo.focus(); await altT(campo); campo.remove();
+      const nova = document.body.appendChild(document.createElement("button"));
+      nova.setAttribute("data-nova", "menu"); await altT(); nova.remove();
+      expect(pedir).not.toHaveBeenCalled();
+      await altT();
+      expect(pedir).toHaveBeenCalledTimes(1);
+      expect(pedir).toHaveBeenCalledWith("/api/financeiro/transferencias");
+    } finally { globalThis.fetch = fetchDeAntes; }
+  });
+
   it("Novo › Transferência abre a gaveta no próprio painel e escreve a descrição pelas contas", async () => {
     const fetchDeAntes = globalThis.fetch;
     globalThis.fetch = vi.fn(async () => Response.json({ contas: [
