@@ -16,6 +16,7 @@
  * Leva I.2 — materiais "Cobrado à parte" (regra da OS = A_PARTE): o uso vira item cobrado da OS, a conferir pelo
  * escritório (lib/os/material-campo-cobranca). Criado, corrigido e removido NA MESMA TRANSAÇÃO do uso.
  */
+import { numeroFatura } from "@/lib/faturamento/fatura";
 import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -386,7 +387,7 @@ async function travadaPeloFaturamento(osId: string, linhaId: string) {
   if (!os) return "OS não encontrada. Atualize a página.";
   if (os.medicaoItens.some((mi) => medicaoValida(mi.medicao))) return "OS já faturada: o material usado não pode mais ser alterado.";
   const fatura = await materialJaFaturado(osId, { materialCampoId: linhaId });
-  if (fatura) return `Este material já está na fatura ${fatura.numero}: não pode mais ser alterado.`;
+  if (fatura) return `Este material já está na fatura ${numeroFatura(fatura.numero)}: não pode mais ser alterado.`;
   return null;
 }
 

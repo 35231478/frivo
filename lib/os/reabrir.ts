@@ -101,7 +101,7 @@ export function impedimentosDaReabertura(f: FatosReabrir): ImpedimentoReabrir[] 
     });
   }
   if (f.fatura) {
-    const nome = `na fatura ${f.fatura.avulsa ? f.fatura.numero : numeroFatura(f.fatura.numero)}`;
+    const nome = `na fatura ${numeroFatura(f.fatura.numero)}`;
     r.push({
       codigo: "FATURADA",
       mensagem: `A OS já está ${nome}.`,

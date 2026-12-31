@@ -213,10 +213,10 @@ describe("OS de contrato — MateriaisDoContrato", () => {
     expect(botao()!.disabled).toBe(false);
     await clicar(botao());
     expect(chamadas.filter((c) => c.metodo === "POST").map((c) => c.url)).toEqual(["/api/ordens/os1/materiais-campo/faturar"]);
-    expect(avisos.toasts).toEqual([["Fatura MED-9 criada com 1 material.", undefined]]);
+    expect(avisos.toasts).toEqual([["Fatura 9 criada com 1 material.", undefined]]);
     expect(nav.refresh).toBe(1);
     const link = $<HTMLAnchorElement>("[data-fatura-materiais]")!;
-    expect([link.getAttribute("href"), link.textContent, link.className.includes("min-h-[44px]")]).toEqual(["/financeiro/faturas/m9", "Abrir a fatura MED-9", true]);
+    expect([link.getAttribute("href"), link.textContent, link.className.includes("min-h-[44px]")]).toEqual(["/financeiro/faturas/m9", "Abrir a fatura 9", true]);
     expect(botao()).toBeNull();
   });
 

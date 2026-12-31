@@ -3,6 +3,7 @@
  * antes é cancelada pelos mesmos passos do Cancelar fatura e sai outra com o que a venda diz agora. Os itens só são
  * regravados quando mudam; a OS que ainda não começou recebe os novos, e a comissão acompanha o valor.
  */
+import { numeroFatura } from "@/lib/faturamento/fatura";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroMudouAgora } from "@/lib/ao-mesmo-tempo/edicao";
@@ -164,7 +165,7 @@ export async function editarVendaAprovada(p: {
       }
       await registrarEvento({
         empresaId, orcamentoId: id, usuarioId, tipo: virouVenda ? "VENDA_CRIADA" : "VENDA_EDITADA",
-        detalhe: refazer && faturas.length ? `Cobrança refeita: a fatura ${faturas.map((f) => f.numero).join(", ")} foi cancelada` : virouVenda ? `Venda de ${formatarMoeda(Number(depois.totalGeral))}` : "Sem mudança na cobrança",
+        detalhe: refazer && faturas.length ? `Cobrança refeita: a fatura ${faturas.map((f) => numeroFatura(f.numero)).join(", ")} foi cancelada` : virouVenda ? `Venda de ${formatarMoeda(Number(depois.totalGeral))}` : "Sem mudança na cobrança",
       }, tx);
       return refazer && faturas.length > 0 || virouVenda;
     }, { timeout: 30_000 });

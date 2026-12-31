@@ -220,6 +220,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           motivoNaoExcluir={motivoNaoExcluir}
           bancoAtivo={bancoBoletoLigado}
           comBoleto={comBoleto}
+          pagaPeloBoleto={cobrancas.some((c) => c.boletoStatus === "PAGO")}
           boletosEmAberto={cobrancas.filter((c) => c.boletoStatus === "EMITIDO").length}
           formaSugerida={formaSugerida}
           contaSugerida={contaSugerida}

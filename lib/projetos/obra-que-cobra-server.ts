@@ -11,6 +11,7 @@
  * O caminho contrário também: o orçamento aprovado já costuma nascer faturado (Configurações › Orçamentos). O plano de
  * recebimento da obra dele só lança o que ainda falta faturar (recusaPlanoJaFaturado).
  */
+import { numeroFatura } from "@/lib/faturamento/fatura";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { round2 } from "@/lib/arredondar";
@@ -73,7 +74,7 @@ export async function recusaPlanoJaFaturado(db: Db, p: {
   // Medição sem nada a faturar: cada medição aprovada viraria uma segunda cobrança
   if (p.depois <= falta + 0.005 && !(p.mede && falta <= 0)) return null;
   const obras = [...new Set(deOutraObra.map((c) => `contas da obra ${c.projeto!.numero}`))];
-  const numeros = [...faturas.map((f) => f.numero), ...(outra ? [outra.numero] : []), ...obras].join(", ");
+  const numeros = [...faturas.map((f) => `fatura ${numeroFatura(f.numero)}`), ...(outra ? [`medição ${outra.numero}`] : []), ...obras].join(", ");
   const inicio = `O orçamento ${orc.codigo} já foi faturado em ${formatarMoeda(faturado)} (${numeros}).`;
   return falta > 0 ? `${inicio} O plano da obra pode lançar até ${formatarMoeda(falta)}.` : `${inicio} Cancele ${nasFaturas > 0 ? "a fatura" : "essas contas"} para cobrar pela obra.`;
 }

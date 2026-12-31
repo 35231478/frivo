@@ -12,6 +12,9 @@
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { contaDeFatura } from "@/lib/financeiro-status";
 
+/** O boleto pago não se estorna aqui: quem manda estornar uma conta paga por boleto usa esta frase no lugar */
+export const MSG_PAGO_PELO_BOLETO = "Pago pelo boleto no banco: o estorno é com o banco, não aqui.";
+
 /** Motivo mínimo (perda, estorno): uma palavra de verdade, não "." */
 export const MOTIVO_MINIMO = 3;
 
@@ -66,12 +69,12 @@ export function motivoNaoEstornar(c: ContaPerda, r?: RecebimentoEstorno | null):
   if (c.status === "RENEGOCIADO") return "Conta renegociada: desfaça a renegociação antes de estornar.";
   if (r) {
     if (r.estornadoEm) return "Este recebimento já foi estornado. Atualize a página.";
-    if (r.origem === "BOLETO") return "Pago pelo boleto no banco: o estorno é com o banco, não aqui.";
+    if (r.origem === "BOLETO") return MSG_PAGO_PELO_BOLETO;
     if (r.origem === "LEGADO") return "Este recebimento já foi estornado. Atualize a página.";
     return null;
   }
   if (!temBaixaAntiga(c)) return "Escolha o recebimento a estornar.";
-  if (c.boletoStatus === "PAGO") return "Pago pelo boleto no banco: o estorno é com o banco, não aqui.";
+  if (c.boletoStatus === "PAGO") return MSG_PAGO_PELO_BOLETO;
   return null;
 }
 
