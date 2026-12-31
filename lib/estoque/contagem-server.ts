@@ -26,6 +26,7 @@ import {
   diferencaDoItem, lerDataInventario, momentoDoInventario, nomeInventario, numeroContagem, resumoConferencia, rotuloLocal, valorDaDiferenca,
   MAX_PRODUTOS_INVENTARIO, type AbrirContagem, type DecidirContagem, type LancamentoContagem, type SituacaoContagem, type SituacaoItem,
 } from "@/lib/estoque/contagem";
+import { ordemDeContar } from "@/lib/estoque/contagem-fila";
 
 type Tx = Prisma.TransactionClient;
 
@@ -238,14 +239,15 @@ export async function contagemParaContar(ator: AtorContagem, id: string) {
   const itens = await prisma.contagemEstoqueItem.findMany({
     where: { contagemId: id, ...(recontagem && { OR: [{ situacao: "RECONTAR" }, { recontagens: { gt: 0 } }] }) },
     orderBy: { produto: { nome: "asc" } },
-    select: { id: true, produtoId: true, quantidade: true, situacao: true, incluido: true, produto: { select: { nome: true, codigo: true, sku: true, gtin: true, unidade: true } } },
+    select: { id: true, produtoId: true, quantidade: true, situacao: true, incluido: true, produto: { select: { nome: true, codigo: true, sku: true, gtin: true, unidade: true, localEstoque: true } } },
   });
   return {
     ...(await cabecalho(c)), recontagem, comAprovacao: await inventarioComAprovacao(ator.empresaId),
     itens: itens.map((i) => ({
       id: i.id, produtoId: i.produtoId, nome: i.produto.nome, codigo: codigoDoProduto(i.produto), gtin: i.produto.gtin, unidade: i.produto.unidade,
+      onde: c.localTipo === "ALMOXARIFADO" ? i.produto.localEstoque?.trim() || null : null,
       quantidade: i.quantidade == null ? null : arred(Number(i.quantidade)), recontar: i.situacao === "RECONTAR", incluido: i.incluido,
-    })),
+    })).sort(ordemDeContar),
   };
 }
 
