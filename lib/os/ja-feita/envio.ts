@@ -4,7 +4,7 @@
  * parou. A chave da OS e o id de cada gravação não mudam, e o servidor não repete o que já recebeu.
  */
 import { LIMITE_TOTAL_FOTOS_BYTES } from "@/lib/imagem-cliente";
-import { corpoDaOs, type OperacaoPronta } from "@/lib/os/ja-feita/cartao";
+import { corpoDaOs, corpoDaOsNoApp, type OperacaoPronta } from "@/lib/os/ja-feita/cartao";
 import type { CampoLido } from "@/lib/os/ja-feita/leitura";
 import type { JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
 
@@ -25,7 +25,7 @@ export function emLotes(ops: OperacaoPronta[], limite = LIMITE_TOTAL_FOTOS_BYTES
   return atual.length ? [...lotes, atual] : lotes;
 }
 
-const CAMPO_DA_ROTA: Record<string, CampoLido> = { clienteId: "cliente", unidadeId: "local", tipoOsId: "tipo", descricao: "servico", dataAgendada: "inicio", terminoEm: "fim", tecnicoIds: "executor", responsavelId: "executor", equipamentoIds: "equipamentos" };
+const CAMPO_DA_ROTA: Record<string, CampoLido> = { clienteId: "cliente", unidadeId: "local", tipoOsId: "tipo", descricao: "servico", dataAgendada: "inicio", feitoEm: "inicio", terminoEm: "fim", tecnicoIds: "executor", responsavelId: "executor", equipamentoIds: "equipamentos" };
 /** Sem internet, sessão vencida, muitos pedidos ou servidor fora do ar: tenta de novo depois, nada é perdido */
 const esperar = (status: number) => status === 401 || status === 408 || status === 429 || status >= 500;
 
@@ -47,7 +47,7 @@ export async function enviar(entrada: JaFeitaGuardada, m: Meios): Promise<JaFeit
   if (!cartao || !g.confirmadaEm || g.enviada) return g;
 
   if (!g.os) {
-    const r = await pedir(fazer, "/api/ordens", "POST", corpoDaOs(cartao, g.chave, g.confirmadaEm, agora()));
+    const r = await pedir(fazer, g.app ? "/api/tecnico/ordens" : "/api/ordens", "POST", (g.app ? corpoDaOsNoApp : corpoDaOs)(cartao, g.chave, g.confirmadaEm, agora()));
     if (!r || esperar(r.status)) return g;
     if (r.status >= 300 || !r.json?.id || !r.json.atividadeId) {
       // Recusada: volta para o cartão, com o motivo no campo dele

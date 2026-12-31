@@ -24,3 +24,6 @@ export function enviarPendentes(usuarioId: string): Promise<JaFeitaGuardada[]> {
 
 /** "OS-123 registrada." e, quando não concluiu, como ela ficou */
 export const resumoDoEnvio = (g: JaFeitaGuardada) => `${rotuloDaOs(g.os?.numero ?? "")} registrada${g.concluida ? "" : ", em andamento"}.`;
+
+/** A OS registrada, na tela de quem registrou */
+export const enderecoDaOs = (g: JaFeitaGuardada) => (g.app ? `/tecnico?ver=os&a=${g.os!.atividadeId}` : `/ordens/${g.os!.id}`);

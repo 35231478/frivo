@@ -11,17 +11,17 @@ import { temPorEnviar } from "@/lib/os/ja-feita/guardadas";
  */
 const REPETIR_MS = 60_000;
 
-export function EnviarJaFeitas({ usuarioId }: { usuarioId: string }) {
-  const router = useRouter();
+export function EnviarJaFeitas({ usuarioId, app = false }: { usuarioId: string; app?: boolean }) {
+  const router = useRouter(), tela = app ? "/tecnico/ja-feita" : "/ordens/ja-feita";
   useEffect(() => {
     const tentar = async () => {
       if (!temPorEnviar() || navigator.onLine === false) return;
-      const { enviarPendentes, resumoDoEnvio } = await import("@/lib/os/ja-feita/fila");
+      const { enderecoDaOs, enviarPendentes, resumoDoEnvio } = await import("@/lib/os/ja-feita/fila");
       const prontas = await enviarPendentes(usuarioId);
-      if (window.location.pathname === "/ordens/ja-feita") return;
+      if (window.location.pathname === tela) return;
       for (const g of prontas) {
-        if (g.enviada) toast(resumoDoEnvio(g), "sucesso", { rotulo: "Abrir", onClick: () => router.push(`/ordens/${g.os!.id}`) });
-        else toast(`Serviço já feito não registrado: ${g.erro}`, "erro", { rotulo: "Corrigir", onClick: () => router.push(`/ordens/ja-feita?abrir=${g.chave}`) });
+        if (g.enviada) toast(resumoDoEnvio(g), "sucesso", { rotulo: "Abrir", onClick: () => router.push(enderecoDaOs(g)) });
+        else toast(`Serviço já feito não registrado: ${g.erro}`, "erro", { rotulo: "Corrigir", onClick: () => router.push(`${tela}?abrir=${g.chave}`) });
       }
     };
     const chamar = () => { void tentar().catch(() => {}); };
@@ -29,6 +29,6 @@ export function EnviarJaFeitas({ usuarioId }: { usuarioId: string }) {
     window.addEventListener("online", chamar);
     const id = setInterval(chamar, REPETIR_MS);
     return () => { window.removeEventListener("online", chamar); clearInterval(id); };
-  }, [usuarioId, router]);
+  }, [usuarioId, router, tela]);
   return null;
 }

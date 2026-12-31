@@ -37,6 +37,6 @@ export async function POST(req: NextRequest) {
     return uso ? leitura : completarPeloCadastro(leitura, fala, ctx);
   };
   const [leitura, lidos] = await Promise.all([ler(), equipamentosLidos(ctx.empresaId, { qrs, series })]);
-  const lido = await montarCartao({ fala, leitura, escolhas, lidos: lidos.equipamentos, avisosDaLeitura: lidos.avisos }, { ...ctx, agora: new Date() });
+  const lido = await montarCartao({ fala, leitura, escolhas, lidos: lidos.equipamentos, avisosDaLeitura: lidos.avisos, soEu: porta.app }, { ...ctx, agora: new Date() });
   return NextResponse.json(lido, { headers: SEM_CACHE });
 }

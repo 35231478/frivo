@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { PRESETS, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { operacoesDaConferencia, conferenciaInicial } from "@/lib/tecnico/contar-gravar";
 import { emBranco, errosDoCartao, operacoesDoCartao, type CartaoJaFeita, type Lido } from "@/lib/os/ja-feita/cartao";
 import { enviar } from "@/lib/os/ja-feita/envio";
@@ -257,5 +257,34 @@ describe.skipIf(!URL_PG)("OS do que já foi feito, da fala à OS (PostgreSQL rea
     expect(r).toMatchObject({ confirmadaEm: null, erro: expect.any(String) });
     expect(r.enviada).toBeFalsy();
     expect(await total()).toBe(antes);
+  });
+
+  it("pelo app do técnico: a OS é dele, com o equipamento, as horas reais e só os tipos que ele atende", async () => {
+    entrar({ ...PRESETS.TECNICO, ordens: { ...PRESETS.TECNICO.ordens, criar: true } } as Permissoes, { id: "u-rafael", name: "Rafael Lima", email: "t-rafael@empresa.exemplo", role: "TECNICO", tecnicoId: "t-rafael" });
+    m.modelo = { ...DO_MODELO, tecnico: { valor: "Bruno Teixeira", trecho: "o Bruno Teixeira" } };
+    const fala = FALA.replace("o Rafael Lima", "o Bruno Teixeira"), { json, status } = await ler(fala);
+    expect(status).toBe(200);
+    expect(json.cartao).toMatchObject({ clienteId: "c-pao", tecnicos: [{ id: "t-rafael", nome: "Rafael Lima" }], responsavelId: "t-rafael", contratoId: "", equipeId: null });
+    expect(json.trechos.executor).toBeUndefined();
+    // A escolha no cartão: os equipamentos do cliente, só da empresa
+    const { GET } = await import("@/app/api/ordens/ja-feita/equipamentos/route");
+    const doCliente = async (id: string) => (await (await GET(new NextRequest(`http://localhost/x?clienteId=${id}`))).json()).map((e: { id: string }) => e.id);
+    expect(await doCliente("c-pao")).toContain("q-sal");
+    expect(await doCliente("x-hsc")).toEqual([]);
+    const { equipamentos } = await checklist(json.cartao, fala), antes = await total();
+    const g = { ...confirmada(json.cartao, equipamentos, 2), app: true };
+    // O tipo de OS pede uma foto de antes e uma de depois: a pessoa marcou no cartão
+    g.fotos = g.fotos.map((f, i) => ({ ...f, de: { equipamentoId: "q-sal", momento: i ? "DEPOIS" : "ANTES" } }));
+    g.operacoes = operacoesDoCartao(json.cartao, { "q-sal": [{ tipo: "resposta", atividadeId: "", equipamentoId: "q-sal", itemId: "i-succao", dados: { valor: 118, unidade: "psi" } } as any, ...operacoesDaConferencia("", { equipamento: { id: "q-sal" } as any, observacao: null }, { itens: equipamentos[0].itens, campos: [], pecas: [], observacao: null, parado: false, tudoNormal: [] } as any)] }, g.fotos, randomUUID, g.confirmadaEm!, true);
+    const { a, meios } = aparelho((n, depois) => n === 1 && depois);
+    let r = await enviar(g, meios);
+    expect(r.enviada).toBeFalsy();
+    r = await enviar(a.salva ?? g, meios);
+    expect(r).toMatchObject({ enviada: true, concluida: true, avisos: [] });
+    expect(a.pedidos.filter((x) => x.endsWith("/api/tecnico/ordens"))).toHaveLength(2);
+    expect(await total()).toBe(antes + 1);
+    expect(await prisma.atividadeOs.findUnique({ where: { id: r.os!.atividadeId }, select: { status: true, iniciadaEm: true, concluidaEm: true, equipamentos: { select: { equipamentoId: true } } } }))
+      .toEqual({ status: "CONCLUIDA", iniciadaEm: new Date("2026-12-14T17:00:00Z"), concluidaEm: new Date("2026-12-14T18:30:00Z"), equipamentos: [{ equipamentoId: "q-sal" }] });
+    expect(await prisma.osRegistroDepois.count({ where: { ordemServicoId: r.os!.id, usuarioId: "u-rafael" } })).toBe(1);
   });
 });
