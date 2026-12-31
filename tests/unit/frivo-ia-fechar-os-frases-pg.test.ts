@@ -12,6 +12,7 @@ import path from "node:path";
 import { criptografar } from "@/lib/crypto";
 import { permissoesTotais } from "@/lib/permissoes";
 import { TITULO_PASSO, type FormularioFechar, type PassoFechar } from "@/lib/ia/fechar-os";
+import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { AGORA } from "./helpers/prova-ia/semente-fechar-os";
 import { FRASES_FECHAR, semearFrasesFechar, type CartaoCerto, type Dito, type Frase } from "./helpers/prova-ia/frases-fechar-os";
 import { modeloSimulado } from "./helpers/prova-ia/modelo-simulado";
@@ -51,10 +52,12 @@ const qtd = (n: number | null | undefined) => (n == null ? "?" : String(n).repla
 function lido(f: FormularioFechar): CartaoCerto {
   const falta = Object.fromEntries(f.passos.filter((p) => p.situacao === "falta").map((p) => [p.passo, p.falta[0] ?? ""]));
   const marcados = f.passos.filter((p) => p.situacao === "pronto" && p.marcado).map((p) => p.passo as string);
+  const aviso = f.passos.find((p) => p.passo === "faturar")?.avisos?.[0];
   return {
     os: f.os.numero, marcados,
     ...(f.materiais.length && { materiais: f.materiais.map((m) => `${qtd(m.quantidade)} ${m.unidade} de ${m.nome}`) }),
     ...(marcados.includes("faturar") && { vencimento: f.vencimento }),
+    ...(f.parcelas > 1 && { parcelas: f.parcelas }), ...(f.cobranca?.formaPagamento && { forma: f.cobranca.formaPagamento }), ...(aviso && { aviso }),
     ...(Object.keys(falta).length && { falta }),
   };
 }
@@ -63,6 +66,7 @@ function confere(veio: CartaoCerto, certo: CartaoCerto): boolean {
   const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   const fv = veio.falta ?? {}, fc = certo.falta ?? {};
   return veio.os === certo.os && igual(veio.marcados, certo.marcados) && igual(veio.materiais, certo.materiais) && igual(veio.vencimento, certo.vencimento)
+    && igual(veio.parcelas, certo.parcelas) && igual(veio.forma, certo.forma) && !!veio.aviso === !!certo.aviso && (veio.aviso ?? "").startsWith(certo.aviso ?? "")
     && igual(Object.keys(fv).sort(), Object.keys(fc).sort()) && Object.entries(fc).every(([p, m]) => fv[p].startsWith(m));
 }
 function resultadoDe(c: Frase["certo"], veio: unknown): string {
@@ -71,7 +75,7 @@ function resultadoDe(c: Frase["certo"], veio: unknown): string {
   const x = veio as CartaoCerto;
   return [
     x.os, x.marcados.length ? x.marcados.map((p) => TITULO_PASSO[p as PassoFechar]).join(", ") : "nenhum passo marcado", x.materiais?.join(", "),
-    x.vencimento && `vence ${x.vencimento.slice(8)}/${x.vencimento.slice(5, 7)}`, ...Object.entries(x.falta ?? {}).map(([p, m]) => `falta em ${TITULO_PASSO[p as PassoFechar]}: ${m}`),
+    x.vencimento && `${x.parcelas ? `${x.parcelas}x, 1º vencimento` : "vence"} ${x.vencimento.slice(8)}/${x.vencimento.slice(5, 7)}`, x.forma && LABELS_FORMA_PAGAMENTO[x.forma], x.aviso, ...Object.entries(x.falta ?? {}).map(([p, m]) => `falta em ${TITULO_PASSO[p as PassoFechar]}: ${m}`),
   ].filter(Boolean).join(" · ");
 }
 
@@ -80,7 +84,9 @@ const ABERTURA = [
   "Gerado pelo teste `tests/unit/frivo-ia-fechar-os-frases-pg.test.ts`, contra o banco de teste (agora = terça, 15/12/2026, 10:00). Clientes, OS e materiais são fictícios.", "",
   "**O que foi medido:** o caminho do Frivo, da frase ao cartão. O modelo é simulado e passa os nomes como foram ditos, com o erro junto. O Frivo confere se houve pedido, acha a OS e o material, converte a unidade, marca os passos e, na dúvida, pergunta. O cartão conta como certo quando tudo bate: OS, passos marcados, material, vencimento e o que falta.", "",
   "**O que não foi medido:** a leitura da frase pela IA de verdade, que a CI não chama.", "",
+  "**Nas frases de pagamento,** quem lê o parcelamento, o prazo em dias e a forma é a regra do Frivo, nas palavras da pessoa. O modelo não os manda, então a leitura foi medida de verdade.", "",
   "Com o gabarito conferido, a primeira medição deu 54 de 62. As 8 erradas eram abreviação, erro de digitação, \"gás\" e hífen no nome do produto, e foram corrigidas no código. As mesmas frases serviram para medir e para corrigir: frase nova pode errar.", "",
+  "As 24 de pagamento entraram depois, com o gabarito escrito antes da medição: a primeira deu 23 de 24. Outras 46 frases, fora deste banco, acharam 2 leituras erradas e 4 em branco, também corrigidas.", "",
 ];
 
 describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando, o banco de frases (PostgreSQL real)", () => {

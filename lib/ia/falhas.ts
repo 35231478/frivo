@@ -168,6 +168,9 @@ export function valoresDoTexto(texto: string): Set<number> {
   return out;
 }
 
+/** A fala pede esta ação (a mesma regra do bloqueio) */
+export const falaPede = (ferramenta: string, fala: string) => !!PEDIDO[ferramenta]?.test(normalizarFala(fala));
+
 /** Alguma ação foi pedida nas palavras da pessoa? Sem isso, nenhum preparar_* passaria (acaoSemPedido): nem vai ao modelo */
 export const pedeAlgumaAcao = (falas: readonly string[]) => falas.map((f) => normalizarFala(f)).some((t) => Object.values(PEDIDO).some((p) => p.test(t)));
 

@@ -99,6 +99,15 @@ describe("Chat da Frivo IA: o cartão de fechar a OS", () => {
     expect(acoes[0].fechamento).toMatchObject({ parcelas: 4, cobranca: { ...COBRANCA, formaPagamento: "PIX" } });
   });
 
+  it("aviso do que foi dito de dois jeitos: aparece em destaque no passo e não impede o Confirmar", async () => {
+    fechamento = { ...FECHAMENTO, cobranca: COBRANCA, passos: FECHAMENTO.passos.map((x) => (x.passo === "faturar" ? { ...x, avisos: ["A frase traz mais de um parcelamento. Escolha um."] } : x)) };
+    await abrir();
+    expect(txt($("[data-passo-fechar=faturar] [data-aviso-passo]"))).toBe("A frase traz mais de um parcelamento. Escolha um.");
+    expect($("[data-aviso-passo]")!.className).toContain("text-atencao-texto");
+    await clicar("[data-confirmar-proposta]");
+    expect(acoes).toHaveLength(1);
+  });
+
   it("sem categoria, o aviso fica no passo e nada é enviado", async () => {
     fechamento = { ...FECHAMENTO, cobranca: { ...COBRANCA, categoriaId: "" } };
     await abrir();

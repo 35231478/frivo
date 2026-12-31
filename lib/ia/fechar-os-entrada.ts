@@ -22,7 +22,7 @@ export const entradaFechar = z.object({
 export type EntradaFechar = z.infer<typeof entradaFechar>;
 
 export const DESCRICAO_FECHAR =
-  "Fecha, conclui ou encerra uma OS num cartão só, com material usado, fatura, boleto, nota e relatório pedidos juntos. Só PREPARA.";
+  "Fecha, conclui ou encerra uma OS num cartão só, com material usado, fatura (e parcelas), boleto, nota e relatório pedidos juntos. Só PREPARA.";
 
 export const SCHEMA_FECHAR = {
   type: "object",

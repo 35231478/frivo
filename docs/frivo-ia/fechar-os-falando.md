@@ -35,6 +35,24 @@ Os nomes e a ordem são os das telas do Frivo.
 - **Sem a permissão de Contas a receber**, o passo mostra só valor, parcelamento e vencimento. O resto segue os padrões da empresa.
 - **Ficam na tela da conta:** centro de custo, rateio, código de referência e repetição. O centro de custo do orçamento é mantido.
 
+## O pagamento dito na frase
+
+O Frivo lê o parcelamento, o prazo em dias e a forma de pagamento nas palavras da pessoa e preenche o cartão. A pessoa confere e confirma.
+
+| A pessoa diz | O cartão abre com |
+| --- | --- |
+| "em 3x no Pix" | 3x, PIX, 1º vencimento padrão da empresa |
+| "boleto para 30 dias" | À vista, Boleto, vencimento daqui a 30 dias |
+| "entrada e mais duas", "1+2", "3x com entrada" | 3x, a primeira hoje |
+| "30/60/90" | 3x, a primeira daqui a 30 dias, as outras no mesmo dia de cada mês |
+| "à vista no Pix" | À vista, PIX, vencimento hoje |
+| Nada sobre pagamento | O padrão da empresa |
+
+- **Dito de dois jeitos** ("2x ou 3x", "Pix ou boleto"): o campo fica no padrão ou em branco, e o passo avisa.
+- **O que o cartão não representa** (entrada com valor próprio, parcela a cada 15 dias, "15/30/45"): fica no padrão, e o passo avisa para dividir na tela da conta.
+- **Vale até a frase que pediu o fechamento.** A condição de um pedido anterior não passa para outra OS. Dita de novo ("melhor em 5x"), vale a mais nova.
+- **O texto da IA e o dos registros não contam**, só o que a pessoa digitou ou falou.
+
 ## As regras
 
 - Entra o passo pedido, o que ele precisa e o que a empresa já usa. O pedido vem marcado; o que não foi pedido vem desmarcado.

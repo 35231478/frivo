@@ -34,6 +34,8 @@ export interface PassoDoFechamento {
   marcado: boolean;
   /** O que o passo vai fazer (ou o que já foi feito) */
   linhas: string[];
+  /** O que conferir antes de confirmar; não impede o passo */
+  avisos?: string[];
   /** O que falta para ele poder sair */
   falta: string[];
   /** Onde se resolve o que falta */
@@ -218,7 +220,7 @@ export function fechamentoValido(v: unknown): FormularioFechar | null {
     const r = p.resolver as Record<string, unknown> | undefined;
     return [{
       passo: p.passo, situacao: p.situacao === "feito" ? "feito" : p.situacao === "pronto" && !falta.length ? "pronto" : "falta", marcado: p.marcado === true,
-      linhas: textos(p.linhas, 6), falta,
+      linhas: textos(p.linhas, 6), falta, ...(textos(p.avisos, 4).length && { avisos: textos(p.avisos, 4) }),
       ...(r && texto(r.rotulo) && interno(r.href) && { resolver: { rotulo: texto(r.rotulo, 60), href: r.href } }),
       precisa: (Array.isArray(p.precisa) ? p.precisa : []).filter(ehPassoFechar).filter((x) => x !== p.passo),
     }];

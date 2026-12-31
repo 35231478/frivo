@@ -20,6 +20,8 @@ export interface ContextoIA {
   /** O cadastro de colaborador ligado ao login (o da sessão). No app, só as OS com atividade dele existem; sem ele, nenhuma */
   tecnicoId?: string | null;
   agora?: Date;
+  /** O que a PESSOA digitou nesta conversa, da mais nova para a mais antiga (nunca o texto do modelo nem o do banco) */
+  falas?: readonly string[];
   /** Loja de Módulos: os módulos que a empresa desligou — ferramenta de módulo desligado nem é oferecida à IA */
   desligados?: ModulosDesligados | null;
 }
