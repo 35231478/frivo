@@ -25,7 +25,12 @@ export interface CondicoesAnteriores { prazo: string; garantiaServico: string; g
 export interface LinhaAnterior extends BaseDoPreco { doCliente: boolean; condicoes: CondicoesAnteriores }
 export type ItemProcurado = { tipo: TipoItemOrcar; catalogoId: string | null; descricao: string };
 
-/** O último preço de cada item, pela chave do item (chaveDoItem) */
+/** "Troca do quadro" e "troca de quadro" são o mesmo item escrito à mão */
+const PREPOSICAO = /^(?:de|d[ao]s?|em|n[ao]s?|para|com|e|[ao]s?)$/i;
+const palavrasEscritas = (s: string) => s.trim().split(/\s+/).filter((p) => !PREPOSICAO.test(p));
+export const chaveDaBase = (i: ItemProcurado) => chaveDoItem(i.catalogoId ? i : { ...i, descricao: palavrasEscritas(i.descricao).join(" ") });
+
+/** O último preço de cada item, pela chave do item (chaveDaBase) */
 export async function basesDosItens(ctx: ContextoIA, clienteId: string | null, itens: readonly ItemProcurado[], regra: CobrancaMateriais): Promise<Map<string, LinhaAnterior>> {
   const bases = new Map<string, LinhaAnterior>();
   if (!itens.length || !pode(ctx.permissoes, "orcamentos", "visualizar", ctx.role)) return bases;
@@ -35,7 +40,7 @@ export async function basesDosItens(ctx: ContextoIA, clienteId: string | null, i
   const doTipo = (tipo: TipoItemOrcar) => itens.filter((i) => i.tipo === tipo);
   const quais = (l: ItemProcurado[], coluna: "servicoId" | "produtoId") => [
     { [coluna]: { in: l.flatMap((i) => i.catalogoId ?? []) } },
-    ...l.filter((i) => !i.catalogoId).map((i) => ({ [coluna]: null, descricao: { equals: i.descricao.trim(), mode: "insensitive" as const } })),
+    ...l.filter((i) => !i.catalogoId && palavrasEscritas(i.descricao).length).map((i) => ({ [coluna]: null, AND: palavrasEscritas(i.descricao).map((p) => ({ descricao: { contains: p, mode: "insensitive" as const } })) })),
   ];
   const orcamento = {
     select: { id: true, codigo: true, clienteId: true, dataOrcamento: true, criadoEm: true, prazoExecucao: true, garantiaServico: true, garantiaPecas: true, cliente: { select: { nome: true, nomeFantasia: true } } },
@@ -53,8 +58,8 @@ export async function basesDosItens(ctx: ContextoIA, clienteId: string | null, i
     ]);
     return [
       // O unitário gravado já leva os metros e materiais a mais daquele orçamento: vale o valor antes deles
-      ...s.map((l) => ({ ...l, preco: l.valorBase !== null && Number(l.quantidade) > 0 ? round2(Number(l.valorBase) / Number(l.quantidade)) : Number(l.valorUnitario), chave: chaveDoItem({ tipo: "SERVICO", catalogoId: l.servicoId, descricao: l.descricao }) })),
-      ...p.map((l) => ({ ...l, preco: Number(l.valorUnitario), chave: chaveDoItem({ tipo: "PRODUTO", catalogoId: l.produtoId, descricao: l.descricao }) })),
+      ...s.map((l) => ({ ...l, preco: l.valorBase !== null && Number(l.quantidade) > 0 ? round2(Number(l.valorBase) / Number(l.quantidade)) : Number(l.valorUnitario), chave: chaveDaBase({ tipo: "SERVICO", catalogoId: l.servicoId, descricao: l.descricao }) })),
+      ...p.map((l) => ({ ...l, preco: Number(l.valorUnitario), chave: chaveDaBase({ tipo: "PRODUTO", catalogoId: l.produtoId, descricao: l.descricao }) })),
     ].filter((l) => l.preco > 0).map((l) => ({ ...l, doCliente }));
   };
   // Os do cliente primeiro: o de outro cliente só entra onde ele não tem

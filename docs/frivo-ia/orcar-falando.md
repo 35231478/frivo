@@ -52,3 +52,11 @@ O preço usado é o de antes dos metros e materiais a mais daquele orçamento, p
 | Confirmar | `app/api/ia/acoes/orcar.ts`, que chama `POST /api/orcamentos` |
 
 A gravação é a mesma da tela: não há outro caminho.
+
+## Banco de frases
+
+90 frases em `docs/frivo-ia/orcar-frases.md`, geradas pelo teste `frivo-ia-orcar-frases-pg`. A meta é 98% dos cartões certos.
+
+- Abreviação, erro de digitação e sinônimo só valem quando levam a um item do cadastro. Na dúvida, a pessoa escolhe.
+- Capacidade, prazo, garantia e metros nunca viram preço.
+- Capacidade fora do cadastro: o cartão mostra os serviços parecidos, sem preço.
