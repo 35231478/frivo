@@ -3,7 +3,7 @@
  * gravado aqui: a ferramenta confere as regras da tela e monta o cartão; quem grava é o Confirmar, pela rota da tela
  * (app/api/ia/acoes/executar-comercial).
  *
- * - O preço é o que a pessoa digitou (lib/ia/falhas confere). O orçamento nasce em rascunho e não vai ao cliente.
+ * - O orçamento fica em lib/ia/orcar-server: nasce em rascunho e não vai ao cliente.
  * - A aprovação pode gerar a OS e a cobrança (Configurações › Orçamentos): o cartão diz o que vai sair antes do Confirmar.
  * - Faturar gera a fatura e a conta a receber. A nota e o boleto não saem daqui.
  * - Se o valor mudar entre o cartão e o Confirmar, nada é gravado: por isso ele vai no selo.
@@ -15,11 +15,11 @@ import { acharVendedorIA } from "@/lib/ia/achar-vendedor-server";
 import { citados, type Pendencia } from "@/lib/ia/achar-conta-server";
 import { acharOs, executores, linhaDaOs, quandoVisita, registroDaOs, semOs, type VisitaAchada } from "@/lib/ia/achar-visita-server";
 import { acharOrcamento, escopoOrcamentos, itemDoOrcamento, linhaDoOrcamento, quemVe, registroDoOrcamento } from "@/lib/ia/achar-orcamento-server";
-import { acharLocal } from "@/lib/ia/achar-local-server";
 import { acharBanco, contasBancarias } from "@/lib/ia/ferramentas-contas";
-import { acharCliente, acharTecnico, agendaDoDia, avisoDoCliente, instanteDe, nivelBloqueia, passou, quando, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
+import { acharCliente, acharTecnico, agendaDoDia, instanteDe, nivelBloqueia, passou, quando, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { acharClientesIA } from "@/lib/ia/nomes-server";
-import { clienteDaEscolha } from "@/lib/clientes/escolha";
+import { DESCRICAO_ORCAR, entradaOrcar, SCHEMA_ORCAR } from "@/lib/ia/orcar-entrada";
+import { prepararOrcar } from "@/lib/ia/orcar-server";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { condCardPeriodoOrcamentos } from "@/lib/listas/filtros";
 import { CANAIS_APROVACAO, PODE_APROVAR_PELA_EQUIPE, ROTULO_CANAL } from "@/lib/orcamentos/aprovacao-equipe";
@@ -39,7 +39,6 @@ import { MESES_RENOVACAO_PADRAO, erroDoFimNovo, fimMaisMeses, podeRenovar } from
 import { STATUS_CONTRATO_ATIVO } from "@/lib/contratos/vigencia";
 import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, partesBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
-import { totalDaConta } from "@/lib/arredondar";
 
 type Resultado = ResultadoAcao | Pendencia;
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data no formato AAAA-MM-DD");
@@ -120,33 +119,6 @@ async function prepararDespesaOs(i: z.infer<typeof entradaDespesa>, ctx: Context
   ], registroDaOs(os));
   // Lançada pelo escritório: o comprovante é opcional, como em Adicionar despesa ("Exigir a foto do cupom" é do app)
   return "proposta" in r ? { proposta: { ...r.proposta, comprovante: "opcional" } } : r;
-}
-
-/* ───────── novo orçamento ───────── */
-
-const itemZ = z.object({ descricao: textoCurto(200), quantidade: z.number().positive().max(9999).optional(), valor: valorZ.optional() }).strict();
-const entradaOrcamento = z.object({ cliente: textoCurto(120), local: textoCurto(120).optional(), itens: z.array(itemZ).min(1).max(8) }).strict();
-
-async function prepararOrcamento(i: z.infer<typeof entradaOrcamento>, ctx: ContextoIA): Promise<Resultado> {
-  const cl = await acharCliente(i.cliente, ctx);
-  if (!("cliente" in cl)) return cl as Pendencia;
-  const cliente = cl.cliente!;
-  const semPreco = i.itens.filter((x) => x.valor == null);
-  if (semPreco.length) return { faltando: `o preço de ${semPreco.map((x) => x.descricao).join(" e de ")}` };
-  const l = await acharLocal(clienteDaEscolha(cliente.id), i.local, ctx);
-  if ("erro" in l || "escolher" in l) return l;
-  const itens = i.itens.map((x) => ({ descricao: x.descricao.charAt(0).toUpperCase() + x.descricao.slice(1), quantidade: x.quantidade ?? 1, valorUnitario: x.valor! }));
-  const total = itens.reduce((s, x) => s + totalDaConta(x.quantidade, x.valorUnitario), 0);
-  return selar(ctx, "novo_orcamento", { nome: nomeCli(cliente), corpo: { clienteId: cliente.id, unidadeId: l.local?.id ?? null, servicos: itens, produtos: [] } }, "Novo orçamento", [
-    `Cliente: ${nomeCli(cliente)}`,
-    ...(l.local ? [`Local: ${l.local.nome}`] : []),
-    ...itens.map((x) => (x.quantidade === 1 ? `${x.descricao}: ${formatarMoeda(x.valorUnitario)}` : `${x.descricao}: ${x.quantidade} x ${formatarMoeda(x.valorUnitario)}`)),
-    `Total: ${formatarMoeda(total)}`,
-  ], [
-    ...avisoDoCliente(cliente),
-    ...(l.locais.length > 1 && !l.local ? [`Sem local: o cliente tem ${l.locais.length}. A escolha é no orçamento.`] : []),
-    "Fica em rascunho. Nada vai ao cliente.",
-  ]);
 }
 
 /* ───────── o cliente aprovou ───────── */
@@ -335,17 +307,11 @@ export const FERRAMENTAS_COMERCIAL: Ferramenta[] = [
   },
   {
     nome: "preparar_orcamento",
-    descricao: `Prepara um orçamento novo, em rascunho, com os serviços e os preços que a pessoa disse. ${PROPOSTA}`,
-    entrada: entradaOrcamento,
-    schema: objeto({
-      cliente: CLIENTE, local: texto("O local do cliente, se a pessoa disse"),
-      itens: {
-        type: "array", description: "Um item por serviço",
-        items: objeto({ descricao: texto("O serviço, com as palavras da pessoa"), quantidade: { type: "number" }, valor: { type: "number", description: "Preço de UMA unidade, só o que a pessoa disse" } }, ["descricao"]),
-      },
-    }, ["cliente", "itens"]),
+    descricao: DESCRICAO_ORCAR,
+    entrada: entradaOrcar,
+    schema: SCHEMA_ORCAR,
     exige: [["orcamentos", "criar"]], mostraValores: true,
-    executar: async (i, ctx) => (await nivelBloqueia(ctx, "novo_orcamento")) ?? prepararOrcamento(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "novo_orcamento")) ?? prepararOrcar(i, ctx),
   },
   {
     nome: "preparar_aprovacao",

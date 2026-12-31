@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { ConteudoProposta } from "@/lib/ia/acoes-token";
 import type { ContextoIA } from "@/lib/ia/base";
+import type { EdicaoOrcar } from "@/lib/ia/orcar";
 import type { FeitoIA } from "@/lib/ia/proposta";
 import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
@@ -9,7 +10,7 @@ import { numeroFatura } from "@/lib/faturamento/fatura";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
 import { POST as lancarDespesa } from "@/app/api/ordens/[id]/despesas-campo/route";
-import { POST as criarOrcamento } from "@/app/api/orcamentos/route";
+import { executarOrcar } from "@/app/api/ia/acoes/orcar";
 import { POST as aprovarOrcamento } from "@/app/api/orcamentos/[id]/aprovacao-equipe/route";
 import { POST as gerarOs } from "@/app/api/orcamentos/[id]/gerar-os/route";
 import { POST as faturarOs } from "@/app/api/ordens/[id]/faturar/route";
@@ -29,6 +30,8 @@ interface Ajuda {
   nota: string;
   /** A foto do comprovante que a pessoa anexou no cartão (só a despesa da OS usa) */
   comprovante?: string;
+  /** Novo orçamento: os campos como a pessoa deixou no cartão */
+  orcar?: EdicaoOrcar;
 }
 
 const TIPOS = ["despesa_os", "novo_orcamento", "aprovar_orcamento", "os_do_orcamento", "faturar_os", "novo_cliente", "novo_local", "novo_equipamento"];
@@ -69,12 +72,7 @@ export async function executarComercial(c: ConteudoProposta, ctx: ContextoIA, a:
     return { ok: true, feito: { texto, href }, registro: j.id };
   }
 
-  if (c.tipo === "novo_orcamento") {
-    const r = await criarOrcamento(a.pedido("/api/orcamentos", "POST", d.corpo));
-    if (!r.ok) return falhou(r);
-    const o = await r.json() as { id: string; codigo: string; totalGeral: unknown };
-    return { ok: true, feito: { texto: `${o.codigo} de ${formatarMoeda(Number(o.totalGeral))} para ${d.nome}, em rascunho.`, href: `/orcamentos/${o.id}` }, registro: o.id };
-  }
+  if (c.tipo === "novo_orcamento") return executarOrcar(d, a.orcar, ctx, a);
 
   if (c.tipo === "aprovar_orcamento" || c.tipo === "os_do_orcamento") {
     const id = String(d.orcamentoId);

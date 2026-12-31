@@ -1,0 +1,219 @@
+/**
+ * Frivo IA, "Orçamento pela conversa": o FORMULÁRIO do cartão do orçamento novo. Puro, para o servidor montar e a tela
+ * desenhar.
+ *
+ * Cada item diz de onde veio o preço. Sem preço em lugar nenhum, o campo fica em branco e o Confirmar espera a pessoa
+ * preencher: nenhum valor é estimado. O total usa a mesma conta do orçamento (lib/orcamentos/calculo e materiais), e o
+ * servidor a refaz no Confirmar: se der outro número, nada é gravado.
+ */
+import { calcularOrcamento, round2, type TotaisOrcamento } from "@/lib/orcamentos/calculo";
+import { prepararServicosComMateriais, regraDeCobranca, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
+import { formatarMoeda } from "@/lib/utils";
+
+/** De onde veio o preço do item */
+export const ORIGENS_PRECO = ["DITO", "TABELA", "CADASTRO", "DIGITADO", "SEM"] as const;
+export type OrigemPreco = (typeof ORIGENS_PRECO)[number];
+const TEXTO_ORIGEM: Record<Exclude<OrigemPreco, "SEM">, string> = {
+  DITO: "Preço dito na conversa",
+  TABELA: "Preço da tabela do cliente",
+  CADASTRO: "Preço do cadastro",
+  DIGITADO: "Preço digitado no cartão",
+};
+/** De onde veio o preço, ou por que está em branco */
+export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opcoes">): string {
+  if (i.origem !== "SEM") return `${TEXTO_ORIGEM[i.origem]}${i.catalogoId ? "" : ", item fora do cadastro"}`;
+  if (i.catalogoId) return "Sem preço no cadastro. Informe o preço.";
+  return i.opcoes.length ? "Item não identificado. Escolha no cadastro ou informe o preço." : "Item fora do cadastro. Informe o preço.";
+}
+
+export type TipoItemOrcar = "SERVICO" | "PRODUTO";
+/** Um item do cadastro parecido com o que a pessoa disse */
+export interface OpcaoItem { id: string; tipo: TipoItemOrcar; nome: string; preco: number | null; origem: OrigemPreco; /** O preço da tabela do cliente, quando o item está nela */ tabela: number | null }
+/** Os metros de linha do kit do serviço: os do cartão, o que o kit cobre e o valor do metro a mais */
+export interface MetrosDoItem { linha: number; padrao: number; valor: number }
+
+export interface ItemOrcar {
+  chave: string;
+  /** As palavras da pessoa: valem quando o item não é do cadastro */
+  dito: string;
+  tipo: TipoItemOrcar;
+  catalogoId: string | null;
+  nome: string;
+  quantidade: number | null;
+  preco: number | null;
+  origem: OrigemPreco;
+  tabela: number | null;
+  metros: MetrosDoItem | null;
+  materiais: MaterialOrcamento[];
+  opcoes: OpcaoItem[];
+  /** O que foi dito e não cabe em outro campo: vai na observação da linha */
+  nota: string;
+}
+
+export interface FormularioOrcar {
+  /** `id` vazio: fornecedor que ainda não tem cadastro de cliente */
+  cliente: { id: string; nome: string };
+  /** O valor do campo de cliente (com o prefixo de quem ainda não tem a etiqueta Cliente) */
+  escolha: string;
+  unidadeId: string;
+  /** Os locais do cliente, com a alíquota de ISS de cada um */
+  locais: { id: string; nome: string; iss: number }[];
+  /** A alíquota sem local escolhido (a cidade do cliente ou a da empresa) */
+  iss: number;
+  regra: CobrancaMateriais;
+  podeAlterarTabela: boolean;
+  motivoTabela: string;
+  itens: ItemOrcar[];
+  prazo: string;
+  garantiaServico: string;
+  garantiaPecas: string;
+  /** AAAA-MM-DD */
+  validade: string;
+  descricao: string;
+}
+
+/** O que o Confirmar manda junto do selo (app/api/ia/acoes/orcar confere) */
+export interface EdicaoOrcar {
+  unidadeId: string | null;
+  itens: { tipo: TipoItemOrcar; catalogoId: string | null; descricao: string; quantidade: number; preco: number; metros: number | null; nota: string }[];
+  prazo: string; garantiaServico: string; garantiaPecas: string; validade: string | null; descricao: string;
+  motivoTabela: string;
+  /** O total que a pessoa viu */
+  total: number;
+}
+
+export const MAX_ITENS_ORCAR = 12;
+export const MAX_OPCOES_ITEM = 5;
+export const LIMITE_TEXTO_ORCAR = 5000;
+export const LIMITE_CONDICAO = 200;
+export const PRECO_MAX = 9_999_999;
+export const MOTIVO_TABELA_MIN = 5;
+export const MSG_TOTAL_MUDOU = "O valor mudou depois que o cartão foi preparado. Peça o orçamento de novo.";
+
+/* ───────── a conta ───────── */
+
+type LinhaDaConta = Pick<ItemOrcar, "tipo" | "nome" | "quantidade" | "preco" | "metros" | "materiais">;
+
+/**
+ * A linha do serviço como o orçamento a grava. O valor do metro a mais é por linha; os metros do cartão são de cada
+ * unidade ("5 m cada"), então ele entra multiplicado pela quantidade.
+ */
+export const camposDosMetros = (metros: MetrosDoItem | null, quantidade: number) =>
+  (metros ? { metrosLinha: metros.linha, metrosPadrao: metros.padrao, valorMetroAdicional: round2(metros.valor * quantidade) } : {});
+
+export function totaisDoCartao(itens: readonly LinhaDaConta[], regra: CobrancaMateriais, issAliquota: number): TotaisOrcamento {
+  const dita = (i: LinhaDaConta) => ({ quantidade: i.quantidade ?? 0, valorUnitario: i.preco ?? 0 });
+  const prep = prepararServicosComMateriais(itens.filter((i) => i.tipo === "SERVICO").map((i) => ({ descricao: i.nome, ...dita(i), materiais: i.materiais, ...camposDosMetros(i.metros, i.quantidade ?? 0) })), regra);
+  return calcularOrcamento({
+    servicos: prep.linhas.map((l) => ({ quantidade: l.linha.quantidade, valorUnitario: l.valor.valorUnitario, valorTotal: l.valor.valorTotal })),
+    produtos: [...itens.filter((i) => i.tipo === "PRODUTO").map(dita), ...prep.pecas.map((p) => ({ quantidade: p.quantidade, valorUnitario: p.valorUnitario, valorTotal: p.valorTotal }))],
+    issAliquota,
+  });
+}
+
+/** O valor de um item e o que ele leva dentro: os metros a mais e o que é cobrado à parte */
+export function valoresDoItem(i: ItemOrcar, regra: CobrancaMateriais): { total: number; metros: number; aParte: number } {
+  if (i.tipo === "PRODUTO") return { total: totaisDoCartao([i], regra, 0).totalGeral, metros: 0, aParte: 0 };
+  const { linhas: [l], pecas } = prepararServicosComMateriais([{ descricao: i.nome, quantidade: i.quantidade ?? 0, valorUnitario: i.preco ?? 0, materiais: i.materiais, ...camposDosMetros(i.metros, i.quantidade ?? 0) }], regra);
+  return { total: l.valor.valorTotal, metros: l.valor.ajusteMetros, aParte: round2(pecas.reduce((s, p) => s + p.valorTotal, 0)) };
+}
+
+export const issDoCartao = (f: Pick<FormularioOrcar, "unidadeId" | "locais" | "iss">) => f.locais.find((l) => l.id === f.unidadeId)?.iss ?? f.iss;
+
+/* ───────── o que falta ───────── */
+
+export const foraDaTabela = (i: Pick<ItemOrcar, "tabela" | "preco">) => i.tabela !== null && i.preco !== null && round2(i.preco) !== round2(i.tabela);
+export const semPreco = (i: Pick<ItemOrcar, "preco">) => !(i.preco !== null && i.preco > 0 && i.preco <= PRECO_MAX);
+export const semQuantidade = (i: Pick<ItemOrcar, "quantidade">) => !(i.quantidade !== null && i.quantidade > 0 && i.quantidade <= 9999);
+
+export interface FaltasOrcar { itens: Record<string, { preco?: string; quantidade?: string }>; motivo?: string }
+/** O que impede o Confirmar, no campo de cada coisa (null: nada) */
+export function faltasDoCartao(f: FormularioOrcar): FaltasOrcar | null {
+  const itens: FaltasOrcar["itens"] = {};
+  for (const i of f.itens) {
+    const e = { ...(semPreco(i) && { preco: "Informe o preço." }), ...(semQuantidade(i) && { quantidade: "Informe a quantidade." }) };
+    if (Object.keys(e).length) itens[i.chave] = e;
+  }
+  const motivo = f.itens.some(foraDaTabela) && f.motivoTabela.trim().length < MOTIVO_TABELA_MIN ? "Informe o motivo da alteração do preço de tabela." : undefined;
+  return Object.keys(itens).length || motivo ? { itens, ...(motivo && { motivo }) } : null;
+}
+
+/** As escolhas do cartão para o Confirmar; null quando falta algo */
+export function montarEdicaoOrcar(f: FormularioOrcar): EdicaoOrcar | null {
+  if (!f.itens.length || faltasDoCartao(f)) return null;
+  return {
+    unidadeId: f.unidadeId || null,
+    itens: f.itens.map((i) => ({ tipo: i.tipo, catalogoId: i.catalogoId, descricao: i.nome.slice(0, 200), quantidade: i.quantidade!, preco: i.preco!, metros: i.metros?.linha ?? null, nota: i.nota })),
+    prazo: f.prazo.trim(), garantiaServico: f.garantiaServico.trim(), garantiaPecas: f.garantiaPecas.trim(), validade: f.validade || null, descricao: f.descricao.trim(),
+    motivoTabela: f.itens.some(foraDaTabela) ? f.motivoTabela.trim() : "",
+    total: totaisDoCartao(f.itens, f.regra, issDoCartao(f)).totalGeral,
+  };
+}
+
+/** O item trocado por outro do cadastro, ou pelas palavras da pessoa (null). Preço dito na conversa fica */
+export function comOpcao(i: ItemOrcar, o: OpcaoItem | null, podeAlterarTabela: boolean): ItemOrcar {
+  const dito = i.origem === "DITO" || i.origem === "DIGITADO";
+  const daPessoa = dito && !(o?.tabela != null && !podeAlterarTabela);
+  return {
+    ...i, catalogoId: o?.id ?? null, nome: o?.nome ?? i.dito, tipo: o?.tipo ?? i.tipo, tabela: o?.tabela ?? null, metros: null, materiais: [],
+    ...(daPessoa ? {} : { preco: o?.preco ?? null, origem: o?.origem ?? "SEM" as const }),
+  };
+}
+
+/** O resumo do item numa linha: vai ao modelo, ao histórico e ao cartão de quem está sem o formulário */
+export function linhaDoItem(i: Pick<ItemOrcar, "nome" | "quantidade" | "preco" | "metros">): string {
+  const valor = i.preco === null ? "sem preço" : formatarMoeda(i.preco);
+  return `${i.nome}${i.metros && i.metros.linha !== i.metros.padrao ? ` (${i.metros.linha.toLocaleString("pt-BR")} m de linha)` : ""}: ${i.quantidade === 1 ? valor : `${(i.quantidade ?? 0).toLocaleString("pt-BR")} x ${valor}`}`;
+}
+
+/* ───────── o que veio do servidor ou da conversa guardada ───────── */
+
+type Obj = Record<string, unknown>;
+const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+const id = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 100) : null);
+const numero = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+const lista = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((x): x is Obj => !!x && typeof x === "object").slice(0, max) : []);
+const tipoDe = (v: unknown): TipoItemOrcar => (v === "PRODUTO" ? "PRODUTO" : "SERVICO");
+const origemDe = (v: unknown): OrigemPreco => (ORIGENS_PRECO.includes(v as OrigemPreco) ? v as OrigemPreco : "SEM");
+
+/** O material sem o custo: o cartão só precisa do que entra na conta do cliente */
+export function materiaisDoCartao(v: unknown): MaterialOrcamento[] {
+  return lista(v, 200).flatMap((m) => {
+    const quantidade = numero(m.quantidade), quantidadePadrao = numero(m.quantidadePadrao), valorVendaUnit = numero(m.valorVendaUnit);
+    if (quantidade === null || quantidadePadrao === null || valorVendaUnit === null || !texto(m.descricao, 300)) return [];
+    return [{
+      produtoId: id(m.produtoId), descricao: texto(m.descricao, 300), unidade: texto(m.unidade, 20) || "un", comportamento: m.comportamento === "VENDA_A_PARTE" ? "VENDA_A_PARTE" : "INCLUSO_NO_SERVICO",
+      quantidade, quantidadePadrao, valorVendaUnit, origem: m.origem === "KIT" ? "KIT" : "SOLTO",
+      ...(m.escalaComprimento === true && { escalaComprimento: true, arredondaCima: m.arredondaCima === true, quantidadePorMetro: numero(m.quantidadePorMetro), alteradoMao: false }),
+    } as MaterialOrcamento];
+  });
+}
+export function metrosDoCartao(v: unknown, linha?: number | null): MetrosDoItem | null {
+  const m = v as Obj | null | undefined;
+  const padrao = numero(m?.padrao ?? m?.metrosPadrao);
+  return m && padrao ? { padrao, valor: numero(m.valor ?? m.valorMetroAdicional) ?? 0, linha: linha ?? numero(m.linha) ?? padrao } : null;
+}
+
+export function orcarValido(v: unknown): FormularioOrcar | null {
+  const f = v as Obj | null;
+  const c = f?.cliente as Obj | undefined;
+  const escolha = id(f?.escolha);
+  if (!f || typeof f !== "object" || !c || typeof c !== "object" || !escolha) return null;
+  const itens = lista(f.itens, MAX_ITENS_ORCAR).flatMap((i): ItemOrcar[] => {
+    const nome = texto(i.nome, 200), chave = id(i.chave);
+    if (!nome || !chave) return [];
+    return [{
+      chave, nome, dito: texto(i.dito, 200) || nome, tipo: tipoDe(i.tipo), catalogoId: id(i.catalogoId), quantidade: numero(i.quantidade), preco: numero(i.preco), origem: origemDe(i.origem), tabela: numero(i.tabela),
+      nota: texto(i.nota, 200), metros: metrosDoCartao(i.metros), materiais: materiaisDoCartao(i.materiais),
+      opcoes: lista(i.opcoes, MAX_OPCOES_ITEM).flatMap((o) => (id(o.id) && texto(o.nome, 200) ? [{ id: id(o.id)!, tipo: tipoDe(o.tipo), nome: texto(o.nome, 200), preco: numero(o.preco), origem: origemDe(o.origem), tabela: numero(o.tabela) }] : [])),
+    }];
+  });
+  if (!itens.length) return null;
+  return {
+    cliente: { id: texto(c.id, 100), nome: texto(c.nome, 200) }, escolha, unidadeId: texto(f.unidadeId, 100),
+    locais: lista(f.locais, 200).flatMap((l) => (id(l.id) ? [{ id: id(l.id)!, nome: texto(l.nome, 200), iss: numero(l.iss) ?? 0 }] : [])), iss: numero(f.iss) ?? 0,
+    regra: regraDeCobranca(f.regra), podeAlterarTabela: f.podeAlterarTabela === true, motivoTabela: texto(f.motivoTabela, 300), itens,
+    prazo: texto(f.prazo, LIMITE_CONDICAO), garantiaServico: texto(f.garantiaServico, LIMITE_CONDICAO), garantiaPecas: texto(f.garantiaPecas, LIMITE_CONDICAO),
+    validade: /^\d{4}-\d{2}-\d{2}$/.test(String(f.validade)) ? String(f.validade) : "", descricao: texto(f.descricao, LIMITE_TEXTO_ORCAR),
+  };
+}

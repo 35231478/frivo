@@ -9,6 +9,7 @@ import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
 import type { EdicaoOs } from "@/lib/ia/abrir-os";
 import { ehPassoFechar, passoNaFrase, type EdicaoFechar } from "@/lib/ia/fechar-os";
+import type { EdicaoOrcar } from "@/lib/ia/orcar";
 import type { FeitoIA } from "@/lib/ia/proposta";
 import { edicaoOsSchema, executarAbrirOs } from "@/app/api/ia/acoes/abrir-os";
 import { PUT as salvarAtividade } from "@/app/api/ordens/[id]/atividades/[atividadeId]/route";
@@ -23,6 +24,7 @@ import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
 import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
+import { edicaoOrcarSchema } from "@/app/api/ia/acoes/orcar";
 import { executarVolta, fotoDeAntes, montarVolta, type Volta } from "@/app/api/ia/acoes/desfazer";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
@@ -59,6 +61,8 @@ const corpoSchema = z.object({
   edicao: edicaoOsSchema.optional(),
   /** Fechar a OS: os passos, as quantidades, o vencimento e quem recebe o relatório, como a pessoa deixou no cartão */
   fechamento: fechamentoSchema.optional(),
+  /** Novo orçamento: os itens, o preço, o prazo, a garantia e o texto, como a pessoa deixou no cartão */
+  orcar: edicaoOrcarSchema.optional(),
 }).strict();
 const TIPO_ARQUIVO: Partial<Record<TipoAcao, RegExp>> = {
   despesa_os: /^data:image\//, anexar_pagar: /^data:(image\/|application\/pdf)/, anexar_receber: /^data:(image\/|application\/pdf)/, importar_extrato: /^data:application\/x-ofx/,
@@ -177,16 +181,16 @@ async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string
   return null;
 }
 
-interface DoCartao { comprovante?: string; arquivoNome?: string; edicao?: EdicaoOs; fechamento?: EdicaoFechar; anotar: (marcas: string[]) => Promise<void> }
+interface DoCartao { comprovante?: string; arquivoNome?: string; edicao?: EdicaoOs; fechamento?: EdicaoFechar; orcar?: EdicaoOrcar; anotar: (marcas: string[]) => Promise<void> }
 
-async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { comprovante, arquivoNome, edicao, fechamento, anotar }: DoCartao): Promise<Execucao> {
+async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { comprovante, arquivoNome, edicao, fechamento, orcar, anotar }: DoCartao): Promise<Execucao> {
   const semana = await executarSemana(c, ctx, base);
   if (semana) return semana;
   const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: OBSERVACAO });
   if (contas) return contas;
   const os = await executarOs(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO });
   if (os) return os;
-  const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO, comprovante });
+  const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO, comprovante, orcar });
   if (comercial) return comercial;
   // Grupo 4: banco, boleto, nota e contador. O arquivo do cartão (extrato, comprovante) vai como o formulário da tela
   const ajuda = { pedido: (caminho: string, dados: unknown) => pedido(base, caminho, "POST", dados), comArquivo: (caminho: string, campos: Record<string, string>) => pedidoComArquivo(base, caminho, campos, comprovante, arquivoNome), erroDa };
@@ -250,6 +254,7 @@ export async function POST(req: NextRequest) {
   if (corpo.data.comprovante && !TIPO_ARQUIVO[c.tipo]?.test(corpo.data.comprovante)) return NextResponse.json({ erro: "Este cartão não aceita esse arquivo." }, { status: 400 });
   if (corpo.data.edicao && (c.tipo !== "criar_os" || c.volta)) return NextResponse.json({ erro: "Este cartão não aceita edição." }, { status: 400 });
   if (corpo.data.fechamento && (c.tipo !== "fechar_os" || c.volta)) return NextResponse.json({ erro: "Este cartão não tem passos a escolher." }, { status: 400 });
+  if (corpo.data.orcar && (c.tipo !== "novo_orcamento" || c.volta)) return NextResponse.json({ erro: "Este cartão não aceita edição." }, { status: 400 });
   // De outra empresa ou de outra pessoa: o mesmo "não vale" de um selo torto (não diz de quem é)
   if (c.empresaId !== ctx.empresaId || c.usuarioId !== ctx.usuarioId) return NextResponse.json({ erro: "Esta proposta não vale mais. Peça de novo no chat." }, { status: 400 });
   if (!podeUsar(REQUISITOS_ACAO[c.tipo], ctx)) return NextResponse.json({ erro: "O seu perfil não permite esta ação." }, { status: 403 });

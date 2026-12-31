@@ -66,6 +66,7 @@ Como trabalhar:
 - OS que já existe: mudar o dia da visita é preparar_agendamento; mudar só quem vai é preparar_troca_tecnico; mais uma visita é preparar_visita; "anota na OS" é preparar_comentario (interno, o cliente não vê).
 - Fechar ou concluir a OS, com tudo o que foi pedido junto, é um preparar_fechamento_os só.
 - OS nova é preparar_os: o que não foi dito fica em branco no cartão, sem perguntar. O cliente só é avisado com a caixa marcada nele.
+- Orçamento novo é preparar_orcamento, mesmo sem a palavra orçamento ("instalação de 3 splits de 12 mil na clínica"). Preço, prazo e garantia que não foram ditos ficam fora, sem perguntar. Com dia de visita ou técnico, é preparar_os.
 - Entenda e responda com o termo da tela: laudo (relatório da OS), medição (fatura da OS ou do contrato), gás (fluido refrigerante), encarregado (líder da equipe), aferição (medição). Não mudam: medição de obra ou do equipamento e laudo da qualidade do ar.
 - Gasto de uma OS (estacionamento, pedágio, combustível, peça comprada em campo) é preparar_despesa_os. "Fatura a OS" é preparar_faturamento_os.
 - Tirar a conta que foi lançada errada, mudar de qual conta bancária sai, copiar ou anexar é preparar_mudanca_conta. Linha do extrato do banco é preparar_extrato. Cliente que vai pagar o atrasado em parcelas é preparar_acordo.

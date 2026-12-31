@@ -9,6 +9,7 @@
 import { formularioValido, type FormularioOs } from "@/lib/ia/abrir-os";
 import { fechamentoValido, passosFeitosValidos, type FormularioFechar, type ResultadoPasso } from "@/lib/ia/fechar-os";
 import { hrefInterno } from "@/lib/ia/lista";
+import { orcarValido, type FormularioOrcar } from "@/lib/ia/orcar";
 
 const TIPOS = [
   "criar_os", "agendar_visita", "criar_cobranca", "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes",
@@ -39,6 +40,8 @@ export interface PropostaIA {
   formulario?: FormularioOs;
   /** Fechar a OS: os passos do cartão, cada um com o que falta e com a caixa de marcar */
   fechamento?: FormularioFechar;
+  /** Novo orçamento: os itens com o preço e de onde ele veio, o prazo, a garantia e o texto */
+  orcar?: FormularioOrcar;
   /** O selo do servidor: só com ele o Confirmar grava */
   token: string;
 }
@@ -94,8 +97,9 @@ export function propostaValida(v: unknown): PropostaIA | null {
   const formulario = p.tipo === "criar_os" ? formularioValido(p.formulario) : null;
   const fechamento = p.tipo === "fechar_os" ? fechamentoValido(p.fechamento) : null;
   if (p.tipo === "fechar_os" && !fechamento) return null; // sem os passos não há o que conferir
+  const orcar = p.tipo === "novo_orcamento" ? orcarValido(p.orcar) : null;
   const comprovante = p.comprovante === "opcional" || p.comprovante === "obrigatorio" ? p.comprovante : null;
-  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(formulario && { formulario }), ...(fechamento && { fechamento }), ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
+  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(formulario && { formulario }), ...(fechamento && { fechamento }), ...(orcar && { orcar }), ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
 }
 
 /** As propostas dos resultados das ferramentas (a última de cada tipo; no máximo 2 por resposta). Aceita a proposta no
@@ -117,7 +121,7 @@ export function propostasDosResultados(resultados: unknown[]): PropostaIA[] {
 
 const tirarSelo = (proposta: unknown) => {
   if (!proposta || typeof proposta !== "object") return proposta;
-  const { token: _token, formulario: _formulario, fechamento: _fechamento, ...semToken } = proposta as Record<string, unknown>;
+  const { token: _token, formulario: _formulario, fechamento: _fechamento, orcar: _orcar, ...semToken } = proposta as Record<string, unknown>;
   return { ...semToken, situacao: "aguardando confirmação na tela" };
 };
 
