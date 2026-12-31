@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Copy, Download, ExternalLink, FileUp, Inbox, PackageCheck, Pencil, Repeat, ShoppingCart, Tag, Undo2 } from "lucide-react";
+import { Copy, Download, ExternalLink, FileUp, Inbox, PackageCheck, Pencil, Repeat, ShoppingCart, Tag, Trash2, Undo2 } from "lucide-react";
 import { BarraFiltros, FiltroCanceladosUrl, textoEtiqueta, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
@@ -61,7 +61,7 @@ export interface ListaComprasProps {
 export function ListaCompras(props: ListaComprasProps) {
   // Só entra na seleção o que a pessoa pode excluir
   const { linhas, regras, podeCriar } = props;
-  const ids = useMemo(() => [...(podeCriar ? regras.map((r) => `r-${r.id}`) : []), ...linhas.filter((l) => l.podeExcluir).map((l) => l.id)], [linhas, regras, podeCriar]);
+  const ids = useMemo(() => [...(podeCriar ? regras.map((r) => `r-${r.id}`) : []), ...linhas.filter((l) => l.podeExcluir && !l.avulsa).map((l) => l.id)], [linhas, regras, podeCriar]);
   return (
     <ListaUrl chave="compras" paramBusca="q" qAtual={props.q}>
       <SelecaoLinhasProvider idsPagina={ids}><Corpo {...props} /></SelecaoLinhasProvider>
@@ -127,14 +127,16 @@ function useExcluirMarcadas(linhas: LinhaCompra[], regras: RecorrenciaTela[]) {
   const router = useRouter();
   const { selecionados, limpar } = useSelecaoLinhas();
   const [ocupado, setOcupado] = useState(false);
-  async function excluir() {
-    const recorrentes = regras.filter((r) => selecionados.has(`r-${r.id}`)).map((r) => ({ numero: r.nome, url: `/api/compras/recorrentes/${r.id}` }));
-    const compras = linhas.filter((l) => selecionados.has(l.id)).map((l) => ({ numero: l.numero, url: `/api/exclusao/pedido-compra/${l.id}` }));
+  /** `uma`: o Excluir do Ações da nota sem pedido, com a mesma pergunta e o mesmo aviso do que ficou */
+  async function excluir(uma?: LinhaCompra) {
+    const recorrentes = uma ? [] : regras.filter((r) => selecionados.has(`r-${r.id}`)).map((r) => ({ numero: r.nome, url: `/api/compras/recorrentes/${r.id}` }));
+    const marcadas = uma ? [uma] : linhas.filter((l) => selecionados.has(l.id));
+    const compras = marcadas.map((l) => (l.avulsa ? { numero: etiquetaNota(l.notas[0]), url: `/api/compras/notas/${l.id}/lancar` } : { numero: l.numero, url: `/api/exclusao/pedido-compra/${l.id}` }));
     const alvo = [...recorrentes, ...compras];
     const varias = alvo.length > 1;
     if (!(await confirmar({
       titulo: varias ? `Excluir ${alvo.length} compras?` : `Excluir ${alvo[0].numero}?`,
-      mensagem: [recorrentes.length > 0 && MSG_EXCLUIR_RECORRENTE, compras.length > 0 && "Na compra já recebida, a entrada no estoque e as contas a pagar saem junto. Não dá para desfazer."].filter(Boolean).join("\n"),
+      mensagem: [recorrentes.length > 0 && MSG_EXCLUIR_RECORRENTE, compras.length > 0 && "Na compra já recebida, a entrada no estoque e as contas a pagar saem junto. Não dá para desfazer.", marcadas.some((l) => l.notas.some((n) => !n.servico)) && "A nota volta a ficar por lançar em Notas de compras."].filter(Boolean).join("\n"),
       confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true,
     }))) return;
     setOcupado(true);
@@ -148,10 +150,11 @@ function useExcluirMarcadas(linhas: LinhaCompra[], regras: RecorrenciaTela[]) {
     setOcupado(false);
     const feitas = alvo.length - ficou.length;
     if (feitas) toast(feitas === 1 ? "Compra excluída." : `${feitas} compras excluídas.`);
-    limpar(); router.refresh();
+    if (!uma) limpar();
+    router.refresh();
     if (ficou.length) await confirmar({ titulo: ficou.length === 1 ? "1 compra não foi excluída" : `${ficou.length} compras não foram excluídas`, mensagem: ficou.join("\n"), confirmarTexto: "Fechar", soAviso: true });
   }
-  return { excluir, ocupado, n: selecionados.size, limpar };
+  return { excluir: () => excluir(), excluirUma: (l: LinhaCompra) => excluir(l), ocupado, n: selecionados.size, limpar };
 }
 
 function PilulaMovimento({ l }: { l: LinhaCompra }) {
@@ -176,18 +179,22 @@ function Corpo(props: ListaComprasProps) {
   const { navegar, setBusca } = useListaUrl();
   const { ativa } = useSelecaoLinhas();
   const lote = useExcluirMarcadas(linhas, regras);
+  const { excluirUma } = lote;
   const recorrente = useRecorrente(hoje);
   const comSelecao = ativa && podeCriar;
 
-  /** A nota sem pedido: as ações da nota (o que ela não tem de pedido, como Editar e Clonar, não aparece) */
+  /** A nota sem pedido também é compra: Editar, Clonar e Excluir como nas outras, e as ações da nota */
   const acoesDaNota = (l: LinhaCompra) => (
     <MenuAcoes rotulo={`Ações da ${etiquetaNota(l.notas[0])}`} largura="min-w-48">
       {(fechar) => (
         <>
+          {l.podeAlterar && <ItemMenu id="editar" icone={Pencil} href={`/compras/pedidos/novo?nota=${l.id}`}>Editar</ItemMenu>}
+          {l.podeDuplicar && <ItemMenu id="clonar" icone={Copy} href={`/compras/pedidos/novo?clonarNota=${l.id}`}>Clonar</ItemMenu>}
           <ItemMenu id="abrir" icone={ExternalLink} href={hrefDa(l)}>Abrir a nota</ItemMenu>
           {l.podeDevolver && <ItemMenu id="devolver" icone={Undo2} href={`${hrefDa(l)}?devolver=1`}>Devolver ao fornecedor</ItemMenu>}
           <ItemMenu id="pdf" icone={Download} href={`/api/compras/notas/${l.id}/danfe`} novaAba onClick={fechar}>Baixar PDF</ItemMenu>
           <ItemMenu id="xml" icone={Download} href={`/api/compras/notas/${l.id}/xml`} download onClick={fechar}>Baixar XML</ItemMenu>
+          {l.podeExcluir && <ItemMenu id="excluir" icone={Trash2} perigo onClick={() => { fechar(); void excluirUma(l); }}>Excluir</ItemMenu>}
         </>
       )}
     </MenuAcoes>
@@ -234,7 +241,7 @@ function Corpo(props: ListaComprasProps) {
     ...linhas.map((l): LinhaPro => ({
       id: l.id, atributos: { "data-linha": l.id }, href: hrefDa(l), titulos: { fornecedor: l.fornecedor?.nome, itens: l.itens, nf: l.notas.map(etiquetaNota).join(", ") },
       celulas: {
-        sel: l.podeExcluir ? <CheckboxSelecao id={l.id} rotulo={l.numero} /> : null,
+        sel: l.podeExcluir && !l.avulsa ? <CheckboxSelecao id={l.id} rotulo={l.numero} /> : null,
         numero: l.avulsa ? <span className={PLANILHA.apagado}>—</span> : <Link prefetch={false} href={hrefDa(l)} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{l.numero}</Link>,
         data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.data)}</span>,
         previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{l.previsao ? formatarData(l.previsao) : "—"}</span>,
@@ -308,7 +315,7 @@ function Corpo(props: ListaComprasProps) {
             ))}
             {linhas.map((l) => (
               <li key={l.id} className="px-4 py-3 flex items-start gap-2" data-cartao={l.id}>
-                {comSelecao && l.podeExcluir && <CheckboxSelecao id={l.id} rotulo={l.numero} className="mt-0.5" />}
+                {comSelecao && l.podeExcluir && !l.avulsa && <CheckboxSelecao id={l.id} rotulo={l.numero} className="mt-0.5" />}
                 <Link prefetch={false} href={hrefDa(l)} className="min-w-0 flex-1 space-y-1">
                   <span className="flex items-baseline justify-between gap-2">
                     <span className={cn(PLANILHA.codigo, "text-primary-600")}>{l.avulsa ? etiquetaNota(l.notas[0]) : l.numero}</span>

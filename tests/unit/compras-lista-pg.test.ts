@@ -192,7 +192,7 @@ describe.skipIf(!URL_PG)("Lista de compras (PostgreSQL real)", () => {
       const r = await lista({ periodo: "todos" });
       expect(r.linhas.map((l) => l.id)).toEqual([novo.id, avulsa.id, velho.id]);
       expect([r.total, r.faixas.TODOS, r.faixas.COMPRA]).toEqual([3, 3, 1]);
-      expect(r.linhas[1]).toMatchObject({ avulsa: true, numero: "", movimento: "COMPRA", data: HOJE, valor: 710.77, fornecedor: { nome: "Frigelar" }, podeExcluir: false });
+      expect(r.linhas[1]).toMatchObject({ avulsa: true, numero: "", movimento: "COMPRA", data: HOJE, valor: 710.77, fornecedor: { nome: "Frigelar" }, podeAlterar: true, podeDuplicar: true, podeExcluir: true });
       expect((await lista({ mov: "compra", periodo: "todos" })).linhas.map((l) => l.id)).toEqual([avulsa.id]);
       expect((await lista({ mov: "pedido", periodo: "todos" })).linhas).toHaveLength(2);
       for (const q of ["710,77", "reforcado", avulsa.numero]) expect((await lista({ q, periodo: "todos" })).linhas.map((l) => l.id), q).toEqual([avulsa.id]);

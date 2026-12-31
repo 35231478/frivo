@@ -12,7 +12,8 @@ import { LancamentosDoMes } from "@/components/folha/lancamentos-do-mes";
 import { AvisosDaLinha } from "@/components/folha/previa-folha";
 import { SeloSituacao } from "@/components/folha/selo-situacao";
 import { rotuloCompetencia } from "@/lib/folha/calculo";
-import { PAGO_EM, ROTULO_PAGO_EM, type PagoEm } from "@/lib/folha/financeiro";
+import { jaNoContracheque } from "@/lib/folha/contracheque/rubricas";
+import { bonusDaFoto, PAGO_EM, ROTULO_PAGO_EM, type PagoEm } from "@/lib/folha/financeiro";
 import type { PessoaDoMes } from "@/lib/folha/mes";
 import { faltaDescontar } from "@/lib/folha/vales";
 import type { ValeDaPessoa } from "@/lib/folha/vales-server";
@@ -28,6 +29,9 @@ function Linha({ rotulo, valor, menos, forte, riscada, children }: { rotulo: Rea
     </li>
   );
 }
+
+const JA_NO_CONTRACHEQUE = <span className="text-xs text-ink-muted">Já no contracheque</span>;
+const VALE_O_CONTRACHEQUE = <span className="text-xs text-ink-muted">Conta o contracheque</span>;
 
 /** O mês de uma pessoa: de onde vem o valor a pagar, o que muda só neste mês, os lançamentos e os vales */
 export function PessoaNoMes({ pessoa: p, competencia, aberto, podeVale, aoVale, aoMudar, aoFechar }: {
@@ -58,7 +62,7 @@ export function PessoaNoMes({ pessoa: p, competencia, aberto, podeVale, aoVale, 
   // O foco começa no título, e não no "Pago em": uma seta do teclado ali já gravaria outra forma
   const titulo = useCallback((h: HTMLHeadingElement | null) => h?.focus({ preventScroll: true }), []);
 
-  const f = p.foto;
+  const f = p.foto, c = f.contracheque;
   const fixos = aberto ? p.itensFixos : (f.fixos ?? []).map((x, i) => ({ id: String(i), nome: x.nome, valor: x.valor, fora: false }));
   return (
     <Drawer aberto onFechar={aoFechar} titulo={p.nome}>
@@ -66,20 +70,26 @@ export function PessoaNoMes({ pessoa: p, competencia, aberto, podeVale, aoVale, 
         <section>
           <div className="mb-1 flex items-center justify-between gap-3">
             <h3 ref={titulo} tabIndex={-1} className="text-sm font-semibold text-ink outline-none first-letter:uppercase">{rotuloCompetencia(competencia, true)}</h3>
-            <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${p.id}`} className={BOTAO} data-abrir-ficha>Dados da folha</Link>
+            <span className="flex items-center gap-4">
+              {c && <a href={`/api/folha/contracheques/${c.id}`} target="_blank" rel="noreferrer" className={BOTAO} data-ver-contracheque>Ver contracheque</a>}
+              <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${p.id}`} className={BOTAO} data-abrir-ficha>Dados da folha</Link>
+            </span>
           </div>
           <ul className="divide-y divide-surface-border border-y border-surface-border" data-composicao>
-            <Linha rotulo="Salário" valor={f.base} />
-            {f.adicional > 0 && <Linha rotulo="Adicional" valor={f.adicional} />}
-            {fixos.map((i) => (
-              <Linha key={i.id} rotulo={i.nome} valor={i.valor} riscada={i.fora}>
-                {aberto && <button type="button" className={BOTAO} disabled={enviando} data-item-fixo={i.id} onClick={() => ajustar({ tipo: "ITEM_FORA", referencia: i.id, fora: !i.fora })}>{i.fora ? "Voltar" : "Tirar neste mês"}</button>}
+            {c ? c.rubricas.map((r, i) => (
+              <Linha key={i} rotulo={r.descricao} valor={r.vencimento || r.desconto} menos={!r.vencimento}>{r.referencia && <span className="text-xs text-ink-muted">{r.referencia}</span>}</Linha>
+            )) : <><Linha rotulo="Salário" valor={f.base} />{f.adicional > 0 && <Linha rotulo="Adicional" valor={f.adicional} />}</>}
+            {c && <Linha rotulo="Líquido do contracheque" valor={c.liquido} forte />}
+            {fixos.map((i) => ({ ...i, ja: !!c && jaNoContracheque(i.nome, c.rubricas) })).map((i) => (
+              <Linha key={i.id} rotulo={i.nome} valor={i.valor} riscada={i.fora || i.ja}>
+                {i.ja && JA_NO_CONTRACHEQUE}
+                {aberto && !i.ja && <button type="button" className={BOTAO} disabled={enviando} data-item-fixo={i.id} onClick={() => ajustar({ tipo: "ITEM_FORA", referencia: i.id, fora: !i.fora })}>{i.fora ? "Voltar" : "Tirar neste mês"}</button>}
               </Linha>
             ))}
-            {f.horasExtras > 0 && <Linha rotulo="Horas extras" valor={f.horasExtras} />}
-            {f.bonus > 0 && <Linha rotulo="Bônus" valor={f.bonus} />}
-            {f.descontos > 0 && <Linha rotulo="Descontos" valor={f.descontos} menos />}
-            {p.vales > 0 && <Linha rotulo="Adiantamentos" valor={p.vales} menos />}
+            {f.horasExtras > 0 && <Linha rotulo={c ? "Horas extras lançadas" : "Horas extras"} valor={f.horasExtras} riscada={!!c}>{c && VALE_O_CONTRACHEQUE}</Linha>}
+            {f.bonus > 0 && <Linha rotulo="Bônus" valor={f.bonus} riscada={!bonusDaFoto(f)}>{!bonusDaFoto(f) && JA_NO_CONTRACHEQUE}</Linha>}
+            {f.descontos > 0 && <Linha rotulo={c ? "Descontos lançados" : "Descontos"} valor={f.descontos} menos riscada={!!c}>{c && VALE_O_CONTRACHEQUE}</Linha>}
+            {p.vales > 0 && !p.linha?.contracheque?.adiantamento && <Linha rotulo="Adiantamentos" valor={p.vales} menos />}
             <Linha rotulo="A pagar" valor={p.aPagar} forte><SeloSituacao situacao={p.situacao} />
               {p.linha?.lancada && <Link prefetch={false} href={`/financeiro/contas-pagar/${p.linha.lancada.id}`} className={BOTAO}>{p.linha.lancada.numero}</Link>}
             </Linha>

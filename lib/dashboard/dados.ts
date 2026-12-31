@@ -203,8 +203,8 @@ export async function dadosFinanceiro(empresaId: string, agora = new Date()) {
   // Os vencidos do card "Vencidos" de Contas a receber: a fatura que passou do vencimento conta mesmo sem a nota
   const VENCIDAS = { empresaId, excluidaEm: null, AND: [condStatusVisualReceber("VENCIDO", agora) as object] };
   const [faturado, recebido, aReceber, vencidos, inadimplentes, prox7] = await Promise.all([
-    // Faturado: as vendas do mês pela competência, a conta do Gráfico de vendas da Visão geral (antes, pelo mês do
-    // vencimento). A perda conta (é despesa à parte) e a renegociada também; a renegociação não (o mesmo dinheiro)
+    // Faturado: as vendas do mês já cobradas, pela competência. O Gráfico de vendas soma também a mensalidade prevista
+    // e o imposto retido. A perda conta (é despesa à parte) e a renegociada também; a renegociação não (o mesmo dinheiro)
     vendasNoPeriodo(empresaId, lerPeriodo({ mes: mesAtual(agora) }, agora), { previstas: false }),
     // Recebido pela data de cada recebimento (parcial ou total) + as recebidas antigas
     recebidoNoPeriodo(empresaId, { gte: mesIni, lt: mesFim }),

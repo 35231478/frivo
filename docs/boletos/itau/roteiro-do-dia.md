@@ -8,6 +8,7 @@ para chat, e-mail, print nem documento**. O Inter continua emitindo como hoje du
 
 - [ ] O e-mail do Itaú chegou com o **Client ID** e o **token temporário**. O token vale 7 dias e **uma vez só**.
 - [ ] O gerente confirmou a **cobrança por API, carteira 109**, e a agência e a conta com dígito.
+- [ ] Em **Configurações › Dados da empresa**, a **cidade** e o **estado** estão preenchidos: vão no pedido do certificado.
 - [ ] Para o QR Pix no boleto: o gerente ativou o **Pix Bolecode** e a chave Pix está nessa conta. Sem isso, deixar para depois.
 - [ ] O gerente confirmou que a **tarifa do boleto é debitada à parte**, sem sair do valor creditado. Descontada do
       crédito, a linha do extrato não casa com a conta recebida.
@@ -21,7 +22,8 @@ Em **Configurações › Integrações bancárias › Itaú**.
 
 | | O que fazer | O que deve aparecer | Se não aparecer |
 |---|---|---|---|
-| 1 | Colar o **Client ID** e o **Token temporário**, e clicar em **Gerar certificado**. Não mexer em outro campo antes: o botão só liga assim. O **Client Secret** fica em branco | "Certificado gerado e salvo, válido até dd/mm/aaaa. O Client Secret veio junto e também ficou salvo." | "O Itaú recusou o token temporário": venceu ou já foi usado. Pedir outro ao gerente |
+| 1 | Colar o **Client ID** e o **Token temporário**, e clicar em **Gerar certificado**. Não mexer em outro campo antes: o botão só liga assim. O **Client Secret** fica em branco | "Certificado gerado e salvo, válido até dd/mm/aaaa. O Client Secret veio junto e também ficou salvo." | O motivo aparece logo abaixo do botão. Ver a tabela "Se der errado" |
+| | Depois de gerar, a linha **Próximo passo**, no alto da gaveta, diz o que falta preencher | "Certificado salvo. Falta preencher…" | |
 | 2 | Preencher **Agência** (4 números), **Conta com dígito** e **Carteira** 109 | Os três campos sem aviso | Conferir com o contrato: só números, sem traço |
 | 3 | **Próximo nosso número**: 1, ou o último do outro sistema mais 1 | O número digitado | |
 | 4 | **Conta de recebimento**: a conta do Itaú | O nome da conta | Cadastrar em Contas financeiras e voltar |
@@ -60,6 +62,12 @@ Pago e baixado, o Itaú está pronto. Só então emitir em lote ou escolher a co
 
 | Mensagem | O que é | O que fazer |
 |---|---|---|
+| "No Client ID está um token", "igual ao Client ID", "incompleto" ou "venceu em…" | O Frivo viu antes de enviar: **o token não foi gasto** | Conferir os dois no e-mail e clicar de novo. Vencido: pedir outro |
+| "Falta a cidade…" | O endereço da empresa está incompleto, e **o token não foi gasto** | Preencher em Dados da empresa e voltar |
+| "O Itaú recusou o token temporário" | Venceu, já foi usado ou é de outro Client ID | Conferir se os dois são do mesmo e-mail. São: pedir outro token ao gerente |
+| "Repita com o mesmo token" | O banco não respondeu ou caiu | Clicar de novo com o mesmo token. Recusado: ele já foi usado, pedir outro |
+| "Certificado salvo. Falta o Client Secret" | O banco mandou só o certificado | Pedir o Client Secret ao gerente e preencher em Conexão. Não gerar outro certificado |
+| "Ainda em emissão no banco" | O Itaú aceitou o boleto e ainda registra | Esperar alguns minutos e usar **Conferir boleto no banco**. Não é preciso emitir outro |
 | "O Itaú recusou o Client ID ou o Client Secret" | Um dos dois não bate | Conferir o Client ID no e-mail. Certo e continua: token novo e **Gerar certificado** |
 | "O Itaú recusou o certificado: ele venceu" ou "O certificado do Itaú venceu em…" | O certificado vale 1 ano | Token novo, **Trocar** e **Gerar certificado** |
 | "O Itaú recusou o certificado: confira se ele é desta aplicação" | Certificado de outro Client ID | Gerar de novo, com o Client ID e o token do mesmo e-mail |

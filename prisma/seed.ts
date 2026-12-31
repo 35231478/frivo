@@ -7,11 +7,14 @@ import bcrypt from "bcryptjs";
 import { PRESETS, CORES_PERFIL } from "../lib/permissoes";
 import { proximoCodigoServico } from "../lib/cadastros/codigos";
 import { corDado } from "../lib/ui/tokens";
+import { linhaDoLogin, senhaDoSeed } from "./senha-seed";
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log("Iniciando seed...");
+  // Antes de gravar qualquer coisa: a variável fraca para o seed aqui
+  const { senha, sorteada } = senhaDoSeed();
 
   const empresa = await prisma.empresa.upsert({
     where: { cnpj: "12.345.678/0001-90" },
@@ -34,12 +37,17 @@ async function main() {
     create: { empresaId: empresa.id },
   });
 
-  const senhaHash = await bcrypt.hash("admin123", 12);
+  const EMAIL_ADMIN = "admin@climatotal.com.br";
+  const chaveAdmin = { email_empresaId: { email: EMAIL_ADMIN, empresaId: empresa.id } };
+  const adminJaExistia = !!(await prisma.usuario.findUnique({ where: chaveAdmin, select: { id: true } }));
   const admin = await prisma.usuario.upsert({
-    where: { email_empresaId: { email: "admin@climatotal.com.br", empresaId: empresa.id } },
+    where: chaveAdmin,
     update: {},
-    create: { empresaId: empresa.id, nome: "Administrador", email: "admin@climatotal.com.br", senha: senhaHash, role: Role.ADMIN },
+    create: { empresaId: empresa.id, nome: "Administrador", email: EMAIL_ADMIN, senha: await bcrypt.hash(senha, 12), role: Role.ADMIN },
   });
+
+  // Logo depois de criar: se o seed parar adiante, a senha sorteada já apareceu
+  console.log(linhaDoLogin(EMAIL_ADMIN, { criado: !adminJaExistia, senha, sorteada }));
 
   const respTecnico = await prisma.tecnico.upsert({
     where: { cpf_empresaId: { cpf: "987.654.321-00", empresaId: empresa.id } },
@@ -428,7 +436,6 @@ async function main() {
   }
 
   console.log("\nSeed concluído!");
-  console.log("Login: admin@climatotal.com.br / admin123");
 }
 
 main()

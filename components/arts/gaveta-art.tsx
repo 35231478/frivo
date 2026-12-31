@@ -13,7 +13,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { FormArt, type OpcaoSimples, type RtOpcao } from "@/components/arts/form-art";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
-import type { ArtDetalhe, ItemArtTela, OpcoesDoItem } from "@/lib/arts/art-server";
+import type { ArtAtualDoContrato, ArtDetalhe, ItemArtTela, OpcoesDoItem } from "@/lib/arts/art-server";
 import { Dica } from "@/components/ui/dica";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { plural } from "@/lib/texto/plural";
@@ -98,7 +98,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     await carregar();
   }
 
-  async function salvarItem() {
+  async function salvarItem(moverDe?: string) {
     if (!item) return;
     if (multipla && !item.clienteId) { setErrosItem({ clienteId: "Escolha o cliente." }); return; }
     setOcupado(true); setErrosItem({});
@@ -107,13 +107,25 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     const f = new FormData();
     for (const k of ["clienteId", "contratoId", "unidadeId", "contratante", "inicio", "termino"] as const) f.set(k, item[k]);
     if (anexo.arquivo) f.set("arquivo", anexo.arquivo);
+    if (moverDe) f.set("moverDe", moverDe);
     const r = await fetch(item.id ? `/api/arts/${artId}/itens/${item.id}` : `/api/arts/${artId}/itens`, { method: item.id ? "PUT" : "POST", body: f }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setOcupado(false);
+    if (r?.status === 409 && d?.artAtual) { await perguntarMover(d.artAtual); return; }
     if (!r?.ok) { setErrosItem({ geral: d?.erro ?? "Não foi possível salvar. Tente de novo.", ...(d?.campos ?? {}) }); return; }
     setItem(null); setArquivoItem(null);
-    toast(item.id ? "Item salvo." : "Item incluído.");
+    toast(moverDe ? `Contrato movido para a ART ${art!.numero}.` : item.id ? "Item salvo." : "Item incluído.");
     await recarregar();
+  }
+
+  /** O contrato tem uma ART por vez: estando em outra, quem edita escolhe. Mantendo, o que foi preenchido continua na tela */
+  async function perguntarMover(atual: ArtAtualDoContrato) {
+    const mover = await confirmar({
+      titulo: "Contrato já ligado a outra ART",
+      mensagem: `O contrato ${atual.contratoNumero} está na ART ${atual.numero}. Mover para a ART ${art!.numero}?`,
+      confirmarTexto: "Mover", cancelarTexto: "Manter",
+    });
+    if (mover) await salvarItem(atual.id);
   }
 
   async function tirarItem(i: ItemArtTela) {
@@ -252,7 +264,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                   {Object.entries(errosItem).length > 0 && <p role="alert" className="text-xs text-atrasado-texto" data-erro-item-art>{errosItem.geral ?? Object.values(errosItem)[0]}</p>}
                   <div className="flex justify-end gap-2">
                     <Button size="sm" variant="ghost" onClick={() => { setItem(null); setArquivoItem(null); }} disabled={ocupado}>Cancelar</Button>
-                    <Button size="sm" onClick={salvarItem} loading={ocupado} data-salvar-item-art>{item.id ? "Salvar" : "Incluir"}</Button>
+                    <Button size="sm" onClick={() => salvarItem()} loading={ocupado} data-salvar-item-art>{item.id ? "Salvar" : "Incluir"}</Button>
                   </div>
                 </div>
               )}

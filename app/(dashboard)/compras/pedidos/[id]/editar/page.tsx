@@ -5,6 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { temModulo } from "@/lib/modulos/servidor";
 import { podeEditarPedido, podeVincularNf } from "@/lib/compras/pedido";
 import { carregarPedido, pedidoNoEscopo, pedidoParaTela } from "@/lib/compras/pedido-server";
+import { dadosDaCompraComNota } from "@/lib/compras/compra-com-nota-server";
 import { TelaCheia } from "@/components/ui/tela-cheia";
 import { FormCompra } from "@/components/compras/form-compra";
 
@@ -23,7 +24,7 @@ export default async function EditarCompraPage({ params }: { params: Promise<{ i
   if (!tela.compra?.podeAlterar) redirect(`/compras/pedidos/${id}`);
   return (
     <TelaCheia titulo="Editar compra" lista={`/compras/pedidos/${id}`} aoLadoDoTitulo={tela.numero}>
-      <ProtegerSaida><FormCompra pedido={tela} temFinanceiro={await temModulo(u.empresaId, "financeiro")} podeLancar={podeVincularNf(u)} /></ProtegerSaida>
+      <ProtegerSaida><FormCompra pedido={tela} daNotaLancada={tela.compra.pelaNota ? await dadosDaCompraComNota(u.empresaId, id) : undefined} temFinanceiro={await temModulo(u.empresaId, "financeiro")} podeLancar={podeVincularNf(u)} /></ProtegerSaida>
     </TelaCheia>
   );
 }

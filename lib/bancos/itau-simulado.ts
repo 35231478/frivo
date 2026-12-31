@@ -10,7 +10,7 @@
 import { randomBytes } from "node:crypto";
 import forge from "node-forge";
 import {
-  CAMINHO_BOLECODE, HOSTS_ITAU, carteiraItau, dacNossoNumeroItau, linhaDoCodigoBarras, modulo10, nossoNumeroItau, valorItau,
+  CAMINHO_BOLECODE, HOSTS_ITAU, carteiraItau, codigosDaRespostaItau, dacNossoNumeroItau, linhaDoCodigoBarras, modulo10, nossoNumeroItau, valorItau,
 } from "@/lib/bancos/itau-regras";
 
 export function itauSimulado(): boolean {
@@ -26,11 +26,16 @@ interface BoletoSim {
   valor: number; vencimento: string; situacao: "Em Aberto" | "Paga" | "Baixada";
   linha: string; barras: string; pix: string | null;
   pagamento: { valor: number; data: string } | null;
+  /** Aceito com 202: em quantas consultas ainda não aparece (Infinity = até concluirRegistrosSimulados) */
+  emRegistro: number;
 }
 interface AvisoSim { urlAviso: string; urlOauth: string; clientId: string; segredo: string }
 interface Estado { boletos: Map<string, BoletoSim>; avisos: Map<string, AvisoSim>; ca: { cert: forge.pki.Certificate; key: forge.pki.rsa.PrivateKey } | null; falha: FalhaSim | null }
-/** O próximo pedido de boleto: "registra e cala" (o banco fez e a resposta se perdeu), "cala" ou "erro 500" (não fez) */
-export type FalhaSim = "registra e cala" | "cala" | "erro 500";
+/**
+ * O próximo pedido de boleto: "registra e cala" (o banco fez e a resposta se perdeu), "cala" ou "erro 500" (não fez),
+ * "em andamento" (202, aparece na segunda consulta) ou "em andamento demorado" (202, só aparece depois)
+ */
+export type FalhaSim = "registra e cala" | "cala" | "erro 500" | "em andamento" | "em andamento demorado";
 
 const g = globalThis as unknown as { __itauSimulado?: Estado };
 const estado = (): Estado => (g.__itauSimulado ??= { boletos: new Map(), avisos: new Map(), ca: null, falha: null });
@@ -39,6 +44,13 @@ const estado = (): Estado => (g.__itauSimulado ??= { boletos: new Map(), avisos:
 export const zerarItauSimulado = () => { g.__itauSimulado = undefined; };
 /** Só para os testes: o próximo pedido de boleto falha deste jeito (uma vez) */
 export const falharProximaEmissaoSimulada = (falha: FalhaSim) => { estado().falha = falha; };
+
+/** Só para os testes: os boletos aceitos com 202 passam a aparecer */
+export const concluirRegistrosSimulados = () => { for (const b of estado().boletos.values()) b.emRegistro = 0; };
+
+/** O que o Itaú recusa nos textos, e o tamanho de cada campo */
+const RECUSADOS = /[[\]:<>&;"'“”‘’()#*/\\\u0308ÄËÏÖÜäëïöü]/;
+const TAMANHOS: Record<string, number> = { nome_pessoa: 50, nome_logradouro: 45, nome_bairro: 15, nome_cidade: 20 };
 
 const so = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 const hojeISO = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
@@ -154,6 +166,12 @@ function emitir(body: any, comPix: boolean) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento) || vencimento < hojeISO()) campos.push({ campo: "data_vencimento", mensagem: "Data de vencimento não pode ser anterior à data atual." });
   if (!String(pessoa.nome_pessoa ?? "").trim()) campos.push({ campo: "nome_pessoa", mensagem: "Nome do pagador obrigatório." });
   if (so(end.numero_CEP).length !== 8) campos.push({ campo: "numero_CEP", mensagem: "CEP do pagador inválido." });
+  for (const [nome, max] of Object.entries(TAMANHOS)) {
+    const v = String((nome === "nome_pessoa" ? pessoa : end)[nome] ?? "");
+    if (RECUSADOS.test(v)) campos.push({ campo: nome, mensagem: "Caractere especial não permitido." });
+    if (v.length > max) campos.push({ campo: nome, mensagem: `Tamanho máximo de ${max} caracteres.` });
+  }
+  if (dado.descricao_instrumento_cobranca !== (comPix ? "boleto_pix" : "boleto")) campos.push({ campo: "descricao_instrumento_cobranca", mensagem: "Instrumento de cobrança inválido." });
   if (comPix && !String(d.dados_qrcode?.chave ?? "").trim()) campos.push({ campo: "chave", mensagem: "Chave Pix obrigatória para o boleto com Pix." });
   if (campos.length) return erro(400, "Requisição inválida", campos);
   const id = `${idBeneficiario}${carteira}${nossoNumero}`;
@@ -162,7 +180,7 @@ function emitir(body: any, comPix: boolean) {
   const barras = codigoBarrasSimulado(idBeneficiario, carteira, nossoNumero, valor, vencimento);
   const b: BoletoSim = {
     id, idBeneficiario, carteira, nossoNumero, valor, vencimento, situacao: "Em Aberto",
-    barras, linha: linhaDoCodigoBarras(barras)!, pix: comPix ? pixSimulado(id.slice(-26).padStart(26, "0"), valor) : null, pagamento: null,
+    barras, linha: linhaDoCodigoBarras(barras)!, pix: comPix ? pixSimulado(id.slice(-26).padStart(26, "0"), valor) : null, pagamento: null, emRegistro: 0,
   };
   // Validação: confere e não registra (como o banco)
   if (d.etapa_processo_boleto === "efetivacao") e.boletos.set(id, b);
@@ -172,13 +190,13 @@ function emitir(body: any, comPix: boolean) {
 function consultar(q: URLSearchParams) {
   const id = `${so(q.get("id_beneficiario"))}${carteiraItau(q.get("codigo_carteira"))}${nossoNumeroItau(q.get("nosso_numero") ?? "")}`;
   const b = estado().boletos.get(id);
-  if (!b) return erro(404, "Boleto não encontrado.");
+  if (!b || b.emRegistro-- > 0) return erro(404, "Boleto não encontrado.");
   return { status: 200, json: { data: [corpoDoBoleto(b, true).data] } };
 }
 
 function instrucao(id: string, acao: string, body: any) {
   const b = estado().boletos.get(id);
-  if (!b) return erro(404, "Boleto não encontrado.");
+  if (!b || b.emRegistro > 0) return erro(404, "Boleto não encontrado.");
   if (b.situacao === "Paga") return erro(422, "Boleto já liquidado: a instrução não pode ser aplicada.");
   if (b.situacao === "Baixada") return erro(422, "Boleto já baixado.");
   if (acao === "baixa") { b.situacao = "Baixada"; return { status: 204, json: null }; }
@@ -211,7 +229,15 @@ export async function respostaItauSimulada(
     const falha = estado().falha;
     estado().falha = null;
     if (falha === "erro 500") return erro(500, "Erro interno.");
-    if (falha !== "cala") { const r = emitir(o.body, comPix); if (!falha) return r; }
+    if (falha !== "cala") {
+      const r = emitir(o.body, comPix);
+      if (!falha || r.status !== 200) return r;
+      if (falha !== "registra e cala") {
+        const { nossoNumero } = codigosDaRespostaItau(r.json);
+        for (const b of estado().boletos.values()) if (b.nossoNumero === nossoNumero) b.emRegistro = falha === "em andamento" ? 1 : Infinity;
+        return { status: 202, json: { codigo: "202", mensagem: "Operação em andamento." } };
+      }
+    }
     throw new Error("O Itaú não respondeu em 20 s.");
   }
   if (host === HOSTS_ITAU.consulta && rota === "/boletoscash/v2/boletos") return consultar(new URLSearchParams(busca));
