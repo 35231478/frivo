@@ -54,6 +54,8 @@ export interface DadosDocumentoPdf {
   reforcada?: ProvaNoPdf | null;
   /** Ainda sem assinatura, com a assinatura reforçada ligada: a prévia já sai com os títulos em negrito */
   previaReforcada?: boolean;
+  /** O voluntário da admissão que a pessoa recusou */
+  recusa?: { em: string; motivo: string | null; ip: string | null; navegador: string | null } | null;
 }
 
 /**
@@ -133,7 +135,7 @@ async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolha
 
   // Enquanto não está assinado, o papel diz isso em cima — não embaixo, onde ninguém lê.
   if (dados.exigeAssinatura && !assinado) {
-    d.escrever("PRÉVIA, AINDA NÃO ASSINADO", MARGEM, d.y, { tamanho: 9, fonte: d.negrito, cor: C.atrasado });
+    d.escrever(dados.recusa ? "RECUSADO PELO COLABORADOR" : "PRÉVIA, AINDA NÃO ASSINADO", MARGEM, d.y, { tamanho: 9, fonte: d.negrito, cor: C.atrasado });
     d.y += 20;
   }
 
@@ -163,11 +165,16 @@ async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolha
       { rotulo: "Data e hora", valor: ou(dados.assinatura?.em) },
       { rotulo: "Endereço de IP", valor: ou(dados.assinatura?.ip) },
       { rotulo: "Navegador", valor: ou(dados.assinatura?.navegador) },
+    ] : dados.recusa ? [
+      { rotulo: "Recusado em", valor: dados.recusa.em },
+      { rotulo: "Endereço de IP", valor: ou(dados.recusa.ip) },
+      { rotulo: "Motivo", valor: ou(dados.recusa.motivo) },
+      { rotulo: "Navegador", valor: ou(dados.recusa.navegador) },
     ] : [];
     d.espaco(6);
     // A prova inteira na mesma folha, com o título
     d.manterJunto(d.alturaCampos(prova) + 40);
-    d.secao(++secao, assinado ? "Prova da assinatura" : "Assinatura");
+    d.secao(++secao, assinado ? "Prova da assinatura" : dados.recusa ? "Registro da recusa" : "Assinatura");
     if (assinado) {
       d.campos(prova);
 
@@ -188,6 +195,9 @@ async function folhasDoDocumento(dados: DadosDocumentoPdf, ajustes: AjustesFolha
         "Documento assinado eletronicamente pelo colaborador, com registro de data, hora e endereço de IP.",
         { tamanho: 8, cor: C.apoio },
       );
+    } else if (dados.recusa) {
+      d.campos(prova);
+      d.paragrafo("Documento voluntário, recusado pelo colaborador no link da admissão.", { tamanho: 8, cor: C.apoio });
     } else {
       d.paragrafo(
         "Este documento ainda não foi assinado. A assinatura é registrada no sistema, com data, hora, "

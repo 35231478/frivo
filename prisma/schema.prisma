@@ -11375,7 +11375,8 @@ model Admissao {
   enviadoContadorPor Usuario? @relation("AdmissaoContadorPor", fields: [enviadoContadorPorId], references: [id], onDelete: SetNull)
   semEmailConfirmadoPor Usuario? @relation("AdmissaoSemEmailPor", fields: [semEmailConfirmadoPorId], references: [id], onDelete: SetNull)
 
-  prova AssinaturaProva?
+  prova             AssinaturaProva?
+  documentosAssinar DocumentoEmitido[]
 
   @@index([empresaId, situacao])
   @@index([colaboradorId])
@@ -11403,6 +11404,9 @@ model AdmissaoConfig {
   /// Quem assina pela empresa (exigidos para ligar a assinatura reforçada)
   representanteNome          String? @map("representante_nome")
   representanteCargo         String? @map("representante_cargo")
+  /// Os modelos que vão junto com o contrato, na ordem: [{ "modeloId": "…", "cargoIds": null | ["…"], "obrigatorio": true }]
+  /// cargoIds null = todos os cargos. Vazio ou NULL = só o contrato, como antes.
+  documentosAssinar          Json?   @map("documentos_assinar")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -11508,6 +11512,18 @@ model DocumentoEmitido {
   linkCriadoEm    DateTime? @map("link_criado_em")
   linkCriadoPorId String?   @map("link_criado_por_id")
 
+  /// A admissão digital de que este papel faz parte (a fila que a pessoa assina depois do contrato). NULL = gerado na ficha.
+  admissaoId  String? @map("admissao_id")
+  /// Exigido para admitir. Só o voluntário pode ser recusado.
+  obrigatorio Boolean @default(false)
+  ordem       Int     @default(0)
+
+  /// A recusa do voluntário: a hora, o motivo (opcional), o IP e o navegador
+  recusadoEm       DateTime? @map("recusado_em")
+  recusaMotivo     String?   @map("recusa_motivo")
+  recusaIp         String?   @map("recusa_ip")
+  recusaUserAgent  String?   @map("recusa_user_agent")
+
   criadoPorId  String?  @map("criado_por_id")
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -11520,10 +11536,12 @@ model DocumentoEmitido {
   canceladoPor Usuario?              @relation("DocumentoEmitidoCanceladoPor", fields: [canceladoPorId], references: [id], onDelete: SetNull)
 
   linkCriadoPor Usuario?         @relation("DocumentoEmitidoLinkCriadoPor", fields: [linkCriadoPorId], references: [id], onDelete: SetNull)
+  admissao      Admissao?        @relation(fields: [admissaoId], references: [id], onDelete: SetNull)
   prova         AssinaturaProva?
 
   @@index([empresaId, tipo])
   @@index([colaboradorId, canceladoEm])
+  @@index([admissaoId])
   @@map("documento_emitidos")
 }
 
@@ -11550,6 +11568,8 @@ model AssinaturaProva {
   /// Raio da leitura, em metros
   precisao      Float?
   localizacaoEm DateTime? @map("localizacao_em")
+  /// A foto, o desenho e a localização vieram de outra assinatura da mesma admissão, colhidos nesta hora. NULL = desta aqui.
+  sequenciaEm   DateTime? @map("sequencia_em")
 
   /// Quem assina pela empresa, copiado da configuração na assinatura
   representanteNome  String?   @map("representante_nome")

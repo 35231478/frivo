@@ -56,6 +56,7 @@ Authorization: Bearer <CRON_SECRET>
 | Saldo negativo por uso em campo | quem vê o estoque | abre o estoque |
 | Comentário novo na OS (do app ou do escritório) | os técnicos da OS e o escritório, menos o autor | abre a OS |
 | Despesa de campo | lançada no app: o escritório que aprova (Financeiro › Fluxo de caixa); aprovada ou recusada: quem lançou | escritório: Despesas de campo; técnico: Minhas despesas |
+| Contrato ou documento assinado ou recusado à distância | quem cuida de admissões; no documento avulso, quem gera documentos do colaborador | abre a admissão ou a ficha do colaborador |
 
 **Regras de quem recebe:**
 - O **técnico** (modo técnico) só recebe o que é dele, nunca a empresa inteira.

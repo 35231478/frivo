@@ -55,6 +55,13 @@ import { errosDoRepresentante, type LeituraDaAssinatura } from "@/lib/assinatura
 import { conferirReforco, darVisto, leituraDe, type ReforcoDaAssinatura } from "@/lib/assinatura-reforcada/prova-server";
 import { partesDoTexto } from "@/lib/assinatura-reforcada/partes";
 import { ENVIADO_PELO_LINK } from "@/lib/admissao/admissao-entrega-regras";
+import {
+  ASSINA_DOCUMENTOS, FILA_MAX, MSG_FILA_MAX, MSG_PRAZO_DA_FILA, TITULO_CONTRATO, errosDaFila, filaDoCargo, lerFila, obrigatoriosPendentes, situacaoDoDocumento, temLinkDaFila, textoDoQueFalta,
+  type DocumentoDaFila, type ItemDaFila, type OpcaoDeModelo,
+} from "@/lib/admissao/fila";
+import { documentosParaAdmissao, opcoesParaAdmissao } from "@/lib/documentos/documentos-server";
+import { notificarContrato } from "@/lib/push/eventos-assinatura";
+import { agendarPush } from "@/lib/push/eventos";
 
 export class ErroAdmissao extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -96,12 +103,15 @@ export interface ConfigAdmissao {
   assinaturaReforcada: boolean;
   representanteNome: string;
   representanteCargo: string;
+  /** Os modelos que vão junto com o contrato. Só valem com a assinatura reforçada ligada */
+  documentosAssinar: DocumentoDaFila[];
 }
 
 export const CONFIG_PADRAO: ConfigAdmissao = {
   contratoModelo: "", orientacoes: "", documentos: DOCUMENTOS_PADRAO,
   validadeDias: VALIDADE_PADRAO, experienciaDias: 45, experienciaProrrogacaoDias: 45,
   assinaturaReforcada: false, representanteNome: "", representanteCargo: "",
+  documentosAssinar: [],
 };
 
 /** A configuração da empresa, com o padrão onde ela ainda não mexeu. */
@@ -118,6 +128,7 @@ export async function configDaEmpresa(empresaId: string): Promise<ConfigAdmissao
     assinaturaReforcada: c.assinaturaReforcada,
     representanteNome: c.representanteNome ?? "",
     representanteCargo: c.representanteCargo ?? "",
+    documentosAssinar: lerFila(c.documentosAssinar),
   };
 }
 
@@ -131,6 +142,30 @@ export interface ConfigEntrada {
   assinaturaReforcada?: boolean;
   representanteNome?: string;
   representanteCargo?: string;
+  documentosAssinar?: DocumentoDaFila[];
+}
+
+/** O que a tela da configuração oferece: os modelos (o indisponível com o motivo) e os cargos da empresa */
+export async function opcoesDaConfig(empresaId: string, fila: readonly DocumentoDaFila[]): Promise<{ modelos: OpcaoDeModelo[]; cargos: { id: string; nome: string }[] }> {
+  const usados = fila.flatMap((d) => d.cargoIds ?? []);
+  const [modelos, cargos] = await Promise.all([
+    opcoesParaAdmissao(empresaId, fila.map((d) => d.modeloId)),
+    prisma.cargo.findMany({ where: { empresaId, OR: [{ ativo: true }, { id: { in: usados } }] }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+  ]);
+  return { modelos, cargos };
+}
+
+/** A lista conferida na empresa da sessão: cargo que não existe sai, e o que sobra sem cargo ou sem modelo é recusado */
+async function filaConferida(empresaId: string, fila: DocumentoDaFila[], reforcada: boolean): Promise<DocumentoDaFila[]> {
+  if (!fila.length) return fila;
+  if (fila.length > FILA_MAX) throw new ErroAdmissao(MSG_FILA_MAX, 400);
+  const { modelos, cargos } = await opcoesDaConfig(empresaId, fila), existe = new Set(cargos.map((c) => c.id));
+  const limpa = fila.map((d) => ({ ...d, cargoIds: d.cargoIds && d.cargoIds.filter((id) => existe.has(id)) }));
+  // Com a assinatura reforçada desligada a lista não vale nem aparece: só o que é de outra empresa sai
+  if (!reforcada) return limpa.filter((d) => modelos.some((m) => m.id === d.modeloId));
+  const [erro] = Object.values(errosDaFila(limpa, modelos));
+  if (erro) throw new ErroAdmissao(erro, 400);
+  return limpa;
 }
 
 /** Fora de 0 a 90 (ou quebrado): recusa, como a tela. Antes o prazo era ajustado sem avisar. */
@@ -158,13 +193,20 @@ export async function salvarConfig(empresaId: string, dados: ConfigEntrada): Pro
   };
   const falta = errosDoRepresentante({ ...valores, representanteNome: valores.representanteNome ?? "", representanteCargo: valores.representanteCargo ?? "" });
   if (falta.representanteNome || falta.representanteCargo) throw new ErroAdmissao((falta.representanteNome ?? falta.representanteCargo)!, 400);
+  const documentosAssinar = await filaConferida(empresaId, dados.documentosAssinar ? lerFila(dados.documentosAssinar) : atual.documentosAssinar, valores.assinaturaReforcada) as unknown as Prisma.InputJsonValue;
   await prisma.admissaoConfig.upsert({
-    where: { empresaId }, create: { empresaId, ...valores }, update: valores,
+    where: { empresaId }, create: { empresaId, ...valores, documentosAssinar }, update: { ...valores, documentosAssinar },
   });
   return configDaEmpresa(empresaId);
 }
 
 /* ───────────────────────── o que cada lado lê ───────────────────────── */
+
+/** Os documentos da admissão que ainda valem (o cancelado na ficha deixa de ser exigido) */
+const SELECT_FILA = {
+  where: { canceladoEm: null }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
+  select: { id: true, titulo: true, obrigatorio: true, assinaturaEm: true, recusadoEm: true, recusaMotivo: true },
+} satisfies Prisma.Admissao$documentosAssinarArgs;
 
 const SELECT_RH = {
   id: true, token: true, situacao: true, expiraEm: true, etapa: true, envios: true,
@@ -176,9 +218,10 @@ const SELECT_RH = {
   rascunho: true, semEmailConfirmadoEm: true, semEmailConfirmadoPor: { select: { nome: true } },
   criadoPor: { select: { nome: true } },
   canceladaPor: { select: { nome: true } },
+  documentosAssinar: SELECT_FILA,
   colaborador: {
     select: {
-      id: true, nome: true, cpf: true, email: true, telefone: true, salario: true, cargo: { select: { nome: true } },
+      cargoId: true, id: true, nome: true, cpf: true, email: true, telefone: true, salario: true, cargo: { select: { nome: true } },
       // PJ4.2 (decisão 6): a jornada, para o aviso do {{jornada}} em branco
       jornadaFaixas: true, jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaEscala: true,
     },
@@ -213,11 +256,36 @@ export interface AdmissaoDoRh {
   semJornadaNoContrato: boolean;
   /** O contrato usa {{salario}} e a ficha está sem salário (antes da assinatura) — só um aviso */
   semSalarioNoContrato: boolean;
+  /** O contrato e os documentos que vão junto, com o que falta. Vazio = só o contrato, como sempre */
+  assinaturas: ItemDaFila[];
 }
 
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
 
-function serializarRh(a: LinhaRh, docs: { enviados: number; obrigatorios: number }, agora: Date, cfg: Pick<ConfigAdmissao, "contratoModelo">): AdmissaoDoRh {
+/** A configuração com o nome dos modelos que vão junto com o contrato */
+type ConfigComTitulos = ConfigAdmissao & { titulos: ReadonlyMap<string, string> };
+async function comTitulos(empresaId: string, cfg: ConfigAdmissao): Promise<ConfigComTitulos> {
+  const ids = cfg.assinaturaReforcada ? cfg.documentosAssinar.map((d) => d.modeloId) : [];
+  const modelos = ids.length ? await prisma.documentoModelo.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } }) : [];
+  return { ...cfg, titulos: new Map(modelos.map((m) => [m.id, m.nome])) };
+}
+
+/**
+ * O que a pessoa assina nesta admissão. Antes do contrato assinado, a lista é a da configuração de agora; com a assinatura
+ * dele os documentos nascem e a lista passa a ser a deles. Quem assinou antes de existir a lista não ganha documento nenhum.
+ */
+function filaDaAdmissao(a: { situacao: string; assinaturaEm: Date | null; documentosAssinar: LinhaRh["documentosAssinar"]; colaborador: { cargoId: string | null } }, cfg: ConfigComTitulos): ItemDaFila[] {
+  const vazio = { em: null, motivo: null };
+  const contrato: ItemDaFila = { id: null, titulo: TITULO_CONTRATO, obrigatorio: true, ...vazio, situacao: a.assinaturaEm ? "ASSINADO" : "PENDENTE", ...(a.assinaturaEm && { em: a.assinaturaEm.toISOString() }) };
+  const docs: ItemDaFila[] = a.assinaturaEm
+    ? a.documentosAssinar.map((d) => ({ id: d.id, titulo: d.titulo, obrigatorio: d.obrigatorio, situacao: situacaoDoDocumento(d), em: iso(d.assinaturaEm ?? d.recusadoEm), motivo: d.recusaMotivo }))
+    : cfg.assinaturaReforcada && a.situacao !== "CANCELADA"
+      ? filaDoCargo(cfg.documentosAssinar, a.colaborador.cargoId).flatMap((d) => (cfg.titulos.has(d.modeloId) ? [{ id: null, titulo: cfg.titulos.get(d.modeloId)!, obrigatorio: d.obrigatorio, situacao: "PENDENTE" as const, ...vazio }] : []))
+      : [];
+  return docs.length ? [contrato, ...docs] : [];
+}
+
+function serializarRh(a: LinhaRh, docs: { enviados: number; obrigatorios: number }, agora: Date, cfg: ConfigComTitulos): AdmissaoDoRh {
   return {
     id: a.id, token: a.token, situacao: a.situacao as SituacaoAdmissao,
     situacaoRotulo: ROTULO_SITUACAO[a.situacao as SituacaoAdmissao] ?? a.situacao,
@@ -239,12 +307,13 @@ function serializarRh(a: LinhaRh, docs: { enviados: number; obrigatorios: number
     semEmailConfirmadoEm: iso(a.semEmailConfirmadoEm), semEmailConfirmadoPor: a.semEmailConfirmadoPor?.nome ?? null,
     semJornadaNoContrato: avisoJornadaVazia(cfg.contratoModelo, a.situacao, temJornada(a.colaborador)),
     semSalarioNoContrato: avisoSalarioVazio(cfg.contratoModelo, a.situacao, Number(a.colaborador.salario ?? 0) > 0),
+    assinaturas: filaDaAdmissao(a, cfg),
   };
 }
 
 /** A admissão para o RH, com a configuração da empresa lida uma vez (os documentos pedidos e o modelo do contrato) */
 async function serializarComConfig(a: LinhaRh, colaboradorId: string, empresaId: string, agora: Date): Promise<AdmissaoDoRh> {
-  const cfg = await configDaEmpresa(empresaId);
+  const cfg = await comTitulos(empresaId, await configDaEmpresa(empresaId));
   return serializarRh(a, await contagemDocs(colaboradorId, cfg), agora, cfg);
 }
 
@@ -365,7 +434,7 @@ export async function criarAdmissao(
     },
     select: SELECT_RH,
   });
-  return serializarRh(criada, await contagemDocs(colaboradorId, cfg), agora, cfg);
+  return serializarRh(criada, await contagemDocs(colaboradorId, cfg), agora, await comTitulos(ator.empresaId, cfg));
 }
 
 async function daEmpresa(empresaId: string, admissaoId: string) {
@@ -383,8 +452,9 @@ export interface EnvioDoConvite {
   emailEnviado: boolean; emailPara: string | null; erroEmail: string | null;
 }
 
-const mensagemConvite = (p: { nome: string; empresa: string; url: string }) =>
-  `Olá, ${p.nome}. Para concluir a admissão na ${p.empresa}, preencha os seus dados e assine o contrato por este link: ${p.url}`;
+const mensagemConvite = (p: { nome: string; empresa: string; url: string; soDocumentos: boolean }) => p.soDocumentos
+  ? `${p.nome}, faltam documentos da admissão na ${p.empresa} para assinar neste link: ${p.url}`
+  : `Olá, ${p.nome}. Para concluir a admissão na ${p.empresa}, preencha os seus dados e assine o contrato por este link: ${p.url}`;
 
 /**
  * Manda (ou remanda) o link: e-mail pelo envio da empresa e o WhatsApp com a mensagem pronta.
@@ -398,10 +468,12 @@ export async function reenviarConvite(
   const a = await daEmpresa(ator.empresaId, admissaoId);
   const situacao = a.situacao as SituacaoAdmissao;
   if (situacao === "CANCELADA") throw new ErroAdmissao(MSG_CANCELADA, 409);
-  if (!podeReenviar(situacao)) {
+  const cfg = await comTitulos(ator.empresaId, await configDaEmpresa(ator.empresaId));
+  // Contrato assinado e documento por assinar: o mesmo link volta a valer, sem mudar a situação
+  const soDocumentos = temLinkDaFila({ situacao, assinaturas: filaDaAdmissao(a, cfg) });
+  if (!podeReenviar(situacao) && !soDocumentos) {
     throw new ErroAdmissao(`Esta admissão já está em "${ROTULO_SITUACAO[situacao]}": não há link para reenviar.`, 409);
   }
-  const cfg = await configDaEmpresa(ator.empresaId);
   const dias = op.validadeDias ?? cfg.validadeDias;
   if (!validadeValida(dias)) throw new ErroAdmissao(MSG_VALIDADE, 400);
 
@@ -410,7 +482,7 @@ export async function reenviarConvite(
   });
   const nomeEmpresa = limpo(empresa?.nomeFantasia) || empresa?.nome || "";
   const url = `${origem}${caminhoPublicoAdmissao(a.token)}`;
-  const mensagem = mensagemConvite({ nome: a.colaborador.nome.split(" ")[0], empresa: nomeEmpresa, url });
+  const mensagem = mensagemConvite({ nome: a.colaborador.nome.split(" ")[0], empresa: nomeEmpresa, url, soDocumentos });
   const whatsappUrl = a.colaborador.telefone ? whatsappLink(a.colaborador.telefone, mensagem) : null;
 
   let emailEnviado = false, emailPara: string | null = null, erroEmail: string | null = null;
@@ -462,6 +534,11 @@ export async function invalidarConvite(
 ): Promise<AdmissaoDoRh> {
   const a = await daEmpresa(ator.empresaId, admissaoId);
   const situacao = a.situacao as SituacaoAdmissao;
+  if (temLinkDaFila({ situacao, assinaturas: filaDaAdmissao(a, await comTitulos(ator.empresaId, await configDaEmpresa(ator.empresaId))) })) {
+    // Contrato já assinado: só o prazo acaba, e os documentos esperam um novo envio
+    const parada = await prisma.admissao.update({ where: { id: a.id }, data: { expiraEm: agora }, select: SELECT_RH });
+    return serializarComConfig(parada, a.colaborador.id, ator.empresaId, agora);
+  }
   if (!podeIr(situacao, "EXPIRADA")) {
     throw new ErroAdmissao(`Esta admissão está em "${ROTULO_SITUACAO[situacao]}": não há link para desativar.`, 409);
   }
@@ -504,11 +581,18 @@ export async function cancelarAdmissao(
   if (!podeIr(situacao, "CANCELADA")) {
     throw new ErroAdmissao(`Esta admissão está em "${ROTULO_SITUACAO[situacao]}" e não pode ser cancelada.`, 409);
   }
-  const atualizada = await prisma.admissao.update({
-    where: { id: a.id },
-    data: { situacao: "CANCELADA", canceladaEm: agora, canceladaPorId: ator.usuarioId, cancelamentoMotivo: limpo(motivo).slice(0, 500) },
-    select: SELECT_RH,
-  });
+  // Os documentos por assinar caem junto; o assinado e o recusado ficam na ficha, com o registro
+  const [, atualizada] = await prisma.$transaction([
+    prisma.documentoEmitido.updateMany({
+      where: { admissaoId: a.id, empresaId: ator.empresaId, assinaturaEm: null, recusadoEm: null, canceladoEm: null },
+      data: { canceladoEm: agora, canceladoPorId: ator.usuarioId, cancelamentoMotivo: `Admissão cancelada: ${limpo(motivo)}`.slice(0, 500), linkToken: null, linkExpiraEm: null },
+    }),
+    prisma.admissao.update({
+      where: { id: a.id },
+      data: { situacao: "CANCELADA", canceladaEm: agora, canceladaPorId: ator.usuarioId, cancelamentoMotivo: limpo(motivo).slice(0, 500) },
+      select: SELECT_RH,
+    }),
+  ]);
   return serializarComConfig(atualizada, a.colaborador.id, ator.empresaId, agora);
 }
 
@@ -541,6 +625,8 @@ export async function marcarAdmitido(
   if (!podeIr(situacao, "ADMITIDO")) {
     throw new ErroAdmissao(`Só depois de assinado. Esta admissão está em "${ROTULO_SITUACAO[situacao]}".`, 409);
   }
+  const falta = textoDoQueFalta(filaDaAdmissao(a, await comTitulos(ator.empresaId, await configDaEmpresa(ator.empresaId))));
+  if (falta) throw new ErroAdmissao(`${falta}.`, 409);
   const atual = await prisma.tecnico.findUnique({ where: { id: a.colaborador.id }, select: { dataAdmissao: true, tipoEquipe: true } });
   // Assinatura do Frivo: o técnico de campo admitido entra no quadro e ocupa vaga do plano
   if (atual?.tipoEquipe === "CAMPO") {
@@ -590,7 +676,7 @@ export async function admissoesDaEmpresa(empresaId: string, f: FiltroAdmissoes =
     where: await ignorarAcento("Admissao", empresaId, whereAdmissoes(empresaId, f)), orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     skip: Math.max(0, Math.floor(f.skip ?? 0)), take: Math.min(200, Math.max(1, f.take ?? 100)), select: SELECT_RH,
   });
-  const cfg = await configDaEmpresa(empresaId);
+  const cfg = await comTitulos(empresaId, await configDaEmpresa(empresaId));
   const obrigatorios = obrigatoriosDa(cfg.documentos);
   const docs = await prisma.colaboradorDocumento.findMany({
     where: { colaboradorId: { in: linhas.map((l) => l.colaborador.id) }, excluidoEm: null, tipo: { in: obrigatorios.length ? obrigatorios : ["__nenhum__"] } },
@@ -623,7 +709,7 @@ export interface ProgressoAdmissao {
 export async function progressoDaAdmissao(empresaId: string, admissaoId: string, agora: Date = new Date()): Promise<ProgressoAdmissao> {
   const a = await prisma.admissao.findFirst({ where: { id: admissaoId, empresaId }, select: { ...SELECT_RH, rascunho: true } });
   if (!a) throw new ErroAdmissao("Admissão não encontrada. Atualize a página.", 404);
-  const cfg = await configDaEmpresa(empresaId);
+  const cfg = await comTitulos(empresaId, await configDaEmpresa(empresaId));
   const form = formDaAdmissao(a.rascunho, a.colaborador.nome);
   const linhas = await documentosDa(a.colaborador.id, cfg.documentos);
   const enviados = linhas.map((l) => l.tipo);
@@ -657,9 +743,10 @@ const SELECT_PUBLICO = {
   abertoEm: true, consentimentoEm: true, concluidoEm: true, assinaturaEm: true, assinaturaNome: true,
   emailVerificado: true, emailCodigoHash: true, emailCodigoExpiraEm: true, emailCodigoTentativas: true,
   contratoTexto: true, semEmailConfirmadoEm: true, prova: { select: { assinadaEm: true } },
+  documentosAssinar: SELECT_FILA, criadoPorId: true,
   colaborador: {
     select: {
-      id: true, nome: true, cpf: true, salario: true, dataAdmissao: true,
+      cargoId: true, id: true, nome: true, cpf: true, salario: true, dataAdmissao: true,
       jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaFaixas: true, jornadaEscala: true,
       cargo: { select: { nome: true } },
     },
@@ -711,6 +798,10 @@ export interface AdmissaoPublica {
   leitura: LeituraDaAssinatura | null;
   /** O contrato assinado com a prova reforçada: a via fica para baixar no link */
   viaAssinada: boolean;
+  /** O contrato e os documentos que vão junto. Vazio = só o contrato */
+  fila: ItemDaFila[];
+  /** O prazo do link ainda vale para os documentos por assinar */
+  filaAberta: boolean;
 }
 
 /** Monta os dados que o contrato preenche. Nada aqui inventa texto: só valores do cadastro. */
@@ -753,6 +844,7 @@ async function serializarPublica(a: LinhaPublica, agora: Date): Promise<Admissao
     consentidoEm: iso(a.consentimentoEm),
     assinaturaEm: iso(a.assinaturaEm), assinaturaNome: a.assinaturaNome,
     assinaturaReforcada: cfg.assinaturaReforcada, leitura: null, viaAssinada: consentido && !!a.prova?.assinadaEm,
+    fila: consentido ? filaDaAdmissao(a, await comTitulos(a.empresaId, cfg)) : [], filaAberta: a.expiraEm.getTime() > agora.getTime(),
   };
   if (!consentido) {
     return {
@@ -1116,6 +1208,10 @@ export async function assinar(
   const contrato = montarContrato(cfg.contratoModelo, dadosDoContrato(a, form, cfg, agora));
   const reforco = cfg.assinaturaReforcada ? await conferirReforco(alvoDaProva(a), partesDoContrato(a, form, cfg, agora), dados, "LINK", agora) : null;
 
+  // Os documentos do cargo nascem com a assinatura do contrato, com o cadastro e a configuração desta hora
+  const docs = cfg.assinaturaReforcada
+    ? await documentosParaAdmissao({ empresaId: a.empresaId, colaboradorId: a.colaborador.id, admissaoId: a.id, autorId: a.criadoPorId }, filaDoCargo(cfg.documentosAssinar, a.colaborador.cargoId), agora) : [];
+
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.admissao.updateMany({
       where: { id: a.id, situacao: "AGUARDANDO_ASSINATURA", assinaturaEm: null },
@@ -1127,7 +1223,9 @@ export async function assinar(
     });
     if (count !== 1) throw new ErroAdmissao(MSG_JA_ASSINADO, 409);
     await reforco?.gravar(tx);
+    if (docs.length) await tx.documentoEmitido.createMany({ data: docs });
   });
+  if (reforco) agendarPush(() => notificarContrato(a.id));
 
   // O contrato assinado vira anexo do colaborador: fica na seção Documentos da ficha, junto com o
   // resto dos papéis da pessoa. Se o PDF não puder ser gerado, a assinatura NÃO cai — ela já está
@@ -1142,6 +1240,19 @@ export async function assinar(
 }
 
 /**
+ * A admissão do link, para um documento que vai junto com o contrato. `assinar`: exige o prazo do link; sem ele, só a leitura
+ * do que já foi assinado. O prazo vencido é 409: o link é bom, e não conta como tentativa no escuro.
+ */
+export async function admissaoDaFila(token: string, op: { assinar: boolean }, agora: Date = new Date()): Promise<{ id: string; empresaId: string }> {
+  const a = await admissaoPorToken(token);
+  if (!a) throw new ErroAdmissao(MSG_LINK_INVALIDO, 404);
+  if (a.situacao === "CANCELADA") throw new ErroAdmissao(MSG_CANCELADA, 409);
+  if (!a.assinaturaEm || !ASSINA_DOCUMENTOS.includes(a.situacao)) throw new ErroAdmissao("Assine o contrato antes dos outros documentos.", 409);
+  if (op.assinar && a.expiraEm.getTime() <= agora.getTime()) throw new ErroAdmissao(MSG_PRAZO_DA_FILA, 409);
+  return { id: a.id, empresaId: a.empresaId };
+}
+
+/**
  * Avisa quem gerou o convite que a admissão foi assinada. Falha de e-mail não derruba a
  * assinatura — a assinatura já está gravada quando isto roda.
  */
@@ -1151,6 +1262,7 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
     select: {
       id: true, empresaId: true, assinaturaNome: true, assinaturaEm: true,
       colaborador: { select: { nome: true } },
+      situacao: true, documentosAssinar: SELECT_FILA,
       criadoPor: { select: { id: true, nome: true, email: true, ativo: true } },
       empresa: { select: SELECT_EMPRESA_EMAIL },
     },
@@ -1160,9 +1272,15 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
   const para = limpo(a.criadoPor?.email);
   if (!para) return { ok: false, erro: "Quem gerou o convite não tem e-mail no cadastro" };
   const quando = a.assinaturaEm ? formatarData(a.assinaturaEm, "dd/MM/yyyy HH:mm") : "";
-  const corpo = `<p>A admissão de <strong>${escaparHtml(a.colaborador.nome)}</strong> foi concluída e o contrato foi assinado${quando ? ` em ${quando}` : ""}.</p>`
+  // Com documentos junto do contrato: o aviso diz o que falta e, no fim, que tudo foi assinado
+  const falta = obrigatoriosPendentes(a.documentosAssinar.map((d) => ({ id: d.id, titulo: d.titulo, obrigatorio: d.obrigatorio, situacao: situacaoDoDocumento(d), em: null, motivo: null })));
+  const assinados = a.documentosAssinar.filter((d) => d.obrigatorio).length;
+  const quem = `<strong>${escaparHtml(a.colaborador.nome)}</strong>`;
+  const corpo = falta.length ? `<p>${quem} assinou o contrato${quando ? ` em ${quando}` : ""}. Falta assinar: ${falta.map((d) => escaparHtml(d.titulo)).join(", ")}.</p>`
+    : assinados ? `<p>${quem} assinou o contrato e ${plural(assinados, "documento obrigatório", "documentos obrigatórios")} da admissão.</p><p>A ficha e os documentos estão prontos em Admissões.</p>`
+    : `<p>A admissão de <strong>${escaparHtml(a.colaborador.nome)}</strong> foi concluída e o contrato foi assinado${quando ? ` em ${quando}` : ""}.</p>`
     + "<p>A ficha e os documentos estão prontos em Admissões.</p>";
   const html = montarEmailHtml({ empresa: empresaDoEmail(a.empresa), corpoHtml: corpo, botaoLabel: "Abrir Admissões", botaoUrl: `${origem}/admissoes` });
   // Quem gerou o convite pode ter desligado este aviso (Meu perfil › Preferências › E-mails)
-  return enviarEmailAoUsuario(a.empresaId, { id: a.criadoPor!.id, email: para }, "ADMISSAO", `Admissão assinada: ${a.colaborador.nome}`, html);
+  return enviarEmailAoUsuario(a.empresaId, { id: a.criadoPor!.id, email: para }, "ADMISSAO", `${falta.length ? "Contrato assinado" : "Admissão assinada"}: ${a.colaborador.nome}`, html);
 }

@@ -59,6 +59,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Revisar e enviar | Ler o relatório da visita (e corrigir o texto do colaborador) antes de mandar ao cliente | A conferência da OS para cobrar |
 | Enviar para assinar | Gerar o link de um documento do colaborador e liberar o documento no app dele | Solicitar assinatura, Compartilhar |
 | Dar visto | Registrar a leitura de uma parte do contrato ou documento (cláusula, anexo). A assinatura só abre com todos os vistos. Decisão do Edione, 30/12/2026 | Rubricar, Li e concordo, Marcar como lido |
+| Recusar o documento | Registrar que a pessoa não quis assinar um documento voluntário da admissão; o selo fica "Recusado" | Rejeitar, Negar, Pular |
+| Documentos junto com o contrato | Os modelos que a pessoa assina na mesma admissão, depois do contrato. Cada um é Obrigatório ou Voluntário | Fila de documentos, Kit admissional, Opcional |
 | Desativar o link | Tirar do ar um link enviado (admissão, documento para assinar, documentação da equipe, modo TV); o selo fica "Link desativado". Varredura 16/12/2026. "Desativar" também desliga um recurso da própria pessoa (verificação em duas etapas, notificações do aparelho) | Inativar um cadastro |
 | Arquivar | Só atividade da OS (some da lista e volta com "Com as arquivadas") | Cadastro |
 

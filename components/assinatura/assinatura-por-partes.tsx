@@ -15,13 +15,15 @@ import type { LeituraDaAssinatura, Localizacao } from "@/lib/assinatura-reforcad
 const ESPERA_LOCALIZACAO_MS = 20_000;
 
 export interface EnvioDaAssinatura { nome: string; selfie: string; desenho: string; hash: string; localizacao: Localizacao | null }
+/** O próximo documento da mesma admissão: a foto, o desenho e a localização já colhidos, copiados no servidor */
+export interface EnvioNaSequencia { sequencia: true; hash: string }
 
 /**
  * A ASSINATURA REFORÇADA na tela, igual na admissão, no link do documento, no app e no aparelho do RH: o texto por cláusula e
  * anexo, com "Dar visto" no fim de cada parte; com todas vistas, o nome, a foto, o desenho e o botão de assinar, que pede a
  * localização. Quem confere os vistos e a hora é o servidor.
  */
-export function AssinaturaPorPartes({ leitura, aoDarVisto, aoAssinar, rotuloAssinar, rotuloFoto, erro }: {
+export function AssinaturaPorPartes({ leitura, aoDarVisto, aoAssinar, rotuloAssinar, rotuloFoto, erro, sequencia }: {
   leitura: LeituraDaAssinatura;
   /** Grava o visto. Recusado, quem chama mostra o motivo e traz a leitura de novo: aqui a parte só segue sem o visto */
   aoDarVisto: (parte: { ordem: number; hash: string }) => Promise<boolean>;
@@ -30,6 +32,8 @@ export function AssinaturaPorPartes({ leitura, aoDarVisto, aoAssinar, rotuloAssi
   rotuloFoto: string;
   /** O motivo da recusa (o servidor decide) */
   erro?: string;
+  /** Quem assinou há pouco nesta admissão: um toque assina, sem preencher tudo de novo */
+  sequencia?: { nome: string; aoAssinar: (envio: EnvioNaSequencia) => Promise<void> } | null;
 }) {
   const { partes } = leitura;
   const vistas = partes.filter((p) => p.vistoEm).length, todas = vistas === partes.length;
@@ -59,6 +63,10 @@ export function AssinaturaPorPartes({ leitura, aoDarVisto, aoAssinar, rotuloAssi
     try { if (!(await aoDarVisto({ ordem: p.ordem, hash: p.hash }))) rolar.current = false; } finally { setGravando(null); }
   }
 
+  async function assinarNaSequencia() {
+    setPasso("enviando");
+    try { await sequencia?.aoAssinar({ sequencia: true, hash: leitura.hash }); } finally { setPasso(""); }
+  }
   async function assinar() {
     if (!selfie || !desenho) return;
     setPasso("localizacao");
@@ -117,7 +125,19 @@ export function AssinaturaPorPartes({ leitura, aoDarVisto, aoAssinar, rotuloAssi
         })}
       </ol>
 
-      {todas && (
+      {todas && sequencia && (
+        <div className="space-y-4 border-t border-surface-border pt-4 scroll-mt-3" data-assinar-tudo-visto data-na-sequencia>
+          <p className="flex items-start gap-1.5 text-sm text-ink">
+            <Check className="w-4 h-4 shrink-0 mt-0.5 text-ok-texto" aria-hidden />
+            <span>Nome, foto e desenho já registrados: <strong>{sequencia.nome}</strong>.</span>
+          </p>
+          {erro && aviso(erro)}
+          <Button type="button" onClick={assinarNaSequencia} loading={!!passo} className="w-full justify-center py-3" data-assinar>
+            <FileSignature className="w-4 h-4" aria-hidden /> {rotuloAssinar}
+          </Button>
+        </div>
+      )}
+      {todas && !sequencia && (
         <div className="space-y-4 border-t border-surface-border pt-4 scroll-mt-3" data-assinar-tudo-visto>
           <FormField label="Nome completo de quem assina" required>
             <Input value={nome} onChange={(e) => setNome(e.target.value)} caixa="nome" data-assinatura-nome autoComplete="name" maxLength={120} />

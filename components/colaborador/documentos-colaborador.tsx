@@ -155,7 +155,8 @@ export function DocumentosColaborador({
   const pendentes = emitidos.filter((e) => !e.canceladoEm && !e.documentoId && e.exigeAssinatura);
   // O contador da aba vive na ficha, e o papel aguardando assinatura é dele: é a pendência que o
   // RH precisa ver sem abrir a aba.
-  useEffect(() => { onPendentes?.(pendentes.length); }, [pendentes.length, onPendentes]);
+  const aAssinar = pendentes.filter((e) => !e.recusadoEm).length;
+  useEffect(() => { onPendentes?.(aAssinar); }, [aAssinar, onPendentes]);
   const emitidoPorDocumento = new Map(emitidos.filter((e) => e.documentoId && !e.canceladoEm).map((e) => [e.documentoId as string, e]));
 
   function guardarEmitido(e: EmitidoDaTela) {
@@ -239,14 +240,15 @@ export function DocumentosColaborador({
                   </div>
                 )}
                 {pendentes.map((e) => (
-                  <div key={e.id} className="border border-atencao/30 bg-atencao-claro/40 rounded-lg p-3 space-y-1.5" data-cartao-pendente={e.id}>
+                  <div key={e.id} className={cn("border rounded-lg p-3 space-y-1.5", e.recusadoEm ? "border-surface-border" : "border-atencao/30 bg-atencao-claro/40")} data-cartao-pendente={e.id}>
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-medium text-ink">{e.titulo}</span>
                       <AcoesPendente emitido={e} somenteLeitura={somenteLeitura}
                         onAssinar={() => setAssinando(e)} onCancelar={() => setCancelando(e)} {...aDistancia(e)} />
                     </div>
                     <p className="text-xs text-ink-muted">{e.tipoRotulo} · {formatarData(e.criadoEm)}</p>
-                    <StatusPill tom="atencao">Aguardando assinatura</StatusPill>
+                    <SituacaoPendente emitido={e} />
+                    {e.recusaMotivo && <p className="text-xs text-ink-muted break-words">{e.recusaMotivo}</p>}
                     {e.linkExpiraEm && <p className="text-xs text-ink-muted" data-link-documento>{situacaoDoLink(e.linkExpiraEm)}</p>}
                   </div>
                 ))}
@@ -401,6 +403,9 @@ function linhaContrato(contrato: ContratoAssinado, onVer: () => void): LinhaPro 
 const situacaoDoLink = (expiraEm: string) => (new Date(expiraEm).getTime() > Date.now() ? `Link válido até ${formatarData(expiraEm)}` : "Link vencido");
 interface ADistancia { onEnviar: () => void; onDesativar: () => void }
 
+const SituacaoPendente = ({ emitido }: { emitido: EmitidoDaTela }) => emitido.recusadoEm
+  ? <StatusPill tom="previsto">Recusado</StatusPill> : <StatusPill tom="atencao">Aguardando assinatura</StatusPill>;
+
 function linhaPendente(emitido: EmitidoDaTela, somenteLeitura: boolean, onAssinar: () => void, onCancelar: () => void, aDistancia: ADistancia): LinhaPro {
   return {
     id: `pendente-${emitido.id}`, atributos: { "data-linha-pendente": emitido.id }, titulos: { documento: emitido.titulo },
@@ -411,11 +416,11 @@ function linhaPendente(emitido: EmitidoDaTela, somenteLeitura: boolean, onAssina
         </span>
       ),
       categoria: <span className={PLANILHA.apagado}>{emitido.tipoRotulo}</span>,
-      validade: <StatusPill tom="atencao">Aguardando assinatura</StatusPill>,
+      validade: <SituacaoPendente emitido={emitido} />,
       enviado: (
         <span className={cn("block", PLANILHA.apagado)}>
           <span className={PLANILHA.data}>{formatarData(emitido.criadoEm)}</span>
-          <span className="block text-[11px]">{emitido.linkExpiraEm ? situacaoDoLink(emitido.linkExpiraEm) : emitido.criadoPor ? `Gerado por ${emitido.criadoPor}` : "Gerado por modelo"}</span>
+          <span className="block text-[11px]">{emitido.recusadoEm ? emitido.recusaMotivo || `Recusado em ${formatarData(emitido.recusadoEm)}` : emitido.linkExpiraEm ? situacaoDoLink(emitido.linkExpiraEm) : emitido.criadoPor ? `Gerado por ${emitido.criadoPor}` : "Gerado por modelo"}</span>
         </span>
       ),
       acoes: <AcoesPendente emitido={emitido} somenteLeitura={somenteLeitura} onAssinar={onAssinar} onCancelar={onCancelar} {...aDistancia} />,
@@ -431,9 +436,9 @@ function AcoesPendente({ emitido, somenteLeitura, onAssinar, onCancelar, onEnvia
       {(fechar) => (
         <>
           <ItemMenu id="baixar" icone={Download} href={`/api/documentos-gerados/${emitido.id}/pdf`} novaAba>
-            Baixar a prévia
+            {emitido.recusadoEm ? "Baixar o documento" : "Baixar a prévia"}
           </ItemMenu>
-          {!somenteLeitura && (
+          {!somenteLeitura && !emitido.recusadoEm && (
             <ItemMenu id="assinar" icone={PenLine} onClick={() => { fechar(); onAssinar(); }}>
               Assinar
             </ItemMenu>
