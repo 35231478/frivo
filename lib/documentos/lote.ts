@@ -49,5 +49,5 @@ export function textoDoLote({ total, assinados }: { total: number; assinados: nu
 /** O corpo da requisição, campo a campo. O servidor confere cada um de novo na empresa da sessão. */
 export function lerPedidoDeLote(b: Record<string, unknown>): { modeloId: string; valores: Record<string, string> | null; colaboradorIds: string[] } {
   const v = b.valores && typeof b.valores === "object" && !Array.isArray(b.valores) ? Object.entries(b.valores).filter((x): x is [string, string] => typeof x[1] === "string") : null;
-  return { modeloId: typeof b.modeloId === "string" ? b.modeloId : "", valores: v && Object.fromEntries(v), colaboradorIds: (Array.isArray(b.colaboradorIds) ? b.colaboradorIds : []).filter((x): x is string => typeof x === "string" && !!x) };
+  return { modeloId: typeof b.modeloId === "string" ? b.modeloId : "", valores: v && Object.fromEntries(v), colaboradorIds: [...new Set((Array.isArray(b.colaboradorIds) ? b.colaboradorIds : []).filter((x): x is string => typeof x === "string" && !!x))] };
 }

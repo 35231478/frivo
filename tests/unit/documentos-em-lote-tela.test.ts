@@ -1,5 +1,6 @@
 /** Documentos em lote: as regras puras e o que a tela de novo envio deixa escolher. */
 import { describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EMAILS_POR_VEZ, LOTE_MAX, lerPedidoDeLote, situacaoNoLote, textoDoLote } from "@/lib/documentos/lote";
 import { NovoLote } from "@/components/documentos-em-lote/novo-lote";
@@ -22,8 +23,8 @@ describe("documentos em lote", () => {
   });
 
   it("a tela mostra o motivo do modelo indisponível e não deixa escolher quem está sem CPF", () => {
-    const html = renderToStaticMarkup(<NovoLote emailAtivo modelos={[{ id: "a", nome: "Aditivo", tipo: "ADITIVO", texto: "", motivo: null }, { id: "e", nome: "Ficha de EPI", tipo: "EPI", texto: "", motivo: "Pede lista de itens" }]}
-      colaboradores={[{ id: "1", nome: "Bruno Exemplo", cargoId: null, cargo: null, temCpf: true, temEmail: true }, { id: "2", nome: "Igor Modelo", cargoId: null, cargo: null, temCpf: false, temEmail: false }]} />);
+    const html = renderToStaticMarkup(createElement(NovoLote, { emailAtivo: true, modelos: [{ id: "a", nome: "Aditivo", tipo: "ADITIVO", texto: "", motivo: null }, { id: "e", nome: "Ficha de EPI", tipo: "EPI", texto: "", motivo: "Pede lista de itens" }],
+      colaboradores: [{ id: "1", nome: "Bruno Exemplo", cargoId: null, cargo: null, temCpf: true, temEmail: true }, { id: "2", nome: "Igor Modelo", cargoId: null, cargo: null, temCpf: false, temEmail: false }] }));
     expect(html).toContain("Ficha de EPI · Pede lista de itens");
     expect(html).toContain("Selecionar todos (1)");
     expect(html).toMatch(/<input[^>]*disabled=""[^>]*data-pessoa="2"/);
