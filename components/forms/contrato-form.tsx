@@ -59,7 +59,7 @@ import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contrat
 import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
 import { SERVICO } from "@/components/cadastro-rapido/definicoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
-import { DICA_EQUIPE_PREVENTIVA, ROTULO_EQUIPE_PREVENTIVA, nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
+import { DICA_EQUIPE_PREVENTIVA, DICA_EQUIPE_RESERVA, ROTULO_EQUIPE_PREVENTIVA, ROTULO_EQUIPE_RESERVA, nomeDaEquipePreventiva, nomeDaEquipeReserva } from "@/lib/contratos/equipe-preventiva";
 import { itensDaCobranca, problemaDoContratoSemValor, problemaDosItens, servicoPrincipal, totaisDoContrato, type DescontoContrato } from "@/lib/contratos/itens";
 import { mesesDaVigencia } from "@/lib/contratos/renovacao";
 import { totalDasCobrancas, type ParcelaDoTotal } from "@/lib/contratos/total-vigencia";
@@ -110,6 +110,8 @@ export interface ContratoComRelacoes extends SemDecimal<Contrato> {
   /** Equipe da preventiva gravada (aparece mesmo inativada) */
   equipePreventiva?: { nome: string } | null;
   tecnicoPreventiva?: { nome: string } | null;
+  equipeReserva?: { nome: string } | null;
+  tecnicoReserva?: { nome: string } | null;
   anexos?: AnexoItem[];
   reajustes?: ReajusteItem[];
   historicoStatus?: HistoricoStatusItem[];
@@ -374,6 +376,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           replicarDescricaoOs: base.replicarDescricaoOs ?? false,
           equipePreventivaId: base.equipePreventivaId ?? null,
           tecnicoPreventivaId: base.tecnicoPreventivaId ?? null,
+          equipeReservaId: base.equipeReservaId ?? null,
+          tecnicoReservaId: base.tecnicoReservaId ?? null,
           // RT
           artVencimento: toDateInput(base.artVencimento),
           exibirRTPDF: base.exibirRTPDF ?? false,
@@ -708,6 +712,18 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const equipeGravada = nomeDaEquipePreventiva(base);
   const valorEquipeBase = codificarExecutor({ tecnicoId: base?.tecnicoPreventivaId, equipeId: base?.equipePreventivaId });
   const valorEquipe = codificarExecutor({ tecnicoId: watch("tecnicoPreventivaId"), equipeId: watch("equipePreventivaId") });
+  const opcoesReserva = {
+    ...opcoesEquipe,
+    tecnicos: opcoesEquipe.tecnicos.filter((t) => `t:${t.id}` !== valorEquipe), equipes: opcoesEquipe.equipes.filter((e) => `e:${e.id}` !== valorEquipe),
+  };
+  const reservaGravada = nomeDaEquipeReserva(base);
+  const valorReservaBase = codificarExecutor({ tecnicoId: base?.tecnicoReservaId, equipeId: base?.equipeReservaId });
+  const valorReserva = codificarExecutor({ tecnicoId: watch("tecnicoReservaId"), equipeId: watch("equipeReservaId") });
+  const mudarReserva = (v: string) => {
+    const e = decodificarExecutor(v);
+    setValue("equipeReservaId", e.equipeId, { shouldDirty: true });
+    setValue("tecnicoReservaId", e.tecnicoId, { shouldDirty: true });
+  };
   const resumoAtendimento = [nLocais ? `${nLocais} ${nLocais === 1 ? "local" : "locais"}` : null, rtEscolhido ? `RT ${rtEscolhido.nome}` : null, artSel.numero ? `ART ${artSel.numero}` : null].filter(Boolean).join(" · ");
 
   // PR4 (D8): o próximo reajuste (ou o que está esperando decisão) — o mesmo da visualização
@@ -1247,7 +1263,13 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                   const e = decodificarExecutor(v);
                   setValue("equipePreventivaId", e.equipeId, { shouldDirty: true });
                   setValue("tecnicoPreventivaId", e.tecnicoId, { shouldDirty: true });
+                  // Sem titular não há reserva, e a reserva é sempre outra
+                  if (!v || v === valorReserva) mudarReserva("");
                 }} />
+            </FormField>
+            <FormField label={ROTULO_EQUIPE_RESERVA} name="equipeReservaId" valor={valorReserva} dica={DICA_EQUIPE_RESERVA}>
+              <CampoExecutor rotulo={ROTULO_EQUIPE_RESERVA} valor={valorReserva} opcoes={opcoesReserva} vazio="Sem reserva" disabled={!valorEquipe && !valorReserva}
+                atual={reservaGravada ? { valor: valorReservaBase, nome: reservaGravada } : null} onChange={mudarReserva} />
             </FormField>
           </FormGrid>
         </FormSection>

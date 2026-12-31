@@ -194,9 +194,9 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
         />
 
         <FormField label="Quem executa" name="execucao" required>
-          <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor}
+          <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor} doContrato={doContrato.doContrato}
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} />
-          <LinhaDoContrato texto={doContrato} />
+          <LinhaDoContrato texto={doContrato.texto} />
         </FormField>
         <AvisoConflito quando={quandoISO} tecnicoIds={execucao.tecnicoIds} duracaoMin={duracaoMin} />
 

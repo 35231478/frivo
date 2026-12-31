@@ -3,14 +3,25 @@
  *
  * O plano tem um técnico OU uma equipe padrão (opcional). O item do cronograma pode trocar por outro técnico ou
  * outra equipe. Com os dois em branco, vale a Equipe da preventiva do contrato ligado ao plano (30/12), lida na hora: o
- * valor não é copiado para o plano. Sem nada nos três, a OS nasce sem técnico, como sempre foi.
+ * valor não é copiado para o plano, então trocar no contrato troca em todos os planos e locais sem executor próprio. Sem
+ * nada nos três, a OS nasce sem técnico, como sempre foi.
+ * A reserva do contrato (31/12) só acompanha a equipe do contrato: entra quando ela não pode (inativa ou sem ninguém apto).
  */
 
 export interface Executor { tecnicoId: string | null; equipeId: string | null }
+/** Quem executa e, quando vem do contrato, quem entra se ele não puder */
+export type ExecutorComReserva = Executor & { reserva?: Executor | null };
 export type OrigemExecutor = "ITEM" | "PLANO" | "CONTRATO";
 
-/** A Equipe da preventiva do contrato: uma equipe OU um colaborador */
-export interface EquipeDoContrato { tecnicoPreventivaId?: string | null; equipePreventivaId?: string | null }
+/** A Equipe da preventiva do contrato e a reserva: em cada uma, uma equipe OU um colaborador */
+export interface EquipeDoContrato {
+  tecnicoPreventivaId?: string | null; equipePreventivaId?: string | null;
+  tecnicoReservaId?: string | null; equipeReservaId?: string | null;
+}
+
+/** A reserva do contrato, ou null */
+export const reservaDoContrato = (c: EquipeDoContrato | null | undefined): Executor | null =>
+  (c?.tecnicoReservaId ? { tecnicoId: c.tecnicoReservaId, equipeId: null } : c?.equipeReservaId ? { tecnicoId: null, equipeId: c.equipeReservaId } : null);
 
 /** O tipo de OS com "Usar a equipe do contrato" desligado não herda. Vazio = ligado: o tipo está num cronograma */
 export const contratoNoTipo = <C extends EquipeDoContrato>(contrato: C | null | undefined, tipo: { usarEquipeContrato?: boolean | null } | null | undefined): C | null =>
@@ -26,13 +37,14 @@ export function executorDoItem(
   item: Partial<Executor>,
   plano: { tecnicoPadraoId?: string | null; equipePadraoId?: string | null },
   contrato?: EquipeDoContrato | null,
-): (Executor & { origem: OrigemExecutor }) | null {
+): (ExecutorComReserva & { origem: OrigemExecutor }) | null {
   if (item.tecnicoId || item.equipeId) return { tecnicoId: item.tecnicoId ?? null, equipeId: item.tecnicoId ? null : item.equipeId ?? null, origem: "ITEM" };
   if (plano.tecnicoPadraoId || plano.equipePadraoId) {
     return { tecnicoId: plano.tecnicoPadraoId ?? null, equipeId: plano.tecnicoPadraoId ? null : plano.equipePadraoId ?? null, origem: "PLANO" };
   }
   if (contrato?.tecnicoPreventivaId || contrato?.equipePreventivaId) {
-    return { tecnicoId: contrato.tecnicoPreventivaId ?? null, equipeId: contrato.tecnicoPreventivaId ? null : contrato.equipePreventivaId ?? null, origem: "CONTRATO" };
+    const reserva = reservaDoContrato(contrato);
+    return { tecnicoId: contrato.tecnicoPreventivaId ?? null, equipeId: contrato.tecnicoPreventivaId ? null : contrato.equipePreventivaId ?? null, ...(reserva && { reserva }), origem: "CONTRATO" };
   }
   return null;
 }

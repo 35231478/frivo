@@ -4,6 +4,7 @@
  * NOVA OS: as ATIVIDADES que nascem com a OS (até 20, como no Field). A primeira tem os campos da tela; as outras são
  * cartões iguais, com a data, quem executa e os detalhes (classificação, duração e observação).
  */
+import type { EquipesDoContrato } from "@/lib/contratos/equipe-preventiva";
 import { useEffect, useState } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { FormField, FormGrid } from "@/components/ui/form-field";
@@ -80,9 +81,9 @@ export function DetalhesDaVisita({ valor, onChange, classificacoes }: { valor: D
 }
 
 /** O cartão de uma atividade a mais */
-export function CartaoVisita({ numero, visita, tipoOsId, opcoes, horaPadrao, classificacoes, onChange, onExcluir }: {
+export function CartaoVisita({ numero, visita, tipoOsId, opcoes, horaPadrao, classificacoes, onChange, onExcluir, doContrato }: {
   numero: number; visita: VisitaNova; tipoOsId: string; opcoes: OpcoesExecucao; horaPadrao: string; classificacoes: { id: string; nome: string }[];
-  onChange: (v: Partial<VisitaNova>) => void; onExcluir: () => void;
+  onChange: (v: Partial<VisitaNova>) => void; onExcluir: () => void; doContrato?: EquipesDoContrato | null;
 }) {
   const rotulo = `Atividade ${numero}`;
   return (
@@ -97,7 +98,7 @@ export function CartaoVisita({ numero, visita, tipoOsId, opcoes, horaPadrao, cla
           onChange={(v) => onChange({ agendarPara: v, erro: null })} onProblema={(p) => { if (p !== visita.horaRuim) onChange({ horaRuim: p }); }} />
       </FormField>
       <FormField label="Equipe ou colaboradores" required error={visita.horaRuim ? undefined : visita.erro ?? undefined}>
-        <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={visita.execucao} onChange={(execucao) => onChange({ execucao, erro: null })} erro={!!visita.erro && !visita.horaRuim && !temExecutor(visita.execucao)} enxuto />
+        <SeletorExecucao doContrato={doContrato} opcoes={opcoes} tipoOsId={tipoOsId} valor={visita.execucao} onChange={(execucao) => onChange({ execucao, erro: null })} erro={!!visita.erro && !visita.horaRuim && !temExecutor(visita.execucao)} enxuto />
       </FormField>
       <DetalhesDaVisita valor={visita} onChange={onChange} classificacoes={classificacoes} />
     </div>

@@ -1888,6 +1888,7 @@ model Tecnico {
   pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
   pmocsTecnicoPadrao Pmoc[]                 @relation("PmocTecnicoPadrao")
   contratosPreventiva Contrato[]            @relation("ContratoTecnicoPreventiva")
+  contratosReserva    Contrato[]            @relation("ContratoTecnicoReserva")
   pmocItensTecnico  PmocCronograma[]        @relation("PmocItemTecnico")
   projetoEtapas     ProjetoEtapa[]          @relation("ProjetoEtapaTecnico")
   contasPagar       ContaPagar[]
@@ -2712,6 +2713,11 @@ model Contrato {
   tecnicoPreventivaId String?  @map("tecnico_preventiva_id")
   equipePreventiva    Equipe?  @relation("ContratoEquipePreventiva", fields: [equipePreventivaId], references: [id], onDelete: SetNull)
   tecnicoPreventiva   Tecnico? @relation("ContratoTecnicoPreventiva", fields: [tecnicoPreventivaId], references: [id], onDelete: SetNull)
+  /// Reserva (31/12): entra na OS gerada quando a equipe da preventiva está inativa ou sem ninguém apto no tipo de OS
+  equipeReservaId     String?  @map("equipe_reserva_id")
+  tecnicoReservaId    String?  @map("tecnico_reserva_id")
+  equipeReserva       Equipe?  @relation("ContratoEquipeReserva", fields: [equipeReservaId], references: [id], onDelete: SetNull)
+  tecnicoReserva      Tecnico? @relation("ContratoTecnicoReserva", fields: [tecnicoReservaId], references: [id], onDelete: SetNull)
 
   // Origem: proposta de contrato (orçamento) que gerou este contrato
   origemOrcamentoId String? @unique @map("origem_orcamento_id")
@@ -2835,6 +2841,8 @@ model Contrato {
   @@index([contaBancariaId])
   @@index([equipePreventivaId])
   @@index([tecnicoPreventivaId])
+  @@index([equipeReservaId])
+  @@index([tecnicoReservaId])
   @@index([tabelaPrecoId])
   @@map("contratos")
 }
@@ -8856,6 +8864,7 @@ model Equipe {
   atividadesEquipes AtividadeEquipe[]
   pmocsPadrao  Pmoc[]           @relation("PmocEquipePadrao")
   contratosPreventiva Contrato[] @relation("ContratoEquipePreventiva")
+  contratosReserva    Contrato[] @relation("ContratoEquipeReserva")
   pmocItens    PmocCronograma[] @relation("PmocItemEquipe")
   projetoEtapas ProjetoEtapa[]   @relation("ProjetoEtapaEquipe")
 

@@ -10,7 +10,8 @@ import { hojeISO } from "@/lib/pmoc";
 import { carregarCronograma, executorDaLinha } from "@/lib/pmoc-cronograma-server";
 import { osFuturasNaoIniciadas } from "@/lib/pmoc-futuras";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
-import { contratoNoTipo, executorDoItem, type Executor } from "@/lib/pmoc-executor";
+import { contratoNoTipo, executorDoItem, type Executor, type ExecutorComReserva } from "@/lib/pmoc-executor";
+import { fraseDaReserva } from "@/lib/pmoc-executor-server";
 import { avisarTrocas, entraNaTroca, trocarExecutorDaAtividade, type TrocaFeita } from "@/lib/executor-futuras-server";
 import { plural } from "@/lib/texto/plural";
 
@@ -20,11 +21,11 @@ type Db = Prisma.TransactionClient | typeof prisma;
  * De quem para quem: `itemId` null = o padrão do plano (só os itens sem executor próprio). No plano, `null` é "em branco":
  * vale a equipe do contrato, resolvida item a item (o tipo de OS pode não herdar).
  */
-export interface TrocaExecutor { itemId: string | null; de: Executor | null; para: Executor | null }
+export interface TrocaExecutor { itemId: string | null; de: ExecutorComReserva | null; para: ExecutorComReserva | null }
 
 type Plano = NonNullable<Awaited<ReturnType<typeof carregarCronograma>>>;
 
-const soQuem = (e: Executor | null): Executor | null => (e && (e.tecnicoId || e.equipeId) ? { tecnicoId: e.tecnicoId, equipeId: e.equipeId } : null);
+const soQuem = (e: ExecutorComReserva | null): ExecutorComReserva | null => (e && (e.tecnicoId || e.equipeId) ? { tecnicoId: e.tecnicoId, equipeId: e.equipeId, ...(e.reserva && { reserva: e.reserva }) } : null);
 
 /** As atividades das OS futuras não iniciadas que a troca alcança, com quem entra em cada uma */
 async function alcancadas(db: Db, c: Plano, t: TrocaExecutor, agora: Date) {
@@ -50,7 +51,7 @@ async function alcancadas(db: Db, c: Plano, t: TrocaExecutor, agora: Date) {
       const doContrato = t.itemId ? null : soQuem(executorDoItem({}, {}, contratoNoTipo(c.contrato, linha.tipoOs)));
       return { os: o, atividade: primeira.get(o.id), tipoOsId: linha.tipoOsId, de: soQuem(t.de) ?? doContrato, para: soQuem(t.para) ?? doContrato };
     })
-    .filter((x): x is typeof x & { atividade: NonNullable<typeof x.atividade>; para: Executor } => !!x.atividade && entraNaTroca(x.atividade, x.de, x.para));
+    .filter((x): x is typeof x & { atividade: NonNullable<typeof x.atividade>; para: ExecutorComReserva } => !!x.atividade && entraNaTroca(x.atividade, x.de, x.para));
 }
 
 /** O executor atual (de) e o pedido (para), na régua do plano ou do item */
@@ -90,7 +91,7 @@ export async function levarExecutorAsFuturas(pmocId: string, ator: { empresaId: 
     for (const x of await alcancadas(tx, c, t, agora)) {
       const comp = await trocarExecutorDaAtividade(tx, ator.empresaId, x.atividade, x.para, x.tipoOsId, avisos);
       if (!("responsavel" in comp)) { r.ficaram.push({ numero: x.os.numero, motivo: comp.motivo }); continue; }
-      await tx.osHistorico.create({ data: { ordemServicoId: x.os.id, usuarioId: ator.usuarioId, acao: "Executor trocado pelo PMOC", detalhes: `${c.nome}: ${comp.equipeId ? "a equipe" : "o técnico"} ${t.itemId ? "do item" : "do plano"} mudou.${comp.veiculo}` } });
+      await tx.osHistorico.create({ data: { ordemServicoId: x.os.id, usuarioId: ator.usuarioId, acao: "Executor trocado pelo PMOC", detalhes: `${c.nome}: ${comp.equipeId ? "a equipe" : "o técnico"} ${t.itemId ? "do item" : "do plano"} mudou.${fraseDaReserva(comp)}${comp.veiculo}` } });
       r.levadas.push(x.os.numero);
     }
     if (r.levadas.length || r.ficaram.length) {
