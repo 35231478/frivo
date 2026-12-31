@@ -14,6 +14,8 @@ export interface LeituraDoEquipamento { id: string; tipo: "qr" | "serie" | "etiq
 export type Escolhivel = "cliente" | "local" | "equipamentos" | "tipo" | "executor";
 export interface Conferida { operacoes: NovaOperacao[]; texto: string }
 export interface JaFeitaGuardada {
+  /** Pelo app do técnico: a OS entra pela Nova OS do app */
+  app?: boolean;
   chave: string; usuarioId: string; criadaEm: string;
   fala: string; audios: string[]; fotos: FotoDoCartao[]; leituras: LeituraDoEquipamento[];
   /** O cartão montado, como a pessoa o deixou */

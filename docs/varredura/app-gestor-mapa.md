@@ -513,5 +513,6 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 | Dois toques, rede caindo | Registrar OS | uma OS só | pronto |
 | Sem sinal | Relato e Registrar OS | guarda no aparelho e envia depois | pronto |
 | Quem registrou e quando | Topo da OS | Registrada depois do serviço, com nome, dia e hora | pronto |
+| Técnico que fez e não tinha OS | App, Nova OS | Serviço já feito, com a OS em nome de quem está no aparelho | pronto |
 
 Prints: `docs/prints/os-ja-feita/`.

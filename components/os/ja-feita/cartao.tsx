@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Clock, Link2, Lock, Plus, UserCheck, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BuscaSelect } from "@/components/ui/busca-select";
-import { ClienteCombobox, type ClienteOpcao } from "@/components/ui/cliente-combobox";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
@@ -18,6 +18,7 @@ import { SeletorExecucao, aplicarExecutor, useOpcoesExecucao, type ValorExecucao
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
 import { UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { ConferirEquipamento } from "@/components/tecnico/contar";
+import { ClienteNoApp } from "@/components/os/ja-feita/cliente-no-app";
 import { Fotos } from "@/components/os/ja-feita/relato";
 import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -49,8 +50,8 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
   aoEscolher: (campo: Escolhivel, opcao: string) => void; online: boolean; lendoChecklist: boolean; travado: boolean;
 }) {
   const modulos = useModulos();
-  const temContratos = modulos.tem("contratos"), temEquipamentos = modulos.tem("equipamentos");
-  const opcoes = useOpcoesExecucao();
+  const temContratos = modulos.tem("contratos") && !g.app, temEquipamentos = modulos.tem("equipamentos");
+  const opcoes = useOpcoesExecucao(!g.app);
   const [tipos, setTipos] = useState<{ id: string; nome: string; ativo?: boolean }[]>([]);
   const [locais, setLocais] = useState<Local[]>([]);
   const [regra, setRegra] = useState<RegraContratoTela | null>(null);
@@ -71,12 +72,15 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
     });
   };
 
-  useEffect(() => { void buscar("/api/tipos-os").then((d) => setTipos(Array.isArray(d) ? d : [])); }, []);
+  useEffect(() => { void buscar(g.app ? "/api/tecnico/ordens" : "/api/tipos-os").then((d) => setTipos(Array.isArray(d) ? d : d?.tipos ?? [])); }, [g.app]);
   useEffect(() => {
     setLocais([]);
     if (!clienteId) return;
     let vivo = true;
-    void buscar(`/api/unidades?clienteId=${encodeURIComponent(clienteId)}`).then((d) => {
+    // Pelo app, os locais vêm com o cliente na busca da Nova OS de lá
+    const daqui = g.app ? buscar(`/api/tecnico/ordens?q=${encodeURIComponent(atual.current.nomes[clienteId] ?? "")}`).then((d) => d?.clientes?.find((x: { id: string }) => x.id === clienteId)?.locais)
+      : buscar(`/api/unidades?clienteId=${encodeURIComponent(clienteId)}`);
+    void daqui.then((d) => {
       if (!vivo || !Array.isArray(d)) return;
       setLocais(d);
       // Cliente com um local só: ele já vem escolhido, como na tela Nova OS
@@ -111,9 +115,9 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
     const refeita = c.equipeId && !(c.equipeIds && c.equipeIds.length > 1) ? aplicarExecutor({ tipo: "equipe", id: c.equipeId }, opcoes, id) : null;
     editar({ tipoOsId: id, ...(refeita && { tecnicos: refeita.tecnicoIds.map((x) => ({ id: x, nome: nomeDe(x) })), responsavelId: refeita.responsavelId }) }, ["tipo"]);
   }
-  const trocarCliente = (id: string, escolhido?: ClienteOpcao) => {
+  const trocarCliente = (id: string, nome?: string) => {
     if (id === c.clienteId) return;
-    editar({ clienteId: id, unidadeId: "", contratoId: "", equipamentos: [], nomes: { ...c.nomes, ...(escolhido && { [id]: nomeExibido(escolhido) }) } }, ["cliente", "local", "equipamentos"]);
+    editar({ clienteId: id, unidadeId: "", contratoId: "", equipamentos: [], nomes: { ...c.nomes, ...(nome && { [id]: nome }) } }, ["cliente", "local", "equipamentos"]);
   };
   const dasFotos = horaDasFotos(g.fotos, { dia: chaveDiaBR, hora: horaBR });
   const quantidade = Number(material.quantidade.replace(",", "."));
@@ -141,7 +145,8 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Cliente" required error={erros.cliente}>
           <div>
-            <ClienteCombobox value={c.clienteId} onChange={trocarCliente} initialLabel={c.nomes[c.clienteId]} placeholder="Selecione o cliente" disabled={travado} />
+            {g.app ? <ClienteNoApp nome={c.clienteId ? c.nomes[c.clienteId] ?? "Cliente" : ""} onEscolher={(id, nome) => trocarCliente(id, nome)} />
+              : <ClienteCombobox value={c.clienteId} onChange={(id, x) => trocarCliente(id, x && nomeExibido(x))} initialLabel={c.nomes[c.clienteId]} placeholder="Selecione o cliente" disabled={travado} />}
             {marca("cliente", !c.clienteId, "cliente")}
           </div>
         </FormField>
@@ -164,7 +169,7 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
             )}
           </FormField>
         )}
-        <FormField label="Tipo de OS" required error={erros.tipo}>
+        <FormField label="Tipo de OS" required={!g.app} error={erros.tipo}>
           <div>
             <BuscaSelect rotulo="Tipo de OS" value={c.tipoOsId} onChange={mudarTipo} placeholder="Selecione o tipo de OS" disabled={travado}
               options={comOEscolhido(tipos.filter((t) => t.ativo !== false || t.id === c.tipoOsId).map((t) => ({ value: t.id, label: t.nome })), c.tipoOsId, c.nomes)} atributos={{ "data-campo-tipo-os": "" }} />
@@ -199,7 +204,7 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
         )}
       </div>
 
-      <FormField label="Quem fez" required error={erros.executor ?? (semCompetencia.length ? msgSemCompetencia(semCompetencia.map((t) => t.nome)) : undefined)}>
+      {g.app ? <p className="text-sm text-ink" data-quem-fez>Quem fez: <span className="font-medium">{c.tecnicos[0]?.nome}</span></p> : <FormField label="Quem fez" required error={erros.executor ?? (semCompetencia.length ? msgSemCompetencia(semCompetencia.map((t) => t.nome)) : undefined)}>
         <div>
           {marca("executor", !c.tecnicos.length, "executor")}
           <SeletorExecucao opcoes={opcoes} tipoOsId={c.tipoOsId} valor={execucao} onChange={mudarExecucao} erro={!!erros.executor} conhecidos={conhecidos} enxuto />
@@ -209,7 +214,7 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
             </Button>
           )}
         </div>
-      </FormField>
+      </FormField>}
 
       {temEquipamentos && (
         <section className="space-y-2">
@@ -285,7 +290,7 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
       </section>
 
       {clienteId && gaveta && (
-        <GavetaEquipamentos aberto onFechar={() => setGaveta(false)} clienteId={clienteId} unidadeId={c.unidadeId || null} unidades={locais.map(UNIDADE.opcao)}
+        <GavetaEquipamentos aberto rota={g.app ? "/api/ordens/ja-feita/equipamentos" : undefined} onFechar={() => setGaveta(false)} clienteId={clienteId} unidadeId={c.unidadeId || null} unidades={locais.map(UNIDADE.opcao)}
           selecionados={c.equipamentos.map((e) => ({ id: e.id, nome: e.nome, marca: "", modelo: "" }))}
           onConfirmar={(l) => editar({ equipamentos: l.map((e) => c.equipamentos.find((x) => x.id === e.id) ?? { id: e.id, nome: rotuloEquipamento(e), detalhe: detalheEquipamento(e, locais.length > 1) }) }, ["equipamentos"])} />
       )}

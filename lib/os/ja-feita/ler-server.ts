@@ -12,6 +12,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { PREFIXO_CADASTRO_CLIENTE, clienteDaEscolha } from "@/lib/clientes/escolha";
 import { detalheEquipamento, rotuloEquipamento } from "@/lib/os/vincular-equipamentos";
 import { prepararOs } from "@/lib/ia/abrir-os-server";
+import { tiposDoTecnico } from "@/lib/tecnico/nova-os-server";
 import { entradaOs } from "@/lib/ia/abrir-os-entrada";
 import { melhores, nomesCitados, normalizarFala } from "@/lib/ia/entender";
 import { aplicarCorrecao, contarPelaRegra } from "@/lib/ia/contar";
@@ -94,7 +95,7 @@ type Entrada = Partial<Record<"cliente" | "local" | "tipo" | "tecnico" | "equipe
 export type Escolhas = Partial<Record<"cliente" | "local" | "equipamentos" | "tipo" | "executor", string>>;
 const CAMPO: Record<keyof Entrada, CampoLido> = { cliente: "cliente", local: "local", tipo: "tipo", tecnico: "executor", equipe: "executor", equipamentos: "equipamentos", outrosTecnicos: "executor" };
 
-export async function montarCartao(p: { fala: string; leitura: LeituraFala; escolhas: Escolhas; lidos: DoCadastro[]; avisosDaLeitura: string[] }, ctx: ContextoIA): Promise<Lido> {
+export async function montarCartao(p: { fala: string; leitura: LeituraFala; escolhas: Escolhas; lidos: DoCadastro[]; avisosDaLeitura: string[]; /** App do técnico: a OS é dele, e o nome dito na fala não escolhe outro */ soEu?: boolean }, ctx: ContextoIA): Promise<Lido> {
   const l = p.leitura;
   const opcoes: Lido["opcoes"] = {}, avisos: Lido["avisos"] = {}, trechos: Lido["trechos"] = {};
   const { lidos } = p;
@@ -110,8 +111,8 @@ export async function montarCartao(p: { fala: string; leitura: LeituraFala; esco
     local: p.escolhas.local ?? (lidos.length ? undefined : l.local?.valor),
     // Com o equipamento lido, o que a fala chama de "o split" é ele: não procura outro
     equipamentos: p.escolhas.equipamentos ? [p.escolhas.equipamentos] : lidos.length ? undefined : l.equipamentos?.map((e) => e.valor),
-    tipo: p.escolhas.tipo ?? l.tipo?.valor, tecnico: p.escolhas.executor ?? l.tecnico?.valor, equipe: p.escolhas.executor ? undefined : l.equipe?.valor,
-    outrosTecnicos: l.outros?.map((o) => o.valor),
+    tipo: p.escolhas.tipo ?? l.tipo?.valor,
+    ...(!p.soEu && { tecnico: p.escolhas.executor ?? l.tecnico?.valor, equipe: p.escolhas.executor ? undefined : l.equipe?.valor, outrosTecnicos: l.outros?.map((o) => o.valor) }),
   };
   const chaves = (Object.keys(completa) as (keyof Entrada)[]).filter((k) => completa[k]?.length);
   const tentar = async (e: Entrada) => {
@@ -161,6 +162,12 @@ export async function montarCartao(p: { fala: string; leitura: LeituraFala; esco
   if (cartao.tecnicos.length && !p.escolhas.executor) trechos.executor = [l.equipe, l.tecnico, ...(l.outros ?? [])].flatMap((x) => (x ? [x.trecho] : [])).join("; ");
   for (const k of ["servico", "dia", "inicio", "fim"] as const) if (l[k]) trechos[k] = l[k]!.trecho;
   const eu = ctx.tecnicoId ? await prisma.tecnico.findFirst({ where: { id: ctx.tecnicoId, empresaId: ctx.empresaId, ativo: true }, select: { id: true, nome: true } }) : null;
+  if (p.soEu && eu) {
+    Object.assign(cartao, { tecnicos: [eu], responsavelId: eu.id, equipeId: null, equipeIds: undefined, contratoId: "" });
+    delete trechos.executor; delete opcoes.executor; delete avisos.executor;
+    // Só os tipos que ele atende: outro, a abertura recusaria
+    if (cartao.tipoOsId && !(await tiposDoTecnico(ctx.empresaId, eu.id)).some((t) => t.id === cartao.tipoOsId)) { cartao.tipoOsId = ""; delete trechos.tipo; avisos.tipo = "Tipo de OS fora das habilidades do cadastro."; }
+  }
   // Com equipamento, o material é proposto no checklist dele
   if (!cartao.equipamentos.length) cartao.materiais = materiaisDaFala(p.fala);
   return { cartao, trechos, opcoes, avisos, eu, leitura: l };

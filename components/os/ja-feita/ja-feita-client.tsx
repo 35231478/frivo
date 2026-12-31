@@ -12,15 +12,15 @@ import { Relato, serieDaEtiqueta } from "@/components/os/ja-feita/relato";
 import { dataHoraMarca } from "@/lib/fuso";
 import { CARTAO_VAZIO, errosDoCartao, manterEditados, operacoesDoCartao, type ErrosDoCartao, type Lido } from "@/lib/os/ja-feita/cartao";
 import { enviar } from "@/lib/os/ja-feita/envio";
-import { enviarPendentes, resumoDoEnvio } from "@/lib/os/ja-feita/fila";
+import { enderecoDaOs, enviarPendentes, resumoDoEnvio } from "@/lib/os/ja-feita/fila";
 import { aoMudar, apagar, guardadasDe, guardar, temConteudo, type Escolhivel, type JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
 
 /**
  * OS do que já foi feito: o relato, o cartão e o resultado. Nada se perde: o registro mora no aparelho desde a primeira
  * letra, a página recarregada volta ao mesmo ponto, e o que foi confirmado sem internet sobe quando o sinal volta.
  */
-const ENDERECO = "/ordens/ja-feita", ABERTO = "frivo:ja-feita-aberta", ESPERA_GUARDAR_MS = 400;
-const nova = (usuarioId: string): JaFeitaGuardada => ({ chave: crypto.randomUUID(), usuarioId, criadaEm: new Date().toISOString(), fala: "", audios: [], fotos: [], leituras: [] });
+const ABERTO = "frivo:ja-feita-aberta", ESPERA_GUARDAR_MS = 400;
+const nova = (usuarioId: string, app: boolean): JaFeitaGuardada => ({ ...(app && { app }), chave: crypto.randomUUID(), usuarioId, criadaEm: new Date().toISOString(), fala: "", audios: [], fotos: [], leituras: [] });
 const relatoDe = (g: JaFeitaGuardada) => JSON.stringify([g.fala.trim(), g.leituras.map((l) => l.id)]);
 const pedidoDoChecklist = (g: JaFeitaGuardada) => { const c = g.lido?.cartao; return c?.clienteId && c.tipoOsId && c.equipamentos.length ? { clienteId: c.clienteId, tipoOsId: c.tipoOsId, equipamentoIds: c.equipamentos.map((e) => e.id), fala: g.fala.trim() } : null; };
 const postar = async <T,>(url: string, corpo: unknown): Promise<{ ok: true; dados: T } | { ok: false; erro: string | null }> => {
@@ -31,7 +31,7 @@ const postar = async <T,>(url: string, corpo: unknown): Promise<{ ok: true; dado
   } catch { return { ok: false, erro: null }; }
 };
 /** A cópia desta tela para abrir sem internet (o service worker já guarda as páginas neste cache; sai com a sessão) */
-const guardarPagina = () => { if (typeof caches !== "undefined" && navigator.serviceWorker?.controller) void caches.open("frivo-paginas").then((c) => c.add(ENDERECO)).catch(() => {}); };
+const guardarPagina = (endereco: string) => { if (typeof caches !== "undefined" && navigator.serviceWorker?.controller) void caches.open("frivo-paginas").then((c) => c.add(endereco)).catch(() => {}); };
 
 function situacao(g: JaFeitaGuardada): string {
   if (g.enviada) return resumoDoEnvio(g);
@@ -40,7 +40,8 @@ function situacao(g: JaFeitaGuardada): string {
   return g.lido ? "Falta conferir" : g.fala.trim() ? "Relato guardado" : g.audios.length ? "Áudio guardado" : "Fotos guardadas";
 }
 
-export function JaFeitaClient() {
+/** `app`: aberta no app do técnico. A OS é dele, e a busca e a abertura são as da Nova OS de lá */
+export function JaFeitaClient({ app = false }: { app?: boolean }) {
   const { usuarioId = "" } = usePermissoes();
   const router = useRouter(), abrir = useSearchParams().get("abrir");
   const [g, setG] = useState<JaFeitaGuardada | null>(null);
@@ -70,14 +71,14 @@ export function JaFeitaClient() {
       if (!vivo) return;
       let ultima: string | null = null;
       try { ultima = abrir ?? sessionStorage.getItem(ABERTO); } catch { /* sem armazenamento */ }
-      usar(l.find((x) => x.chave === ultima && !x.enviada) ?? nova(usuarioId));
+      usar(l.find((x) => x.chave === ultima && !x.enviada) ?? nova(usuarioId, app));
     });
-    guardarPagina();
+    guardarPagina(app ? "/tecnico/ja-feita" : "/ordens/ja-feita");
     const ver = () => setOnline(navigator.onLine !== false);
     ver();
     window.addEventListener("online", ver); window.addEventListener("offline", ver);
     return () => { vivo = false; window.removeEventListener("online", ver); window.removeEventListener("offline", ver); };
-  }, [usuarioId, abrir, usar]);
+  }, [usuarioId, abrir, usar, app]);
   useEffect(() => {
     if (!g?.chave) return;
     const ler = () => void guardadasDe(usuarioId).then((l) => setOutras(l.filter((x) => x.chave !== g.chave)));
@@ -175,14 +176,14 @@ export function JaFeitaClient() {
   async function registrar() {
     if (!g?.lido || enviando) return;
     const c = g.lido.cartao, semConferir = (g.checklist?.equipamentos ?? []).filter((e) => temParaConferir(e) && !g.conferidas?.[e.equipamentoId]);
-    const faltam = { ...errosDoCartao(c), ...(semConferir.length && { checklist: `Confira o checklist: ${semConferir.map((e) => e.nome).join(", ")}.` }) };
+    const faltam = { ...errosDoCartao(c, new Date(), g.app), ...(semConferir.length && { checklist: `Confira o checklist: ${semConferir.map((e) => e.nome).join(", ")}.` }) };
     setErros(faltam);
     if (Object.keys(faltam).length) {
       requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-cartao-ja-feito] [role=alert], [data-cartao-ja-feito] [aria-invalid=true]")?.scrollIntoView({ block: "center", behavior: "smooth" }));
       return;
     }
     const em = new Date().toISOString();
-    const pronta: JaFeitaGuardada = { ...g, confirmadaEm: em, erro: null, campos: undefined, operacoes: operacoesDoCartao(c, Object.fromEntries(Object.entries(g.conferidas ?? {}).map(([k, v]) => [k, v.operacoes])), g.fotos, () => crypto.randomUUID(), em) };
+    const pronta: JaFeitaGuardada = { ...g, confirmadaEm: em, erro: null, campos: undefined, operacoes: operacoesDoCartao(c, Object.fromEntries(Object.entries(g.conferidas ?? {}).map(([k, v]) => [k, v.operacoes])), g.fotos, () => crypto.randomUUID(), em, g.app) };
     setG(pronta);
     if (!(await guardar(pronta))) toast("Sem espaço para guardar no aparelho. Não feche a tela até a OS ser registrada.", "erro");
     await mandar(pronta.chave);
@@ -196,7 +197,7 @@ export function JaFeitaClient() {
     return () => { clearTimeout(ja); clearInterval(id); };
   }, [chaveEsperando, online, mandar]);
 
-  const outra = () => { setErros({}); usar(nova(usuarioId)); };
+  const outra = () => { setErros({}); usar(nova(usuarioId, app)); };
   async function descartar(x: JaFeitaGuardada) {
     if (!(await confirmar({ titulo: "Excluir registro", mensagem: "O relato, as fotos e o cartão guardados neste aparelho são excluídos.", confirmarTexto: "Excluir", perigo: true }))) return;
     await apagar(x.chave);
@@ -206,7 +207,7 @@ export function JaFeitaClient() {
   const esperando = !!g?.confirmadaEm && !g.enviada;
   const podeMontar = !!g && (g.fala.trim().length >= 3 || g.leituras.length > 0);
   return (
-    <TelaCheia titulo="Serviço já feito" lista="/ordens" dica="Registra a OS de um serviço que já foi feito, com o dia e a hora reais. A OS mostra quem registrou e quando.">
+    <TelaCheia titulo="Serviço já feito" lista={app ? "/tecnico" : "/ordens"} dica="Registra a OS de um serviço que já foi feito, com o dia e a hora reais. A OS mostra quem registrou e quando.">
       <div className="w-full space-y-4">
         {!online && !g?.confirmadaEm && (
           <p role="status" className="flex items-center gap-2 rounded-lg border border-surface-border bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-conexao-ja-feita>
@@ -216,7 +217,7 @@ export function JaFeitaClient() {
         {g?.erro && !g.confirmadaEm && noCartao && <p role="alert" className="rounded-lg border border-surface-border bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto" data-erro-do-registro>{g.erro}</p>}
 
         {g && (g.enviada ? (
-          <Resultado g={g} aoAbrir={() => { void apagar(g.chave); router.push(`/ordens/${g.os!.id}`); }} />
+          <Resultado g={g} aoAbrir={() => { void apagar(g.chave); router.push(enderecoDaOs(g)); }} />
         ) : (
           <div className="rounded-card border border-surface-border bg-white p-4 sm:p-6">
             {esperando ? (
@@ -239,7 +240,7 @@ export function JaFeitaClient() {
             <ul className="divide-y divide-surface-linha rounded-card border border-surface-border bg-white">
               {outras.map((x) => (
                 <li key={x.chave} className="flex items-center gap-1 pl-3">
-                  <button type="button" onClick={() => (x.enviada ? (void apagar(x.chave), router.push(`/ordens/${x.os!.id}`)) : usar(x))} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 text-left" data-abrir-guardado={x.chave}>
+                  <button type="button" onClick={() => (x.enviada ? (void apagar(x.chave), router.push(enderecoDaOs(x))) : usar(x))} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 text-left" data-abrir-guardado={x.chave}>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-ink">{x.lido?.cartao.nomes[x.lido.cartao.clienteId] ?? (x.fala.trim() || `Registro de ${dataHoraMarca(x.criadaEm)}`)}</span>
                       <span className="block text-xs text-ink-muted">{situacao(x)}</span>

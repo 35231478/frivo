@@ -4,6 +4,7 @@
  * A OS nasce pela rota da tela Nova OS (POST /api/ordens) e a execução sobe pelo envio de sempre (POST /api/tecnico/sync):
  * nenhuma gravação é própria daqui. O id de cada gravação nasce na confirmação e não muda: reenviar não repete.
  */
+import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { instanteBR } from "@/lib/fuso";
 import { MSG_SEM_TIPO_OS } from "@/lib/os/nova-os";
 import { MSG_QUANDO_FUTURO, erroDoQuando } from "@/lib/os/ja-feita/registro";
@@ -72,12 +73,12 @@ export function momentos(c: Pick<CartaoJaFeita, "dia" | "inicio" | "fim">): { in
 }
 
 export type ErrosDoCartao = Partial<Record<CampoLido, string>>;
-/** O que falta para confirmar: o que a tela Nova OS exige, mais o dia e as horas reais */
-export function errosDoCartao(c: CartaoJaFeita, agora = new Date()): ErrosDoCartao {
+/** O que falta para confirmar: o que a tela Nova OS exige, mais o dia e as horas reais. No app, o tipo é opcional */
+export function errosDoCartao(c: CartaoJaFeita, agora = new Date(), app = false): ErrosDoCartao {
   const { inicio, fim } = momentos(c), erroInicio = inicio && erroDoQuando(inicio, agora);
   return {
     ...(!c.clienteId && { cliente: "Selecione o cliente." }),
-    ...(!c.tipoOsId && { tipo: MSG_SEM_TIPO_OS }),
+    ...(!c.tipoOsId && !app && { tipo: MSG_SEM_TIPO_OS }),
     ...(c.descricao.trim().length < 5 && { servico: "Descreva o serviço feito." }),
     ...(!c.tecnicos.length && { executor: "Informe quem fez o serviço." }),
     ...(!c.dia && { dia: "Informe a data." }),
@@ -104,12 +105,18 @@ export function corpoDaOs(c: CartaoJaFeita, chave: string, confirmadoEm: string,
   };
 }
 
+/** O corpo da Nova OS do app: a OS é de quem está no aparelho. O equipamento entra pelo envio, como na OS aberta lá */
+export function corpoDaOsNoApp(c: CartaoJaFeita, chave: string, confirmadoEm: string, agora = new Date()) {
+  return { clienteId: clienteDaEscolha(c.clienteId), unidadeId: c.unidadeId || null, tipoOsId: c.tipoOsId || null, descricao: c.descricao.trim(), feitoEm: momentos(c).inicio, registroDepois: { chave, em: confirmadoEm, agora: agora.toISOString() } };
+}
+
 /** A execução, na ordem do app: iniciar, o que foi conferido em cada equipamento, materiais, fotos e concluir */
-export function operacoesDoCartao(c: CartaoJaFeita, conferidas: Record<string, NovaOperacao[]>, fotos: FotoDoCartao[], novoId: () => string, confirmadoEm: string): OperacaoPronta[] {
+export function operacoesDoCartao(c: CartaoJaFeita, conferidas: Record<string, NovaOperacao[]>, fotos: FotoDoCartao[], novoId: () => string, confirmadoEm: string, app = false): OperacaoPronta[] {
   const { inicio, fim } = momentos(c);
   const op = (tipo: string, extra: Record<string, unknown> = {}, em = confirmadoEm): OperacaoPronta => ({ id: novoId(), tipo, em, ...extra });
   const umSo = c.equipamentos.length === 1 ? c.equipamentos[0].id : null;
   return [
+    ...(app && c.equipamentos.length ? [op("vincular", { equipamentoIds: c.equipamentos.map((e) => e.id) })] : []),
     op("iniciar", {}, inicio),
     ...c.equipamentos.flatMap((e) => [
       op("equipamento", { equipamentoId: e.id, dados: { feito: true } }),
