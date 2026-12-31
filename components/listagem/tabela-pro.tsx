@@ -940,10 +940,12 @@ function useRolagemHorizontal(minWidth: number) {
 
     const posicionar = () => {
       quadro = 0;
-      const transborda = rolagem.scrollWidth > rolagem.clientWidth + 1;
-      setMedida((m) => (m.transborda === transborda && m.larguraVisivel === rolagem.clientWidth ? m : { larguraVisivel: rolagem.clientWidth, transborda }));
-      conteudo.style.width = `${rolagem.scrollWidth}px`;
-      if (!transborda) { barra.style.transform = ""; return; }
+      // Lê tudo antes de escrever: medir de novo depois de mudar um estilo faz o navegador arrumar a lista inteira outra vez
+      const larguraVisivel = rolagem.clientWidth, larguraTotal = `${rolagem.scrollWidth}px`;
+      const transborda = rolagem.scrollWidth > larguraVisivel + 1;
+      setMedida((m) => (m.transborda === transborda && m.larguraVisivel === larguraVisivel ? m : { larguraVisivel, transborda }));
+      if (conteudo.style.width !== larguraTotal) conteudo.style.width = larguraTotal;
+      if (!transborda) { if (barra.style.transform) barra.style.transform = ""; return; }
       // Sem o deslocamento atual: o lugar dela de verdade, logo abaixo da tabela
       barra.style.transform = "";
       const r = barra.getBoundingClientRect();
