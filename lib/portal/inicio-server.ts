@@ -7,7 +7,6 @@ import type { EscopoDasOs } from "@/lib/portal-server";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { nomeNoPortal } from "@/lib/equipamento-descricao";
-import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { textoTecnicosDaOs } from "@/lib/atividade-equipe";
 import { caminhoValendo, ESTADO_A_CAMINHO, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, visitaParaOCliente, type OsDoPortal } from "@/lib/portal/inicio";
 
@@ -92,26 +91,23 @@ export interface UltimaVisitaPortal {
 export async function ultimaVisitaDoCliente(f: {
   empresaId: string; clienteId: string; unidadeId?: string; escopo: EscopoDasOs;
 }): Promise<UltimaVisitaPortal | null> {
-  const [o, mostrar] = await Promise.all([
-    prisma.ordemServico.findFirst({
-      where: { empresaId: f.empresaId, clienteId: f.clienteId, unidadeId: f.unidadeId, status: "CONCLUIDA", dataConclusao: { not: null }, ...f.escopo },
-      orderBy: { dataConclusao: "desc" },
-      select: {
-        id: true, numero: true, chamadoNumero: true, descricao: true, dataConclusao: true,
-        unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, responsavel: { select: { nome: true } },
-        atividades: {
-          where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" },
-          select: {
-            tipoOs: { select: { nome: true } },
-            tecnico: { select: { nome: true, especialidades: true } },
-            tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
-          },
+  const o = await prisma.ordemServico.findFirst({
+    where: { empresaId: f.empresaId, clienteId: f.clienteId, unidadeId: f.unidadeId, status: "CONCLUIDA", dataConclusao: { not: null }, ...f.escopo },
+    orderBy: { dataConclusao: "desc" },
+    select: {
+      id: true, numero: true, chamadoNumero: true, descricao: true, dataConclusao: true,
+      unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, responsavel: { select: { nome: true } },
+      atividades: {
+        where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" },
+        select: {
+          tipoOs: { select: { nome: true } },
+          tecnico: { select: { nome: true, especialidades: true } },
+          tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
         },
-        relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
       },
-    }),
-    mostrarEspecialidades(f.empresaId),
-  ]);
+      relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
+    },
+  });
   if (!o?.dataConclusao) return null;
   return {
     id: o.id,
@@ -119,7 +115,8 @@ export async function ultimaVisitaDoCliente(f: {
     servico: servicoParaOCliente({ tipos: o.atividades.map((a) => a.tipoOs?.nome), tipoProblema: o.tipoProblema?.nome, descricao: o.descricao }),
     local: o.unidade?.nome ?? null,
     dia: chaveDiaBR(o.dataConclusao),
-    tecnicos: textoTecnicosDaOs(o.atividades, mostrar) ?? o.responsavel?.nome ?? null,
+    // Só os nomes, como na Agenda (decisão 10): as especialidades ficam nos Detalhes do chamado
+    tecnicos: textoTecnicosDaOs(o.atividades, false) ?? o.responsavel?.nome ?? null,
     relatorio: o.relatorios[0]?.tokenPublico ?? null,
   };
 }

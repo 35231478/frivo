@@ -60,7 +60,8 @@ export function servicoParaOCliente(o: { tipos: (string | null | undefined)[]; t
   const problema = o.tipoProblema?.trim();
   if (problema) return problema;
   const linha = (o.descricao ?? "").split("\n")[0].replace(/^\s*\[[^\]]*\]\s*/, "");
-  const texto = linha.split(/\s+[—–]\s+/)[0].replace(/\s+/g, " ").trim();
+  // A OS que nasce do orçamento aprovado é escrita "Serviço (orçamento ORC-30027)": o código é do escritório
+  const texto = linha.split(/\s+[—–]\s+/)[0].replace(/\s*\(orçamento [^()]*\)\s*$/i, "").replace(/\s+/g, " ").trim();
   if (!texto) return null;
   return texto.length > LIMITE_SERVICO ? `${texto.slice(0, LIMITE_SERVICO - 1).trimEnd()}…` : texto;
 }
@@ -324,7 +325,8 @@ export function pmocNumaLinha(p: {
   if (validade) apoio.push(`Plano válido até ${diaCompleto(validade)}`);
   if (proxima) apoio.push(`Próxima preventiva ${diaCompleto(proxima).slice(0, 5)}`);
   if (p.laudosVencidos) {
-    return { tom: "a-fazer", principal: p.laudosVencidos === 1 ? "Laudo do ar vencido" : `${p.laudosVencidos} laudos do ar vencidos`, apoio, destino: "documentos" };
+    // O mesmo vermelho de "Precisa de você" e de Locais
+    return { tom: "atrasada", principal: p.laudosVencidos === 1 ? "Laudo do ar vencido" : `${p.laudosVencidos} laudos do ar vencidos`, apoio, destino: "documentos" };
   }
   // Sem os equipamentos não dá para dizer que as preventivas estão em dia: fala só do plano
   return { tom: "concluida", principal: p.equipamentos ? "Em dia" : "Plano vigente", apoio, destino: p.equipamentos ? "equipamentos" : "documentos" };
