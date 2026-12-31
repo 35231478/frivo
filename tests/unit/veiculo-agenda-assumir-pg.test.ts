@@ -16,6 +16,9 @@ const SCHEMA = `teste_veic_agenda_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 const pushes = vi.hoisted(() => [] as any[]);
+/** Como em produção, o aviso roda depois da resposta. Rodando na hora, ele relia a visita antes do commit e às vezes não saía */
+const depois = vi.hoisted(() => [] as (() => Promise<unknown>)[]);
+vi.mock("next/server", async (o) => ({ ...(await o<object>()), after: (fn: () => Promise<unknown>) => { depois.push(fn); } }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("@/lib/push/servidor", async (o) => ({ ...(await o<object>()), enviarPush: vi.fn(async (p: any) => { pushes.push(p); return null; }) }));
 
@@ -24,7 +27,7 @@ const app = (l: string) => { sessao.atual = { user: { id: `u${l}`, name: `Pessoa
 async function chamar(rota: string, corpo: unknown) {
   const { POST } = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
   const res: Response = await POST(new NextRequest("http://localhost/api/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }));
-  await new Promise((ok) => setTimeout(ok, 60));
+  while (depois.length) await depois.shift()!();
   return { status: res.status, json: await res.json() };
 }
 const diaBR = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
