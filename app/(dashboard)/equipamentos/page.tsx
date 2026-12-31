@@ -5,6 +5,7 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
+import { lerPorPartes } from "@/lib/ler-por-partes";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { lerFiltros, montarOrderBy, pesoDaSituacao } from "@/lib/equipamento-listagem";
@@ -47,58 +48,16 @@ export default async function EquipamentosPage({
   f.foraDaFaixaDias = prazoAviso("foraDaFaixa", config?.foraDaFaixaDias);
   // Empresa que desligou a situação no app e não tem nenhuma gravada não vê o filtro nem os atalhos
   const usaSituacao = lerRegrasSituacao(config?.appSituacaoEquipamento).situacao !== "DESLIGADA" || defeito.size > 0;
-  const where = await whereListaEquipamentos(empresaId, f, defeito);
+  const filtros = await Promise.all([
+    whereListaEquipamentos(empresaId, f, defeito),
+    whereListaEquipamentos(empresaId, { ...f, status: "ativo", garantia: "", qr: "", situacao: "" }, defeito),
+  ]);
+  const where = filtros[0], baseResumo = filtros[1];
   const skip = (f.pagina - 1) * f.porPagina;
-
-  // ── Página atual ──
-  let total: number;
-  let linhas: Awaited<ReturnType<typeof buscarPagina>>;
-  let ultimos: Map<string, Date>;
-
-  async function buscarPagina(ids?: string[]) {
-    return prisma.equipamento.findMany({
-      where: ids ? { id: { in: ids } } : where,
-      select: selectLinha,
-      ...(ids ? {} : { orderBy: montarOrderBy(f), skip, take: f.porPagina }),
-    });
-  }
-
-  if (f.ordem === "ultimo") {
-    // "Último atendimento" é derivado (OS + atividades): ordena os ids filtrados em memória
-    // e busca só a página. Leve mesmo com milhares (só ids + 2 agregações).
-    const todos = await prisma.equipamento.findMany({ where, select: { id: true } });
-    total = todos.length;
-    ultimos = await ultimosAtendimentos(empresaId, todos.map((t) => t.id));
-    const sinal = f.dir === "asc" ? 1 : -1;
-    const ordenados = todos.map((t) => t.id).sort((a, b) => {
-      const da = ultimos.get(a)?.getTime(), db = ultimos.get(b)?.getTime();
-      if (da === undefined && db === undefined) return 0;
-      if (da === undefined) return 1; // sem atendimento sempre por último
-      if (db === undefined) return -1;
-      return (da - db) * sinal;
-    });
-    const ids = ordenados.slice(skip, skip + f.porPagina);
-    const pagina = await buscarPagina(ids);
-    const pos = new Map(ids.map((id, i) => [id, i]));
-    linhas = pagina.sort((a, b) => pos.get(a.id)! - pos.get(b.id)!);
-  } else if (f.ordem === "situacao") {
-    // A situação (Parado, Atenção) também é derivada: os ids filtrados, na ordem do nome, e só depois a página
-    const todos = await prisma.equipamento.findMany({ where, select: { id: true, ativo: true }, orderBy: montarOrderBy({ ...f, ordem: "nome", dir: "asc" }) });
-    total = todos.length;
-    const sinal = f.dir === "asc" ? 1 : -1;
-    const ids = todos.map((t) => ({ id: t.id, peso: pesoDaSituacao(t.ativo, defeito.get(t.id)) }))
-      .sort((a, b) => (a.peso - b.peso) * sinal).slice(skip, skip + f.porPagina).map((t) => t.id);
-    const pos = new Map(ids.map((id, i) => [id, i]));
-    linhas = (await buscarPagina(ids)).sort((a, b) => pos.get(a.id)! - pos.get(b.id)!);
-    ultimos = await ultimosAtendimentos(empresaId, ids);
-  } else {
-    [linhas, total] = await Promise.all([buscarPagina(), prisma.equipamento.count({ where })]);
-    ultimos = await ultimosAtendimentos(empresaId, linhas.map((l) => l.id));
-  }
 
   // A capa de cada item da página, sem trafegar as imagens: a referência "arquivo:" (curta) ou o md5 da data URL antiga.
   // Vai no endereço da miniatura: muda a capa (inclusive pela importação de fotos), muda o endereço e o cache.
-  const capas = new Map(
+  const lerCapas = async (linhas: { id: string }[]) => new Map(
     linhas.length
       ? (await prisma.$queryRaw<{ id: string; capa: string }[]>`
           SELECT id, CASE WHEN fotos[1] LIKE 'arquivo:%' THEN fotos[1] ELSE md5(fotos[1]) END AS capa
@@ -106,11 +65,56 @@ export default async function EquipamentosPage({
         `).map((r) => [r.id, r.capa] as const)
       : [],
   );
-  const miniatura = (id: string) => {
-    const capa = capas.get(id);
-    if (!capa) return null;
-    return srcDaFoto(capa, ROTA_FOTO.escritorio(id)) ?? `${ROTA_FOTO.escritorio(id)}?i=0&v=${capa}`;
-  };
+
+  // ── Página atual ── (sai junto com as opções dos filtros e com o resumo)
+  async function carregarLinhas() {
+    let total: number;
+    let linhas: Awaited<ReturnType<typeof buscarPagina>>;
+    let ultimos: Map<string, Date>;
+
+    async function buscarPagina(ids?: string[]) {
+      return lerPorPartes({
+        where: ids ? { id: { in: ids } } : where,
+        select: selectLinha,
+        orderBy: ids ? [{ id: "asc" as const }] : montarOrderBy(f), ...(ids ? {} : { skip, take: f.porPagina }),
+      }, (a) => prisma.equipamento.findMany(a), 2);
+    }
+
+    if (f.ordem === "ultimo") {
+      // "Último atendimento" é derivado (OS + atividades): ordena os ids filtrados em memória
+      // e busca só a página. Leve mesmo com milhares (só ids + 2 agregações).
+      const todos = await prisma.equipamento.findMany({ where, select: { id: true } });
+      total = todos.length;
+      ultimos = await ultimosAtendimentos(empresaId, todos.map((t) => t.id));
+      const sinal = f.dir === "asc" ? 1 : -1;
+      const ordenados = todos.map((t) => t.id).sort((a, b) => {
+        const da = ultimos.get(a)?.getTime(), db = ultimos.get(b)?.getTime();
+        if (da === undefined && db === undefined) return 0;
+        if (da === undefined) return 1; // sem atendimento sempre por último
+        if (db === undefined) return -1;
+        return (da - db) * sinal;
+      });
+      const ids = ordenados.slice(skip, skip + f.porPagina);
+      const pagina = await buscarPagina(ids);
+      const pos = new Map(ids.map((id, i) => [id, i]));
+      linhas = pagina.sort((a, b) => pos.get(a.id)! - pos.get(b.id)!);
+    } else if (f.ordem === "situacao") {
+      // A situação (Parado, Atenção) também é derivada: os ids filtrados, na ordem do nome, e só depois a página
+      const todos = await prisma.equipamento.findMany({ where, select: { id: true, ativo: true }, orderBy: montarOrderBy({ ...f, ordem: "nome", dir: "asc" }) });
+      total = todos.length;
+      const sinal = f.dir === "asc" ? 1 : -1;
+      const ids = todos.map((t) => ({ id: t.id, peso: pesoDaSituacao(t.ativo, defeito.get(t.id)) }))
+        .sort((a, b) => (a.peso - b.peso) * sinal).slice(skip, skip + f.porPagina).map((t) => t.id);
+      const pos = new Map(ids.map((id, i) => [id, i]));
+      linhas = (await buscarPagina(ids)).sort((a, b) => pos.get(a.id)! - pos.get(b.id)!);
+      ultimos = await ultimosAtendimentos(empresaId, ids);
+    } else {
+      [linhas, total] = await Promise.all([buscarPagina(), prisma.equipamento.count({ where })]);
+      const [atendimentos, capas] = await Promise.all([ultimosAtendimentos(empresaId, linhas.map((l) => l.id)), lerCapas(linhas)]);
+      return { linhas, total, ultimos: atendimentos, capas };
+    }
+    return { linhas, total, ultimos, capas: await lerCapas(linhas) };
+  }
 
   // ── Opções dos filtros ──
   const escopoLocal = {
@@ -118,7 +122,7 @@ export default async function EquipamentosPage({
     ...(f.cliente ? { unidade: { clienteId: f.cliente } } : {}),
     ...(f.unidade ? { unidadeId: f.unidade } : {}),
   };
-  const [clientes, unidades, setores, fluidos] = await Promise.all([
+  const lerOpcoes = () => Promise.all([
     prisma.cliente.findMany({
       where: { empresaId, unidades: { some: { equipamentos: { some: {} } } } },
       select: { id: true, nome: true, nomeFantasia: true },
@@ -144,9 +148,7 @@ export default async function EquipamentosPage({
   // ── Resumo (chips clicáveis): parque ativo no escopo da pesquisa e dos filtros, sem os dos próprios chips ──
   const hoje = new Date();
   const limite = new Date(hoje.getTime() + avisoGarantia * 86_400_000);
-  const baseResumo = await whereListaEquipamentos(empresaId, { ...f, status: "ativo", garantia: "", qr: "", situacao: "" }, defeito);
-  const [inativos, ativos, vencendo, vencidas, semQr, parados, emAtencao] = await Promise.all([
-    linhas.length ? undefined : prisma.equipamento.count({ where: { ...escopoLocal, ativo: false } }),
+  const lerResumo = () => Promise.all([
     prisma.equipamento.count({ where: baseResumo }),
     prisma.equipamento.count({ where: { AND: [baseResumo, { garantiaAte: { gte: hoje, lte: limite } }] } }),
     prisma.equipamento.count({ where: { AND: [baseResumo, { garantiaAte: { lt: hoje } }] } }),
@@ -154,6 +156,16 @@ export default async function EquipamentosPage({
     usaSituacao ? prisma.equipamento.count({ where: { AND: [baseResumo, { id: { in: idsDoFiltroSituacao(defeito, "parado") } }] } }) : 0,
     usaSituacao ? prisma.equipamento.count({ where: { AND: [baseResumo, { id: { in: idsDoFiltroSituacao(defeito, "atencao") } }] } }) : 0,
   ]);
+  const [{ linhas, total, ultimos, capas }, [clientes, unidades, setores, fluidos], [ativos, vencendo, vencidas, semQr, parados, emAtencao]] = await Promise.all([
+    carregarLinhas(), lerOpcoes(), lerResumo(),
+  ]);
+  const inativos = linhas.length ? undefined : await prisma.equipamento.count({ where: { ...escopoLocal, ativo: false } });
+
+  const miniatura = (id: string) => {
+    const capa = capas.get(id);
+    if (!capa) return null;
+    return srcDaFoto(capa, ROTA_FOTO.escritorio(id)) ?? `${ROTA_FOTO.escritorio(id)}?i=0&v=${capa}`;
+  };
 
   const itens: EquipLinha[] = linhas.map((e) => ({
     id: e.id,
