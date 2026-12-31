@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Informar o material usado | | Quantidade de cada material |
 | Concluir a OS | Material, quando a empresa exige a prestação de contas para concluir | |
-| Faturar | Concluir | Vencimento |
+| Faturar | Concluir | Os da cobrança, abaixo |
 | Emitir NFS-e | Faturar | |
 | Emitir boleto | A nota autorizada | |
 | Enviar o relatório da OS | Concluir | Quem recebe |
@@ -16,6 +16,24 @@
 O material vem antes da conclusão por dois motivos: a empresa pode exigir a prestação de contas para concluir, e o material cobrado precisa estar na OS quando a fatura sai.
 
 O boleto espera a nota porque a cobrança da fatura só libera com ela, a mesma regra da tela da fatura. No fechamento, a fatura já sai com o vencimento pedido e o passo do boleto diz o que espera. Com a nota autorizada, "manda o boleto da OS-1284" traz um cartão só com ele.
+
+## Os campos
+
+Os nomes e a ordem são os das telas do Frivo.
+
+| Parte | Campos, na ordem | A mesma tela |
+| --- | --- | --- |
+| Dados da OS (só leitura) | Cliente, Local, Prazo, Tipo de OS, Descrição | Ficha da OS |
+| Formulários (só leitura) | Nome, situação e Respostas (n), com pergunta e resposta | Aba Formulários da OS |
+| Cobrança, no passo Faturar | Data de competência, Valor, Categoria, Parcelamento, Vencimento, Forma de pagamento, Conta de recebimento | Nova receita |
+
+- **As respostas vêm da rota da aba Formulários**, com a permissão dela. Não entram no selo nem no histórico da conversa.
+- **A cobrança abre com o que a fatura já usaria:** o que foi vendido no orçamento de origem ou, sem ele, hoje, a categoria padrão da empresa e a conta padrão. "Manda o boleto" traz Boleto na forma de pagamento.
+- **O valor é o da OS** e não se edita no cartão.
+- **Parcelamento de 2x a 48x**, no mesmo dia de cada mês. O campo passa a 1º vencimento, e o cartão mostra o valor das parcelas e a última data.
+- **Competência e categoria são obrigatórias**, como na Nova receita. Mês fechado, categoria de despesa e cadastro inativo são recusados antes de a OS ser concluída.
+- **Sem a permissão de Contas a receber**, o passo mostra só valor, parcelamento e vencimento. O resto segue os padrões da empresa.
+- **Ficam na tela da conta:** centro de custo, rateio, código de referência e repetição. O centro de custo do orçamento é mantido.
 
 ## As regras
 

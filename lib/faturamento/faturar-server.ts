@@ -256,7 +256,11 @@ export async function faturarOrcamento(p: { empresaId: string; usuarioId: string
 }
 
 /** Faturar a OS concluída (sem contrato): itens executados + adicionais "Cobrar" com preço. `parcial`: só a parte pedida */
-export async function faturarOs(p: { empresaId: string; usuarioId: string; osId: string; parcelamento?: ParcelamentoFaturar | null; parcial?: PedidoParcial | null }): Promise<ResultadoFaturar> {
+export async function faturarOs(p: {
+  empresaId: string; usuarioId: string; osId: string; parcelamento?: ParcelamentoFaturar | null; parcial?: PedidoParcial | null;
+  /** Competência, categoria, forma e conta escolhidas por quem fatura (já conferidas): valem no lugar das do orçamento */
+  classificacao?: Prisma.ContaReceberUncheckedUpdateInput;
+}): Promise<ResultadoFaturar> {
   const os = await prisma.ordemServico.findFirst({
     where: { id: p.osId, empresaId: p.empresaId },
     select: { id: true, numero: true, status: true, contratoId: true, emGarantia: true, clienteId: true, descricao: true, vendedorId: true, orcamentoOrigemId: true, orcamentoOrigem: { select: { vendedorId: true, dataVenda: true, categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacaoPagamento: true } }, cliente: { select: { diaFaturamento: true } }, pedidoCliente: { select: { numero: true } } },
@@ -286,7 +290,7 @@ export async function faturarOs(p: { empresaId: string; usuarioId: string; osId:
   return criarFatura({
     empresaId: p.empresaId, usuarioId: p.usuarioId, clienteId: os.clienteId, vendedorId: os.vendedorId ?? os.orcamentoOrigem?.vendedorId ?? null, diaFaturamento: os.cliente.diaFaturamento,
     descricao: `${rotuloDaOs(os.numero)}${titulo ? ` — ${titulo}` : ""}`.slice(0, 300), fatura, origem: { osId: os.id }, pcNumero: os.pedidoCliente?.numero ?? null,
-    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: os.orcamentoOrigem ? classificacaoDaConta(os.orcamentoOrigem) : undefined,
+    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: { ...(os.orcamentoOrigem && classificacaoDaConta(os.orcamentoOrigem)), ...p.classificacao },
     registrar: (tx, _numero, detalhe) => tx.osHistorico.create({
       data: { ordemServicoId: os.id, usuarioId: p.usuarioId, acao: "OS faturada", detalhes: detalhe },
     }),

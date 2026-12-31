@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { round2 } from "@/lib/arredondar";
 import { chaveDiaBR, chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
-import { bancoDeEmissao } from "@/lib/bancos";
+import { bancoDeEmissao, bancosLigados } from "@/lib/bancos";
 import { emailConfigAtiva, getEmailsCobranca, montarDestinatarios } from "@/lib/email";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
@@ -25,7 +25,10 @@ import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
 import { itensFaturaveisDaOs } from "@/lib/faturamento-os";
 import { motivoNaoFaturarOs, numeroFatura, vencimentoAvulso } from "@/lib/faturamento/fatura";
 import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
+import { classificacaoSugerida } from "@/lib/faturamento/classificacao-server";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
+import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { ErroRefEmpresa } from "@/lib/ref-empresa";
 import { configConferencia, respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { pendenciasAntesDaFatura } from "@/lib/nfse/emissao-server";
@@ -39,7 +42,7 @@ import { citados } from "@/lib/ia/achar-conta-server";
 import { quemVe } from "@/lib/ia/achar-orcamento-server";
 import { acharOs, executores, linhaDaOs, nomesDe, quandoVisita, registroDaOs, semOs, type OsAchada } from "@/lib/ia/achar-visita-server";
 import { diaBR, escopoOs, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
-import { acertarMarcas, PASSOS_FECHAR, TITULO_PASSO, type FormularioFechar, type PassoDoFechamento, type PassoFechar } from "@/lib/ia/fechar-os";
+import { acertarMarcas, PASSOS_FECHAR, TITULO_PASSO, type DadosDaCobranca, type FormularioFechar, type PassoDoFechamento, type PassoFechar } from "@/lib/ia/fechar-os";
 import type { EntradaFechar } from "@/lib/ia/fechar-os-entrada";
 import { naUnidadeDoCadastro } from "@/lib/ia/fechar-os-unidade";
 import { acharCliente, nivelBloqueia, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
@@ -236,7 +239,7 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
   const abrirOs = { rotulo: "Abrir a OS", href: `/ordens/${os.id}` };
   const d = await prisma.ordemServico.findFirstOrThrow({
     where: { id: os.id, empresaId },
-    select: { clienteId: true, contratoId: true, unidadeId: true, emGarantia: true, dataConclusao: true, orcamentoOrigemId: true, cliente: true },
+    select: { clienteId: true, contratoId: true, unidadeId: true, emGarantia: true, dataConclusao: true, orcamentoOrigemId: true, cliente: true, descricao: true, prazoExecucao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, tipoOs: { select: { nome: true } } },
   });
   const abrirCliente = { rotulo: "Abrir o cliente", href: `/clientes/${d.clienteId}` };
   const pedidos = new Set<PassoFechar>(["concluir", ...(i.materiais?.length ? ["materiais" as const] : []), ...(i.passos ?? [])]);
@@ -298,6 +301,7 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
   const existente = fat.outra ?? (fat.saldo <= 0 && !m.novos ? fat.ultima : null);
   const entraNaFatura = m.selados.reduce((s, x) => s + x.preco, 0) > 0;
   let valorBase = 0, vencimento = "", aprovaConferencia = false;
+  let cobranca: DadosDaCobranca | null = null;
   if (existente) {
     passos.faturar = verFatura || pedidos.has("faturar") || dependeDaFatura ? feito([`Fatura ${numeroFatura(existente.numero)}`]) : undefined;
   } else if (pedidos.has("faturar") || dependeDaFatura || uso.has("faturar")) {
@@ -324,6 +328,12 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
       if (nomes.length) linhas.unshift(`${nomes.slice(0, 3).map((x) => t(x, 60)).join("; ")}${nomes.length > 3 ? ` e mais ${nomes.length - 3}` : ""}`);
       if (fat.faturado > 0) linhas.push(`Já faturado: ${formatarMoeda(fat.faturado)}`);
       valorBase = Math.max(0, fat.saldo);
+      if (podeCtx(ctx, "financeiro", "contasReceber")) {
+        const soProdutos = !adicionais.length && [...itens, ...m.selados.filter((x) => !x.osMaterialId).map(() => ({ tipo: "PRODUTO" }))].every((x) => x.tipo === "PRODUTO");
+        cobranca = await classificacaoSugerida(empresaId, os.id, { soProdutos, hoje });
+        // "Manda o boleto": a forma foi dita
+        if (pedidos.has("boleto")) cobranca.formaPagamento = "BOLETO";
+      }
       const p = partesBR(agora);
       vencimento = i.vencimento ?? chaveDiaCivil(vencimentoAvulso(d.cliente.diaFaturamento, { ano: p.ano, mes0: p.mes, dia: p.dia }));
     }
@@ -332,7 +342,7 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
 
   /* boleto e nota: a cobrança da fatura só libera com a nota (a regra da tela da fatura), então o boleto espera por ela */
   const ESPERA_A_NOTA = "A cobrança só libera com a nota autorizada. Peça o boleto depois dela.";
-  const contas = existente && (verFatura || podeCtx(ctx, "financeiro", "contasReceber") || podeCtx(ctx, "financeiro", "fiscal")) ? await prisma.contaReceber.findMany({ where: { empresaId, medicaoId: existente.id, excluidaEm: null, status: { not: "CANCELADO" } }, select: { numero: true, boletoId: true, valor: true, valorRecebido: true, status: true }, orderBy: { dataVencimento: "asc" } }) : [];
+  const contas = existente && (verFatura || podeCtx(ctx, "financeiro", "contasReceber") || podeCtx(ctx, "financeiro", "fiscal")) ? await prisma.contaReceber.findMany({ where: { empresaId, ...cobrancasDaMedicao(existente.id), excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] } }, select: { numero: true, boletoId: true, valor: true, valorRecebido: true, status: true }, orderBy: { dataVencimento: "asc" } }) : [];
   const semBoleto = contas.filter((c) => !c.boletoId && !FORA_DO_BOLETO.includes(c.status));
   const enviarBoleto = i.enviarBoleto === true;
   if (pedidos.has("boleto") || uso.has("boleto")) {
@@ -353,12 +363,14 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
     else {
       const c = d.cliente;
       const faltas = faltasDoPagador({ nome: nomeExibido(c), cpfCnpj: c.cpfCnpj ?? "", cep: c.cep, endereco: c.endereco, cidade: c.cidade, uf: c.estado });
-      const banco = await bancoDeEmissao(empresaId);
+      // Com mais de um banco ligado, quem emite é o da conta de recebimento, que se escolhe no cartão
+      const banco = await bancoDeEmissao(empresaId, cobranca?.contaBancariaId);
+      const variosBancos = !!cobranca && (await bancosLigados(empresaId)).length > 1;
       const doBanco = await banco.bloqueioDeEmissao(empresaId);
       const [ligado, cfg] = await Promise.all([emailConfigAtiva(empresaId), prisma.emailConfig.findUnique({ where: { empresaId }, select: { notifBoletoEmitido: true } })]);
       const dest = ligado && c.emailReceberBoletos ? montarDestinatarios(await getEmailsCobranca(c), c) : null;
       const vai = dest && (enviarBoleto || cfg?.notifBoletoEmitido);
-      const linhas = [`Banco: ${banco.nome}`, vai ? `E-mail do boleto: ${[dest.para, ...dest.cc].join(", ")}` : enviarBoleto
+      const linhas = [`Banco: ${variosBancos ? "o da conta de recebimento" : banco.nome}`, vai ? `E-mail do boleto: ${[dest.para, ...dest.cc].join(", ")}` : enviarBoleto
         ? `O e-mail não sai: ${!ligado ? "o e-mail da empresa não está configurado" : !c.emailReceberBoletos ? "o cliente não recebe boletos por e-mail" : "o cliente está sem e-mail de cobrança"}` : "Sem e-mail ao cliente"];
       passos.boleto = falta([ESPERA_A_NOTA, ...(doBanco ? [doBanco] : []), ...(faltas.length ? [textoFaltasDoPagador(faltas)] : [])], faltas.length ? abrirCliente : undefined, linhas);
     }
@@ -413,9 +425,15 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
 
   const contatos = passos.relatorio?.situacao === "pronto" ? porEmail.slice(0, 10).map((x) => ({ id: x.contatoId, nome: x.nome, destino: x.email!, marcado: true })) : [];
   const temFatura = lista.some((p) => p.passo === "faturar" && p.situacao !== "feito") && !!vencimento;
+  const prazo = prazoEfetivo(d);
+  const tipo = d.tipoOs?.nome ?? [...new Set(os.atividades.flatMap((a) => a.tipoOs?.nome ?? []))].join(", ");
   const fechamento: FormularioFechar = acertarMarcas({
-    os: { numero: os.numero, cliente: nomeExibido(os.cliente) }, passos: lista, materiais: m.linhas,
-    valorBase: temFatura ? valorBase : null, vencimento: temFatura ? vencimento : "", contatos,
+    os: {
+      numero: os.numero, cliente: nomeExibido(os.cliente), id: os.id, ...(d.unidade && { local: d.unidade.nome }), ...(prazo && { prazo: chaveDiaCivil(prazo) }),
+      ...(tipo && { tipo }), ...(d.descricao.trim() && { descricao: t(d.descricao, 300) ?? "" }),
+    },
+    passos: lista, materiais: m.linhas,
+    valorBase: temFatura ? valorBase : null, vencimento: temFatura ? vencimento : "", parcelas: 1, cobranca: temFatura ? cobranca : null, contatos,
   });
   const dados: DadosFechamento = {
     ordemServicoId: os.id, numero: os.numero, passos: Object.fromEntries(lista.filter((p) => p.situacao === "pronto").map((p) => [p.passo, p.precisa.filter((x) => passos[x]?.situacao !== "feito")])),

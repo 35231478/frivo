@@ -146,7 +146,11 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     // A fatura entra com o boleto, já com o vencimento dito. O boleto espera a nota, que aparece sem marca: ninguém a pediu
     expect(situacoes(f)).toEqual(["materiais pronto x", "concluir pronto x", "faturar pronto x", "nota pronto", "boleto falta", "relatorio pronto x"]);
     expect(passo(f, "boleto")!.falta).toEqual([ESPERA]);
-    expect([f.vencimento, f.valorBase, f.os]).toEqual(["2027-01-10", 350, { numero: "OS-1", cliente: "Santa Clara" }]);
+    expect([f.vencimento, f.valorBase, f.parcelas]).toEqual(["2027-01-10", 350, 1]);
+    expect(f.os).toEqual({ numero: "OS-1", cliente: "Santa Clara", id: "os-1", local: expect.any(String), tipo: expect.any(String), descricao: "Split sem gelar" });
+    // Os padrões da conta: hoje, a categoria da medição e a conta padrão; o boleto foi dito
+    expect(f.cobranca).toEqual({ dataCompetencia: HOJE, categoriaId: "k-serv", formaPagamento: "BOLETO", contaBancariaId: "b1" });
+    expect(JSON.stringify(pedidos)).not.toMatch(/k-serv|"b1"/);
     expect(f.materiais).toEqual([{ chave: "m1", nome: "Tubo de cobre 1/4", unidade: "m", quantidade: 2, valorUnitario: 32.5, detalhe: expect.stringContaining("Estoque: 50 m") }]);
     expect(f.contatos.map((c) => [c.nome, c.marcado])).toEqual([["Jorge Lima", true], ["Paula Reis", true]]);
     expect(JSON.stringify(pedidos)).not.toContain(r.propostas![0].token);
@@ -356,6 +360,9 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
       undefined, { ...e, passos: [] }, { ...e, passos: ["nota"] }, { ...e, passos: [...e.passos, "boleto"] }, { ...e, passos: ["concluir", "concluir"] }, { ...e, materiais: [] }, { ...e, materiais: [{ chave: "m9", quantidade: 1 }] },
       { ...e, materiais: [{ chave: "m1", quantidade: 0 }] }, { ...e, materiais: [{ chave: "m1", quantidade: 1.23456 }] }, { ...e, vencimento: null }, { ...e, vencimento: "2026-12-14" }, { ...e, vencimento: "2027-02-31" },
       { ...e, contatoIds: [] }, { ...e, contatoIds: ["k-rita"] }, { ...e, empresaId: "e2" },
+      { ...e, parcelas: 0 }, { ...e, parcelas: 49 }, { ...e, passos: ["concluir"], materiais: [], contatoIds: [] },
+      ...[{ categoriaId: "k-x" }, { categoriaId: "k-aluguel" }, { categoriaId: "" }, { contaBancariaId: "b-x" }, { contaBancariaId: "b-velha" }, { formaPagamento: "FIADO" }, { dataCompetencia: "2026-02-31" }, { valor: 1 }]
+        .map((x) => ({ ...e, cobranca: { ...e.cobranca, ...x } })),
     ]) expect((await confirmar(token, ruim)).status, JSON.stringify(ruim)).toBe(400);
     expect(await foto()).toBe(antes);
     expect((await confirmar(token, e)).status).toBe(200);
@@ -426,5 +433,91 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     const c = await cartao({ os: "OS-3" });
     await prisma.atividadeOs.create({ data: { id: "nova", empresaId: "e1", ordemServicoId: "os-3", titulo: "Retorno", tecnicoId: "t-ana", dataAgendada: new Date("2026-12-22T11:00:00Z"), status: "AGENDADA" } });
     expect([(await confirmar(c.token, escolhas(c.f))).status, (await lida("os-3")).status]).toEqual([409, "EM_ANDAMENTO"]);
+  });
+
+  const contasDe = (id: string) => prisma.contaReceber.findMany({ where: { OR: [{ medicao: { itens: { some: { ordemServicoId: id } } } }, { lancamento: { medicao: { itens: { some: { ordemServicoId: id } } } } }] }, orderBy: [{ dataVencimento: "asc" }, { valor: "desc" }] });
+  const dia = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+  const daConta = (c: any) => [c.status, Number(c.valor), dia(c.dataVencimento), dia(c.dataCompetencia), c.categoriaId, c.formaPagamento, c.contaBancariaId];
+
+  it("a cobrança do cartão: competência, categoria, forma, conta e 3 parcelas gravadas; a nota sai com a conta parcelada", async () => {
+    await os({ id: "os-1" });
+    const { token, f } = await cartao({ os: "OS-1", passos: ["faturar", "nota"], vencimento: "2027-01-31" });
+    const muda = escolhas(f, { parcelas: 3, cobranca: { dataCompetencia: "2026-12-10", categoriaId: "k-pmoc", formaPagamento: "PIX", contaBancariaId: "b2" } });
+    const r = await Promise.all([confirmar(token, muda), confirmar(token, muda)]);
+    expect(r.map((x) => x.status).sort(), JSON.stringify(r)).toEqual([200, 409]);
+    const passos = r.find((x) => x.status === 200)!.json.feito.passos;
+    expect(passos.map((p: any) => `${p.passo} ${p.situacao}`), JSON.stringify(passos)).toEqual(["concluir feito", "faturar feito", "nota feito"]);
+    expect(limpa(passos[1].texto)).toContain("em 3x, 1º vencimento 31/01/2027");
+    const contas = await contasDe("os-1");
+    expect(contas.filter((c: any) => c.status !== "PARCELADO").map(daConta)).toEqual([
+      ["PREVISTO", 116.68, "2027-01-31", "2026-12-10", "k-pmoc", "PIX", "b2"], ["PREVISTO", 116.66, "2027-02-28", "2026-12-10", "k-pmoc", "PIX", "b2"], ["PREVISTO", 116.66, "2027-03-31", "2026-12-10", "k-pmoc", "PIX", "b2"],
+    ]);
+    expect(contas.filter((c: any) => c.status === "PARCELADO")).toHaveLength(1);
+    expect([(await faturaDa("os-1")).length, pn.envios.length]).toEqual([1, 1]);
+    // O próximo cartão mostra as parcelas esperando a nota, sem a conta que foi dividida
+    const depois = await cartao({ os: "OS-1", passos: ["boleto"] });
+    expect(passo(depois.f, "boleto")).toMatchObject({ situacao: "falta", falta: [ESPERA] });
+  });
+
+  it("OS de orçamento: a cobrança abre com o que foi vendido, e o centro de custo dele continua", async () => {
+    await prisma.centroCusto.create({ data: { id: "cc1", empresaId: "e1", nome: "Obras" } });
+    await prisma.orcamento.create({ data: {
+      id: "o1", empresaId: "e1", codigo: "ORC-1", nome: "Manutenção", clienteId: "c-hsc", criadoPorId: "u-e1", status: "APROVADO", tipo: "COMUM", tokenPublico: "tok-1", totalGeral: 350, totalServicos: 350,
+      dataVenda: new Date("2026-12-01"), categoriaId: "k-pmoc", centroCustoId: "cc1", contaBancariaId: "b2", formaPagamento: "PIX",
+    } });
+    await os({ id: "os-1", dados: { orcamentoOrigemId: "o1" } });
+    const { token, f } = await cartao({ os: "OS-1", passos: ["faturar"] });
+    expect(f.cobranca).toEqual({ dataCompetencia: "2026-12-01", categoriaId: "k-pmoc", formaPagamento: "PIX", contaBancariaId: "b2" });
+    const r = await confirmar(token, escolhas(f, { cobranca: { ...f.cobranca!, contaBancariaId: "b1" } }));
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    const [c] = await contasDe("os-1");
+    expect([daConta(c).slice(3), c.centroCustoId]).toEqual([["2026-12-01", "k-pmoc", "PIX", "b1"], "cc1"]);
+  });
+
+  it("dois bancos ligados: o passo do boleto diz que o banco segue a conta de recebimento", async () => {
+    const { adaptador } = await import("@/lib/bancos");
+    const itau = adaptador("ITAU")!;
+    const antes = [vi.spyOn(itau, "ativo").mockResolvedValue(true), vi.spyOn(itau, "contaDeRecebimento").mockResolvedValue("b2"), vi.spyOn(itau, "bloqueioDeEmissao").mockResolvedValue(null)];
+    try {
+      await os({ id: "os-1" });
+      const { f } = await cartao({ os: "OS-1", passos: ["boleto"] });
+      expect(passo(f, "boleto")!.linhas[0]).toBe("Banco: o da conta de recebimento");
+    } finally { antes.forEach((x) => x.mockRestore()); }
+    expect(passo((await cartao({ os: "OS-1", passos: ["boleto"] })).f, "boleto")!.linhas[0]).toBe("Banco: Banco Inter");
+  });
+
+  it("mês fechado: a competência é recusada antes de a OS ser concluída", async () => {
+    await os({ id: "os-1" });
+    const { token, f } = await cartao({ os: "OS-1", passos: ["faturar"] });
+    await (await import("@/lib/financeiro/mes-fechado-server")).mudarFechamento({ empresaId: "e1", mes: "2026-11", acao: "FECHAR", usuarioId: "u-e1", usuarioNome: "Gestão" });
+    const antes = await foto();
+    const r = await confirmar(token, escolhas(f, { cobranca: { ...f.cobranca!, dataCompetencia: "2026-11-20" } }));
+    expect([r.status, r.json.erro]).toEqual([400, expect.stringMatching(/fechado/i)]);
+    expect(await foto()).toBe(antes);
+    // A rota do Faturar também recusa
+    await prisma.ordemServico.update({ where: { id: "os-1" }, data: { status: "CONCLUIDA" } });
+    await prisma.osItemOrcamento.updateMany({ where: { ordemServicoId: "os-1" }, data: { executado: true } });
+    const { POST } = await import("@/app/api/ordens/[id]/faturar/route");
+    const naRota = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify({ classificacao: { ...f.cobranca!, dataCompetencia: "2026-11-20" } }), headers: { "content-type": "application/json" } }), { params: Promise.resolve({ id: "os-1" }) });
+    expect([naRota.status, (await naRota.json()).erro, (await faturaDa("os-1")).length]).toEqual([409, expect.stringMatching(/fechado/i), 0]);
+  });
+
+  it("perfil que fatura sem Contas a receber: só parcelas e vencimento, com os padrões; escolher a conta é recusado", async () => {
+    await os({ id: "os-1" });
+    const total = permissoesTotais();
+    entrar({ ...total, financeiro: { ...total.financeiro, contasReceber: false } } as Permissoes, "OPERADOR");
+    const { token, f } = await cartao({ os: "OS-1", passos: ["faturar"] });
+    expect([f.cobranca, f.valorBase]).toEqual([null, 350]);
+    const antes = await foto();
+    const cobranca = { dataCompetencia: HOJE, categoriaId: "k-serv", formaPagamento: null, contaBancariaId: null };
+    expect((await confirmar(token, escolhas(f, { cobranca }))).status).toBe(403);
+    const { POST } = await import("@/app/api/ordens/[id]/faturar/route");
+    const naRota = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify({ classificacao: cobranca }), headers: { "content-type": "application/json" } }), { params: Promise.resolve({ id: "os-1" }) });
+    expect(naRota.status).toBe(403);
+    expect(await foto()).toBe(antes);
+    // O cartão aberto antes destes campos não os manda
+    const { parcelas: _p, cobranca: _c, ...antigo } = escolhas(f);
+    expect((await confirmar(token, antigo)).status).toBe(200);
+    expect((await contasDe("os-1")).map((c: any) => [c.categoriaId, c.formaPagamento])).toEqual([["k-serv", null]]);
   });
 });
