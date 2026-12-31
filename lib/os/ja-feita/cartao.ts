@@ -114,7 +114,7 @@ export function corpoDaOs(c: CartaoJaFeita, chave: string, confirmadoEm: string,
       tipoOsId: c.tipoOsId, tecnicoIds: c.tecnicos.map((t) => t.id), responsavelId: c.responsavelId, equipeId: c.equipeId, ...(c.equipeIds?.length && { equipeIds: c.equipeIds }),
       veiculoId: c.veiculoId, dataAgendada: momentos(c).inicio, avisarTecnicos: false,
     },
-    registroDepois: { chave, em: confirmadoEm, agora: agora.toISOString() },
+    registroDepois: { chave, terminoEm: momentos(c).fim, em: confirmadoEm, agora: agora.toISOString() },
   };
 }
 

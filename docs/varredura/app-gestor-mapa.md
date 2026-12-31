@@ -513,6 +513,7 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 | Foto sem legenda | Cartão de conferência | legenda ao lado de cada foto, e Adicionar fotos sem voltar ao relato | pronto |
 | Checklist preenchido pela fala | Cartão de conferência | só entra depois de conferido | pronto |
 | Medição que não foi dita | Resultado | a OS fica em andamento, com o que falta | pronto |
+| Tempo da OS que falta concluir | Ficha, lista, painel, custo e app do técnico | vale o término informado: a duração não corre, e concluir depois mantém a hora | pronto |
 | Dois toques, rede caindo | Registrar OS | uma OS só | pronto |
 | Sem sinal | Relato e Registrar OS | guarda no aparelho e envia depois | pronto |
 | Quem registrou e quando | Topo da OS | Registrada depois do serviço, com nome, dia e hora | pronto |
