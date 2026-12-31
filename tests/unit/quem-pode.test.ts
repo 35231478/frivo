@@ -40,6 +40,15 @@ describe("quem pode ir", () => {
     expect(quemPode(v("x", 540), [c("Preso", { visitas: [presa] })])[0].texto).toContain("Ocupado: OS-7 em andamento");
   });
 
+  it("visita em dupla: o colega que já está nela fica depois dos livres, mesmo mais perto; só ele livre, ele continua", () => {
+    const dupla = c("Colega", { posicao: local(0), visitas: [ocupado("x", 600, 660)] });
+    const lista = quemPode(v("x", 600), [dupla, c("Outro", { posicao: local(12) }), c("Cheio", { visitas: [ocupado("8", 600, 660)] })]);
+    expect(lista.map((q) => q.id)).toEqual(["Outro", "Colega", "Cheio"]);
+    expect(lista[1].texto).toMatch(/^Já na visita/);
+    expect(distribuir([v("x", 600)], [dupla, c("Outro", { posicao: local(12) })]).get("x")).toBe("Outro");
+    expect(distribuir([v("x", 600)], [dupla]).get("x")).toBe("Colega");
+  });
+
   it("sem hora marcada: não ocupa hora e qualquer apto serve", () => {
     expect(quemPode(v("x", null), [c("A", { visitas: [ocupado("1", 480, 1080)] })])[0].livre).toBe(true);
   });

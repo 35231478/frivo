@@ -5,6 +5,7 @@
  *  - Livre: nenhuma outra visita cruza o horário. A visita em curso que já passou do previsto ocupa até agora.
  *  - Perto: a distância em linha reta de onde ele vai estar (a visita anterior do dia; sem ela, a última posição, só
  *    hoje; sem as duas, a visita seguinte) até o local da visita. Sem endereço no mapa, a distância não aparece.
+ *  - Já na visita: quem já executa a visita com quem sai não cobre a falta (a dupla viraria uma pessoa só); vem depois dos livres.
  *  - Distribuir: as visitas são dadas na ordem da hora, e a que acabou de ser dada já ocupa o técnico.
  */
 import { formatarDistancia, haversine } from "@/lib/geo";
@@ -47,7 +48,8 @@ export function motivoDeNaoIr(c: Candidato, tipoOsId: string | null): string | n
   return tipoOsId && !c.tipos.includes(tipoOsId) ? "sem competência neste tipo de OS" : null;
 }
 
-function avaliar(v: VisitaACobrir, c: Candidato): QuemPode & { apertado: boolean } {
+function avaliar(v: VisitaACobrir, c: Candidato): QuemPode & { apertado: boolean; naVisita: boolean } {
+  const naVisita = c.visitas.some((o) => o.id === v.id);
   const outras = comHora(c).filter((o) => o.id !== v.id);
   const ini = v.inicioMin, fim = ini === null ? null : ini + duracao(v.duracaoMin);
   const choque = ini === null ? undefined : outras.find((o) => o.inicioMin < fim! && ini < o.fimMin);
@@ -60,16 +62,16 @@ function avaliar(v: VisitaACobrir, c: Candidato): QuemPode & { apertado: boolean
     && ((!!anterior && anterior.fimMin + minutosDeDeslocamento(ponto(anterior.local), destino) > ini)
       || (!!seguinte && fim! + minutosDeDeslocamento(destino, ponto(seguinte.local)) > seguinte.inicioMin));
   const presa = !choque && ini !== null && outras.some((o) => o.alem);
-  const partes = [choque?.alem ? `Ocupado: ${choque.rotulo} em andamento` : presa ? "Livre depois da visita em andamento" : choque ? `Ocupado: ${choque.rotulo} às ${horaDe(choque.inicioMin)}` : apertado ? "Livre, deslocamento apertado" : "Livre", ...(km === null ? [] : [`a ${formatarDistancia(km)}`])];
-  return { id: c.id, nome: c.nome, livre: !choque, apertado: apertado || presa, km, noDia: c.visitas.filter((o) => o.id !== v.id).length, texto: partes.join(", ") };
+  const partes = [naVisita && !choque ? "Já na visita" : choque?.alem ? `Ocupado: ${choque.rotulo} em andamento` : presa ? "Livre depois da visita em andamento" : choque ? `Ocupado: ${choque.rotulo} às ${horaDe(choque.inicioMin)}` : apertado ? "Livre, deslocamento apertado" : "Livre", ...(km === null ? [] : [`a ${formatarDistancia(km)}`])];
+  return { id: c.id, nome: c.nome, livre: !choque, apertado: apertado || presa, naVisita, km, noDia: c.visitas.filter((o) => o.id !== v.id).length, texto: partes.join(", ") };
 }
 
 /** Os técnicos que podem ir, do mais indicado ao menos: livre com folga, livre apertado ou preso em visita que passou do previsto, ocupado; depois a distância e a carga do dia */
 export function quemPode(v: VisitaACobrir, candidatos: readonly Candidato[]): QuemPode[] {
-  const ordem = (x: { livre: boolean; apertado: boolean }) => (!x.livre ? 2 : x.apertado ? 1 : 0);
+  const ordem = (x: { livre: boolean; apertado: boolean; naVisita: boolean }) => (!x.livre ? 3 : x.naVisita ? 2 : x.apertado ? 1 : 0);
   return candidatos.filter((c) => !motivoDeNaoIr(c, v.tipoOsId)).map((c) => avaliar(v, c))
     .sort((a, b) => ordem(a) - ordem(b) || (a.km ?? Infinity) - (b.km ?? Infinity) || a.noDia - b.noDia || a.nome.localeCompare(b.nome, "pt-BR"))
-    .map(({ apertado: _, ...q }) => q);
+    .map(({ apertado: _, naVisita: _n, ...q }) => q);
 }
 
 /** Um técnico livre para cada visita, na ordem da hora; quem recebeu uma já conta como ocupado na próxima. null = ninguém livre */
