@@ -6,7 +6,7 @@ import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { aFaturarDoMes, gerarFaturasDoMes } from "@/lib/faturamento/faturar-mes-server";
 import {
   avisoDoResumo, chaveCompetencia, chavesValidas, competenciaDoAutomatico, competenciaPadrao, DIA_CORTE_PADRAO, limitarDia, marcacaoInicial, rodadaInterrompida,
-  type Competencia, type ResumoAutomatico,
+  type AFaturar, type Competencia, type ResumoAutomatico,
 } from "@/lib/faturamento/faturar-mes";
 
 /**
@@ -105,6 +105,19 @@ export async function rodarFaturarMesAutomatico(agora: Date = new Date()) {
 export async function competenciaPadraoDaEmpresa(empresaId: string, agora: Date = new Date()): Promise<Competencia> {
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { faturarMesCorte: true } });
   return competenciaPadrao(agora, limitarDia(cfg?.faturarMesCorte, DIA_CORTE_PADRAO));
+}
+
+/**
+ * O "A faturar" que a tela abre sem mês escolhido: o mês padrão; se nele não sobrou nada (dezembro já faturado, em 4 de
+ * janeiro), o mês atual, quando ele tem o que faturar. A geração automática segue só o mês padrão.
+ */
+export async function aFaturarAoAbrir(empresaId: string, agora: Date = new Date()): Promise<AFaturar> {
+  const padrao = await competenciaPadraoDaEmpresa(empresaId, agora);
+  const dados = await aFaturarDoMes(empresaId, padrao);
+  const atual = competenciaPadrao(agora, 0);
+  if (dados.clientes.length || (padrao.ano === atual.ano && padrao.mes === atual.mes)) return dados;
+  const doAtual = await aFaturarDoMes(empresaId, atual);
+  return doAtual.clientes.length ? doAtual : dados;
 }
 
 /** PR4: o aviso do sino — a geração automática dos últimos dias (com fatura ou com erro); null = nada a avisar */

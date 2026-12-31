@@ -4,11 +4,11 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { aFaturarDoMes, gerarFaturasDoMes } from "@/lib/faturamento/faturar-mes-server";
 import { lerCompetencia } from "@/lib/faturamento/faturar-mes";
-import { competenciaPadraoDaEmpresa } from "@/lib/faturamento/faturar-mes-auto-server";
+import { aFaturarAoAbrir } from "@/lib/faturamento/faturar-mes-auto-server";
 
 /**
  * Faturar o mês (docs/faturar-o-mes.md). Permissão: Financeiro › Medições (a mesma do "Gerar medições do mês").
- *   GET  ?competencia=AAAA-MM  o "A faturar" da competência, por cliente (só leitura; sem competência, a padrão)
+ *   GET  ?competencia=AAAA-MM  o "A faturar" da competência, por cliente (só leitura; sem competência, a que a tela abre)
  *   POST { competencia, clientes: [{ clienteId, chaves }] }  gera uma fatura por cliente com o que veio marcado
  * A empresa é sempre a da sessão. A NFS-e sai só para quem tem Financeiro › Fiscal (sem ela, pendência no resumo).
  */
@@ -16,7 +16,8 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "medicoes");
   if (guard.erro) return guard.resposta;
   const texto = req.nextUrl.searchParams.get("competencia");
-  const comp = texto ? lerCompetencia(texto) : await competenciaPadraoDaEmpresa(guard.session.user!.empresaId);
+  if (!texto) return NextResponse.json(await aFaturarAoAbrir(guard.session.user!.empresaId));
+  const comp = lerCompetencia(texto);
   if (!comp) return NextResponse.json({ erro: "Competência inválida. Confira o mês e o ano." }, { status: 400 });
   return NextResponse.json(await aFaturarDoMes(guard.session.user!.empresaId, comp));
 }
