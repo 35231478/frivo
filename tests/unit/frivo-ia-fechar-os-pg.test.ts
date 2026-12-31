@@ -413,6 +413,22 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
       expect(await saldo("p-tubo")).toBe(48);
     });
 
+    it("material da composição × a quantidade vendida: o lançado no app baixa uma vez, com as três casas", async () => {
+      await os({ id: "os-1", valor: 0 });
+      await prisma.servico.create({ data: { id: "s-linha", empresaId: "e1", nome: "Metro adicional", valorPadrao: 95.5, materiais: { create: [{ produtoId: "p-tubo", quantidade: 1, ordem: 0, comportamento: "INCLUSO_NO_SERVICO" }] } } });
+      const params = { params: Promise.resolve({ id: "os-1" }) };
+      const catalogo = await (await (await import("@/app/api/ordens/[id]/orcamento/catalogo/route")).GET(new NextRequest("http://localhost/x?servicoId=s-linha"), params)).json();
+      const item = await (await import("@/app/api/ordens/[id]/orcamento/route")).POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ tipo: "SERVICO", servicoId: "s-linha", descricao: "Metro adicional", quantidade: 5, valorUnitario: 95.5, materiais: catalogo.materiais }) }), params);
+      expect(item.status).toBe(201);
+      await noApp("os-1", 5.125);
+      expect(await saldo("p-tubo")).toBe(44.875);
+      const { token, f } = await cartao(TUBO(5.125));
+      expect([passo(f, "materiais")!.situacao, f.materiais, f.valorBase]).toEqual(["feito", [], 477.5]);
+      expect((await confirmar(token, escolhas(f))).json.feito?.passos?.map((p: any) => `${p.passo} ${p.situacao}`)).toEqual(["concluir feito", "faturar feito"]);
+      expect([await saldo("p-tubo"), Number((await faturaDa("os-1"))[0].valorTotal)]).toEqual([44.875, 477.5]);
+    });
+
     it("lançado no app depois do cartão: o Confirmar não baixa de novo", async () => {
       await os({ id: "os-1" });
       const { token, f } = await cartao(TUBO(2));
