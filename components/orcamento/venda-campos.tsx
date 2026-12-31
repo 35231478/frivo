@@ -134,7 +134,7 @@ export function useVenda({ modo = "AVULSA", guardada: g, inicial, dados, podeApr
       if (d.observacaoNota.trim()) setObservacaoNota(d.observacaoNota);
       if (d.vendedorId) setVendedorId(d.vendedorId);
     },
-     vencimentoOpcional: modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO",
+    vencimentoOpcional: modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO",
     situacao, setSituacao, dataVenda, setDataVenda, categoriaId, setCategoriaId, categoriaPadrao, centroCustoId, setCentroCustoId, contaBancariaId, setContaBancariaId,
     observacaoPagamento, setObservacaoPagamento, observacaoNota, setObservacaoNota, vendedorId, setVendedorId,
     vencimento, plano, motivoPlano: semVencimento ? null : motivoPlanoDaVenda(total, plano),
