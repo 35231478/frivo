@@ -36,12 +36,16 @@ Gestor, Financeiro, Atendente, Vendas, Atendimento, Almoxarife, Contador e Vende
 - Folha e salário: só Administrador e Financeiro.
 - Na ficha da OS, três consultas de apoio (agenda, equipes e veículos) respondem "sem permissão" para parte dos perfis. A tela não mostra erro e nada falta para a pessoa.
 
-## Para o Edione decidir (nada mudou)
+## Decisões para a virada
 
-1. **Atendimento** vê os valores do pedido de compra ligado à OS, porque pode editar a OS.
-2. **Preço de venda** de produto e serviço é lido por qualquer login da empresa, por causa dos campos de escolha.
-3. **Relatório mensal** dentro dos documentos da fatura sai para quem tem Medições, mesmo sem ver Contratos.
-4. **Almoxarife** faz pedido de compra e não escolhe a conta de pagamento: vale a conta padrão.
+Em 31/12 o Edione decidiu: os quatro pontos ficam como estão por enquanto. Nada mudou no sistema.
+
+| Ponto | Hoje | Recomendação |
+|---|---|---|
+| Atendimento e os valores do pedido de compra ligado à OS | vê, porque pode editar a OS | Esconder os valores e manter itens, situação e previsão de entrega. |
+| Preço de venda de produto e serviço | qualquer login da empresa lê | Manter no escritório e fechar no login do app, onde a tela não usar o preço. |
+| Relatório mensal nos documentos da fatura | sai para quem tem Medições, mesmo sem ver Contratos | Manter: é documento da própria fatura. |
+| Almoxarife e a conta de pagamento da compra | não escolhe; vale a conta padrão | Manter: a conta é escolha do Financeiro. |
 
 ## O robô
 
