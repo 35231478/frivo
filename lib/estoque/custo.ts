@@ -127,3 +127,13 @@ export async function custosMedios(
   }
   return medios;
 }
+
+/**
+ * O último custo de compra e, no produto que nunca foi comprado, o custo médio: o do Saldo inicial da planilha entra num
+ * lançamento de quantidade 0, que não é compra. Para a comissão sobre o lucro e o comprometido da obra.
+ */
+export async function ultimosCustosOuMedios(empresaId: string, produtoIds: string[]): Promise<Map<string, number>> {
+  const custos = await ultimosCustos(empresaId, produtoIds);
+  for (const [id, custo] of await custosMedios(empresaId, produtoIds.filter((id) => !custos.has(id)))) custos.set(id, custo);
+  return custos;
+}
