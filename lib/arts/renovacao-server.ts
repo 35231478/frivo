@@ -10,6 +10,8 @@
  *    e-mail ao RT diz "aguardando renovação do contrato".
  *  - WhatsApp: o mesmo texto pronto, com o link, pelo botão da tela (wa.me) — também fica no histórico.
  */
+import { chaveDoAlvo } from "@/lib/arts/sem-uso";
+import { artsSemUso } from "@/lib/arts/sem-uso-server";
 import { valorTotalDoContrato } from "@/lib/contratos/total-vigencia-server";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { createHash, randomBytes } from "node:crypto";
@@ -191,11 +193,14 @@ export async function processarRenovacoesDaEmpresa(empresaId: string, agora = ne
     where: { empresaId, encerradaEm: null, OR: [{ termino: { gte: desde, lte: limite } }, { tipo: "MULTIPLA" }] },
     select: { id: true, tipo: true, termino: true, encerradaEm: true, itens: { where: { encerradoEm: null }, select: { id: true, termino: true, encerradoEm: true } } },
   });
+  // A ART (ou o item) que não cobre mais nenhum plano vigente não se renova: tem o próprio aviso
+  const parados = arts.length ? await artsSemUso(empresaId, agora) : null;
   const empresaEmail = (await prisma.empresa.findUnique({ where: { id: empresaId }, select: { email: true } }))?.email ?? null;
   const escritorio = cfg.emailEscritorio || empresaEmail;
 
   for (const a of arts) {
     for (const alvo of alvosDaArt(a)) {
+      if (parados?.has(chaveDoAlvo(alvo))) continue;
       const dias = diasAteDiaCivil(alvo.termino, agora);
       const feitas = await prisma.artEnvio.findMany({ where: { empresaId, chave: { startsWith: chaveEnvio(alvo, "") } }, select: { etapa: true, ok: true, chave: true } });
       const etapa = etapaDevida(dias, cfg, new Set(feitas.filter((f) => f.ok).map((f) => f.etapa)));

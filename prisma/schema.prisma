@@ -10273,6 +10273,8 @@ model Art {
   /// Encerrada: substituída pela renovação (substituidaPorId) ou encerrada à mão
   encerradaEm          DateTime? @map("encerrada_em")
   substituidaPorId     String?   @map("substituida_por_id")
+  /// 30/12: a ART que não cobre mais nenhum plano vigente e a pessoa escolheu manter: o aviso não volta
+  manterSemUsoEm       DateTime? @map("manter_sem_uso_em")
   criadoPorId          String?   @map("criado_por_id")
   criadoEm             DateTime  @default(now()) @map("criado_em")
   atualizadoEm         DateTime  @updatedAt @map("atualizado_em")
@@ -10317,6 +10319,8 @@ model ArtItem {
   /// Encerrado: renovado (substituidoPorArtId) ou tirado da ART
   encerradoEm         DateTime? @map("encerrado_em")
   substituidoPorArtId String?   @map("substituido_por_art_id")
+  /// O mesmo da ART, por item (na múltipla, o aviso vale por item)
+  manterSemUsoEm      DateTime? @map("manter_sem_uso_em")
   criadoEm            DateTime  @default(now()) @map("criado_em")
   atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
 
