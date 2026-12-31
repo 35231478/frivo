@@ -10,11 +10,11 @@ import { pedidoCompraEdicaoSchema } from "@/lib/validations";
 import { colunasDaCompra, conferirClassificacao, criarRepeticao, daTelaDaCompra, historicoDaCompra, lancarCompra, mexeNoLancamento, recusaDaCompra, respostaDaCompra } from "@/lib/compras/compra-server";
 import { ErroRecebimento, desfazerRecebimentos, modulosDaCompra } from "@/lib/compras/recebimento-server";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
-import { statusDoMovimento } from "@/lib/compras/movimento";
+import { movimentoDoPedido, statusDoMovimento } from "@/lib/compras/movimento";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, podeVincularNf, type PedidoComparavel } from "@/lib/compras/pedido";
 import { classificarContasDaNota, dadosDaCompraComNota } from "@/lib/compras/compra-com-nota-server";
-import { carregarPedido, compradorValido, entrouPelaNota, impedimentoAlterar, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { carregarPedido, compradorValido, entrouPelaNota, impedimentoAlterar, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido, soTrocaOTipo, travaDoMovimento } from "@/lib/compras/pedido-server";
 import { recalcularPedido } from "@/lib/compras/conciliacao-server";
 import { chaveDiaCivil, diaCivilDeChave } from "@/lib/fuso";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
@@ -39,10 +39,11 @@ export async function GET(_: NextRequest, { params }: Params) {
 }
 
 /**
- * Com `movimento` (a tela da compra): troca Cotação, Pedido, Compra e Cancelada a qualquer hora. Compra = entra no estoque
- * e no financeiro. A já recebida sem NF de uma vez só também abre: o que mexe no estoque ou nas contas desfaz o
- * recebimento e lança de novo, na mesma transação. A que entrou pela nota grava só o que não veio dela (categoria, centro,
- * código, data prevista, comprador, motivo e observação): o resto do corpo é ignorado, e o estoque não muda.
+ * Com `movimento` (a tela da compra): troca Cotação, Pedido, Compra e Cancelada a qualquer hora, até a compra receber
+ * mercadoria ou gerar conta a pagar (`travaDoMovimento`). Compra = entra no estoque e no financeiro. A já recebida sem NF
+ * de uma vez só também abre: o que mexe no estoque ou nas contas desfaz o recebimento e lança de novo, na mesma transação.
+ * A que entrou pela nota grava só o que não veio dela (categoria, centro, código, data prevista, comprador, motivo e
+ * observação): o resto do corpo é ignorado, e o estoque não muda.
  *
  * Edição inline do pedido (itens, prazo, comprador, fornecedor, observação, motivo do avulso) até concluir
  * ou cancelar. Cada mudança vai para o histórico. Itens com `id` deste pedido são atualizados (o custo
@@ -74,6 +75,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const d = parsed.data;
   const compra = daTelaDaCompra(d) ? d : null;
   const recebida = !pedidoEditavel(pedido.status);
+  // Cancelada ou concluída sem NF, sem nada no estoque nem nas contas: ao trocar o tipo, a compra volta a valer
+  const soTipo = soTrocaOTipo(pedido);
   // Outra pessoa salvou depois que a tela abriu: diz quem e pergunta. Gravar por cima vale sobre o que esta gravação leu
   const aberta = d.gravarPorCima ? pedido.atualizadoEm.toISOString() : d.versao || null;
   const mudou = (atualizadoEm: Date) => !!aberta && aberta !== atualizadoEm.toISOString();
@@ -86,7 +89,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // A compra que entrou pela nota: só o que não veio dela. Itens, valores, pagamento e estoque ficam como estão
   if (compra && entrouPelaNota(pedido)) {
     if (!podeVincularNf(u)) return semPermissao();
-    if (compra.movimento !== "COMPRA") return erroNoCampo("movimento", "A compra entrou pela nota: o tipo de movimento não muda. Desvincule a nota antes.", 409);
+    if (compra.movimento !== "COMPRA") return erroNoCampo("movimento", travaDoMovimento(pedido)!, 409);
     const daNota = await dadosDaCompraComNota(empresaId, id);
     const categoriaAntes = pedido.categoria ?? daNota.categoria, centroAntes = pedido.centroCusto ?? daNota.centroCusto;
     const categoriaId = compra.categoriaId || null, centroCustoId = compra.centroCustoId || null, compradorId = d.compradorId || null;
@@ -138,7 +141,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (parcial && compra.movimento === "COTACAO") return erroNoCampo("movimento", "Parte já chegou: o pedido não volta para Cotação.", 409);
     if (parcial && compra.movimento === "COMPRA") return erroNoCampo("movimento", "Parte já chegou: para o restante, use Receber.", 409);
     if (parcial && compra.movimento === "CANCELADA") return erroNoCampo("movimento", "Parte já chegou: para cancelar, devolva os itens antes.", 409);
-    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : fornecedorId }, { modulos, recebida, atual: pedido });
+    const de = movimentoDoPedido(pedido), trava = compra.movimento === de ? null : travaDoMovimento(pedido);
+    if (trava) return erroNoCampo("movimento", trava, 409);
+    if (soTipo && compra.movimento === de) return erroNoCampo("movimento", "Escolha outro tipo de movimento.", 409);
+    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : fornecedorId }, { modulos, recebida: recebida && !soTipo, atual: pedido });
     if (recusa) return recusa;
   }
   if (compra?.movimento === "CANCELADA") {
@@ -201,7 +207,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   const mudancas = mudancasPedido(antes, depois);
   // A compra já lançada só sai e entra de novo quando muda o que mexe no estoque ou nas contas
-  const relancar = !!compra && recebida && mexeNoLancamento({ compra: telaAntes!.compra!, fornecedorId: pedido.fornecedorId, itens: telaAntes!.itens }, compra, fornecedorId);
+  const relancar = !!compra && recebida && (soTipo || mexeNoLancamento({ compra: telaAntes!.compra!, fornecedorId: pedido.fornecedorId, itens: telaAntes!.itens }, compra, fornecedorId));
   let avisos: string[] = [];
 
   const gravar = () => prisma.$transaction(async (tx) => {

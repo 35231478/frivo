@@ -140,17 +140,65 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     expect(await vivas()).toHaveLength(2);
   });
 
-  it("Cancelada: pede o motivo, devolve o estoque e cancela as contas em aberto", async () => {
-    const p = await nova();
-    expect((await editar(p, { movimento: "CANCELADA" })).status).toBe(400);
-    const r = await editar(p, { movimento: "CANCELADA", motivoCancelamento: "Compra em dobro" });
-    expect(r.status, JSON.stringify(r.json)).toBe(200);
-    expect(r.json.status).toBe("CANCELADO");
-    expect((await saldo())[0]).toBe(0);
-    expect(await vivas()).toHaveLength(0);
+  it("o tipo troca a qualquer hora enquanto nada entrou no estoque nem nas contas, também a partir de Cancelada (636)", async () => {
+    let p = await nova({ movimento: "COTACAO", dataRecebimento: null, horaRecebimento: null });
+    const troca = async (movimento: string, extra: Record<string, unknown> = {}) => {
+      const r = await editar(p, { movimento, prazoNecessario: somarDias(HOJE, 5), dataRecebimento: null, horaRecebimento: null, ...extra });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      p = r.json;
+      expect([p.compra.movimento, p.compra.travaMovimento, p.compra.podeAlterar]).toEqual([movimento, null, true]);
+    };
+    await troca("PEDIDO");
+    expect((await editar(p, { movimento: "CANCELADA" })).json.campos).toHaveProperty("motivoCancelamento");
+    await troca("CANCELADA", { motivoCancelamento: "Compra em dobro" });
+    expect([p.status, p.compra.soTipo]).toEqual(["CANCELADO", true]);
+    expect((await editar(p, { movimento: "CANCELADA", motivoCancelamento: "De novo" })).json.campos.movimento).toBe("Escolha outro tipo de movimento.");
+    await troca("COTACAO");
+    await troca("CANCELADA", { motivoCancelamento: "Compra em dobro" });
+    expect([await saldo(), (await contas()).length]).toEqual([[0, 0], 0]);
+    const compra = await editar(p);
+    expect(compra.status, JSON.stringify(compra.json)).toBe(200);
+    expect([compra.json.status, (await saldo())[0], (await vivas()).length]).toEqual(["CONCLUIDO", 10, 2]);
   });
 
-  it("mês fechado pela data da compra: não lança, não refaz, não cancela nem exclui; nada muda", async () => {
+  it("com mercadoria recebida ou conta a pagar o tipo não troca, e nada muda (636)", async () => {
+    const p = await nova();
+    expect(p.compra).toMatchObject({ podeAlterar: true, soTipo: false, travaMovimento: "Mercadoria já recebida: o tipo não muda. Para voltar atrás, use Devolver ou Excluir." });
+    for (const x of [{ movimento: "PEDIDO", prazoNecessario: HOJE }, { movimento: "COTACAO" }, { movimento: "CANCELADA", motivoCancelamento: "Compra em dobro" }]) {
+      const r = await editar(p, x);
+      expect([r.status, r.json.campos.movimento]).toEqual([409, p.compra.travaMovimento]);
+    }
+    expect([await saldo(), (await vivas()).length]).toEqual([[10, 12], 2]);
+    // Serviço: nada no estoque, mas a conta a pagar trava; sem ela, troca
+    const servico = { tipoCompra: "SERVICO", itens: [{ descricao: "Conserto", quantidade: 1, unidade: "un", valorEstimado: 120 }], frete: 0, codigoReferencia: "SV" };
+    const s = await nova({ ...servico, parcelas: [{ vencimento: VENC[0], valor: 120 }] });
+    expect(s.compra.travaMovimento).toMatch(/^Conta a pagar .+ já lançada: o tipo não muda\./);
+    const livre = await nova({ ...servico, codigoReferencia: "SV2", gerarFinanceiro: false, parcelas: [] });
+    expect(livre.compra.travaMovimento).toBeNull();
+    const r = await editar(livre, { ...servico, movimento: "CANCELADA", motivoCancelamento: "Não foi feito" });
+    expect([r.status, r.json.status]).toEqual([200, "CANCELADO"]);
+    // A conta lançada à mão para o pedido também trava
+    const aberto = await nova({ movimento: "PEDIDO", prazoNecessario: HOJE, dataRecebimento: null, horaRecebimento: null, codigoReferencia: "AB" });
+    await prisma.contaPagar.create({ data: { empresaId: "e1", numero: "CP-MAO", fornecedor: "X", descricao: "Sinal", valorTotal: 10, saldoRestante: 10, pedidoCompraId: aberto.id } });
+    expect((await editar(aberto, { movimento: "COTACAO" })).json.campos.movimento).toContain("CP-MAO");
+  });
+
+  it("compra com nota: o tipo fica travado, e volta a trocar depois de desvincular (636)", async () => {
+    await prisma.notaCompra.deleteMany({ where: { empresaId: "e1" } });
+    await prisma.notaCompra.create({ data: { id: "nt1", empresaId: "e1", fornecedorId: "f1", serie: "1", dataEmissao: new Date(`${HOJE}T12:00:00Z`), valorTotal: 100, xml: "<x/>", emitenteNome: "Frigelar", emitenteCnpj: "1", chaveAcesso: "5".repeat(44), numero: "30", status: "LANCADA",
+      itens: { create: [{ numeroItem: 1, codigoFornecedor: "A", descricaoFornecedor: "FILTRO", unidade: "UN", quantidade: 10, valorUnitario: 10, valorTotal: 100, produtoId: "p1" }] } } });
+    const p = await nova({ notaCompraId: "nt1", categoriaId: null, parcelas: [] });
+    expect(p.compra.travaMovimento).toMatch(/^A nota desta compra já foi lançada: o tipo não muda\./);
+    expect((await editar(p, { movimento: "CANCELADA", motivoCancelamento: "Compra em dobro" })).status).toBe(409);
+    expect((await chamar("compras/notas/[id]/vinculos", "DELETE", undefined, { id: "nt1" }, `?pedidoId=${p.id}`)).status).toBe(200);
+    const solta = (await chamar("pedidos-compra/[id]", "GET", undefined, { id: p.id })).json;
+    expect(solta.compra.travaMovimento).toBeNull();
+    const r = await editar(solta, { movimento: "COTACAO" });
+    expect([r.status, r.json.compra.movimento]).toEqual([200, "COTACAO"]);
+    await prisma.notaCompra.deleteMany({ where: { empresaId: "e1" } });
+  });
+
+  it("mês fechado pela data da compra: não lança, não refaz nem exclui; nada muda", async () => {
     const ANTIGA = somarDias(HOJE, -40);
     const p = await nova({ dataCompra: ANTIGA });
     const ato = await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: ANTIGA.slice(0, 7), acao: "FECHAR", usuarioId: "uAdm", usuarioNome: "Ana" } });
@@ -160,7 +208,6 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
         await chamar("pedidos-compra", "POST", { ...corpo({ dataCompra: ANTIGA }), confirmarRepetida: true }),
         await chamar("pedidos-compra/[id]", "PUT", { ...corpo({ dataCompra: ANTIGA, frete: 40, parcelas: [{ vencimento: VENC[0], valor: 140 }] }), versao: "2020-01-01T00:00:00.000Z", gravarPorCima: true }, { id: p.id }),
         await editar(p, { dataCompra: ANTIGA, frete: 40, parcelas: [{ vencimento: VENC[0], valor: 140 }] }),
-        await editar(p, { dataCompra: ANTIGA, movimento: "CANCELADA", motivoCancelamento: "Compra em dobro" }),
       ];
       for (const r of recusas) { expect(r.status, JSON.stringify(r.json)).toBe(409); expect(r.json.erro).toMatch(/fechado/i); }
       const { excluirRegistro } = await import("@/lib/exclusao/servidor");
@@ -187,11 +234,9 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     const p = await nova();
     expect((await editar(p, { codigoReferencia: "REF-80" })).status).toBe(200);
     const atrasada = { frete: 40, parcelas: [{ vencimento: VENC[0], valor: 140 }] };
-    for (const extra of [atrasada, { movimento: "CANCELADA", motivoCancelamento: "Compra em dobro" }]) {
-      const r = await editar(p, extra);
-      expect([r.status, r.json.mudou], JSON.stringify(r.json)).toEqual([409, true]);
-      expect(r.json.erro).toMatch(/^Alterado por Ana às \d\d:\d\d\. .*REF-80/);
-    }
+    const antiga = await editar(p, atrasada);
+    expect([antiga.status, antiga.json.mudou], JSON.stringify(antiga.json)).toEqual([409, true]);
+    expect(antiga.json.erro).toMatch(/^Alterado por Ana às \d\d:\d\d\. .*REF-80/);
     expect((await vivas()).map((c: any) => Number(c.valorTotal))).toEqual([50, 70]);
     expect((await chamar("pedidos-compra/[id]", "PUT", { ...corpo(atrasada), versao: p.versao, gravarPorCima: true }, { id: p.id })).status).toBe(200);
     expect((await vivas()).map((c: any) => Number(c.valorTotal))).toEqual([140]);

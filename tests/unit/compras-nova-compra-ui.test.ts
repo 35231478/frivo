@@ -269,6 +269,26 @@ describe("Detalhe e Receber", () => {
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ movimento: "COMPRA", notaCompraId: "n9", classificarContas: true, fornecedorId: "f1", dataCompra: "2026-10-20", categoriaId: "catD", codigoReferencia: "AV-1", itens: [{ produtoId: "p1", quantidade: 2, valorEstimado: 30 }] });
   });
 
+  it("o tipo travado mostra o motivo ao lado do campo (636)", async () => {
+    const motivo = "Mercadoria já recebida: o tipo não muda. Para voltar atrás, use Devolver ou Excluir.";
+    await abrir({ pedido: { ...PEDIDO, compra: { ...PEDIDO.compra!, travaMovimento: motivo } } });
+    expect($<HTMLSelectElement>("[data-tipo-movimento]")!.disabled).toBe(true);
+    expect(texto(document.body)).toContain(motivo);
+  });
+
+  it("compra cancelada: trocar o tipo reabre a compra inteira; sem trocar, não salva (636)", async () => {
+    await abrir({ pedido: { ...PEDIDO, status: "CANCELADO", podeEditar: false, compra: { ...PEDIDO.compra!, movimento: "CANCELADA", soTipo: true, travaMovimento: null } } });
+    expect($("[data-motivo-cancelamento]")).toBeNull();
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes"]);
+    await clicar($("[data-salvar-pedido]"));
+    expect(texto(document.body)).toContain("Escolha outro tipo de movimento.");
+    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    await selecionar($("[data-tipo-movimento]"), "COTACAO");
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toContain("itens");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "PUT")!.corpo).toMatchObject({ movimento: "COTACAO", versao: "v1" });
+  });
+
   it("Receber já traz o combinado e manda data, categoria, forma e as parcelas; em parte, as parcelas se ajustam", async () => {
     respostas["POST /api/pedidos-compra/pc1/recebimentos"] = { status: 201, corpo: { valorTotal: 120, contas: [{}, {}], avisos: [] } };
     const { ReceberCompra } = await import("@/components/compras/receber-compra");
