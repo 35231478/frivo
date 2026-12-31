@@ -10,7 +10,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { camposParaClonar } from "@/lib/financeiro/clonar-lancamento-server";
 import { manutencaoParaLancar } from "@/lib/veiculos/manutencao-financeiro-server";
-import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { recusaFolhaDoLancamento } from "@/lib/financeiro/sigilo-folha-server";
 
 export const metadata: Metadata = { title: "Nova despesa" };
 
@@ -26,7 +26,7 @@ export default async function NovaContaPagarPage({ searchParams }: { searchParam
   // Clonar lançamento (Extrato › Ações): abre preenchida com a despesa da empresa; de outra empresa, abre em branco
   // documento: o lido no chat da Frivo IA (só um id; a leitura mora na memória da aba, nunca na URL)
   const { clonar, documento, importacao, ler, manutencao: manutencaoId, cartao: cartaoPedido } = await searchParams;
-  const copia = clonar && !(await recusaFolha(u, clonar)) ? await camposParaClonar(u.empresaId, "pagar", clonar) : null;
+  const copia = clonar && !(await recusaFolhaDoLancamento(u, clonar)) ? await camposParaClonar(u.empresaId, "pagar", clonar) : null;
   // D-44, "Lançar no financeiro" da manutenção do veículo: abre preenchida; a que já tem conta abre a conta
   const manutencao = manutencaoId && !copia && pode(u.permissoes, "veiculos", "visualizar", u.role) ? await manutencaoParaLancar(u.empresaId, manutencaoId) : null;
   if (manutencao?.conta) redirect(`/financeiro/contas-pagar/${manutencao.conta.id}`);

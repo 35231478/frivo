@@ -23,6 +23,7 @@ import type { AnexoReceberView } from "@/lib/financeiro/anexos-receber";
 import { rateioNoValor, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import type { Permissoes } from "@/lib/permissoes";
 import { idsDasContasDeVeiculo } from "@/lib/veiculos/despesas-server";
+import { contasDeFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -133,6 +134,8 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
     idsDasContasDeVeiculo(empresaId, { in: [c.id] }),
     baixaConciliadaDaConta(prisma, empresaId, "pagar", c.id),
   ]);
+  // Parcela de folha no mesmo lançamento: sem a permissão, nem o valor dela nem o anexo do lançamento
+  const deFolha = semFolhaPara(quem) ? await contasDeFolha(empresaId, [...irmas.map((p) => p.id), ...(c.lancamentoId ? [c.lancamentoId] : [])]) : new Set<string>();
   // "Tipo de despesa": a origem da conta, pelas mesmas regras da coluna Origem e do filtro (lib/financeiro/lista-pagar)
   const origem = origemPagarDaConta({
     ...c, deVeiculo: contasVeiculo.length > 0, deComissao: c._count.fechamentoLinhas > 0,
@@ -180,7 +183,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
       categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome,
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
     })), Number(c.valorTotal)),
-    anexos,
+    anexos: c.lancamentoId && deFolha.has(c.lancamentoId) ? anexos.filter((a) => !a.doLancamento) : anexos,
     projeto: c.projeto, notaCompra: c.notaCompra, pedidoCompra: c.pedidoCompra,
     recorrencia: c.recorrencia ? {
       id: c.recorrencia.id, situacao: c.recorrencia.situacao,
@@ -190,7 +193,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { i
     parcelaNumero: c.parcelaNumero ?? rep?.numero ?? null,
     parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : rep?.total ?? null,
     lancamentoId: c.lancamentoId,
-    parcelas: irmas.map((p) => ({
+    parcelas: irmas.filter((p) => !deFolha.has(p.id)).map((p) => ({
       id: p.id, numero: p.numero, valorTotal: Number(p.valorTotal), saldo: Number(p.saldoRestante), status: p.status,
       dataVencimento: iso(p.dataVencimento), parcelaNumero: p.parcelaNumero, parcelaTotal: p.parcelaTotal, agendadoEm: iso(p.agendadoEm),
     })),
