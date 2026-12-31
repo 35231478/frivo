@@ -64,6 +64,8 @@ interface Props {
   alteracoesPendentes?: number;
   /** O único aviso a conferir é o da etiqueta ilegível (lib/equipamento/etiqueta-ilegivel) */
   soEtiquetaIlegivel?: boolean;
+  /** 31/12: o que falta conferir é só a etiqueta QR lida em campo com o cadastro inativo (o texto do aviso) */
+  avisoQrInativo?: string | null;
   /** A32: a Visão geral (as seções da ficha do app mais os valores); ausente = a aba não aparece */
   visaoGeral?: DadosVisaoGeral | null;
   /** GER-05: os dias de aviso da garantia da empresa (sem eles, o padrão de fábrica) */
@@ -124,7 +126,7 @@ function emQuanto(iso: string) {
   return `em ${dias} dias`;
 }
 
-export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, qrAberto = false, ligacoes, trocas, alteracoesPendentes = 0, soEtiquetaIlegivel = false, visaoGeral, avisoGarantiaDias }: Props) {
+export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, qrAberto = false, ligacoes, trocas, alteracoesPendentes = 0, soEtiquetaIlegivel = false, avisoQrInativo = null, visaoGeral, avisoGarantiaDias }: Props) {
   const { pode } = usePermissoes();
   const painel = usePainelSobreLista();
   const podeEditar = pode("equipamentos", "editar");
@@ -288,7 +290,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
         <Link href={`/equipamentos/conferir?equipamentoId=${e.id}`} data-alteracoes-pendentes={alteracoesPendentes}
           className="flex items-center gap-2 rounded-card border border-atencao/30 bg-atencao-claro text-atencao-texto px-4 py-3 text-sm font-medium hover:underline">
           <PencilLine className="w-4 h-4 shrink-0" />
-          {soEtiquetaIlegivel ? "Etiqueta ilegível na visita: falta completar a marca e o modelo" : alteracoesPendentes === 1 ? "1 dado deste cadastro alterado em campo, a conferir" : `${alteracoesPendentes} dados deste cadastro alterados em campo, a conferir`}
+          {avisoQrInativo ?? (soEtiquetaIlegivel ? "Etiqueta ilegível na visita: falta completar a marca e o modelo" : alteracoesPendentes === 1 ? "1 dado deste cadastro alterado em campo, a conferir" : `${alteracoesPendentes} dados deste cadastro alterados em campo, a conferir`)}
         </Link>
       )}
 

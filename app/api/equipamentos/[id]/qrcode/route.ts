@@ -5,6 +5,7 @@ import { z } from "zod";
 import { MSG_QR_CANCELADO, gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { MSG_QR_JA_VINCULADO } from "@/lib/qrcodes/regras";
 import { vincularEtiquetaLida } from "@/lib/qrcodes/etiqueta-lida-server";
+import { fecharAvisoDeQrInativo } from "@/lib/equipamento/etiqueta-inativo-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -80,5 +81,6 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   if (!qr) return NextResponse.json({ erro: "Nenhum QR Code vinculado" }, { status: 404 });
 
   await prisma.qrcode.update({ where: { id: qr.id }, data: { equipamentoId: null } });
+  await fecharAvisoDeQrInativo(empresaId, id, session.user!.id);
   return NextResponse.json({ ok: true });
 }

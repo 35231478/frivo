@@ -9,7 +9,7 @@
  *     permissão e nunca manda valores).
  * Entre várias atividades, vale a que está aberta (em andamento antes de agendada); concluída só se for a única.
  */
-import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import type { EtiquetaPassada, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { veiculoDoQr } from "@/lib/veiculos/qrcode";
 
 const UUID_PURO = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -57,6 +57,8 @@ export type DestinoQr =
   | { tipo: "naAtividade"; atividadeId: string; equipamentoId: string; titulo: string }
   | { tipo: "naUnidade"; atividadeId: string; equipamentoId: string; titulo: string }
   | { tipo: "ficha"; valor: string }
+  /** 31/12: a etiqueta de um cadastro inativo do local de uma OS aberta de hoje: a OS abre com a troca ou o aviso */
+  | { tipo: "inativa"; atividadeId: string; valor: string }
   /** O QR de um veículo: abre o checklist dele */
   | { tipo: "veiculo"; veiculoId: string };
 
@@ -70,6 +72,8 @@ export interface AtividadeDoDia {
   status: string;
   /** Equipamentos da atividade como a tela mostra (inclui o que foi vinculado no aparelho) */
   vinculados: string[];
+  /** 31/12: as etiquetas que passaram do cadastro inativo para o ativo neste aparelho, ainda sem o retrato novo */
+  passadas?: readonly EtiquetaPassada[];
 }
 
 export function destinoDoQr(valorLido: string, dia: AtividadeDoDia[]): DestinoQr {
@@ -78,7 +82,11 @@ export function destinoDoQr(valorLido: string, dia: AtividadeDoDia[]): DestinoQr
   if (veiculoId) return { tipo: "veiculo", veiculoId };
   const ordem = [...dia].filter((a) => a.status !== "CANCELADA").sort((a, b) => (PESO[a.status] ?? 9) - (PESO[b.status] ?? 9));
   // O equipamento do QR (pela lista da unidade de cada OS guardada)
-  const achar = (a: AtividadeDoDia) => a.retrato.equipamentosUnidade.find((u) => qrConfere(u.qr, valor)) ?? null;
+  const inativa = (a: AtividadeDoDia) => a.retrato.etiquetasInativas?.find((i) => qrConfere(i.qr, valor)) ?? null;
+  const achar = (a: AtividadeDoDia) => {
+    const i = inativa(a), para = i && a.passadas?.find((p) => p.de === i.id)?.para;
+    return a.retrato.equipamentosUnidade.find((u) => (para ? u.id === para : qrConfere(u.qr, valor))) ?? null;
+  };
   for (const a of ordem) {
     const u = achar(a);
     if (u && a.vinculados.includes(u.id)) return { tipo: "naAtividade", atividadeId: a.retrato.execucao.atividade.id, equipamentoId: u.id, titulo: u.titulo };
@@ -88,6 +96,8 @@ export function destinoDoQr(valorLido: string, dia: AtividadeDoDia[]): DestinoQr
     const u = achar(a);
     if (u) return { tipo: "naUnidade", atividadeId: a.retrato.execucao.atividade.id, equipamentoId: u.id, titulo: u.titulo };
   }
+  const comInativa = ordem.find((a) => aberta(a.status) && inativa(a));
+  if (comInativa) return { tipo: "inativa", atividadeId: comInativa.retrato.execucao.atividade.id, valor };
   return { tipo: "ficha", valor };
 }
 

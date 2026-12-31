@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import { itensDoChecklist, itensNaConclusao, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
+import { WHERE_QR_VALIDO } from "@/lib/qrcode-server";
 import { itensDoPerfil, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { tipoDoItem, type TipoRespostaItem } from "@/lib/checklist/tipo";
 import { cartaoDaAtividade } from "@/lib/tecnico/dia";
@@ -88,7 +89,13 @@ export async function GET(req: NextRequest, { params }: Params) {
     where: { empresaId, ativo: true, ...(unidadeId ? { unidadeId } : { unidade: { clienteId } }) },
     orderBy: [{ localizacao: "asc" }, { nome: "asc" }],
     // app-07: criadoEm ordena as sugestões de Sala e Setor (os usados por último primeiro)
-    select: { ...SELECT_EQUIP_EXECUCAO, criadoEm: true, qrcode: { select: { tokenPublico: true, codigo: true } } },
+    select: { ...SELECT_EQUIP_EXECUCAO, unidadeId: true, criadoEm: true, qrcode: { select: { tokenPublico: true, codigo: true } } },
+  });
+  // 31/12: a etiqueta colada no aparelho pode estar num cadastro inativo (o cadastro em dobro): o app a reconhece sem sinal
+  const inativosComEtiqueta = await prisma.equipamento.findMany({
+    where: { empresaId, ativo: false, qrcode: { is: WHERE_QR_VALIDO }, ...(unidadeId ? { unidadeId } : { unidade: { clienteId } }) },
+    orderBy: { nome: "asc" },
+    select: { ...SELECT_EQUIP_EXECUCAO, unidadeId: true, qrcode: { select: { tokenPublico: true, codigo: true } } },
   });
   // P-05: a permissão do perfil decide quem pode (Equipamentos › Criar e Editar); a empresa decide se o app oferece
   // Assinatura do Frivo em atraso: a OS em andamento continua com as permissões do perfil (lib/permissoes)
@@ -249,6 +256,12 @@ export async function GET(req: NextRequest, { params }: Params) {
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
     motivosPausa: motivos.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto })),
     equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...comFotosExterna(semUnidade(apresentarEquipamento(e))), ...(lados.has(e.id) && { lado: lados.get(e.id) }), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
+    etiquetasInativas: inativosComEtiqueta.flatMap(({ qrcode, unidadeId: doLocal, ...e }) => {
+      if (!qrcode) return [];
+      const { id, titulo, local, ambiente } = apresentarEquipamento(e);
+      // OS sem local: a troca só vale entre equipamentos do mesmo local
+      return [{ id, titulo, local, ambiente, qr: qrcode, ...(!unidadeId && { alvos: daUnidade.filter((u) => u.unidadeId === doLocal).map((u) => u.id) }) }];
+    }),
     checklistsPorTipo,
     // app-07: a sala e o setor de cada equipamento do local, com quando e se foi cadastrado nesta OS (as sugestões)
     cadastro: cadastro && { ...cadastro, usos: usosParaRetrato(daUnidade, meusCadastros) },

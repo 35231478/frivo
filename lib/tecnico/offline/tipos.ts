@@ -133,6 +133,15 @@ export interface EquipamentoUnidade extends EquipamentoInfo {
   qr: { tokenPublico: string; codigo: string } | null;
 }
 
+/** 31/12: a etiqueta QR de um equipamento INATIVO do local (lib/tecnico/etiqueta-inativo) */
+export interface EtiquetaInativa {
+  id: string; titulo: string; local: string | null; ambiente?: string | null; qr: { tokenPublico: string; codigo: string };
+  /** OS sem local definido: os ativos do MESMO local dele (ausente = todos os de `equipamentosUnidade`) */
+  alvos?: string[];
+}
+/** A etiqueta que passou do inativo (`de`) para o ativo (`para`) NESTE aparelho, até o próximo retrato */
+export interface EtiquetaPassada { de: string; para: string; codigo: string }
+
 export type ItemTela = ItemExecucao & { ordem: number };
 export interface CampoFormularioTela { id: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean }
 export type RespostaTela = RespostaItem & { audioId: string | null; /** áudio gravado no aparelho, ainda não enviado */ audioLocal?: string | null };
@@ -218,6 +227,8 @@ export interface FotoServicoTela {
 }
 export type FormularioAtividadeTela = Omit<FormularioDaAtividade, "campos"> & { campos: CampoFormularioTela[] };
 export interface ExecucaoTela {
+  /** 31/12: as etiquetas de cadastro inativo que passaram para um ativo NESTE aparelho; ausente = nenhuma */
+  etiquetasPassadas?: EtiquetaPassada[];
   /**
    * T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os).
    * `modeloRelatorio`: o modelo do relatório do tipo (a palavra da linha de totais do resumo do Concluir); ausente = o padrão
@@ -291,6 +302,8 @@ export interface RetratoAtividade {
   cartao: CartaoTela;
   execucao: ExecucaoTela;
   equipamentosUnidade: EquipamentoUnidade[];
+  /** 31/12: as etiquetas dos equipamentos inativos do local; ausente = retrato antigo (o servidor responde na leitura) */
+  etiquetasInativas?: EtiquetaInativa[];
   checklistsPorTipo: Record<string, ItemTela[]>;
   /** Cadastro de equipamento em campo: null = permissão desligada; ausente em retratos antigos */
   cadastro?: CadastroCampo | null;

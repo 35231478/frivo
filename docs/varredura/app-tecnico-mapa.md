@@ -377,6 +377,29 @@ dela. Seria regra nova, com registro próprio do pedido e aviso próprio ao escr
 
 Prints: `docs/varredura/prints/app-tecnico/pedir-material/`.
 
+## Etiqueta de cadastro inativo (31/12)
+
+Caso real: o cadastro estava em dobro, o escritório inativou um, e a etiqueta colada no aparelho ficou no inativo.
+
+| Onde | Antes | Agora |
+| --- | --- | --- |
+| Leitor na OS, com sinal | "QR não vinculado… reative o cadastro" e um erro preso na sincronização | "Cadastro inativo", com a lista de equipamentos ativos do local |
+| Leitor na OS, sem sinal | "QR guardado no celular", recusado depois | a mesma folha; a troca fica guardada e sobe com o sinal |
+| Leitura no Meu dia | a ficha abria como a de um equipamento normal, com "Inativo" em cinza | com OS aberta no local, abre a OS na troca; sem OS, a ficha diz "Cadastro inativo" e o escritório é avisado |
+| Colar etiqueta na ficha do ativo | "Este QR Code já está vinculado." | pergunta e passa a etiqueta para ele |
+| Página pública do QR | nada dizia que o cadastro estava inativo | "Cadastro inativo. Os dados podem estar desatualizados." |
+
+- **Quem troca:** quem já pode vincular etiqueta em campo (Equipamentos › Criar ou Editar, com o módulo QR Codes). Sem permissão nova.
+- **O ativo já tem etiqueta:** a confirmação diz qual é. Ela sai do equipamento e fica livre em QR Codes.
+- **Quem não pode, ou local sem ativo:** o aviso vai sozinho para as Pendências (Conferir cadastro), uma vez por equipamento. Fecha
+  sozinho quando a etiqueta sai do inativo ou o cadastro é reativado.
+- **Histórico:** nos dois equipamentos e na OS.
+- **Recusas do servidor:** outra etiqueta no destino, cadastro reativado, destino inativo, outro local, outra empresa.
+
+**Para o Edione decidir:** a página pública de um cadastro inativo continua aceitando chamado. Bloquear seria regra nova.
+
+Prints: `docs/varredura/prints/app-tecnico/etiqueta-inativo/`.
+
 ## Assumir a visita de um colega (24/12, desligado por padrão)
 
 | Tela | O que faz | Resultado |
