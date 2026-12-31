@@ -115,13 +115,13 @@ export function corpoDaOs(c: CartaoJaFeita, chave: string, confirmadoEm: string,
       tipoOsId: c.tipoOsId, tecnicoIds: c.tecnicos.map((t) => t.id), responsavelId: c.responsavelId, equipeId: c.equipeId, ...(c.equipeIds?.length && { equipeIds: c.equipeIds }),
       veiculoId: c.veiculoId, dataAgendada: momentos(c).inicio, avisarTecnicos: false,
     },
-    registroDepois: { chave, em: confirmadoEm, agora: agora.toISOString() },
+    registroDepois: { chave, terminoEm: momentos(c).fim, em: confirmadoEm, agora: agora.toISOString() },
   };
 }
 
 /** O corpo da Nova OS do app: a OS é de quem está no aparelho. O equipamento entra pelo envio, como na OS aberta lá */
 export function corpoDaOsNoApp(c: CartaoJaFeita, chave: string, confirmadoEm: string, agora = new Date()) {
-  return { clienteId: clienteDaEscolha(c.clienteId), unidadeId: c.unidadeId || null, tipoOsId: c.tipoOsId || null, descricao: c.descricao.trim(), feitoEm: momentos(c).inicio, registroDepois: { chave, em: confirmadoEm, agora: agora.toISOString() } };
+  return { clienteId: clienteDaEscolha(c.clienteId), unidadeId: c.unidadeId || null, tipoOsId: c.tipoOsId || null, descricao: c.descricao.trim(), feitoEm: momentos(c).inicio, registroDepois: { chave, terminoEm: momentos(c).fim, em: confirmadoEm, agora: agora.toISOString() } };
 }
 
 /** A execução, na ordem do app: iniciar, o que foi conferido em cada equipamento, materiais, fotos e concluir */

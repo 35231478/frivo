@@ -241,7 +241,9 @@ describe.skipIf(!URL_PG)("OS do que já foi feito, da fala à OS (PostgreSQL rea
     expect(falta).toMatchObject({ enviada: true });
     expect(falta.concluida).toBeFalsy();
     expect(falta.avisos).toEqual([expect.stringContaining("Pressão de sucção")]);
-    expect((await prisma.atividadeOs.findUnique({ where: { id: falta.os!.atividadeId } })).status).toBe("EM_ANDAMENTO");
+    // Falta concluir, e as horas são as do serviço
+    expect(await prisma.atividadeOs.findUnique({ where: { id: falta.os!.atividadeId }, select: { status: true, iniciadaEm: true, concluidaEm: true } }))
+      .toEqual({ status: "EM_ANDAMENTO", iniciadaEm: new Date("2026-12-14T17:00:00Z"), concluidaEm: new Date("2026-12-14T18:30:00Z") });
 
     const velha = await enviar(confirmada({ ...cartao, dia: "2026-12-05", diaFim: "2026-12-05", equipamentos: [{ id: "q-cam", nome: "Câmara fria", detalhe: "" }] }), aparelho().meios);
     expect(velha).toMatchObject({ enviada: true, concluida: true, avisos: [] });

@@ -4,16 +4,12 @@
  * parou. A chave da OS e o id de cada gravação não mudam, e o servidor não repete o que já recebeu.
  */
 import { LIMITE_TOTAL_FOTOS_BYTES } from "@/lib/imagem-cliente";
-import { corpoDaOs, corpoDaOsNoApp, momentos, type OperacaoPronta } from "@/lib/os/ja-feita/cartao";
+import { corpoDaOs, corpoDaOsNoApp, type OperacaoPronta } from "@/lib/os/ja-feita/cartao";
 import type { CampoLido } from "@/lib/os/ja-feita/leitura";
 import type { JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
 
-/** O envio aceita a hora real até 7 dias atrás (lib/os/conclusao-atividade); depois disso, as horas entram na edição da atividade */
-const SETE_DIAS_MS = 7 * 86_400_000;
 const MAX_NO_LOTE = 50;
 const horaDita = (o: Pick<OperacaoPronta, "tipo">) => o.tipo === "iniciar";
-export const MSG_HORA_NAO_GRAVADA = "As horas do serviço não foram gravadas. Acerte em Editar atividade.";
-export const MSG_HORA_NAO_GRAVADA_APP = "As horas do serviço não foram gravadas. Fale com o escritório.";
 
 /** Em lotes, na ordem. A foto maior que o limite vai sozinha */
 export function emLotes(ops: OperacaoPronta[], limite = LIMITE_TOTAL_FOTOS_BYTES): OperacaoPronta[][] {
@@ -29,7 +25,7 @@ export function emLotes(ops: OperacaoPronta[], limite = LIMITE_TOTAL_FOTOS_BYTES
   return atual.length ? [...lotes, atual] : lotes;
 }
 
-const CAMPO_DA_ROTA: Record<string, CampoLido> = { clienteId: "cliente", unidadeId: "local", tipoOsId: "tipo", descricao: "servico", dataAgendada: "inicio", feitoEm: "inicio", tecnicoIds: "executor", responsavelId: "executor", equipamentoIds: "equipamentos" };
+const CAMPO_DA_ROTA: Record<string, CampoLido> = { clienteId: "cliente", unidadeId: "local", tipoOsId: "tipo", descricao: "servico", dataAgendada: "inicio", feitoEm: "inicio", terminoEm: "fim", tecnicoIds: "executor", responsavelId: "executor", equipamentoIds: "equipamentos" };
 /** Sem internet, sessão vencida, muitos pedidos ou servidor fora do ar: tenta de novo depois, nada é perdido */
 const esperar = (status: number) => status === 401 || status === 408 || status === 429 || status >= 500;
 
@@ -62,14 +58,11 @@ export async function enviar(entrada: JaFeitaGuardada, m: Meios): Promise<JaFeit
     await passo({ os: { id: r.json.id, numero: r.json.numero, atividadeId: r.json.atividadeId }, erro: null, campos: undefined });
   }
 
-  const { id: osId, atividadeId } = g.os!;
-  const { inicio, fim } = momentos(cartao);
-  const antiga = agora().getTime() - Date.parse(fim) > SETE_DIAS_MS;
+  // As horas reais já estão na atividade desde a abertura da OS, de qualquer dia
+  const { atividadeId } = g.os!;
   const faltam = (g.operacoes ?? []).filter((o) => !g.respondidas?.includes(o.id));
-  // Com mais de 7 dias, o envio recusa a hora do término: a conclusão vai sem ela
-  const pronta = (o: OperacaoPronta) => ({ ...o, atividadeId, ...(antiga && o.tipo === "concluir" && { dados: { resumo: cartao.descricao.trim() } }) });
   for (const lote of emLotes(faltam)) {
-    const r = await pedir(fazer, "/api/tecnico/sync", "POST", { ...(!lote.some(horaDita) && { agora: agora().toISOString() }), operacoes: lote.map(pronta) });
+    const r = await pedir(fazer, "/api/tecnico/sync", "POST", { ...(!lote.some(horaDita) && { agora: agora().toISOString() }), operacoes: lote.map((o) => ({ ...o, atividadeId })) });
     if (!r || esperar(r.status)) return g;
     const resultados: { id: string; ok: boolean; status?: number; erro?: string }[] = Array.isArray(r.json?.resultados) ? r.json.resultados : lote.map((o) => ({ id: o.id, ok: false, status: r.status, erro: r.json?.erro }));
     const respondeu = resultados.filter((x) => x.ok || !esperar(x.status ?? 400));
@@ -80,11 +73,6 @@ export async function enviar(entrada: JaFeitaGuardada, m: Meios): Promise<JaFeit
       ...(concluir && respondeu.some((x) => x.id === concluir.id && x.ok) && { concluida: true }),
     });
     if (respondeu.length < lote.length) return g;
-  }
-  if (antiga) {
-    const r = await pedir(fazer, `/api/ordens/${osId}/atividades/${atividadeId}`, "PUT", { iniciadaEm: inicio, ...(g.concluida && { concluidaEm: fim }) });
-    if (!r || esperar(r.status)) return g;
-    if (r.status >= 300) g = { ...g, avisos: [...(g.avisos ?? []), g.app ? MSG_HORA_NAO_GRAVADA_APP : MSG_HORA_NAO_GRAVADA] };
   }
   // Está tudo no servidor: do aparelho saem as fotos, o áudio e o relato
   await passo({ enviada: true, fotos: [], audios: [], leituras: [], operacoes: [], checklist: null });

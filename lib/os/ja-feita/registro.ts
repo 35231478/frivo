@@ -8,8 +8,12 @@
 import { z } from "zod";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 
+export const MSG_SEM_TERMINO = "Informe a data e a hora de conclusão.";
+
 export const registroDepoisSchema = z.object({
   chave: z.string().uuid("Registro inválido. Atualize a tela."),
+  /** O término real. Fica na atividade desde a abertura: mesmo sem poder concluir, o tempo é o do serviço */
+  terminoEm: z.string({ required_error: MSG_SEM_TERMINO }).datetime({ offset: true, message: MSG_SEM_TERMINO }),
   /** Quando a pessoa confirmou, no relógio do aparelho (sem internet, o envio chega depois) */
   em: z.string().datetime({ offset: true }).optional(),
   /** O relógio do aparelho no envio: acerta o `em` de quem está com a hora errada */
@@ -29,6 +33,12 @@ export function erroDoQuando(quando: Date | string | null | undefined, agora = n
   const t = quando ? new Date(quando).getTime() : Number.NaN;
   if (Number.isNaN(t)) return MSG_SEM_QUANDO;
   return t > agora.getTime() + FOLGA_MS ? MSG_QUANDO_FUTURO : null;
+}
+
+export const MSG_TERMINO_ANTES = "A conclusão não pode ser antes do início.";
+/** O término: depois do início e nunca no futuro. null = pode gravar */
+export function erroDoTermino(inicio: Date | string, termino: Date | string, agora = new Date()): string | null {
+  return new Date(termino).getTime() < new Date(inicio).getTime() ? MSG_TERMINO_ANTES : erroDoQuando(termino, agora);
 }
 
 /** A hora em que a pessoa registrou, acertada pelo relógio do servidor */
