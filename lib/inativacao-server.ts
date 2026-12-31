@@ -245,7 +245,6 @@ export async function impactoEquipe(id: string, empresaId: string): Promise<Impa
   if (!e) return null;
   // Os contratos ativos vão para outra equipe antes (sem o módulo Contratos, ninguém os vê: não seguram)
   const contratos = await contratosDeQuem(empresaId, id);
-  if (contratos.length) return { bloqueio: msgEquipeComContratos(contratos.length), avisos: [], contratosDaEquipe: contratos };
   const avisos: string[] = [];
   // O responsável pela OS é sempre o técnico; a atividade guarda também a equipe escolhida, que segue nela
   const abertas = e.membros.length
@@ -266,7 +265,7 @@ export async function impactoEquipe(id: string, empresaId: string): Promise<Impa
   if (e.pmocsPadrao.length) avisos.push(`É a equipe padrão ${forma(e.pmocsPadrao.length, "do plano", "dos planos")} ${lista(e.pmocsPadrao.map((p) => p.nome))}.`);
   if (e.membros.length) avisos.push(`${plural(e.membros.length, "membro continua ativo como colaborador", "membros continuam ativos como colaboradores")}; só o agrupamento é inativado.`);
   if (e.veiculos.length) avisos.push(`${forma(e.veiculos.length, "O veículo", "Os veículos")} ${lista(e.veiculos.map((v) => v.placa))} ${forma(e.veiculos.length, "continua vinculado", "continuam vinculados")} a esta equipe. Se preciso, troque a equipe no cadastro do veículo.`);
-  return { bloqueio: null, avisos };
+  return { bloqueio: contratos.length ? msgEquipeComContratos(contratos.length) : null, avisos, ...(contratos.length && { contratosDaEquipe: contratos }) };
 }
 
 /* ───────── Veículo (inativar = status INATIVO) ───────── */
