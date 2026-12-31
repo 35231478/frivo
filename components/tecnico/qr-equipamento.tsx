@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BotaoVoltar, BOTAO_PRINCIPAL, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { AlertTriangle, CheckCircle2, Loader2, ScanLine } from "lucide-react";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
@@ -12,6 +12,10 @@ const ScannerQR = dynamic(() => import("@/components/os/scanner-qr").then((m) =>
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { destinoDoQr, MSG_CHECKLIST_SEM_SINAL, MSG_FICHA_SEM_SINAL, type AtendimentoFicha, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
+import { useAvisoDeInativo } from "@/components/tecnico/etiqueta-inativo";
+import { TITULO_INATIVO } from "@/lib/tecnico/etiqueta-inativo";
+import { SEM_OS } from "@/lib/tecnico/despesas";
+import type { NovaOperacao } from "@/lib/tecnico/offline/tipos";
 import { urlChecklistDoVeiculo } from "@/lib/veiculos/qrcode";
 import { toqueLeve } from "@/lib/haptico";
 import { SeloGarantia } from "@/components/tecnico/garantia";
@@ -26,7 +30,7 @@ export function useDestinoQr() {
     const dia: AtividadeDoDia[] = guardados.flatMap((g) => {
       if (!g) return [];
       const x = estadoDaAtividade(g.retrato, fila);
-      return [{ retrato: g.retrato, status: x.atividade.status, vinculados: x.equipamentos.map((e) => e.equipamento.id) }];
+      return [{ retrato: g.retrato, status: x.atividade.status, vinculados: x.equipamentos.map((e) => e.equipamento.id), passadas: x.etiquetasPassadas }];
     });
     return destinoDoQr(valor, dia);
   };
@@ -36,6 +40,7 @@ export function useDestinoQr() {
 export function irParaDestino(d: DestinoQr, online = typeof navigator === "undefined" || navigator.onLine !== false) {
   if (d.tipo === "naAtividade") { irPara({ ver: "os", a: d.atividadeId, e: d.equipamentoId }); return true; }
   if (d.tipo === "naUnidade") { irPara({ ver: "os", a: d.atividadeId, inc: d.equipamentoId }); return true; }
+  if (d.tipo === "inativa") { irPara({ ver: "os", a: d.atividadeId, etq: d.valor }); return true; }
   if (d.tipo === "veiculo") {
     if (!online) { toast(MSG_CHECKLIST_SEM_SINAL, "info"); return false; }
     window.location.assign(urlChecklistDoVeiculo(d.veiculoId));
@@ -116,14 +121,18 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
         </button>
       )}
       {lendo && <LeitorDeNovo onFechar={() => setLendo(false)} />}
-      {e.fase === "ok" && <Ficha f={e.ficha} />}
+      {e.fase === "ok" && <Ficha f={e.ficha} valor={valor} />}
     </div>
   );
 }
 
 const ROTULO_STATUS: Record<string, string> = { CONCLUIDA: "Concluída", EM_ANDAMENTO: "Em andamento", AGENDADA: "Agendada", CANCELADA: "Cancelada", ABERTA: "Aberta" };
 
-function Ficha({ f }: { f: FichaEquipamento }) {
+function Ficha({ f, valor }: { f: FichaEquipamento; valor: string }) {
+  // 31/12: fora das OS de hoje a etiqueta não troca (a mesma regra de colar): o escritório é avisado
+  const { motor } = useTecnico();
+  const registrar = useCallback(async (ops: NovaOperacao[]) => { await motor?.registrar(ops); }, [motor]);
+  const aviso = useAvisoDeInativo(!f.equipamento.ativo, SEM_OS, valor, registrar);
   const q = f.equipamento;
   // g3-36: o tipo só quando o nome não o traz ("Split" acima de "Split Sala 301" repetia)
   const tipo = q.tipo && !(q.titulo ?? "").toLowerCase().includes(q.tipo.toLowerCase()) ? q.tipo : null;
@@ -134,11 +143,12 @@ function Ficha({ f }: { f: FichaEquipamento }) {
         <h1 className="text-xl font-bold text-ink leading-tight">{q.titulo}</h1>
         <p className="text-sm text-ink-muted">{[q.fabricante, q.tag && `TAG ${q.tag}`, q.numeroSerie && `Série ${q.numeroSerie}`].filter(Boolean).join(" · ")}</p>
         {(q.cliente || q.unidade || q.local) && <p className="text-sm text-ink" data-ficha-local>{[q.cliente, q.unidade, q.local].filter(Boolean).join(" · ")}</p>}
-        {(q.garantiaAte || !q.ativo) && (
-          <p className="text-sm">
-            <SeloGarantia fim={q.garantiaAte} texto />
-            {!q.ativo && <span className="text-ink-muted font-semibold" data-inativo>{q.garantiaAte ? " · " : ""}Inativo</span>}
-          </p>
+        {q.garantiaAte && <p className="text-sm"><SeloGarantia fim={q.garantiaAte} texto /></p>}
+        {!q.ativo && (
+          <div className="rounded-card border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-inativo>
+            <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> {TITULO_INATIVO}</p>
+            {aviso && <p role="status" data-aviso-escritorio>{aviso}</p>}
+          </div>
         )}
         <p className="text-xs text-ink-muted pt-1" data-fora-das-os>Fora das suas OS de hoje.</p>
       </header>

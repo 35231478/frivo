@@ -84,7 +84,8 @@ describe("a recusa: o porquê e o que fazer", () => {
     // Etiqueta ilegível: o aviso ao escritório recusado não segura o serviço
     // 24/12: a etiqueta QR colada na ficha recusada (já é de outro equipamento) também não
     // Assumir ou devolver a visita de um colega, recusado (outro já assumiu, o atendimento começou), também não
-    expect([...NAO_TRAVAM].sort()).toEqual(["assumirVisita", "audioSituacao", "colarEtiquetaQr", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desvincularEquipamento", "devolverVisita", "etiquetaIlegivel", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "fotosVeiculo", "gravarSerie", "iniciarLimpeza", "ligarExterna", "minhaAssinatura", "presentes", "primeiroAcesso", "recado", "scan", "situacaoEquipamento", "visualizada"]);
+    // 31/12: a etiqueta de cadastro inativo (trocar ou avisar o escritório) recusada também não
+    expect([...NAO_TRAVAM].sort()).toEqual(["assumirVisita", "audioSituacao", "avisarEtiquetaInativa", "colarEtiquetaQr", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desvincularEquipamento", "devolverVisita", "etiquetaIlegivel", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "fotosVeiculo", "gravarSerie", "iniciarLimpeza", "ligarExterna", "minhaAssinatura", "passarEtiquetaQr", "presentes", "primeiroAcesso", "recado", "scan", "situacaoEquipamento", "visualizada"]);
     expect(travaAtividade({ estado: "erro", tipo: "minhaAssinatura" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "primeiroAcesso" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "fotosVeiculo" })).toBe(false);

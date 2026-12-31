@@ -679,6 +679,18 @@ function Formulario({
     despesas: despesasDoTotal > 0 ? [{ quantidade: 1, valorUnitario: despesasDoTotal, valorTotal: despesasDoTotal }] : [],
   });
 
+  // Proposta de contrato: o valor mensal que é o total dos itens acompanha a revisão de preço e de desconto. O combinado
+  // à mão (outro valor) fica como está, com o atalho "Usar o total dos itens"
+  const totalDosItens = round2(totais.totalGeral);
+  const totalAnterior = useRef(totalDosItens);
+  useEffect(() => {
+    const era = totalAnterior.current;
+    // Lista vazia a caminho de outro item: a comparação continua sendo com o último total
+    if (totalDosItens <= 0 || era === totalDosItens) return;
+    totalAnterior.current = totalDosItens;
+    if (tipo === "PROPOSTA_CONTRATO" && era > 0) setProposta((p) => (Number(p.valorMensal) === era ? { ...p, valorMensal: totalDosItens.toFixed(2) } : p));
+  }, [totalDosItens, tipo]);
+
   // Limite de desconto do perfil: a mesma conta do servidor, só para avisar antes de salvar
   const contaLimite = useMemo(() => (limiteDesconto == null ? null : contaDaTela({
     servicos, produtos, pecas: pecasDerivadas, desconto: totais.descontoTotal, regra: regraMateriais, tabela: tabelaPreco, catalogoServicos, catalogoProdutos,
@@ -1478,7 +1490,7 @@ function Formulario({
           clienteId={clienteId}
           locais={destinos.unidades}
           onCadastrados={() => { setVersaoEquipamentos((n) => n + 1); setVersaoDestinos((n) => n + 1); }}
-          totalItens={Math.round((totais.totalGeral + Number.EPSILON) * 100) / 100}
+          totalItens={totalDosItens}
         />
       )}
 
@@ -1530,7 +1542,16 @@ function Formulario({
           </div>
         </FormGrid>
       ),
-      onProposta: soContrato ? undefined : () => venda.setSituacao("EM_ANDAMENTO"),
+      onProposta: soContrato ? undefined : (d) => {
+        // O que já foi digitado no contrato segue na proposta; o campo em branco lá não apaga o que há aqui
+        if (d.nome.trim()) setNome(d.nome);
+        if (d.descricao.trim()) setDescricao(d.descricao);
+        if (d.observacao.trim()) setObservacao(d.observacao);
+        if (d.unidadeId) setUnidadeId(d.unidadeId);
+        patchProposta(d.proposta);
+        venda.receber(d.venda);
+        venda.setSituacao("EM_ANDAMENTO");
+      },
       cliente: escolhaCliente, produtos: produtos.filter((p) => p.descricao.trim()).length, itens: servicos, onItens: setServicos, venda,
       onCliente: (v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); },
     });

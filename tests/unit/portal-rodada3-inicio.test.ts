@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HORAS_A_CAMINHO, JANELA_VISITAS_DIAS, caminhoValendo, descricaoParaOCliente, emAndamento, pmocNumaLinha, estadoParaOCliente, itensAguardando, laudosAVencer, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
+import { HORAS_A_CAMINHO, caminhoValendo, chamadosAbertos, descricaoParaOCliente, ehParaDecidir, proximaVisita, visitasAReagendar, pmocNumaLinha, estadoParaOCliente, itensAguardando, laudosAVencer, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
 import { osDoPortal, type OsLidaPortal } from "@/lib/portal/inicio-server";
 import { dataDaLinha } from "@/components/portal/linha-os-portal";
 
@@ -84,29 +84,28 @@ describe("o estado para o cliente: ponto e rótulo", () => {
 });
 
 describe("Aguardando você", () => {
-  const vazio: DadosAguardando = { verValores: true, orcamentos: [], faturasAprovar: [], podeAprovarFaturas: false, faturasAbertas: [], confirmar: [], pedidosSemCompra: 0, contratosVencendo: [] };
+  const vazio: DadosAguardando = { verValores: true, orcamentos: [], faturasAprovar: [], podeAprovarFaturas: false, confirmar: [], pedidosSemCompra: 0, contratosVencendo: [] };
 
   it("nada pendente: nenhum item (o bloco some)", () => {
     expect(itensAguardando(vazio)).toEqual([]);
   });
 
-  it("na ordem pedida: orçamento, fatura para aprovar, faturas em aberto, serviço para confirmar, pedido de compra, contrato", () => {
+  it("na ordem pedida: orçamento, fatura para aprovar, serviço para confirmar, pedido de compra, contrato", () => {
     const itens = itensAguardando({
       ...vazio,
       orcamentos: [{ id: "o1", codigo: "ORC-1", nome: "Split novo", proposta: false, total: 952.4, validade: "2026-12-06", href: "/orcamento/t1" }],
       faturasAprovar: [{ id: "m1", mes: 11, ano: 2026, valor: 2450 }],
-      faturasAbertas: [{ vencimento: "2026-12-10", vencida: false, saldo: 100 }, { vencimento: "2026-11-10", vencida: true, saldo: 50 }],
       confirmar: [{ osId: "os1", numero: "OS-9", servico: "Manutenção preventiva", concluidaEm: "2026-12-02", href: "/aceite/x" }],
       pedidosSemCompra: 3,
       contratosVencendo: [{ numero: "CT-38", fim: "2026-12-20", dias: 16 }],
     });
-    expect(itens.map((i) => i.tipo)).toEqual(["orcamento", "fatura-aprovar", "faturas", "confirmar", "pedido", "contrato"]);
-    const [orc, med, fat, conf, ped, ct] = itens;
+    expect(itens.map((i) => i.tipo)).toEqual(["orcamento", "fatura-aprovar", "confirmar", "pedido", "contrato"]);
+    // O que se aprova ou assina tem bloco próprio; o resto é aviso
+    expect(itens.filter(ehParaDecidir).map((i) => i.tipo)).toEqual(["orcamento", "fatura-aprovar", "confirmar"]);
+    const [orc, med, conf, ped, ct] = itens;
     expect(orc).toMatchObject({ principal: "Orçamento Nº 1", apoio: ["Split novo", "Validade 06/12/2026"], acao: "Aprovar", href: "/orcamento/t1", externo: true });
     expect(orc.valor).toMatch(/^R\$\s952,40$/);
     expect(med).toMatchObject({ principal: "Fatura de novembro/2026", apoio: ["Aguardando aprovação"], acao: "Ver" });
-    expect(fat).toMatchObject({ principal: "2 faturas em aberto", apoio: ["Próximo vencimento 10/12/2026"], estado: { tom: "atrasada", rotulo: "1 vencida" } });
-    expect(fat.valor).toMatch(/150,00$/);
     expect(conf).toMatchObject({ principal: "Manutenção preventiva", apoio: ["OS-9", "Concluída 02/12/2026"], acao: "Confirmar", href: "/aceite/x" });
     expect(ped).toMatchObject({ principal: "Pedido de compra", apoio: ["3 serviços sem pedido"], acao: "Enviar" });
     expect(ct).toMatchObject({ principal: "Contrato CT-38", apoio: ["Data de término: 20/12/2026"], estado: { rotulo: "16 dias" }, href: null, acao: null });
@@ -126,14 +125,6 @@ describe("Aguardando você", () => {
       ["2 laudos da qualidade do ar", "Vencidos", "/portal/documentos"], ["Laudo da qualidade do ar", "Vence em 9 dias", "/portal/documentos?local=u3"],
     ]);
     expect(laudosAVencer([{ unidadeId: "u9", unidadeNome: "Sem laudo", laudos: [] }])).toEqual([]);
-  });
-
-  it("VP-02: uma fatura em aberto mostra 'Vencimento'; com mais de uma, 'Próximo vencimento'", () => {
-    const base = { verValores: true, orcamentos: [], faturasAprovar: [], confirmar: [], pedidosSemCompra: 0, contratosVencendo: [] };
-    const uma = itensAguardando({ ...base, faturasAbertas: [{ vencimento: "2027-01-05", vencida: false, saldo: 450.5 }] } as any);
-    expect(uma[0]).toMatchObject({ principal: "Fatura em aberto", apoio: ["Vencimento 05/01/2027"], estado: null });
-    const duas = itensAguardando({ ...base, faturasAbertas: [{ vencimento: "2027-01-05", vencida: false, saldo: 450.5 }, { vencimento: "2027-02-05", vencida: false, saldo: 300 }] } as any);
-    expect(duas[0].apoio).toEqual(["Próximo vencimento 05/01/2027"]);
   });
 
   it("sem 'ver valores', nenhum valor; com 'aprovar medições', a fatura é para aprovar", () => {
@@ -159,36 +150,43 @@ describe("Aguardando você", () => {
   });
 });
 
-describe("Em andamento (painel, direção A, #607)", () => {
+describe("Chamados abertos e Próxima visita", () => {
   const hoje = "2026-12-08";
   const os = (id: string, natureza: "chamado" | "visita", extra: Partial<{ status: string; visita: string | null; visitaHora: string | null; visitaPassou: boolean; aberto: string }> = {}) => ({
     id, natureza, status: "AGENDADA", visita: null as string | null, visitaHora: null as string | null, visitaPassou: false, aberto: "2026-12-01", ...extra,
   });
+  const lista = [
+    os("ch-sem-dia", "chamado", { status: "AGUARDANDO_ATENDIMENTO" }),
+    os("ch-antigo", "chamado", { status: "AGUARDANDO_ATENDIMENTO", aberto: "2026-11-20" }),
+    os("ch-30", "chamado", { visita: "2026-12-30" }),
+    os("ch-passou", "chamado", { visita: "2026-12-01", visitaPassou: true }),
+    os("vi-15", "visita", { visita: "2026-12-15" }),
+    os("vi-sem-dia", "visita"),
+    os("vi-exec", "visita", { status: "EM_ANDAMENTO", visita: "2026-12-08" }),
+    os("vi-passou", "visita", { visita: "2026-12-01", visitaPassou: true }),
+    os("ch-fim", "chamado", { status: "CONCLUIDA", visita: "2026-12-09" }),
+  ];
 
-  it("os chamados sempre; as visitas só nos próximos 7 dias, a em execução e a que ficou para trás; nada encerrado", () => {
-    const lista = [
-      os("ch-sem-dia", "chamado", { status: "AGUARDANDO_ATENDIMENTO" }),
-      os("ch-longe", "chamado", { visita: "2026-12-30" }),
-      os("vi-7", "visita", { visita: "2026-12-15" }),
-      os("vi-8", "visita", { visita: "2026-12-16" }),
-      os("vi-exec", "visita", { status: "EM_ANDAMENTO", visita: "2026-12-08" }),
-      os("vi-passou", "visita", { visita: "2026-12-01", visitaPassou: true }),
-      os("ch-fim", "chamado", { status: "CONCLUIDA" }),
-    ];
-    const ids = emAndamento(lista, hoje, true).map((o) => o.id);
-    expect(JANELA_VISITAS_DIAS).toBe(7);
-    expect(ids).toEqual(["vi-exec", "vi-passou", "vi-7", "ch-longe", "ch-sem-dia"]);
-    // quem só abre chamados não vê a programação
-    expect(emAndamento(lista, hoje, false).map((o) => o.id)).toEqual(["ch-longe", "ch-sem-dia"]);
+  it("chamados abertos: só chamado, na ordem de quando o técnico vem; o que espera há mais tempo antes", () => {
+    expect(chamadosAbertos(lista).map((o) => o.id)).toEqual(["ch-passou", "ch-30", "ch-antigo", "ch-sem-dia"]);
+  });
+
+  it("próxima visita: a que acontece agora; sem ela, a primeira marcada, de chamado ou preventiva; nunca a que passou nem a sem dia", () => {
+    expect(proximaVisita(lista)?.id).toBe("vi-exec");
+    expect(proximaVisita(lista.filter((o) => o.id !== "vi-exec"))?.id).toBe("vi-15");
+    expect(proximaVisita(lista.filter((o) => o.natureza === "chamado"))?.id).toBe("ch-30");
+    expect(proximaVisita(lista.filter((o) => /passou|sem-dia|fim/.test(o.id)))).toBeNull();
+    expect(visitasAReagendar(lista)).toBe(1);
   });
 
   it("no mesmo dia, a hora marcada vem antes da visita sem hora", () => {
-    const ids = emAndamento([
+    const proxima = proximaVisita([
       os("sem-hora", "visita", { visita: "2026-12-09" }),
       os("16h", "chamado", { visita: "2026-12-09", visitaHora: "16:00" }),
       os("9h", "chamado", { visita: "2026-12-09", visitaHora: "09:00" }),
-    ], hoje, true).map((o) => o.id);
-    expect(ids).toEqual(["9h", "16h", "sem-hora"]);
+    ]);
+    expect(proxima?.id).toBe("9h");
+    expect(proximaVisita([os("sem-hora", "visita", { visita: "2026-12-09" }), os("16h", "chamado", { visita: "2026-12-09", visitaHora: "16:00" })])?.id).toBe("16h");
   });
 
   it("quando o técnico vem, em palavras (hoje, amanhã, o dia; a hora só quando marcada)", () => {
@@ -215,12 +213,16 @@ describe("Varredura 23/12: o técnico a caminho no Início e nos Chamados", () =
   }) as unknown as OsLidaPortal;
   const ver = (o: Parameters<typeof lida>[0]) => osDoPortal(lida(o), new Set(), agora);
 
-  it("com o toque do dia, a visita que passou diz Técnico a caminho e vem no topo, mesmo longe da janela", () => {
+  it("com o toque do dia, a visita que passou diz Técnico a caminho e é a próxima visita", () => {
     const o = ver({ toque: "2026-12-23T14:30:00Z" });
     expect(o).toMatchObject({ aCaminho: true, visitaPassou: false, estado: { tom: "deslocamento", rotulo: "Técnico a caminho" } });
     expect(quandoOTecnicoVem(o, "2026-12-23").rotulo).toBe("Técnico a caminho");
     const atrasada = { ...ver({}), id: "o0" };
-    expect(emAndamento([atrasada, { ...o, visita: "2027-02-01" }], "2026-12-23", true).map((x) => x.id)).toEqual(["o1", "o0"]);
+    // A que ficou para trás é aviso, não "próxima visita"
+    const lista = [{ ...atrasada, id: "o2", visita: "2026-12-24", visitaPassou: false }, atrasada, { ...o, visita: "2027-02-01" }];
+    expect(proximaVisita(lista)?.id).toBe("o1");
+    expect(proximaVisita(lista.slice(0, 2))?.id).toBe("o2");
+    expect(visitasAReagendar(lista)).toBe(1);
   });
   it("o toque antigo, a atividade iniciada e a OS em execução ou encerrada não ficam a caminho", () => {
     expect(ver({ toque: "2026-12-22T14:30:00Z" }).estado.rotulo).toBe("A reagendar");
@@ -249,15 +251,6 @@ describe("PC-08: a descrição como o cliente escreveu", () => {
 describe("PMOC numa linha (painel, direção A, #607)", () => {
   const plano = (situacao: "VIGENTE" | "A_INICIAR" | "ENCERRADO", dataExpiracao: string, dataInicio = "2026-01-01") => ({ situacao, dataInicio, dataExpiracao });
   const eq = (estado: "EM_DIA" | "REAGENDADA" | "A_AGENDAR" | null, proxima: string | null = null) => ({ pmoc: estado ? { estado, proxima } : null });
-
-  it("com o laudo do ar vencido, a linha não diz 'Em dia' e leva aos Documentos", () => {
-    const p = { planos: [plano("VIGENTE", "2027-12-31")], equipamentos: [eq("EM_DIA", "2027-01-10")] };
-    expect(pmocNumaLinha(p)).toMatchObject({ principal: "Em dia" });
-    expect(pmocNumaLinha({ ...p, laudosVencidos: 1 })).toMatchObject({ tom: "atrasada", principal: "Laudo do ar vencido", destino: "documentos" });
-    expect(pmocNumaLinha({ ...p, laudosVencidos: 3 })).toMatchObject({ principal: "3 laudos do ar vencidos" });
-    // A preventiva pendente continua na frente: o laudo já está em "Precisa de você"
-    expect(pmocNumaLinha({ ...p, equipamentos: [eq("A_AGENDAR")], laudosVencidos: 1 })?.principal).not.toContain("Laudo");
-  });
 
   it("sem plano e sem equipamento no PMOC, o bloco não aparece", () => {
     expect(pmocNumaLinha({ planos: [], equipamentos: [eq(null), eq(null)] })).toBeNull();

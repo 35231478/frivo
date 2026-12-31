@@ -193,6 +193,33 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect($$("[data-aguardar-assinatura] button[role=switch]")).toHaveLength(1);
   });
 
+  it("Mandar antes como proposta leva o que já foi digitado no contrato", async () => {
+    await montar();
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    await digitar($("input[name=nome]"), "Manutenção com PMOC");
+    await escolher($<HTMLSelectElement>("[data-dia-geracao]"), "5");
+    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    expect($<HTMLInputElement>("[data-nome-orcamento]")!.value).toBe("Manutenção com PMOC");
+    await salvar();
+    expect(postOrcamento()).toMatchObject({ tipo: "PROPOSTA_CONTRATO", nome: "Manutenção com PMOC", valorMensal: "500", diaFaturamento: "5", vigenciaMeses: "12", frequenciaContrato: "MENSAL" });
+    // O início de hoje é só o padrão do formulário: a proposta aprovada depois começa no dia da conversão
+    expect(postOrcamento().dataInicioContrato).toBeNull();
+  });
+
+  it("proposta: o valor mensal igual ao total acompanha a revisão do preço; o combinado à mão não muda", async () => {
+    await montar({ contrato: null });
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    await clicar($("[data-usar-total-itens]"));
+    expect($("[data-usar-total-itens]")).toBeNull();
+    const preco = () => $$<HTMLInputElement>("input").find((i) => /^Valor unitário/.test(i.getAttribute("aria-label") ?? ""));
+    await digitar(preco(), "450,00");
+    expect($("[data-usar-total-itens]")).toBeNull();
+    await salvar();
+    expect(Number(postOrcamento().valorMensal)).toBe(450);
+  });
+
   it("quem não cria contratos: a Venda recorrente segue como proposta", async () => {
     await montar({ contrato: null });
     await tipo("RECORRENTE");

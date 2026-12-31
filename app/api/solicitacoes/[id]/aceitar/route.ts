@@ -10,6 +10,9 @@ import { prisma } from "@/lib/prisma";
 import { MSG_SOLICITACAO_TRATADA, SOLICITACAO_PENDENTE, ehOrigemSolicitacao } from "@/lib/solicitacoes";
 import { ErroTecnicos, MSG_SEM_EXECUTOR, avisarTecnicosDaNova, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo, tecnicosAoCriar } from "@/lib/atividade-tecnicos";
 import { instanteBR } from "@/lib/fuso";
+import { conflitosDosExecutores } from "@/lib/despacho/conflito-server";
+import { travarDiaDosExecutores } from "@/lib/despacho/mover-server";
+import { semRepetir, textosDosConflitos } from "@/lib/calendario/conflito-visivel-server";
 import { reclassificacao } from "@/lib/portal/chamado-urgencia";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 
@@ -31,12 +34,15 @@ const schema = z.object({
   duracaoMin: z.number().int().min(1).max(100_000).optional().nullable(),
   // Portal rodada 2 (D): o tipo de OS do atendimento (o aceite na gaveta já vem com o sugerido pelo tipo do problema)
   tipoOsId: z.string().max(40).optional().nullable(),
+  // As visitas no mesmo horário que a pessoa viu na tela (o encaixe é escolha dela); outra que apareceu depois barra o aceite
+  conflitosVistos: z.array(z.string().max(40)).max(200).optional(),
 });
 
 /**
  * Aceita a solicitação do cliente: a MESMA OS (mantém nº e chamado) passa para
  * AGENDADA na data/hora escolhida, com uma atividade agendada — só a partir daí
- * ela aparece no calendário.
+ * ela aparece no calendário. O horário é conferido e gravado com o dia de quem executa travado (VO-45): dois chamados
+ * aceitos ao mesmo tempo não ocupam a mesma hora do mesmo colaborador.
  */
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
@@ -91,8 +97,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     veiculoId = await resolverVeiculo(empresaId, lerVeiculo(corpo), tecnicos);
   } catch (e) { if (e instanceof ErroTecnicos) return erroNoCampo("execucao", e.message); throw e; }
 
+  const executores = [tecnicos.responsavel, ...tecnicos.outros].filter((x): x is string => !!x);
   // Troca de status condicional: se outra pessoa tratou no meio do caminho, não sobrescreve
-  const atualizado = await prisma.$transaction(async (tx) => {
+  const feito = await prisma.$transaction(async (tx) => {
+    await travarDiaDosExecutores(tx, executores, d.dataHora.slice(0, 10));
+    if (!(await tx.ordemServico.count({ where: { id, empresaId, ...SOLICITACAO_PENDENTE } }))) return { tratada: true as const };
+    const conflitos = await conflitosDosExecutores(tx, empresaId, { executores, quando, duracaoMin: d.duracaoMin ?? null });
+    if (conflitos.some((c) => !d.conflitosVistos?.includes(c.id))) return { conflitos };
     const r = await tx.ordemServico.updateMany({
       where: { id, empresaId, ...SOLICITACAO_PENDENTE },
       data: {
@@ -108,14 +119,13 @@ export async function POST(req: NextRequest, { params }: Params) {
         responsavelId: session.user!.id,
       },
     });
-    if (r.count === 0) return false;
+    if (r.count === 0) return { tratada: true as const };
     const atividade = await tx.atividadeOs.create({
       data: {
         empresaId, ordemServicoId: id, ...tecnicosAoCriar(tecnicos), veiculoId, dataAgendada: quando, duracaoMin: d.duracaoMin ?? null, status: "AGENDADA", tipoOsId,
         titulo: `Atendimento do chamado ${os.chamadoNumero ?? os.numero}`,
       },
     });
-    avisarTecnicosDaNova(atividade.id, tecnicos);
     // Contrato e prioridade ficaram definidos: fixa os limites do prazo de atendimento, contados
     // desde a hora em que o cliente abriu o chamado
     await fixarLimitesDaOs(tx, id);
@@ -124,15 +134,20 @@ export async function POST(req: NextRequest, { params }: Params) {
     await tx.osHistorico.create({
       data: {
         ordemServicoId: id, usuarioId: session.user!.id, acao: "Solicitação aceita",
-        detalhes: `AGUARDANDO_ATENDIMENTO → AGENDADA — atendimento em ${String(di).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${y} às ${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`,
+        detalhes: `AGUARDANDO_ATENDIMENTO → AGENDADA — atendimento em ${String(di).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${y} às ${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}${conflitos.length ? ", com conflito de horário confirmado" : ""}`,
       },
     });
     // Rodada 2 (C): quem aceita pode reclassificar a urgência do cliente — fica no histórico, com quem mudou
     const mudou = reclassificacao({ urgenciaCliente: os.urgenciaCliente, motivo: os.motivoUrgenciaCliente, prioridadeFinal: d.prioridade, rotuloPrioridade: (p) => LABELS_PRIORIDADE[p] ?? p });
     if (mudou) await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Urgência reclassificada", detalhes: mudou } });
-    return true;
+    return { atividadeId: atividade.id };
   });
-  if (!atualizado) return NextResponse.json({ erro: MSG_SOLICITACAO_TRATADA }, { status: 409 });
+  if (feito.tratada) return NextResponse.json({ erro: MSG_SOLICITACAO_TRATADA }, { status: 409 });
+  if (feito.conflitos) {
+    const textos = semRepetir(await textosDosConflitos(empresaId, feito.conflitos));
+    return NextResponse.json({ erro: `Conflito de horário: ${textos.join(", ")}.`, codigo: "CONFLITO", conflitos: textos, ids: feito.conflitos.map((c) => c.id) }, { status: 409 });
+  }
+  avisarTecnicosDaNova(feito.atividadeId, tecnicos);
 
   return NextResponse.json({ ok: true, id, numero: os.chamadoNumero ?? os.numero, data: `${y}-${String(mo).padStart(2, "0")}-${String(di).padStart(2, "0")}` });
 }

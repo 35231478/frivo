@@ -26,11 +26,9 @@ const QUEM_USA = (nome: string, de = "custo") => PASTAS.flatMap((d) => arquivos(
 
 describe("custo de referência = custo médio", () => {
   it("o último custo só fica na exportação, na estimativa de compra da obra e na comissão (sessão Financeiro)", () => {
-    expect(QUEM_USA("ultimosCustos")).toEqual([
-      "lib/comissoes/servidor.ts",
-      "lib/importacao/servidor.ts",
-      "lib/projetos/orcado-realizado-server.ts",
-    ]);
+    expect(QUEM_USA("ultimosCustos")).toEqual(["lib/importacao/servidor.ts"]);
+    // Na comissão e na obra, o produto que nunca foi comprado usa o custo médio, que traz o do Saldo inicial (31/12)
+    expect(QUEM_USA("ultimosCustosOuMedios")).toEqual(["lib/comissoes/servidor.ts", "lib/projetos/orcado-realizado-server.ts"]);
   });
 
   it("os pontos da decisão leem o custo médio", () => {

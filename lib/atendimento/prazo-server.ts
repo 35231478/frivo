@@ -60,6 +60,18 @@ export async function jornadaDaEmpresa(db: Db, empresaId: string): Promise<Jorna
 const mesmo = (a: Date | null, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
 
 /**
+ * Os dois limites que o contrato promete para a OS como ela está agora. Só leitura: a sugestão do chamado mostra este prazo,
+ * e o aceite grava o mesmo (fixarLimitesDaOs).
+ */
+export async function limitesPrometidos(db: Db, os: { empresaId: string; contratoId: string | null; origem: string | null; chamadoAbertoEm: Date | null; prioridade: string }): Promise<{ comparecerAte: Date | null; resolverAte: Date | null }> {
+  if (!temPrazoDeAtendimento(os)) return { comparecerAte: null, resolverAte: null };
+  const regra = regraDaPrioridade(await regrasDoContrato(db, os.contratoId!), os.prioridade);
+  // A jornada só importa quando a promessa conta "só em horário comercial"
+  const jornada = regra?.soHorarioComercial ? await jornadaDaEmpresa(db, os.empresaId) : undefined;
+  return limitesDoAtendimento(os.chamadoAbertoEm!, regra, jornada);
+}
+
+/**
  * FIXA na OS os dois limites, pelo contrato e pela prioridade que ela tem agora. Sem chamado de
  * cliente em contrato (ou sem promessa para a prioridade), a OS fica sem prazo de atendimento.
  * Devolve os limites que ficaram gravados.
@@ -69,15 +81,8 @@ export async function fixarLimitesDaOs(db: Db, osId: string): Promise<{ comparec
     where: { id: osId },
     select: { empresaId: true, contratoId: true, origem: true, chamadoAbertoEm: true, prioridade: true, atendimentoComparecerAte: true, atendimentoResolverAte: true },
   });
-  const vazio = { comparecerAte: null, resolverAte: null };
-  if (!os) return vazio;
-  let limites: { comparecerAte: Date | null; resolverAte: Date | null } = vazio;
-  if (temPrazoDeAtendimento(os)) {
-    const regra = regraDaPrioridade(await regrasDoContrato(db, os.contratoId!), os.prioridade);
-    // A jornada só importa quando a promessa conta "só em horário comercial"
-    const jornada = regra?.soHorarioComercial ? await jornadaDaEmpresa(db, os.empresaId) : undefined;
-    limites = limitesDoAtendimento(os.chamadoAbertoEm!, regra, jornada);
-  }
+  if (!os) return { comparecerAte: null, resolverAte: null };
+  const limites = await limitesPrometidos(db, os);
   if (!mesmo(limites.comparecerAte, os.atendimentoComparecerAte) || !mesmo(limites.resolverAte, os.atendimentoResolverAte)) {
     await db.ordemServico.update({ where: { id: osId }, data: { atendimentoComparecerAte: limites.comparecerAte, atendimentoResolverAte: limites.resolverAte } });
   }

@@ -5,7 +5,7 @@ import type { Requisito } from "@/lib/ia/base";
  * Frivo IA, Fases 5 e 6: o que cada ação pede de permissão (as mesmas da tela que grava). Quem prepara confere antes de
  * mostrar o cartão; o Confirmar (app/api/ia/acoes) confere de novo. `mostraValores`: o perfil técnico nunca recebe.
  */
-export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; mostraValores?: boolean }> = {
+export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; exigeUma?: Requisito[]; mostraValores?: boolean }> = {
   criar_os: { exige: [["ordens", "criar"]] },
   agendar_visita: { exige: [["ordens", "editar"]] },
   criar_cobranca: { exige: [["financeiro", "contasReceber"]], mostraValores: true },
@@ -49,4 +49,6 @@ export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; mostraValor
   anexar_pagar: { exige: [["financeiro", "fluxoCaixa"]], mostraValores: true },
   anexar_receber: { exige: [["financeiro", "contasReceber"]], mostraValores: true },
   enviar_contador: { exige: [["financeiro", "visualizar"], ["configuracoes", "gerenciar"]], mostraValores: true },
+  // Concluir pede uma das duas, como na tela; cada outro passo tem a permissão dele, conferida no cartão, no Confirmar e na rota
+  fechar_os: { exige: [["ordens", "visualizar"]], exigeUma: [["ordens", "editar"], ["ordens", "concluir"]], mostraValores: true },
 };

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { falha, ok, type ContextoItem, type ResultadoItem } from "@/lib/acoes-massa/regras";
 import { MSG_QR_CANCELADO } from "@/lib/qrcode-server";
 import { nomeEquipamentoQr } from "@/lib/qrcode-rotulos";
+import { fecharAvisoDeQrInativo } from "@/lib/equipamento/etiqueta-inativo-server";
 
 /**
  * Regras da etiqueta QR POR REGISTRO — as MESMAS para a ação em massa (/api/acoes-massa, entidade "qrcodes") e para
@@ -23,7 +24,7 @@ export const MSG_MOTIVO_OBRIGATORIO = "Informe o motivo.";
 const motivoDe = (ctx: ContextoItem) => (ctx.motivo ?? "").trim().slice(0, 500);
 
 export async function inativarQrcode(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
-  const q = await prisma.qrcode.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true, canceladoEm: true } });
+  const q = await prisma.qrcode.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true, canceladoEm: true, equipamentoId: true } });
   if (!q) return NAO_ENCONTRADO;
   if (q.canceladoEm) return ok("Já estava cancelada (nada muda)");
   if (!q.ativo) return ok("Já estava inativa");
@@ -33,7 +34,9 @@ export async function inativarQrcode(id: string, ctx: ContextoItem): Promise<Res
     where: { id, empresaId: ctx.empresaId, ativo: true, canceladoEm: null },
     data: { ativo: false, inativadoEm: new Date(), inativadoPorId: ctx.usuarioId, inativadoPorNome: ctx.usuarioNome, inativacaoMotivo: motivo },
   });
-  return count ? ok() : ok("Já estava inativa");
+  if (!count) return ok("Já estava inativa");
+  await fecharAvisoDeQrInativo(ctx.empresaId, q.equipamentoId, ctx.usuarioId);
+  return ok();
 }
 
 export async function reativarQrcode(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
@@ -67,6 +70,7 @@ export async function cancelarQrcode(id: string, ctx: ContextoItem): Promise<Res
     },
   });
   if (!count) return ok("Já estava cancelada");
+  await fecharAvisoDeQrInativo(ctx.empresaId, q.equipamentoId, ctx.usuarioId);
   return ok(nomeEquip ? `${nomeEquip} ficou sem etiqueta` : undefined);
 }
 
@@ -96,5 +100,7 @@ export async function vincularQrcode(id: string, equipamentoId: string | null, c
     data: { equipamentoId },
   });
   if (soAvulsa && !count) return falha("invalido", MSG_QR_JA_VINCULADO);
+  // 31/12: a etiqueta saiu do cadastro inativo: o aviso do técnico perdeu o motivo
+  if (q.equipamentoId !== equipamentoId) await fecharAvisoDeQrInativo(ctx.empresaId, q.equipamentoId, ctx.usuarioId);
   return ok();
 }

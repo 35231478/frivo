@@ -15,6 +15,8 @@ type Dados = {
   boasVindas: string;
   cor: string;
   equipamento: { nome: string; tipo: string; marca: string; modelo: string | null; numeroSerie: string | null } | null;
+  /** O cadastro deste equipamento está inativo: os dados podem não ser os atuais */
+  inativo?: boolean;
   localizacao: { unidade: string | null; local: string | null } | null;
   historico: { id: string; numero: string; data: string; tipo: string; tecnico: string | null; status: { label: string; cor: string } }[];
   historicoOculto: boolean;
@@ -52,6 +54,12 @@ export function QrPublicoClient({ dados }: { dados: Dados }) {
       </header>
 
       <main className="max-w-md mx-auto px-4 mt-5 pb-10 space-y-4">
+        {dados.inativo && (
+          <p role="status" className="rounded-card border border-atencao/30 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto" data-qr-inativo>
+            <span className="font-semibold">Cadastro inativo.</span> Os dados podem estar desatualizados.
+          </p>
+        )}
+
         {/* Dados do equipamento */}
         {dados.equipamento && (
           <section className="bg-white rounded-card border border-surface-border shadow-sm p-5">

@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, ExternalLink, FileSpreadsheet, Headset, Inbox, MessageCircle, QrCode } from "lucide-react";
+import { ArrowLeft, CalendarDays, ExternalLink, FileSpreadsheet, Headset, Inbox, MessageCircle, QrCode } from "lucide-react";
 import { cn, formatarData, formatarDataHora, LABELS_PRIORIDADE } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
@@ -19,6 +19,8 @@ import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { OsInativarBotao } from "@/components/os/os-inativar";
 import { AceitarNaGaveta } from "@/components/calendario/aceitar-na-gaveta";
+import { SugestaoDoChamado } from "@/components/solicitacoes/sugestao-do-chamado";
+import type { OpcaoDoChamado } from "@/lib/despacho/sugestao-do-chamado";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import {
   PARAMS_FILTROS_SOLICITACOES, ROTULO_SITUACAO_SOLICITACAO, SITUACOES_SOLICITACAO, lerSituacaoSolicitacao,
@@ -28,7 +30,7 @@ import { etiquetaDeCadastro } from "@/lib/listagem/etiqueta-filtro";
 import { soAtivos } from "@/lib/listagem/ativo-ou-escolhido";
 
 const ROTA = "/solicitacoes";
-const AJUDA = "Os pedidos dos clientes pelo portal, pelo QR Code e pelo WhatsApp. Aceitar agenda a OS; recusar cancela, com o motivo.";
+const AJUDA = "Os pedidos dos clientes pelo portal, pelo QR Code e pelo WhatsApp. Aceitar e agendar marca a OS; recusar cancela, com o motivo.";
 const TOM: Record<SituacaoSolicitacao, "atencao" | "ok" | "atrasado"> = { PENDENTE: "atencao", ACEITA: "ok", RECUSADA: "atrasado" };
 const ABAS = [...SITUACOES_SOLICITACAO, "todas"] as const;
 const ROTULO_ABA: Record<(typeof ABAS)[number], string> = { PENDENTE: "Pendentes", ACEITA: "Aceitas", RECUSADA: "Recusadas", todas: "Todas" };
@@ -58,8 +60,8 @@ function Cartao({ s, aberta, onAbrir }: { s: SolicitacaoDaLista; aberta: boolean
 }
 
 /** A solicitação aberta: o pedido do cliente e o que fazer com ele */
-function Detalhe({ s, veConversas, onAceitar, onRecusada, onVoltar }: {
-  s: SolicitacaoDaLista; veConversas: boolean; onAceitar: () => void; onRecusada: () => void; onVoltar: () => void;
+function Detalhe({ s, veConversas, onAceitar, onTratada, onVoltar }: {
+  s: SolicitacaoDaLista; veConversas: boolean; onAceitar: (opcao: OpcaoDoChamado | null) => void; onTratada: () => void; onVoltar: () => void;
 }) {
   const { pode } = usePermissoes();
   const linha = (rotulo: string, valor: ReactNode) => valor ? (
@@ -69,6 +71,7 @@ function Detalhe({ s, veConversas, onAceitar, onRecusada, onVoltar }: {
   ) : null;
   const Icone = ICONE_CANAL[s.canal] ?? Headset;
   const pendente = s.situacao === "PENDENTE";
+  const aceita = pendente && pode("ordens", "editar");
   return (
     <article className="flex flex-col min-h-0 h-full" data-solicitacao-aberta={s.id}>
       <header className="p-4 border-b border-surface-border space-y-3">
@@ -81,13 +84,14 @@ function Detalhe({ s, veConversas, onAceitar, onRecusada, onVoltar }: {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {pendente && pode("ordens", "editar") && <Button onClick={onAceitar} data-aceitar-solicitacao={s.id}><Check className="w-4 h-4" aria-hidden /> Aceitar</Button>}
-            {pendente && <OsInativarBotao osId={s.id} numero={s.numero} status="AGUARDANDO_ATENDIMENTO" modo="recusar" onAlterado={onRecusada} />}
+            {aceita && <Button variant="secondary" onClick={() => onAceitar(null)} data-aceitar-solicitacao={s.id}><CalendarDays className="w-4 h-4" aria-hidden /> Escolher horário</Button>}
+            {pendente && <OsInativarBotao osId={s.id} numero={s.numero} status="AGUARDANDO_ATENDIMENTO" modo="recusar" onAlterado={onTratada} />}
             <Link href={`/ordens/${s.id}`} prefetch={false} className="btn-secondary" data-abrir-os><ExternalLink className="w-4 h-4" aria-hidden /> Abrir a OS</Link>
           </div>
         </div>
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+        {aceita && <SugestaoDoChamado key={s.id} id={s.id} onEscolher={onAceitar} onAceita={onTratada} onTratada={onTratada} />}
         {s.recusa && (
           <p className="rounded-lg border border-surface-border bg-surface-alt/60 px-3 py-2 text-sm text-ink break-words" data-recusa>
             Recusada por {s.recusa.por} em {formatarDataHora(s.recusa.em)}. {s.recusa.motivo ? `Motivo: ${s.recusa.motivo}` : "Sem motivo informado."}
@@ -129,8 +133,9 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
   // Abrir é na hora (os dados já vieram com a lista); o endereço acompanha, para o link e o recarregar
   const [abertaId, setAbertaId] = useState(naUrl);
   useEffect(() => { setAbertaId(naUrl); }, [naUrl]);
-  // ?aceitar=1 (a conversa do WhatsApp, 24/12): chega com o aceite aberto
+  // ?aceitar=1 (endereço antigo da conversa do WhatsApp, 24/12): chega com o aceite aberto
   const [aceitando, setAceitando] = useState(() => get("aceitar") === "1");
+  const [opcao, setOpcao] = useState<OpcaoDoChamado | null>(null);
   const aberta = linhas.find((s) => s.id === abertaId) ?? (doLink?.id === abertaId ? doLink : null);
 
   function setParams(updates: Record<string, string | null>) {
@@ -143,7 +148,7 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
     const q = novo.toString();
     startTransition(() => router.replace(q ? `${ROTA}?${q}` : ROTA, { scroll: false }));
   }
-  function abrir(id: string | null) { setAceitando(false); setAbertaId(id ?? ""); setParams({ id }); }
+  function abrir(id: string | null) { setAceitando(false); setOpcao(null); setAbertaId(id ?? ""); setParams({ id }); }
   /** Aceita ou recusada: sai das pendentes e a lista é lida de novo */
   function tratada() { abrir(null); router.refresh(); }
 
@@ -198,8 +203,8 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
         </section>
         <section aria-label="Solicitação aberta" className={cn("min-w-0 min-h-0 flex flex-col", !aberta && "max-lg:hidden")}>
           {!aberta ? <div className="m-auto"><PrimeiraVez icone={Inbox} frase="Nenhuma solicitação selecionada" texto="Os detalhes da solicitação escolhida na lista aparecem aqui." data-nenhuma-selecionada /></div>
-            : aceitando && aberta.situacao === "PENDENTE" && pode("ordens", "editar") ? <AceitarNaGaveta id={aberta.id} tiposOs={soAtivos(opcoes.tiposOs).map((t) => ({ id: t.value, nome: t.label }))} onVoltar={() => setAceitando(false)} onAceito={tratada} />
-              : <Detalhe s={aberta} veConversas={veConversas} onAceitar={() => setAceitando(true)} onRecusada={tratada} onVoltar={() => abrir(null)} />}
+            : aceitando && aberta.situacao === "PENDENTE" && pode("ordens", "editar") ? <AceitarNaGaveta id={aberta.id} inicial={opcao} tiposOs={soAtivos(opcoes.tiposOs).map((t) => ({ id: t.value, nome: t.label }))} onVoltar={() => setAceitando(false)} onAceito={tratada} />
+              : <Detalhe s={aberta} veConversas={veConversas} onAceitar={(o) => { setOpcao(o); setAceitando(true); }} onTratada={tratada} onVoltar={() => abrir(null)} />}
         </section>
       </div>
     </div>
