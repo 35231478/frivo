@@ -87,8 +87,11 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
     empresaId: "e1", clienteId: "c1", criadoPorId: "uGestor", numero: `OS-C${String(++seq).padStart(3, "0")}`, chamadoNumero: `CH-${seq}`, descricao: "Split da recepção pingando",
     status: "AGUARDANDO_ATENDIMENTO", origem: "PORTAL_CLIENTE", chamadoAbertoEm: abertoEm, ...dados,
   } });
+  // Cada aceite na sua hora: o colaborador não fica com duas visitas no mesmo horário
+  let aceites = 0;
+  const horaLivre = (dia: string, primeira: number) => `${dia}T${String(primeira + aceites++ % (24 - primeira)).padStart(2, "0")}:00`;
   const aceitar = (id: string, corpo: Record<string, unknown> = {}) => chamar("solicitacoes/[id]/aceitar", "POST", { id }, {
-    dataHora: "2026-11-25T09:00", descricao: "Split da recepção pingando água", tecnicoIds: ["t1"], responsavelId: "t1", ...corpo,
+    dataHora: horaLivre("2026-11-26", 6), descricao: "Split da recepção pingando água", tecnicoIds: ["t1"], responsavelId: "t1", ...corpo,
   });
   const novaOs = (corpo: Record<string, unknown> = {}) => chamar("ordens", "POST", {}, {
     clienteId: "c1", descricao: "Atendimento de chamado por telefone", execucao: { tipoOsId: "tp1", dataAgendada: "2026-11-25T12:00:00.000Z", tecnicoIds: ["t1"], responsavelId: "t1" }, ...corpo,
@@ -483,7 +486,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
       const ct = await contrato(todas(4, 24));
       const os = await chamado(br("2026-11-18", "10:00"));
       // N4: OS de dia futuro não aceita "Cheguei"/"A caminho" pelo app — a visita fica no dia dos toques (18/11)
-      expect((await aceitar(os.id, { contratoId: ct, prioridade: "URGENTE", dataHora: "2026-11-18T11:00" })).status).toBe(200);
+      expect((await aceitar(os.id, { contratoId: ct, prioridade: "URGENTE", dataHora: horaLivre("2026-11-18", 8) })).status).toBe(200);
       const atividade = await prisma.atividadeOs.findFirst({ where: { ordemServicoId: os.id } });
       return { id: os.id as string, a: atividade.id as string };
     }

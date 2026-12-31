@@ -36,8 +36,10 @@ async function chamar(carregar: () => Promise<any>, metodo: string, params: Reco
 }
 const abrirChamado = (corpo: Record<string, unknown>) => chamar(() => import("@/app/api/portal/chamados/route"), "POST", null, { descricao: "Split da recepção pingando água", ...corpo });
 const aceite = (id: string) => chamar(() => import("@/app/api/solicitacoes/[id]/aceite/route"), "GET", { id });
+/** Cada aceite na sua hora: o colaborador não fica com duas visitas no mesmo horário */
+let aceites = 0;
 const aceitar = (id: string, corpo: Record<string, unknown>) => chamar(() => import("@/app/api/solicitacoes/[id]/aceitar/route"), "POST", { id }, {
-  dataHora: "2027-05-10T09:00", descricao: "Atender o chamado do cliente", tecnicoIds: ["t1"], responsavelId: "t1", ...corpo,
+  dataHora: `2027-05-10T${String(8 + aceites++).padStart(2, "0")}:00`, descricao: "Atender o chamado do cliente", tecnicoIds: ["t1"], responsavelId: "t1", ...corpo,
 });
 const atendimento = (qs: string) => chamar(() => import("@/app/api/contratos/atendimento/route"), "GET", null, undefined, `http://localhost/api/contratos/atendimento?${qs}`);
 

@@ -137,7 +137,12 @@ async function main() {
       }],
       ["o escritório aceita e agenda para o técnico", async (c) => {
         conferir(rafael, "o técnico Rafael não está na lista de técnicos", "Média");
-        const j = exigir(await chamar(admin, "POST", `/api/solicitacoes/${c.osId}/aceitar`, { dataHora: `${hoje}T10:00`, descricao: `${marca}: visita para o ar que não gela`, tecnicoId: rafael.id }), [200, 201], "aceitar a solicitação");
+        const corpo = { dataHora: `${hoje}T10:00`, descricao: `${marca}: visita para o ar que não gela`, tecnicoId: rafael.id };
+        const aceitar = (x = {}) => chamar(admin, "POST", `/api/solicitacoes/${c.osId}/aceitar`, { ...corpo, ...x });
+        // Rafael já ocupado às 10:00: o encaixe, como na tela, com o choque à vista
+        let r = await aceitar();
+        if (r.json?.codigo === "CONFLITO") r = await aceitar({ conflitosVistos: r.json.ids });
+        const j = exigir(r, [200, 201], "aceitar a solicitação");
         const os = exigir(await chamar(admin, "GET", `/api/ordens/${c.osId}`), 200, "GET da OS");
         c.numero = os.numero; c.atividadeId = os.atividades?.[0]?.id;
         conferir(c.atividadeId, "a OS aceita não tem atividade");
