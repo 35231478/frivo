@@ -2,25 +2,37 @@
  * PMOC B-1 — QUEM EXECUTA as OS do cronograma (regras puras; o servidor está em lib/pmoc-executor-server).
  *
  * O plano tem um técnico OU uma equipe padrão (opcional). O item do cronograma pode trocar por outro técnico ou
- * outra equipe. Sem nada nos dois, a OS nasce sem técnico, como sempre foi.
+ * outra equipe. Com os dois em branco, vale a Equipe da preventiva do contrato ligado ao plano (30/12), lida na hora: o
+ * valor não é copiado para o plano. Sem nada nos três, a OS nasce sem técnico, como sempre foi.
  */
 
 export interface Executor { tecnicoId: string | null; equipeId: string | null }
-export type OrigemExecutor = "ITEM" | "PLANO";
+export type OrigemExecutor = "ITEM" | "PLANO" | "CONTRATO";
+
+/** A Equipe da preventiva do contrato: uma equipe OU um colaborador */
+export interface EquipeDoContrato { tecnicoPreventivaId?: string | null; equipePreventivaId?: string | null }
+
+/** O tipo de OS com "Usar a equipe do contrato" desligado não herda. Vazio = ligado: o tipo está num cronograma */
+export const contratoNoTipo = <C extends EquipeDoContrato>(contrato: C | null | undefined, tipo: { usarEquipeContrato?: boolean | null } | null | undefined): C | null =>
+  (tipo?.usarEquipeContrato === false ? null : contrato ?? null);
 
 /** Um OU outro: os dois juntos é dado inválido (a tela e as rotas não deixam) */
 export function executorValido(e: Partial<Executor>): boolean {
   return !(e.tecnicoId && e.equipeId);
 }
 
-/** O executor do item: o dele, se tiver; senão, o padrão do plano; senão, ninguém */
+/** O executor do item: o dele, se tiver; senão, o padrão do plano; senão, a equipe do contrato; senão, ninguém */
 export function executorDoItem(
   item: Partial<Executor>,
   plano: { tecnicoPadraoId?: string | null; equipePadraoId?: string | null },
+  contrato?: EquipeDoContrato | null,
 ): (Executor & { origem: OrigemExecutor }) | null {
   if (item.tecnicoId || item.equipeId) return { tecnicoId: item.tecnicoId ?? null, equipeId: item.tecnicoId ? null : item.equipeId ?? null, origem: "ITEM" };
   if (plano.tecnicoPadraoId || plano.equipePadraoId) {
     return { tecnicoId: plano.tecnicoPadraoId ?? null, equipeId: plano.tecnicoPadraoId ? null : plano.equipePadraoId ?? null, origem: "PLANO" };
+  }
+  if (contrato?.tecnicoPreventivaId || contrato?.equipePreventivaId) {
+    return { tecnicoId: contrato.tecnicoPreventivaId ?? null, equipeId: contrato.tecnicoPreventivaId ? null : contrato.equipePreventivaId ?? null, origem: "CONTRATO" };
   }
   return null;
 }

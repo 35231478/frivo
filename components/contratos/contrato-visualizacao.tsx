@@ -5,10 +5,11 @@ import { vencimentoParaEditar } from "@/lib/contratos/vencimentos-tela";
 import type { ReactNode } from "react";
 import { Landmark,
   BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ClipboardList, FileSignature, FileText, HardHat,
-  MapPin, Paperclip, Receipt, Scale, StickyNote, Thermometer, Timer, TrendingUp,
+  MapPin, Paperclip, Receipt, Scale, StickyNote, Thermometer, Timer, TrendingUp, Users,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
 import { numeroENome } from "@/lib/contratos/contrato-do-chamado";
+import { DICA_EQUIPE_PREVENTIVA, ROTULO_EQUIPE_PREVENTIVA, nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 import { DICA_PRAZO_DAQUI_EM_DIANTE } from "@/components/contratos/prazos-atendimento";
 import { AbrirArt } from "@/components/arts/abrir-art";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -74,6 +75,8 @@ export interface ContratoParaVer {
   /** O orçamento de origem: o comum (Gerar contrato) ou a proposta de contrato (Converter em contrato) */
   origemOrcamento: { id: string; codigo: string; tipo: string } | null;
   descricaoServicos: string | null; replicarDescricaoOs?: boolean; nome?: string | null; observacoes: string | null;
+  /** Equipe da preventiva: uma equipe OU um colaborador */
+  equipePreventiva?: { nome: string } | null; tecnicoPreventiva?: { nome: string } | null;
   diaFaturamento: number | null; tipoVencimento: string | null; diasAposVencimento: number | null; diaFixoMes: number | null;
   ajusteFinsDeSemana: string | null; nfseReferencia: string; servico: { id: string; nome: string; codigo: string | null } | null;
   faturamentoAdicionais: string; materiaisCampo: string | null;
@@ -405,6 +408,7 @@ function ReajusteEMulta({ contrato: c, podeEditar }: ContratoVisualizacaoProps) 
 }
 
 function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercial }: ContratoVisualizacaoProps) {
+  const equipe = nomeDaEquipePreventiva(c);
   return (
     <>
       <FormSection title="Escopo dos serviços" icon={<ClipboardList className="w-3.5 h-3.5" />}>
@@ -412,6 +416,9 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
           ? <p className="text-sm text-ink whitespace-pre-wrap break-words" data-escopo-contrato>{c.descricaoServicos}</p>
           : <p className="text-sm text-ink-muted">Sem descrição dos serviços.</p>}
         {c.replicarDescricaoOs && <p className="text-xs text-ink-muted" data-replica-descricao>Vai junto na descrição das OS do plano.</p>}
+      </FormSection>
+      <FormSection title={ROTULO_EQUIPE_PREVENTIVA} icon={<Users className="w-3.5 h-3.5" />} dica={DICA_EQUIPE_PREVENTIVA}>
+        <p className={cn("text-sm", equipe ? "text-ink" : "text-ink-muted")} data-equipe-preventiva>{equipe ?? "Sem equipe"}</p>
       </FormSection>
       <FormSection title="Prazo de atendimento" icon={<Timer className="w-3.5 h-3.5" />} dica={DICA_PRAZO_DAQUI_EM_DIANTE}>
         <PrazosDoContrato regras={c.prazosAtendimento} horarioComercial={horarioComercial} />

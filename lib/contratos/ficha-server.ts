@@ -26,6 +26,9 @@ export const INCLUIR_CONTRATO = {
   recorrenciasLocais: true,
   prazosAtendimento: { select: CAMPOS_REGRA_ATENDIMENTO },
   vendedor: { select: { id: true, nome: true } },
+  // Equipe da preventiva: uma equipe OU um colaborador
+  equipePreventiva: { select: { id: true, nome: true, status: true } },
+  tecnicoPreventiva: { select: { id: true, nome: true, ativo: true } },
   // Contrato público: quem fiscaliza e quem cuida do contrato no órgão
   fiscal: { select: SELECT_CONTATO_ORGAO },
   gestor: { select: SELECT_CONTATO_ORGAO },

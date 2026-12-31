@@ -158,6 +158,7 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Tipos de OS | Exige equipamento para concluir | `exigeEquipamento` | ligado | — | Recusa concluir a OS sem equipamento, no computador e no app | sim | app-acompanhante-orcamento-pg |
 | Tipos de OS | Prazo padrão (dias) | `prazoExecucaoDias` | vazio | 0 a 365 | Prazo da OS nova, venha da tela, do PMOC, do orçamento, da pendência, da obra ou da agenda | sim (nova OS) | nova-os-ajustes, pmoc-cronograma-pg, config-regras-os-age-pg |
 | Tipos de OS | Ao concluir, pedir orçamento | `pedirOrcamento` | desligado | — | lib/orcamentos/pendencia.ts; pendencia-server.ts | não | r5-pendencia-pg, leva-campo-t4-orcamento-pg |
+| Tipos de OS | Usar a equipe do contrato | `usarEquipeContrato` | pelo uso em cronograma | — | lib/contratos/equipe-preventiva-server.ts; lib/pmoc-executor.ts | sim | contrato-equipe-preventiva |
 | Tipos de OS (App) | Abas do equipamento no app | `etapasEquipamento` | — | — | components/tecnico/equipamento.tsx; lib/os/perfil-tipo-os.ts | sim | app-a1-camera-antes-depois, app-a1-camera-antes-depois-ui |
 | Tipos de OS (App) | Aba Materiais no app | `abaMateriais` | — | — | lib/tecnico/abas-os.ts; equipamento.tsx | sim | app-a17-materiais-concluir |
 | Tipos de OS (App) | Usar o checklist geral | `checklistGeral` | — | — | lib/checklist/modelos-server.ts | sim | app-a1-camera-antes-depois-ui |

@@ -1277,6 +1277,12 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "pedirOrcamento", label: "Ao concluir, pedir orçamento", tipo: "booleano",
         ajuda: "Sim: concluir a OS avisa quem faz orçamento, no sino, nas Pendências e por e-mail. Não: conclui sem aviso, e o técnico ainda pode marcar “Precisa de orçamento” no app.",
       },
+      {
+        // Equipe da preventiva do contrato (30/12). Vazio = ligado nos tipos usados em cronograma, desligado nos outros
+        key: "usarEquipeContrato", label: "Usar a equipe do contrato", tipo: "select",
+        opcoes: [{ value: "", label: "Padrão" }, { value: "true", label: "Usar" }, { value: "false", label: "Não usar" }],
+        ajuda: "Usar: a OS com contrato já vem com a Equipe da preventiva dele e o veículo dela, e pode ser trocada. Não usar: a equipe fica livre (corretiva). Padrão: usa nos tipos que estão em cronograma de PMOC.",
+      },
       // Leva de campo 05/12 (T2, item 13): o que o app do técnico mostra neste tipo (lib/os/perfil-tipo-os.ts). O grupo
       // tem seção própria (components/cadastros/telas/tipos-os.tsx): no tipo novo, sugere pelo nome
       {
@@ -1347,11 +1353,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       orcamentoPelaSituacao: booleanoPadraoVerdadeiro,
       // Menos toques (22/12): vazio = null (o padrão: exige equipamento e usa o checklist geral); "true"/"false" = a escolha da empresa
       avisarNaoAtendidos: z.preprocess((v) => (vazio(v) ? null : v === "true" ? true : v === "false" ? false : v), z.boolean({ invalid_type_error: "Avisar equipamentos não atendidos: opção inválida." }).nullable()),
+      // Equipe da preventiva (30/12): vazio = null (o padrão, pelo uso em cronograma); "true"/"false" = a escolha da empresa
+      usarEquipeContrato: z.preprocess((v) => (vazio(v) ? null : v === "true" ? true : v === "false" ? false : v), z.boolean({ invalid_type_error: "Usar a equipe do contrato: opção inválida." }).nullable()),
       // Item 16 (2ª rodada do app): fotos mínimas de antes e de depois por equipamento (0 a 10; vazio = o padrão de
       // fábrica, 1)
       fotosAntesMinimo: fotosMinimoSchema, fotosDepoisMinimo: fotosMinimoSchema,
     }, {
-      descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null, avisarNaoAtendidos: null,
+      descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null, avisarNaoAtendidos: null, usarEquipeContrato: null,
       fotosAntesMinimo: FOTOS_MINIMAS_PADRAO.antes, fotosDepoisMinimo: FOTOS_MINIMAS_PADRAO.depois,
     }),
   },

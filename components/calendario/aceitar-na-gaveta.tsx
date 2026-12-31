@@ -13,6 +13,7 @@ import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { isoParaBr } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
 import { CamposAgendamento } from "@/components/os/campos-agendamento";
+import { LinhaDoContrato, useEquipeDoContrato } from "@/components/os/equipe-do-contrato";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, msgSemExecutor, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { AvisoConflito } from "@/components/os/nova/aviso-conflito";
 import { lerDuracao } from "@/lib/os/nova-os";
@@ -92,6 +93,9 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
       .catch(() => { if (vivo) setFalhaCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [id, tentativa]);
+
+  // Como na Nova OS (30/12): a Equipe da preventiva do contrato já vem nos tipos de OS que a usam
+  const doContrato = useEquipeDoContrato({ contratoId, tipoOsId, opcoes, valor: execucao, aplicar: (v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); } });
 
   // Como na Nova OS (24/12): o dia já vem hoje, na hora padrão da empresa; se ela passou, a próxima meia hora
   useEffect(() => {
@@ -192,6 +196,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
         <FormField label="Quem executa" name="execucao" required>
           <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor}
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} />
+          <LinhaDoContrato texto={doContrato} />
         </FormField>
         <AvisoConflito quando={quandoISO} tecnicoIds={execucao.tecnicoIds} duracaoMin={duracaoMin} />
 

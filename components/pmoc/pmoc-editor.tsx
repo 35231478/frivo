@@ -36,6 +36,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { SelectCadastroRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE, type OpcaoRt } from "@/components/cadastro-rapido/definicoes";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { nomeDaEquipePreventiva, textoDoContrato, type ComEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 import { CaixaOsFuturas, textoLevarExecutor, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -84,7 +85,7 @@ export interface PmocDados {
   /** PMOC B-1: quem executa as OS do cronograma (técnico OU equipe) e o contrato ligado (todos opcionais) */
   tecnicoPadraoId?: string | null; equipePadraoId?: string | null; contratoId?: string | null;
   tecnicoPadrao?: { id: string; nome: string } | null; equipePadrao?: { id: string; nome: string } | null;
-  contrato?: { id: string; numero: string; status?: string } | null;
+  contrato?: ({ id: string; numero: string; status?: string } & ComEquipePreventiva) | null;
 }
 
 type Aba = "acompanhamento" | "identificacao" | "equipamentos" | "ambientes" | "cronograma" | "ocorrencias" | "historico";
@@ -240,11 +241,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     }).catch(() => {});
   }, []);
   // PMOC B-1: os contratos do cliente (o vínculo é opcional) e quem pode executar as OS
-  const [contratos, setContratos] = useState<{ id: string; numero: string; status: string }[]>(inicial?.contrato ? [{ ...inicial.contrato, status: "" }] : []);
+  const [contratos, setContratos] = useState<{ id: string; numero: string; status: string; equipe?: string | null }[]>(inicial?.contrato ? [{ id: inicial.contrato.id, numero: inicial.contrato.numero, status: "", equipe: nomeDaEquipePreventiva(inicial.contrato) }] : []);
   useEffect(() => {
     if (!form.clienteId || !temContratos) { setContratos([]); return; }
     fetch(`/api/contratos?clienteId=${form.clienteId}`).then((r) => (r.ok ? r.json() : [])).then((l) => {
-      if (Array.isArray(l)) setContratos(l.map((c: { id: string; numero: string; status: string }) => ({ id: c.id, numero: c.numero, status: c.status })));
+      if (Array.isArray(l)) setContratos(l.map((c: { id: string; numero: string; status: string; equipe?: string | null }) => ({ id: c.id, numero: c.numero, status: c.status, equipe: c.equipe ?? null })));
     }).catch(() => {});
   }, [form.clienteId, temContratos]);
   // Item 2 (PMOC 12/2026): o plano ligado a um contrato herda o RT e a ART dele (editáveis) — no plano novo que vem do
@@ -274,6 +275,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     if (novo && daObra?.contratoId) void herdarDoContrato(daObra.contratoId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Em branco, o plano mostra a Equipe da preventiva do contrato, sem copiar o valor (lib/pmoc-executor)
+  const equipeDoContrato = contratos.find((c) => c.id === form.contratoId)?.equipe;
   const opcoesExecutor = useOpcoesExecutor(null, !somenteLeitura);
   const executorAtual = inicial?.tecnicoPadrao ? { valor: `t:${inicial.tecnicoPadrao.id}`, nome: inicial.tecnicoPadrao.nome }
     : inicial?.equipePadrao ? { valor: `e:${inicial.equipePadrao.id}`, nome: rotuloEquipe(inicial.equipePadrao.nome) } : null;
@@ -708,7 +711,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
                 dica="As OS do cronograma são criadas com este técnico ou equipe. Cada item pode ter outro. Ao trocar, a tela pergunta se as OS futuras mudam.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
-                  opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
+                  opcoes={opcoesExecutor} vazio={equipeDoContrato ? textoDoContrato(equipeDoContrato) : "Ninguém (atribuir na OS)"} disabled={somenteLeitura} atual={executorAtual} />
                 <CaixaOsFuturas id="executor-plano" n={nFuturasExecutor} marcado={levarExecutor} onChange={setLevarExecutor} texto={textoLevarExecutor}
                   detalhe="Só as que estão com o executor anterior ou sem ninguém." />
               </FormField>
