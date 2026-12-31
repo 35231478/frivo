@@ -9,8 +9,9 @@
  *    cancelar pedido, enviar ao fornecedor, desvincular nota, novo pedido avulso) e o servidor
  *    recusa de novo (401/403) em cada rota;
  *  - gravação confirma por toast (importar, rascunho, lançar, desvincular, enviar);
- *  - o vínculo nota↔estoque↔conta a pagar não tem porta de saída: nenhuma rota apaga nota lançada,
- *    movimento de estoque ou conta a pagar gerada — corrigir é estorno/ajuste, como na leva 7A;
+ *  - o vínculo nota↔estoque↔conta a pagar só se desfaz por estorno: nenhuma rota apaga nota lançada,
+ *    movimento de estoque ou conta a pagar gerada. O Excluir da compra que é só a nota (decisão do Edione,
+ *    30/12, linha 633) estorna a entrada, cancela as contas em aberto e deixa a nota por lançar;
  *  - a sugestão do pedido avulso usa as regras puras (nada de SQL solto na tela) e só aparece onde
  *    faz sentido.
  */
@@ -229,16 +230,22 @@ describe("toda gravação confirma por toast", () => {
   });
 });
 
-describe("o vínculo nota↔estoque↔conta a pagar não tem porta de saída", () => {
+describe("o vínculo nota↔estoque↔conta a pagar só se desfaz por estorno", () => {
   it("nenhuma rota apaga a nota, o movimento de estoque ou a conta a pagar", () => {
-    for (const arq of [ROTA_NOTAS, ROTA_LANCAR]) {
-      expect(ler(arq), arq).not.toMatch(/export async function (DELETE|PUT|PATCH)/);
+    expect(ler(ROTA_NOTAS)).not.toMatch(/export async function (DELETE|PUT|PATCH)/);
+    expect(ler(ROTA_LANCAR)).not.toMatch(/export async function (PUT|PATCH)/);
+    // o Excluir da nota sem pedido desfaz o LANÇAMENTO: pede Compras › gerenciar e não apaga nada
+    const excluir = ler(ROTA_LANCAR).split("export async function DELETE")[1] ?? "";
+    expect(excluir).toMatch(/exigirPermissao\("compras", "gerenciar"\)/);
+    expect(excluir).toContain("excluirCompraDaNota");
+    for (const arq of [ROTA_LANCAR, "lib/compras/compra-com-nota-server.ts", "lib/compras/excluir-compra-nota-server.ts"]) {
+      expect(ler(arq), arq).not.toMatch(/(notaCompra|movimentacaoEstoque|contaPagar)\.delete/);
     }
     // o rascunho tem PUT (é rascunho), mas fecha quando a nota é lançada
     expect(ler(ROTA_RASCUNHO)).toMatch(/export async function PUT/);
     expect(ler(ROTA_RASCUNHO)).not.toMatch(/export async function DELETE/);
     expect(ler("lib/compras/notas.ts")).toContain('throw new ErroNota("Nota já lançada: os vínculos não mudam mais.", 409)');
-    // o único DELETE do fluxo desfaz o VÍNCULO com o pedido (reversível, e vai para o histórico)
+    // o outro DELETE do fluxo desfaz o VÍNCULO com o pedido (reversível, e vai para o histórico)
     const conc = ler(ROTA_VINCULOS);
     expect(conc).toMatch(/export async function DELETE/);
     expect(conc).toContain("desvincularNota");
@@ -256,7 +263,7 @@ describe("o vínculo nota↔estoque↔conta a pagar não tem porta de saída", (
     expect(src).toMatch(/contaPagar/);
   });
 
-  it("desvincular nota de pedido é o único desfazer, e pede confirmação antes", () => {
+  it("desvincular nota de pedido pede confirmação antes", () => {
     const src = ler(PAINEL);
     expect(src).toMatch(/Desvincular/);
     expect(src).toMatch(/perigo: true/);

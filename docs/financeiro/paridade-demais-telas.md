@@ -53,7 +53,7 @@ Comprovante. Rodapé: Voltar e "Outras ações" (Emitir recibo).
 | Ações › Ver comprovante | Abre o comprovante da baixa | Aparece quando o pagamento tem comprovante; abre o arquivo numa aba nova (só da empresa de quem pede). A receita não guarda comprovante na baixa, então o item não aparece nela | ✅ PR 4 |
 | Ações › Ver detalhes do lançamento | Abre o painel de detalhe | Abre o painel comum da despesa (`?despesa=ID`) ou o da receita (`?conta=ID`) | ✅ PR 4; o painel comum: PR 5 (receita) e PR 6 (despesa) |
 | Ações › Clonar lançamento | Abre a Nova com os dados copiados | Abre a Nova despesa/receita já preenchida (contato, descrição, valor, categoria, centro, rateio, conta, vencimento); só grava ao Salvar | ✅ PR 4 |
-| Ações › Excluir lançamento | Exclui com confirmação | Exclui/cancela com motivo (o fluxo de sempre; a paga pede o estorno antes) | ✅ |
+| Ações › Excluir lançamento | Exclui com confirmação | Exclui de vez, com motivo e com as parcelas, na receita e na despesa. A janela mostra o que impede: baixa, conciliação, boleto, nota, mês fechado ou origem (compra, folha, OS) | ✅ |
 | Nova ▾, Relatórios ▾, Exportar, Imprimir, Importar ▾ | Cada um faz o seu | Nova ▾, Relatórios ▾, Exportar e Imprimir funcionam; Importar fica na conta (Contas financeiras › Importar) | ✅ |
 | Período, Pesquisar, Conta, Mais filtros, Limpar filtros, cards | Filtram | Filtram | ✅ |
 | Seleção e Ações em lote | Lote | Lote (Excluir) | ✅ |
@@ -84,7 +84,7 @@ despesa já paga, que antes não se editava, também troca a descrição quando 
 |---|---|---|---|
 | Linha de lançamento financeiro | Painel "Detalhes da despesa/receita" | Receita: o painel comum por cima da Competência (`?conta=ID`). Despesa: o painel comum da despesa (`?despesa=ID`) | ✅ receita (PR 5); ✅ despesa (PR 6) |
 | Linha de venda | Abre a venda | A linha que veio de OS, orçamento, medição ou contrato tem o link da origem no resumo | ✅ (o lugar natural do Frivo) |
-| Ações › Editar lançamento / Excluir lançamento | Formulário / exclusão | Igual | ✅ |
+| Ações › Editar lançamento / Excluir lançamento | Formulário / exclusão | Igual; a linha "3x" sai inteira, com as parcelas | ✅ |
 | Nova ▾, Relatórios ▾, Exportar, Imprimir | Cada um faz o seu | Igual | ✅ |
 | Seleção: Editar lançamento(s), Excluir lançamento(s) | Lote | Excluir em lote | ✅; editar em lote fica para depois do financeiro 100% (decisão 3) |
 

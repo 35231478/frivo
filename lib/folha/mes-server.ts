@@ -69,7 +69,7 @@ export async function folhaDoMes(empresaId: string, competencia: string, usuario
     const id = foto.colaboradorId, linha = daPessoa.get(id) ?? null, ficha = agora.get(id);
     return {
       id, nome: foto.nome, funcao: ficha?.funcao ?? fichas?.get(id)?.funcao ?? "", equipe: ficha?.equipe ?? fichas?.get(id)?.equipe ?? null,
-      semDados: !foto.base && !foto.custoTotal, ...colunasDaPessoa(foto), vales: linha?.vale ?? 0,
+      semDados: !foto.base && !foto.custoTotal && !foto.contracheque, vales: linha?.vale ?? 0, ...colunasDaPessoa(foto),
       aPagar: aPagarDaLinha(linha), situacao: situacaoDaLinha(linha, cobertas.has(id)), linha, foto,
       itensFixos: (ficha?.itensFixos ?? []).map((i) => ({ id: i.id, nome: i.nome, valor: i.valor, fora: i.fora })),
       beneficios: BENEFICIOS.flatMap((item) => {

@@ -94,7 +94,7 @@ const NOMES: Record<string, [string, string]> = {
   RetornoProgramadoEquipamento: ["retorno programado", "retornos programados"], Veiculo: ["veículo", "veículos"], VeiculoManutencao: ["manutenção", "manutenções"],
   ChecklistPreenchido: ["checklist preenchido", "checklists preenchidos"], ChecklistDiario: ["checklist diário", "checklists diários"], Equipe: ["equipe", "equipes"],
   DespesaCampo: ["despesa de campo", "despesas de campo"], ColaboradorDocumento: ["documento do colaborador", "documentos do colaborador"],
-  DocumentoEmitido: ["documento emitido", "documentos emitidos"], FolhaLancamento: ["lançamento da folha", "lançamentos da folha"], Admissao: ["admissão", "admissões"],
+  DocumentoEmitido: ["documento emitido", "documentos emitidos"], FolhaLancamento: ["lançamento da folha", "lançamentos da folha"], FolhaContracheque: ["contracheque", "contracheques"], FolhaCodigoContador: ["código do contador", "códigos do contador"], Admissao: ["admissão", "admissões"],
   Configuracao: ["checklist diário do app", "checklist diário do app"], AtividadeChecklistModelo: ["checklist preenchido em OS", "checklists preenchidos em OS"],
   AtividadeFormulario: ["OS da obra", "OS da obra"],
   AnexoContrato: ["anexo", "anexos"], ProjetoDocumento: ["documento da obra", "documentos da obra"], VeiculoDocumento: ["documento do veículo", "documentos do veículo"],

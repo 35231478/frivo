@@ -23,9 +23,10 @@ describe.skipIf(!URL_PG)("rotinas: mês fechado, cadastro inativo e dias sem rod
     const r: Response = await GET(new NextRequest(`http://localhost/api/${caminho}`, { headers: { authorization: "Bearer segredo-do-teste" } }));
     expect(r.status, `${caminho} ${await r.clone().text()}`).toBe(200);
   };
+  // O atualizadoEm sai do relógio real, não do simulado: a partir de 31/12/2026 o contrato pareceria alterado depois do dia de faturar
   const contrato = (id: string, clienteId: string, o = {}) => prisma.contrato.create({ data: {
     id, empresaId: "e1", clienteId, numero: id, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 900, dataInicio: dia("2026-11-01"),
-    diaFaturamento: 30, faturamentoAutomatico: true, aprovacaoAutomatica: true, ...o,
+    diaFaturamento: 30, faturamentoAutomatico: true, aprovacaoAutomatica: true, atualizadoEm: new Date(), ...o,
   } });
 
   beforeAll(async () => {

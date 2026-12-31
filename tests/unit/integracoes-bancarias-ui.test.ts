@@ -225,6 +225,35 @@ describe("Integrações bancárias — a gaveta do Itaú", () => {
     expect(cmds[1]).toContain("--data-binary @itau.csr");
   });
 
+  it("gerar o certificado: o erro aparece junto do botão, o token digitado fica (também depois de Salvar) e o próximo passo acompanha", async () => {
+    const antes = { ...ITAU };
+    Object.assign(ITAU, { temCertificado: false, temChavePrivada: false, temClientSecret: false, certificadoValidoAte: null, certificadoTom: null, agencia: "", conta: "", contaBancariaId: null });
+    let recusa = true;
+    const base = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (u: any, init?: any) => {
+      if (!String(u).endsWith("/certificado")) return base(u, init);
+      if (recusa) return new Response(JSON.stringify({ erro: "O Itaú recusou o token temporário." }), { status: 502, headers: { "content-type": "application/json" } });
+      Object.assign(ITAU, { temCertificado: true, temChavePrivada: true, temClientSecret: true, certificadoTom: "ok" });
+      return base(u, init);
+    }));
+    try {
+      await abrir();
+      await clicar($("[data-configurar=ITAU]"));
+      expect(txt("[data-proximo-passo]")).toBe("Próximo passo: Preencha o Client ID e o token temporário do mesmo e-mail do Itaú e gere o certificado.");
+      await mudar("[data-token-temporario]", "TOKEN-TEMPORARIO");
+      await clicar($("[data-gerar-certificado-itau]"));
+      expect(txt("[data-erro-certificado]")).toBe("O Itaú recusou o token temporário.");
+      expect($("[data-erro-certificado]")!.getAttribute("role")).toBe("alert");
+      await mudar("[data-carteira]", "112");
+      await clicar($("[data-salvar-itau]"));
+      expect($<HTMLInputElement>("[data-token-temporario]")!.value).toBe("TOKEN-TEMPORARIO");
+      recusa = false;
+      await clicar($("[data-gerar-certificado-itau]"));
+      expect($("[data-erro-certificado]")).toBeNull();
+      expect(txt("[data-proximo-passo]")).toBe("Próximo passo: Certificado salvo. Falta preencher agência, conta com dígito e conta de recebimento.");
+    } finally { Object.assign(ITAU, antes); }
+  });
+
   it("Ligar e Testar conexão vão à rota do Itaú; o resultado do teste aparece na gaveta", async () => {
     await abrir();
     await clicar($("[data-configurar=ITAU]"));

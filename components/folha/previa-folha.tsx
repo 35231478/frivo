@@ -25,7 +25,7 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { rotuloCompetencia } from "@/lib/folha/calculo";
 import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
-import { DEFINICAO, linhaDePessoa, MSG_LANCAR_SEM_PERMISSAO, podeLancar, temSalarioClt, vemMarcada, type GrupoFolha, type LinhaDaFolha } from "@/lib/folha/financeiro";
+import { cltSemContracheque, DEFINICAO, linhaDePessoa, MSG_LANCAR_SEM_PERMISSAO, podeLancar, vemMarcada, type GrupoFolha, type LinhaDaFolha } from "@/lib/folha/financeiro";
 import type { TelaDaFolha } from "@/lib/folha/financeiro-server";
 import { HREF_CONFIGURAR_FOLHA } from "@/lib/folha/mes";
 import { sobraDosVales } from "@/lib/folha/vales";
@@ -100,13 +100,13 @@ export function AvisosDaLinha({ l }: { l: LinhaDaFolha }) {
       {l.colaboradorId && l.demitidos > 0 && <p className={classe} data-demitido-no-mes><span className="first-letter:uppercase inline-block">{DEMITIDO_NO_MES}</span>. O acerto é pago na rescisão.</p>}
       {l.admissao && podeLancar(l) && <p className={classe} data-admitido-no-mes>Admissão em {formatarData(l.admissao.em)}: o salário proporcional é {formatarMoeda(l.admissao.valor)} ({l.admissao.dias} de 30 dias). Ajuste o valor antes de gerar.</p>}
       {l.valorAntes !== null && <p className={classe} data-folha-mudou>A folha mudou de {formatarMoeda(l.valorAntes)} para {formatarMoeda(l.valorFolha)}. Confira a conta.</p>}
-      {!!l.ferias?.length && <p className={classe} data-ferias-no-mes>Férias lançadas neste mês: <Contas contas={l.ferias} />. A folha traz o mês inteiro: ajuste o valor antes de gerar.</p>}
+      {!!l.ferias?.length && <p className={classe} data-ferias-no-mes>Férias lançadas neste mês: <Contas contas={l.ferias} />. {l.contracheque ? "Confira se o contracheque já desconta os dias." : "A folha traz o mês inteiro: ajuste o valor antes de gerar."}</p>}
       {l.manuais.length > 0 && (
         <p className={classe} data-lancada-a-mao>
           Lançado à mão neste mês: <Contas contas={l.manuais} />. {l.valor > 0 ? "O valor é a diferença: marque para gerar." : `Na folha: ${formatarMoeda(l.valorFolha)}. Nada a completar.`}
         </p>
       )}
-      {sobra > 0 && <p className={classe} data-vale-nao-coube>O adiantamento passa do valor a pagar: {formatarMoeda(sobra)} fica para o mês seguinte.</p>}
+      {sobra > 0 && <p className={classe} data-vale-nao-coube>{l.contracheque?.adiantamento ? "O adiantamento passa do que o contracheque descontou" : "O adiantamento passa do valor a pagar"}: {formatarMoeda(sobra)} fica para o mês seguinte.</p>}
     </>
   );
 }
@@ -118,8 +118,8 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
   const nome = l.favorecido || DEFINICAO[l.item].rotulo;
   const partes = [
     l.pessoas > 1 && `${l.pessoas} colaboradores`, !l.colaboradorId && l.demitidos > 0 && `${plural(l.demitidos, "demitido", "demitidos")} neste mês`,
-    l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`,
-    ...l.fixos.filter((x) => !l.descricao.startsWith(x.nome)).map((x) => `${x.nome.toLocaleLowerCase("pt-BR")} ${formatarMoeda(x.valor)}`), l.vale > 0 && `já com o adiantamento de ${formatarMoeda(l.vale)}`,
+    l.contracheque && `líquido do contracheque ${formatarMoeda(l.contracheque.liquido)}`, l.horasExtras > 0 && `horas extras ${formatarMoeda(l.horasExtras)}`, l.bonus > 0 && `bônus ${formatarMoeda(l.bonus)}`,
+    ...l.fixos.filter((x) => !l.descricao.startsWith(x.nome)).map((x) => `${x.nome.toLocaleLowerCase("pt-BR")} ${formatarMoeda(x.valor)}`), l.vale > 0 && `${l.contracheque?.adiantamento ? "adiantamento já descontado no contracheque:" : "já com o adiantamento de"} ${formatarMoeda(l.vale)}`,
   ].filter(Boolean);
   return (
     <tr className={cn("border-t border-surface-border align-top", !marcada && "text-ink-muted")} data-conta-folha={l.chave} data-marcada={marcada ? "1" : "0"}>
@@ -170,6 +170,8 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
   const soVale = previa.linhas.filter((l) => linhaDePessoa(l) && podeLancar(l) && !(l.valor > 0) && l.vale > 0).length;
   const total = soma(escolhidas.map((l) => l.valor));
   const travada = !podeCriar || dados.mesFechado;
+  const semContracheque = cltSemContracheque(previa.linhas);
+  const quemFalta = semContracheque.length > 3 ? plural(semContracheque.length, "colaborador", "colaboradores") : semContracheque.map((l) => l.favorecido).join(", ");
   const semCategoria = escolhidas.filter((l) => !l.categoriaId).length;
 
   const alternar = (chaves: string[], ligar: boolean) => setMarcadas((s) => { const n = new Set(s); for (const c of chaves) (ligar ? n.add(c) : n.delete(c)); return n; });
@@ -209,7 +211,13 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
         {dados.mesFechado && <AvisoMesFechado mes={competencia} />}
         {!podeCriar && <Aviso data-sem-permissao>{MSG_LANCAR_SEM_PERMISSAO}</Aviso>}
         {semCategoria > 0 && <Aviso data-sem-categoria>{plural(semCategoria, "conta está", "contas estão")} sem categoria.</Aviso>}
-        {temSalarioClt(previa.linhas) && <Aviso data-sem-inss-irrf>INSS e IRRF do colaborador não entram no cálculo. Confira o líquido no contracheque.</Aviso>}
+        {semContracheque.length > 0 && (
+          <Aviso data-sem-inss-irrf>
+            {previa.linhas.some((l) => l.contracheque)
+              ? `Sem contracheque: ${quemFalta}. INSS e IRRF não entram no cálculo.`
+              : "INSS e IRRF do colaborador não entram no cálculo. Confira o líquido no contracheque."}
+          </Aviso>
+        )}
         {!dados.configGravada && !previa.linhas.some((l) => l.lancada) && (
           <Aviso tom="neutro" data-config-padrao>
             Categorias, guias e vencimentos no padrão do Frivo. Confira com o contador antes do primeiro mês.{" "}

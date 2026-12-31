@@ -29,7 +29,7 @@ import { gerarXlsx } from "@/lib/folha/planilha";
 import { WHERE_COM_ARQUIVO, wherePeriodo } from "@/lib/nfse/central";
 import { STATUS_VIVOS, whereMedicaoSemNota } from "@/lib/nfse/nota";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
-import { ondeCompetenciaDaReceita } from "@/lib/financeiro/movimentos-server";
+import { faixaDaColuna, ondeCompetenciaDaReceita } from "@/lib/financeiro/movimentos-server";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { lerPeriodo } from "@/lib/periodo";
@@ -63,8 +63,12 @@ export const PENDENCIA_FOLHA = "Comprovantes da folha de pagamento: fora do paco
 
 const brl = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
+/** As baixas do mês, pelo dia civil delas, como no Extrato: a do dia 1º é do mês que começa, não do que acabou */
+const baixasDoMes = (mes: string) => faixaDaColuna(lerPeriodo(diasDoMes(mes)));
+
 /** As contas financeiras que entram no extrato do mês: as ativas e as inativas que se mexeram no mês */
-async function contasDoMes(empresaId: string, instante: { gte?: Date; lt?: Date }) {
+async function contasDoMes(empresaId: string, mes: string) {
+  const noMes = baixasDoMes(mes);
   const contas = await prisma.contaBancaria.findMany({
     where: { empresaId, OR: SEM_CARTAO },
     select: { id: true, nome: true, ativo: true, saldoInicialEm: true },
@@ -72,8 +76,8 @@ async function contasDoMes(empresaId: string, instante: { gte?: Date; lt?: Date 
   });
   if (contas.every((c) => c.ativo)) return contas;
   const [pagos, recebidos] = await Promise.all([
-    prisma.pagamentoContaPagar.findMany({ where: { contaPagar: { empresaId }, estornadoEm: null, dataPagamento: instante, contaBancariaId: { not: null } }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
-    prisma.contaReceberRecebimento.findMany({ where: { empresaId, estornadoEm: null, data: instante, contaBancariaId: { not: null } }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
+    prisma.pagamentoContaPagar.findMany({ where: { contaPagar: { empresaId }, estornadoEm: null, ...noMes("dataPagamento"), contaBancariaId: { not: null } }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
+    prisma.contaReceberRecebimento.findMany({ where: { empresaId, estornadoEm: null, ...noMes("data"), contaBancariaId: { not: null } }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
   ]);
   const mexidas = new Set([...pagos, ...recebidos].map((p) => p.contaBancariaId));
   return contas.filter((c) => c.ativo || mexidas.has(c.id));
@@ -137,8 +141,7 @@ export interface ArquivosDoFechamento {
  * comprovantes e anexos da folha ficam fora (o arquivo tem o nome e o valor da pessoa), com o aviso no LEIA-ME.
  */
 export async function arquivosDoFechamento(empresaId: string, mes: string, agora: Date, ctx: CtxFechamento, semFolha = true): Promise<ArquivosDoFechamento> {
-  const dias = diasDoMes(mes);
-  const instante = periodoInstanteBR(dias.de, dias.ate)!;
+  const noMes = baixasDoMes(mes);
   const arquivos: ArquivoZip[] = [];
   const pendencias: string[] = [];
 
@@ -151,7 +154,7 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
   arquivos.push({ nome: `relatorios/contas-pagas-e-recebidas-${mes}.xlsx`, bytes: new Uint8Array(planilha) });
 
   // O extrato de cada conta financeira
-  const contas = await contasDoMes(empresaId, instante);
+  const contas = await contasDoMes(empresaId, mes);
   for (const c of contas) {
     const { relatorio } = await extratoDaConta(empresaId, c, mes, agora, semFolha);
     const { pdf: p } = await desenharTabela({ relatorio, empresa: ctx.empresa, geradoEm: ctx.geradoEm });
@@ -162,7 +165,7 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
   // Comprovantes: o do pagamento da despesa e os anexos das contas pagas e recebidas no mês
   let comprovantes = 0;
   const todosPagamentos = await prisma.pagamentoContaPagar.findMany({
-    where: { contaPagar: { empresaId }, estornadoEm: null, dataPagamento: instante },
+    where: { contaPagar: { empresaId }, estornadoEm: null, ...noMes("dataPagamento") },
     select: {
       id: true, dataPagamento: true, comprovante: true, contaPagarId: true,
       contaPagar: { select: { descricao: true, fornecedor: true, _count: { select: { anexos: true } } } },
@@ -197,7 +200,7 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
     }
   }
   const recebimentos = await prisma.contaReceberRecebimento.findMany({
-    where: { empresaId, estornadoEm: null, data: instante },
+    where: { empresaId, estornadoEm: null, ...noMes("data") },
     select: { contaReceberId: true, data: true },
     orderBy: { data: "asc" },
   });
@@ -250,15 +253,16 @@ async function receitasSemNota(empresaId: string, mes: string) {
 export async function conferenciaDoMes(empresaId: string, mes: string, agora: Date = new Date()): Promise<ContagensFechamento> {
   const dias = diasDoMes(mes);
   const instante = periodoInstanteBR(dias.de, dias.ate)!;
+  const noMes = baixasDoMes(mes);
   const periodo = wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null });
   const emTeste = { empresaId, ambiente: "HOMOLOGACAO", status: "CONCLUIDO", ...periodo };
   const [pagamentos, recebimentos, nfseComProblema, recebidasSemXml, contas, importadas, nfeComProblema, nfseTeste, nfeTeste, depois, notaForaDoFrivo, semNota, reabriu, enviou] = await Promise.all([
     prisma.pagamentoContaPagar.findMany({
-      where: { contaPagar: { empresaId }, estornadoEm: null, dataPagamento: instante },
+      where: { contaPagar: { empresaId }, estornadoEm: null, ...noMes("dataPagamento") },
       select: { comprovante: true, contaPagarId: true, contaPagar: { select: { categoriaId: true, _count: { select: { anexos: true } } } } },
     }),
     prisma.contaReceberRecebimento.findMany({
-      where: { empresaId, estornadoEm: null, data: instante },
+      where: { empresaId, estornadoEm: null, ...noMes("data") },
       select: { contaReceberId: true, contaReceber: { select: { categoriaId: true, categoria: true } } },
     }),
     prisma.notaFiscal.count({ where: { empresaId, ambiente: "PRODUCAO", status: { in: STATUS_NFSE_SEM_FIM }, criadoEm: instante, NOT: whereFalhaResolvida() } }),
