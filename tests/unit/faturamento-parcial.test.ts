@@ -134,7 +134,7 @@ describe("referenciaNota (discriminação da NFS-e)", () => {
     expect(referenciaNota({ numero: "MED-2026-0012", avulsa: true, faturaParcial: true, percentualFaturado: "33.33" })).toBe("Fatura nº 2026-0012 (parcial 33,33%)");
     expect(referenciaNota({ numero: "MED-2026-0012", avulsa: true, faturaParcial: false, percentualFaturado: null })).toBe("Fatura nº 2026-0012");
     expect(referenciaNota({ numero: "MED-2026-0012", avulsa: true })).toBe("Fatura nº 2026-0012");
-    expect(referenciaNota({ numero: "MED-2026-0012", avulsa: false, faturaParcial: true, percentualFaturado: 40 })).toBe("Medição MED-2026-0012");
+    expect(referenciaNota({ numero: "MED-2026-0012", avulsa: false, faturaParcial: true, percentualFaturado: 40 })).toBe("Fatura nº 2026-0012");
   });
 });
 

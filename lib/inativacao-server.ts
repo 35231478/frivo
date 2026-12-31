@@ -75,7 +75,7 @@ export async function impactoOrcamento(id: string, empresaId: string, op: { semF
   if (obra) return { bloqueio: `Este orçamento é cobrado pela obra ${obra.numero}. Cancele a obra e as contas dela antes de cancelar o orçamento.`, avisos };
   const faturado = op.semFinanceiro ? null : await orcamentoJaFaturado(id);
   if (faturado) {
-    const rotulo = faturado.avulsa ? `fatura ${faturado.numero.replace(/^MED-/, "")}` : `medição ${faturado.numero}`;
+    const rotulo = `fatura ${faturado.numero.replace(/^MED-/, "")}`;
     return {
       bloqueio: `Este orçamento já foi faturado (${rotulo}). Cancele a fatura no Financeiro antes de cancelar o orçamento.`,
       avisos,

@@ -214,7 +214,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {/* 24/12: no celular, "Movimentações" fica no fim da faixa de abas */}
                     {solicitarCompra && !cancelada && <ItemMenu soCelular icone={ShoppingCart} onClick={() => { fechar(); solicitarCompra(); }} dados={{ "data-mais-solicitar-compra": "" }}>Solicitar compra</ItemMenu>}
                     {frivo && <SeparadorMenu />}
-                    {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
+                    {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Faturar</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
                     {itensMais.reabrir && (
                       <ItemMenu icone={RotateCcw} onClick={() => { fechar(); setReabrindo(true); }} dados={{ "data-mais-reabrir": "" }} dica="pede o motivo">Reabrir</ItemMenu>
@@ -380,7 +380,7 @@ function BotaoDaAcao({ acao, os, onIr, gerarMedicao, pedidoAceite }: {
   if (acao.tipo === "gerar-medicao") {
     return (
       <Button type="button" onClick={gerarMedicao.executar} loading={gerarMedicao.carregando} data-acao-principal="gerar-medicao">
-        <FileBarChart className="w-4 h-4" aria-hidden /> Gerar medição
+        <FileBarChart className="w-4 h-4" aria-hidden /> Faturar
       </Button>
     );
   }

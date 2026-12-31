@@ -137,13 +137,13 @@ describe.skipIf(!URL_PG)("PC2-11 e PC2-12: a fatura no portal (PostgreSQL real)"
     expect(portal).toContain("Fatura aprovada.");
     expect(portal).not.toContain("Medição aprovada.");
     const escritorio = renderToStaticMarkup(await mod.default({ params: params(TK_APROVADA), searchParams: busca() }));
-    expect(escritorio).toContain("Medição aprovada.");
+    expect(escritorio).toContain("Fatura aprovada.");
   });
 
   it("no escritório: \"Medição MED-9001\" no título e o envio por e-mail e WhatsApp", async () => {
     const mod = await import("@/app/(publico)/medicao/[token]/page");
-    expect((await mod.generateMetadata({ params: params(TK), searchParams: busca() })).title).toEqual({ absolute: "Medição MED-9001" });
-    expect((await mod.generateMetadata({ params: params(TK) })).title).toEqual({ absolute: "Medição MED-9001" });
+    expect((await mod.generateMetadata({ params: params(TK), searchParams: busca() })).title).toEqual({ absolute: "Fatura nº 9001" });
+    expect((await mod.generateMetadata({ params: params(TK) })).title).toEqual({ absolute: "Fatura nº 9001" });
     // quem só tem o link não envia nem vê o contato do cliente no botão
     const antes = sessao.atual; sessao.atual = null;
     const visitante = renderToStaticMarkup(await mod.default({ params: params(TK), searchParams: busca() }));
@@ -151,7 +151,7 @@ describe.skipIf(!URL_PG)("PC2-11 e PC2-12: a fatura no portal (PostgreSQL real)"
     sessao.atual = { user: { empresaId: "e1" } } as never;
     const html = renderToStaticMarkup(await mod.default({ params: params(TK), searchParams: busca() }));
     sessao.atual = antes;
-    expect(html).toContain("MED-9001");
+    expect(html).toContain("Fatura%20n%C2%BA%209001"); // o assunto do e-mail
     expect(html).toContain("Enviar por E-mail");
     expect(html).toContain('href="/medicao/tok-fatura-portal-000000000001/imprimir"');
   });
@@ -163,6 +163,6 @@ describe.skipIf(!URL_PG)("PC2-11 e PC2-12: a fatura no portal (PostgreSQL real)"
     const html = renderToStaticMarkup(await mod.default({ params: params(TK), searchParams: busca({ origem: "portal" }) }));
     expect(html).not.toContain("MED-9001");
     const escritorio = await mod.generateMetadata({ params: params(TK) });
-    expect(JSON.stringify(escritorio.title)).toContain("Medição MED-9001");
+    expect(JSON.stringify(escritorio.title)).toContain("Fatura 9001");
   });
 });

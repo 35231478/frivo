@@ -178,7 +178,7 @@ describe.skipIf(!URL_PG)("QA-49 e QA-50: a medição com contrato sempre tem a s
 
     const r = await acao(med.id, { acao: "APROVAR_MANUAL" });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toBe(`A competência 06/2027 do contrato ${ct.numero} já foi cobrada na conta ${jun.numero}. Nada foi aprovado: cancele esta medição ou, para cobrar um serviço a mais, faça uma medição Adicional.`);
+    expect(r.json.erro).toBe(`A competência 06/2027 do contrato ${ct.numero} já foi cobrada na conta ${jun.numero}. Nada foi aprovado: cancele esta fatura ou, para cobrar um serviço a mais, faça uma fatura do tipo Adicional.`);
     const depois = await prisma.medicao.findUnique({ where: { id: med.id } });
     expect([depois.status, depois.dataAprovacao]).toEqual(["AGUARDANDO_APROVACAO", null]);
     expect(await contasDaMedicao(med.id)).toHaveLength(0);
@@ -188,7 +188,7 @@ describe.skipIf(!URL_PG)("QA-49 e QA-50: a medição com contrato sempre tem a s
       nome: "Carlos Souza", cpf: "529.982.247-25", assinaturaUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg",
     });
     expect(pub.status).toBe(409);
-    expect(pub.json.erro).toBe("Esta medição precisa de um ajuste da empresa antes da aprovação. Fale com quem a enviou.");
+    expect(pub.json.erro).toBe("Esta fatura precisa de um ajuste da empresa antes da aprovação. Fale com quem a enviou.");
     expect((await prisma.medicao.findUnique({ where: { id: med.id } })).status).toBe("AGUARDANDO_APROVACAO");
   });
 

@@ -23,9 +23,9 @@ export interface MedicaoExclusao {
  * Antes, a rota apagava em qualquer etapa (e com conta ligada estourava na chave estrangeira).
  */
 export function motivoNaoExcluirMedicao(m: MedicaoExclusao): string | null {
-  if (m.status !== "RASCUNHO") return "Só o rascunho pode ser excluído. Depois de enviada, a medição é cancelada, não apagada.";
-  if (m.contasReceber > 0) return "Esta medição já gerou conta a receber. Cancele em vez de excluir.";
-  if (m.notasFiscais > 0 || (m.nfNumero ?? "").trim()) return "Esta medição já tem nota fiscal. Cancele em vez de excluir.";
+  if (m.status !== "RASCUNHO") return "Só o rascunho pode ser excluído. Depois de enviada, a fatura é cancelada, não apagada.";
+  if (m.contasReceber > 0) return "Esta fatura já gerou conta a receber. Cancele em vez de excluir.";
+  if (m.notasFiscais > 0 || (m.nfNumero ?? "").trim()) return "Esta fatura já tem nota fiscal. Cancele em vez de excluir.";
   return null;
 }
 

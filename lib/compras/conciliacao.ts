@@ -219,7 +219,7 @@ export function avaliarPedido(pedido: PedidoConc, nota: NotaConc): Avaliacao | n
   });
   const motivos = [
     mesmoFornecedor ? "Mesmo fornecedor da NF" : pedido.fornecedorId ? "Fornecedor do pedido é outro" : "Pedido sem fornecedor definido",
-    `${porItem.size} de ${abertos.length} ${abertos.length === 1 ? "item bate" : "itens batem"}: ${casadosTexto.join("; ")}`,
+    `${porItem.size} de ${abertos.length} ${abertos.length === 1 ? "item confere" : "itens conferem"}: ${casadosTexto.join("; ")}`,
     semConversao.size ? `Quantidade e valor a conferir: falta a conversão de ${semConversao.size} ${semConversao.size === 1 ? "item" : "itens"} (${[...new Set(semConversao.values())].join(", ")})`
     : cobertos.length === abertos.length
       ? "Quantidades: a NF cobre tudo o que falta"

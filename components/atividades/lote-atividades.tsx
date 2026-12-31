@@ -222,7 +222,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                 {comConflito.length > 0 && (
                   <p className="flex items-start gap-2 rounded-lg bg-atencao-claro text-atencao-texto px-3 py-2" data-conflito-lote>
                     <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-                    <span>{comConflito.length === 1 ? "1 visita bate com outra no horário." : `${comConflito.length} visitas batem com outras no horário.`}</span>
+                    <span>{comConflito.length === 1 ? "1 visita coincide com outra no horário." : `${comConflito.length} visitas coincidem com outras no horário.`}</span>
                   </p>
                 )}
               </div>

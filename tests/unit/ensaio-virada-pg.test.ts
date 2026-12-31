@@ -212,7 +212,7 @@ describe.skipIf(!URL_PG)("ensaio da virada (PostgreSQL real)", () => {
     expect((await conferenciaDaVirada("e2", new Date("2026-12-22T15:00:00Z"))).receberAberto.qtd).toBe(0);
 
     const contas = await importar("contas-bancarias", csv([["Nome da conta", "Saldo inicial", "Data do saldo inicial"], ["Banco Fictício Sul", "8.200,00", "01/03/2023"]]), "previa");
-    expect(contas.json.analise.linhas[0].avisos[0]).toMatch(/^Saldo de 01\/03\/2023: o saldo de hoje só bate com o banco/);
+    expect(contas.json.analise.linhas[0].avisos[0]).toMatch(/^Saldo de 01\/03\/2023: o saldo de hoje só confere com o banco/);
   });
   it("por cima de novembro: igual fica de fora, o que muda diz o quê, o mexido no Frivo avisa; CNPJ repetido, vazio ou corrigido; contrato igual e reajustado", async () => {
     const CAB_CLI = ["Nome", "CPF/CNPJ", "Tipo de pessoa", "E-mail", "CEP", "Logradouro", "Número", "Bairro", "Cidade", "Estado"];

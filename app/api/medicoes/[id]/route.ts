@@ -15,7 +15,7 @@ import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
 import { competenciaJaCobrada } from "@/lib/faturamento/medicao-contrato-server";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
-import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { rotuloMedicao, numeroFatura } from "@/lib/faturamento/fatura";
 import { corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
 import { formatarMoeda } from "@/lib/utils";
 
@@ -53,7 +53,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!lida) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   const { itens: itensGravados, ...existente } = lida;
   if (existente.status !== "RASCUNHO") {
-    return NextResponse.json({ erro: "Só é possível editar medições em rascunho" }, { status: 400 });
+    return NextResponse.json({ erro: "Só é possível editar faturas em rascunho." }, { status: 400 });
   }
 
   const body = await req.json();
@@ -159,7 +159,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       osIds: itensComVinculo.map((i) => i.ordemServicoId), orcamentoIds: itensComVinculo.map((i) => i.orcamentoId), ignorarMedicaoId: id,
     });
     const ja = [...travadas.os, ...travadas.orcamentos][0];
-    if (ja) return { conflito: `Um item já está faturado na medição ${ja.medicao.numero}. Cancele-a antes de faturar de novo.` };
+    if (ja) return { conflito: `Um item já está na fatura ${numeroFatura(ja.medicao.numero)}. Cancele-a antes de faturar de novo.` };
     // Caçada FA-4: o contrato trancado e a competência conferida de novo (a própria fatura não conta)
     if (data.contratoId) {
       await tx.$queryRaw`SELECT id FROM contratos WHERE id = ${data.contratoId} FOR UPDATE`;
@@ -233,7 +233,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   });
   if (r.count !== 1) {
     const agora = await prisma.medicao.findFirst({ where: { id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO });
-    const erro = (agora && motivoNaoExcluirMedicao(exclusaoDaMedicao(agora))) || "A medição mudou de situação. Atualize a página.";
+    const erro = (agora && motivoNaoExcluirMedicao(exclusaoDaMedicao(agora))) || "A fatura mudou de situação. Atualize a página.";
     return NextResponse.json({ erro }, { status: 409 });
   }
   return NextResponse.json({ ok: true });

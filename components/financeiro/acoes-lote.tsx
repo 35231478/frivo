@@ -436,7 +436,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
       {acao === "agendar" && (
         <p className="text-sm text-ink-muted">
           A situação mostra <strong className="text-ink">Agendado</strong> até o pagamento.{" "}
-          <Dica rotulo="Marcar como agendado" texto="Para o pagamento já agendado no banco; guarda quando e quem marcou. Não mexe no saldo nem nos cards." />
+          <Dica rotulo="Marcar como agendado" texto="Para o pagamento já agendado no banco; guarda quando e quem marcou. Não altera o saldo nem os cartões." />
         </p>
       )}
       {acao === "desagendar" && (
@@ -526,7 +526,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
       {acao === "excluir" && (
         <p className="text-sm text-ink">As contas saem da lista e dos totais. O registro e o histórico ficam guardados.{" "}
           {tipo === "receber"
-            ? <Dica rotulo="Excluir em lote" texto="Só a conta lançada à mão, sem recebimento, boleto nem nota fiscal. A de contrato, orçamento ou medição se cancela." />
+            ? <Dica rotulo="Excluir em lote" texto="Só a conta lançada à mão, sem recebimento, boleto nem nota fiscal. A de contrato, orçamento ou fatura se cancela." />
             : <Dica rotulo="Excluir em lote" texto="Só a conta lançada à mão e sem pagamento. A de compra, folha ou despesa de campo muda na origem." />}
         </p>
       )}

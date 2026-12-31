@@ -122,7 +122,7 @@ async function carregar(empresaId: string, medicaoId: string) {
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnaePrincipal: true, fiscal: true } }),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
   ]);
-  if (!medicao) throw new ErroEmissao("Medição não encontrada. Atualize a página.", 404);
+  if (!medicao) throw new ErroEmissao("Fatura não encontrada. Atualize a página.", 404);
   // ISS por município (anotações 01/12, B): a regra da cidade de cada item (null = o serviço).
   // Teste de campo 05/12 (R3): o local de cada item também vai para a tela, com ou sem a cidade na tabela.
   // 17/12, item 2: o ISS segue o município de INCIDÊNCIA (padrão o do prestador, dos Dados fiscais; exceção marcada na
@@ -347,14 +347,14 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   const { empresaId } = ator;
   if (o.ordemServicoId) {
     const daMedicao = await prisma.medicaoItem.count({ where: { medicaoId, ordemServicoId: o.ordemServicoId, medicao: { empresaId } } });
-    if (!daMedicao) throw new ErroEmissao("A OS não faz parte desta medição.", 400);
+    if (!daMedicao) throw new ErroEmissao("A OS não faz parte desta fatura.", 400);
   }
 
   const p = await preparar(empresaId, medicaoId);
   const grupos = p.grupos.map((g) => ({ ...g, discriminacao: (o.discriminacoes?.[g.chave] ?? g.discriminacao).trim() }));
   const pendencias = [...p.pendencias, ...pendenciasNotas(grupos)];
   if (pendencias.length) throw new ErroEmissao("Falta corrigir alguns dados antes de emitir.", 409, pendencias);
-  if (!grupos.length) throw new ErroEmissao("Nada a emitir: os serviços desta medição já estão em notas (ou não há serviço com valor).", 409);
+  if (!grupos.length) throw new ErroEmissao("Nada a emitir: os serviços desta fatura já estão em notas (ou não há serviço com valor).", 409);
 
   const prestadorCnpj = p.c.fiscal!.emitenteCnpj!;
   const contaReceberId = p.c.medicao.contasReceber[0]?.id ?? null;
@@ -378,7 +378,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       },
       select: { id: true },
     });
-    if (ocupados.length) throw new ErroEmissao("Outra emissão desta medição acabou de começar. Atualize a tela.", 409);
+    if (ocupados.length) throw new ErroEmissao("Outra emissão desta fatura acabou de começar. Atualize a tela.", 409);
     // Emitir desfaz o "Excluir nota" da linha pronta: se a nota falhar, a fatura volta a contar como "em aberto"
     await tx.nfseRascunho.updateMany({ where: { medicaoId, empresaId, excluidaEm: { not: null } }, data: { excluidaEm: null, excluidaPorId: null } });
     const criadas = [];

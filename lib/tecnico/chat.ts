@@ -103,8 +103,8 @@ export function destinoDoEnvio(chave: ChaveConversa): { canal?: "ENCARREGADO" | 
   return { canal: "ENCARREGADO", ...(membro && { paraUsuarioId: membro }) };
 }
 
-/** "Escreva para o encarregado" / "Escreva para Diego Fictício" (o líder, na conversa de um membro) */
-export const placeholderEncarregado = (chave: ChaveConversa, nome: string) => (chave === "encarregado" ? "Escreva para o encarregado" : `Escreva para ${nome}`);
+/** "Escreva para o líder da equipe" / "Escreva para Diego Fictício" (o líder, na conversa de um membro) */
+export const placeholderEncarregado = (chave: ChaveConversa, nome: string) => (chave === "encarregado" ? "Escreva para o líder da equipe" : `Escreva para ${nome}`);
 
 /** As iniciais (o avatar de quem não tem foto) */
 export function iniciais(nome: string): string {

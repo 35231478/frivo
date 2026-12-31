@@ -144,7 +144,7 @@ export async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient,
     },
   });
 
-  const origemTexto = p.origem === "BOLETO" ? `Boleto pago no ${rotuloBancoDoBoleto(conta.boletoBanco)}` : p.origem === "MEDICAO" ? "Pagamento registrado na fatura/medição"
+  const origemTexto = p.origem === "BOLETO" ? `Boleto pago no ${rotuloBancoDoBoleto(conta.boletoBanco)}` : p.origem === "MEDICAO" ? "Pagamento registrado na fatura"
     : recuperacao ? "Recuperação de perda" : null;
   await tx.contaReceberEvento.create({
     data: {

@@ -173,7 +173,7 @@ function ExecucaoLoteExtrato({ linhas, acao, podeReceber, onFechar }: { linhas: 
       {(acao === "agendar" || acao === "desagendar") && (
         <p className="text-sm text-ink-muted" data-texto-agendado>
           {acao === "agendar" ? "Marca a despesa como agendada no banco: no Contas a pagar, a situação mostra Agendado até ela ser paga." : "Tira a marca de agendado da despesa."}{" "}
-          <Dica rotulo={ROTULO_LOTE_EXTRATO[acao].rotulo} texto="Só a despesa em aberto, como no lote de Contas a pagar. Não mexe em saldo, situação de pagamento nem nos cards." />
+          <Dica rotulo={ROTULO_LOTE_EXTRATO[acao].rotulo} texto="Só a despesa em aberto, como no lote de Contas a pagar. Não altera o saldo, a situação de pagamento nem os cartões." />
         </p>
       )}
       {acao === "data" && (

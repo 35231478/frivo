@@ -16,7 +16,7 @@ describe("QA-17: o número da OS sem o prefixo dobrado", () => {
   it("discriminação da NFS-e: OS-1271, não OS OS-1271", () => {
     const g = { itens: [{ item: { descricao: "Manutenção", quantidade: 1, valorTotal: 900, servico: null } }] } as any;
     const texto = discriminacaoPadrao(g, { medicaoNumero: "MED-12", osNumeros: ["OS-1271", "OS-1272"] });
-    expect(texto).toBe("Manutenção — R$ 900,00 | Ref.: Medição MED-12 · OS-1271, OS-1272");
+    expect(texto).toBe("Manutenção — R$ 900,00 | Ref.: Fatura nº 12 · OS-1271, OS-1272");
     expect(texto).not.toContain("OS OS-");
   });
   it("fatura da OS, linhas da OS na medição do contrato e pedido de compra usam rotuloDaOs (a lista do a faturar saiu do fluxo de caixa no F4)", () => {

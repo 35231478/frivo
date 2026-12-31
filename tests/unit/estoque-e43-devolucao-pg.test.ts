@@ -169,7 +169,7 @@ describe.skipIf(!URL_PG)("Devolução da sobra + Portões 2/3 (PostgreSQL real)"
     expect(f.json.erro).toBe("Para faturar, falta: informar o consumo de Capacitor 35uF 1 un e devolver ao estoque Tubo de cobre 1/4 1 m — aba Movimentações.");
     const g = await gerarMedicao(os.id);
     expect(g.status).toBe(422);
-    expect(g.json.erro).toMatch(/^Para gerar a medição, falta: informar o consumo de Capacitor 35uF 1 un e devolver ao estoque Tubo de cobre 1\/4 1 m/);
+    expect(g.json.erro).toMatch(/^Para faturar, falta: informar o consumo de Capacitor 35uF 1 un e devolver ao estoque Tubo de cobre 1\/4 1 m/);
     expect(await prisma.medicao.count()).toBe(0);
     // Consumo informado, mas a sobra do tubo ainda não devolvida: só o Portão 2
     await consumirMateriais("e1", os.id, "u4", [{ id: materiais.cap, quantidade: 1 }]);

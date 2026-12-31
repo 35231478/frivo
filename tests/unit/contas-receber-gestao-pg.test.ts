@@ -284,7 +284,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     const med = await prisma.medicao.create({ data: { id: "medE", empresaId: "e1", clienteId: "c1", numero: "MED-2026-0002", tokenPublico: "tk-medE" } });
     const ctr = await prisma.contrato.create({ data: { id: "ctrE", empresaId: "e1", clienteId: "c1", numero: "CT-2026-0001", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date() } });
     const casos: [Record<string, unknown>, string][] = [
-      [{ medicaoId: med.id }, "Conta de medição: use Cancelar."],
+      [{ medicaoId: med.id }, "Conta de fatura: use Cancelar."],
       [{ orcamentoId: "orcT" }, "Conta de orçamento aprovado: use Cancelar."],
       [{ contratoId: ctr.id, refMes: 11, refAno: 2026 }, "Conta de contrato: use Cancelar."],
       [{ boletoStatus: "EMITIDO", boletoId: "b3" }, "Cancele o boleto antes de excluir."],
