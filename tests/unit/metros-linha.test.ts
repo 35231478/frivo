@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  ajusteDosMetros, aplicarMetros, camposMetrosParaGravar, erroDosMetrosDoKit, marcarAlteracao, metrosDosKits, quantidadeDoItemNoKit, quantidadeNosMetros, voltarAoPadrao,
+  ajusteDosMetros, aplicarMetros, materiaisDaLinha, camposMetrosParaGravar, erroDosMetrosDoKit, marcarAlteracao, metrosDosKits, quantidadeDoItemNoKit, quantidadeNosMetros, voltarAoPadrao,
 } from "@/lib/orcamentos/metros-linha";
 import { expandirComposicao } from "@/lib/estoque/composicao";
 import { materializarComposicao, prepararServicosComMateriais, valorDaLinha, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
@@ -90,5 +90,22 @@ describe("metros de linha", () => {
     expect(erroDosMetrosDoKit({}, [{ quantidade: 1, escalaComprimento: true }])).toMatch(/itens que acompanham/);
     // Arredondar sem acompanhar os metros: não é erro (a gravação ignora; a tela nem oferece)
     expect(erroDosMetrosDoKit({ comprimentoPadrao: 3 }, [{ quantidade: 1, arredondaCima: true }])).toBeNull();
+  });
+
+  it("a quantidade do serviço multiplica: o padrão de uma unidade × a quantidade, menos o mudado à mão e o avulso", () => {
+    const de = (quantidade: number, quantidadePorUnidade: number | null, extra = {}) => ({ quantidade, quantidadePadrao: quantidadePorUnidade ?? 0, quantidadePorUnidade, ...extra });
+    const q = (ms: { quantidade: number; quantidadePadrao: number }[]) => ms.map((m) => [m.quantidade, m.quantidadePadrao]);
+    const linha = [de(1, 1), de(0.2, 0.2), de(3, 1), de(0, 1), de(2, null)];
+    const cinco = materiaisDaLinha(linha, { quantidade: 5 });
+    expect(q(cinco)).toEqual([[5, 5], [1, 1], [3, 5], [0, 5], [2, 0]]);
+    // Refazer não acumula; campo em digitação (vazio, zero) não mexe; voltar a 1 volta ao começo
+    expect(materiaisDaLinha(cinco, { quantidade: 5 })).toEqual(cinco);
+    expect(materiaisDaLinha(cinco, { quantidade: 0 })).toEqual(cinco);
+    expect(materiaisDaLinha(cinco, { quantidade: "" })).toEqual(cinco);
+    expect(materiaisDaLinha(cinco, { quantidade: 1 })).toEqual(linha);
+    // Barra de 2 m arredondada em cada unidade: 2 instalações de 5 m = 2 × 3 barras; gravado sem o valor por unidade, uma vez
+    const barra = de(2, 2, { escalaComprimento: true, arredondaCima: true, quantidadePorMetro: 0.5, alteradoMao: false });
+    const cincoMetros = { quantidade: 2, metrosPadrao: 3, metrosLinha: 5 };
+    expect(q(materiaisDaLinha([barra, { ...barra, quantidadePorUnidade: null }], cincoMetros))).toEqual([[6, 6], [3, 3]]);
   });
 });

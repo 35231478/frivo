@@ -734,6 +734,8 @@ export const materialOrcamentoSchema = z.object({
   escalaComprimento: z.boolean().optional(),
   arredondaCima: z.boolean().optional(),
   quantidadePorMetro: z.preprocess((v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v.trim().replace(",", ".")) : Number(v)), z.number().nonnegative("A quantidade do material não pode ser negativa. Informe zero ou mais.").max(1_000_000).nullable()).optional(),
+  // Quanto uma unidade do serviço usa: o servidor refaz o padrão por ela × a quantidade da linha
+  quantidadePorUnidade: z.preprocess((v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v.trim().replace(",", ".")) : Number(v)), z.number().nonnegative("A quantidade do material não pode ser negativa. Informe zero ou mais.").max(1_000_000).nullable()).optional(),
   alteradoMao: z.boolean().optional(),
 }).strict();
 

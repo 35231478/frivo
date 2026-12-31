@@ -43,6 +43,16 @@ O servidor **refaz** o padrão dos itens que acompanham a partir dos metros (o q
 metros da linha. **Gerar OS** copia os metros e os materiais; o serviço lançado **direto na OS** também vem com os metros
 do kit; a **separação** separa a quantidade recalculada.
 
+## Quantidade do serviço
+
+SQL aditivo: `prisma/sql/2027-07-25_material_por_unidade.sql` (`quantidade_por_unidade` em `orcamento_materiais` e
+`os_materiais`, vazia no que já existe).
+- A composição e os metros são de **uma unidade** do serviço; o material da linha é esse valor **× a quantidade** (5 m de
+  "Metro adicional", 1 m de tubo por metro: 5 m de tubo). Vale para reserva, baixa, custo e compra sugerida.
+- Mudar a quantidade refaz o padrão; a quantidade mudada à mão fica. O avulso não multiplica.
+- Material com a coluna vazia foi gravado antes da regra e não multiplica, nem ao editar a linha.
+- O **valor do metro adicional** continua por linha: não multiplica pela quantidade.
+
 ## Contas (à mão, nos testes)
 Kit "Linha split": 3 m, R$ 150,00; tubo de cobre (kg, uso em m, 1 m = 0,123 kg) 1 m/m; isolamento 0,5/m arredondando;
 suporte 1. Instalação R$ 800,00:
