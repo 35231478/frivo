@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rascunho: painel inicial do portal, direção A (uma lista só)</title>
+<link rel="stylesheet" href="estilo.css"></head>
+<body>
+<!-- Direção A: uma coluna, o que pede ação primeiro. Dados fictícios do Colégio Novo Horizonte (três locais), visto pelo administrador. -->
+<div class="topo">
+  <div><b>Polar Climatização</b><small>Portal do cliente · Colégio Novo Horizonte</small></div>
+  <div class="pessoa"><span class="avatar">CM</span><span class="nome">Carlos Menezes</span></div>
+</div>
+<div class="casca">
+  <nav class="menu"><a class="ativo">Início</a><a>Chamados</a><a>Equipamentos</a><a>Agenda</a><a>Documentos</a><a>Faturas</a></nav>
+  <main>
+    <div class="cabeca">
+      <h1>Início</h1>
+      <a class="btn principal">Abrir chamado</a>
+    </div>
+
+    <section class="cartao" data-bloco="precisa-de-voce">
+      <header><h2>Precisa de você<span>3</span></h2></header>
+      <div class="linha"><div><div class="p">Orçamento ORC-9001</div><div class="apoio"><span>Troca da condensadora do bloco B</span><span>Unidade Norte</span><span>Válido até 18/12</span></div></div>
+        <div class="dir"><span class="valor">R$ 18.450,00</span><a>Aprovar</a></div></div>
+      <div class="linha"><div><div class="p">Fatura de novembro</div><div class="apoio"><span>Para aprovar</span></div></div>
+        <div class="dir"><span class="valor">R$ 4.200,00</span><a>Aprovar</a></div></div>
+      <div class="linha"><div><div class="p">Manutenção preventiva concluída</div><div class="apoio"><span>Matriz</span><span>01/12</span></div></div>
+        <div class="dir"><a>Confirmar</a></div></div>
+    </section>
+
+    <section class="cartao lista-os" data-bloco="em-andamento">
+      <header><h2>Em andamento<span>3</span></h2><a>Chamados</a></header>
+      <div class="linha"><div><div class="p">Visita técnica</div><div class="apoio"><span>Unidade Norte</span><span>Rafael Moura</span></div></div>
+        <div class="dir"><span class="quando em-execucao"><span class="ponto laranja"></span>Técnico no local desde 09:00</span></div></div>
+      <div class="linha"><div><div class="p">Manutenção corretiva</div><div class="apoio"><span>Matriz</span><span>Diego Santana</span></div></div>
+        <div class="dir"><span class="quando">Técnico vem amanhã, 14:00</span></div></div>
+      <div class="linha"><div><div class="p">Vazamento na sala 12</div><div class="apoio"><span>Unidade Sul</span><span>Aberto por Paula Teixeira</span></div></div>
+        <div class="dir"><span class="quando" style="color:var(--muted)">Aguardando agendamento</span></div></div>
+    </section>
+
+    <div class="grade">
+      <section class="cartao" data-bloco="ultima-visita">
+        <header><h2>Última visita</h2><a>Agenda</a></header>
+        <div class="linha"><div><div class="p">Limpeza química</div><div class="apoio"><span>Unidade Sul</span><span>05/12</span><span>Rafael Moura</span></div></div>
+          <div class="dir"><a>Relatório</a></div></div>
+      </section>
+      <section class="cartao" data-bloco="pmoc">
+        <header><h2>PMOC</h2><a>Documentos</a></header>
+        <div class="linha"><div><div class="p"><span class="ponto verde"></span>Em dia</div><div class="apoio"><span>Plano válido até 31/03/2027</span><span>Próxima preventiva 24/12</span></div></div></div>
+      </section>
+    </div>
+  </main>
+</div>
+<nav class="abas"><a class="ativo">Início</a><a>Chamados</a><a>Equip.</a><a>Agenda</a><a>Mais</a></nav>
+</body></html>
