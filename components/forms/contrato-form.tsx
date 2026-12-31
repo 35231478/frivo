@@ -140,7 +140,7 @@ export interface ContratoNaVenda {
   itens: ItemTabela[];
   onItens: React.Dispatch<React.SetStateAction<ItemTabela[]>>;
   venda: VendaNaTela;
-  /** Mandar antes ao cliente, como proposta (Opções avançadas), com o que já foi digitado; ausente = quem só cria contratos */
+  /** Mandar antes ao cliente, como proposta (ao lado do tipo da venda), com o que já foi digitado; ausente = quem só cria contratos */
   onProposta?: (digitado: ContratoDigitado) => void;
 }
 
