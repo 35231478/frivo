@@ -147,7 +147,7 @@ function Item({ item: i, f, faltas, travado, mudar, aoTirar }: {
           <InputDinheiro semPrefixo placeholder="" aria-label={`Preço unitário de ${i.nome}`} valor={i.preco} disabled={travado || precoTravado} className={cn("text-right", i.preco === null && "border-atencao")} data-preco-item
             onChange={(preco) => mudar((x) => ({ ...x, preco, origem: preco === null ? "SEM" : "DIGITADO" }))} />
         </Numero>
-        <div className="ml-auto flex items-baseline gap-2 text-right sm:block"><p className="text-xs text-ink-muted sm:h-5">Valor total</p><p className="flex items-center justify-end tabular-nums text-ink sm:h-10" data-total-item>{i.preco === null ? "Em branco" : formatarMoeda(v.total)}</p></div>
+        <div className="ml-auto flex items-baseline gap-2 text-right sm:block"><p className="text-xs text-ink-muted sm:flex sm:h-5 sm:items-center sm:justify-end">Valor total</p><p className="flex items-center justify-end tabular-nums text-ink sm:h-10" data-total-item>{i.preco === null ? "Em branco" : formatarMoeda(v.total)}</p></div>
       </div>
       <p className={cn("flex items-start gap-1.5 text-xs", i.origem === "SEM" ? "text-atencao-texto" : "text-ink-muted")} data-origem-preco={i.origem}>
         {i.origem === "SEM" && <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />}<span className="min-w-0 break-words">{textoDaOrigem(i)}{precoTravado && ", sem alteração neste perfil"}</span>
