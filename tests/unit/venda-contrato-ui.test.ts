@@ -66,12 +66,12 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 async function montar(props: Record<string, unknown> = {}, permissoes = permissoesTotais()) {
-  const [{ NovaVendaOuContrato }, { PermissoesProvider }] = await Promise.all([import("@/components/contratos/nova-venda-contrato"), import("@/components/providers/permissoes-provider")]);
+  const [{ NovaVendaOuContrato }, { PermissoesProvider }, { Avisos }] = await Promise.all([import("@/components/contratos/nova-venda-contrato"), import("@/components/providers/permissoes-provider"), import("@/components/ui/avisos")]);
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   await act(async () => {
-    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(NovaVendaOuContrato as any, { mode: "novo", clienteIdInicial: "c1", venda: VENDA, contrato: CONTRATO, ...BASE, ...props }) }));
+    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(NovaVendaOuContrato as any, { mode: "novo", clienteIdInicial: "c1", venda: VENDA, contrato: CONTRATO, ...BASE, ...props }), createElement(Avisos)) }));
   });
   await esperar();
 }
@@ -186,6 +186,19 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect($("[data-formulario-contrato]")).not.toBeNull();
     await salvar();
     expect(postContrato()).toMatchObject({ clienteId: "c1", status: "ATIVO", itens: [{ servicoId: "s1" }] });
+  });
+
+  // Início em 23/12/2026: 22/06/2027 fecha 6 meses; 30/06/2027 não fecha, e antes virava 12 meses sem aviso
+  it.each([["22/06/2027", "6", HOJE], ["30/06/2027", null, null]])("Mandar antes como proposta com término em %s: vigência %s", async (data, meses, inicio) => {
+    await montar();
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    await escolher($$<HTMLSelectElement>("select").find((x) => [...x.options].some((o) => o.value === "DATA"))!, "DATA");
+    await digitar($("input[aria-label='Data de término']"), data);
+    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    expect(document.body.textContent!.includes("O término em 30/06/2027 não fecha em meses inteiros")).toBe(meses === null);
+    await salvar();
+    expect(postOrcamento()).toMatchObject({ vigenciaMeses: meses, dataInicioContrato: inicio });
   });
 
   it("sem a permissão de orçamento, a proposta não é oferecida", async () => {

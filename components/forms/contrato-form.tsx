@@ -152,6 +152,8 @@ export interface ContratoDigitado {
   desconto: Desconto | null;
   proposta: Partial<Pick<PropostaState, "valorMensal" | "frequenciaContrato" | "intervaloContrato" | "dataInicioContrato" | "vigenciaMeses" | "diaFaturamento" | "diaVencimentoContrato" | "responsavelTecnicoId" | "artId" | "artNumero">>;
   venda: { categoriaId: string; centroCustoId: string; contaBancariaId: string; observacaoPagamento: string; observacaoNota: string; vendedorId: string };
+  /** O término "Em uma data" que não fecha em meses inteiros: a proposta só conta meses, e a vigência vai em branco */
+  terminoFora: string | null;
 }
 
 interface ContratoFormProps {
@@ -603,15 +605,17 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
     const v = getValues(), texto = (x: unknown) => (typeof x === "string" ? x : "");
     const inicio = texto(v.dataInicio), dia = Number(v.diaFaturamento) || null;
     const locais = (v.unidadeIds ?? []) as string[];
+    // A data de término vira meses só quando fecha certo, e aí o início vai junto: sem ele, o término andaria
+    const fim = termino.emData ? texto(v.dataFim).slice(0, 10) : "", mesesDaData = fim ? mesesDoPeriodo(inicio || hoje, fim) : null;
     return {
       nome: texto(v.nome), descricao: texto(v.descricaoServicos), observacao: texto(v.observacoes), unidadeId: locais.length === 1 ? locais[0] : null,
       desconto: desconto.valor ? { valor: desconto.valor, tipo: desconto.tipo ?? "VALOR" } : null,
       proposta: {
         ...(valorMensalVal && { valorMensal: String(valorMensalVal) }),
         frequenciaContrato: repeticao.periodicidade ?? "MENSAL", intervaloContrato: repeticao.intervaloMeses ?? null,
-        ...(inicio && inicio !== hoje && { dataInicioContrato: inicio }),
+        ...(inicio && (inicio !== hoje || mesesDaData) && { dataInicioContrato: inicio }),
         ...(dia && dia !== Number(hoje.slice(8)) && { diaFaturamento: String(dia) }),
-        ...(!termino.emData && { vigenciaMeses: termino.meses }),
+        ...(!termino.emData ? { vigenciaMeses: termino.meses } : fim && { vigenciaMeses: mesesDaData ? String(mesesDaData) : "" }),
         ...(v.tipoVencimento === "DIA_FIXO_MES" && v.diaFixoMes && { diaVencimentoContrato: String(v.diaFixoMes) }),
         ...(v.responsavelTecnicoId && { responsavelTecnicoId: v.responsavelTecnicoId }),
         ...(artSel.id && { artId: artSel.id, artNumero: artSel.numero ?? "" }),
@@ -620,6 +624,7 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
         categoriaId: texto(v.categoriaId), centroCustoId: texto(v.centroCustoId), contaBancariaId: texto(v.contaBancariaId),
         observacaoPagamento: texto(v.observacoesPagamento), observacaoNota: texto(v.observacaoNota), vendedorId,
       },
+      terminoFora: fim && !mesesDaData ? fim : null,
     };
   }
   const vencimentos = vencimentosPrevistos({
