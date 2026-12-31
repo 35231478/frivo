@@ -1,7 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
-import { anexosDoLocal } from "@/lib/localizacoes/anexos-server";
+import { anexosDoLocal, semTabela } from "@/lib/localizacoes/anexos-server";
+import { conjuntoParaDesfazer } from "@/lib/clientes/inativar-conjunto-server";
+import { textoDoConjunto } from "@/lib/clientes/inativar-conjunto";
 
 export interface Vinculo { id: string; titulo: string; detalhe: string; href: string }
 /** `total` conta todos; `itens` traz os primeiros */
@@ -23,7 +25,7 @@ export async function carregarLocal(empresaId: string, id: string, ve: Record<Gr
   if (!local) return null;
   const { cliente: { contatosCliente, ...cliente }, ...unidade } = local;
 
-  const [equipamentos, totalEquipamentos, contratos, pmocs, projetos, anexos] = await Promise.all([
+  const [equipamentos, totalEquipamentos, contratos, pmocs, projetos, anexos, junto] = await Promise.all([
     ve.equipamentos ? prisma.equipamento.findMany({
       where: { empresaId, unidadeId: id, ativo: true }, orderBy: [{ nome: "asc" }, { marca: "asc" }, { modelo: "asc" }], take: MAX_ITENS,
       select: { id: true, nome: true, tipo: true, capacidade: true, marca: true, modelo: true, localizacao: true, setor: true, patrimonio: true, tipoEquipamento: { select: { nome: true } } },
@@ -35,11 +37,14 @@ export async function carregarLocal(empresaId: string, id: string, ve: Record<Gr
     ve.pmoc ? prisma.pmoc.findMany({ where: { empresaId, unidadeId: id, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [],
     ve.projetos ? prisma.projeto.findMany({ where: { empresaId, unidadeId: id }, orderBy: { criadoEm: "desc" }, select: { id: true, numero: true, titulo: true } }) : [],
     anexosDoLocal(empresaId, id),
+    local.ativo ? null : conjuntoParaDesfazer(empresaId, id).catch((e) => { if (semTabela(e)) return null; throw e; }),
   ]);
 
   const grupo = (g: GrupoVinculos["id"], titulo: string, itens: Vinculo[], total = itens.length, hrefTodos: string | null = null): GrupoVinculos[] =>
     ve[g] ? [{ id: g, titulo, total, itens: itens.slice(0, MAX_ITENS), hrefTodos }] : [];
   return {
+    /** O que saiu junto com o local e o Desfazer reativa ("3 equipamentos e 1 plano em rascunho") */
+    inativadoCom: junto && textoDoConjunto(junto.equipamentos.length, junto.planos.length),
     local: unidade, cliente, contatos: contatosCliente,
     vinculos: [
       ...grupo("equipamentos", "Equipamentos", equipamentos.map((e) => ({
