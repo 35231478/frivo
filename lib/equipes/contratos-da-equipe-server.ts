@@ -24,12 +24,13 @@ export const whereContratosDaEquipe = (empresaId: string, quem: string) => ({
   ...(quem === SEM_EQUIPE ? { equipePreventivaId: null, tecnicoPreventivaId: null } : quem.startsWith("t:") ? { tecnicoPreventivaId: donoDoContrato(quem).tecnicoId } : { equipePreventivaId: quem }),
 }) satisfies Prisma.ContratoWhereInput;
 
-const tiposQueUsam = async (db: Db, empresaId: string) => (await db.tipoOs.findMany({ where: { empresaId, ...TIPO_USA_EQUIPE_DO_CONTRATO }, select: { id: true } })).map((t) => t.id);
+/** Os tipos de OS que contam como visita da equipe do contrato */
+export const tiposQueUsamAEquipe = async (db: Db, empresaId: string) => (await db.tipoOs.findMany({ where: { empresaId, ...TIPO_USA_EQUIPE_DO_CONTRATO }, select: { id: true } })).map((t) => t.id);
 
 interface Visitas { noMes: number; proxima: Date | null }
 /** As visitas de cada contrato: as deste mês (feitas e a fazer) e a próxima, de hoje em diante e ainda não concluída */
 async function visitasDosContratos(empresaId: string, contratoIds: string[], agora: Date): Promise<Map<string, Visitas>> {
-  const tipos = contratoIds.length ? await tiposQueUsam(prisma, empresaId) : [];
+  const tipos = contratoIds.length ? await tiposQueUsamAEquipe(prisma, empresaId) : [];
   if (!tipos.length) return new Map();
   const mes = inicioMesBR(agora), proximo = inicioMesBR(agora, 1), hoje = inicioHojeBR(agora);
   const linhas = await prisma.$queryRaw<{ contrato: string; no_mes: number; proxima: Date | null }[]>`
@@ -177,7 +178,7 @@ const jaEsta = (c: EquipeDoContrato, novo: Executor | null) => igual(daEquipe(c)
 export async function contarFuturasDosContratos(empresaId: string, contratoIds: string[], para: string, agora = new Date()): Promise<number> {
   const [cs, tipos] = await Promise.all([
     prisma.contrato.findMany({ where: { empresaId, id: { in: contratoIds } }, select: { id: true, ...SELECT_EQUIPE } }),
-    tiposQueUsam(prisma, empresaId),
+    tiposQueUsamAEquipe(prisma, empresaId),
   ]);
   const novo = donoDoContrato(para);
   const l = await futurasDosContratos(prisma, empresaId, cs.filter((c) => !jaEsta(c, novo)).map((c) => ({ id: c.id, de: daEquipe(c) })), novo, tipos, agora);
@@ -197,7 +198,7 @@ export async function moverContratos(
   const r: ResultadoMover = { contratos: 0, os: 0, ficaram: [] };
   const avisos: TrocaFeita[] = [];
   const novo: Executor | null = para ? donoDoContrato(para) : null;
-  const tipos = novo && levarFuturas ? await tiposQueUsam(prisma, empresaId) : [];
+  const tipos = novo && levarFuturas ? await tiposQueUsamAEquipe(prisma, empresaId) : [];
   try {
     for (const id of [...new Set(contratoIds)].sort()) {
       const daVez: TrocaFeita[] = [];

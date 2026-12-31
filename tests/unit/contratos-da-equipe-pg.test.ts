@@ -28,7 +28,7 @@ const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => 
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Gabriela", email: "g@x.exemplo", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
 };
 
-const ROTAS = { daEquipe: "equipes/[id]/contratos", mover: "equipes/contratos/mover", equipe: "equipes/[id]", impacto: "equipes/[id]/impacto", colaborador: "tecnicos/[id]", impactoColaborador: "tecnicos/[id]/impacto", demitir: "tecnicos/[id]/demitir", sugerida: "contratos/equipe-sugerida" } as const;
+const ROTAS = { daEquipe: "equipes/[id]/contratos", mover: "equipes/contratos/mover", equipe: "equipes/[id]", impacto: "equipes/[id]/impacto", colaborador: "tecnicos/[id]", impactoColaborador: "tecnicos/[id]/impacto", demitir: "tecnicos/[id]/demitir", sugerida: "contratos/equipe-sugerida", ocupacao: "equipes/contratos/ocupacao" } as const;
 async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; corpo?: unknown; query?: string } = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/api/${ROTAS[rota]}/route`);
   const req = new NextRequest(`http://localhost/api/x${op.query ? `?${op.query}` : ""}`, { method: metodo, headers: { "Content-Type": "application/json" }, body: op.corpo === undefined ? undefined : JSON.stringify(op.corpo) });
@@ -271,6 +271,52 @@ describe.skipIf(!URL_PG)("Contratos da equipe (PostgreSQL real)", () => {
     expect(await pedir()).toMatchObject({ equipeId: "eqSul", visitas: 2 });
     como(montarPermissoes({ contratos: ["visualizar"] })); expect(await pedir()).toBeNull();
     como(permissoesTotais(), "e2"); expect(await pedir()).toBeNull();
+  });
+
+  it("a carga: visitas, equipamentos e horas por mês, pela duração ou pela média do local, contra a jornada", async () => {
+    const faixas = [{ dias: ["SEG", "TER", "QUA", "QUI", "SEX"], entrada: "08:00", saida: "17:00", intervaloInicio: "12:00", intervaloFim: "13:00" }];
+    await prisma.tecnico.updateMany({ where: { id: { in: ["tLia", "tBeto", "tRita"] } }, data: { jornadaFaixas: faixas } });
+    await contrato("ct1", { equipePreventivaId: "eqNorte" }); await contrato("ct2", { equipePreventivaId: "eqNorte" }); await contrato("ct3", { equipePreventivaId: "eqSul" }); await contrato("ct4", { equipePreventivaId: "eqNorte", status: "SUSPENSO" });
+    const noLocal = async (id: string, unidadeId: string, equipamentos: string[] = []) => {
+      await prisma.ordemServico.update({ where: { id }, data: { unidadeId } });
+      if (equipamentos.length) await prisma.atividadeEquipamento.createMany({ data: equipamentos.map((equipamentoId) => ({ atividadeId: `a${id}`, equipamentoId })) });
+      return id;
+    };
+    // O histórico do Anexo: 3 h em julho (com 1 h de pausa) e 1 h em agosto = média de 1h30
+    const julho = await noLocal(await os("ct2", "2026-07-10", { ...NORTE, status: "CONCLUIDA", iniciadaEm: new Date("2026-07-10T12:00:00Z"), concluidaEm: new Date("2026-07-10T15:00:00Z") }, { status: "CONCLUIDA" }), "u2");
+    await prisma.atividadePausa.create({ data: { empresaId: "e1", atividadeId: `a${julho}`, motivo: "Almoço", clientId: "p1", inicio: new Date("2026-07-10T13:00:00Z"), fim: new Date("2026-07-10T14:00:00Z") } });
+    await noLocal(await os("ct2", "2026-08-10", { ...NORTE, status: "CONCLUIDA", iniciadaEm: new Date("2026-08-10T12:00:00Z"), concluidaEm: new Date("2026-08-10T13:00:00Z") }, { status: "CONCLUIDA" }), "u2");
+    await noLocal(await os("ct1", "2026-11-20", { ...NORTE, duracaoMin: 240 }), "u1", ["q1", "q2"]);
+    await noLocal(await os("ct2", "2026-11-23", NORTE), "u2", ["q2"]);
+    await noLocal(await os("ct1", "2026-12-10", NORTE), "u1", ["q1"]); // a Sede não tem histórico
+    await os("ct1", "2026-11-24", { ...NORTE, duracaoMin: 600, tipoOsId: "toCorr" }); await os("ct4", "2026-11-25", { ...NORTE, duracaoMin: 600 });
+    const { carga } = (await chamar("daEquipe", "GET", { id: "eqNorte" })).json;
+    // Novembro de 2026: 21 dias úteis menos Finados (02) e a Consciência Negra (20)
+    expect(carga).toEqual([
+      { mes: "2026-11", jornada: 19 * 480, visitas: 2, equipamentos: 3, minutos: 330, semDuracao: 0 },
+      { mes: "2026-12", jornada: 22 * 480, visitas: 1, equipamentos: 1, minutos: 0, semDuracao: 1 },
+      { mes: "2027-01", jornada: 20 * 480, visitas: 0, equipamentos: 0, minutos: 0, semDuracao: 0 },
+    ]);
+
+    // Como fica: quem perde e quem recebe, sem gravar nada
+    const pedir = async (corpo: unknown) => await chamar("ocupacao", "POST", { corpo });
+    const fica = (await pedir({ contratoIds: ["ct1"], de: "eqNorte", para: "eqSul" })).json.ocupacao;
+    expect(fica.map((l: any) => [l.nome, l.meses[0]])).toEqual([["Equipe Norte", { mes: "2026-11", antes: 4, depois: 1 }], ["Equipe Sul", { mes: "2026-11", antes: 0, depois: 3 }]]);
+    expect(fica[1].meses[1]).toEqual({ mes: "2026-12", antes: 0, depois: null }); // só a visita sem duração: sem número
+    expect((await prisma.contrato.findUnique({ where: { id: "ct1" } })).equipePreventivaId).toBe("eqNorte");
+    expect((await pedir({ contratoIds: ["ct1"], de: "eqNorte", para: null })).json.ocupacao).toHaveLength(1);
+    expect((await pedir({ contratoIds: ["ct1"], de: "eqNorte", para: "t:tRita" })).json.ocupacao[1]).toMatchObject({ nome: "Rita Campos (fictícia)", meses: [{ antes: 0, depois: 3 }, {}, {}] });
+    // Depois de passar, é o que a conta disse
+    await mover(["ct1"], "eqSul", { levarFuturas: true });
+    const { cargaDasEquipes } = await import("@/lib/equipes/carga-server"), { ocupacao } = await import("@/lib/equipes/carga");
+    const depois = await cargaDasEquipes("e1", ["eqNorte", "eqSul"], 1);
+    expect([ocupacao(depois.get("eqNorte")![0]), ocupacao(depois.get("eqSul")![0])]).toEqual([1, 3]);
+    // Outra empresa não lê; quem não vê as OS não recebe a conta; sem permissão, não entra
+    como(permissoesTotais(), "e2"); expect((await pedir({ contratoIds: ["ct1"], de: "eqSul", para: "eqNorte" })).json.ocupacao).toEqual([]);
+    como(montarPermissoes({ equipes: ["visualizar", "gerenciar"], contratos: ["visualizar", "editar"] }));
+    expect((await pedir({ contratoIds: ["ct1"], de: "eqSul", para: "eqNorte" })).json.ocupacao).toEqual([]);
+    expect((await chamar("daEquipe", "GET", { id: "eqSul" })).json).not.toHaveProperty("carga");
+    como(montarPermissoes({ equipes: ["visualizar"], contratos: ["editar"] })); expect((await pedir({ contratoIds: ["ct1"], de: null, para: null })).status).toBe(403);
   });
 
   it("a lista de Contratos filtra por equipe, colaborador e sem equipe; a consulta de diagnóstico só lê", async () => {

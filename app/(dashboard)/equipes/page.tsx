@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { soProprios } from "@/lib/escopo/proprios";
+import { ocupacao } from "@/lib/equipes/carga";
+import { cargaDasEquipes } from "@/lib/equipes/carga-server";
 import { numerosDasEquipes } from "@/lib/equipes/contratos-da-equipe-server";
 import { enderecoDaGaveta } from "@/lib/equipes/endereco";
 import { lerFiltrosEquipes, montarOrderByEquipes, whereEquipes } from "@/lib/equipes/listagem";
@@ -47,11 +49,14 @@ export default async function EquipesPage({ searchParams }: { searchParams: Prom
   const veContratos = p("contratos", "visualizar") && (await temModulo(empresaId, "contratos"));
   const veVisitas = veContratos && p("ordens", "visualizar") && !soProprios(session.user, "ordens");
   const ids = equipes.map((e) => e.id);
-  const [fotos, numeros] = await Promise.all([fotosDasEquipes(ids), veContratos ? numerosDasEquipes(empresaId, ids, veVisitas) : null]);
+  const [fotos, numeros, carga] = await Promise.all([
+    fotosDasEquipes(ids), veContratos ? numerosDasEquipes(empresaId, ids, veVisitas) : null, veVisitas ? cargaDasEquipes(empresaId, ids, 1) : null,
+  ]);
   const itens: EquipeLinha[] = equipes.map((e) => ({
     id: e.id, nome: e.nome, cor: e.cor, ativa: e.status === "ATIVA", foto: fotos.get(e.id) ?? null, lider: e.lider?.nome ?? null,
     membros: e.membros.map((m) => m.nome), veiculos: e.veiculos.map((v) => v.placa), criadoEm: e.criadoEm.toISOString(),
     observacoes: e.observacoes, contratos: numeros?.porEquipe.get(e.id)?.contratos ?? 0, visitas: numeros?.porEquipe.get(e.id)?.visitas ?? 0,
+    ocupacao: carga?.get(e.id)?.[0] ? ocupacao(carga.get(e.id)![0]) : null,
   }));
 
   return <EquipesListaClient itens={itens} total={total} filtros={f} resumo={{ ativas, inativas }} podeGerenciar={p("equipes", "gerenciar")}

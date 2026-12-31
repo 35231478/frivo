@@ -17,6 +17,8 @@ import { ErroAoCarregar, PrimeiraVez, SemResultado } from "@/components/ui/sem-d
 import { toast } from "@/components/ui/avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { DETALHE_FUTURAS, SEM_EQUIPE, somaDosContratos, textoLevarFuturas, textoMovidos, type ContratoDaEquipe } from "@/lib/equipes/contratos-da-equipe";
+import type { MesDaCarga } from "@/lib/equipes/carga";
+import { CargaDaEquipe, ComoFica } from "@/components/equipes/carga-equipe";
 import { UsarSugestao } from "@/components/equipes/sugestao-de-equipe";
 import { PassarContratos, passarContratos, useFuturasDosContratos } from "@/components/equipes/passar-contratos";
 
@@ -87,12 +89,13 @@ const motivoDe = (e: unknown) => (e instanceof TypeError ? "Sem conexão. Tente 
 
 function Contratos({ equipeId, nome, ativa, podeMover, aoMudar }: { equipeId: string | null; nome: string | null; ativa: boolean; podeMover: boolean; aoMudar: () => void }) {
   const [lista, setLista] = useState<ContratoDaEquipe[] | null>(null);
+  const [carga, setCarga] = useState<MesDaCarga[] | null>(null);
   const [erro, setErro] = useState("");
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [modo, setModo] = useState<"lista" | "adicionar" | "passar">("lista");
   const carregar = useCallback(async () => {
     setErro("");
-    try { setLista((await ler(`/api/equipes/${equipeId ?? SEM_EQUIPE}/contratos`)).contratos); setMarcados(new Set()); }
+    try { const d = await ler(`/api/equipes/${equipeId ?? SEM_EQUIPE}/contratos`); setLista(d.contratos); setCarga(d.carga ?? null); setMarcados(new Set()); }
     catch (e) { setErro(motivoDe(e)); }
   }, [equipeId]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -112,6 +115,7 @@ function Contratos({ equipeId, nome, ativa, podeMover, aoMudar }: { equipeId: st
 
   return (
     <div className="space-y-4" data-aba-contratos>
+      {carga && <CargaDaEquipe meses={carga} />}
       <div className="flex flex-wrap items-center gap-2">
         {podeMover && (
           <label className="flex min-h-[44px] items-center gap-2 text-sm text-ink">
@@ -241,6 +245,7 @@ function Adicionar({ equipeId, nome, onVoltar, aoAdicionar }: { equipeId: string
       {r && r.total > r.itens.length && <p className="text-xs text-ink-muted">{r.itens.length} de {r.total} contratos. Pesquise para achar os outros.</p>}
       {futuras.erro && <ErroAoCarregar compacto oque="as OS futuras" motivo={futuras.erro} onTentar={futuras.recontar} />}
       <CaixaOsFuturas id="adicionar-contratos" n={futuras.n} marcado={levar} onChange={setLevar} texto={textoLevarFuturas} detalhe={DETALHE_FUTURAS} />
+      <ComoFica ids={ids} de={null} para={equipeId} ligado={levar} />
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onVoltar} disabled={enviando}>Cancelar</Button>
         <Button type="button" onClick={() => void adicionar()} disabled={!ids.length || enviando || futuras.contando || !!futuras.erro} data-confirmar-adicionar>

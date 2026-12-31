@@ -29,6 +29,11 @@ async function montar(el: ReactElement, permissoes: Permissoes = permissoesTotai
 }
 const c = (id: string, extra: object = {}) => ({ id, numero: id.toUpperCase(), nome: null, cliente: `Cliente ${id} (fictício)`, equipe: "Equipe Norte", locais: ["Sede", "Anexo"], equipamentos: 3, proximaVisita: "2027-01-05", visitasNoMes: 2, ...extra });
 
+const CARGA = [
+  { mes: "2027-01", jornada: 9600, visitas: 3, equipamentos: 8, minutos: 2160, semDuracao: 0 },
+  { mes: "2027-02", jornada: 8640, visitas: 2, equipamentos: 5, minutos: 0, semDuracao: 2 },
+  { mes: "2027-03", jornada: 9600, visitas: 0, equipamentos: 0, minutos: 0, semDuracao: 0 },
+];
 beforeEach(() => {
   pedidos = []; falharContagem = false; refresh.mockClear();
   impactos = [{ bloqueio: "Esta equipe tem 1 contrato. Escolha para qual equipe ele vai antes de inativar.", avisos: [], contratosDaEquipe: ["ct1"] }, { bloqueio: null, avisos: [] }];
@@ -39,11 +44,12 @@ beforeEach(() => {
       if (corpo.simular) return falharContagem ? Response.json({}, { status: 500 }) : Response.json({ n: 4 });
       return Response.json({ contratos: corpo.contratoIds.length, os: corpo.levarFuturas ? 4 : 0, ficaram: [] });
     }
+    if (url.endsWith("/contratos/ocupacao")) { pedidos.pop(); return Response.json({ ocupacao: [{ nome: "Equipe Norte", meses: [{ mes: "2027-01", antes: 60, depois: 35 }] }, { nome: "Equipe Sul", meses: [{ mes: "2027-01", antes: 90, depois: 115 }] }] }); }
     if (url.includes("/equipe-sugerida")) return Response.json({ sugestao: { equipeId: "s", nome: "Equipe Sul", visitas: 1 } });
     if (url.includes("/impacto")) return Response.json(impactos.length > 1 ? impactos.shift() : impactos[0]);
     if (url.includes("adicionar=1")) return Response.json({ itens: [c("ct8", { equipe: null }), c("ct9", { equipe: "Equipe Sul" })], total: 2 });
     if (url.includes("/sem-equipe/contratos")) return Response.json({ contratos: [c("ct7", { equipe: null, sugestao: { equipeId: "s", nome: "Equipe Sul", visitas: 12 } }), c("ct6", { equipe: null, sugestao: null })] });
-    if (url.includes("/contratos")) return Response.json({ contratos: [c("ct1"), c("ct2", { locais: ["Loja"], equipamentos: 1, visitasNoMes: 1, proximaVisita: null })] });
+    if (url.includes("/contratos")) return Response.json({ contratos: [c("ct1"), c("ct2", { locais: ["Loja"], equipamentos: 1, visitasNoMes: 1, proximaVisita: null })], carga: CARGA });
     if (url.includes("/api/equipes?resumo=1")) return Response.json([{ id: "n", nome: "Norte" }, { id: "s", nome: "Sul" }]);
     if (url === "/api/tecnicos") return Response.json([{ id: "bia", nome: "Bia Alves (fictícia)" }, { id: "caio", nome: "Caio Reis (fictício)" }]);
     return Response.json([]);
@@ -86,6 +92,27 @@ describe("Lista de Equipes", () => {
     await clicar($('tr[data-equipe-id="n"] [data-abrir-contratos]')); await esperar();
     expect($('[data-contrato-da-equipe="ct1"]')).toBeTruthy();
     expect($$('[data-aba-contratos] input[type="checkbox"], [data-passar-marcados], [data-adicionar-contratos]')).toEqual([]);
+  });
+});
+
+describe("Carga", () => {
+  it("na lista, a ocupação do mês; na aba Contratos, mês a mês, e sem duração só visitas e equipamentos", async () => {
+    await lista({ itens: [e("n", { ocupacao: 23 }), e("s", { ocupacao: null })] });
+    expect(txt($("thead"))).toContain("Ocupação do mês");
+    expect($$("tr [data-ocupacao]").map(txt)).toEqual(["23%"]);
+    // No celular, só quem tem visita no mês
+    expect($$("[data-contratos-cartao]").map(txt).filter((t) => t.includes("ocupação"))).toHaveLength(1);
+    await clicar($('tr[data-equipe-id="n"] [data-abrir-contratos]')); await esperar();
+    expect($$("[data-mes-carga]").map(txt)).toEqual(["Janeiro23%3 visitas, 8 equipamentos36h de 160h", "Fevereiro2 visitas, 5 equipamentos2 visitas sem duração", "MarçoSem visitas"]);
+  });
+  it("antes de passar, como fica a ocupação das duas; sem levar as visitas, o quadro some", async () => {
+    await lista(); await clicar($('tr[data-equipe-id="n"] [data-abrir-contratos]')); await esperar();
+    await clicar($("[data-marcar-todos]")); await clicar($("[data-passar-marcados]"));
+    expect($("[data-como-fica]")).toBeNull();
+    await escolher($("[data-equipe-destino]"), "s"); await esperar(330);
+    expect($$("[data-fica]").map(txt)).toEqual(["Equipe Norte60% → 35%", "Equipe Sul90% → 115%"]);
+    await clicar($("[data-caixa-futuras] input"));
+    expect($("[data-como-fica]")).toBeNull();
   });
 });
 

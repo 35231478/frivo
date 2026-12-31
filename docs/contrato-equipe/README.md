@@ -30,6 +30,19 @@ Tela Equipes, sem menu novo. As colunas Contratos e Visitas no mês aparecem par
 - **Lista de Contratos:** coluna e filtro Equipe.
 - **Permissões:** Equipes › Gerenciar e Contratos › Editar para passar; OS › Editar para levar as OS futuras.
 
+## A carga da equipe
+
+Só para quem vê contratos e todas as OS. É consulta: nada é gravado.
+
+- **Aba Contratos da equipe:** este mês e os dois seguintes, com visitas, equipamentos e horas previstas contra a jornada.
+- **Horas da visita:** a duração agendada na OS. Sem ela, a média das visitas concluídas naquele local nos últimos 12 meses, sem as pausas. Sem nenhuma das duas, a tela mostra só visitas e equipamentos e diz quantas ficaram sem duração.
+- **Horas da jornada:** a média da jornada dos colaboradores da equipe, porque a equipe vai junta à visita. Feriado fica fora.
+- **Férias e afastamento:** o cadastro guarda só a situação, sem datas. De férias, o colaborador sai da conta do mês corrente a partir de hoje. Afastado, sai dos três meses, também a partir de hoje.
+- **O que conta:** as visitas dos contratos ativos da equipe, nos tipos de OS que usam a equipe do contrato. Corretiva e obra ficam fora.
+- **As visitas seguem o contrato:** ao passar, as já feitas no mês corrente contam para a equipe nova, como na coluna Visitas no mês.
+- **Lista de Equipes:** coluna Ocupação do mês, em %. Acima de 100%, em destaque. Sem duração ou sem jornada, fica em branco.
+- **Passar, adicionar e inativar:** antes de confirmar, a ocupação das duas equipes, de quanto para quanto. Sem a caixa das OS futuras, o quadro some, porque a agenda não muda.
+
 Contratos que já existem: `prisma/sql/diagnostico/contratos-e-equipe-dos-planos.sql` lista cada um com a equipe dos planos dele. Só leitura, para aprovação; nada é preenchido.
 
 ## Para depois
