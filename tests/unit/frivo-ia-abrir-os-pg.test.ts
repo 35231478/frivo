@@ -285,10 +285,10 @@ describe.skipIf(!URL_PG)("Frivo IA: Abrir OS falando (PostgreSQL real)", () => {
     entrar({ ...todas, ordens: { ...todas.ordens, editar: false } }, "GESTOR");
     const { proposta: p } = await preparar(pedido);
     expect(p.formulario.podeAvisarCliente).toBe(false);
-    expect(p.avisos).toContain("O seu perfil não envia aviso ao cliente.");
+    expect(p.avisos).toContain("Este perfil não envia aviso ao cliente.");
     const n = await prisma.ordemServico.count();
     const r = await confirmar(p.token, comoEsta(p.formulario, { avisarCliente: true }));
-    expect([r.status, r.json.erro]).toEqual([400, "O seu perfil não envia aviso ao cliente. Desmarque a caixa para abrir a OS."]);
+    expect([r.status, r.json.erro]).toEqual([400, "Este perfil não envia aviso ao cliente. Desmarque a caixa para abrir a OS."]);
     expect(await prisma.ordemServico.count()).toBe(n);
     expect(m.emails).toEqual([]);
     expect((await confirmar(p.token, comoEsta(p.formulario))).status).toBe(200);

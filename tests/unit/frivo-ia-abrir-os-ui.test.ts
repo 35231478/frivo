@@ -146,7 +146,7 @@ describe("Chat da Frivo IA: o cartão da OS nova", () => {
     act(() => root.unmount()); root = createRoot(caixa); window.sessionStorage.clear();
     formulario = { ...FORMULARIO, podeAvisarCliente: false };
     await abrir();
-    expect([$<HTMLInputElement>("[data-avisar-cliente]")!.disabled, txt($("[data-sem-aviso-cliente]"))]).toEqual([true, "O seu perfil não envia aviso ao cliente."]);
+    expect([$<HTMLInputElement>("[data-avisar-cliente]")!.disabled, txt($("[data-sem-aviso-cliente]"))]).toEqual([true, "Este perfil não envia aviso ao cliente."]);
   });
 
   it("mudou a hora: a caixa do cliente volta a ficar desmarcada", async () => {

@@ -387,7 +387,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: cadastro, orçamento e fa
     semMedicoes.financeiro = { ...semMedicoes.financeiro, medicoes: false };
     entrar("dono", semMedicoes);
     sessao.atual.user.role = "GERENTE";
-    expect(await confirmar(r.propostas![0].token)).toMatchObject({ status: 403, texto: "O seu perfil não permite esta ação." });
+    expect(await confirmar(r.propostas![0].token)).toMatchObject({ status: 403, texto: "Este perfil não permite esta ação." });
     expect(await prisma.medicao.count({ where: { empresaId: "e1", clienteId: "c8" } })).toBe(0);
   });
 

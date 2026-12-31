@@ -248,7 +248,7 @@ export async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA):
   // O aviso ao cliente: pedido na fala, continua desmarcado. O cartão diz o que falta para ele sair
   const podeAvisarCliente = pode(ctx.permissoes, "ordens", "editar", ctx.role);
   if (i.avisarCliente) {
-    avisos.push({ campo: "avisarCliente", texto: !podeAvisarCliente ? "O seu perfil não envia aviso ao cliente." : dataAgendada ? "Aviso ao cliente pedido: marque a caixa no cartão para enviar." : "Aviso ao cliente pedido: informe a data e marque a caixa no cartão." });
+    avisos.push({ campo: "avisarCliente", texto: !podeAvisarCliente ? "Este perfil não envia aviso ao cliente." : dataAgendada ? "Aviso ao cliente pedido: marque a caixa no cartão para enviar." : "Aviso ao cliente pedido: informe a data e marque a caixa no cartão." });
   }
   if (dataAgendada) {
     for (const x of tecnicos.slice(0, 4)) (await agendaDoDia(x, dataAgendada, ctx)).forEach((texto) => avisos.push({ campo: "agenda", texto }));
