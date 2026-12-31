@@ -336,6 +336,22 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     for (const nome of ["capacitor", "cap"]) expect(await material(nome), nome).toHaveLength(2);
   });
 
+  /**
+   * À mão: serviço 349,99 + 0,13 kg × 180,00 = 23,40 (a linha da OS cobra com 2 casas) + 2,33 m × 32,50 = 75,73 → 449,12.
+   * O estoque baixa o que foi usado: 11,3 − 0,125 = 11,175 kg e 50 − 2,333 = 47,667 m.
+   */
+  it("quantidade com 3 casas: a fatura sai com o valor do cartão, e o estoque baixa o que foi usado", async () => {
+    const { valorDaFatura } = await import("@/lib/ia/fechar-os");
+    await os({ id: "os-1", valor: 349.99 });
+    const { token, f } = await cartao({ os: "OS-1", materiais: [{ nome: "fluido refrigerante", quantidade: 125, unidade: "g" }, { nome: "tubo", quantidade: 2.333, unidade: "m" }], passos: ["faturar"] });
+    const r = await confirmar(token, escolhas(f));
+    expect(r.json.feito?.passos?.map((p: any) => `${p.passo} ${p.situacao}`), JSON.stringify(r.json)).toEqual(["materiais feito", "concluir feito", "faturar feito"]);
+    const [fat] = await faturaDa("os-1");
+    expect([valorDaFatura(f), Number(fat.valorTotal), fat.contasReceber.map((c: any) => Number(c.valor))]).toEqual([449.12, 449.12, [449.12]]);
+    expect([await saldo("p-gas"), await saldo("p-tubo")]).toEqual([11.175, 47.667]);
+    expect((await lida("os-1")).itensOrcamento.map((i: any) => [Number(i.quantidade), Number(i.valorTotal)])).toEqual([[1, 349.99], [0.13, 23.4], [2.33, 75.73]]);
+  });
+
   it("material que já está na OS: informa o consumo, sem item novo e sem cobrar duas vezes", async () => {
     await os({ id: "os-1", materiais: { "p-tubo": 5 } });
     const { token, f } = await cartao({ os: "OS-1", materiais: [{ nome: "tubo", quantidade: 3, unidade: "metros" }], passos: ["faturar"] });

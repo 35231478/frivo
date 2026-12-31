@@ -24,7 +24,7 @@ import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { ErroRefEmpresa } from "@/lib/ref-empresa";
 import { lerProposta, type ConteudoProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import { podeCtx, type ContextoIA } from "@/lib/ia/base";
-import { MAX_CONTATOS_FECHAR, MAX_MATERIAIS_FECHAR, passoNaFrase, PASSOS_FECHAR, QUANTIDADE_MAX, resumoDosPassos, TITULO_PASSO, type EdicaoFechar, type PassoFechar, type ResultadoPasso } from "@/lib/ia/fechar-os";
+import { MAX_CONTATOS_FECHAR, MAX_MATERIAIS_FECHAR, passoNaFrase, PASSOS_FECHAR, QUANTIDADE_MAX, resumoDosPassos, TITULO_PASSO, valorNaOs, type EdicaoFechar, type PassoFechar, type ResultadoPasso } from "@/lib/ia/fechar-os";
 import { NOTA_SO_EM_TESTE, SEM_PERMISSAO, type DadosFechamento } from "@/lib/ia/fechar-os-server";
 import { nivelBloqueia, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { prepararBoleto, prepararNota } from "@/lib/ia/ferramentas-cobranca";
@@ -160,9 +160,10 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
       if (!r.ok) throw parou(`${m.nome}: ${await a.erroDa(r)}`);
       const item = await r.json() as { id: string };
       incluidos.push(m.nome);
-      // O produto que controla estoque nasce com o material a informar (o kit, com um para cada peça)
-      const nascidos = await prisma.osMaterial.findMany({ where: { ordemServicoId: osId, osItemId: item.id }, select: { id: true, quantidade: true } });
-      consumo.push(...nascidos.map((x) => ({ id: x.id, quantidade: Number(x.quantidade) })));
+      // O produto que controla estoque nasce com o material a informar (o kit, com um para cada peça). A linha cobra com 2
+      // casas; o consumo do produto é a quantidade usada, como a pessoa confirmou
+      const nascidos = await prisma.osMaterial.findMany({ where: { ordemServicoId: osId, osItemId: item.id }, select: { id: true, produtoId: true, quantidade: true } });
+      consumo.push(...nascidos.map((x) => ({ id: x.id, quantidade: x.produtoId === m.produtoId ? quantidade : Number(x.quantidade) })));
     }
     if (consumo.length) {
       const r = await informarConsumo(a.pedido(`/api/ordens/${osId}/consumo`, "POST", { materiais: consumo }), comOs);
@@ -190,7 +191,7 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
 
   const faturar = async (): Promise<{ texto: string; href: string }> => {
     const novos = e.passos.includes("materiais") ? d.materiais.filter((m) => !m.osMaterialId) : [];
-    const esperado = round2(d.valorBase + novos.reduce((s, m) => s + round2(quantidadeDe.get(m.chave)! * m.preco), 0));
+    const esperado = round2(d.valorBase + novos.reduce((s, m) => s + valorNaOs(quantidadeDe.get(m.chave)!, m.preco), 0));
     const { saldo } = await faturamentoDaOs(osId);
     if (cent(saldo) !== cent(esperado)) throw new NaoSaiu(`A OS vale ${formatarMoeda(saldo)} e o cartão mostrava ${formatarMoeda(esperado)}. Fature pela tela da OS.`);
     if (d.aprovaConferencia && await respostaPortaoConferencia(empresaId, quemVe(ctx), osId)) {

@@ -1,4 +1,4 @@
-import { round2 } from "@/lib/arredondar";
+import { round2, totalDaConta } from "@/lib/arredondar";
 import { FORMAS_DA_PARCELA, MAX_PARCELAS } from "@/lib/financeiro/parcelas";
 
 /**
@@ -159,8 +159,12 @@ export function acertarMarcas(f: FormularioFechar): FormularioFechar {
   return { ...f, passos: f.passos.map((p) => ({ ...p, marcado: marcados.has(p.passo) })) };
 }
 
-/** O material que entra agora na OS, já arredondado como a linha dela */
-export const valorDoMaterial = (m: MaterialDoFechamento) => round2((m.quantidade ?? 0) * (m.valorUnitario ?? 0));
+/**
+ * O valor do material que entra agora na OS, igual ao da linha dela: a linha cobra a quantidade com 2 casas (0,125 kg entra
+ * como 0,13), e o estoque baixa a quantidade usada, com 3.
+ */
+export const valorNaOs = (quantidade: number, valorUnitario: number) => totalDaConta(round2(quantidade), valorUnitario);
+export const valorDoMaterial = (m: MaterialDoFechamento) => valorNaOs(m.quantidade ?? 0, m.valorUnitario ?? 0);
 
 /** O valor da fatura com o que está no cartão (null: não há fatura, ou o perfil não vê valor) */
 export function valorDaFatura(f: FormularioFechar): number | null {
