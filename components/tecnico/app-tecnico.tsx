@@ -72,6 +72,8 @@ const NAV = [
   { ver: "perfil" as const, rotulo: "Perfil", Icone: UserRound },
 ];
 /** Só para quem participa do Desempenho (entra antes do Perfil) */
+/** Com o app aberto, a página fica parada e só a área do app rola. Fica aqui, e não em globals.css, para não pesar no escritório */
+const PAGINA_PARADA = "html:root, html:root body { height: 100%; overflow: hidden; overscroll-behavior: none; }";
 const NAV_DESEMPENHO = { ver: "desempenho" as const, rotulo: "Desempenho", Icone: Trophy };
 
 /**
@@ -226,6 +228,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     // Hotfix iPhone: quem rola é esta área (fixa na tela, sem elástico), não a página — as barras de baixo ficam coladas
     // embaixo e a lista não passa atrás do relógio (components/tecnico/rolagem.ts, .app-tecnico-rolagem em globals.css)
     <div className="app-tecnico-rolagem bg-surface-page campo-sol" data-rolagem-app>
+      <style>{PAGINA_PARADA}</style>
       {/* no <body>: por cima da câmera em tela cheia (memória cheia: "Não deu para guardar…") */}
       <Avisos noCorpo />
       {/* OS simultâneas: a pausa da outra OS, pedida pelo "Pausar e iniciar esta?" */}

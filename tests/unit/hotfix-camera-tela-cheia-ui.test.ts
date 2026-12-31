@@ -99,11 +99,13 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     expect(bloco).toMatch(/height: 100dvh;/);
     expect(bloco).toMatch(/overflow-y: auto;/);
     expect(bloco).toMatch(/overscroll-behavior: none;/);
-    expect(css).toMatch(/html:has\(\.app-tecnico-rolagem\),\s*html:has\(\.app-tecnico-rolagem\) body \{[^}]*overflow: hidden;[^}]*overscroll-behavior: none;/);
     // câmera aberta: a área do app também para
     expect(css).toMatch(/html\[data-tela-cheia\] \.app-tecnico-rolagem \{ overflow: hidden; \}/);
     // o topo fica preso no alto da área, com a área do relógio
     const app = fs.readFileSync(path.join(RAIZ, "components/tecnico/app-tecnico.tsx"), "utf8");
+    // a página fica parada com o app aberto (a regra vem com o app, não de globals.css)
+    expect(app).toMatch(/html:root, html:root body \{ height: 100%; overflow: hidden; overscroll-behavior: none; \}/);
+    expect(app).toMatch(/data-rolagem-app>\s+<style>\{PAGINA_PARADA\}<\/style>/);
     expect(app).toMatch(/className="app-tecnico-rolagem bg-surface-page campo-sol" data-rolagem-app/);
     // (Meu dia, direção A: no início o topo fica na cor da página, sem a linha; nas outras telas, branco com a linha)
     expect(app).toMatch(/<header ref=\{topo\} className=\{cn\("sticky top-0 z-30 safe-top", inicio \? "bg-surface-page" : "bg-white border-b border-surface-border"\)\}/);
