@@ -69,7 +69,7 @@ const PARADAS = new Set(["a", "o", "as", "os", "e", "de", "da", "do", "das", "do
   "item", "itens", "peca", "pecas", "todo", "toda", "todos", "todas", "outro", "outra", "novo", "nova", "bom", "boa", "mal", "ainda", "depois", "antes",
   "local", "sala", "ambiente", "andar", "terreo", "completo", "completa", "geral", "unidade", "equipamento", "equipamentos", "aparelho", "aparelhos",
   // genéricas do ramo: não distinguem item nenhum
-  "split", "ar", "condicionado", "btu", "btus", "hi", "wall", "inverter", "pol", "kit", "mm", "cm", "un", "pc", "tres", "dois", "duas", "quatro"]);
+  "mao", "obra", "split", "ar", "condicionado", "btu", "btus", "hi", "wall", "inverter", "pol", "kit", "mm", "cm", "un", "pc", "tres", "dois", "duas", "quatro"]);
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 /** Plural simples: compressores → compressor, drenos → dreno, conexoes → conexao */
@@ -126,6 +126,9 @@ function capacidadeDoItem(nome: string): number | null {
 
 interface Frase { fonte: FonteTrecho; texto: string; leitura: Leitura; escritas: Set<string>; equipamentos: string[] }
 
+/** O ponto entre algarismos ("48.000 BTU/h", "1.5 m") é do número, não o fim da frase */
+const FIM_DE_FRASE = /[;!?\n]+|\.+(?!\d)/;
+
 function frasesDe(trechos: readonly TrechoDaOs[], equipamentos: readonly EquipamentoDaOs[]): Frase[] {
   // O equipamento é citado quando todas as palavras que o distinguem ("sala", "reuniao") estão na frase
   const marcas = equipamentos.map((e) => ({ id: e.id, chaves: [...ler(e.titulo).objetos].filter((p) => !["split", "piso", "teto", "cassete", "janela"].includes(p)) }));
@@ -134,7 +137,7 @@ function frasesDe(trechos: readonly TrechoDaOs[], equipamentos: readonly Equipam
   for (const t of trechos) {
     // A frase que não cita equipamento ("trocar bandeja e dreno") fala do citado na frase anterior do mesmo texto
     let anterior: string[] = t.equipamentoId ? [t.equipamentoId] : unico;
-    for (const pedaco of t.texto.split(/[.;!?\n]+/)) {
+    for (const pedaco of t.texto.split(FIM_DE_FRASE)) {
       const texto = pedaco.replace(/\s+/g, " ").trim();
       if (!texto) continue;
       const leitura = ler(texto);
