@@ -69,7 +69,7 @@ Como ficou no PR3: o item Medições saiu do menu. As telas foram para `/finance
 - SQL aditivo: colunas novas em `configuracoes` com padrão que mantém o comportamento de hoje.
 
 Como ficou no PR4: Configurações › Comercial e financeiro › **Faturar o mês** (permissão Financeiro › Medições).
-- **Dia de corte** (1 a 28, padrão 10): o mês que o Faturar o mês abre.
+- **Dia de corte** (1 a 28, padrão 10): o mês que o Faturar o mês abre. Com o mês anterior já faturado, abre o atual, quando ele tem o que faturar; a geração automática segue só o corte.
 - **Gerar as faturas sozinho** (desligado): no dia escolhido (1 a 28, padrão 5, horário de Brasília), a rotina diária (`/api/cron/faturar-contratos`) fatura o mês que acabou com tudo o que vem marcado, uma vez por competência. As faturas saem em nome de quem ligou. Se essa pessoa ficar inativa ou perder a permissão, nada é gerado e o resumo diz o motivo.
 - **Aviso:** a pendência "Faturas geradas sozinhas" (Painel de pendências, escopo de quem fatura) fica por 7 dias, com a quantidade e o valor. Se deu erro, leva ao Faturar o mês. A lista do sino fica no `header.tsx`, que esta frente não mexe; aparecer lá é uma linha (`doPainel("faturasAuto")`).
 - **SQL:** `prisma/sql/2027-06-10_configuracao_faturar_mes.sql`, aditivo e idempotente.

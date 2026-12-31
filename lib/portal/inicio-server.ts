@@ -5,11 +5,10 @@
 import type { Prisma } from "@prisma/client";
 import type { EscopoDasOs } from "@/lib/portal-server";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, horaBR } from "@/lib/fuso";
+import { chaveDiaBR } from "@/lib/fuso";
 import { nomeNoPortal } from "@/lib/equipamento-descricao";
-import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { textoTecnicosDaOs } from "@/lib/atividade-equipe";
-import { caminhoValendo, ESTADO_A_CAMINHO, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs, type OsDoPortal } from "@/lib/portal/inicio";
+import { caminhoValendo, ESTADO_A_CAMINHO, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, visitaParaOCliente, type OsDoPortal } from "@/lib/portal/inicio";
 
 /**
  * Os tipos de OS que, nesta empresa, são de VISITA programada: os da recorrência dos contratos e os do cronograma do
@@ -35,7 +34,7 @@ export const SELECT_OS_PORTAL = {
     select: {
       tipoOsId: true, tipoOs: { select: { nome: true } }, equipamentos: { select: { equipamentoId: true } },
       // A hora da visita (só quando marcada de verdade)
-      dataAgendada: true, semHorario: true, iniciadaEm: true,
+      status: true, dataAgendada: true, semHorario: true, iniciadaEm: true,
       avisosCliente: { where: { evento: "A_CAMINHO" }, orderBy: { registradoEm: "desc" as const }, take: 1, select: { registradoEm: true } },
     },
   },
@@ -50,12 +49,7 @@ const DEPOIS_DO_CAMINHO: ReadonlySet<string> = new Set(["EM_ANDAMENTO", "PAUSADA
 export function osDoPortal(o: OsLidaPortal, tiposDeVisita: ReadonlySet<string>, agora: Date = new Date()): OsDoPortal {
   const tipoOsIds = o.atividades.map((a) => a.tipoOsId).filter((t): t is string => !!t);
   const equipamentos = new Set([...o.pmocExecucoes.map((e) => e.equipamentoId), ...o.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamentoId))]);
-  const visitaPassou = !!o.previsaoConclusao && diaCivilPassou(o.previsaoConclusao, agora);
-  // A previsão é um dia civil (meia-noite UTC): lida como instante, caía na véspera (a Agenda mostrava o dia certo)
-  const diaVisita = o.previsaoConclusao ? chaveDiaCivil(o.previsaoConclusao) : null;
-  // A hora só quando a atividade tem hora marcada e é do mesmo dia da visita da OS (nunca uma hora de outro dia)
-  const atividade = visitaDaOs(o.atividades, agora);
-  const visitaHora = temHoraMarcada(atividade) && chaveDiaBR(atividade.dataAgendada) === diaVisita ? horaBR(atividade.dataAgendada) : null;
+  const { dia: diaVisita, hora: visitaHora, passou: visitaPassou } = visitaParaOCliente(o.atividades, o.previsaoConclusao, agora);
   // A atividade que já começou não está mais a caminho; a OS em execução ou encerrada, também não
   const aCaminho = !DEPOIS_DO_CAMINHO.has(o.status) && o.atividades.some((a) => !a.iniciadaEm && caminhoValendo(a.avisosCliente[0]?.registradoEm, agora));
   return {
@@ -97,26 +91,23 @@ export interface UltimaVisitaPortal {
 export async function ultimaVisitaDoCliente(f: {
   empresaId: string; clienteId: string; unidadeId?: string; escopo: EscopoDasOs;
 }): Promise<UltimaVisitaPortal | null> {
-  const [o, mostrar] = await Promise.all([
-    prisma.ordemServico.findFirst({
-      where: { empresaId: f.empresaId, clienteId: f.clienteId, unidadeId: f.unidadeId, status: "CONCLUIDA", dataConclusao: { not: null }, ...f.escopo },
-      orderBy: { dataConclusao: "desc" },
-      select: {
-        id: true, numero: true, chamadoNumero: true, descricao: true, dataConclusao: true,
-        unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, responsavel: { select: { nome: true } },
-        atividades: {
-          where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" },
-          select: {
-            tipoOs: { select: { nome: true } },
-            tecnico: { select: { nome: true, especialidades: true } },
-            tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
-          },
+  const o = await prisma.ordemServico.findFirst({
+    where: { empresaId: f.empresaId, clienteId: f.clienteId, unidadeId: f.unidadeId, status: "CONCLUIDA", dataConclusao: { not: null }, ...f.escopo },
+    orderBy: { dataConclusao: "desc" },
+    select: {
+      id: true, numero: true, chamadoNumero: true, descricao: true, dataConclusao: true,
+      unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, responsavel: { select: { nome: true } },
+      atividades: {
+        where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" },
+        select: {
+          tipoOs: { select: { nome: true } },
+          tecnico: { select: { nome: true, especialidades: true } },
+          tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
         },
-        relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
       },
-    }),
-    mostrarEspecialidades(f.empresaId),
-  ]);
+      relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
+    },
+  });
   if (!o?.dataConclusao) return null;
   return {
     id: o.id,
@@ -124,7 +115,8 @@ export async function ultimaVisitaDoCliente(f: {
     servico: servicoParaOCliente({ tipos: o.atividades.map((a) => a.tipoOs?.nome), tipoProblema: o.tipoProblema?.nome, descricao: o.descricao }),
     local: o.unidade?.nome ?? null,
     dia: chaveDiaBR(o.dataConclusao),
-    tecnicos: textoTecnicosDaOs(o.atividades, mostrar) ?? o.responsavel?.nome ?? null,
+    // Só os nomes, como na Agenda (decisão 10): as especialidades ficam nos Detalhes do chamado
+    tecnicos: textoTecnicosDaOs(o.atividades, false) ?? o.responsavel?.nome ?? null,
     relatorio: o.relatorios[0]?.tokenPublico ?? null,
   };
 }

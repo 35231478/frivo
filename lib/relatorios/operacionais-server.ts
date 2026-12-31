@@ -5,7 +5,7 @@
  */
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
-import { ROTULO_SITUACAO_ESTOQUE } from "@/lib/estoque/regras";
+import { ROTULO_SITUACAO_ESTOQUE, valorEmEstoque } from "@/lib/estoque/regras";
 import { ehUso, LABEL_USO } from "@/lib/estoque/categoria";
 import { ABAS_ESTOQUE, FILTROS_SITUACAO, listarEstoque, SEM_CATEGORIA } from "@/lib/estoque/servidor";
 import { painelFaturamentoContratos } from "@/lib/faturamento/painel-contratos-server";
@@ -83,7 +83,7 @@ export const OPERACIONAIS: Readonly<Record<string, Operacional>> = {
       const uso = ehUso(sp.uso) ? LABEL_USO[sp.uso] : null;
       const categoria = !sp.categoria ? null : sp.categoria === SEM_CATEGORIA ? "Sem categoria"
         : (await prisma.categoriaProduto.findFirst({ where: { id: sp.categoria, empresaId: u.empresaId }, select: { nome: true } }))?.nome ?? null;
-      const totalDe = (p: (typeof itens)[number]) => (p.custoMedio == null ? null : Math.round(Math.max(0, p.saldo + p.reservado) * p.custoMedio * 100) / 100);
+      const totalDe = (p: (typeof itens)[number]) => valorEmEstoque(p.saldo, p.reservado, p.custoMedio);
       return {
         titulo: "Posição de estoque", arquivo: `posicao-estoque-${agora.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })}`,
         filtros: [`Posição em ${formatarData(agora)}`, `Mostrar: ${ABAS_ESTOQUE.find((a) => a.id === aba)!.label}`, ...(situacao ? [`Situação: ${FILTROS_SITUACAO[situacao]}`] : []), ...(local ? [`Local: ${local.nome}`] : []), ...(busca ? [`Busca: ${busca}`] : []), ...(categoria ? [`Categoria: ${categoria}`] : []), ...(uso ? [`Uso: ${uso}`] : []), ...(inativos ? ["Com os inativos"] : [])],

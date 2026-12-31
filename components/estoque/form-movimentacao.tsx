@@ -9,7 +9,7 @@ import type { CodigoVisto } from "@/lib/produtos/codigo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Plus, Trash2 } from "lucide-react";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { toast } from "@/components/ui/avisos";
@@ -67,8 +67,8 @@ function useSaldos(ids: readonly string[]) {
   return saldos;
 }
 
-export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInicial, localInicial, veCusto, edicao }: {
-  locais: LocalDaEmpresa[]; tipoInicial?: TipoManual; produtoInicial?: string; localInicial?: string; veCusto: boolean; edicao?: EdicaoTela;
+export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInicial, localInicial, paraInicial, veCusto, edicao }: {
+  locais: LocalDaEmpresa[]; tipoInicial?: TipoManual; produtoInicial?: string; localInicial?: string; paraInicial?: string; veCusto: boolean; edicao?: EdicaoTela;
 }) {
   const router = useRouter();
   const tela = useTelaCheia();
@@ -80,10 +80,10 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
   // Sem mexer na data nem na hora, vale a hora em que foi salva (a movimentação entra depois das que já existem)
   const [mexeuNaData, setMexeuNaData] = useState(false);
   const [local, setLocal] = useState(edicao?.localId ?? localInicial ?? localPadrao(locais)?.id ?? "");
-  const [para, setPara] = useState(edicao?.paraLocalId ?? "");
+  const [para, setPara] = useState(edicao?.paraLocalId ?? paraInicial ?? "");
   const [observacao, setObservacao] = useState(edicao?.observacao ?? "");
   const [linhas, setLinhas] = useState<Linha[]>(() => (edicao ? [{ _k: "e", produtoId: edicao.produto.id, quantidade: numeroParaCampo(edicao.quantidade), custo: edicao.custo }] : [nova(produtoInicial)]));
-  const [passo, setPasso] = useState(0);
+  const [passo, setPasso] = useState(tipoInicial === "TRANSFERENCIA" && paraInicial ? 1 : 0);
   const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const { itens: produtos } = useCadastro("produtos");
   const saldos = useSaldos(linhas.map((l) => l.produtoId));
@@ -232,8 +232,9 @@ export function FormMovimentacao({ locais, tipoInicial = "ENTRADA", produtoInici
   const lista = (
     <section className={CARD} data-etapa-produtos {...LINHAS_TECLADO}>
       {!edicao && (
-        <p className="text-sm text-ink-muted" data-resumo-dados>
-          {LABEL_TIPO_MANUAL[tipo]}{!soCusto && <> · {nomeLocal(local)}{transferencia && <> → {nomeLocal(para)}</>}</>}{tipo !== "AJUSTE" && <> · {dia.split("-").reverse().join("/")} {hora}</>}
+        <p className="text-sm text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1" data-resumo-dados><span>
+          {LABEL_TIPO_MANUAL[tipo]}{!soCusto && <> · {nomeLocal(local)}{transferencia && <> → {nomeLocal(para)}</>}</>}{tipo !== "AJUSTE" && <> · {dia.split("-").reverse().join("/")} {hora}</>}</span>
+          {transferencia && <button type="button" onClick={() => { setLocal(para); setPara(local); }} className="inline-flex items-center gap-1 font-semibold text-primary-600 hover:underline" data-inverter-transferencia><ArrowLeftRight className="w-4 h-4" aria-hidden /> Inverter</button>}
         </p>
       )}
       <div>

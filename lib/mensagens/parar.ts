@@ -33,6 +33,17 @@ export const MSG_NINGUEM_RECEBE = "O cliente parou de receber este aviso por e-m
 /** Régua: a cobrança que ainda vai vencer não sai por nenhum canal para o cliente que parou de receber */
 export const MSG_PAROU_VENCIMENTO = "O cliente parou de receber os lembretes de vencimento.";
 
+/**
+ * Minha conta: os assuntos que a pessoa recebe. O Usuário de local não recebe cobrança (lib/portal/avisos-local), então
+ * essas chaves não aparecem para ele. Ficam as que ele já desligou (para religar) e, com o e-mail dele em Compras ou nas
+ * cópias do cliente, as que chegam por ali.
+ */
+export function gruposDaPessoa(p: { papelPortal?: string | null; email: string | null; comprasEmail?: string | null; copias?: readonly string[]; parados: readonly GrupoOpcional[] }): GrupoOpcional[] {
+  const email = chaveEmail(p.email ?? "");
+  if (p.papelPortal !== "LOCAL" || (p.copias ?? []).some((c) => chaveEmail(c) === email)) return [...GRUPOS_OPCIONAIS];
+  return GRUPOS_OPCIONAIS.filter((g) => g === "VISITA" || g === "ORCAMENTO" || p.parados.includes(g) || (g === "PEDIDO" && chaveEmail(p.comprasEmail ?? "") === email));
+}
+
 /** Tira quem parou; sem ninguém no "Para", a primeira cópia sobe. null = ninguém mais recebe */
 export function semQuemParou(para: string[], cc: string[], parados: Set<string>): { para: string[]; cc: string[] } | null {
   const fica = (e: string) => !parados.has(chaveEmail(e));

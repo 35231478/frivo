@@ -26,7 +26,7 @@ import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
 import { formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
-import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { contaSugeridaNaBaixa } from "@/lib/financeiro/conta-padrao";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { contaDeFatura } from "@/lib/financeiro-status";
@@ -313,7 +313,7 @@ export async function contextoDasAcoes(empresaId: string) {
   const [integracao, empresa, contaPadraoId, emailAtivo] = await Promise.all([
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
-    contaPadraoDaEmpresa(empresaId),
+    contaSugeridaNaBaixa(empresaId),
     // O "Enviar" da cobrança por e-mail (prova 22/12): só com o e-mail da empresa configurado
     emailDaEmpresaPronto(empresaId),
   ]);

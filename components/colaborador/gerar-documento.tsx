@@ -56,6 +56,9 @@ export interface EmitidoDaTela {
   linkExpiraEm?: string | null;
   /** A assinatura neste aparelho pede a prova reforçada */
   reforcada?: boolean;
+  /** O voluntário da admissão que a pessoa recusou */
+  recusadoEm?: string | null;
+  recusaMotivo?: string | null;
 }
 
 const ITEM_VAZIO: ItemDocumento = { descricao: "", ca: "", quantidade: 1, entregaEm: "" };

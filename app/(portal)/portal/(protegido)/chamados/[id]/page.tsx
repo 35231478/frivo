@@ -10,10 +10,9 @@ import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 import { URGENCIA_INFO, urgenciaDaPrioridade } from "@/lib/portal/chamado-urgencia";
 import { nomeNoPortal } from "@/lib/equipamento-descricao";
-import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
+import { diaBR, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
-import { diaCivilPassou } from "@/lib/fuso";
-import { STATUS_ENCERRADOS, caminhoValendo, descricaoParaOCliente, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs } from "@/lib/portal/inicio";
+import { STATUS_ENCERRADOS, caminhoValendo, descricaoParaOCliente, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaParaOCliente } from "@/lib/portal/inicio";
 import { tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
 import { ACAO_INATIVADA, ACOES_DA_LINHA_DO_TEMPO, linhaDoTempoDoChamado, marcosDoHistorico } from "@/lib/portal/linha-do-tempo";
 import { LinhaDoTempoChamado } from "@/components/portal/linha-do-tempo-chamado";
@@ -56,7 +55,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
           // Rodada 3 (PR 1): o tipo de serviço e os equipamentos dão o título
           tipoOsId: true, tipoOs: { select: { nome: true } }, equipamentos: { select: { equipamentoId: true } },
           // Rodada 3 (PR 2): a linha do tempo (agenda, início e o "A caminho" do app)
-          dataAgendada: true, semHorario: true, iniciadaEm: true,
+          status: true, dataAgendada: true, semHorario: true, iniciadaEm: true,
           avisosCliente: { where: { evento: "A_CAMINHO" }, orderBy: { registradoEm: "desc" }, take: 1, select: { registradoEm: true } },
         },
       },
@@ -90,7 +89,9 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
   const servico = servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao });
   const qtdEquipamentos = new Set([...os.pmocExecucoes.map((e) => e.equipamentoId), ...os.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamentoId))]).size;
   const onde = ondeDoServico({ unidade: os.unidade?.nome ?? null, equipamento: os.equipamento ? nomeNoPortal(os.equipamento) : null, equipamentos: qtdEquipamentos });
-  const estado = estadoParaOCliente(os.status, !!os.previsaoConclusao && diaCivilPassou(os.previsaoConclusao));
+  // O dia da visita, o mesmo do Início, dos Chamados e da Agenda
+  const daAgenda = visitaParaOCliente(os.atividades, os.previsaoConclusao);
+  const estado = estadoParaOCliente(os.status, daAgenda.passou);
 
   // Só as fotos enviadas pelo cliente ao abrir o chamado (criadas junto com a OS); o que a equipe sobe depois é
   // material interno (lib/portal/fotos-chamado.ts). FOTOS FORA DO BANCO (b): a página lê só id e nome; cada <img>
@@ -113,8 +114,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
     origem: os.origem, periodoRecorrencia: os.periodoRecorrencia, temExecucaoPmoc: os.pmocExecucoes.length > 0,
     tipoOsIds: os.atividades.map((a) => a.tipoOsId).filter((t): t is string => !!t),
   }, tiposDeVisita);
-  // A visita: a próxima agendada; sem próxima, a última (a que aconteceu). A mesma regra do Início e dos Chamados
-  const visita = visitaDaOs(os.atividades);
+  const visita = daAgenda.atividade;
   const caminhos = os.atividades.flatMap((a) => a.avisosCliente.map((v) => ({ quando: v.registradoEm, tecnico: a.tecnico?.nome ?? null })))
     .sort((a, b) => b.quando.getTime() - a.quando.getTime());
   const inicios = os.atividades.map((a) => a.iniciadaEm).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime());
@@ -270,7 +270,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
                   : <span className="text-ink">{nomeNoPortal(os.equipamento)}</span>}
               </dd></div>
             )}
-            {os.previsaoConclusao && <div><dt className="text-xs text-ink-muted">Visita prevista</dt><dd className="text-ink mt-0.5 tabular-nums">{formatarData(os.previsaoConclusao)}</dd></div>}
+            {daAgenda.dia && <div><dt className="text-xs text-ink-muted">{os.status === "CONCLUIDA" ? "Visita" : "Visita prevista"}</dt><dd className="text-ink mt-0.5 tabular-nums" data-visita-prevista>{diaBR(daAgenda.dia)}{daAgenda.hora ? ` ${daAgenda.hora}` : ""}</dd></div>}
             {relatorio && <div><dt className="text-xs text-ink-muted">Relatório</dt><dd className="mt-0.5"><a href={linkDoRelatorioNoPortal(relatorio)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-acento hover:underline max-md:min-h-[44px] max-md:min-w-[44px]" data-relatorio-chamado>Ver</a></dd></div>}
           </dl>
         </PortalSecao>

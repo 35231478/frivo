@@ -39,9 +39,19 @@ const mudanca = (campo: string, a: string | null | undefined, d: string | null |
   return [{ campo: limpo(campo).slice(0, 120), antes, depois }];
 };
 
-/** Do par mais certo para o menos: a linha idêntica, a do mesmo lugar (a observação), a do mesmo valor, a que sobrou */
+const mesmoLugar = (a: ItemDoRetrato, d: ItemDoRetrato) => limpo(a.pavimento) === limpo(d.pavimento);
+const iguais = (a: ItemDoRetrato, d: ItemDoRetrato) => a.valor === d.valor && limpo(a.observacao) === limpo(d.observacao) && limpo(a.materiais) === limpo(d.materiais);
+
+/**
+ * Do par mais certo para o menos: a linha idêntica no mesmo pavimento, a do mesmo pavimento (o item repetido em vários
+ * andares: a que mudou de preço não troca de andar com a vizinha), a idêntica que mudou de pavimento, a da mesma
+ * observação, a do mesmo valor, a que sobrou
+ */
 const PARES: ((a: ItemDoRetrato, d: ItemDoRetrato) => boolean)[] = [
-  (a, d) => a.valor === d.valor && limpo(a.observacao) === limpo(d.observacao) && limpo(a.materiais) === limpo(d.materiais),
+  (a, d) => mesmoLugar(a, d) && iguais(a, d),
+  (a, d) => !!limpo(d.pavimento) && mesmoLugar(a, d) && limpo(a.observacao) === limpo(d.observacao),
+  iguais,
+  (a, d) => !!limpo(d.pavimento) && mesmoLugar(a, d),
   (a, d) => !!limpo(d.observacao) && limpo(a.observacao) === limpo(d.observacao),
   (a, d) => a.valor === d.valor,
   () => true,
@@ -50,7 +60,7 @@ const PARES: ((a: ItemDoRetrato, d: ItemDoRetrato) => boolean)[] = [
 /**
  * Os itens: o de mesma descrição é o mesmo item (quantidade, preço, observação e materiais comparados); o que sobra na
  * mesma posição do grupo foi trocado; o resto entrou ou saiu. O mesmo item em vários ambientes (a proposta de um prédio)
- * leva a observação no nome, para o histórico dizer qual das linhas mudou.
+ * leva o pavimento ou a observação no nome, para o histórico dizer qual das linhas mudou.
  */
 function mudancasDosItens(antes: ItemDoRetrato[], depois: ItemDoRetrato[]): MudancaDeCampo[] {
   const saida: MudancaDeCampo[] = [];
@@ -59,7 +69,7 @@ function mudancasDosItens(antes: ItemDoRetrato[], depois: ItemDoRetrato[]): Muda
     const vezes = (l: ItemDoRetrato[]) => l.reduce((m, x) => m.set(limpo(x.descricao), (m.get(limpo(x.descricao)) ?? 0) + 1), new Map<string, number>());
     const [emA, emD] = [vezes(a), vezes(d)];
     const nomeDe = (x: ItemDoRetrato) => {
-      const nome = limpo(x.descricao), onde = limpo(x.observacao);
+      const nome = limpo(x.descricao), onde = limpo(x.pavimento) || limpo(x.observacao);
       const repetido = (emA.get(nome) ?? 0) > 1 || (emD.get(nome) ?? 0) > 1;
       return repetido && onde ? `${curto(nome, 60)} (${curto(onde, 40)})` : nome;
     };

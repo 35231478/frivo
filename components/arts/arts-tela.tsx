@@ -20,6 +20,8 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { ART_VAZIA, FormArt, type OpcaoSimples, type RtOpcao } from "@/components/arts/form-art";
 import { GavetaArt, TOM_SITUACAO_ART, dataBr } from "@/components/arts/gaveta-art";
+import { AvisoArtSemUso } from "@/components/arts/aviso-sem-uso";
+import { ROTULO_SEM_USO } from "@/lib/arts/sem-uso";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type TipoArt } from "@/lib/arts/art";
 import type { ArtTela } from "@/lib/arts/art-server";
 import { plural } from "@/lib/texto/plural";
@@ -53,6 +55,8 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
   // Cliente e encerradas ficam na URL (?cliente=, ?encerradas=1): viram etiquetas e o link da ficha do cliente continua valendo
   const clienteId = busca.get("cliente") ?? "";
   const encerradas = busca.get("encerradas") === "1";
+  // O toque da Pendência "ART sem plano vigente" quando há mais de uma
+  const soSemUso = busca.get("semUso") === "1";
   const [texto, setTexto] = useState("");
   const [aberta, setAberta] = useState<string | null>(busca.get("art"));
   const [nova, setNova] = useState(busca.get("novo") === "1");
@@ -111,12 +115,13 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
       ),
     },
     { id: "encerradas", label: "Encerradas", params: ["encerradas"], etiqueta: () => "Com as encerradas", render: () => <FiltroCanceladosUrl navegar={navegar} param="encerradas" rotulo="Mostrar encerradas" /> },
+    { id: "semUso", label: ROTULO_SEM_USO, params: ["semUso"], etiqueta: () => ROTULO_SEM_USO, render: () => <FiltroCanceladosUrl navegar={navegar} param="semUso" rotulo="Só as sem plano vigente" /> },
   ];
 
   const filtradas = useMemo(() => {
     const t = semAcento(texto);
-    return (lista ?? []).filter((a) => !t || [a.numero, a.clienteNome, ...a.clientes.map((c) => c.nome), a.rtNome ?? ""].some((x) => semAcento(x).includes(t)));
-  }, [lista, texto]);
+    return (lista ?? []).filter((a) => !soSemUso || !!a.avisosSemUso?.length).filter((a) => !t || [a.numero, a.clienteNome, ...a.clientes.map((c) => c.nome), a.rtNome ?? ""].some((x) => semAcento(x).includes(t)));
+  }, [lista, texto, soSemUso]);
 
   return (
     <div className="space-y-3" data-arts-tela>
@@ -129,9 +134,11 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
 
+      <AvisoArtSemUso avisos={filtradas.flatMap((a) => a.avisosSemUso ?? [])} podeEditar={podeEditar} aoMudar={() => void carregar()} comCliente abrir={abrir} />
+
       {erroLista !== null && <ErroAoCarregar oque="as ARTs" motivo={erroLista} onTentar={() => void carregar()} />}
       {lista && !filtradas.length && <div className="card">
-          {lista.length > 0 || clienteId
+          {lista.length > 0 || clienteId || soSemUso
             ? <SemResultado busca={texto.trim()} onLimpar={() => { setTexto(""); roteador.replace(encerradas ? `${caminho}?encerradas=1` : caminho, { scroll: false }); }} data-sem-arts />
             : <PrimeiraVez frase="Nenhuma ART cadastrada." acao={podeCriar && <AcaoVazio rotulo="Nova ART" onClick={() => setNova(true)} />} data-sem-arts />}
         </div>}
@@ -147,8 +154,8 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
               rt: a.rtNome ?? <span className="text-ink-muted">Sem RT</span>,
               prazo: <span className="text-ink-muted">{a.tipo === "MULTIPLA" ? plural(a.itens.filter((i) => !i.encerrado).length, "item", "itens") : `até ${dataBr(a.termino)}`}</span>,
               situacao: (
-                <StatusPill tom={TOM_SITUACAO_ART[a.situacao]} tamanho="sm" data-situacao-linha={a.situacao}>
-                  {a.situacao === "VENCENDO" || a.situacao === "VENCIDA" ? textoDias(a.dias) : ROTULO_SITUACAO_ART[a.situacao]}
+                <StatusPill tom={a.semUso ? "previsto" : TOM_SITUACAO_ART[a.situacao]} tamanho="sm" data-situacao-linha={a.semUso ? "SEM_USO" : a.situacao}>
+                  {a.semUso ? ROTULO_SEM_USO : a.situacao === "VENCENDO" || a.situacao === "VENCIDA" ? textoDias(a.dias) : ROTULO_SITUACAO_ART[a.situacao]}
                 </StatusPill>
               ),
             },
@@ -163,8 +170,8 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
                       <span className="block text-xs text-ink-muted">{a.clientesResumo} · {ROTULO_TIPO_ART[a.tipo as TipoArt]}{a.rtNome ? ` · ${a.rtNome}` : ""}</span>
                     </span>
                     <span className="text-xs text-ink-muted">{a.tipo === "MULTIPLA" ? plural(a.itens.filter((i) => !i.encerrado).length, "item", "itens") : `até ${dataBr(a.termino)}`}</span>
-                    <StatusPill tom={TOM_SITUACAO_ART[a.situacao]} tamanho="sm" data-situacao={a.situacao}>
-                      {a.situacao === "VENCENDO" || a.situacao === "VENCIDA" ? textoDias(a.dias) : ROTULO_SITUACAO_ART[a.situacao]}
+                    <StatusPill tom={a.semUso ? "previsto" : TOM_SITUACAO_ART[a.situacao]} tamanho="sm" data-situacao={a.semUso ? "SEM_USO" : a.situacao}>
+                      {a.semUso ? ROTULO_SEM_USO : a.situacao === "VENCENDO" || a.situacao === "VENCIDA" ? textoDias(a.dias) : ROTULO_SITUACAO_ART[a.situacao]}
                     </StatusPill>
                   </button>
                 </li>

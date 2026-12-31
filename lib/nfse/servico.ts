@@ -89,6 +89,8 @@ export interface ServicoFiscal {
   /** Reforma tributária: a classificação do IBS/CBS própria do serviço (vazio = o padrão da empresa) */
   ibscbsClassTrib?: string | null;
   ibscbsIndOp?: string | null;
+  /** NBS própria do serviço (9 dígitos; vazio = o padrão do item da LC 116, lib/nfse/nbs) */
+  codigoNbs?: string | null;
 }
 
 /**

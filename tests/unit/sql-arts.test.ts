@@ -15,6 +15,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-30_arts.sql");
 /** O cliente de cada item (24/12): a coluna que veio depois */
 const ITENS_CLIENTE = path.join(RAIZ, "prisma/sql/2027-07-19_art_itens_cliente.sql");
+const SEM_USO = path.join(RAIZ, "prisma/sql/2027-07-22_art_sem_uso.sql");
 const MIGRAR = path.join(RAIZ, "docs/sql-opcional/arts-migrar-existentes.sql");
 const SCHEMA = `teste_arts_sql_${process.pid}`;
 // A única empresa que o SQL opcional pode tocar (aprovado pelo dono em 03/12); "e2" é a outra, que fica como está
@@ -94,6 +95,8 @@ describe.skipIf(!URL)("SQL de produção: ARTs — o cadastro único, os itens, 
       INSERT INTO "art_itens" ("id", "empresa_id", "art_id", "contrato_id", "atualizado_em") VALUES ('i0', '${ALVO}', 'a0', 'k4', now())`);
     psql(["-f", ITENS_CLIENTE]);
     psql(["-f", ITENS_CLIENTE]);
+    psql(["-f", SEM_USO]);
+    psql(["-f", SEM_USO]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);

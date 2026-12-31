@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 /** O "Importar planilha" da lista vazia: a lista só recarrega ao fechar, para o resultado não sumir junto com o botão. */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { permissoesTotais } from "@/lib/permissoes";
+import { ImportarNoVazio } from "@/components/importacao/importar-no-vazio";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 
@@ -19,6 +20,9 @@ const botao = (t: RegExp) => [...document.querySelectorAll<HTMLElement>("button"
 const clicar = async (el: HTMLElement) => { await act(async () => el.click()); await esperar(); };
 
 async function importar(atualizarAoFechar: boolean) {
+  await importarCom(createElement(ImportarPlanilha, { entidade: "clientes", rotulo: "Importar planilha", atualizarAoFechar }), /Importar planilha/);
+}
+async function importarCom(tela: ReactElement, rotulo: RegExp) {
   const linha = { linha: 2, rotulo: "Dona Célia", status: "criar", erros: [], avisos: [], valores: {} };
   vi.stubGlobal("fetch", vi.fn(async (u: string, o?: RequestInit) => {
     if (o?.method !== "POST") return Response.json({ valor: null });
@@ -26,8 +30,8 @@ async function importar(atualizarAoFechar: boolean) {
     return Response.json(confirma ? { criados: 1, atualizados: 0 } : { analise: { linhas: [linha], resumo: { total: 1, criar: 1, atualizar: 0, erro: 0, fora: 0 }, colunasIgnoradas: [] } });
   }));
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), usuarioId: "u1", children: createElement(ImportarPlanilha, { entidade: "clientes", rotulo: "Importar planilha", atualizarAoFechar }) } as any)));
-  await clicar(botao(/Importar planilha/));
+  await act(async () => root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), usuarioId: "u1", children: tela } as any)));
+  await clicar(botao(rotulo));
   const campo = document.querySelector<HTMLInputElement>("input[type=file]")!;
   Object.defineProperty(campo, "files", { configurable: true, value: [new File(["nome\nDona Célia"], "clientes.csv", { type: "text/csv" })] });
   await act(async () => { campo.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -45,6 +49,23 @@ describe("importar na lista vazia", () => {
   });
   it("nas outras telas segue igual: a lista recarrega ao concluir", async () => {
     await importar(false);
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+  });
+  it("cadastro e Situação de estoque sem nenhum registro: a janela fica com o resultado, e a lista recarrega ao fechar", async () => {
+    const recarregar = vi.fn();
+    await importarCom(createElement(ImportarNoVazio, { entidade: "produtos", plural: "produtos", onConcluido: recarregar }), /Importar produtos/);
+    expect(document.querySelector("[data-resultado]")?.textContent).toContain("Importação concluída");
+    expect(recarregar).not.toHaveBeenCalled();
+    await clicar(botao(/^Fechar/));
+    expect(recarregar).toHaveBeenCalledTimes(1);
+    expect(nav.refresh).not.toHaveBeenCalled();
+  });
+  it("sem confirmar nada, fechar não recarrega; sem quem recarregue, recarrega a página", async () => {
+    await importarCom(createElement(ImportarNoVazio, { entidade: "produtos", plural: "produtos" }), /Importar produtos/);
+    await clicar(botao(/^Fechar/));
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+    await clicar(botao(/Importar produtos/));
+    await clicar(botao(/^Fechar/));
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 });

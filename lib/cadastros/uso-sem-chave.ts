@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { lerReembolsoConfig } from "@/lib/reembolso/config";
+import { lerFila } from "@/lib/admissao/fila";
 
 /**
  * Cadastros guardados DENTRO de um JSON (o rateio da repetição, a política de reembolso, a divisão da comissão por
@@ -35,3 +36,11 @@ export async function comissoesComCargo(empresaId: string, cargoId: string): Pro
   const regras = await prisma.comissaoRegra.findMany({ where: { empresaId, divisao: "POR_CARGO" }, select: { divisaoCargos: true } });
   return regras.filter((r) => !!r.divisaoCargos && typeof r.divisaoCargos === "object" && cargoId in r.divisaoCargos).length;
 }
+
+/** Os documentos que vão junto com o contrato da admissão. Com a assinatura reforçada desligada a lista não vale. */
+async function documentosDaAdmissao(empresaId: string) {
+  const c = await prisma.admissaoConfig.findUnique({ where: { empresaId }, select: { documentosAssinar: true, assinaturaReforcada: true } });
+  return c?.assinaturaReforcada ? lerFila(c.documentosAssinar) : [];
+}
+export const modeloNaAdmissao = async (empresaId: string, modeloId: string) => (await documentosDaAdmissao(empresaId)).some((d) => d.modeloId === modeloId);
+export const admissoesComCargo = async (empresaId: string, cargoId: string) => (await documentosDaAdmissao(empresaId)).filter((d) => d.cargoIds?.includes(cargoId)).length;

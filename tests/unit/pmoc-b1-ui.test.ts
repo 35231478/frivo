@@ -261,7 +261,7 @@ describe("equipamentos do plano: cadastrar um novo a partir daqui", () => {
   it("com Equipamentos › Criar, o vazio oferece Cadastrar equipamento (voltando ao plano); sem, não oferece", async () => {
     await abrirEditor({ inicial: plano({ equipamentos: [] }) });
     await clicar($("[data-aba='equipamentos']"));
-    expect($("[data-cadastrar-equipamento]")?.getAttribute("href")).toBe("/equipamentos/novo?unidadeId=u1&de=%2Fpmoc%2Fp1");
+    expect($("[data-cadastrar-equipamento]")?.getAttribute("href")).toBe("/equipamentos/novo?unidadeId=u1&pmocId=p1&de=%2Fpmoc%2Fp1%3Faba%3Dequipamentos");
     const semCriar = permissoesTotais();
     semCriar.equipamentos = { ...semCriar.equipamentos, criar: false };
     await abrirEditor({ inicial: plano({ equipamentos: [] }) }, semCriar);

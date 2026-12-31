@@ -8,10 +8,10 @@ import { CADASTROS, CAMPOS_NFSE_SERVICO, mensagemValidacao, mesmoValor } from "@
 import { formatarCnae, TRIBUTACAO_PADRAO } from "@/lib/nfse/servico";
 
 /**
- * A classificação do IBS/CBS fica de fora da aplicação em massa: para ela existe o padrão da empresa
- * (Configurações › Dados fiscais), que vale para todo serviço sem classificação própria.
+ * A classificação do IBS/CBS e a NBS ficam de fora da aplicação em massa: para elas existe o padrão em Configurações ›
+ * Dados fiscais (da empresa e por item da LC 116), que vale para todo serviço sem valor próprio.
  */
-export const CAMPOS_IBSCBS_FORA_DA_MASSA = ["ibscbsClassTrib", "ibscbsIndOp"];
+export const CAMPOS_IBSCBS_FORA_DA_MASSA = ["ibscbsClassTrib", "ibscbsIndOp", "codigoNbs"];
 export const CAMPOS_FISCAIS = CAMPOS_NFSE_SERVICO.map((c) => c.key).filter((k) => !CAMPOS_IBSCBS_FORA_DA_MASSA.includes(k));
 const ACEITOS = new Set(CAMPOS_FISCAIS);
 const vazio = (v: unknown) => v === undefined || v === null || (typeof v === "string" && !v.trim());

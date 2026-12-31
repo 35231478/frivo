@@ -54,7 +54,7 @@ function JanelaEditar({ linha, onSalvar, onFechar }: { linha: LinhaDaFolha; onSa
                 onChange={(v, item) => upd({ fornecedorId: v, favorecido: v ? item?.nome ?? "" : DEFINICAO[linha.item].favorecido })} />
             </FormField>
           )}
-        <div className="grid grid-cols-2 lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4">
+        <div className="grid grid-cols-2 items-end lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4">
           <FormField label="Data de competência" name="competencia" required><InputData value={f.competencia} onChange={(v) => upd({ competencia: v })} aria-label="Data de competência" /></FormField>
           <FormField label="Descrição" name="descricao" required className="col-span-2 lg:col-span-1 max-lg:row-start-2">
             <Input value={f.descricao} maxLength={200} onChange={(e) => upd({ descricao: e.target.value })} />
@@ -111,6 +111,10 @@ export function AvisosDaLinha({ l }: { l: LinhaDaFolha }) {
   );
 }
 
+/** No celular, a caixa de marcar responde em 44 px (app/globals.css), sem aumentar a linha */
+const ALVO_CAIXA = "inline-flex max-md:p-3 max-md:-m-3";
+const CAIXA = "w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500 disabled:opacity-40";
+
 function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
   l: LinhaDaFolha; marcada: boolean; travada: boolean; categoria: string; alternar: () => void; editar: () => void;
 }) {
@@ -124,8 +128,12 @@ function LinhaConta({ l, marcada, travada, categoria, alternar, editar }: {
   return (
     <tr className={cn("border-t border-surface-border align-top", !marcada && "text-ink-muted")} data-conta-folha={l.chave} data-marcada={marcada ? "1" : "0"}>
       <td className="py-2.5 pl-4 pr-3 w-10">
-        {podeLancar(l) && <input type="checkbox" aria-label={`${nome}: gerar`} checked={marcada} disabled={!livre || !(l.valor > 0)} onChange={alternar}
-          className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500 disabled:opacity-40" />}
+        {podeLancar(l) && (
+          <label className={ALVO_CAIXA}>
+            <input type="checkbox" aria-label={`${nome}: gerar`} checked={marcada} disabled={!livre || !(l.valor > 0)} onChange={alternar}
+              className={cn(CAIXA, "mt-0.5")} />
+          </label>
+        )}
       </td>
       <td className="py-2.5 pr-3 min-w-0">
         <p className="font-medium text-ink">{nome}</p>
@@ -196,10 +204,11 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
   return (
     <Drawer aberto onFechar={aoFechar} tamanho="grande" titulo={`Gerar contas a pagar: ${rotulo}`} alteracoesNaoSalvas={Object.keys(edicoes).length > 0 && !gerando}
       rodape={
-        <div className="flex w-full items-center justify-between gap-4 max-md:flex-wrap" data-rodape-folha>
+        <div className="flex w-full items-center justify-between gap-4 max-md:flex-wrap max-md:gap-y-2" data-rodape-folha>
           <Button type="button" variant="secondary" onClick={aoFechar}>Cancelar</Button>
-          <div className="flex items-center gap-6 max-md:gap-4">
-            <div className="text-right">
+          {/* No celular, o total ocupa a linha de cima e os dois botões ficam lado a lado */}
+          <div className="flex items-center gap-6 max-md:contents">
+            <div className="text-right max-md:order-first max-md:flex max-md:w-full max-md:items-baseline max-md:justify-between">
               <p className="text-xs text-ink-muted" data-contagem>{escolhidas.length ? plural(escolhidas.length, "conta marcada", "contas marcadas") : "Nada marcado"}</p>
               <p className="tabular-nums text-base font-bold text-ink" data-total="lancar">{formatarMoeda(total)}</p>
             </div>
@@ -221,7 +230,7 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
         {!dados.configGravada && !previa.linhas.some((l) => l.lancada) && (
           <Aviso tom="neutro" data-config-padrao>
             Categorias, guias e vencimentos no padrão do Frivo. Confira com o contador antes do primeiro mês.{" "}
-            <Link href={HREF_CONFIGURAR_FOLHA} className="text-primary-600 font-medium hover:underline">Configurar</Link>
+            <Link href={HREF_CONFIGURAR_FOLHA} className="text-primary-600 font-medium hover:underline alvo-44">Configurar</Link>
           </Aviso>
         )}
         {GRUPOS.map((g) => {
@@ -235,9 +244,9 @@ export function PreviaFolha({ dados, aoFechar }: { dados: TelaDaFolha; aoFechar:
                 <thead>
                   <tr className="bg-surface-alt text-xs text-ink-muted">
                     <th className="py-3 pl-4 pr-3 w-10 text-left">
-                      {livres.length > 0 && <input type="checkbox" aria-label={`${TITULO[g]}: marcar tudo`} checked={quantas === livres.length} disabled={travada}
+                      {livres.length > 0 && <label className={ALVO_CAIXA}><input type="checkbox" aria-label={`${TITULO[g]}: marcar tudo`} checked={quantas === livres.length} disabled={travada}
                         ref={(el) => { if (el) el.indeterminate = quantas > 0 && quantas < livres.length; }} onChange={() => alternar(livres, quantas < livres.length)}
-                        className="w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500 disabled:opacity-40" />}
+                        className={CAIXA} /></label>}
                     </th>
                     <th className="py-3 pr-3 text-left text-sm font-semibold text-ink">{TITULO[g]}</th>
                     <th className="py-3 pr-3 md:w-60 text-left font-medium max-md:hidden">Categoria</th>

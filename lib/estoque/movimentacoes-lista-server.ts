@@ -8,7 +8,7 @@ import { arred } from "@/lib/estoque/regras";
 import { locaisDaEmpresa, nomesDosLocais } from "@/lib/estoque/locais-server";
 import { MANUAL_NO_RAZAO, movimentacaoManual } from "@/lib/estoque/movimentacao-manual-server";
 import { ABAS_MANUAIS, ehAbaManual, idDaTela, semPrefixo, tipoDoLancamento, type AbaManual, type FonteManual, type TipoManual } from "@/lib/estoque/movimentacao-manual";
-import { ORIGEM_MANUAL } from "@/lib/estoque/veiculos-server";
+import { ORIGEM_MANUAL, outrasPontas, paresDeVeiculos, SELECT_PONTA } from "@/lib/estoque/transferencia-par";
 
 /** MOVIMENTAÇÕES MANUAIS (padrão Conta Azul): o que foi lançado à mão, num período, com a transferência no meio. */
 export interface LinhaManual {
@@ -43,17 +43,24 @@ export async function listarManuais(empresaId: string, sp: ParamsUrl, { comCusto
       select: { id: true, data: true, criadoEm: true },
     }),
     prisma.estoqueTransferencia.findMany({
-      where: { ...comum, origem: ORIGEM_MANUAL, ...(data && { criadoEm: data }), AND: [...(localId ? [noPrincipal ? { localId: null } : { OR: [{ localId }, { veiculoId: localId }] }] : []), ...(texto ? [{ OR: await ignorarAcento("EstoqueTransferencia", empresaId, texto) }] : [])] },
-      select: { id: true, criadoEm: true },
+      where: { ...comum, origem: ORIGEM_MANUAL, ...(data && { criadoEm: data }), ...(texto && { OR: await ignorarAcento("EstoqueTransferencia", empresaId, texto) }) },
+      select: SELECT_PONTA,
     }),
   ]);
+  // De um veículo para outro é uma linha só, a da entrada. O local é filtrado depois de juntar as duas pontas
+  const pares = paresDeVeiculos(comVeiculo);
+  const doVeiculo = comVeiculo.filter((t) => {
+    const par = pares.get(t.id);
+    if (par && Number(t.quantidade) < 0) return false;
+    return !localId || [t.veiculoId, par ? par.veiculoId : t.localId ?? nomes.principalId].includes(localId);
+  });
   const chaves: Chave[] = [
     ...movs.map((m) => {
       const n = Number(m.quantidade), t = tipoDoLancamento({ tipo: m.tipo, quantidade: n });
       return { fonte: "mov" as const, id: m.id, data: m.data, criadoEm: m.criadoEm, aba: t === "CUSTO_MEDIO" ? "custo" as const : n > 0 ? "entradas" as const : "saidas" as const };
     }),
     ...entreLocais.map((t) => ({ fonte: "loc" as const, id: t.id, data: t.data, criadoEm: t.criadoEm, aba: "transferencias" as const })),
-    ...comVeiculo.map((t) => ({ fonte: "vei" as const, id: t.id, data: t.criadoEm, criadoEm: t.criadoEm, aba: "transferencias" as const })),
+    ...doVeiculo.map((t) => ({ fonte: "vei" as const, id: t.id, data: t.criadoEm, criadoEm: t.criadoEm, aba: "transferencias" as const })),
   ];
   const contagem = Object.fromEntries(ABAS_MANUAIS.map((a) => [a.id, a.id === "todos" ? chaves.length : chaves.filter((c) => c.aba === a.id).length])) as Record<AbaManual, number>;
   const daAba = (aba === "todos" ? chaves : chaves.filter((c) => c.aba === aba))
@@ -72,6 +79,7 @@ async function montar(empresaId: string, chaves: Chave[], nomes: Awaited<ReturnT
     prisma.estoqueTransferenciaLocal.findMany({ where: { empresaId, id: { in: ids("loc") } }, include: { produto } }),
     prisma.estoqueTransferencia.findMany({ where: { empresaId, id: { in: ids("vei") } }, include: { produto } }),
   ]);
+  const pares = await outrasPontas(empresaId, veis);
   const quem = [...new Set([...locs, ...veis].map((t) => t.criadoPorId).filter((x): x is string => !!x))];
   const pessoas = new Map((quem.length ? await prisma.usuario.findMany({ where: { empresaId, id: { in: quem } }, select: { id: true, nome: true } }) : []).map((p) => [p.id, p.nome]));
   const porId = new Map<string, LinhaManual>();
@@ -88,7 +96,7 @@ async function montar(empresaId: string, chaves: Chave[], nomes: Awaited<ReturnT
     local: nomes.de(t.deLocalId), paraLocal: nomes.de(t.paraLocalId), observacao: t.observacao, por: t.criadoPorId ? pessoas.get(t.criadoPorId) ?? null : null,
   });
   for (const t of veis) {
-    const q = Number(t.quantidade), [de, para] = q > 0 ? [t.localId, t.veiculoId] : [t.veiculoId, t.localId];
+    const q = Number(t.quantidade), outro = pares.get(t.id)?.veiculoId ?? t.localId, [de, para] = q > 0 ? [outro, t.veiculoId] : [t.veiculoId, outro];
     porId.set(`vei${t.id}`, {
       id: idDaTela("vei", t.id), tipo: "TRANSFERENCIA", data: t.criadoEm, ...comum(t), quantidade: arred(Math.abs(q)), custo: null,
       local: nomes.de(de), paraLocal: nomes.de(para), observacao: t.observacao, por: t.criadoPorId ? pessoas.get(t.criadoPorId) ?? null : null,

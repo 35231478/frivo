@@ -4,11 +4,13 @@ import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { comManter } from "@/lib/cadastros/manter";
 import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
 import { AbrirArt } from "@/components/arts/abrir-art";
+import { AvisoArtSemUso } from "@/components/arts/aviso-sem-uso";
+import type { AvisoSemUso } from "@/lib/arts/sem-uso";
 import { CampoArt } from "@/components/arts/campo-art";
 import { arquivoNoPlano, textoDias } from "@/lib/arts/art";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Activity, FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
@@ -143,6 +145,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const router = useRouter();
   const telaCheia = useTelaCheia();
   const { pode } = usePermissoes();
+  const [artsSemUso, setArtsSemUso] = useState<AvisoSemUso[]>([]);
   const temContratos = useModulos().tem("contratos");
   const novo = !inicial;
   const textoProprio = !!config?.textoPadrao?.trim();
@@ -383,6 +386,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       toast((statusDesejado === "PUBLICADO" ? "PMOC publicado." : statusDesejado === "RASCUNHO" ? "PMOC voltou para Rascunho." : "Alterações salvas.") + sufixo);
       // B3: outro plano vigente no mesmo local é permitido, mas avisa
       for (const a of (d.avisos ?? []) as string[]) toast(a, "info");
+      // 30/12: a ART anterior que ficou sem plano nenhum: a faixa pergunta, nada é encerrado sozinho
+      if (Array.isArray(d.artsSemUso) && d.artsSemUso.length) setArtsSemUso(d.artsSemUso);
       // B2: o que deixou OS futuras sobrando: voltou para rascunho, ou a vigência ficou mais curta
       if (antes.status === "PUBLICADO" && status === "RASCUNHO") setFuturas({ contexto: "rascunho" });
       else if (status === "PUBLICADO" && form.dataExpiracao < antes.dataExpiracao) setFuturas({ contexto: "encurtado", apos: form.dataExpiracao });
@@ -535,6 +540,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           )}
         </div>
       )}
+      <AvisoArtSemUso avisos={artsSemUso} podeEditar={pode("clientes", "editar")} aoMudar={() => router.refresh()} />
       {/* A ART vencida (ou perto de vencer) do plano em vigor: o documento e o relatório do mês saem com o número dela */}
       {pmoc?.status === "PUBLICADO" && pmoc.ativo && avisoArt && pmoc.artId === avisoArt.artId && (
         <div data-aviso-art={avisoArt.situacao} role="status"
@@ -786,7 +792,6 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   // Cadastrar equipamento pede Equipamentos › Criar (sem ela a página nova volta para a lista)
   const podeCriarEquipamento = usePermissoes().pode("equipamentos", "criar");
   // O cadastro de equipamento aberto daqui volta para este plano (?de=)
-  const caminho = usePathname();
   const [disponiveis, setDisponiveis] = useState<EquipamentoPmoc[] | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -931,7 +936,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           ) : semBusca.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">
               <Info className="w-4 h-4" /> {daUnidade.length === 0 && (disponiveis.length === 0 || !outrasUnidades)
-                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link prefetch={false} href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
+                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link prefetch={false} href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&pmocId=${pmoc.id}&de=${encodeURIComponent(`/pmoc/${pmoc.id}?aba=equipamentos`)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
                 : "Nenhum outro equipamento disponível."}
             </p>
           ) : (

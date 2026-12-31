@@ -2,7 +2,7 @@
 /**
  * Pontas soltas do escritório (05/12), PR 2, Operação e comercial — as telas num DOM de verdade (dados fictícios):
  *  - O2: OS › Etapas com prazo: "Avançar etapa" e "Cancelar etapas" com mensagem quando a API recusa ou a rede cai;
- *  - O5: "Converter em Contrato" só com "Contratos › Criar" e o módulo Contratos ligado;
+ *  - O5: "Converter em contrato" só com "Contratos › Criar" e o módulo Contratos ligado;
  *  - O6: ficha do cliente › Atendimento: "Nova OS" só com "OS › Criar"; falha na leitura como erro (não "nenhuma OS");
  *    aviso quando a lista passou do teto da API;
  *  - O12: ARTs: falha na leitura como erro com "Tentar de novo" (não "Nenhuma ART por aqui").
@@ -101,23 +101,23 @@ describe("O2: Avançar / Cancelar etapas com mensagem na falha", () => {
   });
 });
 
-describe("O5: Converter em Contrato com permissão e módulo", () => {
+describe("O5: Converter em contrato com permissão e módulo", () => {
   async function abrir(permissoes: Permissoes, desligados: string[] = []) {
     const { ConverterContrato } = await import("@/components/orcamento/converter-contrato");
     await montar(createElement(ConverterContrato, { orcamentoId: "orc-1" }), permissoes, desligados);
   }
   it("com Contratos › Criar e o módulo ligado: o botão aparece", async () => {
     await abrir(montarPermissoes({ orcamentos: ["visualizar"], contratos: ["visualizar", "criar"] }));
-    expect(botao("Converter em Contrato")).toBeTruthy();
+    expect(botao("Converter em contrato")).toBeTruthy();
   });
   it("sem Contratos › Criar: nada", async () => {
     await abrir(montarPermissoes({ orcamentos: ["visualizar", "editar"], contratos: ["visualizar"] }));
-    expect(botao("Converter em Contrato")).toBeUndefined();
+    expect(botao("Converter em contrato")).toBeUndefined();
     expect(texto()).toBe("");
   });
   it("com a permissão e o módulo Contratos desligado: nada", async () => {
     await abrir(permissoesTotais(), ["contratos"]);
-    expect(botao("Converter em Contrato")).toBeUndefined();
+    expect(botao("Converter em contrato")).toBeUndefined();
   });
 });
 

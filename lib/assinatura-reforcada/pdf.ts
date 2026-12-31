@@ -15,6 +15,8 @@ import type { LinhaProva } from "@/lib/assinatura-reforcada/prova-server";
 /** A prova pronta para o papel (só a já assinada) */
 export interface ProvaNoPdf {
   canal: string; localizacao: string; hash: string; desenho: string | null;
+  /** A hora em que a foto, o desenho e a localização foram colhidos, quando vieram de outra assinatura da mesma admissão */
+  sequencia: string | null;
   representante: { nome: string; cargo: string; em: string } | null;
   vistos: { titulo: string; em: string }[];
 }
@@ -27,7 +29,7 @@ export function provaParaPdf(p: LinhaProva | null | undefined): ProvaNoPdf | nul
   return {
     canal: ROTULO_CANAL[p.canal as CanalDaAssinatura] ?? "—",
     localizacao: `${textoDaLocalizacao(p)}${p.localizacaoEm ? `, às ${formatarData(p.localizacaoEm, "HH:mm:ss")} de ${formatarData(p.localizacaoEm)}` : ""}`,
-    hash: p.hash, desenho: p.desenho,
+    hash: p.hash, desenho: p.desenho, sequencia: p.sequenciaEm ? comSegundos(p.sequenciaEm) : null,
     representante: p.representanteNome ? { nome: p.representanteNome, cargo: p.representanteCargo ?? "", em: p.representanteEm ? formatarDataHora(p.representanteEm) : "" } : null,
     vistos: p.vistos.map((v) => ({ titulo: v.titulo, em: comSegundos(v.em) })),
   };
@@ -111,7 +113,9 @@ export async function provaReforcada(doc: PDFDocument, d: Desenho, p: ProvaNoPdf
     { rotulo: "Assinado por", valor: a.nome?.trim() || "—" }, { rotulo: "Data e hora", valor: a.em ?? "—" },
     { rotulo: "Endereço de IP", valor: a.ip?.trim() || "—" }, { rotulo: "Assinado por meio de", valor: p.canal },
   ];
-  const largos = [{ rotulo: "Localização", valor: p.localizacao }, { rotulo: "Navegador", valor: a.navegador?.trim() || "—" }, { rotulo: "Código de integridade do texto (SHA-256)", valor: p.hash }];
+  const largos = [
+    ...(p.sequencia ? [{ rotulo: "Foto, desenho e localização", valor: `Colhidos em ${p.sequencia}, na mesma sequência de assinaturas da admissão` }] : []),
+    { rotulo: "Localização", valor: p.localizacao }, { rotulo: "Navegador", valor: a.navegador?.trim() || "—" }, { rotulo: "Código de integridade do texto (SHA-256)", valor: p.hash }];
   d.manterJunto(23 + d.alturaCampos(prova) + d.alturaCampos(largos, { colunas: 1 }));
   d.titulo("Prova da assinatura");
   d.campos(prova);

@@ -10,6 +10,9 @@
  */
 import { prisma } from "@/lib/prisma";
 import { lembrar, type MemoLeituras } from "@/lib/memo-leituras";
+import { classificacaoDoServico } from "@/lib/nfse/classificacao-ibscbs";
+import { nbsDoServico, type NbsPorItem } from "@/lib/nfse/nbs";
+import { envioNbsLigado, nbsPorItem } from "@/lib/nfse/nbs-server";
 import { pendenciasServicoNfse } from "@/lib/nfse/servico";
 import { localDePrestacao, localUnico, servicoNaIncidencia, SEM_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { municipioDoPrestador, municipiosDasLinhas, municipiosDosLocais, regrasIssSeHouver, type OrigemLinha } from "@/lib/fiscal/iss-municipio-server";
@@ -20,10 +23,20 @@ import { comRegraAutomatica, montarRetencoes, retencaoDeCadaServico, type Retenc
 export interface LinhaComServico extends OrigemLinha { tipo: string; valorTotal: number; servicoId?: string | null }
 
 /** As retenções e o que separa uma nota da outra (o ISS é arredondado em cada nota) */
-const SELECT_DAS_LINHAS = { ...SELECT_RETENCOES_SERVICO, codigoLc116: true, codigoMunicipal: true, cnae: true, nfseTributacao: true, ibscbsClassTrib: true, ibscbsIndOp: true } as const;
+const SELECT_DAS_LINHAS = { ...SELECT_RETENCOES_SERVICO, codigoLc116: true, codigoMunicipal: true, cnae: true, nfseTributacao: true, ibscbsClassTrib: true, ibscbsIndOp: true, codigoNbs: true } as const;
 type ServicoDaLinha = Awaited<ReturnType<typeof servicosDasLinhas>>["servicos"][number];
 /** Em qual nota o serviço sai (os mesmos campos de agruparNotas, lib/nfse/nota.ts) */
-const notaDoServico = (s: ServicoDaLinha) => (s ? JSON.stringify([s.codigoLc116, s.codigoMunicipal, s.cnae, s.nfseTributacao, s.municipioIss ?? null, s.incidencia?.tipo === "LOCAL" ? s.incidencia.chave : null, s.ibscbsClassTrib, s.ibscbsIndOp]) : "");
+const camposDaNota = (s: ServicoDaLinha) => (s ? JSON.stringify([s.codigoLc116, s.codigoMunicipal, s.cnae, s.nfseTributacao, s.municipioIss ?? null, s.incidencia?.tipo === "LOCAL" ? s.incidencia.chave : null, s.ibscbsClassTrib, s.ibscbsIndOp]) : "");
+/** Com o envio da NBS ligado, a nota com IBS/CBS também separa por NBS. Desligado (null), a divisão é a de sempre */
+type ContextoNbs = { porItem: NbsPorItem; empresa: { ibscbsClassTribPadrao: string | null; ibscbsIndOpPadrao: string | null } | null } | null;
+const contextoNbs = async (empresaId: string): Promise<ContextoNbs> => {
+  const [porItem, empresa] = await Promise.all([
+    nbsPorItem(empresaId), prisma.empresaFiscal.findUnique({ where: { empresaId }, select: { ibscbsClassTribPadrao: true, ibscbsIndOpPadrao: true } }),
+  ]);
+  return { porItem, empresa };
+};
+const notaDoServico = (s: ServicoDaLinha, nbs: ContextoNbs) =>
+  camposDaNota(s) + (s && nbs && classificacaoDoServico(s, nbs.empresa) ? `|nbs:${nbsDoServico(s, nbs.porItem)?.codigo ?? ""}` : "");
 
 /** O cadastro de cada linha (na mesma ordem; sem serviço = null), já com a regra do município de incidência, e o ISS padrão */
 export async function servicosDasLinhas(empresaId: string, linhas: readonly LinhaComServico[], ctx: { clienteId: string; contratoId?: string | null }, memo?: MemoLeituras) {
@@ -49,9 +62,10 @@ export async function retencoesHerdadas(
   // `memo`: o "A faturar" calcula centenas de retenções; configuração, cliente, serviços e regras de ISS lidos uma vez
   memo?: MemoLeituras,
 ): Promise<RetencoesMontadas> {
-  const [{ servicos, issPadrao, regraRetencao }, cliente] = await Promise.all([
+  const [{ servicos, issPadrao, regraRetencao }, cliente, nbs] = await Promise.all([
     servicosDasLinhas(empresaId, m.linhas, ctx, memo),
     lembrar(memo, chaveDoRegime(empresaId, ctx.clienteId), () => clienteDoRegime(empresaId, ctx.clienteId)),
+    envioNbsLigado() ? lembrar(memo, `nbs:${empresaId}`, () => contextoNbs(empresaId)) : null,
   ]);
   const regime = regimeDoCliente(cliente);
   const itens = m.linhas.map((l, k) => ({ tipo: l.tipo, valorTotal: l.valorTotal, servico: servicos[k] }));
@@ -62,7 +76,7 @@ export async function retencoesHerdadas(
   const fatura = { valorTotal: m.valorTotal, valorLiquido: m.valorLiquido, itens: m.linhas };
   // Pessoa física e estrangeiro não retêm: a marca do serviço vale para os clientes empresa
   if (regime === "NAO_RETEM") return montarRetencoes(fatura, itens.map(() => ({})));
-  const r = montarRetencoes(fatura, comRegraAutomatica(retencaoDeCadaServico(itens, issPadrao), automaticas), servicos.map(notaDoServico));
+  const r = montarRetencoes(fatura, comRegraAutomatica(retencaoDeCadaServico(itens, issPadrao), automaticas), servicos.map((s) => notaDoServico(s, nbs)));
   if (r.detalhe.liquido < 0 || motivoRetencaoInvalida(base, {}) || r.detalhe.linhas.some((l) => l.aliquota > 100)) return montarRetencoes(fatura, itens.map(() => ({})));
   return r;
 }

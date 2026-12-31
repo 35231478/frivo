@@ -156,7 +156,7 @@ const PUBLICA = (extra: Partial<AdmissaoPublica> = {}): AdmissaoPublica => ({
   consentidoEm: "2026-11-16T12:00:00.000Z",
   form: { ...formVazio(), nome: "Marina Alves" },
   documentos: DOCUMENTOS_PADRAO, enviados: [], emailVerificado: null, semEmailConfirmado: false,
-  faltando: [], etapaPendente: "DADOS", contrato: null, assinaturaReforcada: false, leitura: null, viaAssinada: false, assinaturaEm: null, assinaturaNome: null,
+  faltando: [], etapaPendente: "DADOS", contrato: null, assinaturaReforcada: false, leitura: null, viaAssinada: false, fila: [], filaAberta: true, assinaturaEm: null, assinaturaNome: null,
   orientacoes: null,
   ...extra,
 });

@@ -8,7 +8,7 @@ import { chaveDiaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
 import { montarPermissoes, PRESETS, permissoesTotais, permissoesVazias } from "@/lib/permissoes";
 import {
   aplicarPreferencia, BLOCOS, blocosDoPainel, blocosPermitidos, COOKIE_PAINEL, diaPrimeiro, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, ordemParaGuardar, PREF_PADRAO,
-  prefPadrao, serializarPreferencia, soFinanceiro,
+  algumaTelaLiberada, prefPadrao, serializarPreferencia, soEstoque, soFinanceiro,
 } from "@/lib/dashboard/blocos";
 
 const chamadas = vi.hoisted(() => [] as { alvo: string; args: any }[]);
@@ -91,6 +91,19 @@ describe("dois painéis (correção do Edione, 18/12): o operacional sem R$ e o 
     expect(soFinanceiro(permissoesVazias(), "OPERADOR")).toBe(false);
     // o Financeiro desligado na empresa: o financeiro some, então ninguém é mandado para lá
     expect(soFinanceiro(soFin, undefined, new Set(["financeiro"]))).toBe(false);
+  });
+
+  it("quem só cuida do estoque abre na Situação de estoque; com outro módulo no menu, o Início não diz que nada está liberado", () => {
+    const almoxarife = montarPermissoes({ estoque: ["visualizar", "contar", "separar"], compras: ["visualizar", "gerenciar"] } as never);
+    expect(ops(almoxarife)).toEqual([]);
+    expect(soEstoque(almoxarife)).toBe(true);
+    expect(soEstoque(almoxarife, undefined, new Set(["estoque"]))).toBe(false);
+    // Com a operação, o financeiro ou as vendas, o Início (ou o Painel financeiro) tem o que mostrar
+    for (const p of [PRESETS.TECNICO, permissoesTotais(), permissoesVazias(), { ...almoxarife, financeiro: { ...PRESETS.FINANCEIRO.financeiro } }, { ...almoxarife, orcamentos: { visualizar: true, criar: true } }])
+      expect(soEstoque(p as never)).toBe(false);
+    expect(algumaTelaLiberada(almoxarife)).toBe(true);
+    expect(algumaTelaLiberada(permissoesVazias(), "OPERADOR")).toBe(false);
+    expect(algumaTelaLiberada({ ...permissoesVazias(), dashboard: { visualizar: true } } as never, "OPERADOR")).toBe(false);
   });
 
   it("cada painel guarda a sua preferência num cookie próprio", () => {

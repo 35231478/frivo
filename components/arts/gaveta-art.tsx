@@ -15,6 +15,8 @@ import { FormArt, type OpcaoSimples, type RtOpcao } from "@/components/arts/form
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
 import type { ArtAtualDoContrato, ArtDetalhe, ItemArtTela, OpcoesDoItem } from "@/lib/arts/art-server";
 import { Dica } from "@/components/ui/dica";
+import { acaoNaArt, AvisoArtSemUso } from "@/components/arts/aviso-sem-uso";
+import { nomeDoItem, ROTULO_SEM_USO } from "@/lib/arts/sem-uso";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { plural } from "@/lib/texto/plural";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -37,8 +39,6 @@ const DICA_PDF_DO_ITEM = "Vai no fim do PMOC e no portal deste cliente. Com mais
  * Anotações 01/12 (D): a ART aberta numa gaveta — os dados e o arquivo, os itens (locais/contratos; na múltipla, com
  * cliente, vigência e PDF próprios), o "Enviar pelo WhatsApp" de cada vencimento, onde é usada e o histórico.
  */
-const MSG_ENCERRAR = "Ela deixa de valer e sai dos avisos de vencimento. Contratos, PMOCs e orçamentos continuam mostrando o número.";
-
 /** O cliente inativo não é oferecido, mas o do item que se edita continua na lista */
 function comOAtual(clientes: OpcaoSimples[], id: string, itens: ItemArtTela[]): OpcaoSimples[] {
   const atual = id && !clientes.some((c) => c.id === id) ? itens.find((i) => i.clienteId === id) : null;
@@ -135,21 +135,16 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     await recarregar();
   }
 
+  async function reabrirItem(i: ItemArtTela) {
+    if (await acaoNaArt("reabrir", { artId: art!.id, itemId: i.id, numero: art!.numero, item: nomeDoItem(i) })) await recarregar();
+  }
+
   async function encerrar() {
-    if (!(await confirmar({ titulo: `Encerrar a ART ${art!.numero}?`, mensagem: MSG_ENCERRAR, confirmarTexto: "Encerrar", perigo: true }))) return;
-    const f = new FormData(); f.set("acao", "encerrar");
-    const r = await fetch(`/api/arts/${artId}`, { method: "PUT", body: f }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível encerrar. Tente de novo.", "erro"); return; }
-    toast("ART encerrada.");
-    await recarregar();
+    if (await acaoNaArt("encerrar", { artId: art!.id, itemId: null, numero: art!.numero, item: null })) await recarregar();
   }
 
   async function reabrir() {
-    const f = new FormData(); f.set("acao", "reabrir");
-    const r = await fetch(`/api/arts/${artId}`, { method: "PUT", body: f }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível reabrir. Tente de novo.", "erro"); return; }
-    toast("ART reaberta.");
-    await recarregar();
+    if (await acaoNaArt("reabrir", { artId: art!.id, itemId: null, numero: art!.numero, item: null })) await recarregar();
   }
 
   async function excluir() {
@@ -176,15 +171,16 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
         )}
         {art && !editando && (
           <>
+            <AvisoArtSemUso key={`${art.id}:${art.encerrada}:${encerrados.length}`} avisos={art.avisosSemUso ?? []} podeEditar={podeEditar} aoMudar={() => void recarregar()} />
             <section className="space-y-2" data-dados-art>
               <div className="flex flex-wrap items-center gap-2">
-                <StatusPill tom={TOM_SITUACAO_ART[art.situacao]} data-situacao-art={art.situacao}>{ROTULO_SITUACAO_ART[art.situacao]}</StatusPill>
+                <StatusPill tom={art.semUso ? "previsto" : TOM_SITUACAO_ART[art.situacao]} data-situacao-art={art.semUso ? "SEM_USO" : art.situacao}>{art.semUso ? ROTULO_SEM_USO : ROTULO_SITUACAO_ART[art.situacao]}</StatusPill>
                 <span className="text-xs text-ink-muted">{ROTULO_TIPO_ART[art.tipo as TipoArt]} · {art.clientesResumo}</span>
                 {podeEditar && !art.encerrada && <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setEditando(true)} data-editar-art><Pencil className="h-3.5 w-3.5" /> Editar</Button>}
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                 <dt className="text-ink-muted">Responsável técnico</dt><dd data-art-rt>{[art.rtNome ?? "O do contrato ou o da empresa", registroCompletoRt({ crea: art.registroRt, registroUf: art.rtRegistroUf, rnp: art.rtRnp })].filter(Boolean).join(" · ")}</dd>
-                <dt className="text-ink-muted">Vigência</dt><dd>{dataBr(art.inicio)} a {dataBr(art.termino)}{!multipla && (art.situacao === "VENCENDO" || art.situacao === "VENCIDA") ? ` (${textoDias(art.dias)})` : ""}</dd>
+                <dt className="text-ink-muted">Vigência</dt><dd>{dataBr(art.inicio)} a {dataBr(art.termino)}{!multipla && !art.semUso && (art.situacao === "VENCENDO" || art.situacao === "VENCIDA") ? ` (${textoDias(art.dias)})` : ""}</dd>
                 {art.valor != null && (<><dt className="text-ink-muted">Valor</dt><dd>{art.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</dd></>)}
                 <dt className="text-ink-muted">Arquivo</dt>
                 <dd>{art.arquivoNome
@@ -212,9 +208,9 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                     <span className="min-w-0 flex-1">
                       {multipla && <span className="block font-medium" data-cliente-item>{i.clienteNome}</span>}
                       <span className={multipla ? "block" : "font-medium"}>{[i.contratoNumero ? `Contrato ${i.contratoNumero}` : null, i.unidadeNome, i.contratante].filter(Boolean).join(" · ")}</span>
-                      {multipla && <span className="block text-xs text-ink-muted">{dataBr(i.inicio ?? art.inicio)} a {dataBr(i.termino ?? art.termino)} · {textoDias(i.dias)}{i.arquivoNome ? "" : " · sem PDF"}</span>}
+                      {multipla && <span className="block text-xs text-ink-muted">{dataBr(i.inicio ?? art.inicio)} a {dataBr(i.termino ?? art.termino)}{i.semUso ? "" : ` · ${textoDias(i.dias)}`}{i.arquivoNome ? "" : " · sem PDF"}</span>}
                     </span>
-                    {multipla && <StatusPill tom={TOM_SITUACAO_ART[i.situacao]} tamanho="sm">{ROTULO_SITUACAO_ART[i.situacao]}</StatusPill>}
+                    {multipla && <StatusPill tom={i.semUso ? "previsto" : TOM_SITUACAO_ART[i.situacao]} tamanho="sm">{i.semUso ? ROTULO_SEM_USO : ROTULO_SITUACAO_ART[i.situacao]}</StatusPill>}
                     {multipla && i.arquivoNome && <a href={`/api/arts/${art.id}/arquivo?item=${i.id}&inline=1`} target="_blank" rel="noreferrer" aria-label={`PDF do item: ${i.arquivoNome}`} className="text-acento"><FileText className="h-4 w-4" /></a>}
                     {podeEditar && multipla && <button type="button" onClick={() => whatsapp(i.id)} aria-label="Enviar a renovação deste item pelo WhatsApp" className="rounded p-1 text-ink-muted hover:text-ink" data-whatsapp-item={i.id}><MessageCircle className="h-4 w-4" /></button>}
                     {podeEditar && <button type="button" onClick={() => { setErrosItem({}); setItem({ id: i.id, clienteId: i.clienteId, contratoId: i.contratoId ?? "", unidadeId: i.unidadeId ?? "", contratante: i.contratante ?? "", inicio: i.inicio ?? "", termino: i.termino ?? "", arquivoNome: i.arquivoNome }); }}
@@ -268,7 +264,19 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                   </div>
                 </div>
               )}
-              {encerrados.length > 0 && <p className="text-xs text-ink-muted">{plural(encerrados.length, "item encerrado ou renovado", "itens encerrados ou renovados")}.</p>}
+              {encerrados.length > 0 && (
+                <details className="text-xs text-ink-muted" data-itens-encerrados>
+                  <summary className="cursor-pointer">{plural(encerrados.length, "item encerrado ou renovado", "itens encerrados ou renovados")}</summary>
+                  <ul className="mt-1 space-y-1">
+                    {encerrados.map((i) => (
+                      <li key={i.id} className="flex flex-wrap items-center gap-2" data-item-encerrado={i.id}>
+                        <span className="min-w-0 flex-1">{nomeDoItem(i)}{i.substituidoPorArtId ? " (renovado)" : ""}</span>
+                        {podeEditar && !art.encerrada && !i.substituidoPorArtId && <Button size="sm" variant="ghost" onClick={() => void reabrirItem(i)} data-reabrir-item={i.id}>Reabrir</Button>}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </section>
 
             {(art.pmocs.length > 0 || art.orcamentos.length > 0 || art.anteriores.length > 0) && (

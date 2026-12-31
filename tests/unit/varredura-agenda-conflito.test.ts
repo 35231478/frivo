@@ -37,9 +37,10 @@ describe("Agenda: conflito de horário ao reagendar (VO-39)", () => {
     expect(grade).toMatch(/data-conflito-confirmar[\s\S]{0,200}reagendar\(c\.card, c\.fromDay, c\.destino, true\)/);
   });
 
-  it("a gaveta avisa no campo e o segundo Salvar com o mesmo dia e hora confirma", () => {
+  it("a gaveta avisa no campo; com o choque já avisado para o mesmo dia e hora, Salvar confirma", () => {
     const gaveta = ler("components/os/central/editar-os.tsx");
-    expect(gaveta).toMatch(/conflitoAvisado === `\$\{dia\}\|\$\{hora\}` \? \{ confirmarConflito: true \}/);
+    expect(gaveta).toMatch(/conflitoConfirmado = conflitoAvisado === `\$\{dia\}\|\$\{hora\}` \|\|/);
+    expect(gaveta).toMatch(/conflitoConfirmado \? \{ confirmarConflito: true \}/);
     expect(gaveta).toMatch(/Para mover mesmo assim, clique em Salvar de novo\./);
   });
 });

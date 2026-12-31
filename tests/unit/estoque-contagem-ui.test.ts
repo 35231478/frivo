@@ -86,6 +86,17 @@ describe("Contar (celular)", () => {
     expect(localStorage.getItem("frivo:contagem:c1:fila")).toBe("{}");
   });
 
+  it("Pular leva ao próximo sem contar este; com quantidade escrita, só Próximo", async () => {
+    await montar();
+    await clicar($('[data-item="p1"]'));
+    await clicar($("[data-pular]"));
+    expect($("[data-item-atual]")?.getAttribute("data-item-atual")).toBe("p2");
+    expect(texto($("[data-progresso]"))).toBe("0/3 contados");
+    expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
+    await digitar($("[data-quantidade]"), "1");
+    expect($("[data-pular]")).toBeNull();
+  });
+
   it("sem sinal: fica na fila do aparelho (e sobrevive a reabrir); com sinal, sobe sozinho", async () => {
     await montar();
     semSinal = true;

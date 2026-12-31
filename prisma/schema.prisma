@@ -597,6 +597,7 @@ model Empresa {
   folhaContracheques      FolhaContracheque[]
   folhaCodigosContador    FolhaCodigoContador[]
   issMunicipios           IssMunicipio[]
+  nbsItens                NbsItem[]
   servicoMunicipios       ServicoMunicipio[]
   veiculos                Veiculo[]
   equipes                 Equipe[]
@@ -3167,6 +3168,9 @@ model Servico {
   ibscbsClassTrib     String?  @map("ibscbs_class_trib") @db.VarChar(6)
   /// Indicador da operação (cIndOp, Anexo VII da NFS-e Nacional). Vazio = o padrão da empresa
   ibscbsIndOp         String?  @map("ibscbs_ind_op") @db.VarChar(6)
+  /// NBS deste serviço (9 dígitos, tabela oficial do Anexo B da NFS-e Nacional). Vazio = o padrão do item da LC 116
+  /// (NbsItem). SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
+  codigoNbs           String?  @map("codigo_nbs") @db.VarChar(9)
 
   ativo    Boolean  @default(true)
   criadoEm DateTime @default(now()) @map("criado_em")
@@ -10046,6 +10050,8 @@ model NotaFiscal {
   /// cIndOp. Vazio = a nota foi sem o grupo IBS/CBS (emitente fora do Padrão Nacional ou sem classificação)
   ibscbsClassTrib   String?   @map("ibscbs_class_trib") @db.VarChar(6)
   ibscbsIndOp       String?   @map("ibscbs_ind_op") @db.VarChar(6)
+  /// A NBS que foi na nota. Vazio = a nota foi sem ela. SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
+  codigoNbs         String?   @map("codigo_nbs") @db.VarChar(9)
   valorServicos     Decimal   @map("valor_servicos") @db.Decimal(12, 2)
   valorDesconto     Decimal   @default(0) @map("valor_desconto") @db.Decimal(12, 2)
   discriminacao     String
@@ -10342,6 +10348,8 @@ model Art {
   /// Encerrada: substituída pela renovação (substituidaPorId) ou encerrada à mão
   encerradaEm          DateTime? @map("encerrada_em")
   substituidaPorId     String?   @map("substituida_por_id")
+  /// 30/12: a ART que não cobre mais nenhum plano vigente e a pessoa escolheu manter: o aviso não volta
+  manterSemUsoEm       DateTime? @map("manter_sem_uso_em")
   criadoPorId          String?   @map("criado_por_id")
   criadoEm             DateTime  @default(now()) @map("criado_em")
   atualizadoEm         DateTime  @updatedAt @map("atualizado_em")
@@ -10386,6 +10394,8 @@ model ArtItem {
   /// Encerrado: renovado (substituidoPorArtId) ou tirado da ART
   encerradoEm         DateTime? @map("encerrado_em")
   substituidoPorArtId String?   @map("substituido_por_art_id")
+  /// O mesmo da ART, por item (na múltipla, o aviso vale por item)
+  manterSemUsoEm      DateTime? @map("manter_sem_uso_em")
   criadoEm            DateTime  @default(now()) @map("criado_em")
   atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
 
@@ -11442,7 +11452,8 @@ model Admissao {
   enviadoContadorPor Usuario? @relation("AdmissaoContadorPor", fields: [enviadoContadorPorId], references: [id], onDelete: SetNull)
   semEmailConfirmadoPor Usuario? @relation("AdmissaoSemEmailPor", fields: [semEmailConfirmadoPorId], references: [id], onDelete: SetNull)
 
-  prova AssinaturaProva?
+  prova             AssinaturaProva?
+  documentosAssinar DocumentoEmitido[]
 
   @@index([empresaId, situacao])
   @@index([colaboradorId])
@@ -11470,6 +11481,9 @@ model AdmissaoConfig {
   /// Quem assina pela empresa (exigidos para ligar a assinatura reforçada)
   representanteNome          String? @map("representante_nome")
   representanteCargo         String? @map("representante_cargo")
+  /// Os modelos que vão junto com o contrato, na ordem: [{ "modeloId": "…", "cargoIds": null | ["…"], "obrigatorio": true }]
+  /// cargoIds null = todos os cargos. Vazio ou NULL = só o contrato, como antes.
+  documentosAssinar          Json?   @map("documentos_assinar")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -11575,6 +11589,18 @@ model DocumentoEmitido {
   linkCriadoEm    DateTime? @map("link_criado_em")
   linkCriadoPorId String?   @map("link_criado_por_id")
 
+  /// A admissão digital de que este papel faz parte (a fila que a pessoa assina depois do contrato). NULL = gerado na ficha.
+  admissaoId  String? @map("admissao_id")
+  /// Exigido para admitir. Só o voluntário pode ser recusado.
+  obrigatorio Boolean @default(false)
+  ordem       Int     @default(0)
+
+  /// A recusa do voluntário: a hora, o motivo (opcional), o IP e o navegador
+  recusadoEm       DateTime? @map("recusado_em")
+  recusaMotivo     String?   @map("recusa_motivo")
+  recusaIp         String?   @map("recusa_ip")
+  recusaUserAgent  String?   @map("recusa_user_agent")
+
   criadoPorId  String?  @map("criado_por_id")
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -11587,10 +11613,12 @@ model DocumentoEmitido {
   canceladoPor Usuario?              @relation("DocumentoEmitidoCanceladoPor", fields: [canceladoPorId], references: [id], onDelete: SetNull)
 
   linkCriadoPor Usuario?         @relation("DocumentoEmitidoLinkCriadoPor", fields: [linkCriadoPorId], references: [id], onDelete: SetNull)
+  admissao      Admissao?        @relation(fields: [admissaoId], references: [id], onDelete: SetNull)
   prova         AssinaturaProva?
 
   @@index([empresaId, tipo])
   @@index([colaboradorId, canceladoEm])
+  @@index([admissaoId])
   @@map("documento_emitidos")
 }
 
@@ -11617,6 +11645,8 @@ model AssinaturaProva {
   /// Raio da leitura, em metros
   precisao      Float?
   localizacaoEm DateTime? @map("localizacao_em")
+  /// A foto, o desenho e a localização vieram de outra assinatura da mesma admissão, colhidos nesta hora. NULL = desta aqui.
+  sequenciaEm   DateTime? @map("sequencia_em")
 
   /// Quem assina pela empresa, copiado da configuração na assinatura
   representanteNome  String?   @map("representante_nome")
@@ -13346,6 +13376,26 @@ model IssMunicipio {
 
   @@unique([empresaId, chave])
   @@map("iss_municipios")
+}
+
+/// NBS padrão por item da lista de serviços (LC 116), por empresa: vale para todo serviço do item sem NBS própria. Só entra
+/// aqui o que uma pessoa confirmou (a correlação oficial é sugestão). Regras puras em lib/nfse/nbs.ts.
+/// SQL: prisma/sql/2027-07-22_nbs_por_servico.sql
+model NbsItem {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  /// "14.01"
+  codigoLc116     String   @map("codigo_lc116") @db.VarChar(5)
+  /// 9 dígitos, sem pontos
+  codigoNbs       String   @map("codigo_nbs") @db.VarChar(9)
+  /// Quem confirmou e quando (o histórico completo fica na trilha)
+  confirmadoPorId String?  @map("confirmado_por_id")
+  confirmadoEm    DateTime @default(now()) @map("confirmado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, codigoLc116])
+  @@map("nbs_itens")
 }
 
 /// Impostos por cidade de prestação NO SERVIÇO (Frente F, item 7; prisma/sql/2027-06-30_servico_municipios.sql): a regra

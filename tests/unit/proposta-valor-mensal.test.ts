@@ -37,11 +37,14 @@ describe("os itens da proposta no contrato", () => {
   const linha = { servicoId: "s1", descricao: "Preventiva mensal", quantidade: 2, valorUnitario: 500, valorTotal: 1000 };
   const o = { codigo: "ORC-1", totalGeral: 1000, valorMensal: 1000, servicos: [linha], produtos: [], despesas: [] };
   it("somam o valor da cobrança: vão com o serviço e a quantidade", () => {
-    expect(itensDaPropostaNoContrato(o)).toEqual([{ servicoId: "s1", descricao: "Preventiva mensal", quantidade: 2, valorUnitario: 500 }]);
+    expect(itensDaPropostaNoContrato(o)).toEqual({ itens: [{ servicoId: "s1", descricao: "Preventiva mensal", quantidade: 2, valorUnitario: 500 }], desconto: null });
   });
-  it("outro valor mensal, desconto ou sem itens: fica o item único", () => {
+  it("com desconto: vão os itens inteiros, e o desconto fica no contrato", () => {
+    expect(itensDaPropostaNoContrato({ ...o, totalGeral: 900, valorMensal: 900 })).toEqual({ itens: [{ servicoId: "s1", descricao: "Preventiva mensal", quantidade: 2, valorUnitario: 500 }], desconto: 100 });
+  });
+  it("outro valor mensal ou sem itens: fica o item único", () => {
     expect(itensDaPropostaNoContrato({ ...o, valorMensal: 900 })).toBeNull();
-    expect(itensDaPropostaNoContrato({ ...o, totalGeral: 900, valorMensal: 900 })).toBeNull();
+    expect(itensDaPropostaNoContrato({ ...o, servicos: [] })).toBeNull();
     expect(itensDaPropostaNoContrato({ ...o, totalGeral: 0, servicos: [] })).toBeNull();
   });
 });

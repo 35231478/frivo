@@ -6,7 +6,7 @@ import { ConviteNotificacoes } from "@/components/push/convite-notificacoes";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import {
-  aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, diaPrimeiro, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, soFinanceiro, trataSolicitacoes, type BlocoId,
+  algumaTelaLiberada, aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, diaPrimeiro, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, soEstoque, soFinanceiro, trataSolicitacoes, type BlocoId,
 } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
 import { atividadesDoDia, lerDia } from "@/lib/operacao/atividades-do-dia-server";
@@ -53,7 +53,7 @@ const SPAN = { 2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 6: "l
  * O INÍCIO do operacional (correção do Edione, 18/12: o Início do Field, sem valor em dinheiro). No topo, "Precisa da sua
  * atenção"; depois "Operação do dia", "Equipe hoje" e "Vence nos próximos dias", no padrão visual do Painel financeiro
  * (a Visão geral do Conta Azul). O "Novo" cria OS e orçamento. Quem só tem o financeiro abre direto no Painel
- * financeiro (/financeiro).
+ * financeiro (/financeiro), e quem só cuida do estoque, na Situação de estoque (/estoque).
  */
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ dia?: string }> }) {
   const session = await exigirSessao();
@@ -62,6 +62,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const podeVer = (modulo: string, acao: string = "visualizar") => pode(permissoes, modulo, acao as never, user.role);
   const [jar, sp, desligados] = await Promise.all([cookies(), searchParams, modulosDesligados(user.empresaId)]);
   if (soFinanceiro(permissoes, user.role, desligados)) redirect("/financeiro");
+  if (soEstoque(permissoes, user.role, desligados)) redirect("/estoque");
   const temModulo = (m: string) => empresaTemModulo(desligados, m);
 
   // Seções que o perfil pode ver, na ordem/visibilidade escolhidas pelo usuário (cookie deste navegador). Os módulos
@@ -154,7 +155,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {visiveis.length === 0 ? (
         <p className="bg-white rounded-card border border-surface-border p-10 text-center text-sm text-ink-muted">
           {todos.length === 0
-            ? "Seu perfil de acesso ainda não libera nenhum módulo. Fale com o administrador."
+            ? algumaTelaLiberada(permissoes, user.role, desligados)
+              ? "Nenhuma seção do Início neste perfil de acesso. As telas liberadas estão no menu."
+              : "Nenhum módulo liberado neste perfil de acesso. O administrador libera em Configurações › Perfis de acesso."
             : "Todas as seções estão ocultas. Use “Personalizar” para escolher o que ver."}
         </p>
       ) : (

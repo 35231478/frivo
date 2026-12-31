@@ -105,11 +105,11 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Desempenho · Comissões do mês | `components/comissoes/relatorio-comissoes.tsx` | a mesma do período | sim | página | sim |
 | financeiro/relatorios/consulta · montado | `components/relatorios/montado-view.tsx` | a mesma do período | sim | página | página |
 | Frivo IA | `components/config/telas/frivo-ia.tsx` | sim: “Nenhuma pergunta neste mês.” | sem pesquisa | página | página |
-| Painel e Frivo IA · Abrir OS | `components/ia/formulario-abrir-os.tsx` | não se aplica: é o formulário da OS | sem pesquisa | página | não se aplica: sem as opções, o campo fica com o que já veio na conversa |
 | Medição · Relatório mensal do contrato | `components/medicao/relatorio-mensal-contrato.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Meu perfil · Tela inicial | `components/inicio/preferencia-tela-inicial.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Ordem de serviço · Relatório da OS | `components/os/os-relatorios.tsx` | sim: “Nenhuma atividade nesta OS.” | sem pesquisa | página | sim |
 | Painel · Operação do dia | `components/dashboard/operacao-dia.tsx` | sim: “Nenhuma atividade neste dia.” | sem pesquisa | página | página |
+| Painel e Frivo IA · Abrir OS | `components/ia/formulario-abrir-os.tsx` | não se aplica: é o formulário da OS | sem pesquisa | página | não se aplica: sem as opções, o campo fica com o que já veio na conversa |
 | Painel e Frivo IA · Cartões da semana | `components/ia/sua-semana.tsx` | não se aplica: sem cartão, o bloco some | sem pesquisa | sim | sim |
 | Painel e Painel financeiro · Este bloco | `components/dashboard/ui.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Painel e Painel financeiro · Seções | `components/dashboard/secoes.tsx` | sim: “Nenhuma conta cadastrada.” | sem pesquisa | página | página |
@@ -160,6 +160,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Custo de pessoal | `app/(dashboard)/financeiro/custo-pessoal/page.tsx` | sim: “Nenhum colaborador com salário ou dados de folha.” | sim | página | página |
 | Dados fiscais · Cidades | `components/fiscal/iss-municipios.tsx` | sim: “Nenhuma cidade cadastrada.” | sem pesquisa | página | sim |
 | Dados fiscais · Classificação | `components/fiscal/ibscbs-padrao.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
+| Dados fiscais · Códigos NBS por item | `components/fiscal/nbs-itens.tsx` | sim: “Nenhum serviço com código da LC 116.” | sem pesquisa | página | sim |
 | Dados fiscais · Numeração da NFS-e | `components/fiscal/numeracao-nfse.tsx` | sim: “Nenhuma série no emissor.” | sem pesquisa | sim | sim |
 | Dados fiscais · Passo a passo | `components/fiscal/passo-a-passo-cidade.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Dados fiscais · Regra de retenção | `components/fiscal/regra-retencao.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
@@ -491,6 +492,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Folha do mês | `components/folha/folha-do-mes-view.tsx` | sim: “Nenhuma guia nem benefício neste mês.” | sim | página | página |
 | Histórico de viagens · viagens lista | `components/veiculos/viagens-lista.tsx` | a mesma do período | sim | página | página |
 | Lançar a folha no financeiro e Custo de pessoal · Reabrir folha | `components/folha/reabrir-folha.tsx` | não se aplica: diz "Nenhuma conta lançada no financeiro" | sem pesquisa | página | sim |
+| Link da admissão · Documentos para assinar | `components/admissao/documentos-da-admissao.tsx` | não se aplica: só aparece com documento na fila | sem pesquisa | sim | sim |
 | Métricas do app | `components/equipes/metricas-app.tsx` | sim: “Nenhuma atividade concluída nos últimos … dias.” | sem pesquisa | página | página |
 | Novo envio de documentação · Colaboradores | `components/documentacao/novo-envio.tsx` | não se aplica: o envio começa pela escolha do cliente | sem pesquisa | sim | sim |
 | Novo envio de documentação · Prévia do pacote | `components/documentacao/previa-pacote.tsx` | sim: “Nenhum documento dos tipos marcados para estes colaboradores.” | sem pesquisa | página | página |

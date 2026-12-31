@@ -205,4 +205,24 @@ describe.skipIf(!URL_PG)("Faturar o mês PR4: dia de corte e geração automáti
     const chaves = async (mes: number) => ((await aFaturarDoMes("e1", { ano: 2026, mes })).clientes.find((c) => c.id === "cFuso")?.linhas ?? []).map((l) => l.chave);
     expect(await chaves(11)).toContain(`os:${os.id}`);
   });
+
+  it("o mês anterior já faturado: a tela abre o atual; sem nada nos dois, fica no anterior; a geração automática não muda", async () => {
+    await prisma.empresa.create({ data: { id: "e3", nome: "Terceira", cnpj: "11222333000424", email: "t@x.com" } });
+    await prisma.usuario.create({ data: { id: "uD", empresaId: "e3", nome: "Duda", email: "duda@x.com", senha: "x", role: "ADMIN" } });
+    await prisma.cliente.create({ data: { id: "c3", empresaId: "e3", nome: "Hotel do Lago", cpfCnpj: "11222333000505", diaFaturamento: 10 } });
+    const agora = new Date("2027-01-04T15:00:00Z");
+    const mes = async () => (await auto.aFaturarAoAbrir("e3", agora)).competencia;
+    expect(await mes()).toEqual({ ano: 2026, mes: 12 });
+    const os = async (numero: string, dia: string) => {
+      const o = await prisma.ordemServico.create({ data: { empresaId: "e3", numero, clienteId: "c3", criadoPorId: "uD", status: "CONCLUIDA", origem: "MANUAL", descricao: "Limpeza", dataConclusao: new Date(dia) } });
+      await prisma.osItemOrcamento.create({ data: { ordemServicoId: o.id, descricao: "Limpeza", quantidade: 1, valorUnitario: 100, valorTotal: 100, executado: true } });
+      return o;
+    };
+    await os("OS-J", "2027-01-03T15:00:00Z");
+    expect(await mes()).toEqual({ ano: 2027, mes: 1 });
+    // Sobrou algo em dezembro: é ele que abre
+    await os("OS-D", "2026-12-20T15:00:00Z");
+    expect(await mes()).toEqual({ ano: 2026, mes: 12 });
+    expect(await auto.competenciaPadraoDaEmpresa("e3", agora)).toEqual({ ano: 2026, mes: 12 });
+  });
 });

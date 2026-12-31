@@ -8,6 +8,7 @@ import { NumeracaoNfse } from "@/components/fiscal/numeracao-nfse";
 import { IssMunicipios } from "@/components/fiscal/iss-municipios";
 import { RegraRetencaoEmpresa } from "@/components/fiscal/regra-retencao";
 import { ClassificacaoIbsCbsPadrao } from "@/components/fiscal/ibscbs-padrao";
+import { NbsPorItem } from "@/components/fiscal/nbs-itens";
 import { BlocosNotas } from "@/components/fiscal/status-tipos-nota";
 import { blocosFiscais } from "@/lib/nfse/status-notas-server";
 
@@ -45,6 +46,10 @@ export async function TelaDadosFiscais({ voltar = "/configuracoes" }: { voltar?:
       {/* Reforma tributária: a classificação do IBS/CBS que todo serviço sem a sua usa */}
       <div className="mt-4 bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <ClassificacaoIbsCbsPadrao />
+      </div>
+      {/* NBS: o código que todo serviço do item da LC 116 sem NBS própria usa (regra E0322) */}
+      <div className="mt-4 bg-white rounded-card border border-surface-border p-4 sm:p-6">
+        <NbsPorItem />
       </div>
     </div>
   );

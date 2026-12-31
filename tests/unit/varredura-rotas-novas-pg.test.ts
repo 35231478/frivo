@@ -127,7 +127,7 @@ describe.skipIf(!URL_PG)("varredura: rotas novas de 23/12", () => {
       if (quem) entrar(sessao, "a", quem); else sessao.atual = null;
       expect((await pedir("cron/resumo-manha", "GET")).status).toBe(401);
     }
-  });
+  }, 120_000); // a primeira chamada carrega as rotas: com a máquina cheia, passa dos 30 s
   it.runIf(existe("perfil/resumo-manha") && (!so || so.includes("1467")))("#1467 /api/perfil/resumo-manha: só a escolha de quem está na sessão", async () => {
     sessao.atual = null;
     expect((await pedir("perfil/resumo-manha", "GET")).status).toBe(401);

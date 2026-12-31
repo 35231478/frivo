@@ -20,19 +20,21 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import type { ErrosDeCampo } from "@/lib/forms/erros";
 import { InputData, isoParaBr } from "@/components/ui/input-data";
 import { CamposAgendamento } from "@/components/os/campos-agendamento";
+import { CaixaAvisarCliente, avisarClienteRemarcada } from "@/components/os/avisar-remarcada";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { SeletorExecucao, corpoExecucao, msgSemExecutor, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { camposAlterados } from "@/lib/edicao-contexto";
-import { chaveDiaCivil, chaveHojeBR, ehDiaCivil, horaBR } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR, deLocalBR, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { somarDiasIso } from "@/lib/os/sugestao-prazo";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { AvisoConflito } from "@/components/os/nova/aviso-conflito";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
 const CAMPOS = ["clienteId", "unidadeId", "contratoId", "responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes", "quantidadePrevista", "tipoOsId"] as const;
@@ -163,6 +165,8 @@ export function EditarOs({
   const [sugestoes, setSugestoes] = useState<Sugestoes>(SEM_SUGESTAO);
   // Celular: por que a visita mudou de dia (opcional; vai para o histórico da OS)
   const [motivo, setMotivo] = useState("");
+  // O cliente que pediu outra data: o e-mail "Visita remarcada" sai junto, se marcado
+  const [avisar, setAvisar] = useState(false);
   const travado = somenteLeitura || salvando;
 
   const atividades: any[] = Array.isArray(os.atividades) ? os.atividades : [];
@@ -186,7 +190,7 @@ export function EditarOs({
 
   // Reabrir a gaveta começa do que está gravado (descarta o rascunho de uma edição cancelada)
   useEffect(() => {
-    if (aberto) { setAberta({ form: inicial(), ...agendaInicial() }); setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); setMotivo(""); erros.limparTudo(); }
+    if (aberto) { setAberta({ form: inicial(), ...agendaInicial() }); setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); setMotivo(""); setAvisar(false); erros.limparTudo(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, os.id, atividadeDaVisita]);
   // A OS chegou nova com a gaveta aberta (outra pessoa mudou, ou um "Salvar" gravou parte): o campo que ninguém tocou passa a
@@ -236,6 +240,11 @@ export function EditarOs({
   // Em leitura não há botão Salvar (e o servidor recusa de qualquer jeito): salvar() só roda editando.
   // VO-39: o dia|hora cujo conflito de horário já foi avisado (o próximo Salvar com eles confirma)
   const [conflitoAvisado, setConflitoAvisado] = useState<string | null>(null);
+  // O choque já na tela para este horário e estes técnicos: o primeiro Salvar basta
+  const [conflitoVisto, setConflitoVisto] = useState<string | null>(null);
+  const quandoNovo = dia && hora ? deLocalBR(`${dia}T${hora}`)?.toISOString() ?? "" : "";
+  const tecnicosNovos = execucao?.tecnicoIds ?? execInicial.tecnicoIds;
+  const conflitoConfirmado = conflitoAvisado === `${dia}|${hora}` || (!!quandoNovo && conflitoVisto === `${quandoNovo}|${tecnicosNovos.join(",")}`);
 
   async function salvar() {
     const faltando: ErrosDeCampo = {};
@@ -282,8 +291,8 @@ export function EditarOs({
         // O MESMO caminho do arrastar no calendário (PATCH): o dia, a hora (se houver) e, com visita, a atividade
         const res = await gravarConferindoMudanca(`/api/ordens/${os.id}`, {
             data: dia, antes: { agenda: `${aberta.dia} ${aberta.hora}` }, ...(hora ? { hora } : {}), ...(visita ? { atividadeId: visita.atividadeId } : {}),
-            // VO-39: o segundo "Salvar" com o mesmo dia e hora confirma o conflito de horário avisado
-            ...(conflitoAvisado === `${dia}|${hora}` ? { confirmarConflito: true } : {}),
+            // VO-39: com o conflito já avisado para o mesmo dia e hora, Salvar confirma
+            ...(conflitoConfirmado ? { confirmarConflito: true } : {}),
             ...(motivo ? { motivo } : {}),
         }, "PATCH");
         const d = await res.json().catch(() => null);
@@ -300,6 +309,7 @@ export function EditarOs({
           return;
         }
         if (visita) onReagendado?.({ atividadeId: visita.atividadeId, data: dia, hora });
+        if (visita && avisar) void avisarClienteRemarcada(visita.atividadeId, motivo);
         const quando = `${isoParaBr(dia)}${hora ? ` às ${hora}` : " (sem horário)"}`;
         toast(salvouCampos
           ? `OS salva e ${visita ? "visita reagendada" : "reagendada"} para ${quando}.`
@@ -462,6 +472,12 @@ export function EditarOs({
           )}
         />
 
+        {/* O choque aparece ao escolher o dia, com a primeira hora livre em um toque: sem salvar para descobrir */}
+        {visita && daVisita && agendaMudou && !!dia && !!hora && !agendaTravada && conflitoAvisado !== `${dia}|${hora}` && (
+          <AvisoConflito quando={quandoNovo} tecnicoIds={tecnicosNovos} duracaoMin={String(daVisita.duracaoMin ?? "")}
+            exceto={visita.atividadeId} horaLivre={sugestoes.hora?.hora !== hora ? sugestoes.hora?.hora : undefined} onUsarHoraLivre={setHora} onVisto={setConflitoVisto} />
+        )}
+
         {/* No celular, remarcar já diz por quê: o cliente não estava, pediu outra data… (lib/os/motivo-reagendar) */}
         {agendaMudou && !!dia && !!ini.dia && !agendaTravada && (
           <FormField label="Motivo da mudança" className="lg:hidden">
@@ -471,6 +487,7 @@ export function EditarOs({
             </Select>
           </FormField>
         )}
+        {visita && agendaMudou && !!dia && !agendaTravada && <CaixaAvisarCliente marcada={avisar} onMudar={setAvisar} desativada={travado} />}
 
         {/* 6. Prazo: o calendário abre no mês do dia agendado, com ele marcado */}
         <div data-prazo-os>

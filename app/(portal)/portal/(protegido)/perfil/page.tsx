@@ -9,6 +9,7 @@ import { escopoDoCadastro } from "@/lib/portal/escopo-local";
 import { SECAO_ACESSO, SECAO_AVISOS, SECAO_DADOS, SECAO_SENHA, TITULO_PERFIL } from "@/lib/portal/perfil";
 import { formatarTelefone } from "@/lib/utils";
 import { PerfilAvisos } from "@/components/portal/perfil-avisos";
+import { gruposDaPessoa } from "@/lib/mensagens/parar";
 import { assuntosParados } from "@/lib/mensagens/parar-server";
 
 export const metadata: Metadata = { title: "Portal · Minha conta" };
@@ -23,7 +24,7 @@ export default async function PortalPerfil() {
   const contato = await prisma.contatoCliente.findFirst({
     where: { id: user.id, empresaId: user.empresaId, clienteId: user.clienteId },
     select: {
-      nome: true, cargo: true, telefone: true, whatsapp: true, email: true, papelPortal: true,
+      nome: true, cargo: true, telefone: true, whatsapp: true, email: true, papelPortal: true, cliente: { select: { comprasEmail: true, emailsCopia: true } },
       locaisPortal: { select: { padrao: true, unidade: { select: { nome: true } } }, orderBy: { criadoEm: "asc" } },
     },
   });
@@ -48,7 +49,7 @@ export default async function PortalPerfil() {
       </PortalSecao>
       {parados && (
         <PortalSecao titulo={SECAO_AVISOS} data-perfil-secao="avisos">
-          <PerfilAvisos parados={parados} />
+          <PerfilAvisos parados={parados} grupos={gruposDaPessoa({ papelPortal: contato.papelPortal, email: contato.email, comprasEmail: contato.cliente.comprasEmail, copias: contato.cliente.emailsCopia, parados })} />
         </PortalSecao>
       )}
       <PortalSecao titulo={SECAO_SENHA} data-perfil-secao="senha">

@@ -27,6 +27,8 @@ describe.skipIf(!URL)("SQL da assinatura reforçada (PostgreSQL real)", () => {
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: `${URL}${URL!.includes("?") ? "&" : "?"}schema=${SCHEMA}` }, stdio: "pipe",
     });
+    // A coluna que veio no SQL seguinte (2027-07-23) não é deste arquivo
+    sql(`ALTER TABLE "assinatura_provas" DROP COLUMN "sequencia_em"`);
     doPrisma = Object.fromEntries([...NOVAS, ...MUDADAS].map((t) => [t, retrato(t)]));
     // De volta ao banco de antes: sem as tabelas e as colunas novas, com o que as empresas já têm
     sql(`DROP TABLE "assinatura_vistos", "assinatura_provas";

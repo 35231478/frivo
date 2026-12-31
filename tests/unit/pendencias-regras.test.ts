@@ -125,7 +125,7 @@ describe("catálogo do painel", () => {
       // Notificações definidas pela gestão: colaborador sem notificações no celular (quem vê Equipes)
       semNotificacoes: "semNotificacoes",
       // Anotações 01/12 (D): as ARTs vencendo/vencidas (quem vê Clientes)
-      artsVencidas: "arts", artsVencendo: "arts",
+      artsVencidas: "arts", artsVencendo: "arts", artsSemUso: "arts",
       // Proposta 5.4: os contratos vencendo, para quem decide o contrato (Contratos › Editar, o grupo dos reajustes)
       contratosVencendo: "reajustes", contratosVencidos: "reajustes",
       // Licitações, fase 1: os documentos da empresa vencidos/vencendo (quem vê Documentos da empresa)

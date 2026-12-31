@@ -230,6 +230,23 @@ describe("D-65: horário ao arrastar sem hora marcada e pesquisa por colaborador
     expect(await enviado()).toMatchObject({ atividadeId: "3", de: "tBia", para: "tCaio", hora: "10:00" });
   });
 
+  it("avisar o cliente: a caixa aparece quando a hora muda, vem desmarcada e não aparece na troca de técnico", async () => {
+    await montar();
+    await arrastar("1", "tAna", 400);
+    const caixaAviso = document.querySelector<HTMLInputElement>("[data-avisar-cliente] input")!;
+    expect(caixaAviso.checked).toBe(false);
+    await act(async () => { caixaAviso.click(); });
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => { urls.push(String(u)); return new Response("{}", { status: 200 }); }));
+    await act(async () => { document.querySelector<HTMLButtonElement>("[data-confirmar]")!.click(); });
+    vi.unstubAllGlobals();
+    expect(urls.filter((u) => /mover|avisar/.test(u))).toEqual(["/api/linha-do-tempo/mover", "/api/despacho/avisar-remarcada"]);
+    await act(async () => { chave().click(); });
+    await arrastar("3", "tCaio", 400);
+    expect(document.querySelector("[data-confirmar-mover]")).toBeTruthy();
+    expect(document.querySelector("[data-avisar-cliente]"), "sem hora nos dois: nada muda para o cliente").toBeNull();
+  });
+
   it("desligada: troca de linha e segue sem hora; na mesma linha explica o que ativar; a escolha fica no navegador", async () => {
     await montar();
     await act(async () => { chave().click(); });

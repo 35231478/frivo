@@ -39,11 +39,14 @@ function Miniatura({ foto, onTirar }: { foto: FotoDoAmbiente; onTirar: () => voi
  * A vistoria do vendedor dentro do orçamento (24/12): medidas, uso, fotos e tubulação de um ambiente viram o aparelho, a
  * instalação e os metros nas linhas, tudo editável depois (regra em lib/orcamentos/medir-ambiente).
  */
-export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar }: {
+export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar, pavimentos }: {
   servicos: CatalogoItem[]; produtos: CatalogoItem[];
   /** As fotos já tiradas neste orçamento, de todos os ambientes: vão nos anexos ao salvar */
   fotos: FotoDoAmbiente[]; onFotos: (f: FotoDoAmbiente[]) => void;
-  onAdicionar: (a: AmbienteMedido) => void;
+  /** Com pavimento no orçamento, o ambiente medido vira o ambiente do pavimento escolhido */
+  onAdicionar: (a: AmbienteMedido, pavimento: string | null) => void;
+  /** Os pavimentos do orçamento e o "Adicionar em" de agora, lidos ao abrir (o ambiente dele já vem escrito); lista vazia = sem pavimento */
+  pavimentos?: () => { lista: string[]; atual: string | null; ambiente: string | null };
 }) {
   const [aberto, setAberto] = useState(false);
   const [f, setF] = useState<FormMedida>(FORM_MEDIDA);
@@ -51,6 +54,8 @@ export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar 
   const [novas, setNovas] = useState<FotoDoAmbiente[]>([]);
   const [erro, setErro] = useState("");
   const [quantos, setQuantos] = useState(0);
+  const [andares, setAndares] = useState<string[]>([]);
+  const [pavimento, setPavimento] = useState<string | null>(null);
   const camera = useRef<HTMLInputElement>(null), galeria = useRef<HTMLInputElement>(null);
   const catalogo = useMemo(() => ({ servicos: comPreco(servicos), produtos: comPreco(produtos) }), [servicos, produtos]);
 
@@ -66,6 +71,7 @@ export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar 
   ].filter(Boolean) as string[] : [];
   const cabem = MAX_FOTOS_MEDIDAS - fotos.length - novas.length;
 
+  const abrir = () => { const p = pavimentos?.(); setAndares(p?.lista ?? []); setPavimento(p?.atual ?? null); if (p?.ambiente) setF((a) => ({ ...a, ambiente: p.ambiente! })); setAberto(true); };
   const limpar = () => { setF(FORM_MEDIDA); setEscolhido(null); setNovas([]); setErro(""); };
   const fechar = () => { setAberto(false); limpar(); setQuantos(0); };
   function pegar(e: React.ChangeEvent<HTMLInputElement>) {
@@ -76,7 +82,7 @@ export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar 
   function adicionar(outro: boolean) {
     if (!entra || falta) { setErro(falta ?? "Informe as medidas."); return; }
     if (!linhas.length) { setErro("Nenhum aparelho nem instalação do cadastro atende esta carga. Adicione os itens na lista."); return; }
-    onAdicionar(entra);
+    onAdicionar(entra, andares.length ? pavimento : null);
     if (novas.length) onFotos([...fotos, ...novas.map((n) => ({ ...n, legenda: entra.medida.ambiente }))]);
     if (outro) { limpar(); setQuantos((q) => q + 1); } else fechar();
   }
@@ -94,11 +100,19 @@ export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar 
 
   return (
     <>
-      <Button type="button" variant="secondary" size="sm" onClick={() => setAberto(true)} data-medir-ambiente><Ruler className="h-4 w-4" aria-hidden /> Medir ambiente</Button>
+      <Button type="button" variant="secondary" size="sm" onClick={abrir} data-medir-ambiente><Ruler className="h-4 w-4" aria-hidden /> Medir ambiente</Button>
       <Modal aberto={aberto} onFechar={fechar} titulo="Medir ambiente" tamanho="lg">
         {/* A janela fica dentro do formulário do orçamento: o Enter de um campo não salva o orçamento por baixo */}
         <div className="space-y-4" data-modal-medir onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
           {quantos > 0 && <p role="status" className="text-sm text-ink-muted" data-ambientes-adicionados>{quantos === 1 ? "1 ambiente adicionado." : `${quantos} ambientes adicionados.`}</p>}
+          {andares.length > 0 && (
+            <FormField label="Pavimento">
+              <Select value={pavimento ?? ""} onChange={(e) => setPavimento(e.target.value || null)} data-pavimento-medida>
+                {andares.map((a) => <option key={a} value={a}>{a}</option>)}
+                <option value="">Sem pavimento</option>
+              </Select>
+            </FormField>
+          )}
           <FormField label="Ambiente"><Input value={f.ambiente} onChange={(e) => mudar({ ambiente: e.target.value })} maxLength={80} placeholder="Ex.: Quarto do casal" data-medida="ambiente" /></FormField>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Tipo de ambiente">
             {TIPOS_AMBIENTE.map((t) => (
@@ -108,7 +122,7 @@ export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar 
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-3 items-end gap-3">
+          <div className="grid grid-cols-3 items-end gap-3 max-[379px]:grid-cols-2">
             {campo("Largura", "largura", { placeholder: "m" })}
             {campo("Comprimento", "comprimento", { placeholder: "m" })}
             {campo("Área", "area", { placeholder: calculada != null ? `${numero(calculada)} m²` : "m²" })}
@@ -153,8 +167,8 @@ export function MedirAmbiente({ servicos, produtos, fotos, onFotos, onAdicionar 
 
           {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-medida>{erro}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => adicionar(true)} data-adicionar-outro>Adicionar e medir outro</Button>
-            <Button type="button" onClick={() => adicionar(false)} data-adicionar-ambiente>Adicionar</Button>
+            <Button type="button" variant="secondary" className="max-[379px]:px-2.5" onClick={() => adicionar(true)} data-adicionar-outro>Adicionar e medir outro</Button>
+            <Button type="button" className="max-[379px]:px-2.5" onClick={() => adicionar(false)} data-adicionar-ambiente>Adicionar</Button>
           </div>
         </div>
       </Modal>

@@ -811,6 +811,18 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
 }
 
 /*
+ * Com o teclado do aparelho aberto (components/ui/altura-do-teclado.ts), a casca do escritório e tudo que ocupa a tela
+ * inteira ficam no espaço acima dele: o rodapé com o Salvar e o campo da conversa continuam à vista, e só o meio rola. A
+ * barra de baixo sai, e a barra de início do iPhone não conta, porque o teclado fica por cima dela.
+ */
+:root:has([data-escritorio])[data-teclado] { --area-segura-baixo: 0px; }
+:root:has([data-escritorio])[data-teclado] [data-escritorio] { position: relative; top: var(--topo-visivel); height: var(--altura-visivel); }
+:root:has([data-escritorio])[data-teclado] [data-barra-de-baixo] { display: none; }
+:root:has([data-escritorio])[data-teclado] .fixed:is(.inset-0, .inset-y-0) { top: var(--topo-visivel); bottom: auto; height: var(--altura-visivel); }
+:root:has([data-escritorio])[data-teclado] [data-modal] > [data-painel-modal] { max-height: 100%; }
+:root:has([data-escritorio])[data-teclado] [data-modal][data-tela-cheia] > [data-painel-modal] { height: 100%; }
+
+/*
  * Tocar fora fecha o filtro, o menu e a lista também no iPad: o Safari só avisa a página do toque onde há algo clicável, e o
  * toque no vazio passava em branco. O dedo não tem cursor, então nada muda à vista; o realce do toque fica só no que se toca.
  */

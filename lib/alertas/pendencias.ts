@@ -119,6 +119,8 @@ export interface DadosPendencias {
     /** Anotações 01/12 (D2): ART individual ou ITEM de ART múltipla vencendo (nos dias de aviso da empresa) e vencida; o mais urgente de cada */
     artsVencendo?: number; artsVencidas?: number;
     artVencendo?: AvisoDaArt | null; artVencida?: AvisoDaArt | null;
+    /** 30/12: a ART (ou o item da múltipla) que não cobre mais nenhum plano vigente, esperando Encerrar ou Manter */
+    artsSemUso?: number; artSemUso?: Omit<AvisoDaArt, "dias"> | null;
     /** Leva 05/12 (R2): clientes sem contato marcado para receber relatório, com OS concluída esperando o envio
      * (o primeiro deles, e o nome quando é um só) */
     relatoriosSemContato?: number; relatorioSemContatoClienteId?: string | null; relatorioSemContatoCliente?: string | null;
@@ -161,7 +163,7 @@ const localDoLaudo = (n: number, a: AvisoDoLaudo | null | undefined) => (n === 1
 export interface AvisoDaArt { artId: string; itemId: string | null; clienteNome: string; numero: string; dias: number }
 /** O toque leva às ARTs: uma só, aberta na gaveta (com o botão do WhatsApp); várias, a lista */
 const hrefDaArt = (n: number, a: AvisoDaArt | null | undefined) => (n === 1 && a ? `/arts?art=${encodeURIComponent(a.artId)}` : "/arts");
-const detalheDaArt = (n: number, a: AvisoDaArt | null | undefined) => (n === 1 && a ? `ART ${a.numero} · ${a.clienteNome}` : null);
+const detalheDaArt = (n: number, a: Pick<AvisoDaArt, "numero" | "clienteNome"> | null | undefined) => (n === 1 && a ? `ART ${a.numero} · ${a.clienteNome}` : null);
 
 /** O documento da empresa mais urgente (o mesmo de lib/documentos-empresa/servidor › AvisoDocumento) */
 export interface AvisoDoDocumento { id: string; nome: string; dias: number }
@@ -368,6 +370,12 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "ART vencendo", tom: "atencao", icone: "art", escopo: "arts",
     valor: (d) => d.foraDoNumero?.artsVencendo ?? 0, href: (d) => hrefDaArt(d.foraDoNumero?.artsVencendo ?? 0, d.foraDoNumero?.artVencendo),
     detalhe: (d) => detalheDaArt(d.foraDoNumero?.artsVencendo ?? 0, d.foraDoNumero?.artVencendo),
+  },
+  artsSemUso: {
+    area: "operacao", rotulo: "ART sem plano vigente", tom: "atencao", icone: "art", escopo: "arts",
+    valor: (d) => d.foraDoNumero?.artsSemUso ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.artsSemUso ?? 0, d.foraDoNumero?.artSemUso?.artId ?? null, (id) => `/arts?art=${encodeURIComponent(id)}`, "/arts?semUso=1"),
+    detalhe: (d) => detalheDaArt(d.foraDoNumero?.artsSemUso ?? 0, d.foraDoNumero?.artSemUso),
   },
   laudosVencidos: {
     area: "operacao", rotulo: "Laudo da qualidade do ar vencido", tom: "atrasado", icone: "pmoc", escopo: "pmoc",

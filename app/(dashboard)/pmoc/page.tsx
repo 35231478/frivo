@@ -26,6 +26,7 @@ import { AcoesLinhaPmoc } from "@/components/pmoc/acoes-linha-pmoc";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { StatusPill } from "@/components/ui/status-pill";
 import { configArt } from "@/lib/arts/art-server";
+import { artsSemUso } from "@/lib/arts/sem-uso-server";
 import { diasAvisoLaudo, laudosAtuaisDosLocais } from "@/lib/pmoc-laudos-server";
 import { artDoPlano, laudoDoPlano, localizacaoDoPlano, situacaoDoMesDoPlano, type TomDaColuna } from "@/lib/pmoc-lista";
 import { tituloCompetencia } from "@/lib/pmoc-relatorio-mensal";
@@ -71,8 +72,8 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
     where,
     select: {
       id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true, ativo: true, clienteId: true, unidadeId: true,
-      rtNome: true, rtCrea: true, artNumero: true, contratoId: true,
-      art: { select: { tipo: true, clienteId: true, termino: true, encerradaEm: true, itens: { select: { clienteId: true, unidadeId: true, contratoId: true, termino: true, encerradoEm: true } } } },
+      rtNome: true, rtCrea: true, artId: true, artNumero: true, contratoId: true,
+      art: { select: { tipo: true, clienteId: true, termino: true, encerradaEm: true, itens: { select: { id: true, clienteId: true, unidadeId: true, contratoId: true, termino: true, encerradoEm: true } } } },
       contrato: { select: { status: true } }, // D4: pausado ou encerrado pelo contrato
       cliente: { select: { nome: true, nomeFantasia: true, atualizadoEm: true } }, // sem a logo: é a imagem inteira
       unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
@@ -82,11 +83,12 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   });
   const agora = new Date();
   // B5: planejado × executado de cada plano da página (a regra do documento: lib/pmoc-cumprimento)
-  const [numeros, renovacoes, laudos, destinos, cfgArt, avisoLaudo, comLogo] = await Promise.all([
+  const [numeros, renovacoes, laudos, destinos, cfgArt, avisoLaudo, comLogo, parados] = await Promise.all([
     numerosDosPlanos(pmocs), renovacoesDosPlanos(empresaId, pmocs.map((p) => p.id)), laudosAtuaisDosLocais(empresaId, pmocs.map((p) => p.unidadeId)),
     podeEditar ? destinosDosPlanos(pmocs, empresaId) : null, configArt(empresaId), diasAvisoLaudo(empresaId),
     // Como na lista de clientes: aqui só quem tem logo; a imagem vem por /api/clientes/[id]/logo
     veLogo ? prisma.cliente.findMany({ where: { empresaId, id: { in: [...new Set(pmocs.map((p) => p.clienteId))] }, logo: { startsWith: "data:image/" }, NOT: { logo: { startsWith: "data:image/heic" } } }, select: { id: true } }) : [],
+    artsSemUso(empresaId, agora),
   ]);
   const temLogo = new Set(comLogo.map((c) => c.id));
   const mes = hojeISO(agora).slice(0, 7);
@@ -97,7 +99,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
       // Só o que o plano cobre: ativo e do mesmo cliente (lib/pmoc › cobertoPeloPlano)
       cobertos: contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId),
       local: localizacaoDoPlano(p.unidade), doMes: situacaoDoMesDoPlano(mes, n?.mes), rt: p.rtNome?.trim() || null,
-      art: artDoPlano(p, cfgArt.avisoDias, agora), laudo: laudoDoPlano(laudos.get(p.unidadeId), avisoLaudo, agora),
+      art: artDoPlano(p, cfgArt.avisoDias, agora, parados), laudo: laudoDoPlano(laudos.get(p.unidadeId), avisoLaudo, agora),
       logo: temLogo.has(p.clienteId) ? `/api/clientes/${p.clienteId}/logo?v=${p.cliente.atualizadoEm.getTime()}` : null,
       renovacao: r ? <Link prefetch={false} href={`/pmoc/${r.id}`} title={r.nome} className="relative z-[1] underline text-ink-muted hover:text-primary-600" data-renovacao={r.status}>{r.status === "PUBLICADO" ? "Publicada" : "Em rascunho"}</Link> : null,
       acoes: (

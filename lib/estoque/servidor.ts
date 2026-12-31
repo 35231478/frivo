@@ -14,7 +14,7 @@ import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { temModulo } from "@/lib/modulos/servidor";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, um, type MapaOrdem, type ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
-import { arred, avisoSaldo, calcularMovimento, formatarQtd, origemNoExtrato, PREFIXO_VENDA, situacaoEstoque, type Operacao, type OrigemExtrato, type OrigemMov, type Situacao, type TipoExtrato, type TipoMov } from "@/lib/estoque/regras";
+import { arred, avisoSaldo, calcularMovimento, formatarQtd, origemNoExtrato, PREFIXO_VENDA, situacaoEstoque, valorEmEstoque, type Operacao, type OrigemExtrato, type OrigemMov, type Situacao, type TipoExtrato, type TipoMov } from "@/lib/estoque/regras";
 import { abaDoProduto, ABAS_ESTOQUE, ehAbaEstoque, type AbaEstoque } from "@/lib/estoque/abas";
 import { ehUso, USO_PADRAO, type Uso } from "@/lib/estoque/categoria";
 import { custosMedios } from "@/lib/estoque/custo";
@@ -286,10 +286,6 @@ const SELECT_LINHA = {
   id: true, nome: true, descricao: true, unidade: true, ativo: true, controlaEstoque: true, saldo: true, estoqueMinimo: true, uso: true,
   codigo: true, sku: true, codigoOrigem: true, localEstoque: true, categoriaProduto: { select: { nome: true } }, valorPadrao: true,
 } as const;
-
-/** Disponível + reservado (o que a empresa tem), sem negativo, vezes o custo médio */
-const valorEmEstoque = (disponivel: number, reservado: number, medio: number | null | undefined) =>
-  medio == null ? null : Math.round(Math.max(0, disponivel + reservado) * medio * 100) / 100;
 
 /**
  * Situação de estoque: os produtos com saldo, a contagem de cada aba, os totais dos filtrados e a página pedida. O filtro

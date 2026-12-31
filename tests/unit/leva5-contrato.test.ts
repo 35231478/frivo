@@ -241,7 +241,7 @@ describe.skipIf(!URL_PG)("Leva 5 — contrato × previsão × medição (Postgre
 
     const r = await chamar("contas-receber/[id]/boleto", "POST", { id: vencida.id }, {});
     expect(r.status).toBe(400);
-    expect(r.json.erro).toContain("PREVISÃO");
+    expect(r.json.erro).toContain("Cobrança ainda prevista");
     expect(inter.emitir).not.toHaveBeenCalled();
 
     // resumoFinanceiro marca vencidas — mas NUNCA a PREVISTO

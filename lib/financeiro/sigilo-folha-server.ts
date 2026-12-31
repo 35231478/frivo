@@ -47,6 +47,15 @@ export async function recusaFolha(u: QuemPede, contaIds: string | readonly strin
   return (await contasDeFolha(u.empresaId, typeof contaIds === "string" ? [contaIds] : contaIds)).size ? recusa() : null;
 }
 
+/** A mesma recusa quando a ação alcança o lançamento parcelado inteiro: uma parcela de folha basta */
+export async function recusaFolhaDoLancamento(u: QuemPede, contaId: string): Promise<NextResponse | null> {
+  if (!semFolhaPara(u)) return null;
+  const c = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId: u.empresaId }, select: { lancamentoId: true } });
+  if (!c?.lancamentoId) return recusaFolha(u, contaId);
+  const todas = await prisma.contaPagar.findMany({ where: { empresaId: u.empresaId, lancamentoId: c.lancamentoId }, select: { id: true } });
+  return recusaFolha(u, [contaId, ...todas.map((x) => x.id)]);
+}
+
 /** A mesma recusa a partir dos pagamentos */
 export async function recusaFolhaDoPagamento(u: QuemPede, pagamentoIds: readonly string[]): Promise<NextResponse | null> {
   if (!pagamentoIds.length || !semFolhaPara(u)) return null;

@@ -30,7 +30,7 @@ import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fecha
 import { AvisoBoletoProblema } from "@/components/financeiro/detalhe/aviso-boleto-problema";
 import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
 import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
-import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
+import { InformacoesDoLancamento, RateioDoLancamento, resumoDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { cn, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { contaDeFatura, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
@@ -248,6 +248,7 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
   const acoes = useAcoesContaReceber({
     conta: conta ?? CONTA_VAZIA, categorias: listaCategorias, onAlterada: alterada, onExcluida: () => { onFechar(); onAlterada?.(); }, painel: controle,
     blocosInformar: lancamento ? {
+      resumo: resumoDoLancamento(lancamento),
       antes: <InformacoesDoLancamento d={lancamento} categorias={listaCategorias as unknown as ItemCadastro[]} onGravado={() => { alterada(); router.refresh(); }} />,
       depois: <RateioDoLancamento d={lancamento} />,
     } : undefined,
