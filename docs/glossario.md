@@ -60,7 +60,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Inativar | Tirar das listas e dos seletores, com o histórico guardado (cliente, produto, perfil…) | Desativar, Arquivar, Excluir |
 | Remover | Desvincular uma coisa da outra (um equipamento da OS, um orçamento da OS, um colaborador da equipe). Aprovado em 07/12/2026; substitui a regra da Onda 7, que usava "Excluir" também para vínculo | Apagar o cadastro |
 | Cancelar | OS, orçamento, fatura e cobrança que não vão seguir. Também a assinatura do Frivo; desfazer, com acesso ainda valendo, é "Reativar assinatura" | Inativar, Anular |
-| Encerrar ART | Tirar a ART, ou um item da múltipla, dos avisos de vencimento. Vale só no Frivo e não dá baixa no CREA; "Reabrir" desfaz. "Sem plano vigente" é a que não cobre mais nenhum plano; "Manter" tira só o aviso | Dar baixa, Cancelar ART |
+| Encerrar ART | Tirar a ART, ou um item da múltipla, dos avisos de vencimento. Vale só no Frivo e não dá baixa no CREA. O contrato deixa de mostrá-la como atual. "Reabrir" desfaz. "Sem plano vigente" é a que não cobre mais nenhum plano; "Manter" tira só o aviso | Dar baixa, Cancelar ART |
+| Usar esta ART | No contrato sem ART atual, confirmar a do plano vigente. O Frivo só sugere: o contrato muda depois da confirmação ou, na edição, ao salvar | Aplicar, Vincular ART |
 | Encerrar conta | Pedido do administrador para sair do Frivo, com prazo para reativar. "Em encerramento" é a situação; "Reativar conta" desfaz. Só para a conta da empresa | Cancelar conta, Excluir conta, Desativar conta |
 | Backup da conta | O arquivo com todos os dados da empresa (Configurações › Exportar dados). "Exportar dados" é a exportação por parte | Exportação completa |
 | Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | Aceite do cliente, aprovação do orçamento, relatório ao cliente |
@@ -69,7 +70,9 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Dar visto | Registrar a leitura de uma parte do contrato ou documento (cláusula, anexo). A assinatura só abre com todos os vistos. Decisão do Edione, 30/12/2026 | Rubricar, Li e concordo, Marcar como lido |
 | Recusar o documento | Registrar que a pessoa não quis assinar um documento voluntário da admissão; o selo fica "Recusado" | Rejeitar, Negar, Pular |
 | Documentos junto com o contrato | Os modelos que a pessoa assina na mesma admissão, depois do contrato. Cada um é Obrigatório ou Voluntário | Fila de documentos, Kit admissional, Opcional |
+| Documentos em lote | Um modelo enviado para vários colaboradores de uma vez, cada um com o próprio documento para assinar. Cada envio tem a sua lista de quem falta | Disparo, Envio em massa, Campanha |
 | Desativar o link | Tirar do ar um link enviado (admissão, documento para assinar, documentação da equipe, modo TV); o selo fica "Link desativado". Varredura 16/12/2026. "Desativar" também desliga um recurso da própria pessoa (verificação em duas etapas, notificações do aparelho) | Inativar um cadastro |
+| Fim da experiência | O último dia da experiência ou da prorrogação do colaborador, pelos prazos da empresa | Vencimento do contrato, Término do período probatório |
 | Arquivar | Só atividade da OS (some da lista e volta com "Com as arquivadas") | Cadastro |
 
 ## Conceitos que ficam distintos

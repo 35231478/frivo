@@ -29,15 +29,17 @@ import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import { gravarFuncao, MSG_RT_SEM_CREA, type TipoEquipe } from "@/lib/colaborador/funcao";
 import { especialidadesSchema } from "@/lib/validations";
 import {
-  AJUDA_CONTRATO_RECEITA, baixaFutura, chaveCobrancaDoMes, chaveReceita, contratoDaLinha, dataBR, lerValorReceita, refDaReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
+  AJUDA_CONTRATO_RECEITA, baixaFutura, chaveCobrancaDoMes, CHAVE_RECEITA, chaveReceita, contratoDaLinha, dataBR, lerValorReceita, refDaReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
   lerForma, OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
 import { APELIDOS_VALOR_ORIGINAL, avisoDeMensalidade, COLUNAS_PARCELA_ANTERIOR, lerParcela, PARCELA_CANCELADA } from "@/lib/importacao/parcela-anterior";
 import { anoBR, chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
+import { avisoDaJaLancada, avisosDeParecidas, chavesDaLinha, type Chave, type LinhaLida } from "@/lib/importacao/ja-lancada";
+import { conferirIguais, type ContaDaLinha, type LinhaComConta } from "@/lib/importacao/contas-iguais";
 import { comNomesDeFora } from "@/lib/importacao/nomes-de-fora";
 import { telefonesDaCelula } from "@/lib/importacao/telefones";
 import { diferencasDoContrato, msgContratoIgual, msgContratoMudou, msgMudouNaPlanilha, type ContratoNoFrivo } from "@/lib/importacao/comparar";
-import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
+import { CHAVE_DESPESA, chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
 const pNome = (s: string | undefined) => (s ? padronizarNome(s) : s);
@@ -1706,11 +1708,37 @@ function lerRefPorNome(v: Celula, campo: string, opcoes: OpcaoRef[], ctx: Contex
   return undefined;
 }
 
+/** A conta do Frivo que é esta linha: a `dada` pela conferência da planilha inteira ou, na primeira leitura, a da chave */
+const contaDaLinha = (c: ContaDaLinha, ctx: ContextoImportacao, chave: Chave, dada?: string | null) =>
+  (dada === undefined ? chavesDaLinha(c, chave).map((k) => ctx.existentes.get(k)).find(Boolean) : dada) ?? undefined;
+/** A linha que já está no Frivo: fica de fora com o número da conta e, se ela foi paga depois no sistema anterior, o que fazer */
+function jaLancada(ctx: ContextoImportacao, id: string, chave: string, rotulo: string, linha: LinhaLida & ContaDaLinha): ResultadoLinha {
+  const { lado } = linha;
+  const c = ctx.contas?.porId.get(id), aviso = avisoDaJaLancada(c, linha, lado);
+  const nome = lado === "receber" ? "receitas" : "despesas";
+  return {
+    ok: false, rotulo, fora: true, existenteId: id, conta: linha, ...(aviso && { avisos: [aviso] }),
+    erros: [`Já lançada: ${c?.numero ?? `uma conta a ${lado}`}${c?.situacao === "cancelada" ? ", cancelada no Frivo" : ""} (mesmo ${tipoChave(chave)}). A planilha só lança ${nome} novas: para mudar essa, use Editar na lista.`],
+  };
+}
+/** As linhas de um lado contra as contas do Frivo e entre elas (D-71) */
+const iguaisDoLado = (lado: ContaDaLinha["lado"]): NonNullable<DefImportacao["conferirIguais"]> => (linhas: LinhaComConta[], ctx) => ({
+  ...conferirIguais(linhas.filter((l) => l.conta.lado === lado), ctx.contas, lado === "receber" ? CHAVE_RECEITA : CHAVE_DESPESA),
+  vistas: new Set(ctx.contas?.porId.keys()),
+});
+/** A planilha contra as contas do Frivo: a linha nova parecida com uma conta que ficou sem linha */
+const avisarDoFrivo = (pessoa: "clienteId" | "fornecedorId"): NonNullable<DefImportacao["avisarPlanilha"]> => (linhas, todas, ctx) => {
+  const novas = linhas.filter((l) => l.dados?.vencimento && (pessoa === "clienteId") === ("clienteId" in l.dados))
+    .map((l) => ({ linha: l.linha, pessoa: (l.dados![pessoa] as string | undefined) ?? null, descricao: String(l.dados!.descricao), vencimento: String(l.dados!.vencimento), valor: Number(l.dados!.valor) }));
+  return avisosDeParecidas(novas, new Set(todas.flatMap((l) => (l.status === "fora" && l.existenteId ? [l.existenteId] : []))), ctx.contas, chaveNome);
+};
+
 const receitas: DefImportacao = {
   entidade: "receitas", singular: "receita", plural: "receitas", feminino: true,
   chaveDescricao: "cliente e código de referência e vencimento; sem código, cliente, descrição, vencimento e valor",
   soCadastra: "A planilha só lança receitas novas. A que já existe (mesmo cliente, código de referência e vencimento; sem código, mesmo cliente, descrição, vencimento e valor) fica de fora na prévia (não é erro): importar a mesma planilha de novo não duplica nada. Para mudar uma receita, use Editar na lista.",
   avisoPrevia: "Cada linha é uma receita à vista, como na Nova receita: sem rateio, parcelamento ou repetição (faça esses pela Nova receita). Com data do recebimento, a receita entra recebida pelo valor inteiro, na conta de recebimento. A importação não emite boleto nem envia e-mail ao cliente.",
+  conferirIguais: iguaisDoLado("receber"), avisarPlanilha: avisarDoFrivo("clienteId"),
   colunas: [
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente, já cadastrado nesta empresa (cadastre o cliente antes)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente", "cnpj_cpf_cliente_fornecedor", ...APELIDOS_DOC_CLIENTE, ...APELIDOS_NOME_CLIENTE] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da receita (até ${MAX_DESCRICAO_RECEITA} caracteres)`, exemplo: "Manutenção preventiva de janeiro", apelidos: ["historico", "descricao_da_receita"] },
@@ -1729,7 +1757,7 @@ const receitas: DefImportacao = {
   ],
   colunasLidas: [COLUNA_NOME_CLIENTE, ...COLUNAS_PARCELA_ANTERIOR],
   exportar: () => ({}),
-  validar(v, ctx) {
+  validar(v, ctx, _atual, _mudou, dada) {
     const erros: string[] = [];
     const parcela = lerParcela(v, v.data_do_recebimento, "data_do_recebimento");
     if (parcela.cancelada) return { ok: false, rotulo: texto(v.descricao) ?? "", erros: [PARCELA_CANCELADA], fora: true };
@@ -1774,8 +1802,9 @@ const receitas: DefImportacao = {
       erros.push(`contrato: o ${ctx.mapas?.numeroDoContrato?.get(contratoId) ?? contratoTxt} é de outro cliente. Confira o CNPJ/CPF da linha ou o número do contrato.`);
     const ref = contratoId && competencia ? refDaReceita(competencia) : undefined;
     // A própria receita já lançada (a 2ª ida da mesma planilha) fica de fora logo abaixo: não é "mês já cobrado"
-    const propria = clienteId && descricao && vencimento && valor !== undefined
-      ? ctx.existentes.get(chaveReceita({ clienteId, codigoReferencia, descricao, vencimento, valor })) : undefined;
+    const conta: ContaDaLinha | undefined = clienteId && descricao && vencimento && valor !== undefined
+      ? { lado: "receber", pessoa: clienteId, codigoReferencia: codigoReferencia ?? null, descricao, vencimento, valor, parcela: parcela.parcela, baixa: dataRecebimento } : undefined;
+    const propria = conta && contaDaLinha(conta, ctx, CHAVE_RECEITA, dada);
     const jaCobrada = ref && contratoId && !propria ? ctx.mapas?.cobrancaDoMes?.get(chaveCobrancaDoMes(contratoId, ref.refAno, ref.refMes)) : undefined;
     if (jaCobrada && ref)
       erros.push(`contrato: o ${ctx.mapas?.numeroDoContrato?.get(contratoId!) ?? contratoTxt} já tem a conta de ${String(ref.refMes).padStart(2, "0")}/${ref.refAno} (${jaCobrada}). Confira antes de importar: essa linha cobraria o mês duas vezes.`);
@@ -1789,24 +1818,23 @@ const receitas: DefImportacao = {
     if (erros.length) return { ok: false, erros, rotulo };
 
     const chave = chaveReceita({ clienteId: clienteId!, codigoReferencia, descricao: descricao!, vencimento: vencimento!, valor: valor! });
-    const existente = ctx.existentes.get(chave);
-    if (existente)
-      // Importar a mesma planilha de novo (ou o resto dela) não é erro: a que já entrou fica de fora, com o número dela
-      return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCR?.get(existente) ?? "uma conta a receber"} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas: para mudar essa, use Editar na lista.`], fora: true };
+    // Importar a mesma planilha de novo (ou o resto dela) não é erro: a que já entrou fica de fora, com o número dela
+    if (propria) return jaLancada(ctx, propria, chave, rotulo, conta!);
+    const tirada = ctx.contas?.tiradas.get(chave);
     const contratosDoCliente = [...(ctx.mapas?.clienteDoContrato ?? [])].filter(([, c]) => c === clienteId).map(([id]) => ctx.mapas?.numeroDoContrato?.get(id) ?? "").filter(Boolean);
     const mensalidade = dataRecebimento ? null : avisoDeMensalidade(v, descricao!, contratosDoCliente);
     const avisos = [
       ...avisosForma,
       // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Fornecedor (o mesmo aviso dos campos de escolher)
       ...(clienteId!.startsWith(PREFIXO_SO_FORNECEDOR) ? [avisoMarcarTipo(cliente ?? "O cadastro", "cliente").mensagem] : []),
-      ...parcela.avisos, ...(mensalidade ? [mensalidade] : []),
+      ...parcela.avisos, ...(mensalidade ? [mensalidade] : []), ...(tirada ? [`A ${tirada}, igual, foi cancelada ou excluída no Frivo: importar lança de novo.`] : []),
     ];
     return {
-      ok: true, rotulo, chaves: [chave],
+      ok: true, rotulo, chaves: [chave], conta,
       ...(avisos.length && { avisos }),
       dados: {
         clienteId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
-        formaPagamento, codigoReferencia, nsu, observacao, dataRecebimento,
+        formaPagamento, codigoReferencia, nsu, observacao, dataRecebimento, ...(parcela.parcela && { parcela: parcela.parcela }),
         ...(contratoId && ref ? { contratoId, ...ref } : {}),
       },
     };
@@ -1857,6 +1885,7 @@ const despesas: DefImportacao = {
   chaveDescricao: "fornecedor, código de referência e vencimento; sem código, fornecedor, descrição, vencimento e valor",
   soCadastra: "A planilha só lança despesas novas. A que já existe (mesmo fornecedor, código de referência e vencimento; sem código, mesmo fornecedor, descrição, vencimento e valor) fica de fora na prévia (não é erro): importar a mesma planilha de novo não duplica nada. Para mudar uma despesa, use Editar na lista.",
   avisoPrevia: "Cada linha é uma despesa à vista, como na Nova despesa: sem rateio, parcelamento ou repetição (faça esses pela Nova despesa). Com data do pagamento, a despesa entra paga pelo valor inteiro, na conta de pagamento.",
+  conferirIguais: iguaisDoLado("pagar"), avisarPlanilha: avisarDoFrivo("fornecedorId"),
   colunas: [
     { chave: "fornecedor", titulo: "fornecedor", ajuda: "CNPJ, CPF ou nome de um fornecedor ativo já cadastrado nesta empresa. Opcional, como na Nova despesa (tarifa de banco, imposto)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj_cpf", "cnpj", "cpf", "cpf_cnpj", "fornecedor_cnpj", "cnpj_fornecedor", "nome_do_fornecedor", "favorecido", "cnpj_cpf_cliente_fornecedor"] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da despesa (até ${MAX_DESCRICAO_DESPESA} caracteres)`, exemplo: "Compra de fluido refrigerante", apelidos: ["historico", "descricao_da_despesa"] },
@@ -1873,7 +1902,7 @@ const despesas: DefImportacao = {
   ],
   colunasLidas: COLUNAS_PARCELA_ANTERIOR.filter((c) => c.chave !== "origem_da_conta"),
   exportar: () => ({}),
-  validar(v, ctx) {
+  validar(v, ctx, _atual, _mudou, dada) {
     const erros: string[] = [];
     const parcela = lerParcela(v, v.data_do_pagamento, "data_do_pagamento");
     if (parcela.cancelada) return { ok: false, rotulo: texto(v.descricao) ?? "", erros: [PARCELA_CANCELADA], fora: true };
@@ -1911,17 +1940,19 @@ const despesas: DefImportacao = {
     if (erros.length) return { ok: false, erros, rotulo };
 
     const chave = chaveDespesa({ fornecedorId, codigoReferencia, descricao: descricao!, vencimento: vencimento!, valor: valor! });
-    const existente = ctx.existentes.get(chave);
-    if (existente)
-      return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCP?.get(existente) ?? "uma conta a pagar"} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas: para mudar essa, use Editar na lista.`], fora: true };
+    const conta: ContaDaLinha = { lado: "pagar", pessoa: fornecedorId ?? null, codigoReferencia: codigoReferencia ?? null, descricao: descricao!, vencimento: vencimento!, valor: valor!, parcela: parcela.parcela, baixa: dataPagamento };
+    const propria = contaDaLinha(conta, ctx, CHAVE_DESPESA, dada);
+    if (propria) return jaLancada(ctx, propria, chave, rotulo, conta);
+    const tirada = ctx.contas?.tiradas.get(chave);
     // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Cliente (o mesmo aviso dos campos de escolher)
-    const avisos = [...(fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE) ? [avisoMarcarTipo(fornecedor ?? "O cadastro", "fornecedor").mensagem] : []), ...parcela.avisos, ...avisosForma];
+    const avisos = [...(fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE) ? [avisoMarcarTipo(fornecedor ?? "O cadastro", "fornecedor").mensagem] : []), ...parcela.avisos, ...avisosForma,
+      ...(tirada ? [`A ${tirada}, igual, foi cancelada no Frivo: importar lança de novo.`] : [])];
     return {
-      ok: true, rotulo, chaves: [chave],
+      ok: true, rotulo, chaves: [chave], conta,
       ...(avisos.length && { avisos }),
       dados: {
         fornecedorId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
-        formaPagamento, codigoReferencia, observacao, dataPagamento,
+        formaPagamento, codigoReferencia, observacao, dataPagamento, ...(parcela.parcela && { parcela: parcela.parcela }),
       },
     };
   },

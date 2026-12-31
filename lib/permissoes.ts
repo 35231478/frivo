@@ -455,6 +455,7 @@ const ROTA_MODULO: Record<string, string> = {
   colaboradores: "equipes",
   admissoes: "admissao",            // sem "visualizar": entra quem tem alguma ação (podeEntrarNoModulo)
   "documentacao-equipe": "documentos", // idem; a página exige "Documentos › Enviar ao cliente"
+  "documentos-em-lote": "documentos", // idem; a página exige "Documentos › Gerar"
   desempenho: "desempenho",
   veiculos: "veiculos",
   estoque: "estoque",
@@ -586,6 +587,12 @@ export function portaoBarra(pathname: string, permissoes: Permissoes | null | un
   const modulo = moduloDaRota(pathname);
   return !!modulo && pathname !== "/sem-permissao" && !podeEntrarNoModulo(permissoes, modulo, role);
 }
+
+/**
+ * O portão decide este endereço? Onde a própria página confere a permissão, ela já leu o acesso de agora: a recusa dela
+ * vale, e /sem-permissao não devolve a pessoa (devolver faria a tela ir e voltar sem parar).
+ */
+export const portaoDecide = (pathname: string): boolean => !configuracoesSeGuarda(pathname) && !!moduloDaRota(pathname);
 
 /**
  * Para onde o middleware manda quem o portão barrou: /sem-permissao com o endereço pedido em `de`.

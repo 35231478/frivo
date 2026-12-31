@@ -31,7 +31,7 @@ export default [{
       await t.clicar(linhaConta(t, "Conta principal").getByText("Conta principal", { exact: true })); const itens = await t.menu("[data-acoes-conta=menu]");
       t.certo(itens.some((x) => /Importar extrato/.test(x)), `Ações da conta não importa o extrato: ${itens.join(", ")}`); t.certo(!itens.some((x) => /Atualizar extrato/i.test(x)), "aparece Atualizar extrato bancário");
     } },
-    108: { confere: "Ações da conta tem Ver lançamentos arquivados, o mesmo nome da lista que ele abre", decisao: "um nome só, arquivados, no menu e na lista (linha 724, PR #1806); no Conta Azul o menu diz ignorados (a confirmar com o Edione)", faz: async (t) => {
+    108: { confere: "Ações da conta tem Ver lançamentos arquivados, o mesmo nome da lista que ele abre", decisao: "um nome só, arquivados, no menu e na lista (linha 724, PR #1806); no Conta Azul o menu diz ignorados (decisão do Edione, 30/12)", faz: async (t) => {
       await t.clicar(linhaConta(t, "Conta principal").getByText("Conta principal", { exact: true })); const itens = await t.menu("[data-acoes-conta=menu]");
       t.certo(itens.includes("Ver lançamentos arquivados"), `Ações da conta: ${itens.join(", ")}`);
     } },

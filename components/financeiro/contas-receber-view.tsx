@@ -78,7 +78,7 @@ export interface ContaView {
   /** Categoria ligada (por id) e o texto antigo (só exibido quando não há vínculo) */
   categoriaId: string | null; categoria: string | null;
   dataVencimento: string | null; dataRecebimento: string | null; status: string; banco: string | null;
-  clienteId: string; clienteNome: string; clienteCnpj: string | null; clienteLogo: string | null;
+  clienteId: string; clienteNome: string; clienteCnpj: string | null;
   formaPagamento: string | null;
   whatsapp: string | null; email: string | null; notificacaoEnviadaEm: string | null;
   descontoAntecipado?: number | null; boletoStatus: string | null; boletoEmitidoEm: string | null; boletoVencimento: string | null;

@@ -284,6 +284,14 @@ describe.skipIf(!URL_PG)("Orçamento: estoque e margem (PostgreSQL real)", () =>
     expect((await ultima()).status).toBe(403);
   });
 
+  it("PUT /api/estoque/[id]/preco: quem cadastra produtos pelo Estoque salva; só ver o estoque não; produto de outra empresa = 404", async () => {
+    const salvar = async (id: string) => (await chamar("estoque/[produtoId]/preco", "PUT", { modo: "preco", preco: 184 }, { produtoId: id })).status;
+    logar(montarPermissoes({ estoque: ["visualizar", "gerenciar"] }));
+    expect(await salvar("gas")).toBe(403);
+    logar(montarPermissoes({ estoque: ["visualizar", "cadastrarProdutos"] }));
+    expect([await salvar("gas"), await salvar("outro")]).toEqual([200, 404]);
+  });
+
   it("PUT /api/estoque/[id]/preco: salva o preço; custo, margem e markup só voltam para quem pode ver custo", async () => {
     logar(montarPermissoes({ configuracoes: ["gerenciar"] }));
     const sem = await chamar("estoque/[produtoId]/preco", "PUT", { modo: "preco", preco: 150 }, { produtoId: "gas" });

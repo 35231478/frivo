@@ -7,6 +7,7 @@ import { BuscaSelect } from "@/components/ui/busca-select";
 import { CampoCtx } from "@/components/ui/campo-contexto";
 import { rotuloVeiculo, sufixoStatusVeiculo, sugerirVeiculo, type VeiculoResumo } from "@/lib/veiculo-sugestao";
 import { useModulos } from "@/components/providers/modulos-provider";
+import type { EquipesDoContrato } from "@/lib/contratos/equipe-preventiva";
 import { MSG_EQUIPE_SEM_EXECUTOR_TELA, MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import {
   SeletorTecnicos, VALOR_TECNICOS_VAZIO, corpoTecnicos, equipesDoValor, valorDaAtividade, valorDaEquipe,
@@ -112,7 +113,7 @@ export function useExecutorUnico(ligado: boolean, opcoes: OpcoesExecucao, tipoOs
  * cadastro rápido e competências) + veículo puxado automaticamente e editável só nesta OS:
  * equipe → veículo da equipe; colaborador(es) → veículo padrão do responsável; sem vínculo → vazio.
  */
-export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhecidos, cartoes, jaTrocando, enxuto }: {
+export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhecidos, cartoes, jaTrocando, enxuto, doContrato }: {
   opcoes: OpcoesExecucao;
   tipoOsId: string;
   valor: ValorExecucao;
@@ -127,6 +128,8 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhe
   jaTrocando?: boolean;
   /** Nova OS: a competência numa linha só, com o atalho de habilitar atrás de um clique (a Agenda segue como está) */
   enxuto?: boolean;
+  /** A equipe e a reserva do contrato da OS, no topo da lista com a etiqueta. Só informa: nada vem marcado por aqui */
+  doContrato?: EquipesDoContrato | null;
 }) {
   // CAMPO-PONTE (Loja de Módulos): quem executa é do núcleo; o veículo é da Frota. Frota
   // desligada: o campo some da OS (e nada é sugerido). O veículo já gravado na atividade fica.
@@ -157,7 +160,7 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhe
         <SeletorTecnicos
           tecnicos={opcoes.tecnicos} equipes={opcoes.equipes} tipoOsId={tipoOsId} valor={valor} onChange={mudarTecnicos}
           carregando={opcoes.carregando} onTecnicoCriado={opcoes.adicionarTecnico} onCompetencia={(id) => opcoes.marcarCompetencia(id, tipoOsId)}
-          conhecidos={conhecidos} cartoes={cartoes} jaTrocando={jaTrocando} enxuto={enxuto}
+          conhecidos={conhecidos} cartoes={cartoes} jaTrocando={jaTrocando} enxuto={enxuto} doContrato={doContrato}
         />
       </div>
       {temFrota && (

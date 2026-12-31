@@ -172,6 +172,9 @@ export const NOMES_VINCULO: Record<string, string> = {
   posicao: "localização no mapa", pmocsResponsavel: "PMOC", desempenhoParticipante: "desempenho",
   // PMOC B-1: o técnico padrão de um plano e o técnico de um item do cronograma
   pmocsTecnicoPadrao: "PMOC (técnico padrão)", pmocItensTecnico: "cronograma do PMOC (técnico do item)",
+  // Equipe da preventiva do contrato (30/12), quando é um colaborador
+  contratosPreventiva: "contratos (equipe da preventiva)",
+  contratosReserva: "contratos (equipe reserva)",
   // Projetos (O-1): a obra do cliente e do local; a etapa de obra com o técnico
   projetos: "obras",projetoEtapas: "etapas de obra", projetoItens: "itens de planilha de obra", projetoComposicaoItens: "modelos de composição de obra",
   desempenhoFechamentoLinhas: "fechamentos de desempenho", admissoes: "admissão digital", documentosEmitidos: "documentos emitidos",

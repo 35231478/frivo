@@ -21,6 +21,7 @@ import { pausasAbertas } from "@/lib/pausas/servidor";
 import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
 import { prisma } from "@/lib/prisma";
+import { clientesComLogo } from "@/lib/clientes/logo-da-lista-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
@@ -141,7 +142,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   // COM-1: o vendedor da OS (gravado ao gerar do orçamento) ou, na OS antiga, o do orçamento de origem
   const origens = ordens.filter((o) => !o.vendedorId && o.orcamentoOrigemId).map((o) => o.orcamentoOrigemId!);
   const [clientesOs, unidades, responsaveis, atividades, equipes, tecnicos, itensMedicao, medicoes, pedidos, pausas, cfgAoVivo, tiposDasOs, equipesCadastradas, equipesDaAtividade, vendasOrigem, vinculosMarcadores, obras, pausasDasOs, itensDasOs] = ids.length ? await Promise.all([
-    doIds(ordens.map((o) => o.clienteId), (i) => prisma.cliente.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, nomeFantasia: true, logo: true } })),
+    doIds(ordens.map((o) => o.clienteId), (i) => clientesComLogo(empresaId, i, quem)),
     doIds(ordens.map((o) => o.unidadeId), (i) => prisma.unidade.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } })),
     doIds(ordens.map((o) => o.responsavelId), (i) => prisma.usuario.findMany({ where: { id: { in: i } }, select: { id: true, nome: true } })),
     prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, iniciadaEm: true, concluidaEm: true, criadoEm: true, tecnicoId: true, tipoOsId: true, equipeId: true, avisosCliente: SELECT_COMECOU.avisosCliente } }),

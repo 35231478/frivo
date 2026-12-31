@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, MessageCircle, Send } from "lucide-react";
+import { AvisoArtSemUso } from "@/components/arts/aviso-sem-uso";
 import { CampoArt } from "@/components/arts/campo-art";
 import type { RtOpcao } from "@/components/arts/form-art";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
@@ -11,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { chaveDoAlvo, type AvisoSemUso } from "@/lib/arts/sem-uso";
 import { andamentoDosPlanos, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
 
 /**
@@ -19,6 +22,7 @@ import { andamentoDosPlanos, type LocalDoContrato } from "@/lib/pmoc-do-contrato
  */
 export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId: string; clienteId: string; locais: LocalDoContrato[] }) {
   const router = useRouter();
+  const { pode } = usePermissoes();
   const { rascunhos, publicados, faltaArt, faltaRt, semAssinatura } = andamentoDosPlanos(locais);
   const [art, setArt] = useState<{ id: string | null; numero: string | null }>({ id: null, numero: null });
   const [rt, setRt] = useState("");
@@ -27,6 +31,7 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
   const [falhas, setFalhas] = useState<{ nome: string; erro: string }[]>([]);
   const [erro, setErro] = useState("");
   const [pedindo, setPedindo] = useState<"LINK" | "WHATSAPP" | null>(null);
+  const [arts, setArts] = useState<AvisoSemUso[]>([]);
   const ocupado = useRef(false);
 
   async function carregarRts() {
@@ -48,14 +53,14 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
       const c = await fetch("/api/pmocs/do-contrato/completar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId, artId: art.id, responsavelTecnicoId: rt || null }) });
       if (!c.ok) { setErro((await c.json().catch(() => ({}))).erro ?? "Não foi possível publicar os planos. Tente de novo."); return; }
       // Um de cada vez: 50 locais não estouram o tempo do pedido, e o que falhar não segura os outros
-      let ok = 0, os = 0; const ruins: { nome: string; erro: string }[] = [];
+      let ok = 0, os = 0; const ruins: { nome: string; erro: string }[] = [], paradas = new Map<string, AvisoSemUso>();
       for (const [i, p] of rascunhos.entries()) {
         const r = await fetch("/api/pmocs/do-contrato/publicar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pmocId: p.id }) }).catch(() => null);
         const d = await r?.json().catch(() => ({})) ?? {};
-        if (r?.ok) { ok++; os += d.osGeradas ?? 0; } else ruins.push({ nome: p.nome, erro: d.erro ?? "Sem conexão. Tente de novo." });
+        if (r?.ok) { ok++; os += d.osGeradas ?? 0; for (const a of (d.artsSemUso ?? []) as AvisoSemUso[]) paradas.set(chaveDoAlvo(a), a); } else ruins.push({ nome: p.nome, erro: d.erro ?? "Sem conexão. Tente de novo." });
         setFeitos(i + 1);
       }
-      setFalhas(ruins);
+      setFalhas(ruins); setArts([...paradas.values()]);
       if (ok) toast(`${ok === 1 ? "1 plano publicado" : `${ok} planos publicados`}, ${os === 1 ? "1 OS gerada" : `${os} OS geradas`}.`);
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { ocupado.current = false; setFeitos(null); }
@@ -74,9 +79,12 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
     } catch { aba?.fechar(); setErro("Sem conexão. Tente de novo."); } finally { ocupado.current = false; setPedindo(null); }
   }
 
-  if (!rascunhos.length && !semAssinatura.length) return null;
+  // A ART que ficou sem plano vigente com esta publicação: o Frivo avisa, quem encerra é a pessoa
+  const aviso = <AvisoArtSemUso avisos={arts} podeEditar={pode("clientes", "editar")} aoMudar={() => router.refresh()} />;
+  if (!rascunhos.length && !semAssinatura.length) return aviso;
   const n = rascunhos.length;
-  return (
+  return (<>
+    {aviso}
     <div className="space-y-3 rounded-lg border border-surface-border bg-surface-alt p-3" data-publicar-e-assinar>
       {n > 0 && (
         <div className="space-y-3" data-publicar-planos={n}>
@@ -118,5 +126,5 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
       )}
       {erro && <p role="alert" className="break-words text-sm text-atrasado-texto" data-erro-publicar>{erro}</p>}
     </div>
-  );
+  </>);
 }

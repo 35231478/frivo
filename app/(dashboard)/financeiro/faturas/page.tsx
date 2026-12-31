@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { logosDaLista } from "@/lib/clientes/logo-da-lista-server";
 import {
   cn, formatarData, formatarMoeda, nomeMes,
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO,
@@ -79,12 +80,14 @@ export default async function MedicoesPage({
   const medicoes = total
     ? await prisma.medicao.findMany({
         where,
-        include: { cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true, tipoFaturamento: true } } },
+        include: { cliente: { select: { id: true, nome: true, nomeFantasia: true, tipoFaturamento: true } } },
         orderBy,
         ...janela(pagina, porPagina),
       })
     : [];
-  const esperando = await medicoesAguardando(empresaId, medicoes.map((m) => m.id));
+  const [esperando, logos] = await Promise.all([
+    medicoesAguardando(empresaId, medicoes.map((m) => m.id)), logosDaLista(empresaId, medicoes.map((m) => m.cliente.id), session.user),
+  ]);
   // O-6 (PR B): a medição que é de obra (item com OS da obra ou com o orçamento que a originou) aponta para a obra
   const verObras = pode(session.user.permissoes, "projetos", "visualizar", session.user.role);
   const obras = await obrasDasMedicoesAntigas(empresaId, medicoes.map((m) => m.id));
@@ -138,7 +141,7 @@ export default async function MedicoesPage({
                             <p className="font-semibold text-ink tabular-nums shrink-0">{formatarMoeda(Number(m.valorLiquido))}</p>
                           </div>
                           <div className="flex items-center gap-2 mt-1 min-w-0">
-                            <AvatarCliente nome={cliente} logoUrl={m.cliente.logo} size={24} />
+                            <AvatarCliente nome={cliente} logoUrl={logos.get(m.cliente.id)} size={24} />
                             <p className="text-sm text-ink font-medium truncate">{cliente}</p>
                           </div>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-ink-muted">
@@ -175,7 +178,7 @@ export default async function MedicoesPage({
                     numero: <Link prefetch={false} href={`/financeiro/faturas/${m.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{numeroFatura(m.numero)}</Link>,
                     cliente: (
                       <div className="flex items-center gap-2 min-w-0">
-                        <AvatarCliente nome={cliente} logoUrl={m.cliente.logo} size={24} />
+                        <AvatarCliente nome={cliente} logoUrl={logos.get(m.cliente.id)} size={24} />
                         <span className={cn(PLANILHA.nome, "truncate")}>{cliente}</span>
                       </div>
                     ),

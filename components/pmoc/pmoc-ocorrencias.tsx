@@ -1,5 +1,6 @@
 "use client";
 
+import { useEquipesDoContrato } from "@/components/os/equipe-do-contrato";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertOctagon, CheckCircle2, ClipboardPlus, FilePlus2, FileText, History, Loader2, Paperclip, Pencil, Plus, RotateCcw, Search, Trash2, Undo2, Upload } from "lucide-react";
@@ -313,6 +314,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
   const [erro, setErro] = useState("");
   const { salvando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   const opcoes = useOpcoesExecucao(true);
+  const doContrato = useEquipesDoContrato(pmocId, "pmocId");
   async function gerar() {
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(msgSemExecutor(execucao)); return; }
     if (horaRuim) { setErro(horaRuim); return; }
@@ -337,7 +339,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
           <Dica texto="A prioridade vem da gravidade da ocorrência. A ocorrência fica ligada à OS e mostra a situação dela; a OS não vira outra ocorrência." />
         </p>
         <FormField label="Quem executa" required>
-          <SeletorExecucao opcoes={opcoes} tipoOsId="" valor={execucao}
+          <SeletorExecucao opcoes={opcoes} doContrato={doContrato} tipoOsId="" valor={execucao}
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
         </FormField>
         <FormField label="Agendar para" dica="Opcional. Data e hora da primeira atividade.">

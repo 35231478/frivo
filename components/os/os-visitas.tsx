@@ -1,5 +1,6 @@
 "use client";
 
+import { useEquipesDoContrato } from "@/components/os/equipe-do-contrato";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarPlus, CalendarRange, ChevronDown, ChevronRight, ListChecks, Loader2, MoveRight, RefreshCw, Trash2 } from "lucide-react";
@@ -103,7 +104,7 @@ export function OsVisitas({ osId, onMudou, lugarDoConvite }: {
           </p>
           <Button type="button" variant="secondary" onClick={() => abrir({ tipo: "planejar" })} data-planejar-visitas><CalendarPlus className="w-4 h-4" /> Planejar visitas</Button>
         </div>
-        {dialogo?.tipo === "planejar" && <DialogoPlanejar estado={estado} enviando={enviando} erro={erro} onFechar={() => setDialogo(null)} onConfirmar={(c) => enviar(c, "Visitas planejadas.")} />}
+        {dialogo?.tipo === "planejar" && <DialogoPlanejar osId={osId} estado={estado} enviando={enviando} erro={erro} onFechar={() => setDialogo(null)} onConfirmar={(c) => enviar(c, "Visitas planejadas.")} />}
       </>
     );
     if (lugarDoConvite === undefined) return convite;
@@ -198,7 +199,7 @@ export function OsVisitas({ osId, onMudou, lugarDoConvite }: {
         })}
       </ul>
 
-      {dialogo?.tipo === "planejar" && <DialogoPlanejar estado={estado} enviando={enviando} erro={erro} onFechar={() => setDialogo(null)} onConfirmar={(c) => enviar(c, "Visitas replanejadas.")} />}
+      {dialogo?.tipo === "planejar" && <DialogoPlanejar osId={osId} estado={estado} enviando={enviando} erro={erro} onFechar={() => setDialogo(null)} onConfirmar={(c) => enviar(c, "Visitas replanejadas.")} />}
       {dialogo?.tipo === "incluir" && (
         <DialogoDia titulo="Incluir um dia" rotulo="Dia da nova visita" confirmar="Incluir dia" inicial="" estado={estado} enviando={enviando} erro={erro} onFechar={() => setDialogo(null)}
           calcular={(dia) => incluirDia(regrasDe(estado), dia, estado.hoje)} texto="Mais uma visita, nesse dia. Os equipamentos pendentes são repartidos por igual."
@@ -255,7 +256,8 @@ function Previa({ plano }: { plano: PlanoDeVisitas }) {
 }
 
 /** Planejar e replanejar: data de início, quantidade por dia, pular fim de semana e quem executa */
-function DialogoPlanejar({ estado, enviando, erro, onFechar, onConfirmar }: {
+function DialogoPlanejar({ osId, estado, enviando, erro, onFechar, onConfirmar }: {
+  osId: string;
   estado: EstadoVisitasTela; enviando: boolean; erro: string; onFechar: () => void; onConfirmar: (corpo: Record<string, unknown>) => void;
 }) {
   const replanejando = !!estado.plano;
@@ -268,6 +270,7 @@ function DialogoPlanejar({ estado, enviando, erro, onFechar, onConfirmar }: {
   const [executor, setExecutor] = useState<ValorExecucao>(estado.executorModelo ? { ...VALOR_EXECUCAO_VAZIO, ...estado.executorModelo, responsavelId: estado.executorModelo.responsavelId ?? null,
     equipeId: estado.executorModelo.equipeId ?? null, veiculoId: estado.executorModelo.veiculoId ?? null } : VALOR_EXECUCAO_VAZIO);
   const opcoes = useOpcoesExecucao(trocar);
+  const doContrato = useEquipesDoContrato(trocar ? osId : null, "osId");
   const n = porDia.trim() === "" ? Number.NaN : Number(porDia);
   const r: Resultado = useMemo(
     () => planejarVisitas(regrasDe(estado), { inicio, porDia: n, pularFimSemana: pular, incluirSobras: sobras && estado.sobras > 0 }, estado.hoje),
@@ -311,7 +314,7 @@ function DialogoPlanejar({ estado, enviando, erro, onFechar, onConfirmar }: {
         )}
         {trocar && (
           <FormField label="Quem executa" hint="Opcional. Em branco, as visitas ficam sem técnico, para distribuir depois.">
-            <SeletorExecucao opcoes={opcoes} tipoOsId={estado.tipoOsId ?? ""} valor={executor} onChange={setExecutor} />
+            <SeletorExecucao opcoes={opcoes} doContrato={doContrato} tipoOsId={estado.tipoOsId ?? ""} valor={executor} onChange={setExecutor} />
           </FormField>
         )}
         {r.plano ? <Previa plano={r.plano} /> : <p className="text-sm text-atencao-texto" data-previa-erro>{r.erro}</p>}

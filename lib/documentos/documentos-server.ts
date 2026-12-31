@@ -36,6 +36,7 @@ import { MSG_CPF_NAO_CONFERE, linkVale, vencimentoDoLink, type CanalDaAssinatura
 import { SELECT_PROVA, conferirReforco, configDaAssinatura, darVisto, leituraDe, type OrigemDaSequencia, type ReforcoDaAssinatura } from "@/lib/assinatura-reforcada/prova-server";
 import { provaParaPdf } from "@/lib/assinatura-reforcada/pdf";
 import { CAMPO_DO_DIA, MSG_OBRIGATORIO, MSG_RECUSADO, MSG_SEQUENCIA_VENCEU, RECUSA_MOTIVO_MAX, SEQUENCIA_MINUTOS, motivoForaDaFila, type DocumentoDaFila, type OpcaoDeModelo } from "@/lib/admissao/fila";
+import { LOTE_MAX, MSG_LOTE_INDISPONIVEL, MSG_LOTE_MAX, MSG_LOTE_NINGUEM, MSG_LOTE_VAZIO, camposSemCadastro, motivoForaDoLote } from "@/lib/documentos/lote";
 import { chaveHojeBR } from "@/lib/fuso";
 import { agendarPush } from "@/lib/push/eventos";
 import { notificarDocumento } from "@/lib/push/eventos-assinatura";
@@ -101,7 +102,10 @@ export async function dadosAutomaticos(
     orderBy: { assinaturaEm: "desc" },
     select: { assinaturaEm: true },
   });
+  return { colaborador: c, valores: valoresDoCadastro(c, contrato?.assinaturaEm ?? null, agora) };
+}
 
+function valoresDoCadastro(c: Colaborador, contratoEm: Date | null, agora: Date): Record<string, string> {
   const ctps = [c.ctpsNumero, c.ctpsSerie, c.ctpsUf].filter((p) => limpo(p)).join(" / ");
   const empresa = limpo(c.empresa.nomeFantasia) || c.empresa.nome;
   const bruto: Record<string, string | null> = {
@@ -119,7 +123,7 @@ export async function dadosAutomaticos(
     salario: c.salario === null || c.salario === undefined ? null : formatarMoeda(Number(c.salario)),
     jornada: textoJornadaDoColaborador(c) || null,
     admissao: c.dataAdmissao ? formatarData(c.dataAdmissao) : null,
-    contratoEm: contrato?.assinaturaEm ? formatarData(contrato.assinaturaEm) : null,
+    contratoEm: contratoEm ? formatarData(contratoEm) : null,
     empresa,
     razaoSocial: c.empresa.nome,
     empresaCnpj: c.empresa.cnpj,
@@ -132,7 +136,7 @@ export async function dadosAutomaticos(
     const v = limpo(bruto[id]);
     if (v) valores[id] = v;
   }
-  return { colaborador: c, valores };
+  return valores;
 }
 
 /* ───────────────────────── gerar ───────────────────────── */
@@ -169,6 +173,16 @@ export interface DocumentoPronto {
   desconhecidos: string[];
 }
 
+/** Os campos do tipo que o modelo usa, como entram no texto, e os obrigatórios em branco */
+function valoresDigitados(modelo: { texto: string; tipo: string }, valores: DadosGerar["valores"]): { doUsuario: Record<string, string>; faltando: string[] } {
+  const campos = camposAPreencher(modelo.texto, modelo.tipo), doUsuario: Record<string, string> = {};
+  for (const campo of campos) {
+    const v = limpo(valores?.[campo.id]);
+    if (v) doUsuario[campo.id] = valorNoTexto(campo, v.slice(0, 2000));
+  }
+  return { doUsuario, faltando: campos.filter((c) => c.obrigatorio && !doUsuario[c.id]).map((c) => c.rotulo) };
+}
+
 /**
  * Monta o papel sem gravar nada: é o que a tela mostra na prévia e o que `gerarDocumento` grava.
  * Campo em branco NÃO é preenchido com palpite — some do mapa e o `{{campo}}` fica à vista.
@@ -178,15 +192,7 @@ export async function montarDocumento(
 ): Promise<DocumentoPronto & { modelo: Awaited<ReturnType<typeof exigirModelo>>; colaborador: Colaborador }> {
   const modelo = await exigirModelo(dados.modeloId, empresaId);
   const { colaborador, valores: automaticos } = await dadosAutomaticos(colaboradorId, empresaId, agora);
-
-  const doUsuario: Record<string, string> = {};
-  for (const campo of camposAPreencher(modelo.texto, modelo.tipo)) {
-    const v = limpo(dados.valores?.[campo.id]);
-    if (v) doUsuario[campo.id] = valorNoTexto(campo, v.slice(0, 2000));
-  }
-  const faltando = camposAPreencher(modelo.texto, modelo.tipo)
-    .filter((c) => c.obrigatorio && !doUsuario[c.id])
-    .map((c) => c.rotulo);
+  const { doUsuario, faltando } = valoresDigitados(modelo, dados.valores);
 
   const itens = modelo.temItens ? limparItens(dados.itens) : [];
   const erro = erroDosItens(itens, modelo.tipo);
@@ -623,6 +629,86 @@ export async function viaNaAdmissao(id: string, admissaoId: string, agora: Date 
   const e = await emitidoDaAdmissao(id, admissaoId);
   if (!e.assinaturaEm) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 409);
   return pdfDoEmitido(e, agora);
+}
+
+/* ───────────────────────── o envio em lote ───────────────────────── */
+
+type Digitado = DadosGerar["valores"];
+export interface PedidoDeLote { modeloId: string; valores?: Digitado; colaboradorIds: string[] }
+export interface ForaDoLote { id: string; nome: string; motivo: string }
+
+/**
+ * O que o envio em lote geraria agora, sem gravar: o texto de cada pessoa e quem fica de fora, com o motivo. Em lote ninguém
+ * confere papel por papel, então dado que falta no cadastro tira a pessoa do envio, em vez de sair {{campo}} no texto.
+ */
+export async function montarLote(empresaId: string, dados: PedidoDeLote, agora: Date = new Date()) {
+  const modelo = await exigirModelo(dados.modeloId, empresaId), motivo = motivoForaDoLote(modelo);
+  if (motivo) throw new ErroDocumento(`Modelo indisponível para envio em lote: ${motivo}.`, 409);
+  if (!(await configDaAssinatura(empresaId)).reforcada) throw new ErroDocumento(MSG_SEM_REFORCADA, 409);
+  const { doUsuario, faltando } = valoresDigitados(modelo, dados.valores);
+  if (faltando.length) throw new ErroDocumento(`Preencha: ${faltando.join(", ")}.`, 400);
+  const ids = [...new Set(dados.colaboradorIds)];
+  if (!ids.length) throw new ErroDocumento(MSG_LOTE_VAZIO, 400);
+  if (ids.length > LOTE_MAX) throw new ErroDocumento(MSG_LOTE_MAX, 400);
+
+  const daEmpresa = { empresaId, colaboradorId: { in: ids } };
+  const [pessoas, contratos, emitidos, pendentes] = await Promise.all([
+    // Só quem já foi contratado: na admissão o cadastro ainda é inativo
+    prisma.tecnico.findMany({ where: { id: { in: ids }, empresaId, ativo: true }, select: SELECT_COLABORADOR, orderBy: { nome: "asc" } }),
+    prisma.admissao.findMany({ where: { ...daEmpresa, assinaturaEm: { not: null } }, orderBy: { assinaturaEm: "asc" }, select: { colaboradorId: true, assinaturaEm: true } }),
+    prisma.documentoEmitido.groupBy({ by: ["colaboradorId"], where: { ...daEmpresa, canceladoEm: null }, _count: { _all: true } }),
+    prisma.documentoEmitido.findMany({ where: { ...daEmpresa, modeloId: modelo.id, assinaturaEm: null, canceladoEm: null, recusadoEm: null }, select: { colaboradorId: true, valores: true } }),
+  ]);
+  if (pessoas.length !== ids.length) throw new ErroDocumento(MSG_LOTE_INDISPONIVEL, 409);
+
+  const contratoDe = new Map(contratos.map((a) => [a.colaboradorId, a.assinaturaEm])), quantos = new Map(emitidos.map((e) => [e.colaboradorId, e._count._all]));
+  const guardados = valoresDoTipo(modelo.tipo, dados.valores), igual = (v: unknown) => JSON.stringify(valoresDoTipo(modelo.tipo, v as Record<string, unknown> | null)) === JSON.stringify(guardados);
+  const repetidos = new Set(pendentes.filter((p) => igual(p.valores)).map((p) => p.colaboradorId));
+  const emBranco = Object.fromEntries(camposAPreencher(modelo.texto, modelo.tipo).map((c) => [c.id, ""]));
+
+  const prontos: { colaborador: Colaborador; texto: string }[] = [], fora: ForaDoLote[] = [];
+  for (const c of pessoas) {
+    const automaticos = valoresDoCadastro(c, contratoDe.get(c.id) ?? null, agora), falta = camposSemCadastro(modelo.texto, automaticos);
+    const porque = !digitos(c.cpf ?? "") ? "Sem CPF no cadastro"
+      : falta.length ? `Falta no cadastro: ${falta.join(", ")}`
+      : repetidos.has(c.id) ? "Já tem este documento por assinar"
+      : (quantos.get(c.id) ?? 0) >= DOCUMENTOS_POR_COLABORADOR_MAX ? "Muitos documentos neste colaborador" : null;
+    if (porque) fora.push({ id: c.id, nome: c.nome, motivo: porque });
+    else prontos.push({ colaborador: c, texto: preencherModelo(modelo.texto, { ...automaticos, ...emBranco, ...doUsuario }) });
+  }
+  return { modelo, valores: guardados, prontos, fora };
+}
+
+/** Grava o envio e os documentos de uma vez, cada um com o seu link. A mesma `chave` devolve o envio que já existe. */
+export async function criarLote(ator: { empresaId: string; usuarioId: string }, dados: PedidoDeLote & { chave: string }, agora: Date = new Date()): Promise<{ id: string }> {
+  const { empresaId, usuarioId } = ator, chave = limpo(dados.chave);
+  if (!/^[\w-]{8,64}$/.test(chave)) throw new ErroDocumento(MSG_LOTE_INDISPONIVEL, 400);
+  const existente = () => prisma.documentoLote.findUnique({ where: { empresaId_chave: { empresaId, chave } }, select: { id: true } });
+  const ja = await existente();
+  if (ja) return ja;
+  const { modelo, valores, prontos } = await montarLote(empresaId, dados, agora);
+  if (!prontos.length) {
+    // O primeiro clique terminou durante a conferência: todos já têm o documento, e é este envio
+    const outro = await existente();
+    if (outro) return outro;
+    throw new ErroDocumento(MSG_LOTE_NINGUEM, 409);
+  }
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const lote = await tx.documentoLote.create({ data: { empresaId, modeloId: modelo.id, titulo: modelo.nome, chave, criadoPorId: usuarioId, criadoEm: agora }, select: { id: true } });
+      await tx.documentoEmitido.createMany({ data: prontos.map(({ colaborador, texto }) => ({
+        empresaId, colaboradorId: colaborador.id, modeloId: modelo.id, loteId: lote.id, tipo: modelo.tipo, titulo: modelo.nome, texto,
+        valores: { ...valores, [CHAVE_OPCOES]: { ...opcoesDoModelo(modelo.tipo, modelo) } }, itens: [], criadoPorId: usuarioId, criadoEm: agora,
+        linkToken: randomBytes(32).toString("base64url"), linkExpiraEm: vencimentoDoLink(agora), linkCriadoEm: agora, linkCriadoPorId: usuarioId,
+      })) });
+      return lote;
+    }, { timeout: 30_000 });
+  } catch (e) {
+    // Dois cliques ao mesmo tempo: o segundo devolve o envio do primeiro
+    const outro = (e as { code?: string })?.code === "P2002" ? await existente() : null;
+    if (outro) return outro;
+    throw e;
+  }
 }
 
 /* ───────────────────────── o anexo na ficha ───────────────────────── */

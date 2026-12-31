@@ -38,7 +38,7 @@ vi.mock("@/lib/prisma", () => {
     switch (m) {
       case "orcamento": return { ...r, contratoGerado: r.contratoGerado ?? null, ordensServico: [], medicaoItens: [], contasReceber: [], pedidosCompra: [] };
       case "veiculo": return { ...r, responsavel: null, equipe: null, colaboradoresPadrao: [], _count: { checklists: 0, manutencoes: 0 } };
-      case "tecnico": return { ...r, equipesLideradas: [], equipesMembro: [], veiculosResponsavel: [], contratosRecorrencia: [], contratosResponsavel: [], clientesResponsavel: [], atividadesOs: [], cargo: null };
+      case "tecnico": return { ...r, equipesLideradas: [], equipesMembro: [], veiculosResponsavel: [], contratosRecorrencia: [], contratosResponsavel: [], contratosPreventiva: [], contratosReserva: [], clientesResponsavel: [], atividadesOs: [], cargo: null };
       case "equipamento": return { ...r, qrcode: T("qrcode").find((q) => q.equipamentoId === r.id) ?? null, unidade: { nome: "Matriz", cliente: { nome: "Cliente" } }, tipoEquipamento: null };
       case "ordemServico": return { ...r, cliente: { nome: "Cliente" }, unidade: null, responsavel: null, contrato: null, orcamentos: [] };
       case "contratoHistoricoStatus": return { ...r, usuario: { id: r.usuarioId, nome: "Teste" } };

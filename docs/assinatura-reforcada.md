@@ -44,6 +44,24 @@ lista vazia, a admissão segue só com o contrato.
 As regras puras ficam em `lib/admissao/fila.ts`. O zip do contador não leva esses documentos: eles ficam
 na ficha do colaborador.
 
+## Documentos em lote
+
+Equipes › Documentos em lote envia um modelo, como um aditivo, para vários colaboradores já contratados. Pede a
+permissão "Documentos do colaborador › Criar", o módulo Documentos e a assinatura reforçada ligada.
+
+| Regra | Como funciona |
+| --- | --- |
+| Modelos aceitos | Ativo, que pede assinatura, não disciplinar, sem lista de itens e sem campo desconhecido |
+| Campos do modelo | Preenchidos uma vez, valem para todos. Os do cadastro saem da ficha de cada um |
+| Quem recebe | Colaborador ativo da empresa da sessão, com CPF e com os dados que o modelo usa |
+| Quem fica de fora | Aparece na conferência, com o motivo. Também fica quem já tem o mesmo documento por assinar |
+| Limite | 200 colaboradores por envio. O mesmo clique repetido devolve o mesmo envio |
+| Como chega | Link próprio de 7 dias por e-mail (até 5 por chamada) ou WhatsApp, um a um, e no app do colaborador |
+| E-mail | Não repete em menos de 2 minutos e renova o link vencido. O nome do documento não vai no texto |
+| Andamento | Quem falta vem primeiro. O documento cancelado sai da conta |
+
+As regras puras ficam em `lib/documentos/lote.ts`; a criação, em `lib/documentos/documentos-server.ts`.
+
 ## Banco
 
 `prisma/sql/2027-07-22_assinatura_reforcada.sql`, aditivo e idempotente: `assinatura_provas`,
@@ -53,3 +71,6 @@ Roda **antes** da publicação.
 `prisma/sql/2027-07-23_admissao_varios_documentos.sql`, depois do anterior e também **antes** da
 publicação: `admissao_config.documentos_assinar`, sete colunas em `documento_emitidos` e
 `assinatura_provas.sequencia_em`.
+
+`prisma/sql/2027-07-24_documentos_em_lote.sql`, depois dos anteriores e também **antes** da publicação:
+tabela `documento_lotes` e `documento_emitidos.lote_id`.

@@ -13,6 +13,7 @@ import type { Acao } from "@/lib/permissoes";
 import { entidadeENome, textoInativar as textoPadraoInativar, textoReativar as textoPadraoReativar } from "@/lib/cadastros/regras-arquivar";
 import { AVISO_SEM_USO, soAvisoSemUso } from "@/lib/cadastros/impacto-textos";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { ContratosAntesDeInativar } from "@/components/equipes/passar-contratos";
 
 /**
  * Botão "Inativar / Reativar" com confirmação, para cadastros com soft-delete
@@ -79,7 +80,7 @@ export function InativarRegistro({
   const [erro, setErro] = useState("");
   const [falhaVinculos, setFalhaVinculos] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
-  const [impacto, setImpacto] = useState<{ bloqueio: string | null; avisos: string[]; usuarioVinculado?: { id: string; nome: string; email: string } | null } | null>(null);
+  const [impacto, setImpacto] = useState<{ bloqueio: string | null; avisos: string[]; usuarioVinculado?: { id: string; nome: string; email: string } | null; contratosDaEquipe?: string[] } | null>(null);
   // Colaborador que também é usuário: inativar o login junto (mesma regra de Configurações › Usuários)
   const [inativarUsuario, setInativarUsuario] = useState(false);
   const [checando, setChecando] = useState(false);
@@ -171,6 +172,8 @@ export function InativarRegistro({
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> <span>{impacto.bloqueio}</span>
             </div>
           )}
+          {/* Equipe ou colaborador com contratos: escolhe quem assume, e o Inativar libera */}
+          <ContratosAntesDeInativar ids={impacto?.contratosDaEquipe} de={`${url.includes("/tecnicos/") ? "t:" : ""}${url.split("/").pop()}`} aoPassar={() => { void abrir(); router.refresh(); }} />
           {!bloqueado && <AvisosImpacto avisos={impacto?.avisos} />}
 
           {ativo && !bloqueado && impacto?.usuarioVinculado && (

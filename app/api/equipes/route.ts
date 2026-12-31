@@ -13,9 +13,9 @@ import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 
 export async function GET(req: NextRequest) {
   // Equipes são lidas pela tela de equipes/veículos e pelo seletor de técnicos da OS. PMOC B-1: o resumo (nome e
-  // membros, sem fotos) também pelo seletor "quem executa" do plano PMOC
+  // membros, sem fotos) também pelo seletor "quem executa" do plano PMOC e pela Equipe da preventiva do contrato
   const resumo = req.nextUrl.searchParams.get("resumo") === "1";
-  const guard = await exigirAlgumaPermissao([["equipes", "visualizar"], ["veiculos", "visualizar"], ["ordens", "editar"], ["ordens", "criar"], ...(resumo ? [["pmoc", "criar"], ["pmoc", "editar"]] as [string, "criar" | "editar"][] : [])]);
+  const guard = await exigirAlgumaPermissao([["equipes", "visualizar"], ["veiculos", "visualizar"], ["ordens", "editar"], ["ordens", "criar"], ...(resumo ? [["pmoc", "criar"], ["pmoc", "editar"], ["contratos", "criar"], ["contratos", "editar"]] as [string, "criar" | "editar"][] : [])]);
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
 

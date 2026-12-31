@@ -70,7 +70,10 @@ Em **Configurações › Importar dados**. Em cada planilha: escolher o arquivo,
 | Na planilha | O que o Frivo faz | O que fazer |
 |---|---|---|
 | Letras trocadas (`JoÃ£o`) | Conserta e avisa | conferir o nome |
-| Linha em branco, linha repetida igual | Ignora | nada |
+| Linha em branco; cadastro repetido igual | Ignora | nada |
+| Duas contas iguais (a mesma tarifa duas vezes no dia) | As duas entram, com aviso que diz qual linha é igual a qual. No reenvio, entra só a que faltar | conferir em "Com aviso"; se é repetição, apagar uma. Não separar o mesmo dia em dois arquivos: no segundo, a igual fica de fora |
+| Parcela paga em parte | Entra pelo que falta, com aviso | nada |
+| Parcela paga sem a data do pagamento | Erro | preencher a data |
 | Valor `1.234,56`, `1,234.56` ou `R$ 1.234,56` | Entende | conferir o total |
 | Data escrita como texto, inclusive `05/02/27` | Entende | nada |
 | Mesmo CNPJ em duas linhas **diferentes** | Erro: é um cliente só | passar a segunda para a planilha de locais, como filial |
@@ -95,6 +98,14 @@ Comparar cada linha com o sistema antigo. Uma diferença de centavos também con
 | Saldo das contas | R$ 41.440,25 | R$ 41.440,25 |
 
 Toda empresa nova já nasce com uma conta chamada **Caixa**, com saldo zero. Se não for usada, inativar.
+
+**Contas a receber e a pagar:**
+
+- Até **2 mil linhas** em cada planilha. A gravação para em 4 minutos e meio, e então nada entra.
+- Enviar a mesma planilha de novo não lança em dobro. As contas que já entraram ficam de fora.
+- O relatório tirado outro dia também serve. A conta paga nesse meio-tempo fica de fora com o aviso "Baixada na planilha e em aberto no Frivo": registrar a baixa no Frivo.
+- A conta antiga já paga não manda e-mail ao cliente e não muda o saldo da conta que tem saldo inicial e data. Sem eles, a conferência avisa.
+- Ligar a **régua de cobrança** só depois de conferir. Ela cobra as contas em aberto que vencem nesses dias, e a conta que já teve lembrete não sai no desfazer.
 
 **Não bateu?** Parar aqui. Em **Implantação › Importações**, desfazer aquela planilha, corrigir e importar de novo.
 

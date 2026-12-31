@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, CheckCircle2, Layers, Loader2, PencilLine, ScanLine, Smartphone, Undo2, X } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -179,7 +180,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                       <div className="flex items-center gap-2 flex-wrap text-xs text-ink-muted">
                         <SeloOrigem a={a} />
                         <span>{[a.por && `por ${a.por}`, formatarDataHora(a.criadoEm)].filter(Boolean).join(" · ")}</span>
-                        {a.os && <Link href={`/ordens/${a.os.id}`} className="text-primary-600 hover:text-primary-700">{a.os.numero}</Link>}
+                        {a.os && <LinkSePode href={`/ordens/${a.os.id}`} className="text-primary-600 hover:text-primary-700">{a.os.numero}</LinkSePode>}
                         {a.situacao !== "PENDENTE" && (
                           <span className="font-medium text-ink">
                             {ehAvisoDeEtiqueta(a) ? "Conferido" : ROTULO_SITUACAO[a.situacao as SituacaoAlteracao] ?? a.situacao}

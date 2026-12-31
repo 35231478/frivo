@@ -45,7 +45,7 @@ export default async function AtendimentoPage({ searchParams }: { searchParams: 
   const abas = abasDoAtendimento({ clientes: true, equipe: abreConversas(session) });
   return (
     <div className="space-y-3" style={estiloComAbas(abas)}>
-      <h1 className="page-title flex items-center gap-1.5">Atendimento <Dica texto={AJUDA} rotulo="Atendimento" lado="direita" /></h1>
+      <h1 className="page-title flex items-center gap-1.5" data-some-na-conversa="">Atendimento <Dica texto={AJUDA} rotulo="Atendimento" lado="direita" /></h1>
       <AbasDaTela abas={abas} />
       <AtendimentoTela conversaInicial={c && /^[\w-]{1,40}$/.test(c) ? c : null} filtroInicial={ehFiltro(filtro) ? filtro : "abertas"} />
     </div>

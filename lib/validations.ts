@@ -461,6 +461,11 @@ export const contratoSchema = z.object({
   // Como no Field: o apelido do contrato e a descrição que vai para as OS do plano. Ausente = não mexe
   nome: z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v), z.string().max(MAX_NOME_CONTRATO, `Nome do contrato: no máximo ${MAX_NOME_CONTRATO} caracteres.`).nullable()).optional(),
   replicarDescricaoOs: z.boolean().optional(),
+  // Equipe da preventiva: uma equipe OU um colaborador. Ausente = não mexe; vazio = limpa
+  equipePreventivaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  tecnicoPreventivaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  equipeReservaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  tecnicoReservaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
   descricaoServicos: z.string().max(MAX_DESCRICAO_SERVICOS, `Descrição dos serviços: no máximo ${MAX_DESCRICAO_SERVICOS} caracteres.`).optional().nullable(),
 
   // Responsabilidade técnica

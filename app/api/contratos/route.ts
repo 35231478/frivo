@@ -25,6 +25,8 @@ import { pode } from "@/lib/permissoes";
 import { vendedorAtivo } from "@/lib/orcamentos/venda-server";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { repeticaoParaGravar } from "@/lib/financeiro/contrato-previsao";
+import { erroDasEquipesDoContrato } from "@/lib/contratos/equipe-preventiva-server";
+import { nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
 
 export async function GET(req: NextRequest) {
   // PMOC B-1: o plano escolhe o contrato do cliente (a lista é só número, tipo e status)
@@ -38,11 +40,15 @@ export async function GET(req: NextRequest) {
 
   const contratos = await prisma.contrato.findMany({
     where: { empresaId, ...(clienteId && { clienteId }) },
-    select: { id: true, numero: true, nome: true, tipo: true, status: true, clienteId: true },
+    select: {
+      id: true, numero: true, nome: true, tipo: true, status: true, clienteId: true,
+      // O plano em branco mostra "Do contrato: Equipe X" (components/pmoc/pmoc-editor)
+      equipePreventiva: { select: { nome: true } }, tecnicoPreventiva: { select: { nome: true } },
+    },
     orderBy: { criadoEm: "desc" },
   });
 
-  return NextResponse.json(contratos);
+  return NextResponse.json(contratos.map(({ equipePreventiva, tecnicoPreventiva, ...c }) => ({ ...c, equipe: nomeDaEquipePreventiva({ equipePreventiva, tecnicoPreventiva }) })));
 }
 
 export async function POST(req: NextRequest) {
@@ -139,6 +145,9 @@ export async function POST(req: NextRequest) {
     if (e instanceof ErroItensContrato) return erroNoCampo(e.campo, e.message, 400);
     const r = respostaRefEmpresa(e); if (r) return r; throw e;
   }
+  // Equipe da preventiva e reserva: em cada uma, uma equipe OU um colaborador, da empresa e ativo
+  const equipeInvalida = await erroDasEquipesDoContrato(empresaId, resto);
+  if (equipeInvalida) return erroNoCampo(equipeInvalida.campo, equipeInvalida.erro, 400);
   // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
   try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }

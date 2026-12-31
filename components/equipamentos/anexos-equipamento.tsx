@@ -2,7 +2,7 @@
 
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { FileText, ImageOff } from "lucide-react";
 import { formatarData } from "@/lib/utils";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
@@ -70,7 +70,7 @@ export function AnexosEquipamento({ equipamentoId, ativo }: { equipamentoId: str
                   <img src={f.mini} alt={f.legenda ?? `Foto da ${rotuloDaOs(f.os.numero)}`} className="w-full h-full object-cover" loading="lazy" />
                 </a>
                 <p className="mt-1 text-xs text-ink-muted truncate">
-                  <Link href={`/ordens/${f.os.id}`} className="text-primary-600 hover:underline">{rotuloDaOs(f.os.numero)}</Link>
+                  <LinkSePode href={`/ordens/${f.os.id}`} className="text-primary-600 hover:underline">{rotuloDaOs(f.os.numero)}</LinkSePode>
                   {" · "}{formatarData(f.em)}{f.momento && MOMENTO[f.momento] ? ` · ${MOMENTO[f.momento]}` : ""}
                 </p>
               </li>
@@ -87,7 +87,7 @@ export function AnexosEquipamento({ equipamentoId, ativo }: { equipamentoId: str
                 <FileText className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
                 <a href={a.href} target="_blank" rel="noreferrer" className="text-sm text-ink hover:text-primary-600 truncate min-w-0 flex-1">{a.legenda || a.nome}</a>
                 <span className="text-xs text-ink-muted shrink-0">{tamanho(a.tamanho)}</span>
-                <Link href={`/ordens/${a.os.id}`} className="text-xs text-primary-600 hover:underline shrink-0">{rotuloDaOs(a.os.numero)}</Link>
+                <LinkSePode href={`/ordens/${a.os.id}`} className="text-xs text-primary-600 hover:underline shrink-0">{rotuloDaOs(a.os.numero)}</LinkSePode>
                 <span className="text-xs text-ink-muted tabular-nums shrink-0">{formatarData(a.em)}</span>
               </li>
             ))}

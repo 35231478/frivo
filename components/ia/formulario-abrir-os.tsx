@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Link2, Lock, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { ClienteCombobox, type ClienteOpcao } from "@/components/ui/cliente-combobox";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
@@ -17,6 +17,7 @@ import { SeletorExecucao, aplicarExecutor, corpoExecucao, msgSemExecutor, temExe
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
 import { UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { clienteDaEscolha } from "@/lib/clientes/escolha";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { ehRegraContrato, numeroENome, type RegraContratoTela } from "@/lib/contratos/contrato-do-chamado";
 import { instanteBR } from "@/lib/fuso";
 import type { CampoDoAviso, EdicaoOs, FormularioOs } from "@/lib/ia/abrir-os";
@@ -121,10 +122,11 @@ export function FormularioAbrirOs({ valor, onChange, montar, aoFicarPronto, trav
     const refeita = valor.equipeId && !(valor.equipeIds && valor.equipeIds.length > 1) ? aplicarExecutor({ tipo: "equipe", id: valor.equipeId }, opcoes, id) : null;
     mudar({ tipoOsId: id, ...(refeita && { tecnicos: refeita.tecnicoIds.map((x) => ({ id: x, nome: nomeDe(x) })), responsavelId: refeita.responsavelId }) });
   }
-  function trocarCliente(id: string) {
+  function trocarCliente(id: string, escolhido?: ClienteOpcao) {
     if (id === valor.clienteId) return;
     limpar("cliente"); setAvisarCliente(false);
-    onChange({ ...valor, clienteId: id, unidadeId: "", contratoId: "", equipamentos: [], avisos: valor.avisos.filter((a) => a.campo === "agenda") });
+    // O nome do novo fica no cartão: a conversa reaberta mostra o campo preenchido, como o que o chat achou
+    onChange({ ...valor, clienteId: id, unidadeId: "", contratoId: "", equipamentos: [], nomes: { ...(escolhido && { [id]: nomeExibido(escolhido) }), ...valor.nomes }, avisos: valor.avisos.filter((a) => a.campo === "agenda") });
   }
   const agendar = (v: { dia?: string; hora?: string }) => { limpar("data"); limpar("hora"); setAvisarCliente(false); mudar(v, "agenda"); };
 
@@ -159,7 +161,8 @@ export function FormularioAbrirOs({ valor, onChange, montar, aoFicarPronto, trav
     <fieldset disabled={travado} className="mt-2 min-w-0 space-y-3" data-formulario-os>
       <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
         <FormField label="Cliente" required error={erros.cliente}>
-          <ClienteCombobox value={valor.clienteId} onChange={trocarCliente} placeholder={valor.nomes[valor.clienteId] ?? "Selecione o cliente"} disabled={travado} />
+          {/* O achado entra como valor (initialLabel), não como texto de exemplo: preenchido antes de a lista chegar */}
+          <ClienteCombobox value={valor.clienteId} onChange={trocarCliente} initialLabel={valor.nomes[valor.clienteId]} placeholder="Selecione o cliente" disabled={travado} />
         </FormField>
         <FormField label="Local">
           <BuscaSelect rotulo="Local" value={valor.unidadeId} onChange={(v) => mudar({ unidadeId: v }, "local")} placeholder="Selecione" disabled={travado || !clienteId}

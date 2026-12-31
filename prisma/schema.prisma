@@ -691,6 +691,7 @@ model Empresa {
   admissaoConfig         AdmissaoConfig?
   documentoModelos       DocumentoModelo[]
   documentosEmitidos     DocumentoEmitido[]
+  documentoLotes         DocumentoLote[]
   assinaturaProvas          AssinaturaProva[]
   documentacaoEnvios     DocumentacaoEnvio[]
   modulos                EmpresaModulo[]
@@ -1599,6 +1600,7 @@ model Usuario {
   documentosEmitidosCriados    DocumentoEmitido[]        @relation("DocumentoEmitidoCriadoPor")
   documentosEmitidosCancelados DocumentoEmitido[]        @relation("DocumentoEmitidoCanceladoPor")
   documentosEmitidosLinks      DocumentoEmitido[]        @relation("DocumentoEmitidoLinkCriadoPor")
+  documentoLotes               DocumentoLote[]
   documentacaoEnviosCriados    DocumentacaoEnvio[]       @relation("DocumentacaoEnvioCriadoPor")
   documentacaoEnviosRevogados  DocumentacaoEnvio[]       @relation("DocumentacaoEnvioRevogadoPor")
   documentacaoEventos          DocumentacaoEnvioEvento[]
@@ -1890,6 +1892,8 @@ model Tecnico {
 
   pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
   pmocsTecnicoPadrao Pmoc[]                 @relation("PmocTecnicoPadrao")
+  contratosPreventiva Contrato[]            @relation("ContratoTecnicoPreventiva")
+  contratosReserva    Contrato[]            @relation("ContratoTecnicoReserva")
   pmocItensTecnico  PmocCronograma[]        @relation("PmocItemTecnico")
   projetoEtapas     ProjetoEtapa[]          @relation("ProjetoEtapaTecnico")
   contasPagar       ContaPagar[]
@@ -2707,6 +2711,19 @@ model Contrato {
   tipoOsRecorrenciaId   String?              @map("tipo_os_recorrencia_id")
   tecnicoRecorrenciaId  String?              @map("tecnico_recorrencia_id")
 
+  /// Equipe da preventiva (30/12): a equipe OU o colaborador que atende as preventivas do contrato. Opcional, um dos dois.
+  /// Vale quando o item do cronograma e o plano estão em branco (lib/pmoc-executor) e na OS de tipo com "Usar a equipe do
+  /// contrato". SQL: prisma/sql/2027-07-22_contrato_equipe_preventiva.sql
+  equipePreventivaId  String?  @map("equipe_preventiva_id")
+  tecnicoPreventivaId String?  @map("tecnico_preventiva_id")
+  equipePreventiva    Equipe?  @relation("ContratoEquipePreventiva", fields: [equipePreventivaId], references: [id], onDelete: SetNull)
+  tecnicoPreventiva   Tecnico? @relation("ContratoTecnicoPreventiva", fields: [tecnicoPreventivaId], references: [id], onDelete: SetNull)
+  /// Reserva (31/12): entra na OS gerada quando a equipe da preventiva está inativa ou sem ninguém apto no tipo de OS
+  equipeReservaId     String?  @map("equipe_reserva_id")
+  tecnicoReservaId    String?  @map("tecnico_reserva_id")
+  equipeReserva       Equipe?  @relation("ContratoEquipeReserva", fields: [equipeReservaId], references: [id], onDelete: SetNull)
+  tecnicoReserva      Tecnico? @relation("ContratoTecnicoReserva", fields: [tecnicoReservaId], references: [id], onDelete: SetNull)
+
   // Origem: proposta de contrato (orçamento) que gerou este contrato
   origemOrcamentoId String? @unique @map("origem_orcamento_id")
   /// COM-1.2 — o vendedor do contrato: o da proposta que o originou (ou quem o criou), TRAVADO; só "Trocar vendedor"
@@ -2827,6 +2844,10 @@ model Contrato {
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
+  @@index([equipePreventivaId])
+  @@index([tecnicoPreventivaId])
+  @@index([equipeReservaId])
+  @@index([tecnicoReservaId])
   @@index([tabelaPrecoId])
   @@map("contratos")
 }
@@ -3580,6 +3601,9 @@ model TipoOs {
   /// Vazio = o padrão: avisa quando o tipo exige equipamento e usa o checklist geral; os tipos antigos são marcados uma
   /// vez pelo arquivo _preencher.sql. A regra é lib/tecnico/conferir-conclusao › avisaNaoAtendidosDoTipo (nunca pelo nome do tipo)
   avisarNaoAtendidos     Boolean? @map("avisar_nao_atendidos")
+  /// "Usar a equipe do contrato" (30/12): a OS deste tipo já vem com a Equipe da preventiva do contrato e o veículo dela.
+  /// Vazio = o padrão: ligado nos tipos usados em cronograma, desligado nos outros (lib/contratos/equipe-preventiva-server)
+  usarEquipeContrato     Boolean? @map("usar_equipe_contrato")
   /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
   /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
@@ -8849,6 +8873,8 @@ model Equipe {
   /// A9: as atividades em que a equipe foi escolhida (junto de outras)
   atividadesEquipes AtividadeEquipe[]
   pmocsPadrao  Pmoc[]           @relation("PmocEquipePadrao")
+  contratosPreventiva Contrato[] @relation("ContratoEquipePreventiva")
+  contratosReserva    Contrato[] @relation("ContratoEquipeReserva")
   pmocItens    PmocCronograma[] @relation("PmocItemEquipe")
   projetoEtapas ProjetoEtapa[]   @relation("ProjetoEtapaEquipe")
 
@@ -11543,6 +11569,7 @@ model DocumentoModelo {
   empresa   Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   criadoPor Usuario?           @relation("DocumentoModeloCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   emitidos  DocumentoEmitido[]
+  lotes     DocumentoLote[]
 
   @@unique([empresaId, nome])
   @@index([empresaId, ativo])
@@ -11601,6 +11628,9 @@ model DocumentoEmitido {
   recusaIp         String?   @map("recusa_ip")
   recusaUserAgent  String?   @map("recusa_user_agent")
 
+  /// O envio em lote de que este papel faz parte. NULL = gerado na ficha ou na admissão.
+  loteId String? @map("lote_id")
+
   criadoPorId  String?  @map("criado_por_id")
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -11614,12 +11644,37 @@ model DocumentoEmitido {
 
   linkCriadoPor Usuario?         @relation("DocumentoEmitidoLinkCriadoPor", fields: [linkCriadoPorId], references: [id], onDelete: SetNull)
   admissao      Admissao?        @relation(fields: [admissaoId], references: [id], onDelete: SetNull)
+  lote          DocumentoLote?   @relation(fields: [loteId], references: [id], onDelete: SetNull)
   prova         AssinaturaProva?
 
   @@index([empresaId, tipo])
   @@index([colaboradorId, canceladoEm])
   @@index([admissaoId])
+  @@index([loteId])
   @@map("documento_emitidos")
+}
+
+/// DOCUMENTOS EM LOTE: um modelo enviado para vários colaboradores já contratados. Quem assinou e quem falta sai dos
+/// documentos do envio, nunca daqui.
+model DocumentoLote {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  modeloId    String?  @map("modelo_id")
+  /// O nome do modelo no dia do envio
+  titulo      String
+  /// Gerada pela tela: o mesmo clique, repetido, devolve o mesmo envio
+  chave       String
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  modelo     DocumentoModelo?   @relation(fields: [modeloId], references: [id], onDelete: SetNull)
+  criadoPor  Usuario?           @relation(fields: [criadoPorId], references: [id], onDelete: SetNull)
+  documentos DocumentoEmitido[]
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, criadoEm])
+  @@map("documento_lotes")
 }
 
 /// A PROVA DA ASSINATURA REFORÇADA, de uma admissão ou de um documento gerado. Nasce no primeiro visto e fecha na

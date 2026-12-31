@@ -5,6 +5,7 @@ import { ItemExcluirRegistro, usePodeExcluir } from "@/components/exclusao/exclu
 import { MenuAcoes } from "@/components/ui/menu-acoes";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { LinkSePode } from "@/components/ui/link-se-pode";
 import { textoFaixaDoEquipamento } from "@/lib/equipamento/temperatura";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -432,9 +433,9 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                       {h.respondidoPor && <span className="flex items-center gap-1"><User className="w-3 h-3" />{h.respondidoPor}</span>}
                     </p>
                   </div>
-                  <Link href={`/ordens/${h.osId}`} className="text-[11px] text-primary-600 hover:text-primary-700 flex items-center gap-1 whitespace-nowrap shrink-0">
+                  <LinkSePode href={`/ordens/${h.osId}`} className="text-[11px] text-primary-600 hover:text-primary-700 flex items-center gap-1 whitespace-nowrap shrink-0">
                     {rotuloDaOs(h.osNumero)} <ExternalLink className="w-3 h-3" />
-                  </Link>
+                  </LinkSePode>
                 </div>
                 <div className="divide-y divide-surface-border/60">
                   {h.campos.map((c: any, i: number) => (
@@ -468,7 +469,7 @@ function Indicador({ icone: Icone, rotulo, valor, detalhe, tom, href, onClick }:
     </>
   );
   const classe = "flex flex-col items-start text-left p-2.5 sm:p-4 min-w-0";
-  if (href) return <Link href={href} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</Link>;
+  if (href) return <LinkSePode href={href} className={cn(classe, "hover:bg-surface-alt/60")} semAcesso={<div className={classe}>{conteudo}</div>}>{conteudo}</LinkSePode>;
   if (onClick) return <button type="button" onClick={onClick} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</button>;
   return <div className={classe}>{conteudo}</div>;
 }
@@ -657,9 +658,9 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
                         )}
 
                         <div className="mt-3 flex items-center gap-4 flex-wrap text-xs">
-                          <Link href={`/ordens/${ev.os.id}`} className="font-medium text-primary-600 hover:text-primary-700 inline-flex items-center gap-1">
+                          <LinkSePode semAcesso={null} href={`/ordens/${ev.os.id}`} className="font-medium text-primary-600 hover:text-primary-700 inline-flex items-center gap-1">
                             Abrir OS <ExternalLink className="w-3 h-3" />
-                          </Link>
+                          </LinkSePode>
                           {ev.formularios.length > 0 && (
                             <button type="button" onClick={onVerRespostas} className="text-primary-600 hover:text-primary-700 inline-flex items-center gap-1">
                               <ClipboardList className="w-3 h-3" /> Ver respostas

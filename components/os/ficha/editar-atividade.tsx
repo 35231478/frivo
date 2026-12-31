@@ -12,6 +12,7 @@
  * Salva num PUT só (a mesma rota de antes, que confere as permissões, as travas da conclusão e os horários).
  */
 
+import { useEquipesDoContrato } from "@/components/os/equipe-do-contrato";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, AlertTriangle, Eye } from "lucide-react";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
@@ -81,6 +82,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
   const podeStatus = podeEditar || pode("ordens", "concluir");
   const horaPadrao = useHoraPadraoAgenda();
   const opcoesExecucao = useOpcoesExecucao();
+  const doContrato = useEquipesDoContrato(osId, "osId");
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   useEffect(() => { fetch("/api/tipos-os").then((r) => r.json()).then((l) => setTiposOs(Array.isArray(l) ? l : [])).catch(() => {}); }, []);
   // Parte 7: a Classificação (lista da empresa); a de agora entra mesmo se foi desativada
@@ -277,7 +279,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
 
       <div className="space-y-4">
         <Cartao titulo="Atribuição de equipe" dados="equipe">
-          <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={f.tipoOsId} valor={execucao} erro={faltaExecutor} cartoes conhecidos={conhecidos}
+          <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={f.tipoOsId} valor={execucao} erro={faltaExecutor} doContrato={doContrato} cartoes conhecidos={conhecidos}
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro((e) => (ehMsgSemExecutor(e) ? "" : e)); } }} />
         </Cartao>
       </div>

@@ -33,6 +33,7 @@ export const SO_NO_SINO: Record<Exclude<AvisoDoNumero, IdPendencia | "atendiment
   aceitesRessalva: { rotulo: "Ressalvas de clientes", area: "operacao", tom: "atencao", icone: "comentario", href: hrefOs("aceitesRessalva", "aceiteRessalvaOsId", "ressalva") },
   aceitesConfirmados: { rotulo: "Serviços confirmados pelo cliente", href: hrefOs("aceitesConfirmados", "aceiteConfirmadoOsId", "confirmado") },
   admissoesAssinadas: { rotulo: "Admissões assinadas", area: "operacao", tom: "acento", icone: "documento", href: "/admissoes?situacao=ASSINADO" },
+  fimExperiencia: { rotulo: "Experiência terminando", area: "operacao", tom: "atencao", icone: "documento", href: "/admissoes#experiencia" },
   nfseRejeitadas: { rotulo: "NFS-e com falha", area: "financeiro", tom: "atrasado", icone: "semNfse", href: "/financeiro/notas-fiscais?situacao=falha&periodo=todos" },
   nfseAguardando: { rotulo: "NFS-e em transmissão", area: "financeiro", tom: "atencao", icone: "semNfse", href: "/financeiro/notas-fiscais?situacao=transmissao&periodo=todos" },
   nfseAutorizadas: { rotulo: "NFS-e emitidas", href: "/financeiro/notas-fiscais?situacao=emitidas&periodo=todos" },

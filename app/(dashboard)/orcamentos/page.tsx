@@ -9,6 +9,7 @@ import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
+import { logosDaLista } from "@/lib/clientes/logo-da-lista-server";
 import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condNegociacao, condPeriodoOrcamentos, whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
@@ -118,7 +119,7 @@ export default async function OrcamentosPage({
   if (verVistorias && sp.vistorias === FILTRO_VISTORIAS) {
     const [quantas, v] = await Promise.all([
       contarVistoriasSemOrcamento(empresaId, filtroOrdens(session.user)),
-      vistoriasSemOrcamento(empresaId, filtroOrdens(session.user), { busca, pagina: paginaPedida, porPagina }, agora),
+      vistoriasSemOrcamento(empresaId, filtroOrdens(session.user), { busca, pagina: paginaPedida, porPagina }, agora, session.user),
     ]);
     return (
       <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
@@ -173,7 +174,7 @@ export default async function OrcamentosPage({
   const orcamentos = total ? await prisma.orcamento.findMany({
     where,
     include: {
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       vendedor: { select: { nome: true } },
       // Colunas do Field (op04): Contratante, Marcadores e a OS, com o link
       contratante: { select: { nome: true, nomeFantasia: true } },
@@ -185,7 +186,9 @@ export default async function OrcamentosPage({
     orderBy,
     ...janela(pagina, porPagina),
   }) : [];
-  const pedidos = await pedidoDosOrcamentos(empresaId, orcamentos.map((o) => o.id));
+  const [pedidos, logos] = await Promise.all([
+    pedidoDosOrcamentos(empresaId, orcamentos.map((o) => o.id)), logosDaLista(empresaId, orcamentos.map((o) => o.cliente.id), session.user),
+  ]);
   // Nota fiscal (como no Conta Azul): para quem vê o Financeiro, com o módulo ligado; "Emitir NF-e" só para quem emite
   const u = session.user;
   const verNotas = pode(u.permissoes, "financeiro", "visualizar", u.role) && (await temModulo(empresaId, "financeiro"));
@@ -304,7 +307,7 @@ export default async function OrcamentosPage({
                   nome: <span className={PLANILHA.nome} data-nome-orcamento>{o.nome}</span>,
                   cliente: (
                     <span className="flex min-w-0 items-center gap-2 text-ink" data-cliente-orcamento>
-                      <AvatarCliente nome={cliente} logoUrl={o.cliente.logo} size={20} />
+                      <AvatarCliente nome={cliente} logoUrl={logos.get(o.cliente.id)} size={20} />
                       <span className="flex min-w-0 flex-col items-start gap-0.5 leading-tight">
                         <span className="max-w-full truncate">{cliente}</span>
                         <EtiquetaNegociacao venda={!!o.dataVenda} />

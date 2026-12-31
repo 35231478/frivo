@@ -157,14 +157,15 @@ export default [{
       const i = (await t.colunas()).indexOf("Nº da NF"); t.certo(i > 0, "não há a coluna Nº da NF");
       t.certo((await t.textos("main tbody tr")).some((x) => /9102/.test(x) && x.includes("228,40")), "a compra com nota não mostra o número da nota");
     } },
-    632: { confere: "Ícone de enviar na linha, com E-mail, WhatsApp e Baixar PDF, em cada linha", aberta: "espera decisão do Edione: a nota sem pedido e o pedido recorrente não têm o ícone de enviar, porque a nota já veio do fornecedor", faz: async (t) => {
+    632: { confere: "Ícone de enviar na linha, com E-mail, WhatsApp e Baixar PDF, em cada linha", decisao: "Decisão do Edione (30/12): a nota sem pedido e o pedido recorrente seguem sem o ícone de enviar", faz: async (t) => {
       t.igual(await t.menu(linha(t, "423,00").locator("button[data-enviar-linha]")), ["E-mail", "WhatsApp", "Baixar PDF"], "menu do ícone");
       const [aba] = await Promise.all([t.ctx.waitForEvent("page", { timeout: 15_000 }), t.clicar("[role=menuitem]", "Baixar PDF")]);
       await aba.waitForLoadState("domcontentloaded"); t.certo(/\/pedido-compra\//.test(aba.url()), `Baixar PDF abre ${aba.url()}`); await aba.close();
       const sem = await t.pg.locator("main tbody tr").evaluateAll((l) => l.filter((e) => !e.querySelector("[data-enviar-linha]")).map((e) => e.dataset.recorrente ? "pedido recorrente" : /^\s*—/.test(e.innerText) ? "nota sem pedido" : e.innerText.trim().split(/\s/)[0]));
-      t.certo(!sem.length, `sem o ícone: ${[...new Set(sem)].join(", ")}`);
+      const amais = [...new Set(sem)].filter((x) => x !== "pedido recorrente" && x !== "nota sem pedido");
+      t.certo(!amais.length, `sem o ícone: ${amais.join(", ")}`);
     } },
-    633: { confere: "Menu Ações com Editar, Clonar e Excluir em toda compra", aberta: "espera decisão do Edione: a compra com nota e a cancelada não têm Editar", faz: async (t) => {
+    633: { confere: "Menu Ações com Editar, Clonar e Excluir em toda compra", faz: async (t) => {
       const falta = [];
       for (const [qual, texto] of [["pedido", "423,00"], ["compra", "123,50"], ["recorrente", "Válvulas do mês"], ["compra com nota", "9102"], ["cancelada", "Cancelada"]]) {
         const m = await t.menu(acoes(t, texto)); await t.esc();
@@ -194,7 +195,7 @@ export default [{
       await salvar(t); const l = await (await achada(t, cod)).innerText(); await apagar(t, cod);
       t.certo(/Serviço/.test(l), `na lista a compra sai ${l.replace(/\s+/g, " ")}`);
     } },
-    636: { confere: "Os cinco tipos de movimento, trocados a qualquer hora no formulário", aberta: "espera decisão do Edione: a compra com nota e a cancelada não abrem no formulário para trocar o tipo", faz: async (t) => {
+    636: { confere: "Os cinco tipos de movimento, trocados a qualquer hora no formulário", faz: async (t) => {
       t.igual(await opcoes(t, "[data-tipo-movimento]"), MOVIMENTOS, "tipos na compra nova");
       const cod = codigo(636); await copiar(t, "COT-CONF", cod, "Cotação de compra");
       try {
@@ -224,7 +225,7 @@ export default [{
       t.certo((await t.textos("[data-bloco=informacoes] label")).includes("Código de referência"), "não há Código de referência opcional");
       await abrirCompra(t, "CMP-CONF"); await t.temTexto(/Código de referência:? CMP-CONF/);
     } },
-    641: { confere: "Documento fiscal vinculado: mostra a nota e deixa ligar pela compra, nova ou já lançada", aberta: "espera decisão do Edione: na compra já lançada sem nota falta Vincular nota", faz: async (t) => {
+    641: { confere: "Documento fiscal vinculado: mostra a nota e deixa ligar pela compra, nova ou já lançada", faz: async (t) => {
       await fornecedor(t); await t.clicar("[data-vincular-nota]");
       await t.clicar(t.pg.locator("[data-nota-disponivel]").filter({ hasText: "9103" }).locator("button")); await t.temTexto(/NF 9103/, "[data-bloco=documento-fiscal]");
       await abrirCompra(t, "PED-CONF", "/editar"); t.certo(await t.ha("[data-bloco=documento-fiscal] [data-vincular-nota]"), "o pedido em edição não tem Vincular nota");

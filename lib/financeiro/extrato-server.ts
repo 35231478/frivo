@@ -90,10 +90,13 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   // Período com começo: o que veio antes só entra no saldo anterior, e vem somado por conta e dia do banco — a empresa
   // com anos de uso não carrega o histórico inteiro um a um. O detalhe é só do período
   const faixaDetalhe = faixaDoSaldo(dias.de ?? undefined, ateRealizado, agora);
-  const [fontes, antesDoSaldo, anteriores, receber, pagar, compras] = await Promise.all([
+  // O que veio antes do saldo inicial e o que veio antes do período saem da mesma soma por dia, lida uma vez até o maior
+  // dos dois dias
+  const ateSaldo = ultimoInicio ? diaMais(ultimoInicio, -1) : null, ateAnterior = dias.de ? diaMais(dias.de, -1) : null;
+  const ateSomas = [ateSaldo, ateAnterior].filter((d): d is string => !!d).sort().at(-1);
+  const [fontes, somas, receber, pagar, compras] = await Promise.all([
     fontesDoRealizado(empresaId, faixaDetalhe, db),
-    ultimoInicio ? movimentosSomadosPorDia(empresaId, { de: null, ate: diaMais(ultimoInicio, -1) }, db) : [],
-    dias.de ? movimentosSomadosPorDia(empresaId, { de: null, ate: diaMais(dias.de, -1) }, db) : [],
+    ateSomas ? movimentosSomadosPorDia(empresaId, { de: null, ate: ateSomas }, db) : [],
     idsDe(db.contaReceber.findMany({
       // A cobrança em aberto: o lançamento parcelado fica fora (as parcelas entram); excluída também
       where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_EM_ABERTO] }, dataVencimento: { not: null } },
@@ -105,6 +108,8 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     })).then((ids) => lerContasPagar(empresaId, ids, db)),
     opts.comPedidosDeCompra ? previsoesDeCompra(empresaId, dias.ate, db) : [],
   ]);
+  const somasAte = (dia: string | null) => (dia ? somas.filter((m) => m.dia <= dia) : []);
+  const antesDoSaldo = somasAte(ateSaldo), anteriores = somasAte(ateAnterior);
   const { contas, emBranco: aberturaEmBranco }: { contas: ContaDoExtrato[]; emBranco: AberturaEmBranco | null } = abrirContas(contasDb, antesDoSaldo);
   const folha = await folhaOculta(empresaId, opts.semFolha, db);
   // Com filtro de categoria ou centro, a parte do rateio sai de cada conta de folha antes de juntar

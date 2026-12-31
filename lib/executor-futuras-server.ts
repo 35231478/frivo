@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { agendarLote, notificarAtribuicao } from "@/lib/push/eventos";
 import { notificarSaidaDaVisita } from "@/lib/push/saida-visita";
 import { composicaoParaGerar, type Composicao } from "@/lib/pmoc-executor-server";
-import type { Executor } from "@/lib/pmoc-executor";
+import type { Executor, ExecutorComReserva } from "@/lib/pmoc-executor";
 import { veiculoAcompanha } from "@/lib/veiculos/sugerido-server";
 
 type Tx = Prisma.TransactionClient;
@@ -23,11 +23,11 @@ export function comOExecutor(a: AtividadeComExecutor, ex: Executor | null): bool
   return a.tecnicoId === ex.tecnicoId && !a.equipeId;
 }
 
-/** A atividade entra na troca: está com o executor anterior ou sem ninguém, e o novo é outro */
-export function entraNaTroca(a: AtividadeComExecutor, de: Executor | null, para: Executor | null): boolean {
+/** A atividade entra na troca: está com o executor anterior, com a reserva dele ou sem ninguém, e o novo é outro */
+export function entraNaTroca(a: AtividadeComExecutor, de: ExecutorComReserva | null, para: Executor | null): boolean {
   if (!para || (!para.tecnicoId && !para.equipeId)) return false;
   if (comOExecutor(a, para)) return false;
-  return comOExecutor(a, de) || comOExecutor(a, null);
+  return comOExecutor(a, de) || comOExecutor(a, null) || (!!de?.reserva && comOExecutor(a, de.reserva));
 }
 
 
@@ -39,7 +39,7 @@ export function entraNaTroca(a: AtividadeComExecutor, de: Executor | null, para:
  * `avisos` junta quem entrou e quem saiu: quem chama solta depois da gravação (avisarTrocas).
  */
 export async function trocarExecutorDaAtividade(
-  tx: Tx, empresaId: string, atividade: { id: string; tecnicoId: string | null; equipeId: string | null }, para: Executor, tipoOsId: string, avisos?: TrocaFeita[],
+  tx: Tx, empresaId: string, atividade: { id: string; tecnicoId: string | null; equipeId: string | null }, para: ExecutorComReserva, tipoOsId: string, avisos?: TrocaFeita[],
 ): Promise<(Composicao & { veiculo: string }) | { motivo: string }> {
   const comp = await composicaoParaGerar(tx, empresaId, para, tipoOsId);
   if (!("responsavel" in comp)) return comp;

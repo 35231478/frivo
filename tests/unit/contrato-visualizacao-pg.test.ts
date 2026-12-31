@@ -333,6 +333,50 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(atendimento(await abrir())).not.toContain("open");
   });
 
+  it("a ART encerrada deixa de ser a atual: fica como a anterior, fora do resumo; reaberta, volta", async () => {
+    logar(permissoesTotais());
+    await prisma.art.update({ where: { id: "art1" }, data: { encerradaEm: new Date("2026-12-01T15:00:00Z") } });
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { artNumero: "ART-2026-1" } }); // a cópia que o contrato guarda
+    try {
+      const h = await abrir();
+      expect(h).not.toContain('data-art-contrato=');
+      expect(h).not.toContain("data-art-legado");
+      expect(h).toContain("Nenhuma ART atual neste contrato.");
+      expect(h).toMatch(/data-art-anterior="art1"/);
+      expect(h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ")).toMatch(/Anterior: ART ?2026-1, encerrada em 01\/12\/2026/);
+    } finally {
+      await prisma.art.update({ where: { id: "art1" }, data: { encerradaEm: null } });
+      await prisma.contrato.update({ where: { id: "ct1" }, data: { artNumero: "ART-999" } });
+    }
+    expect(await abrir()).toMatch(/data-art-contrato="art1"/);
+  });
+
+  it("sem ART atual, a ficha sugere a do plano vigente; quem só vê não tem o botão; com ART atual, não sugere", async () => {
+    const texto = (h: string) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    const hoje = new Date(), daqui = (dias: number) => new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate() + dias));
+    await prisma.art.create({ data: { id: "art9", empresaId: "e1", clienteId: "c1", numero: "SP-9", termino: daqui(200) } });
+    await prisma.pmoc.create({ data: { id: "pm9", empresaId: "e1", clienteId: "c1", unidadeId: "un1", contratoId: "ct1", nome: "PMOC renovado", status: "PUBLICADO", dataInicio: daqui(-5), dataExpiracao: daqui(200), artId: "art9", artNumero: "SP-9" } });
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { artNumero: "ART-2026-1" } });
+    try {
+      logar(permissoesTotais());
+      expect(await abrir()).not.toContain("data-art-sugerida");
+      await prisma.art.update({ where: { id: "art1" }, data: { encerradaEm: new Date() } });
+      const h = await abrir();
+      expect(texto(h)).toContain("ART do plano vigente: SP-9PMOC renovado, término ");
+      expect(h).toContain("data-usar-art");
+      logar(SO_VER());
+      const so = await abrir();
+      expect(so).toContain('data-art-sugerida="SP-9"');
+      expect(so).not.toContain("data-usar-art");
+      // Abrir a ficha não liga nada
+      expect(await prisma.artItem.count({ where: { artId: "art9" } })).toBe(0);
+    } finally {
+      await prisma.pmoc.update({ where: { id: "pm9" }, data: { status: "RASCUNHO", contratoId: null } });
+      await prisma.art.update({ where: { id: "art1" }, data: { encerradaEm: null } });
+      await prisma.contrato.update({ where: { id: "ct1" }, data: { artNumero: "ART-999" } });
+    }
+  });
+
   it("multiempresa: o contrato de outra empresa é 404 (mesmo número); sem permissão de ver: /sem-permissao", async () => {
     logar(permissoesTotais());
     expect(await erroDe(() => abrir("ct2"))).toBe("404");

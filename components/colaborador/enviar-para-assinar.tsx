@@ -12,7 +12,7 @@ import type { EmitidoDaTela } from "@/components/colaborador/gerar-documento";
 import { formatarData } from "@/lib/utils";
 
 /** Enviar para assinar: cria o link do documento (ou mostra o que ainda vale), com copiar e WhatsApp. O app do colaborador passa a mostrar o documento. */
-export function EnviarParaAssinar({ emitido, onFechar, onEnviado }: { emitido: EmitidoDaTela; onFechar: () => void; onEnviado: (e: EmitidoDaTela) => void }) {
+export function EnviarParaAssinar({ emitido, onFechar, onEnviado }: { emitido: Pick<EmitidoDaTela, "id" | "titulo">; onFechar: () => void; onEnviado: (e: EmitidoDaTela) => void }) {
   const [envio, setEnvio] = useState<{ link: string; whatsapp: string | null; documento: EmitidoDaTela } | null>(null);
   const [erro, setErro] = useState("");
 

@@ -73,6 +73,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   colaboradores: "Colaboradores",
   admissoes: "Admissões",
   "documentacao-equipe": "Documentação da equipe",
+  "documentos-em-lote": "Documentos em lote",
   equipes: "Equipes",
   "app-colaborador": "App do colaborador",
   metricas: "Métricas do app",
@@ -376,6 +377,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.aceitesRessalva, alertas?.aceiteRessalvaOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("ressalva"))} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}
       {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.aceitesConfirmados, alertas?.aceiteConfirmadoOsId, (id) => `/ordens/${id}`, urlDoAvisoOs("confirmado"))} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
       {podeVer("admissao", "gerenciar") && (alertas?.admissoesAssinadas ?? 0) > 0 && <AlertaItem href="/admissoes?situacao=ASSINADO" icone={UserPlus} cor="text-ok" label="Admissões assinadas" valor={alertas?.admissoesAssinadas ?? 0} {...toque("admissoesAssinadas")} />}
+      {podeVer("admissao", "gerenciar") && (alertas?.fimExperiencia ?? 0) > 0 && <AlertaItem href="/admissoes#experiencia" icone={Clock} cor="text-atencao" label="Experiência terminando" valor={alertas?.fimExperiencia ?? 0} {...toque("fimExperiencia")} />}
       {/* NFS-e: só aparece quando há o que ver (resultado não visto ou nota parada) */}
       {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e com falha" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
       {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e em transmissão" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}

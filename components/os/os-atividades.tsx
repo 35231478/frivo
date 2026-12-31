@@ -1,5 +1,6 @@
 "use client";
 
+import { useEquipesDoContrato } from "@/components/os/equipe-do-contrato";
 import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
@@ -125,7 +126,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const [mostraForm, setMostraForm] = useState(false);
   useEffect(() => { if (abrirNova && !semNova) setMostraForm(true); }, [abrirNova, semNova]);
   const [filtro, setFiltro] = useState("");
-  const [tiposOs, setTiposOs] = useState<any[]>([]);
+  // Os tipos que as atividades já trazem; a lista toda chega quando uma das janelas abre (o nome escolhido não espera por ela)
+  const [tiposOs, setTiposOs] = useState<any[]>(() => [...new Map(iniciais.filter((a: any) => a.tipoOs).map((a: any) => [a.tipoOs.id, { ativo: true, ...a.tipoOs }])).values()]);
   const [salvando, setSalvando] = useState(false);
   const [erroStatus, setErroStatus] = useState("");
   /** A atividade que não concluiu por falta de resposta: o aviso leva à tela em que se responde */
@@ -137,7 +139,6 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const [concluindoRetorno, setConcluindoRetorno] = useState(false);
   const [form, setForm] = useState({ titulo: "", tipoOsId: tipoOsPadrao, dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
   // Quem executa (equipe e/ou colaboradores; responsável = tecnicoId) + veículo da atividade
-  const opcoesExecucao = useOpcoesExecucao();
   const [tecnicosNova, setTecnicosNova] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [tecnicosEdicao, setTecnicosEdicao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
@@ -156,7 +157,12 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const podeStatus = podeEditar || pode("ordens", "concluir");
   // Editar / excluir atividade
   const [editando, setEditando] = useState<any | null>(null);
+  // Colaboradores, equipes, veículos e tipos de OS são das duas janelas: a OS aberta para consulta não os baixa
+  const [usouJanela, setUsouJanela] = useState(false);
+  if ((mostraForm || editando) && !usouJanela) setUsouJanela(true);
+  const opcoesExecucao = useOpcoesExecucao(usouJanela);
   const [formEdicao, setFormEdicao] = useState({ titulo: "", tipoOsId: "", dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
+  const doContrato = useEquipesDoContrato(editando || mostraForm ? osId : null, "osId");
   useExecutorUnico(!!editando, opcoesExecucao, formEdicao.tipoOsId, tecnicosEdicao, setTecnicosEdicao);
   useExecutorUnico(mostraForm, opcoesExecucao, form.tipoOsId, tecnicosNova, setTecnicosNova);
   const [excluindo, setExcluindo] = useState<any | null>(null);
@@ -220,8 +226,9 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   }
 
   useEffect(() => {
+    if (!usouJanela) return;
     fetch("/api/tipos-os").then((r) => r.json()).then(setTiposOs).catch(() => {});
-  }, []);
+  }, [usouJanela]);
 
   // Parte 6: "Arquivar atividades" do Mais opções arquiva várias de uma vez; a lista acompanha sem recarregar
   useEffect(() => {
@@ -353,7 +360,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         />
       </FormField>
       <FormField label="Quem executa" required>
-        <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
+        <SeletorExecucao opcoes={opcoesExecucao} doContrato={doContrato} tipoOsId={form.tipoOsId} valor={tecnicosNova} onChange={(v) => { setTecnicosNova(v); if (temExecutor(v)) setErroForm((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
       </FormField>
       <FormGrid>
         <FormField label="Data/hora do agendamento">
@@ -608,7 +615,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             </p>
           )}
           <FormField label="Quem executa" required>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={formEdicao.tipoOsId} conhecidos={conhecidosDaAtividade(editando)} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
+            <SeletorExecucao opcoes={opcoesExecucao} doContrato={doContrato} tipoOsId={formEdicao.tipoOsId} conhecidos={conhecidosDaAtividade(editando)} valor={tecnicosEdicao} onChange={(v) => { setTecnicosEdicao(v); if (temExecutor(v)) setErroModal((e) => (ehMsgSemExecutor(e) ? "" : e)); }} erro={faltaExecutor} />
           </FormField>
           <FormGrid>
             <FormField label="Data/hora do agendamento">

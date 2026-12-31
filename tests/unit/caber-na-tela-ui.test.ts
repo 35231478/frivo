@@ -58,7 +58,7 @@ describe("a lista que abre cabe na tela", () => {
   });
   it("no iPad, o toque no vazio chega à página (e fecha o que está aberto); com mouse, o cursor não muda", () => {
     const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s+:root:has\(\[data-escritorio\]\) body \{ cursor: pointer;/);
+    expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s+:where\(\[data-escritorio\], \[data-escritorio\] ~ \*\) \{ cursor: pointer;/);
   });
   it("as listas comuns usam a mesma conta", () => {
     for (const f of ["components/listagem/mais-filtros.tsx", "components/ui/busca-select.tsx", "components/ui/select-cadastro-rapido.tsx", "components/cadastros/campo-cadastro.tsx", "components/ui/combobox-codigo.tsx", "components/financeiro/seletor-contas.tsx"])
