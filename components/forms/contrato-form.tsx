@@ -579,7 +579,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   }
   function digitado(): ContratoDigitado {
     const v = getValues(), texto = (x: unknown) => (typeof x === "string" ? x : "");
-    const inicio = toDateInput(v.dataInicio), dia = Number(v.diaFaturamento) || null;
+    const inicio = texto(v.dataInicio), dia = Number(v.diaFaturamento) || null;
     const locais = (v.unidadeIds ?? []) as string[];
     return {
       nome: texto(v.nome), descricao: texto(v.descricaoServicos), observacao: texto(v.observacoes), unidadeId: locais.length === 1 ? locais[0] : null,
