@@ -15,6 +15,7 @@ import { CampoBusca, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import { LOCAIS_SEM_BUSCA } from "@/components/portal/seletor-de-local";
 import { combinaPessoa, contemTexto, mensagemDoConvite } from "@/lib/portal/pessoas";
+import { MSG_LIMITE_NO_PORTAL } from "@/lib/portal/limite-acessos";
 
 type Situacao = "ATIVO" | "CONVITE" | "INATIVO" | "BLOQUEADO";
 export interface PessoaTela {
@@ -116,7 +117,7 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
       </div>
       {cheio && !convidando && (
         <p className="text-sm text-ink-muted" data-pessoas-cheio>
-          Todos os acessos estão em uso. Inative alguém ou peça à empresa para aumentar o limite.
+          {MSG_LIMITE_NO_PORTAL}
         </p>
       )}
 

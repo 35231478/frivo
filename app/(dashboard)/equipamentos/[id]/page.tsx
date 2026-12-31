@@ -1,4 +1,5 @@
 import { ehAvisoDeEtiqueta } from "@/lib/equipamento/etiqueta-ilegivel";
+import { ehAvisoDeQrInativo, textoQrInativo } from "@/lib/equipamento/etiqueta-inativo";
 import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import type { Metadata } from "next";
 import { filtroOrdens } from "@/lib/escopo/proprios";
@@ -113,7 +114,7 @@ export default async function EquipamentoPerfilPage({
   // A32: a Visão geral, com os mesmos dados da ficha do app (os valores só com Financeiro › Visualizar)
   const visaoGeral = await visaoGeralDoEquipamento(empresaId, id, { permissoes: session.user.permissoes, role: session.user.role });
   // A24/A30: os dados deste cadastro alterados em campo, ainda a conferir (o aviso leva a Conferir cadastro)
-  const aConferir = await prisma.equipamentoAlteracaoCampo.findMany({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" }, select: { origem: true } });
+  const aConferir = await prisma.equipamentoAlteracaoCampo.findMany({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" }, select: { origem: true, valorDepois: true } });
   const alteracoesPendentes = aConferir.length;
   // Trocar por outro: as duas fichas apontam uma para a outra
   const trocas = await trocasDoEquipamento(empresaId, id);
@@ -131,6 +132,7 @@ export default async function EquipamentoPerfilPage({
       ligacoes={ligacoes}
       trocas={trocas}
       alteracoesPendentes={alteracoesPendentes}
+      avisoQrInativo={alteracoesPendentes > 0 && aConferir.every(ehAvisoDeQrInativo) ? textoQrInativo(aConferir[0].valorDepois) : null}
       soEtiquetaIlegivel={alteracoesPendentes > 0 && aConferir.every(ehAvisoDeEtiqueta)}
       indicadores={indicadores}
       equipamento={equipamento as any}

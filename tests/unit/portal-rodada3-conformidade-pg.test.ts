@@ -177,10 +177,9 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
 
     const Inicio = (await import("@/app/(portal)/portal/(protegido)/dashboard/page")).default;
     const inicio = renderToStaticMarkup(await Inicio({}));
-    // Painel (#607): o PMOC numa linha, com as mesmas palavras ("em dia", 1 de 4), e o resumo não se repete no bloco Equipamentos
-    expect(inicio).toMatch(/data-inicio-pmoc[\s\S]*1 de 4 equipamentos em dia[\s\S]*Próxima preventiva 12\/12/);
+    // Nos Avisos, o PMOC fora do dia numa linha, com as mesmas palavras ("em dia", 1 de 4); a lista fica em Equipamentos
+    expect(inicio).toMatch(/data-inicio-avisos[\s\S]*data-item-aguardando="pmoc"[\s\S]*1 de 4 equipamentos em dia[\s\S]*Próxima preventiva 12\/12/);
     expect(inicio).not.toContain("data-resumo-pmoc");
-    expect(inicio).toContain("Preventiva de novembro, reagendada para 12/12");
     expect(inicio).not.toMatch(/Atrasad/);
   });
 

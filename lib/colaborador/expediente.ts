@@ -74,6 +74,8 @@ export function situacaoDoExpediente(p: QuemTrabalha, comercial: Jornada, quando
 
 export interface VisitaEmServico {
   iniciadaEm: Date | null; concluidaEm: Date | null; pausada: boolean;
+  /** OS reaberta: a retomada. Até ela ninguém estava em serviço */
+  retomadaEm?: Date | null;
   /** O último "A caminho" ou "Cheguei" */
   ultimoToqueEm: Date | null;
 }
@@ -84,7 +86,7 @@ export function emServico(visitas: readonly VisitaEmServico[], quando: Date): bo
   const dentroDe = (d: Date | null, limite: number) => !!d && d.getTime() <= t && t - d.getTime() <= limite;
   return visitas.some((v) => {
     if (v.concluidaEm && v.concluidaEm.getTime() <= t) return false;
-    if (v.iniciadaEm && v.iniciadaEm.getTime() <= t) return !v.pausada && dentroDe(v.iniciadaEm, LIMITE_EM_SERVICO_MS);
+    if (v.iniciadaEm && v.iniciadaEm.getTime() <= t) return !v.pausada && dentroDe(v.retomadaEm ?? v.iniciadaEm, LIMITE_EM_SERVICO_MS);
     return dentroDe(v.ultimoToqueEm, LIMITE_DESLOCAMENTO_MS);
   });
 }

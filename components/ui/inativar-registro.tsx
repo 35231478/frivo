@@ -13,6 +13,8 @@ import type { Acao } from "@/lib/permissoes";
 import { entidadeENome, textoInativar as textoPadraoInativar, textoReativar as textoPadraoReativar } from "@/lib/cadastros/regras-arquivar";
 import { AVISO_SEM_USO, soAvisoSemUso } from "@/lib/cadastros/impacto-textos";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { inativarJunto, PreviaConjunto } from "@/components/clientes/inativar-conjunto";
+import type { PreviaDoConjunto } from "@/lib/clientes/inativar-conjunto";
 import { ContratosAntesDeInativar } from "@/components/equipes/passar-contratos";
 
 /**
@@ -80,7 +82,7 @@ export function InativarRegistro({
   const [erro, setErro] = useState("");
   const [falhaVinculos, setFalhaVinculos] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
-  const [impacto, setImpacto] = useState<{ bloqueio: string | null; avisos: string[]; usuarioVinculado?: { id: string; nome: string; email: string } | null; contratosDaEquipe?: string[] } | null>(null);
+  const [impacto, setImpacto] = useState<{ bloqueio: string | null; avisos: string[]; usuarioVinculado?: { id: string; nome: string; email: string } | null; contratosDaEquipe?: string[]; conjunto?: PreviaDoConjunto | null } | null>(null);
   // Colaborador que também é usuário: inativar o login junto (mesma regra de Configurações › Usuários)
   const [inativarUsuario, setInativarUsuario] = useState(false);
   const [checando, setChecando] = useState(false);
@@ -112,6 +114,14 @@ export function InativarRegistro({
   async function confirmar() {
     setCarregando(true); setErro("");
     try {
+      // O local com equipamentos: sai junto o que a prévia mostrou, com Desfazer no aviso
+      if (junto) {
+        const e = await inativarJunto(url, junto, () => { if (aoConcluir) aoConcluir(true, {}); else router.refresh(); });
+        if (e) { setErro(e); return; }
+        fechar();
+        if (aoConcluir) aoConcluir(false, {}); else router.refresh();
+        return;
+      }
       const res = ativo
         ? await fetch(url, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...corpoInativar, motivo, ...(inativarUsuario && { inativarUsuario: true }) }) })
         : await fetch(url, { method: reativarCom.metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(reativarCom.corpo) });
@@ -127,7 +137,9 @@ export function InativarRegistro({
 
   function fechar() { setAberto(false); onFechar?.(); }
 
-  const bloqueado = !!impacto?.bloqueio;
+  const conjunto = ativo ? impacto?.conjunto : null;
+  const junto = conjunto && !conjunto.motivos.length ? conjunto : null;
+  const bloqueado = !!impacto?.bloqueio && !junto;
 
   // O texto padrão é o mesmo de todo lugar que inativa (lib/cadastros/regras-arquivar)
   const padrao = (ativo ? textoPadraoInativar : textoPadraoReativar)(entidade, nome, feminino ? "f" : "m");
@@ -167,7 +179,8 @@ export function InativarRegistro({
 
           {checando && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Verificando vínculos…</p>}
 
-          {impacto?.bloqueio && (
+          {conjunto && <PreviaConjunto conjunto={conjunto} />}
+          {impacto?.bloqueio && !conjunto && (
             <div data-bloqueio className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> <span>{impacto.bloqueio}</span>
             </div>
@@ -210,7 +223,7 @@ export function InativarRegistro({
               )}
             >
               {carregando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icone className="w-4 h-4" />}
-              {ativo ? `Sim, ${rotuloInativar.toLowerCase()}` : rotuloReativar}
+              {junto ? "Inativar tudo" : ativo ? `Sim, ${rotuloInativar.toLowerCase()}` : rotuloReativar}
             </button>
           </div>
         </div>

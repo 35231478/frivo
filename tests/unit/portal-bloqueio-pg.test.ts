@@ -175,7 +175,7 @@ describe.skipIf(!URL_PG)("bloqueio do acesso ao portal pela empresa (PostgreSQL 
     expect(lista.pessoas.find((p: { id: string }) => p.id === "ctEdu").situacao).toBe("BLOQUEADO");
     expect(lista.outros.map((o: { id: string }) => o.id)).not.toContain("ctEdu");
     const cheio = await resp(await POST(json("POST", { nome: "Hugo", email: "hugo@x.test", locais: ["u3"] })));
-    expect(cheio).toMatchObject({ status: 409, json: { erro: "Limite de 2 acessos atingido. Revogue um acesso ou aumente o limite nesta aba." } });
+    expect(cheio).toMatchObject({ status: 409, json: { erro: "Todos os acessos estão em uso. Inative alguém ou peça à empresa para aumentar o limite." } });
   });
 
   it("com o limite cheio, desbloquear é recusado com mensagem clara; com vaga, passa", async () => {

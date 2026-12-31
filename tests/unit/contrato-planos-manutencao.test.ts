@@ -109,7 +109,7 @@ describe("a aba Planos de manutenção", () => {
     const aba = (x: object) => renderToStaticMarkup(createElement(PlanosManutencaoDoContrato, { planos, novoHref: null, locaisIds: ["u6", "u13"], ...x }));
     const html = aba({});
     expect(html).toContain('data-planos-fora-do-contrato="1"');
-    expect(html).toContain("1 plano é de um local que saiu do contrato e continua gerando OS.");
+    expect(html).toContain("1 local com plano fora do contrato.");
     expect(html.match(/data-local-fora/g)).toHaveLength(1);
     // sai do outro aviso: renovar o plano do local que saiu não é o caminho
     expect(aba({ contratoFim: "2999-12-31" })).toContain('data-planos-terminam-antes="1"');

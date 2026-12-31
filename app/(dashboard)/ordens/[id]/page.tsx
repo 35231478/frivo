@@ -14,6 +14,7 @@ import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { fotosDosUsuarios } from "@/lib/usuario/foto-server";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
+import { retomadaDaReabertura } from "@/lib/pausas/regras";
 import type { Prisma } from "@prisma/client";
 import { lerPorPartes } from "@/lib/ler-por-partes";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
@@ -279,7 +280,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   for (const h of os.historico) if (h.usuario) Object.assign(h.usuario, { avatar: fotosUsuarios.get(h.usuario.id) ?? null });
   // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)
   const aoVivoDesde = (cfg?.osAndamentoAoVivo ?? true)
-    ? inicioAoVivo(os.atividades.map((a) => ({ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, concluidaEm: a.concluidaEm, pausada: a.pausas.some((p) => !p.fim) })))
+    ? inicioAoVivo(os.atividades.map((a) => ({ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, concluidaEm: a.concluidaEm, pausada: a.pausas.some((p) => !p.fim), retomadaEm: retomadaDaReabertura(a.iniciadaEm, a.pausas) })))
     : null;
 
   // Custo na OS: sem permissão de ver custo (lib/estoque/custo-acesso), o custo dos materiais NÃO vai ao navegador

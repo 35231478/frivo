@@ -11,12 +11,15 @@ import { lidosDoUsuario } from "@/lib/alertas/lidos-server";
 import { chaveHojeBR } from "@/lib/fuso";
 import { SO_NO_SINO, rotuloDoAlerta } from "@/lib/alertas/dispensados";
 import { dispensadosDoUsuario } from "@/lib/alertas/dispensados-server";
+import { ListaLocaisFora } from "@/components/contratos/locais-fora";
+import { locaisFora } from "@/lib/contratos/locais-fora-server";
 import { DispensarAlerta } from "@/components/alertas/dispensar-alerta";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { Card, CardTitulo } from "@/components/ui/card";
 import { Dica } from "@/components/ui/dica";
 import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia";
 import { cn } from "@/lib/utils";
+import { DICA_LOCAIS_FORA } from "@/lib/contratos/locais";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import type { Permissoes } from "@/lib/permissoes";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
@@ -43,6 +46,8 @@ export default async function PendenciasPage() {
   ]);
   // O mesmo total do sino e da aba Pendências (lib/alertas/resumo): sem os dispensados e sem o lido hoje
   const { areas, outros, total, lidosHoje } = resumoPendencias(contagem, escopo, guardados, avisosLidos(contagem, lidos, hoje));
+  // Locais com plano fora do contrato: a lista e o Incluir os locais ficam aqui, sem abrir contrato por contrato
+  const comLocalFora = areas.some((a) => a.itens.some((i) => i.id === "locaisForaDoContrato")) ? await locaisFora(u.empresaId) : [];
   // Só o que a pessoa ainda pode ver volta pela lista de dispensados
   const dispensados = guardados.filter((id) => id in SO_NO_SINO || escopo[escopoDoItem(id as IdPendencia)]);
   // Junção de 16/12: a aba Pendências técnicas só para quem entra em /ocorrencias (trata algum tipo, painel ligado)
@@ -70,6 +75,19 @@ export default async function PendenciasPage() {
               <ul className="divide-y divide-surface-border">
                 {a.itens.map((i) => {
                   const Icone = ICONE_PENDENCIA[i.icone];
+                  if (i.id === "locaisForaDoContrato") return (
+                    <li key={i.id} id="locais-fora" className="scroll-mt-24 pb-4" data-pendencia={i.id}>
+                      <div className="flex items-center pr-2">
+                        <div className="flex flex-1 min-w-0 items-center gap-3 pl-5 pr-2 py-3.5 min-h-[52px]">
+                          <Icone className={cn("w-5 h-5 shrink-0", COR_TOM[i.tom])} aria-hidden />
+                          <span className="flex flex-1 min-w-0 items-center gap-1.5 text-sm font-medium text-ink">{i.rotulo} <Dica rotulo="Local fora do contrato" texto={DICA_LOCAIS_FORA} /></span>
+                          <span className="font-display text-lg font-semibold tabular-nums text-ink">{i.valor}</span>
+                        </div>
+                        <DispensarAlerta id={i.id} rotulo={i.rotulo} />
+                      </div>
+                      <div className="pl-5 pr-5 sm:pl-[3.25rem]"><ListaLocaisFora contratos={comLocalFora} comCliente /></div>
+                    </li>
+                  );
                   return (
                     <li key={i.id} className="flex items-center pr-2">
                       <Link href={i.href} data-pendencia={i.id} data-lido={i.lido || undefined} title={i.lido ? "Lido hoje no sino, fora do total" : undefined}

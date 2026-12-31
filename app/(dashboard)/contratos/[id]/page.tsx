@@ -184,11 +184,12 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       podeEditar={podeEditar} proximaParcela={proximaParcela} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} artDigitada={digitada} artAnterior={anterior} artsSugeridas={sugeridas} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} vencimentos={vencimentos?.get(contrato.id) ?? null} execucao={execucao} empenhos={empenhos} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
-      planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
+      planos={planos ? <PlanosManutencaoDoContrato {...planos} incluirEm={contrato.id} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null} acaoInicial={acaoDaFicha(acao)}
       diasAviso={diasAviso} renovacao={renovacao} reajusteDesfazivel={desfazivel} acrescimos={acrescimos}
       os={os} orgao={orgao}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
+      locaisFora={planos?.locaisFora ?? []}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),
         { status: contrato.status, dataFim: contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, locais: planos.locaisIds }, chaveDiaCivil(hojeDiaCivil())) : null}
       aditivos={aditivos}

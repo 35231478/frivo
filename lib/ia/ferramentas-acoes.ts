@@ -26,6 +26,8 @@ import type { PropostaIA } from "@/lib/ia/proposta";
 import { escopoOs, filtroNumero, nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { DESCRICAO_PREPARAR_OS, entradaOs, SCHEMA_PREPARAR_OS } from "@/lib/ia/abrir-os-entrada";
+import { DESCRICAO_FECHAR, entradaFechar, SCHEMA_FECHAR } from "@/lib/ia/fechar-os-entrada";
+import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { dividirEmParcelas, MAX_PARCELAS, motivoPlanoInvalido } from "@/lib/financeiro/parcelas";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
@@ -257,6 +259,14 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
     schema: SCHEMA_PREPARAR_OS,
     exige: [["ordens", "criar"]],
     executar: async (i, ctx) => (await nivelBloqueia(ctx, "criar_os")) ?? (await import("@/lib/ia/abrir-os-server")).prepararOs(i, ctx), // import tardio: os dois arquivos se usam
+  },
+  {
+    nome: "preparar_fechamento_os",
+    descricao: DESCRICAO_FECHAR,
+    entrada: entradaFechar,
+    schema: SCHEMA_FECHAR,
+    exige: REQUISITOS_ACAO.fechar_os.exige, exigeUma: REQUISITOS_ACAO.fechar_os.exigeUma, mostraValores: true,
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "fechar_os")) ?? (await import("@/lib/ia/fechar-os-server")).prepararFechamento(i, ctx), // import tardio: os dois arquivos se usam
   },
   {
     nome: "preparar_agendamento",

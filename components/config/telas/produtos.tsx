@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Boxes, DollarSign, Eye, History, PackagePlus, Tag } from "lucide-react";
+import { useBibliotecaClimatizacao } from "@/components/climatizacao/biblioteca";
 import { CadastroPadrao, GrupoDuasColunas } from "@/components/cadastros/cadastro-padrao";
 import { CategoriaDoProduto } from "@/components/estoque/categoria-produto";
 import { abrirEtiquetas, HistoricoReajustes, ReajustePrecoDoLote } from "@/components/produtos/acoes-produtos";
@@ -51,6 +52,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
   const [reajustesAbertos, setReajustesAbertos] = useState(false);
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao((v) => v + 1);
+  const biblioteca = useBibliotecaClimatizacao("produtos", recarregar);
   const veSaldo = temEstoque && pode("estoque", "visualizar");
   return (
     <div data-tela-cadastro-lista>
@@ -63,7 +65,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
           { id: "reajustes", rotulo: "Reajustes de preço", icone: History, onClick: () => setReajustesAbertos(true), dados: { "data-abrir-reajustes": "" } },
         ] : undefined}
         filtroFixo={soKits ? SO_KITS : undefined}
-        grupos={GRUPOS} outrosNovos={NOVO_KIT} esconder={esconder} recarregarQuando={versao}
+        grupos={GRUPOS} outrosNovos={NOVO_KIT} opcoesDoNovo={soKits ? undefined : () => [biblioteca.noNovo]} acaoNoVazio={biblioteca.noVazio} esconder={esconder} recarregarQuando={versao}
         valoresDoNovo={(p) => (p.kit ? valoresDoKit(p.kit as KitGravado) : { formato: "SIMPLES" })}
         celula={(col, p) => {
           if (col === "codigo") return <span className={cn(PLANILHA.codigo, "text-ink-muted")} data-codigo>{codigoDoProduto(p as { sku?: string | null; codigo?: number | null }) ?? "—"}</span>;
@@ -102,6 +104,7 @@ export function TelaProdutos({ soKits = false }: { soKits?: boolean }) {
           ...(pode("configuracoes", "gerenciar") ? [{ id: "atualizar-preco", rotulo: "Atualizar preço de venda", icone: DollarSign, aoEscolher: (ids: string[], limpar: () => void) => setReajuste({ ids, limpar }) }] : []),
         ]}
       />
+      {!soKits && biblioteca.gaveta}
       <HistoricoReajustes aberto={reajustesAbertos} onFechar={() => setReajustesAbertos(false)} recarregar={recarregar} />
       {kit && <SituacaoKit produto={kit} onFechar={() => setKit(null)} />}
       {reajuste && <ReajustePrecoDoLote ids={reajuste.ids} limpar={reajuste.limpar} onFechar={() => setReajuste(null)} recarregar={recarregar} />}

@@ -6,9 +6,10 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, Check, ClipboardCheck, Loader2, Paperclip, Undo2, X } from "lucide-react";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { LIMITE_ENVIO_JSON, prepararDataUrl } from "@/lib/anexos-enviar";
-import { horaBR } from "@/lib/fuso";
+import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import { mudancaDaLinha, SEM_DESFAZER } from "@/lib/ia/desfazer";
 import type { EdicaoOs, FormularioOs } from "@/lib/ia/abrir-os";
+import { montarEdicao, type FormularioFechar } from "@/lib/ia/fechar-os";
 import { abrirValido, feitoValido, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
 
 /**
@@ -25,6 +26,11 @@ const FormularioAbrirOs = dynamic(() => import("@/components/ia/formulario-abrir
   ssr: false, loading: () => <Loader2 className="my-4 h-5 w-5 animate-spin text-ink-subtle" aria-label="Carregando" />,
 });
 
+const FormularioFecharOs = dynamic(() => import("@/components/ia/formulario-fechar-os").then((m) => m.FormularioFecharOs), {
+  ssr: false, loading: () => <Loader2 className="my-4 h-5 w-5 animate-spin text-ink-subtle" aria-label="Carregando" />,
+});
+const PassosFeitos = dynamic(() => import("@/components/ia/formulario-fechar-os").then((m) => m.PassosFeitos), { ssr: false });
+
 export type DesfechoProposta =
   | { situacao: "feita"; feito: FeitoIA }
   | { situacao: "cancelada" }
@@ -35,7 +41,7 @@ export type PropostaNaConversa = PropostaIA & { desfecho?: DesfechoProposta };
 /** Sem resposta do servidor neste tempo, o cartão volta a aceitar o clique (gravar duas vezes o servidor não deixa) */
 const ESPERA_MS = 20_000;
 /** O banco, a prefeitura e o pacote do contador respondem mais devagar que uma gravação comum */
-const ESPERA_LONGA: Partial<Record<PropostaIA["tipo"], number>> = { gerar_boleto: 60_000, enviar_boleto: 60_000, emitir_nota: 60_000, enviar_contador: 280_000 };
+const ESPERA_LONGA: Partial<Record<PropostaIA["tipo"], number>> = { gerar_boleto: 60_000, enviar_boleto: 60_000, emitir_nota: 60_000, enviar_contador: 280_000, fechar_os: 280_000 };
 
 /** O arquivo que cada cartão pede (lib/ia/proposta: `arquivo`) */
 const ARQUIVO = {
@@ -169,8 +175,8 @@ function DesfazerDoCartao({ feito, aoDesfazer }: { feito: FeitoIA; aoDesfazer: (
 export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
   proposta: PropostaNaConversa;
   aoMudar: (d: DesfechoProposta) => void;
-  /** Nova OS: o que a pessoa editou no cartão, para a conversa guardar */
-  aoEditar?: (f: FormularioOs) => void;
+  /** Nova OS e Concluir OS: o que a pessoa editou no cartão, para a conversa guardar */
+  aoEditar?: (x: { formulario: FormularioOs } | { fechamento: FormularioFechar }) => void;
   aoAbrir?: () => void;
 }) {
   const conectado = useConectado();
@@ -183,12 +189,16 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
   const d = proposta.desfecho;
   // Nova OS: os campos do cartão, editáveis até o Confirmar
   const [formulario, setFormulario] = useState(proposta.formulario);
+  // Fechar a OS: os passos e o que a pessoa marcou
+  const [fechamento, setFechamento] = useState(proposta.fechamento);
   const [pronto, setPronto] = useState(false);
   const montar = useRef<(() => EdicaoOs | null) | null>(null);
   const editavel = !d && !!formulario;
-  const espera = editavel && !pronto;
+  const passos = !d ? fechamento : undefined;
+  const espera = (editavel && !pronto) || (!!passos && !passos.passos.some((p) => p.marcado));
+  const faltou = d?.situacao === "feita" && d.feito.passos?.some((p) => p.situacao === "faltou");
   const linhas = (d?.situacao === "feita" && d.feito.linhas) || proposta.linhas;
-  const avisos = editavel ? formulario.avisos.map((a) => a.texto) : d?.situacao === "feita" && d.feito.linhas ? [] : proposta.avisos;
+  const avisos = editavel ? formulario.avisos.map((a) => a.texto) : d?.situacao === "feita" && (d.feito.linhas || d.feito.passos) ? [] : proposta.avisos;
 
   async function anexar(e: ChangeEvent<HTMLInputElement>) {
     const arq = e.target.files?.[0];
@@ -202,9 +212,10 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
   async function confirmar() {
     if (gravando || !conectado || faltaFoto || espera) return;
     const edicao = editavel ? montar.current?.() : undefined;
-    if (edicao === null) { setErro("Confira os campos marcados."); return; }
+    const escolhas = passos ? montarEdicao(passos, chaveHojeBR()) : undefined;
+    if (edicao === null || escolhas === null) { setErro(passos ? "Complete ou desmarque o passo com aviso." : "Confira os campos marcados."); return; }
     setGravando(true); setErro(null);
-    const r = await mandarSelo({ token: proposta.token, ...(edicao && { edicao }), ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
+    const r = await mandarSelo({ token: proposta.token, ...(edicao && { edicao }), ...(escolhas && { fechamento: escolhas }), ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
     setGravando(false);
     if ("feito" in r) aoMudar({ situacao: "feita", feito: r.feito });
     else if (r.fecha) aoMudar({ situacao: "encerrada", motivo: r.erro, ...(r.href && { href: r.href }) });
@@ -218,7 +229,11 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
       </p>
       {editavel ? (
         <FormularioAbrirOs valor={formulario} montar={montar} aoFicarPronto={() => setPronto(true)} travado={gravando}
-          onChange={(f) => { setFormulario(f); setErro(null); aoEditar?.(f); }} />
+          onChange={(f) => { setFormulario(f); setErro(null); aoEditar?.({ formulario: f }); }} />
+      ) : passos ? (
+        <FormularioFecharOs valor={passos} travado={gravando} aoAbrir={aoAbrir} onChange={(f) => { setFechamento(f); setErro(null); aoEditar?.({ fechamento: f }); }} />
+      ) : d?.situacao === "feita" && d.feito.passos ? (
+        <PassosFeitos passos={d.feito.passos} aoAbrir={aoAbrir} />
       ) : (
         <ul className="mt-1.5 space-y-0.5 pl-[1.375rem] text-ink">
           {linhas.map((l) => <LinhaDoCartao key={l} linha={l} />)}
@@ -239,8 +254,8 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
 
       {d?.situacao === "feita" ? (
         <>
-        <div className="mt-3 flex items-start gap-1.5 text-ok-texto" data-proposta-feita>
-          <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <div className={`mt-3 flex items-start gap-1.5 ${faltou ? "text-atencao-texto" : "text-ok-texto"}`} data-proposta-feita>
+          {faltou ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
           <p className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
             <span data-feito-texto>{d.feito.texto}</span>
             {d.feito.href && <Link href={d.feito.href} onClick={aoAbrir} className="text-acento hover:underline" data-abrir-feito>Abrir</Link>}

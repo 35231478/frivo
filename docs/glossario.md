@@ -38,6 +38,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Desconto da venda | Desconto geral, Desconto total (como nome do campo) | O desconto da venda inteira. Com desconto do pavimento, vale sobre o que sobra. |
 | Limite de desconto | Teto de desconto, Alçada | O percentual máximo que o perfil de acesso dá no orçamento sem aprovação. Conta o desconto digitado e o preço abaixo da tabela. Decisão do Edione em 24/12/2026. |
 | Aprovar desconto, Recusar desconto | Liberar desconto, Autorizar desconto | A decisão sobre o orçamento acima do limite. Até lá, ele fica "Desconto a aprovar". |
+| Biblioteca de climatização | Catálogo pronto, Modelos de serviço | Os serviços, produtos e formulários prontos que a empresa marca e importa. O que entra é da empresa: mudar a biblioteca não muda o cadastro. |
+| Tempo previsto (do serviço) | Duração estimada, Tempo médio | As horas no local para uma unidade do serviço. Com as Pessoas na equipe, dá as horas de trabalho. |
 | Dia não útil | Fim de semana (na regra do cronograma do PMOC) | Sábado, domingo, feriado nacional e feriado de Configurações › Feriados. A visita do PMOC adianta, posterga ou mantém a data. |
 | Veículo da equipe | Carro da equipe | O veículo vinculado no cadastro da equipe. Entra nas OS dela; com mais de um, o primeiro em uso pela ordem da placa. Na troca de técnico, acompanha; o escolhido à mão fica. |
 | Veículo padrão | Carro do colaborador | O veículo do dia no cadastro do colaborador. Entra nas OS em que ele responde sem equipe. Não é o responsável do cadastro do veículo. |

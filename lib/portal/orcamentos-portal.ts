@@ -1,5 +1,5 @@
 /**
- * PC2-14: a aba Orçamentos do portal, com o histórico. Antes o orçamento só aparecia em "Precisa de você" enquanto
+ * PC2-14: a aba Orçamentos do portal, com o histórico. Antes o orçamento só aparecia no Início enquanto
  * estava enviado: aprovado ou recusado, sumia do portal. Agora fica numa lista, em três grupos:
  *  - Enviados: os que esperam resposta (com "Para responder") e os que venceram sem resposta ("Vencido");
  *  - Aprovados: os aprovados (e os que viraram contrato), com quem aprovou;

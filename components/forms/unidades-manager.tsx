@@ -531,7 +531,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                         <InativarRegistro url={`/api/unidades/${u.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
                           ativo nome={u.nome} entidade="local" variante="botao" comMotivo={false}
                           className="min-h-[44px] text-sm border-transparent bg-transparent"
-                          aoConcluir={() => inativada(u)} />
+                          aoConcluir={(ativo) => (ativo ? reativada(u) : inativada(u))} />
                         <ExcluirLocal local={u} aoExcluir={() => setUnidades((l) => l.filter((x) => x.id !== u.id))} aoInativar={() => inativada(u)} />
                       </>
                     )}

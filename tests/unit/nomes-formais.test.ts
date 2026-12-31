@@ -38,6 +38,7 @@ const ARQUIVOS: Record<string, { n: number; motivo: string }> = {
   "components/os/os-relatorios.tsx": { n: 2, motivo: "leitura do equipamento fora do esperado" },
   "lib/alertas/pendencias.ts": { n: 2, motivo: "cobrança em Obras" },
   "lib/cadastros/vinculos.ts": { n: 2, motivo: "cobrança em Obras" },
+  "lib/climatizacao/biblioteca/servicos.ts": { n: 10, motivo: "leitura do equipamento (temperatura, corrente, pressão) na descrição do serviço" },
   "lib/contratos/materiais-campo.ts": { n: 1, motivo: "texto gravado e comparado pela rotina; a tela usa textoDaPendencia" },
   "lib/email-templates.ts": { n: 3, motivo: "e-mail da cobrança em Obras" },
   "lib/email-variaveis.ts": { n: 2, motivo: "e-mail da cobrança em Obras" },

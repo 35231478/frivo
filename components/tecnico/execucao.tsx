@@ -40,6 +40,7 @@ import { resumoComTextoDoTecnico, semLinhaVencida } from "@/lib/relatorio-os/res
 // Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
+const FolhaEtiquetaInativa = dynamic(() => import("@/components/tecnico/etiqueta-inativo").then((m) => m.FolhaEtiquetaInativa), { ssr: false });
 const LeitorEtiqueta = dynamic(() => import("@/components/tecnico/leitor-etiqueta").then((m) => m.LeitorEtiqueta), { ssr: false });
 /** 23/12, primeiro dia: a câmera, a conferência e os leitores antes de o técnico precisar deles sem sinal (sob-demanda.tsx) */
 export const adiantarDaOs = () => Promise.all([
@@ -56,6 +57,7 @@ import { ModalNaoAtendido, TelaEquipamento } from "@/components/tecnico/equipame
 import { FaixaDesfazer, LinhaArrastavel, useDesvincular } from "@/components/tecnico/desvincular";
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
+import { etiquetaAtual, etiquetaInativaDoQr } from "@/lib/tecnico/etiqueta-inativo";
 import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, primeiroAoChegar, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/tecnico/autoria";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
@@ -172,10 +174,11 @@ export function ordemDaLista<T extends EquipamentoTela>(lista: readonly T[]): T[
 }
 
 /** A OS no app: local, equipamentos (com o que falta), serviço extra e a conclusão (com a trava da Etapa 1). */
-export function VistaOs({ atividadeId, equipamentoId, formularioId, camera, incluir, fim, primeiro, fotos }: {
+export function VistaOs({ atividadeId, equipamentoId, formularioId, camera, incluir, etiqueta, fim, primeiro, fotos }: {
   atividadeId: string; equipamentoId?: string | null; /** O formulário do tipo de OS aberto */ formularioId?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ camera?: boolean;
   /** P-07: o atalho das fotos do "Antes de concluir" — o equipamento abre já na etapa das fotos ("camera" = com a câmera aberta) */ fotos?: boolean | "camera";
   /** QR lido no Meu dia: equipamento da unidade fora desta atividade — pergunta se inclui */ incluir?: string | null;
+  /** 31/12: a etiqueta de cadastro inativo lida no Meu dia: a OS abre com a troca (ou o aviso ao escritório) */ etiqueta?: string | null;
   /** Endereço antigo do último equipamento (…&fim=1): só sai do endereço (app de campo, item 1) */ fim?: boolean;
   /** Acabou de chegar ("Cheguei"): segue para o primeiro equipamento a fazer */ primeiro?: boolean;
 }) {
@@ -215,7 +218,7 @@ export function VistaOs({ atividadeId, equipamentoId, formularioId, camera, incl
   // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada, a OS abre só para leitura (por qualquer
   // caminho: link direto, atalho da câmera, QR, voltar do navegador) e o botão principal é "A caminho"/"Cheguei".
   if (!podeEntrar(tela.atividade.status, tela.avisos, agoraMs(), retrato?.cartao.dia ?? null)) {
-    return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
+    return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} previa etiqueta={etiqueta} depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
   }
   const paraIniciar = faltamParaIniciar(tela);
   const f = formularioId ? tela.formulariosAtividade?.find((q) => q.id === formularioId) : null;
@@ -233,9 +236,9 @@ export function VistaOs({ atividadeId, equipamentoId, formularioId, camera, incl
   // Com o formulário do início por responder, o equipamento espera: a OS mostra o que falta
   const e = equipamentoId && !paraIniciar.length ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
-    qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
+    qr={etiquetaAtual(retrato, tela.etiquetasPassadas, e.equipamento.id)?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
     daUnidade={unidadeNaTela(retrato, fila)} ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} abrirNasFotos={fotos} />;
-  return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} camera={camera} incluir={incluir} fim={fim} />;
+  return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} passou={passou} camera={camera} incluir={incluir} etiqueta={etiqueta} fim={fim} />;
 }
 
 /** T1 (19): a OS ainda carregando (ou fora do aparelho) também tem a barra fina, com o voltar para o Meu dia */
@@ -248,8 +251,8 @@ function Voltar() {
  * rodapé, que muda conforme o momento (lib/tecnico/acao-os). `previa`: aberta antes do "Cheguei" de hoje — dá para
  * ler tudo, mas a execução só libera com o "Cheguei" (o botão principal).
  */
-function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou, previa = false, depoisDeChegar }: {
-  r: RetratoAtividade; x: ExecucaoTela; fila: OperacaoFila[]; aEnviar: number; registrar: (ops: NovaOperacao[]) => Promise<void>; camera?: boolean; incluir?: string | null; fim?: boolean;
+function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, fim, passou, previa = false, depoisDeChegar }: {
+  r: RetratoAtividade; x: ExecucaoTela; fila: OperacaoFila[]; aEnviar: number; registrar: (ops: NovaOperacao[]) => Promise<void>; camera?: boolean; incluir?: string | null; etiqueta?: string | null; fim?: boolean;
   /** Passada para outro técnico: só consulta (o que já foi gravado sobe do mesmo jeito) */ passou: boolean;
   previa?: boolean; /** Veio do QR/link de equipamento antes de chegar: depois do "Cheguei", abre nele */ depoisDeChegar?: { e?: string | null; inc?: string | null };
 }) {
@@ -628,9 +631,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, passou
       {!so && gerais.telas}
 
       {incluir && !so && <IncluirPeloQr r={r} x={x} equipamentoId={incluir} registrar={registrar} feito={feitos.get(incluir) ?? null} />}
+      {etiqueta && <EtiquetaDoMeuDia key={etiqueta} r={r} x={x} valor={etiqueta} registrar={registrar} />}
       {cameraAberta && (
         <CameraRapida atividadeId={atividadeId} marca={{ osNumero: x.os.numero, endereco: c.endereco }} onPronto={fecharCamera}
-          resolverQr={(qr) => equipamentoDoQr(r, qr)?.id ?? null}
+          resolverQr={(qr) => equipamentoDoQr(r, qr, x)?.id ?? null}
           nomeDoEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? r.equipamentosUnidade.find((u) => u.id === id)?.titulo ?? "Equipamento"} />
       )}
       {conferindo && <ConferenciaRapida r={r} x={x} registrar={registrar} onFechar={() => setConferindo(false)} onMaisFotos={() => { void pedirMovimento(); setConferindo(false); setCameraAberta(true); }} />}
@@ -758,6 +762,16 @@ function IncluirPeloQr({ r, x, equipamentoId, registrar, feito }: {
       </div>
     </Modal>
   );
+}
+
+/** 31/12: a etiqueta de um cadastro inativo do local, lida no Meu dia. Depois da troca, abre o equipamento que ficou com ela */
+function EtiquetaDoMeuDia({ r, x, valor, registrar }: { r: RetratoAtividade; x: ExecucaoTela; valor: string; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+  const a = x.atividade.id;
+  const [i] = useState(() => etiquetaInativaDoQr(r, x.etiquetasPassadas, valor));
+  useEffect(() => { if (!i) irPara({ ver: "os", a }, true); }, [i, a]);
+  if (!i) return null;
+  return <FolhaEtiquetaInativa r={r} x={x} i={i} valor={valor} registrar={registrar} onFechar={() => irPara({ ver: "os", a }, true)} onAbrir={(e) => irPara({ ver: "os", a, e }, true)}
+    onPassada={(p) => irPara(x.equipamentos.some((e) => e.equipamento.id === p.id) ? { ver: "os", a, e: p.id } : { ver: "os", a, inc: p.id }, true)} />;
 }
 
 function OpcaoTermino({ ativo, onClick, chave, children }: { ativo: boolean; onClick: () => void; chave: string; children: React.ReactNode }) {

@@ -24,10 +24,10 @@ export function dataDaLinha(os: Pick<OsDoPortal, "status" | "visita" | "visitaHo
 }
 
 /**
- * `quando` (Início, "Em andamento"): a resposta de quando o técnico vem, em palavras, no lugar do estado e da data
+ * `quando` (Início): a resposta de quando o técnico vem, em palavras, no lugar do estado e da data
  * (lib/portal/inicio, quandoOTecnicoVem).
  */
-export function ConteudoLinhaOs({ os, quando }: { os: OsDoPortal; quando?: { tom: OsDoPortal["estado"]["tom"]; rotulo: string } }) {
+export function ConteudoLinhaOs({ os, quando, tecnicos }: { os: OsDoPortal; quando?: { tom: OsDoPortal["estado"]["tom"]; rotulo: string }; tecnicos?: string }) {
   const data = quando ? null : dataDaLinha(os);
   return (
     <div className="min-w-0 flex-1">
@@ -49,17 +49,18 @@ export function ConteudoLinhaOs({ os, quando }: { os: OsDoPortal; quando?: { tom
             {data.rotulo} {data.valor}
           </span>
         )}
+        {tecnicos && <span className="min-w-0 break-words text-ink-muted" data-tecnicos-os>{tecnicos}</span>}
       </p>
     </div>
   );
 }
 
 /** A linha com o link para o chamado (dentro de uma lista com divisórias) */
-export function LinhaOsPortal({ os, quando }: { os: OsDoPortal; quando?: { tom: OsDoPortal["estado"]["tom"]; rotulo: string } }) {
+export function LinhaOsPortal({ os, quando, tecnicos }: { os: OsDoPortal; quando?: { tom: OsDoPortal["estado"]["tom"]; rotulo: string }; tecnicos?: string }) {
   return (
     <Link href={`/portal/chamados/${os.id}`} className="flex px-5 py-3 border-b border-surface-linha last:border-0 hover:bg-surface-page transition-colors"
       data-linha-os={os.natureza} data-chamado-portal={os.id}>
-      <ConteudoLinhaOs os={os} quando={quando} />
+      <ConteudoLinhaOs os={os} quando={quando} tecnicos={tecnicos} />
     </Link>
   );
 }

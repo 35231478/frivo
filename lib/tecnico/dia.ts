@@ -21,7 +21,7 @@ import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
 import { whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { prazoDefinido } from "@/lib/os/prazo-execucao";
 import { diaDeSemanaAntes } from "@/lib/tecnico/agenda";
-import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
+import { MOTIVO_REABERTA, retomadaDaReabertura } from "@/lib/pausas/regras";
 
 const SELECT_CARTAO = {
   id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, observacao: true, planoVisitasId: true, prazo: true, iniciadaEm: true, concluidaEm: true,
@@ -131,7 +131,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
   // Endereço da unidade (onde o serviço acontece); sem ele, o do cliente — e a chave do local (OS simultâneas)
   const { endereco: local, local: localOs } = localDoAtendimento(os);
   const aberta = a.pausas.find((p) => !p.fim);
-  const retomada = a.pausas.find((p) => p.fim && p.motivo === MOTIVO_REABERTA)?.fim;
+  const retomada = retomadaDaReabertura(a.iniciadaEm, a.pausas);
   return {
     local: localOs,
     responsavelLocal: (u?.contatoResponsavel?.ativo && u.contatoResponsavel.nome.trim()) || null,
