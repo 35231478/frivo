@@ -4,6 +4,8 @@ import { numeroArt } from "@/lib/arts/rotulo";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { conjuntoGravado, linhasDoConjunto, motivosDoConjunto, textoDoConjunto, type PreviaDoConjunto } from "@/lib/clientes/inativar-conjunto";
 import { OS_EM_ABERTO } from "@/lib/clientes/pendencias";
+import { ORIGEM_QR_INATIVO } from "@/lib/equipamento/etiqueta-inativo";
+import { fecharAvisoDeQrInativo } from "@/lib/equipamento/etiqueta-inativo-server";
 import { diferencasDoEquipamento } from "@/lib/equipamento/historico-cadastro";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { diferencasDoLocal } from "@/lib/localizacoes/alteracoes-server";
@@ -133,6 +135,9 @@ export async function desfazerConjunto(quem: Quem, unidadeId: string): Promise<{
       alteracoes: [...diferencasDoLocal({ ativo: false }, { ativo: true }), ...linhasDoConjunto(c, true)] as unknown as Prisma.InputJsonValue,
     } });
     await historicoDosEquipamentos(tx, quem, c.equipamentos, true);
+    // O cadastro voltou: o aviso "etiqueta de cadastro inativo" perde o motivo, como em toda reativação
+    const avisados = await tx.equipamentoAlteracaoCampo.findMany({ where: { empresaId, equipamentoId: { in: c.equipamentos }, origem: ORIGEM_QR_INATIVO, situacao: "PENDENTE" }, select: { equipamentoId: true } });
+    for (const a of avisados) await fecharAvisoDeQrInativo(empresaId, a.equipamentoId, quem.id, tx);
     for (const pmocId of c.planos) await registrarHistorico(tx, { pmocId, usuarioId: quem.id, acao: "Plano reativado", detalhes: `Reativado com o local ${local.nome}.` });
     await registrarTrilha({ empresaId, usuarioId: quem.id, grupo: "CLIENTE", acao: "Reativou o local com os equipamentos", nome: local.nome, mudancas: [textoDoConjunto(c.equipamentos.length, c.planos.length)] }, tx);
     return { equipamentos: c.equipamentos.length, planos: c.planos.length };

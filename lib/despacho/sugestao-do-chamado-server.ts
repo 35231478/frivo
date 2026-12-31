@@ -2,8 +2,8 @@
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, instanteBR } from "@/lib/fuso";
 import { formatarDataHora } from "@/lib/utils";
-import { PRIORIDADES_EMERGENCIAIS, expedienteDoDia, horaDeMinutos, limitesDoAtendimento, regraDaPrioridade, temPrazoDeAtendimento } from "@/lib/atendimento/prazo";
-import { jornadaDaEmpresa, regrasDoContrato } from "@/lib/atendimento/prazo-server";
+import { PRIORIDADES_EMERGENCIAIS, expedienteDoDia, horaDeMinutos } from "@/lib/atendimento/prazo";
+import { jornadaDaEmpresa, limitesPrometidos } from "@/lib/atendimento/prazo-server";
 import { DURACAO_PADRAO_MIN } from "@/lib/calendario/sugestao-horario";
 import { proximoDiaUtil, type LocalDaVisita, type Ocupacao, type VisitaNaFila } from "@/lib/calendario/fila-de-visitas";
 import { lugaresDasVisitas } from "@/lib/calendario/fila-de-visitas-server";
@@ -11,7 +11,7 @@ import { faixasDoColaborador } from "@/lib/colaborador/jornada";
 import { equipesDoContrato } from "@/lib/contratos/equipe-preventiva-server";
 import { motivoDeNaoIr, quemPode, type Candidato } from "./quem-pode";
 import { candidatosDoDia, localDe, minutosBR } from "./quem-pode-server";
-import { MAX_OPCOES, cumprePrazo, motivoDoConcorrente, ordenarConcorrentes, type ConcorrenteDoChamado, type PrazoDoChamado, type SugestaoDoChamado } from "./sugestao-do-chamado";
+import { MAX_OPCOES, cumprePrazo, motivoDoConcorrente, ordenarConcorrentes, type ConcorrenteDoChamado, type SugestaoDoChamado } from "./sugestao-do-chamado";
 
 const UM_ANO_MS = 365 * 86_400_000;
 
@@ -32,12 +32,6 @@ async function quemJaAtende(empresaId: string, clienteId: string, agora: Date): 
   const visita = { empresaId, status: "CONCLUIDA", concluidaEm: { gte: new Date(+agora - UM_ANO_MS) }, ordemServico: { clienteId } } as const;
   const quem = await prisma.tecnico.findMany({ where: { empresaId, OR: [{ atividadesOs: { some: visita } }, { atividadesEquipe: { some: { atividade: visita } } }] }, select: { id: true } });
   return new Set(quem.map((t) => t.id));
-}
-
-/** O que o contrato promete para a prioridade: o mesmo prazo que o aceite grava na OS (fixarLimitesDaOs) */
-async function prazoPrometido(p: PedidoDeSugestao, jornada: Awaited<ReturnType<typeof jornadaDaEmpresa>>): Promise<PrazoDoChamado> {
-  if (!temPrazoDeAtendimento({ ...p.os, contratoId: p.contratoId })) return { comparecerAte: null, resolverAte: null };
-  return limitesDoAtendimento(p.os.chamadoAbertoEm!, regraDaPrioridade(await regrasDoContrato(prisma, p.contratoId!), p.os.prioridade), jornada);
 }
 
 /** Cada colaborador apto; nos tipos que usam a equipe do contrato, também ela e a reserva. A corretiva não a usa */
@@ -74,7 +68,7 @@ export async function sugestaoDoChamado(p: PedidoDeSugestao): Promise<SugestaoDo
   ]);
   // A folga do dia é da fila, que procura o próximo dia; aqui só sai quem não tem a habilidade
   const aptos = deHoje.filter((c) => !motivoDeNaoIr({ ...c, ausente: null }, p.tipoOs?.id ?? null));
-  const [prazo, executores] = await Promise.all([prazoPrometido(p, jornada), executoresPossiveis(p, aptos)]);
+  const [prazo, executores] = await Promise.all([limitesPrometidos(prisma, { ...p.os, empresaId: p.empresaId, contratoId: p.contratoId }), executoresPossiveis(p, aptos)]);
   const textoDoPrazo = prazo.comparecerAte ?? prazo.resolverAte;
   const vazia: SugestaoDoChamado = { opcoes: [], prazo: textoDoPrazo && formatarDataHora(textoDoPrazo) };
   if (!executores.length) return vazia;

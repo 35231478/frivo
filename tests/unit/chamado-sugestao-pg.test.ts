@@ -165,4 +165,26 @@ describe.skipIf(!URL_PG)("Sugestão pronta na solicitação (PostgreSQL real)", 
     expect(await prisma.atividadeOs.findFirst({ where: { ordemServicoId: "ch1" }, select: { tecnicoId: true, tipoOsId: true, dataAgendada: true } })).toEqual({ tecnicoId: o.tecnicoIds[0], tipoOsId: "corr", dataAgendada: em(o.hora, o.dia) });
     expect((await ler()).status).toBe(409);
   });
+
+  it("dois chamados com a mesma sugestão, aceitos ao mesmo tempo: um grava, o outro lê a nova sugestão e grava nela", async () => {
+    const [{ GET }, { POST }] = await Promise.all([import("@/app/api/solicitacoes/[id]/aceite/route"), import("@/app/api/solicitacoes/[id]/aceitar/route")]);
+    const ids = ["par1", "par2"], p = (id: string) => ({ params: Promise.resolve({ id }) });
+    for (const id of ids) await prisma.ordemServico.create({ data: { id, empresaId: "e1", numero: `CH-${id}`, clienteId: "c1", unidadeId: "u1", criadoPorId: "uA", tipoOsId: "corr", prioridade: "URGENTE", origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", descricao: "Aparelho pingando", chamadoAbertoEm: new Date() } });
+    const ler = async (id: string) => (await GET(new NextRequest(`http://localhost/api/solicitacoes/${id}/aceite?sugestao=1`), p(id))).json();
+    // O corpo é o da tela (components/solicitacoes/sugestao-do-chamado): não diz que viu conflito
+    const aceitar = (id: string, d: any, o: any) => POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify({ dataHora: `${o.dia}T${o.hora}`, descricao: d.descricaoOriginal, prioridade: d.prioridade, unidadeId: "u1", contratoId: "ct", tipoOsId: "corr", tecnicoIds: o.tecnicoIds, responsavelId: o.tecnicoIds[0] }) }), p(id));
+    const lidos = await Promise.all(ids.map(ler)), opcao = (d: any) => d.sugestao.opcoes[0];
+    expect(opcao(lidos[0])).toEqual(opcao(lidos[1]));
+    const rs = await Promise.all(ids.map((id, i) => aceitar(id, lidos[i], opcao(lidos[i]))));
+    expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+    const perdeu = rs.findIndex((r) => r.status === 409);
+    expect((await rs[perdeu].json()).codigo).toBe("CONFLITO");
+    const nova = await ler(ids[perdeu]);
+    expect(opcao(nova)).not.toEqual(opcao(lidos[perdeu]));
+    expect((await aceitar(ids[perdeu], nova, opcao(nova))).status).toBe(200);
+    // O prazo que a sugestão mostrou é o que o aceite gravou na OS
+    const { formatarDataHora } = await import("@/lib/utils");
+    const os = await prisma.ordemServico.findUnique({ where: { id: ids[perdeu] }, select: { atendimentoComparecerAte: true } });
+    expect(formatarDataHora(os.atendimentoComparecerAte)).toBe(nova.sugestao.prazo);
+  });
 });

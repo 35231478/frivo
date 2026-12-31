@@ -89,6 +89,18 @@ describe.skipIf(!URL_PG)("inativar o local com os equipamentos (PostgreSQL real)
     expect((await desfazer()).status).toBe(409);
   });
 
+  it("a etiqueta lida com o cadastro inativo deixa o aviso nas Pendências; o Desfazer do local fecha o aviso", async () => {
+    const { avisarEtiquetaInativa } = await import("@/lib/equipamento/etiqueta-inativo-server");
+    await p().qrcode.create({ data: { empresaId, codigo: `QR-FIC-${n}`, tokenPublico: `tok-fic-${n}`, equipamentoId: eqs[0] } });
+    await inativar();
+    const usuarioId = sessao.atual.user.id;
+    expect(await avisarEtiquetaInativa({ empresaId, usuarioId, valor: `tok-fic-${n}`, ordemServicoId: null })).toMatchObject({ ok: true, dados: { avisado: true } });
+    const aviso = () => p().equipamentoAlteracaoCampo.findMany({ where: { equipamentoId: eqs[0] }, select: { situacao: true, decididoPorId: true } });
+    expect(await aviso()).toEqual([{ situacao: "PENDENTE", decididoPorId: null }]);
+    expect((await desfazer()).status).toBe(200);
+    expect(await aviso()).toEqual([{ situacao: "MANTIDA", decididoPorId: usuarioId }]);
+  });
+
   it("OS em aberto do local, ou de um equipamento dele: recusado; concluída ou cancelada, pode", async () => {
     const os = await p().ordemServico.create({ data: { empresaId, clienteId, unidadeId: local, numero: `OSF-${n}`, criadoPorId: daEmpresa("a", "Usuario"), descricao: "Fictícia" } });
     const motivo = `Tem 1 OS em aberto (OSF-${n}): conclua ou cancele antes.`;

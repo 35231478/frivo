@@ -3,7 +3,7 @@
  * "Incluir os locais". A regra está em lib/contratos/locais. Nada é incluído sozinho: só pelo botão, com registro no
  * Histórico. Sempre preso à empresa de quem pede.
  */
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hojeISO } from "@/lib/pmoc";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -68,6 +68,8 @@ function motivoDaInclusao(nomes: string[]): string {
  */
 export async function incluirLocais(empresaId: string, usuarioId: string, contratoId: string, unidadeIds: string[], agora = new Date()): Promise<string[]> {
   return prisma.$transaction(async (tx) => {
+    // Os locais antes do contrato, na mesma ordem de Juntar locais em dobro: os dois ao mesmo tempo esperam, sem se travar
+    await tx.$queryRaw`SELECT id FROM unidades WHERE id IN (${Prisma.join(unidadeIds)}) AND empresa_id = ${empresaId} ORDER BY id FOR SHARE`;
     await tx.$queryRaw`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const c = await tx.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { clienteId: true, status: true } });
     if (!c) throw new ErroLocais("Contrato não encontrado. Atualize a página.", 404);

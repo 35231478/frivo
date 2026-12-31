@@ -118,6 +118,25 @@ describe.skipIf(!URL_PG)("local em dobro (PostgreSQL real)", () => {
     expect((await locais()).find((u: any) => u.id === m.id)).toMatchObject({ ativo: true, principal: true });
   });
 
+  it.each([1, 2, 3, 4, 5, 6])("Juntar locais e Incluir os locais ao mesmo tempo: nenhum falha, e o contrato fica só com o local que ficou (%i)", async () => {
+    const m = await outro("Matriz");
+    await p().equipamento.create({ data: { empresaId, unidadeId: m.id, tipo: "OUTRO", marca: "Marca Fictícia", modelo: "MF-1" } });
+    const c = await contrato("CT-FIC-9", [principalId]);
+    await p().contrato.update({ where: { id: c.id }, data: { status: "ATIVO" } });
+    const pl = await p().pmoc.create({ data: { empresaId, clienteId, unidadeId: m.id, contratoId: c.id, nome: "PMOC da Matriz", status: "PUBLICADO", dataInicio: new Date("2026-01-01"), dataExpiracao: new Date("2998-12-31") } });
+    const { locaisFora } = await import("@/lib/contratos/locais-fora-server");
+    expect((await locaisFora(empresaId, { clienteId })).flatMap((x) => x.locais.map((l) => l.nome))).toEqual(["Matriz"]);
+    const rs = await Promise.all([
+      pedir("unidades/em-dobro", "POST", { corpo: { ids: [m.id] } }), pedir("contratos/[id]/locais", "POST", { params: { id: c.id }, corpo: { unidadeIds: [m.id] } }),
+    ]);
+    expect(rs.map((r) => r.status), rs.map((r) => r.texto).join(" | ")).toEqual([200, 200]);
+    expect(rs[0].json).toEqual({ juntados: 1, naoJuntados: 0 });
+    expect((await p().contratoUnidade.findMany({ where: { contratoId: c.id } })).map((x: any) => x.unidadeId)).toEqual([m.id]);
+    // O local que o contrato passou a cobrir sai de Pendências
+    expect(await locaisFora(empresaId, { clienteId })).toEqual([]);
+    await p().pmoc.delete({ where: { id: pl.id } });
+  });
+
   describe("duas empresas com contrato no mesmo local: só o da empresa da sessão passa", () => {
     const daB = daEmpresa("b", "Empresa");
     let matriz = "", clienteB = "", nossos: string[] = [], deles: string[] = [];

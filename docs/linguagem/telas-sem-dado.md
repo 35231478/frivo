@@ -569,6 +569,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Localizações · localizacoes lista | `components/localizacoes/localizacoes-lista.tsx` | sim: “Nenhuma localização cadastrada.” | sim | página | página |
 | notificações | `components/notificacoes/painel-notificacoes.tsx` | sim: “favoritas” | sem pesquisa | sim | sim |
 | Painel | `app/(dashboard)/dashboard/page.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
+| Produtos e Serviços · biblioteca | `components/climatizacao/biblioteca.tsx` | não se aplica: os modelos vêm com o sistema | sem pesquisa | página | sim |
 | Topo do sistema · Alertas | `components/layout/header.tsx` | sim: “Nada pendente.” | sem pesquisa | página | sim |
 | Várias telas · Anexos | `components/forms/anexos-manager.tsx` | sim: “Nenhum anexo.” | sem pesquisa | página | página |
 | Várias telas · Gaveta Filtros | `components/listagem/gaveta-filtros.tsx` | sim: “Nenhum filtro salvo.” | sim | página | não se aplica: os favoritos ficam no aparelho; os filtros continuam |
