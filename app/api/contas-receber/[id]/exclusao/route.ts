@@ -3,7 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 import { previaExcluirReceber } from "@/lib/financeiro/excluir-lancamento-server";
 
-/** O lançamento parcelado e o que impede de excluir, para a janela. A gravação é o DELETE da própria conta */
+/** O lançamento (da parcela, o dela) e o que impede de excluir, para a janela. A gravação é o DELETE do lançamento */
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;

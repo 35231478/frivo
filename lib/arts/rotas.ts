@@ -13,7 +13,7 @@ const SEM_CACHE = { "Cache-Control": "private, no-store" };
 export async function responderArt<T>(fazer: () => Promise<T>, status = 200): Promise<NextResponse> {
   try { return NextResponse.json(await fazer(), { status, headers: SEM_CACHE }); }
   catch (e) {
-    if (e instanceof ErroArt) return NextResponse.json({ erro: e.message, ...(e.campos ? { campos: e.campos } : {}) }, { status: e.status, headers: SEM_CACHE });
+    if (e instanceof ErroArt) return NextResponse.json({ erro: e.message, ...(e.campos ? { campos: e.campos } : {}), ...(e.artAtual ? { artAtual: e.artAtual } : {}) }, { status: e.status, headers: SEM_CACHE });
     throw e;
   }
 }
@@ -24,6 +24,9 @@ export function textosDoForm(form: FormData): Record<string, string> {
   form.forEach((v, k) => { if (typeof v === "string") o[k] = v; });
   return o;
 }
+
+/** A ART de onde o contrato sai, quando a pessoa escolheu Mover */
+export const moverDeDoForm = (form: FormData): string | null => { const v = form.get("moverDe"); return typeof v === "string" && v.trim() ? v.trim() : null; };
 
 /** O arquivo do campo (opcional): null sem arquivo; erro de tipo/tamanho vira ErroArt */
 export async function arquivoDoForm(form: FormData, campo = "arquivo"): Promise<ArquivoValidado | null> {

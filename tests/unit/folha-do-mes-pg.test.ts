@@ -101,6 +101,32 @@ describe.skipIf(!URL_PG)("folha do mês (PostgreSQL real)", () => {
     expect((await linha("SALARIO:a", DEZ)).vale).toBe(0);
   });
 
+  it("o vale vai para o centro de custo do salário na configuração da folha: salário e vale somam no mesmo centro", async () => {
+    await prisma.centroCusto.createMany({ data: [{ id: "sede", empresaId: "e1", nome: "Sede" }, { id: "velho", empresaId: "e1", nome: "Antigo", ativo: false }], skipDuplicates: true });
+    const { configDaFolha } = await import("@/lib/folha/financeiro-server");
+    const comCentro = async (centroCustoId: string) => {
+      const { config } = await configDaFolha("e1");
+      const folhaFinanceiro = { ...config, itens: { ...config.itens, SALARIO: { ...config.itens.SALARIO, centroCustoId } } } as any;
+      await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", folhaFinanceiro }, update: { folhaFinanceiro } });
+    };
+    const centroDo = async (r: any) => (await prisma.contaPagar.findUnique({ where: { id: r.json.conta.id } })).centroCustoId;
+    expect(await centroDo(await vale())).toBeNull();
+    await prisma.contaPagar.deleteMany({});
+    await comCentro("sede");
+    expect(await centroDo(await vale())).toBe("sede");
+    await gerar();
+    const { dreCentrosDaEmpresa } = await import("@/lib/financeiro/dre-centros-server");
+    const d: any = await dreCentrosDaEmpresa("e1", { mes: NOV }, new Date());
+    const linhaSalarios = d.linhas.flatMap((l: any) => (l.tipo === "resultado" ? [] : l.secao.grupos.flatMap((g: any) => g.categorias))).filter((c: any) => /Salários$|Adiantamento Salarial$/.test(c.nome ?? c.rotulo));
+    const sede = d.colunas.findIndex((c: any) => c.id === "sede");
+    // Ana 2.500,00 de salário + 500,00 de vale + Bia 2.000,00
+    expect(soma(linhaSalarios.map((c: any) => Math.abs(c.valores[sede])))).toBe(5000);
+    // Centro inativo não recebe conta nova
+    await prisma.contaPagar.deleteMany({}); await prisma.folhaFinanceiro.deleteMany({});
+    await comCentro("velho");
+    expect(await centroDo(await vale())).toBeNull();
+  });
+
   it("vale em 3 meses: cada folha desconta a parte dela, e o centavo fecha", async () => {
     await vale({ valor: 1000, meses: 3 });
     expect((await linha("SALARIO:a")).vale).toBe(333.33);

@@ -45,7 +45,7 @@ async function notaDaEmpresa(db: Db, empresaId: string, id: string): Promise<Not
 
 /* ───────── Fornecedor ───────── */
 
-const PADROES = { categoriaPadrao: { select: { id: true, ativo: true } } } as const;
+const PADROES = { categoriaPadrao: { select: { id: true, ativo: true } }, centroCustoPadrao: { select: { id: true, ativo: true } } } as const;
 
 /** O fornecedor da empresa com o CNPJ da nota (gravado com ou sem máscara); sem ele, cria (como em Notas de compra) */
 async function fornecedorDaNota(db: Db, empresaId: string, cnpj: string, nome: string, marcar?: MarcarSemCampo | null) {
@@ -178,7 +178,7 @@ async function gerarContaSemTrava(empresaId: string, notaId: string, usuarioId: 
       entrada: {
         fornecedorId: f.id, favorecido: f.nome, fornecedorCnpj: f.documento ?? n.emitenteCnpj,
         descricao: d.descricao, valor: d.valor, dataVencimento: d.dataVencimento, dataCompetencia: d.dataCompetencia,
-        contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx), categoriaId, observacao: d.observacao,
+        contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx), categoriaId, centroCustoId: f.centroCustoPadrao?.ativo ? f.centroCustoPadrao.id : null, observacao: d.observacao,
         criadoPorId: usuarioId,
       },
     });

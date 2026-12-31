@@ -13,6 +13,7 @@ import { formatarData, whatsappLink } from "@/lib/utils";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { MOTIVO_AVULSO_PADRAO, podeVincularNf, veValoresDoPedido } from "@/lib/compras/pedido";
 import { ErroConciliacao, vincularNota } from "@/lib/compras/conciliacao-server";
+import { classificarContasDaNota } from "@/lib/compras/compra-com-nota-server";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { MSG_FORA_DO_ESCOPO, noEscopo } from "@/lib/escopo/proprios-server";
@@ -236,6 +237,8 @@ export async function POST(req: NextRequest) {
       // Compra: entra no estoque e no financeiro junto (ou grava tudo, ou nada)
       const ligada = notaCompraId ? await vincularNota(tx, { empresaId, usuarioId: u.id, notaId: notaCompraId, pedidoId: pedido.id }) : null;
       if (ligada && compra.movimento === "COMPRA" && ligada.status !== "CONCLUIDO") throw new ErroConciliacao(MSG_NOTA_NAO_COBRE, 409);
+      // Editar na nota sem pedido: a categoria e o centro escolhidos vão para as contas que a nota gerou
+      if (ligada && data.classificarContas) await classificarContasDaNota(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, numero, ...(compra.categoriaId && { categoriaId: compra.categoriaId }), centroCustoId: compra.centroCustoId || null });
       // Quem ligou foi a própria pessoa: o sino dela não acende
       if (ligada) await tx.pedidoCompraInterno.update({ where: { id: pedido.id }, data: { nfVistaEm: new Date() } });
       if (compra.movimento === "COMPRA" && !ligada) avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos, itens: pedido.itens })).avisos;

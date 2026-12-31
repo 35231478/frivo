@@ -594,6 +594,8 @@ model Empresa {
   folhaAjustesMes         FolhaAjusteMes[]
   folhaVales              FolhaVale[]
   folhaValeDescontos      FolhaValeDesconto[]
+  folhaContracheques      FolhaContracheque[]
+  folhaCodigosContador    FolhaCodigoContador[]
   issMunicipios           IssMunicipio[]
   servicoMunicipios       ServicoMunicipio[]
   veiculos                Veiculo[]
@@ -1881,6 +1883,8 @@ model Tecnico {
   folhaItensFixos       FolhaItemFixo[]
   folhaAjustesMes       FolhaAjusteMes[]
   folhaVales            FolhaVale[]
+  folhaContracheques    FolhaContracheque[]
+  folhaCodigosContador  FolhaCodigoContador[]
   posicao               TecnicoPosicao?
 
   pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
@@ -8792,7 +8796,7 @@ model ColaboradorDocumento {
   /// O que o arquivo é e quanto pesa, lidos dos BYTES no envio
   arquivoTipo   String? @map("arquivo_tipo")
   tamanho       Int?
-  /// MANUAL (o RH anexou) | ADMISSAO (o colaborador mandou pelo link)
+  /// MANUAL (o RH anexou) | ADMISSAO (o colaborador mandou pelo link) | GERADO (de um modelo) | FOLHA (contracheque)
   origem        String  @default("MANUAL")
 
   dataVencimento DateTime? @map("data_vencimento")
@@ -8810,6 +8814,8 @@ model ColaboradorDocumento {
   emitido         DocumentoEmitido?
   /// Os pacotes ao cliente em que este arquivo entrou (o rastro de para quem ele foi)
   enviosAoCliente DocumentacaoEnvioItem[]
+  /// O PDF do contracheque do contador (Folha do mês)
+  contracheque    FolhaContracheque?
 
   @@index([colaboradorId, excluidoEm])
   @@map("colaborador_documentos")
@@ -9473,6 +9479,63 @@ model FolhaValeDesconto {
   @@unique([valeId, competencia])
   @@index([empresaId, competencia])
   @@map("folha_vale_descontos")
+}
+
+/// Contracheque do contador, lido do PDF (prisma/sql/2027-07-22_contracheques.sql): um por colaborador no mês. Importar de
+/// novo substitui
+model FolhaContracheque {
+  id               String   @id @default(cuid())
+  empresaId        String   @map("empresa_id")
+  colaboradorId    String   @map("colaborador_id")
+  /// "AAAA-MM"
+  competencia      String   @db.VarChar(7)
+  /// O modelo da leitura (lib/folha/contracheque/leitura.ts)
+  modelo           String   @db.VarChar(20)
+  /// O código e o nome da pessoa na folha do contador
+  codigo           String   @db.VarChar(20)
+  nome             String   @db.VarChar(120)
+  vencimentos      Decimal  @db.Decimal(12, 2)
+  descontos        Decimal  @db.Decimal(12, 2)
+  liquido          Decimal  @db.Decimal(12, 2)
+  salarioBase      Decimal? @map("salario_base") @db.Decimal(12, 2)
+  baseInss         Decimal? @map("base_inss") @db.Decimal(12, 2)
+  baseFgts         Decimal? @map("base_fgts") @db.Decimal(12, 2)
+  /// O FGTS do mês, pago pela empresa
+  fgts             Decimal? @db.Decimal(12, 2)
+  baseIrrf         Decimal? @map("base_irrf") @db.Decimal(12, 2)
+  /// [{ codigo, descricao, referencia, vencimento, desconto }]
+  rubricas         Json
+  /// O PDF só dela, em colaborador_documentos
+  documentoId      String?  @unique @map("documento_id")
+  importadoPorNome String   @map("importado_por_nome")
+  importadoEm      DateTime @default(now()) @map("importado_em")
+
+  empresa     Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  colaborador Tecnico               @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  documento   ColaboradorDocumento? @relation(fields: [documentoId], references: [id], onDelete: SetNull)
+
+  @@unique([colaboradorId, competencia])
+  @@index([empresaId, competencia])
+  @@map("folha_contracheques")
+}
+
+/// O código que o contador usa para cada colaborador, aprendido na primeira importação dos contracheques
+model FolhaCodigoContador {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  colaboradorId String   @map("colaborador_id")
+  modelo        String   @db.VarChar(20)
+  codigo        String   @db.VarChar(20)
+  /// O nome que veio com o código: se um dia vier outro, a tela pergunta
+  nome          String   @db.VarChar(120)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  empresa     Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  colaborador Tecnico @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, modelo, codigo])
+  @@index([colaboradorId])
+  @@map("folha_codigos_contador")
 }
 
 /// Lançamentos do mês (anotação do dono, 30/11): hora extra, bônus e desconto de UM colaborador numa competência.
@@ -11442,7 +11505,7 @@ model DocumentoModelo {
   id              String  @id @default(cuid())
   empresaId       String  @map("empresa_id")
   nome            String
-  /// EPI | TERMO | ADVERTENCIA | ADITIVO | OUTRO (TIPOS em lib/documentos/modelos.ts)
+  /// EPI | TERMO | ADVERTENCIA | ADITIVO | OUTRO (TIPOS em lib/documentos/leitura.ts)
   tipo            String
   /// O texto da empresa, com os campos entre chaves ({{nome}}, {{cargo}}…). O sistema preenche o
   /// que conhece; campo desconhecido fica visível, porque esconder só atrasaria a descoberta.

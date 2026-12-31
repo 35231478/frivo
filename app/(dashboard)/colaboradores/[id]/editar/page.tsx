@@ -73,7 +73,7 @@ export default async function EditarColaboradorPage({ params, searchParams }: { 
 
   // Tudo o que depende só do colaborador, de uma vez
   const [documentos, loginUsuario, admissaoDados, docsGerados, semNotificacao, assinatura] = await Promise.all([
-    verDadosPessoais ? documentosDoColaborador(colaborador.id, empresaId, podeDisciplinar) : [],
+    verDadosPessoais ? documentosDoColaborador(colaborador.id, empresaId, { disciplinar: podeDisciplinar, folha: podeFolha }) : [],
     podeAcesso && loginEmail
       ? prisma.usuario.findFirst({ where: { empresaId, email: { equals: loginEmail, mode: "insensitive" } }, select: { id: true, ativo: true, role: true, ultimoAcesso: true } })
       : null,
