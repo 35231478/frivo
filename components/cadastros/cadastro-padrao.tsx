@@ -130,6 +130,8 @@ export interface CadastroPadraoProps {
   outrosNovos?: { id: string; rotulo: string; icone: AcaoLista["icone"]; valores: Record<string, string> }[];
   /** Mais itens na setinha do Novo, com a própria janela (ex.: Adicionar perfil pronto) */
   opcoesDoNovo?: (recarregar: () => void) => AcaoLista[];
+  /** Mais um caminho na lista ainda sem nenhum registro, ao lado de Criar e Importar (ex.: Biblioteca de climatização) */
+  acaoNoVazio?: ReactNode;
   /** O que o formulário de um novo registro já traz, além dos campos (ex.: ao clonar um kit, os itens dele) */
   valoresDoNovo?: (origem: Item) => Record<string, string>;
   /** Seção ou campo que não vale para o que está sendo preenchido (ex.: Estoque, num kit) */
@@ -219,7 +221,7 @@ const FILTRO_ABA: Record<string, string> = { ativos: "sim", inativos: "nao", tod
 /** Cadastros do financeiro e do comercial sem o desenho próprio do Conta Azul: a escolha das colunas também fica no cabeçalho */
 const DO_FINANCEIRO = new Set<string>(["fornecedores", "tabelas-preco", "categorias-produto", "naturezas-operacao", "regras-fiscais", "series-nfe"]);
 
-function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, voltar, secaoRegistro, menuLinha, itensLote, maisOpcoes, outrosNovos, opcoesDoNovo, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa, cartoesEmGrupos }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo, voltar, secaoRegistro, menuLinha, itensLote, maisOpcoes, outrosNovos, opcoesDoNovo, acaoNoVazio, valoresDoNovo, esconder, filtroFixo, chamar, recarregarQuando, padraoCa, cartoesEmGrupos }: CadastroPadraoProps) {
   const contaAzul = !!CADASTROS[entidade].padraoContaAzul;
   const base = CADASTROS[entidade];
   const def = useMemo(() => (chamar ? { ...base, ...chamar } : base), [base, chamar]);
@@ -684,6 +686,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                 <div className="flex flex-wrap justify-center gap-2">
                   <AcaoVazio rotulo={`Criar primeir${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} />
                   {ehEntidadeImportacao(entidade) && <ImportarNoVazio entidade={entidade} plural={def.plural} onConcluido={() => void carregar()} />}
+                  {acaoNoVazio}
                 </div>
               ) : podeCad("criar") && aba !== "inativos" && <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo(filtroFixo ? outrosNovos?.[0]?.valores : undefined)} />} />}
           </div>

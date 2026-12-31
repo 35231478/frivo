@@ -277,7 +277,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   }
 
   /** O desfecho do cartão (confirmado, cancelado ou encerrado) e o que a pessoa editou nele ficam na mensagem e vão junto na conversa guardada */
-  function mudarProposta(i: number, k: number, muda: Partial<Pick<PropostaNaConversa, "desfecho" | "formulario">>) {
+  function mudarProposta(i: number, k: number, muda: Partial<Pick<PropostaNaConversa, "desfecho" | "formulario" | "fechamento">>) {
     setMensagens((ms) => ms.map((m, j) => (j !== i || !m.propostas ? m
       : { ...m, propostas: m.propostas.map((p, n) => (n === k ? { ...p, ...muda } : p)) })));
   }
@@ -373,7 +373,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
             <div key={i} className={cn("flex", m.papel === "usuario" ? "justify-end" : "justify-start")}>
               <div className={cn(
                 "rounded-card px-3.5 py-2.5",
-                pagina && m.papel === "assistente" ? "w-full max-w-2xl" : m.propostas?.some((p) => p.formulario && !p.desfecho) ? "w-full" : "max-w-[88%]",
+                pagina && m.papel === "assistente" ? "w-full max-w-2xl" : m.propostas?.some((p) => (p.formulario || p.fechamento) && !p.desfecho) ? "w-full" : "max-w-[88%]",
                 m.papel === "usuario" ? "bg-primary-600 text-white rounded-br-md text-sm whitespace-pre-wrap break-words"
                   : m.erro ? "bg-atrasado-claro border border-atrasado/20 text-atrasado-texto rounded-bl-md text-sm"
                     : "bg-white border border-surface-border text-ink rounded-bl-md",
@@ -396,7 +396,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
                     {m.opcoes && i === mensagens.length - 1 && <OpcoesRespostaIA opcoes={m.opcoes} aoEscolher={(p) => void perguntar(p)} />}
                     {m.listas?.map((l, k) => <ListaRespostaIA key={k} lista={l} aoAbrir={aoNavegar} />)}
                     {m.propostas?.map((p, k) => (
-                      <CartaoPropostaIA key={p.token} proposta={p} aoAbrir={aoNavegar} aoMudar={(x) => mudarProposta(i, k, { desfecho: x })} aoEditar={(formulario) => mudarProposta(i, k, { formulario })} />
+                      <CartaoPropostaIA key={p.token} proposta={p} aoAbrir={aoNavegar} aoMudar={(x) => mudarProposta(i, k, { desfecho: x })} aoEditar={(x) => mudarProposta(i, k, x)} />
                     ))}
                     <div className="mt-2 flex justify-end"><BotaoCopiar texto={m.texto} /></div>
                   </>

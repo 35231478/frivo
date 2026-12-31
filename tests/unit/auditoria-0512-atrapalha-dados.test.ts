@@ -143,7 +143,7 @@ describe("A21 — o QR lido na OS, com sinal, espera a resposta do servidor", ()
     const m = motorCom([op({ seq: 1, estado: "erro", erro: "Equipamento de outro cliente." })]);
     const r = await respostaDoScan(m, "a1", "QR-9");
     expect(m.sincronizar).toHaveBeenCalledWith(true);
-    expect(r).toEqual({ estado: "recusado", motivo: "Equipamento de outro cliente." });
+    expect(r).toMatchObject({ estado: "recusado", motivo: "Equipamento de outro cliente." });
     const [texto, tipo] = textoDoScan(r);
     expect(tipo).toBe("erro");
     expect(texto).toContain("QR não vinculado: Equipamento de outro cliente");

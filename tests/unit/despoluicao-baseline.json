@@ -1,5 +1,5 @@
 {
- "geradoEm": "2026-12-24",
+ "geradoEm": "2026-12-31",
  "totais": {
   "emoji": 0,
   "hex": 0,
@@ -15,7 +15,7 @@
  "totaisExcecoes": {
   "emoji": 0,
   "hex": 0,
-  "informal": 1,
+  "informal": 0,
   "exclamacao": 0,
   "titleCase": 3,
   "textoLongo": 9,
@@ -68,12 +68,7 @@
  "excecoes": {
   "emoji": {},
   "hex": {},
-  "informal": {
-   "components/portal/aguardando-voce.tsx": {
-    "n": 1,
-    "motivo": "Título do bloco \"Precisa de você\" do Início do portal: direção A do painel, aprovada pelo Edione (#607, 08/12/2026)."
-   }
-  },
+  "informal": {},
   "exclamacao": {},
   "titleCase": {
    "components/financeiro/conciliacao/aba-pendentes.tsx": {

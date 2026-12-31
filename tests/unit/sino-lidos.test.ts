@@ -115,6 +115,8 @@ describe("os avisos do número", () => {
       artsVencidas: null, artsVencendo: null, artsSemUso: null,
       // Proposta 5.4: os contratos vencendo ficam no painel, fora do número
       contratosVencendo: null, contratosVencidos: null,
+      // Local com plano ativo fora do contrato: só no painel, fora do número
+      locaisForaDoContrato: null,
       // Licitações, fase 1: os documentos da empresa ficam no painel, fora do número
       documentosEmpresaVencidos: null, documentosEmpresaVencendo: null,
       // Licitações, PR C: as datas críticas entram no número; o documento antes da sessão fica no painel

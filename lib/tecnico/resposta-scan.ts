@@ -6,25 +6,27 @@ import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
  * escritório confere ao sincronizar" aparecia mesmo quando o servidor recusava (etiqueta desconhecida, outro cliente),
  * e o técnico só descobria no Perfil.
  */
-export type RespostaScan = { estado: "ok" } | { estado: "recusado"; motivo: string } | { estado: "aEnviar" };
+export type RespostaScan = { estado: "ok" } | { estado: "recusado"; motivo: string; /** Na fila, para descartar */ seq?: number } | { estado: "aEnviar" };
 
 interface MotorDoScan {
   sincronizar(forcar?: boolean): Promise<void>;
   banco: { fila(): Promise<OperacaoFila[]> };
 }
 
-/** Sobe a fila agora (a leitura foi um toque do técnico) e diz o que o servidor respondeu à leitura mais nova deste QR */
-export async function respostaDoScan(motor: MotorDoScan, atividadeId: string, valor: string): Promise<RespostaScan> {
+/** Sobe a fila agora (foi um toque do técnico) e diz o que o servidor respondeu à gravação mais nova que `ehEla` acha */
+export async function respostaDaFila(motor: MotorDoScan, ehEla: (o: OperacaoFila) => boolean): Promise<RespostaScan> {
   await motor.sincronizar(true).catch(() => {});
   const fila = await motor.banco.fila().catch(() => [] as OperacaoFila[]);
-  const op = fila
-    .filter((o) => o.tipo === "scan" && o.atividadeId === atividadeId && (o as { valor?: string }).valor === valor)
-    .sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0))[0];
-  // Saiu da fila (o retrato novo já chegou) ou foi confirmada: vinculado
+  const op = fila.filter(ehEla).sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0))[0];
+  // Saiu da fila (o retrato novo já chegou) ou foi confirmada: gravado
   if (!op || op.estado === "enviada") return { estado: "ok" };
-  if (op.estado === "erro") return { estado: "recusado", motivo: op.erro?.trim() || "O escritório não recebeu o QR code. Leia de novo." };
+  if (op.estado === "erro") return { estado: "recusado", motivo: op.erro?.trim() || "O escritório não recebeu o QR code. Leia de novo.", seq: op.seq };
   return { estado: "aEnviar" }; // a rede falhou no meio (ou a atividade espera outra gravação): sobe depois
 }
+
+/** O que o servidor respondeu à leitura mais nova deste QR na atividade */
+export const respostaDoScan = (motor: MotorDoScan, atividadeId: string, valor: string) =>
+  respostaDaFila(motor, (o) => o.tipo === "scan" && o.atividadeId === atividadeId && o.valor === valor);
 
 export const MSG_SCAN_ENVIAR = "QR guardado no celular: o escritório confere o equipamento ao sincronizar.";
 

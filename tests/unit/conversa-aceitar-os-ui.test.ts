@@ -24,7 +24,7 @@ async function montar(status: string, permissoes = permissoesTotais(), role = "A
 describe("a OS pendente na conversa", () => {
   it("leva ao aceite dela", async () => {
     await montar("AGUARDANDO_ATENDIMENTO");
-    expect($("[data-aceitar-da-conversa]")!.getAttribute("href")).toBe("/solicitacoes?id=os1&aceitar=1");
+    expect($("[data-aceitar-da-conversa]")!.getAttribute("href")).toBe("/solicitacoes?id=os1");
     expect($("[data-aceitar-da-conversa]")!.textContent).toContain("Aceitar e agendar");
   });
   it("já agendada, ou para quem não edita OS, não aparece", async () => {

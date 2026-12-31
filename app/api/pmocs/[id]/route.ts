@@ -1,4 +1,5 @@
 import { ACAO_TROCA_ART, detalheDaTrocaDeArt } from "@/lib/arts/sem-uso";
+import { localForaDoPlano } from "@/lib/contratos/locais-fora-server";
 import { avisosAoPublicar } from "@/lib/arts/sem-uso-server";
 import { NextRequest, NextResponse } from "next/server";
 import { levarContratoParaAsOsDoPlano } from "@/lib/pmoc-contrato-server";
@@ -32,7 +33,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
 
-  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, dataInicio: true, dataExpiracao: true, artArquivoNome: true, contratoId: true, tecnicoPadraoId: true, equipePadraoId: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
+  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, unidadeId: true, status: true, dataInicio: true, dataExpiracao: true, artArquivoNome: true, contratoId: true, tecnicoPadraoId: true, equipePadraoId: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
   if (!existente) return NextResponse.json({ erro: "PMOC não encontrado. Atualize a página." }, { status: 404 });
   if (!existente.ativo) return NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 });
 
@@ -105,7 +106,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (avisos.length && mudouStatus) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Publicado com outro plano vigente no mesmo local", detalhes: avisos.join(" ") });
     // 30/12: publicar (ou trocar a ART) pode deixar a ART anterior sem plano nenhum: a tela avisa, nada é encerrado aqui
     const artsSemUso = d.status === "PUBLICADO" && (mudouStatus || trocouArt) ? await avisosAoPublicar(empresaId, id) : [];
-    return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0, osAtribuidas: gerado?.atribuidas ?? 0, osExecutor: textoTroca(troca), avisos, artsSemUso });
+    // Local fora do contrato: publica do mesmo jeito, a tela avisa e oferece incluir
+    const contratoId = d.contratoId === undefined ? existente.contratoId : d.contratoId || null;
+    const locaisFora = d.status === "PUBLICADO" && (mudouStatus || d.unidadeId !== existente.unidadeId || contratoId !== existente.contratoId)
+      ? await localForaDoPlano(empresaId, { clienteId: d.clienteId, unidadeId: d.unidadeId, contratoId }) : [];
+    return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0, osAtribuidas: gerado?.atribuidas ?? 0, osExecutor: textoTroca(troca), avisos, artsSemUso, locaisFora });
   } catch (e) {
     if (e instanceof ErroPmoc) return respostaErroPmoc(e);
     throw e;

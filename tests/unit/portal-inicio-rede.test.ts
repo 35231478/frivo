@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ORCAMENTOS_NO_INICIO, itensAguardando, type DadosAguardando } from "@/lib/portal/inicio";
 import { paradosPrimeiro } from "@/lib/ocorrencias/portal-server";
 
-const vazio: DadosAguardando = { verValores: true, orcamentos: [], faturasAprovar: [], podeAprovarFaturas: false, faturasAbertas: [], confirmar: [], pedidosSemCompra: 0, contratosVencendo: [] };
+const vazio: DadosAguardando = { verValores: true, orcamentos: [], faturasAprovar: [], podeAprovarFaturas: false, confirmar: [], pedidosSemCompra: 0, contratosVencendo: [] };
 const orc = (i: number, extra = {}) => ({ id: `o${i}`, codigo: `ORC-${i}`, nome: "Troca do compressor", proposta: false, total: 100, validade: `2026-12-${10 + i}`, href: `/orcamento/t${i}`, local: `Unidade ${i}`, ...extra });
 const lista = (n: number, extra = {}) => Array.from({ length: n }, (_, i) => orc(i + 1, extra));
 

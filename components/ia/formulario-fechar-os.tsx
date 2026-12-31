@@ -1,0 +1,124 @@
+"use client";
+
+import Link from "next/link";
+import { AlertTriangle, Check, X } from "lucide-react";
+import { InputData } from "@/components/ui/input-data";
+import { InputNumero } from "@/components/ui/input-numero";
+import { chaveHojeBR } from "@/lib/fuso";
+import {
+  alternarPasso, faltaNoPasso, podeMarcar, TITULO_PASSO, travadoPor, valorDaFatura, valorDoMaterial,
+  type FormularioFechar, type PassoDoFechamento, type ResultadoPasso,
+} from "@/lib/ia/fechar-os";
+import { cn, formatarMoeda } from "@/lib/utils";
+
+/**
+ * Frivo IA, "Fechar a OS falando": os passos do cartão, na ordem em que saem. Cada um se marca e desmarca; o que falta
+ * aparece nele, com o link de onde se resolve. Nada é gravado aqui: quem grava é o Confirmar do cartão
+ * (components/ia/cartao-proposta-ia), que manda só as escolhas. A regra das marcas é a de lib/ia/fechar-os.
+ */
+export function FormularioFecharOs({ valor, onChange, travado, aoAbrir }: {
+  valor: FormularioFechar;
+  onChange: (f: FormularioFechar) => void;
+  travado: boolean;
+  aoAbrir?: () => void;
+}) {
+  const hoje = chaveHojeBR();
+  return (
+    <fieldset disabled={travado} className="mt-2 min-w-0" data-formulario-fechar>
+      {valor.os.cliente && <p className="break-words text-ink">{valor.os.cliente}</p>}
+      <ol className="mt-2 divide-y divide-surface-linha rounded-lg border border-surface-border bg-white">
+        {valor.passos.map((p) => <Passo key={p.passo} p={p} f={valor} hoje={hoje} onChange={onChange} travado={travado} aoAbrir={aoAbrir} />)}
+      </ol>
+    </fieldset>
+  );
+}
+
+function Passo({ p, f, hoje, onChange, travado, aoAbrir }: {
+  p: PassoDoFechamento; f: FormularioFechar; hoje: string; onChange: (f: FormularioFechar) => void; travado: boolean; aoAbrir?: () => void;
+}) {
+  const id = `passo-fechar-${f.os.numero}-${p.passo}`;
+  const feito = p.situacao === "feito";
+  const antes = feito ? null : travadoPor(f, p.passo);
+  const marcavel = podeMarcar(p) && !antes;
+  // O campo em branco só pede resposta no passo marcado; o que o servidor achou aparece sempre
+  const falta = p.marcado ? faltaNoPasso(f, p, hoje) : p.falta;
+  const total = p.passo === "faturar" && !feito ? valorDaFatura(f) : null;
+  return (
+    <li className="px-3 py-1" data-passo-fechar={p.passo} data-situacao={p.situacao}>
+      <div className="flex min-h-10 items-center gap-2.5">
+        {feito
+          ? <Check className="h-4 w-4 shrink-0 text-ok-texto" aria-hidden />
+          : <input id={id} type="checkbox" className="h-4 w-4 shrink-0 accent-frivo-600" checked={p.marcado} disabled={!marcavel} onChange={(e) => onChange(alternarPasso(f, p.passo, e.target.checked))} />}
+        <label htmlFor={feito ? undefined : id} className={cn("min-w-0 flex-1 break-words font-medium", feito || marcavel ? "text-ink" : "text-ink-muted")}>{TITULO_PASSO[p.passo]}</label>
+        {feito && <span className="shrink-0 text-xs text-ok-texto">Já feito</span>}
+        {total !== null && <span className="shrink-0 font-semibold tabular-nums text-ink" data-valor-fatura>{formatarMoeda(total)}</span>}
+      </div>
+      <div className="-mt-1 space-y-1 pb-1.5 pl-[1.625rem] empty:hidden">
+        {p.linhas.map((l) => <p key={l} className="break-words text-ink-muted">{l}</p>)}
+        {p.passo === "materiais" && !feito && f.materiais.length > 0 && <Materiais f={f} onChange={onChange} travado={travado || !p.marcado} />}
+        {p.passo === "faturar" && p.situacao === "pronto" && p.marcado && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-ink" aria-hidden>Vencimento</span>
+            <span className="w-48 shrink-0"><InputData aria-label="Vencimento" value={f.vencimento} onChange={(vencimento) => onChange({ ...f, vencimento })} disabled={travado} /></span>
+          </div>
+        )}
+        {p.passo === "relatorio" && !feito && f.contatos.map((c) => (
+          <label key={c.id} className="flex min-h-9 items-center gap-2 text-ink">
+            <input type="checkbox" className="h-4 w-4 shrink-0 accent-frivo-600" checked={c.marcado} disabled={!p.marcado} data-contato-fechar={c.id}
+              onChange={(e) => onChange({ ...f, contatos: f.contatos.map((x) => (x.id === c.id ? { ...x, marcado: e.target.checked } : x)) })} />
+            <span className="min-w-0 break-words">{c.nome}{c.destino && <span className="text-ink-muted"> · {c.destino}</span>}</span>
+          </label>
+        ))}
+        {falta.map((x) => (
+          <p key={x} className="flex items-start gap-1.5 text-atencao-texto" data-falta-passo>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0 break-words">{x}</span>
+          </p>
+        ))}
+        {antes && <p className="text-ink-muted" data-depende>Depende do passo {TITULO_PASSO[antes.passo]}.</p>}
+        {p.resolver && !feito && falta.length > 0 && <Link href={p.resolver.href} onClick={aoAbrir} className="inline-block text-acento hover:underline" data-resolver-passo>{p.resolver.rotulo}</Link>}
+      </div>
+    </li>
+  );
+}
+
+function Materiais({ f, onChange, travado }: { f: FormularioFechar; onChange: (f: FormularioFechar) => void; travado: boolean }) {
+  return (
+    <ul className="space-y-2">
+      {f.materiais.map((m) => (
+        <li key={m.chave} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-material-fechar={m.chave}>
+          <span className="min-w-[10rem] flex-1">
+            <span className="block break-words text-ink">{m.nome}</span>
+            {m.detalhe && <span className="block break-words text-xs text-ink-muted">{m.detalhe}</span>}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <InputNumero aria-label={`Quantidade de ${m.nome}`} valor={m.quantidade} disabled={travado} className="w-20 text-right"
+              onChange={(quantidade) => onChange({ ...f, materiais: f.materiais.map((x) => (x.chave === m.chave ? { ...x, quantidade } : x)) })} />
+            <span className="text-ink-muted">{m.unidade}</span>
+          </span>
+          {m.valorUnitario !== undefined && <span className="w-24 text-right tabular-nums text-ink">{formatarMoeda(valorDoMaterial(m))}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Depois do Confirmar: cada passo com o que aconteceu. O que não saiu diz o motivo e onde se continua */
+export function PassosFeitos({ passos, aoAbrir }: { passos: ResultadoPasso[]; aoAbrir?: () => void }) {
+  return (
+    <ol className="mt-2 divide-y divide-surface-linha rounded-lg border border-surface-border bg-white" data-passos-feitos>
+      {passos.map((p) => {
+        const ok = p.situacao === "feito";
+        return (
+          <li key={p.passo} className="flex items-start gap-2.5 px-3 py-2" data-passo-feito={p.passo} data-situacao={p.situacao}>
+            {ok ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-ok-texto" aria-hidden /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-atrasado-texto" aria-hidden />}
+            <span className="min-w-0 flex-1">
+              <span className="block break-words font-medium text-ink">{TITULO_PASSO[p.passo]}{!ok && <span className="font-normal text-atrasado-texto"> · Não saiu</span>}</span>
+              <span className="block break-words text-ink-muted">{p.texto}</span>
+            </span>
+            {p.href && <Link href={p.href} onClick={aoAbrir} className="shrink-0 text-acento hover:underline">Abrir</Link>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

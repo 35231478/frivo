@@ -15,7 +15,7 @@ import type { PortalSession } from "@/lib/auth-portal";
 import { emailDePortalEmUso, MSG_EMAIL_PORTAL_EM_USO } from "@/lib/acesso/email-unico";
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { enviarConvitePortal, VALIDADE_CONVITE_PORTAL_HORAS } from "@/lib/portal/recuperacao";
-import { cabeMaisUm, locaisEscolhidos, msgLimiteAtingido, type SituacaoDoLimite } from "@/lib/portal/limite-acessos";
+import { cabeMaisUm, locaisEscolhidos, MSG_LIMITE_NO_PORTAL, type SituacaoDoLimite } from "@/lib/portal/limite-acessos";
 import { gravarLocais, limiteDoCliente, locaisDoCliente, ondeOcupaVaga } from "@/lib/portal/limite-acessos-server";
 import { papelELocais, registrarNoAcesso } from "@/lib/portal/historico-acesso-server";
 import type { AcaoDoAcesso } from "@/lib/portal/historico-acesso";
@@ -134,7 +134,7 @@ const MSG_LOCAL = "Escolha ao menos um local deste cliente.";
 async function semVaga(u: Usuario): Promise<Falha | null> {
   const s = await limiteDoCliente(u.empresaId, u.clienteId);
   // Quem convida pelo portal é o Administrador: o limite já vale (há alguém com papel)
-  if (s && !cabeMaisUm({ ...s, valendo: true })) return { erro: msgLimiteAtingido(s.limite), status: 409, limite: s.limite };
+  if (s && !cabeMaisUm({ ...s, valendo: true })) return { erro: MSG_LIMITE_NO_PORTAL, status: 409, limite: s.limite };
   return null;
 }
 
