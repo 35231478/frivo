@@ -88,7 +88,7 @@ describe.skipIf(!URL_PG)("produtos e saldo do Conta Azul (PostgreSQL real)", () 
     await prisma.categoriaProduto.createMany({ data: [{ id: "c-ele", empresaId: "e1", nome: "Elétrica" }, { id: "c-ant", empresaId: "e1", nome: "Antiga", ativo: false }, { id: "c-e2", empresaId: (await prisma.empresa.create({ data: { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" } })).id, nome: "Fluidos" }] });
     const t = [["Nome", "Categoria", "Aplicação"], ["Cabo PP", "eletrica", "Material"], ["R-410A", "Fluidos", "Consumo"], ["R-32", "FLUIDOS", ""], ["Gaxeta", "Antiga", "Peça"]];
     const p = (await importar("produtos", "previa", t)).json.analise;
-    expect([p.resumo.erros, p.colunasIgnoradas]).toEqual([0, []]);
+    expect([p.resumo.erros, p.resumo.avisos, p.colunasIgnoradas]).toEqual([0, 2, []]);
     expect(p.linhas.map((l: any) => l.avisos ?? [])).toEqual([[], ["categoria “Fluidos” não existe: será criada."], [], ["categoria “Antiga” está inativa e fica de fora. Reative em Estoque › Categorias de produto."]]);
     const r = (await importar("produtos", "confirmar", t)).json;
     expect(r.observacoes).toContain("Categoria criada (revise em Estoque › Categorias de produto): Fluidos.");

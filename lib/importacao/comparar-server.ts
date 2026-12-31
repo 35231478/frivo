@@ -42,7 +42,7 @@ function camposEscalares(model: string): string[] {
 type Atual = Record<string, unknown> & { id: string; atualizadoEm?: Date; _count?: { unidades: number } };
 
 export async function compararComOFrivo(entidade: EntidadeImportacao, analise: Analise, empresaId: string): Promise<Analise> {
-  if (entidade === "produtos") umAvisoPorCategoria(analise.linhas);
+  if (entidade === "produtos") { umAvisoPorCategoria(analise.linhas); analise.resumo = resumoDasLinhas(analise.linhas); }
   const m = MODELOS[entidade];
   if (!m) return analise;
   const linhas = analise.linhas.filter((l) => l.status === "atualizar" && l.existenteId && l.dados);
