@@ -27,8 +27,8 @@ export function almocoDaAgenda(inicio: string | null | undefined, fim: string | 
   return f > i ? { inicio: i, fim: f } : null;
 }
 
-/** As visitas chegam com o id do local; o servidor completa as coordenadas */
-export async function lugaresDasVisitas(db: Db, empresaId: string, visitas: readonly VisitaNaFila[], horaPadrao: string): Promise<Map<string, Lugar>> {
+/** As visitas chegam com o id do local; o servidor completa as coordenadas. `jaOcupado`: o que não está marcado na agenda (o dia que já passou) */
+export async function lugaresDasVisitas(db: Db, empresaId: string, visitas: readonly VisitaNaFila[], horaPadrao: string, op: { jaOcupado?: readonly Ocupacao[]; cadaUmaSozinha?: boolean } = {}): Promise<Map<string, Lugar>> {
   const comTecnico = visitas.filter((v) => v.tecnicos.length);
   const tecnicos = [...new Set(comTecnico.flatMap((v) => v.tecnicos))];
   const cfg = await db.configuracao.findUnique({ where: { empresaId }, select: { agendaFolgaMin: true, agendaAlmocoInicio: true, agendaAlmocoFim: true } });
@@ -71,7 +71,7 @@ export async function lugaresDasVisitas(db: Db, empresaId: string, visitas: read
     if (ids.length) for (const u of await db.unidade.findMany({ where: { id: { in: ids } }, select: { id: true, latitude: true, longitude: true } })) locais.set(u.id, { id: u.id, lat: u.latitude, lng: u.longitude });
   }
   const comCoordenadas = visitas.map((v) => (v.local?.id ? { ...v, local: locais.get(v.local.id) ?? v.local } : v));
-  return enfileirarVisitas(comCoordenadas, ocupadas, await jornadaDaEmpresa(db, empresaId), emMinutos(horaPadrao), {
-    janelaDoTecnico: (t, dia) => janelas.get(t)?.(dia), almocoPadrao, folgaMin,
+  return enfileirarVisitas(comCoordenadas, [...ocupadas, ...(op.jaOcupado ?? [])], await jornadaDaEmpresa(db, empresaId), emMinutos(horaPadrao), {
+    janelaDoTecnico: (t, dia) => janelas.get(t)?.(dia), almocoPadrao, folgaMin, cadaUmaSozinha: op.cadaUmaSozinha,
   });
 }

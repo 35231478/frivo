@@ -52,23 +52,25 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
  *    tipo do problema), equipamento (o que o cliente vinculou), contrato (regra única: travado / escolher / sem) e
  *    observação. "Aceitar e agendar" grava pela rota de sempre (POST /api/solicitacoes/[id]/aceitar).
  */
-export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
+export function AceitarNaGaveta({ id, tiposOs, inicial, onVoltar, onAceito }: {
   id: string;
   /** CAL-03: os tipos de OS ativos que a página do calendário já leu */
   tiposOs: { id: string; nome: string }[];
+  /** A sugestão marcada na solicitação: dia, hora e quem executa já preenchidos */
+  inicial?: { dia: string; hora: string; executor: { tipo: "tecnico" | "equipe"; id: string } } | null;
   onVoltar: () => void;
   /** Aceita: a gaveta tira a solicitação da lista e o calendário recarrega */
   onAceito: (id: string) => void;
 }) {
   const erros = useErrosDoFormulario();
   const horaPadrao = useHoraPadraoAgenda();
-  const [agendaMexida, setAgendaMexida] = useState(false);
+  const [agendaMexida, setAgendaMexida] = useState(!!inicial);
   const [dados, setDados] = useState<DadosDoAceite | null>(null);
   const [falhaCarga, setFalhaCarga] = useState("");
   const [tentativa, setTentativa] = useState(0);
   const opcoes = useOpcoesExecucao();
-  const [dia, setDia] = useState("");
-  const [hora, setHora] = useState("");
+  const [dia, setDia] = useState(inicial?.dia ?? "");
+  const [hora, setHora] = useState(inicial?.hora ?? "");
   const [duracaoMin, setDuracaoMin] = useState("");
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
@@ -96,6 +98,14 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
       .catch(() => { if (vivo) setFalhaCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [id, tentativa]);
+
+  const [posta, setPosta] = useState(!inicial);
+  useEffect(() => {
+    if (posta || opcoes.carregando || !dados || !inicial) return;
+    setPosta(true);
+    const v = aplicarExecutor(inicial.executor, opcoes, dados.tipoOsSugeridoId ?? "");
+    if (v) setExecucao(v);
+  }, [posta, opcoes, dados, inicial]);
 
   // Como na Nova OS (30/12): a Equipe da preventiva do contrato já vem nos tipos de OS que a usam
   const doContrato = useEquipeDoContrato({ contratoId, tipoOsId, opcoes, valor: execucao, aplicar: (v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); } });
