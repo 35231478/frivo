@@ -148,16 +148,20 @@ const pendente = (i: ItemNaLista) => i.situacao === "falta" || i.situacao === "b
 /**
  * Os passos que o guia mostra AGORA:
  *  - obrigatório que falta ou está bloqueado no aparelho, menos os adiados nesta abertura do app (o passo que
- *    precisava de sinal e não teve: "Fazer depois");
+ *    precisava de sinal e não teve, ou a permissão negada: "Fazer depois");
  *  - recomendado que falta e que o técnico ainda não dispensou ("Agora não", guardado no aparelho). Recomendado
  *    bloqueado não volta ao guia (o Perfil mostra).
+ *  - instalar vem ANTES de tudo: no iPhone o app instalado é outro lugar (outra entrada, outras permissões), e quem
+ *    permitia a câmera e a localização no Safari fazia tudo de novo no app. `semPush`: no Safari do iPhone não há como
+ *    ativar as notificações; o passo recomendado só aparece no app instalado.
  */
-export function passosDoGuia(lista: readonly ItemNaLista[], op: { dispensados?: Iterable<string>; adiados?: Iterable<string> } = {}): ItemNaLista[] {
+export function passosDoGuia(lista: readonly ItemNaLista[], op: { dispensados?: Iterable<string>; adiados?: Iterable<string>; semPush?: boolean } = {}): ItemNaLista[] {
   const dispensados = new Set(op.dispensados ?? []);
   const adiados = new Set(op.adiados ?? []);
-  return lista.filter((i) => (i.modo === "OBRIGATORIO"
+  const passos = lista.filter((i) => (i.modo === "OBRIGATORIO"
     ? pendente(i) && !adiados.has(i.item)
-    : i.situacao === "falta" && !dispensados.has(i.item) && !adiados.has(i.item)));
+    : i.situacao === "falta" && !dispensados.has(i.item) && !adiados.has(i.item) && !(op.semPush && i.item === "notificacoes")));
+  return [...passos.filter((i) => i.item === "instalar"), ...passos.filter((i) => i.item !== "instalar")];
 }
 
 /**
@@ -179,6 +183,14 @@ export function resumoDoPerfil(lista: readonly ItemNaLista[]): { texto: string; 
   if (!todos) return { texto: "Completo", alerta: false };
   const n = obrigatorios || todos;
   return { texto: n === 1 ? "Falta 1" : `Faltam ${n}`, alerta: lista.some((i) => i.modo === "OBRIGATORIO" && i.situacao === "bloqueado") };
+}
+
+export const MSG_INSTALADO = "Frivo instalado. O ícone está na tela inicial.";
+
+/** Como instalar sem o botão do navegador, com a entrada que o iPhone pede de novo no app instalado */
+export function comoInstalar(iphone: boolean): string {
+  return iphone ? "No Safari, toque em Compartilhar (o quadrado com a seta) › Adicionar à Tela de Início. Depois, abra o Frivo pelo ícone e entre com o e-mail e a senha."
+    : "No menu do navegador (os três pontos), toque em Instalar app ou Adicionar à tela inicial.";
 }
 
 /* ───────── permissões do aparelho (localização e câmera) ───────── */
@@ -336,6 +348,8 @@ export interface GuardadoPrimeiroAcesso {
   /** Permissões dadas NESTE aparelho (o iPhone volta a "perguntar" a cada abertura) */
   localizacao?: number;
   camera?: number;
+  /** Instalado a partir da aba do navegador (ela não vira o app: sem a marca, o passo pedia para instalar de novo) */
+  instalado?: number;
   /** Recomendados com "Agora não" no guia */
   dispensados?: string[];
   /** QA-14: o total do "N de M" do guia, fixado na primeira vez que o guia teve passos neste aparelho */

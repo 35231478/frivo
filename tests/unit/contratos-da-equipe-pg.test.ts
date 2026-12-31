@@ -311,6 +311,33 @@ describe.skipIf(!URL_PG)("Contratos da equipe (PostgreSQL real)", () => {
     const { cargaDasEquipes } = await import("@/lib/equipes/carga-server"), { ocupacao } = await import("@/lib/equipes/carga");
     const depois = await cargaDasEquipes("e1", ["eqNorte", "eqSul"], 1);
     expect([ocupacao(depois.get("eqNorte")![0]), ocupacao(depois.get("eqSul")![0])]).toEqual([1, 3]);
+    // A visita feita fica com quem a fez: ao passar, só a que falta fazer muda de equipe
+    await prisma.ordemServico.deleteMany({}); await prisma.contrato.update({ where: { id: "ct1" }, data: { equipePreventivaId: "eqNorte" } });
+    const feita = { status: "CONCLUIDA", duracaoMin: 240 }, osFeita = { status: "CONCLUIDA" };
+    await os("ct1", "2026-11-03", { ...NORTE, ...feita }, osFeita); await os("ct1", "2026-11-04", { ...NORTE, duracaoMin: 240, status: "EM_ANDAMENTO", iniciadaEm: AGORA }, { status: "EM_ANDAMENTO" });
+    await os("ct1", "2026-11-05", { ...feita, tecnicoId: "tBeto" }, osFeita); // sem equipe na OS: a do colaborador
+    await os("ct1", "2026-11-06", { ...feita, tecnicoId: "tRita", equipeId: "eqSul" }, osFeita); // a Sul substituiu a Norte
+    await os("ct1", "2026-11-27", { ...NORTE, duracaoMin: 240 });
+    const visitas = async () => {
+      const { numerosDasEquipes } = await import("@/lib/equipes/contratos-da-equipe-server");
+      const carga = await cargaDasEquipes("e1", ["eqNorte", "eqSul"], 1), n = await numerosDasEquipes("e1", ["eqNorte", "eqSul"], true);
+      return ["eqNorte", "eqSul"].map((q) => [carga.get(q)![0].visitas, n.porEquipe.get(q)?.visitas, ocupacao(carga.get(q)![0])]);
+    };
+    expect(await visitas()).toEqual([[4, 4, 11], [1, 1, 3]]);
+    expect((await chamar("daEquipe", "GET", { id: "eqNorte" })).json.contratos.find((c: any) => c.id === "ct1").visitasNoMes).toBe(4);
+    expect((await pedir({ contratoIds: ["ct1"], de: "eqNorte", para: "eqSul" })).json.ocupacao.map((l: any) => [l.meses[0].antes, l.meses[0].depois])).toEqual([[11, 8], [3, 5]]);
+    await mover(["ct1"], "eqSul", { levarFuturas: true });
+    expect(await visitas()).toEqual([[3, 3, 8], [2, 2, 5]]);
+    expect((await chamar("daEquipe", "GET", { id: "eqSul" })).json.contratos.find((c: any) => c.id === "ct1").visitasNoMes).toBe(2);
+    // Contrato sem equipe: quem recebe ganha só a que falta fazer; atendido por colaborador, a feita por ele fica com ele
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { equipePreventivaId: null } });
+    expect((await pedir({ contratoIds: ["ct1"], de: null, para: "eqVazia" })).json.ocupacao).toHaveLength(1);
+    expect((await pedir({ contratoIds: ["ct1"], de: null, para: "eqNorte" })).json.ocupacao.map((l: any) => [l.meses[0].antes, l.meses[0].depois])).toEqual([[8, 11]]);
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { tecnicoPreventivaId: "tBeto" } });
+    expect((await cargaDasEquipes("e1", ["t:tBeto", "eqNorte"], 1)).get("t:tBeto")).toMatchObject([{ visitas: 2 }]);
+    expect((await cargaDasEquipes("e1", ["eqNorte"], 1)).get("eqNorte")).toMatchObject([{ visitas: 2 }]);
+    await prisma.contrato.update({ where: { id: "ct1" }, data: { tecnicoPreventivaId: null, equipePreventivaId: "eqSul" } });
+
     // Outra empresa não lê; quem não vê as OS não recebe a conta; sem permissão, não entra
     como(permissoesTotais(), "e2"); expect((await pedir({ contratoIds: ["ct1"], de: "eqSul", para: "eqNorte" })).json.ocupacao).toEqual([]);
     como(montarPermissoes({ equipes: ["visualizar", "gerenciar"], contratos: ["visualizar", "editar"] }));

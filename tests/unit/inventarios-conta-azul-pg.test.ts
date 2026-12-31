@@ -212,6 +212,7 @@ describe.skipIf(!URL_PG)("Inventários como no Conta Azul (PostgreSQL real)", ()
   });
 
   it("a lista: nome, datas, pesquisa e período de criação", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, update: { controlarEstoqueVeiculo: true }, create: { empresaId: "e1", controlarEstoqueVeiculo: true } });
     const a = await abrir({ descricao: "Geral de dezembro" }), b = await abrir({ descricao: "Furgão", localTipo: "VEICULO", veiculoId: "v1" });
     await prisma.contagemEstoque.update({ where: { id: a }, data: { criadoEm: new Date("2026-01-10T12:00:00Z") } });
     // De antes da descrição: o nome vem do número

@@ -53,6 +53,13 @@ o progresso (contados/itens) e "Recontar N" quando há recontagem pedida.
   sem diferença.
 - **Fila do celular:** o mesmo item reenviado não duplica (um item por produto na contagem); o que chega atrasado (contado
   antes do que já está gravado) não sobrescreve o mais novo.
+- **Veículo:** só entra em Novo inventário com **Controlar estoque do veículo** ligado. Desligado, a contagem do veículo
+  trocaria o saldo da empresa pelo do veículo.
+- **Primeira contagem do veículo:** compara com o que estava registrado nele (carregado menos usado).
+  - Depósito já contado: o achado a mais soma ao saldo da empresa. Ex.: Depósito com 2,592 kg e veículo com 5,5 kg dão
+    8,092 kg na empresa, e o Depósito não fica negativo.
+  - Depósito ainda sem contagem: o contado vira a base, e a conta é refeita quando o Depósito for contado. O resultado é
+    o mesmo em qualquer ordem.
 - **Não contado = fora do ajuste.** Item sem diferença não gera movimento.
 - Trava por contagem (`pg_advisory_xact_lock`): contar, concluir, decidir e cancelar não correm juntos.
 
@@ -69,3 +76,13 @@ Não gerados nesta leva (sem app rodando com dados fictícios no ambiente). Tela
 - `estoque-contagem` (puro): a fila do aparelho, a busca, o próximo a contar, a conta da conferência.
 - `estoque-contagem-ui` (DOM real): a tela de contar às cegas, Próximo, a fila sem sinal que sobrevive a reabrir e sobe com o sinal, incluir e concluir.
 - `sql-estoque-contagem`: o SQL.
+
+## Decisão de 31/12/2026
+
+Aprovada pelo Edione (#2457): na primeira contagem do veículo, o que passa do registrado soma ao saldo da empresa. O
+veículo só é contado com o controle dele ligado.
+
+- **Atenção:** a empresa que contou o material dos veículos junto com o do Depósito verá sobra na primeira contagem do
+  veículo. A sobra aparece na conferência, antes de aprovar.
+- **Inventário de veículo contado e ainda não aprovado na publicação:** guarda a quantidade esperada antiga. Pedir
+  recontagem antes de aprovar.

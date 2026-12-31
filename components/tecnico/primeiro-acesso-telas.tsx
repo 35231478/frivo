@@ -17,8 +17,9 @@ import { redimensionar } from "@/components/perfil/perfil-client";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
 import { ativarNesteAparelho } from "@/lib/push";
+import { comoLiberar, ondeAbriu } from "@/lib/tecnico/liberar-permissao";
 import { TEXTO_PASSO } from "@/lib/tecnico/primeiros-dias";
-import { AVISO_MIN, PORQUE_PASSO, ROTULO_ITEM, ROTULO_SITUACAO, TITULO_PASSO, avisoDaPermissao, linhasLgpd, MSG_SEM_PIX, situacaoDasNotificacoes, textoLgpd, versaoLgpd, type ItemNaLista, type ItemPrimeiroAcesso, type SituacaoItem } from "@/lib/tecnico/primeiro-acesso";
+import { AVISO_MIN, PORQUE_PASSO, ROTULO_ITEM, ROTULO_SITUACAO, TITULO_PASSO, avisoDaPermissao, comoInstalar, linhasLgpd, MSG_SEM_PIX, situacaoDasNotificacoes, textoLgpd, versaoLgpd, type ItemNaLista, type ItemPrimeiroAcesso, type SituacaoItem } from "@/lib/tecnico/primeiro-acesso";
 import { permissaoCamera, usePrimeiroAcesso } from "@/components/tecnico/primeiro-acesso";
 
 /* ───────── o guia ───────── */
@@ -59,7 +60,11 @@ export function GuiaPrimeiroAcesso({ rodape }: { rodape?: React.ReactNode }) {
   if (!pa || !passos.length) return null;
   const atual = passos[0];
   const { n, total } = pa.contador;
-  const podeDepois = atual.modo === "OBRIGATORIO" && PRECISA_DE_SINAL.has(atual.item) && (!online || falhou === atual.item);
+  const semSinal = PRECISA_DE_SINAL.has(atual.item) && (!online || falhou === atual.item);
+  // Permissão negada: o navegador não pergunta de novo, e a pessoa ficava presa aqui sem ver o dia. Segue para as visitas
+  // (a foto sai pela câmera do celular, e a chegada pelo botão); o passo volta na próxima abertura e fica no Perfil
+  const negada = (atual.item === "camera" || atual.item === "localizacao") && (atual.situacao === "bloqueado" || falhou === atual.item);
+  const podeDepois = atual.modo === "OBRIGATORIO" && (semSinal || negada);
   return (
     <div className="space-y-4 pb-2" data-guia-primeiro-acesso data-passo={atual.item}>
       <div className="space-y-2">
@@ -80,7 +85,7 @@ export function GuiaPrimeiroAcesso({ rodape }: { rodape?: React.ReactNode }) {
         <button type="button" onClick={() => void pa.dispensar(atual.item)} className={BOTAO_DISCRETO} data-agora-nao>Agora não</button>
       )}
       {podeDepois && (
-        <button type="button" onClick={() => pa.adiar(atual.item)} className={BOTAO_DISCRETO} data-fazer-depois>Fazer quando tiver sinal</button>
+        <button type="button" onClick={() => pa.adiar(atual.item)} className={BOTAO_DISCRETO} data-fazer-depois>{negada ? "Fazer depois" : "Fazer quando tiver sinal"}</button>
       )}
       {rodape}
     </div>
@@ -95,8 +100,8 @@ export function PassoPrimeiroAcesso({ item, situacao, aoFalhar }: { item: ItemPr
     case "pix": return <PassoConferir item="PIX" situacao={situacao} aoFalhar={aoFalhar} />;
     case "senha": return <PassoSenha situacao={situacao} />;
     case "assinatura": return <PassoAssinatura />;
-    case "localizacao": return <PassoPermissao tipo="localizacao" situacao={situacao} />;
-    case "camera": return <PassoPermissao tipo="camera" situacao={situacao} />;
+    case "localizacao": return <PassoPermissao tipo="localizacao" situacao={situacao} aoFalhar={aoFalhar} />;
+    case "camera": return <PassoPermissao tipo="camera" situacao={situacao} aoFalhar={aoFalhar} />;
     case "lgpd": return <PassoLgpd situacao={situacao} />;
     case "notificacoes": return <PassoNotificacoes aoFalhar={aoFalhar} />;
     case "instalar": return <PassoInstalar situacao={situacao} />;
@@ -250,11 +255,10 @@ function PassoAssinatura() {
 }
 
 /** Localização ou câmera: pede a permissão do aparelho uma vez (o próprio navegador pergunta) */
-function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; situacao: SituacaoItem }) {
+function PassoPermissao({ tipo, situacao, aoFalhar }: { tipo: "localizacao" | "camera"; situacao: SituacaoItem; aoFalhar?: () => void }) {
   const pa = usePrimeiroAcesso();
   const [pedindo, setPedindo] = useState(false);
   const [motivo, setMotivo] = useState<string | null>(null);
-  const nome = tipo === "localizacao" ? "localização" : "câmera";
 
   async function permitir() {
     if (!pa) return;
@@ -269,11 +273,15 @@ function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; si
     } else {
       // Velocidade (g1-09): o módulo da câmera (com o leitor de QR) só carrega aqui, no toque, e não na abertura do app
       const { abrirCamera, causaSemCamera, pararCamera } = await import("@/lib/qr/leitor");
-      try { pararCamera(await abrirCamera()); ok = true; } catch (e) { setMotivo(causaSemCamera(e)); }
+      try { pararCamera(await abrirCamera()); ok = true; } catch (e) {
+        // Negada: o mesmo aviso da localização (o caminho para liberar está logo acima)
+        setMotivo((await permissaoCamera()) === "denied" ? "Câmera não permitida neste celular." : causaSemCamera(e));
+      }
     }
     if (ok) await pa.marcar(tipo === "localizacao" ? { localizacao: Date.now() } : { camera: Date.now() });
     const aviso = avisoDaPermissao(tipo, antes, ok);
     if (aviso) toast(aviso);
+    if (!ok) aoFalhar?.();
     setPedindo(false);
     pa.reler();
   }
@@ -281,12 +289,13 @@ function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; si
   const rotulo = situacao === "feito" ? "Permitida" : situacao === "bloqueado" ? "Bloqueada" : situacao === "indisponivel" ? "Indisponível" : "Não permitida";
   return (
     <div className={PILHA} data-passo-permissao={tipo}>
-      <LinhaSituacao rotulo={tipo === "localizacao" ? "Localização" : "Câmera"} situacao={situacao} texto={rotulo} data-situacao-permissao={situacao}
-        dica={situacao === "bloqueado" ? { rotulo: `Como liberar a ${nome}`, texto: `Nas configurações do navegador (ou do celular, em Apps, Frivo), libere a ${nome} para este site e toque em Tentar de novo.` } : null} />
+      <LinhaSituacao rotulo={tipo === "localizacao" ? "Localização" : "Câmera"} situacao={situacao} texto={rotulo} data-situacao-permissao={situacao} />
+      {/* Negada: o caminho para liberar fica à vista (estava só no (i)) */}
+      {(situacao === "bloqueado" || (motivo && situacao === "falta")) && <p className="px-1 text-base text-ink" data-como-liberar>{comoLiberar(tipo, ondeAbriu())}</p>}
       {situacao !== "feito" && situacao !== "indisponivel" && (
         <button type="button" onClick={() => void permitir()} disabled={pedindo} className={BOTAO_PRINCIPAL} data-permitir={tipo}>
           {pedindo && <Loader2 className="w-5 h-5 animate-spin" aria-hidden />}
-          {situacao === "bloqueado" ? "Tentar de novo" : tipo === "localizacao" ? "Permitir localização" : "Permitir câmera"}
+          {situacao === "bloqueado" || motivo ? "Tentar de novo" : tipo === "localizacao" ? "Permitir localização" : "Permitir câmera"}
         </button>
       )}
       {motivo && situacao !== "feito" && <p role="alert" className="text-sm text-atrasado" data-motivo-permissao>{motivo}</p>}
@@ -344,39 +353,39 @@ function PassoNotificacoes({ aoFalhar }: { aoFalhar?: () => void }) {
     pa.reler();
   }
   const s = situacaoDasNotificacoes(push.situacao);
-  const passoPush = push.situacao === "instalar-iphone" ? "instalar-iphone" : push.situacao === "bloqueado" ? "bloqueado" : null;
   return (
     <div className={PILHA} data-passo-notificacoes={push.situacao}>
       <LinhaSituacao rotulo="Notificações" situacao={s}
         texto={push.situacao === "instalar-iphone" ? "Instale o app antes" : s === "feito" ? "Ligadas" : s === "bloqueado" ? "Bloqueadas" : s === "indisponivel" ? "Indisponíveis" : "Desligadas"}
-        dica={passoPush ? { rotulo: "Como fazer", texto: TEXTO_PASSO[passoPush] } : null} />
+        dica={push.situacao === "instalar-iphone" ? { rotulo: "Como fazer", texto: TEXTO_PASSO["instalar-iphone"] } : null} />
+      {push.situacao === "bloqueado" && <p className="px-1 text-base text-ink" data-como-liberar>{comoLiberar("notificacoes", ondeAbriu())}</p>}
       {push.situacao === "inativo" && <button type="button" onClick={() => void ativar()} disabled={ocupado} className={BOTAO_PRINCIPAL} data-ativar-notificacoes>Ativar</button>}
       {push.situacao === "bloqueado" && <button type="button" onClick={pa.reler} className={BOTAO_SECUNDARIO} data-tentar-notificacoes>Tentar de novo</button>}
     </div>
   );
 }
 
-/** Como instalar neste aparelho: no iPhone, o caminho do Safari; nos outros, o menu do navegador */
-const comoInstalar = () => (iphone() ? TEXTO_PASSO["instalar-iphone"] : "No menu do navegador (os três pontos), toque em Instalar app ou Adicionar à tela inicial.");
-
 /**
  * O (i) do título do passo: o porquê. Varredura g1-34: no Instalar ainda não feito, o "como instalar" vai junto, no
  * mesmo (i) (antes era um segundo (i) na linha da situação).
  */
 function porqueDoPasso(item: ItemPrimeiroAcesso, situacao: SituacaoItem): string {
-  return item === "instalar" && situacao !== "feito" ? `${PORQUE_PASSO.instalar} ${comoInstalar()}` : PORQUE_PASSO[item];
+  return item === "instalar" && situacao !== "feito" ? `${PORQUE_PASSO.instalar} ${comoInstalar(iphone())}` : PORQUE_PASSO[item];
 }
 
 /** Instalar na tela inicial: o pedido do navegador quando ele oferece; o caminho (Safari ou menu) no (i) do título */
 function PassoInstalar({ situacao }: { situacao: SituacaoItem }) {
   const pa = usePrimeiroAcesso();
+  const { email } = useTecnico().usuario;
   if (!pa) return null;
   return (
     <div className={PILHA} data-passo-instalar>
       <LinhaSituacao rotulo="Tela inicial" situacao={situacao} texto={situacao === "feito" ? "Instalado" : "Não instalado"} />
+      {/* No iPhone o app instalado pede a entrada de novo: o e-mail do convite à vista, para não procurar */}
+      {situacao !== "feito" && iphone() && email && <section className={CARTAO}><LinhaRotulo rotulo="E-mail" valor={email} data-email-de-acesso="" /></section>}
       {situacao !== "feito" && pa.instalar && <button type="button" onClick={() => void pa.instalar?.()} className={BOTAO_PRINCIPAL} data-instalar-app>Instalar</button>}
       {/* 23/12: sem o botão do navegador, a tela não dizia o que fazer (o caminho estava só no (i)) */}
-      {situacao !== "feito" && !pa.instalar && <p className="px-1 text-base text-ink" data-como-instalar>{comoInstalar()}</p>}
+      {situacao !== "feito" && !pa.instalar && <p className="px-1 text-base text-ink" data-como-instalar>{comoInstalar(iphone())}</p>}
     </div>
   );
 }
@@ -398,7 +407,7 @@ function PassoFoto({ aoFalhar }: { aoFalhar?: () => void }) {
     if (!imagem) { setMsg("Não foi possível processar a imagem. Tente de novo."); return; }
     setEnviando(true);
     try {
-      const r = await fetch("/api/perfil/avatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
+      const r = await buscarComPrazo("/api/perfil/avatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto. Tente de novo."); return; }
       definirAvatar(d.avatar);

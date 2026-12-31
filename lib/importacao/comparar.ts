@@ -17,7 +17,7 @@ const ROTULOS: Record<string, string> = {
   inscricaoEstadual: "inscrição estadual", email: "e-mail", telefone: "telefone", celular: "celular", contato: "contato", cep: "CEP",
   endereco: "endereço", numero: "número", complemento: "complemento", bairro: "bairro", cidade: "cidade", estado: "UF",
   segmento: "segmento", origem: "origem", tabelaPrecoId: "tabela de preço", observacoes: "observações", descricao: "descrição",
-  unidade: "unidade", valorPadrao: "preço", estoqueMinimo: "estoque mínimo", uso: "uso", localEstoque: "local do estoque",
+  unidade: "unidade", valorPadrao: "preço", estoqueMinimo: "estoque mínimo", uso: "uso", categoriaProdutoId: "categoria", localEstoque: "local do estoque",
   codigoOrigem: "código de origem", ncm: "NCM", cest: "CEST", origemMercadoria: "origem da mercadoria",
   unidadeTributavel: "unidade tributável", gtin: "EAN", codigo: "código",
 };

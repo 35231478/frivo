@@ -2,7 +2,8 @@
  * O mês fechado do financeiro, no servidor (regras em mes-fechado.ts). Só da empresa.
  *
  *  - `mesesFechados`: os meses que não mudam mais.
- *  - `exigirMesAberto`: para a conta que nasce, pelo dia da competência dela.
+ *  - `exigirMesAberto`: para a conta que nasce, pelo dia da competência dela. A tela e a planilha, que mostram o aviso
+ *    antes de gravar, dizem os meses que a pessoa viu (`aceitos`) e a conta entra; os outros módulos são recusados.
  *  - `comMesAberto`: para tudo que mexe em conta que já existe. Tira a foto do que as contas do escopo valem na
  *    competência, roda a gravação e confere de novo: se um mês fechado mudou, recusa, e a transação volta inteira. É por
  *    isso que PRECISA rodar dentro da transação da gravação.
@@ -11,6 +12,7 @@
  * (tests/unit/mes-fechado-cobertura.test.ts).
  */
 import type { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { RECUPERACAO_POSTERIOR } from "@/lib/financeiro/perda-estorno";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
@@ -18,7 +20,7 @@ import { diaDaDespesa, diaDaReceita } from "@/lib/financeiro/competencia";
 import { encargosDaRenegociacao, encargosDoPagamento, encargosDoRecebimento, valorDoLancamentoPagar, type ParteEncargo } from "@/lib/financeiro/encargos-baixa";
 import { ErroConta } from "@/lib/financeiro/erro-conta";
 import {
-  MSG_MES_EM_ANDAMENTO, MSG_MOTIVO_REABRIR, mesesMexidos, msgCompetenciaMantida, msgJaFechado, msgMesFechado, msgNaoFechado, situacaoDoMes,
+  MSG_MES_EM_ANDAMENTO, MSG_MOTIVO_REABRIR, mesesMexidos, msgBaixaEmMesFechado, msgCompetenciaMantida, msgJaFechado, msgMesFechado, msgNaoFechado, situacaoDoMes,
   type AcaoFechamento, type AtoFechamento, type FotoDaCompetencia, type SituacaoDoMes,
 } from "@/lib/financeiro/mes-fechado";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
@@ -29,7 +31,7 @@ type Db = Tx | typeof prisma;
 
 /** A gravação mudaria um mês fechado (409). `extra` leva o código e os meses para a tela */
 export class ErroMesFechado extends ErroConta {
-  constructor(public meses: string[]) { super(409, msgMesFechado(meses), { codigo: "MES_FECHADO", meses }); }
+  constructor(public meses: string[], mensagem = msgMesFechado(meses), extra: Record<string, unknown> = {}) { super(409, mensagem, { codigo: "MES_FECHADO", meses, ...extra }); }
 }
 
 /* ───────── Quais meses estão fechados ───────── */
@@ -88,18 +90,37 @@ export async function mudarFechamento(
 
 /* ───────── A conta que nasce ───────── */
 
+/** No corpo da Nova receita e da Nova despesa: os meses fechados que o aviso da tela mostrou */
+export const mesesFechadosVistosSchema = z.array(z.string().regex(/^\d{4}-\d{2}$/)).max(200).optional();
+
 /** Os meses fechados, com a trava que impede o mês de fechar no meio desta gravação (vale até o fim da transação) */
 async function fechadosParaGravar(tx: Db, empresaId: string): Promise<Set<string>> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${chaveDaTrava(empresaId)}))`;
   return mesesFechados(empresaId, tx);
 }
 
-/** Recusa a conta nova que cairia num mês fechado. `dias`: o dia da competência de cada uma (vazio = hoje) */
-export async function exigirMesAberto(tx: Db, empresaId: string, dias: readonly (Date | string | null | undefined)[]): Promise<void> {
+/** Os meses fechados em que a conta nova pode entrar: os que a tela avisou. "TODOS": a planilha, que avisa na conferência */
+export type MesesAceitos = readonly string[] | "TODOS";
+
+/**
+ * Recusa a conta nova que cairia num mês fechado. `dias`: o dia da competência de cada uma (vazio = hoje). `aceitos`: só
+ * a criação pela tela e pela planilha; quem não mostra o aviso não manda, e a recusa vale.
+ */
+export async function exigirMesAberto(tx: Db, empresaId: string, dias: readonly (Date | string | null | undefined)[], aceitos: MesesAceitos = []): Promise<void> {
   const fechados = await fechadosParaGravar(tx, empresaId);
   if (!fechados.size) return;
-  const meses = dias.map((d) => (d ? chaveDiaCivil(d) : chaveHojeBR()).slice(0, 7)).filter((m) => fechados.has(m));
-  if (meses.length) throw new ErroMesFechado([...new Set(meses)].sort());
+  if (aceitos === "TODOS") return;
+  const meses = dias.map((d) => (d ? chaveDiaCivil(d) : chaveHojeBR()).slice(0, 7)).filter((m) => fechados.has(m) && !aceitos.includes(m));
+  if (!meses.length) return;
+  const unicos = [...new Set(meses)].sort();
+  // `lancamento`: a Nova receita e a Nova despesa mostram o aviso e salvam de novo
+  throw new ErroMesFechado(unicos, msgMesFechado(unicos), { lancamento: true });
+}
+
+/** Recusa o pagamento ou o recebimento com data dentro de um mês fechado. O que o banco comprova não passa por aqui */
+export async function exigirBaixaEmMesAberto(tx: Db, empresaId: string, data: Date): Promise<void> {
+  const mes = chaveDiaCivil(data).slice(0, 7);
+  if ((await fechadosParaGravar(tx, empresaId)).has(mes)) throw new ErroMesFechado([mes], msgBaixaEmMesFechado(mes));
 }
 
 /* ───────── A conta que já existe ───────── */

@@ -36,6 +36,9 @@ describe("o atalho Novo plano de manutenção", () => {
   });
 
   it("a página /pmoc/novo passa o contrato (e o cliente e o local) ao editor; id torto é descartado", async () => {
+    // Antes do começo do contrato: com ele já em curso o plano vai de hoje em diante (o caso seguinte)
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-20T15:00:00Z"));
     const { default: Novo } = await import("@/app/(dashboard)/pmoc/novo/page");
     renderToStaticMarkup(await Novo({ searchParams: Promise.resolve({ clienteId: "c1", contratoId: "ct1", unidadeId: "u1" }) }));
     // o contrato de 01/01 a 30/06/2027: o plano nasce com a vigência dele (antes: hoje e mais um ano)
@@ -43,6 +46,7 @@ describe("o atalho Novo plano de manutenção", () => {
     renderToStaticMarkup(await Novo({ searchParams: Promise.resolve({ clienteId: "c1", contratoId: "x'; drop" }) }));
     expect(editor.props.daObra.contratoId).toBe("");
     expect(editor.props.daObra.vigencia).toBeNull();
+    vi.useRealTimers();
   });
 
   it("contrato longo, já começado: o plano vai de hoje a um ano; contrato de outra empresa não empresta a vigência", async () => {

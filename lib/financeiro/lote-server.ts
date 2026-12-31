@@ -22,7 +22,7 @@ import {
   chaveDoVencimento, datasNovas, ehAprovacao, motivoEmAberto, motivoLotePagar, motivoLoteReceber, resumoLote, type AcaoLote, type ItemLote, type ParamsVencimento,
 } from "@/lib/financeiro/acoes-lote";
 import { motivosDoVale } from "@/lib/folha/vales-server";
-import { ErroMesFechado, comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { ErroMesFechado, comMesAberto, exigirBaixaEmMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { baseDaAprovacao, exigeAprovacao, situacaoAprovacao, voltarParaAprovacao } from "@/lib/financeiro/aprovacao-pagamento-server";
 
 /**
@@ -278,6 +278,7 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         const data = diaCivilDeChave(p.data!)!;
         const saida = p.contaBancariaId ?? c.contaBancariaId ?? null;
         const juros = Math.round(Number(p.encargos?.[c.id] ?? 0) * 100) / 100, pago = Math.round((item.saldo + juros) * 100) / 100;
+        await exigirBaixaEmMesAberto(tx, p.empresaId, data);
         await tx.pagamentoContaPagar.create({
           data: {
             contaPagarId: c.id, valor: pago, jurosMulta: juros > 0 ? juros : null, dataPagamento: data, formaPagamento: p.formaPagamento ?? null,

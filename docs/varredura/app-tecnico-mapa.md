@@ -390,3 +390,17 @@ Prints: `docs/varredura/prints/app-tecnico/pedir-material/`.
 | Visitas da equipe › título em 390 | "Orçamento/Vistoria" quebrava no meio; o título tem a largura toda e o botão fica embaixo | corrigido |
 
 Prints: `docs/varredura/prints/app-tecnico/assumir-visita/`.
+
+## O primeiro dia do técnico (30/12, do convite à primeira OS)
+
+| Tela | O que faz | Resultado |
+|---|---|---|
+| Convite › Definir senha e entrar, com a internet caindo | Grava a senha uma vez; o segundo toque entra | corrigido |
+| Login › Entrar, sem internet | Diz "Sem conexão. Tente de novo." e fica na tela | corrigido |
+| Primeiro acesso › Instale o app | Primeiro passo; o botão do Android não se perde mais no login | corrigido |
+| Primeiro acesso › Permita a localização / a câmera, negadas | Mostra onde liberar e deixa seguir com "Fazer depois" | corrigido |
+| Hoje › Cheguei | "Registrando..." na hora; o segundo toque não conta | corrigido |
+| OS › Ler etiqueta e fotos, com a câmera negada | Foto do QR, código digitado ou câmera do celular | ok |
+| OS › Material, despesa, conclusão e assinatura sem sinal | Sobem na volta do sinal, uma vez cada | ok |
+
+Relatório: `docs/app-tecnico/primeiro-dia-do-convite.md`. Prints: `docs/varredura/prints/app-tecnico/primeiro-dia/`.

@@ -25,7 +25,7 @@ import { PassarContratos, passarContratos, useFuturasDosContratos } from "@/comp
 export type AbaEquipe = "dados" | "contratos";
 export interface EquipeDaGaveta { id: string; nome: string; cor: string; ativa: boolean; lider: string | null; membros: string[]; veiculos: string[]; observacoes: string | null }
 
-export const DICA_VISITAS = "Visitas dos contratos da equipe neste mês, feitas e a fazer, nos tipos de OS com “Usar a equipe do contrato”.";
+export const DICA_VISITAS = "Visitas de contrato neste mês, nos tipos de OS com “Usar a equipe do contrato”: as feitas pela equipe e as a fazer nos contratos dela.";
 
 /**
  * A ficha rápida da equipe, no jeito da ficha do Field: Dados e Contratos. `equipe` null = os contratos sem equipe, só com a
@@ -111,7 +111,13 @@ function Contratos({ equipeId, nome, ativa, podeMover, aoMudar }: { equipeId: st
   const adicionar = podeMover && equipeId && ativa ? (
     <Button type="button" onClick={() => setModo("adicionar")} data-adicionar-contratos><Plus className="w-4 h-4" aria-hidden /> Adicionar contratos</Button>
   ) : null;
-  if (!lista.length) return <PrimeiraVez icone={FileText} frase={equipeId ? "Nenhum contrato nesta equipe." : "Nenhum contrato sem equipe."} acao={adicionar} data-sem-contratos />;
+  // Sem contrato, a carga ainda aparece se a equipe fez visitas (as de um contrato que passou para outra ficam com ela)
+  if (!lista.length) return (
+    <div className="space-y-4">
+      {carga?.some((m) => m.visitas > 0) && <CargaDaEquipe meses={carga} />}
+      <PrimeiraVez icone={FileText} frase={equipeId ? "Nenhum contrato nesta equipe." : "Nenhum contrato sem equipe."} acao={adicionar} data-sem-contratos />
+    </div>
+  );
 
   return (
     <div className="space-y-4" data-aba-contratos>

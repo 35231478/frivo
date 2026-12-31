@@ -15,10 +15,21 @@ import { ENTIDADE_FOTOS, NOME_FOTOS } from "@/lib/importacao/fotos-equipamentos-
 import { ENTIDADE_ETIQUETAS, NOME_ETIQUETAS } from "@/lib/importacao/etiquetas-equipamentos-regras";
 
 /** As planilhas que COMPLETAM os equipamentos: o lote não cria cadastro, põe foto ou etiqueta em quem já existe */
-export const COMPLEMENTOS: Record<string, { planilha: string; singular: string; plural: string }> = {
+export const COMPLEMENTOS: Record<string, { planilha: string; singular: string; plural: string; /** O que o desfazer tira ("tiradas"); padrão: feminino */ masculino?: boolean; /** Título do que sai; padrão: "Sai do equipamento" */ sai?: string; /** Título do que o lote só atualizou */ atualizados?: string }> = {
   [ENTIDADE_FOTOS]: { planilha: NOME_FOTOS.plural, singular: "foto", plural: "fotos" },
   [ENTIDADE_ETIQUETAS]: { planilha: NOME_ETIQUETAS.plural, singular: "etiqueta", plural: "etiquetas" },
+  // Saldo de estoque: a quantidade não se desfaz; sai o custo que entrou no produto que não tinha nenhum
+  estoque: { planilha: "saldos de estoque", singular: "custo", plural: "custos", masculino: true, sai: "Sai o custo médio (Saldo inicial)", atualizados: "A quantidade fica" },
 };
+/** "3 etiquetas tiradas", "1 custo tirado" */
+export const textoTirados = (entidade: string, n: number) => {
+  const c = COMPLEMENTOS[entidade];
+  return `${n} ${n === 1 ? c.singular : c.plural} tirad${c.masculino ? "o" : "a"}${n === 1 ? "" : "s"}`;
+};
+/** Nos itens do lote: o lançamento do razão que trouxe o custo da planilha de saldo */
+export const CUSTOS_INICIAIS = "custosIniciais";
+/** A observação da entrada que perdeu o custo no desfazer: sem a marca, não volta a dizer "Saldo inicial" */
+export const OBS_CUSTO_DESFEITO = "Quantidade da planilha de saldos (custo desfeito)";
 
 export interface CadastroDoLote {
   /** Delegate do Prisma */
@@ -60,6 +71,9 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   tiposEquipamento: { delegate: "tipoEquipamentoCustom", model: "TipoEquipamentoCustom", singular: "tipo de equipamento", plural: "tipos de equipamento", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
   clientes: { delegate: "cliente", model: "Cliente", singular: "cliente", plural: "clientes", ordem: 3, permissao: [["clientes", "excluir"]] },
   cargos: { delegate: "cargo", model: "Cargo", singular: "cargo", plural: "cargos", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
+  categoriasProduto: { delegate: "categoriaProduto", model: "CategoriaProduto", singular: "categoria de produto", plural: "categorias de produto", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
+  // O lançamento sai (o ajuste de custo médio) ou perde só o custo (a entrada, que tem quantidade): lib/importacao/lotes
+  [CUSTOS_INICIAIS]: { delegate: "movimentacaoEstoque", model: "MovimentacaoEstoque", singular: "custo de saldo inicial", plural: "custos de saldo inicial", ordem: 1, permissao: [["estoque", "gerenciar"]], modulo: "estoque", falta: "lançar estoque" },
   // Leva 6. Contrato: pela tela, "excluir" encerra (Contratos › Editar); aqui só sai o que o lote criou e ninguém usou
   contratos: { delegate: "contrato", model: "Contrato", singular: "contrato", plural: "contratos", ordem: 1, permissao: [["contratos", "editar"]], modulo: "contratos", falta: "editar contratos", ignorar: ["unidades", "historicoStatus", "itens"] },
   pmocs: { delegate: "pmoc", model: "Pmoc", singular: "plano PMOC", plural: "planos PMOC", ordem: 1, permissao: [["pmoc", "excluir"]], modulo: "pmoc", falta: "excluir planos PMOC", ignorar: ["equipamentos", "historico"] },
@@ -291,13 +305,13 @@ export type Situacao = "ativo" | "desfeito" | "parcial" | "so-atualizou";
 
 /**
  * Situação do lote na lista:
- *  - "so-atualizou": não criou nada (só há o que listar, nada a desfazer);
+ *  - "so-atualizou": não criou nada (só há o que listar, nada a desfazer). O saldo de estoque que trouxe custo tem o que desfazer;
  *  - "desfeito": já foi desfeito e nada do que ele criou sobrou por ele;
  *  - "parcial": foi desfeito, mas parte do que ele criou ficou (em uso) — dá para tentar de novo;
  *  - "ativo": nunca foi desfeito.
  */
 export function situacaoDoLote(l: LoteSituacao): Situacao {
-  if (l.criados === 0) return "so-atualizou";
+  if (l.criados === 0 && !l.pendentes && !l.apagados) return "so-atualizou";
   if (!l.desfeitoEm) return "ativo";
   return l.pendentes > 0 ? "parcial" : "desfeito";
 }
@@ -305,6 +319,10 @@ export function situacaoDoLote(l: LoteSituacao): Situacao {
 export const ROTULO_SITUACAO: Record<Situacao, string> = {
   ativo: "", desfeito: "Desfeita", parcial: "Desfeita em parte", "so-atualizou": "Só atualizou",
 };
+
+/** No saldo de estoque, o desfazer tira o custo e a quantidade fica: "Desfeita" diria mais do que foi feito */
+export const rotuloSituacao = (l: LoteSituacao & { entidade: string }, s = situacaoDoLote(l)) =>
+  s === "desfeito" && l.entidade === "estoque" ? "Custo desfeito" : ROTULO_SITUACAO[s];
 
 /** "3 criados · 2 atualizados · 1 com erro · 4 avisos" (o que é zero não aparece, exceto quando tudo é zero) */
 export function resumoContagens(l: { criados: number; atualizados: number; comErro: number; avisos: number; entidade?: string }): string {

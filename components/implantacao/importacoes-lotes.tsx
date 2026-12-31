@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { IMPORTACOES, type EntidadeImportacao } from "@/lib/importacao/entidades";
-import { CADASTROS_DO_LOTE, COMPLEMENTOS, LOTE_LANCAMENTOS, loteDeContas, resumoContagens, ROTULO_SITUACAO, situacaoDoLote } from "@/lib/importacao/lotes-regras";
+import { CADASTROS_DO_LOTE, COMPLEMENTOS, LOTE_LANCAMENTOS, loteDeContas, resumoContagens, rotuloSituacao, situacaoDoLote, textoTirados } from "@/lib/importacao/lotes-regras";
 import type { ItemDesfazer, LoteLista, PreviaDesfazer } from "@/lib/importacao/lotes";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -72,7 +72,7 @@ function useDesfazerLote(onDesfeito?: (terminou: boolean) => void) {
       // Receitas (conta lançada não se apaga): saem como no Excluir da linha
       const logica = excluiLogico(aberto.entidade);
       toast(j.apagados
-        ? `${j.apagados} ${complemento ? (j.apagados === 1 ? `${complemento.singular} tirada` : `${complemento.plural} tiradas`) : logica ? (j.apagados === 1 ? "registro excluído" : "registros excluídos") : j.apagados === 1 ? "registro apagado" : "registros apagados"}${j.ficam?.length ? ` · ${j.ficam.length} ficaram` : ""}`
+        ? `${complemento ? textoTirados(aberto.entidade, j.apagados) : `${j.apagados} ${logica ? (j.apagados === 1 ? "registro excluído" : "registros excluídos") : j.apagados === 1 ? "registro apagado" : "registros apagados"}`}${j.ficam?.length ? ` · ${j.ficam.length} ficaram` : ""}`
         : logica ? "Nada foi excluído" : "Nada foi apagado");
       setAberto(null); setPrevia(null); terminou = true;
     } catch (e) {
@@ -145,16 +145,16 @@ export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semD
                   <p className="text-sm text-ink flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-semibold">{nomePlanilha(l.entidade)}</span>
                     <span className="text-ink-muted truncate max-w-[16rem]" title={l.arquivo}>{l.arquivo}</span>
-                    {ROTULO_SITUACAO[s] && (
+                    {rotuloSituacao(l) && (
                       <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium",
                         s === "parcial" ? "border-atencao bg-atencao-claro text-atencao-texto" : "border-surface-border bg-surface-alt text-ink-muted")}>
-                        {ROTULO_SITUACAO[s]}
+                        {rotuloSituacao(l)}
                       </span>
                     )}
                   </p>
                   <p className="text-xs text-ink-muted">
                     {formatarDataHora(l.criadoEm)} · {l.quem ?? "usuário removido"} · <span className="tabular-nums">{resumoContagens(l)}</span>
-                    {l.desfeitoEm && <> · desfeita {formatarDataHora(l.desfeitoEm)}{l.desfeitoPor ? ` por ${l.desfeitoPor}` : ""} ({l.apagados} {COMPLEMENTOS[l.entidade] ? (l.apagados === 1 ? "tirada" : "tiradas") : l.apagados === 1 ? "apagado" : "apagados"})</>}
+                    {l.desfeitoEm && <> · desfeita {formatarDataHora(l.desfeitoEm)}{l.desfeitoPor ? ` por ${l.desfeitoPor}` : ""} ({COMPLEMENTOS[l.entidade] ? textoTirados(l.entidade, l.apagados) : `${l.apagados} ${l.apagados === 1 ? "apagado" : "apagados"}`})</>}
                   </p>
                 </div>
                 <Button variant="secondary" size="sm" className="self-start sm:self-auto shrink-0" onClick={() => abrir(l)} data-acao="ver-lote">
@@ -187,7 +187,7 @@ function TabelaDeArquivos({ lotes, onVer, children }: { lotes: LoteLista[]; onVe
                   <span className="min-w-0"><span className="block text-ink font-medium break-words">{l.arquivo}</span><span className="block text-xs text-ink-muted">{nomePlanilha(l.entidade)}</span></span>
                   <span className="text-ink-muted break-words">{l.quem ?? "usuário removido"}</span>
                   <span className="text-ink-muted tabular-nums">{formatarDataHora(l.criadoEm)}</span>
-                  <span><span className={s === "parcial" ? "text-atencao-texto" : "text-ink"}>{l.criados === 0 && !l.atualizados ? "Nada importado" : ROTULO_SITUACAO[s] || "Importada"}</span><span className="block text-xs text-ink-muted tabular-nums">{resumoContagens(l)}</span></span>
+                  <span><span className={s === "parcial" ? "text-atencao-texto" : "text-ink"}>{l.criados === 0 && !l.atualizados ? "Nada importado" : rotuloSituacao(l) || "Importada"}</span><span className="block text-xs text-ink-muted tabular-nums">{resumoContagens(l)}</span></span>
                   <span className="md:text-right">{onVer && (
                     <Button variant="secondary" size="sm" onClick={() => onVer(l)} data-acao="ver-lote">{s === "ativo" || s === "parcial" ? <><Undo2 className="w-3.5 h-3.5" aria-hidden /> Desfazer</> : "Ver"}</Button>
                   )}</span>
@@ -216,14 +216,14 @@ function JanelaDoLote({ aberto, previa, carregando, desfazendo, faltam, erro, fe
               <>
                 {previa.nota && <p className="text-sm text-ink bg-surface-alt/60 border border-surface-border rounded-lg p-3" data-previa-nota>{previa.nota}</p>}
                 {previa.bloqueio && <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/40 rounded-lg p-3" role="alert" data-previa-bloqueio>{previa.bloqueio}</p>}
-                <Grupo titulo={COMPLEMENTOS[aberto.entidade] ? "Sai do equipamento" : excluiLogico(aberto.entidade) ? "Será excluído (o histórico fica)" : "Será apagado"}
+                <Grupo titulo={COMPLEMENTOS[aberto.entidade] ? COMPLEMENTOS[aberto.entidade].sai ?? "Sai do equipamento" : excluiLogico(aberto.entidade) ? "Será excluído (o histórico fica)" : "Será apagado"}
                   vazio={excluiLogico(aberto.entidade) ? "Nada para excluir." : "Nada para apagar."} itens={previa.apagar} data="apagar" destaque />
                 {previa.ficam.length > 0 && (
                   <Grupo titulo="Fica (com o motivo)" itens={previa.ficam} data="ficam"
                     detalhe={(i) => (i as ItemDesfazer & { motivos: string[] }).motivos.join("; ")} />
                 )}
                 {previa.atualizados.length > 0 && (
-                  <Grupo titulo="Só atualizado por esta importação (não é desfeito)" itens={previa.atualizados} data="atualizados" />
+                  <Grupo titulo={COMPLEMENTOS[aberto.entidade]?.atualizados ?? "Só atualizado por esta importação (não é desfeito)"} itens={previa.atualizados} data="atualizados" />
                 )}
                 {previa.naoExistem.length > 0 && (
                   <Grupo titulo="Já não existe (apagado antes)" itens={previa.naoExistem} data="nao-existem" />

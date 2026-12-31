@@ -18,7 +18,7 @@ import { criarReceita, dadosDaReceita, DETALHE_LANCAMENTO_MANUAL, type EntradaRe
 import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
-import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { exigirMesAberto, mesesFechadosVistosSchema } from "@/lib/financeiro/mes-fechado-server";
 import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 const schema = z.object({
@@ -58,6 +58,8 @@ const schema = z.object({
   retencao: retencaoAvulsaSchema.optional().nullable(),
   /** "Recebido", como no Conta Azul: o dia do recebimento do valor inteiro, gravado junto com a conta (só à vista) */
   baixaEm: z.string().refine(diaDoCalendario, "Data do recebimento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
+  /** Os meses fechados ("AAAA-MM") que o aviso da tela mostrou: o lançamento entra neles. Sem isto, a competência fechada recusa */
+  mesesFechadosVistos: mesesFechadosVistosSchema,
 });
 
 export async function POST(req: NextRequest) {
@@ -147,7 +149,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (regra) {
     // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
     const r = await prisma.$transaction((tx) => criarRepeticao(tx, {
-      empresaId, usuarioId: guard.session.user.id, regra, rateio: rateio?.linhas ?? null,
+      empresaId, usuarioId: guard.session.user.id, regra, rateio: rateio?.linhas ?? null, mesesAceitos: d.mesesFechadosVistos,
       dados: {
         clienteId: d.clienteId!, clienteCnpj: cliente?.cpfCnpj ?? null, descricao: d.descricao, valor: d.valor,
         categoriaId: categoria.categoriaId ?? null, categoria: categoria.nome ?? null, centroCustoId: centro.centroCustoId ?? null,
@@ -184,7 +186,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (!parcelado && !rateio) {
     // À vista, sem rateio: o caminho único da Nova receita (o mesmo da importação por planilha)
     const conta = await prisma.$transaction(async (tx) => {
-      const c = await criarReceita(tx, { empresaId, usuarioId: guard.session.user.id, entrada });
+      const c = await criarReceita(tx, { empresaId, usuarioId: guard.session.user.id, entrada, mesesAceitos: d.mesesFechadosVistos });
       if (d.baixaEm) await receberAoLancar(tx, c.id);
       return c;
     }, { timeout: 20_000 });
@@ -196,7 +198,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação
     const conta = await prisma.$transaction(async (tx) => {
-      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento]);
+      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento], d.mesesFechadosVistos);
       const c = await tx.contaReceber.create({ data: dados });
       await gravarRateio(tx, { empresaId, contaId: c.id, linhas: rateio!.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);
@@ -210,7 +212,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   // gravado no lançamento antes de parcelar, e cada parcela recebe o dela (parcelarConta)
   try {
     const r = await prisma.$transaction(async (tx) => {
-      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento]);
+      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento], d.mesesFechadosVistos);
       const conta = await tx.contaReceber.create({ data: dados });
       if (rateio) await gravarRateio(tx, { empresaId, contaId: conta.id, linhas: rateio.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);

@@ -9,6 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { limiteHoras, ultimaDe } from "@/lib/tecnico/andamento";
+import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 import type { AndamentoRetrato } from "@/lib/tecnico/offline/tipos";
 
 /** O limite e a jornada da empresa (o mesmo para a lista do dia e para cada retrato). */
@@ -57,7 +58,8 @@ export async function whereAtividadesEsquecidas(empresaId: string, agora: Date =
     // A OS cancelada com a visita ainda em andamento não tem o que cobrar: ninguém consegue encerrá-la pelo app
     AND: [{ ordemServico: { status: { not: "CANCELADA" } } }],
     // D1: pausada não está "esquecida" (o relógio está parado; o impedimento tem aviso próprio)
-    pausas: { none: { fim: null } },
+    // OS reaberta: o início antigo fica (é a base das horas), e o limite conta a partir da retomada
+    pausas: { none: { OR: [{ fim: null }, { motivo: MOTIVO_REABERTA, fim: { gte: corte } }] } },
     OR: [{ iniciadaEm: { lt: corte } }, { iniciadaEm: null, dataAgendada: { lt: corte } }],
   };
 }

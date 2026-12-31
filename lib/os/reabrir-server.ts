@@ -1,7 +1,9 @@
+import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { marcaDeConclusao } from "@/lib/os/conclusao-atividade";
 import { marcaDeInicio } from "@/lib/tecnico/andamento";
+import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 import {
@@ -131,7 +133,7 @@ export interface ResultadoReabertura {
 /**
  * Reabre: descarta o que a conclusão gerou e ninguém viu (relatório da atividade e o geral em rascunho; o aceite
  * pendente nunca enviado), volta a atividade para Em andamento, tira a OS de Concluída (e do ajuste manual) e
- * anota no histórico o motivo, quem e quando. Depois, o status automático da OS segue as atividades.
+ * anota no histórico o motivo, quem e quando. A atividade volta pausada desde a conclusão, até o colaborador retomar. Depois, o status automático da OS segue as atividades.
  * Quem chama já conferiu os impedimentos; aqui o aceite só é apagado se continua pendente e nunca enviado.
  */
 export async function reabrir(alvo: AlvoReabertura, empresaId: string, usuarioId: string, motivo: string, agora: Date = new Date()): Promise<ResultadoReabertura> {
@@ -146,7 +148,14 @@ export async function reabrir(alvo: AlvoReabertura, empresaId: string, usuarioId
       reaberta = await tx.atividadeOs.update({
         where: { id: atividade.id },
         select: { id: true, status: true, iniciadaEm: true, concluidaEm: true },
-        data: { status: "EM_ANDAMENTO", ...marcaDeConclusao(atividade.status, "EM_ANDAMENTO", agora), ...marcaDeInicio(atividade.status, "EM_ANDAMENTO", agora) },
+        // O início de verdade fica: as horas já trabalhadas continuam contando (custo, relatório, comissão)
+        data: { status: "EM_ANDAMENTO", ...marcaDeConclusao(atividade.status, "EM_ANDAMENTO", agora), ...(atividade.iniciadaEm ? {} : marcaDeInicio(atividade.status, "EM_ANDAMENTO", agora)) },
+      });
+      // Da conclusão até alguém retomar ninguém trabalhou: a espera é pausa, não hora de serviço
+      const parada = (atividade.iniciadaEm && atividade.concluidaEm) || agora;
+      await tx.atividadePausa.updateMany({ where: { atividadeId: atividade.id, fim: null }, data: { fim: parada } });
+      await tx.atividadePausa.create({
+        data: { empresaId, atividadeId: atividade.id, motivo: MOTIVO_REABERTA, impedimento: false, inicio: parada, pausadoPorId: usuarioId, clientId: `reabertura:${randomUUID()}` },
       });
     }
     // A OS sai de Concluída (e do ajuste manual, que prenderia a situação): o automático decide em seguida

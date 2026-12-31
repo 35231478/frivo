@@ -32,7 +32,7 @@ import { condicoesDaFolha, recusaVirarFolha, semFolhaPara } from "@/lib/financei
 import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
-import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { exigirMesAberto, mesesFechadosVistosSchema } from "@/lib/financeiro/mes-fechado-server";
 import { ligarManutencao, reservarManutencao } from "@/lib/veiculos/manutencao-financeiro-server";
 import type { Prisma } from "@prisma/client";
 
@@ -52,6 +52,8 @@ const schema = contaPagarSchema.extend({
   valorEstimado: z.boolean().optional(),
   /** "Pago", como no Conta Azul: o dia do pagamento do valor inteiro, gravado junto com a conta (só à vista) */
   baixaEm: z.string().refine(diaDoCalendario, "Data do pagamento inválida. Confira o dia, o mês e o ano.").optional().nullable(),
+  /** Os meses fechados ("AAAA-MM") que o aviso da tela mostrou: o lançamento entra neles. Sem isto, a competência fechada recusa */
+  mesesFechadosVistos: mesesFechadosVistosSchema,
   /**
    * Frivo IA, Fase 2 (Ler documento): a chave da NF-e lida, gravada em cada conta (a nota parcelada leva a mesma chave
    * em todas as parcelas). Conferida pelo dígito verificador; não vai na repetição (uma nota não se repete).
@@ -202,7 +204,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (regra) {
     // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
     const r = await prisma.$transaction((tx) => daManutencao(tx, () => criarRepeticaoPagar(tx, {
-      empresaId, usuarioId: guard.session.user.id ?? null, regra, rateio: rateio?.linhas ?? null,
+      empresaId, usuarioId: guard.session.user.id ?? null, regra, rateio: rateio?.linhas ?? null, mesesAceitos: d.mesesFechadosVistos,
       dados: {
         descricao: d.descricao, valor: d.valorTotal,
         fornecedorId: fornecedor.fornecedorId ?? null, fornecedorNome: favorecido, fornecedorCnpj: fornecedor.documento ?? null,
@@ -234,7 +236,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação. "Pago": o pagamento também (ou tudo, ou nada)
     const conta = await prisma.$transaction((tx) => daManutencao(tx, async () => {
-      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento]);
+      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento], d.mesesFechadosVistos);
       const c = await tx.contaPagar.create({ data: { ...dados, ...boleto.dados } });
       if (rateios[0]) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: rateios[0] });
       if (!d.baixaEm) return c;
@@ -253,7 +255,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   // Parcelado: cada parcela é uma conta a pagar inteira, todas na MESMA transação (ou todas, ou nenhuma), apontando
   // para a 1ª (lib/financeiro/nova-despesa.ts)
   const contas = await prisma.$transaction((tx) => daManutencao(tx, async () => {
-    await exigirMesAberto(tx, empresaId, parcelasDaDespesa(numero, d.parcelas!).map((p) => dados.dataCompetencia ?? p.dataVencimento));
+    await exigirMesAberto(tx, empresaId, parcelasDaDespesa(numero, d.parcelas!).map((p) => dados.dataCompetencia ?? p.dataVencimento), d.mesesFechadosVistos);
     const criadas: Awaited<ReturnType<typeof tx.contaPagar.create>>[] = [];
     for (const [i, p] of parcelasDaDespesa(numero, d.parcelas!).entries()) {
       const lancamentoId: string | undefined = criadas[0]?.id;

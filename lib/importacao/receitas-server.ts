@@ -196,7 +196,7 @@ interface DadosLinhaReceita {
  * confirmação.
  */
 export function gravarReceita(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoReceitas) {
-  // Mês fechado: a linha recusa com o motivo, e a planilha inteira volta
+  // Competência em mês fechado entra (a conferência avisa); o recebimento com data nele recusa, e a planilha inteira volta
   return recusaComo((m) => new ErroLinha(m), () => gravarReceitaSemTrava(tx, l, dados, p));
 }
 
@@ -235,7 +235,7 @@ async function gravarReceitaSemTrava(tx: Tx, l: LinhaAnalisada, dados: Record<st
   const chave = chavesDaLinha({ ...d, pessoa: d.clienteId, codigoReferencia: d.codigoReferencia ?? null }, CHAVE_RECEITA).find((k) => p.chaves.has(k));
   if (chave) throw new ErroLinha(`Já lançada: ${p.chaves.get(chave)} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas. Gere a prévia de novo.`);
   const c = await criarReceita(tx, {
-    empresaId, usuarioId: autor, numero: p.numeros.shift(),
+    empresaId, usuarioId: autor, numero: p.numeros.shift(), mesesAceitos: "TODOS",
     detalhe: `Importada por planilha${arquivo ? ` (${arquivo.slice(0, 120)}, linha ${l.linha})` : ` (linha ${l.linha})`}${d.parcela ? `: ${detalheDoSaldo(d.valor, d.parcela)}` : ""}`,
     entrada: {
       clienteId: d.clienteId, clienteCnpj: cpfCnpj, descricao: d.descricao, valor: d.valor,

@@ -10,11 +10,11 @@ import { FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { MSG_MES_EM_ANDAMENTO, MSG_MOTIVO_REABRIR, ROTULO_ATO, type SituacaoDoMes } from "@/lib/financeiro/mes-fechado";
+import { MSG_MES_EM_ANDAMENTO, MSG_MOTIVO_REABRIR, ROTULO_ATO, type LancamentoDepois, type SituacaoDoMes } from "@/lib/financeiro/mes-fechado";
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
 import type { AvisoFechamento } from "@/lib/contador/fechamento";
 import { ErroAoCarregar } from "@/components/ui/sem-dado";
-import { formatarDataHora } from "@/lib/utils";
+import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 
 /** O que vai no arquivo do mês (curto: a lista completa está no LEIA-ME de dentro do ZIP) */
 const CONTEUDO = [
@@ -29,7 +29,7 @@ const CONTEUDO = [
 export function ConferenciaFechamento({ mes, inicial, onSituacao, onConferido }: {
   mes: string; inicial?: { mes: string; avisos: AvisoFechamento[] };
   /** A situação do mês que chega junto (fechado ou aberto) */
-  onSituacao?: (s: SituacaoDoMes) => void;
+  onSituacao?: (s: SituacaoDoMes, depois: LancamentoDepois[]) => void;
   /** O que falta no mês, para quem envia repetir na confirmação */
   onConferido?: (d: { mes: string; avisos: AvisoFechamento[] }) => void;
 }) {
@@ -42,7 +42,7 @@ export function ConferenciaFechamento({ mes, inicial, onSituacao, onConferido }:
     setErro(false);
     fetch(`/api/contador/fechamento?mes=${mes}`)
       .then(async (r) => { if (!r.ok) throw new Error(); return r.json(); })
-      .then((d) => { if (vivo) { setDados(d); onSituacao?.(d.situacao); onConferido?.(d); } })
+      .then((d) => { if (vivo) { setDados(d); onSituacao?.(d.situacao, d.depois ?? []); onConferido?.(d); } })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
   }, [mes, dados?.mes, tentativa, onSituacao, onConferido]);
@@ -104,7 +104,7 @@ export function BotaoBaixarFechamento({ mes, rotulo = "Baixar o fechamento", var
   );
 }
 
-type DadosDoMes = { mes: string; avisos: AvisoFechamento[]; situacao: SituacaoDoMes };
+type DadosDoMes = { mes: string; avisos: AvisoFechamento[]; situacao: SituacaoDoMes; depois: LancamentoDepois[] };
 
 interface Props {
   meses: { valor: string; rotulo: string }[];
@@ -116,7 +116,7 @@ interface Props {
   mesDeHoje: string;
 }
 
-const DICA_FECHAR = "Mês fechado não aceita lançar, mudar nem excluir naquela competência. Receber e pagar continuam: o dinheiro entra na data da baixa.";
+const DICA_FECHAR = "Com o mês fechado, o que já foi lançado não muda. Lançamento novo entra, com aviso. Pagamento e recebimento só com data de mês aberto.";
 
 /** Os atos do mês: quem fechou, quem reabriu, quando e por quê */
 function HistoricoDoFechamento({ situacao }: { situacao: SituacaoDoMes }) {
@@ -131,6 +131,38 @@ function HistoricoDoFechamento({ situacao }: { situacao: SituacaoDoMes }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Quantos lançamentos a lista mostra; o total e a contagem são de todos */
+const MAX_DEPOIS = 50;
+
+/** O que entrou no mês depois de ele fechar: o resultado que o contador recebeu mudou */
+function EntrouDepois({ mes, lista }: { mes: string; lista: LancamentoDepois[] }) {
+  if (!lista.length) return null;
+  const soma = (t: LancamentoDepois["tipo"]) => lista.filter((l) => l.tipo === t).reduce((s, l) => s + Math.round(l.valor * 100), 0) / 100;
+  const totais = ([["RECEITA", "Receitas"], ["DESPESA", "Despesas"]] as const).filter(([t]) => lista.some((l) => l.tipo === t)).map(([t, r]) => `${r}: ${formatarMoeda(soma(t))}`);
+  return (
+    <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-3" data-entrou-depois={lista.length}>
+      <h2 className="text-base font-semibold text-ink">Lançado depois do fechamento ({lista.length})</h2>
+      <p className="flex items-start gap-2 rounded-lg border border-atencao/40 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" role="status">
+        <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+        <span className="min-w-0">O resultado de {rotuloMes(mes)} mudou. Reenvie o pacote do contador.</span>
+      </p>
+      <p className="text-sm text-ink-muted" data-totais-depois>{totais.join(" · ")}</p>
+      <ul className="divide-y divide-surface-border border-t border-surface-border">
+        {lista.slice(0, MAX_DEPOIS).map((l) => (
+          <li key={`${l.tipo}-${l.id}`} className="py-2 flex items-start justify-between gap-3 text-sm" data-lancado-depois={l.id}>
+            <span className="min-w-0">
+              <a href={l.href} className="block font-medium text-ink break-words hover:underline">{l.numero} · {l.descricao}</a>
+              <span className="block text-ink-muted break-words">{[l.pessoa, formatarDataHora(l.em), l.quem].filter(Boolean).join(" · ")}</span>
+            </span>
+            <span className={cn("shrink-0 tabular-nums font-medium", l.tipo === "RECEITA" ? "text-success-700" : "text-atrasado-texto")}>{formatarMoeda(l.tipo === "RECEITA" ? l.valor : -l.valor)}</span>
+          </li>
+        ))}
+      </ul>
+      {lista.length > MAX_DEPOIS && <p className="text-xs text-ink-muted">Aparecem os {MAX_DEPOIS} mais recentes de {lista.length}.</p>}
+    </section>
   );
 }
 
@@ -186,8 +218,8 @@ function SituacaoDoFechamento({ situacao, podeFechar, emAndamento, onMudou }: { 
         <form onSubmit={confirmar} className="space-y-4" noValidate>
           <p className="text-sm text-ink">
             {fechado
-              ? "Lançar, mudar e excluir voltam a valer nesta competência. Os números já enviados ao contador podem mudar."
-              : "Nada mais será lançado, mudado nem excluído nesta competência até o mês ser reaberto."}
+              ? "Mudar e excluir voltam a valer nesta competência. Os números já enviados ao contador podem mudar."
+              : "O que já foi lançado nesta competência não muda até o mês ser reaberto. Lançamento novo entra, com aviso."}
           </p>
           <FormField label={fechado ? "Motivo" : "Observação"} required={fechado}>
             <Textarea rows={3} maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)} data-motivo-fechamento />
@@ -207,6 +239,8 @@ function SituacaoDoFechamento({ situacao, podeFechar, emAndamento, onMudou }: { 
 export function FechamentoMes({ meses, padrao, inicial, podeFechar, mesDeHoje }: Props) {
   const [mes, setMes] = useState(padrao);
   const [situacao, setSituacao] = useState<SituacaoDoMes>(inicial.situacao);
+  const [depois, setDepois] = useState<LancamentoDepois[]>(inicial.depois ?? []);
+  const situar = useCallback((s: SituacaoDoMes, d: LancamentoDepois[]) => { setSituacao(s); setDepois(d); }, []);
   // O escritório fecha e reabre o mês com a tela do contador aberta: relê ao baixar e ao voltar para a aba.
   // Sem internet, fica o que estava na tela
   const [lido, setLido] = useState({ ...inicial, vez: 0 });
@@ -216,8 +250,8 @@ export function FechamentoMes({ meses, padrao, inicial, podeFechar, mesDeHoje }:
     const d: DadosDoMes | null = await fetch(`/api/contador/fechamento?mes=${mesAtual.current}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (d?.mes !== mesAtual.current) return;
     setLido((l) => ({ ...d, vez: l.vez + 1 }));
-    setSituacao(d.situacao);
-  }, []);
+    situar(d.situacao, d.depois ?? []);
+  }, [situar]);
   useEffect(() => {
     const voltou = () => { if (document.visibilityState === "visible") void reler(); };
     document.addEventListener("visibilitychange", voltou);
@@ -242,9 +276,10 @@ export function FechamentoMes({ meses, padrao, inicial, podeFechar, mesDeHoje }:
       </section>
       <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-3">
         <h2 className="text-base font-semibold text-ink">Antes de fechar</h2>
-        <ConferenciaFechamento key={lido.vez} mes={mes} inicial={lido} onSituacao={setSituacao} />
+        <ConferenciaFechamento key={lido.vez} mes={mes} inicial={lido} onSituacao={situar} />
       </section>
-      {situacao.mes === mes && <SituacaoDoFechamento key={mes} situacao={situacao} podeFechar={podeFechar} emAndamento={mes >= mesDeHoje} onMudou={setSituacao} />}
+      {situacao.mes === mes && <SituacaoDoFechamento key={mes} situacao={situacao} podeFechar={podeFechar} emAndamento={mes >= mesDeHoje} onMudou={(s) => situar(s, [])} />}
+      {situacao.mes === mes && situacao.fechado && <EntrouDepois mes={mes} lista={depois} />}
     </div>
   );
 }

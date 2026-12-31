@@ -39,7 +39,7 @@ import { descreverAlteracoes } from "@/lib/financeiro/conta-receber-gestao";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { diferencas, mudou } from "@/lib/auditoria/trilha";
 import { ehRepeticaoDeFolha } from "@/lib/financeiro/sigilo-folha-server";
-import { ErroMesFechado, comMesAberto, exigirMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
+import { ErroMesFechado, comMesAberto, exigirMesAberto, mesFechadoDasContas, type MesesAceitos } from "@/lib/financeiro/mes-fechado-server";
 import { diaDaDespesa } from "@/lib/financeiro/competencia";
 
 /** Meses à frente que uma regra sem término mantém gerados */
@@ -368,14 +368,14 @@ export const detalheDaOcorrenciaPagar = (n: number, total: number) => `Repetiç�
  * O rateio vai na regra e em cada conta.
  */
 export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
-  empresaId: string; usuarioId: string | null; regra: RegraComFim; dados: DadosDaRepeticaoPagar; rateio: readonly LinhaRateio[] | null;
+  empresaId: string; usuarioId: string | null; regra: RegraComFim; dados: DadosDaRepeticaoPagar; rateio: readonly LinhaRateio[] | null; mesesAceitos?: MesesAceitos;
 }) {
   const { empresaId, regra, dados } = p;
   const rateio = p.rateio && temRateio(p.rateio) ? p.rateio : null;
   const [ia, im] = regra.competenciaInicial.slice(0, 7).split("-").map(Number);
   const mensal = porMes(regra.unidade);
   const ocorrencias = ocorrenciasDaRegra(regra);
-  await exigirMesAberto(tx, empresaId, ocorrencias.map((o) => o.competencia));
+  await exigirMesAberto(tx, empresaId, ocorrencias.map((o) => o.competencia), p.mesesAceitos);
   const recorrencia = await tx.contaPagarRecorrencia.create({
     data: {
       empresaId, descricao: dados.descricao.trim(), favorecidoNome: dados.fornecedorNome, fornecedorId: dados.fornecedorId,

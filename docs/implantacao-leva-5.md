@@ -48,8 +48,8 @@ Sem o SQL aplicado:
 3. **A unidade Principal só sai com o cliente.** Ela é o endereço dele.
 4. **Alterado depois da importação fica**, pela tela ou por outra planilha. O motivo é "alterado depois desta importação".
 5. **O que o lote só ATUALIZOU nunca é desfeito.** Não há como "voltar o valor"; ele só é listado na prévia.
-6. **Estoque não se desfaz por aqui.** O lote de estoque só atualiza produtos, e o extrato do estoque não se reescreve.
-   A prévia explica: importe de novo com o saldo certo, e a planilha lança só a diferença.
+6. **No estoque, sai o custo e a quantidade fica.** O desfazer tira o custo que entrou como Saldo inicial (leva 3).
+   Para corrigir um saldo, importe de novo com o saldo certo: a planilha lança só a diferença.
 7. **Permissão em duas camadas:**
    - ver e desfazer lotes pede **Configurações › Gerenciar** (a mesma da tela de Implantação);
    - cada registro ainda pede a permissão de excluir do cadastro dele, senão fica com o motivo "você não tem permissão para …";

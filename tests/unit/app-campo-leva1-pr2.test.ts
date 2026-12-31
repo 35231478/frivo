@@ -5,6 +5,7 @@
  *  - reabrir recomeça a contagem;
  *  - o topo da OS: ligar/WhatsApp em 1 toque, "Detalhes" com o dado de escritório.
  */
+import { inicioDoAviso } from "@/components/tecnico/andamento";
 import { describe, expect, it } from "vitest";
 import {
   ALERTA_HORAS_PADRAO, duracaoTexto, expedienteDoDia, FOLGA_TERMINO_MS, historicoTermino, horarioNoDia, inicioDaAtividade, limiteHoras, limiteHorasSchema,
@@ -99,6 +100,21 @@ describe("aviso ao técnico: atividade esquecida em andamento", () => {
     expect(textoAlerta({ alerta: "fim-do-dia", minutos: 120 })).toBe("Expediente encerrado. Em andamento há 2 h.");
     expect(textoAlerta({ alerta: "outro-dia", minutos: 2000 })).toBe("Começou em outro dia e continua em andamento.");
     expect(textoAlerta({ alerta: null, minutos: 10 })).toBeNull();
+  });
+});
+
+describe("OS reaberta: de onde conta o aviso (31/12)", () => {
+  const inicio = "2026-12-18T12:00:00.000Z", retomada = "2026-12-21T12:00:00.000Z";
+  const pausa = { clientId: "reabertura:1", motivo: "Reabertura da OS", inicio: "2026-12-18T15:00:00.000Z", impedimento: false };
+  const toque = (pausaClientId: string) => [{ id: "o1", tipo: "retomar", atividadeId: "a1", em: retomada, dados: { pausaClientId } }] as any;
+  it("retomada no servidor ou ainda na fila: a retomada", () => {
+    expect(inicioDoAviso({ iniciadaEm: inicio, retomadaEm: retomada, pausa: null }, [], "a1")).toBe(retomada);
+    expect(inicioDoAviso({ iniciadaEm: inicio, pausa }, toque("reabertura:1"), "a1")).toBe(retomada);
+  });
+  it("sem reabertura, ou em pausa comum: o início, como antes", () => {
+    expect(inicioDoAviso({ iniciadaEm: inicio, pausa: null }, [], "a1")).toBe(inicio);
+    expect(inicioDoAviso({ iniciadaEm: inicio, pausa: { ...pausa, clientId: "p1", motivo: "Almoço" } }, toque("p1"), "a1")).toBe(inicio);
+    expect(inicioDoAviso({ iniciadaEm: inicio, pausa }, toque("outra"), "a1")).toBe(inicio);
   });
 });
 

@@ -8,7 +8,7 @@ import { recalcularContaPagar } from "@/lib/financeiro-server";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { ajusteDoTotal, conferirEncargosPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido } from "@/lib/financeiro/pagamento-pagar";
-import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { comMesAberto, exigirBaixaEmMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { exigirAprovada } from "@/lib/financeiro/aprovacao-pagamento-server";
 import { formatarMoeda } from "@/lib/utils";
 import { JANELA_DINHEIRO_MS, msgRepetida, REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
@@ -47,6 +47,8 @@ export interface NovoPagamentoPagar {
   conferirRepetida?: boolean;
   /** A despesa de campo paga com o dinheiro da empresa: já saiu na rua e tem a aprovação dela (Aprovar despesas) */
   aprovadaNoCampo?: boolean;
+  /** Veio de uma linha do extrato do banco: entra mesmo com a data dentro de um mês fechado */
+  peloExtrato?: boolean;
 }
 
 /**
@@ -55,7 +57,8 @@ export interface NovoPagamentoPagar {
  * calcula): se o saldo mudou desde que a tela abriu, recusa em vez de lançar juros que ninguém viu. PR D: com desconto,
  * só na quitação; o desconto sai do total da conta (`conferirEncargosPagamento`).
  */
-export function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamento: NovoPagamentoPagar }) {
+export async function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamento: NovoPagamentoPagar }) {
+  if (!p.pagamento.peloExtrato) await exigirBaixaEmMesAberto(tx, p.empresaId, p.pagamento.dataPagamento);
   return comMesAberto(tx, p.empresaId, { pagar: { id: p.contaId } }, () => registrarPagamentoPagarSemTrava(tx, p));
 }
 
