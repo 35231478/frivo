@@ -44,6 +44,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Sistema · Desempenho | Sem permissão | [abrir](prints/telas-sem-dado/sem-permissao-desempenho-1440.jpg) | [abrir](prints/telas-sem-dado/sem-permissao-desempenho-390.jpg) |
 | Sistema · Desempenho | Erro do servidor | [abrir](prints/telas-sem-dado/erro-desempenho-1440.jpg) | [abrir](prints/telas-sem-dado/erro-desempenho-390.jpg) |
 | Sistema · Desempenho | Sem internet | [abrir](prints/telas-sem-dado/sem-internet-desempenho-1440.jpg) | [abrir](prints/telas-sem-dado/sem-internet-desempenho-390.jpg) |
+| App · Perfil, Documentos | `components/tecnico/documentos-app.tsx` | sim: “Nenhum documento enviado pela empresa.” | sem pesquisa | sim | sim |
 | App · Minhas despesas | Primeira vez | só no celular | [abrir](prints/telas-sem-dado/app-despesas-390.jpg) |
 | App · Desempenho | Sem sinal | só no celular | [abrir](prints/telas-sem-dado/app-desempenho-sem-sinal-390.jpg) |
 | App · Minha assinatura | Sem sinal | só no celular | [abrir](prints/telas-sem-dado/app-assinatura-sem-sinal-390.jpg) |
@@ -459,6 +460,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Tela | Arquivo | Primeira vez | Sem resultado | Sem permissão | Erro ou sem internet |
 |---|---|---|---|---|---|
 | Admissões · Ações | `components/admissao/acoes-admissao.tsx` | sim: “Nenhum documento enviado.” | sem pesquisa | página | página |
+| Admissão pelo link · Documentos para assinar | `components/admissao/documentos-da-admissao.tsx` | não se aplica: só abre com documento na sequência | sem pesquisa | página | não se aplica: o aviso com o motivo fica na própria tela |
 | Admissões | `app/(dashboard)/admissoes/page.tsx` | sim: “Nenhuma admissão em andamento.” | sim | página | página |
 | Checklist de veículo · Histórico | `components/veiculos/checklist-diario.tsx` | a mesma do período | sim | sim | sim |
 | Colaboradores · Equipes | `components/equipes/gaveta-equipes.tsx` | não se aplica: o vazio está no montador de equipes | sem pesquisa | sim | sim |
@@ -480,7 +482,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Editar colaborador · Demitir | `components/colaborador/cabecalho-colaborador.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | Editar colaborador e Novo colaborador · Documentos | `components/colaborador/documentos-colaborador.tsx` | sim: “Nenhum documento nesta ficha.” | sem pesquisa | página | página |
 | Editar colaborador e Novo colaborador · Formulário | `components/forms/colaborador-form.tsx` | sim: “Nenhum tipo de OS cadastrado.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
-| Editar colaborador e Novo colaborador · Gerar documento | `components/colaborador/gerar-documento.tsx` | sim: “Nenhum modelo de documento cadastrado.” | sem pesquisa | página | página |
+| Editar colaborador e Novo colaborador · Gerar documento | `components/colaborador/gerar-documento.tsx` | sim: “Nenhum modelo de documento cadastrado.” | sem pesquisa | sim | sim |
 | Editar equipe · Formulário | `components/forms/equipe-form.tsx` | sim: “Nenhum veículo cadastrado.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Editar veículo e Novo veículo · histórico | `components/veiculos/historico-veiculo.tsx` | sim: “Nenhum uso registrado em … dias.” | sem pesquisa | página | sim |
 | Equipes · equipes lista | `app/(dashboard)/equipes/equipes-lista-client.tsx` | sim: “equipe” | sim | página | página |

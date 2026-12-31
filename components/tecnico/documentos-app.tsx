@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { CARTAO } from "@/components/tecnico/grade";
 import { StatusPill } from "@/components/ui/status-pill";
-import { ErroAoCarregar } from "@/components/ui/sem-dado";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 import { DocumentoParaAssinarTela, lerResposta, type CanalDoDocumento } from "@/components/assinatura/documento-para-assinar";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn, formatarData } from "@/lib/utils";
@@ -52,7 +52,7 @@ export function DocumentosApp() {
       </section>
     );
   }
-  if (!lista.length) return <section className={cn(CARTAO, "p-4")}><p className="text-sm text-ink-muted" data-sem-documentos-app>{MSG_SEM_DOCUMENTOS}</p></section>;
+  if (!lista.length) return <section className={cn(CARTAO, "p-4")}><PrimeiraVez compacto frase={MSG_SEM_DOCUMENTOS} /></section>;
   return (
     <ul className={cn(CARTAO, "divide-y divide-surface-linha")} data-documentos-app>
       {lista.map((d) => (
