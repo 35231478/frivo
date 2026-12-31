@@ -156,6 +156,7 @@ describe("E5: ficha do cliente com 'Nova OS'/'Novo orçamento' e pós-salvar na 
     await clicar($("[data-menu-novo]"));
     expect(itensDoMenu()).toEqual([
       ["novo-os", "/ordens/nova?clienteId=cl1"],
+      ["novo-equipamento", "/equipamentos/novo?clienteId=cl1&de=%2Fclientes%2Fcl1"],
       ["novo-orcamento", "/orcamentos/novo?clienteId=cl1"],
       ["novo-contrato", "/contratos/novo?clienteId=cl1"],
       ["novo-documentacao", "/documentacao-equipe/novo?clienteId=cl1"],

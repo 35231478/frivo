@@ -511,6 +511,7 @@ export const CAMPOS_NFE_PRODUTO: CampoCadastro[] = [
 
 /** Seção "Materiais padrão" do serviço (E3.2): desenho próprio (components/servicos/secao-materiais-servico.tsx) */
 export const GRUPO_MATERIAIS = "Materiais padrão";
+export const GRUPO_PRECO = "Formação de preço";
 /** As primeiras seções do produto e do serviço, com o nome do Conta Azul (só desenho: CampoCadastro.secao) */
 export const SECAO_PRODUTO = "Informações do produto";
 export const SECAO_ESTOQUE = "Estoque";
@@ -666,17 +667,21 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Frente F (item 4): o código de barras e o código do sistema anterior são de um produto só
     // Frente F (item 6): a cópia nasce Simples; as variações são do produto de origem
     clonavel: true, naoClonar: ["sku", "gtin", "codigoOrigem", "descricao", "variacaoAtributos", "fotos"], criarOutro: true, padraoContaAzul: true,
-    editarNaLista: { nome: "nome", codigo: "sku", valorPadrao: "valorPadrao" }, agrupar: { campo: "produtoPaiId", pai: "produtoPai", contagem: "variacoes" },
+    editarNaLista: { nome: "nome", codigo: "sku", valorPadrao: "valorPadrao", custoInformado: "custoInformado" }, agrupar: { campo: "produtoPaiId", pai: "produtoPai", contagem: "variacoes" },
     modulo: "configuracoes", permissoes: PERMISSOES_PRODUTOS, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "sku", "gtin", "descricao", "codigoOrigem", "fabricante"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
-    soComCusto: ["margemVenda", "custoMedio"],
+    soComCusto: ["margemVenda", "custoMedio", "custoInformado"],
     // A ordem e as seções do Conta Azul: Informações do produto, Estoque, dados fiscais e variações. O Formato (Simples,
     // Com variação ou Kit), a quantidade inicial e os itens do kit têm desenho próprio (components/config/telas/produtos)
     campos: [
       { key: "nome", secao: SECAO_PRODUTO, label: "Nome", obrigatorio: true, placeholder: "Ex.: Fluido R410A cilindro 11 kg", caixa: "nome" },
       { key: "sku", secao: SECAO_PRODUTO, label: "Código (SKU)", placeholder: "Vazio = número gerado", ajuda: "O código da empresa para o produto. Em branco, vale o número gerado pelo sistema." },
       { key: "valorPadrao", secao: SECAO_PRODUTO, label: "Valor de venda (R$)", tipo: "moeda", placeholder: "0,00" },
+      {
+        key: "custoInformado", secao: SECAO_PRODUTO, label: "Custo informado (R$)", tipo: "moeda", placeholder: "0,00",
+        ajuda: "Custo de uma unidade, para formar o preço antes da primeira compra. Com entrada no estoque ou nota de compra, vale o custo da compra.",
+      },
       { key: "gtin", secao: SECAO_PRODUTO, label: "Código EAN", placeholder: "Código de barras", ajuda: "O código de barras do produto. Em branco, a NF-e sai como SEM GTIN." },
       { key: "unidade", secao: SECAO_PRODUTO, label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO, unidadeDaEmpresa: true },
       {
@@ -753,6 +758,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
       { key: "saldo", label: "Estoque disponível", ordenar: "saldo", largura: 132, aDireita: true },
       { key: "custoMedio", label: "Custo médio (R$)", formato: "moeda", largura: 120, aDireita: true, oculta: true },
+      { key: "custoInformado", label: "Custo informado (R$)", formato: "moeda", ordenar: "custoInformado", largura: 120, aDireita: true, oculta: true },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo", oculta: true, aDireita: true },
       { key: "estoqueMaximo", label: "Est. máx.", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
@@ -771,7 +777,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nome, descricao: textoOpcional(), unidade,
       // Os dois juntos ou nenhum, fator > 0, unidade diferente da de estoque: conferido em especificos.ts (erroUnidadeUso)
       unidadeUso: textoOpcional(20), fatorUso: numero(),
-      valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), estoqueMaximo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria, fotos: gravadoPorRotaPropria,
+      valorPadrao: numero(), custoInformado: medida(10_000_000, 4), estoqueMinimo: numero({ inteiro: true }), estoqueMaximo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria, fotos: gravadoPorRotaPropria,
       localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60), centroCustoId: textoOpcional(40), marcaId: textoOpcional(40),
       fabricante: textoOpcional(120), registro: textoOpcional(60),
       garantiaFabricanteMeses: numero({ inteiro: true }).refine((v) => v === null || v <= GARANTIA_PECA_MESES_MAX, `No máximo ${GARANTIA_PECA_MESES_MAX} meses.`),
@@ -823,12 +829,14 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "tabelaExclusivaId", secao: SECAO_SERVICO, label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
         ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e faturas ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
       },
-      { key: "horasPrevistas", secao: SECAO_SERVICO, label: "Tempo previsto (horas)", tipo: "numero", placeholder: "Ex.: 1,5", ajuda: "Tempo no local para uma unidade do serviço. Ex.: 1,5 = 1 h 30 min." },
-      { key: "equipePessoas", secao: SECAO_SERVICO, label: "Pessoas na equipe", tipo: "inteiro", placeholder: "Ex.: 2" },
       { key: "descricao", secao: SECAO_SERVICO, label: "Descrição", tipo: "textarea" },
       // E3.2: composição (produto solto ou kit + quantidade; override opcional). Viaja como JSON; serviço sem composição = como sempre
       { key: "materiais", label: "Materiais padrão", tipo: "estruturado", grupo: GRUPO_MATERIAIS,
         ajuda: "Produtos e kits que este serviço costuma consumir. No orçamento/OS eles entram pré-preenchidos (e editáveis). Peça (venda à parte) é cobrada do cliente; material (incluso) só baixa o estoque." },
+      // Formação de preço: o tempo, a equipe e as visitas de uma unidade do serviço; a conta fica embaixo, na mesma seção
+      { key: "horasPrevistas", grupo: GRUPO_PRECO, label: "Tempo previsto (horas)", tipo: "numero", placeholder: "Ex.: 1,5", ajuda: "Tempo no local para uma unidade do serviço. Ex.: 1,5 = 1 h 30 min." },
+      { key: "equipePessoas", grupo: GRUPO_PRECO, label: "Pessoas na equipe", tipo: "inteiro", placeholder: "1" },
+      { key: "visitasPrevistas", grupo: GRUPO_PRECO, label: "Visitas", tipo: "numero", placeholder: "1", ajuda: "Visitas para uma unidade do serviço. Quatro unidades por visita = 0,25. Zero deixa o deslocamento fora do preço." },
       // Leva campo (item 16): por equipamento, com faixa de capacidade opcional. Viaja como JSON; vazio = o app não sugere
       { key: "materiaisEquipamento", label: GRUPO_MATERIAL_EQUIPAMENTO, tipo: "estruturado", grupo: GRUPO_MATERIAL_EQUIPAMENTO, ajuda: AJUDA_MATERIAL_EQUIPAMENTO },
       ...CAMPOS_NFSE_SERVICO,
@@ -857,7 +865,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nome, codigo: textoOpcional(40), descricao: textoOpcional(), unidade, valorPadrao: numero(), categoria: textoOpcional(60), materiais: materiaisSchema,
       tipo: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(TIPOS_SERVICO, { errorMap: () => ({ message: "Tipo inválido: Prestado, Tomado ou Prestado e tomado." }) }).optional()),
       valorCusto: numero(), centroCustoId: textoOpcional(40),
-      horasPrevistas: medida(10_000, 2), equipePessoas: numero({ inteiro: true, min: 1, max: 100 }),
+      horasPrevistas: medida(10_000, 2), equipePessoas: numero({ inteiro: true, min: 1, max: 100 }), visitasPrevistas: medida(1_000, 2),
       materiaisEquipamento: materiaisEquipamentoSchema,
       tabelaExclusivaId: textoOpcional(40),
       codigoMunicipal: textoOpcional(50), codigoLc116: lc116,

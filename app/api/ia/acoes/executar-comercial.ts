@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import type { ConteudoProposta } from "@/lib/ia/acoes-token";
 import type { ContextoIA } from "@/lib/ia/base";
 import type { FeitoIA } from "@/lib/ia/proposta";
@@ -58,13 +59,16 @@ export async function executarComercial(c: ConteudoProposta, ctx: ContextoIA, a:
     if ((await faturamentoDaOs(os.id)).saldo !== d.saldo) return mudou(`O valor da ${os.numero}`);
     const r = await faturarOs(a.pedido(`/api/ordens/${os.id}/faturar`, "POST", d.corpo), daUrl(os.id));
     if (!r.ok) return falhou(r);
-    const j = await r.json() as { id: string; numero: string; jaExistia: boolean };
+    const j = await r.json() as { id: string; numero: string; jaExistia: boolean; parcelas?: number; avisoParcelas?: string };
     const fatura = `Fatura ${numeroFatura(j.numero)}`, href = `/financeiro/faturas/${j.id}`;
     if (j.jaExistia) return recusa(`A ${os.numero} já foi faturada: ${fatura}.`, 409);
     // O vencimento e o valor como ficaram gravados
-    const gravada = await prisma.medicao.findFirst({ where: { id: j.id, empresaId }, select: { dataVencimento: true } }).catch(() => null);
+    // Parcelada, a fatura guarda o vencimento padrão; o que vale é o da primeira parcela
+    const gravada = await (j.parcelas
+      ? prisma.contaReceber.findFirst({ where: { empresaId, ...cobrancasDaMedicao(j.id) }, orderBy: { dataVencimento: "asc" }, select: { dataVencimento: true } })
+      : prisma.medicao.findFirst({ where: { id: j.id, empresaId }, select: { dataVencimento: true } })).catch(() => null);
     const vence = gravada?.dataVencimento ? chaveDiaCivil(gravada.dataVencimento).split("-").reverse().join("/") : null;
-    const texto = `${fatura} de ${formatarMoeda(d.saldo)} gerada${vence ? `, vencimento ${vence}` : ""}. A nota e o boleto não saíram.`;
+    const texto = `${fatura} de ${formatarMoeda(d.saldo)} gerada${j.parcelas ? ` em ${j.parcelas}x` : ""}${vence ? `, ${j.parcelas ? "1º vencimento" : "vencimento"} ${vence}` : ""}.${j.avisoParcelas ? ` ${j.avisoParcelas}` : ""} A nota e o boleto não saíram.`;
     await naOs(os.id, texto);
     return { ok: true, feito: { texto, href }, registro: j.id };
   }

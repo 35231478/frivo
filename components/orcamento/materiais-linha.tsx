@@ -13,7 +13,7 @@ import {
   ajusteDosMateriais, cobradoAParte, diferencaDoMaterial, ehPeca, LABEL_ORIGEM, materialMudado, pecasDosMateriais, resumoMateriais, valorDaLinha, type CobrancaMateriais, type MaterialOrcamento,
 } from "@/lib/orcamentos/materiais";
 import { CampoNumero } from "@/components/orcamento/itens-tabela";
-import { aplicarMetros, marcarAlteracao, metrosDaLinha, temMetros, voltarAoPadrao } from "@/lib/orcamentos/metros-linha";
+import { marcarAlteracao, materiaisDaLinha, metrosDaLinha, temMetros, voltarAoPadrao } from "@/lib/orcamentos/metros-linha";
 import { Disponivel } from "@/components/orcamento/estoque-margem";
 import type { SituacaoProduto } from "@/lib/orcamentos/estoque-margem";
 import { totalDaConta } from "@/lib/arredondar";
@@ -104,7 +104,7 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
   const mudarQuantidade = (m: MaterialOrcamento, quantidade: number) => onChange({ materiais: ms.map((x) => (x.id === m.id ? marcarAlteracao(x, quantidade) : x)) });
   const comMetros = temMetros(item);
   const metros = comMetros ? metrosDaLinha(item) : 0;
-  const mudarMetros = (q: number) => { const v = Math.max(0, q); onChange({ metrosLinha: v, materiais: aplicarMetros(ms, v) }); };
+  const mudarMetros = (q: number) => { const v = Math.max(0, q); onChange({ metrosLinha: v, materiais: materiaisDaLinha(ms, { ...item, metrosLinha: v }) }); };
   const tirar = (m: MaterialOrcamento) => {
     // Da composição: fica como "não usado" (quantidade 0) — usar menos abate; avulso some de vez
     if (m.quantidadePadrao > 0) mudar(m.id!, { quantidade: 0 });
@@ -137,7 +137,7 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
           <label className="inline-flex items-center gap-1.5 text-xs text-ink" data-metros-linha data-metros-padrao={Number(item.metrosPadrao)}>
             <span className="font-semibold">Metros de linha</span>
             <CampoNumero valor={metros} casas={2} onValor={mudarMetros} aria-label="Metros de linha" data-campo-metros className="!bg-white !border-surface-border !py-0.5 w-16 text-xs" disabled={somenteLeitura} />
-            <Dica rotulo="Metros de linha" texto={`O kit cobre ${formatarQtd(Number(item.metrosPadrao))} m. Os materiais que acompanham os metros mudam junto; o metro a mais soma no serviço.`} />
+            <Dica rotulo="Metros de linha" texto={`Metros de cada unidade do serviço. O kit cobre ${formatarQtd(Number(item.metrosPadrao))} m. Os materiais que acompanham os metros mudam junto; o metro a mais soma no serviço.`} />
           </label>
         )}
         <span className="ml-auto text-[11px] text-ink-muted tabular-nums" data-resumo-linha>

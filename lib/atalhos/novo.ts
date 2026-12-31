@@ -5,7 +5,8 @@ import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 /**
  * Atalhos de teclado do menu Novo (paridade com o Conta Azul), em qualquer tela do painel: Alt + a letra do que criar,
  * como no "Novo registro" do Conta Azul (mesmas letras onde o item existe lá: Alt+R receita, Alt+D despesa, Alt+O
- * orçamento, Alt+V venda, Alt+L cliente, Alt+B contrato, Alt+F fornecedor, Alt+X produto, Alt+Q serviço, Alt+P compra de produto; a OS é Alt+S). No Mac é Option + a letra: vale a TECLA física (e.code), porque
+ * orçamento, Alt+V venda, Alt+L cliente, Alt+B contrato, Alt+F fornecedor, Alt+X produto, Alt+Q serviço, Alt+P compra de produto, Alt+T transferência; só do Frivo:
+ * a OS é Alt+S, o equipamento Alt+E e o colaborador Alt+C). No Mac é Option + a letra: vale a TECLA física (e.code), porque
  * Option+letra digita outro caractere (Option+R = ®). Ctrl+Alt (o AltGr do Windows) é de digitar: passa direto.
  * Também vale N e depois a letra (dois toques), para quem tem o Alt preso pelo navegador ou pelo sistema.
  * Não valem com o foco num campo de texto (lá a tecla é texto) nem com uma janela aberta. Cada pessoa só tem o atalho do
@@ -21,14 +22,20 @@ export const ATALHOS_NOVO: { item: ItemNovo; tecla: string; rotulo: string }[] =
   { item: "orcamento", tecla: "o", rotulo: "Orçamento" },
   { item: "venda", tecla: "v", rotulo: "Venda" },
   { item: "cliente", tecla: "l", rotulo: "Cliente" },
+  { item: "equipamento", tecla: "e", rotulo: "Equipamento" },
   { item: "contrato", tecla: "b", rotulo: "Contrato" },
+  { item: "colaborador", tecla: "c", rotulo: "Colaborador" },
   { item: "fornecedor", tecla: "f", rotulo: "Fornecedor" },
   { item: "produto", tecla: "x", rotulo: "Produto" },
   { item: "servico", tecla: "q", rotulo: "Serviço" },
   { item: "compra", tecla: "p", rotulo: "Compra de produto" },
-  { item: "receber", tecla: "r", rotulo: "Conta a receber" },
-  { item: "pagar", tecla: "d", rotulo: "Conta a pagar" },
+  { item: "receber", tecla: "r", rotulo: "Receita" },
+  { item: "pagar", tecla: "d", rotulo: "Despesa" },
 ];
+
+/** A transferência entre contas (Alt+T, como no Conta Azul): abre a gaveta do botão Novo, e não uma tela */
+export const TECLA_TRANSFERENCIA = "t";
+export const podeTransferir = (p: (modulo: string, acao?: Acao) => boolean, temModulo: (m: string) => boolean) => temModulo("financeiro") && p("financeiro", "fluxoCaixa");
 
 /** "Alt+S": como o atalho aparece no menu e na lista (como no Conta Azul) */
 export const textoAtalho = (item: ItemNovo) => {
@@ -53,6 +60,8 @@ export function itensNovoPermitidos(p: (modulo: string, acao?: Acao) => boolean,
     // A venda avulsa já nasce aprovada: pede também Orçamentos › aprovar, como a Nova venda da lista
     venda: temModulo("orcamentos") && p("orcamentos", "criar") && p("orcamentos", "aprovar"),
     cliente: p("clientes", "criar"),
+    equipamento: temModulo("equipamentos") && p("equipamentos", "criar"),
+    colaborador: p("equipes", "gerenciar"),
     fornecedor: podePerfilFornecedor((m, a) => p(m, a)),
     contrato: temModulo("contratos") && p("contratos", "criar"),
     produto: p("configuracoes", "gerenciar"),

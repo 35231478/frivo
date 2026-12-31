@@ -78,7 +78,7 @@ export async function dadosOsDoDia(empresaId: string, agora = new Date(), eo: Es
     equipeIds.length ? prisma.equipe.findMany({ where: { empresaId, id: { in: equipeIds } }, select: { id: true, nome: true } }) : [],
     // A19: as atividades de hoje em andamento (com a pausa aberta, se houver), só com a chave da empresa ligada
     temAndamento ? aoVivoLigado(empresaId).then((ligado) => (ligado ? prisma.atividadeOs.findMany({
-      where: { ...where, status: "EM_ANDAMENTO" },
+      where: { ...where, status: "EM_ANDAMENTO", concluidaEm: null },
       select: { tecnicoId: true, status: true, iniciadaEm: true, dataAgendada: true, pausas: PAUSAS_DO_ANDAMENTO },
     }) : [])) : [],
   ]);

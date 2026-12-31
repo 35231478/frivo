@@ -8,7 +8,7 @@ import { ContratoAvisoConfig } from "@/components/config/contrato-aviso-config";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { PrecoCustoConfig } from "@/components/config/preco-custo-config";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
-import { lerConfigPreco } from "@/lib/ia/orcamento/preco-server";
+import { custoHoraDaEquipe, lerConfigPreco } from "@/lib/ia/orcamento/preco-server";
 
 /** Configurações › Operacionais › Orçamentos e propostas (padrões do orçamento novo). */
 export async function TelaOrcamento() {
@@ -29,8 +29,8 @@ export async function TelaOrcamento() {
       issAliquota: true, aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
     },
   });
-  // Entrega C da IA: o preço pelo custo só para quem pode ver custo de compra, e só com a Frivo IA ligada (nada mais o lê)
-  const precoCusto = usuarioVeCustoDeCompra(u) && (await temModulo(u.empresaId, "frivoIa")) ? await lerConfigPreco(u.empresaId) : null;
+  // Os custos da formação de preço, só para quem pode ver custo de compra: valem no cadastro do serviço e na lista da IA
+  const [precoCusto, equipe] = usuarioVeCustoDeCompra(u) ? await Promise.all([lerConfigPreco(u.empresaId), custoHoraDaEquipe(u.empresaId)]) : [null, null];
   return (
     <div >
       <PageHeader
@@ -41,7 +41,7 @@ export async function TelaOrcamento() {
       />
       <OrcamentoPadroesClient inicial={{ ...cfg, issAliquota: Number(cfg.issAliquota ?? 0) }} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
       {avisoContrato !== null && <ContratoAvisoConfig inicial={avisoContrato} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />}
-      {precoCusto && <PrecoCustoConfig inicial={precoCusto} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />}
+      {precoCusto && <PrecoCustoConfig inicial={precoCusto} custoHoraDaEquipe={equipe?.custoHora ?? null} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />}
     </div>
   );
 }

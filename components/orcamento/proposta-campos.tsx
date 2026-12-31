@@ -187,9 +187,9 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
       <div className="card-padded">
         <FormSection title="Escopo dos serviços">
           <div className="flex items-center gap-2 text-xs text-ink-muted mb-1">
-            <Wrench className="w-3.5 h-3.5" /> Os serviços inclusos são os listados em <strong>Itens inclusos no contrato</strong>.
+            <Wrench className="w-3.5 h-3.5 shrink-0" aria-hidden /> <span>Os serviços inclusos são os listados em <strong>Itens inclusos no contrato</strong>.</span>
           </div>
-          <FormGrid cols={2}>
+          <FormGrid cols={3}>
             <FormField label="Visitas por período" dica="Quantidade de visitas em cada ciclo de recorrência.">
               <Input type="number" min="1" value={proposta.visitasPorPeriodo}
                 onChange={(e) => onChange({ visitasPorPeriodo: e.target.value })} placeholder="Ex.: 1" />
@@ -222,7 +222,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
                 onChange={(e) => onChange({ horarioAtendimento: e.target.value })} placeholder="Ex.: Seg-Sex 8h-18h" />
             </FormField>
           </FormGrid>
-          <p className="flex items-center gap-1.5 text-xs text-ink-muted"><Clock className="w-3.5 h-3.5" /> Aparecem no documento da proposta e viram o prazo de atendimento do contrato quando a proposta é convertida.</p>
+          <p className="flex items-center gap-1.5 text-xs text-ink-muted"><Clock className="w-3.5 h-3.5 shrink-0" aria-hidden /> Aparecem no documento da proposta e viram o prazo de atendimento do contrato quando a proposta é convertida.</p>
         </FormSection>
       </div>
     </div>

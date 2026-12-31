@@ -193,7 +193,7 @@ describe("Ler documento: XML da NF-e", () => {
     await clicar(botao);
     const campoModal = (rotulo: string) => [...document.querySelectorAll("[role=dialog] label")]
       .find((l) => txt(l.querySelector("span")).replace(/\s*\*$/, "") === rotulo && l.querySelector("input, textarea"))!.querySelector("input, textarea") as HTMLInputElement;
-    expect(txt($("[role=dialog]"))).toContain("Cadastro rápido com os dados da NF-e 4521. Os dados já preenchidos");
+    expect(txt($("[role=dialog]"))).toContain("Cadastro rápido com os dados da NF-e 4521.");
     expect(campoModal("Nome / razão social").value).toBe("Frigelar Comercio e Distribuicao S.A.");
     expect(campoModal("CNPJ / CPF").value).toBe("11.222.333/0001-81");
     expect(campoModal("Observações").value).toBe("Endereço (NF-e 4521): Av das Nacoes Unidas, 4777, Pinheiros, Sao Paulo/SP, CEP 05477-000");

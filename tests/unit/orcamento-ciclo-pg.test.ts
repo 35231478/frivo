@@ -230,6 +230,17 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect(resend.enviados[0].html).toContain(`https://app.frivo.com.br/orcamentos/${o.id}`);
     });
 
+    it("a visita da OS leva o nome do serviço quando é um só; com mais de um, Atendimento", async () => {
+      const titulo = async (...servicos: string[]) => {
+        const o = await criar({ servicos: { create: servicos.map((descricao, ordem) => ({ descricao, ordem, quantidade: 1, valorUnitario: 250, valorTotal: 250 })) } });
+        deslogar();
+        expect((await aprovar(o.tokenPublico)).status).toBe(200);
+        return (await prisma.ordemServico.findFirst({ where: { orcamentoOrigemId: o.id }, select: { atividades: { select: { titulo: true } } } })).atividades.map((a: { titulo: string }) => a.titulo);
+      };
+      expect(await titulo("Limpeza de split")).toEqual(["Limpeza de split"]);
+      expect(await titulo("Limpeza de split", "Carga de gás")).toEqual(["Atendimento"]);
+    });
+
     it("não aprova de novo, nem rascunho/recusado; validade vencida = 410 (vence hoje ainda aprova)", async () => {
       const o = await criar();
       expect((await aprovar(o.tokenPublico)).status).toBe(200);
@@ -369,6 +380,24 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect(r.json.publicUrl).toContain(sem.tokenPublico);
       expect((await eventos(sem.id)).map((e: any) => e.tipo)).toEqual(["ENVIADO_WHATSAPP", "LINK_COPIADO"]);
       expect(resend.enviados).toHaveLength(0);
+    });
+
+    it("cliente sem e-mail nem celular: nada sai, o orçamento continua rascunho e a resposta diz o que falta; preenchido, envia", async () => {
+      const cli = await prisma.cliente.create({ data: { empresaId: "e1", nome: "Marta Alves", tipoPessoa: "FISICA" } });
+      const o = await criar({ status: "RASCUNHO", enviadoEm: null, clienteId: cli.id });
+      const situacao = async () => prisma.orcamento.findUnique({ where: { id: o.id }, select: { status: true, enviadoEm: true } });
+      for (const ativo of [true, false]) {
+        await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo } });
+        expect(await enviar(o.id, "EMAIL")).toMatchObject({ status: 400, json: { falta: "EMAIL" } });
+      }
+      await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: true } });
+      expect(await enviar(o.id, "WHATSAPP")).toMatchObject({ status: 400, json: { falta: "WHATSAPP" } });
+      expect(await situacao()).toEqual({ status: "RASCUNHO", enviadoEm: null });
+      expect(await eventos(o.id)).toEqual([]);
+      await prisma.cliente.update({ where: { id: cli.id }, data: { email: "marta@cliente.exemplo", celular: "41999990000" } });
+      expect((await enviar(o.id, "EMAIL")).json).toMatchObject({ emailEnviado: true, para: "marta@cliente.exemplo" });
+      expect((await situacao())!.status).toBe("ENVIADO");
+      expect((await enviar(o.id, "WHATSAPP")).json.whatsappUrl).toContain("wa.me/5541999990000");
     });
 
     it("bloqueia aprovado/cancelado/convertido e validade vencida; canal inválido = 400", async () => {

@@ -105,6 +105,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Desempenho · Comissões do mês | `components/comissoes/relatorio-comissoes.tsx` | a mesma do período | sim | página | sim |
 | financeiro/relatorios/consulta · montado | `components/relatorios/montado-view.tsx` | a mesma do período | sim | página | página |
 | Frivo IA | `components/config/telas/frivo-ia.tsx` | sim: “Nenhuma pergunta neste mês.” | sem pesquisa | página | página |
+| Frivo IA · Formulários no Fechar a OS | `components/ia/formularios-fechar-os.tsx` | não se aplica: sem formulário, o trecho não aparece | sem pesquisa | página | não se aplica: o cartão avisa e leva à aba Formulários |
 | Medição · Relatório mensal do contrato | `components/medicao/relatorio-mensal-contrato.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Meu perfil · Tela inicial | `components/inicio/preferencia-tela-inicial.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Ordem de serviço · Relatório da OS | `components/os/os-relatorios.tsx` | sim: “Nenhuma atividade nesta OS.” | sem pesquisa | página | sim |
@@ -315,6 +316,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Produtos · situacao kit | `components/produtos/situacao-kit.tsx` | não se aplica: o kit sempre tem item | sem pesquisa | sim | sim |
 | Quantidades do inventário · tabela contar | `components/estoque/contagem/tabela-contar.tsx` | sim: “Todos os produtos foram contados.” | sim | página | página |
 | Separar material · Separação da OS | `components/estoque/separacao-os.tsx` | sim: “Nenhum material nos itens desta OS.” | sem pesquisa | página | página |
+| Serviços · Formação de preço | `components/servicos/formacao-preco.tsx` | não se aplica: é a conta do serviço | sem pesquisa | página | sim |
 | Serviços · replicar impostos | `components/servicos/replicar-impostos.tsx` | sim: “Nenhum outro serviço cadastrado.” | sim | página | sim |
 | Situação de estoque · lista estoque | `components/estoque/lista-estoque.tsx` | sim: “Nenhum produto no estoque.” | sim | página | página |
 | Variações | `components/produtos/variacoes-produto.tsx` | não se aplica: as variações nascem dos atributos escolhidos | sem pesquisa | sim | sim |
@@ -376,6 +378,8 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | PMOC e Novo PMOC · Ocorrências | `components/pmoc/pmoc-ocorrencias.tsx` | sim: “Nenhuma ocorrência registrada neste plano.” | sim | sim | sim |
 | Relatórios · tabela cumprimento | `components/prazos/tabela-cumprimento.tsx` | não se aplica: a tela que abre a tabela mostra o caso | sem pesquisa | página | página |
 | Retornos previstos | `app/(dashboard)/retornos/page.tsx` | sim: “Nenhum retorno previsto.” | sim | página | página |
+| Serviço já feito · Cartão da OS | `components/os/ja-feita/cartao.tsx` | não se aplica: é um formulário | sem pesquisa | página | não se aplica: sem conexão, a tela avisa e guarda no aparelho |
+| Serviço já feito · Cliente no app | `components/os/ja-feita/cliente-no-app.tsx` | não se aplica: a busca começa pelo cliente | sim | página | não se aplica: a busca avisa embaixo do campo |
 | Várias telas · Atendimento | `components/clientes/atividades-cliente.tsx` | sim: “Nenhuma atividade para este ${unidadeId ?” | sem pesquisa | sim | sim |
 | Várias telas · Atendimento do cliente | `components/forms/atendimento-cliente.tsx` | sim: “Nenhuma ordem de serviço para este cliente.” | sim | sim | sim |
 | Várias telas · OS separacao | `components/os/os-separacao.tsx` | sim: “Nenhum material nos itens desta OS.” | sem pesquisa | página | página |
@@ -569,7 +573,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Localizações · localizacoes lista | `components/localizacoes/localizacoes-lista.tsx` | sim: “Nenhuma localização cadastrada.” | sim | página | página |
 | notificações | `components/notificacoes/painel-notificacoes.tsx` | sim: “favoritas” | sem pesquisa | sim | sim |
 | Painel | `app/(dashboard)/dashboard/page.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
-| Produtos e Serviços · biblioteca | `components/climatizacao/biblioteca.tsx` | não se aplica: os modelos vêm com o sistema | sem pesquisa | página | sim |
+| Produtos e Serviços · biblioteca | `components/climatizacao/biblioteca.tsx` | sim: “Nenhum serviço da biblioteca no cadastro.” | sim | página | sim |
 | Topo do sistema · Alertas | `components/layout/header.tsx` | sim: “Nada pendente.” | sem pesquisa | página | sim |
 | Várias telas · Anexos | `components/forms/anexos-manager.tsx` | sim: “Nenhum anexo.” | sem pesquisa | página | página |
 | Várias telas · Gaveta Filtros | `components/listagem/gaveta-filtros.tsx` | sim: “Nenhum filtro salvo.” | sim | página | não se aplica: os favoritos ficam no aparelho; os filtros continuam |

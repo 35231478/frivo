@@ -35,7 +35,7 @@ const COM_PRECO = {
     item("i2", { preco: { custoUnit: null, fonte: null, preco: null, falta: "SEM_COMPRA" } }),
     item("i3", { tipo: "SERVICO", descricao: "Instalação de split", preco: { custoUnit: null, fonte: null, preco: null, falta: "SEM_HORAS" } }),
   ],
-  preco: { config: { margemPct: 30, impostosPct: 10, custoKm: 1.5, custoVisita: 40 }, custoHora: 55.2, pessoas: 2 },
+  preco: { config: { margemPct: 30, impostosPct: 10, custoKm: 1.5, custoVisita: 40, custoHora: null, kmVisita: null }, custoHora: 55.2, pessoas: 2 },
 };
 const DESLOC = item("d9", { tipo: "DESLOCAMENTO", descricao: "Deslocamento: 1 visita", quantidade: 1, cadastro: null, documentoId: null, documentoNome: null, pagina: null, origem: "Documento excluído",
   preco: { custoUnit: 40, fonte: "DESLOCAMENTO", preco: 66.67, falta: null } });
@@ -84,7 +84,7 @@ async function montar(comp: "lista" | "config", props: Record<string, unknown> =
   root = createRoot(caixa);
   const filho = comp === "lista"
     ? createElement(ListaDosDocumentos as any, { orcamentoId: "o1", podeEditar: true, podeLevar: true, disponivel: true, temDocumento: true, ...props })
-    : createElement(PrecoCustoConfig as any, { inicial: { margemPct: 30, impostosPct: 10, custoKm: null, custoVisita: null }, podeEditar: true, ...props });
+    : createElement(PrecoCustoConfig as any, { inicial: { margemPct: 30, impostosPct: 10, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null }, podeEditar: true, ...props });
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: filho })); });
   await esperar();
 }
@@ -104,7 +104,7 @@ describe("lista com o preço pelo custo", () => {
     expect(l1.textContent).toMatch(/Custo R\$\s*100,00\/un · custo médio do estoque · Preço R\$\s*166,67\/un/);
     const l2 = $("[data-linha-lista=i2] [data-preco-linha]")!;
     expect(l2.dataset.precoLinha).toBe("sem-custo");
-    expect(l2.textContent).toMatch(/Sem custo, preço em branco.*Sem entrada no estoque nem nota de compra/);
+    expect(l2.textContent).toMatch(/Sem custo, preço em branco.*Sem compra e sem custo informado no produto/);
     expect($("[data-resumo-preco]")!.textContent).toMatch(/margem 30%, impostos 10%, hora da equipe R\$\s*55,20/);
     expect($("[data-ajustar-preco]")!.getAttribute("href")).toContain("secao=orcamento");
     conferirTextos();
@@ -163,7 +163,7 @@ describe("configuração do preço pelo custo", () => {
     await clicar($("[data-salvar-preco-custo]"));
     const put = chamadas.find((c) => c.metodo === "PUT")!;
     expect(put.url).toBe("/api/configuracoes/preco-custo");
-    expect(put.corpo).toEqual({ margemPct: 25.5, impostosPct: 10, custoKm: 1.8, custoVisita: null, antes: { margemPct: 30, impostosPct: 10, custoKm: null, custoVisita: null } });
+    expect(put.corpo).toEqual({ margemPct: 25.5, impostosPct: 10, custoKm: 1.8, custoVisita: null, custoHora: null, kmVisita: null, antes: { margemPct: 30, impostosPct: 10, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null } });
     conferirTextos();
   });
 

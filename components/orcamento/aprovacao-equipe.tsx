@@ -84,13 +84,17 @@ export function JanelaClienteAprovou({ orcamentoId, aberto, onFechar, contatos =
 }
 
 /** O botão que abre a janela, nas abas OS e Cobrança vazias: a OS e a conta a receber nascem da aprovação. */
-export function RegistrarAprovacao({ orcamentoId, mostrar }: { orcamentoId: string; mostrar: boolean }) {
+export function RegistrarAprovacao({ orcamentoId, mostrar, contatos, secundario }: {
+  orcamentoId: string; mostrar: boolean; contatos?: { nome: string; principal: boolean }[];
+  /** O rascunho: o destaque é enviar */
+  secundario?: boolean;
+}) {
   const [aberto, setAberto] = useState(false);
   if (!mostrar) return null;
   return (
     <>
-      <Button type="button" onClick={() => setAberto(true)} data-registrar-aprovacao>Registrar aprovação</Button>
-      <JanelaClienteAprovou orcamentoId={orcamentoId} aberto={aberto} onFechar={() => setAberto(false)} />
+      <Button type="button" variant={secundario ? "secondary" : "primary"} onClick={() => setAberto(true)} data-registrar-aprovacao>Registrar aprovação</Button>
+      <JanelaClienteAprovou orcamentoId={orcamentoId} aberto={aberto} onFechar={() => setAberto(false)} contatos={contatos} />
     </>
   );
 }

@@ -22,7 +22,7 @@ const servidor = vi.hoisted(() => ({ contratos: true }));
 vi.mock("@/lib/auth", () => ({ auth: async () => ({ user: { id: "u1", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() } }) }));
 vi.mock("@/lib/prisma", () => ({ prisma: { configuracao: { upsert: async () => ({ orcamentoValidadeDias: 10, orcamentoNormas: [], issAliquota: 0 }), findUnique: async () => ({ contratoAvisoDias: 45 }) } } }));
 vi.mock("@/lib/modulos/servidor", async (orig) => ({ ...(await orig<object>()), temModulo: async (_e: string, m: string) => m === "contratos" && servidor.contratos }));
-vi.mock("@/lib/ia/orcamento/preco-server", () => ({ lerConfigPreco: async () => ({ margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null }) }));
+vi.mock("@/lib/ia/orcamento/preco-server", () => ({ lerConfigPreco: async () => ({ margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null }), custoHoraDaEquipe: async () => ({ custoHora: null, pessoas: 0 }) }));
 
 let root: Root | undefined, caixa: HTMLDivElement, enviados: { url: string; metodo: string; corpo: any }[], responder: (url: string, corpo: any) => unknown;
 beforeEach(() => {

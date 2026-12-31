@@ -15,6 +15,7 @@ import { scriptDoDia } from "@/lib/tecnico/dia-adiantado";
 import { GuardarInstalacao } from "@/components/pwa/guardar-instalacao";
 import { AppTecnico } from "@/components/tecnico/app-tecnico";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
+import { EnviarJaFeitas } from "@/components/os/ja-feita/enviar-pendentes";
 import { AppDesligado } from "@/components/tecnico/app-desligado";
 import { resumoPorteiro } from "@/lib/checklist-diario/servidor";
 import { contarDocumentosNoApp } from "@/lib/documentos/documentos-server";
@@ -102,6 +103,8 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
       <GuardarInstalacao />
       {/* Fora do layout do painel: as permissões da tela (ex.: "concluir sem equipamento") vêm daqui */}
       <PermissoesProvider role={u.role} permissoes={u.permissoes}>
+        {/* OS do que já foi feito, confirmada sem internet: sobe quando o sinal volta */}
+        <EnviarJaFeitas usuarioId={u.id} app />
         {/* Como no painel: o cookie (que o portão do middleware lê) acompanha o acesso do cadastro, e o app recarrega os
             dados da página quando o acesso muda — conceder ou retirar permissão vale sem sair e entrar */}
         <SincronizarAcesso mudou={u.acessoMudou === true} />

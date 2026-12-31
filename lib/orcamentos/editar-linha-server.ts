@@ -1,3 +1,4 @@
+import { metrosDoMaterialParaTela, metrosParaTela } from "@/lib/orcamentos/metros-linha";
 import { prisma } from "@/lib/prisma";
 import { grupoDaLinha } from "@/lib/orcamentos/grupos";
 import { montarValoresOrcamento } from "@/lib/orcamento-helpers";
@@ -21,8 +22,8 @@ const n = (v: unknown) => Number(v ?? 0) || 0;
 
 /**
  * Edita UMA linha do orçamento como USO ("Editando este item do orçamento"): descrição, quantidade, preço
- * aplicado neste orçamento e observação — só o que veio. O catálogo não é lido nem gravado, e o retrato dos
- * materiais copiado para a linha fica como está.
+ * aplicado neste orçamento e observação — só o que veio. O catálogo não é lido nem gravado. Do retrato dos materiais
+ * copiado para a linha, só muda a quantidade dos que acompanham a do serviço.
  *
  * Os totais saem da MESMA conta do salvar do formulário (`montarValoresOrcamento`): as linhas gravadas
  * voltam como o formulário as mandaria, com a linha alterada no lugar — uma regra só para desconto, ISS e
@@ -60,13 +61,14 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
       catalogoId: s.servicoId, descricao: s.descricao, quantidade: n(s.quantidade),
       // Com materiais, o unitário editável é o BASE (antes do ajuste dos inclusos)
       valorUnitario: comMateriais && s.valorBase != null ? n(s.valorBase) / (n(s.quantidade) || 1) : n(s.valorUnitario),
-      valorTotal: n(s.valorTotal) as number | undefined, observacao: s.observacao, valorManual: s.valorManual, ...grupoDaLinha(s),
+      valorTotal: n(s.valorTotal) as number | undefined, observacao: s.observacao, valorManual: s.valorManual, ...metrosParaTela(s), ...grupoDaLinha(s),
     }, s.id === linhaId);
     return comMateriais ? {
       ...l, valorTotal: s.valorManual ? n(s.valorTotal) : undefined,
       materiais: s.materiais.map((x) => ({
         id: x.id, produtoId: x.produtoId, descricao: x.descricao, unidade: x.unidade, comportamento: x.comportamento, quantidade: n(x.quantidade),
         quantidadePadrao: n(x.quantidadePadrao), valorVendaUnit: n(x.valorVendaUnit), custoUnit: x.custoUnit == null ? null : n(x.custoUnit), origem: x.origem, kitNome: x.kitNome, ordem: x.ordem,
+        ...metrosDoMaterialParaTela(x),
       })),
     } : l;
   });
@@ -110,6 +112,15 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
         descricao: s.descricao, quantidade: s.quantidade, valorUnitario: s.valorUnitario, valorTotal: s.valorTotal, observacao: s.observacao,
         valorBase: s.valorBase, ajusteMateriais: s.ajusteMateriais, valorManual: s.valorManual,
       } });
+      // Os materiais que acompanham a quantidade do serviço, e a linha cobrada à parte de cada um
+      const idxServico = o.servicos.indexOf(servico);
+      for (const [i, x] of servico.materiais.entries()) {
+        const novoMaterial = s.materiais[i];
+        if (n(x.quantidade) === novoMaterial.quantidade && n(x.quantidadePadrao) === novoMaterial.quantidadePadrao) continue;
+        await tx.orcamentoMaterial.update({ where: { id: x.id }, data: { quantidade: novoMaterial.quantidade, quantidadePadrao: novoMaterial.quantidadePadrao } });
+        const peca = valores.pecas.find((p) => p.idxServico === idxServico && p.idxMaterial === i);
+        if (peca) await tx.orcamentoProduto.updateMany({ where: { materialId: x.id }, data: { quantidade: peca.quantidade, valorUnitario: peca.valorUnitario, valorTotal: peca.valorTotal } });
+      }
     } else {
       await tx.orcamentoProduto.update({ where: { id: linhaId }, data: { descricao: novo.descricao, quantidade: novo.quantidade, valorUnitario: novo.valorUnitario, valorTotal: novo.valorTotal, observacao: novo.observacao } });
     }

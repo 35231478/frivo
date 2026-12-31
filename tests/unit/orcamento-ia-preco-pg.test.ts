@@ -146,13 +146,13 @@ describe.skipIf(!URL_PG)("preço pelo custo na lista dos documentos (PostgreSQL 
   });
 
   it("configuração: só quem vê custo lê e salva; valores fora da regra e campo a mais são recusados; cada empresa a sua", async () => {
-    const cfg = { margemPct: 30, impostosPct: 10, custoKm: 1.5, custoVisita: 40 };
+    const cfg = { margemPct: 30, impostosPct: 10, custoKm: 1.5, custoVisita: 40, custoHora: null, kmVisita: null };
     logar("uSem", "e1", "semCusto");
     expect((await rotaCfg.GET()).status).toBe(403);
     expect((await rotaCfg.PUT(req("/api/configuracoes/preco-custo", "PUT", cfg))).status).toBe(403);
 
     logar("uCida", "e1", "custo");
-    expect(await (await rotaCfg.GET()).json()).toEqual({ config: { margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null } });
+    expect(await (await rotaCfg.GET()).json()).toEqual({ config: { margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null }, equipe: { custoHora: custoHoraEsperado, pessoas: 1 } });
     expect((await rotaCfg.PUT(req("/api/configuracoes/preco-custo", "PUT", { ...cfg, margemPct: 60, impostosPct: 40 }))).status).toBe(400);
     expect((await rotaCfg.PUT(req("/api/configuracoes/preco-custo", "PUT", { ...cfg, empresaId: "e2" }))).status).toBe(400);
     const r = await rotaCfg.PUT(req("/api/configuracoes/preco-custo", "PUT", cfg));
@@ -161,7 +161,7 @@ describe.skipIf(!URL_PG)("preço pelo custo na lista dos documentos (PostgreSQL 
 
     logar("uBeto", "e2");
     expect((await (await rotaCfg.GET()).json()).config.margemPct).toBe(0);
-    await rotaCfg.PUT(req("/api/configuracoes/preco-custo", "PUT", { margemPct: 50, impostosPct: 0, custoKm: null, custoVisita: null }));
+    await rotaCfg.PUT(req("/api/configuracoes/preco-custo", "PUT", { margemPct: 50, impostosPct: 0, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null }));
     logar("uCida", "e1", "custo");
     expect((await (await rotaCfg.GET()).json()).config).toEqual(cfg);
   });

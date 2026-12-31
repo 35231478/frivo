@@ -45,7 +45,7 @@ import type { PerfilNfe } from "@/lib/nfe/natureza-sugerida";
 import { LIMITES_CAMPOS, contador, tituloDoFormulario, type ModoVenda } from "@/lib/orcamentos/venda";
 import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
-import { cn } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
 import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera, RotateCcw } from "lucide-react";
 import { AVISO_EDITA_REABRINDO } from "@/lib/orcamentos/reabrir";
@@ -72,7 +72,7 @@ import type { LocalParaBuscar } from "@/lib/locais/busca";
 import { SeletorLocal } from "@/components/ui/seletor-local";
 import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
-import { aplicarMetros } from "@/lib/orcamentos/metros-linha";
+import { materiaisDaLinha } from "@/lib/orcamentos/metros-linha";
 import { ItensSugeridosDaOs } from "@/components/orcamento/itens-sugeridos-da-os";
 import { enviarArquivo, prepararArquivo } from "@/lib/anexos-enviar";
 import { textoDaMedida } from "@/lib/tecnico/medidas";
@@ -764,13 +764,12 @@ function Formulario({
       const res = await fetch(`/api/orcamentos/materiais-padrao?servicoId=${encodeURIComponent(c.id)}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
       if (!res.ok || !Array.isArray(d?.materiais)) { toast(d?.erro ?? "Não foi possível carregar os materiais do serviço. Tente de novo.", "erro"); return; }
-      const padrao = d.materiais.map((m: any, i: number) => ({ ...m, id: `${item.id}:m${i}` }));
+      const materiais = d.materiais.map((m: any, i: number) => ({ ...m, id: `${item.id}:m${i}` }));
       // Vistoria: os metros medidos valem no lugar do comprimento do kit (os materiais já entram recalculados)
       const medidos = d.metros ? item.metrosMedidos ?? null : null;
-      const materiais = medidos != null ? aplicarMetros<any>(padrao, medidos) : padrao;
       // Parte 3: o kit com comprimento traz os metros de linha (padrão = o comprimento do kit)
       const metros = d.metros ? { metrosLinha: medidos ?? d.metros.metrosPadrao, metrosPadrao: d.metros.metrosPadrao, valorMetroAdicional: d.metros.valorMetroAdicional } : { metrosLinha: null, metrosPadrao: null, valorMetroAdicional: null };
-      setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais, ...metros } : s)));
+      setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais: materiaisDaLinha<any>(materiais, { ...s, ...metros }), ...metros } : s)));
     } catch { semMateriais.current.set(item.id, [item, c]); toast("Sem conexão: os materiais do serviço não foram carregados. Tente de novo.", "erro"); }
   }
   // R5: o serviço sugerido pela OS que tem composição traz os materiais dele, como quando é escolhido na busca (uma vez)
@@ -944,6 +943,7 @@ function Formulario({
         materiais: s.materiais.map((m) => ({
           produtoId: m.produtoId ?? null, descricao: m.descricao, unidade: m.unidade, comportamento: m.comportamento, quantidade: m.quantidade,
           quantidadePadrao: m.quantidadePadrao, valorVendaUnit: m.valorVendaUnit, custoUnit: m.custoUnit ?? null, origem: m.origem, kitNome: m.kitNome ?? null,
+          ...(m.quantidadePorUnidade != null && { quantidadePorUnidade: m.quantidadePorUnidade }),
           // Parte 3: o item que acompanha os metros (o servidor refaz o padrão dele pelos metros)
           ...(m.escalaComprimento && { escalaComprimento: true, arredondaCima: !!m.arredondaCima, quantidadePorMetro: m.quantidadePorMetro ?? null, alteradoMao: !!m.alteradoMao }),
         })),
@@ -1230,7 +1230,7 @@ function Formulario({
   const campoCliente = (
     <FormField label="Cliente" required name="clienteId" valor={escolhaCliente}>
       {/* Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome */}
-      <div className="flex gap-2">
+      <div className="flex gap-2" data-foco-primeiro={mode === "novo" && !clienteId ? "" : undefined}>
         <div className="flex-1 min-w-0">
           <ClienteCombobox
             value={escolhaCliente}
@@ -1554,9 +1554,11 @@ function Formulario({
         if (d.descricao.trim()) setDescricao(d.descricao);
         if (d.observacao.trim()) setObservacao(d.observacao);
         if (d.unidadeId) setUnidadeId(d.unidadeId);
+        if (d.desconto) setDesconto(d.desconto);
         patchProposta(d.proposta);
         venda.receber(d.venda);
         venda.setSituacao("EM_ANDAMENTO");
+        if (d.terminoFora) toast(`O término em ${formatarData(d.terminoFora)} não fecha em meses inteiros. Escolha o término da proposta.`, "erro");
       },
       cliente: escolhaCliente, produtos: produtos.filter((p) => p.descricao.trim()).length, itens: servicos, onItens: setServicos, venda,
       onCliente: (v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); },

@@ -19,6 +19,12 @@ const item = (id: string) => $(`[data-item-biblioteca="${id}"]`);
 const caixaDe = (id: string) => item(id).querySelector<HTMLInputElement>("input")!;
 const clicar = async (el: HTMLElement) => { await act(async () => { el.click(); }); };
 
+const pesquisar = async (v: string) => {
+  const c = $("[data-linha-pesquisa]").querySelector<HTMLInputElement>("input")!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(c, v); c.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+};
+
 beforeAll(async () => {
   ({ toast } = await import("@/components/ui/avisos") as any);
   ({ BibliotecaClimatizacao: Bib } = await import("@/components/climatizacao/biblioteca"));
@@ -57,6 +63,12 @@ describe("gaveta da biblioteca", () => {
   });
   it("o que já está no cadastro aparece preso e não entra no Marcar do grupo; o filtro de equipamento vale", async () => {
     await abrir();
+    // O que já está no cadastro sai dos Disponíveis e fica no quadro dele
+    expect(item("corretiva-sensor")).toBeNull();
+    expect($('[data-card="cadastro"]').textContent).toBe("No cadastro2");
+    await clicar($('[data-card="cadastro"]'));
+    expect(document.querySelectorAll("[data-item-biblioteca]")).toHaveLength(2);
+    await clicar($('[data-card="todos"]'));
     expect([caixaDe("corretiva-sensor").checked, caixaDe("corretiva-sensor").disabled, item("corretiva-sensor").textContent!.includes("No cadastro")]).toEqual([true, true, true]);
     expect(item("corretiva-contatora").textContent).toContain("Inativo");
     await clicar($('[data-equipamento-biblioteca="cassete"]'));
@@ -69,6 +81,22 @@ describe("gaveta da biblioteca", () => {
     expect(pedidos[0].servicos).not.toContain("corretiva-sensor");
     expect(pedidos[0].servicos).not.toContain("corretiva-contatora");
     expect(pedidos[0].servicos).not.toContain("corretiva-compressor-12");
+  });
+  it("pesquisa por palavras em qualquer ordem, sem acento e sem ponto no milhar; os quadros acompanham", async () => {
+    await abrir();
+    await pesquisar("12000 hi-wall instalacao");
+    expect([...document.querySelectorAll("[data-item-biblioteca]")].map((e) => e.getAttribute("data-item-biblioteca"))).toEqual(["instalacao-hi-wall-12"]);
+    expect($('[data-card="todos"]').textContent).toBe("Todos1");
+    // Marcar tudo vale só para o que está à vista; o marcado continua ao mudar a pesquisa
+    await clicar($("[data-marcar-todos]"));
+    expect($("[data-barra-contagem]").textContent).toBe("1 registro selecionado");
+    await pesquisar("nada parecido");
+    expect(item("instalacao-hi-wall-12")).toBeNull();
+    expect($("[data-marcados]").getAttribute("data-marcados")).not.toBe("0");
+    await clicar($("[data-limpar-sem-resultado]"));
+    expect(caixaDe("instalacao-hi-wall-12").checked).toBe(true);
+    await clicar($("[data-limpar-escolha]"));
+    expect($("[data-marcados]").getAttribute("data-marcados")).toBe("0");
   });
   it("os detalhes mostram a descrição e os materiais; o aviso diz o que ficou fora dos materiais", async () => {
     resposta.foraDosMateriais = [{ nome: "Tubo", motivo: "UNIDADE" }, { nome: "Fita", motivo: "INATIVO" }];

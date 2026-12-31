@@ -17,10 +17,14 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { marcarItensAoConcluirUltima } from "@/lib/execucao/itens-ao-concluir";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
-import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { classificacaoParaGravar, classificacaoSchema, type ClassificacaoDaFatura } from "@/lib/faturamento/classificacao-server";
+import { ErroMesFechado, exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
+import { MAX_PARCELAS, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
+import { ErroRefEmpresa } from "@/lib/ref-empresa";
 import { lerProposta, type ConteudoProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import { podeCtx, type ContextoIA } from "@/lib/ia/base";
-import { MAX_CONTATOS_FECHAR, MAX_MATERIAIS_FECHAR, passoNaFrase, PASSOS_FECHAR, QUANTIDADE_MAX, resumoDosPassos, TITULO_PASSO, type EdicaoFechar, type PassoFechar, type ResultadoPasso } from "@/lib/ia/fechar-os";
+import { MAX_CONTATOS_FECHAR, MAX_MATERIAIS_FECHAR, passoNaFrase, PASSOS_FECHAR, QUANTIDADE_MAX, resumoDosPassos, TITULO_PASSO, valorNaOs, type EdicaoFechar, type PassoFechar, type ResultadoPasso } from "@/lib/ia/fechar-os";
 import { NOTA_SO_EM_TESTE, SEM_PERMISSAO, type DadosFechamento } from "@/lib/ia/fechar-os-server";
 import { nivelBloqueia, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { prepararBoleto, prepararNota } from "@/lib/ia/ferramentas-cobranca";
@@ -31,6 +35,7 @@ import { respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { formatarMoeda } from "@/lib/utils";
 import { quemVe } from "@/lib/ia/achar-orcamento-server";
+import { lancadosNoApp } from "@/lib/os/material-lancado-app";
 import type { AjudaGrupo4 } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
@@ -41,10 +46,13 @@ import { POST as informarConsumo } from "@/app/api/ordens/[id]/consumo/route";
 import { POST as incluirItem } from "@/app/api/ordens/[id]/orcamento/route";
 
 const tresCasas = (v: number) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6;
-export const fechamentoSchema: z.ZodType<EdicaoFechar> = z.object({
+export const fechamentoSchema: z.ZodType<EdicaoFechar, z.ZodTypeDef, unknown> = z.object({
   passos: z.array(z.enum(PASSOS_FECHAR)).min(1).max(PASSOS_FECHAR.length),
   materiais: z.array(z.object({ chave: z.string().min(1).max(60), quantidade: z.number().positive().max(QUANTIDADE_MAX).refine(tresCasas) }).strict()).max(MAX_MATERIAIS_FECHAR),
   vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  // O cartão aberto antes destes campos não manda: à vista, com os padrões da empresa
+  parcelas: z.number().int().min(1).max(MAX_PARCELAS).default(1),
+  cobranca: classificacaoSchema.nullable().default(null),
   contatoIds: z.array(z.string().min(1).max(100)).max(MAX_CONTATOS_FECHAR),
 }).strict();
 
@@ -62,6 +70,7 @@ interface Ajuda {
 class NaoSaiu extends Error { constructor(message: string, public gravou = false) { super(message); } }
 const SEM_RESPOSTA = "Sem confirmação deste passo. Confira na tela antes de repetir.";
 const MUDOU = "A OS mudou depois que o cartão foi preparado. Peça de novo no chat.";
+const MATERIAL_MUDOU = "O material da OS mudou depois do cartão. Confira na tela da OS.";
 const cent = (n: number) => Math.round(n * 100);
 const TIPO_DO_PASSO: Partial<Record<PassoFechar, TipoAcao>> = { faturar: "faturar_os", boleto: "gerar_boleto", nota: "emitir_nota" };
 
@@ -113,6 +122,18 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
   // A permissão e o nível de cada passo, conferidos antes de o primeiro gravar
   const bloqueado = await passoBloqueado(d, e.passos, ctx);
   if (bloqueado) return recusa(bloqueado, 403);
+  // Os dados da conta também: recusa daqui não deixa a OS concluída pela metade
+  if (e.cobranca) {
+    if (!e.passos.includes("faturar")) return recusa("Marque o passo Faturar para informar a cobrança.", 400);
+    if (!podeCtx(ctx, "financeiro", "contasReceber")) return recusa(`${TITULO_PASSO.faturar}: ${SEM_PERMISSAO}`, 403);
+    try {
+      await classificacaoParaGravar(empresaId, d.ordemServicoId, e.cobranca as ClassificacaoDaFatura);
+      await exigirMesAberto(prisma, empresaId, [e.cobranca.dataCompetencia]);
+    } catch (x) {
+      if (x instanceof ErroRefEmpresa || x instanceof ErroMesFechado) return recusa(x.message, 400);
+      throw x;
+    }
+  }
   const osId = d.ordemServicoId, hrefOs = `/ordens/${osId}`;
   const lerOs = () => prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { status: true, statusManual: true, atividades: { select: { id: true, status: true } } } });
   const antes = await lerOs();
@@ -131,7 +152,9 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
     // Outro cartão ou a tela já lançou: repetir somaria de novo
     const atuais = await prisma.osMaterial.findMany({ where: { ordemServicoId: osId, id: { in: jaNaOs.map((m) => m.osMaterialId!) } }, select: { id: true, estadoSeparacao: true, quantidadeConsumida: true } });
     const igual = (m: DadosFechamento["materiais"][number]) => atuais.some((x) => x.id === m.osMaterialId && x.estadoSeparacao !== "CONSUMIDO" && x.estadoSeparacao !== "DEVOLVIDO" && Number(x.quantidadeConsumida) === m.consumido);
-    if (!jaNaOs.every(igual) || (novos.length && await prisma.osItemOrcamento.count({ where: { ordemServicoId: osId, produtoId: { in: novos.map((m) => m.produtoId!) } } }))) throw new NaoSaiu("O material da OS mudou depois do cartão. Confira na tela da OS.");
+    if (!jaNaOs.every(igual) || (novos.length && await prisma.osItemOrcamento.count({ where: { ordemServicoId: osId, produtoId: { in: novos.map((m) => m.produtoId!) } } }))) throw new NaoSaiu(MATERIAL_MUDOU);
+    // O técnico lançou no app depois do cartão: já baixou do estoque
+    if ((await lancadosNoApp(empresaId, osId, d.materiais.flatMap((m) => m.produtoId ?? []))).size) throw new NaoSaiu(MATERIAL_MUDOU);
     const consumo = jaNaOs.map((m) => ({ id: m.osMaterialId!, quantidade: quantidadeDe.get(m.chave)! }));
     const incluidos: string[] = [];
     const parou = (erro: string) => new NaoSaiu(incluidos.length ? `Entrou na OS: ${incluidos.join(", ")}. ${erro}` : erro, incluidos.length > 0);
@@ -141,9 +164,10 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
       if (!r.ok) throw parou(`${m.nome}: ${await a.erroDa(r)}`);
       const item = await r.json() as { id: string };
       incluidos.push(m.nome);
-      // O produto que controla estoque nasce com o material a informar (o kit, com um para cada peça)
-      const nascidos = await prisma.osMaterial.findMany({ where: { ordemServicoId: osId, osItemId: item.id }, select: { id: true, quantidade: true } });
-      consumo.push(...nascidos.map((x) => ({ id: x.id, quantidade: Number(x.quantidade) })));
+      // O produto que controla estoque nasce com o material a informar (o kit, com um para cada peça). A linha cobra com 2
+      // casas; o consumo do produto é a quantidade usada, como a pessoa confirmou
+      const nascidos = await prisma.osMaterial.findMany({ where: { ordemServicoId: osId, osItemId: item.id }, select: { id: true, produtoId: true, quantidade: true } });
+      consumo.push(...nascidos.map((x) => ({ id: x.id, quantidade: x.produtoId === m.produtoId ? quantidade : Number(x.quantidade) })));
     }
     if (consumo.length) {
       const r = await informarConsumo(a.pedido(`/api/ordens/${osId}/consumo`, "POST", { materiais: consumo }), comOs);
@@ -171,14 +195,14 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
 
   const faturar = async (): Promise<{ texto: string; href: string }> => {
     const novos = e.passos.includes("materiais") ? d.materiais.filter((m) => !m.osMaterialId) : [];
-    const esperado = round2(d.valorBase + novos.reduce((s, m) => s + round2(quantidadeDe.get(m.chave)! * m.preco), 0));
+    const esperado = round2(d.valorBase + novos.reduce((s, m) => s + valorNaOs(quantidadeDe.get(m.chave)!, m.preco), 0));
     const { saldo } = await faturamentoDaOs(osId);
     if (cent(saldo) !== cent(esperado)) throw new NaoSaiu(`A OS vale ${formatarMoeda(saldo)} e o cartão mostrava ${formatarMoeda(esperado)}. Fature pela tela da OS.`);
     if (d.aprovaConferencia && await respostaPortaoConferencia(empresaId, quemVe(ctx), osId)) {
       const r = await aprovarConferencia(a.pedido("/api/materiais/conferencia", "POST", { osIds: [osId] }));
       if (!r.ok) throw new NaoSaiu(`A conferência dos materiais não foi aprovada: ${await a.erroDa(r)}`);
     }
-    const c = { tipo: "faturar_os", dados: { ordemServicoId: osId, saldo, corpo: { parcelamento: { quantidade: 1, primeiroVencimento: e.vencimento } } } } as unknown as ConteudoProposta;
+    const c = { tipo: "faturar_os", dados: { ordemServicoId: osId, saldo, corpo: { parcelamento: { quantidade: e.parcelas, primeiroVencimento: e.vencimento }, ...(e.cobranca && { classificacao: e.cobranca }) } } } as unknown as ConteudoProposta;
     const r = await executarComercial(c, ctx, { pedido: a.pedido, erroDa: a.erroDa, nota: a.nota });
     if (!r?.ok) throw new NaoSaiu(r?.erro ?? "A fatura não saiu.");
     medicaoId = r.registro;
@@ -195,7 +219,7 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
     return { texto: [x.feito.texto, ...r.proposta.avisos.filter((v) => v.startsWith("O e-mail não sai"))].join(" "), href: x.feito.href };
   };
   const contasDaFatura = () => prisma.contaReceber.findMany({
-    where: { empresaId, medicaoId: medicaoId!, excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] } }, orderBy: { dataVencimento: "asc" },
+    where: { empresaId, ...cobrancasDaMedicao(medicaoId!), excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] } }, orderBy: { dataVencimento: "asc" },
     select: { numero: true, boletoId: true, valor: true, valorRecebido: true, status: true },
   });
 
