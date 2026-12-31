@@ -1,14 +1,14 @@
+"use client";
+
 import Link from "next/link";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
-import { PortalSecao } from "@/components/portal/portal-ui";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import type { ItemAguardando } from "@/lib/portal/inicio";
 
 /**
- * O primeiro bloco do Início do portal (rodada 3, PR 1): o que pede uma ação do cliente, uma linha por item, com o
- * link da ação à direita. Sem item, o bloco não aparece. O título é o da direção A do painel, aprovada pelo Edione
- * (#607, 08/12); o "você" é exceção registrada no ratchet de despoluição (tests/unit/despoluicao-baseline.json).
+ * As linhas dos blocos do Início que pedem uma ação: o que falta aprovar ou assinar, os boletos em aberto e os avisos.
+ * Uma linha por item, com o link da ação à direita. `limite`: o resto abre em "Ver mais", na própria tela.
  */
-export const TITULO_AGUARDANDO = "Precisa de você";
 
 function Conteudo({ item }: { item: ItemAguardando }) {
   return (
@@ -30,12 +30,12 @@ function Conteudo({ item }: { item: ItemAguardando }) {
   );
 }
 
-export function AguardandoVoce({ itens }: { itens: ItemAguardando[] }) {
-  if (!itens.length) return null;
+export function ItensInicio({ itens, limite }: { itens: ItemAguardando[]; limite?: number }) {
+  const lote = useLotes(itens.length, "", { tamanho: limite ?? Math.max(itens.length, 1) });
   return (
-    <PortalSecao titulo={TITULO_AGUARDANDO} apoio={itens.length} corpo="lista" data-aguardando-voce>
+    <>
       <ul>
-        {itens.map((i) => (
+        {itens.slice(0, lote.mostrados).map((i) => (
           <li key={i.chave} className="border-b border-surface-linha last:border-0" data-item-aguardando={i.tipo}>
             {!i.href ? <Conteudo item={i} />
               : i.externo ? <a href={i.href} target="_blank" rel="noopener noreferrer" className="block hover:bg-surface-page transition-colors"><Conteudo item={i} /></a>
@@ -43,6 +43,7 @@ export function AguardandoVoce({ itens }: { itens: ItemAguardando[] }) {
           </li>
         ))}
       </ul>
-    </PortalSecao>
+      <VerMaisLote {...lote} className="border-t border-surface-linha px-5 py-3" />
+    </>
   );
 }

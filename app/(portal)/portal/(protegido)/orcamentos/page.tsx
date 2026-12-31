@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * PC2-14: a aba Orçamentos do portal, com o histórico em três grupos (Enviados, Aprovados e Recusados). Cada linha abre
- * o documento do orçamento, onde o enviado se responde. A mesma regra de quem vê do "Precisa de você"
+ * o documento do orçamento, onde o enviado se responde. A mesma regra de quem vê do "Para aprovar ou assinar"
  * (orcamentosDoHistorico): sem ver valores, só os endereçados ao contato; o Usuário de local, só os dos locais dele e
  * só com "Aprovar orçamento do local" ligado. Com dois locais ou mais, o filtro de local.
  */
