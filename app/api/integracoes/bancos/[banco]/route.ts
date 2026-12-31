@@ -8,7 +8,7 @@ import { bancoCobranca } from "@/lib/bancos/registro";
 import { situacaoDoItau } from "@/lib/bancos/situacao-server";
 import { bancoDaConta } from "@/lib/financeiro/bancos";
 import { faltasDoItau, juntar } from "@/lib/bancos/registro";
-import { carregarConfigItau, registrarAvisoItau, testarConexaoItau } from "@/lib/bancos/itau-api";
+import { TIPOS_AVISO_ITAU, carregarConfigItau, registrarAvisoItau, testarConexaoItau, tiposDoAvisoNoItau } from "@/lib/bancos/itau-api";
 import { semRotulo } from "@/lib/bancos/itau-regras";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 import { randomBytes } from "node:crypto";
@@ -184,8 +184,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
 }
 
 /**
- * Registra o aviso de pagamento no Itaú com um segredo novo (só gravado se o banco aceitar: um registro anterior
- * continua valendo se este falhar). A falha fica no cartão até a próxima conversa com o banco dar certo; sem o aviso,
+ * Registra o aviso de pagamento no Itaú: só o que ainda não está lá para este endereço. O segredo é um por integração e
+ * é gravado antes do pedido: se a resposta se perder, o aviso que o banco cadastrou já funciona. A falha fica no cartão até a próxima conversa com o banco dar certo; sem o aviso,
  * a conferência diária baixa os boletos pagos.
  */
 async function registrarAvisoDoItau(empresaId: string, integracaoId: string, base: string): Promise<{ ok: boolean; erro?: string }> {
@@ -196,10 +196,20 @@ async function registrarAvisoDoItau(empresaId: string, integracaoId: string, bas
     const { config } = await carregarConfigItau(empresaId);
     if (!config) erro = "integração incompleta";
     else {
-      const segredo = randomBytes(32).toString("hex");
+      const gravar = (data: { webhookSecret?: string; webhookRegistradoEm?: Date }) => prisma.integracaoBancaria.update({ where: { id: integracaoId }, data });
+      const urlAviso = `${base}/api/webhooks/itau`;
       try {
-        await registrarAvisoItau(config, { urlAviso: `${base}/api/webhooks/itau`, urlOauth: `${base}/api/webhooks/itau/token`, clientIdAviso: integracaoId, segredoAviso: segredo });
-        await prisma.integracaoBancaria.update({ where: { id: integracaoId }, data: { webhookSecret: criptografar(segredo), webhookRegistradoEm: new Date() } });
+        const reg = await prisma.integracaoBancaria.findUnique({ where: { id: integracaoId }, select: { webhookSecret: true, webhookRegistradoEm: true } });
+        let segredo = descriptografar(reg?.webhookSecret);
+        const tem = await tiposDoAvisoNoItau(config, urlAviso);
+        // Sem o segredo dele, o aviso que está lá seria sempre recusado aqui
+        if (tem.size && !segredo) throw new Error("já existe lá um aviso de um cadastro anterior. Peça ao gerente para excluir e salve de novo");
+        const tipos = TIPOS_AVISO_ITAU.filter((t) => !tem.has(t));
+        if (tipos.length) {
+          if (!segredo) await gravar({ webhookSecret: criptografar(segredo = randomBytes(32).toString("hex")) });
+          await registrarAvisoItau(config, { urlAviso, urlOauth: `${urlAviso}/token`, clientIdAviso: integracaoId, segredoAviso: segredo, tipos });
+        }
+        if (tipos.length || !reg?.webhookRegistradoEm) await gravar({ webhookRegistradoEm: new Date() });
       } catch (e) {
         erro = (e as Error)?.message || "erro desconhecido";
       }

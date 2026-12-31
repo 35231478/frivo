@@ -102,6 +102,10 @@ export async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient,
   if (!conta) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   const m = motivoNaoReceber(conta);
   if (m) throw new ErroConta(409, m);
+  // Itaú: a baixa operacional e a efetiva avisam o mesmo pagamento. Juntas, só a primeira a pegar a trava baixa (pago a
+  // menor, a conta segue em aberto e a segunda entraria de novo)
+  if (p.boletoPago && conta.boletoBanco === "ITAU" && conta.boletoStatus === "PAGO"
+    && await tx.contaReceberRecebimento.count({ where: { contaReceberId: conta.id, origem: "BOLETO" } })) throw new ErroConta(409, "Este boleto já foi recebido.");
 
   const saldoAntes = saldoDaConta(conta);
   const valor = p.valor ?? saldoAntes;

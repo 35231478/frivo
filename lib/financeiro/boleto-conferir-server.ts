@@ -48,7 +48,7 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     where: { id: contaId, empresaId, excluidaEm: null },
     select: {
       id: true, status: true, valor: true, valorRecebido: true,
-      boletoId: true, boletoBanco: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+      boletoId: true, boletoBanco: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true, boletoTxid: true,
       recebimentos: { where: { origem: "BOLETO" }, select: { id: true }, take: 1 },
     },
   });
@@ -74,6 +74,7 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     ...(!conta.boletoCodigoBarras && cod.codigoBarras ? { boletoCodigoBarras: cod.codigoBarras } : {}),
     // O Pix só do boleto em aberto (o cliente não recebe código de boleto pago ou cancelado)
     ...(!conta.boletoPixCopiaECola && cod.pixCopiaECola && conferencia === "EM_ABERTO" ? { boletoPixCopiaECola: cod.pixCopiaECola } : {}),
+    ...(!conta.boletoTxid && cod.txid ? { boletoTxid: cod.txid } : {}),
   };
   if (Object.keys(faltando).length) {
     await prisma.contaReceber.update({ where: { id: conta.id }, data: faltando });

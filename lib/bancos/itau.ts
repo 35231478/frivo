@@ -19,7 +19,7 @@ import { descriptografar } from "@/lib/crypto";
 import type { AdaptadorBanco, BoletoEmitido } from "@/lib/bancos/tipos";
 import { carregarConfigItau, erroItau, proximoNossoNumeroItau, requisicaoItau, tokenItau } from "@/lib/bancos/itau-api";
 import {
-  CAMINHO_BOLECODE, HOSTS_ITAU, TEXTO_VALIDACAO_ITAU, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, dataPagamentoItau, idBoletoItau,
+  CAMINHO_BOLECODE, HOSTS_ITAU, TEXTO_VALIDACAO_ITAU, codigosDaRespostaItau, conferenciaDaRespostaItau, corpoEmissaoItau, dataPagamentoItau, idBoletoItau,
   nossoNumeroItau, partesDoIdBoletoItau, situacaoDaRespostaItau, textoItau, valorRecebidoItau,
 } from "@/lib/bancos/itau-regras";
 import { descontoDoCombinado, instrucoesDoCombinado } from "@/lib/bancos/itau-combinado";
@@ -163,7 +163,7 @@ export const adaptadorItau: AdaptadorBanco = {
       // Em andamento: só a consulta diz que saiu. Ainda não apareceu: a conta fica com este número, sem os códigos (a
       // conferência preenche), e por isso nenhum outro boleto é emitido para ela
       resposta = await acharNoBanco(empresaId, id, inicio, 4);
-      if (!resposta) return { codigoSolicitacao: id, nossoNumero, linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null };
+      if (!resposta) return { codigoSolicitacao: id, nossoNumero, linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null, txid: null };
     }
     let codigos = codigosDaRespostaItau(resposta);
     // A linha digitável não veio na emissão: uma consulta (o que ainda faltar, a conferência preenche depois)
@@ -180,7 +180,7 @@ export const adaptadorItau: AdaptadorBanco = {
     const situacaoBanco = situacaoDaRespostaItau(det);
     return {
       situacaoBanco,
-      conferencia: conferenciaItau(situacaoBanco),
+      conferencia: conferenciaDaRespostaItau(det),
       codigos: codigosDaRespostaItau(det),
       dataPagamento: (reserva) => dataPagamentoItau(det, reserva),
       valorRecebido: valorRecebidoItau(det),
