@@ -44,8 +44,7 @@ vencidos, em aberto e cancelados. O ensaio é o teste `primeira-importacao-pg`, 
 
 ### P-5. Duas contas iguais no mesmo dia: a mensagem levava a perder uma
 - **Reproduzir:** duas tarifas de mesmo valor no mesmo dia. O erro pedia para apagar uma das duas.
-- **Correção:** o erro explica como lançar as duas, com um código de referência em cada uma. No reenvio, a linha igual a
-  mais também avisa.
+- **Correção:** as duas entram, com aviso (D-71, no fim deste documento).
 
 ### P-6. Parcela paga sem data entrava em aberto
 - **Reproduzir:** planilha com a situação "Quitado", sem a data e sem o valor em aberto.
@@ -78,8 +77,28 @@ nada entra e a tela pede para dividir. Por isso o roteiro pede até 2 mil linhas
 - A conta em aberto que já teve lembrete da régua não sai no desfazer, porque o cliente recebeu o e-mail.
 - A repetição mensal não vem na planilha: entram os lançamentos, e a repetição se recria no Frivo.
 
-## Decisão em aberto
+## D-71: contas iguais na mesma planilha
 
-**D-71: duas contas iguais na mesma planilha.** Hoje a segunda é erro e pede um código de referência. Quem tem muitas
-tarifas iguais corrige uma por uma. Recomendação: aceitar as duas com um aviso, e no reenvio contar quantas iguais já
-estão no Frivo, para lançar só a que falta.
+Decidida como recomendado: as iguais entram com aviso, e no reenvio entra só a que faltar.
+
+| Planilha | Prévia | Gravação |
+|---|---|---|
+| Duas iguais, nada no Frivo | as duas entram; a segunda avisa "Igual à linha 2: entra também" | 2 |
+| A mesma de novo | as duas de fora, cada uma com o número da sua conta | 0 |
+| A mesma com uma a mais | só a terceira entra, com o número da que já está lançada | 1 |
+
+- **Como não dobra:** cada conta do Frivo responde por uma linha da planilha, no máximo. A ordem das linhas não muda o
+  resultado. O sorteio de 1.500 casos é conferido contra a busca de todas as combinações.
+- **Clique duplo ou dois usuários:** a gravação relê as contas com a trava da importação. A que apareceu depois da
+  conferência barra a planilha, e nada entra.
+- **Uma paga e outra em aberto:** a linha paga fica com a conta paga. O aviso de baixa vai para a conta certa.
+- **Mesmo código de referência:** com tudo igual, entra com aviso. Com descrição ou valor diferente, continua erro.
+- **Limite:** a conferência é por arquivo. Se as duas iguais vierem em arquivos separados, a segunda fica de fora como já
+  lançada. Para lançar, basta um código de referência na linha.
+
+**Achado na conferência: o clique repetido pulava a conferência.** "Importar" aparece no lugar do "Continuar". Clicar
+mais de uma vez em "Continuar" gravava a planilha sem mostrar os avisos. Agora o clique que sobra não importa: é preciso
+ficar 1 segundo sem clicar.
+
+Prova: `tests/unit/contas-iguais-pg.test.ts` (PostgreSQL), `tests/unit/contas-iguais.test.ts` e o ensaio completo em
+`tests/unit/primeira-importacao-pg.test.ts`. Prints em `docs/varredura/prints/contas-iguais/`.

@@ -25,6 +25,8 @@ import type { ResultadoLancamentos } from "@/lib/importacao/lancamentos-server";
 type Etapa = "arquivo" | "cadastros" | "pessoas" | "conferencia" | "feito";
 const TITULO: Record<Exclude<Etapa, "feito">, string> = { arquivo: "Arquivo", cadastros: "Categorias e centros", pessoas: "Clientes e fornecedores", conferencia: "Conferência" };
 const API = "/api/importacao/lancamentos";
+/** Tempo sem clicar, depois do "Continuar", para o "Importar" valer */
+const CLIQUE_REPETIDO_MS = 1000;
 /** O nome e o documento que faltam na planilha, digitados na tela */
 type Digitados = Record<string, { nome: string; documento: string }>;
 
@@ -122,10 +124,14 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
     const seguinte = etapas[etapas.indexOf(etapa as Exclude<Etapa, "feito">) + 1];
     // A conferência já conta o que foi marcado para criar
     if (seguinte === "conferencia" && !(await conferir())) return;
+    ultimoContinuar.current = Date.now();
     setEtapa(seguinte);
   }
+  /** "Importar" aparece no lugar do "Continuar": o clique repetido não pode gravar sem a pessoa ver a conferência */
+  const ultimoContinuar = useRef(0);
   async function importar() {
     if (!arquivo) return;
+    if (Date.now() - ultimoContinuar.current < CLIQUE_REPETIDO_MS) { ultimoContinuar.current = Date.now(); return; }
     setErro(""); setOcupado("gravando");
     const fd = new FormData();
     fd.append("arquivo", arquivo); fd.append("etapa", "confirmar"); fd.append("criar", JSON.stringify(criar()));

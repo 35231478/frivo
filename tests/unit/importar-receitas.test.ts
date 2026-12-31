@@ -36,7 +36,7 @@ const ctx = (o: Partial<ContextoImportacao> = {}, mapas: Record<string, Map<stri
     contasRecusadas: new Map([["banco antigo", "está inativa."]]),
     ...mapas,
   },
-  contas: { porId: new Map([["cr-9", { id: "cr-9", numero: "CR-0009", pessoa: "c1", descricao: "x", vencimento: "2027-01-10", valor: 1, aberto: 0, situacao: "baixada" }]]), parecidas: new Map(), tiradas: new Map(), semSaldoInicial: new Map() },
+  contas: { porId: new Map([["cr-9", { id: "cr-9", numero: "CR-0009", pessoa: "c1", descricao: "x", vencimento: "2027-01-10", valor: 1, aberto: 0, situacao: "baixada", comCodigo: false }]]), porChave: new Map(), parecidas: new Map(), tiradas: new Map(), semSaldoInicial: new Map() },
   ...o,
 });
 const COLS = R.colunas.map((c) => c.chave);
@@ -170,7 +170,7 @@ describe("receitas: a chave (não lança duas vezes)", () => {
     expect(fora(linha({ codigo_de_referencia: "ped-1", descricao: "Outra descrição" }, ctx({ existentes: comCodigo })))[0]).toMatch(/^Já lançada: CR-0009 \(mesmo cliente, código de referência e vencimento\)/);
   });
 
-  it("na planilha: a repetida é erro na 2ª; as outras entram para criar (nunca atualizar)", () => {
+  it("na planilha: a repetida entra com aviso na 2ª (D-71); todas entram para criar (nunca atualizar)", () => {
     const cab = ["cnpj_cpf", "descricao", "valor", "vencimento", "categoria"];
     const a = analisar([
       cab,
@@ -178,8 +178,8 @@ describe("receitas: a chave (não lança duas vezes)", () => {
       [CNPJ, "VISITA TÉCNICA", "300,00", "2027-03-05", "Receitas de Serviços"],
       [CNPJ, "Visita técnica", "300", "05/04/2027", "Receitas de Serviços"],
     ], R, ctx());
-    expect(a.resumo).toMatchObject({ total: 3, criar: 2, atualizar: 0, erros: 1 });
-    expect(a.linhas[1].erros).toEqual(["Igual à linha 2. Se são duas contas, escreva um código de referência diferente em cada uma. Se é repetição, apague uma."]);
+    expect(a.resumo).toMatchObject({ total: 3, criar: 3, atualizar: 0, erros: 0, avisos: 1 });
+    expect(a.linhas.map((l) => l.avisos ?? [])).toEqual([[], ["Igual à linha 2: entra também. Se é repetição, apague esta linha."], []]);
   });
 });
 

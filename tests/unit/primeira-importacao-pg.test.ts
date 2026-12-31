@@ -3,6 +3,7 @@
  * inteira (tests/unit/apoio/base-conta-azul): cadastros, contas em aberto, pagas, pagas em parte, parceladas e recorrentes.
  *  - a prévia, as contas gravadas e a Conferência da mudança batem com a soma da planilha, feita à mão;
  *  - a linha com erro trava a planilha inteira, a corrigida entra, e enviar de novo não lança nada em dobro;
+ *  - as tarifas iguais do mesmo dia entram todas, com aviso (D-71);
  *  - o relatório tirado depois, com parcelas pagas no meio do caminho, também não dobra e diz o que falta baixar;
  *  - a conta antiga já paga não muda o saldo do banco nem manda e-mail ao cliente;
  *  - desfazer tira tudo, e dá para importar de novo.
@@ -100,19 +101,27 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
     for (const p of emPartes(base.lancamentos)) {
       const r = await lancar(p), erradas = r.json.linhas.filter((l: any) => l.status === "erro");
       expect(r.json.colunasIgnoradas).toEqual([]);
-      // Só as tarifas iguais no mesmo dia: uma por mês
-      expect(erradas.length).toBe(p.filter((l) => l[2] === "Tarifa de transferência").length / 2);
-      for (const l of erradas) expect(l.erros[0]).toMatch(/^Igual à linha \d+\. Se são duas contas, escreva um código de referência diferente em cada uma/);
-      if (erradas.length) { expect((await lancar(p, "confirmar")).status).toBeGreaterThanOrEqual(400); expect(await contagem()).toEqual([0, 0]); }
+      // Duas tarifas iguais no mesmo dia, todo mês: entram, e a segunda diz qual é a primeira
+      const iguais = r.json.linhas.filter((l: any) => l.avisos?.some((a: string) => /^Igual à linha \d+: entra também\. /.test(a)));
+      expect(iguais.length).toBe(p.filter((l) => l[2] === "Tarifa de transferência").length / 2);
+      expect(erradas).toEqual([]);
+      // Uma linha errada de propósito trava a planilha inteira
+      const ruim = p.map((l) => [...l]), errada = Math.floor(p.length / 2), VALOR = p[0].indexOf("Valor original da parcela (R$)");
+      ruim[errada][VALOR] = "a combinar";
+      const comErro = await lancar(ruim);
+      expect(comErro.json.linhas.filter((l: any) => l.status === "erro").map((l: any) => l.linha)).toEqual([errada + 1]);
+      expect((await lancar(ruim, "confirmar")).status).toBeGreaterThanOrEqual(400); expect(await contagem()).toEqual([0, 0]);
       // Corrigida na "Planilha com os erros" que o Frivo devolve: traz todas as linhas e todas as colunas que ele lê
       const { POST } = await import("@/app/api/importacao/lancamentos/erros/route");
-      const corpo = JSON.stringify({ erros: r.json.linhas.map(({ linha, erros, valores }: any) => ({ linha, erros, valores })) });
+      const corpo = JSON.stringify({ erros: comErro.json.linhas.map(({ linha, erros, valores }: any) => ({ linha, erros, valores })) });
       if (process.env.TAMANHO) console.info(`pedido da planilha de erros: ${p.length} linhas, ${Buffer.byteLength(corpo)} bytes; prévia: ${JSON.stringify(r.json).length}`);
       const xls = await POST(new NextRequest("http://localhost/api/importacao/lancamentos/erros", { method: "POST", body: corpo }));
       const certa = lerPlanilha(Buffer.from(await xls.arrayBuffer()), "erros.xlsx", MAX_BYTES_IMPORTACAO).map((l) => l.map((c) => (c ?? "") as string | number));
-      const codigo = certa[0].indexOf("codigo_de_referencia"), motivo = certa[0].length - 1;
+      const motivo = certa[0].length - 1;
       expect(certa).toHaveLength(p.length);
-      for (const [i, l] of certa.entries()) if (i && l[motivo]) l[codigo] = `T${i}`;
+      // O motivo também vem na cancelada, que fica de fora
+      expect(certa.flatMap((l, i) => (i && /^valor:/.test(String(l[motivo])) ? [i] : []))).toEqual([errada]);
+      certa[errada][certa[0].indexOf("valor")] = p[errada][VALOR];
       corrigidas.push(certa);
       previas.push(await lancar(certa));
     }
@@ -161,7 +170,7 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
     await prisma.contaReceber.delete({ where: { id: hoje.id } });
   });
 
-  it("a mesma planilha de novo, sem ou com os códigos, não lança nada", async () => {
+  it("a mesma planilha de novo, a original ou a corrigida, não lança nada", async () => {
     const antes = await contagem();
     for (const p of [...emPartes(base.lancamentos), ...corrigidas]) {
       const r = await lancar(p);
@@ -202,13 +211,13 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
     expect(da(adiada)).toEqual(["fora", ""]);
     expect(da(renomeada)).toEqual(["criar", expect.stringContaining(`Parecida com a ${n.numero} (Outro nome)`)]);
     expect(da(cancelada)).toEqual(["criar", expect.stringContaining(`A ${c.numero}, igual, foi cancelada no Frivo`)]);
-    expect(da(depois.length - 1)).toEqual(["fora", expect.stringMatching(/^Linha igual a outra, e no Frivo só há a /)]);
+    expect(da(depois.length - 1)).toEqual(["criar", expect.stringMatching(/^Igual à linha \d+, já lançada na CP-.*: entra como outra conta\. Se é repetição, apague esta linha\.$/)]);
     // Fora essas, nada entra e nada avisa
-    expect(linhas.filter((l) => l.status === "criar").map((l) => l.i).sort((x, y) => x - y)).toEqual([renomeada, cancelada].sort((x, y) => x - y));
+    expect(linhas.filter((l) => l.status === "criar").map((l) => l.i).sort((x, y) => x - y)).toEqual([renomeada, cancelada, depois.length - 1].sort((x, y) => x - y));
     expect(linhas.filter((l) => l.status === "erro")).toEqual([]);
     expect(linhas.filter((l) => l.avisos?.length)).toHaveLength(6);
 
-    // A tarifa a mais entra com um código próprio, sem levar as outras junto
+    // Com um código próprio, a tarifa a mais também entra, sem levar as outras junto
     const so = relatorioContaAzul([tarifa, tarifa, tarifa]); so[3][9] = "TARIFA 3";
     expect((await lancar(so)).json.resumo).toMatchObject({ criar: 1, fora: 2, erros: 0 });
     await prisma.contaReceber.update({ where: { id: a.id }, data: { dataVencimento: a.dataVencimento, vencimentoOriginal: a.vencimentoOriginal } });
@@ -237,6 +246,6 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
     for (const p of corrigidas) previas.push(await lancar(p));
     expect(somar(previas, "RECEITA", "valor")).toBe(reais(S.RECEITA.valor));
     expect(somar(previas, "DESPESA", "valor")).toBe(reais(S.DESPESA.valor));
-    expect(previas.flatMap((p) => p.json.linhas).filter((l: any) => l.avisos?.some((a: string) => /igual|Parecida/.test(a)))).toEqual([]);
+    expect(previas.flatMap((p) => p.json.linhas).filter((l: any) => l.avisos?.some((a: string) => /, igual,|já lançada|Parecida/.test(a)))).toEqual([]);
   });
 });

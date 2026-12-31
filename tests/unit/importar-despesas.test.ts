@@ -32,7 +32,7 @@ const ctx = (o: Partial<ContextoImportacao> = {}, mapas: Record<string, Map<stri
     categoriasRecusadas: new Map([["receitas de servicos", "é uma categoria de receita."]]),
     ...mapas,
   },
-  contas: { porId: new Map([["cp-9", { id: "cp-9", numero: "CP-0009", pessoa: "f1", descricao: "x", vencimento: "2027-01-10", valor: 1, aberto: 0, situacao: "baixada" }]]), parecidas: new Map(), tiradas: new Map(), semSaldoInicial: new Map() },
+  contas: { porId: new Map([["cp-9", { id: "cp-9", numero: "CP-0009", pessoa: "f1", descricao: "x", vencimento: "2027-01-10", valor: 1, aberto: 0, situacao: "baixada", comCodigo: false }]]), porChave: new Map(), parecidas: new Map(), tiradas: new Map(), semSaldoInicial: new Map() },
   ...o,
 });
 const COLS = D.colunas.map((c) => c.chave);
@@ -118,13 +118,13 @@ describe("despesas: a chave (não lança duas vezes)", () => {
     expect(chavesDaContaLida({ ...conta, codigoReferencia: "x" }, CHAVE_DESPESA)).toEqual(["dref:f1|X|2026-12-01", "desp:f1|combustivel|2026-12-01|500000"]);
   });
 
-  it("a que já existe fica de fora na prévia com o número da conta; a repetida na planilha é erro na 2ª", () => {
+  it("a que já existe fica de fora na prévia com o número da conta; a repetida na planilha entra com aviso na 2ª (D-71)", () => {
     const existentes = new Map([["desp:f1|compra de gas refrigerante|2026-12-01|68714", "cp-9"]]);
     expect(fora(linha({}, ctx({ existentes })))).toEqual(["Já lançada: CP-0009 (mesmo fornecedor, descrição, vencimento e valor). A planilha só lança despesas novas: para mudar essa, use Editar na lista."]);
     const cab = ["fornecedor", "descricao", "valor", "vencimento", "categoria"];
     const a = analisar([cab, ["", "Tarifa", "10", "05/12/2026", "Combustíveis"], ["", "TARIFA", "10,00", "2026-12-05", "Combustíveis"]], D, ctx());
-    expect(a.resumo).toMatchObject({ total: 2, criar: 1, atualizar: 0, erros: 1 });
-    expect(a.linhas[1].erros).toEqual(["Igual à linha 2. Se são duas contas, escreva um código de referência diferente em cada uma. Se é repetição, apague uma."]);
+    expect(a.resumo).toMatchObject({ total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 1 });
+    expect(a.linhas.map((l) => l.avisos ?? [])).toEqual([[], ["Igual à linha 2: entra também. Se é repetição, apague esta linha."]]);
   });
 });
 

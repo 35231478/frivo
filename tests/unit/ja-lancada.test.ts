@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  avisoDaJaLancada, avisosDeParecidas, avisosDeRepetidas, avisoSemSaldo, baixasSemSaldo, chavesDaContaLida, chavesDaLinha, contasParaComparar, detalheDoSaldo, indicePorChave, parcelaDoDetalhe,
+  avisoDaJaLancada, avisosDeParecidas, avisoSemSaldo, baixasSemSaldo, chavesDaContaLida, chavesDaLinha, contasParaComparar, detalheDoSaldo, indicePorChave, parcelaDoDetalhe,
   type ContaLida, type ContasNoFrivo,
 } from "@/lib/importacao/ja-lancada";
 import { CHAVE_RECEITA } from "@/lib/importacao/receitas";
@@ -17,7 +17,7 @@ import { ROTULO_EVENTO_CP } from "@/lib/financeiro/pagamento-pagar";
 const conta = (o: Partial<ContaLida> = {}): ContaLida => ({
   id: "1", numero: "CR-1", pessoa: "c1", descricao: "Visita", codigoReferencia: null, vencimento: "2027-03-05", vencimentoOriginal: null, valor: 400, aberto: 400, situacao: "aberta", ...o,
 });
-const frivo = (...cs: ContaLida[]): ContasNoFrivo => ({ ...contasParaComparar(cs, chaveNome), tiradas: new Map(), semSaldoInicial: new Map() });
+const frivo = (...cs: ContaLida[]): ContasNoFrivo => ({ ...contasParaComparar(cs, chaveNome, CHAVE_RECEITA), tiradas: new Map(), semSaldoInicial: new Map() });
 const linha = (o: object = {}) => ({ pessoa: "c1", descricao: "Visita", codigoReferencia: null, vencimento: "2027-03-05", valor: 400, ...o });
 const plano = (s: string | null) => s?.replace(/\u00a0/g, " ");
 
@@ -69,12 +69,6 @@ describe("os avisos", () => {
     expect(avisosDeParecidas([nova({ valor: 500 })], new Set(["1"]), f, chaveNome).size).toBe(0);
     expect(avisosDeParecidas([nova({ pessoa: "c2" })], new Set(), f, chaveNome).size).toBe(0);
     expect(avisosDeParecidas([nova({ valor: 500 })], new Set(), frivo(conta({ situacao: "cancelada" })), chaveNome).size).toBe(0);
-  });
-
-  it("duas linhas iguais e uma conta só: a segunda avisa; com duas contas iguais, não", () => {
-    const duas = [{ linha: 2, id: "1" }, { linha: 3, id: "1" }];
-    expect([...avisosDeRepetidas(duas, frivo(conta()), chaveNome)]).toEqual([[3, "Linha igual a outra, e no Frivo só há a CR-1. Se são duas contas, escreva um código de referência nesta linha."]]);
-    expect(avisosDeRepetidas(duas, frivo(conta({ codigoReferencia: "T1" }), conta({ id: "2", codigoReferencia: "T2" })), chaveNome).size).toBe(0);
   });
 
   it("baixa em conta sem saldo inicial: conta por conta, e só a que baixa", () => {

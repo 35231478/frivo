@@ -26,7 +26,7 @@ import { prisma } from "@/lib/prisma";
 export const maxDuration = 300;
 
 /** Sem os dados convertidos: só o que a tela mostra */
-const paraTela = (a: Analise) => ({ ...a, linhas: a.linhas.map(({ dados: _d, existenteId: _e, chave: _c, ...l }) => l) });
+const paraTela = (a: Analise) => ({ ...a, contasVistas: undefined, linhas: a.linhas.map(({ dados: _d, existenteId: _e, chave: _c, ...l }) => l) });
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   const inicio = Date.now();

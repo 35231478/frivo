@@ -18,6 +18,7 @@ import {
 import {
   chavesDaLinha, contasParaComparar, detalheDoSaldo, indicePorChave, PAGA_EM_PARTE, parcelaDoDetalhe, type ContaLida, type ContasNoFrivo,
 } from "@/lib/importacao/ja-lancada";
+import { lancadasDepois } from "@/lib/importacao/contas-iguais";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar } from "@/lib/ref-empresa";
 import { criarReceita } from "@/lib/financeiro/nova-receita-server";
@@ -117,7 +118,7 @@ export async function carregarContextoReceitas(
 
   for (const [k, c] of indicePorChave(crs.vivas, CHAVE_RECEITA)) existentes.set(k, c.id);
   return {
-    ...contasParaComparar(crs.vivas, chaveNome), tiradas: new Map([...indicePorChave(crs.tiradas, CHAVE_RECEITA)].map(([k, c]) => [k, c.numero])),
+    ...contasParaComparar(crs.vivas, chaveNome, CHAVE_RECEITA), tiradas: new Map([...indicePorChave(crs.tiradas, CHAVE_RECEITA)].map(([k, c]) => [k, c.numero])),
     semSaldoInicial: new Map(contas.filter((c) => !c.saldoInicialEm).map((c) => [c.id, c.nome])),
   };
 }
@@ -152,7 +153,7 @@ async function lerReceitas(db: Tx | typeof prisma, empresaId: string): Promise<{
 /** O que vale para a planilha inteira: lido uma vez, e não a cada linha */
 export interface PreparoReceitas {
   empresaId: string; autor: string | null; numeros: string[]; arquivo?: string;
-  /** Chave → número das receitas que já existem */
+  /** Chave → número das receitas lançadas depois da conferência da planilha */
   chaves: Map<string, string>;
   clientes: Map<string, string | null>;
   /** Quem importa pode marcar a etiqueta que falta no cadastro único */
@@ -167,15 +168,16 @@ export function lerUmaVez() {
     return lidos.get(chave) as Promise<T>;
   };
 }
-export async function prepararReceitas(tx: Tx, p: { empresaId: string; usuarioId: string | null; numeros: string[]; arquivo?: string; marcar?: MarcarSemCampo | null }): Promise<PreparoReceitas> {
+export async function prepararReceitas(tx: Tx, p: { empresaId: string; usuarioId: string | null; numeros: string[]; arquivo?: string; marcar?: MarcarSemCampo | null; vistas?: ReadonlySet<string> }): Promise<PreparoReceitas> {
   const clientes = await tx.cliente.findMany({ where: { empresaId: p.empresaId }, select: { id: true, cpfCnpj: true } });
-  // Relidas com a trava da importação: a receita lançada depois da prévia também conta
+  // Relidas com a trava da importação: a receita lançada depois da conferência barra a linha. As que ela viu (`vistas`) já foram
+  // ligadas às linhas delas: a linha igual que sobrou entra
   const { vivas } = await lerReceitas(tx, p.empresaId);
   return {
     empresaId: p.empresaId, numeros: [...p.numeros], arquivo: p.arquivo, marcar: p.marcar, ref: lerUmaVez(),
     autor: p.usuarioId && (await tx.usuario.count({ where: { id: p.usuarioId, empresaId: p.empresaId } })) ? p.usuarioId : null,
     clientes: new Map(clientes.map((c) => [c.id, c.cpfCnpj])),
-    chaves: new Map([...indicePorChave(vivas, CHAVE_RECEITA)].map(([k, c]) => [k, c.numero])),
+    chaves: new Map([...indicePorChave(lancadasDepois(vivas, p.vistas), CHAVE_RECEITA)].map(([k, c]) => [k, c.numero])),
   };
 }
 
