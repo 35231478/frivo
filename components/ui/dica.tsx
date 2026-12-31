@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { alvoPortal } from "@/lib/ui/portal";
 import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { rolagemMoveAncora } from "@/lib/ui/flutuante";
+import { useFecharAoMover } from "@/lib/ui/use-fechar-ao-mover";
 
 /** Largura máxima do balão; no celular encolhe para caber na tela */
 const LARGURA = 264;
@@ -114,6 +114,7 @@ export function Dica({ texto, rotulo, className, lado = "centro", nome, children
       : { left, width: largura, top: r.bottom + 6 });
   }, [aberta, lado]);
 
+  useFecharAoMover(aberta, ancora, fechar);
   // D15: o voltar do aparelho fecha só o balão
   useEffect(() => (aberta ? registrarVoltar({ fechar }) : undefined), [aberta]);
 
@@ -128,14 +129,9 @@ export function Dica({ texto, rotulo, className, lado = "centro", nome, children
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); fechar(); } else if (e.key === "Tab") fechar(); };
     document.addEventListener("pointerdown", fora, true);
     document.addEventListener("keydown", tecla, true);
-    const rolar = (e: Event) => { if (rolagemMoveAncora(e, ancora())) fechar(); };
-    window.addEventListener("scroll", rolar, true);
-    window.addEventListener("resize", fechar);
     return () => {
       document.removeEventListener("pointerdown", fora, true);
       document.removeEventListener("keydown", tecla, true);
-      window.removeEventListener("scroll", rolar, true);
-      window.removeEventListener("resize", fechar);
     };
   }, [aberta]);
 

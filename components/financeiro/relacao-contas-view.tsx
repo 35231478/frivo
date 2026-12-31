@@ -18,7 +18,7 @@ import {
 } from "@/lib/financeiro/relacao-contas";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { AcessarOutroRelatorio } from "@/components/relatorios/acessar-outro";
-import { rolagemMoveAncora } from "@/lib/ui/flutuante";
+import { useFecharAoMover } from "@/lib/ui/use-fechar-ao-mover";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface RelacaoContasViewProps {
@@ -395,13 +395,7 @@ export function EngrenagemNivel({ nivel, titulo, opcoes, ordem, ocultos, textoOr
   const botao = useRef<HTMLButtonElement>(null);
   const fechar = useCallback(() => setPos(null), []);
   useFecharFora(!!pos, caixaRef, fechar);
-  useEffect(() => {
-    if (!pos) return;
-    const rolar = (e: Event) => { if (rolagemMoveAncora(e, botao.current)) fechar(); };
-    window.addEventListener("scroll", rolar, true);
-    window.addEventListener("resize", fechar);
-    return () => { window.removeEventListener("scroll", rolar, true); window.removeEventListener("resize", fechar); };
-  }, [pos, fechar]);
+  useFecharAoMover(!!pos, botao, fechar);
   const abrir = () => {
     const r = botao.current?.getBoundingClientRect();
     setEscolhida(ordem);
