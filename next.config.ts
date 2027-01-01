@@ -172,6 +172,63 @@ export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: 
 }
 
 /**
+ * No bundle do SERVIDOR, o módulo que muitos arquivos do escritório repetem vai para um arquivo comum: um das telas e um
+ * das rotas de API (docs/build-memoria.md, 01/01). O padrão do Next só junta o pedaço de 20 KB ou mais; o módulo menor é
+ * copiado em cada rota, e a compilação segura todas as cópias na memória.
+ *
+ * App do técnico, portal, entrada e links públicos ficam FORA: são leves, e carregar o arquivo inteiro atrasava a
+ * primeira chamada (+132 ms em 24/12). Os mínimos são altos pelo mesmo motivo: no comum só entra o que muita rota já usa.
+ *
+ * Telas, rotas e o que fica fora se dividem em separado, com os grupos padrão do webpack desligados: num grupo só, o que
+ * sai de um lado volta a ser copiado no outro. O navegador e o middleware não mudam.
+ */
+export const TELAS_PARA_O_COMUM = 120;
+export const ROTAS_PARA_O_COMUM = 300;
+/** Pastas de app/api que não são do escritório: app do técnico, portal, links públicos, entrada e chamadas de fora */
+export const API_FORA_DO_ESCRITORIO = ["tecnico", "portal", "portal-auth", "publico", "qr", "auth", "cron", "webhooks", "push", "csp-relatorio"];
+type Grupo = { name?: string | null; parentsIterable: Iterable<Grupo> };
+type Pedaco = { name?: string | null; groupsIterable: Iterable<Grupo> };
+export const telaDoEscritorio = (nome: string): boolean => /^app\/\(dashboard\)\/(.*\/)?page$/.test(nome);
+export const rotaDoEscritorio = (nome: string): boolean => {
+  const pasta = nome.match(/^app\/api\/([^/]+)\/(?:.*\/)?route$/)?.[1];
+  return !!pasta && !API_FORA_DO_ESCRITORIO.includes(pasta);
+};
+/** As entradas que carregam o pedaço. As rotas agrupadas (scripts/agrupar-rotas.mjs) são pedaços sem nome, pedidos pela rota do grupo */
+function entradasDoPedaco(pedaco: Pedaco): string[] {
+  if (pedaco.name) return [pedaco.name];
+  const vistos = new Set<Grupo>(pedaco.groupsIterable), entradas: string[] = [];
+  for (const grupo of vistos) {
+    const pais = [...grupo.parentsIterable];
+    if (pais.length) pais.forEach((pai) => vistos.add(pai));
+    else entradas.push(grupo.name ?? "");
+  }
+  return entradas;
+}
+const daTela = (pedaco: Pedaco) => telaDoEscritorio(pedaco.name ?? "");
+const daRota = (pedaco: Pedaco) => { const entradas = entradasDoPedaco(pedaco); return entradas.length > 0 && entradas.every(rotaDoEscritorio); };
+/** Só JavaScript (o CSS tem a divisão dele). `enforce`: vale também para o módulo pequeno, que é o que o padrão repete */
+const comum = { enforce: true, priority: 50, test: (modulo: { type?: string }) => !!modulo.type?.startsWith("javascript/") };
+/** O resto: a regra padrão do webpack (dois arquivos ou mais, 20 KB) */
+const resto = { minChunks: 2, priority: -20, reuseExistingChunk: true };
+const restoDoEscritorio = { ...resto, maxInitialRequests: 100, maxAsyncRequests: 100 };
+export const PEDACOS_DO_SERVIDOR = {
+  default: false as const,
+  defaultVendors: false as const,
+  comumTelas: { ...comum, name: "comum-telas-escritorio", chunks: daTela, minChunks: TELAS_PARA_O_COMUM },
+  comumRotas: { ...comum, name: "comum-rotas-escritorio", chunks: daRota, minChunks: ROTAS_PARA_O_COMUM },
+  restoTelas: { ...restoDoEscritorio, chunks: daTela },
+  restoRotas: { ...restoDoEscritorio, chunks: daRota },
+  foraDoEscritorio: { ...resto, chunks: (pedaco: Pedaco) => !daTela(pedaco) && !daRota(pedaco) },
+};
+
+/** Só no bundle do servidor de produção (Node): nem navegador, nem middleware, nem `next dev` */
+export function juntarRepetidosNoServidor(config: { optimization?: { splitChunks?: any } }, { dev, nextRuntime }: { dev: boolean; nextRuntime?: string }): void {
+  const divisao = config.optimization?.splitChunks;
+  if (dev || nextRuntime !== "nodejs" || !divisao) return;
+  divisao.cacheGroups = { ...divisao.cacheGroups, ...PEDACOS_DO_SERVIDOR };
+}
+
+/**
  * Abertura no celular (JavaScript que a tela baixa sem usar): no bundle do NAVEGADOR, o código do próprio Frivo é
  * marcado como sem efeito colateral ao ser importado. Com isso o webpack deixa de levar o módulo que só foi importado
  * por causa de uma constante que nem é usada: o cabeçalho pegava `FILTRO_SEM_NOTA` em lib/nfse/nota e, junto, a
@@ -270,8 +327,9 @@ export const nextConfig: NextConfig = {
   // três processos não sobrava 1 GB nos 8 da máquina (24/12, docs/build-memoria.md)
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true, ...(naVercel ? { cpus: 1 } : {}) },
   // Na Vercel (produção) e no build do CI sem o cache do webpack: ver semCacheDoWebpack
-  webpack: (config, { dev, isServer }) => {
+  webpack: (config, { dev, isServer, nextRuntime }) => {
     if (semCacheDoWebpack(process.env, dev)) config.cache = false;
+    juntarRepetidosNoServidor(config, { dev, nextRuntime });
     if (!isServer) config.module.rules.push(regraSemEfeitoColateral(process.cwd()));
     // Erro 418 com o HTML igual: a correção do React 19.3 na cópia do React que vem dentro do Next 15.5
     config.module.rules.push({ test: REACT_DO_NAVEGADOR, use: [{ loader: path.resolve("scripts/react-hidratacao.cjs") }] });

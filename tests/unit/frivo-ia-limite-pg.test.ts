@@ -54,6 +54,9 @@ describe.skipIf(!URL_PG)("limite de gasto da Frivo IA (PostgreSQL real)", () => 
     vi.useFakeTimers({ toFake: ["Date"], now: AGORA });
     vi.stubEnv("ANTHROPIC_API_KEY", "chave-ficticia");
     ({ prisma } = await import("@/lib/prisma"));
+    // A linha de uso nasce com a hora do relógio do teste: sem isto, o Prisma grava a hora real e, fora de dezembro/2026, ela cai em outro mês
+    const criar = prisma.iaUso.create.bind(prisma.iaUso);
+    prisma.iaUso.create = (args: any) => criar({ ...args, data: { criadoEm: new Date(), ...args.data } });
     lim = await import("@/lib/ia/limite-server");
     chat = await import("@/app/api/ia/chat/route");
     await prisma.empresa.createMany({ data: [
