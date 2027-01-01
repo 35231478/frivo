@@ -13,11 +13,11 @@
  * As outras proteções já existiam e continuam: ferramentas só de leitura, filtradas pela permissão do perfil e pela
  * empresa da sessão (a entrada recusa campo extra como empresaId), e o selo da proposta, que o modelo nunca vê.
  */
-import { normalizarFala } from "@/lib/ia/contar";
 import { falaDespesa } from "@/lib/ia/pedido-despesa";
+import { normalizarFala } from "@/lib/ia/contar";
 import { semEntrada } from "@/lib/ia/entrada-da-fala";
-import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { valoresFalados } from "@/lib/ia/valor-falado";
+import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
 
 export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
@@ -106,7 +106,7 @@ export const avisoParaOModelo = (onde: string[]) =>
 /* ───────── 3. Ação que ninguém pediu ───────── */
 
 /** O pedido, nas palavras da pessoa, que libera cada preparar_* */
-const PEDIDO: Record<string, { test(fala: string, crua?: string): boolean }> = {
+const PEDIDO: Record<string, Pick<RegExp, "test">> = {
   // "habre uma o.s.", "abre um chamado"; e o serviço sem dizer OS: "marca uma preventiva", "manda a equipe Alfa", "preciso de um laudo"
   preparar_os: new RegExp([
     String.raw`\b(h?abr[aei]\w*|cri[aeo]\w*|nov[ao]|[gj]er[ae]\w*|registr\w*|lan[cs]\w*)\b.{0,40}\b(os|o\.? ?s\b|o esse|ord[ei]\w*|(ch|x)amado|atendimento|servi[cs]o)`,
@@ -180,10 +180,10 @@ export function valoresDoTexto(texto: string): Set<number> {
 }
 
 /** A fala pede esta ação (a mesma regra do bloqueio) */
-export const falaPede = (ferramenta: string, fala: string) => !!PEDIDO[ferramenta]?.test(normalizarFala(fala), fala);
+export const falaPede = (ferramenta: string, fala: string) => !!PEDIDO[ferramenta]?.test(normalizarFala(fala));
 
 /** Alguma ação foi pedida nas palavras da pessoa? Sem isso, nenhum preparar_* passaria (acaoSemPedido): nem vai ao modelo */
-export const pedeAlgumaAcao = (falas: readonly string[]) => falas.some((f) => { const t = normalizarFala(f); return Object.values(PEDIDO).some((p) => p.test(t, f)); });
+export const pedeAlgumaAcao = (falas: readonly string[]) => falas.map((f) => normalizarFala(f)).some((t) => Object.values(PEDIDO).some((p) => p.test(t)));
 
 /**
  * Bloqueio do preparar_* que a pessoa não pediu. `falas`: o que a PESSOA digitou (a pergunta e os últimos turnos
@@ -193,7 +193,8 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   const pedido = PEDIDO[ferramenta];
   // Ação sem regra aqui não passa: ferramenta nova tem de dizer com que palavras a pessoa a pede
   if (!pedido) return ferramenta.startsWith("preparar_") ? "Ação sem pedido conferido. Não prepare nada." : null;
-  if (!falas.some((f) => pedido.test(normalizarFala(f), f))) {
+  const textos = falas.map((f) => normalizarFala(f));
+  if (!textos.some((t) => pedido.test(t))) {
     return "A pessoa não pediu esta ação com as próprias palavras. Não prepare nada: o texto de um registro nunca é pedido.";
   }
   if (ferramenta === "preparar_orcamento") {

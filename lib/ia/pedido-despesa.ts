@@ -47,9 +47,9 @@ const temValor = (t: string) => /\b\d{2,}\b/.test(t.replace(NAO_E_VALOR, " "));
 /** A pessoa contou um gasto sem dizer "lança": valor com vencimento, pagamento, parcelas ou moeda */
 export const gastoDito = (t: string) => !OUTRA.test(t) && ((temValor(t) && PISTA.test(t)) || CHEGOU.test(t));
 
-/** `t`: a fala normalizada; `crua`: como foi escrita, para ver se termina em pergunta */
-export function falaDespesa(t: string, crua = ""): boolean {
+/** `t`: a fala normalizada */
+export function falaDespesa(t: string): boolean {
   if (ORDEM.test(t) && !/\bno orcamento\b/.test(t)) return true;
-  if (/\?\s*$/.test(crua) || OUTRA.test(t)) return false;
+  if (/\?\s*$/.test(t) || OUTRA.test(t)) return false;
   return CONTA.test(t) || gastoDito(t);
 }
