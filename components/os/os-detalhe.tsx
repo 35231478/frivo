@@ -81,7 +81,7 @@ const osConcluida = (os: { status?: string }) => os.status === "CONCLUIDA";
 /** Quanto tempo o painel fica destacado depois de a tela rolar até ele */
 const DESTAQUE_MS = 1600;
 
-export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInicial = false, agendarInicial = false, verCusto = false }: {
+export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInicial = false, agendarInicial = false, editarVisita, verCusto = false }: {
   /** abaInicial: o ?aba= do link (as abas antigas abrem a seção que as absorveu: lib/os/abas) */
   os: any; abaInicial?: string;
   /** A versão da OS lida pela página (lib/os/versao-server): a tela pergunta se mudou e se atualiza sozinha */
@@ -90,6 +90,8 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
   conferirInicial?: boolean;
   /** ?agendar=1 (o orçamento aprovado): a OS sem visita abre já na data */
   agendarInicial?: boolean;
+  /** ?visita=ID (o lápis da lista de Atividades): abre já em Editar atividade, onde se troca o técnico e a data */
+  editarVisita?: string;
   /** Custo na OS: a pessoa pode ver custo de compra (decidido no servidor; sem ela o custo nem vem nos itens) */
   verCusto?: boolean;
 }) {
@@ -283,6 +285,13 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
     try { window.history.replaceState(window.history.state, "", window.location.pathname); } catch { /* sem history */ }
     if (!(initialOs.atividades ?? []).some((a: any) => a.dataAgendada || a.iniciadaEm)) irAoDestino({ tipo: "painel", ...(initialOs.atividades?.length ? { agendar: true } : { nova: true }) });
   }, [agendarInicial]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!editarVisita) return;
+    // null: o Next acompanha o endereço novo; com o estado dele, o refresh do Salvar traria o ?visita= de volta
+    try { window.history.replaceState(null, "", window.location.pathname); } catch { /* sem history */ }
+    const visita = pode("ordens", "editar") ? (initialOs.atividades ?? []).find((a: any) => a.id === editarVisita) : null;
+    if (visita) { setSugerirData(false); setEditandoAtividade(visita); }
+  }, [editarVisita]); // eslint-disable-line react-hooks/exhaustive-deps
   // Gerar medição (OS de contrato) e Emitir NFS-e: as mesmas regras do cabeçalho de antes
   const podeGerarMedicao = temFinanceiro && !!os.contrato && os.status === "CONCLUIDA" && !os.nadaACobrar && pode("financeiro", "medicoes");
   // QA-04: sem nada a cobrar, não há nota a emitir

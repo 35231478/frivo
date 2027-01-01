@@ -6,6 +6,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo, hojeBR, diaMais, inicioSemana } from "@/lib/periodo";
+import { textoNaoIniciada } from "@/lib/viagens/duracao";
 import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, hojeDiaCivil, horaBR, inicioHojeBR } from "@/lib/fuso";
 import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
 import { whereAtividades } from "@/lib/atividades/lista";
@@ -259,6 +260,8 @@ export async function dadosEquipe(empresaId: string, agora = new Date(), eo: Esc
     orderBy: [{ dataAgendada: "asc" }, { id: "asc" }],
     select: {
       tecnicoId: true, status: true, dataAgendada: true, semHorario: true, iniciadaEm: true,
+      // "A caminho" de hoje: quem já saiu mostra a situação dele, não o atraso
+      avisosCliente: { where: { evento: "A_CAMINHO", registradoEm: { gte: inicioHojeBR(agora) } }, select: { id: true }, take: 1 },
       ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
     },
   }) : [];
@@ -274,6 +277,8 @@ export async function dadosEquipe(empresaId: string, agora = new Date(), eo: Esc
       chave: l.chave, nome: l.nome, equipe: l.equipe ? rotuloEquipe(l.equipe) : null,
       concluidas: l.concluidas, total: l.total, aoVivoDesde: l.aoVivoDesde,
       semSinal: a && (a.status === "EM_ANDAMENTO" || (!a.semHorario && a.dataAgendada && a.dataAgendada < agora)) ? semSinalHa(contatos.get(l.chave), agora) : null,
+      // a visita com a hora marcada já passada e que ninguém começou (a mesma frase de "Operação do dia")
+      atraso: a && a.status === "AGENDADA" && !a.semHorario && a.dataAgendada && !(a.avisosCliente.length) ? textoNaoIniciada(a.dataAgendada, agora) : null,
       atual: a ? {
         osId: a.ordemServico.id, numero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
         emAndamento: a.status === "EM_ANDAMENTO",
