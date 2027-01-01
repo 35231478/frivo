@@ -58,6 +58,7 @@ import { round2 } from "@/lib/arredondar";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
 import { MateriaisLinha } from "@/components/orcamento/materiais-linha";
+import { SalvarPrecoNoCadastro } from "@/components/orcamento/salvar-preco-cadastro";
 import { InfoProduto, ResumoCustoMargem, useSituacaoProdutos } from "@/components/orcamento/estoque-margem";
 import { custosDoOrcamento, resumoMargem } from "@/lib/orcamentos/estoque-margem";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -1473,7 +1474,7 @@ function Formulario({
           podeAlterarPrecoTabela={podeAlterarPrecoTabela}
           regraMateriais={regraMateriais}
           onServicoDoCatalogo={(it, c) => void materializarServico(it, c)}
-          dependenciasDaLinha={[clienteId, tabelaDoClienteId, catalogoProdutos, verCusto, situacao, regraMateriais]}
+          dependenciasDaLinha={[clienteId, tabelaDoClienteId, catalogoServicos, catalogoProdutos, verCusto, situacao, regraMateriais]}
           extraServico={(it) => (it.materiais ? (
             <MateriaisLinha item={it} clienteId={clienteId || null} tabelaDoClienteId={tabelaDoClienteId} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais} mostrarFalta={false}
               onChange={(patch) => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, ...patch } : s)))} />
@@ -1481,6 +1482,13 @@ function Formulario({
             <button type="button" onClick={() => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, materiais: [] } : s)))}
               className="mb-1 text-[11px] font-medium text-primary-600 hover:text-primary-700" data-adicionar-materiais>+ Materiais</button>
           ))}
+          infoLinha={(it) => {
+            const deProduto = it.grupo === "PRODUTO";
+            return (
+              <SalvarPrecoNoCadastro linha={it} grupo={deProduto ? "PRODUTO" : "SERVICO"} cadastro={(deProduto ? catalogoProdutos : catalogoServicos).find((c) => c.id === it.catalogoId)}
+                onSalvo={(valorPadrao) => (deProduto ? setCatalogoProdutos : setCatalogoServicos)((l) => l.map((c) => (c.id === it.catalogoId ? { ...c, valorPadrao } : c)))} />
+            );
+          }}
           infoProduto={(it, total) => (
             <InfoProduto quantidade={it.quantidade} venda={total} verCusto={verCusto} mostrarFalta={false}
               situacao={it.catalogoId ? situacao?.produtos[it.catalogoId] : undefined}
