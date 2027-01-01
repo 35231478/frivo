@@ -21,6 +21,8 @@ export const TIPOS_ACAO = [
   // Tarefas pelo chat, grupo 4: banco, boleto, nota e contador
   "transferir", "importar_extrato", "conciliar", "lancar_extrato", "desfazer_conciliacao", "gerar_boleto", "enviar_boleto", "emitir_nota", "renegociar",
   "trocar_conta_pagar", "trocar_conta_receber", "excluir_pagar", "excluir_receber", "anexar_pagar", "anexar_receber", "enviar_contador",
+  // Dia a dia pela conversa: a compra da peça que falta
+  "pedir_compra",
   // Fechar a OS falando: um cartão com todos os passos
   "fechar_os",
   // O dia a dia pela conversa: avisar o cliente do atraso de hoje

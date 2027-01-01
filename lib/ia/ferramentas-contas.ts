@@ -100,7 +100,7 @@ const entradaDespesa = z.object({
 }).strict();
 
 /** Quem recebe: o fornecedor do cadastro. Fora do cadastro, a despesa vai sem fornecedor, com o nome na descrição */
-async function acharFornecedor(dito: string, ctx: ContextoIA) {
+export async function acharFornecedor(dito: string, ctx: ContextoIA) {
   const todos = await prisma.fornecedor.findMany({
     where: { empresaId: ctx.empresaId, ativo: true, perfilFornecedor: true }, take: 5000, orderBy: { nome: "asc" },
     select: { id: true, nome: true, categoriaPadraoId: true, centroCustoPadrao: { select: { id: true, nome: true, codigo: true, ativo: true } }, cliente: { select: { nomeFantasia: true } } },
