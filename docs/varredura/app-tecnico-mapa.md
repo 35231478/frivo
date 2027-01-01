@@ -37,6 +37,7 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Agenda | semana, próximos 14 dias, Dias anteriores, Começadas antes | ok | |
 | Meu dia | OS reagendada pelo escritório: faixa "OS-1288 reagendada para 23/12 · Entendi" | corrigido | a OS sumia sem aviso: o pedido da lista do dia saía sem dizer o que o celular tinha (o Meu dia pegava carona no pedido do porteiro) |
 | Meu dia | OS já começada e reagendada pelo escritório | ok | continua no dia, em "Parado" ("Em andamento desde 10:28 · Abrir") |
+| Meu dia | Serviço já feito registrado sem poder concluir | ok | seção "Falta completar"; não pede para pausar, não tira o "Cheguei" da próxima e não conta tempo (01/01/2027) |
 | Primeiro acesso | guia no Perfil (técnico só de consulta, empresa com o guia ligado): Meus dados, LGPD, assinatura | corrigido | "Está tudo certo" mostrava "Conferido", mas o servidor recusava o envio inteiro (403): a ciência da LGPD e a assinatura nunca chegavam ao escritório. Agora o que é da própria pessoa grava; gravação em OS continua recusada, item a item |
 | Primeiro acesso | o guia não abre sozinho com OS em andamento | ok | de propósito: não interrompe o serviço; fica no Perfil ("Faltam 4") |
 | Primeiro acesso | botão "?" de ajuda (desenho de 18 px) | ok | a área de toque já é de 44 px (borda invisível em volta) |

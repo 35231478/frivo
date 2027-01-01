@@ -63,7 +63,7 @@ describe("nova tela inicial: os grupos", () => {
   });
 
   it("dia vazio", () => {
-    expect(grupos([])).toEqual({ destaque: null, destaqueEmAndamento: false, parados: [], depois: [], encerradas: [] });
+    expect(grupos([])).toEqual({ destaque: null, destaqueEmAndamento: false, parados: [], completar: [], depois: [], encerradas: [] });
   });
 
   it("duas de hoje em andamento (OS simultâneas): a segunda fica em Depois", () => {

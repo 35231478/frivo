@@ -80,6 +80,7 @@ export const useDepoisDoTituloInicio = () => useContext(DepoisDoTituloInicio);
 export function situacaoNoInicio(c: CartaoTela, fila: OperacaoFila[], op: { guardado?: Guardado | null; listaEm?: number | null }): SituacaoInicio {
   const { status } = situacaoDoCartao(c, fila, op);
   if (status === "CONCLUIDA" || status === "CANCELADA") return "encerrada";
+  if (c.faltaCompletar && !pausaDoCartao(c.atividadeId, c.pausa, fila)) return "completar";
   if (status !== "EM_ANDAMENTO") return "a-fazer";
   // Encerrada como "não concluída" (ainda na fila) volta a Agendada (a regra das OS simultâneas)
   if (fila.some((o) => o.atividadeId === c.atividadeId && listaAindaNaoSabe(o, op.listaEm) && o.tipo === "naoConcluida")) return "a-fazer";
@@ -435,7 +436,8 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
   const id = identidadeDaOs(c, { verDados: config.exibirDadosCliente });
   const onde = localDoInicio(c, config.exibirDadosCliente);
   const encerrada = estado === "concluida" || estado === "cancelada";
-  const rotulo = estado === "concluida" ? "Concluída" : estado === "cancelada" ? "Cancelada" : estado === "em-andamento" ? "Em andamento"
+  const completar = !encerrada && !!c.faltaCompletar;
+  const rotulo = estado === "concluida" ? "Concluída" : estado === "cancelada" ? "Cancelada" : completar ? "Serviço já feito" : estado === "em-andamento" ? "Em andamento"
     : estado === "a-caminho" ? "A caminho" : estado === "chegou" ? "No local" : null;
   const extras = encerrada ? [] : extrasDoCartao(c, comentariosNovos, { aguardando: estado === "antes" || estado === "a-caminho", materiais: config.oQueLevar });
   return (
@@ -444,6 +446,7 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
         className="toque-inicio w-full min-h-[60px] rounded-card flex items-center gap-3 pl-4 pr-2 py-3 text-left active:bg-surface-alt touch-target">
         <span className={cn("w-[4.5rem] shrink-0 tabular-nums leading-tight", encerrada ? "text-ink-muted" : "text-ink")}>
           <span className={cn("block font-bold", c.hora ? "text-base" : "text-xs")} data-hora>{c.hora ?? "Sem hora"}</span>
+          {completar && c.dia && c.dia !== chaveDiaBR(new Date(agora)) && <span className="block text-xs text-ink-muted" data-dia-linha>{c.dia.split("-").slice(1).reverse().join("/")}</span>}
           <span className="block text-xs text-ink-subtle whitespace-nowrap" data-os-linha>{c.osNumero}</span>
         </span>
         <span className="min-w-0 flex-1 leading-snug">

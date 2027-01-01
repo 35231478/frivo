@@ -3,6 +3,7 @@
  * o que fazer agora. As contas puras da tela (components/tecnico/inicio-dia):
  *  - o CARTÃO DE DESTAQUE é a OS de hoje em andamento; sem nenhuma, a próxima do dia (a primeira por fazer);
  *  - PARADO: as OS de hoje pausadas e as de dias anteriores, com o motivo e desde quando (sem "Atrasada" em vermelho);
+ *  - FALTA COMPLETAR: as registradas depois de feitas que ainda não puderam ser concluídas: nunca são a OS de agora;
  *  - DEPOIS: as outras OS de hoje ainda por fazer; ENCERRADAS: as concluídas e canceladas, no fim.
  * A OS de hoje vem sempre antes das paradas.
  */
@@ -12,7 +13,7 @@ import { diaMais } from "@/lib/periodo";
 import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 
 /** Como cada OS entra na tela: a mesma leitura da linha (lista, cópia guardada e fila do aparelho) */
-export type SituacaoInicio = "andamento" | "pausada" | "encerrada" | "a-fazer";
+export type SituacaoInicio = "andamento" | "pausada" | "completar" | "encerrada" | "a-fazer";
 
 export interface GruposInicio<T> {
   /** A OS de agora: em andamento hoje; sem ela, a que atravessou a meia-noite; sem nenhuma, a próxima do dia. null = nada por fazer hoje */
@@ -20,6 +21,8 @@ export interface GruposInicio<T> {
   /** O destaque está em andamento (o botão é "Continuar"); false = é a próxima (antes de chegar, "Cheguei") */
   destaqueEmAndamento: boolean;
   parados: T[];
+  /** O serviço já foi feito e a OS foi registrada depois: falta o que o checklist ou as fotos pedem */
+  completar: T[];
   depois: T[];
   encerradas: T[];
 }
@@ -39,7 +42,8 @@ export function gruposDoInicio<T>(hoje: readonly T[], anteriores: readonly T[], 
   return {
     destaque,
     destaqueEmAndamento: !!emAndamento || (!!continua && sit.get(continua) === "andamento"),
-    parados: [...hoje.filter((c) => sit.get(c) === "pausada"), ...anteriores.filter((c) => c !== continua && sit.get(c) !== "encerrada")],
+    parados: [...hoje.filter((c) => sit.get(c) === "pausada"), ...anteriores.filter((c) => c !== continua && !["encerrada", "completar"].includes(sit.get(c)!))],
+    completar: [...anteriores, ...hoje].filter((c) => sit.get(c) === "completar"),
     depois: hoje.filter((c) => c !== destaque && (sit.get(c) === "a-fazer" || sit.get(c) === "andamento")),
     encerradas: [...hoje, ...anteriores].filter((c) => sit.get(c) === "encerrada"),
   };

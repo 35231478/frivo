@@ -117,7 +117,7 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
   // O estado com o ponto de cor, na mesma regra da linha do Meu dia. A18: "Em andamento" com o ponto pulsando só com
   // o cronômetro correndo; "Pausada" com o motivo na faixa; g2-36: a visita encerrada sem concluir diz "Não concluída"
   const pausada = !!x.pausa && status === "EM_ANDAMENTO";
-  const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada, prazo: c.prazo, agora });
+  const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada, prazo: c.prazo, agora, faltaCompletar: c.faltaCompletar });
   const problema = descricaoParaApp(c.descricao, config);
   const rotaVisivel = verDados && (!!c.rota || !!c.cliente) && rotaNoTopo(status);
   // App de campo, item 2 (19/12): sem Ligar e sem WhatsApp — o técnico não vê o telefone do cliente (o escritório vê)

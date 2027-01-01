@@ -93,6 +93,8 @@ export interface CartaoAtividade {
   materiais?: MaterialPrevisto[];
   /** Quando começou (ISO); a atividade em andamento antiga, sem a coluna, usa a hora agendada. null = não começou */
   iniciadaEm: string | null;
+  /** Registrada depois de feita (Serviço já feito) e ainda sem concluir: o serviço terminou, faltam dados. Ausente nas demais */
+  faltaCompletar?: true;
   /** OS reaberta: quando foi retomada. O aviso de esquecida conta daqui; o início continua a base das horas */
   retomadaEm?: string;
   /** OS reaberta: o que o escritório escreveu ao reabrir */
@@ -154,6 +156,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     // Atividade esquecida em andamento: o início (as antigas, sem a coluna, usam a hora agendada)
     // O que já foi feito e falta concluir: o relógio não corre, nem pede o término, que já foi informado
     iniciadaEm: (a.status === "EM_ANDAMENTO" && a.concluidaEm ? null : a.iniciadaEm ?? (a.status === "EM_ANDAMENTO" ? a.dataAgendada : null))?.toISOString() ?? null,
+    ...(a.status === "EM_ANDAMENTO" && a.concluidaEm && { faltaCompletar: true as const }),
     // Dado de escritório (vai para "Detalhes" no topo da OS)
     criadoPor: os.criadoPor?.nome ?? null, origem: os.origem,
     equipamentosPrevistos: os.quantidadePrevista ?? null,
