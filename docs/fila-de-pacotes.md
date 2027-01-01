@@ -455,6 +455,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Início (#2620 com o #2615): os chamados urgentes e os orçamentos sem resposta.
 - **Consertado no pacote:**
   - a cobrança do material usado no app (#2604) filtra pela empresa, como pede a trava do projeto;
+  - compra em rolo sem a conversão: o campo do #2617 dizia que entravam 2 m, e o #2602 recusa. O campo e a recusa agora pedem a conversão;
+  - duas mensagens de erro ganharam o próximo passo: cartão não encontrado (#2605) e documento não lido (#2623);
   - o teste de permissão das compras (`rotas-comercial`) tinha um banco simulado sem a lista de itens, que o #2617 passou a ler.
 - **Cruzamentos com teste:**
   - a peça comprada para a OS, usada no app e com a nota depois: um custo, uma cobrança e uma baixa, com o estoque do veículo ligado e desligado (#2599, #2603, #2604 e #2606);

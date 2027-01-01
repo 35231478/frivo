@@ -145,7 +145,12 @@ describe.skipIf(!URL_PG)("Conversão de unidade e 3 casas na compra (PostgreSQL 
   });
 
   it("sem conversão (ou na unidade do produto), o item grava como sempre, sem linha nova", async () => {
-    await nova(200, [{ ...ROLO, fatorConversao: null }]);
+    // Sem a conversão, o pedido grava em rolo e a compra não entra como 2 m: pede a conversão ou a NF
+    const p = await nova(200, [{ ...ROLO, fatorConversao: null }], { movimento: "PEDIDO" });
+    expect(p.itens[0]).toMatchObject({ quantidade: 2, unidade: "rolo" });
+    const r = await chamar("pedidos-compra", "POST", corpo(200, [{ ...ROLO, fatorConversao: null }]));
+    expect([r.status, r.json.erro]).toEqual([400, "Tubo de cobre: pedido em rolo e estoque em m. Informe a conversão no item do pedido, ou receba pela NF, que converte a unidade."]);
+    expect([await saldo(), await contas(), await prisma.pedidoCompraInterno.count()]).toEqual([0, [], 1]); // a recusada não deixa compra gravada
     await nova(60, [{ ...ROLO, unidade: "m", quantidade: 6, valorEstimado: 10, fatorConversao: 15 }]);
     expect(await prisma.compraItemMedida.count()).toBe(0);
   });

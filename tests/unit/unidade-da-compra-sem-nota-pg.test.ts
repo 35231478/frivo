@@ -45,7 +45,7 @@ describe.skipIf(!URL_PG)("Sem NF, a compra entra na unidade do estoque (PostgreS
     await prod("cabo", { unidade: "m" }); const p = await pedir("cabo", 1, "rolo", 330);
     const r = await chegou(p, 1, 330);
     expect(r.s).toBe(400);
-    expect(r.j.erro).toBe("cabo: pedido em rolo e estoque em m. Troque a quantidade e o preço para m em Editar, ou receba pela NF, que converte a unidade.");
+    expect(r.j.erro).toBe("cabo: pedido em rolo e estoque em m. Informe a conversão no item do pedido, ou receba pela NF, que converte a unidade.");
     expect(await estoque("cabo")).toEqual({ saldo: 0, custo: 0 });
     expect(await prisma.contaPagar.count({ where: { recebimentoCompra: { pedidoId: p.id } } })).toBe(0);
   });

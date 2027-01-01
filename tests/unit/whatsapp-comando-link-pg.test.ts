@@ -309,7 +309,7 @@ describe.skipIf(!URL_PG)("WhatsApp: fechar OS, orçamento e o link (PostgreSQL r
         entrar(quem);
         await expect(pagina(c.id)).rejects.toThrow("404");
         const r = await naPagina(c.id, "POST", escolhas(c.proposta.fechamento));
-        expect([r.status, r.json]).toEqual([404, { erro: "Cartão não encontrado." }]);
+        expect([r.status, r.json]).toEqual([404, { erro: "Cartão não encontrado. Envie o pedido de novo pelo WhatsApp." }]);
         expect((await naPagina(c.id, "DELETE")).status).toBe(404);
         // nem levando o selo direto à rota do chat
         const { POST } = await import("@/app/api/ia/acoes/route");

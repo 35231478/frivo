@@ -142,7 +142,7 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
       if (!it.produtoId && !servico) throw new ErroRecebimento(400, `${it.descricao}: escolha o produto do item (Editar) para dar entrada no estoque.`);
       // Rolo num produto em metro: sem NF não há fator, e 1 rolo entraria como 1 m. Com parte já recebida a unidade não muda mais: segue
       if (!servico && it.produto && recebidoDoItem(it) <= 0 && !mesmaUnidade(it.unidade, it.produto.unidade))
-        throw new ErroRecebimento(400, `${it.descricao}: pedido em ${it.unidade} e estoque em ${it.produto.unidade}. Troque a quantidade e o preço para ${it.produto.unidade} em Editar, ou receba pela NF, que converte a unidade.`);
+        throw new ErroRecebimento(400, `${it.descricao}: pedido em ${it.unidade} e estoque em ${it.produto.unidade}. Informe a conversão no item do pedido, ou receba pela NF, que converte a unidade.`);
       const falta = quatro(Number(it.quantidade) - recebidoDoItem(it));
       // Veio a mais: entra o que chegou e o pedido sobe junto, desde que a tela tenha mostrado essa sobra a quem recebeu.
       // Sem isso (outra pessoa recebeu no meio tempo) continua recusado

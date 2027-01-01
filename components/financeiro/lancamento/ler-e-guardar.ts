@@ -17,7 +17,7 @@ export async function lerEGuardar(a: File, comLeitura: boolean): Promise<string>
     const r = await fetch("/api/contas-pagar/ler-documento", { method: "POST", body: corpo });
     const d = await r.json().catch(() => ({}));
     if (r.ok) leitura = d as LeituraCompleta;
-    else toast(`${typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento."} ${TEXTO_NO_ANEXO}`, "erro");
+    else toast(`${typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. Preencha os campos."} ${TEXTO_NO_ANEXO}`, "erro");
   }
   return hrefNovaDespesaComDocumento(guardarDocumento(leitura, arquivo));
 }

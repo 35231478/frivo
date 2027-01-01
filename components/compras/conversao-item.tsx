@@ -12,6 +12,7 @@ import { formatarFator } from "@/lib/estoque/preco";
 import { fatorDigitadoVale, noEstoque, pedeConversao } from "@/lib/compras/item-medida";
 import { fatorDoCadastro, type ConversaoCompra } from "@/lib/produtos/conversao-compra";
 import { lerNumeroCampo } from "@/lib/compras/pedido";
+import { mesmaUnidade } from "@/lib/compras/unidade-do-item";
 
 const DICA = "Quantas unidades do estoque vêm em cada unidade da compra. A entrada no estoque e o custo saem convertidos; a compra e o documento do fornecedor ficam como foi comprado.";
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -40,7 +41,8 @@ export function ConversaoDoItem({ produtoId, unidade, unidadeProduto, fator, qua
   return (
     <FormField label="Conversão de unidade de medida" name={name} dica={DICA} className="mt-2">
       <CampoConversao unidade={unidade.trim()} unidadeProduto={unidadeProduto as string} fator={fator} onFator={onFator}
-        entra={vale ? `Entra no estoque: ${qtd(noEstoque({ quantidade, fator: f }))} ${unidadeProduto}` : null} semFator={`Sem a conversão, entram ${qtd(quantidade)} ${unidadeProduto} no estoque.`} />
+        entra={vale ? `Entra no estoque: ${qtd(noEstoque({ quantidade, fator: f }))} ${unidadeProduto}` : null} 
+        semFator={mesmaUnidade(unidade.trim(), unidadeProduto as string) ? `Sem a conversão, entram ${qtd(quantidade)} ${unidadeProduto} no estoque.` : "Informe a conversão. Sem ela, só a NF dá entrada no estoque."} />
     </FormField>
   );
 }

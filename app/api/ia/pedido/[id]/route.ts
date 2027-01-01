@@ -29,7 +29,7 @@ async function abrir({ params }: Params) {
   if (!ctx) return { resposta: erro("Sessão encerrada. Entre de novo.", 401) };
   if (!iaLigada(ctx)) return { resposta: erro(MSG_MODULO_DESLIGADO(MODULO_IA), 403, { modulo: MODULO_IA }) };
   const cartao = await cartaoDaPessoa((await params).id, ctx);
-  if (!cartao) return { resposta: erro("Cartão não encontrado.", 404) };
+  if (!cartao) return { resposta: erro("Cartão não encontrado. Envie o pedido de novo pelo WhatsApp.", 404) };
   return { cartao };
 }
 

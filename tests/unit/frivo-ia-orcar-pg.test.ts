@@ -130,7 +130,7 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     const e = montarEdicaoOrcar({ ...f, itens: [comOpcao(i, ultimo, true)] })!, c = await confirmar(r.p!.token, e), total = ultimo.preco! * 2;
     expect([c.status, e.total]).toEqual([200, total]);
     const o = await novo(), plano = o.parcelasPlano as { valor: number }[];
-    expect([o.servicos[0].catalogoId, Number(o.totalGeral), plano.length, plano[0].valor]).toEqual([ultimo.id, total, 4, total * 0.3]);
+    expect([o.servicos[0].servicoId, Number(o.totalGeral), plano.length, plano[0].valor]).toEqual([ultimo.id, total, 4, total * 0.3]);
     expect(Math.round(plano.reduce((s, p) => s + p.valor, 0) * 100) / 100).toBe(total);
   });
 
