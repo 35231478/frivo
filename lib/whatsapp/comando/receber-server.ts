@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { temModulo } from "@/lib/modulos/servidor";
 import type { MensagemRecebida } from "@/lib/whatsapp/aviso";
+import type { DadosFoto } from "./ja-feito";
 import { conectarPorCodigo, donoDoCelular } from "./numero-server";
 import { comandoAtivo, lerCodigo, MSG, paraOAtendimento } from "./regras";
 
@@ -37,7 +38,7 @@ export async function receberComando(conta: WhatsappConta, m: MensagemRecebida, 
     const usuarioId = await donoDoCelular(conta.empresaId, m.de);
     if (!usuarioId || paraOAtendimento(m.texto)) return null;
     const { id } = await prisma.whatsappComando.create({
-      data: { ...base, usuarioId, tipo: m.tipo, texto: m.texto, botaoId: m.botaoId ?? null, ...(m.tipo === "reacao" && { situacao: "RESPONDIDO" }) }, select: { id: true },
+      data: { ...base, usuarioId, tipo: m.tipo, texto: m.texto, botaoId: m.botaoId ?? null, ...(m.tipo === "imagem" && m.midia && { dados: { tipo: "foto", midiaId: m.midia.id } satisfies DadosFoto }), ...(m.tipo === "reacao" && { situacao: "RESPONDIDO" }) }, select: { id: true },
     });
     return { id, novo: true, processar: m.tipo !== "reacao" };
   } catch (e) {

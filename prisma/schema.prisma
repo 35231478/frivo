@@ -13938,6 +13938,8 @@ model WhatsappComando {
   proposta      Json?
   /// O que o Confirmar gravou: { texto, href }
   feito         Json?
+  /// A foto recebida ou o relato do serviço já feito (lib/whatsapp/comando/ja-feito)
+  dados         Json?
   resposta      String?
   respostaWamid String?  @map("resposta_wamid")
   erro          String?

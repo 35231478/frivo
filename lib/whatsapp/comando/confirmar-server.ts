@@ -8,6 +8,7 @@ import type { Prisma, WhatsappComando } from "@prisma/client";
 import { baseUrl } from "@/lib/email";
 import { feitoValido, propostaValida, type FeitoIA } from "@/lib/ia/proposta";
 import { prisma } from "@/lib/prisma";
+import { lerJaFeito } from "./ja-feito";
 import { CONFIRMANDO_MS, MSG } from "./regras";
 
 /** Os campos que a pessoa editou no cartão; a rota de ações confere cada um */
@@ -21,24 +22,37 @@ const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonVa
 const SITUACAO: Record<string, string> = { CANCELADO: MSG.cancelado, SUBSTITUIDO: MSG.substituido, VENCIDO: MSG.vencido, CONFIRMANDO: MSG.confirmando };
 /** Por que o cartão não aceita mais o Confirmar */
 export const motivoDaSituacao = (situacao: string): string => SITUACAO[situacao] ?? MSG.semCartao;
+/** O serviço já feito que virou OS e parou antes de subir tudo: nenhum texto pode dizer que nada foi gravado */
+export const motivoDoCartao = (c: { situacao: string; dados: unknown }): string => {
+  const os = lerJaFeito(c.dados)?.envio?.os;
+  return os && c.situacao !== "CONFIRMANDO" ? `${os.numero} registrada, com parte do envio pendente. ${c.situacao === "AGUARDANDO" ? "Tocar em Confirmar para concluir." : "Concluir pela OS."}` : motivoDaSituacao(c.situacao);
+};
 
 const doCartao = (c: WhatsappComando) => ({ id: c.id, empresaId: c.empresaId, usuarioId: c.usuarioId });
 const gravar = (c: WhatsappComando, data: Prisma.WhatsappComandoUpdateManyMutationInput) => prisma.whatsappComando.updateMany({ where: { ...doCartao(c), empresaId: c.empresaId }, data });
 
 /** Só o cartão que espera muda de situação; o Confirmar que ficou pela metade (servidor reiniciado) vale de novo depois do prazo */
 export async function cancelarCartao(c: WhatsappComando): Promise<boolean> {
+  if (lerJaFeito(c.dados)?.envio?.os) return false;
   return (await prisma.whatsappComando.updateMany({ where: { ...doCartao(c), empresaId: c.empresaId, situacao: "AGUARDANDO" }, data: { situacao: "CANCELADO" } })).count > 0;
 }
 
-export async function confirmarCartao(cartao: WhatsappComando, campos: DoCartao = {}, pelaPagina = false): Promise<Resultado> {
+/** Quem troca a situação primeiro confirma. null = é quem chamou; senão, o que responder a quem chegou depois */
+export async function assumirCartao(cartao: WhatsappComando): Promise<Resultado | null> {
   const parado = { situacao: "CONFIRMANDO", atualizadoEm: { lt: new Date(Date.now() - CONFIRMANDO_MS) } };
   const mudou = await prisma.whatsappComando.updateMany({ where: { ...doCartao(cartao), empresaId: cartao.empresaId, OR: [{ situacao: "AGUARDANDO" }, parado] }, data: { situacao: "CONFIRMANDO" } });
   if (!mudou.count) {
-    const agora = await prisma.whatsappComando.findFirstOrThrow({ where: { ...doCartao(cartao), empresaId: cartao.empresaId }, select: { situacao: true, feito: true } });
+    const agora = await prisma.whatsappComando.findFirstOrThrow({ where: { ...doCartao(cartao), empresaId: cartao.empresaId }, select: { situacao: true, feito: true, dados: true } });
     const feito = agora.situacao === "CONFIRMADO" ? feitoValido(agora.feito) : null;
     if (feito) return { ok: true, feito, repetido: true };
-    return { ok: false, status: agora.situacao === "VENCIDO" ? 410 : 409, erro: motivoDaSituacao(agora.situacao) };
+    return { ok: false, status: agora.situacao === "VENCIDO" ? 410 : 409, erro: motivoDoCartao(agora) };
   }
+  return null;
+}
+
+export async function confirmarCartao(cartao: WhatsappComando, campos: DoCartao = {}, pelaPagina = false): Promise<Resultado> {
+  const outro = await assumirCartao(cartao);
+  if (outro) return outro;
   const proposta = propostaValida(cartao.proposta);
   if (!proposta) { await gravar(cartao, { situacao: "FALHOU" }); return { ok: false, status: 409, erro: MSG.semCartao }; }
 

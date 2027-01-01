@@ -24,8 +24,8 @@ export default async function PedidoDoWhatsappPage({ params }: { params: Promise
   if (!estado) notFound();
   return (
     <div className="space-y-4" data-pagina-pedido-whatsapp>
-      <NomeNaTrilha id={id} nome={estado.situacao === "encerrado" ? estado.titulo : estado.proposta.titulo} />
-      <PageHeader backHref="/frivo-ia" title="Pedido pelo WhatsApp" description={estado.situacao === "aberto" ? `Vale até ${horaBR(new Date(estado.vence))} e confirma uma vez.` : undefined} />
+      <NomeNaTrilha id={id} nome={"proposta" in estado ? estado.proposta.titulo : estado.titulo} />
+      <PageHeader backHref="/frivo-ia" title="Pedido pelo WhatsApp" description={"vence" in estado && estado.vence ? `Vale até ${horaBR(new Date(estado.vence))} e confirma uma vez.` : undefined} />
       <PedidoDoWhatsapp id={id} estado={estado} />
     </div>
   );

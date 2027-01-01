@@ -26,7 +26,7 @@ Um celular vale para um usuário em cada empresa. A pessoa desconecta em Meu per
 | Abrir OS | Sim. O aviso ao cliente não sai por aqui | | PR 1 |
 | Fechar OS | Material usado e conclusão | Qualquer passo de fatura, boleto, nota ou relatório; e a própria conclusão, quando a empresa manda o relatório sozinho ao cliente | PR 2 |
 | Orçamento | Rascunho, com todos os preços | Preço faltando ou local a escolher | PR 2 |
-| Serviço já feito, com fotos | Sim | Aviso ao cliente | PR 3 |
+| Serviço já feito, com fotos | Sim | Quando a empresa manda o relatório sozinho ao cliente | PR 3 |
 
 Dinheiro, boleto, nota e mensagem ao cliente só existem como passos do fechamento da OS, e sempre por link. Pedido solto de despesa, cobrança, boleto ou nota não é aceito pelo WhatsApp. O orçamento nunca é enviado por aqui: nasce em rascunho.
 
@@ -47,9 +47,39 @@ O endereço é `/frivo-ia/pedido/<id>`. Ter o link não dá direito a nada:
 
 A página é o mesmo cartão do chat: dá para corrigir os campos, tirar um passo e informar o preço que falta. Se o servidor recusar um campo, nada grava e a pessoa corrige no mesmo cartão.
 
-## Áudio
+## Serviço já feito, com fotos
 
-O Frivo não tem serviço de transcrição hoje. Por enquanto a resposta ao áudio pede o texto. O PR 3 traz o encaixe, desligado. Falta a escolha do fornecedor, da chave e do custo, que é do Edione.
+A leitura, o cartão e a gravação são os da tela Serviço já feito (`lib/os/ja-feita`). O que é próprio da conversa fica em `lib/whatsapp/comando/ja-feito`.
+
+- **O pedido.** "Fiz ontem a preventiva na padaria, das 14h às 15h30". A mensagem que fala em abrir, fechar, orçar ou em dinheiro segue o caminho de antes.
+- **As fotos.** Podem vir antes do relato, com ele na legenda ou depois do cartão. A primeira sozinha pede o relato; as outras entram sem resposta, porque cada resposta é cobrada. Valem as dos últimos 30 minutos, até 20, só as de quem mandou.
+- **O que falta é perguntado.** A resposta completa ou corrige o cartão. Com dois parecidos, a pergunta traz as opções numeradas.
+- **Quem fez.** O nome dito. "Fiz" vale como a pessoa que escreve, se ela for um colaborador.
+- **O Confirmar.** Só então as fotos são baixadas da Meta, reduzidas ao tamanho da foto do app e gravadas. Com um equipamento, ficam nele; com vários, na OS. A data original da foto não entra: o WhatsApp a retira.
+- **Uma OS só.** Dois toques, a repetição da Meta ou a queda no meio não criam outra. Se cair depois de abrir a OS, o Confirmar de novo termina a mesma, e nenhum texto diz que nada foi gravado.
+- **O que não entrou é dito:** foto que a Meta não entregou, item obrigatório do checklist que segurou a conclusão.
+- **Cancelar** devolve as fotos para o cartão seguinte.
+
+Ficha do checklist, medição e foto de antes e depois seguem na tela: pela conversa a OS que exige esses itens é registrada e não conclui.
+
+## Áudio (desligado, à espera de decisão do Edione)
+
+O Frivo não tem serviço de transcrição. A resposta ao áudio pede o texto. A API do Claude, que a Frivo IA já usa, não recebe áudio, então é preciso escolher um fornecedor.
+
+Preços de lista em dólar, levantados em 01/01/2027. "Lido" é da página oficial. "Trecho" é do resultado da busca sobre a página do fornecedor, que não abriu daqui: conferir antes de contratar.
+
+| Opção | US$ por minuto | Conferência | Onde processa e o que faz com o áudio | Fonte |
+|---|---|---|---|---|
+| Groq, Whisper v3 turbo | 0,0007 (de US$ 0,04 por hora) | Trecho, um deles antigo | Estados Unidos. Cobra no mínimo 10 segundos. Guarda registros por até 30 dias, salvo opção contrária | [Preço](https://console.groq.com/docs/speech-to-text), [dados](https://console.groq.com/docs/your-data) |
+| Deepgram Nova-3 | 0,0043 a 0,0052 | Trecho | Sem Brasil. Usa o áudio para treino, salvo opção contrária em cada pedido | [Preço](https://deepgram.com/pricing), [dados](https://developers.deepgram.com/trust-security/your-data) |
+| OpenAI gpt-transcribe | 0,0045 | Trecho | Sem Brasil. Não treina com os dados por padrão | [Preço](https://developers.openai.com/api/docs/pricing) |
+| Azure, transcrição rápida | 0,006 (de US$ 0,36 por hora); outro trecho diz 0,011 | Trecho, divergente | **Brasil disponível.** Não guarda o áudio | [Preço](https://azure.microsoft.com/en-us/pricing/details/speech/), [regiões](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/regions) |
+| Amazon Transcribe | 0,0070 | Trecho; preço de São Paulo não encontrado | **Brasil disponível.** Usa o áudio para melhorar o serviço, salvo opção contrária na conta | [Preço](https://aws.amazon.com/transcribe/pricing/), [opção contrária](https://docs.aws.amazon.com/transcribe/latest/dg/opt-out.html) |
+| Google Speech-to-Text, Chirp 3 | 0,016 | Lido | Estados Unidos ou Europa | [Preço](https://cloud.google.com/speech-to-text/pricing) |
+
+Para comparar: 1.000 áudios de 30 segundos por mês são 500 minutos, de US$ 0,35 (Groq) a US$ 8 (Google). A diferença é pequena; pesam mais onde o áudio é processado e o que o fornecedor faz com ele.
+
+**Recomendação:** Azure ou Amazon, pelo processamento no Brasil, depois de conferir o preço da região. Não foi encontrada medição independente de acerto em português do Brasil: antes de escolher, testar com áudios de obra da própria equipe, sem dado de cliente.
 
 ## Os termos da Meta (lidos em 01/01/2027)
 
@@ -69,7 +99,7 @@ O Frivo não tem serviço de transcrição hoje. Por enquanto a resposta ao áud
 
 ## Para ligar
 
-1. Aplicar `prisma/sql/2027-07-27_whatsapp_comandos.sql` (já aplicado em produção).
+1. Aplicar `prisma/sql/2027-07-27_whatsapp_comandos.sql` (já aplicado em produção) e `prisma/sql/2027-07-28_whatsapp_comandos_dados.sql` (PR 3).
 2. Conectar o número da empresa (`docs/whatsapp-conectar-numero.md`), fora do aplicativo do celular.
 3. Ler o texto oficial dos termos e confirmar o uso com a Meta.
 4. Configurações › WhatsApp › Pedidos da equipe.
