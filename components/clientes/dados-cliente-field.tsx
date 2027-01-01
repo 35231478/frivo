@@ -117,7 +117,7 @@ function CamposDaGeral({ cliente }: { cliente: ClienteDaGeral & { id: string } }
         <FormField label="Celular" formato="telefone" error={erros.celular}><PhoneInput {...comum("celular")} inputMode="tel" /></FormField>
         <FormField label="E-mail" formato="email" error={erros.email}><Input {...comum("email")} type="email" inputMode="email" /></FormField>
       </div>
-      <FormField label="Observações" error={erros.observacoes}><Textarea {...comum("observacoes")} rows={valores.observacoes ? 3 : 2} /></FormField>
+      <FormField label="Observações" error={erros.observacoes}><Textarea {...comum("observacoes")} rows={3} /></FormField>
       {mudou && (
         <div className="flex items-center justify-end gap-2 border-t border-surface-border bg-white pt-3 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:[&_button]:min-h-[44px] max-lg:-mx-4 max-lg:px-4 max-lg:pb-3" data-salvar-geral>
           <Button type="button" variant="secondary" onClick={cancelar} disabled={salvando}>Cancelar</Button>
