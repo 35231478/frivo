@@ -149,7 +149,8 @@ export function HistoricoView(p: HistoricoViewProps) {
       </div>
 
       <PainelDaLista>
-      <BarraFiltros
+      {/* Em Configurações, com Pessoa e Tipo à vista, a barra segue como estava */}
+      <BarraFiltros enxuta={!filtros}
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} dica="Pela data e hora em que cada ação foi feita." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={filtros && (

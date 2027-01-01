@@ -242,7 +242,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
       </div>
 
       <PainelDaLista>
-      <BarraFiltros
+      <BarraFiltros enxuta
         periodo={<BarraPeriodo rotulo="Competência" periodo={periodo} navegar={navegar} />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         navegar={navegar}
