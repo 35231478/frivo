@@ -24,6 +24,8 @@ Nenhuma conta nova de horário nem de distância foi criada.
 
 ## A ordem
 
+Chamado urgente ou crítico com a empresa fechada: antes de todos, quem está de plantão. Depois, e nos outros casos:
+
 1. Quem chega dentro do prazo do contrato, quando ele promete um.
 2. A equipe do contrato, só nos tipos de OS que a usam.
 3. O dia mais cedo. Com prioridade alta ou urgente, também a hora mais cedo.
@@ -53,12 +55,32 @@ precisa ser confirmado. A trava veio no #2514.
 - A gaveta de solicitações da Agenda.
 - A visita sugerida ocupa 60 minutos, a duração padrão da Agenda.
 
-## Decisões para o Edione
+## Decisões de 01/01
 
-- **D-74 A Nova OS também impede dois agendamentos na mesma hora?** Hoje ela avisa o choque, mas dois cadastros no mesmo instante
-  gravam os dois. Recomendação: a mesma trava do aceite, com o encaixe confirmado.
-- **D-75 Chamado urgente fora do expediente vai para o plantão?** A sugestão só oferece hora dentro da jornada: o chamado urgente
-  de sábado vai para segunda-feira. Recomendação: oferecer primeiro quem está de plantão, quando a prioridade é urgente.
+- **D-74 não.** A Nova OS continua só avisando o choque de horário, porque encaixe é rotina. A trava é só do aceite da solicitação.
+- **D-75 sim.** Chamado urgente ou crítico com a empresa fechada sugere primeiro quem está de plantão. Sem ninguém de plantão, a
+  sugestão é a de antes: o primeiro horário do próximo dia de expediente.
+
+## De onde vem o plantão
+
+O Frivo não tem cadastro de plantão. Vale a jornada do colaborador (Equipes › Colaborador) que passa do expediente da empresa
+(Configurações › Horário comercial) em duas horas ou mais. Exemplos com a empresa aberta de segunda a sexta, das 08:00 às 18:00:
+
+| Jornada do colaborador | Plantão |
+|---|---|
+| Sábado, das 08:00 às 14:00 | Sábado, no horário todo |
+| Segunda a sexta, das 22:00 às 06:00 | Toda noite, até as 06:00 do dia seguinte |
+| Segunda a sexta, das 07:00 às 17:00 | Nenhum: uma hora antes de abrir não é plantão |
+| Escala em texto livre ("12x36") | Nenhum: o texto não diz o dia |
+
+- No feriado, a jornada do expediente está de folga. Conta só a faixa que não se cruza com ele.
+- Férias e afastamento tiram a pessoa do plantão. A agenda dela, a habilidade e a distância valem como nas outras opções.
+- O plantão em que não cabe mais uma visita de 60 minutos não é sugerido.
+
+## Decisão para o Edione
+
+- **D-77 Cadastro de plantão com revezamento?** A jornada se repete toda semana: quem reveza sábado sim, sábado não, aparece de
+  plantão em todos. Recomendação: uma lista simples de dia, horário e colaborador, que passa a valer no lugar da jornada.
 
 ## Prints
 
