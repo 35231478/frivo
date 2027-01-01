@@ -89,3 +89,20 @@ export function blocoConformeModelo<B extends Bloco>(b: B, modelo: ItensDoModelo
     },
   };
 }
+
+type TipoAoConcluir = { materiaisAoConcluir?: string | null; abaMateriais?: boolean | null; fotosAntesMinimo?: number; fotosDepoisMinimo?: number };
+/**
+ * O que o app pede ao concluir, com o modelo de relatório da OS. O modelo só acrescenta ao tipo de OS, nunca dispensa:
+ *  - materiais: o passo passa a obrigatório ("Não usei material" continua valendo); o tipo que não usa material fica como está;
+ *  - fotos: com os dois mínimos em 0, passa a pedir uma foto de depois por equipamento.
+ * O checklist e as leituras já são obrigatórios; a assinatura é pedida depois da conclusão (lib/os/aceite).
+ */
+export function tipoConformeModelo<T extends TipoAoConcluir>(tipo: T, modelo: ItensDoModelo | null): T {
+  if (!modelo) return tipo;
+  const usaMaterial = tipo.materiaisAoConcluir !== "NAO_USA" && tipo.abaMateriais !== false;
+  return {
+    ...tipo,
+    ...(modelo.materiais && usaMaterial && { materiaisAoConcluir: "OBRIGATORIO" }),
+    ...(modelo.fotos && tipo.fotosAntesMinimo === 0 && tipo.fotosDepoisMinimo === 0 && { fotosDepoisMinimo: 1 }),
+  };
+}

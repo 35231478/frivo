@@ -206,7 +206,10 @@ export interface AceiteRetrato {
   pedirAvaliacao?: boolean;
   /** O cliente não assinou no local: o motivo registrado (ausente em retratos antigos) */
   recusa?: RecusaDaOs | null;
+  /** O modelo de relatório da OS mostra a assinatura: o app diz isso no cartão (ausente em retratos antigos) */
+  noRelatorio?: boolean;
 }
+export const MSG_ASSINATURA_NO_RELATORIO = "O relatório deste cliente mostra a assinatura. Sem ela, registre o motivo.";
 
 /**
  * N12 — quem COLHE o aceite do cliente (vê o cartão no app, colhe a assinatura no local e manda o link): quem edita
