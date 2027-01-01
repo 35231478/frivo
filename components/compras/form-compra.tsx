@@ -47,28 +47,40 @@ import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
+import { comoComprou, fatorDigitadoVale, pedeConversao, valorPelaConversao } from "@/lib/compras/item-medida";
+import { ConversaoDoItem } from "@/components/compras/conversao-item";
+import { formatarFator } from "@/lib/estoque/preco";
 import { LABEL_MOVIMENTO, LABEL_TIPO_COMPRA, SEM_CUSTOS, TIPOS_COMPRA, faltaNaCompra, totaisDaCompra, totalDaLinha, type CustosCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
 import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, type Frequencia } from "@/lib/compras/recorrencia";
 import { descontoEmReais } from "@/lib/compras/recebimento";
 import type { ProdutoParaComprar, SugestaoCompra } from "@/lib/compras/sugestao-compra";
-import { MOTIVO_AVULSO_PADRAO, lerNumeroCampo, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
+import { MOTIVO_AVULSO_PADRAO, lerNumeroCampo, numeroParaCampo, textoUltimaCompra, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
 import type { NotaDisponivel } from "@/lib/compras/notas-disponiveis-server";
 import type { DadosDaNota } from "@/lib/compras/compra-com-nota-server";
+import { round2 } from "@/lib/arredondar";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 interface ItemForm {
   _k: string; id: string | null; produtoId: string; descricao: string; quantidade: string; unidade: string; valor: number | null;
+  /** Conversão de unidade de medida: 1 [unidade] = fator [unidade do produto] */
+  fator: string; /** A unidade do produto, do pedido gravado (até a lista de produtos carregar) */ unidadeProduto?: string;
   /** Produto escolhido agora: o valor vem da última compra (até a pessoa mexer nele) */
   _auto: boolean;
 }
 let seq = 0;
-const novoItem = (): ItemForm => ({ _k: `c${++seq}`, id: null, produtoId: "", descricao: "", quantidade: "1", unidade: "un", valor: null, _auto: false });
+const textoFator = (f: number) => formatarFator(f).replace(/\./g, "");
+const novoItem = (): ItemForm => ({ _k: `c${++seq}`, id: null, produtoId: "", descricao: "", quantidade: "1", unidade: "un", valor: null, fator: "", _auto: false });
 const doPedido = (i: PedidoTela["itens"][number], copia: boolean): ItemForm => ({
-  _k: copia ? `c${++seq}` : i.id, id: copia ? null : i.id, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(i.quantidade), unidade: i.unidade,
-  valor: i.valorCompra ?? i.valorEstimado, _auto: false,
+  _k: copia ? `c${++seq}` : i.id, id: copia ? null : i.id, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(comoComprou(i).quantidade), unidade: comoComprou(i).unidade,
+  valor: valorDaCompra(i), fator: i.medida ? textoFator(i.medida.fator) : "", unidadeProduto: i.medida ? i.unidade : undefined, _auto: false,
 });
+/** O preço por unidade da compra: o do recebimento sem NF, que é por unidade do produto, volta ao rolo */
+function valorDaCompra(i: PedidoTela["itens"][number]): number | null {
+  const v = i.valorCompra ?? i.valorEstimado;
+  return !i.medida || v == null ? v : i.valorEstimado != null && Math.abs(v - i.valorEstimado) < 1e-6 ? i.medida.valor : round2((v * i.quantidade) / i.medida.quantidade);
+}
 /** O item como veio na nota: a quantidade que chegou e o preço pago */
-const comoVeio = (i: PedidoTela["itens"][number]): ItemForm => ({ ...doPedido(i, false), ...(i.recebido > 0 && { quantidade: numeroParaCampo(i.recebido), valor: Math.round((i.valorPago ?? 0) * 100) / 100 }) });
+const comoVeio = (i: PedidoTela["itens"][number]): ItemForm => ({ ...doPedido(i, false), ...(i.recebido > 0 && { quantidade: numeroParaCampo(i.recebido), unidade: i.unidade, fator: "", valor: Math.round((i.valorPago ?? 0) * 100) / 100 }) });
 const daNotaFiscal = (n: NotaDisponivel) => n.itens.map((i): ItemForm => ({ ...novoItem(), produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(i.quantidade), unidade: i.unidade, valor: i.valorUnitario }));
 
 /** As opções do Tipo de movimento: as do Conta Azul. O recorrente é o Pedido de compra com Repetir compra ligado */
@@ -172,8 +184,12 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
   /** Compra nova: a nota já lançada que ela atende. Liga ao salvar; a entrada e as contas são as da nota */
   const [nota, setNota] = useState<NotaDisponivel | null>(notaFixa ?? null);
 
+  const unidadeProduto = (it: ItemForm) => produtos.find((p) => p.id === it.produtoId)?.unidade ?? it.unidadeProduto;
+  const fatorDe = (it: ItemForm) => { const f = lerNumeroCampo(it.fator); return !pelaNota && pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && fatorDigitadoVale(f) ? f : null; };
+  const comFator = (it: ItemForm) => { const f = fatorDe(it); return f != null && { fatorConversao: f }; };
   const linhas = useMemo(() => itens.filter((i, k) => i.descricao.trim() || i.produtoId || k === 0)
-    .map((i) => ({ _k: i._k, id: i.id, produtoId: i.produtoId || null, descricao: i.descricao.trim(), quantidade: lerNumeroCampo(i.quantidade) ?? 0, unidade: i.unidade.trim() || "un", valorEstimado: i.valor })), [itens]);
+    .map((i) => ({ _k: i._k, id: i.id, produtoId: i.produtoId || null, descricao: i.descricao.trim(), quantidade: lerNumeroCampo(i.quantidade) ?? 0, unidade: i.unidade.trim() || "un", valorEstimado: i.valor, ...comFator(i) })), // eslint-disable-next-line react-hooks/exhaustive-deps -- fatorDe lê só itens e produtos
+  [itens, produtos]);
   const custos = useMemo<CustosCompra>(() => (descontoPct == null ? digitados
     : { ...digitados, desconto: descontoEmReais(totaisDaCompra(linhas, SEM_CUSTOS).itens, { percentual: descontoPct }) }), [digitados, descontoPct, linhas]);
   /** Com nota, o total é o dela: o que passa dos itens (IPI, ICMS ST, frete e desconto da nota) vai numa linha só */
@@ -234,16 +250,24 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
         const u = it._auto && it.produtoId ? ultimas[it.produtoId] : undefined;
         if (u === undefined) return it;
         mudou = true;
-        return { ...it, _auto: false, valor: it.valor ?? lerNumeroCampo(valorSugerido(u)) };
+        return { ...it, _auto: false, valor: it.valor ?? sugerido(it, u) };
       });
       return mudou ? nova : lista;
     });
   }, [ultimas]);
 
+  /** O preço da última compra é por unidade do produto: na linha convertida, vale o do rolo */
+  function sugerido(it: ItemForm, u: UltimaCompra | null | undefined) { return u && u.valorUnitario > 0 ? round2(u.valorUnitario * (fatorDe(it) ?? 1)) : null; }
+  /** Mudou a unidade ou o fator: o valor que veio da última compra acompanha; o digitado fica */
+  const mudarMedida = (k: string, p: Pick<Partial<ItemForm>, "unidade" | "fator">) => setItens((l) => l.map((it) => {
+    if (it._k !== k) return it;
+    const novo = { ...it, ...p };
+    return { ...novo, valor: valorPelaConversao(it.valor, ultimas[it.produtoId]?.valorUnitario ?? null, fatorDe(it) ?? 1, fatorDe(novo) ?? 1) };
+  }));
   const patch = (k: string, p: Partial<ItemForm>) => setItens((l) => l.map((it) => (it._k === k ? { ...it, ...p } : it)));
   function escolherProduto(k: string, produtoId: string) {
     const prod = produtos.find((p) => p.id === produtoId);
-    patch(k, { produtoId, ...(prod && { descricao: String(prod.nome), unidade: typeof prod.unidade === "string" ? prod.unidade : "un", valor: null }), _auto: !!produtoId });
+    patch(k, { produtoId, ...(prod && { descricao: String(prod.nome), unidade: typeof prod.unidade === "string" ? prod.unidade : "un", fator: "", valor: null }), _auto: !!produtoId });
   }
   function usarSugestao(sg: SugestaoCompra) {
     const linha: ItemForm = { ...novoItem(), produtoId: sg.produtoId, descricao: sg.nome, unidade: sg.unidade, quantidade: sg.faltam > 0 ? numeroParaCampo(sg.faltam) : "1", valor: sg.valorUnitario ?? null };
@@ -457,7 +481,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
                             <Input inputMode="decimal" className={PLANILHA.numero} value={it.quantidade} onChange={(e) => patch(it._k, { quantidade: e.target.value })} data-campo="quantidade" />
                           </FormField>
                           <FormField label="Un." className={semRotulo}>
-                            <Input value={it.unidade} onChange={(e) => patch(it._k, { unidade: e.target.value })} data-campo="unidade" />
+                            <Input value={it.unidade} onChange={(e) => mudarMedida(it._k, { unidade: e.target.value })} data-campo="unidade" />
                           </FormField>
                           <FormField label="Valor unitário" name={campo("valorEstimado")} valor={it.valor} className={semRotulo}>
                             <InputDinheiro semPrefixo valor={it.valor} onChange={(v) => patch(it._k, { valor: v, _auto: false })} data-campo="valorEstimado" />
@@ -471,11 +495,13 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
                               className="p-2 text-ink-muted hover:text-atrasado justify-self-center" data-excluir-item><Trash2 className="w-4 h-4" /></button>}
                           </div>
                         </div>
+                        {!pelaNota && <ConversaoDoItem produtoId={it.produtoId} unidade={it.unidade} unidadeProduto={unidadeProduto(it)} fator={it.fator} quantidade={lerNumeroCampo(it.quantidade) ?? 0}
+                          fornecedorId={fornecedorId} onFator={(fator) => mudarMedida(it._k, { fator })} name={campo("fatorConversao")} />}
                         {u && !pelaNota && (
                           <p className="text-[11px] text-ink-muted mt-1" data-dica-ultima-compra={it.produtoId}>
                             {textoUltimaCompra(u, fmtDica)}
-                            {lerNumeroCampo(valorSugerido(u)) !== it.valor && (
-                              <button type="button" className="ml-2 font-semibold text-acento hover:underline" onClick={() => patch(it._k, { valor: lerNumeroCampo(valorSugerido(u)), _auto: false })} data-usar-ultima-compra>usar</button>
+                            {sugerido(it, u) !== it.valor && (
+                              <button type="button" className="ml-2 font-semibold text-acento hover:underline" onClick={() => patch(it._k, { valor: sugerido(it, u), _auto: false })} data-usar-ultima-compra>usar</button>
                             )}
                           </p>
                         )}

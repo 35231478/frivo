@@ -12,6 +12,7 @@ import { enderecoEmLinha, quantidadesAlinhadas, valorSemMoeda } from "@/lib/orca
 import { aPagarDaFatura, textoAliquota, type CampoRetencao } from "@/lib/financeiro/retencoes";
 import { detalharRetencoes, type ItemComRetencao } from "@/lib/financeiro/retencao-por-servico";
 import type { OrgaoNoDocumento } from "@/lib/contratos/publico";
+import type { ParcelaDaFatura } from "@/lib/faturamento/parcelas-da-fatura";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 interface ItemDoc {
@@ -90,6 +91,8 @@ export interface MedicaoDocumentoProps {
   fatura?: boolean;
   /** Contrato com órgão público: o número e o processo de lá e o fiscal que confere. null/ausente = particular */
   orgao?: OrgaoNoDocumento | null;
+  /** Fatura parcelada: cada vencimento e valor (parcelasDaFatura). Vazio = um vencimento só */
+  parcelas?: readonly ParcelaDaFatura[];
 }
 
 /** Só o que o documento mostra da empresa e do cliente (a ficha não lê a linha inteira) */
@@ -101,7 +104,7 @@ function n(v: unknown): number {
   return typeof v === "number" ? v : Number(v ?? 0);
 }
 
-export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false, orgao }: MedicaoDocumentoProps) {
+export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false, orgao, parcelas = [] }: MedicaoDocumentoProps) {
   // PC2-12: aberta pelo portal, a medição é a fatura do cliente ("Fatura 9001", sem o prefixo do escritório)
   const comoFatura = !!medicao.avulsa || fatura;
   // O que o total tem a menos que a soma dos itens (o desconto em % já arredondado no centavo)
@@ -170,7 +173,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false, or
         <dl className="text-sm print:text-xs space-y-1 md:border-l md:border-surface-border md:pl-5">
           {([
             ["Referência", medicao.mes ? `${nomeMes(medicao.mes)}/${medicao.ano}` : null],
-            ["Vencimento", medicao.dataVencimento ? formatarData(medicao.dataVencimento) : null],
+            [parcelas.length ? "1º vencimento" : "Vencimento", parcelas.length ? parcelas[0].vencimento : medicao.dataVencimento ? formatarData(medicao.dataVencimento) : null],
             ["Nota fiscal", medicao.nfNumero],
             ["Contrato", orgao?.numero],
             ["Processo", orgao?.processo],
@@ -227,6 +230,31 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false, or
         {/* Sem item nenhum, o total sai do mesmo jeito */}
         {medicao.itens.length === 0 && totais}
       </section>
+
+      {/* Com a data e o valor de cada uma: só com o 1º vencimento, o total inteiro parecia vencer naquele dia */}
+      {parcelas.length > 0 && (
+        <section className={cn("border-t border-surface-border break-inside-avoid", DOC.secao)} data-parcelas-fatura>
+          <p className={DOC.titulo}>Parcelas</p>
+          <table className={DOC.tabela}>
+            <thead>
+              <tr className={DOC.cabecalho}>
+                <th scope="col" className={cn(DOC.th, "text-left")}>Parcela</th>
+                <th scope="col" className={cn(DOC.th, "text-left")}>Vencimento</th>
+                <th scope="col" className={cn(DOC.th, "text-right")}>Valor (R$)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {parcelas.map((p, i) => (
+                <tr key={p.numero} className={cn(DOC.linha, DOC.zebra(i))} data-parcela-fatura>
+                  <td className={cn(DOC.td, "text-ink tabular-nums")}>{p.numero}/{p.total}</td>
+                  <td className={cn(DOC.td, "text-ink tabular-nums")}>{p.vencimento}</td>
+                  <td className={cn(DOC.td, DOC.numero, "font-medium text-ink")}>{valorSemMoeda(p.valor)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       {/* Observações */}
       {medicao.observacao && (

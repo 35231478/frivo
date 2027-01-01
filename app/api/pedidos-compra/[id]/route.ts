@@ -5,6 +5,8 @@ import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { ErroMedida, gravarMedida, itensParaGravar, medidaNoCreate, type ComMedida } from "@/lib/compras/item-medida-server";
+import { estimadoGravado, medidaNoHistorico, type ItemGravado } from "@/lib/compras/item-medida";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { pedidoCompraEdicaoSchema } from "@/lib/validations";
 import { colunasDaCompra, conferirClassificacao, criarRepeticao, daTelaDaCompra, historicoDaCompra, lancarCompra, mexeNoLancamento, recusaDaCompra, respostaDaCompra } from "@/lib/compras/compra-server";
@@ -76,7 +78,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
-  const d = parsed.data;
+  let itensLidos: Awaited<ReturnType<typeof itensParaGravar<(typeof parsed.data.itens)[number]>>>;
+  // Quem edita sem ver os valores não os recebeu: o estimado gravado fica, e o de item novo ou de outro produto nasce vazio
+  const daTela = comValores ? parsed.data.itens
+    : parsed.data.itens.map((it) => ({ ...it, valorEstimado: estimadoGravado(pedido.itens.find((i) => i.id === it.id) as ItemGravado | undefined, it) }));
+  try { itensLidos = await itensParaGravar(prisma, empresaId, daTela); }
+  catch (e) { if (e instanceof ErroMedida) return erroNoCampo(`itens.${e.item}.fatorConversao`, e.message); throw e; }
+  const d = { ...parsed.data, itens: itensLidos };
   const compra = daTelaDaCompra(d) ? d : null;
   const recebida = !pedidoEditavel(pedido.status);
   // Cancelada ou concluída sem NF, sem nada no estoque nem nas contas: ao trocar o tipo, a compra volta a valer
@@ -186,13 +194,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const idsAtuais = new Set(pedido.itens.map((i) => i.id));
-  // Quem edita sem ver os valores não os recebeu: o estimado gravado fica, e o de item novo ou de outro produto nasce vazio
-  const gravados = new Map(pedido.itens.map((i) => [i.id, i]));
-  const estimadoGravado = (it: { id?: string | null; produtoId?: string | null }) => {
-    const i = it.id ? gravados.get(it.id) : undefined;
-    return i && i.valorEstimado != null && (i.produtoId ?? null) === (it.produtoId || null) ? Number(i.valorEstimado) : null;
-  };
-  const itens = d.itens.map((it) => ({ ...it, id: it.id && idsAtuais.has(it.id) ? it.id : null, ...(!comValores && { valorEstimado: estimadoGravado(it) }) }));
+  const itens = d.itens.map((it) => ({ ...it, id: it.id && idsAtuais.has(it.id) ? it.id : null }));
   const avulso = !pedido.ordemServicoId && !pedido.orcamentoId && !pedido.projetoId;
   const motivo = avulso ? d.motivo?.trim() || pedido.motivo : pedido.motivo;
   const prazo = diaCivilDeChave(d.prazoNecessario);
@@ -205,13 +207,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     prazoNecessario: pedido.prazoNecessario ? chaveDiaCivil(pedido.prazoNecessario) : null,
     compradorNome: pedido.comprador?.nome ?? null, fornecedorNome: pedido.fornecedor?.nome ?? null,
     observacao: pedido.observacao, motivo: pedido.motivo,
-    itens: pedido.itens.map((i) => ({ id: i.id, produtoId: i.produtoId, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade })),
+    itens: pedido.itens.map((i) => ({ id: i.id, produtoId: i.produtoId, descricao: i.descricao, ...medidaNoHistorico({ quantidade: Number(i.quantidade), unidade: i.unidade, medida: (i as ComMedida).medida }) })),
   };
   const depois: PedidoComparavel = {
     prazoNecessario: prazo ? chaveDiaCivil(prazo) : null,
     compradorNome: comprador?.nome ?? null, fornecedorNome: fornecedor?.nome ?? null,
     observacao: d.observacao?.trim() || null, motivo,
-    itens: itens.map((i) => ({ id: i.id, produtoId: i.produtoId || null, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade })),
+    itens: itens.map((i) => ({ id: i.id, produtoId: i.produtoId || null, descricao: i.descricao, ...medidaNoHistorico(i) })),
   };
   const telaAntes = compra ? pedidoParaTela(pedido, u) : null;
   if (compra) {
@@ -258,8 +260,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
         produtoId: it.produtoId || null, descricao: it.descricao, quantidade: it.quantidade, unidade: it.unidade,
         valorEstimado: it.valorEstimado ?? null, observacao: it.observacao ?? null,
       };
-      if (it.id) await tx.pedidoCompraItem.update({ where: { id: it.id }, data: campos });
-      else await tx.pedidoCompraItem.create({ data: { pedidoId: id, ...campos } });
+      if (it.id) { await tx.pedidoCompraItem.update({ where: { id: it.id }, data: campos }); await gravarMedida(tx, empresaId, it.id, it.medida); }
+      else await tx.pedidoCompraItem.create({ data: { pedidoId: id, ...campos, ...medidaNoCreate(empresaId, it.medida) } });
     }
     await tx.pedidoCompraInterno.update({
       where: { id },

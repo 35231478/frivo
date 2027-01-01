@@ -153,6 +153,30 @@ describe.skipIf(!URL_PG)("valores conforme quem vê (PostgreSQL real)", () => {
     await prisma.pedidoCompraInterno.delete({ where: { id: "pc2" } });
   });
 
+  it("Atendimento: salvar o item comprado em outra unidade (rolo) mantém o preço combinado, sem mostrá-lo", async () => {
+    await prisma.produto.create({ data: { id: "p3", empresaId: "e1", nome: "Tubo de cobre", unidade: "m" } });
+    await prisma.pedidoCompraInterno.create({ data: {
+      id: "pc3", empresaId: "e1", numero: "PC-3", solicitanteId: "uO", ordemServicoId: "o1", prazoNecessario: new Date("2027-01-20"),
+      itens: { create: { id: "m1", produtoId: "p3", descricao: "Tubo de cobre", quantidade: 30, unidade: "m", valorEstimado: 44.41,
+        medida: { create: { empresaId: "e1", quantidadeCompra: 2, unidadeCompra: "rolo", fatorConversao: 15, valorCompra: 666.19, quantidade: 30 } } } },
+    } });
+    entrar(PRESET_ATENDIMENTO);
+    const { PUT } = await import("@/app/api/pedidos-compra/[id]/route");
+    const salvar = async (fatorConversao: number) => {
+      const corpo = { prazoNecessario: "2027-01-25", itens: [{ id: "m1", produtoId: "p3", descricao: "Tubo de cobre", quantidade: 3, unidade: "rolo", fatorConversao, valorEstimado: null }] };
+      const res = await PUT(new NextRequest("http://localhost/api/x", { method: "PUT", body: JSON.stringify(corpo) }), { params: Promise.resolve({ id: "pc3" }) });
+      const texto = await res.text();
+      expect(res.status, texto).toBe(200);
+      expect(texto).not.toMatch(/666[.,]19|44[.,]4|888[.,]2/);
+      const i = await prisma.pedidoCompraItem.findUniqueOrThrow({ where: { id: "m1" }, include: { medida: true } });
+      return [Number(i.quantidade), Number(i.valorEstimado), Number(i.medida.quantidadeCompra), Number(i.medida.valorCompra)];
+    };
+    expect(await salvar(15)).toEqual([45, 44.41, 3, 666.19]);
+    // Rolo de 20 m: o preço por metro é o mesmo, e o do rolo acompanha
+    expect(await salvar(20)).toEqual([60, 44.41, 3, 888.25]);
+    await prisma.pedidoCompraInterno.delete({ where: { id: "pc3" } });
+  });
+
   it("pedido recebido em parte: preço pago, total da compra, custos e parcelas do restante também não chegam a quem só vê a OS", () => {
     const custos = { frete: 8882.17, seguro: 0, impostos: 0, outrasDespesas: 0, desconto: 0 }, parcelas = [{ vencimento: "2026-12-30", valor: 8882.17 }];
     const tela = {

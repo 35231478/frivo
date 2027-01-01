@@ -5,27 +5,27 @@ import { AlertCircle, MessageSquareText, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { AprovacaoPublica } from "@/components/orcamento/aprovacao-publica";
-import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
+import { MSG_SEM_CONEXAO, foiRespondido, temVersaoNova } from "@/lib/publico/ja-respondido";
 import { cn } from "@/lib/utils";
 import { MOTIVO_RECUSA_MAX, MOTIVO_RECUSA_MIN, MOTIVOS_RECUSA } from "@/lib/orcamentos/ciclo";
 import { AJUSTE_MAX, AJUSTE_MIN } from "@/lib/orcamentos/ajuste";
 
 const campo = "mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
-/** Resposta do cliente no link público: aprovar (assinatura), recusar (nome + motivo) ou pedir ajuste (nome + comentário). */
-export function RespostaPublica({ token }: { token: string }) {
+/** Resposta do cliente no link público: aprovar (assinatura), recusar (nome + motivo) ou pedir ajuste (nome + comentário). `versao`: o que o cliente leu. */
+export function RespostaPublica({ token, versao }: { token: string; versao?: string }) {
   const [caminho, setCaminho] = useState<"aprovar" | "recusar" | "ajuste">("aprovar");
-  if (caminho === "recusar") return <RecusaPublica token={token} onVoltar={() => setCaminho("aprovar")} />;
-  if (caminho === "ajuste") return <PedidoAjustePublico token={token} onVoltar={() => setCaminho("aprovar")} />;
-  return <AprovacaoPublica token={token} onRecusar={() => setCaminho("recusar")} onPedirAjuste={() => setCaminho("ajuste")} />;
+  if (caminho === "recusar") return <RecusaPublica token={token} versao={versao} onVoltar={() => setCaminho("aprovar")} />;
+  if (caminho === "ajuste") return <PedidoAjustePublico token={token} versao={versao} onVoltar={() => setCaminho("aprovar")} />;
+  return <AprovacaoPublica token={token} versao={versao} onRecusar={() => setCaminho("recusar")} onPedirAjuste={() => setCaminho("ajuste")} />;
 }
 
 const DICA_AJUSTE = "Itens, quantidades, prazo ou condição de pagamento";
 const AVISO_AJUSTE = "O orçamento volta para a empresa revisar e enviar de novo. O pedido registra nome, data, hora e endereço IP.";
 
 /** PC2-13: pedir ajuste, sem recusar. O orçamento volta para a revisão do escritório, que recebe o aviso */
-export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVoltar: () => void }) {
-  const { atualizando, mostrarResultado } = useAtualizarPagina();
+export function PedidoAjustePublico({ token, versao, onVoltar }: { token: string; versao?: string; onVoltar: () => void }) {
+  const { atualizando, atualizar, mostrarResultado } = useAtualizarPagina();
   const [nome, setNome] = useState("");
   const [comentario, setComentario] = useState("");
   const [erro, setErro] = useState("");
@@ -40,11 +40,12 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
       const res = await fetch(`/api/publico/orcamentos/${token}/ajuste`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: nome.trim(), comentario: comentario.trim() }),
+        body: JSON.stringify({ nome: nome.trim(), comentario: comentario.trim(), versao }),
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
         if (foiRespondido(e)) mostrarResultado(); // a resposta de antes se perdeu: a página mostra o que vale
+        else if (temVersaoNova(e)) atualizar(); // o documento desta página passa a ser a versão nova
         setErro(e.erro ?? "Não foi possível registrar o pedido de ajuste. Confira a internet e envie de novo.");
         return;
       }
@@ -85,8 +86,8 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
   );
 }
 
-export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: () => void }) {
-  const { atualizando, mostrarResultado } = useAtualizarPagina();
+export function RecusaPublica({ token, versao, onVoltar }: { token: string; versao?: string; onVoltar: () => void }) {
+  const { atualizando, atualizar, mostrarResultado } = useAtualizarPagina();
   const [nome, setNome] = useState("");
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
@@ -101,11 +102,12 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
       const res = await fetch(`/api/publico/orcamentos/${token}/recusar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: nome.trim(), motivo: motivo.trim() }),
+        body: JSON.stringify({ nome: nome.trim(), motivo: motivo.trim(), versao }),
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
         if (foiRespondido(e)) mostrarResultado(); // a resposta de antes se perdeu: a página mostra o que vale
+        else if (temVersaoNova(e)) atualizar(); // o documento desta página passa a ser a versão nova
         setErro(e.erro ?? "Não foi possível registrar a recusa. Confira a internet e envie de novo.");
         return;
       }

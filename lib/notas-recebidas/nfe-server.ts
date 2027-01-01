@@ -10,6 +10,7 @@
  *  - A manifestação conclusiva (Confirmação, Desconhecimento, Operação não realizada) é assíncrona na SEFAZ: fica
  *    "PROCESSANDO" e a busca seguinte confere a resposta.
  */
+import { agendarPush, notificarNotaCancelada } from "@/lib/push/eventos";
 import { prisma } from "@/lib/prisma";
 import { lerNfe, mesmaRaizCnpj, ErroNfe } from "@/lib/compras/nfe";
 import type { Ambiente } from "@/lib/nfse/regras";
@@ -60,11 +61,16 @@ async function xmlCompleto(ambiente: Ambiente, chave: string): Promise<string | 
   }
 }
 
+/** Cancelada pelo emitente já com a compra daqui: quem lançou é avisado (a que não foi lançada não avisa) */
+const avisarCancelada = (empresaId: string, notaCompraId: string | null | undefined) => {
+  if (notaCompraId) agendarPush(() => notificarNotaCancelada(empresaId, notaCompraId));
+};
+
 /** Grava uma nota nova (ou confere a que já está). "ignorada" = de outro destinatário ou XML ilegível */
 async function gravarNfe(empresaId: string, cnpj: string, ambiente: Ambiente, d: NfeDestinada, c: Contagem, limite: number) {
   const existente = await prisma.notaRecebida.findFirst({
     where: { empresaId, chave: d.chave },
-    select: { id: true, situacaoFiscal: true, manifestacao: true, manifestacaoSituacao: true, manifestacaoEm: true },
+    select: { id: true, notaCompraId: true, situacaoFiscal: true, manifestacao: true, manifestacaoSituacao: true, manifestacaoEm: true },
   });
   if (existente) {
     const data: Record<string, unknown> = {};
@@ -78,6 +84,7 @@ async function gravarNfe(empresaId: string, cnpj: string, ambiente: Ambiente, d:
     if (Object.keys(data).length) {
       await prisma.notaRecebida.update({ where: { id: existente.id }, data });
       c.atualizadas++;
+      if (data.situacaoFiscal) avisarCancelada(empresaId, existente.notaCompraId);
     }
     return;
   }
@@ -103,6 +110,7 @@ async function gravarNfe(empresaId: string, cnpj: string, ambiente: Ambiente, d:
       },
     });
     c.novas++;
+    if (d.cancelada) avisarCancelada(empresaId, compra?.id);
   } catch (e) {
     // Outra busca ao mesmo tempo gravou a mesma chave
     if ((e as { code?: string })?.code === "P2002") return;

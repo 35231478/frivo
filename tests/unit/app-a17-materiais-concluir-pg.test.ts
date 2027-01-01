@@ -8,7 +8,7 @@
  *    prevalece; lançar material desmarca; depois de concluída, recusado sem segurar as outras atividades;
  *  - a BAIXA do estoque do veículo pela fila (controle LIGADO): SAIDA de origem OS no veículo, idempotente pelo
  *    client_id, saldo negativo não bloqueia; "Do cliente" não baixa (e trocar acerta pela diferença);
- *  - controle DESLIGADO (o padrão): grava o material e não mexe no estoque; o catálogo não manda saldo;
+ *  - controle DESLIGADO (o padrão): grava o material e baixa do estoque principal; o catálogo não manda saldo;
  *  - outra empresa não alcança a atividade.
  *   PG_TESTE_URL="postgresql://postgres@localhost:5433/frivo" npx vitest run tests/unit/app-a17-materiais-concluir-pg --maxWorkers=1
  */
@@ -316,7 +316,7 @@ describe.skipIf(!URL_PG)("A17: materiais no Concluir (PostgreSQL real)", () => {
       expect((await sync([concluir(a.id)]))[0]).toMatchObject({ ok: true });
     });
 
-    it("DESLIGADO (o padrão): grava o material, ligado ao equipamento, e não mexe no estoque; o catálogo não manda saldo", async () => {
+    it("DESLIGADO (o padrão): grava o material, ligado ao equipamento, e baixa do estoque principal; o catálogo não manda saldo", async () => {
       estoqueVeiculo.ligado = false;
       try {
         comoTecnico();
@@ -328,13 +328,14 @@ describe.skipIf(!URL_PG)("A17: materiais no Concluir (PostgreSQL real)", () => {
         expect(r).toMatchObject({ ok: true });
         const l = await prisma.atividadeMaterial.findFirst({ where: { clientId: "a17-off" } });
         expect(l).toMatchObject({ equipamentoId: "eqA17", doCliente: false });
-        expect(Number(l.baixado)).toBe(0);
+        expect([Number(l.baixado), l.veiculoId]).toEqual([1, null]);
+        expect(await saldo("pGas")).toBe(antes - 1);
+        expect((await movs(a.osId)).map((m: any) => m.localId)).toEqual([null]);
+        // corrigir lança a diferença; remover devolve tudo
+        await sync([material(a.id, { clientId: "a17-off", quantidade: 3 })]);
+        expect(await saldo("pGas")).toBe(antes - 3);
+        await sync([op("materialRemover", a.id, { dados: { clientId: "a17-off" } })]);
         expect(await saldo("pGas")).toBe(antes);
-        expect(await movs(a.osId)).toHaveLength(0);
-        // corrigir e remover também não mexem
-        await sync([material(a.id, { clientId: "a17-off", quantidade: 3 }), op("materialRemover", a.id, { dados: { clientId: "a17-off" } })]);
-        expect(await saldo("pGas")).toBe(antes);
-        expect(await movs(a.osId)).toHaveLength(0);
         // o catálogo: sem saldo (sem aviso de saldo no aparelho)
         const cat = (await chamar("tecnico/catalogo", "GET")).json.produtos as any[];
         expect(cat.find((p) => p.id === "pGas")).toMatchObject({ saldo: null, gtin: "7891234567895" });

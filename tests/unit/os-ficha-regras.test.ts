@@ -46,6 +46,27 @@ describe("a frase da situação", () => {
     expect(frase(base({ estagio: "AGENDADA" }))).toBe("Agendada");
   });
 
+  it("a hora marcada passou e ninguém começou: a frase diz há quanto tempo, em vermelho", () => {
+    const visita = (quando: string, extra = {}) => base({ estagio: "AGENDADA", proximaVisita: { quando, quem: "Rafael Souza", parada: true, ...extra } });
+    const antes = (min: number) => new Date(new Date(AGORA).getTime() - min * 60_000).toISOString();
+    const s = fraseDaSituacao(visita(antes(40)), AGORA);
+    expect([s.atraso, s.tom]).toEqual(["não iniciada há 40 min", "atrasado"]);
+    expect(fraseDaSituacao(visita(antes(95)), AGORA).atraso).toBe("não iniciada há 1 h 35 min");
+    expect(fraseDaSituacao(visita(antes(2 * 1440 + 5)), AGORA).atraso).toBe("não iniciada há 2 dias");
+    // ainda não passou, só o dia marcado, já começou, a caminho ou a página no servidor: sem atraso
+    for (const e of [visita(antes(-10)), visita(antes(40), { semHorario: true }), visita(antes(40), { parada: false }), { ...visita(antes(40)), aCaminho: { desde: antes(5), quem: "Rafael Souza" } }])
+      expect(fraseDaSituacao(e, AGORA).atraso).toBeNull();
+    expect(fraseDaSituacao(visita(antes(40)), null).atraso).toBeNull();
+    // o prazo da OS vencido continua dizendo o atraso do prazo; o status ajustado à mão não repete os fatos
+    const prazo = { ...situacaoPrazo("2026-12-07T00:00:00.000Z", false, AGORA), dia: "2026-12-07T00:00:00.000Z" };
+    expect(fraseDaSituacao({ ...visita(antes(40)), prazo }, AGORA).atraso).toMatch(/^atrasad/);
+    expect(fraseDaSituacao({ ...visita(antes(40)), manual: { rotulo: "Aguardando peça", por: null } }, AGORA).atraso).toBeNull();
+  });
+
+  it("marcada só para o dia: a frase não inventa a hora", () => {
+    expect(frase(base({ estagio: "AGENDADA", proximaVisita: { quando: "2026-12-10T15:00:00Z", quem: null, semHorario: true } }))).toBe("Agendada para qui, 10/12");
+  });
+
   it("em execução: ao vivo com o tempo e quem; pausada com o motivo; várias visitas dizem quantas", () => {
     const s = fraseDaSituacao(base({ estagio: "EM_ANDAMENTO", aoVivo: { desde: "2026-12-09T13:48:00Z", quem: "Rafael Souza" }, atividades: { total: 1, concluidas: 0 } }), AGORA);
     expect([s.tom, fraseEmTexto(s)]).toEqual(["vivo", "Em execução há 1h12 · Rafael Souza"]);
@@ -102,7 +123,7 @@ describe("a entrada da frase a partir da OS", () => {
         { status: "EM_ANDAMENTO", tecnico: { nome: "Lucas" }, pausas: [{ motivo: "Aguardando peça", inicio: "2026-12-09T14:20:00Z", fim: null }] },
       ],
     }, ctx());
-    expect(e.proximaVisita).toEqual({ quando: "2026-12-10T11:30:00Z", quem: "Rafael Souza" });
+    expect(e.proximaVisita).toEqual({ quando: "2026-12-10T11:30:00Z", quem: "Rafael Souza", semHorario: false, parada: true });
     expect(e.aCaminho).toEqual({ desde: "2026-12-09T11:05:00Z", quem: "Rafael Souza" });
     expect(e.pausa).toEqual({ desde: "2026-12-09T14:20:00Z", motivo: "aguardando peça" });
   });

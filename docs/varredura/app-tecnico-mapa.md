@@ -171,6 +171,7 @@ Conferido no banco ao fim do dia, OS por OS:
 | Parceiro (Paulo) na OS concluída | ok | não vê "Reabrir" |
 | "Próxima parada" depois de concluir | corrigido (31/12) | sugeria a OS-1292 (pausada desde 20/12); agora é a mesma que o Meu dia põe em destaque |
 | Corretiva: checklist antes de "Iniciar atendimento" | pendente | o checklist já pode ser respondido antes de iniciar |
+| Contar o que foi feito e Serviço já feito: medição dita na fala | ok | só entra com a grandeza ou a unidade dita junto; hora, data, quantidade, sala, telefone e dinheiro não viram medição; na dúvida, em branco (01/01/2027) |
 | Equipamento "Feito" com o botão "Continuar: checklist" | pendente (visual) | o botão continua no equipamento já feito |
 | OS de cadastro sem foto de antes | ok | o equipamento fica "Feito" com o aviso "Sem foto de antes" (o tipo não pede) |
 | Botões "Fechar" de 28 px | ok | a área de toque é de 44 px (borda invisível) |

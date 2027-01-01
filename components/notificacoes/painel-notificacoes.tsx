@@ -56,10 +56,10 @@ export function PainelNotificacoes({ pendencias, totalPendencias, naoLidasAntes 
           <button type="button" onClick={marcarTodas} className="text-xs font-medium text-acento hover:underline max-lg:min-h-11" data-marcar-todas>Marcar todas como lidas</button>
         )}
       </div>
-      <div className="flex gap-1 px-2 border-b border-surface-border shrink-0" role="tablist" aria-label="Notificações">
+      <div className="flex gap-1 px-2 max-[380px]:gap-0 max-[380px]:px-1 border-b border-surface-border shrink-0" role="tablist" aria-label="Notificações">
         {abas.map((a) => (
           <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => escolherAba(a.id)} data-aba-sino={a.id}
-            className={cn("px-2 py-2.5 max-lg:min-h-11 text-sm border-b-2 -mb-px whitespace-nowrap", aba === a.id ? "border-acento text-acento font-semibold" : "border-transparent text-ink-muted hover:text-ink")}>
+            className={cn("px-2 max-[380px]:px-1.5 py-2.5 max-lg:min-h-11 text-sm border-b-2 -mb-px whitespace-nowrap", aba === a.id ? "border-acento text-acento font-semibold" : "border-transparent text-ink-muted hover:text-ink")}>
             {a.rotulo} <span className="tabular-nums">({textoDoTotal(a.n)})</span>
           </button>
         ))}

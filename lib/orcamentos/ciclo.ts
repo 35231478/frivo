@@ -85,6 +85,13 @@ export function podeResponder(o: OrcamentoCiclo, agora: Date = new Date()): bool
   return o.status === "ENVIADO" && !diaCivilPassou(o.validadeEm ?? null, agora);
 }
 
+/**
+ * O ciclo recomeça: o orçamento voltou a Rascunho (Reabrir, editar o enviado, ajuste pedido) ou o recusado saiu de novo. O
+ * envio, as visualizações, a resposta já vista e os lembretes eram da versão anterior; a linha do tempo guarda o histórico.
+ * Sem limpar a resposta vista, a aprovação da versão nova não chega ao sino; sem zerar os lembretes, ela não é lembrada.
+ */
+export const CICLO_RECOMECA = { enviadoEm: null, visualizadoEm: null, visualizacoes: 0, respostaVistaEm: null, totalLembretes: 0, lembreteEnviadoEm: null } as const;
+
 export const MSG_ENVIO_ENCERRADO = "Orçamento já encerrado, não é possível reenviar";
 export const MSG_ENVIO_VENCIDO = "A validade deste orçamento já venceu. Volte para rascunho, ajuste a validade e envie de novo.";
 /** Já em Rascunho (reaberto, ou nunca enviado): não manda "voltar para rascunho" */
@@ -188,6 +195,8 @@ export const FILTRO_VENCENDO = "vencendo";
 export const PRAZOS_SEM_RESPOSTA = [7, 15] as const;
 export type PrazoSemResposta = (typeof PRAZOS_SEM_RESPOSTA)[number];
 export const lerSemResposta = (v: string | null | undefined): PrazoSemResposta | null => PRAZOS_SEM_RESPOSTA.find((d) => String(d) === v) ?? null;
+/** O orçamento parado do Início: o primeiro prazo da lista */
+export const DIAS_ORCAMENTO_PARADO: PrazoSemResposta = 7;
 export const hrefSemResposta = (dias: PrazoSemResposta) => `/orcamentos?semResposta=${dias}&periodo=todos`;
 export const whereSemResposta = (dias: PrazoSemResposta, agora: Date) => ({ status: "ENVIADO" as const, enviadoEm: { lt: inicioHojeBR(agora, 1 - dias) } });
 

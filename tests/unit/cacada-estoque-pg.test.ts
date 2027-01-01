@@ -58,10 +58,11 @@ describe.skipIf(!URL_PG)("Caçada do Estoque (PostgreSQL real)", () => {
     await prisma.$disconnect();
   });
 
+  const UNIDADE: Record<string, string> = { pGas: "kg", pTubo: "m" }; // a do cadastro: sem NF, a compra entra na unidade do estoque
   const compra = (produtoId: string, quantidade: number, valor: number, extra: Record<string, unknown> = {}) => ({
     movimento: "COMPRA", tipoCompra: "PRODUTO", dataCompra: hoje, dataRecebimento: hoje, fornecedorId: "fC", categoriaId: "cMat",
     parcelas: [{ vencimento: diaMais(10), valor: quantidade * valor }], gerarFinanceiro: true,
-    itens: [{ produtoId, descricao: "Item", quantidade, unidade: "un", valorEstimado: valor }], ...extra,
+    itens: [{ produtoId, descricao: "Item", quantidade, unidade: UNIDADE[produtoId] ?? "un", valorEstimado: valor }], ...extra,
   });
   const comprar = async (corpo: any) => { const r = await chamar("pedidos-compra", "POST", corpo); expect(r.status).toBe(201); return r.json.id as string; };
   const alterar = async (id: string, corpo: any) => {

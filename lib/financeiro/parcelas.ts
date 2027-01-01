@@ -17,7 +17,11 @@ export interface ParcelaPlano {
   valor: number;
   /** A forma de receber desta parcela, quando não é a da conta (entrada no PIX, o resto no boleto) */
   forma?: FormaDaParcela | null;
+  /** Só na primeira: esta linha é a entrada do orçamento, e as outras dividem o saldo (lib/orcamentos/entrada) */
+  entrada?: EntradaDoPlano | null;
 }
+/** Como a entrada foi combinada: um valor fixo ou uma porcentagem do total */
+export interface EntradaDoPlano { tipo: "VALOR" | "PERCENTUAL"; valor: number }
 /** O enum FormaPagamento do financeiro */
 export type FormaDaParcela = "BOLETO" | "PIX" | "TRANSFERENCIA" | "DINHEIRO" | "CARTAO" | "CHEQUE";
 export const FORMAS_DA_PARCELA: readonly FormaDaParcela[] = ["PIX", "BOLETO", "CARTAO", "TRANSFERENCIA", "DINHEIRO", "CHEQUE"];

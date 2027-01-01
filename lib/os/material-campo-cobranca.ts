@@ -9,7 +9,9 @@
  *  - faturar a OS com item a conferir é bloqueado.
  * Modo INCLUSO: nada muda (o material continua só no registro e no estoque).
  * Um uso nunca vira dois itens: o item guarda o uso (`materialCampoId`, único) e só nasce na 1ª gravação do uso.
+ * A peça que já é item da OS não é cobrada outra vez: o campo só cobra o que passar da quantidade que a OS já cobra.
  */
+import { arred } from "@/lib/estoque/regras";
 import { round2 } from "@/lib/orcamentos/calculo";
 import { TRAVA_FATURADO, TRAVA_NOTA, type SituacaoDoRegistro } from "@/lib/edicao-contexto";
 import type { CobrancaMateriais } from "@/lib/orcamentos/materiais";
@@ -26,6 +28,15 @@ export const MSG_USE_CONFERENCIA = "Material de campo a conferir: use Confirmar 
 /** O uso em campo entra na cobrança? Só no "Cobrado à parte", e nunca o que consome um material já cobrado na OS. */
 export function deveCobrarUsoCampo(p: { regra: CobrancaMateriais; jaCobradoNaOs: boolean; trava: string | null }): boolean {
   return p.regra === "A_PARTE" && !p.jaCobradoNaOs && !p.trava;
+}
+
+/**
+ * Quanto o campo passou a cobrar (+) ou deixou de cobrar (−) do produto que a OS já cobra: a mudança do que passa da
+ * quantidade cobrada nela. `outros` = os outros usos do mesmo produto nesta OS.
+ */
+export function mudancaDoExcedente(p: { cobradoNaOs: number; outros: number; antes: number; depois: number }): number {
+  const passa = (uso: number) => Math.max(0, p.outros + Math.max(0, uso) - p.cobradoNaOs);
+  return arred(passa(p.depois) - passa(p.antes));
 }
 
 /**

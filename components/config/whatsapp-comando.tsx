@@ -57,7 +57,7 @@ export function WhatsappComando() {
         <Dica rotulo="Pedidos da equipe" texto="A mensagem de um celular conectado vira um cartão da Frivo IA, com as permissões da pessoa. Nada é gravado sem o Confirmar, e o cliente não é avisado por aqui." />
       </h3>
       <ToggleSwitch checked={dados.ativo} onChange={(v) => void ligar(v)} disabled={salvando || (!dados.ativo && !!dados.impedimento)}
-        label="Abrir OS pelo WhatsApp da empresa" description="Só celulares conectados pela própria pessoa, em Meu perfil › Preferências."
+        label="Pedidos da equipe pelo WhatsApp da empresa" description="Só celulares conectados pela própria pessoa, em Meu perfil › Preferências."
         dica="As mensagens desses celulares não entram no Atendimento. Para falar com o atendimento, a pessoa começa a mensagem com a palavra Atendimento. As respostas do Frivo são cobradas pela Meta como mensagem de serviço." />
       {dados.impedimento && <p className="text-sm text-atencao-texto" data-comando-impedimento>{dados.impedimento}</p>}
       {(dados.ativo || dados.celulares.length > 0) && (

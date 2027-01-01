@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (01/01/2027)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530), o BJ (#2546) e o BK (#2567) também já entraram. Na fila: BL.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530), o BJ (#2546), o BK (#2567) e o BL (#2598) também já entraram. Na fila: BM.
 
 ## Situação
 
@@ -30,9 +30,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BI | 14, de #2503 a #2516 | `claude/pacote-fila-31-12-bi`, sobre a master | `fdfac4442` | #2530, já na master |
 | BJ | 24, de #2517 a #2529 e de #2531 a #2541 | `claude/pacote-bj`, sobre a master | `395baa72e` | #2546, já na master |
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
-| BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | a ponta do ramo | PR próprio |
+| BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | `9426f3563` | #2598, já na master |
+| BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** a lista do BL está fechada no #2592. O que vier depois vai para o BM.
+- **O que chegar agora:** a lista do BM está fechada. O que chegar depois do #2624 vai para o BN.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -443,9 +444,37 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Implantação: o resultado da importação fica na tela até fechar;
   - app do técnico: Falta completar, sugestão de Antes e Depois, OS reaberta com o motivo, falta de assinatura, Continuar equipamento e Próxima parada.
 
+### BM
+
+- **PRs, na ordem:** #2593 a #2597 e #2599 a #2624.
+- **Conflitos, resolvidos como está escrito em cada PR:**
+  - Implantação (#2601 com o #2591): ficam a nota em uma linha e os botões de receitas e despesas;
+  - material usado no app (#2606 com o #2604): a cobrança do #2604 e a baixa do estoque principal do #2606;
+  - página da nota (#2609 com o #2610): o fornecedor parecido e o aviso da nota cancelada;
+  - compra (#2617 com o #2602 e o #2607): o campo de conversão no lugar do aviso de unidade, que saiu por falta de uso;
+  - Início (#2620 com o #2615): os chamados urgentes e os orçamentos sem resposta.
+- **Consertado no pacote:**
+  - a empresa entrou no filtro das consultas novas, como pede a trava do projeto: material usado no app (#2604), uso do app no estoque (#2606), compras em aberto (#2607) e conversão de unidade (#2617);
+  - compra em rolo sem a conversão: o campo do #2617 dizia que entravam 2 m, e o #2602 recusa. O campo e a recusa agora pedem a conversão;
+  - duas mensagens de erro ganharam o próximo passo: cartão não encontrado (#2605) e documento não lido (#2623);
+  - o teste de permissão das compras (`rotas-comercial`) tinha um banco simulado sem a lista de itens, que o #2617 passou a ler.
+- **Cruzamentos com teste:**
+  - a peça comprada para a OS, usada no app e com a nota depois: um custo, uma cobrança e uma baixa, com o estoque do veículo ligado e desligado (#2599, #2603, #2604 e #2606);
+  - fornecedor cadastrado sem CNPJ: a nota que chega depois acha a compra já recebida (#2600 e #2603);
+  - Serviço já feito: o material vira um item, uma baixa e um custo (#2588 e #2604);
+  - orçamento recusado e enviado de novo: a página antiga não aprova (#2594 e #2595);
+  - entrada trocada com o link aberto: a página antiga não aprova, e a fatura mostra as parcelas que o cliente leu (#2595, #2597 e #2611);
+  - conversa: entrada com item escolhido depois do 5º da lista (#2611 e #2612);
+  - orçamento reaberto com validade maior, igual ou menor: o ciclo recomeça inteiro (#2594 e #2616);
+  - compra em rolo com a nota depois: o metro e a conta não dobram, e a nota cancelada mostra o que desfazer em metro (#2603, #2609 e #2617);
+  - a mesma fala no app e no Serviço já feito: medição, palavra parecida e material (#2593, #2618 e #2624).
+- **Para conferir:**
+  - a fala "gastei 45 reais" entra como material "reais" no Serviço já feito e no app. Já era assim antes do BM;
+  - "pç" e "un" contam como a mesma unidade ao receber (#2602), mas a tela da compra mostra o campo de conversão (#2617).
+
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI, do BJ, do BK e do BL já estão em produção.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI ao BM já estão em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -482,6 +511,8 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 | BJ | `2027-07-26_formacao_de_preco.sql`, já aplicado em produção |
 | BK | `2027-07-26_ia_memoria.sql`, já aplicado em produção |
 | BK | `2027-07-26_relatorio_modelos.sql`, já aplicado em produção |
+| BM | `2027-07-27_compra_item_medida.sql`, já aplicado em produção |
+| BM | `2027-07-28_whatsapp_comandos_dados.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -491,7 +522,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BL:** abre depois que o #2568 entrar na master. Com a CI verde, merge. O que chegar depois do #2592 vai para o BM.
+1. **BM:** com a CI verde, merge. O que chegar depois do #2624 vai para o BN.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

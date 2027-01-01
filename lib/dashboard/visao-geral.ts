@@ -7,7 +7,6 @@ import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { LISTA_PAGAR, LISTA_RECEBER, hrefLista, type ParamsLista } from "@/lib/financeiro/painel-links";
 import { hrefRelacaoVendas } from "@/lib/financeiro/vendas-detalhe";
 import { urlPendenciaAtividade } from "@/lib/atividades/pendencias";
-import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 
 /** As três partes de A receber e de A pagar, como no Conta Azul */
 export type ParteFinanceira = "vencidos" | "hoje" | "restante";
@@ -78,7 +77,6 @@ export function textoVariacao(atual: number, anterior: number): string | null {
  * triagem na lista de OS filtrada (lib/solicitacoes).
  */
 export const HREF_ATIVIDADES_ATRASADAS = "/atividades?atrasadas=1&sort=agendamento&dir=asc";
-export const HREF_SOLICITACOES = URL_SOLICITACOES;
 /** O que precisa de ação ainda hoje: cada endereço é o da lista que conta pela mesma regra */
 export const HREF_NAO_INICIADAS = "/atividades?passouHorario=1&sort=agendamento&dir=asc";
 export const HREF_PARADAS = urlPendenciaAtividade("impedimento");
