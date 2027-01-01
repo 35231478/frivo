@@ -12,5 +12,11 @@ export function ondeFotosGerais(osId: string, excetoAtividadeId?: string): Prism
   };
 }
 
+/** As de cada atividade da OS, numa leitura só: atividadeId → quantas */
+export async function fotosGeraisPorAtividade(osId: string): Promise<Map<string, number>> {
+  const grupos = await prisma.osAnexo.groupBy({ by: ["atividadeId"], where: ondeFotosGerais(osId), _count: { _all: true } });
+  return new Map(grupos.map((g) => [g.atividadeId!, g._count._all]));
+}
+
 /** Quantas fotos gerais a OS tem (`excetoAtividadeId`: sem as desta atividade, que o app já conta pela tela) */
 export const contarFotosGerais = (osId: string, excetoAtividadeId?: string) => prisma.osAnexo.count({ where: ondeFotosGerais(osId, excetoAtividadeId) });
