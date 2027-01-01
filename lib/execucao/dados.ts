@@ -14,14 +14,14 @@ import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
 import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
 import { itensDoLado } from "@/lib/checklist/lado-unidade";
 import { ladosDosEquipamentos } from "@/lib/checklist/lado-unidade-server";
-import { modelosDaAtividade } from "@/lib/checklist/modelos-server";
-import { itensDoChecklist, itensNaConclusao, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
+import { modelosDasAtividades } from "@/lib/checklist/modelos-server";
+import { itensDosChecklists, itensNaConclusao, respostasComAudio, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { prisma } from "@/lib/prisma";
 import { lerPorPartes } from "@/lib/ler-por-partes";
-import { comFormularios, respostasEquipamentoDaAtividade } from "@/lib/formularios/modelo-novo";
-import { vinculosDaAtividade } from "@/lib/formularios/da-atividade-server";
-import { formulariosDaAtividade, type FormularioDaAtividadeCarregado } from "@/lib/formularios/tipo-os-server";
-import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
+import { comFormularios, modeloNovoAtivo, respostasEquipamentoDasAtividades } from "@/lib/formularios/modelo-novo";
+import { vinculosDasAtividades } from "@/lib/formularios/da-atividade-server";
+import { formulariosDasAtividades, type FormularioDaAtividadeCarregado } from "@/lib/formularios/tipo-os-server";
+import { fotosGeraisPorAtividade } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import { tipoConformeModelo } from "@/lib/relatorio-os/modelo-empresa";
 import { modeloDoRelatorio } from "@/lib/relatorio-os/modelo-server";
@@ -197,11 +197,12 @@ export async function dispensaDaAtividade(
   empresaId: string, osId: string,
   a: { tipoOs: { nome: string; exigeEquipamento: boolean } | null },
   os: { origem: string; semEquipamentoMotivo: string | null },
+  temVinculado: () => Promise<boolean> = () => temEquipamentoVinculado(empresaId, osId),
 ): Promise<DispensaEquipamento | null> {
   if (!(await temModulo(empresaId, "equipamentos"))) return { motivo: "MODULO", texto: textoDispensa("MODULO") };
   if (!a.tipoOs) return { motivo: "SEM_TIPO", texto: textoDispensa("SEM_TIPO") };
   if (a.tipoOs?.exigeEquipamento === false) return { motivo: "TIPO", texto: textoDispensa("TIPO", a.tipoOs.nome) };
-  if (os.origem === "RECORRENTE" && !(await temEquipamentoVinculado(empresaId, osId)))
+  if (os.origem === "RECORRENTE" && !(await temVinculado()))
     return { motivo: "RECORRENTE", texto: textoDispensa("RECORRENTE") };
   if (os.semEquipamentoMotivo) return { motivo: "JUSTIFICADA", texto: textoDispensa("JUSTIFICADA", os.semEquipamentoMotivo) };
   return null;
@@ -214,156 +215,196 @@ async function temEquipamentoVinculado(empresaId: string, osId: string) {
 
 const numero = (v: { toNumber(): number } | number | null | undefined) => (v === null || v === undefined ? null : typeof v === "number" ? v : v.toNumber());
 
+/** As linhas de cada atividade, sem a coluna que só serve para separar */
+function porAtividade<T extends { atividadeId: string | null }>(linhas: readonly T[]): (atividadeId: string) => Omit<T, "atividadeId">[] {
+  const m = new Map<string | null, Omit<T, "atividadeId">[]>();
+  for (const { atividadeId, ...resto } of linhas) {
+    const l = m.get(atividadeId);
+    if (l) l.push(resto); else m.set(atividadeId, [resto]);
+  }
+  return (id) => m.get(id) ?? [];
+}
+
+/** A execução de uma visita: o lote de uma só */
 export async function carregarExecucao(empresaId: string, osId: string, atividadeId: string): Promise<Execucao | null> {
-  // A atividade e os equipamentos dela saem juntos (cada um só depende do endereço)
-  const [atividade, vinculos] = await Promise.all([
+  return (await carregarExecucoes(empresaId, osId, [atividadeId])).get(atividadeId) ?? null;
+}
+
+/**
+ * A execução de várias visitas da MESMA OS, com as mesmas consultas de uma só: antes, a OS com 20 visitas repetia cada
+ * leitura 20 vezes. O que é da empresa ou da OS (o modelo novo, o módulo, o modelo do relatório) é lido uma vez.
+ * Visita que não é desta OS ou desta empresa não aparece no resultado. A ordem é a de `atividadeIds`.
+ */
+export async function carregarExecucoes(empresaId: string, osId: string, atividadeIds: readonly string[]): Promise<Map<string, Execucao>> {
+  const pedidos = [...new Set(atividadeIds)];
+  if (!pedidos.length) return new Map();
+  // As atividades, os equipamentos delas e o que é da empresa saem juntos (cada um só depende do endereço)
+  const [lidas, todosVinculos, novo] = await Promise.all([
     lerPorPartes({
-      where: { id: atividadeId, ordemServicoId: osId, empresaId },
+      where: { id: { in: pedidos }, ordemServicoId: osId, empresaId },
+      orderBy: { id: "asc" },
       select: {
         id: true, titulo: true, status: true, tipoOsId: true,
         tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true, avisarNaoAtendidos: true, ...SELECT_FOTOS_MINIMAS } },
         empresaId: true, iniciadaEm: true, dataAgendada: true, criadoEm: true, concluidaEm: true, resumo: true,
         ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
       },
-    } satisfies Prisma.AtividadeOsFindFirstArgs, (a) => prisma.atividadeOs.findFirst(a), 1),
+    } satisfies Prisma.AtividadeOsFindManyArgs, (a) => prisma.atividadeOs.findMany(a), 1),
     prisma.atividadeEquipamento.findMany({
-      where: { atividadeId },
+      where: { atividadeId: { in: pedidos } },
       orderBy: [{ criadoEm: "asc" }, { id: "asc" }], // vínculos criados juntos: ordem estável (não muda depois de gravar)
-      select: { id: true, feito: true, observacao: true, situacao: true, necessidade: true, limpezaIniciadaEm: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
+      select: { atividadeId: true, id: true, feito: true, observacao: true, situacao: true, necessidade: true, limpezaIniciadaEm: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
     }),
+    modeloNovoAtivo(empresaId),
   ]);
-  if (!atividade) return null;
-  const sel = atividade.ordemServico;
-  const os = sel && { id: sel.id, numero: sel.numero, status: sel.status, clienteId: sel.clienteId, unidadeId: sel.unidadeId };
-  const [dispensaEquipamento, modeloRel] = await Promise.all([
-    dispensaDaAtividade(empresaId, osId, atividade, { origem: sel?.origem ?? "MANUAL", semEquipamentoMotivo: sel?.semEquipamentoMotivo ?? null }),
+  const achadas = new Map(lidas.map((a) => [a.id, a]));
+  const atividades = pedidos.flatMap((id) => achadas.get(id) ?? []);
+  if (!atividades.length) return new Map();
+  const ids = atividades.map((a) => a.id), daOs = { atividadeId: { in: ids } };
+  const vinculosDa = porAtividade(todosVinculos);
+  // O "tem equipamento vinculado" é da OS: a primeira visita que precisar pergunta, as outras usam a resposta
+  let vinculado: Promise<boolean> | undefined;
+  const temVinculado = () => (vinculado ??= temEquipamentoVinculado(empresaId, osId));
+  const tiposDa = new Map(atividades.map((a) => [a.id, [...new Set(vinculosDa(a.id).map((v) => v.equipamento.tipoEquipamentoId).filter((x): x is string => !!x))]]));
+  const [dispensas, modeloRel, modelos] = await Promise.all([
+    Promise.all(atividades.map((a) => dispensaDaAtividade(empresaId, osId, a, { origem: a.ordemServico?.origem ?? "MANUAL", semEquipamentoMotivo: a.ordemServico?.semEquipamentoMotivo ?? null }, temVinculado))),
     modeloDoRelatorio(osId, empresaId),
+    // D10: o modelo de checklist de cada tipo em cada atividade (o do tipo da OS, senão o geral; congelado se já começou)
+    modelosDasAtividades(empresaId, atividades.map((a) => ({ atividade: a, tipoIds: tiposDa.get(a.id)! }))),
   ]);
-  // O modelo de relatório do cliente pode pedir mais do que o tipo de OS (materiais e fotos)
-  if (atividade.tipoOs) atividade.tipoOs = tipoConformeModelo(atividade.tipoOs, modeloRel);
 
-  const tipoIds = [...new Set(vinculos.map((v) => v.equipamento.tipoEquipamentoId).filter((x): x is string => !!x))];
-  // D10: o modelo de checklist de cada tipo nesta atividade (o do tipo da OS, senão o geral; congelado se já começou)
-  const modelos = await modelosDaAtividade(atividade, tipoIds);
-
-  const perfil = perfilDoTipoOs(atividade.tipoOs);
-
-  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras, lados, comAudioSituacao, formsAtividade] = await Promise.all([
+  const [itens, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGerais, lados, comAudioSituacao, formsDasAtividades] = await Promise.all([
     // Formulários, modelo único: itens e respostas do modelo novo quando a cópia foi feita; senão, das tabelas de hoje
-    tipoIds.length ? itensDoChecklist(empresaId, modelos) : Promise.resolve([]),
-    respostasDoChecklist(empresaId, { atividadeId }),
+    itensDosChecklists(empresaId, atividades.map((a) => modelos.get(a.id)!), undefined, novo),
+    respostasDoChecklist(empresaId, { atividadeId: ids }, undefined, novo),
     // Só QUAIS têm áudio (o áudio em si é servido à parte)
-    respostasComAudio(empresaId, [atividadeId]),
-    prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true, problema: true } }),
-    formulariosDosTipos(empresaId, atividadeId, atividade.tipoOsId, tipoIds),
-    respostasEquipamentoDaAtividade(empresaId, atividadeId),
+    respostasComAudio(empresaId, ids, undefined, novo),
+    prisma.fotoAtendimento.findMany({ where: daOs, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { atividadeId: true, id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true, problema: true } }),
+    formulariosDosTipos(empresaId, atividades.map((a) => ({ id: a.id, tipoOsId: a.tipoOsId, tipoIds: tiposDa.get(a.id)! })), novo),
+    respostasEquipamentoDasAtividades(empresaId, ids, undefined, novo),
     prisma.servicoAdicional.findMany({
-      where: { atividadeId, empresaId },
-      orderBy: { criadoEm: "asc" },
+      where: { ...daOs, empresaId },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
       select: {
-        id: true, clientId: true, descricao: true, equipamentoId: true, statusCobranca: true, criadoEm: true, criadoPorId: true,
-        criadoPor: { select: { nome: true } }, fotos: { orderBy: { criadoEm: "asc" }, select: { id: true, clientId: true, criadoPorId: true } },
+        atividadeId: true, id: true, clientId: true, descricao: true, equipamentoId: true, statusCobranca: true, criadoEm: true, criadoPorId: true,
+        criadoPor: { select: { nome: true } }, fotos: { orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true, clientId: true, criadoPorId: true } },
       },
     }),
     prisma.osAnexo.findMany({
-      where: { atividadeId, ordemServicoId: osId, tipo: { startsWith: "image/" } },
-      orderBy: { criadoEm: "asc" },
-      select: { id: true, clientId: true, equipamentoId: true, legenda: true, origem: true, tiradaEm: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
+      where: { ...daOs, ordemServicoId: osId, tipo: { startsWith: "image/" } },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+      select: { atividadeId: true, id: true, clientId: true, equipamentoId: true, legenda: true, origem: true, tiradaEm: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
     }),
-    contarFotosGerais(osId, atividadeId),
+    fotosGeraisPorAtividade(osId),
     // VRF e multi-split: a interna não responde o compressor, a externa não responde o filtro (lib/checklist/lado-unidade)
-    ladosDosEquipamentos(empresaId, vinculos.map((v) => v.equipamento.id)),
-    prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } }),
-    formulariosDaAtividade(empresaId, atividade),
+    ladosDosEquipamentos(empresaId, todosVinculos.map((v) => v.equipamento.id)),
+    prisma.atividadeEquipamento.findMany({ where: { ...daOs, situacaoAudioUrl: { not: null } }, select: { id: true } }),
+    formulariosDasAtividades(empresaId, atividades),
   ]);
   const audios = new Set(comAudio);
   const audiosSituacao = new Set(comAudioSituacao.map((v) => v.id));
-  // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
-  // esses itens também não vão para o relatório (ele lê as respostas). O que já foi respondido fica, como histórico.
-  // atividade concluída: os itens como estavam ao concluir (editar o checklist depois não muda a OS)
-  const concluidaEm = atividade.status === "CONCLUIDA" && atividade.concluidaEm ? new Date(atividade.concluidaEm) : null;
-  const itensAtivos = itensDoPerfil(itensNaConclusao(itensDosModelos, respostas, concluidaEm), perfil);
+  const totalGerais = [...fotosGerais.values()].reduce((n, x) => n + x, 0);
+  const respostasDa = new Map<string, typeof respostas>(atividades.map((a) => [a.id, []]));
+  for (const r of respostas) respostasDa.get(r.atividadeId)?.push(r);
+  const fotosDa = porAtividade(fotos), respFormDa = porAtividade(respForm), adicionaisDa = porAtividade(adicionais), fotosServicoDa = porAtividade(fotosServico);
 
-  const formsRespondidos = new Set(respForm.map((r) => r.formularioId));
-  const formPorTipo = new Map(mappings
-    // Formulário inativo: some de quem ainda não respondeu; quem já respondeu continua vendo, sem exigir
-    .filter((m) => m.formularioTemplate.ativo || formsRespondidos.has(m.formularioTemplate.id))
-    .map((m) => [m.tipoEquipamentoId, m]));
+  const montar = (lida: (typeof atividades)[number], n: number): Execucao => {
+    const atividadeId = lida.id, sel = lida.ordemServico;
+    // O modelo de relatório do cliente pode pedir mais do que o tipo de OS (materiais e fotos)
+    const atividade = lida.tipoOs ? { ...lida, tipoOs: tipoConformeModelo(lida.tipoOs, modeloRel) } : lida;
+    const os = sel && { id: sel.id, numero: sel.numero, status: sel.status, clienteId: sel.clienteId, unidadeId: sel.unidadeId };
+    const perfil = perfilDoTipoOs(atividade.tipoOs);
+    const vinculos = vinculosDa(atividadeId), respostas = respostasDa.get(atividadeId)!, fotos = fotosDa(atividadeId), respForm = respFormDa(atividadeId);
+    const dispensaEquipamento = dispensas[n], formsAtividade = formsDasAtividades.get(atividadeId)!;
+    // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
+    // esses itens também não vão para o relatório (ele lê as respostas). O que já foi respondido fica, como histórico.
+    // atividade concluída: os itens como estavam ao concluir (editar o checklist depois não muda a OS)
+    const concluidaEm = atividade.status === "CONCLUIDA" && atividade.concluidaEm ? new Date(atividade.concluidaEm) : null;
+    const itensAtivos = itensDoPerfil(itensNaConclusao(itens[n], respostas, concluidaEm), perfil);
 
-  const paraConclusao: EquipamentoParaPendencia[] = [];
-  const comLocal = variosLocais(vinculos.map((v) => v.equipamento.unidade?.nome));
-  const equipamentos: EquipamentoExecucao[] = vinculos.map((v) => {
-    const e = v.equipamento;
-    const minhas = respostas.filter((r) => r.equipamentoId === e.id);
-    const lado = lados.get(e.id) ?? null;
-    const ativosDoTipo = itensDoLado(itensAtivos.filter((i) => i.tipoEquipamentoId === e.tipoEquipamentoId), lado, (id) => minhas.some((r) => r.itemId === id));
-    const ids = new Set(ativosDoTipo.map((i) => i.id));
-    // Itens respondidos que não estão mais no checklist do tipo (removidos, ou o tipo mudou): ficam à mostra, sem exigir
-    const antigos = minhas.filter((r) => !ids.has(r.itemId)).map((r) => ({
-      id: r.itemId, texto: r.textoItem, pedirFoto: r.item.pedirFoto, pedirObservacao: r.item.pedirObservacao, ativo: false, ordem: 10_000 + r.item.ordem,
-      tipoResposta: tipoDoItem(r.item), unidade: r.item.unidade, grandeza: r.item.grandeza, valorMin: numero(r.item.valorMin), valorMax: numero(r.item.valorMax),
-    }));
-    // T2 (12): o texto longo sai como o seu tipo de resposta (no banco, o formato ao lado do enum)
-    const itens = [...ativosDoTipo.map(({ tipoEquipamentoId: _t, valorMin, valorMax, formatoResposta, ...i }) => ({ ...i, tipoResposta: tipoDoItem({ tipoResposta: i.tipoResposta, formatoResposta }), valorMin: numero(valorMin), valorMax: numero(valorMax) })), ...antigos]
-      .map((i) => itemNaFaixaDoEquipamento(i, e));
-    const resp: Record<string, RespostaTela> = Object.fromEntries(minhas.map((r) => [r.itemId, {
-      status: (r.status as StatusItem | null) ?? null, observacao: r.observacao, valor: numero(r.valor), unidade: r.unidade,
-      audio: audios.has(r.id), audioId: audios.has(r.id) ? r.id : null,
-    }]));
-    // Item 9 (A33): a foto do problema da situação vai marcada (só quando é: o retrato não cresce à toa)
-    const minhasFotos = fotos.filter((f) => f.equipamentoId === e.id).map(({ equipamentoId: _e, problema, ...f }) => ({ ...f, ...(problema && { problema: true }) }));
+    const formsRespondidos = new Set(respForm.map((r) => r.formularioId));
+    const formPorTipo = new Map(mappings.get(atividadeId)!
+      // Formulário inativo: some de quem ainda não respondeu; quem já respondeu continua vendo, sem exigir
+      .filter((m) => m.formularioTemplate.ativo || formsRespondidos.has(m.formularioTemplate.id))
+      .map((m) => [m.tipoEquipamentoId, m]));
 
-    const m = e.tipoEquipamentoId ? formPorTipo.get(e.tipoEquipamentoId) : undefined;
-    const formulario = m ? {
-      id: m.formularioTemplate.id,
-      nome: m.formularioTemplate.nome,
-      obrigatorioConcluir: m.obrigatorioConcluir && m.formularioTemplate.ativo,
-      campos: m.formularioTemplate.campos.map(({ condicoes, ...c }) => ({ ...c, ...(c.ativo ? {} : { obrigatorio: false }), condicao: condicaoDoCampo({ condicoes }) })),
-      respostas: Object.fromEntries(respForm.filter((r) => r.equipamentoId === e.id && r.formularioId === m.formularioTemplate.id)
-        .map((r) => [r.campoId, { resposta: r.resposta, arquivoUrl: r.arquivoUrl }])),
+    const paraConclusao: EquipamentoParaPendencia[] = [];
+    const comLocal = variosLocais(vinculos.map((v) => v.equipamento.unidade?.nome));
+    const equipamentos: EquipamentoExecucao[] = vinculos.map((v) => {
+      const e = v.equipamento;
+      const minhas = respostas.filter((r) => r.equipamentoId === e.id);
+      const lado = lados.get(e.id) ?? null;
+      const ativosDoTipo = itensDoLado(itensAtivos.filter((i) => i.tipoEquipamentoId === e.tipoEquipamentoId), lado, (id) => minhas.some((r) => r.itemId === id));
+      const ids = new Set(ativosDoTipo.map((i) => i.id));
+      // Itens respondidos que não estão mais no checklist do tipo (removidos, ou o tipo mudou): ficam à mostra, sem exigir
+      const antigos = minhas.filter((r) => !ids.has(r.itemId)).map((r) => ({
+        id: r.itemId, texto: r.textoItem, pedirFoto: r.item.pedirFoto, pedirObservacao: r.item.pedirObservacao, ativo: false, ordem: 10_000 + r.item.ordem,
+        tipoResposta: tipoDoItem(r.item), unidade: r.item.unidade, grandeza: r.item.grandeza, valorMin: numero(r.item.valorMin), valorMax: numero(r.item.valorMax),
+      }));
+      // T2 (12): o texto longo sai como o seu tipo de resposta (no banco, o formato ao lado do enum)
+      const itens = [...ativosDoTipo.map(({ tipoEquipamentoId: _t, valorMin, valorMax, formatoResposta, ...i }) => ({ ...i, tipoResposta: tipoDoItem({ tipoResposta: i.tipoResposta, formatoResposta }), valorMin: numero(valorMin), valorMax: numero(valorMax) })), ...antigos]
+        .map((i) => itemNaFaixaDoEquipamento(i, e));
+      const resp: Record<string, RespostaTela> = Object.fromEntries(minhas.map((r) => [r.itemId, {
+        status: (r.status as StatusItem | null) ?? null, observacao: r.observacao, valor: numero(r.valor), unidade: r.unidade,
+        audio: audios.has(r.id), audioId: audios.has(r.id) ? r.id : null,
+      }]));
+      // Item 9 (A33): a foto do problema da situação vai marcada (só quando é: o retrato não cresce à toa)
+      const minhasFotos = fotos.filter((f) => f.equipamentoId === e.id).map(({ equipamentoId: _e, problema, ...f }) => ({ ...f, ...(problema && { problema: true }) }));
+
+      const m = e.tipoEquipamentoId ? formPorTipo.get(e.tipoEquipamentoId) : undefined;
+      const formulario = m ? {
+        id: m.formularioTemplate.id,
+        nome: m.formularioTemplate.nome,
+        obrigatorioConcluir: m.obrigatorioConcluir && m.formularioTemplate.ativo,
+        campos: m.formularioTemplate.campos.map(({ condicoes, ...c }) => ({ ...c, ...(c.ativo ? {} : { obrigatorio: false }), condicao: condicaoDoCampo({ condicoes }) })),
+        respostas: Object.fromEntries(respForm.filter((r) => r.equipamentoId === e.id && r.formularioId === m.formularioTemplate.id)
+          .map((r) => [r.campoId, { resposta: r.resposta, arquivoUrl: r.arquivoUrl }])),
+      } : null;
+
+      const equipamento = { ...apresentarEquipamento(e), ...(lado && { lado }) };
+      const entrada = paraPendencia({ feito: v.feito, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario }, comLocal);
+      paraConclusao.push(entrada);
+      const faltas = faltasEquipamento(entrada);
+      // A situação e o que precisa (o relatório lê daqui): só quando informados (o retrato não cresce à toa)
+      const situacao = situacaoValida(v.situacao), necessidade = (v.necessidade ?? "").trim() || null;
+      return {
+        vinculoId: v.id, feito: v.feito, observacao: observacaoDestaVisita(v, atividade), equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas),
+        ...(situacao && { situacao }), ...(necessidade && { necessidade }),
+        // Item 9 (A33): só QUAIS têm o áudio do "O que está acontecendo" (o áudio em si é servido à parte)
+        ...(audiosSituacao.has(v.id) && { situacaoAudio: true }),
+        ...(v.limpezaIniciadaEm && { limpezaIniciadaEm: v.limpezaIniciadaEm }),
+      };
+    });
+    const conclusao = verificarConclusao(paraConclusao, dispensaEquipamento, formsAtividade);
+    const tipoOs = atividade.tipoOs ? {
+      id: atividade.tipoOs.id, nome: atividade.tipoOs.nome, cor: atividade.tipoOs.cor, ...perfil,
+      ...(atividade.tipoOs.modeloRelatorio && { modeloRelatorio: atividade.tipoOs.modeloRelatorio }),
+      // A17: o passo Materiais do Concluir (o app trava com a mesma regra do servidor; ausente = Opcional)
+      ...(atividade.tipoOs.materiaisAoConcluir && { materiaisAoConcluir: atividade.tipoOs.materiaisAoConcluir }),
+      // Item 16 (2ª rodada): as fotos mínimas por equipamento (o app conta e avisa sem sinal; a fila confere de novo)
+      fotosMinimas: fotosMinimasDoTipo(atividade.tipoOs),
+      // Menos toques (22/12): a pergunta "Concluir com menos equipamentos?" (a escolha do tipo, ou o padrão do cadastro)
+      avisarNaoAtendidos: avisaNaoAtendidosDoTipo(atividade.tipoOs),
     } : null;
 
-    const equipamento = { ...apresentarEquipamento(e), ...(lado && { lado }) };
-    const entrada = paraPendencia({ feito: v.feito, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario }, comLocal);
-    paraConclusao.push(entrada);
-    const faltas = faltasEquipamento(entrada);
-    // A situação e o que precisa (o relatório lê daqui): só quando informados (o retrato não cresce à toa)
-    const situacao = situacaoValida(v.situacao), necessidade = (v.necessidade ?? "").trim() || null;
     return {
-      vinculoId: v.id, feito: v.feito, observacao: observacaoDestaVisita(v, atividade), equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas),
-      ...(situacao && { situacao }), ...(necessidade && { necessidade }),
-      // Item 9 (A33): só QUAIS têm o áudio do "O que está acontecendo" (o áudio em si é servido à parte)
-      ...(audiosSituacao.has(v.id) && { situacaoAudio: true }),
-      ...(v.limpezaIniciadaEm && { limpezaIniciadaEm: v.limpezaIniciadaEm }),
+      atividade: {
+        id: atividade.id, titulo: atividade.titulo, status: atividade.status, tipoOs,
+        ...(atividade.status === "CONCLUIDA" ? { concluidaEm: atividade.concluidaEm, resumo: atividade.resumo } : atividade.resumo?.trim() ? { resumoAnterior: atividade.resumo } : {}),
+      },
+      os,
+      bloqueada: STATUS_BLOQUEADOS.includes(atividade.status),
+      equipamentos,
+      adicionais: adicionaisDa(atividadeId).map(({ criadoPor, ...a }) => ({ ...a, criadoPor: criadoPor?.nome ?? null })),
+      fotosServico: fotosServicoDa(atividadeId).map(({ criadoPor, ...f }) => ({ ...f, criadoPor: criadoPor?.nome ?? null })),
+      // As desta visita o app já conta pela tela
+      fotosGeraisOutras: totalGerais - (fotosGerais.get(atividadeId) ?? 0),
+      conclusao,
+      dispensaEquipamento,
+      ...(formsAtividade.length > 0 && { formulariosAtividade: formsAtividade }),
     };
-  });
-  const conclusao = verificarConclusao(paraConclusao, dispensaEquipamento, formsAtividade);
-  const tipoOs = atividade.tipoOs ? {
-    id: atividade.tipoOs.id, nome: atividade.tipoOs.nome, cor: atividade.tipoOs.cor, ...perfil,
-    ...(atividade.tipoOs.modeloRelatorio && { modeloRelatorio: atividade.tipoOs.modeloRelatorio }),
-    // A17: o passo Materiais do Concluir (o app trava com a mesma regra do servidor; ausente = Opcional)
-    ...(atividade.tipoOs.materiaisAoConcluir && { materiaisAoConcluir: atividade.tipoOs.materiaisAoConcluir }),
-    // Item 16 (2ª rodada): as fotos mínimas por equipamento (o app conta e avisa sem sinal; a fila confere de novo)
-    fotosMinimas: fotosMinimasDoTipo(atividade.tipoOs),
-    // Menos toques (22/12): a pergunta "Concluir com menos equipamentos?" (a escolha do tipo, ou o padrão do cadastro)
-    avisarNaoAtendidos: avisaNaoAtendidosDoTipo(atividade.tipoOs),
-  } : null;
-
-  return {
-    atividade: {
-      id: atividade.id, titulo: atividade.titulo, status: atividade.status, tipoOs,
-      ...(atividade.status === "CONCLUIDA" ? { concluidaEm: atividade.concluidaEm, resumo: atividade.resumo } : atividade.resumo?.trim() ? { resumoAnterior: atividade.resumo } : {}),
-    },
-    os,
-    bloqueada: STATUS_BLOQUEADOS.includes(atividade.status),
-    equipamentos,
-    adicionais: adicionais.map(({ criadoPor, ...a }) => ({ ...a, criadoPor: criadoPor?.nome ?? null })),
-    fotosServico: fotosServico.map(({ criadoPor, ...f }) => ({ ...f, criadoPor: criadoPor?.nome ?? null })),
-    fotosGeraisOutras,
-    conclusao,
-    dispensaEquipamento,
-    ...(formsAtividade.length > 0 && { formulariosAtividade: formsAtividade }),
   };
+  return new Map(atividades.map((a, n) => [a.id, montar(a, n)]));
 }
 
 /**
@@ -377,7 +418,7 @@ export async function verificarConclusaoOs(empresaId: string, osId: string): Pro
     where: { ordemServicoId: osId, empresaId, status: { not: "CANCELADA" } },
     orderBy: { criadoEm: "asc" }, select: { id: true, titulo: true },
   });
-  const execs = (await Promise.all(atividades.map((a) => carregarExecucao(empresaId, osId, a.id)))).filter((x): x is Execucao => !!x);
+  const execs = [...(await carregarExecucoes(empresaId, osId, atividades.map((a) => a.id))).values()];
   const atendidos = execs.reduce((n, x) => n + x.conclusao.atendidos, 0);
   if (!atendidos) {
     const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { origem: true, semEquipamentoMotivo: true } });
@@ -419,16 +460,24 @@ export async function portaoConsumoMaterial(empresaId: string, osId: string): Pr
  * novo (formulario_vinculos) quando a cópia já foi feita para a empresa; senão, de form_type_mappings, como antes.
  * O formulário escolhido para a atividade (OS da obra) vale no lugar do vínculo.
  */
-async function formulariosDosTipos(empresaId: string, atividadeId: string, tipoOsId: string | null, tipoIds: string[]) {
-  return comFormularios(await vinculosDaAtividade(empresaId, atividadeId, tipoOsId, tipoIds), (ids) =>
-    prisma.formularioTemplate.findMany({ where: { empresaId, id: { in: ids } }, select: selecaoForm(atividadeId) }));
+async function formulariosDosTipos(empresaId: string, atividades: { id: string; tipoOsId: string | null; tipoIds: string[] }[], novo: boolean) {
+  const vinculos = await vinculosDasAtividades(empresaId, atividades, undefined, novo), ids = atividades.map((a) => a.id);
+  const formularioIds = [...new Set([...vinculos.values()].flat().map((v) => v.formularioId))];
+  const formularios = formularioIds.length ? await prisma.formularioTemplate.findMany({ where: { empresaId, id: { in: formularioIds } }, select: selecaoForm(ids) }) : [];
+  // O campo removido só aparece na visita que já o respondeu: com uma visita, a seleção acima já basta
+  const removidos = ids.length > 1 ? formularios.flatMap((f) => f.campos.filter((c) => !c.ativo).map((c) => c.id)) : [];
+  const respondidos = new Set((removidos.length ? await prisma.respostaFormularioEquipamento.findMany({
+    where: { atividadeId: { in: ids }, campoId: { in: removidos } }, distinct: ["atividadeId", "campoId"], select: { atividadeId: true, campoId: true },
+  }) : []).map((r) => `${r.atividadeId}:${r.campoId}`));
+  const daVisita = (id: string) => formularios.map((f) => ({ ...f, campos: f.campos.filter((c) => c.ativo || !removidos.length || respondidos.has(`${id}:${c.id}`)) }));
+  return new Map(await Promise.all(atividades.map(async (a) => [a.id, await comFormularios(vinculos.get(a.id)!, async () => daVisita(a.id))] as const)));
 }
 
-/** A mesma seleção de antes (campos ativos + os removidos que já têm resposta nesta atividade) */
-const selecaoForm = (atividadeId: string) => ({
+/** A mesma seleção de antes (campos ativos + os removidos que já têm resposta em alguma destas atividades) */
+const selecaoForm = (atividadeIds: string[]) => ({
   id: true, nome: true, ativo: true,
   campos: {
-    where: { OR: [{ ativo: true }, { respostasEquipamento: { some: { atividadeId } } }] },
+    where: { OR: [{ ativo: true }, { respostasEquipamento: { some: { atividadeId: { in: atividadeIds } } } }] },
     orderBy: { ordem: "asc" },
     select: { id: true, label: true, descricao: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true, condicoes: SELECT_CONDICOES },
   },
