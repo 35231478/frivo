@@ -65,8 +65,14 @@ export interface CartaoTela {
   prazo?: string | null;
   /** Quando começou (ISO), para o aviso de atividade esquecida em andamento. Ausente em listas antigas */
   iniciadaEm?: string | null;
+  /** Registrada depois de feita e ainda sem concluir: não ocupa o técnico e fica no Meu dia como "Falta completar". Ausente nas demais */
+  faltaCompletar?: boolean;
   /** OS reaberta: quando foi retomada (a base do aviso de esquecida). Ausente nas demais */
   retomadaEm?: string;
+  /** OS reaberta: o que o escritório escreveu ao reabrir */
+  motivoReabertura?: string;
+  /** As pausas já terminadas (o tempo de serviço, no Concluir). Ausente = nenhuma, ou lista antiga */
+  pausasFeitas?: { inicio: string; fim: string }[];
   /** Dado de escritório (vai para "Detalhes"): quem abriu a OS e como ela chegou. Ausentes em listas antigas */
   criadoPor?: string | null;
   origem?: string;

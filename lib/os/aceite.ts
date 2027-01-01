@@ -232,6 +232,11 @@ export function aceiteNoApp(d: { atividadeConcluida: boolean; retrato: AceiteRet
   return d.retrato.osConcluida || d.retrato.ultimaDaOs ? "OFERECE" : "NAO_OFERECE";
 }
 
+/** O relatório do cliente mostra a assinatura, e a OS concluída está sem ela e sem o motivo */
+export const faltaAssinatura = (d: { atividadeConcluida: boolean; retrato: AceiteRetrato | null | undefined; aceiteLocal?: { nome: string } | null; recusaLocal?: unknown }): boolean =>
+  !!d.retrato?.noRelatorio && aceiteNoApp(d) === "OFERECE" && !d.recusaLocal && !d.retrato.recusa;
+export const MSG_FALTA_ASSINATURA = "Falta a assinatura do cliente";
+
 /** N11: o toque em "Refazer assinatura" chegou tarde — a primeira já subiu (o servidor mantém a primeira) */
 export const MSG_ASSINATURA_JA_SUBIU = "A assinatura já foi enviada e não pode ser refeita. Para corrigir, fale com o escritório.";
 

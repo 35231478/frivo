@@ -8,10 +8,12 @@ import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { ImportarLancamentos } from "@/components/importacao/importar-lancamentos";
 import { ImportacoesLotes } from "@/components/implantacao/importacoes-lotes";
 import { ImportarEtiquetasEquipamentos, ImportarFotosEquipamentos } from "@/components/implantacao/importar-fotos-equipamentos";
 import { ENTIDADE_ETIQUETAS } from "@/lib/importacao/etiquetas-equipamentos-regras";
 import { ENTIDADE_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
+import { LOTE_LANCAMENTOS } from "@/lib/importacao/lotes-regras";
 import { hrefSecaoConfig, itemConfig } from "@/lib/navegacao/configuracoes";
 import { familiaDe, IMPORTACOES, MODULO_DA_IMPORTACAO, PERMISSOES_IMPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import type { LoteLista } from "@/lib/importacao/lotes";
@@ -27,6 +29,9 @@ const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** As planilhas que completam os equipamentos (fotos e etiquetas), pela etapa: a "entidade" do lote */
 const complementoDe = (e: Etapa) => (e.planilhaFotos ? [ENTIDADE_FOTOS] : e.planilhaEtiquetas ? [ENTIDADE_ETIQUETAS] : []) as string[];
+/** A planilha única de contas: os lotes dela e os das planilhas de um lado só, já importadas */
+const lotesDeContas = (e: Etapa): string[] => (e.planilhaLancamentos ? [LOTE_LANCAMENTOS, "receitas", "despesas"] : []);
+const RECEITAS_E_DESPESAS = "Importar receitas e despesas";
 
 /** O rótulo da contagem no singular ("1 usuário com acesso") */
 const UM: Record<string, string> = {
@@ -51,6 +56,7 @@ function situacao(e: Etapa): string {
 
 type Acao =
   | { tipo: "importar"; entidade: EntidadeImportacao; rotulo: string }
+  | { tipo: "lancamentos" }
   | { tipo: "fotos" }
   | { tipo: "etiquetas" }
   | { tipo: "secao"; secao: string; rotulo: string }
@@ -61,7 +67,8 @@ type Acao =
  * Implantação: o passo a passo, uma linha por etapa — a situação contada no servidor e UMA ação principal (importar a
  * planilha, abrir a configuração que falta ou a lista). O detalhe (o que já existe, as outras planilhas, os modelos,
  * "Não se aplica / fazer depois" e as importações com o desfazer) fica ao abrir a etapa; a próxima já vem aberta.
- * Só aparecem planilhas que a pessoa pode importar e cujo módulo está ligado. Importar algo recarrega a tela.
+ * Só aparecem planilhas que a pessoa pode importar e cujo módulo está ligado. A tela recarrega ao FECHAR a janela da
+ * importação: antes disso, a etapa feita tiraria o botão do lugar e a janela com o resultado (avisos, desfazer) junto.
  * Etapa nova: uma definição em lib/implantacao/etapas (esta tela não muda).
  */
 export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[]; progresso: Progresso; lotes?: LoteLista[] }) {
@@ -90,7 +97,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
   const podeImportar = (e: EntidadeImportacao) =>
     (!PERMISSOES_IMPORTACAO[e].criar || PERMISSOES_IMPORTACAO[e].criar!.some(([m, a]) => pode(m, a))) && (!MODULO_DA_IMPORTACAO[e] || modulos.tem(MODULO_DA_IMPORTACAO[e]!));
   // As importações de entidades sem etapa na tela (ex.: módulo desligado depois) continuam acessíveis no fim
-  const daTela = new Set(etapas.flatMap((e) => [...(e.importacoes as string[]), ...complementoDe(e)]));
+  const daTela = new Set(etapas.flatMap((e) => [...(e.importacoes as string[]), ...complementoDe(e), ...lotesDeContas(e)]));
   // "Fotos dos equipamentos": prender foto é editar o equipamento (o servidor confere de novo)
   const podeFotos = pode("equipamentos", "editar") && modulos.tem("equipamentos");
   const podeEtiquetas = podeFotos && modulos.tem("qrcodes");
@@ -119,6 +126,8 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
 
       <ol className="bg-white rounded-card border border-surface-border shadow-card divide-y divide-surface-border overflow-hidden" data-lista-etapas>
         {etapas.map((e) => {
+          // Quem lança só um dos lados também entra: a linha do outro fica de fora, com o motivo
+          const lancamentos = e.planilhaLancamentos && (podeImportar("receitas") || podeImportar("despesas"));
           const principais = e.importacoes.filter((x, i) => i === 0 || !familiaDe(e.importacoes[0]).includes(x));
           const botoes = principais.filter(podeImportar);
           const modelos = e.importacoes.filter(podeImportar);
@@ -133,11 +142,12 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
           const acao: Acao | null = e.feita || e.dispensada ? null
             : complemento ? { tipo: complemento }
             : botoes[0] ? { tipo: "importar", entidade: botoes[0], rotulo: rotuloImportar(botoes[0]) }
+            : lancamentos ? { tipo: "lancamentos" }
             : faltaSecao?.secao ? { tipo: "secao", secao: faltaSecao.secao, rotulo: `Abrir ${minuscula(itemConfig(faltaSecao.secao)?.label ?? faltaSecao.rotulo)}` }
             : e.novo ? { tipo: "novo", ...e.novo }
             : e.href ? { tipo: "lista", href: e.href } : null;
           const outrosBotoes = acao?.tipo === "importar" ? botoes.slice(1) : botoes;
-          const lotesDaEtapa = (lotes ?? []).filter((l) => (e.importacoes as string[]).includes(l.entidade) || complementoDe(e).includes(l.entidade));
+          const lotesDaEtapa = (lotes ?? []).filter((l) => (e.importacoes as string[]).includes(l.entidade) || complementoDe(e).includes(l.entidade) || lotesDeContas(e).includes(l.entidade));
           return (
             <li key={e.id} className={cn(proxima && "bg-primary-50/30")}
               data-etapa={e.id} data-etapa-feita={e.feita ? "sim" : e.dispensada ? "depois" : "nao"}>
@@ -165,8 +175,9 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                     )}
                     {acao.tipo === "fotos" ? <ImportarFotosEquipamentos rotulo="Importar fotos" />
                       : acao.tipo === "etiquetas" ? <ImportarEtiquetasEquipamentos rotulo="Importar etiquetas" />
-                      : acao.tipo === "importar" ? <ImportarPlanilha entidade={acao.entidade} rotulo={acao.rotulo} variante={proxima ? "primary" : "secondary"} />
+                      : acao.tipo === "importar" ? <ImportarPlanilha entidade={acao.entidade} rotulo={acao.rotulo} variante={proxima ? "primary" : "secondary"} atualizarAoFechar />
                       : acao.tipo === "secao" ? <Link href={hrefSecaoConfig(acao.secao)} scroll={false} className={botaoLink(proxima)}>{acao.rotulo}</Link>
+                      : acao.tipo === "lancamentos" ? <ImportarLancamentos rotulo={RECEITAS_E_DESPESAS} variante={proxima ? "primary" : "secondary"} />
                       : acao.tipo === "novo" ? <Link href={acao.href} data-novo-pela-tela={e.id} className={botaoLink(proxima)}>{acao.rotulo}</Link>
                       : <Link href={acao.href} data-abrir-lista={e.id} className={botaoLink(proxima)}>Abrir a lista</Link>}
                   </span>
@@ -202,11 +213,12 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                   })}
                 </ul>
                 {e.nota && <p className="text-xs text-ink-muted" data-etapa-nota>{e.nota}</p>}
-                {(outrosBotoes.length > 0 || (complemento && acao?.tipo !== complemento) || (e.href && acao?.tipo !== "lista")) && (
+                {(outrosBotoes.length > 0 || (lancamentos && acao?.tipo !== "lancamentos") || (complemento && acao?.tipo !== complemento) || (e.href && acao?.tipo !== "lista")) && (
                   <div className="flex flex-wrap items-center gap-2">
-                    {outrosBotoes.map((x) => <ImportarPlanilha key={x} entidade={x} rotulo={rotuloImportar(x)} />)}
+                    {outrosBotoes.map((x) => <ImportarPlanilha key={x} entidade={x} rotulo={rotuloImportar(x)} atualizarAoFechar />)}
                     {fotos && acao?.tipo !== "fotos" && <ImportarFotosEquipamentos rotulo="Importar mais fotos" />}
                     {etiquetas && acao?.tipo !== "etiquetas" && <ImportarEtiquetasEquipamentos rotulo="Importar mais etiquetas" />}
+                    {lancamentos && acao?.tipo !== "lancamentos" && <ImportarLancamentos rotulo={RECEITAS_E_DESPESAS} variante="secondary" />}
                     {e.href && acao?.tipo !== "lista" && (
                       <Link href={e.href} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline px-1" data-abrir-lista={e.id}>
                         Abrir a lista <ChevronRight className="w-4 h-4" aria-hidden />
@@ -222,7 +234,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                     </a>
                   </p>
                 )}
-                {modelos.length > 0 && (
+                {(modelos.length > 0 || lancamentos) && (
                   <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span>Modelo:</span>
                     {modelos.map((x) => (
@@ -230,6 +242,11 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                         <Download className="w-3.5 h-3.5" aria-hidden /> {titulo(x)}
                       </a>
                     ))}
+                    {lancamentos && (
+                      <a href={`/api/importacao/${LOTE_LANCAMENTOS}/modelo?formato=xlsx`} className="inline-flex items-center gap-1 font-medium text-primary-700 hover:underline" data-modelo={LOTE_LANCAMENTOS}>
+                        <Download className="w-3.5 h-3.5" aria-hidden /> Receitas e despesas
+                      </a>
+                    )}
                   </p>
                 )}
                 {lotesDaEtapa.length > 0 && <ImportacoesLotes lotes={lotesDaEtapa} compacto />}

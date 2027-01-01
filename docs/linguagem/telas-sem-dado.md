@@ -348,7 +348,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Linha do tempo | `components/linha-do-tempo/linha-do-tempo.tsx` | sim: “Nenhum colaborador com atividade.” | sim | página | página |
 | Mapa | `components/mapa/mapa-client.tsx` | sim: “Nenhuma posição recebida.” | sim | página | não se aplica: fica o último mapa, com "Sem conexão" e o horário |
 | Minhas anotações | `components/anotacoes/anotacoes-lista.tsx` | sim: “Nenhuma anotação registrada.” | sim | página | página |
-| Nova OS · Equipamentos | `components/os/gaveta-equipamentos.tsx` | sim: “Nenhum equipamento em ${nomeLocal ??” | sim | página | sim |
+| Nova OS · Equipamentos | `components/os/gaveta-equipamentos.tsx` | sim: “Nenhum equipamento em ….” | sim | página | sim |
 | Nova OS | `app/(dashboard)/ordens/nova/page.tsx` | não se aplica: o formulário começa em branco | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Ordem de serviço · Atendimento desta visita | `components/os/ficha/atendimento-visita.tsx` | não se aplica: a visita sem equipamento não mostra a lista | sim | página | sim |
 | Ordem de serviço · Comentários | `components/os/ficha/comunicacao-externa.tsx` | sim: “Nenhum comentário.” | sem pesquisa | página | sim |
@@ -545,6 +545,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Modelos de e-mail | `components/config/email-templates-client.tsx` | sim: “Nenhum modelo próprio.” | sem pesquisa | sim | sim |
 | Modelos de mensagem | `components/config/whatsapp-modelos.tsx` | sim: “Nenhum modelo cadastrado.” | sem pesquisa | página | sim |
 | modelos relatorio | `components/config/modelos-relatorio.tsx` | sim: “Nenhum modelo cadastrado. Vale o padrão da empresa.” | sem pesquisa | página | página |
+| Pedidos da equipe | `components/config/whatsapp-comando.tsx` | não se aplica: a seção diz "Nenhum celular conectado" | sem pesquisa | página | sim |
 | Perfil de acesso | `components/cadastros/editores/editor-perfil.tsx` | não se aplica: os módulos aparecem sempre | sim | página | página |
 | Perfis de acesso · Adicionar perfil pronto | `components/cadastros/perfis-prontos.tsx` | não se aplica: sem perfil a adicionar, a janela diz isso | sem pesquisa | página | não se aplica: o erro aparece na janela, e abrir de novo lê outra vez |
 | Plano e faturamento · Histórico de pagamento | `components/assinatura/historico-pagamento.tsx` | sim: “Nenhum pagamento registrado.” | sem pesquisa | página | não se aplica: a cobrança vem com a página; a leitura é do link da nota, e a linha avisa |

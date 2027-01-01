@@ -223,7 +223,7 @@ describe("telas: onde a pausa aparece", () => {
     // g2-34: o motivo fica só na faixa (o topo diz "Pausada"); o ponto só pulsa com o cronômetro correndo (est.pulsa)
     // g2-36: a visita encerrada sem concluir diz "Não concluída" no topo (antes, "A fazer")
     expect(mo).toContain('const pausada = !!x.pausa && status === "EM_ANDAMENTO";');
-    expect(mo).toContain("const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? \"antes\", status, pausada, prazo: c.prazo, agora });");
+    expect(mo).toContain("const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? \"antes\", status, pausada, prazo: c.prazo, agora, faltaCompletar: c.faltaCompletar });");
     expect(mo).toContain('export const ESTADO_NAO_CONCLUIDA = { tom: "neutra", rotulo: "Não concluída", pulsa: false } as const;');
     // direção A: no cartão escuro o estado é um selo claro com o ponto (a mesma cor do tom) e o rótulo
     expect(mo).toContain('data-status={status} data-tom-estado={est.tom}>');

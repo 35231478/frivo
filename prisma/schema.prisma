@@ -729,6 +729,8 @@ model Empresa {
 
   whatsappVinculos      WhatsappVinculo[]
   whatsappModelos       WhatsappModelo[]
+  whatsappNumeros       WhatsappNumero[]
+  whatsappComandos      WhatsappComando[]
 
   /// Leva 05/12 (R2): os links curtos e os envios do relatório ao cliente
   relatorioLinks  RelatorioLink[]
@@ -1637,6 +1639,8 @@ model Usuario {
 
   whatsappVinculosCriados  WhatsappVinculo[]  @relation("WhatsappVinculoCriadoPor")
   whatsappModelosCriados   WhatsappModelo[]   @relation("WhatsappModeloCriadoPor")
+  whatsappNumero           WhatsappNumero?
+  whatsappComandos         WhatsappComando[]
 
   /// Leva 05/12 (R2): links curtos do relatório criados/cancelados e envios feitos por este usuário
   relatorioLinksCriados    RelatorioLink[]  @relation("RelatorioLinkCriadoPor")
@@ -13655,6 +13659,7 @@ model WhatsappConta {
   conversas WhatsappConversa[]
   mensagens WhatsappMensagem[]
   modelos   WhatsappModelo[]
+  comandos  WhatsappComando[]
 
   @@index([empresaId])
   @@map("whatsapp_contas")
@@ -13891,6 +13896,62 @@ model WhatsappModelo {
   @@unique([contaId, nome, idioma])
   @@index([empresaId])
   @@map("whatsapp_modelos")
+}
+
+/// Comando pelo WhatsApp: o celular que cada usuário ligou ao próprio login (lib/whatsapp/comando). O telefone só entra
+/// quando o código pedido na tela chega daquele celular. SQL: prisma/sql/2027-07-27_whatsapp_comandos.sql (aditivo).
+model WhatsappNumero {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  usuarioId      String    @unique @map("usuario_id")
+  /// O wa_id, só dígitos com o DDI. Nulo até a confirmação
+  telefone       String?
+  codigoHash     String?   @map("codigo_hash")
+  codigoExpiraEm DateTime? @map("codigo_expira_em")
+  confirmadoEm   DateTime? @map("confirmado_em")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, telefone])
+  @@map("whatsapp_numeros")
+}
+
+/// Comando pelo WhatsApp: uma linha por mensagem de um celular ligado. Não entra no Atendimento (nem na caixa, nem nos
+/// alarmes). Única por (conta, wamid): o reenvio da Meta não grava de novo.
+model WhatsappComando {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  contaId       String   @map("conta_id")
+  usuarioId     String   @map("usuario_id")
+  telefone      String
+  wamid         String
+  tipo          String
+  texto         String?
+  /// O botão tocado: "cmd:confirmar:<id do comando>" ou "cmd:cancelar:<id>"
+  botaoId       String?  @map("botao_id")
+  /// RECEBIDO | PROCESSANDO | RESPONDIDO | AGUARDANDO | CONFIRMANDO | CONFIRMADO | CANCELADO | SUBSTITUIDO | VENCIDO | FALHOU
+  situacao      String   @default("RECEBIDO")
+  /// O cartão preparado, igual ao do chat (lib/ia/proposta), com o selo
+  proposta      Json?
+  /// O que o Confirmar gravou: { texto, href }
+  feito         Json?
+  resposta      String?
+  respostaWamid String?  @map("resposta_wamid")
+  erro          String?
+  enviadaEm     DateTime @map("enviada_em")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conta   WhatsappConta @relation(fields: [contaId], references: [id], onDelete: Cascade)
+  usuario Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([contaId, wamid])
+  @@index([empresaId, usuarioId, criadoEm])
+  @@map("whatsapp_comandos")
 }
 
 /// R1 (teste de campo 05/12): o PDF do relatório da ATIVIDADE guardado no armazenamento de arquivos

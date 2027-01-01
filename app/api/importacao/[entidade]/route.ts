@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { ErroPlanilha, lerPlanilhaAbas } from "@/lib/folha/planilha";
+import { aplicarAjustes, lerAjustes } from "@/lib/importacao/ajustes";
 import { defPara, notaSaldoInicial } from "@/lib/importacao/entidades";
 import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, escolherAba, lerLigacoes, MAX_BYTES_IMPORTACAO, type Analise } from "@/lib/importacao/motor";
 import { ocuparPrincipal } from "@/lib/importacao/local-principal";
@@ -9,6 +10,7 @@ import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, Er
 import { compararComOFrivo } from "@/lib/importacao/comparar-server";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
 import { ehArquivoXml, MAX_ARQUIVOS_XML, tabelaDosXml, type XmlRecusado } from "@/lib/importacao/xml-nfe";
+import { notaClientesInativos } from "@/lib/importacao/entidades";
 import type { Tabela } from "@/lib/folha/planilha";
 import { prisma } from "@/lib/prisma";
 
@@ -19,6 +21,7 @@ import { prisma } from "@/lib/prisma";
  * - ligacoes (opcional, JSON): o de-para escolhido na tela (coluna do modelo → coluna da planilha),
  *   para aceitar a planilha exportada de outro sistema sem renomear colunas. Faltando coluna
  *   obrigatória, o 400 traz o cabeçalho da planilha (`ligar`) para a tela ligar as colunas.
+ * - ajustes (opcional, JSON): o que foi corrigido na prévia (lib/importacao/ajustes), nas duas etapas.
  * Empresa sempre da sessão; criar exige a permissão de criar; atualizar duplicados, a de editar.
  * Clientes também pelos XML das NF-e de venda (`arquivo` repetido, um por nota; lib/importacao/xml-nfe): o destinatário
  * de cada nota vira uma linha da mesma planilha, e o resto é igual (prévia, chave CNPJ/CPF, lote com desfazer). Os XML
@@ -64,6 +67,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       ligacoes = lerLigacoes(form.get("ligacoes"), colunasDaLeitura(def));
       tabela = escolherAba(lerPlanilhaAbas(Buffer.from(await arquivo.arrayBuffer()), arquivo.name ?? "", MAX_BYTES_IMPORTACAO), def, ligacoes);
     }
+    // O que a pessoa corrigiu na prévia (linha acertada ou retirada, coluna com o mesmo valor): entra antes da análise
+    ({ tabela, ligacoes } = aplicarAjustes(tabela, colunasDaLeitura(def), ligacoes, lerAjustes(form.get("ajustes"), colunasDaLeitura(def))));
     const contexto = await carregarContexto(g.entidade, g.empresaId, g.podeAtualizar, g.permitido);
     analise = analisar(tabela, def, contexto, ligacoes);
     // E-mail que é login (colaborador com acesso ao app, contato com portal): a mesma checagem da ficha, já na prévia
@@ -71,6 +76,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     analise = await conferirEmailsUnicos(g.entidade, analise, g.empresaId, g.ator);
     // CF-01: os campos que a empresa exige no cadastro de clientes (só nas linhas que criam)
     analise = await conferirObrigatoriosCliente(g.entidade, analise, g.empresaId);
+    if (g.entidade === "clientes") analise = { ...analise, nota: notaClientesInativos(analise.linhas) };
     // Local no endereço do "Principal" criado com o cliente: ocupa o lugar dele, sem criar um segundo
     analise = await ocuparPrincipal(g.entidade, analise, g.empresaId);
     // Por cima do que já está (mudança de sistema em duas vezes): igual fica de fora; diferente diz o que muda

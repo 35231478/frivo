@@ -6,7 +6,8 @@ import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
 import { identidadeDaOs } from "@/lib/tecnico/linha-os";
-import { guardadoDoRetrato, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
+import { situacaoNoInicio } from "@/components/tecnico/inicio-dia";
+import { guardadoDoRetrato, type Guardado } from "@/lib/tecnico/chegada";
 import { proximaParada } from "@/lib/tecnico/conclusao-os";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 
@@ -14,13 +15,13 @@ import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 interface MeuDiaGuardado { dados: { atividades: CartaoTela[]; anteriores: CartaoTela[] } | null; baixadoEm?: number }
 
 /**
- * Concluiu: a PRÓXIMA PARADA do dia, a um toque (a OS seguinte do Meu dia, na ordem do horário). Lê a lista que
+ * Concluiu: a PRÓXIMA PARADA do dia, a um toque (a OS que o Meu dia põe em destaque). Lê a lista que
  * o Meu dia já guardou no aparelho — sem sinal também. Botão de contorno: o principal da tela continua sendo o
  * aceite do cliente ou o relatório.
  */
 export function ProximaParada({ atividadeId }: { atividadeId: string }) {
   const { motor, config, estado } = useTecnico();
-  const [dia, setDia] = useState<{ cartoes: CartaoTela[] | null; fila: OperacaoFila[]; guardados: Map<string, Guardado>; listaEm: number | null } | null>(null);
+  const [dia, setDia] = useState<{ lista: MeuDiaGuardado["dados"]; fila: OperacaoFila[]; guardados: Map<string, Guardado>; listaEm: number | null } | null>(null);
   // A fila inteira do aparelho (não só a desta OS): outra concluída aqui, ainda a enviar, não é a próxima. QA-41: e a
   // cópia de cada OS guardada depois da lista (a concluída que já subiu), a mesma leitura da linha do Meu dia
   useEffect(() => {
@@ -30,15 +31,15 @@ export function ProximaParada({ atividadeId }: { atividadeId: string }) {
       .then(([g, fila, retratos]) => {
         if (!vivo) return;
         const guardados = new Map(retratos.map((r) => [r.atividadeId, guardadoDoRetrato(r.retrato, r.salvoEm)] as const));
-        setDia({ cartoes: g?.dados ? [...g.dados.anteriores, ...g.dados.atividades] : null, fila, guardados, listaEm: g?.baixadoEm ?? null });
+        setDia({ lista: g?.dados ?? null, fila, guardados, listaEm: g?.baixadoEm ?? null });
       })
-      .catch(() => { if (vivo) setDia({ cartoes: null, fila: [], guardados: new Map(), listaEm: null }); });
+      .catch(() => { if (vivo) setDia({ lista: null, fila: [], guardados: new Map(), listaEm: null }); });
     return () => { vivo = false; };
   }, [motor, estado.versao]);
   // Sem a lista do Meu dia no aparelho, não dá para saber a próxima: nada aparece (nunca um "fim do dia" falso)
-  if (!dia?.cartoes) return null;
-  const { cartoes, fila, guardados, listaEm } = dia;
-  const c = proximaParada(cartoes, atividadeId, (q) => situacaoDoCartao(q, fila, { guardado: guardados.get(q.atividadeId), listaEm }).status);
+  if (!dia?.lista) return null;
+  const { lista, fila, guardados, listaEm } = dia;
+  const c = proximaParada(lista, atividadeId, (q) => situacaoNoInicio(q, fila, { guardado: guardados.get(q.atividadeId), listaEm }));
   if (!c) {
     return (
       <section className={cn(CARTAO, "pl-4 pr-1 py-1 min-h-[56px] flex items-center gap-3")} data-proxima-parada="nenhuma">

@@ -119,6 +119,18 @@ export async function enviarTexto(c: Credenciais, para: string, texto: string, r
   }));
 }
 
+/** O texto com até 3 botões de resposta (limites da Meta: corpo 1024, título do botão 20, id 256) */
+export async function enviarBotoes(c: Credenciais, para: string, texto: string, botoes: { id: string; titulo: string }[], respostaA?: string | null): Promise<string> {
+  return wamidDa(await chamar(c.token, "POST", `${encodeURIComponent(c.phoneNumberId)}/messages`, {
+    ...destino(para), type: "interactive",
+    interactive: {
+      type: "button", body: { text: texto.slice(0, 1024) },
+      action: { buttons: botoes.slice(0, 3).map((b) => ({ type: "reply", reply: { id: b.id.slice(0, 256), title: b.titulo.slice(0, 20) } })) },
+    },
+    ...(respostaA ? { context: { message_id: respostaA } } : {}),
+  }));
+}
+
 /** Sobe o arquivo para a Meta e devolve o id da mídia (vale para o envio logo em seguida) */
 export async function subirMidia(c: Credenciais, bytes: Uint8Array, mime: string, nome: string): Promise<string> {
   const form = new FormData();

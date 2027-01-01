@@ -125,6 +125,7 @@ describe("Concluir (g2-40, g2-45, g2-68, g2-70, g2-48)", () => {
     const { textoHorariosConclusao, MSG_IDENTIFICAR_FOTOS, textoFotosSemEquipamento, MSG_FALTA_RESUMO, MSG_TRAVA_MATERIAIS_NO_PASSO, MSG_MOTIVO_NA_FILA, TITULO_FALTA_PARA_CONCLUIR } = await import("@/components/tecnico/execucao");
     expect(textoHorariosConclusao({ inicio: "17:15", termino: "17:56", duracao: "41 min" })).toBe("17:15–17:56 · 41 min");
     expect(textoHorariosConclusao({ inicio: null, termino: "17:56", duracao: null })).toBe("17:56");
+    expect(textoHorariosConclusao({ inicio: "04/01 14:05", termino: "14:00", duracao: "1h20", pausas: "22h35" })).toBe("04/01 14:05–14:00 · 1h20 · pausas 22h35");
     expect(MSG_IDENTIFICAR_FOTOS).toBe("Fotos sem equipamento: identifique antes de concluir.");
     expect(textoFotosSemEquipamento(1)).toBe("1 foto sem equipamento.");
     expect(textoFotosSemEquipamento(3)).toBe("3 fotos sem equipamento.");

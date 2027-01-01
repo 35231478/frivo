@@ -8,7 +8,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { telaSobDemanda } from "@/components/tecnico/sob-demanda";
-import { useRenovarPaginaAoAtualizar } from "@/lib/tecnico/offline/pagina-guardada";
+import { guardarPagina, useGuardarTela, useRenovarPaginaAoAtualizar } from "@/lib/tecnico/offline/pagina-guardada";
 import { esquecerPaginaNova, reabrirNaVersaoNova } from "@/lib/tecnico/versao-nova";
 import Erro from "@/app/error";
 
@@ -62,5 +62,47 @@ describe("a tela que saiu do ar com a versão nova", () => {
     expect(await reabrirNaVersaoNova(new Error("falhou"), recarregar)).toBe(false);
     servidor.mockResolvedValue(new Response(null, { status: 200 }));
     expect(await reabrirNaVersaoNova(erroDeArquivo(), recarregar)).toBe(false);
+  });
+});
+
+describe("o Serviço já feito abre sem sinal antes do primeiro uso", () => {
+  const TELA = "/tecnico/ja-feita";
+  const html = () => new Response("<html>", { status: 200, headers: { "content-type": "text/html" } });
+  const guardadas = new Map<string, Response>();
+  let sinal = true;
+  beforeEach(() => {
+    vi.useFakeTimers(); guardadas.clear(); sinal = true;
+    vi.spyOn(navigator, "onLine", "get").mockImplementation(() => sinal);
+    vi.stubGlobal("caches", { open: async (nome: string) => ({ put: async (k: string, r: Response) => { guardadas.set(`${nome} ${k}`, r); } }) });
+    servidor.mockImplementation(async () => html());
+  });
+  afterEach(() => { vi.useRealTimers(); });
+  const App = ({ ligada = true }: { ligada?: boolean }) => { useGuardarTela(TELA, ligada); return null; };
+  const abrirApp = async (ligada = true) => { await act(async () => { raiz.render(createElement(App, { ligada })); }); await act(async () => { await vi.advanceTimersByTimeAsync(5000); }); };
+  const voltaOSinal = async () => { sinal = true; await act(async () => { window.dispatchEvent(new Event("online")); await vi.advanceTimersByTimeAsync(10); }); };
+
+  it("o app aberto com sinal guarda a tela no cache das páginas", async () => {
+    await abrirApp();
+    expect([...guardadas.keys()]).toEqual([`frivo-paginas ${TELA}`]);
+    await voltaOSinal();
+    expect(servidor).toHaveBeenCalledTimes(1);
+  });
+  it("aberto sem sinal: guarda quando ele volta", async () => {
+    sinal = false;
+    await abrirApp();
+    expect(servidor).not.toHaveBeenCalled();
+    await voltaOSinal();
+    expect(guardadas.size).toBe(1);
+  });
+  it("quem não tem o Serviço já feito não baixa a tela", async () => {
+    await abrirApp(false);
+    expect(servidor).not.toHaveBeenCalled();
+  });
+  it("sessão vencida ou falha: a guardada antes fica", async () => {
+    servidor.mockResolvedValueOnce(Object.defineProperty(html(), "redirected", { value: true }));
+    expect(await guardarPagina(TELA)).toBe(false);
+    servidor.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect(await guardarPagina(TELA)).toBe(false);
+    expect(guardadas.size).toBe(0);
   });
 });

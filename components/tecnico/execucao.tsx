@@ -58,7 +58,8 @@ import { FaixaDesfazer, LinhaArrastavel, useDesvincular } from "@/components/tec
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
 import { etiquetaAtual, etiquetaInativaDoQr } from "@/lib/tecnico/etiqueta-inativo";
-import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, primeiroAoChegar, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { equipamentoInterrompido } from "@/lib/tecnico/equipamento-aberto";
+import { aFazer, adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, primeiroAoChegar, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/tecnico/autoria";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
@@ -80,6 +81,7 @@ import {
 } from "@/lib/tecnico/conclusao-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
+import { pausasDaVisita, type Intervalo } from "@/lib/pausas/regras";
 import { formatarMoeda } from "@/lib/utils";
 import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
@@ -342,7 +344,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, f
   const andamento = situacaoAndamento({ status: x.atividade.status, inicio: desde, agora, limiteHoras: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras, jornada: r.andamento?.jornada });
 
   // UM botão principal e UMA faixa, conforme o momento
-  const proximo = so ? null : proximoEquipamento(x, null);
+  // O app fechou com um equipamento na tela: o botão volta a ele enquanto ainda houver o que fazer nele
+  const [interrompido] = useState(() => equipamentoInterrompido(atividadeId));
+  const continuar = !so && !!interrompido && x.equipamentos.some((q) => q.equipamento.id === interrompido && aFazer(q));
+  const proximo = so ? null : continuar ? interrompido : proximoEquipamento(x, null);
   const acao = acaoPrincipalDaOs({
     previa, aCaminho: !!avisoDoDia(x.avisos, "A_CAMINHO", agora), avisarCliente: config.avisarCliente, aguardandoPedido: !!c.aguardandoPedido,
     encerrada: x.bloqueada || passou, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, aConferir, proximoEquipamento: proximo, podeConcluir: x.conclusao.ok,
@@ -627,7 +632,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, f
 
       {/* O botão principal, na largura toda. A câmera rápida (à mão em qualquer ponto da OS: fotos com a etiqueta QR vão
           para o equipamento certo) e o "Mais opções" ficam na barra fina do topo (A18) */}
-      <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} chegando={chegada.tocando === "CHEGOU"} proximo={destinoProximo} onAcao={aoAcao} />
+      <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} chegando={chegada.tocando === "CHEGOU"} proximo={destinoProximo} continuar={continuar} onAcao={aoAcao} />
       {!so && gerais.telas}
 
       {incluir && !so && <IncluirPeloQr r={r} x={x} equipamentoId={incluir} registrar={registrar} feito={feitos.get(incluir) ?? null} />}
@@ -665,7 +670,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, f
       {adicional && (adicional === "novo" || adicionalAberto) && (
         <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />
       )}
-      {concluir && <ModalConcluir x={x} tempo={{ inicio, desde, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
+      {concluir && <ModalConcluir x={x} tempo={{ inicio, desde, pausas: pausasDaVisita(atividadeId, c, fila), ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos}
         // Item 4 (Reabrir OS): o previsto da OS, os textos e os equipamentos da unidade (a segunda confirmação)
         // App de campo, item 1: os equipamentos do local (só com a OS num local: sem ele, a lista é a do cliente inteiro)
@@ -1112,7 +1117,7 @@ export function ultimaGravacaoLocal(r: RetratoAtividade, fila: OperacaoFila[]): 
   return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => horaDoToque(o))]);
 }
 
-type TempoConclusao = { /** De onde conta o tempo suspeito, quando não é o início (OS reaberta: a retomada) */ desde?: string | null; inicio: string | null; ultima: Date | null; limite: number };
+type TempoConclusao = { /** De onde conta o tempo suspeito, quando não é o início (OS reaberta: a retomada) */ desde?: string | null; inicio: string | null; /** As pausas já terminadas saem do tempo de serviço */ pausas?: Intervalo[]; ultima: Date | null; limite: number };
 
 /** Projetos (O-2): a quantidade executada digitada pelo técnico ("12", "12,5"). Vazio = não informou; NaN = inválida */
 export function lerQuantidadeObra(texto: string): number | null {
@@ -1142,8 +1147,8 @@ export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em N
 /** Com material já baixado pelo escritório, o botão do passo é "Não usei outro material" */
 export const MSG_TRAVA_OUTRO_MATERIAL = "Confirme os materiais ou toque em Não usei outro material.";
 /** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
-export const textoHorariosConclusao = (h: { inicio: string | null; termino: string; duracao: string | null }) =>
-  `${h.inicio ? `${h.inicio}–` : ""}${h.termino}${h.duracao ? ` · ${h.duracao}` : ""}`;
+export const textoHorariosConclusao = (h: { inicio: string | null; termino: string; duracao: string | null; pausas?: string }) =>
+  `${h.inicio ? `${h.inicio}–` : ""}${h.termino}${h.duracao ? ` · ${h.duracao}` : ""}${h.pausas ? ` · pausas ${h.pausas}` : ""}`;
 /** g2-40: o título da trava do Concluir (antes, "Ainda não dá para concluir:" em vermelho); P-07: na folha "Antes de concluir" */
 export { TITULO_FALTA_PARA_CONCLUIR };
 
@@ -1418,7 +1423,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             )}
             {semRegistro > 0 && x.atividade.tipoOs?.avisarNaoAtendidos !== false && <p className="text-sm text-white/70" data-sem-registro-local={semRegistro}>{semRegistro === 1 ? "1 equipamento do local sem registro" : `${semRegistro} equipamentos do local sem registro`}</p>}
             {!suspeito && tempo?.inicio && (
-              <p className="pt-1 text-sm text-white/70 tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm))}</p>
+              <p className="pt-1 text-sm text-white/70 tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm, tempo.pausas))}</p>
             )}
           </div>
           {/* O horário de término (tempo suspeito: esqueceu de concluir) vem logo abaixo do cartão, antes do resumo */}

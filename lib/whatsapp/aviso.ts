@@ -23,6 +23,8 @@ export interface MensagemRecebida {
   tipo: TipoMensagem;
   texto: string | null;
   respostaAWamid: string | null;
+  /** O id do botão tocado (o comando da equipe, lib/whatsapp/comando); o título do botão vai em `texto` */
+  botaoId?: string;
   midia: { id: string; mime: string | null; nome: string | null; sha256: string | null } | null;
 }
 
@@ -102,9 +104,10 @@ function lerMensagem(m: any, phoneNumberId: string, contatos: Map<string, string
     case "interactive": corpo = texto(m.interactive?.button_reply?.title) ?? texto(m.interactive?.list_reply?.title); break;
     default: corpo = "(mensagem que o Frivo ainda não mostra; abrir no WhatsApp do celular)";
   }
+  const botaoId = m.type === "interactive" ? idMeta(m.interactive?.button_reply?.id) : null;
   return {
     phoneNumberId, wamid, de, nomePerfil: contatos.get(de) ?? null, enviadaEm: dataDaMeta(m.timestamp, agora), tipo, texto: corpo,
-    respostaAWamid: idMeta(m.context?.id), midia,
+    respostaAWamid: idMeta(m.context?.id), midia, ...(botaoId && { botaoId }),
   };
 }
 

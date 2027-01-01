@@ -2,6 +2,7 @@
 import { apagar, guardadasDe, guardar, type JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { enviar } from "@/lib/os/ja-feita/envio";
+import { ROTULO_FALTA_COMPLETAR } from "@/lib/tecnico/linha-os";
 
 let emCurso: Promise<JaFeitaGuardada[]> | null = null;
 
@@ -22,8 +23,8 @@ export function enviarPendentes(usuarioId: string): Promise<JaFeitaGuardada[]> {
   return emCurso;
 }
 
-/** "OS-123 registrada." e, quando não concluiu, como ela ficou */
-export const resumoDoEnvio = (g: JaFeitaGuardada) => `${rotuloDaOs(g.os?.numero ?? "")} registrada${g.concluida ? "" : ", em andamento"}.`;
+/** "OS-123 registrada." e, quando não concluiu, como ela ficou (no app, com o nome que ela tem no Meu dia) */
+export const resumoDoEnvio = (g: JaFeitaGuardada) => `${rotuloDaOs(g.os?.numero ?? "")} registrada${g.concluida ? "" : g.app ? `. ${ROTULO_FALTA_COMPLETAR}` : ", em andamento"}.`;
 
 /** A OS registrada, na tela de quem registrou */
 export const enderecoDaOs = (g: JaFeitaGuardada) => (g.app ? `/tecnico?ver=os&a=${g.os!.atividadeId}` : `/ordens/${g.os!.id}`);

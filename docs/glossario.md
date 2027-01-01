@@ -30,6 +30,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Colaborador | Técnico (como cadastro) | A pessoa cadastrada. "Técnico" fica só como função da pessoa (e em "responsável técnico", "visita técnica"). Aprovado em 09/12/2026; substitui a regra da Onda 7, que usava "Técnico" para o papel em campo. |
 | Etiqueta | QR Code (quando é o adesivo) | O adesivo físico com o QR, colado no equipamento. "QR Code" continua como o código. Aprovado em 09/12/2026. |
 | Atendente | Dono (da conversa) | Quem está com a conversa do WhatsApp no Atendimento: "Sem atendente", "em atendimento por". Varredura 16/12/2026. |
+| Pedidos da equipe | Comando, Bot, Robô | As ações que a equipe pede pelo WhatsApp da empresa e confirma na conversa. Chave em Configurações › WhatsApp; em Meu perfil, "Pedidos pelo WhatsApp". |
+| Celular conectado | Número autorizado, Número vinculado | O celular que o próprio usuário conectou com o código de Meu perfil. Ações: "Conectar celular", "Trocar celular", "Desconectar". |
 | Plano e faturamento | Plano e assinatura, Minha assinatura | A tela da empresa cliente com o plano do Frivo, a forma de pagamento e as faturas. Decisão do Edione em 22/12/2026. |
 | Adiantamento de salário | Vale (do colaborador) | O dinheiro pago antes do salário e descontado na folha. Botão "Novo adiantamento", coluna "Adiantamentos", categoria Adiantamento Salarial. "Vale" fica só em vale-transporte e vale-alimentação. Decisão do Edione em 25/12/2026. |
 | Contracheque | Holerite, recibo de pagamento | O PDF do contador com o salário de cada um. Botão "Importar contracheques" na Folha do mês; "Contador" e "Frivo" são as colunas da conferência. |
@@ -107,6 +109,7 @@ O app do colaborador e o escritório no celular usam o mesmo termo das telas do 
 | A caminho / Cheguei | Os dois avisos ao cliente antes de começar | Saí, Estou indo |
 | Concluir atividade | Terminar a atividade no app. "Encerrar sem concluir" fecha a visita que não terminou, com o motivo | Finalizar |
 | Pausar atividade | Parar sem concluir, para voltar depois | Suspender |
+| Falta completar | A OS do Serviço já feito registrada sem o que o checklist ou as fotos pedem. Não segura a próxima OS e fica no Meu dia até ser concluída. Decisão do Edione, 01/01/2027 | Em andamento (quando o serviço já terminou), Pendente |
 | Pedir material | No app: pausar a atividade por falta de peça ou material, com aviso ao escritório | Solicitar peça |
 | Não atendido | O equipamento previsto que ficou sem serviço, com o motivo | Pulado, Ignorado |
 | Sincronização | A fila do que foi feito sem sinal e ainda não subiu | Upload, Fila de envio |

@@ -103,6 +103,18 @@ export const MSG_LEGENDA_CURTA = `Escreva a legenda com pelo menos ${LEGENDA_MIN
 
 /** `de`: a pessoa marcou de qual equipamento e se é de antes ou de depois; sem marcar, a foto é geral */
 export interface FotoDoCartao { clientId: string; dataUrl: string; tiradaEm: string | null; legenda?: string; de?: { equipamentoId: string; momento: "ANTES" | "DEPOIS" } }
+/**
+ * Com um equipamento só e duas fotos ou mais, a primeira é sugerida como Antes e a última como Depois (pela hora em que
+ * foram tiradas; sem a hora de todas, pela ordem em que entraram). É só sugestão: nada muda sem a confirmação, e some
+ * quando alguma foto já foi marcada. Com uma foto, fica Foto geral.
+ */
+export function sugestaoAntesDepois(fotos: readonly Pick<FotoDoCartao, "clientId" | "tiradaEm" | "de">[], equipamentos: readonly { id: string }[]): Record<string, NonNullable<FotoDoCartao["de"]>> | null {
+  if (equipamentos.length !== 1 || fotos.length < 2) return null;
+  const equipamentoId = equipamentos[0].id;
+  if (fotos.some((f) => f.de?.equipamentoId === equipamentoId)) return null;
+  const ordem = fotos.every((f) => f.tiradaEm) ? [...fotos].sort((a, b) => Date.parse(a.tiradaEm!) - Date.parse(b.tiradaEm!)) : fotos;
+  return { [ordem[0].clientId]: { equipamentoId, momento: "ANTES" }, [ordem[ordem.length - 1].clientId]: { equipamentoId, momento: "DEPOIS" } };
+}
 /** Uma gravação pronta para subir (sem a atividade, que só existe depois da OS) */
 export type OperacaoPronta = Record<string, unknown> & { id: string; tipo: string; em: string };
 

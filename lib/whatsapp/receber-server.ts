@@ -20,6 +20,7 @@ import { baixarMidia, ErroMeta } from "./meta";
 import { credenciaisDa } from "./conta-server";
 import { LIMITE_BAIXAR_BYTES, LIMITE_NO_BANCO_BYTES } from "./midia";
 import { identificarParaNovaConversa } from "./identificar-server";
+import { receberComando } from "./comando/receber-server";
 
 /** Por qual caminho o aviso chegou: a URL de uma conta (`?c=`) ou a do app do Frivo */
 export type Caminho = { contaId: string } | { appFrivo: true };
@@ -42,6 +43,8 @@ export interface ResultadoAviso {
   /** PR 5: as conversas que receberam mensagem nova (uma vez cada, com a hora da última): a rota confere a resposta
    * automática fora do expediente depois da resposta */
   recebidas: { conversaId: string; recebidaEm: Date }[];
+  /** Os pedidos da equipe (lib/whatsapp/comando): fora da caixa do Atendimento, respondidos depois da resposta à Meta */
+  comandos: { id: string; empresaId: string }[];
 }
 
 const ehUnico = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -141,7 +144,7 @@ async function gravarStatus(conta: WhatsappConta, s: StatusRecebido): Promise<bo
  * Erro de banco sobe (a rota responde 500 e a Meta reenvia: é idempotente).
  */
 export async function gravarAviso(aviso: AvisoLido, caminho: Caminho, agora: Date = new Date()): Promise<ResultadoAviso> {
-  const r: ResultadoAviso = { gravadas: 0, repetidas: 0, ignoradas: 0, status: 0, midiasPendentes: [], recebidas: [] };
+  const r: ResultadoAviso = { gravadas: 0, repetidas: 0, ignoradas: 0, status: 0, midiasPendentes: [], recebidas: [], comandos: [] };
   const ids = [...new Set([...aviso.mensagens, ...aviso.status].map((x) => x.phoneNumberId))];
   if (!ids.length) return r;
   // Rotinas: empresa inativa não recebe (o aviso é ignorado com 200, e a Meta não reenvia)
@@ -154,6 +157,13 @@ export async function gravarAviso(aviso: AvisoLido, caminho: Caminho, agora: Dat
   for (const m of aviso.mensagens) {
     const conta = porNumero.get(m.phoneNumberId);
     if (!conta) { r.ignoradas++; continue; }
+    // O celular conectado de alguém da equipe, com a chave ligada: vira pedido e não entra no Atendimento
+    const comando = await receberComando(conta, m, agora);
+    if (comando) {
+      if (comando.novo) r.gravadas++; else r.repetidas++;
+      if (comando.processar) r.comandos.push({ id: comando.id, empresaId: conta.empresaId });
+      continue;
+    }
     const g = await gravarMensagem(conta, m);
     if (!g) { r.repetidas++; continue; }
     r.gravadas++;

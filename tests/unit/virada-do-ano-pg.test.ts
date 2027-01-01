@@ -115,6 +115,20 @@ describe.skipIf(!URL_PG)("A virada do ano (PostgreSQL real, relógio simulado)",
     expect(await proposta("orc-data", { frequenciaContrato: "MENSAL", vigenciaMeses: 6, dataInicioContrato: new Date("2027-02-10T00:00:00Z"), dataFimContrato: new Date("2027-08-09T00:00:00Z") })).toEqual(["2027-02-10", "2027-08-09", 2700]);
   });
 
+  it("o dia da geração já passou no início: a 1ª cobrança vence na data da primeira venda, e as outras no dia da geração", async () => {
+    const vencimentos = async (id: string, dados: Record<string, unknown>) => {
+      await prisma.orcamento.create({ data: { id, empresaId: "e1", clienteId: "c1", codigo: id, nome: "Manutenção", criadoPorId: "uA", tipo: "PROPOSTA_CONTRATO", status: "APROVADO", tokenPublico: id, totalGeral: 450, valorMensal: 450, vigenciaMeses: 12, ...dados } });
+      const { contratoId } = certo(await chamar("orcamentos/[id]/gerar-contrato", "POST", { id }, {}));
+      return (await prisma.contaReceber.findMany({ where: { contratoId }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }], take: 3 })).map((c: any) => dia(c.dataVencimento));
+    };
+    await relogio("2026-12-20T12:00:00Z");
+    expect(await vencimentos("orc-v15", { dataInicioContrato: new Date("2027-01-15T00:00:00Z"), diaFaturamento: 1 })).toEqual(["2027-01-15", "2027-02-01", "2027-03-01"]);
+    expect(await vencimentos("orc-v01", { dataInicioContrato: new Date("2027-01-01T00:00:00Z"), diaFaturamento: 1 })).toEqual(["2027-01-01", "2027-02-01", "2027-03-01"]);
+    // Sem início, convertida em 31/12 às 22h: vence em 31/12, e não em 01/12, já vencida
+    await relogio("2027-01-01T01:00:00Z");
+    expect(await vencimentos("orc-v31", { diaFaturamento: 1 })).toEqual(["2026-12-31", "2027-01-01", "2027-02-01"]);
+  });
+
   it("quem é admitido em 31/12 às 22h entra na folha de dezembro", async () => {
     const { marcarAdmitido } = await import("@/lib/admissao/admissao-server");
     const { quemEntraNaFolha, admissaoNoMeio } = await import("@/lib/folha/quem-entra");

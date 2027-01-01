@@ -478,6 +478,8 @@ describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL 
     const { vendasNoPeriodo } = await import("@/lib/financeiro/vendas-periodo-server");
     const { lerPeriodo } = await import("@/lib/periodo");
     const comp = { ano: 2026, mes: 12 };
+    // O contrato da demonstração já estava no Frivo em dezembro (o cadastro sai do relógio de verdade)
+    await prisma.contrato.updateMany({ where: { empresaId: E }, data: { criadoEm: new Date("2026-01-01T12:00:00Z") } });
     const antes = await vendasNoPeriodo(E, lerPeriodo({ mes: "2026-12" }, agora));
     const d = await aFaturarDoMes(E, comp), marcadas = marcacaoInicial(d);
     const r = await gerarFaturasDoMes({ empresaId: E, usuarioId: U, competencia: comp, selecao: d.clientes.map((c) => ({ clienteId: c.id, chaves: chavesValidas(c, marcadas) })), podeEmitirNota: false });

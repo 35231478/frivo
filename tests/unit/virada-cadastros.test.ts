@@ -62,7 +62,7 @@ describe("clientes e fornecedores", () => {
     const a = ler([[quebrar("Clínica São José"), CNPJ, null, null, null, null, null, null, null], ["Padaria Cl\uFFFDudia", CNPJ2, null, null, null, null, null, null, "Inativo"]]);
     expect(a.linhas[0].dados?.nome).toBe("Clínica São José");
     expect(a.linhas[0].avisos).toEqual(["Acento corrigido: “Clínica São José”. Confira."]);
-    expect(a.linhas[1].avisos).toEqual(["Inativo no sistema anterior: entra ativo. Inative no cadastro ou retire a linha.", "Acento ilegível em “Padaria Cl\uFFFDudia”. Corrija na planilha."]);
+    expect(a.linhas[1].avisos).toEqual(["Inativo no sistema anterior: entra inativo.", "Acento ilegível em “Padaria Cl\uFFFDudia”. Corrija na planilha."]);
   });
   it("o fornecedor traz o telefone comercial e o e-mail", () => {
     const a = ler([["Peças Sul", CNPJ, "a@x.test", "(47) 3400-0000", "47 99000-0000", null, null, null, null]], "fornecedores");

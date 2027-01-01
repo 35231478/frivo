@@ -17,6 +17,8 @@ import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
 import { passoCobranca, repeticaoDoPasso } from "@/lib/financeiro/contrato-previsao";
+import { MSG_COBRANCA_JA_VENCIDA, primeiraCobrancaJaVencida } from "@/lib/contratos/vencimentos-tela";
+import { chaveHojeBR } from "@/lib/fuso";
 import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
 import { RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -79,6 +81,11 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
   // Termos de referência saiu de Configurações (Edione, 07/12): o bloco só aparece na proposta antiga que já tem termo.
   // Fica aberto enquanto a tela estiver montada, mesmo se o texto for apagado durante a edição.
   const [mostrarTermo] = useState(() => !!proposta.termoReferencia?.trim());
+  // "Vencer sempre no dia" antes da primeira venda: o mesmo aviso do contrato direto
+  const venceAntes = !!proposta.diaVencimentoContrato && primeiraCobrancaJaVencida({
+    inicio: proposta.dataInicioContrato, periodicidade: proposta.frequenciaContrato, intervaloMeses: proposta.intervaloContrato, diaFaturamento: proposta.diaFaturamento,
+    tipoVencimento: "DIA_FIXO_MES", diaFixoMes: proposta.diaVencimentoContrato,
+  }, { hoje: chaveHojeBR() });
   function aplicarTemplate(id: string) {
     const t = termoTemplates.find((x) => x.id === id);
     if (t) onChange({ termoReferencia: t.conteudo });
@@ -105,6 +112,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
             </Select>
           </FormField>
         </RecorrenciaCampos>
+        {venceAntes && <p className="mt-4 text-xs text-atencao-texto" data-vence-antes>{MSG_COBRANCA_JA_VENCIDA}</p>}
         <p className="mt-4 text-xs text-ink-muted" data-envio-no-contrato>
           A geração e o envio automáticos ficam no contrato, em Faturamento automático, desligados por padrão.
         </p>

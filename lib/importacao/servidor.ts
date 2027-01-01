@@ -624,7 +624,7 @@ export { ErroLinha, textoComErros };
 type Feito = { r: "criado" | "atualizado" | "igual"; id?: string; extras?: { entidade: string; id: string; linha?: number }[] };
 
 /** O que a gravação fez além de criar/atualizar a linha (vira uma frase no resultado). */
-interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number; despesasPagas: number; /** O lote que está sendo gravado (a marca do custo de saldo inicial leva o id dele) */ loteId: string; ligadasAContrato?: { refAno: number; refMes: number }[]; mudaram?: MudouDeLocal[] }
+interface Efeitos { unidadesPrincipais: number; clientesInativos: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number; despesasPagas: number; /** O lote que está sendo gravado (a marca do custo de saldo inicial leva o id dele) */ loteId: string; ligadasAContrato?: { refAno: number; refMes: number }[]; mudaram?: MudouDeLocal[] }
 
 /** Endereço do cliente → a unidade "Principal" (mesmos campos da unidade). */
 function unidadePrincipalDe(c: Record<string, unknown>, empresaId: string, clienteId: string) {
@@ -648,8 +648,9 @@ async function gravarCliente(tx: Tx, l: LinhaAnalisada, dados: Record<string, un
   /** O cliente recém-criado não tem unidade: não precisa contar nem reler */
   let novo: Record<string, unknown> | null = null;
   if (l.status === "criar") {
-    const { jaFornecedor, ...resto } = dados;
-    const c = await tx.cliente.create({ data: { ...(resto as Prisma.ClienteUncheckedCreateInput), empresaId, ativo: true } });
+    const { jaFornecedor, inativo, ...resto } = dados;
+    const c = await tx.cliente.create({ data: { ...(resto as Prisma.ClienteUncheckedCreateInput), empresaId, ativo: inativo !== true } });
+    if (inativo === true) ef.clientesInativos++;
     // "Cliente e fornecedor" de quem já era fornecedor: um cadastro só, com as duas etiquetas, como na tela
     if (jaFornecedor) await aplicarPerfilFornecedor(empresaId, c, true, tx);
     clienteId = c.id; resultado = "criado"; novo = c as unknown as Record<string, unknown>;
@@ -1176,7 +1177,7 @@ async function gravarTudo(
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`importacao:${empresaId}`}))`;
   const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [],
     fora: analise.linhas.filter((l) => l.status === "fora").map(({ linha, rotulo, erros }) => ({ linha, rotulo, erros })) };
-  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0, mudaram, loteId: randomUUID() };
+  const ef: Efeitos = { unidadesPrincipais: 0, clientesInativos: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0, mudaram, loteId: randomUUID() };
   const usuarioId = o.usuarioId && (await tx.usuario.count({ where: { id: o.usuarioId } })) ? o.usuarioId : null;
   await reservarCodigos(tx, entidade, gravar, empresaId);
   const itens: ItemLote[] = [];
@@ -1219,6 +1220,8 @@ async function gravarTudo(
   if (ligadas) res.observacoes.push(ligadas);
   if (ef.despesasPagas)
     res.observacoes.push(`${ef.despesasPagas === 1 ? "1 despesa entrou paga" : `${ef.despesasPagas} despesas entraram pagas`}, com o pagamento na data da planilha.`);
+  if (ef.clientesInativos)
+    res.observacoes.push(`${ef.clientesInativos === 1 ? "1 cliente entrou inativo" : `${ef.clientesInativos} clientes entraram inativos`}, como no sistema anterior.`);
   if (ef.unidadesPrincipais)
     res.observacoes.push(`${ef.unidadesPrincipais} ${ef.unidadesPrincipais === 1 ? "cliente ganhou" : "clientes ganharam"} o local “Principal”, com o endereço do cadastro.`);
   if (cargosCriados.length)

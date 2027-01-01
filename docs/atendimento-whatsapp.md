@@ -297,6 +297,7 @@ O histórico de conversas antigo **não** entra (decisão do dono).
   - `components/atendimento/painel-os.tsx` e `components/clientes/conversas-whatsapp.tsx`;
   - `prisma/sql/2027-04-07_whatsapp_os.sql`.
 - PR 5:
+  - `lib/whatsapp/comando/` (os pedidos da equipe pelo WhatsApp, desligados por padrão): `docs/frivo-ia/comando-pelo-whatsapp.md`;
   - `lib/whatsapp/preferencias.ts`, `alarmes.ts`, `modelos.ts` e `embedded-signup.ts` (regras puras);
   - `lib/whatsapp/alarmes-server.ts`, `resposta-automatica-server.ts`, `modelos-server.ts` e `embedded-signup-server.ts`;
   - o sino e as Pendências: `lib/alertas/` (`sino`, `sino-server`, `pendencias`, `lidos`); o push: `lib/push/tipos.ts` e `eventos.ts`;
