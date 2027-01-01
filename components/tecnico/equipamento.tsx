@@ -50,6 +50,7 @@ import {
 } from "@/lib/tecnico/desfazer-cadastro";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
+import { AvisoInativo } from "@/components/tecnico/aviso-inativo";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { FolhaCorrigirEquipamento } from "@/components/tecnico/corrigir-equipamento";
 import { MSG_ILEGIVEL_AVISADA, MSG_ILEGIVEL_GUARDADA, ROTULO_ETIQUETA_ILEGIVEL } from "@/lib/equipamento/etiqueta-ilegivel";
@@ -581,6 +582,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         {/* A OS de um equipamento abre direto aqui: o serviço e o problema relatado à vista */}
         {r && <ServicoNoEquipamento r={r} x={x} />}
         {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
+        <AvisoInativo ativo={e.equipamento.ativo} />
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
           <p className="flex flex-wrap gap-x-3 text-sm">
             <SeloGarantia fim={e.equipamento.garantiaAte} avisoDias={e.equipamento.garantiaAvisoDias} texto />

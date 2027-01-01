@@ -49,6 +49,7 @@ export const adiantarDaOs = () => Promise.all([
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
+import { AvisoInativo } from "@/components/tecnico/aviso-inativo";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
 import { alternarTodos } from "@/lib/tecnico/lista-unidade";
@@ -452,9 +453,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, f
               const ehProximo = !!proximo && proximo === e.equipamento.id;
               const corpo = (
                 <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} marcador
-                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito || e.comColega || faltaCadastro) && (
+                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || e.equipamento.ativo === false || com || feito || e.comColega || faltaCadastro) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                         {faltaCadastro && <span className="basis-full text-atencao-texto" data-falta-cadastro>{faltaCadastro}</span>}
+                        <AvisoInativo ativo={e.equipamento.ativo} curto className="basis-full" />
                         {feito && <SeloFeito f={feito} />}
                         {/* 23/12, em dupla: quem já mexeu nele, para os dois não irem à mesma sala */}
                         {e.comColega && <span className="text-ink-muted" data-com-colega>Com {e.comColega}</span>}
