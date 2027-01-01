@@ -70,6 +70,7 @@ import { nomeAutomaticoOrcamento, nomeComOutroCliente, type ContextoNomeOrcament
 import { Select } from "@/components/ui/select";
 import type { LocalParaBuscar } from "@/lib/locais/busca";
 import { SeletorLocal } from "@/components/ui/seletor-local";
+import { localUnicoAtivo } from "@/lib/locais/unico";
 import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
 import { materiaisDaLinha } from "@/lib/orcamentos/metros-linha";
@@ -537,13 +538,21 @@ function Formulario({
 
   // Unidades e contatos do cliente para o "Para:"; trocar de cliente solta o que era do anterior
   const clienteAnterior = useRef(clienteId);
+  const localUnicoDe = useRef<string | null>(null);
   useEffect(() => {
-    if (clienteAnterior.current !== clienteId) { setUnidadeId(""); setContatoClienteId(""); clienteAnterior.current = clienteId; }
+    if (clienteAnterior.current !== clienteId) { setUnidadeId(""); setContatoClienteId(""); clienteAnterior.current = clienteId; localUnicoDe.current = clienteId || null; }
     if (!clienteId) { setDestinos({ unidades: [], contatos: [], cliente: null }); return; }
     let ativo = true;
     fetch(comManter(`/api/orcamentos/destinatario?clienteId=${encodeURIComponent(clienteId)}`, [inicial?.unidadeId]))
       .then((r) => (r.ok ? r.json() : { unidades: [], contatos: [], cliente: null }))
-      .then((d: OpcoesDestinatario) => { if (ativo) setDestinos({ unidades: d.unidades ?? [], contatos: d.contatos ?? [], cliente: d.cliente ?? null }); })
+      .then((d: OpcoesDestinatario) => {
+        if (!ativo) return;
+        setDestinos({ unidades: d.unidades ?? [], contatos: d.contatos ?? [], cliente: d.cliente ?? null });
+        // Cliente com um local só: já vem com ele. Uma vez por escolha do cliente (quem tirou o local não o vê voltar)
+        const unico = localUnicoDe.current === clienteId ? localUnicoAtivo(d.unidades ?? []) : null;
+        localUnicoDe.current = null;
+        if (unico) setUnidadeId((v) => v || unico);
+      })
       .catch(() => { if (ativo) setDestinos({ unidades: [], contatos: [], cliente: null }); });
     return () => { ativo = false; };
   }, [clienteId, versaoDestinos]);
