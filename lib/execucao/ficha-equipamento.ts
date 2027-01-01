@@ -43,7 +43,7 @@ export function enderecoDaCapa(equipamentoId: string, capa: { arquivo: string | 
   return null;
 }
 
-export interface QuemVeFicha { permissoes: unknown; role?: string | null }
+export interface QuemVeFicha { permissoes: unknown; role?: string | null; /** Perfil "Só os próprios": só o cadastro, sem o que veio de outra OS */ semHistorico?: boolean }
 
 const numero = (v: Prisma.Decimal | number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -71,7 +71,7 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
   // Sem visita a tirar: um id que nenhuma atividade tem (as consultas ficam iguais nos dois usos)
   const atividadeId = opcoes.foraDaAtividade ?? "";
   const modulos = await mapaDeModulos(empresaId, ["equipamentos", "pmoc"]);
-  const historico = modulos.equipamentos && pode(quem.permissoes as Permissoes, "equipamentos", "visualizar", quem.role ?? undefined);
+  const historico = !quem.semHistorico && modulos.equipamentos && pode(quem.permissoes as Permissoes, "equipamentos", "visualizar", quem.role ?? undefined);
   const lista = Prisma.join(ids);
 
   const [cadastros, capas, sugestoes, ilegiveis] = await Promise.all([

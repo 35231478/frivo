@@ -34,6 +34,12 @@ export function filtroOrdens(u: QuemVe | null | undefined): Prisma.OrdemServicoW
   return { OR: [{ vendedorId: id }, { orcamentoOrigem: { vendedorId: id } }, { criadoPorId: id }] };
 }
 
+/**
+ * No app do colaborador, a marca em OS fecha o que vem de OUTRA OS (o atendimento anterior, o "Antes de começar" e o
+ * histórico do equipamento): é o perfil do parceiro ou prestador, que vê só as OS da agenda dele.
+ */
+export const soAsOsDaAgenda = (u: QuemVe | null | undefined) => soProprios(u, "ordens");
+
 /** O mesmo filtro onde a tela não exige OS › Visualizar: quem não vê OS não alcança nenhuma. */
 export const filtroOrdensQueVe = (u: QuemVe | null | undefined): Prisma.OrdemServicoWhereInput =>
   pode(u?.permissoes, "ordens", "visualizar", u?.role ?? undefined) ? filtroOrdens(u) : { id: { in: [] } };

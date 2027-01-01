@@ -6,6 +6,7 @@ import { qrPeloCodigoDigitado, WHERE_QR_VALIDO } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { apresentarEquipamento, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
+import { soAsOsDaAgenda, type QuemVe } from "@/lib/escopo/proprios";
 import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
   if (!(await temModulo(empresaId, "qrcodes"))) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO("qrcodes") }, { status: 403 });
   // A ficha: a permissão do usuário E o módulo Equipamentos da empresa (o mesmo que o exigirPermissao conferia)
-  const veFicha = pode(user.permissoes as Permissoes, "equipamentos", "visualizar", user.role) && (await temModulo(empresaId, "equipamentos"));
+  const veFicha = !soAsOsDaAgenda(user as QuemVe) && pode(user.permissoes as Permissoes, "equipamentos", "visualizar", user.role) && (await temModulo(empresaId, "equipamentos"));
   const valor = (req.nextUrl.searchParams.get("valor") ?? "").slice(0, 500);
   const { token, codigo } = lerValorQr(valor);
   if (!token) return NextResponse.json({ erro: MSG_QR_NAO_RECONHECIDO }, { status: 400 });
