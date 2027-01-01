@@ -221,13 +221,13 @@ describe("o seletor com busca da casa", () => {
 describe("SeletorCadastro: o pé '+ Novo …' obedece à permissão de criar", () => {
   const CARGOS = [{ id: "c1", nome: "Técnico", ativo: true }, { id: "c2", nome: "Encarregado", ativo: true }];
 
-  async function comPermissoes(permissoes: Permissoes) {
+  async function comPermissoes(permissoes: Permissoes, entidade = "cargos", itens = CARGOS) {
     const { SeletorCadastro } = await import("@/components/cadastros/seletor-cadastro");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     await act(async () => {
       root.render(createElement(PermissoesProvider, {
         role: "OPERADOR", permissoes,
-        children: createElement(SeletorCadastro, { entidade: "cargos", itens: CARGOS, valor: "", onChange: () => {} }),
+        children: createElement(SeletorCadastro, { entidade: entidade as "cargos", itens, valor: "", onChange: () => {} }),
       }));
     });
     await esperar();
@@ -244,5 +244,17 @@ describe("SeletorCadastro: o pé '+ Novo …' obedece à permissão de criar", (
     await comPermissoes(permissoesVazias());
     expect($("[data-acao-busca]"), "sem a permissão de criar, não há atalho de cadastro").toBeFalsy();
     expect(rotulos()).toEqual(["Técnico", "Encarregado"]);
+  });
+
+  it("serviço: o mesmo formulário curto de Orçamentos, com o nome digitado (também quando a lista achou parecidos)", async () => {
+    await comPermissoes(permissoesTotais(), "servicos", [{ id: "s1", nome: "Limpeza de split 9.000 BTU", ativo: true }]);
+    await digitar("Limpeza de split");
+    expect(rotulos()).toEqual(["Limpeza de split 9.000 BTU"]);
+    await clicar($("[data-acao-busca]"));
+    await esperar();
+    const campos = [...document.querySelectorAll<HTMLInputElement>("[role=dialog] input, [role=dialog] select, [role=dialog] textarea")];
+    expect(campos).toHaveLength(3);
+    expect(campos[0].value).toBe("Limpeza de split");
+    expect(document.querySelector("[role=dialog]")!.textContent).toContain("Valor de venda");
   });
 });
