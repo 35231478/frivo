@@ -156,8 +156,8 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
       })
     : [];
 
-  // ── Próxima manutenção agendada ──
-  const proxima = cfg.mostrarProximaManutencao
+  // ── Próxima manutenção agendada (o baixado não anuncia: a visita que sobrou é da OS, não dele) ──
+  const proxima = cfg.mostrarProximaManutencao && equip.ativo
     ? await prisma.atividadeOs.findFirst({
         where: {
           empresaId, status: "AGENDADA", dataAgendada: { gte: inicioHojeBR() }, // a visita de hoje continua sendo a próxima, mesmo depois da hora

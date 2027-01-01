@@ -126,6 +126,11 @@ describe.skipIf(!URL_PG)("Caçada portal e configurações 5 (PostgreSQL real)",
     const d = await paginaQr();
     expect(d.historico.map((h: any) => h.numero)).toEqual(["OS-B"]);
     expect(d.proxima.tipo).toBe("OS-VALE");
+    // Baixado do cadastro: a página avisa que está inativo e não anuncia a visita que sobrou
+    await prisma.equipamento.update({ where: { id: "eq1" }, data: { ativo: false } });
+    const baixado = await paginaQr();
+    expect([baixado.inativo, baixado.proxima]).toEqual([true, null]);
+    await prisma.equipamento.update({ where: { id: "eq1" }, data: { ativo: true } });
   });
 
   it("PC5-7: WhatsApp do QR com +55, com 0 na frente e sem DDD", async () => {

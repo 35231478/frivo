@@ -345,6 +345,13 @@ describe("detalhe da OS: equipamentos atendidos", () => {
     expect($('[data-equipamento-vinculado="eqB"] [data-sem-checklist]')!.textContent).toBe("Tipo sem checklist cadastrado");
   });
 
+  it("equipamento baixado do cadastro: a visita que ainda não o atendeu avisa; a que já atendeu, não", async () => {
+    const baixado = { ...eqTela("eqA", "Split Sala 1").equipamento, ativo: false };
+    await montarDetalhe([eqTela("eqA", "Split Sala 1", { equipamento: baixado }), eqTela("eqB", "Split Sala 2"), eqTela("eqC", "Split Sala 3", { feito: true, equipamento: { ...baixado, id: "eqC" } })]);
+    expect([...document.body.querySelectorAll("[data-equip-inativo]")].map((x) => x.textContent)).toEqual(["Equipamento inativo no cadastro. Confirmar a visita."]);
+    expect($('[data-equipamento-vinculado="eqA"] [data-equip-inativo]')).not.toBeNull();
+  });
+
   it("sem checklist e com formulário ligado: mostra o andamento do formulário, sem falar em checklist", async () => {
     await montarDetalhe([eqTela("eqB", "Cassete", { itens: [], formulario: FORM })]);
     const b = $('[data-equipamento-vinculado="eqB"]')!;
