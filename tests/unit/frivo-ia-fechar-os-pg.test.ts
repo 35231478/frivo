@@ -592,6 +592,15 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     expect((await contasDe("os-1")).filter((c: any) => c.status !== "PARCELADO").map((c: any) => [Number(c.valor), dia(c.dataVencimento), c.formaPagamento])).toEqual([[116.68, HOJE, "PIX"], [116.66, "2027-01-15", "PIX"], [116.66, "2027-02-15", "PIX"]]);
   });
 
+  it("dito na frase, colado ao número da OS: 2x, entrada e 30 dias grava hoje e o mês seguinte, e não 30 e 60 dias", async () => {
+    await os({ id: "os-1" });
+    const { token, f } = await falar("fecha a os 1, 2x no pix, entrada e 30 dias", { os: "1", passos: ["faturar"] });
+    expect([f.parcelas, f.vencimento, f.cobranca?.formaPagamento]).toEqual([2, HOJE, "PIX"]);
+    expect((await confirmar(token, escolhas(f))).status).toBe(200);
+    // 350,00 em 2x
+    expect((await contasDe("os-1")).filter((c: any) => c.status !== "PARCELADO").map((c: any) => [Number(c.valor), dia(c.dataVencimento)])).toEqual([[175, HOJE], [175, "2027-01-15"]]);
+  });
+
   it("dito na frase: o prazo em dias vale sobre a data do modelo; o que não foi dito fica no padrão", async () => {
     await os({ id: "os-1" });
     const { f } = await falar("fecha a os 1 e manda o boleto para 20 dias", { os: "1", passos: ["boleto"], vencimento: "2027-03-03" });
