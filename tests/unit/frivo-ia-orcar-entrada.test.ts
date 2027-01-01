@@ -26,6 +26,7 @@ describe("a entrada dita na frase", () => {
     [`${O} em 3x com entrada de 30%`, `30% ${HOJE} 3x ${JAN}`],
     [`${O}, sinal de R$ 500 e o saldo em 30 dias`, `R$ 500 ${HOJE} 1x ${JAN}`],
     [`${O}, R$ 1.500,50 de entrada e 4 parcelas`, `R$ 1500.5 ${HOJE} 4x ${JAN}`],
+    [`${O}, entrada de R$ 300,05 e 3 parcelas`, `R$ 300.05 ${HOJE} 3x ${JAN}`],
     [`${O}, 2 mil de entrada e o resto em 5 vezes`, `R$ 2000 ${HOJE} 5x ${JAN}`],
     [`${O}, entrada de 500 reais e o resto em 2x`, `R$ 500 ${HOJE} 2x ${JAN}`],
     [`${O}, metade de entrada e o resto em 30 dias`, `50% ${HOJE} 1x ${JAN}`],

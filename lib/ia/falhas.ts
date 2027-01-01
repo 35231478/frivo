@@ -165,7 +165,8 @@ const VALOR_DITO = ["preparar_cobranca", "preparar_despesa", "preparar_baixa", "
 export function valoresDoTexto(texto: string): Set<number> {
   // "2 mil" antes de normalizar (que troca "mil" por 1000 e separa os dois números)
   const comMil = texto.replace(/(\d+(?:[.,]\d+)?)\s*mil\b/gi, (_, n: string) => String(Math.round(Number(n.replace(",", ".")) * 1000)));
-  const t = normalizarFala(comMil).replace(/r\$\s*/g, "");
+  // Os centavos de "300,05" ficam: normalizar tira o zero da frente ("sala 03") e leria 300,50
+  const t = normalizarFala(comMil.replace(/(\d,)(0\d)(?!\d)/g, "$1_$2")).replace(/,_/g, ",").replace(/r\$\s*/g, "");
   const out = new Set<number>();
   for (const m of t.matchAll(/(?<![\d,])(\d+)(?:[,.](\d{1,2}))?(?![\d])(\s*mil\b)?/g)) {
     const inteiro = Number(m[1]);
