@@ -29,9 +29,9 @@ Alarme falso: 0 de 150 frases parecidas.
 | erro de digitação | 34 de 35 |
 | termo comum | 50 de 52 |
 | valor por extenso | 35 de 35 |
-| falta algo | 25 de 26 |
+| falta algo | 24 de 26 |
 | dúvida | 14 de 14 |
-| Todas | 246 de 250 |
+| Todas | 245 de 250 |
 
 ## Frase por frase
 
@@ -268,7 +268,7 @@ Alarme falso: 0 de 150 frases parecidas.
 | 229 | voz | quanto ao material de escritório que a secretária comprou pela internet foram cento e sessenta e sete e quarenta no cartão e já foi pago no dia nove | Já paga · não informado · material de escritório · R$ 167,40 · 09/12/2026 · Banco Inter |
 | 230 | abreviação | licenciamento 2 vans 342,00 quit. 11/12 itaú impostos | Já paga · não informado · licenciamento 2 vans · R$ 342,00 · 11/12/2026 · Itaú |
 | 231 | termo comum | Ó, o dentista do convênio dos funcionários: 48 por cabeça, somos dez, então 480 redondos, vence dia 30 | Em aberto · não informado · convênio odontológico dos funcionários · R$ 480,00 · 30/12/2026 · Banco Inter |
-| 232 | falta algo | a gente fechou com a empresa de monitoramento, primeiro pagamento em 10 de janeiro, deixa no contas a pagar | Pergunta o valor da despesa |
+| 232 | falta algo | a gente fechou com a empresa de monitoramento, primeiro pagamento em 10 de janeiro, deixa no contas a pagar | Errou |
 | 233 | voz | a imobiliária central cobrou à parte o conserto da fechadura do galpão noventa e oito reais eu liquidei agorinha pelo itaú | Já paga · Imobiliária Central · conserto da fechadura do galpão · R$ 98,00 · 15/12/2026 · Itaú |
 | 234 | erro de digitação | oculos de protesão 12 un 198 reiais pagto dia 22/12 csa do construtor obras | Errou |
 | 235 | termo comum | Retirei 65 reais do caixa da loja pra comprar o bolo do aniversário da Ana | Já paga · não informado · bolo do aniversário da Ana · R$ 65,00 · 15/12/2026 · Caixa da loja |

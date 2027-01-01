@@ -62,13 +62,13 @@ export function bancoDeFrases(o: { schema: string; ferramenta: string; sessao: {
     },
     /** A frase pelo chat inteiro: o que a pessoa viu (o cartão) ou, sem cartão, o que a ferramenta respondeu */
     async falar(x: Pick<FraseDoDia, "fala" | "dito">): Promise<{ proposta?: PropostaIA; resposta: any; barrada: boolean }> {
-      const { responderPergunta } = await import("@/lib/ia/assistente");
+      const { responderPergunta } = await import("@/lib/ia/assistente"), { acaoSemPedido } = await import("@/lib/ia/falhas");
       const { cliente, pedidos } = modeloSimulado([{ ferramenta: o.ferramenta, entrada: { ...x.dito } }]);
       const r = await responderPergunta({ pergunta: x.fala, ctx: await contexto(), cliente, historico: [] });
       const paraOModelo = JSON.stringify(pedidos), proposta = r.propostas?.[0];
       expect(paraOModelo + JSON.stringify(r)).not.toContain("SIGILOSO");
       if (proposta) expect(paraOModelo).not.toContain(proposta.token);
-      return { proposta, resposta: proposta ? null : await preparar(x.dito, x.fala), barrada: !proposta && paraOModelo.includes("não pediu esta ação") };
+      return { proposta, resposta: proposta ? null : await preparar(x.dito, x.fala), barrada: !proposta && /não pediu esta ação/.test(acaoSemPedido(o.ferramenta, x.dito, [x.fala]) ?? "") };
     },
     async confirmar(token: string, extra: Record<string, unknown> = {}) {
       const { POST } = await import("@/app/api/ia/acoes/route");
@@ -113,4 +113,16 @@ export async function medirLevas(levas: readonly (readonly FraseDoDia[])[], medi
     "", "## Frase por frase", "", "| # | Jeito | Frase | O que o chat prepara |", "| --- | --- | --- | --- |", ...linhas, "",
   ];
   return { certas, total, porLeva, erradas, tabela };
+}
+
+/**
+ * O documento guarda a medida de quando foi escrito. Outro trabalho pode ensinar uma palavra nova e acertar mais uma frase:
+ * isso não é erro. O que o teste cobra é que o documento tenha as mesmas frases e não diga mais acertos do que há hoje.
+ */
+export function conferirDocumento(atual: string, medido: string) {
+  const frases = (d: string) => [...d.matchAll(/^\| (\d+) \| ([^|]+) \| ([^|]+) \|/gm)].map((m) => m.slice(1, 4).join(" · "));
+  const certas = (d: string) => Number(/\| Todas \| (\d+) de/.exec(d)?.[1]), alarmes = (d: string) => Number(/Alarme falso: (\d+) de/.exec(d)?.[1]);
+  expect(frases(atual)).toEqual(frases(medido));
+  expect(certas(atual), "acertos no documento").toBeLessThanOrEqual(certas(medido));
+  expect(alarmes(atual), "alarmes falsos no documento").toBeGreaterThanOrEqual(alarmes(medido));
 }

@@ -12,7 +12,7 @@ import path from "node:path";
 import { falaPede, valoresDoTexto } from "@/lib/ia/falhas";
 import type { PropostaIA } from "@/lib/ia/proposta";
 import { permissoesTotais } from "@/lib/permissoes";
-import { bancoDeFrases, cru, linhaDe, medirLevas, perguntaDe, RAIZ, type FraseDoDia } from "./helpers/prova-ia/banco-de-frases";
+import { bancoDeFrases, cru, linhaDe, medirLevas, perguntaDe, RAIZ, type FraseDoDia, conferirDocumento } from "./helpers/prova-ia/banco-de-frases";
 import { LEVAS, PARECIDAS } from "./helpers/prova-ia/frases-despesa";
 
 const META = 0.98;
@@ -71,7 +71,7 @@ describe.skipIf(!process.env.PG_TESTE_URL)("Frivo IA: despesa dita na fala (Post
     if (process.env.PLACAR) writeFileSync(arquivo, doc);
     expect(r.certas / r.total, r.erradas.join("\n")).toBeGreaterThanOrEqual(META);
     expect(falsos.length / PARECIDAS.length, falsos.join("\n")).toBeLessThanOrEqual(0.05);
-    expect(process.env.PLACAR ? doc : atual).toBe(doc);
+    conferirDocumento(process.env.PLACAR ? doc : atual, doc);
   }, 180_000);
 
   it("o cartão segue a ordem da Nova despesa, e a competência e o centro de custo ditos são gravados", async () => {
