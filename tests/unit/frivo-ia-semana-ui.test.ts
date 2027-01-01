@@ -159,7 +159,7 @@ describe("Sua semana", () => {
     expect(q("[data-semana-erro]")).not.toBeNull();
     resposta = { status: 200, corpo: { cartoes: SEMANA } };
     await clicar(q("[data-semana-erro] [data-tentar-de-novo]"));
-    expect(qs("[data-cartao-semana]")).toHaveLength(5);
+    expect(qs("[data-cartao-semana]")).toHaveLength(4); // o quinto está em dia: fica na linha Sem pendência
   });
 
   it("sem cara de IA nos textos", async () => {
