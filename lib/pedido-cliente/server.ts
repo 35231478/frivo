@@ -8,6 +8,8 @@
  * Um jeito só: o "Registrar PC recebido" da fatura (medição) também passa por `registrarPedido`, e a fatura
  * que estava "Aguardando PC" avança sozinha quando todas as OS e orçamentos dela têm pedido (ou foram liberados).
  */
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { somaDasNegociacoes } from "@/lib/orcamentos/valor-da-negociacao-server";
 import { TAMANHO_MAX_PEDIDO } from "@/lib/pedido-cliente/arquivo";
 import { cache } from "react";
 import type { Prisma } from "@prisma/client";
@@ -100,8 +102,8 @@ export async function resumoOsAguardando(where: Prisma.OrdemServicoWhereInput) {
 /** Contagem e total (R$) dos orçamentos aguardando dentro de um filtro de lista */
 export async function resumoOrcamentosAguardando(where: Prisma.OrcamentoWhereInput) {
   const w = { AND: [where, whereOrcamentoAguardando()] };
-  const r = await prisma.orcamento.aggregate({ where: w, _count: { _all: true }, _sum: { totalGeral: true } });
-  return { quantidade: r._count._all, total: num(r._sum.totalGeral) };
+  const r = await somaDasNegociacoes(w);
+  return { quantidade: r.quantidade, total: r.valor };
 }
 
 /* ───────── registrar o pedido ───────── */
@@ -372,11 +374,11 @@ async function empenhosDoContrato(empresaId: string, contratoId: string | null) 
 export async function totalLigado(osIds: string[], orcamentoIds: string[]) {
   const [valores, orcs, origens] = await Promise.all([
     valoresDasOs(osIds),
-    orcamentoIds.length ? prisma.orcamento.findMany({ where: { id: { in: orcamentoIds } }, select: { id: true, totalGeral: true } }) : [],
+    orcamentoIds.length ? prisma.orcamento.findMany({ where: { id: { in: orcamentoIds } }, select: { id: true, tipo: true, totalGeral: true, valorMensal: true } }) : [],
     osIds.length ? prisma.ordemServico.findMany({ where: { id: { in: osIds }, orcamentoOrigemId: { not: null } }, select: { orcamentoOrigemId: true } }) : [],
   ]);
   const jaNaOs = new Set(origens.map((o) => o.orcamentoOrigemId));
-  return [...valores.values()].reduce((s, v) => s + v, 0) + orcs.filter((o) => !jaNaOs.has(o.id)).reduce((s, o) => s + num(o.totalGeral), 0);
+  return [...valores.values()].reduce((s, v) => s + v, 0) + orcs.filter((o) => !jaNaOs.has(o.id)).reduce((s, o) => s + valorDaNegociacao(o), 0);
 }
 
 /** Corrigir o pedido (número, data, valor, observação, anexo) — as ligações ficam */

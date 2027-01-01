@@ -8,6 +8,8 @@
  * - Faturar gera a fatura e a conta a receber. A nota e o boleto não saem daqui.
  * - Se o valor mudar entre o cartão e o Confirmar, nada é gravado: por isso ele vai no selo.
  */
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { somaDasNegociacoes } from "@/lib/orcamentos/valor-da-negociacao-server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { diaBR, ehTecnico, lista, nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
@@ -133,7 +135,7 @@ async function prepararAprovacao(i: z.infer<typeof entradaAprovacao>, ctx: Conte
   if (!(PODE_APROVAR_PELA_EQUIPE as readonly string[]).includes(o.status)) return { erro: `O ${o.codigo} está encerrado. Reabra pela tela do orçamento.` };
   if (diaCivilPassou(o.validadeEm, agoraDe(ctx))) return { erro: `A validade do ${o.codigo} venceu em ${diaBR(o.validadeEm)}. Ajuste pela tela do orçamento.` };
   const quem = i.quem && i.quem.length >= 2 ? i.quem : nomeCli(o.cliente)!.slice(0, 120);
-  const total = Number(o.totalGeral);
+  const total = valorDaNegociacao(o);
 
   // O que a aprovação faz sozinha (lib/orcamentos/aprovado-server): a pessoa lê antes de confirmar
   const avisos: string[] = [];
@@ -271,16 +273,16 @@ async function orcamentosAguardando(i: { vendedor?: string }, ctx: ContextoIA) {
   // O mesmo recorte do cartão "Em aberto" da tela Orçamentos; o vencido fica à parte
   const de = (card: string) => comEscopo({ empresaId: ctx.empresaId, ...(v && { vendedorId: v.id }), ...(condCardPeriodoOrcamentos(card, agora) as object) }, escopoOrcamentos(ctx));
   const [soma, linhas, vencidos] = await Promise.all([
-    prisma.orcamento.aggregate({ where: de("EM_ABERTO"), _count: true, _sum: { totalGeral: true } }),
+    somaDasNegociacoes(de("EM_ABERTO")),
     prisma.orcamento.findMany({
       where: de("EM_ABERTO"), orderBy: [{ enviadoEm: "asc" }, { criadoEm: "asc" }], take: 15,
-      select: { id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, visualizadoEm: true, enviadoEm: true, totalGeral: true, clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+      select: { id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, visualizadoEm: true, enviadoEm: true, totalGeral: true, valorMensal: true, clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     }),
     prisma.orcamento.count({ where: de("VENCIDO") }),
   ]);
   const nota = vencidos ? { vencidosSemResposta: vencidos } : {};
-  if (!soma._count) return { encontrado: false, mensagem: `Nenhum orçamento${v ? ` de ${v.nome}` : ""} esperando resposta.`, ...nota };
-  return { ...lista(v ? `Em aberto, de ${v.nome}` : "Em aberto", `/orcamentos?card=EM_ABERTO&periodo=todos${v ? `&vendedorId=${v.id}` : ""}`, soma._count, linhas.map((o) => itemDoOrcamento(o, agora)), 15, Number(soma._sum.totalGeral ?? 0), ["orçamento", "orçamentos"]), ...nota };
+  if (!soma.quantidade) return { encontrado: false, mensagem: `Nenhum orçamento${v ? ` de ${v.nome}` : ""} esperando resposta.`, ...nota };
+  return { ...lista(v ? `Em aberto, de ${v.nome}` : "Em aberto", `/orcamentos?card=EM_ABERTO&periodo=todos${v ? `&vendedorId=${v.id}` : ""}`, soma.quantidade, linhas.map((o) => itemDoOrcamento(o, agora)), 15, soma.valor, ["orçamento", "orçamentos"]), ...nota };
 }
 
 /* ───────── as ferramentas ───────── */

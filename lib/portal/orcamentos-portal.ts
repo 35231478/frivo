@@ -27,8 +27,8 @@ export interface OrcamentoDoHistorico {
   tipo: string;
   status: string;
   totalGeral: unknown;
-  /** a proposta de contrato sem itens vale pelo valor mensal */
-  valorMensal?: unknown;
+  /** a proposta de contrato vale pelo valor da cobrança */
+  valorMensal: unknown;
   validadeEm: Date | null;
   tokenPublico: string;
   enviadoEm: Date | null;

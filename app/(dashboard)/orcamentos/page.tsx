@@ -1,5 +1,6 @@
+import { somaDasNegociacoes } from "@/lib/orcamentos/valor-da-negociacao-server";
 import { ignorarAcento } from "@/lib/busca-sem-acento";
-import { PROPOSTA_SEM_ITENS, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { comEscopo, filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
 import { FILTRO_VISTORIAS, contarVistoriasSemOrcamento, vistoriasSemOrcamento } from "@/lib/orcamentos/vistorias-lista-server";
@@ -103,14 +104,10 @@ export default async function OrcamentosPage({
   const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
   // Quadros da lista: o período, o tipo de negociação e o tipo de item (busca e demais filtros mexem só na lista)
   const noPeriodo = condPeriodoOrcamentos(periodo);
-  // A proposta de contrato sem itens soma pelo valor mensal (lib/orcamentos/valor-da-negociacao)
+  // A proposta de contrato soma pelo valor da cobrança (lib/orcamentos/valor-da-negociacao)
   const soma = async (c: string) => {
-    const doQuadro = { empresaId, AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] };
-    const [todos, semItens] = await Promise.all([
-      prisma.orcamento.aggregate({ where: doQuadro, _sum: { totalGeral: true }, _count: true }),
-      prisma.orcamento.aggregate({ where: { ...doQuadro, ...PROPOSTA_SEM_ITENS }, _sum: { valorMensal: true } }),
-    ]);
-    return { v: Math.round((Number(todos._sum.totalGeral ?? 0) + Number(semItens._sum.valorMensal ?? 0)) * 100) / 100, q: todos._count };
+    const r = await somaDasNegociacoes({ empresaId, AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] });
+    return { v: r.valor, q: r.quantidade };
   };
 
   // R5: as vistorias sem orçamento viram um filtro à vista (só para quem vê OS; COM-1: no escopo das OS)
