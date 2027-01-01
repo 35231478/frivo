@@ -2,7 +2,7 @@
  * Os vencimentos que o formulário do contrato mostra e o que a edição não muda (23/12, como no Conta Azul). Regras puras.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
+import { primeiraCobrancaJaVencida, vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
 import { campoTravadoMudou } from "@/lib/contratos/edicao";
 
 const hoje = "2026-12-23";
@@ -52,6 +52,24 @@ describe("o contrato que veio da planilha, só com o dia do vencimento", () => {
     expect(vencimentoFixoAntesDaGeracao("DIA_FIXO_MES", 5, "25")).toBe(true);
     expect(vencimentoFixoAntesDaGeracao("DIA_FIXO_MES", 5, 1)).toBe(false);
     expect(vencimentoFixoAntesDaGeracao("DIAS_APOS_FATURAMENTO", 5, 25)).toBe(false);
+  });
+});
+
+describe("a proposta avisa quando a 1ª cobrança do contrato já sai vencida, como o contrato direto", () => {
+  const vencida = (inicio: string, diaFaturamento: number, diaFixoMes: number, dia = "2027-01-04") =>
+    primeiraCobrancaJaVencida({ inicio, periodicidade: "MENSAL", diaFaturamento, tipoVencimento: "DIA_FIXO_MES", diaFixoMes }, { hoje: dia });
+  it("vencer sempre no dia 10 e começar no dia 15: avisa; no dia 20, não", () => {
+    expect(vencida("2027-01-15", 1, 10)).toBe(true);
+    expect(vencida("2027-01-15", 1, 20)).toBe(false);
+    expect(vencida("2027-01-15", 1, 15)).toBe(false);
+  });
+  it("o dia da geração depois do vencimento: avisa; o último dia do mês, não", () => {
+    expect(vencida("2027-02-01", 25, 5)).toBe(true);
+    expect(vencida("2027-02-01", 25, 31)).toBe(false);
+  });
+  it("sem a data de início, compara os dois dias", () => {
+    expect(vencida("", 25, 5)).toBe(true);
+    expect(vencida("", 1, 10)).toBe(false);
   });
 });
 

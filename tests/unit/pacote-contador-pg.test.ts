@@ -436,6 +436,7 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
       expect((await conferenciaDoMes("e1", "2026-08")).mensalidadesAFaturar).toBe(0);
       await contrato("ctM", {});
       await contrato("ctAuto", { faturamentoAutomatico: true }); // a rotina diária cobra
+      await prisma.faturamentoContratoExecucao.create({ data: { empresaId: "e1", contratoId: "ctAuto", refAno: 2026, refMes: 8 } }); // está na fila dela
       await contrato("ctPago", {}, { status: "RECEBIDO" });
       await contrato("ctCanc", { status: "CANCELADO" });
       await contrato("ctSet", {}, { refMes: 9 });
@@ -453,6 +454,34 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     } finally {
       await prisma.contaReceber.deleteMany({ where: { contratoId: { in: ids } } });
       await prisma.medicao.deleteMany({ where: { id: "mM" } });
+      await prisma.contrato.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
+
+  it("mensalidade sem fatura do contrato automático ativo: conta a que a rotina diária não vai mais cobrar", async () => {
+    const { conferenciaDoMes } = await import("@/lib/contador/fechamento-server");
+    const auto = (id: string, dia = 5, conta: object = {}) => prisma.contrato.create({ data: {
+      id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", faturamentoAutomatico: true, dataInicio: new Date("2026-01-01"), valorMensal: 450, diaFaturamento: dia,
+      contasReceber: { create: { empresaId: "e1", clienteId: "c1", numero: `${id}/202608`, descricao: "Mensalidade", valor: 450, dataVencimento: new Date("2026-08-31"), refAno: 2026, refMes: 8, status: "PREVISTO", ...conta } },
+    } });
+    const execucao = (contratoId: string, situacao: string) => prisma.faturamentoContratoExecucao.create({ data: { empresaId: "e1", contratoId, refAno: 2026, refMes: 8, situacao: situacao as any } });
+    const quantas = async (dia: string) => (await conferenciaDoMes("e1", "2026-08", new Date(`${dia}T15:00:00Z`))).mensalidadesAFaturar;
+    const ids = ["aLigado", "aFila", "aCancelado", "aPago", "aDia31"];
+    try {
+      await auto("aLigado"); // ligado depois do mês: nenhuma execução
+      // Em agosto, a rotina ainda cobra; depois que o mês passa, não volta nele
+      expect([await quantas("2026-08-20"), await quantas("2026-09-02"), await quantas("2026-09-20")]).toEqual([0, 1, 1]);
+      await auto("aFila"); await execucao("aFila", "PENDENCIA");
+      await auto("aCancelado"); await execucao("aCancelado", "CANCELADA");
+      await auto("aPago", 5, { status: "RECEBIDO" });
+      expect([await quantas("2026-08-20"), await quantas("2026-09-20")]).toEqual([1, 2]);
+      // Dia 31 que a rotina não viu: até o dia 3 ela recupera; depois, não
+      await auto("aDia31", 31);
+      await prisma.$executeRaw`UPDATE contratos SET atualizado_em = '2026-08-01' WHERE id = 'aDia31'`;
+      expect([await quantas("2026-09-03"), await quantas("2026-09-04")]).toEqual([2, 3]);
+      expect((await conferenciaDoMes("e2", "2026-08", new Date("2026-09-20T15:00:00Z"))).mensalidadesAFaturar).toBe(0);
+    } finally {
+      await prisma.contaReceber.deleteMany({ where: { contratoId: { in: ids } } });
       await prisma.contrato.deleteMany({ where: { id: { in: ids } } });
     }
   });

@@ -39,7 +39,9 @@ import { faixaDaColuna, ondeCompetenciaDaReceita } from "@/lib/financeiro/movime
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { lerPeriodo } from "@/lib/periodo";
-import { chaveDiaCivil, chaveHojeBR, periodoInstanteBR } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR, partesBR, periodoInstanteBR } from "@/lib/fuso";
+import { contratosJaCobrados } from "@/lib/faturamento/medicao-contrato-server";
+import { rotinaAindaCobra } from "@/lib/faturamento/rotina-contratos";
 import { nomeDeArquivo, nomeDoComprovante, type ContagensFechamento } from "@/lib/contador/fechamento";
 
 export interface CtxFechamento { empresa: EmpresaDoTimbre; geradoEm: string }
@@ -255,6 +257,29 @@ async function receitasSemNota(empresaId: string, mes: string) {
   return { faturas: new Set(contas.filter((c) => diaDaReceita(c).slice(0, 7) === mes).map((c) => c.medicaoId)).size, mensalidades: antecipadas.length };
 }
 
+/** As mensalidades do contrato automático ativo que a rotina diária não vai mais cobrar: só saem pelo Faturar o mês */
+async function mensalidadesForaDaRotina(empresaId: string, ano: number, mes: number, agora: Date): Promise<number> {
+  const contratos = await prisma.contrato.findMany({
+    where: {
+      empresaId, status: "ATIVO", faturamentoAutomatico: true,
+      contasReceber: { some: { excluidaEm: null, status: "PREVISTO", medicaoId: null, lancamentoId: null, refAno: ano, refMes: mes, valor: { gt: 0 } } },
+    },
+    select: {
+      id: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, diaFaturamento: true, diaFixoMes: true, diaVencimento: true, atualizadoEm: true,
+      cliente: { select: { diaFaturamento: true } },
+    },
+  });
+  if (!contratos.length) return 0;
+  const ids = contratos.map((c) => c.id);
+  const [execucoes, cobrados] = await Promise.all([
+    prisma.faturamentoContratoExecucao.findMany({ where: { empresaId, contratoId: { in: ids }, refAno: ano, refMes: mes }, select: { contratoId: true, situacao: true, medicao: { select: { status: true } } } }),
+    contratosJaCobrados(prisma, ids, ano, mes),
+  ]);
+  const porContrato = new Map(execucoes.map((e) => [e.contratoId, e]));
+  const p = partesBR(agora), hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
+  return contratos.filter((c) => !cobrados.has(c.id) && !rotinaAindaCobra(c, porContrato.get(c.id), { ano, mes }, hoje, c.cliente.diaFaturamento)).length;
+}
+
 /** As contagens do que falta no mês (a tela mostra antes de baixar; o LEIA-ME repete) */
 export async function conferenciaDoMes(empresaId: string, mes: string, agora: Date = new Date()): Promise<ContagensFechamento> {
   const dias = diasDoMes(mes);
@@ -318,7 +343,7 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     notaForaDoFrivo,
     faturasSemNota: semNota.faturas,
     mensalidadesSemNota: semNota.mensalidades,
-    mensalidadesAFaturar: aFaturar.length,
+    mensalidadesAFaturar: aFaturar.length + (await mensalidadesForaDaRotina(empresaId, ano, m, agora)),
     enviadoAntesDeReabrir: !!reabriu && !!enviou && enviou.criadoEm < reabriu.criadoEm,
     recebidasSemXml,
     naoConciliados,
