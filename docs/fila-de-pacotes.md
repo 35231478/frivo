@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (01/01/2027)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530), o BJ (#2546) e o BK (#2567) também já entraram. Na fila: BL.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530), o BJ (#2546), o BK (#2567) e o BL (#2598) também já entraram. Na fila: BM.
 
 ## Situação
 
@@ -30,9 +30,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BI | 14, de #2503 a #2516 | `claude/pacote-fila-31-12-bi`, sobre a master | `fdfac4442` | #2530, já na master |
 | BJ | 24, de #2517 a #2529 e de #2531 a #2541 | `claude/pacote-bj`, sobre a master | `395baa72e` | #2546, já na master |
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
-| BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | a ponta do ramo | PR próprio |
+| BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | `9426f3563` | #2598, já na master |
+| BM | 11 até agora, de #2593 a #2597 e de #2599 a #2604 | `claude/pacote-bm`, sobre a master com o BL | a ponta do ramo | PR próprio, quando a lista fechar |
 
-- **O que chegar agora:** a lista do BL está fechada no #2592. O que vier depois vai para o BM.
+- **O que chegar agora:** a lista do BM está aberta. A coordenação diz quais PRs entram e quando o PR abre.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -442,6 +443,17 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Importar planilha: Corrigir, Retirar a linha e Importar como local do cliente;
   - Implantação: o resultado da importação fica na tela até fechar;
   - app do técnico: Falta completar, sugestão de Antes e Depois, OS reaberta com o motivo, falta de assinatura, Continuar equipamento e Próxima parada.
+
+### BM
+
+- **PRs até agora, na ordem:** #2593, #2594, #2595, #2596, #2597, #2599, #2600, #2601, #2602, #2603 e #2604. Nenhum tem SQL.
+- **Conflito:** só na Implantação, #2601 com o #2591. Ficam a nota em uma linha e os botões de receitas e despesas.
+- **Consertado no pacote:** a cobrança do material usado no app (#2604) passou a filtrar pela empresa, como pede a trava do projeto.
+- **Cruzamentos com teste:**
+  - a peça comprada para a OS, usada no app e com a nota depois: um custo, uma cobrança e uma conta a pagar (#2599, #2603 e #2604);
+  - fornecedor cadastrado sem CNPJ: a nota que chega depois acha a compra já recebida (#2600 e #2603);
+  - Serviço já feito: o material vira um item, uma baixa e um custo (#2588 e #2604);
+  - orçamento recusado e enviado de novo: a página antiga não aprova (#2594 e #2595).
 
 ## Arquivos de SQL
 

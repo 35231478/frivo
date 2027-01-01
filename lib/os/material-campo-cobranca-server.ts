@@ -41,30 +41,31 @@ export async function prepararCobrancaCampo(empresaId: string, osId: string, pro
 }
 
 interface UsoCampo {
-  id: string; ordemServicoId: string; produtoId: string | null; descricao: string; quantidade: number; removido: boolean;
+  id: string; empresaId: string; ordemServicoId: string; produtoId: string | null; descricao: string; quantidade: number; removido: boolean;
   /** Quanto este uso valia antes desta gravação (0 = acabou de nascer) */
   antes: number;
 }
 
 /** Quanto deste produto a OS já cobra fora do campo: o material de item cobrado (peça do serviço, produto, kit) e o produto sem material */
-async function cobradoNaOs(tx: Tx, osId: string, produtoId: string): Promise<number> {
+async function cobradoNaOs(tx: Tx, empresaId: string, osId: string, produtoId: string): Promise<number> {
   const [materiais, itens] = await Promise.all([
-    tx.osMaterial.aggregate({ where: { ordemServicoId: osId, produtoId, OR: [{ linhaProduto: { isNot: null } }, { item: { tipo: "PRODUTO" } }] }, _sum: { quantidade: true } }),
-    tx.osItemOrcamento.aggregate({ where: { ordemServicoId: osId, produtoId, tipo: "PRODUTO", materialCampoId: null, materialId: null, materiais: { none: {} } }, _sum: { quantidade: true } }),
+    tx.osMaterial.aggregate({ where: { ordemServicoId: osId, ordemServico: { empresaId }, produtoId, OR: [{ linhaProduto: { isNot: null } }, { item: { tipo: "PRODUTO" } }] }, _sum: { quantidade: true } }),
+    tx.osItemOrcamento.aggregate({ where: { ordemServicoId: osId, ordemServico: { empresaId }, produtoId, tipo: "PRODUTO", materialCampoId: null, materialId: null, materiais: { none: {} } }, _sum: { quantidade: true } }),
   ]);
   return Number(materiais._sum.quantidade ?? 0) + Number(itens._sum.quantidade ?? 0);
 }
 
 /** A peça que a OS já cobra: o campo cobra só o que passa dela. Ver `mudancaDoExcedente`. */
 async function acertarExcedente(tx: Tx, uso: UsoCampo, atual: ItemDoCampo | null, cobranca: CobrancaCampo | null, cobrado: number) {
+  const { empresaId } = uso;
   const outros = await tx.atividadeMaterial.aggregate({
-    where: { ordemServicoId: uso.ordemServicoId, produtoId: uso.produtoId, removidoEm: null, doCliente: false, id: { not: uso.id } }, _sum: { quantidade: true },
+    where: { empresaId, ordemServicoId: uso.ordemServicoId, produtoId: uso.produtoId, removidoEm: null, doCliente: false, id: { not: uso.id } }, _sum: { quantidade: true },
   });
   const mudou = mudancaDoExcedente({ cobradoNaOs: cobrado, outros: Number(outros._sum.quantidade ?? 0), antes: uso.antes, depois: uso.removido ? 0 : uso.quantidade });
   const mudar = async (i: ItemDoCampo, quantidade: number) => {
     const plano = planoDoItemCampo({ quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), conferirCampo: i.conferirCampo }, { quantidade, removido: false });
-    if (plano.acao === "remover") await tx.osItemOrcamento.deleteMany({ where: { id: i.id, conferirCampo: true } });
-    if (plano.acao === "atualizar") await tx.osItemOrcamento.updateMany({ where: { id: i.id, conferirCampo: true }, data: { quantidade: plano.quantidade, valorTotal: plano.valorTotal } });
+    if (plano.acao === "remover") await tx.osItemOrcamento.deleteMany({ where: { id: i.id, ordemServico: { empresaId }, conferirCampo: true } });
+    if (plano.acao === "atualizar") await tx.osItemOrcamento.updateMany({ where: { id: i.id, ordemServico: { empresaId }, conferirCampo: true }, data: { quantidade: plano.quantidade, valorTotal: plano.valorTotal } });
   };
   if (mudou > 0) {
     if (atual) await mudar(atual, Number(atual.quantidade) + mudou);
@@ -75,7 +76,7 @@ async function acertarExcedente(tx: Tx, uso: UsoCampo, atual: ItemDoCampo | null
   let resta = -mudou;
   if (!(resta > 0)) return;
   const itens = await tx.osItemOrcamento.findMany({
-    where: { ordemServicoId: uso.ordemServicoId, produtoId: uso.produtoId, materialCampoId: { not: null }, conferirCampo: true }, orderBy: { ordem: "desc" }, select: SELECT_ITEM_CAMPO,
+    where: { ordemServicoId: uso.ordemServicoId, ordemServico: { empresaId }, produtoId: uso.produtoId, materialCampoId: { not: null }, conferirCampo: true }, orderBy: { ordem: "desc" }, select: SELECT_ITEM_CAMPO,
   });
   for (const i of [...itens.filter((x) => x.id === atual?.id), ...itens.filter((x) => x.id !== atual?.id)]) {
     const tira = Math.min(resta, Number(i.quantidade));
@@ -97,7 +98,7 @@ export async function sincronizarItemCampo(tx: Tx, uso: UsoCampo, cobranca: Cobr
   if (uso.produtoId) {
     // Um uso por vez do mesmo produto nesta OS: dois técnicos juntos não cobram (nem deixam de cobrar) a mesma sobra
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campo-cobranca:${uso.ordemServicoId}:${uso.produtoId}`}))`;
-    const cobrado = await cobradoNaOs(tx, uso.ordemServicoId, uso.produtoId);
+    const cobrado = await cobradoNaOs(tx, uso.empresaId, uso.ordemServicoId, uso.produtoId);
     if (cobrado > 0) return acertarExcedente(tx, uso, atual, cobranca, cobrado);
   }
   if (atual) {

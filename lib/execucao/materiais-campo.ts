@@ -150,7 +150,7 @@ function apresentar(l: Pick<Linha, "id" | "clientId" | "produtoId" | "descricao"
 
 /** O item cobrado acompanha o uso (Leva I.2). `antes` = quanto o uso valia antes desta gravação (0 = nasceu agora). */
 const acompanharCobranca = (tx: Prisma.TransactionClient, l: Linha, antes: number, quantidade: number, removido: boolean, cobranca: CobrancaCampo | null = null) =>
-  sincronizarItemCampo(tx, { id: l.id, ordemServicoId: l.ordemServicoId, produtoId: l.produtoId, descricao: l.descricao, antes, quantidade, removido }, cobranca);
+  sincronizarItemCampo(tx, { id: l.id, empresaId: l.empresaId, ordemServicoId: l.ordemServicoId, produtoId: l.produtoId, descricao: l.descricao, antes, quantidade, removido }, cobranca);
 
 async function executar<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T | Resultado<never>> {
   try {
