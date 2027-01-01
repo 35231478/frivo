@@ -80,6 +80,13 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
     return [...conta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
   }, [tecnicoDoFiltro, escolhidas]);
 
+  // Quem foi demitido ou inativado some da escolha de quem entra, mas é justamente quem sai: o nome vem das visitas marcadas
+  const quemSai = useMemo(() => {
+    const fora = new Map<string, string>();
+    for (const l of escolhidas) if (l.colaboradorId && l.colaborador && !colaboradores.some((c) => c.value === l.colaboradorId)) fora.set(l.colaboradorId, l.colaborador);
+    return fora.size ? [...[...fora].map(([value, nome]) => ({ value, label: `${nome} (inativo)` })), ...colaboradores] : colaboradores;
+  }, [escolhidas, colaboradores]);
+
   function abrir(a: AcaoLoteAtividades) {
     setAcao(a); setErro(""); setItens(null); setAvisar(true); setMudouAntes(false);
     setNaTela(Object.fromEntries(escolhidas.filter((l) => l.agendada).map((l) => [l.id, { dia: chaveDiaBR(l.agendada!), hora: l.semHorario ? null : horaBR(l.agendada!) }])));
@@ -196,7 +203,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
             {!itens && acao === "trocar-tecnico" && (
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">Sai
-                  <BuscaSelect value={de} onChange={(v) => setDe(v || "")} options={colaboradores} placeholder="Escolha" rotulo="Sai" />
+                  <BuscaSelect value={de} onChange={(v) => setDe(v || "")} options={quemSai} placeholder="Escolha" rotulo="Sai" />
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">Quem entra
                   <select value={umSo ? "um" : "livres"} onChange={(e) => setUmSo(e.target.value === "um")} data-modo-troca className="h-9 max-lg:h-11 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink">

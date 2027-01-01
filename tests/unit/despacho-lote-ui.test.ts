@@ -53,7 +53,7 @@ const linha = (id: string, identificador: string, colaboradorId = "t1") => ({
 const ATIVIDADES = [linha("a1", "OS-0012"), linha("a2", "OS-0013"), linha("a3", "OS-0014", "t2")];
 const OPCOES = { clientes: [], colaboradores: [{ value: "t1", label: "João" }, { value: "t2", label: "Rita" }, { value: "t3", label: "Caio" }] };
 
-async function montar(qs = "", { podeEditar = true } = {}) {
+async function montar(qs = "", { podeEditar = true, atividades = ATIVIDADES } = {}) {
   nav.qs = qs;
   const [{ AtividadesListaClient }, { PermissoesProvider }] = await Promise.all([
     import("@/components/atividades/atividades-lista-client"), import("@/components/providers/permissoes-provider"),
@@ -62,7 +62,7 @@ async function montar(qs = "", { podeEditar = true } = {}) {
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
     root!.render(createElement(PermissoesProvider, { role: podeEditar ? "ADMIN" : "TECNICO", permissoes, children:
-      createElement(AtividadesListaClient as any, { atividades: ATIVIDADES, total: ATIVIDADES.length, pagina: 1, porPagina: 25, opcoes: OPCOES }),
+      createElement(AtividadesListaClient as any, { atividades, total: atividades.length, pagina: 1, porPagina: 25, opcoes: OPCOES }),
     }));
   });
   await esperar();
@@ -78,6 +78,14 @@ const umTecnicoSo = async () => {
 };
 
 describe("o dia do despachante na lista de Atividades", () => {
+  it("colaborador demitido com visitas marcadas: Sai já vem com o nome dele", async () => {
+    await montar("", { atividades: [{ ...linha("a1", "OS-0012", "t9"), colaborador: "Rafael" }, { ...linha("a2", "OS-0013", "t9"), colaborador: "Rafael" }] });
+    await marcar("a1"); await marcar("a2");
+    await clicar($("[data-lote-trocar-tecnico]"));
+    const janela = $("[data-janela-lote]")!;
+    expect(txt(janela) + [...janela.querySelectorAll("input")].map((i) => i.value).join(" ")).toContain("Rafael (inativo)");
+  });
+
   it("sem marcar, sem barra; marcar mostra Remarcar e Trocar técnico; sem ordens › editar, sem caixas", async () => {
     await montar();
     expect($("[data-barra-lote-atividades]")).toBeNull();
