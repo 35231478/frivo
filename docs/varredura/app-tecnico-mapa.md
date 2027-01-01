@@ -168,7 +168,7 @@ Conferido no banco ao fim do dia, OS por OS:
 | Saiu do dia | ok | OS reagendada pelo escritório: "OS-1294 reagendada para 24/12 · Entendi"; depois do Entendi não volta |
 | Reabrir OS com comissão liberada | ok | não reabre e diz por quê ("Fale com quem faz o fechamento") |
 | Parceiro (Paulo) na OS concluída | ok | não vê "Reabrir" |
-| "Próxima parada" depois de concluir | pendente | sugere a OS-1292 (pausada desde 20/12) em vez da OS de hoje ainda por fazer |
+| "Próxima parada" depois de concluir | corrigido (31/12) | sugeria a OS-1292 (pausada desde 20/12); agora é a mesma que o Meu dia põe em destaque |
 | Corretiva: checklist antes de "Iniciar atendimento" | pendente | o checklist já pode ser respondido antes de iniciar |
 | Equipamento "Feito" com o botão "Continuar: checklist" | pendente (visual) | o botão continua no equipamento já feito |
 | OS de cadastro sem foto de antes | ok | o equipamento fica "Feito" com o aviso "Sem foto de antes" (o tipo não pede) |
@@ -427,3 +427,20 @@ Prints: `docs/varredura/prints/app-tecnico/assumir-visita/`.
 | OS › Material, despesa, conclusão e assinatura sem sinal | Sobem na volta do sinal, uma vez cada | ok |
 
 Relatório: `docs/app-tecnico/primeiro-dia-do-convite.md`. Prints: `docs/varredura/prints/app-tecnico/primeiro-dia/`.
+
+## Um dia inteiro do técnico (31/12, sinal ruim e sem sinal)
+
+| Tela | O que faz | Resultado |
+|---|---|---|
+| Hoje › "+" › Serviço já feito, sem sinal | Abre a tela guardada no celular | corrigido |
+| Hoje › Serviço já feito · Falta conferir | Leva ao relato que ainda não virou OS | corrigido |
+| Hoje › Parado › OS reaberta | Mostra o motivo escrito pelo escritório | corrigido |
+| OS reaberta › Concluir atividade | Dia, horários, tempo de serviço e pausas | corrigido |
+| Hoje › Concluídas | "Falta a assinatura do cliente" | corrigido |
+| OS › Continuar equipamento, depois de fechar o app | Volta ao equipamento que estava aberto | corrigido |
+| Hoje, com o sinal voltando por um instante | A OS concluída continua em Concluídas | corrigido |
+| OS concluída › Ir para a próxima | Abre a próxima do dia, e não a pausada | corrigido |
+| Preventiva com 18 itens, corretiva com peça, modelo exigente e duas seguidas | Do "Cheguei" à assinatura | ok |
+| Serviço já feito › cartão fechado no meio | Volta como estava | ok |
+
+Relatório: `docs/app-tecnico/dia-do-tecnico-31-12.md`. Prints: `docs/prints/dia-do-tecnico/`.
