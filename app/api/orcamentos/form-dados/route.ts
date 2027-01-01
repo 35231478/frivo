@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { dadosNovoOrcamento } from "@/lib/orcamentos/form-dados";
 import { limiteDeDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 
 /**
  * Dados do construtor de orçamento para abrir FORA da página /orcamentos/novo — a gaveta
@@ -12,6 +13,9 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("orcamentos", "criar");
   if (guard.erro) return guard.resposta;
+  // Preço de venda: fica no escritório (decisão da coordenação, 01/01/2027)
+  const doApp = bloqueioPainelTecnico(guard.session);
+  if (doApp) return doApp;
   const empresaId = guard.session.user!.empresaId;
   const { searchParams } = new URL(req.url);
   const osId = searchParams.get("osId");
