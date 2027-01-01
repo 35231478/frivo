@@ -2,7 +2,7 @@
  * Build na Vercel sem estourar a memória (hotfix do deploy do #288): na Vercel o next build não checa tipos nem
  * lint e usa um heap menor; no CI e local continua checando, com o heap que a checagem pede. Ver docs/build-memoria.md.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HEAP_COM_TIPOS_MB, HEAP_VERCEL_MB, comoNaVercel, nodeOptionsDoBuild } from "../../scripts/build.mjs";
 import { LIVRE_MINIMO_MB, MAQUINA_VERCEL_MB, PICO_AVISO_MB, PICO_MAXIMO_MB, acompanhar, avaliarPico, memoriaDaArvore } from "../../scripts/memoria-do-build.mjs";
@@ -212,5 +212,54 @@ describe("pico de memória do build (scripts/memoria-do-build.mjs)", () => {
       expect(pico.maior).toBeGreaterThan(150);
       expect(pico.soma).toBeGreaterThan(pico.maior + 20);
     } finally { process.kill(-pai.pid!, "SIGKILL"); }
+  });
+});
+
+describe("arquivo comum no servidor: só o escritório", () => {
+  const carregar = () => import("../../next.config");
+  const grupo = (name: string | null, ...pais: any[]) => ({ name, parentsIterable: pais });
+  const pedaco = (name: string | null, ...grupos: any[]) => ({ name, groupsIterable: grupos });
+
+  it("separa as telas e as rotas do escritório do app do técnico, do portal, da entrada e dos links públicos", async () => {
+    const { telaDoEscritorio, rotaDoEscritorio } = await carregar();
+    expect(["app/(dashboard)/ordens/page", "app/(dashboard)/@camada/(.)ordens/[id]/page"].every(telaDoEscritorio)).toBe(true);
+    for (const fora of ["app/tecnico/page", "app/(portal)/portal/login/page", "app/(publico)/orcamento/[token]/page", "app/(auth)/login/page", "app/offline/page", "app/(dashboard)/layout", "middleware"]) {
+      expect(telaDoEscritorio(fora), fora).toBe(false);
+    }
+    expect(["app/api/ordens/route", "app/api/ordens/[...rota]/route", "app/api/tecnicos/route"].every(rotaDoEscritorio)).toBe(true);
+    for (const fora of ["app/api/tecnico/meu-dia/route", "app/api/portal/boletos/route", "app/api/publico/orcamento/[token]/route", "app/api/qr/[token]/route", "app/api/auth/[...nextauth]/route", "app/api/portal-auth/[...nextauth]/route", "app/api/cron/arts/route", "app/(publico)/relatorio/[token]/pdf/route"]) {
+      expect(rotaDoEscritorio(fora), fora).toBe(false);
+    }
+  });
+
+  it("as pastas de fora existem: renomear uma delas sem mudar a lista a poria no arquivo do escritório", async () => {
+    const { API_FORA_DO_ESCRITORIO } = await carregar();
+    expect(API_FORA_DO_ESCRITORIO.filter((p) => !existsSync(new URL(`app/api/${p}`, raiz)))).toEqual([]);
+  });
+
+  it("a rota agrupada (pedaço sem nome) segue o grupo que a pede; se alguém de fora também pede, fica fora", async () => {
+    const { PEDACOS_DO_SERVIDOR: g } = await carregar();
+    const escritorio = grupo("app/api/ordens/[...rota]/route"), tecnico = grupo("app/api/tecnico/[...rota]/route");
+    const qual = (p: any) => (["comumTelas", "comumRotas", "restoTelas", "restoRotas", "foraDoEscritorio"] as const).filter((n) => g[n].chunks(p));
+    expect(qual(pedaco(null, grupo(null, escritorio)))).toEqual(["comumRotas", "restoRotas"]);
+    expect(qual(pedaco(null, grupo(null, grupo(null, escritorio))))).toEqual(["comumRotas", "restoRotas"]);
+    expect(qual(pedaco(null, grupo(null, tecnico)))).toEqual(["foraDoEscritorio"]);
+    expect(qual(pedaco(null, grupo(null, escritorio, tecnico)))).toEqual(["foraDoEscritorio"]);
+    expect(qual(pedaco("app/(dashboard)/ordens/page", grupo("app/(dashboard)/ordens/page")))).toEqual(["comumTelas", "restoTelas"]);
+    expect(qual(pedaco("app/tecnico/page", grupo("app/tecnico/page")))).toEqual(["foraDoEscritorio"]);
+  });
+
+  it("pedaços que se pedem em círculo não travam a busca", async () => {
+    const { PEDACOS_DO_SERVIDOR: g } = await carregar();
+    const a = grupo(null), b = grupo(null, a, grupo("app/api/ordens/route")); a.parentsIterable.push(b);
+    expect(g.comumRotas.chunks(pedaco(null, a))).toBe(true);
+  });
+
+  it("só no servidor de produção: navegador, middleware e next dev ficam como estão", async () => {
+    const { juntarRepetidosNoServidor, PEDACOS_DO_SERVIDOR } = await carregar();
+    const rodar = (dev: boolean, nextRuntime?: string) => { const c = { optimization: { splitChunks: { cacheGroups: { framework: 1 } } as any } }; juntarRepetidosNoServidor(c, { dev, nextRuntime }); return c.optimization.splitChunks.cacheGroups; };
+    expect(rodar(false, "nodejs")).toEqual({ framework: 1, ...PEDACOS_DO_SERVIDOR });
+    for (const r of [rodar(true, "nodejs"), rodar(false, "edge"), rodar(false)]) expect(r).toEqual({ framework: 1 });
+    expect(() => juntarRepetidosNoServidor({ optimization: { splitChunks: false } }, { dev: false, nextRuntime: "nodejs" })).not.toThrow();
   });
 });

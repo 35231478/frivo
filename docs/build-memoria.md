@@ -213,7 +213,7 @@ O job "Build de produção" roda com `FRIVO_BUILD_COMO_VERCEL=1`:
   livre dos 8 (acima de 7168 MB), avisa. Com menos de 0,5 GB (acima de **7680 MB**), o CI reprova. O limite não é o do aviso
   porque o build de hoje mede 7119 MB: a variação de uma rodada para outra travaria a fila sem defeito novo.
 
-## 24/12: o arquivo comum no servidor (testado, fora por enquanto)
+## 24/12: o arquivo comum no servidor (testado, fora até 01/01)
 
 **A causa do crescimento:** 157 dos 192 MB do servidor são cópias. O padrão do Next só junta em arquivo comum o pedaço de
 20 KB ou mais; o módulo menor é copiado em cada uma das 993 telas e rotas.
@@ -236,11 +236,59 @@ servidor recém-aberto, mediana de 5 rodadas:
 O limite combinado era 100 ms. As telas do portal, de entrada e dos links públicos têm o mesmo perfil do app do técnico (de 1
 para 7 MB). Para voltar, o arquivo comum das telas tem de valer só para as telas do escritório.
 
+## 01/01/2027: o arquivo comum só no escritório
+
+**Problema:** a publicação de hoje chegou a 7.260 MB, com a trava em 7.680.
+
+**O que mudou** (`juntarRepetidosNoServidor`, `next.config.ts`): dois arquivos comuns no servidor.
+- **Telas do escritório:** o módulo que 120 telas ou mais usam.
+- **Rotas de API do escritório:** o módulo que 300 rotas ou mais usam. O arquivo tem menos de 1 MB.
+- **Fora:** app do técnico, portal, entrada, links públicos, crons e webhooks (`API_FORA_DO_ESCRITORIO`).
+
+**Por que as rotas de API entram:** 124 dos 195 MB do servidor são as rotas de API do escritório, quase tudo cópia. As telas do
+escritório somam 13 MB fora dos pedaços comuns. Só com as telas a compilação continua em 6,6 GB.
+
+**Medição** (master `e10b772d3`, `VERCEL=1`, 4 CPUs, build limpo num grupo de 8 GB, teto de 5632, soma do RSS a cada 0,2 s):
+
+| Cenário | Compilação | Páginas | **Pico total (RSS)** | Pico no log do build | Tempo |
+|---|---|---|---|---|---|
+| Antes | 6.654 MB | 7.127 MB | **7.127 MB** | 7.006 MB | 640 s |
+| Só as telas do escritório | 6.565 MB | 6.710 MB | **6.710 MB** | 6.597 MB | 608 s |
+| Telas e rotas do escritório, 1ª rodada | 5.850 MB | 5.159 MB | **5.850 MB** | 5.625 MB | 495 s |
+| **Telas e rotas do escritório, versão final** | 5.807 MB | 5.140 MB | **5.807 MB** | 5.681 MB | 516 s |
+| **Versão final com o Pacote BK** (`3397ceab5`) | 5.862 MB | 5.217 MB | **5.862 MB** | 5.698 MB | 528 s |
+
+**Primeira chamada** num servidor recém-aberto, sem carregar as telas ao ligar (`preloadEntriesOnStart: false`, como na
+Vercel). Mediana de 6 a 7 rodadas, na versão final:
+
+| | Antes | Depois | Diferença |
+|---|---|---|---|
+| App do técnico (tela) | 809 ms | 811 ms | +2 ms |
+| App do técnico: Meu dia (rota) | 763 ms | 755 ms | -8 ms |
+| App do técnico: agenda (rota) | 753 ms | 759 ms | +6 ms |
+| App do técnico: atividade (rota) | 1222 ms | 1201 ms | -21 ms |
+| Entrada do escritório | 446 ms | 449 ms | +3 ms |
+| Entrada do portal | 438 ms | 442 ms | +4 ms |
+| Portal: início | 781 ms | 829 ms | +48 ms |
+| Portal: financeiro | 751 ms | 750 ms | -1 ms |
+| Orçamento pelo link público | 638 ms | 637 ms | -1 ms |
+| Fatura pelo link público | 556 ms | 554 ms | -2 ms |
+| Relatório da OS pelo link público | 1193 ms | 1195 ms | +2 ms |
+| Ordens de serviço (tela) | 1417 ms | 1343 ms | -74 ms |
+| Contas a receber (tela) | 1393 ms | 1364 ms | -29 ms |
+| Clientes (tela) | 1385 ms | 1328 ms | -57 ms |
+| Uma OS (rota do escritório) | 885 ms | 876 ms | -10 ms |
+| Notificações (rota do escritório) | 484 ms | 548 ms | +64 ms |
+
+Na primeira rodada das medições o início do portal deu +9 ms, e Notificações, +81 ms. Nenhuma passou de 100 ms.
+
+**Respostas:** 1.479 telas e rotas abertas nos dois builds, com o mesmo status e o mesmo tipo, sem erro de servidor.
+
 ## Plano B
 
 Se o build do CI reprovar pelo pico de memória, há duas saídas:
 - **Enhanced Builds da Vercel:** máquina de build maior (mais memória e CPU). É **pago**, e a decisão é do Zé.
-- **Voltar com o arquivo comum**, só nas telas do escritório (seção acima). As `cpus` da geração já são 1.
+- **Baixar o mínimo de rotas** do arquivo comum (`ROTAS_PARA_O_COMUM`), medindo de novo a primeira chamada.
 
 Para acompanhar, veja a linha "[build] Pico de memória" no log do build, na Vercel e no CI. Para repetir a medição local,
 rode `VERCEL=1 npm run build`.
