@@ -425,13 +425,13 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     }
   });
 
-  it("mensalidade do mês sem fatura: avisa só a prevista do contrato ativo que se fatura à mão", async () => {
+  it("mensalidade do mês sem fatura: avisa a prevista que o Faturar o mês cobra, também do contrato encerrado", async () => {
     const { conferenciaDoMes } = await import("@/lib/contador/fechamento-server");
     const contrato = (id: string, dados: object, conta: object = {}) => prisma.contrato.create({ data: {
       id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2026-01-01"), valorMensal: 450, ...dados,
       contasReceber: { create: { empresaId: "e1", clienteId: "c1", numero: `${id}/202608`, descricao: "Mensalidade", valor: 450, dataVencimento: new Date("2026-08-31"), refAno: 2026, refMes: 8, status: "PREVISTO", ...conta } },
     } });
-    const ids = ["ctM", "ctAuto", "ctPago", "ctCanc", "ctSet"];
+    const ids = ["ctM", "ctAuto", "ctPago", "ctCanc", "ctSet", "ctEnc", "ctSusp", "ctEncPago"];
     try {
       expect((await conferenciaDoMes("e1", "2026-08")).mensalidadesAFaturar).toBe(0);
       await contrato("ctM", {});
@@ -445,6 +445,11 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
       const m = await prisma.medicao.create({ data: { id: "mM", empresaId: "e1", clienteId: "c1", numero: "mM", tokenPublico: "tok-mM", status: "PC_RECEBIDO" } });
       await prisma.contaReceber.updateMany({ where: { contratoId: "ctM" }, data: { medicaoId: m.id } });
       expect((await conferenciaDoMes("e1", "2026-08")).mensalidadesAFaturar).toBe(0);
+      // Encerrado ou suspenso com a parcela do mês em aberto: ela continua a faturar. A recebida, não
+      await contrato("ctEnc", { status: "ENCERRADO", dataFim: new Date("2026-08-31") });
+      await contrato("ctSusp", { status: "SUSPENSO", faturamentoAutomatico: true });
+      await contrato("ctEncPago", { status: "ENCERRADO" }, { status: "RECEBIDO" });
+      expect((await conferenciaDoMes("e1", "2026-08")).mensalidadesAFaturar).toBe(2);
     } finally {
       await prisma.contaReceber.deleteMany({ where: { contratoId: { in: ids } } });
       await prisma.medicao.deleteMany({ where: { id: "mM" } });

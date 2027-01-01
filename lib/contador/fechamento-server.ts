@@ -283,9 +283,11 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     // A nota emitida pelo Frivo grava o endereço dela no próprio sistema; a registrada à mão, não
     prisma.medicaoNf.count({ where: { emitidaEm: instante, medicao: { empresaId, status: { not: "CANCELADA" } }, OR: [{ url: null }, { NOT: { url: { startsWith: "/api/fiscal/notas/" } } }] } }),
     receitasSemNota(empresaId, mes),
-    // A mensalidade que ninguém faturou (a do contrato automático é da rotina diária)
+    // A mensalidade que ninguém faturou, pelos contratos do Faturar o mês (contratosQueCobram): a do contrato suspenso ou
+    // encerrado com a parcela do mês em aberto também. A do automático ativo é da rotina diária, que não olha os parados
     prisma.contaReceber.findMany({
-      where: { empresaId, excluidaEm: null, status: "PREVISTO", medicaoId: null, refAno: ano, refMes: m, valor: { gt: 0 }, contrato: { status: "ATIVO", faturamentoAutomatico: false } },
+      where: { empresaId, excluidaEm: null, status: "PREVISTO", medicaoId: null, lancamentoId: null, refAno: ano, refMes: m, valor: { gt: 0 },
+        contrato: { OR: [{ status: "ATIVO", faturamentoAutomatico: false }, { status: { notIn: ["ATIVO", "CANCELADO"] } }] } },
       select: { contratoId: true }, distinct: ["contratoId"],
     }),
     prisma.financeiroFechamento.findFirst({ where: { empresaId, competencia: mes, acao: "REABRIR" }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
