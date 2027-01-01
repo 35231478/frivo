@@ -24,7 +24,7 @@ const SELECT_CONTA = { id: true, descricao: true, boletoStatus: true, boletoLinh
 function mensagemDeUmaConta(p: ParcelaVencida, c: Prisma.ContaReceberGetPayload<{ select: typeof SELECT_CONTA }>, o: { cliente: string; pix?: string | null; empresa?: string }): string {
   const emitido = c.boletoStatus === "EMITIDO";
   return mensagemCobranca({
-    cliente: o.cliente, descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), valor: formatarMoeda(p.saldo), vencimento: diaBR(p.vencimento),
+    cliente: o.cliente, descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), valor: formatarMoeda(p.saldo), vencimento: diaBR(p.vencimento) ?? "—",
     linhaDigitavel: emitido ? c.boletoLinhaDigitavel : null, pixBoleto: emitido ? c.boletoPixCopiaECola : null, linkBoleto: p.linkBoleto, pix: o.pix, empresa: o.empresa, vencida: !p.semJuros,
   });
 }

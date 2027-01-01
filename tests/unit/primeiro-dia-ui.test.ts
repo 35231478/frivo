@@ -140,7 +140,7 @@ describe("Novo colaborador que usa o app, em empresa que já trabalha", () => {
     await digitar($<HTMLInputElement>("input[name='cpf']")!, "529.982.247-25");
     await digitar($<HTMLInputElement>("input[name='telefone']")!, "(11) 98888-7777");
     if (!usaApp) await clicar($("[data-usa-app-campo] [role=switch], [data-usa-app-campo] input"));
-    await clicar([...document.querySelectorAll("button")].find((b) => /^(Cadastrar|Salvar)/.test(txt(b))));
+    await clicar([...document.querySelectorAll("button")].find((b) => /^(Cadastrar|Salvar)/.test(txt(b))) ?? null);
     await flush();
     expect(chamadas.find((c) => c.metodo === "POST")?.url).toBe("/api/tecnicos");
   };
