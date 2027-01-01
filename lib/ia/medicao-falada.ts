@@ -213,3 +213,40 @@ export function numeroDaPergunta(t: string): number | null {
 }
 /** A unidade diz uma grandeza medida (pressão, temperatura, corrente, tensão) */
 export const perguntaDeMedicao = (texto: string, unidade: string | null) => familiaDoItem({ texto, unidade }) !== "outra";
+
+/* ───────── As medições ditas, sem checklist ───────── */
+
+const NOME_DA_PARTE: Record<string, string> = {
+  succao: "de sucção", descarga: "de descarga", teste: "de teste", saida: "de saída", entrada: "de entrada", compressor: "do compressor", ventilador: "do ventilador", bomba: "da bomba", camara: "da câmara",
+  agua: "da água", ambiente: "ambiente",
+};
+const NOME_DA_FAMILIA: Partial<Record<Familia, string>> = { corrente: "corrente", tensao: "tensão", pressao: "pressão", temperatura: "temperatura", diferenca: "diferença de temperatura" };
+/** As grandezas sem família: a palavra e a unidade, se dita, têm de ser dela ("vácuo de 300 mícrons") */
+const OUTRAS: [RegExp, string, string[]][] = [[/\bvacuo\b/, "vácuo", ["µmHg"]], [/\bvazao\b/, "vazão", ["m³/h"]], [/\bumidade\b/, "umidade", ["%"]], [/\bcapacitancia\b/, "capacitância", ["µF"]]];
+const daFamilia = (n: Numero): Familia | undefined => (n.unidade ? DA_UNIDADE[n.unidade] ?? "outra" : undefined);
+
+/** As leituras de instrumento que a fala traz ("corrente 6,2 A", "pressão de sucção 118"), para avisar que não foram lançadas. O peso não entra: é o gás usado */
+export function medicoesDitas(fala: string): string[] {
+  const ditas = fala.split(/[;\n]|\.(?!\d)/).flatMap((frase) => {
+    // "Baixa 118 e alta 310 psi", "pressões, baixa 118 e alta 300": a grandeza dita uma vez vale para a parte que veio sem ela
+    const daFrase = new Set([...palavrasDaGrandeza(frase).map((p) => p.familia), ...numerosPossiveis(frase).flatMap((n) => daFamilia(n) ?? [])].filter((x) => NOME_DA_FAMILIA[x]));
+    const unica = daFrase.size === 1 ? [...daFrase][0] : undefined;
+    return frase.split(/,(?!\d)/).flatMap(separarLeituras).flatMap((t) => {
+      if (IDEAL.test(t) || AJUSTE.test(t)) return [];
+      const palavras = palavrasDaGrandeza(t), outra = OUTRAS.find(([re]) => re.test(t));
+      return numerosPossiveis(t).flatMap((n) => {
+        const valor = `${n.valor.toLocaleString("pt-BR")}${n.unidade ? ` ${n.unidade}` : ""}`, daUnidade = daFamilia(n);
+        const perto = ([...palavras].reverse().find((p) => p.pos < n.pos) ?? palavras[0])?.familia;
+        if (outra && perto === "outra") return !n.unidade || outra[2].includes(n.unidade) ? [`${outra[1]} ${valor}`] : [];
+        // "Delta T de 11 graus": a palavra diz mais que a unidade
+        const familia = perto === "diferenca" && (!daUnidade || daUnidade === "temperatura") ? perto : daUnidade ?? perto ?? (unica && partesDitas(t, unica).length ? unica : undefined);
+        const nome = familia && NOME_DA_FAMILIA[familia];
+        if (!nome) return [];
+        const partes = partesDitas(t, familia);
+        if (familia === "diferenca") return [`${partes.includes("super") ? "superaquecimento" : partes.includes("sub") ? "sub-resfriamento" : nome} ${valor}`];
+        return [[nome, ...partes.map((p) => (p === "entrada" && /\bretorno\b/.test(t) ? "de retorno" : NOME_DA_PARTE[p])).filter(Boolean), valor].join(" ")];
+      });
+    });
+  });
+  return [...new Set(ditas)];
+}

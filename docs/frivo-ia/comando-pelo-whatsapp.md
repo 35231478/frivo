@@ -58,6 +58,7 @@ A leitura, o cartão e a gravação são os da tela Serviço já feito (`lib/os/
 - **O Confirmar.** Só então as fotos são baixadas da Meta, reduzidas ao tamanho da foto do app e gravadas. Com um equipamento, ficam nele; com vários, na OS. A data original da foto não entra: o WhatsApp a retira.
 - **Uma OS só.** Dois toques, a repetição da Meta ou a queda no meio não criam outra. Se cair depois de abrir a OS, o Confirmar de novo termina a mesma, e nenhum texto diz que nada foi gravado.
 - **O que não entrou é dito:** foto que a Meta não entregou, item obrigatório do checklist que segurou a conclusão.
+- **Medição dita** ("corrente 6,2 amperes") não é lançada, porque fica no checklist. O resumo mostra a medição antes do Confirmar e diz onde lançar. Só conta número com a grandeza ou a unidade; faixa, valor ideal, ajuste do controle e peso do gás não contam.
 - **Cancelar** devolve as fotos para o cartão seguinte.
 
 Ficha do checklist, medição e foto de antes e depois seguem na tela: pela conversa a OS que exige esses itens é registrada e não conclui.

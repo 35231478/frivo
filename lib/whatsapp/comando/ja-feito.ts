@@ -3,7 +3,9 @@
  * Serviço já feito (lib/os/ja-feita); aqui fica só o que a conversa tem de próprio: reconhecer o pedido, perguntar o que
  * falta, juntar as respostas e montar o resumo.
  */
+import { normalizarFala as textoDaFala } from "@/lib/ia/contar";
 import { normalizarFala } from "@/lib/ia/entender";
+import { medicoesDitas } from "@/lib/ia/medicao-falada";
 import { errosDoCartao, type CartaoJaFeita, type Lido, type OperacaoPronta } from "@/lib/os/ja-feita/cartao";
 import type { Escolhivel, JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
 import { horasDitas, type CampoLido, type LeituraFala } from "@/lib/os/ja-feita/leitura";
@@ -106,6 +108,11 @@ export function linhasDoJaFeito(c: CartaoJaFeita): string[] {
 export const oQueAcontece = (semEquipamento: boolean | undefined, aviso: boolean): string =>
   semEquipamento ? "Sem equipamento, a OS é registrada e fica em aberto. Para concluir, responder com o equipamento."
     : `A OS é concluída, salvo item obrigatório pendente. ${aviso ? "O relatório sai para o cliente." : "O cliente não é avisado."}`;
+/** A medição fica no checklist, que a conversa não preenche: o que foi dito não some calado */
+export function medicaoNaoLancada(fala: string): string[] {
+  const ditas = medicoesDitas(textoDaFala(fala));
+  return ditas.length ? [`Medição não lançada: ${ditas.slice(0, 6).join("; ")}${ditas.length > 6 ? ` e mais ${ditas.length - 6}` : ""}. Para lançar, cancelar aqui e usar a tela Serviço já feito.`] : [];
+}
 const fotosNoTexto = (n: number) => (n >= MAX_FOTOS_NA_CONVERSA ? `Fotos: ${n}, o limite por pedido. As outras ficam de fora.` : n ? `Fotos: ${n}. As enviadas antes do Confirmar também entram.` : "Sem foto. As enviadas antes do Confirmar entram na OS.");
 
 export function textoDoJaFeito(linhas: string[], o: { fotos: number; fim: string[] }): string {
