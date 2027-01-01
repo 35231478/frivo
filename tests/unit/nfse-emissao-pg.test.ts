@@ -276,7 +276,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
         "A emissão em Produção ainda não está liberada: nesta fase as notas saem só em Homologação (testes).",
         "O certificado digital venceu: envie o novo em Dados fiscais.",
         "A emissão de NFS-e não está ligada. Fale com o suporte do Frivo.",
-        "A fatura 2026-0012 já tem NF registrada à mão (nº 555): não emitimos outra.",
+        "A fatura 2026-0012 já tem NF registrada à mão (nº 555): outra não é emitida.",
       ]);
     });
 

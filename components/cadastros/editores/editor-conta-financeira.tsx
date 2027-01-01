@@ -192,9 +192,11 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
       const d = await imp?.json().catch(() => null);
       if (!imp?.ok) toast(d?.erro ?? "A conta foi criada, mas o extrato não entrou. Importe de novo.", "erro");
       setSalvando(false);
-      onSalvo(r.item);
       const mes = imp?.ok && typeof d?.fim === "string" ? `&mes=${d.fim.slice(0, 7)}` : "";
+      // Navega antes de avisar quem abriu: o router.refresh() da lista, se vier primeiro, é descartado pelo push e a navegação
+      // fica presa (a conciliação não abria e a lista não mostrava a conta)
       router.push(`/financeiro/contas-financeiras/${encodeURIComponent(String(r.item.id))}?aba=pendentes${imp?.ok ? mes : "&importar=1"}`);
+      onSalvo(r.item);
       router.refresh(); // o Voltar do navegador relê a lista
       return;
     }

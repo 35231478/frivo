@@ -260,6 +260,7 @@ describe.skipIf(!URL_PG)("Executado por: ficha, congelamento, relatório e PDF (
   it("o PDF público da atividade: o 'Responsável técnico' (R18) com a função e o registro de quem executou; com a seção desligada, só o nome do técnico", async () => {
     const { tokenRelatorio } = await prisma.atividadeOs.findUnique({ where: { id: "a1" }, select: { tokenRelatorio: true } });
     const pdf = () => rota("(publico)/relatorio/atividade/[id]/pdf", "GET", undefined, { id: "a1" }, `https://app.exemplo.com/relatorio/atividade/a1/pdf?t=${tokenRelatorio}`);
+    const semFoto = async () => prisma.relatorioOs.updateMany({ where: { empresaId: "e1" }, data: { modeloAplicado: (await import("@prisma/client")).Prisma.DbNull } });
     const ligado = await pdf();
     expect(ligado.status, ligado.texto.slice(0, 200)).toBe(200);
     const t1 = await textoDoPdf(ligado.bytes);
@@ -271,14 +272,19 @@ describe.skipIf(!URL_PG)("Executado por: ficha, congelamento, relatório e PDF (
 
     const cfg = { ...CONFIG_RELATORIO_PADRAO, executadoPor: { ativo: false, cliente: true } };
     expect((await rota("api/configuracoes/impressao-os", "PUT", cfg)).status).toBe(200);
+    // O relatório já emitido não muda; o que ainda não guarda a configuração dele segue a da empresa
+    expect(await textoDoPdf((await pdf()).bytes)).toContain("Técnico de refrigeração · CREA SP-506");
+    await semFoto();
     const t2 = await textoDoPdf((await pdf()).bytes);
     expect(t2).toContain("RESPONSÁVEL TÉCNICO");
     expect(t2).not.toContain("Técnico de refrigeração · CREA SP-506");
     // O antigo "só interno" (ativo, sem cliente): relatório único (21/12), não aparece para ninguém
     expect((await rota("api/configuracoes/impressao-os", "PUT", { ...CONFIG_RELATORIO_PADRAO, executadoPor: { ativo: true, cliente: false } })).status).toBe(200);
+    await semFoto();
     const { executadoPorConforme, executadoPorDaAtividade } = await exec();
-    expect(await executadoPorConforme("e1", () => executadoPorDaAtividade("a1", "e1"))).toEqual([]);
+    expect(await executadoPorConforme("os1", "e1", () => executadoPorDaAtividade("a1", "e1"))).toEqual([]);
     expect((await rota("api/configuracoes/impressao-os", "PUT", CONFIG_RELATORIO_PADRAO)).status).toBe(200);
-    expect(await executadoPorConforme("e1", () => executadoPorDaAtividade("a1", "e1"))).toHaveLength(2);
+    await semFoto();
+    expect(await executadoPorConforme("os1", "e1", () => executadoPorDaAtividade("a1", "e1"))).toHaveLength(2);
   });
 });

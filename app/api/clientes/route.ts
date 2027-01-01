@@ -159,6 +159,7 @@ export async function POST(req: NextRequest) {
     await Promise.all([
       validarRefEmpresa("tabelaPreco", resto.tabelaPrecoId, empresaId, "Tabela de preço", { novoAtivo: true }),
       validarRefEmpresa("tecnico", responsavelTecnicoId, empresaId, "Responsável técnico"),
+      validarRefEmpresa("relatorioModelo", resto.relatorioModeloId, empresaId, "Modelo de relatório"),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 

@@ -33,6 +33,7 @@ export interface ClienteDaFicha {
   indicadorInscricaoEstadual?: string | null;
   optanteSimples?: boolean | null;
   segmento?: string | null;
+  relatorioModelo?: { nome: string } | null;
   tabelaPreco?: { nome: string; ativo?: boolean | null } | null;
   emailsFaturamento?: string[] | null;
   whatsappFaturamento?: string | null;
@@ -109,6 +110,8 @@ export function secoesDaFicha(c: ClienteDaFicha, jaAVista: JaAVista = {}): Secao
       ["Segmento", c.segmento ? LABELS_SEGMENTO[c.segmento] ?? c.segmento : ""],
       // Anotação de 16/12: sem tabela vinculada a linha some (não mostra "Preços do catálogo"); sem segmento, a seção some junto
       ["Tabela de preços", c.tabelaPreco ? `${c.tabelaPreco.nome}${c.tabelaPreco.ativo === false ? " (inativa: valem os preços do catálogo)" : ""}` : ""],
+      // Sem modelo escolhido, a linha some: vale o do tipo de OS ou o padrão da empresa
+      ["Modelo de relatório", c.relatorioModelo?.nome],
     ]) },
     { id: "cobranca", titulo: "Cobrança e faturamento", linhas: linhas([
       ["E-mails de cobrança", (c.emailsFaturamento ?? []).map(texto).filter(Boolean).join(", ")],

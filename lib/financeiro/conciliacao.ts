@@ -83,6 +83,8 @@ export interface CandidatoFrivo {
   vencimento?: string | null;
   baixadoEm?: string | null;
   categoria?: string | null;
+  /** Só em "cr:": a mensalidade de contrato que ainda é previsão (sem fatura). No empate, perde da que já foi faturada */
+  previsao?: boolean;
   jurosMulta?: number;
   desconto?: number;
   /** A tarifa já lançada no recebimento (com ela, o Revisar valores não põe outra) */
@@ -181,7 +183,8 @@ export function nomeConfere(linha: Pick<LinhaBanco, "descricao" | "valor">, pess
 
 /**
  * O par sugerido de cada linha: o candidato que combina, com a data mais perto. No empate, o que já se mexeu ganha da
- * conta em aberto; entre iguais, ganha o que tem o nome escrito na linha do banco. Linhas na ordem do dia; um candidato
+ * conta em aberto; entre iguais, ganha o que tem o nome escrito na linha do banco e, por fim, o já faturado ganha da previsão do
+ * contrato (a mensalidade de janeiro faturada e a de fevereiro prevista vencem no mesmo dia, no mesmo valor). Linhas na ordem do dia; um candidato
  * serve a uma linha só. Com as `pessoas` da empresa, a linha que traz o nome de uma não recebe o lançamento de outra.
  */
 export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[], prefs: PreferenciasConciliacao, pessoas: readonly PessoaDoBanco[] = []): Map<string, CandidatoFrivo> {
@@ -198,7 +201,7 @@ export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[
       if (nome?.(c) === "DE_OUTRO_CADASTRO") continue;
       const d = diasDoPar(l, c), n = palavrasEmComum(l, { nome: `${c.nome} ${c.razaoSocial ?? ""}`, descricao: c.descricao });
       const mesmoLado = melhor && ehAberto(melhor) === ehAberto(c);
-      const ganha = d < dMelhor || (d === dMelhor && melhor && (mesmoLado ? n > nMelhor : ehAberto(melhor)));
+      const ganha = d < dMelhor || (d === dMelhor && melhor && (mesmoLado ? n > nMelhor || (n === nMelhor && !!melhor.previsao && !c.previsao) : ehAberto(melhor)));
       if (ganha) { melhor = c; dMelhor = d; nMelhor = n; }
     }
     if (melhor) { pares.set(l.id, melhor); usados.add(melhor.chave); }

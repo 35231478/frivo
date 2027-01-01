@@ -7,6 +7,8 @@
  *  - A mesma marca de novo não muda quem nem quando. Desmarcar limpa os dois. Lançar material também desmarca
  *    (lib/execucao/materiais-campo › gravarMaterial).
  */
+import { tipoConformeModelo } from "@/lib/relatorio-os/modelo-empresa";
+import { modeloDoRelatorio } from "@/lib/relatorio-os/modelo-server";
 import { prisma } from "@/lib/prisma";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import type { DadosSemMaterial, SemMaterialTela } from "@/lib/tecnico/materiais-concluir";
@@ -56,7 +58,8 @@ export async function marcarSemMaterial(ctx: ContextoExecucao, d: DadosSemMateri
 export async function situacaoMateriaisDaAtividade(empresaId: string, atividadeId: string) {
   const [materiais, a] = await Promise.all([
     prisma.atividadeMaterial.count({ where: { empresaId, atividadeId, removidoEm: null } }),
-    prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { semMaterialEm: true, tipoOs: { select: { materiaisAoConcluir: true } } } }),
+    prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { ordemServicoId: true, semMaterialEm: true, tipoOs: { select: { materiaisAoConcluir: true, abaMateriais: true } } } }),
   ]);
-  return { materiais, semMaterial: !!a?.semMaterialEm, tipoOs: a?.tipoOs ?? null };
+  const tipoOs = a?.tipoOs ? tipoConformeModelo(a.tipoOs, await modeloDoRelatorio(a.ordemServicoId, empresaId)) : null;
+  return { materiais, semMaterial: !!a?.semMaterialEm, tipoOs };
 }

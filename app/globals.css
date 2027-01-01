@@ -792,8 +792,10 @@ form:has([data-itens-do-contrato]) .card-padded > [data-form-secao] > h3:first-c
   /* A setinha das opções fica colada em Selecionar todos: os 44 px dela cobriam a caixa, e o toque abria o menu em vez de
      marcar. A área cresce só para a direita */
   :is([data-escritorio][data-escritorio], [data-escritorio][data-escritorio] ~ *) .alvo-direita::before { left: 0 !important; transform: translate(0, -50%) !important; }
-  :is([data-escritorio][data-escritorio], [data-escritorio][data-escritorio] ~ *) [data-tabela-pro] th:not(.sticky):has(> [data-ordenar]) { position: relative; }
-  :is([data-escritorio][data-escritorio], [data-escritorio][data-escritorio] ~ *) [data-ordenar]::before { content: ""; position: absolute; inset: 0; }
+  /* Só o botão do título da coluna: fora dele (o menu Ordenar da conciliação) a área cobria a tela inteira, e
+     todo toque abria o Ordenar */
+  :is([data-escritorio][data-escritorio], [data-escritorio][data-escritorio] ~ *) th:not(.sticky):has([data-ordenar]) { position: relative; }
+  :is([data-escritorio][data-escritorio], [data-escritorio][data-escritorio] ~ *) th [data-ordenar]::before { content: ""; position: absolute; inset: 0; }
   :is([data-escritorio][data-escritorio], [data-escritorio][data-escritorio] ~ *) [data-abrir-calendario] { top: 0; right: 0; bottom: 0; width: 2.75rem; display: flex; align-items: center; justify-content: center; transform: none; }
   :is([data-escritorio][data-escritorio], [data-escritorio][data-escritorio] ~ *) label.max-md\:p-3.max-md\:-m-3 { padding: 0.875rem; margin: -0.875rem; }
   :is([data-escritorio][data-escritorio], [data-escritorio][data-escritorio] ~ *) :is(.max-lg\:h-\[46px\], div.h-9.overflow-hidden:has(> :is(button, a, select))) { height: 46px; }

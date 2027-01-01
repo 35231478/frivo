@@ -221,6 +221,17 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     expect((await novo()).servicos[0].observacao).toBe("Linha de 7 m por unidade.");
   });
 
+  // Soma do Pacote BK. À mão: 3 x 650,00 = 1.950,00; tubo 3 x 5 m x 45,00 = 675,00; suporte 3 x 60,00 = 180,00
+  it("material cobrado à parte acompanha a quantidade: o total do cartão é o que se grava", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", orcamentoCobrancaMateriais: "A_PARTE" }, update: { orcamentoCobrancaMateriais: "A_PARTE" } });
+    const { p } = await frase();
+    expect(limpa(p!.linhas.at(-1)!)).toBe("Total: R$ 2.805,00");
+    const r = await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!);
+    expect(r.status, r.texto).toBe(200);
+    const o = await novo();
+    expect([Number(o.totalGeral), o.produtos.map((x: any) => [Number(x.quantidade), Number(x.valorTotal)])]).toEqual([2805, [[15, 675], [3, 180]]]);
+  });
+
   it("o cadastro que mudou depois do cartão: nada é gravado", async () => {
     const { p } = await frase();
     const edicao = montarEdicaoOrcar(p!.orcar!)!;

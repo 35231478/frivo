@@ -27,6 +27,8 @@ export const CAMPOS_DO_HISTORICO: Record<string, string> = {
   inscricaoEstadual: "Inscrição estadual",
   inscricaoMunicipal: "Inscrição municipal",
   segmento: "Segmento",
+  /** O nome do modelo (a gravação troca o código pelo nome) */
+  relatorioModelo: "Modelo de relatório",
   email: "E-mail",
   telefone: "Telefone",
   celular: "Celular",

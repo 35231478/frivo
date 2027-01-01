@@ -284,7 +284,7 @@ const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO",
 
 async function historicoCliente(termo: string, ctx: ContextoIA) {
   // Fase 7: sem acento, com erro de digitação, CNPJ com ou sem pontos; parecidos voltam para escolher
-  const candidatos = await acharClientesIA(termo, ctx.empresaId, { take: 6, visiveis: clientesVisiveis(ctx) });
+  const candidatos = await acharClientesIA(termo, ctx.empresaId, { take: 6, visiveis: clientesVisiveis(ctx), memoria: ctx.memoria });
   if (candidatos.length === 0) return { encontrado: false, mensagem: `Nenhum cliente com "${t(termo, 80)}" nesta empresa.` };
   const igual = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
   const exato = candidatos.filter((c) => igual(c.nome) || igual(c.nomeFantasia));

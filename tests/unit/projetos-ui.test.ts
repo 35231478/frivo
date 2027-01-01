@@ -231,6 +231,26 @@ describe("a gaveta do projeto", () => {
     expect($("[data-inclui-sabado]")).toBeNull();
     expect($("[data-campo-recebimento]")).toBeNull();
   });
+  it("cliente com um local só: a obra nova já vem com ele; com dois, a pessoa escolhe", async () => {
+    const { ProjetoGaveta } = await import("@/components/projetos/projeto-gaveta");
+    respostas["GET /api/escolha-cadastro?papel=cliente"] = { status: 200, corpo: [["c1", "Padaria Aurora (fictícia)"], ["c2", "Rede Boreal (fictícia)"]].map(([valor, nome]) => ({ valor, nome, tipo: "Cliente", falta: false })) };
+    respostas["GET /api/unidades?clienteId=c1"] = { status: 200, corpo: [{ id: "u1", nome: "Loja", ativo: true }] };
+    respostas["GET /api/unidades?clienteId=c2"] = { status: 200, corpo: [{ id: "u2", nome: "Norte", ativo: true }, { id: "u3", nome: "Sul", ativo: true }] };
+    await montar(createElement(ProjetoGaveta, { aberto: true, onFechar: () => {}, usuarios: OPCOES.usuarios }));
+    const cliente = async (id: string) => {
+      const campo = $("[data-gaveta-projeto] [data-campo-cadastro]")!;
+      const busca = campo.querySelector("input");
+      if (busca) { await act(async () => busca.focus()); await esperar(); } else await clicar(campo.querySelector("button"));
+      await clicar($(`[data-cliente-opcao="${id}"]`));
+    };
+    await digitar($("[data-campo-titulo]"), "Troca de split");
+    await cliente("c1");
+    await clicar($("[data-salvar-projeto]"));
+    expect(pedidos.filter((x) => x.metodo === "POST").at(-1)?.corpo).toMatchObject({ clienteId: "c1", unidadeId: "u1" });
+    await cliente("c2");
+    await clicar($("[data-salvar-projeto]"));
+    expect(pedidos.filter((x) => x.metodo === "POST").at(-1)?.corpo).toMatchObject({ clienteId: "c2", unidadeId: null });
+  });
   it("editar manda o que está na tela (o valor em número) por PUT, sem recebimento nem dias de trabalho", async () => {
     const { ProjetoGaveta } = await import("@/components/projetos/projeto-gaveta");
     const p = PROJETO();

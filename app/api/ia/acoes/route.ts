@@ -31,6 +31,8 @@ import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { abrirValido } from "@/lib/ia/proposta";
 import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
+import { clienteDaEscolha } from "@/lib/clientes/escolha";
+import { aprenderComOCartao, type Escolhido } from "@/lib/ia/memoria-uso";
 
 /**
  * Frivo IA, Fase 5: o CONFIRMAR do cartão do chat (nível 2). É o único ponto em que o chat grava, e só depois do
@@ -45,6 +47,8 @@ import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
  * 5. O registro do que foi feito fica em ia_uso (origem "chat_acao") e, na OS, uma linha no histórico.
  * 6. Quando há volta exata, a resposta traz o Desfazer (app/api/ia/acoes/desfazer): outro selo, com os passos que voltam
  *    atrás pelas rotas da tela, que passa por todas as conferências acima.
+ * 7. Memória da empresa: o que a pessoa deixou diferente do sugerido vira correção; na terceira igual, a resposta traz a
+ *    pergunta. Só o Sim dela (app/api/ia/memoria) grava a regra.
  * Fase 6: os tipos de Sua semana (gerar as OS do PMOC, renovar contrato, lembrete de cobrança, faturar o mês) passam
  * pelo mesmo Confirmar; a permissão é a de lib/ia/requisitos-acao e o nível de autonomia da empresa tem de ser 2 ou 3.
  */
@@ -229,6 +233,25 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { co
   };
 }
 
+/** Memória da empresa: o valor confirmado de cada sugestão do cartão. undefined: aquilo não foi gravado por este cartão */
+function escolhasDoCartao(c: ConteudoProposta, { edicao, fechamento }: { edicao?: EdicaoOs; fechamento?: EdicaoFechar }, feito: FeitoIA): Escolhido {
+  const passoFeito = (p: "materiais" | "faturar") => !!feito.passos?.some((x) => x.passo === p && x.situacao === "feito");
+  return (s) => {
+    if (s.tipo === "cliente") return edicao ? clienteDaEscolha(edicao.clienteId) || undefined : s.valor;
+    if (s.tipo === "produto") return passoFeito("materiais") ? s.valor : undefined;
+    if (s.tipo === "equipe") {
+      if (c.tipo !== "criar_os") return undefined;
+      if (!edicao) return s.valor;
+      // Outro cliente no cartão, ou mais de uma equipe: não é a correção da equipe deste cliente
+      return clienteDaEscolha(edicao.clienteId) !== s.clienteId || (edicao.execucao.equipeIds?.length ?? 0) > 1 ? undefined : edicao.execucao.equipeId;
+    }
+    if (!passoFeito("faturar") || !fechamento) return undefined;
+    return s.tipo === "vencimento" ? fechamento.vencimento : fechamento.cobranca ? fechamento.cobranca.formaPagamento : undefined;
+  };
+}
+/** "OS-205 aberta." → OS-205: o registro em que a regra foi usada, para a tela da memória */
+const registroDoTexto = (texto: string, tipo: TipoAcao) => /\b[A-Z]{2,4}-\d[\d-]*/.exec(texto)?.[0] ?? ROTULO[tipo];
+
 /** O selo do Desfazer para a tela (nada quando a ação não tem volta, o perfil não pode ou a lista é grande demais) */
 async function oferecerVolta(c: ConteudoProposta, antes: Awaited<ReturnType<typeof fotoDeAntes>>, r: Extract<Execucao, { ok: true }>, ctx: ContextoIA): Promise<FeitoIA["desfazer"]> {
   try {
@@ -257,7 +280,7 @@ export async function POST(req: NextRequest) {
   if (corpo.data.orcar && (c.tipo !== "novo_orcamento" || c.volta)) return NextResponse.json({ erro: "Este cartão não aceita edição." }, { status: 400 });
   // De outra empresa ou de outra pessoa: o mesmo "não vale" de um selo torto (não diz de quem é)
   if (c.empresaId !== ctx.empresaId || c.usuarioId !== ctx.usuarioId) return NextResponse.json({ erro: "Esta proposta não vale mais. Peça de novo no chat." }, { status: 400 });
-  if (!podeUsar(REQUISITOS_ACAO[c.tipo], ctx)) return NextResponse.json({ erro: "O seu perfil não permite esta ação." }, { status: 403 });
+  if (!podeUsar(REQUISITOS_ACAO[c.tipo], ctx)) return NextResponse.json({ erro: "Este perfil não permite esta ação." }, { status: 403 });
   // Fase 6: o nível de autonomia da empresa para este tipo (abaixo de 2, nada se confirma por aqui)
   const { niveis } = await autonomiaDaEmpresa(ctx.empresaId);
   if (niveis[AUTONOMIA_DA_ACAO[c.tipo]] < 2) return NextResponse.json({ erro: MSG_NIVEL_SEM_PREPARO }, { status: 403 });
@@ -329,5 +352,7 @@ export async function POST(req: NextRequest) {
       : { ferramentas: [acao], erro: r.erro.slice(0, 300), duracaoMs: Date.now() - inicio },
   }).catch((e) => console.error("[frivo-ia] registro da ação falhou:", e));
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status >= 400 && r.status < 600 ? r.status : 400 });
-  return NextResponse.json({ feito: { ...r.feito, ...(desfazer && { desfazer }) } });
+  // Também à parte: a memória não muda o que foi gravado
+  const pergunta = volta ? null : await aprenderComOCartao(ctx, c, escolhasDoCartao(c, corpo.data, r.feito), { rotulo: registroDoTexto(r.feito.texto, c.tipo), href: r.feito.href });
+  return NextResponse.json({ feito: { ...r.feito, ...(desfazer && { desfazer }), ...(pergunta && { pergunta }) } });
 }

@@ -11,6 +11,7 @@
  * cartão não vem); módulo da área desligado, idem; o nível de autonomia 0 tira o cartão, o 1 tira a ação. A ação vem
  * assinada (lib/ia/acoes-token) e só grava pelo Confirmar. Um cartão que falha não derruba os outros.
  */
+import { EXECUTA_EM_CAMPO } from "@/lib/colaborador/funcao";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, inicioDiaBR } from "@/lib/fuso";
 import { comEscopo } from "@/lib/escopo/proprios";
@@ -247,7 +248,7 @@ async function cartaoAgenda(ctx: ContextoIA): Promise<Montado | null> {
   const inicio = inicioDiaBR(a, m - 1, d);
   const fim = new Date(inicio.getTime() + DIAS_AGENDA * 86_400_000);
   const [tecnicos, visitas] = await Promise.all([
-    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true, tipo: "TECNICO_CAMPO" }, select: { id: true, nome: true } }).then((l) => l.sort(porNome)),
+    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true, ...EXECUTA_EM_CAMPO }, select: { id: true, nome: true } }).then((l) => l.sort(porNome)),
     prisma.atividadeOs.findMany({
       where: { empresaId: ctx.empresaId, status: { not: "CANCELADA" }, dataAgendada: { gte: inicio, lt: fim } },
       select: { dataAgendada: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } },

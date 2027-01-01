@@ -5,7 +5,6 @@ import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { CheckCircle2, ChevronDown, ClipboardCheck } from "lucide-react";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
 import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
-import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { AceitePublico } from "@/components/os/aceite-publico";
@@ -21,6 +20,7 @@ import { formatarData } from "@/lib/utils";
 import { aceiteVencidoNoLink } from "@/lib/publico/validade-server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { RelatorioEmRevisao } from "@/components/public/relatorio-em-revisao";
 import { metadataDaOs } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
@@ -49,8 +49,10 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
   const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
+  // O modelo exige responsável técnico: sem a assinatura dele, o relatório não sai
+  if (r.rt?.situacao === "PENDENTE") return <RelatorioEmRevisao empresa={await empresaDoToken("aceite", token)} />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
-  const [config, executadoPor, marca] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId), getPortalBranding(aceite.empresaId)]);
+  const [executadoPor, marca] = await Promise.all([executadoPorDaOs(os.id, aceite.empresaId), getPortalBranding(aceite.empresaId)]);
   const empresaNome = nomeExibido(dados.empresa);
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta
   const sessao = await getPortalSession().catch(() => null);
@@ -110,7 +112,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
           </section>
 
           <div className="bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" data-aceite-relatorio>
-            <RelatorioOsDocumento dados={dados} config={config} executadoPor={executadoPor} recolher />
+            <RelatorioOsDocumento dados={dados} config={r.config} executadoPor={executadoPor} recolher />
           </div>
 
           {disponivel && (

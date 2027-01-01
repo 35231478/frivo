@@ -40,6 +40,14 @@ export function gravarFuncao(f: { campo: boolean; rt: boolean }, tipoAtual?: str
   return { tipo: f.campo ? "TECNICO_CAMPO" : "ADMINISTRATIVO", tipoEquipe };
 }
 
+/**
+ * Quem executa OS em campo (agenda vazia da Frivo IA, custo-hora médio da equipe): o técnico de campo e o que também virou
+ * responsável técnico. O responsável só de papel, sem habilidade nenhuma, fica de fora. (Filtro do Prisma.)
+ */
+export const EXECUTA_EM_CAMPO = {
+  OR: [{ tipo: "TECNICO_CAMPO" as const }, { tipo: "RESPONSAVEL_TECNICO" as const, tipoEquipe: "CAMPO" as const, competencias: { some: {} } }],
+};
+
 /** O que o servidor diz quando o responsável técnico vem sem o CREA (a ficha, o cadastro rápido e a edição no seletor) */
 export const MSG_RT_SEM_CREA = "Informe o CREA do responsável técnico.";
 

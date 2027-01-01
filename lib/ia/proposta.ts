@@ -9,6 +9,7 @@
 import { formularioValido, type FormularioOs } from "@/lib/ia/abrir-os";
 import { fechamentoValido, passosFeitosValidos, type FormularioFechar, type ResultadoPasso } from "@/lib/ia/fechar-os";
 import { hrefInterno } from "@/lib/ia/lista";
+import { perguntaValida, type PerguntaMemoria } from "@/lib/ia/memoria";
 import { orcarValido, type FormularioOrcar } from "@/lib/ia/orcar";
 
 const TIPOS = [
@@ -32,6 +33,8 @@ export interface PropostaIA {
   avisos: string[];
   /** Os registros citados, com o link da tela de cada um (tarefas pelo chat: todo número traz o link) */
   registros?: { rotulo: string; href: string }[];
+  /** Memória da empresa: as regras aprendidas que este cartão usou, já em texto */
+  aprendidos?: string[];
   /** O cartão aceita um arquivo (a foto do cupom na despesa da OS); obrigatório quando sem ele nada se grava */
   comprovante?: "opcional" | "obrigatorio";
   /** O que é o arquivo: sem isto, a foto do cupom; `documento` = PDF ou imagem; `ofx` = o extrato do banco */
@@ -57,6 +60,8 @@ export interface FeitoIA {
   linhas?: string[];
   /** Fechar a OS: o que aconteceu com cada passo confirmado */
   passos?: ResultadoPasso[];
+  /** Memória da empresa: a correção que se repetiu, para a pessoa dizer Sim ou Não */
+  pergunta?: PerguntaMemoria;
   /** Já foi desfeito: a frase do que voltou */
   desfeito?: string;
 }
@@ -69,7 +74,7 @@ export function feitoValido(v: unknown): FeitoIA | null {
   const f = v as Record<string, any> | null;
   if (!f || typeof f !== "object" || typeof f.texto !== "string") return null;
   const d = f.desfazer;
-  const linhas = textos(f.linhas, 12), passos = passosFeitosValidos(f.passos);
+  const linhas = textos(f.linhas, 12), passos = passosFeitosValidos(f.passos), pergunta = perguntaValida(f.pergunta);
   return {
     texto: f.texto,
     ...(typeof f.href === "string" && f.href.startsWith("/") && { href: f.href }),
@@ -77,6 +82,7 @@ export function feitoValido(v: unknown): FeitoIA | null {
     ...(d && typeof d.token === "string" && typeof d.texto === "string" && typeof d.ate === "number" && { desfazer: { token: d.token, texto: d.texto, ate: d.ate } }),
     ...(linhas?.length && { linhas }),
     ...(passos && { passos }),
+    ...(pergunta && { pergunta }),
     ...(typeof f.desfeito === "string" && { desfeito: f.desfeito }),
   };
 }
@@ -97,9 +103,10 @@ export function propostaValida(v: unknown): PropostaIA | null {
   const formulario = p.tipo === "criar_os" ? formularioValido(p.formulario) : null;
   const fechamento = p.tipo === "fechar_os" ? fechamentoValido(p.fechamento) : null;
   if (p.tipo === "fechar_os" && !fechamento) return null; // sem os passos não há o que conferir
+  const aprendidos = textos(p.aprendidos, 6);
   const orcar = p.tipo === "novo_orcamento" ? orcarValido(p.orcar) : null;
   const comprovante = p.comprovante === "opcional" || p.comprovante === "obrigatorio" ? p.comprovante : null;
-  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(formulario && { formulario }), ...(fechamento && { fechamento }), ...(orcar && { orcar }), ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
+  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(formulario && { formulario }), ...(fechamento && { fechamento }), ...(orcar && { orcar }), ...(aprendidos?.length && { aprendidos }), ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
 }
 
 /** As propostas dos resultados das ferramentas (a última de cada tipo; no máximo 2 por resposta). Aceita a proposta no

@@ -8,7 +8,8 @@ import { metadataDoLinkComprido } from "@/lib/relatorio-envio/metadata-server";
 import { linkarDocumento, linkarRespostas, refFoto, urlFoto } from "@/lib/relatorio-os/foto-link";
 import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
 import { fotosDasEquipes } from "@/lib/equipes/foto";
-import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
+import { executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
+import { mostraSecao } from "@/lib/relatorio-os/config";
 import { confirmacaoNoRelatorio } from "@/lib/relatorio-os/confirmar-recebimento-server";
 import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimento";
 import { atividadeVencidaNoLink } from "@/lib/publico/validade-server";
@@ -54,7 +55,7 @@ export default async function RelatorioAtividadePage({
     // 17/12: a foto da equipe ao lado do nome dela, também pela rota do link
     equipe ? fotosDasEquipes([equipe.id]) : null,
   ]);
-  const executadoPor = await executadoPorConforme(dados.atividade.empresaId, async () => executores);
+  const executadoPor = mostraSecao(dados.config, "executadoPor") ? executores : [];
   const quem = {
     pessoas: quemAtendeu(executores, dados.atividade.tecnicoId),
     fotos: Object.fromEntries(executores.filter((e) => e.foto).map((e) => [e.tecnicoId, urlFoto(link, refFoto("tc", e.tecnicoId), "mini")])),

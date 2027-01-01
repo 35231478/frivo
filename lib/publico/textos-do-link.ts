@@ -9,6 +9,11 @@ export const textoEmRevisao = (empresa?: string | null): TextoDoLink => ({
   titulo: "Orçamento em revisão",
   texto: empresa ? `Este orçamento está em revisão. Para saber quando fica pronto, fale com ${empresa}.` : "Este orçamento está em revisão. Para saber quando fica pronto, fale com a empresa.",
 });
+/** O modelo do relatório exige a revisão do responsável técnico, e ela ainda não saiu */
+export const textoRelatorioEmRevisao = (empresa?: string | null): TextoDoLink => ({
+  titulo: "Relatório em revisão",
+  texto: empresa ? `Este relatório está em revisão. Para saber quando fica pronto, fale com ${empresa}.` : "Este relatório está em revisão. Para saber quando fica pronto, fale com a empresa.",
+});
 export const textoCancelado = (empresa?: string | null): TextoDoLink => ({
   titulo: "Documento cancelado",
   texto: empresa ? `Este documento foi cancelado por ${empresa}. Se precisar dele, fale com a empresa.` : "Este documento foi cancelado pela empresa que o enviou. Se precisar dele, fale com a empresa.",

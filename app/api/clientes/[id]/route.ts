@@ -11,6 +11,7 @@ import { faltandoNoCliente, MSG_EXIGIR_ENDERECO, resumoFaltando, SELECT_PREFEREN
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { nomesDosModelos } from "@/lib/relatorio-os/modelos-empresa-server";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { clienteContextoSchema, clienteSchema, dadosParciais } from "@/lib/validations";
 import { avisoDoPerfil, podePerfilFornecedor } from "@/lib/clientes/perfis";
@@ -90,6 +91,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (gravarPorCima !== true && juntas.conflitos.length) {
     const rt = juntas.conflitos.find((c) => c.campo === "responsavelTecnicoId");
     if (rt && existente.responsavelTecnicoId) rt.agora = (await prisma.tecnico.findFirst({ where: { id: existente.responsavelTecnicoId, empresaId }, select: { nome: true } }))?.nome ?? rt.agora;
+    const mr = juntas.conflitos.find((c) => c.campo === "relatorioModeloId");
+    if (mr && existente.relatorioModeloId) mr.agora = (await nomesDosModelos(empresaId, [existente.relatorioModeloId])).get(existente.relatorioModeloId) ?? mr.agora;
     return NextResponse.json(corpoMudou(await quemEditouCliente(id), juntas.conflitos), { status: 409 });
   }
   parsed.data = comOQueFica(parsed.data, gravado, juntas.fica);
@@ -153,6 +156,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await Promise.all([
       validarRefEmpresa("tabelaPreco", resto.tabelaPrecoId, empresaId, "Tabela de preço", { novoAtivo: true, manter: [existente.tabelaPrecoId] }),
       validarRefEmpresa("tecnico", responsavelTecnicoId, empresaId, "Responsável técnico"),
+      validarRefEmpresa("relatorioModelo", resto.relatorioModeloId, empresaId, "Modelo de relatório"),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
@@ -187,8 +191,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const perfil = mudaPerfil ? await aplicarPerfilFornecedor(empresaId, atualizado, perfilFornecedor as boolean) : null;
   if (perfil?.acao !== "recusado") await gravarPadraoDoLigado(empresaId, id, padrao.dados);
   const fornecedorFinal = perfil && perfil.acao !== "recusado" && perfil.acao !== "nada" ? fornecedorDepois : ligadoAntes;
+  // O histórico guarda o nome do modelo de relatório, não o código
+  const nomes = existente.relatorioModeloId === atualizado.relatorioModeloId ? new Map<string, string>() : await nomesDosModelos(empresaId, [existente.relatorioModeloId, atualizado.relatorioModeloId]);
   await registrarAlteracaoClienteFora(id, existente.ativo && !atualizado.ativo ? "ARQUIVADO" : !existente.ativo && atualizado.ativo ? "DESARQUIVADO" : "ATUALIZADO", quem,
-    { ...existente, perfilFornecedor: ligadoAntes }, { ...atualizado, perfilFornecedor: fornecedorFinal });
+    { ...existente, perfilFornecedor: ligadoAntes, relatorioModelo: nomes.get(existente.relatorioModeloId ?? "") }, { ...atualizado, perfilFornecedor: fornecedorFinal, relatorioModelo: nomes.get(atualizado.relatorioModeloId ?? "") });
   return NextResponse.json({ ...atualizado, ...(perfil ? { perfilFornecedor: perfil, avisoPerfil: avisoDoPerfil(perfil) } : {}) });
 }
 

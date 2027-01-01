@@ -16,6 +16,9 @@ const PROPRIAS: Partial<Record<ModeloComVinculo, readonly string[]>> = {
   servico: ["ServicoMaterial", "ServicoMaterialEquipamento"],
   tabelaPreco: ["TabelaPrecoItem"],
   prazoTemplate: ["PrazoEtapaTemplate"],
+  // O checklist do tipo sai com ele; já respondido em alguma OS, não (especificos.ts › usosDoPar). Iniciar uma visita guarda
+  // qual checklist vale para cada tipo da empresa, com ou sem equipamento dele: essa marca sozinha não é uso
+  tipoEquipamentoCustom: ["ChecklistTipoItem", "ChecklistModelo", "AtividadeChecklistModelo"],
   kitMaterial: ["KitMaterialItem"],
   // O kit que este produto representa (o uso dele é conferido à parte: especificos.ts › usosDoPar), as fotos e as conversões dele
   produto: ["KitMaterial", "ProdutoFoto", "ProdutoConversaoCompra"],

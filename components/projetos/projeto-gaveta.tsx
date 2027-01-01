@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import type { LocalParaBuscar } from "@/lib/locais/busca";
+import { localUnicoAtivo } from "@/lib/locais/unico";
 import { SeletorLocal } from "@/components/ui/seletor-local";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
@@ -64,7 +65,12 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
 
   useEffect(() => {
     if (!aberto || !f.clienteId) { setUnidades([]); return; }
-    fetch(comManter(`/api/unidades?clienteId=${encodeURIComponent(f.clienteId)}`, [inicial?.unidadeId])).then((r) => (r.ok ? r.json() : [])).then((l) => setUnidades(Array.isArray(l) ? l : [])).catch(() => setUnidades([]));
+    fetch(comManter(`/api/unidades?clienteId=${encodeURIComponent(f.clienteId)}`, [inicial?.unidadeId])).then((r) => (r.ok ? r.json() : [])).then((l) => {
+      const lista = Array.isArray(l) ? l : [];
+      setUnidades(lista);
+      // Obra nova (ou cliente trocado): o cliente com um local só já vem com ele
+      if (f.clienteId !== inicial?.clienteId) setF((a) => (a.clienteId === f.clienteId && !a.unidadeId ? { ...a, unidadeId: localUnicoAtivo(lista) } : a));
+    }).catch(() => setUnidades([]));
   }, [aberto, f.clienteId]);
 
   const mudar = <K extends keyof ProjetoFormDados>(k: K, v: ProjetoFormDados[K]) => { setF((a) => ({ ...a, [k]: v })); setAlterado(true); };

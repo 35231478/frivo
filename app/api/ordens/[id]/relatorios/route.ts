@@ -9,6 +9,10 @@ import { comNumero } from "@/lib/numeracao-server";
 import { contarEquipamentosAtendidos } from "@/lib/relatorio-os/dados";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { horasReais, textoPeriodoExecucao, textoQuandoFeita } from "@/lib/relatorio-os/horas";
+import { textoDaRevisao } from "@/lib/relatorio-os/revisao-rt";
+import { revisaoRtDaOs } from "@/lib/relatorio-os/revisao-rt-server";
+import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
+import { aplicadoParaNovo } from "@/lib/relatorio-os/modelo-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -92,7 +96,11 @@ export async function GET(_: NextRequest, { params }: Params) {
   });
 
 
+  const rt = await revisaoRtDaOs(id, empresaId);
+  const souEle = rt?.situacao === "PENDENTE" && rt.osConcluida && !!rt.rt && (await tecnicoDaSessao(session))?.id === rt.rt.id;
+
   return NextResponse.json({
+    revisaoRt: rt && { situacao: rt.situacao, texto: textoDaRevisao(rt), assinar: souEle },
     // O valor do relatório é da cobrança: só para quem vê a aba Cobrança
     relatorios: veCobrancaDaOs(session.user!) ? os.relatorios : os.relatorios.map((r) => ({ ...r, valorFinanceiro: null })),
     resumo: {
@@ -129,7 +137,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const data = parsed.data;
 
   // Número pelo contador da empresa (rótulo = ano de referência), sob trava, na transação do INSERT
-  const relatorio = await comNumero(empresaId, "relatorio_os", (numero, tx) => tx.relatorioOs.create({
+  const relatorio = await comNumero(empresaId, "relatorio_os", async (numero, tx) => tx.relatorioOs.create({
     data: {
       empresaId,
       ordemServicoId: id,
@@ -142,6 +150,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       observacao: data.observacao ?? null,
       status: "RASCUNHO",
       tokenPublico: crypto.randomUUID(),
+      modeloAplicado: await aplicadoParaNovo(id, empresaId, tx),
     },
   }));
 

@@ -6,6 +6,8 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { MemoriaDoPedido } from "@/lib/ia/base";
+import { anotarNome, regraDoNome } from "@/lib/ia/memoria-uso";
 import { falaNoNome, melhores, nomesCitados, normalizarFala, semAcento } from "@/lib/ia/entender";
 
 /** Quantos nomes a busca tolerante olha (os mais recentes); acima disso vale só a busca direta */
@@ -30,7 +32,7 @@ export function rotulosDosClientes(l: ClienteAchado[]): string[] {
   });
 }
 
-export async function acharClientesIA(dito: string, empresaId: string, o: { take?: number; ativos?: boolean; /** Só quem já tem o tipo Cliente */ soClientes?: boolean; /** Os que a pessoa pode ver (clientesVisiveis) */ visiveis?: Prisma.ClienteWhereInput; /** Traz também os parecidos quando um é igual (aviso de cadastro repetido) */ todos?: boolean } = {}): Promise<ClienteAchado[]> {
+export async function acharClientesIA(dito: string, empresaId: string, o: { take?: number; ativos?: boolean; /** Só quem já tem o tipo Cliente */ soClientes?: boolean; /** Onde anotar o nome aprendido que valeu */ memoria?: MemoriaDoPedido; /** Os que a pessoa pode ver (clientesVisiveis) */ visiveis?: Prisma.ClienteWhereInput; /** Traz também os parecidos quando um é igual (aviso de cadastro repetido) */ todos?: boolean } = {}): Promise<ClienteAchado[]> {
   // o tipo entre parênteses é do rótulo da opção ("Bom Preço (Cliente)"), não do nome
   const termo = dito.replace(/ \((?:Cliente|Fornecedor)[^)]*\)$/, "");
   // A opção escolhida ("Padaria São João · Campinas"): o cadastro daquele rótulo
@@ -55,9 +57,15 @@ export async function acharClientesIA(dito: string, empresaId: string, o: { take
     },
     take, orderBy: { nome: "asc" }, select,
   });
+  const iguais = diretos.filter((c) => igual(c.nome, termo) || igual(c.nomeFantasia, termo));
+  // Memória da empresa: o outro nome do cliente. O nome igual ao do cadastro ganha; o cliente fora do alcance da pessoa continua fora
+  const regra = iguais.length || o.todos ? null : await regraDoNome(empresaId, "cliente", termo);
+  const doNome = regra && diretos.length === take ? await prisma.cliente.findFirst({ where: { ...base, OR: [{ nome: { equals: termo.trim(), mode: "insensitive" } }, { nomeFantasia: { equals: termo.trim(), mode: "insensitive" } }] }, select }) : null;
+  if (doNome) return [doNome];
+  const aprendido = regra && await prisma.cliente.findFirst({ where: { AND: [base, { id: regra.valor, ativo: true }] }, select });
+  if (regra && aprendido) { anotarNome(o.memoria, "cliente", regra, nomeDe(aprendido)); return [aprendido]; }
   if (diretos.length) {
     // um só com o nome igual vale por ele, não pelos que só contêm o nome
-    const iguais = diretos.filter((c) => igual(c.nome, termo) || igual(c.nomeFantasia, termo));
     return !o.todos && iguais.length ? iguais : diretos;
   }
   const todos = await prisma.cliente.findMany({ where: base, take: MAX_NOMES, orderBy: { atualizadoEm: "desc" }, select });
