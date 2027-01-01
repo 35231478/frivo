@@ -20,6 +20,7 @@ import { aoSair, encerrarSessaoDoUsuario } from "@/lib/acesso/sair";
 import { conferirSegundoFator, exigeSegundoFator } from "@/lib/acesso/dois-fatores";
 import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe, assinaturaCanceladaDe } from "@/lib/assinatura/acesso-sessao";
+import { sessaoDoServidor } from "@/lib/acesso/identidade-servidor";
 
 /**
  * Verificação em duas etapas (lib/acesso/dois-fatores): a senha está certa e falta o código do aplicativo. O formulário
@@ -42,7 +43,7 @@ class AcessoBloqueado extends CredentialsSignin {
   }
 }
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+const nextAuth = NextAuth({
   ...authConfig,
   callbacks: {
     ...authConfig.callbacks,
@@ -148,3 +149,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
 });
+
+export const { handlers, signIn, signOut } = nextAuth;
+
+/**
+ * A sessão de quem pede. No navegador é sempre a do cookie. Só o pedido que o próprio servidor abriu em nome de um
+ * usuário conferido no banco (lib/acesso/identidade-servidor, usado pelo comando do WhatsApp) responde por ele.
+ */
+export const auth = ((...args: unknown[]) => {
+  const doServidor = args.length ? null : sessaoDoServidor();
+  return doServidor ? Promise.resolve(doServidor) : (nextAuth.auth as (...a: unknown[]) => unknown)(...args);
+}) as typeof nextAuth.auth;

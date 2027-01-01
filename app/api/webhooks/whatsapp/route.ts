@@ -5,6 +5,7 @@ import { lerAviso } from "@/lib/whatsapp/aviso";
 import { segredoDoAppDa } from "@/lib/whatsapp/conta-server";
 import { baixarMidiaDaMensagem, gravarAviso, type Caminho } from "@/lib/whatsapp/receber-server";
 import { responderForaDoExpediente } from "@/lib/whatsapp/resposta-automatica-server";
+import { processarComando } from "@/lib/whatsapp/comando/processar-server";
 import { registrarAviso } from "@/lib/rotinas/servidor";
 
 /**
@@ -20,6 +21,9 @@ import { registrarAviso } from "@/lib/rotinas/servidor";
  *        empresa sem o módulo, para a Meta não ficar reenviando. Erro de banco = 500 (a Meta reenvia, sem duplicar).
  * Nada daqui vai para log: nem corpo, nem cabeçalho, nem segredo.
  */
+
+/** O pedido da equipe (lib/whatsapp/comando) roda depois da resposta, com o mesmo prazo do chat */
+export const maxDuration = 60;
 
 /** O aviso da Meta é pequeno: acima disso nem lê */
 const LIMITE_CORPO = 1024 * 1024;
@@ -78,6 +82,10 @@ export async function POST(req: NextRequest) {
   // PR 5: a resposta automática fora do expediente (se a empresa ligou), também depois da resposta; uma conversa por vez
   if (resultado.recebidas.length) {
     after(async () => { for (const r of resultado.recebidas) await responderForaDoExpediente(r.conversaId, r.recebidaEm); });
+  }
+  // O pedido da equipe (se a empresa ligou): prepara o cartão ou confirma, na ordem em que chegou
+  if (resultado.comandos.length) {
+    after(async () => { for (const c of resultado.comandos) await processarComando(c); });
   }
   return NextResponse.json({ ok: true });
 }
