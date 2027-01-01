@@ -426,7 +426,7 @@ function Linhas({ linhas, setLinha, setLinhas, editavel, verCusto, dados, etapas
               const unidade = it?.unidade ?? t?.unidade ?? "";
               const q = numDe(l.quantidade) ?? 0;
               return (
-                <div key={l.chave} className="grid grid-cols-2 md:grid-cols-[1fr_8rem_8rem_8rem_2rem] gap-2 items-start border-t border-surface-border/60 pt-2" data-alteracao-aditivo={i}>
+                <div key={l.chave} className={cn("grid grid-cols-2 gap-2 items-start border-t border-surface-border/60 pt-2", verCusto ? "md:grid-cols-[1fr_7rem_7rem_8rem_7rem_2rem]" : "md:grid-cols-[1fr_8rem_8rem_8rem_2rem]")} data-alteracao-aditivo={i}>
                   <FormField label="Item" rotuloOculto name={n("itemId")} valor={l.itemId} className="col-span-2 md:col-span-1">
                     {editavel ? (
                       <Select value={l.itemId} onChange={(e) => setLinha(l.chave, { itemId: e.target.value }, n("itemId"))} className={celulaLista} aria-label="Item da planilha do contrato" data-cel-aditivo={`${i}-itemId`}>
@@ -442,6 +442,12 @@ function Linhas({ linhas, setLinha, setLinhas, editavel, verCusto, dados, etapas
                   </FormField>
                   <p className="h-9 flex items-center justify-end text-sm tabular-nums text-ink-muted" data-nova-quantidade={i}>{textoNumero(Math.round((anterior + q) * 10000) / 10000)} {unidade}</p>
                   <p className="h-9 flex items-center justify-end text-sm tabular-nums font-medium" data-total-linha-aditivo={i}>{sinal(valorLinha(l))}</p>
+                  {verCusto && (q > 0 ? (
+                    <FormField label="Custo unitário" rotuloOculto name={n("custoUnitario")}>
+                      <Input value={l.custoUnitario} onChange={(e) => setLinha(l.chave, { custoUnitario: e.target.value.replace(/[^\d.,R$\s]/g, "") }, n("custoUnitario"))} readOnly={!editavel} inputMode="decimal"
+                        placeholder="Custo" className={cn(celula, "text-right tabular-nums")} data-cel-aditivo={`${i}-custoUnitario`} />
+                    </FormField>
+                  ) : <span className="hidden md:block" />)}
                   {editavel ? <button type="button" onClick={() => remover(l.chave)} aria-label="Excluir alteração" className="h-9 p-1 rounded text-ink-muted hover:text-atrasado hover:bg-surface-alt justify-self-end"><Trash2 className="w-4 h-4" aria-hidden /></button> : <span />}
                 </div>
               );
