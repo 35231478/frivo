@@ -17,6 +17,8 @@ import { SugestoesCompra, useSugestoesCompra } from "@/components/compras/sugest
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
+import { Dica } from "@/components/ui/dica";
+import type { Faltante } from "@/lib/orcamentos/compra-faltantes";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
 import { lerNumeroCampo, MOTIVO_AVULSO_PADRAO, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
 
@@ -80,6 +82,31 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
   useEffect(() => {
     fetch("/api/compras/compradores").then((r) => r.json()).then((d) => setCompradores(Array.isArray(d) ? d : [])).catch(() => setCompradores([]));
   }, []);
+
+  // Pedido novo pela OS: abre com as peças dela que o estoque não cobre e que ainda não foram pedidas
+  const [faltantes, setFaltantes] = useState<Faltante[]>([]);
+  const daOs = !editando && !modelo && ordemServicoId ? ordemServicoId : null;
+  useEffect(() => {
+    if (!daOs) return;
+    let vivo = true;
+    fetch(`/api/ordens/${daOs}/compra-faltantes`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { faltantes?: Faltante[] } | null) => {
+        if (!vivo || !d?.faltantes?.length) return;
+        setFaltantes(d.faltantes);
+        const linhas = d.faltantes.filter((x) => x.aSolicitar > 0).map((x): ItemForm => ({
+          ...novoItem(), produtoId: x.produtoId, descricao: x.descricao, unidade: x.unidade, quantidade: numeroParaCampo(x.aSolicitar), _auto: true,
+        }));
+        // Quem já começou a digitar não perde a linha dele
+        if (linhas.length) setItens((l) => [...linhas, ...l.filter((it) => it.produtoId || it.descricao.trim())]);
+      })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [daOs]);
+  const jaPedidos = [...new Set(faltantes.flatMap((x) => (x.solicitado > 0 ? x.pedidos.map((p) => p.numero) : [])))].join(", ");
+  const avisoDaOs = faltantes.some((x) => x.aSolicitar > 0)
+    ? `Preenchido com o que falta no estoque para a OS.${jaPedidos ? ` O já pedido em ${jaPedidos} ficou de fora.` : ""}`
+    : jaPedidos ? `O que falta para a OS já está pedido em ${jaPedidos}.` : "";
 
   // Última compra dos produtos escolhidos (busca só os que ainda não vieram)
   const ids = useMemo(() => [...new Set(itens.map((i) => i.produtoId).filter(Boolean))].sort().join(","), [itens]);
@@ -198,6 +225,12 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
       )}
 
       <div className="space-y-2" {...LINHAS_TECLADO}>
+        {avisoDaOs && (
+          <p className="flex items-center gap-1 text-xs text-ink-muted" role="status" data-compra-da-os>
+            {avisoDaOs}
+            <Dica rotulo="Itens preenchidos" texto="O material da OS, menos o que já foi separado, usado ou pedido e menos o saldo disponível. Entra só produto que controla estoque." />
+          </p>
+        )}
         <SugestoesCompra
           itens={sugestoes}
           jaNaLista={(sg) => itens.some((it) => it.produtoId === sg.produtoId)}
