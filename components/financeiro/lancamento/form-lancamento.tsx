@@ -200,6 +200,8 @@ const mostrar = (x: Encaixe | undefined, e: EstadoDoLancamento): ReactNode => (t
 export interface EncaixesLancamento {
   /** Ao lado da contraparte: Pedido de compra */
   aoLadoDaContraparte?: Encaixe;
+  /** No fim da linha de Categoria, Centro de custo e Código de referência (só na Nova): Obra da despesa */
+  naLinhaDaCategoria?: Encaixe;
   /** No fim de Informações do lançamento: Obra */
   fimDasInformacoes?: Encaixe;
   /** Abaixo da forma de pagamento: Linha digitável do boleto */
@@ -672,7 +674,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
   );
   const campoCompetencia = () => (
     <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia}
-      {...destaque("dataCompetencia")}>
+      {...destaque("dataCompetencia")} className={cn("max-sm:[&_label]:tracking-tight", destaque("dataCompetencia").className)}>
       <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
     </FormField>
   );
@@ -764,7 +766,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
     <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={valorConta ?? 0} linhas={linhasRateio}
       onChange={(ls) => upd("rateioBase", { linhas: ls, total: valorConta ?? 0 })} onDesligar={desligarCom} />
   );
-  const aoLadoDoVencimento = mostrar(encaixes.aoLadoDoVencimento, estado);
+  const aoLadoDoVencimento = mostrar(encaixes.aoLadoDoVencimento, estado), naLinhaDaCategoria = mostrar(encaixes.naLinhaDaCategoria, estado);
   return (
     <ErrosDoFormulario valor={erros}>
       <div ref={erros.ref} className={edicao ? "space-y-4" : "space-y-5 pb-4"} data-form-lancamento={tipo} key={versao}>
@@ -803,17 +805,18 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
           )}
           <AvisoLancarMesFechado meses={mesesDoAviso} />
           {mostrar(encaixes.aoLadoDaContraparte, estado) && (
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,25%)] gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,25%)] gap-4 max-lg:has-[>:empty]:hidden">
               <div data-encaixe="contraparte">{mostrar(encaixes.aoLadoDaContraparte, estado)}</div>
             </div>
           )}
           {/* Como no CA: a chave "Habilitar rateio" abre a linha, antes de Categoria, Centro de custo e Código */}
           {!edicao && (
-            <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : aceitaRateio ? "lg:justify-start lg:grid-cols-[auto_minmax(0,25%)_minmax(0,25%)_200px]" : "lg:justify-start lg:grid-cols-[minmax(0,25%)_minmax(0,25%)_200px]")}>
+            <div className={cn("grid grid-cols-2 gap-4 max-lg:items-end", estreito ? "" : aceitaRateio && naLinhaDaCategoria ? "lg:justify-start lg:grid-cols-[auto_minmax(0,25%)_minmax(0,25%)_200px] xl:grid-cols-[auto_minmax(0,25%)_minmax(0,25%)_200px_minmax(0,1fr)]" : aceitaRateio ? "lg:justify-start lg:grid-cols-[auto_minmax(0,25%)_minmax(0,25%)_200px]" : "lg:justify-start lg:grid-cols-[minmax(0,25%)_minmax(0,25%)_200px]")}>
               {aceitaRateio && <ChaveRateio ligada={f.rateio} onChange={ligarRateio} />}
               {!comRateio && campoCategoria(largo)}
               {!comRateio && campoCentro()}
               {campoCodigo(comRateio && cn(largo, !estreito && (aceitaRateio ? "lg:col-start-4" : "lg:col-start-3")))}
+              {naLinhaDaCategoria && <div className={cn("col-span-2 min-w-0", !estreito && "xl:col-span-1")} data-encaixe="categoria">{naLinhaDaCategoria}</div>}
             </div>
           )}
           {!edicao && blocoRateio}
@@ -937,7 +940,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
           {aceitaBaixa && (
             <div className="flex flex-wrap items-start gap-x-8 gap-y-2">
               <div className="w-fit" data-baixa-ao-lancar>
-                <label className="inline-flex h-[38px] items-center gap-2 text-sm text-ink cursor-pointer select-none">
+                <label className={cn("inline-flex h-[38px] items-center gap-2 text-sm text-ink cursor-pointer select-none", !comBaixa && "lg:h-6")}>
                   <input type="checkbox" checked={baixado} onChange={(e) => setBaixado(e.target.checked)} data-pago />
                   {ROTULO_BAIXA[lado].chave}
                 </label>
