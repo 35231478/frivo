@@ -192,6 +192,19 @@ async function contrato(props: Record<string, unknown> = {}, reajustes: unknown[
 }
 const renovares = () => $$("button").filter((b) => txt(b) === "Renovar contrato");
 
+describe("plano de manutenção que termina antes do contrato: a faixa do topo, fora do Atendimento recolhido", () => {
+  const faixa = () => txt($("[data-visitas-paradas]")!);
+  it("vai parar: diz o dia", async () => {
+    await contrato({ visitasParadas: { locais: 1, desde: "2999-01-02" } });
+    expect(faixa()).toContain("1 local sem visita programada depois de 02/01/2999.O plano de manutenção termina antes do contrato. Renove o plano.");
+  });
+  it("já parou: diz desde quando, e leva aos planos", async () => {
+    await contrato({ visitasParadas: { locais: 2, desde: "2020-01-02" } });
+    expect(faixa()).toContain("2 locais sem visita programada desde 02/01/2020.O plano de manutenção venceu e não gera mais OS. Renove o plano.");
+    expect($("[data-visitas-paradas] a")!.getAttribute("href")).toBe("/contratos/ct1?aba=planos");
+  });
+});
+
 describe("CO-08: um Renovar só na visualização do contrato", () => {
   it("fora dos dias de aviso: só o Renovar do rodapé, e ele abre a gaveta", async () => {
     await contrato();

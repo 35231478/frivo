@@ -131,7 +131,11 @@ describe("a aba Planos de manutenção", () => {
     const c = { status: "ATIVO", dataFim: "2028-05-31", locais: ["u1", "u2", "u3", "u4"] };
     expect(visitasParadas(planos, c, "2027-07-15")).toEqual({ locais: 2, desde: "2027-05-31" });
     expect(visitasParadas(planos, { ...c, dataFim: null }, "2027-06-10")).toEqual({ locais: 1, desde: "2027-05-31" });
-    expect(visitasParadas(planos, c, "2027-05-31")).toBeNull();
+    // Os que vencem antes do contrato nos próximos 60 dias avisam antes de parar; vence junto do contrato, não
+    expect(visitasParadas(planos, c, "2027-05-10")).toEqual({ locais: 2, desde: "2027-05-31" });
+    expect(visitasParadas(planos, c, "2027-05-31")).toEqual({ locais: 2, desde: "2027-05-31" });
+    expect(visitasParadas(planos, c, "2027-03-31")).toBeNull();
+    expect(visitasParadas([{ unidadeId: "u3", dataExpiracao: "2028-05-31" }], c, "2028-05-10")).toBeNull();
     for (const x of [{ status: "SUSPENSO" }, { dataFim: "2027-06-30" }]) expect(visitasParadas(planos, { ...c, ...x }, "2027-07-15")).toBeNull();
   });
 });
