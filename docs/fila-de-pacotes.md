@@ -32,9 +32,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
 | BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | `9426f3563` | #2598, já na master |
 | BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | `5f8df706c` | #2637, já na master |
-| BN | 27, de #2625 a #2636 e de #2638 a #2652 | `claude/pacote-bn`, sobre a master com o BM | a ponta do ramo | em PR, à espera da CI e do merge |
+| BN | 28: de #2625 a #2636, de #2638 a #2652 e o #2682 | `claude/pacote-bn`, sobre a master com o BM | a ponta do ramo | em PR, à espera da CI e do merge |
 
-- **O que chegar agora:** a lista do BN está fechada. O que vier depois do #2652 vai para o BO.
+- **O que chegar agora:** a lista do BN está fechada. O que vier depois do #2652 vai para o BO, menos o #2682, que a coordenação pediu no BN.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -475,6 +475,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### BN
 
+- **CI (01/01, 19h09 UTC):** o job Typecheck passou dos 12 GB de memória. A checagem de tipos agora roda em 3 partes, um processo por vez, e o #2682 tirou 2 milhões de tipos. Medição e garantias em `docs/build-memoria.md`.
 - **PRs:** #2625 a #2636 e #2638 a #2652. O #2628 contém o #2621, e o #2640 contém o #2595, os dois já no BM. Só o #2651 traz SQL.
 - **Decisões do Edione nos PRs:** boleto da fatura da OS sem esperar a nota (#2646), desconto de 10% no perfil Vendas da empresa nova (#2648), horas da Não concluída (#2651) e plantão (#2652, D-75).
 - **Inter:** nenhuma linha da emissão mudou. O #2646 só libera o pedido do boleto antes da nota.

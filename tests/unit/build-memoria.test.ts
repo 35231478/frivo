@@ -139,13 +139,14 @@ describe("next.config: tipos e lint no next build", () => {
     expect(Object.keys(regras.rules).filter((r) => r.startsWith("react-hooks/"))).toEqual([]);
   });
 
-  it("o CI mantém o job Typecheck (tsc --noEmit) no portão único", () => {
+  it("o CI mantém o job Typecheck (os tipos do projeto inteiro) no portão único", () => {
     const ci = ler(".github/workflows/ci.yml");
     expect(ci).toMatch(/- run: npm run typecheck/);
     expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
-    // O typecheck é o tsc inteiro, sem emitir nada; com o mesmo heap do build no CI, 12 GB: a master passou de 10 GB no tsc em 23/12 (o runner tem 16 GB)
+    // Os tipos do projeto inteiro, em partes desde 01/01/2027: de uma vez, passaram dos 12 GB (o runner tem 16 GB). Que as
+    // partes acham os mesmos erros do tsc --noEmit é o typecheck-em-partes.test.ts
     const tc = JSON.parse(ler("package.json")).scripts.typecheck as string;
-    expect(tc).toMatch(/(^|\/)tsc --noEmit$/);
+    expect(tc).toMatch(/ scripts\/typecheck\.mjs$/);
     expect(tc).toMatch(/--max-old-space-size=12288/);
   });
 

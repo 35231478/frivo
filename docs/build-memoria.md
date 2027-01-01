@@ -29,7 +29,8 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
      6,6 GB de RSS na master e um build do CI morreu com "heap out of memory" no teto de 6 GB. Em 20/12 aconteceu o
      mesmo no teto de 8 GB (ver abaixo). O runner do GitHub tem 16 GB, e o processo da compilação já terminou quando
      os tipos são checados.
-   - O job Typecheck (`tsc --noEmit`, `npm run typecheck`) usa o mesmo teto, **12288 MB** (desde 23/12, ver abaixo).
+   - O job Typecheck (`npm run typecheck`) usa o mesmo teto, **12288 MB**, em cada uma das partes (desde 01/01/2027,
+     ver "01/01/2027: a checagem de tipos em partes", no fim).
    - Na Vercel o teto é sempre o do script (desde 16/12, ver abaixo): qualquer `--max-old-space-size` ou
      `--max_old_space_size` herdado do painel sai, e todos os processos (o build worker herda o `NODE_OPTIONS`)
      ficam com um valor só. Fora da Vercel, um teto já presente no `NODE_OPTIONS`, com hífen ou underline, vale.
@@ -292,3 +293,32 @@ Se o build do CI reprovar pelo pico de memória, há duas saídas:
 
 Para acompanhar, veja a linha "[build] Pico de memória" no log do build, na Vercel e no CI. Para repetir a medição local,
 rode `VERCEL=1 npm run build`.
+
+## 01/01/2027: a checagem de tipos em partes
+
+**Problema:** o job Typecheck do Pacote BN (#2676) morreu com "JavaScript heap out of memory" no teto de 12288 MB.
+Testes, build e robô passaram no mesmo commit. A master passava por margem: 12,1 GB de heap.
+
+**A causa:** 5,87 milhões de tipos na master. Três testes criavam 2 milhões deles: guardavam numa variável
+`PrismaClient` um cliente com eventos de log, e o `tsc` comparava as 396 tabelas (#2682, `as unknown as PrismaClient`).
+
+**O que mudou:**
+- O #2682 entrou no pacote.
+- `npm run typecheck` chama `scripts/typecheck.mjs`, que confere o projeto em 3 partes, **um processo por parte**, um
+  depois do outro. Os arquivos e as regras são os do `tsconfig.json`. O teto não subiu.
+- Num processo só, a divisão não resolve: a memória da parte anterior não volta, e a terceira estourou os 12 GB.
+
+**O que garante que nada fica sem conferir** (`tests/unit/typecheck-em-partes.test.ts`):
+- o comando reprova se um arquivo ficar fora de todas as partes, ou em mais de uma;
+- todo `.ts` e `.tsx` do repositório está em exatamente uma parte;
+- os erros são os mesmos da checagem inteira;
+- erro em qualquer parte, ou parte que não termina, reprova.
+
+**Medição** (4 CPUs, 16 GB, pico do processo de cada parte):
+
+| | Parte 1 | Parte 2 | Parte 3 | Total |
+|---|---|---|---|---|
+| Sem o #2682 | 7,3 GB, 202 s | 10,3 GB, 203 s | 10,1 GB, 207 s | 612 s |
+| **Com o #2682** | 7,3 GB, 199 s | 8,6 GB, 153 s | **8,7 GB**, 151 s | 503 s |
+
+**Quando crescer de novo:** subir `PARTES` em `scripts/typecheck.mjs`. O comando mostra o pico de cada parte no log.
