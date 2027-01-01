@@ -8,6 +8,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { situacaoDoCartao, visitaEncerradaAqui } from "@/lib/tecnico/chegada";
 import { ocupadasNoAparelho } from "@/lib/tecnico/simultaneas-aparelho";
 import { emAndamentoAgora } from "@/components/tecnico/meu-dia";
+import { situacaoNoInicio } from "@/components/tecnico/inicio-dia";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
@@ -36,6 +37,7 @@ describe("a lista pedida antes de a conclusão subir", () => {
     expect(visitaEncerradaAqui("a1", encerrada, ms("14:30"))).toBe(true);
     expect(visitaEncerradaAqui("a1", encerrada, ms("15:00"))).toBe(false);
     expect(ocupadasNoAparelho([cartao("EM_ANDAMENTO")], encerrada, new Map(), ms("14:30"))).toEqual([]);
+    expect(situacaoNoInicio(cartao("EM_ANDAMENTO"), encerrada, { listaEm: ms("14:30") })).toBe("a-fazer");
   });
 });
 

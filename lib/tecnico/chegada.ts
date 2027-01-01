@@ -78,10 +78,10 @@ export function estadoDoCartao(status: string, avisos: AvisosTela | null | undef
 /**
  * A gravação que a lista do dia ainda não sabe: a que não subiu, e a que subiu DEPOIS de a lista ser pedida. O sinal volta
  * por um instante, a lista é pedida, a conclusão sobe em seguida e o sinal cai: sem isto, a OS já concluída (e assinada)
- * voltava a "Em andamento" e segurava a próxima com "Outra OS em andamento" até a internet voltar de vez.
+ * voltava a "Em andamento" e segurava a próxima com "Outra OS em andamento" até a internet voltar de vez. Sem a hora da lista, vale o que ela disser.
  */
 export const listaAindaNaoSabe = (o: OperacaoFila, listaEm?: number | null): boolean =>
-  o.estado !== "enviada" || (o.enviadaEm ?? new Date(o.criadoEm).getTime()) > (listaEm ?? 0);
+  o.estado !== "enviada" || (listaEm != null && (o.enviadaEm ?? new Date(o.criadoEm).getTime()) > listaEm);
 
 /**
  * 23/12: a visita encerrada sem concluir neste aparelho, que a lista na tela ainda não sabe. O escritório é quem dá a
@@ -89,7 +89,7 @@ export const listaAindaNaoSabe = (o: OperacaoFila, listaEm?: number | null): boo
  */
 export function visitaEncerradaAqui(atividadeId: string, fila: readonly OperacaoFila[], listaEm?: number | null): boolean {
   return fila.some((o) => o.atividadeId === atividadeId && o.tipo === "naoConcluida" && o.estado !== "erro"
-    && listaAindaNaoSabe(o, listaEm));
+    && listaAindaNaoSabe(o, listaEm ?? 0));
 }
 
 /**
