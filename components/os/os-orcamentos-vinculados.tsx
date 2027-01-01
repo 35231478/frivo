@@ -9,7 +9,7 @@ import { Calculator, ExternalLink, Link2, Unlink, X } from "lucide-react";
 import { formatarData, formatarMoeda, cn, LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { valeOValorMensal, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { valorDoOrcamentoNaOs } from "@/lib/os/valor-do-orcamento-na-os";
 import { OsNovoOrcamento } from "@/components/os/os-novo-orcamento";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
@@ -43,8 +43,8 @@ interface OrcamentoDisponivel {
 
 /** Na venda recorrente, o valor de cada cobrança */
 function ValorDoOrcamento({ o }: { o: { tipo?: string; totalGeral?: unknown; valorMensal?: unknown } }) {
-  const c = { tipo: o.tipo ?? "COMUM", totalGeral: o.totalGeral, valorMensal: o.valorMensal };
-  return <>{formatarMoeda(valorDaNegociacao(c))}{valeOValorMensal(c) && <span className="block text-right text-xs font-normal text-ink-muted" data-por-cobranca>por cobrança</span>}</>;
+  const { valor, porCobranca } = valorDoOrcamentoNaOs(o);
+  return <>{formatarMoeda(valor)}{porCobranca && <span className="block text-right text-xs font-normal text-ink-muted" data-por-cobranca>por cobrança</span>}</>;
 }
 
 interface OsOrcamentosVinculadosProps {

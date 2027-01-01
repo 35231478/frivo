@@ -1,6 +1,6 @@
 "use client";
 
-import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { valorDoOrcamentoNaOs } from "@/lib/os/valor-do-orcamento-na-os";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { semAcento } from "@/lib/listagem";
 import { useEffect, useMemo, useState } from "react";
@@ -193,7 +193,7 @@ function EscolherOrcamento({ osId, onEscolher }: { osId: string; onEscolher: (o:
                     <span className="block text-sm font-medium text-ink">{o.codigo}</span>
                     <span className="block text-xs text-ink-muted truncate">{[o.nome, LABELS_STATUS_ORCAMENTO[o.status]].filter(Boolean).join(" · ")}</span>
                   </span>
-                  <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">{formatarMoeda(valorDaNegociacao(o))}</span>
+                  <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">{formatarMoeda(valorDoOrcamentoNaOs(o).valor)}</span>
                 </button>
               </li>
             ))}

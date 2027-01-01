@@ -13,7 +13,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { valeOValorMensal, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { valorDoOrcamentoNaOs } from "@/lib/os/valor-do-orcamento-na-os";
 import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { temModulo, empresasComModulo } from "@/lib/modulos/servidor";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
@@ -223,7 +223,7 @@ export async function pendenciaDaOs(empresaId: string, osId: string, agora = new
       origemTexto: textoDaOrigem({ origem: p.origem, tecnico, tipos: tiposQuePedem }),
       pedidoTecnico: textoDoPedido(p.atividade?.precisaOrcamentoObs, p.atividade?.medidasOrcamento),
     } : null,
-    orcamentos: nascidos.map(({ tipo, valorMensal, ...o }) => ({ ...o, totalGeral: valorDaNegociacao({ tipo, valorMensal, totalGeral: o.totalGeral }), porCobranca: valeOValorMensal({ tipo, valorMensal, totalGeral: o.totalGeral }), enviadoEm: o.enviadoEm?.toISOString() ?? null, criadoEm: o.criadoEm.toISOString() })),
+    orcamentos: nascidos.map(({ tipo, valorMensal, ...o }) => ({ ...o, ...(({ valor, porCobranca }) => ({ totalGeral: valor, porCobranca }))(valorDoOrcamentoNaOs({ tipo, valorMensal, totalGeral: o.totalGeral })), enviadoEm: o.enviadoEm?.toISOString() ?? null, criadoEm: o.criadoEm.toISOString() })),
   };
 }
 
