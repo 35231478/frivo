@@ -51,10 +51,10 @@ async function digitar(el: Element | null, v: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
   await esperar();
 }
-async function montar() {
+async function montar(extra: { nomeSugerido?: string } = {}) {
   const { RespostaPublica } = await import("@/components/orcamento/resposta-publica");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root.render(createElement(RespostaPublica, { token: "tk1" })); });
+  await act(async () => { root.render(createElement(RespostaPublica, { token: "tk1", ...extra })); });
   await esperar();
 }
 
@@ -65,6 +65,22 @@ describe("Pedir ajuste no link do orçamento", () => {
     expect($("[data-abrir-recusa]")?.textContent).toBe("Recusar");
     expect($("[data-abrir-ajuste]")?.textContent).toBe("Pedir ajuste");
     expect($("[data-resposta-publica]")?.textContent).toContain("Para mudar algo, peça ajuste.");
+  });
+
+  it("aberto pelo portal, o nome do contato já vem nos três caminhos; pelo link, o campo começa vazio", async () => {
+    await montar({ nomeSugerido: "Paula Reis" });
+    await clicar($("[data-abrir-ajuste]"));
+    expect(($("[data-ajuste-nome]") as HTMLInputElement).value).toBe("Paula Reis");
+    await clicar([...caixa.querySelectorAll("button")].find((b) => b.textContent === "Voltar") as HTMLElement);
+    await clicar($("[data-abrir-recusa]"));
+    expect(($("[data-recusa-nome]") as HTMLInputElement).value).toBe("Paula Reis");
+    await clicar([...caixa.querySelectorAll("button")].find((b) => b.textContent === "Voltar") as HTMLElement);
+    await clicar($("[data-abrir-aprovacao]"));
+    expect((caixa.querySelector("input[id$='-nome']") as HTMLInputElement).value).toBe("Paula Reis");
+    await act(async () => { root.unmount(); });
+    await montar();
+    await clicar($("[data-abrir-aprovacao]"));
+    expect((caixa.querySelector("input[id$='-nome']") as HTMLInputElement).value).toBe("");
   });
 
   it("o formulário valida antes de enviar, faz o POST com o nome e o comentário e atualiza a página", async () => {
