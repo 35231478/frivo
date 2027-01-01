@@ -112,6 +112,7 @@ import { conflitosDaFila, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConclui
 import {
   listaSalas, regraDeFotos, salasContadasSemFotos, salasSemFotos, textoFaltaFotos, textoSemFotos,
 } from "@/lib/tecnico/fotos-minimas";
+import { esquecerSemFoto, responderSemFoto, semFotoRespondidos } from "@/lib/tecnico/sem-foto-respondido";
 import { TITULO_ANTES_DE_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, opsMarcarNaoAtendidos, pedeFolhaAntes, pendentesAoConcluir, travaAntes, type AntesDeConcluir } from "@/lib/tecnico/faltam-ao-concluir";
 import { FolhaAntesDeConcluir } from "@/components/tecnico/faltam-ao-concluir";
 import {
@@ -1261,6 +1262,11 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const regraFotos = regraDeFotos(x.atividade.tipoOs);
   const semFotos = useMemo(() => salasSemFotos(x.equipamentos ?? [], regraFotos), [x.equipamentos, regraFotos?.antes, regraFotos?.depois]); // eslint-disable-line react-hooks/exhaustive-deps
   const podePularFotos = pode("ordens", "concluirSemFotos");
+  // Quem já respondeu "Seguir sem foto" no equipamento não responde de novo aqui: fica a linha "Sem as fotos mínimas", e
+  // o "Ver" dela traz a lista de volta. Sem a permissão, a lista continua (é a trava)
+  const [respondidos, setRespondidos] = useState(() => semFotoRespondidos(x.atividade.id));
+  const [verFotos, setVerFotos] = useState(false);
+  const fotosAPerguntar = podePularFotos && !verFotos ? semFotos.filter((s) => !respondidos.has(s.equipamentoId)) : semFotos;
   const camaras = useMemo(() => camarasForaDaFaixa(x.equipamentos ?? []), [x.equipamentos]);
   // A17: o passo Materiais (Obrigatório: material confirmado ou "Não usei material"); sem a fila (registrar), não há passo
   // QA-22: no Opcional, o material previsto pede "Confirmar o previsto" ou "Não usei material" (a mesma conta do servidor)
@@ -1283,7 +1289,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const antes: AntesDeConcluir = {
     incompletos: c.semEquipamento ? 0 : c.pendencias.length,
     semEquipamento: c.semEquipamento && !(podeJustificar && justificado), formularios: c.formularios?.length ?? 0,
-    naoAtendidos: naoAtendidos.length, fotos: regraFotos ? semFotos.length : 0, materiais: !!travaMat, podePularFotos,
+    naoAtendidos: naoAtendidos.length, fotos: regraFotos ? fotosAPerguntar.length : 0, materiais: !!travaMat, podePularFotos,
   };
   const [etapa, setEtapa] = useState<"antes" | "concluir">("antes");
   const naFolha = etapa === "antes" && pedeFolhaAntes(antes);
@@ -1348,8 +1354,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
     <Modal aberto titulo={naFolha ? TITULO_ANTES_DE_CONCLUIR : "Concluir atividade"} onFechar={onFechar} folha>
       {naFolha ? (
         <FolhaAntesDeConcluir antes={antes} incompletos={c.semEquipamento ? [] : pendenciasNaTela(x, c.pendencias)} naoAtendidos={naoAtendidos}
-          regraFotos={regraFotos} salasSemFoto={semFotos} qrDe={qrDe} onIr={irAoEquipamento}
-          onMateriais={() => { setEtapa("concluir"); setIrMateriais(true); }} onSeguir={() => setEtapa("concluir")} onVoltar={onFechar}
+          regraFotos={regraFotos} salasSemFoto={fotosAPerguntar} qrDe={qrDe} onIr={irAoEquipamento}
+          onMateriais={() => { setEtapa("concluir"); setIrMateriais(true); }} onVoltar={onFechar}
+          onSeguir={() => { setRespondidos(responderSemFoto(x.atividade.id, fotosAPerguntar.map((s) => s.equipamentoId))); setVerFotos(false); setEtapa("concluir"); }}
           formularios={c.formularios?.length ? (
             <div className="space-y-2" data-formularios-que-faltam>
               {c.formularios.map((p) => {
@@ -1394,10 +1401,10 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             </div>
           )}
           {/* Item 16: seguiu sem as fotos mínimas (fica no histórico da OS com o nome de quem concluiu); "Ver" reabre a lista */}
-          {podePularFotos && antes.fotos > 0 && (
+          {podePularFotos && !!regraFotos && semFotos.length > 0 && (
             <div className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink" data-fotos-puladas={semFotos.length}>
               <span className="font-semibold">Sem as fotos mínimas:</span> {listaSalas(semFotos)}
-              <button type="button" onClick={() => setEtapa("antes")} className="ml-2 underline font-semibold" data-ver-fotos-puladas>Ver</button>
+              <button type="button" onClick={() => { setVerFotos(true); setEtapa("antes"); }} className="ml-2 underline font-semibold" data-ver-fotos-puladas>Ver</button>
             </div>
           )}
           {/* Câmara fria: a temperatura ficou fora da faixa do cadastro (só avisa; não trava nada) */}
@@ -1532,6 +1539,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             // Item 4: o acompanhante só entra confirmado ou digitado (a sugestão sem toque não sobe)
             const quem = acompanhanteDaConclusao(x.acompanhante, acompanhante);
             for (const k of ["", ":motivo", ":recado"]) guardarRascunhoResumo(`${chaveRascunho}${k}`, null);
+            esquecerSemFoto(x.atividade.id);
             esquecerRascunho(motor?.banco, chaveDosMateriais(x.atividade.id));
             if (quem) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao, quem);
             else if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
