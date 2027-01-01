@@ -126,7 +126,7 @@ export const hrefLancamentosSemConta = (hoje: string) => `/financeiro/extrato?co
 
 /* ───────── Vence nos próximos dias ───────── */
 
-/** "Ver todos" de Vence nos próximos dias: as Pendências juntam os mesmos avisos (PMOC, documentos, frota, contratos) */
+/** "Ver todos" de Vence nos próximos dias: as Pendências juntam os mesmos avisos (PMOC, documentos, frota, contratos, próxima manutenção) */
 export const HREF_VER_VENCIMENTOS = "/pendencias";
 
 /**

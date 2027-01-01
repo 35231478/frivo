@@ -45,6 +45,17 @@ export async function contarRetornosAConfirmar(empresaId: string, agora = new Da
   return { retornosAConfirmar: n, retornoAConfirmarId: n === 1 ? primeiro?.id ?? null : null };
 }
 
+/** Os da pendência que ainda não passaram da data: o "Vence nos próximos dias" do Início */
+export async function retornosVencendo(empresaId: string, agora = new Date()) {
+  const hoje = hojeISO(agora);
+  const { avisoDias } = await configDoRetorno(empresaId);
+  const where = whereAConfirmar(empresaId, dataLimiteDoAviso(hoje, avisoDias));
+  return prisma.retornoProgramado.findMany({
+    where: { ...where, dataPrevista: { ...where.dataPrevista, gte: diaCivil(hoje) } }, orderBy: { dataPrevista: "asc" },
+    select: { id: true, dataPrevista: true, tipoOs: { select: { nome: true } }, cliente: { select: { nome: true, nomeFantasia: true } } },
+  });
+}
+
 /** O retorno como a tela da pendência mostra */
 export interface RetornoAConfirmar {
   id: string; situacao: SituacaoRetorno; dataPrevista: string; dataOriginal: string | null; dias: number;

@@ -143,8 +143,8 @@ describe("preferência (cookie)", () => {
     expect(ambos()).toEqual(todos);
     // Financeiro desligado: as seções de R$ saem, a operação fica
     expect(ambos(new Set(["financeiro"]))).toEqual(["atencao", "operacao", "equipe", "vencimentos"]);
-    // "Vence nos próximos dias" junta cinco módulos: só some quando TODOS estão desligados
-    const fontes = ["pmoc", "documentosEmpresa", "equipamentos", "veiculos", "contratos"];
+    // "Vence nos próximos dias" junta seis módulos: só some quando TODOS estão desligados
+    const fontes = ["pmoc", "documentosEmpresa", "equipamentos", "veiculos", "contratos", "retornos"];
     expect(ambos(new Set(fontes.slice(1)))).toContain("vencimentos");
     expect(ambos(new Set(fontes))).not.toContain("vencimentos");
     // conjunto vazio: nada muda — ausência de linha = tudo ligado
@@ -250,7 +250,7 @@ describe("consultas do dashboard", () => {
       "atividadeOs.findMany",
       // O Gráfico de vendas: só o dia e o valor das vendas do ano (e as com imposto retido), a mesma conta da Relação de vendas
       "contaReceber.findMany", "contaReceber.findMany",
-      "contrato.findMany", "documentoEmpresa.findMany", "equipamento.findMany", "pmoc.findMany", "veiculo.findMany",
+      "contrato.findMany", "documentoEmpresa.findMany", "equipamento.findMany", "pmoc.findMany", "retornoProgramado.findMany", "veiculo.findMany",
       // Os que vencem e os já pagos (D-43, documentosQuitados), os dois com recorte de datas. O terceiro são os seguros e
       // licenciamentos dos veículos: sem o mais novo, não dá para saber qual já foi renovado
       "veiculoDocumento.findMany", "veiculoDocumento.findMany", "veiculoDocumento.findMany",
