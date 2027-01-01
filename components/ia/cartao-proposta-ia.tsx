@@ -200,6 +200,8 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
   const [orcar, setOrcar] = useState(proposta.orcar);
   const [faltasOrcar, setFaltasOrcar] = useState<FaltasOrcar | null>(null);
   const [pronto, setPronto] = useState(false);
+  // Avisar o cliente: sempre começa desmarcada
+  const [caixa, setCaixa] = useState(false);
   const montar = useRef<(() => EdicaoOs | null) | null>(null);
   const editavel = !d && !!formulario;
   const passos = !d ? fechamento : undefined;
@@ -226,7 +228,7 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
     const orcamento = orcando ? montarEdicaoOrcar(orcando) : undefined;
     if (orcando && !orcamento) { setFaltasOrcar(faltasDoCartao(orcando)); setErro("Confira os campos marcados."); return; }
     setGravando(true); setErro(null);
-    const r = await mandarSelo({ token: proposta.token, ...(edicao && { edicao }), ...(escolhas && { fechamento: escolhas }), ...(orcamento && { orcar: orcamento }), ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
+    const r = await mandarSelo({ token: proposta.token, ...(edicao && { edicao }), ...(escolhas && { fechamento: escolhas }), ...(orcamento && { orcar: orcamento }), ...(caixa && { caixa }), ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
     setGravando(false);
     if ("feito" in r) aoMudar({ situacao: "feita", feito: r.feito });
     else if (r.fecha) aoMudar({ situacao: "encerrada", motivo: r.erro, ...(r.href && { href: r.href }) });
@@ -288,6 +290,15 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
         <p className="mt-3 text-ink-muted" data-proposta-encerrada>{d.motivo}{d.href && <> <Link href={d.href} onClick={aoAbrir} className="text-acento hover:underline" data-abrir-feito>Abrir</Link></>}</p>
       ) : (
         <>
+          {proposta.caixa && (
+            <div className="mt-2" data-caixa-do-cartao>
+              <label className={`flex min-h-10 items-center gap-2 ${proposta.caixa.motivo ? "text-ink-muted" : "text-ink"}`}>
+                <input type="checkbox" className="h-4 w-4 shrink-0 accent-frivo-600" checked={caixa} disabled={gravando || !!proposta.caixa.motivo} onChange={(e) => setCaixa(e.target.checked)} data-avisar-cliente />
+                {proposta.caixa.rotulo}
+              </label>
+              <p className="break-words pl-6 text-xs text-ink-muted">{proposta.caixa.motivo ?? `Para: ${proposta.caixa.detalhe}`}</p>
+            </div>
+          )}
           {erro && <p className="mt-2 text-atrasado-texto" role="alert" data-erro-proposta>{erro}</p>}
           {!conectado && !erro && <p className="mt-2 text-ink-muted" data-proposta-offline>{MSG_SEM_CONEXAO}</p>}
           {proposta.comprovante && (foto ? (

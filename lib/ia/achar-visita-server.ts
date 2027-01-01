@@ -35,6 +35,8 @@ export async function acharOs(numero: string, ctx: ContextoIA) {
 export type OsAchada = NonNullable<Awaited<ReturnType<typeof acharOs>>>;
 export type VisitaAchada = OsAchada["atividades"][number];
 
+/** "os205", "OS nº 205" → "205", que a busca acha nos dois formatos de número */
+export const numeroDito = (s: string) => /^o\.?\s?s\.?\s*(?:n(?:[º°o.]|[uú]mero)?\s*)?(\d{1,9})$/i.exec(s.trim())?.[1] ?? s;
 export const semOs = (numero: string) => ({ erro: `OS ${t(numero, 30)} não encontrada.` });
 
 /** "17/12 às 14:00" (ou "17/12, sem horário"; "sem data") */
@@ -59,8 +61,8 @@ export const listaDaOs = (os: OsAchada, visitas: VisitaAchada[]): ListaIA =>
     rotulo: quandoVisita(v), detalhe: `${t(v.titulo, 60)} · ${nomesDe(executores(v))}`, href: `/ordens/${os.id}`,
   })), 10, undefined, ["visita", "visitas"]);
 
-/** A visita por fazer: a única, ou a do dia ou do técnico que a pessoa disse */
-export function escolherVisita(os: OsAchada, o: { dia?: string; tecnico?: string } = {}): { visita: VisitaAchada } | Pendencia {
+/** A visita por fazer: a única, ou a do dia, da hora ou do técnico que a pessoa disse */
+export function escolherVisita(os: OsAchada, o: { dia?: string; hora?: string; tecnico?: string } = {}): { visita: VisitaAchada } | Pendencia {
   const porFazer = os.atividades.filter((a) => a.status === "AGENDADA");
   if (!porFazer.length) {
     const andando = os.atividades.some((a) => a.status === "EM_ANDAMENTO");
@@ -72,7 +74,8 @@ export function escolherVisita(os: OsAchada, o: { dia?: string; tecnico?: string
     const ditas = new Set(citados(o.tecnico, pessoas, (x) => [x.nome]).map((x) => x.v));
     if (ditas.size) achadas = achadas.filter((v) => ditas.has(v));
   }
-  if (!achadas.length) return { erro: `A ${os.numero} não tem visita nesse dia. Visitas por fazer: ${porFazer.slice(0, 4).map(quandoVisita).join("; ")}.` };
+  if (o.hora) achadas = achadas.filter((v) => v.dataAgendada && !v.semHorario && horaBR(v.dataAgendada) === o.hora);
+  if (!achadas.length) return { erro: `A ${os.numero} não tem visita ${o.hora ? "nessa hora" : "nesse dia"}. Visitas por fazer: ${porFazer.slice(0, 4).map(quandoVisita).join("; ")}.` };
   if (achadas.length > 1) return { escolher: "visita", opcoes: achadas.slice(0, 5).map((v) => `${quandoVisita(v)}, ${nomesDe(executores(v))}`), listas: [listaDaOs(os, achadas)] };
   return { visita: achadas[0] };
 }

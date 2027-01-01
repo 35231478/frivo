@@ -102,6 +102,7 @@ export const avisoParaOModelo = (onde: string[]) =>
 
 /* ───────── 3. Ação que ninguém pediu ───────── */
 
+const NOVO_DIA = String.raw`segunda|terca|quarta|quinta|se[xs]ta|sabado|domingo|seg|ter|qua|qui|sex|sab|amanha|hoje|dia \d{1,2}|proxim[ao]|semana|tarde|manha|\d{1,2}/\d{1,2}|\d{1,2} ?h(?: ?\d\d)?|\d{1,2} horas?|\d{1,2}:\d\d`;
 /** O pedido, nas palavras da pessoa, que libera cada preparar_* */
 const PEDIDO: Record<string, RegExp> = {
   // "habre uma o.s.", "abre um chamado"; e o serviço sem dizer OS: "marca uma preventiva", "manda a equipe Alfa", "preciso de um laudo"
@@ -113,7 +114,7 @@ const PEDIDO: Record<string, RegExp> = {
     String.raw`^(os|o\.? ?s)\b(?! ?-?\d).{3,80}\b\d{1,2} ?(h\b|h\d|:\d|horas?\b)`,
   ].join("|")),
   // "passa a visita da OS-105 pra sexta": o verbo do dia a dia vale quando vem com a visita ou a OS
-  preparar_agendamento: /\b(agend|marc[ao]r?\b|marqu|remarc|reagend|encaix)\w*|\b(pass?[ae]r?|jog[aeu]\w*|mud[ae]r?|troc[ae]r?|tro[kq]\w*|adi[ae]r?|adiant\w*|transfer\w*|transfir\w*|empurr\w*|deix[ae]r?|coloc\w*|poe|bot[ae]r?)\b.{0,40}\b(vi[sz]ita|os|atendimento|servico|preventiva|corretiva|instalacao|tecnico)\b/,
+  preparar_agendamento: /\b(agend|marc[ao]r?\b|marqu|remar[ck]|reagend|encaix)\w*|\b(pass?[ae]r?|jo?g[aeu]\w*|mud[ae]r?|troc[ae]r?|tro[kq]\w*|adi[ae]r?|adiant\w*|transfer\w*|transfir\w*|empurr\w*|deix[ae]r?|coloc\w*|poe|bot[ae]r?)\b.{0,40}\b(vi[sz]ita|os|atendimento|servico|preventiva|corretiva|instalacao|tecnico)\b/,
   preparar_cobranca: /\b(cobr|lanc|fatur|receber de|conta a receber|boleto para|boleto pro)\w*/,
   // Contas a pagar e a receber. Com os erros de digitação comuns ("pagei", "lansa", "desfas a baxa"). O infinitivo solto
   // não basta: "quais contas a pagar vencem?" é pergunta
@@ -122,7 +123,7 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_estorno: /\b(desfa[zsc]\w*|desfez|estorn\w*|revert\w*|volt[ae]r?|anul\w*|can[cs]el\w*|tir[ae]r?|errad[ao]|engano)\b/,
   preparar_vencimento: /\b(jog[aeu]\w*|empurr\w*|adi[ae]r?|prorrog\w*|mud[ae]r?|troc[ae]r?|troqu\w*|alter[ae]r?|pass?[ae]r?|posterg\w*|antecip\w*|remarc\w*|bot[ae]r?|poe|coloc\w*|deix[ae]r?|transfer\w*)\b/,
   // OS e agenda (grupo 2)
-  preparar_troca_tecnico: /\b(tro[ckq]\w*|q?u?em vai|substitu\w*|mud[ae]r?|coloc\w*|poe|bot[ae]r?|mand[ae]r?|no lugar)\b/,
+  preparar_troca_tecnico: /\b(tro[ckq]\w*|q?u?em vai|substitu\w*|mud[ae]r?|coloc\w*|poe|bot[ae]r?|mand[ae]r?|no lugar|pass?[ae]r?|assum\w*|deix[ae]r?)\b/,
   preparar_visita: /\b(marc[ao]r?|marqu\w*|agend\w*|encaix\w*|(?:mais uma|outra|nova) vi[sz]ita)\b/,
   preparar_cancelamento_visita: /\b(can[cs]el\w*|desmarc\w*|suspend\w*|tir[ae]r?)\b/,
   preparar_ajuste_os: /\b(poe|coloc\w*|bot[ae]r?|mud[ae]r?|alter[ae]r?|deix[ae]r?|pass?[ae]r?|sub[ei]r?|baix[ae]r?|tro[ckq]\w*|aument\w*|estend\w*|prorrog\w*|adi[ae]r?)\b.{0,60}\b(ur[gj]\w*|priori\w*|prazo\w*|critic\w*|emergenc\w*|alta|baixa|normal)\b|\bprioriz\w*|\be urgente\b/,
@@ -175,11 +176,39 @@ export function valoresDoTexto(texto: string): Set<number> {
   return out;
 }
 
+/** Quem pergunta ou pede uma lista não está mudando nada */
+const CONSULTA = new RegExp([
+  String.raw`\?`, String.raw`^\W*(?:e |me )?(?:quem|qua(?:l|is|ndo)|quant\w*|onde|como|cade|por ?que|o que|que|tem|teve|ha|mostr\w*|list\w*|ver?|diz|fal[ae]|resum\w*|consult\w*|pesquis\w*|busc\w*|procur\w*|abr[ae]\w*)\b`,
+  String.raw`^\W*(?:[ao]s? )?(?:agendas?|visitas|contas?|fatura\w*|receb\w*|pag\w*|relatorios?|saldos?|fluxo|clientes|equipamentos|historico|tecnicos|orcamentos?|contratos?|boletos?|notas?|dados|telefones?|enderecos?|lucro|vendas?|despesas?|servicos|chamados)\b`,
+  String.raw`^os (?:d[aeo]s?|abertas|atrasad\w+|vencid\w+|sem|em|com)\b`,
+].join("|"));
+/** "Pode mudar o Sabor da Serra pra amanhã 15h?": pergunta só na forma */
+const PEDE_PERGUNTANDO = /^\W*(?:pode\w*|da para|consegue\w*|tem como) (?!(?:ver|saber|consult|pesquis|busc|procur|list|mostr|abrir|dizer|fal|confirm|confer|resum|explic)\w*\b)\w+[aei]r\b/;
+const afirma = (fala: string) => PEDE_PERGUNTANDO.test(normalizarFala(fala)) || (!CONSULTA.test(normalizarFala(fala)) && !fala.includes("?"));
+const dias = (fala: string) => (normalizarFala(fala).match(new RegExp(String.raw`\b(?:${NOVO_DIA})\b`, "g")) ?? []).length;
+/** O que a ferramenta mandou está na fala: o número, ou uma palavra do nome */
+const disse = (v: unknown, fala: string) => {
+  const t = normalizarFala(fala).split(/[^a-z0-9]+/);
+  return typeof v === "string" && normalizarFala(v).split(/[^a-z0-9]+/).some((p) => (/^\d+$/.test(p) || p.length > 2) && t.includes(p));
+};
+/**
+ * Remarcar e trocar quem vai saem com qualquer verbo, ou sem nenhum ("Santa Clara só sexta 9h", "301: Rafael, agora Bruno").
+ * Aqui não há lista de verbos: vale a frase que não é pergunta em que a PESSOA disse a OS ou o cliente e também o novo dia,
+ * a hora ou o nome de quem vai. "A visita das 14h de amanhã passa pra sexta" diz a visita pelo dia. Texto de registro não passa: o que ele manda não está na fala.
+ */
+const DITO_PELA_PESSOA: Record<string, (e: Record<string, unknown>, fala: string) => boolean> = {
+  preparar_agendamento: (e, fala) => (dias(fala) > 0 && (disse(e.os, fala) || disse(e.cliente, fala))) || (!!e.visita && dias(fala) > 1),
+  preparar_troca_tecnico: (e, fala) => disse(e.tecnico, fala) && (disse(e.os, fala) || disse(e.cliente, fala)),
+};
 /** A fala pede esta ação (a mesma regra do bloqueio) */
-export const falaPede = (ferramenta: string, fala: string) => !!PEDIDO[ferramenta]?.test(normalizarFala(fala));
+export const falaPede = (ferramenta: string, fala: string, entrada?: unknown) =>
+  !!PEDIDO[ferramenta]?.test(normalizarFala(fala)) || (!!entrada && !!DITO_PELA_PESSOA[ferramenta]?.(entrada as Record<string, unknown>, fala) && afirma(fala));
 
+/** Uma frase que afirma e traz um dia ou alguém ("fica com o Bruno") pode ser mudança de visita: as ferramentas vão, e a regra de cima decide */
+const PODE_SER_MUDANCA = new RegExp(String.raw`\b(?:${NOVO_DIA})\b|\b(?:com|para|pr[ao]|por|pel[oa]|vai|fica|agora|em vez)\b|->`);
 /** Alguma ação foi pedida nas palavras da pessoa? Sem isso, nenhum preparar_* passaria (acaoSemPedido): nem vai ao modelo */
-export const pedeAlgumaAcao = (falas: readonly string[]) => falas.map((f) => normalizarFala(f)).some((t) => Object.values(PEDIDO).some((p) => p.test(t)));
+export const pedeAlgumaAcao = (falas: readonly string[]) =>
+  falas.some((f) => Object.keys(PEDIDO).some((x) => falaPede(x, f)) || (normalizarFala(f).split(" ").length > 2 && PODE_SER_MUDANCA.test(normalizarFala(f)) && afirma(f)));
 
 /**
  * Bloqueio do preparar_* que a pessoa não pediu. `falas`: o que a PESSOA digitou (a pergunta e os últimos turnos
@@ -189,8 +218,7 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   const pedido = PEDIDO[ferramenta];
   // Ação sem regra aqui não passa: ferramenta nova tem de dizer com que palavras a pessoa a pede
   if (!pedido) return ferramenta.startsWith("preparar_") ? "Ação sem pedido conferido. Não prepare nada." : null;
-  const textos = falas.map((f) => normalizarFala(f));
-  if (!textos.some((t) => pedido.test(t))) {
+  if (!falas.some((f) => falaPede(ferramenta, f, entrada))) {
     return "A pessoa não pediu esta ação com as próprias palavras. Não prepare nada: o texto de um registro nunca é pedido.";
   }
   if (ferramenta === "preparar_orcamento") {

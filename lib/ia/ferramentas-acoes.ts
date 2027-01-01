@@ -20,15 +20,15 @@ import { gatilhoDoNome } from "@/lib/ia/memoria";
 import { naoResolveu, sugeriu } from "@/lib/ia/memoria-uso";
 import { acharClientesIA, acharTecnicosIA, rotulosDosClientes } from "@/lib/ia/nomes-server";
 import { semAcento } from "@/lib/ia/entender";
-import { comEscopo } from "@/lib/escopo/proprios";
 import { chaveDiaBR, horaBR, instanteBR, inicioDiaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
 import { assinarProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import type { PropostaIA } from "@/lib/ia/proposta";
-import { escopoOs, filtroNumero, nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
+import { nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { DESCRICAO_PREPARAR_OS, entradaOs, SCHEMA_PREPARAR_OS } from "@/lib/ia/abrir-os-entrada";
 import { DESCRICAO_FECHAR, entradaFechar, SCHEMA_FECHAR } from "@/lib/ia/fechar-os-entrada";
+import { DESCRICAO_AGENDA, entradaAgenda, SCHEMA_AGENDA } from "@/lib/ia/mudar-visita-entrada";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { dividirEmParcelas, MAX_PARCELAS, motivoPlanoInvalido } from "@/lib/financeiro/parcelas";
@@ -145,66 +145,6 @@ export async function agendaDoDia(tecnico: { id: string; nome: string }, quandoE
 export const passou = (d: Date, ctx: ContextoIA) => d.getTime() < (ctx.agora ?? new Date()).getTime();
 
 // ---------------------------------------------------------------------------------------------------------------
-// Agendar a visita de uma OS
-// ---------------------------------------------------------------------------------------------------------------
-
-const entradaAgenda = z.object({
-  os: textoCurto(30),
-  data: dia,
-  hora,
-  tecnico: textoCurto(120).optional(),
-  visita: dia.optional(),
-}).strict();
-
-async function prepararAgenda(i: z.infer<typeof entradaAgenda>, ctx: ContextoIA): Promise<Resultado> {
-  const os = await prisma.ordemServico.findFirst({
-    where: comEscopo(filtroNumero(i.os, ctx.empresaId), escopoOs(ctx)),
-    orderBy: { criadoEm: "desc" },
-    select: {
-      id: true, numero: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } },
-      atividades: {
-        where: { status: "AGENDADA" }, orderBy: [{ dataAgendada: "asc" }, { criadoEm: "asc" }],
-        select: { id: true, titulo: true, dataAgendada: true, semHorario: true, tecnico: { select: { id: true, nome: true } } },
-      },
-    },
-  });
-  if (!os) return { erro: `OS ${t(i.os, 30)} não encontrada.` };
-  if (os.status === "CONCLUIDA" || os.status === "CANCELADA") return { erro: `A ${os.numero} está ${os.status === "CONCLUIDA" ? "concluída" : "cancelada"}.` };
-  // Sem visita por fazer, "agenda a OS-108 pra Ana na quinta às 14h" é a visita que falta marcar (import tardio: os dois arquivos se usam)
-  if (!os.atividades.length) {
-    const { prepararVisita } = await import("@/lib/ia/ferramentas-os");
-    return prepararVisita({ os: i.os, tecnico: i.tecnico, data: i.data, hora: i.hora }, ctx);
-  }
-  const doDia = i.visita ? os.atividades.filter((a) => a.dataAgendada && chaveDiaBR(a.dataAgendada) === i.visita) : os.atividades;
-  if (!doDia.length) return { erro: `A ${os.numero} não tem visita nesse dia. Visitas por fazer: ${os.atividades.slice(0, 4).map((a) => (a.dataAgendada ? quando(a.dataAgendada) : "sem data")).join("; ")}.` };
-  // Mais de uma visita por fazer: a pessoa diz qual (antes, valia a primeira sem avisar)
-  if (doDia.length > 1) return { escolher: "visita", opcoes: doDia.slice(0, 5).map((a) => `${a.dataAgendada ? quando(a.dataAgendada) : "sem data"}, ${a.tecnico?.nome ?? "sem técnico"}`) };
-  const atividade = doDia[0];
-  const novo = instanteDe(i.data, i.hora);
-  if (!novo) return { erro: "Data inválida." };
-  if (passou(novo, ctx)) return { erro: "A data e a hora já passaram." };
-
-  let tecnico = atividade.tecnico;
-  if (i.tecnico) {
-    const tc = await acharTecnico(i.tecnico, ctx);
-    if (!("tecnico" in tc)) return tc as Pendencia;
-    tecnico = tc.tecnico!;
-  }
-  if (!tecnico) return { faltando: "quem executa (o nome do técnico): a visita não tem técnico" };
-  const trocaTecnico = tecnico.id !== atividade.tecnico?.id;
-  const antes = atividade.dataAgendada ? (atividade.semHorario ? `${ddmm(atividade.dataAgendada)}, sem horário` : quando(atividade.dataAgendada)) : "sem data";
-  const avisos = await agendaDoDia(tecnico, novo, ctx, atividade.id);
-  return selar(ctx, "agendar_visita", {
-    ordemServicoId: os.id, atividadeId: atividade.id, dataAgendada: novo.toISOString(), ...(trocaTecnico && { tecnicoId: tecnico.id }),
-  }, "Agendar visita", [
-    `OS: ${os.numero}, ${nomeCli(os.cliente)}`,
-    `Visita: ${t(atividade.titulo, 80)}`,
-    `Quando: ${quando(novo)} (antes: ${antes})`,
-    `Quem executa: ${tecnico.nome}${trocaTecnico && atividade.tecnico ? ` (antes: ${atividade.tecnico.nome})` : ""}`,
-  ], avisos);
-}
-
-// ---------------------------------------------------------------------------------------------------------------
 // Nova cobrança (conta a receber)
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -281,21 +221,11 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
   },
   {
     nome: "preparar_agendamento",
-    descricao: `Prepara o agendamento (ou reagendamento) da próxima visita de uma OS para a pessoa confirmar na tela. ${proposta}`,
+    descricao: DESCRICAO_AGENDA,
     entrada: entradaAgenda,
-    schema: {
-      type: "object",
-      properties: {
-        os: { type: "string", description: "Número da OS (ex.: OS-107 ou 107)" },
-        data: { type: "string", description: "Dia, AAAA-MM-DD" },
-        hora: { type: "string", description: "Hora, HH:MM" },
-        tecnico: { type: "string", description: "Nome do técnico, só se for trocar" },
-        visita: { type: "string", description: "Dia em que a visita está hoje, AAAA-MM-DD, só se a pessoa disse" },
-      },
-      required: ["os", "data", "hora"],
-    },
+    schema: SCHEMA_AGENDA,
     exige: [["ordens", "editar"]],
-    executar: async (i, ctx) => (await nivelBloqueia(ctx, "agendar_visita")) ?? prepararAgenda(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "agendar_visita")) ?? (await import("@/lib/ia/mudar-visita-server")).prepararMudanca(i, ctx), // import tardio: os dois arquivos se usam
   },
   {
     nome: "preparar_cobranca",

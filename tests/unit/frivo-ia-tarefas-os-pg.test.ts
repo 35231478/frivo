@@ -145,7 +145,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
 
   it("32: passar a visita para outro dia", async () => {
     const p = await preparar("32", "preparar_agendamento", (f) => ({ os: daOs(f), data: quando(f), hora: horas(f) }), "Agendar visita");
-    expect(p.linhas).toEqual(["OS: OS-105, Escola Horizonte", "Visita: Preventiva", "Quando: 18/12 às 14:00 (antes: 16/12 às 08:00)", "Quem executa: Ana Costa"]);
+    expect(p.linhas).toEqual(["OS: OS-105, Escola Horizonte", "Visita: Preventiva", "Quem executa: Ana Costa", "Quando: 18/12 às 14:00 (antes: 16/12 às 08:00)"]);
     const r = await confirmar(p.token);
     expect([r.status, r.texto]).toEqual([200, "Visita da OS-105 agendada para 18/12 às 14:00."]);
     expect((await visita("a105")).dataAgendada.toISOString()).toBe(hora("2026-12-18T14:00").toISOString());
