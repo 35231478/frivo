@@ -3,12 +3,12 @@ import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
 import { CabecalhoDasFolhas, nomeDaFolha, CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
 import { CorpoTabela, DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
-import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn } from "@/lib/utils";
+import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { descontosGravados, descontosNoDocumento, partesDosServicos } from "@/lib/orcamentos/desconto-pavimento";
 import { mesmoNome, emOrdem, linhasComFaixas, temGrupos, type Faixa } from "@/lib/orcamentos/grupos";
 import { calcularOrcamento, round2, versaoCliente, type EntradaCalculo, type TipoDesconto } from "@/lib/orcamentos/calculo";
 import { PLANILHA } from "@/lib/planilha";
-import { lerPlano } from "@/lib/orcamentos/venda";
+import { lerPlano, planoQueOClienteLe } from "@/lib/orcamentos/venda";
 import { CLASSE_ETAPA, LABELS_ETAPA, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { linhasDadosBancarios } from "@/lib/orcamentos/dados-bancarios";
 import {
@@ -245,12 +245,14 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   const qtdGrupos = [orcamento.servicos, orcamento.produtos, despesas].filter((l) => l.length > 0).length;
 
   const para = destinatarioOrcamento(cliente, orcamento.unidade, orcamento.contatoCliente, FORMATOS);
+  // Com entrada, o cliente lê as datas e os valores como a cobrança vai sair (a mesma conta do Faturar)
+  const comEntrada = planoQueOClienteLe(orcamento);
   const condicoes = linhasCondicoes({
-    prazoExecucao: orcamento.prazoExecucao, formaPagamento: formaPagamentoDoDocumento(orcamento.formaPagamento, orcamento.parcelas),
+    prazoExecucao: orcamento.prazoExecucao, formaPagamento: formaPagamentoDoDocumento(orcamento.formaPagamento, orcamento.parcelas, comEntrada),
     garantiaServico: orcamento.garantiaServico, garantiaPecas: orcamento.garantiaPecas,
     validadeEm: orcamento.validadeEm ? formatarData(orcamento.validadeEm) : null,
   });
-  const vencimentos = orcamento.dataVenda ? lerPlano(orcamento.parcelasPlano) ?? [] : [];
+  const vencimentos = comEntrada ?? (orcamento.dataVenda ? lerPlano(orcamento.parcelasPlano) ?? [] : []);
   // "Condições" só aparece com prazo/pagamento/garantia; a validade sozinha já está no cabeçalho
   const temCondicoes = vencimentos.length > 0 || condicoes.some((c) => c.chave !== "validade");
   const naoIncluso = linhasNaoIncluso(orcamento.naoIncluso);
@@ -409,7 +411,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
             {vencimentos.length > 0 && (
               <div data-vencimentos-documento={vencimentos.length}>
                 <dt className="text-ink-muted">{vencimentos.length > 1 ? "Vencimentos" : "Vencimento"}</dt>
-                {vencimentos.map((p, i) => <dd key={i} className="font-medium text-ink tabular-nums">{formatarData(p.vencimento)} · {formatarMoeda(p.valor)}</dd>)}
+                {vencimentos.map((p, i) => <dd key={i} className="font-medium text-ink tabular-nums">{comEntrada && (i === 0 ? "Entrada · " : `${i + 1}/${vencimentos.length} · `)}{formatarData(p.vencimento)} · {formatarMoeda(p.valor)}{comEntrada && p.forma ? ` · ${LABELS_FORMA_PAGAMENTO[p.forma]}` : ""}</dd>)}
               </div>
             )}
           </dl>

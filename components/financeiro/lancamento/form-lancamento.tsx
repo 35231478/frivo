@@ -379,6 +379,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, contaInicialId = nu
   // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela). O documento
   // lido pelo Ler documento já entra aqui (a pessoa pode tirar antes de salvar)
   const [anexos, setAnexos] = useState<File[]>(() => (!cfg.temAnexo ? [] : comDocumento && documento?.arquivo ? [documento.arquivo] : anexoInicial ? [anexoInicial] : []));
+  // O documento que não deu para ler chega com a tela já aberta: entra no Anexo sem mexer no que foi digitado; outra foto troca a anterior
+  const anexoDeFora = useRef(anexoInicial ?? null);
+  useEffect(() => {
+    const antes = anexoDeFora.current;
+    anexoDeFora.current = anexoInicial ?? null;
+    if (anexoInicial && anexoInicial !== antes && cfg.temAnexo) setAnexos((xs) => [...xs.filter((x) => x !== antes), anexoInicial]);
+  }, [anexoInicial]); // eslint-disable-line react-hooks/exhaustive-deps
   const escolherAnexos = (lista: File[]) => {
     const { aceitos, erro } = conferirArquivos(lista);
     erros.definirCampo("anexos", erro);

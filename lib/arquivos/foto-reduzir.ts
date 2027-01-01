@@ -19,6 +19,9 @@ export const ALVO_BYTES_FOTO_PDF = 14 * 1024;
 const MAX_PIXELS_ENTRADA = 40_000_000;
 /** Degraus: [lado maior, qualidade]. Para no primeiro que couber no alvo; nenhum coube → o menor deles */
 const DEGRAUS: [number, number][] = [[LADO_MAX_FOTO, 72], [LADO_MAX_FOTO, 62], [LADO_MAX_FOTO, 52], [640, 50], [560, 42]];
+/** A foto da OS: o mesmo tamanho da foto da galeria no app (lib/imagem-cliente) */
+const DEGRAUS_OS: [number, number][] = [[1280, 75], [1280, 65], [1024, 65], [1024, 50]];
+const ALVO_BYTES_OS = 400 * 1024;
 const DEGRAUS_MINIATURA: [number, number][] = [[LADO_MINIATURA, 72], [LADO_MINIATURA, 60], [LADO_MINIATURA, 50], [240, 45]];
 const DEGRAUS_PDF: [number, number][] = [[LADO_FOTO_PDF, 60], [LADO_FOTO_PDF, 52], [LADO_FOTO_PDF, 45], [520, 42]];
 
@@ -46,6 +49,11 @@ async function reduzir(bytes: Uint8Array, degraus: [number, number][], alvo: num
 /** Reduz para identificação (JPEG). null = não deu para ler a imagem aqui (formato que o servidor não abre, corrompida) */
 export function reduzirFoto(bytes: Uint8Array): Promise<Uint8Array | null> {
   return reduzir(bytes, DEGRAUS, ALVO_BYTES_FOTO);
+}
+
+/** A foto que chega pelo WhatsApp e entra na OS (JPEG, lado maior até 1280 px). null = imagem ilegível */
+export function reduzirFotoDaOs(bytes: Uint8Array): Promise<Uint8Array | null> {
+  return reduzir(bytes, DEGRAUS_OS, ALVO_BYTES_OS);
 }
 
 /** Para dentro do PDF (JPEG, lado maior até 600 px, ~14 KB). null = imagem ilegível */

@@ -204,7 +204,7 @@ describe.skipIf(!URL_PG)("Frivo IA: Abrir OS falando (PostgreSQL real)", () => {
 
     // Repetir o Confirmar, até com outros campos, não abre a segunda; o cartão mostra a que já existe
     const de2 = await Promise.all([confirmar(p.token, comoEsta(p.formulario)), confirmar(p.token, comoEsta(p.formulario, { descricao: "Outro serviço" })), confirmar(p.token)]);
-    for (const x of de2) expect([x.status, x.json]).toEqual([409, { erro: "Esta proposta já foi confirmada.", href: `/ordens/${os.id}` }]);
+    for (const x of de2) expect([x.status, x.json]).toEqual([409, { erro: "Esta proposta já foi confirmada.", jaConfirmada: true, href: `/ordens/${os.id}` }]);
     expect(await prisma.ordemServico.count()).toBe(n + 1);
 
     // Desfazer cancela a OS

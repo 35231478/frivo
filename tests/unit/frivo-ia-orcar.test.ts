@@ -1,7 +1,8 @@
 /** Frivo IA, "Orçamento pela conversa": a fala, a escolha no cadastro e a conta do cartão. Puro, sem banco. */
 import { describe, expect, it } from "vitest";
+import { PRODUTOS, SERVICOS } from "@/lib/climatizacao/biblioteca";
 import { acaoSemPedido } from "@/lib/ia/falhas";
-import { comDescricao, comOpcao, faltasDoCartao, montarEdicaoOrcar, orcarValido, textoDaOrigem, totaisDoCartao, valoresDoItem, type FormularioOrcar, type ItemOrcar } from "@/lib/ia/orcar";
+import { comDescricao, comOpcao, faltasDoCartao, MAX_OPCOES_ITEM, montarEdicaoOrcar, orcarValido, textoDaOrigem, totaisDoCartao, valoresDoItem, type FormularioOrcar, type ItemOrcar } from "@/lib/ia/orcar";
 import { comoNoCadastro, semCapacidade, semErro } from "@/lib/ia/orcar-fala";
 import { acharItens } from "@/lib/ia/orcar-server";
 import { propostaValida, semSelo } from "@/lib/ia/proposta";
@@ -16,7 +17,7 @@ const CADASTRO = [
 const item = (x: Partial<ItemOrcar> = {}): ItemOrcar => ({ chave: "i1", dito: "Instalação de split 12.000", tipo: "SERVICO", catalogoId: "i12", nome: "Instalação de split hi-wall 12.000 BTU/h", quantidade: 3, preco: 650, origem: "CADASTRO", tabela: null, base: null, cadastro: 650, metros: null, materiais: [], opcoes: [], nota: "", ...x });
 const cartao = (itens: ItemOrcar[], x: Partial<FormularioOrcar> = {}): FormularioOrcar => ({
   cliente: { id: "c1", nome: "Clínica Vida" }, escolha: "c1", unidadeId: "", locais: [{ id: "l1", nome: "Matriz", iss: 5 }], iss: 0, regra: "INCLUSO", podeAlterarTabela: false, motivoTabela: "", itens,
-  prazo: "", garantiaServico: "90 dias", garantiaPecas: "", validade: "2027-01-15", descricao: "", descricaoDigitada: true, condicoes: null, ...x,
+  prazo: "", garantiaServico: "90 dias", garantiaPecas: "", validade: "2027-01-15", descricao: "", descricaoDigitada: true, condicoes: null, entrada: null, ...x,
 });
 
 describe("a fala", () => {
@@ -82,6 +83,26 @@ describe("o item do cadastro", () => {
     const r = acharItens({ descricao: "instalação de split" }, CADASTRO);
     expect(r.escolhido).toBeNull();
     expect(r.parecidos.map((x) => x.id)).toEqual(expect.arrayContaining(["i9", "i12", "i18"]));
+  });
+  it("a lista leva todos os parecidos: a recarga de R-410A aparece, e a capacidade vai em ordem", () => {
+    const biblioteca = [...SERVICOS.map((x) => s(x.id, x.nome)), ...PRODUTOS.map((x) => s(x.id, x.nome, "PRODUTO"))];
+    const nomes = (descricao: string) => acharItens({ descricao }, biblioteca).parecidos.map((x) => x.nome);
+    const cargas = SERVICOS.filter((x) => x.nome.startsWith("Carga de fluido")).map((x) => x.nome);
+    expect(cargas.length).toBeGreaterThan(5);
+    expect(nomes("recarga de gás")).toEqual(expect.arrayContaining(cargas));
+    expect(nomes("recarga de gás").some((n) => n.includes("R-410A"))).toBe(true);
+    const splits = nomes("instalação de split").filter((n) => n.startsWith("Instalação de split hi-wall")).map((n) => Number(n.match(/\d+\.\d{3}/)![0].replace(".", "")));
+    expect(splits.length).toBeGreaterThan(3);
+    expect(splits).toEqual([...splits].sort((x, y) => x - y));
+  });
+  it("cadastro com mais parecidos do que a lista leva: o item avisa", () => {
+    const muitos = Array.from({ length: MAX_OPCOES_ITEM + 1 }, (_, k) => s(`m${k}`, `Instalação de split modelo M${k}`));
+    const r = acharItens({ descricao: "instalação de split" }, muitos);
+    expect([r.parecidos.length, r.mais]).toEqual([MAX_OPCOES_ITEM, true]);
+    expect(acharItens({ descricao: "instalação de split" }, muitos.slice(1)).mais).toBeUndefined();
+    const opcoes = r.parecidos.map((x) => ({ id: x.id, tipo: x.tipo, nome: x.nome, preco: null, origem: "SEM" as const, tabela: null, base: null, cadastro: null }));
+    const lido = orcarValido(cartao([item({ catalogoId: null, preco: null, origem: "SEM", opcoes, maisOpcoes: true })]))!.itens[0];
+    expect(textoDaOrigem(lido)).toBe("Mais de 40 itens parecidos no cadastro. Detalhe o item no pedido ou informe o preço.");
   });
   it("o que não existe no cadastro não vira outra coisa", () => {
     expect(achar("pintura da fachada")).toEqual([]);

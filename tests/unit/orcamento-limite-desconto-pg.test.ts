@@ -173,4 +173,33 @@ describe.skipIf(!URL_PG)("Limite de desconto (PostgreSQL real)", () => {
     // Gravação desfeita (evento que não existe) não avisa ninguém
     expect(await notificar.notificarDescontoPedido("e1", o.id, "nao-existe")).toBeNull();
   });
+
+  it("sino e Pendências: conta o que a pessoa decide; quem pediu e quem não aprova não veem; decidido, sai", async () => {
+    await prisma.orcamento.updateMany({ where: { descontoAprovacao: "AGUARDANDO" }, data: { descontoAprovacao: null } });
+    const { contarSino } = await import("@/lib/alertas/sino-server");
+    const { escopoDoSino } = await import("@/lib/alertas/sino");
+    const { itemPendencia } = await import("@/lib/alertas/pendencias");
+    const conta = async (id: string) => {
+      logar(id);
+      const u = sessao.atual.user;
+      const d = await contarSino({ empresaId: "e1", usuarioId: id, escopo: escopoDoSino({ permissoes: u.permissoes, role: u.role, restrito: false }), filtroTecnico: {}, quem: u });
+      const i = itemPendencia("descontosAAprovar", d as any);
+      return [i.valor, i.href, d.total];
+    };
+    const LISTA = "/orcamentos?desconto=AGUARDANDO&periodo=todos";
+    const [, , semNada] = await conta("dono");
+    const a = await criar("vend", 12);
+    // um só: abre o orçamento, com Aprovar e Recusar no rodapé; e entra no número
+    expect(await conta("dono")).toEqual([1, `/orcamentos/${a.id}`, (semNada as number) + 1]);
+    expect((await conta("vend"))[0]).toBe(0);
+    const b = await criar("chefe", 20);
+    expect(await conta("chefe")).toEqual([1, `/orcamentos/${a.id}`, expect.any(Number)]);
+    expect((await conta("dono")).slice(0, 2)).toEqual([2, LISTA]);
+    // o cancelado não espera ninguém; o decidido sai
+    await prisma.orcamento.update({ where: { id: b.id }, data: { status: "CANCELADO" } });
+    expect((await conta("dono"))[0]).toBe(1);
+    logar("dono");
+    expect((await decidir(a.id, { acao: "aprovar" })).status).toBe(200);
+    expect((await conta("dono"))[0]).toBe(0);
+  });
 });

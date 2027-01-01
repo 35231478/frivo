@@ -104,6 +104,8 @@ export interface EntradaDestaques {
   previstos: readonly ItemPrevisto[];
   /** Produto → quanto o ESCRITÓRIO já baixou nesta OS (consumo informado em Produtos da OS, sem uso do campo ligado) */
   doEscritorio?: ReadonlyMap<string, number>;
+  /** Produto → quanto do lançado em campo NÃO baixou do estoque (o uso antigo, só registrado, e o que o escritório já tinha informado) */
+  semBaixa?: ReadonlyMap<string, number>;
   /** Produto → saldo atual (só os que controlam estoque) */
   saldos: ReadonlyMap<string, number>;
   /** A tolerância da empresa, em % */
@@ -125,7 +127,8 @@ export function destaquesDaOs(e: EntradaDestaques): Destaque[] {
   const lancadoPorProduto = new Map<string, number>();
   for (const l of e.lancados) if (l.produtoId) lancadoPorProduto.set(l.produtoId, arred((lancadoPorProduto.get(l.produtoId) ?? 0) + l.quantidade));
 
-  for (const [produtoId, emCampo] of lancadoPorProduto) {
+  for (const [produtoId, lancado] of lancadoPorProduto) {
+    const emCampo = arred(lancado - (e.semBaixa?.get(produtoId) ?? 0));
     const noEscritorio = e.doEscritorio?.get(produtoId) ?? 0;
     if (!(noEscritorio > 0) || !(emCampo > 0)) continue;
     const l = e.lancados.find((x) => x.produtoId === produtoId)!;
@@ -136,7 +139,7 @@ export function destaquesDaOs(e: EntradaDestaques): Destaque[] {
   for (const l of negativos) saida.push({ tipo: "ESTOQUE_NEGATIVO", texto: `${l.nome}: saldo ${formatarQtd(e.saldos.get(l.produtoId!)!)} ${l.unidade}`, produtoId: l.produtoId! });
 
   for (const p of e.previstos) {
-    const lancado = arred((lancadoPorProduto.get(p.produtoId) ?? 0) + (e.doEscritorio?.get(p.produtoId) ?? 0));
+    const lancado = arred((lancadoPorProduto.get(p.produtoId) ?? 0) + Math.max(0, (e.doEscritorio?.get(p.produtoId) ?? 0) - (e.semBaixa?.get(p.produtoId) ?? 0)));
     if (!e.lancados.length) break;
     const d = desvioPct(lancado, p.quantidade);
     if (d != null && d > e.toleranciaPct) {

@@ -10,7 +10,7 @@ import { whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarOrcamento, orcamentoTemEmail } from "@/lib/email";
 import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
-import { bloqueioEnvio } from "@/lib/orcamentos/ciclo";
+import { bloqueioEnvio, CICLO_RECOMECA } from "@/lib/orcamentos/ciclo";
 import { ONDE_DESCONTO_LIVRE } from "@/lib/orcamentos/aprovacao-desconto";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
@@ -84,7 +84,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     where: { id, ...(!venda && ONDE_DESCONTO_LIVRE) },
     data: {
       ...(!venda && { status: "ENVIADO" }),
-      enviadoEm: orcamento.enviadoEm ?? new Date(),
+      // O recusado que sai de novo é um ciclo novo; o reenvio do que ainda espera resposta guarda a 1ª data
+      ...(orcamento.status === "REPROVADO" ? { ...CICLO_RECOMECA, enviadoEm: new Date() } : { enviadoEm: orcamento.enviadoEm ?? new Date() }),
     },
   }).catch((e) => { if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return null; throw e; });
   if (!atualizado) return NextResponse.json({ erro: "O orçamento mudou agora há pouco. Atualize a página." }, { status: 409 });

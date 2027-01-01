@@ -14,7 +14,7 @@ const deProduto = (x: ItemTabela) => x.grupo === "PRODUTO";
  * materiais, só de leitura) e, a cada mudança, se separam de novo. O erro do servidor em "produtos.0" cai na linha certa.
  */
 export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, onServicos, onProdutos, catalogoServicos, catalogoProdutos, cadastros,
-  tabela, tabelaDoClienteId, podeAlterarPrecoTabela, regraMateriais, onServicoDoCatalogo, extraServico, infoProduto, dependenciasDaLinha }: {
+  tabela, tabelaDoClienteId, podeAlterarPrecoTabela, regraMateriais, onServicoDoCatalogo, extraServico, infoProduto, infoLinha, dependenciasDaLinha }: {
   titulo: string; dica?: string;
   servicos: ItemTabela[]; produtos: ItemTabela[]; pecasDerivadas: ItemTabela[];
   onServicos: (l: ItemTabela[]) => void; onProdutos: (l: ItemTabela[]) => void;
@@ -25,7 +25,9 @@ export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, 
   onServicoDoCatalogo?: (it: ItemTabela, c: CatalogoItem) => void;
   extraServico?: (it: ItemTabela) => React.ReactNode;
   infoProduto?: (it: ItemTabela, total: number) => React.ReactNode;
-  /** O que `extraServico` e `infoProduto` usam além do item */
+  /** Sob qualquer linha, serviço ou produto */
+  infoLinha?: (it: ItemTabela) => React.ReactNode;
+  /** O que `extraServico`, `infoProduto` e `infoLinha` usam além do item */
   dependenciasDaLinha?: readonly unknown[];
 }) {
   const catalogo = useMemo<CatalogoItem[]>(() => [
@@ -46,7 +48,7 @@ export function ItensUnicos({ titulo, dica, servicos, produtos, pecasDerivadas, 
       totalEditavel regraMateriais={regraMateriais} dependenciasDaLinha={dependenciasDaLinha}
       onAdicionadoDoCatalogo={(it, c) => { if (c.grupo === "SERVICO") onServicoDoCatalogo?.(it, c); }}
       extraLinha={extraServico && ((it) => (it.grupo === "SERVICO" ? extraServico(it) : null))}
-      infoLinha={infoProduto && ((it, total) => (it.grupo === "PRODUTO" ? infoProduto(it, total) : null))}
+      infoLinha={(infoProduto || infoLinha) && ((it, total) => <>{it.grupo === "PRODUTO" && infoProduto?.(it, total)}{infoLinha?.(it)}</>)}
     />
   );
 }

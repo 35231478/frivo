@@ -1,6 +1,7 @@
 /** PREVISÃO DO PEDIDO DE COMPRA no fluxo de caixa (regra pura: lib/compras/movimento › previsaoDoPedido). */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { aplicarMedidas } from "@/lib/compras/item-medida-server";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { custosLevados, previsaoDoPedido } from "@/lib/compras/movimento";
 import { custosDe, itemComRecebido, recebimentosParaCustos } from "@/lib/compras/recebimento-calc";
@@ -16,10 +17,11 @@ export async function previsoesDeCompra(empresaId: string, ate: string | null, d
     select: {
       id: true, numero: true, status: true, movimento: true, gerarFinanceiro: true, parcelas: true, prazoNecessario: true, categoriaId: true, centroCustoId: true, contaBancariaId: true,
       frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true, fornecedor: { select: { nome: true } },
-      itens: { select: { quantidade: true, valorEstimado: true, vinculos: { select: { quantidade: true, valorUnitario: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true, valorUnitario: true } } } },
+      itens: { select: { id: true, quantidade: true, valorEstimado: true, vinculos: { select: { quantidade: true, valorUnitario: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true, valorUnitario: true } } } },
       recebimentos: { select: { frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true, itens: { select: { quantidade: true, quantidadeDevolvida: true, valorUnitario: true } } } },
     },
   });
+  await aplicarMedidas(db, pedidos.flatMap((p) => p.itens));
   return pedidos.flatMap((p) => previsaoDoPedido({
     status: p.status, movimento: p.movimento, gerarFinanceiro: p.gerarFinanceiro, parcelas: p.parcelas, prazo: p.prazoNecessario ? chaveDiaCivil(p.prazoNecessario) : null,
     custos: custosDe(p), levados: custosLevados(recebimentosParaCustos(p.recebimentos)), itens: p.itens.map(itemComRecebido),

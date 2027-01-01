@@ -52,12 +52,14 @@ import { AVISO_EDITA_REABRINDO } from "@/lib/orcamentos/reabrir";
 import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
 import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
+import { SEM_DATA_DA_ENTRADA } from "@/lib/orcamentos/entrada";
 import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
 import { grupoDaLinha, linhasNaTela, temGrupos } from "@/lib/orcamentos/grupos";
 import { round2 } from "@/lib/arredondar";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
 import { MateriaisLinha } from "@/components/orcamento/materiais-linha";
+import { SalvarPrecoNoCadastro } from "@/components/orcamento/salvar-preco-cadastro";
 import { InfoProduto, ResumoCustoMargem, useSituacaoProdutos } from "@/components/orcamento/estoque-margem";
 import { custosDoOrcamento, resumoMargem } from "@/lib/orcamentos/estoque-margem";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -66,7 +68,7 @@ import { guardarAvisoDoEnvio } from "@/components/orcamento/aviso-depois-de-salv
 import { aplicarTabelaAoItem, itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { nomeAutomaticoOrcamento, nomeComOutroCliente, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
+import { itensParaNome, nomeAutomaticoOrcamento, nomeComOutroCliente, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
 import { Select } from "@/components/ui/select";
 import type { LocalParaBuscar } from "@/lib/locais/busca";
 import { SeletorLocal } from "@/components/ui/seletor-local";
@@ -843,7 +845,7 @@ function Formulario({
   const nomeAuto = nomeAutomaticoOrcamento({
     ...contextoNome,
     cliente: nomeDoCliente,
-    itens: [...servicos, ...produtos].map((i) => i.descricao),
+    itens: itensParaNome([...servicos, ...produtos]),
   });
 
   const osDaIa = embutido?.osId ?? (ordensIds.length === 1 ? ordensIds[0] : null);
@@ -927,6 +929,7 @@ function Formulario({
     if (ehAvulsa && !venda.dataVenda) faltando.dataVenda = "Informe a data da venda.";
     if (!embutido && !ehRecorrente && !venda.dataVenda && !ehAvulsa) faltando.dataOrcamento = "Informe a data do orçamento.";
     if (!embutido && !ehRecorrente && venda.motivoPlano) faltando.parcelasPlano = venda.motivoPlano;
+    if (!embutido && venda.motivoEntrada) faltando[venda.motivoEntrada === SEM_DATA_DA_ENTRADA ? "dataEntrada" : "entrada"] = venda.motivoEntrada;
     if (pedirMotivo && motivoPrecoTabela.trim().length < MOTIVO_MIN) {
       faltando.motivoPrecoTabela = "Informe o motivo da alteração do preço de tabela.";
     }
@@ -1473,7 +1476,7 @@ function Formulario({
           podeAlterarPrecoTabela={podeAlterarPrecoTabela}
           regraMateriais={regraMateriais}
           onServicoDoCatalogo={(it, c) => void materializarServico(it, c)}
-          dependenciasDaLinha={[clienteId, tabelaDoClienteId, catalogoProdutos, verCusto, situacao, regraMateriais]}
+          dependenciasDaLinha={[clienteId, tabelaDoClienteId, catalogoServicos, catalogoProdutos, verCusto, situacao, regraMateriais]}
           extraServico={(it) => (it.materiais ? (
             <MateriaisLinha item={it} clienteId={clienteId || null} tabelaDoClienteId={tabelaDoClienteId} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais} mostrarFalta={false}
               onChange={(patch) => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, ...patch } : s)))} />
@@ -1481,6 +1484,13 @@ function Formulario({
             <button type="button" onClick={() => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, materiais: [] } : s)))}
               className="mb-1 text-[11px] font-medium text-primary-600 hover:text-primary-700" data-adicionar-materiais>+ Materiais</button>
           ))}
+          infoLinha={(it) => {
+            const deProduto = it.grupo === "PRODUTO";
+            return (
+              <SalvarPrecoNoCadastro linha={it} grupo={deProduto ? "PRODUTO" : "SERVICO"} cadastro={(deProduto ? catalogoProdutos : catalogoServicos).find((c) => c.id === it.catalogoId)}
+                onSalvo={(valorPadrao) => (deProduto ? setCatalogoProdutos : setCatalogoServicos)((l) => l.map((c) => (c.id === it.catalogoId ? { ...c, valorPadrao } : c)))} />
+            );
+          }}
           infoProduto={(it, total) => (
             <InfoProduto quantidade={it.quantidade} venda={total} verCusto={verCusto} mostrarFalta={false}
               situacao={it.catalogoId ? situacao?.produtos[it.catalogoId] : undefined}
@@ -1514,7 +1524,7 @@ function Formulario({
           <VendaPagamento venda={venda} recorrente={ehRecorrente} comConta={dadosVenda?.financeiro !== false} forma={formaPagamento} onForma={mudarForma} parcelas={parcelas} onParcelas={mudarParcelas}
             // No orçamento, a forma é o texto da proposta (aceita "50% na aprovação…"); na venda, a forma da cobrança
             campoForma={modoVenda === "ORCAMENTO" ? <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={(t) => { if (mudarForma(t)) venda.refazerParcelas(); }} /> : undefined}
-            opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} />
+            opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} erroEntrada={erros.erroDe("entrada")} erroDataEntrada={erros.erroDe("dataEntrada")} />
           <VendaObservacoes venda={venda} recorrente={ehRecorrente} naturezas={dadosVenda?.naturezas} perfilNfe={destinos.cliente?.perfilNfe}
             comProduto={produtos.length > 0 || pecasDerivadas.length > 0} />
           {/* Junto das outras observações, embaixo: em cima, empurrava os itens para fora da tela */}

@@ -24,7 +24,7 @@ import { urlConferirOs } from "@/lib/os/painel-conferir";
 import { ROTULO_OS_A_FATURAR, URL_OS_A_FATURAR, urlDaOsAFaturar } from "@/lib/os/a-faturar";
 import { ROTULO_PENDENCIA_AVISO_CHEGADA, URL_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada";
 import { urlPendenciaAtividade } from "@/lib/atividades/pendencias";
-import { URL_SOLICITACOES } from "@/lib/solicitacoes";
+import { hrefSolicitacoesPendentes, textoUrgentes } from "@/lib/solicitacoes";
 import { URL_CLIENTES_SEM_CONTATO_RELATORIO } from "@/lib/relatorio-envio/pendencia";
 import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
 import { hrefDocumentosVencendo, hrefRevisoes } from "@/lib/alertas/destinos-sino";
@@ -47,6 +47,8 @@ export interface DadosPendencias {
   atendimentosAtraso: number;
   /** Solicitações de clientes (portal, QR Code, WhatsApp) que ninguém aceitou nem recusou */
   chamadosPortal?: number;
+  /** Destas, as urgentes (já contadas acima): vão escritas sob o rótulo */
+  chamadosUrgentes?: number; chamadoPortalId?: string | null;
   atividadesEsquecidas: number; atividadeEsquecidaOsId: string | null;
   /** D1: pausa por impedimento em aberto; visita encerrada como "Não concluída" esperando nova data */
   impedimentosAbertos?: number; impedimentoOsId?: string | null;
@@ -65,6 +67,8 @@ export interface DadosPendencias {
   /** A34: as ocorrências abertas que estão com a pessoa (e a mais recente) */
   ocorrenciasComigo?: number; ocorrenciaComigoId?: string | null; ocorrenciaComigoAba?: string | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
+  /** Desconto acima do limite esperando a decisão desta pessoa, e o pedido mais recente */
+  descontosAAprovar?: number; descontoAAprovarId?: string | null;
   /** R5: orçamento a fazer (OS concluída que pede orçamento), no prazo e vencido; a OS mais urgente de cada */
   orcamentosAFazer?: number; orcamentoAFazerOsId?: string | null;
   orcamentosAFazerVencidos?: number; orcamentoAFazerVencidoOsId?: string | null;
@@ -229,7 +233,7 @@ interface DefPendencia {
 export const PENDENCIAS = {
   chamadosPortal: {
     area: "operacao", rotulo: "Solicitações de clientes", tom: "acento", icone: "solicitacao", escopo: "osSemTecnico",
-    valor: (d) => d.chamadosPortal ?? 0, href: () => URL_SOLICITACOES,
+    valor: (d) => d.chamadosPortal ?? 0, href: (d) => hrefSolicitacoesPendentes(d.chamadosPortal ?? 0, d.chamadoPortalId), detalhe: (d) => textoUrgentes(d.chamadosUrgentes),
   },
   osSemTecnico: {
     area: "operacao", rotulo: "OS sem técnico", tom: "atencao", icone: "semTecnico", escopo: "osSemTecnico",
@@ -391,6 +395,12 @@ export const PENDENCIAS = {
   laudosVencendo: {
     area: "operacao", rotulo: "Laudo da qualidade do ar vencendo", tom: "atencao", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.laudosVencendo ?? 0, href: (d) => hrefDoLaudo(d.laudoVencendo), detalhe: (d) => localDoLaudo(d.laudosVencendo ?? 0, d.laudoVencendo),
+  },
+  descontosAAprovar: {
+    // Até a decisão, o orçamento não vai ao cliente: o vendedor está parado esperando
+    area: "comercial", rotulo: "Descontos a aprovar", tom: "atencao", icone: "orcamento", escopo: "descontosAAprovar",
+    valor: (d) => d.descontosAAprovar ?? 0,
+    href: (d) => umOuLista(d.descontosAAprovar ?? 0, d.descontoAAprovarId ?? null, (id) => `/orcamentos/${id}`, "/orcamentos?desconto=AGUARDANDO&periodo=todos"),
   },
   orcamentosVencendo: {
     area: "comercial", rotulo: "Orçamentos vencendo", tom: "atencao", icone: "orcamento", escopo: "orcamentosVencendo",

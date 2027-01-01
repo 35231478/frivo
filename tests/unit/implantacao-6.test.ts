@@ -187,6 +187,21 @@ describe("tela: assistente de contratos e PMOC", () => {
   });
 });
 
+describe("tela: a nota da etapa cabe numa linha", () => {
+  it("Financeiro mostra só a primeira frase; o resto fica na ⓘ", async () => {
+    await render(permissoesTotais());
+    const nota = $("[data-etapa='financeiro'] [data-etapa-nota]")!;
+    const aVista = [...nota.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
+    expect(aVista).toBe("Importe nesta ordem: cada planilha usa as anteriores.");
+    const balao = document.getElementById(nota.querySelector("[data-dica]")!.getAttribute("aria-describedby")!)!;
+    expect(balao.textContent).toMatch(/^.*Os clientes vêm antes, na etapa de clientes\. .*a coluna perfil decide quem entra em cada uma\.$/);
+  });
+  it("a nota de uma frase só continua inteira, sem ⓘ", async () => {
+    await render(permissoesTotais());
+    expect($("[data-etapa='contratos'] [data-etapa-nota] [data-dica]")).toBeNull();
+  });
+});
+
 describe("tela: etapa Contratos e PMOC", () => {
   it("as duas planilhas, os modelos e a nota de como entram (Suspenso / Rascunho)", async () => {
     await render(permissoesTotais());

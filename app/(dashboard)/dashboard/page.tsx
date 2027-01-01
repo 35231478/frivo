@@ -83,7 +83,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const verOs = podeVer("ordens");
   const operacaoDeHoje = dia === hoje && visiveis.some((b) => b.id === "operacao");
   const [dados, implantacao, primeirosPassos, recentes, foraDoBloco, vendas] = await Promise.all([
-    carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user, fontesVencimento, dia, atendimento: temModulo("whatsapp") ? papelNoAtendimento({ id: user.id!, permissoes, role: user.role }) : null }),
+    carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user, fontesVencimento, dia, atendimento: temModulo("whatsapp") ? papelNoAtendimento({ id: user.id!, permissoes, role: user.role }) : null, orcamentos: temModulo("orcamentos") && podeVer("orcamentos") }),
     implantacaoP,
     passosP,
     listarRecentes(user, RECENTES_NO_INICIO).catch(() => []),

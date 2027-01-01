@@ -60,12 +60,12 @@ afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGloba
 const rolagens: string[] = [];
 beforeEach(() => { rolagens.length = 0; (HTMLElement.prototype as any).scrollIntoView = function () { rolagens.push(this.getAttribute("data-painel-atividades") !== null ? "painel" : "outro"); }; });
 
-async function montar(os: any, abaInicial?: string, permissoes: Permissoes = permissoesTotais(), agendarInicial = false) {
+async function montar(os: any, abaInicial?: string, permissoes: Permissoes = permissoesTotais(), agendarInicial = false, editarVisita?: string) {
   const [{ OsDetalhe }, { PermissoesProvider }] = await Promise.all([import("@/components/os/os-detalhe"), import("@/components/providers/permissoes-provider")]);
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(OsDetalhe, { os, abaInicial, agendarInicial }) })); });
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(OsDetalhe, { os, abaInicial, agendarInicial, editarVisita }) })); });
   await esperar();
 }
 const esperarTique = () => act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); });
@@ -775,6 +775,19 @@ describe("Editar atividade em página e Arquivar (igual ao Field, parte 2)", () 
     act(() => root.unmount()); caixa.remove();
     await montar(fixture({ status: "ABERTA", atividades: [atividade("a1", { dataAgendada: "2026-11-05T12:00:00.000Z" })] }), undefined, permissoesTotais(), true);
     expect($("[data-editar-atividade-pagina]")).toBeNull();
+  });
+
+  it("o lápis da lista de Atividades (?visita=ID) abre direto na edição daquela visita; sem permissão ou de outra OS, abre a OS", async () => {
+    await montar(fixture(), undefined, permissoesTotais(), false, "a2");
+    expect($("[data-editar-atividade-pagina='a2']")).toBeTruthy();
+    await clicar($("[data-voltar-geral]"));
+    expect($("[data-editar-atividade-pagina]")).toBeNull();
+    for (const [p, id] of [[{ ...permissoesTotais(), ordens: { ...permissoesTotais().ordens, editar: false } }, "a2"], [permissoesTotais(), "outra"]] as const) {
+      act(() => root.unmount()); caixa.remove();
+      await montar(fixture(), undefined, p as Permissoes, false, id);
+      expect($("[data-editar-atividade-pagina]")).toBeNull();
+      expect($("[data-colunas-os]")).toBeTruthy();
+    }
   });
 
   it("‹ Geral volta sem salvar", async () => {

@@ -185,5 +185,7 @@ describe("ação que ninguém pediu", () => {
     expect([...valoresDoTexto("980")]).toContain(98000);
     expect([...valoresDoTexto("cobra 49,90")]).toContain(4990);
     expect([...valoresDoTexto("2 mil")]).toContain(200000);
+    expect([...valoresDoTexto("por 1.000,01")]).toEqual([100001]);
+    expect([...valoresDoTexto("R$ 300,05 na sala 03")]).toEqual([30005, 300]);
   });
 });
