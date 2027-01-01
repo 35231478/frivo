@@ -17,7 +17,7 @@ import { camposDaVenda, conferirVenda } from "@/lib/orcamentos/venda-server";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
 import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { validarDestinatario } from "@/lib/orcamentos/padroes-server";
-import { MOTIVO_RECUSA_MAX, msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
+import { CICLO_RECOMECA, MOTIVO_RECUSA_MAX, msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
 import { diaCivilPassou } from "@/lib/fuso";
 import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
 import { registrarEvento, registrarEdicao, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
@@ -32,6 +32,7 @@ import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
 import { pode } from "@/lib/permissoes";
 import { cancelarPrevistasDoOrcamento, impactoOrcamento } from "@/lib/inativacao-server";
 import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
+import { lembretesDaValidadeNova } from "@/lib/orcamentos/lembretes";
 import { reabrirRetornosDe } from "@/lib/retornos/pendencia-server";
 import { reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 import { cancelarOrcamento, reativarOrcamento, statusHttp } from "@/lib/acoes-massa/regras";
@@ -125,9 +126,9 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       where: { id },
       data: {
         status: novo as typeof existente.status,
-        enviadoEm: novo === "ENVIADO" ? existente.enviadoEm ?? agora : existente.enviadoEm,
+        ...(novo === "ENVIADO" && (existente.status === "REPROVADO" ? { ...CICLO_RECOMECA, enviadoEm: agora } : { enviadoEm: existente.enviadoEm ?? agora })),
         // Voltar para rascunho (para corrigir e reenviar): o ciclo recomeça; a linha do tempo guarda o histórico
-        ...(novo === "RASCUNHO" && { enviadoEm: null, visualizadoEm: null, visualizacoes: 0 }),
+        ...(novo === "RASCUNHO" && CICLO_RECOMECA),
         ...(novo === "CANCELADO" && { lembretesAtivos: false }),
         // Recusa registrada pela equipe (o cliente avisou por fora do link)
         ...(novo === "REPROVADO" && { recusadoEm: agora, recusadoPor: `Registrado por ${session.user!.name ?? "usuário"}`, recusaMotivo: motivoRecusa, recusadoIp: null, respostaVistaEm: agora }),
@@ -258,13 +259,14 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
   // FX-12: a situação e a versão que a tela abriu, conferidas com o orçamento trancado (o envio, a aprovação pelo link
   // ou outra edição podem ter chegado no meio). Sem a versão (integração, tela antiga), só a situação
   const versao = typeof body.versao === "string" && body.gravarPorCima !== true ? body.versao : null;
+  const validadeEm = data.validadeEm === undefined ? existente.validadeEm : data.validadeEm ? new Date(data.validadeEm) : null;
   const dados = {
     nome,
     // Garantias/não incluso/normas que não vieram: mantém o que o orçamento já tem
     ...camposCondicoes(data, existente),
     descricao: data.descricao ?? null,
     observacao: data.observacao ?? null,
-    validadeEm: data.validadeEm === undefined ? existente.validadeEm : data.validadeEm ? new Date(data.validadeEm) : null,
+    validadeEm,
     ...valores.campos,
     ...camposDaVenda(data, valores.totais.totalGeral),
     ...proposta,
@@ -313,9 +315,10 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       where: { id },
       data: {
         ...dados,
+        ...lembretesDaValidadeNova(existente.validadeEm, validadeEm),
         codigo,
         // O mesmo que o Reabrir: o ciclo recomeça, e a linha do tempo guarda o histórico
-        ...(reabre && { status: "RASCUNHO" as const, enviadoEm: null, visualizadoEm: null, visualizacoes: 0 }),
+        ...(reabre && { status: "RASCUNHO" as const, ...CICLO_RECOMECA }),
         clienteId: data.clienteId,
         unidadeId: destino(data.unidadeId, existente.unidadeId),
         contatoClienteId: destino(data.contatoClienteId, existente.contatoClienteId),

@@ -6,6 +6,8 @@
  * avança a próxima data para depois de hoje: um atraso nunca gera dois pedidos de uma vez.
  */
 import { z } from "zod";
+import { MSG_CASAS, quantidadeCabe } from "@/lib/compras/item-medida";
+import { FATOR_MAX } from "@/lib/estoque/preco";
 
 export type Frequencia = "SEMANAL" | "QUINZENAL" | "MENSAL";
 export const FREQUENCIAS: readonly Frequencia[] = ["SEMANAL", "QUINZENAL", "MENSAL"];
@@ -75,8 +77,10 @@ export const recorrenciaSchema = z.object({
   itens: z.array(z.object({
     produtoId: z.string().max(64).nullable().optional(),
     descricao: z.string().trim().min(1, "Descreva o item.").max(300),
-    quantidade: num(0.01, 1_000_000, "Quantidade inválida. Confira o campo."),
+    quantidade: num(0.001, 1_000_000, "Quantidade inválida. Confira o campo.").refine(quantidadeCabe, MSG_CASAS),
     unidade: z.string().trim().min(1).max(10).default("un"),
+    /** Conversão de unidade de medida: 1 [unidade] = fator [unidade do produto] */
+    fatorConversao: z.preprocess((v) => (v === "" || v === undefined ? null : v), num(0.000001, FATOR_MAX, "Conversão inválida. Confira o campo.").nullable()),
     valorEstimado: z.preprocess((v) => (v === "" || v === undefined ? null : v), num(0, 10_000_000, "Valor inválido. Confira o campo.").nullable()),
   })).min(1, "Inclua pelo menos um item.").max(200),
 }).superRefine((d, ctx) => {

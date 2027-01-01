@@ -22,6 +22,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { ENCERRADAS, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissao/admissao";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { grupoDoCadastro, oCadastro } from "@/lib/auditoria/cadastro";
+import { CICLO_RECOMECA } from "@/lib/orcamentos/ciclo";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import { excluirRegistro } from "@/lib/exclusao/servidor";
@@ -246,8 +247,7 @@ export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<
     await tx.orcamento.update({
       where: { id },
       data: {
-        status: "RASCUNHO", lembretesAtivos: true, enviadoEm: null, visualizadoEm: null, visualizacoes: 0,
-        assinadoEm: null, respostaVistaEm: null,
+        status: "RASCUNHO", lembretesAtivos: true, ...CICLO_RECOMECA, assinadoEm: null,
       },
     });
     await substituirComissoesNaReativacao(tx, ctx.empresaId, id);

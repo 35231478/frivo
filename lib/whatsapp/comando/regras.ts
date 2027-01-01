@@ -8,7 +8,7 @@ import type { PropostaIA } from "@/lib/ia/proposta";
 import { normalizarFala } from "@/lib/ia/entender";
 
 /** O que dá para pedir por aqui. Nada de consulta aberta: o comando não é um assistente de uso geral */
-export const FERRAMENTAS_DO_COMANDO = ["preparar_os"] as const;
+export const FERRAMENTAS_DO_COMANDO = ["preparar_os", "preparar_fechamento_os", "preparar_orcamento"] as const;
 export const ORIGEM_USO = "whatsapp";
 
 /** O pedido que a Meta entrega depois disto não vale: "amanhã" já seria outro dia */
@@ -62,8 +62,9 @@ export function respostaDigitada(texto: string | null): Resposta | null {
   return null;
 }
 
-/** A pessoa pediu alguma das ações daqui, com as próprias palavras? `falas`: só o que ela escreveu */
-export const pedeComando = (falas: readonly string[]) => FERRAMENTAS_DO_COMANDO.some((f) => acaoSemPedido(f, null, falas) === null);
+/** As ações daqui que a pessoa pediu com as próprias palavras. `falas`: só o que ela escreveu */
+export const pedidosDaFala = (falas: readonly string[]): string[] => FERRAMENTAS_DO_COMANDO.filter((f) => acaoSemPedido(f, null, falas) === null);
+export const pedeComando = (falas: readonly string[]) => pedidosDaFala(falas).length > 0;
 
 /* ───────── o cartão ───────── */
 
@@ -73,7 +74,8 @@ export function faltasDaOs(f: Pick<FormularioOs, "tipoOsId" | "descricao" | "tec
 }
 
 const SEM_VALOR = /: não informado$/;
-const CORPO_MAX = 1024;
+/** O limite da Meta para o corpo da mensagem com botão ou link */
+export const CORPO_MAX = 1024;
 /** O resumo que vai para a conversa. Aviso ao cliente nunca sai por aqui, e o texto diz onde ele sai */
 export function resumoDoCartao(p: Pick<PropostaIA, "titulo" | "linhas" | "avisos" | "formulario">, faltas: string[]): string {
   const avisos = p.formulario ? p.formulario.avisos.map((a) => (a.campo === "avisarCliente" ? "Aviso ao cliente: só pela tela da OS, no Frivo." : a.texto)) : p.avisos;
@@ -86,16 +88,23 @@ export function resumoDoCartao(p: Pick<PropostaIA, "titulo" | "linhas" | "avisos
 export const MSG = {
   conectado: "Celular conectado ao Frivo. Exemplo de pedido: abrir OS para Mercado Boa Vista, split da copa não gela, amanhã às 14h.",
   numeroEmUso: "Este celular já está conectado a outro usuário da empresa.",
-  naoReconhecido: "Pedido não reconhecido. Por aqui dá para abrir OS. Para falar com o atendimento, começar a mensagem com a palavra Atendimento.",
+  naoReconhecido: "Pedido não reconhecido. Por aqui dá para abrir OS, fechar OS, fazer orçamento e registrar serviço já feito. Para falar com o atendimento, começar a mensagem com a palavra Atendimento.",
   soTexto: "Este tipo de mensagem não é lido aqui. Enviar o pedido por escrito.",
+  fotoRecebida: "Foto recebida. Falta contar o serviço: cliente, o que foi feito, quem fez, o dia e as horas.",
+  fotoForaDaqui: "As fotos desta conversa só entram em serviço já feito.",
   atrasado: "Pedido recebido com atraso. Enviar de novo.",
-  appDoColaborador: "Este perfil usa o app do colaborador. Abrir a OS pelo app.",
-  semPermissao: "Este perfil não abre OS.",
+  appDoColaborador: "Este perfil usa o app do colaborador. Fazer o pedido pelo app.",
+  semPermissao: "Este perfil não permite esta ação.",
   iaDesligada: "A Frivo IA está desligada nesta empresa.",
   semCartao: "Nenhum cartão aguardando confirmação. Enviar o pedido de novo.",
   cancelado: "Cartão cancelado. Nada foi gravado.",
   substituido: "Este cartão foi trocado por um mais novo. Nada foi gravado com ele.",
   vencido: "Cartão vencido. Enviar o pedido de novo.",
-  confirmando: "Confirmação em andamento. Conferir em Ordens de serviço.",
+  confirmando: "Confirmação em andamento. Conferir no Frivo em alguns minutos.",
+  soNoFrivo: "Este cartão só confirma dentro do Frivo.",
+  umPorVez: "Um pedido por mensagem. Os outros não entraram neste cartão.",
+  celularFora: "O celular deste pedido não está mais conectado. Nada foi gravado.",
+  jaConfirmado: "Já confirmado.",
+  denovo: "Não foi possível gravar agora. Tocar em Confirmar de novo.",
   falhou: "Não foi possível concluir agora. Enviar de novo em alguns minutos.",
 } as const;

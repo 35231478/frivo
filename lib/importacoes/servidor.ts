@@ -18,6 +18,7 @@
  * Empresa SEMPRE a da sessão (quem chama passa); documento, categoria e fornecedor de outra empresa nunca entram.
  */
 import { Prisma } from "@prisma/client";
+import { darDocumentoAoFornecedorPeloNome } from "@/lib/compras/fornecedor-pelo-nome-server";
 import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj } from "@/lib/utils";
 import { sha256Hex } from "@/lib/arquivos/chave";
@@ -500,6 +501,8 @@ async function fornecedorDoDocumento(empresaId: string, l: LeituraDocumento | nu
   const achar = () => prisma.fornecedor.findFirst({ where: { empresaId, documento: { in: docs } }, select: { id: true, nome: true, documento: true, ...PADROES } });
   const existente = await achar();
   if (existente) return existente;
+  // Cadastrado só com o nome: ganha o documento lido, em vez de nascer outro igual
+  if (await darDocumentoAoFornecedorPeloNome(prisma, empresaId, doc, [l?.fornecedorNome])) { const f = await achar(); if (f) return f; }
   try {
     return await prisma.fornecedor.create({
       data: { empresaId, nome: l?.fornecedorNome?.trim().slice(0, 200) || formatarCpfCnpj(doc), documento: doc },

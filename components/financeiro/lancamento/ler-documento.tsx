@@ -67,6 +67,9 @@ export function dicaDaCategoria(vezes: number, de: number): string {
   return vezes >= de ? `Sugerida: usada nas ${de} contas do fornecedor` : `Sugerida: usada em ${vezes} de ${de} contas do fornecedor`;
 }
 
+/** A leitura falhou, mas a foto não se perdeu (o painel do Ler documento e o Conta por foto do menu) */
+export const TEXTO_NO_ANEXO = "O arquivo está no Anexo.";
+
 /** O arquivo da foto reduzida, com o nome da original (IMG_2041.heic → IMG_2041.jpg) */
 function arquivoDaFoto(envio: Blob, original: File): File {
   if (envio === original) return original;
@@ -118,9 +121,11 @@ export function cadastroDoFornecedor(lc: LeituraCompleta): { rotulo: string; val
  * conferidos no servidor). Lê e preenche a tela; quem grava é o Salvar de sempre.
  */
 export function BotaoLerDocumento<T = LeituraCompleta>({
-  onLido, rota = "/api/contas-pagar/ler-documento", rotuloXml = "Enviar XML da NF-e", comBoleto = true, abrirAoCarregar = false,
+  onLido, onNaoLido, rota = "/api/contas-pagar/ler-documento", rotuloXml = "Enviar XML da NF-e", comBoleto = true, abrirAoCarregar = false,
 }: {
   onLido: (l: T, arquivo: File | null) => void;
+  /** A foto ou o PDF que não deu para ler: a tela guarda no Anexo, sem mexer no que já foi digitado (true = guardou) */
+  onNaoLido?: (arquivo: File) => boolean;
   /** A rota da leitura: a da Nova despesa (padrão) ou a da Nova receita (/api/contas-receber/ler-documento) */
   rota?: string;
   rotuloXml?: string;
@@ -150,15 +155,16 @@ export function BotaoLerDocumento<T = LeituraCompleta>({
   }, [aberto]);
   useEffect(() => { if (colando) linhaRef.current?.focus(); }, [colando]);
 
-  async function ler(corpo: FormData, arquivo: File | null = null) {
+  async function ler(corpo: FormData, arquivo: File | null = null, guardar = false) {
+    const noAnexo = () => (guardar && arquivo && onNaoLido?.(arquivo) ? ` ${TEXTO_NO_ANEXO}` : "");
     setLendo(true); setErro(null);
     try {
       const r = await fetch(rota, { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. Tente de novo."); return; }
+      if (!r.ok) { setErro(`${typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. Tente de novo."}${noAnexo()}`); return; }
       setLinha(""); setColando(false); setAberto(false);
       onLido(d as T, arquivo);
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setLendo(false); }
+    } catch { setErro(`Sem conexão. Tente de novo.${noAnexo()}`); } finally { setLendo(false); }
   }
   const lerArquivo = (f: File | undefined) => { if (!f) return; const fd = new FormData(); fd.append("arquivo", f); void ler(fd, f); };
   // Foto: reduzida aqui (1600 px, JPEG) antes de ir para a IA, como a foto da etiqueta; PDF vai como está
@@ -166,7 +172,7 @@ export function BotaoLerDocumento<T = LeituraCompleta>({
     if (!f) return;
     setLendo(true); setErro(null);
     const { corpo, arquivo } = await corpoDaLeitura(f);
-    void ler(corpo, arquivo);
+    void ler(corpo, arquivo, true);
   }
   const lerLinha = () => { if (!linha.trim()) return; const fd = new FormData(); fd.append("texto", linha.trim()); void ler(fd); };
   const OPCAO = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-surface-page disabled:opacity-60";

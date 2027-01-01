@@ -208,13 +208,13 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
     </button>
   );
 
-  // Sem `ordens.editar` o lápis vira "Abrir" (o mesmo destino), como na lista de OS
+  // O lápis abre direto em Editar atividade (técnico, data); sem `ordens.editar`, vira "Abrir" a OS, como o toque na linha
   const podeEditar = pode("ordens", "editar");
   const hrefOs = (a: LinhaAtividade) => `/ordens/${a.osId}`;
   const editar = (a: LinhaAtividade, classe?: string) => (
-    <Link href={hrefOs(a)} prefetch={false} aria-label={`${podeEditar ? "Editar" : "Abrir"} a OS ${a.identificador}`} title={podeEditar ? "Editar (abre a OS por cima da lista)" : "Abrir a OS"} data-editar-atividade={a.id}
+    <Link href={podeEditar ? `${hrefOs(a)}?visita=${a.id}` : hrefOs(a)} prefetch={false} aria-label={`${podeEditar ? "Editar" : "Abrir"} a ${podeEditar ? "visita da " : ""}OS ${a.identificador}`} title={podeEditar ? "Editar a visita" : "Abrir a OS"} data-editar-atividade={a.id}
       onClick={(e) => e.stopPropagation()}
-      className={cn("inline-flex items-center justify-center w-8 h-8 rounded-md border border-primary-200 text-primary-700 hover:bg-primary-50", classe)}>
+      className={cn("inline-flex items-center justify-center w-8 h-8 max-lg:w-11 max-lg:h-11 rounded-md border border-primary-200 text-primary-700 hover:bg-primary-50", classe)}>
       {podeEditar ? <Pencil className="w-3.5 h-3.5" aria-hidden /> : <Eye className="w-3.5 h-3.5" aria-hidden />}
     </Link>
   );

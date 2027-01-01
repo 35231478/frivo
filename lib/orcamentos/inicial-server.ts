@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { metrosDoMaterialParaTela, metrosParaTela } from "@/lib/orcamentos/metros-linha";
+import { parcelasDoFormulario } from "@/lib/orcamentos/venda";
 import { vendaInicial } from "@/lib/orcamentos/venda-server";
 import { round2 } from "@/lib/orcamentos/calculo";
 import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
@@ -42,7 +43,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
     validadeEm: orcamento.validadeEm,
     prazoExecucao: orcamento.prazoExecucao,
     formaPagamento: orcamento.formaPagamento,
-    parcelas: orcamento.parcelas,
+    parcelas: parcelasDoFormulario(orcamento),
     // O frete é editado no formulário; as outras despesas ficam no orçamento e só entram na soma do total
     frete: somaDespesas(orcamento.despesas, true),
     outrasDespesas: somaDespesas(orcamento.despesas, false),

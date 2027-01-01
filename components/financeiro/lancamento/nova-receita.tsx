@@ -133,7 +133,12 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
   const avisoAnexo = anexoGrande ? `O arquivo tem mais de ${Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024)} MB e não vai anexado na conta.` : null;
   const titulo = leitura ? tituloJaLancada(leitura.duplicadas) : null;
   const telaCheia = useTelaCheia();
-  const botaoLer = comLeitura ? <BotaoLerDocumento<LeituraReceitaCompleta> onLido={aoLer} rota={ROTA_LER_RECEITA}
+  /** A foto que não deu para ler fica no Anexo; com uma leitura já na tela, ela não troca o documento lido */
+  const aoNaoLer = (arquivo: File) => {
+    if (leitura || motivoAnexoRecusado({ name: arquivo.name, type: arquivo.type, size: arquivo.size })) return false;
+    setArquivoLido(arquivo); return true;
+  };
+  const botaoLer = comLeitura ? <BotaoLerDocumento<LeituraReceitaCompleta> onLido={aoLer} onNaoLido={aoNaoLer} rota={ROTA_LER_RECEITA}
     rotuloXml="Enviar XML da nota (NF-e ou NFS-e)" comBoleto={false} abrirAoCarregar={abrirLeitura} /> : undefined;
 
   return (
@@ -144,6 +149,7 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
         : <PageHeader title={cabecalho.titulo} dica={cabecalho.dica} backHref={cabecalho.voltar} actions={botaoLer} />}
       <FormLancamento key={versao} tipo="receita" contaPadraoId={contaPadraoId} categoriaInicial={categoriaInicial} copia={copia} retencao={retencao}
         documento={comCamposDoDocumento(leitura ? preenchimentoDaLeituraReceita(leitura, anexavel) : undefined, importacao)} noPainelNova={importacao?.painel}
+        anexoInicial={!leitura ? anexavel : null}
         extras={importacao ? { documentoImportadoId: importacao.id } : undefined}
         aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}
         voltarPara={daFila ? URL_IMPORTAR_IA.receita : undefined}

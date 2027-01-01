@@ -440,11 +440,11 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
       expect([await saldo("p-tubo"), (await faturaDa("os-1")).length]).toEqual([48, 0]);
     });
 
-    it("sem o controle de estoque do veículo, o app só registra, e a baixa é a do cartão", async () => {
+    it("sem o controle de estoque do veículo, o uso no app baixa do estoque principal e o cartão não baixa de novo", async () => {
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: false } });
       await os({ id: "os-1" });
       await noApp("os-1", 2);
-      expect(await saldo("p-tubo")).toBe(50);
+      expect(await saldo("p-tubo")).toBe(48);
       const { token, f } = await cartao(TUBO(2));
       await confirmar(token, escolhas(f));
       expect(await saldo("p-tubo")).toBe(48);

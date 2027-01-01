@@ -12,6 +12,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
 import { SEM_CUSTOS, type CustosCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
+import type { MedidaCompra } from "@/lib/compras/item-medida";
 import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
 import { numeroDigitado } from "@/lib/forms/erros";
 export type StatusPedido = "SOLICITADO" | "COTANDO" | "PARCIAL" | "CONCLUIDO" | "CANCELADO" | "COMPRADO" | "ENTREGUE";
@@ -144,7 +145,7 @@ export function veValoresDoPedido(user: UsuarioPedido, pedido: PedidoAcesso): bo
 export function pedidoSemValores(t: PedidoTela): PedidoTela {
   return {
     ...t, veValores: false,
-    itens: t.itens.map((i) => ({ ...i, valorEstimado: null, valorReal: null, valorCompra: null, valorPago: null })),
+    itens: t.itens.map((i) => ({ ...i, valorEstimado: null, valorReal: null, valorCompra: null, valorPago: null, medida: i.medida && { ...i.medida, valor: null } })),
     recebimentos: [],
     ...(t.compra && { compra: {
       ...t.compra, custos: SEM_CUSTOS, parcelas: [], totalItens: 0, total: 0, conta: null, formaPagamento: null,
@@ -310,6 +311,8 @@ export interface ItemPedidoTela {
   valorPago?: number | null;
   /** O preço da compra: o do recebimento sem NF ou, antes dele, o estimado (a tela da compra) */
   valorCompra?: number | null;
+  /** Comprado em outra unidade (1 rolo = 15 m): como foi comprado. Os outros campos ficam na unidade do produto */
+  medida?: MedidaCompra | null;
 }
 /** Nova compra: o que a tela da compra pergunta além do pedido (lib/compras/movimento.ts) */
 export interface CompraDoPedidoTela {

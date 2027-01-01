@@ -14,6 +14,7 @@
 import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { fornecedorDoClienteComDocumento, type MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { Prisma } from "@prisma/client";
+import { darDocumentoAoFornecedorPeloNome } from "@/lib/compras/fornecedor-pelo-nome-server";
 import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj } from "@/lib/utils";
 import { literalNaBusca } from "@/lib/listas/filtros";
@@ -59,6 +60,8 @@ async function fornecedorDaNota(db: Db, empresaId: string, cnpj: string, nome: s
     const f = await db.fornecedor.findFirst({ where: { id: doCliente.fornecedorId, empresaId }, select: { id: true, nome: true, documento: true, ...PADROES } });
     if (f) return f;
   }
+  // Cadastrado só com o nome: ganha o CNPJ da nota, em vez de nascer outro igual
+  if (await darDocumentoAoFornecedorPeloNome(db, empresaId, cnpj, [nome])) { const f = await achar(); if (f) return f; }
   try {
     return await db.fornecedor.create({
       data: { empresaId, nome: nome.trim() || formatarCpfCnpj(cnpj), documento: cnpj },

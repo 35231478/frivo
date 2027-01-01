@@ -2,9 +2,28 @@
  * Regras puras: nome automático do orçamento (lib/orcamentos/nome.ts) e dados bancários da empresa
  * no documento (lib/orcamentos/dados-bancarios.ts).
  */
-import { describe, expect, it } from "vitest";
-import { cortarTexto, NOME_AUTO_MAX, NOME_MAX, nomeAutomaticoOrcamento, nomeComOutroCliente, nomeFinalOrcamento, rotuloEquipamentoNome } from "@/lib/orcamentos/nome";
+import { describe, expect, it, vi } from "vitest";
+import { cortarTexto, itensParaNome, NOME_AUTO_MAX, NOME_MAX, nomeAutomaticoOrcamento, nomeComOutroCliente, nomeFinalOrcamento, rotuloEquipamentoNome } from "@/lib/orcamentos/nome";
+import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { linhasDadosBancarios } from "@/lib/orcamentos/dados-bancarios";
+
+vi.mock("@/lib/prisma", () => ({ prisma: { cliente: { findFirst: async () => ({ nome: "Café Aurora Ltda", nomeFantasia: "Café Aurora" }) }, ordemServico: { findFirst: async () => null } } }));
+
+// O serviço da biblioteca traz a descrição cadastrada: o nome saía "… — Fixação das unidades e até 3 m de linha…", sem o cliente
+describe("item do cadastro com descrição: no nome entra só o nome do serviço", () => {
+  const instalacao = { catalogoId: "s1", descricao: "Instalação de split hi-wall 12.000 BTU/h — Fixação das unidades e até 3 m de linha frigorífica de cobre com isolamento. Interligação elétrica entre as unidades e dreno." };
+  const limpeza = { catalogoId: "s2", descricao: "Higienização de split hi-wall — Desmontagem e lavagem da serpentina." };
+  const gravar = (servicos: { descricao: string; catalogoId?: string | null }[], nome?: string) => nomeDoOrcamento("e1", { nome, clienteId: "c1", ordensServicoIds: [], servicos, produtos: [] });
+  it("o nome gravado tem o serviço, a contagem e o cliente, sem corte", async () => {
+    expect(await gravar([instalacao, limpeza])).toBe("Instalação de split hi-wall 12.000 BTU/h +1 — Café Aurora");
+    expect(await gravar([instalacao])).toBe("Instalação de split hi-wall 12.000 BTU/h — Café Aurora");
+  });
+  it("a prévia da tela usa a mesma regra; o digitado à mão entra inteiro e o nome digitado não muda", async () => {
+    expect(itensParaNome([instalacao, { descricao: "Visita — sábado" }])).toEqual(["Instalação de split hi-wall 12.000 BTU/h", "Visita — sábado"]);
+    expect(await gravar([{ descricao: "Visita — sábado" }])).toBe("Visita — sábado — Café Aurora");
+    expect(await gravar([instalacao], "Loja nova")).toBe("Loja nova");
+  });
+});
 
 describe("nome automático do orçamento (curto: o quê — cliente)", () => {
   it("da OS: tipo — cliente (equipamento e unidade não entram mais: deixavam o nome em 2 linhas)", () => {

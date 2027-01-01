@@ -492,3 +492,88 @@ describe("recorrente", () => {
     expect(postOrcamento().dataVenda).toBeNull();
   });
 });
+
+describe("entrada no orçamento (01/01)", () => {
+  const entrada = () => $("[data-entrada]");
+  const abrir = async (p: Record<string, unknown> = {}) => { await montar({ venda: VENDA, ...p }); await adicionarServico(); };
+
+  it("recolhida: sem pedir, a tela e o que se grava são os de sempre", async () => {
+    await abrir();
+    expect(entrada()).toBeNull();
+    expect($$("[data-pagamento-venda] label").map((l) => l.textContent!.replace("*", "").trim())).toEqual(["Forma de pagamento", "Conta de recebimento", "Percentual (%)", "Valor (R$)", "Condição de pagamento", "Vencimento"]);
+    await salvar();
+    expect(postOrcamento().parcelasPlano).toBeNull();
+  });
+
+  it("30% e o resto em 3: o plano vai com a entrada e o saldo; remover volta ao de antes", async () => {
+    await abrir();
+    await clicar($("[data-por-entrada]"));
+    await salvar();
+    expect(postOrcamento()).toBeUndefined();
+    expect(entrada()!.textContent).toContain("Informe o percentual da entrada.");
+    await digitar($("[data-entrada] [data-desconto-valor]"), "30");
+    expect(entrada()!.textContent).toContain("150,00");
+    await digitar($("[data-campo-nome=dataEntrada] input"), "10/01/2027");
+    await escolher($<HTMLSelectElement>("[data-parcelas-orcamento]"), "3");
+    await salvar();
+    expect(postOrcamento().parcelasPlano).toEqual([
+      { vencimento: "2027-01-10", valor: 150, entrada: { tipo: "PERCENTUAL", valor: 30 } },
+      { vencimento: "2027-02-09", valor: 116.68 }, { vencimento: "2027-03-09", valor: 116.66 }, { vencimento: "2027-04-09", valor: 116.66 },
+    ]);
+  });
+
+  it("remover a entrada volta ao que era", async () => {
+    await abrir();
+    await clicar($("[data-por-entrada]"));
+    await digitar($("[data-entrada] [data-desconto-valor]"), "30");
+    await clicar($("[data-tirar-entrada]"));
+    expect(entrada()).toBeNull();
+    await salvar();
+    expect(postOrcamento().parcelasPlano).toBeNull();
+  });
+
+  it("cada vencimento e valor se ajusta; o valor digitado na linha da entrada vira o combinado", async () => {
+    await abrir();
+    await clicar($("[data-por-entrada]"));
+    await clicar($("[data-entrada] [data-desconto-tipo=VALOR]"));
+    await digitar($("[data-entrada] [data-desconto-valor]"), "200");
+    await digitar($("[data-campo-nome=dataEntrada] input"), "10/01/2027");
+    await escolher($<HTMLSelectElement>("[data-parcelas-orcamento]"), "2");
+    await clicar($("[data-editar-parcelas]"));
+    const campo = (rotulo: string) => {
+      const el = $(`[data-tabela-parcelas] [aria-label="${rotulo}"]`);
+      return el instanceof HTMLInputElement ? el : el!.querySelector("input");
+    };
+    await digitar(campo("Vencimento da parcela 3"), "25/03/2027");
+    await digitar(campo("Valor da parcela 1"), "250,00");
+    await salvar();
+    expect(postOrcamento().parcelasPlano).toEqual([
+      { vencimento: "2027-01-10", valor: 250, entrada: { tipo: "VALOR", valor: 250 } },
+      { vencimento: "2027-02-09", valor: 125 }, { vencimento: "2027-03-25", valor: 125 },
+    ]);
+  });
+
+  it("maior que o total não salva", async () => {
+    await abrir();
+    await clicar($("[data-por-entrada]"));
+    await clicar($("[data-entrada] [data-desconto-tipo=VALOR]"));
+    await digitar($("[data-entrada] [data-desconto-valor]"), "500");
+    await salvar();
+    expect(postOrcamento()).toBeUndefined();
+    expect(entrada()!.textContent).toContain("A entrada precisa ser menor que o total.");
+  });
+});
+
+describe("editar um orçamento com entrada", () => {
+  it("abre com a entrada e as parcelas do saldo, e salvar não muda nada", async () => {
+    const plano = [{ vencimento: "2027-01-10", valor: 150, forma: "PIX", entrada: { tipo: "PERCENTUAL", valor: 30 } }, { vencimento: "2027-02-20", valor: 200 }, { vencimento: "2027-03-20", valor: 150 }];
+    await montar({ mode: "editar", venda: VENDA, inicial: {
+      id: "o9", codigo: "ORC-2027-0009", nome: "Limpeza", clienteId: "c1", tipo: "COMUM", servicos: [{ servicoId: "s1", descricao: "Limpeza de split", quantidade: 1, valorUnitario: 500, valorTotal: 500, unidade: "UN" }], produtos: [],
+      parcelas: 2, dataOrcamento: "2027-01-02", parcelasPlano: plano,
+    } });
+    expect($<HTMLInputElement>("[data-entrada] [data-desconto-valor]")!.value).toBe("30");
+    expect($<HTMLSelectElement>("[data-parcelas-orcamento]")!.value).toBe("2");
+    await salvar();
+    expect(chamadas.find((c) => c.metodo === "PUT")?.corpo.parcelasPlano).toEqual(plano);
+  });
+});

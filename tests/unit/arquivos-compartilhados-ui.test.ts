@@ -8,6 +8,8 @@ import { documentoPendente } from "@/components/financeiro/lancamento/documento-
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const push = vi.fn();
+const avisos = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: avisos.toast }));
 const guardados = vi.hoisted(() => ({ lista: [] as File[], leitura: false }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams("") }));
 vi.mock("@/components/providers/modulos-provider", () => ({ useModulos: () => ({ tem: () => guardados.leitura, desligados: [] }) }));
@@ -63,6 +65,14 @@ describe("Arquivo recebido", () => {
     expect(documentoPendente(id)).toMatchObject({ leitura: null });
     expect(documentoPendente(id)!.arquivo!.name).toBe("a.pdf");
     expect(guardados.lista.map((f) => f.name)).toEqual(["b.pdf"]);
+  });
+
+  it("Nova despesa, leitura fora do ar: abre com o arquivo no Anexo e o aviso diz onde ele está", async () => {
+    await montar([pdf("a.pdf")], true, () => Response.json({ erro: "Leitura de foto e PDF indisponível. Preencha à mão ou tente de novo." }, { status: 503 }));
+    await tocar("[data-lancar-um]");
+    expect(avisos.toast.mock.calls.map((c: unknown[]) => c[0])).toContain("Leitura de foto e PDF indisponível. Preencha à mão ou tente de novo. O arquivo está no Anexo.");
+    const id = new URL(push.mock.calls[0][0], "http://x").searchParams.get("documento");
+    expect(documentoPendente(id)!.arquivo!.name).toBe("a.pdf");
   });
 
   it("todos recusados pelo servidor: continuam no aparelho", async () => {
