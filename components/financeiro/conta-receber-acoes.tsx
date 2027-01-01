@@ -264,11 +264,13 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, onExc
   const saldo = saldoDaConta(conta);
   const venc = conta.dataVencimento ? formatarData(conta.dataVencimento) : "—";
   // A cobrança é do que falta (a parte já paga não se cobra de novo)
+  // Pela data, como o modelo do e-mail: o status só vira Atrasado na rotina da noite, e a mensagem dizia "vence em" de conta já vencida
+  const vencida = !!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR() && !conta.semJuros;
   const msg = mensagemCobranca({
     // A ocorrência da repetição leva o número no fim ("— 5/12"); a parcela já tem na descrição
     cliente: conta.clienteNome, descricao: descricaoParaCobranca(conta), valor: formatarMoeda(saldo || conta.valor), vencimento: venc,
     linhaDigitavel: boletoEmitido ? boleto.linhaDigitavel : null, pix: conta.remetente?.pix, empresa: conta.remetente?.empresa,
-    pixBoleto: boletoEmitido ? boleto.pix : null, vencida: conta.status === "ATRASADO",
+    pixBoleto: boletoEmitido ? boleto.pix : null, vencida,
   });
 
   // Empresa nova: sem boleto e sem a chave PIX, o cliente recebe a cobrança sem saber como pagar
@@ -380,7 +382,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, onExc
         {conta.remetente?.emailAtivo ? (
           <div className="space-y-2" data-cobranca-email-sistema>
             <p className="text-sm text-ink">Para <strong>{conta.email}</strong> e os e-mails de cobrança do cliente.</p>
-            <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(!!conta.dataVencimento && conta.dataVencimento.slice(0, 10) < chaveHojeBR() && !conta.semJuros)}</p>
+            <p className="text-sm text-ink-muted">{MSG_COBRANCA_EMAIL.modelo(vencida)}</p>
             {erroEmail && <p ref={aVista} className="text-sm text-atrasado" role="alert" data-erro-cobranca-email>{erroEmail}</p>}
           </div>
         ) : (
