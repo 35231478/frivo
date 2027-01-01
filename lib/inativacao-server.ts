@@ -13,6 +13,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { msgColaboradorComContratos, msgEquipeComContratos } from "@/lib/equipes/contratos-da-equipe";
 import { whereContratosDaEquipe } from "@/lib/equipes/contratos-da-equipe-server";
 import { whereVisitaDaEquipeInativa } from "@/lib/equipes/visitas-da-equipe-inativa";
+import { STATUS_OS_EM_ABERTO } from "@/lib/os/sem-tecnico";
 
 /**
  * Regras de inativação (soft-delete) de Orçamentos, Colaboradores, Equipes e Veículos.
@@ -32,6 +33,8 @@ export interface Impacto {
   previstasACancelar?: string[];
   /** Equipe ou colaborador: os contratos ativos que atende. Seguram a inativação, e o modal pede quem assume */
   contratosDaEquipe?: string[];
+  /** Colaborador: as visitas marcadas e sem início com ele (responsável ou equipe), que a janela oferece trocar */
+  visitasAbertas?: number;
 }
 
 const plural = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
@@ -210,6 +213,9 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
   if (t.equipesLideradas.length) avisos.push(`Lidera ${forma(t.equipesLideradas.length, "a equipe", "as equipes")} ${lista(t.equipesLideradas.map((e) => e.nome))} — defina outro líder.`);
   if (t.equipesMembro.length) avisos.push(`Continua listado como membro de ${lista(t.equipesMembro.map((e) => e.nome))}.`);
   if (t.veiculosResponsavel.length) avisos.push(`É responsável ${forma(t.veiculosResponsavel.length, "pelo veículo", "pelos veículos")} ${lista(t.veiculosResponsavel.map((v) => v.placa))}.`);
+  const visitasAbertas = await prisma.atividadeOs.count({
+    where: { empresaId, status: "AGENDADA", dataAgendada: { not: null }, ordemServico: { status: { in: [...STATUS_OS_EM_ABERTO] } }, OR: [{ tecnicoId: id }, { tecnicosEquipe: { some: { tecnicoId: id } } }] },
+  });
   const [planos, obras, contas] = await Promise.all([
     prisma.pmoc.findMany({ where: { empresaId, ativo: true, OR: [{ responsavelTecnicoId: id }, { tecnicoPadraoId: id }] }, select: { nome: true }, orderBy: { nome: "asc" } }),
     prisma.projeto.findMany({ where: { empresaId, ...OBRA_ABERTA, etapas: { some: { tecnicoId: id } } }, select: { numero: true }, orderBy: { numero: "asc" } }),
@@ -229,7 +235,7 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
   if (usuario) avisos.push(`Também é usuário do sistema (${usuario.email}). O login continua ativo até ser inativado.`);
   // Quem atende as preventivas de contrato ativo: os contratos vão para outro antes (sem o módulo Contratos, não seguram)
   const contratos = await contratosDeQuem(empresaId, `t:${id}`);
-  return { bloqueio: contratos.length ? msgColaboradorComContratos(contratos.length) : null, avisos, usuarioVinculado: usuario, ...(contratos.length && { contratosDaEquipe: contratos }) };
+  return { bloqueio: contratos.length ? msgColaboradorComContratos(contratos.length) : null, avisos, usuarioVinculado: usuario, visitasAbertas, ...(contratos.length && { contratosDaEquipe: contratos }) };
 }
 
 /* ───────── Equipe (inativar = status INATIVA) ───────── */

@@ -27,7 +27,15 @@ export const MSG_AGENDA_MUDOU = "Visita alterada por outra pessoa. A Agenda foi 
 export const MSG_NAO_E_DO_TECNICO = "A visita não é deste técnico.";
 /** Agenda e Linha do tempo: só a visita marcada e ainda sem início tem novo dia para avisar */
 export const MSG_SEM_VISITA_A_AVISAR = "A visita não está mais marcada. Atualize a página.";
+/** Lista de OS sem técnico: alguém já trocou enquanto a janela estava aberta */
+export const MSG_TEM_TECNICO = "A visita já tem técnico.";
 export const MSG_MESMO_TECNICO = "Escolha outro técnico para cobrir.";
+
+/**
+ * "Quem sai" na lista de OS sem técnico: em cada visita, o responsável inativo dela, ou ninguém quando ela está sem
+ * técnico. A visita com responsável ativo fica como está.
+ */
+export const SEM_TECNICO_ATIVO = "sem-tecnico-ativo";
 
 export const ROTULO_ACAO_LOTE: Record<AcaoLoteAtividades, string> = {
   remarcar: "Remarcar",
