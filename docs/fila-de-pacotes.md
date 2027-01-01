@@ -443,7 +443,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC, o BH e o BL não têm SQL. Os do BI, do BJ e do BK já estão em produção.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI, do BJ, do BK e do BL já estão em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
