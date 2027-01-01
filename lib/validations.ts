@@ -356,6 +356,13 @@ const intervaloDaCobranca = z.preprocess(
     .min(1, "Repetir a cada: de 1 a 60 meses.").max(PASSO_COBRANCA_MAX, "Repetir a cada: de 1 a 60 meses ou de 1 a 5 anos.").nullable().optional(),
 );
 
+/** A frequência das visitas, em meses; vazio = a mesma da cobrança; ausente = não informado (mantém o gravado) */
+const intervaloDasVisitas = z.preprocess(
+  (v) => (v === undefined ? undefined : v === "" || v === null ? null : Number(v)),
+  z.number({ invalid_type_error: "Informe de quantos em quantos meses é a visita." }).int("Informe um número inteiro.")
+    .min(1, "Visitas: de 1 a 60 meses.").max(PASSO_COBRANCA_MAX, "Visitas: de 1 a 60 meses ou de 1 a 5 anos.").nullable().optional(),
+);
+
 /**
  * Contrato. Campos que saíram do formulário (NFS-e, itens inclusos, visitas, "exibir RT na NFS-e")
  * NÃO estão aqui: o Zod descarta chave desconhecida, então nada novo é gravado neles e o valor
@@ -373,6 +380,7 @@ export const contratoSchema = z.object({
   periodicidade: z.nativeEnum(Periodicidade).default(Periodicidade.MENSAL),
   // Repetir a cada N meses sem nome próprio (4, 18, 24…). Ausente = tela aberta antes: vale a periodicidade
   intervaloMeses: intervaloDaCobranca,
+  intervaloVisitas: intervaloDasVisitas,
   valorMensal: valorOpcional,
   valorTotal: valorOpcional,
   dataInicio: z.string({ required_error: "Informe a data de início." }).min(1, "Informe a data de início.").refine((v) => diaQueExiste(v), "Data de início inválida. Confira o dia, o mês e o ano."),
@@ -864,6 +872,7 @@ export const orcamentoSchema = z.object({
     z.nativeEnum(Periodicidade).nullable()
   ).default(null),
   intervaloContrato: intervaloDaCobranca,
+  intervaloVisitas: intervaloDasVisitas,
   diaExecucao: intOpcional(1, 31),
   dataInicioContrato: diaOpcional("Início do contrato inválido. Confira o dia, o mês e o ano.").nullable(),
   vigenciaMeses: intOpcional(1, 120),

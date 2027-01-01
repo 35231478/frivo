@@ -128,9 +128,12 @@ describe("Tipo de venda", () => {
     await adicionarServico();
     const mensal = $$<HTMLInputElement>("[data-campo-nome=valorMensal] input")[0];
     await digitar(mensal, "1200");
+    await escolher($("[data-frequencia-visitas]") as HTMLSelectElement, "OUTRA");
+    await digitar($("[data-visitas-quantidade]") as HTMLInputElement, "3");
     await salvar();
     const corpo = postOrcamento();
     expect(corpo?.tipo).toBe("PROPOSTA_CONTRATO");
+    expect([corpo?.frequenciaContrato, corpo?.intervaloVisitas]).toEqual(["MENSAL", 3]);
     expect(corpo?.parcelas).toBeNull();
     expect(Number(corpo?.valorMensal)).toBeGreaterThan(0);
   });

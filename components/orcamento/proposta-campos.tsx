@@ -20,7 +20,7 @@ import { passoCobranca, repeticaoDoPasso } from "@/lib/financeiro/contrato-previ
 import { MSG_COBRANCA_JA_VENCIDA, primeiraCobrancaJaVencida } from "@/lib/contratos/vencimentos-tela";
 import { chaveHojeBR } from "@/lib/fuso";
 import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
-import { RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
+import { FrequenciaDasVisitas, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface PropostaState {
@@ -28,6 +28,8 @@ export interface PropostaState {
   frequenciaContrato: string;
   /** Os meses, no intervalo sem nome próprio (4, 18, 24…) */
   intervaloContrato: number | null;
+  /** De quantos em quantos meses é a visita; null = a mesma da cobrança */
+  intervaloVisitas: number | null;
   diaExecucao: string;
   dataInicioContrato: string;
   vigenciaMeses: string;
@@ -50,7 +52,7 @@ export interface PropostaState {
 }
 
 export const PROPOSTA_VAZIA: PropostaState = {
-  valorMensal: "", frequenciaContrato: "MENSAL", intervaloContrato: null, diaExecucao: "", dataInicioContrato: "",
+  valorMensal: "", frequenciaContrato: "MENSAL", intervaloContrato: null, intervaloVisitas: null, diaExecucao: "", dataInicioContrato: "",
   vigenciaMeses: "12", condicaoPagamento: "", diaFaturamento: "", diaVencimentoContrato: "", perfilFaturamento: "",
   exigePcAntesNf: false, responsavelTecnicoId: "", artNumero: "", artId: "", termoReferencia: "",
   visitasPorPeriodo: "", equipamentosCobertos: [], prazoEmergencial: "", prazoNormal: "",
@@ -106,6 +108,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
             ...(p.diaGeracao !== undefined && { diaFaturamento: p.diaGeracao }), ...(p.meses !== undefined && { vigenciaMeses: p.meses }),
           })}
         >
+          <FrequenciaDasVisitas valor={proposta.intervaloVisitas} passoCobranca={passo} onChange={(m) => onChange({ intervaloVisitas: m })} />
           <FormField label="Vencer sempre no dia" dica="O dia do vencimento de cada venda. Em branco, vence no dia da geração.">
             <Select value={proposta.diaVencimentoContrato} onChange={(e) => onChange({ diaVencimentoContrato: e.target.value })} placeholder="No dia da geração" data-vencer-no-dia>
               {OPCOES_DIA_DO_MES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}

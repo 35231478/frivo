@@ -14,6 +14,7 @@ import { enderecoEmLinha, numeroFormalOrcamento, quantidadesAlinhadas } from "@/
 import { CabecalhoDasFolhas, nomeDaFolha, CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
 import { DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { rotuloDocumento } from "@/lib/documento";
+import { rotuloVisitas } from "@/lib/contratos/frequencia-visitas";
 import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 
 
@@ -32,6 +33,7 @@ export interface PropostaDocumentoProps {
     valorMensal?: unknown;
     frequenciaContrato?: string | null;
     intervaloContrato?: number | null;
+    intervaloVisitas?: number | null;
     diaExecucao?: number | null;
     dataInicioContrato?: Date | string | null;
     vigenciaMeses?: number | null;
@@ -95,6 +97,8 @@ const horas = (h: number) => `Em até ${h} ${h === 1 ? "hora" : "horas"}`;
  */
 export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelTecnico, equipamentos = [] }: PropostaDocumentoProps) {
   const freqLabel = o.frequenciaContrato ? rotuloPeriodicidade({ periodicidade: o.frequenciaContrato, intervaloMeses: o.intervaloContrato }) : null;
+  // Só quando alguém separou a visita da cobrança: a proposta de antes sai igual
+  const visitas = rotuloVisitas({ intervaloVisitas: o.intervaloVisitas });
   const vars: Record<string, string> = {
     cliente_nome: nomeExibido(cliente),
     valor_mensal: formatarMoeda(n(o.valorMensal)),
@@ -109,7 +113,8 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
   const contato = [cliente.telefone && formatarTelefone(cliente.telefone), cliente.email].filter(Boolean).join(" · ");
   const qtds = quantidadesAlinhadas(o.servicos.map((s) => n(s.quantidade)));
   const condicoes = ([
-    ["Periodicidade", freqLabel],
+    [visitas ? "Periodicidade da cobrança" : "Periodicidade", freqLabel],
+    ["Periodicidade das visitas", visitas],
     ["Vigência", vars.vigencia],
     ["Início", o.dataInicioContrato ? formatarData(o.dataInicioContrato) : null],
     ["Término", o.dataFimContrato ? formatarData(o.dataFimContrato) : null],

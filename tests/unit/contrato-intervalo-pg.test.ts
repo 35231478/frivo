@@ -112,6 +112,20 @@ describe.skipIf(!URL_PG)("Contrato a cada 4 meses (PostgreSQL real)", () => {
     expect(JSON.stringify(h)).toMatch(/A cada 4 meses.*A cada 2 anos/);
   });
 
+  it("visitas separadas: gravam sem mexer na cobrança, a tela de antes não desfaz, e o Histórico diz o antes e o depois", async () => {
+    const corpoSalvo = { ...LIVRE, dataFim: "2030-12-31", valorMensal: 1100, periodicidade: "ANUAL", intervaloMeses: 24 };
+    const antes = await meses(livre);
+    const visitas = () => prisma.contrato.findUnique({ where: { id: livre }, select: { intervaloVisitas: true } }).then((c: any) => c.intervaloVisitas);
+    expect((await chamarRota("contratos/[id]", "PUT", { ...corpoSalvo, intervaloVisitas: 3 }, { id: livre })).status).toBe(200);
+    expect([await visitas(), await meses(livre)]).toEqual([3, antes]);
+    expect((await chamarRota("contratos/[id]", "PUT", corpoSalvo, { id: livre })).status).toBe(200);
+    expect(await visitas()).toBe(3);
+    expect(JSON.stringify(await prisma.contratoHistoricoStatus.findMany({ where: { contratoId: livre } }))).toMatch(/Visitas: Igual à cobrança.*Trimestral/);
+    expect((await chamarRota("contratos/[id]", "PUT", { ...corpoSalvo, intervaloVisitas: 99 }, { id: livre })).status).toBe(400);
+    expect((await chamarRota("contratos/[id]", "PUT", { ...corpoSalvo, intervaloVisitas: null }, { id: livre })).status).toBe(200);
+    expect(await visitas()).toBeNull();
+  });
+
   it("a lista acha pelo filtro Outro intervalo e soma o equivalente por mês", async () => {
     const { default: Pagina } = await import("@/app/(dashboard)/contratos/page");
     const { ContratosListaClient } = await import("@/components/contratos/contratos-lista-client");
