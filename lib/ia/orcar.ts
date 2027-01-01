@@ -184,6 +184,8 @@ export function materiaisDoCartao(v: unknown): MaterialOrcamento[] {
     return [{
       produtoId: id(m.produtoId), descricao: texto(m.descricao, 300), unidade: texto(m.unidade, 20) || "un", comportamento: m.comportamento === "VENDA_A_PARTE" ? "VENDA_A_PARTE" : "INCLUSO_NO_SERVICO",
       quantidade, quantidadePadrao, valorVendaUnit, origem: m.origem === "KIT" ? "KIT" : "SOLTO",
+      // Quanto uma unidade do serviço usa: a conta multiplica pela quantidade do cartão
+      ...(numero(m.quantidadePorUnidade) !== null && { quantidadePorUnidade: numero(m.quantidadePorUnidade) }),
       ...(m.escalaComprimento === true && { escalaComprimento: true, arredondaCima: m.arredondaCima === true, quantidadePorMetro: numero(m.quantidadePorMetro), alteradoMao: false }),
     } as MaterialOrcamento];
   });
