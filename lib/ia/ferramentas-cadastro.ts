@@ -16,58 +16,42 @@ import { acharCliente, nivelBloqueia, selar, type ResultadoAcao } from "@/lib/ia
 import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { faltandoNoCliente, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { cadastroComMesmoDocumento, msgCadastroExistente } from "@/lib/clientes/cadastro-existente-server";
-import { erroDocumentoCliente } from "@/lib/clientes/documento-server";
+import { ehConjunto, ENTRADA_CONJUNTO, identificar, nomeDito, prepararConjunto, SEM_MODELO } from "@/lib/ia/cadastro-conjunto-server";
 import { reservadosDe, whereEstoque } from "@/lib/estoque/servidor";
 import { ROTULO_SITUACAO_ESTOQUE, situacaoEstoque } from "@/lib/estoque/regras";
 import { formatarCapacidade, nomeOuFabricante } from "@/lib/equipamento-descricao";
-import { caixaNome } from "@/lib/texto/zod";
-import { formatarTelefone, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { marcaDita } from "@/lib/ia/equipamento-dito";
 
 type Resultado = ResultadoAcao | Pendencia;
 const igual = (a: string | null | undefined, b: string) => !!a && normalizarFala(a) === normalizarFala(b);
-/** Ditado, o nome chega todo em minúsculas ("mercearia da praça"): só nesse caso ganha as iniciais; digitado fica como veio */
-const nomeDito = (s: string) => {
-  const x = caixaNome(s);
-  return /\p{Lu}/u.test(x) ? x : x.replace(/\S+/g, (p, em: number) => (em > 0 && /^(d[aeo]s?|e)$/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)));
-};
-const digitos = (s: string) => s.replace(/\D/g, "");
 
 /* ───────── cliente ───────── */
 
 const entradaCliente = z.object({
   nome: textoCurto(120), tipoPessoa: z.enum(["FISICA", "JURIDICA"]).optional(), documento: textoCurto(30).optional(), telefone: textoCurto(30).optional(), email: z.string().trim().email().max(120).optional(),
+  ...ENTRADA_CONJUNTO,
 }).strict();
 
 async function prepararCliente(i: z.infer<typeof entradaCliente>, ctx: ContextoIA): Promise<Resultado> {
+  // Com local, endereço ou equipamento na mesma frase, o cartão é um só (lib/ia/cadastro-conjunto-server)
+  if (ehConjunto(i)) return prepararConjunto(i, ctx);
   const nome = nomeDito(i.nome);
-  const doc = i.documento ? digitos(i.documento) : "";
-  const tipoPessoa = doc.length === 11 ? "FISICA" : doc.length === 14 ? "JURIDICA" : i.tipoPessoa ?? "JURIDICA";
-  if (i.documento) {
-    const invalido = erroDocumentoCliente(tipoPessoa, i.documento);
-    if (invalido) return { erro: invalido };
-    const mesmo = await cadastroComMesmoDocumento(ctx.empresaId, i.documento);
-    if (mesmo) return { erro: msgCadastroExistente(mesmo) };
-  }
-  const fone = i.telefone ? digitos(i.telefone) : "";
-  if (i.telefone && fone.length !== 10 && fone.length !== 11) return { faltando: "o telefone com o DDD" };
-  // Onze números com 9 depois do DDD é celular: vai no campo do WhatsApp
-  const celular = fone.length === 11 && fone[2] === "9";
+  const quem = identificar(i);
+  if (!("linhas" in quem)) return quem;
+  const mesmo = i.documento ? await cadastroComMesmoDocumento(ctx.empresaId, i.documento) : null;
+  if (mesmo) return { erro: msgCadastroExistente(mesmo) };
 
   const parecidos = await acharClientesIA(nome, ctx.empresaId, { take: 5, todos: true });
   const mesmoNome = parecidos.find((c) => igual(c.nome, nome) || igual(c.nomeFantasia, nome));
   if (mesmoNome) return { erro: `Já existe o cadastro ${nomeCli(mesmoNome)}. Outro com o mesmo nome é pela tela Clientes.`, listas: [lista("Cadastro encontrado", `/clientes/${mesmoNome.id}`, 1, [{ rotulo: nomeCli(mesmoNome)!, href: `/clientes/${mesmoNome.id}` }], 1, undefined, ["cliente", "clientes"])] };
 
-  const contato = { ...(fone && (celular ? { celular: formatarTelefone(fone) } : { telefone: formatarTelefone(fone) })), ...(i.email && { email: i.email }) };
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId: ctx.empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
-  if (cfg?.clienteExigirUnidade) return { erro: "A empresa exige o endereço no cadastro. Use Novo cliente." };
-  const falta = resumoFaltando(faltandoNoCliente(cfg, contato));
+  if (cfg?.clienteExigirUnidade) return { faltando: "o endereço do cliente (a empresa exige)" };
+  const falta = resumoFaltando(faltandoNoCliente(cfg, quem.contato));
   if (falta) return { erro: falta };
-  return selar(ctx, "novo_cliente", { corpo: { tipoPessoa, nome, ...(i.documento && { cpfCnpj: i.documento }), ...contato } }, "Novo cliente", [
-    `Nome: ${nome}`,
-    `Tipo: ${tipoPessoa === "FISICA" ? "Pessoa física" : "Pessoa jurídica"}`,
-    ...(i.documento ? [`${tipoPessoa === "FISICA" ? "CPF" : "CNPJ"}: ${i.documento}`] : []),
-    ...(fone ? [`${celular ? "Celular" : "Telefone"}: ${formatarTelefone(fone)}`] : []),
-    ...(i.email ? [`E-mail: ${i.email}`] : []),
+  return selar(ctx, "novo_cliente", { corpo: { tipoPessoa: quem.tipoPessoa, nome, ...quem.contato } }, "Novo cliente", [
+    `Nome: ${nome}`, ...quem.linhas,
   ], [
     ...(parecidos.length ? [`Nome parecido já cadastrado: ${parecidos.slice(0, 3).map((c) => nomeCli(c)).join(", ")}.`] : []),
     "Sem endereço e sem local. A OS pede um local do cliente.",
@@ -103,7 +87,6 @@ async function prepararLocal(i: z.infer<typeof entradaLocal>, ctx: ContextoIA): 
 
 /* ───────── equipamento ───────── */
 
-const SEM_MODELO = "Não informado";
 const TIPOS = Object.values(TipoEquipamento) as [TipoEquipamento, ...TipoEquipamento[]];
 const entradaEquipamento = z.object({
   cliente: textoCurto(120), local: textoCurto(120).optional(), tipo: z.enum(TIPOS), marca: textoCurto(80).optional(), modelo: textoCurto(80).optional(),
@@ -124,7 +107,7 @@ async function prepararEquipamento(i: z.infer<typeof entradaEquipamento>, ctx: C
   // "eljin" vira a Elgin que a empresa já usa; marca nova entra como a pessoa disse
   const marcas = (await prisma.equipamento.findMany({ where: { empresaId: ctx.empresaId }, distinct: ["marca"], take: 500, select: { marca: true } })).map((e) => e.marca);
   const conhecidas = citados(i.marca, marcas, (m) => [m]);
-  const [marca, modelo, setor] = [conhecidas.length === 1 ? conhecidas[0] : nomeDito(i.marca), i.modelo ?? SEM_MODELO, i.ambiente && nomeDito(i.ambiente)];
+  const [marca, modelo, setor] = [marcaDita(i.marca, marcas) ?? (conhecidas.length === 1 ? conhecidas[0] : nomeDito(i.marca)), i.modelo ?? SEM_MODELO, i.ambiente && nomeDito(i.ambiente)];
 
   const noLocal = await prisma.equipamento.findMany({ where: { empresaId: ctx.empresaId, unidadeId: l.local.id, ativo: true }, take: 500, select: { id: true, nome: true, marca: true, modelo: true, setor: true, numeroSerie: true } });
   const mesmaSerie = i.numeroSerie ? await prisma.equipamento.findFirst({ where: { empresaId: ctx.empresaId, numeroSerie: { equals: i.numeroSerie, mode: "insensitive" } }, select: { id: true, nome: true, marca: true, modelo: true } }) : null;
@@ -177,11 +160,18 @@ const CLIENTE = texto("O cliente, do jeito que a pessoa disse");
 export const FERRAMENTAS_CADASTRO: Ferramenta[] = [
   {
     nome: "preparar_cliente",
-    descricao: `Prepara o cadastro de um cliente novo. ${PROPOSTA}`,
+    descricao: `Prepara o cadastro de um cliente, com o local e os equipamentos ditos na mesma frase (o cliente pode já existir). ${PROPOSTA}`,
     entrada: entradaCliente,
     schema: objeto({
       nome: texto("O nome, com as palavras da pessoa"), tipoPessoa: { type: "string", enum: ["FISICA", "JURIDICA"], description: "FISICA se for nome de gente; JURIDICA se for empresa" },
       documento: texto("CPF ou CNPJ, se a pessoa disse"), telefone: texto("Com o DDD, só os números que a pessoa disse"), email: texto("E-mail, se a pessoa disse"),
+      local: texto("O nome do local (filial, loja, unidade), se a pessoa disse"),
+      endereco: objeto(Object.fromEntries(["logradouro", "numero", "bairro", "cidade", "estado", "cep"].map((c) => [c, { type: "string" }])), []),
+      equipamentos: {
+        type: "array", description: "Só o que a pessoa disse de cada um, com as palavras dela", items: objeto({
+          ...Object.fromEntries(["tipo", "marca", "modelo", "capacidade", "ambiente", "numeroSerie"].map((c) => [c, { type: "string" }])), quantidade: { type: "integer" },
+        }, ["tipo"]),
+      },
     }, ["nome"]),
     exige: [["clientes", "criar"]],
     executar: async (i, ctx) => (await nivelBloqueia(ctx, "novo_cliente")) ?? prepararCliente(i, ctx),

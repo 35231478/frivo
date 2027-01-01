@@ -33,6 +33,8 @@ export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; exigeUma?: 
   novo_cliente: { exige: [["clientes", "criar"]] },
   novo_local: { exige: [["clientes", "editar"]] },
   novo_equipamento: { exige: [["equipamentos", "criar"]] },
+  // O local num cliente que já existe e os equipamentos pedem também a permissão de cada um (executar-conjunto)
+  novo_conjunto: { exige: [["clientes", "criar"]] },
   transferir: { exige: [["financeiro", "fluxoCaixa"]], mostraValores: true },
   importar_extrato: { exige: [["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"]], mostraValores: true },
   conciliar: { exige: [["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"]], mostraValores: true },

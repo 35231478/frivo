@@ -15,6 +15,7 @@
  */
 import { normalizarFala } from "@/lib/ia/contar";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
+import { PEDE_CADASTRO } from "@/lib/ia/pedido-cadastro";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
 
 export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
@@ -103,7 +104,7 @@ export const avisoParaOModelo = (onde: string[]) =>
 /* ───────── 3. Ação que ninguém pediu ───────── */
 
 /** O pedido, nas palavras da pessoa, que libera cada preparar_* */
-const PEDIDO: Record<string, RegExp> = {
+const PEDIDO: Record<string, Pick<RegExp, "test">> = {
   // "habre uma o.s.", "abre um chamado"; e o serviço sem dizer OS: "marca uma preventiva", "manda a equipe Alfa", "preciso de um laudo"
   preparar_os: new RegExp([
     String.raw`\b(h?abr[aei]\w*|cri[aeo]\w*|nov[ao]|[gj]er[ae]\w*|registr\w*|lan[cs]\w*)\b.{0,40}\b(os|o\.? ?s\b|o esse|ord[ei]\w*|(ch|x)amado|atendimento|servi[cs]o)`,
@@ -142,7 +143,7 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_aprovacao: /\b(aprov(a|ar|e|ou|o|aram|ado)|aceit(a|ar|e|ou|aram|o)|autoriz(ou|aram|ado)|fechou|topou)\b/,
   preparar_os_orcamento: /\b([gj]er[ae]\w*|abr[aei]\w*|cri[ae]r?|fa[czs]\w*|vir[ae]r?|transform\w*)\b.{0,50}\bor[cs]\w*ment\w*/,
   preparar_faturamento_os: /\bfatur(a|ar|e|em)\b|\bcobr(a|ar|e)\b/,
-  preparar_cliente: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnovo cliente\b/,
+  preparar_cliente: PEDE_CADASTRO,
   preparar_local: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnov[ao] (local|unidade|endereco|filial|loja)\b/,
   preparar_equipamento: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnovo (equipamento|aparelho|split|ar)\b/,
   // Banco, boleto, nota e contador (grupo 4): "inporta o estrato", "consilia", "boletto"

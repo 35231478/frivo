@@ -318,7 +318,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: cadastro, orçamento e fa
     expect(await com({ documento: "11.222.333/0001-81" })).toBe("Não deu para preparar: Já existe o cadastro Hospital Santa Clara com este CPF/CNPJ.");
     expect(await com({ telefone: "98888-0000" })).toBe("Para preparar, falta o telefone com o DDD. Pode informar?");
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { clienteExigirUnidade: true } });
-    expect(await com({})).toBe("Não deu para preparar: A empresa exige o endereço no cadastro. Use Novo cliente.");
+    expect(await com({})).toBe("Para preparar, falta o endereço do cliente (a empresa exige). Pode informar?");
   });
 
   it("45: cadastrar um local do cliente", async () => {

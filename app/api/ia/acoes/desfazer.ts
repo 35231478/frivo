@@ -142,7 +142,7 @@ export async function fotoDeAntes(c: ConteudoProposta, ctx: ContextoIA): Promise
 
 /* ───────── depois de gravar: os passos da volta ───────── */
 
-type Plano = { passos: Passo[]; texto: string; feito: string; precisa?: [string, Acao] } | null;
+type Plano = { passos: Passo[]; texto: string; feito: string; precisa?: [string, Acao]; precisaTambem?: [string, Acao] } | null;
 
 /** Quem executava a visita, no formato da tela (null: não tinha ninguém, e a tela não aceita visita sem técnico) */
 function composicao(v: NonNullable<Antes["visita"]>) {
@@ -251,6 +251,21 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
     case "novo_cliente": return { passos: [{ op: "cliente", id: registro }], texto: "O cliente fica inativo no cadastro.", feito: "Cliente inativado.", precisa: ["clientes", "excluir"] };
     case "novo_local": return { passos: [{ op: "local", id: registro }], texto: "O local fica inativo no cadastro.", feito: "Local inativado." };
     case "novo_equipamento": return { passos: [{ op: "equipamento", id: registro }], texto: "O equipamento fica inativo no cadastro.", feito: "Equipamento inativado.", precisa: ["equipamentos", "excluir"] };
+    case "novo_conjunto": {
+      // Só o que o cartão criou, do equipamento para o cliente. O local do cliente novo fica inativo com ele
+      const de = (k: string) => ids.filter((x) => x.startsWith(`${k}:`)).map((x) => x.slice(k.length + 1));
+      const [cliente] = de("cliente"), [local] = de("local"), equipamentos = de("equipamento");
+      const dono = cliente ? { op: "cliente" as const, id: cliente } : local ? { op: "local" as const, id: local } : null;
+      const quais = [cliente ? "cliente" : local ? "local" : "", equipamentos.length ? plural(equipamentos.length, "equipamento", `${equipamentos.length} equipamentos`) : ""].filter(Boolean);
+      const varios = quais.length > 1 || equipamentos.length > 1;
+      return {
+        passos: [...equipamentos.map((id) => ({ op: "equipamento" as const, id })), ...(dono ? [dono] : [])],
+        texto: varios ? `Ficam inativos no cadastro: ${quais.join(" e ")}.` : `O ${quais[0]} fica inativo no cadastro.`,
+        feito: varios ? `Inativados: ${quais.join(" e ")}.` : `${quais[0][0].toUpperCase()}${quais[0].slice(1)} inativado.`,
+        precisa: cliente ? ["clientes", "excluir"] : ["clientes", "editar"],
+        ...(equipamentos.length && { precisaTambem: ["equipamentos", "excluir"] as [string, Acao] }),
+      };
+    }
     case "transferir": return { passos: [{ op: "transferencia", id: registro }], texto: "A transferência é excluída e sai do saldo das duas contas.", feito: "Transferência excluída." };
     case "renegociar": return { passos: [{ op: "acordo", id: registro }], texto: "O acordo é cancelado e as contas de antes voltam a receber.", feito: "Acordo desfeito. As contas de antes voltaram." };
     case "faturar_os": return { passos: [{ op: "fatura", id: registro }], texto: "A fatura e a conta a receber dela ficam canceladas.", feito: "Fatura cancelada." };
@@ -277,6 +292,7 @@ export async function montarVolta(c: ConteudoProposta, antes: Antes, r: { regist
   const p = await planejar(c, antes, r.registro, r.ids ?? [r.registro], ctx);
   if (!p || (p.precisa && !pode(ctx.permissoes, p.precisa[0], p.precisa[1], ctx.role))) return null;
   if (c.tipo === "despesa_os" && ehTecnico(ctx)) return null;
+  if (p.precisaTambem && !pode(ctx.permissoes, p.precisaTambem[0], p.precisaTambem[1], ctx.role)) return null;
   return { volta: { passos: p.passos, marca: await marcar(p.passos, ctx.empresaId), feito: p.feito, ...(r.href && { href: r.href }) }, texto: p.texto };
 }
 
