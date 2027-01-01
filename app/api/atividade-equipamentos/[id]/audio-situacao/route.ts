@@ -18,7 +18,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const escopo = escopoDaSessao(guard.session);
   const v = await prisma.atividadeEquipamento.findFirst({
-    where: { id, situacaoAudioUrl: { not: null }, atividade: { empresaId: guard.session.user.empresaId, ...filtroEscopo(escopo), ...daOs(filtroOrdens(guard.session.user)) } },
+    where: { id, situacaoAudioUrl: { not: null }, atividade: { empresaId: guard.session.user.empresaId, ...(escopo.restrito ? filtroEscopo(escopo) : daOs(filtroOrdens(guard.session.user))) } },
     select: { situacaoAudioUrl: true },
   });
   if (!v?.situacaoAudioUrl) return NextResponse.json({ erro: "Áudio não encontrado. Atualize a página." }, { status: 404 });

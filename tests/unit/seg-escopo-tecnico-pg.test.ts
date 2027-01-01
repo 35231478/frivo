@@ -88,6 +88,51 @@ describe.skipIf(!URL_PG)("SEG-03: escopo do técnico nas rotas de OS do escritó
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
+  describe("parceiro: o perfil \"Só os próprios\" no app", () => {
+    const SO_DELE = { ...PRESETS.TECNICO, ordens: { ...PRESETS.TECNICO.ordens, verSoProprios: true } };
+    const comoParceiro = () => { comoTec("ana"); sessao.atual.user.permissoes = SO_DELE; };
+    beforeAll(async () => {
+      await prisma.atividadeEquipamento.create({ data: { atividadeId: "aAna", equipamentoId: "eq1" } });
+      await prisma.ordemServico.create({ data: { id: "osPassada", empresaId: "e1", numero: "OS-77", clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", descricao: "Troca do capacitor", status: "CONCLUIDA", dataConclusao: new Date() } });
+      await prisma.atividadeOs.create({ data: { id: "aPassada", empresaId: "e1", ordemServicoId: "osPassada", titulo: "Corretiva", tipoOsId: "tpCorr", tecnicoId: "tBeto", status: "CONCLUIDA", dataAgendada: new Date(), iniciadaEm: new Date(), concluidaEm: new Date() } });
+      await prisma.atividadeEquipamento.create({ data: { atividadeId: "aPassada", equipamentoId: "eq1", feito: true, feitoEm: new Date() } });
+      await prisma.qrcode.create({ data: { id: "qr1", empresaId: "e1", codigo: "QR-1", tokenPublico: "tok-eq1", equipamentoId: "eq1" } });
+    });
+
+    it("a própria OS abre sem nada de outra OS; a equipe própria segue vendo o atendimento anterior", async () => {
+      comoTec("ana");
+      const equipe = await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aAna" });
+      expect(JSON.stringify(equipe.json)).toContain("OS-77");
+      comoParceiro();
+      const r = await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aAna" });
+      expect(r.status).toBe(200);
+      expect(JSON.stringify(r.json)).not.toContain("OS-77");
+      expect(r.json.execucao.equipamentos).toHaveLength(1);
+      expect((await chamar("tecnico/atividades/[atividadeId]/antes-de-comecar", "POST", { atividadeId: "aAna" })).json).toEqual({ base: null, linhas: [] });
+      expect(JSON.stringify((await chamar("tecnico/equipamentos/qr", "GET", {}, undefined, "?valor=tok-eq1")).json)).not.toContain("OS-77");
+      expect((await chamar("ordens/[id]/anexos/[anexoId]", "GET", { id: "osAna", anexoId: "anx-osAna" }, undefined, "?inline=1")).status).toBe(200);
+      expect((await chamar("fotos-atendimento/[id]", "GET", { id: "fa-osAna" })).status).toBe(200);
+    });
+
+    it("as listas da empresa inteira não respondem ao login do app; ao escritório, sim", async () => {
+      const LISTAS = ["clientes", "clientes/opcoes", "contratos", "equipamentos"];
+      comoTec("ana");
+      for (const l of LISTAS) expect([l, (await chamar(l)).status]).toEqual([l, 403]);
+      comoAdmin();
+      for (const l of LISTAS) expect([l, (await chamar(l)).status]).toEqual([l, 200]);
+    });
+
+    it("escolher cliente: o parceiro não recebe a lista; quem abre OS pelo app e o escritório com a mesma marca, sim", async () => {
+      comoParceiro();
+      expect((await chamar("escolha-cadastro")).status).toBe(403);
+      comoTec("ana"); sessao.atual.user.permissoes = { ...PRESETS.TECNICO, ordens: { ...PRESETS.TECNICO.ordens, criar: true } };
+      expect((await chamar("escolha-cadastro")).status).toBe(200);
+      comoAdmin();
+      sessao.atual.user = { ...sessao.atual.user, role: "OPERADOR", permissoes: { ...permissoesTotais(), ordens: { ...permissoesTotais().ordens, verSoProprios: true } } };
+      expect((await chamar("escolha-cadastro")).status).toBe(200);
+    });
+  });
+
   describe("OS de outro técnico: recusada", () => {
     it("anexo da OS: baixar e apagar", async () => {
       comoTec("ana");

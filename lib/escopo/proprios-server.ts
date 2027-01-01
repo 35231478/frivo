@@ -52,6 +52,8 @@ export async function escopoBarra(
       const bloqueio = bloqueioPainelTecnico(session as Session);
       if (bloqueio) return bloqueio;
     }
+    // "Só os próprios" no app é a agenda: a OS com atividade dele é dele, mesmo criada pelo escritório
+    if (situacao === "dele") return null;
   }
   return (await noEscopo(u, tipo, id)) ? null : NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });
 }

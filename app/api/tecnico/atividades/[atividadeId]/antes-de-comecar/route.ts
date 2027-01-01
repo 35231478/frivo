@@ -11,6 +11,7 @@ import { aplicarCurtos, linhasLongas, marcaDasLinhas } from "@/lib/tecnico/antes
 import { ORIGEM_IA_APP, encurtarTextos } from "@/lib/ia/antes-de-comecar";
 import { ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
 import { conferirLimiteIa } from "@/lib/ia/limite-server";
+import { soAsOsDaAgenda, type QuemVe } from "@/lib/escopo/proprios";
 import { comMarcaDoCampo, type Permissoes } from "@/lib/permissoes";
 
 export const maxDuration = 60;
@@ -43,6 +44,7 @@ export async function POST(_: NextRequest, { params }: Params) {
       : NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   }
   const { role } = guard.session.user, permissoes = comMarcaDoCampo(guard.session.user.permissoes as Permissoes);
+  if (soAsOsDaAgenda(guard.session.user as QuemVe)) return NextResponse.json({ base: null, linhas: [] }, { headers: SEM_CACHE });
   const config = await carregarConfigApp(empresaId);
   const [continuidade, naoConcluida] = await Promise.all([
     continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs }),

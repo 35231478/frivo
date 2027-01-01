@@ -25,6 +25,7 @@ import { relatorioParaRetrato } from "@/lib/execucao/relatorio-envio";
 import { andamentoParaRetrato } from "@/lib/execucao/andamento-server";
 import { comentariosDaOs, ondeTecnicoVe, principalParaMim } from "@/lib/execucao/comentarios";
 import { aceiteParaRetrato } from "@/lib/os/aceite-server";
+import { soAsOsDaAgenda, type QuemVe } from "@/lib/escopo/proprios";
 import { comMarcaDoCampo, type Permissoes } from "@/lib/permissoes";
 import { podeColherAceite } from "@/lib/os/aceite";
 import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
@@ -75,6 +76,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       : NextResponse.json({ erro: "Atividade não encontrada. Atualize a página." }, { status: 404 });
   }
   const { role } = guard.session.user, permissoes = comMarcaDoCampo(guard.session.user.permissoes as Permissoes);
+  // Perfil "Só os próprios" (parceiro, prestador): nada de outra OS sai daqui
+  const soDele = soAsOsDaAgenda(guard.session.user as QuemVe);
   const [execucao, aceite, avisos] = await Promise.all([
     carregarExecucao(empresaId, cartao.osId, atividadeId),
     // Aceite do cliente na conclusão da OS: só vai para quem pode colher (N12: OS › Editar ou OS › Concluir)
@@ -186,8 +189,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
   const [presentes, [continuidade, antes], pausa, orcamento, semMaterial, acompanhante, motivos, correcao, relatorio, modEquipamentos, modQrcodes, modFrivoIa] = await Promise.all([
     presentesDaAtividade(empresaId, atividadeId),
-    continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs })
-      .then(async (c) => [c, await antesDeComecarParaRetrato(empresaId, cartao.osId, atividadeId, {
+    continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs && !soDele })
+      .then(async (c) => [c, soDele ? null : await antesDeComecarParaRetrato(empresaId, cartao.osId, atividadeId, {
         anterior: c.anterior, naoConcluidaAgora: !!naoConcluida, quem: { permissoes, role },
       }).catch(() => null)] as const),
     pausaParaRetrato(atividadeId),
@@ -215,7 +218,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   const [materialPadrao, contar, fichas] = await Promise.all([
     materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
     contarParaRetrato(empresaId, cartao.osId, { permissoes, role }).catch(() => null),
-    fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
+    fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role, semHistorico: soDele }).catch(() => null),
   ]);
   const comFotosExterna = <T extends { id: string }>(e: T): T => ({
     ...e, garantiaAvisoDias: prazos.garantiaEquipamento, ...(fotosExterna.has(e.id) && { fotosExterna: fotosExterna.get(e.id) }), ...(sugeridas.has(e.id) && { externaSugerida: sugeridas.get(e.id) }),
