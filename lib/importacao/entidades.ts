@@ -427,6 +427,12 @@ function lerCliente(linha: Record<string, Celula>, erros: string[], ctx: Context
   if (!id) erros.push(msgSoFornecedor(doc, ctx) ?? `cnpj_cpf: nenhum cliente com o ${doc.length === 11 ? "CPF" : "CNPJ"} ${formatarDocumento(doc)} nesta empresa. Importe a planilha de clientes primeiro.`);
   return id;
 }
+/** O cliente da linha como a prévia mostra: o nome que a planilha traz ou, sem ele, o documento */
+function clienteNaPrevia(v: Record<string, Celula>): string | undefined {
+  const t = texto(v.nome_do_cliente) ?? texto(v.cnpj_cpf);
+  const d = digitos(t ?? "");
+  return t && !/\p{L}{2}/u.test(t) && (d.length === 11 || d.length === 14) ? formatarDocumento(d) : t;
+}
 /** "principal": Sim / Não / vazio (não muda). */
 function lerPrincipal(v: Celula, erros: string[]) {
   const r = opcao(v, SIM_NAO, "principal");
@@ -489,9 +495,11 @@ const unidades: DefImportacao = {
     const uf = opcao(v.estado, OPCOES_UF, "estado");
     const cep = lerCep(v.cep, uf.valor, erros);
     if (uf.erro) erros.push(uf.erro);
-    if (erros.length) return { ok: false, erros, rotulo };
+    // O mesmo nome ("Matriz") se repete de cliente para cliente: a prévia diz de quem é
+    const naPrevia = [rotulo, clienteNaPrevia(v)].filter(Boolean).join(" — ");
+    if (erros.length) return { ok: false, erros, rotulo: naPrevia };
     return {
-      ok: true, rotulo, // Com o id_sistema e o nome de sempre, quem decide é o id (duas unidades podem ter o mesmo nome)
+      ok: true, rotulo: naPrevia, // Com o id_sistema e o nome de sempre, quem decide é o id (duas unidades podem ter o mesmo nome)
       chaves: [...(id ? [`id:${id}`] : []), ...(mesmoValor(v.nome, atual?.nome) ? [] : [`un:${clienteId}|${chaveNome(rotulo)}`])],
       dados: {
         clienteId, nome: padronizarEndereco(rotulo), principal,
@@ -714,7 +722,10 @@ const equipamentos: DefImportacao = {
     if (tipo.erro) erros.push(`${tipo.erro} Outro tipo se cadastra em Configurações › Tipos de equipamento.`);
     const cap = lerCapacidade(v.capacidade);
     if (cap.erro) erros.push(cap.erro);
-    const dataInstalacao = lerData(v.data_instalacao, "data_instalacao", erros);
+    // "03/2020": o sistema anterior guardava só o mês. Vale o dia 1, com aviso
+    const soMes = mesEAno(v.data_instalacao);
+    if (soMes) avisos.push(`Instalação em ${texto(v.data_instalacao)}, sem o dia: entra como ${diaBR(soMes)}.`);
+    const dataInstalacao = soMes ?? lerData(v.data_instalacao, "data_instalacao", erros);
     const garantiaInicio = lerData(v.garantia_inicio, "garantia_inicio", erros);
     const garantiaAte = lerData(v.garantia_fim, "garantia_fim", erros);
     if (garantiaInicio && garantiaAte && garantiaInicio > garantiaAte) erros.push("garantia_inicio: deve ser anterior ao fim da garantia.");
@@ -851,6 +862,8 @@ export const OPCOES_TIPO_SERVICO: OpcaoRef[] = [
   { valor: "AMBOS", rotulo: LABEL_TIPO_SERVICO.AMBOS, aceitos: ["ambos", "os dois", "prestados e tomados", "prestado/tomado"] },
 ];
 
+/** Como outros sistemas chamam a unidade do serviço cobrado por vez */
+const UNIDADES_POR_VEZ = /^(mes|mensal|servicos?|serv|srv|sv|visitas?|diarias?|dia|verba|vb|global|gl)\.?$/;
 const servicos: DefImportacao = {
   entidade: "servicos", singular: "serviço", plural: "serviços", chaveDescricao: "id_sistema ou código; sem código, o nome",
   colunas: [
@@ -883,7 +896,9 @@ const servicos: DefImportacao = {
     const cod = normalizarCodigoServico(texto(v.codigo));
     if (cod.erro) erros.push(`codigo: ${cod.erro}`);
     const un = opcao(v.unidade, UNIDADES_SERVICO, "unidade");
-    if (un.erro) erros.push(un.erro);
+    // "Mês", "Serviço", "Visita": o serviço vendido por vez. O Frivo tem Unidade para isso, e a linha avisa
+    const porVez = !!un.erro && UNIDADES_POR_VEZ.test(chaveNome(texto(v.unidade)!));
+    if (un.erro && !porVez) erros.push(un.erro);
     const tipo = opcao(v.tipo, OPCOES_TIPO_SERVICO, "tipo");
     if (tipo.erro) erros.push(tipo.erro);
     const valor = lerNumero(v.valor_padrao, "valor_padrao", erros);
@@ -891,10 +906,14 @@ const servicos: DefImportacao = {
     const iss = lerNumero(v.aliquota_iss, "aliquota_iss", erros);
     const chaves = chavesItem(id, cod.codigo, rotulo);
     const r = validarPeloCadastro(CADASTROS.servicos, {
-      codigo: cod.codigo ?? undefined, nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, tipo: tipo.valor, valorCusto: custo,
+      codigo: cod.codigo ?? undefined, nome: rotulo || undefined, descricao: texto(v.descricao), unidade: porVez ? "un" : un.valor, valorPadrao: valor, tipo: tipo.valor, valorCusto: custo,
       codigoMunicipal: texto(v.codigo_municipal), codigoLc116: texto(v.codigo_lc116), aliquotaISS: iss,
     }, erros, rotulo, chaves, ctx);
-    return r.ok && inativoNaOrigem(v) && !chaves.some((k) => ctx.existentes.has(k)) ? { ...r, avisos: [AVISO_INATIVO] } : r;
+    const avisos = [
+      ...(porVez ? [`Unidade “${texto(v.unidade)}” entra como Unidade (un).`] : []),
+      ...(inativoNaOrigem(v) && !chaves.some((k) => ctx.existentes.has(k)) ? [AVISO_INATIVO] : []),
+    ];
+    return r.ok && avisos.length ? { ...r, avisos } : r;
   },
 };
 
@@ -1042,6 +1061,7 @@ const estoque: DefImportacao = {
   // não é o código do Frivo: a planilha de produtos o guardou como SKU ou como código de origem
   colunasLidas: [{ chave: "sku", titulo: "sku", exemplo: "", apelidos: ["codigo_sku", "codigo_do_produto"], ajuda: "Código (SKU) da empresa para o produto" },
     { chave: "estoque_reservado", titulo: "estoque_reservado", exemplo: "", apelidos: ["reservado", "quantidade_reservada"], ajuda: "Quantidade reservada no sistema anterior, só para o aviso da prévia" }],
+  linhaIgualFora: true,
   chavesQueExistem: [
     { prefixo: "id:", erro: (id) => `id_sistema “${id}” não é de nenhum produto desta empresa. Não altere essa coluna.` },
     { prefixo: "cod:", erro: (c) => `codigo: não há produto com o código ${c} nesta empresa. Confira o código ou deixe vazio para casar pelo nome.` },
@@ -1225,6 +1245,7 @@ const colaboradores: DefImportacao = {
     COLUNA_ID,
   ],
   colunasLidas: [COLUNA_SITUACAO, { chave: "demissao", titulo: "demissao", tipo: "data", exemplo: "", apelidos: ["data_de_demissao", "data_demissao", "desligamento", "data_de_desligamento"], ajuda: "Data da demissão no sistema anterior: quem já saiu fica de fora" }],
+  linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("colaborador")],
   conferirPlanilha: emailRepetidoNaPlanilha,
   exportar: (t, refs) => ({
@@ -1285,7 +1306,7 @@ const colaboradores: DefImportacao = {
     const tipoOsIds = lerTiposOs(v.tipos_os, ctx.refs.tipoOs ?? [], erros);
     // Quem é de campo e entra sem tipo de OS não aparece para escalar (a trava da execução): avisa já na prévia
     if (novo && !tipoOsIds && ("tipoEquipe" in fn ? fn.tipoEquipe ?? "CAMPO" : "CAMPO") === "CAMPO" && !texto(v.tipos_os))
-      avisos.push("Sem tipos_os: o colaborador não pode ser escalado em OS. Preencha a coluna (ou Todos) ou marque as Habilidades na ficha.");
+      avisos.push("Sem tipos de OS: o colaborador não pode ser escalado em OS. Preencha a coluna (ou Todos) ou marque as Habilidades na ficha.");
     // Cargo: um ativo da empresa; o que não existe é CRIADO na gravação (como na planilha da folha) e listado no
     // resultado para o gestor revisar; o inativo não é recriado nem reativado
     const nomeCargo = livre(v.cargo);
@@ -1350,6 +1371,7 @@ const veiculos: DefImportacao = {
     { chave: "observacoes", titulo: "observacoes", ajuda: "Observações", exemplo: "", apelidos: ["obs", "observacao"] },
     COLUNA_ID,
   ],
+  linhaIgualFora: true,
   chavesQueExistem: [chaveIdQueExiste("veículo")],
   exportar: (x) => {
     const r = x.responsavel as { cpf?: string } | null | undefined;
@@ -1447,6 +1469,11 @@ export function lerData(v: Celula, campo: string, erros: string[]): string | und
   else erros.push(`${campo}: “${t}” não é uma data (use dd/mm/aaaa).`);
   return r;
 }
+/** "03/2020" → "2020-03-01" (mês e ano, sem o dia); o resto = undefined */
+export function mesEAno(v: Celula): string | undefined {
+  const m = /^(\d{1,2})[/.-](\d{4})$/.exec(texto(v) ?? "");
+  return m ? dataValida(+m[2], +m[1], 1) : undefined;
+}
 /** Soma meses a "AAAA-MM-DD" (fim de mês ajustado: 31/01 + 1 mês = 28 ou 29/02) */
 export function somarMeses(iso: string, meses: number): string {
   const [a, m, d] = iso.split("-").map(Number);
@@ -1456,6 +1483,9 @@ export function somarMeses(iso: string, meses: number): string {
 }
 /** Lista "a; b; c" (também com "," ou quebra de linha) → itens sem repetir */
 const lista = (v: Celula) => [...new Set((texto(v) ?? "").split(/[;\n,]+/).map((x) => x.trim()).filter(Boolean))];
+
+/** "dia 20", "todo dia 20" → "20" */
+const semPalavraDia = (v: Celula): Celula => (typeof v === "string" ? v.replace(/^\s*(todo\s+)?dia\s+(?=\d)/i, "") : v);
 
 /* ───────── Contratos ───────── */
 /**
@@ -1548,7 +1578,7 @@ const contratos: DefImportacao = {
     const semDocumento = clienteSemDocumentoPeloNome(quem, ctx.mapas?.clientes);
     const doc = semDocumento || erros.length ? undefined : lerDocumento(quem ?? null, erros, true);
     const clienteId = semDocumento ?? (doc ? ctx.mapas?.clientes?.get(doc) : undefined);
-    const rotulo = [numeroTxt ?? "(número automático)", texto(v.nome_do_cliente) ?? (doc ? formatarDocumento(doc) : texto(v.cnpj_cpf))].filter(Boolean).join(" — ");
+    const rotulo = [numeroTxt ?? "(número automático)", clienteNaPrevia(v)].filter(Boolean).join(" — ");
     if (doc && !clienteId) erros.push(msgSoFornecedor(doc, ctx) ?? `cnpj_cpf: nenhum cliente com o documento ${formatarDocumento(doc)} nesta empresa. Importe os clientes antes.`);
     if (numeroTxt && numeroTxt.length > 40) erros.push("numero: no máximo 40 caracteres.");
     const noFrivo = numeroTxt && numeroTxt.length <= 40 ? ctx.mapas?.contratosNoFrivo?.get(chaveNumeroContrato(numeroTxt)) : undefined;
@@ -1561,13 +1591,15 @@ const contratos: DefImportacao = {
     if (situacao.erro) erros.push(situacao.erro);
     const inicio = lerData(v.data_inicio, "data_inicio", erros);
     if (!texto(v.data_inicio)) erros.push("data_inicio: obrigatória.");
-    const fim = lerData(v.data_fim, "data_fim", erros);
+    // "Indeterminado" no término é o contrato sem data de fim
+    const semFim = /^(prazo )?indeterminad[oa]$|^sem (prazo|termino|fim|data)$/.test(chaveNome(texto(v.data_fim) ?? ""));
+    const fim = semFim ? undefined : lerData(v.data_fim, "data_fim", erros);
     if (inicio && fim && fim < inicio) erros.push("data_fim: antes da data de início.");
     const valor = lerNumero(v.valor_mensal, "valor_mensal", erros);
     if (valor !== undefined && valor < 0) erros.push("valor_mensal: não pode ser negativo.");
     const periodicidade = lerPeriodicidade(v.periodicidade);
     if (periodicidade.erro) erros.push(periodicidade.erro);
-    const dia = lerNumero(v.dia_vencimento, "dia_vencimento", erros, { inteiro: true });
+    const dia = lerNumero(semPalavraDia(v.dia_vencimento), "dia_vencimento", erros, { inteiro: true });
     if (dia !== undefined && (dia < 1 || dia > 31)) erros.push("dia_vencimento: de 1 a 31.");
     const geracao = lerNumero(v.dia_geracao, "dia_geracao", erros, { inteiro: true });
     if (geracao !== undefined && (geracao < 1 || geracao > 31)) erros.push("dia_geracao: de 1 a 31.");
@@ -1669,7 +1701,7 @@ const pmocs: DefImportacao = {
     const doc = semDocumento || erros.length ? undefined : lerDocumento(quem ?? null, erros, true);
     const clienteId = semDocumento ?? (doc ? ctx.mapas?.clientes?.get(doc) : undefined);
     const nome = livre(v.nome);
-    const rotulo = [nome, texto(v.nome_do_cliente) ?? (doc ? formatarDocumento(doc) : texto(v.cnpj_cpf))].filter(Boolean).join(" — ");
+    const rotulo = [nome, clienteNaPrevia(v)].filter(Boolean).join(" — ");
     if (doc && !clienteId) erros.push(msgSoFornecedor(doc, ctx) ?? `cnpj_cpf: nenhum cliente com o documento ${formatarDocumento(doc)} nesta empresa. Importe os clientes antes.`);
     if (!nome) erros.push("nome: obrigatório.");
     else if (nome.length > 200) erros.push("nome: no máximo 200 caracteres.");

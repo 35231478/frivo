@@ -70,7 +70,7 @@ Em **Configurações › Importar dados**. Em cada planilha: escolher o arquivo,
 | Na planilha | O que o Frivo faz | O que fazer |
 |---|---|---|
 | Letras trocadas (`JoÃ£o`) | Conserta e avisa | conferir o nome |
-| Linha em branco; cadastro repetido igual | Ignora | nada |
+| Linha em branco; cadastro, produto ou saldo repetido igual | Ignora | nada |
 | Duas contas iguais (a mesma tarifa duas vezes no dia) | As duas entram, com aviso que diz qual linha é igual a qual. No reenvio, entra só a que faltar | conferir em "Com aviso"; se é repetição, apagar uma. Não separar o mesmo dia em dois arquivos: no segundo, a igual fica de fora |
 | Parcela paga em parte | Entra pelo que falta, com aviso | nada |
 | Parcela paga sem a data do pagamento | Erro | preencher a data |
@@ -78,7 +78,11 @@ Em **Configurações › Importar dados**. Em cada planilha: escolher o arquivo,
 | Data escrita como texto, inclusive `05/02/27` | Entende | nada |
 | Mesmo CNPJ em duas linhas **diferentes** | Erro: é um cliente só | passar a segunda para a planilha de locais, como filial |
 | Cliente sem CPF ou CNPJ | Entra pelo nome | pedir o documento antes da primeira nota ou do primeiro boleto |
-| Equipamento sem marca | Erro | escrever "Não informada" |
+| Equipamento sem marca | Entra, com aviso | completar na visita |
+| Instalação só com mês e ano (`03/2020`) | Entra no dia 1, com aviso | conferir, se a garantia depender do dia |
+| Término do contrato "Indeterminado"; vencimento "dia 20" | Entende | nada |
+| Serviço com unidade "mês", "serviço" ou "visita" | Entra como Unidade (un), com aviso | nada |
+| Rodapé "Total de clientes: 44" | Fica de fora | nada |
 | Código de barras inválido | O produto entra sem o código | nada |
 | Cliente inativo no sistema antigo | Entra **ativo**, com aviso | inativar na tela |
 | Parcela 3 de 12 | Entra com esse número | nada |
