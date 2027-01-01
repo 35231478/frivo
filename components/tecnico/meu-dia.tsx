@@ -23,7 +23,7 @@ import { PerguntarDoDia } from "@/components/tecnico/perguntar";
 import { RotuloCheguei, useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
-import { guardadoDoRetrato, situacaoDoCartao, visitaEncerradaAqui, type Guardado } from "@/lib/tecnico/chegada";
+import { guardadoDoRetrato, listaAindaNaoSabe, situacaoDoCartao, visitaEncerradaAqui, type Guardado } from "@/lib/tecnico/chegada";
 import { AvisosDoDia, type DadosAndamento } from "@/components/tecnico/andamento";
 import { useComentariosNovos } from "@/components/tecnico/comentarios";
 import { BARRA_DIVIDIDA, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
@@ -312,7 +312,7 @@ export function barraDoDia(atividades: CartaoTela[], fila: OperacaoFila[], guard
  */
 export function emAndamentoAgora(c: CartaoTela, fila: OperacaoFila[], op: LeituraDoAparelho = {}): boolean {
   if (situacaoLocal(c, fila, op).status !== "EM_ANDAMENTO") return false;
-  if (fila.some((o) => o.atividadeId === c.atividadeId && o.estado !== "enviada" && o.tipo === "naoConcluida")) return false;
+  if (fila.some((o) => o.atividadeId === c.atividadeId && listaAindaNaoSabe(o, op.listaEm) && o.tipo === "naoConcluida")) return false;
   return !pausaDoCartao(c.atividadeId, c.pausa, fila);
 }
 
