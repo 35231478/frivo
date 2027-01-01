@@ -264,6 +264,12 @@ const variantes = (raiz: string): string[] => {
   for (const [k, vs] of Object.entries(SINONIMOS)) if (raiz.startsWith(k) || k.startsWith(raiz) || vs.some((v) => raiz.startsWith(v))) return [...new Set([raiz, k, ...vs])];
   return [raiz];
 };
+/** Palavras do dia a dia que começam como uma peça, sem falar dela: "gastei" não é gás, "comprei" não é compressor */
+const SO_PARECIDA = new RegExp(`^(?:${[
+  "gast\\w*", "gasolina", "compr(?:a|as|ar|ei|ou|o|amos|aram|ada|adas|ado|ados|ador|ando)", "comprov\\w*", "comprom\\w*", "contrat\\w*", "contra", "contrari\\w*",
+  "terrac\\w*", "terren\\w*", "motoris\\w*", "motobo\\w*", "correspond\\w*", "corredor\\w*", "correio\\w*", "pressa", "capacet\\w*", "capacita\\w*",
+  "supermercad\\w*", "supervis\\w*", "eletricist\\w*", "refrigera(?:cao|do|da|dor|dora|dores)",
+].join("|")})$`);
 const temRaiz = (ps: string[], raiz: string) => variantes(raiz).some((v) => ps.some((p) => p.startsWith(v) || (p.length >= 4 && v.startsWith(p))));
 
 /** Quanto do item o fragmento cita (0–1). As raízes que só dizem a ação ("limpeza") contam menos que o objeto */
@@ -276,7 +282,9 @@ export function pontuacaoItem(fragmento: string, item: Pick<ItemContar, "texto">
 function pontuacaoDoTexto(fragmento: string, texto: string): number {
   const raizes = raizesDoItem(texto);
   if (!raizes.length) return 0;
-  const ps = palavras(fragmento);
+  // a palavra parecida só vale quando o próprio item a traz ("Limpeza do terraço técnico")
+  const doItem = new Set(palavras(normalizarFala(texto)));
+  const ps = palavras(fragmento).filter((p) => !SO_PARECIDA.test(p) || doItem.has(p));
   const acao = (r: string) => ["limpe", "limpo", "lavag", "medic", "medir", "aperto", "reape", "inspe", "teste"].some((a) => r.startsWith(a));
   const objetos = raizes.filter((r) => !acao(r));
   const achadosObj = objetos.filter((r) => temRaiz(ps, r)).length;
