@@ -21,6 +21,12 @@ import { PRESETS, CORES_PERFIL, montarPermissoes, type Permissoes } from "@/lib/
 import { corDado } from "@/lib/ui/tokens";
 
 /**
+ * Limite de desconto (%) do perfil Vendas da empresa nova: acima dele, o orçamento espera o gestor (decisão do Edione,
+ * 01/01/2027). O dono troca o número em Perfis de acesso. Empresa que já existe não muda, nem ao adicionar o perfil pronto.
+ */
+export const LIMITE_DESCONTO_VENDAS = 10;
+
+/**
  * Vendas: atende o comercial sem aprovar orçamento nem ver custo (o envio do orçamento é "editar").
  * COM-1: nasce com "Ver só os próprios" em Orçamentos e OS — cada vendedor vê os orçamentos em que é o vendedor e as
  * OS ligadas a eles. COM-1.1: com "Visualizar" em OS (as dele). Só para empresas NOVAS: os perfis que já existem não
