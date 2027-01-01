@@ -237,17 +237,30 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect(itensDaPropostaNoContrato({ ...o, codigo: "ORC-1", totalGeral: 450 })).toMatchObject({ itens: [{ quantidade: 1, valorUnitario: 500 }], desconto: 50 });
   });
 
-  it("proposta: o valor mensal igual ao total acompanha a revisão do preço; o combinado à mão não muda", async () => {
+  it("proposta: o valor mensal vem com o total dos itens e acompanha a revisão do preço", async () => {
     await montar({ contrato: null });
     await adicionarServico();
     await tipo("RECORRENTE");
-    await clicar($("[data-usar-total-itens]"));
     expect($("[data-usar-total-itens]")).toBeNull();
     const preco = () => $$<HTMLInputElement>("input").find((i) => /^Valor unitário/.test(i.getAttribute("aria-label") ?? ""));
     await digitar(preco(), "450,00");
     expect($("[data-usar-total-itens]")).toBeNull();
     await salvar();
     expect(Number(postOrcamento().valorMensal)).toBe(450);
+  });
+
+  it("proposta: o valor mensal combinado à mão não muda com o total, e apagado continua em branco", async () => {
+    await montar({ contrato: null });
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    const mensal = () => $$<HTMLLabelElement>("label").find((l) => l.textContent?.startsWith("Valor mensal"))!.control as HTMLInputElement;
+    await digitar(mensal(), "300,00");
+    const preco = () => $$<HTMLInputElement>("input").find((i) => /^Valor unitário/.test(i.getAttribute("aria-label") ?? ""));
+    await digitar(preco(), "450,00");
+    expect($("[data-usar-total-itens]")!.textContent).toContain("450,00");
+    await digitar(mensal(), "");
+    await digitar(preco(), "460,00");
+    expect(mensal().value).toBe("");
   });
 
   it("quem não cria contratos: a Venda recorrente segue como proposta", async () => {
