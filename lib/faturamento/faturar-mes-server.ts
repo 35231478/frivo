@@ -35,7 +35,7 @@ import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao
 import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import { emitirNotas, ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-server";
 import { STATUS_MEDICAO_EMITE } from "@/lib/nfse/nota";
-import { textoPendenciaNfse } from "@/lib/faturamento/rotina-contratos";
+import { competenciaAtrasada, textoPendenciaNfse } from "@/lib/faturamento/rotina-contratos";
 import { temModulo } from "@/lib/modulos/servidor";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { formatarData } from "@/lib/utils";
@@ -75,6 +75,22 @@ async function encerradosPelaRotina(empresaId: string, contratoIds: string[], an
     select: { contratoId: true },
   });
   return new Set(feitas.map((f) => f.contratoId));
+}
+
+const MSG_ROTINA_COBRA = "Faturamento automático ligado no contrato: a rotina diária cobra este contrato.";
+const MSG_ROTINA_NAO_VOLTA = "A rotina diária não cobra mês que já passou. Para faturar aqui, desligue o faturamento automático no contrato.";
+/**
+ * No mês que passou, os contratos automáticos que a rotina ainda vai cobrar: a execução aberta (em andamento, à espera
+ * ou com falha) e os últimos dias do mês anterior (FX-23). Para os outros, dizer que ela cobra deixava o mês sem fatura.
+ */
+async function rotinaAindaCobra(empresaId: string, contratos: (Contrato & { cliente: Cliente })[], ano: number, mes: number, hoje: { ano: number; mes: number; dia: number }): Promise<Set<string>> {
+  if (!contratos.length) return new Set();
+  const abertas = await prisma.faturamentoContratoExecucao.findMany({
+    where: { empresaId, contratoId: { in: contratos.map((c) => c.id) }, refAno: ano, refMes: mes, situacao: { notIn: ["CONCLUIDA", "CANCELADA"] } },
+    select: { contratoId: true },
+  });
+  const atrasadas = contratos.filter((c) => { const a = competenciaAtrasada(c, hoje, c.cliente.diaFaturamento); return a?.ano === ano && a.mes === mes; });
+  return new Set([...abertas.map((e) => e.contratoId), ...atrasadas.map((c) => c.id)]);
 }
 
 /** Por cliente: o cadastro, os contratos que vão na fatura e as linhas da tela */
@@ -137,6 +153,9 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   // Caçada FA-2: a fatura do cliente sem contrato único não segura mais TODOS os contratos dele. A gerada daqui liga a
   // previsão de cada contrato que cobra (a cobrança dele é achada); a desmarcada e a "Nova fatura" sem contrato não cobram
   // contrato nenhum. Antes, o contrato desmarcado ("fica para o próximo faturamento") sumia da competência.
+  const daRotina = mesPassou
+    ? await rotinaAindaCobra(empresaId, devidos.filter((c) => c.faturamentoAutomatico && !jaCobrados.has(c.id)), ano, mes, { ano: hoje.ano, mes: hoje.mes + 1, dia: hoje.dia })
+    : null;
   for (const ct of devidos) {
     const cobraSozinho = ct.faturamentoAutomatico && !(rotinaEncerrou.has(ct.id) && !jaCobrados.has(ct.id));
     if (cobraSozinho && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
@@ -150,7 +169,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
     const atual = doCliente(ct.clienteId);
     porCliente.set(ct.clienteId, { ...atual, cliente: ct.cliente });
     if (cobraSozinho) {
-      const travada = { ...linha, bloqueio: "Faturamento automático ligado no contrato: a rotina diária cobra este contrato." };
+      const travada = { ...linha, bloqueio: !daRotina || daRotina.has(ct.id) ? MSG_ROTINA_COBRA : MSG_ROTINA_NAO_VOLTA };
       bloqueadas.set(ct.clienteId, [...(bloqueadas.get(ct.clienteId) ?? []), travada]);
       continue;
     }

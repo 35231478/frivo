@@ -328,7 +328,7 @@ export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar }
 
       {dados.clientes.length === 0 ? (
         <div>
-          <SemResultado periodo frase={`Nada a faturar em ${rotuloCompetencia(comp)}.`} texto="Os contratos do mês já foram cobrados e não há OS ou orçamento executado sem fatura." data-nada-a-faturar />
+          <SemResultado periodo frase={`Nada a faturar em ${rotuloCompetencia(comp)}.`} texto="Nenhuma mensalidade, OS concluída ou orçamento executado a cobrar. Contrato suspenso não entra." data-nada-a-faturar />
         </div>
       ) : (
         daPagina.map((c) => <BlocoCliente key={c.id} cliente={c} marcadas={marcadas} setMarcadas={setMarcadas} />)
