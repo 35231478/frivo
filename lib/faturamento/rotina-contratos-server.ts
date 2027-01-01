@@ -92,7 +92,7 @@ async function avancar(ex: Execucao, semMensagem: boolean): Promise<boolean> {
   if (ex.etapa === "APROVACAO") {
     const m = ex.medicao;
     if (!m || m.status === "CANCELADA") {
-      await encerrar(ex.id, "CANCELADA", m ? `A fatura ${numeroFatura(m.numero)} foi cancelada.` : "A fatura foi apagada.");
+      await encerrar(ex.id, "CANCELADA", m ? `A fatura ${numeroFatura(m.numero)} foi cancelada.` : "A fatura foi excluída.");
       return false;
     }
     if (medicaoJaAprovada(m.status)) {
@@ -160,7 +160,7 @@ const pendencia = (ex: Execucao, erro: string) => gravar(ex.id, { situacao: "PEN
 async function medicaoCancelada(ex: Execucao) {
   const m = ex.medicao;
   if (m && m.status !== "CANCELADA") return false;
-  await encerrar(ex.id, "CANCELADA", m ? `A fatura ${numeroFatura(m.numero)} foi cancelada.` : "A fatura foi apagada.");
+  await encerrar(ex.id, "CANCELADA", m ? `A fatura ${numeroFatura(m.numero)} foi cancelada.` : "A fatura foi excluída.");
   return true;
 }
 

@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
   if (corpo.data.fechamento && (c.tipo !== "fechar_os" || c.volta)) return NextResponse.json({ erro: "Este cartão não tem passos a escolher." }, { status: 400 });
   // De outra empresa ou de outra pessoa: o mesmo "não vale" de um selo torto (não diz de quem é)
   if (c.empresaId !== ctx.empresaId || c.usuarioId !== ctx.usuarioId) return NextResponse.json({ erro: "Esta proposta não vale mais. Peça de novo no chat." }, { status: 400 });
-  if (!podeUsar(REQUISITOS_ACAO[c.tipo], ctx)) return NextResponse.json({ erro: "O seu perfil não permite esta ação." }, { status: 403 });
+  if (!podeUsar(REQUISITOS_ACAO[c.tipo], ctx)) return NextResponse.json({ erro: "Este perfil não permite esta ação." }, { status: 403 });
   // Fase 6: o nível de autonomia da empresa para este tipo (abaixo de 2, nada se confirma por aqui)
   const { niveis } = await autonomiaDaEmpresa(ctx.empresaId);
   if (niveis[AUTONOMIA_DA_ACAO[c.tipo]] < 2) return NextResponse.json({ erro: MSG_NIVEL_SEM_PREPARO }, { status: 403 });
