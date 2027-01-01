@@ -2,10 +2,12 @@
  * Build na Vercel sem estourar a memória (hotfix do deploy do #288): na Vercel o next build não checa tipos nem
  * lint e usa um heap menor; no CI e local continua checando, com o heap que a checagem pede. Ver docs/build-memoria.md.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HEAP_COM_TIPOS_MB, HEAP_VERCEL_MB, comoNaVercel, nodeOptionsDoBuild } from "../../scripts/build.mjs";
-import { LIVRE_MINIMO_MB, MAQUINA_VERCEL_MB, PICO_AVISO_MB, PICO_MAXIMO_MB, acompanhar, avaliarPico, memoriaDaArvore } from "../../scripts/memoria-do-build.mjs";
+import { CODIGO_AVISO_MB, CODIGO_MEDIDO_MB, MAQUINA_VERCEL_MB, PICO_AVISO_MB, PICO_MAXIMO_MB, acompanhar, avaliarPico, codigoCompilado, formatarAviso, memoriaDaArvore } from "../../scripts/memoria-do-build.mjs";
 
 const raiz = new URL("../../", import.meta.url);
 const ler = (f: string) => readFileSync(new URL(f, raiz), "utf8");
@@ -18,9 +20,10 @@ describe("heap do next build (scripts/build.mjs)", () => {
   });
 
   it("cabe na máquina de 8 GB da Vercel com folga; a checagem de tipos do next build (CI e local) com 12 GB", () => {
-    // 24/12: a compilação morreu no teto de 4096 (deploy da e5517659d); acima de 6144 não sobra 1 GB dos 8 da máquina
-    expect(HEAP_VERCEL_MB).toBe(5632);
-    expect(8192 - HEAP_VERCEL_MB).toBeGreaterThanOrEqual(2048);
+    // 24/12: a compilação morreu no teto de 4096 (deploy da e5517659d), antes do arquivo comum do servidor (01/01/2027).
+    // Com ele, o build termina até com 3584; o teto de 4608 deixa 1 GB de folga e o pico perto de 5,4 GB
+    expect(HEAP_VERCEL_MB).toBe(4608);
+    expect(HEAP_VERCEL_MB - 3584).toBeGreaterThanOrEqual(1024);
     // 06/12: a checagem de tipos chegou a 6,6 GB de RSS na master e estourou o teto de 6 GB no CI (runner de 16 GB)
     // 20/12: chegou a 8,8 GB e estourou o teto de 8 GB (#1170); o runner tem 16 GB e a compilação já terminou
     expect(HEAP_COM_TIPOS_MB).toBe(12288);
@@ -188,17 +191,44 @@ describe("pico de memória do build (scripts/memoria-do-build.mjs)", () => {
     expect(acompanhar(5, { ler: () => [], intervalo: 1_000_000 }).parar()).toBeNull();
   });
 
-  it("com menos de 1 GB livre dos 8 da Vercel avisa; com menos de 0,5 GB reprova", () => {
-    expect([PICO_AVISO_MB, PICO_MAXIMO_MB]).toEqual([7168, 7680]);
-    expect(MAQUINA_VERCEL_MB - PICO_AVISO_MB).toBe(LIVRE_MINIMO_MB);
+  it("acima da faixa medida avisa que cresceu; com menos de 0,5 GB livre dos 8 da Vercel reprova", () => {
+    expect([PICO_AVISO_MB, PICO_MAXIMO_MB]).toEqual([5888, 7680]);
+    expect(MAQUINA_VERCEL_MB - PICO_MAXIMO_MB).toBe(512);
     expect(HEAP_VERCEL_MB).toBeLessThan(PICO_AVISO_MB);
-    const ver = (soma: number) => { const r = avaliarPico({ soma, maior: 5000 }); return [r.cabe, r.texto.includes("ver docs/build-memoria.md")]; };
-    expect(ver(7168)).toEqual([true, false]);
-    expect(ver(7169)).toEqual([true, true]);
-    expect(ver(7680)).toEqual([true, true]);
-    expect(ver(7681)).toEqual([false, true]);
-    expect(avaliarPico({ soma: 7681, maior: 5000 }).texto).toContain("7681 MB");
-    expect(avaliarPico(null).cabe).toBe(true);
+    const ver = (soma: number) => { const r = avaliarPico({ soma, maior: 5000 }); return [r.cabe, r.avisos.length]; };
+    expect(ver(5888)).toEqual([true, 0]);
+    expect(ver(5889)).toEqual([true, 1]);
+    expect(ver(7680)).toEqual([true, 1]);
+    expect(ver(7681)).toEqual([false, 1]);
+    expect(avaliarPico({ soma: 7681, maior: 5000 }).linhas[0]).toContain("7681 MB");
+    expect(avaliarPico(null)).toMatchObject({ cabe: true, avisos: [] });
+  });
+
+  it("o código compilado que cresce mais de 5% avisa, e nunca reprova", () => {
+    expect(CODIGO_AVISO_MB).toBe(Math.round(CODIGO_MEDIDO_MB * 1.05));
+    const ver = (mb: number) => avaliarPico({ soma: 5000, maior: 4800 }, mb);
+    expect(ver(CODIGO_AVISO_MB).avisos).toEqual([]);
+    expect(ver(CODIGO_AVISO_MB + 1)).toMatchObject({ cabe: true, avisos: [expect.stringContaining(`${CODIGO_AVISO_MB + 1} MB`)] });
+    expect(avaliarPico({ soma: 6000, maior: 4800 }, CODIGO_AVISO_MB + 1).avisos).toHaveLength(2);
+  });
+
+  it("soma só o JavaScript do servidor e do navegador; sem build, nada", () => {
+    const pasta = mkdtempSync(path.join(tmpdir(), "codigo-"));
+    try {
+      expect(codigoCompilado(pasta)).toBeNull();
+      for (const d of [".next/server/app/x", ".next/static", ".next/cache"]) mkdirSync(path.join(pasta, d), { recursive: true });
+      const mb = (n: number) => Buffer.alloc(n << 20, 32);
+      writeFileSync(path.join(pasta, ".next/server/app/x/a.js"), mb(3));
+      writeFileSync(path.join(pasta, ".next/static/b.js"), mb(2));
+      writeFileSync(path.join(pasta, ".next/server/a.js.map"), mb(4));
+      writeFileSync(path.join(pasta, ".next/cache/c.js"), mb(4));
+      expect(codigoCompilado(pasta)).toBe(5);
+    } finally { rmSync(pasta, { recursive: true, force: true }); }
+  });
+
+  it("no GitHub Actions o aviso sai como anotação do job; fora dele, como linha do log", () => {
+    expect(formatarAviso("cresceu", { GITHUB_ACTIONS: "true" })).toBe("::warning title=Peso do projeto::cresceu");
+    expect(formatarAviso("cresceu", {})).toBe("[build] cresceu");
   });
 
   it("mede um processo de verdade com filho (Linux)", async () => {

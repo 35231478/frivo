@@ -23,7 +23,7 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
 3. **`experimental.webpackMemoryOptimizations: true`:** ganho pequeno, cerca de 0,1 GB a menos e uns 6 s mais rápido.
    Fica ligado por ser de graça.
 4. **Heap por lugar** (`scripts/build.mjs`, chamado pelo `npm run build`):
-   - na Vercel, **5632 MB** (era 4096 MB até 24/12, ver "24/12: a compilação passou do teto na Vercel");
+   - na Vercel, **4608 MB** (era 5632 MB até 01/01/2027, ver "01/01/2027: teto de 4608 MB e aviso de crescimento");
    - no job de build do CI, o mesmo da Vercel (`FRIVO_BUILD_COMO_VERCEL=1`, desde 24/12, ver abaixo);
    - local, **12288 MB** (era 8192 MB desde 06/12; antes, 6144 MB). Em 06/12 a checagem de tipos chegou a
      6,6 GB de RSS na master e um build do CI morreu com "heap out of memory" no teto de 6 GB. Em 20/12 aconteceu o
@@ -284,6 +284,54 @@ Vercel). Mediana de 6 a 7 rodadas, na versão final:
 Na primeira rodada das medições o início do portal deu +9 ms, e Notificações, +81 ms. Nenhuma passou de 100 ms.
 
 **Respostas:** 1.479 telas e rotas abertas nos dois builds, com o mesmo status e o mesmo tipo, sem erro de servidor.
+
+## 01/01/2027: teto de 4608 MB e aviso de crescimento
+
+**Problema:** o pico na Vercel foi de 5.608 MB, depois do #2568, para 6.086 MB no Pacote BM.
+
+**Não foi o código.** Entre os dois, o código compilado cresceu 1,6% e o pico com o mesmo teto subiu de 91 a 186 MB:
+
+| | #2568 | Pacote BM |
+|---|---|---|
+| Módulos no servidor | 13.730 | 13.805 |
+| Código dos módulos, sem cópias | 105,5 MB | 106,1 MB |
+| Código dos módulos, com cópias | 248,4 MB | 254,8 MB |
+| JavaScript do servidor | 282,9 MB | 287,3 MB |
+| Pico com teto de 4608 | 5.177 MB | 5.268 e 5.363 MB |
+
+- O que mais cresceu, com cópias: `lib/importacao/motor.ts` (1,1 MB), `lib/compras/item-medida-server.ts` (0,3 MB) e
+  `app/api/ia/acoes/route.ts` (0,3 MB).
+- Em 38 builds da CI entre os dois, o pico ficou entre 5.497 e 5.770 MB, sem subir com o tempo.
+
+**A causa:** o heap vivo da compilação fica perto de 3,5 GB. O resto é memória que o Node só recolhe quando o teto aperta.
+Com teto de 5632 a sobra é grande e varia de uma rodada para outra.
+
+**O que mudou:** o teto do heap na Vercel e no build do CI passou de 5632 para **4608 MB** (`HEAP_VERCEL_MB`). O código
+gerado é o mesmo.
+
+**Medição** (Pacote BM, regras da Vercel, 4 CPUs, build limpo, pico no log do build):
+
+| Teto do heap | Pico | Terminou |
+|---|---|---|
+| 5632 | 5.671 MB | sim |
+| 5120 | 5.490 MB | sim |
+| **4608** | **5.268 MB** | sim |
+| 4608, com `VERCEL=1` | 5.285 MB | sim |
+| 4096 | 5.055 MB | sim |
+| 3584 | 4.898 MB | sim |
+| **4608, na master com o BN** (`7500e536f`) | **5.346 MB** | sim |
+
+- **Folga:** o build termina com 3584. O teto de 4608 deixa 1 GB para crescer antes de "heap out of memory".
+- **Tempo:** igual. Dois builds seguidos do mesmo código: 706 s com 5632 e 699 s com 4608.
+- **Juntar mais módulos no arquivo comum não ajuda:** com o mínimo em 40 telas e 40 rotas, o pico deu 5.843 MB.
+
+**O aviso de crescimento** (`scripts/memoria-do-build.mjs`), no log e no resumo do job do CI. Não reprova:
+- **Pico acima de 5888 MB** (era 7168). A reprovação continua em 7680 MB.
+- **Código compilado acima de 313 MB:** 5% a mais que os 298 MB de hoje. É igual em toda rodada, e o pico não é: perto do
+  teto, o Node segura o pico e a compilação cresce sem aparecer nele.
+
+**Quando o aviso aparecer:** procurar o que cresceu. Se for crescimento normal do produto, medir de novo e atualizar
+`CODIGO_MEDIDO_MB`.
 
 ## Plano B
 
