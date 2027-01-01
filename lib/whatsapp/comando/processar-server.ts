@@ -50,7 +50,7 @@ const fechar = ({ id, empresaId }: Pedido, data: Parameters<typeof prisma.whatsa
 
 async function enviar(c: Linha, texto: string, botoes?: { id: string; titulo: string }[]): Promise<string> {
   const cred = credenciaisDa(c.conta);
-  if (!cred) throw new Error("O token do WhatsApp não pôde ser lido.");
+  if (!cred) throw new Error("O número conectado não pôde ser lido. Conectar de novo em Configurações › WhatsApp.");
   return botoes ? enviarBotoes(cred, c.telefone, texto, botoes, c.wamid) : enviarTexto(cred, c.telefone, texto, c.wamid);
 }
 
