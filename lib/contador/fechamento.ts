@@ -28,6 +28,8 @@ export interface ContagensFechamento {
   faturasSemNota: number;
   /** Mensalidades do mês recebidas antes do faturamento, de contrato com NFS-e automática: a rotina não emite a nota */
   mensalidadesSemNota: number;
+  /** Mensalidades do mês previstas e ainda sem fatura, de contrato que se fatura à mão */
+  mensalidadesAFaturar: number;
   /** O pacote do mês foi enviado e, depois, o mês foi reaberto: o contador tem os arquivos de antes */
   enviadoAntesDeReabrir: boolean;
   /** Faturas do mês com a nota emitida fora do Frivo (só o número registrado): o arquivo dela não vai no pacote */
@@ -59,6 +61,7 @@ export function avisosDoFechamento(c: ContagensFechamento, mes: string): AvisoFe
   if (c.enviadoAntesDeReabrir) a.push({ id: "enviadoAntesDeReabrir", texto: "O mês foi reaberto depois do último envio ao contador: envie o pacote de novo.", href: `/financeiro/fechamento?mes=${mes}` });
   if (c.faturasSemNota) a.push({ id: "faturasSemNota", texto: `${plural(c.faturasSemNota, "Uma fatura", "faturas")} do mês sem NFS-e: a receita entra na DRE sem nota no pacote.`, href: URL_RECEITAS_SEM_NFSE });
   if (c.mensalidadesSemNota) a.push({ id: "mensalidadesSemNota", texto: `${plural(c.mensalidadesSemNota, "Uma mensalidade recebida", "mensalidades recebidas")} antes do faturamento, sem NFS-e: a nota automática do contrato não saiu.`, href: `/financeiro/faturamento-contratos?mes=${mes}` });
+  if (c.mensalidadesAFaturar) a.push({ id: "mensalidadesAFaturar", texto: `${plural(c.mensalidadesAFaturar, "Uma mensalidade de contrato", "mensalidades de contrato")} do mês sem fatura.`, href: `/financeiro/faturar?competencia=${mes}` });
   if (c.nfseComProblema) a.push({ id: "nfseComProblema", texto: `${plural(c.nfseComProblema, "Uma NFS-e", "NFS-e")} do mês sem autorização (rejeitada, interrompida ou na prefeitura): não ${c.nfseComProblema === 1 ? "entra" : "entram"} no pacote.`, href: "/financeiro/notas-fiscais" });
   if (c.nfeComProblema) a.push({ id: "nfeComProblema", texto: `${plural(c.nfeComProblema, "Uma NF-e", "NF-e")} do mês sem autorização (rejeitada, denegada ou na SEFAZ): não ${c.nfeComProblema === 1 ? "entra" : "entram"} no pacote.`, href: LINK_NFE });
   if (c.emHomologacao) a.push({ id: "emHomologacao", texto: `${plural(c.emHomologacao, "Uma nota emitida", "notas emitidas")} em homologação, sem valor fiscal: não ${c.emHomologacao === 1 ? "entra" : "entram"} no pacote.`, href: "/financeiro/notas-fiscais" });
