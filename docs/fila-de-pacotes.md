@@ -32,9 +32,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
 | BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | `9426f3563` | #2598, já na master |
 | BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | `5f8df706c` | #2637, CI em andamento |
-| BN | 13 até agora, de #2625 a #2636 e #2638 | `claude/pacote-bn`, sobre o BM | a ponta do ramo | ainda sem PR: a lista não fechou |
+| BN | 14 até agora: #2625 a #2636, #2638 e #2646 | `claude/pacote-bn`, sobre o BM | a ponta do ramo | ainda sem PR: a lista não fechou |
 
-- **O que chegar agora:** a lista do BM está fechada. Ainda vêm para o BN: boleto sem esperar a nota, visita atrasada da equipe inativa, horas da Não concluída e Permissões.
+- **O que chegar agora:** a lista do BM está fechada. Ainda vêm para o BN: visita atrasada da equipe inativa, horas da Não concluída e Permissões.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -475,7 +475,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### BN
 
-- **PRs até agora:** #2625 a #2636 e #2638. O #2628 contém o #2621, que já está no BM. Nenhum traz SQL.
+- **PRs até agora:** #2625 a #2636, #2638 e #2646 (boleto da fatura da OS sem esperar a nota, decisão do Edione; a emissão no banco não muda). O #2628 contém o #2621, que já está no BM. Nenhum traz SQL.
 - **Conflitos, resolvidos como está escrito em cada PR:**
   - cartão da Frivo IA (#2636 com o BM): a caixa de avisar o cliente e a rota do botão;
   - falhas da Frivo IA (#2638 com o BM): a entrada do orçamento e o aviso de atraso.
