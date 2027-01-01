@@ -72,9 +72,9 @@ async function saidasDoOrcamento(empresaId: string, orcamentoId: string, db: Db)
 }
 
 /** Os pedidos de compra em aberto. De cada um conta só o que ainda não chegou: o recebido já está no saldo (ou saiu para a OS) */
-export async function pedidosAbertos(where: Prisma.PedidoCompraInternoWhereInput, db: Db = prisma): Promise<PedidoAbertoResumo[]> {
+export async function pedidosAbertos(where: Prisma.PedidoCompraInternoWhereInput & { empresaId: string }, db: Db = prisma): Promise<PedidoAbertoResumo[]> {
   const pedidos = await db.pedidoCompraInterno.findMany({
-    where,
+    where: { ...where, empresaId: where.empresaId },
     orderBy: { criadoEm: "desc" },
     select: { id: true, numero: true, status: true, itens: { select: { id: true, produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
   });

@@ -454,7 +454,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - compra (#2617 com o #2602 e o #2607): o campo de conversão no lugar do aviso de unidade, que saiu por falta de uso;
   - Início (#2620 com o #2615): os chamados urgentes e os orçamentos sem resposta.
 - **Consertado no pacote:**
-  - a cobrança do material usado no app (#2604) filtra pela empresa, como pede a trava do projeto;
+  - a empresa entrou no filtro das consultas novas, como pede a trava do projeto: material usado no app (#2604), uso do app no estoque (#2606), compras em aberto (#2607) e conversão de unidade (#2617);
   - compra em rolo sem a conversão: o campo do #2617 dizia que entravam 2 m, e o #2602 recusa. O campo e a recusa agora pedem a conversão;
   - duas mensagens de erro ganharam o próximo passo: cartão não encontrado (#2605) e documento não lido (#2623);
   - o teste de permissão das compras (`rotas-comercial`) tinha um banco simulado sem a lista de itens, que o #2617 passou a ler.

@@ -41,6 +41,7 @@ function medidaDaLinha(l: Linha, i: ItemLido): { m: MedidaCompra; quantidade: nu
 async function aplicar<T extends ItemLido>(db: Db, itens: readonly T[], chave: "pedidoItemId" | "recorrenciaItemId"): Promise<(T & ComMedida)[]> {
   const lidos = itens as readonly (T & ComMedida)[];
   if (!lidos.length || !(await temMedidas(db))) return [...lidos];
+  // sem-empresa: os itens já vêm do pedido ou da regra da empresa, lidos por quem chama
   const linhas = await db.compraItemMedida.findMany({ where: { [chave]: { in: [...new Set(lidos.map((i) => i.id))] } }, select: SELECT });
   const por = new Map(linhas.map((l) => [l[chave]!, l]));
   for (const i of lidos) {
@@ -101,7 +102,7 @@ export const medidaNoCreate = (empresaId: string, m: MedidaCompra | null | undef
 /** Edição do item já gravado: a medida nova entra no lugar da anterior; sem ela, a anterior sai */
 export async function gravarMedida(tx: Db, empresaId: string, pedidoItemId: string, m: MedidaCompra | null) {
   if (!(await temMedidas(tx))) return;
-  if (!m) { await tx.compraItemMedida.deleteMany({ where: { pedidoItemId } }); return; }
+  if (!m) { await tx.compraItemMedida.deleteMany({ where: { pedidoItemId, empresaId } }); return; }
   const c = colunasDaMedida(empresaId, m);
   await tx.compraItemMedida.upsert({ where: { pedidoItemId }, create: { pedidoItemId, ...c }, update: c });
 }
@@ -109,25 +110,25 @@ export async function gravarMedida(tx: Db, empresaId: string, pedidoItemId: stri
 /** Muda a quantidade (na unidade do produto) de um item gravado, sem perder a conversão: 30 m + 6 m = 36 m, 2,4 rolos */
 export async function mudarQuantidade(tx: Db, empresaId: string, pedidoItemId: string, quantidade: number) {
   const q = arred3(quantidade);
-  const item = await tx.pedidoCompraItem.findUniqueOrThrow({ where: { id: pedidoItemId }, select: { id: true, quantidade: true, unidade: true, valorEstimado: true } });
+  const item = await tx.pedidoCompraItem.findUniqueOrThrow({ where: { id: pedidoItemId, pedido: { empresaId } }, select: { id: true, quantidade: true, unidade: true, valorEstimado: true } });
   const [i] = await aplicarMedidas(tx, [item]);
   const valor = i.valorEstimado == null ? null : round2(Number(i.valorEstimado));
   const m: MedidaCompra = i.medida ? { ...i.medida, quantidade: arred3(q / i.medida.fator) } : { quantidade: q, unidade: i.unidade, fator: 1, valor };
   const fica = precisaDeMedida(m, i.unidade) && (await temMedidas(tx));
   const doItem = fica ? valorNoEstoque(m, q) : valor;
-  await tx.pedidoCompraItem.update({ where: { id: pedidoItemId }, data: { quantidade: q, ...(doItem != null && { valorEstimado: round2(doItem) }) } });
+  await tx.pedidoCompraItem.update({ where: { id: pedidoItemId, pedido: { empresaId } }, data: { quantidade: q, ...(doItem != null && { valorEstimado: round2(doItem) }) } });
   if (!(await temMedidas(tx))) return;
-  if (!fica) { await tx.compraItemMedida.deleteMany({ where: { pedidoItemId } }); return; }
+  if (!fica) { await tx.compraItemMedida.deleteMany({ where: { pedidoItemId, empresaId } }); return; }
   const c = colunasDaMedida(empresaId, m, q);
   await tx.compraItemMedida.upsert({ where: { pedidoItemId }, create: { pedidoItemId, ...c }, update: c });
 }
 
 /** O preço combinado por unidade da compra (a cotação do fornecedor) */
 export async function mudarValorDaCompra(tx: Db, empresaId: string, pedidoItemId: string, valor: number) {
-  const item = await tx.pedidoCompraItem.findUniqueOrThrow({ where: { id: pedidoItemId }, select: { id: true, quantidade: true, unidade: true, valorEstimado: true } });
+  const item = await tx.pedidoCompraItem.findUniqueOrThrow({ where: { id: pedidoItemId, pedido: { empresaId } }, select: { id: true, quantidade: true, unidade: true, valorEstimado: true } });
   const [i] = await aplicarMedidas(tx, [item]);
   const m = i.medida ? { ...i.medida, valor: round2(valor) } : null;
   const q = Number(i.quantidade);
-  await tx.pedidoCompraItem.update({ where: { id: pedidoItemId }, data: { valorEstimado: m ? round2(valorNoEstoque(m, q)!) : valor } });
+  await tx.pedidoCompraItem.update({ where: { id: pedidoItemId, pedido: { empresaId } }, data: { valorEstimado: m ? round2(valorNoEstoque(m, q)!) : valor } });
   if (await temMedidas(tx)) await tx.compraItemMedida.updateMany({ where: { pedidoItemId, empresaId }, data: { valorCompra: round2(valor) } });
 }

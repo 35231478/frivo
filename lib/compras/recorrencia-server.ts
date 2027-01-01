@@ -73,8 +73,8 @@ export async function recorrenciaGravada(empresaId: string, id: string) {
   return { ...t, fornecedorId: fornecedor?.id ?? null };
 }
 
-async function regraSalva(tx: Prisma.TransactionClient, id: string) {
-  const r = await tx.pedidoCompraRecorrencia.findUniqueOrThrow({ where: { id }, select: SELECT_REGRA });
+async function regraSalva(tx: Prisma.TransactionClient, empresaId: string, id: string) {
+  const r = await tx.pedidoCompraRecorrencia.findUniqueOrThrow({ where: { id, empresaId }, select: SELECT_REGRA });
   await aplicarMedidasDaRegra(tx, r.itens);
   return paraTela(r);
 }
@@ -109,10 +109,10 @@ export async function salvarRecorrencia(
       const diaBase = diaBaseDaRegra(d.proximaEm, dia(atual.proximaEm) === d.proximaEm ? atual.diaBase : null);
       await tx.pedidoCompraRecorrenciaItem.deleteMany({ where: { recorrenciaId: id } });
       await tx.pedidoCompraRecorrencia.update({ where: { id }, data: { ...dados, diaBase, itens: { create: itens } } });
-      return regraSalva(tx, id);
+      return regraSalva(tx, empresaId, id);
     }
     const nova = await tx.pedidoCompraRecorrencia.create({ data: { empresaId, solicitanteId: usuarioId, criadoPorId: usuarioId, ...dados, diaBase: diaBaseDaRegra(d.proximaEm, null), itens: { create: itens } }, select: { id: true } });
-    return regraSalva(tx, nova.id);
+    return regraSalva(tx, empresaId, nova.id);
   });
 }
 

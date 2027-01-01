@@ -25,8 +25,8 @@ const SELECT = { id: true, produtoId: true, descricao: true, unidade: true, quan
  * O uso do app que já baixou este produto na OS e nenhuma outra peça da OS cobre: o lançado sem peça ligada e o que passou
  * da quantidade das peças já consumidas (o técnico lança 6 m de uma vez; a OS tem 3 m em dois serviços).
  */
-async function usoDoAppSemPeca(tx: Prisma.TransactionClient, osId: string, m: { id: string; produtoId: string | null }): Promise<number> {
-  const daPeca = { ordemServicoId: osId, produtoId: m.produtoId };
+async function usoDoAppSemPeca(tx: Prisma.TransactionClient, empresaId: string, osId: string, m: { id: string; produtoId: string | null }): Promise<number> {
+  const daPeca = { ordemServicoId: osId, ordemServico: { empresaId }, produtoId: m.produtoId };
   const usos = await tx.atividadeMaterial.findMany({ where: { ...daPeca, removidoEm: null, doCliente: false }, select: { quantidade: true, baixado: true, osMaterialId: true } });
   const saiu = usos.reduce((s, u) => s + Number(u.osMaterialId ? u.quantidade : u.baixado), 0);
   if (!(saiu > 0)) return 0;
@@ -61,7 +61,7 @@ export async function consumirMateriais(empresaId: string, osId: string, usuario
       const informado = planoConsumo(paraSeparavel(m), alvoDe.get(m.id)!);
       if (!informado.ok) throw new ErroSeparacao(`${m.descricao}: ${informado.erro}`);
       // O que o técnico já lançou no app saiu do estoque e está no custo: aqui só baixa o que passar disso
-      const peloApp = Math.min(informado.quantidadeConsumida, await usoDoAppSemPeca(tx, osId, m));
+      const peloApp = Math.min(informado.quantidadeConsumida, await usoDoAppSemPeca(tx, empresaId, osId, m));
       const plano = peloApp > 0 ? consumoAlemDoApp(informado, arred(Number(m.quantidadeSeparada)), peloApp) : informado;
       if (peloApp > 0) avisos.push(`${m.descricao}: ${formatarQtd(peloApp)} ${m.unidade} já ${peloApp === 1 ? "lançado" : "lançados"} pelo app, sem nova baixa.`);
       if (plano.estorno > 0) {
