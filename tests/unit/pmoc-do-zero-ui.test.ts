@@ -101,6 +101,30 @@ describe("PublicarEAssinar", () => {
     expect(h.refresh).toHaveBeenCalled();
   });
 
+  it("plano renovado: a ART do contrato sem término pede confirmação; a que acaba antes só avisa", async () => {
+    const f = vi.fn(async (_url: string, _o?: any) => ({ ok: true, json: async () => ({ osGeradas: 1 }) }));
+    vi.stubGlobal("fetch", f);
+    const renovado = (termino: string | null, alcanca = false): LocalDoContrato => ({ unidadeId: "a", nome: "a", plano: { id: "a", nome: "P", status: "RASCUNHO", falta: alcanca ? [] : ["número da ART"], artDoContrato: { id: "art9", numero: "GO-9", termino, alcanca } } });
+    await tela([renovado("2028-12-31")]);
+    expect([el("[data-confirmar-art]"), el("[data-art-nao-alcanca]")!.textContent]).toEqual([null, "A ART GO-9 do contrato termina em 31/12/2028, antes desta vigência."]);
+    await tela([renovado(null)]);
+    await clicar("[data-publicar-todos]");
+    expect([el("[data-erro-publicar]")!.textContent, f.mock.calls.length]).toEqual(["Informe a ART para publicar.", 0]);
+    expect(el("[data-confirmar-art]")!.textContent).toBe("Usar a ART do contrato: GO-9, sem término");
+    await clicar("[data-confirmar-art]");
+    expect(el("[data-confirmar-art]")).toBeNull();
+    await clicar("[data-publicar-todos]");
+    expect(h.confirmar).toHaveBeenLastCalledWith(expect.objectContaining({ mensagem: "Publicar o plano com a ART GO-9? As OS do cronograma são geradas na agenda." }));
+    expect(JSON.parse(f.mock.calls[0][1].body)).toMatchObject({ artId: "art9" });
+  });
+
+  it("a linha do plano para de pedir a ART depois de escolhida, antes de publicar", async () => {
+    await act(async () => raiz.render(createElement(PlanosDaProposta, { contratoId: "k", clienteId: "c1", locais: [rascunho("a", ["número da ART", "pelo menos 1 equipamento coberto"])], podeCriar: true, podeEditar: true })));
+    expect(el("[data-situacao-do-plano]")!.textContent).toContain("Falta: número da ART, pelo menos 1 equipamento coberto");
+    await clicar("[data-escolher-art]");
+    expect(el("[data-situacao-do-plano]")!.textContent).toContain("Falta: pelo menos 1 equipamento coberto");
+  });
+
   it("sem responsável técnico cadastrado, o campo oferece cadastrar; quem executa vai uma vez para todos", async () => {
     const f = vi.fn(async (url: string, _o?: any) => ({ ok: true, json: async () => (url.startsWith("/api/tecnicos") ? [{ id: "t1", nome: "Tomás" }] : url.startsWith("/api/arts") || url.startsWith("/api/equipes") ? [] : { osGeradas: 4 }) }));
     vi.stubGlobal("fetch", f);
