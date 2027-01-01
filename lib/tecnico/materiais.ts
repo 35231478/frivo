@@ -158,6 +158,13 @@ export function planoAjusteConsumo(separada: number, antes: number, depois: numb
   return { reserva: arred(daReserva(depois) - daReserva(antes)), saida: arred(Math.max(0, depois) - Math.max(0, antes)) };
 }
 
+/**
+ * Quanto deste uso sai do estoque por ele mesmo. Fica de fora o que já estava gravado sem baixa (`semBaixa`) e o que o
+ * escritório já informou desta peça (`doEscritorio`): os dois falam do mesmo material, então vale o maior.
+ */
+export const baixaDoUso = (p: { quantidade: number; semBaixa: number; doEscritorio: number }) =>
+  arred(Math.max(0, p.quantidade - Math.max(0, p.semBaixa, p.doEscritorio)));
+
 /** Baixa direta (fora da reserva): a diferença entre o que a linha deve ter baixado e o que já baixou. */
 export const deltaBaixaDireta = (baixado: number, alvo: number) => arred(Math.max(0, alvo) - Math.max(0, baixado));
 
@@ -171,14 +178,16 @@ export interface SeparacaoCandidata {
  * Qual separação da OS o uso deste produto consome: a do mesmo produto que está SEPARADA (o escritório ainda não
  * informou consumo) ou cujo consumo veio do próprio campo. Consumo informado pelo escritório ou sobra já devolvida
  * não entram (aí o uso baixa direto). Mais de uma: a primeira na ordem da OS.
+ * Sem nenhuma dessas, a peça prevista que ninguém separou: o uso já é o consumo dela, e o escritório não a baixa de novo.
  */
 export function escolherSeparacao(lista: SeparacaoCandidata[], produtoId: string | null): string | null {
   if (!produtoId) return null;
-  const ok = lista
-    .filter((m) => m.produtoId === produtoId && m.quantidadeSeparada > 0)
-    .filter((m) => (m.estadoSeparacao === "SEPARADO" && m.quantidadeConsumida <= 0) || (m.estadoSeparacao === "CONSUMIDO" && m.doCampo))
-    .sort((a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id));
-  return ok[0]?.id ?? null;
+  const doProduto = lista.filter((m) => m.produtoId === produtoId).sort((a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id));
+  const daSeparacao = (m: SeparacaoCandidata) => m.quantidadeSeparada > 0
+    && ((m.estadoSeparacao === "SEPARADO" && m.quantidadeConsumida <= 0) || (m.estadoSeparacao === "CONSUMIDO" && m.doCampo));
+  const semSeparar = (m: SeparacaoCandidata) => m.quantidadeSeparada <= 0
+    && ((!m.estadoSeparacao && m.quantidadeConsumida <= 0) || (m.estadoSeparacao === "CONSUMIDO" && m.doCampo));
+  return (doProduto.find(daSeparacao) ?? doProduto.find(semSeparar))?.id ?? null;
 }
 
 /**

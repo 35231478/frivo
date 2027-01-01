@@ -205,7 +205,7 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
     }),
     prisma.atividadeMaterial.findMany({
       where: { empresaId, ordemServicoId: { in: osIds }, removidoEm: null }, orderBy: { criadoEm: "asc" },
-      select: { id: true, ordemServicoId: true, produtoId: true, descricao: true, unidade: true, quantidade: true, criadoPorId: true, corrigidoEm: true },
+      select: { id: true, ordemServicoId: true, produtoId: true, descricao: true, unidade: true, quantidade: true, baixado: true, osMaterialId: true, doCliente: true, criadoPorId: true, corrigidoEm: true },
     }),
     previstoDasOs(empresaId, osIds, { soAtendidos: true }),
     // O consumo informado pelo escritório (sem uso do campo ligado): o mesmo produto lançado em campo pode ter saído duas vezes
@@ -234,6 +234,8 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
 
   for (const o of ordens) {
     const lancadas = porOs.get(o.id) ?? [];
+    const semBaixa = new Map<string, number>();
+    for (const m of lancadas) if (m.produtoId && !m.osMaterialId && !m.doCliente) semBaixa.set(m.produtoId, arred((semBaixa.get(m.produtoId) ?? 0) + Number(m.quantidade) - Number(m.baixado)));
     const modos = o.atividades.map((a) => modoMateriais(a.tipoOs));
     const tipoUsa = modos.some(mostraPassoMateriais);
     const previstosOs = previstos.get(o.id)?.itens ?? [];
@@ -247,7 +249,7 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
       tecnicos: [...new Set(o.atividades.map((a) => a.tecnico?.nome).filter((x): x is string => !!x))],
       lancados, previstos: previstosOs,
       destaques: destaquesDaOs({
-        tipoUsa, previstos: previstosOs, saldos, toleranciaPct, doEscritorio: doEscritorio.get(o.id),
+        tipoUsa, previstos: previstosOs, saldos, toleranciaPct, doEscritorio: doEscritorio.get(o.id), semBaixa,
         lancados: lancados.map((l) => ({ produtoId: l.produtoId, nome: l.descricao, unidade: l.unidade, quantidade: l.quantidade })),
       }),
       conferidoEm: o.materiaisConferidosEm?.toISOString() ?? null,
