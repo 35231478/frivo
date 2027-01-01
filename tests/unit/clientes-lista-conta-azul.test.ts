@@ -145,6 +145,14 @@ describe("o alto da lista", () => {
     expect(document.querySelector("[data-mapa-clientes]")).toBeNull();
     expect(botao("Imprimir")).toBeTruthy();
   });
+  it("as abas, a pesquisa e Mais filtros ficam dentro do painel, antes da faixa; o título do celular é curto", async () => {
+    await abrir();
+    const filtros = caixa.querySelector("[data-painel-lista]")!.firstElementChild!;
+    for (const s of ["[data-abas-perfil]", "[data-busca-caixa]", "[data-mais-filtros]"]) expect(filtros.querySelector(s), s).toBeTruthy();
+    expect(filtros.nextElementSibling!.matches("[data-faixa-quantidade]")).toBe(true);
+    expect([...caixa.querySelectorAll("[data-aba-perfil]")].map((a) => txt(a).replace(/\d+$/, "").trim())).toEqual(["Todos", "Clientes", "Fornecedores"]);
+    expect([...caixa.querySelectorAll("h1 > span")].map((s) => [txt(s), s.className])).toEqual([["Clientes e fornecedores", "max-sm:hidden"], ["Clientes", "sm:hidden"]]);
+  });
   it("cada filtro do cadastro ligado vira etiqueta com o nome", async () => {
     await abrir("cidade=Campinas&pessoa=FISICA&cadastroDe=2027-01-05&ie=110");
     const t = txt(caixa.querySelector("[data-filtros-aplicados]"));
