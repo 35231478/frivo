@@ -138,9 +138,9 @@ describe("Tipo de venda", () => {
     expect(Number(corpo?.valorMensal)).toBeGreaterThan(0);
   });
 
-  it("dentro da OS (gaveta) não há escolha de tipo nem envio: sempre venda avulsa", async () => {
+  it("dentro da OS (gaveta): Orçamento ou Venda recorrente, sem Venda avulsa nem envio", async () => {
     await montar({ embutido: { osId: "os1", onSalvo: vi.fn(), onCancelar: vi.fn() }, emailAtivo: true });
-    expect($("[data-tipo-venda]")).toBeNull();
+    expect($$("[data-tipo-venda-opcao]").map((i) => i.getAttribute("data-tipo-venda-opcao"))).toEqual(["ORCAMENTO", "RECORRENTE"]);
     expect($("[data-enviar-ao-salvar]")).toBeNull();
     expect($("[data-parcelas-orcamento]")).not.toBeNull();
   });
