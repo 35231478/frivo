@@ -9,12 +9,16 @@ import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
 import { ROTULO_MODELO, modeloDoDocumento } from "@/lib/orcamentos/documento-opcoes";
 import { NORMAS } from "@/lib/orcamentos/proposta";
-import { lerPlano } from "@/lib/orcamentos/venda";
+import { lerPlano, planoNoTotal } from "@/lib/orcamentos/venda";
+import { entradaDoPlano } from "@/lib/orcamentos/entrada";
+import { rotuloDaNegociacao, valeOValorMensal } from "@/lib/orcamentos/valor-da-negociacao";
 import { TIPO_CAMPOS, detalheDasMudancas, mudancasDoOrcamento, type ItemDoRetrato, type RetratoDoOrcamento } from "@/lib/orcamentos/historico-campos";
 import { rotuloDoGrupo } from "@/lib/orcamentos/grupos";
 import { totalDaConta } from "@/lib/arredondar";
 
 type Tx = Prisma.TransactionClient;
+/** A chave do campo no retrato; na tela ele leva o nome do documento ("Valor da cobrança, a cada 3 meses") */
+const VALOR_DA_COBRANCA = "Valor da cobrança";
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
 const qtd = (v: unknown) => n(v).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -54,7 +58,10 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
   const equipamentos = o.equipamentosCobertos.length
     ? (await tx.equipamento.findMany({ where: { empresaId: o.empresaId, id: { in: o.equipamentosCobertos } }, orderBy: { nome: "asc" }, select: { nome: true } })).map((e) => e.nome) : [];
   const contrato = o.tipo === "PROPOSTA_CONTRATO";
+  // A entrada refeita no total de agora, como o link e o PDF a mostram: o plano gravado pode ser o do total anterior
+  const gravado = lerPlano(o.parcelasPlano), plano = gravado && entradaDoPlano(gravado) ? planoNoTotal(gravado, n(o.totalGeral)) : gravado;
   return {
+    ...(valeOValorMensal(o) && { nomes: { [VALOR_DA_COBRANCA]: rotuloDaNegociacao(o) } }),
     campos: [
       ["Número", o.codigo],
       ["Nome", o.nome],
@@ -70,8 +77,8 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ["Observações internas", o.observacao],
       ["Prazo de execução", o.prazoExecucao],
       ["Forma de pagamento", o.formaPagamento],
-      ["Condição de pagamento", contrato ? o.condicaoPagamento : rotuloCondicaoPagamento(o.tipo, o.parcelas, o.parcelasPlano)],
-      ["Vencimentos", lerPlano(o.parcelasPlano)?.map((p) => `${formatarData(new Date(`${p.vencimento}T00:00:00.000Z`))} ${formatarMoeda(p.valor)}`).join("; ")],
+      ["Condição de pagamento", contrato ? o.condicaoPagamento : rotuloCondicaoPagamento(o.tipo, o.parcelas, plano)],
+      ["Vencimentos", plano?.map((p) => `${formatarData(new Date(`${p.vencimento}T00:00:00.000Z`))} ${formatarMoeda(p.valor)}`).join("; ")],
       ["Observações de pagamento", o.observacaoPagamento],
       ["Observações da nota fiscal", o.observacaoNota],
       ["Natureza de operação", nomeDe(o.natureza)],
@@ -91,7 +98,7 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ["Ordens de serviço", o.ordensServico.map((v) => v.ordemServico.numero).sort().join(", ")],
       ["Modelo", ROTULO_MODELO[modeloDoDocumento(o)]],
       ...(contrato ? ([
-        ["Valor mensal", o.valorMensal == null ? null : formatarMoeda(n(o.valorMensal))],
+        [VALOR_DA_COBRANCA, o.valorMensal == null ? null : formatarMoeda(n(o.valorMensal))],
         ["Repetir venda a cada", o.frequenciaContrato ? rotuloPeriodicidade({ periodicidade: o.frequenciaContrato, intervaloMeses: o.intervaloContrato }) : null],
         ["Data de início", dia(o.dataInicioContrato)],
         ["Data de término", dia(o.dataFimContrato)],
