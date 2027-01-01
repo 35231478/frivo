@@ -5019,6 +5019,7 @@ model AtividadeMaterial {
 
   @@unique([empresaId, clientId])
   @@index([atividadeId])
+  @@index([equipamentoId])
   @@index([ordemServicoId])
   @@index([produtoId])
   @@index([osMaterialId])
@@ -5281,6 +5282,7 @@ model DespesaCampo {
   @@index([empresaId, status, data])
   @@index([tecnicoId])
   @@index([ordemServicoId])
+  @@index([atividadeId])
   @@index([reembolsoContaId])
   @@index([contaBancariaId])
   @@index([veiculoId])
@@ -8595,6 +8597,7 @@ model RelatorioOs {
   pdfGuardado  RelatorioOsPdf?
 
   @@unique([numero, empresaId])
+  @@index([ordemServicoId])
   @@map("relatorios_os")
 }
 

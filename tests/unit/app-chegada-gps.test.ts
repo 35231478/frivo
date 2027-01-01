@@ -135,12 +135,12 @@ describe("a posição do local", () => {
 describe("o cartão diz se a unidade está sem posição (só o sim/não)", () => {
   const base = {
     id: "a1", titulo: "Preventiva", status: "AGENDADA", dataAgendada: null, semHorario: false, duracaoMin: null, observacao: null, planoVisitasId: null, prazo: null, iniciadaEm: null,
-    tipoOs: null, _count: { equipamentos: 0, servicosAdicionais: 0 }, equipamentos: [], pausas: [],
+    tipoOs: null, servicosAdicionais: [], equipamentos: [], pausas: [],
   };
   const os = (unidadeId: string | null, unidade: Record<string, unknown> | null) => ({
     id: "os1", numero: "OS-1", status: "ABERTA", prioridade: "NORMAL", descricao: "", origem: "MANUAL", observacoes: null, prazoExecucao: null,
     clienteId: "c1", unidadeId, criadoPor: null, projetoVinculo: null,
-    cliente: { nome: "Hospital", nomeFantasia: null, telefone: null, endereco: "Rua A", numero: "1", bairro: null, cidade: "São Paulo", estado: "SP", cep: null },
+    cliente: { nome: "Hospital", nomeFantasia: null, telefone: null, endereco: "Rua A", numero: "1", bairro: null, cidade: "São Paulo", estado: "SP", cep: null, unidades: [] },
     unidade,
   });
   const u = (lat: number | null, lng: number | null) => ({ nome: "Loja Centro", logradouro: "Rua B", numero: "2", complemento: null, bairro: null, cidade: "São Paulo", estado: "SP", cep: null, latitude: lat, longitude: lng, telefone: null });
