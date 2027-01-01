@@ -31,9 +31,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BJ | 24, de #2517 a #2529 e de #2531 a #2541 | `claude/pacote-bj`, sobre a master | `395baa72e` | #2546, já na master |
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
 | BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | `9426f3563` | #2598, já na master |
-| BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | a ponta do ramo | PR próprio |
+| BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | `5f8df706c` | #2637, CI em andamento |
+| BN | 13 até agora, de #2625 a #2636 e #2638 | `claude/pacote-bn`, sobre o BM | a ponta do ramo | ainda sem PR: a lista não fechou |
 
-- **O que chegar agora:** a lista do BM está fechada. O que chegar depois do #2624 vai para o BN.
+- **O que chegar agora:** a lista do BM está fechada. Ainda vêm para o BN: boleto sem esperar a nota, visita atrasada da equipe inativa, horas da Não concluída e Permissões.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -469,8 +470,23 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - compra em rolo com a nota depois: o metro e a conta não dobram, e a nota cancelada mostra o que desfazer em metro (#2603, #2609 e #2617);
   - a mesma fala no app e no Serviço já feito: medição, palavra parecida e material (#2593, #2618 e #2624).
 - **Para conferir:**
-  - a fala "gastei 45 reais" entra como material "reais" no Serviço já feito e no app. Já era assim antes do BM;
-  - "pç" e "un" contam como a mesma unidade ao receber (#2602), mas a tela da compra mostra o campo de conversão (#2617).
+  - a fala "gastei 45 reais" entra como material "reais" no Serviço já feito e no app. Já era assim antes do BM. Consertado no BN;
+  - "pç" e "un" contam como a mesma unidade ao receber (#2602), mas a tela da compra mostra o campo de conversão (#2617). Consertado no BN.
+
+### BN
+
+- **PRs até agora:** #2625 a #2636 e #2638. O #2628 contém o #2621, que já está no BM. Nenhum traz SQL.
+- **Conflitos, resolvidos como está escrito em cada PR:**
+  - cartão da Frivo IA (#2636 com o BM): a caixa de avisar o cliente e a rota do botão;
+  - falhas da Frivo IA (#2638 com o BM): a entrada do orçamento e o aviso de atraso.
+- **Consertado no pacote:**
+  - dinheiro e tempo falados ("gastei 45 reais", "gastei 45 no posto", "gastei duas horas") nunca viram material, nem quando a resposta vem da IA. A peça dita na mesma frase continua valendo, sem o preço no nome;
+  - a tela da compra não pede conversão quando a unidade é a mesma com outro nome: pç e un, metro e m. A conversão já cadastrada, como 1 pç = 10 un, continua valendo. "lt" é lata, e não litro.
+- **Cruzamentos com teste:**
+  - comprada em rolo e usada no app em metro: o histórico do equipamento e a garantia dizem a peça uma vez, e o estorno a tira dos dois (#2604, #2606, #2617, #2630 e #2631);
+  - troca com a etiqueta QR e visita marcada: a etiqueta abre o novo, o antigo não anuncia a visita e a OS avisa que ele está inativo (#2633 e #2634);
+  - visita atrasada remarcada ou passada a outro técnico pela conversa: o atraso sai do Início e de Equipe hoje, e o Desfazer o devolve (#2621, #2628 e #2636).
+- **Para decidir à parte:** no Inter, boleto pago a menor quita a conta com desconto. É a regra de sempre, anotada no #2629, e não mudou.
 
 ## Arquivos de SQL
 
@@ -522,7 +538,8 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BM:** com a CI verde, merge. O que chegar depois do #2624 vai para o BN.
-2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
-3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
-4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
+1. **BM:** com a CI verde, merge.
+2. **BN:** juntar os PRs que faltam, repetir tipos e testes ligados e abrir o PR só com a lista fechada e o BM na master.
+3. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
+4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
+5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
