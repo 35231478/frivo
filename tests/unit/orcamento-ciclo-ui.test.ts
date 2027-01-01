@@ -190,6 +190,22 @@ describe("envio rastreável (tela do orçamento)", () => {
     expect($("[data-link-manual]")).toBeNull();
   });
 
+  it("sem o e-mail da empresa: abre o do aparelho e pergunta; só “Marcar como enviado” marca", async () => {
+    const avisos = await import("@/components/ui/avisos");
+    const confirmar = vi.spyOn(avisos, "confirmar").mockResolvedValue(false);
+    await montar({ status: "RASCUNHO", etapa: "RASCUNHO" });
+    respostas[ENVIAR] = { status: 200, corpo: { emailEnviado: false, erroEmail: null, mailtoUrl: "#mailto", para: "compras@hsc.com.br", confirmarEnvio: true } };
+    await clicar($("[data-enviar-email]"));
+    expect(confirmar.mock.calls[0][0]).toMatchObject({ titulo: "Proposta enviada?", confirmarTexto: "Marcar como enviado", cancelarTexto: "Ainda não" });
+    expect(chamadas.map((c) => c.corpo)).toEqual([{ canal: "EMAIL" }]);
+    expect($("[data-feedback-envio]")?.textContent).toBe("Orçamento ainda não enviado.");
+    confirmar.mockResolvedValue(true);
+    await clicar($("[data-enviar-email]"));
+    expect(chamadas.at(-1)!.corpo).toEqual({ canal: "EMAIL", confirmado: true });
+    expect($("[data-feedback-envio]")?.textContent).toBe("Orçamento marcado como enviado.");
+    confirmar.mockRestore();
+  });
+
   it("retornos sem envio: sem WhatsApp cadastrado, sem e-mail, erro do servidor, erro do Resend", async () => {
     // QA-18: enviado só pelo link (nunca por e-mail) o botão diz "Enviar por e-mail"; depois de um e-mail, "Reenviar"
     await montar({ etapa: "VISUALIZADO" });
