@@ -50,9 +50,9 @@ export function acharItens(dito: Pick<ItemDito, "descricao" | "produto">, cadast
   const achado = outro.escolhido || !direto.parecidos.length || (outro.inteiro && !direto.inteiro) ? outro : direto;
   if (achado.parecidos.length || !/\d/.test(descricao)) return achado;
   // A capacidade não está no cadastro ("split de 30 mil"): mostra os do mesmo serviço, e a escolha é da pessoa
-  return { escolhido: null, parecidos: procurar(descricao.replace(/\d+( btu)?/g, " "), dito.produto, nomes).parecidos };
+  return { ...procurar(descricao.replace(/\d+( btu)?/g, " "), dito.produto, nomes), escolhido: null };
 }
-type Achado = { escolhido: DoCadastro | null; parecidos: DoCadastro[] };
+type Achado = { escolhido: DoCadastro | null; parecidos: DoCadastro[]; mais?: true };
 function procurar(descricao: string, produto: boolean | undefined, cadastro: readonly { c: DoCadastro; nome: string }[]): Achado & { inteiro: boolean } {
   const ditas = palavras(descricao);
   const doServico = new Set(produto ? [] : doMesmoServico(descricao, cadastro.filter((x) => x.c.tipo === "SERVICO"), (x) => x.nome));
@@ -62,10 +62,10 @@ function procurar(descricao: string, produto: boolean | undefined, cadastro: rea
     // Tudo o que foi dito está no nome: é parecido mesmo que o nome tenha mais ("instalação de split" e as capacidades)
     const inteiro = peso === 1 && ditas.length > 0 && ditas.every((p) => doNome.includes(p));
     return { c, inteiro, exato: inteiro && ditas.length > 1 && !doNome.some((p) => /\d/.test(p) && !ditas.includes(p)), nota: notaDoCadastro({ descricao }, { ...c, nome }) * peso };
-  }).filter((x) => x.inteiro || x.nota >= NOTA_CANDIDATO).sort((a, b) => Number(b.inteiro) - Number(a.inteiro) || b.nota - a.nota || a.c.nome.localeCompare(b.c.nome, "pt-BR"));
+  }).filter((x) => x.inteiro || x.nota >= NOTA_CANDIDATO).sort((a, b) => Number(b.inteiro) - Number(a.inteiro) || b.nota - a.nota || a.c.nome.localeCompare(b.c.nome, "pt-BR", { numeric: true }));
   const [p, s] = notas;
   const certo = p && (p.nota >= NOTA_ESCOLHIDO ? !s || p.nota - s.nota >= FOLGA : p.exato && !s?.inteiro);
-  return { escolhido: certo ? p.c : null, parecidos: notas.slice(0, MAX_OPCOES_ITEM).map((x) => x.c), inteiro: !!p?.inteiro };
+  return { escolhido: certo ? p.c : null, parecidos: notas.slice(0, MAX_OPCOES_ITEM).map((x) => x.c), ...(notas.length > MAX_OPCOES_ITEM && { mais: true as const }), inteiro: !!p?.inteiro };
 }
 
 /**
@@ -78,7 +78,7 @@ async function comNomeAprendido(ctx: ContextoIA, dito: ItemDito, a: Achado, cada
   const produto = regra && cadastro.find((c) => c.tipo === "PRODUTO" && c.id === regra.valor);
   if (!regra || !produto) return a;
   anotarNome(ctx.memoria, "produto", regra, produto.nome);
-  return { escolhido: produto, parecidos: [produto, ...a.parecidos.filter((c) => c.id !== produto.id)].slice(0, MAX_OPCOES_ITEM) };
+  return { ...a, escolhido: produto, parecidos: [produto, ...a.parecidos.filter((c) => c.id !== produto.id)].slice(0, MAX_OPCOES_ITEM) };
 }
 /** O que o cartão sugeriu para cada nome de produto dito, para aprender com o que a pessoa confirmar. Devolve o nome de cada item */
 function anotarProdutos(ctx: ContextoIA, achados: readonly (Achado & { dito: ItemDito })[]): Record<string, string> {
@@ -133,7 +133,7 @@ export async function prepararOrcar(i: EntradaOrcar, sessao: ContextoIA): Promis
     };
   };
   const avisos: string[] = [];
-  const itens = await Promise.all(achados.map(async ({ dito, escolhido, parecidos }, k): Promise<ItemOrcar> => {
+  const itens = await Promise.all(achados.map(async ({ dito, escolhido, parecidos, mais }, k): Promise<ItemOrcar> => {
     const o = escolhido && comoOpcao(escolhido);
     const travado = o?.tabela != null && !podeAlterarTabela;
     if (travado && dito.valor != null && dito.valor !== o.tabela) avisos.push(`${o.nome}: vale o preço da tabela do cliente. O perfil não altera esse preço.`);
@@ -147,7 +147,7 @@ export async function prepararOrcar(i: EntradaOrcar, sessao: ContextoIA): Promis
     return {
       chave: `i${k + 1}`, dito: palavras, tipo: o?.tipo ?? (dito.produto ? "PRODUTO" : "SERVICO"), catalogoId: o?.id ?? null, nome: o?.nome ?? palavras, quantidade: dito.quantidade ?? 1,
       preco: daPessoa ? dito.valor! : o?.preco ?? base?.preco ?? null, origem: daPessoa ? "DITO" : o?.origem ?? (base ? "ORCAMENTO" : "SEM"), tabela: o?.tabela ?? null, base, cadastro: o?.cadastro ?? null, faltas: o?.faltas,
-      metros, materiais: materiaisDoCartao(noServico?.[0]), opcoes: parecidos.map(comoOpcao), nota,
+      metros, materiais: materiaisDoCartao(noServico?.[0]), opcoes: parecidos.map(comoOpcao), ...(mais && { maisOpcoes: true }), nota,
     };
   }));
 
