@@ -50,7 +50,8 @@ export function SuaSemana({ className, compacto }: { className?: string; compact
   return (
     <section className={cn("space-y-2 min-w-0 w-full", className)} aria-label="Sua semana" data-sua-semana>
       <div className="flex items-center gap-1.5">
-        <h2 className="text-sm font-semibold text-ink">Sua semana</h2>
+        {/* No Início, do tamanho dos outros títulos da tela */}
+        <h2 className={cn("text-ink", compacto ? "text-sm font-semibold" : "text-base font-medium")}>Sua semana</h2>
         <Dica rotulo="Sobre Sua semana" texto="Os números saem das mesmas consultas das telas que cada lista abre. A ação de cada cartão vem pronta e só grava com o Confirmar. O que aparece aqui segue a permissão do seu perfil e os níveis de autonomia da empresa (Configurações › Frivo IA)." />
       </div>
       {estado.fase === "carregando" ? (

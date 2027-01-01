@@ -126,6 +126,14 @@ describe("Precisa da sua atenção (Painel operacional)", () => {
     expect(caixa.querySelector("[data-cartao-baixo]")).toBeNull();
   });
 
+  it("lapidação: ao lado de outra pendência, o zero não repete em texto que não há nada; a não iniciada cabe numa linha", () => {
+    render(createElement(SecaoAtencao, { d: { ...D, atrasadas: 0, maiorAtraso: 0, solicitacoes: 0, naoIniciadas: 8 }, verSolicitacoes: true }));
+    expect(txt($('[data-cartao="atrasadas"]'))).toBe("0 Atividades atrasadas");
+    expect(txt($('[data-cartao="solicitacoes"]'))).toBe("0 Solicitações aguardando triagem");
+    expect(txt($('[data-cartao="nao-iniciadas"]'))).toBe("8 Não iniciadas no horário Agendadas para hoje");
+    expect(href('[data-numero-painel="atrasadas"]')).toBe("/atividades?atrasadas=1&sort=agendamento&dir=asc");
+  });
+
   it("o urgente do dia só aparece quando existe, e cada número abre a lista da mesma regra", () => {
     const urgente = { naoIniciadas: 3, prazoHoje: 2, paradas: { total: 4, motivos: [{ motivo: "Sem acesso", quantidade: 1 }, { motivo: "Falta de peça/material", quantidade: 3 }] }, esperando: { total: 1, conversaId: "c1" }, orcamentosParados: 2 };
     render(createElement(SecaoAtencao, { d: { ...D, ...urgente }, verSolicitacoes: true }));
