@@ -15,10 +15,11 @@ import { semKits } from "@/lib/produtos/formato";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SugestoesCompra, useSugestoesCompra } from "@/components/compras/sugestoes-compra";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
-import { formatarData, formatarMoeda } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
-import { lerNumeroCampo, MOTIVO_AVULSO_PADRAO, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
+import { lerNumeroCampo, MOTIVO_AVULSO_PADRAO, numeroParaCampo, textoUltimaCompra, valorSugerido, veValoresDoPedido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 interface ItemForm {
   _k: string;
@@ -61,6 +62,10 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
   onCancelar: () => void;
 }) {
   const editando = !!pedido;
+  // Quem não vê os valores (lib/compras/pedido › veValoresDoPedido) pede e edita itens e prazo; o preço fica com Compras
+  const { permissoes, role } = usePermissoes();
+  const comValores = editando ? pedido.veValores !== false
+    : veValoresDoPedido({ id: "", role, permissoes }, { ordemServicoId: ordemServicoId ?? null, orcamentoId: orcamentoId ?? null, projetoId: projetoId ?? null, compradorId: null });
   const ehAvulso = editando ? pedido.origem.tipo === "AVULSO" : !!avulso;
   const { itens: produtos } = useCadastro("produtos");
   const [compradores, setCompradores] = useState<{ id: string; nome: string }[] | null>(null);
@@ -212,22 +217,22 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
                 <label className="text-[11px] text-ink-muted">Produto</label>
                 <SeletorCadastro entidade="produtos" itens={produtos} filtrar={semKits} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
               </div>
-              <div className="col-span-12 md:col-span-3 min-w-0">
+              <div className={cn("col-span-12 min-w-0", comValores ? "md:col-span-3" : "md:col-span-5")}>
                 <label htmlFor={`item-${it._k}-descricao`} className="text-[11px] text-ink-muted">Descrição</label>
                 <Input id={`item-${it._k}-descricao`} value={it.descricao} onChange={(e) => patch(it._k, { descricao: e.target.value })} placeholder="Descrição do material" data-campo="descricao" />
               </div>
-              <div className="col-span-3 md:col-span-1">
+              <div className={cn("md:col-span-1", comValores ? "col-span-3" : "col-span-5")}>
                 <label htmlFor={`item-${it._k}-quantidade`} className="text-[11px] text-ink-muted">Qtd</label>
                 <Input id={`item-${it._k}-quantidade`} inputMode="decimal" className={PLANILHA.numero} value={it.quantidade} onChange={(e) => patch(it._k, { quantidade: e.target.value })} data-campo="quantidade" />
               </div>
-              <div className="col-span-3 md:col-span-1">
+              <div className={cn("md:col-span-1", comValores ? "col-span-3" : "col-span-6")}>
                 <label htmlFor={`item-${it._k}-unidade`} className="text-[11px] text-ink-muted">Un.</label>
                 <Input id={`item-${it._k}-unidade`} value={it.unidade} onChange={(e) => patch(it._k, { unidade: e.target.value })} data-campo="unidade" />
               </div>
-              <div className="col-span-5 md:col-span-2">
+              {comValores && <div className="col-span-5 md:col-span-2">
                 <label htmlFor={`item-${it._k}-estimado`} className="text-[11px] text-ink-muted">Estimado (R$/un.)</label>
                 <Input id={`item-${it._k}-estimado`} inputMode="decimal" className={PLANILHA.numero} value={it.valorEstimado} onChange={(e) => patch(it._k, { valorEstimado: e.target.value, _auto: false })} placeholder="—" data-campo="valorEstimado" />
-              </div>
+              </div>}
               <div className="col-span-1 flex justify-center pb-1.5">
                 <button type="button" aria-label="Excluir item" title="Excluir item" onClick={() => setItens((l) => (l.length > 1 ? l.filter((x) => x._k !== it._k) : [novoItem()]))} className="p-1.5 text-ink-muted hover:text-atrasado">
                   <Trash2 className="w-3.5 h-3.5" />

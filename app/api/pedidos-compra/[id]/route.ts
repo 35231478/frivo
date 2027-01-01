@@ -12,7 +12,7 @@ import { ErroRecebimento, desfazerRecebimentos, modulosDaCompra } from "@/lib/co
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import { movimentoDoPedido, statusDoMovimento } from "@/lib/compras/movimento";
 import { erroNoCampo } from "@/lib/forms/erros-server";
-import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, podeVincularNf, type PedidoComparavel } from "@/lib/compras/pedido";
+import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, podeVincularNf, veValoresDoPedido, type PedidoComparavel } from "@/lib/compras/pedido";
 import { classificarContasDaNota, dadosDaCompraComNota } from "@/lib/compras/compra-com-nota-server";
 import { carregarPedido, compradorValido, entrouPelaNota, impedimentoAlterar, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido, soTrocaOTipo, travaDoMovimento } from "@/lib/compras/pedido-server";
 import { recalcularPedido } from "@/lib/compras/conciliacao-server";
@@ -61,11 +61,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const pedido = await carregarPedido(id, empresaId);
   if (!pedido) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
-  if (!podeEditarPedido(u, await pedidoNoEscopo(u, pedido))) return semPermissao();
+  const acesso = await pedidoNoEscopo(u, pedido);
+  if (!podeEditarPedido(u, acesso)) return semPermissao();
+  const comValores = veValoresDoPedido(u, acesso);
   const semModulo = await exigirModuloNaApi(empresaId, "compras");
   if (semModulo) return semModulo;
   const lido = await req.json().catch(() => null);
   const telaDaCompra = !!(lido as { movimento?: unknown } | null)?.movimento;
+  if (telaDaCompra && !comValores) return semPermissao();
   const impedimento = telaDaCompra ? impedimentoAlterar(pedido) : pedidoEditavel(pedido.status) ? null : "Pedido concluído ou cancelado não pode mais ser editado.";
   if (impedimento) return NextResponse.json({ erro: impedimento }, { status: 409 });
 
@@ -183,7 +186,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const idsAtuais = new Set(pedido.itens.map((i) => i.id));
-  const itens = d.itens.map((it) => ({ ...it, id: it.id && idsAtuais.has(it.id) ? it.id : null }));
+  // Quem edita sem ver os valores não os recebeu: o estimado gravado fica, e o de item novo ou de outro produto nasce vazio
+  const gravados = new Map(pedido.itens.map((i) => [i.id, i]));
+  const estimadoGravado = (it: { id?: string | null; produtoId?: string | null }) => {
+    const i = it.id ? gravados.get(it.id) : undefined;
+    return i && i.valorEstimado != null && (i.produtoId ?? null) === (it.produtoId || null) ? Number(i.valorEstimado) : null;
+  };
+  const itens = d.itens.map((it) => ({ ...it, id: it.id && idsAtuais.has(it.id) ? it.id : null, ...(!comValores && { valorEstimado: estimadoGravado(it) }) }));
   const avulso = !pedido.ordemServicoId && !pedido.orcamentoId && !pedido.projetoId;
   const motivo = avulso ? d.motivo?.trim() || pedido.motivo : pedido.motivo;
   const prazo = diaCivilDeChave(d.prazoNecessario);
