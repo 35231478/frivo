@@ -27,6 +27,12 @@ export function agendaDeHoje(agora: Date, horaPadrao: string): string {
   return deLocalBR(`${dia}T${dois(Math.floor(minutos / 60))}:${dois(minutos % 60)}`)!.toISOString();
 }
 
+/** O dia combinado com o cliente ("AAAA-MM-DD") na hora padrão da empresa; o que já passou (ou é hoje) fica para hoje */
+export function agendaDoDia(dia: string | null | undefined, agora: Date, horaPadrao: string): string {
+  if (!dia || dia <= chaveDiaBR(agora)) return agendaDeHoje(agora, horaPadrao);
+  return deLocalBR(`${dia}T${horaPadraoAgenda(horaPadrao)}`)!.toISOString();
+}
+
 /** "90" → 90; vazio, zero ou o que não é número → null */
 export function lerDuracao(texto: string): number | null {
   const n = Math.round(Number(texto));

@@ -41,7 +41,7 @@ import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoContador } from "@/lib/os/ficha/editar-atividade";
 import { avisoFormularioObrigatorio, type TipoComFormularios } from "@/lib/os/formulario-obrigatorio";
-import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje } from "@/lib/os/nova-os";
+import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje, agendaDoDia } from "@/lib/os/nova-os";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
@@ -95,11 +95,13 @@ export default function NovaOrdemPage() {
   // Como no Field: a 1ª atividade já vem para hoje; a pessoa troca ou tira. O dia que veio no endereço vale mais, e
   // depois que alguém mexe no campo a sugestão não volta
   const [agendaMexida, setAgendaMexida] = useState(false);
+  // Retorno programado: a visita nasce no dia combinado com o cliente, não em hoje
+  const [diaDoRetorno, setDiaDoRetorno] = useState<string | null>(null);
   const mudarAgenda = (v: string) => { setAgendaMexida(true); setAgendarPara(v); };
   useEffect(() => {
     if (agendaMexida || new URLSearchParams(window.location.search).get("agendarPara")) return;
-    setAgendarPara(agendaDeHoje(new Date(), horaPadrao));
-  }, [horaPadrao, agendaMexida]);
+    setAgendarPara(agendaDoDia(diaDoRetorno, new Date(), horaPadrao));
+  }, [horaPadrao, agendaMexida, diaDoRetorno]);
   // Os detalhes da 1ª atividade e as outras atividades da abertura (até 20 no total)
   const { pode } = usePermissoes();
   const podeEditarOs = pode("ordens", "editar");
@@ -171,6 +173,7 @@ export default function NovaOrdemPage() {
         const d = await r.json().catch(() => null);
         if (!r.ok || !d) { erros.definirGeral(d?.erro ?? "Retorno não encontrado. Atualize a página."); return; }
         setRetorno({ id: d.id, rotulo: d.rotulo });
+        setDiaDoRetorno(d.dataPrevista ?? null);
         setClienteId(d.clienteId);
         if (d.tipoOsId) setTipoOsId(d.tipoOsId);
         setForm((f) => ({ ...f, unidadeId: d.unidadeId ?? f.unidadeId, descricao: d.descricao }));
