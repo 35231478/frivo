@@ -158,6 +158,13 @@ export function planoAjusteConsumo(separada: number, antes: number, depois: numb
   return { reserva: arred(daReserva(depois) - daReserva(antes)), saida: arred(Math.max(0, depois) - Math.max(0, antes)) };
 }
 
+/**
+ * Quanto deste uso sai do estoque por ele mesmo. Fica de fora o que já estava gravado sem baixa (`semBaixa`) e o que o
+ * escritório já informou desta peça (`doEscritorio`): os dois falam do mesmo material, então vale o maior.
+ */
+export const baixaDoUso = (p: { quantidade: number; semBaixa: number; doEscritorio: number }) =>
+  arred(Math.max(0, p.quantidade - Math.max(0, p.semBaixa, p.doEscritorio)));
+
 /** Baixa direta (fora da reserva): a diferença entre o que a linha deve ter baixado e o que já baixou. */
 export const deltaBaixaDireta = (baixado: number, alvo: number) => arred(Math.max(0, alvo) - Math.max(0, baixado));
 

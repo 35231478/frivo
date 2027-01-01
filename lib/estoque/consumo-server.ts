@@ -1,9 +1,10 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { movimentar } from "@/lib/estoque/servidor";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
 import { medicaoValida } from "@/lib/os/status";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
-import { planoConsumo, planoDesfazerConsumo } from "@/lib/estoque/separacao";
+import { consumoAlemDoApp, planoConsumo, planoDesfazerConsumo } from "@/lib/estoque/separacao";
 import { ErroSeparacao, paraSeparavel, separacaoDaOs, travarMateriais, type SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
@@ -19,6 +20,19 @@ export const MSG_CONSUMO_DO_CAMPO = "Consumo informado pelo técnico em campo: c
 export interface ResultadoConsumo { separacao: SeparacaoDaOs; avisos: string[]; movimentos: number; /** Status da OS depois (a conclusão automática pode destravar) */ status: string | null }
 
 const SELECT = { id: true, produtoId: true, descricao: true, unidade: true, quantidade: true, quantidadeSeparada: true, quantidadeConsumida: true, estadoSeparacao: true } as const;
+
+/**
+ * O uso do app que já baixou este produto na OS e nenhuma outra peça da OS cobre: o lançado sem peça ligada e o que passou
+ * da quantidade das peças já consumidas (o técnico lança 6 m de uma vez; a OS tem 3 m em dois serviços).
+ */
+async function usoDoAppSemPeca(tx: Prisma.TransactionClient, osId: string, m: { id: string; produtoId: string | null }): Promise<number> {
+  const daPeca = { ordemServicoId: osId, produtoId: m.produtoId };
+  const usos = await tx.atividadeMaterial.findMany({ where: { ...daPeca, removidoEm: null, doCliente: false }, select: { quantidade: true, baixado: true, osMaterialId: true } });
+  const saiu = usos.reduce((s, u) => s + Number(u.osMaterialId ? u.quantidade : u.baixado), 0);
+  if (!(saiu > 0)) return 0;
+  const cobertas = await tx.osMaterial.aggregate({ where: { ...daPeca, id: { not: m.id }, estadoSeparacao: { in: ["CONSUMIDO", "DEVOLVIDO"] } }, _sum: { quantidade: true } });
+  return Math.max(0, arred(saiu - Number(cobertas._sum.quantidade ?? 0)));
+}
 
 /**
  * Para cada material, baixa o consumido: estorno da RESERVA da parte que já estava separada (+) e SAIDA do consumido
@@ -44,8 +58,12 @@ export async function consumirMateriais(empresaId: string, osId: string, usuario
     const numero = os.chamadoNumero ?? os.numero;
     // Ordem fixa (produto, id): sem deadlock entre dois consumos com os mesmos produtos
     for (const m of [...materiais].sort((a, b) => (a.produtoId ?? "").localeCompare(b.produtoId ?? "") || a.id.localeCompare(b.id))) {
-      const plano = planoConsumo(paraSeparavel(m), alvoDe.get(m.id)!);
-      if (!plano.ok) throw new ErroSeparacao(`${m.descricao}: ${plano.erro}`);
+      const informado = planoConsumo(paraSeparavel(m), alvoDe.get(m.id)!);
+      if (!informado.ok) throw new ErroSeparacao(`${m.descricao}: ${informado.erro}`);
+      // O que o técnico já lançou no app saiu do estoque e está no custo: aqui só baixa o que passar disso
+      const peloApp = Math.min(informado.quantidadeConsumida, await usoDoAppSemPeca(tx, osId, m));
+      const plano = peloApp > 0 ? consumoAlemDoApp(informado, arred(Number(m.quantidadeSeparada)), peloApp) : informado;
+      if (peloApp > 0) avisos.push(`${m.descricao}: ${formatarQtd(peloApp)} ${m.unidade} já ${peloApp === 1 ? "lançado" : "lançados"} pelo app, sem nova baixa.`);
       if (plano.estorno > 0) {
         await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "ESTORNO_RESERVA", valor: plano.estorno, usuarioId, refId: osId, observacao: `Consumo — ${rotuloDaOs(numero)} · ${m.descricao} (reserva convertida em saída)` }, tx);
         movimentos++;
@@ -56,7 +74,7 @@ export async function consumirMateriais(empresaId: string, osId: string, usuario
         if (r.aviso) avisos.push(`${m.descricao}: ${r.aviso}`);
       }
       await tx.osMaterial.update({ where: { id: m.id }, data: { quantidadeConsumida: plano.quantidadeConsumida, estadoSeparacao: "CONSUMIDO", consumidoEm: agora, consumidoPorId: usuarioId } });
-      feitos.push(`${m.descricao}: ${formatarQtd(plano.quantidadeConsumida)} ${m.unidade}${plano.pendenteDevolucao > 0 ? ` (sobra ${formatarQtd(plano.pendenteDevolucao)} ${m.unidade} pendente de devolução)` : ""}`);
+      feitos.push(`${m.descricao}: ${formatarQtd(plano.quantidadeConsumida)} ${m.unidade}${plano.pendenteDevolucao > 0 ? ` (sobra ${formatarQtd(plano.pendenteDevolucao)} ${m.unidade} pendente de devolução)` : ""}${peloApp > 0 ? ` (mais ${formatarQtd(peloApp)} ${m.unidade} pelo app)` : ""}`);
     }
     await tx.osHistorico.create({ data: { ordemServicoId: osId, usuarioId, acao: "Consumo de material informado", detalhes: feitos.join("; ").slice(0, 1000) } });
     return { avisos, movimentos };
