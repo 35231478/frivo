@@ -65,6 +65,8 @@ describe("POR-03 e 04: o boleto da conta e o caminho sem boleto", () => {
     // (testada em inter-situacao-boleto.test.ts)
     expect(s).toContain("boleto: boletoParaOCliente(b)");
     expect(s).toContain("<BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo}");
+    // 01/01: as ações vêm depois do valor, na largura toda (ao lado dele, no celular os botões quebravam em duas linhas)
+    expect(s.indexOf("<BoletoAcoes")).toBeGreaterThan(s.indexOf("formatarMoeda(Number(b.valor))"));
   });
 
   async function montar(props: Record<string, unknown>) {
