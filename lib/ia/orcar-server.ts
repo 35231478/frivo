@@ -2,8 +2,9 @@
  * Frivo IA, "Orçamento pela conversa": monta o cartão do orçamento novo. Nada é gravado aqui: quem grava é o Confirmar,
  * pela rota da tela (app/api/ia/acoes/orcar).
  *
- * O preço de cada item, nesta ordem: o dito na conversa, o da tabela do cliente, o de orçamento anterior e o do cadastro. Sem nenhum, fica em
- * branco, com o aviso no item. Item parecido com dois do cadastro não é escolhido: os parecidos vão no cartão.
+ * O preço de cada item, nesta ordem: o dito na conversa, o da tabela do cliente, o de orçamento anterior, o do cadastro e o
+ * sugerido pela formação de preço. Sem nenhum, fica em branco, com o aviso no item. Item parecido com dois do cadastro não
+ * é escolhido: os parecidos vão no cartão.
  */
 import { prisma } from "@/lib/prisma";
 import { clienteDaEscolha } from "@/lib/clientes/escolha";
@@ -20,6 +21,7 @@ import { basePrincipal, basesDosItens, chaveDaBase, type ItemProcurado } from "@
 import { comDescricao, issDoCartao, linhaDoItem, materiaisDoCartao, MAX_OPCOES_ITEM, metrosDoCartao, montarEdicaoOrcar, totaisDoCartao, type FormularioOrcar, type ItemOrcar, type BaseDoPreco, type OpcaoItem, type TipoItemOrcar } from "@/lib/ia/orcar";
 import type { EntradaOrcar } from "@/lib/ia/orcar-entrada";
 import { comoNoCadastro, comSinonimos, semErro } from "@/lib/ia/orcar-fala";
+import { sugeridosDosServicos } from "@/lib/ia/orcar-sugerido-server";
 import { doMesmoServico, noTermoDaTela, semAbreviacao } from "@/lib/ia/termos-da-tela";
 import { issDoOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { regraIssOrcamento } from "@/lib/orcamentos/iss-orcamento-server";
@@ -117,13 +119,17 @@ export async function prepararOrcar(i: EntradaOrcar, sessao: ContextoIA): Promis
   const podeAlterarTabela = podeAlterarPrecoTabela(ctx);
 
   const baseDe = (i: ItemProcurado): BaseDoPreco | null => { const b = bases.get(chaveDaBase(i)); return b ? { id: b.id, codigo: b.codigo, data: b.data, cliente: b.cliente, preco: b.preco } : null; };
+  const temPreco = (c: DoCadastro) => tabela.has(c.id) || !!baseDe({ tipo: c.tipo, catalogoId: c.id, descricao: c.nome }) || (c.valorPadrao ?? 0) > 0;
+  const sugeridos = await sugeridosDosServicos(ctx, achados.flatMap((a) => a.parecidos.filter((c) => c.tipo === "SERVICO" && !temPreco(c)).map((c) => c.id)));
   const comoOpcao = (c: DoCadastro): OpcaoItem => {
     const daTabela = tabela.get(c.id)?.valorFinal ?? null;
     const doCadastro = c.valorPadrao && c.valorPadrao > 0 ? c.valorPadrao : null;
     const base = daTabela === null ? baseDe({ tipo: c.tipo, catalogoId: c.id, descricao: c.nome }) : null;
+    const sugerido = sugeridos.get(c.id);
     return {
-      id: c.id, tipo: c.tipo, nome: c.nome, preco: daTabela ?? base?.preco ?? doCadastro, origem: daTabela !== null ? "TABELA" : base ? "ORCAMENTO" : doCadastro !== null ? "CADASTRO" : "SEM",
-      tabela: daTabela, base, cadastro: doCadastro,
+      id: c.id, tipo: c.tipo, nome: c.nome, preco: daTabela ?? base?.preco ?? doCadastro ?? sugerido?.preco ?? null,
+      origem: daTabela !== null ? "TABELA" : base ? "ORCAMENTO" : doCadastro !== null ? "CADASTRO" : sugerido?.preco ? "SUGERIDO" : "SEM",
+      tabela: daTabela, base, cadastro: doCadastro, ...(sugerido?.faltas.length && { faltas: sugerido.faltas }),
     };
   };
   const avisos: string[] = [];
@@ -140,7 +146,7 @@ export async function prepararOrcar(i: EntradaOrcar, sessao: ContextoIA): Promis
     const base = o ? o.base : parecidos.length ? null : baseDe(porTexto(dito));
     return {
       chave: `i${k + 1}`, dito: palavras, tipo: o?.tipo ?? (dito.produto ? "PRODUTO" : "SERVICO"), catalogoId: o?.id ?? null, nome: o?.nome ?? palavras, quantidade: dito.quantidade ?? 1,
-      preco: daPessoa ? dito.valor! : o?.preco ?? base?.preco ?? null, origem: daPessoa ? "DITO" : o?.origem ?? (base ? "ORCAMENTO" : "SEM"), tabela: o?.tabela ?? null, base, cadastro: o?.cadastro ?? null,
+      preco: daPessoa ? dito.valor! : o?.preco ?? base?.preco ?? null, origem: daPessoa ? "DITO" : o?.origem ?? (base ? "ORCAMENTO" : "SEM"), tabela: o?.tabela ?? null, base, cadastro: o?.cadastro ?? null, faltas: o?.faltas,
       metros, materiais: materiaisDoCartao(noServico?.[0]), opcoes: parecidos.map(comoOpcao), nota,
     };
   }));

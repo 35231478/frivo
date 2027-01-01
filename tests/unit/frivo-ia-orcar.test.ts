@@ -116,6 +116,7 @@ describe("a conta do cartão", () => {
     expect(comOpcao(item(), o, false)).toMatchObject({ catalogoId: "i18", preco: 800, origem: "CADASTRO" });
     expect(comOpcao(item({ origem: "DITO", preco: 700 }), o, false)).toMatchObject({ preco: 700, origem: "DITO" });
     expect(comOpcao(item({ origem: "DITO", preco: 700 }), { ...o, preco: 750, origem: "TABELA", tabela: 750 }, false)).toMatchObject({ preco: 750, origem: "TABELA" });
+    expect(comOpcao(item({ faltas: ["Margem padrão"] }), { ...o, preco: 910, origem: "SUGERIDO", cadastro: null }, false)).toMatchObject({ preco: 910, origem: "SUGERIDO", faltas: undefined });
     expect(comOpcao(item(), null, false)).toMatchObject({ catalogoId: null, nome: "Instalação de split 12.000", preco: null, origem: "SEM" });
   });
   it("cada preço diz de onde veio", () => {
@@ -124,6 +125,9 @@ describe("a conta do cartão", () => {
     expect(textoDaOrigem(item({ origem: "ORCAMENTO", base })).replace(/\u00a0/g, " ")).toBe("Preço do orçamento ORC-12, 10/11/2026, mesmo cliente. No cadastro: R$ 650,00");
     expect(textoDaOrigem(item({ origem: "ORCAMENTO", base: { ...base, cliente: "Escola Horizonte", preco: 650 } }))).toBe("Preço do orçamento ORC-12, 10/11/2026, Escola Horizonte");
     expect(textoDaOrigem(item({ origem: "SEM" }))).toBe("Sem preço no cadastro. Informe o preço.");
+    expect(textoDaOrigem(item({ origem: "SUGERIDO" }))).toBe("Preço sugerido pela formação de preço do serviço");
+    expect(textoDaOrigem(item({ origem: "SEM", faltas: ["Tempo previsto", "Margem padrão", "Custo de Tubo"] }))).toBe("Sem preço no cadastro. Falta para o preço sugerido: tempo previsto e mais 2.");
+    expect(textoDaOrigem(item({ origem: "SEM", faltas: ["Margem padrão"] }))).toBe("Sem preço no cadastro. Falta para o preço sugerido: margem padrão.");
     expect(textoDaOrigem(item({ origem: "SEM", catalogoId: null }))).toBe("Item fora do cadastro. Informe o preço.");
   });
 });

@@ -11,7 +11,7 @@ Cliente, Local, Itens, Total, Prazo de execução, Validade, Garantia dos servi�
 | Cliente | O nome dito. Dois parecidos: pergunta qual, sem cartão |
 | Local | O dito, ou o único do cliente. Com vários, a escolha fica no cartão |
 | Item | O serviço ou produto do cadastro, também pelo outro nome que a empresa ensinou. Sem certeza, os parecidos ficam para escolher |
-| Preço | Nesta ordem: dito na conversa, tabela do cliente, orçamento anterior, cadastro. Sem nenhum, em branco, com aviso |
+| Preço | Nesta ordem: dito na conversa, tabela do cliente, orçamento anterior, cadastro, sugerido pela formação de preço. Sem nenhum, em branco, com aviso |
 | Metros de linha | Os ditos, por unidade, quando o serviço tem kit com metros. O metro a mais soma pelo valor do kit |
 | Prazo | O dito, ou o do orçamento anterior |
 | Garantia | A dita; a do orçamento anterior do mesmo cliente; o padrão de Configurações; a do orçamento de outro cliente |
@@ -37,6 +37,15 @@ O preço usado é o de antes dos metros e materiais a mais daquele orçamento, p
 
 O outro nome do cliente e o outro nome do produto valem aqui, e o cartão diz qual regra usou. O nome igual ao do cadastro e o serviço já identificado ganham da regra. Trocar o produto no cartão conta como correção: na terceira igual, o cartão confirmado pergunta. Serviço não tem outro nome na memória. Preço, prazo e garantia também não se aprendem: vêm do orçamento anterior.
 
+## Preço sugerido
+
+Serviço sem preço no cadastro e sem orçamento anterior recebe o sugerido da formação de preço. É a mesma conta da tela do serviço: hora da equipe, materiais inclusos, deslocamento, impostos e margem.
+
+- Custo que falta deixa o preço em branco, e o cartão diz o que informar.
+- Só para quem vê custo de compra (Estoque ou Ver custo e margem), como na tela. Os demais veem o preço em branco.
+- O preço do cadastro não muda ao confirmar.
+- Produto não tem formação de preço: sem preço no cadastro, fica em branco.
+
 ## O que segura o Confirmar
 
 - Preço ou quantidade em branco: o erro fica no campo.
@@ -51,6 +60,7 @@ O outro nome do cliente e o outro nome do produto valem aqui, e o cartão diz qu
 | A fala no termo do cadastro | `lib/ia/orcar-fala.ts` |
 | O que o modelo manda | `lib/ia/orcar-entrada.ts` |
 | Orçamentos anteriores | `lib/ia/orcar-base-server.ts` |
+| Preço sugerido | `lib/ia/orcar-sugerido-server.ts` |
 | Montagem do cartão | `lib/ia/orcar-server.ts` |
 | Tela | `components/ia/formulario-orcar.tsx` |
 | Confirmar | `app/api/ia/acoes/orcar.ts`, que chama `POST /api/orcamentos` |
