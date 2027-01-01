@@ -130,4 +130,38 @@ describe.skipIf(!URL_PG)("trocar por outro (PostgreSQL real)", () => {
     expect((await chamar("b", NOVO)).status).toBe(403);
     sessao.atual = dono;
   });
+
+  const etiqueta = async (equipamentoId: string | null, codigo = "QR-7") => prisma.qrcode.create({ data: { empresaId: "e1", codigo, tokenPublico: `tok-${codigo}`, equipamentoId } });
+  const campos = async (id: string) => (await prisma.equipamentoAlteracao.findMany({ where: { equipamentoId: id } })).flatMap((l: any) => l.alteracoes).filter((x: any) => x.campo === "etiquetaQr").map((x: any) => x.para);
+
+  it("a etiqueta QR passa para o novo só quando marcada, e fica escrita nas duas fichas", async () => {
+    await prisma.qrcode.deleteMany({}); await etiqueta("a"); await etiqueta("b", "QR-8");
+    expect((await chamar("a")).json.etiqueta).toBe("QR-7");
+    const r = await chamar("a", { ...NOVO, levarEtiqueta: "QR-7" });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    expect((await prisma.qrcode.findFirst({ where: { codigo: "QR-7" } })).equipamentoId).toBe(r.json.id);
+    expect(await campos("a")).toEqual(["Passou para a"]);
+    expect(await campos(r.json.id)).toEqual(["QR-7 (era de a, inativo)"]);
+    // Desmarcada: continua no que saiu
+    const s = await chamar("b", NOVO);
+    expect(s.status).toBe(201);
+    expect((await prisma.qrcode.findFirst({ where: { codigo: "QR-8" } })).equipamentoId).toBe("b");
+  });
+
+  it("etiqueta cancelada não aparece na prévia, e cancelada no meio desfaz a troca inteira", async () => {
+    await prisma.qrcode.deleteMany({}); const q = await etiqueta("a");
+    await prisma.qrcode.update({ where: { id: q.id }, data: { ativo: false, canceladoEm: new Date() } });
+    expect((await chamar("a")).json).not.toHaveProperty("etiqueta");
+    const r = await chamar("a", { ...NOVO, levarEtiqueta: "QR-7" });
+    expect([r.status, r.json.erro]).toEqual([409, "A etiqueta QR-7 mudou. Abrir a troca de novo."]);
+    expect((await prisma.equipamento.findUnique({ where: { id: "a" } })).ativo).toBe(true);
+    expect(await prisma.equipamento.count({ where: { marca: "Daikin" } })).toBe(0);
+  });
+
+  it("a evaporadora nova herda o fluido do circuito; a máquina sozinha não", async () => {
+    await prisma.equipamento.updateMany({ where: { id: { in: ["evap", "b"] } }, data: { fluido: "R-410A" } });
+    const [evap, sozinha] = [await chamar("evap", NOVO), await chamar("b", { ...NOVO, numeroSerie: "D-2" })];
+    expect((await prisma.equipamento.findUnique({ where: { id: evap.json.id } })).fluido).toBe("R-410A");
+    expect((await prisma.equipamento.findUnique({ where: { id: sozinha.json.id } })).fluido).toBeNull();
+  });
 });
