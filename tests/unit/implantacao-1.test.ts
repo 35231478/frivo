@@ -246,7 +246,7 @@ describe("tela de importação: clientes → unidades → contatos", () => {
     expect(enviados[0].get("ligacoes")).toBeNull();
     expect($("[data-ligar-colunas]")!.textContent).toMatch(/A planilha não tem a coluna Nome com esse nome/);
     expect(($("[data-acao='aplicar-ligacao']") as HTMLButtonElement).disabled).toBe(true);
-    expect($$("[data-ligacao='nome'] option").map((o) => o.textContent)).toEqual(["— não importar —", "Denominação", "CPF/CNPJ", "Telefone principal"]);
+    expect($$("[data-ligacao='nome'] option").map((o) => o.textContent)).toEqual(["— não importar —", "Mesmo valor em todas", "Denominação", "CPF/CNPJ", "Telefone principal"]);
     expect(($("[data-ligacao='cnpj_cpf']") as HTMLSelectElement).value).toBe("CPF/CNPJ");
 
     // a mesma coluna da planilha não liga duas vezes: escolher de novo tira da anterior

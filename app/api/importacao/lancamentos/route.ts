@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
 import { ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
+import { aplicarAjustes, lerAjustes } from "@/lib/importacao/ajustes";
 import { COLUNAS_LIDAS_LANCAMENTOS, lerCriar, lerLeitura } from "@/lib/importacao/lancamentos";
 import { conferirLancamentos, gravarLancamentos } from "@/lib/importacao/lancamentos-server";
 import { textoComErros } from "@/lib/importacao/erro-linha";
@@ -12,7 +13,7 @@ import { exigirImportarLancamentos } from "@/lib/importacao/lancamentos-rotas";
  * - etapa=previa: confere e devolve as linhas, os totais e o que a planilha cita e não existe (nada é gravado);
  * - etapa=confirmar: confere o arquivo DE NOVO, cria os cadastros marcados que as linhas usam e lança. Tudo ou nada:
  *   com uma linha em erro, nenhuma entra.
- * `leitura` (como ler o valor), `conta` (vale para a planilha inteira), `criar` (JSON) e `ligacoes` (JSON) vêm da tela.
+ * `leitura` (como ler o valor), `conta` (vale para a planilha inteira), `criar` (JSON), `ligacoes` e `ajustes` (JSON) vêm da tela.
  */
 export const maxDuration = 300;
 
@@ -28,8 +29,9 @@ export async function POST(req: NextRequest) {
   const conta = form.get("conta");
   try {
     const conferencia = await conferirLancamentos(g.quem, {
-      tabela: lerPlanilha(Buffer.from(await arquivo.arrayBuffer()), nome, MAX_BYTES_IMPORTACAO),
-      ligacoes: lerLigacoes(form.get("ligacoes"), COLUNAS_LIDAS_LANCAMENTOS), leitura: lerLeitura(form.get("leitura")),
+      ...aplicarAjustes(lerPlanilha(Buffer.from(await arquivo.arrayBuffer()), nome, MAX_BYTES_IMPORTACAO), COLUNAS_LIDAS_LANCAMENTOS,
+        lerLigacoes(form.get("ligacoes"), COLUNAS_LIDAS_LANCAMENTOS), lerAjustes(form.get("ajustes"), COLUNAS_LIDAS_LANCAMENTOS)),
+      leitura: lerLeitura(form.get("leitura")),
       criar: lerCriar(form.get("criar")), contaId: typeof conta === "string" && conta ? conta : null,
     });
     if (form.get("etapa") !== "confirmar") return NextResponse.json(conferencia.previa);
