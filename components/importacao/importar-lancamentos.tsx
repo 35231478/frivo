@@ -31,14 +31,20 @@ const CLIQUE_REPETIDO_MS = 1000;
 /** O nome e o documento que faltam na planilha, digitados na tela */
 type Digitados = Record<string, { nome: string; documento: string }>;
 
+type Voltar = { href: string; rotulo: string; acao: string };
+/** Aberta fora das listas (Implantação): o resultado leva à lista do que entrou */
+const listaDoResultado = (r: ResultadoLancamentos): Voltar => r.receitas
+  ? { href: "/financeiro/contas-receber", rotulo: "Ver contas a receber", acao: "ver-contas-receber" }
+  : { href: "/financeiro/contas-pagar", rotulo: "Ver contas a pagar", acao: "ver-contas-pagar" };
+
 /** O botão que abre a janela da importação, em tela cheia e em etapas, como no Conta Azul */
-export function ImportarLancamentos({ voltar, abrir = false }: { voltar: { href: string; rotulo: string; acao: string }; abrir?: boolean }) {
+export function ImportarLancamentos({ voltar, abrir = false, rotulo = "Importar planilha", variante }: { voltar?: Voltar; abrir?: boolean; rotulo?: string; variante?: "primary" | "secondary" }) {
   const [aberto, setAberto] = useState(abrir);
   const router = useRouter();
   const fechar = () => { setAberto(false); router.refresh(); };
   return (
     <>
-      <Button type="button" onClick={() => setAberto(true)} data-acao="importar-planilha"><FileUp className="w-4 h-4" /> Importar planilha</Button>
+      <Button type="button" variant={variante} onClick={() => setAberto(true)} data-acao="importar-planilha" data-importar={LOTE_LANCAMENTOS}><FileUp className="w-4 h-4" /> {rotulo}</Button>
       <Modal aberto={aberto} onFechar={fechar} titulo="Importar receitas e despesas" telaCheia>
         {aberto && <Assistente voltar={voltar} onFechar={fechar} />}
       </Modal>
@@ -47,7 +53,7 @@ export function ImportarLancamentos({ voltar, abrir = false }: { voltar: { href:
 }
 
 /** `inicial`: arquivo já escolhido em outra tela (vários de uma vez) */
-export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar: { href: string; rotulo: string; acao: string }; onFechar: () => void; inicial?: File; onImportado?: (r: ResultadoLancamentos) => void }) {
+export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar?: Voltar; onFechar: () => void; inicial?: File; onImportado?: (r: ResultadoLancamentos) => void }) {
   const [etapa, setEtapa] = useState<Etapa>("arquivo");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState<PreviaLancamentos | null>(null);
@@ -165,7 +171,8 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
 
   const avisoErro = erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>;
 
-  if (etapa === "feito" && resultado) return (
+  const lista = voltar ?? (resultado && listaDoResultado(resultado));
+  if (etapa === "feito" && resultado && lista) return (
     <div className="flex-1 flex flex-col gap-5" data-importar-lancamentos="feito">
       <Resultado r={resultado} />
       {resultado.loteId && pode("configuracoes", "gerenciar") && (
@@ -175,7 +182,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
       <RodapeJanela className="mt-auto flex-wrap">
         <Button type="button" variant="outline" onClick={onFechar} data-cancelar-janela="" data-acao="fechar-importacao">Fechar</Button>
         <Button type="button" variant="outline" onClick={recomecar} data-acao="recomecar">Importar outra</Button>
-        <Link href={voltar.href} className="btn-primary inline-flex items-center text-sm" data-acao={voltar.acao}>{voltar.rotulo}</Link>
+        <Link href={lista.href} className="btn-primary inline-flex items-center text-sm" data-acao={lista.acao}>{lista.rotulo}</Link>
       </RodapeJanela>
     </div>
   );
