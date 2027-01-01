@@ -205,6 +205,16 @@ describe("cabeçalho-resumo da OS", () => {
     expect(datasDoResumo()).toMatchObject({ "Data prevista": "05/11/2026", Prazo: "28/10/2026" });
   });
 
+  it("lapidação: Mais informações fechada só repete o prazo quando venceu; em dia, ele fica em Dados da OS", async () => {
+    const resumo = () => texto("[data-recolhido='mais-informacoes'] > [data-abrir-recolhido]");
+    await montar(fixture({ previsaoConclusao: "2026-11-05T00:00:00.000Z", prazoExecucao: "2026-10-28T00:00:00.000Z", prazos: [], atividades: [atividade("a1", { dataAgendada: "2026-11-02T13:00:00Z" })] }));
+    expect(resumo()).toBe("Mais informaçõesPrazo da OS: atrasada 2 dias");
+    act(() => root.unmount()); caixa.remove();
+    await montar(fixture({ prazoExecucao: "2026-11-05T00:00:00.000Z", prazos: [], atividades: [atividade("a1", { dataAgendada: "2026-11-02T13:00:00Z" })] }));
+    expect(resumo()).toBe("Mais informações");
+    expect(texto("[data-prazo-dados-os]")).toContain("05/11/2026");
+  });
+
   it("ATRASO JUSTIFICADO: a ficha ganha o selo com o motivo, e a OS continua aparecendo atrasada; sem justificativa, sem selo", async () => {
     await montar(fixture({ prazos: [], atrasoJustificadoMotivo: "CLIENTE_AUSENTE", atrasoJustificadoObs: "Portaria fechada", atrasoJustificadoEm: "2026-10-29T15:00:00.000Z", atrasoJustificadoPor: { id: "u1", nome: "Ana Gestora" } }));
     expect(texto("[data-selo-justificado]")).toBe("Atraso justificado: cliente ausente");
@@ -1186,7 +1196,9 @@ describe("parte 5a: a etapa A conferir no topo da OS", () => {
     expect(frase()).toContain("falta conferir");
     expect(frase()).not.toContain("falta faturar");
     expect(trilha()).toEqual([["ABERTA", "feito"], ["AGENDADA", "feito"], ["EM_ANDAMENTO", "feito"], ["CONCLUIDA", "atual"], ["CONFERIDA", "futuro"], ["FATURADA", "futuro"]]);
-    expect(texto("[data-trilha-os]")).toBe("4 de 6 · Concluída");
+    // a frase ao lado já diz Concluída: a trilha mostra só o passo
+    expect(frase()).toContain("Concluída");
+    expect(texto("[data-trilha-os]")).toBe("4 de 6");
     expect($("[data-trilha-os]")?.getAttribute("title")).toBe("Aberta › Agendada › Em execução › Concluída › Conferida › Faturada");
     expect($("[data-com-quem-esta]")).toBeNull();
     expect($("[data-painel-conferir]")).toBeNull();
@@ -1209,7 +1221,7 @@ describe("parte 5a: a etapa A conferir no topo da OS", () => {
 
   it("conferida: o passo atual é Conferida e volta o Faturar", async () => {
     await montar(concluida({ situacao: "CONFERIDA" }));
-    expect(texto("[data-trilha-os]")).toBe("5 de 6 · Conferida");
+    expect(texto("[data-trilha-os]")).toBe("5 de 6");
     expect(frase()).toContain("conferida · falta faturar");
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("faturar");
   });
@@ -1217,7 +1229,7 @@ describe("parte 5a: a etapa A conferir no topo da OS", () => {
   it("empresa sem a etapa: a trilha de sempre, com 5 passos", async () => {
     await montar(fixture({ status: "CONCLUIDA", atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })] }));
     expect(trilha().map(([e]) => e)).toEqual(["ABERTA", "AGENDADA", "EM_ANDAMENTO", "CONCLUIDA", "FATURADA"]);
-    expect(texto("[data-trilha-os]")).toBe("4 de 5 · Concluída");
+    expect(texto("[data-trilha-os]")).toBe("4 de 5");
   });
 });
 
