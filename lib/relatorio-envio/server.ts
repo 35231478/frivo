@@ -8,6 +8,7 @@
  *    já cria o link novo de copiar.
  *  - DESTINATÁRIOS: os contatos marcados na aba Comunicação do cliente para "Ordens" (OS, agendamentos, PMOC,
  *    relatórios de serviço), pelo canal escolhido lá. O e-mail respeita o "Recebe relatórios" do cadastro do cliente.
+ *    Sem ninguém marcado, valem o contato principal e o cadastro do cliente (o telefone e o e-mail que já estão lá).
  *    WhatsApp: até a integração oficial, quem envia é o escritório, pelo WhatsApp dele, com a mensagem pronta.
  *  - REGISTRO (`relatorio_envios`): a quem, canal, quando, situação e quem enviou; cada passo também na trilha da OS.
  *  - AUTOMÁTICO: `relatorioConcluido` é a função única de "relatório concluído → enviar se a empresa escolheu o
@@ -21,6 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { MSG_AGUARDA_RT } from "@/lib/relatorio-os/revisao-rt";
 import { aguardaRt } from "@/lib/relatorio-os/revisao-rt-server";
 import { baseUrl, emailConfigAtiva, enviarEmail, getContatosComunicacao } from "@/lib/email";
+import { CONTATO_DO_CLIENTE_INTEIRO } from "@/lib/portal/avisos-local";
 import { linkRelatorioAtividade, novoTokenRelatorio, tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { contarEquipamentosAtendidos } from "@/lib/os/equipamentos-atendidos";
 import { ehAberturaDaPagina } from "@/lib/orcamentos/ciclo";
@@ -106,10 +108,16 @@ function dadosDaMensagem(a: Atividade, contatoNome: string | null, link: string)
 
 /* ───────── destinatários ───────── */
 
+/** O destinatário que é o próprio cadastro do cliente, sem contato (no registro do envio, contato nulo) */
+export const DO_CADASTRO = "CADASTRO";
+const idDoContato = (d: Pick<Destinatario, "contatoId">) => (d.contatoId === DO_CADASTRO ? null : d.contatoId);
+
 export interface Destinatario {
   contatoId: string; nome: string; email: string | null; whatsapp: string | null;
   /** Os canais por onde este contato recebe agora (vazio = marcado, mas sem e-mail/WhatsApp utilizável) */
   canais: CanalEnvio[];
+  /** Ninguém marcado: veio do contato principal ou do cadastro do cliente */
+  doCadastro?: boolean;
 }
 
 /**
@@ -118,6 +126,7 @@ export interface Destinatario {
  */
 export async function destinatariosDoRelatorio(cliente: { id: string; emailReceberRelatorios: boolean }, unidadeId: string | null): Promise<Destinatario[]> {
   const contatos = await getContatosComunicacao(cliente.id, TipoComunicacao.ORDENS, { unidadeId });
+  if (!contatos.length) return reservaDoCadastro(cliente);
   return contatos.map((c) => {
     const email = limpo(c.email) || null, whatsapp = limpo(c.whatsapp) || null;
     const porEmail = c.canal === CanalComunicacao.EMAIL || c.canal === CanalComunicacao.AMBOS;
@@ -127,6 +136,31 @@ export async function destinatariosDoRelatorio(cliente: { id: string; emailReceb
     if (porWhatsapp && whatsapp) canais.push("WHATSAPP");
     return { contatoId: c.contatoId, nome: c.nome, email: porEmail ? email : null, whatsapp: porWhatsapp ? whatsapp : null, canais };
   });
+}
+
+/**
+ * Enquanto ninguém está marcado para Ordens: o contato principal, completado pelo e-mail e pelo celular do cadastro do
+ * cliente. Com alguém marcado (mesmo que só de outro local), a escolha da aba Comunicação vale e não há reserva.
+ * A mesma regra está em whereOsSemContatoRelatorio (lib/relatorio-envio/pendencia).
+ */
+async function reservaDoCadastro(cliente: { id: string; emailReceberRelatorios: boolean }): Promise<Destinatario[]> {
+  // sem-empresa: o cliente vem da OS, lida com a empresa
+  const c = await prisma.cliente.findUnique({
+    where: { id: cliente.id },
+    select: {
+      nome: true, nomeFantasia: true, email: true, celular: true,
+      contatosCliente: { where: { ativo: true, principal: true, ...CONTATO_DO_CLIENTE_INTEIRO }, orderBy: { criadoEm: "asc" }, take: 1, select: { id: true, nome: true, email: true, whatsapp: true } },
+      comunicacaoPreferencias: { where: { tipo: TipoComunicacao.ORDENS, contato: { ativo: true } }, take: 1, select: { id: true } },
+    },
+  });
+  if (!c || c.comunicacaoPreferencias.length) return [];
+  const principal = c.contatosCliente[0];
+  const email = limpo(principal?.email) || limpo(c.email) || null, whatsapp = limpo(principal?.whatsapp) || limpo(c.celular) || null;
+  const canais: CanalEnvio[] = [];
+  if (email && cliente.emailReceberRelatorios) canais.push("EMAIL");
+  if (whatsapp) canais.push("WHATSAPP");
+  if (!canais.length) return [];
+  return [{ contatoId: principal?.id ?? DO_CADASTRO, nome: limpo(principal?.nome) || limpo(c.nomeFantasia) || c.nome, email, whatsapp, canais, doCadastro: true }];
 }
 
 /* ───────── link curto ───────── */
@@ -350,7 +384,7 @@ export async function enviarRelatorio(
     if (!escolhidos.length || escolhidos.some((d) => !d || !d.canais.includes(canal))) {
       throw new ErroEnvio(canal === "EMAIL" ? "Escolha contatos marcados para receber o relatório por e-mail." : "Escolha um contato marcado para receber o relatório por WhatsApp.", 422);
     }
-    alvos = escolhidos.map((d) => ({ contatoId: d!.contatoId, nome: d!.nome, destino: (canal === "EMAIL" ? d!.email : d!.whatsapp)! }));
+    alvos = escolhidos.map((d) => ({ contatoId: idDoContato(d!), nome: d!.nome, destino: (canal === "EMAIL" ? d!.email : d!.whatsapp)! }));
   }
 
   if (canal === "WHATSAPP") {
@@ -404,7 +438,7 @@ export async function relatorioConcluido(empresaId: string, atividadeId: string,
       const endereco = d.email!.trim().toLowerCase();
       if (enderecos.has(endereco)) continue;
       enderecos.add(endereco);
-      const r = await enviarUmEmail(a, { contatoId: d.contatoId, nome: d.nome, destino: d.email! }, { usuarioId, automatico: true }, site, modelo);
+      const r = await enviarUmEmail(a, { contatoId: idDoContato(d), nome: d.nome, destino: d.email! }, { usuarioId, automatico: true }, site, modelo);
       if (r?.situacao === "ENVIADO") enviados++;
     }
     return { enviados, motivo: null };

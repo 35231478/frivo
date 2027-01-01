@@ -206,11 +206,19 @@ describe("aba Relatórios da OS: envio ao cliente", () => {
     await aba(comOrdens("visualizar", "enviarRelatorio"));
     respostas["GET /api/ordens/os1/atividades/a1/envio-relatorio"] = { status: 200, corpo: CONFERENCIA([]) };
     await clicar($("[data-conferir-enviar]"));
-    expect($("[data-sem-destinatario]")!.textContent).toContain("Hospital Fictício não tem contato marcado para receber relatório.");
+    expect($("[data-sem-destinatario]")!.textContent).toContain("Hospital Fictício não tem contato marcado, e-mail nem celular para receber relatório.");
     // sem Clientes › editar: a ficha (só leitura) e quem pode marcar
     expect($("[data-marcar-contato]")!.getAttribute("href")).toBe("/clientes/c1?aba=comunicacao");
     expect($("[data-sem-permissao-cliente]")).not.toBeNull();
     act(() => root.unmount()); caixa.remove();
+    // ninguém marcado, com o e-mail do cadastro: dá para enviar, com o caminho para marcar o contato
+    await aba(comOrdens("visualizar", "enviarRelatorio"));
+    respostas["GET /api/ordens/os1/atividades/a1/envio-relatorio"] = { status: 200, corpo: CONFERENCIA([{ ...JORGE, contatoId: "CADASTRO", doCadastro: true }] as any) };
+    await clicar($("[data-conferir-enviar]"));
+    expect($("[data-destinatario-do-cadastro]")!.textContent).toBe("Dados do cadastro do cliente. Ver contatos");
+    expect(($("[data-enviar-email]") as HTMLButtonElement).disabled).toBe(false);
+    act(() => root.unmount()); caixa.remove();
+    respostas["GET /api/ordens/os1/atividades/a1/envio-relatorio"] = { status: 200, corpo: CONFERENCIA([]) };
 
     // QA-23: quem edita clientes vai à aba Comunicação EM EDIÇÃO, noutra aba; "Já marquei, atualizar" relê quem recebe
     const p = comOrdens("visualizar", "enviarRelatorio"); (p as any).clientes = { visualizar: true, editar: true };
