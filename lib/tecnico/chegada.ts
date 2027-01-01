@@ -15,6 +15,7 @@
  * A trava vale para a atividade AGENDADA: é o "Cheguei" desta visita que abre a porta.
  */
 import { agoraMs, horaDoToque } from "@/lib/tecnico/relogio";
+import { faltaAssinatura } from "@/lib/os/aceite";
 import { aplicarToque, avisoDoDia, avisosDepoisDe, chegadaAberta, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { estadoDaAtividade, naoAtendido } from "@/lib/tecnico/offline/estado";
 import { linhaDoEquipamento, ordemNoApp, textoCurto } from "@/lib/tecnico/equipamento-na-lista";
@@ -37,13 +38,16 @@ export interface Guardado {
    * sala (sem sala, o nome) e a linha curta (tipo, marca e o QR; sem QR, a TAG), de lib/tecnico/equipamento-na-lista
    */
   listaEquipamentos?: { id: string; sala: string; curto: string; /** Nova tela inicial: já resolvido (o "Próximo" pula) */ resolvido?: boolean }[];
+  /** Concluída sem a assinatura que o relatório do cliente mostra, e sem o motivo */
+  faltaAssinatura?: boolean;
 }
 
 /** O que o card aproveita de um retrato guardado. */
 export function guardadoDoRetrato(r: RetratoAtividade, salvoEm: number, fila?: OperacaoFila[]): Guardado {
   const g: Guardado = { status: r.execucao.atividade.status, avisos: r.execucao.avisos, avisoCliente: r.avisoCliente, salvoEm };
   if (fila) {
-    const lista = estadoDaAtividade(r, fila).equipamentos;
+    const tela = estadoDaAtividade(r, fila), lista = tela.equipamentos;
+    g.faltaAssinatura = faltaAssinatura({ atividadeConcluida: tela.atividade.status === "CONCLUIDA", retrato: r.aceite, aceiteLocal: tela.aceiteLocal, recusaLocal: tela.recusaLocal });
     // T1 (4): o andamento dos equipamentos (com o que está no aparelho, sem sinal também) para a barra do dia
     g.equipamentos = equipamentosResolvidos(lista);
     // T1 (2): os equipamentos da OS, para os detalhes abertos na própria linha do Meu dia

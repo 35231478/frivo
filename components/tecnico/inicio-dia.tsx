@@ -15,6 +15,7 @@
  * Sem gradiente, sem borda colorida na esquerda dos cartões, toques de 44 px ou mais.
  */
 import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
+import { MSG_FALTA_ASSINATURA } from "@/lib/os/aceite";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronDown, ChevronRight, ClipboardPlus, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
@@ -451,6 +452,8 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
           {(rotulo || extras.length > 0) && (
             <span className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-estado-linha>
               {rotulo && <span data-status={estado}>{rotulo}</span>}
+              {/* O app fechado entre o Concluir e a assinatura: sem o aviso, a falta só aparecia no escritório */}
+              {estado === "concluida" && guardado?.faltaAssinatura && <span className="font-semibold text-ink" data-falta-assinatura>{MSG_FALTA_ASSINATURA}</span>}
               {extras.map((x) => <span key={x.chave} className="font-semibold text-ink" {...x.dados}>{x.texto}</span>)}
             </span>
           )}
