@@ -30,9 +30,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BI | 14, de #2503 a #2516 | `claude/pacote-fila-31-12-bi`, sobre a master | `fdfac4442` | #2530, já na master |
 | BJ | 24, de #2517 a #2529 e de #2531 a #2541 | `claude/pacote-bj`, sobre a master | `395baa72e` | #2546, já na master |
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
-| BL | 18, de #2569 a #2586 | `claude/pacote-bl`, sobre a master com o #2568 | a ponta do ramo | PR próprio |
+| BL | 22, de #2569 a #2590 | `claude/pacote-bl`, sobre a master com o #2568 | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** o que vier depois do #2586 vai para o BM.
+- **O que chegar agora:** a lista do BL está fechada no #2590. O que vier depois vai para o BM.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -419,8 +419,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### BL
 
-- **PRs:** de #2569 a #2586. No orçamento pela conversa, a ordem é #2572, #2573 e #2574. O #2568 (memória do build) entra sozinho, antes.
-- **SQL:** nenhum.
+- **PRs:** de #2569 a #2590. No orçamento pela conversa, a ordem é #2572, #2573 e #2574. O #2568 (memória do build) entra sozinho, antes.
+- **SQL:** `2027-07-27_whatsapp_comandos.sql` (#2590), já aplicado em produção pela coordenação.
 - **Conflito:** #2571 com o #2578, no Faturar o mês. Vale o #2578, que já traz o #2571 dentro.
 - **Consertado no pacote:**
   - importação (#2577 com o #2579): com "Mesmo valor em todas as linhas", o rodapé "Total geral" virava cadastro. Agora ele continua de fora;
@@ -431,12 +431,15 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Para conferir:**
   - mensalidade antiga de contrato automático pode aparecer ao abrir meses passados. Ela é faturada à mão: "Gerar as faturas sozinho" continua a pular o contrato automático (#2571 e #2578);
   - quem não vê custo de compra não recebe o preço sugerido (#2574).
+  - comando pelo WhatsApp (#2590): nasce desligado. Antes de ligar, confirmar os termos com a Meta e testar com um número de verdade;
+  - a sessão passa por um caminho novo em `lib/auth.ts` (#2590): conferir entrar, sair e trocar de perfil;
+  - cliente inativo na planilha entra inativo, e a emissão vale como competência quando falta a coluna (#2589).
 - **Olhar primeiro:**
   - Faturar o mês: a mensalidade com "Conferir no sistema anterior" e o Selecionar todos, que avisa na confirmação;
   - Frivo IA: o orçamento com o preço de orçamento anterior, o preço sugerido e as frases abreviadas;
   - Importar planilha: Corrigir, Retirar a linha e Importar como local do cliente;
   - Implantação: o resultado da importação fica na tela até fechar;
-  - app do técnico: OS reaberta com o motivo, falta de assinatura, Continuar equipamento e Próxima parada.
+  - app do técnico: Falta completar, sugestão de Antes e Depois, OS reaberta com o motivo, falta de assinatura, Continuar equipamento e Próxima parada.
 
 ## Arquivos de SQL
 
@@ -486,7 +489,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BL:** abre depois que o #2568 entrar na master. Com a CI verde, merge. O que chegar depois do #2586 vai para o BM.
+1. **BL:** abre depois que o #2568 entrar na master. Com a CI verde, merge. O que chegar depois do #2590 vai para o BM.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
