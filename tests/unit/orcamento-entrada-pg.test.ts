@@ -131,6 +131,19 @@ describe.skipIf(!URL_PG)("entrada no orçamento (banco)", () => {
     expect((o.parcelasPlano as any[])[0].entrada).toEqual({ tipo: "PERCENTUAL", valor: 30 });
   });
 
+  it("orçamento feito dentro da OS, com \"Entrada + saldo na entrega\": o cliente lê uma condição só, e a cobrança sai igual", async () => {
+    await prisma.ordemServico.create({ data: { id: "os1", empresaId: "e1", numero: "OS-900", clienteId: "c1", descricao: "Visita", status: "EM_ANDAMENTO", criadoPorId: "u1" } });
+    const id = await criar({ ordensServicoIds: ["os1"], formaPagamento: "Entrada + saldo na entrega/conclusão", parcelasPlano: plano() });
+    const antes = await documento(id);
+    expect(antes).toContain("Entrada de R$ 300,00 (30%) + 3 parcelas");
+    expect(antes).not.toContain("saldo na entrega");
+    const c = await aprovar(id);
+    expect(c.feito, JSON.stringify(c)).toBe("criada");
+    const contas = await cobrado(c.id);
+    expect(contas).toEqual(plano().map(({ vencimento, valor }) => ({ vencimento, valor })));
+    for (const linha of lido(contas)) expect(antes).toContain(linha);
+  });
+
   it("sem entrada, nada muda: o plano de antes não aparece no link e a cobrança é a de sempre", async () => {
     const semMarca = plano(-5).map(({ vencimento, valor }) => ({ vencimento, valor }));
     const id = await criar({ parcelasPlano: semMarca });
