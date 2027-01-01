@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { acaoSemPedido } from "@/lib/ia/falhas";
 import { comDescricao, comOpcao, faltasDoCartao, montarEdicaoOrcar, orcarValido, textoDaOrigem, totaisDoCartao, valoresDoItem, type FormularioOrcar, type ItemOrcar } from "@/lib/ia/orcar";
-import { comoNoCadastro, semCapacidade } from "@/lib/ia/orcar-fala";
+import { comoNoCadastro, semCapacidade, semErro } from "@/lib/ia/orcar-fala";
 import { acharItens } from "@/lib/ia/orcar-server";
 import { propostaValida, semSelo } from "@/lib/ia/proposta";
 
@@ -32,6 +32,31 @@ describe("a fala", () => {
     for (const f of [FRASE, "Limpeza de 4 cassetes no hospital", "o cliente quer a instalação de um split", "monta uma proposta pro hospital", "2 instalações de split na padaria"]) expect(acaoSemPedido("preparar_orcamento", { ...e, itens: [{ descricao: "x" }] }, [f]), f).toBeNull();
     expect(acaoSemPedido("preparar_orcamento", e, [FRASE])).toBeNull();
     for (const f of ["instalação de 3 splits já foi feita?", "ok", "resumo da OS-108"]) expect(acaoSemPedido("preparar_orcamento", e, [f]), f).toMatch(/não pediu/);
+  });
+
+  it("abreviação e número sem o mil; prazo, garantia e metros não são preço", () => {
+    expect(comoNoCadastro("inst. split 18000btu")).toBe("instalacao split 18000 btu");
+    expect(comoNoCadastro("inst split de 12")).toBe("instalacao split de 12000 btu");
+    expect(comoNoCadastro("split 12 metros")).toBe("split 12 metros");
+    expect(comoNoCadastro("split de 13")).toBe("split de 13");
+    const e = (valor: number) => ({ cliente: "Padaria", itens: [{ descricao: "instalação", valor }] });
+    expect(acaoSemPedido("preparar_orcamento", e(90), ["orçamento pra padaria de instalação, garantia de 90 dias"])).toMatch(/preço de cada item/);
+    expect(acaoSemPedido("preparar_orcamento", e(5), ["orçamento pra padaria de instalação, 5 m de linha"])).toMatch(/preço de cada item/);
+    expect(acaoSemPedido("preparar_orcamento", e(90), ["orçamento pra padaria de instalação por 90, prazo de 2 dias"])).toBeNull();
+  });
+
+  it("orçamento sem verbo é pedido; consulta a orçamento que já existe não", () => {
+    const e = { cliente: "Padaria", itens: [{ descricao: "x" }] };
+    for (const f of ["orçamento pro bom preço de pintura", "orc esc horizonte: 5 hig split", "proposta pra padaria, limpeza de 2 splits"]) expect(acaoSemPedido("preparar_orcamento", e, [f]), f).toBeNull();
+    for (const f of ["orçamento da padaria", "orçamento 12", "orçamento ORC-12", "orçamento da padaria foi aprovado", "orçamentos pendentes", "orçamento pra padaria foi enviado?"]) expect(acaoSemPedido("preparar_orcamento", e, [f]), f).toMatch(/não pediu/);
+  });
+
+  it("o erro de digitação vira a palavra do cadastro só quando uma está perto", () => {
+    const v = new Set(["split", "preventiva", "instalacao", "desinstalacao", "cassete"]);
+    expect(semErro("manutencao prevetiva de slpit", v)).toBe("manutencao preventiva de split");
+    expect(semErro("desistalacao", v)).toBe("desinstalacao");
+    expect(semErro("pintura 12000", v)).toBe("pintura 12000");
+    expect(semErro("casca", new Set(["casco", "casta"]))).toBe("casca");
   });
 
   it("preço, metros, prazo e garantia só os ditos: 12 mil BTU não vira R$ 12.000,00", () => {

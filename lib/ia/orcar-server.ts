@@ -16,12 +16,11 @@ import { gatilhoDoNome } from "@/lib/ia/memoria";
 import { anotarNome, comMemoriaDoPedido, naoResolveu, regraDoNome, sugeriu } from "@/lib/ia/memoria-uso";
 import { cadastroParaCliente } from "@/lib/ia/orcamento/cadastro-server";
 import { NOTA_CANDIDATO, NOTA_ESCOLHIDO, notaDoCadastro, palavras, type ItemDoCadastro } from "@/lib/ia/orcamento/itens";
-import { basePrincipal, basesDosItens, type ItemProcurado } from "@/lib/ia/orcar-base-server";
-import { chaveDoItem } from "@/lib/orcamentos/sugestoes-itens";
+import { basePrincipal, basesDosItens, chaveDaBase, type ItemProcurado } from "@/lib/ia/orcar-base-server";
 import { comDescricao, issDoCartao, linhaDoItem, materiaisDoCartao, MAX_OPCOES_ITEM, metrosDoCartao, montarEdicaoOrcar, totaisDoCartao, type FormularioOrcar, type ItemOrcar, type BaseDoPreco, type OpcaoItem, type TipoItemOrcar } from "@/lib/ia/orcar";
 import type { EntradaOrcar } from "@/lib/ia/orcar-entrada";
-import { comoNoCadastro } from "@/lib/ia/orcar-fala";
-import { doMesmoServico, noTermoDaTela } from "@/lib/ia/termos-da-tela";
+import { comoNoCadastro, comSinonimos, semErro } from "@/lib/ia/orcar-fala";
+import { doMesmoServico, noTermoDaTela, semAbreviacao } from "@/lib/ia/termos-da-tela";
 import { issDoOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { regraIssOrcamento } from "@/lib/orcamentos/iss-orcamento-server";
 import { materiaisPadraoDoServico, metrosPadraoDoServico } from "@/lib/orcamentos/materiais-server";
@@ -39,23 +38,34 @@ const PESO_OUTRO_TIPO = 0.7;
 const FOLGA = 0.1;
 
 /** Os itens do cadastro parecidos com o que foi dito, do melhor para o pior, e o escolhido (null: a pessoa escolhe) */
-export function acharItens(dito: Pick<ItemDito, "descricao" | "produto">, cadastro: readonly DoCadastro[]): { escolhido: DoCadastro | null; parecidos: DoCadastro[] } {
-  const descricao = comoNoCadastro(dito.descricao);
+export function acharItens(dito: Pick<ItemDito, "descricao" | "produto">, cadastro: readonly DoCadastro[]): Achado {
+  const nomes = cadastro.map((c) => ({ c, nome: comoNoCadastro(c.nome) }));
+  const descricao = semErro(comoNoCadastro(dito.descricao), new Set(nomes.flatMap((x) => x.nome.match(/[a-z]{5,}/g) ?? [])));
+  // Primeiro com as palavras da pessoa; sem um certo, com os sinônimos ("tirar" acha a desinstalação)
+  const direto = procurar(descricao, dito.produto, nomes);
+  if (direto.escolhido) return direto;
+  const outro = procurar(comSinonimos(descricao), dito.produto, nomes.map((x) => ({ ...x, nome: comSinonimos(x.nome) })));
+  const achado = outro.escolhido || !direto.parecidos.length || (outro.inteiro && !direto.inteiro) ? outro : direto;
+  if (achado.parecidos.length || !/\d/.test(descricao)) return achado;
+  // A capacidade não está no cadastro ("split de 30 mil"): mostra os do mesmo serviço, e a escolha é da pessoa
+  return { escolhido: null, parecidos: procurar(descricao.replace(/\d+( btu)?/g, " "), dito.produto, nomes).parecidos };
+}
+type Achado = { escolhido: DoCadastro | null; parecidos: DoCadastro[] };
+function procurar(descricao: string, produto: boolean | undefined, cadastro: readonly { c: DoCadastro; nome: string }[]): Achado & { inteiro: boolean } {
   const ditas = palavras(descricao);
-  const doServico = new Set(dito.produto ? [] : doMesmoServico(descricao, cadastro.filter((c) => c.tipo === "SERVICO"), (c) => c.nome));
-  const notas = cadastro.map((c) => {
-    const peso = dito.produto ? (c.tipo === "PRODUTO" ? 1 : PESO_OUTRO_TIPO) : doServico.size ? (doServico.has(c) ? 1 : PESO_OUTRO_TIPO) : 1;
-    const nome = comoNoCadastro(c.nome), doNome = palavras(nome);
+  const doServico = new Set(produto ? [] : doMesmoServico(descricao, cadastro.filter((x) => x.c.tipo === "SERVICO"), (x) => x.nome));
+  const notas = cadastro.map((x) => {
+    const { c, nome } = x, doNome = palavras(nome);
+    const peso = produto ? (c.tipo === "PRODUTO" ? 1 : PESO_OUTRO_TIPO) : doServico.size ? (doServico.has(x) ? 1 : PESO_OUTRO_TIPO) : 1;
     // Tudo o que foi dito está no nome: é parecido mesmo que o nome tenha mais ("instalação de split" e as capacidades)
-    const inteiro = peso === 1 && ditas.length > 0 && ditas.every((x) => doNome.includes(x));
-    return { c, inteiro, exato: inteiro && ditas.length > 1 && !doNome.some((x) => /\d/.test(x) && !ditas.includes(x)), nota: notaDoCadastro({ descricao }, { ...c, nome }) * peso };
+    const inteiro = peso === 1 && ditas.length > 0 && ditas.every((p) => doNome.includes(p));
+    return { c, inteiro, exato: inteiro && ditas.length > 1 && !doNome.some((p) => /\d/.test(p) && !ditas.includes(p)), nota: notaDoCadastro({ descricao }, { ...c, nome }) * peso };
   }).filter((x) => x.inteiro || x.nota >= NOTA_CANDIDATO).sort((a, b) => Number(b.inteiro) - Number(a.inteiro) || b.nota - a.nota || a.c.nome.localeCompare(b.c.nome, "pt-BR"));
   const [p, s] = notas;
   const certo = p && (p.nota >= NOTA_ESCOLHIDO ? !s || p.nota - s.nota >= FOLGA : p.exato && !s?.inteiro);
-  return { escolhido: certo ? p.c : null, parecidos: notas.slice(0, MAX_OPCOES_ITEM).map((x) => x.c) };
+  return { escolhido: certo ? p.c : null, parecidos: notas.slice(0, MAX_OPCOES_ITEM).map((x) => x.c), inteiro: !!p?.inteiro };
 }
 
-type Achado = ReturnType<typeof acharItens>;
 /**
  * Memória da empresa: o outro nome do produto. O nome igual ao de um cadastro ganha dela, e o serviço já identificado
  * também: a regra nasce do nome de um material. O produto que o cliente não pode ter não está no cadastro lido.
@@ -84,7 +94,9 @@ const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export async function prepararOrcar(i: EntradaOrcar, sessao: ContextoIA): Promise<ResultadoAcao | Pendencia> {
   const ctx = comMemoriaDoPedido(sessao, "preparar_orcamento");
-  const cl = await acharCliente(i.cliente, ctx);
+  let cl = await acharCliente(i.cliente, ctx);
+  // "sta clara", "pad são joão": sem ninguém com o nome dito, procura com a palavra inteira
+  if ("erro" in cl && semAbreviacao(i.cliente) !== i.cliente) { const inteiro = await acharCliente(semAbreviacao(i.cliente), ctx); if (!("erro" in inteiro)) cl = inteiro; }
   if (!("cliente" in cl)) return cl as Pendencia;
   const cliente = cl.cliente!, { empresaId } = ctx, clienteId = clienteDaEscolha(cliente.id), nome = nomeCli(cliente) ?? cliente.nome;
   const l = await acharLocal(clienteId, i.local, ctx);
@@ -104,7 +116,7 @@ export async function prepararOrcar(i: EntradaOrcar, sessao: ContextoIA): Promis
   const tabela = await precosDosItens(empresaId, { clienteId }, achados.flatMap((a) => a.parecidos.map((c) => ({ tipo: c.tipo, id: c.id }))));
   const podeAlterarTabela = podeAlterarPrecoTabela(ctx);
 
-  const baseDe = (i: ItemProcurado): BaseDoPreco | null => { const b = bases.get(chaveDoItem(i)); return b ? { id: b.id, codigo: b.codigo, data: b.data, cliente: b.cliente, preco: b.preco } : null; };
+  const baseDe = (i: ItemProcurado): BaseDoPreco | null => { const b = bases.get(chaveDaBase(i)); return b ? { id: b.id, codigo: b.codigo, data: b.data, cliente: b.cliente, preco: b.preco } : null; };
   const comoOpcao = (c: DoCadastro): OpcaoItem => {
     const daTabela = tabela.get(c.id)?.valorFinal ?? null;
     const doCadastro = c.valorPadrao && c.valorPadrao > 0 ? c.valorPadrao : null;
@@ -134,7 +146,7 @@ export async function prepararOrcar(i: EntradaOrcar, sessao: ContextoIA): Promis
   }));
 
   // Prazo e garantias: o dito; o do orçamento anterior do cliente; o padrão da empresa; o do orçamento de outro cliente
-  const anterior = basePrincipal(achados.flatMap((a, k) => (itens[k].base ? bases.get(chaveDoItem(a.escolhido ? { tipo: a.escolhido.tipo, catalogoId: a.escolhido.id, descricao: a.escolhido.nome } : porTexto(a.dito))) ?? [] : [])));
+  const anterior = basePrincipal(achados.flatMap((a, k) => (itens[k].base ? bases.get(chaveDaBase(a.escolhido ? { tipo: a.escolhido.tipo, catalogoId: a.escolhido.id, descricao: a.escolhido.nome } : porTexto(a.dito))) ?? [] : [])));
   const quais: string[] = [];
   const condicao = (rotulo: string, dita: string | undefined, dele: string | undefined, padrao: string | null) => {
     if (dita) return dita;
