@@ -44,11 +44,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const ip = ipDaRequisicao(req.headers);
   const r = await prisma.orcamento.updateMany({
-    where: { id: orcamento.id, status: "ENVIADO", ...ONDE_DESCONTO_LIVRE },
+    // A data do envio fecha a versão lida, como no aprovar: reaberto e enviado de novo entre a leitura e aqui, não recusa
+    where: { id: orcamento.id, status: "ENVIADO", enviadoEm: orcamento.enviadoEm, ...ONDE_DESCONTO_LIVRE },
     data: { status: "REPROVADO", recusadoEm: new Date(), recusadoPor: parsed.data.nome, recusaMotivo: parsed.data.motivo, recusadoIp: ip },
   });
   if (r.count !== 1) {
-    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });
+    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true, enviadoEm: true } });
+    // Foi enviado de novo neste meio-tempo: a pessoa confere a versão nova antes de responder
+    if (agora?.status === "ENVIADO" && agora.enviadoEm?.getTime() !== orcamento.enviadoEm?.getTime()) return NextResponse.json(corpoVersaoNova(), { status: 409 });
     return naoResponde(agora?.status ?? "");
   }
   await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: "RECUSADO", detalhe: `${parsed.data.nome}: ${parsed.data.motivo}`, ip });
