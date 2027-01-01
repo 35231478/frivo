@@ -72,6 +72,7 @@ import { ROTULO_MEDICOES_NA, ROTULO_MEDIR, acaoDasMedicoes, secaoAbertaAoAbrir, 
 import { ROTULO_ESTADO_EQUIPAMENTO, estadoDoEquipamento, type EstadoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
 import { contagemDoEquipamento, progressoComFotos, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import { useAoSairDaTela } from "@/lib/tecnico/ao-sair-da-tela";
+import { responderSemFoto, semFotoRespondidos } from "@/lib/tecnico/sem-foto-respondido";
 import type { EquipamentoInfo, EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, OperacaoFila, RespostaTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** O que o "N de M" do topo conta (o mesmo número do "Faltam N" do rodapé) */
@@ -480,13 +481,16 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     }
     // Item 16 (2ª rodada): abaixo das fotos mínimas do tipo de OS, o aviso curto com as salas sem foto (esta e as atendidas
     // antes), cada uma um atalho; "Seguir sem foto" segue (o equipamento só não conta como concluído no contador)
-    if (regraFotos && !seguirSemFoto && faltaFotos(e.fotos, regraFotos)) {
-      setSalasAviso(salasSemFotos(x.equipamentos.map((q) => (q.equipamento.id === equipamentoId ? e : q)), regraFotos, equipamentoId));
+    // Uma pergunta só por equipamento: o que já foi respondido não volta na lista nem ao tocar de novo
+    const respondidos = semFotoRespondidos(atividadeId);
+    const faltaFoto = !!regraFotos && !!faltaFotos(e.fotos, regraFotos);
+    if (regraFotos && faltaFoto && !seguirSemFoto && !respondidos.has(equipamentoId)) {
+      setSalasAviso(salasSemFotos(x.equipamentos.map((q) => (q.equipamento.id === equipamentoId ? e : q)), regraFotos, equipamentoId).filter((s) => !respondidos.has(s.equipamentoId)));
       return;
     }
-    // Item 9 (A33): Atenção/Parado sem a foto do problema (opcional) — um lembrete só, e o técnico decide (depois do aviso
-    // das fotos mínimas: com "Seguir sem foto" nele, o lembrete ainda vale para a foto do problema)
-    if (await lembreteFotoProblema(e)) return;
+    // Item 9 (A33): Atenção/Parado sem a foto do problema (opcional) — um lembrete só, e o técnico decide. Quem acabou de
+    // responder "Seguir sem foto" no aviso das fotos mínimas não responde outra pergunta de foto em seguida
+    if (!(faltaFoto && (seguirSemFoto || respondidos.has(equipamentoId))) && await lembreteFotoProblema(e)) return;
     if (!e.feito) await registrar([op({ tipo: "equipamento", dados: { feito: true } })]);
     // T2 (20): sem foto de antes ou de depois (o tipo de OS tem essas abas) avisa, mas não trava — sem as fotos mínimas
     // do item 16 (tipo com 0 e 0, ou retrato antigo), como antes
@@ -936,7 +940,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               const f = faltaFotos(ultimo.current.fotos, regraFotos);
               irParaEtapa(temEtapa("antesDepois") ? "antesDepois" : f && f.antes.tem < f.antes.minimo ? "antes" : "depois");
             }}>
-            <button type="button" onClick={() => { setSalasAviso(null); void concluirEquipamento(true); }} data-seguir-sem-foto
+            <button type="button" onClick={() => { responderSemFoto(atividadeId, salasAviso.map((s) => s.equipamentoId)); setSalasAviso(null); void concluirEquipamento(true); }} data-seguir-sem-foto
               className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">{podePularFotos ? ROTULO_SEGUIR_SEM_FOTO : ROTULO_FOTOS_DEPOIS}</button>
           </AvisoFotosMinimas>
         </Modal>
