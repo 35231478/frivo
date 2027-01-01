@@ -10,6 +10,7 @@ import { agendarPush, notificarRelatorioAprovado } from "@/lib/push/eventos";
 import { MSG_AGUARDA_RT } from "@/lib/relatorio-os/revisao-rt";
 import { linkAguardaRt } from "@/lib/relatorio-os/revisao-rt-server";
 import { relatorioVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 /** A linha do Histórico pede um usuário: o gestor da empresa é só o dono técnico do registro (o texto diz quem aprovou) */
 async function registrarAprovacaoDoRelatorio(empresaId: string, ordemServicoId: string, nome: string) {
@@ -22,7 +23,7 @@ async function registrarAprovacaoDoRelatorio(empresaId: string, ordemServicoId: 
   }
 }
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const parsed = aprovacaoRelatorioSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroValidacaoPublica(parsed.error, "Faltam dados da aprovação. Confira o nome, o CPF e a assinatura.");
@@ -76,3 +77,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   agendarPush(() => notificarRelatorioAprovado(relatorio.empresaId, relatorio.id));
   return NextResponse.json({ ok: true, status: "APROVADO" });
 }
+
+export const POST = rotaDoLink(responder);

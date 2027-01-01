@@ -8,12 +8,13 @@ import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { relatorioObraVencidoNoLink } from "@/lib/publico/validade-server";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 /**
  * GET ?de=&ate=&o=&baixar=1 — o relatório da obra em PDF, pelo link público (só com o token). Nunca custos. O diário de
  * obra só com as opções assinadas (`o`), no período assinado.
  */
-export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const url = new URL(req.url);
   const q = url.searchParams;
@@ -25,3 +26,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   if (await relatorioObraVencidoNoLink(token)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("relatorioObra", token));
   return respostaPdfArquivo(await gerarPdfRelatorio(r), !q.get("baixar"));
 }
+
+export const GET = rotaDoLink(responder);

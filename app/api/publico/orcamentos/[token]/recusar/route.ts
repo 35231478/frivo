@@ -8,6 +8,7 @@ import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-serve
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 import { corpoJaRespondido, corpoVersaoNova, fraseDoOrcamentoRespondido, respondeVersaoAntiga } from "@/lib/publico/ja-respondido";
 import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 const recusaSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome.").max(120),
@@ -26,7 +27,7 @@ function naoResponde(status: string) {
  * Recusa no link público: nome de quem recusa e o motivo, com data/hora e IP. Mesmas regras do
  * aceite (só ENVIADO e dentro da validade; troca atômica). Avisa o responsável (e-mail + sino).
  */
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const corpo = await req.json().catch(() => null);
   const parsed = recusaSchema.safeParse(corpo);
@@ -58,3 +59,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   return NextResponse.json({ ok: true, status: "REPROVADO" });
 }
+
+export const POST = rotaDoLink(responder);

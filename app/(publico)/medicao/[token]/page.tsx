@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import { parcelasDaFatura } from "@/lib/faturamento/parcelas-da-fatura";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -39,7 +40,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   return metadataDaEmpresa(m?.empresaId, { titulo, caminho });
 }
 
-export default async function MedicaoPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
+async function MedicaoPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
   // PC2-11: aberta pelo "Ver a fatura" do portal, a página diz Fatura e não oferece o envio por e-mail e WhatsApp,
   // que é ação do escritório (fica o Imprimir / PDF)
@@ -120,3 +121,5 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
     </div>
   );
 }
+
+export default paginaDoLink(MedicaoPublicaPage);

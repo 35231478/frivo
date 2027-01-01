@@ -13,14 +13,17 @@ import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 // Título = nome do arquivo ao salvar em PDF: "Orçamento 2026-0015 - CLIENTE" (antes: "Imprimir Orçamento | Frivo")
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   return { ...(await metadataDocumentoOrcamento((await params).token)), robots: { index: false, follow: false } };
 }
 
-export default async function ImprimirOrcamentoPage({
+async function ImprimirOrcamentoPage({
   params,
 }: {
   params: Promise<{ token: string }>;
@@ -75,3 +78,5 @@ export default async function ImprimirOrcamentoPage({
     </>
   );
 }
+
+export default paginaDoLink(ImprimirOrcamentoPage);

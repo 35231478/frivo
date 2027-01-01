@@ -26,6 +26,7 @@ import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { RelatorioEmRevisao } from "@/components/public/relatorio-em-revisao";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 }
 
 /** Link público do relatório da OS = VERSÃO DO CLIENTE (só as seções que o cliente vê). */
-export default async function RelatorioOsPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Promise<{ idioma?: string | string[]; origem?: string | string[] }> }) {
+async function RelatorioOsPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Promise<{ idioma?: string | string[]; origem?: string | string[] }> }) {
   const { token } = await params;
   const sp = await searchParams;
   // PC2-19: aberto pelo portal, o topo é o da empresa e só tem "Imprimir / PDF" (idioma e envio são do escritório)
@@ -115,3 +116,5 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
     </div>
   );
 }
+
+export default paginaDoLink(RelatorioOsPage);

@@ -20,6 +20,7 @@ import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 import { inicioHojeBR } from "@/lib/fuso";
 import { modulosDoPortal } from "@/lib/portal/modulos-server";
 import { loginComDestino } from "@/lib/portal/senha-provisoria";
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,7 @@ function EmpresaDaEtiqueta({ nome, logo }: { nome: string; logo: string | null }
   );
 }
 
-export default async function QrPublicoPage({ params }: { params: Promise<{ token: string }> }) {
+async function QrPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const token = tokenDoEndereco((await params).token);
 
   const qrcode = await prisma.qrcode.findUnique({
@@ -234,3 +235,5 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
 
   return <QrPublicoClient dados={dados} />;
 }
+
+export default paginaDoLink(QrPublicoPage);

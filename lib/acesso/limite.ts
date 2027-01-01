@@ -16,7 +16,8 @@ export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_
   | "ADMISSAO_PUBLICA" | "DOCUMENTO_PUBLICO" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
   | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "CHAMADO_QR_ETIQUETA" | "LEAD_CALCULADORA" | "PORTAL_COMENTARIO" | "DOIS_FATORES"
   | "PACOTE_CONTADOR_PUBLICO" | "PORTAL_VIDEO" | "CONFIRMAR_IDENTIDADE"
-  | "AVISOS_LINK" | "AVISOS_MUDANCA";
+  | "AVISOS_LINK" | "AVISOS_MUDANCA"
+  | "LINK_PUBLICO" | "BOLETO_PDF" | "COTACAO_RESPOSTA";
 type Alvo = "email" | "ip" | "usuario";
 
 export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Record<Alvo, number>> }> = {
@@ -69,6 +70,13 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   // O link bom em laço: 30 mudanças por hora por link (o alvo "usuario" é o link). Por link e não por IP: o botão
   // "Cancelar inscrição" do provedor chega dos mesmos IPs para muita gente, e ninguém pode ficar sem sair.
   AVISOS_MUDANCA: { janelaMs: 60 * MIN, max: { usuario: 30 } },
+  // Os documentos pelo link (orçamento, fatura, relatório, obra, cotação, pedido de compra, PMOC, QR, boleto): só LINK QUE
+  // NÃO EXISTE conta, somado em todas as portas (lib/publico/limite-do-link-server).
+  LINK_PUBLICO: { janelaMs: 60 * MIN, max: { ip: 30 } },
+  // O PDF do boleto é pedido ao banco a cada abertura: 30 por hora por boleto (o alvo "usuario" é a cobrança).
+  BOLETO_PDF: { janelaMs: 60 * MIN, max: { usuario: 30 } },
+  // O fornecedor corrige a cotação enquanto ela está aberta: 20 respostas por hora por cotação (o alvo "usuario" é o link).
+  COTACAO_RESPOSTA: { janelaMs: 60 * MIN, max: { usuario: 20 } },
 };
 const RETENCAO_MS = 24 * 60 * MIN;
 

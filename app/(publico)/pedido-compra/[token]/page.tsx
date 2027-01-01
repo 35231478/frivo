@@ -13,12 +13,15 @@ import { pedidoCompraCancelado } from "@/lib/publico/cancelado";
 import { enviosDoPedidoCompra, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const p = await prisma.pedidoCompraInterno.findUnique({ where: { tokenPublico: (await params).token }, select: { numero: true, status: true, empresa: { select: { nome: true, nomeFantasia: true } } } });
   const partes = p && !pedidoCompraCancelado(p.status) ? [`Pedido de compra ${p.numero}`, p.empresa.nomeFantasia || p.empresa.nome] : [];
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   return { ...tituloDeArquivo(partes, "Pedido de compra"), robots: { index: false, follow: false } };
 }
 
@@ -26,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
  * O Pedido de Compra para o fornecedor, sem login (link com token, sem nenhum preço): ver, imprimir
  * ou salvar em PDF. `?imprimir=1` (o "Baixar PDF" da tela) já abre o diálogo de impressão.
  */
-export default async function PedidoCompraPublicoPage({ params, searchParams }: {
+async function PedidoCompraPublicoPage({ params, searchParams }: {
   params: Promise<{ token: string }>; searchParams: Promise<{ imprimir?: string }>;
 }) {
   const [{ token }, sp] = await Promise.all([params, searchParams]);
@@ -72,3 +75,5 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
     </>
   );
 }
+
+export default paginaDoLink(PedidoCompraPublicoPage);

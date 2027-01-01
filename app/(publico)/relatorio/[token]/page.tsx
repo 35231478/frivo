@@ -20,6 +20,7 @@ import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { portalSemValores } from "@/lib/portal/valores-server";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   return metadataDoRelatorioPorToken(token, `/relatorio/${encodeURIComponent(token)}`);
 }
 
-export default async function RelatorioPublicoPage({ params }: { params: Promise<{ token: string }> }) {
+async function RelatorioPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await relatorioVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("relatorio", token)} />;
@@ -93,3 +94,5 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
     </div>
   );
 }
+
+export default paginaDoLink(RelatorioPublicoPage);

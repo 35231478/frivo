@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { previaPorToken } from "@/lib/relatorio-envio/server";
+import { tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 import { metadataDoRelatorio, origemDe } from "@/lib/relatorio-envio/metadata";
 
 /**
@@ -10,6 +11,8 @@ import { metadataDoRelatorio, origemDe } from "@/lib/relatorio-envio/metadata";
 export async function metadataDoLinkComprido({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ t?: string | string[] }>;
 }): Promise<Metadata> {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   const { id } = await params;
   const { t } = await searchParams;
   const achado = await previaPorToken(id, t);

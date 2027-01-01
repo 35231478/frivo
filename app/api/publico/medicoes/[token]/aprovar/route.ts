@@ -8,10 +8,11 @@ import { corpoJaRespondido } from "@/lib/publico/ja-respondido";
 import { agendarPush, notificarFaturaAprovada } from "@/lib/push/eventos";
 import { medicaoVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 import { recusaPeloPortal } from "@/lib/portal/aprovar-pelo-portal-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 const JA_APROVADA = "Esta fatura já foi aprovada. Atualize a página.";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const parsed = aprovacaoMedicaoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroValidacaoPublica(parsed.error, "Faltam dados da aprovação. Confira o nome, o CPF e a assinatura.");
@@ -49,3 +50,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   return NextResponse.json({ ok: true, status: aprovada.status });
 }
+
+export const POST = rotaDoLink(responder);

@@ -16,13 +16,14 @@ import { atividadeVencidaNoLink } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { destinoDoLinkDaAtividade } from "@/lib/relatorio-os/destino-unico-server";
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 /** A prévia do link (R2): a empresa assinante, o serviço, o local e a data; sem o token certo, nada */
 export const generateMetadata = metadataDoLinkComprido;
 
 /** Link público: /relatorio/atividade/<id>?t=<token>. Sem o token certo, 404 (a mesma do id inexistente). */
-export default async function RelatorioAtividadePage({
+async function RelatorioAtividadePage({
   params, searchParams,
 }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string | string[]; imprimir?: string }> }) {
   const { id } = await params;
@@ -81,3 +82,4 @@ export default async function RelatorioAtividadePage({
   );
 }
 
+export default paginaDoLink(RelatorioAtividadePage);

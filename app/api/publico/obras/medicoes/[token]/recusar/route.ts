@@ -6,9 +6,10 @@ import { tratarMedicao } from "@/lib/projetos/rotas-medicao";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { recusaPeloPortal } from "@/lib/portal/aprovar-pelo-portal-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 /** POST { nome?, motivo } — o cliente recusa a medição pelo link: volta a rascunho com o motivo. Público. */
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // Caçada do portal P4-1: aberto pelo portal, vale a permissão "Aprovar faturas" do contato
   const m = await prisma.projetoMedicao.findUnique({ where: { tokenPublico: token }, select: { empresaId: true, projeto: { select: { clienteId: true } } } });
@@ -18,3 +19,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo.");
   return tratarMedicao(async () => NextResponse.json(await recusarPeloLink(token, { ...parsed.data, ip: ipDaRequisicao(req.headers) })));
 }
+
+export const POST = rotaDoLink(responder);

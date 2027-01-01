@@ -28,6 +28,7 @@ import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 
@@ -35,12 +36,14 @@ export const dynamic = "force-dynamic";
 /** G5: a prévia do link com a empresa do orçamento (nome e logo), nunca o Frivo */
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   const [documento, previa] = await Promise.all([metadataDocumentoOrcamento(token), metadataDoOrcamento(token)]);
   // A aba segue com o nome do arquivo do PDF; a prévia do link, com a empresa e sem o nome do cliente
   return { ...previa, title: documento.title };
 }
 
-export default async function OrcamentoPublicoPage({
+async function OrcamentoPublicoPage({
   params,
   searchParams,
 }: {
@@ -239,3 +242,5 @@ function StatusAviso({ tipo, titulo, mensagem }: { tipo: "erro" | "atencao"; tit
     </div>
   );
 }
+
+export default paginaDoLink(OrcamentoPublicoPage);
