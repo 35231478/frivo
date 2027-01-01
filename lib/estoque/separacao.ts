@@ -213,6 +213,13 @@ export function planoConsumo(m: MaterialSeparavel, consumido: number): PlanoCons
   return { ok: true, estorno, saida: c, quantidadeConsumida: c, pendenteDevolucao: arred(m.quantidadeSeparada - estorno) };
 }
 
+/** O consumo informado menos o que o app já baixou da mesma peça: o resto baixa como sempre; tudo pelo app, nada baixa */
+export function consumoAlemDoApp(informado: Extract<PlanoConsumo, { ok: true }>, separada: number, peloApp: number): Extract<PlanoConsumo, { ok: true }> {
+  const c = arred(Math.max(0, informado.quantidadeConsumida - peloApp));
+  const estorno = arred(Math.min(c, separada));
+  return { ok: true, estorno, saida: c, quantidadeConsumida: c, pendenteDevolucao: arred(separada - estorno) };
+}
+
 export type PlanoDesfazerConsumo =
   | { ok: true; /** SAIDA + (estorno da baixa) */ estornoSaida: number; /** RESERVA − (volta à reserva a parte que estava separada) */ reserva: number; estado: EstadoSeparacao | null }
   | { ok: false; erro: string };

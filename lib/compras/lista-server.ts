@@ -15,7 +15,9 @@ import { wherePedidosCompra } from "@/lib/listas/filtros";
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { temModulo } from "@/lib/modulos/servidor";
 import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
-import { INCLUDE_PEDIDO, pedidoParaTela } from "@/lib/compras/pedido-server";
+import { temMedidas } from "@/lib/compras/item-medida-server";
+import { comoComprou } from "@/lib/compras/item-medida";
+import { INCLUDE_PEDIDO, comMedidas, pedidoParaTela } from "@/lib/compras/pedido-server";
 import { listarRecorrencias, type RecorrenciaTela } from "@/lib/compras/recorrencia-server";
 import { FAIXAS_COMPRA, faixaDaUrl, movimentoDoPedido, totaisDaCompra, valorDigitado, SEM_CUSTOS, type FaixaCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
 import { podeVincularNf, type PedidoTela, type StatusPedido, type UsuarioPedido } from "@/lib/compras/pedido";
@@ -69,12 +71,17 @@ const WHERE_FAIXA: Record<Exclude<FaixaCompra, "TODOS" | "RECORRENTE">, Prisma.P
 /** As compras com este total (o do recebimento ou o combinado no pedido): "489,80" na busca */
 async function idsPeloValor(empresaId: string, valorBuscado: number): Promise<string[]> {
   const valor = new Prisma.Decimal(valorBuscado);
+  // A quantidade e o valor exatos da medida da compra (a mesma conferência de item-medida-server)
+  const itens = (await temMedidas()) ? Prisma.sql`(
+        SELECT b.id, b.pedido_id, b.valor_real, CASE WHEN m.id IS NULL THEN b.quantidade ELSE m.quantidade END AS quantidade,
+          CASE WHEN m.valor_compra IS NOT NULL AND ROUND(m.quantidade_compra * m.valor_compra / m.quantidade, 2) = b.valor_estimado THEN m.quantidade_compra * m.valor_compra / m.quantidade ELSE b.valor_estimado END AS valor_estimado
+        FROM pedidos_compra_item b LEFT JOIN compra_item_medidas m ON m.pedido_item_id = b.id AND m.quantidade > 0 AND ROUND(m.quantidade, 2) = b.quantidade WHERE b.pedido_id = p.id)` : Prisma.sql`pedidos_compra_item`;
   const r = await prisma.$queryRaw<{ id: string }[]>`
     SELECT p.id FROM pedidos_compra_interno p
     LEFT JOIN LATERAL (
       SELECT SUM(CASE WHEN x.q > 0 THEN ROUND(x.v, 2) + ROUND(GREATEST(0, i.quantidade - x.q) * COALESCE(i.valor_estimado, x.v / x.q), 2)
         ELSE ROUND(i.quantidade * COALESCE(i.valor_real, i.valor_estimado, 0), 2) END) AS real, SUM(ROUND(i.quantidade * COALESCE(i.valor_estimado, 0), 2)) AS estimado
-      FROM pedidos_compra_item i LEFT JOIN LATERAL (
+      FROM ${itens} i LEFT JOIN LATERAL (
         SELECT SUM(y.q) AS q, SUM(y.q * y.vu) AS v FROM (
           SELECT vi.quantidade AS q, vi.valor_unitario AS vu FROM pedido_compra_vinculos vi WHERE vi.pedido_item_id = i.id
           UNION ALL SELECT ri.quantidade - ri.quantidade_devolvida, ri.valor_unitario FROM pedidos_compra_recebimento_itens ri WHERE ri.pedido_item_id = i.id) y
@@ -205,6 +212,7 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string; so
     } satisfies Prisma.PedidoCompraInternoFindManyArgs, (a) => prisma.pedidoCompraInterno.findMany(a), 4),
     !chaves ? [] : prisma.notaCompra.findMany({ where: { empresaId, id: { in: chaves } }, select: SELECT_AVULSA }),
   ]);
+  await comMedidas(pedidos);
   const dosPedidos = pedidos.map((p): LinhaCompra => {
     const t = pedidoParaTela(p, u);
     return {
@@ -216,7 +224,7 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string; so
         ...p.contasPagar.flatMap((c) => c.notasRecebidas.map((n) => ({ ...n, servico: true }))),
       ].map((n) => [n.id, n])).values()],
       fornecedor: t.fornecedor ? { nome: t.fornecedor.nome, email: t.fornecedor.email ?? null, telefone: t.fornecedor.telefone ?? null } : null,
-      valor: valorDaLinha(t), itens: t.itens.map((i) => `${i.descricao} (${i.quantidade.toLocaleString("pt-BR")} ${i.unidade})`).join(", "),
+      valor: valorDaLinha(t), itens: t.itens.map((i) => ({ descricao: i.descricao, ...comoComprou(i) })).map((i) => `${i.descricao} (${i.quantidade.toLocaleString("pt-BR")} ${i.unidade})`).join(", "),
       origem: t.origem, motivo: t.motivo ?? null, comprador: t.comprador?.nome ?? null, tokenPublico: t.tokenPublico,
       podeAlterar: t.compra!.podeAlterar, podeReceber: !!t.podeReceber, podeEnviar: !!t.podeEnviar, podeDuplicar: !!t.podeDuplicar, podeExcluir: !!t.podeExcluir,
     };

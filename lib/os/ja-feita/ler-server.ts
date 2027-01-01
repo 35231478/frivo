@@ -82,7 +82,7 @@ export async function completarPeloCadastro(l: LeituraFala, fala: string, ctx: C
 }
 
 /** O material citado, sem equipamento: a mesma leitura do Contar o que foi feito, com a OS inteira no lugar do aparelho */
-function materiaisDaFala(fala: string): CartaoJaFeita["materiais"] {
+export function materiaisDaFala(fala: string): CartaoJaFeita["materiais"] {
   if (!fala) return [];
   const r = contarPelaRegra(aplicarCorrecao(fala), { equipamentos: [{ id: "os", nome: "", apelidos: [], itens: [], respostas: {} }], atualId: "os", pmoc: false });
   return r.equipamentos.flatMap((e) => e.pecas).map((x) => ({ descricao: x.descricao.slice(0, 160), quantidade: x.quantidade, unidade: x.unidade.slice(0, 12), trecho: x.trecho }));

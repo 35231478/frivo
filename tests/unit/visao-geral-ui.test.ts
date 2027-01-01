@@ -97,6 +97,16 @@ describe("Precisa da sua atenção (Painel operacional)", () => {
     expect(txt(caixa)).not.toContain("R$");
   });
 
+  it("solicitação urgente: o cartão fica em vermelho e diz quantas; uma só abre ela, com a sugestão", () => {
+    render(createElement(SecaoAtencao, { d: { ...D, urgentes: 1, solicitacaoId: "s9" }, verSolicitacoes: true }));
+    expect(txt($('[data-cartao="solicitacoes"]'))).toBe("3 Solicitações aguardando triagem 1 urgente · 2 do portal ou QR Code · 1 do WhatsApp");
+    expect($('[data-cartao="solicitacoes"] .text-atrasado')).not.toBeNull();
+    expect(href('[data-numero-painel="solicitacoes"]')).toBe(URL_SOLICITACOES);
+    render(createElement(SecaoAtencao, { d: { ...D, solicitacoes: 1, origem: { portal: 1, whatsapp: 0 }, urgentes: 0, solicitacaoId: "s9" }, verSolicitacoes: true }));
+    expect(href('[data-numero-painel="solicitacoes"]')).toBe("/solicitacoes?id=s9");
+    expect($('[data-cartao="solicitacoes"] .text-atrasado')).toBeNull();
+  });
+
   it("sem nada pendente, os números ficam neutros e dizem que está em dia; sem a triagem, só as atrasadas", () => {
     render(createElement(SecaoAtencao, { d: { atrasadas: 0, maiorAtraso: 0, solicitacoes: 0, origem: { portal: 0, whatsapp: 0 } }, verSolicitacoes: false }));
     expect($('[data-cartao="atrasadas"] .text-atrasado')).toBeNull();
@@ -117,15 +127,17 @@ describe("Precisa da sua atenção (Painel operacional)", () => {
   });
 
   it("o urgente do dia só aparece quando existe, e cada número abre a lista da mesma regra", () => {
-    const urgente = { naoIniciadas: 3, prazoHoje: 2, paradas: { total: 4, motivos: [{ motivo: "Sem acesso", quantidade: 1 }, { motivo: "Falta de peça/material", quantidade: 3 }] }, esperando: { total: 1, conversaId: "c1" } };
+    const urgente = { naoIniciadas: 3, prazoHoje: 2, paradas: { total: 4, motivos: [{ motivo: "Sem acesso", quantidade: 1 }, { motivo: "Falta de peça/material", quantidade: 3 }] }, esperando: { total: 1, conversaId: "c1" }, orcamentosParados: 2 };
     render(createElement(SecaoAtencao, { d: { ...D, ...urgente }, verSolicitacoes: true }));
-    expect([...caixa.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["atrasadas", "nao-iniciadas", "paradas", "esperando", "prazo-hoje", "solicitacoes"]);
+    expect([...caixa.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["atrasadas", "nao-iniciadas", "paradas", "esperando", "prazo-hoje", "orcamentos-parados", "solicitacoes"]);
     expect(href('[data-numero-painel="nao-iniciadas"]')).toBe("/atividades?passouHorario=1&sort=agendamento&dir=asc");
     expect(href('[data-numero-painel="paradas"]')).toBe("/atividades?pendencia=impedimento&arquivadas=1");
     expect(href('[data-numero-painel="prazo-hoje"]')).toBe("/ordens?prazo=hoje&periodo=todos");
     expect(href('[data-numero-painel="esperando"]')).toBe("/atendimento?c=c1");
+    expect(href('[data-numero-painel="orcamentos-parados"]')).toBe("/orcamentos?semResposta=7&periodo=todos");
+    expect(txt($('[data-cartao="orcamentos-parados"]'))).toBe("2 Orçamentos sem resposta Enviados há 7 dias ou mais");
     expect(txt($('[data-cartao="paradas"]'))).toBe("4 Atividades paradas Falta de peça/material: 3 · Sem acesso: 1");
-    render(createElement(SecaoAtencao, { d: { ...D, naoIniciadas: 0, prazoHoje: 0, paradas: { total: 0, motivos: [] }, esperando: { total: 0, conversaId: null } }, verSolicitacoes: true }));
+    render(createElement(SecaoAtencao, { d: { ...D, naoIniciadas: 0, prazoHoje: 0, paradas: { total: 0, motivos: [] }, esperando: { total: 0, conversaId: null }, orcamentosParados: 0 }, verSolicitacoes: true }));
     expect(caixa.querySelectorAll("[data-cartao]")).toHaveLength(2);
   });
 
@@ -416,6 +428,15 @@ describe("Equipe hoje", () => {
   it("o técnico com visita na mão e o app calado: há quanto tempo está sem sinal, na tabela e no cartão", () => {
     render(createElement(SecaoEquipe, { d: { total: 1, outros: 0, linhas: [linha({ semSinal: "Sem sinal há 1 h 20 min" })] } } as any));
     expect([...caixa.querySelectorAll("[data-sem-sinal]")].map((x) => txt(x))).toEqual(["Sem sinal há 1 h 20 min", "Sem sinal há 1 h 20 min"]);
+  });
+
+  it("a visita que passou da hora: o atraso ao lado do horário, na tabela e no cartão, e o número da OS não quebra", () => {
+    render(createElement(SecaoEquipe, { d: { total: 1, outros: 0, linhas: [
+      linha({ atraso: "Não iniciada há 40 min", atual: { osId: "os1", numero: "OS-1242", cliente: "Hospital", emAndamento: false, hora: "10:00" } }),
+    ] } } as any));
+    expect([...caixa.querySelectorAll("[data-nao-iniciada]")].map((x) => txt(x))).toEqual(["Não iniciada há 40 min", "Não iniciada há 40 min"]);
+    expect(txt($("[data-cartao-equipe]"))).toContain("10:00 · Não iniciada há 40 min");
+    expect($("[data-cartao-equipe] .whitespace-nowrap")?.textContent).toBe("OS-1242");
   });
 
   it("sem atividade hoje: uma linha só", () => {

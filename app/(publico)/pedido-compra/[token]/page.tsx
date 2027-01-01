@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { aplicarMedidas, type ComMedida } from "@/lib/compras/item-medida-server";
+import { comoComprou } from "@/lib/compras/item-medida";
 import { origemDoPedidoCompleto } from "@/lib/compras/pedido-server";
 import { PedidoCompraDocumento } from "@/components/compras/pedido-compra-documento";
 import { tituloDeArquivo } from "@/lib/impressao/titulo-arquivo-server";
@@ -49,6 +51,7 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
   // SEG-12: 180 dias desde o último envio ao fornecedor (quem está logado no sistema, na empresa do pedido, abre sempre)
   if (await linkVencidoParaQuemAbre({ empresaId: p.empresaId }, enviosDoPedidoCompra(p))) return <LinkVencido empresa={await empresaDoLink(p.empresaId)} />;
 
+  await aplicarMedidas(prisma, p.itens);
   return (
     <>
       <EstiloFolha />
@@ -59,7 +62,8 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
             pedido={{
               numero: p.numero, emitidoEm: p.criadoEm, prazoNecessario: p.prazoNecessario, observacao: p.observacao, motivo: p.motivo,
               origem: origemDoPedidoCompleto(p), comprador: p.comprador, fornecedor: p.fornecedor,
-              itens: p.itens.map((i) => ({ descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade })),
+              // O fornecedor lê como foi comprado: 2 rolos, não 30 m
+              itens: p.itens.map((i) => ({ descricao: i.descricao, ...comoComprou({ quantidade: Number(i.quantidade), unidade: i.unidade, medida: (i as ComMedida).medida }) })),
             }}
           />
         </div>

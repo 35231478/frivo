@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement as h, Suspense, use, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MSG_PLANOS_ATUALIZADOS, MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
+import { MSG_PLANOS_ATUALIZADOS, MSG_SEM_CONEXAO, corpoVersaoNova } from "@/lib/publico/ja-respondido";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -88,6 +88,35 @@ describe("rede lenta: um toque, um envio, e o resultado na frente da pessoa", ()
     await montar(await aviso(), null);
     expect($("[data-resultado]")).not.toBeNull();
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("orçamento enviado de novo com a página aberta", () => {
+  const pagina = async (versao: string) => h((await import("@/components/orcamento/resposta-publica")).RespostaPublica, { token: "t", versao });
+  const corpos = () => vi.mocked(fetch).mock.calls.map(([, i]) => JSON.parse(String(i?.body)).versao);
+  it("aprovar: avisa, traz a versão nova e limpa a assinatura; a resposta seguinte vai com a versão lida", async () => {
+    responder = () => json(409, corpoVersaoNova());
+    await montar(await pagina("1-1000.00"), await pagina("2-1500.00"));
+    await tocar("[data-abrir-aprovacao]");
+    await digitar("input[id$=-nome]", "Juliana Ramos"); await digitar("input[id$=-cpf]", "529.982.247-25");
+    await tocar("[data-confirmar-aprovacao]");
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+    expect(nav.limpar).toHaveBeenCalledTimes(1);
+    await act(async () => { chegou(); }); await esperar();
+    expect($("[role=alert]")!.textContent).toContain("A empresa enviou uma versão nova deste orçamento.");
+    responder = () => json(200, { ok: true });
+    await tocar("[data-confirmar-aprovacao]");
+    expect(corpos()).toEqual(["1-1000.00", "2-1500.00"]);
+  });
+  it("recusar: a resposta não vale pela versão antiga e a página se atualiza", async () => {
+    responder = () => json(409, corpoVersaoNova());
+    await montar(await pagina("1-1000.00"), await pagina("2-1500.00"));
+    await tocar("[data-abrir-recusa]"); await digitar("[data-recusa-nome]", "Juliana Ramos"); await digitar("[data-recusa-motivo]", "Preço acima do esperado");
+    await tocar("[data-confirmar-recusa]");
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+    expect(corpos()).toEqual(["1-1000.00"]);
+    await act(async () => { chegou(); }); await esperar();
+    expect($("[role=alert]")!.textContent).toContain("Confira o valor e os itens");
   });
 });
 

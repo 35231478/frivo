@@ -13,6 +13,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { aplicarMedidas, mudarQuantidade } from "@/lib/compras/item-medida-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { arred } from "@/lib/estoque/regras";
 import { custosMedios } from "@/lib/estoque/custo";
@@ -86,7 +87,7 @@ export async function movimentosDasObras(db: Db, empresaId: string, projetoIds: 
     }) : Promise.resolve([]),
     projetoIds.length ? db.pedidoCompraInterno.findMany({
       where: { empresaId, projetoId: { in: projetoIds } }, orderBy: { criadoEm: "desc" },
-      select: { id: true, numero: true, status: true, projetoId: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
+      select: { id: true, numero: true, status: true, projetoId: true, itens: { select: { id: true, produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
     }) : Promise.resolve([]),
     projetoIds.length ? db.notaCompraItem.findMany({
       where: { projetoId: { in: projetoIds }, produtoId: { not: null }, nota: { empresaId, status: "LANCADA", lancadaPelaCompra: false } },
@@ -94,6 +95,7 @@ export async function movimentosDasObras(db: Db, empresaId: string, projetoIds: 
     }) : Promise.resolve([]),
   ]);
 
+  await aplicarMedidas(db, pedidos.flatMap((p) => p.itens));
   const resultado = new Map<string, MovimentosDaObra>();
   for (const projetoId of projetoIds) {
     const etapas = etapaDaOs.get(projetoId)!;
@@ -305,9 +307,10 @@ export async function solicitarCompraDaObra(empresaId: string, quem: QuemFez, pr
     const textoItens = (itens: { descricao: string; quantidade: number; unidade: string }[]) => itens.map((i) => `${i.descricao} ${String(i.quantidade).replace(".", ",")} ${i.unidade}`).join("; ");
     if (plano.acao === "acrescentar") {
       const pedido = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id: plano.pedidoId }, select: { id: true, numero: true, itens: { select: { id: true, produtoId: true, quantidade: true } } } });
+      await aplicarMedidas(tx, pedido.itens);
       for (const it of plano.itens) {
         const existente = pedido.itens.find((i) => i.produtoId === it.produtoId);
-        if (existente) await tx.pedidoCompraItem.update({ where: { id: existente.id }, data: { quantidade: arred(Number(existente.quantidade) + it.quantidade) } });
+        if (existente) await mudarQuantidade(tx, empresaId, existente.id, Number(existente.quantidade) + it.quantidade);
         else await tx.pedidoCompraItem.create({ data: { pedidoId: pedido.id, produtoId: it.produtoId, descricao: it.descricao, quantidade: it.quantidade, unidade: it.unidade } });
       }
       await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "EDITADO", usuarioId: quem.usuarioId, detalhe: `Faltantes da obra ${obra.numero}: ${plano.itens.map((i) => `${i.descricao} +${i.quantidade} ${i.unidade}`).join("; ")}`.slice(0, 1000) }, tx);

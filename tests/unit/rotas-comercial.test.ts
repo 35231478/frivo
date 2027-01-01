@@ -20,7 +20,7 @@ vi.mock("@/lib/prisma", () => {
       return null;
     },
   });
-  const prisma: any = new Proxy({}, { get: (_t, nome: string) => (nome === "$transaction" ? async (fn: any) => fn(prisma) : model(nome)) });
+  const prisma: any = new Proxy({}, { get: (_t, nome: string) => (nome === "$transaction" ? async (fn: any) => fn(prisma) : nome === "$queryRaw" ? async () => [] : model(nome)) });
   return { prisma };
 });
 const sessao = vi.hoisted(() => ({ atual: null as any }));
@@ -132,7 +132,7 @@ describe("usos legítimos fora do módulo comercial continuam funcionando", () =
 
   // O status anda sozinho (enviar o PC → "Em cotação"; baixar o PDF não muda); quem baixa/envia é Compras ou o comprador
   it("comprador designado baixa/envia o PC do pedido; outro técnico não", async () => {
-    overrides.set("pedidoCompraInterno.findFirst", async () => ({ id: "pc1", numero: "PC-1", status: "SOLICITADO", tokenPublico: "t", compradorId: "comprador", ordemServicoId: "os1", orcamentoId: null, ordemServico: null, fornecedor: null }));
+    overrides.set("pedidoCompraInterno.findFirst", async () => ({ id: "pc1", numero: "PC-1", status: "SOLICITADO", tokenPublico: "t", compradorId: "comprador", ordemServicoId: "os1", orcamentoId: null, ordemServico: null, fornecedor: null, itens: [], recebimentos: [] }));
     logar(PRESETS.TECNICO, "comprador");
     expect(await passou(async () => (await rotas.enviarPedido()).POST(req("/x", "POST", { canal: "BAIXAR" }), p({ id: "pc1" })))).toBe(true);
     logar(PRESETS.TECNICO, "outro");

@@ -89,16 +89,16 @@ export function textoDoDesfecho(p: PropostaNaConversa): string {
 }
 
 /** Manda o selo. A resposta tem o "feito" ou o motivo; `fecha` = não adianta tentar de novo com este selo */
-async function mandarSelo(corpo: Record<string, unknown>, espera: number): Promise<{ feito: FeitoIA } | { erro: string; fecha: boolean; href?: string }> {
+async function mandarSelo(corpo: Record<string, unknown>, espera: number, rota = "/api/ia/acoes"): Promise<{ feito: FeitoIA } | { erro: string; fecha: boolean; href?: string }> {
   const ctrl = new AbortController();
   const prazo = setTimeout(() => ctrl.abort(), espera);
   try {
-    const res = await fetch("/api/ia/acoes", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal, body: JSON.stringify(corpo) });
+    const res = await fetch(rota, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal, body: JSON.stringify(corpo) });
     const j = await res.json().catch(() => ({}));
     const feito = res.ok ? feitoValido(j?.feito) : null;
     if (feito) return { feito };
     // Vencida, já confirmada ou sem permissão: o cartão fecha com o motivo (preparar de novo é pelo chat)
-    return { erro: typeof j?.erro === "string" ? j.erro : "Não foi possível salvar. Tente de novo.", fecha: [403, 409, 410].includes(res.status), ...(typeof j?.href === "string" && j.href.startsWith("/") && { href: j.href }) };
+    return { erro: typeof j?.erro === "string" ? j.erro : "Não foi possível salvar. Tente de novo.", fecha: [403, 404, 409, 410].includes(res.status), ...(typeof j?.href === "string" && j.href.startsWith("/") && { href: j.href }) };
   } catch {
     return { erro: ctrl.signal.aborted ? MSG_SEM_RESPOSTA : MSG_SEM_CONEXAO, fecha: false };
   } finally {
@@ -177,12 +177,14 @@ function DesfazerDoCartao({ feito, aoDesfazer }: { feito: FeitoIA; aoDesfazer: (
   );
 }
 
-export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
+export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir, rota }: {
   proposta: PropostaNaConversa;
   aoMudar: (d: DesfechoProposta) => void;
   /** Nova OS, Concluir OS e Novo orçamento: o que a pessoa editou no cartão, para a conversa guardar */
   aoEditar?: (x: { formulario: FormularioOs } | { fechamento: FormularioFechar } | { orcar: FormularioOrcar }) => void;
   aoAbrir?: () => void;
+  /** O cartão que veio do WhatsApp confirma na rota dele, que guarda o selo no servidor */
+  rota?: string;
 }) {
   const conectado = useConectado();
   const [gravando, setGravando] = useState(false);
@@ -226,7 +228,7 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
     const orcamento = orcando ? montarEdicaoOrcar(orcando) : undefined;
     if (orcando && !orcamento) { setFaltasOrcar(faltasDoCartao(orcando)); setErro("Confira os campos marcados."); return; }
     setGravando(true); setErro(null);
-    const r = await mandarSelo({ token: proposta.token, ...(edicao && { edicao }), ...(escolhas && { fechamento: escolhas }), ...(orcamento && { orcar: orcamento }), ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
+    const r = await mandarSelo({ token: proposta.token, ...(edicao && { edicao }), ...(escolhas && { fechamento: escolhas }), ...(orcamento && { orcar: orcamento }), ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS, rota);
     setGravando(false);
     if ("feito" in r) aoMudar({ situacao: "feita", feito: r.feito });
     else if (r.fecha) aoMudar({ situacao: "encerrada", motivo: r.erro, ...(r.href && { href: r.href }) });

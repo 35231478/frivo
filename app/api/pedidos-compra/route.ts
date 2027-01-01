@@ -6,6 +6,8 @@ import { daLista } from "@/lib/listagem/valor-do-endereco";
 import { auth } from "@/lib/auth";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { ErroMedida, aplicarMedidas, itensParaGravar, medidaNoCreate, type ComMedida } from "@/lib/compras/item-medida-server";
+import { comoComprou } from "@/lib/compras/item-medida";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { pedidoCompraSchema } from "@/lib/validations";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -95,9 +97,10 @@ export async function GET(req: NextRequest) {
     // Dentro de uma OS, orçamento, obra ou situação: todos. Sem filtro, os 200 mais recentes (nenhuma tela pede a lista solta)
     ...(ordemServicoId || orcamentoId || projetoId || status ? {} : { take: 200 }),
   });
+  await aplicarMedidas(prisma, pedidos.flatMap((x) => x.itens));
   // Quem só enxerga a OS, o orçamento ou a obra vê o andamento, sem preço (lib/compras/pedido › veValoresDoPedido)
   return NextResponse.json(pedidos.map((x) => (veValoresDoPedido(u, x) ? x : {
-    ...x, itens: x.itens.map((i) => ({ ...i, valorEstimado: null, valorReal: null })),
+    ...x, itens: x.itens.map((i: (typeof x.itens)[number] & ComMedida) => ({ ...i, valorEstimado: null, valorReal: null, ...(i.medida && { medida: { ...i.medida, valor: null } }) })),
     frete: null, seguro: null, impostos: null, outrasDespesas: null, desconto: null, parcelas: null, contaBancariaId: null, formaPagamento: null,
   })));
 }
@@ -119,7 +122,11 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
-  const data = parsed.data;
+  let itens: Awaited<ReturnType<typeof itensParaGravar<(typeof parsed.data.itens)[number]>>>;
+  // A tela manda na unidade da compra (2 rolos); o pedido grava na do produto (30 m), com a medida ao lado
+  try { itens = await itensParaGravar(prisma, u.empresaId, parsed.data.itens); }
+  catch (e) { if (e instanceof ErroMedida) return erroNoCampo(`itens.${e.item}.fatorConversao`, e.message); throw e; }
+  const data = { ...parsed.data, itens };
   const ordemServicoId = data.ordemServicoId || null;
   const orcamentoId = data.orcamentoId || null;
   const projetoId = data.projetoId || null;
@@ -212,7 +219,7 @@ export async function POST(req: NextRequest) {
         itens: {
           create: data.itens.map((it) => ({
             produtoId: it.produtoId || null, descricao: it.descricao, quantidade: it.quantidade, unidade: it.unidade,
-            valorEstimado: it.valorEstimado ?? null, observacao: it.observacao ?? null,
+            valorEstimado: it.valorEstimado ?? null, observacao: it.observacao ?? null, ...medidaNoCreate(empresaId, it.medida),
           })),
         },
       },
@@ -224,6 +231,7 @@ export async function POST(req: NextRequest) {
         projeto: { select: { numero: true, titulo: true } },
       },
     });
+    if (data.itens.some((i) => i.medida)) await aplicarMedidas(tx, pedido.itens);
     await registrarEventoPedido({
       empresaId, pedidoId: pedido.id, tipo: "CRIADO", usuarioId: u.id,
       detalhe: `${pedido.itens.length} ${pedido.itens.length === 1 ? "item" : "itens"}${avulso ? ` · ${pedido.motivo}` : ""}${compra ? ` · ${LABEL_MOVIMENTO[compra.movimento]}` : ""}`,
@@ -264,7 +272,7 @@ export async function POST(req: NextRequest) {
       : pedido.projeto ? `Obra: ${pedido.projeto.numero} — ${pedido.projeto.titulo}` : `Avulso: ${pedido.motivo}`;
   const mensagem =
     `*Pedido de Compra ${pedido.numero}*\n${origemTxt}\n` +
-    pedido.itens.map((i) => `- ${i.descricao} — ${Number(i.quantidade).toLocaleString("pt-BR")} ${i.unidade}`).join("\n") + "\n" +
+    pedido.itens.map((i) => ({ descricao: i.descricao, ...comoComprou({ quantidade: Number(i.quantidade), unidade: i.unidade, medida: (i as ComMedida).medida }) })).map((i) => `- ${i.descricao} — ${i.quantidade.toLocaleString("pt-BR")} ${i.unidade}`).join("\n") + "\n" +
     (pedido.prazoNecessario ? `Prazo: ${formatarData(pedido.prazoNecessario)}\n` : "") +
     (pedido.observacao ? `Observação: ${pedido.observacao}\n` : "") +
     `Ver detalhes: ${link}`;

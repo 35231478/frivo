@@ -57,6 +57,9 @@ export interface EscopoDoSino {
   osSemTecnico: boolean;
   /** Orçamento enviado que vence até o prazo do aviso (lib/orcamentos/ciclo): quem vê orçamentos; entra no número */
   orcamentosVencendo: boolean;
+  /** Orçamento com desconto acima do limite, esperando a decisão (lib/orcamentos/aprovacao-desconto) — quem tem
+   * Orçamentos › Aprovar desconto; entra no número */
+  descontosAAprovar: boolean;
   /** Contas a pagar que vencem hoje: quem abre a lista (Financeiro › Visualizar); só no painel, fora do número */
   contasPagarHoje: boolean;
   /** Contas a receber que vencem hoje: quem abre a lista (Financeiro › Contas a receber); só no painel */
@@ -159,6 +162,7 @@ export function escopoDoSino({ permissoes, role, restrito, somenteLeitura = fals
     despesasCampo: daEmpresa && podeAprovarDespesasCampo(permissoes, role),
     osSemTecnico: daEmpresa && verOrdens,
     orcamentosVencendo: daEmpresa && p("orcamentos", "visualizar"),
+    descontosAAprovar: daEmpresa && p("orcamentos", "visualizar") && p("orcamentos", "aprovarDesconto"),
     contasPagarHoje: daEmpresa && p("financeiro", "visualizar"),
     contasReceberHoje: daEmpresa && p("financeiro", "contasReceber"),
     pedidosCliente: daEmpresa && verOrdens,

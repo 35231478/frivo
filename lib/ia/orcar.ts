@@ -28,7 +28,7 @@ const TEXTO_ORIGEM: Record<Exclude<OrigemPreco, "SEM">, string> = {
 export interface BaseDoPreco { id: string; codigo: string; /** AAAA-MM-DD */ data: string; cliente: string; preco: number }
 const dataCurta = (d: string) => d.split("-").reverse().join("/");
 /** De onde veio o preço, ou por que está em branco. O preço do cadastro aparece quando não é o do orçamento anterior */
-export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opcoes"> & Partial<Pick<ItemOrcar, "base" | "cadastro" | "faltas">>): string {
+export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opcoes"> & Partial<Pick<ItemOrcar, "base" | "cadastro" | "faltas" | "maisOpcoes">>): string {
   if (i.origem === "ORCAMENTO" && i.base) {
     const { codigo, data, cliente, preco } = i.base;
     return `Preço do orçamento ${codigo}, ${dataCurta(data)}, ${cliente || "mesmo cliente"}${i.cadastro != null && round2(i.cadastro) !== round2(preco) ? `. No cadastro: ${formatarMoeda(i.cadastro)}` : ""}`;
@@ -38,6 +38,7 @@ export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opco
     const f = i.faltas ?? [];
     return f.length ? `Sem preço no cadastro. Falta para o preço sugerido: ${f[0].charAt(0).toLowerCase()}${f[0].slice(1)}${f.length > 1 ? ` e mais ${f.length - 1}` : ""}.` : "Sem preço no cadastro. Informe o preço.";
   }
+  if (i.maisOpcoes) return `Mais de ${i.opcoes.length} itens parecidos no cadastro. Detalhe o item no pedido ou informe o preço.`;
   return i.opcoes.length ? "Item não identificado. Escolha no cadastro ou informe o preço." : "Item fora do cadastro. Informe o preço.";
 }
 
@@ -66,6 +67,8 @@ export interface ItemOrcar {
   metros: MetrosDoItem | null;
   materiais: MaterialOrcamento[];
   opcoes: OpcaoItem[];
+  /** O cadastro tem mais parecidos do que os de `opcoes` */
+  maisOpcoes?: true;
   /** O que foi dito e não cabe em outro campo: vai na observação da linha */
   nota: string;
 }
@@ -112,7 +115,8 @@ export interface EdicaoOrcar {
 }
 
 export const MAX_ITENS_ORCAR = 12;
-export const MAX_OPCOES_ITEM = 5;
+/** Os parecidos do cadastro que o cartão leva, com busca no campo. Acima disso, o item avisa (`maisOpcoes`) */
+export const MAX_OPCOES_ITEM = 40;
 export const LIMITE_TEXTO_ORCAR = 5000;
 export const LIMITE_CONDICAO = 200;
 export const PRECO_MAX = 9_999_999;
@@ -275,7 +279,7 @@ export function orcarValido(v: unknown): FormularioOrcar | null {
     if (!nome || !chave) return [];
     return [{
       chave, nome, dito: texto(i.dito, 200) || nome, tipo: tipoDe(i.tipo), catalogoId: id(i.catalogoId), quantidade: numero(i.quantidade), preco: numero(i.preco), origem: origemDe(i.origem), tabela: numero(i.tabela), base: baseValida(i.base), cadastro: numero(i.cadastro), ...faltasDoPreco(i.faltas),
-      nota: texto(i.nota, 200), metros: metrosDoCartao(i.metros), materiais: materiaisDoCartao(i.materiais),
+      ...(i.maisOpcoes === true && { maisOpcoes: true as const }), nota: texto(i.nota, 200), metros: metrosDoCartao(i.metros), materiais: materiaisDoCartao(i.materiais),
       opcoes: lista(i.opcoes, MAX_OPCOES_ITEM).flatMap((o) => (id(o.id) && texto(o.nome, 200) ? [{ id: id(o.id)!, tipo: tipoDe(o.tipo), nome: texto(o.nome, 200), preco: numero(o.preco), origem: origemDe(o.origem), tabela: numero(o.tabela), base: baseValida(o.base), cadastro: numero(o.cadastro), ...faltasDoPreco(o.faltas) }] : [])),
     }];
   });

@@ -10,7 +10,7 @@
  * Cada pessoa liga e desliga cada tipo (Perfil › Notificações). Sem preferência gravada, tudo ligado.
  */
 import { contaEncerrada } from "@/lib/financeiro/boleto-problema";
-import { pode, type Permissoes } from "@/lib/permissoes";
+import { pode, podeVerNotasRecebidas, type Permissoes } from "@/lib/permissoes";
 import { podeAprovarDespesasCampo } from "@/lib/despesas-campo/acesso";
 import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { ehNotaBaixa } from "@/lib/alertas/sino";
@@ -20,7 +20,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "VISITA_ASSUMIDA" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "ASSINATURA" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "NOTA_CANCELADA" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "VISITA_ASSUMIDA" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "ASSINATURA" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -79,11 +79,12 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
   { id: "ASSINATURA", rotulo: "Assinatura do colaborador", dica: "O colaborador assinou ou recusou um documento pelo link ou pelo app.", podeReceber: (q) => escritorio(q) && (p(q, "admissao", "gerenciar") || p(q, "documentos", "criar")) },
   { id: "ESTOQUE_NEGATIVO", rotulo: "Saldo negativo por uso em campo", dica: "O material lançado em campo deixou um produto com saldo negativo.", podeReceber: (q) => escritorio(q) && p(q, "estoque", "visualizar") },
+  { id: "NOTA_CANCELADA", rotulo: "NF cancelada depois do lançamento", dica: "O emitente cancelou uma NF de compra já lançada. Vai para quem lançou a nota; tocar abre a nota com o que desfazer.", podeReceber: (q) => escritorio(q) && podeVerNotasRecebidas(q.permissoes, q.role ?? undefined) },
 ];
 
 /** O módulo da empresa de cada aviso do escritório: desligado, o aviso não sai (o toque abriria uma tela desligada) */
 export const MODULO_DO_TIPO: Partial<Record<TipoPush, string>> = {
-  DESPESA: "financeiro", PAGAMENTO_RECEBIDO: "financeiro", CONTA_VENCE: "financeiro", IA_LIMITE: "frivoIa", ORCAMENTO_RESPOSTA: "orcamentos", ORCAMENTO_DESCONTO: "orcamentos", ESTOQUE_NEGATIVO: "estoque", WHATSAPP_ALARME: "whatsapp",
+  DESPESA: "financeiro", PAGAMENTO_RECEBIDO: "financeiro", CONTA_VENCE: "financeiro", IA_LIMITE: "frivoIa", ORCAMENTO_RESPOSTA: "orcamentos", ORCAMENTO_DESCONTO: "orcamentos", ESTOQUE_NEGATIVO: "estoque", NOTA_CANCELADA: "estoque", WHATSAPP_ALARME: "whatsapp",
 };
 
 const PREVISTOS: TipoPush[] = [];
@@ -433,6 +434,16 @@ export function msgContasDoDia(a: { pagar: { q: number; v: number } | null; rece
 export function msgEstoqueNegativo(a: { produto: string; saldo: number; unidade?: string | null; osNumero?: string | null }): MensagemPush {
   const saldo = `${a.saldo.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}${a.unidade ? ` ${a.unidade}` : ""}`;
   return { titulo: "Saldo negativo por uso em campo", corpo: juntar(a.produto, `saldo ${saldo}`, a.osNumero ? rotuloDaOs(a.osNumero) : null), url: "/estoque?situacao=negativo", tag: "estoque-negativo", acao: "Ver estoque" };
+}
+
+/** A NF cancelada pelo emitente depois de lançada: o aviso diz o que ela deixou; a nota lista item por item */
+export function msgNotaCancelada(a: { notaId: string; numero: string; fornecedor: string; produtos: number; contas: number; compra?: string | null }): MensagemPush {
+  const resta = [a.produtos ? `${a.produtos} ${a.produtos === 1 ? "produto" : "produtos"} no estoque` : null, a.contas ? `${a.contas} ${a.contas === 1 ? "conta" : "contas"} a pagar` : null].filter(Boolean).join(" e ");
+  return {
+    titulo: `NF ${curto(a.numero, 20)} cancelada pelo emitente`,
+    corpo: juntar(curto(a.fornecedor, 60), a.compra ? `compra ${a.compra} já lançada` : `a desfazer: ${resta}`),
+    url: `/estoque/notas/${a.notaId}`, tag: `nota-cancelada-${a.notaId}`, acao: "Ver nota",
+  };
 }
 
 export function msgPedidoRecebido(a: { pedidoId: string; numero: string; cliente?: string | null; itens: number; url: string }): MensagemPush {

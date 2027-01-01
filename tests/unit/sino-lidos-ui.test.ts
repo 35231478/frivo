@@ -102,6 +102,18 @@ describe("sino: o toque marca como lido", () => {
     expect([numero(), gravacoes()]).toEqual(["1", []]);
   });
 
+  it("solicitação urgente vai para o alto da lista e diz quantas são; sem urgente, fica onde sempre esteve", async () => {
+    const ordem = () => $$("[data-sino-item]").map((a) => txt(a));
+    const base = { orcamentosRespondidos: 4, prazosVencidos: 2, total: 9, totalGeral: 9 };
+    await sino({ ...base, chamadosPortal: 3, chamadosUrgentes: 1, chamadoPortalId: "s1" });
+    expect(ordem()[0]).toBe("Solicitações de clientes1 urgente3");
+    expect(link("Solicitações de clientes")?.getAttribute("href")).toBe("/solicitacoes");
+    await sino({ ...base, chamadosPortal: 1, chamadosUrgentes: 0, chamadoPortalId: "s1" });
+    expect(ordem().indexOf("Solicitações de clientes1")).toBeGreaterThan(0);
+    // uma só: abre ela
+    expect(link("Solicitações de clientes")?.getAttribute("href")).toBe("/solicitacoes?id=s1");
+  });
+
   it("sem nada de pé: 'Nada pendente.'", async () => {
     await sino({ total: 0, totalGeral: 0 });
     expect(txt($("[data-sino-menu]"))).toContain("Nada pendente.");

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 
 /**
  * O que o técnico já lançou no app e não se lança de novo: o que baixou do estoque e o material do cliente, somado por
- * produto. Sem o controle de estoque do veículo, o app só registra, e a baixa continua sendo a do cartão.
+ * produto. O uso antigo, gravado sem baixa (de quando o estoque do veículo desligado só registrava), fica de fora.
  */
 export async function lancadosNoApp(empresaId: string, ordemServicoId: string, produtoIds?: string[]): Promise<Map<string, number>> {
   const g = await prisma.atividadeMaterial.groupBy({

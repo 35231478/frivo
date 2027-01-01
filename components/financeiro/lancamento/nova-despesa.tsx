@@ -123,6 +123,8 @@ export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, 
     setLeitura(l); setArquivoLido(arquivo); setVersaoLeitura((v) => v + 1);
     setBoleto(l.leitura.tipo === "BOLETO" ? l.leitura.linhaDigitavel ?? "" : "");
   };
+  /** A foto que não deu para ler fica no Anexo; com uma leitura já na tela, ela não troca o documento lido */
+  const aoNaoLer = (arquivo: File) => { if (leitura || arquivo.size > TAMANHO_MAX_ANEXO_RECEBER) return false; setArquivoLido(arquivo); return true; };
   // Veio do chat da Frivo IA: a leitura já feita lá abre aqui (a mesma do Ler documento); sem ela, a Nova em branco
   useEffect(() => {
     const d = documentoPendente(documentoId);
@@ -215,11 +217,11 @@ export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, 
   );
   if (!cabecalho) return formulario;
   // Na tela cheia, o título é da barra dela; o Ler documento vai para a direita da barra
-  if (telaCheia) return <>{comLeitura && <AcoesTelaCheia><BotaoLerDocumento onLido={aoLer} abrirAoCarregar={lerAoEntrar} /></AcoesTelaCheia>}{formulario}</>;
+  if (telaCheia) return <>{comLeitura && <AcoesTelaCheia><BotaoLerDocumento onLido={aoLer} onNaoLido={aoNaoLer} abrirAoCarregar={lerAoEntrar} /></AcoesTelaCheia>}{formulario}</>;
   return (
     <>
       <PageHeader title={cabecalho.titulo} dica={cabecalho.dica} backHref={cabecalho.voltar}
-        actions={comLeitura ? <BotaoLerDocumento onLido={aoLer} abrirAoCarregar={lerAoEntrar} /> : undefined} />
+        actions={comLeitura ? <BotaoLerDocumento onLido={aoLer} onNaoLido={aoNaoLer} abrirAoCarregar={lerAoEntrar} /> : undefined} />
       {formulario}
     </>
   );

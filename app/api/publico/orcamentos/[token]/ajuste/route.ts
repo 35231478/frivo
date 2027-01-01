@@ -3,12 +3,12 @@ import { z } from "zod";
 import { agendarPush, notificarAjusteOrcamento } from "@/lib/push/eventos";
 import { prisma } from "@/lib/prisma";
 import { diaCivilPassou } from "@/lib/fuso";
-import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
+import { CICLO_RECOMECA, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { AJUSTE_MAX, AJUSTE_MIN, EVENTO_AJUSTE, detalheDoAjuste } from "@/lib/orcamentos/ajuste";
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
-import { corpoJaRespondido, fraseDoOrcamentoRespondido } from "@/lib/publico/ja-respondido";
+import { corpoJaRespondido, corpoVersaoNova, fraseDoOrcamentoRespondido, respondeVersaoAntiga } from "@/lib/publico/ja-respondido";
 import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 
 const ajusteSchema = z.object({
@@ -32,17 +32,19 @@ function naoResponde(status: string) {
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const parsed = ajusteSchema.safeParse(await req.json().catch(() => null));
+  const corpo = await req.json().catch(() => null);
+  const parsed = ajusteSchema.safeParse(corpo);
   if (!parsed.success) {
     const e = parsed.error.flatten().fieldErrors;
     return NextResponse.json({ erro: e.nome?.[0] ?? e.comentario?.[0] ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
   }
 
-  const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, status: true, validadeEm: true, descontoAprovacao: true } });
+  const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, status: true, validadeEm: true, descontoAprovacao: true, enviadoEm: true, totalGeral: true } });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
   if (orcamento.status !== "ENVIADO" || travaDoDesconto(orcamento)) return naoResponde(travaDoDesconto(orcamento) ? "" : orcamento.status);
   if (diaCivilPassou(orcamento.validadeEm)) return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
+  if (respondeVersaoAntiga(corpo, orcamento)) return NextResponse.json(corpoVersaoNova(), { status: 409 });
 
   const ip = ipDaRequisicao(req.headers);
   const r = await prisma.$transaction(async (tx) => {
@@ -50,7 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     await guardarAntesDeReabrir(tx, { empresaId: orcamento.empresaId, orcamentoId: orcamento.id, usuarioId: null });
     return tx.orcamento.updateMany({
       where: { id: orcamento.id, status: "ENVIADO", ...ONDE_DESCONTO_LIVRE },
-      data: { status: "RASCUNHO", enviadoEm: null, visualizadoEm: null, visualizacoes: 0 },
+      data: { status: "RASCUNHO", ...CICLO_RECOMECA },
     });
   });
   if (r.count !== 1) {
