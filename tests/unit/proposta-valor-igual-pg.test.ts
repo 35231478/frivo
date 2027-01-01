@@ -1,14 +1,15 @@
 /**
  * A proposta recorrente com valor combinado diferente da soma dos itens (5 × R$ 135,00 = R$ 675,00, combinado R$ 650,00)
  * mostra o mesmo valor em todo lugar que tem um número só, no PostgreSQL de verdade: a soma da lista, o Início, Minhas
- * vendas, a Situação dos orçamentos, o relatório, a exportação e o e-mail ao responsável.
+ * vendas, a Situação dos orçamentos, o relatório, a exportação e o e-mail ao cliente e ao responsável.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { URL_PG, bancoDeTeste } from "../util/modulos-pg";
 import { permissoesTotais } from "@/lib/permissoes";
 
-const m = vi.hoisted(() => ({ aoUsuario: vi.fn(async (..._: any[]) => ({ ok: true })) }));
+const m = vi.hoisted(() => ({ enviados: [] as { html: string }[], aoUsuario: vi.fn(async (..._: any[]) => ({ ok: true })) }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => null) }));
+vi.mock("resend", () => ({ Resend: class { emails = { send: async (x: { html: string }) => { m.enviados.push(x); return { data: { id: "ficticio" }, error: null }; } }; } }));
 vi.mock("@/lib/notificacoes-email/servidor", async (original) => ({ ...(await original<object>()), enviarEmailAoUsuario: m.aoUsuario }));
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -22,6 +23,8 @@ describe.skipIf(!URL_PG)("proposta recorrente: um valor só (PostgreSQL real)", 
     await prisma.empresa.create({ data: { id: "e1", nome: "Clima Fictício", cnpj: "12345678000190", email: "e1@ficticio.test" } });
     await prisma.usuario.create({ data: { id: "teo", empresaId: "e1", nome: "Teo", email: "teo@ficticio.test", senha: "x", role: "ADMIN" } });
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Escola Fictícia", email: "escola@ficticio.test", emailReceberOrcamentos: true } });
+    const { criptografar } = await import("@/lib/crypto");
+    await prisma.emailConfig.create({ data: { empresaId: "e1", ativo: true, apiKey: criptografar("re_ficticia"), remetente: "envio@ficticio.test", nomeRemetente: "Clima Fictício" } });
     const orc = (id: string, status: string, totalGeral: number, extra: Record<string, unknown> = {}) => ({
       id, empresaId: "e1", codigo: id.toUpperCase(), nome: id, clienteId: "c1", criadoPorId: "teo", vendedorId: "teo", tokenPublico: `tk-${id}`, status, totalGeral,
       criadoEm: new Date("2026-11-10T12:00:00Z"), dataOrcamento: new Date("2026-11-10T00:00:00Z"), enviadoEm: new Date("2026-11-10T12:00:00Z"), ...extra,
@@ -64,5 +67,13 @@ describe.skipIf(!URL_PG)("proposta recorrente: um valor só (PostgreSQL real)", 
     await avisarResponsavel("apr1", "APROVADO");
     const html = String(m.aoUsuario.mock.calls[0]?.[4]).replace(/\u00a0/g, " ");
     expect(html).toContain("R$ 650,00"); expect(html).not.toContain("675,00");
+  });
+  it("o e-mail do envio e o do lembrete, ao cliente", async () => {
+    const { enviarOrcamento, enviarLembreteOrcamento } = await import("@/lib/email");
+    expect((await enviarOrcamento("env1")).ok).toBe(true);
+    expect((await enviarLembreteOrcamento("env1", "nao_respondido")).ok).toBe(true);
+    expect(m.enviados).toHaveLength(2);
+    for (const e of m.enviados) expect(e.html).not.toContain("675,00");
+    expect(m.enviados[0].html.replace(/\u00a0/g, " ")).toContain("R$ 650,00");
   });
 });

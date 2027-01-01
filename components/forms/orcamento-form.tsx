@@ -922,7 +922,7 @@ function Formulario({
     servicos.forEach((s, i) => { if (s.descricao.trim() && !(Number(s.quantidade) > 0)) faltando[`servicos.${i}.quantidade`] = "Quantidade maior que zero."; });
     produtos.forEach((p, i) => { if (p.descricao.trim() && !p.derivada && !(Number(p.quantidade) > 0)) faltando[`produtos.${i}.quantidade`] = "Quantidade maior que zero."; });
     if (tipo === "PROPOSTA_CONTRATO" && (!proposta.valorMensal || Number(proposta.valorMensal) <= 0)) {
-      faltando.valorMensal = "Informe o valor mensal do contrato proposto.";
+      faltando.valorMensal = "Informe o valor da cobrança do contrato proposto.";
     }
     if (ehAvulsa && !venda.dataVenda) faltando.dataVenda = "Informe a data da venda.";
     if (!embutido && !ehRecorrente && !venda.dataVenda && !ehAvulsa) faltando.dataOrcamento = "Informe a data do orçamento.";

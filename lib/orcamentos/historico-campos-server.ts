@@ -91,7 +91,7 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ["Ordens de serviço", o.ordensServico.map((v) => v.ordemServico.numero).sort().join(", ")],
       ["Modelo", ROTULO_MODELO[modeloDoDocumento(o)]],
       ...(contrato ? ([
-        ["Valor mensal", o.valorMensal == null ? null : formatarMoeda(n(o.valorMensal))],
+        ["Valor da cobrança", o.valorMensal == null ? null : formatarMoeda(n(o.valorMensal))],
         ["Repetir venda a cada", o.frequenciaContrato ? rotuloPeriodicidade({ periodicidade: o.frequenciaContrato, intervaloMeses: o.intervaloContrato }) : null],
         ["Data de início", dia(o.dataInicioContrato)],
         ["Data de término", dia(o.dataFimContrato)],
