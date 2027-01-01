@@ -260,9 +260,11 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     const { aFaturarDoMes } = await import("@/lib/faturamento/faturar-mes-server");
     em("2026-11-20T11:23:00.000Z");
     const x = await criar({ clienteId: "c6", diaFaturamento: 10, faturamentoAutomatico: true, aprovacaoAutomatica: true });
-    const aviso = async () => (await aFaturarDoMes("e1", { ano: 2026, mes: 10 })).clientes.flatMap((c) => c.linhas).find((l) => l.id === x.id)?.bloqueio;
-    // Contrato que veio de outro sistema em novembro: outubro não sai pela rotina
-    expect(await aviso()).toBe("A rotina diária não cobra mês que já passou. Para faturar aqui, desligue o faturamento automático no contrato.");
+    const linha = async () => (await aFaturarDoMes("e1", { ano: 2026, mes: 10 })).clientes.flatMap((c) => c.linhas).find((l) => l.id === x.id);
+    const aviso = async () => (await linha())?.bloqueio;
+    // Contrato que veio de outro sistema em novembro: outubro não sai pela rotina, então a linha vem livre, sem aviso e sem desligar o automático
+    expect(await linha()).toMatchObject({ id: x.id, valor: 1000 });
+    expect(await aviso()).toBeFalsy();
     // Com a cobrança de outubro aberta na rotina, ela ainda cobra
     const ex = await prisma.faturamentoContratoExecucao.create({ data: { empresaId: "e1", contratoId: x.id, refAno: 2026, refMes: 10 } });
     expect(await aviso()).toMatch(/rotina diária cobra este contrato/);
