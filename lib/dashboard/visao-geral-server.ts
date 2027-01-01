@@ -26,6 +26,7 @@ import { valoresDasVendas } from "@/lib/financeiro/vendas-relatorios-server";
 import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { ehCompraPrevista, totaisDoFiltro } from "@/lib/financeiro/extrato";
+import { fluxoDiarioDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { SOLICITACAO_PENDENTE, SOLICITACAO_URGENTE } from "@/lib/solicitacoes";
@@ -211,6 +212,15 @@ export async function dadosFluxo(empresaId: string, agora = new Date()): Promise
   const daSemana = e.linhas.filter((l) => l.dia >= semana.de && l.dia <= semana.ate && !ehCompraPrevista(l));
   const total = (tipo: "RECEITA" | "DESPESA") => totaisDoFiltro(daSemana, { tipo }).total.v;
   return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias, semana: { ...semana, receitas: total("RECEITA"), despesas: 0 - total("DESPESA") } };
+}
+
+/**
+ * O saldo previsto para o fim do mês: o "Saldo final" do Fluxo de caixa do mês de hoje, com todas as contas. Sai da
+ * mesma função da tela, que o número abre: os dois nunca divergem.
+ */
+export async function dadosSaldoPrevisto(empresaId: string, agora = new Date()): Promise<{ valor: number; mes: string; ate: string }> {
+  const f = await fluxoDiarioDaEmpresa(empresaId, {}, agora);
+  return { valor: f.saldoFinal, mes: f.mes, ate: f.periodo.dias!.ate! };
 }
 
 /* ───────── Gráfico de vendas ───────── */

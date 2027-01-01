@@ -514,6 +514,7 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 | Medir ambiente sem pavimento | Novo orçamento | mostra o pavimento e cria o ambiente | corrigido, em PR próprio |
 | Baixa com os campos no fim e a conta vazia | Informar recebimento, Informar pagamento | dinheiro primeiro, conta única escolhida | corrigido, em PR próprio |
 | Caixa de marcar de 17 px, rodapé quebrado | Folha do mês | 44 px, total em cima dos botões | corrigido, em PR próprio |
+| Saldo do fim do mês só no Fluxo de caixa | Painel financeiro | Saldo previsto no fim do mês no topo, com o mesmo número e o atalho | corrigido, em PR próprio |
 | Vencem hoje, aprovar despesa, DRE e Painel | Financeiro | nada | ok |
 
 ## OS do que já foi feito (31/12)

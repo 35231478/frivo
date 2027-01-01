@@ -19,6 +19,7 @@ import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-ser
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { rotuloMes } from "@/lib/periodo";
+import { hrefFluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import { cn } from "@/lib/utils";
 
 /**
@@ -221,6 +222,21 @@ export function SecaoFluxo({ d, menu }: { d: DadosBloco["fluxo"]; menu?: ItemMen
       </div>
       <GraficoFluxoPainel dias={d.dias} />
     </Painel>
+  );
+}
+
+/**
+ * Quanto sobra no mês, no topo do Painel financeiro: o "Saldo final" do Fluxo de caixa, que o número abre.
+ */
+export function SaldoPrevisto({ d }: { d: { valor: number; mes: string; ate: string } }) {
+  return (
+    <div className="flex items-center gap-1" data-saldo-previsto>
+      <div className="min-w-0 flex-1 sm:flex-none">
+        <CartaoNumero baixo id="saldo-previsto" href={hrefFluxoDiario(d.mes)} tom={d.valor < 0 ? "saida" : "neutro"}
+          valor={<Rs valor={d.valor} />} rotulo="Saldo previsto no fim do mês" extra={`em ${d.ate.slice(8)}/${d.ate.slice(5, 7)}`} />
+      </div>
+      <Dica texto="O saldo de hoje, mais o que há a receber e menos o que há a pagar até o fim do mês. O que já venceu não entra." />
+    </div>
   );
 }
 
