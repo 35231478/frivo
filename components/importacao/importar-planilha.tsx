@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CompetenciaDaPlanilha } from "@/components/importacao/competencia-da-planilha";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, Link2, Loader2, Upload } from "lucide-react";
 import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
@@ -401,6 +402,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
                 {!ligar && <button type="button" onClick={() => setLigar(analise.colunas)} className="font-medium underline" data-acao="ligar-o-que-falta">Ligar colunas</button>}
               </div>
             )}
+            {!ligar && !ehXml && analise.colunas && <CompetenciaDaPlanilha ligar={analise.colunas} colunas={colunasDaLeitura(def)} linhas={analise.linhas} ocupado={etapa !== "previa"} onTrocar={(l) => { setLigacoes(l); void enviar(false, arquivos, l); }} />}
             {!podeAtualizar && (
               <p className="text-xs text-atencao-texto">Sem permissão para editar {def.plural}: tire da planilha as linhas de quem já existe.</p>
             )}

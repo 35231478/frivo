@@ -10,6 +10,7 @@ import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, Er
 import { compararComOFrivo } from "@/lib/importacao/comparar-server";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
 import { ehArquivoXml, MAX_ARQUIVOS_XML, tabelaDosXml, type XmlRecusado } from "@/lib/importacao/xml-nfe";
+import { notaClientesInativos } from "@/lib/importacao/entidades";
 import type { Tabela } from "@/lib/folha/planilha";
 import { prisma } from "@/lib/prisma";
 
@@ -75,6 +76,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     analise = await conferirEmailsUnicos(g.entidade, analise, g.empresaId, g.ator);
     // CF-01: os campos que a empresa exige no cadastro de clientes (só nas linhas que criam)
     analise = await conferirObrigatoriosCliente(g.entidade, analise, g.empresaId);
+    if (g.entidade === "clientes") analise = { ...analise, nota: notaClientesInativos(analise.linhas) };
     // Local no endereço do "Principal" criado com o cliente: ocupa o lugar dele, sem criar um segundo
     analise = await ocuparPrincipal(g.entidade, analise, g.empresaId);
     // Por cima do que já está (mudança de sistema em duas vezes): igual fica de fora; diferente diz o que muda

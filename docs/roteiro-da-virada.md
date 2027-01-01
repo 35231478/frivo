@@ -84,7 +84,9 @@ Em **Configurações › Importar dados**. Em cada planilha: escolher o arquivo,
 | Serviço com unidade "mês", "serviço" ou "visita" | Entra como Unidade (un), com aviso | nada |
 | Rodapé "Total de clientes: 44" | Fica de fora | nada |
 | Código de barras inválido | O produto entra sem o código | nada |
-| Cliente inativo no sistema antigo | Entra **ativo**, com aviso | inativar na tela |
+| Cliente inativo no sistema antigo | Entra **inativo**; a conferência diz quantos. A conta em aberto dele entra normal | nada |
+| Conta sem coluna de competência | A data da coluna Emissão vale como competência | trocar para o vencimento na conferência, se for o caso |
+| Mensalidade com número de contrato, sem coluna de competência | O mês segue o vencimento, e a conferência mostra o contrato e o mês | nada |
 | Parcela 3 de 12 | Entra com esse número | nada |
 | Conta que se repete todo mês | Entra só o que já está lançado | recriar a repetição no Frivo |
 
