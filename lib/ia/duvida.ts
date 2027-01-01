@@ -5,6 +5,7 @@
  *  - nome repetido: as opções que a ferramenta devolveu (`escolher`) viram botões abaixo da resposta.
  */
 import { normalizarFala, semAcento, type OutraLeitura, type PeriodoFala } from "@/lib/ia/entender";
+import { gastoDito } from "@/lib/ia/pedido-despesa";
 
 export interface OpcaoIA {
   rotulo: string;
@@ -33,7 +34,7 @@ const PARA_FAZER = /\b(?:lan[cs](?:a|e|ar)|poe|ponha|bot(?:a|e|ar)|coloc(?:a|ar)
 
 /** A pergunta com período de duas leituras: o que dizer e as opções, a mais antiga primeiro */
 export function duvidaDoPeriodo(pergunta: string, p: PeriodoFala): { resposta: string; opcoes: OpcaoIA[] } | null {
-  if (!p.ambiguo || PARA_FAZER.test(normalizarFala(pergunta))) return null;
+  if (!p.ambiguo || PARA_FAZER.test(normalizarFala(pergunta)) || gastoDito(normalizarFala(pergunta))) return null;
   // "até dia 10": a leitura vale pelo fim, não pelo intervalo desde hoje
   const nome = (x: OutraLeitura) => (x.mes ? semIntervalo(x.rotulo) : /^ate /.test(p.expressao) ? x.rotulo.split(" a ").at(-1)! : x.rotulo);
   const leituras = [p as OutraLeitura, p.ambiguo].sort((a, b) => a.ate.localeCompare(b.ate)).map(nome);
