@@ -6,6 +6,7 @@
  *  - material lançado em campo (sem os estornados); ou
  *  - nada lançado num tipo de OS que usa material, quando o material era esperado: o tipo é "Obrigatório" ou a OS tem
  *    previsto pelo material do campo dos serviços. (OS antiga sem previsto e sem material não inunda a fila.)
+ *    Com "Não usei material" em todas as visitas e nenhum material orçado nem separado, não há o que conferir: fica fora.
  * A conferência é por OS (quem e quando). Corrigir uma linha é a correção de sempre do material do campo
  * (PATCH /api/ordens/[id]/materiais-campo/[linhaId]), que deixa o histórico na OS.
  *
@@ -99,26 +100,31 @@ function baseDaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, bus
   };
 }
 
-/** A posição, em ramosDaFila, do motivo que o previsto ainda confirma */
-const RAMO_DO_PREVISTO = 2;
 /**
  * Os motivos para a OS entrar na fila (basta um; o "esperado" sem material é conferido depois, com o previsto). Cada
  * motivo vira uma consulta própria: com os "existe" dentro de um OU, o banco testava cada OS concluída da empresa uma
  * a uma (dezenas de milhares depois de anos de uso); sozinho, cada um vira uma junção.
  */
-function ramosDaFila(cfg: ConfigConferencia): Prisma.OrdemServicoWhereInput[] {
-  return [
+function ramosDaFila(cfg: ConfigConferencia, situacao: SituacaoFila): { ramos: Prisma.OrdemServicoWhereInput[]; doPrevisto: number } {
+  const obrigatorio = { status: { not: "CANCELADA" as const }, tipoOs: { materiaisAoConcluir: "OBRIGATORIO" } };
+  const ramos: Prisma.OrdemServicoWhereInput[] = [
     { materiaisCampo: { some: { removidoEm: null } } },
-    // sem material, com material esperado: tipo Obrigatório...
-    { atividades: { some: { status: { not: "CANCELADA" }, tipoOs: { materiaisAoConcluir: "OBRIGATORIO" } } } },
-    // ...ou tipo que usa (Opcional, o padrão) com serviço que tem material do campo (o previsto confirma abaixo)
+    // tipo que usa (Opcional, o padrão) com serviço que tem material do campo (o previsto confirma abaixo)
     {
       atividades: { some: { status: { not: "CANCELADA" }, OR: [{ tipoOsId: null }, { tipoOs: { OR: [{ materiaisAoConcluir: null }, { materiaisAoConcluir: { not: "NAO_USA" } }] } }] } },
       itensOrcamento: { some: { servico: { materiaisEquipamento: { some: {} } } } },
     },
+    // sem material, com material esperado: tipo Obrigatório. A que já foi conferida continua entre as conferidas; a
+    // pendente entra quando ninguém respondeu "Não usei material" ou quando há produto orçado ou material separado
+    ...(situacao === "conferidas" ? [{ atividades: { some: obrigatorio } }] : [
+      { atividades: { some: { ...obrigatorio, semMaterialEm: null } } },
+      { atividades: { some: obrigatorio }, itensOrcamento: { some: { tipo: "PRODUTO" as const } } },
+      { atividades: { some: obrigatorio }, materiais: { some: {} } },
+    ]),
     // parte 5, modo TODAS: a concluída com algo a cobrar, a partir de quando a etapa foi ligada (um ramo por "algo")
     ...(cfg.quais === "TODAS" ? ALGO_A_COBRAR.map((algo) => ({ dataConclusao: { gte: cfg.desde }, ...algo })) : []),
   ];
+  return { ramos, doPrevisto: 1 };
 }
 
 /** A fila, paginada, com os destaques de cada OS. `null` = a fila está desligada na empresa */
@@ -150,11 +156,12 @@ const materialEsperado = (modos: ReturnType<typeof modoMateriais>[], temPrevisto
  */
 async function idsNaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, cfg: ConfigConferencia, busca?: string, osId?: string): Promise<string[]> {
   const base: Prisma.OrdemServicoWhereInput = { ...(await ignorarAcento("OrdemServico", empresaId, baseDaFila(empresaId, quem, situacao, busca))), ...(osId && { id: osId }) };
-  const porRamo = await lerRamos(base, ramosDaFila(cfg));
+  const { ramos, doPrevisto } = ramosDaFila(cfg, situacao);
+  const porRamo = await lerRamos(base, ramos);
   const ids = unirRamos(porRamo, situacao === "pendentes" ? "asc" : "desc");
   // Material lançado, tipo Obrigatório ou algo a cobrar já põem a OS na fila. Só a que veio apenas pelo previsto
   // precisa de conferência: ler os detalhes de todas levava 1 s com anos de OS por conferir
-  const certas = new Set(porRamo.flatMap((lista, i) => (i === RAMO_DO_PREVISTO ? [] : lista.map((o) => o.id))));
+  const certas = new Set(porRamo.flatMap((lista, i) => (i === doPrevisto ? [] : lista.map((o) => o.id))));
   const duvida = ids.filter((id) => !certas.has(id));
   if (!duvida.length) return ids;
   const comTipos = await prisma.ordemServico.findMany({
