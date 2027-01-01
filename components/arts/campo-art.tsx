@@ -7,7 +7,7 @@ import { AbrirArt } from "@/components/arts/abrir-art";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
-import { ART_VAZIA, FormArt, type RtOpcao } from "@/components/arts/form-art";
+import { ART_VAZIA, FormArt, type RtOpcao, type ValoresArt } from "@/components/arts/form-art";
 import { ROTULO_TIPO_ART, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
 
 type Opcao = { id: string; numero: string; tipo: string; termino: string | null; situacao: SituacaoArt; dias: number | null; encerrada: boolean };
@@ -25,9 +25,11 @@ function rotulo(o: Opcao) {
  * "Cadastrar ART" abre o mesmo formulário da tela de ARTs, já com o cliente.
  * Anotação do Edione (varredura operacional, PR 4): "Abrir a ART" mostra a escolhida na gaveta, sem sair da tela.
  */
-export function CampoArt({ clienteId, artId, numeroLegado, onChange, podeCadastrar = true, id, invalido }: {
+export function CampoArt({ clienteId, artId, numeroLegado, onChange, podeCadastrar = true, id, invalido, sugestao }: {
   clienteId: string | null | undefined; artId: string | null | undefined; numeroLegado?: string | null;
   onChange: (artId: string | null, numero: string | null) => void; podeCadastrar?: boolean; id?: string; invalido?: boolean;
+  /** O que a tela já tem (responsável técnico, registro e vigência): a ART nova abre com isso, sem escolher de novo */
+  sugestao?: Partial<Pick<ValoresArt, "responsavelTecnicoId" | "registroRt" | "inicio" | "termino">>;
 }) {
   const { pode } = usePermissoes();
   const [opcoes, setOpcoes] = useState<Opcao[]>([]);
@@ -80,7 +82,7 @@ export function CampoArt({ clienteId, artId, numeroLegado, onChange, podeCadastr
       )}
       <Modal aberto={cadastrando} onFechar={() => setCadastrando(false)} titulo="Cadastrar ART" tamanho="lg">
         {cadastrando && clienteId && rts && (
-          <FormArt inicial={{ ...ART_VAZIA, clienteId, numero: legado ?? "" }} clientes={[]} rts={rts} clienteFixo
+          <FormArt inicial={{ ...ART_VAZIA, ...sugestao, clienteId, numero: legado ?? "" }} clientes={[]} rts={rts} clienteFixo
             onSalvo={async (novo) => {
               setCadastrando(false);
               const r = await fetch(`/api/arts?${new URLSearchParams({ escolher: "1", clienteId, incluir: novo })}`).catch(() => null);

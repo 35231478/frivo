@@ -49,7 +49,7 @@ import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
 import { PmocProrrogar } from "@/components/pmoc/pmoc-prorrogar";
 import { ResponsaveisDoPlano, TrocarRt } from "@/components/pmoc/trocar-rt";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
-import { rtPadrao } from "@/lib/rt/registro";
+import { registroRt, rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
 import { CumpridoPorLocal, DocumentoPorLocal } from "@/components/pmoc/documento-por-local";
 import { MesesAlterados, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
@@ -679,6 +679,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
             <FormGrid>
               <FormField label="ART" name="artNumero" hint="Do cadastro de ARTs do cliente">
                 <CampoArt clienteId={form.clienteId || null} artId={form.artId || null} numeroLegado={form.artId ? null : form.artNumero || null}
+                  sugestao={{ responsavelTecnicoId: form.responsavelTecnicoId, registroRt: registroRt(form.rtCrea) ?? "", inicio: form.dataInicio, termino: form.dataExpiracao }}
                   podeCadastrar={!somenteLeitura} onChange={(id, numero) => setForm((f) => ({ ...f, artId: id ?? "", artNumero: numero ?? "" }))} />
               </FormField>
               {form.artId ? (
