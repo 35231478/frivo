@@ -21,6 +21,7 @@ import { executarCronograma } from "@/lib/pmoc-cronograma-server";
 import { executarContas } from "@/app/api/ia/acoes/executar-contas";
 import { executarOs } from "@/app/api/ia/acoes/executar-os";
 import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
+import { executarCompra } from "@/app/api/ia/acoes/executar-compra";
 import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
@@ -84,7 +85,7 @@ const ROTULO: Record<TipoAcao, string> = {
   criar_despesa: "Nova despesa", baixar_pagar: "Informar pagamento", baixar_receber: "Informar recebimento", estornar_pagar: "Estornar pagamento", estornar_receber: "Estornar recebimento",
   vencimento_pagar: "Editar vencimento (a pagar)", vencimento_receber: "Editar vencimento (a receber)",
   trocar_tecnico: "Trocar técnico da visita", nova_visita: "Nova visita", cancelar_visita: "Cancelar visita", ajustar_os: "Editar prioridade ou prazo", comentar_os: "Novo comentário na OS",
-  transferir: "Transferência entre contas",
+  transferir: "Transferência entre contas", pedir_compra: "Pedido de compra",
   importar_extrato: "Importar extrato",
   conciliar: "Conciliar",
   lancar_extrato: "Nova despesa do extrato",
@@ -203,6 +204,8 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { co
   const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico(), comprovante, orcar });
   if (comercial) return comercial;
   // Grupo 4: banco, boleto, nota e contador. O arquivo do cartão (extrato, comprovante) vai como o formulário da tela
+  const compra = await executarCompra(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });
+  if (compra) return compra;
   const ajuda = { pedido: (caminho: string, dados: unknown) => pedido(base, caminho, "POST", dados), comArquivo: (caminho: string, campos: Record<string, string>) => pedidoComArquivo(base, caminho, campos, comprovante, arquivoNome), erroDa };
   const grupo4 = (await executarBanco(c, ctx, ajuda)) ?? (await executarCobranca(c, ctx, ajuda));
   if (grupo4) return grupo4;

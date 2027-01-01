@@ -21,6 +21,7 @@ import { DELETE as excluirTransferencia } from "@/app/api/financeiro/transferenc
 import { POST as desfazerConciliacao } from "@/app/api/financeiro/conciliacao/[itemId]/desfazer/route";
 import { POST as desfazerAcordo } from "@/app/api/contas-receber/[id]/renegociacao/desfazer/route";
 import { POST as acaoFatura } from "@/app/api/medicoes/[id]/acao/route";
+import { POST as cancelarCompra } from "@/app/api/pedidos-compra/[id]/cancelar/route";
 import { POST as excluirDespesa } from "@/app/api/despesas-campo/[id]/excluir/route";
 import { POST as estornarPagamento } from "@/app/api/contas-pagar/[id]/pagamentos/estornar/route";
 import { POST as estornarRecebimento } from "@/app/api/contas-receber/[id]/recebimentos/estornar/route";
@@ -49,7 +50,7 @@ type Passo =
   | { op: "anexo"; lado: Lado; id: string; anexoId: string }
   | { op: "visita"; osId: string; id: string; corpo: Record<string, unknown> }
   | { op: "os"; id: string; corpo: Record<string, unknown> }
-  | { op: "cancelar_os" | "orcamento" | "cliente" | "local" | "equipamento" | "transferencia" | "acordo" | "fatura" | "despesa"; id: string }
+  | { op: "cancelar_os" | "orcamento" | "cliente" | "local" | "equipamento" | "transferencia" | "acordo" | "fatura" | "despesa" | "compra"; id: string }
   | { op: "conciliacao"; pares: [item: string, modo: "MANTER" | "ESTORNAR" | "EXCLUIR"][] };
 
 export interface Volta {
@@ -111,6 +112,8 @@ async function estadoDoPasso(p: Passo, empresaId: string): Promise<unknown> {
     case "acordo": return contasDe("receber", [p.id], empresaId);
     case "fatura": return prisma.medicao.findFirst({ where: { id: p.id, empresaId }, select: { status: true, valorLiquido: true } });
     case "despesa": return prisma.despesaCampo.findFirst({ where: { id: p.id, empresaId }, select: { status: true, valor: true } });
+    // Editado, enviado ao fornecedor ou recebido: o pedido já andou
+    case "compra": return prisma.pedidoCompraInterno.findFirst({ where: { id: p.id, empresaId }, select: { status: true, atualizadoEm: true } });
     case "conciliacao": return prisma.extratoItem.findMany({ where: { empresaId, id: { in: p.pares.map(([i]) => i) } }, select: { id: true, situacao: true }, orderBy: { id: "asc" } });
   }
 }
@@ -255,6 +258,7 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
     case "renegociar": return { passos: [{ op: "acordo", id: registro }], texto: "O acordo é cancelado e as contas de antes voltam a receber.", feito: "Acordo desfeito. As contas de antes voltaram." };
     case "faturar_os": return { passos: [{ op: "fatura", id: registro }], texto: "A fatura e a conta a receber dela ficam canceladas.", feito: "Fatura cancelada." };
     case "despesa_os": return { passos: [{ op: "despesa", id: registro }], texto: "A despesa sai da OS.", feito: "Despesa excluída da OS.", precisa: ["financeiro", "fluxoCaixa"] };
+    case "pedir_compra": return { passos: [{ op: "compra", id: registro }], texto: "O pedido de compra fica cancelado.", feito: "Pedido de compra cancelado." };
     case "conciliar": case "lancar_extrato": {
       const pares = (c.tipo === "conciliar" ? (d.pares as { itemId: string; chave: string }[]).filter((p) => ids.includes(p.itemId)) : [{ itemId: String(d.itemId), chave: "" }])
         .map((p): [string, "MANTER" | "ESTORNAR" | "EXCLUIR"] => [p.itemId, c.tipo === "lancar_extrato" ? "EXCLUIR" : lerChave(p.chave)?.origem.endsWith("_ABERTA") ? "ESTORNAR" : "MANTER"]);
@@ -304,6 +308,7 @@ function chamadas(p: Passo, a: Ajuda): (() => Promise<Response>)[] {
     case "acordo": return [() => desfazerAcordo(a.pedido(`/api/contas-receber/${p.id}/renegociacao/desfazer`, "POST", { motivo: MOTIVO }), comId(p.id))];
     case "fatura": return [() => acaoFatura(a.pedido(`/api/medicoes/${p.id}/acao`, "POST", { acao: "CANCELAR" }), comId(p.id))];
     case "despesa": return [() => excluirDespesa(a.pedido(`/api/despesas-campo/${p.id}/excluir`, "POST", { motivo: MOTIVO }), comId(p.id))];
+    case "compra": return [() => cancelarCompra(a.pedido(`/api/pedidos-compra/${p.id}/cancelar`, "POST", { motivo: MOTIVO }), comId(p.id))];
     case "conciliacao": return p.pares.map(([itemId, modo]) => () => desfazerConciliacao(a.pedido(`/api/financeiro/conciliacao/${itemId}/desfazer`, "POST", { modo, ...(modo !== "MANTER" && { motivo: MOTIVO }) }), { params: Promise.resolve({ itemId }) }));
   }
 }

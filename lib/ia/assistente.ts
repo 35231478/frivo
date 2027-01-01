@@ -12,7 +12,7 @@ import { PRAZO_ROTA_MS, tempoDaChamada } from "@/lib/ia/limite";
 import { avisarLimiteIa } from "@/lib/ia/limite-server";
 import {
   AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, PAROU_NO_MEIO, STATUS_FALHA, acaoSemPedido, pedeAlgumaAcao, avisoParaOModelo, instrucoesNosDados,
-  respostaCortada, tipoDaFalha, type TipoFalha,
+  respostaCortada, tipoDaFalha, type TipoFalha, falaPede,
 } from "@/lib/ia/falhas";
 
 /**
@@ -175,7 +175,8 @@ export async function responderPergunta(opts: {
     return undefined;
   });
   // Consulta com período de duas leituras: pergunta qual antes do modelo, sem gastar nada
-  const duvida = pistas?.periodo ? duvidaDoPeriodo(pergunta, pistas.periodo) : null;
+  // No pedido de compra, "tubo 1/4" é medida, e não 1º de abril
+  const duvida = pistas?.periodo && !falaPede("preparar_compra", pergunta) ? duvidaDoPeriodo(pergunta, pistas.periodo) : null;
   if (duvida) {
     return { ...duvida, ferramentas: [], uso: { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 }, modelo: MODELO_REGRA, custoUsd: 0, pistas, listas: [] };
   }

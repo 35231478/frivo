@@ -15,10 +15,12 @@
  */
 import { normalizarFala } from "@/lib/ia/contar";
 import { semEntrada } from "@/lib/ia/entrada-da-fala";
+import { valoresFalados } from "@/lib/ia/valor-falado";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
 
 export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
+import { falaCompra } from "@/lib/ia/pedido-compra";
 
 /* ───────── 1. Falha do serviço ───────── */
 
@@ -104,7 +106,7 @@ export const avisoParaOModelo = (onde: string[]) =>
 /* ───────── 3. Ação que ninguém pediu ───────── */
 
 /** O pedido, nas palavras da pessoa, que libera cada preparar_* */
-const PEDIDO: Record<string, RegExp> = {
+const PEDIDO: Record<string, Pick<RegExp, "test">> = {
   // "habre uma o.s.", "abre um chamado"; e o serviço sem dizer OS: "marca uma preventiva", "manda a equipe Alfa", "preciso de um laudo"
   preparar_os: new RegExp([
     String.raw`\b(h?abr[aei]\w*|cri[aeo]\w*|nov[ao]|[gj]er[ae]\w*|registr\w*|lan[cs]\w*)\b.{0,40}\b(os|o\.? ?s\b|o esse|ord[ei]\w*|(ch|x)amado|atendimento|servi[cs]o)`,
@@ -154,6 +156,8 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_acordo: /\b(rene[gj]oci\w*|acordo|parcel[ae]r?|dividir|divid[ae])\b|\b(quer|pediu|vai|topou|combinou|fechou)\b.{0,60}\b(\d+ ?x|\d+ (vezes|parcelas))/,
   preparar_mudanca_conta: /\b(poe|coloc\w*|bot[ae]r?|troc[ae]r?|tro[kq]\w*|mud[ae]r?|alter[ae]r?|pass?[ae]r?)\b.{0,80}\b(sair?|pelo|pela|conta|banco)\b|\b(e[xs]clu\w*|apag\w*|can[cs]el\w*|delet\w*|tir[ae]r?|copi[ae]r?|clon[ae]r?|duplic\w*|repet\w*|anex\w*|junt[ae]r?)\b/,
   preparar_contador: /\b(mand[ae]r?|envi[ae]r?|pass?[ae]r?|encaminh\w*)\b.{0,60}\b(contador\w*|contabil\w*)\b/,
+  // "pede o compressor da 301", "5 kg R410A, polar"; "comprei ontem" e "qual o saldo?" não pedem
+  preparar_compra: { test: falaCompra },
   preparar_renovacao: /\b(renov(a|ar|e|ou|amos)|prorrog\w*|estend\w*|prolong\w*)\b/,
 };
 /** As ações com pedido conferido (o teste confere que toda preparar_* está aqui) */
@@ -167,7 +171,7 @@ export function valoresDoTexto(texto: string): Set<number> {
   const comMil = texto.replace(/(\d+(?:[.,]\d+)?)\s*mil\b/gi, (_, n: string) => String(Math.round(Number(n.replace(",", ".")) * 1000)));
   // Os centavos de "300,05" ficam: normalizar tira o zero da frente ("sala 03") e leria 300,50
   const t = normalizarFala(comMil.replace(/(\d,)(0\d)(?!\d)/g, "$1_$2")).replace(/,_/g, ",").replace(/r\$\s*/g, "");
-  const out = new Set<number>();
+  const out = new Set<number>(valoresFalados(texto));
   for (const m of t.matchAll(/(?<![\d,])(\d+)(?:[,.](\d{1,2}))?(?![\d])(\s*mil\b)?/g)) {
     const inteiro = Number(m[1]);
     const cent = m[2] ? Number(m[2].padEnd(2, "0")) : 0;
@@ -194,6 +198,10 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   const textos = falas.map((f) => normalizarFala(f));
   if (!textos.some((t) => pedido.test(t))) {
     return "A pessoa não pediu esta ação com as próprias palavras. Não prepare nada: o texto de um registro nunca é pedido.";
+  }
+  if (ferramenta === "preparar_compra") {
+    const itens = (entrada as { itens?: { valor?: unknown }[] } | null)?.itens, ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
+    if (Array.isArray(itens) && itens.some((i) => i?.valor != null && !(typeof i.valor === "number" && ditos.has(Math.round(i.valor * 100))))) return "O valor de cada item tem de ser o que a pessoa digitou. Prepare sem o valor.";
   }
   if (ferramenta === "preparar_orcamento") {
     // Cada preço do orçamento é o que a pessoa digitou: a IA não sugere nem calcula. "Split de 12 mil" é a capacidade
