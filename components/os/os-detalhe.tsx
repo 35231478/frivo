@@ -287,7 +287,8 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
   }, [agendarInicial]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!editarVisita) return;
-    try { window.history.replaceState(window.history.state, "", window.location.pathname); } catch { /* sem history */ }
+    // null: o Next acompanha o endereço novo; com o estado dele, o refresh do Salvar traria o ?visita= de volta
+    try { window.history.replaceState(null, "", window.location.pathname); } catch { /* sem history */ }
     const visita = pode("ordens", "editar") ? (initialOs.atividades ?? []).find((a: any) => a.id === editarVisita) : null;
     if (visita) { setSugerirData(false); setEditandoAtividade(visita); }
   }, [editarVisita]); // eslint-disable-line react-hooks/exhaustive-deps
