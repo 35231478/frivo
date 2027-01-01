@@ -11,6 +11,7 @@ import { ambienteEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/e
 import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
 import type { CartaoTela, EquipamentoInfo, EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
+import { gruposDoInicio, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
 import { textoResumoCliente, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
 import {
   LIMITE_RESUMO, ordemDosEquipamentos, resumoDosEquipamentos,
@@ -177,9 +178,12 @@ export function horariosDaConclusao(inicio: string | null, termino: Date | numbe
 }
 
 /**
- * A próxima parada do dia, depois de concluir: a primeira OS do Meu dia (na ordem do horário) que não é esta e
- * ainda não foi concluída nem cancelada. `statusDe` lê a situação do aparelho (o que já foi gravado e não subiu).
+ * A próxima parada do dia, depois de concluir: a mesma OS que o Meu dia põe em destaque (lib/tecnico/inicio-dia), sem esta.
+ * A pausada e a de outro dia só entram quando não há mais nada de hoje por fazer. `situacao` lê a do aparelho (o que já
+ * foi gravado e não subiu).
  */
-export function proximaParada(cartoes: CartaoTela[], atual: string, statusDe: (c: CartaoTela) => string): CartaoTela | null {
-  return cartoes.find((c) => c.atividadeId !== atual && !["CONCLUIDA", "CANCELADA"].includes(statusDe(c))) ?? null;
+export function proximaParada(dia: { atividades: CartaoTela[]; anteriores: CartaoTela[] }, atual: string, situacao: (c: CartaoTela) => SituacaoInicio): CartaoTela | null {
+  const outras = (l: CartaoTela[]) => l.filter((c) => c.atividadeId !== atual);
+  const g = gruposDoInicio(outras(dia.atividades), outras(dia.anteriores), situacao);
+  return g.destaque ?? g.parados[0] ?? null;
 }
