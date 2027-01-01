@@ -52,6 +52,7 @@ import { AVISO_EDITA_REABRINDO } from "@/lib/orcamentos/reabrir";
 import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
 import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
+import { SEM_DATA_DA_ENTRADA } from "@/lib/orcamentos/entrada";
 import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
 import { grupoDaLinha, linhasNaTela, temGrupos } from "@/lib/orcamentos/grupos";
 import { round2 } from "@/lib/arredondar";
@@ -927,6 +928,7 @@ function Formulario({
     if (ehAvulsa && !venda.dataVenda) faltando.dataVenda = "Informe a data da venda.";
     if (!embutido && !ehRecorrente && !venda.dataVenda && !ehAvulsa) faltando.dataOrcamento = "Informe a data do orçamento.";
     if (!embutido && !ehRecorrente && venda.motivoPlano) faltando.parcelasPlano = venda.motivoPlano;
+    if (!embutido && venda.motivoEntrada) faltando[venda.motivoEntrada === SEM_DATA_DA_ENTRADA ? "dataEntrada" : "entrada"] = venda.motivoEntrada;
     if (pedirMotivo && motivoPrecoTabela.trim().length < MOTIVO_MIN) {
       faltando.motivoPrecoTabela = "Informe o motivo da alteração do preço de tabela.";
     }
@@ -1514,7 +1516,7 @@ function Formulario({
           <VendaPagamento venda={venda} recorrente={ehRecorrente} comConta={dadosVenda?.financeiro !== false} forma={formaPagamento} onForma={mudarForma} parcelas={parcelas} onParcelas={mudarParcelas}
             // No orçamento, a forma é o texto da proposta (aceita "50% na aprovação…"); na venda, a forma da cobrança
             campoForma={modoVenda === "ORCAMENTO" ? <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={(t) => { if (mudarForma(t)) venda.refazerParcelas(); }} /> : undefined}
-            opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} />
+            opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} erroEntrada={erros.erroDe("entrada")} erroDataEntrada={erros.erroDe("dataEntrada")} />
           <VendaObservacoes venda={venda} recorrente={ehRecorrente} naturezas={dadosVenda?.naturezas} perfilNfe={destinos.cliente?.perfilNfe}
             comProduto={produtos.length > 0 || pecasDerivadas.length > 0} />
           {/* Junto das outras observações, embaixo: em cima, empurrava os itens para fora da tela */}

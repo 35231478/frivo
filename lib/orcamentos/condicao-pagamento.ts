@@ -7,6 +7,8 @@
 import { LABELS_TIPO_ORCAMENTO } from "@/lib/utils";
 import { FORMAS_PAGAMENTO, OPCAO_OUTRO, lerFormaPagamento } from "@/lib/orcamentos/forma-pagamento";
 import { MAX_PARCELAS } from "@/lib/financeiro/parcelas";
+import { entradaDoPlano, textoDaEntrada } from "@/lib/orcamentos/entrada";
+import { lerPlano } from "@/lib/orcamentos/venda";
 
 /** Parcelas válidas da venda avulsa: 1 (à vista) a MAX_PARCELAS; vazio, zero ou lixo = à vista */
 export function parcelasDaVenda(parcelas: unknown): number {
@@ -23,9 +25,17 @@ export function rotuloTipoDeVenda(tipo: string, venda: boolean): string {
   return venda ? "Venda avulsa" : "Orçamento";
 }
 
-/** "À vista" ou "3 parcelas mensais" (venda recorrente: "Conforme contrato") */
-export function rotuloCondicaoPagamento(tipo: string, parcelas: unknown): string {
+/** "Entrada de R$ 300,00 + 3 parcelas", quando o plano do orçamento tem entrada */
+const condicaoComEntrada = (parcelasPlano: unknown): string | null => {
+  const plano = lerPlano(parcelasPlano);
+  return plano && entradaDoPlano(plano) ? textoDaEntrada(plano) : null;
+};
+
+/** "À vista", "3 parcelas mensais" ou a entrada e as parcelas do saldo (venda recorrente: "Conforme contrato") */
+export function rotuloCondicaoPagamento(tipo: string, parcelas: unknown, parcelasPlano?: unknown): string {
   if (tipo === "PROPOSTA_CONTRATO") return "Conforme contrato";
+  const entrada = condicaoComEntrada(parcelasPlano);
+  if (entrada) return entrada;
   const n = parcelasDaVenda(parcelas);
   return n > 1 ? `${n} parcelas mensais` : "À vista";
 }
@@ -40,9 +50,16 @@ const MEIO_DA_OPCAO: Record<string, string> = {
  * A linha "Forma de pagamento" do documento do cliente. À vista: o texto escolhido, como sempre. Parcelada: as
  * parcelas mandam ("Boleto em 3 parcelas mensais"); uma forma que não diz o meio ("À vista", "30/60/90 dias",
  * texto livre) não contradiz as parcelas: "À vista" some e as outras ficam ao lado ("30/60/90 dias · 3 parcelas mensais").
+ * Com entrada, a condição é a do plano, e a opção "Entrada + saldo na entrega" some: as datas do plano valem.
  */
-export function formaPagamentoDoDocumento(formaPagamento: string | null | undefined, parcelas: unknown): string | null {
+export function formaPagamentoDoDocumento(formaPagamento: string | null | undefined, parcelas: unknown, parcelasPlano?: unknown): string | null {
   const texto = (formaPagamento ?? "").trim();
+  const entrada = condicaoComEntrada(parcelasPlano);
+  if (entrada) {
+    const e = lerFormaPagamento(texto);
+    const meio = e.opcao === OPCAO_OUTRO ? e.outro : MEIO_DA_OPCAO[e.opcao];
+    return meio ? `${meio} · ${entrada}` : entrada;
+  }
   const n = parcelasDaVenda(parcelas);
   if (n <= 1) return texto || null;
   const condicao = `${n} parcelas mensais`;

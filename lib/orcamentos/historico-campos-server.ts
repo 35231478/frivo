@@ -70,7 +70,7 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ["Observações internas", o.observacao],
       ["Prazo de execução", o.prazoExecucao],
       ["Forma de pagamento", o.formaPagamento],
-      ["Condição de pagamento", contrato ? o.condicaoPagamento : rotuloCondicaoPagamento(o.tipo, o.parcelas)],
+      ["Condição de pagamento", contrato ? o.condicaoPagamento : rotuloCondicaoPagamento(o.tipo, o.parcelas, o.parcelasPlano)],
       ["Vencimentos", lerPlano(o.parcelasPlano)?.map((p) => `${formatarData(new Date(`${p.vencimento}T00:00:00.000Z`))} ${formatarMoeda(p.valor)}`).join("; ")],
       ["Observações de pagamento", o.observacaoPagamento],
       ["Observações da nota fiscal", o.observacaoNota],

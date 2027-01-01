@@ -44,7 +44,7 @@ describe("condição de pagamento da venda", () => {
   it("o detalhe do orçamento mostra Tipo de venda e Condição de pagamento separados", () => {
     const p = ler("app/(dashboard)/orcamentos/[id]/page.tsx");
     expect(p).toContain("rotuloTipoDeVenda(orcamento.tipo, !!orcamento.dataVenda)");
-    expect(p).toContain("rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas)");
+    expect(p).toContain("rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas, planoDaEntrada)");
     expect(p).toContain("data-condicao-pagamento-detalhe");
   });
 
@@ -62,7 +62,7 @@ describe("condição de pagamento da venda", () => {
 
   it("o documento passa as parcelas para as condições", () => {
     const d = ler("components/orcamento/orcamento-documento.tsx");
-    expect(d).toContain("formaPagamentoDoDocumento(orcamento.formaPagamento, orcamento.parcelas)");
+    expect(d).toContain("formaPagamentoDoDocumento(orcamento.formaPagamento, orcamento.parcelas, comEntrada)");
   });
 });
 

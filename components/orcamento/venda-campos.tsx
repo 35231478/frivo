@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
 import { Button } from "@/components/ui/button";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
@@ -19,6 +19,8 @@ import {
   type ModoVenda, type SituacaoVenda,
   LIMITES_CAMPOS, contador,
 } from "@/lib/orcamentos/venda";
+import { entradaDoPlano, motivoDaEntrada, planoComEntrada, planoComOutraEntrada, textoDaEntrada, valorDaEntrada, vencimentoDoSaldo, type EntradaDoPlano } from "@/lib/orcamentos/entrada";
+import { EntradaDesconto } from "@/components/orcamento/entrada-desconto";
 import { naturezaDoPerfil, type PerfilNfe } from "@/lib/nfe/natureza-sugerida";
 import { chaveHojeBR } from "@/lib/fuso";
 import { valorSemMoeda } from "@/lib/planilha";
@@ -62,7 +64,10 @@ export interface VendaGuardada {
   situacao: SituacaoVenda | null; codigo: string | null; dataVenda: string; naturezaId: string; categoria: string | null; centroCustoId: string;
   contaBancariaId: string; observacaoPagamento: string; observacaoNota: string; vendedorId: string; vencimento: string | null;
   edicao: { plano: ParcelaPlano[]; total: number } | null;
+  entrada?: EntradaNaTela | null;
 }
+/** A entrada do orçamento: quanto e quando */
+type EntradaNaTela = EntradaDoPlano & { vencimento: string };
 
 export function useVenda({ modo = "AVULSA", guardada: g, inicial, dados, podeAprovar, retomar, aprovada = false, criarVenda = false, soProdutos = false, total, parcelas, diaFaturamento }: {
   /** O tipo da venda escolhido agora: decide a situação com que abre e se o vencimento é obrigatório */
@@ -100,23 +105,33 @@ export function useVenda({ modo = "AVULSA", guardada: g, inicial, dados, podeApr
   const [observacaoNota, setObservacaoNota] = useState(g?.observacaoNota ?? inicial?.observacaoNota ?? "");
   const [vendedorId, setVendedorId] = useState(g?.vendedorId ?? dados?.vendedorId ?? "");
   // O vencimento sugerido acompanha a data, a condição e o cliente até a pessoa escolher outro
-  const [vencimentoEscolhido, setVencimentoEscolhido] = useState<string | null>(g ? g.vencimento : inicial?.parcelasPlano?.[0]?.vencimento ?? null);
+  const entradaGravada = entradaDoPlano(inicial?.parcelasPlano);
+  // Com entrada, o vencimento é o da primeira parcela do saldo
+  const [vencimentoEscolhido, setVencimentoEscolhido] = useState<string | null>(g ? g.vencimento : inicial?.parcelasPlano?.[entradaGravada ? 1 : 0]?.vencimento ?? null);
+  const [entradaEscolhida, setEntrada] = useState<EntradaNaTela | null>(
+    g ? g.entrada ?? null : entradaGravada && { ...entradaGravada, vencimento: inicial!.parcelasPlano![0].vencimento },
+  );
+  // A recorrente é cobrada pelo contrato: sem entrada
+  const entrada = modo === "RECORRENTE" ? null : entradaEscolhida;
   // Parcelas mexidas uma a uma: valem como estão; se o total da venda muda depois, seguem na proporção
   const [edicao, setEdicao] = useState<{ plano: ParcelaPlano[]; total: number } | null>(
     g ? g.edicao : inicial?.parcelasPlano && inicial.parcelasPlano.length > 1 ? { plano: inicial.parcelasPlano, total: somaParcelas(inicial.parcelasPlano) } : null,
   );
   // No orçamento em andamento o vencimento é opcional: em branco, a cobrança conta da aprovação
-  const semVencimento = modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO" && !vencimentoEscolhido && !edicao;
-  const vencimento = semVencimento ? "" : vencimentoEscolhido ?? vencimentoSugerido(dataVenda, parcelas, diaFaturamento);
+  const semVencimento = modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO" && !vencimentoEscolhido && !edicao && !entrada;
+  const vencimento = semVencimento ? "" : vencimentoEscolhido ?? (entrada ? vencimentoDoSaldo(entrada.vencimento) : vencimentoSugerido(dataVenda, parcelas, diaFaturamento));
+  const linhas = entrada ? parcelas + 1 : parcelas;
   const plano = useMemo(() => {
     if (semVencimento) return [];
-    if (edicao && edicao.plano.length === parcelas) return Math.abs(edicao.total - total) < 0.005 ? edicao.plano : planoNoTotal(edicao.plano, total);
+    if (edicao && edicao.plano.length === linhas) return Math.abs(edicao.total - total) < 0.005 ? edicao.plano : planoNoTotal(edicao.plano, total);
+    if (entrada) return planoComEntrada({ total, entrada: { tipo: entrada.tipo, valor: entrada.valor }, vencimento: entrada.vencimento, parcelas, primeiroDoSaldo: vencimento });
     return planoDaVenda(total, parcelas, vencimento);
-  }, [edicao, total, parcelas, vencimento, semVencimento]);
+  }, [edicao, total, parcelas, linhas, vencimento, semVencimento, entrada]);
+  const motivoEntrada = entrada && motivoDaEntrada(total, entrada, entrada.vencimento);
   const codigoDigitado = codigo.trim() && codigo.trim() !== (dados?.codigo ?? "") ? codigo.trim() : undefined;
   const paraGuardar: VendaGuardada = {
     situacao: situacaoEscolhida, codigo: codigoDigitado ?? null, dataVenda, naturezaId, categoria: categoriaEscolhida, centroCustoId, contaBancariaId,
-    observacaoPagamento, observacaoNota, vendedorId, vencimento: vencimentoEscolhido, edicao,
+    observacaoPagamento, observacaoNota, vendedorId, vencimento: vencimentoEscolhido, edicao, entrada: entradaEscolhida,
   };
   return {
     paraGuardar,
@@ -134,16 +149,41 @@ export function useVenda({ modo = "AVULSA", guardada: g, inicial, dados, podeApr
       if (d.observacaoNota.trim()) setObservacaoNota(d.observacaoNota);
       if (d.vendedorId) setVendedorId(d.vendedorId);
     },
-    vencimentoOpcional: modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO",
+    vencimentoOpcional: modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO" && !entrada,
     situacao, setSituacao, dataVenda, setDataVenda, categoriaId, setCategoriaId, categoriaPadrao, centroCustoId, setCentroCustoId, contaBancariaId, setContaBancariaId,
     observacaoPagamento, setObservacaoPagamento, observacaoNota, setObservacaoNota, vendedorId, setVendedorId,
-    vencimento, plano, motivoPlano: semVencimento ? null : motivoPlanoDaVenda(total, plano),
+    vencimento, plano, motivoPlano: semVencimento || motivoEntrada ? null : motivoPlanoDaVenda(total, plano),
+    entrada, motivoEntrada,
+    /** Põe a entrada (o saldo começa 30 dias depois dela) ou tira: o pagamento volta ao de antes */
+    porEntrada: () => { setEntrada({ tipo: "PERCENTUAL", valor: 0, vencimento: vencimentoEscolhido ?? dataVenda }); setVencimentoEscolhido(null); setEdicao(null); },
+    tirarEntrada: () => { setEntrada(null); setVencimentoEscolhido(null); setEdicao(null); },
+    mudarEntrada: (m: Partial<EntradaNaTela>) => {
+      if (!entrada) return;
+      const nova = { ...entrada, ...m };
+      setEntrada(nova);
+      if (edicao && plano.length === linhas) setEdicao({ plano: planoComOutraEntrada(plano, { tipo: nova.tipo, valor: nova.valor }, nova.vencimento, total), total });
+    },
     // As datas e os valores voltam a ser os do plano; a forma escolhida em cada parcela continua
     mudarVencimento: (v: string) => {
       setVencimentoEscolhido(v || (modo === "ORCAMENTO" ? null : v));
+      if (entrada) {
+        const novo = planoComEntrada({ total, entrada: { tipo: entrada.tipo, valor: entrada.valor }, vencimento: entrada.vencimento, parcelas, primeiroDoSaldo: v });
+        setEdicao(v && plano.some((p) => p.forma) ? { plano: novo.map((p, i) => ({ ...p, forma: plano[i]?.forma ?? null })), total } : null);
+        return;
+      }
       setEdicao(v && plano.some((p) => p.forma) ? { plano: planoDaVenda(total, parcelas, v).map((p, i) => ({ ...p, forma: plano[i]?.forma ?? null })), total } : null);
     },
-    mudarParcela: (i: number, campo: keyof ParcelaPlano, v: string) => setEdicao({ plano: campo === "valor" ? planoComValor(plano, i, Number(v), total) : mudarParcela(plano, i, campo, v), total }),
+    mudarParcela: (i: number, campo: keyof ParcelaPlano, v: string) => {
+      const novo = campo === "valor" ? planoComValor(plano, i, Number(v), total) : mudarParcela(plano, i, campo, v);
+      // A linha 1 é a entrada: o valor digitado nela passa a ser o combinado, e os campos de cima acompanham
+      if (entrada && i === 0 && campo === "valor") {
+        novo[0] = { ...novo[0], entrada: { tipo: "VALOR", valor: Number(v) } };
+        setEntrada({ ...entrada, tipo: "VALOR", valor: Number(v) });
+      }
+      if (entrada && i === 0 && campo === "vencimento") setEntrada({ ...entrada, vencimento: v });
+      if (entrada && i === 1 && campo === "vencimento") setVencimentoEscolhido(v);
+      setEdicao({ plano: novo, total });
+    },
     /** A quantidade mudou: as parcelas voltam a ser iguais */
     refazerParcelas: () => setEdicao(null),
   };
@@ -272,7 +312,7 @@ export function CamposClassificacao({ venda: v }: { venda: VendaNaTela }) {
 }
 
 /** Forma, conta, percentual, valor, condição e vencimento numa linha, como no Conta Azul, e as parcelas. Na recorrente, só a forma e a conta: a condição é a do contrato */
-export function VendaPagamento({ venda: v, recorrente = false, campoForma, comConta = true, forma, onForma, parcelas, onParcelas, opcoesParcelas, total, erroPlano }: {
+export function VendaPagamento({ venda: v, recorrente = false, campoForma, comConta = true, forma, onForma, parcelas, onParcelas, opcoesParcelas, total, erroPlano, erroEntrada, erroDataEntrada }: {
   venda: VendaNaTela; recorrente?: boolean;
   /** No orçamento, a forma é o texto do documento (ex.: 50% na aprovação): o campo vem de quem usa */
   campoForma?: ReactNode;
@@ -283,12 +323,15 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
   total: number;
   /** O erro do salvar (parcelas que não somam o total, sem vencimento) */
   erroPlano?: string | null;
+  erroEntrada?: string | null;
+  erroDataEntrada?: string | null;
 }) {
   const [aberto, setAberto] = useState(false);
   const formas = Object.values(LABELS_FORMA_PAGAMENTO);
   const { pode } = usePermissoes(); // a conta é do Financeiro: quem só vende não a escolhe
   const n = v.plano.length;
-  const aVista = !recorrente && parcelas === 1;
+  const rotuloVencimento = v.entrada ? (parcelas > 1 ? "Primeiro vencimento do saldo" : "Vencimento do saldo") : parcelas > 1 ? "Primeiro vencimento" : "Vencimento";
+  const aVista = !recorrente && parcelas === 1 && !v.entrada;
   return (
     <div className="card-padded" data-pagamento-venda>
       <FormSection title="Informações de pagamento">
@@ -315,26 +358,27 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
             </>
           )}
           {!recorrente && (
-            <FormField label="Condição de pagamento" required name="parcelas" valor={parcelas}>
+            <FormField label={v.entrada ? "Parcelas do saldo" : "Condição de pagamento"} required name="parcelas" valor={parcelas}>
               <Select value={String(parcelas)} onChange={(e) => { onParcelas(Number(e.target.value)); v.refazerParcelas(); }} data-parcelas-orcamento>
-                <option value="1">À vista</option>
+                <option value="1">{v.entrada ? "1 parcela" : "À vista"}</option>
                 {opcoesParcelas.map((q) => <option key={q} value={q}>{q} parcelas mensais</option>)}
               </Select>
             </FormField>
           )}
           {!recorrente && (
-            <FormField label={parcelas > 1 ? "Primeiro vencimento" : "Vencimento"} required={!v.vencimentoOpcional} name="parcelasPlano" valor={v.vencimento} error={erroPlano ?? undefined}
-              dica={v.vencimentoOpcional ? "Em branco, a cobrança conta da data da aprovação."
+            <FormField label={rotuloVencimento} required={!v.vencimentoOpcional} name="parcelasPlano" valor={v.vencimento} error={erroPlano ?? undefined}
+              dica={v.entrada ? "Sugerido para 30 dias depois da entrada." : v.vencimentoOpcional ? "Em branco, a cobrança conta da data da aprovação."
                 : "Sugerido pelo dia de faturamento do cliente ou, sem ele, pela data da venda."}>
-              <InputData value={v.vencimento} onChange={v.mudarVencimento} aria-label={parcelas > 1 ? "Primeiro vencimento" : "Vencimento"} />
+              <InputData value={v.vencimento} onChange={v.mudarVencimento} aria-label={rotuloVencimento} />
             </FormField>
           )}
         </div>
+        {!recorrente && <Entrada venda={v} total={total} erro={erroEntrada} erroData={erroDataEntrada} />}
         {!recorrente && n > 1 && total > 0 && (
           <div className="space-y-2" data-parcelas-da-venda={n}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-ink-muted" data-resumo-parcelas>
-                {`${n} parcelas, de ${formatarData(v.plano[0].vencimento)} a ${formatarData(v.plano[n - 1].vencimento)}. Última: ${formatarMoeda(v.plano[n - 1].valor)}`}
+                {v.entrada ? `${textoDaEntrada(v.plano)}. ${ultimaParcela(v.plano)}` : `${n} parcelas, de ${formatarData(v.plano[0].vencimento)} a ${formatarData(v.plano[n - 1].vencimento)}. Última: ${formatarMoeda(v.plano[n - 1].valor)}`}
               </p>
               <Button type="button" variant="secondary" size="sm" aria-expanded={aberto} onClick={() => setAberto((a) => !a)} data-editar-parcelas>
                 {aberto ? "Ocultar parcelas" : "Editar parcelas"}
@@ -344,6 +388,33 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
           </div>
         )}
       </FormSection>
+    </div>
+  );
+}
+
+const ultimaParcela = (plano: readonly ParcelaPlano[]) => {
+  const p = plano[plano.length - 1];
+  return `Última em ${formatarData(p.vencimento)}: ${formatarMoeda(p.valor)}`;
+};
+
+/** A entrada, opcional e recolhida: um botão até a pessoa pedir; aberta, o valor em R$ ou % e a data dela */
+function Entrada({ venda: v, total, erro, erroData }: { venda: VendaNaTela; total: number; erro?: string | null; erroData?: string | null }) {
+  const e = v.entrada;
+  if (!e) return (
+    <Button type="button" variant="secondary" size="sm" onClick={v.porEntrada} data-por-entrada><Plus className="h-3.5 w-3.5" aria-hidden /> Entrada</Button>
+  );
+  const emReais = e.valor > 0 && total > 0 ? valorDaEntrada(e, total) : 0;
+  const parte = emReais && (e.tipo === "PERCENTUAL" ? formatarMoeda(emReais) : `${((emReais / total) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% do total`);
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-entrada>
+      <FormField label="Entrada" required name="entrada" valor={e.valor} error={erro ?? undefined} hint={parte || undefined}
+        dica="As parcelas dividem só o saldo. O cliente lê a entrada e cada vencimento no link e na impressão, e a cobrança sai igual.">
+        <EntradaDesconto rotulo="Entrada" valor={{ tipo: e.tipo, valor: e.valor }} onChange={(d) => v.mudarEntrada({ tipo: d.tipo, valor: d.valor })} />
+      </FormField>
+      <FormField label="Data da entrada" required name="dataEntrada" valor={e.vencimento} error={erroData ?? undefined} dica="Se passar antes da aprovação, a entrada vence no dia da aprovação.">
+        <InputData value={e.vencimento} onChange={(d) => v.mudarEntrada({ vencimento: d })} aria-label="Data da entrada" />
+      </FormField>
+      <Button type="button" variant="ghost" size="sm" onClick={v.tirarEntrada} className="self-end justify-self-start" data-tirar-entrada><X className="h-3.5 w-3.5" aria-hidden /> Remover entrada</Button>
     </div>
   );
 }
