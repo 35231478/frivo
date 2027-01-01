@@ -126,7 +126,8 @@ describe("Editar orçamento — estoque e margem", () => {
     // Resumo: venda 400 + 419,60 = 819,60; custo 36 (tubo) + 154 + 42 = 232; fita sem custo
     expect($("[data-valor='custo-total']")!.textContent).toMatch(/232,00/);
     expect($("[data-valor='lucro-total']")!.textContent).toMatch(/587,60/);
-    expect($("[data-valor='margem-total']")!.textContent).toBe("71,7%");
+    // Falta o custo da fita: a porcentagem não aparece, e o aviso diz quantos itens faltam
+    expect($("[data-valor='margem-total']")!.textContent).toBe("—");
     expect($("[data-itens-sem-custo]")!.getAttribute("data-itens-sem-custo")).toBe("1");
   });
 
