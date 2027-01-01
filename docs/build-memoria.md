@@ -338,7 +338,7 @@ que eles importam e os que valem para o projeto todo (`.d.ts`, `declare global`,
   partes e o `tsc` inteiro deram as mesmas 828 linhas.
 - **Mesmos arquivos:** os 11.171 do programa inteiro estão na união das partes.
 
-**O que pesa:** metade do custo de cada parte é carregar o cliente do Prisma (80 MB de tipos, 1,5 milhão de linhas, 396 tabelas).
+**O que pesa:** só carregar o cliente do Prisma (80 MB de tipos, 1,5 milhão de linhas, 396 tabelas) usa 1,9 GB em cada parte.
 O primeiro arquivo que usa o cliente em cada parte aparece com cerca de 100 mil tipos: é o custo de entrada, não do arquivo.
 
 **O aviso de crescimento** (`AVISO`, em `scripts/typecheck.mjs`), no log e no resumo do job. Não reprova:
