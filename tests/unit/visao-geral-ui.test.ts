@@ -418,6 +418,15 @@ describe("Equipe hoje", () => {
     expect([...caixa.querySelectorAll("[data-sem-sinal]")].map((x) => txt(x))).toEqual(["Sem sinal há 1 h 20 min", "Sem sinal há 1 h 20 min"]);
   });
 
+  it("a visita que passou da hora: o atraso ao lado do horário, na tabela e no cartão, e o número da OS não quebra", () => {
+    render(createElement(SecaoEquipe, { d: { total: 1, outros: 0, linhas: [
+      linha({ atraso: "Não iniciada há 40 min", atual: { osId: "os1", numero: "OS-1242", cliente: "Hospital", emAndamento: false, hora: "10:00" } }),
+    ] } } as any));
+    expect([...caixa.querySelectorAll("[data-nao-iniciada]")].map((x) => txt(x))).toEqual(["Não iniciada há 40 min", "Não iniciada há 40 min"]);
+    expect(txt($("[data-cartao-equipe]"))).toContain("10:00 · Não iniciada há 40 min");
+    expect($("[data-cartao-equipe] .whitespace-nowrap")?.textContent).toBe("OS-1242");
+  });
+
   it("sem atividade hoje: uma linha só", () => {
     render(createElement(SecaoEquipe, { d: { total: 0, outros: 0, linhas: [] } } as any));
     expect(txt($('[data-bloco="equipe"]'))).toBe("Equipe hoje Nenhuma atividade hoje.");

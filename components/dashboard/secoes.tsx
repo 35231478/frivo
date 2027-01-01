@@ -260,8 +260,8 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                     <span className="font-medium text-ink min-w-0 break-words">{l.nome}</span>
                     <span className="shrink-0 text-xs text-ink-muted tabular-nums">{l.concluidas} de {l.total} concluídas</span>
                   </span>
-                  {l.atual && <span className="block mt-0.5 text-ink break-words"><span className="tabular-nums text-ink-muted">{l.atual.numero}</span> {l.atual.cliente}</span>}
-                  {horario && <span className="block text-xs text-ink-muted tabular-nums">{horario}</span>}
+                  {l.atual && <span className="block mt-0.5 text-ink break-words"><span className="tabular-nums whitespace-nowrap text-ink-muted">{l.atual.numero}</span> {l.atual.cliente}</span>}
+                  {horario && <span className="block text-xs text-ink-muted tabular-nums">{horario}{l.atraso && <> · <span className="font-medium text-atrasado" data-nao-iniciada>{l.atraso}</span></>}</span>}
                   {l.semSinal && <span className="block text-xs font-medium text-atencao tabular-nums" data-sem-sinal>{l.semSinal}</span>}
                 </>
               );
@@ -299,7 +299,7 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                         : <span className="text-ink-muted">—</span>}
                       {l.atual && <span className="sm:hidden block text-xs text-ink-muted tabular-nums">{horario}</span>}
                     </td>
-                    <td className="px-5 py-2.5 text-right whitespace-nowrap tabular-nums text-ink max-sm:hidden">{horario}</td>
+                    <td className="px-5 py-2.5 text-right whitespace-nowrap tabular-nums text-ink max-sm:hidden">{horario}{l.atraso && <span className="block text-xs font-medium text-atrasado" data-nao-iniciada>{l.atraso}</span>}</td>
                   </tr>
                 );
               })}

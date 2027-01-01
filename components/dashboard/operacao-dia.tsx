@@ -35,7 +35,7 @@ function LinhaAtividade({ a, agora, quem }: { a: AtividadePainel; agora: string 
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-ink sm:truncate" data-servico>{a.tipo ?? a.titulo}</span>
-          <span className="block text-xs text-ink-muted sm:truncate">{a.cliente} · <span className="tabular-nums">{a.numero}</span></span>
+          <span className="block text-xs text-ink-muted sm:truncate">{a.cliente} · <span className="tabular-nums whitespace-nowrap">{a.numero}</span></span>
           <span className="lg:hidden block text-xs text-ink-muted" data-quem-executa>{quem ?? "Sem técnico"}</span>
           {atraso && <span className="block text-xs font-medium text-atrasado tabular-nums" data-nao-iniciada>{atraso}</span>}
         </span>
