@@ -20,7 +20,7 @@ import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { plural } from "@/lib/texto/plural";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import {
-  abrirAFaturar, chaveCompetencia, chavesValidas, clientesDaPagina, competenciaVizinha, marcacaoInicial, podeMarcar, POR_PAGINA_FATURAR, rotuloCompetencia,
+  abrirAFaturar, aConferirMarcadas, chaveCompetencia, chavesValidas, clientesDaPagina, competenciaVizinha, CONFERIR_ANTES_DO_FRIVO, marcacaoCompleta, marcacaoInicial, podeMarcar, POR_PAGINA_FATURAR, rotuloCompetencia,
   selecaoDaPagina, totaisDeTudo, totaisDoCliente, totaisGerais,
   type AFaturar, type ClienteAFaturar, type FaturaGerada, type LinhaAFaturar, type ResumoFaturamento,
 } from "@/lib/faturamento/faturar-mes";
@@ -68,6 +68,12 @@ function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFa
             <Dica rotulo="Por quê" texto={linha.bloqueio} />
           </span>
         )}
+        {linha.conferir && (
+          <span className="md:ml-2 inline-flex align-middle" data-conferir>
+            <StatusPill tom="atencao" tamanho="sm">Conferir no sistema anterior</StatusPill>
+            <Dica rotulo="Por quê" texto={CONFERIR_ANTES_DO_FRIVO} />
+          </span>
+        )}
       </td>
       <td className="py-2.5 pr-3 md:w-36 2xl:w-48 text-right tabular-nums whitespace-nowrap max-md:hidden">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
       <td className="py-2.5 pr-4 md:w-36 2xl:w-[26rem] text-right tabular-nums font-medium whitespace-nowrap">
@@ -85,7 +91,7 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
   const validas = chavesValidas(cliente, marcadas);
   const t = totaisDoCliente(cliente, marcadas);
   const todas = livres.length > 0 && livres.every((l) => marcadas.has(l.chave));
-  const algumas = livres.some((l) => marcadas.has(l.chave));
+  const algumas = validas.length > 0;
   const resumoTexto = validas.length ? `${plural(validas.length, "item", "itens")} nesta fatura` : "Nada marcado: fica para o próximo faturamento";
   const nome = (
     <span className="inline-flex items-center gap-2 flex-wrap">
@@ -225,7 +231,7 @@ export function FaturarMesTela({ compacto, ...opcoes }: { compacto: string } & O
 export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar } & OpcoesFaturar) {
   const router = useRouter();
   const [marcadas, setMarcadas] = useState<Set<string>>(() => marcacaoInicial(dados));
-  // Depois do "Gerar faturas" (ou outra competência) a lista é outra: tudo o que pode ser cobrado volta marcado
+  // Depois do "Gerar faturas" (ou outra competência) a lista é outra: volta a marcação inicial dela
   useEffect(() => { setMarcadas(marcacaoInicial(dados)); }, [dados]);
   const [gerando, setGerando] = useState(false);
   const [resumo, setResumo] = useState<ResumoFaturamento | null>(null);
@@ -258,10 +264,13 @@ export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar }
     if (!t.clientes || gerando) return;
     // A nota não tem volta simples: a confirmação diz que ela também sai
     const avisoNota = notaJunto ? " As NFS-e são emitidas junto." : "";
+    const anteriores = aConferirMarcadas(dados, marcadas);
+    const mensalidades = plural(anteriores, "mensalidade anterior", "mensalidades anteriores");
+    const avisoAnteriores = anteriores ? [` ${mensalidades} à entrada do contrato no Frivo:`, "conferir se o sistema anterior já cobrou."].join(" ") : "";
     const ok = await confirmar({
       titulo: "Gerar faturas",
       // Quem tem "Com aprovação" recebe o boletim de medição; os outros, a nota (a etiqueta e a dica do cliente dizem)
-      mensagem: `Faturas de ${plural(t.clientes, "cliente", "clientes")}, total de ${formatarMoeda(t.bruto)}.${avisoNota}`,
+      mensagem: `Faturas de ${plural(t.clientes, "cliente", "clientes")}, total de ${formatarMoeda(t.bruto)}.${avisoNota}` + avisoAnteriores,
       confirmarTexto: "Gerar faturas",
     });
     if (!ok) return;
@@ -317,7 +326,7 @@ export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar }
             ) : (
               <>
                 {sel.pagina && variasPaginas && <span className="text-ink-muted">Os {daPagina.length.toLocaleString("pt-BR")} clientes desta página estão marcados.</span>}
-                <button type="button" className="text-acento hover:text-acento-hover underline underline-offset-2" onClick={() => setMarcadas(marcacaoInicial(dados))} data-selecionar-todos>
+                <button type="button" className="text-acento hover:text-acento-hover underline underline-offset-2" onClick={() => setMarcadas(marcacaoCompleta(dados))} data-selecionar-todos>
                   {nClientes > 1 ? `Selecionar todos os ${nClientes.toLocaleString("pt-BR")} clientes` : "Selecionar tudo"}
                 </button>
               </>

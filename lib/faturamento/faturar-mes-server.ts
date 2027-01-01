@@ -40,7 +40,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { formatarData } from "@/lib/utils";
 import {
-  chavesValidas, type AFaturar, type ClienteAFaturar, type Competencia, type FaturaGerada, type ItemFora, type LinhaAFaturar,
+  antesDoFrivo, chavesValidas, CONFERIR_ANTES_DO_FRIVO, type AFaturar, type ClienteAFaturar, type Competencia, type FaturaGerada, type ItemFora, type LinhaAFaturar,
   type ResumoFaturamento, type SelecaoCliente,
 } from "@/lib/faturamento/faturar-mes";
 
@@ -84,8 +84,6 @@ async function cobradosPelaRotina(empresaId: string, contratos: ContratoComClien
     return atrasada?.ano === ano && atrasada.mes === mes;
   }).map((c) => c.id));
 }
-
-const MSG_ROTINA_COBRA = "Faturamento automático ligado no contrato: a rotina diária cobra este contrato.";
 
 /** Por cliente: o cadastro, os contratos que vão na fatura e as linhas da tela */
 interface Levantado { cliente: Cliente; contratos: Contrato[]; linhas: LinhaAFaturar[] }
@@ -131,6 +129,8 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   const devidos = ativos.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c)));
   const contratosNaFatura: (Contrato & { cliente: Cliente })[] = [];
   const consolidadoAuto = new Set<string>();
+  /** O mês é de antes de o contrato entrar no Frivo: o sistema anterior pode já ter cobrado */
+  const aConferir = new Set<string>();
   // Tudo dos contratos de uma vez: a empresa com centenas deles não espera uma ida ao banco por contrato
   const idsDevidos = devidos.map((c) => c.id);
   const [previstos, vigente, jaCobrados, itensContratos, orcamentosFaturados, daRotina, osCobradas] = await Promise.all([
@@ -160,10 +160,11 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
     const atual = doCliente(ct.clienteId);
     porCliente.set(ct.clienteId, { ...atual, cliente: ct.cliente });
     if (cobraSozinho) {
-      const travada = { ...linha, bloqueio: MSG_ROTINA_COBRA };
+      const travada = { ...linha, bloqueio: "Faturamento automático ligado no contrato: a rotina diária cobra este contrato." };
       bloqueadas.set(ct.clienteId, [...(bloqueadas.get(ct.clienteId) ?? []), travada]);
       continue;
     }
+    if (antesDoFrivo(ct.criadoEm, comp)) aConferir.add(ct.id);
     contratosNaFatura.push(ct);
     porCliente.get(ct.clienteId)!.contratos.push(ct);
   }
@@ -275,6 +276,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
         chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
         detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct))}`,
         valor: v?.valor ?? 0, retencoes: v?.retencoes ?? 0, bloqueio: null, href: `/contratos/${ct.id}`,
+        ...(aConferir.has(ct.id) ? { conferir: true } : {}),
       };
       // Contrato sem mensalidade (só as OS do mês): a linha dele fica, para as OS de dentro terem onde entrar
       const temOs = origens.some((l) => l.dentroDe === linha.chave);
@@ -415,7 +417,7 @@ export async function gerarFaturasDoMes(p: {
     const validas = new Set(chavesValidas(tela, marcadas));
     for (const l of tela.linhas) {
       if (validas.has(l.chave)) continue;
-      fora.push({ cliente: tela.nome, item: l.titulo, motivo: l.bloqueio ?? (marcadas.has(l.chave) ? "O contrato dela ficou desmarcado." : "Desmarcado: fica para o próximo faturamento.") });
+      fora.push({ cliente: tela.nome, item: l.titulo, motivo: l.bloqueio ?? (l.conferir ? CONFERIR_ANTES_DO_FRIVO : marcadas.has(l.chave) ? "O contrato dela ficou desmarcado." : "Desmarcado: fica para o próximo faturamento.") });
     }
     if (!validas.size) continue;
 

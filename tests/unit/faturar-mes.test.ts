@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  chavesValidas, competenciaPadrao, competenciaVizinha, lerCompetencia, marcacaoInicial, perfilDaAprovacao, podeMarcar, rotuloCompetencia,
-  totaisDoCliente, totaisGerais, type AFaturar, type LinhaAFaturar,
+  abrirAFaturar, aConferirMarcadas, antesDoFrivo, chavesValidas, compactarAFaturar, competenciaPadrao, competenciaVizinha, lerCompetencia, marcacaoCompleta, marcacaoInicial, perfilDaAprovacao, podeMarcar, rotuloCompetencia,
+  selecaoDaPagina, totaisDoCliente, totaisGerais, type AFaturar, type LinhaAFaturar,
 } from "@/lib/faturamento/faturar-mes";
 
 const linha = (chave: string, valor: number, extra: Partial<LinhaAFaturar> = {}): LinhaAFaturar => ({
@@ -57,6 +57,28 @@ describe("marcar e somar", () => {
     expect(totaisDoCliente(cliente, tudo)).toEqual({ clientes: 1, itens: 3, bruto: 2000, retencoes: 30, liquido: 1970 });
     expect(totaisGerais(dados, new Set())).toEqual({ clientes: 0, itens: 0, bruto: 0, retencoes: 0, liquido: 0 });
     expect(totaisGerais(dados, new Set(["os:b"]))).toMatchObject({ clientes: 1, itens: 1, bruto: 200 });
+  });
+});
+
+describe("mês anterior à entrada do contrato no Frivo", () => {
+  const cliente = {
+    id: "c1", nome: "Hospital", comAprovacao: false, porContrato: false,
+    linhas: [linha("contrato:velho", 900, { href: "/contratos/velho", conferir: true }), linha("os:a", 300, { href: "/ordens/a", dentroDe: "contrato:velho" })],
+  };
+  const dados: AFaturar = { competencia: { ano: 2026, mes: 12 }, clientes: [cliente] };
+
+  it("vale o mês do cadastro no horário de Brasília", () => {
+    const entrou = new Date("2027-01-01T02:00:00Z"); // 31/12, 23h em Brasília
+    expect([11, 12].map((mes) => antesDoFrivo(entrou, { ano: 2026, mes }))).toEqual([true, false]);
+    expect(antesDoFrivo(new Date("2027-01-04T12:00:00Z"), { ano: 2026, mes: 12 })).toBe(true);
+  });
+  it("vem desmarcada com a OS de dentro; Selecionar todos marca e a confirmação sabe quantas são; viaja até a tela", () => {
+    const inicial = marcacaoInicial(dados);
+    expect(chavesValidas(cliente, inicial)).toEqual([]);
+    expect(selecaoDaPagina(dados, [cliente], inicial)).toMatchObject({ pagina: false, alguma: false, tudo: false });
+    const todas = marcacaoCompleta(dados);
+    expect([chavesValidas(cliente, todas), aConferirMarcadas(dados, inicial), aConferirMarcadas(dados, todas)]).toEqual([["contrato:velho", "os:a"], 0, 1]);
+    expect(abrirAFaturar(compactarAFaturar(dados))).toEqual(dados);
   });
 });
 

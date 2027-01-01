@@ -134,6 +134,8 @@ describe("Sua semana: faturamento do mês", () => {
       { chave: "contrato:c1", valor: 1000, bloqueio: "Contrato sem valor" },
       { chave: "os:o1", valor: 150, bloqueio: null, dentroDe: "contrato:c1" },
     ])).toEqual({ chaves: [], valor: 0 });
+    // Mês anterior à entrada do contrato: o cartão não propõe
+    expect(selecaoProntaDoCliente([{ chave: "contrato:c1", valor: 1000, bloqueio: null, conferir: true }])).toEqual({ chaves: [], valor: 0 });
   });
 });
 
