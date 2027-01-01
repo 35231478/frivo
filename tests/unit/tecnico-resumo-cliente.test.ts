@@ -102,11 +102,15 @@ describe("G1: o texto de base do resumo da conclusão (sem IA)", () => {
       "Vistoria de 2 equipamentos nos locais Sala 1 e Sala 2.", "Nenhum problema registrado.",
     ]);
     expect(textoResumoCliente({ servico: "Vistoria", atendidos: [], semEquipamento: true })).toBe("Serviço realizado: vistoria.");
+    // O tipo de OS de fábrica é nome próprio: saía "manutenção Corretiva" no relatório do cliente
+    expect(textoResumoCliente({ servico: "Manutenção Corretiva", atendidos: [], semEquipamento: true })).toBe("Serviço realizado: Manutenção Corretiva.");
+    expect(textoResumoCliente({ servico: "Reparo de duto", atendidos: [], semEquipamento: true })).toBe("Serviço realizado: reparo de duto.");
     expect(textoResumoCliente({ servico: "Vistoria", atendidos: [] })).toBe("");
   });
 
   it("serviço sem equipamento (duto, elétrica, obra, vistoria): o cliente lê o que foi feito e os ambientes medidos", () => {
     const sem = (x: object) => textoResumoCliente({ servico: "Elétrica e dutos", atendidos: [], semEquipamento: true, ...x });
+    expect(sem({ oQueFoiFeito: "Manutenção Corretiva" })).toBe("Serviço realizado: Manutenção Corretiva."); // o título da atividade, como o app manda
     expect(sem({ oQueFoiFeito: "Reparo do duto e troca do disjuntor" })).toBe("Serviço realizado: reparo do duto e troca do disjuntor.");
     expect(sem({ oQueFoiFeito: "Vistoria para orçamento", ambientes: ["Sala de musculação"] })).toBe("Serviço realizado: vistoria para orçamento.\n1 ambiente medido: Sala de musculação.");
     expect(sem({ oQueFoiFeito: "Vistoria", ambientes: ["A", "B", "C", "D", "E", "F", "G"] })).toContain("7 ambientes medidos: A, B, C, D, E e mais 2.");
