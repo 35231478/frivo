@@ -21,6 +21,7 @@ import { valoresFalados } from "@/lib/ia/valor-falado";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { PEDE_CADASTRO } from "@/lib/ia/pedido-cadastro";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
+import { baixaEmDuvida, falaBaixa } from "@/lib/ia/pedido-baixa";
 
 export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
 
@@ -162,6 +163,8 @@ const PEDIDO: Record<string, Pick<RegExp, "test">> = {
   preparar_contador: /\b(mand[ae]r?|envi[ae]r?|pass?[ae]r?|encaminh\w*)\b.{0,60}\b(contador\w*|contabil\w*)\b/,
   preparar_renovacao: /\b(renov(a|ar|e|ou|amos)|prorrog\w*|estend\w*|prolong\w*)\b/,
 };
+// A baixa tem regra própria: "paguei o Renato" pede, "quem pagou?" consulta
+PEDIDO.preparar_baixa = { test: falaBaixa };
 /** As ações com pedido conferido (o teste confere que toda preparar_* está aqui) */
 export const ACOES_COM_PEDIDO = Object.keys(PEDIDO);
 /** Onde o valor em reais só entra se a pessoa digitou */
@@ -251,7 +254,20 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   if (VALOR_DITO.includes(ferramenta)) {
     const valor = (entrada as { valor?: unknown } | null)?.valor;
     const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
-    const dito = typeof valor === "number" && ditos.has(Math.round(valor * 100));
+    const centavos = typeof valor === "number" ? Math.round(valor * 100) : null;
+    // Várias contas de uma vez: o total pode ser a soma dos valores ditos
+    const somado = ferramenta === "preparar_baixa" && centavos != null && ((entrada as { contas?: unknown[] }).contas?.length ?? 0) > 1 && [...ditos].some((a) => ditos.has(centavos - a));
+    const dito = centavos != null && (ditos.has(centavos) || somado);
+    if (ferramenta === "preparar_baixa") {
+      if (falas.length && baixaEmDuvida(normalizarFala(falas.at(-1)!))) return "A pessoa está em dúvida sobre a conta, o valor ou a data. Não prepare: pergunte.";
+      // Juros, multa e desconto: o que a pessoa disse, a diferença entre dois valores ditos ("eram 500, deixou por 450") ou,
+      // com o valor pago dito ("foi juros"), o que falta para fechar a conta, que a ferramenta confere
+      const n = [...ditos], fecha = dito && falas.some((f) => /\b(?:juros|multa|desc|abat|perdo)/.test(normalizarFala(f))), e = (entrada ?? {}) as Record<string, unknown>;
+      for (const k of ["juros", "multa", "desconto"]) {
+        const v = typeof e[k] === "number" ? Math.round((e[k] as number) * 100) : null;
+        if (v != null && !fecha && !ditos.has(v) && !n.some((a) => ditos.has(a + v))) return "Juros, multa e desconto têm de ser os que a pessoa disse. Prepare sem eles ou pergunte.";
+      }
+    }
     if (ferramenta === "preparar_cobranca" && !dito) return "O valor da cobrança tem de ser o que a pessoa digitou. Pergunte o valor.";
     if (ferramenta === "preparar_transferencia" && !dito) return "O valor da transferência tem de ser o que a pessoa digitou. Pergunte o valor.";
     // Sem valor nenhum, a própria ferramenta pergunta

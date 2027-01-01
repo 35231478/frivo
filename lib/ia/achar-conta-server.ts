@@ -172,6 +172,8 @@ export interface BuscaConta {
   quem?: string;
   /** O valor que a pessoa disse: separa as parecidas e acha a conta sem nome */
   valor?: number;
+  /** Do que é a conta ("mensalidade de novembro"): separa as do mesmo nome e acha a conta sem nome */
+  descricao?: string;
 }
 
 const ROTULO_LADO = { pagar: "a pagar", receber: "a receber" } as const;
@@ -195,7 +197,7 @@ export async function acharContas(b: BuscaConta, ctx: ContextoIA, situacao: Excl
     }
     return { contas };
   }
-  if (!b.quem && !b.valor) return { faltando: `qual conta ${lado}: o ${b.lado === "pagar" ? "fornecedor" : "cliente"}, o valor ou o número` };
+  if (!b.quem && !b.valor && !b.descricao) return { faltando: `qual conta ${lado}: o ${b.lado === "pagar" ? "fornecedor" : "cliente"}, o valor ou o número` };
 
   const contas = await carregarContas(ctx, b.lado, situacao);
   const palavra = situacao === "aberta" ? "em aberto" : b.lado === "pagar" ? "com pagamento" : "com recebimento";
@@ -211,7 +213,12 @@ export async function acharContas(b: BuscaConta, ctx: ContextoIA, situacao: Excl
       };
     }
   }
-  if (b.valor && (achadas.length > 1 || !b.quem)) {
+  if (b.descricao && (achadas.length > 1 || !b.quem)) {
+    const doTexto = citados(b.descricao, achadas, (c) => [c.descricao]);
+    if (doTexto.length) achadas = doTexto;
+    else if (!b.quem && !b.valor) return { erro: `Nenhuma conta ${lado} ${palavra} com "${t(b.descricao, 60)}".` };
+  }
+  if (b.valor && (achadas.length > 1 || (!b.quem && achadas.length === contas.length))) {
     const iguais = achadas.filter((c) => temValor(c, b.valor!));
     if (iguais.length) achadas = iguais;
     else if (!b.quem) return { erro: `Nenhuma conta ${lado} ${palavra} de ${formatarMoeda(b.valor)}.` };

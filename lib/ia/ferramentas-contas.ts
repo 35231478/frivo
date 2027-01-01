@@ -29,6 +29,10 @@ import { motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
 import { baixasConciliadas } from "@/lib/financeiro/conciliacao-guarda";
 import { categoriasDeFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { LISTA_PAGAR, LISTA_RECEBER } from "@/lib/financeiro/painel-links";
+import { corpoDoPagamento, motivoEncargosRecebimento, motivoValorPagamento } from "@/lib/financeiro/detalhe-lancamento";
+import { sugestaoEncargos } from "@/lib/financeiro/cobranca-encargos";
+import { encargosPorMeio } from "@/lib/financeiro/cobranca-encargos-server";
+import { feriadosDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { recebimentoRecente, semImportadas } from "@/lib/financeiro/confirmacao-pagamento";
 
 type ResultadoAcao = Proposta | Pendencia;
@@ -232,7 +236,7 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
 /* ───────── Informar pagamento e recebimento ───────── */
 
 export const busca = { lado: z.enum(LADOS), contas: z.array(textoCurto(30)).min(1).max(50).optional(), quem: textoCurto(120).optional(), valor: valorZ.optional() };
-const entradaBaixa = z.object({ ...busca, data: dia.optional(), forma: z.enum(FORMAS).optional(), contaBancaria: textoCurto(120).optional(), juros: valorZ.optional() }).strict();
+const entradaBaixa = z.object({ ...busca, lado: busca.lado.optional(), data: dia.optional(), forma: z.enum(FORMAS).optional(), contaBancaria: textoCurto(120).optional(), juros: valorZ.optional(), multa: valorZ.optional(), desconto: valorZ.optional(), descricao: textoCurto(120).optional() }).strict();
 
 const motivoDaAcao = (lado: Lado, acao: "baixar" | "vencimento", c: ContaAchada, p?: { modo: "data"; data: string } | { modo: "dias"; dias: number }, banco?: string | null) =>
   (lado === "pagar" ? motivoLotePagar(acao, c.regra, p, banco) : motivoLoteReceber(acao, c.regra, p, banco));
@@ -254,14 +258,18 @@ async function avisaCliente(ids: string[], data: string, ctx: ContextoIA) {
   return !!(await prisma.contaReceber.findFirst({ where: { empresaId: ctx.empresaId, id: { in: await semImportadas(ids) }, cliente: { emailReceberConfirmacoes: true } }, select: { id: true } }));
 }
 
-async function prepararBaixa(i: z.infer<typeof entradaBaixa>, ctx: ContextoIA): Promise<ResultadoAcao> {
+async function prepararBaixa(i: z.infer<typeof entradaBaixa> & { lado: Lado }, ctx: ContextoIA): Promise<ResultadoAcao> {
   const { lado } = i;
   const hoje = hojeDe(ctx);
   const data = i.data ?? hoje;
   const palavra = lado === "pagar" ? "pagamento" : "recebimento";
   if (baixaFutura(data, hoje)) return { erro: `A data do ${palavra} ainda não chegou: a conta fica em aberto até o dia.` };
-  const a = await acharContas(i, ctx, "aberta");
+  // Na busca vale o que abate a conta: o dinheiro sem os juros e a multa, e com o desconto de volta
+  const daConta = i.valor ? (cent(i.valor) - cent(i.juros ?? 0) - cent(i.multa ?? 0) + cent(i.desconto ?? 0)) / 100 : undefined;
+  const a = await acharContas({ ...i, valor: daConta && daConta > 0 ? daConta : i.valor }, ctx, "aberta");
   if (!("contas" in a)) return a;
+  // Só o valor não diz de quem é o dinheiro
+  if (!i.contas?.length && !i.quem && !i.descricao) return { escolher: "conta", opcoes: a.contas.map((c) => rotuloConta(c)), listas: [listaDeContas("Contas com esse valor", a.contas)] };
   let banco: { id: string; nome: string } | null = null;
   if (i.contaBancaria) {
     const b = await acharBanco(i.contaBancaria, ctx);
@@ -283,38 +291,67 @@ async function prepararBaixa(i: z.infer<typeof entradaBaixa>, ctx: ContextoIA): 
   const titulo = lado === "pagar" ? "Informar pagamento" : "Informar recebimento";
 
   if (contas.length > 1) {
+    if (i.juros || i.multa || i.desconto) return { erro: "Juros, multa e desconto entram em uma conta por vez. Em qual delas, e quanto?", listas: [listaDeContas("Contas citadas", contas)] };
     const total = contas.reduce((x, c) => x + cent(c.saldo), 0) / 100;
     if (i.valor && cent(i.valor) !== cent(total)) return { erro: `As ${contas.length} contas somam ${formatarMoeda(total)}, e o valor dito é ${formatarMoeda(i.valor)}. Informe uma conta por vez.`, listas: [listaDeContas("Contas citadas", contas)] };
     if (lado === "receber" && await avisaCliente(contas.map((c) => c.id), data, ctx)) avisos.push("Os clientes recebem o e-mail de confirmação do pagamento.");
     return selar(ctx, tipo, { total, lote: { acao: "baixar", ids: contas.map((c) => c.id), data, ...(i.forma && { formaPagamento: i.forma }), ...(banco && { contaBancariaId: banco.id }) } },
       `${titulo} de ${contas.length} contas`, [
         ...dividir(contas, (c) => `${c.numero}, ${t(c.quem || c.descricao, 60)}: ${formatarMoeda(c.saldo)}`),
-        `Total: ${formatarMoeda(total)}`, `Data: ${diaBR(data)}`, linhaBanco, `Forma: ${i.forma ? ROTULO_FORMA[i.forma] : "a definir"}`,
+        `Data: ${diaBR(data)}`, `Forma: ${i.forma ? ROTULO_FORMA[i.forma] : "a definir"}`, linhaBanco, `Total: ${formatarMoeda(total)}`,
       ], avisos, registros(contas));
   }
 
   const c = contas[0];
-  const valor = i.valor ?? c.saldo;
-  const passa = (cent(valor) - cent(c.saldo)) / 100;
-  if (passa > 0 && !(i.juros && cent(i.juros) === cent(passa))) {
-    return { erro: `${c.numero} tem ${formatarMoeda(c.saldo)} em aberto, e o valor dito passa ${formatarMoeda(passa)}. Foi juros ou multa?`, listas: [listaDeContas("Conta citada", [c])] };
+  const e = { juros: i.juros ?? 0, multa: i.multa ?? 0, desconto: i.desconto ?? 0 };
+  const comEncargos = e.juros + e.multa + e.desconto > 0;
+  const quitacao = (cent(c.saldo) + cent(e.juros) + cent(e.multa) - cent(e.desconto)) / 100;
+  // O valor dito é o dinheiro que entrou ou saiu. O que abate a conta é ele sem os juros e a multa, e com o desconto de volta
+  const total = i.valor ?? quitacao;
+  const abate = (cent(total) - cent(e.juros) - cent(e.multa) + cent(e.desconto)) / 100;
+  const passa = (cent(abate) - cent(c.saldo)) / 100;
+  const citada = { listas: [listaDeContas("Conta citada", [c])] };
+  if (comEncargos && passa !== 0 && (passa > 0 || lado === "pagar" || e.desconto > 0 || abate <= 0)) {
+    const ditos = [["juros", e.juros], ["multa", e.multa], ["desconto", e.desconto]].filter(([, v]) => v).map(([nome, v]) => `${formatarMoeda(Number(v))} de ${nome}`).join(" e ");
+    return { erro: `${c.numero} tem ${formatarMoeda(c.saldo)} em aberto. Com ${ditos}, o total é ${formatarMoeda(quitacao)}, e o valor dito é ${formatarMoeda(total)}. Qual foi o valor?`, ...citada };
   }
+  if (passa > 0) return { erro: `${c.numero} tem ${formatarMoeda(c.saldo)} em aberto, e o valor dito passa ${formatarMoeda(passa)}. Foi juros ou multa?`, ...citada };
+  const invalido = lado === "pagar" ? motivoValorPagamento(abate, e, c.saldo) : motivoEncargosRecebimento(abate, { ...e, tarifa: 0 });
+  if (invalido) return { erro: invalido, ...citada };
   const parcial = passa < 0;
-  const comBoleto = parcial && lado === "receber" ? motivoParcialComBoleto(c.regra as Parameters<typeof motivoParcialComBoleto>[0], valor) : null;
-  if (comBoleto) return { erro: comBoleto, listas: [listaDeContas("Conta citada", [c])] };
+  const comBoleto = parcial && lado === "receber" ? motivoParcialComBoleto(c.regra as Parameters<typeof motivoParcialComBoleto>[0], abate) : null;
+  if (comBoleto) return { erro: comBoleto, ...citada };
   if (!parcial && lado === "receber" && await avisaCliente([c.id], data, ctx)) avisos.push("O cliente recebe o e-mail de confirmação do pagamento.");
   const forma = i.forma ?? c.formaPagamento;
+  if (lado === "receber" && !comEncargos) avisos.push(...await combinadoNaConta(c, abate, data, forma, ctx));
   const bancoId = banco?.id ?? c.contaBancariaId!;
+  const ditos = { ...(e.juros && { juros: e.juros }), ...(e.multa && { multa: e.multa }), ...(e.desconto && { desconto: e.desconto }) };
+  const pago = corpoDoPagamento(abate, e);
   const corpo = lado === "pagar"
-    ? { valor, dataPagamento: data, contaBancariaId: bancoId, ...(forma && { formaPagamento: forma }), ...(passa > 0 && { jurosMulta: passa }) }
-    : { valor: passa > 0 ? c.saldo : valor, data, contaBancariaId: bancoId, ...(forma && { formaPagamento: forma }), ...(passa > 0 && { juros: passa }) };
-  return selar(ctx, tipo, { contaId: c.id, numero: c.numero, corpo, valor, resta: parcial ? -passa : 0 }, titulo, [
+    ? { valor: pago.valor, dataPagamento: data, contaBancariaId: bancoId, ...(forma && { formaPagamento: forma }), ...(pago.jurosMulta && { jurosMulta: pago.jurosMulta }), ...(pago.multa && { multa: pago.multa }), ...(pago.desconto && { desconto: pago.desconto }) }
+    : { valor: abate, data, contaBancariaId: bancoId, ...(forma && { formaPagamento: forma }), ...ditos };
+  return selar(ctx, tipo, { contaId: c.id, numero: c.numero, corpo, valor: total, resta: parcial ? -passa : 0 }, titulo, [
     `Conta: ${c.numero}, ${t(c.quem || c.descricao, 80)}`,
     ...(c.quem && c.descricao ? [`Descrição: ${t(c.descricao, 120)}`] : []),
-    `Valor: ${formatarMoeda(valor)}${passa > 0 ? `, com ${formatarMoeda(passa)} de juros ou multa` : ""}`,
+    // Daqui para baixo, a ordem dos campos é a da tela Informar pagamento e recebimento
+    `Data: ${diaBR(data)}`, `Forma: ${forma ? ROTULO_FORMA[forma] : "a definir"}`, linhaBanco,
+    `Valor: ${formatarMoeda(abate)}`,
+    ...(e.juros ? [`Juros: ${formatarMoeda(e.juros)}`] : []), ...(e.multa ? [`Multa: ${formatarMoeda(e.multa)}`] : []), ...(e.desconto ? [`Desconto: ${formatarMoeda(e.desconto)}`] : []),
+    ...(comEncargos ? [`Total ${lado === "pagar" ? "pago" : "recebido"}: ${formatarMoeda(total)}`] : []),
     parcial ? `Em aberto: ${formatarMoeda(-passa)} (antes: ${formatarMoeda(c.saldo)})` : `Situação: ${lado === "pagar" ? "Paga" : "Recebida"} (antes: Em aberto)`,
-    `Data: ${diaBR(data)}`, linhaBanco, `Forma: ${forma ? ROTULO_FORMA[forma] : "a definir"}`,
   ], avisos, registros([c]));
+}
+
+/** O que a tela sugere e a pessoa não disse: a multa e os juros da empresa, no atraso, e o desconto combinado até o vencimento. Só avisa */
+async function combinadoNaConta(c: ContaAchada, valor: number, data: string, forma: string | null, ctx: ContextoIA): Promise<string[]> {
+  if (!c.vencimento) return [];
+  if (data <= c.vencimento) {
+    const x = await prisma.contaReceber.findFirst({ where: { id: c.id, empresaId: ctx.empresaId }, select: { descontoAntecipado: true } });
+    const desconto = Number(x?.descontoAntecipado ?? 0);
+    return desconto > 0 ? [`Desconto combinado até o vencimento: ${formatarMoeda(desconto)}. Não entrou, porque não foi dito.`] : [];
+  }
+  const s = sugestaoEncargos({ valor, vencimento: c.vencimento, dataRecebimento: data, forma, padrao: await encargosPorMeio(ctx.empresaId), feriados: await feriadosDaEmpresa(prisma, ctx.empresaId) });
+  return s ? [`Pelo atraso de ${s.dias} ${s.dias === 1 ? "dia" : "dias"}, a empresa cobra ${formatarMoeda(s.multa)} de multa e ${formatarMoeda(s.juros)} de juros. Não entraram, porque não foram ditos.`] : [];
 }
 
 /* ───────── Estornar ───────── */
@@ -452,14 +489,18 @@ export const FERRAMENTAS_CONTAS: Ferramenta[] = [
     entrada: entradaBaixa,
     schema: objeto({
       ...BUSCA,
-      valor: { type: "number", description: "O valor que a pessoa disse; menor que o saldo = baixa parcial. Sem valor = o saldo todo" },
+      valor: { type: "number", description: "O dinheiro que entrou ou saiu, se a pessoa disse. Menor que o saldo, sem desconto = baixa parcial. Sem valor = a conta toda" },
       data: DATA("Quando pagou ou recebeu (padrão: hoje)"),
       forma: { type: "string", enum: [...FORMAS] },
       contaBancaria: { type: "string", description: "De onde saiu ou onde entrou, só se a pessoa disse" },
-      juros: { type: "number", description: "A parte do valor que é juros ou multa, se a pessoa disse" },
+      juros: { type: "number", description: "Quanto foi de juros, se a pessoa disse" },
+      multa: { type: "number", description: "Quanto foi de multa, se a pessoa disse" },
+      desconto: { type: "number", description: "Quanto foi de desconto ou abatimento, se a pessoa disse" },
+      descricao: { type: "string", description: "Do que é a conta, se a pessoa disse (\"aluguel\", \"mensalidade de novembro\")" },
     }, ["lado"]),
     exige: [], exigeUma: UM_LADO, mostraValores: true,
-    executar: async (i, ctx) => semPermissao(ctx, i.lado) ?? (await nivelBloqueia(ctx, i.lado === "pagar" ? "baixar_pagar" : "baixar_receber")) ?? prepararBaixa(i, ctx),
+    executar: async ({ lado, ...i }, ctx) => !lado ? { faltando: "se é pagamento ou recebimento, e de quem" }
+      : semPermissao(ctx, lado) ?? (await nivelBloqueia(ctx, lado === "pagar" ? "baixar_pagar" : "baixar_receber")) ?? prepararBaixa({ ...i, lado }, ctx),
   },
   {
     nome: "preparar_estorno",
