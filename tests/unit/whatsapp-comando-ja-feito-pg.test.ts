@@ -177,7 +177,7 @@ describe.skipIf(!URL_PG)("Serviço já feito pelo WhatsApp, com fotos (PostgreSQ
       const cartao = await contar1(`${RELATO}, usei 2 filtros`);
       expect(corpoDe(cartao)).toBe([
         "*Serviço já feito*", "Cliente: Padaria Pão Quente", "Local: Loja Centro", "Equipamento: Split Salão — Elgin Eco", "Tipo de OS: Preventiva", "Serviço: limpeza dos filtros e da serpentina",
-        "Quem fez: Rafael Lima", "Quando: 14/12, das 14:00 às 15:30", "Material: filtros: 2 un", "", "Fotos: 3. As enviadas antes do Confirmar também entram.", "A OS nasce concluída. O cliente não é avisado.",
+        "Quem fez: Rafael Lima", "Quando: 14/12, das 14:00 às 15:30", "Material: filtros: 2 un", "", "Fotos: 3. As enviadas antes do Confirmar também entram.", "A OS é concluída, salvo item obrigatório pendente. O cliente não é avisado.",
       ].join("\n"));
       // A quarta, já com o cartão na conversa, entra calada
       expect(await avisar(foto("M4"))).toEqual([]);
@@ -258,6 +258,21 @@ describe.skipIf(!URL_PG)("Serviço já feito pelo WhatsApp, com fotos (PostgreSQ
       if (/^Mais de uma/.test(corpoDe(r))) [r] = await avisar(texto("1"));
       expect(corpoDe(r)).toContain("Cliente: Santa Clara\nLocal: Bloco B");
       expect(Object.keys(botoes(r))).toEqual(["Confirmar", "Cancelar"]);
+    });
+
+    it("sem equipamento: o cartão diz que a OS fica em aberto, e a resposta com ele conclui", async () => {
+      const tinha = await ids(), { equipamentos: _e, ...sem } = LEITURA;
+      const fala = "Serviço feito ontem na Padaria Pão Quente, preventiva, limpeza dos filtros e da serpentina, com o Rafael Lima, das 14h às 15h30";
+      const um = await contar1(fala, sem);
+      expect(corpoDe(um)).toContain("Sem equipamento, a OS é registrada e fica em aberto. Para concluir, responder com o equipamento.");
+      const dois = await contar1("foi no split salão", { equipamentos: [dito("split salão")] });
+      expect(corpoDe(dois)).toContain("Equipamento: Split Salão");
+      expect(corpoDe(dois)).toContain("A OS é concluída, salvo item obrigatório pendente.");
+      // Confirmado mesmo assim, sem o equipamento: a OS fica em aberto, com o motivo
+      const tres = await contar1(fala, sem), [r] = await avisar(toque(botoes(tres).Confirmar));
+      const [os] = await novaOs(tinha);
+      expect(corpoDe(r)).toContain(`${os.numero} registrada. A OS não foi concluída.`);
+      expect(os.status).not.toBe("CONCLUIDA");
     });
 
     it("hora futura é recusada no texto, e nada é gravado", async () => {
@@ -368,6 +383,7 @@ describe.skipIf(!URL_PG)("Serviço já feito pelo WhatsApp, com fotos (PostgreSQ
         expect(await gravado()).toEqual(antes);
         const link = await contar1();
         expect(link.interactive.type).toBe("cta_url");
+        expect(corpoDe(link)).toContain("O relatório sai para o cliente.");
         const id = link.interactive.action.parameters.url.split("/").pop();
         const { POST } = await import("@/app/api/ia/pedido/[id]/route");
         const confirmar = () => POST(new NextRequest(`http://localhost/api/ia/pedido/${id}`, { method: "POST", body: "{}" }), { params: Promise.resolve({ id }) });
@@ -378,13 +394,13 @@ describe.skipIf(!URL_PG)("Serviço já feito pelo WhatsApp, com fotos (PostgreSQ
         const { cartaoDaPessoa, estadoDoCartao } = await import("@/lib/whatsapp/comando/link-server");
         const { contextoDaSessao } = await import("@/lib/ia/contexto-server");
         const estado = async () => { const ctx = (await contextoDaSessao())!; return estadoDoCartao((await cartaoDaPessoa(id, ctx))!, ctx); };
-        expect(await estado()).toMatchObject({ situacao: "resumo", titulo: "Serviço já feito" });
+        expect(await estado()).toMatchObject({ situacao: "resumo", titulo: "Serviço já feito", avisos: [expect.stringContaining("O relatório sai para o cliente."), expect.any(String)] });
         const [a, b] = [await confirmar(), await confirmar()];
         expect([a.status, b.status]).toEqual([200, 409]);
         const novas = await novaOs(tinha);
         expect(novas).toHaveLength(1);
         expect(await fotosDa(novas[0].id)).toHaveLength(1);
-        expect(await estado()).toMatchObject({ situacao: "resumo", feito: { href: `/ordens/${novas[0].id}` } });
+        expect(await estado()).toMatchObject({ situacao: "resumo", faltou: false, feito: { href: `/ordens/${novas[0].id}` } });
       } finally { await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { relatorioEnvioModo: "MANUAL" } }); }
     });
 

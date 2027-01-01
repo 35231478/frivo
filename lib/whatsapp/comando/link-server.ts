@@ -9,7 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { lerProposta } from "@/lib/ia/acoes-token";
 import { pode } from "@/lib/permissoes";
 import { iaLigada, podeUsar, type ContextoIA } from "@/lib/ia/ferramentas";
-import { lerJaFeito, TITULO_JA_FEITO, type DadosJaFeito } from "./ja-feito";
+import { configDoEnvio } from "@/lib/relatorio-envio/server";
+import { lerJaFeito, oQueAcontece, TITULO_JA_FEITO, type DadosJaFeito } from "./ja-feito";
 import { feitoValido, propostaValida, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { motivoDaSituacao, motivoDoCartao } from "./confirmar-server";
@@ -32,7 +33,7 @@ export const celularAindaVale = async (c: Cartao) => c.conta.ativo && comandoAti
 export type EstadoDoCartao =
   | { situacao: "aberto"; proposta: PropostaIA; vence: string }
   /** Serviço já feito: o resumo da conversa, para confirmar ou cancelar. `feito`: o que foi gravado */
-  | { situacao: "resumo"; titulo: string; linhas: string[]; fotos: string; vence?: string; feito?: FeitoIA }
+  | { situacao: "resumo"; titulo: string; linhas: string[]; avisos: string[]; vence?: string; feito?: FeitoIA; /** A OS ficou em aberto, ou algo não entrou nela */ faltou?: boolean }
   | { situacao: "feito"; proposta: PropostaIA; feito: FeitoIA }
   | { situacao: "encerrado"; titulo: string; motivo: string };
 
@@ -59,9 +60,9 @@ async function estadoDoJaFeito(c: Cartao, d: DadosJaFeito, ctx: ContextoIA): Pro
   const encerrado = (motivo: string): EstadoDoCartao => ({ situacao: "encerrado", titulo: TITULO_JA_FEITO, motivo });
   if (!iaLigada(ctx)) return encerrado(MSG.iaDesligada);
   if (!pode(ctx.permissoes, "ordens", "criar", ctx.role)) return encerrado(MSG.semPermissao);
-  const resumo = { situacao: "resumo" as const, titulo: TITULO_JA_FEITO, linhas: d.linhas, fotos: "As fotos enviadas pelo WhatsApp antes do Confirmar entram na OS." };
+  const resumo = { situacao: "resumo" as const, titulo: TITULO_JA_FEITO, linhas: d.linhas, avisos: [oQueAcontece(d.semEquipamento, (await configDoEnvio(c.empresaId)).modo === "AUTOMATICO"), "As fotos enviadas pelo WhatsApp antes do Confirmar entram na OS."] };
   const feito = c.situacao === "CONFIRMADO" ? feitoValido(c.feito) : null;
-  if (feito) return { ...resumo, feito };
+  if (feito) return { ...resumo, feito, faltou: !d.envio?.concluida || !!d.envio.avisos?.length || !!d.fotosForaDaOs };
   if (!(await celularAindaVale(c))) return encerrado(MSG.celularFora);
   if (c.situacao !== "AGUARDANDO") return encerrado(motivoDoCartao(c));
   if (!d.envio?.os && new Date(d.vence).getTime() < Date.now()) return encerrado(MSG.vencido);

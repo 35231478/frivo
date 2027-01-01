@@ -23,7 +23,7 @@ import { baixarMidia } from "@/lib/whatsapp/meta";
 import { FIM_DO_LINK } from "./cartao";
 import { assumirCartao, motivoDoCartao, type Resultado } from "./confirmar-server";
 import {
-  faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, MAX_FOTOS_NA_CONVERSA, opcaoDita, pedeJaFeito, pedeOutraCoisa, pareceServico, perguntar, textoDasFaltas, textoDoJaFeito,
+  faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, MAX_FOTOS_NA_CONVERSA, opcaoDita, pedeJaFeito, pedeOutraCoisa, oQueAcontece, pareceServico, perguntar, textoDasFaltas, textoDoJaFeito,
   textoDoRegistro, type DadosFoto, type DadosJaFeito,
 } from "./ja-feito";
 import { CONVERSA_MS, MSG } from "./regras";
@@ -114,8 +114,9 @@ export async function prepararJaFeito(c: Linha, mensagem: string, cliente?: Clie
   if (p) return { texto: p.texto, dados: { ...dados, pergunta: p.pergunta } };
   const falta = faltas(cartao, new Date()), avisos = [...new Set(Object.values(lido.avisos))];
   if (falta.dizer.length || falta.recusas.length) return { texto: textoDoJaFeito(linhas, { fotos: fotos.length, fim: textoDasFaltas(falta, avisos) }), dados };
+  const semEquipamento = !cartao.equipamentos.length && (await prisma.tipoOs.findFirst({ where: { id: cartao.tipoOsId, empresaId: c.empresaId }, select: { exigeEquipamento: true } }))?.exigeEquipamento !== false;
   const link = await vaiPorLink(c.empresaId);
-  return { dados, como: link ? "link" : "botoes", texto: textoDoJaFeito(linhas, { fotos: fotos.length, fim: [...avisos, link ? "A OS nasce concluída, e o relatório sai para o cliente." : "A OS nasce concluída. O cliente não é avisado.", ...(link ? [FIM_DO_LINK] : [])] }) };
+  return { dados: { ...dados, ...(semEquipamento && { semEquipamento }) }, como: link ? "link" : "botoes", texto: textoDoJaFeito(linhas, { fotos: fotos.length, fim: [...avisos, oQueAcontece(semEquipamento, link), ...(link ? [FIM_DO_LINK] : [])] }) };
 }
 
 /** O relatório que sai sozinho ao concluir é mensagem ao cliente: confirma só dentro do Frivo */

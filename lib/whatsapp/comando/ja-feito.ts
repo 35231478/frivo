@@ -18,6 +18,8 @@ export interface DadosJaFeito {
   chave: string; fala: string; desde: string; leitura: LeituraFala; escolhas: Partial<Record<Escolhivel, string>>;
   pergunta?: { campo: Escolhivel; opcoes: string[] };
   cartao: CartaoJaFeita; linhas: string[]; vence: string;
+  /** O tipo de OS pede equipamento e nenhum foi dito: a OS é registrada e não conclui */
+  semEquipamento?: boolean;
   confirmadaEm?: string;
   fotos?: { id: string; clientId: string; midiaId: string }[];
   /** As gravações sem a imagem: ela é baixada na hora de subir */
@@ -100,6 +102,10 @@ export function linhasDoJaFeito(c: CartaoJaFeita): string[] {
     ["Material", c.materiais.map((x) => `${x.descricao}: ${numero(x.quantidade)} ${x.unidade}`).join("; ")],
   ] as const).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
 }
+/** O que o Confirmar faz, dito antes dele. `aviso`: a empresa manda o relatório sozinho ao concluir */
+export const oQueAcontece = (semEquipamento: boolean | undefined, aviso: boolean): string =>
+  semEquipamento ? "Sem equipamento, a OS é registrada e fica em aberto. Para concluir, responder com o equipamento."
+    : `A OS é concluída, salvo item obrigatório pendente. ${aviso ? "O relatório sai para o cliente." : "O cliente não é avisado."}`;
 const fotosNoTexto = (n: number) => (n >= MAX_FOTOS_NA_CONVERSA ? `Fotos: ${n}, o limite por pedido. As outras ficam de fora.` : n ? `Fotos: ${n}. As enviadas antes do Confirmar também entram.` : "Sem foto. As enviadas antes do Confirmar entram na OS.");
 
 export function textoDoJaFeito(linhas: string[], o: { fotos: number; fim: string[] }): string {

@@ -57,12 +57,12 @@ function JaFeito({ rota, estado, desfecho, aoMudar }: { rota: string; estado: Ex
       <ul className="mt-2 space-y-1 text-sm text-ink">{estado.linhas.map((l) => <li key={l}>{l}</li>)}</ul>
       {feito ? (
         <div className="mt-3 text-sm" role="status" data-pedido-feito>
-          <p className="text-ok-texto">{feito.texto}</p>
+          <p className={estado.faltou === undefined ? "text-ink" : estado.faltou ? "text-atencao-texto" : "text-ok-texto"}>{feito.texto}</p>
           {feito.href && <Link href={feito.href} className="text-acento hover:underline">Abrir</Link>}
         </div>
       ) : desfecho ? <p className="mt-3 text-sm text-ink-muted" role="status">{desfecho.situacao === "encerrada" ? desfecho.motivo : "Cancelado. Nada foi gravado."}</p> : (
         <>
-          <p className="mt-3 text-sm text-ink-muted">{estado.fotos}</p>
+          <div className="mt-3 space-y-1 text-sm text-ink-muted">{estado.avisos.map((a) => <p key={a}>{a}</p>)}</div>
           {erro && <p className="mt-2 text-sm text-atrasado-texto" role="alert">{erro}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button onClick={() => void confirmar()} disabled={gravando}>{gravando ? "Gravando" : "Confirmar"}</Button>
