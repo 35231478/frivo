@@ -58,7 +58,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     // O cartão "NF-e de produto" tem o teste próprio logo abaixo
     const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.filter((i) => i.id !== "nfe-produto").map((i) => i.label)]);
     expect(sub("empresa")).toEqual([
-      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Feriados", "Módulos", "Frivo IA", "Tela inicial", "Plano e faturamento", "Implantação", "Importar dados", "Conferência da mudança"]],
+      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Feriados", "Módulos", "Frivo IA", "Memória da empresa", "Tela inicial", "Plano e faturamento", "Implantação", "Importar dados", "Conferência da mudança"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
       // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
       ["Avançado", true, ["Numeração de documentos", "Exportar dados", "Encerrar conta"]],
@@ -173,8 +173,8 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
     // O operador com TODAS as permissões vê tudo, menos o que é só do administrador (Exportar dados)
     // O WhatsApp fica de fora: o módulo dele nasce desligado (e é o estado padrão também sem banco)
     // Documentos da empresa tem módulo próprio, que também nasce desligado
-    // O Frivo IA (19/12) também: o uso do mês só aparece com o módulo ligado
-    const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp" && i.id !== "documentos-empresa" && i.id !== "frivo-ia");
+    // O Frivo IA (19/12) também: o uso do mês só aparece com o módulo ligado. A memória da empresa (26/12) é do mesmo módulo
+    const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp" && i.id !== "documentos-empresa" && i.id !== "frivo-ia" && i.id !== "memoria-da-empresa");
     expect(el.props.visiveis).toEqual(semModuloDesligado.filter((i) => !i.soAdmin).map((i) => i.id));
     logar(permissoesTotais(), "ADMIN");
     // Plano e faturamento: só para a empresa cuja cobrança o Frivo ligou (aqui, sem linha de assinatura: não aparece)
