@@ -4,7 +4,7 @@ import { comEscopo } from "@/lib/escopo/proprios";
 import { inicioHojeBR } from "@/lib/fuso";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { contarAtendimento } from "@/lib/atendimento/prazo-server";
-import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+import { SOLICITACAO_PENDENTE, SOLICITACAO_URGENTE } from "@/lib/solicitacoes";
 
 /**
  * Marca de forma preguiçosa as etapas e prazos vencidos como ATRASADA/ATRASADO.
@@ -68,7 +68,7 @@ export async function contarAlertasPrazos(empresaId: string, escopoOs: Prisma.Or
   const agora = new Date();
   const fimHoje = new Date(inicioHojeBR(agora, 1).getTime() - 1); // fim do dia em Brasília
 
-  const [prazosVencidos, etapasVencendoHoje, pedidosPendentes, atendimentosAtraso, chamadosPortal, atendimento] = await Promise.all([
+  const [prazosVencidos, etapasVencendoHoje, pedidosPendentes, atendimentosAtraso, chamadosPortal, chamadosUrgentes, chamadoPortal, atendimento] = await Promise.all([
     prisma.osPrazo.count({ where: { ordemServico: comEscopo({ empresaId, ...OS_DE_PE } as Prisma.OrdemServicoWhereInput, escopoOs), status: "ATRASADO" } }),
     prisma.osPrazoEtapa.count({
       where: {
@@ -85,6 +85,9 @@ export async function contarAlertasPrazos(empresaId: string, escopoOs: Prisma.Or
     prisma.ordemServico.count({
       where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE } as Prisma.OrdemServicoWhereInput, escopoOs),
     }),
+    // Quantas delas são urgentes (já contadas acima: não somam no total)
+    prisma.ordemServico.count({ where: comEscopo({ empresaId, ...SOLICITACAO_URGENTE } as Prisma.OrdemServicoWhereInput, escopoOs) }),
+    prisma.ordemServico.findFirst({ where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE } as Prisma.OrdemServicoWhereInput, escopoOs), orderBy: { criadoEm: "asc" }, select: { id: true } }),
     // PRAZO DE ATENDIMENTO do contrato (comparecer / resolver): vencendo e estourado — a regra única (lib/atendimento/prazo.ts)
     contarAtendimento(empresaId, agora, escopoOs),
   ]);
@@ -95,6 +98,8 @@ export async function contarAlertasPrazos(empresaId: string, escopoOs: Prisma.Or
     pedidosPendentes,
     atendimentosAtraso,
     chamadosPortal,
+    chamadosUrgentes,
+    chamadoPortalId: chamadoPortal?.id ?? null,
     atendimentoVencendo: atendimento.vencendo,
     atendimentoEstourado: atendimento.estourado,
     total: prazosVencidos + etapasVencendoHoje + pedidosPendentes + atendimentosAtraso + chamadosPortal + atendimento.vencendo + atendimento.estourado,

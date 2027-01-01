@@ -10,7 +10,7 @@
  * - Aceitar: a MESMA OS vira AGENDADA na data/hora escolhida (mantém o nº do chamado).
  * - Recusar: a OS vira CANCELADA, com o motivo no histórico.
  */
-import type { OrigemOS } from "@prisma/client";
+import type { OrigemOS, Prioridade } from "@prisma/client";
 
 /** Todas as origens da OS (o enum OrigemOS) */
 export const ORIGENS_OS = ["MANUAL", "RECORRENTE", "PORTAL_CLIENTE", "WHATSAPP"] as const;
@@ -18,6 +18,14 @@ export const ORIGENS_OS = ["MANUAL", "RECORRENTE", "PORTAL_CLIENTE", "WHATSAPP"]
 /** As origens que fazem da OS uma Solicitação do cliente (portal e QR Code; e a conversa do WhatsApp) */
 export const ORIGENS_SOLICITACAO = ["PORTAL_CLIENTE", "WHATSAPP"] as const;
 export const SOLICITACAO_PENDENTE = { origem: { in: [...ORIGENS_SOLICITACAO] as OrigemOS[] }, status: "AGUARDANDO_ATENDIMENTO" as const };
+
+/**
+ * Destas, as URGENTES: a prioridade nasce da urgência que o cliente informou (Urgente vira Alta; Crítico, Crítica), e quem
+ * abre pela conversa a escolhe (lib/portal/chamado-urgencia). O sino e o Início dizem quantas são.
+ */
+export const SOLICITACAO_URGENTE = { ...SOLICITACAO_PENDENTE, prioridade: { in: ["ALTA", "URGENTE", "CRITICO"] as Prioridade[] } };
+/** "1 urgente", "2 urgentes"; nenhuma = nada */
+export const textoUrgentes = (n: number | null | undefined) => (n ? `${n} ${n === 1 ? "urgente" : "urgentes"}` : null);
 
 /** O filtro de origem da lista: uma origem, ou várias separadas por vírgula ("PORTAL_CLIENTE,WHATSAPP"). Inválida = nada */
 export function whereOrigemOs(param: string): string | { in: string[] } {
@@ -39,6 +47,9 @@ export const MSG_SOLICITACAO_TRATADA = "Esta solicitação já foi tratada (acei
 export const URL_SOLICITACOES = "/solicitacoes";
 /** A solicitação aberta, com a sugestão de quem e quando (a conversa do WhatsApp: quem abriu a OS agenda em seguida) */
 export const hrefAceitarSolicitacao = (id: string) => `${URL_SOLICITACOES}?id=${encodeURIComponent(id)}`;
+
+/** Uma pendente só: abre ela, com a sugestão à vista; mais de uma, a lista (o sino, Pendências e o Início) */
+export const hrefSolicitacoesPendentes = (n: number, id: string | null | undefined) => (n === 1 && id ? hrefAceitarSolicitacao(id) : URL_SOLICITACOES);
 
 /**
  * O chamado via QR Code guarda o contato do solicitante no fim da descrição

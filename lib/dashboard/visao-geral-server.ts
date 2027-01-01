@@ -27,7 +27,7 @@ import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { ehCompraPrevista, totaisDoFiltro } from "@/lib/financeiro/extrato";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
-import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+import { SOLICITACAO_PENDENTE, SOLICITACAO_URGENTE } from "@/lib/solicitacoes";
 import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { avisosAtivos } from "@/lib/pmoc-avisos-server";
 import { nomeComPmoc } from "@/lib/pmoc-cronograma";
@@ -97,7 +97,7 @@ export async function dadosReceberPagar(empresaId: string, ver: { receber: boole
 export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, agora = new Date(), atendimento: PapelAtendimento | null = null) {
   const where = whereAtividades(empresaId, { atrasadas: "1" }, agora, filtroOrdens(quem));
   const paradas = { AND: [whereAtividades(empresaId, { arquivadas: "1" }, agora, filtroOrdens(quem)), whereImpedimentoAberto(empresaId)] };
-  const [atrasadas, comPrazo, semPrazo, porOrigem, naoIniciadas, qtdParadas, motivos, prazoHoje, whatsappAlarmes] = await Promise.all([
+  const [atrasadas, comPrazo, semPrazo, porOrigem, naoIniciadas, qtdParadas, motivos, prazoHoje, whatsappAlarmes, urgentes, pendente] = await Promise.all([
     prisma.atividadeOs.count({ where }),
     prisma.atividadeOs.aggregate({ where: { AND: [where, { prazo: { not: null } }] }, _min: { prazo: true } }),
     prisma.atividadeOs.aggregate({ where: { AND: [where, { prazo: null }] }, _min: { dataAgendada: true } }),
@@ -111,6 +111,8 @@ export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, 
     whereOrdensDaLista(empresaId, { prazo: "hoje", periodo: "todos" }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // o alarme do atendimento nunca derruba a seção
     atendimento ? contarAlarmesWhatsapp(empresaId, atendimento, agora).catch((err) => { console.error("[dashboard] conversas sem resposta", err); return null; }) : null,
+    prisma.ordemServico.count({ where: comEscopo({ empresaId, ...SOLICITACAO_URGENTE } as EscopoOs, filtroOrdens(quem)) }),
+    prisma.ordemServico.findFirst({ where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE } as EscopoOs, filtroOrdens(quem)), orderBy: { criadoEm: "asc" }, select: { id: true } }),
   ]);
   const atraso = (dia: Date | null | undefined) => (dia ? Math.max(0, -(diasAteDiaCivil(dia, agora) ?? 0)) : 0);
   const maisAntigaSemPrazo = semPrazo._min?.dataAgendada;
@@ -120,7 +122,7 @@ export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, 
   );
   const origem = (o: string) => porOrigem.find((g) => g.origem === o)?._count._all ?? 0;
   const portal = origem("PORTAL_CLIENTE"), whatsapp = origem("WHATSAPP");
-  return { atrasadas, maiorAtraso: atrasadas ? maiorAtraso : 0, solicitacoes: portal + whatsapp, origem: { portal, whatsapp },
+  return { atrasadas, maiorAtraso: atrasadas ? maiorAtraso : 0, solicitacoes: portal + whatsapp, solicitacaoId: pendente?.id ?? null, urgentes, origem: { portal, whatsapp },
     naoIniciadas, prazoHoje, paradas: { total: qtdParadas, motivos: motivos.map((m) => ({ motivo: m.motivo, quantidade: m._count._all })) },
     esperando: { total: whatsappAlarmes?.whatsappSemResposta ?? 0, conversaId: whatsappAlarmes?.whatsappSemRespostaId ?? null },
   };

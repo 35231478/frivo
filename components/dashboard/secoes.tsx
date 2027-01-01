@@ -1,3 +1,4 @@
+import { hrefSolicitacoesPendentes, textoUrgentes } from "@/lib/solicitacoes";
 import Link from "next/link";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao } from "@/components/dashboard/ui";
@@ -9,7 +10,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
-  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, textoMotivos, hrefSemana,
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, textoMotivos, hrefSemana,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
 import { hrefConversa } from "@/lib/alertas/pendencias";
@@ -119,9 +120,10 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Part
         {prazoHoje > 0 && <CartaoNumero id="prazo-hoje" valor={n(prazoHoje)} href={HREF_PRAZO_HOJE} tom="atencao"
           rotulo="OS com prazo hoje" extra="Ainda não concluídas" />}
         {verSolicitacoes && (
-          <CartaoNumero id="solicitacoes" baixo={emDia} valor={d.solicitacoes.toLocaleString("pt-BR")} href={HREF_SOLICITACOES}
+          <CartaoNumero id="solicitacoes" baixo={emDia} valor={d.solicitacoes.toLocaleString("pt-BR")} href={hrefSolicitacoesPendentes(d.solicitacoes, d.solicitacaoId)}
             rotulo={d.solicitacoes === 1 ? "Solicitação aguardando triagem" : "Solicitações aguardando triagem"}
-            extra={d.solicitacoes > 0 ? textoOrigens(d.origem) : "Nenhuma solicitação nova"} />
+            tom={d.urgentes ? "saida" : undefined}
+            extra={d.solicitacoes > 0 ? [textoUrgentes(d.urgentes), textoOrigens(d.origem)].filter(Boolean).join(" · ") : "Nenhuma solicitação nova"} />
         )}
       </div>
     </section>
