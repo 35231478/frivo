@@ -228,7 +228,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
               <p className="text-sm text-ink-muted break-words" data-ficha-ident><PartesDoEquipamento l={linha} qr={qrAtual?.codigo ?? null} classeTag="text-ink" /></p>
               {(atual.garantiaAte || pmoc || idade) && (
                 <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm" data-ficha-selos>
-                  <SeloGarantia fim={atual.garantiaAte} texto />
+                  <SeloGarantia fim={atual.garantiaAte} avisoDias={atual.garantiaAvisoDias} texto />
                   {pmoc && <span className="text-ink" data-selo="pmoc" title={ficha?.pmoc?.nome}>{pmoc}</span>}
                   {idade && <span className="text-ink" data-selo="idade" title={idade.base}><span className="text-ink-muted">Idade</span> {idade.texto}</span>}
                 </p>

@@ -99,6 +99,8 @@ export interface EquipamentoInfo {
   local: string | null; unidade: string | null; ativo: boolean; tipo: { id: string; nome: string } | null;
   /** Fim da garantia (ISO); null = sem garantia cadastrada; ausente em retratos antigos */
   garantiaAte?: string | null;
+  /** Os dias de aviso da empresa (Configurações): dentro deles a garantia está "vencendo". Ausente em retratos antigos */
+  garantiaAvisoDias?: number;
   /** T3 (campo 05/12) — ausentes em retratos antigos: a marca na lista e no topo; o resto na ficha em leitura */
   marca?: string | null;
   modelo?: string | null;

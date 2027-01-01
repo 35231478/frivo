@@ -118,6 +118,8 @@ export interface FichaEquipamento {
     local: string | null; unidade: string | null; cliente: string | null; tipo: string | null; ativo: boolean;
     /** Fim da garantia (ISO); null = sem garantia cadastrada */
     garantiaAte?: string | null;
+    /** Os dias de aviso da empresa (Configurações): dentro deles a garantia está "vencendo". Ausente em retratos antigos */
+    garantiaAvisoDias?: number;
   };
   /** O equipamento está numa atividade DESTE técnico hoje (ex.: vinculado de outra unidade do cliente) */
   atividadeHoje: { atividadeId: string; vinculado: boolean } | null;

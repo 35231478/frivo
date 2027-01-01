@@ -583,7 +583,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
           <p className="flex flex-wrap gap-x-3 text-sm">
-            <SeloGarantia fim={e.equipamento.garantiaAte} texto />
+            <SeloGarantia fim={e.equipamento.garantiaAte} avisoDias={e.equipamento.garantiaAvisoDias} texto />
             {e.pendente && !e.vinculoId && <span className="text-ink-muted" data-equipamento-no-aparelho>No celular, sem envio</span>}
           </p>
         )}

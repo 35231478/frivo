@@ -40,7 +40,7 @@ export function linhasDaFicha(e: EquipamentoInfo, qr?: string | null, conhecidos
       ? ([["ambiente", "Ambiente", e.ambiente], ["setor", "Setor", e.setor]] as [string, string, string | null | undefined][])
       : ([["local", "Local", e.local]] as [string, string, string | null | undefined][])),
     ["unidade", "Unidade", e.unidade],
-    ["garantia", "Garantia", seloGarantia(e.garantiaAte)?.texto],
+    ["garantia", "Garantia", seloGarantia(e.garantiaAte, undefined, e.garantiaAvisoDias)?.texto],
     ...linhasExternaResumo(e, conhecidos),
   ];
   return linhas.filter(([, , v]) => !!txt(v)).map(([chave, rotulo, v]) => ({ chave, rotulo, valor: txt(v) }));
