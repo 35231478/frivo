@@ -18,7 +18,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { MSG_CADASTRO_DESLIGADO } from "@/lib/tecnico/cadastro-equipamento";
 import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
 import { apagarNuncaReferenciado } from "@/lib/arquivos/servidor";
-import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { horaDaGravacao, type ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { DO_APP } from "@/lib/colaborador/app";
 
@@ -60,7 +60,7 @@ export async function gravarFotoCadastroEmCampo(ctx: ContextoExecucao, equipamen
 
   const titulo = (eq.nome ?? "").trim() || [eq.marca, eq.modelo].filter((v) => (v ?? "").trim()).join(" ") || "Equipamento";
   await prisma.osHistorico.create({
-    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_FOTO_CADASTRO_CAMPO, detalhes: `${titulo}: foto do cadastro tirada em campo ${DO_APP}.` },
+    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_FOTO_CADASTRO_CAMPO, detalhes: `${titulo}: foto do cadastro tirada em campo ${DO_APP}.`, criadoEm: horaDaGravacao(ctx) },
   });
   return { ok: true, status: 200, dados: { equipamentoId: eq.id, gravada: true } };
 }

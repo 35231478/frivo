@@ -20,7 +20,7 @@ import {
 } from "@/lib/tecnico/cadastro-equipamento";
 import { colunasDaExterna, colunasExtrasDaExterna } from "@/lib/equipamento-externa";
 import { condensadoraDoCliente } from "@/lib/equipamento-externa-server";
-import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { horaDaGravacao, type ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { avisarEtiquetaIlegivel } from "@/lib/equipamento/etiqueta-ilegivel-server";
 import { ACAO_CADASTRO_CAMPO } from "@/lib/tecnico/desfazer-cadastro";
@@ -198,7 +198,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
         numeroSerie, capacidade: limpo(d.capacidade), setor, localizacao,
         // A31 (item 12): fluido e tensão (a etiqueta da condensadora traz) e, no split 1 para 1, os da externa
         fluido: limpo(d.fluido), tensao: limpo(d.tensao),
-        fotos: fotos.fotos, observacoesTecnicas: MARCA_CADASTRO_CAMPO,
+        fotos: fotos.fotos, observacoesTecnicas: MARCA_CADASTRO_CAMPO, criadoEm: horaDaGravacao(ctx),
         ...colunasDaExterna(d.externa), ...colunasExtrasDaExterna(d.externa), ligadaAId,
       },
     });
@@ -242,7 +242,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
   const correcao = ensinou ? `Tipo corrigido no app: ${nomeTipo(d.tipoCorrigidoDe!)} para ${nomeTipo(d.tipo)}, vale para o modelo ${limpo(d.modelo)}.` : null;
   await prisma.osHistorico.create({
     data: {
-      ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: ACAO_CADASTRO_CAMPO,
+      ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: ACAO_CADASTRO_CAMPO, criadoEm: horaDaGravacao(ctx),
       detalhes: [`${titulo}${qr ? ` · ${qr}` : ""} ${DO_APP}`, ...avisos, correcao].filter(Boolean).join(" "),
     },
   });

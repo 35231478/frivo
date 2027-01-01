@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { concluirAtividade, type concluirSchema, type ResultadoAcao } from "@/lib/execucao/acoes";
 import type { ContextoExecucao, Falha } from "@/lib/execucao/contexto";
-import type { RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
+import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import type { z } from "zod";
 
@@ -34,7 +34,7 @@ export async function concluirSemEquipamento(p: {
 
   await prisma.ordemServico.update({ where: { id: osId }, data: { semEquipamentoMotivo: motivo } });
   const registro = await prisma.osHistorico.create({
-    data: { ordemServicoId: osId, usuarioId, acao: "Conclusão sem equipamento autorizada", detalhes: motivo },
+    data: { ordemServicoId: osId, usuarioId, acao: "Conclusão sem equipamento autorizada", detalhes: motivo, criadoEm: momentoDaConclusao(p.relogio) },
   });
   if (ctx) {
     const r = await concluirAtividade(ctx, p.dados ?? {}, p.relogio);
