@@ -181,9 +181,14 @@ describe.skipIf(!URL_PG)("PC2-13: pedir ajuste no orçamento (PostgreSQL real)",
     expect(texto(html)).toContain("A empresa vai revisar o orçamento e enviar de novo.");
     expect(html).not.toContain("data-resposta-publica");
     expect(texto(html)).not.toContain("ainda não foi enviado");
-    // Varredura 23/12: a confirmação do ajuste vem antes do documento
-    expect(html.indexOf("data-aviso-ajuste")).toBeLessThan(html.indexOf("data-documento-orcamento"));
+    // Decisão de 01/01/2027: em rascunho, o cliente vê o aviso do ajuste, sem o documento
+    expect(html).not.toContain("data-documento-orcamento");
     expect(html).not.toContain("data-aviso-responder");
+    // Quem está logado na empresa vê a prévia. Varredura 23/12: a confirmação do ajuste vem antes do documento
+    sessao.atual = { user: { id: "u1", empresaId: "e1" } };
+    const previa = renderToStaticMarkup(await Pagina({ params: Promise.resolve({ token: o.tokenPublico }) }));
+    expect(previa).toContain("data-documento-orcamento");
+    expect(previa.indexOf("data-aviso-ajuste")).toBeLessThan(previa.indexOf("data-documento-orcamento"));
     // Um rascunho comum segue como era
     const rascunho = await criar({ status: "RASCUNHO" });
     const comum = renderToStaticMarkup(await Pagina({ params: Promise.resolve({ token: rascunho.tokenPublico }) }));

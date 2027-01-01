@@ -13,8 +13,9 @@ import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-ob
 import { DiarioCliente } from "@/components/projetos/diario-cliente";
 import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
-import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { DocumentoCancelado, DocumentoEmRevisao } from "@/components/public/documento-cancelado";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
+import { metadataDoRascunho, rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
@@ -26,6 +27,8 @@ const pct = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits:
 const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const rascunho = await metadataDoRascunho("medicao", (await params).token);
+  if (rascunho) return rascunho;
   const { token } = await params;
   const m = /^[A-Za-z0-9_-]{20,80}$/.test(token) ? await prisma.projetoMedicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true, empresaId: true } } } }) : null;
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
@@ -58,6 +61,7 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
   const b = await carregarBoletim({ token }, origem, new Date(), { diario });
   if (!b) notFound();
   if (medicaoCancelada(b.situacao)) return <DocumentoCancelado empresa={await empresaDoToken("medicaoObra", token)} />;
+  if (await rascunhoParaQuemAbre({ status: b.situacao, empresaId: b.empresaId })) return <DocumentoEmRevisao empresa={await empresaDoToken("medicaoObra", token)} tipo="medicao" />;
   if (await medicaoObraVencidaNoLink(token)) return <LinkVencido empresa={await empresaDoToken("medicaoObra", token)} />;
   const v = b.valores;
   const responde = b.situacao === "ENVIADA" && b.ativo;

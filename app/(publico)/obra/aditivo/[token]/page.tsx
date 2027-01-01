@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
 import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-obra";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
+import { metadataDoRascunho, rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
+import { DocumentoEmRevisao } from "@/components/public/documento-cancelado";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { aditivoVencidoNoLink } from "@/lib/publico/validade-server";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
@@ -20,6 +22,8 @@ const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").revers
 const sinal = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${reais(Math.abs(v))}`;
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const rascunho = await metadataDoRascunho("aditivo", (await params).token);
+  if (rascunho) return rascunho;
   const { token } = await params;
   const a = tokenAditivoValido(token) ? await prisma.projetoAditivo.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true, empresaId: true } } } }) : null;
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
@@ -34,6 +38,7 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
   const { token } = await params;
   const a = await carregarDocumentoAditivo({ token });
   if (!a) notFound();
+  if (await rascunhoParaQuemAbre({ status: a.situacao, empresaId: a.empresaId })) return <DocumentoEmRevisao empresa={await empresaDoToken("aditivo", token)} tipo="aditivo" />;
   if (await aditivoVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("aditivo", token)} />;
   return (
     <div className="min-h-screen flex flex-col bg-surface-alt">

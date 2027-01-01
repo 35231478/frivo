@@ -21,6 +21,8 @@ import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { medicaoCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
 import { escritorioLogado, medicaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
+import { DocumentoEmRevisao } from "@/components/public/documento-cancelado";
+import { metadataDoRascunho, rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
@@ -29,6 +31,8 @@ type Busca = Promise<Record<string, string | string[] | undefined>>;
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }): Promise<Metadata> {
+  const rascunho = await metadataDoRascunho("fatura", (await params).token);
+  if (rascunho) return rascunho;
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
   const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true, status: true, empresaId: true } });
   // G5: a prévia do link com a empresa da medição (nome e logo), nunca o Frivo
@@ -57,6 +61,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
   if (!medicao) notFound();
   // SEG-12: cancelada, o link mostra só "cancelado" (antes: o aviso em cima e o documento inteiro, com CNPJ e valores)
   if (medicaoCancelada(medicao.status)) return <DocumentoCancelado empresa={await empresaDoLink(medicao.empresaId)} />;
+  if (await rascunhoParaQuemAbre(medicao)) return <DocumentoEmRevisao empresa={await empresaDoLink(medicao.empresaId)} tipo="fatura" />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await medicaoVencidaNoLink(medicao)) return <LinkVencido empresa={await empresaDoLink(medicao.empresaId)} />;
 
@@ -69,7 +74,8 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
   const [relatorios, contatos, comEnvio, marca, orgao, parcelas] = await Promise.all([
     relatoriosDaMedicao(medicao),
     Promise.all([emailCobranca(medicao.cliente), whatsappCobranca(medicao.cliente)]),
-    escritorioLogado(medicao.empresaId),
+    // Em rascunho, o envio fica na ficha da fatura, que a marca como enviada: por aqui o cliente receberia um link só com o aviso
+    medicao.status !== "RASCUNHO" && escritorioLogado(medicao.empresaId),
     getPortalBranding(medicao.empresaId),
     orgaoDaFatura(medicao.empresaId, medicao.contratoId),
     parcelasDaFatura(medicao),

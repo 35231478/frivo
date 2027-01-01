@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { etapaCiclo, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { registrarVisualizacao } from "@/lib/orcamentos/ciclo-server";
+import { rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 
@@ -49,6 +50,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   }
   // Desconto à espera de aprovação: nada vai ao cliente
   if (travaDoDesconto(orcamento)) return NextResponse.json({ erro: "Orçamento em revisão" }, { status: 409 });
+  if (await rascunhoParaQuemAbre(orcamento)) return NextResponse.json({ erro: "Orçamento em revisão" }, { status: 409 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
 
   const sessao = await auth().catch(() => null);
