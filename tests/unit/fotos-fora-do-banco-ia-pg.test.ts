@@ -40,7 +40,8 @@ describe.skipIf(!URL_PG)("Fotos fora do banco (b) — a IA lê só as fotos que 
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
     process.env.DATABASE_URL = url;
-    prisma = new PrismaClient({ datasources: { db: { url } }, log: [{ emit: "event", level: "query" }] });
+    // O tipo afirmado evita que o tsc compare o cliente inteiro: uma linha assim chegou a criar 1,9 milhão de tipos
+    prisma = new PrismaClient({ datasources: { db: { url } }, log: [{ emit: "event", level: "query" }] }) as unknown as PrismaClient;
     prisma.$on("query" as never, (e: { query: string }) => { consultas.push(e.query); });
     (globalThis as any).prisma = prisma;
     expect((await import("@/lib/prisma")).prisma === prisma).toBe(true);
