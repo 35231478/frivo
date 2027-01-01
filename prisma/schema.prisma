@@ -6293,6 +6293,9 @@ model Medicao {
   assinadoPor   String? @map("assinado_por")
   assinadoCpf   String? @map("assinado_cpf")
   assinaturaUrl String? @map("assinatura_url") @db.Text
+  /// De onde o cliente aprovou pelo link: endereço de rede e navegador, como no orçamento
+  aprovadoIp        String? @map("aprovado_ip")
+  aprovadoUserAgent String? @map("aprovado_user_agent")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -8567,6 +8570,9 @@ model RelatorioOs {
   assinadoPor   String?   @map("assinado_por")
   assinadoCpf   String?   @map("assinado_cpf")
   assinaturaUrl String?   @map("assinatura_url") @db.Text
+  /// De onde o cliente aprovou pelo link: endereço de rede e navegador, como no orçamento
+  aprovadoIp        String? @map("aprovado_ip")
+  aprovadoUserAgent String? @map("aprovado_user_agent")
 
   medicaoId String? @map("medicao_id")
 
