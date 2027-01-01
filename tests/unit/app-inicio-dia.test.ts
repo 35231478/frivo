@@ -146,7 +146,7 @@ describe("nova tela inicial: o aviso de conexão só quando importa", () => {
   it("sem internet: diz a hora da lista guardada e o que está no celular", () => {
     const a = avisoDaConexao({ ...ok, situacao: "offline", pendentes: 3 }, { ...lista, doAparelho: true }, AGORA);
     expect(a?.causa).toBe("sem-internet");
-    expect(a?.texto).toBe("Sem internet. Lista guardada às 10:45. 3 gravações no celular, sobe quando voltar.");
+    expect(a?.texto).toBe("Sem sinal. Lista guardada às 10:45. 3 gravações no celular, sobe quando voltar.");
     expect(a?.acao).toBeNull();
   });
 

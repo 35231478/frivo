@@ -204,7 +204,7 @@ export function avisoDaConexao(e: Pick<EstadoSync, "situacao" | "pendentes" | "e
   const em = lista?.baixadoEm ? horaCertaDe(lista.baixadoEm) : null;
   if (e.situacao === "offline") {
     const fila = e.pendentes === 1 ? "1 gravação" : `${e.pendentes} gravações`;
-    return { causa: "sem-internet", texto: `Sem internet.${em && lista?.dados ? ` Lista guardada ${quandoFoi(em, agora)}.` : ""}${e.pendentes ? ` ${fila} no celular, sobe quando voltar.` : ""}`, acao: null };
+    return { causa: "sem-internet", texto: `Sem sinal.${em && lista?.dados ? ` Lista guardada ${quandoFoi(em, agora)}.` : ""}${e.pendentes ? ` ${fila} no celular, sobe quando voltar.` : ""}`, acao: null };
   }
   if (e.situacao === "erro" || e.situacao === "sessao" || e.situacao === "recusado") {
     const r = rotuloSync(e as EstadoSync);

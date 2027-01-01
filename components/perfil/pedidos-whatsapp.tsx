@@ -53,7 +53,7 @@ export function PedidosWhatsapp() {
     setCodigo(d);
   }
   async function desconectar() {
-    if (!(await confirmar({ titulo: "Desconectar celular", mensagem: "Este celular deixa de mandar pedidos.", confirmarTexto: "Desconectar" }))) return;
+    if (!(await confirmar({ titulo: "Desconectar celular", mensagem: "Este celular deixa de enviar pedidos.", confirmarTexto: "Desconectar" }))) return;
     const r = await fetch(ROTA, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { toast("Não foi possível desconectar. Tente de novo.", "erro"); return; }
     setDados((x) => x && { ...x, telefone: null }); setCodigo(null); toast("Celular desconectado.");

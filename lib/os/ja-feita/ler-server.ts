@@ -103,7 +103,7 @@ export async function montarCartao(p: { fala: string; leitura: LeituraFala; esco
   const donos = new Map(lidos.flatMap((e) => (e.unidade?.cliente ? [[e.unidade.clienteId, e.unidade.cliente] as const] : [])));
   const dono = donos.size === 1 ? [...donos.values()][0] : null;
   const lugares = [...new Set(lidos.map((e) => e.unidadeId))];
-  if (donos.size > 1) avisos.equipamentos = "Os equipamentos lidos são de clientes diferentes. Deixe só os deste serviço.";
+  if (donos.size > 1) avisos.equipamentos = "Os equipamentos lidos são de clientes diferentes. Remova os que não são deste serviço.";
   else if (p.avisosDaLeitura.length) avisos.equipamentos = [...new Set(p.avisosDaLeitura)].join(" ");
 
   const completa: Entrada = {

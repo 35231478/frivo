@@ -75,7 +75,7 @@ Gerado pelo teste `tests/unit/frivo-ia-avisar-atraso-frases-pg.test.ts`, contra 
 | 41 | falta algo | avisa o cliente que vamos atrasar 30 minutos | Pergunta de que visita é o atraso (o cliente ou o número da OS) |
 | 42 | falta algo | avisa a academia corpo ativo que atrasamos 30 minutos | Pergunta a nova hora de chegada (a visita não tem hora marcada) |
 | 43 | falta algo | manda aviso de atraso | Pergunta de que visita é o atraso (o cliente ou o número da OS) |
-| 44 | falta algo | avisa o sabor da serra que atrasamos 30 minutos e chegamos às 15h | Pergunta a nova previsão de chegada: as horas ditas não batem (15:00 ou 14:30) |
+| 44 | falta algo | avisa o sabor da serra que atrasamos 30 minutos e chegamos às 15h | Pergunta a nova previsão de chegada: as horas ditas não conferem (15:00 ou 14:30) |
 | 45 | falta algo | avisa a padaria que chegamos às 9h | Avisa: A previsão de 09:00 não é depois da hora marcada, 10:30. |
 | 46 | não confere | avisa o sabor da serra que chegamos às 13h30 | Avisa: A previsão de 13:30 não é depois da hora marcada, 14:00. |
 | 47 | não confere | avisa a escola horizonte que atrasamos 30 min | Avisa: O aviso não sai: o cliente não tem e-mail para avisos de OS. |
