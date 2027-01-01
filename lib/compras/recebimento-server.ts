@@ -174,6 +174,13 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
     const condicao = geraContas ? motivoParcelas(rateio.valorTotal, plano) : null;
     if (condicao) throw new ErroRecebimento(400, condicao);
 
+    // O serviço cuja nota (NFS-e) já gerou a conta: receber com financeiro criaria a segunda. A tela pergunta; sem conta, desmarca o financeiro
+    if (servico && geraContas && !p.confirmarRepetida) {
+      const { contaDaNotaDoFornecedor } = await import("@/lib/notas-recebidas/lancar-server");
+      const nota = await contaDaNotaDoFornecedor(tx, empresaId, pedido.fornecedor.id, quando);
+      if (nota?.contaPagar) throw new ErroRecebimento(409, `A NFS-e ${nota.numero} deste fornecedor já gerou a conta ${nota.contaPagar.numero}, de ${formatarMoeda(Number(nota.contaPagar.valorTotal))}. Para não criar outra, desligar Gerar financeiro.`, true);
+    }
+
     const rec = await tx.pedidoCompraRecebimento.create({
       data: {
         empresaId, pedidoId, valorProdutos: rateio.valorProdutos, frete: corpo.frete ?? 0, seguro: corpo.seguro ?? 0, impostos: corpo.impostos ?? 0,

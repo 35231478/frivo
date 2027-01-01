@@ -170,6 +170,42 @@ describe.skipIf(!URL_PG)("Notas recebidas PR2: Gerar e Vincular (PostgreSQL real
     expect(await prisma.contaPagar.count({ where: { empresaId: "e1" } })).toBe(4);
   });
 
+  it("parceiro com compra de serviço: a nota de outro valor não gera a segunda conta; sem compra, gera", async () => {
+    const AMANHA = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const nova = async (n: number, cnpj: string, valor: string) => {
+      pn.notas[CNPJ_E1].push(nota(n, { emitenteCnpj: cnpj, emitenteNome: "Parceiro Exemplo", valor }));
+      await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { recebidasBuscaEm: null } });
+      await srv.buscarRecebidas("e1", { agora: AGORA });
+      return prisma.notaRecebida.findFirst({ where: { empresaId: "e1", numero: String(n) }, select: { situacao: true, contaPagarId: true, contaPagar: { select: { numero: true } } } });
+    };
+    const pedido = (id: string, fornecedorId: string, extra: object = {}) => prisma.pedidoCompraInterno.create({ data: {
+      id, empresaId: "e1", numero: id, solicitanteId: "u-e1", fornecedorId, tipoCompra: "SERVICO", tokenPublico: id, criadoEm: new Date("2026-12-08T12:00:00Z"),
+      itens: { create: [{ id: `it-${id}`, descricao: "Instalação", quantidade: 1, unidade: "sv" }] }, ...extra,
+    } });
+    const { receberPedido } = await import("@/lib/compras/recebimento-server");
+    const receber = (id: string, extra: object = {}) => receberPedido({ empresaId: "e1", usuarioId: "u-e1", pedidoId: id, ...extra,
+      corpo: { itens: [{ pedidoItemId: `it-${id}`, quantidade: 1, valorUnitario: 900 }], data: "2026-12-10", primeiroVencimento: AMANHA, parcelas: 1, intervalo: 30 } as never });
+    await prisma.fornecedor.createMany({ data: [{ id: "parc-a", empresaId: "e1", nome: "Parceiro A", documento: "44555666000181" }, { id: "parc-b", empresaId: "e1", nome: "Parceiro B", documento: "55666777000181" }] });
+    // Combinado 900; a nota veio de 950, com o pedido ainda por receber: fica com a pessoa
+    await pedido("PCI-A", "parc-a");
+    expect(await nova(201, "44555666000181", "950.00")).toMatchObject({ situacao: "A_INFORMAR", contaPagarId: null });
+    // Recebido o pedido (conta de 900), a nota seguinte de outro valor também espera
+    await receber("PCI-A");
+    expect(await nova(202, "44555666000181", "960.00")).toMatchObject({ situacao: "A_INFORMAR", contaPagarId: null });
+    // Ligada a nota à conta da compra, a seguinte é outro serviço: gera sozinha
+    const { vincularConta } = await import("@/lib/notas-recebidas/lancar-server");
+    const c = await prisma.contaPagar.findFirst({ where: { empresaId: "e1", fornecedorId: "parc-a" } });
+    const n201 = await prisma.notaRecebida.findFirst({ where: { empresaId: "e1", numero: "201" } });
+    await vincularConta("e1", n201.id, c.id);
+    expect(await nova(204, "44555666000181", "970.00")).toMatchObject({ situacao: "IMPORTADA" });
+    // Sem compra, a nota gera a conta; a compra lançada depois avisa antes de criar a segunda
+    const b = await nova(203, "55666777000181", "700.00");
+    expect(b).toMatchObject({ situacao: "IMPORTADA" });
+    await pedido("PCI-B", "parc-b");
+    await expect(receber("PCI-B")).rejects.toMatchObject({ status: 409, repetida: true, message: expect.stringContaining(b.contaPagar.numero) });
+    expect((await receber("PCI-B", { confirmarRepetida: true })).contas).toHaveLength(1);
+  });
+
   it("empresa sem o módulo Financeiro: a nota entra, mas fica A informar; o Gerar é recusado", async () => {
     expect(await srv.buscarRecebidas("e3", { agora: AGORA })).toMatchObject({ ok: true, novas: 1, importadas: 0 });
     const id = await idDa("301", "e3");
