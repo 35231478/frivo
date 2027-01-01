@@ -28,7 +28,8 @@ import { ehCompraPrevista, totaisDoFiltro } from "@/lib/financeiro/extrato";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
-import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
+import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
+import { DIAS_ORCAMENTO_PARADO, whereSemResposta } from "@/lib/orcamentos/ciclo";
 import { avisosAtivos } from "@/lib/pmoc-avisos-server";
 import { nomeComPmoc } from "@/lib/pmoc-cronograma";
 import { configDocumentos } from "@/lib/documentos-empresa/servidor";
@@ -92,12 +93,13 @@ export async function dadosReceberPagar(empresaId: string, ver: { receber: boole
  * com quantas vêm de cada canal (portal do cliente e QR Code; WhatsApp).
  *
  * E o que ainda dá para resolver hoje: as visitas não iniciadas no horário, as paradas por impedimento (com o motivo), as OS
- * com prazo hoje e as conversas em que o cliente espera resposta (`atendimento`: só para quem atende).
+ * com prazo hoje e as conversas em que o cliente espera resposta (`atendimento`: só para quem atende). E os orçamentos
+ * enviados há dias sem resposta do cliente (`verOrcamentos`: só para quem vê Orçamentos, com o módulo ligado).
  */
-export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, agora = new Date(), atendimento: PapelAtendimento | null = null) {
+export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, agora = new Date(), atendimento: PapelAtendimento | null = null, verOrcamentos = false) {
   const where = whereAtividades(empresaId, { atrasadas: "1" }, agora, filtroOrdens(quem));
   const paradas = { AND: [whereAtividades(empresaId, { arquivadas: "1" }, agora, filtroOrdens(quem)), whereImpedimentoAberto(empresaId)] };
-  const [atrasadas, comPrazo, semPrazo, porOrigem, naoIniciadas, qtdParadas, motivos, prazoHoje, whatsappAlarmes] = await Promise.all([
+  const [atrasadas, comPrazo, semPrazo, porOrigem, naoIniciadas, qtdParadas, motivos, prazoHoje, whatsappAlarmes, orcamentosParados] = await Promise.all([
     prisma.atividadeOs.count({ where }),
     prisma.atividadeOs.aggregate({ where: { AND: [where, { prazo: { not: null } }] }, _min: { prazo: true } }),
     prisma.atividadeOs.aggregate({ where: { AND: [where, { prazo: null }] }, _min: { dataAgendada: true } }),
@@ -111,6 +113,7 @@ export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, 
     whereOrdensDaLista(empresaId, { prazo: "hoje", periodo: "todos" }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // o alarme do atendimento nunca derruba a seção
     atendimento ? contarAlarmesWhatsapp(empresaId, atendimento, agora).catch((err) => { console.error("[dashboard] conversas sem resposta", err); return null; }) : null,
+    verOrcamentos ? prisma.orcamento.count({ where: { empresaId, AND: [whereSemResposta(DIAS_ORCAMENTO_PARADO, agora), filtroOrcamentos(quem)] } }) : 0,
   ]);
   const atraso = (dia: Date | null | undefined) => (dia ? Math.max(0, -(diasAteDiaCivil(dia, agora) ?? 0)) : 0);
   const maisAntigaSemPrazo = semPrazo._min?.dataAgendada;
@@ -123,6 +126,7 @@ export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, 
   return { atrasadas, maiorAtraso: atrasadas ? maiorAtraso : 0, solicitacoes: portal + whatsapp, origem: { portal, whatsapp },
     naoIniciadas, prazoHoje, paradas: { total: qtdParadas, motivos: motivos.map((m) => ({ motivo: m.motivo, quantidade: m._count._all })) },
     esperando: { total: whatsappAlarmes?.whatsappSemResposta ?? 0, conversaId: whatsappAlarmes?.whatsappSemRespostaId ?? null },
+    orcamentosParados,
   };
 }
 
@@ -378,6 +382,8 @@ export interface ContextoUsuario {
   dia?: string;
   /** Quem atende o WhatsApp, com o módulo ligado: as conversas em que o cliente espera resposta */
   atendimento?: PapelAtendimento | null;
+  /** Vê Orçamentos, com o módulo ligado: os enviados há dias sem resposta do cliente */
+  orcamentos?: boolean;
 }
 
 /** Carrega só as seções pedidas; uma seção que falha não derruba o painel. */
@@ -387,7 +393,7 @@ export async function carregarBlocos(ids: BlocoId[], ctx: ContextoUsuario, agora
   const fontes = ctx.fontesVencimento ?? new Set(FONTES_VENCIMENTOS.filter((m) => podeVer(m)));
   const carregadores: { [K in BlocoId]: () => Promise<DadosBloco[K]> } = {
     "receber-pagar": () => dadosReceberPagar(empresaId, { receber: podeVer("financeiro", "contasReceber") }, agora),
-    atencao: () => dadosAtencao(empresaId, ctx.quem, agora, ctx.atendimento),
+    atencao: () => dadosAtencao(empresaId, ctx.quem, agora, ctx.atendimento, !!ctx.orcamentos),
     operacao: () => dadosOperacao(empresaId, ctx.quem, ctx.dia ?? hojeBR(agora), agora),
     saldo: () => dadosSaldo(empresaId, agora),
     fluxo: () => dadosFluxo(empresaId, agora),

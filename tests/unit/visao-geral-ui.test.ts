@@ -117,15 +117,17 @@ describe("Precisa da sua atenção (Painel operacional)", () => {
   });
 
   it("o urgente do dia só aparece quando existe, e cada número abre a lista da mesma regra", () => {
-    const urgente = { naoIniciadas: 3, prazoHoje: 2, paradas: { total: 4, motivos: [{ motivo: "Sem acesso", quantidade: 1 }, { motivo: "Falta de peça/material", quantidade: 3 }] }, esperando: { total: 1, conversaId: "c1" } };
+    const urgente = { naoIniciadas: 3, prazoHoje: 2, paradas: { total: 4, motivos: [{ motivo: "Sem acesso", quantidade: 1 }, { motivo: "Falta de peça/material", quantidade: 3 }] }, esperando: { total: 1, conversaId: "c1" }, orcamentosParados: 2 };
     render(createElement(SecaoAtencao, { d: { ...D, ...urgente }, verSolicitacoes: true }));
-    expect([...caixa.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["atrasadas", "nao-iniciadas", "paradas", "esperando", "prazo-hoje", "solicitacoes"]);
+    expect([...caixa.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["atrasadas", "nao-iniciadas", "paradas", "esperando", "prazo-hoje", "orcamentos-parados", "solicitacoes"]);
     expect(href('[data-numero-painel="nao-iniciadas"]')).toBe("/atividades?passouHorario=1&sort=agendamento&dir=asc");
     expect(href('[data-numero-painel="paradas"]')).toBe("/atividades?pendencia=impedimento&arquivadas=1");
     expect(href('[data-numero-painel="prazo-hoje"]')).toBe("/ordens?prazo=hoje&periodo=todos");
     expect(href('[data-numero-painel="esperando"]')).toBe("/atendimento?c=c1");
+    expect(href('[data-numero-painel="orcamentos-parados"]')).toBe("/orcamentos?semResposta=7&periodo=todos");
+    expect(txt($('[data-cartao="orcamentos-parados"]'))).toBe("2 Orçamentos sem resposta Enviados há 7 dias ou mais");
     expect(txt($('[data-cartao="paradas"]'))).toBe("4 Atividades paradas Falta de peça/material: 3 · Sem acesso: 1");
-    render(createElement(SecaoAtencao, { d: { ...D, naoIniciadas: 0, prazoHoje: 0, paradas: { total: 0, motivos: [] }, esperando: { total: 0, conversaId: null } }, verSolicitacoes: true }));
+    render(createElement(SecaoAtencao, { d: { ...D, naoIniciadas: 0, prazoHoje: 0, paradas: { total: 0, motivos: [] }, esperando: { total: 0, conversaId: null }, orcamentosParados: 0 }, verSolicitacoes: true }));
     expect(caixa.querySelectorAll("[data-cartao]")).toHaveLength(2);
   });
 
