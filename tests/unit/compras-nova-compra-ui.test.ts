@@ -92,6 +92,16 @@ describe("Nova compra", () => {
     expect(opcoes()).toEqual(["Cotação de compra", "Pedido recorrente", "Pedido de compra", "Compra", "Cancelada"]);
   });
 
+  it("Repetir compra fecha a linha do código; ligado, os campos da repetição descem; Gerar financeiro fica ao lado do título", async () => {
+    await abrir();
+    const linha = $("[data-codigo-referencia]")!.closest(".grid")!;
+    expect(linha.lastElementChild).toBe($("[data-repetir-compra]"));
+    expect($("[data-repeticao-compra]")).toBeNull();
+    await clicar($("[data-repetir-compra] [role=switch]"));
+    expect(linha.nextElementSibling).toBe($("[data-repeticao-compra]"));
+    expect($("[data-gerar-financeiro]")!.previousElementSibling!.id).toBe("titulo-pagamento-compra");
+  });
+
   it("Cancelada ao criar: a compra inteira com o motivo, sem pagamento nem repetição (636)", async () => {
     await abrir({ movimentoInicial: "PEDIDO" });
     await selecionar($("[data-tipo-movimento]"), "CANCELADA");
