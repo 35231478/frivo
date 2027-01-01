@@ -222,6 +222,71 @@ describe.skipIf(!URL_PG)("Contratos da equipe (PostgreSQL real)", () => {
     expect((await prisma.equipe.findUnique({ where: { id: "eqNorte" } })).status).toBe("INATIVA");
   });
 
+  it("inativar a equipe: as atrasadas não iniciadas vão com as futuras, com a prévia das duas; começou, não muda", async () => {
+    await contrato("ct1", { equipePreventivaId: "eqNorte" });
+    const atrasada = await os("ct1", "2026-11-05", NORTE), antiga = await os("ct1", "2026-08-03", NORTE), futura = await os("ct1", "2026-11-20", NORTE);
+    // Na mesma OS, a primeira visita já foi feita: quem diz se começou é a visita
+    const emDuas = await os("ct1", "2026-11-09", { ...NORTE, status: "CONCLUIDA" }, { status: "EM_ANDAMENTO" });
+    await prisma.atividadeOs.create({ data: { id: "aSegunda", empresaId: "e1", ordemServicoId: emDuas, tipoOsId: "toPrev", titulo: "Segunda visita", status: "AGENDADA", dataAgendada: new Date("2026-11-10T12:00:00Z"), ...NORTE } });
+    const andando = await os("ct1", "2026-11-11", { ...NORTE, status: "EM_ANDAMENTO" }, { status: "EM_ANDAMENTO" });
+    const pausada = await os("ct1", "2026-11-06", { ...NORTE, status: "EM_ANDAMENTO" }, { status: "PAUSADA" });
+    await prisma.atividadePausa.create({ data: { empresaId: "e1", atividadeId: `a${pausada}`, motivo: "Sem acesso", inicio: new Date("2026-11-06T13:00:00Z"), clientId: "p-pausada" } });
+    const feita = await os("ct1", "2026-11-04", { ...NORTE, status: "CONCLUIDA" }, { status: "CONCLUIDA" }), cancelada = await os("ct1", "2026-11-03", NORTE, { status: "CANCELADA" });
+    const aMao = await os("ct1", "2026-11-07", { tecnicoId: "tBeto" }), corretiva = await os("ct1", "2026-11-08", { ...NORTE, tipoOsId: "toCorr" });
+
+    // Fora da inativação, a conta e a troca seguem só com as futuras
+    expect((await mover(["ct1"], "eqSul", { simular: true })).json).toEqual({ n: 1 });
+    expect((await mover(["ct1"], "eqSul", { simular: true, levarAtrasadas: true })).json).toEqual({ atrasadas: 3, futuras: 1 });
+    expect((await visita(atrasada))[1]).toBe("eqNorte"); // a prévia não grava
+    const r = (await mover(["ct1"], "eqSul", { levarFuturas: true, levarAtrasadas: true })).json;
+    expect(r).toEqual({ contratos: 1, os: 4, visitas: { atrasadas: 3, futuras: 1 }, ficaram: [] });
+    for (const x of [atrasada, antiga, futura]) expect(await visita(x)).toEqual(["tRita", "eqSul", "v2"]);
+    const duas = await prisma.atividadeOs.findMany({ where: { ordemServicoId: emDuas }, orderBy: { dataAgendada: "asc" }, select: { equipeId: true } });
+    expect(duas.map((a: any) => a.equipeId)).toEqual(["eqNorte", "eqSul"]);
+    for (const x of [andando, pausada, feita, cancelada, corretiva]) expect((await visita(x))[1]).toBe("eqNorte");
+    expect(await visita(aMao)).toEqual(["tBeto", null, null]);
+    // A data não muda, e o Histórico da OS diz de quem para quem e que estava atrasada
+    expect((await prisma.atividadeOs.findUnique({ where: { id: `a${atrasada}` } })).dataAgendada.toISOString()).toBe("2026-11-05T12:00:00.000Z");
+    const h = async (x: string) => (await prisma.osHistorico.findFirst({ where: { ordemServicoId: x, acao: "Equipe trocada pelo contrato" } }))?.detalhes;
+    expect(await h(atrasada)).toBe("Contrato CT1: Equipe da preventiva: Equipe Norte → Equipe Sul. Visita atrasada, marcada para 05/11/2026. Veículo: FIC0A01 → FIC0A02.");
+    expect(await h(futura)).not.toContain("atrasada");
+
+    // A corretiva não é do contrato: continua na equipe, com aviso antes de confirmar, e vai para as Pendências
+    const avisos = (await chamar("impacto", "GET", { id: "eqNorte" })).json.avisos;
+    expect(avisos).toContain("1 visita atrasada continua nesta equipe e aparece em Pendências até alguém assumir.");
+    const { contarVisitasDaEquipeInativa } = await import("@/lib/equipes/visitas-da-equipe-inativa");
+    expect(await contarVisitasDaEquipeInativa("e1", AGORA)).toEqual({ visitasEquipeInativa: 0, visitaEquipeInativaOsId: null });
+    expect((await chamar("equipe", "DELETE", { id: "eqNorte", corpo: {} })).status).toBe(200);
+    expect(await contarVisitasDaEquipeInativa("e1", AGORA)).toEqual({ visitasEquipeInativa: 1, visitaEquipeInativaOsId: corretiva });
+    expect((await contarVisitasDaEquipeInativa("e2", AGORA)).visitasEquipeInativa).toBe(0);
+    expect((await contarVisitasDaEquipeInativa("e1", AGORA, { criadoPorId: "ninguém" })).visitasEquipeInativa).toBe(0);
+    // O número é o da lista que ele abre, e a visita segue com a equipe até alguém trocar
+    const { carregarAtividades } = await import("@/lib/atividades/lista-server");
+    const lista = async () => (await carregarAtividades("e1", { pendencia: "equipe_inativa", arquivadas: "1" }, AGORA, sessao.atual.user)).total;
+    expect(await lista()).toBe(1);
+    expect((await visita(corretiva))[1]).toBe("eqNorte");
+    await prisma.atividadeOs.update({ where: { id: `a${corretiva}` }, data: { equipeId: "eqSul", tecnicoId: "tRita" } });
+    expect([await lista(), (await contarVisitasDaEquipeInativa("e1", AGORA)).visitasEquipeInativa]).toEqual([0, 0]);
+  });
+
+  it("inativar o colaborador segue a mesma regra, e quem não edita OS passa só o contrato", async () => {
+    await prisma.tecnico.create({ data: { id: "tVai", empresaId: "e1", nome: "Ivo Prado (fictício)", cpf: "tVai", telefone: "62900000000", competencias: { connect: [{ id: "toPrev" }] } } });
+    await contrato("ct1", { tecnicoPreventivaId: "tVai" }); await contrato("ct2", { tecnicoPreventivaId: "tVai" });
+    const a = await os("ct1", "2026-11-05", { tecnicoId: "tVai" }), b = await os("ct1", "2026-12-10", { tecnicoId: "tVai" }), fica = await os("ct2", "2026-11-05", { tecnicoId: "tVai" });
+    expect((await mover(["ct1"], "t:tBeto", { simular: true, levarAtrasadas: true })).json).toEqual({ atrasadas: 1, futuras: 1 });
+    expect((await mover(["ct1"], "t:tBeto", { levarFuturas: true, levarAtrasadas: true })).json).toMatchObject({ os: 2, visitas: { atrasadas: 1, futuras: 1 } });
+    expect([(await visita(a))[0], (await visita(b))[0]]).toEqual(["tBeto", "tBeto"]);
+    como(montarPermissoes({ equipes: ["gerenciar"], contratos: ["editar"] }));
+    expect((await mover(["ct2"], "eqSul", { simular: true, levarAtrasadas: true })).json).toEqual({ atrasadas: 0, futuras: 0 });
+    expect((await mover(["ct2"], "eqSul", { levarFuturas: true, levarAtrasadas: true })).json).toMatchObject({ contratos: 1, os: 0 });
+    expect((await visita(fica))[0]).toBe("tVai");
+    // A que ficou com o colaborador inativo já aparece em "OS sem técnico"
+    como();
+    expect((await chamar("colaborador", "DELETE", { id: "tVai", corpo: {} })).status).toBe(200);
+    const { whereOsSemTecnico } = await import("@/lib/os/sem-tecnico");
+    expect((await prisma.ordemServico.findMany({ where: { empresaId: "e1", ...whereOsSemTecnico(AGORA) }, select: { id: true } })).map((o: any) => o.id)).toEqual([fica]);
+  });
+
   it("a série inteira vai, inclusive a visita que estava com a reserva; a reserva fica, e sai quando ela mesma assume", async () => {
     await contrato("ct1", { equipePreventivaId: "eqVazia", equipeReservaId: "eqNorte" });
     const daReserva = await os("ct1", "2026-12-10", NORTE), longe = await os("ct1", "2028-03-10"), escolhida = await os("ct1", "2027-01-10", { tecnicoId: "tBeto" });

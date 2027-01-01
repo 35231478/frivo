@@ -6,6 +6,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, inicioDiaBR, inicioHojeBR, inicioMesBR, partesBR } from "@/lib/fuso";
+import { STATUS_OS_EM_ABERTO } from "@/lib/os/sem-tecnico";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condContratoAtivo } from "@/lib/contratos/vigencia";
 import { nomeDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva";
@@ -15,7 +16,7 @@ import { reservaDoContrato, type EquipeDoContrato, type Executor, type ExecutorC
 import { fraseDaReserva } from "@/lib/pmoc-executor-server";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { tiposQueUsamAEquipe, visitasPorQuem } from "@/lib/equipes/visitas-server";
-import { SEM_EQUIPE, donoDoContrato, type ContratoDaEquipe, type SugestaoDeEquipe, type ResultadoMover } from "@/lib/equipes/contratos-da-equipe";
+import { SEM_EQUIPE, donoDoContrato, type ContratoDaEquipe, type SugestaoDeEquipe, type ResultadoMover, type VisitasDeQuemSai } from "@/lib/equipes/contratos-da-equipe";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -146,19 +147,25 @@ const OS_NAO_INICIADA = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA"] as cons
  * As visitas futuras do contrato que a troca alcança: OS não iniciada, de hoje em diante, de tipo que usa a equipe do
  * contrato, e com a equipe anterior ou sem ninguém (lib/executor-futuras-server › entraNaTroca). Na OS do cronograma, só
  * quando a equipe vem do contrato: o item e o plano com executor próprio continuam com o deles.
+ *
+ * `comAtrasadas` (01/01, quem atende foi inativado): entram também as atrasadas, e quem diz se começou é a visita, não a OS.
+ * A em andamento, a pausada (que segue em andamento) e a concluída nunca mudam.
  */
-async function futurasDosContratos(db: Db, empresaId: string, contratos: { id: string; de: ExecutorComReserva | null }[], para: Executor, tipos: string[], agora: Date) {
+async function futurasDosContratos(db: Db, empresaId: string, contratos: { id: string; de: ExecutorComReserva | null }[], para: Executor, tipos: string[], agora: Date, comAtrasadas = false) {
   if (!contratos.length || !tipos.length) return [];
   const de = new Map(contratos.map((c) => [c.id, c.de]));
   const hoje = inicioHojeBR(agora);
   const atividades = await db.atividadeOs.findMany({
     where: {
-      empresaId, status: "AGENDADA", dataAgendada: { gte: hoje }, tipoOsId: { in: tipos },
-      ordemServico: { empresaId, contratoId: { in: [...de.keys()] }, status: { in: [...OS_NAO_INICIADA] }, planoVisitas: null, atividades: { none: { status: { in: ["EM_ANDAMENTO", "CONCLUIDA"] } } } },
+      empresaId, status: "AGENDADA", dataAgendada: comAtrasadas ? { not: null } : { gte: hoje }, tipoOsId: { in: tipos },
+      ordemServico: {
+        empresaId, contratoId: { in: [...de.keys()] }, planoVisitas: null,
+        ...(comAtrasadas ? { status: { in: [...STATUS_OS_EM_ABERTO] } } : { status: { in: [...OS_NAO_INICIADA] }, atividades: { none: { status: { in: ["EM_ANDAMENTO", "CONCLUIDA"] } } } }),
+      },
       equipamentos: { none: { feito: true } }, avisosCliente: { none: { registradoEm: { gte: hoje } } },
     },
     select: {
-      id: true, tecnicoId: true, equipeId: true, tipoOsId: true,
+      id: true, tecnicoId: true, equipeId: true, tipoOsId: true, dataAgendada: true,
       ordemServico: { select: {
         id: true, numero: true, contratoId: true,
         pmocExecucoes: { select: { cronograma: { select: { tecnicoId: true, equipeId: true } }, pmoc: { select: { tecnicoPadraoId: true, equipePadraoId: true } } } },
@@ -174,28 +181,41 @@ async function futurasDosContratos(db: Db, empresaId: string, contratos: { id: s
 
 const jaEsta = (c: EquipeDoContrato, novo: Executor | null) => igual(daEquipe(c) ?? { tecnicoId: null, equipeId: null }, novo ?? { tecnicoId: null, equipeId: null });
 
+const atrasada = (a: { dataAgendada: Date | null }, agora: Date) => !!a.dataAgendada && a.dataAgendada < inicioHojeBR(agora);
+
 /** Quantas OS futuras iriam para quem assume */
 export async function contarFuturasDosContratos(empresaId: string, contratoIds: string[], para: string, agora = new Date()): Promise<number> {
+  return new Set((await alcancadasPelaTroca(empresaId, contratoIds, para, agora)).map((a) => a.ordemServico.id)).size;
+}
+
+/** Ao inativar quem atende: quantas visitas atrasadas e quantas futuras iriam para quem assume */
+export async function contarVisitasDeQuemSai(empresaId: string, contratoIds: string[], para: string, agora = new Date()): Promise<VisitasDeQuemSai> {
+  const l = await alcancadasPelaTroca(empresaId, contratoIds, para, agora, true), atrasadas = l.filter((a) => atrasada(a, agora)).length;
+  return { atrasadas, futuras: l.length - atrasadas };
+}
+
+async function alcancadasPelaTroca(empresaId: string, contratoIds: string[], para: string, agora: Date, comAtrasadas = false) {
   const [cs, tipos] = await Promise.all([
     prisma.contrato.findMany({ where: { empresaId, id: { in: contratoIds } }, select: { id: true, ...SELECT_EQUIPE } }),
     tiposQueUsamAEquipe(prisma, empresaId),
   ]);
   const novo = donoDoContrato(para);
-  const l = await futurasDosContratos(prisma, empresaId, cs.filter((c) => !jaEsta(c, novo)).map((c) => ({ id: c.id, de: daEquipe(c) })), novo, tipos, agora);
-  return new Set(l.map((a) => a.ordemServico.id)).size;
+  return futurasDosContratos(prisma, empresaId, cs.filter((c) => !jaEsta(c, novo)).map((c) => ({ id: c.id, de: daEquipe(c) })), novo, tipos, agora, comAtrasadas);
 }
 
 /**
  * Passa os contratos para a equipe ou o colaborador (null = sem equipe) e, com `levarFuturas`, a série inteira das visitas
  * futuras não iniciadas deles. A reserva do contrato fica, a não ser que ela mesma assuma ou não haja mais titular. Cada
  * contrato é uma gravação inteira, com as OS dele, sob a trava dos planos ligados: não corre junto com um "Reagendar". Sem
- * equipe não mexe em OS. Contrato de outra empresa não é achado e fica de fora.
+ * equipe não mexe em OS. Contrato de outra empresa não é achado e fica de fora. `levarAtrasadas`: ao inativar quem atende, as
+ * visitas atrasadas não iniciadas vão junto com as futuras.
  */
 export async function moverContratos(
-  ator: { empresaId: string; usuarioId: string }, contratoIds: string[], para: string | null, levarFuturas: boolean, agora = new Date(),
+  ator: { empresaId: string; usuarioId: string }, contratoIds: string[], para: string | null, levarFuturas: boolean, agora = new Date(), levarAtrasadas = false,
 ): Promise<ResultadoMover> {
   const { empresaId, usuarioId } = ator;
-  const r: ResultadoMover = { contratos: 0, os: 0, ficaram: [] };
+  const comAtrasadas = levarFuturas && levarAtrasadas;
+  const r: ResultadoMover = { contratos: 0, os: 0, ...(comAtrasadas && { visitas: { atrasadas: 0, futuras: 0 } }), ficaram: [] };
   const avisos: TrocaFeita[] = [];
   const novo: Executor | null = para ? donoDoContrato(para) : null;
   const tipos = novo && levarFuturas ? await tiposQueUsamAEquipe(prisma, empresaId) : [];
@@ -213,18 +233,20 @@ export async function moverContratos(
         const troca = await trocaDaEquipePreventiva(tx, empresaId, c, depois);
         await tx.contrato.update({ where: { id, empresaId }, data: depois });
         await tx.contratoHistoricoStatus.create({ data: { empresaId, contratoId: id, statusAnterior: c.status, statusNovo: c.status, motivo: troca, usuarioId } });
-        const os = new Set<string>(), ficaram = new Map<string, string>();
-        const alcancadas = novo && levarFuturas ? await futurasDosContratos(tx, empresaId, [{ id, de: daEquipe(c) }], novo, tipos, agora) : [];
+        const os = new Set<string>(), visitas: VisitasDeQuemSai = { atrasadas: 0, futuras: 0 }, ficaram = new Map<string, string>();
+        const alcancadas = novo && levarFuturas ? await futurasDosContratos(tx, empresaId, [{ id, de: daEquipe(c) }], novo, tipos, agora, comAtrasadas) : [];
         for (const a of alcancadas) {
           const comp = await trocarExecutorDaAtividade(tx, empresaId, a, { ...novo!, reserva }, a.tipoOsId!, daVez);
           if (!("responsavel" in comp)) { ficaram.set(a.ordemServico.numero, comp.motivo); continue; }
-          await tx.osHistorico.create({ data: { ordemServicoId: a.ordemServico.id, usuarioId, acao: "Equipe trocada pelo contrato", detalhes: `Contrato ${c.numero}: ${troca}.${fraseDaReserva(comp)}${comp.veiculo}` } });
-          os.add(a.ordemServico.id);
+          const eraAtrasada = atrasada(a, agora);
+          await tx.osHistorico.create({ data: { ordemServicoId: a.ordemServico.id, usuarioId, acao: "Equipe trocada pelo contrato", detalhes: `Contrato ${c.numero}: ${troca}.${eraAtrasada ? ` Visita atrasada, marcada para ${chaveDiaBR(a.dataAgendada!).split("-").reverse().join("/")}.` : ""}${fraseDaReserva(comp)}${comp.veiculo}` } });
+          os.add(a.ordemServico.id); visitas[eraAtrasada ? "atrasadas" : "futuras"]++;
         }
-        return { os: os.size, ficaram: [...ficaram].map(([numero, motivo]) => ({ numero, motivo })) };
+        return { os: os.size, visitas, ficaram: [...ficaram].map(([numero, motivo]) => ({ numero, motivo })) };
       }, { timeout: 60_000, maxWait: 20_000 });
       if (!feito) continue;
       r.contratos++; r.os += feito.os; r.ficaram.push(...feito.ficaram); avisos.push(...daVez);
+      if (r.visitas) { r.visitas.atrasadas += feito.visitas.atrasadas; r.visitas.futuras += feito.visitas.futuras; }
     }
   } finally {
     // Se um contrato falhar no meio do lote, quem teve OS trocada nos anteriores é avisado mesmo assim

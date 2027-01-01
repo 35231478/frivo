@@ -77,7 +77,7 @@ describe("os avisos do número", () => {
   it("só campos conhecidos; as contas do dia e a revisão chegando ficam fora", () => {
     expect(ehAvisoDoNumero("osSemTecnico")).toBe(true);
     for (const c of ["contasPagarHoje", "contasReceberHoje", "total", "toString", "__proto__"]) expect(ehAvisoDoNumero(c)).toBe(false);
-    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(55); // Mês da frota: revisoesVeiculo; Boleto do Inter: boletosAConferir; LGPD: exportacoesCompletas; faturasAprovadas (caçada do cliente); Licitações PR C: licitacaoDatasAtrasadas e licitacaoDatasProximas; A34: ocorrenciasComigo; R5: orcamentosAFazer e orcamentosAFazerVencidos; WhatsApp PR 5: whatsappSemResposta e whatsappSemOs; PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas; PJ4.2: materiaisConferir; PMOC PR C: laudosVencendo e laudosVencidos; PMOC: ocorrenciasNovas; Admissão: fimExperiencia
+    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(56); // Equipe inativa: visitasEquipeInativa; Mês da frota: revisoesVeiculo; Boleto do Inter: boletosAConferir; LGPD: exportacoesCompletas; faturasAprovadas (caçada do cliente); Licitações PR C: licitacaoDatasAtrasadas e licitacaoDatasProximas; A34: ocorrenciasComigo; R5: orcamentosAFazer e orcamentosAFazerVencidos; WhatsApp PR 5: whatsappSemResposta e whatsappSemOs; PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas; PJ4.2: materiaisConferir; PMOC PR C: laudosVencendo e laudosVencidos; PMOC: ocorrenciasNovas; Admissão: fimExperiencia
   });
   it("cada item do painel que está no número tem o seu aviso (OS atrasadas = atendimentosAtraso); as contas do dia não", () => {
     const m = Object.fromEntries((Object.keys(PENDENCIAS) as IdPendencia[]).map((id) => [id, avisoDoItem(id)]));
@@ -85,7 +85,7 @@ describe("os avisos do número", () => {
       // WhatsApp PR 5: os dois alarmes das conversas entram no número
       whatsappSemResposta: "whatsappSemResposta", whatsappSemOs: "whatsappSemOs",
       chamadosPortal: "chamadosPortal",
-      osSemTecnico: "osSemTecnico", osAtrasadas: "atendimentosAtraso", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentosAbertos", visitasNaoConcluidas: "visitasNaoConcluidas", comentariosCampo: "comentariosCampo",
+      osSemTecnico: "osSemTecnico", osAtrasadas: "atendimentosAtraso", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentosAbertos", visitasNaoConcluidas: "visitasNaoConcluidas", visitasEquipeInativa: "visitasEquipeInativa", comentariosCampo: "comentariosCampo",
       ocorrenciasComigo: "ocorrenciasComigo", // A34
       documentosVencendo: "documentosVencendo", // PR 6: o mesmo aviso do número do sino
       revisoesVeiculo: "revisoesVeiculo",
