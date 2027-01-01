@@ -14,7 +14,7 @@ import { Dica } from "@/components/ui/dica";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { formatarPct } from "@/lib/estoque/preco";
-import { faltaNoEstoque, margemDoItem, tomDaMargem, type ResumoMargem, type SituacaoProduto } from "@/lib/orcamentos/estoque-margem";
+import { faltaNoEstoque, margemDoItem, margemSemCusto, tomDaMargem, type ResumoMargem, type SituacaoProduto } from "@/lib/orcamentos/estoque-margem";
 
 export interface SituacaoTela {
   estoque: boolean;
@@ -104,7 +104,9 @@ export function InfoProduto({ quantidade, venda, situacao, custoUnit, verCusto, 
 
 /** O resumo de custo e margem do orçamento (no bloco de totais; só para quem tem a permissão). */
 export function ResumoCustoMargem({ resumo }: { resumo: ResumoMargem }) {
-  const tom = tomDaMargem(resumo.margem);
+  // Faltando custo, o lucro é só parte da conta: a porcentagem enganaria (100% num item nunca comprado)
+  const falta = margemSemCusto(resumo);
+  const tom = falta ? "neutro" : tomDaMargem(resumo.margem);
   return (
     <section className="space-y-2 pt-3 border-t border-surface-border" aria-label="Custo e margem" data-resumo-margem>
       <h4 className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
@@ -113,7 +115,7 @@ export function ResumoCustoMargem({ resumo }: { resumo: ResumoMargem }) {
       </h4>
       <div className="flex justify-between gap-3 text-sm"><span className="text-ink-muted">Custo (produtos e materiais)</span><span className="tabular-nums" data-valor="custo-total">{formatarMoeda(resumo.custo)}</span></div>
       <div className="flex justify-between gap-3 text-sm"><span className="text-ink-muted">Lucro bruto</span><span className={cn("tabular-nums font-semibold", COR_TOM[tom])} data-valor="lucro-total">{formatarMoeda(resumo.lucro)}</span></div>
-      <div className="flex justify-between gap-3 text-sm"><span className="text-ink-muted">Margem</span><span className={cn("tabular-nums font-bold", COR_TOM[tom])} data-valor="margem-total">{formatarPct(resumo.margem)}</span></div>
+      <div className="flex justify-between gap-3 text-sm"><span className="text-ink-muted">Margem</span><span className={cn("tabular-nums font-bold", COR_TOM[tom])} data-valor="margem-total">{falta ? "—" : formatarPct(resumo.margem)}</span></div>
       {resumo.semCusto > 0 && (
         <p className="flex items-center gap-1 text-[11px] text-atencao-texto" data-itens-sem-custo={resumo.semCusto}>
           <AlertTriangle className="w-3 h-3" aria-hidden /> {resumo.semCusto} {resumo.semCusto === 1 ? "item sem custo de compra (fora da conta)" : "itens sem custo de compra (fora da conta)"}

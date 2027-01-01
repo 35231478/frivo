@@ -79,6 +79,9 @@ export function resumoMargem(totalSemIss: unknown, custos: readonly (number | nu
   return { venda, custo, lucro: round2(venda - custo), margem: margemSobreVenda(venda, custo), semCusto };
 }
 
+/** Há item sem custo, ou nenhum custo na venda: a porcentagem não aparece (o lucro e o aviso dos itens continuam) */
+export const margemSemCusto = (r: ResumoMargem): boolean => r.semCusto > 0 || (r.venda > 0 && r.custo <= 0);
+
 /**
  * Os custos que entram no resumo, um por item: cada MATERIAL dos serviços (incluso ou peça: custo copiado × quantidade)
  * e cada PRODUTO digitado pelo usuário (custo médio × quantidade). As peças derivadas NÃO entram de novo
