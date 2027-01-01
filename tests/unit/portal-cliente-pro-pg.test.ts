@@ -173,6 +173,39 @@ describe.skipIf(!URL_PG)("portal do cliente profissional — equipamentos (Postg
     expect(await equipamentoDoPortal({ empresaId: "e2", clienteId: "c1" }, "eqA", tudo, AGORA)).toBeNull();
   });
 
+  it("trocado por outro: o novo mostra o histórico do anterior, só para leitura e só a quem vê o local dele", async () => {
+    const { equipamentoDoPortal } = await import("@/lib/portal/equipamentos-server");
+    const tudo = { verAtendimentos: true, verOcorrencias: true };
+    await prisma.equipamento.createMany({ data: [
+      { id: "eqV", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", nome: "Split Copa", marca: "Frescor", modelo: "FS-12i", numeroSerie: "SN-V", ativo: false },
+      { id: "eqN", empresaId: "e1", unidadeId: "un2", tipo: "AR_CONDICIONADO_SPLIT", nome: "Split Copa", marca: "Ventis", modelo: "VX-12" },
+    ] });
+    await prisma.equipamentoAlteracao.create({ data: { empresaId: "e1", equipamentoId: "eqN", acao: "CRIADO", alteracoes: [{ campo: "noLugarDe", rotulo: "No lugar de", de: null, para: "Split Copa", outroId: "eqV" }] } });
+    const os = (id: string, extra: object) => prisma.ordemServico.create({ data: { id, empresaId: "e1", numero: id, clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", descricao: "Troca do capacitor", equipamentoId: "eqV", status: "CONCLUIDA", dataConclusao: new Date("2027-02-10T14:00:00Z"), ...extra } });
+    await os("OS-V1", {});
+    await os("OS-V2", { clienteId: "c2", unidadeId: "unC2" }); // de outro cliente: fora
+    const ver = async (c: object = {}, op: object = tudo) => (await equipamentoDoPortal({ ...C1, ...c } as never, "eqN", op as never, AGORA))!;
+    const d = await ver();
+    expect(d.atendimentos).toEqual([]);
+    expect(d.anteriores.map((a) => [a.rotulo, a.atendimentos.map((o) => o.numero)])).toEqual([["Split Copa · Frescor FS-12i · S/N SN-V", ["OS-V1"]]]);
+    // O inativo segue sem página
+    expect(await equipamentoDoPortal(C1, "eqV", tudo, AGORA)).toBeNull();
+    // Usuário só do local do novo não vê o que aconteceu no outro local; do dois, vê
+    expect((await ver({ papel: "LOCAL", locais: ["un2"] })).anteriores).toEqual([]);
+    expect((await ver({ papel: "LOCAL", locais: ["un1", "un2"] })).anteriores).toHaveLength(1);
+    // Sem a permissão de ver chamados, nada; quem só vê os que abriu, só eles
+    expect((await ver({}, { verAtendimentos: false, verOcorrencias: false })).anteriores).toEqual([]);
+    expect((await ver({}, { ...tudo, escopo: { contatoOrigemId: "ct1" } })).anteriores[0].atendimentos).toEqual([]);
+    logar();
+    const Detalhe = (await import("@/app/(portal)/portal/(protegido)/equipamentos/[id]/page")).default;
+    const html = renderToStaticMarkup(await Detalhe({ params: Promise.resolve({ id: "eqN" }) }));
+    expect(html).toContain('data-historico-anterior="eqV"');
+    expect(html).toContain('href="/portal/chamados/OS-V1"');
+    expect(html).not.toContain("/portal/equipamentos/eqV");
+    await prisma.ordemServico.deleteMany({ where: { equipamentoId: "eqV" } });
+    await prisma.equipamento.deleteMany({ where: { id: { in: ["eqN", "eqV"] } } });
+  });
+
   it("a rota da foto: sessão, troca pendente, 'Ver equipamentos', cliente e empresa", async () => {
     const { GET } = await import("@/app/api/portal/equipamentos/[id]/foto/route");
     const foto = async (id: string) => GET(new NextRequest("http://localhost/x?i=0"), { params: Promise.resolve({ id }) });
