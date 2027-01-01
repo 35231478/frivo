@@ -135,6 +135,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("1");
     const linha = $("[data-linha-pesquisa]")!; // embaixo do título, como no Conta Azul
     expect(txt(linha.querySelector("[data-busca-caixa] > span"))).toBe("Pesquisar");
+    expect(linha.className).toContain("max-sm:[&_[data-busca-caixa]>span:first-child]:sr-only"); // no celular, só para o leitor de tela
     expect(linha.querySelector("input")).toBeTruthy();
     expect(linha.querySelector("[data-botao-lupa]")).toBeTruthy();
     expect(topo.querySelector("[data-novo-contrato]")!.getAttribute("href")).toBe("/contratos/novo");
