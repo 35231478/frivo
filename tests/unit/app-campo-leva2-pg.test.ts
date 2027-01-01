@@ -97,6 +97,10 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR A): garantia e comentários (
       // Ficha pelo QR (fora das OS de hoje: o João não está em nenhuma com o eqG? está na aA → manda abrir a OS; a ficha ainda traz o dado)
       const f = (await chamar("tecnico/equipamentos/qr", "GET", {}, undefined, "?valor=QR-G")).json;
       expect(f.equipamento.garantiaAte).toBe("2028-03-24T11:00:00.000Z");
+      // Os dias de aviso da empresa vão juntos (o app decide "vence em" com eles, sem sinal também)
+      expect([g.equipamento.garantiaAvisoDias, r.equipamentosUnidade.find((e: any) => e.id === "eqG").garantiaAvisoDias, f.equipamento.garantiaAvisoDias]).toEqual([30, 30, 30]);
+      await prisma.configuracao.upsert({ where: { empresaId: "e1" }, update: { garantiaEquipamentoAvisoDias: 60 }, create: { empresaId: "e1", garantiaEquipamentoAvisoDias: 60 } });
+      expect((await retrato("aA")).execucao.equipamentos[0].equipamento.garantiaAvisoDias).toBe(60);
     });
   });
 

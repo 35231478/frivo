@@ -19,9 +19,10 @@ const TEXTO = { vigente: "text-ink", vencendo: "text-atencao-texto", vencida: "t
 /**
  * Selo da garantia do equipamento ("Em garantia até …"); sem garantia cadastrada, nada. `texto`: só o texto colorido.
  * No app do técnico, sempre em texto (A18: sem pílula); a pílula fica para quem ainda a pede fora do app.
+ * `avisoDias`: os dias de aviso da empresa (vêm com o equipamento).
  */
-export function SeloGarantia({ fim, className, texto }: { fim?: string | null; className?: string; texto?: boolean }) {
-  const s = seloGarantia(fim);
+export function SeloGarantia({ fim, avisoDias, className, texto }: { fim?: string | null; avisoDias?: number; className?: string; texto?: boolean }) {
+  const s = seloGarantia(fim, undefined, avisoDias);
   if (!s) return null;
   if (texto) return <span className={cn(TEXTO[s.situacao], className)} data-garantia={s.situacao}>{s.texto}</span>;
   const { classe, Icone } = ESTILO[s.situacao];

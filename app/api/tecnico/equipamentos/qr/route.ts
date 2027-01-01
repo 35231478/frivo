@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { prisma } from "@/lib/prisma";
 import { qrPeloCodigoDigitado, WHERE_QR_VALIDO } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -69,13 +70,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ equipamento: { id: eq.id }, atividadeHoje: { atividadeId: hoje.id, vinculado: true } }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
-  const [config, eventos] = await Promise.all([carregarConfigApp(empresaId), carregarHistoricoEquipamento(empresaId, eq.id)]);
+  const [config, eventos, prazos] = await Promise.all([carregarConfigApp(empresaId), carregarHistoricoEquipamento(empresaId, eq.id), prazosAvisoDaEmpresa(empresaId)]);
   const base = apresentarEquipamento(eq);
   const cli = eq.unidade?.cliente;
   const ficha: FichaEquipamento = {
     equipamento: {
       id: base.id, titulo: base.titulo, fabricante: base.fabricante, tag: base.tag, numeroSerie: base.numeroSerie, local: base.local, ativo: base.ativo,
-      tipo: base.tipo?.nome ?? null, garantiaAte: base.garantiaAte,
+      tipo: base.tipo?.nome ?? null, garantiaAte: base.garantiaAte, garantiaAvisoDias: prazos.garantiaEquipamento,
       // "Exibir dados do cliente" desligado: nem o cliente nem a unidade saem do servidor
       unidade: config.exibirDadosCliente ? base.unidade : null,
       cliente: config.exibirDadosCliente ? ((cli?.nomeFantasia || cli?.nome) ?? null) : null,

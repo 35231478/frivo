@@ -39,6 +39,7 @@ import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
 import { antesDeComecarParaRetrato } from "@/lib/tecnico/antes-de-comecar-server";
 import { contarParaRetrato } from "@/lib/ia/contar-server";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
 import { correcaoParaRetrato } from "@/lib/equipamento/alteracoes-campo-server";
 import { cadastroEmCampo, modoCorrecaoEfetivo, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
@@ -158,7 +159,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   // A24/A30: e os dados da externa sugeridos em campo, ainda a conferir (a empresa no "só sugere"): o app mostra à parte
   const idsExterna = [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)];
   // Velocidade (g2-73): as leituras abaixo não dependem umas das outras e saem juntas
-  const [naoConcluida, autoria, meusCadastros, desvincular, fotosExterna, sugeridas] = await Promise.all([
+  const [naoConcluida, autoria, meusCadastros, desvincular, fotosExterna, sugeridas, prazos] = await Promise.all([
     // B10 (auditoria 05/12): a visita encerrada como "Não concluída" (esperando nova data do escritório) vem do servidor
     naoConcluidaParaRetrato(atividadeId),
     // N8/N10: quem mexe no quê (o sinal `podeMexer`, sem o id do autor) e o colega que mexeu no equipamento depois
@@ -171,6 +172,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       : null,
     fotosExternaParaRetrato(empresaId, idsExterna).catch(() => new Map()),
     sugestoesExternaParaRetrato(empresaId, idsExterna).catch(() => new Map()),
+    // GER-05: os dias de aviso da garantia vão com o equipamento (o app decide "vence em" com eles, sem sinal também)
+    prazosAvisoDaEmpresa(empresaId),
   ]);
   // A26: a continuidade (a atividade anterior da OS: quem fez, o resumo e o "Recado para a próxima equipe") e a
   // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=). g2-59:
@@ -215,7 +218,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
   ]);
   const comFotosExterna = <T extends { id: string }>(e: T): T => ({
-    ...e, ...(fotosExterna.has(e.id) && { fotosExterna: fotosExterna.get(e.id) }), ...(sugeridas.has(e.id) && { externaSugerida: sugeridas.get(e.id) }),
+    ...e, garantiaAvisoDias: prazos.garantiaEquipamento, ...(fotosExterna.has(e.id) && { fotosExterna: fotosExterna.get(e.id) }), ...(sugeridas.has(e.id) && { externaSugerida: sugeridas.get(e.id) }),
   });
   return NextResponse.json({
     cartao: aplicarPrivacidade(comMateriais, config),
