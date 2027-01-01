@@ -94,6 +94,9 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
       if (p === "ENTREGA" && !ficam.length) return [{ chave: chave(), id: null, tipo: "ENTREGA", vencimento: projeto.dataFim ?? hoje(), valor: projeto.valorFechado !== null ? textoValor(projeto.valorFechado) : "", contas: [], travada: null }];
       return ficam;
     });
+    // Sem linha nenhuma, a entrada que o orçamento já tem vem pronta (no plano com parcelas, o saldo também)
+    const combinado = aceitos.includes("ENTRADA") ? (dados?.doOrcamento ?? []).slice(0, aceitos.includes("PARCELA") ? undefined : 1) : [];
+    if (combinado.length) setLinhas((ls) => (ls.length ? ls : combinado.map((l, k) => ({ chave: chave(), id: null, tipo: k === 0 ? "ENTRADA" as const : "PARCELA" as const, vencimento: l.vencimento, valor: textoValor(l.valor), contas: [], travada: null }))));
   }
   const setLinha = (k: number, c: Partial<LinhaEd>) => { setLinhas((ls) => ls.map((l, j) => (j === k ? { ...l, ...c } : l))); setSujo(true); for (const x of Object.keys(c)) erros.limpar(`linhas.${k}.${x}`); };
   const novaLinha = () => { setLinhas((ls) => [...ls, { chave: chave(), id: null, tipo: tipos.includes("PARCELA") && ls.some((l) => l.tipo === "ENTRADA") ? "PARCELA" : tipos[0], vencimento: "", valor: "", contas: [], travada: null }]); setSujo(true); };
