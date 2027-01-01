@@ -30,7 +30,7 @@ import { hojeBR } from "@/lib/periodo";
 import { assinaturaPngNoTeto, ehAssinaturaPng, MSG_ASSINATURA_GRANDE_PUBLICA } from "@/lib/assinatura-png";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
-import { cnpjValido, formatarDocumento } from "@/lib/documento";
+import { cnpjValido, cpfValido, formatarDocumento } from "@/lib/documento";
 import { registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
 import { MAX_NOME_GRUPO } from "@/lib/orcamentos/grupos";
@@ -926,11 +926,9 @@ export const termoTemplateSchema = z.object({
 });
 
 export const aprovacaoPublicaSchema = z.object({
-  nome: z.string().min(3, "Informe o nome completo."),
-  cpf: z.string().refine(
-    (v) => v.replace(/\D/g, "").length === 11,
-    "CPF inválido: confira os dígitos."
-  ),
+  nome: z.string().trim().min(3, "Informe o nome completo.").max(120, "Até 120 caracteres."),
+  // O registro de quem aprovou leva um CPF que existe: os dígitos verificadores conferidos, como no aceite do PMOC
+  cpf: z.string().refine(cpfValido, "CPF inválido: confira os dígitos."),
   // SEG-24: o PNG do quadro, conferido pelos bytes, até 300 KB (antes bastava começar com "data:image/")
   assinaturaUrl: z.string().min(20, "Falta a assinatura. Assine no quadro.")
     .refine(ehAssinaturaPng, "Assinatura inválida")

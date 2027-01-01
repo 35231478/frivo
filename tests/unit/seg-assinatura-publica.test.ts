@@ -53,3 +53,21 @@ describe("SEG-24 — assinatura dos links públicos: PNG pelos bytes, até 300 K
     }
   });
 });
+
+describe("o registro de quem aprovou: o nome e o CPF conferidos no servidor", () => {
+  const erro = (mudou: object) => aprovacaoPublicaSchema.safeParse({ ...corpo(PNG), ...mudou }).error?.issues[0].message;
+
+  it("CPF com os dígitos que não conferem, ou repetidos, é recusado nos três documentos", () => {
+    for (const s of [aprovacaoPublicaSchema, aprovacaoMedicaoSchema, aprovacaoRelatorioSchema]) {
+      for (const cpf of ["111.111.111-11", "000.000.000-00", "529.982.247-26", "123.456.789-00", "529.982"]) {
+        expect(s.safeParse({ ...corpo(PNG), cpf }).error?.issues[0].message, cpf).toBe("CPF inválido: confira os dígitos.");
+      }
+      expect(s.safeParse({ ...corpo(PNG), cpf: "52998224725" }).success).toBe(true);
+    }
+  });
+  it("nome só com espaços ou de tamanho sem medida é recusado; o resto vai sem os espaços das pontas", () => {
+    expect(erro({ nome: "     " })).toBe("Informe o nome completo.");
+    expect(erro({ nome: "a".repeat(121) })).toBe("Até 120 caracteres.");
+    expect(aprovacaoPublicaSchema.parse({ ...corpo(PNG), nome: "  Maria Souza " }).nome).toBe("Maria Souza");
+  });
+});
