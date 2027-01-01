@@ -2,7 +2,7 @@
 
 import { fraseVazia } from "@/lib/listagem/frase-vazia";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BadgeCheck, BellOff, CheckCircle2, ChevronRight, FileUp, FileWarning, FileX, Pencil, Phone, Plane, Star, UserX, Users, UsersRound, Ban, Sheet } from "lucide-react";
@@ -90,11 +90,13 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   const massa = useAcoesMassaDisponiveis("colaboradores");
   const { pode } = usePermissoes();
   const podeGerenciar = pode("equipes", "gerenciar");
+  const podeAcesso = pode("configuracoes", "gerenciar");
   // Mesmo hook das listagens de Equipamentos e Veículos
   const { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "colaboradores", qAtual: f.q, rota: "/colaboradores" });
   const roteador = useRouter();
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=colaboradores"), []);
   const [novoAberto, setNovoAberto] = useState(false);
+  const novoUsaApp = useRef(false);
   const [importando, setImportando] = useState(false);
   // Anotações 01/12 (C): as equipes abrem aqui, numa gaveta (?equipes=1 abre direto: o endereço antigo do montador)
   const sp = useSearchParams();
@@ -226,7 +228,8 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
           criar={async (v) => {
             const cpf = (v.cpf ?? "").replace(/\D/g, "");
             if (cpf.length !== 11) throw new Error("CPF deve ter 11 dígitos.");
-            const funcao = gravarFuncao({ campo: v.campo !== "nao", rt: v.rt === "sim" });
+            novoUsaApp.current = v.campo !== "nao";
+            const funcao = gravarFuncao({ campo: novoUsaApp.current, rt: v.rt === "sim" });
             const crea = (v.crea ?? "").trim();
             if (funcao.tipo === "RESPONSAVEL_TECNICO" && !crea) throw new Error(MSG_RT_SEM_CREA);
             const res = await fetch("/api/tecnicos", {
@@ -241,7 +244,12 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
             return { value: d.id, label: d.nome };
           }}
           // Mostra quem acabou de ser cadastrado (senão ele poderia cair em outra página da lista)
-          onCriado={(o) => { setNovoAberto(false); toast("Colaborador cadastrado."); setBusca(o.label); navegar({ q: o.label, status: null, aviso: null, funcoes: null, cargo: null, equipe: null }); }}
+          onCriado={(o) => {
+            setNovoAberto(false); toast("Colaborador cadastrado.");
+            // Quem usa o app ainda não tem login: a ficha abre no convite, como ao salvar o cadastro completo
+            if (novoUsaApp.current && podeAcesso) { roteador.push(`/colaboradores/${o.value}/editar?aba=acesso`); roteador.refresh(); return; }
+            setBusca(o.label); navegar({ q: o.label, status: null, aviso: null, funcoes: null, cargo: null, equipe: null });
+          }}
         />
       )}
     </div>

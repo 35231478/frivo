@@ -284,7 +284,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
       for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
       vaiSair();
-      if ((irAoAcesso.current || (comecando && campo && podeAcesso && !preencher)) && !isEditing && salvo?.id) { router.push(`/colaboradores/${salvo.id}/editar?aba=acesso`); return; }
+      if ((irAoAcesso.current || (campo && podeAcesso && !preencher)) && !isEditing && salvo?.id) { router.push(`/colaboradores/${salvo.id}/editar?aba=acesso`); return; }
       // "Eu atendo em campo" veio dos Primeiros passos e volta para eles: o login já existe, não há convite
       if (painel) painel.fechar(); else router.push(preencher && !isEditing ? "/dashboard" : "/colaboradores");
       router.refresh();
