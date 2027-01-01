@@ -8,11 +8,13 @@ import type { ErrosDoCartao, FotoDoCartao, Lido, OperacaoPronta } from "@/lib/os
 import type { CampoLido } from "@/lib/os/ja-feita/leitura";
 import type { NovaOperacao } from "@/lib/tecnico/offline/tipos";
 import type { EquipamentoContado } from "@/lib/ia/contar";
+import type { Conferencia } from "@/lib/tecnico/contar-gravar";
 
 /** O que foi lido no equipamento: o QR (valor), o nº de série ou a foto da etiqueta que ainda não foi lida */
 export interface LeituraDoEquipamento { id: string; tipo: "qr" | "serie" | "etiqueta"; valor: string }
 export type Escolhivel = "cliente" | "local" | "equipamentos" | "tipo" | "executor";
-export interface Conferida { operacoes: NovaOperacao[]; texto: string }
+/** `conferencia`: o que foi confirmado, para reabrir do jeito que ficou (ausente em registros antigos) */
+export interface Conferida { operacoes: NovaOperacao[]; texto: string; conferencia?: Conferencia }
 export interface JaFeitaGuardada {
   /** Pelo app do técnico: a OS entra pela Nova OS do app */
   app?: boolean;
