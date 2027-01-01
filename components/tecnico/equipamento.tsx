@@ -67,7 +67,7 @@ import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDI
 import { podeSerNegativa, SinalDeMenos, trocarSinal } from "@/components/tecnico/sinal-de-menos";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { listaCurta, progressoDoChecklist, ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
-import { secaoAbertaAoAbrir, secaoDoItem, secoesDoChecklist, type ChaveSecaoChecklist } from "@/lib/tecnico/secoes-checklist";
+import { ROTULO_MEDICOES_NA, ROTULO_MEDIR, acaoDasMedicoes, secaoAbertaAoAbrir, secaoDoItem, secoesDoChecklist, textoMedicoesNa, type ChaveSecaoChecklist } from "@/lib/tecnico/secoes-checklist";
 import { ROTULO_ESTADO_EQUIPAMENTO, estadoDoEquipamento, type EstadoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
 import { contagemDoEquipamento, progressoComFotos, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import { useAoSairDaTela } from "@/lib/tecnico/ao-sair-da-tela";
@@ -385,6 +385,23 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     if (!primeira) return;
     if (cameraAoVivoDisponivel()) setSequencia(passosDesde(primeira));
     else { abrirSecaoDoItem(primeira.id); window.setTimeout(() => document.querySelector(`[data-item="${primeira.id}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0); }
+  }
+  // N/A em todas as medições num toque (limpeza simples); "Medir" as devolve em branco. Cada linha continua com o N/A dela
+  const medicoes = so ? null : acaoDasMedicoes(e.itens, e.respostas);
+  async function todasAsMedicoes() {
+    if (!medicoes) return;
+    const gravar = (status: "NAO_SE_APLICA" | null, ids: string[]) =>
+      registrar(ids.map((itemId) => op({ tipo: "resposta", itemId, dados: status ? { status } : { status, de: "NAO_SE_APLICA" } })));
+    if (medicoes.tipo === "medir") { await gravar(null, medicoes.itens); return; }
+    // O número digitado agora fica: sai do campo (grava) e a linha dele não entra
+    const ativo = document.activeElement;
+    if (ativo instanceof HTMLInputElement && ativo.matches("[data-campo-medicao]")) ativo.blur();
+    await gravacao.current.catch(() => undefined);
+    const agora = ultimaResposta.current;
+    const ids = medicoes.itens.filter((id) => (ultimo.current.respostas[id]?.valor ?? null) === null && !(agora?.itemId === id && agora.valor !== null));
+    if (!ids.length) return;
+    await gravar("NAO_SE_APLICA", ids);
+    mostrarDesfazer(textoMedicoesNa(ids.length), async () => { await gravar(null, ids); });
   }
   const tirarFoto = (f: FotoTela) => registrar([{ tipo: "fotoRemover", atividadeId, dados: f.clientId ? { clientId: f.clientId } : { id: f.id! } }]);
   // A1: a foto no grupo errado muda de grupo (arrastando ou pelo menu da foto) — gravação na fila, sem sinal também
@@ -724,6 +741,14 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                 {/* Uma caixa, um item por linha; o que falta fica com o fundo do estado "atrasada" (cor só para estado). A seção
                     recolhida continua na página (hidden): o que já foi respondido não se perde nem muda */}
                 <ol id={`secao-checklist-${sc.chave}`} hidden={!aberta} className="border-t border-surface-border divide-y divide-surface-border" data-lista-checklist={sc.chave}>
+                  {sc.chave === "medicoes" && medicoes && (
+                    <li className="p-3">
+                      <button type="button" onClick={() => void todasAsMedicoes()} data-todas-medicoes={medicoes.tipo}
+                        className="w-full min-h-[48px] rounded-card border border-surface-border bg-white px-3 text-base font-semibold text-ink active:bg-surface-alt touch-target">
+                        {medicoes.tipo === "na" ? ROTULO_MEDICOES_NA : ROTULO_MEDIR}
+                      </button>
+                    </li>
+                  )}
                   {sc.itens.map((it) => (
                     <li key={it.id} data-item={it.id} data-falta-item={(mostrarFaltas && faltando.has(it.texto)) || undefined}
                       className={cn("p-3 space-y-2", mostrarFaltas && faltando.has(it.texto) && "bg-atrasado-claro", !it.ativo && "opacity-70")}>
