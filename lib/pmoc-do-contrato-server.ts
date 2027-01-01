@@ -21,10 +21,11 @@ import {
   type LocalDoContrato, type ResultadoRascunhos,
 } from "@/lib/pmoc-do-contrato";
 import { artsDosRenovados, rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
+import { textoRepetir, visitasSeparadas } from "@/lib/contratos/frequencia-visitas";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 
 const SELECT_CONTRATO = {
-  id: true, numero: true, clienteId: true, periodicidade: true, intervaloMeses: true, dataInicio: true, dataFim: true,
+  id: true, numero: true, clienteId: true, periodicidade: true, intervaloMeses: true, intervaloVisitas: true, dataInicio: true, dataFim: true,
   unidades: { select: { unidade: { select: { id: true, nome: true, clienteId: true } } } },
   recorrenciasLocais: { select: { unidadeId: true, frequencia: true, tipoOsId: true, dataPrimeiraOs: true, fimSemana: true } },
   origemOrcamento: { select: { diaExecucao: true, equipamentosCobertos: true, unidade: { select: { id: true, nome: true, clienteId: true } } } },
@@ -90,7 +91,7 @@ export class ErroRascunhoDoContrato extends Error {
  * O rascunho já vem com: o cliente, o local, o contrato ligado, a vigência (lib/pmoc-do-contrato › vigenciaDoRascunho),
  * o RT e a ART do contrato, o texto técnico padrão da empresa, os equipamentos ativos do local (os que a proposta
  * escolheu, quando ela escolheu neste local; sem os que já estão em outro plano vigente) e, quando há um tipo de OS
- * para isso, o item do cronograma "todos os equipamentos" na frequência do contrato.
+ * para isso, o item do cronograma "todos os equipamentos" na frequência das visitas do contrato (sem ela, a da cobrança).
  */
 export async function criarRascunhosDoContrato(
   empresaId: string, contratoId: string, ator: { usuarioId: string }, agora: Date = new Date(),
@@ -115,7 +116,8 @@ export async function criarRascunhosDoContrato(
   const ocupados = await emOutroPlanoVigente(empresaId, equipamentos.map((e) => e.id), vigencia);
   const escolhidos = new Set(c.origemOrcamento?.equipamentosCobertos ?? []);
   const descricao = config.textoPadrao?.trim() ? config.textoPadrao : DESCRICAO_PADRAO_PMOC;
-  const intervaloContrato = passoCobranca(c);
+  // As visitas separadas da cobrança vencem até a recorrência antiga do local: alguém escolheu no contrato
+  const separadas = visitasSeparadas(c);
 
   return prisma.$transaction(async (tx) => {
     // Uma criação por contrato de cada vez: o segundo clique espera e encontra os planos do primeiro
@@ -134,7 +136,7 @@ export async function criarRascunhosDoContrato(
       const ids = (daProposta.length ? daProposta : doLocal).map((e) => e.id).filter((id) => !ocupados.has(id));
       const antiga = c.recorrenciasLocais.find((x) => x.unidadeId === u.id);
       const tipoOsId = tipoOsDoRascunho(tipos, antiga?.tipoOsId);
-      const intervalo = antiga?.frequencia ? intervaloDaPeriodicidade(antiga.frequencia) : intervaloContrato;
+      const intervalo = separadas ?? (antiga?.frequencia ? intervaloDaPeriodicidade(antiga.frequencia) : passoCobranca(c));
       const dia = diaDoRascunho(c.origemOrcamento?.diaExecucao ?? (antiga?.dataPrimeiraOs ? Number(dataISO(antiga.dataPrimeiraOs)!.slice(8, 10)) : null), vig.dataInicio);
       const nome = nomeDoRascunho(u.nome, vig.dataInicio);
       const plano = await tx.pmoc.create({
@@ -159,7 +161,7 @@ export async function criarRascunhosDoContrato(
         detalhes: [
           `Vigência: ${dataBR(vig.dataInicio)} a ${dataBR(vig.dataExpiracao)}.`,
           `${ids.length === 1 ? "1 equipamento" : `${ids.length} equipamentos`} do local${fora ? ` (${fora === 1 ? "1 ficou de fora: já está" : `${fora} ficaram de fora: já estão`} em outro plano vigente)` : ""}.`,
-          tipoOsId ? "Cronograma: todos os equipamentos, na frequência do contrato." : "Sem cronograma: nenhum tipo de OS de preventiva ou PMOC cadastrado.",
+          tipoOsId ? separadas ? `Cronograma: todos os equipamentos, com visita a cada ${textoRepetir(separadas)}, como no contrato.` : "Cronograma: todos os equipamentos, na frequência do contrato." : "Sem cronograma: nenhum tipo de OS de preventiva ou PMOC cadastrado.",
         ].join(" "),
       });
       r.criados.push({ id: plano.id, nome, local: u.nome, equipamentos: ids.length, comCronograma: !!tipoOsId });

@@ -79,7 +79,7 @@ import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, mesesDoPeriodo } fro
 import { DICA_CLIENTE_TRAVADO, DICA_INICIO_TRAVADO } from "@/lib/contratos/edicao";
 import { MSG_COBRANCA_JA_VENCIDA, vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
 import { localDePrestacao, localUnico, rotuloMunicipio } from "@/lib/fiscal/iss-municipio";
-import { Calculado, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
+import { Calculado, FrequenciaDasVisitas, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { BlocoRecolhido, CampoVendedor, type DadosDaVenda, type VendaNaTela } from "@/components/orcamento/venda-campos";
 import type { PropostaState } from "@/components/orcamento/proposta-campos";
 import type { Desconto } from "@/lib/orcamentos/desconto-unico";
@@ -150,7 +150,7 @@ export interface ContratoDigitado {
   nome: string; descricao: string; observacao: string; unidadeId: string | null;
   /** Sem ele, a proposta mostrava o total dos itens cheio, e o contrato aprovado perdia os itens e o desconto */
   desconto: Desconto | null;
-  proposta: Partial<Pick<PropostaState, "valorMensal" | "frequenciaContrato" | "intervaloContrato" | "dataInicioContrato" | "vigenciaMeses" | "diaFaturamento" | "diaVencimentoContrato" | "responsavelTecnicoId" | "artId" | "artNumero">>;
+  proposta: Partial<Pick<PropostaState, "valorMensal" | "frequenciaContrato" | "intervaloContrato" | "intervaloVisitas" | "dataInicioContrato" | "vigenciaMeses" | "diaFaturamento" | "diaVencimentoContrato" | "responsavelTecnicoId" | "artId" | "artNumero">>;
   venda: { categoriaId: string; centroCustoId: string; contaBancariaId: string; observacaoPagamento: string; observacaoNota: string; vendedorId: string };
   /** O término "Em uma data" que não fecha em meses inteiros: a proposta só conta meses, e a vigência vai em branco */
   terminoFora: string | null;
@@ -350,6 +350,7 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
           // D1: o seletor de cobrança só tem mensal…anual; semanal/quinzenal (de antes) cobram como mensal
           periodicidade: (PERIODICIDADES_COBRANCA as readonly string[]).includes(base.periodicidade) ? base.periodicidade : "MENSAL",
           intervaloMeses: base.intervaloMeses ?? null,
+          intervaloVisitas: base.intervaloVisitas ?? null,
           valorMensal: base.valorMensal ? Number(base.valorMensal) : undefined,
           valorTotal: base.valorTotal ? Number(base.valorTotal) : undefined,
           dataInicio: toDateInput(base.dataInicio),
@@ -435,6 +436,7 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
           tipo: "MANUTENCAO_PREVENTIVA",
           periodicidade: "MENSAL",
           intervaloMeses: null,
+          intervaloVisitas: null,
           unidadeIds: [],
           numero: numeroSugerido,
           dataInicio: daLicitacao?.dataInicio ?? hoje,
@@ -488,6 +490,7 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
   const descricaoVal = watch("descricaoServicos") ?? "";
   const numeroVal = watch("numero") ?? "";
   const repeticao = { periodicidade: watch("periodicidade") ?? "MENSAL", intervaloMeses: (watch("intervaloMeses") as number | null | undefined) ?? null };
+  const intervaloVisitas = watch("intervaloVisitas") as number | null | undefined;
   const diaFaturamentoVal = watch("diaFaturamento");
   const numeroAutomatico = !isEditing && numeroVal === numeroSugerido;
 
@@ -612,7 +615,7 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
       desconto: desconto.valor ? { valor: desconto.valor, tipo: desconto.tipo ?? "VALOR" } : null,
       proposta: {
         ...(valorMensalVal && { valorMensal: String(valorMensalVal) }),
-        frequenciaContrato: repeticao.periodicidade ?? "MENSAL", intervaloContrato: repeticao.intervaloMeses ?? null,
+        frequenciaContrato: repeticao.periodicidade ?? "MENSAL", intervaloContrato: repeticao.intervaloMeses ?? null, intervaloVisitas: intervaloVisitas ?? null,
         ...(inicio && (inicio !== hoje || mesesDaData) && { dataInicioContrato: inicio }),
         ...(dia && dia !== Number(hoje.slice(8)) && { diaFaturamento: String(dia) }),
         ...(!termino.emData ? { vigenciaMeses: termino.meses } : fim && { vigenciaMeses: mesesDaData ? String(mesesDaData) : "" }),
@@ -992,7 +995,9 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
           diaObrigatorio
           vazioDoDia={isEditing && !initialData?.diaFaturamento ? "Dia de faturamento do cliente" : undefined}
           nomes={{ frequencia: "intervaloMeses", inicio: "dataInicio", diaGeracao: "diaFaturamento", fim: "dataFim" }}
-        />
+        >
+          <FrequenciaDasVisitas valor={intervaloVisitas ?? null} passoCobranca={passo} onChange={(m) => setValue("intervaloVisitas", m, mudou)} nome="intervaloVisitas" planoCriado={isEditing} />
+        </RecorrenciaCampos>
       </div>
 
       {camposItens}

@@ -45,7 +45,8 @@ import type { Execucao } from "@/lib/contratos/execucao";
 import { ExecucaoDoContrato } from "@/components/contratos/execucao-contrato";
 import { ultimoReajuste, type ResumoAno } from "@/lib/contratos/parcela";
 import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
-import { passoCobranca, type Repeticao } from "@/lib/financeiro/contrato-previsao";
+import { textoRepetir, visitasSeparadas } from "@/lib/contratos/frequencia-visitas";
+import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
 import { mesesDaVigencia } from "@/lib/contratos/renovacao";
@@ -71,7 +72,7 @@ import { type VencimentosDoContrato } from "@/lib/contratos/proximo-vencimento";
 type Data = Date | string;
 
 export interface ContratoParaVer {
-  id: string; numero: string; status: string; tipo: string; periodicidade: string; intervaloMeses: number | null;
+  id: string; numero: string; status: string; tipo: string; periodicidade: string; intervaloMeses: number | null; intervaloVisitas?: number | null;
   valorMensal: number | null; valorTotal: number | null;
   /** Contratos (itens, 15/12): os itens de serviço e o desconto (o valor da cobrança é derivado deles) */
   itens?: { id: string; descricao: string; quantidade: number; valorUnitario: number; servico: { nome: string; codigo: string | null } | null }[];
@@ -395,19 +396,15 @@ function DadosNoOrgao({ contratoId, orgao: o, podeEditar }: { contratoId: string
   );
 }
 
-/** "1 mês", "3 meses", "1 ano": de quanto em quanto tempo a venda se repete */
-function textoRepetir(repeticao: Repeticao): string {
-  const passo = passoCobranca(repeticao);
-  if (passo % 12 === 0) return passo === 12 ? "1 ano" : `${passo / 12} anos`;
-  return passo === 1 ? "1 mês" : `${passo} meses`;
-}
-
 function Recorrencia({ contrato: c, execucao }: ContratoVisualizacaoProps) {
   const meses = mesesDaVigencia(chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null);
+  const visitas = visitasSeparadas(c);
   const restante = contratoContaComoAtivo(c.status) && c.dataFim ? textoRestante(chaveDiaCivil(c.dataFim), chaveDiaCivil(hojeDiaCivil())) : null;
   return (
       <Secao id="vigencia" titulo="Configurações de recorrência" icone={<CalendarDays className="w-3.5 h-3.5" />} colunas={4} linhas={[
-        ["Repetir venda a cada", textoRepetir(c)],
+        ["Repetir venda a cada", textoRepetir(passoCobranca(c))],
+        // Só quando separada da cobrança
+        ["Repetir visitas a cada", visitas ? textoRepetir(visitas) : null],
         ["Vigência total", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
         ["Vigência restante", restante],
         ["Data de término", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],

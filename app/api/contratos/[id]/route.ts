@@ -26,6 +26,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { proximaParcelaPrevista, valorSoNaParcela } from "@/lib/contratos/valor-contrato-server";
 import { diferencas } from "@/lib/auditoria/trilha";
 import { textoDaTroca } from "@/lib/contratos/troca-repeticao";
+import { rotuloVisitas } from "@/lib/contratos/frequencia-visitas";
 import { passoCobranca, repeticaoParaGravar, rotuloPeriodicidade, type Repeticao } from "@/lib/financeiro/contrato-previsao";
 import { erroDasEquipesDoContrato, trocaDaEquipePreventiva } from "@/lib/contratos/equipe-preventiva-server";
 import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
@@ -217,10 +218,10 @@ async function editar(req: NextRequest, { params }: Params) {
       });
     }
     // Vigência, cliente e periodicidade: o antes e o depois, na mesma linha do tempo
-    const comRotulo = <T extends Repeticao>(x: T) => ({ ...x, periodicidade: rotuloPeriodicidade(x) });
+    const comRotulo = <T extends Repeticao>(x: T) => ({ ...x, periodicidade: rotuloPeriodicidade(x), intervaloVisitas: rotuloVisitas(x) ?? "Igual à cobrança" });
     const alteracoes = diferencas([
       { key: "dataInicio", label: "Data de início", formato: "data" }, { key: "dataFim", label: "Data de término", formato: "data" },
-      { key: "periodicidade", label: "Periodicidade" }, { key: "diaVencimento", label: "Dia do vencimento" }, ...CAMPOS_PUBLICO,
+      { key: "periodicidade", label: "Periodicidade" }, { key: "intervaloVisitas", label: "Visitas" }, { key: "diaVencimento", label: "Dia do vencimento" }, ...CAMPOS_PUBLICO,
     ], comRotulo(existente), comRotulo(c));
     if (existente.clienteId !== c.clienteId) {
       const nomes = new Map((await tx.cliente.findMany({ where: { empresaId, id: { in: [existente.clienteId, c.clienteId] } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]));
