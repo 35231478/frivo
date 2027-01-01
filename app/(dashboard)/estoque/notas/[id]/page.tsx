@@ -35,6 +35,9 @@ import { obraDosItensDaNota, obrasParaLigar } from "@/lib/projetos/materiais-ser
 import { ObraDaNota } from "@/components/projetos/obra-da-nota";
 import { NotaCanceladaADesfazer } from "@/components/compras/nota-cancelada-a-desfazer";
 import { aDesfazerDaNota } from "@/lib/compras/nota-cancelada-server";
+import { FornecedorParecido } from "@/components/compras/fornecedor-parecido";
+import { fornecedorParecido } from "@/lib/compras/fornecedor-parecido-server";
+import { podePerfilFornecedor, podeVerFornecedores } from "@/lib/clientes/perfis";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export const metadata: Metadata = { title: "Nota de compra" };
@@ -82,6 +85,10 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   // Os pedidos ligados item a item (o cartão Pedido de compra da nota lançada)
   const vinculos = lancada ? await vinculosDaNota(u.empresaId, nota.id) : [];
   const aDesfazer = lancada && cancelada ? await aDesfazerDaNota(u.empresaId, nota.id) : null;
+  // O mesmo fornecedor com outro nome no cadastro: só sugere. Juntar pede o mesmo que a janela (Clientes › Editar e Excluir)
+  const p = (m: string, a: Parameters<typeof pode>[2]) => pode(u.permissoes, m, a, u.role);
+  const parecido = podeVerFornecedores(p) ? await fornecedorParecido(u.empresaId, nota.fornecedor.id) : null;
+  const podeJuntar = !u.somenteLeitura && p("clientes", "editar") && p("clientes", "excluir") && podePerfilFornecedor(p);
   const devolucao = lancada ? (await devolucoesDasNotas(u.empresaId, [nota])).get(nota.id) : undefined;
 
   return (
@@ -104,6 +111,8 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
           <Undo2 className="w-4 h-4 shrink-0" aria-hidden /> Devolvido ao fornecedor: {formatarMoeda(devolucao.devolvido)}
         </p>
       )}
+
+      {parecido && <FornecedorParecido sugestao={parecido} podeJuntar={podeJuntar} />}
 
       {aDesfazer ? (
         <NotaCanceladaADesfazer aDesfazer={aDesfazer} veContasPagar={veContasPagar} podeDevolver={!!devolucao && gerencia && financeiro} />
