@@ -251,8 +251,9 @@ export default async function ClientesPage({
                 <div className="min-w-0 flex-1">
                   <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate" title={nomeExibido(c)}>{nomeExibido(c)}</Link>
                   <DadosDoCartao itens={[tipoNoCartao(l.perfis), formatarCpfCnpj(c.cpfCnpj), c.segmento ? LABELS_SEGMENTO[c.segmento] ?? c.segmento : null]} />
-                  {/* O telefone, os locais e as OS na mesma linha: cabem mais clientes na tela, com o toque de 44 px */}
-                  <div className="-mb-2.5 flex flex-wrap items-center gap-x-3 text-xs min-h-[30px]" data-linha-contato>
+                  {/* O telefone, os locais e as OS na mesma linha: cabem mais clientes na tela, com o toque de 44 px. Com
+                      documento em cima, a linha passa por baixo dos três pontos e usa a largura toda */}
+                  <div className={cn("-mb-2.5 flex flex-wrap items-center gap-x-3 text-xs min-h-[30px]", c.cpfCnpj?.trim() && "-mr-14")} data-linha-contato>
                     {fone && <LinkTelefone fone={fone} />}
                     {inadimplente(c.id) && <SeloInadimplente />}
                     <span className="text-ink-subtle">

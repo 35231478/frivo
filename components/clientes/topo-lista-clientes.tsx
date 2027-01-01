@@ -178,7 +178,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
       />
       <PainelDaLista>
       {/* Como no Conta Azul, os filtros ficam dentro do painel, numa linha só: o perfil, a pesquisa e Mais filtros */}
-      <div className="p-3 space-y-2 print:hidden">
+      <div className="max-lg:p-3 space-y-2 print:hidden">
         <div className="lg:flex lg:items-end lg:gap-4 max-lg:space-y-3">
           {abas.length > 1 && <AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} />}
           <div className="min-w-0 flex-1" data-pesquisa-clientes>
