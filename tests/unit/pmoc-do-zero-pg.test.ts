@@ -206,6 +206,23 @@ describe.skipIf(!URL_PG)("PMOC do zero: do orçamento ao plano assinado (Postgre
     await prisma.art.update({ where: { id: "art1" }, data: { termino: null } });
   });
 
+  it("visitas separadas da cobrança: o plano renovado mantém a frequência das visitas e continua pedindo a confirmação da ART", async () => {
+    const { k, ids } = await comRascunhos({ frequenciaContrato: "MENSAL", intervaloVisitas: 3 });
+    expect(await prisma.contrato.findUniqueOrThrow({ where: { id: k }, select: { periodicidade: true, intervaloVisitas: true } })).toEqual({ periodicidade: "MENSAL", intervaloVisitas: 3 });
+    const meses = async (pmocId: string) => (await prisma.pmocCronograma.findMany({ where: { pmocId } })).map((i: any) => i.intervaloMeses);
+    expect(await meses(ids[0])).toEqual([3]);
+    await chamar("completar", { corpo: { contratoId: k, artId: "art1", responsavelTecnicoId: "tRT" } });
+    for (const id of ids) expect((await chamar("publicar", { corpo: { pmocId: id } })).status).toBe(200);
+    const { renovarPmoc } = await import("@/lib/pmoc-renovacao-server");
+    const novo = (await renovarPmoc(ids[0], { empresaId: "e1", usuarioId: "uA" }, { nome: "Plano renovado", dataInicio: "2028-01-01", dataExpiracao: "2028-12-31" }))!;
+    expect(await meses(novo.id)).toEqual([3]);
+    const plano = (await locais(k)).find((l) => l.plano?.id === novo.id)?.plano;
+    expect([plano?.falta, plano?.artDoContrato?.numero, plano?.artDoContrato?.alcanca]).toEqual([["número da ART"], "ART-0000-FICT", false]);
+    expect((await chamar("publicar", { corpo: { pmocId: novo.id } })).status).toBe(422);
+    expect((await chamar("completar", { corpo: { contratoId: k, artId: "art1" } })).status).toBe(200);
+    expect((await chamar("publicar", { corpo: { pmocId: novo.id } })).status).toBe(200);
+  });
+
   it("sem permissão ou de outra empresa, nada publica nem pede assinatura", async () => {
     const { k, ids } = await comRascunhos({ responsavelTecnicoId: "tRT", artId: "art1", artNumero: "ART-0000-FICT" });
     expect((await chamar("assinatura", { corpo: { contratoId: k } })).status).toBe(409); // nenhum publicado ainda

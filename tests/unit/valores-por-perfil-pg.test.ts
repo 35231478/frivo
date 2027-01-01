@@ -153,6 +153,26 @@ describe.skipIf(!URL_PG)("valores conforme quem vê (PostgreSQL real)", () => {
     await prisma.pedidoCompraInterno.delete({ where: { id: "pc2" } });
   });
 
+  it("Atendimento: o pedido de serviço do parceiro continua de serviço ao salvar, e o preço combinado não chega nem se perde", async () => {
+    await prisma.pedidoCompraInterno.create({ data: {
+      id: "pc4", empresaId: "e1", numero: "PC-4", tipoCompra: "SERVICO", solicitanteId: "uO", ordemServicoId: "o1", prazoNecessario: new Date("2027-01-20"),
+      itens: { create: { id: "s4", descricao: "Solda da linha", quantidade: 1, unidade: "un", valorEstimado: 5551.17 } },
+    } });
+    entrar(PRESET_ATENDIMENTO);
+    const r = await ler("pedidos-compra/[id]", { id: "pc4" });
+    expect(r.texto).not.toMatch(/5\.?551[.,]17/);
+    expect(r.json).toMatchObject({ veValores: false, podeEditar: true, compra: { tipoCompra: "SERVICO" }, itens: [{ descricao: "Solda da linha", valorEstimado: null }] });
+    const { PUT } = await import("@/app/api/pedidos-compra/[id]/route");
+    const corpo = { prazoNecessario: "2027-01-25", itens: [{ id: "s4", descricao: "Solda da linha", quantidade: 1, unidade: "un", valorEstimado: null }] };
+    const res = await PUT(new NextRequest("http://localhost/api/x", { method: "PUT", body: JSON.stringify(corpo) }), { params: Promise.resolve({ id: "pc4" }) });
+    const texto = await res.text();
+    expect(res.status, texto).toBe(200);
+    expect(texto).not.toMatch(/5\.?551[.,]17/);
+    const p = await prisma.pedidoCompraInterno.findUniqueOrThrow({ where: { id: "pc4" }, include: { itens: true } });
+    expect([p.tipoCompra, p.itens.map((i: any) => Number(i.valorEstimado))]).toEqual(["SERVICO", [5551.17]]);
+    await prisma.pedidoCompraInterno.delete({ where: { id: "pc4" } });
+  });
+
   it("Atendimento: salvar o item comprado em outra unidade (rolo) mantém o preço combinado, sem mostrá-lo", async () => {
     await prisma.produto.create({ data: { id: "p3", empresaId: "e1", nome: "Tubo de cobre", unidade: "m" } });
     await prisma.pedidoCompraInterno.create({ data: {
