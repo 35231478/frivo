@@ -455,8 +455,9 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         <BarraPeriodo periodo={periodo} navegar={(m) => setParams(m)} permitirTodos comCriadas className="[&>[data-periodo-rotulo-tela]]:sr-only"
           dica="Atalhos: ← → mudam o período, T volta para hoje." />
       )}
+      {/* No celular, Todo o período já está no menu do período: o atalho ocupava uma linha só dele */}
       {!semAgenda && periodo.tipo !== "todos" && (
-        <button type="button" onClick={() => setParams(urlDoAtalho("todos"))} className="alvo-44 text-sm font-medium text-acento hover:underline whitespace-nowrap" data-ver-todo-periodo>Todo o período</button>
+        <button type="button" onClick={() => setParams(urlDoAtalho("todos"))} className="max-md:hidden alvo-44 text-sm font-medium text-acento hover:underline whitespace-nowrap" data-ver-todo-periodo>Todo o período</button>
       )}
       <ContadoresLista contadores={contadores} />
     </div>
