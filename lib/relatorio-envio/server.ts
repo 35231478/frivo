@@ -21,6 +21,9 @@ import { prisma } from "@/lib/prisma";
 import { MSG_AGUARDA_RT } from "@/lib/relatorio-os/revisao-rt";
 import { aguardaRt } from "@/lib/relatorio-os/revisao-rt-server";
 import { baseUrl, emailConfigAtiva, enviarEmail, getContatosComunicacao } from "@/lib/email";
+import { atividadeDoRelatorioCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
+import { textoLinkVencido } from "@/lib/publico/textos-do-link";
+import { atividadeVencidaNoLink } from "@/lib/publico/validade-server";
 import { linkRelatorioAtividade, novoTokenRelatorio, tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { contarEquipamentosAtendidos } from "@/lib/os/equipamentos-atendidos";
 import { ehAberturaDaPagina } from "@/lib/orcamentos/ciclo";
@@ -195,18 +198,21 @@ export async function cancelarLinks(
 /* ───────── o link aberto pelo cliente ───────── */
 
 const SELECT_PREVIA = {
-  id: true, titulo: true, tokenRelatorio: true, concluidaEm: true, dataAgendada: true, criadoEm: true,
+  id: true, empresaId: true, status: true, titulo: true, tokenRelatorio: true, concluidaEm: true, dataAgendada: true, criadoEm: true,
   tipoOs: { select: { nome: true } },
-  ordemServico: { select: { unidade: { select: { nome: true } }, empresa: { select: { nome: true, nomeFantasia: true, logo: true } } } },
+  ordemServico: { select: { status: true, clienteId: true, unidade: { select: { nome: true } }, empresa: { select: { nome: true, nomeFantasia: true, logo: true } } } },
 } satisfies Prisma.AtividadeOsSelect;
 type AtividadePrevia = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_PREVIA }>;
 
 export interface PreviaRelatorio { titulo: string; descricao: string; empresa: string; temLogo: boolean }
 
-function previa(a: AtividadePrevia): PreviaRelatorio {
-  const empresa = nomeEmpresa(a.ordemServico.empresa);
+/** Cancelado ou vencido, a prévia diz o mesmo que a página: a empresa, e nada do serviço */
+async function previa(a: AtividadePrevia): Promise<PreviaRelatorio> {
+  const empresa = nomeEmpresa(a.ordemServico.empresa), temLogo = !!a.ordemServico.empresa.logo;
+  if (atividadeDoRelatorioCancelada(a.ordemServico.status, a.status)) return { titulo: TITULO_CANCELADO, empresa, temLogo, descricao: "" };
+  if (await atividadeVencidaNoLink(a)) return { titulo: textoLinkVencido().titulo, empresa, temLogo, descricao: "" };
   return {
-    titulo: tituloPrevia(empresa), empresa, temLogo: !!a.ordemServico.empresa.logo,
+    titulo: tituloPrevia(empresa), empresa, temLogo,
     descricao: descricaoPrevia({ tipoOs: limpo(a.tipoOs?.nome) || limpo(a.titulo), localizacao: a.ordemServico.unidade?.nome ?? null, data: dataDoRelatorio(a) }),
   };
 }
@@ -218,7 +224,7 @@ export async function linkPorCodigo(codigo: unknown) {
     where: { codigo }, select: { id: true, empresaId: true, canceladoEm: true, atividade: { select: SELECT_PREVIA } },
   });
   if (!l || l.canceladoEm) return null;
-  return { id: l.id, empresaId: l.empresaId, destino: linkRelatorioAtividade({ id: l.atividade.id, tokenRelatorio: l.atividade.tokenRelatorio }), previa: previa(l.atividade), logo: l.atividade.ordemServico.empresa.logo };
+  return { id: l.id, empresaId: l.empresaId, destino: linkRelatorioAtividade({ id: l.atividade.id, tokenRelatorio: l.atividade.tokenRelatorio }), previa: await previa(l.atividade), logo: l.atividade.ordemServico.empresa.logo };
 }
 
 /** A prévia do link comprido (/relatorio/atividade/<id>?t=<token>): sem o token certo, null */
@@ -226,7 +232,7 @@ export async function previaPorToken(atividadeId: string, token: unknown) {
   if (!tokenRelatorioNoFormato(token)) return null;
   const a = await prisma.atividadeOs.findUnique({ where: { tokenRelatorio: token }, select: SELECT_PREVIA });
   if (!a || a.id !== atividadeId) return null;
-  return { previa: previa(a), logo: a.ordemServico.empresa.logo };
+  return { previa: await previa(a), logo: a.ordemServico.empresa.logo };
 }
 
 /**

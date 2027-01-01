@@ -12,7 +12,7 @@ import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-ob
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { aditivoVencidoNoLink } from "@/lib/publico/validade-server";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +21,13 @@ const sinal = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${reais(Math.ab
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
-  const a = tokenAditivoValido(token) ? await prisma.projetoAditivo.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true, empresaId: true } } } }) : null;
+  const a = tokenAditivoValido(token) ? await prisma.projetoAditivo.findUnique({ where: { tokenPublico: token }, select: { numero: true, situacao: true, projeto: { select: { numero: true, empresaId: true, ativo: true } } } }) : null;
+  const caminho = `/obra/aditivo/${encodeURIComponent(token)}`;
+  // A página que não abre também não diz de qual obra é
+  if (!a?.projeto.ativo || a.situacao === "CANCELADO") return metadataDaEmpresa(null, { titulo: "Aditivo" });
+  if (await aditivoVencidoNoLink(token)) return metadataLinkVencido(a.projeto.empresaId, caminho);
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
-  return metadataDaEmpresa(a?.projeto.empresaId, { titulo: a ? `Aditivo ${a.numero} da obra ${a.projeto.numero}` : "Aditivo", caminho: `/obra/aditivo/${encodeURIComponent(token)}` });
+  return metadataDaEmpresa(a.projeto.empresaId, { titulo: `Aditivo ${a.numero} da obra ${a.projeto.numero}`, caminho });
 }
 
 /**

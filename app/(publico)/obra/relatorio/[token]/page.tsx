@@ -13,7 +13,7 @@ import { DiarioCliente } from "@/components/projetos/diario-cliente";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { relatorioObraVencidoNoLink } from "@/lib/publico/validade-server";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +22,10 @@ type Props = { params: Promise<{ token: string }>; searchParams: Promise<Record<
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { token } = await params;
   const p = TOKEN_RELATORIO_OBRA.test(token) ? await prisma.projeto.findFirst({ where: { relatorioToken: token, ativo: true }, select: { numero: true, empresaId: true } }) : null;
+  const caminho = `/obra/relatorio/${encodeURIComponent(token)}`;
+  if (p && await relatorioObraVencidoNoLink(token)) return metadataLinkVencido(p.empresaId, caminho);
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
-  return metadataDaEmpresa(p?.empresaId, { titulo: p ? `Relatório da obra ${p.numero}` : "Relatório da obra", caminho: `/obra/relatorio/${encodeURIComponent(token)}` });
+  return metadataDaEmpresa(p?.empresaId, { titulo: p ? `Relatório da obra ${p.numero}` : "Relatório da obra", caminho });
 }
 
 /**

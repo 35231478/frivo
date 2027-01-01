@@ -21,7 +21,7 @@ import { aceiteVencidoNoLink } from "@/lib/publico/validade-server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { RelatorioEmRevisao } from "@/components/public/relatorio-em-revisao";
-import { metadataDaOs } from "@/lib/publico/previa-server";
+import { metadataCancelado, metadataDaOs, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,10 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
   const aceite = await aceitePorToken(token);
-  return metadataDaOs(aceite?.ordemServico.id, { caminho: `/relatorio/aceite/${encodeURIComponent(token)}` });
+  const caminho = `/relatorio/aceite/${encodeURIComponent(token)}`;
+  if (aceite && osCancelada(aceite.ordemServico.status)) return metadataCancelado(aceite.empresaId, caminho);
+  if (aceite && await aceiteVencidoNoLink(token)) return metadataLinkVencido(aceite.empresaId, caminho);
+  return metadataDaOs(aceite?.ordemServico.id, { caminho });
 }
 
 /**
