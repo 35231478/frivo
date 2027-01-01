@@ -14,13 +14,42 @@ import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { comprasDaOsForaDoEstoque } from "@/lib/compras/custo-na-obra-server";
 import {
-  GARANTIA_SERVICO_DIAS_PADRAO, fimGarantiaPeca, fimGarantiaServico, motivoNaoMarcarGarantia, rotuloDaOsDe, situacaoDoFim,
+  GARANTIA_SEM_RENOVAR_DESDE, GARANTIA_SERVICO_DIAS_PADRAO, fimGarantiaPeca, fimGarantiaServico, motivoNaoMarcarGarantia, rotuloDaOsDe, situacaoDoFim,
   type PecaEmGarantia, type ServicoAnterior,
 } from "./regras";
 
 export async function garantiaServicoDias(empresaId: string): Promise<number> {
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { garantiaServicoDias: true } });
   return cfg?.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO;
+}
+
+/**
+ * O serviço que abre prazo de garantia: toda OS concluída antes da regra (o prazo já informado continua) e, desde então,
+ * a que não é retorno em garantia nem a preventiva do contrato ou do cronograma do PMOC.
+ */
+const ABRE_PRAZO: Prisma.OrdemServicoWhereInput = {
+  OR: [
+    { dataConclusao: { lt: GARANTIA_SEM_RENOVAR_DESDE } },
+    {
+      emGarantia: false, origem: { not: "RECORRENTE" }, pmocExecucoes: { none: {} },
+      OR: [{ periodoRecorrencia: null }, { periodoRecorrencia: { not: { startsWith: "PMOC:" } } }],
+    },
+  ],
+};
+
+/**
+ * A OS concluída que responde pela garantia: a última que abriu prazo. Sem nenhuma, o último retorno aponta a OS original
+ * dele (`original`), e a última preventiva responde por ela mesma.
+ */
+async function osDaGarantia(empresaId: string, concluidas: Prisma.OrdemServicoWhereInput): Promise<{ id: string; original?: boolean } | null> {
+  const ultima = (where: Prisma.OrdemServicoWhereInput) => prisma.ordemServico.findFirst({
+    where, orderBy: [{ dataConclusao: "desc" }, { id: "desc" }], select: { id: true, emGarantia: true, garantiaDeOsId: true },
+  });
+  const servico = await ultima({ AND: [concluidas, ABRE_PRAZO] });
+  if (servico) return { id: servico.id };
+  const os = await ultima(concluidas);
+  const original = os?.emGarantia && os.garantiaDeOsId ? await ultima({ empresaId, id: os.garantiaDeOsId, status: "CONCLUIDA" }) : null;
+  return original ? { id: original.id, original: true } : os && { id: os.id };
 }
 
 /** `clienteId`: o serviço feito para outro cliente (o equipamento mudou de dono) não dá garantia a este */
@@ -30,6 +59,7 @@ export interface AlvoDaGarantia { equipamentoIds: string[]; unidadeId?: string |
  * O último serviço CONCLUÍDO antes de `referencia` no mesmo equipamento (o da OS ou o atendido numa atividade
  * concluída). Sem equipamento: o último no mesmo local. A situação da garantia é a da data de referência (a abertura
  * da OS nova): a OS aberta dentro do prazo continua "em garantia" depois que o prazo passa.
+ * A preventiva e o retorno em garantia não renovam o prazo (osDaGarantia).
  */
 export async function servicoAnterior(
   empresaId: string, alvo: AlvoDaGarantia, opts: { referencia?: Date; excetoOsId?: string; dias?: number; osId?: string | null } = {},
@@ -51,6 +81,12 @@ export async function servicoAnterior(
     ...(opts.excetoOsId && { id: { not: opts.excetoOsId } }),
     ...(clienteId && { clienteId }),
   };
+  const daGarantia = opts.osId ? null : await osDaGarantia(empresaId, {
+    ...base, ...(ids.length ? { OR: [{ equipamentoId: { in: ids } }, { id: { in: pelaAtividade.map((a) => a.ordemServicoId) } }] } : { unidadeId: alvo.unidadeId! }),
+  });
+  if (!opts.osId && !daGarantia) return null;
+  if (daGarantia?.original) return servicoAnterior(empresaId, alvo, { ...opts, osId: daGarantia.id });
+  if (daGarantia) base.id = daGarantia.id;
   // `osId`: a OS original já gravada na OS de garantia (não procura outra)
   const where: Prisma.OrdemServicoWhereInput = opts.osId ? { empresaId, id: opts.osId } : ids.length
     ? { ...base, OR: [{ equipamentoId: { in: ids } }, { id: { in: pelaAtividade.map((a) => a.ordemServicoId) } }] }

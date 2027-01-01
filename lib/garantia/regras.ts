@@ -16,6 +16,13 @@ export const GARANTIA_SERVICO_DIAS_PADRAO = 90;
 export const GARANTIA_SERVICO_DIAS_MAX = 3650;
 export const GARANTIA_PECA_MESES_MAX = 120;
 
+/**
+ * A PREVENTIVA e o RETORNO NÃO RENOVAM a garantia (coordenação, 01/01/2027): o prazo conta do serviço que foi feito. A
+ * preventiva do contrato ou do PMOC não abre prazo novo, e a OS de garantia mantém o da OS original. Vale para a OS
+ * concluída a partir deste dia (início em Brasília); nas concluídas antes, o prazo já informado ao cliente continua.
+ */
+export const GARANTIA_SEM_RENOVAR_DESDE = new Date("2027-01-11T00:00:00-03:00");
+
 export type SituacaoGarantiaServico = "vigente" | "vencida";
 
 /** O último dia (civil) da garantia do serviço: o dia da conclusão em Brasília + N dias. */
