@@ -235,6 +235,13 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
       }
     }
 
+    // A classificação escolhida ao receber fica no pedido que não tinha: o resto dele chega já com ela
+    const classificacao = {
+      ...(!pedido.categoriaId && corpo.categoriaId && { categoriaId: corpo.categoriaId }),
+      ...(!pedido.centroCustoId && corpo.centroCustoId && { centroCustoId: corpo.centroCustoId }),
+    };
+    if (geraContas && Object.keys(classificacao).length) await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: classificacao });
+
     // 3) Situação do pedido e histórico
     const status = await recalcularStatus(tx, pedido.id);
     const itensTexto = pedidos.map((i) => `${doPedido.get(i.pedidoItemId)!.descricao}: ${qtd(i.quantidade)} ${doPedido.get(i.pedidoItemId)!.unidade}`
