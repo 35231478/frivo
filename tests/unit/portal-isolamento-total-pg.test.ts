@@ -193,8 +193,9 @@ const API: Record<string, Record<string, CasoApi>> = {
   "obras/[id]/relatorio": { GET: { ok: 200, tentar: (l) => [{ params: { id: `obra-${l}` } }] } },
   "reclamacoes": { POST: {
     ok: 201,
-    tentar: (l, _p, meu) => [{ unidadeId: `un-${l}` }, { equipamentoId: `eq-${l}` }, { unidadeId: `un-${meu}`, equipamentoId: `eq-${l}` }, { unidadeId: `un-${l}`, equipamentoId: `eq-${meu}` }].map((x) => ({ corpo: { descricao: "Reclamação de fora", ...x } })),
-    proprio: (l) => ({ corpo: { descricao: `Reclamação ${++vez}`, unidadeId: `un-${l}`, equipamentoId: `eq-${l}` } }),
+    tentar: (l, _p, meu) => [{ unidadeId: `un-${l}` }, { equipamentoId: `eq-${l}` }, { unidadeId: `un-${meu}`, equipamentoId: `eq-${l}` }, { unidadeId: `un-${l}`, equipamentoId: `eq-${meu}` },
+      { ordemServicoId: `feita-${l}` }, { unidadeId: `un-${meu}`, ordemServicoId: `feita-${l}` }, { equipamentoId: `eq-${meu}`, ordemServicoId: `feita-${l}` }].map((x) => ({ corpo: { descricao: "Reclamação de fora", ...x } })),
+    proprio: (l) => ({ corpo: { descricao: `Reclamação ${++vez}`, unidadeId: `un-${l}`, equipamentoId: `eq-${l}`, ordemServicoId: `feita-${l}` } }),
   } },
   "boletos/[id]/pdf": { GET: { ok: 200, doCliente: true, tentar: (l) => [{ params: { id: `cr-${donoDe(l)}` } }] } },
   "notas-fiscais/[id]/arquivo": { GET: { ok: 200, doCliente: true, tentar: (l) => ["pdf", "xml"].map((t) => ({ params: { id: `nf-${donoDe(l)}` }, busca: `tipo=${t}` })), proprio: (l) => ({ params: { id: `nf-${donoDe(l)}` }, busca: "tipo=pdf" }) } },
@@ -530,7 +531,7 @@ describe.skipIf(!URL_PG)("portal: isolamento por cliente, por local e por empres
     for (const p of PESSOAS) {
       await entrar(p);
       const abre = !(so === "doCliente" && p.papel === "LOCAL") && !(so === "administrador" && p.papel !== "ADMINISTRADOR");
-      const buscas = [{}, ...alheios(p).flatMap((l) => [{ local: `un-${l}` }, { equipamento: `eq-${l}` }, { local: `un-${l}`, equipamento: `eq-${l}`, status: "todos" }])];
+      const buscas = [{}, ...alheios(p).flatMap((l) => [{ local: `un-${l}` }, { equipamento: `eq-${l}` }, { local: `un-${l}`, equipamento: `eq-${l}`, status: "todos" }, { chamado: `feita-${l}` }])];
       for (const busca of buscas as Record<string, string>[]) {
         const html = await tela(rota, {}, busca).catch((e: Error) => { if (/NEXT_(NOT_FOUND|REDIRECT)/.test(e.message)) return e.message; throw e; });
         const onde = `${rota} ${JSON.stringify(busca)}, ${p.nome}`;

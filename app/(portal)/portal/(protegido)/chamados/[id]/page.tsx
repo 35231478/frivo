@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { tecnicosDaOs } from "@/lib/atividade-equipe";
 import Link from "next/link";
+import { MessageSquareWarning } from "lucide-react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { enderecoFotoDoChamado, ondeFotosDoChamado } from "@/lib/portal/fotos-chamado";
@@ -32,6 +33,7 @@ import { dentroDoPrazoDoComentario } from "@/lib/portal/voltas";
 import { bloqueioDoChamado } from "@/lib/portal/voltas-server";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
 
 export const metadata: Metadata = { title: "Portal · Chamado" };
 export const dynamic = "force-dynamic";
@@ -141,6 +143,9 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
   // O cliente cancela o chamado que abriu, enquanto ninguém saiu para atender (a rota confere de novo)
   const podeCancelar = !!user.permissoes?.abrirChamados && !(await bloqueioDoChamado({ ...user, escopo: escopoDasOs(user) }, os.id)).bloqueio;
 
+  // O problema voltou depois do serviço: a reclamação sai daqui já com a OS, o local e o equipamento
+  const podeReclamar = os.status === "CONCLUIDA" && !!user.permissoes?.abrirChamados && (await reclamacaoNoPortal(user.empresaId));
+
   return (
     <div className="space-y-6">
       {!STATUS_ENCERRADOS.has(os.status) && <AtualizarSozinha />}
@@ -159,6 +164,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
           <span className="flex flex-wrap items-center gap-3">
             <PontoEstado tom={estadoTopo.tom} rotulo={estadoTopo.rotulo} className="text-sm" data-status-chamado={os.status} />
             {podeCancelar && <CancelarChamado osId={os.id} />}
+            {podeReclamar && <Link href={`/portal/reclamacao?chamado=${os.id}`} className="btn-secondary max-md:min-h-[44px]" data-reclamar-do-chamado><MessageSquareWarning className="w-4 h-4" aria-hidden /> Registrar reclamação</Link>}
           </span>
         }
       />
