@@ -27,8 +27,8 @@ function mascararCpf(v: string): string {
  * o terceiro caminho: pedir uma mudança com um comentário, sem recusar (PedidoAjustePublico).
  * `noAparelho` (24/12): dentro da janela "Assinar agora" do orçamento, já aberto e sem o cartão em volta.
  */
-export function AprovacaoPublica({ token, versao, onRecusar, onPedirAjuste, noAparelho }: {
-  token: string; /** O que o cliente leu (lib/publico/ja-respondido) */ versao?: string; onRecusar?: () => void; onPedirAjuste?: () => void; noAparelho?: { nome: string; aoAprovar: () => void };
+export function AprovacaoPublica({ token, versao, nomeSugerido, onRecusar, onPedirAjuste, noAparelho }: {
+  token: string; /** O que o cliente leu (lib/publico/ja-respondido) */ versao?: string; /** O contato logado no portal deste cliente: o nome já vem, e pode ser trocado */ nomeSugerido?: string | null; onRecusar?: () => void; onPedirAjuste?: () => void; noAparelho?: { nome: string; aoAprovar: () => void };
 }) {
   const { atualizando, atualizar, mostrarResultado } = useAtualizarPagina();
   // Na internet lenta o documento aparece uns 5 s antes de a página responder: até lá os botões ficam desligados, com o
@@ -38,7 +38,7 @@ export function AprovacaoPublica({ token, versao, onRecusar, onPedirAjuste, noAp
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
   const [aberto, setAberto] = useState(!!noAparelho);
-  const [nome, setNome] = useState(noAparelho?.nome ?? "");
+  const [nome, setNome] = useState(noAparelho?.nome ?? nomeSugerido ?? "");
   const [cpf, setCpf] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);

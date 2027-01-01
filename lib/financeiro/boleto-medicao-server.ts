@@ -8,6 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { BoletoEmEspera, emitirBoletoDaConta, ErroBoleto, motivoSemBoleto, type OpcoesBoleto } from "@/lib/financeiro/boleto-server";
 import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { emailDesligado, medicaoComNf } from "@/lib/faturamento/rotina-contratos";
+import { MSG_SEM_NOTA } from "@/lib/faturamento/boleto-sem-nota";
+import { comCobrancaSemNota, faturaDaOsSemNota } from "@/lib/faturamento/boleto-sem-nota-server";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
 
 export interface BoletosDaFatura {
   /** Números das cobranças que ganharam boleto agora */
@@ -20,14 +23,37 @@ export interface BoletosDaFatura {
   emEspera?: string[];
 }
 
-export async function emitirBoletosDaMedicao(
-  empresaId: string, medicaoId: string, o: Pick<OpcoesBoleto, "usuarioId" | "podeMudarEncargos">,
-): Promise<BoletosDaFatura> {
+type Opcoes = Pick<OpcoesBoleto, "usuarioId" | "podeMudarEncargos"> & {
+  /** A pessoa viu o aviso de que a nota não saiu e seguiu, com a soma dos boletos que a tela mostrou */
+  semNota?: { valor: number };
+};
+/** A fatura da OS sem nota só emite com a confirmação da pessoa (a tela pergunta) */
+export class FaltaConfirmarSemNota extends ErroBoleto {
+  constructor() { super(`${MSG_SEM_NOTA} Confirme o boleto sem ela pela tela da fatura.`, 409); }
+}
+
+export async function emitirBoletosDaMedicao(empresaId: string, medicaoId: string, o: Opcoes): Promise<BoletosDaFatura> {
   const m = await prisma.medicao.findFirst({ where: { id: medicaoId, empresaId }, select: { id: true, status: true } });
   if (!m) throw new ErroBoleto("Fatura não encontrada. Atualize a página.", 404);
-  // A cobrança só libera com a nota (a mesma regra da rotina dos contratos)
-  if (!medicaoComNf(m.status)) throw new ErroBoleto("Emita ou registre a nota fiscal antes do boleto: a cobrança só libera com a nota.");
+  if (medicaoComNf(m.status)) return emitirCobrancas(empresaId, m, o);
+  // A cobrança só libera com a nota (a mesma regra da rotina dos contratos), menos na fatura da OS, com a confirmação da pessoa
+  if (!(await faturaDaOsSemNota(empresaId, { medicaoId: m.id }))) throw new ErroBoleto("Emita ou registre a nota fiscal antes do boleto: a cobrança só libera com a nota.");
+  if (!o.semNota) throw new FaltaConfirmarSemNota();
+  if (Math.round(o.semNota.valor * 100) !== Math.round((await aEmitirSemNota(empresaId, m.id)).valor * 100)) throw new ErroBoleto("O valor da fatura mudou. Atualize a página.", 409);
+  return comCobrancaSemNota({ empresaId, medicaoId: m.id, usuarioId: o.usuarioId ?? null }, () => emitirCobrancas(empresaId, m, o));
+}
 
+/** O que sairia em boleto agora, sem a nota: quantas cobranças e a soma delas, já sem o retido */
+export async function aEmitirSemNota(empresaId: string, medicaoId: string): Promise<{ boletos: number; valor: number }> {
+  const contas = await prisma.contaReceber.findMany({
+    where: { ...cobrancasDaMedicao(medicaoId), empresaId, excluidaEm: null, status: { in: ["PREVISTO", "A_RECEBER", "ATRASADO"] } },
+    select: { status: true, boletoId: true, boletoStatus: true, valor: true, valorRecebido: true },
+  });
+  const sem = contas.filter((c) => !motivoSemBoleto({ ...c, status: "A_RECEBER" }));
+  return { boletos: sem.length, valor: sem.reduce((s, c) => s + Math.round(saldoDaConta(c) * 100), 0) / 100 };
+}
+
+async function emitirCobrancas(empresaId: string, m: { id: string; status: string }, o: Opcoes): Promise<BoletosDaFatura> {
   const cobrancas = await prisma.contaReceber.findMany({
     where: { ...cobrancasDaMedicao(m.id), empresaId, excluidaEm: null, status: { in: ["A_RECEBER", "ATRASADO"] } },
     select: { id: true, numero: true, status: true, boletoId: true, boletoStatus: true },

@@ -8,6 +8,7 @@
  *
  * Só para quem vê orçamentos (./acesso). "Ver só os próprios" e o técnico: só os orçamentos de que a pessoa é vendedora.
  */
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, hojeDiaCivil, inicioDiaBR } from "@/lib/fuso";
@@ -59,10 +60,10 @@ async function lerOrcamentos(ctx: ContextoRelatorio, lista: ListaOrcamento, em: 
         lista === "orc-produtos" ? { totalProdutos: { gt: 0 } } : lista === "orc-servicos" ? { totalServicos: { gt: 0 } } : lista === "orc-despesas" ? { totalDespesas: { gt: 0 } } : {},
       ],
     },
-    orderBy: { id: "asc" }, select: { id: true, dataVenda: true, assinadoEm: true, recusadoEm: true, criadoEm: true, totalGeral: true, totalProdutos: true, totalServicos: true, totalDespesas: true }, ...j,
+    orderBy: { id: "asc" }, select: { id: true, dataVenda: true, assinadoEm: true, recusadoEm: true, criadoEm: true, tipo: true, totalGeral: true, valorMensal: true, totalProdutos: true, totalServicos: true, totalDespesas: true }, ...j,
   }));
   return lidos.map((o) => ({
-    id: o.id, em: (recusados ? o.recusadoEm : vendidoEm(o)) ?? o.criadoEm, total: cent(o.totalGeral), produtos: cent(o.totalProdutos), servicos: cent(o.totalServicos), despesas: cent(o.totalDespesas),
+    id: o.id, em: (recusados ? o.recusadoEm : vendidoEm(o)) ?? o.criadoEm, total: Math.round(valorDaNegociacao(o) * 100), produtos: cent(o.totalProdutos), servicos: cent(o.totalServicos), despesas: cent(o.totalDespesas),
   })).sort((a, b) => b.em.getTime() - a.em.getTime() || a.id.localeCompare(b.id));
 }
 

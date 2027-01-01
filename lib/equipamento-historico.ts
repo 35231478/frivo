@@ -3,6 +3,7 @@ import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { locaisNaData } from "@/lib/equipamento/local-na-data-server";
 import { comEscopo } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
+import { donoDoMaterial, materialDoEquipamento } from "@/lib/equipamento/material-do-equipamento";
 import { linkRelatorioAtividade } from "@/lib/relatorio-atividade-link";
 
 /**
@@ -26,6 +27,8 @@ export interface FormularioResumo {
 
 export interface ChecklistResumo { ok: number; atencao: number; naoSeAplica: number; total: number; itensAtencao: string[] }
 export interface MedicaoHistorico { texto: string; valor: number; unidade: string | null }
+/** Peça, fluido ou material usado NESTE equipamento na visita */
+export interface MaterialHistorico { descricao: string; quantidade: number; unidade: string }
 export interface AdicionalHistorico { descricao: string; statusCobranca: string; fotos: string[] }
 
 export interface EventoHistorico {
@@ -52,6 +55,8 @@ export interface EventoHistorico {
   audios: { texto: string; url: string }[];
   /** Serviços adicionais feitos NESTE equipamento nesta atividade */
   adicionais: AdicionalHistorico[];
+  /** Peças, fluido refrigerante e materiais usados neste equipamento na visita (os tirados não entram) */
+  materiais?: MaterialHistorico[];
   resumo: string | null;
   os: { id: string; numero: string; status: string };
   /** "Cliente · Local" em que a OS foi feita, quando não é o de hoje (o equipamento mudou de lugar) */
@@ -67,7 +72,7 @@ const SELECT_ONDE = { clienteId: true, cliente: { select: { nome: true, nomeFant
 /** `escopoOs`: COM-1 — com "Ver só os próprios" em OS, a linha do tempo só traz as OS do escopo de quem vê. */
 export async function carregarHistoricoEquipamento(empresaId: string, equipamentoId: string, escopoOs: Prisma.OrdemServicoWhereInput = {}): Promise<EventoHistorico[]> {
   const comOs = Object.keys(escopoOs).length ? { ordemServico: escopoOs } : {};
-  const [atividades, osSemAtividade, respostas, checklist, fotos, audios, adicionais] = await Promise.all([
+  const [atividades, osSemAtividade, respostas, checklist, fotos, audios, adicionais, materiais] = await Promise.all([
     prisma.atividadeOs.findMany({
       where: {
         empresaId,
@@ -106,6 +111,11 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
       where: { empresaId, equipamentoId },
       orderBy: { criadoEm: "asc" },
       select: { atividadeId: true, descricao: true, statusCobranca: true, fotos: { orderBy: { criadoEm: "asc" }, select: { id: true } } },
+    }),
+    prisma.atividadeMaterial.findMany({
+      where: { empresaId, removidoEm: null, ...materialDoEquipamento([equipamentoId]) },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+      select: { atividadeId: true, equipamentoId: true, descricao: true, quantidade: true, unidade: true, atividade: { select: { equipamentos: { select: { equipamentoId: true }, take: 2 } } } },
     }),
   ]);
 
@@ -149,6 +159,17 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
     descricao: s.descricao, statusCobranca: s.statusCobranca, fotos: s.fotos.map((f) => `/api/servicos-adicionais/fotos/${f.id}`),
   }]);
 
+  const materiaisPorAtividade = new Map<string, MaterialHistorico[]>();
+  for (const m of materiais) {
+    if (donoDoMaterial(m) !== equipamentoId) continue;
+    const lista = materiaisPorAtividade.get(m.atividadeId) ?? [];
+    // O mesmo item lançado duas vezes na visita soma numa linha só
+    const igual = lista.find((x) => x.descricao === m.descricao && x.unidade === m.unidade);
+    if (igual) igual.quantidade = Math.round((igual.quantidade + m.quantidade.toNumber()) * 1000) / 1000;
+    else lista.push({ descricao: m.descricao, quantidade: m.quantidade.toNumber(), unidade: m.unidade });
+    materiaisPorAtividade.set(m.atividadeId, lista);
+  }
+
   // Formulários por atividade: nome, nº de campos respondidos e fotos
   const formsPorAtividade = new Map<string, Map<string, FormularioResumo>>();
   for (const r of respostas) {
@@ -189,6 +210,7 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
       medicoes: medicoesPorAtividade.get(a.id) ?? [],
       audios: audiosPorAtividade.get(a.id) ?? [],
       adicionais: adicionaisPorAtividade.get(a.id) ?? [],
+      materiais: materiaisPorAtividade.get(a.id) ?? [],
       resumo: a.resumo ?? null,
       os: { id: a.ordemServico.id, numero: a.ordemServico.numero, status: a.ordemServico.status },
       onde: ondeFoi(a.ordemServico, data),

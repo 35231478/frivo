@@ -4,10 +4,11 @@
  *  - perto primeiro; na mesma faixa de deslocamento, quem já atende o cliente;
  *  - corretiva não usa a equipe do contrato; o tipo que usa, sim, com os dois da equipe livres;
  *  - o prazo do contrato vem antes da distância, e o que ninguém cumpre é dito;
+ *  - D-75: urgente com a empresa fechada, quem está de plantão (a jornada fora do expediente) vem primeiro;
  *  - a rota: permissão, outra empresa, solicitação já tratada e o aceite com a opção devolvida.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/chamado-sugestao-pg
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
@@ -139,6 +140,77 @@ describe.skipIf(!URL_PG)("Sugestão pronta na solicitação (PostgreSQL real)", 
     const tarde = await sugerir(urgente);
     expect(tarde.opcoes[0].noPrazo).toBe(false);
     expect(tarde.opcoes[0].motivo).not.toContain("prazo");
+  });
+
+  describe("D-75: urgente com a empresa fechada", () => {
+    const sabado = em("10:00", "2027-01-09"), urgente = { os: { prioridade: "URGENTE" } };
+    const faixa = (dias: string[], entrada: string, saida: string) => ({ dias, entrada, saida, intervaloInicio: null, intervaloFim: null });
+    const jornada = (id: string, ...jornadaFaixas: object[]) => prisma.tecnico.update({ where: { id }, data: { jornadaFaixas } });
+    afterEach(async () => { await prisma.tecnico.updateMany({ data: { jornadaFaixas: [], jornadaEscala: null, statusColaborador: "ATIVO" } }); await prisma.tecnico.update({ where: { id: "ferias" }, data: { statusColaborador: "FERIAS" } }); });
+
+    it("sem ninguém de plantão, fica como hoje; com plantão, ele vem primeiro, no sábado", async () => {
+      const antes = await sugerir({ ...urgente, agora: sabado });
+      expect(resumo(antes)).toEqual(["Caio 11 08:00", "Davi 11 08:00", "Eli 11 08:00"]);
+      await jornada("eli", faixa(["SEG", "TER", "QUA", "QUI", "SEX"], "08:00", "17:00"), faixa(["SAB"], "08:00", "14:00"));
+      const s = await sugerir({ ...urgente, agora: sabado });
+      // 10:00 mais a folga de 30 minutos; cada pessoa aparece uma vez
+      expect(resumo(s)).toEqual(["Eli 09 10:30", "Caio 11 08:00", "Davi 11 08:00"]);
+      expect(s.opcoes.map((o: any) => o.motivo)).toEqual(["De plantão, atende Corretiva", "Atende Corretiva, cabe na jornada", "Atende Corretiva, cabe na jornada"]);
+      // Não urgente, e com a empresa aberta: como hoje
+      expect(resumo(await sugerir({ os: { prioridade: "ALTA" }, agora: sabado }))[0]).toBe("Caio 11 08:00");
+      expect((await sugerir(urgente)).opcoes[0].motivo).not.toContain("plantão");
+      // A agenda do plantão vale: ocupado até 12:00. Sem caber uma hora antes do fim, não é plantão
+      await visita("eli", "p1", em("09:00", "2027-01-09"), 180);
+      expect(resumo(await sugerir({ ...urgente, agora: sabado }))[0]).toBe("Eli 09 12:15");
+      expect(resumo(await sugerir({ ...urgente, agora: em("13:30", "2027-01-09") }))[0]).toBe("Caio 11 08:00");
+    });
+
+    it("o Urgente que o cliente marca no portal vira Alta e também chama o plantão; aceito, sai da conta de urgentes", async () => {
+      const { PRIORIDADE_DA_URGENCIA } = await import("@/lib/portal/chamado-urgencia"), { contarAlertasPrazos } = await import("@/lib/prazo-server");
+      const [{ GET }, { POST }] = await Promise.all([import("@/app/api/solicitacoes/[id]/aceite/route"), import("@/app/api/solicitacoes/[id]/aceitar/route")]);
+      await jornada("eli", faixa(["SEG", "TER", "QUA", "QUI", "SEX"], "08:00", "17:00"), faixa(["SAB"], "08:00", "14:00"));
+      const abrir = (id: string, x: object) => prisma.ordemServico.create({ data: { id, empresaId: "e1", numero: id, clienteId: "c1", unidadeId: "u1", criadoPorId: "uA", tipoOsId: "corr", origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", descricao: "Aparelho parado", chamadoAbertoEm: sabado, ...x } });
+      await abrir("urg", { prioridade: PRIORIDADE_DA_URGENCIA.URGENTE, urgenciaCliente: "URGENTE" }); await abrir("nor", { prioridade: "NORMAL", urgenciaCliente: "NORMAL" });
+      const conta = async () => { const c = await contarAlertasPrazos("e1"); return [c.chamadosPortal, c.chamadosUrgentes]; };
+      vi.useFakeTimers({ toFake: ["Date"], now: sabado });
+      try {
+        const ler = async (id: string) => (await GET(new NextRequest(`http://localhost/api/solicitacoes/${id}/aceite?sugestao=1`), { params: Promise.resolve({ id }) })).json();
+        expect(await conta()).toEqual([2, 1]);
+        expect((await ler("nor")).sugestao.opcoes[0].motivo).not.toContain("plantão");
+        const d = await ler("urg"), o = d.sugestao.opcoes[0];
+        expect([o.executor.nome, o.dia, o.hora, o.motivo]).toEqual(["Eli", "2027-01-09", "10:30", "De plantão, atende Corretiva"]);
+        const r = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify({ dataHora: `${o.dia}T${o.hora}`, descricao: d.descricaoOriginal, prioridade: d.prioridade, unidadeId: "u1", contratoId: "ct", tipoOsId: "corr", tecnicoIds: o.tecnicoIds, responsavelId: o.tecnicoIds[0] }) }), { params: Promise.resolve({ id: "urg" }) });
+        expect(r.status).toBe(200);
+        expect(await conta()).toEqual([1, 0]);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it("a noite segue na madrugada do dia seguinte, até a empresa abrir; entrar uma hora antes não é plantão", async () => {
+      await jornada("caio", faixa(["SEG", "TER", "QUA", "QUI", "SEX"], "22:00", "06:00"));
+      await jornada("davi", faixa(["SEG", "TER", "QUA", "QUI", "SEX"], "07:00", "17:00"));
+      const s = await sugerir({ ...urgente, agora: em("19:00") });
+      expect(resumo(s)).toEqual(["Caio 05 22:00", "Davi 06 07:00", "Eli 06 08:00"]);
+      expect(s.opcoes.map((o: any) => o.motivo.startsWith("De plantão"))).toEqual([true, false, false]);
+      // 01:00 de sábado: é o plantão de sexta, embora sábado não esteja na jornada
+      expect(resumo(await sugerir({ ...urgente, agora: em("01:00", "2027-01-09") }))[0]).toBe("Caio 09 01:30");
+      // Ocupado a noite toda: a madrugada, a partir da meia-noite
+      await visita("caio", "p1", em("22:00"), 110);
+      expect(resumo(await sugerir({ ...urgente, agora: em("19:00") }))[0]).toBe("Caio 06 00:15");
+    });
+
+    it("feriado, férias, habilidade e escala em texto", async () => {
+      await prisma.feriado.create({ data: { empresaId: "e1", data: new Date("2027-01-05"), nome: "Feriado municipal", ativo: true } });
+      // A jornada do expediente está de folga no feriado
+      expect(resumo(await sugerir(urgente))[0]).toBe("Caio 06 08:00");
+      await jornada("eli", faixa(["TER"], "18:00", "23:00"));
+      expect(resumo(await sugerir(urgente))[0]).toBe("Eli 05 18:00");
+      await prisma.tecnico.update({ where: { id: "eli" }, data: { statusColaborador: "FERIAS" } });
+      expect(resumo(await sugerir(urgente))).toEqual(["Caio 06 08:00", "Davi 06 08:00"]);
+      await prisma.tecnico.update({ where: { id: "eli" }, data: { statusColaborador: "ATIVO", jornadaEscala: "12x36" } });
+      expect((await sugerir(urgente)).opcoes.some((o: any) => o.motivo.includes("plantão"))).toBe(false);
+      await jornada("sem", faixa(["TER"], "18:00", "23:00"));
+      expect((await sugerir(urgente)).opcoes.some((o: any) => o.executor.id === "sem")).toBe(false);
+    });
   });
 
   it("ninguém com a habilidade: lista vazia", async () => {

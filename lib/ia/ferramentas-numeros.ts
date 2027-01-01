@@ -8,6 +8,7 @@
  *  - situacao_orcamentos, a_faturar, notas_fiscais, comissoes_mes e desempenho_equipe: as telas com esses nomes.
  * A permissão é a da tela. O perfil técnico nunca recebe valor (mostraValores).
  */
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { diaBR, ehTecnico, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA, type Unidade } from "@/lib/ia/base";
@@ -275,7 +276,7 @@ async function orcamentosDoVendedor(ctx: ContextoIA, vendedorId: string, p: Retu
   const linhas = await prisma.orcamento.findMany({
     where: comEscopo(whereListaOrcamentos(ctx.empresaId, sp, periodo, agora), filtroOrcamentos(quemDe(ctx))),
     select: {
-      id: true, codigo: true, nome: true, status: true, validadeEm: true, visualizadoEm: true, criadoEm: true, dataOrcamento: true, totalGeral: true,
+      id: true, codigo: true, nome: true, status: true, validadeEm: true, visualizadoEm: true, criadoEm: true, dataOrcamento: true, tipo: true, totalGeral: true, valorMensal: true,
       cliente: { select: { nome: true, nomeFantasia: true } }, vendedor: { select: { nome: true } },
     },
   });
@@ -283,7 +284,7 @@ async function orcamentosDoVendedor(ctx: ContextoIA, vendedorId: string, p: Retu
     ...montarSituacaoOrcamentos({ etapa, orcamentos: linhas.map((o) => ({
       id: o.id, codigo: o.codigo, nome: o.nome, cliente: nomeCli(o.cliente) ?? "Sem cliente", vendedor: o.vendedor?.nome ?? null,
       criadoEm: o.dataOrcamento ? chaveDiaCivil(o.dataOrcamento) : chaveDiaBR(o.criadoEm), validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null,
-      etapa: etapaCiclo(o, agora), valor: Number(o.totalGeral),
+      etapa: etapaCiclo(o, agora), valor: valorDaNegociacao(o),
     })) }),
     periodo: { rotulo: periodo.rotulo },
     hrefDa: (e?: EtapaCiclo) => `/orcamentos?${new URLSearchParams({ ...sp, ...(e && { situacoes: e }) })}`,

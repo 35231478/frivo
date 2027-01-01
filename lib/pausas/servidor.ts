@@ -4,6 +4,8 @@
  * (sem sinal, depois de fechar o app) e nada se repete. As regras puras estão em lib/pausas/regras.
  */
 import { daOs } from "@/lib/escopo/proprios";
+import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
+import { congelarNaoConcluida } from "@/lib/projetos/apontamentos-server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
@@ -12,7 +14,7 @@ import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import { travaDosFormularios } from "@/lib/formularios/tipo-os-server";
 import {
   MOTIVOS_PADRAO, MSG_JA_PAUSADA, MSG_JA_RETOMADA, MSG_NAO_EM_ANDAMENTO, MSG_NAO_PAUSADA, MSG_SO_IMPEDIMENTO, MSG_TEXTO_OBRIGATORIO,
-  textoNaoConcluida, type MotivoPausaTela, type TipoMotivo,
+  textoNaoConcluida, type MotivoPausaTela, PREFIXO_REABERTURA, type TipoMotivo,
 } from "@/lib/pausas/regras";
 
 type Resultado = { ok: true; status: number; dados: Record<string, unknown> } | { ok: false; status: number; erro: string };
@@ -135,7 +137,13 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
   const fim = new Date(Math.max(momentoDaConclusao(relogio).getTime(), p.inicio.getTime()));
   const texto = textoNaoConcluida(p.motivo, d.observacao);
   const feito = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.atividadePausa.updateMany({ where: { id: p.id, fim: null }, data: { fim, naoConcluida: true, retomadoPorId: ctx.usuarioId, ...(d.observacao?.trim() ? { observacao: d.observacao.trim() } : {}) } });
+    // A visita reaberta: as horas já feitas continuam no custo (lib/projetos/horas-nao-concluidas-server)
+    const a = await tx.atividadeOs.findUnique({
+      where: { id: ctx.atividade.id, empresaId: ctx.empresaId },
+      select: { iniciadaEm: true, ...SELECT_QUEM_CONTA, pausas: { where: { clientId: { startsWith: PREFIXO_REABERTURA } }, select: { inicio: true } } },
+    });
+    const desde = a?.iniciadaEm && a.iniciadaEm < p.inicio && a.pausas.some((x) => x.inicio >= a.iniciadaEm!) ? a.iniciadaEm : null;
+    const { count } = await tx.atividadePausa.updateMany({ where: { id: p.id, fim: null }, data: { fim, naoConcluida: true, ...(desde && { trabalhoDesde: desde, trabalhoTecnicoIds: quemConta(a!) }), retomadoPorId: ctx.usuarioId, ...(d.observacao?.trim() ? { observacao: d.observacao.trim() } : {}) } });
     if (!count) return false;
     await tx.atividadeEquipamento.updateMany({ where: { atividadeId: ctx.atividade.id, feito: false, observacao: null }, data: { observacao: texto } });
     await tx.atividadeOs.updateMany({ where: { id: ctx.atividade.id, status: "EM_ANDAMENTO" }, data: { status: "AGENDADA", dataAgendada: null, iniciadaEm: null, concluidaEm: null } });
@@ -146,6 +154,8 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
     // Retomada (ou encerrada) pelo colega entre a leitura e a gravação
     return (await naoConcluidaParaRetrato(ctx.atividade.id)) ? ok({ pausaId: p.id, jaEstava: true }) : ok({ pausaId: p.id, jaRetomada: true, aviso: MSG_JA_RETOMADA });
   }
+  await congelarNaoConcluida(ctx.empresaId, ctx.atividade.id, ctx.usuarioId)
+    .catch((e) => console.error("[obra] custo da não concluída falhou:", e instanceof Error ? e.message : "erro"));
   ctx.atividade.status = "AGENDADA";
   ctx.atividade.concluidaEm = null;
   await sincronizarStatusOs(ctx.atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);

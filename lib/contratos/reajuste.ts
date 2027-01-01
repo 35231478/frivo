@@ -235,6 +235,35 @@ export function sugestaoReajuste(c: ContratoReajuste, decididos: Iterable<number
   }
 }
 
+/**
+ * O aniversário que o percentual digitado decide quando o contrato não tem reajuste previsto: o do mês que vem e, com menos
+ * de 12 meses, o primeiro, se a vigência chega nele. null = vale da cobrança deste mês em diante.
+ */
+function aniversarioSemPrevisao(c: ContratoReajuste, decididos: Iterable<number>, hoje: Competencia): Competencia | null {
+  const proximo = proximoAniversario(c, hoje);
+  if (new Set(decididos).has(proximo.ano)) return null;
+  if (indice(proximo) - indice(hoje) <= MESES_DE_ANTECEDENCIA) return proximo;
+  return !aniversarioDevido(c, hoje) && primeiraComValorNovo(c, desdeDoReajuste(c, proximo, hoje)) ? proximo : null;
+}
+
+/** O que o percentual digitado alcança: o aniversário que ele decide (ou nenhum) e a 1ª cobrança com o valor novo */
+export function alcanceDoPercentual(c: ContratoReajuste, decididos: readonly number[], hoje: HojeReajuste) {
+  const s = sugestaoReajuste(c, decididos, hoje);
+  const aniversario = s && indice(s.aniversario) - indice(hoje) <= MESES_DE_ANTECEDENCIA ? s.aniversario : aniversarioSemPrevisao(c, decididos, hoje);
+  const desde = aniversario ? desdeDoReajuste(c, aniversario, hoje) : { ano: hoje.ano, mes: hoje.mes };
+  return { aniversario, desde, valeDesde: primeiraComValorNovo(c, desde) };
+}
+
+/** O alcance nas palavras da janela: a cobrança que estreia o valor novo (null = a deste mês) e o aniversário decidido */
+export type AlcanceNaJanela = { cobranca: string | null; aniversario: string | null };
+export function alcanceNaJanela(c: ContratoReajuste, decididos: readonly number[], hoje: HojeReajuste): AlcanceNaJanela {
+  const { aniversario, valeDesde } = alcanceDoPercentual(c, decididos, hoje);
+  return {
+    cobranca: valeDesde && indice(valeDesde) > indice(hoje) ? textoCompetencia(valeDesde) : null,
+    aniversario: aniversario && textoCompetencia(aniversario),
+  };
+}
+
 /** Os contratos com reajuste ligado e, entre eles, o próximo aniversário (para a tela vazia não mandar ligar o que já está ligado) */
 export type ResumoReajustesLigados = { ligados: number; proximo: { numero: string; aniversario: Competencia } | null };
 

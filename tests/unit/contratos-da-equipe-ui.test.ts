@@ -41,8 +41,8 @@ beforeEach(() => {
     const url = String(entrada), corpo = init?.body ? JSON.parse(String(init.body)) : null;
     if (corpo) pedidos.push(corpo);
     if (url.endsWith("/mover")) {
-      if (corpo.simular) return falharContagem ? Response.json({}, { status: 500 }) : Response.json({ n: 4 });
-      return Response.json({ contratos: corpo.contratoIds.length, os: corpo.levarFuturas ? 4 : 0, ficaram: [] });
+      if (corpo.simular) return falharContagem ? Response.json({}, { status: 500 }) : Response.json(corpo.levarAtrasadas ? { atrasadas: 2, futuras: 5 } : { n: 4 });
+      return Response.json({ contratos: corpo.contratoIds.length, os: corpo.levarFuturas ? 4 : 0, ...(corpo.levarAtrasadas && { visitas: { atrasadas: 2, futuras: 5 } }), ficaram: [] });
     }
     if (url.endsWith("/contratos/ocupacao")) { pedidos.pop(); return Response.json({ ocupacao: [{ nome: "Equipe Norte", meses: [{ mes: "2027-01", antes: 60, depois: 35 }] }, { nome: "Equipe Sul", meses: [{ mes: "2027-01", antes: 90, depois: 115 }] }] }); }
     if (url.includes("/equipe-sugerida")) return Response.json({ sugestao: { equipeId: "s", nome: "Equipe Sul", visitas: 1 } });
@@ -195,8 +195,10 @@ describe("Inativar equipe com contratos", () => {
     await inativar();
     expect(txt(document.body)).toContain("Escolha para qual equipe ele vai antes de inativar.");
     await escolher($("[data-equipe-destino]"), "s");
+    // Antes de passar: quantas atrasadas e quantas futuras
+    expect(txt($("[data-caixa-futuras]"))).toContain("Levar também 2 visitas atrasadas e 5 futuras");
     await clicar($("[data-confirmar-passar]")); await esperar();
-    expect(pedidos.at(-1)).toEqual({ contratoIds: ["ct1"], para: "s", levarFuturas: true });
+    expect(pedidos.at(-1)).toEqual({ contratoIds: ["ct1"], para: "s", levarFuturas: true, levarAtrasadas: true });
     expect($("[data-passar-contratos]")).toBeNull();
     expect(txt(document.body)).not.toContain("antes de inativar");
   });
@@ -209,7 +211,7 @@ describe("Inativar equipe com contratos", () => {
     expect($$("[data-equipe-destino] option").map(txt)).toEqual(["Selecione a equipe ou o colaborador", "Norte", "Sul", "Caio Reis (fictício)", "Sem equipe"]);
     await escolher($("[data-equipe-destino]"), "t:caio");
     await clicar($("[data-confirmar-passar]")); await esperar();
-    expect(pedidos.at(-1)).toEqual({ contratoIds: ["ct1"], para: "t:caio", levarFuturas: true });
+    expect(pedidos.at(-1)).toEqual({ contratoIds: ["ct1"], para: "t:caio", levarFuturas: true, levarAtrasadas: true });
     expect($("[data-passar-contratos]")).toBeNull();
     await act(async () => root!.unmount()); document.body.innerHTML = "";
 

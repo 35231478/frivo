@@ -15,7 +15,11 @@ interface Equip { id: string; nome: string; unidadeId: string }
  * A34 — "Registrar reclamação" no portal: o local, o equipamento (opcional) e o que aconteceu. Entra como ocorrência do
  * tipo Reclamação para quem trata reclamações na empresa.
  */
-export function ReclamacaoForm({ unidades, equipamentos, inicial }: { unidades: Unidade[]; equipamentos: Equip[]; inicial?: { unidadeId: string; equipamentoId: string } }) {
+export function ReclamacaoForm({ unidades, equipamentos, inicial, servico }: {
+  unidades: Unidade[]; equipamentos: Equip[]; inicial?: { unidadeId: string; equipamentoId: string };
+  /** O serviço concluído de que o cliente reclama: a reclamação vai ligada à OS */
+  servico?: { id: string; rotulo: string };
+}) {
   // Com um local só, ele já vem escolhido
   const [unidadeId, setUnidadeId] = useState(inicial?.unidadeId ?? (unidades.length === 1 ? unidades[0].id : ""));
   const [equipamentoId, setEquipamentoId] = useState(inicial?.equipamentoId ?? "");
@@ -32,7 +36,7 @@ export function ReclamacaoForm({ unidades, equipamentos, inicial }: { unidades: 
     try {
       const res = await fetch("/api/portal/reclamacoes", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ unidadeId: unidadeId || null, equipamentoId: equipamentoId || null, descricao: descricao.trim() }),
+        body: JSON.stringify({ unidadeId: unidadeId || null, equipamentoId: equipamentoId || null, ...(servico ? { ordemServicoId: servico.id } : {}), descricao: descricao.trim() }),
       });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível registrar a reclamação. Tente de novo."); return; }
       setEnviada(true);
@@ -52,6 +56,12 @@ export function ReclamacaoForm({ unidades, equipamentos, inicial }: { unidades: 
     <ErrosDoFormulario valor={erros}>
       <form ref={erros.ref} onSubmit={enviar} className="space-y-4 bg-white rounded-card border border-surface-border p-5" noValidate data-reclamacao-form>
         <ResumoDeErros className="py-2 px-3" />
+        {servico && (
+          <div data-servico-da-reclamacao>
+            <p className="text-xs text-ink-muted">Serviço</p>
+            <p className="mt-0.5 text-sm font-medium text-ink break-words">{servico.rotulo}</p>
+          </div>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField label="Local" name="unidadeId" valor={unidadeId}>
             <BuscaSelect
@@ -72,7 +82,7 @@ export function ReclamacaoForm({ unidades, equipamentos, inicial }: { unidades: 
           <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={5} maxLength={2000} placeholder="Conte a reclamação…" data-reclamacao-descricao />
         </FormField>
         <div className="flex justify-end">
-          <button type="submit" disabled={enviando} className="btn-primary" data-enviar-reclamacao>
+          <button type="submit" disabled={enviando} className="btn-primary max-md:min-h-[44px]" data-enviar-reclamacao>
             <Send className="w-4 h-4" aria-hidden /> {enviando ? "Enviando…" : "Registrar reclamação"}
           </button>
         </div>

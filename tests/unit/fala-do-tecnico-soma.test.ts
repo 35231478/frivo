@@ -31,6 +31,6 @@ describe("fala do técnico: medição, palavra parecida e material juntos", () =
     expect(ler(fala)).toEqual([esperado, esperado]);
     const lidos = materiaisDaFala(fala).map((m) => m.descricao.toLowerCase());
     for (const m of materiais) expect(lidos.join("|")).toContain(m);
-    expect(lidos.join("|")).not.toMatch(/hora|entrada|psi/);
+    expect(lidos.join("|")).not.toMatch(/hora|entrada|psi|reais/);
   });
 });

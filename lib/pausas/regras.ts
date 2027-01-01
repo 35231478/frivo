@@ -49,6 +49,8 @@ export function ordemDoMotivoOficina(lista: readonly { nome: string; pedeTexto: 
 
 export const ROTULO_TIPO_MOTIVO: Record<TipoMotivo, string> = { IMPEDIMENTO: "Impedimento", INTERVALO: "Intervalo" };
 /** A espera entre a conclusão e a retomada da OS reaberta (lib/os/reabrir-server): não é hora de serviço */
+/** A pausa da reabertura nasce com este prefixo no `clientId` (lib/os/reabrir-server) */
+export const PREFIXO_REABERTURA = "reabertura:";
 export const MOTIVO_REABERTA = "Reabertura da OS";
 /** O que o "Em andamento há" lê das pausas: a aberta (parada agora) e a espera da OS reaberta (a retomada) */
 export const PAUSAS_DO_ANDAMENTO = { where: { OR: [{ fim: null }, { motivo: MOTIVO_REABERTA }] }, select: { motivo: true, fim: true } };

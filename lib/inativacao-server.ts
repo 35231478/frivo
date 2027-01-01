@@ -12,6 +12,7 @@ import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { msgColaboradorComContratos, msgEquipeComContratos } from "@/lib/equipes/contratos-da-equipe";
 import { whereContratosDaEquipe } from "@/lib/equipes/contratos-da-equipe-server";
+import { whereVisitaDaEquipeInativa } from "@/lib/equipes/visitas-da-equipe-inativa";
 
 /**
  * Regras de inativação (soft-delete) de Orçamentos, Colaboradores, Equipes e Veículos.
@@ -259,6 +260,9 @@ export async function impactoEquipe(id: string, empresaId: string): Promise<Impa
       })
     : 0;
   if (abertas) avisos.push(`Os membros desta equipe têm ${plural(abertas, "OS em aberto", "OS em aberto")}. Elas continuam com os mesmos técnicos.`);
+  // As atrasadas que não foram com os contratos ficam na equipe: alguém assume pelas Pendências
+  const atrasadas = await prisma.atividadeOs.count({ where: whereVisitaDaEquipeInativa(empresaId, new Date(), id) });
+  if (atrasadas) avisos.push(`${plural(atrasadas, "visita atrasada continua", "visitas atrasadas continuam")} nesta equipe e ${forma(atrasadas, "aparece", "aparecem")} em Pendências até alguém assumir.`);
   const obras = await prisma.projeto.findMany({ where: { empresaId, ...OBRA_ABERTA, etapas: { some: { equipeId: id } } }, select: { numero: true }, orderBy: { numero: "asc" } });
   if (obras.length) avisos.push(`Executa etapas ${forma(obras.length, "da obra", "das obras")} ${lista(obras.map((o) => o.numero))}: escolha outra equipe antes de gerar novas OS.`);
   if (e.contratosReserva.length) avisos.push(avisoDaReserva(e.contratosReserva.map((c) => c.numero)));

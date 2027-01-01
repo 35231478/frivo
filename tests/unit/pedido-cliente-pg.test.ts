@@ -120,7 +120,7 @@ describe.skipIf(!URL_PG)("pedido do cliente (PostgreSQL real)", () => {
     expect(await srv.resumoOsAguardando({ empresaId: "e1" })).toEqual({ quantidade: 4, total: 2050 });
     expect(await srv.resumoOsAguardando({ empresaId: "e1", clienteId: "cFat" })).toEqual({ quantidade: 2, total: 1500 });
     expect((await prisma.orcamento.findMany({ where: { empresaId: "e1", ...srv.whereOrcamentoAguardando() }, select: { id: true } })).map((o: any) => o.id)).toEqual(["orcFat"]);
-    expect(await srv.resumoOrcamentosAguardando({ empresaId: "e1" })).toEqual({ quantidade: 1, total: 2000 });
+    expect(await srv.resumoOrcamentosAguardando("e1", {})).toEqual({ quantidade: 1, total: 2000 });
     expect(await srv.usaPedidoCliente("e1")).toBe(true);
     // a empresa sem nenhum cliente marcado não vê nada disto
     await prisma.cliente.update({ where: { id: "cOutra" }, data: { exigePcAntesNf: false } });

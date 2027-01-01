@@ -13,6 +13,9 @@ describe("garantia do serviço e da peça", () => {
     const concluida = new Date("2027-01-11T02:00:00Z"); // 10/01 às 23h em Brasília
     expect(fimGarantiaServico(concluida, 90).toISOString().slice(0, 10)).toBe("2027-04-10");
     expect(fimGarantiaPeca(concluida, 12).toISOString().slice(0, 10)).toBe("2028-01-10");
+    // O dia que não existe no mês de chegada fica no último dele, e não passa para o mês seguinte
+    expect(fimGarantiaPeca("2027-08-31T15:00:00Z", 6).toISOString().slice(0, 10)).toBe("2028-02-29");
+    expect(fimGarantiaPeca("2027-01-31T15:00:00Z", 3).toISOString().slice(0, 10)).toBe("2027-04-30");
   });
 
   it("o último dia vale inteiro; vencida só no dia seguinte", () => {
@@ -26,7 +29,7 @@ describe("garantia do serviço e da peça", () => {
     expect(textoServicoAnterior({ rotulo: "OS-100", fim, situacao: "vigente" })).toBe("Serviço da OS-100 em garantia até 10/04/2027.");
     expect(textoServicoAnterior({ rotulo: "OS-100", fim, situacao: "vencida" })).toBe("Garantia do serviço da OS-100 venceu em 10/04/2027. A OS é cobrada.");
     expect(textoDepoisDaOsOriginal({ fim, situacao: "vigente" })).toBe("serviço em garantia até 10/04/2027.");
-    expect(textoPeca({ nome: "Compressor", fim, situacao: "vigente" })).toBe("Compressor em garantia do fabricante até 10/04/2027");
+    expect(textoPeca({ nome: "Compressor", fim, situacao: "vigente", osId: "o", osRotulo: "OS-1" })).toBe("Compressor em garantia do fabricante até 10/04/2027");
     expect(nomesDosTecnicos([{ nome: "Carlos Souza" }])).toBe("Carlos");
     expect(nomesDosTecnicos([{ nome: "Carlos Souza" }, { nome: "Ana Lima" }, { nome: "Bia" }])).toBe("Carlos, Ana e Bia");
   });

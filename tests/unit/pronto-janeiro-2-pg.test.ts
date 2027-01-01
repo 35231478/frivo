@@ -106,6 +106,9 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
       expect(await prisma.configuracao.count({ where: { empresaId: id } })).toBe(1);
 
       const perfis = await prisma.perfilAcesso.findMany({ where: { empresaId: id }, orderBy: { nome: "asc" } });
+      // Só o Vendas nasce com limite de desconto; acima dele, o orçamento espera quem aprova
+      expect(perfis.filter((p: any) => p.limiteDesconto != null).map((p: any) => [p.nome, Number(p.limiteDesconto)])).toEqual([["Vendas", 10]]);
+      expect(perfis.filter((p: any) => p.permissoes.orcamentos?.aprovarDesconto).map((p: any) => p.nome)).toEqual(["Administrador", "Gestor"]);
       expect(perfis.map((p: any) => [p.nome, p.tipo])).toEqual([
         ["Administrador", "ADMINISTRADOR"], ["Administrativo", "ADMINISTRATIVO"], ["Almoxarife", "PERSONALIZADO"], ["Atendimento", "PERSONALIZADO"], ["Financeiro", "FINANCEIRO"], ["Gestor", "SUPERVISOR"], ["Técnico", "TECNICO"], ["Vendas", "PERSONALIZADO"],
       ]);
@@ -171,6 +174,8 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
       expect(r1).toEqual({ perfis: 7, tiposOs: 5 }); // parte 5b: o Administrativo também falta
       const r2 = await completarPadroesDaEmpresa(prisma, "eAntiga");
       expect(r2).toEqual({ perfis: 0, tiposOs: 0 });
+      // O limite de desconto é só da empresa nova: completar os perfis de quem já existe não põe limite em ninguém
+      expect(await prisma.perfilAcesso.count({ where: { empresaId: "eAntiga", limiteDesconto: { not: null } } })).toBe(0);
       // O que já existia ficou como estava
       expect(await prisma.perfilAcesso.findFirst({ where: { empresaId: "eAntiga", nome: "administrador" } })).toMatchObject({ tipo: "PERSONALIZADO", permissoes: { dashboard: { visualizar: true } } });
       expect(await prisma.tipoOs.findFirst({ where: { empresaId: "eAntiga", nome: "manutencao preventiva" } })).toMatchObject({ exigeEquipamento: false });

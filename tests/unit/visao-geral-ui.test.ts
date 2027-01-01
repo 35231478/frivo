@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ValoresDoPainel, BotaoOcultarValores } from "@/components/dashboard/valores";
-import { SecaoAtencao, SecaoEquipe, SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
+import { SaldoPrevisto, SecaoAtencao, SecaoEquipe, SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
 import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import { NovoRegistro } from "@/components/dashboard/novo-registro";
@@ -439,6 +439,20 @@ describe("Equipe hoje", () => {
     expect($("[data-cartao-equipe] .whitespace-nowrap")?.textContent).toBe("OS-1242");
   });
 
+  it("em outra visita, a seguinte atrasada em uma segunda linha, que abre a OS dela", () => {
+    render(createElement(SecaoEquipe, { d: { total: 1, outros: 0, linhas: [linha({
+      atual: { osId: "os1", numero: "OS-1909", cliente: "Clínica", emAndamento: true, hora: "09:20" },
+      seguinteAtrasada: { osId: "os2", numero: "OS-1910", cliente: "Padaria", atraso: "Não iniciada há 35 min" },
+    })] } } as any));
+    const cartao = $("[data-cartao-equipe]");
+    expect([...cartao.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/ordens/os1", "/ordens/os2"]);
+    expect(txt($("[data-seguinte-atrasada]"))).toBe("OS-1910 Padaria Não iniciada há 35 min");
+    expect($("[data-seguinte-atrasada]").className).toContain("min-h-11");
+    const tabela = $("[data-linha-equipe]");
+    expect([...tabela.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/ordens/os1", "/ordens/os2"]);
+    expect(txt(tabela.querySelector("td:last-child"))).toBe("em execução desde 09:20 Não iniciada há 35 min");
+  });
+
   it("sem atividade hoje: uma linha só", () => {
     render(createElement(SecaoEquipe, { d: { total: 0, outros: 0, linhas: [] } } as any));
     expect(txt($('[data-bloco="equipe"]'))).toBe("Equipe hoje Nenhuma atividade hoje.");
@@ -590,5 +604,17 @@ describe("Topo", () => {
     for (const f of ["components/dashboard/secoes.tsx", "components/dashboard/ui.tsx"]) expect(ler(f), f).not.toMatch(/data-ponto|rounded-full bg-(ok|atrasado|alerta)/);
     const graficos = ler("components/dashboard/graficos.tsx");
     expect(graficos).not.toMatch(/animate-|transition|linearGradient|gradient-to/);
+  });
+});
+
+describe("Saldo previsto no topo do Painel financeiro", () => {
+  const d = { valor: -1250.5, mes: "2027-01", ate: "2027-01-31" };
+  it("o número, o dia e o link do Fluxo de caixa; negativo em vermelho, e escondido com Ocultar valores", () => {
+    render(createElement(SaldoPrevisto, { d }));
+    expect(txt($('[data-cartao="saldo-previsto"]'))).toBe("-R$ 1.250,50 Saldo previsto no fim do mês em 31/01");
+    expect(href('[data-cartao="saldo-previsto"]')).toBe("/financeiro/fluxo-caixa?mes=2027-01");
+    expect($('[data-cartao="saldo-previsto"] span').className).toContain("text-atrasado");
+    act(() => raiz.render(createElement(ValoresDoPainel, { usuarioId: "u1", iniciais: true, children: createElement(SaldoPrevisto, { d }) } as any)));
+    expect(txt($("[data-saldo-previsto] [data-rs]"))).toBe(txt(Object.assign(document.createElement("i"), { textContent: VALOR_OCULTO })));
   });
 });

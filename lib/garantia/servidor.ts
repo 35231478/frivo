@@ -43,9 +43,10 @@ export async function servicoAnterior(
     : (await prisma.equipamento.findFirst({ where: { id: ids[0], empresaId }, select: { unidade: { select: { clienteId: true } } } }))?.unidade)?.clienteId);
   // As OS que atenderam o equipamento numa atividade concluída vêm antes, pelo índice do equipamento: num OU só, o banco
   // conferia as atividades de cada uma das OS concluídas da empresa (40 mil OS = meio segundo na OS aberta)
-  const [clienteId, pelaAtividade] = await Promise.all([doCliente(), !opts.osId && ids.length
+  const [clienteAchado, pelaAtividade] = await Promise.all([doCliente(), !opts.osId && ids.length
     ? prisma.atividadeOs.findMany({ where: { status: "CONCLUIDA", ordemServico: { empresaId }, equipamentos: { some: { equipamentoId: { in: ids } } } }, select: { ordemServicoId: true }, distinct: ["ordemServicoId"] })
     : []]);
+  const clienteId = clienteAchado ?? alvo.clienteId;
   const base: Prisma.OrdemServicoWhereInput = {
     empresaId, status: "CONCLUIDA", dataConclusao: { not: null, lte: referencia },
     ...(opts.excetoOsId && { id: { not: opts.excetoOsId } }),
@@ -55,8 +56,8 @@ export async function servicoAnterior(
   const where: Prisma.OrdemServicoWhereInput = opts.osId ? { empresaId, id: opts.osId } : ids.length
     ? { ...base, OR: [{ equipamentoId: { in: ids } }, { id: { in: pelaAtividade.map((a) => a.ordemServicoId) } }] }
     : { ...base, unidadeId: alvo.unidadeId! };
-  // A OS, as visitas dela e as peças saem juntas (lib/ler-por-partes), com o prazo da empresa: em fila eram nove idas ao banco
-  const [os, dias] = await Promise.all([lerPorPartes({
+  // A OS e as visitas dela saem juntas (lib/ler-por-partes), com o prazo da empresa e as peças: em fila eram nove idas ao banco
+  const [os, dias, pecasDoEquipamento] = await Promise.all([lerPorPartes({
     where, orderBy: [{ dataConclusao: "desc" }, { id: "desc" }],
     select: {
       id: true, numero: true, chamadoNumero: true, dataConclusao: true, equipamentoId: true,
@@ -65,12 +66,9 @@ export async function servicoAnterior(
         where: { status: "CONCLUIDA" }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
         select: { ...SELECT_QUEM_CONTA, equipamentos: { select: { equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } } } } },
       },
-      materiaisCampo: {
-        where: { doCliente: false, produto: { garantiaFabricanteMeses: { gt: 0 } } },
-        select: { descricao: true, produto: { select: { nome: true, garantiaFabricanteMeses: true } } },
-      },
     },
-  } satisfies Prisma.OrdemServicoFindFirstArgs, (a) => prisma.ordemServico.findFirst(a), 2), opts.dias ?? garantiaServicoDias(empresaId)]);
+  } satisfies Prisma.OrdemServicoFindFirstArgs, (a) => prisma.ordemServico.findFirst(a), 2), opts.dias ?? garantiaServicoDias(empresaId),
+    ids.length ? pecasEmGarantia(empresaId, { equipamentoIds: ids }, { clienteId, referencia, excetoOsId: opts.excetoOsId }) : []]);
   if (!os?.dataConclusao) return null;
 
   const fim = fimGarantiaServico(os.dataConclusao, dias);
@@ -81,21 +79,52 @@ export async function servicoAnterior(
   // O equipamento em comum (quando a busca foi por equipamento)
   const equipamentos = [os.equipamento, ...os.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamento))].filter((e): e is NonNullable<typeof e> => !!e);
   const emComum = equipamentos.find((e) => ids.includes(e.id)) ?? null;
-  const pecas = new Map<string, PecaEmGarantia>();
-  for (const m of os.materiaisCampo) {
-    const meses = m.produto?.garantiaFabricanteMeses ?? 0;
-    if (meses <= 0) continue;
-    const nome = m.produto?.nome ?? m.descricao;
-    const fimPeca = fimGarantiaPeca(os.dataConclusao, meses);
-    pecas.set(nome, { nome, fim: fimPeca.toISOString(), situacao: situacaoDoFim(fimPeca, referencia) });
-  }
   return {
     osId: os.id, rotulo: rotuloDaOsDe(os), concluidaEm: os.dataConclusao.toISOString(), fim: fim.toISOString(),
     situacao: situacaoDoFim(fim, referencia), porLocal: !ids.length,
     equipamento: emComum ? rotuloDoEquipamento(emComum) : null,
     tecnicos: tecnicoIds.filter((id) => nomes.has(id)).map((id) => ({ id, nome: nomes.get(id)! })),
-    pecas: [...pecas.values()],
+    // Sem equipamento na OS: só as peças deste serviço (as dos outros aparelhos do local não dizem nada aqui)
+    pecas: ids.length ? pecasDoEquipamento : await pecasEmGarantia(empresaId, { osId: os.id }, { clienteId, referencia, excetoOsId: opts.excetoOsId }),
   };
+}
+
+/**
+ * As peças com garantia do fabricante, de TODOS os serviços concluídos do equipamento: a preventiva feita depois não
+ * apaga a garantia do compressor trocado antes. A peça lançada em outro aparelho da mesma OS e a tirada da OS não contam;
+ * a lançada sem dizer o aparelho vale para os da OS. A mesma peça trocada de novo fica com a garantia da última troca.
+ */
+async function pecasEmGarantia(
+  empresaId: string, alvo: { equipamentoIds: string[] } | { osId: string }, op: { clienteId?: string | null; referencia: Date; excetoOsId?: string },
+): Promise<PecaEmGarantia[]> {
+  const ids = "osId" in alvo ? [] : alvo.equipamentoIds;
+  const naOs: Prisma.OrdemServicoWhereInput = { status: "CONCLUIDA", dataConclusao: { not: null, lte: op.referencia }, ...(op.excetoOsId && { id: { not: op.excetoOsId } }), ...(op.clienteId && { clienteId: op.clienteId }) };
+  const lista = await prisma.atividadeMaterial.findMany({
+    where: {
+      empresaId, removidoEm: null, doCliente: false, produto: { garantiaFabricanteMeses: { gt: 0 } }, atividade: { status: { not: "CANCELADA" } }, ordemServico: naOs,
+      ...("osId" in alvo ? { ordemServicoId: alvo.osId } : {
+        OR: [{ equipamentoId: { in: ids } }, { equipamentoId: null, OR: [{ ordemServico: { equipamentoId: { in: ids } } }, { atividade: { equipamentos: { some: { equipamentoId: { in: ids } } } } }] }],
+      }),
+    },
+    select: {
+      descricao: true, produto: { select: { nome: true, garantiaFabricanteMeses: true } },
+      equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },
+      ordemServico: { select: { id: true, numero: true, chamadoNumero: true, dataConclusao: true } },
+    },
+  });
+  const pecas = new Map<string, PecaEmGarantia>();
+  for (const m of lista) {
+    const fim = fimGarantiaPeca(m.ordemServico.dataConclusao!, m.produto!.garantiaFabricanteMeses!).toISOString();
+    const nome = m.produto!.nome, chave = `${nome}|${m.equipamento?.id ?? ""}`;
+    const antes = pecas.get(chave);
+    if (antes && antes.fim >= fim) continue;
+    pecas.set(chave, {
+      nome, fim, situacao: situacaoDoFim(fim, op.referencia), osId: m.ordemServico.id, osRotulo: rotuloDaOsDe(m.ordemServico),
+      // O aparelho só aparece quando há mais de um na OS nova
+      equipamento: ids.length > 1 && m.equipamento ? rotuloDoEquipamento(m.equipamento) : null,
+    });
+  }
+  return [...pecas.values()].sort((a, b) => b.fim.localeCompare(a.fim) || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
 /** A garantia do fabricante dos equipamentos (a mesma situação da ficha do equipamento: vigente, vencendo, vencida). */
@@ -169,9 +198,10 @@ export async function garantiaNaOs(
     const equipamentoIds = await equipamentosDaOs(empresaId, os.id);
     return Promise.all([
       os.emGarantia && os.garantiaDeOsId
-        ? servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, osId: os.garantiaDeOsId })
+        ? servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId, clienteId: os.clienteId }, { referencia: os.criadoEm, osId: os.garantiaDeOsId, excetoOsId: os.id })
         : servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId, clienteId: os.clienteId }, { referencia: os.criadoEm, excetoOsId: os.id }),
-      garantiaDosEquipamentos(empresaId, equipamentoIds),
+      // Como o serviço e as peças: vale a data de abertura. A garantia que vence com a OS aberta não some do topo
+      garantiaDosEquipamentos(empresaId, equipamentoIds, os.criadoEm),
     ]);
   };
   const [temFatura, [servico, equipamentos], custo, regrasDoTecnico, orcamentosACobrar] = await Promise.all([

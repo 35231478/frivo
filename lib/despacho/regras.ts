@@ -42,6 +42,10 @@ export const TEMPLATE_OUTRO_TECNICO = "VISITA_OUTRO_TECNICO";
 export const TEMPLATE_VISITA_AGENDADA = "VISITA_AGENDADA";
 export const ACAO_HISTORICO_AVISO_VISITA = "Cliente avisado da visita";
 export const ACAO_HISTORICO_SEM_AVISO_VISITA = "Cliente não avisado da visita";
+/** O atraso de hoje: só pelo cartão do chat, com a previsão e a mensagem conferidas. A agenda não muda */
+export const TEMPLATE_VISITA_ATRASO = "VISITA_ATRASO";
+export const ACAO_HISTORICO_AVISO_ATRASO = "Cliente avisado do atraso";
+export const ACAO_HISTORICO_SEM_AVISO_ATRASO = "Cliente não avisado do atraso";
 export const ACAO_HISTORICO_AVISO = "Cliente avisado da remarcação";
 export const ACAO_HISTORICO_SEM_AVISO = "Cliente não avisado da remarcação";
 export const ACAO_HISTORICO_TROCA = "Técnico trocado";

@@ -585,6 +585,21 @@ describe("Portal do cliente: pendências e o novo chamado", () => {
     await montar(createElement(ChamadoForm, { unidades: [], equipamentos: [], tiposProblema: [{ id: "tp1", nome: "Não gela", urgenciaSugerida: null }], ...(confirmacoesPendentes === undefined ? {} : { confirmacoesPendentes }) }));
   }
 
+  it("no Abrir chamado: vários serviços ficam em uma linha, que abre no toque; um só continua à vista", async () => {
+    const { AceitesPendentesRecolhidos } = await import("@/components/portal/aceites-pendentes");
+    await montar(createElement(AceitesPendentesRecolhidos, { pendencias: [P1, P2] as any }));
+    const quadro = $("details[data-aceites-pendentes]") as HTMLDetailsElement;
+    expect(quadro.open).toBe(false);
+    expect(texto($("[data-abrir-aceites-pendentes]"))).toBe("2 serviços aguardando sua confirmação");
+    expect($$("[data-confirmar-pendente]").map((a) => a.getAttribute("href"))).toEqual(["/relatorio/aceite/tok1", "/relatorio/aceite/tok%2F2"]);
+    await montar(createElement(AceitesPendentesRecolhidos, { pendencias: [P1] as any }));
+    expect($("details")).toBeNull();
+    expect($$("[data-confirmar-pendente]")).toHaveLength(1);
+    const { AceitesPendentesRecolhidos: R } = await import("@/components/portal/aceites-pendentes");
+    await montar(createElement(R, { pendencias: [] }));
+    expect($("[data-aceites-pendentes]")).toBeNull();
+  });
+
   it("PENDÊNCIAS em destaque: quantas são, qual OS, de quando e o que foi feito — com o botão de confirmar ao lado de cada uma", async () => {
     await pendencias([P1, P2]);
     expect($("[data-aceites-pendentes]")?.getAttribute("data-aceites-pendentes")).toBe("2");

@@ -146,6 +146,7 @@ export function AtendimentoDaVisita({ osId, atividade, atendimento, onTentar, fo
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink truncate" data-sala-equip>{l.sala}</p>
                     {l.linha && <p className="text-xs text-ink-muted truncate" data-ident-equip>{l.linha}</p>}
+                    {l.inativo && <p className="text-xs text-atencao-texto" data-equip-inativo>Equipamento inativo no cadastro. Confirmar a visita.</p>}
                   </div>
                   <ChipEstado estado={l.estado} />
                 </div>

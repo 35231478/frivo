@@ -388,6 +388,9 @@ export const reclamacaoSchema = z.object({
   unidadeId: z.string().trim().min(1).nullable().optional(),
 });
 
+/** A reclamação do portal: também o serviço concluído de que o cliente reclama */
+export const reclamacaoDoPortalSchema = reclamacaoSchema.extend({ ordemServicoId: z.string().trim().min(1).nullable().optional() });
+
 /** A ocorrência aberta à mão no escritório: qualquer tipo */
 export const novaOcorrenciaSchema = reclamacaoSchema.extend({
   tipo: z.enum(TIPOS_OCORRENCIA, { message: "Tipo inválido. Escolha outro." }),
