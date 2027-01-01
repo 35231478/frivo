@@ -53,6 +53,8 @@ export interface DadosPendencias {
   /** D1: pausa por impedimento em aberto; visita encerrada como "Não concluída" esperando nova data */
   impedimentosAbertos?: number; impedimentoOsId?: string | null;
   visitasNaoConcluidas?: number; naoConcluidaOsId?: string | null;
+  /** Visita atrasada e não iniciada que ficou com uma equipe inativa: alguém assume (lib/equipes/visitas-da-equipe-inativa) */
+  visitasEquipeInativa?: number; visitaEquipeInativaOsId?: string | null;
   comentariosCampo: number; comentarioCampoOsId: string | null;
   pmocsVencendo: number;
   /** Varredura operacional, PR 6: veículos com documento ou despesa vencida ou vencendo (e o veículo, quando é um só) */
@@ -268,6 +270,11 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "Visitas não concluídas (reagendar)", tom: "atencao", icone: "impedimento", escopo: "impedimentos",
     valor: (d) => d.visitasNaoConcluidas ?? 0,
     href: (d) => umOuLista(d.visitasNaoConcluidas ?? 0, d.naoConcluidaOsId ?? null, (id) => `/ordens/${id}`, urlPendenciaAtividade("nao_concluida")),
+  },
+  visitasEquipeInativa: {
+    area: "operacao", rotulo: "Visitas atrasadas de equipe inativa", tom: "atrasado", icone: "semTecnico", escopo: "impedimentos",
+    valor: (d) => d.visitasEquipeInativa ?? 0,
+    href: (d) => umOuLista(d.visitasEquipeInativa ?? 0, d.visitaEquipeInativaOsId ?? null, (id) => `/ordens/${id}`, urlPendenciaAtividade("equipe_inativa")),
   },
   comentariosCampo: {
     // CHAT-1: a mensagem do campo abre a conversa da OS (uma só: ela; várias: a lista de Conversas)
