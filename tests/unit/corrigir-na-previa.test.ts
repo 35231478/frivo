@@ -103,3 +103,38 @@ describe("linha com o CNPJ de outra vira local", () => {
     expect(a.colunasIgnoradas).toEqual([]);
   });
 });
+
+describe("planilha exportada de outro sistema, corrigida na conferência", () => {
+  it("cabeçalho e rodapé de fora: a linha recusada é corrigida, e o total continua fora", () => {
+    const t: Tabela = [["Razão Social/Nome", "CNPJ"], ["Padaria", A], ["Mercado", "123"], ["Total de clientes: 2", null]];
+    expect(ler("clientes", t).linhas.map((l) => l.status)).toEqual(["criar", "erro", "fora"]);
+    const a = ler("clientes", t, { linhas: { 3: { cnpj_cpf: B } } });
+    expect(a.linhas.map((l) => [l.linha, l.status])).toEqual([[2, "criar"], [3, "criar"], [4, "fora"]]);
+    expect(a.linhas[1].valores).toMatchObject({ nome: "Mercado" });
+    // O nome corrigido entra na coluna que a planilha já tem, com o nome de fora
+    expect(ler("clientes", t, { linhas: { 2: { nome: "Padaria Nova" }, 3: null } }).linhas[0].valores.nome).toBe("Padaria Nova");
+  });
+  it("o mesmo valor em todas as linhas não vira cadastro no rodapé", () => {
+    const t: Tabela = [["Razão Social/Nome", "CNPJ"], ["Padaria", A], ["Total de clientes: 1", null], ["Total geral", null]];
+    const a = ler("clientes", t, { fixos: { cidade: "Contagem", estado: "MG" } });
+    expect(a.linhas.map((l) => l.status)).toEqual(["criar", "fora", "fora"]);
+  });
+  it("a unidade corrigida para o nome do outro sistema entra como Unidade, com aviso", () => {
+    const t: Tabela = [["Nome", "Unidade"], ["Contrato mensal", "xpto"]];
+    expect(ler("servicos", t).linhas[0].status).toBe("erro");
+    const l = ler("servicos", t, { linhas: { 2: { unidade: "mês" } } }).linhas[0];
+    expect(l.status).toBe("criar");
+    expect(l.avisos?.join(" ")).toContain("Unidade (un)");
+  });
+  it("contrato sem o tipo, com \"dia 20\" e \"Indeterminado\", entra com o tipo escolhido na tela", () => {
+    const t: Tabela = [["Numero", "Cliente", "Objeto", "Início", "Término", "Vencimento"], ["CT-1", A, "Preventiva", "01/02/2026", "Indeterminado", "dia 20"]];
+    expect(ler("contratos", t, { fixos: { tipo: "Manutenção Preventiva" } }).resumo).toMatchObject({ criar: 1, erros: 0 });
+  });
+  it("colaborador repetido com outro dado: a tela abre o CPF, e corrigido ele entra", () => {
+    const t: Tabela = [["Funcionário", "CPF"], ["Davi Prado", "529.982.247-25"], ["Davi P.", "529.982.247-25"]];
+    const erro = ler("colaboradores", t).linhas[1];
+    expect(erro.status).toBe("erro");
+    expect(colunasDoMotivo(erro.erros, colunasDaLeitura(IMPORTACOES.colaboradores)).map((c) => c.chave)).toContain("cpf");
+    expect(ler("colaboradores", t, { linhas: { 3: { cpf: "111.444.777-35" } } }).linhas.map((l) => l.status)).toEqual(["criar", "criar"]);
+  });
+});

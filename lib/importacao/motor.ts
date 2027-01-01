@@ -388,7 +388,7 @@ function colunasMudadas(def: DefImportacao, ctx: ContextoImportacao, v: Record<s
 }
 
 /** "Total", "Total geral", "Totais:", "Total de clientes: 44" na 1ª célula preenchida: rodapé do relatório */
-const ehTotal = (l: Celula[]) => { const p = l.find((c) => !vazia(c)); return typeof p === "string" && /^(sub)?tota(l|is)(( geral| do periodo| do período)?\s*:?|( d[aeo]s? [\p{L} ]+)?\s*:\s*(r\$)?\s*[\d.,]*|( d[aeo]s? [\p{L} ]+)|\s+de\s+\d+ [\p{L} ]+)$/iu.test(p.trim()); };
+export const ehTotal = (l: Celula[]) => { const p = l.find((c) => !vazia(c)); return typeof p === "string" && /^(sub)?tota(l|is)(( geral| do periodo| do período)?\s*:?|( d[aeo]s? [\p{L} ]+)?\s*:\s*(r\$)?\s*[\d.,]*|( d[aeo]s? [\p{L} ]+)|\s+de\s+\d+ [\p{L} ]+)$/iu.test(p.trim()); };
 
 /**
  * A linha inteira, para achar a que foi copiada duas vezes. Sem as colunas de serviço (linha_original, motivo_do_erro):

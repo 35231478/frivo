@@ -7,7 +7,7 @@
  */
 import type { Celula, Tabela } from "@/lib/folha/planilha";
 import { consertarTabela } from "@/lib/importacao/acento";
-import { acharCabecalho, chaveNome, ErroImportacao, mapearCabecalho, MAX_LINHAS_IMPORTACAO, type ColunaImportacao, type LigacaoColunas, type Ligacoes } from "@/lib/importacao/motor";
+import { acharCabecalho, chaveNome, ehTotal, ErroImportacao, mapearCabecalho, MAX_LINHAS_IMPORTACAO, type ColunaImportacao, type LigacaoColunas, type Ligacoes } from "@/lib/importacao/motor";
 import { nomeDaColuna } from "@/lib/importacao/nome-coluna";
 
 export interface Ajustes {
@@ -76,9 +76,11 @@ export function aplicarAjustes(tabela: Tabela, colunas: ColunaImportacao[], liga
   };
   const gravar = (l: Celula[], i: number, v: string) => { while (l.length < i) l.push(null); l[i] = v.trim() === "" ? null : v; };
   const vazia = (c: Celula) => c == null || String(c).trim() === "";
+  // O rodapé "Total geral", sozinho na linha, não recebe o valor: com outra coluna preenchida, ele viraria cadastro
+  const linhasDeDado = nova.slice(iCab + 1).filter((l) => { const n = l.filter((c) => !vazia(c)).length; return n > 1 || (n === 1 && !ehTotal(l)); });
   for (const [chave, v] of fixos) {
     const i = posicao(chave);
-    for (const l of nova.slice(iCab + 1)) if (l.some((c) => !vazia(c)) && vazia(l[i] ?? null)) gravar(l, i, v);
+    for (const l of linhasDeDado) if (vazia(l[i] ?? null)) gravar(l, i, v);
   }
   for (const [n, valores] of linhas) {
     const k = Number(n) - 1;
