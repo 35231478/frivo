@@ -13,7 +13,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useDitado } from "@/components/voz/use-ditado";
 import { dataOriginalDaFoto, reduzirFotoApp } from "@/lib/tecnico/foto-app";
 import { LEGENDA_MAX, legendaExecucao } from "@/lib/os/galeria";
-import { legendaCurta, type FotoDoCartao } from "@/lib/os/ja-feita/cartao";
+import { legendaCurta, sugestaoAntesDepois, type FotoDoCartao } from "@/lib/os/ja-feita/cartao";
 import { FALA_MAX } from "@/lib/os/ja-feita/leitura";
 import type { JaFeitaGuardada, LeituraDoEquipamento } from "@/lib/os/ja-feita/guardadas";
 import { cn } from "@/lib/utils";
@@ -214,8 +214,17 @@ export function FotosComLegenda({ fotos, equipamentos, erro, mudar, aoCorrigir }
   fotos: FotoDoCartao[]; equipamentos: { id: string; nome: string }[]; erro?: string; mudar: MudarFotos; aoCorrigir: () => void;
 }) {
   if (!fotos.length) return <p className="text-sm text-ink-muted">Nenhuma foto.</p>;
+  const sugestao = sugestaoAntesDepois(fotos, equipamentos);
   const trocar = (id: string, v: Partial<FotoDoCartao>) => mudar((x) => ({ fotos: x.fotos.map((f) => (f.clientId === id ? { ...f, ...v } : f)) }));
   return (
+    <div className="space-y-4">
+    {sugestao && (
+      <div className="flex items-center gap-3 rounded-lg border border-surface-border bg-surface-page px-3 py-2" data-sugestao-antes-depois>
+        <p className="min-w-0 flex-1 text-sm text-ink">Sugestão: Antes e Depois nas fotos abaixo.</p>
+        <Button type="button" variant="secondary" size="sm" className="min-h-11 shrink-0" data-confirmar-antes-depois
+          onClick={() => mudar((x) => ({ fotos: x.fotos.map((f) => (sugestao[f.clientId] ? { ...f, de: sugestao[f.clientId] } : f)) }))}>Confirmar</Button>
+      </div>
+    )}
     <ul className="space-y-4" data-fotos-ja-feitas>
       {fotos.map((f, i) => (
         <li key={f.clientId} className="flex items-start gap-3">
@@ -236,9 +245,11 @@ export function FotosComLegenda({ fotos, equipamentos, erro, mudar, aoCorrigir }
                 )))}
               </Select>
             )}
+            {sugestao?.[f.clientId] && <p className="text-xs text-atencao-texto" data-sugestao-da-foto>Sugestão: {sugestao[f.clientId].momento === "ANTES" ? "Antes" : "Depois"}</p>}
           </div>
         </li>
       ))}
     </ul>
+    </div>
   );
 }

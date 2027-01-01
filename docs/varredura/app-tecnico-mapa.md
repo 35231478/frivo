@@ -174,6 +174,8 @@ Conferido no banco ao fim do dia, OS por OS:
 | Equipamento "Feito" com o botão "Continuar: checklist" | pendente (visual) | o botão continua no equipamento já feito |
 | OS de cadastro sem foto de antes | ok | o equipamento fica "Feito" com o aviso "Sem foto de antes" (o tipo não pede) |
 | Botões "Fechar" de 28 px | ok | a área de toque é de 44 px (borda invisível) |
+| Serviço já feito: fotos com um só equipamento | ok | duas fotos ou mais: sugestão de Antes e Depois, que só vale com o Confirmar; troca livre (01/01/2027) |
+| Serviço já feito: checklist no cartão | ok | "Faltam N itens" antes de registrar; a conferência reabre com as respostas dadas (01/01/2027) |
 
 ### Limites do simulador (não são defeitos do app)
 

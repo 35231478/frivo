@@ -145,6 +145,50 @@ describe("OS do que já foi feito, na tela", () => {
     await esperar(10);
     expect(de("/api/tecnico/sync").flatMap((p) => p.corpo.operacoes).filter((o) => o.tipo === "fotoOs").map((o) => o.dados.legenda ?? null)).toEqual(["Antes da limpeza", null]);
   });
+
+  it("os itens sem resposta aparecem no cartão antes de registrar, e a conferência reabre como ficou", async () => {
+    lido = { cartao: CHEIO, trechos: {}, opcoes: {}, avisos: {}, eu: null };
+    await ateOCartao("limpei os filtros do split da uti");
+    const faltam = () => $("[data-itens-que-faltam]")?.textContent ?? "";
+    const confirmar = () => clicar($$("[data-folha-checklist] button").find((b) => /^Confirmar/.test(b.textContent!.trim())) ?? null);
+    expect(faltam()).toBe("Falta 1 item");
+    await clicar($("[data-conferir-checklist]"));
+    await confirmar();
+    // Conferido não quer dizer completo
+    expect($("[data-conferir-checklist]")!.textContent).toContain("Conferido: 1 resposta");
+    expect(faltam()).toBe("Falta 1 item");
+    await clicar($("[data-conferir-checklist]"));
+    const campo = $<HTMLInputElement>("[data-faltou-item=i2] [data-valor-medicao]")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, "118"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+    await clicar($("[data-faltou-item=i2] [data-usar-valor]"));
+    await confirmar();
+    expect(faltam()).toBe("");
+    expect($("[data-conferir-checklist]")!.textContent).toContain("Conferido: 2 respostas");
+    // Aberta de novo, a resposta dada à mão continua lá; fechar sem gravar não apaga
+    await clicar($("[data-conferir-checklist]"));
+    expect($<HTMLInputElement>("[data-faltou-item=i2] [data-valor-medicao]")!.value).toBe("118");
+    await clicar($("[data-folha-checklist] [data-pular-contar]"));
+    expect($("[data-conferir-checklist]")!.textContent).toContain("Conferido: 2 respostas");
+  });
+
+  it("com um equipamento e duas fotos, Antes e Depois são sugeridos, só valem depois do Confirmar e podem ser trocados", async () => {
+    const foto = (clientId: string, hora: string) => ({ clientId, dataUrl: "data:image/jpeg;base64,AA", tiradaEm: `2026-01-05T${hora}:00Z` });
+    await guardar({ chave: "k-antes", usuarioId: "u-1", criadaEm: new Date().toISOString(), fala: "", audios: [], leituras: [], fotos: [foto("f2", "18:30"), foto("f1", "17:05")] });
+    window.sessionStorage.setItem("frivo:ja-feita-aberta", "k-antes");
+    lido = { cartao: CHEIO, trechos: {}, opcoes: {}, avisos: {}, eu: null };
+    await ateOCartao("limpei o split");
+    const marcadas = () => $$("[data-marcar-foto]").map((e) => (e as HTMLSelectElement).value);
+    expect(marcadas()).toEqual(["", ""]);
+    // Pela hora da foto: a segunda da lista foi tirada antes
+    expect($$("[data-sugestao-da-foto]").map((e) => e.textContent)).toEqual(["Sugestão: Depois", "Sugestão: Antes"]);
+    await clicar($("[data-confirmar-antes-depois]"));
+    expect(marcadas()).toEqual(["DEPOIS|q1", "ANTES|q1"]);
+    expect($("[data-sugestao-antes-depois]")).toBeNull();
+    const s = $$("[data-marcar-foto]")[0] as HTMLSelectElement;
+    await act(async () => { s.value = ""; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(marcadas()).toEqual(["", "ANTES|q1"]);
+    expect($("[data-sugestao-antes-depois]")).toBeNull();
+  });
 });
 
 describe("o que ficou guardado no celular aparece no Meu dia até virar OS", () => {
