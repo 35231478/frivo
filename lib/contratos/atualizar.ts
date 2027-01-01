@@ -48,6 +48,8 @@ export interface BaseDoPercentual {
   aniversario: Competencia | null;
   /** O mesmo, com a vigência renovada: o primeiro aniversário pode cair depois do fim de agora */
   aniversarioRenovando?: Competencia | null;
+  /** Renovando junto, a 1ª cobrança com o valor novo, do percentual informado ou do previsto: a da vigência nova */
+  valeDesdeRenovando?: Competencia | null;
   /** TERMINA e INATIVO se resolvem quando o contrato renova junto */
   impede: "SEM_VALOR" | "ACEITE" | "INATIVO" | "TERMINA" | null;
 }
@@ -60,6 +62,8 @@ export interface LinhaPlano {
   reajuste: ReajusteAberto | null;
   /** Vai reajustar com o percentual informado na janela, no lugar do previsto */
   informado: (PercentualInformado & { valorAtual: number; valorNovo: number; aniversario: Competencia | null }) | null;
+  /** Renova e reajusta: a 1ª cobrança com o valor novo */
+  valeDesde: Competencia | null;
   /** O que foi pedido e não entra neste contrato (o resto dele muda) */
   aviso: string | null;
 }
@@ -99,6 +103,7 @@ export function planoDeAtualizacao(escolhidos: readonly ContratoEscolhido[], o: 
     linhas.push({
       contrato, reajuste: reajusta && !informado ? r! : null,
       informado: reajusta && informado ? { ...informado, valorAtual: v!.base!.valorMensal, valorNovo: valorNovoDe(v!.base!, informado.percentual), aniversario: (renova ? v!.base!.aniversarioRenovando : null) ?? v!.base!.aniversario } : null,
+      valeDesde: renova && reajusta ? v!.base?.valeDesdeRenovando ?? null : null,
       renovacao: renova ? { fim: v!.fim!, fimNovo: fimMaisMeses(v!.fim!, o.renovarMeses!) } : null,
       // "Sem reajuste" num contrato que renova é o normal: só o que falta fazer vira aviso
       aviso: semRenovar ?? (semReajuste && semReajuste !== MOTIVO_SEM_REAJUSTE ? semReajuste : null) ?? (reajusta && informado ? outroIndice(v?.base?.indice, informado.indice) : null),

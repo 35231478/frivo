@@ -161,7 +161,7 @@ export function JanelaAtualizarContratos({ contratos, onFechar }: { contratos: C
               <>
                 <p className="text-sm text-ink-muted">Vale do mês atual em diante ou do mês indicado na linha. O que já virou cobrança não muda.</p>
                 <ul className="divide-y divide-surface-border rounded-lg border border-surface-border max-h-72 overflow-y-auto" data-lista-atualizar>
-                  {linhas.map(({ contrato, reajuste: r, informado: x, renovacao, aviso }) => (
+                  {linhas.map(({ contrato, reajuste: r, informado: x, renovacao, valeDesde, aviso }) => (
                     <li key={contrato.id} className="px-3 py-2 text-sm" data-atualizar={contrato.id}>
                       <p className="min-w-0"><span className="font-semibold text-ink">{contrato.numero}</span> <span className="text-ink-muted">{contrato.cliente}</span></p>
                       {renovacao && (
@@ -170,13 +170,13 @@ export function JanelaAtualizarContratos({ contratos, onFechar }: { contratos: C
                       {r && (
                         <p className="tabular-nums text-ink" data-linha-reajuste>
                           Valor: {formatarMoeda(r.valorAtual)} → <span className="font-semibold">{formatarMoeda(r.valorNovo)}</span>
-                          <span className="text-xs text-ink-muted"> {textoPercentual(r.percentual)} · {textoCompetencia(r.aniversario)}</span>
+                          <span className="text-xs text-ink-muted"> {textoPercentual(r.percentual)} · {valeDesde ? `a partir de ${textoCompetencia(valeDesde)}` : textoCompetencia(r.aniversario)}</span>
                         </p>
                       )}
                       {x && (
                         <p className="tabular-nums text-ink" data-linha-reajuste>
                           Valor: {formatarMoeda(x.valorAtual)} → <span className="font-semibold">{formatarMoeda(x.valorNovo)}</span>
-                          <span className="text-xs text-ink-muted"> {textoPercentual(x.percentual)}{x.aniversario ? ` · ${textoCompetencia(x.aniversario)}` : ""}</span>
+                          <span className="text-xs text-ink-muted"> {textoPercentual(x.percentual)}{valeDesde ? ` · a partir de ${textoCompetencia(valeDesde)}` : x.aniversario ? ` · ${textoCompetencia(x.aniversario)}` : ""}</span>
                         </p>
                       )}
                       {aviso && <p className="text-xs text-atencao-texto">{aviso}</p>}

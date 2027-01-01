@@ -1,8 +1,7 @@
 /** FX-11: o valor da parcela prevista do contrato, que a fatura cobra e o cancelamento devolve. Regra em lib/contratos/valor-contrato. */
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { valorProprioDaParcela } from "@/lib/contratos/valor-contrato";
-import { desdeDoReajuste } from "@/lib/contratos/reajuste";
-import { partesBR } from "@/lib/fuso";
+import { desdeDoAplicado } from "@/lib/contratos/reajuste";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -48,8 +47,8 @@ export async function valorProprioDaConta(db: Db, contaReceberId: string): Promi
 export async function valoresVigentes(db: Db, contratos: readonly { id: string; valorMensal: unknown }[]): Promise<(id: string, ano: number, mes: number) => number> {
   const atual = new Map(contratos.map((c) => [c.id, Number(c.valorMensal ?? 0)]));
   const reajustes = contratos.length ? await db.reajusteContrato.findMany({
-    where: { contratoId: { in: contratos.map((c) => c.id) }, situacao: "APLICADO", desfeitoEm: null, anoReferencia: { not: null }, mesReferencia: { not: null } },
-    select: { contratoId: true, anoReferencia: true, mesReferencia: true, valorAnterior: true, valorNovo: true, data: true, contrato: { select: { periodicidade: true, intervaloMeses: true, nfseReferencia: true } } },
+    where: { contratoId: { in: contratos.map((c) => c.id) }, situacao: "APLICADO", desfeitoEm: null },
+    select: { contratoId: true, anoReferencia: true, mesReferencia: true, valorAnterior: true, valorNovo: true, data: true, itensAntes: true, contrato: { select: { periodicidade: true, intervaloMeses: true, nfseReferencia: true } } },
     orderBy: [{ data: "desc" }, { criadoEm: "desc" }],
   }) : [];
   const centavos = (v: unknown) => Math.round(Number(v) * 100);
@@ -57,9 +56,9 @@ export async function valoresVigentes(db: Db, contratos: readonly { id: string; 
     let valor = atual.get(id) ?? 0;
     for (const r of reajustes) {
       if (r.contratoId !== id) continue;
+      const desde = desdeDoAplicado(r, r.contrato);
+      if (!desde) continue; // o avulso vale do mês em que foi aplicado em diante
       if (centavos(r.valorNovo) !== centavos(valor)) break;
-      const p = partesBR(r.data);
-      const desde = desdeDoReajuste(r.contrato, { ano: r.anoReferencia!, mes: r.mesReferencia! }, { ano: p.ano, mes: p.mes + 1 });
       if (ano * 12 + mes >= desde.ano * 12 + desde.mes) break;
       valor = Number(r.valorAnterior);
     }

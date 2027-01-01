@@ -1,5 +1,6 @@
 "use client";
 
+import { anosDecididos } from "@/lib/contratos/reajuste";
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { AVISO_SEM_CATEGORIA_CONTRATO, HREF_CATEGORIAS_PADRAO, vazioCategoriaDoContrato } from "@/lib/contratos/categoria";
 import { DICA_PRAZO_ATENDIMENTO, DICA_PRAZO_DAQUI_EM_DIANTE, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
@@ -780,7 +781,7 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
   const proximoReajuste = (
     <ProximoReajuste
       c={{ itens: itensContrato, desconto, status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteDataBase: publico.contratoPublico === false ? null : publico.reajusteDataBase, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
-      decididos={(initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
+      decididos={anosDecididos(initialData?.reajustes ?? [])}
       podeDecidir={isEditing && podePerm("contratos", "editar")}
     />
   );
