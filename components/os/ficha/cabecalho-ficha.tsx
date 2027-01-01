@@ -372,7 +372,7 @@ function BotaoDaAcao({ acao, os, onIr, gerarMedicao, pedidoAceite }: {
   }
   if (acao.tipo === "faturar") {
     return (
-      <div data-acao-principal="faturar">
+      <div className="max-sm:[&>button]:w-full" data-acao-principal="faturar">
         <BotaoFaturar url={`/api/ordens/${os.id}/faturar`} origem="OS" fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} compacto
           podeFaturar={os.status === "CONCLUIDA" && pode("financeiro", "medicoes")} podeVer={pode("financeiro", "visualizar")} />
       </div>
