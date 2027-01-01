@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { emissaoNoLugarDaCompetencia } from "@/lib/importacao/competencia-emissao";
 import { analisar, type ContextoImportacao } from "@/lib/importacao/motor";
 import {
-  COLUNAS_LANCAMENTOS, comNovos, defLancamentos, ehVirtual, erroDaPessoa, escolhidos, inexistentesDaPlanilha, leituraSugerida, lerCriar, pessoaDaLinha, tipoDaLinha, totaisDaPlanilha,
+  COLUNAS_LANCAMENTOS, COLUNAS_LIDAS_LANCAMENTOS, comNovos, defLancamentos, ehVirtual, erroDaPessoa, escolhidos, inexistentesDaPlanilha, leituraSugerida, lerCriar, pessoaDaLinha, tipoDaLinha, totaisDaPlanilha,
   type ContextosLancamentos, type Leitura,
 } from "@/lib/importacao/lancamentos";
+import { IMPORTACOES } from "@/lib/importacao/entidades";
 import { loteDeContas } from "@/lib/importacao/lotes-regras";
 
 const CNPJ_A = "11222333000181", CNPJ_X = "45723174000110";
@@ -110,6 +111,11 @@ it("a planilha antiga entra sem mudar nada: as colunas das duas são apelidos de
   expect(a.linhas[0]).toMatchObject({ status: "criar", dados: { tipo: "DESPESA", fornecedorId: "fB", valor: 50 } });
   expect(a.colunasIgnoradas).toEqual([]);
   expect(new Set(COLUNAS_LANCAMENTOS.flatMap((c) => [c.titulo, ...(c.apelidos ?? [])])).size).toBe(COLUNAS_LANCAMENTOS.flatMap((c) => [c.titulo, ...(c.apelidos ?? [])]).length);
+});
+it("o cabeçalho que as planilhas de receitas e de despesas entendem também vale na planilha única", () => {
+  const entende = new Set(COLUNAS_LIDAS_LANCAMENTOS.flatMap((c) => [c.titulo, ...(c.apelidos ?? [])]));
+  for (const e of ["receitas", "despesas"] as const)
+    expect([...IMPORTACOES[e].colunas, ...(IMPORTACOES[e].colunasLidas ?? [])].flatMap((c) => [c.titulo, ...(c.apelidos ?? [])]).filter((t) => !entende.has(t))).toEqual([]);
 });
 it("o desfazer do lote exclui (não apaga), como nas planilhas de um lado só", () => {
   expect([loteDeContas("lancamentos"), loteDeContas("receitas"), loteDeContas("produtos")]).toEqual([true, true, false]);

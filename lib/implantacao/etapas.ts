@@ -110,6 +110,8 @@ export interface Etapa {
   nota?: string;
   /** Não entra no progresso nem vira a "próxima etapa" */
   opcional: boolean;
+  /** A etapa importa as contas a receber e a pagar, pela planilha única (Importar receitas e despesas) */
+  planilhaLancamentos: boolean;
   /** A etapa importa a planilha "Fotos dos equipamentos" (assistente próprio: baixa as fotos dos links) */
   planilhaFotos: boolean;
   /** A etapa importa a planilha "Etiquetas QR dos equipamentos" (o mesmo assistente) */
@@ -137,6 +139,7 @@ interface DefinicaoEtapa {
   novo?: { href: string; rotulo: string } | ((temModulo: (m: string) => boolean) => { href: string; rotulo: string });
   nota?: string;
   opcional?: boolean;
+  planilhaLancamentos?: boolean;
   planilhaFotos?: boolean;
   planilhaEtiquetas?: boolean;
 }
@@ -240,8 +243,8 @@ const DEFINICOES = [
       { rotulo: "Contas a pagar", valor: c.financeiro?.contasPagar ?? 0 },
       ...itensConferencia(c.conferencia),
     ],
-    importacoes: ["contas-bancarias", "categorias-financeiras", "centros-custo", "fornecedores", "receitas", "despesas"], href: "/financeiro/contas-financeiras",
-    nota: "Importe nesta ordem: cada planilha usa as anteriores. Os clientes vêm antes, na etapa de clientes. A planilha de pessoas do sistema anterior serve para clientes e para fornecedores: a coluna perfil decide quem entra em cada uma.",
+    importacoes: ["contas-bancarias", "categorias-financeiras", "centros-custo", "fornecedores"], planilhaLancamentos: true, href: "/financeiro/contas-financeiras",
+    nota: "Importe nesta ordem: cada planilha usa as anteriores. Receitas e despesas entram por último, numa planilha só: o cliente, o fornecedor, a categoria e o centro que faltarem são criados na conferência. Os clientes vêm antes, na etapa de clientes. A planilha de pessoas do sistema anterior serve para clientes e para fornecedores: a coluna perfil decide quem entra em cada uma.",
   },
   {
     id: "primeiraOs", titulo: "Primeira OS", descricao: "Cliente, local e equipamento podem ser cadastrados na própria OS.", opcional: true,
@@ -279,7 +282,7 @@ export function montarEtapas(c: Contagens, temModulo: (m: string) => boolean, di
         ...(d.href ? { href: typeof d.href === "function" ? d.href(temModulo) : d.href } : {}),
         ...(d.novo ? { novo: typeof d.novo === "function" ? d.novo(temModulo) : d.novo } : {}),
         ...(d.nota ? { nota: d.nota } : {}),
-        opcional: !!d.opcional, planilhaFotos: !!d.planilhaFotos, planilhaEtiquetas: !!d.planilhaEtiquetas,
+        opcional: !!d.opcional, planilhaLancamentos: !!d.planilhaLancamentos, planilhaFotos: !!d.planilhaFotos, planilhaEtiquetas: !!d.planilhaEtiquetas,
       };
     });
 }

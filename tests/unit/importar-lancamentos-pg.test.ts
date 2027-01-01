@@ -202,6 +202,18 @@ describe.skipIf(!URL_PG)("importar receitas e despesas numa planilha só (Postgr
     expect((await lote(r.json.loteId)).status).toBe(404);
   });
 
+  it("planilha só de despesas, sem sinal de menos: cria o fornecedor com o CNPJ e a categoria, e lança as contas", async () => {
+    const cab = ["Fornecedor", "CNPJ do fornecedor", "Descrição", "Vencimento", "Valor", "Categoria"];
+    const ls = [["Tubos Serra Azul", CNPJ_NOVO, "Tubo de cobre", "05/01/2027", "1.890,10", "Tubulação"], ["Tubos Serra Azul", CNPJ_NOVO, "Conexões", "07/01/2027", "412,37", "Tubulação"], ["Galpão Vista Alegre", "", "Aluguel", "06/01/2027", "2.500,00", "Combustível"]];
+    const p = await enviar({ arquivo: arquivo(ls, cab), etapa: "previa" });
+    expect([p.json.leitura, p.json.colunasIgnoradas]).toEqual(["DESPESAS", []]);
+    expect(p.json.faltam.pessoas.map((x: any) => [x.nome, x.documento])).toEqual([["Galpão Vista Alegre", null], ["Tubos Serra Azul", "45723174000110"]]);
+    const r = await enviar({ arquivo: arquivo(ls, cab), etapa: "confirmar", criar: tudo(p.json) });
+    expect(r.json).toMatchObject({ ok: true, receitas: 0, despesas: 3, criados: { categorias: 1, fornecedores: 2 } });
+    const contas = await prisma.contaPagar.findMany({ where: { empresaId: "e1" }, orderBy: { dataVencimento: "asc" }, include: { fornecedorCadastro: true } });
+    expect(contas.map((c: any) => [c.descricao, Number(c.valorTotal), c.fornecedorCadastro?.nome])).toEqual([["Tubo de cobre", 1890.1, "Tubos Serra Azul"], ["Aluguel", 2500, "Galpão Vista Alegre"], ["Conexões", 412.37, "Tubos Serra Azul"]]);
+  });
+
   it("o modelo tem uma receita e uma despesa de exemplo e volta sem erro de leitura; a planilha de erros sai com o motivo", async () => {
     const { GET } = await import("@/app/api/importacao/lancamentos/modelo/route");
     for (const formato of ["xlsx", "csv"]) {
