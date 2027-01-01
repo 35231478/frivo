@@ -92,11 +92,27 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     expect([o.status, o.enviadoEm, Number(o.totalGeral), o.clienteId, o.unidadeId, o.prazoExecucao, o.garantiaServico, o.descricao]).toEqual(["RASCUNHO", null, edicao.total, "cj", "unj", "5 dias úteis", "90 dias", "Três consultórios"]);
     const s = o.servicos[0];
     expect([s.descricao, Number(s.quantidade), Number(s.valorTotal), Number(s.metrosLinha), s.materiais.length]).toEqual(["Instalação de split hi-wall 12.000 BTU/h — Inclui vácuo e teste", 3, 2430, 5, 2]);
-    expect(Number(s.materiais.find((m: any) => m.produtoId === "ptubo").quantidade)).toBe(5);
+    expect(Number(s.materiais.find((m: any) => m.produtoId === "ptubo").quantidade)).toBe(15); // 5 m em cada um dos 3
     expect(r.linhas).toEqual(expect.arrayContaining(["Cliente: Clínica do Dr. João", "Total: R$ 2.430,00", "Prazo de execução: 5 dias úteis"]));
     // O selo vale uma vez
     expect((await confirmar(p!.token, edicao)).status).not.toBe(200);
     expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(1);
+  });
+
+  it("peça cobrada à parte acompanha a quantidade: o total do cartão é o que o orçamento grava", async () => {
+    await prisma.servicoMaterial.create({ data: { servicoId: "s9", produtoId: "psup", quantidade: 1, comportamento: "VENDA_A_PARTE" } });
+    const r = await pedir("orçamento pro dr. joão de 3 instalações de split de 9 mil, faz um orçamento", { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split de 9 mil", quantidade: 3 }] });
+    const edicao = montarEdicaoOrcar(r.p!.orcar!)!;
+    expect(edicao.total).toBe(1980); // 3 × 600 + 3 suportes × 60
+    const c = await confirmar(r.p!.token, edicao);
+    expect([c.status, c.texto.includes("mudou")]).toEqual([200, false]);
+    const o = await novo();
+    expect([Number(o.totalGeral), Number(o.produtos[0].quantidade)]).toEqual([1980, 3]);
+    // Outra quantidade no cartão: a peça acompanha
+    const r2 = await pedir("faz um orçamento pro dr. joão de 3 instalações de split de 9 mil", { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split de 9 mil", quantidade: 3 }] });
+    const f = r2.p!.orcar!, e2 = montarEdicaoOrcar({ ...f, itens: [{ ...f.itens[0], quantidade: 2 }] })!;
+    expect(e2.total).toBe(1320);
+    expect((await confirmar(r2.p!.token, e2)).status).toBe(200);
   });
 
   it("o preço: dito, da tabela do cliente, do cadastro ou em branco, e cada item diz qual", async () => {
