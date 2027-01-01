@@ -5,6 +5,7 @@
  *  - condensadora que vai para outro cliente: as evaporadoras que ficaram deixam de estar ligadas a ela.
  * `avisosDaMudanca` diz antes; `aplicarMudanca` faz, depois de gravado o cadastro.
  */
+import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { prisma } from "@/lib/prisma";
 import { plural } from "@/lib/texto/plural";
 import { futurasComEquipamento, recolocarEquipamentoNasFuturas, retirarEquipamentoDasFuturas, textoRetirada, type Ator } from "@/lib/pmoc-futuras-server";
@@ -16,7 +17,7 @@ const numeros = (l: { numero: string; chamadoNumero: string | null }[]) => l.sli
 /** null = equipamento ou local não é da empresa; [] = o local é o mesmo */
 export async function avisosDaMudanca(empresaId: string, equipamentoId: string, unidadeId: string): Promise<string[] | null> {
   const [eq, nova] = await Promise.all([
-    prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { unidadeId: true, unidade: { select: { nome: true, clienteId: true } } } }),
+    prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { unidadeId: true, ligadaA: { select: { nome: true, tipo: true, marca: true, modelo: true, capacidade: true, ativo: true, unidadeId: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true, clienteId: true } } } }, unidade: { select: { nome: true, clienteId: true } } } }),
     prisma.unidade.findFirst({ where: { id: unidadeId, empresaId }, select: { clienteId: true } }),
   ]);
   if (!eq || !nova) return null;
@@ -30,7 +31,7 @@ export async function avisosDaMudanca(empresaId: string, equipamentoId: string, 
       select: { numero: true, chamadoNumero: true }, orderBy: { criadoEm: "desc" },
     }),
     futurasComEquipamento(equipamentoId, empresaId),
-    prisma.equipamento.count({ where: { empresaId, ligadaAId: equipamentoId, ativo: true, unidade: { clienteId: { not: nova.clienteId } } } }),
+    prisma.equipamento.count({ where: { empresaId, ligadaAId: equipamentoId, ativo: true, ...(outroCliente ? { unidade: { clienteId: { not: nova.clienteId } } } : { unidadeId: { not: unidadeId } }) } }),
   ]);
   const a: string[] = [];
   const [feita, continua] = feitas === 1 ? ["OS concluída", "continua"] : ["OS concluídas", "continuam"];
@@ -41,6 +42,10 @@ export async function avisosDaMudanca(empresaId: string, equipamentoId: string, 
     a.push(outroCliente ? `Sai de ${quais}.` : `Leva ${quais} para o novo local.`);
   }
   if (outroCliente && ligadas) a.push(`${plural(ligadas, "evaporadora deixa", "evaporadoras deixam")} de estar ligada${ligadas === 1 ? "" : "s"} a esta unidade externa.`);
+  // No mesmo cliente a ligação fica (a externa pode servir dois locais): quem muda fica sabendo e decide
+  else if (ligadas) a.push(`${plural(ligadas, "evaporadora ligada continua", "evaporadoras ligadas continuam")} em outro local. Conferir a ligação.`);
+  const externa = eq.ligadaA;
+  if (externa?.ativo && externa.unidade.clienteId === nova.clienteId && externa.unidadeId !== unidadeId) a.push(`Continua ligada à unidade externa ${nomeOuFabricante(externa)}, em ${externa.unidade.nome}. Conferir a ligação.`);
   return a;
 }
 
