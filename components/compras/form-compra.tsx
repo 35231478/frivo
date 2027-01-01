@@ -47,7 +47,7 @@ import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
-import { comoComprou, fatorDigitadoVale, pedeConversao, valorPelaConversao } from "@/lib/compras/item-medida";
+import { comoComprou, fatorDigitadoVale, aceitaConversao, valorPelaConversao } from "@/lib/compras/item-medida";
 import { ConversaoDoItem } from "@/components/compras/conversao-item";
 import { formatarFator } from "@/lib/estoque/preco";
 import { LABEL_MOVIMENTO, LABEL_TIPO_COMPRA, SEM_CUSTOS, TIPOS_COMPRA, faltaNaCompra, totaisDaCompra, totalDaLinha, type CustosCompra, type MovimentoTela, type TipoCompra } from "@/lib/compras/movimento";
@@ -185,7 +185,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
   const [nota, setNota] = useState<NotaDisponivel | null>(notaFixa ?? null);
 
   const unidadeProduto = (it: ItemForm) => produtos.find((p) => p.id === it.produtoId)?.unidade ?? it.unidadeProduto;
-  const fatorDe = (it: ItemForm) => { const f = lerNumeroCampo(it.fator); return !pelaNota && pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && fatorDigitadoVale(f) ? f : null; };
+  const fatorDe = (it: ItemForm) => { const f = lerNumeroCampo(it.fator); return !pelaNota && aceitaConversao(it.produtoId, it.unidade, unidadeProduto(it)) && fatorDigitadoVale(f) ? f : null; };
   const comFator = (it: ItemForm) => { const f = fatorDe(it); return f != null && { fatorConversao: f }; };
   const linhas = useMemo(() => itens.filter((i, k) => i.descricao.trim() || i.produtoId || k === 0)
     .map((i) => ({ _k: i._k, id: i.id, produtoId: i.produtoId || null, descricao: i.descricao.trim(), quantidade: lerNumeroCampo(i.quantidade) ?? 0, unidade: i.unidade.trim() || "un", valorEstimado: i.valor, ...comFator(i) })), // eslint-disable-next-line react-hooks/exhaustive-deps -- fatorDe lê só itens e produtos

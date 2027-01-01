@@ -20,7 +20,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
 import type { Faltante } from "@/lib/orcamentos/compra-faltantes";
 import { round2 } from "@/lib/arredondar";
-import { MSG_CASAS, comoComprou, fatorDigitadoVale, pedeConversao, quantidadeCabe, valorPelaConversao } from "@/lib/compras/item-medida";
+import { MSG_CASAS, comoComprou, fatorDigitadoVale, aceitaConversao, quantidadeCabe, valorPelaConversao } from "@/lib/compras/item-medida";
 import { ConversaoDoItem } from "@/components/compras/conversao-item";
 import { formatarFator } from "@/lib/estoque/preco";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
@@ -149,7 +149,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
   }, [ultimas]);
 
   const unidadeProduto = (it: ItemForm) => produtos.find((p) => p.id === it.produtoId)?.unidade ?? it.unidadeProduto;
-  const fatorDe = (it: ItemForm) => { const f = lerNumeroCampo(it.fator); return pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && fatorDigitadoVale(f) ? f : null; };
+  const fatorDe = (it: ItemForm) => { const f = lerNumeroCampo(it.fator); return aceitaConversao(it.produtoId, it.unidade, unidadeProduto(it)) && fatorDigitadoVale(f) ? f : null; };
   const comFator = (it: ItemForm) => { const f = fatorDe(it); return f != null && { fatorConversao: f }; };
   /** O preço da última compra é por unidade do produto: na linha convertida, vale o do rolo */
   function sugerido(it: ItemForm, u: UltimaCompra | null | undefined) { return u && u.valorUnitario > 0 ? reais(round2(u.valorUnitario * (fatorDe(it) ?? 1))) : ""; }
@@ -291,10 +291,8 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
-              {pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && (
-                <div className="col-span-12"><ConversaoDoItem produtoId={it.produtoId} unidade={it.unidade} unidadeProduto={unidadeProduto(it)} fator={it.fator} quantidade={lerNumeroCampo(it.quantidade) ?? 0}
-                  fornecedorId={fornecedorId} onFator={(fator) => mudarMedida(it._k, { fator })} /></div>
-              )}
+              <ConversaoDoItem className="col-span-12" produtoId={it.produtoId} unidade={it.unidade} unidadeProduto={unidadeProduto(it)} fator={it.fator} quantidade={lerNumeroCampo(it.quantidade) ?? 0}
+                  fornecedorId={fornecedorId} onFator={(fator) => mudarMedida(it._k, { fator })} />
               {u && (
                 <p className="col-span-12 text-[11px] text-ink-muted -mt-1" data-dica-ultima-compra={it.produtoId}>
                   {textoUltimaCompra(u, fmtDica)}

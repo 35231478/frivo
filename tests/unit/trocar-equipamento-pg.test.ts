@@ -14,6 +14,7 @@ const AGORA = new Date("2026-12-24T12:00:00Z");
 vi.setConfig({ testTimeout: 60_000 });
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: async () => sessao.atual }));
+vi.mock("@/lib/auth-portal", async (o) => ({ ...(await o<typeof import("@/lib/auth-portal")>()), getPortalSession: async () => null }));
 
 describe.skipIf(!URL_PG)("trocar por outro (PostgreSQL real)", () => {
   let prisma: any;
@@ -146,6 +147,27 @@ describe.skipIf(!URL_PG)("trocar por outro (PostgreSQL real)", () => {
     const s = await chamar("b", NOVO);
     expect(s.status).toBe(201);
     expect((await prisma.qrcode.findFirst({ where: { codigo: "QR-8" } })).equipamentoId).toBe("b");
+  });
+
+  it("trocado com visita marcada: quem lê a etiqueta vê o novo, o antigo não anuncia a visita e a OS avisa", async () => {
+    await prisma.qrcode.deleteMany({}); await etiqueta("a");
+    const quando = new Date("2027-01-20T12:00:00Z");
+    await prisma.ordemServico.create({ data: { id: "M-1", empresaId: "e1", clienteId: "c1", unidadeId: "sul", equipamentoId: "a", numero: "M-1", descricao: "Corretiva", tipoOsId: "to", criadoPorId: "u1", status: "EM_ANDAMENTO",
+      atividades: { create: { empresaId: "e1", titulo: "Corretiva", tipoOsId: "to", status: "AGENDADA", dataAgendada: quando, equipamentos: { create: { equipamentoId: "a" } } } } } });
+    const qr = async () => { const { default: P } = await import("@/app/(publico)/qr/[token]/page"); return ((await P({ params: Promise.resolve({ token: "tok-QR-7" }) })) as any).props.dados; };
+    expect((await qr()).proxima).toMatchObject({ tipo: "Preventiva" });
+    const r = await chamar("a", { ...NOVO, levarEtiqueta: "QR-7" });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    // A etiqueta abre o novo, ativo, sem a visita que ficou com o antigo
+    const lido = await qr();
+    expect([!!lido.inativo, lido.proxima, JSON.stringify(lido).includes("Daikin")]).toEqual([false, null, true]);
+    const { carregarHistoricoEquipamento } = await import("@/lib/equipamento-historico"), { proximaVisita } = await import("@/lib/equipamentos/atendimentos"), { GET } = await import("@/app/api/ordens/[id]/atividades/[atividadeId]/atendimento/route");
+    const antigo = await prisma.equipamento.findUnique({ where: { id: "a" } }), doAntigo = await carregarHistoricoEquipamento("e1", "a");
+    expect(doAntigo.map((e) => e.status)).toContain("AGENDADA");
+    expect(proximaVisita(doAntigo, antigo.ativo, AGORA.getTime())).toBeUndefined();
+    const visita = await prisma.atividadeOs.findFirst({ where: { ordemServicoId: "M-1" } });
+    const naOs = await (await GET(new NextRequest("http://x/api"), { params: Promise.resolve({ id: "M-1", atividadeId: visita.id }) })).json();
+    expect(naOs.equipamentos.map((e: any) => [e.equipamentoId, e.inativo])).toEqual([["a", true]]);
   });
 
   it("etiqueta cancelada não aparece na prévia, e cancelada no meio desfaz a troca inteira", async () => {

@@ -219,6 +219,36 @@ describe.skipIf(!URL_PG)("Frivo IA: remarcar e trocar o técnico (PostgreSQL rea
     expect([...new Set([v.tecnicoId, ...v.tecnicosEquipe.map((x: any) => x.tecnicoId)])].sort()).toEqual(["t-bruno", "t-rafael"]);
   });
 
+  it("visita atrasada de hoje, remarcada ou passada a outro: sai de Precisa da sua atenção, de Equipe hoje e da próxima atrasada", async () => {
+    const { dadosAtencao, dadosEquipe } = await import("@/lib/dashboard/visao-geral-server");
+    const quem = { id: "u-e1", role: "ADMIN", permissoes: permissoesTotais() } as any;
+    const painel = async () => {
+      const linhas = (await dadosEquipe("e1", AGORA)).linhas, de = (t: string) => linhas.find((l) => l.chave === t);
+      return { naoIniciadas: (await dadosAtencao("e1", quem, AGORA)).naoIniciadas, bruno: de("t-bruno")?.atraso ?? null, seguinte: de("t-bruno")?.seguinteAtrasada?.numero ?? null, marcos: de("t-md")?.atraso ?? null };
+    };
+    const base = await painel();
+    expect([base.bruno, base.seguinte]).toEqual([null, null]);
+    const visitaDe = (id: string, hora: string, status = "AGENDADA") => prisma.atividadeOs.create({ data: { id, empresaId: "e1", ordemServicoId: "os-308", titulo: "Retorno", status, tecnicoId: "t-bruno", dataAgendada: new Date(`2026-12-15T${hora}:00-03:00`) } });
+    await visitaDe("at-manha", "09:20");
+    expect(await painel()).toEqual({ ...base, naoIniciadas: base.naoIniciadas + 1, bruno: "Não iniciada há 40 min" });
+    const p = await cartao("preparar_agendamento", { os: "308", visitaHora: "09:20", data: "2026-12-15", hora: "15:00" });
+    expect((await confirmar(p.token)).status).toBe(200);
+    expect(await painel()).toEqual(base);
+    // Ocupado em outra visita, a seguinte atrasada aparece; remarcada para outro dia, some
+    await visitaDe("at-agora", "08:00", "EM_ANDAMENTO"); await visitaDe("at-seguinte", "09:30");
+    expect(await painel()).toEqual({ ...base, naoIniciadas: base.naoIniciadas + 1, seguinte: "OS-308" });
+    const s = await cartao("preparar_agendamento", { os: "308", visitaHora: "09:30", data: "2026-12-17" });
+    const r = await confirmar(s.token);
+    expect(await painel()).toEqual(base);
+    // O Desfazer devolve a hora, e o atraso volta; passada a outro técnico, o atraso vai com ela
+    expect((await confirmar(r.json.feito.desfazer.token)).status).toBe(200);
+    expect((await painel()).seguinte).toBe("OS-308");
+    const t = await cartao("preparar_troca_tecnico", { os: "308", visitaHora: "09:30", tecnico: "marcos dias" });
+    expect((await confirmar(t.token)).status).toBe(200);
+    expect(await painel()).toEqual({ ...base, naoIniciadas: base.naoIniciadas + 1, marcos: "Não iniciada há 30 min" });
+    await prisma.atividadeOs.deleteMany({ where: { id: { startsWith: "at-" } } });
+  });
+
   it("quem só vê a OS não prepara; o perfil de técnico não vê o e-mail do cliente", async () => {
     const { ferramentasDisponiveis } = await import("@/lib/ia/ferramentas");
     const so = permissoesTotais(); (so as any).ordens = { ...(so as any).ordens, editar: false };
