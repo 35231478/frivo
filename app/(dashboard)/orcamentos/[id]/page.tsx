@@ -94,14 +94,16 @@ export default async function OrcamentoDetalhePage({
         descontoPedidoPor: { select: { nome: true } }, descontoDecididoPor: { select: { nome: true } },
         // Parte 18e: marcadores e contratante (as "Etiquetas" e o "Contratante" do Field)
         marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
-        contratante: { select: { id: true, nome: true, nomeFantasia: true } },
+        contratante: { select: { id: true, nome: true, nomeFantasia: true, tipoPessoa: true } },
         contratoGerado: { select: { id: true, numero: true } },
         osGerada: { select: { id: true, numero: true, status: true } },
         // R5: a OS de onde o orçamento nasceu (a vistoria)
         osOrigem: { select: { id: true, numero: true, status: true } },
         ordensServico: {
           include: {
-            ordemServico: { select: { id: true, numero: true, status: true, descricao: true, criadoEm: true, empresaId: true, relatorios: SELECT_RELATORIO_CLIENTE_OS } },
+            ordemServico: { select: { id: true, numero: true, status: true, descricao: true, criadoEm: true, empresaId: true, relatorios: SELECT_RELATORIO_CLIENTE_OS,
+              // Sem visita marcada: o orçamento aprovado oferece agendar
+              _count: { select: { atividades: { where: { OR: [{ dataAgendada: { not: null } }, { iniciadaEm: { not: null } }] } } } } } },
           },
         },
       },
@@ -214,6 +216,13 @@ export default async function OrcamentoDetalhePage({
   // A mesma regra do "Cliente aprovou" (Mais ações), para a aba vazia ter o próximo passo
   const podeRegistrarAprovacao = respostaPorFora(etapa, { aprova: pode(u.permissoes, "orcamentos", "aprovar", u.role), edita: pode(u.permissoes, "orcamentos", "editar", u.role), travaDesconto: travaDoDesconto(orcamento) }).aprovou;
 
+  // Pessoa física sem contato cadastrado: quem aprova é o próprio cliente
+  const quemAprova = contatos.length || (orcamento.contratante ?? orcamento.cliente).tipoPessoa !== "FISICA" ? contatos : [{ nome: (orcamento.contratante ?? orcamento.cliente).nome, principal: true }];
+  // Aprovado e a OS ainda sem visita: o próximo passo é agendar
+  const osParaAgendar = orcamento.status === "APROVADO" && podeVerOs && pode(u.permissoes, "ordens", "editar", u.role)
+    ? orcamento.ordensServico.find(({ ordemServico: o }) => ["ABERTA", "AGUARDANDO_ATENDIMENTO"].includes(o.status) && !o._count.atividades)?.ordemServico : null;
+  const agendarOs = osParaAgendar ? { id: osParaAgendar.id } : null;
+
   // O desconto que passou do limite do perfil: a situação, quem decide e o que fica travado até lá
   const situacaoDesconto = orcamento.status === "CANCELADO" ? null : situacaoDoDesconto(orcamento.descontoAprovacao);
   const naoDecide = situacaoDesconto ? motivoNaoDecide({ situacao: situacaoDesconto, pedidoPorId: orcamento.descontoPedidoPorId }, await quemDecideDesconto(u)) : null;
@@ -231,7 +240,7 @@ export default async function OrcamentoDetalhePage({
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
         {etapa === "RECUSADO" && orcamento.recusaMotivo && <AvisoRecusado quem={orcamento.recusadoPor} motivo={orcamento.recusaMotivo} em={orcamento.recusadoEm} />}
         {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
-        {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar /></div>}
+        {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar contatos={quemAprova} secundario={etapa === "RASCUNHO"} /></div>}
         <section className="card-padded" data-dados-orcamento>
           <div className="mb-4 flex items-center justify-between gap-3">
             <h3 className="card-title">{orcamento.dataVenda ? "Identificação" : "Dados do orçamento"}</h3>
@@ -422,7 +431,7 @@ export default async function OrcamentoDetalhePage({
           </div>
         )}
       {!osDoOrcamento && orcamento.status !== "APROVADO" && (
-        <PrimeiraVez compacto {...semOs(orcamento, { geraOs: naAprovacao?.aprovacaoGeraOs ?? true })} acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-os-vazio />
+        <PrimeiraVez compacto {...semOs(orcamento, { geraOs: naAprovacao?.aprovacaoGeraOs ?? true })} acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} contatos={quemAprova} />} data-os-vazio />
       )}
     </div>
   );
@@ -468,7 +477,7 @@ export default async function OrcamentoDetalhePage({
         )}
       {contasReceber.length === 0 && !temFaturas && !obraQueCobra && (
         <PrimeiraVez compacto {...semCobranca(orcamento, { geraCobranca: naAprovacao?.aprovacaoGeraCobranca ?? true, financeiro: comFinanceiro, podeFaturar, veFinanceiro })}
-          acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-cobranca-vazio />
+          acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} contatos={quemAprova} />} data-cobranca-vazio />
       )}
     </div>
   );
@@ -482,11 +491,11 @@ export default async function OrcamentoDetalhePage({
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: veFinanceiro || podeFaturar ? Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) : undefined }]}
         topo={{
           id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
-          contatos, desconto: situacaoDesconto && { situacao: situacaoDesconto, naoDecide }, total: formatarMoeda(Number(orcamento.totalGeral)),
+          contatos: quemAprova, agendarOs, desconto: situacaoDesconto && { situacao: situacaoDesconto, naoDecide }, total: formatarMoeda(Number(orcamento.totalGeral)),
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}
         compartilhar={
-          <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
+          <AcoesEnvio orcamentoId={orcamento.id} clienteId={orcamento.clienteId} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
             etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} venda={!!orcamento.dataVenda} travaDesconto={travaDesconto} />
         }
         ia={comIa ? <ElaborarComIA orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={podeEditarMarcas && orcamento.status !== "CANCELADO"}

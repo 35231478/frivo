@@ -12,6 +12,10 @@
  *  - item ALTERADO À MÃO depois disso não é sobrescrito ao mudar os metros: o padrão dele acompanha, a quantidade fica,
  *    e a diferença soma pela regra de sempre ((quantidade − padrão) × venda). "Voltar ao padrão" desfaz.
  * Itens fora do kit seguem como sempre. O cliente continua vendo só a lista, sem valores.
+ *
+ * QUANTIDADE DO SERVIÇO: a composição é o que UMA unidade do serviço usa. A linha guarda esse valor em cada material
+ * (`quantidadePorUnidade`), e o padrão é ele × a quantidade da linha (5 m de um serviço que usa 1 m = 5 m). Material sem
+ * esse valor não multiplica: o avulso (a quantidade digitada já é a da linha) e o gravado antes desta regra.
  */
 
 export interface ItemDoKitComMetros { quantidade: unknown; escalaComprimento?: boolean | null; arredondaCima?: boolean | null }
@@ -26,6 +30,8 @@ export interface MaterialComMetros {
   /** Quanto por metro (na unidade do estoque): a quantidade do kit × quantos kits */
   quantidadePorMetro?: number | null;
   alteradoMao?: boolean | null;
+  /** Quanto UMA unidade do serviço usa, no comprimento padrão; vazio = não acompanha a quantidade do serviço */
+  quantidadePorUnidade?: number | null;
 }
 
 export interface MetrosDaLinha { metrosLinha?: unknown; metrosPadrao?: unknown; valorMetroAdicional?: unknown }
@@ -78,14 +84,27 @@ export function ajusteDosMetros(l: MetrosDaLinha | null | undefined): number {
 }
 
 /**
- * Recalcula os materiais da linha para os metros: o padrão dos que acompanham passa a ser o dos metros; a quantidade
- * também, menos a do item alterado à mão (fica a digitada). Os outros não mudam.
+ * Refaz os materiais da linha pela quantidade do serviço e pelos metros: o padrão de cada um passa a ser o de uma unidade
+ * (nos metros da linha, se acompanha) × a quantidade do serviço. A quantidade vai junto, menos a que foi mudada à mão
+ * (fica a digitada; "não usado" continua zero). Quantidade do serviço vazia ou zero (campo em digitação): nada muda.
  */
-export function aplicarMetros<T extends MaterialComMetros>(ms: readonly T[], metros: number): T[] {
+export function materiaisDaLinha<T extends MaterialComMetros>(ms: readonly T[], l: MetrosDaLinha & { quantidade: unknown }): T[] {
+  const vezes = num(l.quantidade);
+  if (!(vezes > 0)) return [...ms];
+  return refazer(ms, vezes, temMetros(l) ? metrosDaLinha(l) : null);
+}
+
+/** Só os metros, numa unidade do serviço */
+export const aplicarMetros = <T extends MaterialComMetros>(ms: readonly T[], metros: number): T[] => refazer(ms, 1, metros);
+
+function refazer<T extends MaterialComMetros>(ms: readonly T[], vezes: number, metros: number | null): T[] {
   return ms.map((m) => {
-    if (!m.escalaComprimento || m.quantidadePorMetro == null || !Number.isFinite(metros) || metros < 0) return m;
-    const padrao = quantidadeNosMetros(Number(m.quantidadePorMetro), metros, m.arredondaCima);
-    return m.alteradoMao ? { ...m, quantidadePadrao: padrao } : { ...m, quantidadePadrao: padrao, quantidade: padrao };
+    const porMetro = m.escalaComprimento && m.quantidadePorMetro != null && metros != null && Number.isFinite(metros) && metros >= 0;
+    if (!porMetro && m.quantidadePorUnidade == null) return m;
+    const deUma = porMetro ? quantidadeNosMetros(Number(m.quantidadePorMetro), metros, m.arredondaCima) : Number(m.quantidadePorUnidade);
+    const padrao = arred(arred(deUma * (m.quantidadePorUnidade == null ? 1 : vezes), 6), 3);
+    const aMao = m.escalaComprimento ? !!m.alteradoMao : arred(m.quantidade, 3) !== arred(m.quantidadePadrao, 3);
+    return aMao ? { ...m, quantidadePadrao: padrao } : { ...m, quantidadePadrao: padrao, quantidade: padrao };
   });
 }
 
@@ -127,12 +146,13 @@ export function camposMetrosParaGravar(l: MetrosDaLinha) {
   return { metrosLinha: round2(metrosDaLinha(l)), metrosPadrao: round2(num(l.metrosPadrao)), valorMetroAdicional: v > 0 ? round2(v) : 0 };
 }
 
-/** As colunas de metros do MATERIAL para gravar (orçamento e OS) */
+/** As colunas de metros e da quantidade por unidade do MATERIAL para gravar (orçamento e OS) */
 export function camposMetrosDoMaterial(m: Partial<MaterialComMetros>) {
   const escala = !!m.escalaComprimento && m.quantidadePorMetro != null;
   return {
     escalaComprimento: escala, arredondaCima: escala && !!m.arredondaCima,
     quantidadePorMetro: escala ? arred(Number(m.quantidadePorMetro), 6) : null, alteradoMao: escala && !!m.alteradoMao,
+    quantidadePorUnidade: m.quantidadePorUnidade == null ? null : arred(Number(m.quantidadePorUnidade), 6),
   };
 }
 
@@ -142,6 +162,9 @@ export function metrosParaTela(l: { metrosLinha?: unknown; metrosPadrao?: unknow
   return l.metrosPadrao == null ? {} : { metrosLinha: nOuNulo(l.metrosLinha), metrosPadrao: nOuNulo(l.metrosPadrao), valorMetroAdicional: nOuNulo(l.valorMetroAdicional) };
 }
 /** O material gravado → a tela */
-export function metrosDoMaterialParaTela(m: { escalaComprimento?: boolean | null; arredondaCima?: boolean | null; quantidadePorMetro?: unknown; alteradoMao?: boolean | null }) {
-  return m.escalaComprimento ? { escalaComprimento: true, arredondaCima: !!m.arredondaCima, quantidadePorMetro: nOuNulo(m.quantidadePorMetro), alteradoMao: !!m.alteradoMao } : {};
+export function metrosDoMaterialParaTela(m: { escalaComprimento?: boolean | null; arredondaCima?: boolean | null; quantidadePorMetro?: unknown; alteradoMao?: boolean | null; quantidadePorUnidade?: unknown }) {
+  return {
+    ...(m.escalaComprimento && { escalaComprimento: true, arredondaCima: !!m.arredondaCima, quantidadePorMetro: nOuNulo(m.quantidadePorMetro), alteradoMao: !!m.alteradoMao }),
+    ...(m.quantidadePorUnidade != null && { quantidadePorUnidade: Number(m.quantidadePorUnidade) }),
+  };
 }

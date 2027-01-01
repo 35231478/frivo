@@ -292,7 +292,7 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
   return (
     <div className="card-padded" data-pagamento-venda>
       <FormSection title="Informações de pagamento">
-        <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2", !recorrente && (aVista && comConta ? "lg:grid-cols-6" : aVista ? "lg:grid-cols-5" : "lg:grid-cols-4"))}>
+        <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2", !recorrente && (aVista && comConta ? "lg:grid-cols-6" : aVista ? "lg:grid-cols-5" : "lg:grid-cols-4"))} data-form-grade={recorrente ? 2 : undefined}>
           <FormField label="Forma de pagamento" name="formaPagamento" valor={forma}>
             {campoForma ?? (
               <Select value={forma} onChange={(e) => onForma(e.target.value)} data-forma-venda>

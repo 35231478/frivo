@@ -17,6 +17,7 @@ import { AvisoSomenteLeitura } from "@/components/acesso/aviso-somente-leitura";
 import { ModulosProvider } from "@/components/providers/modulos-provider";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import { FaixaConexao } from "@/components/pwa/faixa-conexao";
+import { EnviarJaFeitas } from "@/components/os/ja-feita/enviar-pendentes";
 import { CascaTecnico } from "@/components/tecnico/casca-tecnico";
 import { Avisos } from "@/components/ui/avisos";
 import { emModoTecnico } from "@/lib/tecnico/modo";
@@ -142,6 +143,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
             {session.user.somenteLeitura === true && <AvisoSomenteLeitura empresa={sessao.user.empresaNome} />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <FaixaConexao />
+            {/* OS do que já foi feito, confirmada sem internet: sobe quando o sinal volta */}
+            <EnviarJaFeitas usuarioId={session.user.id} />
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada
                 (--folga-anotacoes; sem ela, os 1.5rem de sempre): o rodapé do formulário rola até acima dele */}

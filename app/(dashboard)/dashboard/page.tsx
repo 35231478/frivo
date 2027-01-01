@@ -122,15 +122,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <div className="max-lg:flex max-lg:flex-col max-lg:gap-6 lg:space-y-6" data-visao-geral data-painel="operacional">
       <AtualizarSozinha />
-      {/* As faixas finas do topo: o convite dos avisos (some depois de ativar) e a implantação até 100% */}
-      <div className="space-y-2 empty:hidden">
-        <ConviteNotificacoes />
-        {destaqueNoPainel(podeConfigurar, implantacao?.progresso) && <DestaqueImplantacao progresso={implantacao!.progresso} />}
-      </div>
-      {primeirosPassos && <PrimeirosPassos dados={primeirosPassos} />}
-
+      {/* O título e o Personalizar abrem a tela, também na empresa nova (como a Visão Geral do Conta Azul e o Início do Field) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
+        {/* No celular, o Personalizar fica ao lado da data, e não sozinho na linha de baixo */}
+        <div className="min-w-0 max-sm:min-w-[60%] max-sm:flex-1">
           <h1 className="text-xl font-medium text-ink" data-painel-titulo>Início</h1>
           <p className="text-sm text-ink-muted" data-linha-do-dia>{linhaDoInicio(hoje, deHoje ? deHoje.filter((a) => a.situacao !== "CANCELADA").length : null)}{" · "}<span className="whitespace-nowrap tabular-nums" data-atualizado>atualizado às {horaBR(new Date())}</span></p>
         </div>
@@ -144,6 +139,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           )}
         </div>
       </div>
+
+      {/* Depois do título, como no Field, as faixas finas: o convite dos avisos (some depois de ativar) e a implantação até 100% */}
+      <div className="space-y-2 empty:hidden">
+        <ConviteNotificacoes />
+        {destaqueNoPainel(podeConfigurar, implantacao?.progresso) && <DestaqueImplantacao progresso={implantacao!.progresso} />}
+      </div>
+      {primeirosPassos && <PrimeirosPassos dados={primeirosPassos} />}
 
       {comIA && <CampoPerguntaIA podeAnexar={temModulo("financeiro") && podeVer("financeiro", "fluxoCaixa")}
         perguntas={temModulo("ordens") && podeVer("ordens", "visualizar") && !Object.keys(filtroOrdens(session.user)).length ? PERGUNTAS_INICIO : []} />}

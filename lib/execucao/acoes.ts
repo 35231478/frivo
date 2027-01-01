@@ -841,7 +841,8 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
   if (semPedido) return erro(409, semPedido);
   // A hora do início (atividade esquecida em andamento): a do toque no aparelho, mesmo que a fila chegue depois
   const iniciadaEm = momentoDaConclusao(relogio);
-  const { count } = await prisma.atividadeOs.updateMany({ where: { id: ctx.atividade.id, status: "AGENDADA" }, data: { status: "EM_ANDAMENTO", iniciadaEm } });
+  // O que já foi feito abre com as horas reais: o início não muda (o toque aceita só até 7 dias atrás)
+  const { count } = await prisma.atividadeOs.updateMany({ where: { id: ctx.atividade.id, status: "AGENDADA" }, data: { status: "EM_ANDAMENTO", ...(!ctx.atividade.concluidaEm && { iniciadaEm }) } });
   if (count) {
     // Retorno: o "não atendido" que o encerramento da visita anterior escreveu não vale nesta (o motivo fica na pausa e no
     // histórico da OS). Sem isto, a OS concluía sem ninguém fazer o equipamento, e o feito saía com "precisa voltar"
@@ -909,8 +910,10 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
   // A data da conclusão (Desempenho: "no prazo"): a hora do toque no aparelho, mesmo que a fila chegue depois
   const toque = momentoDaConclusao(relogio);
   // Tempo suspeito (esqueceu de concluir): vale o término que o técnico confirmou, se ficou entre o início e o toque
-  let concluidaEm = toque;
-  if (d.terminoEm) {
+  // O que já foi feito: o término informado na abertura fica, mesmo concluindo dias depois
+  const informado = atividade.concluidaEm ?? null;
+  let concluidaEm = informado ?? toque;
+  if (d.terminoEm && !informado) {
     const a = await prisma.atividadeOs.findUnique({ where: { id: atividade.id }, select: { iniciadaEm: true, dataAgendada: true } });
     if (!terminoValido(d.terminoEm, inicioDaAtividade(a ?? {}), toque)) return erro(422, MSG_TERMINO_FORA);
     concluidaEm = new Date(Math.min(new Date(d.terminoEm).getTime(), toque.getTime()));
@@ -939,7 +942,7 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
   await prisma.osHistorico.create({
     data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${atividade.titulo}": ${atividade.status} → CONCLUIDA` },
   });
-  if (d.terminoEm) {
+  if (d.terminoEm || informado) {
     await prisma.osHistorico.create({ data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Horário de término informado", detalhes: `"${atividade.titulo}": ${historicoTermino(concluidaEm, toque)}` } });
   }
   atividade.status = "CONCLUIDA";

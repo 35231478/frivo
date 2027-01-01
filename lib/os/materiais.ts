@@ -1,5 +1,5 @@
 import { round2, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
-import { aplicarMetros, camposMetrosParaGravar } from "@/lib/orcamentos/metros-linha";
+import { materiaisDaLinha, camposMetrosParaGravar } from "@/lib/orcamentos/metros-linha";
 import { pecasDosMateriais, valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 
 /**
@@ -61,9 +61,9 @@ export function prepararItemOs(e: EntradaItemOs, regra?: CobrancaMateriais | nul
   const brutos = tipo === "SERVICO"
     ? (e.materiais ?? []).map((m, ordem) => ({ ...m, quantidade: arred3(num(m.quantidade)), quantidadePadrao: arred3(num(m.quantidadePadrao)), valorVendaUnit: round2(num(m.valorVendaUnit)), ordem }))
     : [];
-  // Parte 3: os itens que acompanham os metros são refeitos aqui (o padrão nunca é o que veio da tela)
-  const materiais = metros.metrosLinha != null ? aplicarMetros(brutos, metros.metrosLinha) : brutos;
   const quantidade = num(e.quantidade);
+  // Os itens que acompanham a quantidade do serviço e os metros são refeitos aqui (o padrão nunca é o que veio da tela)
+  const materiais = materiaisDaLinha(brutos, { quantidade, ...metros });
   const v = valorDaLinha({ quantidade, valorUnitario: e.valorUnitario, valorTotal: e.valorTotal, valorManual: e.valorManual, materiais, ...metros }, regra);
   const valorTotal = v.temMateriais ? v.valorTotal : (e.valorTotal !== undefined && e.valorTotal !== null && e.valorTotal !== "" ? round2(num(e.valorTotal)) : totalDoUnitario(quantidade, e.valorUnitario));
   const pecas = pecasDosMateriais(materiais, regra).map((p) => ({

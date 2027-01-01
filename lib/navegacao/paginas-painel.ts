@@ -45,7 +45,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/licitacoes/[id]", "/linha-do-tempo", "/localizacoes", "/localizacoes/[id]", "/localizacoes/nova", "/mapa",
   "/ocorrencias",
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/imprimir", "/orcamentos/novo",
-  "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
+  "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/ja-feita", "/ordens/nova",
   "/notificacoes", "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/aprovar", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
   "/qrcodes", "/qrcodes/imprimir", "/recentes", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao", "/servicos", "/solicitacoes",
   "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",

@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/avisos";
+import { formatarTelefone } from "@/lib/utils";
 import { copiarTexto } from "@/lib/ui/copiar";
 import { buildPublicUrl } from "@/lib/orcamento-helpers";
 import { Mail, MessageCircle, Link2, Check, AlertCircle } from "lucide-react";
@@ -14,6 +17,8 @@ import { motivoSemCompartilhar } from "@/lib/orcamentos/painel";
 
 interface AcoesEnvioProps {
   orcamentoId: string;
+  /** Para gravar no cadastro o e-mail ou o celular que faltava */
+  clienteId?: string;
   codigo: string;
   tokenPublico: string;
   status: string;
@@ -34,12 +39,17 @@ interface AcoesEnvioProps {
  * cliente abre o link. Só compartilha (varredura 16/12, CO-07): Editar, PDF, Reabrir e a resposta do
  * cliente por fora ficam no topo do orçamento.
  */
-export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviadoPorEmail = false, venda = false, travaDesconto = null }: AcoesEnvioProps) {
+export function AcoesEnvio({ orcamentoId, clienteId, tokenPublico, status, etapa, jaEnviadoPorEmail = false, venda = false, travaDesconto = null }: AcoesEnvioProps) {
   const router = useRouter();
+  const { pode } = usePermissoes();
+  const podeCompletar = pode("clientes", "editar");
   const [carregando, setCarregando] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
   /** O navegador recusou a cópia: o link fica à vista, já selecionado, para copiar à mão */
   const [linkManual, setLinkManual] = useState<string | null>(null);
+  /** Falta o e-mail ou o celular do cliente: o campo aparece aqui, sem sair do orçamento */
+  const [falta, setFalta] = useState<"EMAIL" | "WHATSAPP" | null>(null);
+  const [destino, setDestino] = useState("");
   const e = etapa ?? (status === "REPROVADO" ? "RECUSADO" : (status as EtapaCiclo));
 
   /**
@@ -71,13 +81,22 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
     }
   }
 
-  async function enviar(canal: CanalEnvio) {
-    if (canal === "LINK") return copiarLink();
+  async function enviar(canal: CanalEnvio, informado = "") {
+    if (canal === "LINK") { setFalta(null); return copiarLink(); }
     setCarregando(canal);
     setFeedback(null);
     const aba = canal === "WHATSAPP" ? abaPendente() : null;
     try {
+      if (informado) {
+        const r = await fetch(`/api/clientes/${clienteId}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(canal === "EMAIL" ? { email: informado } : { celular: informado }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { aba?.fechar(); setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível salvar. Tente de novo." }); return; }
+      }
       const { ok, dados: data } = await pedirEnvio(orcamentoId, canal);
+      if (!ok && data.falta && clienteId && podeCompletar) { aba?.fechar(); if (falta !== data.falta) setDestino(""); setFalta(data.falta); return; }
+      if (ok) setFalta(null);
       if (!ok) { aba?.fechar(); setFeedback({ tipo: "erro", msg: data.erro ?? "Não foi possível enviar. Tente de novo." }); return; }
 
       if (canal === "EMAIL") {
@@ -98,7 +117,6 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
   }
 
   // Enviar: a API exige "Orçamentos › editar" (auditoria 05/12, O3)
-  const { pode } = usePermissoes();
   const semEnvio = motivoSemCompartilhar(e, pode("orcamentos", "editar"), venda, travaDesconto);
 
   return (
@@ -134,6 +152,19 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviado
             <Link2 className="w-4 h-4" aria-hidden /> Copiar link
           </Button>
         </div>
+      )}
+
+      {!semEnvio && falta && (
+        <form noValidate onSubmit={(ev) => { ev.preventDefault(); if (destino.trim()) void enviar(falta, destino.trim()); }} data-falta-destino={falta} data-sem-aviso>
+          <FormField key={falta} label={falta === "EMAIL" ? "E-mail do cliente" : "Celular do cliente"} required>
+            <Input autoFocus type={falta === "EMAIL" ? "email" : "tel"} value={destino}
+              onChange={(ev) => setDestino(falta === "EMAIL" ? ev.target.value : formatarTelefone(ev.target.value))}
+              placeholder={falta === "EMAIL" ? "nome@empresa.com.br" : "(00) 00000-0000"} data-campo-destino />
+          </FormField>
+          <div className="mt-3 flex justify-end">
+            <Button type="submit" loading={carregando === falta} disabled={!destino.trim()} data-salvar-e-enviar>Salvar e enviar</Button>
+          </div>
+        </form>
       )}
     </div>
   );

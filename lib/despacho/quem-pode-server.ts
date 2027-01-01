@@ -22,7 +22,7 @@ export async function candidatosDoDia(empresaId: string, dia: string, op: { agor
       select: { id: true, nome: true, competencias: { select: { id: true } }, ...SELECT_AUSENCIA }, orderBy: { nome: "asc" },
     }),
     prisma.atividadeOs.findMany({
-      where: { empresaId, status: { not: "CANCELADA" }, ordemServico: { status: { not: "CANCELADA" } }, OR: [{ dataAgendada: limitesDoDia(dia) }, ...(hoje ? [{ status: "EM_ANDAMENTO" as const }] : [])] },
+      where: { empresaId, status: { not: "CANCELADA" }, ordemServico: { status: { not: "CANCELADA" } }, OR: [{ dataAgendada: limitesDoDia(dia) }, ...(hoje ? [{ status: "EM_ANDAMENTO" as const, concluidaEm: null }] : [])] },
       select: {
         id: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, concluidaEm: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } },
         ordemServico: { select: { numero: true, unidade: { select: { latitude: true, longitude: true } } } },
@@ -34,12 +34,12 @@ export async function candidatosDoDia(empresaId: string, dia: string, op: { agor
   return tecnicos.map((t) => ({
     id: t.id, nome: t.nome, tipos: t.competencias.map((c) => c.id), ausente: motivoDaAusencia(t, dia), posicao: posicoes.get(t.id) ?? null,
     visitas: visitas.filter((v) => v.tecnicoId === t.id || v.tecnicosEquipe.some((e) => e.tecnicoId === t.id)).map((v) => {
-      const emCurso = hoje && v.status === "EM_ANDAMENTO";
+      const emCurso = hoje && v.status === "EM_ANDAMENTO" && !v.concluidaEm;
       const doDia = !!v.dataAgendada && chaveDiaBR(v.dataAgendada) === dia;
       const ini = doDia && !v.semHorario ? minutosBR(v.dataAgendada!) : emCurso ? 0 : null;
       const previsto = ini === null ? null : ini + (v.duracaoMin && v.duracaoMin > 0 ? v.duracaoMin : DURACAO_PADRAO_MIN);
       // Concluída antes da hora libera; em curso além do previsto ocupa até agora
-      const fim = v.status === "CONCLUIDA" && v.concluidaEm && previsto !== null && chaveDiaBR(v.concluidaEm) === dia ? Math.max(ini!, Math.min(previsto, minutosBR(v.concluidaEm)))
+      const fim = v.concluidaEm && previsto !== null && chaveDiaBR(v.concluidaEm) === dia ? Math.max(ini!, Math.min(previsto, minutosBR(v.concluidaEm)))
         : emCurso && previsto !== null ? Math.max(previsto, agoraMin + 1) : previsto;
       const alem = emCurso && (!doDia || (previsto !== null && agoraMin > previsto));
       return { id: v.id, inicioMin: ini, fimMin: fim, alem, local: localDe(v.ordemServico.unidade), rotulo: op.semNumero ? "outra visita" : rotuloDaOs(v.ordemServico.numero) };

@@ -15,6 +15,7 @@ import { filtroDoCliente } from "@/lib/precos/catalogo-cliente";
 import { partesItemDocumento } from "@/lib/orcamentos/proposta";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { quantidadeDaLinha, totalDoUnitario } from "@/lib/orcamentos/calculo";
+import { materiaisDaLinha } from "@/lib/orcamentos/metros-linha";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { linhasComFaixas } from "@/lib/orcamentos/grupos";
 import { textoQtdMateriais, unitarioParaEdicao } from "@/lib/os/materiais";
@@ -253,7 +254,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
         const res = await fetch(`/api/ordens/${osId}/orcamento/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
         const d = await res.json().catch(() => null);
         if (!res.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível salvar o item. Tente de novo.");
-        setItens((prev) => prev.map((x) => (x.id === id ? { ...x, ...d } : x)));
+        aplicar(d, id);
       },
       // O serviço com (ou que pode ter) materiais: o editor completo continua nesta tela
       acaoSecundaria: () => ((i.tipo ?? "SERVICO") === "SERVICO" ? { rotulo: "Materiais deste item", onClick: () => editar(i) } : null),
@@ -460,7 +461,7 @@ function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, cli
         <FormField label="Descrição" required className="sm:col-span-3">
           <Input value={e.descricao} onChange={(ev) => patch({ descricao: ev.target.value })} placeholder="Item ou serviço" data-descricao-item />
         </FormField>
-        <FormField label={produto ? `Quantidade (${produto.unidade || "un"})` : "Quantidade"} hint={avisoDaQuantidade ? <span data-aviso-quantidade>{avisoDaQuantidade}</span> : undefined}><CampoNumero valor={e.quantidade} onValor={(q) => patch({ quantidade: q })} data-quantidade-item className="!bg-white !border-surface-border !py-2" /></FormField>
+        <FormField label={produto ? `Quantidade (${produto.unidade || "un"})` : "Quantidade"} hint={avisoDaQuantidade ? <span data-aviso-quantidade>{avisoDaQuantidade}</span> : undefined}><CampoNumero valor={e.quantidade} onValor={(q) => patch({ quantidade: q, ...(e.materiais && { materiais: materiaisDaLinha(e.materiais, { ...e, quantidade: q }) }) })} data-quantidade-item className="!bg-white !border-surface-border !py-2" /></FormField>
         <FormField label={comMateriais ? "Unit. base (R$)" : "Valor unitário (R$)"} dica={comMateriais ? "Preço antes dos materiais. O total = base + materiais inclusos (digite o total para fixar um valor manual)." : undefined}>
           <CampoNumero valor={e.valorUnitario} casas={2} onValor={(u) => patch({ valorUnitario: u })} data-unitario-item className="!bg-white !border-surface-border !py-2"
             disabled={precoTravado} title={precoTravado ? "Preço da tabela do cliente: só quem tem a permissão Alterar preço de tabela muda" : undefined} />

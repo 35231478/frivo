@@ -8,6 +8,8 @@ export type CanalEnvio = "EMAIL" | "WHATSAPP" | "LINK";
 
 export interface RespostaEnvio {
   erro?: string;
+  /** O cliente não tem para onde mandar: a tela pede o e-mail ou o celular */
+  falta?: "EMAIL" | "WHATSAPP";
   publicUrl?: string;
   mailtoUrl?: string | null;
   whatsappUrl?: string | null;
