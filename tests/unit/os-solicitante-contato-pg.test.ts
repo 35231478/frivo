@@ -89,4 +89,22 @@ describe.skipIf(!URL_PG)("O contato de quem abriu pelo QR sem login (PostgreSQL 
     expect(os.solicitanteContato).toBe("(11) 95555-4444");
     portal.sessao = null;
   });
+
+  it("etiqueta de equipamento inativo: o chamado é do local, sem o equipamento, e diz qual foi lido; repetir devolve o mesmo", async () => {
+    portal.sessao = null;
+    await prisma.equipamento.update({ where: { id: "eq1" }, data: { ativo: false, nome: "Split Sala 12", patrimonio: "TAG-12", numeroSerie: "SN-77" } });
+    const os = await abrir({ nome: "Visitante", telefone: "(11) 96666-1111", descricao: "Aparelho novo fazendo barulho" });
+    const gravada = () => prisma.ordemServico.findMany({ where: { descricao: os.descricao }, select: { clienteId: true, unidadeId: true, equipamentoId: true } });
+    expect(await gravada()).toEqual([{ clienteId: "c1", unidadeId: "uS", equipamentoId: null }]);
+    expect(os.descricao).toMatch(/\nEquipamento lido: TAG-12 · Split Sala 12 · S\/N SN-77 \(cadastro inativo\)\n\n\[Chamado via QR Code\] Solicitante: Visitante/);
+    const { POST } = await import("@/app/api/qr/[token]/chamado/route");
+    const de = (corpo: object) => POST(new NextRequest("http://localhost/api/qr/tok-sc/chamado", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": "10.9.1.1" }, body: JSON.stringify(corpo) }), { params: Promise.resolve({ token: "tok-sc" }) });
+    expect((await (await de({ tipo: "CHAMADO", nome: "Visitante", telefone: "(11) 96666-1111", descricao: "Aparelho novo fazendo barulho" })).json()).repetido).toBe(true);
+    expect(await gravada()).toHaveLength(1);
+    // De volta ao uso: o chamado é do equipamento, sem a linha
+    await prisma.equipamento.update({ where: { id: "eq1" }, data: { ativo: true } });
+    const ativa = await abrir({ nome: "Visitante", telefone: "(11) 96666-1111", descricao: "Voltou a pingar" });
+    expect(ativa.descricao).not.toContain("Equipamento lido");
+    expect((await prisma.ordemServico.findFirst({ where: { descricao: ativa.descricao }, select: { equipamentoId: true } })).equipamentoId).toBe("eq1");
+  });
 });
