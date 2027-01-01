@@ -13,6 +13,9 @@ describe("garantia do serviço e da peça", () => {
     const concluida = new Date("2027-01-11T02:00:00Z"); // 10/01 às 23h em Brasília
     expect(fimGarantiaServico(concluida, 90).toISOString().slice(0, 10)).toBe("2027-04-10");
     expect(fimGarantiaPeca(concluida, 12).toISOString().slice(0, 10)).toBe("2028-01-10");
+    // O dia que não existe no mês de chegada fica no último dele, e não passa para o mês seguinte
+    expect(fimGarantiaPeca("2027-08-31T15:00:00Z", 6).toISOString().slice(0, 10)).toBe("2028-02-29");
+    expect(fimGarantiaPeca("2027-01-31T15:00:00Z", 3).toISOString().slice(0, 10)).toBe("2027-04-30");
   });
 
   it("o último dia vale inteiro; vencida só no dia seguinte", () => {
