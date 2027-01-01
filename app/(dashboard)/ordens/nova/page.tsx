@@ -363,8 +363,10 @@ export default function NovaOrdemPage() {
           </div>
         )}
         {/* Como no Field: os dados da OS à esquerda e as atividades à direita (no celular, uma embaixo da outra) */}
-        <div className={criada ? "hidden" : "grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"} data-colunas-nova-os>
-        <div className="min-w-0 space-y-6">
+        <div className={criada ? "hidden" : "grid gap-8 max-lg:grid-cols-[minmax(0,1fr)] max-lg:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"} data-colunas-nova-os>
+        {/* No celular as duas colunas viram uma só: o aviso de garantia sobe para logo abaixo do cliente, antes da descrição */}
+        <div className="min-w-0 max-lg:contents lg:space-y-6">
+        <div className="min-w-0 max-lg:-order-2">
         <FormSection title="Informações gerais">
           <FormField label="Cliente" required name="clienteId" valor={escolhaCliente}>
             {/* Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome */}
@@ -483,6 +485,7 @@ export default function NovaOrdemPage() {
             </div>
           )}
         </FormSection>
+        </div>
 
         {/* Como no Field: a descrição, obrigatória, vem junto dos dados da OS e antes dos equipamentos */}
         <FormSection title="Descrição">
@@ -564,11 +567,11 @@ export default function NovaOrdemPage() {
         )}
         </div>
 
-        <div className="min-w-0 space-y-6" data-atividades-nova-os>
+        <div className="min-w-0 max-lg:contents lg:space-y-6" data-atividades-nova-os>
         {/* Lote 8: garantia do serviço anterior, do equipamento e das peças, antes de escolher quem executa */}
         <AvisoGarantiaNovaOs consulta={garantia} emGarantia={emGarantia && (garantiaVigente || garantiaCortesia)} onEmGarantia={(v) => { if (servicoDaGarantia !== garantiaMarcada) setMotivoCortesia(""); setGarantiaMarcada(v ? servicoDaGarantia : null); }}
           motivoCortesia={motivoCortesia} onMotivoCortesia={setMotivoCortesia}
-          onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
+          onUsarTecnico={execDoServico && !execucao.tecnicoIds.includes(tecnicoDoServico!) ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 
         {/* Como no Field: o "Nova atividade" no alto da coluna, ao lado do título */}
         <div className="space-y-4" data-form-secao>
