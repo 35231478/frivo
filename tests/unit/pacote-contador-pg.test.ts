@@ -428,7 +428,7 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
   it("mensalidade do mês sem fatura: avisa a prevista que o Faturar o mês cobra, também do contrato encerrado", async () => {
     const { conferenciaDoMes } = await import("@/lib/contador/fechamento-server");
     const contrato = (id: string, dados: object, conta: object = {}) => prisma.contrato.create({ data: {
-      id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2026-01-01"), valorMensal: 450, ...dados,
+      id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2026-01-01"), criadoEm: new Date("2026-01-02T12:00:00Z"), valorMensal: 450, ...dados,
       contasReceber: { create: { empresaId: "e1", clienteId: "c1", numero: `${id}/202608`, descricao: "Mensalidade", valor: 450, dataVencimento: new Date("2026-08-31"), refAno: 2026, refMes: 8, status: "PREVISTO", ...conta } },
     } });
     const ids = ["ctM", "ctAuto", "ctPago", "ctCanc", "ctSet", "ctEnc", "ctSusp", "ctEncPago"];
@@ -461,7 +461,7 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
   it("mensalidade sem fatura do contrato automático ativo: conta a que a rotina diária não vai mais cobrar", async () => {
     const { conferenciaDoMes } = await import("@/lib/contador/fechamento-server");
     const auto = (id: string, dia = 5, conta: object = {}) => prisma.contrato.create({ data: {
-      id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", faturamentoAutomatico: true, dataInicio: new Date("2026-01-01"), valorMensal: 450, diaFaturamento: dia,
+      id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", faturamentoAutomatico: true, dataInicio: new Date("2026-01-01"), criadoEm: new Date("2026-01-02T12:00:00Z"), valorMensal: 450, diaFaturamento: dia,
       contasReceber: { create: { empresaId: "e1", clienteId: "c1", numero: `${id}/202608`, descricao: "Mensalidade", valor: 450, dataVencimento: new Date("2026-08-31"), refAno: 2026, refMes: 8, status: "PREVISTO", ...conta } },
     } });
     const execucao = (contratoId: string, situacao: string) => prisma.faturamentoContratoExecucao.create({ data: { empresaId: "e1", contratoId, refAno: 2026, refMes: 8, situacao: situacao as any } });
@@ -480,6 +480,40 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
       await prisma.$executeRaw`UPDATE contratos SET atualizado_em = '2026-08-01' WHERE id = 'aDia31'`;
       expect([await quantas("2026-09-03"), await quantas("2026-09-04")]).toEqual([2, 3]);
       expect((await conferenciaDoMes("e2", "2026-08", new Date("2026-09-20T15:00:00Z"))).mensalidadesAFaturar).toBe(0);
+    } finally {
+      await prisma.contaReceber.deleteMany({ where: { contratoId: { in: ids } } });
+      await prisma.contrato.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
+
+  it("mensalidade sem fatura de mês anterior à entrada do contrato no Frivo: não conta, como no Faturar o mês", async () => {
+    const { conferenciaDoMes } = await import("@/lib/contador/fechamento-server");
+    const { aFaturarDoMes } = await import("@/lib/faturamento/faturar-mes-server");
+    // Começou em janeiro no sistema anterior e entrou no Frivo em setembro: as parcelas de julho a setembro nasceram previstas
+    const contrato = (id: string, criadoEm: string, dados: object = {}) => prisma.contrato.create({ data: {
+      id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2026-01-01"), criadoEm: new Date(criadoEm), valorMensal: 450, diaFaturamento: 5, ...dados,
+      contasReceber: { create: [7, 8, 9].map((mes) => ({ empresaId: "e1", clienteId: "c1", numero: `${id}/20260${mes}`, descricao: "Mensalidade", valor: 450, dataVencimento: new Date(`2026-0${mes}-28`), refAno: 2026, refMes: mes, status: "PREVISTO" as const })) },
+    } });
+    const quantas = async (mes: string) => (await conferenciaDoMes("e1", mes, new Date("2026-10-20T15:00:00Z"))).mensalidadesAFaturar;
+    const meses = async () => [await quantas("2026-07"), await quantas("2026-08"), await quantas("2026-09")];
+    const ids = ["vAuto", "vMao", "vSusp", "vVirada", "vAntigo"];
+    try {
+      // 01/09 à 0h30 em Brasília: agosto é anterior à entrada, setembro não
+      await contrato("vAuto", "2026-09-01T03:30:00Z", { faturamentoAutomatico: true });
+      expect(await meses()).toEqual([0, 0, 1]);
+      await contrato("vMao", "2026-09-10T12:00:00Z");
+      await contrato("vSusp", "2026-09-10T12:00:00Z", { status: "SUSPENSO", faturamentoAutomatico: true });
+      expect(await meses()).toEqual([0, 0, 3]);
+      // 31/08 às 23h30 em Brasília, já setembro em UTC: agosto é o mês da entrada
+      await contrato("vVirada", "2026-09-01T02:30:00Z");
+      expect(await meses()).toEqual([0, 1, 4]);
+      // O contrato que já estava no Frivo continua a avisar em todos os meses
+      await contrato("vAntigo", "2026-01-02T12:00:00Z", { faturamentoAutomatico: true });
+      expect(await meses()).toEqual([1, 2, 5]);
+      // A mesma regra do Faturar o mês: as que o aviso não conta são as que a tela manda conferir
+      const agosto = (await aFaturarDoMes("e1", { ano: 2026, mes: 8 })).clientes.flatMap((c) => c.linhas).filter((l) => ids.includes(l.id));
+      expect(agosto.filter((l) => l.conferir).map((l) => l.id).sort()).toEqual(["vAuto", "vMao", "vSusp"]);
+      expect(agosto.filter((l) => !l.conferir).map((l) => l.id).sort()).toEqual(["vAntigo", "vVirada"]);
     } finally {
       await prisma.contaReceber.deleteMany({ where: { contratoId: { in: ids } } });
       await prisma.contrato.deleteMany({ where: { id: { in: ids } } });

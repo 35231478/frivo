@@ -40,6 +40,7 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { lerPeriodo } from "@/lib/periodo";
 import { chaveDiaCivil, chaveHojeBR, partesBR, periodoInstanteBR } from "@/lib/fuso";
+import { antesDoFrivo } from "@/lib/faturamento/faturar-mes";
 import { contratosJaCobrados } from "@/lib/faturamento/medicao-contrato-server";
 import { rotinaAindaCobra } from "@/lib/faturamento/rotina-contratos";
 import { nomeDeArquivo, nomeDoComprovante, type ContagensFechamento } from "@/lib/contador/fechamento";
@@ -265,7 +266,7 @@ async function mensalidadesForaDaRotina(empresaId: string, ano: number, mes: num
       contasReceber: { some: { excluidaEm: null, status: "PREVISTO", medicaoId: null, lancamentoId: null, refAno: ano, refMes: mes, valor: { gt: 0 } } },
     },
     select: {
-      id: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, diaFaturamento: true, diaFixoMes: true, diaVencimento: true, atualizadoEm: true,
+      id: true, dataInicio: true, dataFim: true, periodicidade: true, intervaloMeses: true, diaFaturamento: true, diaFixoMes: true, diaVencimento: true, atualizadoEm: true, criadoEm: true,
       cliente: { select: { diaFaturamento: true } },
     },
   });
@@ -277,7 +278,7 @@ async function mensalidadesForaDaRotina(empresaId: string, ano: number, mes: num
   ]);
   const porContrato = new Map(execucoes.map((e) => [e.contratoId, e]));
   const p = partesBR(agora), hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
-  return contratos.filter((c) => !cobrados.has(c.id) && !rotinaAindaCobra(c, porContrato.get(c.id), { ano, mes }, hoje, c.cliente.diaFaturamento)).length;
+  return contratos.filter((c) => !antesDoFrivo(c.criadoEm, { ano, mes }) && !cobrados.has(c.id) && !rotinaAindaCobra(c, porContrato.get(c.id), { ano, mes }, hoje, c.cliente.diaFaturamento)).length;
 }
 
 /** As contagens do que falta no mês (a tela mostra antes de baixar; o LEIA-ME repete) */
@@ -309,11 +310,12 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     prisma.medicaoNf.count({ where: { emitidaEm: instante, medicao: { empresaId, status: { not: "CANCELADA" } }, OR: [{ url: null }, { NOT: { url: { startsWith: "/api/fiscal/notas/" } } }] } }),
     receitasSemNota(empresaId, mes),
     // A mensalidade que ninguém faturou, pelos contratos do Faturar o mês (contratosQueCobram): a do contrato suspenso ou
-    // encerrado com a parcela do mês em aberto também. A do automático ativo é da rotina diária, que não olha os parados
+    // encerrado com a parcela do mês em aberto também. A do automático ativo é da rotina diária, que não olha os parados.
+    // O mês anterior à entrada do contrato no Frivo fica de fora: o sistema anterior pode já ter cobrado (antesDoFrivo)
     prisma.contaReceber.findMany({
       where: { empresaId, excluidaEm: null, status: "PREVISTO", medicaoId: null, lancamentoId: null, refAno: ano, refMes: m, valor: { gt: 0 },
         contrato: { OR: [{ status: "ATIVO", faturamentoAutomatico: false }, { status: { notIn: ["ATIVO", "CANCELADO"] } }] } },
-      select: { contratoId: true }, distinct: ["contratoId"],
+      select: { contrato: { select: { criadoEm: true } } }, distinct: ["contratoId"],
     }),
     prisma.financeiroFechamento.findFirst({ where: { empresaId, competencia: mes, acao: "REABRIR" }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
     prisma.pacoteContadorEnvio.findFirst({ where: { empresaId, competencia: mes, situacao: { in: ["ENVIADO", "PARCIAL"] } }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
@@ -343,7 +345,7 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
     notaForaDoFrivo,
     faturasSemNota: semNota.faturas,
     mensalidadesSemNota: semNota.mensalidades,
-    mensalidadesAFaturar: aFaturar.length + (await mensalidadesForaDaRotina(empresaId, ano, m, agora)),
+    mensalidadesAFaturar: aFaturar.filter((c) => c.contrato && !antesDoFrivo(c.contrato.criadoEm, { ano, mes: m })).length + (await mensalidadesForaDaRotina(empresaId, ano, m, agora)),
     enviadoAntesDeReabrir: !!reabriu && !!enviou && enviou.criadoEm < reabriu.criadoEm,
     recebidasSemXml,
     naoConciliados,
