@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
-import { conferirParte, dividir, foraDasPartes, lerConfig, PARTES } from "../../scripts/typecheck.mjs";
+import { AVISO, avisosDePeso, conferirParte, dividir, foraDasPartes, lerConfig, PARTES, valeParaTudo } from "../../scripts/typecheck.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tipos-"));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -43,6 +43,37 @@ describe("checagem de tipos em partes", () => {
     }
   });
 
+  it("o que vale para o projeto inteiro entra em todas as partes: global declarado num módulo e pacote ampliado, sem ninguém importar", () => {
+    const pasta = fs.mkdtempSync(path.join(dir, "globais-")), poe = (nome: string, texto: string) => fs.writeFileSync(path.join(pasta, nome), texto);
+    poe("tsconfig.json", JSON.stringify({ compilerOptions: { strict: true, target: "ES2022", module: "esnext", moduleResolution: "bundler", types: [], allowJs: true }, include: ["*.ts"] }));
+    poe("a.ts", "export const a: number = daCasa;\n");
+    poe("b.ts", "import type { Base } from './base';\nexport const b: Base = { nome: 'x' };\n");
+    poe("base.ts", "export interface Base { nome: string }\n");
+    poe("y.ts", "import './base';\ndeclare module './base' { interface Base { idade: number } }\n");
+    poe("z.ts", "export {};\ndeclare global { var daCasa: string }\n");
+    // Fora do tsconfig.json, só por import
+    poe("ajuda.mjs", "export const soma = (a, b) => a + ;\n");
+    poe("zz.ts", "import { soma } from './ajuda.mjs';\nexport const s = soma(1, 2);\n");
+    const config = lerConfig(path.join(pasta, "tsconfig.json"));
+    const inteiro = resumo(ts.getPreEmitDiagnostics(ts.createProgram(config)));
+    expect(inteiro).toEqual(expect.arrayContaining(["a.ts 2322", "ajuda.mjs 1109", "b.ts 2741"]));
+    for (const n of [1, 3, 7]) {
+      const juntos = Array.from({ length: n }, (_, i) => conferirParte(config, i + 1, n).erros as ts.Diagnostic[]).flat();
+      expect(resumo(juntos), `${n} partes`).toEqual(inteiro);
+    }
+    expect([["x.d.ts", "export {}"], ["x.ts", "const a = 1;"], ["x.ts", "export {};\n  declare global {}"]].map(([f, t]) => valeParaTudo(f, t))).toEqual([true, true, true]);
+    expect(valeParaTudo("x.ts", "import a from 'a';\nexport const b = a;")).toBe(false);
+  });
+
+  it("o que cresceu avisa: memória, tipos do projeto e um arquivo sozinho", () => {
+    const parte = (mb: number, tipos: number, doArquivo = 10) => ({ mb, tipos, peso: [["tests/a.ts", doArquivo]] });
+    expect(avisosDePeso([parte(AVISO.picoMb, AVISO.tipos - 5), parte(100, 5)])).toEqual([]);
+    expect(avisosDePeso([parte(AVISO.picoMb + 1, 5)])).toEqual([expect.stringContaining("MB, acima de")]);
+    expect(avisosDePeso([parte(100, AVISO.tipos), parte(100, 1)])).toEqual([expect.stringContaining("tipos, acima de")]);
+    // O teste que criou 1,9 milhão de tipos sozinho (#2682) apareceria aqui
+    expect(avisosDePeso([parte(100, 5, 1_868_157)])).toEqual([expect.stringContaining("tests/a.ts sozinho criou 1.868.157 tipos")]);
+  });
+
   it("arquivo fora de todas as partes reprova, e arquivo em duas também", () => {
     grava("solto.ts", "export const solto: number = 'x';\n");
     const config = lerConfig(path.join(dir, "tsconfig.json"));
@@ -56,7 +87,7 @@ describe("checagem de tipos em partes", () => {
 
   it("o comando reprova com erro em qualquer parte, e passa sem nenhum", () => {
     const pasta = fs.mkdtempSync(path.join(dir, "cmd-")), script = path.join(process.cwd(), "scripts/typecheck.mjs");
-    const roda = () => spawnSync(process.execPath, [script], { cwd: pasta, encoding: "utf8" });
+    const roda = () => spawnSync(process.execPath, [script], { cwd: pasta, encoding: "utf8", env: { ...process.env, FRIVO_TIPOS_PROCESSOS: "3" } });
     fs.writeFileSync(path.join(pasta, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, target: "ES2022", types: [] }, include: ["*.ts"] }));
     for (const f of ["a", "b", "c"]) fs.writeFileSync(path.join(pasta, `${f}.ts`), "export const x: number = 1;\n");
     expect(roda()).toMatchObject({ status: 0, stdout: expect.stringContaining("[tipos] Sem erros") });
