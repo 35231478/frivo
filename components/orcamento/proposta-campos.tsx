@@ -13,7 +13,7 @@ import {
 import { FileText, Wrench, Clock } from "lucide-react";
 import { CampoArt } from "@/components/arts/campo-art";
 import { EquipamentosCobertos, type EquipamentoDaProposta, type LocalDaProposta } from "@/components/orcamento/equipamentos-cobertos";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
 import { passoCobranca, repeticaoDoPasso } from "@/lib/financeiro/contrato-previsao";
@@ -74,9 +74,11 @@ interface PropostaCamposProps {
   onCadastrados?: (ids: string[]) => void;
   /** O total dos serviços e produtos da tabela, para não digitar o valor de novo */
   totalItens?: number;
+  /** Embaixo do valor: o limite de desconto do perfil, quando o combinado é que passa dele */
+  avisoValor?: ReactNode;
 }
 
-export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, equipamentos, clienteId = "", locais = [], onCadastrados, totalItens = 0 }: PropostaCamposProps) {
+export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, equipamentos, clienteId = "", locais = [], onCadastrados, totalItens = 0, avisoValor }: PropostaCamposProps) {
   const temEquipamentos = useModulos().tem("equipamentos");
   // Termos de referência saiu de Configurações (Edione, 07/12): o bloco só aparece na proposta antiga que já tem termo.
   // Fica aberto enquanto a tela estiver montada, mesmo se o texto for apagado durante a edição.
@@ -130,6 +132,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
                   Usar o total dos itens: {formatarMoeda(totalItens)}
                 </button>
               )}
+              {avisoValor && <div className="mt-1">{avisoValor}</div>}
             </FormField>
             <FormField label="Dia de execução" dica="Dia do mês previsto para a visita.">
               <Input type="number" min="1" max="31" value={proposta.diaExecucao}

@@ -100,6 +100,24 @@ describe.skipIf(!URL_PG)("Limite de desconto (PostgreSQL real)", () => {
     expect((await eventos(o.id))[0].detalhe).toContain("abaixo da tabela");
   });
 
+  it("proposta recorrente: o valor combinado menor que os itens conta no limite, e mudar só ele confere de novo", async () => {
+    const proposta = (valorMensal: number) => corpo(0, 1000, { tipo: "PROPOSTA_CONTRATO", valorMensal, frequenciaContrato: "MENSAL", dataInicioContrato: "2027-02-01", vigenciaMeses: 12 });
+    logar("vend");
+    const r = await chamar("orcamentos", "POST", proposta(900)); // 10%: exatamente o limite
+    expect(r.status, JSON.stringify(r.json)).toBeLessThan(300);
+    const { id } = r.json; expect((await ler(id)).descontoAprovacao).toBeNull();
+    expect((await chamar("orcamentos/[id]", "PUT", proposta(850), { id })).status).toBe(200);
+    expect(await ler(id)).toMatchObject({ descontoAprovacao: "AGUARDANDO", valorMensal: expect.anything() });
+    expect(Number((await ler(id)).descontoPedidoPct)).toBe(15);
+    expect((await eventos(id))[0].detalhe).toContain("do valor combinado");
+    expect(await chamar("orcamentos/[id]/enviar", "POST", { canal: "LINK" }, { id })).toMatchObject({ status: 400, json: { erro: "Desconto aguardando aprovação." } });
+    expect((await chamar("orcamentos/[id]", "PUT", proposta(1200), { id })).status).toBe(200);
+    expect((await ler(id)).descontoAprovacao).toBeNull();
+    // O orçamento comum não usa o valor combinado
+    const comum = await chamar("orcamentos", "POST", corpo(0, 1000, { valorMensal: 100 }));
+    expect((await ler(comum.json.id)).descontoAprovacao).toBeNull();
+  });
+
   it("aprovar: sem a permissão não; quem pediu não, a não ser o Administrador; outro que aprova, sim, e o link volta", async () => {
     const o = await criar("vend", 20);
     logar("vend");
