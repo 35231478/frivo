@@ -4,7 +4,6 @@ import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
-import { AvisoUnidade } from "@/components/compras/aviso-unidade";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -20,8 +19,12 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
 import type { Faltante } from "@/lib/orcamentos/compra-faltantes";
+import { round2 } from "@/lib/arredondar";
+import { MSG_CASAS, comoComprou, fatorDigitadoVale, pedeConversao, quantidadeCabe, valorPelaConversao } from "@/lib/compras/item-medida";
+import { ConversaoDoItem } from "@/components/compras/conversao-item";
+import { formatarFator } from "@/lib/estoque/preco";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
-import { lerNumeroCampo, MOTIVO_AVULSO_PADRAO, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
+import { lerNumeroCampo, MOTIVO_AVULSO_PADRAO, numeroParaCampo, textoUltimaCompra, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
 
 interface ItemForm {
   _k: string;
@@ -31,15 +34,20 @@ interface ItemForm {
   quantidade: string;
   unidade: string;
   valorEstimado: string;
+  /** Conversão de unidade de medida: 1 [unidade] = fator [unidade do produto] */
+  fator: string;
+  /** A unidade do produto, do pedido gravado (até a lista de produtos carregar) */
+  unidadeProduto?: string;
   /** Produto escolhido agora: o estimado vem da última compra (até a pessoa mexer nele) */
   _auto: boolean;
 }
 
 let seq = 0;
-const novoItem = (): ItemForm => ({ _k: `n${++seq}`, id: null, produtoId: "", descricao: "", quantidade: "1", unidade: "un", valorEstimado: "", _auto: false });
+const novoItem = (): ItemForm => ({ _k: `n${++seq}`, id: null, produtoId: "", descricao: "", quantidade: "1", unidade: "un", valorEstimado: "", fator: "", _auto: false });
+const reais = (v: number | null | undefined) => (v == null ? "" : v.toFixed(2).replace(".", ","));
 const doPedido = (i: PedidoTela["itens"][number]): ItemForm => ({
-  _k: i.id, id: i.id, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(Number(i.quantidade)), unidade: i.unidade,
-  valorEstimado: i.valorEstimado == null ? "" : i.valorEstimado.toFixed(2).replace(".", ","), _auto: false,
+  _k: i.id, id: i.id, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(comoComprou(i).quantidade), unidade: comoComprou(i).unidade,
+  valorEstimado: reais(i.medida ? i.medida.valor : i.valorEstimado), fator: i.medida ? formatarFator(i.medida.fator).replace(/\./g, "") : "", unidadeProduto: i.medida ? i.unidade : undefined, _auto: false,
 });
 
 const fmtDica = { moeda: formatarMoeda, data: (d: string | Date) => formatarData(d) };
@@ -134,11 +142,24 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
         const u = it._auto && it.produtoId ? ultimas[it.produtoId] : undefined;
         if (u === undefined) return it;
         mudou = true;
-        return { ...it, _auto: false, valorEstimado: it.valorEstimado || valorSugerido(u) };
+        return { ...it, _auto: false, valorEstimado: it.valorEstimado || sugerido(it, u) };
       });
       return mudou ? nova : lista;
     });
   }, [ultimas]);
+
+  const unidadeProduto = (it: ItemForm) => produtos.find((p) => p.id === it.produtoId)?.unidade ?? it.unidadeProduto;
+  const fatorDe = (it: ItemForm) => { const f = lerNumeroCampo(it.fator); return pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && fatorDigitadoVale(f) ? f : null; };
+  const comFator = (it: ItemForm) => { const f = fatorDe(it); return f != null && { fatorConversao: f }; };
+  /** O preço da última compra é por unidade do produto: na linha convertida, vale o do rolo */
+  function sugerido(it: ItemForm, u: UltimaCompra | null | undefined) { return u && u.valorUnitario > 0 ? reais(round2(u.valorUnitario * (fatorDe(it) ?? 1))) : ""; }
+  /** Mudou a unidade ou o fator: o valor que veio da última compra acompanha; o digitado fica */
+  const mudarMedida = (k: string, p: Pick<Partial<ItemForm>, "unidade" | "fator">) => setItens((l) => l.map((it) => {
+    if (it._k !== k) return it;
+    const novo = { ...it, ...p }, antes = lerNumeroCampo(it.valorEstimado);
+    const valor = valorPelaConversao(antes, ultimas[it.produtoId]?.valorUnitario ?? null, fatorDe(it) ?? 1, fatorDe(novo) ?? 1);
+    return { ...novo, ...(valor !== antes && { valorEstimado: reais(valor) }) };
+  }));
 
   function patch(k: string, p: Partial<ItemForm>) {
     setItens((l) => l.map((it) => (it._k === k ? { ...it, ...p } : it)));
@@ -149,6 +170,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
       produtoId,
       descricao: prod ? String(prod.nome) : "",
       unidade: typeof prod?.unidade === "string" ? prod.unidade : "un",
+      fator: "",
       valorEstimado: "",
       _auto: !!produtoId,
     });
@@ -183,6 +205,8 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
     if (!validos.length) return falha("Adicione ao menos um item com descrição.", `item-${itens[0]?._k}-descricao`);
     const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
     if (qtdRuim >= 0) return falha(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`, `item-${validos[qtdRuim]._k}-quantidade`);
+    const casasRuim = validos.findIndex((i) => !quantidadeCabe(lerNumeroCampo(i.quantidade)!));
+    if (casasRuim >= 0) return falha(`Item ${casasRuim + 1}: ${MSG_CASAS.toLowerCase()}`, `item-${validos[casasRuim]._k}-quantidade`);
     const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
     if (valorRuim >= 0) return falha(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`, `item-${validos[valorRuim]._k}-estimado`);
     const corpo = {
@@ -195,7 +219,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
       itens: validos.map((i) => ({
         id: i.id, produtoId: i.produtoId || null, descricao: i.descricao.trim(),
         quantidade: lerNumeroCampo(i.quantidade)!, unidade: i.unidade.trim() || "un",
-        valorEstimado: i.valorEstimado.trim() === "" ? null : lerNumeroCampo(i.valorEstimado),
+        valorEstimado: i.valorEstimado.trim() === "" ? null : lerNumeroCampo(i.valorEstimado), ...comFator(i),
       })),
     };
     // Pedido novo com comprador: o servidor devolve o WhatsApp do aviso. A aba abre já no clique (depois do await o
@@ -256,7 +280,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
               </div>
               <div className="col-span-3 md:col-span-1">
                 <label htmlFor={`item-${it._k}-unidade`} className="text-[11px] text-ink-muted">Un.</label>
-                <Input id={`item-${it._k}-unidade`} value={it.unidade} onChange={(e) => patch(it._k, { unidade: e.target.value })} data-campo="unidade" />
+                <Input id={`item-${it._k}-unidade`} value={it.unidade} onChange={(e) => mudarMedida(it._k, { unidade: e.target.value })} data-campo="unidade" />
               </div>
               <div className="col-span-5 md:col-span-2">
                 <label htmlFor={`item-${it._k}-estimado`} className="text-[11px] text-ink-muted">Estimado (R$/un.)</label>
@@ -267,12 +291,15 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <div className="col-span-12 -mt-1 empty:hidden"><AvisoUnidade item={it.unidade} produto={produtos.find((p) => p.id === it.produtoId)?.unidade} /></div>
+              {pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && (
+                <div className="col-span-12"><ConversaoDoItem produtoId={it.produtoId} unidade={it.unidade} unidadeProduto={unidadeProduto(it)} fator={it.fator} quantidade={lerNumeroCampo(it.quantidade) ?? 0}
+                  fornecedorId={fornecedorId} onFator={(fator) => mudarMedida(it._k, { fator })} /></div>
+              )}
               {u && (
                 <p className="col-span-12 text-[11px] text-ink-muted -mt-1" data-dica-ultima-compra={it.produtoId}>
                   {textoUltimaCompra(u, fmtDica)}
-                  {valorSugerido(u) !== it.valorEstimado && (
-                    <button type="button" className="ml-2 font-semibold text-acento hover:underline" onClick={() => patch(it._k, { valorEstimado: valorSugerido(u), _auto: false })} data-usar-ultima-compra>
+                  {sugerido(it, u) !== it.valorEstimado && (
+                    <button type="button" className="ml-2 font-semibold text-acento hover:underline" onClick={() => patch(it._k, { valorEstimado: sugerido(it, u), _auto: false })} data-usar-ultima-compra>
                       usar
                     </button>
                   )}

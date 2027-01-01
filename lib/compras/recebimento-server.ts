@@ -26,6 +26,7 @@ import { motivoParcelas } from "@/lib/compras/movimento";
 import { RECEBIMENTO_DESFEITO } from "@/lib/compras/pedido";
 import { chaveDiaBR, diaCivilDeChave, hojeDiaCivil, instanteBR, meioDiaBR } from "@/lib/fuso";
 import { categoriaParaGravar, respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
+import { aplicarMedidas, mudarQuantidade, precoExato } from "@/lib/compras/item-medida-server";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import { mesmaUnidade } from "@/lib/compras/unidade-do-item";
 export { recebidoDoItem };
@@ -50,9 +51,10 @@ async function recalcularStatus(tx: Tx, pedidoId: string): Promise<string> {
     where: { id: pedidoId },
     select: {
       status: true, movimento: true, eventos: { select: { tipo: true } },
-      itens: { select: { quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+      itens: { select: { id: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
     },
   });
+  await aplicarMedidas(tx, p.itens);
   if (p.status === "CANCELADO") return p.status;
   const novo = statusPorCobertura(p.itens.map((i) => ({ quantidade: Number(i.quantidade), recebido: recebidoDoItem(i) })), statusSemNota(p.eventos.map((e) => e.tipo), p.movimento));
   if (novo !== p.status) await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: { status: novo as never, statusEm: new Date() } });
@@ -128,6 +130,7 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
     if (!pedido) throw new ErroRecebimento(404, "Pedido não encontrado. Atualize a página.");
     if (!(PEDIDO_ABERTO_PARA_NF as readonly string[]).includes(pedido.status)) throw new ErroRecebimento(409, `O pedido ${pedido.numero} não está em aberto: não recebe mais.`);
     if (!pedido.fornecedor) throw new ErroRecebimento(400, "Escolha o fornecedor do pedido (Editar) antes de receber.");
+    await aplicarMedidas(tx, pedido.itens);
     const doPedido = new Map(pedido.itens.map((i) => [i.id, i]));
     const pedidos = corpo.itens.filter((i) => i.quantidade > 0);
     if (!pedidos.length) throw new ErroRecebimento(400, "Informe a quantidade recebida de ao menos um item.");
@@ -186,7 +189,7 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
       select: { id: true },
     });
 
-    for (const [id, q] of veioAMais) await tx.pedidoCompraItem.update({ where: { id }, data: { quantidade: q.recebido } });
+    for (const [id, q] of veioAMais) await mudarQuantidade(tx, empresaId, id, q.recebido);
 
     // 1) Entrada no estoque (a unidade do item do pedido é a do produto), pelo custo com o rateio
     const avisos: string[] = [];
@@ -381,7 +384,7 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
       select: {
         id: true, frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true,
         pedido: { select: { numero: true, status: true, fornecedor: { select: { nome: true } } } },
-        itens: { select: { id: true, produtoId: true, quantidade: true, quantidadeDevolvida: true, valorUnitario: true, custoUnitario: true, pedidoItem: { select: { descricao: true, unidade: true } } } },
+        itens: { select: { id: true, produtoId: true, quantidade: true, quantidadeDevolvida: true, valorUnitario: true, custoUnitario: true, pedidoItem: { select: { id: true, quantidade: true, valorEstimado: true, descricao: true, unidade: true } } } },
       },
     });
     if (!rec) throw new ErroRecebimento(404, "Recebimento não encontrado. Atualize a página.");
@@ -391,8 +394,9 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
     if (!pedidos.length) throw new ErroRecebimento(400, "Informe a quantidade devolvida de ao menos um item.");
     const voltam = new Map(pedidos.map((d) => [d.itemId, quatro(d.quantidade)]));
     if (voltam.size !== pedidos.length) throw new ErroRecebimento(400, "Item repetido na devolução.");
+    await aplicarMedidas(tx, rec.itens.map((i) => i.pedidoItem));
     const valorDevolvido = valorDaDevolucao(rec.itens.map((i) => ({
-      id: i.id, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), devolvido: Number(i.quantidadeDevolvida), devolver: voltam.get(i.id) ?? 0,
+      id: i.id, quantidade: Number(i.quantidade), valorUnitario: precoExato(i.valorUnitario, i.pedidoItem), devolvido: Number(i.quantidadeDevolvida), devolver: voltam.get(i.id) ?? 0,
     })), { frete: Number(rec.frete), seguro: Number(rec.seguro), impostos: Number(rec.impostos), outrasDespesas: Number(rec.outrasDespesas), desconto: Number(rec.desconto) });
     const bloquear = await bloqueiaSaidaSemEstoque(empresaId, tx);
     // O que não entrou no razão (serviço, ou módulo Estoque desligado na época) não sai dele: a devolução só abate a conta

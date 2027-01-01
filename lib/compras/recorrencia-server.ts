@@ -17,6 +17,8 @@ import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { validarRefEmpresa, validarRefsEmpresa, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { ErroMedida, aplicarMedidasDaRegra, itensParaGravar, medidaNoCreate, medidaParaCopiar, type ComMedida } from "@/lib/compras/item-medida-server";
+import type { MedidaCompra } from "@/lib/compras/item-medida";
 import { lerParcelas, parcelasParaTotal, totaisDaCompra } from "@/lib/compras/movimento";
 import { somarDias } from "@/lib/compras/parcelas";
 import { JANELA_DINHEIRO_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
@@ -40,7 +42,7 @@ type RegraDb = Prisma.PedidoCompraRecorrenciaGetPayload<{ select: typeof SELECT_
 export interface RecorrenciaTela {
   id: string; nome: string; fornecedor: { id: string; nome: string } | null; compradorId: string | null; motivo: string | null; observacao: string | null;
   frequencia: Frequencia; intervalo: number; proximaEm: string; /** O dia do mês da regra (31 continua 31 depois de fevereiro) */ diaBase: number | null; fimEm: string | null; ativo: boolean; ultimaGeradaEm: string | null;
-  itens: { produtoId: string | null; descricao: string; quantidade: number; unidade: string; valorEstimado: number | null }[];
+  itens: { produtoId: string | null; descricao: string; quantidade: number; unidade: string; valorEstimado: number | null; /** Comprado em outra unidade (1 rolo = 15 m) */ medida?: MedidaCompra | null }[];
   /** O dia em que a regra foi criada */ desde: string;
   pedidos: number; ultimoPedido: { id: string; numero: string; criadoEm: string } | null;
 }
@@ -49,12 +51,16 @@ const paraTela = (r: RegraDb): RecorrenciaTela => ({
   id: r.id, nome: r.nome, fornecedor: r.fornecedor, compradorId: r.compradorId, motivo: r.motivo, observacao: r.observacao,
   frequencia: r.frequencia as Frequencia, intervalo: r.intervalo, proximaEm: dia(r.proximaEm)!, diaBase: r.diaBase, fimEm: dia(r.fimEm), ativo: r.ativo,
   ultimaGeradaEm: r.ultimaGeradaEm?.toISOString() ?? null,
-  itens: r.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado) })),
+  itens: r.itens.map((i) => ({
+    produtoId: i.produtoId, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado),
+    ...((i as ComMedida).medida && { medida: (i as ComMedida).medida }),
+  })),
   desde: chaveDiaBR(r.criadoEm), pedidos: r._count.pedidos, ultimoPedido: r.pedidos[0] ? { id: r.pedidos[0].id, numero: r.pedidos[0].numero, criadoEm: r.pedidos[0].criadoEm.toISOString() } : null,
 });
 
 export async function listarRecorrencias(empresaId: string): Promise<RecorrenciaTela[]> {
   const regras = await prisma.pedidoCompraRecorrencia.findMany({ where: { empresaId }, orderBy: [{ ativo: "desc" }, { proximaEm: "asc" }, { nome: "asc" }], select: SELECT_REGRA });
+  await aplicarMedidasDaRegra(prisma, regras.flatMap((r) => r.itens));
   return regras.map(paraTela);
 }
 
@@ -62,8 +68,15 @@ export async function listarRecorrencias(empresaId: string): Promise<Recorrencia
 export async function recorrenciaGravada(empresaId: string, id: string) {
   const r = await prisma.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: SELECT_REGRA });
   if (!r) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado. Atualize a página.");
+  await aplicarMedidasDaRegra(prisma, r.itens);
   const { fornecedor, ...t } = paraTela(r);
   return { ...t, fornecedorId: fornecedor?.id ?? null };
+}
+
+async function regraSalva(tx: Prisma.TransactionClient, id: string) {
+  const r = await tx.pedidoCompraRecorrencia.findUniqueOrThrow({ where: { id }, select: SELECT_REGRA });
+  await aplicarMedidasDaRegra(tx, r.itens);
+  return paraTela(r);
 }
 
 /** Cria (sem id) ou edita a regra. Devolve a regra para a tela. */
@@ -86,7 +99,8 @@ export async function salvarRecorrencia(
     nome: d.nome, fornecedorId: d.fornecedorId || null, compradorId: d.compradorId || null, motivo: d.motivo?.trim() || null, observacao: d.observacao?.trim() || null,
     frequencia: d.frequencia, intervalo: d.intervalo, proximaEm: diaCivilDeChave(d.proximaEm)!, fimEm: diaCivilDeChave(d.fimEm ?? null), ativo: d.ativo,
   };
-  const itens = d.itens.map((i, ordem) => ({ empresaId, produtoId: i.produtoId || null, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado, ordem }));
+  const comMedida = await itensParaGravar(prisma, empresaId, d.itens).catch((e) => { throw e instanceof ErroMedida ? new ErroRecorrencia(400, `Item ${e.item + 1}: ${e.message}`) : e; });
+  const itens = comMedida.map((i, ordem) => ({ empresaId, ...medidaNoCreate(empresaId, i.medida), produtoId: i.produtoId || null, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado, ordem }));
   return prisma.$transaction(async (tx) => {
     if (id) {
       const atual = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: { id: true, proximaEm: true, diaBase: true } });
@@ -95,10 +109,10 @@ export async function salvarRecorrencia(
       const diaBase = diaBaseDaRegra(d.proximaEm, dia(atual.proximaEm) === d.proximaEm ? atual.diaBase : null);
       await tx.pedidoCompraRecorrenciaItem.deleteMany({ where: { recorrenciaId: id } });
       await tx.pedidoCompraRecorrencia.update({ where: { id }, data: { ...dados, diaBase, itens: { create: itens } } });
-      return paraTela(await tx.pedidoCompraRecorrencia.findUniqueOrThrow({ where: { id }, select: SELECT_REGRA }));
+      return regraSalva(tx, id);
     }
     const nova = await tx.pedidoCompraRecorrencia.create({ data: { empresaId, solicitanteId: usuarioId, criadoPorId: usuarioId, ...dados, diaBase: diaBaseDaRegra(d.proximaEm, null), itens: { create: itens } }, select: { id: true } });
-    return paraTela(await tx.pedidoCompraRecorrencia.findUniqueOrThrow({ where: { id: nova.id }, select: SELECT_REGRA }));
+    return regraSalva(tx, nova.id);
   });
 }
 
@@ -149,13 +163,14 @@ async function criarPedidoDaRegra(tx: Prisma.TransactionClient, empresaId: strin
     tx.usuario.findFirst({ where: { id: quem ?? r.solicitanteId, empresaId }, select: { id: true } }),
   ]);
   if (!solicitante) throw new ErroRecorrencia(409, "O solicitante deste pedido recorrente não existe mais: edite a regra.");
+  await aplicarMedidasDaRegra(tx, r.itens);
   const numero = await proximoNumeroPedido(empresaId, tx);
   const compra = await comoAUltima(tx, empresaId, r);
   const pedido = await tx.pedidoCompraInterno.create({
     data: {
       empresaId, numero, solicitanteId: solicitante.id, compradorId: r.compradorId, fornecedorId: fornecedorOk?.id ?? null, status: "SOLICITADO",
       motivo: r.motivo || `Pedido recorrente: ${r.nome}`, observacao: r.observacao, recorrenciaId: r.id, ...compra,
-      itens: { create: r.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado })) },
+      itens: { create: r.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado, ...medidaNoCreate(empresaId, medidaParaCopiar(i)) })) },
     },
     select: { id: true, numero: true },
   });

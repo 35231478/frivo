@@ -17,12 +17,15 @@ import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { PLANILHA } from "@/lib/planilha";
 import { lerNumeroCampo, numeroParaCampo } from "@/lib/compras/pedido";
 import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, textoFrequencia, type Frequencia } from "@/lib/compras/recorrencia";
+import { MSG_CASAS, comoComprou, fatorDigitadoVale, pedeConversao, quantidadeCabe } from "@/lib/compras/item-medida";
+import { ConversaoDoItem } from "@/components/compras/conversao-item";
+import { formatarFator } from "@/lib/estoque/preco";
 import type { RecorrenciaTela } from "@/lib/compras/recorrencia-server";
 
-interface ItemForm { _k: string; produtoId: string; descricao: string; quantidade: string; unidade: string; valorEstimado: string }
+interface ItemForm { _k: string; produtoId: string; descricao: string; quantidade: string; unidade: string; valorEstimado: string; /** Conversão de unidade de medida: 1 [unidade] = fator [unidade do produto] */ fator: string; unidadeProduto?: string }
 let seq = 0;
 const UNIDADE: Record<Frequencia, string> = { SEMANAL: "Em semanas", QUINZENAL: "Em quinzenas", MENSAL: "Em meses" };
-const novoItem = (): ItemForm => ({ _k: `r${++seq}`, produtoId: "", descricao: "", quantidade: "1", unidade: "un", valorEstimado: "" });
+const novoItem = (): ItemForm => ({ _k: `r${++seq}`, produtoId: "", descricao: "", quantidade: "1", unidade: "un", valorEstimado: "", fator: "" });
 
 /** A regra como abriu, na forma do que se grava: o servidor confere se outra pessoa (ou a rotina) mudou enquanto isso */
 const comoAbriu = (r: RecorrenciaTela) => ({
@@ -44,7 +47,8 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
   const [compradores, setCompradores] = useState<{ id: string; nome: string }[] | null>(null);
   const [nome, setNome] = useState(regra?.nome ?? "");
   const [itens, setItens] = useState<ItemForm[]>(() => regra?.itens.length
-    ? regra.itens.map((i) => ({ _k: `r${++seq}`, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(i.quantidade), unidade: i.unidade, valorEstimado: i.valorEstimado == null ? "" : i.valorEstimado.toFixed(2).replace(".", ",") }))
+    ? regra.itens.map((i) => ({ _k: `r${++seq}`, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(comoComprou(i).quantidade), unidade: comoComprou(i).unidade,
+      valorEstimado: ((v) => (v == null ? "" : v.toFixed(2).replace(".", ",")))(i.medida ? i.medida.valor : i.valorEstimado), fator: i.medida ? formatarFator(i.medida.fator).replace(/\./g, "") : "", unidadeProduto: i.medida ? i.unidade : undefined }))
     : [novoItem()]);
   const [frequencia, setFrequencia] = useState<Frequencia>(regra?.frequencia ?? "MENSAL");
   const [intervalo, setIntervalo] = useState(String(regra?.intervalo ?? 1));
@@ -64,8 +68,11 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
   const patch = (k: string, p: Partial<ItemForm>) => setItens((l) => l.map((it) => (it._k === k ? { ...it, ...p } : it)));
   function escolherProduto(k: string, produtoId: string) {
     const prod = produtos.find((p) => p.id === produtoId);
-    patch(k, { produtoId, descricao: prod ? String(prod.nome) : "", unidade: typeof prod?.unidade === "string" ? prod.unidade : "un" });
+    patch(k, { produtoId, descricao: prod ? String(prod.nome) : "", unidade: typeof prod?.unidade === "string" ? prod.unidade : "un", fator: "" });
   }
+  const unidadeProduto = (it: ItemForm) => produtos.find((p) => p.id === it.produtoId)?.unidade ?? it.unidadeProduto;
+  const fatorDe = (it: ItemForm) => { const f = lerNumeroCampo(it.fator); return pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && fatorDigitadoVale(f) ? f : null; };
+  const comFator = (it: ItemForm) => { const f = fatorDe(it); return f != null && { fatorConversao: f }; };
 
   const n = Math.min(12, Math.max(1, Math.floor(Number(intervalo) || 1)));
   // Sem trocar a data, vale o dia guardado na regra (31 → 28/02 → 31/03)
@@ -85,6 +92,8 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
     if (!validos.length) return falha("Adicione ao menos um item com descrição.", `rec-${itens[0]?._k}-descricao`);
     const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
     if (qtdRuim >= 0) return falha(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`, `rec-${validos[qtdRuim]._k}-qtd`);
+    const casasRuim = validos.findIndex((i) => !quantidadeCabe(lerNumeroCampo(i.quantidade)!));
+    if (casasRuim >= 0) return falha(`Item ${casasRuim + 1}: ${MSG_CASAS.toLowerCase()}`, `rec-${validos[casasRuim]._k}-qtd`);
     const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
     if (valorRuim >= 0) return falha(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`, `rec-${validos[valorRuim]._k}-valor`);
     if (!proximaEm) return setErro("Informe a próxima data.");
@@ -92,7 +101,7 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
     const corpo = {
       nome: nome.trim(), fornecedorId: fornecedorId || null, compradorId: compradorId || null, motivo: motivo.trim() || null, observacao: observacao.trim() || null,
       frequencia, intervalo: n, proximaEm, fimEm: fimEm || null, ativo: regra?.ativo ?? true,
-      itens: validos.map((i) => ({ produtoId: i.produtoId || null, descricao: i.descricao.trim(), quantidade: lerNumeroCampo(i.quantidade)!, unidade: i.unidade.trim() || "un", valorEstimado: i.valorEstimado.trim() === "" ? null : lerNumeroCampo(i.valorEstimado) })),
+      itens: validos.map((i) => ({ produtoId: i.produtoId || null, descricao: i.descricao.trim(), quantidade: lerNumeroCampo(i.quantidade)!, unidade: i.unidade.trim() || "un", ...comFator(i), valorEstimado: i.valorEstimado.trim() === "" ? null : lerNumeroCampo(i.valorEstimado) })),
     };
     setSalvando(true);
     try {
@@ -140,6 +149,10 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
+            {pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && (
+              <div className="col-span-12"><ConversaoDoItem produtoId={it.produtoId} unidade={it.unidade} unidadeProduto={unidadeProduto(it)} fator={it.fator} quantidade={lerNumeroCampo(it.quantidade) ?? 0}
+                fornecedorId={fornecedorId} onFator={(fator) => patch(it._k, { fator })} /></div>
+            )}
           </div>
         ))}
         <button type="button" data-nova-linha onClick={() => setItens((l) => [...l, novoItem()])} className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline px-2 py-1" data-adicionar-item-recorrencia>
