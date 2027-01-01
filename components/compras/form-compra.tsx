@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Lock, Plus, Trash2 } from "lucide-react";
 import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
+import { AvisoUnidade } from "@/components/compras/aviso-unidade";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -471,6 +472,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
                               className="p-2 text-ink-muted hover:text-atrasado justify-self-center" data-excluir-item><Trash2 className="w-4 h-4" /></button>}
                           </div>
                         </div>
+                        {tipo === "PRODUTO" && !pelaNota && !daNota && <AvisoUnidade item={it.unidade} produto={produtos.find((p) => p.id === it.produtoId)?.unidade} />}
                         {u && !pelaNota && (
                           <p className="text-[11px] text-ink-muted mt-1" data-dica-ultima-compra={it.produtoId}>
                             {textoUltimaCompra(u, fmtDica)}

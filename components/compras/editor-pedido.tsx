@@ -4,6 +4,7 @@ import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { LINHAS_TECLADO, linhaDoTeclado } from "@/components/ui/linhas-teclado";
+import { AvisoUnidade } from "@/components/compras/aviso-unidade";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -233,6 +234,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
+              <div className="col-span-12 -mt-1 empty:hidden"><AvisoUnidade item={it.unidade} produto={produtos.find((p) => p.id === it.produtoId)?.unidade} /></div>
               {u && (
                 <p className="col-span-12 text-[11px] text-ink-muted -mt-1" data-dica-ultima-compra={it.produtoId}>
                   {textoUltimaCompra(u, fmtDica)}
