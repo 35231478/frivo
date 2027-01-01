@@ -173,7 +173,7 @@ describe("equipamento sem etiqueta e as datas da garantia", () => {
     await clicar(botao(/^Continuar/));
     expect(document.body.textContent).toContain("O fim da garantia deve ser depois da instalação.");
     await data("Fim da garantia", "10/08/2027"); await clicar(botao(/^Continuar/));
-    expect($("[data-revisao]")!.textContent).toContain("10/08/2026 · garantia até 10/08/2027");
+    expect($("[data-revisao]")!.textContent).toMatch(/Data de instalação10\/08\/2026Fim da garantia10\/08\/2027/);
     await salvar();
     expect(salvos[0]).toMatchObject({ dataInstalacao: "2026-08-10", garantiaInicio: "2026-08-10", garantiaAte: "2027-08-10" });
   });

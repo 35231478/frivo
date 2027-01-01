@@ -545,7 +545,8 @@ export function CadastroPorFoto() {
                 ["Nº de série", valores.numero_serie],
                 ["Patrimônio / TAG", valores.tag_patrimonio],
                 ["Local", [unidades.find((u) => u.id === unidadeId)?.nome, setor, ambiente].filter(Boolean).join(" › ")],
-                ["Instalação / garantia", [dataInstalacao && formatarData(dataInstalacao), garantiaAte && `garantia até ${formatarData(garantiaAte)}`].filter(Boolean).join(" · ")],
+                ["Data de instalação", dataInstalacao && formatarData(dataInstalacao)],
+                ["Fim da garantia", garantiaAte && formatarData(garantiaAte)],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3 px-3 py-2">
                   <dt className="text-ink-muted">{k}</dt><dd className="text-ink font-medium text-right break-all">{v || "—"}</dd>
