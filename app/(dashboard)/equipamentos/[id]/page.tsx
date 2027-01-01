@@ -1,3 +1,4 @@
+import { proximaVisita } from "@/lib/equipamentos/atendimentos";
 import { ehAvisoDeEtiqueta } from "@/lib/equipamento/etiqueta-ilegivel";
 import { ehAvisoDeQrInativo, textoQrInativo } from "@/lib/equipamento/etiqueta-inativo";
 import { nomeOuFabricante } from "@/lib/equipamento-descricao";
@@ -98,9 +99,7 @@ export default async function EquipamentoPerfilPage({
   // dono, 30/11): o contrato não gera mais OS, a data prevista não viraria OS.
   const agora = Date.now();
   const concluidos = linhaDoTempo.filter((ev) => ev.status === "CONCLUIDA");
-  const agendada = linhaDoTempo
-    .filter((ev) => ev.status === "AGENDADA" && new Date(ev.data).getTime() >= agora)
-    .sort((a, b) => a.data.localeCompare(b.data))[0];
+  const agendada = proximaVisita(linhaDoTempo, equipamento.ativo, agora);
   const indicadores = {
     ultimoAtendimento: concluidos[0]?.data ?? null,
     proxima: agendada

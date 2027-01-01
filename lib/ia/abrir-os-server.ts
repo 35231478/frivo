@@ -139,7 +139,7 @@ const nomeInteiro = (dito: string, nome: string) => {
 };
 
 /** Os técnicos ditos pelo nome, o primeiro como responsável */
-async function acharTecnicos(ditos: string[], ctx: ContextoIA): Promise<{ tecnicos: Pessoa[] } | Pendencia> {
+export async function acharTecnicos(ditos: string[], ctx: ContextoIA): Promise<{ tecnicos: Pessoa[] } | Pendencia> {
   const tecnicos: Pessoa[] = [];
   for (const dito of ditos) {
     let r: Awaited<ReturnType<typeof acharTecnico>> | { tecnico: Pessoa } = await acharTecnico(dito, ctx);
@@ -149,7 +149,7 @@ async function acharTecnicos(ditos: string[], ctx: ContextoIA): Promise<{ tecnic
       const inteiros = ativos.filter((x) => nomeInteiro(dito, x.nome));
       const parecidos = inteiros.length ? inteiros : citados(dito, ativos, (x) => [x.nome]);
       if (parecidos.length === 1) r = { tecnico: parecidos[0] };
-      else if (parecidos.length > 1) return { escolher: "técnico", opcoes: parecidos.slice(0, MAX_OPCOES).map((x) => x.nome) };
+      else if (parecidos.length > 1) return { escolher: "técnico", opcoes: parecidos.slice(0, MAX_OPCOES).map((x) => x.nome).sort((a, b) => a.localeCompare(b, "pt-BR")) };
     }
     if (!("tecnico" in r)) return r as Pendencia;
     if (!tecnicos.some((x) => x.id === r.tecnico!.id)) tecnicos.push({ id: r.tecnico!.id, nome: r.tecnico!.nome });

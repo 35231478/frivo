@@ -254,6 +254,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
                   <GarantiaSelo fim={e.equipamento.garantiaAte} avisoDias={execucao?.avisoGarantiaDias} />
                 </div>
               )}
+              {!e.feito && e.equipamento.ativo === false && <p className="text-[11px] text-atencao-texto mt-1" data-equip-inativo>Equipamento inativo no cadastro. Confirmar a visita.</p>}
               {e.feito && !e.completo && <p className="text-[11px] text-atencao-texto mt-1" data-faltas>Falta: {textoFaltas(e.faltas)}</p>}
             </div>
           );

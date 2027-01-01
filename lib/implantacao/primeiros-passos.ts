@@ -98,3 +98,7 @@ export function resumirPrimeirosPassos(passos: Passo[]): PrimeirosPassos | null 
   if (!passos.length || feitos === passos.length) return null;
   return { passos, feitos, total: passos.length, proximo: passos.find((p) => !p.feito) ?? null };
 }
+
+/** Com tantos passos feitos, a empresa já anda sozinha: no celular, o cartão vira uma linha e o dia fica à vista */
+export const PASSOS_PARA_RECOLHER = 4;
+export const recolheNoCelular = (d: Pick<PrimeirosPassos, "feitos">): boolean => d.feitos >= PASSOS_PARA_RECOLHER;

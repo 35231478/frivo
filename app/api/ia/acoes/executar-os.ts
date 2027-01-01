@@ -22,7 +22,7 @@ interface Ajuda {
   nota: string;
 }
 
-const TIPOS = ["trocar_tecnico", "nova_visita", "cancelar_visita", "ajustar_os", "comentar_os"];
+const TIPOS = ["nova_visita", "cancelar_visita", "ajustar_os", "comentar_os"];
 const MUDOU = "A visita mudou depois que o cartão foi preparado. Peça de novo no chat.";
 
 export async function executarOs(c: ConteudoProposta, ctx: ContextoIA, a: Ajuda): Promise<Execucao | null> {
@@ -38,19 +38,17 @@ export async function executarOs(c: ConteudoProposta, ctx: ContextoIA, a: Ajuda)
   };
   const falhou = async (r: Response): Promise<Execucao> => ({ ok: false, erro: await a.erroDa(r), status: r.status });
 
-  if (c.tipo === "trocar_tecnico" || c.tipo === "cancelar_visita") {
+  if (c.tipo === "cancelar_visita") {
     const visita = await prisma.atividadeOs.findFirst({
       where: { id: String(d.atividadeId), ordemServicoId: os.id, empresaId: ctx.empresaId }, select: { id: true, status: true, dataAgendada: true, semHorario: true },
     });
     // Começou, terminou ou saiu entre o cartão e o Confirmar: a pessoa confere outra vez
     if (visita?.status !== "AGENDADA") return { ok: false, erro: MUDOU, status: 409 };
     if (d.quando && quandoVisita(visita) !== d.quando) return { ok: false, erro: MUDOU, status: 409 };
-    const troca = c.tipo === "trocar_tecnico";
-    const r = await salvarAtividade(a.pedido(`${base}/atividades/${visita.id}`, "PUT", troca ? d.corpo : { status: "CANCELADA" }), {
+    const r = await salvarAtividade(a.pedido(`${base}/atividades/${visita.id}`, "PUT", { status: "CANCELADA" }), {
       params: Promise.resolve({ id: os.id, atividadeId: visita.id }),
     });
     if (!r.ok) return falhou(r);
-    if (troca) return feito(`Visita da ${os.numero} de ${quandoVisita(visita)} com ${d.nome}.`, visita.id);
     const depois = await prisma.ordemServico.findUnique({ where: { id: os.id }, select: { status: true } }).catch(() => null);
     const mudou = depois && depois.status !== os.status ? ` A OS passou para ${rotuloStatusOs(depois.status)}.` : "";
     return feito(`Visita da ${os.numero} de ${quandoVisita(visita)} cancelada.${mudou}`, visita.id, d.motivo ? ` Motivo: ${d.motivo}.` : "");

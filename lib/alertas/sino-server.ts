@@ -28,6 +28,7 @@ import { totalDoSino } from "@/lib/alertas/lidos";
 import { contarAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
 import { contarPausasDoSino, SEM_PAUSAS_NO_SINO } from "@/lib/pausas/servidor";
+import { contarVisitasDaEquipeInativa } from "@/lib/equipes/visitas-da-equipe-inativa";
 import { contarComentariosNovos } from "@/lib/execucao/comentarios";
 import { contarDespesasPendentes } from "@/lib/execucao/despesas";
 import { contarAlertasPrazos } from "@/lib/prazo-server";
@@ -351,8 +352,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.contasPagarHoje && temFinanceiro ? prisma.contaPagar.count({ where: whereListaPagar(empresaId, SP_CONTAS_HOJE, periodoHoje, agora) }) : Promise.resolve(0),
     e.contasReceberHoje && temFinanceiro ? prisma.contaReceber.count({ where: whereListaReceber(empresaId, SP_CONTAS_HOJE, periodoHoje, agora) }) : Promise.resolve(0),
     contarPedidos(),
-    // D1: impedimentos em aberto (pausa por impedimento no app) e visitas não concluídas esperando nova data
-    e.impedimentos ? contarPausasDoSino(empresaId, eo) : Promise.resolve(SEM_PAUSAS_NO_SINO),
+    // D1: impedimentos em aberto (pausa por impedimento no app), visitas não concluídas esperando nova data e as atrasadas
+    // que ficaram com uma equipe inativa
+    e.impedimentos ? Promise.all([contarPausasDoSino(empresaId, eo), contarVisitasDaEquipeInativa(empresaId, agora, eo)]).then(([a, b]) => ({ ...a, ...b }))
+      : Promise.resolve({ ...SEM_PAUSAS_NO_SINO, visitasEquipeInativa: 0, visitaEquipeInativaOsId: null }),
     // PJ4.2 (item 17): material de campo esperando a conferência (só entra na cobrança depois de conferido)
     e.materiaisConferir ? contarMateriaisAConferir(empresaId, eo) : Promise.resolve({ materiaisConferir: 0, materialConferirOsId: null as string | null }),
     // Colaborador com aviso obrigatório e sem notificações no celular (só o painel: é um estado, não uma tarefa do dia)

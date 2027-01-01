@@ -18,7 +18,8 @@ import { chaveHojeBR } from "@/lib/fuso";
 export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: string; nome?: string | null; marca: string; modelo: string; patrimonio: string | null; capacidade: string | null; tipo?: string; tipoEquipamento?: { nome: string } | null } }) {
   const { pode } = usePermissoes();
   const [aberto, setAberto] = useState(false);
-  const [previa, setPrevia] = useState<{ local: string; avisos: string[] } | null>(null);
+  const [previa, setPrevia] = useState<{ local: string; avisos: string[]; etiqueta?: string } | null>(null);
+  const [levar, setLevar] = useState(true);
   const [falhou, setFalhou] = useState("");
   const inicial = { marca: "", modelo: "", numeroSerie: "", patrimonio: e.patrimonio ?? "", capacidade: e.capacidade ?? "", dataTroca: chaveHojeBR(), garantiaAte: "", motivo: "" };
   const [f, setF] = useState(inicial);
@@ -48,7 +49,7 @@ export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: strin
     if (!comecar()) return;
     setErro("");
     try {
-      const r = await fetch(`/api/equipamentos/${e.id}/trocar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+      const r = await fetch(`/api/equipamentos/${e.id}/trocar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(previa?.etiqueta && levar ? { ...f, levarEtiqueta: previa.etiqueta } : f) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErros(d.campos ?? {}); setErro(d.erro ?? "Não foi possível trocar. Tente de novo."); return; }
       vaiSair();
@@ -58,7 +59,7 @@ export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: strin
 
   return (
     <>
-      <button type="button" onClick={() => { setF(inicial); setErros({}); setErro(""); setAberto(true); }} data-trocar-equipamento
+      <button type="button" onClick={() => { setF(inicial); setErros({}); setErro(""); setLevar(true); setAberto(true); }} data-trocar-equipamento
         className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
         <Replace className="w-4 h-4" aria-hidden /> Trocar por outro
       </button>
@@ -77,6 +78,12 @@ export function TrocarEquipamento({ equipamento: e }: { equipamento: { id: strin
             <FormField label="Garantia até" error={erros.garantiaAte}><InputData aria-label="Garantia até" value={f.garantiaAte} onChange={(v) => set("garantiaAte", v)} /></FormField>
             {campo("motivo", "Motivo", { exemplo: "Ex: compressor queimado" })}
           </div>
+          {previa?.etiqueta && (
+            <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
+              <input type="checkbox" checked={levar} onChange={(ev) => setLevar(ev.target.checked)} className="mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600" data-levar-etiqueta />
+              Passar a etiqueta {previa.etiqueta} para o novo
+            </label>
+          )}
           {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setAberto(false)}>Cancelar</Button>

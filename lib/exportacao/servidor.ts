@@ -10,6 +10,7 @@
  *    documentos pessoais (lib/importacao/servidor, carregarExportacao).
  *  - Os cadastros que a Implantação importa saem com as MESMAS colunas da planilha de importação.
  */
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
@@ -172,14 +173,14 @@ function orcamentos(empresaId: string, conta: Contagem) {
     where: { empresaId, ...depois(depoisDe) }, orderBy: porId, take,
     select: {
       id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, totalServicos: true, totalProdutos: true, totalDespesas: true, desconto: true, tipoDesconto: true,
-      valorIss: true, totalGeral: true, formaPagamento: true, condicaoPagamento: true, garantiaServico: true, garantiaPecas: true, enviadoEm: true,
+      valorIss: true, totalGeral: true, valorMensal: true, formaPagamento: true, condicaoPagamento: true, garantiaServico: true, garantiaPecas: true, enviadoEm: true,
       assinadoEm: true, assinadoPor: true, criadoEm: true,
       cliente: { select: { cpfCnpj: true, nome: true } }, unidade: { select: { nome: true } },
     },
   }));
   return csvEmPedacos(COLUNAS.orcamentos, mapear(lotes, (os) => os.map((o) => [
     o.codigo, o.nome, documentoCsv(o.cliente?.cpfCnpj), o.cliente?.nome ?? "", o.unidade?.nome ?? "", rotulo(LABELS_TIPO_ORCAMENTO, o.tipo), rotulo(LABELS_STATUS_ORCAMENTO, o.status),
-    dia(o.validadeEm), dinheiro(n(o.totalServicos)), dinheiro(n(o.totalProdutos)), dinheiro(n(o.totalDespesas)), desconto(o.desconto, o.tipoDesconto), dinheiro(n(o.valorIss)), dinheiro(n(o.totalGeral)),
+    dia(o.validadeEm), dinheiro(n(o.totalServicos)), dinheiro(n(o.totalProdutos)), dinheiro(n(o.totalDespesas)), desconto(o.desconto, o.tipoDesconto), dinheiro(n(o.valorIss)), dinheiro(valorDaNegociacao(o)),
     o.formaPagamento ?? "", o.condicaoPagamento ?? "", o.garantiaServico ?? "", o.garantiaPecas ?? "", instante(o.enviadoEm), instante(o.assinadoEm), o.assinadoPor ?? "",
     instante(o.criadoEm), o.id,
   ])), conta);

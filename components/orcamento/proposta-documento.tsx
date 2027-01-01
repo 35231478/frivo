@@ -1,3 +1,4 @@
+import { rotuloValorNoDocumento } from "@/lib/orcamentos/valor-da-negociacao";
 import { quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
 import { rotuloDiaCurto, textoVigencia } from "@/lib/orcamentos/recorrencia";
@@ -154,7 +155,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
         <h2 className={TITULO}>Objeto da proposta</h2>
         <p className={DOC.destaque}>{o.nome}</p>
         {o.descricao?.trim() && o.descricao.trim() !== o.nome.trim() && <TextoCorrido texto={o.descricao} className="text-sm print:text-xs mt-2" />}
-        <div className={`mt-4 print:mt-3 ${DOC.presoAoDeCima}`}><ValorTotal rotulo="Valor mensal" valor={formatarMoeda(n(o.valorMensal))} atributos={{ "data-valor-mensal": "" }} /></div>
+        <div className={`mt-4 print:mt-3 ${DOC.presoAoDeCima}`}><ValorTotal rotulo={rotuloValorNoDocumento({ periodicidade: o.frequenciaContrato, intervaloMeses: o.intervaloContrato })} valor={formatarMoeda(n(o.valorMensal))} atributos={{ "data-valor-mensal": "" }} /></div>
       </section>
 
       {condicoes.length > 0 && (

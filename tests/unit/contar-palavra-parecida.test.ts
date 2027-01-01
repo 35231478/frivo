@@ -1,6 +1,7 @@
 // A palavra que só começa como uma peça não responde o item do checklist: "gastei 45 reais" não é "Carga de gás: OK".
 import { describe, expect, it } from "vitest";
 import { contarPelaRegra, validarDoModelo, type ContextoContar } from "@/lib/ia/contar";
+import { materiaisDaFala } from "@/lib/os/ja-feita/ler-server";
 
 const ITENS = [
   "Limpeza dos filtros de ar", "Dreno e bandeja: limpeza e verificação de vazamento de água", "Carga de gás refrigerante e verificação de vazamentos",
@@ -31,6 +32,30 @@ describe("palavra parecida com a peça", () => {
 
   it("a palavra parecida vale quando o próprio item a traz", () => {
     expect(respondidos(contarPelaRegra("limpei o terraço, ok", contexto(["Limpeza do terraço técnico", "Aterramento"])))).toEqual(["Limpeza do terraço técnico"]);
+  });
+
+  const pecas = (r: ReturnType<typeof contarPelaRegra>) => r.equipamentos.flatMap((e) => e.pecas.map((p) => `${p.quantidade} ${p.unidade} ${p.descricao}`));
+  it.each([
+    "gastei 45 reais", "gastei quarenta e cinco reais", "gastei R$ 45", "gastei R$ 45,50 no almoço", "gastei uns 45 reais de gasolina", "gastei 45,90 reais com pedágio", "gastei 1 real", "gastei 1.200 reais",
+    "gastei 45 reais e 50 centavos", "gastei 45 no posto", "gastei dois mil reais", "gastei mais de 45 reais", "gastei 45", "gastei duas horas", "usei 40 minutos", "gastei 45 contos",
+  ])("dinheiro e tempo nunca viram material: %s", (fala) => {
+    expect(pecas(contarPelaRegra(fala, contexto()))).toEqual([]);
+    expect(materiaisDaFala(fala)).toEqual([]);
+  });
+  it.each([
+    ["gastei 45 reais e usei 2 filtros", ["2 un filtros"]], ["troquei o capacitor e gastei 45 reais", ["1 un capacitor"]], ["troquei o capacitor de 45 reais", ["1 un capacitor"]],
+    ["usei 2 capacitores de R$ 45 cada", ["2 un capacitores"]], ["troquei o capacitor que custou 45 reais", ["1 un capacitor"]], ["gastei 3 metros de tubo", ["3 m tubo"]], ["gastei 2 filtros", ["2 un filtros"]],
+    ["troquei o capacitor de 35", ["1 un capacitor de 35"]], ["usei 45 parafusos", ["45 un parafusos"]], ["coloquei 1 contator", ["1 un contator"]], ["usei 2 realces", ["2 un realces"]],
+  ])("a peça dita junto do gasto continua valendo: %s", (fala, esperado) => {
+    expect(pecas(contarPelaRegra(fala, contexto()))).toEqual(esperado);
+  });
+  it.each([
+    ["gastei 45 reais", { descricao: "reais", quantidade: 45 }, []], ["gastei 45 reais de gasolina", { descricao: "gasolina", quantidade: 45 }, []], ["gastei duas horas no serviço", { descricao: "horas", quantidade: 2 }, []],
+    ["o capacitor eu troquei, paguei 45 reais", { descricao: "45 reais", quantidade: 1 }, []], ["botei um capacitor novo de 45 reais", { descricao: "capacitor novo", quantidade: 45 }, ["1 un capacitor novo"]],
+  ])("nem quando vem da IA: %s", (fala, peca, esperado) => {
+    const c = contexto(), semPecas = { ...contarPelaRegra(fala, c), equipamentos: [] };
+    const r = validarDoModelo({ itens: [], pecas: [{ equipamentoId: "e1", unidade: "un", trecho: fala, ...peca }] }, fala, c, semPecas);
+    expect(pecas(r)).toEqual(esperado);
   });
 
   it("a resposta da IA com o trecho parecido também não entra", () => {

@@ -12,21 +12,21 @@ import { AJUSTE_MAX, AJUSTE_MIN } from "@/lib/orcamentos/ajuste";
 
 const campo = "mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
-/** Resposta do cliente no link público: aprovar (assinatura), recusar (nome + motivo) ou pedir ajuste (nome + comentário). `versao`: o que o cliente leu. */
-export function RespostaPublica({ token, versao }: { token: string; versao?: string }) {
+/** Resposta do cliente no link público: aprovar (assinatura), recusar (nome + motivo) ou pedir ajuste (nome + comentário). `versao`: o que o cliente leu. `nomeSugerido`: quem abriu pelo portal. */
+export function RespostaPublica({ token, versao, nomeSugerido }: { token: string; versao?: string; nomeSugerido?: string | null }) {
   const [caminho, setCaminho] = useState<"aprovar" | "recusar" | "ajuste">("aprovar");
-  if (caminho === "recusar") return <RecusaPublica token={token} versao={versao} onVoltar={() => setCaminho("aprovar")} />;
-  if (caminho === "ajuste") return <PedidoAjustePublico token={token} versao={versao} onVoltar={() => setCaminho("aprovar")} />;
-  return <AprovacaoPublica token={token} versao={versao} onRecusar={() => setCaminho("recusar")} onPedirAjuste={() => setCaminho("ajuste")} />;
+  if (caminho === "recusar") return <RecusaPublica token={token} versao={versao} nomeSugerido={nomeSugerido} onVoltar={() => setCaminho("aprovar")} />;
+  if (caminho === "ajuste") return <PedidoAjustePublico token={token} versao={versao} nomeSugerido={nomeSugerido} onVoltar={() => setCaminho("aprovar")} />;
+  return <AprovacaoPublica token={token} versao={versao} nomeSugerido={nomeSugerido} onRecusar={() => setCaminho("recusar")} onPedirAjuste={() => setCaminho("ajuste")} />;
 }
 
 const DICA_AJUSTE = "Itens, quantidades, prazo ou condição de pagamento";
 const AVISO_AJUSTE = "O orçamento volta para a empresa revisar e enviar de novo. O pedido registra nome, data, hora e endereço IP.";
 
 /** PC2-13: pedir ajuste, sem recusar. O orçamento volta para a revisão do escritório, que recebe o aviso */
-export function PedidoAjustePublico({ token, versao, onVoltar }: { token: string; versao?: string; onVoltar: () => void }) {
+export function PedidoAjustePublico({ token, versao, nomeSugerido, onVoltar }: { token: string; versao?: string; nomeSugerido?: string | null; onVoltar: () => void }) {
   const { atualizando, atualizar, mostrarResultado } = useAtualizarPagina();
-  const [nome, setNome] = useState("");
+  const [nome, setNome] = useState(nomeSugerido ?? "");
   const [comentario, setComentario] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -86,9 +86,9 @@ export function PedidoAjustePublico({ token, versao, onVoltar }: { token: string
   );
 }
 
-export function RecusaPublica({ token, versao, onVoltar }: { token: string; versao?: string; onVoltar: () => void }) {
+export function RecusaPublica({ token, versao, nomeSugerido, onVoltar }: { token: string; versao?: string; nomeSugerido?: string | null; onVoltar: () => void }) {
   const { atualizando, atualizar, mostrarResultado } = useAtualizarPagina();
-  const [nome, setNome] = useState("");
+  const [nome, setNome] = useState(nomeSugerido ?? "");
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);

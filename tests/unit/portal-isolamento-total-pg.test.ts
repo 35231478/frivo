@@ -193,8 +193,9 @@ const API: Record<string, Record<string, CasoApi>> = {
   "obras/[id]/relatorio": { GET: { ok: 200, tentar: (l) => [{ params: { id: `obra-${l}` } }] } },
   "reclamacoes": { POST: {
     ok: 201,
-    tentar: (l, _p, meu) => [{ unidadeId: `un-${l}` }, { equipamentoId: `eq-${l}` }, { unidadeId: `un-${meu}`, equipamentoId: `eq-${l}` }, { unidadeId: `un-${l}`, equipamentoId: `eq-${meu}` }].map((x) => ({ corpo: { descricao: "Reclamação de fora", ...x } })),
-    proprio: (l) => ({ corpo: { descricao: `Reclamação ${++vez}`, unidadeId: `un-${l}`, equipamentoId: `eq-${l}` } }),
+    tentar: (l, _p, meu) => [{ unidadeId: `un-${l}` }, { equipamentoId: `eq-${l}` }, { unidadeId: `un-${meu}`, equipamentoId: `eq-${l}` }, { unidadeId: `un-${l}`, equipamentoId: `eq-${meu}` },
+      { ordemServicoId: `feita-${l}` }, { unidadeId: `un-${meu}`, ordemServicoId: `feita-${l}` }, { equipamentoId: `eq-${meu}`, ordemServicoId: `feita-${l}` }].map((x) => ({ corpo: { descricao: "Reclamação de fora", ...x } })),
+    proprio: (l) => ({ corpo: { descricao: `Reclamação ${++vez}`, unidadeId: `un-${l}`, equipamentoId: `eq-${l}`, ordemServicoId: `feita-${l}` } }),
   } },
   "boletos/[id]/pdf": { GET: { ok: 200, doCliente: true, tentar: (l) => [{ params: { id: `cr-${donoDe(l)}` } }] } },
   "notas-fiscais/[id]/arquivo": { GET: { ok: 200, doCliente: true, tentar: (l) => ["pdf", "xml"].map((t) => ({ params: { id: `nf-${donoDe(l)}` }, busca: `tipo=${t}` })), proprio: (l) => ({ params: { id: `nf-${donoDe(l)}` }, busca: "tipo=pdf" }) } },
@@ -391,7 +392,7 @@ describe.skipIf(!URL_PG)("portal: isolamento por cliente, por local e por empres
     const telas = arquivos("app/(portal)/portal", "page.tsx").map((f) => f.slice("app/(portal)/portal/".length, -"page.tsx".length).replace(/\/$/, ""));
     expect(telas.sort()).toEqual([...[...Object.keys(TELAS), ...Object.keys(TELAS_COM_ID)].map((t) => `(protegido)/${t}`), ...TELAS_SEM_DADO].sort());
     expect(deFora().sort()).toEqual([
-      "app/(publico)/qr/[token]/page.tsx", "app/(publico)/relatorio/aceite/[token]/page.tsx", "app/api/publico/aceites/[token]/confirmar/route.ts",
+      "app/(publico)/orcamento/[token]/page.tsx", "app/(publico)/qr/[token]/page.tsx", "app/(publico)/relatorio/aceite/[token]/page.tsx", "app/api/publico/aceites/[token]/confirmar/route.ts",
       "app/api/publico/orcamentos/[token]/aprovar/route.ts", "app/api/qr/[token]/chamado/route.ts",
     ]);
   });
@@ -530,7 +531,7 @@ describe.skipIf(!URL_PG)("portal: isolamento por cliente, por local e por empres
     for (const p of PESSOAS) {
       await entrar(p);
       const abre = !(so === "doCliente" && p.papel === "LOCAL") && !(so === "administrador" && p.papel !== "ADMINISTRADOR");
-      const buscas = [{}, ...alheios(p).flatMap((l) => [{ local: `un-${l}` }, { equipamento: `eq-${l}` }, { local: `un-${l}`, equipamento: `eq-${l}`, status: "todos" }])];
+      const buscas = [{}, ...alheios(p).flatMap((l) => [{ local: `un-${l}` }, { equipamento: `eq-${l}` }, { local: `un-${l}`, equipamento: `eq-${l}`, status: "todos" }, { chamado: `feita-${l}` }])];
       for (const busca of buscas as Record<string, string>[]) {
         const html = await tela(rota, {}, busca).catch((e: Error) => { if (/NEXT_(NOT_FOUND|REDIRECT)/.test(e.message)) return e.message; throw e; });
         const onde = `${rota} ${JSON.stringify(busca)}, ${p.nome}`;
@@ -588,11 +589,15 @@ describe.skipIf(!URL_PG)("portal: isolamento por cliente, por local e por empres
     const confirmar = await import("@/app/api/publico/aceites/[token]/confirmar/route");
     const aprovar = await import("@/app/api/publico/orcamentos/[token]/aprovar/route");
     const { contatoQueAprovou } = await import("@/lib/portal/orcamento-local-server");
+    const { default: Orcamento } = await import("@/app/(publico)/orcamento/[token]/page");
     expect(aprovar.POST).toBeTypeOf("function");
     for (const p of PESSOAS) for (const l of LUGARES) {
       const user = await entrar(p), doCliente = p.c === ONDE[l].c;
       const html = renderToStaticMarkup(await Aceite({ params: Promise.resolve({ token: `ace-${MARCA[l]}` }) }) as any);
       if (!doCliente) expect(html.includes(p.id), `${p.nome} → ${l}`).toBe(false);
+      // O orçamento pelo link: a volta ao portal só para quem é do cliente dele
+      const orc = renderToStaticMarkup(await Orcamento({ params: Promise.resolve({ token: `orc-${MARCA[l]}` }) }) as any);
+      expect(orc.includes("data-voltar-portal"), `orçamento, ${p.nome} → ${l}`).toBe(doCliente);
       expect(await contatoQueAprovou(user, { empresaId: ONDE[l].e, clienteId: ONDE[l].c })).toBe(doCliente ? p.id : null);
       await prisma.osAceite.update({ where: { ordemServicoId: `feita-${l}` }, data: { situacao: "PENDENTE", contatoId: null, confirmadoEm: null } });
       const r = await confirmar.POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: "Quem confirmou" }) }), { params: Promise.resolve({ token: `ace-${MARCA[l]}` }) });

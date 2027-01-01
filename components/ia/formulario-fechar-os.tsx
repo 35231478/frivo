@@ -7,7 +7,7 @@ import { FormulariosFecharOs } from "@/components/ia/formularios-fechar-os";
 import { InputNumero } from "@/components/ui/input-numero";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
-  alternarPasso, faltaNoPasso, podeMarcar, TITULO_PASSO, travadoPor, valorDaFatura, valorDoMaterial,
+  alternarPasso, faltaNoPasso, liquidoDoBoleto, podeMarcar, TITULO_PASSO, travadoPor, valorDaFatura, valorDoMaterial,
   type FormularioFechar, type OsDoFechamento, type PassoDoFechamento, type ResultadoPasso,
 } from "@/lib/ia/fechar-os";
 import { formatarDiaCivil } from "@/lib/os/prazos";
@@ -65,6 +65,9 @@ function Passo({ p, f, hoje, onChange, travado, aoAbrir }: {
   const cobra = p.passo === "faturar" && p.situacao === "pronto" && p.marcado;
   // Marcado, o valor aparece no campo Valor
   const total = p.passo === "faturar" && !feito && !cobra ? valorDaFatura(f) : null;
+  // O líquido acompanha a quantidade de material escolhida no cartão
+  const liquido = p.passo === "boleto" && p.situacao === "pronto" ? liquidoDoBoleto(f) : null;
+  const avisos = [...(p.avisos ?? []), ...(liquido === null ? [] : [`${f.parcelas > 1 ? `Os ${f.parcelas} boletos somam o líquido` : "O boleto sai pelo líquido"}: ${formatarMoeda(liquido)}.`])];
   return (
     <li className="px-3 py-1" data-passo-fechar={p.passo} data-situacao={p.situacao}>
       <div className="flex min-h-10 items-center gap-2.5">
@@ -77,7 +80,7 @@ function Passo({ p, f, hoje, onChange, travado, aoAbrir }: {
       </div>
       <div className="-mt-1 space-y-1 pb-1.5 pl-[1.625rem] empty:hidden">
         {p.linhas.map((l) => <p key={l} className="break-words text-ink-muted">{l}</p>)}
-        {p.avisos?.map((x) => (
+        {avisos.map((x) => (
           <p key={x} className="flex items-start gap-1.5 text-atencao-texto" data-aviso-passo>
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span className="min-w-0 break-words">{x}</span>

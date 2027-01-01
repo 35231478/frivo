@@ -12678,6 +12678,9 @@ model AtividadePausa {
   inicio        DateTime
   fim           DateTime?
   naoConcluida  Boolean   @default(false) @map("nao_concluida")
+  /// A visita reaberta que terminou como "Não concluída" na pausa: desde quando trabalhou (até o `inicio`) e quem. Conta no custo
+  trabalhoDesde      DateTime? @map("trabalho_desde")
+  trabalhoTecnicoIds String[]  @default([]) @map("trabalho_tecnico_ids")
   pausadoPorId  String?   @map("pausado_por_id")
   retomadoPorId String?   @map("retomado_por_id")
   /// Id do aparelho (idempotência do envio sem sinal)
@@ -12692,6 +12695,7 @@ model AtividadePausa {
 
   @@index([atividadeId, inicio])
   @@index([empresaId, fim])
+  @@index([empresaId, trabalhoDesde])
   @@map("atividade_pausas")
 }
 

@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ShieldCheck, ShieldAlert } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
-import { DICA_COMISSAO_GARANTIA, MSG_GARANTIA_COM_FATURA, MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, textoPeca } from "@/lib/garantia/regras";
+import { DICA_COMISSAO_GARANTIA, MSG_GARANTIA_COM_FATURA, MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, ondePecaFoiUsada, textoPeca } from "@/lib/garantia/regras";
 import type { GarantiaNaOs } from "@/lib/garantia/servidor";
 import type { OrcamentoAEscolher } from "@/lib/garantia/orcamento-server";
 import { Dica } from "@/components/ui/dica";
@@ -169,7 +169,7 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
           {!verServico && i === 0 && botaoOutras && <span className="ml-3">{botaoOutras}</span>}
         </p>
       ))}
-      {(verOutras || (!verServico && !equipamentos.length)) && pecas.map((p) => <p key={p.nome} className="text-ink-muted" data-garantia-peca>{textoPeca(p)} (usada na {s!.rotulo}).</p>)}
+      {(verOutras || (!verServico && !equipamentos.length)) && pecas.map((p) => <p key={`${p.osId}-${p.nome}-${p.equipamento ?? ""}`} className="text-ink-muted" data-garantia-peca>{textoPeca(p)} {ondePecaFoiUsada(p)}.</p>)}
       {verServico && s && acao("fim") && <div className="pt-1 sm:hidden">{acao("fim")}</div>}
       {erro && !pergunta && <p className="text-atrasado font-medium" role="alert" data-erro-garantia>{erro}</p>}
       {pergunta && (

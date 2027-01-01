@@ -242,6 +242,31 @@ describe("Chat da Frivo IA: proposta com confirmação na tela", () => {
     });
   });
 
+  describe("a caixa de avisar o cliente", () => {
+    const VISITA = { ...PROPOSTA, tipo: "agendar_visita", titulo: "Agendar visita", avisos: [], linhas: ["OS: OS-301, Santa Clara", "Quando: 18/12 às 09:00 (antes: 16/12 às 09:00)"] };
+    const enviado = () => chamadas.find((c) => c.url === "/api/ia/acoes")!.corpo;
+    it("começa desmarcada, com o destinatário à vista, e o Confirmar não pede o aviso", async () => {
+      proposta = { ...VISITA, caixa: { rotulo: "Avisar o cliente por e-mail", detalhe: "contato@santaclara.exemplo" } };
+      await montar(); await perguntar("passa a Santa Clara pra sexta");
+      expect($<HTMLInputElement>("[data-avisar-cliente]")!.checked).toBe(false);
+      expect(txt($("[data-caixa-do-cartao]"))).toBe("Avisar o cliente por e-mailPara: contato@santaclara.exemplo");
+      await clicar("[data-confirmar-proposta]");
+      expect(enviado()).toEqual({ token: "selo.assinado" });
+    });
+    it("marcada, vai junto do selo", async () => {
+      proposta = { ...VISITA, caixa: { rotulo: "Avisar o cliente por e-mail", detalhe: "contato@santaclara.exemplo" } };
+      await montar(); await perguntar("passa a Santa Clara pra sexta");
+      await clicar("[data-avisar-cliente]"); await clicar("[data-confirmar-proposta]");
+      expect(enviado()).toEqual({ token: "selo.assinado", caixa: true });
+    });
+    it("sem como enviar: a caixa fica travada, com o motivo", async () => {
+      proposta = { ...VISITA, caixa: { rotulo: "Avisar o cliente por e-mail", motivo: "O cliente não tem e-mail no cadastro." } };
+      await montar(); await perguntar("passa a Santa Clara pra sexta");
+      expect($<HTMLInputElement>("[data-avisar-cliente]")!.disabled).toBe(true);
+      expect(txt($("[data-caixa-do-cartao]"))).toContain("O cliente não tem e-mail no cadastro.");
+    });
+  });
+
   it("Cancelar não chama o servidor", async () => {
     await montar();
     await perguntar();

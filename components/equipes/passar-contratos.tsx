@@ -12,7 +12,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { plural } from "@/lib/texto/plural";
 import { ComoFica } from "@/components/equipes/carga-equipe";
-import { DETALHE_FUTURAS, LOTE_CONTRATOS, textoLevarFuturas, textoMovidos, type ResultadoMover } from "@/lib/equipes/contratos-da-equipe";
+import { DETALHE_FUTURAS, DETALHE_VISITAS, LOTE_CONTRATOS, textoLevarFuturas, textoLevarVisitas, textoMovidos, type ResultadoMover, type VisitasDeQuemSai } from "@/lib/equipes/contratos-da-equipe";
 
 const ROTA = "/api/equipes/contratos/mover";
 const enviar = async (corpo: unknown, falha = "Não foi possível passar os contratos. Tente de novo.") => {
@@ -25,26 +25,28 @@ const semRede = (e: unknown) => (e instanceof TypeError ? "Sem conexão. Tente d
 
 /**
  * Manda os contratos em lotes pequenos: o que já foi fica gravado, e tentar de novo segue de onde parou (o contrato que já
- * está na equipe não muda).
+ * está na equipe não muda). `inativando`: as visitas atrasadas não iniciadas vão junto com as futuras.
  */
-export async function passarContratos(ids: string[], para: string | null, levarFuturas: boolean, andou?: (feitos: number) => void): Promise<ResultadoMover> {
+export async function passarContratos(ids: string[], para: string | null, levarFuturas: boolean, andou?: (feitos: number) => void, inativando = false): Promise<ResultadoMover> {
   const r: ResultadoMover = { contratos: 0, os: 0, ficaram: [] };
   for (let i = 0; i < ids.length; i += LOTE_CONTRATOS) {
-    const d: ResultadoMover = await enviar({ contratoIds: ids.slice(i, i + LOTE_CONTRATOS), para, levarFuturas });
+    const d: ResultadoMover = await enviar({ contratoIds: ids.slice(i, i + LOTE_CONTRATOS), para, levarFuturas, ...(inativando && { levarAtrasadas: true }) });
     r.contratos += d.contratos; r.os += d.os; r.ficaram.push(...d.ficaram);
+    if (d.visitas) r.visitas = { atrasadas: (r.visitas?.atrasadas ?? 0) + d.visitas.atrasadas, futuras: (r.visitas?.futuras ?? 0) + d.visitas.futuras };
     andou?.(Math.min(i + LOTE_CONTRATOS, ids.length));
   }
   return r;
 }
 
 const LOTE_CONTAGEM = 500;
+const NENHUMA_VISITA: VisitasDeQuemSai = { atrasadas: 0, futuras: 0 };
 /**
- * Quantas OS futuras iriam junto. Enquanto conta, ou se a contagem falhou, a tela não deixa passar: senão os contratos
+ * Quantas OS futuras iriam junto; `inativando`, quantas visitas atrasadas e quantas futuras (`visitas`). Enquanto conta, ou se a contagem falhou, a tela não deixa passar: senão os contratos
  * mudariam sem as OS e sem aviso.
  */
-export function useFuturasDosContratos(ids: string[], para: string): { n: number | null; contando: boolean; erro: string; recontar: () => void } {
+export function useFuturasDosContratos(ids: string[], para: string, inativando = false): { n: number | null; visitas: VisitasDeQuemSai; contando: boolean; erro: string; recontar: () => void } {
   const chave = ids.join(","), pergunta = para && chave ? `${para}|${chave}` : "";
-  const [r, setR] = useState<{ pergunta: string; n: number | null; erro: string }>({ pergunta: "", n: null, erro: "" });
+  const [r, setR] = useState<{ pergunta: string; n: number | null; visitas: VisitasDeQuemSai; erro: string }>({ pergunta: "", n: null, visitas: NENHUMA_VISITA, erro: "" });
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!pergunta) return;
@@ -53,14 +55,18 @@ export function useFuturasDosContratos(ids: string[], para: string): { n: number
       try {
         const todos = chave.split(",");
         let n = 0;
-        for (let i = 0; i < todos.length; i += LOTE_CONTAGEM) n += (await enviar({ contratoIds: todos.slice(i, i + LOTE_CONTAGEM), para, simular: true }, "Tente de novo em instantes.")).n;
-        if (vivo) setR({ pergunta, n, erro: "" });
-      } catch (e) { if (vivo) setR({ pergunta, n: null, erro: semRede(e) }); }
+        const visitas = { ...NENHUMA_VISITA };
+        for (let i = 0; i < todos.length; i += LOTE_CONTAGEM) {
+          const d = await enviar({ contratoIds: todos.slice(i, i + LOTE_CONTAGEM), para, simular: true, ...(inativando && { levarAtrasadas: true }) }, "Tente de novo em instantes.");
+          if (inativando) { visitas.atrasadas += d.atrasadas; visitas.futuras += d.futuras; n = visitas.atrasadas + visitas.futuras; } else n += d.n;
+        }
+        if (vivo) setR({ pergunta, n, visitas, erro: "" });
+      } catch (e) { if (vivo) setR({ pergunta, n: null, visitas: NENHUMA_VISITA, erro: semRede(e) }); }
     }, 250);
     return () => { vivo = false; clearTimeout(espera); };
-  }, [pergunta, chave, para, tentativa]);
+  }, [pergunta, chave, para, inativando, tentativa]);
   const atual = r.pergunta === pergunta;
-  return { n: atual && pergunta ? r.n : null, contando: !!pergunta && !atual, erro: atual && pergunta ? r.erro : "", recontar: () => { setR({ pergunta: "", n: null, erro: "" }); setTentativa((x) => x + 1); } };
+  return { n: atual && pergunta ? r.n : null, visitas: atual ? r.visitas : NENHUMA_VISITA, contando: !!pergunta && !atual, erro: atual && pergunta ? r.erro : "", recontar: () => { setR({ pergunta: "", n: null, visitas: NENHUMA_VISITA, erro: "" }); setTentativa((x) => x + 1); } };
 }
 
 interface Destino { id: string; nome: string }
@@ -85,10 +91,10 @@ const SEM = "SEM";
 
 /**
  * Para qual equipe os contratos vão, com a caixa das OS futuras já marcada. Na gaveta da equipe (os marcados) e ao inativar
- * a equipe ou o colaborador (todos os dele). `de`: quem atende hoje, o id da equipe ou "t:<id>" do colaborador.
+ * a equipe ou o colaborador (todos os dele, e com `inativando` as visitas atrasadas também). `de`: quem atende hoje, o id da equipe ou "t:<id>" do colaborador.
  */
-export function PassarContratos({ ids, de, comSemEquipe = true, onCancelar, aoPassar, rotuloCampo = "Passar para" }: {
-  ids: string[]; de: string | null; comSemEquipe?: boolean; onCancelar?: () => void; aoPassar: () => void; rotuloCampo?: string;
+export function PassarContratos({ ids, de, comSemEquipe = true, onCancelar, aoPassar, rotuloCampo = "Passar para", inativando = false }: {
+  ids: string[]; de: string | null; comSemEquipe?: boolean; onCancelar?: () => void; aoPassar: () => void; rotuloCampo?: string; inativando?: boolean;
 }) {
   const doColaborador = !!de?.startsWith("t:");
   const { falhou, tentar, ...todos } = useDestinos(doColaborador);
@@ -97,7 +103,7 @@ export function PassarContratos({ ids, de, comSemEquipe = true, onCancelar, aoPa
   const [levar, setLevar] = useState(true);
   const [feitos, setFeitos] = useState<number | null>(null);
   const [erro, setErro] = useState("");
-  const futuras = useFuturasDosContratos(ids, para === SEM ? "" : para);
+  const futuras = useFuturasDosContratos(ids, para === SEM ? "" : para, inativando);
   const enviando = feitos !== null;
 
   async function passar() {
@@ -105,7 +111,7 @@ export function PassarContratos({ ids, de, comSemEquipe = true, onCancelar, aoPa
     setErro(""); setFeitos(0);
     try {
       const destino = para === SEM ? null : para;
-      const r = await passarContratos(ids, destino, levar && !!futuras.n, setFeitos);
+      const r = await passarContratos(ids, destino, levar && !!futuras.n, setFeitos, inativando);
       const nome = equipes.find((e) => e.id === destino)?.nome;
       toast(textoMovidos(r, nome ? rotuloEquipe(nome) : colaboradores.find((t) => t.id === destino)?.nome ?? null));
       aoPassar();
@@ -127,8 +133,9 @@ export function PassarContratos({ ids, de, comSemEquipe = true, onCancelar, aoPa
         </Select>
       </FormField>
       {falhou && <ErroAoCarregar compacto oque={doColaborador ? "as equipes e os colaboradores" : "as equipes"} onTentar={tentar} />}
-      {futuras.erro && <ErroAoCarregar compacto oque="as OS futuras" motivo={futuras.erro} onTentar={futuras.recontar} />}
-      <CaixaOsFuturas id="contratos-equipe" n={futuras.n} marcado={levar} onChange={setLevar} texto={textoLevarFuturas} detalhe={DETALHE_FUTURAS} />
+      {futuras.erro && <ErroAoCarregar compacto oque={inativando ? "as visitas" : "as OS futuras"} motivo={futuras.erro} onTentar={futuras.recontar} />}
+      <CaixaOsFuturas id="contratos-equipe" n={futuras.n} marcado={levar} onChange={setLevar}
+        texto={inativando ? () => textoLevarVisitas(futuras.visitas) : textoLevarFuturas} detalhe={inativando ? DETALHE_VISITAS : DETALHE_FUTURAS} />
       <ComoFica ids={ids} de={de} para={para === SEM ? null : para || undefined} ligado={levar} />
       {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
       <div className="flex flex-wrap justify-end gap-2">
@@ -143,11 +150,11 @@ export function PassarContratos({ ids, de, comSemEquipe = true, onCancelar, aoPa
 }
 
 /**
- * Inativar ou demitir quem atende contratos: escolhe aqui quem assume, e o Inativar libera. A série inteira das visitas
- * futuras vai junto. Sem Equipes › Gerenciar e Contratos › Editar, fica só o motivo do bloqueio.
+ * Inativar ou demitir quem atende contratos: escolhe aqui quem assume, e o Inativar libera. As visitas não iniciadas vão
+ * junto, as atrasadas e a série inteira das futuras, com a quantidade de cada uma antes de passar. Sem Equipes › Gerenciar e Contratos › Editar, fica só o motivo do bloqueio.
  */
 export function ContratosAntesDeInativar({ ids, de, aoPassar }: { ids?: string[]; de: string; aoPassar: () => void }) {
   const { pode } = usePermissoes();
   if (!ids?.length || !pode("equipes", "gerenciar") || !pode("contratos", "editar")) return null;
-  return <PassarContratos ids={ids} de={de} aoPassar={aoPassar} />;
+  return <PassarContratos ids={ids} de={de} aoPassar={aoPassar} inativando />;
 }

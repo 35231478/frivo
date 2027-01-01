@@ -57,7 +57,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
 
   // O contrato nasce Ativo e cobra: proposta antiga sem o valor mensal não vira contrato vazio
   if (!(Number(orcamento.valorMensal) > 0)) {
-    return NextResponse.json({ erro: "A proposta está sem o valor mensal. Informe em Editar antes de converter." }, { status: 400 });
+    return NextResponse.json({ erro: "A proposta está sem o valor da cobrança. Informe em Editar antes de converter." }, { status: 400 });
   }
 
   // Proposta sem início: o contrato começa hoje, o DIA de Brasília. Com o instante, depois das 21h as cobranças começavam

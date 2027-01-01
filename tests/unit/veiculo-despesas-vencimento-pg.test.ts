@@ -100,6 +100,8 @@ describe.skipIf(!URL_PG)("a despesa vira conta a pagar (PostgreSQL real)", () =>
     .sort((a: any, b: any) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo));
 
   beforeAll(async () => {
+    // O IPVA vence em 20/01/2027: o relógio fica antes dele, senão a conta já nasce atrasada
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-18T15:00:00Z") });
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
     process.env.DATABASE_URL = url;
@@ -119,6 +121,7 @@ describe.skipIf(!URL_PG)("a despesa vira conta a pagar (PostgreSQL real)", () =>
   });
 
   afterAll(async () => {
+    vi.useRealTimers();
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma?.$disconnect();
   });

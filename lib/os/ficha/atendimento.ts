@@ -27,6 +27,7 @@ export interface EquipamentoDaVisita {
   equipamento: {
     id: string; titulo: string; descricao: string | null; tag: string | null; local: string | null; marca: string | null;
     setor: string | null; ambiente: string | null; capacidade: string | null; tipo: { id: string; nome: string } | null;
+    /** false = baixado do cadastro */ ativo?: boolean;
     /** O local (unidade): a visita em várias lojas diz qual é */ unidade?: string | null;
   };
   itens: Pick<ItemExecucao, "id" | "texto" | "tipoResposta" | "unidade">[];
@@ -66,6 +67,8 @@ export interface LinhaDaVisita {
   /** O técnico marcou como atendido (também em Atenção ou Parado) */
   atendido?: boolean;
   rotuloEstado: string;
+  /** O cadastro foi inativado e a visita ainda não o atendeu: quem agenda decide se a visita segue */
+  inativo?: boolean;
   /** O que o técnico escreveu, com quem e quando marcou como atendido; null = nada escrito */
   relato: { texto: string; quem: string | null; quando: Data | null } | null;
   /** Atenção / Parado: "o que está acontecendo" */
@@ -118,6 +121,7 @@ export function linhaDaVisita(e: EquipamentoDaVisita, feito: { em: Data | null; 
     estado,
     atendido: !!e.feito && e.completo,
     rotuloEstado: ROTULO_ESTADO_EQUIPAMENTO[estado],
+    ...(e.equipamento.ativo === false && !e.feito && { inativo: true }),
     relato: texto ? { texto, quem: feito?.por ?? null, quando: feito?.em ?? null } : null,
     necessidade: limpo(e.necessidade) || null,
     checklist: resumoDoChecklist(e),

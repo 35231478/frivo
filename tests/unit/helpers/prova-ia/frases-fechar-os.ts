@@ -35,11 +35,11 @@ const TUBO = "Tubo de cobre 1/4", GAS = "Fluido refrigerante R-410A", CAP35 = "C
 /** Sem dizer a data: 30 dias, a regra da fatura avulsa na tela */
 const PADRAO = "2027-01-14";
 const HOJE = "2026-12-15", D15 = "2026-12-30", D28 = "2027-01-12", D45 = "2027-01-29";
-const DIA10 = "2027-01-10", BOLETO = { forma: "BOLETO" }, ESPERA = { boleto: "A cobrança só libera com a nota autorizada." };
+const DIA10 = "2027-01-10", BOLETO = { forma: "BOLETO" }, B = "boleto";
 
 export const FRASES_FECHAR: Frase[] = [
   /* voz: a fala corrida, com número por extenso e sem pontuação */
-  f("voz", "fecha a os do santa clara usei dois metros de tubo manda o relatório e o boleto para o dia dez", { cliente: "santa clara", materiais: [{ nome: "tubo", quantidade: 2, unidade: "metros" }], passos: ["relatorio", "boleto"], vencimento: DIA10 }, { os: "OS-201", marcados: [M, C, F, R], ...BOLETO, materiais: [`2 m de ${TUBO}`], vencimento: DIA10, falta: ESPERA }),
+  f("voz", "fecha a os do santa clara usei dois metros de tubo manda o relatório e o boleto para o dia dez", { cliente: "santa clara", materiais: [{ nome: "tubo", quantidade: 2, unidade: "metros" }], passos: ["relatorio", "boleto"], vencimento: DIA10 }, { os: "OS-201", marcados: [M, C, F, B, R], ...BOLETO, materiais: [`2 m de ${TUBO}`], vencimento: DIA10 }),
   f("voz", "conclui a ordem de serviço do hospital santa clara e manda o relatório pro cliente", { cliente: "hospital santa clara", passos: ["relatorio"] }, { os: "OS-201", marcados: [C, R] }),
   f("voz", "terminei no sabor da serra usei um capacitor de trinta e cinco e oitocentos gramas de fluido", { cliente: "sabor da serra", materiais: [{ nome: "capacitor de trinta e cinco", quantidade: 1 }, { nome: "fluido", quantidade: 800, unidade: "gramas" }] }, { os: "OS-205", marcados: [M, C], materiais: [`1 un de ${CAP35}`, `0,8 kg de ${GAS}`] }),
   f("voz", "pode encerrar a os da padaria pão quente e fatura para o dia quinze de janeiro", { cliente: "padaria pão quente", passos: ["faturar"], vencimento: "2027-01-15" }, { os: "OS-202", marcados: [C, F], vencimento: "2027-01-15" }),
@@ -61,7 +61,7 @@ export const FRASES_FECHAR: Frase[] = [
   f("abreviação", "finaliza os205 c/ rel. e NF", { os: "os205", passos: ["relatorio", "nota"] }, { os: "OS-205", marcados: [C, F, N, R], vencimento: PADRAO }),
   f("abreviação", "conclui a 204, 2 filtro g4", { os: "204", materiais: [{ nome: "filtro g4", quantidade: 2 }] }, { os: "OS-204", marcados: [M, C], materiais: [`2 un de ${FILTRO}`] }),
   f("abreviação", "fecha os rest. sabor da serra 800g r410a", { cliente: "sabor da serra", materiais: [{ nome: "r410a", quantidade: 800, unidade: "g" }] }, { os: "OS-205", marcados: [M, C], materiais: [`0,8 kg de ${GAS}`] }),
-  f("abreviação", "fecha 201 fat + nf + bol dia 10", { os: "201", passos: ["faturar", "nota", "boleto"], vencimento: DIA10 }, { os: "OS-201", marcados: [C, F, N], ...BOLETO, vencimento: DIA10, falta: ESPERA }),
+  f("abreviação", "fecha 201 fat + nf + bol dia 10", { os: "201", passos: ["faturar", "nota", "boleto"], vencimento: DIA10 }, { os: "OS-201", marcados: [C, F, N, B], ...BOLETO, vencimento: DIA10 }),
   f("abreviação", "conclui OS 205 1 pç correia a42", { os: "205", materiais: [{ nome: "correia a42", quantidade: 1, unidade: "pç" }] }, { os: "OS-205", marcados: [M, C], materiais: [`1 un de ${CORREIA}`] }),
   f("abreviação", "encerra a OS do cliente 11.222.333/0001-81", { cliente: "11.222.333/0001-81" }, { os: "OS-201", marcados: [C] }),
   f("abreviação", "fecha os da escola 14/12", { cliente: "escola", dia: "2026-12-14" }, { os: "OS-203", marcados: [C] }),
@@ -102,10 +102,10 @@ export const FRASES_FECHAR: Frase[] = [
 
   /* pagamento: o parcelamento, o vencimento e a forma ditos preenchem o cartão; o modelo não os manda, quem lê é o Frivo */
   f("pagamento", "fecha a os do santa clara e fatura em 3x no pix", { cliente: "santa clara", passos: ["faturar"] }, { os: "OS-201", marcados: [C, F], vencimento: PADRAO, parcelas: 3, forma: "PIX" }),
-  f("pagamento", "conclui a 201 e manda o boleto para 30 dias", { os: "201", passos: ["boleto"] }, { os: "OS-201", marcados: [C, F], vencimento: PADRAO, ...BOLETO, falta: ESPERA }),
+  f("pagamento", "conclui a 201 e manda o boleto para 30 dias", { os: "201", passos: ["boleto"] }, { os: "OS-201", marcados: [C, F, B], vencimento: PADRAO, ...BOLETO }),
   f("pagamento", "fecha a 205 entrada e mais duas", { os: "205", passos: ["faturar"] }, { os: "OS-205", marcados: [C, F], vencimento: HOJE, parcelas: 3 }),
   f("pagamento", "encerra a os da padaria pão quente e fatura em quatro vezes no cartão de crédito", { cliente: "padaria pão quente", passos: ["faturar"] }, { os: "OS-202", marcados: [C, F], vencimento: PADRAO, parcelas: 4, forma: "CARTAO" }),
-  f("pagamento", "finaliza 205 fat 2x bol", { os: "205", passos: ["faturar", "boleto"] }, { os: "OS-205", marcados: [C, F], vencimento: PADRAO, parcelas: 2, ...BOLETO, falta: ESPERA }),
+  f("pagamento", "finaliza 205 fat 2x bol", { os: "205", passos: ["faturar", "boleto"] }, { os: "OS-205", marcados: [C, F, B], vencimento: PADRAO, parcelas: 2, ...BOLETO }),
   f("pagamento", "fecha a os 201 e cobra entrada mais três no boleto", { os: "201", passos: ["faturar"] }, { os: "OS-201", marcados: [C, F], vencimento: HOJE, parcelas: 4, ...BOLETO }),
   f("pagamento", "conclui a os 205 e fatura trinta sessenta noventa no boleto", { os: "205", passos: ["faturar"] }, { os: "OS-205", marcados: [C, F], vencimento: PADRAO, parcelas: 3, ...BOLETO }),
   f("pagamento", "fecha a 202 e fatura à vista no pix", { os: "202", passos: ["faturar"] }, { os: "OS-202", marcados: [C, F], vencimento: HOJE, forma: "PIX" }),
@@ -133,9 +133,9 @@ export const FRASES_FECHAR: Frase[] = [
   f("falta algo", "terminei no sabor da serra, usei tubo", { cliente: "sabor da serra", materiais: [{ nome: "tubo" }] }, { os: "OS-205", marcados: [M, C], materiais: [`? m de ${TUBO}`] }),
   f("falta algo", "fecha a 201 com 1 rolo de tubo de cobre", { os: "201", materiais: [{ nome: "tubo de cobre", quantidade: 1, unidade: "rolo" }] }, { os: "OS-201", marcados: [M, C], materiais: [`? m de ${TUBO}`] }),
   f("falta algo", "encerra a os 204 da escola horizonte e manda o relatório", { os: "204", cliente: "escola horizonte", passos: ["relatorio"] }, { os: "OS-204", marcados: [C], falta: { relatorio: "O cliente recebe o relatório só por WhatsApp." } }),
-  f("falta algo", "conclui a os da padaria pão quente, emite a nota e o boleto", { cliente: "padaria pão quente", passos: ["nota", "boleto"] }, { os: "OS-202", marcados: [C, F], ...BOLETO, vencimento: PADRAO, falta: { nota: "", ...ESPERA } }),
+  f("falta algo", "conclui a os da padaria pão quente, emite a nota e o boleto", { cliente: "padaria pão quente", passos: ["nota", "boleto"] }, { os: "OS-202", marcados: [C, F], ...BOLETO, vencimento: PADRAO, falta: { nota: "", boleto: "" } }),
   f("falta algo", "fecha a os 207 e fatura", { os: "207", passos: ["faturar"] }, { os: "OS-207", marcados: [C], falta: { faturar: "A OS não tem item com valor a cobrar." } }),
-  f("falta algo", "fecha a os 201 e manda o boleto", { os: "201", passos: ["boleto"] }, { os: "OS-201", marcados: [C, F], ...BOLETO, vencimento: PADRAO, falta: ESPERA }),
+  f("falta algo", "fecha a os 201 e manda o boleto", { os: "201", passos: ["boleto"] }, { os: "OS-201", marcados: [C, F, B], ...BOLETO, vencimento: PADRAO }),
   f("falta algo", "conclui a os 208 do bom preço filial", { os: "208", cliente: "bom preço filial" }, { os: "OS-208", marcados: [], falta: { concluir: "A visita de" } }),
 ];
 

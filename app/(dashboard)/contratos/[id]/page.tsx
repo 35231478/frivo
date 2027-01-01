@@ -34,7 +34,7 @@ import { aditivosParaVer } from "@/lib/contratos/aditivos-server";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
-  percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
+  alcanceNaJanela, percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
 } from "@/lib/contratos/reajuste";
 import { diasDoAteste } from "@/lib/contratos/publico";
 import { contratoPublico, nomeComMatricula } from "@/lib/contratos/publico-server";
@@ -236,5 +236,6 @@ function dadosDaRenovacao(
     situacao: situacaoDaVigencia(fimAtual, diasAviso, chaveDiaCivil(hojeDiaCivil())), dias: diasAteDiaCivil(c.dataFim) ?? 0, reajuste,
     ...indiceNaRenovacao(base, sugestao),
     valor: valor > 0 ? { mensal: valor, itens: base.itens ?? [], desconto: base.desconto ?? { tipo: null, valor: null } } : null, exigeAceite: !!base.reajusteExigeAceite,
+    alcance: { renovando: alcanceNaJanela(base, decididos, hoje), semRenovar: alcanceNaJanela({ ...base, dataFim: c.dataFim }, decididos, hoje) },
   };
 }

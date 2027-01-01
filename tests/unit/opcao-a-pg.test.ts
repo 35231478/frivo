@@ -287,7 +287,10 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
       const h = renderToStaticMarkup(await Painel());
       expect(h).toContain(">Painel financeiro</h1>");
       expect(h).not.toContain("a faturar");
-      expect(h).not.toContain("Saldo previsto");
+      // O saldo previsto voltou ao topo do painel (01/01), com a conta do Fluxo de caixa: o a faturar (2.800) não entra
+      const { dadosSaldoPrevisto } = await import("@/lib/dashboard/visao-geral-server");
+      expect(h).toContain("Saldo previsto no fim do mês");
+      expect((await dadosSaldoPrevisto("e3")).valor).toBe(500); // 1.000 a receber menos 500 a pagar
 
       // F4: o fluxo de caixa virou o diário do Conta Azul, só com o que é conta ou dinheiro; o a faturar fica no painel
       // (pergunta 3 do docs/fluxo-extrato/perguntas.md)
