@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
+import { meioComEntrada } from "@/lib/orcamentos/condicao-pagamento";
 import { lerPlano, planoQueOClienteLe } from "@/lib/orcamentos/venda";
 import { LABELS_FORMA_PAGAMENTO, formatarData, formatarMoeda } from "@/lib/utils";
 
@@ -26,7 +27,7 @@ export async function DadosDaVendaAberta({ orcamento: o }: { orcamento: {
     ["Data da venda", o.dataVenda && formatarData(o.dataVenda)],
     ["Categoria financeira", categoria?.nome ?? "Categoria padrão"],
     ["Centro de custo", centro?.nome],
-    ["Forma de pagamento", o.formaPagamento?.trim()],
+    ["Forma de pagamento", comEntrada ? meioComEntrada(o.formaPagamento) : o.formaPagamento?.trim()],
     ["Conta de recebimento", conta?.nome],
     [plano.length > 1 ? "Vencimentos" : "Vencimento", plano.length > 0 && (
       <ul className="space-y-0.5" data-vencimentos-da-venda={plano.length}>

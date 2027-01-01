@@ -109,6 +109,17 @@ describe("o que se lê", () => {
     expect(f("Parcelado no boleto em 3x")).toBe("Boleto · Entrada de R$ 300,00 (30%) + 3 parcelas");
     for (const t of ["Entrada + saldo na entrega/conclusão", "À vista", "30/60/90 dias", null]) expect(f(t)).toBe("Entrada de R$ 300,00 (30%) + 3 parcelas");
   });
+  it("o texto livre que combina outro pagamento não vai junto com a entrada: dele só sobra o meio", () => {
+    const f = (t: string) => limpo(formaPagamentoDoDocumento(t, 4, trinta(1000)));
+    const so = "Entrada de R$ 300,00 (30%) + 3 parcelas";
+    expect(f("40% na aprovação e 60% em 30 dias")).toBe(so);
+    expect(f("Metade agora e metade no fim")).toBe(so);
+    expect(f("PIX: 50% na aprovação e 50% na entrega")).toBe(`PIX · ${so}`);
+    expect(f("Cheque nominal")).toBe(`Cheque nominal · ${so}`);
+    // Sem entrada, o texto do orçamento antigo continua inteiro
+    expect(formaPagamentoDoDocumento("40% na aprovação e 60% em 30 dias", 1)).toBe("40% na aprovação e 60% em 30 dias");
+    expect(formaPagamentoDoDocumento("Entrada + saldo na entrega/conclusão", 1)).toBe("Entrada + saldo na entrega/conclusão");
+  });
   it("clonar leva a entrada, com as datas contadas do dia da cópia", () => {
     expect(planoDaCopia(trinta(1000), "2027-01-10", "2027-03-01")!.map((p) => p.vencimento)).toEqual(["2027-03-01", "2027-04-01", "2027-04-29", "2027-05-30"]);
     const original = { nome: "x", clienteId: "c", issAliquota: 0, servicos: [], produtos: [], ordensServicoIds: [], dataOrcamento: "2027-01-10" };
