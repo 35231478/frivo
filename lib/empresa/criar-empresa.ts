@@ -33,6 +33,7 @@ import { criarPlanoPadrao } from "@/lib/financeiro/plano-categorias-server";
 import { criarFinanceiroPadrao } from "@/lib/empresa/padroes-financeiros";
 import { criarFormulariosPadrao } from "@/lib/empresa/padroes-formularios";
 import { criarChecklistsPadrao } from "@/lib/empresa/padroes-checklist";
+import { TIPOS_OS_EMPRESA_NOVA } from "@/lib/empresa/tipos-os-empresa-nova";
 
 /** CNPJ gravado como no restante do sistema: 00.000.000/0000-00 */
 export const formatarCnpj = (s: string) => digitos(s).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
@@ -62,7 +63,8 @@ export async function completarPadroesDaEmpresa(db: Db, empresaId: string, o: { 
   }
   if (o.tiposOs) {
     const existentes = await db.tipoOs.findMany({ where: { empresaId }, select: { nome: true } });
-    for (const t of faltando(TIPOS_OS_PADRAO, existentes)) {
+    // Higienização: só na empresa que está nascendo; a que já existe fica como está
+    for (const t of faltando(o.empresaNova ? TIPOS_OS_EMPRESA_NOVA : TIPOS_OS_PADRAO, existentes)) {
       // A17: o passo Materiais do Concluir nasce no padrão de fábrica (os tipos padrão têm a aba Materiais: Obrigatório)
       await db.tipoOs.create({ data: { empresaId, nome: t.nome, descricao: t.descricao, cor: t.cor, exigeEquipamento: t.exigeEquipamento, pedirOrcamento: t.pedirOrcamento, avisarNaoAtendidos: t.avisarNaoAtendidos, materiaisAoConcluir: materiaisAoConcluirPadrao(true) } });
       tiposOs++;

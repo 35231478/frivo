@@ -94,11 +94,11 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
       expect(await prisma.empresa.count({ where: { cnpj: "11.222.333/0001-81" } })).toBe(0);
     });
 
-    it("cria tudo de uma vez: empresa, configuração, 8 perfis dos presets, 6 tipos de OS e o 1º administrador", async () => {
+    it("cria tudo de uma vez: empresa, configuração, 8 perfis dos presets, 7 tipos de OS e o 1º administrador", async () => {
       como("SUPER_ADMIN", permissoesTotais(), "uDono");
       const r = await chamar("admin/empresas", "POST", {}, NOVA);
       expect(r.status).toBe(201);
-      expect(r.json).toMatchObject({ ok: true, adminEmail: "beatriz@horizonte.ficticio", perfis: 8, tiposOs: 6 });
+      expect(r.json).toMatchObject({ ok: true, adminEmail: "beatriz@horizonte.ficticio", perfis: 8, tiposOs: 7 });
       const id = r.json.empresaId;
 
       const empresa = await prisma.empresa.findUnique({ where: { id } });
@@ -128,7 +128,7 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
 
       const tipos = await prisma.tipoOs.findMany({ where: { empresaId: id }, orderBy: { nome: "asc" } });
       expect(tipos.map((t: any) => [t.nome, t.exigeEquipamento])).toEqual([
-        ["Instalação", false], ["Manutenção Corretiva", false], ["Manutenção Preventiva", true], ["Orçamento/Vistoria", false], ["PMOC", true], ["Visita Técnica", false],
+        ["Higienização", false], ["Instalação", false], ["Manutenção Corretiva", false], ["Manutenção Preventiva", true], ["Orçamento/Vistoria", false], ["PMOC", true], ["Visita Técnica", false],
       ]);
 
       const admin = await prisma.usuario.findFirst({ where: { empresaId: id } });

@@ -21,6 +21,7 @@ import { textoDispensa } from "@/lib/execucao/pendencias";
 import { precisaRedimensionar, tamanhoInterno } from "@/lib/assinatura-quadro";
 import { nomeExibidoDaEmpresa } from "@/lib/empresa/nome";
 import { mascararCnpj } from "@/components/admin/empresas-admin";
+import { TIPO_OS_HIGIENIZACAO, TIPOS_OS_EMPRESA_NOVA } from "@/lib/empresa/tipos-os-empresa-nova";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const refresh = vi.fn();
@@ -110,6 +111,13 @@ describe("Perfis e tipos de OS padrão (regra pura)", () => {
     expect(TIPOS_OS_PADRAO.filter((t) => t.exigeEquipamento).map((t) => t.nome)).toEqual(["Manutenção Preventiva", "PMOC"]);
     // R5: "Ao concluir, pedir orçamento" já escolhido na empresa nova
     expect(TIPOS_OS_PADRAO.filter((t) => t.pedirOrcamento).map((t) => t.nome)).toEqual(["Visita Técnica", "Orçamento/Vistoria"]);
+  });
+
+  it("Higienização: só na lista da empresa nova; \"Usar modelos sugeridos\" continua com os seis", () => {
+    expect(TIPOS_OS_PADRAO.some((t) => t.nome === "Higienização")).toBe(false);
+    expect(TIPOS_OS_EMPRESA_NOVA).toEqual([...TIPOS_OS_PADRAO, TIPO_OS_HIGIENIZACAO]);
+    expect(TIPO_OS_HIGIENIZACAO).toMatchObject({ nome: "Higienização", exigeEquipamento: false, pedirOrcamento: false, avisarNaoAtendidos: true });
+    expect(new Set(TIPOS_OS_EMPRESA_NOVA.map((t) => t.cor)).size).toBe(7);
   });
 
   it("faltando: compara sem acento, caixa e espaços extras", () => {
