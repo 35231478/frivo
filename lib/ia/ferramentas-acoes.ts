@@ -11,11 +11,13 @@
  * - Valor e vencimento da cobrança são só os que a pessoa disse: a ferramenta não calcula nem sugere valor.
  * - Boleto não sai daqui: a cobrança nasce sem forma "boleto"; emitir continua na tela do contas a receber.
  */
-import { avisoMarcarTipo, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
+import { avisoMarcarTipo, clienteDaEscolha, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
 import { textoDoTipo } from "@/lib/clientes/perfis";
 import { pode } from "@/lib/permissoes";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { gatilhoDoNome } from "@/lib/ia/memoria";
+import { naoResolveu, sugeriu } from "@/lib/ia/memoria-uso";
 import { acharClientesIA, acharTecnicosIA, rotulosDosClientes } from "@/lib/ia/nomes-server";
 import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
@@ -55,9 +57,10 @@ export function instanteDe(diaTxt: string, horaTxt: string): Date | null {
 }
 
 export function selar(ctx: ContextoIA, tipo: TipoAcao, dados: Record<string, unknown>, titulo: string, linhas: string[], avisos: string[], registros?: PropostaIA["registros"]): Resultado {
-  const token = assinarProposta({ tipo, dados, empresaId: ctx.empresaId, usuarioId: ctx.usuarioId }, (ctx.agora ?? new Date()).getTime());
+  const m = ctx.memoria, memoria = m && (m.usadas.length || m.sugeridos.length) ? m : undefined;
+  const token = assinarProposta({ tipo, dados, empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, ...(memoria && { memoria }) }, (ctx.agora ?? new Date()).getTime());
   if (!token) return { erro: "As ações pelo chat não estão disponíveis neste servidor." };
-  return { proposta: { tipo, titulo, linhas, avisos, token, ...(registros?.length && { registros }) } };
+  return { proposta: { tipo, titulo, linhas, avisos, token, ...(memoria?.usadas.length && { aprendidos: memoria.usadas.map((x) => x.texto) }), ...(registros?.length && { registros }) } };
 }
 
 /**
@@ -69,13 +72,16 @@ export async function acharCliente(termo: string, ctx: ContextoIA) {
   const podeEditar = pode(ctx.permissoes, "clientes", "editar", ctx.role);
   const podeCriar = pode(ctx.permissoes, "clientes", "criar", ctx.role);
   // Fase 7 da Frivo IA: a busca tolerante (sem acento, com erro de digitação); entre parecidos, a pessoa escolhe
-  const [achados, soFornecedor] = await Promise.all([
-    acharClientesIA(termo, ctx.empresaId, { take: 6, ativos: true, soClientes: !podeEditar }),
+  const [achados, fornecedores] = await Promise.all([
+    acharClientesIA(termo, ctx.empresaId, { take: 6, ativos: true, soClientes: !podeEditar, memoria: ctx.memoria }),
     podeCriar ? prisma.fornecedor.findMany({
       where: { empresaId: ctx.empresaId, ativo: true, clienteId: null, OR: [{ nome: { contains: termo.trim(), mode: "insensitive" } }, { documento: { contains: termo.trim() } }] },
       take: 6, orderBy: { nome: "asc" }, select: { id: true, nome: true },
     }) : Promise.resolve([]),
   ]);
+  // O nome aprendido já diz qual é: o fornecedor parecido não reabre a dúvida
+  const pelaMemoria = !!ctx.memoria?.usadas.some((u) => u.tipo === "cliente" && u.valor === achados[0]?.id && u.gatilho === gatilhoDoNome(termo));
+  const soFornecedor = pelaMemoria ? [] : fornecedores;
   const tipos = new Map((achados.length ? await prisma.cliente.findMany({
     where: { empresaId: ctx.empresaId, id: { in: achados.map((c) => c.id) } },
     select: { id: true, perfilCliente: true, fornecedor: { select: { perfilFornecedor: true } } },
@@ -93,7 +99,12 @@ export async function acharCliente(termo: string, ctx: ContextoIA) {
   ].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 6);
   const mesmo = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
   const igual = lista.filter((c) => mesmo(c.nome) || mesmo(c.nomeFantasia));
-  if (lista.length === 1 || igual.length === 1) return { cliente: igual.length === 1 ? igual[0] : lista[0] };
+  if (lista.length === 1 || igual.length === 1) {
+    const cliente = igual.length === 1 ? igual[0] : lista[0];
+    sugeriu(ctx, { tipo: "cliente", dito: termo, valor: clienteDaEscolha(cliente.id) || null });
+    return { cliente };
+  }
+  naoResolveu(ctx, "cliente", termo, lista.map((c) => clienteDaEscolha(c.id)).filter(Boolean));
   if (!lista.length) return { erro: `Nenhum cliente ativo encontrado com "${t(termo, 60)}".` };
   return { escolher: "cliente", opcoes: lista.slice(0, 5).map((c) => `${c.rotulo} (${c.tipo})`) };
 }

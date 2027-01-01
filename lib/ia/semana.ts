@@ -62,7 +62,7 @@ export const DIAS_AGENDA = 7;
 
 export const SEM_ACAO = {
   nivel1: "A empresa deixou só para mostrar.",
-  semPermissao: "O seu perfil não grava esta ação.",
+  semPermissao: "Este perfil não grava esta ação.",
 } as const;
 
 /* ───────── agenda vazia ───────── */

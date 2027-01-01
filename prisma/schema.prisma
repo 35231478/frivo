@@ -657,6 +657,9 @@ model Empresa {
   eventosAssinaturaFrivo AssinaturaFrivoEvento[]
   /// Frivo IA, Fase 6: os níveis de autonomia por tipo de ação (lib/ia/autonomia)
   iaAutonomias    IaAutonomia[]
+  /// Frivo IA: a memória da empresa (lib/ia/memoria)
+  iaMemorias      IaMemoria[]
+  iaMemoriaCorrecoes IaMemoriaCorrecao[]
   integracaoInter IntegracaoInter?
   interTestesEmissao InterTesteEmissao[]
   integracoesBancarias IntegracaoBancaria[]
@@ -766,6 +769,7 @@ model Empresa {
   formulariosPreenchimentos FormularioPreenchimento[]
   portalVideoEnvios       PortalVideoEnvio[]
 
+  relatorioModelos RelatorioModelo[]
   @@map("empresas")
 }
 
@@ -1667,6 +1671,7 @@ model Usuario {
   osVinculosCriados       OsVinculo[]          @relation("OsVinculoCriadoPor")
   osComentariosExternos   OsComentarioExterno[] @relation("OsComentarioExternoAutor")
   osResumos               OrdemServico[]        @relation("OsResumoPor")
+  relatoriosRevisados RelatorioOs[] @relation("RelatorioOsRtRevisadoPor")
   @@map("usuarios")
   licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
   licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
@@ -2025,6 +2030,9 @@ model Cliente {
   // Preferências de e-mail
   emailReceberBoletos      Boolean  @default(true) @map("email_receber_boletos")
   emailReceberRelatorios   Boolean  @default(true) @map("email_receber_relatorios")
+  /// O modelo de relatório deste cliente (Configurações › Impressão da OS). Vazio = o do tipo de OS; sem ele, o padrão da
+  /// empresa (lib/relatorio-os/modelo-empresa)
+  relatorioModeloId        String?  @map("relatorio_modelo_id")
   emailReceberLembretes    Boolean  @default(true) @map("email_receber_lembretes")
   emailReceberConfirmacoes Boolean  @default(true) @map("email_receber_confirmacoes")
   emailReceberOrcamentos   Boolean  @default(true) @map("email_receber_orcamentos")
@@ -2064,6 +2072,7 @@ model Cliente {
   /// Repetir lançamento (PR 4): as regras de receita repetida do cliente
   recorrenciasReceber     ContaReceberRecorrencia[]
   tabelaPreco             TabelaPreco?             @relation(fields: [tabelaPrecoId], references: [id])
+  relatorioModelo         RelatorioModelo?         @relation(fields: [relatorioModeloId], references: [id], onDelete: SetNull)
 
   notasFiscais   NotaFiscal[]
   /// NF-e de produto (PR3)
@@ -2101,6 +2110,7 @@ model Cliente {
   @@index([empresaId, segmento])
   @@index([responsavelTecnicoId])
   @@index([tabelaPrecoId])
+  @@index([relatorioModeloId])
   @@map("clientes")
 }
 
@@ -3588,6 +3598,8 @@ model TipoOs {
   /// R4 (teste de campo 05/12): o modelo de seções do relatório deste tipo (VISTORIA | HIGIENIZACAO; lib/relatorio-os/
   /// modelos). Vazio = relatório padrão. Escolhido em Configurações › Impressão da OS.
   modeloRelatorio   String?  @map("modelo_relatorio")
+  /// O modelo de relatório da empresa para este tipo de OS (vale quando o cliente não tem o dele). Vazio = o padrão da empresa
+  relatorioModeloId String?  @map("relatorio_modelo_id")
   /// T2 (leva de campo 05/12): as abas do equipamento no app — ANTES_DEPOIS (Antes / Checklist / Depois, o de sempre)
   /// ou FOTOS (Fotos / Checklist, vistoria). Texto validado em lib/os/perfil-tipo-os.ts (não é enum).
   etapasEquipamento String   @default("ANTES_DEPOIS") @map("etapas_equipamento")
@@ -3631,6 +3643,7 @@ model TipoOs {
   criadoEm          DateTime @default(now()) @map("criado_em")
 
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  relatorioModelo          RelatorioModelo?     @relation(fields: [relatorioModeloId], references: [id], onDelete: SetNull)
   formularios              FormularioTemplate[]
   atividades               AtividadeOs[]
   /// O tipo de OS que cada tipo de problema do portal sugere no aceite
@@ -3651,6 +3664,7 @@ model TipoOs {
   retornosProgramados RetornoProgramado[]
   formulariosVinculos FormularioVinculo[]
 
+  @@index([relatorioModeloId])
   @@map("tipos_os")
 }
 
@@ -8525,6 +8539,18 @@ model RelatorioOs {
 
   medicaoId String? @map("medicao_id")
 
+  /// O relatório emitido não muda: a configuração da empresa e o modelo com que ele nasceu (lib/relatorio-os/modelo-server ›
+  /// RelatorioAplicado). Vazio = relatório de antes dos modelos, com a configuração atual e sem modelo
+  modeloAplicado  Json?     @map("modelo_aplicado")
+  /// A revisão e a assinatura do responsável técnico, quando o modelo exige
+  rtRevisadoEm    DateTime? @map("rt_revisado_em")
+  rtRevisadoPorId String?   @map("rt_revisado_por_id")
+  rtNome          String?   @map("rt_nome")
+  rtRegistro      String?   @map("rt_registro")
+  rtAssinatura    String?   @map("rt_assinatura") @db.Text
+  /// A marca do conteúdo revisado (sha256): mudou depois, a revisão deixa de valer
+  rtConteudo      String?   @map("rt_conteudo")
+
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
@@ -8533,6 +8559,7 @@ model RelatorioOs {
   atividade    AtividadeOs? @relation(fields: [atividadeId], references: [id])
   contrato     Contrato?    @relation(fields: [contratoId], references: [id])
   medicao      Medicao?     @relation(fields: [medicaoId], references: [id])
+  rtRevisadoPor Usuario?    @relation("RelatorioOsRtRevisadoPor", fields: [rtRevisadoPorId], references: [id], onDelete: SetNull)
   /// Relatório único (e): o PDF do relatório da OS guardado (um por relatório; relatorio_os_pdfs)
   pdfGuardado  RelatorioOsPdf?
 
@@ -9277,6 +9304,60 @@ model IaAutonomia {
 
   @@unique([empresaId, tipo])
   @@map("ia_autonomia")
+}
+
+/// Memória da empresa (Frivo IA): a regra que alguém confirmou com Sim, ou recusou (lib/ia/memoria). Nunca preço, senha
+/// nem dado bancário: o tipo é uma lista fechada no código e no CHECK. Uma ATIVA por gatilho (índice parcial no SQL).
+/// SQL: prisma/sql/2027-07-26_ia_memoria.sql (aditivo; sem ele aplicado, a Frivo IA não aprende e segue como antes).
+model IaMemoria {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  /// cliente, produto, equipe, vencimento, forma_pagamento
+  tipo            String
+  /// O nome dito, normalizado; "cliente:<id>"; ou "todos"
+  gatilho         String
+  /// O nome como a pessoa disse (cliente e produto)
+  dito            String?
+  clienteId       String?   @map("cliente_id")
+  /// O id do cadastro, "dias:30", "dia:10" ou a forma de pagamento
+  valor           String
+  /// ATIVA ou RECUSADA
+  situacao        String
+  confirmadoPor   String    @map("confirmado_por")
+  confirmadoEm    DateTime  @map("confirmado_em")
+  usos            Int       @default(0)
+  ultimoUsoEm     DateTime? @map("ultimo_uso_em")
+  ultimoUsoRotulo String?   @map("ultimo_uso_rotulo")
+  ultimoUsoHref   String?   @map("ultimo_uso_href")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, tipo, gatilho])
+  @@map("ia_memoria")
+}
+
+/// Memória da empresa: cada correção feita no cartão, para contar as três seguidas da mesma pessoa
+model IaMemoriaCorrecao {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  usuarioId String   @map("usuario_id")
+  tipo      String
+  gatilho   String
+  dito      String?
+  clienteId String?  @map("cliente_id")
+  /// O valor escolhido; "=" quando a pessoa deixou o do cartão; "?" com as opções, no nome que ainda não foi resolvido
+  valor     String
+  /// A referência do cartão confirmado
+  ref       String?
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, ref, tipo, gatilho])
+  @@index([empresaId, usuarioId, tipo, criadoEm])
+  @@map("ia_memoria_correcoes")
 }
 
 /// Item 9 (métricas do app): o que o app do técnico mediu do próprio uso, uma linha por envio (lib/metricas-app/uso.ts).
@@ -13832,6 +13913,31 @@ model RelatorioPdf {
   @@index([empresaId])
   @@index([chaveArquivo])
   @@map("relatorio_pdfs")
+}
+
+/// Modelos de relatório da empresa: nome livre e o que aparece. Escolhido no cliente ou no tipo de OS; sem escolha, o padrão
+/// da empresa (Configurações › Impressão da OS)
+model RelatorioModelo {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  nome         String
+  fotos        Boolean  @default(true)
+  checklist    Boolean  @default(true)
+  /// As leituras do equipamento (os itens de medição do checklist)
+  leituras     Boolean  @default(true)
+  materiais    Boolean  @default(true)
+  assinatura   Boolean  @default(true)
+  /// Só sai revisado e assinado pelo responsável técnico
+  exigeRt      Boolean  @default(false) @map("exige_rt")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa  Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  clientes Cliente[]
+  tiposOs  TipoOs[]
+
+  @@unique([empresaId, nome])
+  @@map("relatorio_modelos")
 }
 
 /// Relatório único (e): o PDF do relatório da OS (todas as atividades concluídas, uma seção cada) guardado no

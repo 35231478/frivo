@@ -239,6 +239,33 @@ export default async function OrcamentoDetalhePage({
         )}
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
         {etapa === "RECUSADO" && orcamento.recusaMotivo && <AvisoRecusado quem={orcamento.recusadoPor} motivo={orcamento.recusaMotivo} em={orcamento.recusadoEm} />}
+        {/* Aprovado: o próximo passo (contrato e plano de manutenção) vem antes dos dados, sem rolar a tela para achar */}
+        {ehProposta && orcamento.status === "APROVADO" && (
+          <>
+            {orcamento.assinadoEm && (
+              <div className="bg-success-50 border-2 border-success-500 text-success-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold">
+                <CheckCircle2 className="w-5 h-5 shrink-0" /> Aprovada pelo cliente em {formatarData(orcamento.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}
+              </div>
+            )}
+            {!orcamento.contratoGerado && <ConverterContrato orcamentoId={orcamento.id} />}
+          </>
+        )}
+        {podeGerarContrato && (
+          <div className="card-padded" data-secao-gerar-contrato>
+            <GerarContrato orcamentoId={orcamento.id} />
+          </div>
+        )}
+        {orcamento.contratoGerado && (
+          <Link href={`/contratos/${orcamento.contratoGerado.id}`} data-contrato-do-orcamento={orcamento.contratoGerado.id}
+            className="bg-primary-50 border-2 border-primary-300 text-primary-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold hover:bg-primary-100 transition-colors">
+            <FileSignature className="w-5 h-5 shrink-0" /> {ehProposta ? "Convertida em contrato" : "Contrato gerado a partir deste orçamento:"} {orcamento.contratoGerado.numero}
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        )}
+        {orcamento.contratoGerado && locaisDoPlano && locaisDoPlano.length > 0 && (
+          <PlanosDaProposta contratoId={orcamento.contratoGerado.id} clienteId={orcamento.clienteId} locais={locaisDoPlano}
+            podeCriar={pode(u.permissoes, "pmoc", "criar", u.role)} podeEditar={pode(u.permissoes, "pmoc", "editar", u.role)} />
+        )}
         {/* No escritório o botão está no topo; no celular o topo só tem ícones, então o próximo passo fica aqui */}
         {podeRegistrarAprovacao && <div className="lg:hidden"><RegistrarAprovacao orcamentoId={orcamento.id} mostrar contatos={quemAprova} secundario={etapa === "RASCUNHO"} /></div>}
         <section className="card-padded" data-dados-orcamento>
@@ -295,32 +322,6 @@ export default async function OrcamentoDetalhePage({
               }}
             />
           </div>
-        )}
-        {ehProposta && orcamento.status === "APROVADO" && (
-          <>
-            {orcamento.assinadoEm && (
-              <div className="bg-success-50 border-2 border-success-500 text-success-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold">
-                <CheckCircle2 className="w-5 h-5 shrink-0" /> Aprovada pelo cliente em {formatarData(orcamento.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}
-              </div>
-            )}
-            {!orcamento.contratoGerado && <ConverterContrato orcamentoId={orcamento.id} />}
-          </>
-        )}
-        {podeGerarContrato && (
-          <div className="card-padded" data-secao-gerar-contrato>
-            <GerarContrato orcamentoId={orcamento.id} />
-          </div>
-        )}
-        {orcamento.contratoGerado && (
-          <Link href={`/contratos/${orcamento.contratoGerado.id}`} data-contrato-do-orcamento={orcamento.contratoGerado.id}
-            className="bg-primary-50 border-2 border-primary-300 text-primary-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold hover:bg-primary-100 transition-colors">
-            <FileSignature className="w-5 h-5 shrink-0" /> {ehProposta ? "Convertida em contrato" : "Contrato gerado a partir deste orçamento:"} {orcamento.contratoGerado.numero}
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
-        )}
-        {orcamento.contratoGerado && locaisDoPlano && locaisDoPlano.length > 0 && (
-          <PlanosDaProposta contratoId={orcamento.contratoGerado.id} clienteId={orcamento.clienteId} locais={locaisDoPlano}
-            podeCriar={pode(u.permissoes, "pmoc", "criar", u.role)} podeEditar={pode(u.permissoes, "pmoc", "editar", u.role)} />
         )}
         <div className="card-padded">
           {/* Sem pedidos, uma linha só (título e Solicitar compra): nada de cartão vazio */}

@@ -42,7 +42,7 @@ interface Ajuda { pedido: (caminho: string, metodo: string, dados: unknown) => N
 export async function executarAbrirOs(dados: Record<string, unknown>, edicao: EdicaoOs | undefined, ctx: ContextoIA, a: Ajuda): Promise<Resultado> {
   let corpo = dados;
   if (edicao) {
-    if (edicao.avisarCliente && !pode(ctx.permissoes, "ordens", "editar", ctx.role)) return { ok: false, erro: "O seu perfil não envia aviso ao cliente. Desmarque a caixa para abrir a OS.", status: 400 };
+    if (edicao.avisarCliente && !pode(ctx.permissoes, "ordens", "editar", ctx.role)) return { ok: false, erro: "Este perfil não envia aviso ao cliente. Desmarque a caixa para abrir a OS.", status: 400 };
     if (edicao.avisarCliente && !edicao.execucao.dataAgendada) return { ok: false, erro: "Informe a data da visita para avisar o cliente.", status: 400 };
     corpo = {
       clienteId: edicao.clienteId, ...(edicao.unidadeId && { unidadeId: edicao.unidadeId }), ...(edicao.contratoId && { contratoId: edicao.contratoId }),

@@ -21,12 +21,12 @@ const SELECT_HORAS = {
   // o mesmo select das pausas do relatório da OS (o cliente nunca vê as pausas: aqui só descontam da duração)
   pausas: { orderBy: { inicio: "asc" }, select: { motivo: true, impedimento: true, inicio: true, fim: true, naoConcluida: true, observacao: true } },
 } as const;
-import { adicionaisDe, assinaturasDaAtividade, blocosAtendidos, formulariosDaAtividade, mostrarEspecialidades, resolverFotosServico, selectsFotos, SELECT_CHECKLIST, type CargaFotos } from "@/lib/relatorio-os/dados";
+import { adicionaisDe, assinaturasDaAtividade, blocosAtendidos, formulariosDaAtividade, materiaisDaVisita, mostrarEspecialidades, resolverFotosServico, selectsFotos, SELECT_CHECKLIST, SELECT_MATERIAL_CAMPO, type CargaFotos } from "@/lib/relatorio-os/dados";
 import { codigoVerificacao, tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
-import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
-import { secoesNoPdf, telaJaSalva } from "@/lib/relatorio-os/config";
+import { aplicadoParaNovo, comTiposAplicados, configDaOs } from "@/lib/relatorio-os/modelo-server";
+import { blocoConformeModelo } from "@/lib/relatorio-os/modelo-empresa";
+import { mostraSecao, secoesNoPdf, telaJaSalva } from "@/lib/relatorio-os/config";
 import { checklistDosFormularios, fotosDosFormularios } from "@/lib/relatorio-os/formulario-lido";
-import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
 import { montarConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
 import { comFotoCadastro } from "@/lib/relatorio-os/foto-cadastro";
 import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
@@ -89,6 +89,8 @@ export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
     // Mês/ano de referência (Brasília): a conclusão da OS; nascido antes dela, a da primeira atividade concluída
     const primeira = concluidas.map((a) => a.concluidaEm).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0];
     const ref = partesBR(os.dataConclusao ?? primeira ?? new Date());
+    // O relatório emitido não muda: nasce com a configuração e o modelo de agora (lib/relatorio-os/modelo-server)
+    const modeloAplicado = await aplicadoParaNovo(os.id, empresaId, tx);
     await comNumero(empresaId, "relatorio_os", (numero, t) => t.relatorioOs.create({
       data: {
         empresaId,
@@ -102,6 +104,7 @@ export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
         anoReferencia: ref.ano,
         status: "RASCUNHO",
         tokenPublico: crypto.randomUUID(),
+        modeloAplicado,
       },
     }), { db: tx });
     return { criados: 1 };
@@ -223,7 +226,10 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   if (carga === "conteudo") await resolverFotosServico([atividade]);
   Object.assign(atividade, (await comoNoResumo([atividade]))[0]); // resumo desatualizado: espera o escritório
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
-  Object.assign(atividade, conformeEspecialidades(atividade, await mostrarEspecialidades(atividade.empresaId)));
+  // A configuração e o modelo da emissão, os mesmos da página
+  const doRelatorio = await configDaOs(atividade.ordemServicoId, atividade.empresaId), { config, modelo } = doRelatorio;
+  Object.assign(atividade, comTiposAplicados([atividade], doRelatorio.tipos)[0]);
+  Object.assign(atividade, conformeEspecialidades(atividade, doRelatorio.especialidades));
   // Parte 6: o formulário marcado Privado na OS não sai no relatório da atividade (é do cliente)
   Object.assign(atividade, semFormulariosPrivados({ atividades: [atividade] }, await chavesPrivadas(atividade.ordemServicoId, atividade.empresaId)).atividades[0]);
 
@@ -235,24 +241,18 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   const empresaId = atividade.empresaId;
   // R4: a foto do cadastro na miniatura do cabeçalho de cada equipamento (sem ela, o ícone do tipo)
   const equipamentos = await comFotoCadastro(empresaId, atendidos, carga);
-  const [materiais, aceite, config, cfgHigienizacao, totalDaLocalizacao, portal] = await Promise.all([
+  const [materiais, aceite, totalDaLocalizacao, portal] = await Promise.all([
     // Materiais usados em campo nesta atividade (sem valores: o relatório vai para o cliente)
     prisma.atividadeMaterial.findMany({
       where: { atividadeId, removidoEm: null }, orderBy: { criadoEm: "asc" },
-      select: {
-        id: true, descricao: true, quantidade: true, unidade: true, equipamento: { select: { nome: true, modelo: true } },
-        // A17: fabricante e registro do produto (o "Produto usado" da higienização)
-        produto: { select: { nome: true, fabricante: true, registro: true } },
-      },
+      select: SELECT_MATERIAL_CAMPO,
     }),
     // O aceite do cliente (é da OS): quem, quando e a assinatura, quando já confirmou
     prisma.osAceite.findFirst({
       where: { ordemServicoId: os.id, situacao: "CONFIRMADO" },
       select: { nome: true, assinatura: true, confirmadoEm: true, metodo: true },
     }),
-    // R4: as seções (Configurações › Impressão da OS), o padrão da higienização e o escopo da localização
-    getConfigRelatorio(empresaId),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true, relatorioOsConfig: true } }),
+    // R4: o escopo da localização
     os.unidade ? prisma.equipamento.count({ where: { empresaId, unidadeId: os.unidade.id, ativo: true } }) : Promise.resolve(null),
     // A entrada para o portal do cliente: só com o módulo ligado e o portal liberado para este cliente
     os.cliente.portalAtivo ? temModulo(empresaId, "portal") : Promise.resolve(false),
@@ -261,27 +261,26 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   // Os blocos dos equipamentos já como o documento mostra (vistoria sem faixas de antes/depois, situação conforme a seção)
   const { blocos, ...conteudo } = montarConteudoAtividade({
     tipoOs: atividade.tipoOs, atividade, cliente: os.cliente, unidade: os.unidade, blocos: equipamentos,
-    totalDaLocalizacao, higienizacaoPadrao: higienizacaoSalva(cfgHigienizacao?.relatorioHigienizacao), config,
+    totalDaLocalizacao, higienizacaoPadrao: doRelatorio.higienizacaoPadrao, config,
     materiaisLancados: materiais.flatMap((m) => (m.produto ? [m.produto] : [])),
   });
 
   const formularios = formulariosDaAtividade(atividade);
   return {
-    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: os.numero, // relatório único (d): o número é sempre o da OS (o REL-n fica só no banco)
-    conteudo,
+    empresa: os.empresa, os, atividade, config, equipamentos: blocos.map((b) => blocoConformeModelo(b, modelo, mostraSecao(config, "situacaoEquipamento"))), adicionais, fotosServico, numero: os.numero, // relatório único (d): o número é sempre o da OS (o REL-n fica só no banco)
+    // Sem checklist no modelo, o item igual em todos também não sai no resumo
+    conteudo: modelo && !modelo.checklist ? { ...conteudo, checklistComum: null } : conteudo,
     /** As seções ligadas em Configurações › Impressão da OS: o PDF esconde a desligada, como a página */
-    secoes: secoesNoPdf(config, cfgHigienizacao?.relatorioOsConfig),
+    secoes: secoesNoPdf(config, doRelatorio.salvo),
     /** Nunca salvou a tela: o PDF segue como sempre saiu, sem o veículo, o formulário e as assinaturas dele */
-    telaSalva: telaJaSalva(cfgHigienizacao?.relatorioOsConfig),
+    telaSalva: telaJaSalva(doRelatorio.salvo),
     /** O formulário da atividade (sem equipamento) e as assinaturas colhidas nos formulários, como na seção da página */
     geral: { checklist: checklistDosFormularios(formularios, atividade.titulo), fotos: fotosDosFormularios(formularios) },
     assinaturasColetadas: assinaturasDaAtividade(atividade).filter((a, i, todas) => todas.findIndex((x) => x.url === a.url) === i),
     /** O código impresso no PDF e no rodapé do link: confere que o papel é o mesmo documento do link */
     verificacao: { codigo: codigoVerificacao(atividade.tokenRelatorio) },
     portal: !!portal,
-    materiais: materiais.map((m) => ({
-      id: m.id, descricao: m.descricao, quantidade: m.quantidade.toNumber(), unidade: m.unidade, equipamento: m.equipamento ? m.equipamento.nome || m.equipamento.modelo : null,
-    })),
-    aceite: aceite ? { nome: aceite.nome, assinatura: aceite.assinatura, confirmadoEm: aceite.confirmadoEm, noLocal: aceite.metodo === "LOCAL" } : null,
+    materiais: modelo && !modelo.materiais ? [] : materiaisDaVisita(materiais),
+    aceite: aceite ? { nome: aceite.nome, assinatura: modelo && !modelo.assinatura ? null : aceite.assinatura, confirmadoEm: aceite.confirmadoEm, noLocal: aceite.metodo === "LOCAL" } : null,
   };
 }

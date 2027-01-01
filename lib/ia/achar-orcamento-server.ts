@@ -39,13 +39,13 @@ export async function acharOrcamento(b: { orcamento?: string; cliente?: string }
     if (achados.length > 1) return escolher(achados, ctx);
     if (!achados.length) return { erro: `Orçamento ${t(b.orcamento, 30)} não encontrado.` };
     // Disse o número e o cliente, e os dois não batem: a pessoa confere antes
-    if (b.cliente && !(await acharClientesIA(b.cliente, ctx.empresaId, { take: 20 })).some((c) => c.id === achados[0].clienteId)) {
+    if (b.cliente && !(await acharClientesIA(b.cliente, ctx.empresaId, { take: 20, memoria: ctx.memoria })).some((c) => c.id === achados[0].clienteId)) {
       return { erro: `O ${achados[0].codigo} é de ${nomeCli(achados[0].cliente)}, não de ${t(b.cliente, 60)}.` };
     }
     return { orcamento: achados[0] };
   }
   if (!b.cliente) return { faltando: "o número do orçamento" };
-  const clientes = await acharClientesIA(b.cliente, ctx.empresaId);
+  const clientes = await acharClientesIA(b.cliente, ctx.empresaId, { memoria: ctx.memoria });
   if (!clientes.length) return { erro: `Nenhum cliente encontrado com "${t(b.cliente, 60)}".` };
   const achados = await buscar(ctx, { clienteId: { in: clientes.map((c) => c.id) }, status: { in: status } }, 10);
   if (achados.length === 1) return { orcamento: achados[0] };

@@ -588,6 +588,13 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect($("button[title='Excluir atividade']")).toBeNull();
   });
 
+  it("\"Definir quem executa\" abre a visita sem responsável, na equipe", async () => {
+    await montar(fixture({ atividades: [atividade("a1", { titulo: "Com técnico", dataAgendada: "2026-11-05T12:00:00.000Z" }), atividade("a2", { titulo: "Sem ninguém", dataAgendada: "2026-11-06T12:00:00.000Z", tecnico: null, tecnicoId: null, equipe: null, tecnicosEquipe: [] })] }));
+    await clicar($("[data-acao-principal='definir-executor']"));
+    expect($("[data-cartao-editar='equipe']")).toBeTruthy();
+    expect($<HTMLInputElement>("[aria-label='Título']")!.value).toBe("Sem ninguém");
+  });
+
   it("a próxima ação \"Acompanhar\" volta à Geral e leva ao atendimento", async () => {
     await montar(fixture(), "financeiro");
     expect(abaAtiva()).toBe("cobranca");

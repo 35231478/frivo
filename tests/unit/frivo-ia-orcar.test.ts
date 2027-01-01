@@ -1,0 +1,108 @@
+/** Frivo IA, "Orçamento pela conversa": a fala, a escolha no cadastro e a conta do cartão. Puro, sem banco. */
+import { describe, expect, it } from "vitest";
+import { acaoSemPedido } from "@/lib/ia/falhas";
+import { comOpcao, faltasDoCartao, montarEdicaoOrcar, orcarValido, textoDaOrigem, totaisDoCartao, valoresDoItem, type FormularioOrcar, type ItemOrcar } from "@/lib/ia/orcar";
+import { comoNoCadastro, semCapacidade } from "@/lib/ia/orcar-fala";
+import { acharItens } from "@/lib/ia/orcar-server";
+import { propostaValida, semSelo } from "@/lib/ia/proposta";
+
+const FRASE = "instalação de 3 splits de 12 mil na clínica do Dr. João, 5 metros de linha cada";
+const s = (id: string, nome: string, tipo: "SERVICO" | "PRODUTO" = "SERVICO") => ({ id, nome, tipo, codigo: null, unidade: "un", valorPadrao: 100 });
+const CADASTRO = [
+  s("i9", "Instalação de split hi-wall 9.000 BTU/h"), s("i12", "Instalação de split hi-wall 12.000 BTU/h"), s("i18", "Instalação de split hi-wall 18.000 BTU/h"),
+  s("d12", "Desinstalação de split hi-wall 12.000 BTU/h"), s("h", "Higienização de split hi-wall"), s("k36", "Instalação de cassete 36.000 BTU/h"),
+  s("p12", "Split hi-wall 12.000 BTU/h", "PRODUTO"), s("p18", "Split hi-wall 18.000 BTU/h", "PRODUTO"),
+];
+const item = (x: Partial<ItemOrcar> = {}): ItemOrcar => ({ chave: "i1", dito: "Instalação de split 12.000", tipo: "SERVICO", catalogoId: "i12", nome: "Instalação de split hi-wall 12.000 BTU/h", quantidade: 3, preco: 650, origem: "CADASTRO", tabela: null, metros: null, materiais: [], opcoes: [], nota: "", ...x });
+const cartao = (itens: ItemOrcar[], x: Partial<FormularioOrcar> = {}): FormularioOrcar => ({
+  cliente: { id: "c1", nome: "Clínica Vida" }, escolha: "c1", unidadeId: "", locais: [{ id: "l1", nome: "Matriz", iss: 5 }], iss: 0, regra: "INCLUSO", podeAlterarTabela: false, motivoTabela: "", itens,
+  prazo: "", garantiaServico: "90 dias", garantiaPecas: "", validade: "2027-01-15", descricao: "", ...x,
+});
+
+describe("a fala", () => {
+  it("12 mil é a capacidade; com R$, por ou reais é preço", () => {
+    expect(comoNoCadastro("instalação de splits de 12 mil")).toBe("instalacao de split de 12000 btu");
+    expect(comoNoCadastro("instalar split doze mil btus")).toContain("12000 btu");
+    for (const f of ["split de 12 mil", "split 12k", "split 12.000 btu", "split de doze mil"]) expect(semCapacidade(f), f).not.toMatch(/12/);
+    for (const f of ["por 12 mil", "r$ 12 mil", "12 mil reais"]) expect(semCapacidade(f), f).toMatch(/12/);
+  });
+
+  it("a frase sem verbo nem a palavra orçamento é pedido; pergunta e texto solto não", () => {
+    const e = { cliente: "Dr. João", itens: [{ descricao: "instalação de split 12.000", quantidade: 3, metros: 5 }] };
+    for (const f of [FRASE, "Limpeza de 4 cassetes no hospital", "o cliente quer a instalação de um split", "monta uma proposta pro hospital", "2 instalações de split na padaria"]) expect(acaoSemPedido("preparar_orcamento", { ...e, itens: [{ descricao: "x" }] }, [f]), f).toBeNull();
+    expect(acaoSemPedido("preparar_orcamento", e, [FRASE])).toBeNull();
+    for (const f of ["instalação de 3 splits já foi feita?", "ok", "resumo da OS-108"]) expect(acaoSemPedido("preparar_orcamento", e, [f]), f).toMatch(/não pediu/);
+  });
+
+  it("preço, metros, prazo e garantia só os ditos: 12 mil BTU não vira R$ 12.000,00", () => {
+    const e = (x: object, y: object = {}) => ({ cliente: "Dr. João", itens: [{ descricao: "instalação", ...x }], ...y });
+    expect(acaoSemPedido("preparar_orcamento", e({ valor: 12000 }), [FRASE])).toMatch(/preço de cada item/);
+    expect(acaoSemPedido("preparar_orcamento", e({ valor: 12000 }), [`${FRASE}, por 12 mil`])).toBeNull();
+    expect(acaoSemPedido("preparar_orcamento", e({ metros: 7 }), [FRASE])).toMatch(/metros/);
+    expect(acaoSemPedido("preparar_orcamento", e({}, { prazo: "10 dias" }), [FRASE])).toMatch(/Prazo e garantia/);
+    expect(acaoSemPedido("preparar_orcamento", e({}, { prazo: "10 dias", garantia: "90 dias" }), [`${FRASE}, prazo de dez dias e garantia de 90 dias`])).toBeNull();
+  });
+});
+
+describe("o item do cadastro", () => {
+  const achar = (descricao: string, produto?: boolean) => { const r = acharItens({ descricao, produto }, CADASTRO); return r.escolhido?.id ?? r.parecidos.map((x) => x.id); };
+  it("acha pela capacidade e pelo serviço", () => {
+    expect(achar("instalação de split de 12 mil")).toBe("i12");
+    expect(achar("instalação de splits 18.000 btu")).toBe("i18");
+    expect(achar("instalar k7 de 36 mil")).toBe("k36");
+    expect(achar("split de 12 mil", true)).toBe("p12");
+    expect(achar("higienização de splits")).toBe("h");
+  });
+  it("sem a capacidade, não escolhe: os parecidos vão no cartão", () => {
+    const r = acharItens({ descricao: "instalação de split" }, CADASTRO);
+    expect(r.escolhido).toBeNull();
+    expect(r.parecidos.map((x) => x.id)).toEqual(expect.arrayContaining(["i9", "i12", "i18"]));
+  });
+  it("o que não existe no cadastro não vira outra coisa", () => {
+    expect(achar("pintura da fachada")).toEqual([]);
+    expect(achar("instalação de split de 60 mil")).not.toBe("i12");
+  });
+});
+
+describe("a conta do cartão", () => {
+  it("os metros a mais são de cada unidade", () => {
+    const tubo = { descricao: "Tubo", unidade: "m", comportamento: "INCLUSO_NO_SERVICO", quantidade: 3, quantidadePadrao: 3, valorVendaUnit: 40, origem: "KIT", escalaComprimento: true, quantidadePorMetro: 1 } as any;
+    const i = item({ metros: { linha: 5, padrao: 3, valor: 80 }, materiais: [tubo] });
+    expect(valoresDoItem(i, cartao([i]).regra)).toMatchObject({ metros: 480, total: 3 * 650 + 480 });
+    expect(totaisDoCartao([i], cartao([i]).regra, 0).totalGeral).toBe(2430);
+  });
+  it("o total da edição tem o ISS do local", () => {
+    expect(montarEdicaoOrcar(cartao([item()], { unidadeId: "l1" }))!.total).toBe(2047.5);
+  });
+  it("preço em branco ou zero, quantidade vazia e motivo da tabela seguram o Confirmar, no campo", () => {
+    expect(montarEdicaoOrcar(cartao([item({ preco: null, origem: "SEM" })]))).toBeNull();
+    expect(faltasDoCartao(cartao([item({ preco: 0, quantidade: null })]))).toEqual({ itens: { i1: { preco: "Informe o preço.", quantidade: "Informe a quantidade." } } });
+    const alterado = [item({ tabela: 600 })];
+    expect(faltasDoCartao(cartao(alterado))?.motivo).toBe("Informe o motivo da alteração do preço de tabela.");
+    expect(montarEdicaoOrcar(cartao(alterado, { motivoTabela: "Negociado com a direção" }))?.motivoTabela).toBe("Negociado com a direção");
+  });
+  it("trocar o item leva o preço do cadastro; o preço dito fica, menos quando a tabela trava", () => {
+    const o = { id: "i18", tipo: "SERVICO" as const, nome: "Instalação 18.000", preco: 800, origem: "CADASTRO" as const, tabela: null };
+    expect(comOpcao(item(), o, false)).toMatchObject({ catalogoId: "i18", preco: 800, origem: "CADASTRO" });
+    expect(comOpcao(item({ origem: "DITO", preco: 700 }), o, false)).toMatchObject({ preco: 700, origem: "DITO" });
+    expect(comOpcao(item({ origem: "DITO", preco: 700 }), { ...o, preco: 750, origem: "TABELA", tabela: 750 }, false)).toMatchObject({ preco: 750, origem: "TABELA" });
+    expect(comOpcao(item(), null, false)).toMatchObject({ catalogoId: null, nome: "Instalação de split 12.000", preco: null, origem: "SEM" });
+  });
+  it("cada preço diz de onde veio", () => {
+    expect(textoDaOrigem(item())).toBe("Preço do cadastro");
+    expect(textoDaOrigem(item({ origem: "SEM" }))).toBe("Sem preço no cadastro. Informe o preço.");
+    expect(textoDaOrigem(item({ origem: "SEM", catalogoId: null }))).toBe("Item fora do cadastro. Informe o preço.");
+  });
+});
+
+describe("o cartão que vem do servidor", () => {
+  it("só o formato certo passa, sem custo, e só no orçamento novo", () => {
+    const f = cartao([item({ materiais: [{ descricao: "Tubo", unidade: "m", comportamento: "INCLUSO_NO_SERVICO", quantidade: 3, quantidadePadrao: 3, valorVendaUnit: 10, custoUnit: 7, origem: "KIT" } as any] })]);
+    expect(JSON.stringify(orcarValido(f))).not.toContain("custoUnit");
+    expect(orcarValido({ ...f, itens: [] })).toBeNull();
+    const p = { tipo: "novo_orcamento", titulo: "Novo orçamento", linhas: ["Cliente: X"], avisos: [], token: "a.b", orcar: f };
+    expect(propostaValida(p)?.orcar?.itens).toHaveLength(1);
+    expect(propostaValida({ ...p, tipo: "criar_despesa" })?.orcar).toBeUndefined();
+    expect(JSON.stringify(semSelo({ proposta: propostaValida(p) }))).not.toContain("orcar");
+  });
+});

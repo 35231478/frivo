@@ -4,7 +4,7 @@ import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
   Boxes, Building2, CalendarCheck, CalendarClock, CalendarOff, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  BadgePercent, BellRing, History, Calculator, Hash, UserPlus, Blocks, ListTodo, FileUp, DatabaseBackup, DoorClosed, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
+  BadgePercent, BellRing, History, Calculator, Hash, UserPlus, Blocks, Brain, ListTodo, FileUp, DatabaseBackup, DoorClosed, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -83,6 +83,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // Frivo IA (Fase 1, 19/12): o uso do mês (perguntas e custo). Só com o módulo ligado (a rota é do módulo
           // "frivoIa") e para quem configura a empresa, como os Módulos
           { id: "frivo-ia", href: "/configuracoes/frivo-ia", modulo: "configuracoes", acao: "gerenciar", icone: Bot, label: "Frivo IA", dica: "Níveis de autonomia das ações e uso do Frivo IA no mês", termos: ["IA", "assistente", "custo", "inteligência artificial"] },
+          // 26/12: as regras que a Frivo IA aprendeu com as correções da empresa. Página inteira, como o Histórico
+          { id: "memoria-da-empresa", href: "/configuracoes/memoria-da-empresa", pagina: true, modulo: "configuracoes", acao: "gerenciar", icone: Brain, label: "Memória da empresa", dica: "O que a Frivo IA aprendeu: outros nomes, vencimento, forma de pagamento e equipe", termos: ["IA", "apelido", "regra", "aprendido"] },
           { id: "tela-inicial", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: House, label: "Tela inicial", dica: "O que abre primeiro ao entrar: no escritório e no app do colaborador", termos: ["início", "abre primeiro"] },
           // Implantação: o passo a passo de quem está começando (sempre aqui; no painel, em destaque até 100%).
           // Mesma permissão dos Módulos: quem configura a empresa

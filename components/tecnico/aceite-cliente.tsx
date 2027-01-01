@@ -11,7 +11,7 @@ import { AssinaturaDoCliente } from "@/components/os/aceite-assinatura";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { nomeParaAceite, sugestaoParaAceite } from "@/lib/tecnico/acompanhante";
-import { aceiteNoApp, aceitesParaRefazer, MOTIVOS_SEM_ASSINATURA, MSG_ASSINATURA_JA_SUBIU, MSG_MOTIVO_RECUSA, motivoDaRecusa, RECUSA_MAX, recadoDoPedido, rotuloDaOs, textoDaRecusa, textoDoAceite, type AceiteLocal } from "@/lib/os/aceite";
+import { aceiteNoApp, aceitesParaRefazer, MOTIVOS_SEM_ASSINATURA, MSG_ASSINATURA_JA_SUBIU, MSG_ASSINATURA_NO_RELATORIO, MSG_MOTIVO_RECUSA, motivoDaRecusa, RECUSA_MAX, recadoDoPedido, rotuloDaOs, textoDaRecusa, textoDoAceite, type AceiteLocal } from "@/lib/os/aceite";
 import type { ExecucaoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import type { PedidoDeAceite } from "@/lib/os/aceite-server";
 
@@ -143,6 +143,7 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
         <div>
           <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5">Confirmação do cliente
             <Dica rotulo="Confirmação do cliente" texto={DICA_ACEITE} /></h2>
+          {r.aceite?.noRelatorio && !recusa && <p className="text-sm text-ink-muted" data-aceite-no-relatorio>{MSG_ASSINATURA_NO_RELATORIO}</p>}
         </div>
         <div className="grid gap-2">
           <button type="button" onClick={() => setAssinando(true)} data-aceite-assinar

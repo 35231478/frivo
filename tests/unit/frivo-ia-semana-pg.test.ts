@@ -170,7 +170,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
       expect(cartao(cs, "agenda")).toBeUndefined();
       expect(cartao(cs, "pmoc")).toBeUndefined();
       entrar("e1", "uF", "OPERADOR", { ...PRESETS.FINANCEIRO, calendario: { visualizar: true } } as typeof PRESETS.FINANCEIRO);
-      expect(cartao(await semana(), "agenda")).toMatchObject({ acao: null, semAcao: "O seu perfil não grava esta ação." });
+      expect(cartao(await semana(), "agenda")).toMatchObject({ acao: null, semAcao: "Este perfil não grava esta ação." });
     });
   });
 

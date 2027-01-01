@@ -18,6 +18,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { CanalComunicacao, Prisma, TipoComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { MSG_AGUARDA_RT } from "@/lib/relatorio-os/revisao-rt";
+import { aguardaRt } from "@/lib/relatorio-os/revisao-rt-server";
 import { baseUrl, emailConfigAtiva, enviarEmail, getContatosComunicacao } from "@/lib/email";
 import { linkRelatorioAtividade, novoTokenRelatorio, tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { contarEquipamentosAtendidos } from "@/lib/os/equipamentos-atendidos";
@@ -153,6 +155,7 @@ const urlCurta = (origem: string, codigo: string) => `${origem}${caminhoCurto(co
 export async function linkDeCopiar(ator: { empresaId: string; usuarioId: string }, osId: string, atividadeId: string, origem: string): Promise<{ link: string }> {
   const a = await carregarAtividade(ator.empresaId, atividadeId, osId);
   if (!a) throw new ErroEnvio(NAO_ENCONTRADO, 404);
+  if (await aguardaRt(osId, ator.empresaId)) throw new ErroEnvio(MSG_AGUARDA_RT, 409);
   const ativo = await prisma.relatorioLink.findFirst({
     where: { empresaId: ator.empresaId, atividadeId, canceladoEm: null, envio: null }, orderBy: { criadoEm: "desc" }, select: { codigo: true },
   });
@@ -331,6 +334,7 @@ export async function enviarRelatorio(
   const a = await carregarAtividade(ator.empresaId, atividadeId, osId);
   if (!a) throw new ErroEnvio(NAO_ENCONTRADO, 404);
   if (a.status !== "CONCLUIDA") throw new ErroEnvio(MSG_NAO_CONCLUIDA, 409);
+  if (await aguardaRt(osId, ator.empresaId)) throw new ErroEnvio(MSG_AGUARDA_RT, 409);
   const { mensagem: modelo } = await configDoEnvio(ator.empresaId);
 
   let canal: CanalEnvio, alvos: Alvo[];
@@ -380,6 +384,8 @@ export async function relatorioConcluido(empresaId: string, atividadeId: string,
     // "Automático ao concluir a OS": a atividade concluída numa OS ainda aberta espera a OS (quem conclui a OS chama de novo)
     if (!a || a.status !== "CONCLUIDA") return { enviados: 0, motivo: "atividade não concluída" };
     if (a.ordemServico.status !== "CONCLUIDA") return { enviados: 0, motivo: "OS ainda não concluída" };
+    // A assinatura chama de novo (api/ordens/[id]/relatorio-rt)
+    if (await aguardaRt(a.ordemServico.id, empresaId)) return { enviados: 0, motivo: "aguarda o responsável técnico" };
     const porEmail = (await destinatariosDoRelatorio(a.ordemServico.cliente, a.ordemServico.unidadeId)).filter((d) => d.canais.includes("EMAIL"));
     const site = baseUrl();
     const motivo = !porEmail.length ? "nenhum contato marcado para receber relatório por e-mail (aba Comunicação do cliente)"

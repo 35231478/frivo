@@ -257,7 +257,7 @@ describe.skipIf(!URL_PG)("Proposta vira plano: os planos de manutenção do cont
     expect(r.json.criados.map((c: any) => [c.local, c.equipamentos])).toEqual([["Anexo Norte", 2]]);
     const { locaisDoContrato } = await import("@/lib/pmoc-do-contrato-server");
     expect(await locaisDoContrato("e1", k)).toEqual([{ unidadeId: "u2", nome: "Anexo Norte", plano: {
-      id: r.json.criados[0].id, nome: "PMOC 2027 — Anexo Norte", status: "RASCUNHO", equipamentos: 2, falta: [], assinatura: { situacao: "SEM", nome: null, em: null },
+      id: r.json.criados[0].id, nome: "PMOC 2027 — Anexo Norte", status: "RASCUNHO", equipamentos: 2, falta: [], semExecutor: true, assinatura: { situacao: "SEM", nome: null, em: null },
     } }]);
     expect(await locaisDoContrato("e2", k)).toBeNull();
   });

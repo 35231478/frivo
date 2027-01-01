@@ -22,6 +22,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Faturamento de contratos (permissão) | Medições | A permissão do Financeiro que fatura OS e contratos: "Financeiro › Faturamento de contratos". Em Obras, a permissão continua "Medições". |
 | Líder da equipe | Encarregado | Quem lidera a equipe em campo, no Desempenho, nas ocorrências e no chat do app. Fica o "Encarregado (DPO)" da privacidade, que é o nome da lei. |
 | Relatório da OS | Laudo, Laudo técnico | O documento do serviço feito. Laudo fica só no laudo da qualidade do ar. |
+| Modelo de relatório | Template, Layout | O que aparece no relatório da OS, com o nome que a empresa dá. Escolhido no cliente ou no tipo de OS; sem escolha, "Padrão da empresa". |
+| Formato (do relatório) | Modelo | Padrão, Vistoria, Higienização ou Desinstalação: a organização do conteúdo, por tipo de OS. |
 | OS a conferir | Materiais a conferir | A fila das OS concluídas esperando a conferência do material e dos valores. |
 | OS a faturar | Faturamento pendente, OS para faturar | A fila das OS concluídas com algo a cobrar, ainda sem fatura. Com a conferência ligada, entram depois de conferidas. |
 | App do colaborador | App do técnico, App de campo | O app de quem trabalha em campo. No código: `lib/colaborador/app.ts`. Aprovado em 09/12/2026. |
@@ -46,6 +48,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Dia não útil | Fim de semana (na regra do cronograma do PMOC) | Sábado, domingo, feriado nacional e feriado de Configurações › Feriados. A visita do PMOC adianta, posterga ou mantém a data. |
 | Veículo da equipe | Carro da equipe | O veículo vinculado no cadastro da equipe. Entra nas OS dela; com mais de um, o primeiro em uso pela ordem da placa. Na troca de técnico, acompanha; o escolhido à mão fica. |
 | Veículo padrão | Carro do colaborador | O veículo do dia no cadastro do colaborador. Entra nas OS em que ele responde sem equipe. Não é o responsável do cadastro do veículo. |
+| Memória da empresa | Aprendizado da IA, Treinamento, Preferências da IA | As regras que a empresa confirmou para a Frivo IA usar nos cartões. Cada linha é uma "regra": "Confirmada por", "Recusada". O nome dito na frase é "Outro nome" do cliente ou do produto, e não "apelido" no rótulo. |
 | OS | Ordem de serviço | OS em rótulos, colunas e etiquetas; "Ordem de serviço" em título de página e na primeira menção em texto corrido. |
 
 ## Ações

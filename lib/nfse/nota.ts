@@ -147,7 +147,7 @@ export interface MedicaoEmissao {
 export function pendenciasMedicao(m: MedicaoEmissao, rotuloStatus: string): Pendencia[] {
   const link = `/financeiro/faturas/${m.id}`;
   if (m.status === "CANCELADA") return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} está cancelada.`, link, rotuloLink: "Abrir a fatura" }];
-  if (m.nfManual) return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} já tem NF registrada à mão (nº ${m.nfManual}): não emitimos outra.`, link, rotuloLink: "Abrir a fatura" }];
+  if (m.nfManual) return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} já tem NF registrada à mão (nº ${m.nfManual}): outra não é emitida.`, link, rotuloLink: "Abrir a fatura" }];
   if (!(STATUS_MEDICAO_EMITE as readonly string[]).includes(m.status)) {
     return [{ area: "medicao", texto: `A fatura ${numeroFatura(m.numero)} precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “${rotuloStatus}”.`, link, rotuloLink: "Abrir a fatura" }];
   }

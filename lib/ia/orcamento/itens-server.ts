@@ -7,21 +7,20 @@
  * permissão, módulo e escopo); toda leitura é filtrada pelos dois. O produto ou serviço escolhido é sempre conferido
  * na empresa, ativo e disponível para o cliente do orçamento (os exclusivos da tabela de outro cliente não valem).
  */
-import { SERVICO_VENDIDO } from "@/lib/servicos/tipo";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MODELO_IA, custoUsd, type Uso } from "@/lib/ia/assistente";
-import { itemDisponivelParaCliente } from "@/lib/precos/catalogo-cliente";
 import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
 import { contextoDoOrcamento, type DocParaPergunta } from "@/lib/ia/orcamento/conversa";
 import { ErroConversa, MSG_INDISPONIVEL, erroDaApi, type ClienteIAOrcamento } from "@/lib/ia/orcamento/conversa-server";
+import { cadastroParaCliente, type CadastroDoOrcamento } from "@/lib/ia/orcamento/cadastro-server";
 import { MIME_PDF } from "@/lib/ia/orcamento/documentos";
 import { TIPO_DESLOCAMENTO, type LinhaDosDocumentos, type TipoLinha } from "@/lib/ia/orcamento/itens";
 import { descricaoDeslocamento } from "@/lib/ia/orcamento/preco";
 import { chaveDaLinha, chavesDaTabelaDoCliente, comPreco } from "@/lib/ia/orcamento/preco-server";
 import { veCustoNaListaDaIa } from "@/lib/orcamentos/estoque-margem-server";
-export type { LinhaDosDocumentos };
+export type { CadastroDoOrcamento, LinhaDosDocumentos };
 import { ErroDocumentoIA, garantirArquivoIa, textoDaPlanilha } from "@/lib/ia/orcamento/documentos-server";
 import {
   INSTRUCOES_ITENS, SCHEMA_ITENS, casarComCadastro, conferirItens, montarMensagensItens, origemDaLinha,
@@ -38,25 +37,10 @@ export const MSG_LISTA_RECUSADA = "Não foi possível montar a lista com estes d
 export const MSG_ITEM_NAO_ENCONTRADO = "Linha não encontrada.";
 export const MSG_CADASTRO_INVALIDO = "Escolha um item ativo do cadastro, disponível para este cliente.";
 
-export interface CadastroDoOrcamento {
-  produtos: (ItemDoCadastro & { valorPadrao: number | null })[];
-  servicos: (ItemDoCadastro & { valorPadrao: number | null })[];
-}
-
 /** O cadastro que vale para o orçamento: ativos da empresa, sem os exclusivos da tabela de outro cliente */
 export async function cadastroDoOrcamento(empresaId: string, orcamentoId: string): Promise<CadastroDoOrcamento> {
   const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { cliente: { select: { tabelaPrecoId: true } } } });
-  const tabela = o?.cliente?.tabelaPrecoId ?? null;
-  const select = { id: true, codigo: true, nome: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true } as const;
-  const [produtos, servicos] = await Promise.all([
-    prisma.produto.findMany({ where: { empresaId, ativo: true }, select }),
-    prisma.servico.findMany({ where: { empresaId, ativo: true, ...SERVICO_VENDIDO }, select }),
-  ]);
-  type Linha = { id: string; codigo: string | number | null; nome: string; unidade: string; valorPadrao: Prisma.Decimal | null; tabelaExclusivaId: string | null };
-  const paraCasar = (l: Linha[]) => l
-    .filter((c) => itemDisponivelParaCliente(c, tabela))
-    .map((c) => ({ id: c.id, codigo: c.codigo, nome: c.nome, unidade: c.unidade, valorPadrao: c.valorPadrao == null ? null : Number(c.valorPadrao) }));
-  return { produtos: paraCasar(produtos), servicos: paraCasar(servicos) };
+  return cadastroParaCliente(empresaId, o?.cliente?.tabelaPrecoId ?? null);
 }
 
 const doTipo = (cad: CadastroDoOrcamento, tipo: TipoLinha) => (tipo === "MATERIAL" ? cad.produtos : tipo === "SERVICO" ? cad.servicos : []);

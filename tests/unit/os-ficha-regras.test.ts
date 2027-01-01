@@ -157,6 +157,8 @@ describe("a próxima ação: o momento E a permissão de quem olha", () => {
 
   it("visita sem quem execute e adicional a decidir (com a contagem)", () => {
     expect(rotulo(entrada({ estagio: "AGENDADA", falta: [p("sem-executor", "atividades", "alerta")] }), ENCARREGADO)).toBe("Definir quem executa");
+    // abre a visita sem responsável, não só rola até o painel
+    expect(proximaAcao(entrada({ estagio: "AGENDADA", falta: [p("sem-executor", "atividades", "alerta")] }), ENCARREGADO).acao?.destino).toEqual({ tipo: "painel", executor: true });
     expect(rotulo(entrada({ estagio: "EM_ANDAMENTO", falta: [p("adicional")], adicionaisAAvaliar: 2 }), ENCARREGADO)).toBe("Decidir 2 adicionais");
     expect(rotulo(entrada({ estagio: "EM_ANDAMENTO", falta: [p("adicional")], adicionaisAAvaliar: 1 }), ENCARREGADO)).toBe("Decidir 1 adicional");
   });

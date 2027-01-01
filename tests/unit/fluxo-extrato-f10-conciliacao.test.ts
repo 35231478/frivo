@@ -117,6 +117,15 @@ describe("F10: lançamento encontrado", () => {
     expect(par("PIX ENVIADO IMOBILIARIA SAO BENTO", [...contas, conta("p:9", "", "Outra", "PAGAMENTO")])).toBe("p:9");
   });
 
+  it("mensalidade faturada e a do mês seguinte ainda prevista, no mesmo dia e valor: sugere a faturada", () => {
+    const prevista = { ...cand("cr:fev", "2027-02-01", 450, "ENTRADA", "RECEBER_ABERTA"), previsao: true }, faturada = cand("cr:jan", "2027-02-01", 450, "ENTRADA", "RECEBER_ABERTA");
+    const par = (cs: CandidatoFrivo[], dia = "2027-01-29") => paresSugeridos([linha("l", dia, 450)], cs, AMBAS).get("l")?.chave;
+    expect([par([prevista, faturada]), par([faturada, prevista])]).toEqual(["cr:jan", "cr:jan"]);
+    // Só desempata: sozinha, a previsão continua sugerida, e a data mais perto continua mandando
+    expect(par([prevista])).toBe("cr:fev");
+    expect(par([{ ...faturada, dia: "2027-01-28" }, prevista], "2027-02-01")).toBe("cr:fev");
+  });
+
   it("a linha com o nome de um cliente não recebe a conta de outro com o mesmo valor", () => {
     const conta = (chave: string, dia: string, nome: string, origem: CandidatoFrivo["origem"] = "RECEBER_ABERTA") => ({ ...cand(chave, dia, 480, "ENTRADA", origem), nome, descricao: "Mensalidade" });
     const pessoas = [

@@ -87,6 +87,15 @@ describe.skipIf(!URL_PG)("lista de responsáveis técnicos (PostgreSQL real)", (
     expect(await prisma.tecnico.findUnique({ where: { id: "ivo" } })).toMatchObject({ tipo: "RESPONSAVEL_TECNICO", crea: "CRT-04 9" });
   });
 
+  it("o técnico que virou responsável continua entre quem executa em campo; o responsável só de papel, não", async () => {
+    const { EXECUTA_EM_CAMPO } = await import("@/lib/colaborador/funcao");
+    const executam = async () => (await prisma.tecnico.findMany({ where: { empresaId: "e1", ativo: true, ...EXECUTA_EM_CAMPO }, orderBy: { id: "asc" }, select: { id: true } })).map((t: any) => t.id);
+    const tipoOs = await prisma.tipoOs.create({ data: { empresaId: "e1", nome: "Preventiva" } });
+    await prisma.tecnico.update({ where: { id: "davi" }, data: { competencias: { connect: { id: tipoOs.id } } } });
+    // Davi já virou RT no teste de cima e tem habilidade; Caio e Rosa são RT sem nenhuma
+    expect(await executam()).toEqual(["davi"]);
+  });
+
   it("pessoa nova pelo cadastro: entra como RT com a formação", async () => {
     const r = await rota("api/tecnicos", "POST", { nome: "Carla Souza", cpf: "168.995.350-09", telefone: "(11) 95555-5555", tipo: "RESPONSAVEL_TECNICO", crea: "CREA SP-7001", formacao: "Engenheira mecânica" });
     expect(r.status, r.texto).toBe(201);

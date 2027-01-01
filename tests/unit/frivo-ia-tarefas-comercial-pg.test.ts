@@ -190,9 +190,10 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: cadastro, orçamento e fa
       .toEqual(["RASCUNHO", null, 1200, "un6", "u-dono", [["Limpeza do self", 1, 1200]]]);
   });
 
-  it("40: sem o preço, pergunta; preço que a pessoa não disse é recusado", async () => {
+  it("40: sem o preço, o cartão sai com o campo em branco; preço que a pessoa não disse é recusado", async () => {
     const a = await perguntar("faz um orçamento pro Bom Preço, limpeza do self", "preparar_orcamento", { cliente: "Bom Preço", itens: [{ descricao: "limpeza do self" }] });
-    expect(a.texto).toBe("Para preparar, falta o preço de limpeza do self. Pode informar?");
+    expect(a.propostas![0].orcar!.itens.map((x) => [x.nome, x.preco, x.origem])).toEqual([["Limpeza do self", null, "SEM"]]);
+    expect((await confirmar(a.propostas![0].token)).status).toBe(400);
     const b = await perguntar("faz um orçamento pro Bom Preço, limpeza do self", "preparar_orcamento", { cliente: "Bom Preço", itens: [{ descricao: "limpeza do self", valor: 1200 }] });
     expect(b.propostas ?? []).toEqual([]);
   });
@@ -387,7 +388,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: cadastro, orçamento e fa
     semMedicoes.financeiro = { ...semMedicoes.financeiro, medicoes: false };
     entrar("dono", semMedicoes);
     sessao.atual.user.role = "GERENTE";
-    expect(await confirmar(r.propostas![0].token)).toMatchObject({ status: 403, texto: "O seu perfil não permite esta ação." });
+    expect(await confirmar(r.propostas![0].token)).toMatchObject({ status: 403, texto: "Este perfil não permite esta ação." });
     expect(await prisma.medicao.count({ where: { empresaId: "e1", clienteId: "c8" } })).toBe(0);
   });
 

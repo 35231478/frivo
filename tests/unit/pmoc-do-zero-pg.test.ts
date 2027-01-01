@@ -149,6 +149,15 @@ describe.skipIf(!URL_PG)("PMOC do zero: do orçamento ao plano assinado (Postgre
     expect([sem.status, sem.json.erro]).toEqual([422, expect.stringContaining("ART")]);
 
     expect((await chamar("completar", { corpo: { contratoId: k, artId: "artOutro" } })).status).toBe(404); // a ART é de outro cliente
+    // Quem executa, escolhido uma vez: vai para os planos sem técnico, e só com a competência do tipo de OS do cronograma
+    expect((await locais(k)).map((l) => l.plano?.semExecutor)).toEqual([true, true]);
+    await prisma.tecnico.create({ data: { id: "tExec", empresaId: "e1", nome: "Tomás (fictício)", cpf: "tExec", telefone: "62900000001" } });
+    const semCompetencia = await chamar("completar", { corpo: { contratoId: k, tecnicoPadraoId: "tExec" } });
+    expect([semCompetencia.status >= 400, await prisma.pmoc.count({ where: { contratoId: k, tecnicoPadraoId: "tExec" } })]).toEqual([true, 0]);
+    await prisma.tecnico.update({ where: { id: "tExec" }, data: { competencias: { connect: { id: "toPrev" } } } });
+    expect((await chamar("completar", { corpo: { contratoId: k, tecnicoPadraoId: "tExec" } })).status).toBe(200);
+    expect(await prisma.pmoc.count({ where: { contratoId: k, tecnicoPadraoId: "tExec" } })).toBe(2);
+    expect((await locais(k)).map((l) => l.plano?.semExecutor)).toEqual([false, false]);
     expect((await chamar("completar", { corpo: { contratoId: k, artId: "art1", responsavelTecnicoId: "tRT" } })).status).toBe(200);
     const ps = await prisma.pmoc.findMany({ where: { contratoId: k } });
     for (const p of ps) expect(p).toMatchObject({ artId: "art1", artNumero: "ART-0000-FICT", responsavelTecnicoId: "tRT", rtCrea: "CREA-GO 000000", status: "RASCUNHO" });

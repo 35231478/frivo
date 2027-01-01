@@ -12,6 +12,7 @@
 import { prisma } from "@/lib/prisma";
 import { contarCobertos, dataISO, hojeISO, dataBR, DESCRICAO_PADRAO_PMOC, pendenciasPublicacao } from "@/lib/pmoc";
 import { assinaturasDosPlanos, paraATela } from "@/lib/pmoc-assinatura-server";
+import { executorDoItem } from "@/lib/pmoc-executor";
 import { FIM_SEMANA_PADRAO } from "@/lib/pmoc-cronograma";
 import { paraData } from "@/lib/pmoc-server";
 import { configPmoc, registrarHistorico } from "@/lib/pmoc-documento-server";
@@ -48,7 +49,8 @@ export async function locaisDoContrato(empresaId: string, contratoId: string): P
   const planos = await prisma.pmoc.findMany({
     where: { empresaId, contratoId, ativo: true, unidadeId: { in: lido.unidades.map((u) => u.id) } },
     orderBy: { dataInicio: "desc" },
-    select: { id: true, nome: true, unidadeId: true, status: true, clienteId: true, rtNome: true, rtCrea: true, artNumero: true,
+    select: { id: true, nome: true, unidadeId: true, status: true, clienteId: true, rtNome: true, rtCrea: true, artNumero: true, tecnicoPadraoId: true, equipePadraoId: true,
+      contrato: { select: { tecnicoPreventivaId: true, equipePreventivaId: true } },
       equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } },
   });
   const [assinaturas, doContrato] = await Promise.all([assinaturasDosPlanos(empresaId, planos.map((p) => p.id)), rtEArtDoContrato(empresaId, contratoId)]);
@@ -60,7 +62,7 @@ export async function locaisDoContrato(empresaId: string, contratoId: string): P
     const falta = p.status === "RASCUNHO" ? pendenciasPublicacao({
       rtNome: p.rtNome || doContrato?.rtNome, rtCrea: p.rtNome ? p.rtCrea : doContrato?.rtCrea, artNumero: p.artNumero || doContrato?.artNumero,
     }, equipamentos) : [];
-    return { unidadeId: u.id, nome: u.nome, plano: { id: p.id, nome: p.nome, status: p.status, equipamentos, falta, assinatura: paraATela(assinaturas.get(p.id)) } };
+    return { unidadeId: u.id, nome: u.nome, plano: { id: p.id, nome: p.nome, status: p.status, equipamentos, falta, semExecutor: p.status === "RASCUNHO" && !executorDoItem({}, p, p.contrato), assinatura: paraATela(assinaturas.get(p.id)) } };
   });
 }
 
