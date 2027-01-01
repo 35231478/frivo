@@ -16,7 +16,7 @@ const TIPOS = [
   "criar_os", "agendar_visita", "criar_cobranca", "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes",
   "criar_despesa", "baixar_pagar", "baixar_receber", "estornar_pagar", "estornar_receber", "vencimento_pagar", "vencimento_receber",
   "trocar_tecnico", "nova_visita", "cancelar_visita", "ajustar_os", "comentar_os",
-  "despesa_os", "novo_orcamento", "aprovar_orcamento", "os_do_orcamento", "faturar_os", "novo_cliente", "novo_local", "novo_equipamento",
+  "despesa_os", "novo_orcamento", "aprovar_orcamento", "os_do_orcamento", "faturar_os", "novo_cliente", "novo_local", "novo_equipamento", "novo_conjunto",
   "transferir", "importar_extrato", "conciliar", "lancar_extrato", "desfazer_conciliacao", "gerar_boleto", "enviar_boleto", "emitir_nota", "renegociar",
   "trocar_conta_pagar", "trocar_conta_receber", "excluir_pagar", "excluir_receber", "anexar_pagar", "anexar_receber", "enviar_contador",
   "fechar_os",

@@ -152,6 +152,7 @@ export const AUTONOMIA_DA_ACAO: Record<string, TipoAutonomia> = {
   novo_cliente: "cadastrar",
   novo_local: "cadastrar",
   novo_equipamento: "cadastrar",
+  novo_conjunto: "cadastrar",
   transferir: "transferir",
   importar_extrato: "conciliar",
   conciliar: "conciliar",

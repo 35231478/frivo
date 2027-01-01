@@ -32,6 +32,11 @@ describe("normalizarFala: celular, voz e erro de digitação", () => {
 });
 
 describe("periodoDaFala: o período em datas, com a semana de segunda a domingo", () => {
+  it("rua com nome de data não é período", () => {
+    for (const f of ["cadastra a padaria da Rua 18 de Maio, 205", "visita na avenida sete de setembro, 10", "cliente na r. vinte e quatro de outubro"]) expect(periodoDaFala(normalizarFala(f), AGORA), f).toBeNull();
+    expect(periodoDaFala(normalizarFala("OS da rua 15 de novembro em julho de 2026"), AGORA)).toMatchObject({ mes: "2026-07" });
+    expect(periodoDaFala(normalizarFala("contas até 15 de novembro"), AGORA)).not.toBeNull();
+  });
   it.each([
     ["resumo de hj", ["2026-12-15", "2026-12-15", false]],
     ["o que eu tenho amanha", ["2026-12-16", "2026-12-16", false]],

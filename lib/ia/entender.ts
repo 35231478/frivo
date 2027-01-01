@@ -72,7 +72,7 @@ export function normalizarFala(texto: string): string {
     .replace(/[^a-z0-9/:\-\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const palavras = numerosFalados(base.split(" ").flatMap((p) => (TROCAS[p] ?? p).split(" ")));
+  const palavras = numerosFalados(base.split(" ").flatMap((p) => (Object.hasOwn(TROCAS, p) ? TROCAS[p] : p).split(" ")));
   return palavras.join(" ")
     .replace(/\b(?:o|oh?) (?:s|esse|ss)\b(?=\s*(?:numero\s*)?\d)/g, "os")
     .replace(/\bordem de servico\b/g, "os")
@@ -135,12 +135,14 @@ function tempoDaFala(norm: string): "passou" | "vem" | null {
   return passou === vem ? null : passou ? "passou" : "vem";
 }
 
+/** "rua 15 de novembro", "avenida sete de setembro": nome de rua, e não período */
+const RUA_COM_DATA = new RegExp(`\\b(rua|r|avenida|av|praca|pc|travessa|alameda|largo) (?:\\d{1,2}|[a-z]+(?: e [a-z]+)?) de (?:${MESES.join("|")})\\b`, "g");
 /**
  * O período citado na fala (já normalizada), no fuso de Brasília. Semana = segunda a domingo, como a Agenda e a lista
  * de contas. Sem período na fala: null (vale o padrão de cada ferramenta).
  */
-export function periodoDaFala(norm: string, agora: Date): PeriodoFala | null {
-  const p = periodoBruto(norm, agora);
+export function periodoDaFala(fala: string, agora: Date): PeriodoFala | null {
+  const norm = fala.replace(RUA_COM_DATA, "$1"), p = periodoBruto(norm, agora);
   if (!p || p.de !== p.ate) return p;
   // "até sexta", "até dia 20", "até amanhã": de hoje até o dia (não só o dia)
   const hoje = chaveDiaBR(agora);
