@@ -50,6 +50,7 @@ function Cartao({ s, aberta, onAbrir }: { s: SolicitacaoDaLista; aberta: boolean
         <span className="flex items-center justify-between gap-2 text-xs text-ink-muted tabular-nums"><span>{s.numero}</span><span>{formatarData(s.criadoEm, "dd/MM/yyyy HH:mm")}</span></span>
         <span className="block mt-1 text-sm font-semibold text-ink break-words">{s.cliente}</span>
         {s.endereco && <span className="block text-sm text-ink-muted truncate">{s.endereco}</span>}
+        {s.situacao === "PENDENTE" && s.descricao && <span className="mt-1 text-sm text-ink break-words line-clamp-2" data-pedido-no-cartao>{s.descricao}</span>}
         <span className="flex flex-wrap items-center gap-2 mt-2">
           <Selo s={s.situacao} />
           {s.urgenciaCliente && s.situacao === "PENDENTE" && <span className="text-xs text-atencao-texto break-words">{s.urgenciaCliente}</span>}
@@ -91,23 +92,25 @@ function Detalhe({ s, veConversas, onAceitar, onTratada, onVoltar }: {
         </div>
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+        {/* O que o cliente pediu vem antes da sugestão: no celular, ela sozinha enche a tela */}
+        <div>
+          <h3 className="text-sm font-semibold text-ink mb-1">Descrição</h3>
+          {pendente && s.urgenciaCliente && <p className="mb-1 text-sm font-medium text-atencao-texto break-words" data-urgencia-aberta>{s.urgenciaCliente}</p>}
+          <p className="text-sm text-ink whitespace-pre-line break-words" data-pedido-cliente>{s.descricao}</p>
+        </div>
         {aceita && <SugestaoDoChamado key={s.id} id={s.id} onEscolher={onAceitar} onAceita={onTratada} onTratada={onTratada} />}
         {s.recusa && (
           <p className="rounded-lg border border-surface-border bg-surface-alt/60 px-3 py-2 text-sm text-ink break-words" data-recusa>
             Recusada por {s.recusa.por} em {formatarDataHora(s.recusa.em)}. {s.recusa.motivo ? `Motivo: ${s.recusa.motivo}` : "Sem motivo informado."}
           </p>
         )}
-        <div>
-          <h3 className="text-sm font-semibold text-ink mb-1">Descrição</h3>
-          <p className="text-sm text-ink whitespace-pre-line break-words" data-pedido-cliente>{s.descricao}</p>
-        </div>
         <dl>
           {linha("Recebida em", formatarDataHora(s.criadoEm))}
           {linha("Agendada para", s.situacao === "ACEITA" && s.agendadaPara && formatarDataHora(s.agendadaPara))}
           {linha("Localização", s.endereco)}
           {linha("Contato", s.contato)}
           {linha("Equipamento", s.equipamento)}
-          {linha("Urgência do cliente", s.urgenciaCliente)}
+          {linha("Urgência do cliente", !pendente && s.urgenciaCliente)}
           {linha("Prioridade", LABELS_PRIORIDADE[s.prioridade] ?? s.prioridade)}
           {linha("Tipo de OS", s.tipoOs)}
           {linha("Responsável", s.responsavel)}

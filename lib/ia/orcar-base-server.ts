@@ -18,7 +18,7 @@ import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 
 export const JANELA_BASE_MESES = 12;
-const MAX_LINHAS = 500;
+const MAX_LINHAS = 2000;
 
 /** As condições do orçamento de onde o preço veio */
 export interface CondicoesAnteriores { prazo: string; garantiaServico: string; garantiaPecas: string }

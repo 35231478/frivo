@@ -32,7 +32,7 @@ import { formatarMoeda } from "@/lib/utils";
 import { JANELA_DINHEIRO_MS, msgRepetida, REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
 import type { Prisma } from "@prisma/client";
 import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
-import { lerPlano, planoNoTotal } from "@/lib/orcamentos/venda";
+import { lerPlano, planoComEntradaDoOrcamento, planoNaConta } from "@/lib/orcamentos/venda";
 import { comMesAberto, ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { classificacaoDaConta } from "@/lib/orcamentos/venda-server";
 import {
@@ -196,7 +196,7 @@ async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
       const qtd = Math.min(MAX_PARCELAS, Math.floor(parc.quantidade));
       await prisma.$transaction((tx) => parcelarConta(tx, {
         empresaId: o.empresaId, contaId: conta.id, usuarioId: o.usuarioId,
-        parcelas: plano ? planoNoTotal(plano, Number(conta.valor)) : dividirEmParcelas(Number(conta.valor), qtd, parc.primeiroVencimento || (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(30))),
+        parcelas: plano ? planoNaConta(plano, Number(conta.valor)) : dividirEmParcelas(Number(conta.valor), qtd, parc.primeiroVencimento || (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(30))),
       }), { timeout: 20_000 });
       return { ...resultado, parcelas: qtd };
     } catch (e) {
@@ -211,15 +211,19 @@ async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
 /**
  * Os vencimentos escolhidos no formulário. No orçamento, o cliente pode aprovar depois do primeiro vencimento: aí valem a
  * condição de pagamento e a regra de sempre, contadas da aprovação, para a cobrança não nascer vencida.
+ * Com entrada, o plano vale sempre: só o que já venceu passa para hoje (o mesmo que o cliente lê no link).
  */
-function planoNaAprovacao(o: { dataVenda: Date | null; parcelasPlano: unknown }) {
+function planoNaAprovacao(o: { dataVenda: Date | null; parcelasPlano: unknown }, total: number) {
+  const comEntrada = planoComEntradaDoOrcamento(o, total, chaveHojeBR());
+  if (comEntrada) return comEntrada;
   const plano = lerPlano(o.parcelasPlano);
   return plano && !o.dataVenda && plano[0].vencimento < chaveHojeBR() ? null : plano;
 }
 
 /**
  * Faturar o orçamento aprovado (com ou sem OS): os itens como o cliente aprovou. `parcial`: só a parte pedida.
- * `usarPlano` (a aprovação): os vencimentos escolhidos na venda. No Faturar manual, quem fatura escolhe as parcelas.
+ * `usarPlano` (a aprovação): os vencimentos escolhidos na venda. No Faturar manual, quem fatura escolhe as
+ * parcelas; sem escolha, o orçamento com entrada sai com a entrada e as parcelas combinadas.
  */
 export async function faturarOrcamento(p: { empresaId: string; usuarioId: string; orcamentoId: string; parcelamento?: ParcelamentoFaturar | null; parcial?: PedidoParcial | null; usarPlano?: boolean }): Promise<ResultadoFaturar> {
   // As conferências são só leitura e saem juntas; as recusas seguem na ordem de sempre
@@ -250,7 +254,7 @@ export async function faturarOrcamento(p: { empresaId: string; usuarioId: string
   return criarFatura({
     empresaId: p.empresaId, usuarioId: p.usuarioId, clienteId: orc.clienteId, vendedorId: orc.vendedorId, diaFaturamento: orc.cliente.diaFaturamento,
     descricao: `${orc.dataVenda ? "Venda" : "Orçamento"} ${orc.codigo} — ${orc.nome}`.slice(0, 300), fatura, origem: { orcamentoId: orc.id }, pcNumero: orc.pedidoCliente?.numero ?? null,
-    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: classificacaoDaConta(orc), plano: p.usarPlano && !p.parcial ? planoNaAprovacao(orc) : null,
+    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: classificacaoDaConta(orc), plano: p.parcial ? null : p.usarPlano ? planoNaAprovacao(orc, fatura.valorLiquido) : p.parcelamento ? null : planoComEntradaDoOrcamento(orc, fatura.valorLiquido, chaveHojeBR()),
     registrar: (tx, _numero, detalhe) => registrarEvento({ empresaId: p.empresaId, orcamentoId: orc.id, tipo: "FATURADO", detalhe, usuarioId: p.usuarioId }, tx),
   });
 }
@@ -263,7 +267,7 @@ export async function faturarOs(p: {
 }): Promise<ResultadoFaturar> {
   const os = await prisma.ordemServico.findFirst({
     where: { id: p.osId, empresaId: p.empresaId },
-    select: { id: true, numero: true, status: true, contratoId: true, emGarantia: true, clienteId: true, descricao: true, vendedorId: true, orcamentoOrigemId: true, orcamentoOrigem: { select: { vendedorId: true, dataVenda: true, categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacaoPagamento: true } }, cliente: { select: { diaFaturamento: true } }, pedidoCliente: { select: { numero: true } } },
+    select: { id: true, numero: true, status: true, contratoId: true, emGarantia: true, clienteId: true, descricao: true, vendedorId: true, orcamentoOrigemId: true, orcamentoOrigem: { select: { vendedorId: true, dataVenda: true, categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, parcelasPlano: true, observacaoPagamento: true } }, cliente: { select: { diaFaturamento: true } }, pedidoCliente: { select: { numero: true } } },
   });
   if (!os) return { tipo: "nao-encontrado" };
   const { itens, adicionais } = await itensFaturaveisDaOs(os.id);
@@ -291,6 +295,8 @@ export async function faturarOs(p: {
     empresaId: p.empresaId, usuarioId: p.usuarioId, clienteId: os.clienteId, vendedorId: os.vendedorId ?? os.orcamentoOrigem?.vendedorId ?? null, diaFaturamento: os.cliente.diaFaturamento,
     descricao: `${rotuloDaOs(os.numero)}${titulo ? ` — ${titulo}` : ""}`.slice(0, 300), fatura, origem: { osId: os.id }, pcNumero: os.pedidoCliente?.numero ?? null,
     parcelamento: p.parcelamento, parcial: p.parcial, classificacao: { ...(os.orcamentoOrigem && classificacaoDaConta(os.orcamentoOrigem)), ...p.classificacao },
+    // Sem parcelas escolhidas, a entrada combinada no orçamento de origem, no valor desta OS
+    plano: p.parcial || p.parcelamento || !os.orcamentoOrigem ? null : planoComEntradaDoOrcamento(os.orcamentoOrigem, fatura.valorLiquido, chaveHojeBR()),
     registrar: (tx, _numero, detalhe) => tx.osHistorico.create({
       data: { ordemServicoId: os.id, usuarioId: p.usuarioId, acao: "OS faturada", detalhes: detalhe },
     }),

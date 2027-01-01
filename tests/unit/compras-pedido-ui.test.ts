@@ -104,6 +104,28 @@ const PEDIDO: PedidoTela = {
 };
 
 describe("editor do pedido", () => {
+  const falta = (produtoId: string, descricao: string, aSolicitar: number, pedidos: string[] = []) => ({ produtoId, descricao, unidade: "un", necessario: 9, disponivel: 0, falta: 9, solicitado: pedidos.length, aSolicitar, pedidos: pedidos.map((numero) => ({ id: numero, numero, status: "SOLICITADO" })) });
+  const linhas = () => $$("[data-item-editor]").map((_, i) => ["descricao", "quantidade", "unidade", "valorEstimado"].map((c) => campo(c, i).value));
+  it("pela OS: abre com o que falta, na quantidade e com o valor da última compra; o já pedido fica de fora", async () => {
+    respostas["GET /api/ordens/os1/compra-faltantes"] = { status: 200, corpo: { faltantes: [falta("pFiltro", "Filtro secador", 2.5), falta("pNovo", "Capacitor", 0, ["PCI-7"])] } };
+    respostas["GET /api/compras/ultima-compra?produtoIds=pFiltro"] = { status: 200, corpo: { pFiltro: { valorUnitario: 18.45, fornecedor: "Frigelar", data: "2026-10-15T12:00:00Z" } } };
+    const { EditorPedido } = await import("@/components/compras/editor-pedido");
+    await renderizar(createElement(EditorPedido, { ordemServicoId: "os1", onSalvo: () => {}, onCancelar: () => {} }));
+    expect(linhas()).toEqual([["Filtro secador", "2,5", "un", "18,45"]]);
+    expect(texto($("[data-compra-da-os]"))).toContain("Preenchido com o que falta no estoque para a OS. O já pedido em PCI-7 ficou de fora.");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "POST")?.corpo.itens).toEqual([{ id: null, produtoId: "pFiltro", descricao: "Filtro secador", quantidade: 2.5, unidade: "un", valorEstimado: 18.45 }]);
+  });
+  it("pela OS com tudo já pedido: linha em branco e o aviso com o número do pedido; fora da OS, nem consulta", async () => {
+    respostas["GET /api/ordens/os1/compra-faltantes"] = { status: 200, corpo: { faltantes: [falta("pNovo", "Capacitor", 0, ["PCI-7"])] } };
+    const { EditorPedido } = await import("@/components/compras/editor-pedido");
+    await renderizar(createElement(EditorPedido, { ordemServicoId: "os1", onSalvo: () => {}, onCancelar: () => {} }));
+    expect(linhas()).toEqual([["", "1", "un", ""]]);
+    expect(texto($("[data-compra-da-os]"))).toContain("O que falta para a OS já está pedido em PCI-7.");
+    act(() => root.unmount()); caixa.remove(); chamadas.length = 0;
+    await renderizar(createElement(EditorPedido, { orcamentoId: "o1", onSalvo: () => {}, onCancelar: () => {} }));
+    expect(chamadas.some((c) => c.url.includes("compra-faltantes"))).toBe(false);
+  });
   it("escolher o produto: dica da última compra e o estimado vem dela (editável; 'usar' volta)", async () => {
     respostas["GET /api/compras/ultima-compra?produtoIds=pFiltro"] = { status: 200, corpo: { pFiltro: { valorUnitario: 18.454, fornecedor: "Frigelar", data: "2026-10-15T12:00:00Z" } } };
     const { EditorPedido } = await import("@/components/compras/editor-pedido");

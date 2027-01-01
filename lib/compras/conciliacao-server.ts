@@ -8,6 +8,7 @@
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { aplicarMedidas } from "@/lib/compras/item-medida-server";
 import { chaveDePara } from "@/lib/compras/nfe";
 import { mesmaUnidade } from "@/lib/estoque/preco";
 import { formatarData } from "@/lib/utils";
@@ -103,6 +104,7 @@ export async function pedidosCandidatos(db: Db, empresaId: string, nota: Pick<No
     where: { empresaId, status: { in: [...PEDIDO_ABERTO_PARA_NF] }, criadoEm: { lte: new Date(nota.dataEmissao.getTime() + DIA) } },
     select: SELECT_PEDIDO_CONC, orderBy: { criadoEm: "desc" },
   });
+  await aplicarMedidas(db, pedidos.flatMap((p) => p.itens));
   return pedidos.map(paraConc);
 }
 
@@ -125,6 +127,7 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
       notaItem: { select: { id: true, numeroItem: true, descricaoFornecedor: true, quantidade: true, fatorConversao: true, vinculosPedido: { select: { quantidade: true } } } },
     },
   });
+  await aplicarMedidas(db, vs.map((v) => v.pedidoItem));
   const porPedido = new Map<string, {
     pedidoId: string; numero: string; status: string; automatico: boolean;
     itens: { descricao: string; unidade: string; quantidade: number; pedido: number; recebido: number; valorUnitario: number; notaItem: number; criterio: string }[];
@@ -178,9 +181,10 @@ export async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: I
     where: { id: pedidoId },
     select: {
       status: true, movimento: true, eventos: { select: { tipo: true } },
-      itens: { select: { quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+      itens: { select: { id: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
     },
   });
+  await aplicarMedidas(tx, pedido.itens);
   // Cancelado fica cancelado (desvincular uma NF de um pedido cancelado não o reabre)
   if (pedido.status === "CANCELADO") return pedido.status;
   const novo = statusPorCobertura(
@@ -211,6 +215,7 @@ export async function vincularNota(tx: Tx, p: {
   const dela = await tx.notaCompra.findFirst({ where: { id: p.notaId, empresaId: p.empresaId, lancadaPelaCompra: true }, select: { pedidoCompra: { select: { numero: true } } } });
   if (dela) throw new ErroConciliacao(`A nota já está na compra ${dela.pedidoCompra?.numero ?? "lançada"}. Desvincule a nota antes.`, 409);
   const sel = await tx.pedidoCompraInterno.findFirstOrThrow({ where: { id: p.pedidoId, empresaId: p.empresaId }, select: SELECT_PEDIDO_CONC });
+  await aplicarMedidas(tx, sel.itens);
   const pedido = paraConc(sel);
   if (!(PEDIDO_ABERTO_PARA_NF as readonly string[]).includes(pedido.status)) {
     throw new ErroConciliacao(`O pedido ${pedido.numero} está ${LABEL_STATUS_PEDIDO[pedido.status as StatusPedido] ?? pedido.status}: não recebe NF.`, 409);

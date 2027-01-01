@@ -13,18 +13,22 @@ import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { ContextoIA } from "@/lib/ia/base";
 import {
-  camposDosMetros, LIMITE_CONDICAO, LIMITE_TEXTO_ORCAR, MAX_ITENS_ORCAR, metrosDoCartao, MSG_TOTAL_MUDOU, PRECO_MAX, totaisDoCartao, type EdicaoOrcar,
+  camposDosMetros, faltasDaEntrada, LIMITE_CONDICAO, LIMITE_TEXTO_ORCAR, MAX_ITENS_ORCAR, metrosDoCartao, MSG_TOTAL_MUDOU, planoDoCartao, PRECO_MAX, totaisDoCartao, type EdicaoOrcar,
 } from "@/lib/ia/orcar";
 import type { FeitoIA } from "@/lib/ia/proposta";
+import { MAX_PARCELAS } from "@/lib/financeiro/parcelas";
+import { entradaDoPlano, textoDaEntrada } from "@/lib/orcamentos/entrada";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { materiaisPadraoDoServico, metrosPadraoDoServico } from "@/lib/orcamentos/materiais-server";
 import { padroesOrcamento } from "@/lib/orcamentos/padroes-server";
 import { descricaoDoCatalogo, SEPARADOR_DESCRICAO_ITEM } from "@/lib/orcamentos/proposta";
+import { lerPlano } from "@/lib/orcamentos/venda";
 import { formatarMoeda } from "@/lib/utils";
 import { POST as criarOrcamento } from "@/app/api/orcamentos/route";
 
 const id = z.string().min(1).max(100);
 const condicao = z.string().trim().max(LIMITE_CONDICAO);
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** Os campos do cartão. O que cada um pode ser quem diz é a rota da tela; aqui, o formato e o preço preenchido */
 export const edicaoOrcarSchema: z.ZodType<EdicaoOrcar> = z.object({
   unidadeId: id.nullable(),
@@ -32,7 +36,8 @@ export const edicaoOrcarSchema: z.ZodType<EdicaoOrcar> = z.object({
     chave: id.optional(), tipo: z.enum(["SERVICO", "PRODUTO"]), catalogoId: id.nullable(), descricao: z.string().trim().min(1).max(200), quantidade: z.number().positive().max(9999), preco: z.number().positive().max(PRECO_MAX),
     metros: z.number().nonnegative().max(9999).nullable(), nota: z.string().trim().max(200),
   }).strict()).min(1).max(MAX_ITENS_ORCAR),
-  prazo: condicao, garantiaServico: condicao, garantiaPecas: condicao, validade: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), descricao: z.string().trim().max(LIMITE_TEXTO_ORCAR),
+  prazo: condicao, garantiaServico: condicao, garantiaPecas: condicao, validade: dia.nullable(), descricao: z.string().trim().max(LIMITE_TEXTO_ORCAR),
+  entrada: z.object({ tipo: z.enum(["VALOR", "PERCENTUAL"]), valor: z.number().positive().max(PRECO_MAX), vencimento: dia, parcelas: z.number().int().min(1).max(MAX_PARCELAS - 1), primeiro: dia }).strict().nullable().optional(),
   motivoTabela: z.string().trim().max(300), total: z.number().nonnegative(),
 }).strict();
 
@@ -61,6 +66,10 @@ export async function executarOrcar(dados: Record<string, any>, doCartao: Edicao
   const validos = itens.map((i) => i!);
   if (totaisDoCartao(validos, padroes.cobrancaMateriais, iss.aliquota).totalGeral !== edicao.total) return { ok: false, erro: MSG_TOTAL_MUDOU, status: 409 };
 
+  const faltas = Object.values(faltasDaEntrada(edicao.entrada, edicao.total) ?? {});
+  if (faltas.length) return { ok: false, erro: faltas[0], status: 400 };
+  const plano = planoDoCartao(edicao.entrada, edicao.total);
+
   const linha = (i: (typeof validos)[number]) => ({
     catalogoId: i.catalogoId, descricao: i.nome, quantidade: i.quantidade, valorUnitario: i.preco, observacao: i.nota || null,
     ...(i.materiais.length && { materiais: i.materiais, ...camposDosMetros(i.metros, i.quantidade) }),
@@ -68,6 +77,8 @@ export async function executarOrcar(dados: Record<string, any>, doCartao: Edicao
   const r = await criarOrcamento(a.pedido("/api/orcamentos", "POST", {
     clienteId: dados.escolha, unidadeId: edicao.unidadeId, servicos: validos.filter((i) => i.tipo === "SERVICO").map(linha), produtos: validos.filter((i) => i.tipo === "PRODUTO").map(linha),
     prazoExecucao: edicao.prazo || null, garantiaServico: edicao.garantiaServico || null, garantiaPecas: edicao.garantiaPecas || null, validadeEm: edicao.validade, descricao: edicao.descricao || null,
+    // O mesmo plano que a tela Novo orçamento grava; sem entrada, nada vai
+    ...(plano.length > 0 && { parcelas: plano.length - 1, parcelasPlano: plano }),
     ...(edicao.motivoTabela && { motivoPrecoTabela: edicao.motivoTabela }),
   }));
   if (!r.ok) return { ok: false, erro: await a.erroDa(r), status: r.status };
@@ -96,10 +107,11 @@ async function oQueFicou(orcamentoId: string, cliente: string, empresaId: string
   const o = await prisma.orcamento.findFirstOrThrow({
     where: { id: orcamentoId, empresaId },
     select: {
-      totalGeral: true, prazoExecucao: true, garantiaServico: true, validadeEm: true, unidade: { select: { nome: true } },
+      totalGeral: true, parcelasPlano: true, prazoExecucao: true, garantiaServico: true, validadeEm: true, unidade: { select: { nome: true } },
       servicos: linhas, produtos: linhas,
     },
   });
+  const plano = lerPlano(o.parcelasPlano);
   const itens = [...o.servicos, ...o.produtos].map((x) => {
     const quantidade = Number(x.quantidade);
     return `${quantidade === 1 ? "" : `${quantidade.toLocaleString("pt-BR")} x `}${x.descricao.split(SEPARADOR_DESCRICAO_ITEM)[0]}: ${formatarMoeda(Number(x.valorTotal))}`;
@@ -109,6 +121,7 @@ async function oQueFicou(orcamentoId: string, cliente: string, empresaId: string
     ...(o.unidade ? [`Local: ${o.unidade.nome}`] : []),
     ...(itens.length > 6 ? [...itens.slice(0, 5), `E mais ${itens.length - 5} itens`] : itens),
     `Total: ${formatarMoeda(Number(o.totalGeral))}`,
+    ...(plano && entradaDoPlano(plano) ? [`Pagamento: ${textoDaEntrada(plano)}`] : []),
     ...(o.prazoExecucao ? [`Prazo de execução: ${o.prazoExecucao}`] : []),
     ...(o.garantiaServico ? [`Garantia dos serviços: ${o.garantiaServico}`] : []),
     ...(o.validadeEm ? [`Validade: ${chaveDiaCivil(o.validadeEm).split("-").reverse().join("/")}`] : []),

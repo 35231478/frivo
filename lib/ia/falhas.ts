@@ -15,6 +15,7 @@
  */
 import { normalizarFala } from "@/lib/ia/contar";
 import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
+import { semEntrada } from "@/lib/ia/entrada-da-fala";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
 
@@ -136,8 +137,8 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_despesa_os: /\b(pagu?ei|pagou|gast(ei|ou|amos|aram)|lan[cs]\w*|despe[sz]a\w*|registr\w*|anot\w*|poe|coloc\w*|bot[ae]r?|reembols\w*)\b/,
   preparar_orcamento: new RegExp([
     String.raw`\b(fa[czs]\w*|mont\w*|cri[ae]r?|[gj]er[ae]r?|prepar\w*|elabor\w*|abr[aei]\w*|novo|quer\w*|precis\w*)\b.{0,40}\b(or[cs]\w*men?t\w*|proposta|cotacao)|\bor[cs]a(r|)\b`,
-    // Começa pelo orçamento, sem verbo: "orçamento pra padaria de 2 splits". "Orçamento da padaria foi aprovado?" é consulta
-    String.raw`^(?!.*\?)(?!.*\b(?:foi|foram|esta|aprov\w*|recus\w*|envi\w*|venc\w*|pendent\w*|abert\w*|cancel\w*)\b)(?:(?:um|uma|novo|nova) )?(?:or[cs]|or[cs]\w*men?to|proposta|cotacao)\b(?!-)(?! d[ao]s?\b| or[cs]\b| numero\b| ?\d+$)(?: (?:de|para|pr[ao]s?)\b|.*(?:\b\d+|\b(?:des|re)?inst\w*|\bhig\w*|\blimp\w*|\bmanut\w*|\bprev\w*|\b(?:re)?carga\b|\bsplits?\b|\bcassetes?\b))`,
+    // Começa pelo orçamento, sem verbo: "orçamento pra padaria de 2 splits". "Orçamento da padaria foi aprovado?" é consulta; "30% na aprovação" é a entrada
+    String.raw`^(?!.*\?)(?!.*\b(?:foi|foram|esta|(?<!\bna )aprov\w*|recus\w*|envi\w*|venc(?!imento\b|endo\b)\w*|pendent\w*|abert\w*|cancel\w*)\b)(?:(?:um|uma|novo|nova) )?(?:or[cs]|or[cs]\w*men?to|proposta|cotacao)\b(?!-)(?! d[ao]s?\b| or[cs]\b| numero\b| ?\d+$)(?: (?:de|para|pr[ao]s?)\b|.*(?:\b\d+|\b(?:des|re)?inst\w*|\bhig\w*|\blimp\w*|\bmanut\w*|\bprev\w*|\b(?:re)?carga\b|\bsplits?\b|\bcassetes?\b))`,
     // Só o serviço e o aparelho ou a quantidade, sem verbo: "instalação de 3 splits de 12 mil na clínica". Pergunta não vale
     String.raw`^(?!.*\?)(?:.{0,60}\b(?:quer|pediu|pede|preciso de|precisa de) (?:a |uma? )?)?(?:\d+ )?(?:(?:des|re)?instala[crs]\w*|higieniza[crs]\w*|limpe[zs]a\w*|limpar|manuten[cs]\w*|troca)\b.{0,40}?(?:\b\d+\b|\bsplits?\b|\bcassetes?\b|\bar[- ]condicionado|\baparelhos?\b)`,
   ].join("|")),
@@ -166,7 +167,8 @@ const VALOR_DITO = ["preparar_cobranca", "preparar_despesa", "preparar_baixa", "
 export function valoresDoTexto(texto: string): Set<number> {
   // "2 mil" antes de normalizar (que troca "mil" por 1000 e separa os dois números)
   const comMil = texto.replace(/(\d+(?:[.,]\d+)?)\s*mil\b/gi, (_, n: string) => String(Math.round(Number(n.replace(",", ".")) * 1000)));
-  const t = normalizarFala(comMil).replace(/r\$\s*/g, "");
+  // Os centavos de "300,05" ficam: normalizar tira o zero da frente ("sala 03") e leria 300,50
+  const t = normalizarFala(comMil.replace(/(\d,)(0\d)(?!\d)/g, "$1_$2")).replace(/,_/g, ",").replace(/r\$\s*/g, "");
   const out = new Set<number>();
   for (const m of t.matchAll(/(?<![\d,])(\d+)(?:[,.](\d{1,2}))?(?![\d])(\s*mil\b)?/g)) {
     const inteiro = Number(m[1]);
@@ -198,8 +200,8 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   if (ferramenta === "preparar_orcamento") {
     // Cada preço do orçamento é o que a pessoa digitou: a IA não sugere nem calcula. "Split de 12 mil" é a capacidade
     const itens = (entrada as { itens?: { valor?: unknown; metros?: unknown }[] } | null)?.itens;
-    // "Garantia de 90 dias" e "5 metros" também não são preço
-    const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(semCapacidade(f))])), precos = new Set(falas.flatMap((f) => [...valoresDoTexto(semPrazoNemMedida(semCapacidade(f)))]));
+    // "Garantia de 90 dias", "5 metros" e "entrada de 500" também não são preço
+    const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(semCapacidade(f))])), precos = new Set(falas.flatMap((f) => [...valoresDoTexto(semPrazoNemMedida(semCapacidade(semEntrada(f))))]));
     if (Array.isArray(itens) && itens.some((i) => i?.valor != null && !(typeof i.valor === "number" && precos.has(Math.round(i.valor * 100))))) {
       return "O preço de cada item tem de ser o que a pessoa digitou. Prepare sem o preço.";
     }

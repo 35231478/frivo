@@ -15,6 +15,7 @@ import { precosPagos } from "@/lib/compras/preco-pago-server";
 import { recebimentosDesfeitos } from "@/lib/compras/desfeitos-server";
 import { STATUS_ENCERRADOS } from "@/lib/compras/pedido";
 import { movimentoDoPedido } from "@/lib/compras/movimento";
+import { aplicarMedidas } from "@/lib/compras/item-medida-server";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import { ORIGENS_ENTRADA_COM_PRECO, situacaoEstoque } from "@/lib/estoque/regras";
 import {
@@ -25,16 +26,16 @@ import {
 export async function aCaminhoDoEstoque(empresaId: string, produtoIds: readonly string[]): Promise<Map<string, number>> {
   const saida = new Map<string, number>();
   if (!produtoIds.length) return saida;
-  const itens = await prisma.pedidoCompraItem.findMany({
+  const itens = await aplicarMedidas(prisma, await prisma.pedidoCompraItem.findMany({
     where: {
       produtoId: { in: [...produtoIds] },
       pedido: { empresaId, status: { notIn: [...STATUS_ENCERRADOS] }, ordemServicoId: null, orcamentoId: null, projetoId: null },
     },
     select: {
-      produtoId: true, quantidade: true, pedido: { select: { status: true, movimento: true } },
+      id: true, produtoId: true, quantidade: true, pedido: { select: { status: true, movimento: true } },
       vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } },
     },
-  });
+  }));
   for (const i of itens) {
     if (movimentoDoPedido(i.pedido) !== "PEDIDO") continue;
     const falta = Math.max(0, Number(i.quantidade) - recebidoDoItem(i));

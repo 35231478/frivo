@@ -562,7 +562,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           )}
           <div data-cfg-estoque-veiculo>
-            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue antes do primeiro inventário dos veículos: só com ele ligado o veículo aparece em Novo inventário. Ligado: o app mostra o saldo do veículo e avisa quando vai faltar. O “Carregado” do O que levar passa do estoque da empresa para o veículo. Cada contagem compara com o saldo do próprio local (almoxarifado: empresa menos veículos). Desligado: o app não mostra saldo nem aviso de estoque."
+            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue antes do primeiro inventário dos veículos: só com ele ligado o veículo aparece em Novo inventário. Ligado: o app mostra o saldo do veículo e avisa quando vai faltar. O “Carregado” do O que levar passa do estoque da empresa para o veículo. Cada contagem compara com o saldo do próprio local (almoxarifado: empresa menos veículos). Desligado: o uso no app baixa do estoque principal, sem saldo nem aviso no app."
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
           </div>
           <div data-cfg-bloquear-negativo>

@@ -12,6 +12,8 @@ import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 import { desfazerNotaSozinha } from "@/lib/compras/excluir-compra-nota-server";
 import { temRecebimentoValendo } from "@/lib/compras/pedido-server";
 import { ErroRecebimento } from "@/lib/compras/recebimento-server";
+import type { CompraRecebidaTela } from "@/lib/compras/conciliacao";
+import { arred } from "@/lib/estoque/regras";
 
 type Tx = Prisma.TransactionClient;
 type Ator = { empresaId: string; usuarioId: string | null };
@@ -34,6 +36,44 @@ export async function notasParaCompraLancada(empresaId: string, fornecedorId: st
 export async function compraJaLancada(empresaId: string, pedidoId: string): Promise<boolean> {
   const p = await prisma.pedidoCompraInterno.findFirst({ where: { id: pedidoId, empresaId }, select: { status: true, itens: { select: { recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } } });
   return !!p && ["CONCLUIDO", "ENTREGUE"].includes(p.status) && temRecebimentoValendo(p as never);
+}
+
+const DIAS_DE_DIFERENCA = 60;
+
+/**
+ * As compras do fornecedor da nota que já entraram sem NF e parecem ser a mercadoria dela: um produto em comum ou o mesmo
+ * valor, recebidas até 60 dias antes ou depois da emissão. Vazio para a nota lançada, cancelada ou já ligada a uma compra.
+ * `produtos` = os escolhidos na tela da nota e ainda não salvos.
+ */
+export async function comprasRecebidasSemNota(empresaId: string, notaId: string, produtos: readonly string[] = []): Promise<CompraRecebidaTela[]> {
+  const nota = await prisma.notaCompra.findFirst({
+    where: { id: notaId, empresaId, ...LIVRE, status: { not: "LANCADA" }, notasRecebidas: { none: { situacaoFiscal: "CANCELADA" } } },
+    select: { fornecedorId: true, dataEmissao: true, valorTotal: true, itens: { select: { produtoId: true } } },
+  });
+  if (!nota) return [];
+  const daNota = new Set([...produtos, ...nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : []))]);
+  const folga = DIAS_DE_DIFERENCA * 86_400_000, emissao = nota.dataEmissao.getTime();
+  const pedidos = await prisma.pedidoCompraInterno.findMany({
+    where: {
+      empresaId, fornecedorId: nota.fornecedorId, status: { not: "CANCELADO" }, vinculos: { none: {} }, notasCompra: { none: {} },
+      recebimentos: { some: { data: { gte: new Date(emissao - folga), lte: new Date(emissao + folga) } } },
+    },
+    orderBy: { criadoEm: "desc" },
+    select: {
+      id: true, numero: true, status: true, recebimentos: { select: { valorTotal: true } },
+      itens: { orderBy: { id: "asc" }, select: { produtoId: true, descricao: true, unidade: true, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
+    },
+  });
+  return pedidos.flatMap((p): CompraRecebidaTela[] => {
+    const entrou = p.itens.map((i) => ({ ...i, recebido: arred(i.recebimentos.reduce((s, r) => s + Number(r.quantidade) - Number(r.quantidadeDevolvida), 0)) })).filter((i) => i.recebido > 0);
+    const valor = p.recebimentos.reduce((s, r) => s + Number(r.valorTotal), 0);
+    const mesmoValor = Math.abs(valor - Number(nota.valorTotal)) < 0.005;
+    if (!entrou.length || !(mesmoValor || entrou.some((i) => i.produtoId && daNota.has(i.produtoId)))) return [];
+    return [{
+      pedidoId: p.id, numero: p.numero, completa: ["CONCLUIDO", "ENTREGUE"].includes(p.status), valor,
+      itens: entrou.map((i) => `${i.descricao}: ${i.recebido.toLocaleString("pt-BR")} ${i.unidade}`),
+    }];
+  }).slice(0, 3);
 }
 
 const evento = (tx: Tx, p: Ator & { pedidoId: string }, tipo: "NF_VINCULADA" | "NF_DESVINCULADA", detalhe: string) =>

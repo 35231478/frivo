@@ -182,7 +182,8 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
               </button>
             )}
             <div className="min-w-0 flex items-center gap-x-2.5 gap-y-0.5 flex-wrap self-center">
-              <h1 className="font-display text-xl sm:text-[22px] font-bold text-ink tracking-tight tabular-nums">{tituloDaOs(os.chamadoNumero ?? os.numero)}</h1>
+              {/* "OS-1910" cabe numa linha em 360; só o número comprido do chamado quebra */}
+              <h1 className={cn("font-display text-xl max-[380px]:text-lg sm:text-[22px] font-bold text-ink tracking-tight tabular-nums", tituloDaOs(os.chamadoNumero ?? os.numero).length <= 8 && "whitespace-nowrap")}>{tituloDaOs(os.chamadoNumero ?? os.numero)}</h1>
               {/* Lote 8: "Em garantia" de cara, ao lado do número */}
               <span className="hidden sm:inline-flex empty:hidden"><SeloGarantiaOs garantia={os.garantia} /></span>
               {atualizadoEm && <span className="hidden sm:inline text-xs text-ink-muted" data-atualizado-em>Atualizado em {atualizadoEm}</span>}
@@ -371,7 +372,7 @@ function BotaoDaAcao({ acao, os, onIr, gerarMedicao, pedidoAceite }: {
   }
   if (acao.tipo === "faturar") {
     return (
-      <div data-acao-principal="faturar">
+      <div className="max-sm:[&>button]:w-full" data-acao-principal="faturar">
         <BotaoFaturar url={`/api/ordens/${os.id}/faturar`} origem="OS" fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} compacto
           podeFaturar={os.status === "CONCLUIDA" && pode("financeiro", "medicoes")} podeVer={pode("financeiro", "visualizar")} />
       </div>

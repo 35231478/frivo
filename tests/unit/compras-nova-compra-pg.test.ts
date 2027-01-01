@@ -416,6 +416,24 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     expect((await saldo())[0]).toBe(10);
   });
 
+  it("o segundo recebimento já vem com a categoria e o centro escolhidos no primeiro; a do pedido não muda", async () => {
+    const receber = (id: string, item: string, extra: object) => chamar("pedidos-compra/[id]/recebimentos", "POST",
+      { itens: [{ pedidoItemId: item, quantidade: 4, valorUnitario: 10 }], data: HOJE, primeiroVencimento: VENC[0], ...extra }, { id });
+    const classificacao = async (id: string) => { const c = (await chamar("pedidos-compra/[id]", "GET", undefined, { id })).json.compra; return [c.categoria?.id ?? null, c.centroCusto?.id ?? null]; };
+    const p = await nova({ movimento: "PEDIDO", prazoNecessario: somarDias(HOJE, 5), dataRecebimento: null, horaRecebimento: null });
+    await prisma.pedidoCompraInterno.update({ where: { id: p.id }, data: { categoriaId: null, centroCustoId: null } }); // o pedido da OS nasce sem elas
+    expect(await classificacao(p.id)).toEqual([null, null]);
+    expect((await receber(p.id, p.itens[0].id, { categoriaId: "catD", centroCustoId: "cc1" })).status).toBeLessThan(300);
+    expect(await classificacao(p.id)).toEqual(["catD", "cc1"]);
+    expect((await receber(p.id, p.itens[0].id, { itens: [{ pedidoItemId: p.itens[0].id, quantidade: 3, valorUnitario: 10 }] })).status).toBeLessThan(300);
+    expect((await vivas()).map((c: any) => [c.categoriaId, c.centroCustoId])).toEqual([["catD", "cc1"], ["catD", "cc1"]]);
+
+    await prisma.categoriaFinanceira.upsert({ where: { id: "catF" }, update: {}, create: { id: "catF", empresaId: "e1", nome: "Ferramentas", tipo: "DESPESA" } });
+    const q = await nova({ movimento: "PEDIDO", codigoReferencia: "REF-78", itens: [{ produtoId: "p1", descricao: "Filtro", quantidade: 9, unidade: "un", valorEstimado: 10 }], parcelas: [{ vencimento: VENC[0], valor: 110 }], prazoNecessario: somarDias(HOJE, 5), dataRecebimento: null, horaRecebimento: null });
+    expect((await receber(q.id, q.itens[0].id, { categoriaId: "catF" })).status).toBeLessThan(300);
+    expect(await classificacao(q.id)).toEqual(["catD", "cc1"]);
+  });
+
   it("veio a mais: entra o que chegou, o pedido sobe junto e o histórico diz; se a tela não mostrou a sobra, recusa", async () => {
     const p = await nova({ movimento: "PEDIDO", prazoNecessario: somarDias(HOJE, 5), dataRecebimento: null, horaRecebimento: null });
     const receber = (quantidade: number, extra: object = {}) => chamar("pedidos-compra/[id]/recebimentos", "POST",

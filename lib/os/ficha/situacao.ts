@@ -5,6 +5,7 @@
  * faixas que repetiam o status (docs/os-redesenho/proposta.md, seção 3.1). Exemplos:
  *   "Aberta há 2 h, sem visita marcada · prazo sex, 11/12"
  *   "Agendada para qua, 09/12 às 08:30 · Rafael Souza"
+ *   "Agendada para qua, 09/12 às 08:30 · Rafael Souza · não iniciada há 40 min" (a hora marcada passou)
  *   "Em execução há 1h12 · Rafael Souza"
  *   "Falta concluir · término em qua, 09/12 às 15:30" (o que já foi feito e tem item obrigatório sem resposta)
  *   "Concluída em qua, 09/12 · cliente confirmou · falta faturar"
@@ -22,6 +23,7 @@ import { chaveDiaCivil, textoPrazo, type situacaoPrazo } from "@/lib/os/prazos";
 import { textoDecorrido } from "@/lib/os/andamento-ao-vivo";
 import type { SituacaoPagamento } from "@/lib/os/central";
 import { temRessalva } from "@/lib/os/aceite";
+import { textoNaoIniciada } from "@/lib/viagens/duracao";
 
 type Data = Date | string;
 
@@ -34,7 +36,7 @@ export interface EntradaSituacao {
   criadaEm: Data;
   prazo: ReturnType<typeof situacaoPrazo> & { dia: Data | null };
   /** A próxima visita marcada (a mais cedo ainda não concluída) */
-  proximaVisita?: { quando: Data | null; quem: string | null } | null;
+  proximaVisita?: { quando: Data | null; quem: string | null; /** Marcada só para o dia: a hora guardada não é de verdade */ semHorario?: boolean; /** Ninguém começou nem saiu para ela */ parada?: boolean } | null;
   /** Técnico a caminho hoje ("A caminho" sem "Cheguei") */
   aCaminho?: { desde: Data; quem: string | null } | null;
   /** Atividade correndo sem pausa (A19) */
@@ -65,7 +67,7 @@ export interface Situacao {
   principal: string;
   /** Os complementos, separados por " · " */
   detalhes: string[];
-  /** "atrasada 2 dias" (em vermelho na tela); null sem atraso */
+  /** "atrasada 2 dias" ou "não iniciada há 40 min" (em vermelho na tela); null sem atraso */
   atraso: string | null;
 }
 
@@ -98,7 +100,7 @@ const ha = (d: Data, agora: Data | null) => (agora == null ? "" : ` ${textoDecor
 export function fraseDaSituacao(e: EntradaSituacao, agora: Data | null = new Date()): Situacao {
   const detalhes: string[] = [];
   const atrasada = e.prazo.situacao === "ATRASADO";
-  const atraso = atrasada ? textoPrazo(e.prazo, true).toLowerCase() : null;
+  let atraso = atrasada ? textoPrazo(e.prazo, true).toLowerCase() : null;
   const prazoAVer = !atrasada && e.prazo.dia && (e.prazo.situacao === "NO_PRAZO" || e.prazo.situacao === "VENCE_HOJE")
     ? (e.prazo.situacao === "VENCE_HOJE" ? "prazo hoje" : `prazo ${diaCivilCurto(e.prazo.dia)}`) : null;
 
@@ -126,8 +128,10 @@ export function fraseDaSituacao(e: EntradaSituacao, agora: Data | null = new Dat
         principal = `${e.aCaminho.quem ?? "Técnico"} a caminho`;
         detalhes.push(`saiu às ${horaCurta(e.aCaminho.desde)}`);
       } else {
-        principal = v?.quando ? `Agendada para ${diaCurto(v.quando)} às ${horaCurta(v.quando)}` : "Agendada";
+        principal = v?.quando ? `Agendada para ${diaCurto(v.quando)}${v.semHorario ? "" : ` às ${horaCurta(v.quando)}`}` : "Agendada";
         if (v?.quem) detalhes.push(v.quem);
+        // A hora marcada passou e ninguém começou: a mesma frase do Início (o relógio só existe no navegador)
+        if (!atraso && agora && v?.quando && v.parada && !v.semHorario) atraso = textoNaoIniciada(v.quando, agora)?.toLowerCase() ?? null;
       }
       if (prazoAVer) detalhes.push(prazoAVer);
       break;
@@ -184,9 +188,10 @@ export function fraseDaSituacao(e: EntradaSituacao, agora: Data | null = new Dat
     // o ajuste à mão vale mais que o ao vivo: sem o ponto que pulsa
     if (tom === "vivo") tom = "atencao";
     detalhes.length = 0;
+    if (!atrasada) atraso = null;
     detalhes.push(`ajustado à mão${e.manual.por ? ` por ${e.manual.por}` : ""}`);
   }
-  if (atrasada) tom = "atrasado";
+  if (atraso) tom = "atrasado";
   return { tom, principal, detalhes, atraso };
 }
 
@@ -208,7 +213,7 @@ export function trilhaMinima(estagio: EstagioOs): { etapa: (typeof ESTAGIOS_LINH
 /* ───────── A entrada a partir da OS que a página já carrega ───────── */
 
 interface AtividadeOs {
-  status: string; dataAgendada?: Data | null; concluidaEm?: Data | null; iniciadaEm?: Data | null;
+  status: string; dataAgendada?: Data | null; semHorario?: boolean; concluidaEm?: Data | null; iniciadaEm?: Data | null;
   tecnico?: { nome: string } | null; equipe?: { nome: string } | null;
   avisosCliente?: { evento: string; registradoEm: Data }[];
   pausas?: { motivo?: string | null; inicio: Data; fim?: Data | null }[];
@@ -263,7 +268,7 @@ export function entradaDaSituacao(os: OsParaSituacao, ctx: {
     manual: ctx.manual && ctx.estagio !== "CANCELADA" ? { rotulo: ctx.rotuloManual, por: ajuste?.usuario?.nome ?? null } : null,
     criadaEm: os.criadoEm,
     prazo: { ...ctx.prazo, dia: ctx.diaPrazo },
-    proximaVisita: proxima ? { quando: proxima.dataAgendada ?? null, quem: quemDa(proxima) } : null,
+    proximaVisita: proxima ? { quando: proxima.dataAgendada ?? null, quem: quemDa(proxima), semHorario: !!proxima.semHorario, parada: proxima.status === "AGENDADA" && !proxima.iniciadaEm && !proxima.concluidaEm } : null,
     aCaminho,
     aoVivo: os.aoVivoDesde ? { desde: os.aoVivoDesde, quem: correndo ? quemDa(correndo) : null } : null,
     terminouEm: terminos.length ? new Date(Math.max(...terminos)) : null,

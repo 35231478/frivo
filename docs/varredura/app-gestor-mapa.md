@@ -534,3 +534,19 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 | Técnico que fez e não tinha OS | App, Nova OS | Serviço já feito, com a OS em nome de quem está no aparelho | pronto |
 
 Prints: `docs/prints/os-ja-feita/`.
+
+## O dia inteiro do dono pelo celular (05/01)
+
+Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-celular.md`.
+
+| Problema | Tela | O que mudou | Resultado |
+|---|---|---|---|
+| Visita parada sem aviso | Início › Equipe hoje, topo da OS | "Não iniciada há 35 min", em vermelho | corrigido |
+| Lápis abria a OS, e não a edição | Atividades | abre direto em Editar atividade, com 44 px | corrigido |
+| Número da OS quebrado no hífen | Início, topo da OS em 360 | uma linha só | corrigido |
+| Chamado urgente igual aos outros | Sino, Início, Solicitações | no topo, com "1 urgente" e a descrição à vista | corrigido, em PR próprio |
+| Desconto a aprovar fora do sino | Sino, Pendências | abre o orçamento direto | corrigido, em PR próprio |
+| Aba Pendências cortada em 360 | Sino | as três abas cabem | corrigido, em PR próprio |
+| Fotos longe da conferência | OS › Conferir | Ver as fotos, em tela cheia | corrigido, em PR próprio |
+| Foto do cupom sem destino quando não é lida | Nova despesa, Nova receita | fica no Anexo, e o aviso diz isso | corrigido, em PR próprio |
+| Pesquisa do cliente, cobrar, baixa, faturar | Topo, Financeiro, OS | nada | ok |

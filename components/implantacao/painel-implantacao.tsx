@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, ChevronRight, Download, Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
@@ -62,6 +63,16 @@ type Acao =
   | { tipo: "secao"; secao: string; rotulo: string }
   | { tipo: "novo"; href: string; rotulo: string }
   | { tipo: "lista"; href: string };
+
+/** A nota da etapa numa linha: a primeira frase à vista e o resto na ⓘ */
+function NotaDaEtapa({ nota, etapa }: { nota: string; etapa: string }) {
+  const [linha, ...resto] = nota.split(/(?<=\.)\s+(?=\p{Lu})/u);
+  return (
+    <p className="text-xs text-ink-muted" data-etapa-nota>
+      {linha}{resto.length > 0 && <Dica texto={resto.join(" ")} rotulo={etapa} className="ml-1 align-middle" />}
+    </p>
+  );
+}
 
 /**
  * Implantação: o passo a passo, uma linha por etapa — a situação contada no servidor e UMA ação principal (importar a
@@ -212,7 +223,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                     );
                   })}
                 </ul>
-                {e.nota && <p className="text-xs text-ink-muted" data-etapa-nota>{e.nota}</p>}
+                {e.nota && <NotaDaEtapa nota={e.nota} etapa={e.titulo} />}
                 {(outrosBotoes.length > 0 || (lancamentos && acao?.tipo !== "lancamentos") || (complemento && acao?.tipo !== complemento) || (e.href && acao?.tipo !== "lista")) && (
                   <div className="flex flex-wrap items-center gap-2">
                     {outrosBotoes.map((x) => <ImportarPlanilha key={x} entidade={x} rotulo={rotuloImportar(x)} atualizarAoFechar />)}

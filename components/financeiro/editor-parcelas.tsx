@@ -89,7 +89,7 @@ export function TabelaParcelas({ plano, total, onMudar, descricao, comForma = fa
             <th scope="col" className="text-left font-semibold px-1.5 sm:px-3 py-1.5">Vencimento</th>
             {descricao != null && <th scope="col" className="hidden md:table-cell text-left font-semibold px-3 py-1.5">Descrição</th>}
             {comForma && <th scope="col" className="hidden sm:table-cell text-left font-semibold px-3 py-1.5 w-[13rem]">Forma</th>}
-            {comPercentual && <th scope="col" className="hidden sm:table-cell text-right font-semibold px-3 py-1.5 w-[5.5rem]">Percentual</th>}
+            {comPercentual && <th scope="col" className="hidden sm:table-cell text-right font-semibold px-3 py-1.5 w-[7rem]">Percentual</th>}
             {/* Valor estreito no celular: a data (dd/mm/aaaa) precisa caber inteira */}
             <th scope="col" className="text-right font-semibold px-1.5 sm:px-3 py-1.5 w-[6rem] sm:w-[9rem]">Valor (R$)</th>
           </tr>

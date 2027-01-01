@@ -33,6 +33,9 @@ import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { abrirValido } from "@/lib/ia/proposta";
 import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 import { canalDoServidor } from "@/lib/acesso/identidade-servidor";
+import { regraDaConversa } from "@/lib/whatsapp/comando/na-conversa-server";
+import { confirmandoPorLink } from "@/lib/whatsapp/comando/origem-server";
+import { MSG as MSG_WHATSAPP } from "@/lib/whatsapp/comando/regras";
 import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { aprenderComOCartao, type Escolhido } from "@/lib/ia/memoria-uso";
 
@@ -101,8 +104,9 @@ const ROTULO: Record<TipoAcao, string> = {
   fechar_os: "Fechamento da OS",
   avisar_atraso: "Avisar o cliente do atraso",
 };
-/** Por onde a pessoa confirmou: o cartão da tela ou a conversa do WhatsApp (lib/whatsapp/comando) */
-const notaHistorico = () => (canalDoServidor() === "whatsapp" ? "Pelo WhatsApp, com confirmação na conversa." : "Pelo chat do Frivo IA, com confirmação na tela.");
+/** Por onde a pessoa pediu e confirmou: o cartão da tela, a conversa do WhatsApp ou o link que ela mandou (lib/whatsapp/comando) */
+const notaHistorico = () => (canalDoServidor() === "whatsapp" ? "Pelo WhatsApp, com confirmação na conversa."
+  : confirmandoPorLink() ? "Pelo WhatsApp, com confirmação na tela." : "Pelo chat do Frivo IA, com confirmação na tela.");
 const observacao = () => { const n = notaHistorico(); return `Lançada ${n.charAt(0).toLowerCase()}${n.slice(1)}`; };
 
 const pedido = (base: string, caminho: string, metodo: string, dados: unknown) =>
@@ -291,6 +295,11 @@ export async function POST(req: NextRequest) {
   const { niveis } = await autonomiaDaEmpresa(ctx.empresaId);
   if (niveis[AUTONOMIA_DA_ACAO[c.tipo]] < 2) return NextResponse.json({ erro: MSG_NIVEL_SEM_PREPARO }, { status: 403 });
 
+  // Da conversa do WhatsApp só grava o que não mexe com dinheiro nem chega ao cliente, e sem campo editado
+  if (canalDoServidor() === "whatsapp" && (corpo.data.edicao || corpo.data.orcar || corpo.data.comprovante || !(await regraDaConversa(c))(corpo.data.fechamento?.passos))) {
+    return NextResponse.json({ erro: MSG_WHATSAPP.soNoFrivo }, { status: 403 });
+  }
+
   // Grava uma vez só: a reserva com a referência do selo; entre duas ao mesmo tempo, vale a primeira
   const ref = `ref:${c.ref}`;
   const volta = c.volta as Volta | undefined;
@@ -323,7 +332,7 @@ export async function POST(req: NextRequest) {
       // A resposta que se perdeu no caminho: o cartão mostra a OS que a primeira confirmação abriu
       const aberta = osDoFechamento ?? (c.tipo === "criar_os" && !volta ? reserva.primeira.ferramentas.find((f) => f.startsWith("registro:"))?.slice("registro:".length) : undefined);
       const passos = osDoFechamento ? passosJaFeitos(reserva.primeira.ferramentas) : "";
-      return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : `Esta proposta já foi confirmada.${passos}`, ...(aberta && { href: `/ordens/${aberta}` }) }, { status: 409 });
+      return NextResponse.json({ erro: volta ? "Esta ação já foi desfeita." : `Esta proposta já foi confirmada.${passos}`, jaConfirmada: true, ...(aberta && { href: `/ordens/${aberta}` }) }, { status: 409 });
     }
     reservaId = reserva.id;
   } catch (e) {
