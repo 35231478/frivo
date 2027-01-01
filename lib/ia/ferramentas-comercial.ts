@@ -273,7 +273,7 @@ async function orcamentosAguardando(i: { vendedor?: string }, ctx: ContextoIA) {
   // O mesmo recorte do cartão "Em aberto" da tela Orçamentos; o vencido fica à parte
   const de = (card: string) => comEscopo({ empresaId: ctx.empresaId, ...(v && { vendedorId: v.id }), ...(condCardPeriodoOrcamentos(card, agora) as object) }, escopoOrcamentos(ctx));
   const [soma, linhas, vencidos] = await Promise.all([
-    somaDasNegociacoes(de("EM_ABERTO")),
+    somaDasNegociacoes(ctx.empresaId, de("EM_ABERTO")),
     prisma.orcamento.findMany({
       where: de("EM_ABERTO"), orderBy: [{ enviadoEm: "asc" }, { criadoEm: "asc" }], take: 15,
       select: { id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, visualizadoEm: true, enviadoEm: true, totalGeral: true, valorMensal: true, clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },

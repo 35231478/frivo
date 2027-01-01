@@ -137,7 +137,7 @@ describe.skipIf(!URL_PG)("entrada no orçamento (banco)", () => {
     const { somaDasNegociacoes } = await import("@/lib/orcamentos/valor-da-negociacao-server"), { valorDaNegociacao } = await import("@/lib/orcamentos/valor-da-negociacao"), { planoQueOClienteLe } = await import("@/lib/orcamentos/venda");
     const { PUT } = await import("@/app/api/orcamentos/[id]/route");
     const a = await criar({ parcelasPlano: plano() }), b = await criar({ parcelasPlano: plano() });
-    const soma = async () => (await somaDasNegociacoes({ empresaId: "e1", id: { in: [a, b] } })).valor;
+    const soma = async () => (await somaDasNegociacoes("e1", { id: { in: [a, b] } })).valor;
     expect(await soma()).toBe(2000.02);
     // O formulário da proposta manda o plano vazio (a cobrança é a do contrato)
     const r = await PUT(req("/x", "PUT", corpo({ tipo: "PROPOSTA_CONTRATO", parcelasPlano: null, valorMensal: 650, frequenciaContrato: "MENSAL", duracaoMeses: 12 })), ctx(b));

@@ -43,9 +43,9 @@ describe.skipIf(!URL_PG)("proposta recorrente: um valor só (PostgreSQL real)", 
 
   it("a soma da lista e o Enviados do Início", async () => {
     const { somaDasNegociacoes } = await import("@/lib/orcamentos/valor-da-negociacao-server");
-    expect(await somaDasNegociacoes({ empresaId: "e1", status: "ENVIADO" })).toEqual({ quantidade: 4, valor: ENVIADOS });
-    expect(await somaDasNegociacoes({ empresaId: "e1" })).toEqual({ quantidade: 6, valor: ENVIADOS + 750 });
-    expect(await somaDasNegociacoes({ empresaId: "outra" })).toEqual({ quantidade: 0, valor: 0 });
+    expect(await somaDasNegociacoes("e1", { status: "ENVIADO" })).toEqual({ quantidade: 4, valor: ENVIADOS });
+    expect(await somaDasNegociacoes("e1", {})).toEqual({ quantidade: 6, valor: ENVIADOS + 750 });
+    expect(await somaDasNegociacoes("outra", {})).toEqual({ quantidade: 0, valor: 0 });
   });
   it("Minhas vendas e a Situação dos orçamentos", async () => {
     const { minhasVendas } = await import("@/lib/orcamentos/minhas-vendas-server");

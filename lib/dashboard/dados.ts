@@ -178,7 +178,7 @@ export async function dadosComercial(empresaId: string, ver: { contratos: boolea
     ver.contratos ? prisma.contrato.count({ where: { empresaId, ...condContratoVencendo(dias, agora) } }) : null,
     ver.contratos ? prisma.contrato.count({ where: { empresaId, ...condContratoVencido(agora) } }) : null,
     ver.orcamentos ? prisma.orcamento.count({ where: comEscopo({ empresaId, status: { in: ["RASCUNHO", "ENVIADO"] } } as EscopoOrc, ec) }) : null,
-    ver.orcamentos ? somaDasNegociacoes(comEscopo({ empresaId, status: "ENVIADO" } as EscopoOrc, ec)) : null,
+    ver.orcamentos ? somaDasNegociacoes(empresaId, comEscopo({ status: "ENVIADO" } as EscopoOrc, ec)) : null,
   ]);
   return {
     contratosAtivos: ativos,

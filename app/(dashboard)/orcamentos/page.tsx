@@ -106,7 +106,7 @@ export default async function OrcamentosPage({
   const noPeriodo = condPeriodoOrcamentos(periodo);
   // A proposta de contrato soma pelo valor da cobrança (lib/orcamentos/valor-da-negociacao)
   const soma = async (c: string) => {
-    const r = await somaDasNegociacoes({ empresaId, AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] });
+    const r = await somaDasNegociacoes(empresaId, { AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] });
     return { v: r.valor, q: r.quantidade };
   };
 
@@ -144,7 +144,7 @@ export default async function OrcamentosPage({
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
     usaPedidoP,
-    usaPedidoP.then((u) => (u ? resumoOrcamentosAguardando(where) : null)),
+    usaPedidoP.then((u) => (u ? resumoOrcamentosAguardando(empresaId, where) : null)),
     verVistorias ? contarVistoriasSemOrcamento(empresaId, filtroOrdens(session.user)) : Promise.resolve(null),
     // Chip "Criado por": quem já criou orçamento na empresa (ativo ou não)
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),

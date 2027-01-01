@@ -139,7 +139,7 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
   const feito = await prisma.$transaction(async (tx) => {
     // A visita reaberta: as horas já feitas continuam no custo (lib/projetos/horas-nao-concluidas-server)
     const a = await tx.atividadeOs.findUnique({
-      where: { id: ctx.atividade.id },
+      where: { id: ctx.atividade.id, empresaId: ctx.empresaId },
       select: { iniciadaEm: true, ...SELECT_QUEM_CONTA, pausas: { where: { clientId: { startsWith: PREFIXO_REABERTURA } }, select: { inicio: true } } },
     });
     const desde = a?.iniciadaEm && a.iniciadaEm < p.inicio && a.pausas.some((x) => x.inicio >= a.iniciadaEm!) ? a.iniciadaEm : null;

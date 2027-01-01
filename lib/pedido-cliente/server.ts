@@ -100,9 +100,9 @@ export async function resumoOsAguardando(where: Prisma.OrdemServicoWhereInput) {
 }
 
 /** Contagem e total (R$) dos orçamentos aguardando dentro de um filtro de lista */
-export async function resumoOrcamentosAguardando(where: Prisma.OrcamentoWhereInput) {
+export async function resumoOrcamentosAguardando(empresaId: string, where: Prisma.OrcamentoWhereInput) {
   const w = { AND: [where, whereOrcamentoAguardando()] };
-  const r = await somaDasNegociacoes(w);
+  const r = await somaDasNegociacoes(empresaId, w);
   return { quantidade: r.quantidade, total: r.valor };
 }
 

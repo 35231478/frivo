@@ -488,6 +488,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - a tela da compra não pede conversão quando a unidade é a mesma com outro nome: pç e un, metro e m. A conversão já cadastrada, como 1 pç = 10 un, continua valendo. "lt" é lata, e não litro;
   - o "Urgente" que o cliente marca no portal vira prioridade Alta: contava como urgente no Início (#2620) e não chamava o plantão (#2652). Agora chama. A Alta escolhida pelo escritório segue sem chamar;
   - o cartão que tira a visita de uma equipe inativa (#2636 e #2650) não oferece mais um Desfazer que seria recusado;
+  - a empresa entrou no filtro de duas consultas novas, como pede a trava do projeto: soma dos orçamentos (#2645) e horas da Não concluída (#2651);
   - a trava do mês fechado ganhou o boleto sem nota (#2646) na lista dos que não mudam a foto do mês, com o motivo.
 - **Cruzamentos com teste:**
   - comprada em rolo e usada no app em metro: o histórico do equipamento e a garantia dizem a peça uma vez, e o estorno a tira dos dois (#2604, #2606, #2617, #2630 e #2631);
