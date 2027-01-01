@@ -20,6 +20,7 @@ const TIPOS = [
   "transferir", "importar_extrato", "conciliar", "lancar_extrato", "desfazer_conciliacao", "gerar_boleto", "enviar_boleto", "emitir_nota", "renegociar",
   "trocar_conta_pagar", "trocar_conta_receber", "excluir_pagar", "excluir_receber", "anexar_pagar", "anexar_receber", "enviar_contador",
   "fechar_os",
+  "avisar_atraso",
 ] as const;
 export type TipoAcaoTela = (typeof TIPOS)[number];
 
