@@ -10,7 +10,12 @@ export interface MudancaDeCampo { campo: string; antes: string; depois: string }
 
 /** Uma linha de item como o histórico a conta: "2 × R$ 980,00" */
 export interface ItemDoRetrato { grupo: "Produto" | "Serviço" | "Despesa"; descricao: string; valor: string; observacao?: string | null; materiais?: string | null; /** "Térreo · Recepção" */ pavimento?: string | null }
-export interface RetratoDoOrcamento { campos: [rotulo: string, valor: string | null | undefined][]; itens: ItemDoRetrato[] }
+export interface RetratoDoOrcamento {
+  campos: [rotulo: string, valor: string | null | undefined][];
+  itens: ItemDoRetrato[];
+  /** O nome na tela do campo que muda de nome (o valor da cobrança leva a frequência): a chave do campo e o nome dele */
+  nomes?: Record<string, string>;
+}
 
 const MAX_LINHAS = 60;
 const MAX_VALOR = 160;
@@ -107,7 +112,7 @@ export function mudancasDoOrcamento(antes: RetratoDoOrcamento, depois: RetratoDo
   const era = new Map(antes.campos.map(([rotulo, v]) => [rotulo, v]));
   const agora = new Map(depois.campos.map(([rotulo, v]) => [rotulo, v]));
   const rotulos = [...new Set([...agora.keys(), ...era.keys()])];
-  return [...rotulos.flatMap((r) => mudanca(r, era.get(r), agora.get(r))), ...mudancasDosItens(antes.itens, depois.itens)];
+  return [...rotulos.flatMap((r) => mudanca(depois.nomes?.[r] ?? antes.nomes?.[r] ?? r, era.get(r), agora.get(r))), ...mudancasDosItens(antes.itens, depois.itens)];
 }
 
 /** O detalhe gravado; null = nada mudou */

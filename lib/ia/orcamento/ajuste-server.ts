@@ -33,7 +33,7 @@ import { itensDoOrcamentoParaTrava, precosAnterioresDoOrcamento, precosDaTabelaD
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
 import { ErroRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
-import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { registrarEvento, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 import { reavaliarDesconto, retratoDoDesconto } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { ErroIA } from "@/lib/ia/assistente";
@@ -351,6 +351,7 @@ async function gravarRetrato(o: OrcamentoLido, r: RetratoOrcamento, quem: QuemAj
       await registrarEvento({ empresaId, orcamentoId: o.id, tipo: "PRECO_TABELA", usuarioId: quem.id, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
     }
     await registrarEvento({ empresaId, orcamentoId: o.id, tipo: extra.evento.tipo, usuarioId: quem.id, detalhe: extra.evento.detalhe }, tx);
+    await registrarMudancaDeTotal({ empresaId, orcamentoId: o.id, usuarioId: quem.id, antes: o, depois: { ...o, totalGeral: valores.totais.totalGeral } }, tx);
     await registrarCampos(tx, { empresaId, orcamentoId: o.id, usuarioId: quem.id, antes: retrato });
     // Limite de desconto: vale também para o ajuste aplicado, o desfeito e a versão restaurada
     const desconto = await reavaliarDesconto(tx, { empresaId, orcamentoId: o.id, quem, antes: dinheiroAntes });

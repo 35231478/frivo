@@ -1,5 +1,5 @@
 import { semCobranca, semOs } from "@/lib/orcamentos/aba-vazia";
-import { valeOValorMensal, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { rotuloDaNegociacao, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
@@ -283,7 +283,7 @@ export default async function OrcamentoDetalhePage({
             <Campo rotulo="Número"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
             <Campo rotulo="Situação">{travaDesconto && situacaoDesconto && etapa === "RASCUNHO" ? <SeloDesconto situacao={situacaoDesconto} /> : <PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} venda={!!orcamento.dataVenda} />}</Campo>
-            <Campo rotulo={valeOValorMensal(orcamento) ? "Valor mensal" : "Total"}><strong className="tabular-nums" data-total-detalhe>{formatarMoeda(valorDaNegociacao(orcamento))}</strong></Campo>
+            <Campo rotulo={rotuloDaNegociacao(orcamento)}><strong className="tabular-nums" data-total-detalhe>{formatarMoeda(valorDaNegociacao(orcamento))}</strong></Campo>
             {/* A venda não vence: sem validade, o campo não aparece */}
             {(orcamento.validadeEm || !orcamento.dataVenda) && <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>}
             <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo, !!orcamento.dataVenda)}</span></Campo>
@@ -495,7 +495,7 @@ export default async function OrcamentoDetalhePage({
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: veFinanceiro || podeFaturar ? Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) : undefined }]}
         topo={{
           id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
-          contatos: quemAprova, agendarOs, desconto: situacaoDesconto && { situacao: situacaoDesconto, naoDecide }, total: formatarMoeda(Number(orcamento.totalGeral)),
+          contatos: quemAprova, agendarOs, desconto: situacaoDesconto && { situacao: situacaoDesconto, naoDecide }, total: formatarMoeda(valorDaNegociacao(orcamento)),
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}
         compartilhar={

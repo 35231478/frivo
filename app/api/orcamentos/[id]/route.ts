@@ -333,10 +333,10 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       detalhe: `${LABELS_STATUS_ORCAMENTO[existente.status] ?? existente.status} → ${LABELS_STATUS_ORCAMENTO.RASCUNHO}`,
     }, tx);
     await registrarPreco(tx);
-    await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId: session.user!.id, antes: existente.totalGeral, depois: o.totalGeral }, tx);
+    const mudouValor = await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId: session.user!.id, antes: existente, depois: o }, tx);
     const comCampos = await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id, antes });
     // Nenhum campo do histórico mudou: fica só quem editou e quando, para o aviso de edição ao mesmo tempo
-    if (!comCampos && Number(existente.totalGeral) === Number(o.totalGeral)) await registrarEdicao({ empresaId, orcamentoId: id, usuarioId: session.user!.id }, tx);
+    if (!comCampos && !mudouValor) await registrarEdicao({ empresaId, orcamentoId: id, usuarioId: session.user!.id }, tx);
     // Mudou itens ou desconto: acima do limite de quem salva, volta a aguardar aprovação
     const desconto = await reavaliarDesconto(tx, { empresaId, orcamentoId: id, quem, antes: dinheiroAntes });
     return desconto.atualizadoEm ? tx.orcamento.findUniqueOrThrow({ where: { id } }) : o;
