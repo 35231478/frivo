@@ -1,5 +1,5 @@
 /**
- * O que uma EMPRESA NOVA ganha ao nascer: os 8 perfis de acesso padrão e os 6 tipos de OS de
+ * O que uma EMPRESA NOVA ganha ao nascer: os 9 perfis de acesso padrão e os 6 tipos de OS de
  * climatização. Regra pura (sem banco): a gravação está em lib/empresa/criar-empresa.ts.
  *
  * Perfis (decisão de produto, leva "Pronto pra janeiro 2"): a partir dos presets do código
@@ -12,6 +12,8 @@
  *  - Administrativo = preset ADMINISTRATIVO (ficha da OS, parte 5b: quem confere e fatura a OS concluída; mais Conversas).
  *  - Atendimento e Almoxarife = perfis PERSONALIZADO com os presets abaixo (decisão do Edione, 24/12). Quem já existe
  *    adiciona em Perfis de acesso › Adicionar perfil pronto; nenhum perfil gravado muda.
+ *  - Parceiro = perfil PERSONALIZADO com o preset abaixo (coordenação, 01/01/2027). Não é do tipo TECNICO de propósito: o
+ *    "Acesso ao app" sem perfil na ficha usa o primeiro perfil daquele tipo, e ninguém ganha o Parceiro sem escolha.
  * O Auxiliar deixou de nascer com a empresa (continua existindo como tipo e preset).
  *
  * Tipos de OS: só PMOC e Manutenção Preventiva exigem equipamento para concluir; os demais concluem
@@ -60,6 +62,19 @@ export const PRESET_ALMOXARIFE: Permissoes = montarPermissoes({
   compras: ["visualizar", "gerenciar", "lancarNotas"],
 });
 
+/**
+ * Parceiro (prestador PJ no app do colaborador): executa e conclui a OS da agenda dele, com a ficha do aparelho e o QR.
+ * Nasce com "Ver só os próprios" em OS: nada de outra OS, nem do histórico. Sem abrir OS, sem lista de clientes, preço,
+ * custo, financeiro nem veículos da empresa.
+ */
+export const PRESET_PARCEIRO: Permissoes = montarPermissoes({
+  dashboard: ["visualizar"],
+  ordens: ["visualizar", "editar", "concluir", "verSoProprios"],
+  equipamentos: ["visualizar", "criar", "editar"],
+  calendario: ["visualizar"],
+  qrcodes: ["visualizar"],
+});
+
 /** Ficha da OS, parte 5b: a descrição do perfil pronto (a mesma do SQL que o cria nas empresas que já existem) */
 export const DESCRICAO_ADMINISTRATIVO = "Confere e fatura as OS concluídas, contas a receber (sem agenda)";
 
@@ -94,6 +109,7 @@ export function perfisPadrao(): PerfilPadrao[] {
     { nome: "Administrativo", tipo: "ADMINISTRATIVO", descricao: DESCRICAO_ADMINISTRATIVO, cor: CORES_PERFIL.ADMINISTRATIVO, permissoes: comConversas(PRESETS.ADMINISTRATIVO) },
     { nome: "Atendimento", tipo: "PERSONALIZADO", descricao: "Clientes, OS, agenda, conversas e mapa (sem financeiro e sem ver custo)", cor: corDado.azul, permissoes: copia(PRESET_ATENDIMENTO) },
     { nome: "Almoxarife", tipo: "PERSONALIZADO", descricao: "Produtos, estoque, compras e notas de compra (sem o resto do financeiro)", cor: corDado.marinho, permissoes: copia(PRESET_ALMOXARIFE) },
+    { nome: "Parceiro", tipo: "PERSONALIZADO", descricao: "App do colaborador: só a OS da agenda dele (sem abrir OS e sem ver preço)", cor: corDado.indigo, permissoes: copia(PRESET_PARCEIRO) },
   ];
 }
 
