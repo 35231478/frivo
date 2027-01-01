@@ -159,6 +159,20 @@ describe.skipIf(!URL_PG)("o valor do orçamento no PDF, no link, no e-mail e no 
     expect(h.find((m: any) => m.campo === "Condição de pagamento")?.depois).toContain("R$ 600,00");
   });
 
+  it("versão restaurada: o histórico diz o total que o link voltou a mostrar", async () => {
+    const id = await criar(corpo({ servicos: [servico(1, 1000)] }));
+    const { tokenPublico } = await banco.prisma.orcamento.findUniqueOrThrow({ where: { id } });
+    expect((await chamarRota("orcamentos/[id]/versoes", "POST", { nome: "Primeira" }, { id })).status).toBe(200);
+    const versao = await banco.prisma.orcamentoVersao.findFirstOrThrow({ where: { orcamentoId: id } });
+    await editar(id, corpo({ servicos: [servico(1, 1200.5)] }));
+    const r = await chamarRota("orcamentos/[id]/versoes/[versaoId]", "POST", {}, { id, versaoId: versao.id });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect((await link(tokenPublico)).valor).toBe("R$ 1.000,00");
+    expect((await historico(id)).filter((m: any) => m.campo === "Total")).toEqual([
+      { campo: "Total", antes: "R$ 1.000,00", depois: "R$ 1.200,50" }, { campo: "Total", antes: "R$ 1.200,50", depois: "R$ 1.000,00" },
+    ]);
+  });
+
   it("proposta: mudar só os itens não inventa um valor novo; mudar a frequência troca o nome, não o valor", async () => {
     const id = await criar(proposta(650, "MENSAL"));
     await editar(id, proposta(650, "MENSAL", { servicos: [servico(6, 135)] }));
