@@ -202,14 +202,30 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
               <ChevronLeft className="w-4 h-4" aria-hidden /> Equipamentos
             </Link>
           )}
-          <div className="flex items-start gap-3">
+          <div className="flex flex-wrap items-start xl:items-center gap-3">
             <TipoIcone tipo={e.tipo} tamanho="md" className="shrink-0" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight leading-tight break-words">{titulo}</h1>
-              <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <StatusSelo ativo={e.ativo} />
                 {aba !== "dados" && <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} />}
               </div>
+            </div>
+            {/* Ações: no computador, na linha do nome; no celular, embaixo */}
+            <div className="order-last basis-full xl:order-none xl:basis-auto flex items-center gap-2 flex-wrap" data-acoes-equipamento>
+              {podeAbrirOs && e.ativo && (
+                <Link href={novaOsHref} className="inline-flex items-center gap-1.5 text-sm font-semibold bg-primary-500 hover:bg-primary-600 text-white rounded-lg px-3.5 py-2 shadow-sm">
+                  <ClipboardPlus className="w-4 h-4" /> Abrir OS
+                </Link>
+              )}
+              {mostraQr && <QrBotao equipamentoId={e.id} qr={qrDaFicha} abertoInicial={qrAberto} {...podeQr} />}
+              {podeEditar && (
+                <Link href={`/equipamentos/${e.id}/editar`} className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
+                  <Pencil className="w-4 h-4" /> Editar
+                </Link>
+              )}
+              {e.ativo && <TrocarEquipamento equipamento={e} />}
+              {!e.ativo && <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={false} variante="botao" />}
             </div>
             {/* O que tira o equipamento do uso fica no menu, ao lado do fechar: a linha dos botões cabe em 390 */}
             {podeTirar && (
@@ -240,22 +256,6 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
               {e.localizacao && (<><ChevronRight className="w-3 h-3 text-ink-subtle" aria-hidden /><span className="text-ink">{e.localizacao}</span></>)}
             </nav>
           )}
-          {/* Ações */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {podeAbrirOs && e.ativo && (
-              <Link href={novaOsHref} className="inline-flex items-center gap-1.5 text-sm font-semibold bg-primary-500 hover:bg-primary-600 text-white rounded-lg px-3.5 py-2 shadow-sm">
-                <ClipboardPlus className="w-4 h-4" /> Abrir OS
-              </Link>
-            )}
-            {mostraQr && <QrBotao equipamentoId={e.id} qr={qrDaFicha} abertoInicial={qrAberto} {...podeQr} />}
-            {podeEditar && (
-              <Link href={`/equipamentos/${e.id}/editar`} className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
-                <Pencil className="w-4 h-4" /> Editar
-              </Link>
-            )}
-            {e.ativo && <TrocarEquipamento equipamento={e} />}
-            {!e.ativo && <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={false} variante="botao" />}
-          </div>
         </div>
 
         {/* ── VISÃO RÁPIDA ── */}
@@ -312,16 +312,17 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
 
       {/* ── Ficha técnica ── */}
       {aba === "dados" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {/* Como no Field: imagem, cliente, local, setor, ambiente, série, tipo, modelo, QR code, TAG e capacidade,
               sempre à vista (vazio mostra "-") */}
-          <section className="md:col-span-2 bg-white rounded-card border border-surface-border p-4" data-geral-field>
+          <section className="col-span-full bg-white rounded-card border border-surface-border p-4" data-geral-field>
             <div className="flex items-center justify-between gap-2 mb-3">
               <h3 className="text-sm font-semibold text-ink flex items-center gap-2"><FileText className="w-4 h-4 text-primary-500" /> Dados do equipamento</h3>
-              <Link href={qsLocal(e.setor ? "setor" : "unidade")} className="text-xs text-primary-600 hover:text-primary-700">Ver equipamentos deste local</Link>
+              <Link href={qsLocal(e.setor ? "setor" : "unidade")} className="text-xs text-primary-600 hover:text-primary-700 whitespace-nowrap"><span className="max-sm:hidden">Ver equipamentos deste local</span><span className="sm:hidden">Equipamentos do local</span></Link>
             </div>
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className={cn("w-full sm:w-36 sm:h-36 shrink-0 rounded-lg border border-surface-border bg-surface-alt overflow-hidden relative", fotos.length > 0 ? "h-36" : "h-14")} data-campo-equipamento="imagem">
+            {/* No celular, a foto ocupa um quadro da grade, ao lado do cliente e do local; sem foto, uma faixa baixa */}
+            <div className="max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3 sm:flex gap-4">
+              <div className={cn("sm:w-36 sm:h-36 shrink-0 rounded-lg border border-surface-border bg-surface-alt overflow-hidden relative", fotos.length > 0 ? "max-sm:row-span-2 max-sm:min-h-24" : "max-sm:col-span-2 h-14")} data-campo-equipamento="imagem">
                 {fotos.length > 0 ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={fotos[Math.min(fotoAtual, fotos.length - 1)]} alt={`Imagem de ${titulo}`} className="absolute inset-0 w-full h-full object-cover" />
@@ -337,7 +338,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                   </div>
                 )}
               </div>
-              <dl className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3 flex-1 min-w-0">
+              <dl className="max-sm:contents grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-3 flex-1 min-w-0">
                 {([
                   ["cliente", "Cliente", clienteNome && <Link href={qsLocal("cliente")} className="hover:text-primary-600" title="Ver equipamentos deste cliente">{clienteNome}</Link>, false],
                   ["local", "Local", e.unidade?.nome && <Link href={qsLocal("unidade")} className="hover:text-primary-600" title="Ver equipamentos deste local">{e.unidade.nome}</Link>, false],
@@ -465,12 +466,14 @@ function Indicador({ icone: Icone, rotulo, valor, detalhe, tom, href, onClick }:
       <p className="text-[11px] font-medium text-ink-muted sm:uppercase sm:tracking-wide flex items-center gap-1.5 leading-tight">
         <Icone className="hidden sm:block w-3.5 h-3.5 shrink-0" aria-hidden /> {rotulo}
       </p>
-      <p className={cn("text-[15px] sm:text-lg font-bold text-ink mt-1 tabular-nums leading-tight", tom)}>{valor}</p>
-      {/* No celular a coluna é estreita e não há dica do mouse: o texto aparece inteiro */}
-      <p className="text-[11px] text-ink-muted mt-0.5 sm:line-clamp-2 [overflow-wrap:anywhere]">{detalhe}</p>
+      <div className="mt-1 xl:flex xl:flex-wrap xl:items-baseline xl:gap-x-2">
+        <p className={cn("text-[15px] sm:text-lg font-bold text-ink tabular-nums leading-tight", tom)}>{valor}</p>
+        {/* No celular a coluna é estreita e não há dica do mouse: o texto aparece inteiro */}
+        <p className="text-[11px] text-ink-muted mt-0.5 sm:line-clamp-2 [overflow-wrap:anywhere]">{detalhe}</p>
+      </div>
     </>
   );
-  const classe = "flex flex-col items-start text-left p-2.5 sm:p-4 min-w-0";
+  const classe = "flex flex-col items-start text-left p-2.5 sm:px-4 sm:py-3 min-w-0";
   if (href) return <LinkSePode href={href} className={cn(classe, "hover:bg-surface-alt/60")} semAcesso={<div className={classe}>{conteudo}</div>}>{conteudo}</LinkSePode>;
   if (onClick) return <button type="button" onClick={onClick} className={cn(classe, "hover:bg-surface-alt/60")}>{conteudo}</button>;
   return <div className={classe}>{conteudo}</div>;
