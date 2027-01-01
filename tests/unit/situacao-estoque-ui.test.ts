@@ -83,6 +83,20 @@ describe("Situação de estoque", () => {
     expect(rota.refresh).toHaveBeenCalled();
   });
 
+  it("no celular: sem marcar, Editar na lista fica ao lado do aviso; com marcação, a contagem e o Comprar", async () => {
+    await abrir({ podeComprar: true, alertas: { negativo: 0, semEstoque: 0, abaixo: 2 }, itens: [p("a", "Gás", 10, { preco: 25 }), p("b", "Fita", 4)] });
+    const faixa = $("[data-barra-lista]")!;
+    expect(faixa.querySelector("[data-contador='abaixo']")).toBeTruthy();
+    expect(faixa.querySelector("[data-editar-na-lista]")).toBeTruthy();
+    expect($("[data-barra-selecao-celular]")).toBeNull();
+    // O preço fica na linha do local
+    expect($("[data-cartao='a'] [data-preco-cartao]")!.parentElement!.textContent).toBe("preço R$ 25,00 · Almoxarifado");
+    await clicar($("[data-cartao='a'] input[type=checkbox]"));
+    expect($("[data-barra-lista] [data-editar-na-lista]")).toBeNull();
+    expect($("[data-barra-selecao-celular] [data-barra-contagem]")!.textContent).toBe("1 registro selecionado");
+    expect(($("[data-barra-selecao-celular] [data-comprar-selecionados]") as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("com uma linha marcada, só ela vira campo; a recusa aparece na barra e o digitado fica", async () => {
     resposta = { status: 400, corpo: { erro: "Gás: o saldo mudou para 9 un. Confira a lista e edite de novo." } };
     await abrir();
