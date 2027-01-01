@@ -304,10 +304,18 @@ export function distancia(a: string, b: string, max = 2): number {
   return antes[b.length];
 }
 
+/** Duas letras vizinhas fora de ordem ("calra", "pelna"): um erro de digitação só */
+const trocouDuas = (a: string, b: string) => {
+  if (a.length !== b.length) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+};
+
 /** Quanto uma palavra da fala bate com uma do nome: 1 igual, 0,8 com um erro de digitação, 0,6 apelido/começo; 0 não bate */
 export function baterPalavra(fala: string, nome: string): number {
   if (fala === nome) return 1;
-  if (fala.length >= 4 && nome.length >= 4 && distancia(fala, nome, 1) <= 1) return 0.8;
+  if (fala.length >= 4 && nome.length >= 4 && (distancia(fala, nome, 1) <= 1 || trocouDuas(fala, nome))) return 0.8;
   if (fala.length >= 6 && nome.length >= 6 && distancia(fala, nome, 2) <= 2) return 0.7;
   if (fala.length >= 4 && nome.startsWith(fala)) return 0.6;
   return 0;
