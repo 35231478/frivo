@@ -278,6 +278,9 @@ export function FaixaSituacao({ os, central, onIr, gerarMedicao, pedidoAceite }:
 }) {
   const { status, situacao, conferencia, trilha, passoAtual, etapaAtual, tituloTrilha, acao, tambem, aguardando, comQuem } = useSituacaoDaOs(os, central);
   const vivo = situacao.tom === "vivo";
+  // O nome da etapa só quando a frase ao lado ainda não disse ("Concluída · … 4 de 6", e não "Concluída" duas vezes)
+  const rotuloEtapa = etapaAtual ? ROTULO_ETAPA_TRILHA[etapaAtual] : ROTULO_ESTAGIO[status.exibido];
+  const etapaNaFrase = [situacao.principal, ...situacao.detalhes].join(" ").toLowerCase().includes(rotuloEtapa.toLowerCase());
   return (
     <section data-faixa-situacao aria-label="Situação da OS"
       className="bg-white rounded-card border border-surface-border shadow-card px-4 py-3">
@@ -301,7 +304,7 @@ export function FaixaSituacao({ os, central, onIr, gerarMedicao, pedidoAceite }:
                     className={cn("block w-4 h-1 rounded-full", x.estado === "futuro" ? "bg-surface-border" : "bg-acento", x.estado === "atual" && "ring-2 ring-acento-claro")} />
                 ))}
               </span>
-              <span className="text-xs text-ink-muted hidden sm:inline">{status.exibido === "FATURADA" ? `${trilha.length} de ${trilha.length}` : `${passoAtual + 1} de ${trilha.length}`} · {etapaAtual ? ROTULO_ETAPA_TRILHA[etapaAtual] : ROTULO_ESTAGIO[status.exibido]}</span>
+              <span className="text-xs text-ink-muted hidden sm:inline">{status.exibido === "FATURADA" ? `${trilha.length} de ${trilha.length}` : `${passoAtual + 1} de ${trilha.length}`}{!etapaNaFrase && ` · ${rotuloEtapa}`}</span>
             </span>
           )}
         </div>

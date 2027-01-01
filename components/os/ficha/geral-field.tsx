@@ -101,8 +101,9 @@ export function DadosDoCliente({ os, onAtualizado, onEscolherLocal }: { os: any;
       <div className="flex items-stretch gap-2">
         <Campo className="flex-1">
           <AvatarCliente nome={nome} logoUrl={cli.logo ?? null} size={20} />
-          <span className="font-semibold truncate shrink-0 max-w-[60%]" data-cliente-os>{nome}</span>
-          {endCliente && <span className="text-ink-muted truncate">{endCliente}</span>}
+          <span className="font-semibold truncate sm:shrink-0 sm:max-w-[60%]" data-cliente-os>{nome}</span>
+          {/* No celular não cabe (sobrava "Rua…"): fica em Ver mais detalhes e no copiar */}
+          {endCliente && <span className="text-ink-muted truncate max-sm:hidden">{endCliente}</span>}
         </Campo>
         <BotaoCopiar texto={[nome, endCliente].filter(Boolean).join(" - ")} titulo="Copiar o cliente" dados={{ "data-copiar-cliente": "" }} />
         <LapisQuadrado><EditarNoContexto id={cli.id} rotulo="Editar o cadastro do cliente" edicao={CLIENTE.edicao()} /></LapisQuadrado>
@@ -146,8 +147,8 @@ export function DadosDoCliente({ os, onAtualizado, onEscolherLocal }: { os: any;
           <div className="flex items-stretch gap-2">
             <Campo className="flex-1">
               <MapPin className="w-4 h-4 text-acento shrink-0" aria-hidden />
-              <span className="font-semibold truncate shrink-0 max-w-[60%]" data-local-os>{un.nome}</span>
-              {endOs && <span className="text-ink-muted truncate">{endOs}</span>}
+              <span className="font-semibold truncate sm:shrink-0 sm:max-w-[60%]" data-local-os>{un.nome}</span>
+              {endOs && <span className="text-ink-muted truncate max-sm:hidden">{endOs}</span>}
             </Campo>
             <BotaoCopiar texto={[un.nome, endOs].filter(Boolean).join(" - ")} titulo="Copiar a localização" dados={{ "data-copiar-local": "" }} />
             <LapisQuadrado>
@@ -158,7 +159,7 @@ export function DadosDoCliente({ os, onAtualizado, onEscolherLocal }: { os: any;
           <div className="mt-3 rounded-lg border border-surface-border px-4 py-3 flex items-center gap-3" data-endereco-os>
             <div className="min-w-0 flex-1">
               <p className="text-sm text-ink-muted">Endereço da ordem de serviço</p>
-              <p className="text-sm font-semibold text-ink truncate" title={endOs ?? undefined}>{endOs ?? [un.cidade, un.estado].filter(Boolean).join(" - ") ?? "—"}</p>
+              <p className="text-sm font-semibold text-ink break-words sm:truncate" title={endOs ?? undefined} data-endereco-completo>{endOs ?? [un.cidade, un.estado].filter(Boolean).join(" - ") ?? "—"}</p>
               {responsavelDoLocal && (
                 <p className="mt-1 text-sm text-ink break-words" data-responsavel-local-os>
                   <span className="text-ink-muted">Contato responsável: </span>{responsavelDoLocal}
