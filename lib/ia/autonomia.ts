@@ -56,7 +56,7 @@ export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   renovar_contrato: { rotulo: "Renovar contrato", onde: "Chat e Sua semana: contratos vencendo", natureza: ["operacao", "dinheiro"], temRotina: false },
   criar_cobranca: { rotulo: "Lançar cobrança", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
   faturar_mes: { rotulo: "Gerar fatura", onde: "Chat: faturar a OS. Sua semana: faturamento do mês", natureza: ["dinheiro", "nota", "boleto"], temRotina: false },
-  lembrete_cobranca: { rotulo: "Lembrete de cobrança ao cliente", onde: "Sua semana: quem está devendo", natureza: ["mensagem"], temRotina: false },
+  lembrete_cobranca: { rotulo: "Lembrete de cobrança ao cliente", onde: "Chat e Sua semana: quem está devendo", natureza: ["mensagem"], temRotina: false },
   lancar_despesa: { rotulo: "Lançar despesa", onde: "Chat: conta a pagar e despesa da OS", natureza: ["dinheiro"], temRotina: false },
   dar_baixa: { rotulo: "Informar pagamento ou recebimento", onde: "Chat: baixa e estorno", natureza: ["dinheiro"], temRotina: false },
   mudar_vencimento: { rotulo: "Alterar vencimento", onde: "Chat: contas a pagar e a receber", natureza: ["dinheiro"], temRotina: false },

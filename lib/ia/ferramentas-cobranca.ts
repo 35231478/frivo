@@ -17,6 +17,7 @@ import { acharContas, carregarContas, citados, listaDeContas, rotuloConta, type 
 import {
   acharBanco, busca, BUSCA, DATA, dia, dividir, nomeDoBanco, objeto, PREPARA, registros, ROTULO_FORMA, semPermissao, separar, UM_LADO, valorZ,
 } from "@/lib/ia/ferramentas-contas";
+import { entradaLembrete, prepararLembrete } from "@/lib/ia/lembrete-server";
 import { bancoDeEmissao } from "@/lib/bancos";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
@@ -379,6 +380,22 @@ export const FERRAMENTAS_COBRANCA: Ferramenta[] = [
     exige: [["financeiro", "perdas"]],
     mostraValores: true,
     executar: async (i, ctx) => (await nivelBloqueia(ctx, "renegociar")) ?? prepararAcordo(i, ctx),
+  },
+  {
+    nome: "preparar_lembrete",
+    descricao: `Prepara a cobrança de quem está com conta vencida, por WhatsApp ou e-mail, de um cliente, de alguns ou de todos os atrasados. Conta nova a cobrar é preparar_cobranca. ${PREPARA}`,
+    entrada: entradaLembrete,
+    schema: objeto({
+      quem: { type: "array", items: { type: "string" }, description: "Clientes, como a pessoa disse" },
+      todos: { type: "boolean", description: "true: todos os atrasados" },
+      menos: { type: "array", items: { type: "string" }, description: "Quem a pessoa tirou" },
+      contas: BUSCA.contas,
+      canal: { type: "string", enum: ["whatsapp", "email"], description: "Só se a pessoa disse" },
+      atrasoMinimo: { type: "integer", description: "Só se a pessoa disse. 'Mais de 30 dias' = 30; 'pelo menos 30' = 29" },
+    }, []),
+    exige: [["financeiro", "contasReceber"]],
+    mostraValores: true,
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "lembrete_cobranca")) ?? prepararLembrete(i, ctx),
   },
   {
     nome: "preparar_mudanca_conta",
