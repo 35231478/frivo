@@ -41,12 +41,17 @@ describe("visão rápida da ficha do equipamento", () => {
     });
     const colunas = [...document.querySelector("[data-visao-rapida]")!.children] as HTMLElement[];
     expect(colunas).toHaveLength(3);
-    const detalhe = colunas[1].lastElementChild as HTMLElement;
+    const ultimo = (c: HTMLElement) => c.lastElementChild!.lastElementChild as HTMLElement; // o valor e o detalhe ficam juntos
+    const detalhe = ultimo(colunas[1]);
     expect(detalhe.textContent).toContain("Manutenção corretiva");
     for (const c of colunas) {
-      expect((c.lastElementChild as HTMLElement).className.split(/\s+/).filter((x) => /^(line-clamp|truncate)/.test(x))).toEqual([]);
+      expect(ultimo(c).className.split(/\s+/).filter((x) => /^(line-clamp|truncate)/.test(x))).toEqual([]);
       expect(c.className).toMatch(/\bflex-col\b/); // o botão centraliza o conteúdo na vertical; em coluna, não
     }
+    // As ações dividem a linha do nome no computador e descem no celular, todas no mesmo lugar
+    const acoes = document.querySelector("[data-acoes-equipamento]")!;
+    expect(acoes.parentElement!.contains(document.querySelector("h1"))).toBe(true);
+    expect([...acoes.querySelectorAll("a, button")].map((a) => a.textContent!.trim()).filter(Boolean)).toEqual(expect.arrayContaining(["Abrir OS", "Editar", "Trocar por outro"]));
   });
 
   it("quem não abre OS (o vendedor) vê a próxima manutenção sem link; quem abre continua com ele", async () => {
