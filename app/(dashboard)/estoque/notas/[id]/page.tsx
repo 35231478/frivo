@@ -32,6 +32,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { obraDosItensDaNota, obrasParaLigar } from "@/lib/projetos/materiais-server";
 import { ObraDaNota } from "@/components/projetos/obra-da-nota";
+import { NotaCanceladaADesfazer } from "@/components/compras/nota-cancelada-a-desfazer";
+import { aDesfazerDaNota } from "@/lib/compras/nota-cancelada-server";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 
 export const metadata: Metadata = { title: "Nota de compra" };
@@ -78,6 +80,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   const ligaObra = verObras && (gerencia || compras);
   // Os pedidos ligados item a item (o cartão Pedido de compra da nota lançada)
   const vinculos = lancada ? await vinculosDaNota(u.empresaId, nota.id) : [];
+  const aDesfazer = lancada && cancelada ? await aDesfazerDaNota(u.empresaId, nota.id) : null;
   const devolucao = lancada ? (await devolucoesDasNotas(u.empresaId, [nota])).get(nota.id) : undefined;
 
   return (
@@ -101,10 +104,12 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
         </p>
       )}
 
-      {(cancelada || contaVinculada) && (
+      {aDesfazer ? (
+        <NotaCanceladaADesfazer aDesfazer={aDesfazer} veContasPagar={veContasPagar} podeDevolver={!!devolucao && gerencia && financeiro} />
+      ) : (cancelada || contaVinculada) && (
         <div className="flex items-start gap-2 rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" role="status" data-aviso-nota={cancelada ? "cancelada" : "vinculada"}>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
-          {cancelada ? <span>{lancada ? "O emitente cancelou esta NF depois do lançamento. Confira o estoque e as contas a pagar." : "O emitente cancelou esta NF. Ela não pode ser lançada: descarte a nota."}</span>
+          {cancelada ? <span>O emitente cancelou esta NF. Ela não pode ser lançada: descarte a nota.</span>
             : <span>Esta NF já está ligada à conta {veContasPagar ? <Link href={`/financeiro/contas-pagar/${contaVinculada!.id}`} className="font-semibold underline">{contaVinculada!.numero}</Link> : contaVinculada!.numero}.{!lancada && " Com Gerar financeiro ligado, a conta se repete."}</span>}
         </div>
       )}
