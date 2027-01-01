@@ -124,6 +124,19 @@ const itemMenu = (id: string) => $(`[data-menu-acoes] [data-item="${id}"]`);
 const desabilitado = (id: string) => itemMenu(id)?.hasAttribute("data-desabilitado") ?? false;
 const motivo = (id: string) => itemMenu(id)?.getAttribute("title") ?? null;
 
+describe("A mensagem da cobrança fala do vencimento pela data, não pelo status", () => {
+  const previa = async (conta: Record<string, unknown>) => { await menu(conta); await clicar(itemMenu("cobrar")); await clicar($("[data-canal=whatsapp]")); return txt($('[role="dialog"]')); };
+  it("vencida com o status ainda Previsto: venceu e está em aberto", async () => {
+    expect(await previa({ status: "PREVISTO" })).toContain("venceu em 20/11/2026 e está em aberto");
+  });
+  it("a vencer: vence em", async () => {
+    expect(await previa({ status: "PREVISTO", dataVencimento: "2099-11-20T00:00:00.000Z" })).toContain("vence em 20/11/2099");
+  });
+  it("boleto que caiu em dia sem banco segue no prazo: vence em", async () => {
+    expect(await previa({ status: "PREVISTO", semJuros: "sem juros até hoje" })).toContain("vence em 20/11/2026");
+  });
+});
+
 describe("Enviar cobrança por e-mail (prova 22/12)", () => {
   it("sem o e-mail da empresa: a prévia e só o Abrir e-mail", async () => {
     await menu();
