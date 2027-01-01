@@ -107,6 +107,30 @@ describe.skipIf(!URL_PG)("O Início: os números urgentes e as listas (PostgreSQ
     await prisma.atividadeAviso.delete({ where: { id: "indo" } });
   });
 
+  it("quem está em outra visita, ou a caminho dela, mostra também a seguinte que já devia ter começado", async () => {
+    const seguintes = async () => Object.fromEntries((await servidor.dadosEquipe("e1", AGORA)).linhas.filter((l) => l.chave.startsWith("t")).map((l) => [l.chave, l.seguinteAtrasada]));
+    expect(await seguintes()).toEqual({ t1: null, t2: null, t3: null });
+    const nova = (id: string, tecnicoId: string, min: number, extra: object = {}) => ({ id, empresaId: "e1", ordemServicoId: "os3", titulo: "Visita", status: "AGENDADA", dataAgendada: antes(min), tecnicoId, ...extra }) as any;
+    await prisma.atividadeOs.createMany({ data: [
+      nova("s-hora", "t1", 50, { semHorario: true }), nova("s-adiante", "t1", -30),
+      // t3: a próxima ainda não passou da hora; nada a dizer
+      nova("s-t3", "t3", -90),
+    ] });
+    expect(await seguintes()).toEqual({ t1: null, t2: null, t3: null });
+    await prisma.atividadeOs.createMany({ data: [nova("s-20", "t1", 20), nova("s-35", "t1", 35)] });
+    // t1 em execução: a mais antiga das atrasadas
+    expect((await seguintes()).t1).toEqual({ osId: "os3", numero: "os3", cliente: "Cliente Fictício", atraso: "Não iniciada há 35 min" });
+    // t2: a visita atual já diz o próprio atraso; a segunda não entra
+    await prisma.atividadeOs.create({ data: nova("s-t2", "t2", 10) });
+    expect((await seguintes()).t2).toBeNull();
+    // t2 a caminho da atual: a seguinte aparece
+    const indo = { empresaId: "e1", evento: "A_CAMINHO", dia: new Date("2026-12-16T00:00:00.000Z"), registradoEm: antes(5), usuarioId: "u1" };
+    await prisma.atividadeAviso.create({ data: { id: "indo2", atividadeId: "tarde1", ...indo } });
+    expect((await seguintes()).t2).toMatchObject({ numero: "os3", atraso: "Não iniciada há 10 min" });
+    await prisma.atividadeAviso.deleteMany({ where: { id: "indo2" } });
+    await prisma.atividadeOs.deleteMany({ where: { id: { startsWith: "s-" } } });
+  });
+
   it("com mais técnicos do que o bloco mostra, quem está sem sinal vem primeiro e não fica escondido no \"+ N\"", async () => {
     const ids = Array.from({ length: 9 }, (_, i) => `x${i}`);
     await prisma.tecnico.createMany({ data: ids.map((id, i) => ({ id, empresaId: "e1", nome: `Reforço ${i}`, cpf: `1111111110${i}`, telefone: "", email: `${id}@ficticio.test` })) });

@@ -427,6 +427,20 @@ describe("Equipe hoje", () => {
     expect($("[data-cartao-equipe] .whitespace-nowrap")?.textContent).toBe("OS-1242");
   });
 
+  it("em outra visita, a seguinte atrasada em uma segunda linha, que abre a OS dela", () => {
+    render(createElement(SecaoEquipe, { d: { total: 1, outros: 0, linhas: [linha({
+      atual: { osId: "os1", numero: "OS-1909", cliente: "Clínica", emAndamento: true, hora: "09:20" },
+      seguinteAtrasada: { osId: "os2", numero: "OS-1910", cliente: "Padaria", atraso: "Não iniciada há 35 min" },
+    })] } } as any));
+    const cartao = $("[data-cartao-equipe]");
+    expect([...cartao.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/ordens/os1", "/ordens/os2"]);
+    expect(txt($("[data-seguinte-atrasada]"))).toBe("OS-1910 Padaria Não iniciada há 35 min");
+    expect($("[data-seguinte-atrasada]").className).toContain("min-h-11");
+    const tabela = $("[data-linha-equipe]");
+    expect([...tabela.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/ordens/os1", "/ordens/os2"]);
+    expect(txt(tabela.querySelector("td:last-child"))).toBe("em execução desde 09:20 Não iniciada há 35 min");
+  });
+
   it("sem atividade hoje: uma linha só", () => {
     render(createElement(SecaoEquipe, { d: { total: 0, outros: 0, linhas: [] } } as any));
     expect(txt($('[data-bloco="equipe"]'))).toBe("Equipe hoje Nenhuma atividade hoje.");

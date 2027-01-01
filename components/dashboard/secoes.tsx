@@ -267,7 +267,13 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
               );
               return (
                 <li key={l.chave} data-cartao-equipe={l.chave}>
-                  {l.atual ? <Link href={`/ordens/${l.atual.osId}`} className="block px-5 py-3 active:bg-surface-alt">{conteudo}</Link> : <div className="px-5 py-3">{conteudo}</div>}
+                  {l.atual ? <Link href={`/ordens/${l.atual.osId}`} className={cn("block px-5 py-3 active:bg-surface-alt", l.seguinteAtrasada && "pb-1.5")}>{conteudo}</Link> : <div className="px-5 py-3">{conteudo}</div>}
+                  {l.seguinteAtrasada && (
+                    <Link href={`/ordens/${l.seguinteAtrasada.osId}`} className="block min-h-11 px-5 pt-1.5 pb-3 active:bg-surface-alt" data-seguinte-atrasada={l.seguinteAtrasada.numero}>
+                      <span className="block text-ink break-words"><span className="tabular-nums whitespace-nowrap text-ink-muted">{l.seguinteAtrasada.numero}</span> {l.seguinteAtrasada.cliente}</span>
+                      <span className="block text-xs font-medium text-atrasado tabular-nums">{l.seguinteAtrasada.atraso}</span>
+                    </Link>
+                  )}
                 </li>
               );
             })}
@@ -298,8 +304,9 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                         ? <Link href={`/ordens/${l.atual.osId}`} className="block truncate text-ink hover:underline" data-atual-os={l.atual.numero} title={`${l.atual.numero} ${l.atual.cliente}`}><span className="tabular-nums text-ink-muted mr-1.5">{l.atual.numero}</span>{l.atual.cliente}</Link>
                         : <span className="text-ink-muted">—</span>}
                       {l.atual && <span className="sm:hidden block text-xs text-ink-muted tabular-nums">{horario}</span>}
+                      {l.seguinteAtrasada && <Link href={`/ordens/${l.seguinteAtrasada.osId}`} className="mt-1 block truncate text-ink hover:underline" title={`${l.seguinteAtrasada.numero} ${l.seguinteAtrasada.cliente}`}><span className="tabular-nums text-ink-muted mr-1.5">{l.seguinteAtrasada.numero}</span>{l.seguinteAtrasada.cliente}</Link>}
                     </td>
-                    <td className="px-5 py-2.5 text-right whitespace-nowrap tabular-nums text-ink max-sm:hidden">{horario}{l.atraso && <span className="block text-xs font-medium text-atrasado" data-nao-iniciada>{l.atraso}</span>}</td>
+                    <td className="px-5 py-2.5 text-right whitespace-nowrap tabular-nums text-ink max-sm:hidden">{horario}{l.atraso && <span className="block text-xs font-medium text-atrasado" data-nao-iniciada>{l.atraso}</span>}{l.seguinteAtrasada && <span className="mt-1 block text-atrasado">{l.seguinteAtrasada.atraso}</span>}</td>
                   </tr>
                 );
               })}
