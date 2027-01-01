@@ -6,7 +6,7 @@ import { ConviteNotificacoes } from "@/components/push/convite-notificacoes";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import {
-  algumaTelaLiberada, aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, diaPrimeiro, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, soEstoque, soFinanceiro, trataSolicitacoes, type BlocoId,
+  algumaTelaLiberada, aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, diaPrimeiro, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, soEstoque, soFinanceiro, trataSolicitacoes, veFonte, type BlocoId,
 } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
 import { atividadesDoDia, lerDia } from "@/lib/operacao/atividades-do-dia-server";
@@ -75,7 +75,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const implantacaoP = novaP.then((nova) => (podeConfigurar && !nova ? carregarImplantacao(user.empresaId).catch(() => null) : null));
   const passosP = novaP.then((nova) => (nova ? carregarPrimeirosPassos(user).catch(() => null) : null));
   const { todos, visiveis } = aplicarPreferencia(blocosPermitidos("operacional", permissoes, user.role, desligados), pref);
-  const fontesVencimento = new Set(FONTES_VENCIMENTOS.filter((m) => podeVer(m) && temModulo(m)));
+  const fontesVencimento = new Set(FONTES_VENCIMENTOS.filter((m) => veFonte(m, podeVer) && temModulo(m)));
   const dia = lerDia(sp.dia) ?? hojeBR();
 
   // Só consulta o que vai aparecer; uma seção com erro não derruba a página
