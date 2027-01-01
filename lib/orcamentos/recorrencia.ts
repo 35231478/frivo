@@ -69,6 +69,18 @@ export function vencimentoDoContrato(p: { diaFaturamento: number | null; diaVenc
     : { diaVencimento: p.diaFaturamento, ...(p.diaFaturamento && { tipoVencimento: "DIAS_APOS_FATURAMENTO" as const, diasAposVencimento: 0 }) };
 }
 
+/**
+ * O vencimento da 1ª cobrança quando o dia da geração já passou no início do contrato: a data da primeira venda que a
+ * proposta mostra. Sem ela, o contrato que começa em 15/01 e gera no dia 1 vencia em 01/01, antes de começar. Com "vencer
+ * sempre no dia", ou com o dia da geração ainda por vir, vale a regra do vencimento (null).
+ */
+export function primeiroVencimentoDoContrato(p: { inicio: Date; diaFaturamento: number | null; diaVencimentoContrato: number | null }): Date | null {
+  if (p.diaVencimentoContrato || !p.diaFaturamento) return null;
+  const inicio = chaveDiaCivil(p.inicio);
+  const primeira = dataPrimeiraVenda(inicio, p.diaFaturamento);
+  return primeira && Number(primeira.slice(8)) > p.diaFaturamento ? new Date(`${primeira}T00:00:00.000Z`) : null;
+}
+
 /* ───────── Término personalizado (23/12, como o "Personalizar…" do Conta Azul: após N ocorrências) ───────── */
 
 /** O contrato vai até 120 meses */
