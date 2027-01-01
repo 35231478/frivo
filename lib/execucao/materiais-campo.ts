@@ -148,9 +148,9 @@ function apresentar(l: Pick<Linha, "id" | "clientId" | "produtoId" | "descricao"
   };
 }
 
-/** O item cobrado acompanha o uso (Leva I.2). `cobranca` só na criação do uso. */
-const acompanharCobranca = (tx: Prisma.TransactionClient, l: Linha, quantidade: number, removido: boolean, cobranca: CobrancaCampo | null = null) =>
-  sincronizarItemCampo(tx, { id: l.id, ordemServicoId: l.ordemServicoId, produtoId: l.produtoId, osMaterialId: l.osMaterialId, descricao: l.descricao, quantidade, removido }, cobranca);
+/** O item cobrado acompanha o uso (Leva I.2). `antes` = quanto o uso valia antes desta gravação (0 = nasceu agora). */
+const acompanharCobranca = (tx: Prisma.TransactionClient, l: Linha, antes: number, quantidade: number, removido: boolean, cobranca: CobrancaCampo | null = null) =>
+  sincronizarItemCampo(tx, { id: l.id, ordemServicoId: l.ordemServicoId, produtoId: l.produtoId, descricao: l.descricao, antes, quantidade, removido }, cobranca);
 
 async function executar<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T | Resultado<never>> {
   try {
@@ -184,8 +184,8 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
   const veiculoId = existe ? existe.veiculoId : await veiculoDoUso(ctx);
   // A17: "Do cliente" — o material era do cliente: não baixa estoque nem é cobrado à parte (ausente = fica como está)
   const doCliente = d.doCliente ?? existe?.doCliente ?? false;
-  // "Cobrado à parte": a regra da OS e o preço de venda, lidos antes (quando o uso nasce, ou deixa de ser do cliente)
-  const cobranca = doCliente || (existe && !existe.doCliente) ? null : await prepararCobrancaCampo(empresaId, osId, d.produtoId ?? existe?.produtoId ?? null);
+  // "Cobrado à parte": a regra da OS e o preço de venda, lidos antes (quem decide se o item nasce é a cobrança)
+  const cobranca = doCliente ? null : await prepararCobrancaCampo(empresaId, osId, d.produtoId ?? existe?.produtoId ?? null);
   // A17: sem controle de estoque do veículo, o uso não consome a separação da OS (o escritório informa o consumo)
   const controla = await controlaEstoqueDoVeiculo(empresaId);
   let mexeu = false;
@@ -204,7 +204,7 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
         data: { quantidade: qtd, doCliente, ...(d.equipamentoId !== undefined && { equipamentoId: d.equipamentoId ?? null }) },
         select: SELECT_LINHA,
       });
-      await acompanharCobranca(tx, nova, qtd, doCliente, cobranca);
+      await acompanharCobranca(tx, nova, qtdNoEstoque(existe.doCliente, Number(existe.quantidade)), qtd, doCliente, cobranca);
       return { material: apresentar(nova, usuarioId), avisos: acerto.avisos };
     }
     let produto: { id: string; nome: string; unidade: string; controlaEstoque: boolean } | null = null;
@@ -212,7 +212,7 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
       produto = await tx.produto.findFirst({ where: { id: d.produtoId, empresaId, ativo: true }, select: { id: true, nome: true, unidade: true, controlaEstoque: true } });
       if (!produto) throw new ErroMaterial(400, MSG_PRODUTO_INVALIDO);
     }
-    // Separação desta OS que o uso consome (mesmo produto, ainda separada ou consumida pelo próprio campo)
+    // Material desta OS que o uso consome (mesmo produto: separado, consumido pelo próprio campo ou ainda sem separação)
     let osMaterialId: string | null = null;
     if (produto?.controlaEstoque && controla && !doCliente) {
       const separacoes = await tx.osMaterial.findMany({
@@ -234,7 +234,7 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
     });
     const acerto = await acertarEstoque(tx, { ...criada, quantidade: criada.quantidade }, qtdNoEstoque(doCliente, qtd), usuarioId, osNumero);
     mexeu = acerto.mexeuNaSeparacao;
-    await acompanharCobranca(tx, criada, qtd, doCliente, cobranca);
+    await acompanharCobranca(tx, criada, 0, qtd, doCliente, cobranca);
     // A17: lançou material — o "Não usei material" da atividade deixa de valer
     await tx.atividadeOs.updateMany({ where: { id: atividadeId, empresaId, semMaterialEm: { not: null } }, data: { semMaterialEm: null, semMaterialPorId: null } });
     return { material: apresentar(criada, usuarioId), avisos: acerto.avisos };
@@ -267,7 +267,7 @@ async function retirar(lida: Linha, usuarioId: string, historico: string | null)
     const acerto = await acertarEstoque(tx, l, 0, usuarioId, osNumero);
     mexeu = acerto.mexeuNaSeparacao;
     await tx.atividadeMaterial.update({ where: { id: l.id }, data: { removidoEm: new Date(), removidoPorId: usuarioId } });
-    await acompanharCobranca(tx, l, 0, true);
+    await acompanharCobranca(tx, l, qtdNoEstoque(l.doCliente, Number(l.quantidade)), 0, true);
     if (historico) await tx.osHistorico.create({ data: { ordemServicoId: l.ordemServicoId, usuarioId, acao: "Material usado em campo estornado", detalhes: historico.slice(0, 1000) } });
     return { removido: true };
   });
@@ -404,6 +404,7 @@ export async function corrigirMaterialEscritorio(empresaId: string, osId: string
   if (trava) return erro(409, trava);
   const qtd = arred(quantidade);
   if (qtd === Number(lida.quantidade)) return ok({ avisos: [] });
+  const cobranca = lida.doCliente ? null : await prepararCobrancaCampo(empresaId, osId, lida.produtoId);
   let mexeu = false;
   const r = await executar(async (tx) => {
     const l = await travarLinha(tx, lida.id);
@@ -412,7 +413,7 @@ export async function corrigirMaterialEscritorio(empresaId: string, osId: string
     const acerto = await acertarEstoque(tx, l, qtdNoEstoque(l.doCliente, qtd), usuarioId, await numeroDaOs(tx, osId));
     mexeu = acerto.mexeuNaSeparacao;
     await tx.atividadeMaterial.update({ where: { id: l.id }, data: { quantidade: qtd, corrigidoEm: new Date(), corrigidoPorId: usuarioId } });
-    await acompanharCobranca(tx, l, qtd, l.doCliente);
+    await acompanharCobranca(tx, l, qtdNoEstoque(l.doCliente, Number(l.quantidade)), qtd, l.doCliente, cobranca);
     await tx.osHistorico.create({ data: {
       ordemServicoId: osId, usuarioId, acao: "Material usado em campo corrigido",
       detalhes: `${l.descricao}: ${textoQuantidade(Number(l.quantidade), l.unidade)} → ${textoQuantidade(qtd, l.unidade)}`.slice(0, 1000),
