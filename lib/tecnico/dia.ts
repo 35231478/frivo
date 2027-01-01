@@ -39,8 +39,9 @@ const SELECT_CARTAO = {
   },
   _count: { select: { equipamentos: true, servicosAdicionais: true } },
   equipamentos: { where: { feito: true }, select: { id: true } },
-  // D1: a pausa aberta ("Pausada — motivo" no cartão) e a espera da OS reaberta (a retomada dela é a base do aviso)
-  pausas: { where: { OR: [{ fim: null }, { motivo: MOTIVO_REABERTA }] }, orderBy: { inicio: "desc" }, select: { clientId: true, motivo: true, inicio: true, fim: true, impedimento: true, observacao: true } },
+  // D1: a pausa aberta ("Pausada — motivo" no cartão), a espera da OS reaberta (a retomada dela é a base do aviso) e as
+  // que já terminaram (o tempo de serviço, no Concluir)
+  pausas: { orderBy: { inicio: "desc" }, select: { clientId: true, motivo: true, inicio: true, fim: true, impedimento: true, observacao: true } },
 } satisfies Prisma.AtividadeOsSelect;
 
 type AtividadeCartao = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_CARTAO }>;
@@ -94,6 +95,10 @@ export interface CartaoAtividade {
   iniciadaEm: string | null;
   /** OS reaberta: quando foi retomada. O aviso de esquecida conta daqui; o início continua a base das horas */
   retomadaEm?: string;
+  /** OS reaberta: o que o escritório escreveu ao reabrir */
+  motivoReabertura?: string;
+  /** As pausas já terminadas: saem do tempo de serviço no Concluir. Ausente = nenhuma */
+  pausasFeitas?: { inicio: string; fim: string }[];
   /** Quem abriu a OS e como ela chegou (dado de escritório: fica em "Detalhes") */
   criadoPor: string | null;
   origem: string;
@@ -132,6 +137,9 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
   const { endereco: local, local: localOs } = localDoAtendimento(os);
   const aberta = a.pausas.find((p) => !p.fim);
   const retomada = retomadaDaReabertura(a.iniciadaEm, a.pausas);
+  // As pausas vêm da mais nova para a mais antiga. A visita que começou de novo depois da retomada não é mais a reaberta
+  const reabertura = a.pausas.find((p) => p.motivo === MOTIVO_REABERTA && (!p.fim || retomada))?.observacao?.trim();
+  const feitas = a.pausas.flatMap((p) => (p.fim ? [{ inicio: p.inicio.toISOString(), fim: p.fim.toISOString() }] : []));
   return {
     local: localOs,
     responsavelLocal: (u?.contatoResponsavel?.ativo && u.contatoResponsavel.nome.trim()) || null,
@@ -151,6 +159,8 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     equipamentosPrevistos: os.quantidadePrevista ?? null,
     pausa: aberta ? { clientId: aberta.clientId, motivo: aberta.motivo, inicio: aberta.inicio.toISOString(), impedimento: aberta.impedimento, ...(aberta.observacao?.trim() && { observacao: aberta.observacao }) } : null,
     ...(retomada && { retomadaEm: retomada.toISOString() }),
+    ...(reabertura && { motivoReabertura: reabertura }),
+    ...(feitas.length && { pausasFeitas: feitas }),
     obra: os.projetoVinculo ? {
       numero: os.projetoVinculo.projeto.numero, titulo: os.projetoVinculo.projeto.titulo, etapa: os.projetoVinculo.etapa?.nome ?? null,
       quantidadePrevista: os.projetoVinculo.etapa?.quantidadePrevista != null ? Number(os.projetoVinculo.etapa.quantidadePrevista) : null,

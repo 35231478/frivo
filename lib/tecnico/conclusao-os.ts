@@ -6,7 +6,8 @@
  *  - a PRÓXIMA PARADA do dia, depois de concluir.
  */
 import { faixaNaUnidade, foraDaFaixa } from "@/lib/checklist/faixas";
-import { horaBR } from "@/lib/fuso";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
+import { duracaoCurta as emDias, tempoPausadoMs, type Intervalo } from "@/lib/pausas/regras";
 import { ambienteEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/equipamento-descricao";
 import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
@@ -169,11 +170,20 @@ export function duracaoCurta(ms: number): string {
   return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
 }
 
-/** Início e término sem digitar: o início é o que o app já gravou; o término, a hora de concluir (ou a escolhida). */
-export function horariosDaConclusao(inicio: string | null, termino: Date | number): { inicio: string | null; termino: string; duracao: string | null } {
+/**
+ * Início e término sem digitar: o início é o que o app já gravou (com o dia, se não for o do término); o término, a hora
+ * de concluir (ou a escolhida). A duração é o tempo de serviço, sem as pausas: a OS reaberta ficava com os dias em que
+ * esperou ("14:05–14:00 · 23h55").
+ */
+export function horariosDaConclusao(inicio: string | null, termino: Date | number, feitas: readonly Intervalo[] = []): { inicio: string | null; termino: string; duracao: string | null; pausas?: string } {
   const fim = typeof termino === "number" ? termino : termino.getTime();
-  const ini = inicio ? new Date(inicio).getTime() : null;
-  return { inicio: ini !== null && Number.isFinite(ini) ? horaBR(ini) : null, termino: horaBR(fim), duracao: ini !== null && fim > ini ? duracaoCurta(fim - ini) : null };
+  const ini = inicio ? new Date(inicio).getTime() : NaN;
+  if (!Number.isFinite(ini)) return { inicio: null, termino: horaBR(fim), duracao: null };
+  const [, mes, dia] = chaveDiaBR(ini).split("-"), outroDia = chaveDiaBR(ini) !== chaveDiaBR(fim), pausado = tempoPausadoMs(new Date(ini), new Date(fim), feitas);
+  return {
+    inicio: outroDia ? `${dia}/${mes} ${horaBR(ini)}` : horaBR(ini), termino: horaBR(fim), duracao: fim > ini ? duracaoCurta(fim - ini - pausado) : null,
+    ...(pausado >= 60_000 && { pausas: pausado < 24 * 3_600_000 ? duracaoCurta(pausado) : emDias(pausado) }),
+  };
 }
 
 /**

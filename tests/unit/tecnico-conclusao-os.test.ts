@@ -64,6 +64,10 @@ describe("resumo em números e horários", () => {
     // 13:00Z = 10:00 em Brasília
     expect(horariosDaConclusao("2026-11-12T13:00:00.000Z", Date.parse("2026-11-12T15:28:00.000Z"))).toEqual({ inicio: "10:00", termino: "12:28", duracao: "2h28" });
     expect(horariosDaConclusao(null, Date.parse("2026-11-12T15:00:00.000Z"))).toEqual({ inicio: null, termino: "12:00", duracao: null });
+    // OS reaberta: começou em outro dia, e a espera até a retomada não é serviço
+    const espera = [{ inicio: "2026-11-11T16:00:00.000Z", fim: "2026-11-12T14:58:00.000Z" }];
+    expect(horariosDaConclusao("2026-11-11T14:45:00.000Z", Date.parse("2026-11-12T15:28:00.000Z"), espera)).toEqual({ inicio: "11/11 11:45", termino: "12:28", duracao: "1h45", pausas: "22h58" });
+    expect(horariosDaConclusao("2026-11-08T14:45:00.000Z", Date.parse("2026-11-12T15:28:00.000Z"), [{ ...espera[0], inicio: "2026-11-08T16:00:00.000Z" }]).pausas).toBe("3 dias");
     expect([duracaoCurta(45 * 60_000), duracaoCurta(120 * 60_000), duracaoCurta(-5)]).toEqual(["45 min", "2h", "0 min"]);
   });
 
