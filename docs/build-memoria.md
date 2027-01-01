@@ -256,6 +256,7 @@ escritório somam 13 MB fora dos pedaços comuns. Só com as telas a compilaçã
 | Só as telas do escritório | 6.565 MB | 6.710 MB | **6.710 MB** | 6.597 MB | 608 s |
 | Telas e rotas do escritório, 1ª rodada | 5.850 MB | 5.159 MB | **5.850 MB** | 5.625 MB | 495 s |
 | **Telas e rotas do escritório, versão final** | 5.807 MB | 5.140 MB | **5.807 MB** | 5.681 MB | 516 s |
+| **Versão final com o Pacote BK** (`3397ceab5`) | 5.862 MB | 5.217 MB | **5.862 MB** | 5.698 MB | 528 s |
 
 **Primeira chamada** num servidor recém-aberto, sem carregar as telas ao ligar (`preloadEntriesOnStart: false`, como na
 Vercel). Mediana de 6 a 7 rodadas, na versão final:
