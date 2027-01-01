@@ -31,8 +31,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BJ | 24, de #2517 a #2529 e de #2531 a #2541 | `claude/pacote-bj`, sobre a master | `395baa72e` | #2546, já na master |
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
 | BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | `9426f3563` | #2598, já na master |
-| BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | `5f8df706c` | #2637, CI em andamento |
-| BN | 14 até agora: #2625 a #2636, #2638 e #2646 | `claude/pacote-bn`, sobre o BM | a ponta do ramo | ainda sem PR: a lista não fechou |
+| BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | `5f8df706c` | #2637, já na master |
+| BN | 14 até agora: #2625 a #2636, #2638 e #2646 | `claude/pacote-bn`, sobre a master com o BM | a ponta do ramo | ainda sem PR: a lista não fechou |
 
 - **O que chegar agora:** a lista do BM está fechada. Ainda vêm para o BN: visita atrasada da equipe inativa, horas da Não concluída e Permissões.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -538,8 +538,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BM:** com a CI verde, merge.
-2. **BN:** juntar os PRs que faltam, repetir tipos e testes ligados e abrir o PR só com a lista fechada e o BM na master.
-3. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
-4. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
-5. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
+1. **BN:** juntar os PRs que faltam, repetir tipos e testes ligados e abrir o PR só com a lista fechada.
+2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
+3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
+4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
