@@ -5,10 +5,13 @@
  *  - o que entra no resumo (peça derivada não conta duas vezes; sem custo fica fora e é contado);
  *  - segurança: o custo some (a CHAVE some) do que vai a quem não tem a permissão; o salvar nunca confia no navegador.
  */
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ResumoCustoMargem } from "@/components/orcamento/estoque-margem";
 import {
   custoConfiavel, custosDoOrcamento, faltaNoEstoque, MARGEM_APERTADA, margemDoItem, resumoMargem,
-  semCustoNosMateriais, semCustoNosServicos, tomDaMargem,
+  margemSemCusto, semCustoNosMateriais, semCustoNosServicos, tomDaMargem,
 } from "@/lib/orcamentos/estoque-margem";
 
 describe("faltaNoEstoque", () => {
@@ -98,6 +101,20 @@ describe("tomDaMargem", () => {
 });
 
 describe("segurança: o custo não sai sem a permissão", () => {
+  it("margemSemCusto: a porcentagem some com item sem custo ou sem custo nenhum, e volta quando o custo chega", () => {
+    expect(margemSemCusto(resumoMargem(1000, [300, null]))).toBe(true);
+    expect(margemSemCusto(resumoMargem(200, []))).toBe(true);
+    expect(margemSemCusto(resumoMargem(1000, [300, 50]))).toBe(false);
+    expect(margemSemCusto(resumoMargem(0, []))).toBe(false);
+  });
+
+  it("o quadro mostra a porcentagem só com todos os custos", () => {
+    const quadro = (custos: (number | null)[]) => renderToStaticMarkup(createElement(ResumoCustoMargem, { resumo: resumoMargem(1000, custos) }));
+    expect(quadro([300, 50])).toContain("65,0%");
+    expect(quadro([300, null])).not.toContain("%");
+    expect(quadro([])).not.toContain("%");
+  });
+
   it("semCustoNosMateriais tira a CHAVE (não vira null) e mantém o resto", () => {
     const [m] = semCustoNosMateriais([{ id: "1", descricao: "Tubo", custoUnit: 12, valorVendaUnit: 20 }]);
     expect(m).toEqual({ id: "1", descricao: "Tubo", valorVendaUnit: 20 });

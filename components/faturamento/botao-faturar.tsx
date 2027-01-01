@@ -2,7 +2,7 @@
 
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, FileText, PieChart, Receipt } from "lucide-react";
@@ -29,6 +29,14 @@ const OPCOES_PARCELAS = OPCOES_PARCELAS_FATURAR;
 /** Onde a fatura (medição avulsa) abre: com a emissão da NFS-e já aberta */
 export const hrefEmitirFatura = (id: string) => `/financeiro/faturas/${id}?nfse=emitir`;
 
+/** O orçamento tem entrada: a cobrança sai com ela e as parcelas combinadas (o servidor lê o plano do orçamento) */
+const COMO_NO_ORCAMENTO = 0;
+/** As parcelas escolhidas no corpo do pedido. Com entrada no orçamento, "À vista" também precisa ser dita */
+const corpoDasParcelas = (parcelas: number, entrada: string | null) =>
+  (parcelas === COMO_NO_ORCAMENTO || (parcelas === 1 && !entrada) ? null : { parcelamento: { quantidade: parcelas } });
+const comoPaga = (parcelas: number, entrada: string | null) =>
+  (parcelas === COMO_NO_ORCAMENTO && entrada ? `, como no orçamento: ${entrada}.` : parcelas > 1 ? `, em ${parcelas} parcelas mensais (a 1ª no vencimento da fatura).` : ".");
+
 const CLASSE_SELECT = "bg-white border border-surface-border rounded-lg px-2.5 py-2 max-md:min-h-11 text-sm text-ink focus:outline-none focus:border-primary-500";
 
 /** Mensagem única dos toasts depois de faturar (cheio ou parcial; também o "Aprovar e faturar" do painel Conferir) */
@@ -48,7 +56,7 @@ export function avisarFaturado(d: { rotulo: string; jaExistia?: boolean; parcela
  * Parcialmente faturado / Faturado), quanto já foi e quanto resta, o histórico das faturas (cada uma com
  * valor, parte, status e nota) e as ações "Faturar" (o saldo) e "Faturar parcial" (modal por valor ou %).
  */
-export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, podeFaturar, podeVer, compacto, parcelasIniciais }: {
+export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, podeFaturar, podeVer, compacto, parcelasIniciais, entradaInicial }: {
   /** POST que fatura (ex.: /api/orcamentos/{id}/faturar) */
   url: string;
   /** "orçamento" | "OS": entra nos textos */
@@ -66,13 +74,20 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
   compacto?: boolean;
   /** Venda avulsa parcelada (22/12): a condição de pagamento do orçamento já vem escolhida (2 a 48); vazio = à vista */
   parcelasIniciais?: number | null;
+  /** "Entrada de R$ 300,00 + 3 parcelas": a entrada do orçamento, já escolhida */
+  entradaInicial?: string | null;
 }) {
   const router = useRouter();
   const { salvando: faturando, comecar, terminar, vaiSair } = useSalvarUmaVez();
   // À vista (1) ou em N parcelas mensais: o servidor divide o valor FINAL da conta (líquido − retenções)
-  const [parcelas, setParcelas] = useState(parcelasIniciais && parcelasIniciais > 1 ? parcelasIniciais : 1);
+  const [escolha, setParcelas] = useState(entradaInicial ? COMO_NO_ORCAMENTO : parcelasIniciais && parcelasIniciais > 1 ? parcelasIniciais : 1);
+  const [entradaLida, setEntrada] = useState(entradaInicial ?? null);
+  // Já faturado em parte: o plano inteiro não vale mais, o saldo sai à vista ou nas parcelas escolhidas
+  const entrada = faturamento && faturamento.faturado > 0 ? null : entradaLida;
+  const parcelas = escolha === COMO_NO_ORCAMENTO && !entrada ? 1 : escolha;
   const [modalParcial, setModalParcial] = useState(false);
-  useParcelasDaOrigem({ url, origem, parcelasIniciais, aplicar: setParcelas });
+  const aoTerEntrada = useCallback((texto: string) => { setEntrada(texto); setParcelas((atual) => (atual === 1 ? COMO_NO_ORCAMENTO : atual)); }, []);
+  useParcelasDaOrigem({ url, origem, parcelasIniciais, aplicar: setParcelas, aoTerEntrada });
 
   async function enviar(corpo: Record<string, unknown> | null, aoErro: (erro: string) => void = (e) => toast(e, "erro")) {
     if (!comecar()) return false;
@@ -102,14 +117,13 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
 
     async function faturarSaldo() {
       const quanto = f.faturado > 0 ? `${formatarMoeda(f.saldo)} (o saldo a faturar)` : formatarMoeda(f.saldo);
-      const comoPaga = parcelas > 1 ? `, em ${parcelas} parcelas mensais (a 1ª no vencimento da fatura).` : ".";
       const ok = await confirmar({
         titulo: `Faturar ${origem}`,
-        mensagem: `Gera a fatura de ${quanto}, já liberada para a nota fiscal. A conta a receber sai sem as retenções${comoPaga}`,
+        mensagem: `Gera a fatura de ${quanto}, já liberada para a nota fiscal. A conta a receber sai sem as retenções` + comoPaga(parcelas, entrada),
         confirmarTexto: "Faturar", cancelarTexto: "Voltar",
       });
       if (!ok) return;
-      await enviar(parcelas > 1 ? { parcelamento: { quantidade: parcelas } } : null);
+      await enviar(corpoDasParcelas(parcelas, entrada));
     }
 
     const botaoFaturar = podeAgir ? (
@@ -135,6 +149,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
           {podeAgir && (
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
               <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={cn(CLASSE_SELECT, "max-sm:w-full")} data-faturar-parcelas>
+                {entrada && <option value={COMO_NO_ORCAMENTO}>{entrada}</option>}
                 {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n === 1 ? "À vista" : `Em ${n}×`}</option>)}
               </select>
               <Button type="button" variant="outline" onClick={() => setModalParcial(true)} disabled={faturando} className="whitespace-nowrap max-sm:flex-auto max-sm:px-3 max-md:min-h-11" data-faturar-parcial>
@@ -148,7 +163,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
         <HistoricoFaturas f={f} podeVer={podeVer} />
 
         {modalParcial && (
-          <ModalFaturarParcial origem={origem} faturamento={f} enviando={faturando} parcelasIniciais={parcelas} onFechar={() => setModalParcial(false)}
+          <ModalFaturarParcial origem={origem} faturamento={f} enviando={faturando} parcelasIniciais={parcelas || 1} onFechar={() => setModalParcial(false)}
             onFaturar={(corpo, aoErro) => enviar(corpo, aoErro)} />
         )}
       </div>
@@ -185,11 +200,11 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
     const ok = await confirmar({
       titulo: `Faturar ${origem}`,
       mensagem: `Gera a fatura${quanto ? ` (${quanto})` : ""}, já liberada para a nota fiscal. A conta a receber sai pelo líquido`
-        + (parcelas > 1 ? `, em ${parcelas} parcelas mensais (a 1ª no vencimento da fatura).` : "."),
+        + comoPaga(parcelas, entrada),
       confirmarTexto: "Faturar", cancelarTexto: "Voltar",
     });
     if (!ok) return;
-    await enviar(parcelas > 1 ? { parcelamento: { quantidade: parcelas } } : null);
+    await enviar(corpoDasParcelas(parcelas, entrada));
   }
 
   const botao = (
@@ -207,6 +222,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
       </p>
       <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
         <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={CLASSE_SELECT} data-faturar-parcelas>
+          {entrada && <option value={COMO_NO_ORCAMENTO}>{entrada}</option>}
           {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n === 1 ? "À vista" : `Em ${n}×`}</option>)}
         </select>
         {botao}

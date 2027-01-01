@@ -11,7 +11,7 @@ import { aoAprovarOrcamento } from "@/lib/orcamentos/aprovado-server";
 import { getPortalSession } from "@/lib/auth-portal";
 import { contatoQueAprovou } from "@/lib/portal/orcamento-local-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
-import { corpoJaRespondido, fraseDoOrcamentoRespondido } from "@/lib/publico/ja-respondido";
+import { corpoJaRespondido, corpoVersaoNova, fraseDoOrcamentoRespondido, respondeVersaoAntiga } from "@/lib/publico/ja-respondido";
 import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 
 /** Já respondido (a resposta de antes pode ter se perdido na internet do cliente): 409, e a tela mostra o que vale */
@@ -42,6 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (diaCivilPassou(orcamento.validadeEm)) { // validade é dia civil: aprova até o fim do dia (Brasília)
     return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
   }
+  if (respondeVersaoAntiga(body, orcamento)) return NextResponse.json(corpoVersaoNova(), { status: 409 });
 
   const cpfLimpo = parsed.data.cpf.replace(/\D/g, "");
   const ip = ipDaRequisicao(req.headers);
@@ -56,7 +57,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const aparelhoDe = equipe?.user?.empresaId === orcamento.empresaId ? equipe.user.name ?? "um usuário da empresa" : null;
 
   const r = await prisma.orcamento.updateMany({
-    where: { id: orcamento.id, status: "ENVIADO", ...ONDE_DESCONTO_LIVRE },
+    // A data do envio fecha a versão lida: reaberto e enviado de novo entre a leitura e aqui, não aprova
+    where: { id: orcamento.id, status: "ENVIADO", enviadoEm: orcamento.enviadoEm, ...ONDE_DESCONTO_LIVRE },
     data: {
       status: "APROVADO",
       assinadoEm: new Date(),

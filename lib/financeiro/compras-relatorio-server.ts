@@ -4,6 +4,7 @@
  * (sem conta, a data da compra), menos o que já foi devolvido. Sem período na URL, o ano de hoje.
  */
 import { prisma } from "@/lib/prisma";
+import { aplicarMedidas, precoExato } from "@/lib/compras/item-medida-server";
 import { totalDaConta } from "@/lib/arredondar";
 import { valorDaDevolucao } from "@/lib/compras/recebimento";
 import { devolucoesDasNotas } from "@/lib/compras/devolucao-nota-server";
@@ -50,11 +51,12 @@ async function comprasSemNota(empresaId: string, periodo: Periodo, db: Db): Prom
         orderBy: { id: "asc" },
         select: {
           id: true, produtoId: true, quantidade: true, quantidadeDevolvida: true, valorUnitario: true,
-          pedidoItem: { select: { descricao: true, unidade: true, produto: { select: { id: true, nome: true, unidade: true } } } },
+          pedidoItem: { select: { id: true, quantidade: true, valorEstimado: true, descricao: true, unidade: true, produto: { select: { id: true, nome: true, unidade: true } } } },
         },
       },
     },
   });
+  await aplicarMedidas(db, recebimentos.flatMap((r) => r.itens.map((i) => i.pedidoItem)));
   const categoriaDe = (r: (typeof recebimentos)[number]) => r.contasPagar[0]?.categoriaId ?? r.pedido.categoriaId;
   const ids = [...new Set(recebimentos.map(categoriaDe).filter((x): x is string => !!x))];
   const nomes = new Map((ids.length ? await db.categoriaFinanceira.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true } }) : []).map((c) => [c.id, c.nome]));
@@ -63,7 +65,7 @@ async function comprasSemNota(empresaId: string, periodo: Periodo, db: Db): Prom
     const ficou = itens.filter((x) => x.fica > 0);
     if (!ficou.length) return [];
     const devolvido = valorDaDevolucao(
-      r.itens.map((i) => ({ id: i.id, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), devolvido: 0, devolver: Number(i.quantidadeDevolvida) })),
+      r.itens.map((i) => ({ id: i.id, quantidade: Number(i.quantidade), valorUnitario: precoExato(i.valorUnitario, i.pedidoItem), devolvido: 0, devolver: Number(i.quantidadeDevolvida) })),
       { frete: Number(r.frete), seguro: Number(r.seguro), impostos: Number(r.impostos), outrasDespesas: Number(r.outrasDespesas), desconto: Number(r.desconto) },
     );
     const categoriaId = categoriaDe(r), competencia = r.contasPagar[0]?.dataCompetencia ?? r.pedido.dataCompra;
@@ -76,7 +78,7 @@ async function comprasSemNota(empresaId: string, periodo: Periodo, db: Db): Prom
       itens: ficou.map(({ i, numeroItem, fica }) => ({
         numeroItem, produtoId: i.produtoId, produto: i.pedidoItem.produto?.id === i.produtoId ? i.pedidoItem.produto?.nome ?? null : null,
         unidadeProduto: i.pedidoItem.produto?.unidade ?? null, descricao: i.pedidoItem.descricao, unidade: i.pedidoItem.unidade,
-        quantidade: fica, fator: 1, valorTotal: totalDaConta(fica, Number(i.valorUnitario)),
+        quantidade: fica, fator: 1, valorTotal: totalDaConta(fica, precoExato(i.valorUnitario, i.pedidoItem)),
       })),
     }];
   });

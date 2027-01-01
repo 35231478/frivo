@@ -22,11 +22,12 @@ import { prisma } from "@/lib/prisma";
 import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { revisaoRtDaOs } from "@/lib/relatorio-os/revisao-rt-server";
 import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosComAparelho, usuariosDaEmpresa, usuariosDosTecnicos } from "@/lib/push/servidor";
+import { aDesfazerDaNota, quemLancouANota } from "@/lib/compras/nota-cancelada-server";
 import { pode } from "@/lib/permissoes";
 import {
-  aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
+  aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgNotaCancelada, msgImpedimento, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
   msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
-  type MensagemPush, type QuemRecebe, type SituacaoDespesa,
+  TIPOS_PUSH, type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { pctBR } from "@/lib/orcamentos/aprovacao-desconto";
@@ -782,4 +783,20 @@ export async function notificarEstoqueNegativo(empresaId: string, produtoId: str
   if (!p || Number(p.saldo) >= 0) return null;
   return enviarPush({ empresaId, tipo: "ESTOQUE_NEGATIVO", alcance: "escritorio", usuarios: await usuariosDaEmpresa(empresaId), chave: `estoque-negativo:${p.id}:${chaveDiaBR(agora)}`,
     mensagem: msgEstoqueNegativo({ produto: p.nome, saldo: Number(p.saldo), unidade: p.unidade, osNumero }) });
+}
+
+/**
+ * O emitente cancelou uma NF já lançada: avisa quem lançou, uma vez por nota, e nada é desfeito sozinho. Sem essa pessoa
+ * (saiu da empresa ou não vê mais as notas), avisa quem vê as notas. Sem nada a desfazer, não avisa.
+ */
+export async function notificarNotaCancelada(empresaId: string, notaId: string) {
+  const nota = await prisma.notaCompra.findFirst({ where: { id: notaId, empresaId, status: "LANCADA" }, select: { id: true, numero: true, fornecedor: { select: { nome: true } } } });
+  if (!nota) return null;
+  const resta = await aDesfazerDaNota(empresaId, notaId);
+  if (!resta.estoque.length && !resta.contas.length && !resta.compra) return null;
+  const lancou = await quemLancouANota(empresaId, notaId);
+  const q = lancou ? (await quemSao(empresaId, [lancou])).get(lancou) : undefined;
+  const recebe = !!q && !!TIPOS_PUSH.find((t) => t.id === "NOTA_CANCELADA")!.podeReceber(q);
+  return enviarPush({ empresaId, tipo: "NOTA_CANCELADA", alcance: "escritorio", usuarios: recebe ? [lancou!] : await usuariosDaEmpresa(empresaId), chave: `nota-cancelada:${notaId}`,
+    mensagem: msgNotaCancelada({ notaId, numero: nota.numero, fornecedor: nota.fornecedor.nome, produtos: resta.estoque.length, contas: resta.contas.length, compra: resta.compra?.numero }) });
 }

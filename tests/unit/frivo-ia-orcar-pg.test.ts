@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { type Permissoes } from "@/lib/permissoes";
-import { comOpcao, montarEdicaoOrcar, type EdicaoOrcar, type FormularioOrcar } from "@/lib/ia/orcar";
+import { comOpcao, montarEdicaoOrcar, planoDoCartao, type EdicaoOrcar, type FormularioOrcar } from "@/lib/ia/orcar";
 import { AGORA, PESSOAS, ctxDe, semear, type Persona } from "./helpers/prova-ia/semente";
 import { semearOrcar } from "./helpers/prova-ia/semente-orcar";
 import { modeloSimulado } from "./helpers/prova-ia/modelo-simulado";
@@ -97,6 +97,49 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     // O selo vale uma vez
     expect((await confirmar(p!.token, edicao)).status).not.toBe(200);
     expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(1);
+  });
+
+  it("30% de entrada e o resto em 3 vezes: o cartão lista, o orçamento grava e a cobrança nasce igual", async () => {
+    const r = await pedir(`${FRASE}, 30% de entrada e o resto em 3 vezes`, { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split de 12 mil", quantidade: 3, metros: 5 }] });
+    const f = r.p!.orcar!;
+    expect(f.entrada).toEqual({ tipo: "PERCENTUAL", valor: 30, vencimento: "2026-12-15", parcelas: 3, primeiro: "2027-01-14" });
+    expect(r.p!.linhas.map(limpa).slice(-2)).toEqual(["Total: R$ 2.430,00", "Pagamento: Entrada de R$ 729,00 (30%) + 3 parcelas"]);
+    const plano = planoDoCartao(f.entrada, 2430);
+    expect(plano.map((p) => p.valor)).toEqual([729, 567, 567, 567]);
+    // Entrada adulterada não passa, e nada é gravado
+    const e = montarEdicaoOrcar(f)!;
+    expect((await confirmar(r.p!.token, { ...e, entrada: { ...e.entrada!, valor: 100 } })).status).toBe(400);
+    expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(0);
+    const c = await confirmar(r.p!.token, e);
+    expect([c.status, c.linhas.includes("Pagamento: Entrada de R$ 729,00 (30%) + 3 parcelas")]).toEqual([200, true]);
+    const o = await novo();
+    expect([o.status, o.parcelas, o.parcelasPlano]).toEqual(["RASCUNHO", 4, plano]);
+    const { POST } = await import("@/app/api/orcamentos/[id]/aprovacao-equipe/route");
+    const a = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify({ nome: "João", canal: "TELEFONE" }), headers: { "content-type": "application/json" } }), { params: Promise.resolve({ id: o.id }) });
+    const medicaoId = (await a.json()).gerado.cobranca.id;
+    const contas = await prisma.contaReceber.findMany({ where: { empresaId: "e1", lancamento: { medicaoId } }, orderBy: { parcelaNumero: "asc" } });
+    expect(contas.map((x: any) => [x.dataVencimento.toISOString().slice(0, 10), Number(x.valor)])).toEqual(plano.map((p) => [p.vencimento, p.valor]));
+  });
+
+  it("entrada com a lista longa de parecidos: o item escolhido depois do 5º refaz a entrada, e o orçamento grava igual", async () => {
+    await prisma.servico.createMany({ data: Array.from({ length: 12 }, (_, k) => ({ id: `mais${k}`, empresaId: "e1", nome: `Instalação de split modelo M${k}`, valorPadrao: 1000 + k * 100 })) });
+    const r = await pedir("instalação de 2 splits na clínica do Dr. João, 30% de entrada e o resto em 3 vezes", { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split", quantidade: 2 }] });
+    const f = r.p!.orcar!, i = f.itens[0];
+    expect([i.catalogoId, i.opcoes.length > 10, f.entrada]).toEqual([null, true, expect.objectContaining({ tipo: "PERCENTUAL", valor: 30, parcelas: 3 })]);
+    const ultimo = i.opcoes.filter((o) => o.id.startsWith("mais")).at(-1)!; expect(i.opcoes.indexOf(ultimo)).toBeGreaterThan(5);
+    const e = montarEdicaoOrcar({ ...f, itens: [comOpcao(i, ultimo, true)] })!, c = await confirmar(r.p!.token, e), total = ultimo.preco! * 2;
+    expect([c.status, e.total]).toEqual([200, total]);
+    const o = await novo(), plano = o.parcelasPlano as { valor: number }[];
+    expect([o.servicos[0].servicoId, Number(o.totalGeral), plano.length, plano[0].valor]).toEqual([ultimo.id, total, 4, total * 0.3]);
+    expect(Math.round(plano.reduce((s, p) => s + p.valor, 0) * 100) / 100).toBe(total);
+  });
+
+  it("sem entrada na frase, o orçamento sai sem plano, como antes", async () => {
+    const { p } = await frase();
+    expect([p!.orcar!.entrada, "entrada" in montarEdicaoOrcar(p!.orcar!)!]).toEqual([null, false]);
+    expect((await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!)).status).toBe(200);
+    const o = await novo();
+    expect([o.parcelas, o.parcelasPlano]).toEqual([null, null]);
   });
 
   it("peça cobrada à parte acompanha a quantidade: o total do cartão é o que o orçamento grava", async () => {

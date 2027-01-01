@@ -12,6 +12,8 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { aplicarMedidas, mudarValorDaCompra } from "@/lib/compras/item-medida-server";
+import { comoComprou } from "@/lib/compras/item-medida";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
 import { registrarEventoPedido } from "@/lib/compras/pedido-server";
 import {
@@ -53,8 +55,9 @@ function paraTela(c: CotacaoDb, itens: { id: string; descricao: string; quantida
 }
 
 const itensDoPedido = async (pedidoId: string, db: Prisma.TransactionClient | typeof prisma = prisma) =>
-  (await db.pedidoCompraItem.findMany({ where: { pedidoId }, orderBy: { id: "asc" }, select: { id: true, descricao: true, quantidade: true, unidade: true } }))
-    .map((i) => ({ ...i, quantidade: Number(i.quantidade) }));
+  (await aplicarMedidas(db, await db.pedidoCompraItem.findMany({ where: { pedidoId }, orderBy: { id: "asc" }, select: { id: true, descricao: true, quantidade: true, unidade: true } })))
+    // O fornecedor cota por unidade da compra (o rolo)
+    .map((i) => ({ id: i.id, descricao: i.descricao, ...comoComprou({ quantidade: Number(i.quantidade), unidade: i.unidade, medida: i.medida }) }));
 
 /** As cotações do pedido para a tela (com a comparação) */
 export async function cotacoesDoPedido(empresaId: string, pedidoId: string) {
@@ -195,7 +198,7 @@ export async function escolherCotacao(empresaId: string, usuarioId: string, pedi
     await tx.cotacaoCompra.update({ where: { id: c.id }, data: { situacao: "ESCOLHIDA", escolhidaEm: agora, escolhidaPorId: usuarioId } });
     let semPreco = 0;
     for (const p of c.precos) {
-      if (p.disponivel && p.valorUnitario != null) await tx.pedidoCompraItem.update({ where: { id: p.pedidoItemId }, data: { valorEstimado: Number(p.valorUnitario) } });
+      if (p.disponivel && p.valorUnitario != null) await mudarValorDaCompra(tx, empresaId, p.pedidoItemId, Number(p.valorUnitario));
       else semPreco++;
     }
     // O frete cotado vai junto (o total comparado tinha ele). Sem frete nesta: sai o que veio da escolhida antes; o que a

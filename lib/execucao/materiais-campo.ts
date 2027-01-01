@@ -10,7 +10,11 @@
  *  - linha ligada a uma separação da OS: o consumo dela passa a ser a soma das linhas do campo (a reserva troca
  *    para saída; nunca baixa duas vezes) — o mesmo estado CONSUMIDO do fluxo do Estoque (E4.2);
  *  - linha sem separação: SAIDA direta (ESTORNO_SAIDA ao diminuir/estornar);
- *  - produto que não controla estoque, material fora do catálogo ou módulo Estoque desligado: só o registro.
+ *  - produto que não controla estoque: a mesma SAIDA, que dá o custo da OS, sem aviso de saldo (ele não tem saldo a cuidar);
+ *  - material fora do catálogo ou módulo Estoque desligado: só o registro.
+ * De onde sai: com "Controlar estoque do veículo" ligado, do veículo; desligado, do estoque principal.
+ * O que o escritório já informou desta peça antes de o uso chegar não sai de novo (`baixaDoUso`), e o uso gravado sem baixa
+ * (de antes desta regra) continua sem ela: corrigir só lança o que passar do que já estava gravado.
  * Saldo negativo é permitido (o técnico não trava em campo): volta como aviso e o escritório vê no sino.
  *
  * Leva I.2 — materiais "Cobrado à parte" (regra da OS = A_PARTE): o uso vira item cobrado da OS, a conferir pelo
@@ -28,7 +32,7 @@ import { medicaoValida } from "@/lib/os/status";
 import { prepararCobrancaCampo, sincronizarItemCampo, type CobrancaCampo } from "@/lib/os/material-campo-cobranca-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import {
-  deltaBaixaDireta, escolherSeparacao, identificado, MSG_EQUIP_FORA, MSG_SEM_MATERIAL, MSG_MATERIAL_REMOVIDO, MSG_PRODUTO_INVALIDO, MSG_SO_O_SEU, MSG_SOBRA_DEVOLVIDA,
+  baixaDoUso, deltaBaixaDireta, escolherSeparacao, identificado, MSG_EQUIP_FORA, MSG_SEM_MATERIAL, MSG_MATERIAL_REMOVIDO, MSG_PRODUTO_INVALIDO, MSG_SO_O_SEU, MSG_SOBRA_DEVOLVIDA,
   planoAjusteConsumo, separadoParaUso, textoQuantidade, type DadosMaterial, type MaterialDoEscritorio, type MaterialTela, type SeparacaoCandidata,
 } from "@/lib/tecnico/materiais";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -65,19 +69,17 @@ interface Acerto { avisos: string[]; mexeuNaSeparacao: boolean }
  * Leva o estoque da linha ao que ela vale agora (`novaQtd`; 0 = removida/estornada), lançando só a diferença.
  * Roda dentro da transação de quem chama.
  */
-async function acertarEstoque(tx: Prisma.TransactionClient, l: Linha, novaQtd: number, usuarioId: string, osNumero: string): Promise<Acerto> {
+async function acertarEstoque(tx: Prisma.TransactionClient, l: Linha, novaQtd: number, usuarioId: string, osNumero: string, nasceu = false): Promise<Acerto> {
   const acerto: Acerto = { avisos: [], mexeuNaSeparacao: false };
   if (!l.produtoId) return acerto;
-  // A17: empresa sem controle de estoque do veículo — o app não mexe no estoque (nem baixa, nem estorna, nem consome a
-  // separação): o material fica só registrado. Uma decisão só: lib/estoque/estoque-veiculo
-  if (!(await controlaEstoqueDoVeiculo(l.empresaId))) return acerto;
   const produto = await tx.produto.findFirst({ where: { id: l.produtoId, empresaId: l.empresaId }, select: { controlaEstoque: true } });
-  if (!produto?.controlaEstoque) return acerto;
+  if (!produto) return acerto;
   const base = { empresaId: l.empresaId, produtoId: l.produtoId, usuarioId, refId: l.ordemServicoId, localId: l.veiculoId ?? undefined };
   const obs = `Uso em campo — ${rotuloDaOs(osNumero)} · ${l.descricao}`;
   const lancar = async (operacao: "SAIDA" | "ESTORNO_SAIDA" | "RESERVA" | "ESTORNO_RESERVA", valor: number) => {
     if (!(Math.abs(valor) > 0)) return null;
     const r = await movimentar({ ...base, operacao, valor: Math.abs(valor), observacao: obs }, tx);
+    if (!produto.controlaEstoque) return r;
     if (r.aviso) acerto.avisos.push(`${l.descricao}: ${r.aviso}`);
     // Ficou negativo: o escritório (quem vê o Estoque) recebe o push — um por produto por dia; relê o saldo depois
     if (r.saldo < 0) agendarPush(() => notificarEstoqueNegativo(l.empresaId, l.produtoId!, osNumero));
@@ -111,13 +113,34 @@ async function acertarEstoque(tx: Prisma.TransactionClient, l: Linha, novaQtd: n
     }
   }
   // Sem separação: SAIDA direta pela diferença
-  const delta = deltaBaixaDireta(Number(l.baixado), novaQtd);
+  const baixado = Number(l.baixado);
+  const alvo = baixaDoUso({
+    quantidade: novaQtd, semBaixa: nasceu || l.doCliente ? 0 : arred(Number(l.quantidade) - baixado),
+    doEscritorio: novaQtd > 0 && baixado === 0 ? await informadoPeloEscritorio(tx, l) : 0,
+  });
+  const delta = deltaBaixaDireta(baixado, alvo);
   if (delta !== 0) {
     const r = await lancar(delta > 0 ? "SAIDA" : "ESTORNO_SAIDA", delta);
     // Módulo Estoque desligado: nada foi lançado, nada fica marcado como baixado
-    if (r?.movimentacao) await tx.atividadeMaterial.update({ where: { id: l.id }, data: { baixado: novaQtd } });
+    if (r?.movimentacao) await tx.atividadeMaterial.update({ where: { id: l.id }, data: { baixado: alvo } });
   }
   return acerto;
+}
+
+/**
+ * Sem o estoque do veículo, a peça tem um estoque só: o consumo que o escritório informou antes de o uso chegar (app sem
+ * sinal) é o mesmo material. Devolve quanto dele ainda não foi casado com outro uso. Com o veículo ligado, são dois
+ * estoques (o almoxarifado e o veículo) e o uso baixa inteiro.
+ */
+async function informadoPeloEscritorio(tx: Prisma.TransactionClient, l: Linha): Promise<number> {
+  if (await controlaEstoqueDoVeiculo(l.empresaId)) return 0;
+  await travarMateriais(tx, l.ordemServicoId);
+  const daPeca = { ordemServicoId: l.ordemServicoId, produtoId: l.produtoId };
+  const consumo = await tx.osMaterial.aggregate({ where: { ...daPeca, usosCampo: { none: { removidoEm: null } } }, _sum: { quantidadeConsumida: true } });
+  const informado = Number(consumo._sum.quantidadeConsumida ?? 0);
+  if (!(informado > 0)) return 0;
+  const outros = await tx.atividadeMaterial.aggregate({ where: { ...daPeca, osMaterialId: null, removidoEm: null, doCliente: false, id: { not: l.id } }, _sum: { quantidade: true, baixado: true } });
+  return Math.max(0, arred(informado - (Number(outros._sum.quantidade ?? 0) - Number(outros._sum.baixado ?? 0))));
 }
 
 /** A linha travada e relida: dois cliques (ou o reenvio do app) não lançam a mesma diferença duas vezes no estoque */
@@ -148,9 +171,9 @@ function apresentar(l: Pick<Linha, "id" | "clientId" | "produtoId" | "descricao"
   };
 }
 
-/** O item cobrado acompanha o uso (Leva I.2). `cobranca` só na criação do uso. */
-const acompanharCobranca = (tx: Prisma.TransactionClient, l: Linha, quantidade: number, removido: boolean, cobranca: CobrancaCampo | null = null) =>
-  sincronizarItemCampo(tx, { id: l.id, ordemServicoId: l.ordemServicoId, produtoId: l.produtoId, osMaterialId: l.osMaterialId, descricao: l.descricao, quantidade, removido }, cobranca);
+/** O item cobrado acompanha o uso (Leva I.2). `antes` = quanto o uso valia antes desta gravação (0 = nasceu agora). */
+const acompanharCobranca = (tx: Prisma.TransactionClient, l: Linha, antes: number, quantidade: number, removido: boolean, cobranca: CobrancaCampo | null = null) =>
+  sincronizarItemCampo(tx, { id: l.id, empresaId: l.empresaId, ordemServicoId: l.ordemServicoId, produtoId: l.produtoId, descricao: l.descricao, antes, quantidade, removido }, cobranca);
 
 async function executar<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T | Resultado<never>> {
   try {
@@ -184,9 +207,9 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
   const veiculoId = existe ? existe.veiculoId : await veiculoDoUso(ctx);
   // A17: "Do cliente" — o material era do cliente: não baixa estoque nem é cobrado à parte (ausente = fica como está)
   const doCliente = d.doCliente ?? existe?.doCliente ?? false;
-  // "Cobrado à parte": a regra da OS e o preço de venda, lidos antes (quando o uso nasce, ou deixa de ser do cliente)
-  const cobranca = doCliente || (existe && !existe.doCliente) ? null : await prepararCobrancaCampo(empresaId, osId, d.produtoId ?? existe?.produtoId ?? null);
-  // A17: sem controle de estoque do veículo, o uso não consome a separação da OS (o escritório informa o consumo)
+  // "Cobrado à parte": a regra da OS e o preço de venda, lidos antes (quem decide se o item nasce é a cobrança)
+  const cobranca = doCliente ? null : await prepararCobrancaCampo(empresaId, osId, d.produtoId ?? existe?.produtoId ?? null);
+  // Com o estoque do veículo, o uso sai dele e o app avisa o saldo; sem, sai do estoque principal e o aviso é do escritório
   const controla = await controlaEstoqueDoVeiculo(empresaId);
   let mexeu = false;
   const r = await executar(async (tx) => {
@@ -204,17 +227,18 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
         data: { quantidade: qtd, doCliente, ...(d.equipamentoId !== undefined && { equipamentoId: d.equipamentoId ?? null }) },
         select: SELECT_LINHA,
       });
-      await acompanharCobranca(tx, nova, qtd, doCliente, cobranca);
-      return { material: apresentar(nova, usuarioId), avisos: acerto.avisos };
+      await acompanharCobranca(tx, nova, qtdNoEstoque(existe.doCliente, Number(existe.quantidade)), qtd, doCliente, cobranca);
+      return { material: apresentar(nova, usuarioId), avisos: controla ? acerto.avisos : [] };
     }
     let produto: { id: string; nome: string; unidade: string; controlaEstoque: boolean } | null = null;
     if (d.produtoId) {
       produto = await tx.produto.findFirst({ where: { id: d.produtoId, empresaId, ativo: true }, select: { id: true, nome: true, unidade: true, controlaEstoque: true } });
       if (!produto) throw new ErroMaterial(400, MSG_PRODUTO_INVALIDO);
     }
-    // Separação desta OS que o uso consome (mesmo produto, ainda separada ou consumida pelo próprio campo)
+    // Material desta OS que o uso consome (mesmo produto: separado, consumido pelo próprio campo ou ainda sem separação)
     let osMaterialId: string | null = null;
-    if (produto?.controlaEstoque && controla && !doCliente) {
+    if (produto && !doCliente) {
+      await travarMateriais(tx, osId);
       const separacoes = await tx.osMaterial.findMany({
         where: { ordemServicoId: osId, produtoId: produto.id },
         select: { id: true, produtoId: true, estadoSeparacao: true, quantidadeSeparada: true, quantidadeConsumida: true, ordem: true, _count: { select: { usosCampo: { where: { removidoEm: null } } } } },
@@ -223,21 +247,27 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
         id: m.id, produtoId: m.produtoId, estadoSeparacao: m.estadoSeparacao, quantidadeSeparada: Number(m.quantidadeSeparada),
         quantidadeConsumida: Number(m.quantidadeConsumida), ordem: m.ordem, doCampo: m._count.usosCampo > 0,
       })), produto.id);
+      // Uso antigo da mesma peça, gravado sem baixa: o escritório ainda informa o consumo dela, e este uso baixa à parte
+      const escolhida = separacoes.find((m) => m.id === osMaterialId);
+      if (escolhida && escolhida.estadoSeparacao !== "CONSUMIDO") {
+        const soltos = await tx.atividadeMaterial.aggregate({ where: { ordemServicoId: osId, produtoId: produto.id, osMaterialId: null, removidoEm: null, doCliente: false }, _sum: { quantidade: true, baixado: true } });
+        if (arred(Number(soltos._sum.quantidade ?? 0) - Number(soltos._sum.baixado ?? 0)) > 0) osMaterialId = null;
+      }
     }
     const criada = await tx.atividadeMaterial.create({
       data: {
         empresaId, ordemServicoId: osId, atividadeId, equipamentoId: d.equipamentoId ?? null, produtoId: produto?.id ?? null,
         descricao: produto?.nome ?? (d.descricao ?? "").trim(), unidade: produto?.unidade ?? ((d.unidade ?? "").trim() || "un"),
-        quantidade: qtd, clientId: d.clientId, veiculoId, osMaterialId, criadoPorId: usuarioId, doCliente,
+        quantidade: qtd, clientId: d.clientId, veiculoId: controla || doCliente || !produto ? veiculoId : null, osMaterialId, criadoPorId: usuarioId, doCliente,
       },
       select: SELECT_LINHA,
     });
-    const acerto = await acertarEstoque(tx, { ...criada, quantidade: criada.quantidade }, qtdNoEstoque(doCliente, qtd), usuarioId, osNumero);
+    const acerto = await acertarEstoque(tx, { ...criada, quantidade: criada.quantidade }, qtdNoEstoque(doCliente, qtd), usuarioId, osNumero, true);
     mexeu = acerto.mexeuNaSeparacao;
-    await acompanharCobranca(tx, criada, qtd, doCliente, cobranca);
+    await acompanharCobranca(tx, criada, 0, qtd, doCliente, cobranca);
     // A17: lançou material — o "Não usei material" da atividade deixa de valer
     await tx.atividadeOs.updateMany({ where: { id: atividadeId, empresaId, semMaterialEm: { not: null } }, data: { semMaterialEm: null, semMaterialPorId: null } });
-    return { material: apresentar(criada, usuarioId), avisos: acerto.avisos };
+    return { material: apresentar(criada, usuarioId), avisos: controla ? acerto.avisos : [] };
   });
   if (ehErro(r)) return r;
   // Consumo informado: o status automático da OS pode destravar (igual ao "Informar consumo" do Estoque)
@@ -267,7 +297,7 @@ async function retirar(lida: Linha, usuarioId: string, historico: string | null)
     const acerto = await acertarEstoque(tx, l, 0, usuarioId, osNumero);
     mexeu = acerto.mexeuNaSeparacao;
     await tx.atividadeMaterial.update({ where: { id: l.id }, data: { removidoEm: new Date(), removidoPorId: usuarioId } });
-    await acompanharCobranca(tx, l, 0, true);
+    await acompanharCobranca(tx, l, qtdNoEstoque(l.doCliente, Number(l.quantidade)), 0, true);
     if (historico) await tx.osHistorico.create({ data: { ordemServicoId: l.ordemServicoId, usuarioId, acao: "Material usado em campo estornado", detalhes: historico.slice(0, 1000) } });
     return { removido: true };
   });
@@ -404,6 +434,7 @@ export async function corrigirMaterialEscritorio(empresaId: string, osId: string
   if (trava) return erro(409, trava);
   const qtd = arred(quantidade);
   if (qtd === Number(lida.quantidade)) return ok({ avisos: [] });
+  const cobranca = lida.doCliente ? null : await prepararCobrancaCampo(empresaId, osId, lida.produtoId);
   let mexeu = false;
   const r = await executar(async (tx) => {
     const l = await travarLinha(tx, lida.id);
@@ -412,7 +443,7 @@ export async function corrigirMaterialEscritorio(empresaId: string, osId: string
     const acerto = await acertarEstoque(tx, l, qtdNoEstoque(l.doCliente, qtd), usuarioId, await numeroDaOs(tx, osId));
     mexeu = acerto.mexeuNaSeparacao;
     await tx.atividadeMaterial.update({ where: { id: l.id }, data: { quantidade: qtd, corrigidoEm: new Date(), corrigidoPorId: usuarioId } });
-    await acompanharCobranca(tx, l, qtd, l.doCliente);
+    await acompanharCobranca(tx, l, qtdNoEstoque(l.doCliente, Number(l.quantidade)), qtd, l.doCliente, cobranca);
     await tx.osHistorico.create({ data: {
       ordemServicoId: osId, usuarioId, acao: "Material usado em campo corrigido",
       detalhes: `${l.descricao}: ${textoQuantidade(Number(l.quantidade), l.unidade)} → ${textoQuantidade(qtd, l.unidade)}`.slice(0, 1000),

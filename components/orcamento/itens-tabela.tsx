@@ -44,6 +44,8 @@ export interface ItemTabela {
   valorTabela?: number;
   /** O preço já gravado no documento (mudar de volta para ele não pede motivo) */
   valorGravado?: number;
+  /** O preço foi digitado nesta tela: a linha oferece "Salvar no cadastro" (não é gravado) */
+  precoDigitado?: boolean;
   /** Fatura: a linha como está gravada (o total aprovado fica enquanto quantidade e unitário não mudam) */
   gravada?: LinhaGravada | null;
   /** E3.3 (serviço): snapshot dos materiais/peças da linha; com eles, `valorUnitario` é o BASE e o total = base + ajuste */
@@ -381,12 +383,12 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
     atualizar(it.id, { quantidade, valorTotal: totalEditavel ? totalDoUnitario(quantidade, it.valorUnitario) : it.valorTotal });
   }
   function mudarUnitario(it: ItemTabela, valorUnitario: number) {
-    if (comMateriais(it)) return atualizar(it.id, { valorUnitario });
-    atualizar(it.id, { valorUnitario, valorTotal: totalEditavel ? totalDoUnitario(it.quantidade, valorUnitario) : it.valorTotal });
+    if (comMateriais(it)) return atualizar(it.id, { valorUnitario, precoDigitado: true });
+    atualizar(it.id, { valorUnitario, precoDigitado: true, valorTotal: totalEditavel ? totalDoUnitario(it.quantidade, valorUnitario) : it.valorTotal });
   }
   function mudarTotal(it: ItemTabela, valorTotal: number) {
     if (comMateriais(it)) return atualizar(it.id, { valorTotal, valorManual: true });
-    atualizar(it.id, { valorTotal, valorUnitario: unitarioDoTotal(valorTotal, it.quantidade) });
+    atualizar(it.id, { valorTotal, valorUnitario: unitarioDoTotal(valorTotal, it.quantidade), precoDigitado: true });
   }
   function remover(id: string) {
     agora.current.onChange(agora.current.itens.filter((it) => it.id !== id));

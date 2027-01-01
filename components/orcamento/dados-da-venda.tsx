@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/prisma";
-import { lerPlano } from "@/lib/orcamentos/venda";
+import { lerPlano, planoQueOClienteLe } from "@/lib/orcamentos/venda";
 import { LABELS_FORMA_PAGAMENTO, formatarData, formatarMoeda } from "@/lib/utils";
 
 /**
@@ -10,8 +10,10 @@ import { LABELS_FORMA_PAGAMENTO, formatarData, formatarMoeda } from "@/lib/utils
 export async function DadosDaVendaAberta({ orcamento: o }: { orcamento: {
   dataVenda: Date | null; categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null; formaPagamento: string | null;
   naturezaId?: string | null; parcelasPlano: unknown; observacaoPagamento: string | null; observacaoNota: string | null; empresaId: string;
+  totalGeral: unknown; assinadoEm: Date | null;
 } }) {
-  if (!o.dataVenda && !o.categoriaId && !o.centroCustoId && !o.contaBancariaId && !o.observacaoPagamento && !o.observacaoNota) return null;
+  const comEntrada = planoQueOClienteLe(o);
+  if (!comEntrada && !o.dataVenda && !o.categoriaId && !o.centroCustoId && !o.contaBancariaId && !o.observacaoPagamento && !o.observacaoNota) return null;
   const nome = { select: { nome: true } } as const;
   const [categoria, centro, conta, natureza] = await Promise.all([
     o.categoriaId ? prisma.categoriaFinanceira.findFirst({ where: { id: o.categoriaId, empresaId: o.empresaId }, ...nome }) : null,
@@ -19,7 +21,7 @@ export async function DadosDaVendaAberta({ orcamento: o }: { orcamento: {
     o.contaBancariaId ? prisma.contaBancaria.findFirst({ where: { id: o.contaBancariaId, empresaId: o.empresaId }, ...nome }) : null,
     o.naturezaId ? prisma.naturezaOperacao.findFirst({ where: { id: o.naturezaId, empresaId: o.empresaId }, ...nome }) : null,
   ]);
-  const plano = lerPlano(o.parcelasPlano) ?? [];
+  const plano = comEntrada ?? lerPlano(o.parcelasPlano) ?? [];
   const linhas: [string, ReactNode][] = [
     ["Data da venda", o.dataVenda && formatarData(o.dataVenda)],
     ["Categoria financeira", categoria?.nome ?? "Categoria padrão"],
@@ -28,7 +30,7 @@ export async function DadosDaVendaAberta({ orcamento: o }: { orcamento: {
     ["Conta de recebimento", conta?.nome],
     [plano.length > 1 ? "Vencimentos" : "Vencimento", plano.length > 0 && (
       <ul className="space-y-0.5" data-vencimentos-da-venda={plano.length}>
-        {plano.map((p, i) => <li key={i} className="tabular-nums">{formatarData(p.vencimento)}{plano.length > 1 && ` · ${formatarMoeda(p.valor)}`}{p.forma && ` · ${LABELS_FORMA_PAGAMENTO[p.forma]}`}</li>)}
+        {plano.map((p, i) => <li key={i} className="tabular-nums">{comEntrada && (i === 0 ? "Entrada · " : `${i + 1}/${plano.length} · `)}{formatarData(p.vencimento)}{plano.length > 1 && ` · ${formatarMoeda(p.valor)}`}{p.forma && ` · ${LABELS_FORMA_PAGAMENTO[p.forma]}`}</li>)}
       </ul>
     )],
     ["Observações de pagamento", o.observacaoPagamento && <span className="whitespace-pre-line">{o.observacaoPagamento}</span>],

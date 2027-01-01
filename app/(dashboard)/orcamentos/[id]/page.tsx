@@ -40,6 +40,8 @@ import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { motivoNaoEmitirNota } from "@/lib/faturamento/fatura";
 import { DadosDaVendaAberta } from "@/components/orcamento/dados-da-venda";
+import { planoQueOClienteLe } from "@/lib/orcamentos/venda";
+import { textoDaEntrada } from "@/lib/orcamentos/entrada";
 import { dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { marcarRespostaVista } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
@@ -191,6 +193,7 @@ export default async function OrcamentoDetalhePage({
     DadosDaVendaAberta({ orcamento }),
   ]);
   const jaEnviadoPorEmail = enviosPorEmail > 0;
+  const planoDaEntrada = planoQueOClienteLe(orcamento);
   const temFaturas = !!faturamento && (faturamento.faturas.length > 0 || !!faturamento.outra);
   const faturaExistente = faturamento?.outra ?? null;
   // NFS-e da venda na própria aba Cobrança: com uma fatura só (em partes, a nota sai de cada fatura)
@@ -284,7 +287,7 @@ export default async function OrcamentoDetalhePage({
             {/* A venda não vence: sem validade, o campo não aparece */}
             {(orcamento.validadeEm || !orcamento.dataVenda) && <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>}
             <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo, !!orcamento.dataVenda)}</span></Campo>
-            <Campo rotulo="Condição de pagamento"><span data-condicao-pagamento-detalhe>{rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas)}</span></Campo>
+            <Campo rotulo="Condição de pagamento"><span data-condicao-pagamento-detalhe>{rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas, planoDaEntrada)}</span></Campo>
             {/* Field: o modelo do documento que o cliente vê (link, impressão e PDF) */}
             <Campo rotulo="Modelo" dica="Vale no link do cliente, na impressão e no PDF. Sem a lista de materiais, cada serviço sai em uma linha.">
               {/* Contrato e materiais cobrados à parte não têm lista dentro do serviço: um modelo só */}
@@ -447,7 +450,7 @@ export default async function OrcamentoDetalhePage({
               faturamento={faturaExistente ? null : faturamento}
               valor={faturaDoOrcamento(orcamento).valorLiquido} itens={totalComDespesas}
               podeFaturar={podeFaturar && !obraQueCobra} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
-              parcelasIniciais={orcamento.parcelas}
+              parcelasIniciais={orcamento.parcelas} entradaInicial={planoDaEntrada && textoDaEntrada(planoDaEntrada)}
             />
           </div>
         )}

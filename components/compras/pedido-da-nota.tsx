@@ -7,7 +7,7 @@ import { AlertTriangle, Link2, Lightbulb, ShoppingCart, Unlink, Zap } from "luci
 import { Button } from "@/components/ui/button";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarMoeda } from "@/lib/utils";
-import type { SugestaoPedidoTela } from "@/lib/compras/conciliacao";
+import type { CompraRecebidaTela, SugestaoPedidoTela } from "@/lib/compras/conciliacao";
 import { CLASSE_STATUS_PEDIDO, LABEL_STATUS_PEDIDO, type StatusPedido } from "@/lib/compras/pedido";
 
 /** Pedido já vinculado a esta NF, com o que veio em cada item (lib/compras/conciliacao-server vinculosDaNota) */
@@ -75,6 +75,48 @@ export function SugestoesPedido({ sugestoes, automaticoId, escolhido, onEscolher
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Antes de lançar: a compra que já entrou sem NF. Vincular aqui só documenta (o estoque e as contas são os da compra);
+ * lançar a nota contaria tudo de novo.
+ */
+export function ComprasJaRecebidas({ notaId, compras, podeVincular }: { notaId: string; compras: CompraRecebidaTela[]; podeVincular: boolean }) {
+  const router = useRouter();
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  if (!compras.length) return null;
+  async function vincular(c: CompraRecebidaTela) {
+    setOcupado(c.pedidoId);
+    try {
+      const r = await fetch(`/api/compras/notas/${notaId}/vinculos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pedidoId: c.pedidoId }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível vincular. Tente de novo.", "erro"); return; }
+      toast(`NF vinculada à compra ${c.numero}.`);
+      router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
+  }
+  return (
+    <div className="space-y-2" data-compras-recebidas>
+      {compras.map((c) => (
+        <div key={c.pedidoId} role="status" data-compra-recebida={c.pedidoId}
+          className="rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-sm text-atencao-texto">
+          <div className="min-w-0 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+            <div className="min-w-0">
+              <p>A compra <Link href={`/compras/pedidos/${c.pedidoId}`} className="font-semibold underline">{c.numero}</Link> já entrou sem NF: {formatarMoeda(c.valor)}.</p>
+              <ul className="mt-1 space-y-0.5 text-xs list-disc pl-4">{c.itens.map((i) => <li key={i}>{i}</li>)}</ul>
+              <p className="mt-1 text-xs">{c.completa ? "Vincular não lança o estoque nem as contas de novo." : "Receber o restante na compra antes de vincular a nota."}</p>
+            </div>
+          </div>
+          {c.completa && podeVincular && (
+            <Button variant="secondary" size="sm" className="shrink-0 self-start" onClick={() => vincular(c)} disabled={!!ocupado} loading={ocupado === c.pedidoId} data-vincular-recebida={c.pedidoId}>
+              <Link2 className="w-4 h-4" /> Vincular
+            </Button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

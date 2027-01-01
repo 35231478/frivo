@@ -3,7 +3,7 @@
  * manda os lançamentos com o dia e a quem pertencem.
  *  - A receita: as contas a receber do período pela competência (competenciaDaEmpresa, a mesma da DRE) e as retenções
  *    na fonte das faturas, somadas de volta à conta.
- *  - Os custos: as saídas do estoque para as OS, as atividades concluídas, as despesas de campo aprovadas e, na obra, as
+ *  - Os custos: as saídas do estoque para as OS, a compra direta para a OS fora do estoque, as atividades concluídas, as despesas de campo aprovadas e, na obra, as
  *    notas de compra e as contas a pagar ligadas a ela (as regras do custo real, lib/projetos/custo-real-server.ts).
  */
 import { emLotesDeIds } from "@/lib/lotes-ids";
@@ -14,14 +14,14 @@ import { um, type ParamsUrl } from "@/lib/listagem";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { Db } from "@/lib/financeiro/movimentos-server";
-import { comprasSemNotaNaObra, custosNaObra, passouPeloEstoque } from "@/lib/compras/custo-na-obra-server";
+import { comprasDaOsForaDoEstoque, comprasSemNotaNaObra, custosNaObra, passouPeloEstoque } from "@/lib/compras/custo-na-obra-server";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { precosDasFaturas } from "@/lib/financeiro/desconto-itens-server";
 import { reajustarValores } from "@/lib/financeiro/parcelas";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { custoDasHoras } from "@/lib/projetos/custo-real";
-import { atividadesComHoras, contaAceitaObra, horasComCusto } from "@/lib/projetos/custo-real-server";
+import { atividadesComHoras, contaAceitaObra, horasComCusto, SELECT_COMPRA_DA_CONTA } from "@/lib/projetos/custo-real-server";
 import {
   SEM_CLIENTE, SEM_TECNICO, dividirPorTecnico, mesesDoPeriodo, montarMargem, rotuloNumero, visaoDaUrl, visoesPermitidas, type EntidadeMargem, type HorasNaOs, type LancamentoMargem, type Margem, type VisaoMargem,
 } from "@/lib/financeiro/margem";
@@ -62,6 +62,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
       WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND i.projeto_id IS NOT NULL
         AND n.data_emissao >= ${larga.gte} AND n.data_emissao < ${larga.lt}
         AND NOT ${passouPeloEstoque(empresaId, { ref: Prisma.sql`n.id`, produto: Prisma.sql`i.produto_id`, obra: Prisma.sql`i.projeto_id` })}`,
+    comprasDaOsForaDoEstoque(db, empresaId, { faixa: larga }),
     db.contaPagar.findMany({
       where: {
         empresaId, projetoId: { not: null }, status: { not: "CANCELADO" },
@@ -71,7 +72,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
           { AND: [{ dataCompetencia: null }, { dataVencimento: null }, { criadoEm: larga }] },
         ],
       },
-      select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true, despesaCampo: { select: { id: true } }, recebimentoCompra: { select: { pedido: { select: { projetoId: true } } } } },
+      select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true, despesaCampo: { select: { id: true } }, recebimentoCompra: SELECT_COMPRA_DA_CONTA },
     }),
   ]);
   custos.catch(() => {}); // se a receita falhar antes, o erro dos custos não fica solto (o await abaixo ainda o lança)
@@ -121,7 +122,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
     itensDaFatura.set(i.medicaoId, [...(itensDaFatura.get(i.medicaoId) ?? []), { os, valor: precos.get(i.id)?.liquido ?? Number(i.valorTotal) }]);
   }
 
-  const [saidas, atividades, despesas, notas, pagar] = await custos;
+  const [saidas, atividades, despesas, notas, compras, pagar] = await custos;
   const atividadesNoPeriodo = atividades.filter((a) => noPeriodo(chaveDiaBR(a.concluidaEm!)));
 
   /* ── A OS de cada coisa: a obra (ProjetoOs) e o contrato dela ── */
@@ -131,6 +132,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   for (const s of saidas) osIds.add(s.osId);
   for (const a of atividadesNoPeriodo) osIds.add(a.ordemServicoId);
   for (const d of despesas) osIds.add(d.ordemServicoId!);
+  for (const c of compras) osIds.add(c.osId);
   const [ordens, vinculos] = osIds.size ? await Promise.all([
     db.ordemServico.findMany({
       where: { empresaId, id: { in: [...osIds] } },
@@ -203,6 +205,11 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   for (const d of despesas) {
     const k = daOs(d.ordemServicoId!);
     if (k) empurrar({ tipo: d.categoria === "MATERIAL" ? "material" : "despesaCampo", valor: Number(d.valor), dia: chaveDiaCivil(d.data), ...k });
+  }
+  // A compra direta para a OS que não passou pelo estoque; a obra que já conta por outro caminho não conta de novo
+  for (const c of compras) {
+    const k = daOs(c.osId);
+    if (k) empurrar({ tipo: "material", valor: c.valor, dia: c.dia, ...k, ...(c.naObra && { obra: null }) });
   }
   const custoDosItens = await custosNaObra(empresaId, notas.map((n) => ({ notaId: n.nota_id, numeroItem: n.numero_item, valor: n.valor })), db);
   for (const [k, n] of notas.entries()) empurrar({ tipo: "material", valor: custoDosItens[k], dia: chaveDiaCivil(n.data), obra: n.projeto_id });

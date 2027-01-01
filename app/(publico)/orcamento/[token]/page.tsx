@@ -9,6 +9,7 @@ import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcame
 import { metadataDoOrcamento } from "@/lib/publico/previa-server";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { RespostaPublica } from "@/components/orcamento/resposta-publica";
+import { versaoDoOrcamento } from "@/lib/publico/ja-respondido";
 import { LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO, formatarData, cn } from "@/lib/utils";
 import { AlertTriangle, CheckCircle2, MessageSquareText, Printer, XCircle } from "lucide-react";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
@@ -200,7 +201,7 @@ export default async function OrcamentoPublicoPage({
           </div>
 
           {/* Aprovação */}
-          {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} /></div>}
+          {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} versao={versaoDoOrcamento(orcamento)} /></div>}
         </div>
       </main>
 

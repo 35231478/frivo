@@ -399,16 +399,18 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
       expect((await chamar("alertas", "GET")).json.estoqueNegativoCampo).toBe(0);
       comoTecnico();
       expect((await chamar("alertas", "GET")).json.estoqueNegativoCampo).toBe(0);
-      // A17: "Controlar estoque do veículo" desligado (o padrão de fábrica, em Preferências): o material fica
-      // registrado, mas nada baixa e o app não recebe aviso (um produto à parte, para não mexer no cabo dos testes seguintes)
+      // "Controlar estoque do veículo" desligado (o padrão de fábrica, em Preferências): baixa do estoque principal e o app
+      // não recebe aviso de saldo, só o escritório (um produto à parte, para não mexer no cabo dos testes seguintes)
       await prisma.produto.create({ data: { id: "pFitaAviso", empresaId: "e1", codigo: 116, nome: "Fita isolante", unidade: "un", saldo: 0, controlaEstoque: true } });
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: false } });
       const [r2] = await sync([material({ clientId: "fita-aviso", produtoId: "pFitaAviso", quantidade: 1 }, "aP")]);
       expect(r2.ok).toBe(true);
       expect(r2.dados.avisos).toEqual([]);
-      expect(await saldo("pFitaAviso")).toBe(0);
-      expect(await linha("fita-aviso")).toMatchObject({ produtoId: "pFitaAviso" });
+      expect(await saldo("pFitaAviso")).toBe(-1);
+      expect(pushes.negativos.at(-1)).toEqual(["e1", "pFitaAviso", expect.any(String)]);
+      expect(await linha("fita-aviso")).toMatchObject({ produtoId: "pFitaAviso", veiculoId: null });
       await sync([op("materialRemover", "aP", { dados: { clientId: "fita-aviso" } })]);
+      expect(await saldo("pFitaAviso")).toBe(0);
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: true } });
     });
     it("sem veículo na atividade: o veículo padrão do técnico vai para o local_id", async () => {
@@ -417,13 +419,15 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
       expect((await razao("pCap")).at(-1).localId).toBe("vStrada");
       expect((await linha("cap-p")).veiculoId).toBe("vStrada");
     });
-    it("fora do catálogo e produto que não controla estoque: só o registro, sem razão", async () => {
+    it("fora do catálogo: só o registro; produto que não controla estoque: sai para o custo da OS, sem aviso de saldo", async () => {
       comoTecnico();
-      const n = await prisma.movimentacaoEstoque.count();
-      await sync([material({ clientId: "fita", descricao: "Fita aluminizada", unidade: "rl", quantidade: 1 }), material({ clientId: "taxa", produtoId: "pServ", quantidade: 1 })]);
+      const n = await prisma.movimentacaoEstoque.count(), avisados = pushes.negativos.length;
+      const r = await sync([material({ clientId: "fita", descricao: "Fita aluminizada", unidade: "rl", quantidade: 1 }), material({ clientId: "taxa", produtoId: "pServ", quantidade: 1 })]);
       expect(await linha("fita")).toMatchObject({ produtoId: null, descricao: "Fita aluminizada", unidade: "rl" });
       expect(await linha("taxa")).toMatchObject({ produtoId: "pServ" });
-      expect(await prisma.movimentacaoEstoque.count()).toBe(n);
+      expect(await prisma.movimentacaoEstoque.count()).toBe(n + 1);
+      expect(r.map((x: any) => x.dados.avisos)).toEqual([[], []]);
+      expect(pushes.negativos.length).toBe(avisados);
     });
     it("recusas: produto inativo/de outra empresa, equipamento fora da atividade, atividade de outro técnico", async () => {
       comoTecnico();

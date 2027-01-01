@@ -131,6 +131,15 @@ export async function enviarBotoes(c: Credenciais, para: string, texto: string, 
   }));
 }
 
+/** O texto com um botão que abre um endereço (limites da Meta: corpo 1024, título do botão 20) */
+export async function enviarLink(c: Credenciais, para: string, texto: string, link: { titulo: string; url: string }, respostaA?: string | null): Promise<string> {
+  return wamidDa(await chamar(c.token, "POST", `${encodeURIComponent(c.phoneNumberId)}/messages`, {
+    ...destino(para), type: "interactive",
+    interactive: { type: "cta_url", body: { text: texto.slice(0, 1024) }, action: { name: "cta_url", parameters: { display_text: link.titulo.slice(0, 20), url: link.url } } },
+    ...(respostaA ? { context: { message_id: respostaA } } : {}),
+  }));
+}
+
 /** Sobe o arquivo para a Meta e devolve o id da mídia (vale para o envio logo em seguida) */
 export async function subirMidia(c: Credenciais, bytes: Uint8Array, mime: string, nome: string): Promise<string> {
   const form = new FormData();

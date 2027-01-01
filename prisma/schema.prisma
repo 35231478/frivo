@@ -567,6 +567,7 @@ model Empresa {
   orcamentoVersoes        OrcamentoVersao[]
   contasReceber           ContaReceber[]
   prazoTemplates          PrazoTemplate[]
+  compraItemMedidas CompraItemMedida[]
   pedidosCompra           PedidoCompraInterno[]
   tabelasPreco            TabelaPreco[]
   relatorios              RelatorioOs[]
@@ -8176,8 +8177,33 @@ model PedidoCompraItem {
   /// Frente F (item 3): o preço de cada fornecedor cotado para este item
   cotacaoPrecos CotacaoCompraPreco[]
   recebimentos  PedidoCompraRecebimentoItem[]
+  medida        CompraItemMedida?
 
   @@map("pedidos_compra_item")
+}
+
+/// A medida em que o item foi comprado (1 rolo = 15 m) e a quantidade com 3 casas. O item segue na unidade do produto;
+/// lib/compras/item-medida-server lê e grava. Sem linha aqui, valem as colunas do item
+model CompraItemMedida {
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  pedidoItemId      String?  @unique @map("pedido_item_id")
+  recorrenciaItemId String?  @unique @map("recorrencia_item_id")
+  quantidadeCompra  Decimal  @map("quantidade_compra") @db.Decimal(15, 3)
+  unidadeCompra     String   @map("unidade_compra")
+  /// 1 [unidade da compra] = fator [unidade do produto]
+  fatorConversao    Decimal  @default(1) @map("fator_conversao") @db.Decimal(15, 6)
+  /// Por unidade da compra
+  valorCompra       Decimal? @map("valor_compra") @db.Decimal(15, 2)
+  /// Na unidade do produto
+  quantidade        Decimal  @db.Decimal(15, 3)
+
+  empresa         Empresa                      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  pedidoItem      PedidoCompraItem?            @relation(fields: [pedidoItemId], references: [id], onDelete: Cascade)
+  recorrenciaItem PedidoCompraRecorrenciaItem? @relation(fields: [recorrenciaItemId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@map("compra_item_medidas")
 }
 
 /// Conciliação NF ↔ Pedido de Compra, POR ITEM: este item da NF atende esta quantidade deste item do
@@ -8331,6 +8357,7 @@ model PedidoCompraRecorrenciaItem {
 
   recorrencia PedidoCompraRecorrencia @relation(fields: [recorrenciaId], references: [id], onDelete: Cascade)
   produto     Produto?                @relation(fields: [produtoId], references: [id], onDelete: SetNull)
+  medida      CompraItemMedida?
 
   @@index([recorrenciaId])
   @@index([produtoId])
@@ -13942,6 +13969,8 @@ model WhatsappComando {
   proposta      Json?
   /// O que o Confirmar gravou: { texto, href }
   feito         Json?
+  /// A foto recebida ou o relato do serviço já feito (lib/whatsapp/comando/ja-feito)
+  dados         Json?
   resposta      String?
   respostaWamid String?  @map("resposta_wamid")
   erro          String?

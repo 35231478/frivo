@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertTriangle, Loader2, X } from "lucide-react";
+import { AlertTriangle, Loader2, Plus, X } from "lucide-react";
+import { EntradaDesconto } from "@/components/orcamento/entrada-desconto";
+import { Button } from "@/components/ui/button";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
@@ -9,12 +11,16 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputNumero } from "@/components/ui/input-numero";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { MAX_PARCELAS } from "@/lib/financeiro/parcelas";
+import { chaveHojeBR } from "@/lib/fuso";
 import {
-  comDescricao, comOpcao, foraDaTabela, issDoCartao, LIMITE_CONDICAO, LIMITE_TEXTO_ORCAR, materiaisDoCartao, metrosDoCartao, textoDaOrigem, totaisDoCartao, valoresDoItem,
-  type FaltasOrcar, type FormularioOrcar, type ItemOrcar,
+  comDescricao, comOpcao, foraDaTabela, issDoCartao, LIMITE_CONDICAO, LIMITE_TEXTO_ORCAR, materiaisDoCartao, metrosDoCartao, planoDoCartao, textoDaOrigem, totaisDoCartao, valoresDoItem,
+  type FaltasEntrada, type FaltasOrcar, type FormularioOrcar, type ItemOrcar,
 } from "@/lib/ia/orcar";
-import { cn, formatarMoeda } from "@/lib/utils";
+import { vencimentoDoSaldo } from "@/lib/orcamentos/entrada";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 
 /**
  * Frivo IA, "Orçamento pela conversa": os campos do cartão, na ordem da tela Novo orçamento. Cada item mostra de onde veio
@@ -76,6 +82,8 @@ export function FormularioOrcarIA({ valor, onChange, faltas, travado }: {
           <Input value={valor.motivoTabela} maxLength={300} onChange={(e) => mudar({ motivoTabela: e.target.value })} data-motivo-orcar />
         </FormField>
       )}
+
+      <Entrada valor={valor.entrada} total={totais.totalGeral} faltas={faltas?.entrada} travado={travado} onChange={(entrada) => mudar({ entrada })} />
 
       <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
         <FormField label="Prazo de execução dos serviços">
@@ -165,6 +173,46 @@ function Item({ item: i, f, faltas, travado, mudar, aoTirar }: {
         </p>
       )}
     </li>
+  );
+}
+
+/** A entrada, opcional e recolhida como na tela Novo orçamento. Com ela, o cartão lista cada vencimento que o cliente vai ler */
+function Entrada({ valor: e, total, faltas, travado, onChange }: {
+  valor: FormularioOrcar["entrada"]; total: number; faltas?: FaltasEntrada; travado: boolean; onChange: (e: FormularioOrcar["entrada"]) => void;
+}) {
+  if (!e) {
+    const hoje = chaveHojeBR();
+    return (
+      <Button type="button" variant="secondary" size="sm" data-por-entrada
+        onClick={() => onChange({ tipo: "PERCENTUAL", valor: 0, vencimento: hoje, parcelas: 1, primeiro: vencimentoDoSaldo(hoje) })}><Plus className="h-3.5 w-3.5" aria-hidden /> Entrada</Button>
+    );
+  }
+  const plano = e.valor > 0 && !faltas ? planoDoCartao(e, total) : [];
+  return (
+    <div className="space-y-2" data-entrada>
+      <div className="grid items-start gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
+        <FormField label="Entrada" required error={faltas?.entrada}>
+          <EntradaDesconto rotulo="Entrada" valor={{ tipo: e.tipo, valor: e.valor }} onChange={(d) => onChange({ ...e, tipo: d.tipo, valor: d.valor })} />
+        </FormField>
+        <FormField label="Data da entrada" required error={faltas?.dataEntrada}>
+          <InputData aria-label="Data da entrada" value={e.vencimento} disabled={travado} onChange={(vencimento) => onChange({ ...e, vencimento })} />
+        </FormField>
+        <FormField label="Parcelas do saldo" required>
+          <Select value={String(e.parcelas)} onChange={(x) => onChange({ ...e, parcelas: Number(x.target.value) })} data-parcelas-saldo>
+            {Array.from({ length: MAX_PARCELAS - 1 }, (_, k) => <option key={k} value={k + 1}>{k ? `${k + 1} parcelas mensais` : "1 parcela"}</option>)}
+          </Select>
+        </FormField>
+        <FormField label={e.parcelas > 1 ? "Primeiro vencimento do saldo" : "Vencimento do saldo"} required error={faltas?.primeiro}>
+          <InputData aria-label="Vencimento do saldo" value={e.primeiro} disabled={travado} onChange={(primeiro) => onChange({ ...e, primeiro })} />
+        </FormField>
+      </div>
+      {plano.length > 1 && (
+        <ul className="space-y-0.5 text-xs tabular-nums text-ink-muted" aria-label="Vencimentos" data-plano-orcar>
+          {plano.map((p, k) => <li key={k}>{k ? `${k + 1}/${plano.length}` : "Entrada"} · {formatarData(p.vencimento)} · {formatarMoeda(p.valor)}</li>)}
+        </ul>
+      )}
+      <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)} data-tirar-entrada><X className="h-3.5 w-3.5" aria-hidden /> Remover entrada</Button>
+    </div>
   );
 }
 

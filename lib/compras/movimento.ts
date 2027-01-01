@@ -12,6 +12,7 @@
  */
 import { round2 as cent } from "@/lib/arredondar";
 import { z } from "zod";
+import { MSG_CASAS, quantidadeCabe } from "@/lib/compras/item-medida";
 import { MAX_PARCELAS, diaValido, reajustarValores, somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 
@@ -221,6 +222,7 @@ export function faltaNaCompra(d: {
     if (!i.descricao.trim()) e[`itens.${k}.descricao`] = "Informe o item.";
     if (d.tipoCompra === "PRODUTO" && compra && !i.produtoId) e[`itens.${k}.produtoId`] = "Escolha o produto do cadastro.";
     if (!(i.quantidade > 0)) e[`itens.${k}.quantidade`] = "Maior que zero.";
+    else if (!quantidadeCabe(i.quantidade)) e[`itens.${k}.quantidade`] = MSG_CASAS;
     if (!cotacao && i.valorEstimado == null) e[`itens.${k}.valorEstimado`] = "Informe o valor.";
   });
   if (!cotacao && !d.fornecedorId) e.fornecedorId = "Escolha o fornecedor.";

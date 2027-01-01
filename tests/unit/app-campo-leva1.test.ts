@@ -187,14 +187,20 @@ describe("qual separação o uso consome", () => {
     expect(escolherSeparacao([m("b", { ordem: 1 }), m("a", { ordem: 1 })], "p1")).toBe("a"); // empate: id
     expect(escolherSeparacao([m("a", { produtoId: "p2" })], "p1")).toBeNull();
   });
-  it("consumida pelo CAMPO continua valendo; pelo escritório, devolvida ou não separada, não", () => {
+  it("consumida pelo CAMPO continua valendo; pelo escritório ou devolvida, não", () => {
     expect(escolherSeparacao([m("a", { estadoSeparacao: "CONSUMIDO", quantidadeConsumida: 2, doCampo: true })], "p1")).toBe("a");
     expect(escolherSeparacao([m("a", { estadoSeparacao: "CONSUMIDO", quantidadeConsumida: 2, doCampo: false })], "p1")).toBeNull();
     expect(escolherSeparacao([m("a", { estadoSeparacao: "DEVOLVIDO", doCampo: true })], "p1")).toBeNull();
-    expect(escolherSeparacao([m("a", { estadoSeparacao: null, quantidadeSeparada: 0 })], "p1")).toBeNull();
     expect(escolherSeparacao([m("a", { quantidadeSeparada: 0 })], "p1")).toBeNull();
     // SEPARADO mas com consumo já informado (estado inconsistente): não arrisca baixar de novo
     expect(escolherSeparacao([m("a", { quantidadeConsumida: 1 })], "p1")).toBeNull();
+  });
+  it("a prevista que ninguém separou vale quando não há separada: o uso é o consumo dela", () => {
+    const prevista = m("a", { estadoSeparacao: null, quantidadeSeparada: 0 });
+    expect(escolherSeparacao([prevista], "p1")).toBe("a");
+    expect(escolherSeparacao([prevista, m("b", { ordem: 1 })], "p1")).toBe("b"); // a separada vem antes
+    expect(escolherSeparacao([m("a", { estadoSeparacao: "CONSUMIDO", quantidadeSeparada: 0, quantidadeConsumida: 2, doCampo: true })], "p1")).toBe("a");
+    expect(escolherSeparacao([m("a", { estadoSeparacao: "CONSUMIDO", quantidadeSeparada: 0, quantidadeConsumida: 2 })], "p1")).toBeNull();
   });
   it("material fora do catálogo nunca consome separação", () => {
     expect(escolherSeparacao([m("a", { produtoId: null })], null)).toBeNull();
