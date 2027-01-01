@@ -460,7 +460,7 @@ export default function NovaOrdemPage() {
                 {Object.entries(LABELS_PRIORIDADE).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
               </Select>
             </FormField>
-            <MarcadoresOs osId={null} iniciais={marcadores} podeEditar podeCadastrar={podeEditarOs} onMudar={setMarcadores} />
+            <MarcadoresOs osId={null} iniciais={marcadores} podeEditar podeCadastrar={podeEditarOs} onMudar={setMarcadores} classeRotulo="font-medium text-ink" />
           </FormGrid>
           {/* Só com contrato (é ele que promete prazo de atendimento) */}
           {form.contratoId && (
@@ -487,10 +487,10 @@ export default function NovaOrdemPage() {
         {/* Como no Field: a descrição, obrigatória, vem junto dos dados da OS e antes dos equipamentos */}
         <FormSection title="Descrição">
           <FormField label="Descreva o serviço ou problema" required name="descricao" hint={textoContador(form.descricao, DESCRICAO_OS_MAX)}>
-            <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value.slice(0, DESCRICAO_OS_MAX) }))} rows={4} placeholder="Descreva o que precisa ser feito…" />
+            <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value.slice(0, DESCRICAO_OS_MAX) }))} rows={4} />
           </FormField>
           <FormField label="Observações" dica="Aparece no relatório que o cliente recebe.">
-            <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} placeholder="Informações adicionais…" />
+            <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} />
           </FormField>
         </FormSection>
 
