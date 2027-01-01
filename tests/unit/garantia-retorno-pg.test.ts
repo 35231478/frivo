@@ -291,6 +291,22 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     expect((await prisma.pmocOcorrencia.findUnique({ where: { id: b.json.id }, select: { ordemServicoId: true } })).ordemServicoId).toBeNull();
   });
 
+  it("portal: a reclamação aberta no serviço concluído vai ligada a ele, mesmo fora da garantia; a OS em aberto não vale", async () => {
+    sessao.portal = { user: { id: "ct1", name: "Contato Fictício", empresaId: "e1", clienteId: "c1", clienteNome: "Clínica", permissoes: { verOS: true, abrirChamados: true } } };
+    const feita = await prisma.ordemServico.findFirst({ where: { empresaId: "e1", clienteId: "c1", status: "CONCLUIDA" }, orderBy: { dataConclusao: "asc" }, select: { id: true, numero: true, unidadeId: true } });
+    const corpo = { descricao: "Voltou a pingar depois da visita", unidadeId: feita.unidadeId, ordemServicoId: feita.id };
+    const r = await chamar("portal/reclamacoes", "POST", {}, corpo);
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    const o = await prisma.pmocOcorrencia.findUnique({ where: { id: r.json.id }, select: { ordemServicoId: true, unidadeId: true, eventos: { select: { texto: true } } } });
+    expect(o).toMatchObject({ ordemServicoId: feita.id, unidadeId: feita.unidadeId });
+    expect(o.eventos.map((e: any) => e.texto).join(" ")).toContain(`Serviço: ${feita.numero}`);
+    // O segundo toque devolve a mesma
+    expect((await chamar("portal/reclamacoes", "POST", {}, corpo)).json).toEqual({ id: r.json.id, repetido: true });
+    const aberta = await prisma.ordemServico.create({ data: { empresaId: "e1", clienteId: "c1", numero: "OS-ABERTA", criadoPorId: "u1", descricao: "Em aberto", status: "AGENDADA" }, select: { id: true } });
+    expect((await chamar("portal/reclamacoes", "POST", {}, { descricao: "Ainda não foi feita", ordemServicoId: aberta.id })).status).toBe(404);
+    await prisma.ordemServico.delete({ where: { id: aberta.id } });
+  });
+
   it("desempenho: a OS de garantia é retorno do técnico do serviço original (a reclamação do cliente não o livra); rodar de novo não duplica", async () => {
     const id = (globalThis as any).__osGarantia as string;
     const { sincronizarPenalidades } = await import("@/lib/desempenho/penalidades-server");
