@@ -18,6 +18,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { TelaCheia } from "@/components/ui/tela-cheia";
 import { Bloco } from "@/components/financeiro/detalhe/painel-detalhe";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
+import { parcelasDaFatura } from "@/lib/faturamento/parcelas-da-fatura";
 import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { pode } from "@/lib/permissoes";
@@ -105,7 +106,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const bloqueioRetencoes = bloqueioRetencoesDaFatura({ status: medicao.status, contas: vivas, notas: medicao.notasFiscais });
 
   // Contrato com órgão público ou Sistema S: o que vai junto da fatura para o fiscal pagar
-  const orgao = await orgaoDaFatura(empresaId, medicao.contratoId);
+  const [orgao, parcelas] = await Promise.all([orgaoDaFatura(empresaId, medicao.contratoId), parcelasDaFatura(medicao)]);
   const documentos = medicao.status === "CANCELADA" || !medicao.contratoId ? null : await documentosDaFatura(u, medicao.id);
 
   // De qual empenho a fatura sai e, com glosa, o motivo
@@ -269,7 +270,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       </div>}
 
       <div className="card-padded">
-        <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} orgao={orgao} />
+        <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} orgao={orgao} parcelas={parcelas} />
       </div>
 
       {contas && (
