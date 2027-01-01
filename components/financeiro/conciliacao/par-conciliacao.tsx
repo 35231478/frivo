@@ -155,14 +155,14 @@ export const ParConciliacao = memo(function ParConciliacao({
     <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] lg:items-stretch" data-par={linha.id} data-grau={grau ?? undefined}>
       {/* Linha do banco */}
       <div className={cn("rounded-card border bg-white flex flex-col", borda)} data-linha-banco>
-        <div className="flex items-baseline justify-between gap-3 border-b border-surface-linha px-4 py-3">
+        <div className="flex items-baseline justify-between gap-3 border-b border-surface-linha px-4 py-3 lg:py-2.5">
           <span className="text-sm inline-flex items-baseline gap-2">
             <input type="checkbox" checked={selecionado} onChange={() => onSelecionar(linha.id)} aria-label={`Selecionar ${linha.descricao}`} data-selecionar={linha.id} className="self-center" />
             <span><b className="tabular-nums">{br(linha.dia)}</b> <span className="text-ink-muted">{diaSemana(linha.dia)}</span></span>
           </span>
           <b className={cn("text-lg tabular-nums", entrada ? "text-ok-texto" : "text-atrasado")} data-valor-banco>{valorTexto(linha.valor)}</b>
         </div>
-        <div className="p-4 space-y-1.5 flex-1">
+        <div className="p-4 max-lg:py-3 space-y-1.5 flex-1">
           <p className="text-sm text-ink break-words">{linha.descricao}</p>
           {linha.documento && <p className="text-xs text-ink-muted">Documento {linha.documento}</p>}
           {outroLado && (
@@ -173,7 +173,7 @@ export const ParConciliacao = memo(function ParConciliacao({
             </p>
           )}
         </div>
-        <div className="flex items-center justify-between gap-2 border-t border-surface-border px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-t border-surface-border px-4 py-2.5 max-lg:py-1.5">
           <span className="rounded bg-surface-alt px-2 py-0.5 text-xs text-ink-muted">Arquivo OFX</span>
           <Button variant="outline" size="sm" onClick={() => arquivar()} loading={ocupado === "arquivar"} disabled={!!ocupado || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-arquivar>Arquivar</Button>
         </div>
@@ -189,11 +189,11 @@ export const ParConciliacao = memo(function ParConciliacao({
       <div className={cn("rounded-card border bg-white flex flex-col", borda)} data-lado-frivo={achado ? "encontrado" : r.aba}>
         {achado ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-linha px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-linha px-4 py-3 lg:py-2.5">
               <span className="text-sm font-semibold text-ink">Lançamento encontrado</span>
               <button type="button" onClick={() => onBuscar(linha)} disabled={!podeConc} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline disabled:opacity-50 disabled:no-underline" data-buscar-outro><Search className="w-3.5 h-3.5" aria-hidden />Pesquisar outro</button>
             </div>
-            <div className="p-4 space-y-3 flex-1" data-encontrado={achado.chave}>
+            <div className="px-4 py-3 space-y-3 lg:space-y-2 flex-1" data-encontrado={achado.chave}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink break-words">
@@ -220,14 +220,14 @@ export const ParConciliacao = memo(function ParConciliacao({
               {bloqueado && <p className="text-xs text-atencao-texto" data-sem-lancar>{semLancar}</p>}
               {temBoletoEmitido(achado) && <AvisoBoletoConciliar contaReceberId={achado.boletoEmitidoContaId!} aoMudar={aoMudar} />}
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-surface-border px-4 py-2.5" data-rodape-encontrado>
+            <div className="flex items-center justify-end gap-2 border-t border-surface-border px-4 py-2.5 max-lg:py-1.5" data-rodape-encontrado>
               {achado.lancamentoId && <Button variant="outline" size="sm" onClick={() => onEditar(achado)} disabled={!podeEditar} title={podeEditar ? undefined : semLancar} data-editar-encontrado><Pencil className="w-3.5 h-3.5" />Editar</Button>}
               <Button variant="outline" size="sm" onClick={() => onDesvincular(linha.id)} data-desvincular><Unlink className="w-3.5 h-3.5" />Desvincular</Button>
             </div>
           </>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
               <div className="inline-flex rounded-lg border border-surface-border p-0.5" role="tablist" aria-label="Tipo do lançamento">
                 {([["novo", "Novo lançamento"], ["transferencia", "Nova transferência"]] as const).map(([k, rot]) => (
                   <button key={k} type="button" role="tab" aria-selected={r.aba === k} onClick={() => { mudar({ aba: k }); setErros({}); }} data-aba-frivo={k}
@@ -237,7 +237,7 @@ export const ParConciliacao = memo(function ParConciliacao({
               <button type="button" onClick={() => onBuscar(linha)} disabled={!podeConc} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline disabled:opacity-50 disabled:no-underline" data-buscar-lancamento><Search className="w-3.5 h-3.5" aria-hidden />Pesquisar lançamento</button>
             </div>
             <AvisoComJuros linha={linha} travado={!podeConc || !lanca || !conta.ativo} motivo={!podeConc ? SEM_PERMISSAO_CONCILIAR : lanca ? undefined : semLancar} />
-            <div className="p-4 flex-1">
+            <div className="px-4 py-3 flex-1">
               {r.aba === "novo" && bloqueado ? (
                 <p className="rounded-lg bg-atencao-claro border border-atencao/20 px-3 py-2 text-sm text-atencao-texto" data-sem-lancar>{semLancar}</p>
               ) : r.aba === "novo" ? (
@@ -293,7 +293,7 @@ export const ParConciliacao = memo(function ParConciliacao({
               )}
             </div>
             {r.aba === "novo" && !bloqueado && (
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border px-4 py-2.5 max-lg:py-1.5">
                 <Button variant="outline" size="sm" onClick={() => onRegra(linha)} disabled={!podeConc || !conta.ativo} title={podeConc ? DICA_REGRA : SEM_PERMISSAO_CONCILIAR} data-criar-regra><ListPlus className="w-3.5 h-3.5" />Criar regra</Button>
                 <Button variant="outline" size="sm" onClick={() => onCompletar(linha)} disabled={!podeConc || !conta.ativo} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-completar>Completar informações</Button>
               </div>

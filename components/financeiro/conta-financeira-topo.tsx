@@ -89,11 +89,11 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
         <span className="text-ink-subtle font-normal truncate" title={conta.nome}>{conta.nome}</span>
       </h1>
 
-      <div className="card p-4 space-y-4 max-md:space-y-3">
+      <div className="card p-4 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-2 max-md:w-full max-md:flex-nowrap">
             <label className="block max-md:flex-1 max-md:min-w-0">
-              <span className="block text-sm font-medium text-ink mb-1">Conta</span>
+              <span className="block text-[13px] leading-4 text-ink mb-1 max-md:sr-only">Conta</span>
               <span className="relative inline-flex max-md:w-full">
                 <select value={conta.id} onChange={(e) => trocarConta(e.target.value)} aria-label="Conta" data-seletor-conta
                   className="appearance-none h-10 pl-3 pr-9 min-w-[14rem] max-md:min-w-0 max-md:w-full rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500">
@@ -129,7 +129,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
               <BarChart3 className="w-4 h-4" aria-hidden /> Análise por categorias
             </Link>
           </div>
-          <BarraPeriodo periodo={periodo} navegar={navegar} somenteMes rotulo="Mês" />
+          <BarraPeriodo periodo={periodo} navegar={navegar} somenteMes rotulo="Mês" className="max-md:[&>[data-periodo-rotulo-tela]]:sr-only" />
         </div>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="text-sm text-ink-muted space-y-0.5" data-ultima-importacao>
@@ -146,15 +146,18 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
               <strong className={`tabular-nums text-lg ${conta.saldo < 0 ? "text-atrasado" : "text-ink"}`}>{formatarMoeda(conta.saldo)}</strong>
             </p>
             {conciliacao?.saldoBanco && (
-              <div className="text-right" data-saldo-banco>
+              // No celular, o Valor pendente fica embaixo do Saldo atual, ao lado deste, e não numa linha só dele
+              <div className="text-right max-md:row-span-2" data-saldo-banco>
                 <span className="block text-xs text-ink-muted">Saldo no banco em {brDia(conciliacao.saldoBanco.dia)}</span>
                 <strong className="tabular-nums text-lg text-ink">{formatarMoeda(conciliacao.saldoBanco.banco)}</strong>
+                <span className="lg:flex lg:items-baseline lg:justify-end lg:gap-2">
                 <span className={`block text-xs ${Math.round(conciliacao.saldoBanco.diferenca * 100) === 0 ? "text-ok-texto" : "text-atrasado"}`} data-diferenca-banco>
                   {Math.round(conciliacao.saldoBanco.diferenca * 100) === 0 ? "Bate com o Frivo" : `Frivo no dia: ${formatarMoeda(conciliacao.saldoBanco.frivo)}`}
                 </span>
                 {janelas && (
                   <button type="button" onClick={() => janelas.abrir("saldos")} className="alvo-44 text-xs font-medium text-primary-600 hover:underline" data-ver-saldo-dia>Saldo por dia</button>
                 )}
+                </span>
               </div>
             )}
             {conciliacao && (
