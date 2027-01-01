@@ -6,7 +6,7 @@ Gerado pelo teste `tests/unit/frivo-ia-despesa-frases-pg.test.ts`, contra o banc
 
 **O que não foi medido:** a leitura da frase pela IA de verdade, que a CI não chama.
 
-**Como foi medido:** 250 frases escritas por quem não viu o código. As levas 1 a 4 foram medidas juntas antes de qualquer mudança e serviram para escrever a regra. A leva 5 foi medida uma vez com a regra pronta, e esse é o número que mostra como ela se sai com frase nova.
+**Como foi medido:** 250 frases escritas por quem não viu o código. As levas 1 a 4 foram medidas juntas antes de qualquer mudança e serviram para escrever a regra. A leva 5 foi medida uma vez com a regra pronta, e esse é o número que mostra como ela se sai com frase nova. O número da leva 5 pode estar alto em até 9 frases: o medidor de então contava como certa a frase que pede pergunta e não foi reconhecida. O medidor já foi corrigido, e a tabela abaixo usa o novo.
 
 | Leva | Frases | Certas na primeira medição | O que foi corrigido depois |
 | --- | --- | --- | --- |
