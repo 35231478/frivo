@@ -58,7 +58,8 @@ import { FaixaDesfazer, LinhaArrastavel, useDesvincular } from "@/components/tec
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
 import { etiquetaAtual, etiquetaInativaDoQr } from "@/lib/tecnico/etiqueta-inativo";
-import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, primeiroAoChegar, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { equipamentoInterrompido } from "@/lib/tecnico/equipamento-aberto";
+import { aFazer, adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, primeiroAoChegar, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/tecnico/autoria";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
@@ -342,7 +343,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, f
   const andamento = situacaoAndamento({ status: x.atividade.status, inicio: desde, agora, limiteHoras: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras, jornada: r.andamento?.jornada });
 
   // UM botão principal e UMA faixa, conforme o momento
-  const proximo = so ? null : proximoEquipamento(x, null);
+  // O app fechou com um equipamento na tela: o botão volta a ele enquanto ainda houver o que fazer nele
+  const [interrompido] = useState(() => equipamentoInterrompido(atividadeId));
+  const continuar = !so && !!interrompido && x.equipamentos.some((q) => q.equipamento.id === interrompido && aFazer(q));
+  const proximo = so ? null : continuar ? interrompido : proximoEquipamento(x, null);
   const acao = acaoPrincipalDaOs({
     previa, aCaminho: !!avisoDoDia(x.avisos, "A_CAMINHO", agora), avisarCliente: config.avisarCliente, aguardandoPedido: !!c.aguardandoPedido,
     encerrada: x.bloqueada || passou, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, aConferir, proximoEquipamento: proximo, podeConcluir: x.conclusao.ok,
@@ -627,7 +631,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, f
 
       {/* O botão principal, na largura toda. A câmera rápida (à mão em qualquer ponto da OS: fotos com a etiqueta QR vão
           para o equipamento certo) e o "Mais opções" ficam na barra fina do topo (A18) */}
-      <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} chegando={chegada.tocando === "CHEGOU"} proximo={destinoProximo} onAcao={aoAcao} />
+      <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} chegando={chegada.tocando === "CHEGOU"} proximo={destinoProximo} continuar={continuar} onAcao={aoAcao} />
       {!so && gerais.telas}
 
       {incluir && !so && <IncluirPeloQr r={r} x={x} equipamentoId={incluir} registrar={registrar} feito={feitos.get(incluir) ?? null} />}
