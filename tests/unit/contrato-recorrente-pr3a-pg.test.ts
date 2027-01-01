@@ -256,6 +256,20 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect(tela.json.resumo.concluidas.q).toBeGreaterThanOrEqual(1);
   });
 
+  it("mês que passou: o Faturar o mês só diz que a rotina cobra quando ela ainda vai cobrar", async () => {
+    const { aFaturarDoMes } = await import("@/lib/faturamento/faturar-mes-server");
+    em("2026-11-20T11:23:00.000Z");
+    const x = await criar({ clienteId: "c6", diaFaturamento: 10, faturamentoAutomatico: true, aprovacaoAutomatica: true });
+    const aviso = async () => (await aFaturarDoMes("e1", { ano: 2026, mes: 10 })).clientes.flatMap((c) => c.linhas).find((l) => l.id === x.id)?.bloqueio;
+    // Contrato que veio de outro sistema em novembro: outubro não sai pela rotina
+    expect(await aviso()).toBe("A rotina diária não cobra mês que já passou. Para faturar aqui, desligue o faturamento automático no contrato.");
+    // Com a cobrança de outubro aberta na rotina, ela ainda cobra
+    const ex = await prisma.faturamentoContratoExecucao.create({ data: { empresaId: "e1", contratoId: x.id, refAno: 2026, refMes: 10 } });
+    expect(await aviso()).toMatch(/rotina diária cobra este contrato/);
+    await prisma.faturamentoContratoExecucao.delete({ where: { id: ex.id } });
+    await prisma.contrato.update({ where: { id: x.id }, data: { status: "CANCELADO" } });
+  });
+
   it("a fatura da rotina foi cancelada: a rotina não refaz o mês, então o Faturar o mês libera o contrato; a geração do mês sozinha não", async () => {
     const { aFaturarDoMes, gerarFaturasDoMes } = await import("@/lib/faturamento/faturar-mes-server");
     const { faturarMesDaEmpresa } = await import("@/lib/faturamento/faturar-mes-auto-server");
