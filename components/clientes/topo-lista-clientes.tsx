@@ -171,16 +171,24 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
   return (
     <>
       <CabecalhoLista
-        titulo="Clientes e fornecedores" total={total} carregando={pendente}
+        titulo="Clientes e fornecedores" tituloCurto="Clientes" total={total} carregando={pendente}
         filtros={<BotoesTopo botoes={botoes} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={acoesDosBotoes(botoes)} />}
         novo={podeNovoCadastro ? <BotaoNovo rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} dados={{ "data-novo-cliente": "" }} /> : null}
       />
-      {abas.length > 1 && <div className="print:hidden"><AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} /></div>}
-      <LinhaPesquisa busca={<BuscaUrl lista="clientes" placeholder="Pesquisar" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" />}
-        maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />} />
-      <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} onLimpar={limpar} />
       <PainelDaLista>
+      {/* Como no Conta Azul, os filtros ficam dentro do painel, numa linha só: o perfil, a pesquisa e Mais filtros */}
+      <div className="max-lg:p-3 space-y-2 print:hidden">
+        <div className="lg:flex lg:items-end lg:gap-4 max-lg:space-y-3">
+          {abas.length > 1 && <AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} />}
+          <div className="min-w-0 flex-1" data-pesquisa-clientes>
+            {/* No celular, o campo já diz Pesquisar: o rótulo fica para o leitor de tela */}
+            <LinhaPesquisa className="max-sm:[&_[data-busca-caixa]>span:first-child]:sr-only" busca={<BuscaUrl lista="clientes" placeholder="Pesquisar" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" />}
+              maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />} />
+          </div>
+        </div>
+        <FiltrosAplicados comMenu filtros={filtros} navegar={navegar} onLimpar={limpar} />
+      </div>
       <FaixaQuantidade rotuloAcessivel="Situação dos cadastros" ativa={situacaoDaLista(sp.get("inativos"))}
         onEscolher={(id) => navegar({ inativos: PARAM_SITUACAO[id as SituacaoCadastro], pagina: null })}
         partes={[
@@ -234,15 +242,15 @@ function MapaClientes({ aberto, onFechar, consulta }: { aberto: boolean; onFecha
   );
 }
 
-/** Todos, Clientes e Fornecedores, com a contagem de cada um (como as abas do Conta Azul) */
+/** Todos, Clientes e Fornecedores, com a contagem de cada um. No computador, na linha da pesquisa; no celular, acima dela */
 function AbasPerfil({ aba, abas, onTrocar }: { aba: AbaPerfil; abas: { id: AbaPerfil; n: number }[]; onTrocar: (id: AbaPerfil) => void }) {
   return (
-    <div role="tablist" aria-label="Perfil" className="flex border-b border-surface-border overflow-x-auto" data-abas-perfil>
+    <div role="tablist" aria-label="Perfil" className="flex shrink-0 border-b border-surface-border overflow-x-auto max-lg:-mx-3 max-lg:-mt-3 max-lg:px-3" data-abas-perfil>
       {abas.map((a) => {
         const ativa = a.id === aba;
         return (
           <button key={a.id} type="button" role="tab" aria-selected={ativa} onClick={() => !ativa && onTrocar(a.id)} data-aba-perfil={a.id}
-            className={cn("flex-1 sm:flex-none min-h-[44px] px-4 sm:px-6 border-b-2 -mb-px text-sm font-medium whitespace-nowrap transition-colors",
+            className={cn("flex-1 sm:flex-none min-h-[44px] px-4 border-b-2 -mb-px text-sm font-medium whitespace-nowrap transition-colors",
               ativa ? "border-acento text-acento" : "border-transparent text-ink-muted hover:text-ink")}>
             {ABAS_PERFIL[a.id]} <span className={cn("ml-1 tabular-nums text-xs", ativa ? "text-acento" : "text-ink-subtle")} data-contagem-aba>{a.n.toLocaleString("pt-BR")}</span>
           </button>
