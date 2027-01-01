@@ -1,6 +1,7 @@
+import { textoCpfDeQuemAssinou } from "@/lib/publico/cpf-de-quem-assinou";
 import { formatarCep } from "@/lib/cep";
 import {
-  formatarCpfCnpj, formatarData, formatarMoeda,
+  formatarData, formatarMoeda,
   nomeMes, TITULO_RELATORIO,
 } from "@/lib/utils";
 import { horasReais, textoQuandoFeita } from "@/lib/relatorio-os/horas";
@@ -202,7 +203,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
               <img src={relatorio.assinaturaUrl} alt="Assinatura" className="h-20 object-contain" />
               <div className="border-t border-ink/40 pt-1 text-sm">
                 <p className="font-semibold">{relatorio.assinadoPor}</p>
-                {relatorio.assinadoCpf && <p className="text-xs text-ink-muted">CPF {formatarCpfCnpj(relatorio.assinadoCpf)}</p>}
+                {relatorio.assinadoCpf && <p className="text-xs text-ink-muted">CPF {textoCpfDeQuemAssinou(relatorio.assinadoCpf)}</p>}
                 {relatorio.assinadoEm && <p className="text-xs text-ink-muted">Aprovado em {formatarData(relatorio.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}</p>}
               </div>
             </div>

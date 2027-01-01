@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { respostaPdfIndisponivel } from "@/lib/publico/pdf-indisponivel";
 import { carregarBoletim } from "@/lib/projetos/medicao-aprovacao-server";
+import { quemAssinouMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { gerarPdfBoletim } from "@/lib/projetos/boletim-pdf";
 import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
@@ -23,5 +24,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   if (!b) return NextResponse.json({ erro: "Medição não encontrada. Confira o link com a empresa." }, { status: 404 });
   if (medicaoCancelada(b.situacao)) return respostaPdfIndisponivel(req, "cancelado", () => empresaDoToken("medicaoObra", token));
   if (await medicaoObraVencidaNoLink(token)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("medicaoObra", token));
-  return respostaPdfArquivo(await gerarPdfBoletim(b), !url.searchParams.get("baixar"));
+  return respostaPdfArquivo(await gerarPdfBoletim({ ...b, aprovacao: quemAssinouMascarado(b.aprovacao) }), !url.searchParams.get("baixar"));
 }

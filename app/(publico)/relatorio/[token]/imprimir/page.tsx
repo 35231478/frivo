@@ -3,6 +3,7 @@ import { destinoDoRelatorioAntigo } from "@/lib/relatorio-os/destino-unico-serve
 import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { osCancelada } from "@/lib/publico/cancelado";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
@@ -45,7 +46,7 @@ export default async function ImprimirRelatorioPage({ params }: { params: Promis
       `}</style>
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <RelatorioDocumento relatorio={relatorio} empresa={empresa} os={os} equipamentos={equipamentos} blocos={blocos} adicionais={adicionais} fotosServico={fotosServico} executadoPor={executadoPor} />
+          <RelatorioDocumento relatorio={comCpfMascarado(relatorio)} empresa={empresa} os={os} equipamentos={equipamentos} blocos={blocos} adicionais={adicionais} fotosServico={fotosServico} executadoPor={executadoPor} />
         </div>
         <AutoPrint />
       </div>

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { orgaoDaFatura } from "@/lib/contratos/publico-server";
 import { prisma } from "@/lib/prisma";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { MedicaoEnvio } from "@/components/medicao/medicao-envio";
 import { AprovacaoMedicao } from "@/components/medicao/aprovacao-medicao";
@@ -100,7 +101,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
           )}
 
           <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">
-            <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} parcelas={parcelas} />
+            <MedicaoDocumento medicao={comCpfMascarado(medicao)} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} parcelas={parcelas} />
           </div>
 
           <RelatoriosDaMedicaoSecoes dados={relatorios} classeCartao="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none" />

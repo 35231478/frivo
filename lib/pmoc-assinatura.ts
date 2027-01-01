@@ -27,10 +27,7 @@ export function impressaoDoConteudo(c: ConteudoAssinado): string {
 }
 
 /** "529.982.247-25" → "***.982.247-**" (o documento circula: o CPF inteiro fica só no registro) */
-export function cpfMascarado(cpf: string | null | undefined): string {
-  const n = (cpf ?? "").replace(/\D/g, "");
-  return n.length === 11 ? `***.${n.slice(3, 6)}.${n.slice(6, 9)}-**` : "";
-}
+export { cpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 
 export const caminhoPublicoAssinatura = (token: string) => `/relatorio/pmoc-assinatura/${token}`;
 
