@@ -466,9 +466,9 @@ function ContasPagarCorpo({
       </div>
       {/* Barra enxuta: período (pelo vencimento) + busca + Conta + "Mais filtros" */}
       <PainelDaLista>
-      <div className="p-3 print:hidden" data-barra-filtros-pagar>
+      <div className="max-lg:p-3 print:hidden" data-barra-filtros-pagar>
       <BarraFiltros
-        compacto
+        compacto enxuta
         periodo={barraPeriodo("Pela data de vencimento.")}
         busca={campoBusca()}
         campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
@@ -624,9 +624,9 @@ function ContasPagarCorpo({
                   </p>
                 </div>
                 <p className="text-xs text-ink-muted truncate">{c.recorrenciaId && <span className="inline-flex mr-1 align-[-2px]" data-selo-recorrente={c.recorrenciaId}><Repeat className="w-3 h-3" aria-label="Lançamento que se repete" /></span>}{resumoDoLancamento(c)}</p>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1.5">
                   <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}</span>
-                  <span className="text-xs text-ink-subtle">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
+                  <span className="text-xs text-ink-subtle">{c.dataVencimento ? `${textoVencida(sv) ? "" : "Vence "}${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                   {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
                   {textoVencida(sv) && semJuros(c) && <span className="text-xs text-ink-muted" data-sem-juros>{semJuros(c)}</span>}
                   {c.status === "PAGO_PARCIAL" && <span className="text-xs text-ink-muted">Falta {formatarMoeda(naLista(c).saldoRestante)}</span>}
