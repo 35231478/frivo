@@ -20,6 +20,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Fluido refrigerante | Gás, Gás refrigerante | Em campo, lista, relatório, PDF e mensagem. |
 | Fatura | Medição, Boletim de medição (na OS, na nota e no contrato) | A cobrança da OS e do contrato: "Faturar", "Fatura 21", "Aprovar a fatura". Medição fica só para a leitura do equipamento e para a cobrança em Obras. |
 | Faturamento de contratos (permissão) | Medições | A permissão do Financeiro que fatura OS e contratos: "Financeiro › Faturamento de contratos". Em Obras, a permissão continua "Medições". |
+| Saldo previsto no fim do mês | Saldo projetado, Saldo futuro | O saldo de hoje, mais o que há a receber e menos o que há a pagar até o fim do mês. O mesmo número do Fluxo de caixa. |
 | Líder da equipe | Encarregado | Quem lidera a equipe em campo, no Desempenho, nas ocorrências e no chat do app. Fica o "Encarregado (DPO)" da privacidade, que é o nome da lei. |
 | Relatório da OS | Laudo, Laudo técnico | O documento do serviço feito. Laudo fica só no laudo da qualidade do ar. |
 | Modelo de relatório | Template, Layout | O que aparece no relatório da OS, com o nome que a empresa dá. Escolhido no cliente ou no tipo de OS; sem escolha, "Padrão da empresa". |
