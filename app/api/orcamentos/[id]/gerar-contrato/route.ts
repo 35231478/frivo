@@ -9,7 +9,7 @@ import { regrasDaProposta } from "@/lib/atendimento/prazo";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { definirArtDoContrato, ondeArtDoCliente } from "@/lib/arts/art-server";
-import { vencimentoDoContrato } from "@/lib/orcamentos/recorrencia";
+import { primeiroVencimentoDoContrato, vencimentoDoContrato } from "@/lib/orcamentos/recorrencia";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { calcularDataFimContrato } from "@/lib/utils";
@@ -114,6 +114,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
         // (sem ele, vence no dia da geração, como antes)
         diaFaturamento: orcamento.diaFaturamento,
         ...vencimentoDoContrato({ diaFaturamento: orcamento.diaFaturamento, diaVencimentoContrato: orcamento.diaVencimentoContrato }),
+        primeiroVencimento: primeiroVencimentoDoContrato({ inicio: dataInicio, diaFaturamento: orcamento.diaFaturamento, diaVencimentoContrato: orcamento.diaVencimentoContrato }),
         artNumero: orcamento.artNumero,
         responsavelTecnicoId: orcamento.responsavelTecnicoId,
         ...textosDaPropostaNoContrato(orcamento),
