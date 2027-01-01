@@ -6,7 +6,7 @@
  * fica com a frase, a trilha e o botão. Cada linha é um par rótulo/valor, para entrar num <dl> da ficha.
  */
 import Link from "next/link";
-import { FileBarChart, FileSignature, MessageCircle } from "lucide-react";
+import { FileBarChart, FileSignature, History, MessageCircle } from "lucide-react";
 import { StatusPill, TOM_PRAZO } from "@/components/ui/status-pill";
 import { SeloDeAtendimento } from "@/components/os/central/prazo-atendimento";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
@@ -18,6 +18,7 @@ import { rotuloOrigemChamado } from "@/lib/os/quem-abriu";
 import type { CentralOs } from "@/lib/os/central";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 import { Dica } from "@/components/ui/dica";
+import { formatarInstante } from "@/lib/utils";
 
 function Linha({ rotulo, children, ...dados }: { rotulo: string; children: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
   return (
@@ -94,6 +95,17 @@ export function LinhaOrigem({ os }: { os: any }) {
         <EtiquetaPedido situacao={os.pedidoClienteSituacao} alvo={{ osIds: [os.id] }} />
       </span>
     </Linha>
+  );
+}
+
+/** OS do que já foi feito: quem registrou depois do serviço, e quando (lib/os/ja-feita/registro). No topo, à vista */
+export function MarcaRegistroDepois({ marca }: { marca?: { quem: string | null; em: string | Date } | null }) {
+  if (!marca) return null;
+  return (
+    <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-muted" data-registrada-depois>
+      <History className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span><strong className="font-semibold text-ink">Registrada depois do serviço</strong>{marca.quem ? `, por ${marca.quem}` : ""}, em {formatarInstante(marca.em, "dd/MM/yyyy 'às' HH:mm")}</span>
+    </p>
   );
 }
 

@@ -110,6 +110,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   movimentacoes: "Movimentações de estoque",
   // A17: Operações › Conferir materiais
   "conferir-materiais": "Conferir materiais",
+  "ja-feita": "Serviço já feito",
   "impressao-os": "Impressão da OS",
   financeiro: "Financeiro",
   "custo-pessoal": "Custo de pessoal",

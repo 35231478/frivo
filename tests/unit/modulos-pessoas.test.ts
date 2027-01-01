@@ -12,12 +12,12 @@ const ler = (arq: string) => readFileSync(path.resolve(__dirname, "../..", arq),
 const comModulos = (desligados: string[]) => (m: string, a: string) => !permissaoDeModuloDesligado(new Set(desligados), m, a);
 
 describe("Novo ▾ do cliente", () => {
-  it("tudo ligado: os quatro itens de sempre", () => {
-    expect(itensDoNovo("c1", true, comModulos([]) as any).map((i) => i.id)).toEqual(["os", "orcamento", "contrato", "documentacao"]);
+  it("tudo ligado: os cinco itens", () => {
+    expect(itensDoNovo("c1", true, comModulos([]) as any).map((i) => i.id)).toEqual(["os", "equipamento", "orcamento", "contrato", "documentacao"]);
   });
 
   it("Documentação ao cliente desligada: o envio de documentação some; o resto fica", () => {
-    expect(itensDoNovo("c1", true, comModulos(["documentacao-equipe"]) as any).map((i) => i.id)).toEqual(["os", "orcamento", "contrato"]);
+    expect(itensDoNovo("c1", true, comModulos(["documentacao-equipe"]) as any).map((i) => i.id)).toEqual(["os", "equipamento", "orcamento", "contrato"]);
   });
 
   it("a ficha do cliente passa a permissão pelo filtro de módulo (um jeito só)", () => {

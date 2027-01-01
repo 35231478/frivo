@@ -30,7 +30,7 @@ import { EDICAO_COM_ALTERACOES, sairDaEdicao } from "@/components/os/ficha/edica
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { chaveDiaCivil } from "@/lib/os/prazos";
-import { CONCLUSAO_MAX, OBSERVACAO_MAX, horariosForaDoPrevisto, textoContador } from "@/lib/os/ficha/editar-atividade";
+import { CONCLUSAO_MAX, OBSERVACAO_MAX, horariosForaDoPrevisto, proximoHorario, textoContador } from "@/lib/os/ficha/editar-atividade";
 import { CLASSIFICACAO_NOME_MAX, nomeDoCadastro, textoVisualizado } from "@/lib/os/ficha/dados-novos-field";
 import { cn } from "@/lib/utils";
 import { AvisoTrocaTipo } from "@/components/os/ficha/aviso-troca-tipo";
@@ -74,8 +74,10 @@ function Cartao({ titulo, children, className, dados }: { titulo: string; childr
   );
 }
 
-export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
+export function EditarAtividadePagina({ osId, atividade: a, sugerirData = false, onSalvo }: {
   osId: string; atividade: any; onSalvo: () => void;
+  /** Aberta por "Agendar visita": sem data, começa no próximo horário */
+  sugerirData?: boolean;
 }) {
   const { pode } = usePermissoes();
   const podeEditar = pode("ordens", "editar");
@@ -91,18 +93,20 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
   const [novaClassificacao, setNovaClassificacao] = useState<string | null>(null);
   const [criandoClassificacao, setCriandoClassificacao] = useState(false);
 
-  const [f, setF] = useState({
+  const [inicialF] = useState(() => ({
     status: a.status as string,
     titulo: a.titulo ?? "", tipoOsId: a.tipoOs?.id ?? a.tipoOsId ?? "", prazo: a.prazo ? chaveDiaCivil(a.prazo) : "",
     duracaoMin: a.duracaoMin ? String(a.duracaoMin) : "", dataAgendada: iso(a.dataAgendada), observacao: a.observacao ?? "",
     iniciadaEm: iso(a.iniciadaEm), concluidaEm: iso(a.concluidaEm), relatorioConclusao: a.relatorioConclusao ?? "",
     classificacaoId: a.classificacao?.id ?? a.classificacaoId ?? "",
-  });
+  }));
+  // O que a tela mostra ao abrir (a data sugerida ainda não é mudança da pessoa)
+  const [aberta] = useState(() => (sugerirData && !inicialF.dataAgendada ? { ...inicialF, dataAgendada: proximoHorario(new Date()) } : inicialF));
+  const [f, setF] = useState(aberta);
   const [execucao, setExecucao] = useState<ValorExecucao>(() => valorExecucaoDaAtividade(a));
   useExecutorUnico(true, opcoesExecucao, f.tipoOsId, execucao, setExecucao);
   // VO-40: o que a tela abriu, para mandar só o que mudou (outra pessoa pode ter trocado a equipe ou a data enquanto
   // esta tela estava aberta; mandar tudo de novo desfazia a troca dela sem aviso)
-  const [inicialF] = useState(() => f);
   const [inicialExecucao] = useState(() => JSON.stringify(corpoExecucao(valorExecucaoDaAtividade(a))));
   const [maisCampos, setMaisCampos] = useState(false);
   // Um problema por campo: acertar a hora de um não libera o outro que continua errado
@@ -131,7 +135,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
   }
   const opcoesClassificacao = [...classificacoes, ...(a.classificacao && !classificacoes.some((c) => c.id === a.classificacao.id) ? [a.classificacao] : [])];
 
-  const alterada = JSON.stringify(f) !== JSON.stringify(inicialF) || JSON.stringify(corpoExecucao(execucao)) !== inicialExecucao;
+  const alterada = JSON.stringify(f) !== JSON.stringify(aberta) || JSON.stringify(corpoExecucao(execucao)) !== inicialExecucao;
   useEffect(() => {
     if (!alterada) return;
     const fechando = (ev: BeforeUnloadEvent) => { ev.preventDefault(); ev.returnValue = ""; };
@@ -141,6 +145,8 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
 
   const iniciada = f.status === "EM_ANDAMENTO" || f.status === "CONCLUIDA";
   const concluida = f.status === "CONCLUIDA";
+  // O que já foi feito e falta concluir: o término informado pode ser corrigido
+  const comTermino = concluida || (f.status === "EM_ANDAMENTO" && a.status === "EM_ANDAMENTO" && !!a.concluidaEm);
   const situacao = SITUACOES.find((s) => s.valor === f.status) ?? SITUACOES[0];
   const fora = horariosForaDoPrevisto(f);
   const [conhecidos] = useState(() => conhecidosDaAtividade(a));
@@ -169,7 +175,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
       if (f.status !== a.status && podeStatus) corpo.status = f.status;
       // os horários e a conclusão só vão quando a situação tem (a API confere de novo)
       if (iniciada && f.iniciadaEm !== iso(a.iniciadaEm)) corpo.iniciadaEm = f.iniciadaEm || null;
-      if (concluida && f.concluidaEm !== iso(a.concluidaEm)) corpo.concluidaEm = f.concluidaEm || null;
+      if (comTermino && f.concluidaEm !== iso(a.concluidaEm)) corpo.concluidaEm = f.concluidaEm || null;
       if (concluida && f.relatorioConclusao !== (a.relatorioConclusao ?? "")) corpo.relatorioConclusao = f.relatorioConclusao || null;
       if (!Object.keys(corpo).length) { onSalvo(); return; }
       const res = await gravarConferindoMudanca(`/api/ordens/${osId}/atividades/${a.id}`, { ...corpo, antes: { ...inicialF, ...JSON.parse(inicialExecucao) } });
@@ -228,7 +234,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
             <FormField label="Data e hora de início" hint={fora.inicio ? "Ajuste se necessário" : undefined} className={fora.inicio ? FORA_DO_PREVISTO : undefined}>
               <InputDataHora value={f.iniciadaEm} onChange={(v) => mudar({ iniciadaEm: v })} aria-label="Data e hora de início" horaPadrao={horaPadrao} onProblema={problemaDe("inicio")} />
             </FormField>
-            {concluida && (
+            {comTermino && (
               <FormField label="Data e hora de conclusão" hint={fora.conclusao ? "Ajuste se necessário" : undefined} className={fora.conclusao ? FORA_DO_PREVISTO : undefined}>
                 <InputDataHora value={f.concluidaEm} onChange={(v) => mudar({ concluidaEm: v })} aria-label="Data e hora de conclusão" horaPadrao={horaPadrao} onProblema={problemaDe("conclusao")} />
               </FormField>

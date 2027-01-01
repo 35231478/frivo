@@ -42,7 +42,7 @@ export function horarioAgora(atividades: AtividadeDoDia[], tecnicoId: string, os
   const marcadas = dele.filter((a) => ABERTAS.has(a.situacao) && a.inicio && !a.semHorario && !a.desde).sort((x, y) => x.inicio!.localeCompare(y.inicio!));
   const t = agora.getTime(), proxima = marcadas.find((a) => Date.parse(a.inicio!) > t);
   const depois = proxima ? `; próxima às ${horaBR(proxima.inicio!)}` : "";
-  const emCurso = dele.find((a) => a.situacao === "EM_ANDAMENTO") ?? dele.find((a) => a.situacao === "EM_DESLOCAMENTO");
+  const emCurso = dele.find((a) => a.situacao === "EM_ANDAMENTO" && !a.concluidaEm) ?? dele.find((a) => a.situacao === "EM_DESLOCAMENTO");
   if (emCurso?.situacao === "EM_DESLOCAMENTO") return { horario: `A caminho de outra visita${depois}`, livre: false };
   if (emCurso) {
     const fim = emCurso.iniciadaEm && emCurso.duracaoMin ? Date.parse(emCurso.iniciadaEm) + emCurso.duracaoMin * 60_000 : null;

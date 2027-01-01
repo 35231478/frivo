@@ -235,6 +235,54 @@ describe.skipIf(!URL_PG)("lançar em mês fechado (PostgreSQL real)", () => {
     logar();
   });
 
+  /**
+   * A conta à mão: cartão que fecha dia 5 e vence dia 12; as compras são de 25/02 (fechado) e caem na fatura de 12/03.
+   * À vista 120,00 + 1ª de 3 de 100,00 (33,34) + paga em 05/03 60,00 = fatura de 213,34. Fevereiro ganha 120 + 100 + 60 = 280,00.
+   */
+  it("compra no cartão com data do mês fechado: entra na competência com o aviso, e a fatura de março paga sem mexer em fevereiro", async () => {
+    await prisma.contaBancaria.create({ data: { id: "visa", empresaId: "e1", nome: "Visa", tipo: "CARTAO_CREDITO", contaPagamentoId: "cb1", diaFechamento: 5, diaVencimento: 12, saldoInicial: 0, saldoInicialEm: new Date("2026-01-01") } });
+    const { faturasDaConta } = await import("@/lib/financeiro/fatura-cartao-server");
+    const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
+    const { conciliar, novoLancamento } = await import("@/lib/financeiro/conciliacao-server");
+    const { lancarContaPagaDaDespesa } = await import("@/lib/financeiro/despesa-campo-conta-server");
+    const fatura = async () => { const f: any = await faturasDaConta("e1", "visa", new Date()); const m = f.faturas.find((x: any) => x.mes === "2026-03"); return [m.total, m.pago, m.aPagar, m.situacao]; };
+    const despesas = async (mes: string) => (await competenciaDaEmpresa("e1", { mes } as any)).totais.despesas.v;
+    const [fev, mar] = [await despesas("2026-02"), await despesas("2026-03")];
+    const compra = (extra: Record<string, unknown>) => despesa({ contaBancariaId: "visa", dataCompetencia: "2026-02-25", dataVencimento: "2026-03-12", ...extra });
+
+    await recusa(() => compra({ valorTotal: 120 }));
+    const vista = await entrou(await compra({ descricao: "Cartão à vista", valorTotal: 120, ...VISTO }));
+    await entrou(await compra({ descricao: "Cartão em três", valorTotal: 100, parcelas: [["2026-03-12", 33.34], ["2026-04-12", 33.33], ["2026-05-12", 33.33]].map(([vencimento, valor]) => ({ vencimento, valor })), ...VISTO }));
+    await entrou(await compra({ descricao: "Cartão paga", valorTotal: 60, baixaEm: "2026-03-05", ...VISTO }));
+    await recusa(() => compra({ valorTotal: 60, baixaEm: "2026-02-25", ...VISTO }), FEV_BAIXA);
+    expect(await fatura()).toEqual([213.34, 0, 213.34, "VENCIDA"]);
+    expect([await despesas("2026-02"), await despesas("2026-03")]).toEqual([+(fev - 280).toFixed(2), mar]);
+
+    const pagar = (data: string) => chamar("contas-bancarias/[id]/pagar-fatura", "POST", { mes: "2026-03", contaOrigemId: "cb1", data, valor: 213.34 }, "visa");
+    await recusa(() => pagar("2026-02-27"), FEV_BAIXA);
+    expect(await prisma.transferenciaConta.count()).toBe(0);
+    await entrou(await pagar("2026-03-15"));
+    expect(await fatura()).toEqual([213.34, 213.34, 0, "PAGA"]);
+    const p = await prisma.pagamentoContaPagar.findMany({ where: { contaPagarId: vista.id } });
+    expect(p.map((x: any) => [Number(x.valor), chave(x.dataPagamento)])).toEqual([[120, "2026-03-15"]]);
+    expect([await despesas("2026-02"), await despesas("2026-03")]).toEqual([+(fev - 280).toFixed(2), mar]);
+    const lista = (await doFechamento()).depois.filter((l: any) => l.descricao.startsWith("Cartão")).map((l: any) => [l.descricao.replace(/ \(.*| —.*/, ""), l.valor]);
+    expect(Object.fromEntries(lista)).toEqual({ "Cartão à vista": 120, "Cartão em três": 100, "Cartão paga": 60 });
+
+    // A linha do extrato do cartão: a compra já lançada concilia; a nova no mês fechado não nasce por ali
+    await prisma.extratoImportacao.create({ data: { id: "iv", empresaId: "e1", contaBancariaId: "visa", arquivoNome: "x.ofx" } });
+    await prisma.extratoItem.createMany({ data: [["x1", -80], ["x2", -45]].map(([id, valor]) => ({ id, empresaId: "e1", contaBancariaId: "visa", importacaoId: "iv", idBanco: id, data: new Date("2026-02-26"), valor, descricao: "COMPRA" })) });
+    const lancada = await entrou(await compra({ descricao: "Do extrato", valorTotal: 80, dataCompetencia: "2026-02-26", ...VISTO }));
+    expect(await conciliar({ empresaId: "e1", usuarioId: "uA", itemId: "x1", chave: `cp:${lancada.id}` } as any)).toMatchObject({ ok: true });
+    expect(await novoLancamento({ empresaId: "e1", usuarioId: "uA", itemId: "x2", dados: { descricao: "Nova", categoriaId: "catD" } } as any)).toMatchObject({ ok: false, status: 409, erro: FEV });
+    // A despesa de campo paga no cartão da empresa também não entra no mês fechado
+    await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Rita", cpf: "1", telefone: "62900000000" } });
+    const campo = await prisma.despesaCampo.create({ data: { empresaId: "e1", tecnicoId: "t1", usuarioId: "uA", categoria: "COMBUSTIVEL", valor: 45, data: new Date("2026-02-25"), pagamento: "EMPRESA", contaBancariaId: "visa", clientId: "campo-1" } });
+    await expect(prisma.$transaction((tx: any) => lancarContaPagaDaDespesa(tx, { empresaId: "e1", despesaId: campo.id, contaBancariaId: "visa", usuarioId: "uA", comprovante: null }))).rejects.toMatchObject({ message: FEV });
+    expect(await despesas("2026-02")).toBe(+(fev - 360).toFixed(2));
+    await noRelogio();
+  });
+
   it("o pacote enviado de novo recomeça a lista; reabrir o mês tira", async () => {
     vi.setSystemTime(new Date("2026-03-16T15:00:00.000Z"));
     await prisma.pacoteContadorEnvio.create({ data: { empresaId: "e1", competencia: "2026-02", situacao: "ENVIADO", destinatarios: [], criadoEm: new Date("2026-03-16T14:00:00Z") } as any });

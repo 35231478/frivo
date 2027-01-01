@@ -29,6 +29,7 @@ import { usePainelOs } from "@/components/os/ficha/painel-os";
 import { ReabrirOs } from "@/components/os/reabrir-os";
 import { CompartilharOs } from "@/components/os/ficha/compartilhar-os";
 import { ArquivarAtividades } from "@/components/os/ficha/arquivar-atividades";
+import { MarcaRegistroDepois } from "@/components/os/ficha/dados-ficha";
 import { LinhaGarantiaOs, SeloGarantiaOs } from "@/components/os/ficha/garantia-os";
 
 /**
@@ -240,6 +241,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
         </div>
         {/* No celular, o selo tem a linha dele: ao lado do número passaria por baixo dos botões */}
         <div className="sm:hidden mt-2 empty:hidden" data-selo-garantia-celular><SeloGarantiaOs garantia={os.garantia} /></div>
+        <MarcaRegistroDepois marca={os.registroDepois} />
         {abas && <div className="mt-3 -mb-4">{abas}</div>}
       </header>
 

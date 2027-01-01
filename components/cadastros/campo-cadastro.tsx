@@ -374,6 +374,8 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
             onChange={(e) => { setBusca(e.target.value); setAtivo(0); setAberto(true); }}
             // O foco que a tela cheia põe no 1º campo ao abrir (data-foco-inicial) não abre a lista: só o da pessoa
             onFocus={(e) => { if (!e.currentTarget.hasAttribute("data-foco-inicial")) setAberto(true); cursorNoFim(e); subirAcimaDoTeclado(ref.current); }}
+            // O campo que já está com o foco (tela recém-aberta, Esc) não recebe outro focus: o clique também abre a lista
+            onClick={() => setAberto(true)}
             onKeyDown={teclado}
             role="combobox" aria-label={`Pesquisar ${sing}`} aria-autocomplete="list" {...aria} aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
             aria-activedescendant={aberto && linhas.length && !noNovo ? idOpcao(destacado) : undefined}

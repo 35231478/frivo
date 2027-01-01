@@ -18,6 +18,8 @@ export interface AtividadeAoVivo {
   status: string;
   iniciadaEm?: Date | string | null;
   dataAgendada?: Date | string | null;
+  /** O que já foi feito e falta concluir (lib/os/ja-feita): o serviço terminou, nada está correndo */
+  concluidaEm?: Date | string | null;
   /** Tem pausa aberta (motivo informado pelo técnico): parada, não ao vivo */
   pausada?: boolean;
   /** OS reaberta: a retomada (lib/pausas/regras › retomadaDaReabertura). O tempo conta daqui */
@@ -32,7 +34,7 @@ const ms = (v: Date | string | number) => (typeof v === "number" ? v : new Date(
 /** O início do que está correndo: a atividade em andamento e sem pausa que começou primeiro; null = nada correndo. */
 export function inicioAoVivo(atividades: readonly AtividadeAoVivo[]): string | null {
   let menor: number | null = null;
-  for (const a of atividades) {
+  for (const a of atividades.filter((x) => !x.concluidaEm)) {
     if (a.status !== "EM_ANDAMENTO" || a.pausada) continue;
     const t = (a.retomadaEm ?? inicioDaAtividade(a))?.getTime();
     if (t === undefined || !Number.isFinite(t)) continue;

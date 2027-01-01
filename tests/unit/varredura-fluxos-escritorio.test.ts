@@ -14,7 +14,9 @@ const ler = (p: string) => readFileSync(p, "utf8");
 describe("VO-40 — editar a visita manda só o que mudou", () => {
   it("o Editar atividade da ficha compara com o que abriu e não manda a equipe sem mudança", () => {
     const src = ler("components/os/ficha/editar-atividade.tsx");
-    expect(src).toMatch(/const \[inicialF\] = useState\(\(\) => f\)/);
+    // inicialF é o que veio gravado; a data sugerida no Agendar visita fica fora dele, e por isso vai no Salvar
+    expect(src).toMatch(/const \[inicialF\] = useState\(\(\) => \(\{/);
+    expect(src).toMatch(/const mudou = \(k: keyof typeof f\) => f\[k\] !== inicialF\[k\]/);
     expect(src).toMatch(/JSON\.stringify\(exec\) !== inicialExecucao/);
     expect(src).toMatch(/if \(!Object\.keys\(corpo\)\.length\) \{ onSalvo\(\); return; \}/);
     expect(src).not.toMatch(/\.\.\.corpoExecucao\(execucao\),\s*dataAgendada: f\.dataAgendada/);

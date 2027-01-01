@@ -5,7 +5,7 @@ import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, CheckCircle2, Copy, ExternalLink, Info, PenLine, Pencil, Printer, RotateCcw, Share2, X, XCircle } from "lucide-react";
+import { Ban, CalendarPlus, CheckCircle2, Copy, ExternalLink, Info, PenLine, Pencil, Printer, RotateCcw, Send, Share2, X, XCircle } from "lucide-react";
 import { escFechaPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
@@ -60,6 +60,8 @@ export interface DadosTopo {
   contatos?: { nome: string; principal: boolean }[];
   /** O valor que o cliente aprova, já escrito em reais ("Assinar agora") */
   total?: string;
+  /** Aprovado com a OS sem visita marcada, para quem agenda: a OS */
+  agendarOs?: { id: string } | null;
   /** Venda com data (aprovada, ainda se envia ao cliente) */
   venda?: boolean;
   /** O desconto que passou do limite do perfil (aguardando, aprovado ou recusado) */
@@ -162,7 +164,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
           ))}
         </nav>
         <div className="flex-1 overflow-y-auto overscroll-contain p-6 pb-[calc(1.5rem+var(--area-segura-baixo))]" data-conteudo-orcamento>{paineis[abaAtiva] ?? paineis.geral}</div>
-        <RodapeClienteAprovou topo={topo} />
+        <RodapeProximoPasso topo={topo} abrirCompartilhar={() => setJanela(true)} />
         <RodapeDesconto id={topo.id} codigo={topo.codigo} desconto={topo.desconto ?? null} />
         {vencido && (
           <div className="shrink-0 border-t border-surface-border bg-white px-6 py-3 flex items-center justify-center gap-2 text-sm text-ink-muted" data-aviso-vencido>
@@ -177,16 +179,39 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
   );
 }
 
-/** No celular, a resposta mais comum fica à vista; no computador continua em Mais opções */
+const hrefAgendar = (osId: string) => `/ordens/${osId}?agendar=1`;
+const RODAPE = "sm:hidden shrink-0 border-t border-surface-border bg-white px-4 py-3 pb-[calc(0.75rem+var(--area-segura-baixo))]";
+const BOTAO_RODAPE = "flex w-full items-center justify-center gap-2 min-h-11 rounded-lg bg-acento text-white text-sm font-semibold";
+
+/** No celular, o próximo passo fica à vista: enviar o rascunho, registrar a aprovação do enviado, agendar a OS do aprovado */
+function RodapeProximoPasso({ topo, abrirCompartilhar }: { topo: DadosTopo; abrirCompartilhar: () => void }) {
+  const { pode } = usePermissoes();
+  if (topo.etapa === "RASCUNHO" && !motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda, travaDaLinha(topo))) {
+    return (
+      <div className={RODAPE} data-rodape-enviar>
+        <button type="button" onClick={abrirCompartilhar} data-enviar-celular className={BOTAO_RODAPE}><Send className="w-4 h-4" aria-hidden /> Enviar ao cliente</button>
+      </div>
+    );
+  }
+  if (topo.agendarOs) {
+    return (
+      <div className={RODAPE} data-rodape-agendar>
+        <Link href={hrefAgendar(topo.agendarOs.id)} data-agendar-celular className={BOTAO_RODAPE}><CalendarPlus className="w-4 h-4" aria-hidden /> Agendar visita</Link>
+      </div>
+    );
+  }
+  return <RodapeClienteAprovou topo={topo} />;
+}
+
 function RodapeClienteAprovou({ topo }: { topo: DadosTopo }) {
   const { pode } = usePermissoes();
   const [aberto, setAberto] = useState(false);
   const aguardando = topo.etapa === "ENVIADO" || topo.etapa === "VISUALIZADO";
   if (!aguardando || !respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: false }).aprovou) return null;
   return (
-    <div className="sm:hidden shrink-0 border-t border-surface-border bg-white px-4 py-3 pb-[calc(0.75rem+var(--area-segura-baixo))]" data-rodape-aprovou>
+    <div className={RODAPE} data-rodape-aprovou>
       <button type="button" onClick={() => setAberto(true)} data-cliente-aprovou-celular
-        className="flex w-full items-center justify-center gap-2 min-h-11 rounded-lg bg-acento text-white text-sm font-semibold">
+        className={BOTAO_RODAPE}>
         <CheckCircle2 className="w-4 h-4" aria-hidden /> Cliente aprovou
       </button>
       <JanelaClienteAprovou orcamentoId={topo.id} aberto={aberto} onFechar={() => setAberto(false)} contatos={topo.contatos ?? []} />
@@ -208,6 +233,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   const trava = travaDaLinha(topo);
   const decidir = useDecidirDesconto(topo);
   const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda, trava);
+  const enviar = topo.etapa === "RASCUNHO" && !semCompartilhar;
   // Aprovado não reabre: o caminho é virar venda (que se edita) ou clonar
   const motivoLapis = topo.etapa === "APROVADO" && motivoEditar
     ? (venda ? "Sem permissão para editar a venda aprovada. Fale com o administrador." : "Orçamento aprovado: use Criar venda ou Clonar.") : motivoEditar;
@@ -317,15 +343,20 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
             </>
           )}
         </MenuAcoes>
-        <button type="button" onClick={abrirCompartilhar} disabled={!!semCompartilhar} title={semCompartilhar ?? undefined} aria-label="Compartilhar" className={BOTAO} data-compartilhar>
-          <Share2 className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Compartilhar</span>
+        {/* O rascunho pronto tem um próximo passo só: enviar. No celular, o botão com nome fica no rodapé */}
+        <button type="button" onClick={abrirCompartilhar} disabled={!!semCompartilhar} title={semCompartilhar ?? undefined} aria-label={enviar ? "Enviar ao cliente" : "Compartilhar"}
+          className={cn(BOTAO, enviar && "sm:border-acento sm:bg-acento sm:text-white sm:hover:bg-primary-700")} data-compartilhar>
+          {enviar ? <Send className="w-4 h-4" aria-hidden /> : <Share2 className="w-4 h-4" aria-hidden />} <span className="hidden sm:inline">{enviar ? "Enviar ao cliente" : "Compartilhar"}</span>
         </button>
+        {topo.agendarOs && (
+          <Link href={hrefAgendar(topo.agendarOs.id)} className="btn-primary max-sm:hidden" data-agendar-visita><CalendarPlus className="w-4 h-4" aria-hidden /> Agendar visita</Link>
+        )}
         <button type="button" onClick={fechar} className="w-9 h-9 max-md:w-11 max-md:h-11 inline-flex items-center justify-center rounded-lg border border-surface-border bg-white hover:bg-surface-alt"
           aria-label={venda ? "Fechar a venda" : "Fechar o orçamento"} title="Fechar (Esc)" data-fechar-orcamento>
           <X className="w-4 h-4" aria-hidden />
         </button>
       </div>
-      {resposta.aprovou && <JanelaClienteAprovou orcamentoId={topo.id} aberto={aprovando} onFechar={() => setAprovando(false)} />}
+      {resposta.aprovou && <JanelaClienteAprovou orcamentoId={topo.id} aberto={aprovando} onFechar={() => setAprovando(false)} contatos={topo.contatos ?? []} />}
       {assina && <JanelaAssinarAgora aberto={assinando} onFechar={() => setAssinando(false)}
         orcamento={{ id: topo.id, codigo: topo.codigo, tokenPublico: topo.tokenPublico, rascunho: topo.etapa === "RASCUNHO", nome: topo.nome, total: topo.total, quemAssina: topo.contatos?.find((c) => c.principal)?.nome }} />}
       {resposta.recusou && <JanelaClienteRecusou orcamentoId={topo.id} aberto={recusando} onFechar={() => setRecusando(false)} />}

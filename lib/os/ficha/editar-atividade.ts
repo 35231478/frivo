@@ -8,6 +8,7 @@
  *  - nenhuma das duas no futuro (5 minutos de folga para o relógio do aparelho);
  *  - a descrição da conclusão tem no máximo 10.000 caracteres (o contador do Field).
  */
+import { instanteBR, partesBR } from "@/lib/fuso";
 
 export const CONCLUSAO_MAX = 10_000;
 export const OBSERVACAO_MAX = 10_000;
@@ -42,7 +43,8 @@ export function conferirHorarios(p: PedidoHorarios, agora: Date): ResultadoHorar
   if (fim === "invalida") return { ok: false, erro: "Data de conclusão inválida. Confira o campo." };
   const iniciada = p.status === "EM_ANDAMENTO" || p.status === "CONCLUIDA";
   if (ini && !iniciada) return { ok: false, erro: "Só a atividade em andamento ou concluída tem data de início." };
-  if (fim && p.status !== "CONCLUIDA") return { ok: false, erro: "Só a atividade concluída tem data de conclusão." };
+  // Em andamento, só com o término já informado (o que já foi feito e falta concluir): a hora pode ser corrigida
+  if (fim && p.status !== "CONCLUIDA" && !(p.status === "EM_ANDAMENTO" && p.concluidaAntes)) return { ok: false, erro: "Só a atividade concluída tem data de conclusão." };
   const limite = agora.getTime() + FOLGA_FUTURO_MS;
   if ((ini && ini.getTime() > limite) || (fim && fim.getTime() > limite)) return { ok: false, erro: "O início e a conclusão não podem ficar no futuro. Confira a data e a hora." };
   const iniFinal = ini !== undefined ? ini : p.iniciadaAntes;
@@ -76,4 +78,11 @@ export function horariosForaDoPrevisto(p: {
     inicio: agenda !== null && ini !== null && Math.abs(ini - agenda) > FOLGA_PREVISTO_MS,
     conclusao: ini !== null && fim !== null && (duracao !== null ? Math.abs(fim - ini - duracao) > FOLGA_PREVISTO_MS : fim - ini > 24 * FOLGA_PREVISTO_MS),
   };
+}
+
+/** A data que "Agendar visita" já traz: a próxima hora cheia de hoje; depois das 17h, amanhã às 8h */
+export function proximoHorario(agora: Date): string {
+  const { ano, mes, dia, hora } = partesBR(agora);
+  const data = hora >= 17 ? instanteBR(ano, mes, dia + 1, 8) : instanteBR(ano, mes, dia, Math.max(hora + 1, 8));
+  return data.toISOString();
 }

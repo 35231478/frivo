@@ -38,7 +38,7 @@ export function escFechaPainelOs(x: { jaTratado: boolean; digitando: boolean; ou
  * As páginas fixas dentro de /ordens: não são OS. A camada por baixo (a lista, num link direto) não aparece nelas,
  * e a rota interceptada mostra a página no lugar, sem painel.
  */
-export const PAGINAS_FIXAS_ORDENS = ["nova", "etapas", "cumprimento", "conferir-materiais"] as const;
+export const PAGINAS_FIXAS_ORDENS = ["nova", "etapas", "cumprimento", "conferir-materiais", "ja-feita"] as const;
 export type PaginaFixaOrdens = (typeof PAGINAS_FIXAS_ORDENS)[number];
 
 export function ehIdDeOs(segmento: string): boolean {

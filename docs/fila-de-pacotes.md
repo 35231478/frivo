@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (31/12/2026)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498) e o BH (#2502) também já entraram. Na fila: BI.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502) e o BI (#2530) também já entraram. Na fila: BJ.
 
 ## Situação
 
@@ -27,7 +27,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BF | 32, de #2433 a #2466, sem o #2457 e o #2463 | `claude/pacote-fila-31-12-bf`, sobre a master | `ad0c13159` | #2493, já na master |
 | BG | 28, de #2467 a #2497, sem o #2468 | `claude/pacote-fila-31-12-bg`, sobre a master | `4778ca7ee` | #2498, já na master |
 | BH | 9 (#2420, #2429, #2432, #2457, #2463, #2468, #2499, #2500 e #2501) | `claude/pacote-fila-31-12-bh`, sobre a master | `60f44e49d` | #2502, já na master |
-| BI | 14, de #2503 a #2516 | `claude/pacote-fila-31-12-bi`, sobre a master | a ponta do ramo | PR próprio |
+| BI | 14, de #2503 a #2516 | `claude/pacote-fila-31-12-bi`, sobre a master | `fdfac4442` | #2530, já na master |
+| BJ | 24, de #2517 a #2529 e de #2531 a #2541 | `claude/pacote-bj`, sobre a master | a ponta do ramo | PR próprio |
 
 - **O que chegar agora:** o que vier depois do #2516 vai para o BJ.
 - **Suíte inteira:** só na CI do PR de cada pacote.
@@ -362,9 +363,33 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - etiqueta QR de cadastro inativo no app, com e sem sinal;
   - Frivo IA: "fecha a OS", com a frase lida pela IA de verdade. Nos testes, o modelo é simulado.
 
+### BJ
+
+- **PRs:** de #2517 a #2529 e de #2531 a #2541. No Fechar a OS, a ordem é #2536, #2517, #2541, #2537 e #2538. Na OS do que já foi feito, #2527, #2528 e #2529.
+- **SQL:** os do #2527, do #2533 e do #2534, já aplicados em produção. Nenhum outro.
+- **Conflitos de texto, com os dois lados mantidos:** #2524 com os Primeiros passos do BI, e #2537 e #2538 com o #2541 (Fechar a OS).
+- **Consertado no pacote:**
+  - o envio do orçamento (#2521) procurava o e-mail do cliente sem conferir a empresa. Agora confere;
+  - a leitura do material lançado no app (#2538) também passa a conferir a empresa;
+  - a tabela de telas sem dado ganhou as telas novas (#2528, #2529, #2534 e #2536) e a biblioteca no padrão (#2535).
+- **Cruzamentos com teste novo:**
+  - serviço de 5 m com composição no Fechar a OS: o previsto já vem com 5 m, e a peça à parte é cobrada por essa quantidade (#2533, #2537 e #2538);
+  - o mesmo serviço, com 5,125 m já lançados no app: a baixa é uma só;
+  - metro adicional importado da biblioteca: 5 m usam 5 vezes o material (#2507 e #2533);
+  - Agendar visita do orçamento aprovado abre o campo de data e hora (#2522 e #2525).
+- **Para conferir:**
+  - contrato de 12 meses criado antes do #2519, sem início na proposta, continua sem término;
+  - OS antiga com o mesmo produto baixado pelo app e pelo consumo continua com as duas saídas (#2538).
+- **Olhar primeiro:**
+  - Fechar a OS falando: categoria, conta de recebimento, parcelas e forma de pagamento ditas na frase;
+  - Serviço já feito, no escritório e no app, com microfone e câmera num aparelho de verdade;
+  - Serviço, Formação de preço: o cartão com a conta e o preço sugerido;
+  - Nova OS e orçamento com serviço de mais de uma unidade: os materiais acompanham a quantidade;
+  - proposta de contrato: desconto e término em uma data.
+
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. O do BI (#2507) já está em produção.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI e do BJ já estão em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -396,6 +421,9 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 | BG | `2027-07-22_contrato_equipe_preventiva.sql`, já aplicado em produção, com as colunas da reserva |
 | BG | `2027-07-24_documentos_em_lote.sql`, já aplicado em produção |
 | BI | `2027-07-25_biblioteca_climatizacao.sql`, já aplicado em produção |
+| BJ | `2027-07-25_os_registro_depois.sql`, já aplicado em produção |
+| BJ | `2027-07-25_material_por_unidade.sql`, já aplicado em produção |
+| BJ | `2027-07-26_formacao_de_preco.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -405,7 +433,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BI:** com a CI verde, merge. O que chegar depois vai para o BJ.
+1. **BJ:** com a CI verde, merge. O que chegar depois do #2541 vai para o BK.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

@@ -450,7 +450,7 @@ export const EQUIPAMENTO = {
 function camposCatalogo(exemplo: string): CampoRapido[] {
   return [
     { nome: "nome", label: "Nome", obrigatorio: true, placeholder: exemplo },
-    { nome: "unidade", label: "Unidade", colunas: 2, placeholder: "un" },
+    { nome: "unidade", label: "Unidade", colunas: 2, placeholder: "un", temPadrao: true },
     { nome: "valorPadrao", label: "Valor de venda (R$)", colunas: 4, inputMode: "decimal", placeholder: "0,00" },
   ];
 }
