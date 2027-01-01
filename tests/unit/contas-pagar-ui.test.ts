@@ -234,7 +234,9 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect($$("[data-cartoes-pagar] [data-cartao-conta]").map((e) => e.getAttribute("data-cartao-conta"))).toEqual(["cp1", "cp2"]);
     const c2 = $("[data-cartao-conta=cp2]")!;
     expect(txt(c2)).toContain("R$ 98.765,40");
-    expect(txt(c2)).toContain("Vence 02/11/2026");
+    // Vencida: a data e há quanto tempo, sem o "Vence" ao lado de "venceu há"
+    expect(txt(c2)).toMatch(/02\/11\/2026 ?venceu (ontem|há)/);
+    expect(txt(c2)).not.toContain("Vence 02/11/2026");
     expect(txt(c2)).toContain("Falta R$ 98.000,00");
     expect($("button[aria-label^='Ver detalhes']", c2)).not.toBeNull(); // PR C: o cartão abre o painel do detalhe
     expect($("button", c2)).not.toBeNull(); // o ⋮
