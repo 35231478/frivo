@@ -74,6 +74,18 @@ async function digitar(el: Element | null | undefined, v: string) {
 const erroDoCampo = (nome: string) => $(`[data-campo-nome="${nome}"]`)?.querySelector("[data-erro-campo]")?.textContent ?? null;
 const escritas = () => chamadas.filter((c) => c.metodo !== "GET");
 
+describe("Nova OS da próxima manutenção (Cliente confirmou)", () => {
+  it("abre no dia combinado, não em hoje", async () => {
+    respostas["GET /api/retornos/r1/preenchimento"] = { status: 200, corpo: { id: "r1", clienteId: "c1", unidadeId: null, tipoOsId: null, equipamentoIds: [], descricao: "Manutenção Preventiva programada", rotulo: "Manutenção Preventiva", dataPrevista: "2099-02-20" } };
+    window.history.replaceState(null, "", "/ordens/nova?retornoId=r1");
+    const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
+    await montar(createElement(NovaOrdemPage));
+    window.history.replaceState(null, "", "/ordens/nova");
+    const agenda = [...document.querySelectorAll<HTMLInputElement>('[data-campo-nome="agendarPara"] input')].map((i) => i.value).join(" ");
+    expect(agenda).toMatch(/20\/02\/2099|2099-02-20/);
+  });
+});
+
 describe("Nova OS: cada erro no seu campo", () => {
   it("sem cliente, sem tipo de OS, sem quem executa e sem descrição: os quatro marcados, a faixa resume e o foco vai ao cliente; nada vai ao servidor", async () => {
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");

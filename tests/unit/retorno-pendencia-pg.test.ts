@@ -201,6 +201,8 @@ describe.skipIf(!URL_PG)("Retorno programado: pendência Confirmar manutenção 
     const p = await json(await preencher.GET(new NextRequest("http://localhost/api/retornos/rCasa/preenchimento"), ctx("rCasa")));
     expect(p.json).toMatchObject({ id: "rCasa", clienteId: "c1", unidadeId: "un1", tipoOsId: "tPrev", equipamentoIds: expect.arrayContaining(["eqSala", "eqQuarto"]) });
     expect(p.json.descricao).toContain("Manutenção preventiva programada");
+    // O dia combinado vai junto: a visita nasce nele, não em hoje
+    expect(p.json.dataPrevista).toBe((await situacao("rCasa")).dataPrevista.toISOString().slice(0, 10));
     expect((await preencher.GET(new NextRequest("http://localhost/x"), ctx("rFechado"))).status).toBe(409);
     expect((await json(await preencher.GET(new NextRequest("http://localhost/x"), ctx("rOutra")))).json).toEqual({ erro: MSG_RETORNO_NAO_ENCONTRADO });
 

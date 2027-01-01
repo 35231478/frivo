@@ -196,6 +196,8 @@ export async function desistirRetorno(
 export interface PreenchimentoDoRetorno {
   id: string; clienteId: string; unidadeId: string | null; tipoOsId: string | null; equipamentoIds: string[];
   descricao: string; rotulo: string;
+  /** O dia combinado ("AAAA-MM-DD"): a visita da Nova OS nasce nele */
+  dataPrevista: string;
 }
 
 export async function preenchimentoDoRetorno(empresaId: string, id: string): Promise<Falha | { ok: true; dados: PreenchimentoDoRetorno }> {
@@ -213,6 +215,7 @@ export async function preenchimentoDoRetorno(empresaId: string, id: string): Pro
     ok: true,
     dados: {
       id: r.id, clienteId: r.clienteId, unidadeId: r.unidadeId, tipoOsId: r.tipoOsId, equipamentoIds: r.equipamentos.map((e) => e.equipamentoId),
+      dataPrevista: dataISO(r.dataPrevista)!,
       descricao: descricaoDoRetorno(r.tipoOs?.nome ?? null, data),
       rotulo: `${r.tipoOs?.nome ?? "Manutenção"} de ${r.cliente.nomeFantasia || r.cliente.nome}, prevista para ${data}`,
     },
