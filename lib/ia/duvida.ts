@@ -4,6 +4,7 @@
  *    e cada opção refaz a mesma pergunta com a data inteira;
  *  - nome repetido: as opções que a ferramenta devolveu (`escolher`) viram botões abaixo da resposta.
  */
+import { baixaDita } from "@/lib/ia/pedido-baixa";
 import { normalizarFala, semAcento, type OutraLeitura, type PeriodoFala } from "@/lib/ia/entender";
 
 export interface OpcaoIA {
@@ -37,6 +38,7 @@ export function duvidaDoPeriodo(pergunta: string, p: PeriodoFala): { resposta: s
   // "até dia 10": a leitura vale pelo fim, não pelo intervalo desde hoje
   const nome = (x: OutraLeitura) => (x.mes ? semIntervalo(x.rotulo) : /^ate /.test(p.expressao) ? x.rotulo.split(" a ").at(-1)! : x.rotulo);
   const leituras = [p as OutraLeitura, p.ambiguo].sort((a, b) => a.ate.localeCompare(b.ate)).map(nome);
+  if (baixaDita(normalizarFala(pergunta))) return null;
   return {
     resposta: `Qual período: ${leituras.join(" ou ")}?`,
     opcoes: leituras.map((r) => ({ rotulo: maiuscula(r), pergunta: comPeriodo(pergunta, p.expressao, r) })),
