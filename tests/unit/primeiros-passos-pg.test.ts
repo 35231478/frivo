@@ -158,6 +158,9 @@ describe.skipIf(!URL_PG)("Empresa nova (PostgreSQL real)", () => {
     await corte(DEPOIS);
     expect(await criar("52998224725")).toBe(tipos);
     expect(await criar("11144477735", { competenciaIds: [] })).toBe(0); // desmarcou na ficha: vale a escolha
+    // Cadastrado dentro da OS (manda só o tipo dela): na empresa nova, nasce habilitado em todos
+    const um = (await prisma.tipoOs.findFirst({ where: { empresaId, ativo: true } })).id;
+    expect(await criar("12345678909", { competenciaIds: [um], cadastroCurto: true })).toBe(tipos);
     await corte(ANTES);
     expect(await criar("39053344705")).toBe(0);
   });

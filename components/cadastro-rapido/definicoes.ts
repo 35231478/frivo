@@ -273,7 +273,8 @@ export const TECNICO = {
       nome: v.nome,
       cpf: formatarCpfCnpj(cpf),
       telefone: v.telefone,
-      competenciaIds: competenciaId ? [competenciaId] : [],
+      // Sem tipo, nada vai: "nenhuma habilidade" é escolha da ficha, não do cadastro curto (na empresa nova, vêm todas)
+      ...(competenciaId && { competenciaIds: [competenciaId] }), cadastroCurto: true,
     }, "Não foi possível cadastrar o colaborador. Tente de novo.");
   },
 };
