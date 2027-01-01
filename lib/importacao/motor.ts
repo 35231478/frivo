@@ -20,7 +20,8 @@ import type { Celula, Tabela } from "@/lib/folha/planilha";
 import type { Acao } from "@/lib/permissoes";
 import type { ContasNoFrivo } from "@/lib/importacao/ja-lancada";
 import type { ContaDaLinha, Ligacao, LinhaComConta } from "@/lib/importacao/contas-iguais";
-import { avisosDeTelefone } from "@/lib/importacao/aviso-telefone";
+import { avisosDeTelefone, CAMPOS_TELEFONE } from "@/lib/importacao/aviso-telefone";
+import { semZeroDeDiscagem } from "@/lib/importacao/telefones";
 import { desprotegerFormula } from "@/lib/exportacao/formula";
 import { avisoDeAcento, consertarTabela } from "@/lib/importacao/acento";
 import { errosDeFormato, type TipoColuna } from "@/lib/importacao/formato-coluna";
@@ -439,6 +440,7 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
     const acento = avisoDeAcento(original[linha - 1], l);
     const atual = ctx.atuais?.get(texto(v.id_sistema) ?? "");
     if (atual) for (const c of def.colunas) if (!c.obrig && c.chave !== "id_sistema" && mesmoValor(v[c.chave], atual[c.chave])) v[c.chave] = null;
+    for (const c of CAMPOS_TELEFONE) if (typeof v[c] === "string") v[c] = semZeroDeDiscagem(v[c] as string);
     preparar?.(v);
     let r: ResultadoLinha;
     const mudou = colunasMudadas(def, ctx, v);
