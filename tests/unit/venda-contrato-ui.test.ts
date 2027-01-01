@@ -172,13 +172,14 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     for (const t of ["ORCAMENTO", "AVULSA"]) expect($(`[data-tipo-venda-opcao=${t}]`)!.hasAttribute("disabled") || $(`[data-tipo-venda-opcao=${t}]`)!.getAttribute("aria-disabled") === "true", t).toBe(true);
   });
 
-  it("Mandar antes como proposta (Opções avançadas) leva ao orçamento em andamento, com o cliente e os itens; Aprovada volta ao contrato", async () => {
+  it("Mandar antes como proposta, ao lado do tipo da venda, leva ao orçamento em andamento, com o cliente e os itens; Aprovada volta ao contrato", async () => {
     await montar();
     await adicionarServico();
     await tipo("RECORRENTE");
-    const chaves = $$("[data-aguardar-assinatura] button[role=switch]");
-    expect(chaves).toHaveLength(2);
-    await clicar(chaves[1]);
+    expect($$("[data-aguardar-assinatura] button[role=switch]")).toHaveLength(1);
+    const chave = $("[data-informacoes-contrato] [data-mandar-proposta] button[role=switch]");
+    expect(chave).not.toBeNull();
+    await clicar(chave);
     expect($("[data-formulario-contrato]")).toBeNull();
     expect($<HTMLSelectElement>("[data-situacao-venda]")!.value).toBe("EM_ANDAMENTO");
     expect(document.body.innerHTML).toContain("Limpeza de split");
@@ -203,7 +204,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
 
   it("sem a permissão de orçamento, a proposta não é oferecida", async () => {
     await montar({ vendaInicial: "RECORRENTE", venda: undefined, soContrato: "Pede a permissão Orçamentos › Criar." });
-    expect($$("[data-aguardar-assinatura] button[role=switch]")).toHaveLength(1);
+    expect($("[data-mandar-proposta]")).toBeNull();
   });
 
   it("Mandar antes como proposta leva o que já foi digitado no contrato", async () => {
@@ -212,7 +213,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await tipo("RECORRENTE");
     await digitar($("input[name=nome]"), "Manutenção com PMOC");
     await escolher($<HTMLSelectElement>("[data-dia-geracao]"), "5");
-    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    await clicar($("[data-mandar-proposta] button[role=switch]"));
     expect($<HTMLInputElement>("[data-nome-orcamento]")!.value).toBe("Manutenção com PMOC");
     await salvar();
     expect(postOrcamento()).toMatchObject({ tipo: "PROPOSTA_CONTRATO", nome: "Manutenção com PMOC", valorMensal: "500", diaFaturamento: "5", vigenciaMeses: "12", frequenciaContrato: "MENSAL" });
