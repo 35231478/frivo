@@ -30,6 +30,7 @@ import { fornecedorDoClienteComDocumento, type MarcarSemCampo } from "@/lib/clie
 import { criarProdutoComCodigo } from "@/lib/cadastros/codigos-server";
 import { Prisma, type StatusNotaCompra } from "@prisma/client";
 import { z } from "zod";
+import { darDocumentoAoFornecedorPeloNome } from "@/lib/compras/fornecedor-pelo-nome-server";
 import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj, formatarData } from "@/lib/utils";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
@@ -67,6 +68,11 @@ const so = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
 const dataBr = (d: Date) => formatarData(d); // dia de Brasília
 
 /* ───────── Importar ───────── */
+async function semRepetirFornecedor(empresaId: string, docs: string[], emitente: { cnpj: string; nome: string; fantasia?: string | null }) {
+  if (await prisma.fornecedor.count({ where: { empresaId, documento: { in: docs } } })) return;
+  await darDocumentoAoFornecedorPeloNome(prisma, empresaId, emitente.cnpj, [emitente.nome, emitente.fantasia]);
+}
+
 export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
   empresaId: string; usuarioId: string | null; xml: string;
   /** Cadastro único, fase 2: quem importa e se pode marcar Fornecedor (o CNPJ que já é de um cliente liga a ele) */
@@ -93,6 +99,8 @@ export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
   // importa precisa poder marcar); só sem nenhum cadastro nasce um fornecedor novo
   const doCliente = await prisma.fornecedor.count({ where: { empresaId, documento: { in: docs } } })
     ? null : await fornecedorDoClienteComDocumento(empresaId, nfe.emitente.cnpj, marcar);
+  // Cadastrado só com o nome: ganha o CNPJ da nota e é achado abaixo
+  if (!doCliente) await semRepetirFornecedor(empresaId, docs, nfe.emitente);
   const fornecedor = await prisma.fornecedor.findFirst({ where: { empresaId, ...(doCliente ? { id: doCliente.fornecedorId } : { documento: { in: docs } }) }, select: { id: true, nome: true, ...padroes } })
     ?? await prisma.fornecedor.create({
       data: { empresaId, nome: nfe.emitente.nome || nfe.emitente.fantasia || formatarCpfCnpj(nfe.emitente.cnpj), documento: nfe.emitente.cnpj, telefone: nfe.emitente.telefone, email: nfe.emitente.email },
