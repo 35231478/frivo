@@ -6,9 +6,10 @@ import {
   Camera, Loader2, ShieldAlert, Sparkles, AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight,
   DoorOpen, QrCode, Keyboard, Pencil, Star, Tag,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import { opcoesTipoEquipamento, PREFIXO_TIPO_CUSTOM, type TipoEquipamentoCadastro } from "@/lib/cadastros/tipos-equipamento";
 import { Input } from "@/components/ui/input";
+import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
@@ -39,20 +40,20 @@ const FASES = ["Monofásico", "Bifásico", "Trifásico"];
 const PREFIXO_CUSTOM = PREFIXO_TIPO_CUSTOM;
 const CAMPOS_TIPO: CampoRapido[] = [{ nome: "nome", label: "Nome do tipo", obrigatorio: true, placeholder: "Ex: Cortina de ar, Bebedouro" }];
 
-/** Ordem do mini-questionário (o que a IA não leu é perguntado nesta ordem). */
-const PERGUNTAS: { campo: Campo; pergunta: string; rotulo: string; obrigatorio?: boolean; tipo: "texto" | "select" | "tipo" | "capacidade"; opcoes?: string[]; placeholder?: string; inputMode?: "decimal" | "numeric" }[] = [
-  { campo: "tipo", rotulo: "Tipo", pergunta: "Qual é o tipo do equipamento?", obrigatorio: true, tipo: "tipo" },
-  { campo: "marca", rotulo: "Marca", pergunta: "Qual é a marca?", tipo: "texto", placeholder: "Ex: LG, Carrier, Daikin" },
-  { campo: "modelo", rotulo: "Modelo", pergunta: "Qual é o modelo?", tipo: "texto", placeholder: "Como está na etiqueta" },
-  { campo: "capacidade_valor", rotulo: "Capacidade", pergunta: "Qual é a capacidade térmica?", tipo: "capacidade" },
-  { campo: "tensao", rotulo: "Tensão", pergunta: "Qual é a tensão?", tipo: "select", opcoes: TENSOES },
-  { campo: "fluido", rotulo: "Fluido refrigerante", pergunta: "Qual é o fluido refrigerante?", tipo: "select", opcoes: FLUIDOS },
-  { campo: "numero_serie", rotulo: "Nº de série", pergunta: "Qual é o número de série?", tipo: "texto", placeholder: "S/N" },
-  { campo: "fase", rotulo: "Fase", pergunta: "Monofásico, bifásico ou trifásico?", tipo: "select", opcoes: FASES },
-  { campo: "tag_patrimonio", rotulo: "Patrimônio / TAG", pergunta: "Tem patrimônio ou TAG do cliente?", tipo: "texto", placeholder: "Ex: PAT-00123, TAG AC-07" },
-  { campo: "ano_fabricacao", rotulo: "Ano de fabricação", pergunta: "Qual é o ano de fabricação?", tipo: "texto", placeholder: "Ex: 2022", inputMode: "numeric" },
-  { campo: "potencia_kw", rotulo: "Potência (kW)", pergunta: "Qual é a potência elétrica (kW)?", tipo: "texto", placeholder: "Ex: 1,15", inputMode: "decimal" },
-  { campo: "corrente_nominal_a", rotulo: "Corrente nominal (A)", pergunta: "Qual é a corrente nominal (A)?", tipo: "texto", placeholder: "Ex: 5,2", inputMode: "decimal" },
+/** O que a etiqueta não respondeu aparece junto, numa tela só, nesta ordem. */
+const PERGUNTAS: { campo: Campo; rotulo: string; obrigatorio?: boolean; tipo: "texto" | "select" | "tipo" | "capacidade"; opcoes?: string[]; placeholder?: string; inputMode?: "decimal" | "numeric" }[] = [
+  { campo: "tipo", rotulo: "Tipo", obrigatorio: true, tipo: "tipo" },
+  { campo: "marca", rotulo: "Marca", tipo: "texto", placeholder: "Ex: LG, Carrier, Daikin" },
+  { campo: "modelo", rotulo: "Modelo", tipo: "texto", placeholder: "Como está na etiqueta" },
+  { campo: "capacidade_valor", rotulo: "Capacidade", tipo: "capacidade" },
+  { campo: "tensao", rotulo: "Tensão", tipo: "select", opcoes: TENSOES },
+  { campo: "fluido", rotulo: "Fluido refrigerante", tipo: "select", opcoes: FLUIDOS },
+  { campo: "numero_serie", rotulo: "Nº de série", tipo: "texto", placeholder: "S/N" },
+  { campo: "fase", rotulo: "Fase", tipo: "select", opcoes: FASES },
+  { campo: "tag_patrimonio", rotulo: "Patrimônio / TAG", tipo: "texto", placeholder: "Ex: PAT-00123, TAG AC-07" },
+  { campo: "ano_fabricacao", rotulo: "Ano de fabricação", tipo: "texto", placeholder: "Ex: 2022", inputMode: "numeric" },
+  { campo: "potencia_kw", rotulo: "Potência (kW)", tipo: "texto", placeholder: "Ex: 1,15", inputMode: "decimal" },
+  { campo: "corrente_nominal_a", rotulo: "Corrente nominal (A)", tipo: "texto", placeholder: "Ex: 5,2", inputMode: "decimal" },
 ];
 const ROTULO: Record<string, string> = Object.fromEntries(PERGUNTAS.map((p) => [p.campo, p.rotulo]));
 
@@ -94,7 +95,6 @@ export function CadastroPorFoto() {
   const [duvidosos, setDuvidosos] = useState<Set<string>>(new Set());
   const [outrasInfos, setOutrasInfos] = useState("");
   const [faltantes, setFaltantes] = useState<Campo[]>([]);
-  const [idxPergunta, setIdxPergunta] = useState(0);
   const [erroEtapa, setErroEtapa] = useState("");
 
   // Local
@@ -104,6 +104,8 @@ export function CadastroPorFoto() {
   const [unidadeId, setUnidadeId] = useState("");
   const [setor, setSetor] = useState("");
   const [ambiente, setAmbiente] = useState("");
+  const [dataInstalacao, setDataInstalacao] = useState("");
+  const [garantiaAte, setGarantiaAte] = useState("");
   const [lendoPlaca, setLendoPlaca] = useState(false);
   const [avisoPlaca, setAvisoPlaca] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
 
@@ -177,7 +179,7 @@ export function CadastroPorFoto() {
     if (motivo) setAviso({ tipo: "erro", texto: motivo });
     setLidosPelaIa(new Set()); setDuvidosos(new Set());
     const todos = PERGUNTAS.map((p) => p.campo);
-    setFaltantes(todos); setIdxPergunta(0);
+    setFaltantes(todos);
     setEtapa("faltantes");
   }
 
@@ -203,7 +205,7 @@ export function CadastroPorFoto() {
     setValores(novos); setLidosPelaIa(lidos); setDuvidosos(new Set(d.duvidosos ?? []));
     setOutrasInfos(d.outras_informacoes ?? "");
     setFaltantes(PERGUNTAS.map((p) => p.campo).filter((c) => !lidos.has(c)));
-    setIdxPergunta(0);
+   
     setEtapa(lidos.size ? "conferencia" : "faltantes");
     if (!lidos.size) setAviso({ tipo: "erro", texto: "A IA não encontrou nenhum dado nesta etiqueta. Preencha manualmente." });
   }
@@ -213,17 +215,16 @@ export function CadastroPorFoto() {
     const vazios = [...lidosPelaIa].filter((c) => !valores[c].trim());
     // Campo lido e apagado na conferência volta para o questionário
     setFaltantes(PERGUNTAS.map((p) => p.campo).filter((c) => !lidosPelaIa.has(c) || vazios.includes(c)));
-    setIdxPergunta(0);
+   
     setEtapa("faltantes");
   }
 
-  /* ───────── 3. Mini-questionário ───────── */
-  const perguntaAtual = PERGUNTAS.find((p) => p.campo === faltantes[idxPergunta]);
-  function proximaPergunta(pular = false) {
+  /* ───────── 3. O que falta, numa tela só ───────── */
+  function confirmarFaltantes() {
     setErroEtapa("");
-    if (!perguntaAtual) { setEtapa("local"); return; }
-    if (!pular && perguntaAtual.obrigatorio && !valores[perguntaAtual.campo].trim()) { setErroEtapa("Campo obrigatório."); return; }
-    if (idxPergunta + 1 >= faltantes.length) setEtapa("local"); else setIdxPergunta((i) => i + 1);
+    const falta = PERGUNTAS.find((p) => p.obrigatorio && faltantes.includes(p.campo) && !valores[p.campo].trim());
+    if (falta) { setErroEtapa(`Informe o campo ${falta.rotulo}.`); return; }
+    setEtapa("local");
   }
   useEffect(() => { if (etapa === "faltantes" && faltantes.length === 0) setEtapa("local"); }, [etapa, faltantes]);
 
@@ -252,6 +253,7 @@ export function CadastroPorFoto() {
   function confirmarLocal() {
     setErroEtapa("");
     if (!clienteId || !unidadeId) { setErroEtapa("Escolha o cliente e o endereço/unidade."); return; }
+    if (dataInstalacao && garantiaAte && garantiaAte < dataInstalacao) { setErroEtapa("O fim da garantia deve ser depois da instalação."); return; }
     setEtapa("revisao");
   }
 
@@ -283,6 +285,10 @@ export function CadastroPorFoto() {
         correnteNominal: valores.corrente_nominal_a.trim() || undefined,
         setor: setor.trim() || undefined,
         localizacao: ambiente.trim() || undefined,
+        dataInstalacao: dataInstalacao || undefined,
+        // Como na troca de equipamento: a garantia começa na instalação
+        garantiaInicio: (garantiaAte && dataInstalacao) || undefined,
+        garantiaAte: garantiaAte || undefined,
         observacoesTecnicas: obsIa || undefined,
         // Capa (fotos[0]) = equipamento por completo; a etiqueta fica como foto de apoio, nunca como capa
         fotos: [fotoFrente, foto, fotoExtra].filter((x): x is string => !!x),
@@ -305,7 +311,7 @@ export function CadastroPorFoto() {
 
   function recomecar() {
     setEtapa("foto"); setFoto(null); setFotoFrente(null); setFotoExtra(null); setQualidade(null); setAviso(null); setValores(VAZIO); setLidosPelaIa(new Set());
-    setDuvidosos(new Set()); setOutrasInfos(""); setFaltantes([]); setIdxPergunta(0); setSetor(""); setAmbiente("");
+    setDuvidosos(new Set()); setOutrasInfos(""); setFaltantes([]); setSetor(""); setAmbiente(""); setGarantiaAte("");
     setAvisoPlaca(null); setSalvo(null); setErroEtapa("");
   }
 
@@ -316,7 +322,7 @@ export function CadastroPorFoto() {
   const idxEtapa = PASSOS.findIndex((p) => p.id === etapa);
 
   /* ───────── Render ───────── */
-  const campoInput = (p: (typeof PERGUNTAS)[number], autoFocus = false) => {
+  const campoInput = (p: (typeof PERGUNTAS)[number]) => {
     const v = valores[p.campo];
     const duvida = duvidosos.has(p.campo);
     const cls = cn(duvida && "border-atencao bg-atencao-claro/50");
@@ -332,7 +338,7 @@ export function CadastroPorFoto() {
     if (p.tipo === "capacidade")
       return (
         <div className="flex gap-2">
-          <Input aria-label="Capacidade" value={v} onChange={(e) => set("capacidade_valor", e.target.value)} inputMode="decimal" autoFocus={autoFocus}
+          <Input aria-label="Capacidade" value={v} onChange={(e) => set("capacidade_valor", e.target.value)} inputMode="decimal"
             placeholder={valores.capacidade_unidade === "TR" ? "Ex: 5" : "Ex: 12000"} className={cls} />
           <Select aria-label="Unidade da capacidade" value={valores.capacidade_unidade || "BTU/h"} onChange={(e) => set("capacidade_unidade", e.target.value)} className="w-28 shrink-0">
             <option value="BTU/h">BTU/h</option><option value="TR">TR</option>
@@ -345,7 +351,7 @@ export function CadastroPorFoto() {
           {(v && !p.opcoes!.includes(v) ? [v, ...p.opcoes!] : p.opcoes!).map((o) => <option key={o} value={o}>{o}</option>)}
         </Select>
       );
-    return <Input aria-label={p.rotulo} value={v} onChange={(e) => set(p.campo, e.target.value)} placeholder={p.placeholder} inputMode={p.inputMode} autoFocus={autoFocus} className={cls} />;
+    return <Input aria-label={p.rotulo} value={v} onChange={(e) => set(p.campo, e.target.value)} placeholder={p.placeholder} inputMode={p.inputMode} className={cls} />;
   };
 
   return (
@@ -464,28 +470,19 @@ export function CadastroPorFoto() {
           </>
         )}
 
-        {/* ── 3. Mini-questionário ── */}
-        {etapa === "faltantes" && perguntaAtual && (
-          <div data-pergunta={perguntaAtual.campo} className="space-y-4">
-            <p className="text-xs font-semibold text-ink-muted">Pergunta {idxPergunta + 1} de {faltantes.length}{perguntaAtual.obrigatorio ? " · obrigatória" : ""}</p>
-            <h2 className="text-lg font-semibold text-ink">{perguntaAtual.pergunta}</h2>
-            {campoInput(perguntaAtual, true)}
-            {erroEtapa && <p className="text-sm text-atrasado">{erroEtapa}</p>}
-            <div className="flex gap-2">
-              {idxPergunta > 0 && (
-                <button type="button" onClick={() => { setErroEtapa(""); setIdxPergunta((i) => i - 1); }} className="px-3 py-2.5 rounded-lg border border-surface-border text-sm text-ink hover:bg-surface-alt" title="Pergunta anterior">
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-              )}
-              {!perguntaAtual.obrigatorio && (
-                <button type="button" onClick={() => proximaPergunta(true)} className="px-4 py-2.5 rounded-lg border border-surface-border text-sm text-ink-muted hover:bg-surface-alt">
-                  Pular
-                </button>
-              )}
-              <button type="button" onClick={() => proximaPergunta()} className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
-                Próxima <ChevronRight className="w-4 h-4" />
-              </button>
+        {/* ── 3. O que falta ── */}
+        {etapa === "faltantes" && faltantes.length > 0 && (
+          <div className="space-y-4" data-completar>
+            <h2 className="font-semibold text-ink">Completar os dados</h2>
+            <div className="space-y-3">
+              {PERGUNTAS.filter((p) => faltantes.includes(p.campo)).map((p) => (
+                <FormField key={p.campo} label={p.rotulo} required={p.obrigatorio}>{campoInput(p)}</FormField>
+              ))}
             </div>
+            {erroEtapa && <p role="alert" className="text-sm text-atrasado">{erroEtapa}</p>}
+            <button type="button" onClick={confirmarFaltantes} className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
+              Continuar <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
         )}
 
@@ -524,6 +521,8 @@ export function CadastroPorFoto() {
               <FormField label="Ambiente" dica="Sala ou ambiente de instalação.">
                 <Input aria-label="Ambiente" value={ambiente} onChange={(e) => setAmbiente(e.target.value)} placeholder="Ex: Sala 201" />
               </FormField>
+              <FormField label="Data de instalação"><InputData aria-label="Data de instalação" value={dataInstalacao} onChange={setDataInstalacao} /></FormField>
+              <FormField label="Fim da garantia" dica="Do fabricante ou da instalação, a que valer para o equipamento."><InputData aria-label="Fim da garantia" value={garantiaAte} onChange={setGarantiaAte} /></FormField>
             </div>
             {erroEtapa && <p className="text-sm text-atrasado">{erroEtapa}</p>}
             <button type="button" onClick={confirmarLocal} className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
@@ -546,6 +545,8 @@ export function CadastroPorFoto() {
                 ["Nº de série", valores.numero_serie],
                 ["Patrimônio / TAG", valores.tag_patrimonio],
                 ["Local", [unidades.find((u) => u.id === unidadeId)?.nome, setor, ambiente].filter(Boolean).join(" › ")],
+                ["Data de instalação", dataInstalacao && formatarData(dataInstalacao)],
+                ["Fim da garantia", garantiaAte && formatarData(garantiaAte)],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3 px-3 py-2">
                   <dt className="text-ink-muted">{k}</dt><dd className="text-ink font-medium text-right break-all">{v || "—"}</dd>
@@ -554,7 +555,7 @@ export function CadastroPorFoto() {
             </dl>
             <AvisoSerieDuplicada numero={valores.numero_serie} leva={leva} />
             <div className="flex gap-2 text-xs">
-              <button type="button" onClick={() => { setFaltantes(PERGUNTAS.map((p) => p.campo)); setIdxPergunta(0); setEtapa("faltantes"); }} className="inline-flex items-center gap-1 text-primary-600 hover:underline"><Pencil className="w-3 h-3" /> Corrigir dados</button>
+              <button type="button" onClick={() => { setFaltantes(PERGUNTAS.map((p) => p.campo)); setEtapa("faltantes"); }} className="inline-flex items-center gap-1 text-primary-600 hover:underline"><Pencil className="w-3 h-3" /> Corrigir dados</button>
               <button type="button" onClick={() => setEtapa("local")} className="inline-flex items-center gap-1 text-primary-600 hover:underline"><Pencil className="w-3 h-3" /> Corrigir local</button>
             </div>
             {(fotoFrente || foto || fotoExtra) && (
