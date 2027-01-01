@@ -139,6 +139,7 @@ export const AUTONOMIA_DA_ACAO: Record<string, TipoAutonomia> = {
   vencimento_receber: "mudar_vencimento",
   trocar_tecnico: "agendar_visita",
   nova_visita: "agendar_visita",
+  avisar_atraso: "agendar_visita",
   cancelar_visita: "mudar_os",
   ajustar_os: "mudar_os",
   comentar_os: "mudar_os",

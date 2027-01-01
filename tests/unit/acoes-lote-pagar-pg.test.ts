@@ -62,6 +62,8 @@ describe.skipIf(!URL_PG)("Ações em lote do pagar, P7 (PostgreSQL real)", () =>
   const recalcular = async (id: string) => (await import("@/lib/financeiro-server")).recalcularContaPagar(id);
 
   beforeAll(async () => {
+    // As contas vencem em 20/01/2027: "hoje" é antes disso em qualquer dia em que a suíte rode
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-04T15:00:00Z") });
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
@@ -95,6 +97,7 @@ describe.skipIf(!URL_PG)("Ações em lote do pagar, P7 (PostgreSQL real)", () =>
   }, 180_000);
 
   afterAll(async () => {
+    vi.useRealTimers();
     await prisma?.$disconnect();
     if (URL_PG) execFileSync("psql", [URL_PG, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });

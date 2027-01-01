@@ -75,6 +75,8 @@ describe("catálogo do painel", () => {
     expect(h("atividadesEsquecidas", { atividadesEsquecidas: 4, atividadeEsquecidaOsId: "os5" })).toBe("/atividades?pendencia=esquecidas&arquivadas=1");
     expect(h("impedimentosAbertos", { impedimentosAbertos: 1, impedimentoOsId: "os6" })).toBe("/ordens/os6");
     expect(h("impedimentosAbertos", { impedimentosAbertos: 2, impedimentoOsId: "os6" })).toBe("/atividades?pendencia=impedimento&arquivadas=1");
+    expect(h("visitasEquipeInativa", { visitasEquipeInativa: 1, visitaEquipeInativaOsId: "os9" })).toBe("/ordens/os9");
+    expect(h("visitasEquipeInativa", { visitasEquipeInativa: 2, visitaEquipeInativaOsId: "os9" })).toBe("/atividades?pendencia=equipe_inativa&arquivadas=1");
     expect(h("visitasNaoConcluidas", { visitasNaoConcluidas: 3, naoConcluidaOsId: "os7" })).toBe("/atividades?pendencia=nao_concluida&arquivadas=1");
     const fora = (x: object) => ({ foraDoNumero: { contasPagarHoje: 0, contasReceberHoje: 0, ...x } });
     expect(h("relatorioSemContato", fora({ relatoriosSemContato: 1, relatorioSemContatoClienteId: "c1" }))).toBe("/clientes/c1/editar?aba=comunicacao");
@@ -97,7 +99,7 @@ describe("catálogo do painel", () => {
       // WhatsApp PR 5: os alarmes das conversas, para quem atende ou vê todas
       whatsappSemResposta: "whatsapp", whatsappSemOs: "whatsapp",
       chamadosPortal: "osSemTecnico",
-      osSemTecnico: "osSemTecnico", osAtrasadas: "prazos", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentos", visitasNaoConcluidas: "impedimentos", comentariosCampo: "comentariosCampo",
+      osSemTecnico: "osSemTecnico", osAtrasadas: "prazos", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentos", visitasNaoConcluidas: "impedimentos", visitasEquipeInativa: "impedimentos", comentariosCampo: "comentariosCampo",
       // A34: as ocorrências que a pessoa trata (escopo próprio, pelo tipo que ela trata)
       ocorrenciasComigo: "ocorrencias",
       // Varredura operacional, PR 6: os documentos e as despesas do veículo, para quem vê a frota

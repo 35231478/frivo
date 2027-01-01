@@ -87,7 +87,7 @@ describe.skipIf(!URL_PG)("equipamento muda de lugar (PostgreSQL real)", () => {
     await plano();
     const n = (await futuras("a")).length;
     expect(n).toBeGreaterThan(0);
-    expect((await avisos("a", "norte")).avisos).toEqual([`Leva ${n} OS futuras do Plano da Rede para o novo local.`]);
+    expect((await avisos("a", "norte")).avisos).toEqual([`Leva ${n} OS futuras do Plano da Rede para o novo local.`, "1 evaporadora ligada continua em outro local. Conferir a ligação."]);
     expect((await avisos("a", "sul")).avisos).toEqual([]);
     expect(await mudar("a", "norte")).toBe(`${n} OS futuras do Plano da Rede no novo local.`);
     expect(await futuras("a")).toEqual(Array(n).fill("norte AGENDADA"));
@@ -95,6 +95,14 @@ describe.skipIf(!URL_PG)("equipamento muda de lugar (PostgreSQL real)", () => {
     // Salvar de novo sem mudar o local não mexe em nada
     expect(await mudar("a", "norte")).toBeNull();
     expect((await futuras("a")).length).toBe(n);
+  });
+
+  it("a evaporadora que muda de local sozinha avisa em que local ficou a unidade externa, e a ligação não se desfaz", async () => {
+    expect((await avisos("evap", "norte")).avisos).toEqual(["Continua ligada à unidade externa a, em Sul. Conferir a ligação."]);
+    await mudar("a", "norte");
+    // Indo para o local da externa, nada a conferir
+    expect((await avisos("evap", "norte")).avisos).toEqual([]);
+    expect((await prisma.equipamento.findUnique({ where: { id: "evap" } })).ligadaAId).toBe("a");
   });
 
   it("outro cliente: sai das futuras, solta as evaporadoras que ficaram e o histórico guarda os dois lados", async () => {

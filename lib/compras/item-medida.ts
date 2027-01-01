@@ -5,6 +5,7 @@
  */
 import { round2 } from "@/lib/arredondar";
 import { FATOR_MAX, formatarFator, mesmaUnidade } from "@/lib/estoque/preco";
+import { mesmaUnidade as mesmaComOutroNome } from "@/lib/compras/unidade-do-item";
 
 export interface MedidaCompra { quantidade: number; unidade: string; fator: number; /** Por unidade da compra */ valor: number | null }
 
@@ -36,9 +37,12 @@ export const textoConversao = (unidade: string, fator: number, unidadeProduto: s
 /** O fator digitado vale: maior que zero e até o limite */
 export const fatorDigitadoVale = (f: number | null): f is number => f != null && Number.isFinite(f) && arredFator(f) > 0 && f <= FATOR_MAX;
 
-/** A linha da tela pede a conversão: produto do cadastro, comprado em outra unidade */
-export const pedeConversao = (produtoId: string | null | undefined, unidade: string, unidadeProduto: unknown): unidadeProduto is string =>
+/** O fator vale na linha: produto do cadastro, com a unidade escrita diferente da dele ("pç" e "un" podem ter conversão no cadastro) */
+export const aceitaConversao = (produtoId: string | null | undefined, unidade: string, unidadeProduto: unknown): unidadeProduto is string =>
   !!produtoId && !!unidade.trim() && typeof unidadeProduto === "string" && !!unidadeProduto.trim() && !mesmaUnidade(unidade.trim(), unidadeProduto);
+/** A linha da tela pede a conversão: a unidade é outra, e não a mesma com outro nome ("pç" e "un", "metro" e "m") */
+export const pedeConversao = (produtoId: string | null | undefined, unidade: string, unidadeProduto: unknown): unidadeProduto is string =>
+  aceitaConversao(produtoId, unidade, unidadeProduto) && !mesmaComOutroNome(unidade.trim(), unidadeProduto);
 
 /** O item como a pessoa comprou: pela medida ou, sem ela, na unidade do produto */
 export const comoComprou = (i: { quantidade: number; unidade: string; medida?: MedidaCompra | null }) =>

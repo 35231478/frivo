@@ -7,12 +7,14 @@
  *
  * Só a CONCLUÍDA divide o tempo: a visita em aberto (em andamento, reaberta ou esquecida) ainda não tem horas e não tira
  * das outras. Contada até agora, uma visita esquecida em março cortava pela metade as horas e o custo de tudo o que a
- * pessoa fez depois. Ao ser concluída, ela entra na divisão.
+ * pessoa fez depois. Ao ser concluída, ela entra na divisão. O trecho da reaberta que terminou como "Não concluída" também
+ * divide: as horas dele estão no custo (lib/projetos/horas-nao-concluidas-server).
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { faixasDeExecucao, partilharHoras } from "@/lib/tecnico/simultaneas";
 import { limitarJornada, trechosDeTrabalho, type Intervalo } from "@/lib/projetos/custo-real";
+import { trechosNaoConcluidos } from "@/lib/projetos/horas-nao-concluidas-server";
 import { quemConta, SELECT_QUEM_CONTA, type AtividadeComPresentes } from "@/lib/equipes/presentes";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -75,7 +77,7 @@ async function horasDoLote(db: Db, empresaId: string, validas: readonly Atividad
   if (!validas.length || !pessoas.length) return new Map();
   const de = new Date(Math.min(...validas.map((a) => a.iniciadaEm!.getTime())));
   const ate = new Date(Math.max(...validas.map((a) => a.concluidaEm!.getTime())));
-  const outras = await db.atividadeOs.findMany({
+  const [outras, trechos] = [await db.atividadeOs.findMany({
     where: {
       AND: [
         { empresaId, status: { not: "CANCELADA" }, id: { notIn: validas.map((a) => a.id) }, iniciadaEm: { not: null, lt: ate }, concluidaEm: { gt: de } },
@@ -83,6 +85,6 @@ async function horasDoLote(db: Db, empresaId: string, validas: readonly Atividad
       ],
     },
     select: { id: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } } },
-  });
-  return horasPartilhadas(validas, outras);
+  }), await trechosNaoConcluidos(db, empresaId, { trabalhoDesde: { lt: ate }, inicio: { gt: de }, trabalhoTecnicoIds: { hasSome: pessoas } })];
+  return horasPartilhadas(validas, [...outras, ...trechos]);
 }

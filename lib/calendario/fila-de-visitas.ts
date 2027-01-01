@@ -28,7 +28,7 @@ export const FOLGA_PADRAO_MIN = 30;
 
 /** O local da visita: a unidade da OS (id para saber se é o mesmo lugar; coordenadas para o deslocamento) */
 export interface LocalDaVisita { id: string; lat?: number | null; lng?: number | null }
-export interface VisitaNaFila { chave: string; dia: string; tecnicos: readonly string[]; duracaoMin?: number | null; local?: LocalDaVisita | null; /** Entre estes dias, inclusive */ limites?: { de: string; ate: string } }
+export interface VisitaNaFila { chave: string; dia: string; tecnicos: readonly string[]; duracaoMin?: number | null; local?: LocalDaVisita | null; /** Entre estes dias, inclusive */ limites?: { de: string; ate: string }; /** No lugar da jornada dos técnicos (o plantão) */ janela?: Janela }
 export interface Ocupacao { tecnicoId: string; dia: string; inicioMin: number; duracaoMin?: number | null; local?: LocalDaVisita | null }
 export interface Lugar { dia: string; inicioMin: number; passou: boolean }
 /** A janela de um técnico num dia da semana: início, fim e o intervalo (almoço), em minutos desde a meia-noite */
@@ -117,7 +117,7 @@ export function enfileirarVisitas(
       return v.limites && d < v.limites.de ? "" : d;
     };
     for (let tentativa = 0; tentativa < LIMITE_DIAS && !lugar && dia; tentativa++) {
-      const janelas = v.tecnicos.map((t) => janelaDe(t, dia));
+      const janelas = v.janela ? [v.janela] : v.tecnicos.map((t) => janelaDe(t, dia));
       if (janelas.some((j) => !j)) { dia = outroDia(); continue; }
       const inicio = Math.max(...janelas.map((j) => j!.inicio)), fim = Math.min(...janelas.map((j) => j!.fim));
       const primeiro = paraCima(Math.max(inicio, horaPadraoMin));

@@ -34,6 +34,20 @@ export async function portalLogin(_prev: LoginState, formData: FormData): Promis
   }
 }
 
+/**
+ * A senha acabou de ser criada pelo link do e-mail: entra com ela, sem digitar pela terceira vez. É a mesma conferência da
+ * tela de entrar (limite de tentativas, acesso bloqueado, empresa e portal ativos). `false` = a tela mostra o botão Entrar.
+ */
+export async function entrarComASenhaCriada(email: string, senha: string): Promise<boolean> {
+  try {
+    await portalSignIn("credentials", { email, senha, redirect: false });
+    return true;
+  } catch (e) {
+    if (e instanceof AuthError) return false;
+    throw e;
+  }
+}
+
 export async function portalLogout() {
   await portalSignOut({ redirectTo: "/portal/login" });
 }

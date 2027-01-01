@@ -108,6 +108,18 @@ describe("Chat da Frivo IA: o cartão de fechar a OS", () => {
     expect(acoes).toHaveLength(1);
   });
 
+  it("boleto sem nota: o aviso no passo diz o líquido, que acompanha o material, e não impede o Confirmar", async () => {
+    fechamento = { ...FECHAMENTO, retido: 27.5, passos: FECHAMENTO.passos.map((x) => (x.passo === "boleto" ? { ...x, avisos: ["A nota ainda não foi emitida."] } : x)) };
+    await abrir();
+    const avisos = () => [...document.querySelectorAll("[data-passo-fechar=boleto] [data-aviso-passo]")].map(txt);
+    // 550,00 + 2 × 45,00 - 27,50
+    expect(avisos()).toEqual(["A nota ainda não foi emitida.", "O boleto sai pelo líquido: R$ 612,50."]);
+    await escrever($("[data-material-fechar=p1] input")!, "3");
+    expect(avisos()[1]).toBe("O boleto sai pelo líquido: R$ 657,50.");
+    await clicar("[data-confirmar-proposta]");
+    expect(acoes[0].fechamento.passos).toContain("boleto");
+  });
+
   it("sem categoria, o aviso fica no passo e nada é enviado", async () => {
     fechamento = { ...FECHAMENTO, cobranca: { ...COBRANCA, categoriaId: "" } };
     await abrir();

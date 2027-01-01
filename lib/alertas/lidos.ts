@@ -31,7 +31,7 @@ export const AVISOS_DO_NUMERO = {
   pmocsVencendo: null, pmocsExpirados: null, laudosVencendo: null, laudosVencidos: null, ocorrenciasNovas: "ocorrenciaNovaId",
   aceitesRessalva: "aceiteRessalvaOsId", aceitesConfirmados: "aceiteConfirmadoOsId", avaliacoesBaixas: "avaliacaoBaixaOsId",
   admissoesAssinadas: "admissaoAssinadaId", fimExperiencia: "fimExperienciaId", estoqueNegativoCampo: null, atividadesEsquecidas: "atividadeEsquecidaOsId",
-  impedimentosAbertos: "impedimentoOsId", visitasNaoConcluidas: "naoConcluidaOsId",
+  impedimentosAbertos: "impedimentoOsId", visitasNaoConcluidas: "naoConcluidaOsId", visitasEquipeInativa: "visitaEquipeInativaOsId",
   comentariosCampo: "comentarioCampoOsId", despesasCampo: null, osSemTecnico: "osSemTecnicoId", orcamentosVencendo: "orcamentoVencendoId", descontosAAprovar: "descontoAAprovarId",
   pedidosAtrasados: "pedidoAtrasadoOsId", pedidosConferir: "pedidoConferirId",
   materiaisConferir: "materialConferirOsId",

@@ -8,11 +8,12 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { inicioDaJanela } from "@/lib/portal/reenvio-server";
 import { conferirBloqueio, registrarTentativa } from "@/lib/acesso/limite";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
-import { reclamacaoSchema } from "@/lib/ocorrencias/regras";
+import { reclamacaoDoPortalSchema } from "@/lib/ocorrencias/regras";
 import { registrarOcorrencia } from "@/lib/ocorrencias/registrar-server";
 import { respostaDoErro } from "@/lib/ocorrencias/api-server";
 import { MSG_RECLAMACAO_DESLIGADA, reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
 import { servicoAnterior } from "@/lib/garantia/servidor";
+import { servicoDaReclamacao } from "@/lib/portal/reclamacao-server";
 import { mostrarServicoAnterior, textoServicoAnterior } from "@/lib/garantia/regras";
 
 /**
@@ -35,9 +36,12 @@ export async function POST(req: NextRequest) {
   const bloqueio = await conferirBloqueio("CHAMADO_PUBLICO", alvos);
   if (bloqueio.bloqueado) return NextResponse.json({ erro: `Muitos envios em sequência. Tente de novo em ${bloqueio.minutos} min.` }, { status: 429 });
 
-  const parsed = reclamacaoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = reclamacaoDoPortalSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
+  // O serviço concluído de que o cliente reclama: só uma OS que ele vê no portal
+  const escolhida = d.ordemServicoId ? await servicoDaReclamacao(sessao.user, d.ordemServicoId) : null;
+  if (d.ordemServicoId && !escolhida) return NextResponse.json({ erro: "Serviço não encontrado. Volte aos chamados e abra de novo." }, { status: 404 });
   // Loja de Módulos: Equipamentos desligado = a reclamação entra sem o equipamento (nunca recusa)
   const equipamentoId = d.equipamentoId && (await temModulo(empresaId, "equipamentos")) ? d.equipamentoId : null;
   // Acessos por local (#607): o Usuário de local só reclama dos locais dele; sem local escolhido, vai o padrão dele
@@ -53,22 +57,22 @@ export async function POST(req: NextRequest) {
   }
   // Internet ruim: a reclamação já entrou e só a resposta se perdeu. O segundo toque devolve a mesma
   const jaRegistrada = await prisma.pmocOcorrencia.findFirst({
-    where: { empresaId, clienteId, origem: "PORTAL", tipo: "RECLAMACAO", descricao: d.descricao, equipamentoId, ...(unidadeId ? { unidadeId } : {}), criadoEm: { gte: inicioDaJanela() } },
+    where: { empresaId, clienteId, origem: "PORTAL", tipo: "RECLAMACAO", descricao: d.descricao, equipamentoId, ...(escolhida ? { ordemServicoId: escolhida.id } : {}), ...(unidadeId ? { unidadeId } : {}), criadoEm: { gte: inicioDaJanela() } },
     select: { id: true },
   });
   if (jaRegistrada) return NextResponse.json({ id: jaRegistrada.id, repetido: true });
   await registrarTentativa("CHAMADO_PUBLICO", alvos);
   // Lote 8: a reclamação vai ligada à OS do último serviço no equipamento (ou local) quando ele está em garantia ou
   // venceu há pouco; o escritório lê a garantia no próprio evento
-  const servico = equipamentoId || unidadeId
-    ? await servicoAnterior(empresaId, { equipamentoIds: equipamentoId ? [equipamentoId] : [], unidadeId: equipamentoId ? null : unidadeId, clienteId }).catch(() => null)
+  const servico = escolhida || equipamentoId || unidadeId
+    ? await servicoAnterior(empresaId, { equipamentoIds: equipamentoId ? [equipamentoId] : [], unidadeId: equipamentoId ? null : unidadeId, clienteId }, { osId: escolhida?.id }).catch(() => null)
     : null;
   const ligada = servico && mostrarServicoAnterior(servico) ? servico : null;
   try {
     const { id } = await registrarOcorrencia({
       empresaId, origem: "PORTAL", tipo: "RECLAMACAO", clienteId, unidadeId, equipamentoId, descricao: d.descricao,
-      ordemServicoId: ligada?.osId ?? null,
-      textoEvento: `Portal do cliente (${sessao.user.name?.trim() || "contato"}): ${d.descricao.trim()}${ligada ? ` ${textoServicoAnterior(ligada)}` : ""}`,
+      ordemServicoId: escolhida?.id ?? ligada?.osId ?? null,
+      textoEvento: `Portal do cliente (${sessao.user.name?.trim() || "contato"}): ${d.descricao.trim()}${escolhida ? ` Serviço: ${escolhida.rotulo}.` : ""}${ligada ? ` ${textoServicoAnterior(ligada)}` : ""}`,
     });
     return NextResponse.json({ id }, { status: 201 });
   } catch (e) {

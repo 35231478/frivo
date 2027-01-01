@@ -21,7 +21,7 @@ import { precosDasFaturas } from "@/lib/financeiro/desconto-itens-server";
 import { reajustarValores } from "@/lib/financeiro/parcelas";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { custoDasHoras } from "@/lib/projetos/custo-real";
-import { contaAceitaObra, horasComCusto, SELECT_ATIVIDADE_CUSTO, SELECT_COMPRA_DA_CONTA } from "@/lib/projetos/custo-real-server";
+import { atividadesComHoras, contaAceitaObra, horasComCusto, SELECT_COMPRA_DA_CONTA } from "@/lib/projetos/custo-real-server";
 import {
   SEM_CLIENTE, SEM_TECNICO, dividirPorTecnico, mesesDoPeriodo, montarMargem, rotuloNumero, visaoDaUrl, visoesPermitidas, type EntidadeMargem, type HorasNaOs, type LancamentoMargem, type Margem, type VisaoMargem,
 } from "@/lib/financeiro/margem";
@@ -50,10 +50,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const custos = Promise.all([
     // Cada saída (e estorno) para uma OS, com o custo (a mesma regra do custo real da obra)
     movimentosDasOs(db, empresaId, { faixa: larga }),
-    db.atividadeOs.findMany({
-      where: { empresaId, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { ...larga, not: null } },
-      select: SELECT_ATIVIDADE_CUSTO,
-    }),
+    atividadesComHoras(db, empresaId, { fim: larga }),
     db.despesaCampo.findMany({
       where: { empresaId, ordemServicoId: { not: null }, status: "APROVADA", data: larga },
       select: { ordemServicoId: true, valor: true, categoria: true, data: true },
@@ -226,9 +223,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   /* ── Por técnico: a OS dividida pelas horas de quem trabalhou nela, em qualquer mês ── */
   if (porTecnico) {
     const comValor = [...new Set(lancamentos.flatMap((l) => (l.os && l.tipo !== "maoDeObra" ? [l.os] : [])))];
-    const todas = await emLotesDeIds(comValor, (lote) => db.atividadeOs.findMany({
-      where: { empresaId, ordemServicoId: { in: lote }, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { not: null } }, select: SELECT_ATIVIDADE_CUSTO,
-    }));
+    const todas = await emLotesDeIds(comValor, (lote) => atividadesComHoras(db, empresaId, { osIds: lote }));
     const horasDaOs = new Map<string, Map<string, number>>();
     for (const { atividade, horas } of await horasComCusto(db, empresaId, todas)) {
       const m = horasDaOs.get(atividade.ordemServicoId) ?? new Map<string, number>();

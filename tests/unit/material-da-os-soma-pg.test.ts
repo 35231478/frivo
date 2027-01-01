@@ -90,6 +90,40 @@ describe.skipIf(!URL_PG)("Material da OS: a compra, o app, a NF tardia e o Servi
     }
   });
 
+  it("peça do estoque, compra direta e a OS reaberta que termina como Não concluída: cada custo uma vez, na Margem e na obra", async () => {
+    await veiculo(false); await prod("ventilador"); await prod("solda", { controlaEstoque: false });
+    await prisma.tecnico.update({ where: { id: "t1" }, data: { salario: 4400 } });
+    await prisma.colaboradorFolha.create({ data: { empresaId: "e1", colaboradorId: "t1", regime: "PJ", horasMes: 220 } }); // 20,00 por hora
+    const o = await os("obra");
+    await prisma.projeto.create({ data: { id: "p1", empresaId: "e1", numero: "OBR-1", titulo: "Obra", clienteId: "c1" } });
+    await prisma.projetoOs.create({ data: { empresaId: "e1", projetoId: "p1", ordemServicoId: o.id, origem: "VINCULADA" } });
+    await comprar(o.id, "ventilador", 1, 100); await comprar(o.id, "solda", 1, 45); await usar(o.a, "ventilador", 1);
+    const contas = async () => {
+      const l = (await M.fontesDaMargem("e1", PERIODO)).lancamentos.filter((x) => x.os === o.id), de = (t: string) => l.filter((x) => x.tipo === t).reduce((s, x) => s + x.valor, 0);
+      const obra: any = (await (await import("@/lib/projetos/custo-real-server")).custoRealDasObras("e1", ["p1"], true)).get("p1");
+      return { material: de("material"), maoDeObra: de("maoDeObra"), obra: obra.total };
+    };
+    expect(await contas()).toEqual({ material: 145, maoDeObra: 0, obra: 145 });
+    const { congelarAoConcluir } = await import("@/lib/projetos/apontamentos-server"), { naoConcluirAtividade } = await import("@/lib/pausas/servidor");
+    const hora = (h: number) => new Date(Date.now() - 48 * 3_600_000 + h * 3_600_000), [as0, as3, as5, as6] = [0, 3, 5, 6].map(hora);
+    await prisma.ordemServico.update({ where: { id: o.id }, data: { status: "CONCLUIDA", dataConclusao: as3 } });
+    await prisma.atividadeOs.update({ where: { id: o.a }, data: { status: "CONCLUIDA", dataAgendada: as0, iniciadaEm: as0, concluidaEm: as3 } });
+    await congelarAoConcluir("e1", o.a, "uA");
+    expect(await contas()).toEqual({ material: 145, maoDeObra: 60, obra: 205 });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(as3); esc();
+      expect((await api("ordens/[id]/reabrir", "POST", { id: o.id }, { motivo: "Voltou a pingar" })).s).toBe(200);
+      await prisma.atividadePausa.updateMany({ where: { atividadeId: o.a, fim: null }, data: { fim: as5 } });
+      vi.setSystemTime(as6);
+      await prisma.atividadePausa.create({ data: { empresaId: "e1", atividadeId: o.a, motivo: "Falta de peça", impedimento: true, inicio: as6, clientId: "imp-soma" } });
+      const atividade = await prisma.atividadeOs.findUnique({ where: { id: o.a }, include: { ordemServico: true } });
+      expect((await naoConcluirAtividade({ empresaId: "e1", usuarioId: "uA", atividade } as never, { pausaClientId: "imp-soma" })).ok).toBe(true);
+    } finally { vi.useRealTimers(); }
+    // 3 h da primeira vez e 1 h da volta; a peça e a compra não contam de novo
+    expect(await contas()).toEqual({ material: 145, maoDeObra: 80, obra: 225 });
+  });
+
   it("usada além do previsto, com o veículo desligado: o excedente é um item só, e estoque, custo e cobrança batem", async () => {
     await veiculo(false); await prod("capacitor"); await comprar(null, "capacitor", 10, 25);
     const o = await os("troca"); await itemOs(o.id, "capacitor", 1);
@@ -114,6 +148,33 @@ describe.skipIf(!URL_PG)("Material da OS: a compra, o app, a NF tardia e o Servi
     expect((await prisma.notaCompra.findUnique({ where: { id: nota } })).fornecedorId).toBe("semdoc");
     expect(await prisma.fornecedor.count({ where: { empresaId: "e1", nome: { equals: "energia do centro", mode: "insensitive" } } })).toBe(1);
     expect(await saldo("rele")).toBe(2);
+  });
+
+  it("comprada em rolo, usada no app em metro: o histórico do equipamento e a garantia dizem a peça uma vez, e o estorno a tira dos dois", async () => {
+    await veiculo(false); await prod("tubo", { unidade: "m", garantiaFabricanteMeses: 12 }); await prod("compressor", { garantiaFabricanteMeses: 12 });
+    esc(); const p = await api("pedidos-compra", "POST", {}, { motivo: "x", fornecedorId: "f1", itens: [{ produtoId: "tubo", descricao: "tubo", quantidade: 2, unidade: "rolo", fatorConversao: 15, valorEstimado: 150 }] }); expect(p.s).toBeLessThan(300);
+    const i = await prisma.pedidoCompraItem.findFirst({ where: { pedidoId: p.j.id } });
+    expect((await api("pedidos-compra/[id]/recebimentos", "POST", { id: p.j.id }, { itens: [{ pedidoItemId: i.id, quantidade: 30, valorUnitario: 10 }], data: hojeIso, categoriaId: "cat", parcelas: 1, primeiroVencimento: "2027-02-01" })).s).toBeLessThan(300);
+    await prisma.unidade.create({ data: { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Sede" } });
+    await prisma.equipamento.create({ data: { id: "eq1", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", marca: "Gélida", modelo: "G1", nome: "Split" } });
+    const o = await os("troca"); await itemOs(o.id, "compressor", 1); await comprar(o.id, "compressor", 1, 900);
+    await prisma.atividadeEquipamento.create({ data: { atividadeId: o.a, equipamentoId: "eq1", feito: true } });
+    await usar(o.a, "compressor", 1); await usar(o.a, "tubo", 3); await usar(o.a, "tubo", 1.5);
+    expect([await saldo("tubo"), await saldo("compressor"), await custo(o.id)]).toEqual([25.5, 0, 945]);
+    const { carregarHistoricoEquipamento } = await import("@/lib/equipamento-historico"), { servicoAnterior } = await import("@/lib/garantia/servidor");
+    const historico = async () => (await carregarHistoricoEquipamento("e1", "eq1")).find((e) => e.os.numero === o.id.slice(2))!.materiais!.map((m) => `${m.quantidade} ${m.unidade} ${m.descricao}`).sort();
+    expect(await historico()).toEqual(["1 un compressor", "4.5 m tubo"]);
+    // Uma preventiva concluída depois não apaga a garantia da peça
+    await prisma.ordemServico.update({ where: { id: o.id }, data: { status: "CONCLUIDA", dataConclusao: new Date(Date.now() - 40 * 86_400_000), unidadeId: "un1", equipamentoId: "eq1" } });
+    const depois = await os("preventiva"); await prisma.ordemServico.update({ where: { id: depois.id }, data: { status: "CONCLUIDA", dataConclusao: new Date(Date.now() - 86_400_000), unidadeId: "un1", equipamentoId: "eq1" } });
+    const garantia = async () => (await servicoAnterior("e1", { equipamentoIds: ["eq1"], unidadeId: "un1", clienteId: "c1" }))!.pecas.map((x) => [x.nome, x.osId]).sort();
+    expect(await garantia()).toEqual([["compressor", o.id], ["tubo", o.id]]);
+    const { estornarMaterialEscritorio } = await import("@/lib/execucao/materiais-campo");
+    await prisma.ordemServico.update({ where: { id: o.id }, data: { status: "EM_ANDAMENTO" } });
+    const usado = await prisma.atividadeMaterial.findFirst({ where: { ordemServicoId: o.id, produtoId: "compressor" } });
+    expect((await estornarMaterialEscritorio("e1", o.id, usado.id, "uA")).ok).toBe(true);
+    await prisma.ordemServico.update({ where: { id: o.id }, data: { status: "CONCLUIDA" } });
+    expect([await historico(), await garantia()]).toEqual([["4.5 m tubo"], [["tubo", o.id]]]);
   });
 
   it("Serviço já feito: o material confirmado vira um item, uma baixa e um custo, e o reenvio não repete", async () => {

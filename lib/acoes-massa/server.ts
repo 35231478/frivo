@@ -1,3 +1,4 @@
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
@@ -269,10 +270,10 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
     case "orcamentos": {
       const rs = await prisma.orcamento.findMany({
         where, orderBy: { criadoEm: "desc" },
-        select: { codigo: true, nome: true, tipo: true, status: true, totalGeral: true, validadeEm: true, criadoEm: true, enviadoEm: true, assinadoEm: true, cliente: { select: { nome: true } } },
+        select: { codigo: true, nome: true, tipo: true, status: true, totalGeral: true, valorMensal: true, validadeEm: true, criadoEm: true, enviadoEm: true, assinadoEm: true, cliente: { select: { nome: true } } },
       });
       return [["Número", "Nome", "Cliente", "Tipo", "Situação", "Total (R$)", "Criado em", "Enviado em", "Validade", "Aprovado em"],
-        ...rs.map((r) => [r.codigo, r.nome, r.cliente.nome, LABELS_TIPO_ORCAMENTO[r.tipo] ?? r.tipo, LABELS_STATUS_ORCAMENTO[r.status] ?? r.status, n(r.totalGeral), d(r.criadoEm), d(r.enviadoEm), d(r.validadeEm), d(r.assinadoEm)])];
+        ...rs.map((r) => [r.codigo, r.nome, r.cliente.nome, LABELS_TIPO_ORCAMENTO[r.tipo] ?? r.tipo, LABELS_STATUS_ORCAMENTO[r.status] ?? r.status, n(valorDaNegociacao(r)), d(r.criadoEm), d(r.enviadoEm), d(r.validadeEm), d(r.assinadoEm)])];
     }
     case "contratos": {
       const rs = await prisma.contrato.findMany({

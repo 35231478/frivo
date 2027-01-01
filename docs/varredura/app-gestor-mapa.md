@@ -507,6 +507,7 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 
 | Problema | Tela | O que mudou | Resultado |
 |---|---|---|---|
+| Primeiros passos tomava a primeira tela | Início | no celular, uma linha a partir do 4º passo feito; o toque abre | corrigido, em PR próprio |
 | Salvar e Confirmar atrás do teclado | toda janela e tela cheia | ocupam só o espaço acima do teclado | corrigido |
 | Campo da resposta e Enviar atrás do teclado | Atendimento, Conversas | a conversa encolhe com o teclado | corrigido |
 | Lista de nomes atrás do teclado | Trocar técnico, abrir OS | a pesquisa sobe para o topo | corrigido |
@@ -514,6 +515,7 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 | Medir ambiente sem pavimento | Novo orçamento | mostra o pavimento e cria o ambiente | corrigido, em PR próprio |
 | Baixa com os campos no fim e a conta vazia | Informar recebimento, Informar pagamento | dinheiro primeiro, conta única escolhida | corrigido, em PR próprio |
 | Caixa de marcar de 17 px, rodapé quebrado | Folha do mês | 44 px, total em cima dos botões | corrigido, em PR próprio |
+| Saldo do fim do mês só no Fluxo de caixa | Painel financeiro | Saldo previsto no fim do mês no topo, com o mesmo número e o atalho | corrigido, em PR próprio |
 | Vencem hoje, aprovar despesa, DRE e Painel | Financeiro | nada | ok |
 
 ## OS do que já foi feito (31/12)
@@ -542,6 +544,7 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-celular.md`.
 | Problema | Tela | O que mudou | Resultado |
 |---|---|---|---|
 | Visita parada sem aviso | Início › Equipe hoje, topo da OS | "Não iniciada há 35 min", em vermelho | corrigido |
+| Próxima visita atrasada sem aviso enquanto o técnico está em outra | Início › Equipe hoje | segunda linha com a OS, o cliente e o atraso | corrigido |
 | Lápis abria a OS, e não a edição | Atividades | abre direto em Editar atividade, com 44 px | corrigido |
 | Número da OS quebrado no hífen | Início, topo da OS em 360 | uma linha só | corrigido |
 | Chamado urgente igual aos outros | Sino, Início, Solicitações | no topo, com "1 urgente" e a descrição à vista | corrigido, em PR próprio |

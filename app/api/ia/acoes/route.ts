@@ -5,14 +5,12 @@ import { contextoDaSessao } from "@/lib/ia/contexto-server";
 import { assinarProposta, lerProposta, VALIDADE_PROPOSTA_MS, type ConteudoProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import { iaLigada, MODULO_IA, podeUsar, type ContextoIA } from "@/lib/ia/ferramentas";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
-import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
 import type { EdicaoOs } from "@/lib/ia/abrir-os";
 import { ehPassoFechar, passoNaFrase, type EdicaoFechar } from "@/lib/ia/fechar-os";
 import type { EdicaoOrcar } from "@/lib/ia/orcar";
 import type { FeitoIA } from "@/lib/ia/proposta";
 import { edicaoOsSchema, executarAbrirOs } from "@/app/api/ia/acoes/abrir-os";
-import { PUT as salvarAtividade } from "@/app/api/ordens/[id]/atividades/[atividadeId]/route";
 import { POST as criarContaReceber } from "@/app/api/contas-receber/route";
 import { POST as renovarContratoRota } from "@/app/api/contratos/[id]/renovacao/route";
 import { POST as lembreteRota } from "@/app/api/financeiro/inadimplentes/lembrete/route";
@@ -20,10 +18,12 @@ import { POST as faturarMesRota } from "@/app/api/faturar-mes/route";
 import { executarCronograma } from "@/lib/pmoc-cronograma-server";
 import { executarContas } from "@/app/api/ia/acoes/executar-contas";
 import { executarOs } from "@/app/api/ia/acoes/executar-os";
+import { executarMudancaDeVisita } from "@/app/api/ia/acoes/mudar-visita";
 import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
 import { executarCompra } from "@/app/api/ia/acoes/executar-compra";
 import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
+import { executarAvisoDeAtraso } from "@/app/api/ia/acoes/avisar-atraso";
 import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
 import { edicaoOrcarSchema, produtoConfirmado } from "@/app/api/ia/acoes/orcar";
 import { executarVolta, fotoDeAntes, montarVolta, type Volta } from "@/app/api/ia/acoes/desfazer";
@@ -31,7 +31,6 @@ import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { abrirValido } from "@/lib/ia/proposta";
-import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 import { canalDoServidor } from "@/lib/acesso/identidade-servidor";
 import { regraDaConversa } from "@/lib/whatsapp/comando/na-conversa-server";
 import { confirmandoPorLink } from "@/lib/whatsapp/comando/origem-server";
@@ -72,6 +71,8 @@ const corpoSchema = z.object({
   fechamento: fechamentoSchema.optional(),
   /** Novo orçamento: os itens, o preço, o prazo, a garantia e o texto, como a pessoa deixou no cartão */
   orcar: edicaoOrcarSchema.optional(),
+  /** A caixa do cartão (avisar o cliente), só quando a pessoa a marcou */
+  caixa: z.literal(true).optional(),
 }).strict();
 const TIPO_ARQUIVO: Partial<Record<TipoAcao, RegExp>> = {
   despesa_os: /^data:image\//, anexar_pagar: /^data:(image\/|application\/pdf)/, anexar_receber: /^data:(image\/|application\/pdf)/, importar_extrato: /^data:application\/x-ofx/,
@@ -102,6 +103,7 @@ const ROTULO: Record<TipoAcao, string> = {
   anexar_receber: "Anexar comprovante (a receber)",
   enviar_contador: "Enviar o mês ao contador",
   fechar_os: "Fechamento da OS",
+  avisar_atraso: "Avisar o cliente do atraso",
 };
 /** Por onde a pessoa pediu e confirmou: o cartão da tela, a conversa do WhatsApp ou o link que ela mandou (lib/whatsapp/comando) */
 const notaHistorico = () => (canalDoServidor() === "whatsapp" ? "Pelo WhatsApp, com confirmação na conversa."
@@ -136,7 +138,7 @@ function passosJaFeitos(ferramentas: string[]): string {
   return feitos.length ? ` Feito: ${feitos.join(", ")}.` : "";
 }
 
-type Execucao = { ok: true; feito: FeitoIA; registro: string; ids?: string[] } | { ok: false; erro: string; status: number };
+type Execucao = { ok: true; feito: FeitoIA; registro: string; ids?: string[]; avisado?: boolean } | { ok: false; erro: string; status: number };
 
 /** Fase 6 (Sua semana): os quatro tipos preparados pela consulta, cada um pelo mesmo caminho da tela */
 async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string): Promise<Execucao | null> {
@@ -192,15 +194,17 @@ async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string
   return null;
 }
 
-interface DoCartao { comprovante?: string; arquivoNome?: string; edicao?: EdicaoOs; fechamento?: EdicaoFechar; orcar?: EdicaoOrcar; anotar: (marcas: string[]) => Promise<void> }
+interface DoCartao { caixa?: boolean; comprovante?: string; arquivoNome?: string; edicao?: EdicaoOs; fechamento?: EdicaoFechar; orcar?: EdicaoOrcar; anotar: (marcas: string[]) => Promise<void> }
 
-async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { comprovante, arquivoNome, edicao, fechamento, orcar, anotar }: DoCartao): Promise<Execucao> {
+async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { caixa, comprovante, arquivoNome, edicao, fechamento, orcar, anotar }: DoCartao): Promise<Execucao> {
   const semana = await executarSemana(c, ctx, base);
   if (semana) return semana;
   const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: observacao() });
   if (contas) return contas;
   const os = await executarOs(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });
   if (os) return os;
+  const visita = await executarMudancaDeVisita(c, ctx, !!caixa, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });
+  if (visita) return visita;
   const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico(), comprovante, orcar });
   if (comercial) return comercial;
   // Grupo 4: banco, boleto, nota e contador. O arquivo do cartão (extrato, comprovante) vai como o formulário da tela
@@ -210,22 +214,9 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { co
   const grupo4 = (await executarBanco(c, ctx, ajuda)) ?? (await executarCobranca(c, ctx, ajuda));
   if (grupo4) return grupo4;
   const d = c.dados as Record<string, any>;
+  if (c.tipo === "avisar_atraso") return executarAvisoDeAtraso(c, ctx, notaHistorico());
   if (c.tipo === "fechar_os") return executarFecharOs(d, fechamento, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), grupo4: ajuda, erroDa, nota: notaHistorico(), anotar });
   if (c.tipo === "criar_os") return executarAbrirOs(d, edicao, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });
-  if (c.tipo === "agendar_visita") {
-    const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId: ctx.empresaId }, select: { id: true, numero: true } });
-    if (!os) return { ok: false, erro: "OS não encontrada. Atualize a página.", status: 404 };
-    const corpo = { dataAgendada: d.dataAgendada, ...(d.tecnicoId && { tecnicoId: d.tecnicoId }) };
-    const r = await salvarAtividade(pedido(base, `/api/ordens/${os.id}/atividades/${d.atividadeId}`, "PUT", corpo), {
-      params: Promise.resolve({ id: os.id, atividadeId: String(d.atividadeId) }),
-    });
-    if (!r.ok) return { ok: false, erro: await erroDa(r), status: r.status };
-    const quando = new Date(String(d.dataAgendada));
-    const [, m, x] = chaveDiaBR(quando).split("-");
-    const texto = `Visita da ${os.numero} agendada para ${x}/${m} às ${horaBR(quando)}.`;
-    await notaNoHistorico(os.id, ctx, `${texto} ${notaHistorico()}`);
-    return { ok: true, feito: { texto, href: `/ordens/${os.id}` }, registro: String(d.atividadeId) };
-  }
   const r = await criarContaReceber(pedido(base, "/api/contas-receber", "POST", { ...d, observacao: observacao() }));
   if (!r.ok) return { ok: false, erro: await erroDa(r), status: r.status };
   const conta = await r.json() as { id: string; numero?: string | null; parcelas?: { id: string }[] };
@@ -265,7 +256,7 @@ const registroDoTexto = (texto: string, tipo: TipoAcao) => /\b[A-Z]{2,4}-\d[\d-]
 /** O selo do Desfazer para a tela (nada quando a ação não tem volta, o perfil não pode ou a lista é grande demais) */
 async function oferecerVolta(c: ConteudoProposta, antes: Awaited<ReturnType<typeof fotoDeAntes>>, r: Extract<Execucao, { ok: true }>, ctx: ContextoIA): Promise<FeitoIA["desfazer"]> {
   try {
-    const v = await montarVolta(c, antes, { registro: r.registro, ids: r.ids, href: r.feito.href }, ctx);
+    const v = await montarVolta(c, antes, { registro: r.registro, ids: r.ids, href: r.feito.href, avisado: r.avisado }, ctx);
     const token = v && assinarProposta({ tipo: c.tipo, dados: {}, empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, volta: v.volta });
     return token && token.length <= 8000 ? { token, texto: v.texto, ate: Date.now() + VALIDADE_PROPOSTA_MS } : undefined;
   } catch (e) {
@@ -285,6 +276,7 @@ export async function POST(req: NextRequest) {
   if (!lida.ok) return NextResponse.json({ erro: lida.erro, ...(lida.vencida && { vencida: true }) }, { status: lida.vencida ? 410 : 400 });
   const c = lida.conteudo;
   if (corpo.data.comprovante && !TIPO_ARQUIVO[c.tipo]?.test(corpo.data.comprovante)) return NextResponse.json({ erro: "Este cartão não aceita esse arquivo." }, { status: 400 });
+  if (corpo.data.caixa && (!c.dados.avisar || c.volta)) return NextResponse.json({ erro: "Este cartão não envia aviso ao cliente." }, { status: 400 });
   if (corpo.data.edicao && (c.tipo !== "criar_os" || c.volta)) return NextResponse.json({ erro: "Este cartão não aceita edição." }, { status: 400 });
   if (corpo.data.fechamento && (c.tipo !== "fechar_os" || c.volta)) return NextResponse.json({ erro: "Este cartão não tem passos a escolher." }, { status: 400 });
   if (corpo.data.orcar && (c.tipo !== "novo_orcamento" || c.volta)) return NextResponse.json({ erro: "Este cartão não aceita edição." }, { status: 400 });

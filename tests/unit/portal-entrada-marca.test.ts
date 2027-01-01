@@ -28,8 +28,10 @@ const marcas: Record<string, { empresaNome: string; logo: string | null; cor: st
 };
 vi.mock("@/lib/portal-server", () => ({ getPortalBranding: async (id: string) => { if (id === "cai") throw new Error("banco"); return marcas[id] ?? marcas.vazia; } }));
 const login = vi.fn(async () => ({}));
-vi.mock("@/app/(portal)/portal/actions", () => ({ portalLogin: () => login(), portalLogout: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("token=t") }));
+const entrarDireto = vi.fn(async (_email: string, _senha: string) => false);
+const ir = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
+vi.mock("@/app/(portal)/portal/actions", () => ({ portalLogin: () => login(), portalLogout: vi.fn(), entrarComASenhaCriada: (...a: [string, string]) => entrarDireto(...a) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ir, useSearchParams: () => new URLSearchParams("token=t") }));
 
 const lembrada = () => import("@/lib/portal/empresa-lembrada");
 const entrada = () => import("@/lib/portal/empresa-da-entrada");
@@ -95,6 +97,32 @@ describe("os formulários", () => {
     await act(async () => { b.click(); });
     expect(($("input[name='senha']") as HTMLInputElement).type).toBe("text");
     expect(b.getAttribute("aria-label")).toBe("Ocultar senha");
+  });
+  const criarSenha = async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
+    const { PortalDefinirSenhaForm } = await import("@/components/portal/portal-definir-senha-form");
+    await montar(createElement(PortalDefinirSenhaForm, { convite: { nome: "Vera Souza" }, email: "vera@colegio.exemplo" }));
+    for (const c of Array.from(caixa.querySelectorAll("input[type='password']")) as HTMLInputElement[]) await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(c), "value")!.set!.call(c, "Senha@123");
+      c.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  };
+  it("a senha criada já entra no portal, sem digitar de novo; sem rede na entrada, fica o botão Entrar", async () => {
+    entrarDireto.mockResolvedValueOnce(true);
+    await criarSenha();
+    expect(entrarDireto).toHaveBeenCalledWith("vera@colegio.exemplo", "Senha@123");
+    expect(ir.replace).toHaveBeenCalledWith("/portal/dashboard");
+    expect(caixa.textContent).not.toContain("Senha criada.");
+    expect(($("button[type='submit']") as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => root.unmount());
+    ir.replace.mockClear();
+    entrarDireto.mockRejectedValueOnce(new Error("sem rede"));
+    await criarSenha();
+    expect(ir.replace).not.toHaveBeenCalled();
+    expect(caixa.textContent).toContain("Senha criada.");
+    expect($("a[href='/portal/login']")!.textContent).toBe("Entrar");
   });
   it("a senha criada pelo link diz o e-mail de acesso e leva à entrada com ele preenchido", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));

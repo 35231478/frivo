@@ -11,13 +11,14 @@ import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { RespostaPublica } from "@/components/orcamento/resposta-publica";
 import { versaoDoOrcamento } from "@/lib/publico/ja-respondido";
 import { LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO, formatarData, cn } from "@/lib/utils";
-import { AlertTriangle, CheckCircle2, MessageSquareText, Printer, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronLeft, MessageSquareText, Printer, XCircle } from "lucide-react";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { ehAberturaDaPagina, etapaCiclo, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { registrarVisualizacao } from "@/lib/orcamentos/ciclo-server";
 import { getPortalBranding } from "@/lib/portal-server";
+import { getPortalSession } from "@/lib/auth-portal";
 import { abertaPeloPortal } from "@/lib/portal/paginas-publicas";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { DocumentoCancelado, OrcamentoEmRevisao } from "@/components/public/documento-cancelado";
@@ -85,6 +86,9 @@ export default async function OrcamentoPublicoPage({
   const recusado = etapa === "RECUSADO";
   const podeAprovar = etapa === "ENVIADO" || etapa === "VISUALIZADO";
   const marca = await getPortalBranding(orcamento.empresaId);
+  // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta (como no aceite do serviço)
+  const contato = (await getPortalSession().catch(() => null))?.user;
+  const noPortal = !!contato && contato.clienteId === orcamento.clienteId && contato.empresaId === orcamento.empresaId;
   // PC2-13: o cliente pediu ajuste e o orçamento voltou para a revisão da empresa
   const ajuste = orcamento.status === "RASCUNHO"
     ? ajusteEmAberto(orcamento.status, await prisma.orcamentoEvento.findMany({
@@ -112,6 +116,11 @@ export default async function OrcamentoPublicoPage({
 
       <main className="flex-1 py-8 px-4 print:p-0">
         <div className="max-w-4xl mx-auto space-y-6">
+          {noPortal && (
+            <Link href="/portal/dashboard" className="-my-3 inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-acento hover:underline print:hidden" data-voltar-portal>
+              <ChevronLeft className="w-4 h-4" aria-hidden /> Voltar ao portal
+            </Link>
+          )}
           {/* Aviso de status */}
           {cancelado && (
             <StatusAviso
@@ -201,7 +210,7 @@ export default async function OrcamentoPublicoPage({
           </div>
 
           {/* Aprovação */}
-          {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} versao={versaoDoOrcamento(orcamento)} /></div>}
+          {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} versao={versaoDoOrcamento(orcamento)} nomeSugerido={noPortal ? contato.name : null} /></div>}
         </div>
       </main>
 

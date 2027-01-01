@@ -192,6 +192,7 @@ describe.skipIf(!URL_PG)("UX-5 — portal que cobra sozinho (PostgreSQL real)", 
   });
 
   it("Y12: o erro de login devolve o e-mail digitado (a tela preserva; a senha não volta)", async () => {
+    vi.resetModules(); // o formulário da senha já trouxe as ações com a entrada de verdade
     vi.doMock("@/lib/auth-portal", async () => {
       const { AuthError } = await import("next-auth");
       return { portalSignIn: vi.fn(async () => { throw new AuthError("CredentialsSignin"); }), portalSignOut: vi.fn() };
@@ -204,6 +205,9 @@ describe.skipIf(!URL_PG)("UX-5 — portal que cobra sozinho (PostgreSQL real)", 
     expect(estado.erro).toContain("inválidos");
     expect(estado.email).toBe("maria@hospital.com");
     expect(JSON.stringify(estado)).not.toContain("senha-errada");
+    // A entrada que vem junto com a senha criada passa pela mesma conferência: recusada, a tela mostra o botão Entrar
+    const { entrarComASenhaCriada } = await import("@/app/(portal)/portal/actions");
+    expect(await entrarComASenhaCriada("maria@hospital.com", "senha-errada")).toBe(false);
     vi.doUnmock("@/lib/auth-portal");
   });
 });

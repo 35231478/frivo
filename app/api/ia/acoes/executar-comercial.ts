@@ -1,3 +1,4 @@
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
@@ -80,7 +81,7 @@ export async function executarComercial(c: ConteudoProposta, ctx: ContextoIA, a:
 
   if (c.tipo === "aprovar_orcamento" || c.tipo === "os_do_orcamento") {
     const id = String(d.orcamentoId);
-    const o = await prisma.orcamento.findFirst({ where: { id, empresaId }, select: { codigo: true, totalGeral: true } });
+    const o = await prisma.orcamento.findFirst({ where: { id, empresaId }, select: { codigo: true, tipo: true, totalGeral: true, valorMensal: true } });
     if (!o) return recusa("Orçamento não encontrado. Atualize a página.", 404);
     const href = `/orcamentos/${id}`;
     if (c.tipo === "os_do_orcamento") {
@@ -92,7 +93,7 @@ export async function executarComercial(c: ConteudoProposta, ctx: ContextoIA, a:
       await naOs(j.os.id, texto);
       return { ok: true, feito: { texto, href: `/ordens/${j.os.id}` }, registro: j.os.id };
     }
-    if (Number(o.totalGeral) !== d.total) return mudou(`O total do ${o.codigo}`);
+    if (valorDaNegociacao(o) !== d.total) return mudou(`O total do ${o.codigo}`);
     const r = await aprovarOrcamento(a.pedido(`/api/orcamentos/${id}/aprovacao-equipe`, "POST", { ...d.corpo, observacao: a.nota }), daUrl(id));
     if (!r.ok) return falhou(r);
     const { gerado } = await r.json() as { gerado?: { os?: { feito: string; numero?: string }; cobranca?: { feito: string } } };

@@ -27,14 +27,16 @@ export function fimGarantiaServico(concluidaEm: Date | string, dias: number): Da
 /** O último dia (civil) da garantia do fabricante da peça: o dia da conclusão em Brasília + N meses. */
 export function fimGarantiaPeca(concluidaEm: Date | string, meses: number): Date {
   const { ano, mes, dia } = partesBR(concluidaEm);
-  return diaCivilUTC(ano, mes + meses, dia);
+  // O dia que não existe no mês de chegada fica no último dele (31/08 + 6 meses = 28/02), como na garantia da obra
+  return diaCivilUTC(ano, mes + meses, Math.min(dia, diaCivilUTC(ano, mes + meses + 1, 0).getUTCDate()));
 }
 
 export function situacaoDoFim(fim: Date | string, hoje: Date = new Date()): SituacaoGarantiaServico {
   return (diasAteDiaCivil(fim, hoje) ?? -1) >= 0 ? "vigente" : "vencida";
 }
 
-export interface PecaEmGarantia { nome: string; fim: string; situacao: SituacaoGarantiaServico }
+/** `osRotulo`: a OS em que a peça foi usada (pode ser anterior à do último serviço). `equipamento`: só com vários na OS */
+export interface PecaEmGarantia { nome: string; fim: string; situacao: SituacaoGarantiaServico; osId: string; osRotulo: string; equipamento?: string | null }
 
 /** O serviço anterior de onde a OS nova "volta" (o último concluído no mesmo equipamento ou, sem equipamento, no local). */
 export interface ServicoAnterior {
@@ -64,6 +66,9 @@ export function nomesDosTecnicos(tecnicos: { nome: string }[]): string {
   const n = tecnicos.map((t) => t.nome.trim().split(/\s+/)[0]).filter(Boolean);
   return n.length <= 1 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} e ${n.at(-1)}`;
 }
+
+/** "(usada na OS-100)" · com vários aparelhos na OS: "(usada na OS-100, em TAG-01 · Split)" */
+export const ondePecaFoiUsada = (p: Pick<PecaEmGarantia, "osRotulo" | "equipamento">) => `(usada na ${p.osRotulo}${p.equipamento ? `, em ${p.equipamento}` : ""})`;
 
 /** "Compressor em garantia do fabricante até 10/04/2027" */
 export function textoPeca(p: PecaEmGarantia): string {

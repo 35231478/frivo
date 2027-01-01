@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { proximaVisita } from "@/lib/equipamentos/atendimentos";
 import { linhaDaVisita, resumoDoChecklist, type EquipamentoDaVisita } from "@/lib/os/ficha/atendimento";
 
 /** Ficha da OS, parte 2: a linha de cada equipamento da visita (o desenho e o estado do app, o relato, o checklist) */
@@ -87,5 +88,21 @@ describe("a linha do equipamento na visita", () => {
   it("mexido mas não concluído: Em andamento; não atendido com o motivo: Não atendido", () => {
     expect(linhaDaVisita(eq({ fotos: [{ id: "f1", momento: "ANTES" }] })).estado).toBe("andamento");
     expect(linhaDaVisita(eq({ observacao: "Sala trancada" })).estado).toBe("nao-atendido");
+  });
+});
+
+describe("equipamento baixado com visita marcada", () => {
+  const baixado = { ...eq().equipamento, ativo: false };
+  it("a visita que ainda não o atendeu avisa; a já feita e a do ativo, não", () => {
+    expect(linhaDaVisita(eq({ equipamento: baixado }), null, false).inativo).toBe(true);
+    expect(linhaDaVisita(eq({ equipamento: baixado, feito: true }), null, false)).not.toHaveProperty("inativo");
+    expect(linhaDaVisita(eq({ equipamento: { ...baixado, ativo: true } }), null, false)).not.toHaveProperty("inativo");
+  });
+
+  it("a ficha anuncia a visita mais próxima, e nenhuma quando está inativo", () => {
+    const ev = [{ data: "2027-02-20T12:00:00Z", status: "AGENDADA" }, { data: "2027-01-20T12:00:00Z", status: "AGENDADA" }, { data: "2026-12-01T12:00:00Z", status: "AGENDADA" }, { data: "2027-01-10T12:00:00Z", status: "CANCELADA" }];
+    const agora = Date.parse("2027-01-04T12:00:00Z");
+    expect(proximaVisita(ev, true, agora)?.data).toBe("2027-01-20T12:00:00Z");
+    expect(proximaVisita(ev, false, agora)).toBeUndefined();
   });
 });

@@ -23,7 +23,10 @@ import { carregarExecucao, portaoConsumoMaterial, verificarConclusaoOs } from "@
 import { textoFaltaFormulario, textoFaltas } from "@/lib/execucao/pendencias";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
 import { itensFaturaveisDaOs } from "@/lib/faturamento-os";
-import { motivoNaoFaturarOs, numeroFatura, vencimentoAvulso } from "@/lib/faturamento/fatura";
+import { faturaDaOs, faturaParcial, motivoNaoFaturarOs, numeroFatura, vencimentoAvulso } from "@/lib/faturamento/fatura";
+import { avisoBoletoSemNota, ehAvisoSemNota, MSG_SEM_NOTA } from "@/lib/faturamento/boleto-sem-nota";
+import { faturaDaOsSemNota } from "@/lib/faturamento/boleto-sem-nota-server";
+import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 import { classificacaoSugerida } from "@/lib/faturamento/classificacao-server";
 import { rotuloParcelamento, saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -40,7 +43,7 @@ import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server"
 import { configDoEnvio, destinatariosDoRelatorio } from "@/lib/relatorio-envio/server";
 import { citados } from "@/lib/ia/achar-conta-server";
 import { quemVe } from "@/lib/ia/achar-orcamento-server";
-import { acharOs, executores, linhaDaOs, nomesDe, quandoVisita, registroDaOs, semOs, type OsAchada } from "@/lib/ia/achar-visita-server";
+import { acharOs, executores, linhaDaOs, nomesDe, numeroDito, quandoVisita, registroDaOs, semOs, type OsAchada } from "@/lib/ia/achar-visita-server";
 import { diaBR, escopoOs, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
 import { acertarMarcas, PASSOS_FECHAR, TITULO_PASSO, type DadosDaCobranca, type FormularioFechar, type PassoDoFechamento, type PassoFechar } from "@/lib/ia/fechar-os";
 import type { EntradaFechar } from "@/lib/ia/fechar-os-entrada";
@@ -85,6 +88,8 @@ export interface DadosFechamento {
   aprovaConferencia: boolean;
   /** Com a fatura já feita: as contas como estavam no cartão, e o vencimento dito para o boleto */
   contas: { numero: string; saldo: number }[];
+  /** Com a fatura saindo neste cartão: o imposto retido que o boleto desconta */
+  retido: number;
   vencimentoBoleto: string | null;
   enviarBoleto: boolean;
   /** O relatório sai sozinho com a conclusão */
@@ -110,9 +115,6 @@ const rotuloOpcao = (o: Opcao) => {
   const quem = v ? [v.tecnico, ...v.tecnicosEquipe.map((x) => x.tecnico)].find(Boolean)?.nome : null;
   return [o.numero, t(v?.tipoOs?.nome || v?.titulo || o.descricao, 50), v ? quandoVisita(v) : null, quem].filter(Boolean).join(", ");
 };
-
-/** "os205", "OS nº 205" → "205", que a busca acha nos dois formatos de número */
-const numeroDito = (s: string) => /^o\.?\s?s\.?\s*(?:n(?:[º°o.]|[uú]mero)?\s*)?(\d{1,9})$/i.exec(s.trim())?.[1] ?? s;
 
 async function acharOsDoFechamento(i: EntradaFechar, ctx: ContextoIA): Promise<{ os: OsAchada } | Pendencia> {
   if (i.os) {
@@ -360,7 +362,7 @@ export async function prepararFechamento(i: EntradaFechar, sessao: ContextoIA): 
   const fat = await faturamentoDaOs(os.id, { aoConcluir: !concluida });
   const existente = fat.outra ?? (fat.saldo <= 0 && !m.novos ? fat.ultima : null);
   const entraNaFatura = m.selados.reduce((s, x) => s + x.preco, 0) > 0;
-  let valorBase = 0, vencimento = "", aprovaConferencia = false;
+  let valorBase = 0, retido = 0, vencimento = "", aprovaConferencia = false;
   let cobranca: DadosDaCobranca | null = null;
   if (existente) {
     passos.faturar = verFatura || pedidos.has("faturar") || dependeDaFatura ? feito([`Fatura ${numeroFatura(existente.numero)}`, ...(dito.parcelas || dito.forma ? ["Parcelamento e forma de pagamento mudam na tela da fatura"] : [])]) : undefined;
@@ -388,6 +390,10 @@ export async function prepararFechamento(i: EntradaFechar, sessao: ContextoIA): 
       if (nomes.length) linhas.unshift(`${nomes.slice(0, 3).map((x) => t(x, 60)).join("; ")}${nomes.length > 3 ? ` e mais ${nomes.length - 3}` : ""}`);
       if (fat.faturado > 0) linhas.push(`Já faturado: ${formatarMoeda(fat.faturado)}`);
       valorBase = Math.max(0, fat.saldo);
+      // A mesma conta da fatura (criarFatura). O material que entra agora é produto: não muda a retenção
+      const cheia = faturaDaOs(os.id, itens.map((x) => ({ ...x, servicoId: x.orcamentoServico?.servicoId ?? x.servicoId ?? null })), adicionais);
+      const desta = fat.faturado > 0 ? faturaParcial(cheia, valorBase, "parcial") : cheia;
+      if (pedidos.has("boleto") || uso.has("boleto")) retido = (await retencoesHerdadas(empresaId, desta, { clienteId: d.clienteId })).detalhe.total;
       if (podeCtx(ctx, "financeiro", "contasReceber")) {
         const soProdutos = !adicionais.length && [...itens, ...m.selados.filter((x) => !x.osMaterialId).map(() => ({ tipo: "PRODUTO" }))].every((x) => x.tipo === "PRODUTO");
         cobranca = await classificacaoSugerida(empresaId, os.id, { soProdutos, hoje });
@@ -414,8 +420,7 @@ export async function prepararFechamento(i: EntradaFechar, sessao: ContextoIA): 
     if (avisos.length) passos.faturar.avisos = avisos;
   }
 
-  /* boleto e nota: a cobrança da fatura só libera com a nota (a regra da tela da fatura), então o boleto espera por ela */
-  const ESPERA_A_NOTA = "A cobrança só libera com a nota autorizada. Peça o boleto depois dela.";
+  /* boleto e nota: o boleto da fatura da OS não espera a nota (lib/faturamento/boleto-sem-nota); o passo avisa que ela não saiu */
   const contas = existente && (verFatura || podeCtx(ctx, "financeiro", "contasReceber") || podeCtx(ctx, "financeiro", "fiscal")) ? await prisma.contaReceber.findMany({ where: { empresaId, ...cobrancasDaMedicao(existente.id), excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] } }, select: { numero: true, boletoId: true, valor: true, valorRecebido: true, status: true }, orderBy: { dataVencimento: "asc" } }) : [];
   const semBoleto = contas.filter((c) => !c.boletoId && !FORA_DO_BOLETO.includes(c.status));
   const enviarBoleto = i.enviarBoleto === true;
@@ -426,13 +431,15 @@ export async function prepararFechamento(i: EntradaFechar, sessao: ContextoIA): 
     // A conta já existe: vale a conferência do boleto avulso, com o valor e o vencimento dela
     else if (semBoleto.length) {
       const linhas: string[] = [], faltas: string[] = [];
+      const semNota = semBoleto.some((c) => c.status === "PREVISTO") ? await faturaDaOsSemNota(empresaId, { medicaoId: existente!.id }) : null;
       for (const c of semBoleto) {
-        if (c.status === "PREVISTO") { faltas.push(ESPERA_A_NOTA); continue; }
         const r = await prepararBoleto({ conta: c.numero, enviar: enviarBoleto, ...(vencimentoDito && semBoleto.length === 1 && { vencimento: vencimentoDito }) }, ctx);
-        if ("proposta" in r) linhas.push(r.proposta.linhas.filter((x) => !x.startsWith("Banco")).join(". "), ...r.proposta.avisos);
+        // O aviso da nota é um só para a fatura toda
+        if ("proposta" in r) linhas.push(r.proposta.linhas.filter((x) => !x.startsWith("Banco")).join(". "), ...r.proposta.avisos.filter((x) => !semNota || !ehAvisoSemNota(x)));
         else faltas.push("erro" in r ? r.erro : "faltando" in r ? `Falta ${r.faltando}.` : `Confira a ${c.numero} na tela.`);
       }
       passos.boleto = faltas.length ? falta([...new Set(faltas)], { rotulo: "Abrir a fatura", href: `/financeiro/faturas/${existente!.id}` }, linhas) : pronto(linhas);
+      if (semNota && !faltas.length) passos.boleto.avisos = [avisoBoletoSemNota({ valor: round2(semBoleto.reduce((s, c) => s + saldoDaConta(c), 0)), retido: semNota.retido, boletos: semBoleto.length, comNota: semNota.comNota })];
     }
     else {
       const c = d.cliente;
@@ -446,7 +453,10 @@ export async function prepararFechamento(i: EntradaFechar, sessao: ContextoIA): 
       const vai = dest && (enviarBoleto || cfg?.notifBoletoEmitido);
       const linhas = [`Banco: ${variosBancos ? "o da conta de recebimento" : banco.nome}`, vai ? `E-mail do boleto: ${[dest.para, ...dest.cc].join(", ")}` : enviarBoleto
         ? `O e-mail não sai: ${!ligado ? "o e-mail da empresa não está configurado" : !c.emailReceberBoletos ? "o cliente não recebe boletos por e-mail" : "o cliente está sem e-mail de cobrança"}` : "Sem e-mail ao cliente"];
-      passos.boleto = falta([ESPERA_A_NOTA, ...(doBanco ? [doBanco] : []), ...(faltas.length ? [textoFaltasDoPagador(faltas)] : [])], faltas.length ? abrirCliente : undefined, linhas);
+      const impede = [...(doBanco ? [doBanco] : []), ...(faltas.length ? [textoFaltasDoPagador(faltas)] : [])];
+      passos.boleto = impede.length ? falta(impede, faltas.length ? abrirCliente : undefined, linhas, ["faturar"]) : pronto(linhas, ["faturar"]);
+      // O valor do líquido muda com o material do cartão: quem o escreve é a tela (liquidoDoBoleto)
+      if (!impede.length) passos.boleto.avisos = [MSG_SEM_NOTA];
     }
   }
   if (pedidos.has("nota") || pedidos.has("boleto") || uso.has("nota")) {
@@ -507,12 +517,12 @@ export async function prepararFechamento(i: EntradaFechar, sessao: ContextoIA): 
       ...(tipo && { tipo }), ...(d.descricao.trim() && { descricao: t(d.descricao, 300) ?? "" }),
     },
     passos: lista, materiais: m.linhas,
-    valorBase: temFatura ? valorBase : null, vencimento: temFatura ? vencimento : "", parcelas: temFatura ? dito.parcelas ?? 1 : 1, cobranca: temFatura ? cobranca : null, contatos,
+    valorBase: temFatura ? valorBase : null, ...(temFatura && retido > 0 && { retido }), vencimento: temFatura ? vencimento : "", parcelas: temFatura ? dito.parcelas ?? 1 : 1, cobranca: temFatura ? cobranca : null, contatos,
   });
   const dados: DadosFechamento = {
     ordemServicoId: os.id, numero: os.numero, passos: Object.fromEntries(lista.filter((p) => p.situacao === "pronto").map((p) => [p.passo, p.precisa.filter((x) => passos[x]?.situacao !== "feito")])),
     visitas: abertas.map((a) => a.id), materiais: m.selados, valorBase, medicaoId: existente?.id ?? null, aprovaConferencia,
-    contas: semBoleto.map((c) => ({ numero: c.numero, saldo: saldoDaConta(c) })), vencimentoBoleto: semBoleto.length === 1 ? vencimentoDito ?? null : null, enviarBoleto,
+    contas: semBoleto.map((c) => ({ numero: c.numero, saldo: saldoDaConta(c) })), retido, vencimentoBoleto: semBoleto.length === 1 ? vencimentoDito ?? null : null, enviarBoleto,
     relatorioAutomatico: automatico && !concluida && porEmail.length > 0, contatos: contatos.map((c) => c.id),
   };
   // O modelo conta o que ficou no cartão, e não o que ele supôs da frase

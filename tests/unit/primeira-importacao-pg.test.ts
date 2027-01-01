@@ -77,6 +77,8 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
   const S = somaDaPlanilha(base.lancamentos);
   const corrigidas: Celulas[] = [], lotes: string[] = [];
   let saldoAntes = "";
+  /** O lote guarda a hora do relógio do teste (DIA_DA_MUDANCA) e as contas, a hora real: sem isto, depois desse dia toda conta pareceria alterada depois da importação */
+  const loteNaHoraReal = () => prisma.$executeRaw`UPDATE importacao_lotes SET criado_em = GREATEST(criado_em, clock_timestamp() AT TIME ZONE 'UTC')`;
 
   it("os cadastros entram, e a mesma planilha de novo não cria nada", async () => {
     const planilhas = [["contas-bancarias", planilhaContas(base)], ["categorias-financeiras", planilhaCategorias(base)], ["centros-custo", planilhaCentros(base)], ["clientes", planilhaPessoas(base.clientes)], ["fornecedores", planilhaPessoas(base.fornecedores)]] as const;
@@ -129,6 +131,7 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
       expect([lado, somar(previas, lado, "quantidade"), somar(previas, lado, "valor"), somar(previas, lado, "baixados")]).toEqual([lado, S[lado].quantidade, reais(S[lado].valor), S[lado].pagas.quantidade]);
     }
     for (const p of corrigidas) { const r = await lancar(p, "confirmar"); expect([r.status, r.json.erro]).toEqual([200, undefined]); lotes.push(r.json.loteId); }
+    await loteNaHoraReal();
     expect(await contagem()).toEqual([S.RECEITA.quantidade, S.DESPESA.quantidade]);
   });
 
@@ -234,6 +237,7 @@ describe.skipIf(!URL_PG)("primeira importação (PostgreSQL real)", () => {
 
   it("desfazer tira tudo, o saldo volta igual, e a planilha entra de novo sem aviso", async () => {
     const mod = await import("@/app/api/importacao/lotes/[id]/desfazer/route");
+    await loteNaHoraReal(); // o passo anterior mexeu em três contas e devolveu
     for (const id of lotes)
       for (let i = 0; i < 30; i++) {
         const d = await (await mod.POST(new Request("http://x"), { params: Promise.resolve({ id }) })).json();

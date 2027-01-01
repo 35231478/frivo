@@ -1,7 +1,7 @@
 /**
  * Varredura do Financeiro, PR 6a: Painel financeiro e Fluxo de caixa, em PostgreSQL real (schema descartável), com as
  * páginas de verdade:
- *  - FIN-10: o "Saldo previsto" é o mesmo nas duas telas (a receber em aberto, atrasado e a faturar, menos o a pagar);
+ *  - o "Saldo previsto no fim do mês" do painel é o "Saldo final" do Fluxo de caixa (o que já venceu não entra);
  *  - FIN-11: o saldo não se repete nos "Alertas do dia";
  *  - FIN-12: "Vencem hoje" e "Vencidas sem aviso" abrem a lista já filtrada, e a lista mostra as mesmas contas que o
  *    alerta conta (vencida há mais de 3 dias, sem aviso ao cliente; nada de outra empresa nem excluída);
@@ -110,15 +110,33 @@ describe.skipIf(!URL_PG)("PR 6a: Painel financeiro e Fluxo de caixa (PostgreSQL 
   const cartao = (h: string, id: string) => h.match(new RegExp(`data-cartao="${id}"[\\s\\S]*?</div></div>`))?.[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
   // 18/12: o Painel financeiro virou a Visão geral do Conta Azul. Os cards antigos (Saldo previsto, Vencido a
-  // receber/pagar) e os "Alertas do dia" saíram; o que eles contavam está nos cartões Vencidos e Vencem hoje
-  it("FIN-10: o Saldo previsto saiu do painel novo; o fluxo de caixa (F4, o diário) também não o repete", async () => {
+  // receber/pagar) e os "Alertas do dia" saíram; o que eles contavam está nos cartões Vencidos e Vencem hoje.
+  // 01/2027: o saldo previsto voltou ao topo, agora com a conta do Fluxo de caixa (sem o a faturar)
+  it("o Saldo previsto no fim do mês é o Saldo final do Fluxo de caixa, e abre o mês dele", async () => {
     const p = await painel();
     const f = await fluxo();
     expect(p).toContain(">Painel financeiro</h1>");
-    expect(p).not.toContain("Saldo previsto");
+    const final = f.match(/data-saldo-final="true">([^<]+)</)![1];
+    // 1.200 + 3.000 a receber, menos 400 + 1.100 a pagar; as vencidas (1.540) e o a faturar (2.800) ficam fora
+    expect(final).toBe("R$ 2.700,00");
+    const topo = p.slice(p.indexOf("data-saldo-previsto"), p.indexOf("data-dashboard-blocos"));
+    expect(topo).toContain(`data-rs="true">${final}<`);
+    expect(topo).toContain("Saldo previsto no fim do mês");
+    expect(topo).toContain("em 31/12");
+    expect(topo).toContain('href="/financeiro/fluxo-caixa?mes=2026-12"');
     expect(p).not.toContain("data-card-financeiro");
     expect(f).not.toContain("Saldo previsto");
     expect(f).not.toContain("A faturar");
+  });
+
+  it("o saldo previsto pede a permissão do Fluxo de caixa, e é só da empresa de quem olha", async () => {
+    try {
+      entrar(montarPermissoes({ financeiro: ["visualizar"] }));
+      expect(await painel()).not.toContain("data-saldo-previsto");
+      entrar(permissoesTotais(), "e2");
+      const p = await painel();
+      expect(p.slice(p.indexOf("data-saldo-previsto"), p.indexOf("data-dashboard-blocos"))).toContain('data-rs="true">R$ 0,00<');
+    } finally { entrar(); }
   });
 
   it("FIN-12 e FIN-13: Vencem hoje e Vencidos, dos dois lados, abrem a lista já filtrada", async () => {

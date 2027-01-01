@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { marcaDeConclusao } from "@/lib/os/conclusao-atividade";
 import { marcaDeInicio } from "@/lib/tecnico/andamento";
-import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
+import { MOTIVO_REABERTA, PREFIXO_REABERTURA } from "@/lib/pausas/regras";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 import {
@@ -156,7 +156,7 @@ export async function reabrir(alvo: AlvoReabertura, empresaId: string, usuarioId
       await tx.atividadePausa.updateMany({ where: { atividadeId: atividade.id, fim: null }, data: { fim: parada } });
       await tx.atividadePausa.create({
         // O motivo de quem reabriu vai na pausa: o colaborador o lê no app antes de retomar, sem sinal também
-        data: { empresaId, atividadeId: atividade.id, motivo: MOTIVO_REABERTA, observacao: motivo, impedimento: false, inicio: parada, pausadoPorId: usuarioId, clientId: `reabertura:${randomUUID()}` },
+        data: { empresaId, atividadeId: atividade.id, motivo: MOTIVO_REABERTA, observacao: motivo, impedimento: false, inicio: parada, pausadoPorId: usuarioId, clientId: `${PREFIXO_REABERTURA}${randomUUID()}` },
       });
     }
     // A OS sai de Concluída (e do ajuste manual, que prenderia a situação): o automático decide em seguida

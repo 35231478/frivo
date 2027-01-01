@@ -40,6 +40,7 @@ import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { desenhoDaAssinatura } from "@/lib/formularios/assinatura-resposta";
 import { miniaturaDaFoto } from "@/lib/arquivos/miniatura-url";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { textoQuantidade } from "@/lib/tecnico/ficha-equipamento";
 
 interface Indicadores {
   ultimoAtendimento: string | null;
@@ -603,6 +604,11 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
                               ))}
                             </ul>
                           </div>
+                        )}
+                        {(ev.materiais ?? []).length > 0 && (
+                          <p className="text-xs text-ink mt-1.5 break-words" data-materiais-historico>
+                            <span className="text-ink-muted">Materiais: </span>{ev.materiais!.map((m) => `${textoQuantidade(m)} ${m.descricao}`).join(" · ")}
+                          </p>
                         )}
                         {ev.observacao && <p className="text-xs text-ink mt-1.5 whitespace-pre-wrap" data-observacao-historico><span className="text-ink-muted">Observação: </span>{ev.observacao}</p>}
                         {(ev.audios ?? []).map((a) => (
