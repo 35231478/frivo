@@ -4,6 +4,7 @@ A empresa marca o que usa e importa de uma vez. Entram serviços com tempo previ
 
 - **Onde abre:** Serviços e Produtos (setinha do Novo e lista vazia) e Primeiros passos, enquanto não há serviço.
 - **Conteúdo:** `lib/climatizacao/biblioteca/`. São 62 serviços e 63 produtos, só no código.
+- **Tela:** `components/climatizacao/biblioteca.tsx`, com as peças das listas do comercial: Pesquisar, filtros com rótulo, quadros Disponíveis, No cadastro e Todos, registros selecionados, colunas e Detalhes na linha.
 - **Rota:** `/api/climatizacao/biblioteca`. O pedido diz quais itens; o conteúdo sai do servidor.
 - **SQL:** `prisma/sql/2027-07-25_biblioteca_climatizacao.sql`, 4 colunas vazias.
 

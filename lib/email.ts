@@ -589,6 +589,12 @@ async function destinatariosDoOrcamento(o: { unidadeId: string | null; cliente: 
   return montarDestinatarios([...aosCuidados, ...await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId })], o.cliente);
 }
 
+/** Há a quem mandar o orçamento por e-mail (o contato A/C, a aba Comunicação ou o cadastro)? */
+export async function orcamentoTemEmail(empresaId: string, orcamentoId: string): Promise<boolean> {
+  const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, include: { cliente: true, contatoCliente: { select: { email: true, ativo: true } } } });
+  return !!o && !!(await destinatariosDoOrcamento(o));
+}
+
 export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEmail> {
   const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true, contatoCliente: { select: { email: true, ativo: true } } } });
   if (!o) return { ok: false, erro: "Orçamento não encontrado. Atualize a página." };

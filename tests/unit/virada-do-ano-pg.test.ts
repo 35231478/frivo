@@ -99,6 +99,22 @@ describe.skipIf(!URL_PG)("A virada do ano (PostgreSQL real, relógio simulado)",
     expect(dia((await prisma.contrato.findUnique({ where: { id: outro.contratoId } })).dataInicio)).toBe("2027-02-10");
   });
 
+  it("a proposta sem início leva o término combinado: 12 meses contados do dia em que vira contrato", async () => {
+    await relogio("2027-01-01T01:00:00Z"); // 31/12 às 22h
+    const proposta = async (id: string, dados: Record<string, unknown>) => {
+      await prisma.orcamento.create({ data: { id, empresaId: "e1", clienteId: "c1", codigo: id, nome: "Manutenção", criadoPorId: "uA", tipo: "PROPOSTA_CONTRATO", status: "APROVADO", tokenPublico: id, totalGeral: 450, valorMensal: 450, ...dados } });
+      const { contratoId } = certo(await chamar("orcamentos/[id]/gerar-contrato", "POST", { id }, {}));
+      const c = await prisma.contrato.findUnique({ where: { id: contratoId } });
+      return [dia(c.dataInicio), c.dataFim && dia(c.dataFim), c.valorTotal && Number(c.valorTotal)];
+    };
+    // À mão: 12 cobranças de 450,00 = 5.400,00; trimestral em 12 meses, 4 cobranças = 1.800,00
+    expect(await proposta("orc-12m", { frequenciaContrato: "MENSAL", vigenciaMeses: 12 })).toEqual(["2026-12-31", "2027-12-30", 5400]);
+    expect(await proposta("orc-tri", { frequenciaContrato: "TRIMESTRAL", vigenciaMeses: 12 })).toEqual(["2026-12-31", "2027-12-30", 1800]);
+    // Sem vigência, segue por tempo indeterminado; com a data gravada na proposta, vale ela
+    expect(await proposta("orc-ind", { frequenciaContrato: "MENSAL" })).toEqual(["2026-12-31", null, null]);
+    expect(await proposta("orc-data", { frequenciaContrato: "MENSAL", vigenciaMeses: 6, dataInicioContrato: new Date("2027-02-10T00:00:00Z"), dataFimContrato: new Date("2027-08-09T00:00:00Z") })).toEqual(["2027-02-10", "2027-08-09", 2700]);
+  });
+
   it("quem é admitido em 31/12 às 22h entra na folha de dezembro", async () => {
     const { marcarAdmitido } = await import("@/lib/admissao/admissao-server");
     const { quemEntraNaFolha, admissaoNoMeio } = await import("@/lib/folha/quem-entra");

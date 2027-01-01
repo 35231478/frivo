@@ -1,4 +1,5 @@
-import { round2 } from "@/lib/arredondar";
+import { round2, totalDaConta } from "@/lib/arredondar";
+import { FORMAS_DA_PARCELA, MAX_PARCELAS } from "@/lib/financeiro/parcelas";
 
 /**
  * Frivo IA, "Fechar a OS falando": o cartão com TODOS os passos do fechamento. Puro, para o servidor montar, a tela
@@ -33,6 +34,8 @@ export interface PassoDoFechamento {
   marcado: boolean;
   /** O que o passo vai fazer (ou o que já foi feito) */
   linhas: string[];
+  /** O que conferir antes de confirmar; não impede o passo */
+  avisos?: string[];
   /** O que falta para ele poder sair */
   falta: string[];
   /** Onde se resolve o que falta */
@@ -53,14 +56,30 @@ export interface MaterialDoFechamento {
   valorUnitario?: number;
 }
 
+/** Os dados da conta a receber, com os nomes e na ordem da Nova receita */
+export interface DadosDaCobranca {
+  /** AAAA-MM-DD */
+  dataCompetencia: string;
+  categoriaId: string;
+  formaPagamento: string | null;
+  contaBancariaId: string | null;
+}
+
+/** Os dados da OS que o cartão mostra, com os nomes e na ordem da ficha */
+export interface OsDoFechamento { numero: string; cliente: string; id?: string; local?: string; prazo?: string; tipo?: string; descricao?: string }
+
 export interface FormularioFechar {
-  os: { numero: string; cliente: string };
+  os: OsDoFechamento;
   passos: PassoDoFechamento[];
   materiais: MaterialDoFechamento[];
   /** A fatura sem os materiais que entram agora; null: sem fatura no cartão, ou perfil sem acesso a valores */
   valorBase: number | null;
-  /** AAAA-MM-DD, da fatura e do boleto ("" = sem fatura no cartão) */
+  /** AAAA-MM-DD, da fatura e do boleto ("" = sem fatura no cartão); com parcelas, o da primeira */
   vencimento: string;
+  /** 1 = à vista */
+  parcelas: number;
+  /** null: sem fatura no cartão, ou perfil sem Contas a receber (vale o padrão da empresa) */
+  cobranca: DadosDaCobranca | null;
   contatos: { id: string; nome: string; destino: string; marcado: boolean }[];
 }
 
@@ -69,6 +88,8 @@ export interface EdicaoFechar {
   passos: PassoFechar[];
   materiais: { chave: string; quantidade: number }[];
   vencimento: string | null;
+  parcelas: number;
+  cobranca: DadosDaCobranca | null;
   contatoIds: string[];
 }
 
@@ -80,7 +101,7 @@ export const MAX_CONTATOS_FECHAR = 10;
 export const QUANTIDADE_MAX = 999_999;
 
 const passoDe = (f: FormularioFechar, passo: PassoFechar) => f.passos.find((p) => p.passo === passo);
-const dataValida = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`)) && new Date(`${v}T12:00:00Z`).toISOString().startsWith(v);
+export const dataValida = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`)) && new Date(`${v}T12:00:00Z`).toISOString().startsWith(v);
 
 /** O que falta no passo AGORA: o que o servidor achou mais o campo do cartão ainda em branco */
 export function faltaNoPasso(f: FormularioFechar, p: PassoDoFechamento, hoje?: string): string[] {
@@ -92,6 +113,8 @@ export function faltaNoPasso(f: FormularioFechar, p: PassoDoFechamento, hoje?: s
   if (p.passo === "faturar" && p.situacao === "pronto") {
     if (!dataValida(f.vencimento)) campos.push("Informe o vencimento.");
     else if (hoje && f.vencimento < hoje) campos.push("O vencimento já passou.");
+    if (f.cobranca && !dataValida(f.cobranca.dataCompetencia)) campos.push("Informe a data de competência.");
+    if (f.cobranca && !f.cobranca.categoriaId) campos.push("Informe a categoria.");
   }
   if (p.passo === "relatorio" && f.contatos.length > 0 && !f.contatos.some((c) => c.marcado)) campos.push("Marque quem recebe o relatório.");
   return [...p.falta, ...campos];
@@ -136,8 +159,12 @@ export function acertarMarcas(f: FormularioFechar): FormularioFechar {
   return { ...f, passos: f.passos.map((p) => ({ ...p, marcado: marcados.has(p.passo) })) };
 }
 
-/** O material que entra agora na OS, já arredondado como a linha dela */
-export const valorDoMaterial = (m: MaterialDoFechamento) => round2((m.quantidade ?? 0) * (m.valorUnitario ?? 0));
+/**
+ * O valor do material que entra agora na OS, igual ao da linha dela: a linha cobra a quantidade com 2 casas (0,125 kg entra
+ * como 0,13), e o estoque baixa a quantidade usada, com 3.
+ */
+export const valorNaOs = (quantidade: number, valorUnitario: number) => totalDaConta(round2(quantidade), valorUnitario);
+export const valorDoMaterial = (m: MaterialDoFechamento) => valorNaOs(m.quantidade ?? 0, m.valorUnitario ?? 0);
 
 /** O valor da fatura com o que está no cartão (null: não há fatura, ou o perfil não vê valor) */
 export function valorDaFatura(f: FormularioFechar): number | null {
@@ -154,6 +181,8 @@ export function montarEdicao(f: FormularioFechar, hoje?: string): EdicaoFechar |
     passos: passos.map((p) => p.passo),
     materiais: tem("materiais") ? f.materiais.map((m) => ({ chave: m.chave, quantidade: m.quantidade! })) : [],
     vencimento: tem("faturar") ? f.vencimento : null,
+    parcelas: tem("faturar") ? f.parcelas : 1,
+    cobranca: tem("faturar") ? f.cobranca : null,
     contatoIds: tem("relatorio") ? f.contatos.filter((c) => c.marcado).map((c) => c.id) : [],
   };
 }
@@ -174,6 +203,16 @@ const dinheiro = (v: unknown) => (typeof v === "number" && Number.isFinite(v) &&
 const interno = (v: unknown): v is string => typeof v === "string" && /^\/(?!\/)/.test(v);
 export const ehPassoFechar = (v: unknown): v is PassoFechar => (PASSOS_FECHAR as readonly unknown[]).includes(v);
 
+const cobrancaValida = (v: unknown): DadosDaCobranca | null => {
+  if (!v || typeof v !== "object") return null;
+  const c = v as Record<string, unknown>;
+  const dia = texto(c.dataCompetencia, 10), forma = texto(c.formaPagamento, 20);
+  return {
+    dataCompetencia: dataValida(dia) ? dia : "", categoriaId: texto(c.categoriaId, 100),
+    formaPagamento: (FORMAS_DA_PARCELA as readonly string[]).includes(forma) ? forma : null, contaBancariaId: texto(c.contaBancariaId, 100) || null,
+  };
+};
+
 /** Só os campos conhecidos, na ordem dos passos e com as marcas acertadas (null: o cartão fica só com as linhas) */
 export function fechamentoValido(v: unknown): FormularioFechar | null {
   if (!v || typeof v !== "object") return null;
@@ -185,7 +224,7 @@ export function fechamentoValido(v: unknown): FormularioFechar | null {
     const r = p.resolver as Record<string, unknown> | undefined;
     return [{
       passo: p.passo, situacao: p.situacao === "feito" ? "feito" : p.situacao === "pronto" && !falta.length ? "pronto" : "falta", marcado: p.marcado === true,
-      linhas: textos(p.linhas, 6), falta,
+      linhas: textos(p.linhas, 6), falta, ...(textos(p.avisos, 4).length && { avisos: textos(p.avisos, 4) }),
       ...(r && texto(r.rotulo) && interno(r.href) && { resolver: { rotulo: texto(r.rotulo, 60), href: r.href } }),
       precisa: (Array.isArray(p.precisa) ? p.precisa : []).filter(ehPassoFechar).filter((x) => x !== p.passo),
     }];
@@ -193,13 +232,19 @@ export function fechamentoValido(v: unknown): FormularioFechar | null {
   const passos = PASSOS_FECHAR.flatMap((x) => lidos.find((p) => p.passo === x) ?? []);
   if (!numero || !passos.length) return null;
   return acertarMarcas({
-    os: { numero, cliente: texto(f.os?.cliente) }, passos,
+    os: {
+      numero, cliente: texto(f.os?.cliente), ...(texto(f.os?.id, 60) && { id: texto(f.os.id, 60) }), ...(texto(f.os?.local) && { local: texto(f.os.local) }),
+      ...(dataValida(texto(f.os?.prazo, 10)) && { prazo: f.os.prazo }), ...(texto(f.os?.tipo) && { tipo: texto(f.os.tipo) }), ...(texto(f.os?.descricao) && { descricao: texto(f.os.descricao, 300) }),
+    },
+    passos,
     materiais: objetos(f.materiais, MAX_MATERIAIS_FECHAR).flatMap((m) => {
       const chave = texto(m.chave, 60), nome = texto(m.nome), valor = dinheiro(m.valorUnitario);
       return chave && nome ? [{ chave, nome, unidade: texto(m.unidade, 20), quantidade: dinheiro(m.quantidade), detalhe: texto(m.detalhe, 300), ...(valor !== null && { valorUnitario: valor }) }] : [];
     }),
     valorBase: dinheiro(f.valorBase),
     vencimento: dataValida(texto(f.vencimento, 10)) ? f.vencimento : "",
+    parcelas: Number.isInteger(f.parcelas) && f.parcelas > 1 && f.parcelas <= MAX_PARCELAS ? f.parcelas : 1,
+    cobranca: cobrancaValida(f.cobranca),
     contatos: objetos(f.contatos, MAX_CONTATOS_FECHAR).flatMap((c) => (texto(c.id, 100) && texto(c.nome) ? [{ id: texto(c.id, 100), nome: texto(c.nome), destino: texto(c.destino), marcado: c.marcado === true }] : [])),
   });
 }

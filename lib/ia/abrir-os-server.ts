@@ -118,7 +118,7 @@ async function acharTipo(dito: string | undefined, clienteId: string, ctx: Conte
 type Pessoa = { id: string; nome: string };
 
 /** O nome como foi dito; sem achar, o mesmo nome sem a abreviação ("sta clara", "bl b") */
-async function comAbreviacao<D extends string | undefined, R extends object>(dito: D, achar: (dito: D) => Promise<R>): Promise<R> {
+export async function comAbreviacao<D extends string | undefined, R extends object>(dito: D, achar: (dito: D) => Promise<R>): Promise<R> {
   const r = await achar(dito), inteiro = dito && semAbreviacao(dito);
   return "erro" in r && inteiro !== dito ? achar(inteiro as D) : r;
 }

@@ -218,11 +218,23 @@ export async function regravarItemOs(tx: Tx, osId: string, itemId: string, p: It
 }
 
 /**
- * Edição da linha como USO (descrição, quantidade, preço): grava só os valores da linha. O snapshot dos
- * materiais e as peças derivadas ficam como estão — não dependem da quantidade nem do preço da linha.
+ * Edição da linha como USO (descrição, quantidade, preço): grava os valores da linha. Do snapshot dos materiais, só
+ * muda a quantidade dos que acompanham a do serviço, com a peça derivada de cada um.
  */
 export async function atualizarValoresDoItemOs(tx: Tx, itemId: string, p: ItemOsPreparado) {
   const item = await tx.osItemOrcamento.update({ where: { id: itemId }, data: linha(p) });
+  if (p.tipo === "SERVICO" && p.materiais.length) {
+    // sem-empresa: a rota conferiu a OS e o item na empresa antes de chamar
+    const gravados = await tx.osMaterial.findMany({ where: { osItemId: itemId }, orderBy: { ordem: "asc" }, select: { id: true, quantidade: true, quantidadePadrao: true } });
+    for (const [i, g] of gravados.entries()) {
+      const m = p.materiais[i];
+      if (!m || (Number(g.quantidade) === m.quantidade && Number(g.quantidadePadrao) === m.quantidadePadrao)) continue;
+      await tx.osMaterial.update({ where: { id: g.id }, data: { quantidade: m.quantidade, quantidadePadrao: m.quantidadePadrao } });
+      const peca = p.pecas.find((x) => x.idxMaterial === i);
+      // sem-empresa: a peça é a do material lido acima, do item já conferido
+      if (peca) await tx.osItemOrcamento.updateMany({ where: { materialId: g.id }, data: { quantidade: peca.quantidade, valorUnitario: peca.valorUnitario, valorTotal: peca.valorTotal } });
+    }
+  }
   // O produto avulso: o material dele acompanha a quantidade
   await materialDoProdutoAvulso(tx, itemId);
   return item;

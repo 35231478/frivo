@@ -92,6 +92,7 @@ export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
             quantidadePadrao: n(x.quantidadePadrao), valorVendaUnit: n(x.valorVendaUnit), custoUnit: nOuNulo(x.custoUnit),
             origem: x.origem, kitNome: x.kitNome, ordem: x.ordem,
             escalaComprimento: x.escalaComprimento, arredondaCima: x.arredondaCima, quantidadePorMetro: nOuNulo(x.quantidadePorMetro), alteradoMao: x.alteradoMao,
+            quantidadePorUnidade: nOuNulo(x.quantidadePorUnidade),
           })),
         } : {}),
       };

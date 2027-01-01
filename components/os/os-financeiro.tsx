@@ -15,6 +15,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { BotaoFaturar, type FaturaExistente, type FaturamentoOrigem } from "@/components/faturamento/botao-faturar";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { tudoFaturado } from "@/lib/faturamento/fatura";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 const COR_MEDICAO: Record<string, string> = {
@@ -223,7 +224,8 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
                   <EtiquetaPedido situacao={pedidoCliente} alvo={{ osIds: [osId] }} /> A fatura e a NFS-e esperam o pedido do cliente.
                 </p>
               )}
-              {conferirAntes && (
+              {/* Já faturado por inteiro: conferir não muda a cobrança (o botão do topo continua) */}
+              {conferirAntes && !(faturamento && tudoFaturado(faturamento)) && (
                 <Button type="button" onClick={conferirAntes.abrir} data-conferir-antes><ClipboardCheck className="w-4 h-4" aria-hidden /> {conferirAntes.rotulo}</Button>
               )}
               <BotaoFaturar url={`/api/ordens/${osId}/faturar`} origem="OS" fatura={fatura ?? null} faturamento={faturamento ?? null}

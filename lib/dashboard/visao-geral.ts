@@ -100,13 +100,15 @@ export function textoOrigens(o: { portal: number; whatsapp: number }): string {
 }
 
 /** O que o "Novo" de cada painel cria (o perfil vê só o que pode criar) e as telas de cadastro */
-export type ItemNovo = "os" | "orcamento" | "venda" | "cliente" | "contrato" | "fornecedor" | "produto" | "servico" | "compra" | "receber" | "pagar";
+export type ItemNovo = "os" | "orcamento" | "venda" | "cliente" | "equipamento" | "contrato" | "colaborador" | "fornecedor" | "produto" | "servico" | "compra" | "receber" | "pagar";
 export const HREF_NOVO: Record<ItemNovo, string> = {
   os: "/ordens/nova",
   orcamento: "/orcamentos/novo",
   venda: "/orcamentos/novo?venda=avulsa",
   cliente: "/clientes/novo",
+  equipamento: "/equipamentos/novo",
   contrato: "/contratos/novo",
+  colaborador: "/colaboradores/novo",
   fornecedor: "/clientes/novo?perfil=fornecedor",
   produto: `${hrefSecaoConfig("produtos")}&novo=1`,
   servico: `${hrefSecaoConfig("servicos")}&novo=1`,
@@ -114,7 +116,7 @@ export const HREF_NOVO: Record<ItemNovo, string> = {
   receber: "/financeiro/contas-receber/nova",
   pagar: "/financeiro/contas-pagar/nova",
 };
-/** A transferência entre contas abre a gaveta ali mesmo (como no "Novo registro" do Conta Azul): não tem tela própria nem atalho */
+/** A transferência entre contas abre a gaveta ali mesmo (como no "Novo registro" do Conta Azul): não tem tela própria. O Alt+T é do botão Novo */
 export type ItemDoPainel = ItemNovo | "transferencia";
 
 /**

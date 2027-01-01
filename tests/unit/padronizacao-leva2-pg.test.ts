@@ -258,7 +258,7 @@ describe.skipIf(!URL_PG)("Leva 2: editar no contexto na OS e no orçamento (Post
       expect([n(outra.produto.valorUnitario), outra.produto.descricao]).toEqual([15, "Fita"]);
     });
 
-    it("serviço com materiais: muda a base e o total (base + ajuste); o retrato dos materiais e a peça ficam como estão", async () => {
+    it("serviço com materiais: o preço muda só a base e o total (base + ajuste); a quantidade leva junto os materiais e a peça, menos o ajustado à mão", async () => {
       const { os, servico, peca } = await osComItens();
       const materiaisAntes = JSON.stringify((await item(servico.id)).materiais);
       const pecaAntes = JSON.stringify(await item(peca.id));
@@ -269,13 +269,18 @@ describe.skipIf(!URL_PG)("Leva 2: editar no contexto na OS e no orçamento (Post
       expect(r.status).toBe(200);
       const s = await item(servico.id);
       expect([n(s.valorBase), n(s.ajusteMateriais), n(s.valorTotal), n(s.valorUnitario), s.valorManual, s.servicoId]).toEqual([900, 40, 940, 940, false, "sInst"]);
-      // quantidade 1 → 2: a base dobra; os materiais não são multiplicados pela quantidade da linha
+      expect(JSON.stringify(s.materiais)).toBe(materiaisAntes);
+      expect(JSON.stringify(await item(peca.id))).toBe(pecaAntes);
+      // quantidade 1 → 2: a base dobra; os materiais e a peça também; o tubo ajustado à mão fica em 5 (o padrão vai a 6)
       await itens(os.id).editar(servico.id, { quantidade: 2 });
       const s2 = await item(servico.id);
-      expect([n(s2.quantidade), n(s2.valorBase), n(s2.ajusteMateriais), n(s2.valorTotal), n(s2.valorUnitario)]).toEqual([2, 1800, 40, 1840, 920]);
-      // o retrato copiado: mesmas linhas, mesmos ids, mesmos valores — e a peça derivada também
-      expect(JSON.stringify(s2.materiais)).toBe(materiaisAntes);
-      expect(JSON.stringify(await item(peca.id))).toBe(pecaAntes);
+      expect([n(s2.quantidade), n(s2.valorBase), n(s2.ajusteMateriais), n(s2.valorTotal), n(s2.valorUnitario)]).toEqual([2, 1800, -20, 1780, 890]);
+      // o retrato copiado: mesmas linhas, mesmos ids, mesmos preços; só a quantidade muda — e a peça derivada junto
+      const semQtd = (ms: any[]) => ms.map(({ quantidade: _q, quantidadePadrao: _p, atualizadoEm: _a, ...m }) => m);
+      expect(JSON.stringify(semQtd(s2.materiais))).toBe(JSON.stringify(semQtd(JSON.parse(materiaisAntes))));
+      expect(s2.materiais.map((m: any) => [m.produtoId, n(m.quantidade), n(m.quantidadePadrao)])).toEqual(JSON.parse(materiaisAntes).map((m: any) => [m.produtoId, m.produtoId === "tubo" ? 5 : 2 * Number(m.quantidade), 2 * Number(m.quantidadePadrao)]));
+      const peca2 = await item(peca.id);
+      expect([n(peca2.quantidade), n(peca2.valorUnitario), n(peca2.valorTotal)]).toEqual([2, 80, 160]);
       expect(await catalogo()).toBe(antes);
       expect(n((await prisma.servico.findUnique({ where: { id: "sInst" } })).valorPadrao)).toBe(800);
     });
@@ -311,7 +316,7 @@ describe.skipIf(!URL_PG)("Leva 2: editar no contexto na OS e no orçamento (Post
         // editar a linha antiga (uso) também não puxa nada do catálogo novo
         expect((await itens(os.id).editar(servico.id, { quantidade: 2 })).status).toBe(200);
         const s = await item(servico.id);
-        expect([s.descricao, n(s.valorBase), n(s.ajusteMateriais), n(s.valorTotal)]).toEqual(["Instalação split", 1600, 40, 1640]);
+        expect([s.descricao, n(s.valorBase), n(s.ajusteMateriais), n(s.valorTotal)]).toEqual(["Instalação split", 1600, -20, 1580]);
         expect(s.materiais.map((m: any) => [m.produtoId, m.descricao, n(m.valorVendaUnit)])).toEqual(JSON.parse(antes)[0].materiais.map((m: any) => [m.produtoId, m.descricao, n(m.valorVendaUnit)]));
         expect(s.materiais.find((m: any) => m.produtoId === "tubo")).toMatchObject({ descricao: "Tubo de cobre 1/4" });
         expect(n(s.materiais.find((m: any) => m.produtoId === "tubo").valorVendaUnit)).toBe(20);

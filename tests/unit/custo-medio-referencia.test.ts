@@ -19,8 +19,8 @@ function arquivos(dir: string): string[] {
   });
 }
 
-const QUEM_USA = (nome: string) => PASTAS.flatMap((d) => arquivos(join(RAIZ, d)))
-  .filter((f) => new RegExp(`import\\s*\\{[^}]*\\b${nome}\\b[^}]*\\}\\s*from\\s*"@/lib/estoque/custo"`).test(readFileSync(f, "utf8")))
+const QUEM_USA = (nome: string, de = "custo") => PASTAS.flatMap((d) => arquivos(join(RAIZ, d)))
+  .filter((f) => new RegExp(`import\\s*\\{[^}]*\\b${nome}\\b[^}]*\\}\\s*from\\s*"@/lib/estoque/${de}"`).test(readFileSync(f, "utf8")))
   .map((f) => relative(RAIZ, f).split("\\").join("/"))
   .sort();
 
@@ -36,7 +36,7 @@ describe("custo de referência = custo médio", () => {
     for (const f of [
       "app/(dashboard)/estoque/[produtoId]/page.tsx", // preço de venda pela margem (ficha do produto)
       "app/api/estoque/[produtoId]/preco/route.ts", // salvar o preço pela margem
-      "lib/estoque/composicao-server.ts", // composição do serviço
+      "lib/estoque/custo-referencia.ts", // composição do serviço, kit e formação de preço (o médio vale antes da nota e do informado)
       "lib/cadastros/especificos.ts", // kits de material
       "lib/orcamentos/materiais-server.ts", // materiais do orçamento
       "lib/orcamentos/estoque-margem-server.ts", // margem do orçamento
@@ -46,5 +46,6 @@ describe("custo de referência = custo médio", () => {
       "app/(dashboard)/estoque/notas/[id]/page.tsx", // aviso "o custo mudou" na nota
       "lib/compras/notas.ts", // aviso ao lançar a nota
     ]) expect(usam).toContain(f);
+    expect(QUEM_USA("custosDeReferencia", "custo-referencia")).toEqual(["lib/cadastros/especificos.ts", "lib/estoque/composicao-server.ts"]);
   });
 });

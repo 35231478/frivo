@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   if (g.erro) return g.resposta;
   const parsed = novaOsAppSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroDeValidacao(parsed.error);
-  const r = await criarOsPeloApp(parsed.data, g.quem);
+  const r = await criarOsPeloApp(parsed.data, g.quem, parsed.data.feitoEm ? new Date(parsed.data.feitoEm) : undefined, parsed.data.registroDepois);
   if (!r.ok) return erroNoCampo(r.campo, r.erro);
   return NextResponse.json(r.os, { status: r.repetida ? 200 : 201 });
 }
