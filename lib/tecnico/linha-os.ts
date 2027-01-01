@@ -43,6 +43,9 @@ export type TomLinha = "a-fazer" | "deslocamento" | "andamento" | "concluida" | 
   /** A18: o equipamento começado com falta ("Faltam 3"): texto escuro e barra cinza-escura, sem cor de alerta */
   | "pendente";
 
+/** O serviço já foi feito e a OS foi registrada depois (Serviço já feito): falta o que o checklist ou as fotos pedem */
+export const ROTULO_FALTA_COMPLETAR = "Falta completar";
+
 /**
  * O estado da OS na linha e no topo: o rótulo (texto simples) e o tom do ponto. A18 (pedido do Edione), uma cor para
  * cada sentido: "Em andamento" é verde e o ponto pulsa — só com o cronômetro correndo (em andamento e não pausada);
@@ -51,7 +54,9 @@ export type TomLinha = "a-fazer" | "deslocamento" | "andamento" | "concluida" | 
  */
 export function estadoDaLinha(p: {
   estado: EstadoCartao; status: string; pausada: boolean; prazo?: string | null; agora: number;
+  /** Registrada depois de feita, ainda sem concluir: o relógio não corre */ faltaCompletar?: boolean;
 }): { tom: TomLinha; rotulo: string; pulsa: boolean } {
+  if (p.faltaCompletar && !p.pausada && p.estado !== "concluida" && p.estado !== "cancelada") return { tom: "neutra", rotulo: ROTULO_FALTA_COMPLETAR, pulsa: false };
   const rotulo =
     p.estado === "concluida" ? "Concluída"
       : p.estado === "cancelada" ? "Cancelada"
