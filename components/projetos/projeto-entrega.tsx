@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { FormField } from "@/components/ui/form-field";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario, type ErrosFormulario } from "@/components/ui/formulario-erros";
@@ -701,7 +702,7 @@ function TermoAcoes({ projetoId, modo, temLink, onFeito, onFechar, garantia, err
         <Input value={nome} onChange={(e) => { setNome(e.target.value); erros.limpar("nome"); }} maxLength={120} data-campo-signatario />
       </FormField>
       <FormField label="Termo assinado" required name="arquivo" valor={arquivo?.name}>
-        <input type="file" accept="application/pdf,image/*,.doc,.docx" onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); erros.limpar("arquivo"); }} className="block w-full text-sm" data-campo-arquivo-termo />
+        <EscolherArquivo arquivo={arquivo} onChange={(f) => { setArquivo(f); erros.limpar("arquivo"); }} aceita="application/pdf,image/*,.doc,.docx" data-arquivo="termo" />
       </FormField>
       <div className="flex justify-end"><Button variant="success" onClick={anexar} loading={enviando === "anexar"} data-confirmar-anexar>Anexar e entregar</Button></div>
     </div>

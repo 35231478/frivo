@@ -191,6 +191,11 @@ describe("a aba Aditivos", () => {
     expect($("[data-excluir-aditivo]")).toBeTruthy();
     expect($("[data-cancelar-aditivo]")).toBeNull();
     expect(texto($("[data-valor-aditivo]"))).toBe("−R$ 13.980,00");
+    // O aditivo é "aprovado" no botão e na janela; o arquivo pelo botão do sistema, sem o seletor do navegador à vista
+    await clicar($("[data-aprovar-aditivo]"));
+    expect(document.body.textContent).not.toContain("Marcar como aprovada");
+    expect(texto($("[data-aprovar-dialogo] label.btn-secondary"))).toBe("Escolher arquivo");
+    expect($("[data-aprovar-dialogo] input[type=file]")!.className).toBe("sr-only");
     await abrir(PROJETO(COM_ADITIVO), montarPermissoes({ projetos: ["visualizar"] }), "aditivos");
     expect($("[data-novo-aditivo]")).toBeNull();
     await clicar($("[data-aditivo='2']"));
