@@ -167,6 +167,16 @@ describe("BarraFiltros", () => {
     await clicar($("[data-limpar-filtros]"));
     expect(ultimo()).toEqual({ status: null, clienteId: null, valorMin: null, valorMax: null, q: null });
   });
+  it("enxuta sem campo fixo (Extrato por competência, notas, compras): no celular a pesquisa divide a linha com Mais filtros", async () => {
+    const { BarraFiltros } = await import("@/components/listagem/barra-filtros");
+    const linhaCom = async (campos?: ReactNode) => {
+      nav.qs = "";
+      await montar(createElement(BarraFiltros, { enxuta: true, periodo: createElement("span"), busca: createElement("input"), campos, navegar, filtros: [] } as any));
+      return $("[data-barra-filtros]")!.firstElementChild!.className;
+    };
+    expect(await linhaCom()).toContain("[data-busca-caixa]]:grow");
+    expect(await linhaCom(createElement("span", { "data-seletor-contas": true }))).toContain("[data-busca-caixa]]:basis-full");
+  });
   it("'Mais filtros' lista os NOMES; escolher um mostra o campo dele (com ×); o × tira o campo e zera o parâmetro", async () => {
     await barra("");
     await clicar($("[data-mais-filtros]"));

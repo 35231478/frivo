@@ -459,7 +459,7 @@ function ExtratoTela(p: ExtratoViewProps) {
       </div>
 
       <PainelDaLista>
-      <BarraFiltros
+      <BarraFiltros enxuta
         periodo={travada ? undefined : <BarraPeriodo periodo={periodo} navegar={navegar} />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={travada ? undefined : <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
