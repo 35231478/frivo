@@ -25,7 +25,12 @@ export function useAreaVisivel(): AreaVisivel {
       setArea((a) => (a.altura === b.altura && a.deslocamento === b.deslocamento && a.teclado === b.teclado ? a : b));
     };
     // O foco muda antes de o teclado terminar de abrir: confere de novo logo depois
-    const comFoco = () => { atualizar(false); setTimeout(() => atualizar(), 350); };
+    const esperas = new Set<ReturnType<typeof setTimeout>>();
+    const comFoco = () => {
+      atualizar(false);
+      const t = setTimeout(() => { esperas.delete(t); atualizar(); }, 350);
+      esperas.add(t);
+    };
     const aoMudar = () => atualizar();
     const vv = window.visualViewport;
     vv?.addEventListener("resize", aoMudar);
@@ -40,6 +45,7 @@ export function useAreaVisivel(): AreaVisivel {
       window.removeEventListener("resize", aoMudar);
       document.removeEventListener("focusin", comFoco);
       document.removeEventListener("focusout", comFoco);
+      esperas.forEach(clearTimeout); // a tela fechou antes da conferência
     };
   }, []);
   return area;

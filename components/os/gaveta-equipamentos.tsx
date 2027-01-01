@@ -218,7 +218,7 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
             {visiveis.length === 0 && (
               falhou ? <ErroAoCarregar compacto oque="os equipamentos" onTentar={() => setTentativa((n) => n + 1)} />
                 : busca ? <SemResultado compacto frase={`Nenhum equipamento encontrado para “${busca}”${nomeLocal ? ` em ${nomeLocal}` : ""}.`} rotulo="Limpar busca" onLimpar={() => setBusca("")} data-gaveta-sem-resultado />
-                : <PrimeiraVez compacto frase={`Nenhum equipamento em ${nomeLocal ?? "este local"}.`} data-gaveta-sem-resultado
+                : <PrimeiraVez compacto frase={nomeLocal ? `Nenhum equipamento em ${nomeLocal}.` : `Nenhum equipamento ${local ? "neste local" : "neste cliente"}.`} data-gaveta-sem-resultado
                     acao={noLocal.length === 0 && local && <button type="button" onClick={() => setLocal("")} className="text-sm font-semibold text-acento hover:underline" data-ver-todos-locais>Ver os de todos os locais</button>} />
             )}
 

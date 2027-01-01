@@ -202,4 +202,26 @@ describe.skipIf(!URL_PG)("mudança de sistema (PostgreSQL real)", () => {
     expect((await prisma.importacaoLote.findUnique({ where: { id: r1.loteId } })).desfeitoEm).not.toBeNull();
     expect(await prisma.contaReceber.count({ where: { empresaId: "e1", excluidaEm: null } })).toBe(0);
   });
+
+  it("cliente inativo entra inativo, a conferência conta, e a conta em aberto dele entra normal", async () => {
+    await prisma.cliente.create({ data: { id: "cJa", empresaId: "e1", nome: "Já Aqui", cpfCnpj: CNPJ_AMBOS, tipoPessoa: "JURIDICA" } });
+    await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Banco", padrao: true } });
+    const planilha = csv([["Nome", "CNPJ/CPF", "Situação"], ["Clínica Alfa", CNPJ_A, "Inativo"], ["Mercado Novo", CNPJ_F, "Ativo"], ["Já Aqui Ltda", CNPJ_AMBOS, "Inativo"]]);
+    const p = await enviarPlanilha("clientes", planilha, "previa");
+    expect(p.json.analise.nota).toBe("1 cliente entra inativo, como no sistema anterior.");
+    expect(p.json.analise.linhas[0].avisos).toEqual(["Inativo no sistema anterior: entra inativo."]);
+    const r = await enviarPlanilha("clientes", planilha);
+    expect(r.json).toMatchObject({ criados: 2, atualizados: 1 });
+    expect(r.json.observacoes).toContain("1 cliente entrou inativo, como no sistema anterior.");
+    const situacao = Object.fromEntries((await prisma.cliente.findMany({ where: { empresaId: "e1" } })).map((c: any) => [c.cpfCnpj.replace(/\D/g, ""), c.ativo]));
+    // O que já estava no Frivo fica com a situação daqui
+    expect(situacao).toEqual({ [CNPJ_A]: false, [CNPJ_F]: true, [CNPJ_AMBOS]: true });
+    const contas = await enviarPlanilha("receitas", csv([["Nome do cliente", "Descrição", "Valor", "Emissão", "Vencimento", "Categoria"], ["Clínica Alfa", "Manutenção", "350,00", "20/12/2026", "10/01/2027", "Receitas de Serviços"]]));
+    expect(contas.json).toMatchObject({ criados: 1, comErro: 0 });
+    const conta = await prisma.contaReceber.findFirstOrThrow({ where: { empresaId: "e1" }, include: { cliente: true } });
+    expect([conta.cliente.nome, conta.cliente.ativo, conta.dataCompetencia.toISOString().slice(0, 10)]).toEqual(["Clínica Alfa", false, "2026-12-20"]);
+    expect((await desfazer(contas.json.loteId)).json.ok).toBe(true);
+    // Sem nenhum inativo, a conferência não diz nada
+    expect((await enviarPlanilha("clientes", csv([["Nome", "CNPJ/CPF", "Situação"], ["Mercado Novo", CNPJ_F, "Ativo"]]), "previa")).json.analise.nota).toBeUndefined();
+  });
 });

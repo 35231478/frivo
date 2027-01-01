@@ -4,6 +4,7 @@
  *  - Diário de obra: gente em serviço só em 10/12 e em 22/12 (11 a 21/12 ninguém trabalhou), em qualquer recorte do período;
  *  - "Em andamento há": às 14:45 de 22/12 são 45 min, na lista, no painel e no mapa (não 12 dias);
  *  - expediente: retomada à noite, o serviço em curso mantém a localização, como em qualquer visita;
+ *  - app: o motivo da reabertura aparece na OS parada, e o Concluir mostra só o tempo trabalhado;
  *  - app: a visita que começou de novo depois de "Não concluída" conta do início dela, não da retomada antiga.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/os-reaberta-parada-pg
  */
@@ -108,6 +109,25 @@ describe.skipIf(!URL_PG)("OS reaberta: os dias parados (PostgreSQL real)", () =>
     const { verificarEsquecidas } = await import("@/lib/push/eventos");
     expect(await verificarEsquecidas("e1", new Date())).toBe(0);
     const { cartaoDaAtividade } = await import("@/lib/tecnico/dia");
-    expect((await cartaoDaAtividade("e1", "a1"))!.retomadaEm).toBeUndefined();
+    const cartao = (await cartaoDaAtividade("e1", "a1"))!;
+    expect([cartao.retomadaEm, cartao.motivoReabertura]).toEqual([undefined, undefined]);
+  });
+
+  it("app: antes de retomar, o motivo de quem reabriu; ao concluir, só o tempo trabalhado (3 h do dia 10 e 45 min do dia 22)", async () => {
+    await reabrir();
+    const { cartaoDaAtividade } = await import("@/lib/tecnico/dia");
+    const { pausasDaVisita } = await import("@/lib/pausas/regras");
+    const { horariosDaConclusao } = await import("@/lib/tecnico/conclusao-os");
+    const parada = (await cartaoDaAtividade("e1", "a1"))!;
+    expect(parada.pausa).toMatchObject({ motivo: "Reabertura da OS", observacao: "Faltou trocar o filtro do split" });
+    expect(parada.motivoReabertura).toBe("Faltou trocar o filtro do split");
+    const termino = br("22", "14:45"), certo = { inicio: "10/12 08:00", termino: "14:45", duracao: "3h45", pausas: "12 dias" };
+    // Retomada sem sinal: o toque ainda está no aparelho
+    const toque = { tipo: "retomar", atividadeId: "a1", criadoEm: br("22", "14:00").toISOString(), dados: { pausaClientId: parada.pausa!.clientId } };
+    expect(horariosDaConclusao(parada.iniciadaEm, termino, pausasDaVisita("a1", parada, [toque]))).toEqual(certo);
+    await retomar("22", "14:00");
+    const retomada = (await cartaoDaAtividade("e1", "a1"))!;
+    expect(retomada).toMatchObject({ pausa: null, motivoReabertura: "Faltou trocar o filtro do split" });
+    expect(horariosDaConclusao(retomada.iniciadaEm, termino, pausasDaVisita("a1", retomada, [toque]))).toEqual(certo);
   });
 });

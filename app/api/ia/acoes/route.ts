@@ -24,13 +24,14 @@ import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
 import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
-import { edicaoOrcarSchema } from "@/app/api/ia/acoes/orcar";
+import { edicaoOrcarSchema, produtoConfirmado } from "@/app/api/ia/acoes/orcar";
 import { executarVolta, fotoDeAntes, montarVolta, type Volta } from "@/app/api/ia/acoes/desfazer";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import { abrirValido } from "@/lib/ia/proposta";
 import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
+import { canalDoServidor } from "@/lib/acesso/identidade-servidor";
 import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { aprenderComOCartao, type Escolhido } from "@/lib/ia/memoria-uso";
 
@@ -98,8 +99,9 @@ const ROTULO: Record<TipoAcao, string> = {
   enviar_contador: "Enviar o mês ao contador",
   fechar_os: "Fechamento da OS",
 };
-const NOTA_HISTORICO = "Pelo chat do Frivo IA, com confirmação na tela.";
-const OBSERVACAO = `Lançada ${NOTA_HISTORICO.charAt(0).toLowerCase()}${NOTA_HISTORICO.slice(1)}`;
+/** Por onde a pessoa confirmou: o cartão da tela ou a conversa do WhatsApp (lib/whatsapp/comando) */
+const notaHistorico = () => (canalDoServidor() === "whatsapp" ? "Pelo WhatsApp, com confirmação na conversa." : "Pelo chat do Frivo IA, com confirmação na tela.");
+const observacao = () => { const n = notaHistorico(); return `Lançada ${n.charAt(0).toLowerCase()}${n.slice(1)}`; };
 
 const pedido = (base: string, caminho: string, metodo: string, dados: unknown) =>
   new NextRequest(new URL(caminho, base), { method: metodo, body: JSON.stringify(dados), headers: { "content-type": "application/json" } });
@@ -190,19 +192,19 @@ interface DoCartao { comprovante?: string; arquivoNome?: string; edicao?: Edicao
 async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { comprovante, arquivoNome, edicao, fechamento, orcar, anotar }: DoCartao): Promise<Execucao> {
   const semana = await executarSemana(c, ctx, base);
   if (semana) return semana;
-  const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: OBSERVACAO });
+  const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: observacao() });
   if (contas) return contas;
-  const os = await executarOs(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO });
+  const os = await executarOs(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });
   if (os) return os;
-  const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO, comprovante, orcar });
+  const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico(), comprovante, orcar });
   if (comercial) return comercial;
   // Grupo 4: banco, boleto, nota e contador. O arquivo do cartão (extrato, comprovante) vai como o formulário da tela
   const ajuda = { pedido: (caminho: string, dados: unknown) => pedido(base, caminho, "POST", dados), comArquivo: (caminho: string, campos: Record<string, string>) => pedidoComArquivo(base, caminho, campos, comprovante, arquivoNome), erroDa };
   const grupo4 = (await executarBanco(c, ctx, ajuda)) ?? (await executarCobranca(c, ctx, ajuda));
   if (grupo4) return grupo4;
   const d = c.dados as Record<string, any>;
-  if (c.tipo === "fechar_os") return executarFecharOs(d, fechamento, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), grupo4: ajuda, erroDa, nota: NOTA_HISTORICO, anotar });
-  if (c.tipo === "criar_os") return executarAbrirOs(d, edicao, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO });
+  if (c.tipo === "fechar_os") return executarFecharOs(d, fechamento, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), grupo4: ajuda, erroDa, nota: notaHistorico(), anotar });
+  if (c.tipo === "criar_os") return executarAbrirOs(d, edicao, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });
   if (c.tipo === "agendar_visita") {
     const os = await prisma.ordemServico.findFirst({ where: { id: String(d.ordemServicoId), empresaId: ctx.empresaId }, select: { id: true, numero: true } });
     if (!os) return { ok: false, erro: "OS não encontrada. Atualize a página.", status: 404 };
@@ -214,10 +216,10 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { co
     const quando = new Date(String(d.dataAgendada));
     const [, m, x] = chaveDiaBR(quando).split("-");
     const texto = `Visita da ${os.numero} agendada para ${x}/${m} às ${horaBR(quando)}.`;
-    await notaNoHistorico(os.id, ctx, `${texto} ${NOTA_HISTORICO}`);
+    await notaNoHistorico(os.id, ctx, `${texto} ${notaHistorico()}`);
     return { ok: true, feito: { texto, href: `/ordens/${os.id}` }, registro: String(d.atividadeId) };
   }
-  const r = await criarContaReceber(pedido(base, "/api/contas-receber", "POST", { ...d, observacao: OBSERVACAO }));
+  const r = await criarContaReceber(pedido(base, "/api/contas-receber", "POST", { ...d, observacao: observacao() }));
   if (!r.ok) return { ok: false, erro: await erroDa(r), status: r.status };
   const conta = await r.json() as { id: string; numero?: string | null; parcelas?: { id: string }[] };
   const venc = String(d.dataVencimento).split("-").reverse().join("/");
@@ -234,10 +236,11 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { co
 }
 
 /** Memória da empresa: o valor confirmado de cada sugestão do cartão. undefined: aquilo não foi gravado por este cartão */
-function escolhasDoCartao(c: ConteudoProposta, { edicao, fechamento }: { edicao?: EdicaoOs; fechamento?: EdicaoFechar }, feito: FeitoIA): Escolhido {
+function escolhasDoCartao(c: ConteudoProposta, { edicao, fechamento, orcar }: { edicao?: EdicaoOs; fechamento?: EdicaoFechar; orcar?: EdicaoOrcar }, feito: FeitoIA): Escolhido {
   const passoFeito = (p: "materiais" | "faturar") => !!feito.passos?.some((x) => x.passo === p && x.situacao === "feito");
   return (s) => {
     if (s.tipo === "cliente") return edicao ? clienteDaEscolha(edicao.clienteId) || undefined : s.valor;
+    if (s.tipo === "produto" && c.tipo === "novo_orcamento") return produtoConfirmado(c.dados, orcar, s.dito);
     if (s.tipo === "produto") return passoFeito("materiais") ? s.valor : undefined;
     if (s.tipo === "equipe") {
       if (c.tipo !== "criar_os") return undefined;
@@ -333,7 +336,7 @@ export async function POST(req: NextRequest) {
   try {
     if (!volta) antes = await fotoDeAntes(c, ctx);
     r = volta
-      ? await executarVolta(c.tipo, volta, ctx, { pedido: (caminho, metodo, dados) => pedido(req.url, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO })
+      ? await executarVolta(c.tipo, volta, ctx, { pedido: (caminho, metodo, dados) => pedido(req.url, caminho, metodo, dados), erroDa, nota: notaHistorico() })
       : await executar(c, ctx, req.url, {
         ...corpo.data,
         anotar: async (novas) => { marcas = novas; await prisma.iaUso.update({ where: { id: reservaId }, data: { ferramentas: [acao, ref, ...daOs, ...novas] } }).catch((e) => console.error("[frivo-ia] andamento da ação não foi guardado:", e)); },

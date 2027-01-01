@@ -15,7 +15,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { CHAVE_PRIMEIRO_ACESSO, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-acesso";
-import { situacaoDoCartao } from "@/lib/tecnico/chegada";
 import { proximaParada } from "@/lib/tecnico/conclusao-os";
 import { horariosDaConclusao } from "@/lib/tecnico/conclusao-os";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
@@ -47,11 +46,12 @@ describe("QA-41 — a concluída que já subiu sai da próxima parada", () => {
     expect(resumoDoDia(dia, [], [], { guardados: velha, listaEm }).proxima).toBe("a1");
   });
 
-  it("a Próxima parada (depois de concluir a a2) usa a mesma leitura: a a1 concluída não volta", () => {
+  it("a Próxima parada (depois de concluir a a2) usa a mesma leitura: a a1 concluída não volta", async () => {
+    const { situacaoNoInicio } = await import("@/components/tecnico/inicio-dia");
     const tres = [...dia, cartao("a3", "AGENDADA")];
-    const statusDe = (q: CartaoTela) => situacaoDoCartao(q, [], { guardado: guardados.get(q.atividadeId), listaEm }).status;
-    expect(proximaParada(tres, "a2", statusDe)?.atividadeId).toBe("a3");
-    expect(proximaParada(tres, "a2", (q) => situacaoDoCartao(q, []).status)?.atividadeId).toBe("a1");
+    const lista = { atividades: tres, anteriores: [] };
+    expect(proximaParada(lista, "a2", (q) => situacaoNoInicio(q, [], { guardado: guardados.get(q.atividadeId), listaEm }))?.atividadeId).toBe("a3");
+    expect(proximaParada(lista, "a2", (q) => situacaoNoInicio(q, [], {}))?.atividadeId).toBe("a1");
   });
 });
 

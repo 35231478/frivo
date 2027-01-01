@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { type Permissoes } from "@/lib/permissoes";
-import { montarEdicaoOrcar, type EdicaoOrcar, type FormularioOrcar } from "@/lib/ia/orcar";
+import { comOpcao, montarEdicaoOrcar, type EdicaoOrcar, type FormularioOrcar } from "@/lib/ia/orcar";
 import { AGORA, PESSOAS, ctxDe, semear, type Persona } from "./helpers/prova-ia/semente";
 import { semearOrcar } from "./helpers/prova-ia/semente-orcar";
 import { modeloSimulado } from "./helpers/prova-ia/modelo-simulado";
@@ -130,9 +130,140 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(0);
   });
 
+  it("sem preço em lugar nenhum: o sugerido da formação de preço, e o que falta quando a conta não fecha", async () => {
+    const cassete = async (ctx = ctxDe("dono")) => { const r = await pedir("orçamento pra escola horizonte de 2 higienizações de cassete", { cliente: "escola horizonte", itens: [{ descricao: "higienização de cassete", quantidade: 2 }] }, ctx); return { ...r, i: r.p!.orcar!.itens[0] }; };
+    expect((await cassete()).i).toMatchObject({ preco: null, origem: "SEM", faltas: ["Tempo previsto", "Custo da hora por pessoa", "Custo por visita ou por km", "Margem padrão"] });
+    // 2 h × 2 pessoas × R$ 40 + 0,5 un × R$ 30 + 1 visita × R$ 25 = R$ 200; margem de 40% e impostos de 10%: R$ 400
+    await prisma.servico.update({ where: { id: "sk" }, data: { horasPrevistas: 2, equipePessoas: 2 } });
+    await prisma.servicoMaterial.create({ data: { servicoId: "sk", produtoId: "psup", quantidade: 0.5, comportamento: "INCLUSO_NO_SERVICO" } });
+    await prisma.orcamentoPrecoCusto.create({ data: { empresaId: "e1", margemPct: 40, impostosPct: 10, custoHora: 40, custoVisita: 25 } });
+    expect((await cassete()).i).toMatchObject({ preco: null, origem: "SEM", faltas: ["Custo de Suporte para condensadora"] });
+    await prisma.produto.update({ where: { id: "psup" }, data: { custoInformado: 30 } });
+    const { formarPreco } = await import("@/lib/servicos/formacao-preco");
+    const daTela = formarPreco({ horas: 2, pessoas: 2, visitas: null, materiais: [{ produtoId: "psup", nome: "Suporte", unidade: "un", quantidade: 0.5, comportamento: "INCLUSO_NO_SERVICO", origem: { tipo: "solto" }, inativo: false }], custos: new Map([["psup", 30]]), config: { margemPct: 40, impostosPct: 10, custoKm: null, custoVisita: 25, custoHora: 40, kmVisita: null }, custoHora: 40 });
+    const r = await cassete();
+    expect([r.i.preco, r.i.origem, r.i.faltas, daTela.preco]).toEqual([400, "SUGERIDO", undefined, 400]);
+    expect(r.p!.linhas.map(limpa)).toContain("Higienização de cassete: 2 x R$ 400,00");
+    // Quem não vê custo de compra não recebe o sugerido nem o que falta
+    const semCusto = (await cassete({ ...ctxDe("gestor"), permissoes: { orcamentos: { visualizar: true, criar: true } } })).i;
+    expect([semCusto.preco, semCusto.origem, semCusto.faltas]).toEqual([null, "SEM", undefined]);
+    // O preço do cadastro e o de orçamento anterior valem antes; confirmar não muda o cadastro
+    const c = await confirmar(r.p!.token, montarEdicaoOrcar(r.p!.orcar!)!);
+    expect(c.status, c.texto).toBe(200);
+    expect([Number((await novo()).servicos[0].valorUnitario), (await prisma.servico.findUnique({ where: { id: "sk" } })).valorPadrao]).toEqual([400, null]);
+    await prisma.servico.update({ where: { id: "sk" }, data: { valorPadrao: 350 } });
+    expect((await cassete()).i).toMatchObject({ preco: 350, origem: "CADASTRO" });
+  });
+
+  /** Um orçamento que já existe, com itens [servicoId ou texto, preço] */
+  async function anterior(id: string, clienteId: string, dia: string, itens: [string, number][], x: Record<string, unknown> = {}, linha: Record<string, unknown> = {}) {
+    const quando = new Date(`${dia}T15:00:00Z`);
+    const empresaId = (x.empresaId as string) ?? "e1";
+    await prisma.orcamento.create({ data: {
+      id, codigo: id.toUpperCase(), nome: id, tokenPublico: `t-${id}`, clienteId, criadoPorId: PESSOAS.dono.usuarioId, vendedorId: PESSOAS.dono.usuarioId, status: "ENVIADO", dataOrcamento: new Date(`${dia}T00:00:00Z`), criadoEm: quando, ...x, empresaId,
+      servicos: { create: itens.map(([s, v], ordem) => ({ ...(/^s/.test(s) ? { servicoId: s, descricao: `Serviço ${s}` } : { descricao: s }), quantidade: 1, valorUnitario: v, valorTotal: v, ordem, ...linha })) },
+    } });
+  }
+  const origem = async (ctx = ctxDe("dono")) => { const f = (await pedir(FRASE, { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split de 12 mil", quantidade: 3, metros: 5 }] }, ctx)).p!.orcar!; return [f.itens[0].preco, f.itens[0].origem, f.itens[0].base?.codigo ?? null]; };
+
+  it("orçamento anterior: o do mesmo cliente vence, depois o mais recente de outro, com prazo e garantia", async () => {
+    await anterior("orc-a", "cv1", "2026-06-20", [["s12", 700]], { prazoExecucao: "3 dias úteis" });
+    expect(await origem()).toEqual([700, "ORCAMENTO", "ORC-A"]);
+    await anterior("orc-b", "cj", "2026-05-10", [["s12", 620], ["pintura da casa de máquinas", 900]], { status: "APROVADO", prazoExecucao: "8 dias úteis", garantiaServico: "120 dias" });
+    await anterior("orc-c", "cj", "2026-03-10", [["s12", 590]]);
+    const r = await pedir(`${FRASE}, e pintura da casa de máquinas`, { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split de 12 mil", quantidade: 3, metros: 5 }, { descricao: "pintura da casa de máquinas" }] });
+    const f = r.p!.orcar!;
+    expect(f.itens.map((i) => [i.preco, i.origem, i.base])).toEqual([
+      [620, "ORCAMENTO", { id: "orc-b", codigo: "ORC-B", data: "2026-05-10", cliente: "", preco: 620 }], [900, "ORCAMENTO", { id: "orc-b", codigo: "ORC-B", data: "2026-05-10", cliente: "", preco: 900 }],
+    ]);
+    expect([f.prazo, f.garantiaServico, f.condicoes]).toEqual(["8 dias úteis", "120 dias", { id: "orc-b", codigo: "ORC-B", quais: ["prazo", "garantia dos serviços"] }]);
+    expect(r.p!.linhas.map(limpa).at(-1)).toBe("Baseado em: ORC-B");
+    expect(f.descricao).toBe("3 x Instalação de split hi-wall 12.000 BTU/h, 5 m de linha por unidade; Pintura da casa de máquinas. Local: Consultórios.");
+    // Confirmar grava o preço do cartão; o orçamento anterior fica como estava
+    const c = await confirmar(r.p!.token);
+    expect(c.status, c.texto).toBe(200);
+    const o = await prisma.orcamento.findFirst({ where: { status: "RASCUNHO" }, include: { servicos: { orderBy: { ordem: "asc" } } } });
+    expect([o.servicos.map((s: any) => Number(s.valorTotal)), o.prazoExecucao, o.garantiaServico]).toEqual([[2340, 900], "8 dias úteis", "120 dias"]);
+    // O orçamento feito com metros a mais serve de base pelo valor sem eles: os metros não somam duas vezes
+    await prisma.orcamento.update({ where: { id: o.id }, data: { status: "ENVIADO" } });
+    expect(await origem()).toEqual([620, "ORCAMENTO", o.codigo]);
+  });
+
+  it("o dito e a tabela do cliente vencem o orçamento anterior", async () => {
+    await anterior("orc-a", "c1", "2026-06-20", [["sh", 170], ["s18", 700]], { prazoExecucao: "3 dias" });
+    const f = (await pedir("faz um orçamento pro hospital: higienização de split e instalação de split 18 mil por 900, prazo de 2 dias", { cliente: "Hospital Santa Clara", prazo: "2 dias", itens: [{ descricao: "higienização de split" }, { descricao: "instalação de split 18 mil", valor: 900 }] })).p!.orcar!;
+    expect([f.itens.map((i) => [i.preco, i.origem]), f.prazo]).toEqual([[[150, "TABELA"], [900, "DITO"]], "2 dias"]);
+  });
+
+  it.each([
+    ["rascunho", "cj", "2026-06-20", { status: "RASCUNHO" }, {}], ["recusado", "cj", "2026-06-20", { status: "REPROVADO" }, {}], ["cancelado", "cj", "2026-06-20", { status: "CANCELADO" }, {}],
+    ["de mais de 12 meses", "cj", "2025-11-01", {}, {}], ["de outra regra de materiais", "cj", "2026-06-20", { cobrancaMateriais: "A_PARTE" }, {}], ["com total digitado à mão", "cj", "2026-06-20", {}, { valorManual: true }],
+    ["proposta de contrato", "cj", "2026-06-20", { tipo: "PROPOSTA_CONTRATO" }, {}], ["de outro cliente com tabela própria", "c1", "2026-06-20", {}, {}],
+  ])("não serve de base: %s", async (_, cliente, dia, x, linha) => {
+    await anterior("orc-a", cliente, dia, [["s12", 111]], x, linha);
+    expect(await origem()).toEqual([650, "CADASTRO", null]);
+  });
+
+  it("não serve de base o que a pessoa não vê: de outra empresa, de outro vendedor ou sem Visualizar", async () => {
+    const e2 = await prisma.cliente.findFirst({ where: { empresaId: "e2" } });
+    await anterior("orc-x", e2.id, "2026-06-20", [["s12", 111]], { empresaId: "e2" });
+    expect(await origem()).toEqual([650, "CADASTRO", null]);
+    await anterior("orc-a", "cj", "2026-06-20", [["s12", 620]]);
+    const ctx = (acoes: string[]) => ({ ...ctxDe("gestor"), permissoes: { ...PESSOAS.dono.permissoes, orcamentos: Object.fromEntries(acoes.map((a) => [a, true])) } as Permissoes });
+    expect(await origem(ctx(["visualizar", "criar"]))).toEqual([620, "ORCAMENTO", "ORC-A"]);
+    expect(await origem(ctx(["visualizar", "criar", "verSoProprios"]))).toEqual([650, "CADASTRO", null]);
+    expect(await origem(ctx(["criar"]))).toEqual([650, "CADASTRO", null]);
+  });
+
   it("preço zero no cadastro conta como sem preço", async () => {
     const r = await pedir("faz um orçamento pro Bom Preço de carga de fluido refrigerante", { cliente: "Bom Preço", itens: [{ descricao: "carga de fluido refrigerante" }] });
     expect(itemDe(r.p!.orcar!)).toEqual(["Carga de fluido refrigerante", 1, null, "SEM"]);
+  });
+
+  /* memória da empresa (docs/frivo-ia/memoria-da-empresa.md) */
+  const regra = (valor: string, x = {}) => prisma.iaMemoria.create({ data: { empresaId: "e1", tipo: "produto", gatilho: "caninho", dito: "caninho", valor, situacao: "ATIVA", confirmadoPor: PESSOAS.dono.usuarioId, confirmadoEm: AGORA, ...x } });
+  const doCaninho = async (ctx = ctxDe("dono")) => (await pedir("faz um orçamento pro Bom Preço: 10 caninho", { cliente: "Bom Preço", itens: [{ descricao: "caninho", quantidade: 10, produto: true }] }, ctx)).p!;
+
+  it("memória da empresa: o outro nome do produto entra no cartão, que diz qual regra usou, e o uso é contado", async () => {
+    await regra("ptubo", { empresaId: "e2" });
+    expect(itemDe((await doCaninho()).orcar!)).toEqual(["Caninho", 10, null, "SEM"]);
+    await regra("ptubo");
+    const p = await doCaninho();
+    expect([itemDe(p.orcar!), p.aprendidos]).toEqual([["Tubo de cobre 1/4 e 1/2", 10, 45, "CADASTRO"], ['"caninho" é Tubo de cobre 1/4 e 1/2']]);
+    const r = await confirmar(p.token, montarEdicaoOrcar(p.orcar!)!);
+    expect(r.status, r.texto).toBe(200);
+    expect(await prisma.iaMemoria.findFirst({ where: { empresaId: "e1" }, select: { usos: true } })).toEqual({ usos: 1 });
+    // O nome igual ao do cadastro e o serviço identificado ganham da regra
+    await prisma.iaMemoria.updateMany({ data: { gatilho: "suporte para condensadora" } });
+    const f = (await pedir("faz um orçamento pro Bom Preço: suporte para condensadora", { cliente: "Bom Preço", itens: [{ descricao: "suporte para condensadora", produto: true }] })).p!;
+    expect([f.orcar!.itens[0].catalogoId, f.aprendidos]).toEqual(["psup", undefined]);
+    await prisma.iaMemoria.updateMany({ data: { gatilho: "higienizacao de split" } });
+    expect((await pedir("faz um orçamento pro Bom Preço: higienização de split", { cliente: "Bom Preço", itens: [{ descricao: "higienização de split" }] })).p!.orcar!.itens[0].catalogoId).toBe("sh");
+  });
+
+  it("memória da empresa: o mesmo produto escolhido pela terceira vez pergunta, e só o Sim de quem cria orçamento grava", async () => {
+    const trocar = async () => {
+      const p = (await pedir("faz um orçamento pro Bom Preço: 2 tubo de cobre", { cliente: "Bom Preço", itens: [{ descricao: "tubo de cobre", quantidade: 2, produto: true }] })).p!;
+      // Dois tubos servem: a escolha é da pessoa, entre os parecidos do cartão
+      const i = p.orcar!.itens[0];
+      expect(i.catalogoId).toBeNull();
+      const e = montarEdicaoOrcar({ ...p.orcar!, itens: [comOpcao(i, i.opcoes.find((o) => o.id === "ptubo")!, true)] })!;
+      const r = await confirmar(p.token, e);
+      expect(r.status, r.texto).toBe(200);
+      return r.json.feito.pergunta;
+    };
+    expect([await trocar(), await trocar()]).toEqual([undefined, undefined]);
+    const pergunta = await trocar();
+    expect(pergunta).toMatchObject({ tipo: "produto", gatilho: "tubo de cobre", opcoes: [{ valor: "ptubo", rotulo: "Sim" }] });
+    expect(await prisma.iaMemoria.count()).toBe(0);
+    const responder = async (acoes: string[]) => {
+      entrar("dono", { orcamentos: Object.fromEntries(acoes.map((a) => [a, true])) } as unknown as Permissoes, "TECNICO_ESCRITORIO");
+      const { POST } = await import("@/app/api/ia/memoria/route");
+      return (await POST(new NextRequest("http://localhost/api/ia/memoria", { method: "POST", body: JSON.stringify({ tipo: "produto", gatilho: "tubo de cobre", valor: "ptubo" }), headers: { "content-type": "application/json" } }))).status;
+    };
+    expect(await responder(["visualizar"])).toBe(403);
+    expect(await responder(["visualizar", "criar"])).toBe(200);
+    expect(await prisma.iaMemoria.findFirst({ select: { valor: true, situacao: true } })).toEqual({ valor: "ptubo", situacao: "ATIVA" });
   });
 
   it("dois clientes parecidos: pergunta, sem cartão", async () => {

@@ -14,7 +14,7 @@
  * empresa da sessão (a entrada recusa campo extra como empresaId), e o selo da proposta, que o modelo nunca vê.
  */
 import { normalizarFala } from "@/lib/ia/contar";
-import { semCapacidade } from "@/lib/ia/orcar-fala";
+import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
 
 export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
@@ -133,9 +133,11 @@ const PEDIDO: Record<string, RegExp> = {
   // Orçamento, faturamento e cadastro (grupo 3): "orsamento", "jera", "fas"
   preparar_despesa_os: /\b(pagu?ei|pagou|gast(ei|ou|amos|aram)|lan[cs]\w*|despe[sz]a\w*|registr\w*|anot\w*|poe|coloc\w*|bot[ae]r?|reembols\w*)\b/,
   preparar_orcamento: new RegExp([
-    String.raw`\b(fa[czs]\w*|mont\w*|cri[ae]r?|[gj]er[ae]r?|prepar\w*|elabor\w*|abr[aei]\w*|novo|quer\w*|precis\w*)\b.{0,40}\b(or[cs]\w*ment\w*|proposta|cotacao)|\bor[cs]a(r|)\b`,
+    String.raw`\b(fa[czs]\w*|mont\w*|cri[ae]r?|[gj]er[ae]r?|prepar\w*|elabor\w*|abr[aei]\w*|novo|quer\w*|precis\w*)\b.{0,40}\b(or[cs]\w*men?t\w*|proposta|cotacao)|\bor[cs]a(r|)\b`,
+    // Começa pelo orçamento, sem verbo: "orçamento pra padaria de 2 splits". "Orçamento da padaria foi aprovado?" é consulta
+    String.raw`^(?!.*\?)(?!.*\b(?:foi|foram|esta|aprov\w*|recus\w*|envi\w*|venc\w*|pendent\w*|abert\w*|cancel\w*)\b)(?:(?:um|uma|novo|nova) )?(?:or[cs]|or[cs]\w*men?to|proposta|cotacao)\b(?!-)(?! d[ao]s?\b| or[cs]\b| numero\b| ?\d+$)(?: (?:de|para|pr[ao]s?)\b|.*(?:\b\d+|\b(?:des|re)?inst\w*|\bhig\w*|\blimp\w*|\bmanut\w*|\bprev\w*|\b(?:re)?carga\b|\bsplits?\b|\bcassetes?\b))`,
     // Só o serviço e o aparelho ou a quantidade, sem verbo: "instalação de 3 splits de 12 mil na clínica". Pergunta não vale
-    String.raw`^(?!.*\?)(?:.{0,30}\b(?:quer|preciso de|precisa de) (?:a |uma? )?)?(?:\d+ )?(?:(?:des|re)?instala[cs]\w*|higieniza[cs]\w*|limpe[zs]a\w*|manuten[cs]\w*|troca)\b.{0,40}?(?:\b\d+\b|\bsplits?\b|\bcassetes?\b|\bar[- ]condicionado|\baparelhos?\b)`,
+    String.raw`^(?!.*\?)(?:.{0,60}\b(?:quer|pediu|pede|preciso de|precisa de) (?:a |uma? )?)?(?:\d+ )?(?:(?:des|re)?instala[crs]\w*|higieniza[crs]\w*|limpe[zs]a\w*|limpar|manuten[cs]\w*|troca)\b.{0,40}?(?:\b\d+\b|\bsplits?\b|\bcassetes?\b|\bar[- ]condicionado|\baparelhos?\b)`,
   ].join("|")),
   preparar_aprovacao: /\b(aprov(a|ar|e|ou|o|aram|ado)|aceit(a|ar|e|ou|aram|o)|autoriz(ou|aram|ado)|fechou|topou)\b/,
   preparar_os_orcamento: /\b([gj]er[ae]\w*|abr[aei]\w*|cri[ae]r?|fa[czs]\w*|vir[ae]r?|transform\w*)\b.{0,50}\bor[cs]\w*ment\w*/,
@@ -194,8 +196,9 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   if (ferramenta === "preparar_orcamento") {
     // Cada preço do orçamento é o que a pessoa digitou: a IA não sugere nem calcula. "Split de 12 mil" é a capacidade
     const itens = (entrada as { itens?: { valor?: unknown; metros?: unknown }[] } | null)?.itens;
-    const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(semCapacidade(f))]));
-    if (Array.isArray(itens) && itens.some((i) => i?.valor != null && !(typeof i.valor === "number" && ditos.has(Math.round(i.valor * 100))))) {
+    // "Garantia de 90 dias" e "5 metros" também não são preço
+    const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(semCapacidade(f))])), precos = new Set(falas.flatMap((f) => [...valoresDoTexto(semPrazoNemMedida(semCapacidade(f)))]));
+    if (Array.isArray(itens) && itens.some((i) => i?.valor != null && !(typeof i.valor === "number" && precos.has(Math.round(i.valor * 100))))) {
       return "O preço de cada item tem de ser o que a pessoa digitou. Prepare sem o preço.";
     }
     // Metros, prazo e garantia: os números deles também são só os ditos

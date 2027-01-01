@@ -48,7 +48,7 @@ const DECIDIR: Record<string, string[]> = {
 
 const APAGA = [
   "Cliente", "ClienteAlteracao", "AcessoPortalEvento", "ContatoCliente", "ContatoClienteLocal", "ComunicacaoPreferencia", "InteracaoCliente", "AnexoCliente",
-  "WhatsappConta", "WhatsappConversa", "WhatsappMensagem", "WhatsappVinculo", "WhatsappLeitura", "WhatsappModelo",
+  "WhatsappConta", "WhatsappConversa", "WhatsappMensagem", "WhatsappVinculo", "WhatsappLeitura", "WhatsappModelo", "WhatsappNumero", "WhatsappComando",
   "OsComentario", "OsComentarioAnexo", "OsComentarioExterno", "OsComentarioFoto", "OsComentarioLeitura", "ConversaLeitura", "ConversaLeituraCanal", "ConversaSetor", "ConversaSetorAtendente", "ConversaTransferencia",
   "FotoAtendimento", "ServicoAdicionalFoto", "OsAnexo", "AtividadePresente", "TecnicoPosicao", "AtividadeAviso", "ProjetoDiarioNota",
   "Veiculo", "VeiculoPedidoFotos", "VeiculoManutencao", "VeiculoDocumento", "FornecedorAnexo", "FornecedorContato",

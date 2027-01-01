@@ -1,6 +1,6 @@
 # Fila de pacotes: onde parou (01/01/2027)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530) e o BJ (#2546) também já entraram. Na fila: BK.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530), o BJ (#2546) e o BK (#2567) também já entraram. Na fila: BL.
 
 ## Situação
 
@@ -29,9 +29,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BH | 9 (#2420, #2429, #2432, #2457, #2463, #2468, #2499, #2500 e #2501) | `claude/pacote-fila-31-12-bh`, sobre a master | `60f44e49d` | #2502, já na master |
 | BI | 14, de #2503 a #2516 | `claude/pacote-fila-31-12-bi`, sobre a master | `fdfac4442` | #2530, já na master |
 | BJ | 24, de #2517 a #2529 e de #2531 a #2541 | `claude/pacote-bj`, sobre a master | `395baa72e` | #2546, já na master |
-| BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | a ponta do ramo | PR próprio |
+| BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
+| BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** o que vier depois do #2566 vai para o BL.
+- **O que chegar agora:** a lista do BL está fechada no #2592. O que vier depois vai para o BM.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -416,9 +417,35 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - conciliação no celular: o toque na tela não abre o Ordenar;
   - empresa nova: nove tipos de equipamento com o checklist da preventiva.
 
+### BL
+
+- **PRs:** de #2569 a #2592. No orçamento pela conversa, a ordem é #2572, #2573 e #2574. O #2568 (memória do build) entra sozinho, antes.
+- **SQL:** `2027-07-27_whatsapp_comandos.sql` (#2590), já aplicado em produção pela coordenação.
+- **Conflito:** #2571 com o #2578, no Faturar o mês. Vale o #2578, que já traz o #2571 dentro.
+- **Consertado no pacote:**
+  - importação (#2577 com o #2579): com "Mesmo valor em todas as linhas", o rodapé "Total geral" virava cadastro. Agora ele continua de fora;
+  - Fechamento (#2592 com o #2578): o aviso de mensalidade sem fatura não conta mês anterior à entrada do contrato no Frivo;
+  - a leitura dos orçamentos anteriores (#2572) entrou na lista de limites.
+- **Cruzamentos com teste:**
+  - a planilha de outro sistema com a linha corrigida na conferência: cabeçalho de fora, rodapé, unidade "mês", "dia 20", "Indeterminado" e CPF repetido;
+  - o mês anterior à entrada do contrato no Frivo: livre, desmarcado, com aviso e fora da geração automática (#2578).
+- **Para conferir:**
+  - mensalidade antiga de contrato automático pode aparecer ao abrir meses passados. Ela é faturada à mão: "Gerar as faturas sozinho" continua a pular o contrato automático (#2571 e #2578);
+  - quem não vê custo de compra não recebe o preço sugerido (#2574).
+  - comando pelo WhatsApp (#2590): nasce desligado. Antes de ligar, confirmar os termos com a Meta e testar com um número de verdade;
+  - a sessão passa por um caminho novo em `lib/auth.ts` (#2590): conferir entrar, sair e trocar de perfil;
+  - cliente inativo na planilha entra inativo, e a emissão vale como competência quando falta a coluna; com número de contrato, vale o vencimento (#2589);
+  - Implantação: receitas e despesas entram por uma planilha só (#2591).
+- **Olhar primeiro:**
+  - Faturar o mês: a mensalidade com "Conferir no sistema anterior" e o Selecionar todos, que avisa na confirmação;
+  - Frivo IA: o orçamento com o preço de orçamento anterior, o preço sugerido e as frases abreviadas;
+  - Importar planilha: Corrigir, Retirar a linha e Importar como local do cliente;
+  - Implantação: o resultado da importação fica na tela até fechar;
+  - app do técnico: Falta completar, sugestão de Antes e Depois, OS reaberta com o motivo, falta de assinatura, Continuar equipamento e Próxima parada.
+
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI, do BJ e do BK já estão em produção.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI, do BJ, do BK e do BL já estão em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -464,7 +491,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BK:** com a CI verde, merge. O que chegar depois do #2566 vai para o BL.
+1. **BL:** abre depois que o #2568 entrar na master. Com a CI verde, merge. O que chegar depois do #2592 vai para o BM.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

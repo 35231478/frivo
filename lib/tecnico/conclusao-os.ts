@@ -6,11 +6,13 @@
  *  - a PRÓXIMA PARADA do dia, depois de concluir.
  */
 import { faixaNaUnidade, foraDaFaixa } from "@/lib/checklist/faixas";
-import { horaBR } from "@/lib/fuso";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
+import { duracaoCurta as emDias, tempoPausadoMs, type Intervalo } from "@/lib/pausas/regras";
 import { ambienteEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/equipamento-descricao";
 import { modeloEmUso } from "@/lib/relatorio-os/modelos";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
 import type { CartaoTela, EquipamentoInfo, EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
+import { gruposDoInicio, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
 import { textoResumoCliente, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
 import {
   LIMITE_RESUMO, ordemDosEquipamentos, resumoDosEquipamentos,
@@ -169,17 +171,29 @@ export function duracaoCurta(ms: number): string {
   return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
 }
 
-/** Início e término sem digitar: o início é o que o app já gravou; o término, a hora de concluir (ou a escolhida). */
-export function horariosDaConclusao(inicio: string | null, termino: Date | number): { inicio: string | null; termino: string; duracao: string | null } {
+/**
+ * Início e término sem digitar: o início é o que o app já gravou (com o dia, se não for o do término); o término, a hora
+ * de concluir (ou a escolhida). A duração é o tempo de serviço, sem as pausas: a OS reaberta ficava com os dias em que
+ * esperou ("14:05–14:00 · 23h55").
+ */
+export function horariosDaConclusao(inicio: string | null, termino: Date | number, feitas: readonly Intervalo[] = []): { inicio: string | null; termino: string; duracao: string | null; pausas?: string } {
   const fim = typeof termino === "number" ? termino : termino.getTime();
-  const ini = inicio ? new Date(inicio).getTime() : null;
-  return { inicio: ini !== null && Number.isFinite(ini) ? horaBR(ini) : null, termino: horaBR(fim), duracao: ini !== null && fim > ini ? duracaoCurta(fim - ini) : null };
+  const ini = inicio ? new Date(inicio).getTime() : NaN;
+  if (!Number.isFinite(ini)) return { inicio: null, termino: horaBR(fim), duracao: null };
+  const [, mes, dia] = chaveDiaBR(ini).split("-"), outroDia = chaveDiaBR(ini) !== chaveDiaBR(fim), pausado = tempoPausadoMs(new Date(ini), new Date(fim), feitas);
+  return {
+    inicio: outroDia ? `${dia}/${mes} ${horaBR(ini)}` : horaBR(ini), termino: horaBR(fim), duracao: fim > ini ? duracaoCurta(fim - ini - pausado) : null,
+    ...(pausado >= 60_000 && { pausas: pausado < 24 * 3_600_000 ? duracaoCurta(pausado) : emDias(pausado) }),
+  };
 }
 
 /**
- * A próxima parada do dia, depois de concluir: a primeira OS do Meu dia (na ordem do horário) que não é esta e
- * ainda não foi concluída nem cancelada. `statusDe` lê a situação do aparelho (o que já foi gravado e não subiu).
+ * A próxima parada do dia, depois de concluir: a mesma OS que o Meu dia põe em destaque (lib/tecnico/inicio-dia), sem esta.
+ * A pausada e a de outro dia só entram quando não há mais nada de hoje por fazer. `situacao` lê a do aparelho (o que já
+ * foi gravado e não subiu).
  */
-export function proximaParada(cartoes: CartaoTela[], atual: string, statusDe: (c: CartaoTela) => string): CartaoTela | null {
-  return cartoes.find((c) => c.atividadeId !== atual && !["CONCLUIDA", "CANCELADA"].includes(statusDe(c))) ?? null;
+export function proximaParada(dia: { atividades: CartaoTela[]; anteriores: CartaoTela[] }, atual: string, situacao: (c: CartaoTela) => SituacaoInicio): CartaoTela | null {
+  const outras = (l: CartaoTela[]) => l.filter((c) => c.atividadeId !== atual);
+  const g = gruposDoInicio(outras(dia.atividades), outras(dia.anteriores), situacao);
+  return g.destaque ?? g.parados[0] ?? null;
 }

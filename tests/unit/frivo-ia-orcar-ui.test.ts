@@ -68,6 +68,24 @@ describe("Chat da Frivo IA: o cartão do orçamento", () => {
     expect(acoes).toEqual([]);
   });
 
+  it("orçamento anterior: diz qual, abre em outra guia, e a descrição acompanha os itens até ser escrita", async () => {
+    const antes = { ...ORCAR };
+    Object.assign(ORCAR, {
+      descricaoDigitada: false, condicoes: { id: "o9", codigo: "ORC-9", quais: ["prazo", "garantia dos serviços"] },
+      itens: [{ ...ORCAR.itens[0], preco: 620, origem: "ORCAMENTO", cadastro: 650, base: { id: "o9", codigo: "ORC-9", data: "2026-11-10", cliente: "", preco: 620 } }, ORCAR.itens[1]],
+    });
+    try {
+      await abrir();
+      expect(txt(item("i1", "[data-origem-preco]"))).toBe("Preço do orçamento ORC-9, 10/11/2026, mesmo cliente. No cadastro: R$ 650,00. Abrir ORC-9");
+      expect(["href", "target"].map((a) => item("i1", "[data-abrir-base]").getAttribute(a))).toEqual(["/orcamentos/o9", "_blank"]);
+      expect(txt($("[data-condicoes-orcar]"))).toBe("Prazo e garantia dos serviços do orçamento ORC-9. Abrir ORC-9");
+      await escrever(item("i1", "[data-quantidade-item]"), "2");
+      expect($<HTMLTextAreaElement>("[data-descricao-orcar]")!.value).toBe("2 x Instalação de split 12.000, 5 m de linha por unidade; Pintura. Local: Consultórios.");
+      await escrever($("[data-descricao-orcar]")!, "Só a sala 2");
+      await escrever(item("i1", "[data-preco-item]"), "600");
+      expect([$<HTMLTextAreaElement>("[data-descricao-orcar]")!.value, txt(item("i1", "[data-origem-preco]"))]).toEqual(["Só a sala 2", "Preço digitado no cartão"]);
+    } finally { Object.assign(ORCAR, { descricaoDigitada: undefined, condicoes: undefined }, antes); }
+  });
   it("preço em branco: o erro fica no item e nada é enviado; preenchido, vai com o que está no cartão", async () => {
     await abrir();
     await clicar($("[data-confirmar-proposta]")!);

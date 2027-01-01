@@ -17,6 +17,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
+import { EQUIPAMENTO_ABERTO } from "@/lib/tecnico/equipamento-aberto";
 import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
 import { lerVista, urlDaVista } from "@/components/tecnico/contexto";
 import type { CartaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -444,6 +445,43 @@ describe("medições e concluir com uma mão", () => {
     expect($("[data-confirmar-conclusao]")).toBeNull();
     // o botão principal leva ao equipamento que falta (concluir assim mesmo fica no "Mais opções")
     expect($("[data-acao-principal]")!.getAttribute("data-acao-principal")).toBe("proximo");
+    expect($("[data-proximo-equipamento]")!.getAttribute("data-proximo-equipamento")).toBe("eqA");
+  });
+});
+
+describe("o app fechou com o equipamento na tela", () => {
+  const reabrir = async (fechouSozinho: boolean) => {
+    const guardado = localStorage.getItem(EQUIPAMENTO_ABERTO);
+    await act(async () => { root!.unmount(); }); caixa!.remove();
+    // desmontar é sair por conta própria; o celular que fecha o app não desmonta nada: o guardado continua lá
+    if (fechouSozinho) localStorage.setItem(EQUIPAMENTO_ABERTO, guardado!);
+    await abrir("/tecnico?ver=os&a=aA");
+    await esperarAte(() => !!$("[data-proximo-equipamento]"), "OS");
+  };
+  afterEach(() => localStorage.removeItem(EQUIPAMENTO_ABERTO));
+
+  it("ao voltar à OS, o botão principal continua no equipamento que ficou pela metade, e não no próximo", async () => {
+    await abrirEquipamento("eqB");
+    await clicar($("[data-tudo-ok]"));
+    await reabrir(true);
+    expect($("[data-proximo-equipamento]")!.getAttribute("data-proximo-equipamento")).toBe("eqB");
+    expect(texto($("[data-proximo-equipamento]"))).toContain("Continuar equipamento");
+    await clicar($("[data-proximo-equipamento]"));
+    await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "voltou ao equipamento");
+  });
+
+  it("quem saiu do equipamento por conta própria vê o próximo de sempre", async () => {
+    await abrirEquipamento("eqB");
+    await clicar($("[data-tudo-ok]"));
+    await reabrir(false);
+    expect($("[data-proximo-equipamento]")!.getAttribute("data-proximo-equipamento")).toBe("eqA");
+    expect(texto($("[data-proximo-equipamento]"))).toContain("Próximo equipamento");
+  });
+
+  it("o guardado de outra atividade não conta", async () => {
+    localStorage.setItem(EQUIPAMENTO_ABERTO, JSON.stringify(["outra", "eqB"]));
+    await abrir("/tecnico?ver=os&a=aA");
+    await esperarAte(() => !!$("[data-proximo-equipamento]"), "OS");
     expect($("[data-proximo-equipamento]")!.getAttribute("data-proximo-equipamento")).toBe("eqA");
   });
 });

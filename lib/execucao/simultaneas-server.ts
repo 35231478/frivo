@@ -13,7 +13,7 @@ import { conflitoSimultanea, msgConflitoServidor, type Ocupada } from "@/lib/tec
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 
 const SELECT_LOCAL = {
-  id: true, status: true,
+  id: true, status: true, concluidaEm: true,
   pausas: { where: { fim: null }, select: { id: true }, take: 1 },
   ordemServico: {
     select: {
@@ -46,7 +46,8 @@ export async function conferirSimultanea(ctx: ContextoExecucao): Promise<string 
     }),
   ]);
   if (!alvo) return null;
-  if (alvo.status === "EM_ANDAMENTO" && !alvo.pausas.length) return null;
+  // Registrada depois de feita (em andamento, com o término já informado): completar os dados não ocupa o técnico
+  if (alvo.status === "EM_ANDAMENTO" && (!alvo.pausas.length || alvo.concluidaEm)) return null;
   const ocupadas: Ocupada[] = emAndamento.map((a) => ({ atividadeId: a.id, osNumero: a.ordemServico.numero, local: localDoAtendimento(a.ordemServico).local }));
   const conflito = conflitoSimultanea(modo, { atividadeId: alvo.id, local: localDoAtendimento(alvo.ordemServico).local }, ocupadas);
   return conflito ? msgConflitoServidor(conflito, modo) : null;

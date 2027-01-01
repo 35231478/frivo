@@ -31,7 +31,8 @@ import { textoContador, horariosForaDoPrevisto } from "@/lib/os/ficha/editar-ati
 import { comDiaDaConclusao, horaDasFotos, momentos, type CartaoJaFeita, type ErrosDoCartao } from "@/lib/os/ja-feita/cartao";
 import type { CampoLido } from "@/lib/os/ja-feita/leitura";
 import type { Escolhivel, JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
-import { operacoesDaConferencia, textoGravados } from "@/lib/tecnico/contar-gravar";
+import { itensQueFaltam, textoItensQueFaltam } from "@/lib/os/ja-feita/faltam";
+import { operacoesDaConferencia, textoGravados, type Conferencia } from "@/lib/tecnico/contar-gravar";
 
 /**
  * OS do que já foi feito, o cartão: os campos da Nova OS com os mesmos seletores, na ordem e com os nomes da OS e de Editar
@@ -247,7 +248,7 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
               {c.equipamentos.length > 0 && (
                 <ul className="divide-y divide-surface-linha rounded-lg border border-surface-border bg-white">
                   {c.equipamentos.map((e) => {
-                    const q = g.checklist?.equipamentos.find((x) => x.equipamentoId === e.id), conferida = g.conferidas?.[e.id];
+                    const q = g.checklist?.equipamentos.find((x) => x.equipamentoId === e.id), conferida = g.conferidas?.[e.id], faltam = q ? itensQueFaltam(q, conferida) : 0;
                     return (
                       <li key={e.id} className="px-3 py-2" data-equipamento-escolhido={e.id}>
                         <div className="flex items-center gap-2">
@@ -265,7 +266,8 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
                             <span className="min-w-0 flex-1">
                               {conferida ? <span className="flex items-center gap-1.5"><Check className="h-4 w-4 shrink-0 text-ok" aria-hidden />{conferida.texto}</span>
                                 : <span className="block font-medium">Conferir checklist</span>}
-                              {!conferida && <span className="block text-xs text-ink-muted">{resumoDoChecklist(q)}</span>}
+                              {!conferida && resumoDoChecklist(q) && <span className="block text-xs text-ink-muted">{resumoDoChecklist(q)}</span>}
+                              {faltam > 0 && <span className="block text-xs font-medium text-atencao-texto" data-itens-que-faltam={faltam}>{textoItensQueFaltam(faltam)}</span>}
                             </span>
                             <ChevronRight className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden />
                           </button>
@@ -322,26 +324,26 @@ export function CartaoDaOs({ g, mudar, erros, aoCorrigir, aoEscolher, online, le
       {contado && (
         <Modal aberto folha titulo="Conferir checklist" onFechar={() => setConferindo(null)}>
           <div className="px-4 pb-4" data-folha-checklist>
-            <ConferirEquipamento key={contado.equipamentoId} s={contado} passo={0} total={1}
-              onGravar={(x) => { guardarConferencia(contado, operacoesDaConferencia("", { equipamento: { id: contado.equipamentoId } as never, observacao: null }, x), textoGravados(x).replace(/^Gravado:/, "Conferido:")); }}
-              onPular={() => guardarConferencia(contado, [], "Conferido, sem respostas.")} />
+            <ConferirEquipamento key={contado.equipamentoId} s={contado} passo={0} total={1} inicial={g.conferidas?.[contado.equipamentoId]?.conferencia}
+              onGravar={(x) => { guardarConferencia(contado, operacoesDaConferencia("", { equipamento: { id: contado.equipamentoId } as never, observacao: null }, x), textoGravados(x).replace(/^Gravado:/, "Conferido:"), x); }}
+              onPular={() => (g.conferidas?.[contado.equipamentoId] ? setConferindo(null) : guardarConferencia(contado, [], "Conferido, sem respostas."))} />
           </div>
         </Modal>
       )}
     </fieldset>
   );
 
-  function guardarConferencia(s: EquipamentoContado, operacoes: ReturnType<typeof operacoesDaConferencia>, texto: string) {
+  function guardarConferencia(s: EquipamentoContado, operacoes: ReturnType<typeof operacoesDaConferencia>, texto: string, conferencia?: Conferencia) {
     aoCorrigir(["checklist"]);
-    mudar((x) => ({ conferidas: { ...x.conferidas, [s.equipamentoId]: { operacoes, texto } } }));
+    mudar((x) => ({ conferidas: { ...x.conferidas, [s.equipamentoId]: { operacoes, texto, ...(conferencia && { conferencia }) } } }));
     setConferindo(null);
   }
 }
 
-/** "2 respostas da fala, 3 sem resposta" */
+/** "2 respostas da fala, 1 pergunta" */
 function resumoDoChecklist(e: EquipamentoContado): string {
-  const n = e.itens.length + e.campos.length, p = e.perguntas.length, m = e.pecas.length, f = e.faltam.length;
+  const n = e.itens.length + e.campos.length, p = e.perguntas.length, m = e.pecas.length;
   return [
-    n && (n === 1 ? "1 resposta da fala" : `${n} respostas da fala`), p && (p === 1 ? "1 pergunta" : `${p} perguntas`), m && (m === 1 ? "1 material" : `${m} materiais`), f && `${f} sem resposta`,
+    n && (n === 1 ? "1 resposta da fala" : `${n} respostas da fala`), p && (p === 1 ? "1 pergunta" : `${p} perguntas`), m && (m === 1 ? "1 material" : `${m} materiais`),
   ].filter(Boolean).join(", ");
 }
