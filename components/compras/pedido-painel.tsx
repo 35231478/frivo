@@ -20,6 +20,7 @@ import { naoEnviaPor, useEnviarPedido } from "@/components/compras/enviar-pedido
 import { ReceberCompra, RecebimentosDoPedido } from "@/components/compras/receber-compra";
 import { VincularNota } from "@/components/compras/vincular-nota";
 import { AnexosDaConta, ListaAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
+import { comoComprou, textoConversao } from "@/lib/compras/item-medida";
 import { LABEL_MOVIMENTO, LABEL_TIPO_COMPRA } from "@/lib/compras/movimento";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -33,7 +34,9 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { LinkSePode } from "@/components/ui/link-se-pode";
 
 /** O preço pago no que já chegou, pela NF ou pelo recebimento sem NF */
-const pago = (i: PedidoTela["itens"][number]) => i.valorPago ?? i.valorReal;
+/** Por unidade da compra, como foi combinado (o preço do rolo) */
+const estimado = (i: PedidoTela["itens"][number]) => (i.medida ? i.medida.valor : i.valorEstimado);
+const pago = (i: PedidoTela["itens"][number]) => { const v = i.valorPago ?? i.valorReal; return v != null && i.medida ? v * i.medida.fator : v; };
 const qtd = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
 /** "OS 2026-0012" / "Orçamento ORC-2026-0003" / "Avulso — Reposição de estoque", com link */
@@ -293,19 +296,20 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
                 {i.descricao}
                 {i.produtoNome && i.produtoNome !== i.descricao && <span className="block text-[11px] text-ink-muted">{i.produtoNome}</span>}
                 {veValores && <span className="sm:hidden block text-[11px] text-ink-muted">
-                  Estimado {i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}{pago(i) != null ? ` · Pago ${formatarMoeda(pago(i)!)}` : ""}
+                  Estimado {estimado(i) != null ? formatarMoeda(estimado(i)!) : "—"}{pago(i) != null ? ` · Pago ${formatarMoeda(pago(i)!)}` : ""}
                 </span>}
               </td>
               <td className="px-3 py-2 text-right text-ink-muted whitespace-nowrap tabular-nums">
-                {qtd(i.quantidade)} {i.unidade}
+                {qtd(comoComprou(i).quantidade)} {comoComprou(i).unidade}
+                {i.medida && <span className="block text-[11px]" data-medida-item={i.id}>{textoConversao(i.medida.unidade, i.medida.fator, i.unidade)} · {qtd(i.quantidade)} {i.unidade}</span>}
                 {i.recebido > 0 && (
                   <span className={cn("block text-[11px] font-semibold", i.recebido >= i.quantidade ? "text-success-700" : "text-acento")} data-recebido-item={i.id}>
-                    recebido {qtd(i.recebido)}{i.recebido < i.quantidade ? ` de ${qtd(i.quantidade)}` : ""}
+                    recebido {qtd(i.recebido)}{i.recebido < i.quantidade ? ` de ${qtd(i.quantidade)}` : ""}{i.medida ? ` ${i.unidade}` : ""}
                   </span>
                 )}
               </td>
               {veValores && <>
-                <td className="px-3 py-2 text-right text-ink-muted tabular-nums hidden sm:table-cell">{i.valorEstimado != null ? formatarMoeda(i.valorEstimado) : "—"}</td>
+                <td className="px-3 py-2 text-right text-ink-muted tabular-nums hidden sm:table-cell">{estimado(i) != null ? formatarMoeda(estimado(i)!) : "—"}</td>
                 <td className="px-3 py-2 text-right font-semibold text-ink tabular-nums hidden sm:table-cell">{pago(i) != null ? formatarMoeda(pago(i)!) : "—"}</td>
               </>}
             </tr>

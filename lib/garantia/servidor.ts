@@ -12,6 +12,7 @@ import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { situacaoGarantia, type SituacaoGarantia } from "@/lib/equipamento-garantia";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
+import { comprasDaOsForaDoEstoque } from "@/lib/compras/custo-na-obra-server";
 import {
   GARANTIA_SERVICO_DIAS_PADRAO, fimGarantiaPeca, fimGarantiaServico, motivoNaoMarcarGarantia, rotuloDaOsDe, situacaoDoFim,
   type PecaEmGarantia, type ServicoAnterior,
@@ -121,17 +122,18 @@ export async function equipamentosDaOs(empresaId: string, osId: string): Promise
 }
 
 /**
- * O CUSTO da OS de garantia: as peças que saíram do estoque para a OS, pelo custo médio da hora (a mesma regra da
+ * O CUSTO da OS de garantia: a compra direta para ela e as peças que saíram do estoque, pelo custo médio da hora (a regra da
  * margem, lib/estoque/custo-os), e as despesas de campo aprovadas. Mão de obra não entra: não há custo por hora do técnico.
  */
 export async function custoDaGarantia(empresaId: string, osId: string): Promise<{ materiais: number; despesas: number; total: number }> {
-  const [movimentos, despesas] = await Promise.all([
+  const [movimentos, despesas, compras] = await Promise.all([
     movimentosDasOs(prisma, empresaId, { osIds: [osId] }),
     prisma.despesaCampo.aggregate({ where: { empresaId, ordemServicoId: osId, status: "APROVADA" }, _sum: { valor: true } }),
+    comprasDaOsForaDoEstoque(prisma, empresaId, { osIds: [osId] }),
   ]);
   const arred = (v: number) => Math.round(v * 100) / 100;
   // O valor já vem positivo na saída e negativo no estorno
-  const materiais = arred(movimentos.reduce((t, m) => t + (m.valor ?? 0), 0));
+  const materiais = arred(movimentos.reduce((t, m) => t + (m.valor ?? 0), 0) + compras.reduce((t, c) => t + c.valor, 0));
   const desp = arred(Number(despesas._sum.valor ?? 0));
   return { materiais, despesas: desp, total: arred(materiais + desp) };
 }

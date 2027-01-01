@@ -1,3 +1,6 @@
+import { planoDaCopia } from "@/lib/orcamentos/entrada";
+import { lerPlano } from "@/lib/orcamentos/venda";
+
 /**
  * Clonar orçamento (Frente F, item 1): um orçamento NOVO com o conteúdo de outro, para o mesmo cliente ou para outro
  * cliente ou local. Regra pura: o servidor carrega o original (lib/orcamentos/inicial-server) e a página
@@ -59,7 +62,8 @@ export function copiaDoOrcamento<T extends OrcamentoParaCopiar>(
     // Nova venda: a cópia de uma venda é venda, com a data de hoje; os vencimentos são refeitos a partir dela
     dataVenda: original.dataVenda ? hoje ?? original.dataVenda : null,
     dataOrcamento: hoje ?? null,
-    parcelasPlano: null,
+    // Com entrada, o plano vem junto, com as datas contadas de hoje; sem ela, os vencimentos são refeitos
+    parcelasPlano: planoDaCopia(lerPlano(original.parcelasPlano), original.dataVenda ?? original.dataOrcamento, hoje),
     // As despesas não são copiadas (o frete sim)
     outrasDespesas: 0,
     cobrancaMateriais: cobrancaMateriais ?? null,

@@ -436,7 +436,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
             )}
 
             {ativa === "preferencias" && pedidosWhatsapp && (
-              <Bloco titulo="Pedidos pelo WhatsApp" descricao="O celular que abre OS pelo número da empresa." data-bloco="pedidos-whatsapp">
+              <Bloco titulo="Pedidos pelo WhatsApp" descricao="O celular que manda pedidos pelo número da empresa." data-bloco="pedidos-whatsapp">
                 <PedidosWhatsapp />
               </Bloco>
             )}

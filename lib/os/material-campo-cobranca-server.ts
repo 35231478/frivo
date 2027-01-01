@@ -18,7 +18,7 @@ import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 /** Valor no histórico com espaço comum (o Intl usa um que não quebra) */
 const brl = (v: number) => formatarMoeda(v).replace(/\s/g, " ");
 import {
-  deveCobrarUsoCampo, lerConferencia, MSG_JA_CONFERIDO, planoDoItemCampo, quantidadeDoItem, travaDoCampo, travaFaturarCampo,
+  deveCobrarUsoCampo, lerConferencia, MSG_JA_CONFERIDO, mudancaDoExcedente, planoDoItemCampo, quantidadeDoItem, travaDoCampo, travaFaturarCampo,
 } from "@/lib/os/material-campo-cobranca";
 import { totalDaConta } from "@/lib/arredondar";
 
@@ -40,28 +40,80 @@ export async function prepararCobrancaCampo(empresaId: string, osId: string, pro
   return { valorUnitario: precos.get(produtoId) ?? 0 };
 }
 
-interface UsoCampo { id: string; ordemServicoId: string; produtoId: string | null; osMaterialId: string | null; descricao: string; quantidade: number; removido: boolean }
+interface UsoCampo {
+  id: string; empresaId: string; ordemServicoId: string; produtoId: string | null; descricao: string; quantidade: number; removido: boolean;
+  /** Quanto este uso valia antes desta gravação (0 = acabou de nascer) */
+  antes: number;
+}
+
+/** Quanto deste produto a OS já cobra fora do campo: o material de item cobrado (peça do serviço, produto, kit) e o produto sem material */
+async function cobradoNaOs(tx: Tx, empresaId: string, osId: string, produtoId: string): Promise<number> {
+  const [materiais, itens] = await Promise.all([
+    tx.osMaterial.aggregate({ where: { ordemServicoId: osId, ordemServico: { empresaId }, produtoId, OR: [{ linhaProduto: { isNot: null } }, { item: { tipo: "PRODUTO" } }] }, _sum: { quantidade: true } }),
+    tx.osItemOrcamento.aggregate({ where: { ordemServicoId: osId, ordemServico: { empresaId }, produtoId, tipo: "PRODUTO", materialCampoId: null, materialId: null, materiais: { none: {} } }, _sum: { quantidade: true } }),
+  ]);
+  return Number(materiais._sum.quantidade ?? 0) + Number(itens._sum.quantidade ?? 0);
+}
+
+/** A peça que a OS já cobra: o campo cobra só o que passa dela. Ver `mudancaDoExcedente`. */
+async function acertarExcedente(tx: Tx, uso: UsoCampo, atual: ItemDoCampo | null, cobranca: CobrancaCampo | null, cobrado: number) {
+  const { empresaId } = uso;
+  const outros = await tx.atividadeMaterial.aggregate({
+    where: { empresaId, ordemServicoId: uso.ordemServicoId, produtoId: uso.produtoId, removidoEm: null, doCliente: false, id: { not: uso.id } }, _sum: { quantidade: true },
+  });
+  const mudou = mudancaDoExcedente({ cobradoNaOs: cobrado, outros: Number(outros._sum.quantidade ?? 0), antes: uso.antes, depois: uso.removido ? 0 : uso.quantidade });
+  const mudar = async (i: ItemDoCampo, quantidade: number) => {
+    const plano = planoDoItemCampo({ quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), conferirCampo: i.conferirCampo }, { quantidade, removido: false });
+    if (plano.acao === "remover") await tx.osItemOrcamento.deleteMany({ where: { id: i.id, ordemServico: { empresaId }, conferirCampo: true } });
+    if (plano.acao === "atualizar") await tx.osItemOrcamento.updateMany({ where: { id: i.id, ordemServico: { empresaId }, conferirCampo: true }, data: { quantidade: plano.quantidade, valorTotal: plano.valorTotal } });
+  };
+  if (mudou > 0) {
+    if (atual) await mudar(atual, Number(atual.quantidade) + mudou);
+    else if (cobranca) await criarItemDoCampo(tx, uso, mudou, cobranca);
+    return;
+  }
+  // Passa menos: desce primeiro o item deste uso, depois os outros do mesmo produto que ainda esperam a conferência
+  let resta = -mudou;
+  if (!(resta > 0)) return;
+  const itens = await tx.osItemOrcamento.findMany({
+    where: { ordemServicoId: uso.ordemServicoId, ordemServico: { empresaId }, produtoId: uso.produtoId, materialCampoId: { not: null }, conferirCampo: true }, orderBy: { ordem: "desc" }, select: SELECT_ITEM_CAMPO,
+  });
+  for (const i of [...itens.filter((x) => x.id === atual?.id), ...itens.filter((x) => x.id !== atual?.id)]) {
+    const tira = Math.min(resta, Number(i.quantidade));
+    if (!(tira > 0)) break;
+    await mudar(i, Number(i.quantidade) - tira);
+    resta -= tira;
+  }
+}
+
+const SELECT_ITEM_CAMPO = { id: true, quantidade: true, valorUnitario: true, conferirCampo: true } as const;
+type ItemDoCampo = Prisma.OsItemOrcamentoGetPayload<{ select: typeof SELECT_ITEM_CAMPO }>;
 
 /**
- * Leva o item cobrado ao que o uso vale agora. `cobranca` só na 1ª gravação do uso (é quando o item nasce);
+ * Leva o item cobrado ao que o uso vale agora. Sem a peça na OS, o item nasce só na 1ª gravação do uso (`antes` = 0);
  * corrigir/remover depois só mexe no item que ainda espera a conferência.
  */
 export async function sincronizarItemCampo(tx: Tx, uso: UsoCampo, cobranca: CobrancaCampo | null = null) {
-  const atual = await tx.osItemOrcamento.findUnique({ where: { materialCampoId: uso.id }, select: { id: true, quantidade: true, valorUnitario: true, conferirCampo: true } });
+  const atual = await tx.osItemOrcamento.findUnique({ where: { materialCampoId: uso.id }, select: SELECT_ITEM_CAMPO });
+  if (uso.produtoId) {
+    // Um uso por vez do mesmo produto nesta OS: dois técnicos juntos não cobram (nem deixam de cobrar) a mesma sobra
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`campo-cobranca:${uso.ordemServicoId}:${uso.produtoId}`}))`;
+    const cobrado = await cobradoNaOs(tx, uso.empresaId, uso.ordemServicoId, uso.produtoId);
+    if (cobrado > 0) return acertarExcedente(tx, uso, atual, cobranca, cobrado);
+  }
   if (atual) {
     const plano = planoDoItemCampo({ quantidade: Number(atual.quantidade), valorUnitario: Number(atual.valorUnitario), conferirCampo: atual.conferirCampo }, uso);
     if (plano.acao === "remover") await tx.osItemOrcamento.deleteMany({ where: { id: atual.id, conferirCampo: true } });
     if (plano.acao === "atualizar") await tx.osItemOrcamento.updateMany({ where: { id: atual.id, conferirCampo: true }, data: { quantidade: plano.quantidade, valorTotal: plano.valorTotal } });
     return;
   }
-  if (!cobranca || uso.removido || !(uso.quantidade > 0)) return;
-  // Consome a separação de um material que já é cobrado na OS (a peça/material derivado do serviço): não cobra 2×
-  if (uso.osMaterialId) {
-    const m = await tx.osMaterial.findUnique({ where: { id: uso.osMaterialId }, select: { linhaProduto: { select: { id: true } }, item: { select: { tipo: true } } } });
-    // QA-38: o material do produto avulso também já é cobrado, no próprio item
-    if (m?.linhaProduto || m?.item.tipo === "PRODUTO") return;
-  }
-  const quantidade = quantidadeDoItem(uso.quantidade);
+  if (!cobranca || uso.antes > 0 || uso.removido || !(uso.quantidade > 0)) return;
+  await criarItemDoCampo(tx, uso, uso.quantidade, cobranca);
+}
+
+async function criarItemDoCampo(tx: Tx, uso: UsoCampo, usado: number, cobranca: CobrancaCampo) {
+  const quantidade = quantidadeDoItem(usado);
+  if (!(quantidade > 0)) return;
   const ultimo = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: uso.ordemServicoId }, orderBy: { ordem: "desc" }, select: { ordem: true } });
   await tx.osItemOrcamento.create({
     data: {

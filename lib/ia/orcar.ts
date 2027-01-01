@@ -6,7 +6,10 @@
  * preencher: nenhum valor é estimado. O total usa a mesma conta do orçamento (lib/orcamentos/calculo e materiais), e o
  * servidor a refaz no Confirmar: se der outro número, nada é gravado.
  */
+import { MAX_PARCELAS, type ParcelaPlano } from "@/lib/financeiro/parcelas";
+import type { EntradaDoCartao } from "@/lib/ia/entrada-da-fala";
 import { calcularOrcamento, round2, type TotaisOrcamento } from "@/lib/orcamentos/calculo";
+import { motivoDaEntrada, planoComEntrada, SEM_DATA_DA_ENTRADA } from "@/lib/orcamentos/entrada";
 import { prepararServicosComMateriais, regraDeCobranca, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { formatarMoeda } from "@/lib/utils";
 
@@ -25,7 +28,7 @@ const TEXTO_ORIGEM: Record<Exclude<OrigemPreco, "SEM">, string> = {
 export interface BaseDoPreco { id: string; codigo: string; /** AAAA-MM-DD */ data: string; cliente: string; preco: number }
 const dataCurta = (d: string) => d.split("-").reverse().join("/");
 /** De onde veio o preço, ou por que está em branco. O preço do cadastro aparece quando não é o do orçamento anterior */
-export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opcoes"> & Partial<Pick<ItemOrcar, "base" | "cadastro" | "faltas">>): string {
+export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opcoes"> & Partial<Pick<ItemOrcar, "base" | "cadastro" | "faltas" | "maisOpcoes">>): string {
   if (i.origem === "ORCAMENTO" && i.base) {
     const { codigo, data, cliente, preco } = i.base;
     return `Preço do orçamento ${codigo}, ${dataCurta(data)}, ${cliente || "mesmo cliente"}${i.cadastro != null && round2(i.cadastro) !== round2(preco) ? `. No cadastro: ${formatarMoeda(i.cadastro)}` : ""}`;
@@ -35,6 +38,7 @@ export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opco
     const f = i.faltas ?? [];
     return f.length ? `Sem preço no cadastro. Falta para o preço sugerido: ${f[0].charAt(0).toLowerCase()}${f[0].slice(1)}${f.length > 1 ? ` e mais ${f.length - 1}` : ""}.` : "Sem preço no cadastro. Informe o preço.";
   }
+  if (i.maisOpcoes) return `Mais de ${i.opcoes.length} itens parecidos no cadastro. Detalhe o item no pedido ou informe o preço.`;
   return i.opcoes.length ? "Item não identificado. Escolha no cadastro ou informe o preço." : "Item fora do cadastro. Informe o preço.";
 }
 
@@ -63,6 +67,8 @@ export interface ItemOrcar {
   metros: MetrosDoItem | null;
   materiais: MaterialOrcamento[];
   opcoes: OpcaoItem[];
+  /** O cadastro tem mais parecidos do que os de `opcoes` */
+  maisOpcoes?: true;
   /** O que foi dito e não cabe em outro campo: vai na observação da linha */
   nota: string;
 }
@@ -91,6 +97,8 @@ export interface FormularioOrcar {
   descricaoDigitada: boolean;
   /** De qual orçamento anterior vieram prazo e garantias (null: nenhum) */
   condicoes: { id: string; codigo: string; quais: string[] } | null;
+  /** A entrada, e o saldo em parcelas mensais (null: sem entrada, e a cobrança segue a regra de sempre) */
+  entrada: EntradaDoCartao | null;
 }
 
 /** O que o Confirmar manda junto do selo (app/api/ia/acoes/orcar confere) */
@@ -100,12 +108,15 @@ export interface EdicaoOrcar {
   itens: { chave?: string; tipo: TipoItemOrcar; catalogoId: string | null; descricao: string; quantidade: number; preco: number; metros: number | null; nota: string }[];
   prazo: string; garantiaServico: string; garantiaPecas: string; validade: string | null; descricao: string;
   motivoTabela: string;
+  /** Não veio (cartão de antes da entrada) ou null: sem entrada */
+  entrada?: EntradaDoCartao | null;
   /** O total que a pessoa viu */
   total: number;
 }
 
 export const MAX_ITENS_ORCAR = 12;
-export const MAX_OPCOES_ITEM = 5;
+/** Os parecidos do cadastro que o cartão leva, com busca no campo. Acima disso, o item avisa (`maisOpcoes`) */
+export const MAX_OPCOES_ITEM = 40;
 export const LIMITE_TEXTO_ORCAR = 5000;
 export const LIMITE_CONDICAO = 200;
 export const PRECO_MAX = 9_999_999;
@@ -150,13 +161,29 @@ export function descricaoDoCartao(f: Pick<FormularioOrcar, "itens" | "locais" | 
 }
 export const comDescricao = (f: FormularioOrcar): FormularioOrcar => (f.descricaoDigitada ? f : { ...f, descricao: descricaoDoCartao(f) });
 
+/* ───────── a entrada ───────── */
+
+/** A entrada e cada parcela do saldo, com a conta do orçamento. Vazio: sem entrada, sem total ou sem data */
+export const planoDoCartao = (e: EntradaDoCartao | null | undefined, total: number): ParcelaPlano[] =>
+  (e && total > 0 ? planoComEntrada({ total, entrada: { tipo: e.tipo, valor: e.valor }, vencimento: e.vencimento, parcelas: e.parcelas, primeiroDoSaldo: e.primeiro }) : []);
+
+export interface FaltasEntrada { entrada?: string; dataEntrada?: string; primeiro?: string }
+/** O que impede a entrada, no campo de cada coisa (null: nada) */
+export function faltasDaEntrada(e: EntradaDoCartao | null | undefined, total: number): FaltasEntrada | null {
+  if (!e) return null;
+  const motivo = motivoDaEntrada(total, { tipo: e.tipo, valor: e.valor }, e.vencimento);
+  const primeiro = !e.primeiro ? "Informe o vencimento." : e.vencimento && e.primeiro < e.vencimento ? "O saldo vence depois da entrada." : undefined;
+  if (motivo === SEM_DATA_DA_ENTRADA) return { dataEntrada: motivo, ...(primeiro && { primeiro }) };
+  return motivo || primeiro ? { ...(motivo && { entrada: motivo }), ...(primeiro && { primeiro }) } : null;
+}
+
 /* ───────── o que falta ───────── */
 
 export const foraDaTabela = (i: Pick<ItemOrcar, "tabela" | "preco">) => i.tabela !== null && i.preco !== null && round2(i.preco) !== round2(i.tabela);
 export const semPreco = (i: Pick<ItemOrcar, "preco">) => !(i.preco !== null && i.preco > 0 && i.preco <= PRECO_MAX);
 export const semQuantidade = (i: Pick<ItemOrcar, "quantidade">) => !(i.quantidade !== null && i.quantidade > 0 && i.quantidade <= 9999);
 
-export interface FaltasOrcar { itens: Record<string, { preco?: string; quantidade?: string }>; motivo?: string }
+export interface FaltasOrcar { itens: Record<string, { preco?: string; quantidade?: string }>; motivo?: string; entrada?: FaltasEntrada }
 /** O que impede o Confirmar, no campo de cada coisa (null: nada) */
 export function faltasDoCartao(f: FormularioOrcar): FaltasOrcar | null {
   const itens: FaltasOrcar["itens"] = {};
@@ -165,7 +192,8 @@ export function faltasDoCartao(f: FormularioOrcar): FaltasOrcar | null {
     if (Object.keys(e).length) itens[i.chave] = e;
   }
   const motivo = f.itens.some(foraDaTabela) && f.motivoTabela.trim().length < MOTIVO_TABELA_MIN ? "Informe o motivo da alteração do preço de tabela." : undefined;
-  return Object.keys(itens).length || motivo ? { itens, ...(motivo && { motivo }) } : null;
+  const entrada = faltasDaEntrada(f.entrada, totaisDoCartao(f.itens, f.regra, issDoCartao(f)).totalGeral);
+  return Object.keys(itens).length || motivo || entrada ? { itens, ...(motivo && { motivo }), ...(entrada && { entrada }) } : null;
 }
 
 /** As escolhas do cartão para o Confirmar; null quando falta algo */
@@ -176,6 +204,7 @@ export function montarEdicaoOrcar(f: FormularioOrcar): EdicaoOrcar | null {
     itens: f.itens.map((i) => ({ chave: i.chave, tipo: i.tipo, catalogoId: i.catalogoId, descricao: i.nome.slice(0, 200), quantidade: i.quantidade!, preco: i.preco!, metros: i.metros?.linha ?? null, nota: i.nota })),
     prazo: f.prazo.trim(), garantiaServico: f.garantiaServico.trim(), garantiaPecas: f.garantiaPecas.trim(), validade: f.validade || null, descricao: f.descricao.trim(),
     motivoTabela: f.itens.some(foraDaTabela) ? f.motivoTabela.trim() : "",
+    ...(f.entrada && { entrada: f.entrada }),
     total: totaisDoCartao(f.itens, f.regra, issDoCartao(f)).totalGeral,
   };
 }
@@ -233,6 +262,13 @@ export function metrosDoCartao(v: unknown, linha?: number | null): MetrosDoItem 
   return m && padrao ? { padrao, valor: numero(m.valor ?? m.valorMetroAdicional) ?? 0, linha: linha ?? numero(m.linha) ?? padrao } : null;
 }
 
+function entradaValida(v: unknown): EntradaDoCartao | null {
+  const e = v as Obj | null | undefined, valor = numero(e?.valor), parcelas = numero(e?.parcelas);
+  const dia = (x: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x)) ? String(x) : "");
+  return e && typeof e === "object" && valor !== null && parcelas !== null && parcelas >= 1 && parcelas < MAX_PARCELAS
+    ? { tipo: e.tipo === "VALOR" ? "VALOR" : "PERCENTUAL", valor, vencimento: dia(e.vencimento), parcelas: Math.trunc(parcelas), primeiro: dia(e.primeiro) } : null;
+}
+
 export function orcarValido(v: unknown): FormularioOrcar | null {
   const f = v as Obj | null;
   const c = f?.cliente as Obj | undefined;
@@ -243,7 +279,7 @@ export function orcarValido(v: unknown): FormularioOrcar | null {
     if (!nome || !chave) return [];
     return [{
       chave, nome, dito: texto(i.dito, 200) || nome, tipo: tipoDe(i.tipo), catalogoId: id(i.catalogoId), quantidade: numero(i.quantidade), preco: numero(i.preco), origem: origemDe(i.origem), tabela: numero(i.tabela), base: baseValida(i.base), cadastro: numero(i.cadastro), ...faltasDoPreco(i.faltas),
-      nota: texto(i.nota, 200), metros: metrosDoCartao(i.metros), materiais: materiaisDoCartao(i.materiais),
+      ...(i.maisOpcoes === true && { maisOpcoes: true as const }), nota: texto(i.nota, 200), metros: metrosDoCartao(i.metros), materiais: materiaisDoCartao(i.materiais),
       opcoes: lista(i.opcoes, MAX_OPCOES_ITEM).flatMap((o) => (id(o.id) && texto(o.nome, 200) ? [{ id: id(o.id)!, tipo: tipoDe(o.tipo), nome: texto(o.nome, 200), preco: numero(o.preco), origem: origemDe(o.origem), tabela: numero(o.tabela), base: baseValida(o.base), cadastro: numero(o.cadastro), ...faltasDoPreco(o.faltas) }] : [])),
     }];
   });
@@ -256,5 +292,6 @@ export function orcarValido(v: unknown): FormularioOrcar | null {
     prazo: texto(f.prazo, LIMITE_CONDICAO), garantiaServico: texto(f.garantiaServico, LIMITE_CONDICAO), garantiaPecas: texto(f.garantiaPecas, LIMITE_CONDICAO),
     validade: /^\d{4}-\d{2}-\d{2}$/.test(String(f.validade)) ? String(f.validade) : "", descricao: texto(f.descricao, LIMITE_TEXTO_ORCAR), descricaoDigitada: f.descricaoDigitada !== false,
     condicoes: cond && id(cond.id) && texto(cond.codigo, 40) && Array.isArray(cond.quais) ? { id: id(cond.id)!, codigo: texto(cond.codigo, 40), quais: cond.quais.filter((x): x is string => typeof x === "string").slice(0, 3).map((x) => x.slice(0, 40)) } : null,
+    entrada: entradaValida(f.entrada),
   };
 }

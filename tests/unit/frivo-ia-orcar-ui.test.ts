@@ -101,6 +101,22 @@ describe("Chat da Frivo IA: o cartão do orçamento", () => {
     expect(txt(caixa)).toContain("ORC-1 em rascunho.");
   });
 
+  it("entrada: recolhida; aberta, lista cada vencimento, e o erro fica no campo", async () => {
+    await abrir();
+    await escrever(item("i2", "[data-preco-item]"), "500");
+    expect($("[data-entrada]")).toBeNull();
+    await clicar($("[data-por-entrada]")!);
+    await clicar($("[data-confirmar-proposta]")!);
+    expect([acoes.length, txt($("[data-entrada]")).includes("Informe o percentual da entrada.")]).toEqual([0, true]);
+    await escrever($("[data-entrada] [data-desconto-valor]")!, "30");
+    const s = $<HTMLSelectElement>("[data-parcelas-saldo]")!;
+    await act(async () => { s.value = "3"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    const linhas = [...document.querySelectorAll<HTMLElement>("[data-plano-orcar] li")].map((l) => txt(l).split(" · ").filter((_, k) => k !== 1).join(" "));
+    expect(linhas).toEqual(["Entrada R$ 879,00", "2/4 R$ 683,68", "3/4 R$ 683,66", "4/4 R$ 683,66"]);
+    await clicar($("[data-confirmar-proposta]")!);
+    expect(acoes[0]).toMatchObject({ orcar: { total: 2930, entrada: { tipo: "PERCENTUAL", valor: 30, parcelas: 3 } } });
+  });
+
   it("trocar o item traz o preço e os materiais pela consulta da tela; se ela falha, fica como estava", async () => {
     await abrir();
     materiais.status = 500;

@@ -255,6 +255,39 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect((await aprovar("nao-existe")).status).toBe(404);
     });
 
+    // Venda inteira (01/01): a página aberta mostrava R$ 1.000,00, a empresa enviou R$ 1.500,00 e a assinatura valia pelo novo
+    it("página aberta antes da versão nova: aprovar, recusar e pedir ajuste não valem; com a versão lida, sim; o reenvio sem mudança não troca a versão", async () => {
+      const { versaoDoOrcamento } = await import("@/lib/publico/ja-respondido");
+      const ler = (id: string) => prisma.orcamento.findUnique({ where: { id } });
+      const o = await criar();
+      const antiga = versaoDoOrcamento(o);
+      expect((await enviar(o.id, "LINK")).status).toBe(200);
+      expect(versaoDoOrcamento(await ler(o.id))).toBe(antiga);
+      // A empresa reabre, muda o valor e envia de novo
+      expect((await chamar("orcamentos/[id]", "PUT", { status: "RASCUNHO" }, { id: o.id })).status).toBe(200);
+      await prisma.orcamento.update({ where: { id: o.id }, data: { totalServicos: 1500, totalGeral: 1500 } });
+      expect((await enviar(o.id, "LINK")).status).toBe(200);
+      const ajustar = (versao?: string) => chamar("publico/orcamentos/[token]/ajuste", "POST", { nome: "Juliana Ramos", comentario: "Trocar a marca", versao }, { token: o.tokenPublico });
+      for (const r of [await aprovar(o.tokenPublico, { versao: antiga }), await recusar(o.tokenPublico, { versao: antiga }), await ajustar(antiga)]) {
+        expect(r).toMatchObject({ status: 409, json: { versaoNova: true, erro: "A empresa enviou uma versão nova deste orçamento. Confira o valor e os itens antes de responder." } });
+      }
+      const nova = await ler(o.id);
+      expect(nova).toMatchObject({ status: "ENVIADO", assinadoPor: null, recusadoPor: null });
+      expect((await aprovar(o.tokenPublico, { versao: versaoDoOrcamento(nova) })).status).toBe(200);
+      expect(Number((await ler(o.id)).totalGeral)).toBe(1500);
+    });
+
+    // Soma das duas regras: o recusado que sai de novo é um ciclo novo, com data de envio própria, e por isso outra versão
+    it("recusado e enviado de novo: a página aberta na primeira rodada não aprova; a atualizada, sim", async () => {
+      const { versaoDoOrcamento } = await import("@/lib/publico/ja-respondido");
+      const o = await criar({ enviadoEm: new Date("2026-10-01T12:00:00Z") }), ler = () => prisma.orcamento.findUnique({ where: { id: o.id } });
+      const antiga = versaoDoOrcamento(await ler());
+      expect((await recusar(o.tokenPublico, { versao: antiga })).status).toBe(200);
+      expect((await enviar(o.id, "LINK")).status).toBe(200);
+      expect(await aprovar(o.tokenPublico, { versao: antiga })).toMatchObject({ status: 409, json: { versaoNova: true } });
+      expect((await aprovar(o.tokenPublico, { versao: versaoDoOrcamento(await ler()) })).status).toBe(200);
+    });
+
     it("dados inválidos = 400 (CPF, assinatura, nome)", async () => {
       const o = await criar();
       expect((await aprovar(o.tokenPublico, { cpf: "123" })).status).toBe(400);
@@ -504,6 +537,26 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect((await chamar("alertas", "GET")).json.orcamentosRespondidos).toBe(1);
       deslogar();
       expect((await chamar("alertas", "GET")).status).toBe(401);
+    });
+
+    // Venda inteira (01/01): a resposta da versão anterior já tinha sido vista, e a da versão nova não chegava ao sino
+    it.each([
+      ["Reabrir", async (o: any) => { expect((await chamar("orcamentos/[id]", "PUT", { status: "RASCUNHO" }, { id: o.id })).status).toBe(200); }],
+      ["enviar o recusado de novo", async () => {}],
+    ])("recusado, visto, %s e respondido de novo: a resposta nova acende o sino e os lembretes recomeçam", async (_nome, voltar) => {
+      const { marcarRespostaVista } = await import("@/lib/orcamentos/ciclo-server");
+      const o = await criar({ visualizadoEm: new Date("2026-10-02T12:00:00Z"), visualizacoes: 3, totalLembretes: 3, lembreteEnviadoEm: new Date("2026-10-08T12:00:00Z") });
+      const ler = () => prisma.orcamento.findUnique({ where: { id: o.id } });
+      await recusar(o.tokenPublico);
+      expect(await marcarRespostaVista(await ler(), "e1")).toBe(true);
+      await voltar(o);
+      expect((await enviar(o.id, "LINK")).status).toBe(200);
+      const reenviado = await ler();
+      expect(reenviado).toMatchObject({ status: "ENVIADO", respostaVistaEm: null, visualizadoEm: null, visualizacoes: 0, totalLembretes: 0, lembreteEnviadoEm: null });
+      expect(reenviado.enviadoEm.getTime()).toBeGreaterThan(Date.parse("2026-10-09T00:00:00Z"));
+      const antes = (await chamar("alertas", "GET")).json.orcamentosRespondidos;
+      expect((await aprovar(o.tokenPublico)).status).toBe(200);
+      expect((await chamar("alertas", "GET")).json.orcamentosRespondidos).toBe(antes + 1);
     });
 
     it("lista filtra pela etapa (Enviado/Visualizado/Expirado/Recusado) e 'respostas novas'", async () => {

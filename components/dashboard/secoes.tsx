@@ -1,3 +1,4 @@
+import { hrefSolicitacoesPendentes, textoUrgentes } from "@/lib/solicitacoes";
 import Link from "next/link";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao } from "@/components/dashboard/ui";
@@ -6,10 +7,10 @@ import type { ItemMenuPainel } from "@/components/dashboard/menu-painel";
 import { Rs } from "@/components/dashboard/valores";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
-import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
+import { DIAS_ORCAMENTO_PARADO, HREF_A_FATURAR, hrefSemResposta } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
-  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, textoMotivos, hrefSemana,
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, textoMotivos, hrefSemana,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
 import { hrefConversa } from "@/lib/alertas/pendencias";
@@ -87,20 +88,20 @@ export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos =
 }
 
 /** As colunas no computador, conforme quantos cartões há (no celular, sempre dois por linha) */
-const COLUNAS_ATENCAO: Record<number, string> = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-3 xl:grid-cols-6" };
+const COLUNAS_ATENCAO: Record<number, string> = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-3 xl:grid-cols-6", 7: "sm:grid-cols-3 xl:grid-cols-7" };
 
 /**
  * "Precisa da sua atenção" (o topo do Painel operacional, como o Início do Field): as atividades atrasadas, com o
  * maior atraso, e as solicitações aguardando triagem, com a origem. O que é urgente no dia (visita não iniciada, parada,
- * prazo que vence hoje, cliente sem resposta) só aparece quando existe: numa tela olhada de longe, cartão novo chama a vista.
+ * prazo que vence hoje, cliente sem resposta, orçamento parado) só aparece quando existe: numa tela olhada de longe, cartão novo chama a vista.
  * Cada número abre a lista filtrada.
  */
 type Atencao = DadosBloco["atencao"];
 type AtencaoDeSempre = Pick<Atencao, "atrasadas" | "maiorAtraso" | "solicitacoes" | "origem">;
 export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Partial<Omit<Atencao, keyof AtencaoDeSempre>>; verSolicitacoes: boolean }) {
   const n = (v: number) => v.toLocaleString("pt-BR");
-  const paradas = d.paradas?.total ?? 0, naoIniciadas = d.naoIniciadas ?? 0, prazoHoje = d.prazoHoje ?? 0, esperando = d.esperando?.total ?? 0;
-  const cartoes = 1 + Number(verSolicitacoes) + [naoIniciadas, paradas, prazoHoje, esperando].filter(Boolean).length;
+  const paradas = d.paradas?.total ?? 0, naoIniciadas = d.naoIniciadas ?? 0, prazoHoje = d.prazoHoje ?? 0, esperando = d.esperando?.total ?? 0, orcamentos = d.orcamentosParados ?? 0;
+  const cartoes = 1 + Number(verSolicitacoes) + [naoIniciadas, paradas, prazoHoje, esperando, orcamentos].filter(Boolean).length;
   // Nada pendente (a empresa nova, o dia em ordem): cartões baixos, e a Operação do dia sobe
   const emDia = !d.atrasadas && !(verSolicitacoes && d.solicitacoes) && cartoes === 1 + Number(verSolicitacoes);
   return (
@@ -118,10 +119,13 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Part
           rotulo={esperando === 1 ? "Cliente esperando resposta" : "Clientes esperando resposta"} extra="WhatsApp sem resposta no prazo" />}
         {prazoHoje > 0 && <CartaoNumero id="prazo-hoje" valor={n(prazoHoje)} href={HREF_PRAZO_HOJE} tom="atencao"
           rotulo="OS com prazo hoje" extra="Ainda não concluídas" />}
+        {orcamentos > 0 && <CartaoNumero id="orcamentos-parados" valor={n(orcamentos)} href={hrefSemResposta(DIAS_ORCAMENTO_PARADO)} tom="atencao"
+          rotulo={orcamentos === 1 ? "Orçamento sem resposta" : "Orçamentos sem resposta"} extra={`Enviados há ${DIAS_ORCAMENTO_PARADO} dias ou mais`} />}
         {verSolicitacoes && (
-          <CartaoNumero id="solicitacoes" baixo={emDia} valor={d.solicitacoes.toLocaleString("pt-BR")} href={HREF_SOLICITACOES}
+          <CartaoNumero id="solicitacoes" baixo={emDia} valor={d.solicitacoes.toLocaleString("pt-BR")} href={hrefSolicitacoesPendentes(d.solicitacoes, d.solicitacaoId)}
             rotulo={d.solicitacoes === 1 ? "Solicitação aguardando triagem" : "Solicitações aguardando triagem"}
-            extra={d.solicitacoes > 0 ? textoOrigens(d.origem) : "Nenhuma solicitação nova"} />
+            tom={d.urgentes ? "saida" : undefined}
+            extra={d.solicitacoes > 0 ? [textoUrgentes(d.urgentes), textoOrigens(d.origem)].filter(Boolean).join(" · ") : "Nenhuma solicitação nova"} />
         )}
       </div>
     </section>
@@ -260,8 +264,8 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                     <span className="font-medium text-ink min-w-0 break-words">{l.nome}</span>
                     <span className="shrink-0 text-xs text-ink-muted tabular-nums">{l.concluidas} de {l.total} concluídas</span>
                   </span>
-                  {l.atual && <span className="block mt-0.5 text-ink break-words"><span className="tabular-nums text-ink-muted">{l.atual.numero}</span> {l.atual.cliente}</span>}
-                  {horario && <span className="block text-xs text-ink-muted tabular-nums">{horario}</span>}
+                  {l.atual && <span className="block mt-0.5 text-ink break-words"><span className="tabular-nums whitespace-nowrap text-ink-muted">{l.atual.numero}</span> {l.atual.cliente}</span>}
+                  {horario && <span className="block text-xs text-ink-muted tabular-nums">{horario}{l.atraso && <> · <span className="font-medium text-atrasado" data-nao-iniciada>{l.atraso}</span></>}</span>}
                   {l.semSinal && <span className="block text-xs font-medium text-atencao tabular-nums" data-sem-sinal>{l.semSinal}</span>}
                 </>
               );
@@ -299,7 +303,7 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                         : <span className="text-ink-muted">—</span>}
                       {l.atual && <span className="sm:hidden block text-xs text-ink-muted tabular-nums">{horario}</span>}
                     </td>
-                    <td className="px-5 py-2.5 text-right whitespace-nowrap tabular-nums text-ink max-sm:hidden">{horario}</td>
+                    <td className="px-5 py-2.5 text-right whitespace-nowrap tabular-nums text-ink max-sm:hidden">{horario}{l.atraso && <span className="block text-xs font-medium text-atrasado" data-nao-iniciada>{l.atraso}</span>}</td>
                   </tr>
                 );
               })}

@@ -117,6 +117,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/veiculos/trilha-server.ts": [1, "recentes"],
   "lib/whatsapp/atendimento-server.ts": [1, "pagina"],
   "lib/whatsapp/cliente-server.ts": [1, "recentes"],
+  "lib/whatsapp/comando/ja-feito-server.ts": [2, "recentes"],
   "lib/whatsapp/identificar-server.ts": [1, "amostra"],
   "lib/whatsapp/os-server.ts": [2, "recentes"],
 };
