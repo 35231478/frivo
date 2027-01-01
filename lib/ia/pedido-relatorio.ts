@@ -86,12 +86,16 @@ export function periodoDoPedido(norm: string, agora: Date): Periodo | null {
   }
   const anoCitado = Number(/\b(20\d{2})\b/.exec(norm)?.[1]) || null;
   const ano = anoCitado ?? (/\bano passado\b/.test(norm) ? ah - 1 : ah);
+  // Sem o ano, como no mês dito pelo nome: o que ainda não começou perde para o do ano anterior, se este está mais perto.
+  // "DRE do quarto trimestre", em janeiro, é o que acabou de fechar, e não o de dezembro que vem
+  const comAno = anoCitado !== null || /\bano passado\b|\b(?:esse|este|neste|nesse|desse|deste) ano\b/.test(norm), dia = chaveDiaBR(agora);
+  const semAno = (de: (a: number) => Periodo) => (!comAno && de(ano).de > dia && longe(de(ano - 1), dia) < longe(de(ano), dia) ? de(ano - 1) : de(ano));
   const nome = { primeiro: 1, "1": 1, segundo: 2, "2": 2, terceiro: 3, "3": 3, quarto: 4, "4": 4 } as Record<string, number>;
   if ((x = /\b(primeiro|segundo|terceiro|quarto|[1-4])[oº]? trimestre\b/.exec(norm))) {
-    const t = nome[x[1]]; return meses(ano, t * 3 - 2, ano, t * 3, `${t}º trimestre de ${ano}`);
+    const t = nome[x[1]]; return semAno((a) => meses(a, t * 3 - 2, a, t * 3, `${t}º trimestre de ${a}`));
   }
   if ((x = /\b(primeiro|segundo|[12])[oº]? semestre\b/.exec(norm))) {
-    const t = nome[x[1]]; return meses(ano, t * 6 - 5, ano, t * 6, `${t}º semestre de ${ano}`);
+    const t = nome[x[1]]; return semAno((a) => meses(a, t * 6 - 5, a, t * 6, `${t}º semestre de ${a}`));
   }
   if (/\btrimestre\b/.test(norm)) {
     const atual = Math.ceil(mh / 3), passado = /trimestre (?:passado|anterior)|ultimo trimestre/.test(norm);
