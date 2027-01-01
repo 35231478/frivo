@@ -79,13 +79,16 @@ export const nomeDoBanco = async (id: string, ctx: ContextoIA) =>
 const entradaDespesa = z.object({
   fornecedor: textoCurto(120).optional(),
   descricao: textoCurto(200).optional(),
-  valor: valorZ,
+  valor: valorZ.optional(),
   vencimento: dia.optional(),
   paga: z.boolean().optional(),
   dataPagamento: dia.optional(),
   forma: z.enum(FORMAS).optional(),
   conta: textoCurto(120).optional(),
   categoria: textoCurto(120).optional(),
+  centroCusto: textoCurto(120).optional(),
+  /** A data, ou só o mês (AAAA-MM), que vale pelo dia 1 */
+  competencia: z.string().transform((v) => (/^\d{4}-\d{2}$/.test(v) ? `${v}-01` : v)).pipe(dia).optional(),
   parcelas: z.number().int().min(1).max(MAX_PARCELAS).optional(),
   valorDaParcela: z.boolean().optional(),
   repetirVezes: z.number().int().min(1).max(120).optional(),
@@ -125,10 +128,22 @@ export async function acharCategoria(dita: string | undefined, fornecedor: { id:
   return usada ? { categoria: usada, origem: "a da última despesa do fornecedor" } : { categoria: null };
 }
 
+/** O centro de custo dito; sem dizer, o padrão do fornecedor */
+async function acharCentro(dito: string | undefined, padrao: { id: string; nome: string; codigo: string | null; ativo: boolean } | null | undefined, ctx: ContextoIA):
+  Promise<{ centro: { id: string; nome: string; codigo: string | null } | null; origem?: string } | Pendencia> {
+  if (!dito) return padrao?.ativo ? { centro: padrao, origem: "o padrão do fornecedor" } : { centro: null };
+  const todos = await prisma.centroCusto.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, codigo: true } });
+  const achados = citados(dito, todos, (c) => [c.nome, c.codigo ?? ""].filter(Boolean));
+  if (achados.length === 1) return { centro: achados[0] };
+  if (achados.length > 1) return { escolher: "centro de custo", opcoes: achados.slice(0, 6).map(rotuloDoCentro) };
+  return { erro: `Nenhum centro de custo com "${t(dito, 60)}". Cadastrados: ${todos.slice(0, 6).map(rotuloDoCentro).join(", ") || "nenhum"}.` };
+}
+
 const UNIDADE = { SEMANA: "semana", MES: "mês", ANO: "ano" } as const;
 
 async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoIA): Promise<ResultadoAcao> {
-  const hoje = hojeDe(ctx);
+  if (!i.valor) return { faltando: "o valor da despesa" };
+  const { valor } = i, hoje = hojeDe(ctx);
   const parcelas = (i.parcelas ?? 1) > 1 ? i.parcelas! : 0;
   const vezes = (i.repetirVezes ?? 1) > 1 ? i.repetirVezes! : 0;
   if (parcelas && vezes) return { erro: "Parcelar e repetir não se combinam: vale um dos dois." };
@@ -136,7 +151,7 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
   const pagaEm = i.paga ? i.dataPagamento ?? hoje : null;
   if (pagaEm && baixaFutura(pagaEm, hoje)) return { erro: "A data do pagamento ainda não chegou: lance a despesa em aberto, com o vencimento." };
   const vencimento = i.vencimento ?? pagaEm;
-  if (!vencimento) return { faltando: `o vencimento${parcelas ? " da primeira parcela" : vezes ? " da primeira conta" : ""}` };
+  if (!vencimento) return { faltando: `o vencimento${parcelas ? " da primeira parcela" : vezes ? " da primeira conta" : i.paga === undefined ? " ou se já foi paga" : ""}` };
 
   let fornecedor: Awaited<ReturnType<typeof acharFornecedor>>[number] | null = null;
   const avisos: string[] = [];
@@ -155,7 +170,10 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
   descricao ||= fornecedor?.nome ?? i.fornecedor!;
   const cat = await acharCategoria(i.categoria, fornecedor, ctx);
   if (!("categoria" in cat)) return cat;
-  const centro = fornecedor?.centroCustoPadrao?.ativo ? fornecedor.centroCustoPadrao : null;
+  const cc = await acharCentro(i.centroCusto, fornecedor?.centroCustoPadrao, ctx);
+  if (!("centro" in cc)) return cc;
+  const { centro } = cc;
+  const competencia = i.competencia ?? pagaEm ?? (vezes ? vencimento : hoje);
   let banco: { id: string; nome: string } | null = null;
   if (i.conta) {
     const b = await acharBanco(i.conta, ctx);
@@ -167,7 +185,7 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
   }
   if (pagaEm && !banco) return faltaBanco("pagar", ctx);
 
-  const total = parcelas && i.valorDaParcela ? cent(i.valor) * parcelas / 100 : i.valor;
+  const total = parcelas && i.valorDaParcela ? cent(valor) * parcelas / 100 : valor;
   const plano = parcelas ? dividirEmParcelas(total, parcelas, vencimento) : null;
   const motivoPlano = plano && motivoNaoParcelarDespesa(total, plano);
   if (motivoPlano) return { erro: motivoPlano };
@@ -188,24 +206,26 @@ async function prepararDespesa(i: z.infer<typeof entradaDespesa>, ctx: ContextoI
   if (!pagaEm && vencimento < hoje) avisos.push("O vencimento já passou: a conta entra vencida.");
 
   const corpo = {
-    ...(fornecedor && { fornecedorId: fornecedor.id }), descricao, valorTotal: total, dataVencimento: vencimento, dataCompetencia: pagaEm ?? (vezes ? vencimento : hoje),
+    ...(fornecedor && { fornecedorId: fornecedor.id }), descricao, valorTotal: total, dataVencimento: vencimento, dataCompetencia: competencia,
     ...(cat.categoria && { categoriaId: cat.categoria.id }), ...(centro && { centroCustoId: centro.id }), ...(banco && { contaBancariaId: banco.id }), ...(i.forma && { formaPagamento: i.forma }),
     ...(plano && { parcelas: plano }), ...(repeticao && { repeticao }),
   };
   const ultima = regra ? ocorrenciasDaRegra(regra).at(-1)?.vencimento : null;
   return selar(ctx, "criar_despesa", { conta: corpo, ...(pagaEm && { pagamento: { valor: total, dataPagamento: pagaEm, contaBancariaId: banco!.id, ...(i.forma && { formaPagamento: i.forma }) } }) },
     pagaEm ? "Nova despesa, já paga" : "Nova despesa", [
+      // A ordem dos campos é a da tela Nova despesa
       `Fornecedor: ${fornecedor?.nome ?? "não informado"}`,
+      `Competência: ${diaBR(competencia)}${vezes ? " na primeira conta" : ""}`,
       `Descrição: ${t(descricao, 160)}`,
       `Valor: ${formatarMoeda(total)}${vezes ? " em cada conta" : ""}`,
+      `Categoria: ${cat.categoria ? `${cat.categoria.nome}${cat.origem ? ` (${cat.origem})` : ""}` : "não informada"}`,
+      ...(centro ? [`Centro de custo: ${rotuloDoCentro(centro)}${cc.origem ? ` (${cc.origem})` : ""}`] : []),
       ...(plano ? [`Parcelas: ${plano.length}, ${plano.length <= 4 ? plano.map((p) => `${formatarMoeda(p.valor)} em ${diaBR(p.vencimento)}`).join("; ") : `de ${formatarMoeda(plano.at(-1)!.valor)}, de ${diaBR(plano[0].vencimento)} a ${diaBR(plano.at(-1)!.vencimento)}`}`] : []),
       ...(repeticao ? [`Repete: ${vezes} vezes, uma por ${UNIDADE[repeticao.unidade]}, de ${diaBR(vencimento)}${ultima ? ` a ${diaBR(ultima)}` : ""}`] : []),
       ...(!plano && !repeticao && !pagaEm ? [`Vencimento: ${diaBR(vencimento)}`] : []),
       ...(pagaEm ? [`Pagamento: ${diaBR(pagaEm)}`] : []),
-      `Categoria: ${cat.categoria ? `${cat.categoria.nome}${cat.origem ? ` (${cat.origem})` : ""}` : "não informada"}`,
-      ...(centro ? [`Centro de custo: ${rotuloDoCentro(centro)} (o padrão do fornecedor)`] : []),
-      `Conta de pagamento: ${banco?.nome ?? "não informada"}`,
       `Forma: ${i.forma ? ROTULO_FORMA[i.forma] : "a definir"}`,
+      `Conta de pagamento: ${banco?.nome ?? "não informada"}`,
     ], avisos);
 }
 
@@ -415,11 +435,13 @@ export const FERRAMENTAS_CONTAS: Ferramenta[] = [
       forma: { type: "string", enum: [...FORMAS] },
       conta: { type: "string", description: "Conta bancária de onde sai, só se a pessoa disse" },
       categoria: { type: "string", description: "Categoria, só se a pessoa disse" },
+      centroCusto: { type: "string", description: "Centro de custo, só se a pessoa disse" },
+      competencia: DATA("Competência, só se a pessoa disse; se for o mês, AAAA-MM"),
       parcelas: { type: "integer", description: "Em quantas vezes" },
       valorDaParcela: { type: "boolean", description: "true quando o valor dito é o de cada parcela (\"10x de 150\")" },
       repetirVezes: { type: "integer", description: "Quantas contas, quando se repete (\"por 12 meses\" = 12)" },
       repetirCada: { type: "string", enum: ["SEMANA", "MES", "ANO"], description: "Padrão MES" },
-    }, ["valor"]),
+    }, []),
     exige: [PERMISSAO.pagar],
     mostraValores: true,
     executar: async (i, ctx) => (await nivelBloqueia(ctx, "criar_despesa")) ?? prepararDespesa(i, ctx),

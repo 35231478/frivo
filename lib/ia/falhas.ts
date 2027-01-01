@@ -13,9 +13,11 @@
  * As outras proteções já existiam e continuam: ferramentas só de leitura, filtradas pela permissão do perfil e pela
  * empresa da sessão (a entrada recusa campo extra como empresaId), e o selo da proposta, que o modelo nunca vê.
  */
+import { falaDespesa } from "@/lib/ia/pedido-despesa";
 import { normalizarFala } from "@/lib/ia/contar";
 import { semEntrada } from "@/lib/ia/entrada-da-fala";
 import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
+import { valoresFalados } from "@/lib/ia/valor-falado";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { PEDE_CADASTRO } from "@/lib/ia/pedido-cadastro";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
@@ -121,7 +123,7 @@ const PEDIDO: Record<string, Pick<RegExp, "test">> = {
   preparar_cobranca: /\b(cobr|lanc|fatur|receber de|conta a receber|boleto para|boleto pro)\w*/,
   // Contas a pagar e a receber. Com os erros de digitação comuns ("pagei", "lansa", "desfas a baxa"). O infinitivo solto
   // não basta: "quais contas a pagar vencem?" é pergunta
-  preparar_despesa: /\b(pagu?ei|pagou|pagamos|gastei|gastou|gastamos|comprei|comprou|compramos|lan[cs]\w*|despe[sz]a\w*|registr\w*|cri[ae]r?|anot\w*|cadastr\w*|poe|coloc\w*|bot[ae]r?|repet\w*)\b/,
+  preparar_despesa: { test: falaDespesa },
   preparar_baixa: /\b(pagu?ei|pagou|pagamos|pagaram|pag[ao]s?|recebi|recebeu|recebemos|receberam|recebid[ao]s?|bai?xa\w*|quit\w*|liquid\w*|caiu|cairam|entrou|entraram|deposit\w*)\b/,
   preparar_estorno: /\b(desfa[zsc]\w*|desfez|estorn\w*|revert\w*|volt[ae]r?|anul\w*|can[cs]el\w*|tir[ae]r?|errad[ao]|engano)\b/,
   preparar_vencimento: /\b(jog[aeu]\w*|empurr\w*|adi[ae]r?|prorrog\w*|mud[ae]r?|troc[ae]r?|troqu\w*|alter[ae]r?|pass?[ae]r?|posterg\w*|antecip\w*|remarc\w*|bot[ae]r?|poe|coloc\w*|deix[ae]r?|transfer\w*)\b/,
@@ -171,7 +173,7 @@ export function valoresDoTexto(texto: string): Set<number> {
   const comMil = texto.replace(/(\d+(?:[.,]\d+)?)\s*mil\b/gi, (_, n: string) => String(Math.round(Number(n.replace(",", ".")) * 1000)));
   // Os centavos de "300,05" ficam: normalizar tira o zero da frente ("sala 03") e leria 300,50
   const t = normalizarFala(comMil.replace(/(\d,)(0\d)(?!\d)/g, "$1_$2")).replace(/,_/g, ",").replace(/r\$\s*/g, "");
-  const out = new Set<number>();
+  const out = new Set<number>(valoresFalados(texto));
   for (const m of t.matchAll(/(?<![\d,])(\d+)(?:[,.](\d{1,2}))?(?![\d])(\s*mil\b)?/g)) {
     const inteiro = Number(m[1]);
     const cent = m[2] ? Number(m[2].padEnd(2, "0")) : 0;
@@ -252,7 +254,8 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
     const dito = typeof valor === "number" && ditos.has(Math.round(valor * 100));
     if (ferramenta === "preparar_cobranca" && !dito) return "O valor da cobrança tem de ser o que a pessoa digitou. Pergunte o valor.";
     if (ferramenta === "preparar_transferencia" && !dito) return "O valor da transferência tem de ser o que a pessoa digitou. Pergunte o valor.";
-    if ((ferramenta === "preparar_despesa" || ferramenta === "preparar_despesa_os") && !dito) return "O valor da despesa tem de ser o que a pessoa digitou. Pergunte o valor.";
+    // Sem valor nenhum, a própria ferramenta pergunta
+    if (((ferramenta === "preparar_despesa" && valor != null) || ferramenta === "preparar_despesa_os") && !dito) return "O valor da despesa tem de ser o que a pessoa digitou. Pergunte o valor.";
     // Conta que já existe: o valor é o gravado nela; só vai junto quando a pessoa disse um
     if (valor != null && !dito) return "A pessoa não digitou este valor. Prepare sem o valor: vale o que está gravado na conta.";
   }
