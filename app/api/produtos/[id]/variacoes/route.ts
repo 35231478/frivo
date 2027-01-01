@@ -5,6 +5,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { variacoesSchema } from "@/lib/produtos/variacao";
 import { ErroVariacao, salvarVariacoes, variacoesDoProduto } from "@/lib/produtos/variacao-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 
 /**
  * Frente F (item 6): as VARIAÇÕES do produto, na empresa da sessão.
@@ -17,6 +18,9 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(_req: NextRequest, { params }: Ctx) {
   const { erro, resposta, session } = await exigirAlgumaPermissao(PERMISSOES_VER_PRODUTOS);
   if (erro) return resposta;
+  // Preço de venda: fica no escritório (decisão da coordenação, 01/01/2027)
+  const doApp = bloqueioPainelTecnico(session);
+  if (doApp) return doApp;
   const { id } = await params;
   try {
     return NextResponse.json(await variacoesDoProduto(session.user.empresaId, id), { headers: { "Cache-Control": "private, no-store" } });
