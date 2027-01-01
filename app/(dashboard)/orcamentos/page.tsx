@@ -254,10 +254,11 @@ export default async function OrcamentosPage({
             <li key={o.id} data-cartao={o.id} className="flex items-start gap-3 px-4 py-3">
               {massa && <span className="pt-0.5"><CheckboxLinha id={o.id} rotulo={o.codigo} /></span>}
               <Link prefetch={false} href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
-                {/* O número e o cliente em cima, como em Contratos: a data e a validade cabem inteiras embaixo */}
+                {/* O número e o cliente em cima, como em Contratos: a data e a validade cabem inteiras embaixo. Na lista de
+                    orçamentos, só a venda diz o que é */}
                 <p className="text-sm truncate" title={nomeExibido(o.cliente)}><span className="font-mono font-semibold text-primary-600">{o.codigo}</span> <span className="text-ink font-medium" data-cliente-orcamento>{nomeExibido(o.cliente)}</span></p>
                 <p className="text-sm text-ink truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
-                <p className="text-xs text-ink-muted truncate">{o.dataVenda ? "Venda" : "Orçamento"} · {formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
+                <p className="text-xs text-ink-muted truncate">{o.dataVenda && "Venda · "}{formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {situacaoDaLinha(o, false)}
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
