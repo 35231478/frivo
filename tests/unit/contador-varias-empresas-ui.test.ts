@@ -54,6 +54,9 @@ describe("Fechamento do mês com a tela aberta", () => {
   });
   afterEach(() => { act(() => root.unmount()); caixa.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+  it("a DRE abre no mês do fechamento, não no mês de hoje", () => {
+    expect($("[data-ver-dre]")?.getAttribute("href")).toBe("/financeiro/relatorios/dre?mes=2026-11");
+  });
   it("abre sem consultar de novo o que já veio do servidor", () => { expect([estado(), pedidos]).toEqual(["fechado", []]); });
   it("voltar para a aba relê a situação", async () => {
     situacao = REABERTO;
