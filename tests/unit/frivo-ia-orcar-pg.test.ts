@@ -92,7 +92,8 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     expect([o.status, o.enviadoEm, Number(o.totalGeral), o.clienteId, o.unidadeId, o.prazoExecucao, o.garantiaServico, o.descricao]).toEqual(["RASCUNHO", null, edicao.total, "cj", "unj", "5 dias úteis", "90 dias", "Três consultórios"]);
     const s = o.servicos[0];
     expect([s.descricao, Number(s.quantidade), Number(s.valorTotal), Number(s.metrosLinha), s.materiais.length]).toEqual(["Instalação de split hi-wall 12.000 BTU/h — Inclui vácuo e teste", 3, 2430, 5, 2]);
-    expect(Number(s.materiais.find((m: any) => m.produtoId === "ptubo").quantidade)).toBe(5);
+    // 3 splits com 5 m cada: 15 m de tubo (os materiais acompanham a quantidade do serviço, #2533)
+    expect(Number(s.materiais.find((m: any) => m.produtoId === "ptubo").quantidade)).toBe(15);
     expect(r.linhas).toEqual(expect.arrayContaining(["Cliente: Clínica do Dr. João", "Total: R$ 2.430,00", "Prazo de execução: 5 dias úteis"]));
     // O selo vale uma vez
     expect((await confirmar(p!.token, edicao)).status).not.toBe(200);
@@ -143,6 +144,17 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     expect(p!.avisos[0]).toBe("Instalação de split hi-wall 18.000 BTU/h: metro a mais sem preço no cadastro. Confira o valor para 7 m.");
     expect((await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!)).status).toBe(200);
     expect((await novo()).servicos[0].observacao).toBe("Linha de 7 m por unidade.");
+  });
+
+  // Soma do Pacote BK. À mão: 3 x 650,00 = 1.950,00; tubo 3 x 5 m x 45,00 = 675,00; suporte 3 x 60,00 = 180,00
+  it("material cobrado à parte acompanha a quantidade: o total do cartão é o que se grava", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", orcamentoCobrancaMateriais: "A_PARTE" }, update: { orcamentoCobrancaMateriais: "A_PARTE" } });
+    const { p } = await frase();
+    expect(limpa(p!.linhas.at(-1)!)).toBe("Total: R$ 2.805,00");
+    const r = await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!);
+    expect(r.status, r.texto).toBe(200);
+    const o = await novo();
+    expect([Number(o.totalGeral), o.produtos.map((x: any) => [Number(x.quantidade), Number(x.valorTotal)])]).toEqual([2805, [[15, 675], [3, 180]]]);
   });
 
   it("o cadastro que mudou depois do cartão: nada é gravado", async () => {

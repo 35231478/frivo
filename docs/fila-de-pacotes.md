@@ -398,6 +398,7 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - #2543 com os testes do Fechar a OS do BJ.
 - **Consertado no pacote:**
   - a tabela de telas sem dado ganhou a memória, os modelos de relatório e a publicação do plano;
+  - o orçamento pela conversa (#2544) com material cobrado à parte e mais de uma unidade (#2533): o total do cartão não batia com o do servidor, e o Confirmar recusava. Agora os dois contam igual;
   - o erro da lista de colaboradores (#2564) passou a dizer o que fazer;
   - três testes do BJ acharam o Mandar antes como proposta no lugar novo (#2552).
 - **Cruzamentos com teste:**
