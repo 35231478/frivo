@@ -414,7 +414,7 @@ function Entrada({ venda: v, total, erro, erroData }: { venda: VendaNaTela; tota
       <FormField label="Data da entrada" required name="dataEntrada" valor={e.vencimento} error={erroData ?? undefined} dica="Se passar antes da aprovação, a entrada vence no dia da aprovação.">
         <InputData value={e.vencimento} onChange={(d) => v.mudarEntrada({ vencimento: d })} aria-label="Data da entrada" />
       </FormField>
-      <Button type="button" variant="ghost" size="sm" onClick={v.tirarEntrada} className="self-end justify-self-start" data-tirar-entrada><X className="h-3.5 w-3.5" aria-hidden /> Remover entrada</Button>
+      <Button type="button" variant="ghost" size="sm" onClick={v.tirarEntrada} className="justify-self-start sm:mt-7" data-tirar-entrada><X className="h-3.5 w-3.5" aria-hidden /> Remover entrada</Button>
     </div>
   );
 }
