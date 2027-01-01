@@ -1,7 +1,7 @@
 /** Frivo IA, "Orçamento pela conversa": a fala, a escolha no cadastro e a conta do cartão. Puro, sem banco. */
 import { describe, expect, it } from "vitest";
 import { acaoSemPedido } from "@/lib/ia/falhas";
-import { comOpcao, faltasDoCartao, montarEdicaoOrcar, orcarValido, textoDaOrigem, totaisDoCartao, valoresDoItem, type FormularioOrcar, type ItemOrcar } from "@/lib/ia/orcar";
+import { comDescricao, comOpcao, faltasDoCartao, montarEdicaoOrcar, orcarValido, textoDaOrigem, totaisDoCartao, valoresDoItem, type FormularioOrcar, type ItemOrcar } from "@/lib/ia/orcar";
 import { comoNoCadastro, semCapacidade } from "@/lib/ia/orcar-fala";
 import { acharItens } from "@/lib/ia/orcar-server";
 import { propostaValida, semSelo } from "@/lib/ia/proposta";
@@ -13,10 +13,10 @@ const CADASTRO = [
   s("d12", "Desinstalação de split hi-wall 12.000 BTU/h"), s("h", "Higienização de split hi-wall"), s("k36", "Instalação de cassete 36.000 BTU/h"),
   s("p12", "Split hi-wall 12.000 BTU/h", "PRODUTO"), s("p18", "Split hi-wall 18.000 BTU/h", "PRODUTO"),
 ];
-const item = (x: Partial<ItemOrcar> = {}): ItemOrcar => ({ chave: "i1", dito: "Instalação de split 12.000", tipo: "SERVICO", catalogoId: "i12", nome: "Instalação de split hi-wall 12.000 BTU/h", quantidade: 3, preco: 650, origem: "CADASTRO", tabela: null, metros: null, materiais: [], opcoes: [], nota: "", ...x });
+const item = (x: Partial<ItemOrcar> = {}): ItemOrcar => ({ chave: "i1", dito: "Instalação de split 12.000", tipo: "SERVICO", catalogoId: "i12", nome: "Instalação de split hi-wall 12.000 BTU/h", quantidade: 3, preco: 650, origem: "CADASTRO", tabela: null, base: null, cadastro: 650, metros: null, materiais: [], opcoes: [], nota: "", ...x });
 const cartao = (itens: ItemOrcar[], x: Partial<FormularioOrcar> = {}): FormularioOrcar => ({
   cliente: { id: "c1", nome: "Clínica Vida" }, escolha: "c1", unidadeId: "", locais: [{ id: "l1", nome: "Matriz", iss: 5 }], iss: 0, regra: "INCLUSO", podeAlterarTabela: false, motivoTabela: "", itens,
-  prazo: "", garantiaServico: "90 dias", garantiaPecas: "", validade: "2027-01-15", descricao: "", ...x,
+  prazo: "", garantiaServico: "90 dias", garantiaPecas: "", validade: "2027-01-15", descricao: "", descricaoDigitada: true, condicoes: null, ...x,
 });
 
 describe("a fala", () => {
@@ -81,8 +81,13 @@ describe("a conta do cartão", () => {
     expect(faltasDoCartao(cartao(alterado))?.motivo).toBe("Informe o motivo da alteração do preço de tabela.");
     expect(montarEdicaoOrcar(cartao(alterado, { motivoTabela: "Negociado com a direção" }))?.motivoTabela).toBe("Negociado com a direção");
   });
+  it("a descrição acompanha os itens e o local até a pessoa escrever outra", () => {
+    const f = cartao([item({ metros: { linha: 5, padrao: 3, valor: 80 } }), item({ chave: "i2", nome: "Carga de fluido refrigerante", quantidade: 1 })], { unidadeId: "l1", descricaoDigitada: false });
+    expect(comDescricao(f).descricao).toBe("3 x Instalação de split hi-wall 12.000 BTU/h, 5 m de linha por unidade; Carga de fluido refrigerante. Local: Matriz.");
+    expect(comDescricao({ ...f, descricao: "Outra", descricaoDigitada: true }).descricao).toBe("Outra");
+  });
   it("trocar o item leva o preço do cadastro; o preço dito fica, menos quando a tabela trava", () => {
-    const o = { id: "i18", tipo: "SERVICO" as const, nome: "Instalação 18.000", preco: 800, origem: "CADASTRO" as const, tabela: null };
+    const o = { id: "i18", tipo: "SERVICO" as const, nome: "Instalação 18.000", preco: 800, origem: "CADASTRO" as const, tabela: null, base: null, cadastro: 800 };
     expect(comOpcao(item(), o, false)).toMatchObject({ catalogoId: "i18", preco: 800, origem: "CADASTRO" });
     expect(comOpcao(item({ origem: "DITO", preco: 700 }), o, false)).toMatchObject({ preco: 700, origem: "DITO" });
     expect(comOpcao(item({ origem: "DITO", preco: 700 }), { ...o, preco: 750, origem: "TABELA", tabela: 750 }, false)).toMatchObject({ preco: 750, origem: "TABELA" });
@@ -90,6 +95,9 @@ describe("a conta do cartão", () => {
   });
   it("cada preço diz de onde veio", () => {
     expect(textoDaOrigem(item())).toBe("Preço do cadastro");
+    const base = { id: "o1", codigo: "ORC-12", data: "2026-11-10", cliente: "", preco: 620 };
+    expect(textoDaOrigem(item({ origem: "ORCAMENTO", base })).replace(/\u00a0/g, " ")).toBe("Preço do orçamento ORC-12, 10/11/2026, mesmo cliente. No cadastro: R$ 650,00");
+    expect(textoDaOrigem(item({ origem: "ORCAMENTO", base: { ...base, cliente: "Escola Horizonte", preco: 650 } }))).toBe("Preço do orçamento ORC-12, 10/11/2026, Escola Horizonte");
     expect(textoDaOrigem(item({ origem: "SEM" }))).toBe("Sem preço no cadastro. Informe o preço.");
     expect(textoDaOrigem(item({ origem: "SEM", catalogoId: null }))).toBe("Item fora do cadastro. Informe o preço.");
   });
