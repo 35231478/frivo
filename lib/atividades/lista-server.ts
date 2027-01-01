@@ -10,6 +10,7 @@ import { donosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 import { ehPendenciaAtividade } from "@/lib/atividades/pendencias";
 import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { whereImpedimentoAberto, whereNaoConcluida } from "@/lib/pausas/servidor";
+import { whereVisitaDaEquipeInativa } from "@/lib/equipes/visitas-da-equipe-inativa";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -35,7 +36,8 @@ async function whereDaLista(empresaId: string, sp: ParamsUrl, agora: Date, quem:
   const where = await ignorarAcento("AtividadeOs", empresaId, whereAtividades(empresaId, sp, agora, filtroOrdens(quem), await donosDoTelefone(empresaId, um(sp.busca))));
   const p = Array.isArray(sp.pendencia) ? sp.pendencia[0] : sp.pendencia;
   if (!ehPendenciaAtividade(p)) return where;
-  const daPendencia = p === "esquecidas" ? await whereAtividadesEsquecidas(empresaId, agora) : p === "impedimento" ? whereImpedimentoAberto(empresaId) : whereNaoConcluida(empresaId);
+  const daPendencia = p === "esquecidas" ? await whereAtividadesEsquecidas(empresaId, agora) : p === "impedimento" ? whereImpedimentoAberto(empresaId)
+    : p === "equipe_inativa" ? whereVisitaDaEquipeInativa(empresaId, agora) : whereNaoConcluida(empresaId);
   return { AND: [where, daPendencia] };
 }
 

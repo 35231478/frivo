@@ -41,7 +41,9 @@ export const moverContratosSchema = z.object({
   /** O id da equipe, "t:<id>" de um colaborador, ou null para deixar sem equipe */
   para: z.string().min(1).nullable(),
   levarFuturas: z.boolean().optional(),
-  /** Só conta as OS futuras: nada é gravado */
+  /** Ao inativar quem atende: com as futuras, vão também as visitas atrasadas não iniciadas */
+  levarAtrasadas: z.boolean().optional(),
+  /** Só conta as OS futuras (com `levarAtrasadas`, as visitas atrasadas e as futuras): nada é gravado */
   simular: z.boolean().optional(),
 }).strict().refine((d) => d.simular || d.contratoIds.length <= LOTE_CONTRATOS, { message: `Envie até ${LOTE_CONTRATOS} contratos por vez.`, path: ["contratoIds"] });
 
@@ -50,15 +52,24 @@ export const ocupacaoSchema = z.object({
   contratoIds: z.array(z.string().min(1)).min(1).max(5000), de: z.string().min(1).nullable(), para: z.string().min(1).nullable(),
 }).strict();
 
-export interface ResultadoMover { contratos: number; os: number; ficaram: { numero: string; motivo: string }[] }
+/** As visitas não iniciadas de quem está saindo */
+export interface VisitasDeQuemSai { atrasadas: number; futuras: number }
+/** `visitas`: só ao inativar quem atendia */
+export interface ResultadoMover { contratos: number; os: number; visitas?: VisitasDeQuemSai; ficaram: { numero: string; motivo: string }[] }
 
 export const textoLevarFuturas = (n: number) => (n === 1 ? "Levar também a 1 OS futura" : `Levar também as ${n} OS futuras`);
+/** "2 visitas atrasadas e 5 futuras" */
+export const textoVisitasDeQuemSai = ({ atrasadas, futuras }: VisitasDeQuemSai): string =>
+  [atrasadas ? plural(atrasadas, "visita atrasada", "visitas atrasadas") : "", futuras ? (atrasadas ? plural(futuras, "futura", "futuras") : plural(futuras, "visita futura", "visitas futuras")) : ""].filter(Boolean).join(" e ");
+export const textoLevarVisitas = (v: VisitasDeQuemSai) => `Levar também ${textoVisitasDeQuemSai(v)}`;
+export const DETALHE_VISITAS = "Só as não iniciadas. A equipe escolhida na OS fica.";
 export const DETALHE_FUTURAS = "Todas as visitas não iniciadas até o fim do contrato. A equipe escolhida na OS fica.";
 
 /** "3 contratos na Equipe Sul. 12 OS futuras com a nova equipe." */
 export function textoMovidos(r: ResultadoMover, destino: string | null): string {
   const base = r.contratos === 0 ? "Nenhum contrato mudou de equipe." : `${plural(r.contratos, "contrato", "contratos")} ${destino ? `${destino.startsWith("Equipe ") ? "na" : "com"} ${destino}` : "sem equipe"}.`;
-  const os = r.os ? ` ${plural(r.os, "OS futura", "OS futuras")} com a nova equipe.` : "";
+  const visitas = r.visitas ? textoVisitasDeQuemSai(r.visitas) : "";
+  const os = visitas ? ` ${visitas.charAt(0).toUpperCase()}${visitas.slice(1)} com quem assumiu.` : r.os ? ` ${plural(r.os, "OS futura", "OS futuras")} com a nova equipe.` : "";
   const ficaram = r.ficaram.length ? ` ${plural(r.ficaram.length, "OS ficou", "OS ficaram")} com a anterior: ${r.ficaram[0].motivo}.` : "";
   return base + os + ficaram;
 }

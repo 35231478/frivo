@@ -120,6 +120,8 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
   const erros: string[] = [];
 
   beforeAll(async () => {
+    // Os boletos vencem em 28/12/2026: emitir com vencimento muito antigo é recusado, então "hoje" fica parado antes disso
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-18T15:00:00Z") });
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=12`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
@@ -156,6 +158,7 @@ describe.skipIf(!URL_PG)("Itaú: adaptador, aviso de pagamento e gaveta (Postgre
   });
 
   afterAll(async () => {
+    vi.useRealTimers();
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma?.$disconnect();
   });

@@ -1,5 +1,6 @@
 /** Os locais do contrato que mudam no meio da vigência (regras puras: a rota e a aba dos planos usam as mesmas). */
 import { CONTRATO_ENCERRA_PMOC, CONTRATO_PAUSA_PMOC } from "@/lib/pmoc";
+import { somarDias } from "@/lib/pmoc-renovacao";
 
 const ate = (nomes: string[], n: number) => (nomes.length <= n ? nomes.join(", ") : `${nomes.slice(0, n).join(", ")} e mais ${nomes.length - n}`);
 
@@ -73,9 +74,12 @@ export function juntarLocaisFora(avisos: readonly ContratoComLocaisFora[]): Cont
 export const fraseLocaisFora = (n: number) => `${n === 1 ? "1 local" : `${n} locais`} com plano fora do contrato`;
 export const DICA_LOCAIS_FORA = "O plano está ativo, mas o contrato não cobre o local. Incluir coloca o local no contrato e registra no Histórico. O valor e as cobranças não mudam.";
 
+/** Quantos dias antes a ficha do contrato avisa que o plano termina primeiro: os mesmos 60 do aviso de renovação */
+export const DIAS_AVISO_PLANO = 60;
 /**
- * O contrato segue em vigor e a manutenção parou: os locais em que o último plano já venceu (o contrato renovado sem
- * renovar os planos). `desde` = o primeiro vencimento. null = nada parado. Datas "AAAA-MM-DD".
+ * O contrato segue em vigor e a manutenção parou, ou para nos próximos 60 dias: os locais em que o último plano venceu,
+ * ou vence antes do contrato (o contrato renovado sem renovar os planos). `desde` = o primeiro vencimento, passado ou
+ * futuro; o que já parou vem antes. null = nada a avisar. Datas "AAAA-MM-DD".
  */
 export function visitasParadas(
   planos: readonly { unidadeId: string | null; dataExpiracao: string }[], c: { status: string; dataFim: string | null; locais: readonly string[] }, hoje: string,
@@ -86,6 +90,8 @@ export function visitasParadas(
     if (!p.unidadeId || (c.locais.length && !c.locais.includes(p.unidadeId))) continue;
     if (p.dataExpiracao > (ultimo.get(p.unidadeId) ?? "")) ultimo.set(p.unidadeId, p.dataExpiracao);
   }
-  const vencidos = [...ultimo.values()].filter((d) => d < hoje).sort();
-  return vencidos.length ? { locais: vencidos.length, desde: vencidos[0] } : null;
+  const fins = [...ultimo.values()].sort(), limite = somarDias(hoje, DIAS_AVISO_PLANO);
+  const vencidos = fins.filter((d) => d < hoje);
+  const avisar = vencidos.length ? vencidos : fins.filter((d) => d <= limite && (!c.dataFim || d < c.dataFim));
+  return avisar.length ? { locais: avisar.length, desde: avisar[0] } : null;
 }

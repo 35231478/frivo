@@ -150,28 +150,31 @@ export default async function PortalFinanceiro() {
                 const semJuros = noPrazo(b);
                 const vencido = diaCivilPassou(b.dataVencimento) && !semJuros; // vencido só depois do dia (Brasília)
                 return (
-                  <div key={b.id} className="px-5 py-3.5 flex items-start justify-between gap-3" data-boleto-portal={b.id}>
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-medium text-ink break-words sm:truncate" data-resumo-boleto-portal>{resumo(b)}</p>
-                      <p className="text-xs text-ink-muted flex items-center gap-2 flex-wrap">
-                        <span>Vencimento <span className="tabular-nums">{formatarData(b.dataVencimento)}</span></span>
-                        {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
-                        {semJuros && <span data-sem-juros>{semJuros}</span>}
-                      </p>
-                      {b.pago && (
-                        <p className="text-xs text-ink-muted" data-pago-em-parte>
-                          {verValores ? <>Pago <span className="tabular-nums text-ink">{formatarMoeda(b.pago.ja)}</span> de <span className="tabular-nums">{formatarMoeda(b.pago.total)}</span></> : "Pago em parte"}
+                  <div key={b.id} className="px-5 py-3.5 space-y-1" data-boleto-portal={b.id}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-medium text-ink break-words sm:truncate" data-resumo-boleto-portal>{resumo(b)}</p>
+                        <p className="text-xs text-ink-muted flex items-center gap-2 flex-wrap">
+                          <span>Vencimento <span className="tabular-nums">{formatarData(b.dataVencimento)}</span></span>
+                          {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
+                          {semJuros && <span data-sem-juros>{semJuros}</span>}
                         </p>
-                      )}
-                      {b.origens.length > 0 && <p className="text-xs text-ink-muted" data-faturas-reunidas>{b.origens.length === 1 ? "Fatura de origem" : "Faturas de origem"}: {faturasReunidas(b.origens)}</p>}
-                      {b.boletoStatus === "EMITIDO" && emAtraso(b.boletoVencimento ?? b.dataVencimento) && <p className="text-xs text-ink-muted" data-boleto-vencido>{MSG_BOLETO_VENCIDO}</p>}
-                      {/* O boleto da própria conta (o mesmo do e-mail "Boleto emitido"); o da medição só quando faltar */}
-                      <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo} pix={b.boleto.pix} pagarUrl={b.boletoStatus === "EMITIDO" ? paginaDoBoleto(b) : null}
-                        boletoVencido={b.boletoStatus === "VENCIDO"}
-                        semBoleto={{ pix: empresa?.pixChave ?? null, telefone: empresa?.telefone ?? null, email: empresa?.email ?? null }} />
+                        {b.pago && (
+                          <p className="text-xs text-ink-muted" data-pago-em-parte>
+                            {verValores ? <>Pago <span className="tabular-nums text-ink">{formatarMoeda(b.pago.ja)}</span> de <span className="tabular-nums">{formatarMoeda(b.pago.total)}</span></> : "Pago em parte"}
+                          </p>
+                        )}
+                        {b.origens.length > 0 && <p className="text-xs text-ink-muted" data-faturas-reunidas>{b.origens.length === 1 ? "Fatura de origem" : "Faturas de origem"}: {faturasReunidas(b.origens)}</p>}
+                        {b.boletoStatus === "EMITIDO" && emAtraso(b.boletoVencimento ?? b.dataVencimento) && <p className="text-xs text-ink-muted" data-boleto-vencido>{MSG_BOLETO_VENCIDO}</p>}
+                      </div>
+                      {verValores && b.pagar && <div className="shrink-0"><ValoresDaFatura pagar={b.pagar} /></div>}
+                      {verValores && !b.pagar && <p className={cn("text-sm font-semibold tabular-nums shrink-0", vencido ? "text-atrasado-texto" : "text-ink")}>{formatarMoeda(Number(b.valor))}</p>}
                     </div>
-                    {verValores && b.pagar && <div className="shrink-0"><ValoresDaFatura pagar={b.pagar} /></div>}
-                    {verValores && !b.pagar && <p className={cn("text-sm font-semibold tabular-nums shrink-0", vencido ? "text-atrasado-texto" : "text-ink")}>{formatarMoeda(Number(b.valor))}</p>}
+                    {/* As ações embaixo, na largura toda: ao lado do valor, no celular os botões quebravam em duas linhas */}
+                    {/* O boleto da própria conta (o mesmo do e-mail "Boleto emitido"); o da medição só quando faltar */}
+                    <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo} pix={b.boleto.pix} pagarUrl={b.boletoStatus === "EMITIDO" ? paginaDoBoleto(b) : null}
+                      boletoVencido={b.boletoStatus === "VENCIDO"}
+                      semBoleto={{ pix: empresa?.pixChave ?? null, telefone: empresa?.telefone ?? null, email: empresa?.email ?? null }} />
                   </div>
                 );
               })}

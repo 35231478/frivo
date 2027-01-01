@@ -193,9 +193,11 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
     throw new NaoSaiu(`${gravou ? "A visita foi concluída, e a OS segue aberta. " : ""}${v.mensagem ?? "Confira a situação na tela da OS."}`, gravou);
   };
 
+  /** O valor da fatura com as quantidades que a pessoa confirmou */
+  const valorNoCartao = () => round2(d.valorBase + (e.passos.includes("materiais") ? d.materiais.filter((m) => !m.osMaterialId) : []).reduce((s, m) => s + valorNaOs(quantidadeDe.get(m.chave)!, m.preco), 0));
+
   const faturar = async (): Promise<{ texto: string; href: string }> => {
-    const novos = e.passos.includes("materiais") ? d.materiais.filter((m) => !m.osMaterialId) : [];
-    const esperado = round2(d.valorBase + novos.reduce((s, m) => s + valorNaOs(quantidadeDe.get(m.chave)!, m.preco), 0));
+    const esperado = valorNoCartao();
     const { saldo } = await faturamentoDaOs(osId);
     if (cent(saldo) !== cent(esperado)) throw new NaoSaiu(`A OS vale ${formatarMoeda(saldo)} e o cartão mostrava ${formatarMoeda(esperado)}. Fature pela tela da OS.`);
     if (d.aprovaConferencia && await respostaPortaoConferencia(empresaId, quemVe(ctx), osId)) {
@@ -225,8 +227,12 @@ export async function executarFecharOs(dados: Record<string, unknown>, e: Edicao
 
   const boleto = async () => {
     // As contas e os valores que o cartão mostrou
-    const alvos = (await contasDaFatura()).filter((c) => !c.boletoId && d.contas.some((x) => x.numero === c.numero && cent(x.saldo) === cent(saldoDaConta(c))));
-    if (!alvos.length || alvos.length !== d.contas.length) throw new NaoSaiu("A conta da fatura mudou depois do cartão. Confira na tela.");
+    const contas = await contasDaFatura();
+    const alvos = d.medicaoId ? contas.filter((c) => !c.boletoId && d.contas.some((x) => x.numero === c.numero && cent(x.saldo) === cent(saldoDaConta(c)))) : contas.filter((c) => !c.boletoId);
+    if (!alvos.length || (d.medicaoId && alvos.length !== d.contas.length)) throw new NaoSaiu("A conta da fatura mudou depois do cartão. Confira na tela.");
+    // A fatura saiu agora, neste cartão: os boletos somam o valor dela sem o imposto retido, como o aviso mostrou
+    const soma = round2(alvos.reduce((s, c) => s + saldoDaConta(c), 0)), mostrado = round2(valorNoCartao() - d.retido);
+    if (!d.medicaoId && cent(soma) !== cent(mostrado)) throw new NaoSaiu(`O valor mudou: ${formatarMoeda(soma)}, e não ${formatarMoeda(mostrado)}. Emita pela fatura.`);
     const feitos: { texto: string; href?: string }[] = [];
     for (const c of alvos) {
       try { feitos.push(await cobranca(await prepararBoleto({ conta: c.numero, enviar: d.enviarBoleto, ...(d.vencimentoBoleto && { vencimento: d.vencimentoBoleto }) }, ctx))); }

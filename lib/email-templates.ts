@@ -183,6 +183,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "VISITA_OUTRO_TECNICO", nome: "Outro técnico na visita", assunto: "Outro técnico na visita · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> será feita por outro técnico. O dia e a hora não mudam: <strong>{{data_visita}}</strong>.</p>`,
     botaoLabel: "Ver no portal", botaoVar: "link_portal" },
+  // O atraso de hoje, pelo cartão do chat: a visita continua no mesmo dia, e a agenda não muda
+  { tipo: "VISITA_ATRASO", nome: "Atraso na visita", assunto: "Atraso na visita de hoje · {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>A equipe vai chegar depois do horário marcado para a visita da ordem de serviço <strong>{{numero_os}}</strong>.</p><p>Nova previsão de chegada: <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>`,
+    botaoLabel: "Ver no portal", botaoVar: "link_portal" },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },

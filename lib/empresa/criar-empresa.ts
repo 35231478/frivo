@@ -16,7 +16,7 @@ import { EM_ANDAMENTO } from "@/lib/encerramento/regras";
 import { cnpjValido, digitos } from "@/lib/documento";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
-import { perfisPadrao, TIPOS_OS_PADRAO, faltando } from "@/lib/empresa/padroes";
+import { LIMITE_DESCONTO_VENDAS, perfisPadrao, TIPOS_OS_PADRAO, faltando } from "@/lib/empresa/padroes";
 import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { detalheNovaSenhaAdmin, diferencasEmpresa, TIPOS_EVENTO_EMPRESA, type DadosEmpresa, type TipoEventoEmpresa } from "@/lib/empresa/eventos";
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
@@ -49,14 +49,14 @@ async function cnpjDeOutraEmpresa(cnpj: string, exceto?: string) {
 
 /**
  * Perfis e tipos de OS padrão que faltam na empresa (mesmo nome = já existe e fica como está).
- * Devolve quantos de cada entraram.
+ * Devolve quantos de cada entraram. `empresaNova`: só na criação da empresa o perfil Vendas nasce com limite de desconto.
  */
-export async function completarPadroesDaEmpresa(db: Db, empresaId: string, o: { perfis?: boolean; tiposOs?: boolean } = { perfis: true, tiposOs: true }) {
+export async function completarPadroesDaEmpresa(db: Db, empresaId: string, o: { perfis?: boolean; tiposOs?: boolean; empresaNova?: boolean } = { perfis: true, tiposOs: true }) {
   let perfis = 0, tiposOs = 0;
   if (o.perfis) {
     const existentes = await db.perfilAcesso.findMany({ where: { empresaId }, select: { nome: true } });
     for (const p of faltando(perfisPadrao(), existentes)) {
-      await db.perfilAcesso.create({ data: { empresaId, nome: p.nome, descricao: p.descricao, tipo: p.tipo, cor: p.cor, padraoSistema: true, ativo: true, permissoes: p.permissoes as Prisma.InputJsonValue } });
+      await db.perfilAcesso.create({ data: { empresaId, nome: p.nome, descricao: p.descricao, tipo: p.tipo, cor: p.cor, padraoSistema: true, ativo: true, permissoes: p.permissoes as Prisma.InputJsonValue, ...(o.empresaNova && p.nome === "Vendas" && { limiteDesconto: LIMITE_DESCONTO_VENDAS }) } });
       perfis++;
     }
   }
@@ -91,7 +91,7 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
       });
       // O relatório da OS já nasce com os horários de cada visita (só na empresa nova; as que existem não mudam)
       await tx.configuracao.create({ data: { empresaId: empresa.id, relatorioOsConfig: { tempos: { ...CONFIG_RELATORIO_EMPRESA_NOVA.tempos } } } });
-      const { perfis, tiposOs } = await completarPadroesDaEmpresa(tx, empresa.id);
+      const { perfis, tiposOs } = await completarPadroesDaEmpresa(tx, empresa.id, { perfis: true, tiposOs: true, empresaNova: true });
       // Projetos (O-1): o modelo de etapas de exemplo (fornecer e instalar climatização). Só na empresa NOVA: as que já
       // existem não ganham nada, e "completar padrões" não o cria.
       await criarModeloPadrao(tx, empresa.id);

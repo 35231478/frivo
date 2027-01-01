@@ -27,7 +27,7 @@ As 24 de pagamento entraram depois, com o gabarito escrito antes da medição: a
 
 | # | Jeito | Frase | O que o chat prepara |
 | --- | --- | --- | --- |
-| 1 | voz | fecha a os do santa clara usei dois metros de tubo manda o relatório e o boleto para o dia dez | OS-201 · Informar o material usado, Concluir a OS, Faturar, Enviar o relatório da OS · 2 m de Tubo de cobre 1/4 · vence 10/01 · Boleto · falta em Emitir boleto: A cobrança só libera com a nota autorizada. Peça o boleto depois dela. |
+| 1 | voz | fecha a os do santa clara usei dois metros de tubo manda o relatório e o boleto para o dia dez | OS-201 · Informar o material usado, Concluir a OS, Faturar, Emitir boleto, Enviar o relatório da OS · 2 m de Tubo de cobre 1/4 · vence 10/01 · Boleto |
 | 2 | voz | conclui a ordem de serviço do hospital santa clara e manda o relatório pro cliente | OS-201 · Concluir a OS, Enviar o relatório da OS |
 | 3 | voz | terminei no sabor da serra usei um capacitor de trinta e cinco e oitocentos gramas de fluido | OS-205 · Informar o material usado, Concluir a OS · 1 un de Capacitor 35 µF 440 V, 0,8 kg de Fluido refrigerante R-410A |
 | 4 | voz | pode encerrar a os da padaria pão quente e fatura para o dia quinze de janeiro | OS-202 · Concluir a OS, Faturar · vence 15/01 |
@@ -47,7 +47,7 @@ As 24 de pagamento entraram depois, com o gabarito escrito antes da medição: a
 | 18 | abreviação | finaliza os205 c/ rel. e NF | OS-205 · Concluir a OS, Faturar, Emitir NFS-e, Enviar o relatório da OS · vence 14/01 |
 | 19 | abreviação | conclui a 204, 2 filtro g4 | OS-204 · Informar o material usado, Concluir a OS · 2 un de Filtro G4 600 x 600 |
 | 20 | abreviação | fecha os rest. sabor da serra 800g r410a | OS-205 · Informar o material usado, Concluir a OS · 0,8 kg de Fluido refrigerante R-410A |
-| 21 | abreviação | fecha 201 fat + nf + bol dia 10 | OS-201 · Concluir a OS, Faturar, Emitir NFS-e · vence 10/01 · Boleto · falta em Emitir boleto: A cobrança só libera com a nota autorizada. Peça o boleto depois dela. |
+| 21 | abreviação | fecha 201 fat + nf + bol dia 10 | OS-201 · Concluir a OS, Faturar, Emitir NFS-e, Emitir boleto · vence 10/01 · Boleto |
 | 22 | abreviação | conclui OS 205 1 pç correia a42 | OS-205 · Informar o material usado, Concluir a OS · 1 un de Correia A-42 |
 | 23 | abreviação | encerra a OS do cliente 11.222.333/0001-81 | OS-201 · Concluir a OS |
 | 24 | abreviação | fecha os da escola 14/12 | OS-203 · Concluir a OS |
@@ -80,10 +80,10 @@ As 24 de pagamento entraram depois, com o gabarito escrito antes da medição: a
 | 51 | parecidos | fecha a os do hospital são lucas | Avisa: Nenhum cliente ativo encontrado com "hospital são lucas". |
 | 52 | parecidos | conclui a os 999 | Avisa: OS 999 não encontrada. |
 | 53 | pagamento | fecha a os do santa clara e fatura em 3x no pix | OS-201 · Concluir a OS, Faturar · 3x, 1º vencimento 14/01 · PIX |
-| 54 | pagamento | conclui a 201 e manda o boleto para 30 dias | OS-201 · Concluir a OS, Faturar · vence 14/01 · Boleto · falta em Emitir boleto: A cobrança só libera com a nota autorizada. Peça o boleto depois dela. |
+| 54 | pagamento | conclui a 201 e manda o boleto para 30 dias | OS-201 · Concluir a OS, Faturar, Emitir boleto · vence 14/01 · Boleto |
 | 55 | pagamento | fecha a 205 entrada e mais duas | OS-205 · Concluir a OS, Faturar · 3x, 1º vencimento 15/12 |
 | 56 | pagamento | encerra a os da padaria pão quente e fatura em quatro vezes no cartão de crédito | OS-202 · Concluir a OS, Faturar · 4x, 1º vencimento 14/01 · Cartão |
-| 57 | pagamento | finaliza 205 fat 2x bol | OS-205 · Concluir a OS, Faturar · 2x, 1º vencimento 14/01 · Boleto · falta em Emitir boleto: A cobrança só libera com a nota autorizada. Peça o boleto depois dela. |
+| 57 | pagamento | finaliza 205 fat 2x bol | OS-205 · Concluir a OS, Faturar, Emitir boleto · 2x, 1º vencimento 14/01 · Boleto |
 | 58 | pagamento | fecha a os 201 e cobra entrada mais três no boleto | OS-201 · Concluir a OS, Faturar · 4x, 1º vencimento 15/12 · Boleto |
 | 59 | pagamento | conclui a os 205 e fatura trinta sessenta noventa no boleto | OS-205 · Concluir a OS, Faturar · 3x, 1º vencimento 14/01 · Boleto |
 | 60 | pagamento | fecha a 202 e fatura à vista no pix | OS-202 · Concluir a OS, Faturar · vence 15/12 · PIX |
@@ -109,7 +109,7 @@ As 24 de pagamento entraram depois, com o gabarito escrito antes da medição: a
 | 80 | falta algo | terminei no sabor da serra, usei tubo | OS-205 · Informar o material usado, Concluir a OS · ? m de Tubo de cobre 1/4 |
 | 81 | falta algo | fecha a 201 com 1 rolo de tubo de cobre | OS-201 · Informar o material usado, Concluir a OS · ? m de Tubo de cobre 1/4 |
 | 82 | falta algo | encerra a os 204 da escola horizonte e manda o relatório | OS-204 · Concluir a OS · falta em Enviar o relatório da OS: O cliente recebe o relatório só por WhatsApp. Envie pela tela da OS. |
-| 83 | falta algo | conclui a os da padaria pão quente, emite a nota e o boleto | OS-202 · Concluir a OS, Faturar · vence 14/01 · Boleto · falta em Emitir NFS-e: Endereço do cliente: logradouro, número, bairro, cidade, UF, CEP. · falta em Emitir boleto: A cobrança só libera com a nota autorizada. Peça o boleto depois dela. |
+| 83 | falta algo | conclui a os da padaria pão quente, emite a nota e o boleto | OS-202 · Concluir a OS, Faturar · vence 14/01 · Boleto · falta em Emitir NFS-e: Endereço do cliente: logradouro, número, bairro, cidade, UF, CEP. · falta em Emitir boleto: Complete o cadastro do cliente para emitir o boleto: CEP, endereço, cidade, UF. |
 | 84 | falta algo | fecha a os 207 e fatura | OS-207 · Concluir a OS · falta em Faturar: A OS não tem item com valor a cobrar. |
-| 85 | falta algo | fecha a os 201 e manda o boleto | OS-201 · Concluir a OS, Faturar · vence 14/01 · Boleto · falta em Emitir boleto: A cobrança só libera com a nota autorizada. Peça o boleto depois dela. |
+| 85 | falta algo | fecha a os 201 e manda o boleto | OS-201 · Concluir a OS, Faturar, Emitir boleto · vence 14/01 · Boleto |
 | 86 | falta algo | conclui a os 208 do bom preço filial | OS-208 · nenhum passo marcado · falta em Concluir a OS: A visita de 20/12 às 08:00 ainda não aconteceu. |

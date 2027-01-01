@@ -159,7 +159,7 @@ export function JanelaAtualizarContratos({ contratos, onFechar }: { contratos: C
             {!renovar && !reajustar && <p className="text-sm text-ink-muted">Ligue Renovar, Reajustar ou os dois.</p>}
             {mostrarPlano && linhas.length > 0 && (
               <>
-                <p className="text-sm text-ink-muted">Vale nas cobranças previstas do mês atual em diante. O que já virou cobrança não muda.</p>
+                <p className="text-sm text-ink-muted">Vale do mês atual em diante ou do mês indicado na linha. O que já virou cobrança não muda.</p>
                 <ul className="divide-y divide-surface-border rounded-lg border border-surface-border max-h-72 overflow-y-auto" data-lista-atualizar>
                   {linhas.map(({ contrato, reajuste: r, informado: x, renovacao, aviso }) => (
                     <li key={contrato.id} className="px-3 py-2 text-sm" data-atualizar={contrato.id}>

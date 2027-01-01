@@ -18,6 +18,11 @@ describe("conversão de unidade de medida na compra", () => {
     expect(pedeConversao("p1", " M ", "m")).toBe(false);
     expect(pedeConversao("", "rolo", "m")).toBe(false);
   });
+  it("a mesma unidade com outro nome não pede; lata não é litro", () => {
+    for (const [a, b] of [["pç", "un"], ["PC", "un"], ["peças", "un"], ["un", "pc"], ["unidade", "un"], ["metro", "m"], ["metros", "M"], ["m", "metro"], ["quilo", "kg"], ["rolo", "rl"], ["lata", "lt"], ["litro", "l"]])
+      expect([a, b, pedeConversao("p1", a, b)]).toEqual([a, b, false]);
+    for (const [a, b] of [["caixa", "un"], ["cm", "m"], ["g", "kg"], ["lt", "l"], ["litro", "lt"], ["pacote", "pc"], ["m2", "m"]]) expect([a, b, pedeConversao("p1", a, b)]).toEqual([a, b, true]);
+  });
   it("até 3 casas, como o estoque", () => {
     expect([1, 1.5, 1.235, 0.001].every(quantidadeCabe)).toBe(true);
     expect(quantidadeCabe(1.2345)).toBe(false);

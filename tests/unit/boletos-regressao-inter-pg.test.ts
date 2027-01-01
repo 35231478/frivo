@@ -29,6 +29,11 @@ const sessao = vi.hoisted(() => ({ atual: null as any }));
 const banco = vi.hoisted(() => ({
   chamadas: [] as { host: string; metodo: string; caminho: string; corpo: any; cert: unknown; conta: unknown }[],
   situacao: {} as Record<string, string>,
+  /** Quanto o banco recebeu (sem nada aqui = R$ 707,00, com juros) */
+  recebido: {} as Record<string, number>,
+  /** Consultas que o banco segura até chegarem todas (0 = responde na hora) */
+  segurar: 0,
+  presas: [] as (() => void)[],
   n: 0,
   /** Todos os endereços chamados na suíte inteira (não zera entre os testes) */
   hosts: new Set<string>(),
@@ -47,7 +52,7 @@ vi.mock("https", async () => {
     if (m[2] === "/cancelar") { banco.situacao[cs] = "CANCELADO"; return [204, null]; }
     const pago = banco.situacao[cs] === "RECEBIDO";
     return [200, {
-      cobranca: { situacao: banco.situacao[cs], dataSituacao: "2026-12-10", ...(pago ? { valorTotalRecebido: 707 } : {}) },
+      cobranca: { situacao: banco.situacao[cs], dataSituacao: "2026-12-10", ...(pago ? { valorTotalRecebido: banco.recebido[cs] ?? 707 } : {}) },
       boleto: { nossoNumero: `nn-${cs}`, linhaDigitavel: `07790.00116 ${cs}`, codigoBarras: `0779${cs}` },
       pix: { pixCopiaECola: `00020101pix-${cs}` },
     }];
@@ -65,7 +70,9 @@ vi.mock("https", async () => {
       banco.chamadas.push({ host: opts.hostname, metodo: opts.method, caminho: opts.path, corpo: json, cert: opts.cert, conta: opts.headers?.["x-conta-corrente"] });
       const [status, resposta] = responder(opts.method, opts.path, json);
       const res: any = new EE(); res.statusCode = status;
-      queueMicrotask(() => { cb(res); if (resposta !== null) res.emit("data", JSON.stringify(resposta)); res.emit("end"); });
+      const responde = () => queueMicrotask(() => { cb(res); if (resposta !== null) res.emit("data", JSON.stringify(resposta)); res.emit("end"); });
+      if (!banco.segurar || opts.method !== "GET") return responde();
+      if (banco.presas.push(responde) === banco.segurar) { banco.segurar = 0; banco.presas.splice(0).forEach((solta) => solta()); }
     };
     return req;
   };
@@ -201,6 +208,27 @@ describe.skipIf(!URL_PG)("Regressão do Inter — o que funciona em produção c
     expect([c.status, c.boletoStatus]).toEqual(["RECEBIDO", "PAGO"]);
     expect(c.recebimentos.map((r: any) => [Number(r.valor), Number(r.jurosMulta), r.contaBancariaId])).toEqual([[700, 7, "kInter"]]);
     expect((await chamar("webhooks/inter", "POST", {}, [{ codigoSolicitacao: boletoId }], "?token=errado")).status).toBe(401);
+  });
+
+  it("dois avisos do mesmo pagamento ao mesmo tempo: uma baixa só, pago a menor, igual ou com juros", async () => {
+    // Pago a menor no Inter: a conta quita e a diferença entra como desconto (partesDoBoletoPago), por isso o segundo aviso já a acha recebida
+    for (const [recebido, juros, desconto] of [[300, 0, 400], [699.99, 0, 0.01], [700, 0, 0], [707, 7, 0]]) {
+      const id = await emitir();
+      const { boletoId } = await conta(id);
+      banco.situacao[boletoId] = "RECEBIDO"; banco.recebido[boletoId] = recebido;
+      const aviso = () => chamar("webhooks/inter", "POST", {}, [{ codigoSolicitacao: boletoId, situacao: "RECEBIDO" }], "?token=tk-producao");
+      // O banco só responde quando as duas consultas chegaram: os dois avisos leem a conta em aberto antes de qualquer baixa
+      banco.segurar = 2;
+      expect((await Promise.all([aviso(), aviso()])).map((r) => r.status)).toEqual([200, 200]);
+      expect([banco.segurar, banco.presas.length]).toEqual([0, 0]);
+      await aviso(); // e o que chega depois
+      const c = await conta(id);
+      expect([c.status, c.boletoStatus, Number(c.valorRecebido)]).toEqual(["RECEBIDO", "PAGO", 700]);
+      expect(c.recebimentos.map((r: any) => [Number(r.valor), Number(r.jurosMulta), Number(r.desconto), r.contaBancariaId])).toEqual([[700, juros, desconto, "kInter"]]);
+      // Nem o aviso de "pago em dobro", que só vale para a conta recebida por outro caminho
+      const eventos = await prisma.contaReceberEvento.findMany({ where: { contaReceberId: id, tipo: { in: ["RECEBIDA", "RECEBIMENTO_PARCIAL", "BOLETO_PAGO_ENCERRADA"] } }, select: { tipo: true } });
+      expect(eventos).toEqual([{ tipo: "RECEBIDA" }]);
+    }
   });
 
   it("baixa pela sincronização (a reserva do aviso que não chegou)", async () => {

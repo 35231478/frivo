@@ -39,6 +39,8 @@ import { LinkSePode } from "@/components/ui/link-se-pode";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
 import { cobrancasComBoleto, conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura, vendaSoDeProdutos } from "@/lib/faturamento/fatura-detalhe";
+import { avisoBoletoSemNota, avisoNotaDiferente, cobreOs } from "@/lib/faturamento/boleto-sem-nota";
+import { aEmitirSemNota } from "@/lib/financeiro/boleto-medicao-server";
 import { motivoNaoEmitirNota, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
 import { documentosDaFatura } from "@/lib/faturamento/documentos-fatura-server";
@@ -74,14 +76,16 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           servico: { select: SELECT_RETENCOES_SERVICO },
           // PR2: o que está dentro da fatura (OS e orçamentos, com o link)
           ordemServico: { select: { id: true, numero: true } },
-          orcamento: { select: { id: true, codigo: true } },
+          orcamento: { select: { id: true, codigo: true, osGerada: { select: { id: true } } } },
         } },
         contasReceber: { where: { excluidaEm: null }, orderBy: { criadoEm: "asc" }, select: {
           status: true, boletoStatus: true, boletoEmitidoEm: true, dataRecebimento: true, contaBancariaId: true,
           contrato: { select: { id: true, numero: true } },
         } },
         // PR2: a linha do tempo (a nota autorizada) e as OS cobradas pelo relatório de medição completa
-        notasFiscais: { select: { status: true, autorizadaEm: true } },
+        notasFiscais: { select: {
+          status: true, autorizadaEm: true, criadoEm: true, valorServicos: true, valorDesconto: true, aliquotaIss: true, issRetido: true, itens: { select: { medicaoItemId: true } },
+        } },
         nfs: { where: { url: { startsWith: URL_NFE_NA_FATURA } }, select: { emitidaEm: true } },
         relatorios: { where: { escopo: "MEDICAO_COMPLETA" }, select: { ordemServico: { select: { id: true, numero: true } } } },
         // D9: o que impede excluir o rascunho vem na mesma leitura (antes era uma segunda consulta da medição)
@@ -163,6 +167,14 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     status: medicao.status, emiteNota, emiteBoleto, comBoleto, semEmissao: !!pendenciaEmissao,
     notaEmAndamento: medicao.notasFiscais.some((n) => aguardandoResposta(n.status)),
   });
+  // Fatura da OS: o boleto pode sair antes da nota, com o aviso; a nota que sai depois com outro valor também avisa
+  const daOs = cobreOs(medicao);
+  const semNota = daOs && emiteBoleto && medicao.status === "PC_RECEBIDO" ? await aEmitirSemNota(empresaId, medicao.id) : null;
+  const boletoSemNota = semNota?.boletos ? {
+    valor: semNota.valor,
+    aviso: avisoBoletoSemNota({ ...semNota, retido: Number(medicao.valorRetencoes), comNota: medicao.notasFiscais.some((n) => n.status === "CONCLUIDO") }),
+  } : null;
+  const notaDiferente = daOs && medicao.status !== "CANCELADA" ? avisoNotaDiferente(medicao, medicao.notasFiscais, cobrancas) : null;
   // Ajustes (ponto 1): o cliente que não exige aprovação não tem envio nem aprovação; a situação é "Liberada"
   const semAprovacao = faturaSemAprovacao({ ...medicao, tipoFaturamento: medicao.cliente.tipoFaturamento });
   const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, nfe: medicao.nfs, contas: cobrancas, semAprovacao });
@@ -211,6 +223,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       {/* PR2: situação, linha do tempo e as ações, com o próximo passo em destaque (um botão só) */}
       <FaturaSituacao status={medicao.status} rotuloSituacao={rotuloStatusMedicao({ ...medicao, semAprovacao }, LABELS_STATUS_MEDICAO)} total={Number(medicao.valorLiquido)} aReceber={medicao.status === "PAGO" ? liquido : medicao.status === "CANCELADA" ? 0 : falta} recebido={medicao.status === "PAGO" ? 0 : recebido} vencimento={medicao.dataVencimento}
         cliente={{ id: medicao.cliente.id, nome: medicao.cliente.nome }} passos={passos}>
+        {notaDiferente && (
+          <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" role="status" data-aviso-nota-diferente>{notaDiferente}</p>
+        )}
         <MedicaoAcoes
           medicaoId={medicao.id}
           clienteId={medicao.cliente.id}
@@ -221,6 +236,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           motivoNaoExcluir={motivoNaoExcluir}
           bancoAtivo={bancoBoletoLigado}
           comBoleto={comBoleto}
+          boletoSemNota={boletoSemNota}
           pagaPeloBoleto={cobrancas.some((c) => c.boletoStatus === "PAGO")}
           boletosEmAberto={cobrancas.filter((c) => c.boletoStatus === "EMITIDO").length}
           formaSugerida={formaSugerida}

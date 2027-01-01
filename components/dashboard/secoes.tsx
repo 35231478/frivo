@@ -19,6 +19,7 @@ import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-ser
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 import { rotuloMes } from "@/lib/periodo";
+import { hrefFluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import { cn } from "@/lib/utils";
 
 /**
@@ -224,6 +225,21 @@ export function SecaoFluxo({ d, menu }: { d: DadosBloco["fluxo"]; menu?: ItemMen
   );
 }
 
+/**
+ * Quanto sobra no mês, no topo do Painel financeiro: o "Saldo final" do Fluxo de caixa, que o número abre.
+ */
+export function SaldoPrevisto({ d }: { d: { valor: number; mes: string; ate: string } }) {
+  return (
+    <div className="flex items-center gap-1" data-saldo-previsto>
+      <div className="min-w-0 flex-1 sm:flex-none">
+        <CartaoNumero baixo id="saldo-previsto" href={hrefFluxoDiario(d.mes)} tom={d.valor < 0 ? "saida" : "neutro"}
+          valor={<Rs valor={d.valor} />} rotulo="Saldo previsto no fim do mês" extra={`em ${d.ate.slice(8)}/${d.ate.slice(5, 7)}`} />
+      </div>
+      <Dica texto="O saldo de hoje, mais o que há a receber e menos o que há a pagar até o fim do mês. O que já venceu não entra." />
+    </div>
+  );
+}
+
 const mesDe = (dia: string) => rotuloMes(dia.slice(0, 7)).split(" ")[0];
 
 /** As vendas do mês até hoje contra as do mês anterior até o mesmo dia, em cima do gráfico do ano */
@@ -271,7 +287,13 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
               );
               return (
                 <li key={l.chave} data-cartao-equipe={l.chave}>
-                  {l.atual ? <Link href={`/ordens/${l.atual.osId}`} className="block px-5 py-3 active:bg-surface-alt">{conteudo}</Link> : <div className="px-5 py-3">{conteudo}</div>}
+                  {l.atual ? <Link href={`/ordens/${l.atual.osId}`} className={cn("block px-5 py-3 active:bg-surface-alt", l.seguinteAtrasada && "pb-1.5")}>{conteudo}</Link> : <div className="px-5 py-3">{conteudo}</div>}
+                  {l.seguinteAtrasada && (
+                    <Link href={`/ordens/${l.seguinteAtrasada.osId}`} className="block min-h-11 px-5 pt-1.5 pb-3 active:bg-surface-alt" data-seguinte-atrasada={l.seguinteAtrasada.numero}>
+                      <span className="block text-ink break-words"><span className="tabular-nums whitespace-nowrap text-ink-muted">{l.seguinteAtrasada.numero}</span> {l.seguinteAtrasada.cliente}</span>
+                      <span className="block text-xs font-medium text-atrasado tabular-nums">{l.seguinteAtrasada.atraso}</span>
+                    </Link>
+                  )}
                 </li>
               );
             })}
@@ -302,8 +324,9 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                         ? <Link href={`/ordens/${l.atual.osId}`} className="block truncate text-ink hover:underline" data-atual-os={l.atual.numero} title={`${l.atual.numero} ${l.atual.cliente}`}><span className="tabular-nums text-ink-muted mr-1.5">{l.atual.numero}</span>{l.atual.cliente}</Link>
                         : <span className="text-ink-muted">—</span>}
                       {l.atual && <span className="sm:hidden block text-xs text-ink-muted tabular-nums">{horario}</span>}
+                      {l.seguinteAtrasada && <Link href={`/ordens/${l.seguinteAtrasada.osId}`} className="mt-1 block truncate text-ink hover:underline" title={`${l.seguinteAtrasada.numero} ${l.seguinteAtrasada.cliente}`}><span className="tabular-nums text-ink-muted mr-1.5">{l.seguinteAtrasada.numero}</span>{l.seguinteAtrasada.cliente}</Link>}
                     </td>
-                    <td className="px-5 py-2.5 text-right whitespace-nowrap tabular-nums text-ink max-sm:hidden">{horario}{l.atraso && <span className="block text-xs font-medium text-atrasado" data-nao-iniciada>{l.atraso}</span>}</td>
+                    <td className="px-5 py-2.5 text-right whitespace-nowrap tabular-nums text-ink max-sm:hidden">{horario}{l.atraso && <span className="block text-xs font-medium text-atrasado" data-nao-iniciada>{l.atraso}</span>}{l.seguinteAtrasada && <span className="mt-1 block text-atrasado">{l.seguinteAtrasada.atraso}</span>}</td>
                   </tr>
                 );
               })}

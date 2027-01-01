@@ -10,7 +10,7 @@ import type { DadosDoAceite } from "@/components/calendario/aceitar-na-gaveta";
 import type { OpcaoDoChamado, SugestaoDoChamado as Sugestao } from "@/lib/despacho/sugestao-do-chamado";
 import { chaveHojeBR, deLocalBR } from "@/lib/fuso";
 
-const AJUDA = "Quem está livre e perto, com a habilidade do tipo de OS, no primeiro horário que cabe na jornada. A agenda só muda depois de Aceitar e agendar.";
+const AJUDA = "Quem está livre e perto, com a habilidade do tipo de OS, no primeiro horário que cabe na jornada. Urgente fora do expediente: primeiro quem está de plantão, pela jornada cadastrada no colaborador. A agenda só muda depois de Aceitar e agendar.";
 const SEM_CONEXAO = "Sem conexão. Tente de novo.";
 
 const quando = (o: OpcaoDoChamado) => `${o.dia === chaveHojeBR() ? "Hoje, " : o.dia === chaveHojeBR(1) ? "Amanhã, " : ""}${isoParaBr(o.dia).slice(0, 5)} às ${o.hora}`;

@@ -155,6 +155,30 @@ describe("cadastro por foto: série repetida na mesma leva", () => {
   });
 });
 
+describe("equipamento sem etiqueta e as datas da garantia", () => {
+  it("o preenchimento manual é uma tela só, com todos os campos e o tipo obrigatório", async () => {
+    await montar();
+    await clicar(botao(/Sem etiqueta\?/));
+    const tela = $("[data-completar]")!;
+    for (const r of ["Tipo", "Marca", "Modelo", "Capacidade", "Tensão", "Fluido refrigerante", "Nº de série", "Fase", "Patrimônio / TAG", "Ano de fabricação", "Potência (kW)", "Corrente nominal (A)"]) expect(tela.textContent).toContain(r);
+    await clicar(botao(/^Continuar/));
+    expect($("[data-completar]")!.textContent).toContain("Informe o campo Tipo.");
+  });
+
+  it("a instalação e o fim da garantia vão para o cadastro, e o fim antes da instalação é recusado", async () => {
+    await montar();
+    await fotografarELer(); await clicar(botao(/Conferi, continuar/)); await clicar($("[data-escolher-cliente]"));
+    const data = async (rotulo: string, v: string) => { const i = $<HTMLInputElement>(`input[aria-label="${rotulo}"]`)!; await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true })); }); await act(async () => { i.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); }); };
+    await data("Data de instalação", "10/08/2026"); await data("Fim da garantia", "10/08/2025");
+    await clicar(botao(/^Continuar/));
+    expect(document.body.textContent).toContain("O fim da garantia deve ser depois da instalação.");
+    await data("Fim da garantia", "10/08/2027"); await clicar(botao(/^Continuar/));
+    expect($("[data-revisao]")!.textContent).toMatch(/Data de instalação10\/08\/2026Fim da garantia10\/08\/2027/);
+    await salvar();
+    expect(salvos[0]).toMatchObject({ dataInstalacao: "2026-08-10", garantiaInicio: "2026-08-10", garantiaAte: "2027-08-10" });
+  });
+});
+
 describe("cadastro por foto com o módulo QR Codes desligado (varredura 16/12)", () => {
   it("o botão só salva, não pede o QR, e a tela final não fala de etiqueta: leva à ficha", async () => {
     await montar(["qrcodes"]);

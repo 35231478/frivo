@@ -108,6 +108,21 @@ describe("orçamento enviado de novo com a página aberta", () => {
     await tocar("[data-confirmar-aprovacao]");
     expect(corpos()).toEqual(["1-1000.00", "2-1500.00"]);
   });
+  it("aberto pelo portal: o nome do contato já vem e continua na versão nova, que pede outra assinatura", async () => {
+    responder = () => json(409, corpoVersaoNova());
+    const doPortal = async (versao: string) => h((await import("@/components/orcamento/resposta-publica")).RespostaPublica, { token: "t", versao, nomeSugerido: "Paula do Portal" });
+    await montar(await doPortal("1-1000.00"), await doPortal("2-1500.00"));
+    await tocar("[data-abrir-aprovacao]");
+    await digitar("input[id$=-cpf]", "529.982.247-25");
+    await tocar("[data-confirmar-aprovacao]");
+    expect([corpos(), nav.limpar.mock.calls.length]).toEqual([["1-1000.00"], 1]);
+    await act(async () => { chegou(); }); await esperar();
+    expect(($("input[id$=-nome]") as HTMLInputElement).value).toBe("Paula do Portal");
+    responder = () => json(200, { ok: true });
+    await tocar("[data-confirmar-aprovacao]");
+    const ultimo = JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body));
+    expect([ultimo.versao, ultimo.nome]).toEqual(["2-1500.00", "Paula do Portal"]);
+  });
   it("recusar: a resposta não vale pela versão antiga e a página se atualiza", async () => {
     responder = () => json(409, corpoVersaoNova());
     await montar(await pagina("1-1000.00"), await pagina("2-1500.00"));

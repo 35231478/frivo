@@ -164,6 +164,55 @@ describe.skipIf(!URL_PG)("386 — Renovar e reajustar com percentual avulso (Pos
     expect(hist.motivo).toContain("Reajuste de 10% aplicado");
   });
 
+  const referencia = (mais: number) => { const d = new Date(Date.UTC(agora.ano, agora.mes + mais, 1)); return { ano: d.getUTCFullYear(), mes: d.getUTCMonth() + 1 }; };
+
+  it("sem reajuste previsto, no último mês da vigência: a mensalidade deste mês fica no valor antigo e a vigência nova entra com o novo", async () => {
+    // O contrato que nasce da proposta: 12 meses, sem reajuste anual ligado, renovado antes de terminar
+    await criar("ct8", { dataInicio: mesesAtras(11), dataFim: fim(1) });
+    await previsao("u0", "ct8", 0);
+    const rota = await import("@/app/api/contratos/renovacao/route");
+    const { planoDeAtualizacao } = await import("@/lib/contratos/atualizar");
+    const vigencias = await (await rota.GET(new NextRequest("http://localhost/api/contratos/renovacao?ids=ct8"))).json();
+    const { linhas } = planoDeAtualizacao([{ id: "ct8", numero: "", cliente: "" }], { reajustes: [], vigencias, renovarMeses: 12, reajustar: true, informado: { indice: "IPCA", percentual: 10 } });
+    expect(linhas[0].informado!.aniversario).toEqual(referencia(1));
+    const r = await renovar("ct8", { fimNovo: chave(fim(13)), fimEsperado: chave(fim(1)), reajuste: PCT });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect([await valorDe("ct8"), await conta("u0")]).toEqual([1100, 1000]);
+    const novas = await prisma.contaReceber.findMany({ where: { contratoId: "ct8", status: "PREVISTO", id: { not: "u0" } }, select: { valor: true } });
+    expect(novas.map((x: any) => Number(x.valor))).toEqual(Array(12).fill(1100));
+    const h = await prisma.reajusteContrato.findFirst({ where: { contratoId: "ct8" } });
+    expect({ ano: h.anoReferencia, mes: h.mesReferencia }).toEqual(referencia(1));
+  });
+
+  it("renovado com reajuste e com o plano terminando na vigência antiga: o aviso do plano aparece; renovado o plano, some, e o valor não muda", async () => {
+    const { planosDoContrato } = await import("@/lib/contratos/ficha-server"), { visitasParadas } = await import("@/lib/contratos/locais"), { renovarPmoc } = await import("@/lib/pmoc-renovacao-server");
+    const { permissoesTotais } = await import("@/lib/permissoes");
+    await prisma.unidade.upsert({ where: { id: "un1" }, update: {}, create: { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Sede" } });
+    await criar("ct10", { dataInicio: mesesAtras(11), dataFim: fim(1), unidades: { create: [{ unidadeId: "un1" }] } });
+    await previsao("w0", "ct10", 0);
+    await prisma.pmoc.create({ data: { id: "pl1", empresaId: "e1", clienteId: "c1", unidadeId: "un1", nome: "Plano da sede", status: "PUBLICADO", contratoId: "ct10", dataInicio: mesesAtras(11), dataExpiracao: fim(1) } });
+    const aviso = async () => {
+      const c = await prisma.contrato.findUnique({ where: { id: "ct10" }, include: { unidades: true } });
+      const p = (await planosDoContrato({ permissoes: permissoesTotais(), role: "ADMIN", empresaId: "e1" }, { ...c, recorrencia: false, recorrenciasLocais: [] } as never))!;
+      return visitasParadas(p.planos.map((x: any) => ({ unidadeId: x.unidadeId, dataExpiracao: chave(x.dataExpiracao) })), { status: c.status, dataFim: chave(c.dataFim), locais: p.locaisIds }, chave(new Date()));
+    };
+    expect(await aviso()).toBeNull(); // o plano termina com o contrato
+    expect((await renovar("ct10", { fimNovo: chave(fim(13)), fimEsperado: chave(fim(1)), reajuste: PCT })).status).toBe(200);
+    const valores = async () => [await valorDe("ct10"), await conta("w0"), await prisma.contaReceber.count({ where: { contratoId: "ct10" } })];
+    expect([await aviso(), await valores()]).toEqual([{ locais: 1, desde: chave(fim(1)) }, [1100, 1000, 13]]);
+    expect(await renovarPmoc("pl1", { empresaId: "e1", usuarioId: "uA" }, { nome: "Plano da sede", dataInicio: chave(mesesAtras(-1)), dataExpiracao: chave(fim(13)) })).toBeTruthy();
+    expect([await aviso(), await valores()]).toEqual([null, [1100, 1000, 13]]);
+    await prisma.pmoc.deleteMany({});
+  });
+
+  it("com menos de 12 meses de contrato, o percentual digitado vale do primeiro aniversário em diante", async () => {
+    await criar("ct9", { dataInicio: mesesAtras(7), dataFim: null });
+    await previsao("v4", "ct9", 4); await previsao("v5", "ct9", 5);
+    const r = await reajuste("ct9", { acao: "PERCENTUAL", ...PCT });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect([await conta("v4"), await conta("v5")]).toEqual([1000, 1100]);
+  });
+
   it("370, em lote: a prévia de cada contrato é o valor gravado, no contrato e nas previsões; quem não pode fica de fora, com o motivo", async () => {
     await criar("l1");
     await criar("l2", { reajusteAtivo: true, reajusteIndice: "IGPM", dataInicio: mesesAtras(12) }); // o aniversário é este mês

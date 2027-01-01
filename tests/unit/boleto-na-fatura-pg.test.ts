@@ -3,7 +3,8 @@
  *  - emite o boleto de cada cobrança em aberto (parcelas inclusive) e a fatura vai a "Boleto gerado";
  *  - cobrança que já tem boleto não ganha outro; recebida ou cancelada fica de fora;
  *  - sem nota fiscal, sem cobrança em aberto, sem permissão ou de outra empresa: recusa, sem chamar o banco;
- *  - parou no meio: a mensagem diz o que já saiu.
+ *  - parou no meio: a mensagem diz o que já saiu;
+ *  - a fatura da OS sai sem a nota, com a confirmação da pessoa; a que não saiu volta a prevista.
  *   PG_TESTE_URL=postgresql://ci:ci@localhost:5432/ci npx vitest run tests/unit/boleto-na-fatura-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,9 +35,9 @@ vi.mock("@/lib/inter-api", () => ({
 const logar = (permissoes = permissoesTotais(), empresaId = "e1") => {
   sessao.atual = { user: { id: "uA", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
 };
-async function emitir(id: string) {
+async function emitir(id: string, corpo?: unknown) {
   const mod = await import("@/app/api/medicoes/[id]/boleto/route");
-  const res: Response = await mod.POST(new NextRequest("http://localhost/api/x", { method: "POST" }), { params: Promise.resolve({ id }) });
+  const res: Response = await mod.POST(new NextRequest("http://localhost/api/x", { method: "POST", ...(corpo !== undefined && { body: JSON.stringify(corpo) }) }), { params: Promise.resolve({ id }) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 
@@ -146,5 +147,79 @@ describe.skipIf(!URL_PG)("Emitir boleto na fatura (PostgreSQL real)", () => {
     expect(r.json.erro).toContain(`Já emitidos: CR-${n}1`);
     expect((await contas(id)).map((c: any) => c.boletoStatus)).toEqual(["EMITIDO", null]);
     expect((await prisma.medicao.findUnique({ where: { id } })).status).toBe("NF_EMITIDA");
+  });
+
+  describe("fatura da OS, antes da nota", () => {
+    const daOs = async (cobrancas: Record<string, unknown>[], o: { avulsa?: boolean; item?: Record<string, unknown> } = {}) => {
+      const id = await fatura("PC_RECEBIDO", cobrancas.map((c) => ({ status: "PREVISTO", ...c })));
+      await prisma.ordemServico.upsert({ where: { id: "os1" }, update: {}, create: { id: "os1", empresaId: "e1", clienteId: "c1", numero: "OS-1", descricao: "Split", criadoPorId: "uA" } });
+      await prisma.medicao.update({ where: { id }, data: { avulsa: o.avulsa ?? true, itens: { create: { tipo: "SERVICO", descricao: "Serviço", quantidade: 1, valorUnitario: 500, valorTotal: 500, ...(o.item ?? { ordemServicoId: "os1" }) } } } });
+      return id;
+    };
+    const situacao = async (id: string) => {
+      const l = await prisma.contaReceber.findMany({ where: { OR: [{ medicaoId: id, status: { not: "PARCELADO" } }, { lancamento: { medicaoId: id } }] }, orderBy: { numero: "asc" }, include: { eventos: { orderBy: { criadoEm: "asc" } } } });
+      return { fatura: (await prisma.medicao.findUnique({ where: { id } })).status, contas: l.map((c: any) => [c.status, c.boletoStatus]), eventos: l.map((c: any) => c.eventos.map((e: any) => e.tipo)) };
+    };
+
+    it("sem a confirmação, nada sai; com ela, o boleto sai e a nota continua sendo o próximo passo", async () => {
+      const id = await daOs([{}]);
+      const r0 = await emitir(id);
+      expect([r0.status, r0.json.codigo, r0.json.erro]).toEqual([409, "SEM_NOTA", "A nota ainda não foi emitida. Confirme o boleto sem ela pela tela da fatura."]);
+      expect([inter.n, await situacao(id)]).toEqual([0, { fatura: "PC_RECEBIDO", contas: [["PREVISTO", null]], eventos: [[]] }]);
+      const r = await emitir(id, { semNota: { valor: 500 } });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      expect([inter.n, await situacao(id)]).toEqual([1, { fatura: "PC_RECEBIDO", contas: [["A_RECEBER", "EMITIDO"]], eventos: [["LIBERADA_SEM_NOTA", "BOLETO_EMITIDO"]] }]);
+    });
+
+    it("o valor que a tela mostrou mudou: não emite", async () => {
+      const id = await daOs([{}]);
+      const r = await emitir(id, { semNota: { valor: 499.99 } });
+      expect([r.status, r.json.erro, inter.n]).toEqual([409, "O valor da fatura mudou. Atualize a página.", 0]);
+      expect((await emitir(id, { semNota: { valor: "x" } })).status).toBe(400);
+      expect((await situacao(id)).contas).toEqual([["PREVISTO", null]]);
+    });
+
+    it("parcelada, o banco cai na segunda: a primeira fica, as outras voltam a previstas e saem depois", async () => {
+      const id = await daOs([{}, {}, {}]);
+      inter.falharNa = 2;
+      const r = await emitir(id, { semNota: { valor: 1500 } });
+      expect([r.status, r.json.erro]).toEqual([502, expect.stringContaining(`Já emitidos: CR-${n}1`)]);
+      const s = await situacao(id);
+      expect(s.contas).toEqual([["A_RECEBER", "EMITIDO"], ["PREVISTO", null], ["PREVISTO", null]]);
+      expect(s.eventos[1]).toEqual(["LIBERADA_SEM_NOTA", "REABERTA"]);
+      expect((await emitir(id, { semNota: { valor: 1000 } })).json.emitidas).toEqual([`CR-${n}2`, `CR-${n}3`]);
+      expect((await situacao(id)).contas.every(([a, b]: string[]) => a === "A_RECEBER" && b === "EMITIDO")).toBe(true);
+    });
+
+    it("cinco cliques ao mesmo tempo: um boleto", async () => {
+      const id = await daOs([{}]);
+      const r = await Promise.all([...Array(5)].map(() => emitir(id, { semNota: { valor: 500 } })));
+      expect(r.filter((x) => x.status === 201), JSON.stringify(r)).toHaveLength(1);
+      expect([inter.n, (await situacao(id)).contas]).toEqual([1, [["A_RECEBER", "EMITIDO"]]]);
+    });
+
+    it("contrato, orçamento sem OS e fatura à mão continuam esperando a nota", async () => {
+      await prisma.orcamento.create({ data: { id: `o${n}`, nome: "Troca", empresaId: "e1", clienteId: "c1", codigo: `ORC-${n}`, tokenPublico: `to-${n}`, criadoPorId: "uA" } });
+      const orc = `o${n}`;
+      for (const id of [await daOs([{}], { avulsa: false }), await daOs([{}], { item: { orcamentoId: orc } }), await daOs([{}], { item: {} })]) {
+        const r = await emitir(id, { semNota: { valor: 500 } });
+        expect([r.status, r.json.erro]).toEqual([400, "Emita ou registre a nota fiscal antes do boleto: a cobrança só libera com a nota."]);
+        expect((await situacao(id)).contas).toEqual([["PREVISTO", null]]);
+      }
+      expect(inter.n).toBe(0);
+    });
+
+    it("recebida com o boleto no banco e estornada: a conta volta a receber, e a fatura a esperar a nota", async () => {
+      const id = await daOs([{}]);
+      await emitir(id, { semNota: { valor: 500 } });
+      const conta = (await prisma.contaReceber.findFirst({ where: { medicaoId: id } })).id;
+      const { registrarRecebimento } = await import("@/lib/financeiro/parcelas-server");
+      await prisma.$transaction((tx: any) => registrarRecebimento(tx, { empresaId: "e1", contaId: conta, valor: 500, data: new Date("2026-12-10T12:00:00Z"), origem: "MANUAL" } as any));
+      expect((await situacao(id)).fatura).toBe("PAGO");
+      const { estornarRecebimento } = await import("@/lib/financeiro/perda-estorno-server");
+      const rec = await prisma.contaReceberRecebimento.findFirst({ where: { contaReceberId: conta } });
+      await prisma.$transaction((tx: any) => estornarRecebimento(tx, { empresaId: "e1", contaId: conta, recebimentoId: rec.id, motivo: "Pix devolvido ao cliente" } as any));
+      expect(await situacao(id)).toMatchObject({ fatura: "PC_RECEBIDO", contas: [["A_RECEBER", "EMITIDO"]] });
+    });
   });
 });

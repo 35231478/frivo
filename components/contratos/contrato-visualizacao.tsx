@@ -182,12 +182,13 @@ export interface ContratoVisualizacaoProps {
 /** As partes que só a climatização tem: juntas em Atendimento, recolhidas (o `?aba=` de cada uma abre) */
 /** O contrato renovado sem renovar os planos continua cobrando e para de gerar visita: fica à vista, fora do Atendimento */
 function FaixaVisitasParadas({ contratoId, locais, desde }: { contratoId: string; locais: number; desde: string }) {
+  const parou = desde < chaveDiaCivil(hojeDiaCivil());
   return (
     <div className="rounded-card border border-atencao/20 bg-atencao-claro px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-visitas-paradas={locais}>
       <CalendarClock className="w-5 h-5 shrink-0 text-atencao-texto" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-atencao-texto">{locais === 1 ? "1 local" : `${locais} locais`} sem visita programada desde {dataDaChave(desde)}.</p>
-        <p className="text-xs text-ink-muted">O plano de manutenção venceu e não gera mais OS. Renove o plano.</p>
+        <p className="text-sm font-semibold text-atencao-texto">{locais === 1 ? "1 local" : `${locais} locais`} sem visita programada {parou ? "desde" : "depois de"} {dataDaChave(desde)}.</p>
+        <p className="text-xs text-ink-muted">{parou ? "O plano de manutenção venceu e não gera mais OS. Renove o plano." : "O plano de manutenção termina antes do contrato. Renove o plano."}</p>
       </div>
       <a href={`/contratos/${contratoId}?aba=planos`} className="btn-outline !px-3 !py-1.5">Ver planos</a>
     </div>

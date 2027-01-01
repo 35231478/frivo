@@ -8,6 +8,7 @@ import { REQUISITOS_SENHA, problemaSenha } from "@/lib/acesso/senha";
 import { FormField } from "@/components/ui/form-field";
 import { CampoSenha } from "@/components/portal/campo-senha";
 import { CHAVE_EMAIL_DA_ENTRADA } from "@/lib/portal/senha-provisoria";
+import { entrarComASenhaCriada } from "@/app/(portal)/portal/actions";
 import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 
@@ -29,14 +30,19 @@ export function PortalDefinirSenhaForm({ erroDoLink, podePedirConvite, convite, 
     const problema = problemaSenha(senha);
     if (!erros.validar(problema ? { senha: problema } : senha !== confirmar ? { confirmar: "As senhas não são iguais." } : {})) return;
     setSalvando(true);
+    let entrou = false;
     try {
       const r = await fetch("/api/portal/definir-senha", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, senha }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a nova senha. Tente de novo."); return; }
       if (email) try { sessionStorage.setItem(CHAVE_EMAIL_DA_ENTRADA, email); } catch { /* sem armazenamento */ }
+      // A senha acabou de ser digitada duas vezes: a entrada vem junto, pela conferência de sempre. Não deu (rede, acesso
+      // bloqueado), fica a tela com o botão Entrar
+      entrou = !!email && (await entrarComASenhaCriada(email, senha).catch(() => false));
+      if (entrou) { router.replace("/portal/dashboard"); router.refresh(); return; }
       setOk(true);
       setTimeout(() => router.push("/portal/login"), 2500);
-    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { if (!entrou) setSalvando(false); }
   }
 
   if (podePedirConvite && !ok) return <ConviteVencido token={token} motivo={erroDoLink ?? ""} />;

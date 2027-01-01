@@ -9,7 +9,7 @@ import { descricaoDoAssunto } from "@/lib/portal/assunto-chamado";
 import { ChamadoForm } from "@/components/portal/chamado-form";
 import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { PortalTitulo } from "@/components/portal/portal-ui";
-import { AceitesPendentes } from "@/components/portal/aceites-pendentes";
+import { AceitesPendentes, AceitesPendentesRecolhidos } from "@/components/portal/aceites-pendentes";
 import { aceiteObrigatorioNoPortal, pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { gateDoChamado } from "@/lib/os/aceite";
 import { motivosUrgenciaDaEmpresa, prazosDoChamadoPortal, tiposProblemaDaEmpresa } from "@/lib/portal/chamado-urgencia-server";
@@ -53,7 +53,7 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
         voltar={escolhido ? { href: `/portal/equipamentos/${escolhido.id}`, rotulo: nomeNoPortal(escolhido) } : { href: "/portal/chamados", rotulo: "Chamados" }}
         titulo="Abrir chamado"
       />
-      <AceitesPendentes pendencias={pendencias} obrigatorio={bloqueado} />
+      {bloqueado ? <AceitesPendentes pendencias={pendencias} obrigatorio /> : <AceitesPendentesRecolhidos pendencias={pendencias} />}
       <ChamadoForm
         confirmacoesPendentes={bloqueado ? pendencias.length : 0}
         unidades={unidades}

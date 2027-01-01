@@ -58,6 +58,8 @@ interface MedicaoAcoesProps {
   boletosEmAberto?: number;
   /** Todas as cobranças em aberto já têm boleto no banco (cobrancasComBoleto): não oferece outro */
   comBoleto?: boolean;
+  /** Fatura da OS ainda sem nota: o boleto pode sair, com este aviso (lib/faturamento/boleto-sem-nota) e a soma que ele mostra */
+  boletoSemNota?: { aviso: string; valor: number } | null;
   /** O banco confirmou o boleto: o estorno não se faz em Contas a receber */
   pagaPeloBoleto?: boolean;
   /** Fatura de contrato liberada sem o número do pedido: dá para informar enquanto a nota não saiu */
@@ -113,7 +115,7 @@ const FEITO = (acao: string, doc: string): string => ({
   DESFAZER_BOLETO: "Registro do boleto desfeito.",
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0, comBoleto = false, pagaPeloBoleto = false, semPedido = false }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0, comBoleto = false, boletoSemNota = null, pagaPeloBoleto = false, semPedido = false }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -144,11 +146,14 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
 
   /** Emite no banco o boleto de cada cobrança em aberto da fatura (e o e-mail ao cliente, como na conta a receber) */
   async function emitirBoleto() {
-    if (!(await confirmar({ mensagem: "Emitir no banco ligado o boleto das cobranças em aberto desta fatura? O cliente recebe por e-mail.", confirmarTexto: "Emitir boleto", cancelarTexto: "Voltar" }))) return;
+    const semNota = status === "PC_RECEBIDO" ? boletoSemNota : null;
+    if (!(await confirmar({ ...(semNota && { titulo: "Emitir o boleto sem a nota?" }), mensagem: semNota ? `${semNota.aviso} O cliente recebe por e-mail.` : "Emitir no banco ligado o boleto das cobranças em aberto desta fatura? O cliente recebe por e-mail.", confirmarTexto: "Emitir boleto", cancelarTexto: "Voltar" }))) return;
     setCarregando("EMITIR_BOLETO");
     setFeedback(null);
     try {
-      const res = await fetch(`/api/medicoes/${medicaoId}/boleto`, { method: "POST" });
+      const res = await fetch(`/api/medicoes/${medicaoId}/boleto`, {
+        method: "POST", ...(semNota && { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ semNota: { valor: semNota.valor } }) }),
+      });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setFeedback({ tipo: d.teste ? "ok" : "erro", msg: d.erro ?? "Não foi possível emitir o boleto. Tente de novo." }); return; }
       toast(textoBoletosDaFatura(d), d.emailNaoSaiu?.length || d.emEspera?.length ? "info" : "sucesso");
@@ -298,6 +303,10 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
         onClick: () => { window.dispatchEvent(new Event(EVENTO_EMITIR_NOTA)); document.getElementById("nfse")?.scrollIntoView({ behavior: "smooth" }); } });
     }
     acoes.push({ id: "registrar-nf", passo: emiteNota ? undefined : "NOTA", rotulo: "Registrar NF emitida", icone: Receipt, dados: { "data-registrar-nf": "" }, onClick: () => setPainel(painel === "NF" ? null : "NF") });
+  }
+  // O boleto da fatura da OS não espera a nota: fica em Outras ações, e a nota continua sendo o próximo passo
+  if (emiteNoBanco && status === "PC_RECEBIDO" && boletoSemNota) {
+    acoes.push({ id: "emitir-boleto", rotulo: "Emitir boleto", icone: Receipt, dados: { "data-emitir-boleto-fatura": "sem-nota" }, carregando: "EMITIR_BOLETO", onClick: emitirBoleto });
   }
   // NF_EMITIDA: emitir o boleto no banco (com o banco ligado) ou registrar o gerado fora. Com o boleto já emitido por
   // Contas a receber, nenhum dos dois: o servidor recusa o segundo, e o passo é o recebimento

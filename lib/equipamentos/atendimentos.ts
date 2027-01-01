@@ -21,3 +21,9 @@ export function separarAtendimentos<T extends Evento>(eventos: readonly T[]): { 
 /** O título igual ao tipo de serviço não se escreve duas vezes na mesma linha */
 export const tituloRepetido = (e: Pick<EventoHistorico, "titulo" | "tipoServico">) =>
   !!e.tipoServico && semAcento(e.tipoServico.nome) === semAcento(e.titulo);
+
+/** A próxima manutenção da ficha. O equipamento baixado não anuncia nenhuma: a OS que ficou aberta segue na aba Atendimento */
+export function proximaVisita<T extends Pick<EventoHistorico, "data" | "status">>(eventos: readonly T[], ativo: boolean, agora: number): T | undefined {
+  if (!ativo) return undefined;
+  return eventos.filter((e) => e.status === "AGENDADA" && new Date(e.data).getTime() >= agora).sort((a, b) => a.data.localeCompare(b.data))[0];
+}

@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
-import { MOTIVO_CORTESIA_MAX, mostrarServicoAnterior, nomesDosTecnicos, textoPeca, textoServicoAnterior, type ServicoAnterior } from "@/lib/garantia/regras";
+import { MOTIVO_CORTESIA_MAX, mostrarServicoAnterior, nomesDosTecnicos, ondePecaFoiUsada, textoPeca, textoServicoAnterior, type ServicoAnterior } from "@/lib/garantia/regras";
 import type { SituacaoGarantia } from "@/lib/equipamento-garantia";
 
 export interface ConsultaGarantia {
@@ -94,7 +94,7 @@ export function AvisoGarantiaNovaOs({ consulta, emGarantia, onEmGarantia, onUsar
       {equipamentos.map((e) => (
         <p key={e.id} className="text-ink-muted" data-garantia-equipamento-nova-os>{e.rotulo}: garantia do fabricante até <span className="font-medium text-ink">{formatarData(e.fim)}</span></p>
       ))}
-      {pecas.map((p) => <p key={p.nome} className="text-ink-muted" data-garantia-peca-nova-os>{textoPeca(p)} (usada na {s!.rotulo}).</p>)}
+      {pecas.map((p) => <p key={`${p.osId}-${p.nome}-${p.equipamento ?? ""}`} className="text-ink-muted" data-garantia-peca-nova-os>{textoPeca(p)} {ondePecaFoiUsada(p)}.</p>)}
     </div>
   );
 }
