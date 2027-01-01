@@ -226,9 +226,20 @@ describe("Lista e cadastro como no Conta Azul", () => {
     await tela();
     expect(txt($("[data-barra-fixa] [data-contagem]"))).toBe("0 registros selecionados");
     expect(($("[data-acoes-lote]") as HTMLButtonElement).disabled).toBe(true);
+    // No celular ela só aparece com algo marcado
+    expect($("[data-barra-fixa]")!.hasAttribute("data-sem-marcados")).toBe(true);
     await clicar($('[data-selecao-linha="p1"]'));
+    expect($("[data-barra-fixa]")!.hasAttribute("data-sem-marcados")).toBe(false);
     expect(txt($("[data-barra-fixa] [data-contagem]"))).toBe("1 registro selecionado");
     expect(($("[data-acoes-lote]") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("o cartão do celular tem dois dados por linha, todos à vista, e os três quadros cabem na largura", async () => {
+    await tela();
+    const cartao = $('[data-cartao="p1"] dl')!;
+    expect(cartao.className).toContain("flex-wrap");
+    expect([...cartao.querySelectorAll("dt")].map(txt)).toEqual(["SKU", "Formato", "Valor (R$)", "Estoque disponível"]);
+    expect($("[data-faixa-quantidade] [data-cards]")!.className).not.toContain("min-w-max");
   });
 
   it("Ações da linha: na ordem do Conta Azul; o clique na linha abre para editar", async () => {

@@ -185,7 +185,7 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
   if (fixa) {
     const nenhuma = !exportar && acoes.length === 0 && itensLote.length === 0;
     return (
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" role="region" aria-label="Ações em lote" data-barra-massa data-barra-fixa>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" role="region" aria-label="Ações em lote" data-barra-massa data-barra-fixa data-sem-marcados={n === 0 || undefined}>
         <span className="tabular-nums text-ink" data-contagem aria-live="polite">{fmt(n)} {n === 1 ? "registro selecionado" : "registros selecionados"}</span>
         {!nenhuma && (
           <MenuAcoes rotulo="Ações em lote" ocupado={exportando} dadosGatilho={{ "data-acoes-lote": "" }} desabilitado={n === 0} motivo="Selecionar ao menos um registro"
