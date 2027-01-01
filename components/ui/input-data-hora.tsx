@@ -47,7 +47,9 @@ export const MSG_HORA_INVALIDA = "Informe um horário válido (hh:mm) para salva
 export function selecionarAoFocar(e: React.FocusEvent<HTMLInputElement>) {
   const el = e.currentTarget;
   if (!el.value) return;
-  setTimeout(() => { if (document.activeElement === el) el.select(); }, 0);
+  const antes = el.value;
+  // Quem já digitou antes da seleção não perde o primeiro dígito
+  setTimeout(() => { if (document.activeElement === el && el.value === antes) el.select(); }, 0);
 }
 
 export function InputDataHora({ value, onChange, onProblema, id, className, disabled, horaPadrao = "08:00", permiteSemHorario = false, semHorario = false, "aria-label": ariaLabel }: {

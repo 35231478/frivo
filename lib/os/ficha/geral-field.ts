@@ -22,12 +22,12 @@ export interface AtividadeCartao {
 const ms = (d: string | Date) => new Date(d).getTime();
 
 /**
- * Quanto a atividade durou de verdade, sem as pausas: "7h 4m 31s", como no Field. Em andamento conta até `agora`.
+ * Quanto a atividade durou de verdade, sem as pausas: "7h 4m 31s", como no Field. Em andamento conta até `agora`; com o término informado (o que já foi feito), até ele.
  * Sem início (ainda não começou), null.
  */
 export function duracaoRealMs(a: AtividadeCartao, agora: Date): number | null {
   if (!a.iniciadaEm) return null;
-  const fim = a.status === "CONCLUIDA" && a.concluidaEm ? ms(a.concluidaEm) : agora.getTime();
+  const fim = a.concluidaEm ? ms(a.concluidaEm) : agora.getTime();
   let total = Math.max(0, fim - ms(a.iniciadaEm));
   for (const p of a.pausas ?? []) {
     const ini = Math.max(ms(p.inicio), ms(a.iniciadaEm));

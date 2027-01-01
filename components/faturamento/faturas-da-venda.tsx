@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, Receipt } from "lucide-react";
+import { Receipt } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { cn, formatarMoeda, LABELS_STATUS_MEDICAO } from "@/lib/utils";
@@ -57,8 +57,8 @@ export function HistoricoFaturas({ f, podeVer = true, atualId }: { f: Faturament
             {x.nfNumero && <span className="text-xs text-ink-muted" data-nf>NF {x.nfNumero}</span>}
             <span className="ml-auto tabular-nums font-medium text-ink" data-valor-fatura>{formatarMoeda(x.valor)}</span>
             {podeVer && !atual && (
-              <Link href={`/financeiro/faturas/${x.id}`} className="inline-flex items-center gap-1 text-xs text-acento hover:underline max-md:min-h-11 max-md:px-2 max-md:-mr-2" data-abrir-fatura={x.id}>
-                Abrir <ExternalLink className="w-3 h-3" aria-hidden />
+              <Link href={`/financeiro/faturas/${x.id}`} className="btn-secondary" data-abrir-fatura={x.id}>
+                Abrir fatura
               </Link>
             )}
           </li>

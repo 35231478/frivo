@@ -82,6 +82,7 @@ import { localDePrestacao, localUnico, rotuloMunicipio } from "@/lib/fiscal/iss-
 import { Calculado, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { BlocoRecolhido, CampoVendedor, type DadosDaVenda, type VendaNaTela } from "@/components/orcamento/venda-campos";
 import type { PropostaState } from "@/components/orcamento/proposta-campos";
+import type { Desconto } from "@/lib/orcamentos/desconto-unico";
 import { RodapeTelaCheia, SairDaTela, TelaCheia } from "@/components/ui/tela-cheia";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 import { LOCAIS_SEM_BUSCA, localCombina } from "@/lib/locais/busca";
@@ -147,8 +148,12 @@ export interface ContratoNaVenda {
 /** O que a pessoa já digitou no contrato e a proposta também tem. Início e dia da geração só quando mudaram: os de hoje são só o padrão */
 export interface ContratoDigitado {
   nome: string; descricao: string; observacao: string; unidadeId: string | null;
+  /** Sem ele, a proposta mostrava o total dos itens cheio, e o contrato aprovado perdia os itens e o desconto */
+  desconto: Desconto | null;
   proposta: Partial<Pick<PropostaState, "valorMensal" | "frequenciaContrato" | "intervaloContrato" | "dataInicioContrato" | "vigenciaMeses" | "diaFaturamento" | "diaVencimentoContrato" | "responsavelTecnicoId" | "artId" | "artNumero">>;
   venda: { categoriaId: string; centroCustoId: string; contaBancariaId: string; observacaoPagamento: string; observacaoNota: string; vendedorId: string };
+  /** O término "Em uma data" que não fecha em meses inteiros: a proposta só conta meses, e a vigência vai em branco */
+  terminoFora: string | null;
 }
 
 interface ContratoFormProps {
@@ -600,14 +605,17 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
     const v = getValues(), texto = (x: unknown) => (typeof x === "string" ? x : "");
     const inicio = texto(v.dataInicio), dia = Number(v.diaFaturamento) || null;
     const locais = (v.unidadeIds ?? []) as string[];
+    // A data de término vira meses só quando fecha certo, e aí o início vai junto: sem ele, o término andaria
+    const fim = termino.emData ? texto(v.dataFim).slice(0, 10) : "", mesesDaData = fim ? mesesDoPeriodo(inicio || hoje, fim) : null;
     return {
       nome: texto(v.nome), descricao: texto(v.descricaoServicos), observacao: texto(v.observacoes), unidadeId: locais.length === 1 ? locais[0] : null,
+      desconto: desconto.valor ? { valor: desconto.valor, tipo: desconto.tipo ?? "VALOR" } : null,
       proposta: {
         ...(valorMensalVal && { valorMensal: String(valorMensalVal) }),
         frequenciaContrato: repeticao.periodicidade ?? "MENSAL", intervaloContrato: repeticao.intervaloMeses ?? null,
-        ...(inicio && inicio !== hoje && { dataInicioContrato: inicio }),
+        ...(inicio && (inicio !== hoje || mesesDaData) && { dataInicioContrato: inicio }),
         ...(dia && dia !== Number(hoje.slice(8)) && { diaFaturamento: String(dia) }),
-        ...(!termino.emData && { vigenciaMeses: termino.meses }),
+        ...(!termino.emData ? { vigenciaMeses: termino.meses } : fim && { vigenciaMeses: mesesDaData ? String(mesesDaData) : "" }),
         ...(v.tipoVencimento === "DIA_FIXO_MES" && v.diaFixoMes && { diaVencimentoContrato: String(v.diaFixoMes) }),
         ...(v.responsavelTecnicoId && { responsavelTecnicoId: v.responsavelTecnicoId }),
         ...(artSel.id && { artId: artSel.id, artNumero: artSel.numero ?? "" }),
@@ -616,6 +624,7 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
         categoriaId: texto(v.categoriaId), centroCustoId: texto(v.centroCustoId), contaBancariaId: texto(v.contaBancariaId),
         observacaoPagamento: texto(v.observacoesPagamento), observacaoNota: texto(v.observacaoNota), vendedorId,
       },
+      terminoFora: fim && !mesesDaData ? fim : null,
     };
   }
   const vencimentos = vencimentosPrevistos({

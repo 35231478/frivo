@@ -12,7 +12,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { faixasDeExecucao, partilharHoras } from "@/lib/tecnico/simultaneas";
-import { limitarJornada, type Intervalo } from "@/lib/projetos/custo-real";
+import { limitarJornada, trechosDeTrabalho, type Intervalo } from "@/lib/projetos/custo-real";
 import { quemConta, SELECT_QUEM_CONTA, type AtividadeComPresentes } from "@/lib/equipes/presentes";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -38,11 +38,13 @@ export function horasPartilhadas(alvos: readonly AtividadeHoras[], todas: readon
   const idsDosAlvos = new Set(alvos.map((a) => a.id));
   const out = new Map<string, number>();
   for (const [t, atividades] of porPessoa) {
-    const partes = partilharHoras([...atividades.values()].map((a) => ({ id: a.id, faixas: faixasDeExecucao(a.iniciadaEm!, a.concluidaEm!, a.pausas) })));
+    // Cada trecho separado por pausa que vira o dia tem o seu teto de jornada
+    const trechos = new Map([...atividades.values()].map((a) => [a.id, trechosDeTrabalho(a.iniciadaEm!, a.concluidaEm!, a.pausas)]));
+    const partes = partilharHoras([...atividades.values()].flatMap((a) => trechos.get(a.id)!.map((v, i) => ({ id: `${a.id}|${i}`, faixas: faixasDeExecucao(v.inicio, v.fim, a.pausas) }))));
     // Só as da pessoa (e não todas, para cada pessoa): num ano de empresa grande era o que mais demorava
     for (const a of atividades.values()) {
       if (!idsDosAlvos.has(a.id) || !a.iniciadaEm || !a.concluidaEm) continue;
-      out.set(`${a.id}|${t}`, limitarJornada(a.iniciadaEm, a.concluidaEm, partes.get(a.id) ?? 0));
+      out.set(`${a.id}|${t}`, Math.round(trechos.get(a.id)!.reduce((s, v, i) => s + limitarJornada(v.inicio, v.fim, partes.get(`${a.id}|${i}`) ?? 0), 0) * 10_000) / 10_000);
     }
   }
   return out;

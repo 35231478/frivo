@@ -66,12 +66,12 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 async function montar(props: Record<string, unknown> = {}, permissoes = permissoesTotais()) {
-  const [{ NovaVendaOuContrato }, { PermissoesProvider }] = await Promise.all([import("@/components/contratos/nova-venda-contrato"), import("@/components/providers/permissoes-provider")]);
+  const [{ NovaVendaOuContrato }, { PermissoesProvider }, { Avisos }] = await Promise.all([import("@/components/contratos/nova-venda-contrato"), import("@/components/providers/permissoes-provider"), import("@/components/ui/avisos")]);
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   await act(async () => {
-    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(NovaVendaOuContrato as any, { mode: "novo", clienteIdInicial: "c1", venda: VENDA, contrato: CONTRATO, ...BASE, ...props }) }));
+    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(NovaVendaOuContrato as any, { mode: "novo", clienteIdInicial: "c1", venda: VENDA, contrato: CONTRATO, ...BASE, ...props }), createElement(Avisos)) }));
   });
   await esperar();
 }
@@ -188,6 +188,19 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect(postContrato()).toMatchObject({ clienteId: "c1", status: "ATIVO", itens: [{ servicoId: "s1" }] });
   });
 
+  // Início em 23/12/2026: 22/06/2027 fecha 6 meses; 30/06/2027 não fecha, e antes virava 12 meses sem aviso
+  it.each([["22/06/2027", "6", HOJE], ["30/06/2027", null, null]])("Mandar antes como proposta com término em %s: vigência %s", async (data, meses, inicio) => {
+    await montar();
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    await escolher($$<HTMLSelectElement>("select").find((x) => [...x.options].some((o) => o.value === "DATA"))!, "DATA");
+    await digitar($("input[aria-label='Data de término']"), data);
+    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    expect(document.body.textContent!.includes("O término em 30/06/2027 não fecha em meses inteiros")).toBe(meses === null);
+    await salvar();
+    expect(postOrcamento()).toMatchObject({ vigenciaMeses: meses, dataInicioContrato: inicio });
+  });
+
   it("sem a permissão de orçamento, a proposta não é oferecida", async () => {
     await montar({ vendaInicial: "RECORRENTE", venda: undefined, soContrato: "Pede a permissão Orçamentos › Criar." });
     expect($$("[data-aguardar-assinatura] button[role=switch]")).toHaveLength(1);
@@ -205,6 +218,22 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect(postOrcamento()).toMatchObject({ tipo: "PROPOSTA_CONTRATO", nome: "Manutenção com PMOC", valorMensal: "500", diaFaturamento: "5", vigenciaMeses: "12", frequenciaContrato: "MENSAL" });
     // O início de hoje é só o padrão do formulário: a proposta aprovada depois começa no dia da conversão
     expect(postOrcamento().dataInicioContrato).toBeNull();
+  });
+
+  // À mão: 500,00 menos 50,00 = 450,00 por mês. A proposta sai com o mesmo total, e o contrato aprovado leva os itens e o desconto
+  it("Mandar antes como proposta leva o desconto: total e valor mensal iguais", async () => {
+    await montar();
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    await digitar($("[aria-label='Desconto em reais']"), "50,00");
+    expect($("[data-valor-do-contrato]")!.textContent).toContain("450,00");
+    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    expect($("[data-usar-total-itens]")).toBeNull();
+    await salvar();
+    const o = postOrcamento();
+    expect([Number(o.valorMensal), o.descontoServicos, o.tipoDescontoServicos]).toEqual([450, 50, "VALOR"]);
+    const { itensDaPropostaNoContrato } = await import("@/lib/contratos/itens-do-orcamento");
+    expect(itensDaPropostaNoContrato({ ...o, codigo: "ORC-1", totalGeral: 450 })).toMatchObject({ itens: [{ quantidade: 1, valorUnitario: 500 }], desconto: 50 });
   });
 
   it("proposta: o valor mensal igual ao total acompanha a revisão do preço; o combinado à mão não muda", async () => {

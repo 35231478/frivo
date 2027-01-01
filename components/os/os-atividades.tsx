@@ -544,7 +544,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     {/* D1: o tempo de execução sem as pausas (só o escritório vê) */}
                     {a.iniciadaEm && (a.pausas?.length ?? 0) > 0 && (
                       <span className="text-[10px] font-medium text-ink-muted" data-tempo-execucao>
-                        {resumoTempo(a.iniciadaEm, a.status === "CONCLUIDA" && a.concluidaEm ? a.concluidaEm : new Date().toISOString(), a.pausas)}
+                        {resumoTempo(a.iniciadaEm, a.concluidaEm ? a.concluidaEm : new Date().toISOString(), a.pausas)}
                       </span>
                     )}
                     {visitas.get(a.id) && (

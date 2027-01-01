@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Configurações › Orçamentos e propostas, na tela: número vazio ou fora da faixa é erro no campo e nada vai ao servidor;
- * no limite, salva; ISS acima de 5% avisa e não impede; "Preço pelo custo" volta ao padrão e some com a Frivo IA desligada.
+ * no limite, salva; ISS acima de 5% avisa e não impede; "Formação de preço" volta ao padrão e aparece com ou sem a Frivo IA.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactElement } from "react";
@@ -18,7 +18,7 @@ const servidor = vi.hoisted(() => ({ ia: true }));
 vi.mock("@/lib/auth", () => ({ auth: async () => ({ user: { id: "u1", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() } }) }));
 vi.mock("@/lib/prisma", () => ({ prisma: { configuracao: { upsert: async () => ({ orcamentoValidadeDias: 10, orcamentoNormas: [], issAliquota: 0 }) } } }));
 vi.mock("@/lib/modulos/servidor", async (orig) => ({ ...(await orig<object>()), temModulo: async (_e: string, m: string) => m === "frivoIa" && servidor.ia }));
-vi.mock("@/lib/ia/orcamento/preco-server", () => ({ lerConfigPreco: async () => ({ margemPct: 30, impostosPct: 10, custoKm: 2, custoVisita: 40 }) }));
+vi.mock("@/lib/ia/orcamento/preco-server", () => ({ lerConfigPreco: async () => ({ margemPct: 30, impostosPct: 10, custoKm: 2, custoVisita: 40, custoHora: null, kmVisita: null }), custoHoraDaEquipe: async () => ({ custoHora: 38.5, pessoas: 2 }) }));
 
 let root: Root, caixa: HTMLDivElement, enviados: any[];
 beforeEach(() => {
@@ -67,23 +67,24 @@ describe("Orçamentos e propostas", () => {
   });
 });
 
-describe("Preço pelo custo", () => {
+describe("Formação de preço", () => {
   it("Voltar ao padrão preenche e só grava no Salvar", async () => {
     const { PrecoCustoConfig } = await import("@/components/config/preco-custo-config");
-    await montar(createElement(PrecoCustoConfig, { podeEditar: true, inicial: { margemPct: 30, impostosPct: 10, custoKm: 2, custoVisita: 40 } }));
+    await montar(createElement(PrecoCustoConfig, { podeEditar: true, inicial: { margemPct: 30, impostosPct: 10, custoKm: 2, custoVisita: 40, custoHora: null, kmVisita: null } }));
     await clicar("[data-voltar-ao-padrao]");
     expect(enviados).toHaveLength(0);
     await clicar("[data-salvar-preco-custo]");
     // `antes` é o que a tela leu, para o servidor conferir a mudança de outra pessoa
-    expect(enviados.map(({ antes: _lido, ...corpo }) => corpo)).toEqual([{ margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null }]);
+    expect(enviados.map(({ antes: _lido, ...corpo }) => corpo)).toEqual([{ margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null }]);
   });
-  it("aparece com a Frivo IA ligada e some com ela desligada", async () => {
+  it("aparece com a Frivo IA ligada ou desligada (o cadastro do serviço usa), com a hora do Custo de pessoal como referência", async () => {
     const { TelaOrcamento } = await import("@/components/config/telas/orcamento");
     servidor.ia = true;
     expect(renderToStaticMarkup(await TelaOrcamento())).toContain("data-preco-custo-config");
     servidor.ia = false;
     const html = renderToStaticMarkup(await TelaOrcamento());
-    expect(html).not.toContain("data-preco-custo-config");
+    expect(html).toContain("data-preco-custo-config");
+    expect(html).toMatch(/38,50 \(Custo de pessoal\)/);
     expect(html).toContain("data-padroes-orcamento");
   });
 });

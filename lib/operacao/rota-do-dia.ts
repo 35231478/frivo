@@ -5,7 +5,7 @@ import type { AtividadeDoDia } from "@/lib/operacao/atividades-do-dia-server";
 const visita = (a: AtividadeDoDia, colaboradorId: string): VisitaDaRota => ({
   id: a.id, osId: a.osId, identificador: a.numero, cliente: a.cliente, localizacao: a.unidade?.nome ?? null,
   agendada: a.inicio ?? "", semHorario: a.semHorario, lat: a.unidade?.lat ?? null, lng: a.unidade?.lng ?? null,
-  fase: a.situacao === "CONCLUIDA" ? "FEITA" : ["EM_ANDAMENTO", "PAUSADA"].includes(a.situacao) ? "AGORA" : null, feitaEm: a.concluidaEm,
+  fase: a.situacao === "CONCLUIDA" || a.concluidaEm ? "FEITA" : ["EM_ANDAMENTO", "PAUSADA"].includes(a.situacao) ? "AGORA" : null, feitaEm: a.concluidaEm,
   colaboradorId, colaborador: null,
 });
 

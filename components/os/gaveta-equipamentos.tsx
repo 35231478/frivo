@@ -22,7 +22,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * escolhidos — a OS os vincula à 1ª atividade (o mesmo vínculo da execução por equipamento).
  * No celular ocupa a tela toda (o Drawer já é w-full abaixo de `sm`).
  */
-export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, unidades, selecionados, onConfirmar, criarLocal }: {
+export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, unidades, selecionados, onConfirmar, criarLocal, rota }: {
   aberto: boolean;
   onFechar: () => void;
   clienteId: string;
@@ -34,6 +34,8 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
   onConfirmar: (escolhidos: EquipamentoResumo[]) => void;
   /** Cliente sem local: cria o local daqui (o formulário já fica com ele) e segue para o equipamento */
   criarLocal?: (v: Record<string, string>) => Promise<OpcaoCadastro>;
+  /** De onde vem a lista, no app do técnico: lá só se escolhe, sem cadastrar */
+  rota?: string;
 }) {
   const [lista, setLista] = useState<EquipamentoResumo[] | null>(null);
   const [rascunho, setRascunho] = useState<Set<string>>(new Set());
@@ -45,7 +47,7 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
   // Os que já vinham escolhidos ao abrir: aparecem primeiro na lista
   const [iniciais, setIniciais] = useState<Set<string>>(new Set());
   const todosRef = useRef<HTMLInputElement>(null);
-  const podeCadastrar = usePodeCriar(EQUIPAMENTO.permissao);
+  const podeCadastrar = usePodeCriar(EQUIPAMENTO.permissao) && !rota;
   const podeCriarLocal = usePodeCriar(UNIDADE.permissao) && podeCadastrar && !!criarLocal;
   const [cadastrandoLocal, setCadastrandoLocal] = useState(false);
 
@@ -63,12 +65,12 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
     if (!aberto || !clienteId) return;
     let vivo = true;
     setLista(null); setFalhou(false);
-    fetch(`/api/equipamentos?clienteId=${encodeURIComponent(clienteId)}&resumo=1`)
+    fetch(`${rota ?? "/api/equipamentos"}?clienteId=${encodeURIComponent(clienteId)}&resumo=1`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => { if (vivo) setLista(Array.isArray(d) ? d : []); })
       .catch(() => { if (vivo) { setLista([]); setFalhou(true); } });
     return () => { vivo = false; };
-  }, [aberto, clienteId, tentativa]);
+  }, [aberto, clienteId, tentativa, rota]);
 
   const todos = useMemo(() => lista ?? [], [lista]);
   const locais = useMemo(() => locaisComEquipamento(todos), [todos]);

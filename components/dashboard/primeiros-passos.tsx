@@ -44,8 +44,8 @@ export function PrimeirosPassos({ dados }: { dados: Dados }) {
               {p.feito && p.complemento && <Link href={p.href} className="btn-secondary" data-passo-complemento>{p.complemento}</Link>}
               {!p.feito && (
                 <span className="flex basis-full flex-wrap items-center gap-2 pl-9 sm:basis-auto sm:pl-0">
-                  {p.outro && <Link href={p.outro.href} className={proximo ? "btn-primary" : "btn-secondary"} data-passo-outro>{p.outro.rotulo}</Link>}
-                  <Link href={p.href} className={proximo && !p.outro ? "btn-primary" : "btn-secondary"} data-passo-botao>{p.botao}</Link>
+                  {p.outro && <Link href={p.outro.href} className={proximo && p.outro.destaque ? "btn-primary" : "btn-secondary"} data-passo-outro>{p.outro.rotulo}</Link>}
+                  <Link href={p.href} className={proximo && !p.outro?.destaque ? "btn-primary" : "btn-secondary"} data-passo-botao>{p.botao}</Link>
                 </span>
               )}
             </li>

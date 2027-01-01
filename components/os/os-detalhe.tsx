@@ -80,13 +80,15 @@ const osConcluida = (os: { status?: string }) => os.status === "CONCLUIDA";
 /** Quanto tempo o painel fica destacado depois de a tela rolar até ele */
 const DESTAQUE_MS = 1600;
 
-export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInicial = false, verCusto = false }: {
+export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInicial = false, agendarInicial = false, verCusto = false }: {
   /** abaInicial: o ?aba= do link (as abas antigas abrem a seção que as absorveu: lib/os/abas) */
   os: any; abaInicial?: string;
   /** A versão da OS lida pela página (lib/os/versao-server): a tela pergunta se mudou e se atualiza sozinha */
   versao?: string;
   /** Parte 5c: o link ?conferir=1 ("Aprovar e abrir a próxima", Pendências) abre o painel Conferir */
   conferirInicial?: boolean;
+  /** ?agendar=1 (o orçamento aprovado): a OS sem visita abre já na data */
+  agendarInicial?: boolean;
   /** Custo na OS: a pessoa pode ver custo de compra (decidido no servidor; sem ela o custo nem vem nos itens) */
   verCusto?: boolean;
 }) {
@@ -125,6 +127,8 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
   const [vinculosQtd, setVinculosQtd] = useState<number>(() => vinculosDaOs(os).length + (typeof os.vinculosQtd === "number" ? os.vinculosQtd : 0));
   /** Parte 2: a atividade aberta em "Editar atividade" (no lugar da Geral) */
   const [editandoAtividade, setEditandoAtividade] = useState<any | null>(null);
+  /** "Agendar visita": a data já vem com o próximo horário; editar a atividade por outro motivo não marca nada */
+  const [sugerirData, setSugerirData] = useState(false);
   const [abrirNfse, setAbrirNfse] = useState(false);
   const [erroAcao, setErroAcao] = useState("");
   // Corrigir ou estornar um material do campo muda os destaques da conferência: o aviso relê
@@ -247,7 +251,7 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
     if (d.tipo === "painel") {
       // "Agendar visita" com a atividade já criada e sem data: abre a atividade, onde a data se escolhe
       const semData = d.agendar ? (os.atividades ?? []).find((a: any) => a.status === "AGENDADA" && !a.dataAgendada) : null;
-      if (semData) { setEditandoAtividade(semData); return; }
+      if (semData) { setSugerirData(true); setEditandoAtividade(semData); return; }
       // OS sem atividade: "Agendar visita" já abre o formulário da nova atividade no painel
       if (d.nova) setPedirNova((v) => v + 1);
       // 24/12: no celular, "Acompanhar" abre a visita em andamento e vai até ela (com várias visitas, as concluídas vêm antes)
@@ -269,6 +273,12 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
       (alvo as HTMLElement | null)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
     }, 0);
   }
+  useEffect(() => {
+    if (!agendarInicial || !pode("ordens", "editar") || !["ABERTA", "AGUARDANDO_ATENDIMENTO"].includes(initialOs.status)) return;
+    // Fora do endereço: recarregar a página depois de agendar não volta à edição
+    try { window.history.replaceState(window.history.state, "", window.location.pathname); } catch { /* sem history */ }
+    if (!(initialOs.atividades ?? []).some((a: any) => a.dataAgendada || a.iniciadaEm)) irAoDestino({ tipo: "painel", ...(initialOs.atividades?.length ? { agendar: true } : { nova: true }) });
+  }, [agendarInicial]); // eslint-disable-line react-hooks/exhaustive-deps
   // Gerar medição (OS de contrato) e Emitir NFS-e: as mesmas regras do cabeçalho de antes
   const podeGerarMedicao = temFinanceiro && !!os.contrato && os.status === "CONCLUIDA" && !os.nadaACobrar && pode("financeiro", "medicoes");
   // QA-04: sem nada a cobrar, não há nota a emitir
@@ -430,7 +440,7 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
       {editandoAtividade ? (
         /* Parte 2: Editar atividade toma o lugar da Geral, como no Field ("‹ Geral › Editar atividade" no lugar das abas) */
         <div className="os-central">
-          <EditarAtividadePagina key={editandoAtividade.id} osId={os.id} atividade={editandoAtividade}
+          <EditarAtividadePagina key={editandoAtividade.id} osId={os.id} atividade={editandoAtividade} sugerirData={sugerirData}
             onSalvo={() => { setEditandoAtividade(null); toast("Atividade salva."); router.refresh(); }} />
         </div>
       ) : aba === "geral" ? (
@@ -472,7 +482,7 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
         <div className="os-col-atendimento space-y-4 min-w-0" data-coluna-atendimento>
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
           <AtendimentoOs ref={painelRef} os={os} versao={versao} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita} abrirNova={pedirNova}
-            onEditarAtividade={(a) => { setEditandoAtividade(a); document.querySelector("[data-os-central]")?.scrollIntoView?.({ block: "start" }); }}
+            onEditarAtividade={(a) => { setSugerirData(false); setEditandoAtividade(a); document.querySelector("[data-os-central]")?.scrollIntoView?.({ block: "start" }); }}
             rodape={
               /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase
                  do topo e enviar, copiar o link e colher a assinatura estão no botão "Pedir a confirmação do cliente" ou no Compartilhar */

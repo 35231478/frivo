@@ -6,7 +6,7 @@
  * pode ver custo de compra (lib/estoque/custo-acesso): sem a permissão, nada daqui chega à tela nem ao editor.
  */
 import { prisma } from "@/lib/prisma";
-import { custosMedios } from "@/lib/estoque/custo";
+import { fontesDeCusto } from "@/lib/estoque/custo-referencia";
 import { custosPorHora } from "@/lib/projetos/custo-real-server";
 import { chaveCatalogo } from "@/lib/precos/trava-tabela";
 import { precosDaTabelaDoCliente } from "@/lib/precos/trava-tabela-server";
@@ -22,11 +22,12 @@ export async function lerConfigPreco(empresaId: string): Promise<ConfigPreco> {
   return {
     margemPct: Number(c.margemPct), impostosPct: Number(c.impostosPct),
     custoKm: c.custoKm == null ? null : Number(c.custoKm), custoVisita: c.custoVisita == null ? null : Number(c.custoVisita),
+    custoHora: c.custoHora == null ? null : Number(c.custoHora), kmVisita: c.kmVisita == null ? null : Number(c.kmVisita),
   };
 }
 
 export async function salvarConfigPreco(empresaId: string, usuarioId: string, c: ConfigPreco): Promise<ConfigPreco> {
-  const data = { margemPct: c.margemPct, impostosPct: c.impostosPct, custoKm: c.custoKm, custoVisita: c.custoVisita, atualizadoPor: usuarioId };
+  const data = { margemPct: c.margemPct, impostosPct: c.impostosPct, custoKm: c.custoKm, custoVisita: c.custoVisita, custoHora: c.custoHora, kmVisita: c.kmVisita, atualizadoPor: usuarioId };
   await prisma.orcamentoPrecoCusto.upsert({ where: { empresaId }, create: { empresaId, ...data }, update: data });
   return lerConfigPreco(empresaId);
 }
@@ -42,35 +43,12 @@ export async function custoHoraDaEquipe(empresaId: string): Promise<{ custoHora:
   return { custoHora: custoHoraMedio(custos), pessoas: custos.length };
 }
 
-/**
- * O custo da última nota de compra de cada produto (por unidade do produto: valor unitário ÷ fator de conversão),
- * para o produto que ainda não tem entrada com custo no estoque. Só notas da empresa.
- */
-export async function custosDeNota(empresaId: string, produtoIds: readonly string[]): Promise<Map<string, number>> {
-  const ids = [...new Set(produtoIds)];
-  const mapa = new Map<string, number>();
-  if (!ids.length) return mapa;
-  const itens = await prisma.notaCompraItem.findMany({
-    where: { produtoId: { in: ids }, nota: { empresaId } },
-    orderBy: [{ nota: { dataEmissao: "desc" } }, { criadoEm: "desc" }],
-    select: { produtoId: true, valorUnitario: true, fatorConversao: true },
-  });
-  for (const it of itens) {
-    if (!it.produtoId || mapa.has(it.produtoId)) continue;
-    const fator = Number(it.fatorConversao) > 0 ? Number(it.fatorConversao) : 1;
-    const custo = Number(it.valorUnitario) / fator;
-    if (custo > 0) mapa.set(it.produtoId, custo);
-  }
-  return mapa;
-}
-
 /** Tudo o que a regra precisa para as linhas dadas (uma consulta por fonte) */
 export async function insumosDeCusto(empresaId: string, produtoIds: readonly string[]): Promise<InsumosDeCusto & { pessoas: number }> {
   const ids = [...new Set(produtoIds)];
-  const [config, medios, equipe] = await Promise.all([lerConfigPreco(empresaId), custosMedios(empresaId, ids), custoHoraDaEquipe(empresaId)]);
-  const semMedio = ids.filter((id) => !medios.has(id));
-  const notas = semMedio.length ? await custosDeNota(empresaId, semMedio) : new Map<string, number>();
-  return { config, custosMedios: medios, custosDeNota: notas, custoHora: equipe.custoHora, pessoas: equipe.pessoas };
+  const [config, fontes, equipe] = await Promise.all([lerConfigPreco(empresaId), fontesDeCusto(empresaId, ids), custoHoraDaEquipe(empresaId)]);
+  // A hora informada pela empresa vale antes da média do Custo de pessoal
+  return { config, custosMedios: fontes.medios, custosDeNota: fontes.notas, custosInformados: fontes.informados, custoHora: config.custoHora ?? equipe.custoHora, pessoas: equipe.pessoas };
 }
 
 /** A linha da lista como a regra lê */
