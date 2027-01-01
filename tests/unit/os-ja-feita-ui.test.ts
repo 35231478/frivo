@@ -10,6 +10,7 @@ import { permissoesTotais } from "@/lib/permissoes";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import { ModulosProvider } from "@/components/providers/modulos-provider";
 import { JaFeitaClient } from "@/components/os/ja-feita/ja-feita-client";
+import { JaFeitosPorConferir } from "@/components/os/ja-feita/por-conferir";
 import { CARTAO_VAZIO } from "@/lib/os/ja-feita/cartao";
 import { guardar } from "@/lib/os/ja-feita/guardadas";
 
@@ -143,5 +144,32 @@ describe("OS do que já foi feito, na tela", () => {
     await clicar($("[data-registrar-os]"));
     await esperar(10);
     expect(de("/api/tecnico/sync").flatMap((p) => p.corpo.operacoes).filter((o) => o.tipo === "fotoOs").map((o) => o.dados.legenda ?? null)).toEqual(["Antes da limpeza", null]);
+  });
+});
+
+describe("o que ficou guardado no celular aparece no Meu dia até virar OS", () => {
+  const base = { usuarioId: "u-dia", criadaEm: new Date().toISOString(), audios: [], leituras: [], fotos: [] };
+  const mostrar = async (usuarioId = "u-dia") => { await act(async () => { root.render(createElement(JaFeitosPorConferir, { usuarioId })); }); await esperar(); };
+  const linha = () => $("[data-ja-feitos-por-conferir]");
+
+  it("o relato por conferir, o confirmado (sobe sozinho) e o que o servidor não aceitou", async () => {
+    await mostrar();
+    expect(linha()).toBeNull();
+    await guardar({ ...base, chave: "k-subindo", fala: "troquei o capacitor", confirmadaEm: new Date().toISOString() });
+    await esperar();
+    expect(linha()).toBeNull();
+    await guardar({ ...base, chave: "k-relato", fala: "limpei o split" });
+    await esperar();
+    expect(linha()!.textContent).toBe("Serviço já feitoFalta conferir");
+    linha()!.addEventListener("click", (e) => e.preventDefault());
+    await clicar(linha());
+    expect(window.sessionStorage.getItem("frivo:ja-feita-aberta")).toBe("k-relato");
+    await guardar({ ...base, chave: "k-recusado", fala: "x", confirmadaEm: new Date().toISOString(), erro: "Cliente não encontrado." });
+    await esperar();
+    expect(linha()!.textContent).toBe("2 serviços já feitosFalta conferir");
+  });
+  it("num aparelho dividido, o de outra pessoa não aparece", async () => {
+    await mostrar("u-outro");
+    expect(linha()).toBeNull();
   });
 });
