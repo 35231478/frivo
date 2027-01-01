@@ -208,6 +208,17 @@ describe("tela: Importar receitas e despesas", () => {
     expect(JSON.parse(enviados.at(-1)!.body.get("ligacoes") as string)).toEqual({ data_de_competencia: null, vencimento: "Vencimento" });
     expect([campo().value, etapa()]).toEqual(["", "conferencia"]);
   });
+  it("a conferência conta as linhas com contrato que seguem o vencimento; com o vencimento para todas, a frase some", async () => {
+    const colunas = (c: string | null) => ({ cabecalho: ["Emissão", "Vencimento", "Contrato"], ligadas: { data_de_competencia: c, vencimento: "Vencimento", contrato: "Contrato" }, faltando: [] });
+    const comContrato = (n: number, tipo: string) => ({ ...linha(n, tipo, "Mensalidade"), valores: { contrato: "CT-101" } });
+    const linhas = [comContrato(2, "RECEITA"), linha(3, "RECEITA", "Conserto"), comContrato(4, "DESPESA")];
+    const p = (c: string | null) => ({ status: 200, json: previa({ linhas, resumo: { total: 3, criar: 3, atualizar: 0, erros: 0, avisos: 0 }, colunas: colunas(c) }) });
+    rede([p("Emissão"), p("Emissão"), p(null)]);
+    await pagina(); await escolherArquivo(); await clicar($("[data-acao='continuar']"));
+    expect(txt($("[data-contrato-pelo-vencimento]"))).toBe("1 linha com contrato segue a data de vencimento.");
+    await digitar($("[data-campo='competencia-da-planilha']") as HTMLSelectElement, "");
+    expect($("[data-contrato-pelo-vencimento]")).toBeNull();
+  });
 
   it("a baixa antiga em conta sem saldo inicial e a linha já lançada que mudou avisam na conferência", async () => {
     const jaPaga = { ...linha(3, "RECEITA", "Visita", ["Já lançada: CR-0009."]), status: "fora", avisos: ["Baixada na planilha em 04/03/2027 e em aberto no Frivo (R$ 400,00). Registre o recebimento na CR-0009."] };

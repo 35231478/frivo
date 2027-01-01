@@ -38,7 +38,7 @@ import { avisoDaJaLancada, avisosDeParecidas, chavesDaLinha, type Chave, type Li
 import { planosForaDoContratoDoCliente, planosForaDosContratos } from "@/lib/importacao/locais-fora";
 import { conferirIguais, type ContaDaLinha, type LinhaComConta } from "@/lib/importacao/contas-iguais";
 import { comNomesDeFora } from "@/lib/importacao/nomes-de-fora";
-import { APELIDOS_EMISSAO } from "@/lib/importacao/competencia-emissao";
+import { APELIDOS_EMISSAO, mensalidadePeloVencimento } from "@/lib/importacao/competencia-emissao";
 import { telefonesDaCelula } from "@/lib/importacao/telefones";
 import { diferencasDoContrato, msgContratoIgual, msgContratoMudou, msgMudouNaPlanilha, type ContratoNoFrivo } from "@/lib/importacao/comparar";
 import { CHAVE_DESPESA, chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
@@ -1788,12 +1788,13 @@ const receitas: DefImportacao = {
   soCadastra: "A planilha só lança receitas novas. A que já existe (mesmo cliente, código de referência e vencimento; sem código, mesmo cliente, descrição, vencimento e valor) fica de fora na prévia (não é erro): importar a mesma planilha de novo não duplica nada. Para mudar uma receita, use Editar na lista.",
   avisoPrevia: "Cada linha é uma receita à vista, como na Nova receita: sem rateio, parcelamento ou repetição (faça esses pela Nova receita). Com data do recebimento, a receita entra recebida pelo valor inteiro, na conta de recebimento. A importação não emite boleto nem envia e-mail ao cliente.",
   conferirIguais: iguaisDoLado("receber"), avisarPlanilha: avisarDoFrivo("clienteId"),
+  prepararLinha: (ligar) => mensalidadePeloVencimento(ligar, receitas.colunas),
   colunas: [
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente, já cadastrado nesta empresa (cadastre o cliente antes)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente", "cnpj_cpf_cliente_fornecedor", ...APELIDOS_DOC_CLIENTE, ...APELIDOS_NOME_CLIENTE] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da receita (até ${MAX_DESCRICAO_RECEITA} caracteres)`, exemplo: "Manutenção preventiva de janeiro", apelidos: ["historico", "descricao_da_receita"] },
     { chave: "valor", tipo: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00)", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_receita", "valor_bruto", "valor_da_conta", "valor_conta", "valor_da_parcela", "valor_do_documento", ...APELIDOS_VALOR_ORIGINAL] },
     { chave: "vencimento", tipo: "data", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
-    { chave: "data_de_competencia", tipo: "data", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a receita pertence (dd/mm/aaaa). Sem a coluna, vale a data de emissão. Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia", ...APELIDOS_EMISSAO] },
+    { chave: "data_de_competencia", tipo: "data", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a receita pertence (dd/mm/aaaa). Sem a coluna, vale a data de emissão; com contrato, o vencimento. Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia", ...APELIDOS_EMISSAO] },
     { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de receita ativa (Financeiro › Categorias). Obrigatória, como na Nova receita", exemplo: "Receitas de Serviços", apelidos: ["categoria_financeira", "plano_de_contas", "categoria_1"] },
     { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome de um centro de custo ativo (opcional)", exemplo: "", apelidos: ["centro_custo", "centro", "centro_de_custo_1"] },
     { chave: "conta_de_recebimento", titulo: "conta_de_recebimento", ajuda: "Nome de uma conta bancária ativa (Contas bancárias). Vazio = a conta padrão da empresa", exemplo: "", apelidos: ["conta", "conta_bancaria", "banco", "conta_recebimento"] },
@@ -1863,6 +1864,7 @@ const receitas: DefImportacao = {
       [descricao, cliente ?? (doc ? formatarDocumento(doc) : texto(v.cnpj_cpf))].filter(Boolean).join(" — "),
       valor !== undefined ? formatarMoeda(valor) : null,
       vencimento ? `vence ${dataBR(vencimento)}` : null,
+      ref ? `${ctx.mapas?.numeroDoContrato?.get(contratoId!) ?? contratoTxt}, mensalidade de ${String(ref.refMes).padStart(2, "0")}/${ref.refAno}` : null,
     ].filter(Boolean).join(" · ");
     if (erros.length) return { ok: false, erros, rotulo };
 

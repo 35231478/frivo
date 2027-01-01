@@ -255,7 +255,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
           <p className="text-xs text-ink-muted">Cada um entra com o nome e o documento. Complete o resto na ficha.</p>
         </div>
       )}
-      {etapa === "conferencia" && previa && <CompetenciaDaPlanilha ligar={previa.colunas} colunas={COLUNAS_LANCAMENTOS} ocupado={!!ocupado} onTrocar={(l) => { setLigacoes(l); void conferir({ ligacoes: l }); }} />}
+      {etapa === "conferencia" && previa && <CompetenciaDaPlanilha ligar={previa.colunas} colunas={COLUNAS_LANCAMENTOS} linhas={previa.linhas} ocupado={!!ocupado} onTrocar={(l) => { setLigacoes(l); void conferir({ ligacoes: l }); }} />}
       {etapa === "conferencia" && previa && (
         <Conferencia p={previa} conta={conta} ocupado={!!ocupado} onConta={(v) => { setConta(v); void conferir({ conta: v }); }}
           onErros={() => baixarErros(previa.linhas)} baixando={ocupado === "baixando"} />

@@ -160,6 +160,8 @@ export interface DefImportacao {
    * opcionais iguais a ele já chegam vazias, e as obrigatórias a própria linha confere com `mesmoValor`.
    */
   validar: (v: Record<string, Celula>, ctx: ContextoImportacao, atual?: Record<string, string>, mudou?: string[], /** A conta do Frivo que é esta linha (null: nenhuma). Ausente = a própria linha procura */ propria?: string | null) => ResultadoLinha;
+  /** Ajuste da linha que depende de como as colunas foram ligadas, antes de `validar` (ex.: lib/importacao/competencia-emissao) */
+  prepararLinha?: (colunas: LigacaoColunas) => (v: Record<string, Celula>) => void;
   /**
    * Receitas e despesas (D-71): duas linhas iguais são duas contas. As linhas da planilha inteira são ligadas às contas
    * do Frivo, uma a uma, e a que sobra entra com aviso. Com isso, a chave repetida na planilha não é erro.
@@ -415,6 +417,7 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
     if (!c.tipo || i === undefined) continue;
     for (const [k, e] of errosDeFormato(c.tipo, c.titulo, corpo.map(({ l }) => l[i] ?? null))) deFormato.set(corpo[k].linha, [...(deFormato.get(corpo[k].linha) ?? []), e]);
   }
+  const preparar = def.prepararLinha?.(colunas);
   const vistas = new Map<string, number>(); // chave de dedup → primeira linha da planilha
   const inteiras = new Map<number, string>(); // linha da planilha → tudo que ela traz
   const contas = new Map<number, ContaDaLinha>();
@@ -430,6 +433,7 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
     const acento = avisoDeAcento(original[linha - 1], l);
     const atual = ctx.atuais?.get(texto(v.id_sistema) ?? "");
     if (atual) for (const c of def.colunas) if (!c.obrig && c.chave !== "id_sistema" && mesmoValor(v[c.chave], atual[c.chave])) v[c.chave] = null;
+    preparar?.(v);
     let r: ResultadoLinha;
     const mudou = colunasMudadas(def, ctx, v);
     if (mudou && !mudou.length) return { linha, status: "fora", rotulo: String(v[def.colunas[0].chave] ?? ""), erros: [MSG_LINHA_IGUAL], valores };

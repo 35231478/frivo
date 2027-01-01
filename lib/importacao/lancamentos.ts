@@ -4,7 +4,7 @@
  * (categoria, centro de custo, cliente, fornecedor) e a leitura da linha, que passa pelas mesmas regras das planilhas
  * de receitas e de despesas (lib/importacao/entidades), sem repetir nenhuma.
  */
-import { APELIDOS_EMISSAO } from "@/lib/importacao/competencia-emissao";
+import { APELIDOS_EMISSAO, mensalidadePeloVencimento } from "@/lib/importacao/competencia-emissao";
 import type { Celula } from "@/lib/folha/planilha";
 import { tipoDocumento } from "@/lib/documento";
 import { clienteSemDocumentoPeloNome } from "@/lib/clientes/sem-documento";
@@ -47,7 +47,7 @@ export function leituraSugerida(cabecalho: Celula[], valores: Celula[]): Leitura
 }
 
 export const COLUNAS_LANCAMENTOS: DefImportacao["colunas"] = [
-  { chave: "data_de_competencia", titulo: "data_de_competencia", tipo: "data", ajuda: "O mês a que o lançamento pertence (dd/mm/aaaa). Sem a coluna, vale a data de emissão. Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia", ...APELIDOS_EMISSAO] },
+  { chave: "data_de_competencia", titulo: "data_de_competencia", tipo: "data", ajuda: "O mês a que o lançamento pertence (dd/mm/aaaa). Sem a coluna, vale a data de emissão; com contrato, o vencimento. Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia", ...APELIDOS_EMISSAO] },
   { chave: "vencimento", titulo: "vencimento", tipo: "data", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
   { chave: "data_da_baixa", titulo: "data_da_baixa", tipo: "data", ajuda: "Só para o que já foi recebido ou pago (dd/mm/aaaa): entra com a baixa do valor inteiro, na conta financeira", exemplo: "", apelidos: ["data_do_recebimento", "data_recebimento", "data_de_recebimento", "recebido_em", "data_do_pagamento", "data_pagamento", "data_de_pagamento", "pago_em"] },
   { chave: "valor", titulo: "valor", tipo: "valor", obrig: true, ajuda: "Em reais, com até duas casas. Entrada: 1.250,00. Saída, com o sinal de menos: -154,00", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_bruto", "valor_da_receita", "valor_da_despesa", ...APELIDOS_VALOR_ORIGINAL] },
@@ -278,6 +278,7 @@ export function defLancamentos(leitura: Leitura, ctx: ContextosLancamentos, cont
       const juntar = <V,>(ms: Map<number, V>[]) => new Map(ms.flatMap((m) => [...m]));
       return { destino: juntar(lados.map((x) => x.destino)), avisos: juntar(lados.map((x) => x.avisos)), erros: juntar(lados.map((x) => x.erros)), vistas: new Set(lados.flatMap((x) => [...x.vistas])) };
     },
+    prepararLinha: (ligar) => mensalidadePeloVencimento(ligar, COLUNAS_LANCAMENTOS, (v) => tipoDaLinha(v.valor, leitura) === "RECEITA"),
     // Cada lado compara com as contas dele
     avisarPlanilha: (linhas, todas) => new Map([
       ...(receitas ? IMPORTACOES.receitas.avisarPlanilha!(linhas, todas, receitas) : []), ...(despesas ? IMPORTACOES.despesas.avisarPlanilha!(linhas, todas, despesas) : []),
