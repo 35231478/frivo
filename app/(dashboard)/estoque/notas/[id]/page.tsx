@@ -27,6 +27,7 @@ import { PedidoDaNota } from "@/components/compras/pedido-da-nota";
 import { DescartarNota } from "@/components/compras/descartar-nota";
 import { sugestoesDaNota, vinculosDaNota } from "@/lib/compras/conciliacao-server";
 import { PEDIDO_ABERTO_PARA_NF, sugestoesParaTela } from "@/lib/compras/conciliacao";
+import { comprasRecebidasSemNota } from "@/lib/compras/nota-na-compra-lancada-server";
 import { produtosParecidos } from "@/lib/compras/produtos-da-nota-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
@@ -119,6 +120,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
           pedidos={lanca && compras ? await pedidosAbertos(u.empresaId) : []}
           sugestoes={sugestoesParaTela(conc?.sugestoes ?? [])}
           automaticoId={conc?.automatico?.pedidoId ?? null}
+          recebidas={await comprasRecebidasSemNota(u.empresaId, nota.id)} podeVincular={compras}
           podeLancar={lanca && !cancelada}
           cancelada={lanca && cancelada}
           motivoSemLancar={lanca ? (cancelada ? "A NF foi cancelada pelo emitente." : null) : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Compras › Lançar notas de compra."}
