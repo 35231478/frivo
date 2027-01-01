@@ -70,6 +70,18 @@ async function saidasDoOrcamento(empresaId: string, orcamentoId: string, db: Db)
   return r;
 }
 
+/** Os pedidos de compra em aberto. De cada um conta só o que ainda não chegou: o recebido já está no saldo (ou saiu para a OS) */
+export async function pedidosAbertos(where: Prisma.PedidoCompraInternoWhereInput, db: Db = prisma): Promise<PedidoAbertoResumo[]> {
+  const pedidos = await db.pedidoCompraInterno.findMany({
+    where,
+    orderBy: { criadoEm: "desc" },
+    select: { id: true, numero: true, status: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
+  });
+  return pedidos.filter((p) => !pedidoEncerrado(p.status)).map((p) => ({
+    id: p.id, numero: p.numero, status: p.status, itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: Math.max(0, arred(Number(i.quantidade) - recebidoDoItem(i))) })),
+  }));
+}
+
 /** O que falta no estoque para este orçamento e o que já está pedido (só a empresa da sessão). */
 export async function situacaoDosFaltantes(empresaId: string, orcamentoId: string, db: Db = prisma): Promise<SituacaoFaltantes | null> {
   const o = await db.orcamento.findFirst({
@@ -84,19 +96,11 @@ export async function situacaoDosFaltantes(empresaId: string, orcamentoId: strin
   // Kit de produtos: o que falta comprar são os itens dele
   const necessidade = await abrirKits(empresaId, necessidadePorProduto({ produtos: o.produtos, materiais: o.servicos.flatMap((s) => s.materiais) }), db);
   const ids = [...necessidade.keys()];
-  const [produtos, pedidos, saiu] = await Promise.all([
+  const [produtos, abertos, saiu] = await Promise.all([
     ids.length ? db.produto.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true, unidade: true, controlaEstoque: true, saldo: true } }) : Promise.resolve([]),
-    db.pedidoCompraInterno.findMany({
-      where: { empresaId, orcamentoId: o.id },
-      orderBy: { criadoEm: "desc" },
-      select: { id: true, numero: true, status: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
-    }),
+    pedidosAbertos({ empresaId, orcamentoId: o.id }, db),
     saidasDoOrcamento(empresaId, o.id, db),
   ]);
-  // Do pedido aberto conta só o que ainda não chegou: o recebido já está no saldo (ou saiu para a OS)
-  const abertos: PedidoAbertoResumo[] = pedidos.filter((p) => !pedidoEncerrado(p.status)).map((p) => ({
-    id: p.id, numero: p.numero, status: p.status, itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: Math.max(0, arred(Number(i.quantidade) - recebidoDoItem(i))) })),
-  }));
   const faltantes = faltantesDoOrcamento(
     necessidade,
     produtos.map((p) => ({ id: p.id, nome: p.nome, unidade: p.unidade, controlaEstoque: p.controlaEstoque, disponivel: arred(Number(p.saldo)) })),
