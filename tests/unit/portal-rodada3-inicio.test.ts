@@ -35,6 +35,13 @@ describe("o título que o cliente entende", () => {
     expect(servicoParaOCliente({ tipos: [], descricao: "a".repeat(80) })).toHaveLength(60);
     expect(servicoParaOCliente({ tipos: [], descricao: "  " })).toBeNull();
   });
+  it("o chamado aberto pelo cliente mantém o nome que ele deu depois de agendado; a OS do escritório segue com o tipo", () => {
+    const agendado = { tipos: ["Manutenção corretiva"], tipoProblema: "Não gela", descricao: "[Não gela] Sala da diretoria" };
+    for (const origem of ["PORTAL_CLIENTE", "WHATSAPP"]) expect(servicoParaOCliente({ ...agendado, origem })).toBe("Não gela");
+    expect(servicoParaOCliente({ ...agendado, tipoProblema: null, descricao: "Pinga no salão", origem: "PORTAL_CLIENTE" })).toBe("Pinga no salão");
+    expect(servicoParaOCliente({ tipos: ["Manutenção corretiva"], descricao: "", origem: "PORTAL_CLIENTE" })).toBe("Manutenção corretiva");
+    for (const origem of ["MANUAL", "RECORRENTE", null]) expect(servicoParaOCliente({ ...agendado, origem })).toBe("Manutenção corretiva");
+  });
   it("onde: o local e o equipamento (ou a contagem), cada um no seu espaço", () => {
     expect(ondeDoServico({ unidade: "Matriz", equipamento: "Split recepção", equipamentos: 3 })).toEqual(["Matriz", "Split recepção"]);
     expect(ondeDoServico({ unidade: "Matriz", equipamento: null, equipamentos: 8 })).toEqual(["Matriz", "8 equip."]);

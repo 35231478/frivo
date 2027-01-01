@@ -42,11 +42,11 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
     // O dia é o da agenda da OS (lib/portal/agenda-server), o mesmo do Início e do chamado
     osComVisita(doCliente, LIMITE_PROXIMAS).then((ids) => prisma.ordemServico.findMany({
       where: { ...doCliente, id: { in: ids } },
-      select: { id: true, numero: true, chamadoNumero: true, status: true, tipoProblema: { select: { nome: true } }, descricao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
+      select: { id: true, numero: true, chamadoNumero: true, status: true, origem: true, tipoProblema: { select: { nome: true } }, descricao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
     })),
     prisma.ordemServico.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: "CONCLUIDA" },
-      select: { id: true, numero: true, chamadoNumero: true, tipoProblema: { select: { nome: true } }, descricao: true, dataConclusao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
+      select: { id: true, numero: true, chamadoNumero: true, origem: true, tipoProblema: { select: { nome: true } }, descricao: true, dataConclusao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
       orderBy: { dataConclusao: "desc" }, take: LIMITE_HISTORICO,
     }),
   ]);
@@ -59,9 +59,9 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
     textoTecnicosDaOs(o.atividades, false) ?? o.responsavel?.nome ?? null;
 
   // O mesmo título e o mesmo número da OS do Início, dos Chamados e do equipamento (lib/portal/inicio)
-  const linha = (o: { id: string; numero: string; chamadoNumero: string | null; descricao: string; tipoProblema: { nome: string } | null; unidade: { nome: string } | null; atividades: ({ tipoOs: { nome: string } | null } & TecnicosAtividadeInfo)[] } & Parameters<typeof quemAtende>[0], direita: React.ReactNode) => (
+  const linha = (o: { id: string; numero: string; chamadoNumero: string | null; origem: string; descricao: string; tipoProblema: { nome: string } | null; unidade: { nome: string } | null; atividades: ({ tipoOs: { nome: string } | null } & TecnicosAtividadeInfo)[] } & Parameters<typeof quemAtende>[0], direita: React.ReactNode) => (
     <PortalLinha key={o.id} href={`/portal/chamados/${o.id}`}
-      principal={servicoParaOCliente({ tipos: o.atividades.map((a) => a.tipoOs?.nome), tipoProblema: o.tipoProblema?.nome, descricao: o.descricao }) ?? (o.chamadoNumero ?? o.numero)}
+      principal={servicoParaOCliente({ tipos: o.atividades.map((a) => a.tipoOs?.nome), tipoProblema: o.tipoProblema?.nome, descricao: o.descricao, origem: o.origem }) ?? (o.chamadoNumero ?? o.numero)}
       apoio={
         // No celular o técnico vai numa linha própria, inteiro (quebra se precisar), abaixo do número e do local;
         // da tela pequena para cima, volta para a mesma linha
