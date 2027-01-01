@@ -107,12 +107,13 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Part
   return (
     <section aria-labelledby="secao-atencao" data-bloco="atencao">
       <TituloSecao id="atencao" titulo="Precisa da sua atenção" />
-      <div className={cn("grid gap-3", cartoes === 1 ? "grid-cols-1" : emDia ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2", COLUNAS_ATENCAO[cartoes])}>
+      {/* Os cartões altos começam na mesma linha: um texto maior embaixo não desalinha o número do vizinho */}
+      <div className={cn("grid gap-3", !emDia && "[&>[data-cartao]]:justify-start", cartoes === 1 ? "grid-cols-1" : emDia ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2", COLUNAS_ATENCAO[cartoes])}>
         <CartaoNumero id="atrasadas" baixo={emDia} valor={d.atrasadas.toLocaleString("pt-BR")} href={HREF_ATIVIDADES_ATRASADAS}
           rotulo={d.atrasadas === 1 ? "Atividade atrasada" : "Atividades atrasadas"} tom={d.atrasadas > 0 ? "saida" : "neutro"}
-          extra={d.atrasadas > 0 ? textoMaiorAtraso(d.maiorAtraso) : "Nenhuma atividade fora do prazo"} />
+          extra={d.atrasadas > 0 ? textoMaiorAtraso(d.maiorAtraso) : emDia && "Nenhuma atividade fora do prazo"} />
         {naoIniciadas > 0 && <CartaoNumero id="nao-iniciadas" valor={n(naoIniciadas)} href={HREF_NAO_INICIADAS} tom="saida"
-          rotulo={naoIniciadas === 1 ? "Não iniciada no horário" : "Não iniciadas no horário"} extra="Agendadas para hoje, com a hora já passada" />}
+          rotulo={naoIniciadas === 1 ? "Não iniciada no horário" : "Não iniciadas no horário"} extra={naoIniciadas === 1 ? "Agendada para hoje" : "Agendadas para hoje"} />}
         {paradas > 0 && <CartaoNumero id="paradas" valor={n(paradas)} href={HREF_PARADAS} tom="saida"
           rotulo={paradas === 1 ? "Atividade parada" : "Atividades paradas"} extra={textoMotivos(d.paradas!.motivos)} />}
         {esperando > 0 && <CartaoNumero id="esperando" valor={n(esperando)} href={hrefConversa(esperando, d.esperando?.conversaId)} tom="saida"
@@ -125,7 +126,7 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Part
           <CartaoNumero id="solicitacoes" baixo={emDia} valor={d.solicitacoes.toLocaleString("pt-BR")} href={hrefSolicitacoesPendentes(d.solicitacoes, d.solicitacaoId)}
             rotulo={d.solicitacoes === 1 ? "Solicitação aguardando triagem" : "Solicitações aguardando triagem"}
             tom={d.urgentes ? "saida" : undefined}
-            extra={d.solicitacoes > 0 ? [textoUrgentes(d.urgentes), textoOrigens(d.origem)].filter(Boolean).join(" · ") : "Nenhuma solicitação nova"} />
+            extra={d.solicitacoes > 0 ? [textoUrgentes(d.urgentes), textoOrigens(d.origem)].filter(Boolean).join(" · ") : emDia && "Nenhuma solicitação nova"} />
         )}
       </div>
     </section>
