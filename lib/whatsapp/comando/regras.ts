@@ -88,8 +88,10 @@ export function resumoDoCartao(p: Pick<PropostaIA, "titulo" | "linhas" | "avisos
 export const MSG = {
   conectado: "Celular conectado ao Frivo. Exemplo de pedido: abrir OS para Mercado Boa Vista, split da copa não gela, amanhã às 14h.",
   numeroEmUso: "Este celular já está conectado a outro usuário da empresa.",
-  naoReconhecido: "Pedido não reconhecido. Por aqui dá para abrir OS, fechar OS e fazer orçamento. Para falar com o atendimento, começar a mensagem com a palavra Atendimento.",
+  naoReconhecido: "Pedido não reconhecido. Por aqui dá para abrir OS, fechar OS, fazer orçamento e registrar serviço já feito. Para falar com o atendimento, começar a mensagem com a palavra Atendimento.",
   soTexto: "Este tipo de mensagem não é lido aqui. Enviar o pedido por escrito.",
+  fotoRecebida: "Foto recebida. Falta contar o serviço: cliente, o que foi feito, quem fez, o dia e as horas.",
+  fotoForaDaqui: "As fotos desta conversa só entram em serviço já feito.",
   atrasado: "Pedido recebido com atraso. Enviar de novo.",
   appDoColaborador: "Este perfil usa o app do colaborador. Fazer o pedido pelo app.",
   semPermissao: "Este perfil não permite esta ação.",
@@ -103,5 +105,6 @@ export const MSG = {
   umPorVez: "Um pedido por mensagem. Os outros não entraram neste cartão.",
   celularFora: "O celular deste pedido não está mais conectado. Nada foi gravado.",
   jaConfirmado: "Já confirmado.",
+  denovo: "Não foi possível gravar agora. Tocar em Confirmar de novo.",
   falhou: "Não foi possível concluir agora. Enviar de novo em alguns minutos.",
 } as const;
