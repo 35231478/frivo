@@ -1,6 +1,7 @@
 "use client";
 
 import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
+import { JaFeitosPorConferir } from "@/components/os/ja-feita/por-conferir";
 import { MSG_ASSINATURA_NO_CAMPO, osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { AvisoGravacoesDeOutros, AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
 import { URL_AGENDA, prepararProximosDias } from "@/lib/tecnico/dia-sem-sinal";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { HREF_EU_ATENDO } from "@/lib/implantacao/primeiros-passos";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
-import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
+import { ROTULO_FALTA_COMPLETAR, dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
 import { VisitasDaEquipe } from "@/components/tecnico/visitas-da-equipe";
 import { devolvidaAqui, pedidoDaVisita, type VisitaDaEquipe } from "@/lib/tecnico/assumir-visita";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
@@ -23,7 +24,7 @@ import { PerguntarDoDia } from "@/components/tecnico/perguntar";
 import { RotuloCheguei, useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
-import { guardadoDoRetrato, situacaoDoCartao, visitaEncerradaAqui, type Guardado } from "@/lib/tecnico/chegada";
+import { guardadoDoRetrato, listaAindaNaoSabe, situacaoDoCartao, visitaEncerradaAqui, type Guardado } from "@/lib/tecnico/chegada";
 import { AvisosDoDia, type DadosAndamento } from "@/components/tecnico/andamento";
 import { useComentariosNovos } from "@/components/tecnico/comentarios";
 import { BARRA_DIVIDIDA, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
@@ -92,7 +93,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   const { status, avisos, estado, entra } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
   const { chegar, aCaminho: aCaminhoAgora, tocando, futuro, podeRegistrar } = useAcoesDeChegada(c, depoisDeChegar, osJaComecou(status, avisos));
   const pausa = status === "EM_ANDAMENTO" ? pausaDoCartao(c.atividadeId, c.pausa, fila) : null;
-  const est = estadoDaLinha({ estado, status, pausada: !!pausa, prazo: c.prazo, agora });
+  const est = estadoDaLinha({ estado, status, pausada: !!pausa, prazo: c.prazo, agora, faltaCompletar: c.faltaCompletar });
   const prazo = prazoParaOTecnico({ statusAtividade: status, prazo: c.prazo }, new Date(agora));
   // "Exibir dados do cliente" desligado: sem nome, unidade nem cidade (lib/tecnico/cartao)
   const verDados = config.exibirDadosCliente;
@@ -308,11 +309,12 @@ export function barraDoDia(atividades: CartaoTela[], fila: OperacaoFila[], guard
 /**
  * P-17 (varredura g1-04): a OS está em andamento AGORA? Em andamento e sem pausa, na mesma leitura da linha (a lista, a
  * cópia guardada e a fila do aparelho; a pausa como o "Pausada" da linha). Encerrada como "não concluída" (ainda na
- * fila) volta a Agendada: não conta (a mesma regra das OS simultâneas, lib/tecnico/simultaneas-aparelho).
+ * fila) volta a Agendada: não conta, nem a registrada depois de feita, que só espera os dados (a mesma regra das OS simultâneas, lib/tecnico/simultaneas-aparelho).
  */
 export function emAndamentoAgora(c: CartaoTela, fila: OperacaoFila[], op: LeituraDoAparelho = {}): boolean {
+  if (c.faltaCompletar) return false;
   if (situacaoLocal(c, fila, op).status !== "EM_ANDAMENTO") return false;
-  if (fila.some((o) => o.atividadeId === c.atividadeId && o.estado !== "enviada" && o.tipo === "naoConcluida")) return false;
+  if (fila.some((o) => o.atividadeId === c.atividadeId && listaAindaNaoSabe(o, op.listaEm) && o.tipo === "naoConcluida")) return false;
   return !pausaDoCartao(c.atividadeId, c.pausa, fila);
 }
 
@@ -333,7 +335,8 @@ export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[], ante
   const concluidas = todas.filter((c) => situacaoLocal(c, fila, op).status === "CONCLUIDA").length;
   // C4 (auditoria 05/12): a cancelada (a cópia do aparelho já diz CANCELADA) também não é a "próxima" — como na
   // "Próxima parada" (lib/tecnico/conclusao-os)
-  const candidata = atividades.find((c) => !["CONCLUIDA", "CANCELADA"].includes(situacaoLocal(c, fila, op).status)) ?? null;
+  // A registrada depois de feita só espera os dados: a próxima é a seguinte
+  const candidata = atividades.find((c) => !c.faltaCompletar && !["CONCLUIDA", "CANCELADA"].includes(situacaoLocal(c, fila, op).status)) ?? null;
   // P-17 (varredura g1-04): com outra OS em andamento (de hoje ou começada antes), a seguinte não é a "próxima": sem o
   // destaque e sem o "Cheguei" na linha enquanto a outra está em andamento (o "Cheguei" continua no rodapé da OS).
   // Pausou ou concluiu a outra, tudo volta. A própria OS em andamento, quando é a primeira por concluir, segue a próxima
@@ -512,6 +515,14 @@ export function MeuDia() {
           {g.parados.map((c) => <CartaoParado key={c.atividadeId} {...cartao(c)} />)}
         </SecaoInicio>
       )}
+      {/* O que já foi feito e registrado depois: não segura a próxima OS e fica aqui até ser concluído */}
+      {d && g.completar.length > 0 && (
+        <SecaoInicio titulo={ROTULO_FALTA_COMPLETAR} data-secao-completar>
+          {g.completar.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
+        </SecaoInicio>
+      )}
+
+      {usuario.perguntar && <JaFeitosPorConferir usuarioId={usuario.id} />}
 
       {/* Frivo IA: a pergunta por voz (o que está no celular responde sem sinal) */}
       {d && d.tecnico && <PerguntarDoDia />}

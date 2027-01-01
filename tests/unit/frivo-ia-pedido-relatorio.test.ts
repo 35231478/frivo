@@ -34,6 +34,23 @@ describe("relatório pedido por escrito", () => {
     expect(q).toMatchObject(params);
   });
 
+  it.each([
+    // 01/01/2027, 00:10 em Brasília: o trimestre dito sem o ano é o que acabou de fechar
+    ["2027-01-01T03:10:00Z", "vendas por vendedor do quarto trimestre", { de: "2026-10-01", ate: "2026-12-31" }],
+    ["2027-01-01T03:10:00Z", "DRE do segundo semestre", { ano: "2026" }],
+    ["2027-01-01T03:10:00Z", "vendas por vendedor do primeiro trimestre", { de: "2027-01-01", ate: "2027-03-31" }],
+    // Com o ano dito, vale o ano dito
+    ["2027-01-01T03:10:00Z", "vendas por vendedor do quarto trimestre de 2027", { de: "2027-10-01", ate: "2027-12-31" }],
+    ["2027-01-01T03:10:00Z", "vendas por vendedor do quarto trimestre deste ano", { de: "2027-10-01", ate: "2027-12-31" }],
+    ["2027-01-01T03:10:00Z", "vendas por vendedor do quarto trimestre do ano passado", { de: "2026-10-01", ate: "2026-12-31" }],
+    // 31/12/2026, 23:50, e o que está mais perto à frente
+    ["2027-01-01T02:50:00Z", "vendas por vendedor do quarto trimestre", { de: "2026-10-01", ate: "2026-12-31" }],
+    ["2027-03-20T15:00:00Z", "vendas por vendedor do segundo trimestre", { de: "2027-04-01", ate: "2027-06-30" }],
+  ])("na virada do ano, %s: %s", (quando, frase, params) => {
+    const [o] = relatoriosDoPedido(frase, grupos, new Date(quando));
+    expect(Object.fromEntries(new URLSearchParams(o.href.split("?")[1] ?? ""))).toMatchObject(params);
+  });
+
   it("sem período na frase, vale o período padrão do relatório", () => {
     const [o] = achar("análise por categorias");
     expect(o.periodo).toBeUndefined();

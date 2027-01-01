@@ -77,7 +77,7 @@ import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opco
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, mesesDoPeriodo } from "@/lib/orcamentos/recorrencia";
 import { DICA_CLIENTE_TRAVADO, DICA_INICIO_TRAVADO } from "@/lib/contratos/edicao";
-import { vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
+import { MSG_COBRANCA_JA_VENCIDA, vencimentoFixoAntesDaGeracao, vencimentoParaEditar, vencimentosPrevistos } from "@/lib/contratos/vencimentos-tela";
 import { localDePrestacao, localUnico, rotuloMunicipio } from "@/lib/fiscal/iss-municipio";
 import { Calculado, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { BlocoRecolhido, CampoVendedor, type DadosDaVenda, type VendaNaTela } from "@/components/orcamento/venda-campos";
@@ -1030,7 +1030,7 @@ export function ContratoForm({ initialData, artAnterior = null, artsSugeridas = 
             </>)}
           </p>
           {venceAntes && (
-            <p className="text-xs text-atencao-texto" data-vence-antes>A cobrança já sai vencida. Mude o vencimento ou o dia da geração.</p>
+            <p className="text-xs text-atencao-texto" data-vence-antes>{MSG_COBRANCA_JA_VENCIDA}</p>
           )}
         </FormSection>
       </div>

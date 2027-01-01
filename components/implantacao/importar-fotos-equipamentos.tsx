@@ -62,14 +62,20 @@ export const ImportarEtiquetasEquipamentos = (p: Props) => <Importar tipo={ETIQU
 function Importar({ tipo, rotulo = `Importar ${tipo.varios}`, variante = "secondary", onConcluido }: Props & { tipo: Tipo }) {
   const [aberto, setAberto] = useState(false);
   const roteador = useRouter();
+  const gravou = useRef(false);
   const Icone = tipo.icone;
+  // A tela recarrega ao fechar: antes, a etapa feita tira este botão do lugar e a janela com o resultado some junto
+  function fechar() {
+    setAberto(false);
+    if (gravou.current) { gravou.current = false; roteador.refresh(); }
+  }
   return (
     <>
       <Button type="button" variant={variante} onClick={() => setAberto(true)} className="shrink-0" data-acao={`importar-${tipo.id}-equipamentos`}>
         <Icone className="w-4 h-4" /> {rotulo}
       </Button>
-      <Drawer aberto={aberto} onFechar={() => setAberto(false)} titulo={`Importar ${tipo.titulo[0].toLowerCase()}${tipo.titulo.slice(1)}`}>
-        {aberto && <Assistente tipo={tipo} onConcluido={() => { roteador.refresh(); onConcluido?.(); }} />}
+      <Drawer aberto={aberto} onFechar={fechar} titulo={`Importar ${tipo.titulo[0].toLowerCase()}${tipo.titulo.slice(1)}`}>
+        {aberto && <Assistente tipo={tipo} onConcluido={() => { gravou.current = true; onConcluido?.(); }} />}
       </Drawer>
     </>
   );

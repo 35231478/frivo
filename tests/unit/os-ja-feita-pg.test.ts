@@ -284,7 +284,29 @@ describe.skipIf(!URL_PG)("OS do que já foi feito (PostgreSQL real)", () => {
     const [i] = (await chamar("tecnico/sync", { agora: AGORA.toISOString(), operacoes: [op(comum.json.atividadeId, "iniciar", "2026-12-15T12:30:00.000Z")] })).json.resultados;
     expect(i.ok, JSON.stringify(i)).toBe(true);
     const { cartaoDaAtividade } = await import("@/lib/tecnico/dia");
-    expect(await cartaoDaAtividade("e1", r.json.atividadeId)).toMatchObject({ status: "EM_ANDAMENTO", iniciadaEm: null });
+    expect(await cartaoDaAtividade("e1", r.json.atividadeId)).toMatchObject({ status: "EM_ANDAMENTO", iniciadaEm: null, faltaCompletar: true });
     expect(await cartaoDaAtividade("e1", comum.json.atividadeId)).toMatchObject({ status: "EM_ANDAMENTO", iniciadaEm: "2026-12-15T12:30:00.000Z" });
+    expect(await cartaoDaAtividade("e1", comum.json.atividadeId)).not.toHaveProperty("faltaCompletar");
+  });
+
+  it("com uma OS por vez, a registrada depois não segura a visita comum nem é segurada por ela", async () => {
+    const umaPorVez = (appOsSimultaneas: string) => prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", appOsSimultaneas }, update: { appOsSimultaneas } });
+    await umaPorVez("UMA");
+    entrarTecnico();
+    await prisma.atividadeOs.updateMany({ where: { empresaId: "e1", status: "EM_ANDAMENTO" }, data: { status: "AGENDADA" } });
+    const op = (atividadeId: string, tipo: string, em: string, dados?: object) => ({ id: randomUUID(), atividadeId, em, tipo, ...(dados && { dados }) });
+    const enviar = async (...operacoes: object[]) => (await chamar("tecnico/sync", { agora: AGORA.toISOString(), operacoes })).json.resultados as { ok: boolean; erro?: string }[];
+    const nova = async (descricao: string, extra: object = {}) => (await chamar("tecnico/ordens", { clienteId: "c-pao", unidadeId: "un-pao", tipoOsId: "to-pre", descricao, ...extra })).json.atividadeId as string;
+    const feita = await nova("Limpeza do Split Depósito", { feitoEm: INICIO, registroDepois: { chave: randomUUID(), terminoEm: FIM } });
+    await chamar("tecnico/sync", { operacoes: [op(feita, "iniciar", INICIO)] });
+    const pausa = randomUUID(), [a, b] = [await nova("Visita A"), await nova("Visita B")];
+    // Chegar na A com a registrada em andamento: passa
+    expect(await enviar(op(a, "avisoCliente", AGORA.toISOString(), { evento: "CHEGOU" }), op(a, "iniciar", AGORA.toISOString()))).toMatchObject([{ ok: true }, { ok: true }]);
+    // A visita comum em andamento segue segurando a B
+    expect((await enviar(op(b, "avisoCliente", AGORA.toISOString(), { evento: "CHEGOU" })))[0].ok).toBe(false);
+    // A registrada que tinha sido pausada volta a ser completada mesmo com a A em andamento, e mantém as horas do serviço
+    expect(await enviar(op(feita, "pausar", AGORA.toISOString(), { clientId: pausa, motivoId: null, motivo: "Almoço/intervalo", impedimento: false }), op(feita, "retomar", AGORA.toISOString(), { pausaClientId: pausa }))).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(await prisma.atividadeOs.findUnique({ where: { id: feita }, select: { iniciadaEm: true, concluidaEm: true } })).toEqual({ iniciadaEm: new Date(INICIO), concluidaEm: new Date(FIM) });
+    await umaPorVez("MESMO_LOCAL");
   });
 });

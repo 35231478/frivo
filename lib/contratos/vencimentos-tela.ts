@@ -2,6 +2,7 @@
  * Os vencimentos que o formulário do contrato mostra (como no Conta Azul: "o primeiro e os próximos vencimentos"). Usa a
  * MESMA conta da previsão (lib/financeiro/contrato-previsao): a tela só traduz os campos digitados. Regra pura.
  */
+import { dataPrimeiraVenda } from "@/lib/orcamentos/recorrencia";
 import { PRAZO_PADRAO_DIAS, passoCobranca, competenciasDoContrato, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 
 export interface CamposVencimento {
@@ -66,4 +67,18 @@ export function vencimentosPrevistos(c: CamposVencimento, o: { hoje: string; qua
     .map(({ ano, mes }) => chave(vencimentoDaCompetencia(conta as unknown as Parameters<typeof vencimentoDaCompetencia>[0], ano, mes, o.diaCliente)))
     .filter((v) => !o.aPartirDe || v >= o.aPartirDe)
     .slice(0, o.quantidade ?? 4);
+}
+
+/** O aviso do formulário, igual na proposta e no contrato */
+export const MSG_COBRANCA_JA_VENCIDA = "A cobrança já sai vencida. Mude o vencimento ou o dia da geração.";
+
+/**
+ * A 1ª cobrança do contrato novo vence antes da 1ª venda ("vencer sempre no dia 10" num contrato que começa no dia 15)?
+ * Sem a data de início, vale a comparação dos dois dias.
+ */
+export function primeiraCobrancaJaVencida(c: CamposVencimento, o: { hoje: string; diaCliente?: number | null }): boolean {
+  if (!c.inicio) return vencimentoFixoAntesDaGeracao(c.tipoVencimento, c.diaFixoMes, c.diaFaturamento);
+  const venda = dataPrimeiraVenda(c.inicio, numero(c.diaFaturamento));
+  const [vencimento] = vencimentosPrevistos(c, { ...o, quantidade: 1, doMesAtual: true });
+  return !!venda && !!vencimento && vencimento < venda;
 }

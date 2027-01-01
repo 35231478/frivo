@@ -5,7 +5,7 @@
  * lib/pausas/regras › pausaDoCartao): um jeito só.
  */
 import { pausaDoCartao } from "@/lib/pausas/regras";
-import { guardadoDoRetrato, situacaoDoCartao } from "@/lib/tecnico/chegada";
+import { guardadoDoRetrato, listaAindaNaoSabe, situacaoDoCartao } from "@/lib/tecnico/chegada";
 import type { LocalOs, Ocupada } from "@/lib/tecnico/simultaneas";
 import type { CartaoTela, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
@@ -18,7 +18,7 @@ export function localNoAparelho(c: CartaoTela | null | undefined, g: RetratoGuar
 
 /**
  * As OS em andamento SEM pausa (o que ocupa o técnico). Encerrar como "não concluída" (ainda na fila) devolve a OS
- * para Agendada: não ocupa.
+ * para Agendada: não ocupa. A registrada depois de feita também não: o serviço já terminou, só faltam dados.
  */
 export function ocupadasNoAparelho(
   cartoes: readonly CartaoTela[], fila: OperacaoFila[], guardados: ReadonlyMap<string, RetratoGuardado>, listaEm: number | null,
@@ -30,9 +30,10 @@ export function ocupadasNoAparelho(
     vistos.add(c.atividadeId);
     const g = guardados.get(c.atividadeId) ?? null;
     const novo = g && g.salvoEm > (listaEm ?? 0);
+    if ((novo ? g.retrato.cartao : c).faltaCompletar) continue;
     const { status } = situacaoDoCartao(c, fila, { guardado: g ? guardadoDoRetrato(g.retrato, g.salvoEm) : null, listaEm });
     if (status !== "EM_ANDAMENTO") continue;
-    const minhas = fila.filter((o) => o.atividadeId === c.atividadeId && o.estado !== "enviada");
+    const minhas = fila.filter((o) => o.atividadeId === c.atividadeId && listaAindaNaoSabe(o, listaEm));
     if (minhas.some((o) => o.tipo === "naoConcluida")) continue;
     const pausaBase = novo ? g!.retrato.execucao.pausa ?? null : c.pausa ?? null;
     const daFila = [...fila].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));

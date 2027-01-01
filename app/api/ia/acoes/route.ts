@@ -24,7 +24,7 @@ import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
 import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
-import { edicaoOrcarSchema } from "@/app/api/ia/acoes/orcar";
+import { edicaoOrcarSchema, produtoConfirmado } from "@/app/api/ia/acoes/orcar";
 import { executarVolta, fotoDeAntes, montarVolta, type Volta } from "@/app/api/ia/acoes/desfazer";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
@@ -240,10 +240,11 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { co
 }
 
 /** Memória da empresa: o valor confirmado de cada sugestão do cartão. undefined: aquilo não foi gravado por este cartão */
-function escolhasDoCartao(c: ConteudoProposta, { edicao, fechamento }: { edicao?: EdicaoOs; fechamento?: EdicaoFechar }, feito: FeitoIA): Escolhido {
+function escolhasDoCartao(c: ConteudoProposta, { edicao, fechamento, orcar }: { edicao?: EdicaoOs; fechamento?: EdicaoFechar; orcar?: EdicaoOrcar }, feito: FeitoIA): Escolhido {
   const passoFeito = (p: "materiais" | "faturar") => !!feito.passos?.some((x) => x.passo === p && x.situacao === "feito");
   return (s) => {
     if (s.tipo === "cliente") return edicao ? clienteDaEscolha(edicao.clienteId) || undefined : s.valor;
+    if (s.tipo === "produto" && c.tipo === "novo_orcamento") return produtoConfirmado(c.dados, orcar, s.dito);
     if (s.tipo === "produto") return passoFeito("materiais") ? s.valor : undefined;
     if (s.tipo === "equipe") {
       if (c.tipo !== "criar_os") return undefined;

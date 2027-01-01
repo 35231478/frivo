@@ -174,6 +174,18 @@ export function pausaDoCartao(atividadeId: string, doServidor: PausaCartao | nul
   return p;
 }
 
+/** As pausas da visita para o tempo de serviço: as do servidor e as feitas neste aparelho que ainda não subiram */
+export function pausasDaVisita(atividadeId: string, c: { pausa?: PausaCartao | null; pausasFeitas?: readonly Intervalo[] }, fila: readonly OpPausa[]): Intervalo[] {
+  const abertas = new Map<string, Date | string>(c.pausa ? [[c.pausa.clientId, c.pausa.inicio]] : []), feitas = [...(c.pausasFeitas ?? [])];
+  for (const op of fila) {
+    if (op.atividadeId !== atividadeId) continue;
+    const d = (op.dados ?? {}) as Record<string, unknown>, em = op.em ?? op.criadoEm, retomada = String(d.pausaClientId), inicio = abertas.get(retomada);
+    if (op.tipo === "pausar") abertas.set(String(d.clientId), em);
+    else if (op.tipo === "retomar" && inicio) { feitas.push({ inicio, fim: em }); abertas.delete(retomada); }
+  }
+  return feitas;
+}
+
 /** "Execução 1 h 20 min · pausas 45 min" (o escritório, na OS) */
 export function resumoTempo(inicio: Date | string, fim: Date | string, pausas: readonly Intervalo[]): string {
   const pausado = tempoPausadoMs(inicio, fim, pausas);

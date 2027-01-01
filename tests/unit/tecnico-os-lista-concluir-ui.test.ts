@@ -95,6 +95,24 @@ describe("G9: a página do app não fica deslocada depois do teclado", () => {
     expect(rolar).toHaveBeenCalledWith(0, 0);
   });
 
+  it("a tela que fecha logo depois do foco cancela a conferência pendente", async () => {
+    const rolar = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await act(async () => { root = createRoot(caixa); root.render(createElement(Casca)); });
+      const antes = vi.getTimerCount();
+      await act(async () => { document.dispatchEvent(new Event("focusin")); document.dispatchEvent(new Event("focusout")); });
+      expect(vi.getTimerCount()).toBe(antes + 2);
+      Object.defineProperty(window, "scrollY", { configurable: true, value: 312 });
+      act(() => root?.unmount()); root = null;
+      document.body.appendChild(Object.assign(document.createElement("div"), { id: "outra" })).setAttribute("data-rolagem-app", "");
+      vi.advanceTimersByTime(1000);
+      expect(rolar).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("com um campo de texto em foco e o teclado aberto, não mexe (o iPhone mostra o campo acima do teclado)", async () => {
     const rolar = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     Object.defineProperty(window, "visualViewport", { configurable: true, value: Object.assign(new EventTarget(), { height: 400, offsetTop: 300, scale: 1 }) });

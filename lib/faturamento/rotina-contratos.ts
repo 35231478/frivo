@@ -60,6 +60,21 @@ export function competenciaAtrasada(c: ContratoDaRotina & { atualizadoEm: Date }
   return c.atualizadoEm.getTime() < inicioDiaBR(ano, mes - 1, dia + 1).getTime() ? { ano, mes } : null;
 }
 
+/**
+ * A rotina ainda vai cobrar esta competência do contrato automático ativo? O mês corrente (e os próximos) e o que já está na
+ * fila, sim. O mês que passou, só nos primeiros dias (competenciaAtrasada). O que ela encerrou, ou teve a fatura cancelada,
+ * não volta sozinho: a mensalidade é faturada à mão.
+ */
+export function rotinaAindaCobra(
+  c: ContratoDaRotina & { atualizadoEm: Date }, execucao: { situacao: string; medicao?: { status: string } | null } | undefined,
+  comp: { ano: number; mes: number }, hoje: { ano: number; mes: number; dia: number }, diaCliente?: number | null,
+): boolean {
+  if (execucao) return !["CONCLUIDA", "CANCELADA"].includes(execucao.situacao) && execucao.medicao?.status !== "CANCELADA";
+  if (comp.ano * 12 + comp.mes >= hoje.ano * 12 + hoje.mes) return true;
+  const atrasada = competenciaAtrasada(c, hoje, diaCliente);
+  return atrasada?.ano === comp.ano && atrasada.mes === comp.mes;
+}
+
 /** Depois de uma falha: conta a tentativa; na 3ª vira FALHA (sino), senão volta para a fila amanhã */
 export function aposFalha(tentativas: number, agora: Date) {
   const n = tentativas + 1;

@@ -23,7 +23,7 @@ export const ROTULO_MEMORIA: Record<TipoMemoria, string> = {
   cliente: "Outro nome do cliente", produto: "Outro nome do produto", equipe: "Equipe", vencimento: "Vencimento", forma_pagamento: "Forma de pagamento",
 };
 export const ONDE_MEMORIA: Record<TipoMemoria, string> = {
-  cliente: "Cartões e consultas do chat", produto: "Fechar a OS, material", equipe: "Abrir OS", vencimento: "Fechar a OS, fatura", forma_pagamento: "Fechar a OS, fatura",
+  cliente: "Cartões e consultas do chat", produto: "Fechar a OS, material, e orçamento", equipe: "Abrir OS", vencimento: "Fechar a OS, fatura", forma_pagamento: "Fechar a OS, fatura",
 };
 
 /** Quantas correções iguais seguidas levam à pergunta */

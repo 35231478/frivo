@@ -29,7 +29,7 @@ const condicao = z.string().trim().max(LIMITE_CONDICAO);
 export const edicaoOrcarSchema: z.ZodType<EdicaoOrcar> = z.object({
   unidadeId: id.nullable(),
   itens: z.array(z.object({
-    tipo: z.enum(["SERVICO", "PRODUTO"]), catalogoId: id.nullable(), descricao: z.string().trim().min(1).max(200), quantidade: z.number().positive().max(9999), preco: z.number().positive().max(PRECO_MAX),
+    chave: id.optional(), tipo: z.enum(["SERVICO", "PRODUTO"]), catalogoId: id.nullable(), descricao: z.string().trim().min(1).max(200), quantidade: z.number().positive().max(9999), preco: z.number().positive().max(PRECO_MAX),
     metros: z.number().nonnegative().max(9999).nullable(), nota: z.string().trim().max(200),
   }).strict()).min(1).max(MAX_ITENS_ORCAR),
   prazo: condicao, garantiaServico: condicao, garantiaPecas: condicao, validade: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), descricao: z.string().trim().max(LIMITE_TEXTO_ORCAR),
@@ -81,6 +81,13 @@ export async function executarOrcar(dados: Record<string, any>, doCartao: Edicao
     }
   }
   return { ok: true, feito, registro: o.id };
+}
+
+/** Memória da empresa: o produto do cadastro com que a pessoa confirmou o nome dito (undefined: o item saiu, ou virou serviço) */
+export function produtoConfirmado(dados: Record<string, any>, doCartao: EdicaoOrcar | undefined, dito: string | null): string | null | undefined {
+  const edicao: EdicaoOrcar | undefined = doCartao ?? dados.edicao, chave = Object.entries(dados.ditos ?? {}).find(([, d]) => d === dito)?.[0];
+  const i = chave && edicao?.itens.find((x) => x.chave === chave);
+  return i && (i.tipo === "PRODUTO" || !i.catalogoId) ? i.catalogoId : undefined;
 }
 
 /** O que ficou gravado, relido do banco: as linhas do cartão depois do Confirmar */

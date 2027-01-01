@@ -20,7 +20,7 @@ import { inicioDiaBR, partesBR } from "@/lib/fuso";
 import { enviarMedicao } from "@/lib/email";
 import { valoresVigentes } from "@/lib/contratos/valor-parcela-server";
 import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
-import { contratosJaCobrados, contratosQueCobram, gerarMedicaoDeContratos, itensDosContratos, montarFatura, separarPorRetencao, valoresPrevistos, type PreCargaFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
+import { contratosJaCobrados, contratosQueCobram, gerarMedicaoDeContratos, itensDosContratos, montarFatura, separarPorRetencao, valoresPrevistos, type ContratoComCliente, type PreCargaFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
 import { itensFaturaveisDasOs, orcamentosComFatura, osJaFaturadasEmLote } from "@/lib/faturamento-os";
 import { msgCobradoPelaObra, obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
@@ -35,12 +35,12 @@ import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao
 import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import { emitirNotas, ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-server";
 import { STATUS_MEDICAO_EMITE } from "@/lib/nfse/nota";
-import { textoPendenciaNfse } from "@/lib/faturamento/rotina-contratos";
+import { competenciaAtrasada, textoPendenciaNfse } from "@/lib/faturamento/rotina-contratos";
 import { temModulo } from "@/lib/modulos/servidor";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { formatarData } from "@/lib/utils";
 import {
-  chavesValidas, type AFaturar, type ClienteAFaturar, type Competencia, type FaturaGerada, type ItemFora, type LinhaAFaturar,
+  antesDoFrivo, chavesValidas, CONFERIR_ANTES_DO_FRIVO, type AFaturar, type ClienteAFaturar, type Competencia, type FaturaGerada, type ItemFora, type LinhaAFaturar,
   type ResumoFaturamento, type SelecaoCliente,
 } from "@/lib/faturamento/faturar-mes";
 
@@ -62,19 +62,27 @@ async function emParalelo<T, R>(lista: readonly T[], ler: (item: T) => Promise<R
 }
 
 /**
- * Contratos em que a rotina do faturamento automático já encerrou a competência (a fatura dela foi cancelada ou apagada,
- * ou o mês saiu da fila): ela não refaz o mês, então a mensalidade que ficou sem cobrança é faturada à mão.
+ * Os contratos automáticos que a rotina diária ainda cobra nesta competência. Ela só olha contrato ativo e o mês corrente;
+ * o mês anterior, apenas nos primeiros dias (competenciaAtrasada) ou com a cobrança já na fila. Fora disso ninguém cobra
+ * sozinho, e a mensalidade sem cobrança é faturada à mão: contrato encerrado antes do dia de faturar, automático ligado
+ * depois do mês, fatura da rotina cancelada ou apagada.
  */
-async function encerradosPelaRotina(empresaId: string, contratoIds: string[], ano: number, mes: number): Promise<Set<string>> {
-  if (!contratoIds.length) return new Set();
-  const feitas = await prisma.faturamentoContratoExecucao.findMany({
-    where: {
-      empresaId, contratoId: { in: contratoIds }, refAno: ano, refMes: mes,
-      OR: [{ situacao: { in: ["CONCLUIDA", "CANCELADA"] } }, { medicao: { is: { status: "CANCELADA" } } }],
-    },
-    select: { contratoId: true },
+async function cobradosPelaRotina(empresaId: string, contratos: ContratoComCliente[], ano: number, mes: number, hoje: { ano: number; mes: number; dia: number }): Promise<Set<string>> {
+  const ativos = contratos.filter((c) => c.faturamentoAutomatico && c.status === "ATIVO");
+  if (!ativos.length) return new Set();
+  const execucoes = await prisma.faturamentoContratoExecucao.findMany({
+    where: { empresaId, contratoId: { in: ativos.map((c) => c.id) }, refAno: ano, refMes: mes },
+    select: { contratoId: true, situacao: true, medicao: { select: { status: true } } },
   });
-  return new Set(feitas.map((f) => f.contratoId));
+  const porContrato = new Map(execucoes.map((e) => [e.contratoId, e]));
+  const mesPassou = ano * 12 + mes < hoje.ano * 12 + hoje.mes;
+  return new Set(ativos.filter((c) => {
+    const e = porContrato.get(c.id);
+    if (e) return !(e.situacao === "CONCLUIDA" || e.situacao === "CANCELADA" || e.medicao?.status === "CANCELADA");
+    if (!mesPassou) return true;
+    const atrasada = competenciaAtrasada(c, hoje, c.cliente.diaFaturamento);
+    return atrasada?.ano === ano && atrasada.mes === mes;
+  }).map((c) => c.id));
 }
 
 /** Por cliente: o cadastro, os contratos que vão na fatura e as linhas da tela */
@@ -121,12 +129,14 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   const devidos = ativos.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c)));
   const contratosNaFatura: (Contrato & { cliente: Cliente })[] = [];
   const consolidadoAuto = new Set<string>();
+  /** O mês é de antes de o contrato entrar no Frivo: o sistema anterior pode já ter cobrado */
+  const aConferir = new Set<string>();
   // Tudo dos contratos de uma vez: a empresa com centenas deles não espera uma ida ao banco por contrato
   const idsDevidos = devidos.map((c) => c.id);
-  const [previstos, vigente, jaCobrados, itensContratos, orcamentosFaturados, rotinaEncerrou, osCobradas] = await Promise.all([
+  const [previstos, vigente, jaCobrados, itensContratos, orcamentosFaturados, daRotina, osCobradas] = await Promise.all([
     valoresPrevistos(idsDevidos, ano, mes), valoresVigentes(prisma, devidos), contratosJaCobrados(prisma, idsDevidos, ano, mes), itensDosContratos(idsDevidos),
     orcamentosComFatura(orcamentos.map((o) => o.id)),
-    encerradosPelaRotina(empresaId, devidos.filter((c) => c.faturamentoAutomatico).map((c) => c.id), ano, mes),
+    cobradosPelaRotina(empresaId, devidos, ano, mes, { ano: hoje.ano, mes: hoje.mes + 1, dia: hoje.dia }),
     ids.length ? Promise.all([
       prisma.medicaoItem.findMany({ where: { ordemServicoId: { in: ids }, medicao: VIVA }, select: { ordemServicoId: true } }),
       prisma.relatorioOs.findMany({ where: { ordemServicoId: { in: ids }, escopo: "MEDICAO_COMPLETA", medicao: { is: VIVA } }, select: { ordemServicoId: true } }),
@@ -138,7 +148,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   // previsão de cada contrato que cobra (a cobrança dele é achada); a desmarcada e a "Nova fatura" sem contrato não cobram
   // contrato nenhum. Antes, o contrato desmarcado ("fica para o próximo faturamento") sumia da competência.
   for (const ct of devidos) {
-    const cobraSozinho = ct.faturamentoAutomatico && !(rotinaEncerrou.has(ct.id) && !jaCobrados.has(ct.id));
+    const cobraSozinho = ct.faturamentoAutomatico && (jaCobrados.has(ct.id) || daRotina.has(ct.id));
     if (cobraSozinho && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
     if (jaCobrados.has(ct.id)) continue;
     const linha: LinhaAFaturar = {
@@ -154,6 +164,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
       bloqueadas.set(ct.clienteId, [...(bloqueadas.get(ct.clienteId) ?? []), travada]);
       continue;
     }
+    if (antesDoFrivo(ct.criadoEm, comp)) aConferir.add(ct.id);
     contratosNaFatura.push(ct);
     porCliente.get(ct.clienteId)!.contratos.push(ct);
   }
@@ -265,6 +276,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
         chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
         detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct))}`,
         valor: v?.valor ?? 0, retencoes: v?.retencoes ?? 0, bloqueio: null, href: `/contratos/${ct.id}`,
+        ...(aConferir.has(ct.id) ? { conferir: true } : {}),
       };
       // Contrato sem mensalidade (só as OS do mês): a linha dele fica, para as OS de dentro terem onde entrar
       const temOs = origens.some((l) => l.dentroDe === linha.chave);
@@ -405,7 +417,7 @@ export async function gerarFaturasDoMes(p: {
     const validas = new Set(chavesValidas(tela, marcadas));
     for (const l of tela.linhas) {
       if (validas.has(l.chave)) continue;
-      fora.push({ cliente: tela.nome, item: l.titulo, motivo: l.bloqueio ?? (marcadas.has(l.chave) ? "O contrato dela ficou desmarcado." : "Desmarcado: fica para o próximo faturamento.") });
+      fora.push({ cliente: tela.nome, item: l.titulo, motivo: l.bloqueio ?? (l.conferir ? CONFERIR_ANTES_DO_FRIVO : marcadas.has(l.chave) ? "O contrato dela ficou desmarcado." : "Desmarcado: fica para o próximo faturamento.") });
     }
     if (!validas.size) continue;
 

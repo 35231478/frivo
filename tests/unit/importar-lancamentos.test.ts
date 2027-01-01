@@ -1,10 +1,12 @@
 /** Importar receitas e despesas numa planilha só: as regras puras (o lado de cada linha, o que não existe e a leitura) */
 import { describe, expect, it } from "vitest";
+import { emissaoNoLugarDaCompetencia } from "@/lib/importacao/competencia-emissao";
 import { analisar, type ContextoImportacao } from "@/lib/importacao/motor";
 import {
-  COLUNAS_LANCAMENTOS, comNovos, defLancamentos, ehVirtual, erroDaPessoa, escolhidos, inexistentesDaPlanilha, leituraSugerida, lerCriar, pessoaDaLinha, tipoDaLinha, totaisDaPlanilha,
+  COLUNAS_LANCAMENTOS, COLUNAS_LIDAS_LANCAMENTOS, comNovos, defLancamentos, ehVirtual, erroDaPessoa, escolhidos, inexistentesDaPlanilha, leituraSugerida, lerCriar, pessoaDaLinha, tipoDaLinha, totaisDaPlanilha,
   type ContextosLancamentos, type Leitura,
 } from "@/lib/importacao/lancamentos";
+import { IMPORTACOES } from "@/lib/importacao/entidades";
 import { loteDeContas } from "@/lib/importacao/lotes-regras";
 
 const CNPJ_A = "11222333000181", CNPJ_X = "45723174000110";
@@ -110,6 +112,40 @@ it("a planilha antiga entra sem mudar nada: as colunas das duas são apelidos de
   expect(a.colunasIgnoradas).toEqual([]);
   expect(new Set(COLUNAS_LANCAMENTOS.flatMap((c) => [c.titulo, ...(c.apelidos ?? [])])).size).toBe(COLUNAS_LANCAMENTOS.flatMap((c) => [c.titulo, ...(c.apelidos ?? [])]).length);
 });
+it("o cabeçalho que as planilhas de receitas e de despesas entendem também vale na planilha única", () => {
+  const entende = new Set(COLUNAS_LIDAS_LANCAMENTOS.flatMap((c) => [c.titulo, ...(c.apelidos ?? [])]));
+  for (const e of ["receitas", "despesas"] as const)
+    expect([...IMPORTACOES[e].colunas, ...(IMPORTACOES[e].colunasLidas ?? [])].flatMap((c) => [c.titulo, ...(c.apelidos ?? [])]).filter((t) => !entende.has(t))).toEqual([]);
+});
 it("o desfazer do lote exclui (não apaga), como nas planilhas de um lado só", () => {
   expect([loteDeContas("lancamentos"), loteDeContas("receitas"), loteDeContas("produtos")]).toEqual([true, true, false]);
+});
+
+describe("sem coluna de competência, a emissão vale (coordenação, 01/01/2027)", () => {
+  const cab = ["Emissão", "vencimento", "valor", "categoria", "descricao", "cliente_ou_fornecedor"];
+  const linhas = [["28/12/2026", ...RECEITA], ["15/12/2026", ...DESPESA]];
+  const dia = (d: unknown) => String(d).slice(0, 10);
+  const competencias = (a: ReturnType<typeof ler>) => a.linhas.map((l) => dia(l.dados!.competencia));
+  it("a receita e a despesa entram com a data da emissão; trocada na conferência, volta ao vencimento", () => {
+    const a = ler([cab, ...linhas]);
+    expect(competencias(a)).toEqual(["2026-12-28", "2026-12-15"]);
+    expect(a.colunasIgnoradas).toEqual([]);
+    expect(emissaoNoLugarDaCompetencia(a.colunas, COLUNAS_LANCAMENTOS)).toBe("Emissão");
+    const b = analisar([cab, ...linhas], defLancamentos("SINAL", ctx(), "cb1"), lado({}), { ...a.colunas.ligadas, data_de_competencia: null });
+    expect(competencias(b)).toEqual(["2027-01-10", "2027-01-15"]);
+    expect(emissaoNoLugarDaCompetencia(b.colunas, COLUNAS_LANCAMENTOS)).toBe("Emissão");
+  });
+  it("com a coluna de competência, a emissão não entra, esteja antes ou depois dela", () => {
+    for (const t of [[["Emissão", "Competência", ...cab.slice(1)], ["28/12/2026", "01/11/2026", ...RECEITA]], [["Data de competência", "Data de emissão", ...cab.slice(1)], ["01/11/2026", "28/12/2026", ...RECEITA]]]) {
+      const a = ler(t);
+      expect(competencias(a)).toEqual(["2026-11-01"]);
+      expect(emissaoNoLugarDaCompetencia(a.colunas, COLUNAS_LANCAMENTOS)).toBeNull();
+    }
+  });
+  it("sem nenhuma das duas, ou com a emissão vazia, vale o vencimento", () => {
+    expect(competencias(ler([cab, ["", ...RECEITA]]))).toEqual(["2027-01-10"]);
+    const a = ler(tab(RECEITA));
+    expect(competencias(a)).toEqual(["2027-01-10"]);
+    expect(emissaoNoLugarDaCompetencia(a.colunas, COLUNAS_LANCAMENTOS)).toBeNull();
+  });
 });

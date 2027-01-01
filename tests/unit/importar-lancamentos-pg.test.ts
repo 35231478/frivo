@@ -202,6 +202,18 @@ describe.skipIf(!URL_PG)("importar receitas e despesas numa planilha só (Postgr
     expect((await lote(r.json.loteId)).status).toBe(404);
   });
 
+  it("planilha só de despesas, sem sinal de menos: cria o fornecedor com o CNPJ e a categoria, e lança as contas", async () => {
+    const cab = ["Fornecedor", "CNPJ do fornecedor", "Descrição", "Vencimento", "Valor", "Categoria"];
+    const ls = [["Tubos Serra Azul", CNPJ_NOVO, "Tubo de cobre", "05/01/2027", "1.890,10", "Tubulação"], ["Tubos Serra Azul", CNPJ_NOVO, "Conexões", "07/01/2027", "412,37", "Tubulação"], ["Galpão Vista Alegre", "", "Aluguel", "06/01/2027", "2.500,00", "Combustível"]];
+    const p = await enviar({ arquivo: arquivo(ls, cab), etapa: "previa" });
+    expect([p.json.leitura, p.json.colunasIgnoradas]).toEqual(["DESPESAS", []]);
+    expect(p.json.faltam.pessoas.map((x: any) => [x.nome, x.documento])).toEqual([["Galpão Vista Alegre", null], ["Tubos Serra Azul", "45723174000110"]]);
+    const r = await enviar({ arquivo: arquivo(ls, cab), etapa: "confirmar", criar: tudo(p.json) });
+    expect(r.json).toMatchObject({ ok: true, receitas: 0, despesas: 3, criados: { categorias: 1, fornecedores: 2 } });
+    const contas = await prisma.contaPagar.findMany({ where: { empresaId: "e1" }, orderBy: { dataVencimento: "asc" }, include: { fornecedorCadastro: true } });
+    expect(contas.map((c: any) => [c.descricao, Number(c.valorTotal), c.fornecedorCadastro?.nome])).toEqual([["Tubo de cobre", 1890.1, "Tubos Serra Azul"], ["Aluguel", 2500, "Galpão Vista Alegre"], ["Conexões", 412.37, "Tubos Serra Azul"]]);
+  });
+
   it("o modelo tem uma receita e uma despesa de exemplo e volta sem erro de leitura; a planilha de erros sai com o motivo", async () => {
     const { GET } = await import("@/app/api/importacao/lancamentos/modelo/route");
     for (const formato of ["xlsx", "csv"]) {
@@ -217,5 +229,21 @@ describe.skipIf(!URL_PG)("importar receitas e despesas numa planilha só (Postgr
     const e = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify({ erros: [{ linha: 4, erros: ["vencimento: obrigatório."], valores: { valor: "-10" } }] }) }));
     const t = lerPlanilha(Buffer.from(await e.arrayBuffer()), "e.xlsx", 5e6);
     expect([t[0].at(-1), t[1].at(-1)]).toEqual(["motivo_do_erro", "vencimento: obrigatório."]);
+  });
+
+  it("sem coluna de competência, a conta grava a data da emissão; trocada na conferência, grava o vencimento", async () => {
+    const cab = ["Data de emissão", "vencimento", "valor", "categoria", "descricao", "cliente_ou_fornecedor"];
+    const ls = [["28/12/2026", "10/01/2027", "1.250,37", "Receitas de Serviços", "Manutenção", "Clínica Alfa"], ["15/12/2026", "20/01/2027", "-71,90", "Combustível", "Diesel", ""]];
+    const dia = (d: Date) => d.toISOString().slice(0, 10);
+    const gravadas = async () => [dia((await prisma.contaReceber.findFirstOrThrow({ where: { empresaId: "e1", status: { not: "CANCELADO" } } })).dataCompetencia), dia((await prisma.contaPagar.findFirstOrThrow({ where: { empresaId: "e1", status: { not: "CANCELADO" } } })).dataCompetencia)];
+    const p = await enviar({ arquivo: arquivo(ls, cab), etapa: "previa" });
+    expect(p.json.colunas.ligadas.data_de_competencia).toBe("Data de emissão");
+    const r = await enviar({ arquivo: arquivo(ls, cab), etapa: "confirmar" });
+    expect(r.json).toMatchObject({ ok: true, receitas: 1, despesas: 1 });
+    expect(await gravadas()).toEqual(["2026-12-28", "2026-12-15"]);
+    expect((await lote(r.json.loteId, true)).json.apagados).toBe(2);
+    const ligacoes = JSON.stringify({ ...p.json.colunas.ligadas, data_de_competencia: null });
+    expect((await enviar({ arquivo: arquivo(ls, cab), etapa: "confirmar", ligacoes })).json).toMatchObject({ ok: true, receitas: 1, despesas: 1 });
+    expect(await gravadas()).toEqual(["2027-01-10", "2027-01-20"]);
   });
 });

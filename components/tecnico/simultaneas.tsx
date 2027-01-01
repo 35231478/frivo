@@ -54,6 +54,8 @@ export async function liberarParaIniciar(motor: MotorSync, modo: ModoSimultaneas
   const { cartoes, guardados, ocupadas } = await leituraDoAparelho(motor);
   if (ocupadas.some((o) => o.atividadeId === atividadeId)) return true;
   const alvo = cartoes.find((c) => c.atividadeId === atividadeId) ?? null;
+  // Registrada depois de feita: completar os dados não ocupa o técnico (o servidor segue a mesma regra)
+  if (alvo?.faltaCompletar) return true;
   const conflito = conflitoSimultanea(modo, { atividadeId, local: localNoAparelho(alvo, guardados.get(atividadeId)) }, ocupadas);
   if (!conflito) return true;
   const ok = await confirmar({ titulo: "Outra OS em andamento", mensagem: textoConflito(conflito), confirmarTexto: "Pausar e iniciar", cancelarTexto: "Voltar" });
