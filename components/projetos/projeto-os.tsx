@@ -249,6 +249,7 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
                       {p.jaGeradas > 0 && ` · ${p.jaGeradas} já ${p.jaGeradas === 1 ? "gerada" : "geradas"}`}
                     </p>
                   )}
+                  {p?.semTecnico && <p className="text-xs text-atencao-texto" role="status" data-previa-sem-tecnico>As OS nascem sem técnico: {p.semTecnico}.</p>}
                 </li>
               );
             })}
