@@ -38,6 +38,8 @@ export interface JaFeitaGuardada {
   enviada?: boolean;
 }
 
+/** Qual registro a tela abre (vale enquanto o app está aberto) */
+export const ABERTO = "frivo:ja-feita-aberta";
 const BANCO = "frivo-ja-feitas", LOJA = "registros";
 /** O aviso barato de que há algo confirmado por enviar: a tela do painel só carrega o envio quando ele existe */
 export const MARCA_PENDENTE = "frivo:ja-feita-por-enviar";

@@ -13,13 +13,14 @@ import { dataHoraMarca } from "@/lib/fuso";
 import { CARTAO_VAZIO, MSG_LEGENDA_CURTA, errosDoCartao, legendaCurta, manterEditados, operacoesDoCartao, type ErrosDoCartao, type Lido } from "@/lib/os/ja-feita/cartao";
 import { enviar } from "@/lib/os/ja-feita/envio";
 import { enderecoDaOs, enviarPendentes, resumoDoEnvio } from "@/lib/os/ja-feita/fila";
-import { aoMudar, apagar, guardadasDe, guardar, temConteudo, type Escolhivel, type JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
+import { ABERTO, aoMudar, apagar, guardadasDe, guardar, temConteudo, type Escolhivel, type JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
+import { guardarPagina } from "@/lib/tecnico/offline/pagina-guardada";
 
 /**
  * OS do que já foi feito: o relato, o cartão e o resultado. Nada se perde: o registro mora no aparelho desde a primeira
  * letra, a página recarregada volta ao mesmo ponto, e o que foi confirmado sem internet sobe quando o sinal volta.
  */
-const ABERTO = "frivo:ja-feita-aberta", ESPERA_GUARDAR_MS = 400;
+const ESPERA_GUARDAR_MS = 400;
 const nova = (usuarioId: string, app: boolean): JaFeitaGuardada => ({ ...(app && { app }), chave: crypto.randomUUID(), usuarioId, criadaEm: new Date().toISOString(), fala: "", audios: [], fotos: [], leituras: [] });
 const relatoDe = (g: JaFeitaGuardada) => JSON.stringify([g.fala.trim(), g.leituras.map((l) => l.id)]);
 const pedidoDoChecklist = (g: JaFeitaGuardada) => { const c = g.lido?.cartao; return c?.clienteId && c.tipoOsId && c.equipamentos.length ? { clienteId: c.clienteId, tipoOsId: c.tipoOsId, equipamentoIds: c.equipamentos.map((e) => e.id), fala: g.fala.trim() } : null; };
@@ -30,8 +31,6 @@ const postar = async <T,>(url: string, corpo: unknown): Promise<{ ok: true; dado
     return r.ok && d ? { ok: true, dados: d as T } : { ok: false, erro: d?.erro ?? "Não foi possível ler o relato. Tente de novo." };
   } catch { return { ok: false, erro: null }; }
 };
-/** A cópia desta tela para abrir sem internet (o service worker já guarda as páginas neste cache; sai com a sessão) */
-const guardarPagina = (endereco: string) => { if (typeof caches !== "undefined" && navigator.serviceWorker?.controller) void caches.open("frivo-paginas").then((c) => c.add(endereco)).catch(() => {}); };
 
 function situacao(g: JaFeitaGuardada): string {
   if (g.enviada) return resumoDoEnvio(g);
@@ -73,7 +72,8 @@ export function JaFeitaClient({ app = false }: { app?: boolean }) {
       try { ultima = abrir ?? sessionStorage.getItem(ABERTO); } catch { /* sem armazenamento */ }
       usar(l.find((x) => x.chave === ultima && !x.enviada) ?? nova(usuarioId, app));
     });
-    guardarPagina(app ? "/tecnico/ja-feita" : "/ordens/ja-feita");
+    // A cópia desta tela para abrir sem internet
+    if (navigator.serviceWorker?.controller) void guardarPagina(app ? "/tecnico/ja-feita" : "/ordens/ja-feita");
     const ver = () => setOnline(navigator.onLine !== false);
     ver();
     window.addEventListener("online", ver); window.addEventListener("offline", ver);

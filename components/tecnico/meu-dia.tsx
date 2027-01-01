@@ -1,6 +1,7 @@
 "use client";
 
 import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
+import { JaFeitosPorConferir } from "@/components/os/ja-feita/por-conferir";
 import { MSG_ASSINATURA_NO_CAMPO, osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { AvisoGravacoesDeOutros, AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
 import { URL_AGENDA, prepararProximosDias } from "@/lib/tecnico/dia-sem-sinal";
@@ -512,6 +513,8 @@ export function MeuDia() {
           {g.parados.map((c) => <CartaoParado key={c.atividadeId} {...cartao(c)} />)}
         </SecaoInicio>
       )}
+
+      {usuario.perguntar && <JaFeitosPorConferir usuarioId={usuario.id} />}
 
       {/* Frivo IA: a pergunta por voz (o que está no celular responde sem sinal) */}
       {d && d.tecnico && <PerguntarDoDia />}

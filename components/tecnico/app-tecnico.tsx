@@ -10,7 +10,7 @@ const abrirSincronizacao = () => irPara({ ver: "perfil", sec: "sincronizacao" })
 import { sair } from "@/lib/sair";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { AcessoNaSincronizacao } from "@/components/tecnico/acesso-na-sincronizacao";
-import { useRenovarPaginaAoAtualizar } from "@/lib/tecnico/offline/pagina-guardada";
+import { useGuardarTela, useRenovarPaginaAoAtualizar } from "@/lib/tecnico/offline/pagina-guardada";
 import { CalendarDays, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
 import { Avisos, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
@@ -90,6 +90,8 @@ export function AppTecnico({ usuario, config, perfilInicial, porteiro = null, pr
 }) {
   // Versão nova do app assumiu com ele aberto: a página guardada para abrir sem sinal passa a ser a nova
   useRenovarPaginaAoAtualizar();
+  // O Serviço já feito é página própria: fica guardado antes do primeiro uso, para abrir sem sinal
+  useGuardarTela("/tecnico/ja-feita", !!usuario.perguntar);
   return (
     <ProvedorTecnico usuario={usuario} config={config}>
       {/* Hotfix push: refaz a inscrição feita com outra chave e devolve ao servidor a que ele apagou (sem pedir nada) */}
