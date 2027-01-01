@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { nomeFinalOrcamento, rotuloEquipamentoNome, type ContextoNomeOrcamento } from "./nome";
+import { itensParaNome, nomeFinalOrcamento, rotuloEquipamentoNome, type ContextoNomeOrcamento } from "./nome";
 
 /**
  * Contexto do nome automático no servidor (sempre da empresa da sessão): cliente, e da 1ª OS
@@ -46,13 +46,15 @@ export function contextoDaOsParaNome(os: OsParaNome): Omit<ContextoNomeOrcamento
   };
 }
 
+type ItemDoNome = { descricao: string; catalogoId?: string | null };
+
 /** O nome que vai para o banco: o digitado, ou o automático (mesma regra da prévia na tela) */
 export async function nomeDoOrcamento(
   empresaId: string,
-  data: { nome?: string | null; clienteId: string; ordensServicoIds: string[]; servicos: { descricao: string }[]; produtos: { descricao: string }[] },
+  data: { nome?: string | null; clienteId: string; ordensServicoIds: string[]; servicos: ItemDoNome[]; produtos: ItemDoNome[] },
 ) {
   const digitado = data.nome?.trim();
   if (digitado) return digitado;
-  const itens = [...data.servicos, ...data.produtos].map((i) => i.descricao);
+  const itens = itensParaNome([...data.servicos, ...data.produtos]);
   return nomeFinalOrcamento(null, await contextoNomeOrcamento(empresaId, data.clienteId, data.ordensServicoIds, itens));
 }

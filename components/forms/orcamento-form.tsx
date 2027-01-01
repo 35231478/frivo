@@ -66,7 +66,7 @@ import { guardarAvisoDoEnvio } from "@/components/orcamento/aviso-depois-de-salv
 import { aplicarTabelaAoItem, itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { nomeAutomaticoOrcamento, nomeComOutroCliente, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
+import { itensParaNome, nomeAutomaticoOrcamento, nomeComOutroCliente, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
 import { Select } from "@/components/ui/select";
 import type { LocalParaBuscar } from "@/lib/locais/busca";
 import { SeletorLocal } from "@/components/ui/seletor-local";
@@ -843,7 +843,7 @@ function Formulario({
   const nomeAuto = nomeAutomaticoOrcamento({
     ...contextoNome,
     cliente: nomeDoCliente,
-    itens: [...servicos, ...produtos].map((i) => i.descricao),
+    itens: itensParaNome([...servicos, ...produtos]),
   });
 
   const osDaIa = embutido?.osId ?? (ordensIds.length === 1 ? ordensIds[0] : null);
