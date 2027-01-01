@@ -12,6 +12,8 @@ import type { Pendencia } from "@/lib/ia/achar-conta-server";
 import { acharLocal } from "@/lib/ia/achar-local-server";
 import { nomeCli, type ContextoIA } from "@/lib/ia/base";
 import { acharCliente, avisoDoCliente, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
+import { gatilhoDoNome } from "@/lib/ia/memoria";
+import { anotarNome, comMemoriaDoPedido, naoResolveu, regraDoNome, sugeriu } from "@/lib/ia/memoria-uso";
 import { cadastroParaCliente } from "@/lib/ia/orcamento/cadastro-server";
 import { NOTA_CANDIDATO, NOTA_ESCOLHIDO, notaDoCadastro, palavras, type ItemDoCadastro } from "@/lib/ia/orcamento/itens";
 import { basePrincipal, basesDosItens, type ItemProcurado } from "@/lib/ia/orcar-base-server";
@@ -53,9 +55,35 @@ export function acharItens(dito: Pick<ItemDito, "descricao" | "produto">, cadast
   return { escolhido: certo ? p.c : null, parecidos: notas.slice(0, MAX_OPCOES_ITEM).map((x) => x.c) };
 }
 
+type Achado = ReturnType<typeof acharItens>;
+/**
+ * Memória da empresa: o outro nome do produto. O nome igual ao de um cadastro ganha dela, e o serviço já identificado
+ * também: a regra nasce do nome de um material. O produto que o cliente não pode ter não está no cadastro lido.
+ */
+async function comNomeAprendido(ctx: ContextoIA, dito: ItemDito, a: Achado, cadastro: readonly DoCadastro[]): Promise<Achado> {
+  if (a.escolhido?.tipo === "SERVICO" || cadastro.some((c) => gatilhoDoNome(c.nome) === gatilhoDoNome(dito.descricao))) return a;
+  const regra = await regraDoNome(ctx.empresaId, "produto", dito.descricao);
+  const produto = regra && cadastro.find((c) => c.tipo === "PRODUTO" && c.id === regra.valor);
+  if (!regra || !produto) return a;
+  anotarNome(ctx.memoria, "produto", regra, produto.nome);
+  return { escolhido: produto, parecidos: [produto, ...a.parecidos.filter((c) => c.id !== produto.id)].slice(0, MAX_OPCOES_ITEM) };
+}
+/** O que o cartão sugeriu para cada nome de produto dito, para aprender com o que a pessoa confirmar. Devolve o nome de cada item */
+function anotarProdutos(ctx: ContextoIA, achados: readonly (Achado & { dito: ItemDito })[]): Record<string, string> {
+  const ditos: Record<string, string> = {};
+  achados.forEach(({ dito, escolhido, parecidos }, k) => {
+    if (escolhido ? escolhido.tipo !== "PRODUTO" : !parecidos.some((c) => c.tipo === "PRODUTO")) return;
+    ditos[`i${k + 1}`] = dito.descricao;
+    sugeriu(ctx, { tipo: "produto", dito: dito.descricao, valor: escolhido?.id ?? null });
+  });
+  for (const { dito, parecidos } of achados) if (dito.produto && !parecidos.length) naoResolveu(ctx, "produto", dito.descricao);
+  return ditos;
+}
+
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export async function prepararOrcar(i: EntradaOrcar, ctx: ContextoIA): Promise<ResultadoAcao | Pendencia> {
+export async function prepararOrcar(i: EntradaOrcar, sessao: ContextoIA): Promise<ResultadoAcao | Pendencia> {
+  const ctx = comMemoriaDoPedido(sessao, "preparar_orcamento");
   const cl = await acharCliente(i.cliente, ctx);
   if (!("cliente" in cl)) return cl as Pendencia;
   const cliente = cl.cliente!, { empresaId } = ctx, clienteId = clienteDaEscolha(cliente.id), nome = nomeCli(cliente) ?? cliente.nome;
@@ -69,7 +97,7 @@ export async function prepararOrcar(i: EntradaOrcar, ctx: ContextoIA): Promise<R
     clienteId ? prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { cidade: true, estado: true } }) : null,
   ]);
   const todos: DoCadastro[] = [...cadastro.servicos.map((c) => ({ ...c, tipo: "SERVICO" as const })), ...cadastro.produtos.map((c) => ({ ...c, tipo: "PRODUTO" as const }))];
-  const achados = i.itens.map((x) => ({ dito: x, ...acharItens(x, todos) }));
+  const achados = await Promise.all(i.itens.map(async (x) => ({ dito: x, ...await comNomeAprendido(ctx, x, acharItens(x, todos), todos) })));
   // Sem item do cadastro, vale o orçamento anterior com as mesmas palavras
   const porTexto = (x: ItemDito): ItemProcurado => ({ tipo: x.produto ? "PRODUTO" : "SERVICO", catalogoId: null, descricao: maiuscula(noTermoDaTela(x.descricao)) });
   const bases = await basesDosItens(ctx, clienteId, achados.flatMap((a): ItemProcurado[] => (a.parecidos.length ? a.parecidos.map((c) => ({ tipo: c.tipo, catalogoId: c.id, descricao: c.nome })) : [porTexto(a.dito)])), padroes.cobrancaMateriais);
@@ -129,7 +157,7 @@ export async function prepararOrcar(i: EntradaOrcar, ctx: ContextoIA): Promise<R
   const codigos = [...new Set([...itens.flatMap((x) => (x.origem === "ORCAMENTO" && x.base ? x.base.codigo : [])), ...(orcar.condicoes ? [orcar.condicoes.codigo] : [])])];
   const total = totaisDoCartao(itens, orcar.regra, issDoCartao(orcar)).totalGeral;
   const semPreco = itens.filter((x) => x.preco === null).length;
-  const dados = { nome, escolha: cliente.id };
+  const dados = { nome, escolha: cliente.id, ditos: anotarProdutos(ctx, achados) };
   const linhas = [
     `Cliente: ${nome}`,
     ...(l.local ? [`Local: ${l.local.nome}`] : []),
