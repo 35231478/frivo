@@ -17,7 +17,7 @@ import { camposDaVenda, conferirVenda } from "@/lib/orcamentos/venda-server";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
 import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { validarDestinatario } from "@/lib/orcamentos/padroes-server";
-import { MOTIVO_RECUSA_MAX, msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
+import { CICLO_RECOMECA, MOTIVO_RECUSA_MAX, msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
 import { diaCivilPassou } from "@/lib/fuso";
 import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
 import { registrarEvento, registrarEdicao, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
@@ -125,9 +125,9 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       where: { id },
       data: {
         status: novo as typeof existente.status,
-        enviadoEm: novo === "ENVIADO" ? existente.enviadoEm ?? agora : existente.enviadoEm,
+        ...(novo === "ENVIADO" && (existente.status === "REPROVADO" ? { ...CICLO_RECOMECA, enviadoEm: agora } : { enviadoEm: existente.enviadoEm ?? agora })),
         // Voltar para rascunho (para corrigir e reenviar): o ciclo recomeça; a linha do tempo guarda o histórico
-        ...(novo === "RASCUNHO" && { enviadoEm: null, visualizadoEm: null, visualizacoes: 0 }),
+        ...(novo === "RASCUNHO" && CICLO_RECOMECA),
         ...(novo === "CANCELADO" && { lembretesAtivos: false }),
         // Recusa registrada pela equipe (o cliente avisou por fora do link)
         ...(novo === "REPROVADO" && { recusadoEm: agora, recusadoPor: `Registrado por ${session.user!.name ?? "usuário"}`, recusaMotivo: motivoRecusa, recusadoIp: null, respostaVistaEm: agora }),
@@ -315,7 +315,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
         ...dados,
         codigo,
         // O mesmo que o Reabrir: o ciclo recomeça, e a linha do tempo guarda o histórico
-        ...(reabre && { status: "RASCUNHO" as const, enviadoEm: null, visualizadoEm: null, visualizacoes: 0 }),
+        ...(reabre && { status: "RASCUNHO" as const, ...CICLO_RECOMECA }),
         clienteId: data.clienteId,
         unidadeId: destino(data.unidadeId, existente.unidadeId),
         contatoClienteId: destino(data.contatoClienteId, existente.contatoClienteId),

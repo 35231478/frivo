@@ -85,6 +85,13 @@ export function podeResponder(o: OrcamentoCiclo, agora: Date = new Date()): bool
   return o.status === "ENVIADO" && !diaCivilPassou(o.validadeEm ?? null, agora);
 }
 
+/**
+ * O ciclo recomeça: o orçamento voltou a Rascunho (Reabrir, editar o enviado, ajuste pedido) ou o recusado saiu de novo. O
+ * envio, as visualizações, a resposta já vista e os lembretes eram da versão anterior; a linha do tempo guarda o histórico.
+ * Sem limpar a resposta vista, a aprovação da versão nova não chega ao sino; sem zerar os lembretes, ela não é lembrada.
+ */
+export const CICLO_RECOMECA = { enviadoEm: null, visualizadoEm: null, visualizacoes: 0, respostaVistaEm: null, totalLembretes: 0, lembreteEnviadoEm: null } as const;
+
 export const MSG_ENVIO_ENCERRADO = "Orçamento já encerrado, não é possível reenviar";
 export const MSG_ENVIO_VENCIDO = "A validade deste orçamento já venceu. Volte para rascunho, ajuste a validade e envie de novo.";
 /** Já em Rascunho (reaberto, ou nunca enviado): não manda "voltar para rascunho" */
